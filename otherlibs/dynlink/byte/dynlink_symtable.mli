@@ -15,8 +15,12 @@
 
 (* Assign locations and numbers to globals and primitives *)
 
+<<<<<<< HEAD
 open! Dynlink_compilerlibs
 open Cmo_format
+=======
+open Dynlink_cmo_format
+>>>>>>> f1c28574ac (Merge pull request #11996 from shindere/emancipate-dynlink-from-compilerlibs)
 
 module Compunit : sig
   type t = compunit
@@ -32,7 +36,11 @@ module Global : sig
   val description: Format.formatter -> t -> unit
 end
 
+<<<<<<< HEAD
 val open_dlls : (suffixed:bool * string) list -> unit
+=======
+val open_dlls : string list -> unit
+>>>>>>> f1c28574ac (Merge pull request #11996 from shindere/emancipate-dynlink-from-compilerlibs)
 
 val patch_object:
   (char, Bigarray.int8_unsigned_elt, Bigarray.c_layout) Bigarray.Array1.t ->

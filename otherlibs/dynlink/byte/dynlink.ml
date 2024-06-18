@@ -15,22 +15,41 @@
 (*                                                                        *)
 (**************************************************************************)
 
+<<<<<<< HEAD
 open! Dynlink_compilerlibs
 open Cmo_format
+=======
+module Symtable = Dynlink_symtable
+module Config = Dynlink_config
+open Dynlink_cmo_format
+>>>>>>> f1c28574ac (Merge pull request #11996 from shindere/emancipate-dynlink-from-compilerlibs)
 
 module DC = Dynlink_common
 module DT = Dynlink_types
 
+<<<<<<< HEAD
 let convert_cmi_import import =
   let name = Import_info.name import |> Compilation_unit.Name.to_string in
   let crc = Import_info.crc import in
   name, crc
+=======
+module Compression = struct (* Borrowed from utils/compression.ml *)
+  external zstd_initialize: unit -> bool = "caml_zstd_initialize"
+  let input_value = Stdlib.input_value
+end
+
+let _compression_supported = Compression.zstd_initialize ()
+>>>>>>> f1c28574ac (Merge pull request #11996 from shindere/emancipate-dynlink-from-compilerlibs)
 
 module Bytecode = struct
   type filename = string
 
   module Unit_header = struct
+<<<<<<< HEAD
     type t = Cmo_format.compilation_unit_descr
+=======
+    type t = compilation_unit
+>>>>>>> f1c28574ac (Merge pull request #11996 from shindere/emancipate-dynlink-from-compilerlibs)
 
     let name (t : t) = Compilation_unit.full_path_as_string t.cu_name
     let crc _t = None
@@ -56,6 +75,7 @@ module Bytecode = struct
           required
       in
       List.map
+<<<<<<< HEAD
         (fun id -> Ident.name id, None)
         required
 
@@ -63,6 +83,13 @@ module Bytecode = struct
       List.map (fun cu ->
           Compilation_unit.to_global_ident_for_bytecode cu
           |> Ident.name)
+=======
+        (fun (Compunit cu) -> cu, None)
+        required
+
+    let defined_symbols (t : t) =
+      List.map (fun (Compunit cu) -> cu)
+>>>>>>> f1c28574ac (Merge pull request #11996 from shindere/emancipate-dynlink-from-compilerlibs)
         (Symtable.initialized_compunits t.cu_reloc)
 
     let unsafe_module (t : t) = t.cu_primitives <> []
@@ -92,10 +119,17 @@ module Bytecode = struct
     Compilation_unit.create Compilation_unit.Prefix.empty modname
 
   let fold_initial_units ~init ~f =
+<<<<<<< HEAD
     Array.fold_left (fun acc import ->
         let modname = Import_info.name import in
         let crc = Import_info.crc import in
         let cu = assume_no_prefix modname in
+=======
+    List.fold_left (fun acc (compunit, interface) ->
+        let global =
+          Symtable.Global.Glob_compunit (Compunit compunit)
+        in
+>>>>>>> f1c28574ac (Merge pull request #11996 from shindere/emancipate-dynlink-from-compilerlibs)
         let defined =
           Symtable.is_defined_in_global_map !default_global_map
             (Glob_compunit cu)
@@ -127,9 +161,16 @@ module Bytecode = struct
     Obj.t * (unit -> Obj.t)
     = "caml_reify_bytecode"
 
+<<<<<<< HEAD
   let run lock (ic, file_name, file_digest, _old_st) ~unit_header ~priv:_ =
     let clos = Mutex.protect lock (fun () ->
         let compunit : Cmo_format.compilation_unit_descr = unit_header in
+=======
+  let run lock (ic, file_name, file_digest) ~unit_header ~priv =
+    let clos = with_lock lock (fun () ->
+        let old_state = Symtable.current_state () in
+        let compunit : compilation_unit = unit_header in
+>>>>>>> f1c28574ac (Merge pull request #11996 from shindere/emancipate-dynlink-from-compilerlibs)
         seek_in ic compunit.cu_pos;
         let code =
           Bigarray.Array1.create Bigarray.Char Bigarray.c_layout
@@ -144,7 +185,7 @@ module Bytecode = struct
           let new_error : DT.linking_error =
             match error with
             | Symtable.Undefined_global global ->
-              let desc = Format_doc.compat Symtable.Global.description in
+              let desc = Symtable.Global.description in
               Undefined_global (Format.asprintf "%a" desc global)
             | Symtable.Unavailable_primitive s -> Unavailable_primitive s
             | Symtable.Uninitialized_global global ->
@@ -165,6 +206,7 @@ module Bytecode = struct
           if compunit.cu_debug = 0 then [| |]
           else begin
             seek_in ic compunit.cu_debug;
+<<<<<<< HEAD
             [|
               (* CR ocaml 5 compressed-marshal:
               (Compression.input_value ic : Instruct.debug_event list)
@@ -172,6 +214,11 @@ module Bytecode = struct
               (Marshal.from_channel ic : instruct_debug_event list)
             |]
           end in
+=======
+            [| (Compression.input_value ic : instruct_debug_event list) |]
+          end in
+        if priv then Symtable.hide_additions old_state;
+>>>>>>> f1c28574ac (Merge pull request #11996 from shindere/emancipate-dynlink-from-compilerlibs)
         let _, clos = reify_bytecode code events (Some digest) in
         clos
       )
@@ -207,15 +254,23 @@ module Bytecode = struct
       if buffer = Config.cmo_magic_number then begin
         let compunit_pos = input_binary_int ic in  (* Go to descriptor *)
         seek_in ic compunit_pos;
+<<<<<<< HEAD
         let cu = (input_value ic : Cmo_format.compilation_unit_descr) in
+=======
+        let cu = (input_value ic : compilation_unit) in
+>>>>>>> f1c28574ac (Merge pull request #11996 from shindere/emancipate-dynlink-from-compilerlibs)
         handle, [cu]
       end else
       if buffer = Config.cma_magic_number then begin
         let toc_pos = input_binary_int ic in  (* Go to table of contents *)
         seek_in ic toc_pos;
         let lib = (input_value ic : library) in
+<<<<<<< HEAD
         Dll.open_dlls Dll.For_execution
           (List.map Dll.extract_dll_name lib.lib_dllibs);
+=======
+        Symtable.open_dlls lib.lib_dllibs;
+>>>>>>> f1c28574ac (Merge pull request #11996 from shindere/emancipate-dynlink-from-compilerlibs)
         handle, lib.lib_units
       end else begin
         raise (DT.Error (Not_a_bytecode_file file_name))
@@ -235,9 +290,14 @@ module Bytecode = struct
   let register _handle _header ~priv:_ ~filename:_ = ()
 
   let unsafe_get_global_value ~bytecode_or_asm_symbol =
+<<<<<<< HEAD
     let cu =
       Compilation_unit.Name.of_string bytecode_or_asm_symbol
       |> assume_no_prefix
+=======
+    let global =
+      Symtable.Global.Glob_compunit (Compunit bytecode_or_asm_symbol)
+>>>>>>> f1c28574ac (Merge pull request #11996 from shindere/emancipate-dynlink-from-compilerlibs)
     in
     match Symtable.get_global_value (Glob_compunit cu) with
     | exception _ -> None
