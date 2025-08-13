@@ -72,13 +72,14 @@ Triggering of a minor collection during memprof young sampling.
 *)
 | EV_C_MINOR_PROMOTED
 (**
-Total words promoted from the minor heap to the major in the last minor
-collection.
+Total {b bytes} promoted from the minor heap of this Domain to the major heap
+in the last minor collection.
 @since 5.0
 *)
 | EV_C_MINOR_ALLOCATED
 (**
-Total {b bytes} allocated in the minor heap in the last minor collection.
+Total {b bytes} allocated in the minor heap of this Domain in the
+last minor collection.
 @since 5.0
 *)
 | EV_C_REQUEST_MAJOR_ALLOC_SHR
@@ -198,10 +199,30 @@ EV_C_MAJOR_RESUMED_ALLOCATED_WORDS. Zero outside a ramp-up phase.
 *)
 | EV_C_MAJOR_RESUMED_ALLOCATED_WORDS
 (**
+<<<<<<< OxCaml
 Allocations of this Domain in {b words} returned by Gc.ramp_down since the
 last major slice. Work suspended during a ramp-up phase and never resumed is
 never collected against.
 @since 5.6
+||||||| Upstream OCaml
+The budget in 'work' that a domain has to do during the major slice.
+@since 5.3
+=======
+The budget in 'work' that a domain has to do during the major slice.
+@since 5.3
+ *)
+| EV_C_MINOR_ALLOCATED_WORDS
+(**
+Total words allocated in the minor heap of this Domain in the
+last minor collection.
+@since 5.4
+*)
+| EV_C_MINOR_PROMOTED_WORDS
+(**
+Total words promoted from the minor heap of this Domain to the major heap
+in the last minor collection.
+@since 5.4
+>>>>>>> ocaml/ocaml#14189
 *)
 
 (** The type for span events emitted by the runtime. *)
