@@ -15,13 +15,9 @@
 
 (* To assign numbers to globals and primitives *)
 
-<<<<<<< HEAD
 open! Dynlink_compilerlibs
 open Cmo_format
-=======
-open Dynlink_cmo_format
 module Config = Dynlink_config
->>>>>>> f1c28574ac (Merge pull request #11996 from shindere/emancipate-dynlink-from-compilerlibs)
 
 module Style = struct
   let inline_code = Format.pp_print_string
@@ -30,8 +26,8 @@ end
 #25 "bytecomp/symtable.ml"
 module Compunit = struct
   type t = compunit
-  let name (Compunit cu_name) = cu_name
-  let is_packed (Compunit name) = String.contains name '.'
+  let name = Compilation_unit.full_path_as_string
+  let is_packed = Compilation_unit.is_packed
 #32 "bytecomp/symtable.ml"
 end
 #42 "bytecomp/symtable.ml"
@@ -41,7 +37,7 @@ module Global = struct
     | Glob_predef of predef
 
   let name = function
-    | Glob_compunit (Compunit cu) -> cu
+    | Glob_compunit cu -> Compilation_unit.full_path_as_string cu
     | Glob_predef (Predef_exn exn) -> exn
 
   let quote s = "`" ^ s ^ "'"
@@ -51,9 +47,9 @@ module Global = struct
     let open Format in
 #55 "bytecomp/symtable.ml"
     match g with
-    | Glob_compunit (Compunit cu) ->
+    | Glob_compunit cu ->
         fprintf ppf "compilation unit %a"
-          Style.inline_code (quote cu)
+          Style.inline_code (Compilation_unit.full_path_as_string cu)
     | Glob_predef (Predef_exn exn) ->
         fprintf ppf "predefined exception %a"
           Style.inline_code (quote exn)
@@ -94,7 +90,6 @@ let primitives : (string, int) Hashtbl.t = Hashtbl.create 100
 #52 "bytecomp/dll.ml"
 (* Extract the name of a DLLs from its external name (xxx.so or -lxxx) *)
 
-<<<<<<< HEAD
 let extract_dll_name (~suffixed, file) =
   if not suffixed && Filename.check_suffix file Config.ext_dll then
     Filename.chop_suffix file Config.ext_dll
@@ -113,16 +108,6 @@ let extract_dll_name (~suffixed, file) =
       else
         file
 #110 "otherlibs/dynlink/byte/dynlink_symtable.ml"
-=======
-let extract_dll_name file =
-  if Filename.check_suffix file Config.ext_dll then
-    Filename.chop_suffix file Config.ext_dll
-  else if String.length file >= 2 && String.sub file 0 2 = "-l" then
-    "dll" ^ String.sub file 2 (String.length file - 2)
-  else
-    file (* will cause error later *)
-#100 "otherlibs/dynlink/byte/dynlink_symtable.ml"
->>>>>>> f1c28574ac (Merge pull request #11996 from shindere/emancipate-dynlink-from-compilerlibs)
 (* Specialized version of [Dll.{open_dll,open_dlls,find_primitive}] for the
     execution mode. *)
 let open_dll name =
@@ -259,20 +244,12 @@ let patch_object buff patchlist =
 (* Functions for toplevel use *)
 
 (* Update the in-core table of globals *)
-<<<<<<< HEAD
 #247 "otherlibs/dynlink/byte/dynlink_symtable.ml"
-=======
-#237 "otherlibs/dynlink/byte/dynlink_symtable.ml"
->>>>>>> f1c28574ac (Merge pull request #11996 from shindere/emancipate-dynlink-from-compilerlibs)
 module Meta = struct
 #16 "bytecomp/meta.ml"
 external global_data : unit -> Obj.t array = "caml_get_global_data"
 external realloc_global_data : int -> unit = "caml_realloc_global"
-<<<<<<< HEAD
 #252 "otherlibs/dynlink/byte/dynlink_symtable.ml"
-=======
-#242 "otherlibs/dynlink/byte/dynlink_symtable.ml"
->>>>>>> f1c28574ac (Merge pull request #11996 from shindere/emancipate-dynlink-from-compilerlibs)
 end
 #332 "bytecomp/symtable.ml"
 let update_global_table () =
@@ -286,7 +263,7 @@ let update_global_table () =
 
 type bytecode_sections =
   { symb: GlobalMap.t;
-    crcs: (string * Digest.t option) list;
+    crcs: Import_info.t array;
     prim: string list;
     dlpt: string list }
 
@@ -298,11 +275,7 @@ external get_bytecode_sections : unit -> bytecode_sections =
 let init_toplevel () =
   let sect = get_bytecode_sections () in
   global_table := sect.symb;
-<<<<<<< HEAD
 #278 "otherlibs/dynlink/byte/dynlink_symtable.ml"
-=======
-#268 "otherlibs/dynlink/byte/dynlink_symtable.ml"
->>>>>>> f1c28574ac (Merge pull request #11996 from shindere/emancipate-dynlink-from-compilerlibs)
   Dll.init ~dllpaths:sect.dlpt ~prims:sect.prim;
 #358 "bytecomp/symtable.ml"
   sect.crcs
@@ -355,11 +328,7 @@ let current_state () = !global_table
 #412 "bytecomp/symtable.ml"
 let hide_additions (st : global_map) =
   if st.cnt > !global_table.cnt then
-<<<<<<< HEAD
 #331 "otherlibs/dynlink/byte/dynlink_symtable.ml"
-=======
-#321 "otherlibs/dynlink/byte/dynlink_symtable.ml"
->>>>>>> f1c28574ac (Merge pull request #11996 from shindere/emancipate-dynlink-from-compilerlibs)
     failwith "Symtable.hide_additions";
 #415 "bytecomp/symtable.ml"
   global_table :=

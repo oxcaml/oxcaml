@@ -21,10 +21,7 @@ val ext_dll: string
 val cmo_magic_number: string
 val cma_magic_number: string
 val cmxs_magic_number: string
-<<<<<<< HEAD
 
 val bytecode_runtime_id: string
 
 val target : string
-=======
->>>>>>> f1c28574ac (Merge pull request #11996 from shindere/emancipate-dynlink-from-compilerlibs)
