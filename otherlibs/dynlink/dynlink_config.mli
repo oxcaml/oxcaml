@@ -27,3 +27,6 @@ val bytecode_runtime_id: string
 val target : string
 
 val caml_symbol_prefix: string
+
+val ccomp_type: string
+val runtime5: bool
