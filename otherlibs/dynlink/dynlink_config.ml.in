@@ -28,3 +28,5 @@ and cmxs_magic_number = {magic|@CMXS_MAGIC_NUMBER@|magic}
 let bytecode_runtime_id = {@QS@|@bytecode_runtime_id@|@QS@}
 
 let target = {@QS@|@target@|@QS@}
+
+let caml_symbol_prefix = {@QS@|@caml_symbol_prefix@|@QS@}

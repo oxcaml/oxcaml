@@ -302,12 +302,12 @@ let print_cms_infos cms =
   printf "Source file: %s\n"
     (match cms.cms_sourcefile with None -> "(none)" | Some f -> f)
 
-let print_general_infos print_name name crc defines mbf
+let print_general_infos print_name name crc print_define defines mbf
     iter_cmi iter_cmx iter_qcmi iter_qcmx =
   printf "Name: %a\n" print_name name;
   printf "CRC of implementation: %s\n" (string_of_crc crc);
   printf "Globals defined:\n";
-  List.iter print_name_line defines;
+  List.iter print_define defines;
   printf "Interfaces imported:\n";
   iter_cmi print_intf_import;
   printf "Implementations imported:\n";
@@ -368,7 +368,10 @@ let print_generic_fns gfns =
   printf "Send functions:%a\n" pr_afuns gfns.send_fun
 
 let print_cmx_infos (uir, sections, crc) =
-  print_general_infos Compilation_unit.output uir.uir_unit crc uir.uir_defines
+  print_general_infos Compilation_unit.output
+    uir.uir_unit
+    crc
+    print_name_line uir.uir_defines
     (Some uir.uir_format)
     (fun f -> Array.iter f uir.uir_imports_cmi)
     (fun f -> Array.iter f uir.uir_imports_cmx)
@@ -418,7 +421,7 @@ let print_cmxa_infos (lib : Cmx_format.library_infos) =
   lib.lib_units
   |> List.iter (fun u ->
         print_general_infos Compilation_unit.output u.li_name u.li_crc
-          u.li_defines None
+          print_name_line u.li_defines None
           (fun f ->
             B.iter (fun i -> f lib.lib_imports_cmi.(i)) u.li_imports_cmi)
           (fun f ->
@@ -433,7 +436,7 @@ let print_cmxs_infos header =
        print_general_infos
          Compilation_unit.output ui.dynu_name
          ui.dynu_crc
-         ui.dynu_defines
+         print_line ui.dynu_defines
          None
          (fun f -> Array.iter f ui.dynu_imports_cmi)
          (fun f -> Array.iter f ui.dynu_imports_cmx)

@@ -25,3 +25,5 @@ val cmxs_magic_number: string
 val bytecode_runtime_id: string
 
 val target : string
+
+val caml_symbol_prefix: string
