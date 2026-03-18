@@ -1535,9 +1535,22 @@ do_resume: {
       sp[0] = Val_long(domain_state->trap_sp_off);
       sp[1] = Val_long(extra_args);
 
+<<<<<<< OxCaml
       if (Stack_handle_effect(self) == Val_unit) {
+||||||| Upstream OCaml
+      if (parent == NULL) {
+=======
+      if (parent == NULL) {
+        /* Save cont across the allocation in caml_make_unhandled_effect_exn */
+        sp -= 1;
+        sp[0] = cont;
+>>>>>>> ocaml/ocaml#14647
         Setup_for_c_call;
         resume_arg = caml_make_unhandled_effect_exn(eff);
+        Restore_after_c_call;
+        cont = sp[0];
+        sp += 1;
+        Setup_for_c_call;
         accu = caml_continuation_use(cont);
         Restore_after_c_call;
         /* Deliver Effect.Unhandled by raising it at the perform site on
