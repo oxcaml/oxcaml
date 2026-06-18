@@ -16,9 +16,22 @@ external register_named_value : string -> 'a -> unit
   = "caml_register_named_value"
 
 type 'a t = 'a eff = ..
+
 external perform : 'a t -> 'a = "%perform"
+
+module Handler = struct
+  type t : void mod external_ many stateless immutable
+  external unsafe_make : unit -> t @ local yielding = "%unbox_unit"
+end
+
+module Safe = struct
+  let[@inline never] perform (_ : Handler.t @ local yielding) eff = perform eff
+end
+
 exception Out_of_fibers = Out_of_fibers
+
 type exn += Unhandled: 'a t -> exn
+
 exception Continuation_already_resumed
 
 let () =
@@ -123,8 +136,11 @@ module Deep = struct
 
   (* FIXME Upstream the 3-parameter version of continuation and use it to
            maintain type safety here. *)
-  let[@inline] to_continuation (f : _ continuation -> 'a) (k : _ continuation_)
-      =
+  let[@inline]
+    to_continuation
+      (f : (_ continuation -> 'a) @ local)
+      (k : _ continuation_)
+    =
     f (Obj.magic k)
 
   let[@inline] of_continuation (f : _ continuation_ -> 'a) (k : _ continuation)
@@ -155,6 +171,41 @@ module Deep = struct
   let[@inline] discontinue_with_backtrace k =
     of_continuation discontinue_with_backtrace k
 
+  module Safe = struct
+    type ('a,'b) handler =
+      { retc: Handler.t @ local -> 'a -> 'b;
+        exnc: Handler.t @ local -> exn -> 'b;
+        effc: 'c. Handler.t @ local -> 'c t
+              -> (('c,'b) continuation -> 'b) option @ local }
+
+    type 'a effect_handler =
+      { effc: 'b. Handler.t @ local -> 'b t
+              -> (('b,'a) continuation -> 'a) option @ local }
+
+    let match_with comp arg (handler : (_, _) handler) =
+      let effc eff k last_fiber =
+        match handler.effc (Handler.unsafe_make ()) eff with
+        | Some f -> to_continuation f (Cont k) [@nontail]
+        | None -> reperform eff k last_fiber
+      in
+      with_stack
+        (fun x -> handler.retc (Handler.unsafe_make ()) x [@nontail])
+        (fun e -> handler.exnc (Handler.unsafe_make ()) e [@nontail])
+        effc
+        (fun arg -> comp (Handler.unsafe_make ()) arg [@nontail])
+        arg
+
+    let try_with comp arg (handler : _ effect_handler) =
+      let effc' eff k last_fiber =
+        match handler.effc (Handler.unsafe_make ()) eff with
+        | Some f -> to_continuation f (Cont k) [@nontail]
+        | None -> reperform eff k last_fiber
+      in
+      with_stack (fun x -> x) (fun e -> raise e) effc'
+        (fun arg -> comp (Handler.unsafe_make ()) arg [@nontail])
+        arg
+  end
+
   module Preemptible = struct
     type ('a,'b) handler =
       { retc: 'a -> 'b;
@@ -182,6 +233,39 @@ module Deep = struct
         ; tickc = on_tick
         };
     ;;
+
+    module Safe = struct
+      type ('a,'b) handler =
+        { retc: Handler.t @ local -> 'a -> 'b;
+          exnc: Handler.t @ local -> exn -> 'b;
+          effc: 'c. Handler.t @ local -> 'c t
+                -> (('c,'b) continuation -> 'b) option @ local;
+          tickc: unit -> tick_outcome }
+
+      let match_with comp arg (handler : (_, _) handler) =
+        let effc eff k last_fiber =
+          match handler.effc (Handler.unsafe_make ()) eff with
+          | Some f ->
+            cont_set_last_fiber k last_fiber;
+            to_continuation f (Cont k) [@nontail]
+          | None -> reperform eff k last_fiber
+        in
+        with_stack_preemptible
+          (fun x -> handler.retc (Handler.unsafe_make ()) x [@nontail])
+          (fun e -> handler.exnc (Handler.unsafe_make ()) e [@nontail])
+          effc handler.tickc
+          (fun arg -> comp (Handler.unsafe_make ()) arg [@nontail])
+          arg
+
+      let try_with ~on_tick comp arg
+            (handler : _ Safe.effect_handler) =
+        match_with comp arg
+          { retc = (fun _ x -> x);
+            exnc = (fun _ e -> raise e);
+            effc = (fun (type c) h (eff : c t) ->
+              exclave_ handler.effc h eff);
+            tickc = on_tick }
+    end
   end
 
   external get_callstack :
@@ -237,6 +321,11 @@ module Shallow = struct
   let discontinue_with_backtrace k v bt handler =
     continue_gen k (fun e -> Printexc.raise_with_backtrace e bt) v handler
 
+  module Safe = struct
+    let fiber f =
+      fiber (fun arg -> f (Handler.unsafe_make ()) arg [@nontail])
+  end
+
   module Preemptible = struct
     type ('a,'b) handler =
         { retc: 'a -> 'b;
@@ -263,6 +352,38 @@ module Shallow = struct
 
     let discontinue_with_backtrace k v bt handler =
       continue_gen k (fun e -> Printexc.raise_with_backtrace e bt) v handler
+
+    module Safe = struct
+      type ('a,'b) handler =
+          { retc: Handler.t @ local -> 'a -> 'b;
+            exnc: Handler.t @ local -> exn -> 'b;
+            effc: 'c. Handler.t @ local -> 'c t
+                  -> (('c,'a) continuation -> 'b) option @ local;
+            tickc: unit -> tick_outcome }
+
+      let continue_gen (Cont k) resume_fun v (handler : (_, _) handler) =
+        let effc eff k last_fiber =
+          match handler.effc (Handler.unsafe_make ()) eff with
+          | Some f ->
+            cont_set_last_fiber k last_fiber;
+            f (Cont k) [@nontail]
+          | None -> reperform eff k last_fiber
+        in
+        with_handler k
+          (fun x -> handler.retc (Handler.unsafe_make ()) x [@nontail])
+          (fun e -> handler.exnc (Handler.unsafe_make ()) e [@nontail])
+          effc (This handler.tickc)
+          resume_fun v
+
+      let continue_with k v handler =
+        continue_gen k (fun x -> x) v handler
+
+      let discontinue_with k v handler =
+        continue_gen k (fun e -> raise e) v handler
+
+      let discontinue_with_backtrace k v bt handler =
+        continue_gen k (fun e -> Printexc.raise_with_backtrace e bt) v handler
+    end
   end
 
   external get_callstack :
