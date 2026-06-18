@@ -195,6 +195,10 @@ and apply_coercion_result loc strict funct params args cc_res =
                       ap_result_layout=Lambda.layout_module;
                       ap_region_close=Rc_normal;
                       ap_mode=alloc_heap;
+                      (* Functor-coercion stub: [funct] is already lowered to
+                         lambda here, so its yielding mode is unavailable;
+                         conservatively may yield *)
+                      ap_yielding=May_yield;
                       ap_tailcall=Default_tailcall;
                       ap_inlined=Default_inlined;
                       ap_specialised=Default_specialise;
@@ -461,6 +465,9 @@ let eval_rec_bindings bindings cont =
              ap_args=[loc; shape];
              ap_region_close=Rc_normal;
              ap_mode=alloc_heap;
+             (* [init_mod] just allocates a placeholder module; it never runs
+                user code, so it can't yield *)
+             ap_yielding=Unyielding;
              ap_tailcall=Default_tailcall;
              ap_inlined=Default_inlined;
              ap_specialised=Default_specialise;
@@ -491,6 +498,9 @@ let eval_rec_bindings bindings cont =
           ap_args=[shape; Lvar id; rhs];
           ap_region_close=Rc_normal;
           ap_mode=alloc_heap;
+          (* [update_mod] backpatches the placeholder's fields without calling
+             them, so it can't yield *)
+          ap_yielding=Unyielding;
           ap_tailcall=Default_tailcall;
           ap_inlined=Default_inlined;
           ap_specialised=Default_specialise;
@@ -641,18 +651,33 @@ and transl_module ~scopes cc rootpath mexp =
         compile_functor ~scopes mexp cc rootpath loc) ()
   | Tmod_apply(funct, arg, ccarg) ->
       let translated_arg = transl_module ~scopes ccarg None arg in
-      transl_apply ~scopes ~loc ~cc mexp.mod_env funct translated_arg
+      transl_apply ~scopes ~loc ~cc mexp.mod_env funct
+        ~arg_mode:(Some (fst arg.mod_mode)) translated_arg
   | Tmod_apply_unit funct ->
-      transl_apply ~scopes ~loc ~cc mexp.mod_env funct lambda_unit
+      transl_apply ~scopes ~loc ~cc mexp.mod_env funct ~arg_mode:None
+        lambda_unit
   | Tmod_constraint(arg, _, _, ccarg) ->
       transl_module ~scopes (compose_coercions cc ccarg) rootpath arg
   | Tmod_unpack(arg, _) ->
       apply_coercion loc Strict cc
         (Translcore.transl_exp ~scopes Jkind.Sort.Const.for_module arg)
 
-and transl_apply ~scopes ~loc ~cc mod_env funct translated_arg =
+and transl_apply ~scopes ~loc ~cc mod_env funct ~arg_mode translated_arg =
   let inlined_attribute =
     Translattribute.get_inlined_attribute_on_module funct
+  in
+  (* Applying a functor runs its body, which can perform a free effect if the
+     functor closes over a yielding value (the functor's own mode) or uses a
+     yielding argument it is given (the argument's mode). *)
+  let ap_yielding =
+    let open Mode in
+    let yieldings =
+      Value.proj_comonadic Yielding (fst funct.mod_mode)
+      :: (match arg_mode with
+          | None -> []
+          | Some am -> [Value.proj_comonadic Yielding am])
+    in
+    Translmode.transl_yielding_mode_l (Yielding.join yieldings)
   in
   oo_wrap mod_env true
     (apply_coercion loc Strict cc)
@@ -663,6 +688,7 @@ and transl_apply ~scopes ~loc ~cc mod_env funct translated_arg =
        ap_result_layout = Lambda.layout_module;
        ap_region_close=Rc_normal;
        ap_mode=alloc_heap;
+       ap_yielding;
        ap_tailcall=Default_tailcall;
        ap_inlined=inlined_attribute;
        ap_specialised=Default_specialise;
@@ -987,6 +1013,9 @@ and transl_include_functor ~generative ~input_repr modl params scopes loc =
     ap_result_layout = Lambda.layout_module;
     ap_region_close=Rc_normal;
     ap_mode = alloc_heap;
+    (* [include functor]: the functor is applied to the enclosing structure,
+       whose yielding mode we don't have here, so conservatively may yield *)
+    ap_yielding = May_yield;
     ap_tailcall = Default_tailcall;
     ap_inlined = inlined_attribute;
     ap_specialised = Default_specialise;
@@ -1207,6 +1236,9 @@ let toploop_getvalue id =
     ap_result_layout = Lambda.layout_any_value;
     ap_region_close=Rc_normal;
     ap_mode=alloc_heap;
+    (* [Toploop.getvalue] is a table lookup; it never runs user code, so it
+       can't yield *)
+    ap_yielding=Unyielding;
     ap_tailcall=Default_tailcall;
     ap_inlined=Default_inlined;
     ap_specialised=Default_specialise;
@@ -1229,6 +1261,9 @@ let toploop_setvalue id lam =
     ap_result_layout = Lambda.layout_unit;
     ap_region_close=Rc_normal;
     ap_mode=alloc_heap;
+    (* [Toploop.setvalue] stores [lam] in a table without calling it, so it
+       can't yield *)
+    ap_yielding=Unyielding;
     ap_tailcall=Default_tailcall;
     ap_inlined=Default_inlined;
     ap_specialised=Default_specialise;
@@ -1457,6 +1492,9 @@ let transl_instance_impl
       ap_tailcall = Default_tailcall;
       ap_specialised = Default_specialise;
       ap_mode = alloc_heap;
+      (* Runtime instantiation of a parameterised functor; always inlined, so
+         this is conservative *)
+      ap_yielding = May_yield;
       ap_region_close = Rc_normal;
       ap_probe = None;
     }

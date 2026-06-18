@@ -293,11 +293,12 @@ and expression_desc =
         ret_mode : Mode.Alloc.l modes;
         ret_sort : Jkind.sort;
         alloc_mode : alloc_mode;
+        yielding : Mode.Yielding.l;
         zero_alloc : Zero_alloc.t;
       }
   | Texp_apply of
       expression * (arg_label * apply_arg) list * apply_position *
-        Mode.Locality.l * Zero_alloc.assume option
+        Mode.Locality.l * Mode.Yielding.l * Zero_alloc.assume option
   | Texp_match of
       expression * Jkind.sort * computation case list * value case list
       * partial
@@ -1521,7 +1522,7 @@ let rec fold_antiquote_exp f  acc exp =
   | Texp_function { params; body; _ } ->
       let acc = fold_antiquote_fun_params f acc params in
       fold_antiquote_function_body f acc body
-  | Texp_apply (exp, list, _, _, _) ->
+  | Texp_apply (exp, list, _, _, _, _) ->
       let acc = fold_antiquote_exp f acc exp in
       fold_antiquote_args f acc list
   | Texp_match (exp, _, cases, eff_cases, _) ->
