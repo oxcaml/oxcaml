@@ -3945,12 +3945,12 @@ AS_IF([test x"$libdir_given" = 'xno'],
       [AC_MSG_ERROR(m4_normalize([--with-relative-libdir requires an explicit
         relative path]))])])],
   [AS_IF([test x"$bindir_to_libdir" != 'x'],
-    [AC_MSG_ERROR(m4_normalize([--with-relative-libdir and --libdir cannot both
-      be specified]))])])
+    [AC_MSG_ERROR(m4_normalize([--without-relative-libdir must be used with
+      --libdir]))])])
 
 AS_IF([test x"$bindir_to_libdir" != 'x' && test x"$TARGET_LIBDIR" != 'x'],
-  [AC_MSG_ERROR(m4_normalize([--with-relative-libdir and TARGET_LIBDIR cannot
-    both be specified]))])
+  [AC_MSG_ERROR(m4_normalize([--without-relative-libdir must be used if
+     TARGET_LIBDIR is specified]))])
 
 # Define a few macros that were defined in config/m-nt.h
 # but whose value is not guessed properly by configure
