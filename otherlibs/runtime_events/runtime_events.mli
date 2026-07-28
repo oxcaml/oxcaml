@@ -206,13 +206,13 @@ ended. Only emitted if non-zero.
 (**
 Total {b words} allocated in the minor heap of this Domain in the
 last minor collection.
-@since 5.4
+@since 5.5
 *)
 | EV_C_MINOR_PROMOTED_WORDS
 (**
 Total {b words} promoted from the minor heap of this Domain to the major heap
 in the last minor collection.
-@since 5.4
+@since 5.5
 *)
 | EV_C_MAJOR_DIRECT_ALLOCATED_WORDS
 (**
