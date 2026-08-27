@@ -126,7 +126,12 @@ typedef enum {
     EV_COMPACT_RELEASE,
     EV_EMPTY_MINOR,
     EV_MINOR_EPHE_CLEAN,
+<<<<<<< OxCaml
     EV_MINOR_DEPENDENT,
+||||||| Upstream OCaml
+=======
+    EV_EXPLICIT_GC_RAMP_UP,
+>>>>>>> ocaml/ocaml#15001
 } ev_runtime_phase;
 
 typedef enum {
@@ -165,7 +170,15 @@ typedef enum {
     EV_C_STACK_IDLED,
     EV_C_STACK_WOKEN,
 
+<<<<<<< OxCaml
     EV_C_MAJOR_DIRECT_ALLOCATED_WORDS,
+||||||| Upstream OCaml
+    EV_C_MAJOR_DIRECT_ALLOCATED_WORDS
+=======
+    EV_C_MAJOR_DIRECT_ALLOCATED_WORDS,
+    EV_C_MAJOR_SUSPENDED_ALLOCATED_WORDS,
+    EV_C_MAJOR_RESUMED_ALLOCATED_WORDS
+>>>>>>> ocaml/ocaml#15001
 } ev_runtime_counter;
 
 typedef enum {

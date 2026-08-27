@@ -45,6 +45,8 @@ type runtime_counter =
 | EV_C_STACK_IDLED
 | EV_C_STACK_WOKEN
 | EV_C_MAJOR_DIRECT_ALLOCATED_WORDS
+| EV_C_MAJOR_SUSPENDED_ALLOCATED_WORDS
+| EV_C_MAJOR_RESUMED_ALLOCATED_WORDS
 
 type runtime_phase =
 | EV_EXPLICIT_GC_SET
@@ -97,7 +99,12 @@ type runtime_phase =
 | EV_COMPACT_RELEASE
 | EV_EMPTY_MINOR
 | EV_MINOR_EPHE_CLEAN
+<<<<<<< OxCaml
 | EV_MINOR_DEPENDENT
+||||||| Upstream OCaml
+=======
+| EV_EXPLICIT_GC_RAMP_UP
+>>>>>>> ocaml/ocaml#15001
 
 type lifecycle =
   EV_RING_START
@@ -160,7 +167,19 @@ let runtime_counter_name counter =
   | EV_C_STACK_WOKEN ->
     "stack_woken"
   | EV_C_MAJOR_DIRECT_ALLOCATED_WORDS ->
+<<<<<<< OxCaml
     "major_direct_allocated_words"
+||||||| Upstream OCaml
+      "major_direct_allocated_words"
+
+=======
+      "major_direct_allocated_words"
+  | EV_C_MAJOR_SUSPENDED_ALLOCATED_WORDS ->
+      "major_suspended_allocated_words"
+  | EV_C_MAJOR_RESUMED_ALLOCATED_WORDS ->
+      "major_resumed_allocated_words"
+
+>>>>>>> ocaml/ocaml#15001
 
 let runtime_phase_name phase =
   match phase with
@@ -214,7 +233,12 @@ let runtime_phase_name phase =
   | EV_COMPACT_RELEASE -> "compaction_release"
   | EV_EMPTY_MINOR -> "empty_minor"
   | EV_MINOR_EPHE_CLEAN -> "minor_ephe_clean"
+<<<<<<< OxCaml
   | EV_MINOR_DEPENDENT -> "minor_dependent"
+||||||| Upstream OCaml
+=======
+  | EV_EXPLICIT_GC_RAMP_UP -> "explicit_gc_ramp_up"
+>>>>>>> ocaml/ocaml#15001
 
 let lifecycle_name lifecycle =
   match lifecycle with
