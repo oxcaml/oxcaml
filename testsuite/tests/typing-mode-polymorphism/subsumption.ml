@@ -540,3 +540,17 @@ end
 module Self_simplified_self :
   sig val f : 'a @ local -> ('a @ local -> unit) -> unit end
 |}]
+
+module Weak_mode_at_application = struct
+  let mk () = fun (x : string) (y : int) -> y
+  let h = mk ()
+  module F (X : sig end) = struct let f = h end
+  module M = F (struct end)
+  let force (s @ local) = h s 0
+end
+[%%expect{|
+Line 6, characters 28-29:
+6 |   let force (s @ local) = h s 0
+                                ^
+Error: This value is "local" to the parent region but is expected to be "global".
+|}]
