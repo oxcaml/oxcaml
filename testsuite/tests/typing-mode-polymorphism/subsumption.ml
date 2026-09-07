@@ -549,8 +549,14 @@ module Weak_mode_at_application = struct
   let force (s @ local) = h s 0
 end
 [%%expect{|
-Line 6, characters 28-29:
-6 |   let force (s @ local) = h s 0
-                                ^
-Error: This value is "local" to the parent region but is expected to be "global".
+module Weak_mode_at_application :
+  sig
+    val mk : unit @ 'm -> string @ 'n -> int @ 'o -> int @ 'p
+    val h : string @ local -> int -> int @ [> dynamic]
+    module F :
+      functor (X : sig end) ->
+        sig val f : string @ local -> int -> int @ [> dynamic] end
+    module M : sig val f : string @ local -> int -> int @ [> dynamic] end
+    val force : string @ [> local] -> int @ [> dynamic]
+  end
 |}]
