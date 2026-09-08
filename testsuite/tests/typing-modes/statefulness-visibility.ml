@@ -1961,9 +1961,6 @@ Error: Signature mismatch:
        The return mode was expected to be "read_write" but is "read"
        because it is a tuple that contains the expression at line 4, characters 31-44
        which is "read"
-       because it is a record whose field "write" is the expression at line 4, characters 41-42
-       which is "read"
-       because it is an element of the tuple at file "_none_", line 1
 |}]
 
 module _ : sig
@@ -1991,9 +1988,6 @@ Error: Signature mismatch:
        The return mode was expected to be "read_write" but is "write"
        because it is a tuple that contains the expression at line 4, characters 17-29
        which is "write"
-       because it is a record whose field "read" is the expression at line 4, characters 26-27
-       which is "write"
-       because it is an element of the tuple at file "_none_", line 1
 |}]
 
 module _ : sig
@@ -2024,7 +2018,6 @@ Error: Signature mismatch:
        The return mode was expected to be "read_write" but is weaker than "write"
        because it is a tuple that contains the expression at line 4, characters 17-29
        which is "write"
-       because it is a record whose field "read" (with some modality) is the expression at line 4, characters 26-27
 |}]
 
 (* Lattice structure: [reading] and [writing] meet to become [stateless].
