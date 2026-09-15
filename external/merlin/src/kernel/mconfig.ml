@@ -600,6 +600,7 @@ let ocaml_ignored_flags =
     "-flambda2-advanced-meet";
     "-lto-support";
     "-no-lto-support";
+    "-reaper-solve";
     "-directory";
     "-typing-recovery";
     (* Jane Street specific *)
@@ -796,6 +797,8 @@ let ocaml_ignored_flags =
     "-dcfg";
     "-dcfg-invariants";
     "-dcmm-invariants";
+    "-dcmm-check-machtypes";
+    "-dcmm-no-check-machtypes";
     "-ddebug-avail-sets";
     "-ddebug-available-regs";
     "-dfexpr";

@@ -637,6 +637,12 @@ let record_frame_label live dbg =
     ~live_offset:(compute_live_offset live) dbg;
   label_to_asm_label ~section:Text lbl
 
+(* The instructions whose [dbg] is passed to this function (as [Dbg_other] or
+   [Dbg_raise]) must be the ones for which the [*_dbg_in_frame_descr] functions
+   of [Cfg_merge_blocks] return [true] (they defer to
+   [Arch.operation_dbg_in_frame_descr] for specific operations): blocks
+   differing only in debug info would otherwise be merged, making backtraces
+   wrong. *)
 let record_frame live dbg =
   let lbl = record_frame_label live dbg in
   D.define_label lbl
@@ -1784,7 +1790,8 @@ let emit_reinterpret_cast (cast : Cmm.reinterpret_cast) i =
   let open Simd_instrs in
   let distinct = not (Reg.same_loc i.arg.(0) i.res.(0)) in
   match cast with
-  | Int_of_value | Value_of_int -> if distinct then I.mov (arg i 0) (res i 0)
+  | Int_of_value | Int_of_pointer | Value_of_int ->
+    if distinct then I.mov (arg i 0) (res i 0)
   | Float_of_float32 | Float32_of_float ->
     if distinct then movss (arg i 0) (res i 0)
   | V128_of_vec (Vec128 | Vec256 | Vec512) ->
@@ -2310,7 +2317,7 @@ let emit_instr ~first ~last ~fallthrough i =
           | XFat_pointer ->
             I.add (arg i (k + 1)) (arg i k);
             k + 2
-          | XInt | XInt8 | XInt16 | XInt32 | XInt64 | XFloat | XFloat32
+          | XInt | XInt8 | XInt16 | XInt32 | XInt64 | XMask | XFloat | XFloat32
           | XVec128 | XVec256 | XVec512 ->
             k + 1
           | XDummy_int | XDummy_float -> k)

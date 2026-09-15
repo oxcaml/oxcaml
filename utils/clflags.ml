@@ -212,6 +212,7 @@ let as_parameter = ref false            (* -as-parameter *)
 let as_argument_for = ref None          (* -as-argument-for *)
 let instantiate = ref false             (* -instantiate *)
 let functorize = ref false              (* -functorize *)
+let reaper_solve = ref false            (* -reaper-solve *)
 let dump_source = ref false             (* -dsource *)
 let dump_parsetree = ref false          (* -dparsetree *)
 and dump_typedtree = ref false          (* -dtypedtree *)
@@ -403,6 +404,7 @@ let force_slash = ref false             (* for ocamldep *)
 let clambda_checks = ref false          (* -clambda-checks *)
 let cmm_invariants =
   ref Config.with_cmm_invariants        (* -dcmm-invariants *)
+let check_machtypes = ref false         (* -dcmm-[no-]check-machtypes *)
 
 let parsetree_ghost_loc_invariant = ref false
   (* -dparsetree-ghost-loc-invariant *)

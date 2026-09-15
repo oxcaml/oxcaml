@@ -192,6 +192,7 @@ val as_parameter : bool ref
 val as_argument_for : string option ref
 val instantiate : bool ref
 val functorize : bool ref
+val reaper_solve : bool ref
 val dump_source : bool ref
 val dump_parsetree : bool ref
 val dump_typedtree : bool ref
@@ -349,6 +350,7 @@ val unbox_free_vars_of_closures : bool ref
 val unbox_specialised_args : bool ref
 val clambda_checks : bool ref
 val cmm_invariants : bool ref
+val check_machtypes : bool ref
 val parsetree_ghost_loc_invariant : bool ref
 val default_inline_max_depth : int
 val inline_max_depth : Int_arg_helper.parsed ref

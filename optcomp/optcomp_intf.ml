@@ -71,6 +71,8 @@ module type Flambda2 = sig
     register_globals:bool ->
     Jsoo_imports.Code.jsir_file list ->
     Jsoo_imports.Code.program
+
+  val reaper_lto_solve : cmx_files:string list -> ltosol_file:string -> unit
 end
 
 module type File_extensions = sig
