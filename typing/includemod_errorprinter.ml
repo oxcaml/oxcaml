@@ -306,6 +306,7 @@ module Is_modal = struct
     | Core s -> core_sigitem_symptom s
     | Module_type d -> module_type_symptom d.symptom
     | Module_type_declaration _ | Unrepresentable_item _ -> None
+    | Visibility _ -> None
 
   and core_sigitem_symptom = function
     | Value_descriptions d -> value_mismatch d.symptom
@@ -1185,6 +1186,19 @@ and sigitem ~expansion_token ~env ~before ~ctx (name,s) = match s with
           (Jkind.Violation.report_with_offender
              ~offender:(fun ppf -> Printtyp.type_expr ppf ty) env.i_env)
           violation
+      in
+      dwith_context ctx printer :: before
+  | Visibility { got; expected; _ } ->
+      let describe : Types.visibility -> string = function
+        | Exported -> "exported"
+        | Unmentionable -> "unmentionable"
+        | Hidden -> "hidden"
+      in
+      let printer =
+        Fmt.dprintf
+          "@[<hv>%a is %s in the implementation,@ \
+           but the interface requires it to be %s@]"
+          Style.inline_code (Ident.name name) (describe got) (describe expected)
       in
       dwith_context ctx printer :: before
 and module_type_decl ~expansion_token ~env ~before ~ctx id diff =
