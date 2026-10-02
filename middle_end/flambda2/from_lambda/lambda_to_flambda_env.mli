@@ -38,6 +38,10 @@ val create :
   fdo:Fdo_from_lambda_env.t option ->
   t
 
+val add_never_called_continuation : t -> Continuation.t -> t
+
+val is_never_called_continuation : t -> Continuation.t -> bool
+
 val current_unit : t -> Compilation_unit.t
 
 (** The FDO state of the function being translated (see [Fdo_from_lambda_env]),
