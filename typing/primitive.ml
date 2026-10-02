@@ -46,6 +46,7 @@ type native_repr =
   | Unextended_bits8
   | Unextended_bits16
   | Raw_pointer
+  | Repr_never_returns
 
 type native_repr_or_elided = Native_repr of native_repr | Elided_void
 
@@ -112,7 +113,8 @@ type value_check = Bad_attribute | Bad_layout | Elided | Ok_value
 let check_ocaml_value = function
   | Native_repr (Same_as_ocaml_repr (Base Scannable)) -> Ok_value
   | Native_repr (Same_as_ocaml_repr _
-                | Repr_poly) -> Bad_layout
+                | Repr_poly
+                | Repr_never_returns) -> Bad_layout
   | Native_repr (Unboxed_float _
                 | Unboxed_vector _
                 | Unboxed_mask
@@ -339,6 +341,7 @@ let print p osig_val_decl =
   let needs_unboxed_attribute = function
     | Same_as_ocaml_repr (Base Scannable)
     | Repr_poly
+    | Repr_never_returns
     | Unpacked_product _
     | Raw_pointer
     | Unboxed_or_untagged_integer (Untagged_int | Untagged_int8
@@ -375,7 +378,8 @@ let print p osig_val_decl =
     | Unextended_bits8
     | Unextended_bits16
     | Raw_pointer
-    | Repr_poly -> false
+    | Repr_poly
+    | Repr_never_returns -> false
   in
   let all_unboxed = for_all needs_unboxed_attribute in
   let all_untagged = for_all is_untagged in
@@ -411,7 +415,8 @@ let print p osig_val_decl =
     @
     (match repr with
      | Native_repr (Same_as_ocaml_repr (Base Scannable))
-     | Native_repr Repr_poly -> []
+     | Native_repr Repr_poly
+     | Native_repr Repr_never_returns -> []
      | Native_repr (Unboxed_float _
                    | Unboxed_vector _
                    | Unboxed_mask
@@ -502,6 +507,18 @@ let equal_unboxed_vector_size v1 v2 =
 
 let equal_native_repr nr1 nr2 =
   match nr1, nr2 with
+  | Repr_never_returns, Repr_never_returns -> true
+  | Repr_never_returns, (Repr_poly | Unboxed_float _
+                        | Unboxed_or_untagged_integer _ | Unboxed_vector _
+                        | Unboxed_mask | Same_as_ocaml_repr _
+                        | Unpacked_product _ | Unextended_bits8
+                        | Unextended_bits16 | Raw_pointer)
+  | (Repr_poly | Unboxed_float _
+    | Unboxed_or_untagged_integer _ | Unboxed_vector _
+    | Unboxed_mask | Same_as_ocaml_repr _
+    | Unpacked_product _ | Unextended_bits8
+    | Unextended_bits16 | Raw_pointer), Repr_never_returns
+    -> false
   | Repr_poly, Repr_poly -> true
   | Repr_poly, (Unboxed_float _ | Unboxed_or_untagged_integer _
                | Unboxed_vector _ | Unboxed_mask | Same_as_ocaml_repr _
@@ -595,6 +612,11 @@ let native_name_is_external p =
   let nat_name = native_name p in
   nat_name <> "" && nat_name.[0] <> '%'
 
+let prim_name_never_returns name =
+  match name with
+  | "%raise" | "%reraise" | "%raise_notrace" | "%raise_with_backtrace" -> true
+  | _ -> false
+
 module Repr_check = struct
 
   type result =
@@ -614,7 +636,8 @@ module Repr_check = struct
     | Unboxed_float _ | Unboxed_or_untagged_integer _ | Unboxed_vector _
     | Unboxed_mask -> true
     | Same_as_ocaml_repr _ | Repr_poly | Unpacked_product _
-    | Unextended_bits8 | Unextended_bits16 | Raw_pointer -> false
+    | Unextended_bits8 | Unextended_bits16 | Raw_pointer
+    | Repr_never_returns -> false
 
   let rec sort_contains_bits8_or_bits16 : Jkind_types.Sort.Const.t -> bool =
     function
@@ -650,12 +673,12 @@ module Repr_check = struct
       else []
     | Unextended_bits8 | Unextended_bits16
     | Unboxed_float _ | Unboxed_or_untagged_integer _ | Unboxed_vector _
-    | Unboxed_mask | Raw_pointer | Repr_poly -> []
+    | Unboxed_mask | Raw_pointer | Repr_poly | Repr_never_returns -> []
 
   let rec c_stub_return_errors = function
     | Same_as_ocaml_repr (Base _ | Product _)
     | Unboxed_float _ | Unboxed_or_untagged_integer _ | Unboxed_vector _
-    | Unboxed_mask | Repr_poly -> []
+    | Unboxed_mask | Repr_poly | Repr_never_returns -> []
     | Same_as_ocaml_repr (Addressable s) ->
       c_stub_return_errors (Same_as_ocaml_repr s)
     | Same_as_ocaml_repr (Univar _) ->
@@ -699,15 +722,18 @@ module Repr_check = struct
       (List.init (arity+1) (fun _ -> repr))
       prim
 
-  let no_non_value_repr prim =
+  let no_non_value_repr ~never_returns prim =
     let arity = prim.prim_apply_arity in
-    check
-      (List.init (arity+1)
-         (fun _ repr ->
-            if value_or_unboxed_or_untagged repr
-            then []
-            else [Expected_value_prim]))
-      prim
+    let value_check repr =
+      if value_or_unboxed_or_untagged repr
+      then []
+      else [Expected_value_prim]
+    in
+    let res_check = function
+      | Repr_never_returns when never_returns -> []
+      | repr -> value_check repr
+    in
+    check (List.init arity (fun _ -> value_check) @ [res_check]) prim
 
   let check_c_stub ~builtin prim =
     (* CR mshinwell: it would be better to reject non-compilable shapes here
@@ -1374,7 +1400,7 @@ let prim_has_valid_reprs ~loc prim =
                   (List.map (fun sort -> Same_as_ocaml_repr sort)
                      (I.sort intrinsic))
               | exception Not_found ->
-                if is_builtin_prim_name name then no_non_value_repr
+                if is_builtin_prim_name name then
                   (* These can probably support non-value reprs if the
                      need arises:
                      {|
@@ -1383,6 +1409,8 @@ let prim_has_valid_reprs ~loc prim =
                        | "%sendcache"
                      |}
                   *)
+                  no_non_value_repr
+                    ~never_returns:(prim_name_never_returns name)
                 else
                   check_c_stub ~builtin:prim.prim_c_builtin)
   in

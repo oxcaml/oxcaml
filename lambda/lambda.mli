@@ -520,6 +520,7 @@ and extern_repr =
   | Raw_pointer
   (** A fat-pointer argument (unboxed pair of a [value] base and a [bits64]
       byte offset), passed to C as a single raw pointer: base + offset. *)
+  | Repr_never_returns
 
 and external_call_description =
   (extern_repr, extern_repr) Primitive.description_gen
