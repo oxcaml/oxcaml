@@ -2,10 +2,8 @@ let code f_0 deleted in
 let code foo_1 deleted in
 let code bar_2 deleted in
 let code inline(never) loopify(never) size(3) newer_version_of(f_0)
-      f_0_1 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        : imm tagged =
-  goto exn pop(reraise exn) ($Stdlib.camlStdlib__Exit1460_42)
+      f_0_1 (param : imm tagged) my_closure &my_alloc_region my_depth : any =
+  goto exn pop(reraise exn) ($Stdlib.camlStdlib__Exit1458_42)
 in
 let $f_1 = closure f_0_1 @f &toplevel in
 let code loopify(never) size(4) newer_version_of(foo_1)
