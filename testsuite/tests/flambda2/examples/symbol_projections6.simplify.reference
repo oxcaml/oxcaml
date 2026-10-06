@@ -18,6 +18,7 @@ let $immstring_0 = "FOO" in
      goto k (0))
   where k (foo : imm tagged) =
     let foo_1 = foo in
+<<<<<<< HEAD
     let set_of_closures $f_1 = closure f_0_1 @f &toplevel with { foo = foo }
         end
     and code loopify(never) size(11) newer_version_of(f_0)
@@ -26,10 +27,71 @@ let $immstring_0 = "FOO" in
       switch untagged
         | 0 -> ret ($h_2)
         | 1 -> ret ($g_3)
+||||||| parent of e9ea169fd4 (rework lifted constants)
+    let set_of_closures
+          $camlSymbol_projections6__f_1 =
+          closure f_0_1 @f &toplevel
+          with { foo = foo }
+        end
+    and code loopify(never) size(11) newer_version_of(f_0)
+          f_0_1 (b : imm tagged)
+            my_closure &my_alloc_region my_depth
+            -> k * k1
+            : val =
+      let untagged = %untag_imm (b) in
+      switch untagged
+        | 0 -> k ($camlSymbol_projections6__h_2)
+        | 1 -> k ($camlSymbol_projections6__g_3)
+=======
+    let code rec loopify(never) size(52) newer_version_of(g_2)
+          g_2_1 (y : imm tagged)
+            my_closure &my_alloc_region my_depth
+            -> k * k1
+            : [ 0 of [ 0 of val |1 of val ] * imm tagged ] =
+      let foo_2 =
+        %project_value_slot.[g].[foo] ($camlSymbol_projections6__g_3)
+      in
+      (let prim = %int_comp.lt (y, 0) in
+       switch prim
+         | 0 -> k2
+         | 1 -> k3
+         where k3 =
+           ((let untagged = %untag_imm (foo_2) in
+             switch untagged
+               | 0 -> k2
+               | 1 -> k3)
+              where k3 =
+                let Pmakeblock =
+                  %block.[`0`].my_alloc_region
+                    ($camlSymbol_projections6__g_3 ~ depth my_depth -> succ my_depth)
+                in
+                let Pmakeblock_1 =
+                  %block.[`0`].my_alloc_region (Pmakeblock, foo_2)
+                in
+                cont k (Pmakeblock_1)))
+        where k2 =
+          let Pmakeblock =
+            %block.[`1`].my_alloc_region
+              ($camlSymbol_projections6__g_3 ~ depth my_depth -> succ my_depth)
+          in
+          let Pmakeblock_1 = %block.[`0`].my_alloc_region (Pmakeblock, foo_2)
+          in
+          cont k (Pmakeblock_1)
+>>>>>>> e9ea169fd4 (rework lifted constants)
     and set_of_closures
+<<<<<<< HEAD
           $h_2 =
           closure h_1_1 @h &toplevel
           with { foo_1 = foo_1 }
+||||||| parent of e9ea169fd4 (rework lifted constants)
+          $camlSymbol_projections6__h_2 =
+          closure h_1_1 @h &toplevel
+          with { foo_1 = foo_1 }
+=======
+          $camlSymbol_projections6__g_3 =
+          closure g_2_1 @g &toplevel
+          with { foo = foo_1 }
+>>>>>>> e9ea169fd4 (rework lifted constants)
         end
     and code rec loopify(never) size(52) newer_version_of(h_1)
           h_1_1 (z : imm tagged)
@@ -63,13 +125,24 @@ let $immstring_0 = "FOO" in
           in
           goto ret (Pmakeblock_1)
     and set_of_closures
+<<<<<<< HEAD
           $g_3 =
           closure g_2_1 @g &toplevel
           with { foo_2 = foo_1 }
+||||||| parent of e9ea169fd4 (rework lifted constants)
+          $camlSymbol_projections6__g_3 =
+          closure g_2_1 @g &toplevel
+          with { foo_2 = foo_1 }
+=======
+          $camlSymbol_projections6__h_2 =
+          closure h_1_1 @h &toplevel
+          with { foo_1 = foo_1 }
+>>>>>>> e9ea169fd4 (rework lifted constants)
         end
-    and code rec loopify(never) size(52) newer_version_of(g_2)
-          g_2_1 (y : imm tagged)
+    and code loopify(never) size(11) newer_version_of(f_0)
+          f_0_1 (b : imm tagged)
             my_closure &my_alloc_region my_depth
+<<<<<<< HEAD
             : [ 0 of [ 0 of val |1 of val ] * imm tagged ] =
       let foo_2 = %project_value_slot.[g].[foo_2] ($g_3) in
       (let prim = %int_comp.lt (y, 0) in
@@ -98,6 +171,51 @@ let $immstring_0 = "FOO" in
           let Pmakeblock_1 = %block.[`0`].my_alloc_region (Pmakeblock, foo_2)
           in
           goto ret (Pmakeblock_1)
+||||||| parent of e9ea169fd4 (rework lifted constants)
+            -> k * k1
+            : [ 0 of [ 0 of val |1 of val ] * imm tagged ] =
+      let foo_2 =
+        %project_value_slot.[g].[foo_2] ($camlSymbol_projections6__g_3)
+      in
+      (let prim = %int_comp.lt (y, 0) in
+       switch prim
+         | 0 -> k2
+         | 1 -> k3
+         where k3 =
+           ((let untagged = %untag_imm (foo_2) in
+             switch untagged
+               | 0 -> k2
+               | 1 -> k3)
+              where k3 =
+                let Pmakeblock =
+                  %block.[`0`].my_alloc_region
+                    ($camlSymbol_projections6__g_3 ~ depth my_depth -> succ my_depth)
+                in
+                let Pmakeblock_1 =
+                  %block.[`0`].my_alloc_region (Pmakeblock, foo_2)
+                in
+                cont k (Pmakeblock_1)))
+        where k2 =
+          let Pmakeblock =
+            %block.[`1`].my_alloc_region
+              ($camlSymbol_projections6__g_3 ~ depth my_depth -> succ my_depth)
+          in
+          let Pmakeblock_1 = %block.[`0`].my_alloc_region (Pmakeblock, foo_2)
+          in
+          cont k (Pmakeblock_1)
+=======
+            -> k * k1
+            : val =
+      let untagged = %untag_imm (b) in
+      switch untagged
+        | 0 -> k ($camlSymbol_projections6__h_2)
+        | 1 -> k ($camlSymbol_projections6__g_3)
+    and set_of_closures
+          $camlSymbol_projections6__f_1 =
+          closure f_0_1 @f &toplevel
+          with { foo_2 = foo }
+        end
+>>>>>>> e9ea169fd4 (rework lifted constants)
     in
     let $. = Block 0 (foo, $f_1) in
     goto ret ($.)

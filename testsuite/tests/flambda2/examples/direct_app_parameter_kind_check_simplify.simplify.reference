@@ -23,6 +23,7 @@ let code loopify(never) size(7) newer_version_of(create_1)
   let Pmakeblock = %block.mut.[`0`].my_alloc_region (0) in
   goto ret (Pmakeblock)
 in
+<<<<<<< HEAD
 let $create_2 = closure create_1_1 @create &toplevel in
 (let Pmakeblock_0 = 0 in
  let `*match*` = Pmakeblock_0 in
@@ -32,6 +33,39 @@ let $create_2 = closure create_1_1 @create &toplevel in
    | 1 -> k
    where k1 =
      invalid)
+||||||| parent of e9ea169fd4 (rework lifted constants)
+(let Pmakeblock_0 = 0 in
+ let `*match*` = Pmakeblock_0 in
+ let prim = %is_int (`*match*`) in
+ switch prim
+   | 0 -> k1
+   | 1 -> k
+   where k1 =
+     invalid)
+=======
+let $camlDirect_app_parameter_kind_check_simplify =
+  Block 0 (0,
+           $camlDirect_app_parameter_kind_check_simplify__send_1,
+           $camlDirect_app_parameter_kind_check_simplify__create_2)
+in
+let Pmakeblock_0 = 0 in
+let `*match*` = Pmakeblock_0 in
+let prim = %is_int (`*match*`) in
+switch prim
+  | 0 -> k
+  | 1 -> done ($camlDirect_app_parameter_kind_check_simplify)
+>>>>>>> e9ea169fd4 (rework lifted constants)
   where k =
+<<<<<<< HEAD
     let $. = Block 0 (0, $send_1, $create_2) in
     goto ret ($.)
+||||||| parent of e9ea169fd4 (rework lifted constants)
+    let $camlDirect_app_parameter_kind_check_simplify =
+      Block 0 (0,
+               $camlDirect_app_parameter_kind_check_simplify__send_1,
+               $camlDirect_app_parameter_kind_check_simplify__create_2)
+    in
+    cont done ($camlDirect_app_parameter_kind_check_simplify)
+=======
+    invalid
+>>>>>>> e9ea169fd4 (rework lifted constants)

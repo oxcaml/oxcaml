@@ -2,6 +2,7 @@ let code aux_1 deleted in
 let code foobar_0 deleted in
 let env = %block.mut.[`0`].`toplevel` (42) in
 let env_1 = env in
+<<<<<<< HEAD
 let set_of_closures
       $foobar_1 =
       closure foobar_0_1 @foobar &toplevel
@@ -19,12 +20,44 @@ and set_of_closures
       with { env_1 = env_1 }
     end
 and code loopify(done) size(15) newer_version_of(aux_1)
+||||||| parent of e9ea169fd4 (rework lifted constants)
+let set_of_closures
+      $camlDeleted_code_printing__foobar_1 =
+      closure foobar_0_1 @foobar &toplevel
+      with { env = env }
+    end
+and code loopify(never) size(4) newer_version_of(foobar_0)
+      foobar_0_1 (param : imm tagged)
+        my_closure &my_alloc_region my_depth
+        -> k * k1
+        : imm tagged =
+  apply direct(aux_1_1 &my_alloc_region)
+    ($camlDeleted_code_printing__aux_2 : _ -> imm tagged) (0) -> k * k1
+and set_of_closures
+      $camlDeleted_code_printing__aux_2 =
+      closure aux_1_1 @aux &toplevel
+      with { env_1 = env_1 }
+    end
+and code loopify(done) size(15) newer_version_of(aux_1)
+=======
+let code loopify(done) size(15) newer_version_of(aux_1)
+>>>>>>> e9ea169fd4 (rework lifted constants)
       aux_1_1 (param : imm tagged)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   goto `self`
     where rec `self` =
+<<<<<<< HEAD
       let env_2 = %project_value_slot.[aux].[env_1] ($aux_2) in
+||||||| parent of e9ea169fd4 (rework lifted constants)
+      let env_2 =
+        %project_value_slot.[aux].[env_1] ($camlDeleted_code_printing__aux_2)
+      in
+=======
+      let env_2 =
+        %project_value_slot.[aux].[env] ($camlDeleted_code_printing__aux_2)
+      in
+>>>>>>> e9ea169fd4 (rework lifted constants)
       let Popaque = %opaque (0) in
       ((let untagged = %untag_imm (Popaque) in
         switch untagged
@@ -32,7 +65,30 @@ and code loopify(done) size(15) newer_version_of(aux_1)
           | 1 -> k)
          where k =
            let Pfield = %block_load.mut.[`0`] (env_2) in
+<<<<<<< HEAD
            goto ret (Pfield))
+||||||| parent of e9ea169fd4 (rework lifted constants)
+           cont k (Pfield))
+=======
+           cont k (Pfield))
+and set_of_closures
+      $camlDeleted_code_printing__aux_2 =
+      closure aux_1_1 @aux &toplevel
+      with { env = env_1 }
+    end
+and code loopify(never) size(4) newer_version_of(foobar_0)
+      foobar_0_1 (param : imm tagged)
+        my_closure &my_alloc_region my_depth
+        -> k * k1
+        : imm tagged =
+  apply direct(aux_1_1 &my_alloc_region)
+    ($camlDeleted_code_printing__aux_2 : _ -> imm tagged) (0) -> k * k1
+and set_of_closures
+      $camlDeleted_code_printing__foobar_1 =
+      closure foobar_0_1 @foobar &toplevel
+      with { env_1 = env }
+    end
+>>>>>>> e9ea169fd4 (rework lifted constants)
 in
 let $. = Block 0 (env, $foobar_1) in
 goto ret ($.)
