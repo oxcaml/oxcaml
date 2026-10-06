@@ -1,6 +1,7 @@
 let code `fn[tests8.ml:20,62--77]_2` deleted in
 let code `fn[tests8.ml:20,49--61]_3` deleted in
 let code map_foo_0 deleted and code `fn[tests8.ml:20,12--80]_1` deleted in
+<<<<<<< HEAD
 let code loopify(never) size(1) newer_version_of(`fn[tests8.ml:20,49--61]_3`)
       `fn[tests8.ml:20,49--61]_3_1` (x : val)
         my_closure &my_alloc_region my_depth
@@ -10,6 +11,19 @@ in
 let $`fn[tests8.ml:20,49--61]_3` =
   closure `fn[tests8.ml:20,49--61]_3_1` @`fn[tests8.ml:20,49--61]` &toplevel
 in
+||||||| parent of e9ea169fd4 (rework lifted constants)
+let code loopify(never) size(1) newer_version_of(`fn[tests8.ml:20,49--61]_3`)
+      `fn[tests8.ml:20,49--61]_3_1` (x : val)
+        my_closure &my_alloc_region my_depth
+        -> k * k1
+        : val =
+  cont k (x)
+in
+let $`camlTests8__fn[tests8.ml:20,49--61]_3` =
+  closure `fn[tests8.ml:20,49--61]_3_1` @`fn[tests8.ml:20,49--61]` &toplevel
+in
+=======
+>>>>>>> e9ea169fd4 (rework lifted constants)
 let code loopify(never) size(1) newer_version_of(`fn[tests8.ml:20,62--77]_2`)
       `fn[tests8.ml:20,62--77]_2_1` (param : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -19,8 +33,36 @@ in
 let $`fn[tests8.ml:20,62--77]_2` =
   closure `fn[tests8.ml:20,62--77]_2_1` @`fn[tests8.ml:20,62--77]` &toplevel
 in
+<<<<<<< HEAD
 let $map_foo_1 =
   closure map_foo_0_1 @map_foo &toplevel
+||||||| parent of e9ea169fd4 (rework lifted constants)
+let $camlTests8__map_foo_1 =
+  closure map_foo_0_1 @map_foo &toplevel
+=======
+let code loopify(never) size(1) newer_version_of(`fn[tests8.ml:20,49--61]_3`)
+      `fn[tests8.ml:20,49--61]_3_1` (x : val)
+        my_closure &my_alloc_region my_depth
+        -> k * k1
+        : val =
+  cont k (x)
+in
+let $`camlTests8__fn[tests8.ml:20,49--61]_3` =
+  closure `fn[tests8.ml:20,49--61]_3_1` @`fn[tests8.ml:20,49--61]` &toplevel
+in
+let code loopify(never) size(4) newer_version_of(`fn[tests8.ml:20,12--80]_1`)
+      `fn[tests8.ml:20,12--80]_1_1` (param : imm tagged)
+        my_closure &my_alloc_region my_depth
+        -> k * k1
+        : [ 0 | 0 of val * val ] =
+  apply direct(map_foo_0_1 &my_alloc_region) inlined(never)
+    ($camlTests8__map_foo_1 ~ depth do_not_inline -> do_not_inline
+     : _ -> [ 0 | 0 of val * val ])
+      ($`camlTests8__fn[tests8.ml:20,49--61]_3`,
+       $`camlTests8__fn[tests8.ml:20,62--77]_2`,
+       0)
+      -> k * k1
+>>>>>>> e9ea169fd4 (rework lifted constants)
 and code rec loopify(never) size(44) newer_version_of(map_foo_0)
       map_foo_0_1 (f : val, seq : val, param : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -44,6 +86,7 @@ and code rec loopify(never) size(44) newer_version_of(map_foo_0)
                   %block.[`0`].my_alloc_region
                     (apply_result, `fn[tests8.ml:20,12--80]`)
                 in
+<<<<<<< HEAD
                 goto ret (Pmakeblock)))
 and code loopify(never) size(4) newer_version_of(`fn[tests8.ml:20,12--80]_1`)
       `fn[tests8.ml:20,12--80]_1_1` (param : imm tagged)
@@ -54,6 +97,25 @@ and code loopify(never) size(4) newer_version_of(`fn[tests8.ml:20,12--80]_1`)
      : _ -> [ 0 | 0 of val * val ])
       ($`fn[tests8.ml:20,49--61]_3`, $`fn[tests8.ml:20,62--77]_2`, 0)
       -> ret
+||||||| parent of e9ea169fd4 (rework lifted constants)
+                cont k (Pmakeblock)))
+and code loopify(never) size(4) newer_version_of(`fn[tests8.ml:20,12--80]_1`)
+      `fn[tests8.ml:20,12--80]_1_1` (param : imm tagged)
+        my_closure &my_alloc_region my_depth
+        -> k * k1
+        : [ 0 | 0 of val * val ] =
+  apply direct(map_foo_0_1 &my_alloc_region) inlined(never)
+    ($camlTests8__map_foo_1 ~ depth do_not_inline -> do_not_inline
+     : _ -> [ 0 | 0 of val * val ])
+      ($`camlTests8__fn[tests8.ml:20,49--61]_3`,
+       $`camlTests8__fn[tests8.ml:20,62--77]_2`,
+       0)
+      -> k * k1
+=======
+                cont k (Pmakeblock)))
+and $camlTests8__map_foo_1 =
+  closure map_foo_0_1 @map_foo &toplevel
+>>>>>>> e9ea169fd4 (rework lifted constants)
 in
 let $. = Block 0 ($map_foo_1) in
 goto ret ($.)

@@ -7,14 +7,28 @@ let code loopify(never) size(2) newer_version_of(`!_0`)
   let Pfield = %block_load.mut.[`0`] (param) in
   goto ret (Pfield)
 in
+<<<<<<< HEAD
 let $`!_2` = closure `!_0_1` @`!` &toplevel in
 let esc_8bits = %block.mut.[`0`].`toplevel` (0) in
+||||||| parent of e9ea169fd4 (rework lifted constants)
+let $`camlFrom_odoc_texi__!_2` = closure `!_0_1` @`!` &toplevel in
+let esc_8bits = %block.mut.[`0`].`toplevel` (0) in
+=======
+let $`camlFrom_odoc_texi__!_2` = closure `!_0_1` @`!` &toplevel in
+>>>>>>> e9ea169fd4 (rework lifted constants)
 let code inline(never) loopify(never) size(1) newer_version_of(foo_1)
       foo_1_1 (x : val) my_closure &my_alloc_region my_depth : val =
   let Popaque = %opaque (x) in
   goto ret (Popaque)
 in
+<<<<<<< HEAD
 let $foo_3 = closure foo_1_1 @foo &toplevel in
+||||||| parent of e9ea169fd4 (rework lifted constants)
+let $camlFrom_odoc_texi__foo_3 = closure foo_1_1 @foo &toplevel in
+=======
+let $camlFrom_odoc_texi__foo_3 = closure foo_1_1 @foo &toplevel in
+let esc_8bits = %block.mut.[`0`].`toplevel` (0) in
+>>>>>>> e9ea169fd4 (rework lifted constants)
 (let Pfield = %block_load.mut.[`0`] (esc_8bits) in
  (let untagged = %untag_imm (Pfield) in
   switch untagged

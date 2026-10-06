@@ -1,7 +1,15 @@
 let code f_0 deleted in
+<<<<<<< HEAD
 let $f_1 =
   closure f_0_1 @f &toplevel
 and code rec loopify(never) size(21) newer_version_of(f_0)
+||||||| parent of e9ea169fd4 (rework lifted constants)
+let $camlTests2__f_1 =
+  closure f_0_1 @f &toplevel
+and code rec loopify(never) size(21) newer_version_of(f_0)
+=======
+let code rec loopify(never) size(21) newer_version_of(f_0)
+>>>>>>> e9ea169fd4 (rework lifted constants)
       f_0_1 (x : imm tagged)
         my_closure &my_alloc_region my_depth
         : imm tagged =
@@ -17,7 +25,15 @@ and code rec loopify(never) size(21) newer_version_of(f_0)
             -> k)
          where k (apply_result : imm tagged) =
            let int_add = %int_barith.add (1, apply_result) in
+<<<<<<< HEAD
            goto ret (int_add))
+||||||| parent of e9ea169fd4 (rework lifted constants)
+           cont k (int_add))
+=======
+           cont k (int_add))
+and $camlTests2__f_1 =
+  closure f_0_1 @f &toplevel
+>>>>>>> e9ea169fd4 (rework lifted constants)
 in
 let $. = Block 0 ($f_1, 47) in
 goto ret ($.)
