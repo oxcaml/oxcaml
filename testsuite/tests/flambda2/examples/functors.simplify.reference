@@ -2,11 +2,69 @@ let code na_1 deleted in
 let code foo_2 deleted in
 let code Make_0 deleted in
 let code foo_3 deleted in
+<<<<<<< HEAD
 let $immstring_0 = "functors.ml" in
 let $const_block_4 = Block 0 ($immstring_0, 23, 6) in
 let $const_block_2 = Block 0 (0) in
 let $const_block_3 = Block 0 ($const_block_2) in
 let $const_block_1 = Block 0 ($immstring_0, 13, 6) in
+||||||| parent of e9ea169fd4 (rework lifted constants)
+let $camlFunctors__immstring_0 = "functors.ml" in
+let $camlFunctors__const_block_4 =
+  Block 0 ($camlFunctors__immstring_0, 23, 6)
+in
+let $camlFunctors__const_block_2 = Block 0 (0) in
+let $camlFunctors__const_block_3 = Block 0 ($camlFunctors__const_block_2) in
+let $camlFunctors__const_block_1 =
+  Block 0 ($camlFunctors__immstring_0, 13, 6)
+in
+=======
+let $camlFunctors__immstring_0 = "functors.ml" in
+let $camlFunctors__const_block_4 =
+  Block 0 ($camlFunctors__immstring_0, 23, 6)
+in
+let $camlFunctors__const_block_2 = Block 0 (0) in
+let $camlFunctors__const_block_3 = Block 0 ($camlFunctors__const_block_2) in
+let $camlFunctors__const_block_1 =
+  Block 0 ($camlFunctors__immstring_0, 13, 6)
+in
+let code loopify(never) size(7) newer_version_of(na_1)
+      na_1_1 (x : val)
+        my_closure &my_alloc_region my_depth
+        -> k * k1
+        : [ 0 | 0 of val ] =
+  let Pmakeblock = %block.[`0`].my_alloc_region (x) in
+  cont k (Pmakeblock)
+in
+let $camlFunctors__na_6 = closure na_1_1 @na &toplevel in
+let code loopify(never) size(27) newer_version_of(foo_2)
+      foo_2_1 (_i, t : [ 0 | 0 of val ])
+        my_closure &my_alloc_region my_depth
+        -> k * k1
+        : [ 0 | 0 of val ] =
+  let X = %project_value_slot.[foo].[X] (my_closure) in
+  let prim = %is_int (t) in
+  switch prim
+    | 0 -> k2
+    | 1 -> k (0)
+    where k2 =
+      ((let Pfield = %block_load.[`0`] (t) in
+        let Pfield_1 = %block_load.[`0`] (X) in
+        apply &my_alloc_region Pfield_1 (Pfield) -> k2 * k1)
+         where k2 (apply_result : val) =
+           let Pmakeblock = %block.[`0`].my_alloc_region (apply_result) in
+           cont k (Pmakeblock))
+in
+let code loopify(never) size(45) newer_version_of(Make_0)
+      Make_0_1 (X : val) my_closure &my_alloc_region my_depth -> k * k1 : val =
+  let foo = closure foo_2_1 @foo &my_alloc_region with { X = X } in
+  let Pmakeblock = %block.[`0`].my_alloc_region (0, $camlFunctors__na_6, foo)
+  in
+  cont k (Pmakeblock)
+in
+let $camlFunctors__Make_5 = closure Make_0_1 @Make &toplevel in
+let $camlFunctors__Pmakeblock_7 = Block 0 ($camlFunctors__Make_5) in
+>>>>>>> e9ea169fd4 (rework lifted constants)
 apply direct(init_mod_4 &toplevel)
   ($CamlinternalMod.camlCamlinternalMod__init_mod_4_11 : _ -> val)
     ($const_block_1, $const_block_3)
@@ -17,6 +75,7 @@ apply direct(init_mod_4 &toplevel)
          ($const_block_4, $const_block_3)
          -> k
        where k (M : val) =
+<<<<<<< HEAD
          let code loopify(never) size(27) newer_version_of(foo_2)
                foo_2_1 (_i, t : [ 0 | 0 of val ])
                  my_closure &my_alloc_region my_depth
@@ -49,7 +108,62 @@ apply direct(init_mod_4 &toplevel)
            let foo = closure foo_2_1 @foo &my_alloc_region with { X = X } in
            let Pmakeblock = %block.[`0`].my_alloc_region (0, $na_6, foo) in
            goto ret (Pmakeblock)
+||||||| parent of e9ea169fd4 (rework lifted constants)
+         let code loopify(never) size(27) newer_version_of(foo_2)
+               foo_2_1 (_i, t : [ 0 | 0 of val ])
+                 my_closure &my_alloc_region my_depth
+                 -> k * k1
+                 : [ 0 | 0 of val ] =
+           let X = %project_value_slot.[foo].[X] (my_closure) in
+           let prim = %is_int (t) in
+           switch prim
+             | 0 -> k2
+             | 1 -> k (0)
+             where k2 =
+               ((let Pfield = %block_load.[`0`] (t) in
+                 let Pfield_1 = %block_load.[`0`] (X) in
+                 apply &my_alloc_region Pfield_1 (Pfield) -> k2 * k1)
+                  where k2 (apply_result : val) =
+                    let Pmakeblock =
+                      %block.[`0`].my_alloc_region (apply_result)
+                    in
+                    cont k (Pmakeblock))
          in
+         let code loopify(never) size(7) newer_version_of(na_1)
+               na_1_1 (x : val)
+                 my_closure &my_alloc_region my_depth
+                 -> k * k1
+                 : [ 0 | 0 of val ] =
+           let Pmakeblock = %block.[`0`].my_alloc_region (x) in
+           cont k (Pmakeblock)
+         in
+         let $camlFunctors__na_6 = closure na_1_1 @na &toplevel in
+         let code loopify(never) size(45) newer_version_of(Make_0)
+               Make_0_1 (X : val)
+                 my_closure &my_alloc_region my_depth
+                 -> k * k1
+                 : val =
+           let foo = closure foo_2_1 @foo &my_alloc_region with { X = X } in
+           let Pmakeblock =
+             %block.[`0`].my_alloc_region (0, $camlFunctors__na_6, foo)
+           in
+           cont k (Pmakeblock)
+=======
+         let code loopify(never) size(8) newer_version_of(foo_3)
+               foo_3_1 (t : val)
+                 my_closure &my_alloc_region my_depth
+                 -> k * k1
+                 : val =
+           let M_1 = %project_value_slot.[foo_1].[M] ($camlFunctors__foo_8)
+           in
+           let Pfield = %block_load.[`0`] (M_1) in
+           apply &my_alloc_region Pfield (42, t) -> k * k1
+         and $camlFunctors__foo_8 =
+           closure foo_3_1 @foo_1 &toplevel
+           with { M = M }
+>>>>>>> e9ea169fd4 (rework lifted constants)
+         in
+<<<<<<< HEAD
          let $Make_5 = closure Make_0_1 @Make &toplevel in
          let $Pmakeblock_7 = Block 0 ($Make_5) in
          ((let $foo_8 =
@@ -69,15 +183,60 @@ apply direct(init_mod_4 &toplevel)
                -> k1
              where k1 (param : imm tagged) =
                goto k)
+||||||| parent of e9ea169fd4 (rework lifted constants)
+         let $camlFunctors__Make_5 = closure Make_0_1 @Make &toplevel in
+         let $camlFunctors__Pmakeblock_7 = Block 0 ($camlFunctors__Make_5) in
+         ((let $camlFunctors__foo_8 =
+             closure foo_3_1 @foo_1 &toplevel
+           and code loopify(never) size(8) newer_version_of(foo_3)
+                 foo_3_1 (t : val)
+                   my_closure &my_alloc_region my_depth
+                   -> k1 * k2
+                   : val =
+             let M_1 = %project_value_slot.[foo_1].[M] ($camlFunctors__foo_8)
+             in
+             let Pfield = %block_load.[`0`] (M_1) in
+             apply &my_alloc_region Pfield (42, t) -> k1 * k2
+             with { M = M }
+           in
+           let $camlFunctors__Pmakeblock_9 = Block 0 ($camlFunctors__foo_8)
+           in
+           apply direct(update_mod_7 &toplevel)
+             ($CamlinternalMod.camlCamlinternalMod__update_mod_7_15
+              : _ -> imm tagged)
+               ($camlFunctors__const_block_3, M0, $camlFunctors__Pmakeblock_9)
+               -> k1 * error
+             where k1 (param : imm tagged) =
+               cont k)
+=======
+         let $camlFunctors__Pmakeblock_9 = Block 0 ($camlFunctors__foo_8) in
+         let $camlFunctors = Block 0 (M0, M, $camlFunctors__Pmakeblock_7) in
+         (apply direct(update_mod_7 &toplevel)
+            ($CamlinternalMod.camlCamlinternalMod__update_mod_7_15
+             : _ -> imm tagged)
+              ($camlFunctors__const_block_3, M0, $camlFunctors__Pmakeblock_9)
+              -> k1 * error
+            where k1 (param : imm tagged) =
+              cont k
+>>>>>>> e9ea169fd4 (rework lifted constants)
             where k =
               (apply direct(Make_0_1 &toplevel)
+<<<<<<< HEAD
                  ($Make_5 : _ -> val) (M0) -> k1
                  where k1 (include : val) =
+||||||| parent of e9ea169fd4 (rework lifted constants)
+                 ($camlFunctors__Make_5 : _ -> val) (M0) -> k1 * error
+                 where k1 (include : val) =
+=======
+                 ($camlFunctors__Make_5 : _ -> val) (M0) -> k * error
+                 where k (include : val) =
+>>>>>>> e9ea169fd4 (rework lifted constants)
                    let Pfield = %block_load.[`2`] (include) in
                    let $Pmakeblock_10 = Block 0 (Pfield) in
                    (apply direct(update_mod_7 &toplevel)
                       ($CamlinternalMod.camlCamlinternalMod__update_mod_7_15
                        : _ -> imm tagged)
+<<<<<<< HEAD
                         ($const_block_3, M, $Pmakeblock_10)
                         -> k1
                       where k1 (param : imm tagged) =
@@ -85,3 +244,23 @@ apply direct(init_mod_4 &toplevel)
                  where k =
                    let $. = Block 0 (M0, M, $Pmakeblock_7) in
                    goto ret ($.))))
+||||||| parent of e9ea169fd4 (rework lifted constants)
+                        ($camlFunctors__const_block_3,
+                         M,
+                         $camlFunctors__Pmakeblock_10)
+                        -> k1 * error
+                      where k1 (param : imm tagged) =
+                        cont k)
+                 where k =
+                   let $camlFunctors =
+                     Block 0 (M0, M, $camlFunctors__Pmakeblock_7)
+                   in
+                   cont done ($camlFunctors))))
+=======
+                        ($camlFunctors__const_block_3,
+                         M,
+                         $camlFunctors__Pmakeblock_10)
+                        -> k * error
+                      where k (param : imm tagged) =
+                        cont done ($camlFunctors)))))
+>>>>>>> e9ea169fd4 (rework lifted constants)

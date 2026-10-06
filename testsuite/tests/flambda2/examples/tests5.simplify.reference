@@ -1,8 +1,32 @@
 let code g_1 deleted and code f_0 deleted in
+<<<<<<< HEAD
 let $f_1 =
   closure f_0_1 @f &toplevel
 and $g_2 =
   closure g_1_1 @g &toplevel
+||||||| parent of e9ea169fd4 (rework lifted constants)
+let $camlTests5__f_1 =
+  closure f_0_1 @f &toplevel
+and $camlTests5__g_2 =
+  closure g_1_1 @g &toplevel
+=======
+let code rec loopify(never) size(18) newer_version_of(f_0)
+      f_0_1 (x : imm tagged)
+        my_closure &my_alloc_region my_depth
+        -> k * k1
+        : imm tagged =
+  let prim = %int_comp.lt (x, 4) in
+  switch prim
+    | 0 -> k (42)
+    | 1 -> k2
+    where k2 =
+      let int_sub = %int_barith.sub (x, 1) in
+      apply direct(g_1_1 &my_alloc_region)
+        ($camlTests5__g_2 ~ depth my_depth -> succ my_depth : _ -> imm tagged
+         )
+          (int_sub)
+          -> k * k1
+>>>>>>> e9ea169fd4 (rework lifted constants)
 and code rec loopify(never) size(18) newer_version_of(g_1)
       g_1_1 (y : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -16,6 +40,7 @@ and code rec loopify(never) size(18) newer_version_of(g_1)
       apply direct(f_0_1 &my_alloc_region)
         ($f_1 ~ depth my_depth -> succ my_depth : _ -> imm tagged)
           (int_sub)
+<<<<<<< HEAD
           -> ret
 and code rec loopify(never) size(18) newer_version_of(f_0)
       f_0_1 (x : imm tagged)
@@ -31,6 +56,31 @@ and code rec loopify(never) size(18) newer_version_of(f_0)
         ($g_2 ~ depth my_depth -> succ my_depth : _ -> imm tagged)
           (int_sub)
           -> ret
+||||||| parent of e9ea169fd4 (rework lifted constants)
+          -> k * k1
+and code rec loopify(never) size(18) newer_version_of(f_0)
+      f_0_1 (x : imm tagged)
+        my_closure &my_alloc_region my_depth
+        -> k * k1
+        : imm tagged =
+  let prim = %int_comp.lt (x, 4) in
+  switch prim
+    | 0 -> k (42)
+    | 1 -> k2
+    where k2 =
+      let int_sub = %int_barith.sub (x, 1) in
+      apply direct(g_1_1 &my_alloc_region)
+        ($camlTests5__g_2 ~ depth my_depth -> succ my_depth : _ -> imm tagged
+         )
+          (int_sub)
+          -> k * k1
+=======
+          -> k * k1
+and $camlTests5__f_1 =
+  closure f_0_1 @f &toplevel
+and $camlTests5__g_2 =
+  closure g_1_1 @g &toplevel
+>>>>>>> e9ea169fd4 (rework lifted constants)
 in
 let $. = Block 0 ($f_1, $g_2) in
 goto ret ($.)

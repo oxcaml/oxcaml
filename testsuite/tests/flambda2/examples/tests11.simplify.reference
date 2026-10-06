@@ -2,6 +2,7 @@ let code `fn[tests11.ml:23,52--67]_2` deleted in
 let code `fn[tests11.ml:23,39--51]_3` deleted in
 let code `fn[tests11.ml:23,2--70]_1` deleted in
 let code map_foo_4 deleted in
+<<<<<<< HEAD
 let code loopify(never) size(1) newer_version_of(`fn[tests11.ml:23,39--51]_3`)
       `fn[tests11.ml:23,39--51]_3_1` (x) my_closure &my_alloc_region my_depth =
   goto ret (x)
@@ -10,6 +11,19 @@ let $`fn[tests11.ml:23,39--51]_3` =
   closure `fn[tests11.ml:23,39--51]_3_1` @`fn[tests11.ml:23,39--51]`
     &toplevel
 in
+||||||| parent of e9ea169fd4 (rework lifted constants)
+let code loopify(never) size(1) newer_version_of(`fn[tests11.ml:23,39--51]_3`)
+      `fn[tests11.ml:23,39--51]_3_1` (x)
+        my_closure &my_alloc_region my_depth
+        -> k * k1 =
+  cont k (x)
+in
+let $`camlTests11__fn[tests11.ml:23,39--51]_3` =
+  closure `fn[tests11.ml:23,39--51]_3_1` @`fn[tests11.ml:23,39--51]`
+    &toplevel
+in
+=======
+>>>>>>> e9ea169fd4 (rework lifted constants)
 let code loopify(never) size(1) newer_version_of(`fn[tests11.ml:23,52--67]_2`)
       `fn[tests11.ml:23,52--67]_2_1` (param : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -18,6 +32,16 @@ let code loopify(never) size(1) newer_version_of(`fn[tests11.ml:23,52--67]_2`)
 in
 let $`fn[tests11.ml:23,52--67]_2` =
   closure `fn[tests11.ml:23,52--67]_2_1` @`fn[tests11.ml:23,52--67]`
+    &toplevel
+in
+let code loopify(never) size(1) newer_version_of(`fn[tests11.ml:23,39--51]_3`)
+      `fn[tests11.ml:23,39--51]_3_1` (x)
+        my_closure &my_alloc_region my_depth
+        -> k * k1 =
+  cont k (x)
+in
+let $`camlTests11__fn[tests11.ml:23,39--51]_3` =
+  closure `fn[tests11.ml:23,39--51]_3_1` @`fn[tests11.ml:23,39--51]`
     &toplevel
 in
 let code loopify(never) size(7) newer_version_of(`fn[tests11.ml:23,2--70]_1`)
@@ -31,6 +55,7 @@ let code loopify(never) size(7) newer_version_of(`fn[tests11.ml:23,2--70]_1`)
       ($`fn[tests11.ml:23,39--51]_3`, $`fn[tests11.ml:23,52--67]_2`, 0)
       -> ret
 in
+<<<<<<< HEAD
 let $map_foo_4 =
   closure map_foo_4_1 @map_foo &toplevel
 and code rec loopify(never) size(69) newer_version_of(map_foo_4)
@@ -77,6 +102,59 @@ and code rec loopify(never) size(69) newer_version_of(map_foo_4)
                      in
                      goto ret (Pmakeblock))))
 and code loopify(never) size(4) newer_version_of(`fn[tests11.ml:23,2--70]_1_1`)
+||||||| parent of e9ea169fd4 (rework lifted constants)
+let $camlTests11__map_foo_4 =
+  closure map_foo_4_1 @map_foo &toplevel
+and code rec loopify(never) size(69) newer_version_of(map_foo_4)
+      map_foo_4_1 (f : val, seq : val, param : imm tagged)
+        my_closure &my_alloc_region my_depth
+        -> k * k1
+        : [ 0 | 0 of val * val ] =
+  apply &my_alloc_region seq (0) -> k2 * k1
+    where k2 (`*match*` : [ 0 | 0 of val * val ]) =
+      let prim = %is_int (`*match*`) in
+      (switch prim
+         | 0 -> k2
+         | 1 -> k (0)
+         where k2 =
+           ((let Popaque = %opaque (0) in
+             (let untagged = %untag_imm (Popaque) in
+              switch untagged
+                | 0 -> k3
+                | 1 -> k4)
+               where k4 =
+                 let `fn[tests11.ml:23,2--70]` =
+                   closure `fn[tests11.ml:23,2--70]_1_3`
+                     @`fn[tests11.ml:23,2--70]` &my_alloc_region
+                 with {
+                   map_foo =
+                     $camlTests11__map_foo_4 ~ depth my_depth -> succ my_depth
+                 }
+                 in
+                 cont k2 (`fn[tests11.ml:23,2--70]`)
+               where k3 =
+                 let `fn[tests11.ml:23,2--70]` =
+                   closure `fn[tests11.ml:23,2--70]_1_2`
+                     @`fn[tests11.ml:23,2--70]` &my_alloc_region
+                 with {
+                   map_foo =
+                     $camlTests11__map_foo_4 ~ depth my_depth -> succ my_depth
+                 }
+                 in
+                 cont k2 (`fn[tests11.ml:23,2--70]`))
+              where k2 (staticcatch_result : val) =
+                ((let Pfield = %block_load.[`0`] (`*match*`) in
+                  apply &my_alloc_region f (Pfield) -> k2 * k1)
+                   where k2 (apply_result : val) =
+                     let Pmakeblock =
+                       %block.[`0`].my_alloc_region
+                         (apply_result, staticcatch_result)
+                     in
+                     cont k (Pmakeblock))))
+and code loopify(never) size(4) newer_version_of(`fn[tests11.ml:23,2--70]_1_1`)
+=======
+let code loopify(never) size(4) newer_version_of(`fn[tests11.ml:23,2--70]_1_1`)
+>>>>>>> e9ea169fd4 (rework lifted constants)
       `fn[tests11.ml:23,2--70]_1_2` (param : imm tagged)
         my_closure &my_alloc_region my_depth =
   apply direct(map_foo_4_1 &my_alloc_region) inlined(never)
@@ -89,9 +167,71 @@ and code loopify(never) size(4) newer_version_of(`fn[tests11.ml:23,2--70]_1_1`)
         my_closure &my_alloc_region my_depth =
   apply direct(map_foo_4_1 &my_alloc_region) inlined(never)
          inlining_state(depth(1))
+<<<<<<< HEAD
     $map_foo_4 ~ depth do_not_inline -> do_not_inline
       ($`fn[tests11.ml:23,39--51]_3`, $`fn[tests11.ml:23,52--67]_2`, 0)
       -> ret
+||||||| parent of e9ea169fd4 (rework lifted constants)
+    $camlTests11__map_foo_4 ~ depth do_not_inline -> do_not_inline
+      ($`camlTests11__fn[tests11.ml:23,39--51]_3`,
+       $`camlTests11__fn[tests11.ml:23,52--67]_2`,
+       0)
+      -> k * k1
+=======
+    $camlTests11__map_foo_4 ~ depth do_not_inline -> do_not_inline
+      ($`camlTests11__fn[tests11.ml:23,39--51]_3`,
+       $`camlTests11__fn[tests11.ml:23,52--67]_2`,
+       0)
+      -> k * k1
+and code rec loopify(never) size(69) newer_version_of(map_foo_4)
+      map_foo_4_1 (f : val, seq : val, param : imm tagged)
+        my_closure &my_alloc_region my_depth
+        -> k * k1
+        : [ 0 | 0 of val * val ] =
+  apply &my_alloc_region seq (0) -> k2 * k1
+    where k2 (`*match*` : [ 0 | 0 of val * val ]) =
+      let prim = %is_int (`*match*`) in
+      (switch prim
+         | 0 -> k2
+         | 1 -> k (0)
+         where k2 =
+           ((let Popaque = %opaque (0) in
+             (let untagged = %untag_imm (Popaque) in
+              switch untagged
+                | 0 -> k3
+                | 1 -> k4)
+               where k4 =
+                 let `fn[tests11.ml:23,2--70]` =
+                   closure `fn[tests11.ml:23,2--70]_1_2`
+                     @`fn[tests11.ml:23,2--70]` &my_alloc_region
+                 with {
+                   map_foo =
+                     $camlTests11__map_foo_4 ~ depth my_depth -> succ my_depth
+                 }
+                 in
+                 cont k2 (`fn[tests11.ml:23,2--70]`)
+               where k3 =
+                 let `fn[tests11.ml:23,2--70]` =
+                   closure `fn[tests11.ml:23,2--70]_1_3`
+                     @`fn[tests11.ml:23,2--70]` &my_alloc_region
+                 with {
+                   map_foo =
+                     $camlTests11__map_foo_4 ~ depth my_depth -> succ my_depth
+                 }
+                 in
+                 cont k2 (`fn[tests11.ml:23,2--70]`))
+              where k2 (staticcatch_result : val) =
+                ((let Pfield = %block_load.[`0`] (`*match*`) in
+                  apply &my_alloc_region f (Pfield) -> k2 * k1)
+                   where k2 (apply_result : val) =
+                     let Pmakeblock =
+                       %block.[`0`].my_alloc_region
+                         (apply_result, staticcatch_result)
+                     in
+                     cont k (Pmakeblock))))
+and $camlTests11__map_foo_4 =
+  closure map_foo_4_1 @map_foo &toplevel
+>>>>>>> e9ea169fd4 (rework lifted constants)
 in
 let $. = Block 0 ($map_foo_4) in
 goto ret ($.)

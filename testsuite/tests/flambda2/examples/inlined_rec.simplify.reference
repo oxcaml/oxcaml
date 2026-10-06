@@ -4,10 +4,20 @@ let code inline(always) loopify(never) size(6) newer_version_of(apply_0)
       apply_0_1 (f : val, i) my_closure &my_alloc_region my_depth =
   apply &my_alloc_region inlined(hint) f (i) -> ret
 in
+<<<<<<< HEAD
 let $apply_1 = closure apply_0_1 @`apply` &toplevel in
 let $fact_2 =
   closure fact_1_1 @fact &toplevel
 and code rec loopify(never) size(42) newer_version_of(fact_1)
+||||||| parent of e9ea169fd4 (rework lifted constants)
+let $camlInlined_rec__apply_1 = closure apply_0_1 @`apply` &toplevel in
+let $camlInlined_rec__fact_2 =
+  closure fact_1_1 @fact &toplevel
+and code rec loopify(never) size(42) newer_version_of(fact_1)
+=======
+let $camlInlined_rec__apply_1 = closure apply_0_1 @`apply` &toplevel in
+let code rec loopify(never) size(42) newer_version_of(fact_1)
+>>>>>>> e9ea169fd4 (rework lifted constants)
       fact_1_1 (n : imm tagged)
         my_closure &my_alloc_region my_depth
         : imm tagged =
@@ -33,7 +43,15 @@ and code rec loopify(never) size(42) newer_version_of(fact_1)
                  goto k (int_mul)))
          where k (apply_result : imm tagged) =
            let int_mul = %int_barith.mul (n, apply_result) in
+<<<<<<< HEAD
            goto ret (int_mul))
+||||||| parent of e9ea169fd4 (rework lifted constants)
+           cont k (int_mul))
+=======
+           cont k (int_mul))
+and $camlInlined_rec__fact_2 =
+  closure fact_1_1 @fact &toplevel
+>>>>>>> e9ea169fd4 (rework lifted constants)
 in
 apply direct(fact_1_1 &toplevel) ($fact_2 : _ -> imm tagged) (1000000) -> k
   where k (i : imm tagged) =
