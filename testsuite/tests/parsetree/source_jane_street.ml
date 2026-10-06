@@ -2143,3 +2143,14 @@ let f ({ contents = (x as deref_ a) as y }) = #(x, a, y)
 [%%expect{|
 val f : 'a ref -> #('a * 'a addr * 'a) = <fun>
 |}]
+
+(*****************)
+(* break_ *)
+
+let break =
+  for i = 0 to 10 do
+    if true then break_
+  done
+[%%expect{|
+val break : unit = ()
+|}]
