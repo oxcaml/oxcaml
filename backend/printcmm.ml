@@ -256,6 +256,16 @@ let reinterpret_cast : Cmm.reinterpret_cast -> string = function
   | Int64_of_mask -> "mask as int64"
 
 let static_cast : Cmm.static_cast -> string = function
+  | Int_conv { src; dst; signedness } ->
+    let unsigned_sigil =
+      match signedness with Signed -> "" | Unsigned -> "U"
+    in
+    Printf.sprintf "%s%s->%s%s" unsigned_sigil
+      (Cmm.string_of_int_width src)
+      unsigned_sigil
+      (Cmm.string_of_int_width dst)
+  | Tagged_int_of_int64 -> "int64->tagged_int"
+  | Int63_of_tagged_int -> "tagged_int->int63"
   | Int64_of_float Float64 -> "float->int64"
   | Float_of_int64 Float64 -> "int64->float"
   | Int64_of_float Float32 -> "float32->int64"
