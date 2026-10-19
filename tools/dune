@@ -198,15 +198,21 @@
 
 (executable
  (name ocamlfilt)
- (modes byte native)
+ ; The C stubs rule out a plain bytecode executable. Linking a complete one
+ ; compiles C, which must not record the build directory (cf. dumpobj).
+ (modes byte_complete native)
  (modules ocamlfilt)
  (ocamlc_flags
-  (:standard (:include %{project_root}/bytecode_launcher_flags.sexp)))
+  (:standard (:include %{project_root}/build_map_ccopt.sexp)
+             (:include %{project_root}/bytecode_launcher_flags.sexp)))
+ (foreign_stubs
+  (language c)
+  (names demangle demangle_stubs))
  (libraries ocamlfrontend))
 
 (install
  (files
-  (ocamlfilt.bc as ocamlfilt.byte)
+  (ocamlfilt.bc.exe as ocamlfilt.byte)
   (ocamlfilt.exe as ocamlfilt))
  (section bin)
  (package ocaml))
