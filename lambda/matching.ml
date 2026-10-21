@@ -4440,17 +4440,14 @@ let rec compile_match ~scopes value_kind repr partial ctx
       debugf "%a" pretty_case ([], action);
       lambda, total
   | nonempty_rows ->
-      compile_match_nonempty ~scopes value_kind repr partial ctx
+      compile_match_nonempty_rows ~scopes value_kind repr partial ctx
         { m with cases = map_on_rows Non_empty_row.of_initial nonempty_rows }
 
-and compile_match_nonempty ~scopes value_kind repr partial ctx
+and compile_match_nonempty_rows ~scopes value_kind repr partial ctx
     (m : (args, Typedtree.pattern Non_empty_row.t clause) pattern_matching) =
   match m with
   | { cases = []; args = [] } ->
-      begin match comp_exit partial ctx m.default with
-      | None -> fatal_error "Matching: impossible empty matrix in a Total match"
-      | Some exit -> exit
-      end
+      compile_match_empty_matrix ~scopes partial ctx m.default
   | { args = { arg; binding_kind; layout; _ } as first :: rest } ->
       let v, v_duid = arg_to_var arg m.cases in
       bind_match_arg binding_kind v v_duid arg layout (
@@ -4467,6 +4464,11 @@ and compile_match_nonempty ~scopes value_kind repr partial ctx
         combine_handlers ~scopes value_kind repr partial ctx first_match rem
       )
   | _ -> assert false
+
+and compile_match_empty_matrix ~scopes:_ partial ctx def =
+  match comp_exit partial ctx def with
+  | None -> fatal_error "Matching: impossible empty matrix in a Total match"
+  | Some exit -> exit
 
 and compile_match_simplified ~scopes value_kind repr partial ctx
     (m : (split_args, Simple.clause) pattern_matching) =
@@ -4898,7 +4900,7 @@ let compile_matching ~scopes ~arg_sort ~arg_layout ~return_layout loc ~failer
     toplevel_handler ~scopes ~return_layout loc ~failer partial args rows
   in
   handler (fun partial pm ->
-    compile_match_nonempty
+    compile_match_nonempty_rows
       ~scopes return_layout repr partial (Context.start 1) pm
   )
 
@@ -5229,10 +5231,10 @@ let flatten_precompiled size args pmh =
 
 let compile_flattened ~scopes value_kind repr partial ctx pmh =
   match pmh with
-  | FPm pm -> compile_match_nonempty value_kind ~scopes repr partial ctx pm
+  | FPm pm -> compile_match_nonempty_rows value_kind ~scopes repr partial ctx pm
   | FPmOr pm_or ->
       compile_pm_or value_kind
-        ~compile_body:(compile_match_nonempty value_kind ~scopes repr)
+        ~compile_body:(compile_match_nonempty_rows value_kind ~scopes repr)
         ~compile_handler:(compile_match ~scopes value_kind repr)
         partial ctx pm_or
 
