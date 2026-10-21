@@ -7459,6 +7459,40 @@ let moregeneral env inst_nongen
     moregeneral_slow env inst_nongen
       pat_sch_sorts subj_sch_sorts pat_sch (Lazy.force subst_subj_sch)
 
+(* [moregeneral_parameters] piggybacks on [moregeneral]: each list of
+   parameter types is packed into a function type,
+   [#(ty1 * ... * tyn) -> unit], so that [moregeneral] instantiates it as a
+   whole and compares the parameter types in a contravariant position. Lists
+   of length zero and one are packed too, although no such unboxed tuples
+   exist normally. *)
+let moregeneral_parameters env inst_nongen
+    pat_sch_sorts subj_sch_sorts pat_schs subj_schs =
+  if List.compare_lengths pat_schs subj_schs <> 0 then
+    invalid_arg
+      (Printf.sprintf "Ctype.moregeneral_parameters: unequal lengths: %d vs %d"
+         (List.length pat_schs) (List.length subj_schs));
+  let pack tys =
+    let params =
+      newgenty (Tunboxed_tuple (List.map (fun ty -> (None, ty)) tys))
+    in
+    newgenty
+      (Tarrow
+         ((Nolabel, With_locality.legacy, With_locality.legacy),
+          params, Predef.type_unit, commu_ok))
+  in
+  match
+    let subj_sch = pack subj_schs in
+    moregeneral env inst_nongen pat_sch_sorts subj_sch_sorts
+      (pack pat_schs) Subst.identity subj_sch (Lazy.from_val subj_sch)
+  with
+  | result -> result
+  | exception Moregen { trace = _ :: _ :: trace } ->
+      (* The first two elements of the trace are the pair of packed function
+         types and the pair of packed tuples, which were constructed
+         internally. The rest of the trace is the trace of the components, so
+         we drop the first two elements. *)
+      raise (Moregen (moregen_error ~trace))
+
 let is_moregeneral env inst_nongen pat_sch subj_sch =
   match
     moregeneral env inst_nongen [] []

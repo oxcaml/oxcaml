@@ -528,7 +528,7 @@ type jkind_mismatch =
 type law_mismatch =
   | Law_arity of { impl : int; intf : int }
   | Law_parameter_types of
-      { parameter : string; error : Errortrace.equality_error }
+      { parameter : string; error : Errortrace.moregen_error }
   | Law_assumption_count of { impl : int; intf : int }
   | Law_clauses of { impl : Spec.expression; intf : Spec.expression }
   | Law_module_path of { path : Path.t; name : string }
@@ -965,7 +965,7 @@ let report_law_mismatch env ~impl:decl_impl ~intf:decl_intf ppf err =
       pr "The first law has %d parameter%s, but the second has %d." impl
         (if impl = 1 then "" else "s") intf
   | Law_parameter_types { parameter = x; error } ->
-      Errortrace_report.equality ppf Type_scheme env error
+      Errortrace_report.moregen ppf Type_scheme env error
         (Fmt.doc_printf "The parameter %a has type" Style.inline_code x)
         (msg "but it is expected to have type")
   | Law_assumption_count { impl; intf } ->
@@ -1995,10 +1995,15 @@ let law_arity (decl_impl : Types.law_declaration)
 
 let law_parameter_types env (decl_impl : Types.law_declaration)
       (decl_intf : Types.law_declaration) =
+  let moregeneral tys_impl tys_intf =
+    (* Laws are not layout-polymorphic: no sort variables, no coercion. *)
+    ignore
+      (Ctype.moregeneral_parameters env true [] [] tys_impl tys_intf)
+  in
   let types (decl : Types.law_declaration) = List.map snd decl.law_params in
-  (* The parameter types are compared with one renaming of the type variables
-     for all of them. To blame a parameter even when each type matches on its
-     own but the type variables are shared differently, e.g.,
+  (* The parameter types are compared with one instantiation of the type
+     variables for all of them. To blame a parameter even when each type
+     matches on its own but the type variables are shared differently, e.g.,
      [(x : 'a) (y : 'a)] and [(x : 'a) (y : 'b)], we compare longer and longer
      prefixes of the parameters and blame the last parameter of the first
      prefix that fails. *)
@@ -2010,14 +2015,14 @@ let law_parameter_types env (decl_impl : Types.law_declaration)
     | ((x, ty_impl), (_, ty_intf)) :: params ->
         let tys_impl = tys_impl @ [ty_impl] in
         let tys_intf = tys_intf @ [ty_intf] in
-        match Ctype.equal env true tys_impl tys_intf with
+        match moregeneral tys_impl tys_intf with
         | () -> first_mismatch tys_impl tys_intf params
-        | exception Ctype.Equality error ->
+        | exception Ctype.Moregen error ->
             Law_parameter_types { parameter = Ident.name x; error }
   in
-  match Ctype.equal env true (types decl_impl) (types decl_intf) with
+  match moregeneral (types decl_impl) (types decl_intf) with
   | () -> None
-  | exception Ctype.Equality _ ->
+  | exception Ctype.Moregen _ ->
       Some
         (first_mismatch [] []
            (List.combine decl_impl.law_params decl_intf.law_params))

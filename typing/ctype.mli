@@ -446,6 +446,14 @@ val moregeneral: Env.t -> bool ->
            Returns, for each pattern sort variable (in order), the sort it was
            constrained to during the check, or [None] if unconstrained. Sorts
            in the result may contain subject sort variables. *)
+val moregeneral_parameters: Env.t -> bool ->
+  Jkind_types.Sort.var list -> Jkind_types.Sort.var list ->
+  type_expr list -> type_expr list -> Jkind_types.Sort.Const.t option list
+        (* [moregeneral_parameters _ _ sv1 sv2 tl1 tl2] checks
+           whether a function with the parameter types [tl1] is more general
+           than a function with the parameter types [tl2]. The other arguments
+           and the result are as for [moregeneral]. Raises [Invalid_argument]
+           if the length of the lists differs. *)
 val deep_occur: type_expr -> type_expr -> bool
         (* Check whether a type occurs structurally within another. *)
 val deep_occur_list: type_expr -> type_expr list -> bool
