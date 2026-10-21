@@ -402,6 +402,38 @@ let partial_application_callee env (path : Path.t) :
     (head :: List.map (fun m -> Structured_mangling.Module m) modules)
     @ [Structured_mangling.Function name]
 
+(* The scopes of the value declared at the mangling path [path] (see
+   [partial_application_callee]), used to name a closure that stands for that
+   value: the compilation unit at the head of the path when it has one,
+   otherwise the module enclosing [scopes], then the path's modules and its
+   function. A path that cannot be named ([]) gives the value named [name]
+   under [scopes]. A value declared in a local module inside a function is
+   named without that function. *)
+let scopes_of_value_path ~scopes
+    (path : Compilation_unit.t Structured_mangling.path) name =
+  let value scopes name =
+    enter_value_definition ~scopes
+      ~assume_zero_alloc:Zero_alloc_utils.Assume_info.none
+      (Ident.create_local name)
+  in
+  match path with
+  | [] -> value scopes name
+  | _ :: _ ->
+    let base, items =
+      match path with
+      | Structured_mangling.Compilation_unit cu :: items ->
+        enter_compilation_unit ~scopes:empty_scopes cu, items
+      | items -> enclosing_module_scopes scopes, items
+    in
+    List.fold_left
+      (fun scopes (item : _ Structured_mangling.path_item) ->
+        match item with
+        | Module m -> enter_module_definition ~scopes (Ident.create_local m)
+        | Function f -> value scopes f
+        | Compilation_unit _ | Inline_marker | Anonymous_module _ | Class _
+        | Anonymous_function _ | Lazy _ | Partial _ | Stamp _ -> scopes)
+      base items
+
 (* The number of parameters in the declared type of the function [path],
    which an application of it supplying fewer arguments leaves partially
    applied. The type is taken from the environment, as the one recorded by
@@ -437,15 +469,20 @@ let transl_ident ?(in_new_scope = false) loc env ty path desc kind =
         ~zero_alloc_check:None (Some path)
   | Val_prim p, Id_prim (poly_mode, poly_sort, yielding) ->
       (* A primitive used as a value elsewhere (e.g. passed as an argument) is
-         eta-expanded into a closure named after the primitive, e.g.
-         [%identity], through a scope and a let-binding that the middle end
-         names it after. *)
-      let id = Ident.create_local p.prim_name in
+         eta-expanded into a closure. Every such closure of a given primitive
+         does the same thing, so it is named after the primitive's declaration
+         ([Stdlib.Fun.id], [Fast_strings.to_uppercase]) rather than after the
+         use site, through scopes built from the declaration's path and a
+         let-binding that the middle end names it after. A declaration in
+         another compilation unit yields the path of a copy from that unit,
+         which the demangler shows at its definition site. *)
+      let name = Path.last path in
+      let id = Ident.create_local name in
       let loc =
         map_scopes
           (fun scopes ->
-            enter_value_definition ~scopes
-              ~assume_zero_alloc:Zero_alloc_utils.Assume_info.none id)
+            scopes_of_value_path ~scopes (partial_application_callee env path)
+              name)
           loc
       in
       begin match
