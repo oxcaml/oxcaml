@@ -327,6 +327,7 @@ module Flambda2 = struct
     let simplified = ref false
     let simplify = ref false
     let reaper = ref false
+    let code_sizes = ref false
   end
 
   module Expert = struct

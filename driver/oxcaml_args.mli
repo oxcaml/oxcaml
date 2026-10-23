@@ -225,6 +225,7 @@ module type Oxcaml_options = sig
   val dsimplified : unit -> unit
   val dsimplify : unit -> unit
   val dreaper : unit -> unit
+  val dcode_sizes : unit -> unit
   val use_cached_generic_functions : unit -> unit
   val cached_generic_functions_path : string -> unit
   val target : Clflags.Target.t -> unit

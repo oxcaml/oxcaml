@@ -111,6 +111,10 @@ val fexpr_print_branch_annotations : unit -> bool
 
 val fexpr_print_fdo_counters : unit -> bool
 
+(** Whether to write a CSV file of the code size estimates of the functions of
+    each compilation unit (see [Code_size_report]). *)
+val dump_code_sizes : unit -> bool
+
 type pass = Oxcaml_flags.Flambda2.Dump.pass =
   | Last_pass
   | This_pass of string
