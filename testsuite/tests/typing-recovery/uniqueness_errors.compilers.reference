@@ -42,7 +42,7 @@ File "uniqueness_errors.ml", lines 28-29, characters 2-14:
 File "uniqueness_errors.ml", line 35, characters 12-26:
 35 |     let y = (x : @ unique)
                  ^^^^^^^^^^^^^^
-This value is aliased but used as unique.
+  This value is aliased but used as unique.
 Hint: This value comes from outside the current module or class.
 File "uniqueness_errors.ml", line 44, characters 34-35:
 44 |   | B s as v -> overwrite_ v with A s
