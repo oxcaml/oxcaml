@@ -300,7 +300,7 @@ module Definitely_defined = struct
     match
       Analysis.run
         (Cfg_with_infos.cfg cfg_with_infos)
-        ~init:(Domain.Defined Reg.Set.empty) ~handlers_are_entry_points:false ()
+        ~init:(Domain.Defined Reg.Set.empty) ()
     with
     | Ok result -> result
     | Error () ->
