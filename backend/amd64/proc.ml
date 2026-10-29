@@ -693,12 +693,12 @@ let destroyed_at_basic (basic : Cfg_intf.S.basic) =
          { op = Fetch_and_add | Add | Sub | Land | Lor | Lxor | Exchange
               | Compare_exchange; _ }) ->
     destroyed_at_small_memory_op
-  | Op(Store( (Word_int | Sixtyfour | Word_mask | Word_val | Double |
+  | Op(Store( (Word_int | Cmm.Sixtyfour | Word_mask | Word_val | Double |
                Onetwentyeight_aligned | Onetwentyeight_unaligned |
                Twofiftysix_aligned | Twofiftysix_unaligned |
                Fivetwelve_aligned | Fivetwelve_unaligned), _, _))
   | Op(Load { memory_chunk =
-                (Word_int | Sixtyfour | Word_mask | Word_val | Double |
+                (Word_int | Cmm.Sixtyfour | Word_mask | Word_val | Double |
                  Onetwentyeight_aligned | Onetwentyeight_unaligned |
                  Twofiftysix_aligned | Twofiftysix_unaligned |
                  Fivetwelve_aligned | Fivetwelve_unaligned); _})
