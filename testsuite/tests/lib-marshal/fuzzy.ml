@@ -1,5 +1,10 @@
 (* TEST
   arguments = "-n 10000";
+  {
+    bytecode;
+  }{
+    native;
+  }
 *)
 
 (* Can also be used with an external fuzzer such as AFL:
