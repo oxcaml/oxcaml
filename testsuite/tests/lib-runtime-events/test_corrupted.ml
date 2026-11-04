@@ -1,4 +1,5 @@
 (* TEST
+<<<<<<< OxCaml
 {
    include runtime_events;
    include unix;
@@ -12,6 +13,28 @@
    }{
      native;
    }
+||||||| Upstream OCaml
+ include runtime_events;
+ include unix;
+ set OCAML_RUNTIME_EVENTS_PRESERVE = "1";
+ hasunix;
+ not target-windows;
+ exit_status = "126";
+ {
+   bytecode;
+ }{
+   native;
+=======
+ include runtime_events;
+ include unix;
+ set OCAML_RUNTIME_EVENTS_PRESERVE = "1";
+ hasunix;
+ not target-windows;
+ {
+   bytecode;
+ }{
+   native;
+>>>>>>> ocaml/ocaml#15422
  }
 *)
 
