@@ -80,16 +80,10 @@ let _ = r
 
 let f (local_ x) = (x, ignore (x ^ ""))
 [%%expect{|
-Line 1, characters 20-21:
+Line 1, characters 31-32:
 1 | let f (local_ x) = (x, ignore (x ^ ""))
-                        ^
-Error: This value is "local" to the parent region
-       but is expected to be "global"
-         because it is an element of the tuple at line 1, characters 19-39
-         which is expected to be "global" because it is an allocation
-         which is expected to be "local" to the parent region or "global"
-         because it is a function return value.
-         Hint: Use exclave_ to return a local value.
+                                   ^
+Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 
 let f (x @ nonportable) = (x : _ @ portable), unify x (Some (fun () -> ()))
@@ -145,6 +139,8 @@ Line 2, characters 6-7:
   contains the non-generalizable type variable(s) "'_weak4".
 |}]
 
+
+(* Checks delayed by an inclusion check are done before it returns *)
 module M : sig
   val f : 'a @ local -> 'a ref
 end = struct
@@ -170,6 +166,7 @@ Error: Signature mismatch:
        because it crosses with something but is "local"
 |}]
 
+(* Synchronous error is preferred *)
 module M : sig
   val f : ('a @ local -> 'a ref) * string
 end = struct
@@ -353,19 +350,13 @@ val f : int option -> int option * unit * unit = <fun>
 let f (x @ nonportable) =
   (x : _ @ portable), unify x (Some None), unify x (Some (Some 1))
 [%%expect{|
-Line 2, characters 3-4:
-2 |   (x : _ @ portable), unify x (Some None), unify x (Some (Some 1))
-       ^
-Error: This value is "nonportable" but is expected to be "portable".
+val f : int option option -> int option option * unit * unit = <fun>
 |}]
 
 let f (x @ nonportable) =
   (x : _ @ portable), match x with Some 1 -> () | _ -> ()
 [%%expect {|
-Line 2, characters 3-4:
-2 |   (x : _ @ portable), match x with Some 1 -> () | _ -> ()
-       ^
-Error: This value is "nonportable" but is expected to be "portable".
+val f : int option -> int option * unit = <fun>
 |}]
 
 let f (x @ nonportable) =
@@ -373,13 +364,11 @@ let f (x @ nonportable) =
   ignore (x = Some 1);
   p
 [%%expect {|
-Line 2, characters 11-12:
-2 |   let p = (x : _ @ portable), () in
-               ^
-Error: This value is "nonportable" but is expected to be "portable".
+val f : int option -> int option * unit = <fun>
 |}]
 
-(* Local modules enter new generalization regions *)
+(* Local modules enter new generalization regions.
+   We only default completely at the toplevel *)
 let f (x @ nonportable) =
   ( (x : _ @ portable),
     (let module M = struct
@@ -388,10 +377,7 @@ let f (x @ nonportable) =
      M.y),
     ignore (x = Some 1) )
 [%%expect{|
-Line 2, characters 5-6:
-2 |   ( (x : _ @ portable),
-         ^
-Error: This value is "nonportable" but is expected to be "portable".
+val f : int option -> int option * unit * unit = <fun>
 |}]
 
 let f (x @ nonportable) =
@@ -400,10 +386,7 @@ let f (x @ nonportable) =
      ()),
     ignore (x = Some 1) )
 [%%expect{|
-Line 2, characters 5-6:
-2 |   ( (x : _ @ portable),
-         ^
-Error: This value is "nonportable" but is expected to be "portable".
+val f : int option -> int option * unit * unit = <fun>
 |}]
 
 let f (x @ nonportable) =
@@ -414,10 +397,7 @@ let f (x @ nonportable) =
      y),
     ignore (x = Some 1) )
 [%%expect{|
-Line 2, characters 5-6:
-2 |   ( (x : _ @ portable),
-         ^
-Error: This value is "nonportable" but is expected to be "portable".
+val f : int option -> int option * unit * unit = <fun>
 |}]
 
 let f (x @ nonportable) =
@@ -426,19 +406,16 @@ let f (x @ nonportable) =
      ()),
     ignore (x = Some 1) )
 [%%expect{|
-Line 2, characters 5-6:
-2 |   ( (x : _ @ portable),
-         ^
-Error: This value is "nonportable" but is expected to be "portable".
+val f : int option -> int option * unit * unit = <fun>
 |}]
 
 (* The earliest failing use is reported (in stage 2) *)
 
 let f (x @ nonportable) = (x : _ @ portable), (x : _ @ portable), x ()
 [%%expect{|
-Line 1, characters 47-48:
+Line 1, characters 27-28:
 1 | let f (x @ nonportable) = (x : _ @ portable), (x : _ @ portable), x ()
-                                                   ^
+                               ^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
 
@@ -446,10 +423,7 @@ let f (r : _ ref) (x @ nonportable) =
   r := (x : _ @ portable);
   ignore (x = Some 1)
 [%%expect{|
-Line 2, characters 8-9:
-2 |   r := (x : _ @ portable);
-            ^
-Error: This value is "nonportable" but is expected to be "portable".
+val f : int option ref -> int option -> unit = <fun>
 |}]
 
 let f (r : _ ref) (x @ nonportable) y =
@@ -457,10 +431,7 @@ let f (r : _ ref) (x @ nonportable) y =
   unify x y;
   ignore (y = Some 1)
 [%%expect{|
-Line 2, characters 8-9:
-2 |   r := (x : _ @ portable);
-            ^
-Error: This value is "nonportable" but is expected to be "portable".
+val f : int option ref -> int option -> int option -> unit = <fun>
 |}]
 
 let f (r : _ ref) (x @ nonportable) =
@@ -468,30 +439,21 @@ let f (r : _ ref) (x @ nonportable) =
   let _y = 1 in
   ignore (x = Some 1)
 [%%expect{|
-Line 2, characters 8-9:
-2 |   r := (x : _ @ portable);
-            ^
-Error: This value is "nonportable" but is expected to be "portable".
+val f : int option ref -> int option -> unit = <fun>
 |}]
 
 let f (r : _ ref) (x @ nonportable) =
   let () = r := (x : _ @ portable) in
   ignore (x = Some 1)
 [%%expect{|
-Line 2, characters 17-18:
-2 |   let () = r := (x : _ @ portable) in
-                     ^
-Error: This value is "nonportable" but is expected to be "portable".
+val f : int option ref -> int option -> unit = <fun>
 |}]
 
 let f (x @ nonportable) =
   let _ = (x : _ @ portable) in
   ignore (x = Some 1)
 [%%expect{|
-Line 2, characters 11-12:
-2 |   let _ = (x : _ @ portable) in
-               ^
-Error: This value is "nonportable" but is expected to be "portable".
+val f : int option -> unit = <fun>
 |}]
 
 (* ~~~~~~~~~~~~~~~~~~~~~~~~~~~ Reported examples ~~~~~~~~~~~~~~~~~~~~~~~~~~~~ *)
@@ -553,16 +515,7 @@ let f (local_ r) =
   let rec loop i = if i >= r then i else loop (i + 1) in
   loop 0
 [%%expect {|
-Line 3, characters 2-6:
-3 |   loop 0
-      ^^^^
-Error: This value is "local"
-         because it is allocated at line 2, characters 15-53 containing data
-         which is "local" to the parent region
-         because it closes over the value "r" at line 2, characters 27-28
-         which is "local" to the parent region.
-       However, the highlighted expression is expected to be "local" to the parent region or "global"
-         because it is the function in a tail call.
+val f : int @ local -> int = <fun>
 |}]
 
 (* ~~~~~~~~~~~~~~~~~~~~~~~~ Regressions / Edge cases ~~~~~~~~~~~~~~~~~~~~~~~~ *)
@@ -629,6 +582,7 @@ Error: Signature mismatch:
          val f : 'a @ local -> 'b @ local -> unit
        The type "'a -> 'b -> unit" is not compatible with the type
          "'a @ local -> 'b @ local -> unit"
+       Type "'b -> unit" is not compatible with type "'b @ local -> unit"
        The argument mode was expected to be "global"
        because it crosses with something but is "local"
 |}]
