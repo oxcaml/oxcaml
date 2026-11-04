@@ -155,9 +155,16 @@
 
       let corners =
         [0L; size * 3/4 |> Int64.of_int; size * 2 |> Int64.of_int;
+<<<<<<< OxCaml
          size - 8 |> Int64.of_int;
          Int64.max_int; Int64.min_int; Int64.(shift_right_logical max_int 1);
          -2L
+||||||| Upstream OCaml
+         Int64.max_int; Int64.min_int; Int64.(shift_right_logical max_int 1)
+=======
+         65L; 73L;
+         Int64.max_int; Int64.min_int; Int64.(shift_right_logical max_int 1)
+>>>>>>> ocaml/ocaml#15423
         ]
       in
       let orig_head, orig_tail = read_header () in
