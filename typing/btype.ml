@@ -123,17 +123,30 @@ let lowest_level = Ident.lowest_scope
    that were added to the pool.
    Remark: the only function adding to a pool is [add_to_pool], and
    the only function returning the contents of a pool is [with_new_pool],
-   so that the initial pool can be added to, but never read from. *)
+   so that the initial pool can be added to, but never read from.
+   A pool also holds the ivars waited on at its level, added by
+   [add_to_ivar_pool]. They are read with [take_ivar_pool] while the pool
+   is open (including the initial pool, at the toplevel), or returned by
+   [with_new_pool]. *)
+
+type pool_contents =
+  { types : transient_expr list;
+    sorts : Jkind_types.Sort.t list;
+    tivars : transient_expr list
+  }
 
 type pool =
   { level: int;
     mutable pool: transient_expr list;
     mutable sort_pool: Jkind_types.Sort.t list;
+    mutable tivars: transient_expr list;
     next: pool}
+
 (* To avoid an indirection we choose to add a dummy level at the end of
    the list. It will never be accessed, as [pool_of_level] is always called
    with [level >= 0]. *)
-let rec dummy = {level = max_int; pool = []; sort_pool = []; next = dummy}
+let rec dummy =
+  { level = max_int; pool = []; sort_pool = []; tivars = []; next = dummy }
 let pool_stack = s_table (fun () -> { dummy with level = 0 }) ()
 
 (* Lookup in the stack is linear, but the depth is the number of nested
@@ -151,11 +164,16 @@ let rec pool_of_level level pool =
 
 (* Create a new pool at given level, and use it locally. *)
 let with_new_pool ~level f =
-  let pool = {level; pool = []; sort_pool = []; next = !pool_stack} in
+  let pool =
+    { level; pool = []; sort_pool = []; tivars = []; next = !pool_stack }
+  in
   let r =
     Misc.protect_refs [ R(pool_stack, pool) ] f
   in
-  (r, pool.pool, pool.sort_pool)
+  let contents =
+    { types = pool.pool; sorts = pool.sort_pool; tivars = pool.tivars }
+  in
+  r, contents
 
 let add_to_pool ~level ty =
   if level >= generic_level || level <= lowest_level then () else
@@ -169,6 +187,22 @@ let add_to_sort_pool ~level v =
 
 let () =
   Jkind_types.Sort.set_add_to_pool add_to_sort_pool
+
+let add_to_ivar_pool ~level ty =
+  let pool = pool_of_level level !pool_stack in
+  pool.tivars <- ty :: pool.tivars
+
+let in_generalization_scope () = !pool_stack.next != dummy
+
+let iter_ivar_pool ~level f =
+  let pool = pool_of_level level !pool_stack in
+  List.iter f pool.tivars
+
+let take_ivar_pool ~level =
+  let pool = pool_of_level level !pool_stack in
+  let tivars = pool.tivars in
+  pool.tivars <- [];
+  tivars
 
 (**** Some type creators ****)
 
