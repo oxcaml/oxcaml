@@ -54,26 +54,38 @@ let _ = r
    waiting on [r]'s weak variable. If that crossing were kept, the next phrase
    would default it and report [f]'s portability error.  *)
 
-(* CR aobrien: In stage 1, an application or a sequence would default [x]'s
-   crossing before the type error, hence [<-] and a tuple *)
-type 'a cell = { mutable v : 'a }
-
-let r = { v = None }
-
-let f (x @ nonportable) = (r.v <- Some (x : _ @ portable)), (1 : string)
+let r = ref None
+let f (x @ nonportable) = r := Some (x : _ @ portable); 1 + ""
 [%%expect{|
-type 'a cell = { mutable v : 'a; }
-val r : '_weak3 option cell = {v = None}
-Line 5, characters 61-62:
-5 | let f (x @ nonportable) = (r.v <- Some (x : _ @ portable)), (1 : string)
-                                                                 ^
-Error: The constant "1" has type "int" but an expression was expected of type
-         "string"
+val r : '_weak3 option ref = {contents = None}
+Line 2, characters 60-62:
+2 | let f (x @ nonportable) = r := Some (x : _ @ portable); 1 + ""
+                                                                ^^
+Error: This constant has type "string" but an expression was expected of type
+         "int"
 |}]
 
+let g (x @ portable) = r := Some x
 let _ = r
 [%%expect{|
-- : '_weak3 option cell = {v = None}
+val g : '_weak3 @ portable -> unit = <fun>
+- : '_weak3 option ref = {contents = None}
+|}]
+
+(* [module type of] must default, rewriting [Tivar]s to weak [Tvar]s. *)
+module type S = module type of struct let r = ref [] end
+[%%expect{|
+Line 1, characters 31-56:
+1 | module type S = module type of struct let r = ref [] end
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The type of this module, sig val r : '_weak4 list ref end,
+       contains non-generalizable type variable(s).
+       (see manual section 6.1.2)
+Line 1, characters 42-43:
+1 | module type S = module type of struct let r = ref [] end
+                                              ^
+  The type of this value, "'_weak4 list ref",
+  contains the non-generalizable type variable(s) "'_weak4".
 |}]
 
 (* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~ Always rejected ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ *)
@@ -129,14 +141,14 @@ Lines 1-5, characters 31-3:
 4 |   let g (x @ portable) = r := Some x
 5 | end
 Error: The type of this module,
-       sig val r : '_weak4 option ref val g : '_weak4 @ portable -> unit end,
+       sig val r : '_weak5 option ref val g : '_weak5 @ portable -> unit end,
        contains non-generalizable type variable(s).
        (see manual section 6.1.2)
 Line 2, characters 6-7:
 2 |   let r = ref None
           ^
-  The type of this value, "'_weak4 option ref",
-  contains the non-generalizable type variable(s) "'_weak4".
+  The type of this value, "'_weak5 option ref",
+  contains the non-generalizable type variable(s) "'_weak5".
 |}]
 
 
@@ -328,6 +340,7 @@ class c =
 class c : object method m : int option -> int option * unit end
 |}]
 
+(* [module type of] defaults its own scope before checking generalizability *)
 module type S = module type of struct
   let f (x @ nonportable) = (x : _ @ portable), ignore (x = Some 1)
 end
