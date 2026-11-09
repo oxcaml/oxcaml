@@ -93,10 +93,11 @@
       assert (n = 16)
     in
 
-    let write_metadata_header offset value =
+    let write_metadata_header offset1 value1 offset2 value2 =
       let n = Unix.LargeFile.lseek fd 0L Unix.SEEK_SET in
       assert (n = 0L);
-      Bytes.set_int64_ne buf offset value;
+      Bytes.set_int64_ne buf offset1 value1;
+      Bytes.set_int64_ne buf offset2 value2;
       let n = Unix.write fd buf 0 (Bytes.length buf) in
       assert (n = Bytes.length buf)
     in
@@ -154,6 +155,7 @@
 
       let corners =
         [0L; size * 3/4 |> Int64.of_int; size * 2 |> Int64.of_int;
+         size - 8 |> Int64.of_int;
          Int64.max_int; Int64.min_int; Int64.(shift_right_logical max_int 1)
         ]
       in
@@ -176,19 +178,22 @@
       (* now overwrite various fields, corrupting the ring,
          and check that we don't crash (raising exceptions is fine).
        *)
-      for offset = 7 downto 0 do
-        corners |> List.iter @@ fun value ->
-        write_metadata_header (8 * offset) value;
-        parse_corrupted path_pid;
-        (* restore original, we only corrupt and test one offset at a time,
-           otherwise we may not find missing bounds checks if we exit early
-           due to bounds error on an earlier offset
-         *)
-        Bytes.blit_string original 0 buf 0 (Bytes.length buf);
+      for offset1 = 7 downto 0 do
+        for offset2 = offset1 downto 0 do
+          corners |> List.iter @@ fun value1 ->
+          corners |> List.iter @@ fun value2 ->
+          write_metadata_header (8 * offset1) value1 (8 * offset2) value2;
+          parse_corrupted path_pid;
+          (* restore original, we only corrupt and test one and two offset at a time,
+            otherwise we may not find missing bounds checks if we exit early
+            due to bounds error on an earlier offset
+          *)
+          Bytes.blit_string original 0 buf 0 (Bytes.length buf);
+        done
       done;
       Bytes.blit_string original 0 buf 0 (Bytes.length buf);
       (* restore metadata header, so we have a valid ring again *)
-      write_metadata_header 0 1L (* version *);
+      write_metadata_header 0 1L 0 1L(* version *);
 
       let n' = parse path_pid in
       assert (n' = n);
