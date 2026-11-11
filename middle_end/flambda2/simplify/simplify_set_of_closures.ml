@@ -583,6 +583,7 @@ let simplify_function context ~outer_dacc function_slot code_id
            || C.stub_can_be_simplified (DA.denv outer_dacc) ->
       let original_dbg = Code.dbg code in
       let dbg = DE.add_inlined_debuginfo (DA.denv outer_dacc) original_dbg in
+      (* The version of the code with its FDO counters renamed for this copy. *)
       let code =
         Option.value (C.code_to_simplify context code_id) ~default:code
       in
