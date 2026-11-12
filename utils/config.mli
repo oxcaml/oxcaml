@@ -603,6 +603,9 @@ val has_avx512ifma : bool
 val has_gfni : bool
 (* Whether the compiler was configured on a machine with GFNI *)
 
+val has_cssc : bool
+(* Whether the compiler was configured to assume the arm64 CSSC extension *)
+
 val oxcaml_dwarf : bool
 (* Whether OxCaml DWARF is used by default *)
 
