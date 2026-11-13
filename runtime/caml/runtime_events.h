@@ -72,7 +72,9 @@ typedef enum {
     EV_FORK_CHILD,
     EV_DOMAIN_SPAWN,
     EV_DOMAIN_TERMINATE,
-    EV_PROCESS_CREATE
+    EV_PROCESS_CREATE,
+
+    EV_LIFECYCLE_MAX
 } ev_lifecycle;
 
 typedef enum {
@@ -128,6 +130,8 @@ typedef enum {
     EV_MINOR_EPHE_CLEAN,
     EV_MINOR_DEPENDENT,
     EV_EXPLICIT_GC_RAMP_UP,
+
+    EV_RUNTIME_PHASE_MAX
 } ev_runtime_phase;
 
 typedef enum {
@@ -175,6 +179,20 @@ typedef enum {
     EV_C_MAJOR_DIRECT_ALLOCATED_WORDS,
     EV_C_MAJOR_SUSPENDED_ALLOCATED_WORDS,
     EV_C_MAJOR_RESUMED_ALLOCATED_WORDS,
+<<<<<<< OxCaml
+||||||| Upstream OCaml
+    EV_C_MAJOR_SLICE_SWEEP_WORK,
+    EV_C_MAJOR_SLICE_MARK_WORK,
+    EV_C_MAJOR_SLICE_EPHE_MARK_WORK,
+    EV_C_MAJOR_SLICE_EPHE_SWEEP_WORK
+=======
+    EV_C_MAJOR_SLICE_SWEEP_WORK,
+    EV_C_MAJOR_SLICE_MARK_WORK,
+    EV_C_MAJOR_SLICE_EPHE_MARK_WORK,
+    EV_C_MAJOR_SLICE_EPHE_SWEEP_WORK,
+
+    EV_RUNTIME_COUNTER_MAX
+>>>>>>> ocaml/ocaml#15427
 } ev_runtime_counter;
 
 typedef enum {
