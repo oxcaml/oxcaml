@@ -117,13 +117,10 @@ Error: Signature mismatch:
            get:('t -> int -> 'elt) @ local ->
            compare:('elt -> 'key -> int) @ local -> 'key -> int option
        The type
-         "'a @ [< 'm & 'n & global many uncontended forkable unyielding read_write] ->
-         length:('a @ [< global many uncontended forkable unyielding read_write > 'n | aliased] ->
-                 int @ [< many uncontended read_write > dynamic]) @ [< many > local] ->
-         get:('a @ [< global many uncontended forkable unyielding read_write > 'm | aliased] ->
-              (int @ [> aliased] -> 'b) @ [> local nonportable unforkable yielding stateful dynamic]) @ [< many > local] ->
-         compare:('b ->
-                  ('c -> int @ [< many uncontended read_write > dynamic]) @ [> local nonportable unforkable yielding stateful dynamic]) @ [< many > local] ->
+         "'a ->
+         length:('a -> int) @ local ->
+         get:('a -> int -> 'b) @ local ->
+         compare:('b -> 'c -> int) @ local ->
          'c -> int option @ [> local aliased dynamic]"
        is not compatible with the type
          "'a ->

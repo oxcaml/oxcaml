@@ -383,14 +383,11 @@ Error: Signature mismatch:
            'b @ [< 'o & portable] -> 'b @ [> 'o]
        is not included in
          val f : (int -> int) -> 'a @ [< 'm] -> 'a @ [> 'm]
-       The type
-         "(int @ 'm ->
-          int @ [< global many uncontended forkable unyielding read_write > dynamic]) @ 'n ->
-         'a @ [< 'o & portable] -> 'a @ [> 'o]"
+       The type "(int -> int) -> 'a @ [< 'm & portable] -> 'a @ [> 'm]"
        is not compatible with the type
-         "(int -> int) -> 'a @ [< 'p] -> 'a @ [> 'p]"
-       Type "'a @ [< 'o & portable] -> 'a @ [> 'o]" is not compatible with type
-         "'a @ [< 'p] -> 'a @ [> 'p]"
+         "(int -> int) -> 'a @ [< 'n] -> 'a @ [> 'n]"
+       Type "'a @ [< 'm & portable] -> 'a @ [> 'm]" is not compatible with type
+         "'a @ [< 'n] -> 'a @ [> 'n]"
        The argument mode was expected to be "portable" but is "nonportable"
 |}]
 
@@ -413,7 +410,7 @@ Error: Signature mismatch:
          val f : 'a @ [< 'm & portable] -> 'b @ 'n -> 'a @ [> 'm]
        is not included in
          val f : 'a @ [< 'm] -> int -> 'a @ [> 'm]
-       The type "'a @ [< 'm & portable] -> int @ [> dynamic] -> 'a @ [> 'm]"
+       The type "'a @ [< 'm & portable] -> int -> 'a @ [> 'm]"
        is not compatible with the type "'a @ [< 'n] -> int -> 'a @ [> 'n]"
        The argument mode was expected to be "portable" but is "nonportable"
 |}]
@@ -461,9 +458,11 @@ Error: Signature mismatch:
        is not included in
          val f : 'a @ [< global] -> 'b @ [< 'm] -> 'b @ [> 'm] @@ stateless
        The type
-         "'a @ [> past('m) | local] -> 'b @ [< 'n > past('o)] -> 'b @ [> 'n]"
+         "'a @ [< past('m) > past('n) | local] ->
+         ('b @ [< 'o > past('p)] -> 'b @ [> 'o]) @ [> past('m) | local]"
        is not compatible with the type
-         "'a @ [< past('m) & global] -> 'b @ [< 'p & past('o)] -> 'b @ [> 'p]"
+         "'a @ [< past('q) & past('n) & global] ->
+         ('b @ [< 'mm0 & past('p)] -> 'b @ [> 'mm0]) @ [> past('q)]"
        The return mode was expected to be "global" but is "local"
 |}]
 
@@ -487,8 +486,8 @@ Error: Signature mismatch:
        is not included in
          val f : 'a @ local -> 'a
        The type
-         "'a @ [< 'm > local aliased nonportable unforkable yielding stateful dynamic] ->
-         'a @ [> 'm | local aliased nonportable unforkable yielding stateful dynamic]"
+         "'a @ local ->
+         'a @ [> local aliased nonportable unforkable yielding stateful dynamic]"
        is not compatible with the type "'a @ local -> 'a"
        The return mode was expected to be "global" but is "local"
 |}]
