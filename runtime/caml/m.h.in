@@ -155,6 +155,12 @@
 
 #undef HAS_GFNI
 
+#undef HAS_CSSC
+
+#undef HAS_LRCPC2
+
+#undef HAS_LSE
+
 #undef WITH_NONEXECSTACK_NOTE
 
 /* Define WITH_NONEXECSTACK_NOTE when an explicit ".note.GNU-stack" section
