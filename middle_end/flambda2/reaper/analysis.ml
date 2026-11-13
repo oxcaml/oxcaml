@@ -199,7 +199,7 @@ let rewrite_kind_with_subkind (type f)
   | Without_types -> fun _ -> Types_rewriter.erase_subkind
 
 let solve (type f) (problem : f Traverse.Problem.t)
-    ~(analysis_scope : Analysis_scope.t) : f Solution.t =
+    ~(analysis_scope : Analysis_scope.t) ~template_keys : f Solution.t =
   let { Traverse.Problem.deps;
         delayed_deps;
         code_deps;
@@ -250,7 +250,7 @@ let solve (type f) (problem : f Traverse.Problem.t)
         With_types unit_symbol ) ->
       let final_typing_env =
         Types_rewriter.rewrite_typing_env types_rewrite_context ~unit_symbol
-          final_typing_env
+          ~template_keys final_typing_env
       in
       With_types
         (Typing_env.with_code_age_relation final_typing_env
