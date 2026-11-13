@@ -1076,6 +1076,8 @@ module type S = sig
           [c]. see notes on [get_floor] in [solver_intf.mli] for cautions. *)
       val check_const : (allowed * allowed) t -> Const.t option
 
+      val get_floor : (allowed * 'r) t -> Const.t
+
       (** Returns the precise ceiling of a mode. see notes on [get_ceil] in
           [solver_intf.mli] for cautions. *)
       val get_ceil : ('l * allowed) t -> Const.t

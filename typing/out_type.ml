@@ -956,6 +956,52 @@ let is_mode_variable m =
   With_locality.check_generic m
   && Option.is_none (With_locality.Guts.check_const m)
 
+let relevant_modes = ref []
+
+let arrow_modes_of_types tys =
+  let visited = ref TypeSet.empty in
+  let modes = ref [] in
+  let rec visit ty =
+    if not (TypeSet.mem ty !visited) then begin
+      visited := TypeSet.add ty !visited;
+      begin match get_desc ty with
+      | Tarrow ((_, marg, mret), _, _, _) ->
+        modes := (mret, false) :: (marg, true) :: !modes
+      | _ -> ()
+      end;
+      Btype.iter_type_expr visit (fun _ -> ()) ty
+    end
+  in
+  List.iter visit tys;
+  List.rev !modes
+
+let zap_irrelevant_modes ~guarded modes =
+  let bounds m =
+    With_locality.Guts.get_floor m, With_locality.Guts.get_ceil m
+  in
+  let eq_bounds (floor1, ceil1) (floor2, ceil2) =
+    With_locality.Const.equal floor1 floor2
+    && With_locality.Const.equal ceil1 ceil2
+  in
+  let before = List.map bounds guarded in
+  List.iter (fun (m, arg) ->
+    if is_mode_variable m then begin
+      let snap = Btype.snapshot () in
+      ignore (With_locality.zap_to_legacy_force ~arg m);
+      if not (List.equal eq_bounds before (List.map bounds guarded))
+      then Btype.backtrack snap
+    end)
+    modes
+
+let with_relevant_modes ~relevant ~got ~expected f =
+  let snap = Btype.snapshot () in
+  try_finally ~always:(fun () -> Btype.backtrack snap) (fun () ->
+    let guarded =
+      relevant @ List.map fst (arrow_modes_of_types expected)
+    in
+    zap_irrelevant_modes ~guarded (arrow_modes_of_types got);
+    Misc.protect_refs [R (relevant_modes, relevant)] f)
+
 module Internal_names : sig
 
   val reset : unit -> unit
@@ -2094,10 +2140,17 @@ end = struct
     | Some (_, edges) -> edges
     | None -> { lower = []; upper = [] }
 
+  let is_relevant m =
+    match pair_of_mode m with
+    | { monadic = Amode _; comonadic = Amode _ } -> false
+    | pair ->
+      List.exists (fun r -> eq_pair pair (pair_of_mode r)) !relevant_modes
+
   let is_implied_curry_mode : With_locality.lr -> Curry_mode.t -> bool =
     fun m acc_mode ->
-      if is_generic_curry_mode m then List.memq m !suppressed_curries
-      else equate_with_const_curry m acc_mode
+      not (is_relevant m)
+      && (if is_generic_curry_mode m then List.memq m !suppressed_curries
+          else equate_with_const_curry m acc_mode)
 
   type instance_mapping =
     { mode : With_locality.lr;
@@ -2163,6 +2216,7 @@ end = struct
              [register_suppressed_curries] *)
           | Tarrow _
             when not (is_type_alias ty2)
+                 && not (is_relevant mret)
                  && is_generic_curry_mode mret
                  && not (has_upper_edges mret) -> ()
           | _ -> equate_instances mret ~instances_generic ~instances_rigid
@@ -2231,6 +2285,7 @@ end = struct
           let hidden =
             match get_desc ty2 with
             | Tarrow _ when is_type_alias ty2 -> false
+            | Tarrow _ when is_relevant mret -> false
             | Tarrow _ when is_generic_curry_mode mret ->
               register_curry_mode mret
                 ~m_generic:(find_mode_instance mret instances_generic)
