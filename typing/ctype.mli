@@ -125,7 +125,7 @@ val newvar: ?name:string -> jkind_lr -> type_expr
 
 (** The scheduler on which filling a [Tivar] during unification
     enqueues the ivar's handlers. Unification never runs it. *)
-val scheduler: unit -> Scheduler.t
+val scheduler: unit -> Typing_scheduler.t
 
 (** Runs the scheduler and defaults the ivars in the initial pool, as no
     scope will. Does nothing inside a generalization scope, whose exit
@@ -384,16 +384,16 @@ val expand_head: Env.t -> type_expr -> type_expr
 (** [upon_shape env ty ~run ~default] adds [run shape] to {!scheduler} once
     [ty]'s head has a shape. If instead [ty] is defaulted, [default ()] is
     added. Both [run] and [default] run at the levels and the monitor (see
-    {!Scheduler.Monitor}) current when [upon_shape] was called. Depending on
-    the scheduling policy (see {!Scheduler}), [run] or [default] may run
-    before [upon_shape] returns.
+    {!Typing_scheduler.Monitor}) current when [upon_shape] was called. Depending
+    on the scheduling policy (see {!Typing_scheduler}), [run] or [default] may
+    run before [upon_shape] returns.
 
     If [-extension omnidirectionality] is enabled, a [Tvar] head becomes a
-    [Tivar], and [run] or [default] waits until its ivar is filled or
-    defaulted. Before [default] runs, [ty] is turned back into a [Tvar] if it
-    is still the [Tivar] for that ivar (it may since have been linked to
-    another type, or given a different ivar).
-    If the extension is disabled, a [Tvar] head is defaulted immediately.
+    [Tivar], and [run] or [default] waits until its ivar is filled or defaulted.
+    Before [default] runs, [ty] is turned back into a [Tvar] if it is still the
+    [Tivar] for that ivar (it may since have been linked to another type, or
+    given a different ivar). If the extension is disabled, a [Tvar] head is
+    defaulted immediately.
 
     [ty] must not be generic: [run] or [default] (and [upon_shape] itself) may
     mutate it.
@@ -588,7 +588,7 @@ val match_class_declarations:
 
     @raise Subtype
       if a delayed mode crossing fails. Callers {e must} handle it with
-      [Scheduler.Monitor.try_], not [try ... with]. *)
+      [Typing_scheduler.Monitor.try_], not [try ... with]. *)
 val enlarge_type: Env.t -> type_expr -> type_expr * bool
 
 (** [subtype env t1 t2] checks that [t1] is a subtype of [t2]. It accumulates
@@ -597,7 +597,7 @@ val enlarge_type: Env.t -> type_expr -> type_expr * bool
 
     @raise Subtype
       if [t1] is not a subtype of [t2]. Callers {e must} handle it with
-      [Scheduler.Monitor.try_], not [try ... with]. *)
+      [Typing_scheduler.Monitor.try_], not [try ... with]. *)
 val subtype: Env.t -> type_expr -> type_expr -> unit -> unit
 
 (* This module allows a type to become "rigid": after unifying such a type,
