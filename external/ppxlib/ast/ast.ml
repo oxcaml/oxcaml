@@ -131,6 +131,7 @@ and direction_flag = Asttypes.direction_flag = Upto | Downto
 and private_flag = Asttypes.private_flag = Private | Public
 and mutable_flag = Asttypes.mutable_flag = Immutable | Mutable
 and inherit_flag = Asttypes.inherit_flag = Not_inherited | Inherited
+and law_flag = Asttypes.law_flag = Testable | Provable
 and access_flag = Asttypes.access_flag = Immutable_access | Mutable_access | Atomic_access
 and virtual_flag = Asttypes.virtual_flag = Virtual | Concrete
 and override_flag = Asttypes.override_flag = Override | Fresh
@@ -980,6 +981,7 @@ and extension_constructor_kind = Parsetree.extension_constructor_kind =
 
   and law_declaration = Parsetree.law_declaration =
     {
+      plaw_flag : law_flag;
       plaw_name : string loc;
       plaw_params : (string loc * core_type option) list;
       plaw_assumptions : expression list;
@@ -987,8 +989,8 @@ and extension_constructor_kind = Parsetree.extension_constructor_kind =
       plaw_attributes : attributes;
       plaw_loc : location
     }
-  (** [law_? name p1 ... pn : A1 implies_ ... implies_ Ak implies_ C], where
-      each parameter [pi] is [x] or [(x : T)] *)
+  (** [law_? name p1 ... pn : A1 implies_ ... implies_ Ak implies_ C] or
+      [law_ name ...], where each parameter [pi] is [x] or [(x : T)] *)
 
 (** {1 Class language} *)
 (** {2 Type expressions for the class language} *)
@@ -1539,6 +1541,7 @@ class virtual map =
     method private_flag : private_flag -> private_flag= fun x -> x
     method mutable_flag : mutable_flag -> mutable_flag= fun x -> x
     method inherit_flag : inherit_flag -> inherit_flag= fun x -> x
+    method law_flag : law_flag -> law_flag= fun x -> x
     method access_flag : access_flag -> access_flag= fun x -> x
     method why_safe : why_safe -> why_safe= fun x -> x
     method virtual_flag : virtual_flag -> virtual_flag= fun x -> x
@@ -2255,8 +2258,9 @@ class virtual map =
         { pjkind_name; pjkind_manifest; pjkind_attributes; pjkind_loc }
     method law_declaration : law_declaration -> law_declaration=
       fun
-        { plaw_name; plaw_params; plaw_assumptions; plaw_conclusion;
-          plaw_attributes; plaw_loc } ->
+        { plaw_flag; plaw_name; plaw_params; plaw_assumptions;
+          plaw_conclusion; plaw_attributes; plaw_loc } ->
+        let plaw_flag = self#law_flag plaw_flag in
         let plaw_name = self#loc self#string plaw_name in
         let plaw_params =
           self#list
@@ -2268,8 +2272,8 @@ class virtual map =
         let plaw_conclusion = self#expression plaw_conclusion in
         let plaw_attributes = self#attributes plaw_attributes in
         let plaw_loc = self#location plaw_loc in
-        { plaw_name; plaw_params; plaw_assumptions; plaw_conclusion;
-          plaw_attributes; plaw_loc }
+        { plaw_flag; plaw_name; plaw_params; plaw_assumptions;
+          plaw_conclusion; plaw_attributes; plaw_loc }
     method class_type : class_type -> class_type=
       fun { pcty_desc; pcty_loc; pcty_attributes } ->
         let pcty_desc = self#class_type_desc pcty_desc in
@@ -2835,6 +2839,7 @@ class virtual iter =
     method private_flag : private_flag -> unit= fun _ -> ()
     method mutable_flag : mutable_flag -> unit= fun _ -> ()
     method inherit_flag : inherit_flag -> unit= fun _ -> ()
+    method law_flag : law_flag -> unit= fun _ -> ()
     method access_flag : access_flag -> unit= fun _ -> ()
     method why_safe : why_safe -> unit= fun _ -> ()
     method virtual_flag : virtual_flag -> unit= fun _ -> ()
@@ -3313,8 +3318,9 @@ class virtual iter =
         self#location pjkind_loc
     method law_declaration : law_declaration -> unit=
       fun
-        { plaw_name; plaw_params; plaw_assumptions; plaw_conclusion;
-          plaw_attributes; plaw_loc } ->
+        { plaw_flag; plaw_name; plaw_params; plaw_assumptions;
+          plaw_conclusion; plaw_attributes; plaw_loc } ->
+        self#law_flag plaw_flag;
         self#loc self#string plaw_name;
         self#list
           (fun (a, b) -> self#loc self#string a; self#option self#core_type b)
@@ -3758,6 +3764,7 @@ class virtual ['acc] fold =
     method private_flag : private_flag -> 'acc -> 'acc= fun _ acc -> acc
     method mutable_flag : mutable_flag -> 'acc -> 'acc= fun _ acc -> acc
     method inherit_flag : inherit_flag -> 'acc -> 'acc= fun _ acc -> acc
+    method law_flag : law_flag -> 'acc -> 'acc= fun _ acc -> acc
     method access_flag : access_flag -> 'acc -> 'acc= fun _ acc -> acc
     method why_safe : why_safe -> 'acc -> 'acc= fun _ acc -> acc
     method virtual_flag : virtual_flag -> 'acc -> 'acc= fun _ acc -> acc
@@ -4386,8 +4393,9 @@ class virtual ['acc] fold =
         let acc = self#location pjkind_loc acc in acc
     method law_declaration : law_declaration -> 'acc -> 'acc=
       fun
-        { plaw_name; plaw_params; plaw_assumptions; plaw_conclusion;
-          plaw_attributes; plaw_loc } acc ->
+        { plaw_flag; plaw_name; plaw_params; plaw_assumptions;
+          plaw_conclusion; plaw_attributes; plaw_loc } acc ->
+        let acc = self#law_flag plaw_flag acc in
         let acc = self#loc self#string plaw_name acc in
         let acc =
           self#list
@@ -4932,6 +4940,8 @@ class virtual ['acc] fold_map =
     method mutable_flag : mutable_flag -> 'acc -> (mutable_flag * 'acc)=
       fun x acc -> (x, acc)
     method inherit_flag : inherit_flag -> 'acc -> (inherit_flag * 'acc)=
+      fun x acc -> (x, acc)
+    method law_flag : law_flag -> 'acc -> (law_flag * 'acc)=
       fun x acc -> (x, acc)
     method access_flag : access_flag -> 'acc -> (access_flag * 'acc)=
       fun x acc -> (x, acc)
@@ -5801,8 +5811,9 @@ class virtual ['acc] fold_map =
     method law_declaration :
       law_declaration -> 'acc -> (law_declaration * 'acc)=
       fun
-        { plaw_name; plaw_params; plaw_assumptions; plaw_conclusion;
-          plaw_attributes; plaw_loc } acc ->
+        { plaw_flag; plaw_name; plaw_params; plaw_assumptions;
+          plaw_conclusion; plaw_attributes; plaw_loc } acc ->
+        let (plaw_flag, acc) = self#law_flag plaw_flag acc in
         let (plaw_name, acc) = self#loc self#string plaw_name acc in
         let (plaw_params, acc) =
           self#list
@@ -5815,8 +5826,8 @@ class virtual ['acc] fold_map =
         let (plaw_conclusion, acc) = self#expression plaw_conclusion acc in
         let (plaw_attributes, acc) = self#attributes plaw_attributes acc in
         let (plaw_loc, acc) = self#location plaw_loc acc in
-        ({ plaw_name; plaw_params; plaw_assumptions; plaw_conclusion;
-          plaw_attributes; plaw_loc },
+        ({ plaw_flag; plaw_name; plaw_params; plaw_assumptions;
+          plaw_conclusion; plaw_attributes; plaw_loc },
           acc)
     method class_type : class_type -> 'acc -> (class_type * 'acc)=
       fun { pcty_desc; pcty_loc; pcty_attributes } acc ->
@@ -6563,6 +6574,7 @@ class virtual ['ctx] map_with_context =
       fun _ctx x -> x
     method inherit_flag : 'ctx -> inherit_flag -> inherit_flag=
       fun _ctx x -> x
+    method law_flag : 'ctx -> law_flag -> law_flag= fun _ctx x -> x
     method access_flag : 'ctx -> access_flag -> access_flag= fun _ctx x -> x
     method why_safe : 'ctx -> why_safe -> why_safe= fun _ctx x -> x
     method virtual_flag : 'ctx -> virtual_flag -> virtual_flag=
@@ -7312,8 +7324,9 @@ class virtual ['ctx] map_with_context =
         { pjkind_name; pjkind_manifest; pjkind_attributes; pjkind_loc }
     method law_declaration : 'ctx -> law_declaration -> law_declaration=
       fun ctx
-        { plaw_name; plaw_params; plaw_assumptions; plaw_conclusion;
-          plaw_attributes; plaw_loc } ->
+        { plaw_flag; plaw_name; plaw_params; plaw_assumptions;
+          plaw_conclusion; plaw_attributes; plaw_loc } ->
+        let plaw_flag = self#law_flag ctx plaw_flag in
         let plaw_name = self#loc self#string ctx plaw_name in
         let plaw_params =
           self#list
@@ -7326,8 +7339,8 @@ class virtual ['ctx] map_with_context =
         let plaw_conclusion = self#expression ctx plaw_conclusion in
         let plaw_attributes = self#attributes ctx plaw_attributes in
         let plaw_loc = self#location ctx plaw_loc in
-        { plaw_name; plaw_params; plaw_assumptions; plaw_conclusion;
-          plaw_attributes; plaw_loc }
+        { plaw_flag; plaw_name; plaw_params; plaw_assumptions;
+          plaw_conclusion; plaw_attributes; plaw_loc }
     method class_type : 'ctx -> class_type -> class_type=
       fun ctx { pcty_desc; pcty_loc; pcty_attributes } ->
         let pcty_desc = self#class_type_desc ctx pcty_desc in
@@ -7981,6 +7994,11 @@ class virtual ['res] lift =
         match x with
         | Not_inherited -> self#constr "Not_inherited" []
         | Inherited -> self#constr "Inherited" []
+    method law_flag : law_flag -> 'res=
+      fun x ->
+        match x with
+        | Testable -> self#constr "Testable" []
+        | Provable -> self#constr "Provable" []
     method access_flag : access_flag -> 'res=
       fun x ->
         match x with
@@ -8850,8 +8868,9 @@ class virtual ['res] lift =
           ("pjkind_loc", pjkind_loc)]
     method law_declaration : law_declaration -> 'res=
       fun
-        { plaw_name; plaw_params; plaw_assumptions; plaw_conclusion;
-          plaw_attributes; plaw_loc } ->
+        { plaw_flag; plaw_name; plaw_params; plaw_assumptions;
+          plaw_conclusion; plaw_attributes; plaw_loc } ->
+        let plaw_flag = self#law_flag plaw_flag in
         let plaw_name = self#loc self#string plaw_name in
         let plaw_params =
           self#list
@@ -8864,7 +8883,8 @@ class virtual ['res] lift =
         let plaw_attributes = self#attributes plaw_attributes in
         let plaw_loc = self#location plaw_loc in
         self#record
-          [("plaw_name", plaw_name);
+          [("plaw_flag", plaw_flag);
+          ("plaw_name", plaw_name);
           ("plaw_params", plaw_params);
           ("plaw_assumptions", plaw_assumptions);
           ("plaw_conclusion", plaw_conclusion);
@@ -9634,6 +9654,8 @@ class virtual ['ctx,'res] lift_map_with_context =
     method mutable_flag : 'ctx -> mutable_flag -> (mutable_flag * 'res)=
       fun ctx x -> (x, (self#other ctx x))
     method inherit_flag : 'ctx -> inherit_flag -> (inherit_flag * 'res)=
+      fun ctx x -> (x, (self#other ctx x))
+    method law_flag : 'ctx -> law_flag -> (law_flag * 'res)=
       fun ctx x -> (x, (self#other ctx x))
     method access_flag : 'ctx -> access_flag -> (access_flag * 'res)=
       fun ctx x -> (x, (self#other ctx x))
@@ -10958,8 +10980,9 @@ class virtual ['ctx,'res] lift_map_with_context =
     method law_declaration :
       'ctx -> law_declaration -> (law_declaration * 'res)=
       fun ctx
-        { plaw_name; plaw_params; plaw_assumptions; plaw_conclusion;
-          plaw_attributes; plaw_loc } ->
+        { plaw_flag; plaw_name; plaw_params; plaw_assumptions;
+          plaw_conclusion; plaw_attributes; plaw_loc } ->
+        let plaw_flag = self#law_flag ctx plaw_flag in
         let plaw_name = self#loc self#string ctx plaw_name in
         let plaw_params =
           self#list
@@ -10975,6 +10998,7 @@ class virtual ['ctx,'res] lift_map_with_context =
         let plaw_attributes = self#attributes ctx plaw_attributes in
         let plaw_loc = self#location ctx plaw_loc in
         ({
+           plaw_flag = (Stdlib.fst plaw_flag);
            plaw_name = (Stdlib.fst plaw_name);
            plaw_params = (Stdlib.fst plaw_params);
            plaw_assumptions = (Stdlib.fst plaw_assumptions);
@@ -10983,7 +11007,8 @@ class virtual ['ctx,'res] lift_map_with_context =
            plaw_loc = (Stdlib.fst plaw_loc)
          },
           (self#record ctx
-             [("plaw_name", (Stdlib.snd plaw_name));
+             [("plaw_flag", (Stdlib.snd plaw_flag));
+             ("plaw_name", (Stdlib.snd plaw_name));
              ("plaw_params", (Stdlib.snd plaw_params));
              ("plaw_assumptions", (Stdlib.snd plaw_assumptions));
              ("plaw_conclusion", (Stdlib.snd plaw_conclusion));
