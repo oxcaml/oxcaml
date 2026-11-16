@@ -491,6 +491,27 @@ let unboxing_rules =
       (* (let$ [x; field] = ["x"; "field"] in [ field_of_constructor_is_used x
          field; when1 field_cannot_be_destructured field ] ==> cannot_unbox0
          x); *)
+      (* Prevent unboxing blocks that are called. We could technically
+         handle them but this causes additional complexity; this is
+         easier. *)
+      (let$ [allocation_id; alias; alias_source; field; v] =
+         ["allocation_id"; "alias"; "alias_source"; "field"; "v"]
+       in
+       [ usages allocation_id alias;
+         sources alias alias_source;
+         has_source alias_source;
+         distinct Cols.n alias_source allocation_id;
+         rev_accessor ~base:alias field ~to_:v;
+         has_usage v ]
+       ==> cannot_unbox0 allocation_id);
+      (let$ [allocation_id; alias; field; v] =
+         ["allocation_id"; "alias"; "field"; "v"]
+       in
+       [ usages allocation_id alias;
+         any_source alias;
+         rev_accessor ~base:alias field ~to_:v;
+         has_usage v ]
+       ==> cannot_unbox0 allocation_id);
       (* Unboxing a closure requires changing its calling convention, as we must
          pass the value slots as extra arguments. Thus, we prevent unboxing of
          closures if their calling convention cannot be changed. *)
