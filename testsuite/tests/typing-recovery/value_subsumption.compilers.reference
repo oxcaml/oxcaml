@@ -8,10 +8,7 @@ File "value_subsumption.ml", line 10, characters 46-68:
     sig val f : 'a -> 'a end
   is not included in
     sig val f : int -> float end
-  Values do not match:
-    val f : 'a -> 'a
-  is not included in
-    val f : int -> float
+  The value f does not match its expected declaration
   The type int -> int is not compatible with the type int -> float
   Type int is not compatible with type float
   File "value_subsumption.ml", line 10, characters 19-39:
@@ -25,10 +22,7 @@ File "value_subsumption.ml", line 13, characters 52-74:
     sig val f : 'a -> 'a end
   is not included in
     sig val f : ('a : any). 'a -> 'a end
-  Values do not match:
-    val f : 'a -> 'a
-  is not included in
-    val f : ('a : any). 'a -> 'a
+  The value f does not match its expected declaration
   The type 'a -> 'a is not compatible with the type 'b -> 'b
   The layout of 'b is any
     because of the definition of f at file "value_subsumption.ml", line 13, characters 17-45.
@@ -42,10 +36,7 @@ File "value_subsumption.ml", line 18, characters 23-46:
                             ^^^^^^^^^^^^^^^^^^^^^^^
   Signature mismatch:
   Modules do not match: sig val id : 'a -> 'a end is not included in Id
-  Values do not match:
-    val id : 'a -> 'a
-  is not included in
-    val poly_ id : 'a -> 'a
+  The value id does not match its expected declaration
   The type 'a -> 'a is not compatible with the type 'b -> 'b
   The type 'b is layout polymorphic, 
   but 'a is not layout polymorphic.
@@ -60,10 +51,7 @@ File "value_subsumption.ml", line 23, characters 6-7:
     sig val f : ('a : bits64). 'a -> 'a end
   is not included in
     sig val poly_ f : 'a -> 'a end
-  Values do not match:
-    val f : ('a : bits64). 'a -> 'a
-  is not included in
-    val poly_ f : 'a -> 'a
+  The value f does not match its expected declaration
   The type 'a -> 'a is not compatible with the type 'b -> 'b
   The kind of 'b is bits64
     because of the definition of f at file "value_subsumption.ml", line 22, characters 2-39.
@@ -76,10 +64,7 @@ File "value_subsumption.ml", line 38, characters 24-47:
                              ^^^^^^^^^^^^^^^^^^^^^^^
   Signature mismatch:
   Modules do not match: sig val id : 'a -> 'a end is not included in Id_prod
-  Values do not match:
-    val id : 'a -> 'a
-  is not included in
-    val id : layout_ l l0. ('a : l & l0). 'a -> 'a @@ stateless
+  The value id does not match its expected declaration
   The type 'a -> 'a is not compatible with the type 'b -> 'b
   The type 'b is layout polymorphic, 
   but 'a is not layout polymorphic.
@@ -112,10 +97,7 @@ File "value_subsumption.ml", line 48, characters 17-53:
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   Modules do not match: sig val f : float -> float end is not included in
   sig val f : int -> int end
-Values do not match:
-  val f : float -> float
-is not included in
-  val f : int -> int
+The value f does not match its expected declaration
 The type float -> float is not compatible with the type int -> int
 Type float is not compatible with type int
 File "value_subsumption.ml", line 47, characters 22-40: Expected declaration
@@ -128,10 +110,7 @@ File "value_subsumption.ml", line 52, characters 44-64:
     sig val x : int list ref end
   is not included in
     sig val x : 'a list ref end
-  Values do not match:
-    val x : int list ref
-  is not included in
-    val x : 'a list ref
+  The value x does not match its expected declaration
   The type int list ref is not compatible with the type 'a list ref
   Type int is not compatible with type 'a
   File "value_subsumption.ml", line 52, characters 18-37:
@@ -145,10 +124,7 @@ File "value_subsumption.ml", line 56, characters 22-43:
     sig val id : float# -> float# end
   is not included in
     Id
-  Values do not match:
-    val id : float# -> float#
-  is not included in
-    val poly_ id : 'a -> 'a
+  The value id does not match its expected declaration
   The type float# -> float# is not compatible with the type 'a -> 'a
   File "value_subsumption.ml", line 16, characters 21-44:
     Expected declaration
@@ -161,10 +137,7 @@ File "value_subsumption.ml", line 60, characters 53-73:
     sig val f : 'a -> 'b end
   is not included in
     sig val f : 'a @ unique -> 'a end
-  Values do not match:
-    val f : 'a -> 'b
-  is not included in
-    val f : 'a @ unique -> 'a
+  The value f does not match its expected declaration
   The type 'a -> 'b is not compatible with the type 'c @ unique -> 'c
   File "value_subsumption.ml", line 60, characters 21-46:
     Expected declaration
@@ -178,10 +151,7 @@ File "value_subsumption.ml", lines 64-66, characters 59-5:
     sig val f : ('a : bits64) ('b : <genvar>). 'a -> 'b end
   is not included in
     sig val f : ('a : bits64). 'a -> 'a end
-  Values do not match:
-    val f : ('a : bits64) ('b : <genvar>). 'a -> 'b
-  is not included in
-    val f : ('a : bits64). 'a -> 'a
+  The value f does not match its expected declaration
   The type 'a -> 'b is not compatible with the type 'a -> 'a
   Type 'b is not compatible with type 'a
   File "value_subsumption.ml", line 64, characters 21-52:
@@ -196,10 +166,7 @@ File "value_subsumption.ml", lines 71-73, characters 6-3:
     sig val f : ('a : float64) ('b : bits64). 'a -> 'b -> 'a end
   is not included in
     sig val f : ('a : bits64) ('b : float64). 'a -> 'b -> 'a end
-  Values do not match:
-    val f : ('a : float64) ('b : bits64). 'a -> 'b -> 'a
-  is not included in
-    val f : ('a : bits64) ('b : float64). 'a -> 'b -> 'a
+  The value f does not match its expected declaration
   The type 'a -> 'b -> 'a is not compatible with the type 'c -> 'd -> 'c
   The layout of 'c is bits64
     because of the definition of f at file "value_subsumption.ml", line 70, characters 2-54.
@@ -224,13 +191,7 @@ File "value_subsumption.ml", lines 78-81, characters 6-3:
       val f :
         ('a : value mod portable) ('b : value mod contended). 'a -> 'b -> 'a
     end
-  Values do not match:
-    val f :
-      ('a : value mod portable) ('b : value mod portable contended).
-        'a -> 'b -> 'a
-  is not included in
-    val f :
-      ('a : value mod portable) ('b : value mod contended). 'a -> 'b -> 'a
+  The value f does not match its expected declaration
   The type 'a -> 'b -> 'a is not compatible with the type 'a -> 'c -> 'a
   The kind of 'c is value mod contended
     because of the definition of f at file "value_subsumption.ml", line 77, characters 2-78.
@@ -247,10 +208,7 @@ File "value_subsumption.ml", lines 86-88, characters 6-3:
     sig val f : ('a : (value & bits64) & float64). 'a -> 'a end
   is not included in
     sig val f : ('a : value & (bits64 & float64)). 'a -> 'a end
-  Values do not match:
-    val f : ('a : (value & bits64) & float64). 'a -> 'a
-  is not included in
-    val f : ('a : value & (bits64 & float64)). 'a -> 'a
+  The value f does not match its expected declaration
   The type 'a -> 'a is not compatible with the type 'b -> 'b
   The layout of 'b is value & (bits64 & float64)
     because of the definition of f at file "value_subsumption.ml", line 85, characters 2-53.
@@ -268,10 +226,7 @@ File "value_subsumption.ml", lines 94-97, characters 6-3:
     sig type ('a : any) t val f : ('a : K.k mod portable). 'a t -> 'a t end
   is not included in
     sig type ('a : any) t val f : ('a : K.k). 'a t -> 'a t end
-  Values do not match:
-    val f : ('a : K.k mod portable). 'a t -> 'a t
-  is not included in
-    val f : ('a : K.k). 'a t -> 'a t
+  The value f does not match its expected declaration
   The type 'a t -> 'a t is not compatible with the type 'b t -> 'b t
   The kind of 'b is K.k
     because of the definition of f at file "value_subsumption.ml", line 93, characters 2-34.
@@ -288,10 +243,7 @@ File "value_subsumption.ml", lines 101-103, characters 6-3:
     sig val f : ('b : bits64). (('a : bits64). 'a -> 'b) -> 'b end
   is not included in
     sig val f : ('b : float64). (('a : bits64). 'a -> 'b) -> 'b end
-  Values do not match:
-    val f : ('b : bits64). (('a : bits64). 'a -> 'b) -> 'b
-  is not included in
-    val f : ('b : float64). (('a : bits64). 'a -> 'b) -> 'b
+  The value f does not match its expected declaration
   The type (('a : bits64). 'a -> 'b) -> 'b is not compatible with the type
     (('a : bits64). 'a -> 'c) -> 'c
   The layout of 'c is float64
@@ -309,10 +261,7 @@ File "value_subsumption.ml", line 110, characters 6-7:
     sig val poly_ f : ('b : bits64). 'a -> 'b -> 'a end
   is not included in
     sig val poly_ f : ('b : bits64). 'a -> 'b -> 'a end
-  Values do not match:
-    val poly_ f : ('b : bits64). 'a -> 'b -> 'a
-  is not included in
-    val poly_ f : ('b : bits64). 'a -> 'b -> 'a
+  The value f does not match its expected declaration
   The type 'a -> 'b -> 'a is not compatible with the type 'c -> 'd -> 'c
   The kind of 'c is <genvar>
     because of the definition of f at file "value_subsumption.ml", line 109, characters 2-59.
@@ -329,10 +278,7 @@ File "value_subsumption.ml", line 116, characters 6-7:
     sig val f : layout_ l. ('a : l) ('b : l). 'a -> 'b -> 'a end
   is not included in
     sig val poly_ f : 'a -> 'b -> 'a end
-  Values do not match:
-    val f : layout_ l. ('a : l) ('b : l). 'a -> 'b -> 'a
-  is not included in
-    val poly_ f : 'a -> 'b -> 'a
+  The value f does not match its expected declaration
   The type 'a -> 'b -> 'a is not compatible with the type 'a -> 'c -> 'a
   The type 'c is layout polymorphic, 
   but 'b is not layout polymorphic.
@@ -348,10 +294,7 @@ File "value_subsumption.ml", lines 120-122, characters 6-3:
     sig val f : ('a : bits64) ('b : value & float64). 'a -> 'b -> string end
   is not included in
     sig val f : ('a : bits64) ('b : value & float64). 'a -> 'b -> int end
-  Values do not match:
-    val f : ('a : bits64) ('b : value & float64). 'a -> 'b -> string
-  is not included in
-    val f : ('a : bits64) ('b : value & float64). 'a -> 'b -> int
+  The value f does not match its expected declaration
   The type 'a -> 'b -> string is not compatible with the type 'a -> 'b -> int
   Type string is not compatible with type int
   File "value_subsumption.ml", line 119, characters 2-63:
