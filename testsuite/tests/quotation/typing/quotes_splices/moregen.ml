@@ -107,11 +107,14 @@ Error: Signature mismatch:
          val f : unit -> <[($('a) -> unit) * ($('a) -> unit)]> expr @ once
        is not included in
          val f : unit -> <[(string -> unit) * (int -> unit)]> expr @ once
-       The type "unit -> <[(string -> unit) * (string -> unit)]> expr @ once"
+       The type
+         "... -> <[... * (string -> ...)]> expr @ once"
        is not compatible with the type
-         "unit -> <[(string -> unit) * (int -> unit)]> expr @ once"
-       Type "(string -> unit) * (string -> unit)" is not compatible with type
-         "(string -> unit) * (int -> unit)"
+         "... -> <[... * (int -> ...)]> expr @ once"
+       Type
+         "... * (string -> ...)"
+       is not compatible with type
+         "... * (int -> ...)"
        Type "string" is not compatible with type "int"
 |}]
 
@@ -153,9 +156,11 @@ Error: Signature mismatch:
          val x : <[$('a) * $('a)]> expr
        is not included in
          val x : <[int * string]> expr
-       The type "<[int * int]> expr" is not compatible with the type
-         "<[int * string]> expr"
-       Type "int * int" is not compatible with type "int * string"
+       The type
+         "<[int * int]> expr"
+       is not compatible with the type
+         "<[... * string]> expr"
+       Type "int * int" is not compatible with type "... * string"
        Type "int" is not compatible with type "string"
 |}]
 
@@ -181,7 +186,9 @@ Error: Signature mismatch:
          val e : <[$('a) -> unit]> expr
        is not included in
          val e : ('a -> unit) expr
-       The type "<[$('a) -> unit]> expr" is not compatible with the type
+       The type
+         "<[$('a) -> unit]> expr"
+       is not compatible with the type
          "('b -> unit) expr"
        Type "$('a) -> unit" is not compatible with type "$('b -> unit)"
 |}]
@@ -206,7 +213,9 @@ Error: Signature mismatch:
          val e : ('a : any) ('b : any). ('a -> 'b) expr
        is not included in
          val e : <[$('a) -> unit]> expr
-       The type "('a -> 'b) expr" is not compatible with the type
+       The type
+         "('a -> 'b) expr"
+       is not compatible with the type
          "<[$('c) -> unit]> expr"
        Type "'a -> 'b" is not compatible with type "<[$('c) -> unit]>"
 |}]
