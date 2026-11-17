@@ -27,10 +27,6 @@ Lines 6-8, characters 6-3:
 7 |   law_? same : B.x = 0
 8 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig law_? same : B.x = (0) end
-       is not included in
-         sig law_? same : A.x = (0) end
        Laws do not match:
          law_? same : B.x = (0)
        is not included in
@@ -76,10 +72,6 @@ Lines 4-6, characters 6-3:
 5 |   law_? l (x : int) : Outer'.f x = x
 6 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig law_? l (x : int) : (Outer'.f x) = x end
-       is not included in
-         sig law_? l (x : int) : (Outer.f x) = x end
        Laws do not match:
          law_? l (x : int) : (Outer'.f x) = x
        is not included in
@@ -103,20 +95,7 @@ module M = struct
 end
 [%%expect {|
 Line 1:
-Error: In module "M":
-       Modules do not match:
-         sig val f : 'a -> 'a module N = M.N end
-       is not included in
-         sig
-           val f : 'a -> 'a
-           module N : sig law_? l (x : int) : (f x) = x end
-         end
-       In module "M.N":
-       Modules do not match:
-         sig law_? l (x : int) : (M.f x) = x end
-       is not included in
-         sig law_? l (x : int) : (f x) = x end
-       In module "M.N":
+Error: In module "M.N":
        Laws do not match:
          law_? l (x : int) : (M.f x) = x
        is not included in
@@ -173,13 +152,6 @@ Line 10, characters 32-39:
 10 | module Not_own_checked : Idem = Not_own
                                      ^^^^^^^
 Error: Signature mismatch:
-       Modules do not match:
-         sig
-           val f : 'a -> 'a
-           law_? idem (x : int) : (Other.f (Other.f x)) = (Other.f x)
-         end
-       is not included in
-         Idem
        Laws do not match:
          law_? idem (x : int) : (Other.f (Other.f x)) = (Other.f x)
        is not included in
@@ -207,13 +179,6 @@ Lines 3-6, characters 6-3:
 5 |   law_? l (x : int) : Alias.f x = x
 6 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig
-           module Alias : sig val f : int -> int end
-           law_? l (x : int) : (Alias.f x) = x
-         end
-       is not included in
-         sig law_? l (x : int) : (X.f x) = x end
        Laws do not match:
          law_? l (x : int) : (Alias.f x) = x
        is not included in
@@ -237,10 +202,6 @@ Lines 4-6, characters 6-3:
 5 |   law_? l (x : int) : g x = x
 6 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig law_? l (x : int) : (g x) = x end
-       is not included in
-         sig law_? l (x : int) : (Outer.f x) = x end
        Laws do not match:
          law_? l (x : int) : (g x) = x
        is not included in

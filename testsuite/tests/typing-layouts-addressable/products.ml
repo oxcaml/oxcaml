@@ -213,10 +213,6 @@ Lines 3-5, characters 6-3:
 4 |   type t : bits8 & bits16 inherit
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig type t : bits8 & bits16 inherit end
-       is not included in
-         sig type t : bits8 & bits16 end
        Type declarations do not match:
          type t : bits8 & bits16 inherit
        is not included in
@@ -238,10 +234,6 @@ Lines 3-5, characters 6-3:
 4 |   type t : bits8 & bits16
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig type t : bits8 & bits16 end
-       is not included in
-         sig type t : bits8 & bits16 inherit end
        Type declarations do not match:
          type t : bits8 & bits16
        is not included in
@@ -272,10 +264,6 @@ Lines 3-5, characters 6-3:
 4 |   type t : (bits8 & bits16 inherit) addressable
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig type t : (bits8 & bits16 inherit) addressable end
-       is not included in
-         sig type t : bits8 & bits16 end
        Type declarations do not match:
          type t : (bits8 & bits16 inherit) addressable
        is not included in
@@ -297,10 +285,6 @@ Lines 3-5, characters 6-3:
 4 |   type t : bits8 & bits16 inherit
 5 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig type t : bits8 & bits16 inherit end
-       is not included in
-         sig type t : (bits8 & bits16 inherit) addressable end
        Type declarations do not match:
          type t : bits8 & bits16 inherit
        is not included in

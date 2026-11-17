@@ -57,10 +57,6 @@ Lines 1-3, characters 23-3:
 2 |   let const x = x
 3 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig val const : 'a @ [< 'm] -> 'a @ [> 'm] end
-       is not included in
-         Const
        Values do not match:
          val const : 'a @ [< 'm] -> 'a @ [> 'm]
        is not included in
@@ -109,10 +105,6 @@ Lines 1-3, characters 36-3:
 2 |   let f x = x
 3 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig val f : 'a @ [< 'm] -> 'a @ [> 'm] end
-       is not included in
-         No_variance
        Values do not match:
          val f : 'a @ [< 'm] -> 'a @ [> 'm]
        is not included in
@@ -191,12 +183,6 @@ Lines 1-3, characters 40-3:
 2 |   let f x = use_uncontended x; x
 3 | end
 Error: Signature mismatch:
-       Modules do not match:
-         sig
-           val f : 'a @ [< 'm & many uncontended] -> 'a @ [> 'm | aliased]
-         end
-       is not included in
-         Combined_consts
        Values do not match:
          val f : 'a @ [< 'm & many uncontended] -> 'a @ [> 'm | aliased]
        is not included in
