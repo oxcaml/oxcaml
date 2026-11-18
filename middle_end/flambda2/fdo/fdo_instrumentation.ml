@@ -99,7 +99,8 @@ let module_level_call_binding (loc : Lambda.scoped_location) =
     | Cons
         { item =
             ( Sc_anonymous_function | Sc_value_definition | Sc_class_definition
-            | Sc_method_definition | Sc_partial_or_eta_wrapper | Sc_lazy );
+            | Sc_method_definition | Sc_partial_or_eta_wrapper | Sc_lazy
+            | Sc_compiler_generated );
           _
         } ->
       None)
