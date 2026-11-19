@@ -608,6 +608,11 @@ let mk_fdo_counters f =
     " Attach FDO counters to function entries, branches, and call sites (no \
      counters are attached in classic mode)" )
 
+let mk_dfdo_dropped_counters f =
+  ( "-dfdo-dropped-counters",
+    Arg.Unit f,
+    " Print the FDO counters dropped by optimizations, with the reason" )
+
 module Flambda2 = Oxcaml_flags.Flambda2
 
 let mk_flambda2_result_types_functors_only f =
@@ -1595,6 +1600,7 @@ module type Oxcaml_options = sig
   val llvm_path : string -> unit
   val llvm_flags : string -> unit
   val fdo_counters : unit -> unit
+  val dfdo_dropped_counters : unit -> unit
   val flambda2_debug : unit -> unit
   val no_flambda2_debug : unit -> unit
   val reaper_debug_flags : string -> unit
@@ -1825,6 +1831,7 @@ module Make_oxcaml_options (F : Oxcaml_options) = struct
       mk_llvm_path F.llvm_path;
       mk_llvm_flags F.llvm_flags;
       mk_fdo_counters F.fdo_counters;
+      mk_dfdo_dropped_counters F.dfdo_dropped_counters;
       mk_flambda2_debug F.flambda2_debug;
       mk_no_flambda2_debug F.no_flambda2_debug;
       mk_reaper_debug_flags F.reaper_debug_flags;
@@ -2288,6 +2295,7 @@ module Oxcaml_options_impl = struct
   let llvm_path s = Oxcaml_flags.llvm_path := Some s
   let llvm_flags s = Oxcaml_flags.llvm_flags := s
   let fdo_counters = set' Oxcaml_flags.fdo_counters
+  let dfdo_dropped_counters = set' Oxcaml_flags.dump_fdo_dropped_counters
   let flambda2_debug = set' Oxcaml_flags.Flambda2.debug
   let no_flambda2_debug = clear' Oxcaml_flags.Flambda2.debug
 
