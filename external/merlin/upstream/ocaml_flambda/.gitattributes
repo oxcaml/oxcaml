@@ -56,3 +56,4 @@ utils/id_counter.ml merlin-exclude
 utils/id_counter.mli merlin-exclude
 file_formats/laws_data.ml merlin-exclude
 file_formats/laws_data.mli merlin-exclude
+utils/header_bits.ml.c merlin-exclude
