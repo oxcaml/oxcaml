@@ -1,4 +1,5 @@
 (* TEST
+   flags = "-extension slice_rest";
    include stdlib_stable;
    expect;
 *)
@@ -12,6 +13,14 @@ let f_imm = function [&: x :] -> x | _ -> assert false
 [%%expect{|
 val f : 'a slice -> 'a = <fun>
 val f_imm : 'a slice_imm -> 'a = <fun>
+|}]
+
+(* The rest of a slice pattern is a slice of the same type *)
+let f = function [&| x; .. as r; y |] -> #(x, r, y) | _ -> assert false
+let f_imm = function [&: x; .. as r; y :] -> #(x, r, y) | _ -> assert false
+[%%expect{|
+val f : 'a slice -> #('a * 'a slice * 'a) = <fun>
+val f_imm : 'a slice_imm -> #('a * 'a slice_imm * 'a) = <fun>
 |}]
 
 (* The type of the slice determines the type of the elements *)
@@ -48,21 +57,22 @@ Error: This pattern matches values of type "'a slice_imm"
        but a pattern was expected which matches values of type "'b slice"
 |}]
 
-(* Slice patterns with a rest are not supported yet *)
-let bad = function [&| .. |] -> x | _ -> assert false
+(* The rest can be bound on both sides of an or-pattern, at different
+   positions *)
+let f = function [&| 0; .. as r |] | [&| .. as r; 0 |] -> r | _ -> assert false
 [%%expect{|
-Line 1, characters 19-28:
-1 | let bad = function [&| .. |] -> x | _ -> assert false
-                       ^^^^^^^^^
-Error: Rests in slice patterns are not supported yet.
+val f : int slice -> int slice = <fun>
 |}]
 
-let bad = function [&| x; .. |] -> x | _ -> assert false
+(* An unused variable bound by a rest is reported like an unused alias *)
+let unused_rest (s : int slice) = match s with [&| x; .. as r |] -> x | _ -> 0
 [%%expect{|
-Line 1, characters 19-31:
-1 | let bad = function [&| x; .. |] -> x | _ -> assert false
-                       ^^^^^^^^^^^^
-Error: Rests in slice patterns are not supported yet.
+Line 1, characters 60-61:
+1 | let unused_rest (s : int slice) = match s with [&| x; .. as r |] -> x | _ -> 0
+                                                                ^
+Warning 26 [unused-var]: unused variable "r".
+
+val unused_rest : int slice -> int = <fun>
 |}]
 
 (***********)
@@ -256,6 +266,13 @@ Error: This value is "aliased"
          because it is an element of the slice at line 2, characters 15-23
          which is "aliased".
        However, the highlighted expression is expected to be "unique".
+|}]
+
+(* The rest has the mode of the slice *)
+let ok (s : string slice @ unique) =
+  match s with [&| .. as r |] -> consume_slice r
+[%%expect{|
+val ok : string slice @ unique -> unit = <fun>
 |}]
 
 (* Elements have the portability of the slice *)
@@ -780,5 +797,22 @@ Error: This value is read from here,
 Line 2, characters 20-21:
 2 |   consume_slice_imm s;
                         ^
+
+|}]
+
+(* CR slice-patterns: The uniqueness analysis doesn't distinguish the elements
+   and the rest of a slice yet. *)
+let imprecise (s : string slice_imm @ unique) =
+  match s with
+  | [&: x; .. as r :] -> consume x; consume_slice_imm r
+  | _ -> ()
+[%%expect{|
+Line 3, characters 54-55:
+3 |   | [&: x; .. as r :] -> consume x; consume_slice_imm r
+                                                          ^
+Error: This value is used here, but it has already been used as unique at:
+Line 3, characters 33-34:
+3 |   | [&: x; .. as r :] -> consume x; consume_slice_imm r
+                                     ^
 
 |}]
