@@ -333,6 +333,204 @@ let poly_ f () = assert false
 val poly_ f : unit -> 'a = <lpoly>
 |}]
 
+(* The unannotated locally abstract types that a [let poly_] function takes as
+   parameters are layout polymorphic. *)
+let poly_ id (type a) (x : a) = x
+[%%expect{|
+Line 1, characters 10-12:
+1 | let poly_ id (type a) (x : a) = x
+              ^^
+Error: This binding has no layout variables, so "poly_" has no effect.
+       Consider using a regular "let" instead.
+|}]
+
+let poly_ id (type a) : a -> a = fun x -> x
+[%%expect{|
+Line 1, characters 10-12:
+1 | let poly_ id (type a) : a -> a = fun x -> x
+              ^^
+Error: This binding has no layout variables, so "poly_" has no effect.
+       Consider using a regular "let" instead.
+|}]
+
+let _ =
+  let poly_ id (type a) (x : a) = x in
+  let poly_ swap (type a b) (#(x, y) : #(a * b)) = #(y, x) in
+  let #(a, b) = swap #(#1L, #2.5) in
+  (to_float (id #1.5), to_int64 (id #2L), id "s", to_float a, to_int64 b)
+[%%expect{|
+Line 2, characters 12-14:
+2 |   let poly_ id (type a) (x : a) = x in
+                ^^
+Error: This binding has no layout variables, so "poly_" has no effect.
+       Consider using a regular "let" instead.
+|}]
+
+module type Abstract = sig type t : any end
+
+let _ =
+  let poly_ f (type a) (module M : Abstract with type t = a) (x : a) = x in
+  (to_float (f (module struct type t = float# end) #1.5),
+   f (module struct type t = string end) "s")
+[%%expect{|
+module type Abstract = sig type t : any end
+Line 4, characters 12-13:
+4 |   let poly_ f (type a) (module M : Abstract with type t = a) (x : a) = x in
+                ^
+Error: This binding has no layout variables, so "poly_" has no effect.
+       Consider using a regular "let" instead.
+|}]
+
+(* A local type equal to [a] has the layout of [a]. *)
+let _ =
+  let poly_ f (type a) (x : a) =
+    let module M = struct type t = a let id (y : t) = y end in
+    M.id x
+  in
+  (to_float (f #1.5), f "s")
+[%%expect{|
+Line 2, characters 12-13:
+2 |   let poly_ f (type a) (x : a) =
+                ^
+Error: This binding has no layout variables, so "poly_" has no effect.
+       Consider using a regular "let" instead.
+|}]
+
+(* Types that a pattern makes equal have the same layout. *)
+type (_ : any, _ : any) eq = Refl : ('a : any). ('a, 'a) eq
+
+let poly_ cast (type a b) (e : (a, b) eq) (x : a) : b = match e with Refl -> x
+[%%expect{|
+type (_ : any, _ : any) eq = Refl : ('a : any). ('a, 'a) eq
+Line 3, characters 10-14:
+3 | let poly_ cast (type a b) (e : (a, b) eq) (x : a) : b = match e with Refl -> x
+              ^^^^
+Error: This binding has no layout variables, so "poly_" has no effect.
+       Consider using a regular "let" instead.
+|}]
+
+type (_ : any) w = Any : ('a : any). 'a w | Float_u : float# w
+type (_ : any) v = Int : int v | Float_v : float# v
+[%%expect{|
+type (_ : any) w = Any : ('a : any). 'a w | Float_u : float# w
+type (_ : any) v = Int : int v | Float_v : float# v
+|}]
+
+(* [a] may have layout float64, so [Float_u] is possible. *)
+let poly_ f (type a) (w : a w) = match w with Any -> ()
+[%%expect{|
+Line 1, characters 10-11:
+1 | let poly_ f (type a) (w : a w) = match w with Any -> ()
+              ^
+Error: This binding has no layout variables, so "poly_" has no effect.
+       Consider using a regular "let" instead.
+|}]
+
+let poly_ f (y : 'b) (type a) (w : a w) = match w with Any -> y | _ -> .
+[%%expect{|
+val poly_ f : 'a. 'b -> 'a w -> 'b = <lpoly>
+|}]
+
+(* With a jkind annotation, it is not. *)
+let poly_ f (y : 'b) (type a : value) (w : a w) =
+  match w with Any -> y | _ -> .
+[%%expect{|
+val poly_ f : 'a. 'b -> 'a w -> 'b = <lpoly>
+|}]
+
+(* CR layouts: This warning is wrong, as [a] is later inferred to have layout
+   value. *)
+let poly_ f (type a) (w : a w) (x : a) (y : 'b) =
+  (match w with Any -> ());
+  ignore x;
+  y
+[%%expect{|
+val poly_ f : 'a. 'a w -> 'a -> 'b -> 'b = <lpoly>
+|}]
+
+(* A pattern that refines [a] fixes its layout. *)
+let poly_ f (type a) (w : a w) (y : 'b) = match w with Float_u -> y
+[%%expect{|
+Line 1, characters 55-62:
+1 | let poly_ f (type a) (w : a w) (y : 'b) = match w with Float_u -> y
+                                                           ^^^^^^^
+Error: This pattern matches values of type "float# w"
+       but a pattern was expected which matches values of type "a w"
+       The layout of float# is float64
+         because it is the unboxed version of the primitive type float.
+       But the layout of float# must be a value layout
+         because it is or unifies with an unannotated universal variable.
+|}]
+
+let poly_ f (type a) (w : a v) (x : a) = match w with Int -> x | Float_v -> x
+[%%expect{|
+Line 1, characters 65-72:
+1 | let poly_ f (type a) (w : a v) (x : a) = match w with Int -> x | Float_v -> x
+                                                                     ^^^^^^^
+Error: This pattern matches values of type "float# v"
+       but a pattern was expected which matches values of type "a v"
+       The layout of float# is float64
+         because it is the unboxed version of the primitive type float.
+       But the layout of float# must be a value layout
+         because it is or unifies with an unannotated universal variable.
+|}]
+
+(* The other locally abstract types in a [let poly_] have layout value, so
+   [Float_u] is impossible. *)
+let poly_ f (y : 'b) =
+  let g (type a) (w : a w) = match w with Any -> () | _ -> . in
+  g Any;
+  y
+[%%expect{|
+val poly_ f : 'b -> 'b = <lpoly>
+|}]
+
+let poly_ f (y : 'b) =
+  fun (type a) (w : a w) -> match w with Any -> y | _ -> .
+[%%expect{|
+val poly_ f : 'a. 'b -> 'a w -> 'b = <lpoly>
+|}]
+
+let poly_ f ?(g = fun (type a) (w : a w) -> match w with Any -> () | _ -> .)
+    (y : 'b) =
+  g Any;
+  y
+[%%expect{|
+val poly_ f : 'a. ?g:('a w -> unit) -> 'b -> 'b = <lpoly>
+|}]
+
+(* The universal variable of a [type a.] annotation has layout value. *)
+let poly_ f : type a. a w -> unit = fun w -> match w with Any -> () | _ -> .
+[%%expect{|
+Line 1, characters 10-11:
+1 | let poly_ f : type a. a w -> unit = fun w -> match w with Any -> () | _ -> .
+              ^
+Error: This binding has no layout variables, so "poly_" has no effect.
+       Consider using a regular "let" instead.
+|}]
+
+let poly_ f =
+  let g (type a) (w : a w) = match w with Any -> () | _ -> . in
+  fun x -> g Any; x
+[%%expect{|
+Lines 2-3, characters 2-19:
+2 | ..let g (type a) (w : a w) = match w with Any -> () | _ -> . in
+3 |   fun x -> g Any; x
+Error: This expression is not allowed in a "let poly_" definition;
+       it must be a function.
+|}]
+
+(* A recursive [let poly_] is not layout polymorphic. *)
+let rec poly_ f (type a) (w : a w) = match w with Any -> () | _ -> .
+[%%expect{|
+Line 1, characters 14-15:
+1 | let rec poly_ f (type a) (w : a w) = match w with Any -> () | _ -> .
+                  ^
+Warning 218: poly_ has no effect in recursive bindings, which do not support layout polymorphism. Consider using a regular let rec instead.
+
+val f : 'a w -> unit = <fun>
+|}]
+
 (* We observe that foo is polymorphic on two types sharing the same polymorphic
    layout *)
 let poly_ foo x y =
