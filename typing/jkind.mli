@@ -827,11 +827,14 @@ val constrain_below_addressable :
 val constrain_above_addressable :
   Env.t -> ('l * allowed) Types.jkind -> (unit, unit) result
 
-(** Try to apply the right adjoint of [apply_operator_l]. I.e.:
+(** Try to apply the right adjoint of a kind operator [op]. I.e.:
 
     Given some kind [k], try to produce some kind [k'] such that constraints
     like [apply_operator_l op l < k] can be reduced to [l < k'] (where the
-    latter implies the former). *)
+    latter implies the former).
+
+    For [op = Addressable], this is incomplete (see the comment in the
+    implementation). *)
 val apply_operator_r :
   Env.t ->
   Jkind_types.Kind_operator.t ->
