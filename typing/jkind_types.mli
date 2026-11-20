@@ -265,12 +265,12 @@ module Layout : sig
 
   val product : 'a t list -> 'a t
 
-  (** [constrain_below_addressable t] constrains [t < t addressable], and
-      [constrain_above_addressable t] constrains [t addressable < t]; they
-      differ only for layouts containing [any]. *)
+  (** [constrain_below_addressable t] constrains [t < t addressable]. *)
   val constrain_below_addressable :
     allow_mutation:bool -> Sort.t t -> (unit, Sort.error) result
 
+  (** [constrain_above_addressable t] constrains [t addressable < t]. It differs
+      from [constrain_below_addressable] only for layouts containing [any]. *)
   val constrain_above_addressable :
     allow_mutation:bool -> Sort.t t -> (unit, Sort.error) result
 
