@@ -3853,13 +3853,13 @@ let constrain_type_jkind ~allow_mutation env ty jkind =
                let* () =
                  (match ty's_outer_addressable, outer_addressable with
                   | true, false ->
-                    Misc.Stdlib.List.fold_left_result
-                      (fun () -> Jkind.constrain_above_addressable env)
-                      () jkinds
+                    Misc.Stdlib.List.iter_until_error
+                      ~f:(Jkind.constrain_above_addressable env)
+                      jkinds
                   | false, true ->
-                    Misc.Stdlib.List.fold_left_result
-                      (fun () -> Jkind.constrain_below_addressable env)
-                      () ty's_jkinds
+                    Misc.Stdlib.List.iter_until_error
+                      ~f:(Jkind.constrain_below_addressable env)
+                      ty's_jkinds
                   | true, true | false, false -> Ok ())
                  |> Result.map_error (fun () ->
                       Jkind.Violation.of_ ~context env

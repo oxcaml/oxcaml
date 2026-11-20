@@ -905,9 +905,9 @@ module Sort = struct
     | Addressable _ -> Ok ()
     | Base b -> if base_is_addressable b then Ok () else Error Incompatible
     | Product ts ->
-      Misc.Stdlib.List.fold_left_result
-        (fun () t -> constrain_addressable ~allow_mutation t)
-        () ts
+      Misc.Stdlib.List.iter_until_error
+        ~f:(constrain_addressable ~allow_mutation)
+        ts
     | Univar _ -> Error Incompatible
     | Var v -> (
       match v.contents with
@@ -1477,9 +1477,9 @@ module Layout = struct
     | Box _ -> Ok ()
     | Sort (s, _) -> Sort.constrain_addressable ~allow_mutation s
     | Product ts ->
-      Misc.Stdlib.List.fold_left_result
-        (fun () t -> constrain_below_addressable ~allow_mutation t)
-        () ts
+      Misc.Stdlib.List.iter_until_error
+        ~f:(constrain_below_addressable ~allow_mutation)
+        ts
 
   (* [constrain_above_addressable t] constrains [t addressable < t].
      This differs from [constrain_below_addressable] only for kinds containing
@@ -1491,9 +1491,9 @@ module Layout = struct
     | Box _ -> Ok ()
     | Sort (s, _) -> Sort.constrain_addressable ~allow_mutation s
     | Product ts ->
-      Misc.Stdlib.List.fold_left_result
-        (fun () -> constrain_above_addressable ~allow_mutation)
-        () ts
+      Misc.Stdlib.List.iter_until_error
+        ~f:(constrain_above_addressable ~allow_mutation)
+        ts
 
   let is_surely_addressable t =
     Result.is_ok (constrain_below_addressable ~allow_mutation:false t)
