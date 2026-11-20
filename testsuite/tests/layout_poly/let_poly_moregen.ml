@@ -249,6 +249,9 @@ Error: Coercing this module constructs a new layout-polymorphic value,
        which is not supported yet.
 |}];;
 
+(* CR box: This error should be improved: the [inherit] printed on the second
+   layout is an artifact of a partial unification that is interrupted by the
+   error. *)
 (module struct
   let id x = x
 end : Id)

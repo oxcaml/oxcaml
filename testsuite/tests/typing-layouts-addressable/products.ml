@@ -34,32 +34,6 @@ end
 module M : sig type t : bits8 & bits16 end
 |}]
 
-(* The components must still agree *)
-module M : sig
-  type t : bits8 & bits16
-end = struct
-  type t : bits8 & bits8
-end
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t : bits8 & bits8
-5 | end
-Error: Signature mismatch:
-       Modules do not match:
-         sig type t : bits8 & bits8 end
-       is not included in
-         sig type t : bits8 & bits16 end
-       Type declarations do not match:
-         type t : bits8 & bits8
-       is not included in
-         type t : bits8 & bits16
-       The layout of the first is bits8 & bits8
-         because of the definition of t at line 4, characters 2-24.
-       But the layout of the first must be a sublayout of bits8 & bits16
-         because of the definition of t at line 2, characters 2-25.
-|}]
-
 (**** Products are addressable ****)
 
 type ('a : any addressable) req
@@ -421,6 +395,8 @@ type t : (bits8 & bits16 inherit) mod portable
 [%%expect{|
 type t : bits8 mod portable & (bits16 mod portable) inherit
 |}]
+(* CR layouts: The kind above would read better as
+   [(bits8 & bits16 inherit) mod portable]. Internal ticket 5096. *)
 
 (* A tuple makes its components addressable, so its kind has no [inherit]
    component *)

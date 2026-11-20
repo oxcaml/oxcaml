@@ -133,6 +133,8 @@ type ('a : bits8) t = #{ a : 'a; }
 module M :
   sig type ('a : bits8) t : (bits8 mod everything) addressable with 'a end
 |}]
+(* CR layouts: The two signatures above would read better as
+   [bits8 addressable mod everything]. Internal ticket 5096. *)
 
 (**** The unboxed version of a boxed record ****)
 
