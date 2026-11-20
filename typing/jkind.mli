@@ -507,7 +507,9 @@ module Unboxed_field_transformation : sig
       into [r]'s in the following example:
       {[
         type r = #{ <<mutability>> x : t @@ <<modality>> }
-      ]} *)
+      ]}
+      [operator] is the kind operator that [r] implicitly uses to store [t]:
+      [Addressable] unless [x] is marked [inherit]. *)
   val of_field :
     mutability:Types.mutability ->
     modality:Mode.Modality.Const.t ->
