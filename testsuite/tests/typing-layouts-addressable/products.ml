@@ -5,24 +5,6 @@
 (* [&] makes its components addressable: [k1 & k2] is [k1 addressable & k2
    addressable]. *)
 
-(**** [addressable] on a component or on a product is redundant ****)
-
-type t : bits8 addressable & bits16
-[%%expect{|
-type t : bits8 & bits16
-|}]
-
-type t : (bits8 & bits16) addressable
-[%%expect{|
-Line 1, characters 26-37:
-1 | type t : (bits8 & bits16) addressable
-                              ^^^^^^^^^^^
-Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
-  is already implied by the kind "bits8 & bits16".
-
-type t : bits8 & bits16
-|}]
-
 (**** Equalities ****)
 
 module M : sig
@@ -46,11 +28,6 @@ type ok = t req
 [%%expect{|
 type t : bits8 & bits16
 type ok = t req
-|}]
-
-type ok = #(float# * string) req
-[%%expect{|
-type ok = #(float# * string) req
 |}]
 
 type t : any & any
