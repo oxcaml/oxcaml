@@ -2047,42 +2047,103 @@ let kind_with_placeholders env (ty : Types.type_expr) =
 
 let crossing_of_kind kind = Axis_lattice.to_mode_crossing (Ldd.round_up kind)
 
-let rec when_crossing_known env ~kind ~(placeholders : Placeholder.t list)
-    ~known =
+(* [match_crossing_of_kind ~kind ~placeholders ~determined ~undetermined]
+   calls [determined crossing] if [kind]'s crossing is the same however
+   [placeholders] are solved: either there are none left, or rounding [kind] up
+   and down agree. Otherwise, it calls [undetermined ~next ~remaining], where
+   [next] is the placeholder to solve first. *)
+let[@inline always] match_crossing_of_kind ~kind ~placeholders ~determined
+    ~undetermined =
+  let crossing = crossing_of_kind kind in
   match placeholders with
-  | [] -> known (crossing_of_kind kind)
-  | p :: placeholders ->
-    let solve kind_of_p ~new_placeholders =
-      Ldd.solve_lfp p.ldd_var kind_of_p;
-      when_crossing_known env ~kind
-        ~placeholders:(List.rev_append new_placeholders placeholders)
-        ~known
-    in
-    let[@inline always] default () =
-      solve (rounded_up_kind env p.type_var) ~new_placeholders:[]
-    in
-    (* Because we don't have guards of type variables, a placeholder
-       variable may be generalized *before* we solve the placeholder.
+  | [] -> determined crossing
+  | next :: remaining ->
+    if
+      Mode.Crossing.equal crossing
+        (Axis_lattice.to_mode_crossing (Ldd.round_down kind))
+    then
+      (* Crossing is monotone in placeholders. *)
+      determined crossing
+    else undetermined ~next ~remaining
 
-       In this case, it is consistent to default it with lazy defaulting. *)
-    if Types.get_level p.type_var = Btype.generic_level
-    then default ()
-    else
-      upon_shape env p.type_var
-        ~run:(fun _ ->
-          let kind_of_p = kind_with_placeholders env p.type_var in
-          solve kind_of_p ~new_placeholders:(Placeholder.Ctx.take ()))
-        ~default
+let rec when_crossing_of_kind_known env ~kind ~placeholders ~known =
+  match_crossing_of_kind ~kind ~placeholders ~determined:known
+    ~undetermined:(fun ~next ~remaining ->
+      solve_next_placeholder env ~kind ~known ~next ~remaining)
+
+and solve_next_placeholder env ~kind ~known ~next:(p : Placeholder.t)
+    ~remaining:ps =
+  let[@inline always] solve kind_of_p ~new_placeholders =
+    Ldd.solve_lfp p.ldd_var kind_of_p;
+    when_crossing_of_kind_known env ~kind
+      ~placeholders:(List.rev_append new_placeholders ps)
+      ~known
+  in
+  let[@inline always] default () =
+    solve (rounded_up_kind env p.type_var) ~new_placeholders:[]
+  in
+  (* Because we don't have guards of type variables, a placeholder
+     variable may be generalized *before* we solve the placeholder.
+
+     In this case, it is consistent to default it with lazy defaulting. *)
+  if Types.get_level p.type_var = Btype.generic_level
+  then default ()
+  else
+    upon_shape env p.type_var
+      ~run:(fun _ ->
+        let kind_of_p = kind_with_placeholders env p.type_var in
+        solve kind_of_p ~new_placeholders:(Placeholder.Ctx.take ()))
+      ~default
+
+let[@inline always] match_crossing_of_type env ty ~determined ~undetermined =
+  let kind = kind_with_placeholders env ty in
+  let placeholders = Placeholder.Ctx.take () in
+  match_crossing_of_kind ~kind ~placeholders ~determined
+    ~undetermined:(fun ~next ~remaining -> undetermined ~kind ~next ~remaining)
+
+(* An unconstrained variable is one whose jkind bounds no axis. Thus, its modal
+   kind is exactly that of whatever it is eventually unified with. *)
+let is_unconstrained_var (ty : Types.type_expr) =
+  match Types.get_desc ty with
+  | Tvar { jkind; _ } | Tivar { jkind; _ } -> (
+    Types.get_level ty <> Btype.generic_level
+    &&
+    match jkind.jkind with
+    | { base = Layout layout; mod_bounds; with_bounds = No_with_bounds } ->
+      Axis_lattice.equal
+        (Axis_lattice.meet_externality
+           (Jkind.Layout.implied_externality layout)
+           (Jkind.Mod_bounds.to_axis_lattice mod_bounds))
+        Axis_lattice.top
+    | { base = Layout _ | Kconstr _; _ } -> false)
+  | _ -> false
+
+(* For an unconstrained [ty], we delay immediately instead of allocating
+   a placeholder via [kind_with_placeholders]. *)
+let upon_crossing_of_type_fast env ty ~cross ~if_delayed =
+  let result, ~run = if_delayed () in
+  let known crossing = run (cross crossing) in
+  upon_shape env ty
+    ~run:(fun _ ->
+      match_crossing_of_type env ty ~determined:known
+        ~undetermined:(fun ~kind ~next ~remaining ->
+          solve_next_placeholder env ~kind ~known ~next ~remaining))
+    ~default:(fun () -> known (crossing_of_type env ty));
+  result
+
+let upon_crossing_of_type_slow env ty ~cross ~if_delayed =
+  match_crossing_of_type env ty ~determined:cross
+    ~undetermined:(fun ~kind ~next ~remaining ->
+      let result, ~run = if_delayed () in
+      solve_next_placeholder env ~kind
+        ~known:(fun crossing -> run (cross crossing))
+        ~next ~remaining;
+      result)
 
 let upon_crossing_of_type env (ty : Types.type_expr) ~cross ~if_delayed =
-  let kind = kind_with_placeholders env ty in
-  match Placeholder.Ctx.take () with
-  | [] -> cross (crossing_of_kind kind)
-  | _ :: _ as placeholders ->
-    let result, ~run = if_delayed () in
-    when_crossing_known env ~kind ~placeholders ~known:(fun crossing ->
-        run (cross crossing));
-    result
+  if is_unconstrained_var ty
+  then upon_crossing_of_type_fast env ty ~cross ~if_delayed
+  else upon_crossing_of_type_slow env ty ~cross ~if_delayed
 
 type sub_or_intersect = Jkind.sub_or_intersect
 
