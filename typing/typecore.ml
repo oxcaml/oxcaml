@@ -9963,8 +9963,13 @@ and type_newtype
     -> a * type_expr * Ident.t * Uid.t =
   fun env { txt = name; loc = name_loc } jkind_annot_opt type_body  ->
   let jkind =
-    Jkind.of_annotation_option_default env ~context:(Newtype_declaration name)
-      ~default:(Jkind.Builtin.value ~why:Univar) jkind_annot_opt
+    match jkind_annot_opt with
+    | Some annot ->
+      Jkind.of_annotation ~context:(Newtype_declaration name) env annot
+    | None when Env.is_in_lpoly_params env ->
+      Jkind.of_new_legacy_sort ~why:(Unannotated_newtype name)
+        ~level:(get_current_level ())
+    | None -> Jkind.Builtin.value ~why:Univar
   in
   let ty =
     if Typetexp.valid_tyvar_name name then
@@ -10286,7 +10291,8 @@ and type_function
             (* Defaults are always global. They can be moved out of the
                function's region by Simplf.split_default_wrapper. *)
             let default_arg =
-              type_expect env mode_legacy default (mk_expected ty_default_arg)
+              type_expect (Env.in_lpoly_params false env) mode_legacy default
+                (mk_expected ty_default_arg)
             in
             ty_default_arg, Some (default_arg, arg_label, default_arg_sort),
               default_arg_sort
@@ -10531,6 +10537,7 @@ and type_function
         calling_convention_sorts;
       }
   | [] ->
+    let env = Env.in_lpoly_params false env in
     let exp_type, body, fun_alloc_mode, ret_info, calling_convention_sorts =
       let { ret_type_constraint; mode_annotations; ret_mode_annotations } =
         body_constraint
@@ -12656,6 +12663,15 @@ and type_let ?check ?check_strict ?(force_toplevel = false)
                 in
                 exp, Some vars
             | _ ->
+                (* The function that a [let poly_] defines takes layout
+                   polymorphic locally abstract types. A definition that is not
+                   a function is an error, and the universal variables of a
+                   polymorphic type annotation have the layout value. *)
+                let exp_env =
+                  if is_lpoly && not is_recursive && sexp_is_fun sexp
+                  then Env.in_lpoly_params true exp_env
+                  else exp_env
+                in
                 let exp =
                   Builtin_attributes.warning_scope pvb_attributes (fun () ->
                     type_expect exp_env mode sexp (mk_expected expected_ty))

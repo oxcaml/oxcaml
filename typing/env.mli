@@ -803,6 +803,12 @@ val in_signature: bool -> t -> t
 
 val is_in_signature: t -> bool
 
+(** [is_in_lpoly_params] holds of the environments in which the parameters of
+    the function defined by a layout-polymorphic [let poly_] are typed. *)
+val in_lpoly_params: bool -> t -> t
+
+val is_in_lpoly_params: t -> bool
+
 val set_value_used_callback:
     Subst.Lazy.value_description -> (unit -> unit) -> unit
 val set_value_mutated_callback:
