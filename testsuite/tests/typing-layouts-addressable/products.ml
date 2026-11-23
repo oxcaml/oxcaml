@@ -352,6 +352,8 @@ Line 1, characters 9-22:
 Error: "inherit" must be on the outside of a component of a product kind.
 |}]
 
+(* [addressable] binds tighter than [&], so the second component is
+   [(bits16 inherit) addressable] *)
 type t : bits8 & bits16 inherit addressable
 [%%expect{|
 Line 1, characters 17-31:
