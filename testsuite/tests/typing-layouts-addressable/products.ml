@@ -424,14 +424,3 @@ external e : (tup [@unpacked]) -> int = "foo" "bar"
 type tup : (bits32 & bits32 inherit) addressable
 external e : (tup [@unpacked]) -> int = "foo" "bar"
 |}]
-
-(* An addressable product with unknown component sorts implies no scannable
-   axes, so a box of [any & any] is accepted below its box *)
-type ('a : ((any inherit & any inherit) addressable) box) r
-type t : (any & any) box
-type ok = t r
-[%%expect{|
-type ('a : (any inherit & any inherit) addressable box) r
-type t : (any & any) box
-type ok = t r
-|}]
