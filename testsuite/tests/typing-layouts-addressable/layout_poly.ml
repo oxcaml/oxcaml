@@ -7,6 +7,7 @@
    site gets the shared fresh sort, additionally constrained to be
    addressable. *)
 
+(* This function can be used to require that an expression is addressable *)
 external id_addressable : ('a : any addressable). 'a -> 'a = "%identity"
   [@@layout_poly]
 [%%expect{|
