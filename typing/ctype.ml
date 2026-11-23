@@ -3300,14 +3300,14 @@ let apply_jkind_wrapping_l ~env ~level
   end
   |> Result.map (Jkind.Unboxed_field_transformation.apply_l wrapping)
 
-(* Given some unwrapped type [t] and kind [k], try to produce some [t'] and
-   [k'] such that the constraint [t : k] can be reduced to [t' : k'] (where the
-   latter implies the former), together with the kind operator the unwrapping
-   applied to [t'], which the caller applies to the kind of [t'] (see
-   [constrain_type_jkind]).
+(* Given some unwrapped type [t], outer kind operator [op] and kind [k], try to
+   produce some [t'], [op'] and [k'] such that the constraint
+   [op(kind_of(t)) < k] can be reduced to [op'(kind_of(t')) < k'] (where the
+   latter implies the former).
 
-   Fails if no [t] could have kind [k]. *)
-let apply_jkind_wrapping_r ~env ~unwrapped_ty:{ ty; wrapping; or_null } jkind =
+   Fails if [op(kind_of(t)) < k] is found to be false. *)
+let apply_jkind_wrapping_r ~env ~outer_operator
+      ~unwrapped_ty:{ ty; wrapping; or_null } jkind =
   let jkind =
     if Option.is_some or_null then
       (* The testsuite passes if we replace the body of this [then] with
@@ -3319,7 +3319,8 @@ let apply_jkind_wrapping_r ~env ~unwrapped_ty:{ ty; wrapping; or_null } jkind =
       Ok jkind
   in
   Result.bind jkind (fun jkind ->
-    Jkind.Unboxed_field_transformation.apply_r_except_op wrapping jkind
+    Jkind.Unboxed_field_transformation.apply_r_except_op wrapping
+      ~outer_operator jkind
     |> Result.map (fun (operator, jkind) -> ty, operator, jkind))
 
 let maybe_expand_component env ty ~expand_components =
@@ -3766,16 +3767,16 @@ let constrain_type_jkind ~allow_mutation env ty jkind =
                let results =
                  Misc.Stdlib.List.map3
                    (fun unwrapped_ty ty's_jkind jkind ->
-                      match apply_jkind_wrapping_r ~env jkind ~unwrapped_ty with
+                      match
+                        apply_jkind_wrapping_r ~env ~outer_operator:operator
+                          jkind ~unwrapped_ty
+                      with
                       | Error () ->
                         Error
                           (Jkind.Violation.of_ ~context env
                              (Not_a_subjkind
                                 (ty's_jkind, jkind, sub_failure_reasons)))
-                      | Ok (ty, step_operator, jkind) ->
-                      let operator =
-                        Jkind_types.Kind_operator.compose operator step_operator
-                      in
+                      | Ok (ty, operator, jkind) ->
                       if Jkind.has_layout_any env ty's_jkind
                       then
                         (* We re-estimate in this case rather than reuse the
@@ -3888,17 +3889,15 @@ let constrain_type_jkind ~allow_mutation env ty jkind =
                 (Not_a_subjkind (ty's_jkind, jkind, sub_failure_reasons)))
             in
             match
-              Result.bind
-                (Jkind.Unboxed_field_transformation.apply_r_except_op wrapping
-                   jkind)
-                (fun (step_operator, jkind) ->
-                   Jkind.apply_or_null_r env jkind
-                   |> Result.map (fun jkind -> step_operator, jkind))
-            with
-            | Ok (step_operator, jkind) ->
-              let operator =
-                Jkind_types.Kind_operator.compose operator step_operator
+              let open Misc.Stdlib.Monad.Result.Syntax in
+              let* operator, jkind =
+                Jkind.Unboxed_field_transformation.apply_r_except_op wrapping
+                  ~outer_operator:operator jkind
               in
+              let+ jkind = Jkind.apply_or_null_r env jkind in
+              operator, jkind
+            with
+            | Ok (operator, jkind) ->
               (match
                 estimate_jkind_and_loop ~fuel ~expanded:false ~operator env ty
                   jkind
@@ -3947,12 +3946,9 @@ let constrain_type_jkind ~allow_mutation env ty jkind =
                | Stepped { ty; wrapping; or_null = None } ->
                  begin match
                    Jkind.Unboxed_field_transformation.apply_r_except_op wrapping
-                     jkind
+                     ~outer_operator:operator jkind
                  with
-                 | Ok (step_operator, inner_jkind) ->
-                   let operator =
-                     Jkind_types.Kind_operator.compose operator step_operator
-                   in
+                 | Ok (operator, inner_jkind) ->
                    begin match
                      estimate_jkind_and_loop ~fuel:(fuel - 1) ~expanded:false
                        ~operator env ty inner_jkind

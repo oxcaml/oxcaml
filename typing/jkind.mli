@@ -535,21 +535,25 @@ module Unboxed_field_transformation : sig
       it into (its contribution to) the kind of its unboxed container. *)
   val apply_l : t -> (allowed * 'r) Types.jkind -> Types.jkind_l
 
-  (** Executes [t]'s transformation on an expectation for an unboxed container
-      to turn it into an expectation on its unboxed contents, checking if the
-      transformation result is satisfiable and failing if it is not. Also
-      returns the kind operator the container applies to the contents, which is
-      not undone here: [Ctype.constrain_type_jkind] applies it to the kind of
-      the contents instead. *)
+  (** Given a transformation [t], an outer kind operator [op] and a kind [k],
+      try to produce some [op'] and [k'] such that, for any kind [c], the
+      constraint [op(apply_l t c) < k] can be reduced to [op'(c) < k'] (where
+      the latter implies the former).
+
+      [t]'s kind operator is not undone on [k], because the right adjoint of
+      [addressable] can only be applied incompletely (see [apply_operator_r]).
+
+      Fails if [k] requires more mode crossing than [t]'s mutability allows. *)
   val apply_r_except_op :
     t ->
+    outer_operator:Jkind_types.Kind_operator.t ->
     ('l * allowed) Types.jkind ->
     (Jkind_types.Kind_operator.t * Types.jkind_r, unit) result
 
   (** Translates a violation from checking some unboxed contents against
-      [apply_r_except_op t jk] into a violation of their unboxed container
-      against [jk]. Returns [None] if the violation is not a [Not_a_subjkind].
-  *)
+      [apply_r_except_op t ~outer_operator jk] into a violation of their unboxed
+      container against [jk]. Returns [None] if the violation is not a
+      [Not_a_subjkind]. *)
   val unapply_violation :
     context:jkind_context ->
     Env.t ->

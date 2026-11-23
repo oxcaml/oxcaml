@@ -4661,18 +4661,17 @@ module Unboxed_field_transformation = struct
      The [mutability_transformation] restricts crossing regardless of the
      record's contents; we fail if the [jk] bound requires more crossing than
      the transformation allows. For instance, if [jk] requires crossing
-     contention and the transformation says it doesn't, we fail.
-
-     The right adjoint of [addressable] can only be applied incompletely (see
-     [apply_operator_r]), so the operator is returned for the caller to
-     handle. *)
-  let apply_r_except_op t jk =
+     contention and the transformation says it doesn't, we fail. *)
+  let apply_r_except_op t ~outer_operator jk =
     let satisfiable =
       Axis_lattice.leq t.mutability_transformation
         (Mod_bounds.to_axis_lattice jk.jkind.mod_bounds)
     in
     if satisfiable
-    then Ok (t.operator, apply_modality_r t.modality jk)
+    then
+      Ok
+        ( Jkind_types.Kind_operator.compose outer_operator t.operator,
+          apply_modality_r t.modality jk )
     else Error ()
 
   (* The failure reasons carry over: [apply_r_except_op] only relaxes the
