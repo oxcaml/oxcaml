@@ -33,12 +33,51 @@ Error: The layout of type "t" is bits8 addressable
          because it is an unboxed record, which makes its fields addressable.
        But the layout of type "t" must be a sublayout of bits8
          because of the annotation on the declaration of the type t.
+       Hint: Record fields marked "inherit" are not stored addressably.
+|}]
+
+(* No hint when [inherit] would not make the layouts agree *)
+type t : bits16 = #{ a : int8# }
+[%%expect{|
+Line 1, characters 0-32:
+1 | type t : bits16 = #{ a : int8# }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "t" is bits8 addressable
+         because it is an unboxed record, which makes its fields addressable.
+       But the layout of type "t" must be a sublayout of bits16
+         because of the annotation on the declaration of the type t.
 |}]
 
 (* A mutable field is made addressable like any other *)
 type t : bits8 addressable = #{ mutable a : int8# }
 [%%expect{|
 type t = #{ mutable a : int8#; }
+|}]
+
+(* No hint for a mutable field, which cannot be [inherit] *)
+type t : bits8 = #{ mutable a : int8# }
+[%%expect{|
+Line 1, characters 0-39:
+1 | type t : bits8 = #{ mutable a : int8# }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "t" is bits8 addressable
+         because it is an unboxed record, which makes its fields addressable.
+       But the layout of type "t" must be a sublayout of bits8
+         because of the annotation on the declaration of the type t.
+|}]
+
+(* No hint for a re-export, whose fields must match the original's *)
+type u = #{ a : int8# }
+type t : bits8 = u = #{ a : int8# }
+[%%expect{|
+type u = #{ a : int8#; }
+Line 2, characters 0-35:
+2 | type t : bits8 = u = #{ a : int8# }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "t" is bits8 addressable
+         because it is an unboxed record, which makes its fields addressable.
+       But the layout of type "t" must be a sublayout of bits8
+         because of the annotation on the declaration of the type t.
 |}]
 
 type t : void addressable = #{ u : unit# }
@@ -55,6 +94,7 @@ Error: The layout of type "t" is void addressable
          because it is an unboxed record, which makes its fields addressable.
        But the layout of type "t" must be a sublayout of void
          because of the annotation on the declaration of the type t.
+       Hint: Record fields marked "inherit" are not stored addressably.
 |}]
 
 (* Already-addressable fields are unchanged *)

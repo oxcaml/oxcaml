@@ -126,7 +126,12 @@ type error =
   | Bad_native_repr_attr of native_repr_kind
   | Deep_unbox_or_untag_attribute of native_repr_kind
   | Jkind_mismatch_of_type of Env.t * type_expr * Ikind.subjkind_error
-  | Jkind_mismatch_of_path of Env.t * Path.t * Ikind.subjkind_error
+  | Jkind_mismatch_of_path of
+      { env : Env.t;
+        path : Path.t;
+        err : Ikind.subjkind_error;
+        inherit_hint : bool
+      }
   | Jkind_mismatch_due_to_bad_inference of
       Env.t * type_expr * Jkind.Violation.t * bad_jkind_inference_location
   | Jkind_sort of
@@ -2585,6 +2590,30 @@ let instance_record_representation
   in
   rep
 
+(* We give the inherit hint when adding or removing [inherit] would fix the
+   kind error. *)
+let inherit_hint_applies env ~context decl new_decl =
+  match new_decl.type_kind, new_decl.type_manifest with
+  | Type_record_unboxed_product
+      ([({ ld_mutable = Immutable; _ } as lbl)], _, _),
+    None ->
+    let ld_inherit =
+      match lbl.ld_inherit with
+      | Inherited -> Not_inherited
+      | Not_inherited -> Inherited
+    in
+    let _, _, jkind =
+      compute_record_kind env decl.type_loc Unboxed_product
+        [{ lbl with ld_inherit }]
+        Types.Record_unboxed_product ~warn:false
+    in
+    Result.is_ok
+      (Jkind.sub_layout_or_error ~context env jkind decl.type_jkind)
+  | ( ( Type_record_unboxed_product _ | Type_record _ | Type_variant _
+      | Type_abstract _ | Type_open ),
+      _ ) ->
+    false
+
 (* This function updates jkind stored in kinds with more accurate jkinds.
    It is called after the circularity checks and the delayed jkind checks
    have happened, so we can fully compute jkinds of types.
@@ -2861,8 +2890,10 @@ let rec update_decl_jkind env dpath decl =
   with
   | Ok () -> new_decl
   | Error err ->
+    let inherit_hint = inherit_hint_applies env ~context decl new_decl in
     Error.log_and_raise decl.type_loc
-      (Jkind_mismatch_of_path (env, dpath, Jkind_error err))
+      (Jkind_mismatch_of_path
+         { env; path = dpath; err = Jkind_error err; inherit_hint })
 
 let update_decls_jkind_reason decls =
   List.map
@@ -3731,7 +3762,7 @@ let normalize_decl_jkinds env decls =
         else decl
       | Error err ->
         Error.log_and_raise decl.type_loc
-          (Jkind_mismatch_of_path (env, path, err))
+          (Jkind_mismatch_of_path { env; path; err; inherit_hint = false })
     end
     else decl
   in
@@ -6073,7 +6104,7 @@ let report_error ~loc = function
          | Unpacked -> "@unpacked"
          | Unsafe_unextended -> "@unsafe_unextended"
          | Fat_ptr -> "@fat_ptr")
-  | Jkind_mismatch_of_path (env, dpath, v) ->
+  | Jkind_mismatch_of_path { env; path = dpath; err = v; inherit_hint } ->
     (* the type is always printed just above, so print out just the head of the
        path instead of something like [t/3] *)
     let offender ppf =
@@ -6085,7 +6116,11 @@ let report_error ~loc = function
     in
     Location.errorf ~loc "%t" (fun ppf ->
       let report () =
-        Ikind.report_subjkind_error_with_offender ~offender env ppf v
+        Ikind.report_subjkind_error_with_offender ~offender env ppf v;
+        if inherit_hint then
+          fprintf ppf
+            "@;@[Hint: Record fields marked %a are not stored addressably.@]"
+            Style.inline_code "inherit"
       in
       match Ikind.subjkind_error_printing_env v with
       | None -> report ()

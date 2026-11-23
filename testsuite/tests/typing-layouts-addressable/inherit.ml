@@ -29,6 +29,30 @@ Error: The layout of type "t" is bits8
          because it is an unboxed record.
        But the layout of type "t" must be a sublayout of bits8 addressable
          because of the annotation on the declaration of the type t.
+       Hint: Record fields marked "inherit" are not stored addressably.
+|}]
+
+(* No hint when removing [inherit] would not make the layouts agree *)
+type t : bits16 addressable = #{ inherit a : int8# }
+[%%expect{|
+Line 1, characters 0-52:
+1 | type t : bits16 addressable = #{ inherit a : int8# }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "t" is bits8
+         because it is an unboxed record.
+       But the layout of type "t" must be a sublayout of bits16 addressable
+         because of the annotation on the declaration of the type t.
+|}]
+
+type t : bits16 = #{ inherit a : int8# }
+[%%expect{|
+Line 1, characters 0-40:
+1 | type t : bits16 = #{ inherit a : int8# }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "t" is bits8
+         because it is an unboxed record.
+       But the layout of type "t" must be a sublayout of bits16
+         because of the annotation on the declaration of the type t.
 |}]
 
 type t : void = #{ inherit u : unit# }
