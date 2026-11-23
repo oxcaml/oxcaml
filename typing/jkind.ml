@@ -3578,17 +3578,32 @@ let decompose_products_for_sub env ~num_components ty's_jkind jkind =
     when List.length ty's_jkinds = num_components
          && List.length jkinds = num_components ->
     (* As in [Layout.sub], to compare a product with [addressable] on the
-       outside against one without, first constrain the latter's components:
-       below [_ addressable] on the left, above it on the right. Then compare
-       the components. *)
+       outside against one without, first constrain the latter's
+       components... *)
     let open Misc.Stdlib.Monad.Result.Syntax in
     let+ () =
       match ty's_outer_addressable, outer_addressable with
       | true, false ->
+        (* ...e.g., [Addressable (Product [k1; k2]) < Product [k3; k4]] can be
+           reduced to the conjunction of:
+           - [k3 addressable < k3]
+           - [k4 addressable < k4]
+           - [k1 < k3]
+           - [k2 < k4]
+
+           Here, we constrain the first two, and return [[k1; k2], [k3; k4]]. *)
         Misc.Stdlib.List.iter_until_error
           ~f:(constrain_above_addressable env)
           jkinds
       | false, true ->
+        (* ...and [Product [k1; k2] < Addressable (Product [k3; k4])] can be
+           reduced to the conjunction of:
+           - [k1 < k1 addressable]
+           - [k2 < k2 addressable]
+           - [k1 < k3]
+           - [k2 < k4]
+
+           Here, we constrain the first two, and return [[k1; k2], [k3; k4]]. *)
         Misc.Stdlib.List.iter_until_error
           ~f:(constrain_below_addressable env)
           ty's_jkinds
