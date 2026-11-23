@@ -69,6 +69,9 @@ type t = #{ inherit i : int64_u; }
 type t = #{ inherit s : string; }
 type t = #{ inherit p : #(int8# * int16#); }
 |}]
+(* CR-someday layouts: Consider adding a warning for an [inherit] that has no
+   effect, on a field or on a component of a product kind, like warning 183 for
+   a redundant [addressable]. *)
 
 type t = #{ inherit a : int8# @@ portable }
 [%%expect{|
