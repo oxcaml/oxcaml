@@ -45,6 +45,7 @@ let operation : Operation.t -> int =
   | Thread_self_id -> 34
   | Trace_pc_guard_gate -> 35
   | Trace_pc_guard _ -> 36
+  | Probe_point _ -> 37
 
 let basic : Cfg.basic -> int = function
   | Op op -> operation op

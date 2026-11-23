@@ -450,7 +450,7 @@ let is_noop_move instr =
       | Const_vec128 _ | Const_vec256 _ | Const_vec512 _ | Const_mask _
       | Stackoffset _ | Load _ | Store _ | Intop _ | Int128op _ | Intop_imm _
       | Intop_atomic _ | Floatop _ | Opaque | Reinterpret_cast _ | Static_cast _
-      | Probe_is_enabled _ | Specific _ | Name_for_debugger _ | Begin_region
+      | Probe_is_enabled _ | Probe_point _ | Specific _ | Name_for_debugger _ | Begin_region
       | End_region | Dls_get | Tls_get | Domain_index | Thread_self_id | Poll
       | Alloc _ | Pause | Trace_pc_guard_gate | Trace_pc_guard _ )
   | Reloadretaddr | Pushtrap _ | Poptrap _ | Prologue | Epilogue | Stack_check _
@@ -540,7 +540,7 @@ let is_poll (instr : basic instruction) =
       | Intop_atomic _
       | Floatop (_, _)
       | Csel _ | Reinterpret_cast _ | Static_cast _ | Probe_is_enabled _
-      | Specific _ | Name_for_debugger _ ) ->
+      | Probe_point _ | Specific _ | Name_for_debugger _ ) ->
     false
 
 let is_alloc (instr : basic instruction) =
@@ -559,7 +559,7 @@ let is_alloc (instr : basic instruction) =
       | Intop_atomic _
       | Floatop (_, _)
       | Csel _ | Reinterpret_cast _ | Static_cast _ | Probe_is_enabled _
-      | Specific _ | Name_for_debugger _ ) ->
+      | Probe_point _ | Specific _ | Name_for_debugger _ ) ->
     false
 
 let is_heap_alloc (instr : basic instruction) =
@@ -579,7 +579,7 @@ let is_heap_alloc (instr : basic instruction) =
       | Intop_atomic _
       | Floatop (_, _)
       | Csel _ | Reinterpret_cast _ | Static_cast _ | Probe_is_enabled _
-      | Specific _ | Name_for_debugger _ ) ->
+      | Probe_point _ | Specific _ | Name_for_debugger _ ) ->
     false
 
 let is_end_region (b : basic) =
@@ -598,7 +598,7 @@ let is_end_region (b : basic) =
       | Intop_atomic _
       | Floatop (_, _)
       | Csel _ | Reinterpret_cast _ | Static_cast _ | Probe_is_enabled _
-      | Specific _ | Name_for_debugger _ ) ->
+      | Probe_point _ | Specific _ | Name_for_debugger _ ) ->
     false
 
 let is_alloc_or_poll instr = is_alloc instr || is_poll instr
@@ -663,7 +663,7 @@ let remove_trap_instructions t removed_trap_handlers =
         | Const_symbol _ | Const_vec128 _ | Const_vec256 _ | Const_vec512 _
         | Const_mask _ | Load _ | Store _ | Intop _ | Int128op _ | Intop_imm _
         | Intop_atomic _ | Floatop _ | Csel _ | Static_cast _
-        | Reinterpret_cast _ | Probe_is_enabled _ | Opaque | Begin_region
+        | Reinterpret_cast _ | Probe_is_enabled _ | Probe_point _ | Opaque | Begin_region
         | End_region | Specific _ | Name_for_debugger _ | Dls_get | Tls_get
         | Domain_index | Thread_self_id | Poll | Alloc _ | Pause
         | Trace_pc_guard_gate | Trace_pc_guard _ )

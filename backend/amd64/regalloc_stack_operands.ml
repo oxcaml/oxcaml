@@ -273,7 +273,7 @@ let basic (map : spilled_map) (instr : Cfg.basic Cfg.instruction) =
       | Floatop (_, (Inegf | Iabsf | Icompf _))
       | Const_float _ | Const_float32 _ | Const_vec128 _ | Const_vec256 _
       | Const_vec512 _ | Const_mask _ | Stackoffset _ | Load _ | Store _
-      | Name_for_debugger _ | Probe_is_enabled _ | Opaque | Begin_region
+      | Name_for_debugger _ | Probe_is_enabled _ | Probe_point _ | Opaque | Begin_region
       | End_region | Dls_get | Tls_get | Domain_index | Thread_self_id | Poll
       | Pause | Trace_pc_guard_gate | Trace_pc_guard _ | Alloc _ )
   | Op
