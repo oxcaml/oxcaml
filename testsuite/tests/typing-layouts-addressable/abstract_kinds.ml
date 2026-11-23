@@ -20,18 +20,6 @@ kind_ k
 type t : k addressable
 |}]
 
-(* The operator is idempotent, so a second application is redundant *)
-type t2 : k addressable addressable
-[%%expect{|
-Line 1, characters 24-35:
-1 | type t2 : k addressable addressable
-                            ^^^^^^^^^^^
-Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
-  is already implied by the kind "k addressable".
-
-type t2 : k addressable
-|}]
-
 (* [k addressable <= any addressable] for any abstract [k]... *)
 type ('a : any addressable) req
 

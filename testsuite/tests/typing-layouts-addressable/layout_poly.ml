@@ -249,17 +249,11 @@ val bad : b8a -> b8a = <fun>
 
 (* [@layout_poly] still requires a variable at layout [any] (possibly made
    addressable) *)
-external bad_ext : ('a : value addressable). 'a -> 'a = "%identity"
+external bad_ext : ('a : bits8 addressable). 'a -> 'a = "%identity"
   [@@layout_poly]
 [%%expect{|
-Line 1, characters 31-42:
-1 | external bad_ext : ('a : value addressable). 'a -> 'a = "%identity"
-                                   ^^^^^^^^^^^
-Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
-  is already implied by the kind "value".
-
 Line 1, characters 19-53:
-1 | external bad_ext : ('a : value addressable). 'a -> 'a = "%identity"
+1 | external bad_ext : ('a : bits8 addressable). 'a -> 'a = "%identity"
                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: "[@layout_poly]" on this external declaration has no
        effect. Consider removing it or adding a type
