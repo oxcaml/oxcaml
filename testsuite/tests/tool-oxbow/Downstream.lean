@@ -59,6 +59,89 @@ abbrev actualRelation {Step} [S : StepRelation Step] : PER Value :=
 example {Step} [S : StepRelation Step]
     : @actualRelation Step S = @expectedRelation := by simp
 
+def expectedValue (threeOpt : Value) : Value :=
+  .indirection (.noMutableFields { tag := 0, contents := .values [threeOpt] })
+
+theorem implementationReducesToValueIfEvenCreateDoes {restOfEven value}
+    (evenCreateReduction
+      : let evenCreate : Value :=
+          .indirection
+            (.noMutableFields
+              { tag := 247, contents := .closure evenCreateBody })
+        let even : Value :=
+          .indirection
+            (.noMutableFields
+              { tag := 0, contents := .values (evenCreate :: restOfEven) })
+        Reduce Step
+          (Oxbow.Extracted.Downstream.implementation.substituteCompilationUnits!
+            [("Even", even)])
+          value)
+    : ∃ threeOpt,
+        Reduce Step
+          (evenCreateBody.substitute (.immediate { bitsAboveLsb := 3 }))
+          threeOpt ∧
+        value =
+          .indirection
+            (.noMutableFields
+              { tag := 0, contents := .values [threeOpt] }) := by
+  sorry
+
+theorem implementationReducesToValue
+    : ∃ threeOpt,
+      Oxbow.Extracted.Downstream.implementation.mustReduceTo
+        (expectedValue threeOpt)
+        Oxbow.Extracted.Downstream.dependencies := by
+  constructor
+  intro
+    Step S refinedSignatures signaturesRefineDependencies context dependencies
+    dependenciesInhabitTheirSignatures implementation
+  subst context implementation
+  cases signaturesRefineDependencies with | @cons evenSig _ evenValid tailSig tailParametric signaturesRefineDependencies =>
+  obtain ⟨⟩ := signaturesRefineDependencies
+  cases dependenciesInhabitTheirSignatures with | @cons evenRelation even evenWellTyped tailRelations tailValues dependenciesInhabitTheirSignatures =>
+  obtain ⟨⟩ := dependenciesInhabitTheirSignatures
+  obtain ⟨evenSigName, ⟨evenAbsent, evenPresent⟩⟩ := evenSig
+  obtain ⟨evenName, even⟩ := even
+  simp at evenValid; obtain ⟨⟨⟩, evenValid⟩ := evenValid
+  obtain ⟨evenAbsentValid, evenPresentValid⟩ := evenValid
+  obtain ⟨evenT, evenTValid⟩ := evenAbsentValid
+  obtain ⟨⟨⟩, evenTValid⟩ := evenTValid
+  obtain ⟨evenTArity, evenT⟩ := evenT
+  cases evenTArity with simp at evenTValid | zero =>
+  cases evenT with simp at evenTValid | abstract evenT =>
+  obtain ⟨⟩ := evenTValid
+  cases evenPresent with simp at evenPresentValid | cons evenCreate evenPresent =>
+  cases evenPresent with simp at evenPresentValid | cons evenGet evenPresent =>
+  cases evenPresent with simp at evenPresentValid | nil =>
+  obtain ⟨evenCreateValid, evenGetValid⟩ := evenPresentValid
+  cases evenCreate with simp at evenCreateValid | val evenCreate =>
+  cases evenCreate with simp at evenCreateValid | arrow evenCreateDomain evenCreateCodomain =>
+  cases evenCreateDomain with simp at evenCreateValid | constr evenCreateDomain evenCreateDomainArgs =>
+  cases evenCreateDomain with simp at evenCreateValid | predef evenCreateDomain =>
+  cases evenCreateDomain with simp at evenCreateValid | int =>
+  cases evenCreateDomainArgs with simp at evenCreateValid | nil =>
+  cases evenCreateCodomain with simp at evenCreateValid | constr evenCreateCodomain evenCreateCodomainArgs =>
+  cases evenCreateCodomain with simp at evenCreateValid | predef evenCreateCodomain =>
+  cases evenCreateCodomain with simp at evenCreateValid | option =>
+  cases evenCreateCodomainArgs with simp at evenCreateValid | cons evenCreateCodomainArg evenCreateCodomainArgs =>
+  cases evenCreateCodomainArgs with simp at evenCreateValid | nil =>
+  cases evenCreateCodomainArg with simp at evenCreateValid | constr evenCreateCodomainArg evenCreateCodomainArgArgs =>
+  cases evenCreateCodomainArg with simp at evenCreateValid | field within index =>
+  obtain ⟨⟨⟨⟩, ⟨⟩⟩, ⟨⟩⟩ := evenCreateValid
+  simp at evenWellTyped; obtain ⟨⟨⟩, evenWellTyped⟩ := evenWellTyped
+  cases evenWellTyped with | @moduleRuntimeBlock even _ evenWellTyped =>
+  cases evenWellTyped with | @cons evenCreate _ evenCreateWellTyped even _ evenWellTyped =>
+  cases evenWellTyped with | @cons evenGet _ evenGetWellTyped even _ evenWellTyped =>
+  cases evenWellTyped with | emptyList =>
+  cases evenCreateWellTyped with | @closure evenCreate _ evenCreateWellTyped =>
+  cases evenCreateWellTyped with | @extensionality evenCreateWellTyped₁ evenCreateWellTyped₂ =>
+  simp at evenCreateWellTyped₁
+  simp
+  apply Reduce.step; apply S.letBinding; apply S.applyFunc; apply S.fieldValues; rfl
+  apply Reduce.step; apply S.letBinding; apply S.applyValues
+  specialize evenCreateWellTyped₁ (.immediate ⟨3#63⟩) (.immediate ⟨3#63⟩) (by constructor)
+  apply Reduce.step; apply S.letBinding <;> sorry /- CR-soon wsturgeon: use extensionality -/
+
 example
     : Oxbow.Extracted.Downstream.implementation.wellTyped
         refinedInterface
@@ -103,4 +186,12 @@ example
   obtain ⟨⟨⟩, ⟨⟩⟩ := evenCreateValid
   simp at evenWellTyped; obtain ⟨⟨⟩, ⟨⟨⟩, evenWellTyped⟩⟩ := evenWellTyped
   simp
-  sorry
+  cases evenWellTyped with | moduleRuntimeBlock evenWellTyped =>
+  cases evenWellTyped with | cons evenCreateWellTyped evenGetWellTyped =>
+  cases evenCreateWellTyped with | closure evenCreateWellTyped =>
+  cases evenCreateWellTyped with | extensionality evenCreateWellTyped₁ evenCreateWellTyped₂ =>
+  cases evenGetWellTyped with | cons evenGetWellTyped empty =>
+  cases empty with | emptyList =>
+  simp at reduction₁
+  cases reduction₁ with | step step₁ reduction₁ =>
+  sorry /- CR-soon wsturgeon: after the above proof for reduction is finished -/

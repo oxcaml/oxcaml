@@ -337,7 +337,7 @@ end Oxbow.SemanticTypes
 
 open Oxbow.SemanticTypes
 
-@[simp]
+@[simp, reducible]
 def SemanticTypeConstructor : (arity : Nat) → Type 0
   | .zero => PER Value
   | .succ pred => PER Value → SemanticTypeConstructor pred

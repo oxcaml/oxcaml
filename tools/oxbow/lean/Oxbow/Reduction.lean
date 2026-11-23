@@ -35,12 +35,20 @@ class StepRelation (Step : Expr → Expr → Prop) where
   /-
   Then, each inference rule, phrased as an axiom about `Step`:
   -/
-  applyFunc {func func' : Expr}
-    (step : Step func func') {arg}
-    : Step (.apply func arg) (.apply func' arg)
   applyArg {arg arg' : Expr}
     (step : Step arg arg') {func}
     : Step (.apply func arg) (.apply func arg')
+  applyFunc {func func' : Expr}
+    (step : Step func func') {arg}
+    : Step (.apply func arg) (.apply func' arg)
+  applyValues {body arg}
+    : Step
+        (.apply
+          (.val
+            (.indirection
+              (.noMutableFields { tag := 247, contents := .closure body })))
+          (.val arg))
+        (body.substitute arg)
   blockValues {tag}
     (kind : BlockKind.ofTag tag = .values) {args : List Expr} {values}
     (allValues : args.allValues values)
@@ -49,6 +57,15 @@ class StepRelation (Step : Expr → Expr → Prop) where
         (.val
           (.indirection
             (.noMutableFields ({ tag, contents := kind ▸ .values values }))))
+  fieldValues {fields : List Value} {index : Nat} {field : Value}
+    (lookup : fields[index]? = .some field)
+    : Step
+        (.field
+          (.val
+            (.indirection
+              (.noMutableFields { tag := 0, contents := .values fields })))
+          index)
+        (.val field)
   function {body}
     : Step
         (.function body)
@@ -100,12 +117,20 @@ class StepRelation (Step : Expr → Expr → Prop) where
 A copy of `StepRelation` without assuming determinism, with an elimination rule.
 -/
 inductive Step' : Expr → Expr → Prop where
-  | applyFunc {func func' : Expr}
-      (step : Step' func func') {arg}
-      : Step' (.apply func arg) (.apply func' arg)
   | applyArg {arg arg' : Expr}
       (step : Step' arg arg') {func}
       : Step' (.apply func arg) (.apply func arg')
+  | applyFunc {func func' : Expr}
+      (step : Step' func func') {arg}
+      : Step' (.apply func arg) (.apply func' arg)
+  | applyValues {body arg}
+      : Step'
+          (.apply
+            (.val
+              (.indirection
+                (.noMutableFields { tag := 247, contents := .closure body })))
+            (.val arg))
+          (body.substitute arg)
   | blockValues {tag}
       (kind : BlockKind.ofTag tag = .values) {args : List Expr} {values}
       (allValues : args.allValues values)
@@ -114,6 +139,15 @@ inductive Step' : Expr → Expr → Prop where
           (.val
             (.indirection
               (.noMutableFields ({ tag, contents := kind ▸ .values values }))))
+  | fieldValues {fields : List Value} {index : Nat} {field : Value}
+      (lookup : fields[index]? = .some field)
+      : Step'
+          (.field
+            (.val
+              (.indirection
+                (.noMutableFields { tag := 0, contents := .values fields })))
+            index)
+          (.val field)
   | function {body}
       : Step'
           (.function body)
@@ -179,16 +213,6 @@ theorem _root_.List.allValues.functional {args : List Expr} {values}
 theorem Step'.diamond {e e₁ e₂} (step₁ : Step' e e₁) (step₂ : Step' e e₂)
     : e₁ = e₂ ∨ ∃ e₃, Step' e₁ e₃ ∧ Step' e₂ e₃ := by
   induction step₁ generalizing e₂ with
-  | applyFunc step₁ ih =>
-    cases step₂ with
-    | applyFunc step₂ =>
-      specialize ih step₂
-      match ih with
-      | .inl ih => subst ih; left; rfl
-      | .inr ⟨joined, joined₁, joined₂⟩ =>
-        exact .inr ⟨_, .applyFunc joined₁, .applyFunc joined₂⟩
-    | applyArg step₂ =>
-      exact .inr ⟨_, .applyArg step₂, .applyFunc step₁⟩
   | applyArg step₁ ih =>
     cases step₂ with
     | applyArg step₂ =>
@@ -199,10 +223,31 @@ theorem Step'.diamond {e e₁ e₂} (step₁ : Step' e e₁) (step₂ : Step' e 
         exact .inr ⟨_, .applyArg joined₁, .applyArg joined₂⟩
     | applyFunc step₂ =>
       exact .inr ⟨_, .applyFunc step₂, .applyArg step₁⟩
+    | applyValues => simp_all only [valuesCan'tStep]
+  | applyFunc step₁ ih =>
+    cases step₂ with
+    | applyFunc step₂ =>
+      specialize ih step₂
+      match ih with
+      | .inl ih => subst ih; left; rfl
+      | .inr ⟨joined, joined₁, joined₂⟩ =>
+        exact .inr ⟨_, .applyFunc joined₁, .applyFunc joined₂⟩
+    | applyArg step₂ =>
+      exact .inr ⟨_, .applyArg step₂, .applyFunc step₁⟩
+    | applyValues => simp_all only [valuesCan'tStep]
+  | applyValues =>
+    cases step₂ with
+    | applyArg step₂ => simp_all only [valuesCan'tStep]
+    | applyFunc step₂ => simp_all only [valuesCan'tStep]
+    | applyValues => simp_all only [and_self, true_or]
   | blockValues _ allValues =>
     cases step₂ with
     | blockValues _ allValues' =>
       cases allValues.functional allValues'; exact .inl rfl
+  | fieldValues lookup =>
+    cases step₂ with
+    | fieldValues lookup' =>
+      left; simp_all only [Option.some.injEq]
   | function => cases step₂; exact .inl rfl
   | letBinding step₁ ih =>
     cases step₂ with
@@ -273,9 +318,11 @@ instance referenceStepRelationIsValid : StepRelation Step' where
       | alreadyReduced => rfl
       | step step reduce => contradiction
     | step step _ ih => exact ih (r'.strip step)
-  applyFunc := .applyFunc
   applyArg := .applyArg
+  applyFunc := .applyFunc
+  applyValues := .applyValues
   blockValues := .blockValues
+  fieldValues := .fieldValues
   function := .function
   letBinding := .letBinding
   letBindingValue := .letBindingValue
