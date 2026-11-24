@@ -8,29 +8,36 @@
             "body": {
               "switch": {
                 "scrutinee": {
-                  "physicalEquality": {
-                    "lhs": {
-                      "scalarOperation": {
-                        "operation": {
-                          "binary": {
-                            "operation": {"integral": {"integral": "modulo"}},
-                            "lhs": {"var": {"deBruijn": 0}},
-                            "rhs": {
-                              "val": {
-                                "value": {
-                                  "immediate": {"imm": {"bitsAboveLsb": 2}}
+                  "primitive": {
+                    "primitive": "physicalEquality",
+                    "args": [
+                      {
+                        "scalarOperation": {
+                          "operation": {
+                            "binary": {
+                              "operation": {
+                                "integral": {"integral": "modulo"}
+                              },
+                              "lhs": {"var": {"deBruijn": 0}},
+                              "rhs": {
+                                "val": {
+                                  "value": {
+                                    "immediate": {"imm": {"bitsAboveLsb": 2}}
+                                  }
                                 }
                               }
                             }
                           }
                         }
+                      },
+                      {
+                        "val": {
+                          "value": {
+                            "immediate": {"imm": {"bitsAboveLsb": 0}}
+                          }
+                        }
                       }
-                    },
-                    "rhs": {
-                      "val": {
-                        "value": {"immediate": {"imm": {"bitsAboveLsb": 0}}}
-                      }
-                    }
+                    ]
                   }
                 },
                 "nImmediates": 2,
@@ -49,6 +56,7 @@
                     "body": {
                       "block": {
                         "tag": 0,
+                        "mutability": "immutable",
                         "fields": [{"var": {"deBruijn": 0}}]
                       }
                     }
@@ -63,6 +71,7 @@
         "body": {
           "block": {
             "tag": 0,
+            "mutability": "immutable",
             "fields": [{"var": {"deBruijn": 0}}, {"var": {"deBruijn": 1}}]
           }
         }

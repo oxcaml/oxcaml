@@ -122,15 +122,22 @@ def BlockKind.ofTag (tag : UInt8) : BlockKind :=
   if tag = 247 then .closure else
   .notYetSupported
 
+inductive Primitive : Type where
+  | physicalEquality
+
+inductive Mutability : Type where
+  | immutable
+  | mutable
+
 mutual
   inductive Expr : Type where
     | apply (func : Expr) (arg : Expr)
-    | block (tag : UInt8) (fields : List Expr)
+    | block (tag : UInt8) (mutability : Mutability) (fields : List Expr)
     | compilationUnit (fullyQualifiedName : String)
     | field (indexInto : Expr) (index : Nat)
     | function (body : Expr)
     | letBinding (bound : Expr) (body : Expr)
-    | physicalEquality (lhs : Expr) (rhs : Expr)
+    | primitive (primitive : Primitive) (args : List Expr)
     | scalarOperation (operation : ScalarOperation)
     | switch
         (scrutinee : Expr)
@@ -181,8 +188,8 @@ def Expr.substitute (replacement : Value) (deBruijn : Nat := 0) : Expr → Expr
     .apply
       (func.substitute replacement deBruijn)
       (arg.substitute replacement deBruijn)
-  | .block tag fields =>
-    .block tag (fields.map (·.substitute replacement deBruijn))
+  | .block tag mutability fields =>
+    .block tag mutability (fields.map (·.substitute replacement deBruijn))
   | .compilationUnit fullyQualifiedName => .compilationUnit fullyQualifiedName
   | .field indexInto index =>
     .field (indexInto.substitute replacement deBruijn) index
@@ -191,10 +198,8 @@ def Expr.substitute (replacement : Value) (deBruijn : Nat := 0) : Expr → Expr
     .letBinding
       (bound.substitute replacement deBruijn)
       (body.substitute replacement deBruijn.succ)
-  | .physicalEquality lhs rhs =>
-    .physicalEquality
-      (lhs.substitute replacement deBruijn)
-      (rhs.substitute replacement deBruijn)
+  | .primitive operation args =>
+    .primitive operation (args.map (·.substitute replacement deBruijn))
   | .scalarOperation (.binary operation lhs rhs) =>
     .scalarOperation
       (.binary operation
@@ -233,8 +238,9 @@ def Expr.substituteCompilationUnits!
     .apply
       (func.substituteCompilationUnits! dependencies)
       (arg.substituteCompilationUnits! dependencies)
-  | .block tag fields =>
-    .block tag (fields.map (Expr.substituteCompilationUnits! dependencies))
+  | .block tag mutability fields =>
+    .block tag mutability
+      (fields.map (Expr.substituteCompilationUnits! dependencies))
   | .compilationUnit fullyQualifiedName =>
     match List.lookup fullyQualifiedName dependencies with
     | .some dependency => .val dependency
@@ -248,10 +254,9 @@ def Expr.substituteCompilationUnits!
     .letBinding
       (bound.substituteCompilationUnits! dependencies)
       (body.substituteCompilationUnits! dependencies)
-  | .physicalEquality lhs rhs =>
-    .physicalEquality
-      (lhs.substituteCompilationUnits! dependencies)
-      (rhs.substituteCompilationUnits! dependencies)
+  | .primitive operation args =>
+    .primitive operation
+      (args.map (Expr.substituteCompilationUnits! dependencies))
   | .scalarOperation (.binary operation lhs rhs) =>
     .scalarOperation
       (.binary operation
@@ -284,7 +289,7 @@ attribute [pp_nodot]
   ValType.arrow ValType.constr ValType.firstClassModule ValType.poly ValType.var
   -- Expr
   Expr.apply Expr.block Expr.compilationUnit Expr.field Expr.function
-  Expr.letBinding Expr.physicalEquality Expr.scalarOperation Expr.switch
+  Expr.letBinding Expr.primitive Expr.scalarOperation Expr.switch
   Expr.val Expr.var
   -- Please keep this up to date when adding new constructors!
 

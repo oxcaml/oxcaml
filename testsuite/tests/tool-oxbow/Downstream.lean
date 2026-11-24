@@ -16,7 +16,7 @@ abbrev expectedImplementation : Expr :=
   let create : Expr := .field even 0
   let three : Expr := .val (.immediate { bitsAboveLsb := 3#63 })
 
-  .letBinding (.apply create three) (.block 0 [.var 0])
+  .letBinding (.apply create three) (.block 0 .immutable [.var 0])
 
 abbrev expectedDependencies : List (String × ModuleType Parametric) :=
   [("Even", Oxbow.Extracted.Even.interface)]

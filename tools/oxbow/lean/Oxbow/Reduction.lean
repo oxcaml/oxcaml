@@ -53,7 +53,7 @@ class StepRelation (Step : Expr → Expr → Prop) where
     (kind : BlockKind.ofTag tag = .values) {args : List Expr} {values}
     (allValues : args.allValues values)
     : Step
-        (.block tag args)
+        (.block tag .immutable args)
         (.val
           (.indirection
             (.noMutableFields ({ tag, contents := kind ▸ .values values }))))
@@ -79,15 +79,20 @@ class StepRelation (Step : Expr → Expr → Prop) where
     : Step (.letBinding (.val bound) body) (body.substitute bound)
   physicalEqualityLhs {lhs lhs'}
     (step : Step lhs lhs') {rhs}
-    : Step (.physicalEquality lhs rhs) (.physicalEquality lhs' rhs)
+    : Step
+        (.primitive .physicalEquality [lhs, rhs])
+        (.primitive .physicalEquality [lhs', rhs])
   physicalEqualityRhs {rhs rhs'}
     (step : Step rhs rhs') {lhs}
-    : Step (.physicalEquality lhs rhs) (.physicalEquality lhs rhs')
+    : Step
+        (.primitive .physicalEquality [lhs, rhs])
+        (.primitive .physicalEquality [lhs, rhs'])
   physicalEqualityImmediates {lhs rhs : BitVec 63}
     : Step
-        (.physicalEquality
-          (.val (.immediate { bitsAboveLsb := lhs }))
-          (.val (.immediate { bitsAboveLsb := rhs })))
+        (.primitive .physicalEquality
+          [ .val (.immediate { bitsAboveLsb := lhs })
+          , .val (.immediate { bitsAboveLsb := rhs })
+          ])
         (.val (.immediate { bitsAboveLsb := if lhs = rhs then 1 else 0 }))
   modulo {lhs rhs : BitVec 63}
     (nonzero : rhs ≠ 0)
@@ -135,7 +140,7 @@ inductive Step' : Expr → Expr → Prop where
       (kind : BlockKind.ofTag tag = .values) {args : List Expr} {values}
       (allValues : args.allValues values)
       : Step'
-          (.block tag args)
+          (.block tag .immutable args)
           (.val
             (.indirection
               (.noMutableFields ({ tag, contents := kind ▸ .values values }))))
@@ -161,15 +166,20 @@ inductive Step' : Expr → Expr → Prop where
       : Step' (.letBinding (.val bound) body) (body.substitute bound)
   | physicalEqualityLhs {lhs lhs'}
       (step : Step' lhs lhs') {rhs}
-      : Step' (.physicalEquality lhs rhs) (.physicalEquality lhs' rhs)
+      : Step'
+          (.primitive .physicalEquality [lhs, rhs])
+          (.primitive .physicalEquality [lhs', rhs])
   | physicalEqualityRhs {rhs rhs'}
       (step : Step' rhs rhs') {lhs}
-      : Step' (.physicalEquality lhs rhs) (.physicalEquality lhs rhs')
+      : Step'
+          (.primitive .physicalEquality [lhs, rhs])
+          (.primitive .physicalEquality [lhs, rhs'])
   | physicalEqualityImmediates {lhs rhs : BitVec 63}
       : Step'
-          (.physicalEquality
-            (.val (.immediate { bitsAboveLsb := lhs }))
-            (.val (.immediate { bitsAboveLsb := rhs })))
+          (.primitive .physicalEquality
+            [ .val (.immediate { bitsAboveLsb := lhs })
+            , .val (.immediate { bitsAboveLsb := rhs })
+            ])
           (.val (.immediate { bitsAboveLsb := if lhs = rhs then 1 else 0 }))
   | modulo {lhs rhs : BitVec 63}
       (nonzero : rhs ≠ 0)

@@ -24,15 +24,16 @@ abbrev expectedImplementation : Expr :=
   let zero : Expr := .val (.immediate immZero)
   let two : Expr := .val (.immediate immTwo)
   let argModTwo : Expr := .scalarOperation (.binary intMod (.var 0) two)
-  let argIsEven : Expr := .physicalEquality argModTwo zero
+  let argIsEven : Expr := .primitive .physicalEquality [argModTwo, zero]
   let bodyIfFalse : ImmediateSwitchCase :=
     { immediate := immZero, body := zero }
   let bodyIfTrue : ImmediateSwitchCase :=
-    { immediate := immOne, body := .block 0 [.var 0] }
+    { immediate := immOne, body := .block 0 .immutable [.var 0] }
   let create : Expr :=
     .function (.switch argIsEven 2 0 [bodyIfFalse, bodyIfTrue] [] none)
 
-  .letBinding get (.letBinding create (.block 0 [.var 0, .var 1]))
+  .letBinding get
+    (.letBinding create (.block 0 .immutable [.var 0, .var 1]))
 
 abbrev expectedDependencies : List (String × ModuleType Parametric) := []
 
@@ -71,7 +72,7 @@ abbrev actualRelation {Step} [S : StepRelation Step] : PER Value :=
   @refinedInterface.structuralRelation! Step S []
 
 example {Step} [S : StepRelation Step]
-    : @actualRelation Step S = @expectedRelation Step S := by simp; rfl
+    : @actualRelation Step S = @expectedRelation Step S := by simp
 
 @[simp]
 abbrev expectedValue : Value :=
@@ -86,23 +87,25 @@ abbrev expectedValue : Value :=
                     contents :=
                       BlockContents.closure
                         (Expr.switch
-                          (Expr.physicalEquality
-                            (Expr.scalarOperation
+                          (Expr.primitive Primitive.physicalEquality
+                            [Expr.scalarOperation
                               (ScalarOperation.binary
                                 (BinaryScalarOperation.integral
                                   IntegralBinaryScalarOperation.modulo)
                                 (Expr.var 0)
                                 (Expr.val
-                                  (Value.immediate { bitsAboveLsb := 2#63 }))))
-                            (Expr.val
-                              (Value.immediate { bitsAboveLsb := 0#63 })))
+                                  (Value.immediate { bitsAboveLsb := 2#63 }))),
+                             Expr.val
+                              (Value.immediate { bitsAboveLsb := 0#63 })])
                           2 0
                           [{ immediate := { bitsAboveLsb := 0#63 },
                               body :=
                                 Expr.val
                                   (Value.immediate { bitsAboveLsb := 0#63 }) },
                             { immediate := { bitsAboveLsb := 1#63 },
-                              body := Expr.block 0 [Expr.var 0] }]
+                              body :=
+                                Expr.block 0 Mutability.immutable
+                                  [Expr.var 0] }]
                           [] none) }),
               Value.indirection
                 (Indirection.noMutableFields

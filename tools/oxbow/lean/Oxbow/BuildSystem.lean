@@ -211,6 +211,8 @@ deriving instance Lean.FromJson, Lean.ToExpr, Repr for
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for BinaryScalarOperation
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for Immediate
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for BlockKind
+deriving instance Lean.FromJson, Lean.ToExpr, Repr for Primitive
+deriving instance Lean.FromJson, Lean.ToExpr, Repr for Mutability
 
 deriving instance Repr for
   Model.Expr, Value, Indirection, Block, BlockContents, ScalarOperation,
@@ -222,11 +224,11 @@ namespace WorkaroundForPr14959
     variable (BlockSwitchCase ImmediateSwitchCase ScalarOperation Value : Type)
     inductive Expr : Type where
       | apply (func : Expr) (arg : Expr)
-      | block (tag : UInt8) (fields : List Expr)
+      | block (tag : UInt8) (mutability : Mutability) (fields : List Expr)
       | field (indexInto : Expr) (index : Nat)
       | function (body : Expr)
       | letBinding (bound : Expr) (body : Expr)
-      | physicalEquality (lhs : Expr) (rhs : Expr)
+      | primitive (primitive : Primitive) (args : List Expr)
       | scalarOperation (operation : ScalarOperation)
       | switch
           (scrutinee : Expr)
@@ -247,9 +249,9 @@ namespace WorkaroundForPr14959
       let func ← func.toTerm? dependencyNames
       let arg ← arg.toTerm? dependencyNames
       pure (mkApp2 (mkConst ``Model.Expr.apply) func arg)
-    | .block tag fields => do
+    | .block tag mutability fields => do
       let fields ← fields.mapM (·.toTerm? dependencyNames)
-      mkApp2 (mkConst ``Model.Expr.block) (toExpr tag)
+      mkApp3 (mkConst ``Model.Expr.block) (toExpr tag) (toExpr mutability)
         (Lean.Expr.mkList (mkConst ``Model.Expr) fields)
       |> pure
     | .field within index => do
@@ -262,10 +264,11 @@ namespace WorkaroundForPr14959
       let bound ← bound.toTerm? dependencyNames
       let body ← body.toTerm? dependencyNames
       pure (mkApp2 (mkConst ``Model.Expr.letBinding) bound body)
-    | .physicalEquality lhs rhs => do
-      let lhs ← lhs.toTerm? dependencyNames
-      let rhs ← rhs.toTerm? dependencyNames
-      pure (mkApp2 (mkConst ``Model.Expr.physicalEquality) lhs rhs)
+    | .primitive operation args => do
+      let args ← args.mapM (·.toTerm? dependencyNames)
+      mkApp2 (mkConst ``Model.Expr.primitive) (toExpr operation)
+        (Lean.Expr.mkList (mkConst ``Model.Expr) args)
+      |> pure
     | .scalarOperation operation =>
       pure (mkApp (mkConst ``Model.Expr.scalarOperation) operation)
     | .switch scrutinee nImmediates nBlocks immediates blocks failAction => do
