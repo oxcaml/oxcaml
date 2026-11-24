@@ -210,9 +210,11 @@ let write_oxbow_rules ppf ~table =
         (run_lean
            ~deps:(sprintf "%s.intf.json %s.impl.json" target target :: deps)
            (sprintf "-o %%{targets} %%{dep:extracted_oxcaml_%s.lean}" target));
-      fprintf ppf "(rule\n  (alias stdlib)\n  %s)\n\n"
+      let proof = String.capitalize_ascii base in
+      fprintf ppf "(rule\n  (aliases stdlib %s)\n  %s)\n\n"
+        proof
         (run_lean ~deps:(olean target :: deps)
-           (sprintf "%%{dep:../%s.lean}" (String.capitalize_ascii base)))
+           (sprintf "%%{dep:../%s.lean}" proof))
     end)
 
 (* Generate rules to build the stdlib (only used in bootstrap build) *)
