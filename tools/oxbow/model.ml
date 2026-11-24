@@ -152,8 +152,6 @@ module rec Expr : sig
       | Not
       | Physical_equality
       | Raise
-      | Sequential_and
-      | Sequential_or
       | Set_field of
           { index : int
           }

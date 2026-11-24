@@ -346,8 +346,6 @@ and primitive : Model.Expr.Primitive.t -> Json.t = function
   | Not -> Json.String "not"
   | Physical_equality -> Json.String "physicalEquality"
   | Raise -> Json.String "raise"
-  | Sequential_and -> Json.String "sequentialAnd"
-  | Sequential_or -> Json.String "sequentialOr"
   | Set_field { index } -> Json.int index |> tag "index" |> tag "setField"
   | Set_field_computed -> Json.String "setFieldComputed"
   | Set_idx -> Json.String "setIdx"

@@ -413,8 +413,24 @@ and primitive (context : context) (args : Lambda.lambda list)
       ; args = [ primitive Physical_equality ]
       }
   | Praise (Raise_regular | Raise_reraise | Raise_notrace) -> primitive Raise
-  | Psequand -> primitive Sequential_and
-  | Psequor -> primitive Sequential_or
+  | Psequand ->
+    begin match args with
+    | [lhs; rhs] ->
+      lambda context
+        (Lambda.Lifthenelse
+           (lhs, rhs, Lconst (Const_base (Const_int 0)), Lambda.layout_int))
+    | [] | [_] | _ :: _ :: _ :: _ ->
+      raise (Error.Message "`&&` requires exactly two arguments")
+    end
+  | Psequor ->
+    begin match args with
+    | [lhs; rhs] ->
+      lambda context
+        (Lambda.Lifthenelse
+           (lhs, Lconst (Const_base (Const_int 1)), rhs, Lambda.layout_int))
+    | [] | [_] | _ :: _ :: _ :: _ ->
+      raise (Error.Message "`||` requires exactly two arguments")
+    end
   | Psetfield (index, _, _) -> primitive (Set_field { index })
   | Psetfield_computed _ -> primitive Set_field_computed
   | Pscalar operation -> scalar_operation context args operation
