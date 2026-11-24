@@ -51,9 +51,19 @@ and type_constr =
   | Predef of predef
 
 and predef =
+  | Array
   | Bool
+  | Bytes
+  | Char
+  | Exn
+  | Float
   | Int
+  | Int32
+  | List
   | Option
+  | Or_null
+  | String
+  | Unit
 
 module rec Expr : sig
   module Scalar_operation : sig

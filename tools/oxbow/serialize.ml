@@ -132,9 +132,19 @@ and integral_binary_scalar_operation
   | Mod -> Json.String "modulo"
 
 let predef : Model.predef -> Json.t = function
+  | Array -> Json.String "array"
   | Bool -> Json.String "bool"
+  | Bytes -> Json.String "bytes"
+  | Char -> Json.String "char"
+  | Exn -> Json.String "exn"
+  | Float -> Json.String "float"
   | Int -> Json.String "int"
+  | Int32 -> Json.String "int32"
+  | List -> Json.String "list"
   | Option -> Json.String "option"
+  | Or_null -> Json.String "or_null"
+  | String -> Json.String "string"
+  | Unit -> Json.String "unit"
 
 let module_statics_field (within : Json.t) (index : int) : Json.t =
   Json.Object [ "within", within; "index", Json.int index ] |> tag "field"

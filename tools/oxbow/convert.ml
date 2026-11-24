@@ -290,9 +290,19 @@ module Resolve = struct
   let type_constr ~(module_vars : Signature_parts.t list)
       : Path.t -> Model.type_constr = function
     | Pident id as path when Ident.is_predef id ->
-      if Path.same path Predef.path_int then Predef Int else
-      if Path.same path Predef.path_option then Predef Option else
+      if Path.same path Predef.path_array then Predef Array else
       if Path.same path Predef.path_bool then Predef Bool else
+      if Path.same path Predef.path_bytes then Predef Bytes else
+      if Path.same path Predef.path_char then Predef Char else
+      if Path.same path Predef.path_exn then Predef Exn else
+      if Path.same path Predef.path_float then Predef Float else
+      if Path.same path Predef.path_int then Predef Int else
+      if Path.same path Predef.path_int32 then Predef Int32 else
+      if Path.same path Predef.path_list then Predef List else
+      if Path.same path Predef.path_option then Predef Option else
+      if Path.same path Predef.path_or_null then Predef Or_null else
+      if Path.same path Predef.path_string then Predef String else
+      if Path.same path Predef.path_unit then Predef Unit else
       raise
         (Error.Message
            (Format.sprintf "predef not yet implemented: %s" (Ident.name id)))
