@@ -39,6 +39,9 @@ and val_type =
   | Poly of
       { body : val_type
       }
+  | Product of
+      { components : val_type list
+      }
   | Type_var of
       { de_bruijn : int
       }
@@ -66,15 +69,45 @@ and predef =
   | Unit
 
 module rec Expr : sig
+  module Primitive : sig
+    type t =
+      | C_call of
+          { name : string
+          }
+      | Not
+      | Physical_equality
+      | Raise
+      | Sequential_and
+      | Sequential_or
+      | Set_field_computed
+  end
+
   module Scalar_operation : sig
     module Binary : sig
       module Integral : sig
         type t =
+          | Add
           | Mod
+          | Sub
+      end
+
+      module Shift : sig
+        type t =
+          | Asr
+      end
+
+      module Integer_comparison : sig
+        type t =
+          | Ne
+          | Lt
+          | Gt
+          | Le
       end
 
       type t =
         | Integral of Integral.t
+        | Shift of Shift.t
+        | Integer_comparison of Integer_comparison.t
     end
 
     type t =
@@ -92,6 +125,7 @@ module rec Expr : sig
         }
     | Block of
         { tag : int
+        ; mutability : mutability
         ; fields : t list
         }
     | Compilation_unit of
@@ -108,12 +142,25 @@ module rec Expr : sig
         { bound : t
         ; body : t
         }
-    | Physical_equality of
-        { lhs : t
-        ; rhs : t
+    | Let_rec of
+        { bindings : t list
+        ; body : t
+        }
+    | Primitive of
+        { primitive : Primitive.t
+        ; args : t list
         }
     | Scalar_operation of
         { operation : Scalar_operation.t
+        }
+    | Static_catch of
+        { body : t
+        ; n_params : int
+        ; handler : t
+        }
+    | Static_raise of
+        { label : int
+        ; args : t list
         }
     | Switch of
         { scrutinee : t
@@ -129,6 +176,10 @@ module rec Expr : sig
     | Var of
         { de_bruijn : int
         }
+
+  and mutability =
+    | Immutable
+    | Mutable
 
   and switch_case =
     { case : int

@@ -21,9 +21,15 @@ let rec impl : Model.Expr.t -> Json.t = function
       ; "arg", impl arg
       ]
     |> tag "apply"
-  | Block { tag = i; fields } ->
+  | Block { tag = i; mutability; fields } ->
+    let mutability =
+      match mutability with
+      | Immutable -> Json.String "immutable"
+      | Mutable -> Json.String "mutable"
+    in
     Json.Object
       [ "tag", Json.int i
+      ; "mutability", mutability
       ; "fields", array impl fields
       ]
     |> tag "block"
@@ -36,9 +42,22 @@ let rec impl : Model.Expr.t -> Json.t = function
   | Function { body } -> impl body |> tag "body" |> tag "function"
   | Let_binding { bound; body } ->
     Json.Object [ "bound", impl bound; "body", impl body ] |> tag "letBinding"
-  | Physical_equality { lhs; rhs } ->
-    Json.Object [ "lhs", impl lhs; "rhs", impl rhs ]
-    |> tag "physicalEquality"
+  | Let_rec { bindings; body } ->
+    Json.Object [ "bindings", array impl bindings; "body", impl body ]
+    |> tag "letRec"
+  | Primitive { primitive = p; args } ->
+    Json.Object [ "primitive", primitive p; "args", array impl args ]
+    |> tag "primitive"
+  | Static_catch { body; n_params; handler } ->
+    Json.Object
+      [ "body", impl body
+      ; "nParams", Json.int n_params
+      ; "handler", impl handler
+      ]
+    |> tag "staticCatch"
+  | Static_raise { label; args } ->
+    Json.Object [ "label", Json.int label; "args", array impl args ]
+    |> tag "staticRaise"
   | Scalar_operation { operation } ->
     scalar_operation operation |> tag "operation" |> tag "scalarOperation"
   | Switch { scrutinee; n_consts; n_blocks; consts; blocks; failaction } ->
@@ -125,11 +144,36 @@ and binary_scalar_operation
     integral_binary_scalar_operation operation
     |> tag "integral"
     |> tag "integral"
+  | Shift Asr ->
+    Json.String "arithmeticShiftRight" |> tag "shift" |> tag "shift"
+  | Integer_comparison comparison ->
+    integer_comparison comparison
+    |> tag "integerComparison"
+    |> tag "integerComparison"
 
 and integral_binary_scalar_operation
     : Model.Expr.Scalar_operation.Binary.Integral.t -> Json.t =
   function
+  | Add -> Json.String "add"
   | Mod -> Json.String "modulo"
+  | Sub -> Json.String "subtract"
+
+and integer_comparison
+    : Model.Expr.Scalar_operation.Binary.Integer_comparison.t -> Json.t =
+  function
+  | Ne -> Json.String "notEqual"
+  | Lt -> Json.String "lessThan"
+  | Gt -> Json.String "greaterThan"
+  | Le -> Json.String "lessEqual"
+
+and primitive : Model.Expr.Primitive.t -> Json.t = function
+  | C_call { name } -> string name |> tag "name" |> tag "cCall"
+  | Not -> Json.String "not"
+  | Physical_equality -> Json.String "physicalEquality"
+  | Raise -> Json.String "raise"
+  | Sequential_and -> Json.String "sequentialAnd"
+  | Sequential_or -> Json.String "sequentialOr"
+  | Set_field_computed -> Json.String "setFieldComputed"
 
 let predef : Model.predef -> Json.t = function
   | Array -> Json.String "array"
@@ -197,6 +241,8 @@ and val_type : Model.val_type -> Json.t = function
   | First_class_module { signature } ->
     module_type signature |> tag "signature" |> tag "firstClassModule"
   | Poly { body } -> val_type body |> tag "body" |> tag "poly"
+  | Product { components } ->
+    array val_type components |> tag "components" |> tag "product"
   | Type_var { de_bruijn } -> Json.int de_bruijn |> tag "deBruijn" |> tag "var"
 
 let intf = module_type
