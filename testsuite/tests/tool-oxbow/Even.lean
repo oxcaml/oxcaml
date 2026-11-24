@@ -17,13 +17,13 @@ abbrev expectedInterface : ModuleType Parametric :=
 
 abbrev expectedImplementation : Expr :=
   let get : Expr := .function (Expr.var 0)
-  let intMod : BinaryScalarOperation := .integral .modulo
+  let intMod : BinaryScalarOperation := .integral (.modulo true .signed)
   let immZero : Immediate := { bitsAboveLsb := 0#63 }
   let immOne : Immediate := { bitsAboveLsb := 1#63 }
   let immTwo : Immediate := { bitsAboveLsb := 2#63 }
   let zero : Expr := .val (.immediate immZero)
   let two : Expr := .val (.immediate immTwo)
-  let argModTwo : Expr := .scalarOperation (.binary intMod (.var 0) two)
+  let argModTwo : Expr := .scalarOperation (.binary .int intMod (.var 0) two)
   let argIsEven : Expr := .primitive .physicalEquality [argModTwo, zero]
   let bodyIfFalse : ImmediateSwitchCase :=
     { immediate := immZero, body := zero }
@@ -89,9 +89,10 @@ abbrev expectedValue : Value :=
                         (Expr.switch
                           (Expr.primitive Primitive.physicalEquality
                             [Expr.scalarOperation
-                              (ScalarOperation.binary
+                              (ScalarOperation.binary IntegralWidth.int
                                 (BinaryScalarOperation.integral
-                                  IntegralBinaryScalarOperation.modulo)
+                                  (IntegralBinaryScalarOperation.modulo true
+                                    Signedness.signed))
                                 (Expr.var 0)
                                 (Expr.val
                                   (Value.immediate { bitsAboveLsb := 2#63 }))),

@@ -100,6 +100,12 @@ mutual
     | .predef predef => .predef predef
 end
 
+inductive IntegralWidth : Type where
+  | int
+  | int32
+  | int64
+  | nativeint
+
 inductive IntegralBinaryScalarOperation : Type where
   | modulo
 
@@ -166,7 +172,11 @@ mutual
     | closure (body : Expr) : BlockContents .closure
 
   inductive ScalarOperation : Type where
-    | binary (operation : BinaryScalarOperation) (lhs : Expr) (rhs : Expr)
+    | binary
+        (width : IntegralWidth)
+        (operation : BinaryScalarOperation)
+        (lhs : Expr)
+        (rhs : Expr)
 
   structure ImmediateSwitchCase : Type where
     immediate : Immediate
@@ -200,9 +210,9 @@ def Expr.substitute (replacement : Value) (deBruijn : Nat := 0) : Expr → Expr
       (body.substitute replacement deBruijn.succ)
   | .primitive operation args =>
     .primitive operation (args.map (·.substitute replacement deBruijn))
-  | .scalarOperation (.binary operation lhs rhs) =>
+  | .scalarOperation (.binary width operation lhs rhs) =>
     .scalarOperation
-      (.binary operation
+      (.binary width operation
         (lhs.substitute replacement deBruijn)
         (rhs.substitute replacement deBruijn))
   | .switch scrutinee nImmediates nBlocks immediates blocks failAction =>
@@ -257,9 +267,9 @@ def Expr.substituteCompilationUnits!
   | .primitive operation args =>
     .primitive operation
       (args.map (Expr.substituteCompilationUnits! dependencies))
-  | .scalarOperation (.binary operation lhs rhs) =>
+  | .scalarOperation (.binary width operation lhs rhs) =>
     .scalarOperation
-      (.binary operation
+      (.binary width operation
         (lhs.substituteCompilationUnits! dependencies)
         (rhs.substituteCompilationUnits! dependencies))
   | .switch scrutinee nImmediates nBlocks immediates blocks failAction =>

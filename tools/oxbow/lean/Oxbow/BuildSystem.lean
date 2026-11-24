@@ -206,6 +206,7 @@ namespace WorkaroundForPr14959
   end
 end WorkaroundForPr14959
 
+deriving instance Lean.FromJson, Lean.ToExpr, Repr for IntegralWidth
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for
   IntegralBinaryScalarOperation
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for BinaryScalarOperation
@@ -354,13 +355,18 @@ namespace WorkaroundForPr14959
   section ScalarOperation
     variable (Expr : Type)
     inductive ScalarOperation : Type where
-      | binary (operation : BinaryScalarOperation) (lhs : Expr) (rhs : Expr)
+      | binary
+          (width : IntegralWidth)
+          (operation : BinaryScalarOperation)
+          (lhs : Expr)
+          (rhs : Expr)
     deriving FromJson
   end ScalarOperation
 
   def ScalarOperation.toTerm : ScalarOperation Lean.Expr → Lean.Expr
-    | .binary operation lhs rhs =>
-      mkApp3 (mkConst ``Model.ScalarOperation.binary) (toExpr operation) lhs rhs
+    | .binary width operation lhs rhs =>
+      mkApp4 (mkConst ``Model.ScalarOperation.binary)
+        (toExpr width) (toExpr operation) lhs rhs
 
   section ImmediateSwitchCase
     variable (Expr : Type)

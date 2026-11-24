@@ -6,62 +6,101 @@ type context =
 let bind_variables (ids : Ident.t list) (context : context) : context =
   { context with variables = List.rev_append ids context.variables }
 
-let tagged_int (integral : _ Scalar.Integral.t) : unit =
+let integral_width (integral : _ Scalar.Integral.t)
+    : Model.Expr.Scalar_operation.Integral_width.t =
   match integral with
-  | Value (Taggable Int) -> ()
+  | Value (Taggable Int) -> Int
+  | Value (Taggable Int8) -> Int8
+  | Value (Taggable Int16) -> Int16
+  | Value (Boxable (Int32 _)) -> Int32
+  | Value (Boxable (Int64 _)) -> Int64
+  | Value (Boxable (Nativeint _)) -> Nativeint
+  | Naked (Taggable Int) -> Untagged_int
+  | Naked (Taggable Int8) -> Untagged_int8
+  | Naked (Taggable Int16) -> Untagged_int16
+  | Naked (Boxable (Int32 _)) -> Unboxed_int32
+  | Naked (Boxable (Int64 _)) -> Unboxed_int64
+  | Naked (Boxable (Nativeint _)) -> Unboxed_nativeint
+
+let scalar_integral_width (scalar : _ Scalar.t)
+    : Model.Expr.Scalar_operation.Integral_width.t =
+  match scalar with
+  | Value (Integral width) -> integral_width (Value width)
+  | Naked (Integral width) -> integral_width (Naked width)
   | other ->
     raise
       (Error.Message
-         ("Integral scalar type not yet implemented: "
-          ^ Scalar.Integral.to_string (Scalar.Integral.ignore_locality other)))
+         ("Scalar type not yet implemented: "
+          ^ Scalar.to_string (Scalar.ignore_locality other)))
+
+let division_is_safe
+    : Scalar.Operation.Binary.Int_op.division_is_safe ->
+      Model.Expr.Scalar_operation.Binary.Integral.division_is_safe = function
+  | Safe -> Safe
+  | Unsafe -> Unsafe
+
+let signedness
+    : Scalar.Signedness.t ->
+      Model.Expr.Scalar_operation.Binary.Integral.signedness = function
+  | Signed -> Signed
+  | Unsigned -> Unsigned
 
 let int_op
     : Scalar.Operation.Binary.Int_op.t ->
       Model.Expr.Scalar_operation.Binary.Integral.t = function
   | Add -> Add
+  | And -> And
+  | Div (is_safe, s) ->
+    Div { is_safe = division_is_safe is_safe; signedness = signedness s }
+  | Mod (is_safe, s) ->
+    Mod { is_safe = division_is_safe is_safe; signedness = signedness s }
+  | Mul -> Mul
+  | Or -> Or
   | Sub -> Sub
-  | Mod (Safe, Signed) -> Mod
-  | other ->
-    raise
-      (Error.Message
-         ("Integer operation not yet implemented: "
-          ^ Scalar.Operation.Binary.Int_op.to_string other))
+  | Xor -> Xor
 
 let shift_op
     : Scalar.Operation.Binary.Shift_op.t ->
       Model.Expr.Scalar_operation.Binary.Shift.t = function
   | Asr -> Asr
-  | other ->
-    raise
-      (Error.Message
-         ("Shift operation not yet implemented: "
-          ^ Scalar.Operation.Binary.Shift_op.to_string other))
+  | Lsl -> Lsl
+  | Lsr -> Lsr
 
 let integer_comparison
     : Scalar.Integer_comparison.t ->
       Model.Expr.Scalar_operation.Binary.Integer_comparison.t = function
+  | Ceq -> Eq
   | Cne -> Ne
   | Clt -> Lt
   | Cgt -> Gt
   | Cle -> Le
-  | other ->
-    raise
-      (Error.Message
-         ("Integer comparison not yet implemented: "
-          ^ Scalar.Integer_comparison.to_string other))
+  | Cge -> Ge
+  | Cult -> Ult
+  | Cugt -> Ugt
+  | Cule -> Ule
+  | Cuge -> Uge
+
+let unary_int_op
+    : Scalar.Operation.Unary.Int_op.t -> Model.Expr.Scalar_operation.Unary.t =
+  function
+  | Bswap -> Bswap
+  | Neg -> Neg
+  | Not -> Not
+  | Pred -> Pred
+  | Succ -> Succ
 
 let binary_operation
-    : _ Scalar.Operation.Binary.t -> Model.Expr.Scalar_operation.Binary.t =
+    : _ Scalar.Operation.Binary.t ->
+      Model.Expr.Scalar_operation.Integral_width.t
+      * Model.Expr.Scalar_operation.Binary.t =
   function
-  | Integral (integral, op) ->
-    tagged_int integral;
-    Integral (int_op op)
-  | Shift (integral, op, _) ->
-    tagged_int integral;
-    Shift (shift_op op)
+  | Integral (integral, op) -> integral_width integral, Integral (int_op op)
+  | Shift (integral, op, _) -> integral_width integral, Shift (shift_op op)
   | Icmp (integral, comparison) ->
-    tagged_int integral;
-    Integer_comparison (integer_comparison comparison)
+    ( integral_width integral
+    , Integer_comparison (integer_comparison comparison) )
+  | Three_way_compare_int (s, integral) ->
+    integral_width integral, Three_way_compare (signedness s)
   | other ->
     let other =
       Scalar.Operation.Binary.map other ~f:(fun _ -> Scalar.Any_locality_mode)
@@ -71,6 +110,14 @@ let binary_operation
          ("Binary scalar operation not yet implemented: "
           ^ Scalar.Operation.to_string (Binary other)))
 
+let de_bruijn (context : context) (id : Ident.t) : int =
+  match List.find_index (Ident.same id) context.variables with
+  | Some de_bruijn -> de_bruijn
+  | None ->
+    raise
+      (Error.Message
+         (Format.asprintf "variable not in scope: %a" Ident.print id))
+
 let rec lambda (context : context)
     : Lambda.lambda -> Model.Expr.t =
   begin function
@@ -79,8 +126,24 @@ let rec lambda (context : context)
       Apply { func; arg = lambda context arg }
     in
     List.fold_left fold (lambda context ap_func) ap_args
+  | Lassign (id, value) ->
+    Assign
+      { de_bruijn = de_bruijn context id; value = lambda context value }
   | Lconst (c : Lambda.structured_constant) ->
     Value { value = structured_constant c }
+  | Levent (body, _) | Lexclave body ->
+    lambda context body
+  | Lfor { for_id; for_from; for_to; for_dir; for_body; _ } ->
+    For
+      { start = lambda context for_from
+      ; stop = lambda context for_to
+      ; direction =
+          begin match for_dir with
+          | Upto -> Upto
+          | Downto -> Downto
+          end
+      ; body = lambda (bind_variables [for_id] context) for_body
+      }
   | Lfunction ({ kind = Curried _; body; params; _ } : Lambda.lfunction) ->
     lfunction context body params
   | Lifthenelse (cond, body_if_true, body_if_false, layout) ->
@@ -114,6 +177,12 @@ let rec lambda (context : context)
       { bindings = List.map binding bindings
       ; body = lambda context body
       }
+  | Lmutlet (_, id, _, bound, body) ->
+    Mutable_let
+      { bound = lambda context bound
+      ; body = lambda (bind_variables [id] context) body
+      }
+  | Lmutvar id -> Mutable_var { de_bruijn = de_bruijn context id }
   | Lprim (p, args, _) -> primitive context args p
   | Lregion (body, _) -> lambda context body
   | Lsequence (first, second) ->
@@ -144,6 +213,16 @@ let rec lambda (context : context)
            (Format.asprintf "static label not in scope: %a"
               Static_label.format label))
     end
+  | Lstringswitch (scrutinee, cases, default, _, _) ->
+    String_switch
+      { scrutinee = lambda context scrutinee
+      ; cases =
+          List.map
+            (fun (string, body) : Model.Expr.string_switch_case ->
+              { string; body = lambda context body })
+            cases
+      ; default = Option.map (lambda context) default
+      }
   | Lswitch (scrutinee, cases, _, _) ->
     Switch
       { scrutinee = lambda context scrutinee
@@ -153,14 +232,15 @@ let rec lambda (context : context)
       ; blocks = List.map (switch_case context) cases.sw_blocks
       ; failaction = Option.map (lambda context) cases.sw_failaction
       }
-  | Lvar id ->
-    begin match List.find_index (Ident.same id) context.variables with
-    | Some de_bruijn -> Var { de_bruijn }
-    | None ->
-      raise
-        (Error.Message
-           (Format.asprintf "variable not in scope: %a" Ident.print id))
-    end
+  | Ltrywith (body, id, _, handler, _) ->
+    Try_with
+      { body = lambda context body
+      ; handler = lambda (bind_variables [id] context) handler
+      }
+  | Lvar id -> Var { de_bruijn = de_bruijn context id }
+  | Lwhile { wh_cond; wh_body } ->
+    While
+      { condition = lambda context wh_cond; body = lambda context wh_body }
   | other ->
     raise
       (Error.Message
@@ -193,9 +273,24 @@ and structured_constant : Lambda.structured_constant -> Model.Value.t =
             Printlambda.structured_constant other))
   end
 
+and custom (operations : Model.Value.custom_operations) (payload : int64)
+    : Model.Value.t =
+  Indirection
+    { indirection =
+        Immutable
+          { block =
+              { tag = Obj.custom_tag; contents = Custom { operations; payload } }
+          }
+    }
+
 and constant : Typedtree.constant -> Model.Value.t =
   begin function
   | Const_int bits_above_lsb -> Immediate { bits_above_lsb }
+  | Const_char c -> Immediate { bits_above_lsb = Char.code c }
+  | Const_int32 payload -> custom Boxed_int32 (Int64.of_int32 payload)
+  | Const_int64 payload -> custom Boxed_int64 payload
+  | Const_nativeint payload ->
+    custom Boxed_nativeint (Int64.of_nativeint payload)
   | Const_string (s, _, _) ->
     let bytes = List.map Char.code (List.of_seq (String.to_seq s)) in
     Indirection
@@ -226,6 +321,12 @@ and primitive (context : context) (args : Lambda.lambda list)
         (Error.Message
            "Field access given multiple arguments")
     end
+  | Pfield (index, _, Reads_vary) -> primitive (Mutable_field { index })
+  | Pget_idx _ -> primitive Get_idx
+  | Pignore -> primitive Ignore
+  | Pisint _ -> primitive Is_int
+  | Pisout -> primitive Is_out
+  | Pgetpredef id -> Predef_exception { name = Ident.name id }
   | Pgetglobal (compilation_unit, _) ->
     Compilation_unit
       { name = Compilation_unit.to_global_name_exn compilation_unit }
@@ -251,7 +352,43 @@ and primitive (context : context) (args : Lambda.lambda list)
         (Error.Message
            "Mixed field access given multiple arguments")
     end
+  | Parrayrefs _ -> primitive (Array_get { bounds_checked = true })
+  | Parrayrefu _ -> primitive (Array_get { bounds_checked = false })
+  | Parraylength _ -> primitive Array_length
+  | Parraysets _ -> primitive (Array_set { bounds_checked = true })
+  | Parraysetu _ -> primitive (Array_set { bounds_checked = false })
+  | Patomic_add_field -> primitive Atomic_add_field
+  | Patomic_compare_exchange_field _ ->
+    primitive Atomic_compare_exchange_field
+  | Patomic_compare_set_field _ -> primitive Atomic_compare_set_field
+  | Patomic_exchange_field _ -> primitive Atomic_exchange_field
+  | Patomic_fetch_add_field -> primitive Atomic_fetch_add_field
+  | Patomic_land_field -> primitive Atomic_land_field
+  | Patomic_load_field _ -> primitive Atomic_load_field
+  | Patomic_lor_field -> primitive Atomic_lor_field
+  | Patomic_lxor_field -> primitive Atomic_lxor_field
+  | Patomic_set_field _ -> primitive Atomic_set_field
+  | Patomic_sub_field -> primitive Atomic_sub_field
+  | Pbytesrefs -> primitive (Bytes_get { bounds_checked = true })
+  | Pbytesrefu -> primitive (Bytes_get { bounds_checked = false })
+  | Pbyteslength -> primitive Bytes_length
+  | Pbytessets -> primitive (Bytes_set { bounds_checked = true })
+  | Pbytessetu -> primitive (Bytes_set { bounds_checked = false })
   | Pccall { prim_name; _ } -> primitive (C_call { name = prim_name })
+  | Pmakearray (_, Immutable, _) ->
+    primitive (Make_array { mutability = Immutable })
+  | Pmakearray (_, Mutable, _) ->
+    primitive (Make_array { mutability = Mutable })
+  | Pmakelazyblock Lazy_tag -> primitive (Make_lazy_block { tag = Lazy })
+  | Pmakelazyblock Forward_tag ->
+    primitive (Make_lazy_block { tag = Forward })
+  | Pnot -> primitive Not
+  | Pobj_magic _ | Popaque _ | Pbytes_to_string | Pbytes_of_string ->
+    begin match args with
+    | [arg] -> lambda context arg
+    | [] | _ :: _ :: _ ->
+      raise (Error.Message "Identity primitive given multiple arguments")
+    end
   | Pphys_equal Eq -> primitive Physical_equality
   | Pphys_equal Noteq ->
     Primitive
@@ -261,8 +398,13 @@ and primitive (context : context) (args : Lambda.lambda list)
   | Praise (Raise_regular | Raise_reraise | Raise_notrace) -> primitive Raise
   | Psequand -> primitive Sequential_and
   | Psequor -> primitive Sequential_or
+  | Psetfield (index, _, _) -> primitive (Set_field { index })
   | Psetfield_computed _ -> primitive Set_field_computed
   | Pscalar operation -> scalar_operation context args operation
+  | Pset_idx _ -> primitive Set_idx
+  | Pstringlength -> primitive String_length
+  | Pstringrefs -> primitive (String_get { bounds_checked = true })
+  | Pstringrefu -> primitive (String_get { bounds_checked = false })
   | other ->
     raise
       (Error.Message
@@ -276,10 +418,12 @@ and scalar_operation (context : context) (args : Lambda.lambda list)
   | Binary operation ->
     begin match args with
     | [lhs; rhs] ->
+      let width, operation = binary_operation operation in
       Scalar_operation
         { operation =
             Binary
-              { operation = binary_operation operation
+              { width
+              ; operation
               ; lhs = lambda context lhs
               ; rhs = lambda context rhs
               }
@@ -288,6 +432,36 @@ and scalar_operation (context : context) (args : Lambda.lambda list)
       raise
         (Error.Message
            "Binary scalar operation requires exactly two arguments")
+    end
+  | Unary (Integral (integral, operation)) ->
+    begin match args with
+    | [arg] ->
+      Scalar_operation
+        { operation =
+            Unary
+              { width = integral_width integral
+              ; operation = unary_int_op operation
+              ; arg = lambda context arg
+              }
+        }
+    | [] | _ :: _ :: _ ->
+      raise
+        (Error.Message "Unary scalar operation requires exactly one argument")
+    end
+  | Unary (Static_cast { src; dst }) ->
+    begin match args with
+    | [arg] ->
+      Scalar_operation
+        { operation =
+            Cast
+              { source = scalar_integral_width src
+              ; destination = scalar_integral_width dst
+              ; arg = lambda context arg
+              }
+        }
+    | [] | _ :: _ :: _ ->
+      raise
+        (Error.Message "Unary scalar operation requires exactly one argument")
     end
   | Unary _ as operation ->
     let operation =
@@ -312,7 +486,7 @@ module Signature_parts = struct
   type module_item_present_at_runtime =
     | Module of Ident.t * Types.module_type
     | Val of Ident.t * Types.type_expr
-    | Exception of Ident.t
+    | Type_extension of Ident.t
 
   type t =
     { absent : (Ident.t * Types.type_declaration) list
@@ -330,7 +504,7 @@ module Signature_parts = struct
         present = Module (id, md_type) :: parts.present
       }
     | Sig_typext (id, _, _, _) ->
-      { parts with present = Exception id :: parts.present }
+      { parts with present = Type_extension id :: parts.present }
     | Sig_value (_, { val_kind = Val_prim _; _ }, _)
     | Sig_module (_, Mp_absent, _, _, _)
     | Sig_modtype _
@@ -362,7 +536,7 @@ module Signature_parts = struct
     List.find_mapi
       (fun index -> function
          | Module (id, md_type) when matches id -> Some (index, md_type)
-         | Module _ | Val _ | Exception _ -> None)
+         | Module _ | Val _ | Type_extension _ -> None)
       parts.present
 
   let find_type (matches : Ident.t -> bool) (parts : t) : int option =
@@ -430,23 +604,31 @@ module Resolve = struct
 
   let type_constr ~(module_variables : Signature_parts.t list)
       : Path.t -> Model.type_constr = function
-    | Pident id as path when Ident.is_predef id ->
-      if Path.same path Predef.path_array then Predef Array else
-      if Path.same path Predef.path_bool then Predef Bool else
-      if Path.same path Predef.path_bytes then Predef Bytes else
-      if Path.same path Predef.path_char then Predef Char else
-      if Path.same path Predef.path_exn then Predef Exn else
-      if Path.same path Predef.path_float then Predef Float else
-      if Path.same path Predef.path_int then Predef Int else
-      if Path.same path Predef.path_int32 then Predef Int32 else
-      if Path.same path Predef.path_list then Predef List else
-      if Path.same path Predef.path_option then Predef Option else
-      if Path.same path Predef.path_or_null then Predef Or_null else
-      if Path.same path Predef.path_string then Predef String else
-      if Path.same path Predef.path_unit then Predef Unit else
-      raise
-        (Error.Message
-           (Format.sprintf "predef not yet implemented: %s" (Ident.name id)))
+    | Pident id when Ident.is_predef id ->
+      begin match Ident.name id with
+      | "array" -> Predef Array
+      | "atomic_loc" -> Predef Atomic_loc
+      | "bool" -> Predef Bool
+      | "bytes" -> Predef Bytes
+      | "char" -> Predef Char
+      | "exn" -> Predef Exn
+      | "extension_constructor" -> Predef Extension_constructor
+      | "float" -> Predef Float
+      | "int" -> Predef Int
+      | "int32" -> Predef Int32
+      | "int64" -> Predef Int64
+      | "lazy_t" -> Predef Lazy_t
+      | "list" -> Predef List
+      | "nativeint" -> Predef Nativeint
+      | "option" -> Predef Option
+      | "or_null" -> Predef Or_null
+      | "string" -> Predef String
+      | "unit" -> Predef Unit
+      | name ->
+        raise
+          (Error.Message
+             (Format.sprintf "predef not yet implemented: %s" name))
+      end
     | path ->
       let within, index =
         higher_order ~module_variables ~what:"Type"
@@ -520,15 +702,15 @@ and type_decl
     (id : Ident.t)
     (decl : Types.type_declaration)
     : Model.type_decl =
-  match decl.type_kind, decl.type_manifest, decl.type_private with
-  | Type_abstract _, _, Public | _, Some _, Public ->
+  match decl.type_private with
+  | Public ->
     { manifest =
         Option.map
           (val_type ~env ~module_variables ~type_variables:decl.type_params)
           decl.type_manifest
     ; arity = decl.type_arity
     }
-  | _ ->
+  | Private ->
     raise
       (Error.Message
          (Format.asprintf
@@ -586,10 +768,7 @@ and module_item_present_at_runtime
     Val
       (poly ~env ~module_variables ~type_variables:[] ty
          (Ctype.free_variables ty))
-  | Exception id ->
-    raise
-      (Error.Message
-         (Format.asprintf "Exception not yet implemented: %a" Ident.print id))
+  | Type_extension _ -> Type_extension
 
 let intf ({ sig_type; _ } : Typedtree.signature) : Model.module_type =
   signature ~env:Env.empty ~module_variables:[] sig_type

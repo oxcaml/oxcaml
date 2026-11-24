@@ -15,8 +15,16 @@
                         "scalarOperation": {
                           "operation": {
                             "binary": {
+                              "width": "int",
                               "operation": {
-                                "integral": {"integral": "modulo"}
+                                "integral": {
+                                  "integral": {
+                                    "modulo": {
+                                      "isSafe": true,
+                                      "signedness": "signed"
+                                    }
+                                  }
+                                }
                               },
                               "lhs": {"var": {"deBruijn": 0}},
                               "rhs": {

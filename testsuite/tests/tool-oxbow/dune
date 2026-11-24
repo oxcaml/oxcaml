@@ -1,7 +1,7 @@
 (env
  (_
   (env-vars
-   (LEAN_PATH ../../../tools/oxbow/lean:.))))
+   (LEAN_PATH ../../../tools/oxbow/lean:../../../stdlib/build:.))))
 
 (rule
  (target repr.ml)
@@ -102,6 +102,8 @@
   (sandbox preserve_file_kind)
   even.intf.json
   even.impl.json
+  ../../../stdlib/build/extracted_oxcaml_camlinternalFormatBasics.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib.olean
   (glob_files ../../../tools/oxbow/lean/Oxbow/*.olean))
  (action
   (run
@@ -118,6 +120,8 @@
   even.impl.json
   extracted_oxcaml_even.olean
   Even.lean
+  ../../../stdlib/build/extracted_oxcaml_camlinternalFormatBasics.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib.olean
   (glob_files ../../../tools/oxbow/lean/Oxbow/*.olean))
  (action
   (progn
@@ -169,6 +173,8 @@
   downstream.intf.json
   downstream.impl.json
   extracted_oxcaml_even.olean
+  ../../../stdlib/build/extracted_oxcaml_camlinternalFormatBasics.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib.olean
   (glob_files ../../../tools/oxbow/lean/Oxbow/*.olean))
  (action
   (run
@@ -186,6 +192,8 @@
   extracted_oxcaml_even.olean
   extracted_oxcaml_downstream.olean
   Downstream.lean
+  ../../../stdlib/build/extracted_oxcaml_camlinternalFormatBasics.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib.olean
   (glob_files ../../../tools/oxbow/lean/Oxbow/*.olean))
  (action
   (progn

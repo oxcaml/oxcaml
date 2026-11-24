@@ -21,6 +21,7 @@ and type_decl =
   }
 
 and module_item_present_at_runtime =
+  | Type_extension
   | Module of module_type (* ...and not just an alias like [module M = N] *)
   | Val of val_type
 
@@ -55,64 +56,187 @@ and type_constr =
 
 and predef =
   | Array
+  | Atomic_loc
   | Bool
   | Bytes
   | Char
   | Exn
+  | Extension_constructor
   | Float
   | Int
   | Int32
+  | Int64
+  | Lazy_t
   | List
+  | Nativeint
   | Option
   | Or_null
   | String
   | Unit
 
 module rec Expr : sig
+  type mutability =
+    | Immutable
+    | Mutable
+
   module Primitive : sig
+    type lazy_block_tag =
+      | Lazy
+      | Forward
+
     type t =
+      | Array_get of
+          { bounds_checked : bool
+          }
+      | Array_length
+      | Array_set of
+          { bounds_checked : bool
+          }
+      | Atomic_add_field
+      | Atomic_compare_exchange_field
+      | Atomic_compare_set_field
+      | Atomic_exchange_field
+      | Atomic_fetch_add_field
+      | Atomic_land_field
+      | Atomic_load_field
+      | Atomic_lor_field
+      | Atomic_lxor_field
+      | Atomic_set_field
+      | Atomic_sub_field
+      | Bytes_get of
+          { bounds_checked : bool
+          }
+      | Bytes_length
+      | Bytes_set of
+          { bounds_checked : bool
+          }
       | C_call of
           { name : string
+          }
+      | Get_idx
+      | Ignore
+      | Is_int
+      | Is_out
+      | Make_array of
+          { mutability : mutability
+          }
+      | Make_lazy_block of
+          { tag : lazy_block_tag
+          }
+      | Mutable_field of
+          { index : int
           }
       | Not
       | Physical_equality
       | Raise
       | Sequential_and
       | Sequential_or
+      | Set_field of
+          { index : int
+          }
       | Set_field_computed
+      | Set_idx
+      | String_get of
+          { bounds_checked : bool
+          }
+      | String_length
   end
 
   module Scalar_operation : sig
+    module Integral_width : sig
+      type t =
+        | Int
+        | Int8
+        | Int16
+        | Int32
+        | Int64
+        | Nativeint
+        | Untagged_int
+        | Untagged_int8
+        | Untagged_int16
+        | Unboxed_int32
+        | Unboxed_int64
+        | Unboxed_nativeint
+    end
+
+    module Unary : sig
+      type t =
+        | Bswap
+        | Neg
+        | Not
+        | Pred
+        | Succ
+    end
+
     module Binary : sig
       module Integral : sig
+        type division_is_safe =
+          | Safe
+          | Unsafe
+
+        type signedness =
+          | Signed
+          | Unsigned
+
         type t =
           | Add
-          | Mod
+          | And
+          | Div of
+              { is_safe : division_is_safe
+              ; signedness : signedness
+              }
+          | Mod of
+              { is_safe : division_is_safe
+              ; signedness : signedness
+              }
+          | Mul
+          | Or
           | Sub
+          | Xor
       end
 
       module Shift : sig
         type t =
           | Asr
+          | Lsl
+          | Lsr
       end
 
       module Integer_comparison : sig
         type t =
+          | Eq
           | Ne
           | Lt
           | Gt
           | Le
+          | Ge
+          | Ult
+          | Ugt
+          | Ule
+          | Uge
       end
 
       type t =
         | Integral of Integral.t
         | Shift of Shift.t
         | Integer_comparison of Integer_comparison.t
+        | Three_way_compare of Integral.signedness
     end
 
     type t =
+      | Cast of
+          { source : Integral_width.t
+          ; destination : Integral_width.t
+          ; arg : Expr.t
+          }
+      | Unary of
+          { width : Integral_width.t
+          ; operation : Unary.t
+          ; arg : Expr.t
+          }
       | Binary of
-          { operation : Binary.t
+          { width : Integral_width.t
+          ; operation : Binary.t
           ; lhs : Expr.t
           ; rhs : Expr.t
           }
@@ -122,6 +246,10 @@ module rec Expr : sig
     | Apply of
         { func : t
         ; arg : t
+        }
+    | Assign of
+        { de_bruijn : int
+        ; value : t
         }
     | Block of
         { tag : int
@@ -135,6 +263,12 @@ module rec Expr : sig
         { within : t
         ; index : int
         }
+    | For of
+        { start : t
+        ; stop : t
+        ; direction : direction
+        ; body : t
+        }
     | Function of
         { body : t
         }
@@ -145,6 +279,16 @@ module rec Expr : sig
     | Let_rec of
         { bindings : t list
         ; body : t
+        }
+    | Mutable_let of
+        { bound : t
+        ; body : t
+        }
+    | Mutable_var of
+        { de_bruijn : int
+        }
+    | Predef_exception of
+        { name : string
         }
     | Primitive of
         { primitive : Primitive.t
@@ -162,6 +306,11 @@ module rec Expr : sig
         { label : int
         ; args : t list
         }
+    | String_switch of
+        { scrutinee : t
+        ; cases : string_switch_case list
+        ; default : t option
+        }
     | Switch of
         { scrutinee : t
         ; n_consts : int
@@ -170,16 +319,30 @@ module rec Expr : sig
         ; blocks : switch_case list
         ; failaction : t option
         }
+    (* CR-soon wsturgeon: encode static raise/catch with this *)
+    | Try_with of
+        { body : t
+        ; handler : t
+        }
     | Value of
         { value : Value.t
         }
     | Var of
         { de_bruijn : int
         }
+    | While of
+        { condition : t
+        ; body : t
+        }
 
-  and mutability =
-    | Immutable
-    | Mutable
+  and direction =
+    | Upto
+    | Downto
+
+  and string_switch_case =
+    { string : string
+    ; body : t
+    }
 
   and switch_case =
     { case : int
@@ -216,4 +379,13 @@ and Value : sig
     | Closure of
         { body : Expr.t
         }
+    | Custom of
+        { operations : custom_operations
+        ; payload : int64
+        }
+
+  and custom_operations =
+    | Boxed_int32
+    | Boxed_int64
+    | Boxed_nativeint
 end = Value
