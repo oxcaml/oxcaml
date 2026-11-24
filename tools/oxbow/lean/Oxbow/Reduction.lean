@@ -12,11 +12,21 @@ inductive Reduce (Step : Expr → Expr → Prop) : Expr → Value → Prop where
     (reduce : Reduce Step e' v)
     : Reduce Step e v
 
-inductive _root_.List.allValues : List Expr → List Value → Prop where
-  | nil : [].allValues []
-  | cons {tail : List Expr} {tailValues}
-      (tailAllValues : tail.allValues tailValues) head
-      : (.val head :: tail).allValues (head :: tailValues)
+@[simp]
+def _root_.Oxbow.Model.Primitive.makeBlock.saturatedAfter (stack : List Value)
+    : Expr → Option Block
+  | .primitive (.makeBlock .immutable nFields tag) =>
+    if stack.length = nFields then
+      match kind : BlockKind.ofTag tag with
+      | .values => .some { tag, contents := kind ▸ .values stack }
+      | _ => .none
+    else .none
+  | .apply func (.val arg) => saturatedAfter (arg :: stack) func
+  | _ => .none
+
+@[simp]
+def _root_.Oxbow.Model.Primitive.makeBlock.saturated : Expr → Option Block :=
+  Primitive.makeBlock.saturatedAfter []
 
 /-- An incomplete axiomatic semantics without an elimination rule. -/
 class StepRelation (Step : Expr → Expr → Prop) where
@@ -49,14 +59,6 @@ class StepRelation (Step : Expr → Expr → Prop) where
               (.noMutableFields { tag := 247, contents := .closure body })))
           (.val arg))
         (body.substitute arg)
-  blockValues {tag}
-    (kind : BlockKind.ofTag tag = .values) {args : List Expr} {values}
-    (allValues : args.allValues values)
-    : Step
-        (.block tag .immutable args)
-        (.val
-          (.indirection
-            (.noMutableFields ({ tag, contents := kind ▸ .values values }))))
   fieldValues {fields : List Value} {index : Nat} {field : Value}
     (lookup : fields[index]? = .some field)
     : Step
@@ -77,6 +79,9 @@ class StepRelation (Step : Expr → Expr → Prop) where
     : Step (.letBinding bound body) (.letBinding bound' body)
   letBindingValue {bound body}
     : Step (.letBinding (.val bound) body) (body.substitute bound)
+  makeBlock {expr block}
+    (saturated : Primitive.makeBlock.saturated expr = .some block)
+    : Step expr (.val (.indirection (.noMutableFields block)))
   physicalEqualityImmediates {lhs rhs : BitVec 63}
     : Step
         (.apply
@@ -127,14 +132,6 @@ inductive Step' : Expr → Expr → Prop where
                 (.noMutableFields { tag := 247, contents := .closure body })))
             (.val arg))
           (body.substitute arg)
-  | blockValues {tag}
-      (kind : BlockKind.ofTag tag = .values) {args : List Expr} {values}
-      (allValues : args.allValues values)
-      : Step'
-          (.block tag .immutable args)
-          (.val
-            (.indirection
-              (.noMutableFields ({ tag, contents := kind ▸ .values values }))))
   | fieldValues {fields : List Value} {index : Nat} {field : Value}
       (lookup : fields[index]? = .some field)
       : Step'
@@ -155,6 +152,9 @@ inductive Step' : Expr → Expr → Prop where
       : Step' (.letBinding bound body) (.letBinding bound' body)
   | letBindingValue {bound body}
       : Step' (.letBinding (.val bound) body) (body.substitute bound)
+  | makeBlock {expr block}
+      (saturated : Primitive.makeBlock.saturated expr = .some block)
+      : Step' expr (.val (.indirection (.noMutableFields block)))
   | physicalEqualityImmediates {lhs rhs : BitVec 63}
       : Step'
           (.apply
@@ -192,15 +192,53 @@ theorem Step'.valuesCan'tStep {v e}
     : ¬ Step' (.val v) e :=
   nofun
 
-theorem _root_.List.allValues.functional {args : List Expr} {values}
-    (allValues : args.allValues values) {values'}
-    (allValues' : args.allValues values')
-    : values = values' := by
-  induction allValues generalizing values' with
-  | nil => cases allValues'; rfl
-  | cons _ head ih =>
-    cases allValues' with
-    | cons tail' _ => rw [ih tail']
+theorem _root_.Oxbow.Model.Primitive.makeBlock.saturatedAfter.sameArity
+    {stack expr block stack' block'}
+    (saturated : Primitive.makeBlock.saturatedAfter stack expr = .some block)
+    (saturated' : Primitive.makeBlock.saturatedAfter stack' expr = .some block')
+    : stack.length = stack'.length := by
+  fun_induction Primitive.makeBlock.saturatedAfter stack expr
+    generalizing stack'
+  case case1 =>
+    simp only [Primitive.makeBlock.saturatedAfter] at saturated'
+    split at saturated' <;> simp_all
+  case case4 ih =>
+    simp only [Primitive.makeBlock.saturatedAfter] at saturated'
+    simpa using ih saturated saturated'
+  all_goals nomatch saturated
+
+theorem Step'.unsaturatedCan'tStep {expr expr'} (step : Step' expr expr')
+    {stack block}
+    (saturated : Primitive.makeBlock.saturatedAfter stack expr = .some block)
+    : stack = [] := by
+  induction step generalizing stack with
+  | @applyArg arg _ step =>
+    cases arg <;> simp at saturated
+    nomatch step
+  | @applyFunc _ _ _ arg ih =>
+    cases arg <;> simp at saturated
+    nomatch ih saturated
+  | makeBlock saturated' =>
+    have := Primitive.makeBlock.saturatedAfter.sameArity saturated saturated'
+    simp_all
+  | _ => simp at saturated
+
+theorem Step'.onlyMakeBlock {expr block expr'}
+    (saturated : Primitive.makeBlock.saturated expr = .some block)
+    (step : Step' expr expr')
+    : expr' = .val (.indirection (.noMutableFields block)) := by
+  cases step with
+  | @applyArg arg _ step =>
+    cases arg <;> simp at saturated
+    nomatch step
+  | @applyFunc _ _ step arg =>
+    cases arg <;> simp at saturated
+    nomatch step.unsaturatedCan'tStep saturated
+  | makeBlock saturated' =>
+    rw [saturated] at saturated'
+    cases saturated'
+    rfl
+  | _ => simp at saturated
 
 theorem Step'.diamond {e e₁ e₂} (step₁ : Step' e e₁) (step₂ : Step' e e₂)
     : e₁ = e₂ ∨ ∃ e₃, Step' e₁ e₃ ∧ Step' e₂ e₃ := by
@@ -216,6 +254,8 @@ theorem Step'.diamond {e e₁ e₂} (step₁ : Step' e e₁) (step₂ : Step' e 
     | applyFunc step₂ =>
       exact .inr ⟨_, .applyFunc step₂, .applyArg step₁⟩
     | applyValues => simp_all only [valuesCan'tStep]
+    | makeBlock saturated =>
+      exact .inl (Step'.onlyMakeBlock saturated (.applyArg step₁))
     | physicalEqualityImmediates => simp_all only [valuesCan'tStep]
   | applyFunc step₁ ih =>
     cases step₂ with
@@ -228,24 +268,30 @@ theorem Step'.diamond {e e₁ e₂} (step₁ : Step' e e₁) (step₂ : Step' e 
     | applyArg step₂ =>
       exact .inr ⟨_, .applyArg step₂, .applyFunc step₁⟩
     | applyValues => simp_all only [valuesCan'tStep]
+    | makeBlock saturated =>
+      exact .inl (Step'.onlyMakeBlock saturated (.applyFunc step₁))
     | physicalEqualityImmediates =>
       cases step₁ with
       | applyArg step₁ => simp_all only [valuesCan'tStep]
-      | applyFunc step₁ => cases step₁
+      | applyFunc step₁ =>
+        cases step₁ with
+        | makeBlock saturated => simp at saturated
+      | makeBlock saturated => simp at saturated
   | applyValues =>
     cases step₂ with
     | applyArg step₂ => simp_all only [valuesCan'tStep]
     | applyFunc step₂ => simp_all only [valuesCan'tStep]
     | applyValues => simp_all only [and_self, true_or]
-  | blockValues _ allValues =>
-    cases step₂ with
-    | blockValues _ allValues' =>
-      cases allValues.functional allValues'; exact .inl rfl
+    | makeBlock saturated => simp at saturated
   | fieldValues lookup =>
     cases step₂ with
     | fieldValues lookup' =>
       left; simp_all only [Option.some.injEq]
-  | function => cases step₂; exact .inl rfl
+    | makeBlock saturated => simp at saturated
+  | function =>
+    cases step₂ with
+    | function => exact .inl rfl
+    | makeBlock saturated => simp at saturated
   | letBinding step₁ ih =>
     cases step₂ with
     | letBinding step₂ =>
@@ -254,19 +300,29 @@ theorem Step'.diamond {e e₁ e₂} (step₁ : Step' e e₁) (step₂ : Step' e 
       | .inr ⟨joined, joined₁, joined₂⟩ =>
         exact .inr ⟨_, .letBinding joined₁, .letBinding joined₂⟩
     | letBindingValue => contradiction
+    | makeBlock saturated => simp at saturated
   | letBindingValue =>
     cases step₂ with
     | letBinding step₂ => contradiction
     | letBindingValue => exact .inl rfl
+    | makeBlock saturated => simp at saturated
+  | makeBlock saturated => exact .inl (Step'.onlyMakeBlock saturated step₂).symm
   | physicalEqualityImmediates =>
     cases step₂ with
     | applyArg step₂ => simp_all only [valuesCan'tStep]
     | applyFunc step₂ =>
       cases step₂ with
       | applyArg step₂ => simp_all only [valuesCan'tStep]
-      | applyFunc step₂ => cases step₂
+      | applyFunc step₂ =>
+        cases step₂ with
+        | makeBlock saturated => simp at saturated
+      | makeBlock saturated => simp at saturated
     | physicalEqualityImmediates => exact .inl rfl
-  | modulo => cases step₂; exact .inl rfl
+    | makeBlock saturated => simp at saturated
+  | modulo =>
+    cases step₂ with
+    | modulo => exact .inl rfl
+    | makeBlock saturated => simp at saturated
   | switchScrutinee step₁ ih =>
     cases step₂ with
     | switchScrutinee step₂ =>
@@ -275,11 +331,13 @@ theorem Step'.diamond {e e₁ e₂} (step₁ : Step' e e₁) (step₂ : Step' e 
       | .inr ⟨_, joined₁, joined₂⟩ =>
         exact .inr ⟨_, .switchScrutinee joined₁, .switchScrutinee joined₂⟩
     | switchImmediate => contradiction
+    | makeBlock saturated => simp at saturated
   | switchImmediate found =>
     cases step₂ with
     | switchScrutinee step₂ => contradiction
     | switchImmediate found' =>
       rw [found] at found'; cases found'; exact .inl rfl
+    | makeBlock saturated => simp at saturated
 
 theorem Reduce.strip {e v} (reduction : Reduce Step' e v) {e'} (step : Step' e e')
     : Reduce Step' e' v := by
@@ -301,11 +359,11 @@ instance referenceStepRelationIsValid : StepRelation Step' where
   applyArg := .applyArg
   applyFunc := .applyFunc
   applyValues := .applyValues
-  blockValues := .blockValues
   fieldValues := .fieldValues
   function := .function
   letBinding := .letBinding
   letBindingValue := .letBindingValue
+  makeBlock := .makeBlock
   physicalEqualityImmediates := .physicalEqualityImmediates
   modulo := .modulo
   switchScrutinee := .switchScrutinee

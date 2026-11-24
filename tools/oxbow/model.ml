@@ -143,6 +143,11 @@ module rec Expr : sig
       | Make_array of
           { mutability : mutability
           }
+      | Make_block of
+          { mutability : mutability
+          ; n_fields : int
+          ; tag : int
+          }
       | Make_lazy_block of
           { tag : lazy_block_tag
           }
@@ -271,11 +276,6 @@ module rec Expr : sig
     | Assign of
         { de_bruijn : int
         ; value : t
-        }
-    | Block of
-        { tag : int
-        ; mutability : mutability
-        ; fields : t list
         }
     | Compilation_unit of
         { name : Global_module.Name.t

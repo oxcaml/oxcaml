@@ -246,6 +246,7 @@ inductive Primitive : Type where
   | isInt
   | isOut
   | makeArray (mutability : Mutability)
+  | makeBlock (mutability : Mutability) (nFields : Nat) (tag : UInt8)
   | makeLazyBlock (tag : LazyBlockTag)
   | mutableField (index : Nat)
   | not
@@ -270,7 +271,6 @@ mutual
   inductive Expr : Type where
     | apply (func : Expr) (arg : Expr)
     | assign (deBruijn : Nat) (value : Expr)
-    | block (tag : UInt8) (mutability : Mutability) (fields : List Expr)
     | compilationUnit (fullyQualifiedName : String)
     | field (indexInto : Expr) (index : Nat)
     | forLoop (start : Expr) (stop : Expr) (direction : Direction) (body : Expr)
@@ -358,8 +358,6 @@ def Expr.substitute (replacement : Value) (deBruijn : Nat := 0) : Expr → Expr
     .assign
       (if index < deBruijn then index else index - 1)
       (value.substitute replacement deBruijn)
-  | .block tag mutability fields =>
-    .block tag mutability (fields.map (·.substitute replacement deBruijn))
   | .compilationUnit fullyQualifiedName => .compilationUnit fullyQualifiedName
   | .field indexInto index =>
     .field (indexInto.substitute replacement deBruijn) index
@@ -454,9 +452,6 @@ def Expr.substituteCompilationUnits!
       (arg.substituteCompilationUnits! dependencies)
   | .assign index value =>
     .assign index (value.substituteCompilationUnits! dependencies)
-  | .block tag mutability fields =>
-    .block tag mutability
-      (fields.map (Expr.substituteCompilationUnits! dependencies))
   | .compilationUnit fullyQualifiedName =>
     match List.lookup fullyQualifiedName dependencies with
     | .some dependency => .val dependency
@@ -548,11 +543,11 @@ attribute [pp_nodot]
   ValType.arrow ValType.constr ValType.firstClassModule ValType.poly
   ValType.product ValType.var
   -- Expr
-  Expr.apply Expr.assign Expr.block Expr.compilationUnit Expr.field
-  Expr.forLoop Expr.function Expr.letBinding Expr.letRec Expr.mutableLet
-  Expr.mutableVar Expr.predefException Expr.primitive Expr.scalarOperation
-  Expr.staticCatch Expr.staticRaise Expr.stringSwitch Expr.switch Expr.tryWith
-  Expr.val Expr.var Expr.whileLoop
+  Expr.apply Expr.assign Expr.compilationUnit Expr.field Expr.forLoop
+  Expr.function Expr.letBinding Expr.letRec Expr.mutableLet Expr.mutableVar
+  Expr.predefException Expr.primitive Expr.scalarOperation Expr.staticCatch
+  Expr.staticRaise Expr.stringSwitch Expr.switch Expr.tryWith Expr.val Expr.var
+  Expr.whileLoop
   -- Please keep this up to date when adding new constructors!
 
 end Oxbow.Model

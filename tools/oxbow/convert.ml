@@ -334,15 +334,16 @@ and primitive (context : context) (args : Lambda.lambda list)
     Compilation_unit
       { name = Compilation_unit.to_global_name_exn compilation_unit }
   | Pmakeblock (tag, mutability, _, _) ->
-    Block
-      { tag
-      ; mutability =
+    Make_block
+      { mutability =
           begin match mutability with
           | Immutable | Immutable_unique -> Immutable
           | Mutable -> Mutable
           end
-      ; fields = List.map (lambda context) args
+      ; n_fields = List.length args
+      ; tag
       }
+    |> primitive
   | Pmixedfield (path, _, Reads_agree) ->
     begin match args with
     | [arg] ->

@@ -252,7 +252,6 @@ namespace WorkaroundForPr14959
     inductive Expr : Type where
       | apply (func : Expr) (arg : Expr)
       | assign (deBruijn : Nat) (value : Expr)
-      | block (tag : UInt8) (mutability : Mutability) (fields : List Expr)
       | field (indexInto : Expr) (index : Nat)
       | forLoop
           (start : Expr) (stop : Expr) (direction : Direction) (body : Expr)
@@ -295,11 +294,6 @@ namespace WorkaroundForPr14959
     | .assign deBruijn value => do
       let value ← value.toTerm? dependencyNames
       pure (mkApp2 (mkConst ``Model.Expr.assign) (toExpr deBruijn) value)
-    | .block tag mutability fields => do
-      let fields ← fields.mapM (·.toTerm? dependencyNames)
-      mkApp3 (mkConst ``Model.Expr.block) (toExpr tag) (toExpr mutability)
-        (Lean.Expr.mkList (mkConst ``Model.Expr) fields)
-      |> pure
     | .field within index => do
       let within ← within.toTerm? dependencyNames
       pure (mkApp2 (mkConst ``Model.Expr.field) within (toExpr index))

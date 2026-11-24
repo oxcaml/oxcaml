@@ -18,9 +18,9 @@ abbrev expectedInterface : ModuleType Parametric :=
 abbrev expectedImplementation : Expr :=
   let get : Expr := .function (Expr.var 0)
   let intMod : BinaryScalarOperation := .integral (.modulo true .signed)
-  let immZero : Immediate := { bitsAboveLsb := 0#63 }
-  let immOne : Immediate := { bitsAboveLsb := 1#63 }
-  let immTwo : Immediate := { bitsAboveLsb := 2#63 }
+  let immZero : Immediate := { bitsAboveLsb := 0 }
+  let immOne : Immediate := { bitsAboveLsb := 1 }
+  let immTwo : Immediate := { bitsAboveLsb := 2 }
   let zero : Expr := .val (.immediate immZero)
   let two : Expr := .val (.immediate immTwo)
   let argModTwo : Expr := .scalarOperation (.binary .int intMod (.var 0) two)
@@ -29,12 +29,18 @@ abbrev expectedImplementation : Expr :=
   let bodyIfFalse : ImmediateSwitchCase :=
     { immediate := immZero, body := zero }
   let bodyIfTrue : ImmediateSwitchCase :=
-    { immediate := immOne, body := .block 0 .immutable [.var 0] }
+    { immediate := immOne
+    , body := .apply (.primitive (.makeBlock .immutable 1 0)) (.var 0) }
   let create : Expr :=
     .function (.switch argIsEven 2 0 [bodyIfFalse, bodyIfTrue] [] none)
 
   .letBinding get
-    (.letBinding create (.block 0 .immutable [.var 0, .var 1]))
+    (.letBinding create
+      (.apply
+        (.apply
+          (.primitive (.makeBlock .immutable 2 0))
+          (.var 0))
+        (.var 1)))
 
 abbrev expectedDependencies : List (String × ModuleType Parametric) :=
   [ ( "CamlinternalFormatBasics"
@@ -81,44 +87,41 @@ example {Step} [S : StepRelation Step]
 
 @[simp]
 abbrev expectedValue : Value :=
-  Value.indirection
-    (Indirection.noMutableFields
+  .indirection
+    (.noMutableFields
       { tag := 0,
         contents :=
-          BlockContents.values
-            [Value.indirection
-                (Indirection.noMutableFields
+          .values
+            [.indirection
+                (.noMutableFields
                   { tag := 247,
                     contents :=
-                      BlockContents.closure
-                        (Expr.switch
-                          (Expr.apply
-                            (Expr.apply
-                              (Expr.primitive Primitive.physicalEquality)
-                              (Expr.scalarOperation
-                                (ScalarOperation.binary IntegralWidth.int
-                                  (BinaryScalarOperation.integral
-                                    (IntegralBinaryScalarOperation.modulo true
-                                      Signedness.signed))
-                                  (Expr.var 0)
-                                  (Expr.val
-                                    (Value.immediate { bitsAboveLsb := 2#63 })))))
-                            (Expr.val
-                              (Value.immediate { bitsAboveLsb := 0#63 })))
+                      .closure
+                        (.switch
+                          (.apply
+                            (.apply
+                              (.primitive .physicalEquality)
+                              (.scalarOperation
+                                (.binary .int
+                                  (.integral (.modulo true .signed))
+                                  (.var 0)
+                                  (.val (.immediate { bitsAboveLsb := 2 })))))
+                            (.val (.immediate { bitsAboveLsb := 0 })))
                           2 0
-                          [{ immediate := { bitsAboveLsb := 0#63 },
+                          [ { immediate := { bitsAboveLsb := 0 },
                               body :=
-                                Expr.val
-                                  (Value.immediate { bitsAboveLsb := 0#63 }) },
-                            { immediate := { bitsAboveLsb := 1#63 },
+                                .val
+                                  (.immediate { bitsAboveLsb := 0 }) },
+                            { immediate := { bitsAboveLsb := 1 },
                               body :=
-                                Expr.block 0 Mutability.immutable
-                                  [Expr.var 0] }]
+                                .apply
+                                  (.primitive (.makeBlock .immutable 1 0))
+                                  (.var 0) } ]
                           [] none) }),
-              Value.indirection
-                (Indirection.noMutableFields
+              .indirection
+                (.noMutableFields
                   { tag := 247,
-                    contents := BlockContents.closure (Expr.var 0) })] })
+                    contents := .closure (.var 0) })] })
 
 theorem implementationReducesToValue
     : Oxbow.Extracted.Even.implementation.mustReduceTo
@@ -135,9 +138,7 @@ theorem implementationReducesToValue
   apply Reduce.step; apply S.letBindingValue; simp
   apply Reduce.step; apply S.letBinding; apply S.function
   apply Reduce.step; apply S.letBindingValue; simp
-  apply Reduce.step; apply S.blockValues
-  · simp
-  · constructor; constructor; constructor
+  apply Reduce.step; apply S.makeBlock; rfl
   apply Reduce.alreadyReduced
 
 theorem lsbZeroIfModTwoZero {bits : BitVec 63} (remainderZero : bits.srem 2 = 0)
@@ -218,9 +219,7 @@ example
             apply S.physicalEqualityImmediates
             rw [if_pos even]
             apply Reduce.step; apply S.switchImmediate; rfl
-            apply Reduce.step; apply S.blockValues
-            · simp
-            · constructor; constructor
+            apply Reduce.step; apply S.makeBlock; rfl
             apply Reduce.alreadyReduced)
         exact
           PER.OxCamlOption.some

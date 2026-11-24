@@ -33,13 +33,6 @@ let rec impl : Model.Expr.t -> Json.t = function
   | Assign { de_bruijn; value } ->
     Json.Object [ "deBruijn", Json.int de_bruijn; "value", impl value ]
     |> tag "assign"
-  | Block { tag = i; mutability = m; fields } ->
-    Json.Object
-      [ "tag", Json.int i
-      ; "mutability", mutability m
-      ; "fields", array impl fields
-      ]
-    |> tag "block"
   | Field { within; index } ->
     Json.Object
       [ "indexInto", impl within
@@ -332,6 +325,19 @@ and primitive : Model.Expr.Primitive.t -> Json.t = function
   | Is_out -> Json.String "isOut"
   | Make_array { mutability = m } ->
     mutability m |> tag "mutability" |> tag "makeArray"
+  | Make_block { mutability = m; n_fields; tag = t } ->
+    Json.Object
+      [ ( "mutability"
+        , mutability m
+        )
+      ; ( "nFields"
+        , Json.int n_fields
+        )
+      ; ( "tag"
+        , Json.int t
+        )
+      ]
+    |> tag "makeBlock"
   | Make_lazy_block { tag = lazy_block_tag } ->
     begin match lazy_block_tag with
     | Lazy -> Json.String "lazy"
