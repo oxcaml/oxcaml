@@ -1154,6 +1154,8 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
                 | Punboxedvectorarray _ | Punboxedmaskarray
                 | Pgcscannableproductarray _ | Pgcignorableproductarray _ ->
                   Misc.fatal_error "Use flambda2 for unboxed arrays"
+                | Ptemplatearray _ ->
+                  Misc.fatal_error "Use flambda2 for lpoly arrays"
                 | Punspecializedarray ->
                   Misc.fatal_error "Translcore: Punspecializedarray"
             in
@@ -1181,6 +1183,8 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
         raise (Error(e.exp_loc, Unboxed_vector_or_mask_in_array_comprehension))
       | Pgcscannableproductarray _ | Pgcignorableproductarray _ ->
         raise (Error(e.exp_loc, Unboxed_product_in_array_comprehension))
+      | Ptemplatearray _ ->
+        Misc.fatal_error "Translcore: array comprehension with Ptemplatearray"
       | Punspecializedarray ->
         Misc.fatal_error
           "Translcore: array comprehension with Punspecializedarray"

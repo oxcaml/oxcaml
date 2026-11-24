@@ -35,6 +35,11 @@ let errf fmt = Misc.fatal_errorf ("slambda eval: " ^^ fmt)
 type error =
   | Block_index_gap_overflow_possible
   | No_static_data of Compilation_unit.t
+  | Unsupported_vector_in_product_array
+  | Mixed_product_array of
+      { elt_layout : Lambda.layout;
+        non_scannable : Lambda.layout
+      }
 
 exception Error of Location.t * error
 
@@ -75,6 +80,7 @@ and assert_raw_value_kind_contains_no_splices = function
       (fun (_, constructor_shape) ->
         assert_constructor_shape_contains_no_splices constructor_shape)
       non_consts
+  | Parrayval (Ptemplatearray _) -> raise Found_a_splice
   | Pgenval | Pintval | Pboxedfloatval _ | Pboxedintval _ | Parrayval _
   | Pboxedvectorval _ | Pboxedmaskval ->
     ()
@@ -710,6 +716,72 @@ let expect_not_missing ~loc ~reason (a : 'a Or_missing.t) : 'a =
     errf "Expected value at %a@.to not be missing because %s"
       Location.print_loc_in_lowercase loc reason
 
+let product_array_kind ~loc elt_layout layouts =
+  let unexpected layout =
+    Misc.fatal_errorf
+      "Slambda.product_array_kind: unexpected layout %a in product"
+      Printlambda.layout layout
+  in
+  (* Returns [None] if [layout] contains a non-ignorable value. *)
+  let rec ignorable_kind (layout : layout) :
+      ignorable_product_element_kind option =
+    match layout with
+    | Pvalue { raw_kind = Pintval; nullable = _ } -> Some Pint_ignorable
+    | Pvalue
+        { raw_kind =
+            ( Pgenval | Pboxedfloatval _ | Pboxedintval _ | Pvariant _
+            | Parrayval _ | Pboxedvectorval _ | Pboxedmaskval );
+          nullable = _
+        } ->
+      None
+    | Punboxed_float uf -> Some (Punboxedfloat_ignorable uf)
+    | Punboxed_or_untagged_integer i -> Some (Punboxedoruntaggedint_ignorable i)
+    | Punboxed_vector _ | Punboxed_mask ->
+      raise_error ~loc Unsupported_vector_in_product_array
+    | Punboxed_product layouts ->
+      Option.map
+        (fun kinds -> Pproduct_ignorable kinds)
+        (ignorable_kinds layouts)
+    | Ptop | Pbottom | Pvoid | Psplicevar _ -> unexpected layout
+  and ignorable_kinds layouts =
+    let kinds = List.filter_map ignorable_kind layouts in
+    if List.compare_lengths kinds layouts = 0 then Some kinds else None
+  in
+  let rec scannable_kind (layout : layout) : scannable_product_element_kind =
+    match layout with
+    | Pvalue { raw_kind = Pintval; nullable = _ } -> Pint_scannable
+    | Pvalue _ -> Paddr_scannable
+    | Punboxed_product layouts ->
+      Pproduct_scannable (List.map scannable_kind layouts)
+    | Punboxed_float _ | Punboxed_or_untagged_integer _ | Punboxed_vector _
+    | Punboxed_mask ->
+      raise_error ~loc
+        (Mixed_product_array { elt_layout; non_scannable = layout })
+    | Ptop | Pbottom | Pvoid | Psplicevar _ -> unexpected layout
+  in
+  match ignorable_kinds layouts with
+  | Some kinds -> Pgcignorableproductarray kinds
+  | None -> Pgcscannableproductarray (List.map scannable_kind layouts)
+
+let array_kind_of_element_layout ~loc elt_layout =
+  match elt_layout with
+  | Ptop -> Misc.fatal_error "Slambda.array_kind_of_element_layout: Ptop"
+  | Pbottom -> Misc.fatal_error "Slambda.array_kind_of_element_layout: Pbottom"
+  | Pvalue { raw_kind = Pgenval; nullable = _ } -> Pgenarray
+  | Pvalue _ ->
+    (* The layout arguments lambda uses to instantiate kind templates come from
+       sorts, which don't carry precise value kinds. *)
+    Misc.fatal_error "Slambda.array_kind_of_element_layout: non-generic Pvalue"
+  | Punboxed_float bf -> Punboxedfloatarray bf
+  | Punboxed_or_untagged_integer i -> Punboxedoruntaggedintarray i
+  | Punboxed_vector bv -> Punboxedvectorarray bv
+  | Punboxed_mask -> Punboxedmaskarray
+  | Pvoid -> Misc.fatal_error "Slambda.array_kind_of_element_layout: Pvoid"
+  | Punboxed_product layouts -> product_array_kind ~loc elt_layout layouts
+  | Psplicevar _ ->
+    (* The splice variable should have been evaluated away. *)
+    Misc.fatal_error "Slambda.array_kind_of_element_layout: Psplicevar"
+
 let rec eval_structured_const env old_const =
   match old_const with
   | Const_mixed_block (n, old_shape, old_consts) ->
@@ -838,6 +910,10 @@ and eval_raw_value_kind env old_value_kind =
     if new_non_consts == old_non_consts
     then old_value_kind
     else Pvariant { consts; non_consts = new_non_consts }
+  | Parrayval (Ptemplatearray li) ->
+    let elt_layout = Env.find_layout env li in
+    (* Value kinds don't carry a source location. *)
+    Parrayval (array_kind_of_element_layout ~loc:Loc_unknown elt_layout)
   | Pgenval | Pintval | Pboxedfloatval _ | Pboxedintval _ | Parrayval _
   | Pboxedvectorval _ | Pboxedmaskval ->
     old_value_kind
@@ -1565,6 +1641,57 @@ and eval_prim ?name ctx env old_lambda old_prim old_args loc =
   | Punbox old_layout ->
     let new_layout = eval_layout env old_layout in
     dyn (if new_layout == old_layout then old_prim else Punbox new_layout)
+  | Parray_element_size_in_bytes (Ptemplatearray li) ->
+    let elt_layout = Env.find_layout env li in
+    let new_kind = array_kind_of_element_layout ~loc elt_layout in
+    dyn (Parray_element_size_in_bytes new_kind)
+  | Pmakearray (Ptemplatearray li, mut, mode) ->
+    let elt_layout = Env.find_layout env li in
+    let new_kind = array_kind_of_element_layout ~loc elt_layout in
+    dyn (Pmakearray (new_kind, mut, mode))
+  | Pmakearray_dynamic (Ptemplatearray li, mut, mode) ->
+    let elt_layout = Env.find_layout env li in
+    let new_kind = array_kind_of_element_layout ~loc elt_layout in
+    dyn (Pmakearray_dynamic (new_kind, mut, mode))
+  | Pduparray (Ptemplatearray li, mut) ->
+    let elt_layout = Env.find_layout env li in
+    let new_kind = array_kind_of_element_layout ~loc elt_layout in
+    dyn (Pduparray (new_kind, mut))
+  | Parrayblit
+      { src_mutability; dst_array_set_kind = Ptemplatearray_set (li, mode) } ->
+    let elt_layout = Env.find_layout env li in
+    let new_kind =
+      array_set_kind mode (array_kind_of_element_layout ~loc elt_layout)
+    in
+    dyn (Parrayblit { src_mutability; dst_array_set_kind = new_kind })
+  | Parraylength (Ptemplatearray li) ->
+    let elt_layout = Env.find_layout env li in
+    let new_kind = array_kind_of_element_layout ~loc elt_layout in
+    dyn (Parraylength new_kind)
+  | Parrayrefu (Ptemplatearray_ref (li, mode), idx_kind, mut) ->
+    let elt_layout = Env.find_layout env li in
+    let new_kind =
+      array_ref_kind mode (array_kind_of_element_layout ~loc elt_layout)
+    in
+    dyn (Parrayrefu (new_kind, idx_kind, mut))
+  | Parraysetu (Ptemplatearray_set (li, mode), idx_kind) ->
+    let elt_layout = Env.find_layout env li in
+    let new_kind =
+      array_set_kind mode (array_kind_of_element_layout ~loc elt_layout)
+    in
+    dyn (Parraysetu (new_kind, idx_kind))
+  | Parrayrefs (Ptemplatearray_ref (li, mode), idx_kind, mut) ->
+    let elt_layout = Env.find_layout env li in
+    let new_kind =
+      array_ref_kind mode (array_kind_of_element_layout ~loc elt_layout)
+    in
+    dyn (Parrayrefs (new_kind, idx_kind, mut))
+  | Parraysets (Ptemplatearray_set (li, mode), idx_kind) ->
+    let elt_layout = Env.find_layout env li in
+    let new_kind =
+      array_set_kind mode (array_kind_of_element_layout ~loc elt_layout)
+    in
+    dyn (Parraysets (new_kind, idx_kind))
   | Pbytes_to_string | Pbytes_of_string | Pignore
   | Pgetglobal (_, Dynamic)
   | Pgetpredef _ | Pmakefloatblock _ | Pmakeufloatblock _ | Pmakelazyblock _
@@ -1858,6 +1985,20 @@ let report_error_doc ppf = function
        non-values that are separated by 2^%d or more bytes in their@ block, or \
        could be deepened to such an index."
       (64 - Mixed_product_bytes.block_index_offset_bits)
+  | Unsupported_vector_in_product_array ->
+    Fmt.fprintf ppf
+      "Unboxed vector types are not yet supported in arrays of unboxed@ \
+       products."
+  | Mixed_product_array { elt_layout; non_scannable } ->
+    let layout l =
+      Fmt.deprecated_printer (fun ppf -> Printlambda.layout ppf l)
+    in
+    Fmt.fprintf ppf
+      "An unboxed product array element must be formed from all@ external \
+       types (which are ignored by the gc) or all gc-scannable types.@ But \
+       this array operation is instantiated at element layout %t,@ which \
+       contains the non-scannable layout %t."
+      (layout elt_layout) (layout non_scannable)
 
 let () =
   Location.register_error_of_exn (function

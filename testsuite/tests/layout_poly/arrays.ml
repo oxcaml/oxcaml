@@ -15,7 +15,15 @@ external unsafe_get : ('a : any separable). 'a array -> int -> 'a
 external unsafe_set : ('a : any separable). 'a array -> int -> 'a -> unit
   = "%array_unsafe_set" [@@layout_poly]
 [%%expect{|
-(* XXX: fill in with test output *)
+external to_int32 : int32_u -> int32 = "%box_int32"
+external get : ('a : any separable). 'a array -> int -> 'a
+  = "%array_safe_get" [@@layout_poly]
+external set : ('a : any separable). 'a array -> int -> 'a -> unit
+  = "%array_safe_set" [@@layout_poly]
+external unsafe_get : ('a : any separable). 'a array -> int -> 'a
+  = "%array_unsafe_get" [@@layout_poly]
+external unsafe_set : ('a : any separable). 'a array -> int -> 'a -> unit
+  = "%array_unsafe_set" [@@layout_poly]
 |}]
 
 (* template array of int *)
@@ -33,7 +41,6 @@ let () =
   assert (get pair 1 = 44)
 
 [%%expect{|
-(* XXX: fill in with test output *)
 |}]
 
 let () =
@@ -42,7 +49,7 @@ let () =
   let _ = get pair 2 in
   ()
 [%%expect{|
-(* XXX: fill in with test output *)
+Exception: Invalid_argument "index out of bounds".
 |}]
 
 let () =
@@ -50,7 +57,7 @@ let () =
   let pair = mk_pair 42 43 in
   set pair 2 44
 [%%expect{|
-(* XXX: fill in with test output *)
+Exception: Invalid_argument "index out of bounds".
 |}]
 
 
@@ -69,7 +76,6 @@ let () =
   assert (to_int32 (get pair 1) = 44l);
 
 [%%expect{|
-(* XXX: fill in with test output *)
 |}]
 
 let () =
@@ -78,7 +84,7 @@ let () =
   let _ = get pair 2 in
   ()
 [%%expect{|
-(* XXX: fill in with test output *)
+Exception: Invalid_argument "index out of bounds".
 |}]
 
 let () =
@@ -86,7 +92,7 @@ let () =
   let pair = mk_pair #42l #43l in
   set pair 2 #44l
 [%%expect{|
-(* XXX: fill in with test output *)
+Exception: Invalid_argument "index out of bounds".
 |}]
 
 (* template array of #(int * int) *)
@@ -107,7 +113,6 @@ let () =
   assert (x = 46 && y = 47 && z = 48 && w = 49);
 
 [%%expect{|
-(* XXX: fill in with test output *)
 |}]
 
 let () =
@@ -116,7 +121,7 @@ let () =
   let _ = get pair 2 in
   ()
 [%%expect{|
-(* XXX: fill in with test output *)
+Exception: Invalid_argument "index out of bounds".
 |}]
 
 let () =
@@ -124,7 +129,7 @@ let () =
   let pair = mk_pair #(42, 43) #(44, 45) in
   set pair 2 #(46, 47)
 [%%expect{|
-(* XXX: fill in with test output *)
+Exception: Invalid_argument "index out of bounds".
 |}]
 
 (* template array of #(int32_u * int32_u) *)
@@ -148,7 +153,6 @@ let () =
           && to_int32 z = 48l && to_int32 w = 49l);
 
 [%%expect{|
-(* XXX: fill in with test output *)
 |}]
 
 let () =
@@ -157,7 +161,7 @@ let () =
   let _ = get pair 2 in
   ()
 [%%expect{|
-(* XXX: fill in with test output *)
+Exception: Invalid_argument "index out of bounds".
 |}]
 
 let () =
@@ -165,7 +169,7 @@ let () =
   let pair = mk_pair #(#42l, #43l) #(#44l, #45l) in
   set pair 2 #(#46l, #47l)
 [%%expect{|
-(* XXX: fill in with test output *)
+Exception: Invalid_argument "index out of bounds".
 |}]
 
 (* template array of #(int * int32_u) *)
@@ -178,7 +182,13 @@ let mixed (a : #(int * int32_u)) =
   mk_pair a a
 
 [%%expect{|
-(* XXX: fill in with test output *)
+Line 2, characters 26-37:
+2 |   let poly_ mk_pair x y = [| x ; y |] in
+                              ^^^^^^^^^^^
+Error: An unboxed product array element must be formed from all
+       external types (which are ignored by the gc) or all gc-scannable types.
+       But this array operation is instantiated at element layout #(?, int32),
+       which contains the non-scannable layout int32.
 |}]
 
 (* template array of #(int32x4# * int32x4#) *)
@@ -188,5 +198,9 @@ let vector (a : #(int32x4# * int32x4#)) =
   mk_pair a a
 
 [%%expect{|
-(* XXX: fill in with test output *)
+Line 2, characters 26-37:
+2 |   let poly_ mk_pair x y = [| x ; y |] in
+                              ^^^^^^^^^^^
+Error: Unboxed vector types are not yet supported in arrays of unboxed
+       products.
 |}]

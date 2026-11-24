@@ -96,6 +96,7 @@ let array_kind = function
     "scannableproduct " ^ scannable_product_element_kinds kinds
   | Pgcignorableproductarray kinds ->
     "ignorableproduct " ^ ignorable_product_element_kinds kinds
+  | Ptemplatearray li -> asprintf "template %a" Layout_ident.print li
   | Punspecializedarray -> "unspecialized"
 
 let array_mut = function
@@ -124,6 +125,8 @@ let array_ref_kind ppf k =
     fprintf ppf "scannableproduct %s" (scannable_product_element_kinds kinds)
   | Pgcignorableproductarray_ref kinds ->
     fprintf ppf "ignorableproduct %s" (ignorable_product_element_kinds kinds)
+  | Ptemplatearray_ref (li, mode) ->
+    fprintf ppf "template%a %a" pp_mode mode Layout_ident.print li
   | Punspecializedarray_ref mode -> fprintf ppf "unspecialized%a" pp_mode mode
 
 let modify_mode = function
@@ -159,6 +162,8 @@ let array_set_kind ppf k =
       (scannable_product_element_kinds kinds)
   | Pgcignorableproductarray_set kinds ->
     fprintf ppf "ignorableproduct %s" (ignorable_product_element_kinds kinds)
+  | Ptemplatearray_set (li, mode) ->
+    fprintf ppf "template%a %a" pp_mode mode Layout_ident.print li
   | Punspecializedarray_set mode -> fprintf ppf "unspecialized%a" pp_mode mode
 
 let locality_mode_if_local = function

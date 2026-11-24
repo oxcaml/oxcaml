@@ -55,6 +55,11 @@ let unboxed_product_uninitialized_array_check loc array_kind =
   | Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray
   | Pgcscannableproductarray _ | Pgcignorableproductarray _ ->
     raise (Error (loc, Invalid_array_kind_for_uninitialized_makearray_dynamic))
+  | Ptemplatearray _ ->
+    (* CR layout poly: consider delaying this check until after slambda eval *)
+    Misc.fatal_error
+      "Translprim.unboxed_product_uninitialized_array_check: \
+       layout polymorphic arrays currently not supported"
   | Punspecializedarray ->
     Misc.fatal_error
       "Translprim.unboxed_product_uninitialized_array_check: \
@@ -1554,6 +1559,7 @@ let glb_array_type loc t1 t2 =
     Punboxedmaskarray
   | Punboxedmaskarray, _ | _, Punboxedmaskarray ->
     unexpected ()
+  | Ptemplatearray _, _ | _, Ptemplatearray _ -> unexpected()
 
   (* Unboxed product arrays. *)
   | (Pgcignorableproductarray kinds1) as k, Pgcignorableproductarray kinds2 ->
@@ -1651,6 +1657,8 @@ let glb_array_ref_type loc t1 t2 =
   | (Pgenarray_ref _ | Punboxedmaskarray_ref), Punboxedmaskarray ->
     Punboxedmaskarray_ref
   | Punboxedmaskarray_ref, _ | _, Punboxedmaskarray ->
+    unexpected ()
+  | Ptemplatearray_ref _, _ | _, Ptemplatearray _ ->
     unexpected ()
 
   (* Unboxed product arrays. *)
@@ -1762,6 +1770,8 @@ let glb_array_set_type loc t1 t2 =
   | (Pgenarray_set _ | Punboxedmaskarray_set), Punboxedmaskarray ->
     Punboxedmaskarray_set
   | Punboxedmaskarray_set, _ | _, Punboxedmaskarray ->
+    unexpected ()
+  | Ptemplatearray_set _, _ | _, Ptemplatearray _ ->
     unexpected ()
 
   (* Unboxed product arrays. *)
@@ -2822,9 +2832,9 @@ let lambda_primitive_needs_event_after = function
     can_raise || may_allocate
   | Pduprecord _ | Pccall _
   | Pstringrefs | Pbytesrefs
-  | Pbytessets | Pmakearray (Pgenarray, _, _) | Pduparray _
-  | Pmakearray_dynamic (Pgenarray, _, _)
-  | Parrayrefu ((Pgenarray_ref _ | Pfloatarray_ref _), _, _)
+  | Pbytessets | Pmakearray ((Pgenarray | Ptemplatearray _), _, _) | Pduparray _
+  | Pmakearray_dynamic ((Pgenarray | Ptemplatearray _), _, _)
+  | Parrayrefu ((Pgenarray_ref _ | Pfloatarray_ref _ | Ptemplatearray_ref _), _, _)
   | Parrayrefs _ | Parraysets _
   | Pbigarrayref _ | Pbigarrayset _ | Pbigarraydim _
   | Pstring_load_i8 _ | Pstring_load_i16 _ | Pstring_load_16 _
