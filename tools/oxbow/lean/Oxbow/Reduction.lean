@@ -77,22 +77,13 @@ class StepRelation (Step : Expr → Expr → Prop) where
     : Step (.letBinding bound body) (.letBinding bound' body)
   letBindingValue {bound body}
     : Step (.letBinding (.val bound) body) (body.substitute bound)
-  physicalEqualityLhs {lhs lhs'}
-    (step : Step lhs lhs') {rhs}
-    : Step
-        (.primitive .physicalEquality [lhs, rhs])
-        (.primitive .physicalEquality [lhs', rhs])
-  physicalEqualityRhs {rhs rhs'}
-    (step : Step rhs rhs') {lhs}
-    : Step
-        (.primitive .physicalEquality [lhs, rhs])
-        (.primitive .physicalEquality [lhs, rhs'])
   physicalEqualityImmediates {lhs rhs : BitVec 63}
     : Step
-        (.primitive .physicalEquality
-          [ .val (.immediate { bitsAboveLsb := lhs })
-          , .val (.immediate { bitsAboveLsb := rhs })
-          ])
+        (.apply
+          (.apply
+            (.primitive .physicalEquality)
+            (.val (.immediate { bitsAboveLsb := lhs })))
+          (.val (.immediate { bitsAboveLsb := rhs })))
         (.val (.immediate { bitsAboveLsb := if lhs = rhs then 1 else 0 }))
   modulo {lhs rhs : BitVec 63}
     (nonzero : rhs ≠ 0)
@@ -164,22 +155,13 @@ inductive Step' : Expr → Expr → Prop where
       : Step' (.letBinding bound body) (.letBinding bound' body)
   | letBindingValue {bound body}
       : Step' (.letBinding (.val bound) body) (body.substitute bound)
-  | physicalEqualityLhs {lhs lhs'}
-      (step : Step' lhs lhs') {rhs}
-      : Step'
-          (.primitive .physicalEquality [lhs, rhs])
-          (.primitive .physicalEquality [lhs', rhs])
-  | physicalEqualityRhs {rhs rhs'}
-      (step : Step' rhs rhs') {lhs}
-      : Step'
-          (.primitive .physicalEquality [lhs, rhs])
-          (.primitive .physicalEquality [lhs, rhs'])
   | physicalEqualityImmediates {lhs rhs : BitVec 63}
       : Step'
-          (.primitive .physicalEquality
-            [ .val (.immediate { bitsAboveLsb := lhs })
-            , .val (.immediate { bitsAboveLsb := rhs })
-            ])
+          (.apply
+            (.apply
+              (.primitive .physicalEquality)
+              (.val (.immediate { bitsAboveLsb := lhs })))
+            (.val (.immediate { bitsAboveLsb := rhs })))
           (.val (.immediate { bitsAboveLsb := if lhs = rhs then 1 else 0 }))
   | modulo {lhs rhs : BitVec 63}
       (nonzero : rhs ≠ 0)
@@ -234,6 +216,7 @@ theorem Step'.diamond {e e₁ e₂} (step₁ : Step' e e₁) (step₂ : Step' e 
     | applyFunc step₂ =>
       exact .inr ⟨_, .applyFunc step₂, .applyArg step₁⟩
     | applyValues => simp_all only [valuesCan'tStep]
+    | physicalEqualityImmediates => simp_all only [valuesCan'tStep]
   | applyFunc step₁ ih =>
     cases step₂ with
     | applyFunc step₂ =>
@@ -245,6 +228,10 @@ theorem Step'.diamond {e e₁ e₂} (step₁ : Step' e e₁) (step₂ : Step' e 
     | applyArg step₂ =>
       exact .inr ⟨_, .applyArg step₂, .applyFunc step₁⟩
     | applyValues => simp_all only [valuesCan'tStep]
+    | physicalEqualityImmediates =>
+      cases step₁ with
+      | applyArg step₁ => simp_all only [valuesCan'tStep]
+      | applyFunc step₁ => cases step₁
   | applyValues =>
     cases step₂ with
     | applyArg step₂ => simp_all only [valuesCan'tStep]
@@ -271,30 +258,13 @@ theorem Step'.diamond {e e₁ e₂} (step₁ : Step' e e₁) (step₂ : Step' e 
     cases step₂ with
     | letBinding step₂ => contradiction
     | letBindingValue => exact .inl rfl
-  | physicalEqualityLhs step₁ ih =>
-    cases step₂ with
-    | physicalEqualityLhs step₂ =>
-      match ih step₂ with
-      | .inl same => exact .inl (by rw [same])
-      | .inr ⟨joined, joined₁, joined₂⟩ =>
-        exact .inr ⟨_, .physicalEqualityLhs joined₁, .physicalEqualityLhs joined₂⟩
-    | physicalEqualityRhs step₂ =>
-      exact .inr ⟨_, .physicalEqualityRhs step₂, .physicalEqualityLhs step₁⟩
-    | physicalEqualityImmediates => contradiction
-  | physicalEqualityRhs step₁ ih =>
-    cases step₂ with
-    | physicalEqualityLhs step₂ =>
-      exact .inr ⟨_, .physicalEqualityLhs step₂, .physicalEqualityRhs step₁⟩
-    | physicalEqualityRhs step₂ =>
-      match ih step₂ with
-      | .inl same => exact .inl (by rw [same])
-      | .inr ⟨_, joined₁, joined₂⟩ =>
-        exact .inr ⟨_, .physicalEqualityRhs joined₁, .physicalEqualityRhs joined₂⟩
-    | physicalEqualityImmediates => contradiction
   | physicalEqualityImmediates =>
     cases step₂ with
-    | physicalEqualityLhs step₂ => contradiction
-    | physicalEqualityRhs step₂ => contradiction
+    | applyArg step₂ => simp_all only [valuesCan'tStep]
+    | applyFunc step₂ =>
+      cases step₂ with
+      | applyArg step₂ => simp_all only [valuesCan'tStep]
+      | applyFunc step₂ => cases step₂
     | physicalEqualityImmediates => exact .inl rfl
   | modulo => cases step₂; exact .inl rfl
   | switchScrutinee step₁ ih =>
@@ -336,8 +306,6 @@ instance referenceStepRelationIsValid : StepRelation Step' where
   function := .function
   letBinding := .letBinding
   letBindingValue := .letBindingValue
-  physicalEqualityLhs := .physicalEqualityLhs
-  physicalEqualityRhs := .physicalEqualityRhs
   physicalEqualityImmediates := .physicalEqualityImmediates
   modulo := .modulo
   switchScrutinee := .switchScrutinee

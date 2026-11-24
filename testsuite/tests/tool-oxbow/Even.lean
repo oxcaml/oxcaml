@@ -24,7 +24,8 @@ abbrev expectedImplementation : Expr :=
   let zero : Expr := .val (.immediate immZero)
   let two : Expr := .val (.immediate immTwo)
   let argModTwo : Expr := .scalarOperation (.binary .int intMod (.var 0) two)
-  let argIsEven : Expr := .primitive .physicalEquality [argModTwo, zero]
+  let argIsEven : Expr :=
+    .apply (.apply (.primitive .physicalEquality) argModTwo) zero
   let bodyIfFalse : ImmediateSwitchCase :=
     { immediate := immZero, body := zero }
   let bodyIfTrue : ImmediateSwitchCase :=
@@ -91,17 +92,19 @@ abbrev expectedValue : Value :=
                     contents :=
                       BlockContents.closure
                         (Expr.switch
-                          (Expr.primitive Primitive.physicalEquality
-                            [Expr.scalarOperation
-                              (ScalarOperation.binary IntegralWidth.int
-                                (BinaryScalarOperation.integral
-                                  (IntegralBinaryScalarOperation.modulo true
-                                    Signedness.signed))
-                                (Expr.var 0)
-                                (Expr.val
-                                  (Value.immediate { bitsAboveLsb := 2#63 }))),
-                             Expr.val
-                              (Value.immediate { bitsAboveLsb := 0#63 })])
+                          (Expr.apply
+                            (Expr.apply
+                              (Expr.primitive Primitive.physicalEquality)
+                              (Expr.scalarOperation
+                                (ScalarOperation.binary IntegralWidth.int
+                                  (BinaryScalarOperation.integral
+                                    (IntegralBinaryScalarOperation.modulo true
+                                      Signedness.signed))
+                                  (Expr.var 0)
+                                  (Expr.val
+                                    (Value.immediate { bitsAboveLsb := 2#63 })))))
+                            (Expr.val
+                              (Value.immediate { bitsAboveLsb := 0#63 })))
                           2 0
                           [{ immediate := { bitsAboveLsb := 0#63 },
                               body :=
@@ -210,10 +213,10 @@ example
           (by
             simp
             apply Reduce.step; apply S.switchScrutinee
-            apply S.physicalEqualityLhs; apply S.modulo; decide
+            apply S.applyFunc; apply S.applyArg; apply S.modulo; decide
             apply Reduce.step; apply S.switchScrutinee
             apply S.physicalEqualityImmediates
-            simp only [even, if_true]
+            rw [if_pos even]
             apply Reduce.step; apply S.switchImmediate; rfl
             apply Reduce.step; apply S.blockValues
             · simp
@@ -227,10 +230,10 @@ example
           (by
             simp
             apply Reduce.step; apply S.switchScrutinee
-            apply S.physicalEqualityLhs; apply S.modulo; decide
+            apply S.applyFunc; apply S.applyArg; apply S.modulo; decide
             apply Reduce.step; apply S.switchScrutinee
             apply S.physicalEqualityImmediates
-            simp only [even, if_false]
+            rw [if_neg even]
             apply Reduce.step; apply S.switchImmediate; rfl
             apply Reduce.alreadyReduced)
         exact PER.OxCamlOption.none

@@ -262,7 +262,7 @@ namespace WorkaroundForPr14959
       | mutableLet (bound : Expr) (body : Expr)
       | mutableVar (deBruijn : Nat)
       | predefException (name : String)
-      | primitive (primitive : Primitive) (args : List Expr)
+      | primitive (primitive : Primitive)
       | scalarOperation (operation : ScalarOperation)
       | staticCatch (body : Expr) (nParams : Nat) (handler : Expr)
       | staticRaise (label : Nat) (args : List Expr)
@@ -330,11 +330,7 @@ namespace WorkaroundForPr14959
       pure (mkApp (mkConst ``Model.Expr.mutableVar) (toExpr deBruijn))
     | .predefException name =>
       pure (mkApp (mkConst ``Model.Expr.predefException) (toExpr name))
-    | .primitive operation args => do
-      let args ← args.mapM (·.toTerm? dependencyNames)
-      mkApp2 (mkConst ``Model.Expr.primitive) (toExpr operation)
-        (Lean.Expr.mkList (mkConst ``Model.Expr) args)
-      |> pure
+    | .primitive p => pure (mkApp (mkConst ``Model.Expr.primitive) (toExpr p))
     | .scalarOperation operation =>
       pure (mkApp (mkConst ``Model.Expr.scalarOperation) operation)
     | .staticCatch body nParams handler => do

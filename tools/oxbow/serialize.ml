@@ -69,8 +69,7 @@ let rec impl : Model.Expr.t -> Json.t = function
     Json.int de_bruijn |> tag "deBruijn" |> tag "mutableVar"
   | Predef_exception { name } ->
     string name |> tag "name" |> tag "predefException"
-  | Primitive p ->
-    primitive p |> tag "primitive"
+  | Primitive p -> primitive p |> tag "primitive" |> tag "primitive"
   | Static_catch { body; n_params; handler } ->
     Json.Object
       [ "body", impl body

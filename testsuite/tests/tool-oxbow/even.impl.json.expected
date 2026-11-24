@@ -8,44 +8,48 @@
             "body": {
               "switch": {
                 "scrutinee": {
-                  "primitive": {
-                    "primitive": "physicalEquality",
-                    "args": [
-                      {
-                        "scalarOperation": {
-                          "operation": {
-                            "binary": {
-                              "width": "int",
-                              "operation": {
-                                "integral": {
+                  "apply": {
+                    "func": {
+                      "apply": {
+                        "func": {
+                          "primitive": {"primitive": "physicalEquality"}
+                        },
+                        "arg": {
+                          "scalarOperation": {
+                            "operation": {
+                              "binary": {
+                                "width": "int",
+                                "operation": {
                                   "integral": {
-                                    "modulo": {
-                                      "isSafe": true,
-                                      "signedness": "signed"
+                                    "integral": {
+                                      "modulo": {
+                                        "isSafe": true,
+                                        "signedness": "signed"
+                                      }
                                     }
                                   }
-                                }
-                              },
-                              "lhs": {"var": {"deBruijn": 0}},
-                              "rhs": {
-                                "val": {
-                                  "value": {
-                                    "immediate": {"imm": {"bitsAboveLsb": 2}}
+                                },
+                                "lhs": {"var": {"deBruijn": 0}},
+                                "rhs": {
+                                  "val": {
+                                    "value": {
+                                      "immediate": {
+                                        "imm": {"bitsAboveLsb": 2}
+                                      }
+                                    }
                                   }
                                 }
                               }
                             }
                           }
                         }
-                      },
-                      {
-                        "val": {
-                          "value": {
-                            "immediate": {"imm": {"bitsAboveLsb": 0}}
-                          }
-                        }
                       }
-                    ]
+                    },
+                    "arg": {
+                      "val": {
+                        "value": {"immediate": {"imm": {"bitsAboveLsb": 0}}}
+                      }
+                    }
                   }
                 },
                 "nImmediates": 2,

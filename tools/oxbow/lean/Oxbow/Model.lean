@@ -251,8 +251,6 @@ inductive Primitive : Type where
   | not
   | physicalEquality
   | raise
-  | sequentialAnd
-  | sequentialOr
   | setField (index : Nat)
   | setFieldComputed
   | setIdx
@@ -282,7 +280,7 @@ mutual
     | mutableLet (bound : Expr) (body : Expr)
     | mutableVar (deBruijn : Nat)
     | predefException (name : String)
-    | primitive (primitive : Primitive) (args : List Expr)
+    | primitive (primitive : Primitive)
     | scalarOperation (operation : ScalarOperation)
     | staticCatch (body : Expr) (nParams : Nat) (handler : Expr)
     | staticRaise (label : Nat) (args : List Expr)
@@ -387,8 +385,7 @@ def Expr.substitute (replacement : Value) (deBruijn : Nat := 0) : Expr → Expr
   | .mutableVar index =>
     .mutableVar (if index < deBruijn then index else index - 1)
   | .predefException name => .predefException name
-  | .primitive operation args =>
-    .primitive operation (args.map (·.substitute replacement deBruijn))
+  | .primitive p => .primitive p
   | .scalarOperation (.cast source destination arg) =>
     .scalarOperation
       (.cast source destination (arg.substitute replacement deBruijn))
@@ -489,9 +486,7 @@ def Expr.substituteCompilationUnits!
       (body.substituteCompilationUnits! dependencies)
   | .mutableVar index => .mutableVar index
   | .predefException name => .predefException name
-  | .primitive operation args =>
-    .primitive operation
-      (args.map (Expr.substituteCompilationUnits! dependencies))
+  | .primitive p => .primitive p
   | .scalarOperation (.cast source destination arg) =>
     .scalarOperation
       (.cast source destination (arg.substituteCompilationUnits! dependencies))

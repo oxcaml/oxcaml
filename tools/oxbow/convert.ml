@@ -310,11 +310,10 @@ and constant : Typedtree.constant -> Model.Value.t =
 and primitive (context : context) (args : Lambda.lambda list)
     : Lambda.primitive -> Model.Expr.t =
   let primitive (primitive : Model.Expr.Primitive.t) : Model.Expr.t =
-    let fold (arg : Lambda.lambda) (func : Model.Expr.t) : Model.Expr.t =
+    let fold (func : Model.Expr.t) (arg : Lambda.lambda) : Model.Expr.t =
       Apply { func; arg = lambda context arg }
     in
-    Model.Expr.Primitive primitive
-    |> List.fold_right fold args
+    List.fold_left fold (Model.Expr.Primitive primitive) args
   in
   begin function
   | Pfield (index, _, Reads_agree) ->
