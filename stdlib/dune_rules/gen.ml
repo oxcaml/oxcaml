@@ -156,8 +156,32 @@ let iter_module_deps table f =
     in
     f ~tgt_file ~base ~deps)
 
+let rec imported_modules ~table ~memo target =
+  match StrTbl.find_opt memo target with
+  | Some modules -> modules
+  | None ->
+     let direct =
+       [ target ^ ".cmi"; target ^ ".cmo" ]
+       |> List.concat_map (fun file ->
+         match StrTbl.find_opt table file with
+         | Some (_base, deps) -> StrSet.elements deps
+         | None -> [])
+       |> List.filter (fun dep ->
+         List.mem (Filename.extension dep) [ ".cmi"; ".cmo" ])
+       |> List.map Filename.remove_extension
+       |> List.filter (fun dep -> dep <> target)
+       |> StrSet.of_list
+     in
+     let modules =
+       let f dep acc = StrSet.union acc (imported_modules ~table ~memo dep) in
+       StrSet.fold f direct direct
+     in
+     StrTbl.add memo target modules;
+     modules
+
 let write_oxbow_rules ppf ~table =
   let modnames = setting "stdlib_modules" in
+  let memo = StrTbl.create 10 in
   let olean target = sprintf "extracted_oxcaml_%s.olean" target in
   let run_lean ~deps args =
     sprintf
@@ -167,14 +191,13 @@ let write_oxbow_rules ppf ~table =
        (run lean -DautoImplicit=false %s)))"
       (String.concat " " deps) args
   in
-  iter_module_deps table (fun ~tgt_file ~base ~deps ->
+  iter_module_deps table (fun ~tgt_file ~base ~deps:_ ->
     if Filename.extension tgt_file = ".cmo" && List.mem base modnames then begin
       let target = get_target base in
       let deps =
-        deps
-        |> List.filter (fun dep ->
-          Filename.extension dep = ".cmi" && dep <> target ^ ".cmi")
-        |> List.map (fun dep -> olean (Filename.remove_extension dep))
+        imported_modules ~table ~memo target
+        |> StrSet.elements
+        |> List.map olean
       in
       fprintf ppf
         "(rule\n  (targets %s.intf.json %s.impl.json extracted_oxcaml_%s.lean)\n  \

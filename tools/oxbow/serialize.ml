@@ -313,6 +313,21 @@ and primitive : Model.Expr.Primitive.t -> Json.t = function
   | Bytes_set { bounds_checked } ->
     bool bounds_checked |> tag "boundsChecked" |> tag "bytesSet"
   | C_call { name } -> string name |> tag "name" |> tag "cCall"
+  | Compile_time_constant { constant } ->
+    begin match constant with
+    | Big_endian -> Json.String "bigEndian"
+    | Word_size -> Json.String "wordSize"
+    | Int_size -> Json.String "intSize"
+    | Max_wosize -> Json.String "maxWosize"
+    | Ostype_unix -> Json.String "ostypeUnix"
+    | Ostype_win32 -> Json.String "ostypeWin32"
+    | Ostype_cygwin -> Json.String "ostypeCygwin"
+    | Backend_type -> Json.String "backendType"
+    | Arch_amd64 -> Json.String "archAmd64"
+    | Arch_arm64 -> Json.String "archArm64"
+    end
+    |> tag "constant"
+    |> tag "compileTimeConstant"
   | Get_idx -> Json.String "getIdx"
   | Ignore -> Json.String "ignore"
   | Is_int -> Json.String "isInt"

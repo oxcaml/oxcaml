@@ -92,6 +92,18 @@ module rec Expr : sig
       | Lazy
       | Forward
 
+    type compile_time_constant =
+      | Big_endian
+      | Word_size
+      | Int_size
+      | Max_wosize
+      | Ostype_unix
+      | Ostype_win32
+      | Ostype_cygwin
+      | Backend_type
+      | Arch_amd64
+      | Arch_arm64
+
     type t =
       | Array_get of
           { bounds_checked : bool
@@ -120,6 +132,9 @@ module rec Expr : sig
           }
       | C_call of
           { name : string
+          }
+      | Compile_time_constant of
+          { constant : compile_time_constant
           }
       | Get_idx
       | Ignore

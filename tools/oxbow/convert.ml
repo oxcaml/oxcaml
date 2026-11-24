@@ -375,6 +375,23 @@ and primitive (context : context) (args : Lambda.lambda list)
   | Pbytessets -> primitive (Bytes_set { bounds_checked = true })
   | Pbytessetu -> primitive (Bytes_set { bounds_checked = false })
   | Pccall { prim_name; _ } -> primitive (C_call { name = prim_name })
+  | Pctconst constant ->
+    primitive
+      (Compile_time_constant
+         { constant =
+             begin match constant with
+             | Big_endian -> Big_endian
+             | Word_size -> Word_size
+             | Int_size -> Int_size
+             | Max_wosize -> Max_wosize
+             | Ostype_unix -> Ostype_unix
+             | Ostype_win32 -> Ostype_win32
+             | Ostype_cygwin -> Ostype_cygwin
+             | Backend_type -> Backend_type
+             | Arch_amd64 -> Arch_amd64
+             | Arch_arm64 -> Arch_arm64
+             end
+         })
   | Pmakearray (_, Immutable, _) ->
     primitive (Make_array { mutability = Immutable })
   | Pmakearray (_, Mutable, _) ->

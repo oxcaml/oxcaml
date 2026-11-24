@@ -234,6 +234,7 @@ deriving instance Lean.FromJson, Lean.ToExpr, Repr for Immediate
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for BlockKind
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for Mutability
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for LazyBlockTag
+deriving instance Lean.FromJson, Lean.ToExpr, Repr for CompileTimeConstant
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for Primitive
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for Direction
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for CustomOperations

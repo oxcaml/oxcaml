@@ -209,6 +209,18 @@ inductive LazyBlockTag : Type where
   | lazy
   | forward
 
+inductive CompileTimeConstant : Type where
+  | bigEndian
+  | wordSize
+  | intSize
+  | maxWosize
+  | ostypeUnix
+  | ostypeWin32
+  | ostypeCygwin
+  | backendType
+  | archAmd64
+  | archArm64
+
 inductive Primitive : Type where
   | arrayGet (boundsChecked : Bool)
   | arrayLength
@@ -228,6 +240,7 @@ inductive Primitive : Type where
   | bytesLength
   | bytesSet (boundsChecked : Bool)
   | cCall (name : String)
+  | compileTimeConstant (constant : CompileTimeConstant)
   | getIdx
   | ignore
   | isInt
