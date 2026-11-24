@@ -32,6 +32,25 @@ let get_intf_from_cmti (cmti : Cmt_format.cmt_infos)
     -> raise (Error.Message "input `.cmti` must come from a full `.mli` file")
   end
 
+(* CR-soon wsturgeon: remove *)
+let without_tail_mod_cons
+    ({ kind; params; return; body; attr; loc; mode; ret_mode; yielding }
+      : Lambda.lfunction)
+    : Lambda.lfunction =
+  Lambda.lfunction' ~kind ~params ~return ~body
+    ~attr:{ attr with tmc_candidate = false } ~loc ~mode ~ret_mode
+  |> Lambda.lfunction_with_yielding yielding
+
+let disable_tail_mod_cons : Lambda.lambda -> Lambda.lambda =
+  Lambda.map (function
+    | Lfunction lfun -> Lfunction (without_tail_mod_cons lfun)
+    | Lletrec (bindings, body) ->
+      let binding (binding : Lambda.rec_binding) : Lambda.rec_binding =
+        { binding with def = without_tail_mod_cons binding.def }
+      in
+      Lletrec (List.map binding bindings, body)
+    | lambda -> lambda)
+
 let get_impl_from_cmt (intf : Typedtree.signature) (cmt : Cmt_format.cmt_infos)
     : Lambda.lambda =
   let structure : Typedtree.structure =
@@ -74,7 +93,7 @@ let get_impl_from_cmt (intf : Typedtree.signature) (cmt : Cmt_format.cmt_infos)
   let (_, rawlambda) : (Slambda.CU_data.t * Lambda.lambda) =
     Slambda.eval ~cu_static_data tlambda
   in
-  Simplif.simplify_lambda rawlambda
+  Simplif.simplify_lambda (disable_tail_mod_cons rawlambda)
     ~restrict_to_upstream_dwarf:!Clflags.restrict_to_upstream_dwarf
     ~gdwarf_may_alter_codegen:false
 
