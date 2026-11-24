@@ -116,12 +116,19 @@ extern void caml_realloc_custom_table (struct caml_custom_table *);
 extern void caml_realloc_dependent_table (struct caml_dependent_table *);
 struct caml_minor_tables* caml_alloc_minor_tables(void);
 void caml_free_minor_tables(struct caml_minor_tables*);
+<<<<<<< OxCaml
 void caml_empty_minor_heap_setup(caml_domain_state* domain, void*);
 
 /* We are about to write `count` fields on the major heap, with values
  * currently on the minor heap. We may wish to do a minor GC
  * first. Returns `true` if a minor GC was done. */
 bool caml_maybe_minor_gc_before_writes(mlsize_t count);
+||||||| Upstream OCaml
+void caml_empty_minor_heap_setup(caml_domain_state* domain, void *);
+=======
+void caml_empty_minor_heap_setup(caml_domain_state* domain, void *);
+void caml_ev_minor_allocated(uintnat bytes);
+>>>>>>> ocaml/ocaml#15068
 
 #ifdef DEBUG
 extern int caml_debug_is_minor(value val);
