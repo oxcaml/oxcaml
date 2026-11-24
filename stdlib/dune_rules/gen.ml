@@ -156,6 +156,42 @@ let iter_module_deps table f =
     in
     f ~tgt_file ~base ~deps)
 
+let write_oxbow_rules ppf ~table =
+  let modnames = setting "stdlib_modules" in
+  let olean target = sprintf "extracted_oxcaml_%s.olean" target in
+  let run_lean ~deps args =
+    sprintf
+      "(deps (sandbox preserve_file_kind) %s \
+       (glob_files ../../tools/oxbow/lean/Oxbow/*.olean))\n  \
+       (action (setenv LEAN_PATH ../../tools/oxbow/lean:. \
+       (run lean -DautoImplicit=false %s)))"
+      (String.concat " " deps) args
+  in
+  iter_module_deps table (fun ~tgt_file ~base ~deps ->
+    if Filename.extension tgt_file = ".cmo" && List.mem base modnames then begin
+      let target = get_target base in
+      let deps =
+        deps
+        |> List.filter (fun dep ->
+          Filename.extension dep = ".cmi" && dep <> target ^ ".cmi")
+        |> List.map (fun dep -> olean (Filename.remove_extension dep))
+      in
+      fprintf ppf
+        "(rule\n  (targets %s.intf.json %s.impl.json extracted_oxcaml_%s.lean)\n  \
+         (deps (glob_files *.cmi))\n  \
+         (action (run %%{exe:../../tools/oxbow/oxbow.exe} \
+         %%{dep:%s.cmti} %%{dep:%s.cmt})))\n\n"
+        target target target target target;
+      fprintf ppf "(rule\n  (targets %s)\n  %s)\n\n"
+        (olean target)
+        (run_lean
+           ~deps:(sprintf "%s.intf.json %s.impl.json" target target :: deps)
+           (sprintf "-o %%{targets} %%{dep:extracted_oxcaml_%s.lean}" target));
+      fprintf ppf "(rule\n  (alias stdlib)\n  %s)\n\n"
+        (run_lean ~deps:(olean target :: deps)
+           (sprintf "%%{dep:../%s.lean}" (String.capitalize_ascii base)))
+    end)
+
 (* Generate rules to build the stdlib (only used in bootstrap build) *)
 let write_stdlib_dune ppf =
   let table = module_deps_table Sys.argv.(3) in
@@ -198,7 +234,8 @@ let write_stdlib_dune ppf =
        (glob_files caml/*.{h,tbl})
        Makefile.config runtime-launch-info ld.conf
        stdlib/META dynlink/dynlink.cmxa))
-  |}
+  |};
+  write_oxbow_rules ppf ~table
 
 let write_stdlib_jsir_sources_dune ppf =
   setting "stdlib_modules" @ ["std_exit"] |> List.iter (fun m ->
