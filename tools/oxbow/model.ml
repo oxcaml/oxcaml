@@ -311,18 +311,15 @@ module rec Expr : sig
     | Predef_exception of
         { name : string
         }
-    | Primitive of
-        { primitive : Primitive.t
-        ; args : t list
-        }
-    | Scalar_operation of
-        { operation : Scalar_operation.t
-        }
+    | Primitive of Primitive.t
+    | Scalar_operation of Scalar_operation.t
+    (* CR-soon wsturgeon: encode using a common mechanism with `Try_width` *)
     | Static_catch of
         { body : t
         ; n_params : int
         ; handler : t
         }
+    (* CR-soon wsturgeon: encode using a common mechanism with `Try_width` *)
     | Static_raise of
         { label : int
         ; args : t list
@@ -345,9 +342,7 @@ module rec Expr : sig
         { body : t
         ; handler : t
         }
-    | Value of
-        { value : Value.t
-        }
+    | Value of Value.t
     | Var of
         { de_bruijn : int
         }

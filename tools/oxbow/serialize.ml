@@ -69,9 +69,8 @@ let rec impl : Model.Expr.t -> Json.t = function
     Json.int de_bruijn |> tag "deBruijn" |> tag "mutableVar"
   | Predef_exception { name } ->
     string name |> tag "name" |> tag "predefException"
-  | Primitive { primitive = p; args } ->
-    Json.Object [ "primitive", primitive p; "args", array impl args ]
-    |> tag "primitive"
+  | Primitive p ->
+    primitive p |> tag "primitive"
   | Static_catch { body; n_params; handler } ->
     Json.Object
       [ "body", impl body
@@ -82,7 +81,7 @@ let rec impl : Model.Expr.t -> Json.t = function
   | Static_raise { label; args } ->
     Json.Object [ "label", Json.int label; "args", array impl args ]
     |> tag "staticRaise"
-  | Scalar_operation { operation } ->
+  | Scalar_operation operation ->
     scalar_operation operation |> tag "operation" |> tag "scalarOperation"
   | String_switch { scrutinee; cases; default } ->
     Json.Object
@@ -105,7 +104,7 @@ let rec impl : Model.Expr.t -> Json.t = function
     global_module_name name
     |> tag "name"
     |> tag "compilationUnit"
-  | Value { value = v } ->
+  | Value v ->
     value v |> tag "value" |> tag "val"
   | Try_with { body; handler } ->
     Json.Object [ "body", impl body; "handler", impl handler ]

@@ -130,7 +130,7 @@ let rec lambda (context : context)
     Assign
       { de_bruijn = de_bruijn context id; value = lambda context value }
   | Lconst (c : Lambda.structured_constant) ->
-    Value { value = structured_constant c }
+    Value (structured_constant c)
   | Levent (body, _) | Lexclave body ->
     lambda context body
   | Lfor { for_id; for_from; for_to; for_dir; for_body; _ } ->
@@ -310,7 +310,11 @@ and constant : Typedtree.constant -> Model.Value.t =
 and primitive (context : context) (args : Lambda.lambda list)
     : Lambda.primitive -> Model.Expr.t =
   let primitive (primitive : Model.Expr.Primitive.t) : Model.Expr.t =
-    Primitive { primitive; args = List.map (lambda context) args }
+    let fold (arg : Lambda.lambda) (func : Model.Expr.t) : Model.Expr.t =
+      Apply { func; arg = lambda context arg }
+    in
+    Model.Expr.Primitive primitive
+    |> List.fold_right fold args
   in
   begin function
   | Pfield (index, _, Reads_agree) ->
@@ -408,10 +412,8 @@ and primitive (context : context) (args : Lambda.lambda list)
     end
   | Pphys_equal Eq -> primitive Physical_equality
   | Pphys_equal Noteq ->
-    Primitive
-      { primitive = Not
-      ; args = [ primitive Physical_equality ]
-      }
+    primitive Physical_equality
+    |> fun arg -> Model.Expr.Apply { func = Primitive Not; arg }
   | Praise (Raise_regular | Raise_reraise | Raise_notrace) -> primitive Raise
   | Psequand ->
     begin match args with
@@ -453,14 +455,12 @@ and scalar_operation (context : context) (args : Lambda.lambda list)
     | [lhs; rhs] ->
       let width, operation = binary_operation operation in
       Scalar_operation
-        { operation =
-            Binary
-              { width
-              ; operation
-              ; lhs = lambda context lhs
-              ; rhs = lambda context rhs
-              }
-        }
+        (Binary
+           { width
+           ; operation
+           ; lhs = lambda context lhs
+           ; rhs = lambda context rhs
+           })
     | [] | [_] | _ :: _ :: _ :: _ ->
       raise
         (Error.Message
@@ -470,13 +470,11 @@ and scalar_operation (context : context) (args : Lambda.lambda list)
     begin match args with
     | [arg] ->
       Scalar_operation
-        { operation =
-            Unary
-              { width = integral_width integral
-              ; operation = unary_int_op operation
-              ; arg = lambda context arg
-              }
-        }
+        (Unary
+           { width = integral_width integral
+           ; operation = unary_int_op operation
+           ; arg = lambda context arg
+           })
     | [] | _ :: _ :: _ ->
       raise
         (Error.Message "Unary scalar operation requires exactly one argument")
@@ -485,13 +483,11 @@ and scalar_operation (context : context) (args : Lambda.lambda list)
     begin match args with
     | [arg] ->
       Scalar_operation
-        { operation =
-            Cast
-              { source = scalar_integral_width src
-              ; destination = scalar_integral_width dst
-              ; arg = lambda context arg
-              }
-        }
+        (Cast
+           { source = scalar_integral_width src
+           ; destination = scalar_integral_width dst
+           ; arg = lambda context arg
+           })
     | [] | _ :: _ :: _ ->
       raise
         (Error.Message "Unary scalar operation requires exactly one argument")
