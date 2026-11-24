@@ -1,9 +1,24 @@
 namespace Oxbow.Model
 
 inductive PredefinedType : Type where
+  | array
+  | atomicLoc
   | bool
+  | bytes
+  | char
+  | exn
+  | extensionConstructor
+  | float
   | int
+  | int32
+  | int64
+  | lazyT
+  | list
+  | nativeint
   | option
+  | orNull
+  | string
+  | unit
 
 inductive ModuleStatics : Type where
   /--
@@ -24,6 +39,7 @@ mutual
     present : List ModuleItemPresentAtRuntime
 
   inductive ModuleItemPresentAtRuntime : Type u where
+    | typeExtension
     | mod (moduleType : ModuleType)
     | val (valType : ValType)
 
@@ -42,6 +58,7 @@ mutual
     | constr (constructor : TypeConstr) (args : List ValType)
     | firstClassModule (signature : ModuleType)
     | poly (body : ValType)
+    | product (components : List ValType)
     | var (deBruijn : Nat)
 
   inductive TypeConstr : Type u where
@@ -69,6 +86,7 @@ mutual
   def ModuleItemPresentAtRuntime.parameterize
       : ModuleItemPresentAtRuntime AbstractTypeConstructor ->
       ModuleItemPresentAtRuntime Parametric
+    | .typeExtension => .typeExtension
     | .mod moduleType => .mod moduleType.parameterize
     | .val valType => .val valType.parameterize
 
@@ -91,6 +109,7 @@ mutual
     | .constr c args => .constr c.parameterize (args.map (·.parameterize))
     | .firstClassModule signature => .firstClassModule signature.parameterize
     | .poly body => .poly body.parameterize
+    | .product components => .product (components.map (·.parameterize))
     | .var deBruijn => .var deBruijn
 
   @[simp]
@@ -102,15 +121,61 @@ end
 
 inductive IntegralWidth : Type where
   | int
+  | int8
+  | int16
   | int32
   | int64
   | nativeint
+  | untaggedInt
+  | untaggedInt8
+  | untaggedInt16
+  | unboxedInt32
+  | unboxedInt64
+  | unboxedNativeint
+
+inductive UnaryScalarOperation : Type where
+  | byteSwap
+  | negate
+  | bitwiseNot
+  | predecessor
+  | successor
+
+inductive Signedness : Type where
+  | signed
+  | unsigned
 
 inductive IntegralBinaryScalarOperation : Type where
-  | modulo
+  | add
+  | bitwiseAnd
+  | divide (isSafe : Bool) (signedness : Signedness)
+  | modulo (isSafe : Bool) (signedness : Signedness)
+  | multiply
+  | bitwiseOr
+  | subtract
+  | bitwiseXor
+
+inductive ShiftOperation : Type where
+  | arithmeticShiftRight
+  | logicalShiftLeft
+  | logicalShiftRight
+
+inductive IntegerComparison : Type where
+  | equal
+  | notEqual
+  | lessThan
+  | greaterThan
+  | lessEqual
+  | greaterEqual
+  | unsignedLessThan
+  | unsignedGreaterThan
+  | unsignedLessEqual
+  | unsignedGreaterEqual
 
 inductive BinaryScalarOperation : Type where
   | integral (integral : IntegralBinaryScalarOperation)
+  | shift (shift : ShiftOperation)
+  | integerComparison (integerComparison : IntegerComparison)
+  | threeWayCompare (signedness : Signedness)
 
 structure Immediate : Type where
   bitsAboveLsb : BitVec 63
@@ -119,32 +184,93 @@ inductive BlockKind : Type where
   | values
   | bytes
   | closure
+  | custom
   | notYetSupported
 
 @[simp]
 def BlockKind.ofTag (tag : UInt8) : BlockKind :=
   if tag < 244 then .values else
+  if tag = 255 then .custom else
   if tag > 250 then .bytes else
   if tag = 247 then .closure else
   .notYetSupported
-
-inductive Primitive : Type where
-  | physicalEquality
 
 inductive Mutability : Type where
   | immutable
   | mutable
 
+inductive LazyBlockTag : Type where
+  | lazy
+  | forward
+
+inductive Primitive : Type where
+  | arrayGet (boundsChecked : Bool)
+  | arrayLength
+  | arraySet (boundsChecked : Bool)
+  | atomicAddField
+  | atomicCompareExchangeField
+  | atomicCompareSetField
+  | atomicExchangeField
+  | atomicFetchAddField
+  | atomicLandField
+  | atomicLoadField
+  | atomicLorField
+  | atomicLxorField
+  | atomicSetField
+  | atomicSubField
+  | bytesGet (boundsChecked : Bool)
+  | bytesLength
+  | bytesSet (boundsChecked : Bool)
+  | cCall (name : String)
+  | getIdx
+  | ignore
+  | isInt
+  | isOut
+  | makeArray (mutability : Mutability)
+  | makeLazyBlock (tag : LazyBlockTag)
+  | mutableField (index : Nat)
+  | not
+  | physicalEquality
+  | raise
+  | sequentialAnd
+  | sequentialOr
+  | setField (index : Nat)
+  | setFieldComputed
+  | setIdx
+  | stringGet (boundsChecked : Bool)
+  | stringLength
+
+inductive CustomOperations : Type where
+  | boxedInt32
+  | boxedInt64
+  | boxedNativeint
+
+inductive Direction : Type where
+  | upto
+  | downto
+
 mutual
   inductive Expr : Type where
     | apply (func : Expr) (arg : Expr)
+    | assign (deBruijn : Nat) (value : Expr)
     | block (tag : UInt8) (mutability : Mutability) (fields : List Expr)
     | compilationUnit (fullyQualifiedName : String)
     | field (indexInto : Expr) (index : Nat)
+    | forLoop (start : Expr) (stop : Expr) (direction : Direction) (body : Expr)
     | function (body : Expr)
     | letBinding (bound : Expr) (body : Expr)
+    | letRec (bindings : List Expr) (body : Expr)
+    | mutableLet (bound : Expr) (body : Expr)
+    | mutableVar (deBruijn : Nat)
+    | predefException (name : String)
     | primitive (primitive : Primitive) (args : List Expr)
     | scalarOperation (operation : ScalarOperation)
+    | staticCatch (body : Expr) (nParams : Nat) (handler : Expr)
+    | staticRaise (label : Nat) (args : List Expr)
+    | stringSwitch
+        (scrutinee : Expr)
+        (cases : List StringSwitchCase)
+        (default : Option Expr)
     | switch
         (scrutinee : Expr)
         (nImmediates : Nat)
@@ -152,8 +278,10 @@ mutual
         (immediates : List ImmediateSwitchCase)
         (blocks : List BlockSwitchCase)
         (failAction : Option Expr)
+    | tryWith (body : Expr) (handler : Expr)
     | val (value : Value)
     | var (deBruijn : Nat)
+    | whileLoop (condition : Expr) (body : Expr)
 
   inductive Value : Type where
     | immediate (imm : Immediate)
@@ -170,8 +298,15 @@ mutual
     | values (fields : List Value) : BlockContents .values
     | bytes (data : List UInt8) : BlockContents .bytes
     | closure (body : Expr) : BlockContents .closure
+    | custom (operations : CustomOperations) (payload : BitVec 64)
+        : BlockContents .custom
 
   inductive ScalarOperation : Type where
+    | cast (source : IntegralWidth) (destination : IntegralWidth) (arg : Expr)
+    | unary
+        (width : IntegralWidth)
+        (operation : UnaryScalarOperation)
+        (arg : Expr)
     | binary
         (width : IntegralWidth)
         (operation : BinaryScalarOperation)
@@ -184,6 +319,10 @@ mutual
 
   structure BlockSwitchCase : Type where
     tag : UInt8
+    body : Expr
+
+  structure StringSwitchCase : Type where
+    bytes : List UInt8
     body : Expr
 end
 
@@ -198,23 +337,64 @@ def Expr.substitute (replacement : Value) (deBruijn : Nat := 0) : Expr → Expr
     .apply
       (func.substitute replacement deBruijn)
       (arg.substitute replacement deBruijn)
+  | .assign index value =>
+    .assign
+      (if index < deBruijn then index else index - 1)
+      (value.substitute replacement deBruijn)
   | .block tag mutability fields =>
     .block tag mutability (fields.map (·.substitute replacement deBruijn))
   | .compilationUnit fullyQualifiedName => .compilationUnit fullyQualifiedName
   | .field indexInto index =>
     .field (indexInto.substitute replacement deBruijn) index
+  | .forLoop start stop direction body =>
+    .forLoop
+      (start.substitute replacement deBruijn)
+      (stop.substitute replacement deBruijn)
+      direction
+      (body.substitute replacement deBruijn.succ)
   | .function body => .function (body.substitute replacement deBruijn.succ)
   | .letBinding bound body =>
     .letBinding
       (bound.substitute replacement deBruijn)
       (body.substitute replacement deBruijn.succ)
+  | .letRec bindings body =>
+    .letRec
+      (bindings.map (·.substitute replacement (deBruijn + bindings.length)))
+      (body.substitute replacement (deBruijn + bindings.length))
+  | .mutableLet bound body =>
+    .mutableLet
+      (bound.substitute replacement deBruijn)
+      (body.substitute replacement deBruijn.succ)
+  | .mutableVar index =>
+    .mutableVar (if index < deBruijn then index else index - 1)
+  | .predefException name => .predefException name
   | .primitive operation args =>
     .primitive operation (args.map (·.substitute replacement deBruijn))
+  | .scalarOperation (.cast source destination arg) =>
+    .scalarOperation
+      (.cast source destination (arg.substitute replacement deBruijn))
+  | .scalarOperation (.unary width operation arg) =>
+    .scalarOperation
+      (.unary width operation (arg.substitute replacement deBruijn))
   | .scalarOperation (.binary width operation lhs rhs) =>
     .scalarOperation
       (.binary width operation
         (lhs.substitute replacement deBruijn)
         (rhs.substitute replacement deBruijn))
+  | .staticCatch body nParams handler =>
+    .staticCatch
+      (body.substitute replacement deBruijn)
+      nParams
+      (handler.substitute replacement (deBruijn + nParams))
+  | .staticRaise label args =>
+    .staticRaise label (args.map (·.substitute replacement deBruijn))
+  | .stringSwitch scrutinee cases default =>
+    .stringSwitch
+      (scrutinee.substitute replacement deBruijn)
+      (cases.attach.map fun ⟨{ bytes, body }, _⟩ =>
+        { bytes, body := body.substitute replacement deBruijn })
+      (default.attach.map fun ⟨default, _⟩ =>
+        default.substitute replacement deBruijn)
   | .switch scrutinee nImmediates nBlocks immediates blocks failAction =>
     .switch
       (scrutinee.substitute replacement deBruijn)
@@ -226,11 +406,19 @@ def Expr.substitute (replacement : Value) (deBruijn : Nat := 0) : Expr → Expr
         { tag, body := body.substitute replacement deBruijn })
       (failAction.attach.map fun ⟨failAction, _⟩ =>
         failAction.substitute replacement deBruijn)
+  | .tryWith body handler =>
+    .tryWith
+      (body.substitute replacement deBruijn)
+      (handler.substitute replacement deBruijn.succ)
   | .val value => .val value
   | .var index =>
     if index < deBruijn then .var index else
     if index = deBruijn then .val replacement else
     .var (index - 1)
+  | .whileLoop condition body =>
+    .whileLoop
+      (condition.substitute replacement deBruijn)
+      (body.substitute replacement deBruijn)
 termination_by expr => expr
 decreasing_by
   all_goals first
@@ -248,6 +436,8 @@ def Expr.substituteCompilationUnits!
     .apply
       (func.substituteCompilationUnits! dependencies)
       (arg.substituteCompilationUnits! dependencies)
+  | .assign index value =>
+    .assign index (value.substituteCompilationUnits! dependencies)
   | .block tag mutability fields =>
     .block tag mutability
       (fields.map (Expr.substituteCompilationUnits! dependencies))
@@ -258,20 +448,57 @@ def Expr.substituteCompilationUnits!
       panic! s!"no dependency compilation unit named \"{fullyQualifiedName}\""
   | .field indexInto index =>
     .field (indexInto.substituteCompilationUnits! dependencies) index
+  | .forLoop start stop direction body =>
+    .forLoop
+      (start.substituteCompilationUnits! dependencies)
+      (stop.substituteCompilationUnits! dependencies)
+      direction
+      (body.substituteCompilationUnits! dependencies)
   | .function body =>
     .function (body.substituteCompilationUnits! dependencies)
   | .letBinding bound body =>
     .letBinding
       (bound.substituteCompilationUnits! dependencies)
       (body.substituteCompilationUnits! dependencies)
+  | .letRec bindings body =>
+    .letRec
+      (bindings.map (Expr.substituteCompilationUnits! dependencies))
+      (body.substituteCompilationUnits! dependencies)
+  | .mutableLet bound body =>
+    .mutableLet
+      (bound.substituteCompilationUnits! dependencies)
+      (body.substituteCompilationUnits! dependencies)
+  | .mutableVar index => .mutableVar index
+  | .predefException name => .predefException name
   | .primitive operation args =>
     .primitive operation
       (args.map (Expr.substituteCompilationUnits! dependencies))
+  | .scalarOperation (.cast source destination arg) =>
+    .scalarOperation
+      (.cast source destination (arg.substituteCompilationUnits! dependencies))
+  | .scalarOperation (.unary width operation arg) =>
+    .scalarOperation
+      (.unary width operation (arg.substituteCompilationUnits! dependencies))
   | .scalarOperation (.binary width operation lhs rhs) =>
     .scalarOperation
       (.binary width operation
         (lhs.substituteCompilationUnits! dependencies)
         (rhs.substituteCompilationUnits! dependencies))
+  | .staticCatch body nParams handler =>
+    .staticCatch
+      (body.substituteCompilationUnits! dependencies)
+      nParams
+      (handler.substituteCompilationUnits! dependencies)
+  | .staticRaise label args =>
+    .staticRaise label
+      (args.map (Expr.substituteCompilationUnits! dependencies))
+  | .stringSwitch scrutinee cases default =>
+    .stringSwitch
+      (scrutinee.substituteCompilationUnits! dependencies)
+      (cases.attach.map fun ⟨{ bytes, body }, _⟩ =>
+        { bytes, body := body.substituteCompilationUnits! dependencies })
+      (default.attach.map fun ⟨default, _⟩ =>
+        default.substituteCompilationUnits! dependencies)
   | .switch scrutinee nImmediates nBlocks immediates blocks failAction =>
     .switch
       (scrutinee.substituteCompilationUnits! dependencies)
@@ -283,8 +510,16 @@ def Expr.substituteCompilationUnits!
         { tag, body := body.substituteCompilationUnits! dependencies })
       (failAction.attach.map fun ⟨failAction, _⟩ =>
         failAction.substituteCompilationUnits! dependencies)
+  | .tryWith body handler =>
+    .tryWith
+      (body.substituteCompilationUnits! dependencies)
+      (handler.substituteCompilationUnits! dependencies)
   | .val value => .val value
   | .var index => .var index
+  | .whileLoop condition body =>
+    .whileLoop
+      (condition.substituteCompilationUnits! dependencies)
+      (body.substituteCompilationUnits! dependencies)
 termination_by expr => expr
 decreasing_by
   all_goals first
@@ -296,11 +531,14 @@ decreasing_by
 
 attribute [pp_nodot]
   -- ValType
-  ValType.arrow ValType.constr ValType.firstClassModule ValType.poly ValType.var
+  ValType.arrow ValType.constr ValType.firstClassModule ValType.poly
+  ValType.product ValType.var
   -- Expr
-  Expr.apply Expr.block Expr.compilationUnit Expr.field Expr.function
-  Expr.letBinding Expr.primitive Expr.scalarOperation Expr.switch
-  Expr.val Expr.var
+  Expr.apply Expr.assign Expr.block Expr.compilationUnit Expr.field
+  Expr.forLoop Expr.function Expr.letBinding Expr.letRec Expr.mutableLet
+  Expr.mutableVar Expr.predefException Expr.primitive Expr.scalarOperation
+  Expr.staticCatch Expr.staticRaise Expr.stringSwitch Expr.switch Expr.tryWith
+  Expr.val Expr.var Expr.whileLoop
   -- Please keep this up to date when adding new constructors!
 
 end Oxbow.Model

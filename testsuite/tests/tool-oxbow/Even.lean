@@ -35,7 +35,11 @@ abbrev expectedImplementation : Expr :=
   .letBinding get
     (.letBinding create (.block 0 .immutable [.var 0, .var 1]))
 
-abbrev expectedDependencies : List (String × ModuleType Parametric) := []
+abbrev expectedDependencies : List (String × ModuleType Parametric) :=
+  [ ( "CamlinternalFormatBasics"
+    , Oxbow.Extracted.CamlinternalFormatBasics.interface )
+  , ( "Stdlib"
+    , Oxbow.Extracted.Stdlib.interface ) ]
 
 example : Oxbow.Extracted.Even.dependencies = expectedDependencies := by rfl
 example : Oxbow.Extracted.Even.interface = expectedInterface := by rfl
@@ -169,12 +173,25 @@ example
     dependencies₂ dependenciesInhabitTheirSignatures implementation₁
     implementation₂ v₁ reduction₁ v₂ reduction₂
   subst context implementation₁ implementation₂
+  obtain ⟨⟩ :=
+    S.deterministic reduction₁
+      (implementationReducesToValue signaturesRefineDependencies
+        (dependenciesInhabitTheirSignatures.forAllPairs fun {a b c} related => by
+          obtain ⟨_, _⟩ := a; obtain ⟨_, _⟩ := b; obtain ⟨_, _⟩ := c
+          obtain ⟨namesAgree, -, related⟩ := related
+          exact ⟨namesAgree, PER.transitive _ related (PER.symmetric _ related)⟩))
+  obtain ⟨⟩ :=
+    S.deterministic reduction₂
+      (implementationReducesToValue signaturesRefineDependencies
+        (dependenciesInhabitTheirSignatures.flip.forAllPairs
+          fun {a c b} related => by
+            obtain ⟨_, _⟩ := a; obtain ⟨_, _⟩ := b; obtain ⟨_, _⟩ := c
+            obtain ⟨namesAgree₀₁, namesAgree₁₂, related⟩ := related
+            exact
+              ⟨namesAgree₀₁.trans namesAgree₁₂,
+                PER.transitive _ (PER.symmetric _ related) related⟩))
   obtain ⟨⟩ := signaturesRefineDependencies
   obtain ⟨⟩ := dependenciesInhabitTheirSignatures
-  obtain ⟨⟩ :=
-    S.deterministic reduction₁ (implementationReducesToValue .nil .nil)
-  obtain ⟨⟩ :=
-    S.deterministic reduction₂ (implementationReducesToValue .nil .nil)
   simp
   constructor
   constructor

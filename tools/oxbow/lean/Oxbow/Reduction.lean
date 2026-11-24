@@ -98,7 +98,7 @@ class StepRelation (Step : Expr → Expr → Prop) where
     (nonzero : rhs ≠ 0)
     : Step
         (.scalarOperation
-          (.binary .int (.integral .modulo)
+          (.binary .int (.integral (.modulo true .signed))
             (.val (.immediate { bitsAboveLsb := lhs }))
             (.val (.immediate { bitsAboveLsb := rhs }))))
         (.val (.immediate { bitsAboveLsb := lhs.srem rhs }))
@@ -185,7 +185,7 @@ inductive Step' : Expr → Expr → Prop where
       (nonzero : rhs ≠ 0)
       : Step'
           (.scalarOperation
-            (.binary .int (.integral .modulo)
+            (.binary .int (.integral (.modulo true .signed))
               (.val (.immediate { bitsAboveLsb := lhs }))
               (.val (.immediate { bitsAboveLsb := rhs }))))
           (.val (.immediate { bitsAboveLsb := lhs.srem rhs }))

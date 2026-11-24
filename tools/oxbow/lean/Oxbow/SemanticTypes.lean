@@ -35,6 +35,28 @@ inductive _root_.List.forAllTriples {A : Type a} {B : Type b} {C : Type c}
           (bHead :: bTail)
           (cHead :: cTail)
 
+theorem _root_.List.forAllTriples.forAllPairs
+    {A : Type a} {B : Type b} {C : Type c}
+    {condition : A → B → C → Prop} {condition' : A → B → Prop}
+    (project : ∀ {a b c}, condition a b c → condition' a b)
+    {as : List A} {bs : List B} {cs : List C}
+    (triples : as.forAllTriples condition bs cs)
+    : as.forAllPairs condition' bs := by
+  induction triples with
+  | nil => exact .nil
+  | cons headsHold _ tailsHold => exact .cons (project headsHold) tailsHold
+
+theorem _root_.List.forAllTriples.flip
+    {A : Type a} {B : Type b} {C : Type c}
+    {condition : A → B → C → Prop}
+    {as : List A} {bs : List B} {cs : List C}
+    (triples : as.forAllTriples condition bs cs)
+    : as.forAllTriples (fun a c b => condition a b c) cs bs := by
+  induction triples with
+  | nil => exact .nil
+  | cons headsHold _ tailsHold =>
+    exact .cons (condition := fun a c b => condition a b c) headsHold tailsHold
+
 structure PER (α : Type u) where
   eq : α → α → Prop
   symmetric {a b} : eq a b → eq b a
@@ -359,12 +381,13 @@ def _root_.Oxbow.Model.ModuleType.validWrtExtraction
   userSuppliedRefinedSignature.parameterize = extractedParametricSignature
 
 @[simp]
-def _root_.Oxbow.Model.PredefinedType.structuralRelation
+def _root_.Oxbow.Model.PredefinedType.structuralRelation!
     : PredefinedType → (arity : Nat) × SemanticTypeConstructor arity
   | .int => ⟨0, PER.immediate⟩
   | .bool => ⟨0, PER.boolean⟩
   /- CR-soon wsturgeon: `PER.option` needs a layout as well. -/
   | .option => ⟨1, PER.option⟩
+  | _ => panic! "predefined type not yet implemented"
 
 structure SemanticModuleInContext : Type 0 where
   absent : List ((arity : Nat) × SemanticTypeConstructor arity)
@@ -418,6 +441,7 @@ mutual
   def _root_.Oxbow.Model.ModuleItemPresentAtRuntime.semanticModuleInContext!
       : ModuleItemPresentAtRuntime SemanticTypeConstructor →
         Option SemanticModuleInContext
+    | .typeExtension => .none
     | .mod m => .some m.semanticModuleInContext!
     | .val _ => .none
 end
@@ -485,6 +509,7 @@ mutual
       (context : List SemanticModuleInContext)
       (dependencies : List (String × SemanticModuleInContext))
       : ModuleItemPresentAtRuntime SemanticTypeConstructor → PER Value
+    | .typeExtension => panic! "type extensions not yet implemented"
     | .mod m => @m.structuralRelationInScope! Step S context dependencies
     | .val v => @v.structuralRelationInScope! Step S context dependencies
 
@@ -505,11 +530,12 @@ mutual
         match c with
         | .field within index =>
           within.resolve! context dependencies |>.getTypeConstructor! index
-        | .predef p => p.structuralRelation
+        | .predef p => p.structuralRelation!
       args.map (@ValType.structuralRelationInScope! Step S context dependencies)
       |> ctor.instantiatedWithArguments!
     | .firstClassModule _ => panic! "first-class modules not yet implemented"
     | .poly _ => panic! "polymorphic types not yet implemented"
+    | .product _ => panic! "products not yet implemented"
     | .var _ => panic! "type references not yet implemented"
 end
 
