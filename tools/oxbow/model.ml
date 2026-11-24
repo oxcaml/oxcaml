@@ -11,9 +11,17 @@ type module_statics =
       }
 
 type module_type =
-  { absent : type_decl list
-  ; present : module_item_present_at_runtime list
-  }
+  | Signature of
+      { absent : type_decl list
+      ; present : module_item_present_at_runtime list
+      }
+  | Functor of
+      { parameter : module_type
+      ; result : module_type
+      }
+  | Generative_functor of
+      { result : module_type
+      }
 
 and type_decl =
   { arity : int

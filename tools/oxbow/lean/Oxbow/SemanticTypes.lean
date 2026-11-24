@@ -424,10 +424,13 @@ mutual
   def _root_.Oxbow.Model.ModuleType.semanticModuleInContext!
       (moduleType : ModuleType SemanticTypeConstructor)
       : SemanticModuleInContext :=
-    let { absent, present } := moduleType
-    { absent := absent.map TypeDecl.semanticModuleInContext!,
-      present :=
-        present.map ModuleItemPresentAtRuntime.semanticModuleInContext! }
+    match moduleType with
+    | .signature absent present =>
+      { absent := absent.map TypeDecl.semanticModuleInContext!,
+        present :=
+          present.map ModuleItemPresentAtRuntime.semanticModuleInContext! }
+    | .functor _ _ => panic! "functors not yet implemented"
+    | .generativeFunctor _ => panic! "functors not yet implemented"
 
   @[simp]
   def _root_.Oxbow.Model.TypeDecl.semanticModuleInContext!
@@ -490,18 +493,21 @@ mutual
       (dependencies : List (String × SemanticModuleInContext))
       (userSuppliedRefinedSignature : ModuleType SemanticTypeConstructor)
       : PER Value :=
-    let { present, .. } := userSuppliedRefinedSignature
-    let semanticModuleInContext :=
-      userSuppliedRefinedSignature.semanticModuleInContext!
-    let relationOnValuesInTheBlock :=
-      present.foldr
-        (fun item tail =>
-          let head :=
-            @item.structuralRelationInScope! Step S
-              (semanticModuleInContext :: context) dependencies
-          PER.cons head tail)
-        PER.emptyList
-    PER.moduleRuntimeBlock relationOnValuesInTheBlock
+    match userSuppliedRefinedSignature with
+    | .signature _ present =>
+      let semanticModuleInContext :=
+        userSuppliedRefinedSignature.semanticModuleInContext!
+      let relationOnValuesInTheBlock :=
+        present.foldr
+          (fun item tail =>
+            let head :=
+              @item.structuralRelationInScope! Step S
+                (semanticModuleInContext :: context) dependencies
+            PER.cons head tail)
+          PER.emptyList
+      PER.moduleRuntimeBlock relationOnValuesInTheBlock
+    | .functor _ _ => panic! "functors not yet implemented"
+    | .generativeFunctor _ => panic! "functors not yet implemented"
 
   @[simp]
   def _root_.Oxbow.Model.ModuleItemPresentAtRuntime.structuralRelationInScope!

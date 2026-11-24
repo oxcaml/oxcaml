@@ -34,9 +34,12 @@ mutual
   universe u
   variable (AbstractTypeConstructor : (arity : Nat) → Type u)
 
-  structure ModuleType : Type u where
-    absent : List TypeDecl
-    present : List ModuleItemPresentAtRuntime
+  inductive ModuleType : Type u where
+    | signature
+        (absent : List TypeDecl)
+        (present : List ModuleItemPresentAtRuntime)
+    | functor (parameter : ModuleType) (result : ModuleType)
+    | generativeFunctor (result : ModuleType)
 
   inductive ModuleItemPresentAtRuntime : Type u where
     | typeExtension
@@ -77,10 +80,13 @@ mutual
   @[simp]
   def ModuleType.parameterize
       : ModuleType AbstractTypeConstructor -> ModuleType Parametric
-    | { absent, present } =>
-      { absent := absent.map (·.parameterize)
-      , present := present.map (·.parameterize)
-      }
+    | .signature absent present =>
+      .signature
+        (absent.map (·.parameterize))
+        (present.map (·.parameterize))
+    | .functor parameter result =>
+      .functor parameter.parameterize result.parameterize
+    | .generativeFunctor result => .generativeFunctor result.parameterize
 
   @[simp]
   def ModuleItemPresentAtRuntime.parameterize

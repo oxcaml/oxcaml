@@ -528,7 +528,7 @@ module Signature_parts = struct
       raise
         (Error.Message
            (Format.asprintf
-              "Module type not yet implemented: %a"
+              "Module type to signature parts not yet implemented: %a"
               Printtyp.modtype other))
 
   let find_module (matches : Ident.t -> bool) (parts : t)
@@ -722,6 +722,21 @@ and module_type
     ~(module_variables : Signature_parts.t list)
     : Types.module_type -> Model.module_type = function
   | Mty_signature items -> signature ~env ~module_variables items
+  | Mty_functor (Named (Some id, parameter, _), result, _, _) ->
+    let parameter = Mtype.scrape env parameter in
+    let scope : Signature_parts.t =
+      { absent = []; present = [ Module (id, parameter) ] }
+    in
+    Functor
+      { parameter = module_type ~env ~module_variables parameter
+      ; result =
+          module_type
+            ~env:(Env.add_module id Mp_present parameter env)
+            ~module_variables:(scope :: module_variables)
+            result
+      }
+  | Mty_functor (Unit, result, _, _) ->
+    Generative_functor { result = module_type ~env ~module_variables result }
   | Mty_ident path ->
     let m = Env.find_modtype path env in
     begin match m.mtd_type with
@@ -748,15 +763,16 @@ and signature
   let env = Env.add_signature items env in
   let parts = Signature_parts.of_items items in
   let module_variables = parts :: module_variables in
-  { absent =
-      List.map
-        (fun (id, td) -> type_decl ~env ~module_variables id td)
-        parts.absent
-  ; present =
-      List.map
-        (module_item_present_at_runtime ~env ~module_variables)
-        parts.present
-  }
+  Signature
+    { absent =
+        List.map
+          (fun (id, td) -> type_decl ~env ~module_variables id td)
+          parts.absent
+    ; present =
+        List.map
+          (module_item_present_at_runtime ~env ~module_variables)
+          parts.present
+    }
 
 and module_item_present_at_runtime
     ~(env : Env.t)

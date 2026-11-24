@@ -9,7 +9,7 @@ abbrev expectedInterface : ModuleType Parametric :=
   let t : ValType _ := .constr (.field even 0) []
   let t_option : ValType _ := .constr (.predef .option) [t]
 
-  { absent := [], present := [.val t_option] }
+  .signature (absent := []) (present := [.val t_option])
 
 abbrev expectedImplementation : Expr :=
   let even : Expr := .compilationUnit "Even"
@@ -26,14 +26,14 @@ example : Oxbow.Extracted.Downstream.interface = expectedInterface := by rfl
 example : Oxbow.Extracted.Downstream.implementation = expectedImplementation := by rfl
 
 abbrev refinedInterface : ModuleType SemanticTypeConstructor :=
-  { absent := [],
-    present := [
+  .signature
+    (absent := [])
+    (present := [
       .val
         (.constr
           (.predef .option)
           [.constr (.field (.compilationUnit "Even") 0) []]),
-    ],
-  }
+    ])
 
 example
     : refinedInterface.validWrtExtraction

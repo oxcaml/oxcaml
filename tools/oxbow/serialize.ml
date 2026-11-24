@@ -378,11 +378,21 @@ let type_constr : Model.type_constr -> Json.t = function
     module_statics_field (module_statics within) index
   | Predef p -> predef p |> tag "predef" |> tag "predef"
 
-let rec module_type ({ absent; present } : Model.module_type) : Json.t =
-  Json.Object
-    [ "absent", array type_decl absent
-    ; "present", array module_item_present_at_runtime present
-    ]
+let rec module_type : Model.module_type -> Json.t = function
+  | Signature { absent; present } ->
+    Json.Object
+      [ "absent", array type_decl absent
+      ; "present", array module_item_present_at_runtime present
+      ]
+    |> tag "signature"
+  | Functor { parameter; result } ->
+    Json.Object
+      [ "parameter", module_type parameter
+      ; "result", module_type result
+      ]
+    |> tag "functor"
+  | Generative_functor { result } ->
+    module_type result |> tag "result" |> tag "generativeFunctor"
 
 and type_decl ({ manifest; arity } : Model.type_decl) : Json.t =
   Json.Object

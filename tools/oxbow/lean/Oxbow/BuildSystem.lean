@@ -76,21 +76,28 @@ namespace WorkaroundForPr14959
   section ModuleType
     variable
       (TypeDecl ModuleItemPresentAtRuntime : Type)
-    structure ModuleType : Type where
-      absent : List TypeDecl
-      present : List ModuleItemPresentAtRuntime
+    inductive ModuleType : Type where
+      | signature
+          (absent : List TypeDecl)
+          (present : List ModuleItemPresentAtRuntime)
+      | functor (parameter : ModuleType) (result : ModuleType)
+      | generativeFunctor (result : ModuleType)
     deriving FromJson
   end ModuleType
 
-  def ModuleType.toTerm?
-      : ModuleType Lean.Expr Lean.Expr → Except String Lean.Expr
-    | { absent, present } =>
-      mkApp2 (parametric ``Model.ModuleType.mk)
+  def ModuleType.toTerm : ModuleType Lean.Expr Lean.Expr → Lean.Expr
+    | .signature absent present =>
+      mkApp2 (parametric ``Model.ModuleType.signature)
         (Lean.Expr.mkList (parametric ``Model.TypeDecl) absent)
         (Lean.Expr.mkList
           (parametric ``Model.ModuleItemPresentAtRuntime)
           present)
-      |> pure
+    | .functor parameter result =>
+      mkApp2 (parametric ``Model.ModuleType.functor)
+        parameter.toTerm
+        result.toTerm
+    | .generativeFunctor result =>
+      mkApp (parametric ``Model.ModuleType.generativeFunctor) result.toTerm
 
   section ModuleItemPresentAtRuntime
     variable (ModuleType ValType : Type)
@@ -179,7 +186,7 @@ namespace WorkaroundForPr14959
         ⟨TypeDecl.fromJson? dependencyNames⟩
         ⟨ModuleItemPresentAtRuntime.fromJson? dependencyNames⟩
       |>.fromJson? json
-      >>= (·.toTerm?)
+      |>.map (·.toTerm)
 
     partial def ModuleItemPresentAtRuntime.fromJson?
         (dependencyNames : List String)
