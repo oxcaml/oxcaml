@@ -1,0 +1,33 @@
+counter table:
+  0: 1, context none
+  1: 2, context 0
+  2: 3, context 1
+  3: 4, context 1
+  4: 5, context none
+  5: 8, context none
+  6: 7, context 5
+  7: 6, context 6
+  8: 2, context none
+  1 at 0, decoded back
+  2 <- 1 at 1, decoded back
+  3 <- 2 <- 1 at 2, decoded back
+  4 <- 2 <- 1 at 3, decoded back
+  4 <- 2 <- 1 at 3, decoded back
+  5 at 4, decoded back
+  6 <- 7 <- 8 at 7, decoded back
+  1 at 0, decoded back
+  2 at 8, decoded back
+  index past the table: not found
+invalid tables:
+  context is the counter itself: rejected
+  context follows the counter: rejected
+  context outside the table: rejected
+actions:
+  flags 0a, rebuilt from its parts: true
+  flags 09, rebuilt from its parts: true
+  flags 0b, rebuilt from its parts: true
+  flags 02, rebuilt from its parts: true
+  flags 06, rebuilt from its parts: true
+  flags 12, rebuilt from its parts: true
+  flags 0f, rebuilt from its parts: true
+  valid flags bytes: 7
