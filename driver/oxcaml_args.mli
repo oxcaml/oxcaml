@@ -143,6 +143,7 @@ module type Oxcaml_options = sig
   val fdo_profile : string -> unit
   val no_fdo_profile_check : unit -> unit
   val fdo_reorder_blocks : unit -> unit
+  val fdo_reorder_functions : unit -> unit
   val dfdo : unit -> unit
   val fdo_metadata_names : unit -> unit
   val flambda2_debug : unit -> unit

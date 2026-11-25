@@ -636,6 +636,13 @@ let mk_fdo_reorder_blocks f =
     " Lay out the blocks of each function by their execution counts in the FDO \
      profile (needs -fdo-profile); implies -fdo-counters" )
 
+let mk_fdo_reorder_functions f =
+  ( "-fdo-reorder-functions",
+    Arg.Unit f,
+    " Lay out the functions by the call graph of the FDO profile, for lld \
+     (needs -fdo-profile); implies -fdo-counters and -function-sections \
+     (closures of the moved functions cannot be marshaled)" )
+
 let mk_dfdo f =
   ( "-dfdo",
     Arg.Unit f,
@@ -1641,6 +1648,7 @@ module type Oxcaml_options = sig
   val fdo_profile : string -> unit
   val no_fdo_profile_check : unit -> unit
   val fdo_reorder_blocks : unit -> unit
+  val fdo_reorder_functions : unit -> unit
   val dfdo : unit -> unit
   val fdo_metadata_names : unit -> unit
   val flambda2_debug : unit -> unit
@@ -1879,6 +1887,7 @@ module Make_oxcaml_options (F : Oxcaml_options) = struct
       mk_fdo_profile F.fdo_profile;
       mk_no_fdo_profile_check F.no_fdo_profile_check;
       mk_fdo_reorder_blocks F.fdo_reorder_blocks;
+      mk_fdo_reorder_functions F.fdo_reorder_functions;
       mk_dfdo F.dfdo;
       mk_fdo_metadata_names F.fdo_metadata_names;
       mk_flambda2_debug F.flambda2_debug;
@@ -2350,6 +2359,7 @@ module Oxcaml_options_impl = struct
   let fdo_profile s = Oxcaml_flags.fdo_profile_path := Some s
   let no_fdo_profile_check = clear' Oxcaml_flags.fdo_profile_check
   let fdo_reorder_blocks = set' Oxcaml_flags.fdo_reorder_blocks
+  let fdo_reorder_functions = set' Oxcaml_flags.fdo_reorder_functions
   let dfdo = set' Oxcaml_flags.dump_fdo
   let fdo_metadata_names = set' Oxcaml_flags.fdo_metadata_names
   let flambda2_debug = set' Oxcaml_flags.Flambda2.debug
@@ -2944,6 +2954,7 @@ module Extra_params = struct
         true
     | "fdo-profile-check" -> set' Oxcaml_flags.fdo_profile_check
     | "fdo-reorder-blocks" -> set' Oxcaml_flags.fdo_reorder_blocks
+    | "fdo-reorder-functions" -> set' Oxcaml_flags.fdo_reorder_functions
     | "fdo-metadata-names" -> set' Oxcaml_flags.fdo_metadata_names
     | "flambda2-debug" -> set' Oxcaml_flags.Flambda2.debug
     | "reaper-debug-flags" ->

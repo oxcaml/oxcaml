@@ -183,6 +183,10 @@ val fdo_profile_check : bool ref
 
 val fdo_reorder_blocks : bool ref
 
+(** [-fdo-reorder-functions], which also sets [Clflags.function_sections] once
+    the arguments are parsed. *)
+val fdo_reorder_functions : bool ref
+
 val dump_fdo : bool ref
 
 val fdo_metadata_names : bool ref

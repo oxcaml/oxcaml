@@ -212,10 +212,13 @@ let fdo_profile_check = ref true (* -no-fdo-profile-check *)
 
 let fdo_reorder_blocks = ref false (* -fdo-reorder-blocks *)
 
+let fdo_reorder_functions = ref false (* -fdo-reorder-functions *)
+
 let dump_fdo = ref false (* -dfdo *)
 
 let fdo_counters_enabled () =
   !fdo_counters || !fdo_metadata || !dump_fdo || !fdo_reorder_blocks
+  || !fdo_reorder_functions
 
 let fdo_metadata_names = ref false (* -fdo-metadata-names *)
 
