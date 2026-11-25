@@ -1,0 +1,28 @@
+only in metadata.linear.cmx.dump:
+only in metadata.linear.metadata:
+only in metadata.cfg.cmx.dump:
+only in metadata.cfg.metadata:
+only in metadata.to_cmm.cmx.dump:
+only in metadata.to_cmm.metadata:
+only in metadata.simplify.cmx.dump:
+only in metadata.simplify.metadata:
+function "Linear.side":0
+  executed fdo_annotation("Linear.side":0)
+function "Linear.three_way":0
+  executed fdo_annotation("Linear.three_way":0)
+  taken fdo_annotation("Linear.three_way":0:4cf19536:0:branch(2))
+  taken fdo_annotation("Linear.three_way":0:4cf19536:0:branch(3))
+  fallthrough fdo_annotation("Linear.three_way":0:4cf19536:0:branch(1))
+  tail_call callsite_counter("Linear.three_way":0:4cf19536:3:call)
+  tail_call callsite_counter("Linear.three_way":0:4cf19536:2:call)
+  tail_call callsite_counter("Linear.three_way":0:4cf19536:1:call)
+function "Linear.if_then_else":0
+  executed fdo_annotation("Linear.if_then_else":0)
+  taken fdo_annotation("Linear.if_then_else":0:6fcbb642:0:branch(2))
+  fallthrough fdo_annotation("Linear.if_then_else":0:6fcbb642:0:branch(1))
+  tail_call callsite_counter("Linear.if_then_else":0:6fcbb642:1:call)
+bodies:
+  "Linear.if_then_else":0 6fcbb642
+  "Linear.side":0 00000000
+  "Linear.three_way":0 4cf19536
+dropped:
