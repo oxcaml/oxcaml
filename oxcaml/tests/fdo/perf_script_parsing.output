@@ -1,0 +1,17 @@
+samples with and without call chains:
+  2: 401000->401100 7f0000000000->401000
+  7: 402000->403000
+  1: 404000->405000
+garbage sample:
+  error: cannot parse sample "not a sample"
+garbage branch:
+  error: cannot parse sample "x/y/z"
+call chain without a sample:
+  error: cannot parse sample "\t401234"
+translation:
+  2: 401010->401004
+  3: 401010->401004
+  5: 401010->401004
+  7: 401010->foreign
+no mapping of the executable:
+  error: the perf data has no mapping of /bin/app.exe; was it recorded running this executable?
