@@ -1,0 +1,115 @@
+23
+sample
+branches in unannotated code
+branch ? -> "Decode_trace.(fun)@param,run,Popaque,3":0
+  count "Decode_trace.(fun)@param,run,Popaque,3":0
+branch "Decode_trace.(fun)@param,run,Popaque,3":0 -> "Decode_trace.run":0
+  count "Decode_trace.(fun)@param,run,Popaque,3":0:3371523c:0:call
+  tail_call "Decode_trace.(fun)@param,run,Popaque,3":0:3371523c:0:call
+  count "Decode_trace.run":0 | "Decode_trace.(fun)@param,run,Popaque,3":0:3371523c:0:call
+branch "Decode_trace.run":0 -> "Decode_trace.outside":0
+  count "Decode_trace.run":0:0b6a07c6:0:call | "Decode_trace.(fun)@param,run,Popaque,3":0:3371523c:0:call
+  call "Decode_trace.run":0:0b6a07c6:0:call
+  count "Decode_trace.outside":0 | "Decode_trace.run":0:0b6a07c6:0:call <- "Decode_trace.(fun)@param,run,Popaque,3":0:3371523c:0:call
+branch "Decode_trace.outside":0 -> ?
+  discard context
+branches in unannotated code
+sample
+branch ? -> "Decode_trace.outside":0
+branch "Decode_trace.outside":0 -> "Decode_trace.run":0
+branch "Decode_trace.run":0 -> "Decode_trace.callback":0
+  count "Decode_trace.run":0:0b6a07c6:1:call
+  call "Decode_trace.run":0:0b6a07c6:1:call
+  count "Decode_trace.callback":0 | "Decode_trace.run":0:0b6a07c6:1:call
+branch "Decode_trace.callback":0 -> ?
+  count "Decode_trace.callback":0:60bf6920:0:call | "Decode_trace.run":0:0b6a07c6:1:call
+  tail_call "Decode_trace.callback":0:60bf6920:0:call
+branches in unannotated code
+branch ? -> "Decode_trace.callback.(fun)@acc,x,int_add,leaf":0
+  count "Decode_trace.callback.(fun)@acc,x,int_add,leaf":0 | "Decode_trace.callback":0:60bf6920:0:call <- "Decode_trace.run":0:0b6a07c6:1:call
+branch "Decode_trace.callback.(fun)@acc,x,int_add,leaf":0 -> "Decode_trace.leaf":0
+  count "Decode_trace.callback.(fun)@acc,x,int_add,leaf":0:a9e8777b:0:call | "Decode_trace.callback":0:60bf6920:0:call <- "Decode_trace.run":0:0b6a07c6:1:call
+  call "Decode_trace.callback.(fun)@acc,x,int_add,leaf":0:a9e8777b:0:call
+  count "Decode_trace.leaf":0 | "Decode_trace.callback.(fun)@acc,x,int_add,leaf":0:a9e8777b:0:call <- "Decode_trace.callback":0:60bf6920:0:call <- "Decode_trace.run":0:0b6a07c6:1:call
+branch "Decode_trace.leaf":0 -> "Decode_trace.leaf":0
+  count "Decode_trace.leaf":0:b9895603:0:branch(1) | "Decode_trace.callback.(fun)@acc,x,int_add,leaf":0:a9e8777b:0:call <- "Decode_trace.callback":0:60bf6920:0:call <- "Decode_trace.run":0:0b6a07c6:1:call
+branch "Decode_trace.leaf":0 -> "Decode_trace.callback.(fun)@acc,x,int_add,leaf":0
+  return
+branch "Decode_trace.callback.(fun)@acc,x,int_add,leaf":0 -> ?
+  discard context
+branches in unannotated code
+sample
+branch ? -> "Decode_trace.callback.(fun)@acc,x,int_add,leaf":0
+  count "Decode_trace.callback.(fun)@acc,x,int_add,leaf":0
+branch "Decode_trace.callback.(fun)@acc,x,int_add,leaf":0 -> "Decode_trace.leaf":0
+  count "Decode_trace.callback.(fun)@acc,x,int_add,leaf":0:a9e8777b:0:call
+  call "Decode_trace.callback.(fun)@acc,x,int_add,leaf":0:a9e8777b:0:call
+  count "Decode_trace.leaf":0 | "Decode_trace.callback.(fun)@acc,x,int_add,leaf":0:a9e8777b:0:call
+branch "Decode_trace.leaf":0 -> "Decode_trace.leaf":0
+  count "Decode_trace.leaf":0:b9895603:0:branch(1) | "Decode_trace.callback.(fun)@acc,x,int_add,leaf":0:a9e8777b:0:call
+branch "Decode_trace.leaf":0 -> "Decode_trace.callback.(fun)@acc,x,int_add,leaf":0
+  return
+branch "Decode_trace.callback.(fun)@acc,x,int_add,leaf":0 -> ?
+branches in unannotated code
+branch ? -> "Decode_trace.run":0
+branch "Decode_trace.run":0 -> "Decode_trace.run":0
+  count "Decode_trace.inlined":0:6fcbb642:0:branch(1) <- "Decode_trace.run":0:0b6a07c6:2:call
+branch "Decode_trace.run":0 -> "Decode_trace.protected":0
+  count "Decode_trace.run":0:0b6a07c6:3:call
+  call "Decode_trace.run":0:0b6a07c6:3:call
+  count "Decode_trace.protected":0 | "Decode_trace.run":0:0b6a07c6:3:call
+branch "Decode_trace.protected":0 -> "Decode_trace.fail":0
+  count "Decode_trace.protected":0:89d33c7e:0:call | "Decode_trace.run":0:0b6a07c6:3:call
+  call "Decode_trace.protected":0:89d33c7e:0:call
+  count "Decode_trace.fail":0 | "Decode_trace.protected":0:89d33c7e:0:call <- "Decode_trace.run":0:0b6a07c6:3:call
+  count "Decode_trace.fail":0:ab50cd41:0:branch(2) | "Decode_trace.protected":0:89d33c7e:0:call <- "Decode_trace.run":0:0b6a07c6:3:call
+branch "Decode_trace.fail":0 -> "Decode_trace.protected":0
+  unwind_to_handler
+  count "Decode_trace.protected":0:89d33c7e:1:branch(2) | "Decode_trace.run":0:0b6a07c6:3:call
+branch "Decode_trace.protected":0 -> "Decode_trace.run":0
+  return
+branch "Decode_trace.run":0 -> "Decode_trace.depth":0
+  count "Decode_trace.run":0:0b6a07c6:4:call
+  call "Decode_trace.run":0:0b6a07c6:4:call
+  count "Decode_trace.depth":0 | "Decode_trace.run":0:0b6a07c6:4:call
+branch "Decode_trace.depth":0 -> "Decode_trace.depth":0
+  count "Decode_trace.depth":0:e4b483da:0:branch(1) | "Decode_trace.run":0:0b6a07c6:4:call
+sample
+branch "Decode_trace.depth":0 -> "Decode_trace.depth":0
+branch "Decode_trace.depth":0 -> "Decode_trace.depth":0
+  count "Decode_trace.depth":0:e4b483da:1:call
+  call "Decode_trace.depth":0:e4b483da:1:call
+  count "Decode_trace.depth":0 | "Decode_trace.depth":0:e4b483da:1:call
+branch "Decode_trace.depth":0 -> "Decode_trace.depth":0
+  count "Decode_trace.depth":0:e4b483da:0:branch(1) | "Decode_trace.depth":0:e4b483da:1:call
+branch "Decode_trace.depth":0 -> "Decode_trace.depth":0
+  count "Decode_trace.depth":0:e4b483da:1:call | "Decode_trace.depth":0:e4b483da:1:call
+  call "Decode_trace.depth":0:e4b483da:1:call
+  count "Decode_trace.depth":0 | "Decode_trace.depth":0:e4b483da:1:call <- "Decode_trace.depth":0:e4b483da:1:call
+  count "Decode_trace.depth":0:e4b483da:0:branch(2) | "Decode_trace.depth":0:e4b483da:1:call <- "Decode_trace.depth":0:e4b483da:1:call
+branch "Decode_trace.depth":0 -> "Decode_trace.depth":0
+  return
+branch "Decode_trace.depth":0 -> "Decode_trace.depth":0
+  return
+branch "Decode_trace.depth":0 -> "Decode_trace.run":0
+branch "Decode_trace.run":0 -> "Decode_trace.tail":0
+  count "Decode_trace.run":0:0b6a07c6:5:call
+  call "Decode_trace.run":0:0b6a07c6:5:call
+  count "Decode_trace.tail":0 | "Decode_trace.run":0:0b6a07c6:5:call
+branch "Decode_trace.tail":0 -> "Decode_trace.leaf":0
+  count "Decode_trace.tail":0:3371523c:0:call | "Decode_trace.run":0:0b6a07c6:5:call
+  tail_call "Decode_trace.tail":0:3371523c:0:call
+  count "Decode_trace.leaf":0 | "Decode_trace.tail":0:3371523c:0:call <- "Decode_trace.run":0:0b6a07c6:5:call
+  count "Decode_trace.leaf":0:b9895603:0:branch(2) | "Decode_trace.tail":0:3371523c:0:call <- "Decode_trace.run":0:0b6a07c6:5:call
+branch "Decode_trace.leaf":0 -> "Decode_trace.run":0
+  return
+branch "Decode_trace.run":0 -> "Decode_trace.leaf":0
+  count "Decode_trace.run":0:0b6a07c6:6:call
+  call "Decode_trace.run":0:0b6a07c6:6:call
+  count "Decode_trace.leaf":0 | "Decode_trace.run":0:0b6a07c6:6:call
+  count "Decode_trace.leaf":0:b9895603:0:branch(2) | "Decode_trace.run":0:0b6a07c6:6:call
+branch "Decode_trace.leaf":0 -> "Decode_trace.run":0
+  return
+branch "Decode_trace.run":0 -> ?
+branches in unannotated code
+sample

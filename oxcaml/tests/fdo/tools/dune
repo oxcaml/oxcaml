@@ -1,2 +1,16 @@
 (executable
- (name fdo_annotations))
+ (name fdo_annotations)
+ (modules fdo_annotations))
+
+; The LBR emulator that the traced test programs are linked with.
+
+(rule
+ (targets singlestep_profiler.o)
+ (deps singlestep_profiler.c)
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
+ (action
+  (run %{bin:ocamlopt.opt} -c singlestep_profiler.c)))
