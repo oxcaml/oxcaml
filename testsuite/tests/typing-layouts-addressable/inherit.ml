@@ -138,6 +138,8 @@ Error: The value "x" has type "t" but an expression was expected of type
        But the layout of t must be a sublayout of bits8 addressable
          because of the annotation on the type variable 'b.
 |}]
+(* CR-someday layouts: The error just points to the definition of [t]. It
+   could say a bit more, e.g., why it's not addressable *)
 
 (* Nested *)
 type u : bits8 = #{ inherit t : t }
