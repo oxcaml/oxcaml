@@ -140,6 +140,9 @@ module type Oxcaml_options = sig
   val llvm_flags : string -> unit
   val fdo_counters : unit -> unit
   val fdo_metadata : unit -> unit
+  val fdo_profile : string -> unit
+  val no_fdo_profile_check : unit -> unit
+  val dfdo : unit -> unit
   val fdo_metadata_names : unit -> unit
   val flambda2_debug : unit -> unit
   val no_flambda2_debug : unit -> unit

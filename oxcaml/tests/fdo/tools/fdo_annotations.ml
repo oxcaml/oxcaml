@@ -13,7 +13,18 @@
 
    - [compare-sets <dump a> <dump b>] prints the counters in the annotations of
    only one of the dumps, which can also be Cmm dumps (as written with
-   [-fdo-counters -dcmm]). *)
+   [-fdo-counters -dcmm]).
+
+   - [dropped <dump>] prints the dropped counters of the dump (as written with
+   [-dfdo-dropped-counters]).
+
+   - [check <dump a> <dump b>] prints the counters of [dump a] that are neither
+   in [dump b] nor dropped in it, then those of [dump b] that are not in [dump
+   a]: both lists are empty when a compilation loses no counter, apart from
+   those of code removed as unreachable (see [Fdo_dropped_counters]).
+
+   - [profile <input> <profile>] writes an FDO profile ([Fdo_profile]) from
+   lines of [<input>] (see [Hand_written_profile]). *)
 
 (* CR yusumez: This is done to not dump the entire fexpr. I still find this a
    bit sad. *)
@@ -31,9 +42,9 @@ module Kind = struct
 
   (* What precedes the parenthesised contents of an annotation of this kind. *)
   let keyword = function
-    | Entry -> "fdo_entry_annotation"
-    | Callsite -> "callsite_counter"
-    | Branch -> "fdo_annotation"
+    | Entry -> Fdo_annotation.Keyword.entry
+    | Callsite -> Fdo_annotation.Keyword.callsite
+    | Branch -> Fdo_annotation.Keyword.edge
 
   let to_string = function
     | Entry -> "entry"
@@ -273,13 +284,91 @@ let compare_sets a b =
   print_lines ("only in " ^ a ^ ":") (only_in ca cb);
   print_lines ("only in " ^ b ^ ":") (only_in cb ca)
 
+(* The lines of the dropped counters, [<reason>: <counter>], which are the last
+   thing a compilation dumps. *)
+let dropped_lines file =
+  let header = Fdo_dropped_counters.dump_title in
+  let rec after_header = function
+    | [] -> []
+    | line :: lines ->
+      if String.equal line header then lines else after_header lines
+  in
+  In_channel.with_open_text file In_channel.input_lines |> after_header
+
+let dropped file = dropped_lines file |> print_lines ("dropped in " ^ file ^ ":")
+
+let check a b =
+  let ca = counters a and cb = counters b in
+  let dropped =
+    dropped_lines b
+    |> List.filter_map (fun line ->
+        Option.map
+          (fun i -> String.sub line (i + 2) (String.length line - i - 2))
+          (String.index_opt line ':'))
+  in
+  print_lines ("lost from " ^ a ^ ":") (only_in (only_in ca cb) dropped);
+  print_lines ("added in " ^ b ^ ":") (only_in cb ca)
+
+(* A profile written by hand: each line that is not empty or a comment ([#]) is
+   [<count> <name> <discriminator> <body hash> <position>], for the position of
+   a function given by its name and discriminator and the body hash of its
+   interior positions (in hexadecimal, as -dfdo prints it), where the position
+   is [entry], [<index> call] or [<index> <arm>]. Every function named by a line
+   is recorded as compiled with that body hash. *)
+module Hand_written_profile = struct
+  let counter ~function_ ~body_hash words =
+    let position : Fdo_counter.Position.t =
+      match words with
+      | ["entry"] -> Fdo_counter.Position.create_function_entry function_
+      | [index; "call"] ->
+        Fdo_counter.Position.create_call ~function_ ~body_hash
+          ~index:(int_of_string index)
+      | [index; arm] ->
+        Fdo_counter.Position.create_branch ~function_ ~body_hash
+          ~index:(int_of_string index) ~arm:(int_of_string arm)
+      | _ -> failwith ("bad position: " ^ String.concat " " words)
+    in
+    Fdo_counter.of_position position
+
+  let add writer line =
+    match String.split_on_char ' ' (String.trim line) with
+    | [""] -> ()
+    | comment :: _ when String.starts_with ~prefix:"#" comment -> ()
+    | count :: name_str :: discriminator :: body_hash :: position ->
+      let function_ =
+        Fdo_counter.Function.create_original
+          (Fdo_counter.Name.create ~name_str
+             ~discriminator:(int_of_string discriminator))
+      in
+      let body_hash =
+        Fdo_counter.Body_hash.of_int32 (Int32.of_string ("0x" ^ body_hash))
+      in
+      Fdo_profile.Writer.add_body writer
+        (Fdo_counter.Function.entry_position_hash function_)
+        body_hash;
+      Fdo_profile.Writer.add_counter writer
+        (counter ~function_ ~body_hash position)
+        ~count:(Int64.of_string count)
+    | _ -> failwith ("bad profile line: " ^ line)
+
+  let write ~input ~output =
+    let writer = Fdo_profile.Writer.create () in
+    In_channel.with_open_text input In_channel.input_lines
+    |> List.iter (add writer);
+    Fdo_profile.Writer.write writer ~filename:output
+end
+
 let () =
   match Sys.argv with
   | [| _; "list"; file |] -> list file
   | [| _; "compare-entries"; a; b |] -> compare_entries a b
   | [| _; "compare-counters"; a; b |] -> compare_counters a b
   | [| _; "compare-sets"; a; b |] -> compare_sets a b
+  | [| _; "check"; a; b |] -> check a b
+  | [| _; "profile"; input; output |] ->
+    Hand_written_profile.write ~input ~output
   | _ ->
     failwith
-      "usage: fdo_annotations (list <dump> | (compare-entries | \
-       compare-counters | compare-sets) <dump a> <dump b>)"
+      "usage: fdo_annotations ((list | dropped) <dump> | (compare-entries | \
+       compare-counters | compare-sets | check) <dump a> <dump b> | profile \
+       <input> <profile>)"

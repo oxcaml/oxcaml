@@ -619,6 +619,23 @@ let mk_fdo_metadata f =
     Arg.Unit f,
     " Emit the FDO metadata section (amd64 only); implies -fdo-counters" )
 
+let mk_fdo_profile f =
+  ( "-fdo-profile",
+    Arg.String f,
+    "<file>  Use the FDO profile in <file> (written by oxcaml-fdo-decode)" )
+
+let mk_no_fdo_profile_check f =
+  ( "-no-fdo-profile-check",
+    Arg.Unit f,
+    " Do not stop when the counts of the FDO profile contradict the flow of \
+     the code" )
+
+let mk_dfdo f =
+  ( "-dfdo",
+    Arg.Unit f,
+    " Print the execution counts of blocks and edges derived from the FDO \
+     profile (with -fdo-profile); implies -fdo-counters" )
+
 let mk_fdo_metadata_names f =
   ( "-fdo-metadata-names",
     Arg.Unit f,
@@ -1615,6 +1632,9 @@ module type Oxcaml_options = sig
   val llvm_flags : string -> unit
   val fdo_counters : unit -> unit
   val fdo_metadata : unit -> unit
+  val fdo_profile : string -> unit
+  val no_fdo_profile_check : unit -> unit
+  val dfdo : unit -> unit
   val fdo_metadata_names : unit -> unit
   val flambda2_debug : unit -> unit
   val no_flambda2_debug : unit -> unit
@@ -1849,6 +1869,9 @@ module Make_oxcaml_options (F : Oxcaml_options) = struct
       mk_llvm_flags F.llvm_flags;
       mk_fdo_counters F.fdo_counters;
       mk_fdo_metadata F.fdo_metadata;
+      mk_fdo_profile F.fdo_profile;
+      mk_no_fdo_profile_check F.no_fdo_profile_check;
+      mk_dfdo F.dfdo;
       mk_fdo_metadata_names F.fdo_metadata_names;
       mk_flambda2_debug F.flambda2_debug;
       mk_no_flambda2_debug F.no_flambda2_debug;
@@ -2316,6 +2339,9 @@ module Oxcaml_options_impl = struct
   let llvm_flags s = Oxcaml_flags.llvm_flags := s
   let fdo_counters = set' Oxcaml_flags.fdo_counters
   let fdo_metadata = set' Oxcaml_flags.fdo_metadata
+  let fdo_profile s = Oxcaml_flags.fdo_profile_path := Some s
+  let no_fdo_profile_check = clear' Oxcaml_flags.fdo_profile_check
+  let dfdo = set' Oxcaml_flags.dump_fdo
   let fdo_metadata_names = set' Oxcaml_flags.fdo_metadata_names
   let flambda2_debug = set' Oxcaml_flags.Flambda2.debug
   let no_flambda2_debug = clear' Oxcaml_flags.Flambda2.debug
@@ -2904,6 +2930,10 @@ module Extra_params = struct
     | "llvm-flags" -> set_string Oxcaml_flags.llvm_flags
     | "fdo-counters" -> set' Oxcaml_flags.fdo_counters
     | "fdo-metadata" -> set' Oxcaml_flags.fdo_metadata
+    | "fdo-profile" ->
+        Oxcaml_flags.fdo_profile_path := Some v;
+        true
+    | "fdo-profile-check" -> set' Oxcaml_flags.fdo_profile_check
     | "fdo-metadata-names" -> set' Oxcaml_flags.fdo_metadata_names
     | "flambda2-debug" -> set' Oxcaml_flags.Flambda2.debug
     | "reaper-debug-flags" ->

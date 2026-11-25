@@ -1,6 +1,7 @@
 (executable
  (name fdo_annotations)
- (modules fdo_annotations))
+ (modules fdo_annotations)
+ (libraries ocamlcommon))
 
 ; The LBR emulator that the traced test programs are linked with.
 
