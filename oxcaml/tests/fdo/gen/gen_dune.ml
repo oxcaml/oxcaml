@@ -53,6 +53,7 @@ type step =
         exe : string
       }
   | Run of string list
+  | Compile of compile  (** After the compilations of the test. *)
   | Cat of string
   | To_file of string * step  (** The output of the step, in a file. *)
 
@@ -203,7 +204,16 @@ let stanzas = function
            (fun acc x -> if List.mem x acc then acc else x :: acc)
            [] l)
     in
-    let sources = dedup (List.map (fun { source; _ } -> source) compiles) in
+    let all_compiles =
+      compiles
+      @ List.filter_map
+          (function
+            | Compile compile -> Some compile
+            | Annotations _ | Decode _ | Link _ | Run _ | Cat _ | To_file _ ->
+              None)
+          steps
+    in
+    let sources = dedup (List.map (fun { source; _ } -> source) all_compiles) in
     let dirs =
       dedup
         (List.filter_map
@@ -211,7 +221,7 @@ let stanzas = function
              match Option.map Filename.dirname output with
              | None | Some "." -> None
              | Some dir -> Some dir)
-           compiles)
+           all_compiles)
     in
     let rec step = function
       | Annotations args ->
@@ -226,6 +236,7 @@ let stanzas = function
       | Run command ->
         (* Through the shell, as the program is not a target of a rule. *)
         field "system" [Atom ("\"./" ^ String.concat " " command ^ "\"")]
+      | Compile c -> compile_action ~ci_flags c
       | Cat file -> field "run" (atoms ["cat"; file])
       | To_file (file, s) -> field "with-stdout-to" [Atom file; step s]
     in
@@ -382,12 +393,24 @@ module Traced = struct
     [decode t ["-o"; profile t]; Decode ["-dump"; profile t; "-binary"; exe t]]
 end
 
-(* Runs a traced program and prints the profile decoded from its trace. *)
+(* Compiles [source] at -O3 with [profile], printing the -dfdo dump. *)
+let with_profile ~profile ~output source =
+  let compile =
+    compile ~output ~dump:true ["-O3"; "-fdo-profile"; profile; "-dfdo"] source
+  in
+  [Compile compile; Cat (dump_file output)]
+
+(* Runs a traced program, prints the profile decoded from its trace, and
+   recompiles the program with it. *)
 let traced_profile name =
   let traced = { Traced.dir = name; source = name ^ ".ml" } in
   dumps name ~platform:Linux_amd64
     [Traced.compile traced]
-    (Traced.run traced @ Traced.decode_profile traced)
+    (Traced.run traced
+    @ Traced.decode_profile traced
+    @ with_profile ~profile:(Traced.profile traced)
+        ~output:(name ^ "/with_profile/" ^ name ^ ".cmx")
+        traced.source)
 
 let tests =
   [ Unit { name = "fdo_counters"; libraries = "ocamlcommon" };
@@ -500,6 +523,11 @@ let tests =
     (* The profiles of traced programs. *)
     traced_profile "specialize";
     traced_profile "jump_table";
+    (* A profile written by hand, from the body hashes of the -dfdo dump. *)
+    dumps "hot_cold" ~platform:Linux_amd64 []
+      (Annotations ["profile"; "%{dep:hot_cold_profile.txt}"; "hot_cold.fdo"]
+      :: with_profile ~profile:"hot_cold.fdo" ~output:"hot_cold.cmx"
+           "hot_cold.ml");
     Codegen
       { sources =
           [ "body_hash.ml";
