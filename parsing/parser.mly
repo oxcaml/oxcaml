@@ -4460,6 +4460,9 @@ label_declarations:
   | label_declaration_semi                      { [$1] }
   | label_declaration_semi label_declarations   { $1 :: $2 }
 ;
+(* CR layouts: We currently parse [inherit mutable], even though it's invalid,
+   in order to give a clearer "inherit fields cannot be mutable" error. We
+   should parse [mutable inherit] too, for the same reason. *)
 label_declaration:
     inherit_=inherit_flag mutable_or_global_flag mkrhs(label) COLON
     poly_type_no_attr m1=optional_atat_modalities_expr attrs=attributes
