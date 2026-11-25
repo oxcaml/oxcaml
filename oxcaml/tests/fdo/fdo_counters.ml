@@ -8,8 +8,7 @@ let print name s = Printf.printf "%s: %s\n" name s
 
 let print_counter name counter = print name (F.to_string counter)
 
-let print_hash name hash =
-  print name (Printf.sprintf "%08lx" (F.Position_hash.to_int32 hash))
+let print_hash name hash = print name (F.Position_hash.to_string hash)
 
 let check name cond = print name (if cond then "ok" else "FAILED")
 

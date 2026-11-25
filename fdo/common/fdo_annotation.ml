@@ -64,17 +64,24 @@ let print ppf t = Format.fprintf ppf "(%a)" print_raw t
 let print_tagged ~keyword ppf t =
   if not (is_empty t) then Format.fprintf ppf " %s%a" keyword print t
 
-let edge_keyword = "fdo_annotation"
+module Keyword = struct
+  let edge = "fdo_annotation"
 
-let print_edge = print_tagged ~keyword:edge_keyword
+  let callsite = "callsite_counter"
+
+  let entry = "fdo_entry_annotation"
+end
+
+let print_edge = print_tagged ~keyword:Keyword.edge
 
 let print_edge_before ppf t =
-  if not (is_empty t) then Format.fprintf ppf "%s%a@ " edge_keyword print t
+  if not (is_empty t) then Format.fprintf ppf "%s%a@ " Keyword.edge print t
 
 let print_callsite_counter ppf = function
   | None -> ()
   | Some counter ->
-    Format.fprintf ppf " callsite_counter(%s)" (Fdo_counter.to_string counter)
+    Format.fprintf ppf " %s(%s)" Keyword.callsite
+      (Fdo_counter.to_string counter)
 
 module With_body_hash = struct
   type annotation = t
@@ -131,6 +138,5 @@ module With_body_hash = struct
       body_hash
 
   let print_entry ppf t =
-    if not (is_empty t)
-    then Format.fprintf ppf " fdo_entry_annotation%a" print t
+    if not (is_empty t) then Format.fprintf ppf " %s%a" Keyword.entry print t
 end

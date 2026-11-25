@@ -66,6 +66,18 @@ val print : Format.formatter -> t -> unit
     prints nothing when there are no counters, and a space before them
     otherwise. *)
 
+(** The keywords before the counters, for the tools that read the dumps. *)
+module Keyword : sig
+  (** [fdo_annotation], of an edge. *)
+  val edge : string
+
+  (** [callsite_counter], of a call. *)
+  val callsite : string
+
+  (** [fdo_entry_annotation], of a function entry. *)
+  val entry : string
+end
+
 (** The counters of an edge, as [fdo_annotation(...)]. *)
 val print_edge : Format.formatter -> t -> unit
 
