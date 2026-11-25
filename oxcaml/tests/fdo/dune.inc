@@ -12,6 +12,22 @@
  (action (diff fdo_counters.output fdo_counters.output.corrected)))
 
 (executable
+ (name metadata_format)
+ (modules metadata_format)
+ (libraries ocamlcommon))
+
+(rule
+ (enabled_if (= %{context_name} "main"))
+ (action
+  (with-stdout-to metadata_format.output.corrected (run ./metadata_format.exe))))
+
+(rule
+ (alias runtest)
+ (enabled_if (= %{context_name} "main"))
+ (deps metadata_format.output metadata_format.output.corrected)
+ (action (diff metadata_format.output metadata_format.output.corrected)))
+
+(executable
  (name cmm_switch_counters)
  (modules cmm_switch_counters)
  (libraries ocamloptcomp))
@@ -624,6 +640,89 @@
  (enabled_if (= %{context_name} "main"))
  (deps backend.output backend.output.corrected)
  (action (diff backend.output backend.output.corrected)))
+
+(rule
+ (targets metadata.output.corrected)
+ (deps linear.ml cfg.ml to_cmm.ml simplify.ml)
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
+ (action
+  (progn
+   (run mkdir -p metadata)
+   (setenv
+    OCAMLPARAM
+    ""
+    (with-stderr-to
+     metadata.linear.cmx.dump
+     (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-metadata-names
+      -fdo-metadata-dropped-counters -dlinear -color never -o
+      metadata/linear.cmx linear.ml)))
+   (setenv
+    OCAMLPARAM
+    ""
+    (with-stderr-to
+     metadata.cfg.cmx.dump
+     (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-metadata-names
+      -fdo-metadata-dropped-counters -dlinear -color never -o metadata/cfg.cmx
+      cfg.ml)))
+   (setenv
+    OCAMLPARAM
+    ""
+    (with-stderr-to
+     metadata.to_cmm.cmx.dump
+     (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-metadata-names
+      -fdo-metadata-dropped-counters -dlinear -color never -o
+      metadata/to_cmm.cmx to_cmm.ml)))
+   (setenv
+    OCAMLPARAM
+    ""
+    (with-stderr-to
+     metadata.simplify.cmx.dump
+     (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-metadata-names
+      -fdo-metadata-dropped-counters -dlinear -color never -o
+      metadata/simplify.cmx simplify.ml)))
+   (with-stdout-to
+    metadata.output.corrected
+    (progn
+     (run %{bin:ocamlopt.opt} -o metadata/linear.exe metadata/linear.cmx)
+     (with-stdout-to
+      metadata.linear.metadata
+      (run %{bin:oxcaml-fdo-decode} -dump-metadata -binary metadata/linear.exe))
+     (run %{exe:tools/fdo_annotations.exe} compare-sets metadata.linear.cmx.dump
+      metadata.linear.metadata)
+     (run %{bin:ocamlopt.opt} -o metadata/cfg.exe metadata/cfg.cmx)
+     (with-stdout-to
+      metadata.cfg.metadata
+      (run %{bin:oxcaml-fdo-decode} -dump-metadata -binary metadata/cfg.exe))
+     (run %{exe:tools/fdo_annotations.exe} compare-sets metadata.cfg.cmx.dump
+      metadata.cfg.metadata)
+     (run %{bin:ocamlopt.opt} -o metadata/to_cmm.exe metadata/to_cmm.cmx)
+     (with-stdout-to
+      metadata.to_cmm.metadata
+      (run %{bin:oxcaml-fdo-decode} -dump-metadata -binary metadata/to_cmm.exe))
+     (run %{exe:tools/fdo_annotations.exe} compare-sets metadata.to_cmm.cmx.dump
+      metadata.to_cmm.metadata)
+     (run %{bin:ocamlopt.opt} -o metadata/simplify.exe metadata/simplify.cmx)
+     (with-stdout-to
+      metadata.simplify.metadata
+      (run %{bin:oxcaml-fdo-decode} -dump-metadata -binary
+       metadata/simplify.exe))
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
+      metadata.simplify.cmx.dump metadata.simplify.metadata)
+     (run cat metadata.linear.metadata))))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
+ (deps metadata.output metadata.output.corrected)
+ (action (diff metadata.output metadata.output.corrected)))
 
 (rule
  (targets body_hash.default.without.code body_hash.default.with.code)

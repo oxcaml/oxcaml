@@ -1,0 +1,23 @@
+; oxcaml-fdo-decode: reads the FDO metadata of OxCaml executables.
+
+(library
+ (name fdo_decode)
+ (modes native)
+ (flags
+  (:standard -w +a-40-41-42))
+ (libraries ocamlcommon compiler_owee unix)
+ (modules elf_info fdo_metadata_decode))
+
+(executable
+ (name oxcaml_fdo_decode)
+ (modes native)
+ (flags
+  (:standard -w +a-40-41-42-70))
+ (libraries fdo_decode ocamlcommon)
+ (modules oxcaml_fdo_decode))
+
+(install
+ (files
+  (oxcaml_fdo_decode.exe as oxcaml-fdo-decode))
+ (section bin)
+ (package ocaml))
