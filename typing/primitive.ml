@@ -351,7 +351,7 @@ let print p osig_val_decl =
       true
     | Unextended_bits8
     | Unextended_bits16
-    | Same_as_ocaml_repr (Base Void) -> false
+    | Same_as_ocaml_repr (Base Void | Addressable (Base Void)) -> false
       (* The [@unboxed] attribute is not supported on void in our compiler
          or the upstream compiler. *)
     | Same_as_ocaml_repr _ ->
@@ -607,7 +607,8 @@ module Repr_check = struct
       match expected_repr, repr with
       | Same_as_ocaml_repr s1, Same_as_ocaml_repr s2 ->
         (* Addressability is ignored for external checks as it only affects
-           boxed representations *)
+           boxed representations, but for checks on whether externals can be
+           bound, we only care about the _calling convention_ *)
         Jkind_types.Sort.Const.equal_up_to_addressability s1 s2
       | _, _ -> equal_native_repr expected_repr repr
     in

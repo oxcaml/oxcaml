@@ -4581,8 +4581,9 @@ let make_native_repr
         sort_or_poly with
   | Native_repr_attr_absent, Poly ->
     Repr_poly
-  | Native_repr_attr_absent, Sort (Base (Scannable | Void) as base) ->
-    Same_as_ocaml_repr base
+  | Native_repr_attr_absent,
+    Sort ((Base (Scannable | Void) | Addressable (Base Void)) as sort) ->
+    Same_as_ocaml_repr sort
   | Native_repr_attr_absent, Sort (Univar _) ->
     Misc.fatal_error "typedecl: Univar in concrete type"
   | Native_repr_attr_absent, Sort (Genvar _) ->
@@ -4745,7 +4746,8 @@ let rec parse_native_repr_attributes env core_type ty rmode
       | None -> Native_repr repr_arg
       | Some {loc; _} ->
         match repr_arg with
-        | Same_as_ocaml_repr (Base Void) -> Elided_void
+        | Same_as_ocaml_repr (Base Void | Addressable (Base Void)) ->
+          Elided_void
         | Same_as_ocaml_repr _ | Repr_poly | Unboxed_float _
         | Unboxed_vector _ | Unboxed_mask | Unboxed_or_untagged_integer _
         | Unpacked_product _ | Unextended_bits8 | Unextended_bits16

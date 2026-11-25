@@ -329,8 +329,5 @@ type t = #{ u : unit# }
 external f : (t [@elide_void]) -> int -> int = "foo" "bar"
 [%%expect{|
 type t = #{ u : unit#; }
-Line 2, characters 18-28:
-2 | external f : (t [@elide_void]) -> int -> int = "foo" "bar"
-                      ^^^^^^^^^^
-Error: Only external arguments of layout void can be marked "[@elide_void]".
+external f : (t [@elide_void]) -> int -> int = "foo" "bar"
 |}]
