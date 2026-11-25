@@ -393,11 +393,13 @@ module type S = sig
 
   val var_level : packed_var -> int
 
-  (** [update_level_var ~level v] lowers the level of [v] to [level]. *)
   val update_level_var : level:int -> packed_var -> unit
 
-  (** [generalize_var ~current_level v] generalizes [v] *)
-  val generalize_var : current_level:int -> packed_var -> unit
+  type generalize_var_result =
+    | Partially_generalized
+    | Fully_generalized
+
+  val generalize_var : current_level:int -> packed_var -> generalize_var_result
 
   type nonrec allowed = allowed
 
@@ -1061,6 +1063,9 @@ module type S = sig
         current level *)
     val instantiate :
       copy_scope:copy_scope -> current_level:int -> ('l * 'r) t -> ('l * 'r) t
+
+    (** Guards the mode variables of a mode with a guard. *)
+    val guard : Typing_guard.t -> ('l * 'r) t -> unit
 
     (** Copies a mode variable and its children at generic level, preserving
         levels *)

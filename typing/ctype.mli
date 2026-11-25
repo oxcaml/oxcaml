@@ -382,8 +382,8 @@ val try_expand_safe_opt: Env.t -> type_expr -> type_expr
 val expand_head_once: Env.t -> type_expr -> type_expr
 val expand_head: Env.t -> type_expr -> type_expr
 
-(** [upon_shape env ty ~run ~default] adds [run shape] to {!scheduler} once
-    [ty]'s head has a shape. If instead [ty] is defaulted, [default ()] is
+(** [upon_shape env ty ~guard ~run ~default] adds [run shape] to {!scheduler}
+    once [ty]'s head has a shape. If instead [ty] is defaulted, [default ()] is
     added. Both [run] and [default] run at the levels and the monitor (see
     {!Typing_scheduler.Monitor}) current when [upon_shape] was called. Depending
     on the scheduling policy (see {!Typing_scheduler}), [run] or [default] may
