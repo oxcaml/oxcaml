@@ -821,16 +821,6 @@ val apply_modality_r :
 val apply_operator_l :
   Jkind_types.Kind_operator.t -> (allowed * 'r) Types.jkind -> Types.jkind_l
 
-(** Constrain a kind to be addressable, filling sort variables as needed:
-    [k < k addressable]. Fails when it is not. *)
-val constrain_below_addressable :
-  Env.t -> (allowed * 'r) Types.jkind -> (unit, unit) result
-
-(** Constrain a kind to have an addressable kind below it, filling sort
-    variables as needed: [k addressable < k]. Fails when it has none. *)
-val constrain_above_addressable :
-  Env.t -> ('l * allowed) Types.jkind -> (unit, unit) result
-
 (** Try to apply the right adjoint of a kind operator [op]. I.e.:
 
     Given some kind [k], try to produce some kind [k'] such that constraints
@@ -859,23 +849,24 @@ val apply_or_null_l : Env.t -> Types.jkind_l -> (Types.jkind_l, unit) result
     Fails if no [or_null] type could have kind [k]. *)
 val apply_or_null_r : Env.t -> Types.jkind_r -> (Types.jkind_r, unit) result
 
-type 'd decomposed_product =
-  { components : 'd Types.jkind list;
-    outer_addressable : bool
-  }
+(** Given the kind [k1] of a tuple or record and its required kind [k2], try to
+    split both into products of [num_components] components, such that [k1 < k2]
+    can be checked by comparing the components pointwise.
 
-(** Given a jkind [k], produce its components [ks] and [outer_addressable] such
-    that [k] is equivalent to [Product ks], or to [Addressable (Product ks)]
-    when [outer_addressable] is set. In practice, [k] is the kind of, or
-    required kind of, a tuple/record being inspected in
-    [Ctype.constrain_type_jkind].
+    May fill sort variables. May fail if [k1] is not below [k2] or the kinds
+    can't be split into components.
 
-    Because there are no product jkinds, the resulting jkinds are higher in the
-    jkind lattice than they might need to be. (This decomposes the layout but
-    just reuses the non-layout parts of the original jkind.)
-
-    Never does any mutation. *)
-val decompose_product : Env.t -> 'd Types.jkind -> 'd decomposed_product option
+    Because there are no true product jkinds, the resulting jkinds are higher in
+    the jkind lattice than they might need to be. (This decomposes the layout
+    but just reuses the non-layout parts of the original jkind.) *)
+val decompose_products_for_sub :
+  Env.t ->
+  num_components:int ->
+  (allowed * 'r) Types.jkind ->
+  ('l * allowed) Types.jkind ->
+  ( (allowed * 'r) Types.jkind list * ('l * allowed) Types.jkind list,
+    unit )
+  result
 
 (** Get an annotation (that a user might write) for this [t]. *)
 val get_annotation : 'd Types.jkind -> Parsetree.jkind_annotation option

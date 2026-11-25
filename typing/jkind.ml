@@ -3403,10 +3403,14 @@ let constrain_addressable_with ~constrain env jkind =
   | Kconstr (_, _, Addressable) -> Ok ()
   | Kconstr (_, _, Id) -> Error ()
 
+(* Constrain a kind to be addressable, filling sort variables as needed:
+   [k < k addressable]. Fails when it is not. *)
 let constrain_below_addressable env jkind =
   constrain_addressable_with ~constrain:Layout.constrain_below_addressable env
     jkind
 
+(* Constrain a kind to have an addressable kind below it, filling sort
+   variables as needed: [k addressable < k]. Fails when it has none. *)
 let constrain_above_addressable env jkind =
   constrain_addressable_with ~constrain:Layout.constrain_above_addressable env
     jkind
@@ -3514,11 +3518,22 @@ let for_or_null_variant env ~payload_type ~modality ~payload_jkind =
 
 let get_annotation jk = jk.annotation
 
+let has_layout_any env jkind =
+  let rec is_any : _ Layout.t -> bool = function
+    | Any _ -> true
+    | Addressable l -> is_any l
+    | Sort _ | Product _ | Box _ -> false
+  in
+  match extract_layout env jkind with Ok l -> is_any l | Error _ -> false
+
 type 'd decomposed_product =
   { components : 'd jkind list;
     outer_addressable : bool
   }
 
+(* Given a jkind [k], produce its components [ks] and [outer_addressable] such
+   that [k] is equivalent to [Product ks], or to [Addressable (Product ks)]
+   when [outer_addressable] is set. Never does any mutation. *)
 let decompose_product env jk =
   let mk_jkind layout = set_layout jk layout in
   let rec deal_with_sort ~addressable (s : Sort.t) =
@@ -3554,6 +3569,41 @@ let decompose_product env jk =
           outer_addressable = addressable
         })
       (deal_with_layout ~addressable:false layout)
+
+let decompose_products_for_sub env ~num_components ty's_jkind jkind =
+  match decompose_product env ty's_jkind, decompose_product env jkind with
+  | ( Some
+        { components = ty's_jkinds; outer_addressable = ty's_outer_addressable },
+      Some { components = jkinds; outer_addressable } )
+    when List.length ty's_jkinds = num_components
+         && List.length jkinds = num_components ->
+    (* As in [Layout.sub], to compare a product with [addressable] on the
+       outside against one without, first constrain the latter's components:
+       below [_ addressable] on the left, above it on the right. Then compare
+       the components. *)
+    let open Misc.Stdlib.Monad.Result.Syntax in
+    let+ () =
+      match ty's_outer_addressable, outer_addressable with
+      | true, false ->
+        Misc.Stdlib.List.iter_until_error
+          ~f:(constrain_above_addressable env)
+          jkinds
+      | false, true ->
+        Misc.Stdlib.List.iter_until_error
+          ~f:(constrain_below_addressable env)
+          ty's_jkinds
+      | true, true | false, false -> Ok ()
+    in
+    ty's_jkinds, jkinds
+  | Some { components = ty's_jkinds; outer_addressable = _ }, None
+    when has_layout_any env jkind && List.length ty's_jkinds = num_components ->
+    (* Even though [jkind] has layout any, it still might have mode-crossing
+       restrictions, so we duplicate the jkind for each component. *)
+    Ok (ty's_jkinds, List.init num_components (fun _ -> jkind))
+  | _ ->
+    (* Products don't line up. This is only possible if the type was given a
+       jkind annotation of the wrong product arity. *)
+    Error ()
 
 (*********************************)
 (* pretty printing *)
@@ -5128,14 +5178,6 @@ let is_obviously_sub (type r l) (sub : (allowed * r) jkind)
 
 let fully_expand_aliases env ({ jkind; _ } as jk) =
   { jk with jkind = Base_and_axes.fully_expand_aliases env jkind }
-
-let has_layout_any env jkind =
-  let rec is_any : _ Layout.t -> bool = function
-    | Any _ -> true
-    | Addressable l -> is_any l
-    | Sort _ | Product _ | Box _ -> false
-  in
-  match extract_layout env jkind with Ok l -> is_any l | Error _ -> false
 
 let is_value_for_printing ~ignore_null env { jkind; _ } =
   let jkind = Base_and_axes.fully_expand_aliases env jkind in
