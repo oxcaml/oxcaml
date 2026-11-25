@@ -319,7 +319,11 @@ let exit_pool ~structure pool =
     then (
       Mode.update_level_var ~level:outer_level v;
       add_to_mode_pool ~level:outer_level v)
-    else Mode.generalize_var ~current_level:outer_level v
+    else (
+      Mode.generalize_var ~current_level:outer_level v;
+      (* A live variable is only partially generalized: it is kept in the
+         pool, which is swept once it is no longer live (see [Btype]). *)
+      if Mode.is_partial v then add_to_mode_pool ~level v)
   end modes;
   (* Nodes in [nodes] were either created in the pool, or they were created
      before, generalized, and then added to the pool by [update_level].
@@ -6984,6 +6988,8 @@ module Cross (M : sig
 
   val newvar : int -> ('l * 'r) t
 
+  val guard : Typing_guard.t -> ('l * 'r) t -> unit
+
   val disallow_left : ('l * 'r) t -> (disallowed * 'r) t
 
   val disallow_right : ('l * 'r) t -> ('l * disallowed) t
@@ -7004,27 +7010,35 @@ end) = struct
     | Ok () -> ()
     | Error e -> raise (M.crossing_failed e)
 
+  let later ?(level = get_current_level ()) ~guard mode check =
+    let mode' = M.newvar level in
+    M.guard guard mode;
+    M.guard guard mode';
+    mode', ~run:(check mode')
+
   (* If the crossing is delayed, return a fresh [mode'] and check
      [apply crossing mode <= mode'] once the crossing is known. *)
-  let left ~apply env ?modalities ?pp ty mode =
-    let mode = M.disallow_right mode in
+  let left ~apply env ?level ?modalities ?pp ty mode =
     upon_crossing env ?modalities ty
-      ~cross:(fun crossing -> apply crossing mode)
-      ~later:(fun _guard ->
-        let mode' = M.newvar (get_current_level ()) in
-        ( M.disallow_right mode',
-          ~run:(fun crossed -> check ?pp crossed mode') ))
+      ~cross:(fun crossing -> apply crossing (M.disallow_right mode))
+      ~later:(fun guard ->
+        let mode', ~run =
+          later ?level ~guard mode (fun mode' crossed ->
+              check ?pp crossed mode')
+        in
+        M.disallow_right mode', ~run)
 
   (* If the crossing is delayed, return a fresh [mode'] and check
      [mode' <= apply crossing mode] once the crossing is known. *)
-  let right ~apply env ?modalities ?pp ty mode =
-    let mode = M.disallow_left mode in
+  let right ~apply env ?level ?modalities ?pp ty mode =
     upon_crossing env ?modalities ty
-      ~cross:(fun crossing -> apply crossing mode)
-      ~later:(fun _guard ->
-        let mode' = M.newvar (get_current_level ()) in
-        ( M.disallow_left mode',
-          ~run:(fun crossed -> check ?pp mode' crossed) ))
+      ~cross:(fun crossing -> apply crossing (M.disallow_left mode))
+      ~later:(fun guard ->
+        let mode', ~run =
+          later ?level ~guard mode (fun mode' crossed ->
+              check ?pp mode' crossed)
+        in
+        M.disallow_left mode', ~run)
 end
 
 module Cross_with_regionality = Cross (struct
@@ -7047,36 +7061,50 @@ let cross_right env ?modalities ?pp ty mode =
   Cross_with_regionality.right ~apply:Crossing.apply_right
     env ?modalities ?pp ty mode
 
-let cross_left_with_locality env ?modalities ?pp ty mode =
+let cross_left_with_locality env ?level ?modalities ?pp ty mode =
   Cross_with_locality.left ~apply:Crossing.apply_left_with_locality
-    env ?modalities ?pp ty mode
+    env ?level ?modalities ?pp ty mode
 
-let cross_right_with_locality env ?modalities ?pp ty mode =
+let cross_right_with_locality env ?level ?modalities ?pp ty mode =
   Cross_with_locality.right ~apply:Crossing.apply_right_with_locality
-    env ?modalities ?pp ty mode
+    env ?level ?modalities ?pp ty mode
 
 (* The locality axis of the return mode of an arrow cannot cross modes,
    because a local-returning function might allocate in the caller's region,
    and this info must be preserved. The [_ret] variants below cross modes on
    all axes except locality and are to be used on return modes. *)
 
-let cross_left_with_locality_ret env ?modalities ?pp ty mode =
+let cross_left_with_locality_ret env ?level ?modalities ?pp ty mode =
   Cross_with_locality.left
     ~apply:(fun crossing mode ->
       With_locality.join
         [ Crossing.apply_left_with_locality crossing mode;
           With_locality.min_with_comonadic Areality
             (With_locality.proj_comonadic Areality mode) ])
-    env ?modalities ?pp ty mode
+    env ?level ?modalities ?pp ty mode
 
-let cross_right_with_locality_ret env ?modalities ?pp ty mode =
+let cross_right_with_locality_ret env ?level ?modalities ?pp ty mode =
   Cross_with_locality.right
     ~apply:(fun crossing mode ->
       With_locality.meet
         [ Crossing.apply_right_with_locality crossing mode;
           With_locality.max_with_comonadic Areality
             (With_locality.proj_comonadic Areality mode) ])
-    env ?modalities ?pp ty mode
+    env ?level ?modalities ?pp ty mode
+
+(* [moregeneneral pat subj] splits the generic level in two: the
+   [subject_level] (where modes of [subj] are rigid) and the pattern level for
+   [pat] is [generic_level].
+
+   Suspended mode crossings created by [moregen] must place constraints on the
+   pattern instance, otherwise the mode solver treats the mode variables as
+   rigid.
+
+   Such suspended crossings *cannot* outlive [moregeneral], lest the mode
+   variable be treated as polymorphic! Luckily, this is the case since
+   [moregeneral] defaults all suspended crossings via
+   [try_then_default_all_ivars]. *)
+let moregen_pattern_level = generic_level
 
 let moregen_mode_with_locality env ~is_ret ty v a1 a2 =
   let tighten () =
@@ -7096,8 +7124,9 @@ let moregen_mode_with_locality env ~is_ret ty v a1 a2 =
   in
   let submode_with_cross l r =
     let r' =
-      if is_ret then cross_right_with_locality_ret env ty r
-      else cross_right_with_locality env ty r
+      if is_ret
+      then cross_right_with_locality_ret ~level:moregen_pattern_level env ty r
+      else cross_right_with_locality ~level:moregen_pattern_level env ty r
     in
     With_locality.submode l r'
   in

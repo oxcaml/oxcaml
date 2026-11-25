@@ -21,3 +21,22 @@ module Fun = struct
 
   let get t x = t.f x
 end
+
+module Type = struct
+  module type S = sig
+    type t
+
+    val define_exn : unit -> (t, 'a) Stdlib.Type.eq
+  end
+
+  module Make () = struct
+    type t
+
+    let defined = ref false
+
+    let define_exn (type a) () : (t, a) Stdlib.Type.eq =
+      if !defined then Misc.fatal_error "Defined_later: type is already defined";
+      defined := true;
+      Obj.magic Stdlib.Type.Equal
+  end
+end
