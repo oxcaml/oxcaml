@@ -43,6 +43,9 @@ type t =
 
 let of_position position = { position; inlining_stack = [] }
 
+let function_entry function_ =
+  of_position (Position.create_function_entry function_)
+
 let position t = t.position
 
 let inlining_stack t = t.inlining_stack

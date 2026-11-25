@@ -193,6 +193,7 @@
   fdo_annotation
   fdo_dropped_counters
   fdo_metadata_format
+  fdo_profile
   file_sections
   lru
   id_counter

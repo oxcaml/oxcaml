@@ -366,12 +366,26 @@ module Traced = struct
 
   let decode t args =
     Decode (args @ ["-perf-script-output"; lbr t; "-binary"; exe t])
+
+  let profile t = path t ".fdo"
+
+  (* Decodes the trace into a profile and prints it. *)
+  let decode_profile t =
+    [decode t ["-o"; profile t]; Decode ["-dump"; profile t; "-binary"; exe t]]
 end
+
+(* Runs a traced program and prints the profile decoded from its trace. *)
+let traced_profile name =
+  let traced = { Traced.dir = name; source = name ^ ".ml" } in
+  dumps name ~platform:Linux_amd64
+    [Traced.compile traced]
+    (Traced.run traced @ Traced.decode_profile traced)
 
 let tests =
   [ Unit { name = "fdo_counters"; libraries = "ocamlcommon" };
     Unit { name = "metadata_format"; libraries = "ocamlcommon" };
     Unit { name = "perf_script_parsing"; libraries = "fdo_decode" };
+    Unit { name = "fdo_profile_queries"; libraries = "ocamlcommon" };
     unit "cmm_switch_counters";
     unit "selection_counters";
     unit "simplify_terminator_counters";
@@ -476,6 +490,9 @@ let tests =
        [Traced.compile_without_metadata traced fold; Traced.compile traced]
        (Traced.run traced ~without_metadata:[fold]
        @ [Traced.decode traced ["-dump-trace"]]));
+    (* The profiles of traced programs. *)
+    traced_profile "specialize";
+    traced_profile "jump_table";
     Codegen
       { sources =
           [ "body_hash.ml";
