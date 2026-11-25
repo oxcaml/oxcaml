@@ -13,3 +13,6 @@
  compiler_reference = "static_param_dynamic_arg_test.reference";
  check-ocamlc.byte-output;
 *)
+
+(* A dynamic module cannot be used as a parameter module whose interface is
+   static. *)
