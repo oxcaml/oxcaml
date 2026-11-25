@@ -543,8 +543,9 @@ testing:
 # it catches libraries those packages leave out.
 .PHONY: check-hacking-testing
 check-hacking-testing: _build/_bootinstall
+	$(dune) build @testsuite/gen/test_dirs || true # exits nonzero on promote
 	$(dune) build --only-packages $(merlin_index_packages) $(hacking_targets) \
-	  @testsuite/gen/test_dirs @testsuite/run/test
+	  @testsuite/run/test
 
 # The `hacking-emacs-poller` and `hacking-emacs-builder` targets make it
 # possible to run the polling build with Emacs's `M-x compile`.  You should run

@@ -7,6 +7,7 @@
 (subdir gen
   (rule
     (alias test_dirs)
+    (mode promote)
     (action (diff test_dirs.dune ../test_dirs.dune.gen))))
 
 (include gen/test_dirs.dune)

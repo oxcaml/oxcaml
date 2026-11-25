@@ -301,15 +301,6 @@ jobs:
         run: |
           opam env --set-root --set-switch --shell=cmd | sed -n 's/^set //p' | tee -a "$GITHUB_ENV"
 
-      - name: Disable any testcases
-        env:
-          DISABLE_TESTCASES: ${{ matrix.disable_testcases }}
-        run: |
-          disable_testcases="$DISABLE_TESTCASES"
-          if [ -n "$disable_testcases" ]; then
-            rm -rfv $disable_testcases
-          fi
-
       - name: Install custom OxCaml LLVM
         if: matrix.oxcaml_llvm_tag != '' && runner.os == 'Linux'
         env:
@@ -377,6 +368,17 @@ jobs:
           OCAML_BIN=$(opam var bin)
           codesign -s - -f --entitlements /tmp/core.entitlements $OCAML_BIN/ocamlc.opt
           codesign -s - -f --entitlements /tmp/core.entitlements $OCAML_BIN/ocamlopt.opt
+
+      - name: Disable any testcases
+        env:
+          DISABLE_TESTCASES: ${{ matrix.disable_testcases }}
+        run: |
+          disable_testcases="$DISABLE_TESTCASES"
+          if [ -n "$disable_testcases" ]; then
+            rm -rfv $disable_testcases
+            make _build/_bootinstall
+            dune b --auto-promote @testsuite/gen/test_dirs || true
+          fi
 
       - name: Build AST-dependent libraries against bootstrap compiler
         if: matrix.build_ast_dependent_libs == true
