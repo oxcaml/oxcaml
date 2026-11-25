@@ -530,7 +530,8 @@ let rec build_object_init_0
       let envs = if top then None else Some env in
       let ((_,inh_init), obj_init) =
         build_object_init ~transl_ctx cl_table obj params (envs,[]) copy_env
-          cl in
+          cl
+      in
       let scopes = transl_ctx.scopes in
       (* The closures creating objects are compiler-generated: the [obj_init]
          marker names them under the class. *)
