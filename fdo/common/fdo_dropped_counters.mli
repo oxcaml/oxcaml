@@ -143,6 +143,9 @@ val to_list : t -> (Fdo_counter.t * Reason.t) list
 (** One counter per line, with its reason. *)
 val print : Format.formatter -> t -> unit
 
+(** The line before them in the dump of [-dfdo-dropped-counters]. *)
+val dump_title : string
+
 (** {2 The counters dropped in the current compilation unit} *)
 
 val register : reason:Reason.t -> Fdo_annotation.t -> unit
