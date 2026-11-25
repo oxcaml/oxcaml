@@ -46,6 +46,24 @@
  (action (diff perf_script_parsing.output perf_script_parsing.output.corrected)))
 
 (executable
+ (name fdo_profile_queries)
+ (modules fdo_profile_queries)
+ (libraries ocamlcommon))
+
+(rule
+ (enabled_if (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   fdo_profile_queries.output.corrected
+   (run ./fdo_profile_queries.exe))))
+
+(rule
+ (alias runtest)
+ (enabled_if (= %{context_name} "main"))
+ (deps fdo_profile_queries.output fdo_profile_queries.output.corrected)
+ (action (diff fdo_profile_queries.output fdo_profile_queries.output.corrected)))
+
+(executable
  (name cmm_switch_counters)
  (modules cmm_switch_counters)
  (libraries ocamloptcomp))
@@ -827,6 +845,82 @@
    (= %{architecture} "amd64")))
  (deps decode_trace.output decode_trace.output.corrected)
  (action (diff decode_trace.output decode_trace.output.corrected)))
+
+(rule
+ (targets specialize.output.corrected)
+ (deps specialize.ml)
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
+ (action
+  (progn
+   (run mkdir -p specialize)
+   (setenv
+    OCAMLPARAM
+    ""
+    (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-metadata-names -color
+     never -o specialize/specialize.cmx specialize.ml))
+   (with-stdout-to
+    specialize.output.corrected
+    (progn
+     (run %{bin:ocamlopt.opt} -ccopt -no-pie -o specialize/specialize.exe
+      %{dep:tools/singlestep_profiler.o} specialize/specialize.cmx)
+     (system "./specialize/specialize.exe specialize/specialize.lbr")
+     (run %{bin:oxcaml-fdo-decode} -o specialize/specialize.fdo
+      -perf-script-output specialize/specialize.lbr -binary
+      specialize/specialize.exe)
+     (run %{bin:oxcaml-fdo-decode} -dump specialize/specialize.fdo -binary
+      specialize/specialize.exe))))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
+ (deps specialize.output specialize.output.corrected)
+ (action (diff specialize.output specialize.output.corrected)))
+
+(rule
+ (targets jump_table.output.corrected)
+ (deps jump_table.ml)
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
+ (action
+  (progn
+   (run mkdir -p jump_table)
+   (setenv
+    OCAMLPARAM
+    ""
+    (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-metadata-names -color
+     never -o jump_table/jump_table.cmx jump_table.ml))
+   (with-stdout-to
+    jump_table.output.corrected
+    (progn
+     (run %{bin:ocamlopt.opt} -ccopt -no-pie -o jump_table/jump_table.exe
+      %{dep:tools/singlestep_profiler.o} jump_table/jump_table.cmx)
+     (system "./jump_table/jump_table.exe jump_table/jump_table.lbr")
+     (run %{bin:oxcaml-fdo-decode} -o jump_table/jump_table.fdo
+      -perf-script-output jump_table/jump_table.lbr -binary
+      jump_table/jump_table.exe)
+     (run %{bin:oxcaml-fdo-decode} -dump jump_table/jump_table.fdo -binary
+      jump_table/jump_table.exe))))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
+ (deps jump_table.output jump_table.output.corrected)
+ (action (diff jump_table.output jump_table.output.corrected)))
 
 (rule
  (targets body_hash.default.without.code body_hash.default.with.code)
