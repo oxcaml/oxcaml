@@ -883,12 +883,10 @@
       ""
       (with-stderr-to
        specialize.with_profile.specialize.cmx.dump
-       (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
-        -no-cfg-stack-checks -O3 -fdo-profile specialize/specialize.fdo
-        -fdo-reorder-blocks -dfdo -color never -o
+       (run %{bin:ocamlopt.opt} -c -O3 -fdo-profile specialize/specialize.fdo
+        -fdo-reorder-blocks -fdo-reorder-functions -dfdo -color never -o
         specialize/with_profile/specialize.cmx specialize.ml)))
-     (run %{exe:tools/fdo_annotations.exe} renumber-blocks
-      specialize.with_profile.specialize.cmx.dump))))))
+     (run cat specialize.with_profile.specialize.cmx.dump))))))
 
 (rule
  (alias runtest)
@@ -899,6 +897,55 @@
    (= %{architecture} "amd64")))
  (deps specialize.output specialize.output.corrected)
  (action (diff specialize.output specialize.output.corrected)))
+
+(rule
+ (targets function_order.output.corrected)
+ (deps specialize.ml)
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")
+   %{bin-available:ld.lld}))
+ (action
+  (progn
+   (run mkdir -p function_order function_order/with_profile)
+   (setenv
+    OCAMLPARAM
+    ""
+    (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-metadata-names -color
+     never -o function_order/specialize.cmx specialize.ml))
+   (with-stdout-to
+    function_order.output.corrected
+    (progn
+     (run %{bin:ocamlopt.opt} -ccopt -no-pie -o function_order/specialize.exe
+      %{dep:tools/singlestep_profiler.o} function_order/specialize.cmx)
+     (system "./function_order/specialize.exe function_order/specialize.lbr")
+     (run %{bin:oxcaml-fdo-decode} -o function_order/specialize.fdo
+      -perf-script-output function_order/specialize.lbr -binary
+      function_order/specialize.exe)
+     (setenv
+      OCAMLPARAM
+      ""
+      (run %{bin:ocamlopt.opt} -c -O3 -fdo-profile function_order/specialize.fdo
+       -fdo-reorder-blocks -fdo-reorder-functions -color never -o
+       function_order/with_profile/specialize.cmx specialize.ml))
+     (run %{bin:ocamlopt.opt} -ccopt -no-pie -ccopt -fuse-ld=lld -o
+      function_order/specialize_lld.exe %{dep:tools/singlestep_profiler.o}
+      function_order/with_profile/specialize.cmx)
+     (system
+      "nm -n --defined-only function_order/specialize_lld.exe | grep ' [tT] camlSpecialize' | cut -d' ' -f3"))))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")
+   %{bin-available:ld.lld}))
+ (deps function_order.output function_order.output.corrected)
+ (action (diff function_order.output function_order.output.corrected)))
 
 (rule
  (targets jump_table.output.corrected)
@@ -937,12 +984,10 @@
       ""
       (with-stderr-to
        jump_table.with_profile.jump_table.cmx.dump
-       (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
-        -no-cfg-stack-checks -O3 -fdo-profile jump_table/jump_table.fdo
-        -fdo-reorder-blocks -dfdo -color never -o
+       (run %{bin:ocamlopt.opt} -c -O3 -fdo-profile jump_table/jump_table.fdo
+        -fdo-reorder-blocks -fdo-reorder-functions -dfdo -color never -o
         jump_table/with_profile/jump_table.cmx jump_table.ml)))
-     (run %{exe:tools/fdo_annotations.exe} renumber-blocks
-      jump_table.with_profile.jump_table.cmx.dump))))))
+     (run cat jump_table.with_profile.jump_table.cmx.dump))))))
 
 (rule
  (alias runtest)
@@ -974,10 +1019,10 @@
       ""
       (with-stderr-to
        hot_cold.cmx.dump
-       (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
-        -no-cfg-stack-checks -O3 -fdo-profile hot_cold.fdo -fdo-reorder-blocks
-        -dfdo -color never -o hot_cold.cmx hot_cold.ml)))
-     (run %{exe:tools/fdo_annotations.exe} renumber-blocks hot_cold.cmx.dump))))))
+       (run %{bin:ocamlopt.opt} -c -O3 -fdo-profile hot_cold.fdo
+        -fdo-reorder-blocks -fdo-reorder-functions -dfdo -color never -o
+        hot_cold.cmx hot_cold.ml)))
+     (run cat hot_cold.cmx.dump))))))
 
 (rule
  (alias runtest)

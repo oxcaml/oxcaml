@@ -424,17 +424,25 @@ let reorder_blocks_random ppf_dump cl =
     pass_dump_cfg_if ppf_dump Oxcaml_flags.dump_cfg
       "After reorder_blocks_random" cl
 
+(* With -fdo-profile, the execution counts of the function's blocks: printed
+   with -dfdo, giving the call graph of the function with -fdo-reorder-functions
+   and laying out its blocks with -fdo-reorder-blocks. *)
 let fdo_layout ppf_dump cl =
   match Oxcaml_flags.fdo_profile () with
   | None -> cl
   | Some profile ->
     let dump = if !Oxcaml_flags.dump_fdo then Some ppf_dump else None in
-    if Option.is_none dump && not !Oxcaml_flags.fdo_reorder_blocks
+    let reorder_blocks = !Oxcaml_flags.fdo_reorder_blocks
+    and reorder_functions = !Oxcaml_flags.fdo_reorder_functions in
+    if Option.is_none dump && not (reorder_blocks || reorder_functions)
     then cl
     else
       let counts = Cfg_fdo_counts.compute profile cl in
       Option.iter (fun ppf -> Cfg_fdo_counts.dump ppf counts) dump;
-      if not !Oxcaml_flags.fdo_reorder_blocks
+      if reorder_functions
+      then
+        Cfg_fdo_call_graph.record ~dump profile counts (Cfg_with_layout.cfg cl);
+      if not reorder_blocks
       then cl
       else (
         Cfg_fdo_layout.reorder_blocks counts cl;

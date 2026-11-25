@@ -53,6 +53,7 @@ type step =
         exe : string
       }
   | Run of string list
+  | Shell of string
   | Compile of compile  (** After the compilations of the test. *)
   | Cat of string
   | To_file of string * step  (** The output of the step, in a file. *)
@@ -62,6 +63,7 @@ type platform =
   | Any
   | Linux
   | Linux_amd64
+  | Linux_amd64_lld  (** Where [ld.lld] is installed. *)
 
 type test =
   | Unit of
@@ -94,7 +96,14 @@ let enabled_if ~platform =
       | Any -> main
       | Linux -> List [Atom "and"; main; linux]
       | Linux_amd64 ->
-        List [Atom "and"; main; linux; equal "%{architecture}" "amd64"]) ]
+        List [Atom "and"; main; linux; equal "%{architecture}" "amd64"]
+      | Linux_amd64_lld ->
+        List
+          [ Atom "and";
+            main;
+            linux;
+            equal "%{architecture}" "amd64";
+            Atom "%{bin-available:ld.lld}" ]) ]
 
 let diff ~platform name =
   let output = name ^ ".output" and corrected = name ^ ".output.corrected" in
@@ -209,7 +218,8 @@ let stanzas = function
       @ List.filter_map
           (function
             | Compile compile -> Some compile
-            | Annotations _ | Decode _ | Link _ | Run _ | Cat _ | To_file _ ->
+            | Annotations _ | Decode _ | Link _ | Run _ | Shell _ | Cat _
+            | To_file _ ->
               None)
           steps
     in
@@ -236,6 +246,7 @@ let stanzas = function
       | Run command ->
         (* Through the shell, as the program is not a target of a rule. *)
         field "system" [Atom ("\"./" ^ String.concat " " command ^ "\"")]
+      | Shell command -> field "system" [Atom ("\"" ^ command ^ "\"")]
       | Compile c -> compile_action ~ci_flags c
       | Cat file -> field "run" (atoms ["cat"; file])
       | To_file (file, s) -> field "with-stdout-to" [Atom file; step s]
@@ -398,7 +409,12 @@ end
 let with_profile ~profile ~output source =
   let compile =
     compile ~output ~dump:true
-      ["-O3"; "-fdo-profile"; profile; "-fdo-reorder-blocks"; "-dfdo"]
+      [ "-O3";
+        "-fdo-profile";
+        profile;
+        "-fdo-reorder-blocks";
+        "-fdo-reorder-functions";
+        "-dfdo" ]
       source
   in
   [Compile compile; Annotations ["renumber-blocks"; dump_file output]]
@@ -525,6 +541,33 @@ let tests =
        @ [Traced.decode traced ["-dump-trace"]]));
     (* The profiles of traced programs. *)
     traced_profile "specialize";
+    (* The order of the functions of an executable linked by lld, by the call
+       graph profile of its compilation with a profile (see
+       backend/fdo_call_graph.ml), with lld's default algorithm (cdsort), by
+       address. *)
+    (let traced = { Traced.dir = "function_order"; source = "specialize.ml" } in
+     let cmx = "function_order/with_profile/specialize.cmx" in
+     let exe = "function_order/specialize_lld.exe" in
+     dumps "function_order" ~platform:Linux_amd64_lld
+       [Traced.compile traced]
+       (Traced.run traced
+       @ [ Traced.decode traced ["-o"; Traced.profile traced];
+           Compile
+             (compile ~output:cmx
+                [ "-O3";
+                  "-fdo-profile";
+                  Traced.profile traced;
+                  "-fdo-reorder-blocks";
+                  "-fdo-reorder-functions" ]
+                "specialize.ml");
+           Link
+             { flags = ["-ccopt"; "-no-pie"; "-ccopt"; "-fuse-ld=lld"];
+               objects = ["%{dep:tools/singlestep_profiler.o}"; cmx];
+               exe
+             };
+           Shell
+             ("nm -n --defined-only " ^ exe
+            ^ " | grep ' [tT] camlSpecialize' | cut -d' ' -f3") ]));
     traced_profile "jump_table";
     (* A profile written by hand, from the body hashes of the -dfdo dump. *)
     dumps "hot_cold" ~platform:Linux_amd64 []
