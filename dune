@@ -201,6 +201,7 @@
   fdo_counter
   fdo_annotation
   fdo_metadata_format
+  fdo_profile
   file_sections
   lru
   id_counter

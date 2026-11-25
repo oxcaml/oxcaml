@@ -1,0 +1,14 @@
+entry of the out-of-line g: 100 in 100..100
+branch of the out-of-line g: 100 in 100..100
+branch of g inlined at c1: 900 in 900..900
+branch of g inlined at c2: 100 in 100..100
+branch of g inlined at c3: 0 in 0..0
+branch of g inlined at c1 of another body: in 0..1000
+other arm of the branch: 0 in 0..0
+branch of another body of g: in 0..
+recorded count of the copy at c1: 900
+call targets of c2: 1, of c1: 0
+branch of g inlined at c2, with lost context: 40 in 30..40
+branch of the out-of-line g, with lost context: 40 in 40..40
+g: same; g edited: changed; h: unknown
+truncated profile: error

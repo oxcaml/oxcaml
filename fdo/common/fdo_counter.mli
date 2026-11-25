@@ -74,6 +74,9 @@ type t
 (** A counter at the given position, with no inlining context. *)
 val of_position : Position.t -> t
 
+(** The counter of the function's entry, with no inlining context. *)
+val function_entry : Function.t -> t
+
 (** The innermost position: where the counter is in the source program. *)
 val position : t -> Position.t
 
