@@ -1,3 +1,4 @@
+import Lean
 namespace Oxbow.Model
 
 inductive PredefinedType : Type where
@@ -549,5 +550,19 @@ attribute [pp_nodot]
   Expr.staticRaise Expr.stringSwitch Expr.switch Expr.tryWith Expr.val Expr.var
   Expr.whileLoop
   -- Please keep this up to date when adding new constructors!
+
+open Lean Meta PrettyPrinter Delaborator SubExpr
+
+/-- Instead of printing `Oxbow.Model.A.B.C...Z.foo`, print `.foo`. -/
+@[delab app]
+def delabCtor : Delab := do
+  let expr ← getExpr
+  let .const name _ := expr.getAppFn | failure
+  unless (`Oxbow.Model).isPrefixOf name do failure
+  let dotted ← `(.$(mkIdent (Name.mkSimple name.getString!)))
+  match ← delabApp with
+  | `($_:ident) => pure dotted
+  | `($_:ident $args*) => `($dotted $args*)
+  | other => pure other
 
 end Oxbow.Model
