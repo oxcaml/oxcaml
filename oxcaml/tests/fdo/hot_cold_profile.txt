@@ -1,0 +1,4 @@
+# The entry of [f], and its branch on the edge to [hot]: the edge to [cold]
+# never executes.
+100 Hot_cold.f 0 16665463 entry
+100 Hot_cold.f 0 16665463 0 1
