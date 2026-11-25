@@ -136,15 +136,15 @@ let lowest_level = Ident.lowest_scope
 
    The lifecycle of a pool is a state machine (see [pool_state]):
 
-     with_new_pool         swept           added to
-    ---------------> Open -------> Closed ----------> Pending
-                                     ^                   |
-                                     +-------------------+
-                                            swept
+     with_new_pool         swept           added to, or a node dies
+    ---------------> Open -------> Closed -------------------------> Pending
+                                     ^                                  |
+                                     +----------------------------------+
+                                                   swept
 
-   - [Closed]: empty (see [Ctype.exit_pool]).
-   - [Pending]: may contain new nodes ([mark_if_closed]). Swept once
-     [sweep_semaphore] is free. *)
+   - [Closed]: contains only live nodes (see [Ctype.exit_pool]).
+   - [Pending]: may contain new or dead nodes ([mark_if_closed],
+     [release_var]). Swept once [sweep_semaphore] is free. *)
 
 type pool_contents =
   { types : transient_expr list;
@@ -155,8 +155,8 @@ type pool_contents =
 
 type pool_state =
   | Open
-  | Closed  (** Left: empty. *)
-  | Pending  (** Left, but may contain new nodes: to be swept. *)
+  | Closed  (** Left: contains only live nodes. *)
+  | Pending  (** Left, but may contain nodes that are not live: to be swept. *)
 
 type pool =
   { level: int;
@@ -314,17 +314,37 @@ let add_to_sort_pool ~level v =
 let () =
   Jkind_types.Sort.set_add_to_pool add_to_sort_pool
 
+let add_to_mode_pool_in pool v =
+  assert (pool.level <= Mode.var_level v);
+  pool.modes <- v :: pool.modes;
+  mark_if_closed pool
+
 let add_to_mode_pool ~level v =
   if level >= generic_level || level <= lowest_level
   then ()
   else
     let pool = pool_of_level level !pool_stack in
-    pool.modes <- v :: pool.modes;
-    mark_if_closed pool
+    add_to_mode_pool_in pool v
+
+let pool_eq : (Mode.Pool.t, pool) Stdlib.Type.eq = Mode.Pool.define_exn ()
+
+(* A variable guarded by a released guard: if it is a partial generic that is
+   no longer live, its pool is swept, once [sweep_semaphore] is free. *)
+let release_var v =
+  let Stdlib.Type.Equal = pool_eq in
+  match Mode.dead_partial_pool v with
+  | None -> ()
+  | Some pool -> with_sweep_semaphore (fun () -> mark_if_closed pool)
 
 let () =
-  Defined_later.Fun.define_exn Mode.add_to_pool_later (fun v ~level ->
-      add_to_mode_pool ~level v)
+  let Stdlib.Type.Equal = pool_eq in
+  Defined_later.Fun.define_exn Mode.current_pool_later current_pool;
+  Defined_later.Fun.define_exn Mode.pool_of_level_later pool_of_level;
+  Defined_later.Fun.define_exn Mode.add_to_pool_later add_to_mode_pool_in
+
+let () =
+  let Stdlib.Type.Equal = Mode.guarded_var in
+  Defined_later.Fun.define_exn Typing_guard.release_var_later release_var
 
 let add_to_ivar_pool ~level ty =
   let pool = pool_of_level level !pool_stack in
