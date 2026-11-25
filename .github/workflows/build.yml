@@ -34,7 +34,7 @@ jobs:
             build_ast_dependent_libs: true
             check_installed: true
             check_hacking: true
-            sysdeps: gdb
+            sysdeps: gdb lld
 
           - name: dissector-assembler (x86_64-linux)
             os: warp-ubuntu-latest-x64-8x
