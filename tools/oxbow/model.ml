@@ -1,87 +1,3 @@
-type module_statics =
-  | Compilation_unit of
-      { name : Global_module.Name.t
-      }
-  | Module_field of
-      { within : module_statics
-      ; index : int
-      }
-  | Module_var of
-      { de_bruijn : int
-      }
-
-type module_type =
-  | Signature of
-      { absent : type_decl list
-      ; present : module_item_present_at_runtime list
-      }
-  | Functor of
-      { parameter : module_type
-      ; result : module_type
-      }
-  | Generative_functor of
-      { result : module_type
-      }
-
-and type_decl =
-  { arity : int
-  ; manifest : val_type option
-  }
-
-and module_item_present_at_runtime =
-  | Type_extension
-  | Module of module_type (* ...and not just an alias like [module M = N] *)
-  | Val of val_type
-
-and val_type =
-  | Arrow of
-      { domain : val_type
-      ; codomain : val_type
-      }
-  | Constr of
-      { constr : type_constr
-      ; args : val_type list
-      }
-  | First_class_module of
-      { signature : module_type
-      }
-  | Poly of
-      { body : val_type
-      }
-  | Product of
-      { components : val_type list
-      }
-  | Type_var of
-      { de_bruijn : int
-      }
-
-and type_constr =
-  | Type_constr_field of
-      { within : module_statics
-      ; index : int
-      }
-  | Predef of predef
-
-and predef =
-  | Array
-  | Atomic_loc
-  | Bool
-  | Bytes
-  | Char
-  | Exn
-  | Extension_constructor
-  | Float
-  | Int
-  | Int32
-  | Int64
-  | Lazy_t
-  | List
-  | Nativeint
-  | Option
-  | Or_null
-  | String
-  | Unit
-
 module rec Expr : sig
   type mutability =
     | Immutable
@@ -371,12 +287,10 @@ and Value : sig
     | Immediate of
         { bits_above_lsb : int
         }
-    | Indirection of
-        { indirection : indirection
-        }
+    | Indirection of indirection
 
   and indirection =
-    | Immutable of
+    | No_mutable_fields of
         { block : block
         }
 
@@ -405,3 +319,97 @@ and Value : sig
     | Boxed_int64
     | Boxed_nativeint
 end = Value
+
+type module_statics =
+  | Compilation_unit of
+      { name : Global_module.Name.t
+      }
+  | Module_field of
+      { within : module_statics
+      ; index : int
+      }
+  | Module_var of
+      { de_bruijn : int
+      }
+
+type module_type =
+  | Signature of
+      { absent : module_item_absent_at_runtime list
+      ; present : module_item_present_at_runtime list
+      }
+  | Functor of
+      { parameter : module_type
+      ; result : module_type
+      }
+  | Generative_functor of
+      { result : module_type
+      }
+
+and type_decl =
+  { arity : int
+  ; manifest : val_type option
+  }
+
+and law_decl =
+  { params : val_type list
+  ; assumptions : Expr.t list
+  ; conclusion : Expr.t
+  }
+
+and module_item_absent_at_runtime =
+  | Type of type_decl
+  | Law of law_decl
+
+and module_item_present_at_runtime =
+  | Type_extension
+  | Module of module_type (* ...and not just an alias like [module M = N] *)
+  | Val of val_type
+
+and val_type =
+  | Arrow of
+      { domain : val_type
+      ; codomain : val_type
+      }
+  | Constr of
+      { constr : type_constr
+      ; args : val_type list
+      }
+  | First_class_module of
+      { signature : module_type
+      }
+  | Poly of
+      { body : val_type
+      }
+  | Product of
+      { components : val_type list
+      }
+  | Type_var of
+      { de_bruijn : int
+      }
+
+and type_constr =
+  | Type_constr_field of
+      { within : module_statics
+      ; index : int
+      }
+  | Predef of predef
+
+and predef =
+  | Array
+  | Atomic_loc
+  | Bool
+  | Bytes
+  | Char
+  | Exn
+  | Extension_constructor
+  | Float
+  | Int
+  | Int32
+  | Int64
+  | Lazy_t
+  | List
+  | Nativeint
+  | Option
+  | Or_null
+  | String
+  | Unit

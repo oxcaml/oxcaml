@@ -79,6 +79,8 @@
    %{exe:../../../main_native.exe}
    -I
    ../../../stdlib/build
+   -extension
+   laws
    -bin-annot
    -stop-after
    typing

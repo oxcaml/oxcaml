@@ -262,9 +262,7 @@ and structured_constant : Lambda.structured_constant -> Model.Value.t =
   | Const_block (tag, fields) ->
     let values = List.map structured_constant fields in
     Indirection
-      { indirection =
-          Immutable { block = { tag; contents = Values { values } } }
-      }
+      (No_mutable_fields { block = { tag; contents = Values { values } } })
   | other ->
     raise
       (Error.Message
@@ -276,12 +274,10 @@ and structured_constant : Lambda.structured_constant -> Model.Value.t =
 and custom (operations : Model.Value.custom_operations) (payload : int64)
     : Model.Value.t =
   Indirection
-    { indirection =
-        Immutable
-          { block =
-              { tag = Obj.custom_tag; contents = Custom { operations; payload } }
-          }
-    }
+    (No_mutable_fields
+       { block =
+           { tag = Obj.custom_tag
+           ; contents = Custom { operations; payload } } })
 
 and constant : Typedtree.constant -> Model.Value.t =
   begin function
@@ -294,10 +290,8 @@ and constant : Typedtree.constant -> Model.Value.t =
   | Const_string (s, _, _) ->
     let bytes = List.map Char.code (List.of_seq (String.to_seq s)) in
     Indirection
-      { indirection =
-          Immutable
-            { block = { tag = Obj.string_tag; contents = Bytes { bytes } } }
-      }
+      (No_mutable_fields
+         { block = { tag = Obj.string_tag; contents = Bytes { bytes } } })
   | other ->
     raise
       (Error.Message
@@ -512,28 +506,34 @@ and switch_case
 let impl = lambda { variables = []; labels = [] }
 
 module Signature_parts = struct
+  type module_item_absent_at_runtime =
+    | Type of Types.type_declaration
+    | Law of Types.law_declaration
+
   type module_item_present_at_runtime =
-    | Module of Ident.t * Types.module_type
-    | Val of Ident.t * Types.type_expr
-    | Type_extension of Ident.t
+    | Module of Types.module_type
+    | Val of Types.type_expr
+    | Type_extension
 
   type t =
-    { absent : (Ident.t * Types.type_declaration) list
-    ; present : module_item_present_at_runtime list
+    { absent : (Ident.t * module_item_absent_at_runtime) list
+    ; present : (Ident.t * module_item_present_at_runtime) list
     }
 
   let push (item : Types.signature_item) (parts : t) : t =
     match item with
     | Sig_type (id, decl, _, _) ->
-      { parts with absent = (id, decl) :: parts.absent }
+      { parts with absent = (id, Type decl) :: parts.absent }
     | Sig_value (id, { val_type; val_kind = Val_reg _; _ }, _) ->
-      { parts with present = Val (id, val_type) :: parts.present }
+      { parts with present = (id, Val val_type) :: parts.present }
     | Sig_module (id, Mp_present, { md_type; _ }, _, _) ->
       { parts with
-        present = Module (id, md_type) :: parts.present
+        present = (id, Module md_type) :: parts.present
       }
     | Sig_typext (id, _, _, _) ->
-      { parts with present = Type_extension id :: parts.present }
+      { parts with present = (id, Type_extension) :: parts.present }
+    | Sig_law (id, decl, _) ->
+      { parts with absent = (id, Law decl) :: parts.absent }
     | Sig_value (_, { val_kind = Val_prim _; _ }, _)
     | Sig_module (_, Mp_absent, _, _, _)
     | Sig_modtype _
@@ -548,8 +548,7 @@ module Signature_parts = struct
               Printtyp.signature [other]))
 
   let of_items (items : Types.signature) : t =
-    List.fold_right push items
-      { absent = []; present = [] }
+    List.fold_right push items { absent = []; present = [] }
 
   let of_module_type : Types.module_type -> t = function
     | Mty_signature items -> of_items items
@@ -563,9 +562,10 @@ module Signature_parts = struct
   let find_module (matches : Ident.t -> bool) (parts : t)
       : (int * Types.module_type) option =
     List.find_mapi
-      (fun index -> function
-         | Module (id, md_type) when matches id -> Some (index, md_type)
-         | Module _ | Val _ | Type_extension _ -> None)
+      (fun index (id, present) ->
+         match present with
+         | Module md_type when matches id -> Some (index, md_type)
+         | Module _ | Val _ | Type_extension -> None)
       parts.present
 
   let find_type (matches : Ident.t -> bool) (parts : t) : int option =
@@ -666,6 +666,25 @@ module Resolve = struct
       Type_constr_field { within; index }
 end
 
+let rec spec_expr
+    ~(env : Env.t)
+    ~(module_variables : Signature_parts.t list)
+    (context : context)
+    : Spec.expression -> Model.Expr.t = function
+  | Sexp_var id -> Var { de_bruijn = de_bruijn context id }
+  | Sexp_global path ->
+    raise
+      (Error.Message
+         (Format.asprintf "law global not in scope: %a"
+            (Format_doc.compat Path.print) path))
+  | Sexp_constant (Const_int bits_above_lsb) ->
+    Value (Immediate { bits_above_lsb })
+  | Sexp_apply (func, args) ->
+    let apply (func : Model.Expr.t) (_, arg, _) : Model.Expr.t =
+      Apply { func; arg = spec_expr ~env ~module_variables context arg }
+    in
+    List.fold_left apply (spec_expr ~env ~module_variables context func) args
+
 let rec val_type
     ~(env : Env.t)
     ~(module_variables : Signature_parts.t list)
@@ -754,7 +773,7 @@ and module_type
   | Mty_functor (Named (Some id, parameter, _), result, _, _) ->
     let parameter = Mtype.scrape env parameter in
     let scope : Signature_parts.t =
-      { absent = []; present = [ Module (id, parameter) ] }
+      { absent = []; present = [id, Module parameter] }
     in
     Functor
       { parameter = module_type ~env ~module_variables parameter
@@ -795,25 +814,53 @@ and signature
   Signature
     { absent =
         List.map
-          (fun (id, td) -> type_decl ~env ~module_variables id td)
+          (fun (id, absent) ->
+             module_item_absent_at_runtime ~env ~module_variables id absent)
           parts.absent
     ; present =
         List.map
-          (module_item_present_at_runtime ~env ~module_variables)
+          (fun (_id, present) ->
+             module_item_present_at_runtime ~env ~module_variables present)
           parts.present
     }
+
+and law
+    ~(env : Env.t)
+    ~(module_variables : Signature_parts.t list)
+    ({ law_params; law_assumptions; law_conclusion; _ } : Types.law_declaration)
+    : Model.law_decl =
+  let context =
+    bind_variables (List.map fst law_params) { variables = []; labels = [] }
+  in
+  let spec_expr = spec_expr ~env ~module_variables context in
+  { params =
+      List.map
+        (fun (_, ty) -> val_type ~env ~module_variables ~type_variables:[] ty)
+        law_params
+  ; assumptions = List.map spec_expr law_assumptions
+  ; conclusion = spec_expr law_conclusion
+  }
 
 and module_item_present_at_runtime
     ~(env : Env.t)
     ~(module_variables : Signature_parts.t list)
     : Signature_parts.module_item_present_at_runtime ->
       Model.module_item_present_at_runtime = function
-  | Module (_, md_type) -> Module (module_type ~env ~module_variables md_type)
-  | Val (_, ty) ->
+  | Module md_type -> Module (module_type ~env ~module_variables md_type)
+  | Val ty ->
     Val
       (poly ~env ~module_variables ~type_variables:[] ty
          (Ctype.free_variables ty))
-  | Type_extension _ -> Type_extension
+  | Type_extension -> Type_extension
+
+and module_item_absent_at_runtime
+    ~(env : Env.t)
+    ~(module_variables : Signature_parts.t list)
+    (id : Ident.t)
+    : Signature_parts.module_item_absent_at_runtime ->
+      Model.module_item_absent_at_runtime = function
+  | Type decl -> Type (type_decl ~env ~module_variables id decl)
+  | Law decl -> Law (law ~env ~module_variables decl)
 
 let intf ({ sig_type; _ } : Typedtree.signature) : Model.module_type =
   signature ~env:Env.empty ~module_variables:[] sig_type

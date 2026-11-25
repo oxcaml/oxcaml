@@ -23,41 +23,41 @@ let mutability : Model.Expr.mutability -> Json.t = function
   | Immutable -> Json.String "immutable"
   | Mutable -> Json.String "mutable"
 
-let rec impl : Model.Expr.t -> Json.t = function
+let rec expr : Model.Expr.t -> Json.t = function
   | Apply { func; arg } ->
     Json.Object
-      [ "func", impl func
-      ; "arg", impl arg
+      [ "func", expr func
+      ; "arg", expr arg
       ]
     |> tag "apply"
   | Assign { de_bruijn; value } ->
-    Json.Object [ "deBruijn", Json.int de_bruijn; "value", impl value ]
+    Json.Object [ "deBruijn", Json.int de_bruijn; "value", expr value ]
     |> tag "assign"
   | Field { within; index } ->
     Json.Object
-      [ "indexInto", impl within
+      [ "indexInto", expr within
       ; "index", Json.int index
       ]
     |> tag "field"
   | For { start; stop; direction; body } ->
     Json.Object
-      [ "start", impl start
-      ; "stop", impl stop
+      [ "start", expr start
+      ; "stop", expr stop
       ; ( "direction"
         , match direction with
           | Upto -> Json.String "upto"
           | Downto -> Json.String "downto" )
-      ; "body", impl body
+      ; "body", expr body
       ]
     |> tag "forLoop"
-  | Function { body } -> impl body |> tag "body" |> tag "function"
+  | Function { body } -> expr body |> tag "body" |> tag "function"
   | Let_binding { bound; body } ->
-    Json.Object [ "bound", impl bound; "body", impl body ] |> tag "letBinding"
+    Json.Object [ "bound", expr bound; "body", expr body ] |> tag "letBinding"
   | Let_rec { bindings; body } ->
-    Json.Object [ "bindings", array impl bindings; "body", impl body ]
+    Json.Object [ "bindings", array expr bindings; "body", expr body ]
     |> tag "letRec"
   | Mutable_let { bound; body } ->
-    Json.Object [ "bound", impl bound; "body", impl body ] |> tag "mutableLet"
+    Json.Object [ "bound", expr bound; "body", expr body ] |> tag "mutableLet"
   | Mutable_var { de_bruijn } ->
     Json.int de_bruijn |> tag "deBruijn" |> tag "mutableVar"
   | Predef_exception { name } ->
@@ -65,31 +65,31 @@ let rec impl : Model.Expr.t -> Json.t = function
   | Primitive p -> primitive p |> tag "primitive" |> tag "primitive"
   | Static_catch { body; n_params; handler } ->
     Json.Object
-      [ "body", impl body
+      [ "body", expr body
       ; "nParams", Json.int n_params
-      ; "handler", impl handler
+      ; "handler", expr handler
       ]
     |> tag "staticCatch"
   | Static_raise { label; args } ->
-    Json.Object [ "label", Json.int label; "args", array impl args ]
+    Json.Object [ "label", Json.int label; "args", array expr args ]
     |> tag "staticRaise"
   | Scalar_operation operation ->
     scalar_operation operation |> tag "operation" |> tag "scalarOperation"
   | String_switch { scrutinee; cases; default } ->
     Json.Object
-      [ "scrutinee", impl scrutinee
+      [ "scrutinee", expr scrutinee
       ; "cases", array string_switch_case cases
-      ; "default", option impl default
+      ; "default", option expr default
       ]
     |> tag "stringSwitch"
   | Switch { scrutinee; n_consts; n_blocks; consts; blocks; failaction } ->
     Json.Object
-      [ "scrutinee", impl scrutinee
+      [ "scrutinee", expr scrutinee
       ; "nImmediates", Json.int n_consts
       ; "nBlocks", Json.int n_blocks
       ; "immediates", array immediate_switch_case consts
       ; "blocks", array block_switch_case blocks
-      ; "failAction", option impl failaction
+      ; "failAction", option expr failaction
       ]
     |> tag "switch"
   | Compilation_unit { name } ->
@@ -99,12 +99,12 @@ let rec impl : Model.Expr.t -> Json.t = function
   | Value v ->
     value v |> tag "value" |> tag "val"
   | Try_with { body; handler } ->
-    Json.Object [ "body", impl body; "handler", impl handler ]
+    Json.Object [ "body", expr body; "handler", expr handler ]
     |> tag "tryWith"
   | Var { de_bruijn } ->
     Json.int de_bruijn |> tag "deBruijn" |> tag "var"
   | While { condition; body } ->
-    Json.Object [ "condition", impl condition; "body", impl body ]
+    Json.Object [ "condition", expr condition; "body", expr body ]
     |> tag "whileLoop"
 
 and value : Model.Value.t -> Json.t = function
@@ -113,9 +113,9 @@ and value : Model.Value.t -> Json.t = function
     |> tag "bitsAboveLsb"
     |> tag "imm"
     |> tag "immediate"
-  | Indirection { indirection } ->
+  | Indirection indirection ->
     begin match indirection with
-    | Immutable { block } ->
+    | No_mutable_fields { block } ->
       begin match block with
       | { tag = i; contents } ->
         let contents =
@@ -128,7 +128,7 @@ and value : Model.Value.t -> Json.t = function
             array Json.int bytes
             |> tag "data"
             |> tag "bytes"
-          | Closure { body } -> impl body |> tag "body" |> tag "closure"
+          | Closure { body } -> expr body |> tag "body" |> tag "closure"
           | Custom { operations; payload } ->
             Json.Object
               [ ( "operations"
@@ -154,20 +154,20 @@ and value : Model.Value.t -> Json.t = function
 
 and string_switch_case
     ({ string; body } : Model.Expr.string_switch_case) : Json.t =
-  Json.Object [ "bytes", bytes string; "body", impl body ]
+  Json.Object [ "bytes", bytes string; "body", expr body ]
 
 and immediate_switch_case
     ({ case; body_if_matched } : Model.Expr.switch_case) : Json.t =
   Json.Object
     [ "immediate", Json.int case |> tag "bitsAboveLsb"
-    ; "body", impl body_if_matched
+    ; "body", expr body_if_matched
     ]
 
 and block_switch_case
     ({ case; body_if_matched } : Model.Expr.switch_case) : Json.t =
   Json.Object
     [ "tag", Json.int case
-    ; "body", impl body_if_matched
+    ; "body", expr body_if_matched
     ]
 
 and scalar_operation : Model.Expr.Scalar_operation.t -> Json.t = function
@@ -175,22 +175,22 @@ and scalar_operation : Model.Expr.Scalar_operation.t -> Json.t = function
     Json.Object
       [ "source", integral_width source
       ; "destination", integral_width destination
-      ; "arg", impl arg
+      ; "arg", expr arg
       ]
     |> tag "cast"
   | Unary { width; operation; arg } ->
     Json.Object
       [ "width", integral_width width
       ; "operation", unary_scalar_operation operation
-      ; "arg", impl arg
+      ; "arg", expr arg
       ]
     |> tag "unary"
   | Binary { width; operation; lhs; rhs } ->
     Json.Object
       [ "width", integral_width width
       ; "operation", binary_scalar_operation operation
-      ; "lhs", impl lhs
-      ; "rhs", impl rhs
+      ; "lhs", expr lhs
+      ; "rhs", expr rhs
       ]
     |> tag "binary"
 
@@ -398,7 +398,7 @@ let type_constr : Model.type_constr -> Json.t = function
 let rec module_type : Model.module_type -> Json.t = function
   | Signature { absent; present } ->
     Json.Object
-      [ "absent", array type_decl absent
+      [ "absent", array module_item_absent_at_runtime absent
       ; "present", array module_item_present_at_runtime present
       ]
     |> tag "signature"
@@ -416,6 +416,18 @@ and type_decl ({ manifest; arity } : Model.type_decl) : Json.t =
     [ "manifest", option val_type manifest
     ; "arity", Json.int arity
     ]
+
+and law ({ params; assumptions; conclusion } : Model.law_decl) : Json.t =
+  Json.Object
+    [ "params", array val_type params
+    ; "assumptions", array expr assumptions
+    ; "conclusion", expr conclusion
+    ]
+
+and module_item_absent_at_runtime
+    : Model.module_item_absent_at_runtime -> Json.t = function
+  | Type decl -> type_decl decl |> tag "decl" |> tag "typeDecl"
+  | Law decl -> law decl |> tag "decl" |> tag "law"
 
 and module_item_present_at_runtime
     : Model.module_item_present_at_runtime -> Json.t = function
@@ -444,3 +456,4 @@ and val_type : Model.val_type -> Json.t = function
   | Type_var { de_bruijn } -> Json.int de_bruijn |> tag "deBruijn" |> tag "var"
 
 let intf = module_type
+let impl = expr
