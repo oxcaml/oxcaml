@@ -6,13 +6,42 @@ open Oxbow.Reduction
 
 abbrev expectedInterface : ModuleType Parametric :=
   let int : ValType Parametric := .constr (.predef .int) []
-  let t : ValType Parametric := .constr (.field (.var 0) 0) []
+  let t : ValType Parametric := .constr (.inModule (.inContext 0) 0) []
   let t_option : ValType Parametric := .constr (.predef .option) [t]
   let create : ValType Parametric := .arrow int t_option
   let get : ValType Parametric := .arrow t int
 
   .signature
-    (absent := [{ manifest := .abstract .parametric, arity := 0 }])
+    (absent :=
+      [ .typeDecl { manifest := .abstract .parametric, arity := 0 }
+      , .law
+          { params := [.constr (.inModule (.inContext 0) 0) []]
+          , assumptions := []
+          , conclusion :=
+              .apply
+                (.apply
+                  (.function
+                    (.function
+                      (.apply
+                        (.apply
+                          (.primitive (.cCall "caml_equal"))
+                          (.var 1))
+                        (.var 0))))
+                  (.apply
+                    (.apply
+                      (.function
+                        (.function
+                          (.scalarOperation
+                            (.binary .int
+                              (.integral (.modulo true .signed))
+                              (.var 1)
+                              (.var 0)))))
+                      (.apply
+                        (.var 1)
+                        (.var 0)))
+                    (.val (.immediate (.mk 2#63)))))
+                (.val (.immediate (.mk 0#63))) }
+          ])
     (present := [.val create, .val get])
 
 abbrev expectedImplementation : Expr :=
@@ -57,13 +86,42 @@ def evenImmediates : PER Value :=
 
 abbrev refinedInterface : ModuleType SemanticTypeConstructor :=
   let int : ValType _ := .constr (.predef .int) []
-  let t : ValType _ := .constr (.field (.var 0) 0) []
+  let t : ValType _ := .constr (.inModule (.inContext 0) 0) []
   let t_option : ValType _ := .constr (.predef .option) [t]
   let create : ValType _ := .arrow int t_option
   let get : ValType _ := .arrow t int
 
   .signature
-    (absent := [{ manifest := .abstract evenImmediates, arity := 0 }])
+    (absent :=
+      [ .typeDecl { manifest := .abstract evenImmediates, arity := 0 }
+      , .law
+          { params := [.constr (.inModule (.inContext 0) 0) []]
+          , assumptions := []
+          , conclusion :=
+              .apply
+                (.apply
+                  (.function
+                    (.function
+                      (.apply
+                        (.apply
+                          (.primitive (.cCall "caml_equal"))
+                          (.var 1))
+                        (.var 0))))
+                  (.apply
+                    (.apply
+                      (.function
+                        (.function
+                          (.scalarOperation
+                            (.binary .int
+                              (.integral (.modulo true .signed))
+                              (.var 1)
+                              (.var 0)))))
+                      (.apply
+                        (.var 1)
+                        (.var 0)))
+                    (.val (.immediate (.mk 2#63)))))
+                (.val (.immediate (.mk 0#63))) }
+          ])
     (present := [.val create, .val get])
 
 example
