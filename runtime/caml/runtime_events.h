@@ -223,7 +223,26 @@ CAMLextern int caml_runtime_events_are_active(void);
 #endif
 
 #ifdef CAML_INTERNALS
+<<<<<<< OxCaml
 
+||||||| Upstream OCaml
+
+/* Force alignment to prevent GCC note on i686. Standard C alignas
+   isn't enough to silence the note. */
+#if defined(__GNUC__) && __has_attribute(aligned)
+#undef CAMLalign
+#define CAMLalign(n) __attribute__ ((aligned(n)))
+#endif
+
+=======
+/* Force alignment to prevent GCC note on i686. Standard C alignas
+   isn't enough to silence the note. */
+#if defined(__GNUC__) && __has_attribute(aligned)
+#undef CAMLalign
+#define CAMLalign(n) __attribute__ ((aligned(n)))
+#endif
+
+>>>>>>> ocaml/ocaml#15426
 struct runtime_events_buffer_header {
   atomic_uint_fast64_t ring_head;
   atomic_uint_fast64_t ring_tail;
@@ -366,7 +385,7 @@ CAMLextern value caml_runtime_events_user_write(
 
 /* Resolve an event name to the associated event value using known registered
    events. */
-CAMLextern value caml_runtime_events_user_resolve(char* event_name,
+CAMLextern caml_result caml_runtime_events_user_resolve(char* event_name,
    ev_user_ml_type event_type);
 
 #endif /* CAML_INTERNALS */
