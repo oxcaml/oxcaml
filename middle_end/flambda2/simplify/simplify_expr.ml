@@ -32,22 +32,22 @@ let simplified_expr_header dacc =
   match DE.closure_info (DA.denv dacc) with
   | Not_in_a_closure -> "During Simplify (toplevel)"
   | In_a_set_of_closures_but_not_yet_in_a_specific_closure ->
-      "During Simplify (??)"
+    "During Simplify (??)"
   | Closure
       { code_id;
         return_continuation = _;
-          exn_continuation = _;
-          my_closure = _;
-          my_alloc_region = _
-        } ->
-      Format.asprintf "During Simplify of %a" Code_id.print code_id
+        exn_continuation = _;
+        my_closure = _;
+        my_alloc_region = _
+      } ->
+    Format.asprintf "During Simplify of %a" Code_id.print code_id
 
 let print_simplified_expr ppf (expr, dacc) =
   match DE.closure_info (DA.denv dacc) with
   | Not_in_a_closure ->
-      Format.fprintf ppf "%a@\n%a"
-        LCS.print (DA.get_lifted_constants dacc)
-        Simplified_expr.print expr
+    Format.fprintf ppf "%a@\n%a" LCS.print
+      (DA.get_lifted_constants dacc)
+      Simplified_expr.print expr
   | In_a_set_of_closures_but_not_yet_in_a_specific_closure | Closure _ ->
       Format.fprintf ppf "%a@\n%a"
         LCS.print (DA.get_lifted_constants dacc)
@@ -113,7 +113,7 @@ let simplify_toplevel_common dacc simplify ~params ~implicit_params
   in
   let expr, dacc = simplify dacc ~down_to_up:(fun dacc expr -> expr, dacc) in
   Flambda_dump.if_enabled
-      ~header:(simplified_expr_header dacc)
+    ~header:(simplified_expr_header dacc)
     (DE.ppf_dump (DA.denv dacc))
     (Flambda_features.dump_simplified ())
     ~f:print_simplified_expr (expr, dacc);
