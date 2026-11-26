@@ -316,15 +316,7 @@ type t =
   | Csel of test
   | Reinterpret_cast of Cmm.reinterpret_cast
   | Static_cast of Cmm.static_cast
-  | Probe_is_enabled of
-      { name : string;
-        enabled_at_init : bool option
-      }
-  | Probe_point of
-      { name : string;
-        counts : Cmm.symbol;
-        index : int
-      }
+  | Probe_op of Cmm.probe_op
   | Opaque
   | Begin_region
   | End_region
@@ -379,8 +371,8 @@ let is_pure = function
   (* Conservative to ensure valueofint/intofvalue are not eliminated before
      emit. *)
   | Reinterpret_cast (Value_of_int | Int_of_value) -> false
-  | Probe_is_enabled _ -> true
-  | Probe_point _ -> false
+  | Probe_op (Is_enabled _) -> true
+  | Probe_op (Point _) -> false
   | Opaque -> false
   | Begin_region -> false
   | End_region -> false
@@ -476,12 +468,12 @@ let dump ppf op =
   | Static_cast cast -> Format.fprintf ppf "%s" (Printcmm.static_cast cast)
   | Specific specific ->
     Format.fprintf ppf "specific %s" (Arch.specific_operation_name specific)
-  | Probe_is_enabled { name; enabled_at_init } ->
+  | Probe_op (Is_enabled { name; enabled_at_init }) ->
     Format.fprintf ppf "probe_is_enabled %s%s" name
       (match enabled_at_init with
       | None | Some false -> ""
       | Some true -> " enabled_at_init")
-  | Probe_point { name; counts; index } ->
+  | Probe_op (Point { name; counts; index }) ->
     Format.fprintf ppf "probe_point %s %s %d" name counts.sym_name index
   | Opaque -> Format.fprintf ppf "opaque"
   | Begin_region -> Format.fprintf ppf "beginregion"
@@ -611,16 +603,17 @@ let equal left right =
     Cmm.equal_reinterpret_cast left_c right_c
   | Static_cast left_c, Static_cast right_c ->
     Cmm.equal_static_cast left_c right_c
-  | ( Probe_is_enabled { name = left_name; enabled_at_init = left_eai },
-      Probe_is_enabled { name = right_name; enabled_at_init = right_eai } ) ->
+  | ( Probe_op (Is_enabled { name = left_name; enabled_at_init = left_eai }),
+      Probe_op (Is_enabled { name = right_name; enabled_at_init = right_eai }) )
+    ->
     String.equal left_name right_name
     && Option.equal Bool.equal left_eai right_eai
-  | ( Probe_point { name = left_name; counts = left_sym; index = left_index },
-      Probe_point { name = right_name; counts = right_sym; index = right_index }
-    ) ->
+  | ( Probe_op (Point { name = left_name; counts = left_sym; index = left_i }),
+      Probe_op
+        (Point { name = right_name; counts = right_sym; index = right_i }) ) ->
     String.equal left_name right_name
     && String.equal left_sym.sym_name right_sym.sym_name
-    && Int.equal left_index right_index
+    && Int.equal left_i right_i
   | Opaque, Opaque | Begin_region, Begin_region | End_region, End_region -> true
   | Specific left_op, Specific right_op ->
     Arch.equal_specific_operation left_op right_op
@@ -654,9 +647,10 @@ let equal left right =
       | Const_symbol _ | Const_vec128 _ | Const_vec256 _ | Const_vec512 _
       | Const_mask _ | Stackoffset _ | Load _ | Store _ | Intop _ | Int128op _
       | Intop_imm _ | Intop_atomic _ | Floatop _ | Csel _ | Reinterpret_cast _
-      | Static_cast _ | Probe_is_enabled _ | Probe_point _ | Opaque | Begin_region | End_region
-      | Specific _ | Name_for_debugger _ | Dls_get | Tls_get | Domain_index
-      | Thread_self_id | Poll | Pause | Trace_pc_guard_gate | Trace_pc_guard _
-      | Alloc _ ),
+      | Static_cast _
+      | Probe_op (Is_enabled _ | Point _)
+      | Opaque | Begin_region | End_region | Specific _ | Name_for_debugger _
+      | Dls_get | Tls_get | Domain_index | Thread_self_id | Poll | Pause
+      | Trace_pc_guard_gate | Trace_pc_guard _ | Alloc _ ),
       _ ) ->
     false

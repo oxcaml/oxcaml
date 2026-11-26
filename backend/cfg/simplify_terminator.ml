@@ -305,11 +305,10 @@ let collect_known_values (cfg : Cfg.t) (block : Cfg.basic_block) :
           | Const_vec512 _ | Const_mask _ | Stackoffset _ | Load _ | Store _
           | Int128op _ | Intop_atomic _
           | Floatop (Float32, _)
-          | Csel _ | Reinterpret_cast _ | Static_cast _ | Probe_is_enabled _
-          | Probe_point _ | Opaque | Begin_region | End_region | Specific _
-          | Name_for_debugger _ | Dls_get | Poll | Pause | Trace_pc_guard_gate
-          | Trace_pc_guard _ | Alloc _ | Tls_get | Domain_index | Thread_self_id
-            )
+          | Csel _ | Reinterpret_cast _ | Static_cast _ | Probe_op _ | Opaque
+          | Begin_region | End_region | Specific _ | Name_for_debugger _
+          | Dls_get | Poll | Pause | Trace_pc_guard_gate | Trace_pc_guard _
+          | Alloc _ | Tls_get | Domain_index | Thread_self_id )
       | Reloadretaddr | Pushtrap _ | Poptrap _ | Prologue | Epilogue
       | Stack_check _ ->
         Array.iter

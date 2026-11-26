@@ -132,12 +132,12 @@ let operation_body ?(print_reg = Printreg.reg) (op : Operation.t) arg ppf =
   | Trace_pc_guard n -> fprintf ppf "trace_pc_guard %d" n
   | Poll -> fprintf ppf "poll call"
   | Pause -> fprintf ppf "pause"
-  | Probe_is_enabled { name; enabled_at_init } ->
+  | Probe_op (Is_enabled { name; enabled_at_init }) ->
     fprintf ppf "probe_is_enabled \"%s\"%s" name
       (match enabled_at_init with
       | None | Some false -> ""
       | Some true -> " enabled_at_init")
-  | Probe_point { name; counts; index } ->
+  | Probe_op (Point { name; counts; index }) ->
     fprintf ppf "probe_point \"%s\" %s %d" name counts.sym_name index
 
 let operation ?print_reg op arg ppf res =

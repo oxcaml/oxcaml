@@ -160,15 +160,7 @@ type t =
   | Csel of test
   | Reinterpret_cast of Cmm.reinterpret_cast
   | Static_cast of Cmm.static_cast
-  | Probe_is_enabled of
-      { name : string;
-        enabled_at_init : bool option
-      }
-  | Probe_point of
-      { name : string;
-        counts : Cmm.symbol;
-        index : int
-      }
+  | Probe_op of Cmm.probe_op
   | Opaque
   | Begin_region
   | End_region

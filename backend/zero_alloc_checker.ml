@@ -2676,7 +2676,7 @@ end = struct
             Misc.fatal_errorf "Expected pure operation, got non-atomic load\n";
           next
         | Reinterpret_cast (Int_of_value | Value_of_int)
-        | Name_for_debugger _ | Stackoffset _ | Probe_is_enabled _ | Probe_point _ | Opaque
+        | Name_for_debugger _ | Stackoffset _ | Probe_op _ | Opaque
         | Begin_region | End_region | Intop_atomic _ | Store _ | Pause
         | Trace_pc_guard_gate | Trace_pc_guard _ ->
           next

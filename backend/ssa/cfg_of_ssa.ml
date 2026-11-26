@@ -217,10 +217,10 @@ let is_blocker blockers (instr : instruction) =
           | Const_float _ | Const_symbol _ | Const_vec128 _ | Const_vec256 _
           | Const_vec512 _ | Const_mask _ | Stackoffset _ | Load _ | Store _
           | Intop _ | Int128op _ | Intop_imm _ | Intop_atomic _ | Floatop _
-          | Csel _ | Reinterpret_cast _ | Static_cast _ | Probe_is_enabled _ | Probe_point _
-          | Opaque | Begin_region | Specific _ | Name_for_debugger _ | Dls_get
-          | Tls_get | Domain_index | Thread_self_id | Pause
-          | Trace_pc_guard_gate | Trace_pc_guard _ );
+          | Csel _ | Reinterpret_cast _ | Static_cast _ | Probe_op _ | Opaque
+          | Begin_region | Specific _ | Name_for_debugger _ | Dls_get | Tls_get
+          | Domain_index | Thread_self_id | Pause | Trace_pc_guard_gate
+          | Trace_pc_guard _ );
         _
       }
   | Push_trap _ | Pop_trap _ ->

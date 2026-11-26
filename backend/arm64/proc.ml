@@ -389,7 +389,7 @@ let destroyed_at_basic (basic : Cfg_intf.S.basic) =
         | Const_symbol _ | Const_vec128 _
         | Stackoffset _
         | Intop_imm _ | Intop_atomic _
-        | Name_for_debugger _ | Probe_is_enabled _ | Probe_point _ | Opaque | Pause
+        | Name_for_debugger _ | Probe_op _ | Opaque | Pause
         | Trace_pc_guard_gate | Trace_pc_guard _
         | Begin_region | End_region | Dls_get | Tls_get | Domain_index
         | Thread_self_id)
@@ -587,7 +587,7 @@ let operation_supported : Cmm.operation -> bool = function
   | Ccmpf _
   | Ccsel _
   | Craise _
-  | Cprobe _ | Cprobe_is_enabled _ | Cprobe_point _ | Copaque _ | Cpause
+  | Cprobe _ | Cprobe_op _ | Copaque _ | Cpause
   | Cbeginregion | Cendregion | Ctuple_field _
   | Cdls_get
   | Ctls_get

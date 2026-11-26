@@ -37,7 +37,7 @@ let operation : Operation.t -> int =
   | Csel _ -> 26
   | Reinterpret_cast _ -> 27
   | Static_cast _ -> 28
-  | Probe_is_enabled _ -> 29
+  | Probe_op _ -> 29
   | Specific _ -> 30
   | Name_for_debugger _ -> 31
   | Alloc _ -> 32
@@ -45,7 +45,6 @@ let operation : Operation.t -> int =
   | Thread_self_id -> 34
   | Trace_pc_guard_gate -> 35
   | Trace_pc_guard _ -> 36
-  | Probe_point _ -> 37
 
 let basic : Cfg.basic -> int = function
   | Op op -> operation op

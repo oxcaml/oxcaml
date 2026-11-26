@@ -37,10 +37,10 @@ let rec find_next_allocation : cell option -> allocation option =
         | Const_symbol _ | Const_vec128 _ | Const_vec256 _ | Const_vec512 _
         | Const_mask _ | Stackoffset _ | Load _ | Store _ | Intop _ | Int128op _
         | Intop_imm _ | Intop_atomic _ | Floatop _ | Csel _ | Reinterpret_cast _
-        | Static_cast _ | Probe_is_enabled _ | Probe_point _ | Opaque | Begin_region
-        | End_region | Specific _ | Name_for_debugger _ | Dls_get | Tls_get
-        | Domain_index | Thread_self_id | Poll | Pause | Trace_pc_guard_gate
-        | Trace_pc_guard _ )
+        | Static_cast _ | Probe_op _ | Opaque | Begin_region | End_region
+        | Specific _ | Name_for_debugger _ | Dls_get | Tls_get | Domain_index
+        | Thread_self_id | Poll | Pause | Trace_pc_guard_gate | Trace_pc_guard _
+          )
     | Reloadretaddr | Pushtrap _ | Poptrap _ | Prologue | Epilogue
     | Stack_check _ ->
       find_next_allocation (DLL.next cell))
@@ -106,9 +106,8 @@ let find_compatible_allocations :
           | Const_vec512 _ | Const_mask _ | Const_symbol _ | Stackoffset _
           | Load _
           | Store (_, _, _)
-          | Csel _ | Specific _ | Name_for_debugger _ | Probe_is_enabled _
-          | Probe_point _ | Static_cast _ | Dls_get | Tls_get | Domain_index
-          | Thread_self_id
+          | Csel _ | Specific _ | Name_for_debugger _ | Probe_op _
+          | Static_cast _ | Dls_get | Tls_get | Domain_index | Thread_self_id
           | Intop
               ( Iadd | Isub | Imul | Idiv _ | Imod _ | Iand | Ior | Ixor | Ilsl
               | Ilsr | Iasr | Ipopcnt | Imulh _ | Inot | Iclz | Ictz | Icomp _

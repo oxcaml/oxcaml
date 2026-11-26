@@ -144,8 +144,7 @@ let is_move_basic : Cfg.basic -> bool =
     | Intop_atomic _ -> false
     | Floatop _ -> false
     | Csel _ -> false
-    | Probe_is_enabled _ -> false
-    | Probe_point _ -> false
+    | Probe_op _ -> false
     | Opaque -> false
     | Begin_region -> false
     | End_region -> false
