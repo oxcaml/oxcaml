@@ -12,6 +12,7 @@ apply direct(f_0_1 &toplevel)
   where k (v0 : [ 0 of imm tagged * imm tagged ]) =
     let one = %opaque (1) in
 <<<<<<< HEAD
+<<<<<<< HEAD
     let $v1_3 =
       closure v1_1_1 @v1 &toplevel
     and code loopify(never) size(5) newer_version_of(v1_1)
@@ -22,6 +23,13 @@ apply direct(f_0_1 &toplevel)
 =======
     let code loopify(never) size(5) newer_version_of(v1_1)
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of eeedf095 (update tests)
+    let code loopify(never) size(5) newer_version_of(v1_1)
+=======
+    let $camlSpeculative_inlining_lifted_constants__v1_3 =
+      closure v1_1_1 @v1 &toplevel
+    and code loopify(never) size(5) newer_version_of(v1_1)
+>>>>>>> eeedf095 (update tests)
           v1_1_1 (param : imm tagged)
             my_closure &my_alloc_region my_depth
             : [ 0 of imm tagged * imm tagged ] =
@@ -39,9 +47,15 @@ apply direct(f_0_1 &toplevel)
          : _ -> [ 0 of imm tagged * imm tagged ])
           (one_1)
           -> k * k1
+<<<<<<< HEAD
     and $camlSpeculative_inlining_lifted_constants__v1_3 =
       closure v1_1_1 @v1 &toplevel
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of eeedf095 (update tests)
+    and $camlSpeculative_inlining_lifted_constants__v1_3 =
+      closure v1_1_1 @v1 &toplevel
+=======
+>>>>>>> eeedf095 (update tests)
       with { one = one }
     in
     let $. = Block 0 ($f_1, zero, v0, one, $v1_3) in

@@ -56,6 +56,7 @@ let code loopify(never) size(7) newer_version_of(`fn[tests11.ml:23,2--70]_1`)
       -> ret
 in
 <<<<<<< HEAD
+<<<<<<< HEAD
 let $map_foo_4 =
   closure map_foo_4_1 @map_foo &toplevel
 and code rec loopify(never) size(69) newer_version_of(map_foo_4)
@@ -183,6 +184,33 @@ and code loopify(never) size(4) newer_version_of(`fn[tests11.ml:23,2--70]_1_1`)
        $`camlTests11__fn[tests11.ml:23,52--67]_2`,
        0)
       -> k * k1
+||||||| parent of eeedf095 (update tests)
+let code loopify(never) size(4) newer_version_of(`fn[tests11.ml:23,2--70]_1_1`)
+      `fn[tests11.ml:23,2--70]_1_2` (param : imm tagged)
+        my_closure &my_alloc_region my_depth
+        -> k * k1 =
+  apply direct(map_foo_4_1 &my_alloc_region) inlined(never)
+         inlining_state(depth(1))
+    $camlTests11__map_foo_4 ~ depth do_not_inline -> do_not_inline
+      ($`camlTests11__fn[tests11.ml:23,39--51]_3`,
+       $`camlTests11__fn[tests11.ml:23,52--67]_2`,
+       0)
+      -> k * k1
+and code loopify(never) size(4) newer_version_of(`fn[tests11.ml:23,2--70]_1_1`)
+      `fn[tests11.ml:23,2--70]_1_3` (param : imm tagged)
+        my_closure &my_alloc_region my_depth
+        -> k * k1 =
+  apply direct(map_foo_4_1 &my_alloc_region) inlined(never)
+         inlining_state(depth(1))
+    $camlTests11__map_foo_4 ~ depth do_not_inline -> do_not_inline
+      ($`camlTests11__fn[tests11.ml:23,39--51]_3`,
+       $`camlTests11__fn[tests11.ml:23,52--67]_2`,
+       0)
+      -> k * k1
+=======
+let $camlTests11__map_foo_4 =
+  closure map_foo_4_1 @map_foo &toplevel
+>>>>>>> eeedf095 (update tests)
 and code rec loopify(never) size(69) newer_version_of(map_foo_4)
       map_foo_4_1 (f : val, seq : val, param : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -229,9 +257,37 @@ and code rec loopify(never) size(69) newer_version_of(map_foo_4)
                          (apply_result, staticcatch_result)
                      in
                      cont k (Pmakeblock))))
+<<<<<<< HEAD
 and $camlTests11__map_foo_4 =
   closure map_foo_4_1 @map_foo &toplevel
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of eeedf095 (update tests)
+and $camlTests11__map_foo_4 =
+  closure map_foo_4_1 @map_foo &toplevel
+=======
+and code loopify(never) size(4) newer_version_of(`fn[tests11.ml:23,2--70]_1_1`)
+      `fn[tests11.ml:23,2--70]_1_2` (param : imm tagged)
+        my_closure &my_alloc_region my_depth
+        -> k * k1 =
+  apply direct(map_foo_4_1 &my_alloc_region) inlined(never)
+         inlining_state(depth(1))
+    $camlTests11__map_foo_4 ~ depth do_not_inline -> do_not_inline
+      ($`camlTests11__fn[tests11.ml:23,39--51]_3`,
+       $`camlTests11__fn[tests11.ml:23,52--67]_2`,
+       0)
+      -> k * k1
+and code loopify(never) size(4) newer_version_of(`fn[tests11.ml:23,2--70]_1_1`)
+      `fn[tests11.ml:23,2--70]_1_3` (param : imm tagged)
+        my_closure &my_alloc_region my_depth
+        -> k * k1 =
+  apply direct(map_foo_4_1 &my_alloc_region) inlined(never)
+         inlining_state(depth(1))
+    $camlTests11__map_foo_4 ~ depth do_not_inline -> do_not_inline
+      ($`camlTests11__fn[tests11.ml:23,39--51]_3`,
+       $`camlTests11__fn[tests11.ml:23,52--67]_2`,
+       0)
+      -> k * k1
+>>>>>>> eeedf095 (update tests)
 in
 let $. = Block 0 ($map_foo_4) in
 goto ret ($.)

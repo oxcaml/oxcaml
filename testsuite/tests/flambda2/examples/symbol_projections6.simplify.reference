@@ -19,6 +19,7 @@ let $immstring_0 = "FOO" in
   where k (foo : imm tagged) =
     let foo_1 = foo in
 <<<<<<< HEAD
+<<<<<<< HEAD
     let set_of_closures $f_1 = closure f_0_1 @f &toplevel with { foo = foo }
         end
     and code loopify(never) size(11) newer_version_of(f_0)
@@ -44,12 +45,36 @@ let $immstring_0 = "FOO" in
         | 1 -> k ($camlSymbol_projections6__g_3)
 =======
     let code rec loopify(never) size(52) newer_version_of(g_2)
+||||||| parent of eeedf095 (update tests)
+    let code rec loopify(never) size(52) newer_version_of(g_2)
+=======
+    let set_of_closures
+          $camlSymbol_projections6__f_1 =
+          closure f_0_1 @f &toplevel
+          with { foo = foo }
+        end
+    and code loopify(never) size(11) newer_version_of(f_0)
+          f_0_1 (b : imm tagged)
+            my_closure &my_alloc_region my_depth
+            -> k * k1
+            : val =
+      let untagged = %untag_imm (b) in
+      switch untagged
+        | 0 -> k ($camlSymbol_projections6__h_2)
+        | 1 -> k ($camlSymbol_projections6__g_3)
+    and set_of_closures
+          $camlSymbol_projections6__g_3 =
+          closure g_2_1 @g &toplevel
+          with { foo_1 = foo_1 }
+        end
+    and code rec loopify(never) size(52) newer_version_of(g_2)
+>>>>>>> eeedf095 (update tests)
           g_2_1 (y : imm tagged)
             my_closure &my_alloc_region my_depth
             -> k * k1
             : [ 0 of [ 0 of val |1 of val ] * imm tagged ] =
       let foo_2 =
-        %project_value_slot.[g].[foo] ($camlSymbol_projections6__g_3)
+        %project_value_slot.[g].[foo_1] ($camlSymbol_projections6__g_3)
       in
       (let prim = %int_comp.lt (y, 0) in
        switch prim
@@ -80,6 +105,7 @@ let $immstring_0 = "FOO" in
 >>>>>>> e9ea169fd4 (rework lifted constants)
     and set_of_closures
 <<<<<<< HEAD
+<<<<<<< HEAD
           $h_2 =
           closure h_1_1 @h &toplevel
           with { foo_1 = foo_1 }
@@ -92,6 +118,15 @@ let $immstring_0 = "FOO" in
           closure g_2_1 @g &toplevel
           with { foo = foo_1 }
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of eeedf095 (update tests)
+          $camlSymbol_projections6__g_3 =
+          closure g_2_1 @g &toplevel
+          with { foo = foo_1 }
+=======
+          $camlSymbol_projections6__h_2 =
+          closure h_1_1 @h &toplevel
+          with { foo_2 = foo_1 }
+>>>>>>> eeedf095 (update tests)
         end
     and code rec loopify(never) size(52) newer_version_of(h_1)
           h_1_1 (z : imm tagged)
@@ -175,7 +210,13 @@ let $immstring_0 = "FOO" in
             -> k * k1
             : [ 0 of [ 0 of val |1 of val ] * imm tagged ] =
       let foo_2 =
+<<<<<<< HEAD
         %project_value_slot.[g].[foo_2] ($camlSymbol_projections6__g_3)
+||||||| parent of eeedf095 (update tests)
+        %project_value_slot.[h].[foo_1] ($camlSymbol_projections6__h_2)
+=======
+        %project_value_slot.[h].[foo_2] ($camlSymbol_projections6__h_2)
+>>>>>>> eeedf095 (update tests)
       in
       (let prim = %int_comp.lt (y, 0) in
        switch prim
@@ -203,6 +244,7 @@ let $immstring_0 = "FOO" in
           let Pmakeblock_1 = %block.[`0`].my_alloc_region (Pmakeblock, foo_2)
           in
           cont k (Pmakeblock_1)
+<<<<<<< HEAD
 =======
             -> k * k1
             : val =
@@ -216,6 +258,28 @@ let $immstring_0 = "FOO" in
           with { foo_2 = foo }
         end
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of eeedf095 (update tests)
+    and set_of_closures
+          $camlSymbol_projections6__h_2 =
+          closure h_1_1 @h &toplevel
+          with { foo_1 = foo_1 }
+        end
+    and code loopify(never) size(11) newer_version_of(f_0)
+          f_0_1 (b : imm tagged)
+            my_closure &my_alloc_region my_depth
+            -> k * k1
+            : val =
+      let untagged = %untag_imm (b) in
+      switch untagged
+        | 0 -> k ($camlSymbol_projections6__h_2)
+        | 1 -> k ($camlSymbol_projections6__g_3)
+    and set_of_closures
+          $camlSymbol_projections6__f_1 =
+          closure f_0_1 @f &toplevel
+          with { foo_2 = foo }
+        end
+=======
+>>>>>>> eeedf095 (update tests)
     in
     let $. = Block 0 (foo, $f_1) in
     goto ret ($.)

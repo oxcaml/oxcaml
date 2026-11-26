@@ -3,6 +3,7 @@ let code foobar_0 deleted in
 let env = %block.mut.[`0`].`toplevel` (42) in
 let env_1 = env in
 <<<<<<< HEAD
+<<<<<<< HEAD
 let set_of_closures
       $foobar_1 =
       closure foobar_0_1 @foobar &toplevel
@@ -75,6 +76,35 @@ and set_of_closures
       $camlDeleted_code_printing__aux_2 =
       closure aux_1_1 @aux &toplevel
       with { env = env_1 }
+||||||| parent of eeedf095 (update tests)
+let code loopify(done) size(15) newer_version_of(aux_1)
+      aux_1_1 (param : imm tagged)
+        my_closure &my_alloc_region my_depth
+        -> k * k1
+        : imm tagged =
+  cont `self`
+    where rec `self` =
+      let env_2 =
+        %project_value_slot.[aux].[env] ($camlDeleted_code_printing__aux_2)
+      in
+      let Popaque = %opaque (0) in
+      ((let untagged = %untag_imm (Popaque) in
+        switch untagged
+          | 0 -> `self`
+          | 1 -> k2)
+         where k2 =
+           let Pfield = %block_load.mut.[`0`] (env_2) in
+           cont k (Pfield))
+and set_of_closures
+      $camlDeleted_code_printing__aux_2 =
+      closure aux_1_1 @aux &toplevel
+      with { env = env_1 }
+=======
+let set_of_closures
+      $camlDeleted_code_printing__foobar_1 =
+      closure foobar_0_1 @foobar &toplevel
+      with { env = env }
+>>>>>>> eeedf095 (update tests)
     end
 and code loopify(never) size(4) newer_version_of(foobar_0)
       foobar_0_1 (param : imm tagged)
@@ -84,11 +114,33 @@ and code loopify(never) size(4) newer_version_of(foobar_0)
   apply direct(aux_1_1 &my_alloc_region)
     ($camlDeleted_code_printing__aux_2 : _ -> imm tagged) (0) -> k * k1
 and set_of_closures
-      $camlDeleted_code_printing__foobar_1 =
-      closure foobar_0_1 @foobar &toplevel
-      with { env_1 = env }
+      $camlDeleted_code_printing__aux_2 =
+      closure aux_1_1 @aux &toplevel
+      with { env_1 = env_1 }
     end
+<<<<<<< HEAD
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of eeedf095 (update tests)
+=======
+and code loopify(done) size(15) newer_version_of(aux_1)
+      aux_1_1 (param : imm tagged)
+        my_closure &my_alloc_region my_depth
+        -> k * k1
+        : imm tagged =
+  cont `self`
+    where rec `self` =
+      let env_2 =
+        %project_value_slot.[aux].[env_1] ($camlDeleted_code_printing__aux_2)
+      in
+      let Popaque = %opaque (0) in
+      ((let untagged = %untag_imm (Popaque) in
+        switch untagged
+          | 0 -> `self`
+          | 1 -> k2)
+         where k2 =
+           let Pfield = %block_load.mut.[`0`] (env_2) in
+           cont k (Pfield))
+>>>>>>> eeedf095 (update tests)
 in
 let $. = Block 0 (env, $foobar_1) in
 goto ret ($.)
