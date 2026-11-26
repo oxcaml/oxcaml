@@ -20,10 +20,15 @@ let check_from_same_compilation_unit
       ( Error.Message
           "`.cmti` and `.cmt` were compiled from different units" )
 
+let rehydrate =
+  { Tast_mapper.default with
+    env = fun _ -> Envaux.env_of_only_summary ~allow_missing_modules:true }
+
 let get_intf_from_cmti (cmti : Cmt_format.cmt_infos)
     : Typedtree.signature =
   begin match cmti.cmt_annots with
-  | Interface signature -> signature
+  | Interface signature ->
+    rehydrate.signature rehydrate signature
   | Functorize
   | Implementation _
   | Packed _
@@ -55,7 +60,8 @@ let get_impl_from_cmt (intf : Typedtree.signature) (cmt : Cmt_format.cmt_infos)
     : Lambda.lambda =
   let structure : Typedtree.structure =
     begin match cmt.cmt_annots with
-    | Implementation structure -> structure
+    | Implementation structure ->
+      rehydrate.structure rehydrate structure
     | Functorize
     | Interface _
     | Packed _
@@ -64,16 +70,9 @@ let get_impl_from_cmt (intf : Typedtree.signature) (cmt : Cmt_format.cmt_infos)
       -> raise (Error.Message "input `.cmt` must come from a full `.ml` file")
     end
   in
-  Load_path.init ~auto_include:Load_path.no_auto_include
-    ~visible:cmt.cmt_loadpath.visible ~hidden:cmt.cmt_loadpath.hidden;
-  let rehydrate =
-    { Tast_mapper.default with
-      env = fun _ -> Envaux.env_of_only_summary ~allow_missing_modules:true }
-  in
-  let structure = rehydrate.structure rehydrate structure in
   (* Reorder fields in the [.ml] as necessary to match the [.mli]. *)
   let (coercion, _) : (Typedtree.module_coercion * Shape.t) =
-    let mode = Persistent_env.mode_pers_mod Mode.Staticity.Dynamic in
+    let mode = Persistent_env.mode_pers_mod Dynamic in
     Includemod.compunit
       (Envaux.env_of_only_summary cmt.cmt_initial_env)
       ~mark:false
@@ -133,6 +132,8 @@ let run ~(cmti_filename : string) ~(cmt_filename : string) : unit =
   let cmti = Cmt_format.read_cmt cmti_filename in
   let cmt = Cmt_format.read_cmt cmt_filename in
   check_from_same_compilation_unit cmti cmt;
+  Load_path.init ~auto_include:Load_path.no_auto_include
+    ~visible:cmt.cmt_loadpath.visible ~hidden:cmt.cmt_loadpath.hidden;
   let intf = get_intf_from_cmti cmti in
   let impl = get_impl_from_cmt intf cmt in
   let imports =

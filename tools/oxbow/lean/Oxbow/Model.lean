@@ -21,110 +21,15 @@ inductive PredefinedType : Type where
   | string
   | unit
 
-inductive ModuleStatics : Type where
+inductive ModulePath : Type where
   /--
   An imported dependency.
   Note that only its signature is accessible;
   its implementation is invisible for modularity.
   -/
   | compilationUnit (fullyQualifiedName : String)
-  | var (deBruijn : Nat)
-  | field (within : ModuleStatics) (index : Nat)
-
-mutual
-  universe u
-  variable (AbstractTypeConstructor : (arity : Nat) → Type u)
-
-  inductive ModuleType : Type u where
-    | signature
-        (absent : List TypeDecl)
-        (present : List ModuleItemPresentAtRuntime)
-    | functor (parameter : ModuleType) (result : ModuleType)
-    | generativeFunctor (result : ModuleType)
-
-  inductive ModuleItemPresentAtRuntime : Type u where
-    | typeExtension
-    | mod (moduleType : ModuleType)
-    | val (valType : ValType)
-
-  structure TypeDecl : Type u where
-    arity : Nat
-    manifest : TypeManifest arity
-
-  inductive TypeManifest : (arity : Nat) → Type u where
-    | abstract {arity}
-        (abstractType : AbstractTypeConstructor arity)
-        : TypeManifest arity
-    | manifest {arity} (definition : ValType) : TypeManifest arity
-
-  inductive ValType : Type u where
-    | arrow (domain : ValType) (codomain : ValType)
-    | constr (constructor : TypeConstr) (args : List ValType)
-    | firstClassModule (signature : ModuleType)
-    | poly (body : ValType)
-    | product (components : List ValType)
-    | var (deBruijn : Nat)
-
-  inductive TypeConstr : Type u where
-    | field (within : ModuleStatics) (index : Nat)
-    | predef (predef : PredefinedType)
-end
-
-/-- Sentinel used to denote that abstract types are left undefined. -/
-inductive Parametric (arity : Nat) : Type 0 where
-  | parametric
-
-mutual
-  universe u
-  variable (AbstractTypeConstructor : (arity : Nat) → Type u)
-
-  @[simp]
-  def ModuleType.parameterize
-      : ModuleType AbstractTypeConstructor -> ModuleType Parametric
-    | .signature absent present =>
-      .signature
-        (absent.map (·.parameterize))
-        (present.map (·.parameterize))
-    | .functor parameter result =>
-      .functor parameter.parameterize result.parameterize
-    | .generativeFunctor result => .generativeFunctor result.parameterize
-
-  @[simp]
-  def ModuleItemPresentAtRuntime.parameterize
-      : ModuleItemPresentAtRuntime AbstractTypeConstructor ->
-      ModuleItemPresentAtRuntime Parametric
-    | .typeExtension => .typeExtension
-    | .mod moduleType => .mod moduleType.parameterize
-    | .val valType => .val valType.parameterize
-
-  @[simp]
-  def TypeDecl.parameterize
-      : TypeDecl AbstractTypeConstructor -> TypeDecl Parametric
-    | { arity, manifest } => { arity, manifest := manifest.parameterize }
-
-  @[simp]
-  def TypeManifest.parameterize {arity}
-      : TypeManifest AbstractTypeConstructor arity ->
-        TypeManifest Parametric arity
-    | .abstract _ => .abstract .parametric
-    | .manifest definition => .manifest definition.parameterize
-
-  @[simp]
-  def ValType.parameterize
-      : ValType AbstractTypeConstructor -> ValType Parametric
-    | .arrow domain codomain => .arrow domain.parameterize codomain.parameterize
-    | .constr c args => .constr c.parameterize (args.map (·.parameterize))
-    | .firstClassModule signature => .firstClassModule signature.parameterize
-    | .poly body => .poly body.parameterize
-    | .product components => .product (components.map (·.parameterize))
-    | .var deBruijn => .var deBruijn
-
-  @[simp]
-  def TypeConstr.parameterize
-      : TypeConstr AbstractTypeConstructor -> TypeConstr Parametric
-    | .field within index => .field within index
-    | .predef predef => .predef predef
-end
+  | inContext (deBruijn : Nat)
+  | submodule (within : ModulePath) (index : Nat)
 
 inductive IntegralWidth : Type where
   | int
@@ -342,6 +247,134 @@ mutual
   structure StringSwitchCase : Type where
     bytes : List UInt8
     body : Expr
+end
+
+mutual
+  universe u
+  variable (AbstractTypeConstructor : (arity : Nat) → Type u)
+
+  inductive FunctorParameter : Type u where
+    | generative
+    | applicative (parameter : ModuleType)
+
+  inductive ModuleType : Type u where
+    | functor (parameter : FunctorParameter) (result : ModuleType)
+    | signature
+        (absent : List ModuleItemAbsentAtRuntime)
+        (present : List ModuleItemPresentAtRuntime)
+
+  inductive ModuleItemAbsentAtRuntime : Type u where
+    | law (decl : LawDecl)
+    | typeDecl (decl : TypeDecl)
+    | erased
+
+  inductive ModuleItemPresentAtRuntime : Type u where
+    | mod (moduleType : ModuleType)
+    | typeExtension
+    | val (valType : ValType)
+
+  structure TypeDecl : Type u where
+    arity : Nat
+    manifest : TypeManifest arity
+
+  inductive TypeManifest : (arity : Nat) → Type u where
+    | abstract {arity}
+        (abstractType : AbstractTypeConstructor arity)
+        : TypeManifest arity
+    | manifest {arity} (definition : ValType) : TypeManifest arity
+
+  inductive ValType : Type u where
+    | arrow (domain : ValType) (codomain : ValType)
+    | constr (constructor : TypeConstr) (args : List ValType)
+    | firstClassModule (signature : ModuleType)
+    | poly (body : ValType)
+    | product (components : List ValType)
+    | var (deBruijn : Nat)
+
+  inductive TypeConstr : Type u where
+    | inModule (within : ModulePath) (index : Nat)
+    | predef (predef : PredefinedType)
+
+  structure LawDecl : Type u where
+    params : List ValType
+    assumptions : List Expr
+    conclusion : Expr
+end
+
+/-- Sentinel used to denote that abstract types are left undefined. -/
+inductive Parametric (arity : Nat) : Type 0 where
+  | parametric
+
+mutual
+  universe u
+  variable (AbstractTypeConstructor : (arity : Nat) → Type u)
+
+  @[simp]
+  def ModuleType.parameterize
+      : ModuleType AbstractTypeConstructor -> ModuleType Parametric
+    | .signature absent present =>
+      .signature
+        (absent.map (·.parameterize))
+        (present.map (·.parameterize))
+    | .functor parameter result =>
+      .functor parameter.parameterize result.parameterize
+
+  @[simp]
+  def FunctorParameter.parameterize
+      : FunctorParameter AbstractTypeConstructor ->
+        FunctorParameter Parametric
+    | .generative => .generative
+    | .applicative parameter => .applicative parameter.parameterize
+
+  @[simp]
+  def ModuleItemAbsentAtRuntime.parameterize
+      : ModuleItemAbsentAtRuntime AbstractTypeConstructor ->
+        ModuleItemAbsentAtRuntime Parametric
+    | .law decl => .law decl.parameterize
+    | .typeDecl decl => .typeDecl decl.parameterize
+    | .erased => .erased
+
+  @[simp]
+  def LawDecl.parameterize
+      : LawDecl AbstractTypeConstructor -> LawDecl Parametric
+    | { params, assumptions, conclusion } =>
+      { params := params.map (·.parameterize), assumptions, conclusion }
+
+  @[simp]
+  def ModuleItemPresentAtRuntime.parameterize
+      : ModuleItemPresentAtRuntime AbstractTypeConstructor ->
+      ModuleItemPresentAtRuntime Parametric
+    | .typeExtension => .typeExtension
+    | .mod moduleType => .mod moduleType.parameterize
+    | .val valType => .val valType.parameterize
+
+  @[simp]
+  def TypeDecl.parameterize
+      : TypeDecl AbstractTypeConstructor -> TypeDecl Parametric
+    | { arity, manifest } => { arity, manifest := manifest.parameterize }
+
+  @[simp]
+  def TypeManifest.parameterize {arity}
+      : TypeManifest AbstractTypeConstructor arity ->
+        TypeManifest Parametric arity
+    | .abstract _ => .abstract .parametric
+    | .manifest definition => .manifest definition.parameterize
+
+  @[simp]
+  def ValType.parameterize
+      : ValType AbstractTypeConstructor -> ValType Parametric
+    | .arrow domain codomain => .arrow domain.parameterize codomain.parameterize
+    | .constr c args => .constr c.parameterize (args.map (·.parameterize))
+    | .firstClassModule signature => .firstClassModule signature.parameterize
+    | .poly body => .poly body.parameterize
+    | .product components => .product (components.map (·.parameterize))
+    | .var deBruijn => .var deBruijn
+
+  @[simp]
+  def TypeConstr.parameterize
+      : TypeConstr AbstractTypeConstructor -> TypeConstr Parametric
+    | .inModule within index => .inModule within index
+    | .predef predef => .predef predef
 end
 
 instance : Inhabited Expr where

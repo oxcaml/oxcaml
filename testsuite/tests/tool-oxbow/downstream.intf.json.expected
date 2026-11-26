@@ -11,7 +11,7 @@
                 {
                   "constr": {
                     "constructor": {
-                      "field": {
+                      "inModule": {
                         "within": {"compilationUnit": {"name": "Even"}},
                         "index": 0
                       }
@@ -24,7 +24,6 @@
           }
         }
       }
-    ],
-    "laws": []
+    ]
   }
 }

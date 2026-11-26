@@ -35,192 +35,10 @@ namespace Oxbow.BuildSystem
 
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for PredefinedType
 
-deriving instance Repr for ModuleStatics
+deriving instance Repr for ModulePath
 
 def parametric (name : Name) : Lean.Expr :=
   mkApp (mkConst name [.zero]) (mkConst ``Model.Parametric)
-
--- TODO: remove when https://github.com/leanprover/lean4/pull/14959 is merged
-namespace WorkaroundForPr14959
-  inductive ModuleStatics : Type where
-    | compilationUnit (name : String)
-    | var (deBruijn : Nat)
-    | field (within : ModuleStatics) (index : Nat)
-  deriving FromJson
-
-  def ModuleStatics.toTerm? (dependencyNames : List String)
-      : ModuleStatics → Except String Lean.Expr
-    | .compilationUnit name => do
-      unless dependencyNames.contains name do
-        throw s!"couldn't find a dependency called `{name}`"
-      pure (mkApp (mkConst ``Model.ModuleStatics.compilationUnit) (toExpr name))
-    | .var deBruijn =>
-      pure (mkApp (mkConst ``Model.ModuleStatics.var) (toExpr deBruijn))
-    | .field within index => do
-      let within ← within.toTerm? dependencyNames
-      pure (mkApp2 (mkConst ``Model.ModuleStatics.field) within (toExpr index))
-
-  inductive TypeConstr : Type where
-    | field (within : ModuleStatics) (index : Nat)
-    | predef (predef : PredefinedType)
-  deriving FromJson
-
-  def TypeConstr.toTerm? (dependencyNames : List String)
-      : TypeConstr → Except String Lean.Expr
-    | .field within index => do
-      let within ← within.toTerm? dependencyNames
-      pure (mkApp2 (parametric ``Model.TypeConstr.field) within (toExpr index))
-    | .predef predefined =>
-      pure (mkApp (parametric ``Model.TypeConstr.predef) (toExpr predefined))
-
-  section ModuleType
-    variable
-      (TypeDecl ModuleItemPresentAtRuntime : Type)
-    inductive ModuleType : Type where
-      | signature
-          (absent : List TypeDecl)
-          (present : List ModuleItemPresentAtRuntime)
-      | functor (parameter : ModuleType) (result : ModuleType)
-      | generativeFunctor (result : ModuleType)
-    deriving FromJson
-  end ModuleType
-
-  def ModuleType.toTerm : ModuleType Lean.Expr Lean.Expr → Lean.Expr
-    | .signature absent present =>
-      mkApp2 (parametric ``Model.ModuleType.signature)
-        (Lean.Expr.mkList (parametric ``Model.TypeDecl) absent)
-        (Lean.Expr.mkList
-          (parametric ``Model.ModuleItemPresentAtRuntime)
-          present)
-    | .functor parameter result =>
-      mkApp2 (parametric ``Model.ModuleType.functor)
-        parameter.toTerm
-        result.toTerm
-    | .generativeFunctor result =>
-      mkApp (parametric ``Model.ModuleType.generativeFunctor) result.toTerm
-
-  section ModuleItemPresentAtRuntime
-    variable (ModuleType ValType : Type)
-    inductive ModuleItemPresentAtRuntime : Type where
-      | typeExtension
-      | mod (moduleType : ModuleType)
-      | val (valType : ValType)
-    deriving FromJson
-  end ModuleItemPresentAtRuntime
-
-  def ModuleItemPresentAtRuntime.toTerm
-      : ModuleItemPresentAtRuntime Lean.Expr Lean.Expr → Lean.Expr
-    | .typeExtension =>
-      parametric ``Model.ModuleItemPresentAtRuntime.typeExtension
-    | .mod moduleType =>
-      mkApp (parametric ``Model.ModuleItemPresentAtRuntime.mod) moduleType
-    | .val valType =>
-      mkApp (parametric ``Model.ModuleItemPresentAtRuntime.val) valType
-
-  section TypeDecl
-    variable (ValType : Type)
-    structure TypeDecl : Type where
-      manifest : Option ValType
-      arity : Nat
-    deriving FromJson
-  end TypeDecl
-
-  def TypeDecl.toTerm : TypeDecl Lean.Expr → Lean.Expr
-    | { manifest, arity } =>
-      let arity := toExpr arity
-      let manifest := match manifest with
-        | .none =>
-          mkApp2
-            (parametric ``Model.TypeManifest.abstract)
-            arity
-            (mkApp (mkConst ``Model.Parametric.parametric) arity)
-        | .some definition =>
-          mkApp2 (parametric ``Model.TypeManifest.manifest) arity definition
-      mkApp2 (parametric ``Model.TypeDecl.mk) arity manifest
-
-  section ValType
-    variable (ModuleType : Type)
-    inductive ValType : Type where
-      | arrow (domain : ValType) (codomain : ValType)
-      | constr (constructor : TypeConstr) (args : List ValType)
-      | firstClassModule (signature : ModuleType)
-      | poly (body : ValType)
-      | product (components : List ValType)
-      | var (deBruijn : Nat)
-    deriving FromJson
-  end ValType
-
-  def ValType.toTerm? (dependencyNames : List String)
-      : ValType Lean.Expr → Except String Lean.Expr
-    | .arrow domain codomain => do
-      let domain ← domain.toTerm? dependencyNames
-      let codomain ← codomain.toTerm? dependencyNames
-      pure (mkApp2 (parametric ``Model.ValType.arrow) domain codomain)
-    | .constr constructor args => do
-      let constructor ← constructor.toTerm? dependencyNames
-      let args ← args.mapM (·.toTerm? dependencyNames)
-      mkApp2 (parametric ``Model.ValType.constr) constructor
-        (Lean.Expr.mkList (parametric ``Model.ValType) args)
-      |> pure
-    | .firstClassModule signature =>
-      pure (mkApp (parametric ``Model.ValType.firstClassModule) signature)
-    | .poly body => do
-      let body ← body.toTerm? dependencyNames
-      pure (mkApp (parametric ``Model.ValType.poly) body)
-    | .product components => do
-      let components ← components.mapM (·.toTerm? dependencyNames)
-      mkApp (parametric ``Model.ValType.product)
-        (Lean.Expr.mkList (parametric ``Model.ValType) components)
-      |> pure
-    | .var deBruijn =>
-      pure (mkApp (parametric ``Model.ValType.var) (toExpr deBruijn))
-
-  mutual
-    partial def ModuleType.fromJson?
-        (dependencyNames : List String)
-        (json : Json)
-        : Except String Lean.Expr := do
-      @instFromJsonModuleType
-        Lean.Expr
-        Lean.Expr
-        ⟨TypeDecl.fromJson? dependencyNames⟩
-        ⟨ModuleItemPresentAtRuntime.fromJson? dependencyNames⟩
-      |>.fromJson? json
-      |>.map (·.toTerm)
-
-    partial def ModuleItemPresentAtRuntime.fromJson?
-        (dependencyNames : List String)
-        (json : Json)
-        : Except String Lean.Expr := do
-      @instFromJsonModuleItemPresentAtRuntime
-        Lean.Expr
-        Lean.Expr
-        ⟨ModuleType.fromJson? dependencyNames⟩
-        ⟨ValType.fromJson? dependencyNames⟩
-      |>.fromJson? json
-      |>.map (·.toTerm)
-
-    partial def TypeDecl.fromJson?
-        (dependencyNames : List String)
-        (json : Json)
-        : Except String Lean.Expr := do
-      @instFromJsonTypeDecl
-        Lean.Expr
-        ⟨ValType.fromJson? dependencyNames⟩
-      |>.fromJson? json
-      |>.map (·.toTerm)
-
-    partial def ValType.fromJson?
-        (dependencyNames : List String)
-        (json : Json)
-        : Except String Lean.Expr := do
-      @instFromJsonValType
-        Lean.Expr
-        ⟨ModuleType.fromJson? dependencyNames⟩
-      |>.fromJson? json
-      >>= (·.toTerm? dependencyNames)
-  end
-end WorkaroundForPr14959
 
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for IntegralWidth
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for UnaryScalarOperation
@@ -577,6 +395,268 @@ namespace WorkaroundForPr14959
         ⟨Expr.fromJson? dependencyNames⟩
       |>.fromJson? json
       |>.map (·.toTerm)
+  end
+end WorkaroundForPr14959
+
+-- TODO: remove when https://github.com/leanprover/lean4/pull/14959 is merged
+namespace WorkaroundForPr14959
+  inductive ModulePath : Type where
+    | compilationUnit (name : String)
+    | inContext (deBruijn : Nat)
+    | submodule (within : ModulePath) (index : Nat)
+  deriving FromJson
+
+  def ModulePath.toTerm? (dependencyNames : List String)
+      : ModulePath → Except String Lean.Expr
+    | .compilationUnit name => do
+      unless dependencyNames.contains name do
+        throw s!"couldn't find a dependency called `{name}`"
+      pure (mkApp (mkConst ``Model.ModulePath.compilationUnit) (toExpr name))
+    | .inContext deBruijn =>
+      pure (mkApp (mkConst ``Model.ModulePath.inContext) (toExpr deBruijn))
+    | .submodule within index => do
+      let within ← within.toTerm? dependencyNames
+      pure (mkApp2 (mkConst ``Model.ModulePath.submodule) within (toExpr index))
+
+  inductive TypeConstr : Type where
+    | inModule (within : ModulePath) (index : Nat)
+    | predef (predef : PredefinedType)
+  deriving FromJson
+
+  def TypeConstr.toTerm? (dependencyNames : List String)
+      : TypeConstr → Except String Lean.Expr
+    | .inModule within index => do
+      let within ← within.toTerm? dependencyNames
+      pure (mkApp2 (parametric ``Model.TypeConstr.inModule) within (toExpr index))
+    | .predef predefined =>
+      pure (mkApp (parametric ``Model.TypeConstr.predef) (toExpr predefined))
+
+  section ModuleType
+    variable
+      (FunctorParameter ModuleItemAbsentAtRuntime ModuleItemPresentAtRuntime
+        : Type)
+    inductive ModuleType : Type where
+      | functor (parameter : FunctorParameter) (result : ModuleType)
+      | signature
+          (absent : List ModuleItemAbsentAtRuntime)
+          (present : List ModuleItemPresentAtRuntime)
+    deriving FromJson
+  end ModuleType
+
+  def ModuleType.toTerm : ModuleType Lean.Expr Lean.Expr Lean.Expr → Lean.Expr
+    | .functor parameter result =>
+      mkApp2 (parametric ``Model.ModuleType.functor) parameter result.toTerm
+    | .signature absent present =>
+      mkApp2 (parametric ``Model.ModuleType.signature)
+        (Lean.Expr.mkList
+          (parametric ``Model.ModuleItemAbsentAtRuntime)
+          absent)
+        (Lean.Expr.mkList
+          (parametric ``Model.ModuleItemPresentAtRuntime)
+          present)
+
+  section FunctorParameter
+    variable (ModuleType : Type)
+    inductive FunctorParameter : Type where
+      | generative
+      | applicative (parameter : ModuleType)
+    deriving FromJson
+  end FunctorParameter
+
+  def FunctorParameter.toTerm : FunctorParameter Lean.Expr → Lean.Expr
+    | .generative => parametric ``Model.FunctorParameter.generative
+    | .applicative parameter =>
+      mkApp (parametric ``Model.FunctorParameter.applicative) parameter
+
+  section ModuleItemAbsentAtRuntime
+    variable (LawDecl TypeDecl : Type)
+    inductive ModuleItemAbsentAtRuntime : Type where
+      | law (decl : LawDecl)
+      | typeDecl (decl : TypeDecl)
+      | erased
+    deriving FromJson
+  end ModuleItemAbsentAtRuntime
+
+  def ModuleItemAbsentAtRuntime.toTerm
+      : ModuleItemAbsentAtRuntime Lean.Expr Lean.Expr → Lean.Expr
+    | .law decl =>
+      mkApp (parametric ``Model.ModuleItemAbsentAtRuntime.law) decl
+    | .typeDecl decl =>
+      mkApp (parametric ``Model.ModuleItemAbsentAtRuntime.typeDecl) decl
+    | .erased => parametric ``Model.ModuleItemAbsentAtRuntime.erased
+
+  section ModuleItemPresentAtRuntime
+    variable (ModuleType ValType : Type)
+    inductive ModuleItemPresentAtRuntime : Type where
+      | mod (moduleType : ModuleType)
+      | typeExtension
+      | val (valType : ValType)
+    deriving FromJson
+  end ModuleItemPresentAtRuntime
+
+  def ModuleItemPresentAtRuntime.toTerm
+      : ModuleItemPresentAtRuntime Lean.Expr Lean.Expr → Lean.Expr
+    | .mod moduleType =>
+      mkApp (parametric ``Model.ModuleItemPresentAtRuntime.mod) moduleType
+    | .typeExtension =>
+      parametric ``Model.ModuleItemPresentAtRuntime.typeExtension
+    | .val valType =>
+      mkApp (parametric ``Model.ModuleItemPresentAtRuntime.val) valType
+
+  section TypeDecl
+    variable (ValType : Type)
+    structure TypeDecl : Type where
+      manifest : Option ValType
+      arity : Nat
+    deriving FromJson
+  end TypeDecl
+
+  def TypeDecl.toTerm : TypeDecl Lean.Expr → Lean.Expr
+    | { manifest, arity } =>
+      let arity := toExpr arity
+      let manifest := match manifest with
+        | .none =>
+          mkApp2
+            (parametric ``Model.TypeManifest.abstract)
+            arity
+            (mkApp (mkConst ``Model.Parametric.parametric) arity)
+        | .some definition =>
+          mkApp2 (parametric ``Model.TypeManifest.manifest) arity definition
+      mkApp2 (parametric ``Model.TypeDecl.mk) arity manifest
+
+  section LawDecl
+    variable (Expr ValType : Type)
+    structure LawDecl : Type where
+      params : List ValType
+      assumptions : List Expr
+      conclusion : Expr
+    deriving FromJson
+  end LawDecl
+
+  def LawDecl.toTerm : LawDecl Lean.Expr Lean.Expr → Lean.Expr
+    | { params, assumptions, conclusion } =>
+      mkApp3 (parametric ``Model.LawDecl.mk)
+        (Lean.Expr.mkList (parametric ``Model.ValType) params)
+        (Lean.Expr.mkList (mkConst ``Model.Expr) assumptions)
+        conclusion
+
+  section ValType
+    variable (ModuleType : Type)
+    inductive ValType : Type where
+      | arrow (domain : ValType) (codomain : ValType)
+      | constr (constructor : TypeConstr) (args : List ValType)
+      | firstClassModule (signature : ModuleType)
+      | poly (body : ValType)
+      | product (components : List ValType)
+      | var (deBruijn : Nat)
+    deriving FromJson
+  end ValType
+
+  def ValType.toTerm? (dependencyNames : List String)
+      : ValType Lean.Expr → Except String Lean.Expr
+    | .arrow domain codomain => do
+      let domain ← domain.toTerm? dependencyNames
+      let codomain ← codomain.toTerm? dependencyNames
+      pure (mkApp2 (parametric ``Model.ValType.arrow) domain codomain)
+    | .constr constructor args => do
+      let constructor ← constructor.toTerm? dependencyNames
+      let args ← args.mapM (·.toTerm? dependencyNames)
+      mkApp2 (parametric ``Model.ValType.constr) constructor
+        (Lean.Expr.mkList (parametric ``Model.ValType) args)
+      |> pure
+    | .firstClassModule signature =>
+      pure (mkApp (parametric ``Model.ValType.firstClassModule) signature)
+    | .poly body => do
+      let body ← body.toTerm? dependencyNames
+      pure (mkApp (parametric ``Model.ValType.poly) body)
+    | .product components => do
+      let components ← components.mapM (·.toTerm? dependencyNames)
+      mkApp (parametric ``Model.ValType.product)
+        (Lean.Expr.mkList (parametric ``Model.ValType) components)
+      |> pure
+    | .var deBruijn =>
+      pure (mkApp (parametric ``Model.ValType.var) (toExpr deBruijn))
+
+  mutual
+    partial def ModuleType.fromJson?
+        (dependencyNames : List String)
+        (json : Json)
+        : Except String Lean.Expr := do
+      @instFromJsonModuleType
+        Lean.Expr
+        Lean.Expr
+        Lean.Expr
+        ⟨FunctorParameter.fromJson? dependencyNames⟩
+        ⟨ModuleItemAbsentAtRuntime.fromJson? dependencyNames⟩
+        ⟨ModuleItemPresentAtRuntime.fromJson? dependencyNames⟩
+      |>.fromJson? json
+      |>.map (·.toTerm)
+
+    partial def FunctorParameter.fromJson?
+        (dependencyNames : List String)
+        (json : Json)
+        : Except String Lean.Expr := do
+      @instFromJsonFunctorParameter
+        Lean.Expr
+        ⟨ModuleType.fromJson? dependencyNames⟩
+      |>.fromJson? json
+      |>.map (·.toTerm)
+
+    partial def ModuleItemAbsentAtRuntime.fromJson?
+        (dependencyNames : List String)
+        (json : Json)
+        : Except String Lean.Expr := do
+      @instFromJsonModuleItemAbsentAtRuntime
+        Lean.Expr
+        Lean.Expr
+        ⟨LawDecl.fromJson? dependencyNames⟩
+        ⟨TypeDecl.fromJson? dependencyNames⟩
+      |>.fromJson? json
+      |>.map (·.toTerm)
+
+    partial def ModuleItemPresentAtRuntime.fromJson?
+        (dependencyNames : List String)
+        (json : Json)
+        : Except String Lean.Expr := do
+      @instFromJsonModuleItemPresentAtRuntime
+        Lean.Expr
+        Lean.Expr
+        ⟨ModuleType.fromJson? dependencyNames⟩
+        ⟨ValType.fromJson? dependencyNames⟩
+      |>.fromJson? json
+      |>.map (·.toTerm)
+
+    partial def TypeDecl.fromJson?
+        (dependencyNames : List String)
+        (json : Json)
+        : Except String Lean.Expr := do
+      @instFromJsonTypeDecl
+        Lean.Expr
+        ⟨ValType.fromJson? dependencyNames⟩
+      |>.fromJson? json
+      |>.map (·.toTerm)
+
+    partial def LawDecl.fromJson?
+        (dependencyNames : List String)
+        (json : Json)
+        : Except String Lean.Expr := do
+      @instFromJsonLawDecl
+        Lean.Expr
+        Lean.Expr
+        ⟨Expr.fromJson? dependencyNames⟩
+        ⟨ValType.fromJson? dependencyNames⟩
+      |>.fromJson? json
+      |>.map (·.toTerm)
+
+    partial def ValType.fromJson?
+        (dependencyNames : List String)
+        (json : Json)
+        : Except String Lean.Expr := do
+      @instFromJsonValType
+        Lean.Expr
+        ⟨ModuleType.fromJson? dependencyNames⟩
+      |>.fromJson? json
+      >>= (·.toTerm? dependencyNames)
   end
 end WorkaroundForPr14959
 

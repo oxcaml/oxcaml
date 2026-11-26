@@ -320,30 +320,33 @@ and Value : sig
     | Boxed_nativeint
 end = Value
 
-type module_statics =
+type module_path =
   | Compilation_unit of
       { name : Global_module.Name.t
       }
-  | Module_field of
-      { within : module_statics
-      ; index : int
-      }
-  | Module_var of
+  | In_context of
       { de_bruijn : int
+      }
+  | Submodule of
+      { within : module_path
+      ; index : int
       }
 
 type module_type =
-  | Signature of
-      { absent : module_item_absent_at_runtime list
-      ; present : module_item_present_at_runtime list
-      }
+  | Signature of signature
   | Functor of
-      { parameter : module_type
+      { parameter : functor_parameter
       ; result : module_type
       }
-  | Generative_functor of
-      { result : module_type
-      }
+
+and signature =
+  { absent : module_item_absent_at_runtime list
+  ; present : module_item_present_at_runtime list
+  }
+
+and functor_parameter =
+  | Generative
+  | Applicative of module_type
 
 and type_decl =
   { arity : int
@@ -359,6 +362,7 @@ and law_decl =
 and module_item_absent_at_runtime =
   | Type of type_decl
   | Law of law_decl
+  | Erased
 
 and module_item_present_at_runtime =
   | Type_extension
@@ -388,8 +392,8 @@ and val_type =
       }
 
 and type_constr =
-  | Type_constr_field of
-      { within : module_statics
+  | In_module of
+      { within : module_path
       ; index : int
       }
   | Predef of predef

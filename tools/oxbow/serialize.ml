@@ -377,22 +377,21 @@ let predef : Model.predef -> Json.t = function
   | String -> Json.String "string"
   | Unit -> Json.String "unit"
 
-let module_statics_field (within : Json.t) (index : int) : Json.t =
-  Json.Object [ "within", within; "index", Json.int index ] |> tag "field"
-
-let rec module_statics : Model.module_statics -> Json.t = function
+let rec module_path : Model.module_path -> Json.t = function
   | Compilation_unit { name } ->
     global_module_name name
     |> tag "name"
     |> tag "compilationUnit"
-  | Module_var { de_bruijn } ->
-    Json.int de_bruijn |> tag "deBruijn" |> tag "var"
-  | Module_field { within; index } ->
-    module_statics_field (module_statics within) index
+  | In_context { de_bruijn } ->
+    Json.int de_bruijn |> tag "deBruijn" |> tag "inContext"
+  | Submodule { within; index } ->
+    Json.Object [ "within", module_path within; "index", Json.int index ]
+    |> tag "submodule"
 
 let type_constr : Model.type_constr -> Json.t = function
-  | Type_constr_field { within; index } ->
-    module_statics_field (module_statics within) index
+  | In_module { within; index } ->
+    Json.Object [ "within", module_path within; "index", Json.int index ]
+    |> tag "inModule"
   | Predef p -> predef p |> tag "predef" |> tag "predef"
 
 let rec module_type : Model.module_type -> Json.t = function
@@ -404,12 +403,15 @@ let rec module_type : Model.module_type -> Json.t = function
     |> tag "signature"
   | Functor { parameter; result } ->
     Json.Object
-      [ "parameter", module_type parameter
+      [ "parameter", functor_parameter parameter
       ; "result", module_type result
       ]
     |> tag "functor"
-  | Generative_functor { result } ->
-    module_type result |> tag "result" |> tag "generativeFunctor"
+
+and functor_parameter : Model.functor_parameter -> Json.t = function
+  | Generative -> Json.String "generative"
+  | Applicative parameter ->
+    module_type parameter |> tag "parameter" |> tag "applicative"
 
 and type_decl ({ manifest; arity } : Model.type_decl) : Json.t =
   Json.Object
@@ -428,6 +430,7 @@ and module_item_absent_at_runtime
     : Model.module_item_absent_at_runtime -> Json.t = function
   | Type decl -> type_decl decl |> tag "decl" |> tag "typeDecl"
   | Law decl -> law decl |> tag "decl" |> tag "law"
+  | Erased -> Json.String "erased"
 
 and module_item_present_at_runtime
     : Model.module_item_present_at_runtime -> Json.t = function

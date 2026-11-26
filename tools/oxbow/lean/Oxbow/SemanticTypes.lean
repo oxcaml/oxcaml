@@ -390,7 +390,7 @@ def _root_.Oxbow.Model.PredefinedType.structuralRelation!
   | _ => panic! "predefined type not yet implemented"
 
 structure SemanticModuleInContext : Type 0 where
-  absent : List ((arity : Nat) × SemanticTypeConstructor arity)
+  absent : List (Option ((arity : Nat) × SemanticTypeConstructor arity))
   present : List (Option SemanticModuleInContext)
 deriving Inhabited
 
@@ -400,7 +400,8 @@ def SemanticModuleInContext.getTypeConstructor!
     (semanticModule : SemanticModuleInContext)
     : (arity : Nat) × SemanticTypeConstructor arity :=
   match semanticModule.absent[index]? with
-  | .some typeConstructor => typeConstructor
+  | .some (.some typeConstructor) => typeConstructor
+  | .some .none => panic! s!"type constructor index not populated: #{index} of {semanticModule.absent.length}"
   | .none => panic! s!"type constructor index out of bounds: #{index} of {semanticModule.absent.length}"
 
 @[simp]
@@ -426,11 +427,10 @@ mutual
       : SemanticModuleInContext :=
     match moduleType with
     | .signature absent present =>
-      { absent := absent.map TypeDecl.semanticModuleInContext!,
+      { absent := absent.map ModuleItemAbsentAtRuntime.semanticModuleInContext!,
         present :=
           present.map ModuleItemPresentAtRuntime.semanticModuleInContext! }
     | .functor _ _ => panic! "functors not yet implemented"
-    | .generativeFunctor _ => panic! "functors not yet implemented"
 
   @[simp]
   def _root_.Oxbow.Model.TypeDecl.semanticModuleInContext!
@@ -439,6 +439,13 @@ mutual
     match typeDecl.manifest with
     | .abstract constructor => ⟨typeDecl.arity, constructor⟩
     | .manifest _ => panic! "types with manifests not yet implemented"
+
+  @[simp]
+  def _root_.Oxbow.Model.ModuleItemAbsentAtRuntime.semanticModuleInContext!
+      : ModuleItemAbsentAtRuntime SemanticTypeConstructor →
+        Option ((arity : Nat) × SemanticTypeConstructor arity)
+    | .typeDecl decl => .some decl.semanticModuleInContext!
+    | .law _ | .erased => .none
 
   @[simp]
   def _root_.Oxbow.Model.ModuleItemPresentAtRuntime.semanticModuleInContext!
@@ -466,21 +473,21 @@ def _root_.List.getDependencyCompilationUnit!
   | .some dependency => dependency
 
 @[simp]
-def _root_.Oxbow.Model.ModuleStatics.resolve!
+def _root_.Oxbow.Model.ModulePath.resolve!
     (context : List SemanticModuleInContext)
     (dependencies : List (String × SemanticModuleInContext))
-    (statics : ModuleStatics)
+    (modulePath : ModulePath)
     : SemanticModuleInContext :=
-  match statics with
-  | .var deBruijn =>
+  match modulePath with
+  | .inContext deBruijn =>
     match context[deBruijn]? with
     | .none => panic s!"module de Bruijn index out of bounds: #{deBruijn} of {context.length}"
     | .some semanticModule => semanticModule
-  | .field within index =>
+  | .submodule within index =>
     let semanticModule := within.resolve! context dependencies
     match semanticModule.present[index]? with
-    | .none => panic s!"type index out of bounds: #{index} of {semanticModule.present.length}"
-    | .some .none => panic s!"type index not populated: #{index} of {semanticModule.present.length}"
+    | .none => panic s!"submodule index out of bounds: #{index} of {semanticModule.present.length}"
+    | .some .none => panic s!"submodule index not populated: #{index} of {semanticModule.present.length}"
     | .some (.some submodule) => submodule
   | .compilationUnit fullyQualifiedName =>
     dependencies.getDependencyCompilationUnit! fullyQualifiedName
@@ -507,7 +514,6 @@ mutual
           PER.emptyList
       PER.moduleRuntimeBlock relationOnValuesInTheBlock
     | .functor _ _ => panic! "functors not yet implemented"
-    | .generativeFunctor _ => panic! "functors not yet implemented"
 
   @[simp]
   def _root_.Oxbow.Model.ModuleItemPresentAtRuntime.structuralRelationInScope!
@@ -534,7 +540,7 @@ mutual
     | .constr c args =>
       let ⟨arity, ctor⟩ :=
         match c with
-        | .field within index =>
+        | .inModule within index =>
           within.resolve! context dependencies |>.getTypeConstructor! index
         | .predef p => p.structuralRelation!
       args.map (@ValType.structuralRelationInScope! Step S context dependencies)

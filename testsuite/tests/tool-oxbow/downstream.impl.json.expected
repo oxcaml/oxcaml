@@ -14,10 +14,19 @@
       }
     },
     "body": {
-      "block": {
-        "tag": 0,
-        "mutability": "immutable",
-        "fields": [{"var": {"deBruijn": 0}}]
+      "apply": {
+        "func": {
+          "primitive": {
+            "primitive": {
+              "makeBlock": {
+                "mutability": "immutable",
+                "nFields": 1,
+                "tag": 0
+              }
+            }
+          }
+        },
+        "arg": {"var": {"deBruijn": 0}}
       }
     }
   }

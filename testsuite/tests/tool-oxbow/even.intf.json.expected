@@ -1,6 +1,116 @@
 {
   "signature": {
-    "absent": [{"manifest": null, "arity": 0}],
+    "absent": [
+      {"typeDecl": {"decl": {"manifest": null, "arity": 0}}},
+      {
+        "law": {
+          "decl": {
+            "params": [
+              {
+                "constr": {
+                  "constructor": {
+                    "inModule": {
+                      "within": {"inContext": {"deBruijn": 0}},
+                      "index": 0
+                    }
+                  },
+                  "args": []
+                }
+              }
+            ],
+            "assumptions": [],
+            "conclusion": {
+              "apply": {
+                "func": {
+                  "apply": {
+                    "func": {
+                      "function": {
+                        "body": {
+                          "function": {
+                            "body": {
+                              "apply": {
+                                "func": {
+                                  "apply": {
+                                    "func": {
+                                      "primitive": {
+                                        "primitive": {
+                                          "cCall": {"name": "caml_equal"}
+                                        }
+                                      }
+                                    },
+                                    "arg": {"var": {"deBruijn": 1}}
+                                  }
+                                },
+                                "arg": {"var": {"deBruijn": 0}}
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "arg": {
+                      "apply": {
+                        "func": {
+                          "apply": {
+                            "func": {
+                              "function": {
+                                "body": {
+                                  "function": {
+                                    "body": {
+                                      "scalarOperation": {
+                                        "operation": {
+                                          "binary": {
+                                            "width": "int",
+                                            "operation": {
+                                              "integral": {
+                                                "integral": {
+                                                  "modulo": {
+                                                    "isSafe": true,
+                                                    "signedness": "signed"
+                                                  }
+                                                }
+                                              }
+                                            },
+                                            "lhs": {"var": {"deBruijn": 1}},
+                                            "rhs": {"var": {"deBruijn": 0}}
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "arg": {
+                              "apply": {
+                                "func": {"var": {"deBruijn": 1}},
+                                "arg": {"var": {"deBruijn": 0}}
+                              }
+                            }
+                          }
+                        },
+                        "arg": {
+                          "val": {
+                            "value": {
+                              "immediate": {"imm": {"bitsAboveLsb": 2}}
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "arg": {
+                  "val": {
+                    "value": {"immediate": {"imm": {"bitsAboveLsb": 0}}}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    ],
     "present": [
       {
         "val": {
@@ -19,8 +129,8 @@
                     {
                       "constr": {
                         "constructor": {
-                          "field": {
-                            "within": {"var": {"deBruijn": 0}},
+                          "inModule": {
+                            "within": {"inContext": {"deBruijn": 0}},
                             "index": 0
                           }
                         },
@@ -41,7 +151,10 @@
               "domain": {
                 "constr": {
                   "constructor": {
-                    "field": {"within": {"var": {"deBruijn": 0}}, "index": 0}
+                    "inModule": {
+                      "within": {"inContext": {"deBruijn": 0}},
+                      "index": 0
+                    }
                   },
                   "args": []
                 }
