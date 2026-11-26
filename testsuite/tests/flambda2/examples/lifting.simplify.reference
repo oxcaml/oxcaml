@@ -6,6 +6,7 @@ apply ccall &toplevel ($`*extern*`.rand : val -> val) (0) -> k
          (apply ccall &toplevel ($`*extern*`.rand : val -> val) (0) -> k
             where k (r2) =
 <<<<<<< HEAD
+<<<<<<< HEAD
               let $f_1 =
                 closure f_0_1 @f &toplevel
               and code inline(always) loopify(never) size(10) newer_version_of(f_0)
@@ -16,6 +17,13 @@ apply ccall &toplevel ($`*extern*`.rand : val -> val) (0) -> k
 =======
               let code inline(always) loopify(never) size(10) newer_version_of(f_0)
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of eeedf095 (update tests)
+              let code inline(always) loopify(never) size(10) newer_version_of(f_0)
+=======
+              let $camlLifting__f_1 =
+                closure f_0_1 @f &toplevel
+              and code inline(always) loopify(never) size(10) newer_version_of(f_0)
+>>>>>>> eeedf095 (update tests)
                     f_0_1 (x : imm tagged)
                       my_closure &my_alloc_region my_depth
                       : imm tagged =
@@ -31,9 +39,15 @@ apply ccall &toplevel ($`*extern*`.rand : val -> val) (0) -> k
                 cont k (int_add_2)
 =======
                 cont k (int_add_2)
+<<<<<<< HEAD
               and $camlLifting__f_1 =
                 closure f_0_1 @f &toplevel
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of eeedf095 (update tests)
+              and $camlLifting__f_1 =
+                closure f_0_1 @f &toplevel
+=======
+>>>>>>> eeedf095 (update tests)
                 with { r0 = r0; r1 = r1; r2 = r2 }
               in
               let $. = Block 0 (r2, $f_1) in

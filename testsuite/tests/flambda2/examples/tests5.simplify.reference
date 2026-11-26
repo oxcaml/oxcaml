@@ -1,5 +1,6 @@
 let code g_1 deleted and code f_0 deleted in
 <<<<<<< HEAD
+<<<<<<< HEAD
 let $f_1 =
   closure f_0_1 @f &toplevel
 and $g_2 =
@@ -27,6 +28,29 @@ let code rec loopify(never) size(18) newer_version_of(f_0)
           (int_sub)
           -> k * k1
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of eeedf095 (update tests)
+let code rec loopify(never) size(18) newer_version_of(f_0)
+      f_0_1 (x : imm tagged)
+        my_closure &my_alloc_region my_depth
+        -> k * k1
+        : imm tagged =
+  let prim = %int_comp.lt (x, 4) in
+  switch prim
+    | 0 -> k (42)
+    | 1 -> k2
+    where k2 =
+      let int_sub = %int_barith.sub (x, 1) in
+      apply direct(g_1_1 &my_alloc_region)
+        ($camlTests5__g_2 ~ depth my_depth -> succ my_depth : _ -> imm tagged
+         )
+          (int_sub)
+          -> k * k1
+=======
+let $camlTests5__f_1 =
+  closure f_0_1 @f &toplevel
+and $camlTests5__g_2 =
+  closure g_1_1 @g &toplevel
+>>>>>>> eeedf095 (update tests)
 and code rec loopify(never) size(18) newer_version_of(g_1)
       g_1_1 (y : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -74,6 +98,7 @@ and code rec loopify(never) size(18) newer_version_of(f_0)
          )
           (int_sub)
           -> k * k1
+<<<<<<< HEAD
 =======
           -> k * k1
 and $camlTests5__f_1 =
@@ -81,6 +106,29 @@ and $camlTests5__f_1 =
 and $camlTests5__g_2 =
   closure g_1_1 @g &toplevel
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of eeedf095 (update tests)
+and $camlTests5__f_1 =
+  closure f_0_1 @f &toplevel
+and $camlTests5__g_2 =
+  closure g_1_1 @g &toplevel
+=======
+and code rec loopify(never) size(18) newer_version_of(f_0)
+      f_0_1 (x : imm tagged)
+        my_closure &my_alloc_region my_depth
+        -> k * k1
+        : imm tagged =
+  let prim = %int_comp.lt (x, 4) in
+  switch prim
+    | 0 -> k (42)
+    | 1 -> k2
+    where k2 =
+      let int_sub = %int_barith.sub (x, 1) in
+      apply direct(g_1_1 &my_alloc_region)
+        ($camlTests5__g_2 ~ depth my_depth -> succ my_depth : _ -> imm tagged
+         )
+          (int_sub)
+          -> k * k1
+>>>>>>> eeedf095 (update tests)
 in
 let $. = Block 0 ($f_1, $g_2) in
 goto ret ($.)

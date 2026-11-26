@@ -16,8 +16,16 @@ let $camlInlined_rec__fact_2 =
 and code rec loopify(never) size(42) newer_version_of(fact_1)
 =======
 let $camlInlined_rec__apply_1 = closure apply_0_1 @`apply` &toplevel in
+<<<<<<< HEAD
 let code rec loopify(never) size(42) newer_version_of(fact_1)
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of eeedf095 (update tests)
+let code rec loopify(never) size(42) newer_version_of(fact_1)
+=======
+let $camlInlined_rec__fact_2 =
+  closure fact_1_1 @fact &toplevel
+and code rec loopify(never) size(42) newer_version_of(fact_1)
+>>>>>>> eeedf095 (update tests)
       fact_1_1 (n : imm tagged)
         my_closure &my_alloc_region my_depth
         : imm tagged =
@@ -49,9 +57,15 @@ let code rec loopify(never) size(42) newer_version_of(fact_1)
            cont k (int_mul))
 =======
            cont k (int_mul))
+<<<<<<< HEAD
 and $camlInlined_rec__fact_2 =
   closure fact_1_1 @fact &toplevel
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of eeedf095 (update tests)
+and $camlInlined_rec__fact_2 =
+  closure fact_1_1 @fact &toplevel
+=======
+>>>>>>> eeedf095 (update tests)
 in
 apply direct(fact_1_1 &toplevel) ($fact_2 : _ -> imm tagged) (1000000) -> k
   where k (i : imm tagged) =

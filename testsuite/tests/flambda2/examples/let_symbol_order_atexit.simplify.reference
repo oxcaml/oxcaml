@@ -26,8 +26,16 @@ let $camlLet_symbol_order_atexit__id_1 = closure id_0_1 @`id` &toplevel in
 let exit_function =
   %block.mut.[`0`].`toplevel` ($camlLet_symbol_order_atexit__id_1)
 in
+<<<<<<< HEAD
 let code loopify(never) size(8) newer_version_of(do_at_exit_1)
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of eeedf095 (update tests)
+let code loopify(never) size(8) newer_version_of(do_at_exit_1)
+=======
+let $camlLet_symbol_order_atexit__do_at_exit_2 =
+  closure do_at_exit_1_1 @do_at_exit &toplevel
+and code loopify(never) size(8) newer_version_of(do_at_exit_1)
+>>>>>>> eeedf095 (update tests)
       do_at_exit_1_1 (param : imm tagged)
         my_closure &my_alloc_region my_depth
         : imm tagged =
@@ -41,9 +49,15 @@ let code loopify(never) size(8) newer_version_of(do_at_exit_1)
   apply &my_alloc_region Pfield (0) -> k * k1
 =======
   apply &my_alloc_region Pfield (0) -> k * k1
+<<<<<<< HEAD
 and $camlLet_symbol_order_atexit__do_at_exit_2 =
   closure do_at_exit_1_1 @do_at_exit &toplevel
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of eeedf095 (update tests)
+and $camlLet_symbol_order_atexit__do_at_exit_2 =
+  closure do_at_exit_1_1 @do_at_exit &toplevel
+=======
+>>>>>>> eeedf095 (update tests)
   with { exit_function = exit_function }
 in
 let code loopify(never) size(19) newer_version_of(exit_3)

@@ -50,6 +50,7 @@ in
 let $`camlTests8__fn[tests8.ml:20,49--61]_3` =
   closure `fn[tests8.ml:20,49--61]_3_1` @`fn[tests8.ml:20,49--61]` &toplevel
 in
+<<<<<<< HEAD
 let code loopify(never) size(4) newer_version_of(`fn[tests8.ml:20,12--80]_1`)
       `fn[tests8.ml:20,12--80]_1_1` (param : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -63,6 +64,23 @@ let code loopify(never) size(4) newer_version_of(`fn[tests8.ml:20,12--80]_1`)
        0)
       -> k * k1
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of eeedf095 (update tests)
+let code loopify(never) size(4) newer_version_of(`fn[tests8.ml:20,12--80]_1`)
+      `fn[tests8.ml:20,12--80]_1_1` (param : imm tagged)
+        my_closure &my_alloc_region my_depth
+        -> k * k1
+        : [ 0 | 0 of val * val ] =
+  apply direct(map_foo_0_1 &my_alloc_region) inlined(never)
+    ($camlTests8__map_foo_1 ~ depth do_not_inline -> do_not_inline
+     : _ -> [ 0 | 0 of val * val ])
+      ($`camlTests8__fn[tests8.ml:20,49--61]_3`,
+       $`camlTests8__fn[tests8.ml:20,62--77]_2`,
+       0)
+      -> k * k1
+=======
+let $camlTests8__map_foo_1 =
+  closure map_foo_0_1 @map_foo &toplevel
+>>>>>>> eeedf095 (update tests)
 and code rec loopify(never) size(44) newer_version_of(map_foo_0)
       map_foo_0_1 (f : val, seq : val, param : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -113,9 +131,27 @@ and code loopify(never) size(4) newer_version_of(`fn[tests8.ml:20,12--80]_1`)
       -> k * k1
 =======
                 cont k (Pmakeblock)))
+<<<<<<< HEAD
 and $camlTests8__map_foo_1 =
   closure map_foo_0_1 @map_foo &toplevel
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of eeedf095 (update tests)
+and $camlTests8__map_foo_1 =
+  closure map_foo_0_1 @map_foo &toplevel
+=======
+and code loopify(never) size(4) newer_version_of(`fn[tests8.ml:20,12--80]_1`)
+      `fn[tests8.ml:20,12--80]_1_1` (param : imm tagged)
+        my_closure &my_alloc_region my_depth
+        -> k * k1
+        : [ 0 | 0 of val * val ] =
+  apply direct(map_foo_0_1 &my_alloc_region) inlined(never)
+    ($camlTests8__map_foo_1 ~ depth do_not_inline -> do_not_inline
+     : _ -> [ 0 | 0 of val * val ])
+      ($`camlTests8__fn[tests8.ml:20,49--61]_3`,
+       $`camlTests8__fn[tests8.ml:20,62--77]_2`,
+       0)
+      -> k * k1
+>>>>>>> eeedf095 (update tests)
 in
 let $. = Block 0 ($map_foo_1) in
 goto ret ($.)
