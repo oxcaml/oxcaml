@@ -37,13 +37,12 @@ let operation : Operation.t -> int =
   | Csel _ -> 26
   | Reinterpret_cast _ -> 27
   | Static_cast _ -> 28
-  | Probe_is_enabled _ -> 29
+  | Probe_op _ -> 29
   | Specific _ -> 30
   | Name_for_debugger _ -> 31
   | Alloc _ -> 32
   | Const_mask _ -> 33
   | Thread_self_id -> 34
-  | Probe_point _ -> 35
 
 let basic : Cfg.basic -> int = function
   | Op op -> operation op

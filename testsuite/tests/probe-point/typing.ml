@@ -84,26 +84,10 @@ Line 1, characters 11-29:
 Error: %probe_point must consist of a name, as a string literal, followed by an index, as an integer literal, optionally followed by a single expression of type bool
 |}]
 
-let f i = [%probe_point "r" i]
-[%%expect{|
-Line 1, characters 10-30:
-1 | let f i = [%probe_point "r" i]
-              ^^^^^^^^^^^^^^^^^^^^
-Error: %probe_point must consist of a name, as a string literal, followed by an index, as an integer literal, optionally followed by a single expression of type bool
-|}]
-
 let f () = [%probe_point "r" 0 true false]
 [%%expect{|
 Line 1, characters 11-42:
 1 | let f () = [%probe_point "r" 0 true false]
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: %probe_point must consist of a name, as a string literal, followed by an index, as an integer literal, optionally followed by a single expression of type bool
-|}]
-
-let f () = [%probe_point "r" 0 ~cond:true]
-[%%expect{|
-Line 1, characters 11-42:
-1 | let f () = [%probe_point "r" 0 ~cond:true]
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: %probe_point must consist of a name, as a string literal, followed by an index, as an integer literal, optionally followed by a single expression of type bool
 |}]

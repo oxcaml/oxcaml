@@ -2726,7 +2726,7 @@ let emit_instr ~first ~last ~fallthrough i =
        the correct place and managing the spilling/reloading of live registers.
        See [emit_probe_handler_wrapper] below. *)
     emit_call_probe_handler_wrapper i ~enabled_at_init ~probe_label
-  | Lop (Probe_point { name; counts; index }) ->
+  | Lop (Probe_op (Point { name; counts; index })) ->
     (* See [emit_probe_point_stub] below. The site is a [nopl] whose 32-bit
        displacement is the index, then a disabled probe: a one-byte [nop] at the
        address recorded in the note, and a [cmp] that is enabled by changing its
@@ -2750,7 +2750,7 @@ let emit_instr ~first ~last ~fallthrough i =
     byte 0;
     byte 0;
     D.reloc_x86_64_plt32 ~offset_from_this:4L ~target_symbol:stub ~addend:4L
-  | Lop (Probe_is_enabled { name; enabled_at_init }) ->
+  | Lop (Probe_op (Is_enabled { name; enabled_at_init })) ->
     let semaphore_sym =
       Probe_emission.find_or_add_semaphore name enabled_at_init i.dbg
     in

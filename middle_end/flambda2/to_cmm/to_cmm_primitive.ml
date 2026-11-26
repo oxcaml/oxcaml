@@ -1156,7 +1156,9 @@ let nullary_primitive _env res dbg prim =
     (* CR gbury: we should never manually build cmm expression in this file. We
        should instead always use smart constructors defined in `cmm_helpers` or
        `to_cmm_shared.ml` *)
-    let expr = Cmm.Cop (Cprobe_is_enabled { name; enabled_at_init }, [], dbg) in
+    let expr =
+      Cmm.Cop (Cprobe_op (Is_enabled { name; enabled_at_init }), [], dbg)
+    in
     None, res, expr
   | Probe_point { name; compilation_unit; index } ->
     let res, counts =

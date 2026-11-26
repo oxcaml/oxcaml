@@ -337,8 +337,8 @@ module Cse_generic (Target : Cfg_cse_target_intf.S) = struct
     | Floatop _ | Csel _ | Static_cast _ | Reinterpret_cast _ -> Op_pure
     | Specific _ -> Op_other
     | Name_for_debugger _ -> Op_other
-    | Probe_is_enabled _ -> Op_other
-    | Probe_point _ -> Op_store true
+    | Probe_op (Is_enabled _) -> Op_other
+    | Probe_op (Point _) -> Op_store true
     | Begin_region | End_region -> Op_other
     | Dls_get | Tls_get | Domain_index | Thread_self_id -> Op_load Mutable
 
@@ -355,9 +355,8 @@ module Cse_generic (Target : Cfg_cse_target_intf.S) = struct
     | Int128op _
     | Intop_imm (_, _)
     | Intop_atomic _ | Floatop _ | Csel _ | Static_cast _ | Reinterpret_cast _
-    | Specific _ | Name_for_debugger _ | Probe_is_enabled _ | Probe_point _
-    | Begin_region | End_region | Dls_get | Tls_get | Domain_index
-    | Thread_self_id ->
+    | Specific _ | Name_for_debugger _ | Probe_op _ | Begin_region | End_region
+    | Dls_get | Tls_get | Domain_index | Thread_self_id ->
       false
 
   let kill_loads (n : numbering) : numbering = remove_mutable_load_numbering n
@@ -401,9 +400,8 @@ module Cse_generic (Target : Cfg_cse_target_intf.S) = struct
          | Intop_imm (_, _)
          | Intop_atomic _
          | Floatop (_, _)
-         | Csel _ | Reinterpret_cast _ | Static_cast _ | Probe_is_enabled _
-         | Probe_point _ | Specific _ | Name_for_debugger _ | Pause ) as op)
-      -> (
+         | Csel _ | Reinterpret_cast _ | Static_cast _ | Probe_op _ | Specific _
+         | Name_for_debugger _ | Pause ) as op) -> (
       match class_of_operation op with
       | (Op_pure | Op_load _) as op_class -> (
         let n1, varg = valnum_regs n i.arg in

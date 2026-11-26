@@ -433,6 +433,20 @@ type alloc_dbginfo = alloc_dbginfo_item list
 
 val equal_alloc_dbginfo : alloc_dbginfo -> alloc_dbginfo -> bool
 
+(** Operations on probes that are not calls to probe handlers. *)
+type probe_op =
+  | Is_enabled of
+      { name : string;
+        enabled_at_init : bool option
+      }
+  | Point of
+      { name : string;
+        counts : symbol;
+        index : int
+      }
+      (** Increment element [index] of the [int array] at [counts] when the
+          probe [name] is enabled. *)
+
 type operation =
   | Capply of
       { result_type : machtype;
@@ -510,15 +524,7 @@ type operation =
         handler_code_sym : string;
         enabled_at_init : bool
       }
-  | Cprobe_is_enabled of
-      { name : string;
-        enabled_at_init : bool option
-      }
-  | Cprobe_point of
-      { name : string;
-        counts : symbol;
-        index : int
-      }
+  | Cprobe_op of probe_op
   | Copaque of machtype (* Sys.opaque_identity *)
   | Cbeginregion
   | Cendregion

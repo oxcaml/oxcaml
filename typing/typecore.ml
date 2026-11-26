@@ -9478,33 +9478,20 @@ and type_expect_
     end
   | Pexp_extension ({ txt = ("probe_point" | "ocaml.probe_point"); _ },
                    payload) ->
-      let name, name_loc, index_loc, index, condition =
+      let name, name_loc, index, index_loc, condition =
         match payload with
-        | PStr ([{ pstr_desc =
-                     Pstr_eval
-                       ({pexp_desc =
-                           Pexp_apply
-                             ({pexp_desc =
-                                 Pexp_constant
-                                   { pconst_desc =
-                                       Pconst_string(name,_,None); _};
-                               pexp_loc = name_loc; _ },
-                              (Nolabel,
-                               { pexp_desc =
-                                   Pexp_constant
-                                     { pconst_desc =
-                                         Pconst_integer(index, None); _};
-                                 pexp_loc = index_loc; _ })
-                              :: condition);
-                         _ },
-                        _)}]) ->
-            let condition =
-              match condition with
-              | [] -> None
-              | [Nolabel, condition] -> Some condition
-              | _ -> Error.log_and_raise loc env Probe_point_format
-            in
-            name, name_loc, index_loc, index, condition
+        | PStr [{ pstr_desc = Pstr_eval (
+            { pexp_desc = Pexp_apply (
+                { pexp_desc = Pexp_constant
+                    { pconst_desc = Pconst_string (name, _, None); _ };
+                  pexp_loc = name_loc; _ },
+                (Nolabel,
+                 { pexp_desc = Pexp_constant
+                     { pconst_desc = Pconst_integer (index, None); _ };
+                   pexp_loc = index_loc; _ })
+                :: ([] | [Nolabel, _] as condition)); _ }, _); _ }] ->
+            name, name_loc, index, index_loc,
+            Option.map snd (List.nth_opt condition 0)
         | _ -> Error.log_and_raise loc env Probe_point_format
       in
       check_probe_name name name_loc env;
@@ -9517,10 +9504,9 @@ and type_expect_
       in
       Env.add_probe_point name index;
       let condition =
-        Option.map
-          (fun condition ->
-             type_expect env mode_legacy condition
-               (mk_expected Predef.type_bool))
+        Option.map (fun condition ->
+            type_expect env mode_legacy condition
+              (mk_expected Predef.type_bool))
           condition
       in
       rue {
@@ -9533,28 +9519,22 @@ and type_expect_
                             | "ocaml.probe_point_counts"); _ },
                     payload) ->
       begin match payload with
-      | PStr ([{ pstr_desc =
-                   Pstr_eval
-                     ({pexp_desc=
-                         (Pexp_constant
-                            { pconst_desc = Pconst_string(name,_,None); _});
-                       pexp_loc = name_loc;
-                       _ } ,
-                      _)}]) ->
+      | PStr [{ pstr_desc = Pstr_eval (
+          { pexp_desc = Pexp_constant
+              { pconst_desc = Pconst_string (name, _, None); _ };
+            pexp_loc = name_loc; _ }, _); _ }] ->
         check_probe_name name name_loc env;
         add_delayed_check
           (fun () ->
              if Option.is_none (Env.probe_point_counts_length name) then
                Error.log_and_raise name_loc env
                  (Probe_point_name_undefined name));
-        (* The array is shared by every domain, and its elements may only be
-           accessed atomically. *)
-        let mode =
-          With_regionality.of_const
-            { With_regionality.Const.legacy with
-              contention = Contended; portability = Portable }
-        in
-        submode ~loc ~env mode expected_mode;
+        (* The array is shared by every domain. *)
+        submode ~loc ~env
+          (With_regionality.of_const
+             { With_regionality.Const.legacy with
+               contention = Contended; portability = Portable })
+          expected_mode;
         rue {
           exp_desc = Texp_probe_point_counts {name};
           exp_loc = loc; exp_extra = [];

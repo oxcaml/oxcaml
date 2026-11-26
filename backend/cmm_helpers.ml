@@ -5823,7 +5823,7 @@ let probe_point_counts_symbol_name ~compilation_unit name =
   make_symbol ~compilation_unit ("probe_point_counts_" ^ name)
 
 let probe_point ~dbg ~name ~counts ~index =
-  return_unit dbg (Cop (Cprobe_point { name; counts; index }, [], dbg))
+  return_unit dbg (Cop (Cprobe_op (Point { name; counts; index }), [], dbg))
 
 let probe_point_counts_data ~compilation_unit (name, length) =
   let symbol =

@@ -98,8 +98,8 @@ let coalesce_temp_spills_and_reloads (block : Cfg.basic_block)
         | Intop_imm (_, _)
         | Intop_atomic _
         | Floatop (_, _)
-        | Csel _ | Reinterpret_cast _ | Static_cast _ | Probe_is_enabled _
-        | Probe_point _ | Specific _ | Name_for_debugger _ | Alloc _ ) ->
+        | Csel _ | Reinterpret_cast _ | Static_cast _ | Probe_op _ | Specific _
+        | Name_for_debugger _ | Alloc _ ) ->
       ()
   in
   DLL.iter_cell block.body ~f:update_info_using_inst;
