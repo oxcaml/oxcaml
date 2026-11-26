@@ -2,6 +2,7 @@ let code f_0 deleted in
 let code g_1 deleted in
 let r = %block.mut.[`0`].`toplevel` (42) in
 <<<<<<< HEAD
+<<<<<<< HEAD
 let $f_1 =
   closure f_0_1 @f &toplevel
 and code loopify(never) size(5) newer_version_of(f_0)
@@ -12,6 +13,13 @@ and code loopify(never) size(5) newer_version_of(f_0)
 =======
 let code loopify(never) size(5) newer_version_of(f_0)
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of eeedf095 (update tests)
+let code loopify(never) size(5) newer_version_of(f_0)
+=======
+let $camlToplevel_closures__f_1 =
+  closure f_0_1 @f &toplevel
+and code loopify(never) size(5) newer_version_of(f_0)
+>>>>>>> eeedf095 (update tests)
       f_0_1 (x : imm tagged)
         my_closure &my_alloc_region my_depth
         : imm tagged =
@@ -24,11 +32,18 @@ let code loopify(never) size(5) newer_version_of(f_0)
   cont k (int_add)
 =======
   cont k (int_add)
+<<<<<<< HEAD
 and $camlToplevel_closures__f_1 =
   closure f_0_1 @f &toplevel
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of eeedf095 (update tests)
+and $camlToplevel_closures__f_1 =
+  closure f_0_1 @f &toplevel
+=======
+>>>>>>> eeedf095 (update tests)
   with { r = r }
 in
+<<<<<<< HEAD
 <<<<<<< HEAD
 let $g_2 =
   closure g_1_1 @g &toplevel
@@ -40,6 +55,13 @@ and code loopify(never) size(8) newer_version_of(g_1)
 =======
 let code loopify(never) size(8) newer_version_of(g_1)
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of eeedf095 (update tests)
+let code loopify(never) size(8) newer_version_of(g_1)
+=======
+let $camlToplevel_closures__g_2 =
+  closure g_1_1 @g &toplevel
+and code loopify(never) size(8) newer_version_of(g_1)
+>>>>>>> eeedf095 (update tests)
       g_1_1 (x : imm tagged)
         my_closure &my_alloc_region my_depth
         : imm tagged =
@@ -54,9 +76,15 @@ let code loopify(never) size(8) newer_version_of(g_1)
   cont k (int_add_1)
 =======
   cont k (int_add_1)
+<<<<<<< HEAD
 and $camlToplevel_closures__g_2 =
   closure g_1_1 @g &toplevel
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of eeedf095 (update tests)
+and $camlToplevel_closures__g_2 =
+  closure g_1_1 @g &toplevel
+=======
+>>>>>>> eeedf095 (update tests)
   with { r_1 = r }
 in
 let $. = Block 0 (r, $f_1, $g_2) in

@@ -76,6 +76,7 @@ apply direct(init_mod_4 &toplevel)
          -> k
        where k (M : val) =
 <<<<<<< HEAD
+<<<<<<< HEAD
          let code loopify(never) size(27) newer_version_of(foo_2)
                foo_2_1 (_i, t : [ 0 | 0 of val ])
                  my_closure &my_alloc_region my_depth
@@ -150,6 +151,13 @@ apply direct(init_mod_4 &toplevel)
            cont k (Pmakeblock)
 =======
          let code loopify(never) size(8) newer_version_of(foo_3)
+||||||| parent of eeedf095 (update tests)
+         let code loopify(never) size(8) newer_version_of(foo_3)
+=======
+         let $camlFunctors__foo_8 =
+           closure foo_3_1 @foo_1 &toplevel
+         and code loopify(never) size(8) newer_version_of(foo_3)
+>>>>>>> eeedf095 (update tests)
                foo_3_1 (t : val)
                  my_closure &my_alloc_region my_depth
                  -> k * k1
@@ -158,8 +166,6 @@ apply direct(init_mod_4 &toplevel)
            in
            let Pfield = %block_load.[`0`] (M_1) in
            apply &my_alloc_region Pfield (42, t) -> k * k1
-         and $camlFunctors__foo_8 =
-           closure foo_3_1 @foo_1 &toplevel
            with { M = M }
 >>>>>>> e9ea169fd4 (rework lifted constants)
          in

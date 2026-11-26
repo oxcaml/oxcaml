@@ -21,7 +21,19 @@ let code loopify(never) size(24) newer_version_of(test_0)
       let `unit` = %end_region (`region`) in
       goto ret (int_add)
 in
+<<<<<<< HEAD
 let $test_1 = closure test_0_1 @test &toplevel in
 let phantom test = $test_1 in
 let $. = Block 0 ($test_1) in
 goto ret ($.)
+||||||| parent of eeedf095 (update tests)
+let $camlPhantom_needed_join__test_1 = closure test_0_1 @test &toplevel in
+let phantom test = $camlPhantom_needed_join__test_1 in
+let $camlPhantom_needed_join = Block 0 ($camlPhantom_needed_join__test_1) in
+cont done ($camlPhantom_needed_join)
+=======
+let $camlPhantom_needed_join__test_1 = closure test_0_1 @test &toplevel in
+let $camlPhantom_needed_join = Block 0 ($camlPhantom_needed_join__test_1) in
+let phantom test = $camlPhantom_needed_join__test_1 in
+cont done ($camlPhantom_needed_join)
+>>>>>>> eeedf095 (update tests)

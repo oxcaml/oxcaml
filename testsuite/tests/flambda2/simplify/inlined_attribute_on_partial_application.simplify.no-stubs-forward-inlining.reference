@@ -1,5 +1,6 @@
 let code f_0 deleted in
 <<<<<<< HEAD
+<<<<<<< HEAD
 let code loopify(never) size(7) stub
       partial_f_1 (param1 : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -11,6 +12,22 @@ in
 ||||||| parent of e9ea169fd4 (rework lifted constants)
 let code loopify(never) size(7) stub
       partial_f_1 (param1 : imm tagged)
+||||||| parent of eeedf095 (update tests)
+let code loopify(never) size(3) newer_version_of(f_0)
+      f_0_1 (x : imm tagged, y : imm tagged)
+=======
+let code loopify(never) size(7) stub
+      partial_f_1 (param1 : imm tagged)
+        my_closure &my_alloc_region my_depth
+        -> k * k1
+        : imm tagged =
+  let f = %project_value_slot.[partial_f].[f] (my_closure) in
+  apply &my_alloc_region
+    (f : imm tagged * imm tagged -> imm tagged) (0, param1) -> k * k1
+in
+let code loopify(never) size(3) newer_version_of(f_0)
+      f_0_1 (x : imm tagged, y : imm tagged)
+>>>>>>> eeedf095 (update tests)
         my_closure &my_alloc_region my_depth
         -> k * k1
         : imm tagged =
@@ -30,6 +47,7 @@ in
 let $f_1 = closure f_0_1 @f &toplevel in
 let $partial_f_2 = closure partial_f_1 @partial_f &toplevel with { f = $f_1 }
 in
+<<<<<<< HEAD
 <<<<<<< HEAD
 apply direct(f_0_1 &toplevel) ($f_1 : _ -> imm tagged) (0, 0) -> k
 ||||||| parent of e9ea169fd4 (rework lifted constants)
@@ -51,6 +69,18 @@ let code loopify(never) size(7) stub
   apply &my_alloc_region
     (f : imm tagged * imm tagged -> imm tagged) (0, param1) -> k * k1
 in
+||||||| parent of eeedf095 (update tests)
+let code loopify(never) size(7) stub
+      partial_f_1 (param1 : imm tagged)
+        my_closure &my_alloc_region my_depth
+        -> k * k1
+        : imm tagged =
+  let f = %project_value_slot.[partial_f].[f] (my_closure) in
+  apply &my_alloc_region
+    (f : imm tagged * imm tagged -> imm tagged) (0, param1) -> k * k1
+in
+=======
+>>>>>>> eeedf095 (update tests)
 let $camlInlined_attribute_on_partial_application__partial_f_2 =
   closure partial_f_1 @partial_f &toplevel
   with { f = $camlInlined_attribute_on_partial_application__f_1 }

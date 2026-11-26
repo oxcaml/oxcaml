@@ -33,6 +33,7 @@ match_tagged_immediate:
 |}]
 [%%expect_fexpr Simplify{|
 <<<<<<< HEAD
+<<<<<<< HEAD
 let code match_tagged_immediate_0 deleted in
 let $switch_block_3 = Value_array [|5; 10; 2; 7|] in
 ||||||| parent of e9ea169fd4 (rework lifted constants)
@@ -40,8 +41,17 @@ let code match_tagged_immediate_0 deleted in
 let $camlTOP2__switch_block_3 = Value_array [|5; 10; 2; 7|] in
 =======
 let $camlTOP2__switch_block_3 = Value_array [|5; 10; 2; 7|] in
+||||||| parent of eeedf095 (update tests)
+let $camlTOP2__switch_block_3 = Value_array [|5; 10; 2; 7|] in
+=======
+>>>>>>> eeedf095 (update tests)
 let code match_tagged_immediate_0 deleted in
+<<<<<<< HEAD
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of eeedf095 (update tests)
+=======
+let $camlTOP2__switch_block_3 = Value_array [|5; 10; 2; 7|] in
+>>>>>>> eeedf095 (update tests)
 let code loopify(never) size(2) newer_version_of(match_tagged_immediate_0)
       match_tagged_immediate_0_1 (t : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -72,6 +82,7 @@ match_naked_immediate:
 |}]
 [%%expect_fexpr Simplify{|
 <<<<<<< HEAD
+<<<<<<< HEAD
 let code match_naked_immediate_1 deleted in
 let $switch_block_8 = Int_array [|5; 10; 2; 7|] in
 ||||||| parent of e9ea169fd4 (rework lifted constants)
@@ -79,8 +90,17 @@ let code match_naked_immediate_1 deleted in
 let $camlTOP4__switch_block_8 = Int_array [|5; 10; 2; 7|] in
 =======
 let $camlTOP4__switch_block_8 = Int_array [|5; 10; 2; 7|] in
+||||||| parent of eeedf095 (update tests)
+let $camlTOP4__switch_block_8 = Int_array [|5; 10; 2; 7|] in
+=======
+>>>>>>> eeedf095 (update tests)
 let code match_naked_immediate_1 deleted in
+<<<<<<< HEAD
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of eeedf095 (update tests)
+=======
+let $camlTOP4__switch_block_8 = Int_array [|5; 10; 2; 7|] in
+>>>>>>> eeedf095 (update tests)
 let code loopify(never) size(2) newer_version_of(match_naked_immediate_1)
       match_naked_immediate_1_1 (t : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -109,9 +129,13 @@ match_naked_float:
 |}]
 [%%expect_fexpr Simplify{|
 <<<<<<< HEAD
+<<<<<<< HEAD
 let code match_naked_float_2 deleted in
 let $switch_block_12 = Float_array [|0x1.4p+2; 0x1.4p+3; 0x1p+1; 0x1.cp+2|]
 ||||||| parent of e9ea169fd4 (rework lifted constants)
+||||||| parent of eeedf095 (update tests)
+=======
+>>>>>>> eeedf095 (update tests)
 let code match_naked_float_2 deleted in
 let $camlTOP5__switch_block_12 =
   Float_array [|0x1.4p+2;
@@ -126,7 +150,6 @@ let $camlTOP5__switch_block_12 =
   0x1.cp+2|]
 >>>>>>> e9ea169fd4 (rework lifted constants)
 in
-let code match_naked_float_2 deleted in
 let code loopify(never) size(2) newer_version_of(match_naked_float_2)
       match_naked_float_2_1 (t : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -155,9 +178,13 @@ match_naked_float32:
 |}]
 [%%expect_fexpr Simplify{|
 <<<<<<< HEAD
+<<<<<<< HEAD
 let code match_naked_float32_3 deleted in
 let $switch_block_16 =
 ||||||| parent of e9ea169fd4 (rework lifted constants)
+||||||| parent of eeedf095 (update tests)
+=======
+>>>>>>> eeedf095 (update tests)
 let code match_naked_float32_3 deleted in
 let $camlTOP6__switch_block_16 =
 =======
@@ -168,7 +195,6 @@ let $camlTOP6__switch_block_16 =
   0x1p+1s;
   0x1.cp+2s|]
 in
-let code match_naked_float32_3 deleted in
 let code loopify(never) size(3) newer_version_of(match_naked_float32_3)
       match_naked_float32_3_1 (t : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -197,6 +223,7 @@ match_naked_int32:
 |}]
 [%%expect_fexpr Simplify{|
 <<<<<<< HEAD
+<<<<<<< HEAD
 let code match_naked_int32_4 deleted in
 let $switch_block_20 = Int32_array [|5l; 10l; 2l; 7l|] in
 ||||||| parent of e9ea169fd4 (rework lifted constants)
@@ -204,8 +231,17 @@ let code match_naked_int32_4 deleted in
 let $camlTOP7__switch_block_20 = Int32_array [|5l; 10l; 2l; 7l|] in
 =======
 let $camlTOP7__switch_block_20 = Int32_array [|5l; 10l; 2l; 7l|] in
+||||||| parent of eeedf095 (update tests)
+let $camlTOP7__switch_block_20 = Int32_array [|5l; 10l; 2l; 7l|] in
+=======
+>>>>>>> eeedf095 (update tests)
 let code match_naked_int32_4 deleted in
+<<<<<<< HEAD
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of eeedf095 (update tests)
+=======
+let $camlTOP7__switch_block_20 = Int32_array [|5l; 10l; 2l; 7l|] in
+>>>>>>> eeedf095 (update tests)
 let code loopify(never) size(3) newer_version_of(match_naked_int32_4)
       match_naked_int32_4_1 (t : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -234,6 +270,7 @@ match_naked_int64:
 |}]
 [%%expect_fexpr Simplify{|
 <<<<<<< HEAD
+<<<<<<< HEAD
 let code match_naked_int64_5 deleted in
 let $switch_block_24 = Int64_array [|5L; 10L; 2L; 7L|] in
 ||||||| parent of e9ea169fd4 (rework lifted constants)
@@ -241,8 +278,17 @@ let code match_naked_int64_5 deleted in
 let $camlTOP8__switch_block_24 = Int64_array [|5L; 10L; 2L; 7L|] in
 =======
 let $camlTOP8__switch_block_24 = Int64_array [|5L; 10L; 2L; 7L|] in
+||||||| parent of eeedf095 (update tests)
+let $camlTOP8__switch_block_24 = Int64_array [|5L; 10L; 2L; 7L|] in
+=======
+>>>>>>> eeedf095 (update tests)
 let code match_naked_int64_5 deleted in
+<<<<<<< HEAD
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of eeedf095 (update tests)
+=======
+let $camlTOP8__switch_block_24 = Int64_array [|5L; 10L; 2L; 7L|] in
+>>>>>>> eeedf095 (update tests)
 let code loopify(never) size(2) newer_version_of(match_naked_int64_5)
       match_naked_int64_5_1 (t : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -271,6 +317,7 @@ match_naked_nativeint:
 |}]
 [%%expect_fexpr Simplify{|
 <<<<<<< HEAD
+<<<<<<< HEAD
 let code match_naked_nativeint_6 deleted in
 let $switch_block_28 = Nativeint_array [|5n; 10n; 2n; 7n|] in
 ||||||| parent of e9ea169fd4 (rework lifted constants)
@@ -278,8 +325,17 @@ let code match_naked_nativeint_6 deleted in
 let $camlTOP9__switch_block_28 = Nativeint_array [|5n; 10n; 2n; 7n|] in
 =======
 let $camlTOP9__switch_block_28 = Nativeint_array [|5n; 10n; 2n; 7n|] in
+||||||| parent of eeedf095 (update tests)
+let $camlTOP9__switch_block_28 = Nativeint_array [|5n; 10n; 2n; 7n|] in
+=======
+>>>>>>> eeedf095 (update tests)
 let code match_naked_nativeint_6 deleted in
+<<<<<<< HEAD
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of eeedf095 (update tests)
+=======
+let $camlTOP9__switch_block_28 = Nativeint_array [|5n; 10n; 2n; 7n|] in
+>>>>>>> eeedf095 (update tests)
 let code loopify(never) size(2) newer_version_of(match_naked_nativeint_6)
       match_naked_nativeint_6_1 (t : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -309,6 +365,7 @@ match_naked_int8:
 |}]
 [%%expect_fexpr Simplify{|
 <<<<<<< HEAD
+<<<<<<< HEAD
 let code match_naked_int8_7 deleted in
 let $switch_block_32 = Int8_array [|5s; 10s; 2s; 7s|] in
 ||||||| parent of e9ea169fd4 (rework lifted constants)
@@ -316,8 +373,17 @@ let code match_naked_int8_7 deleted in
 let $camlTOP10__switch_block_32 = Int8_array [|5s; 10s; 2s; 7s|] in
 =======
 let $camlTOP10__switch_block_32 = Int8_array [|5s; 10s; 2s; 7s|] in
+||||||| parent of eeedf095 (update tests)
+let $camlTOP10__switch_block_32 = Int8_array [|5s; 10s; 2s; 7s|] in
+=======
+>>>>>>> eeedf095 (update tests)
 let code match_naked_int8_7 deleted in
+<<<<<<< HEAD
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of eeedf095 (update tests)
+=======
+let $camlTOP10__switch_block_32 = Int8_array [|5s; 10s; 2s; 7s|] in
+>>>>>>> eeedf095 (update tests)
 let code loopify(never) size(3) newer_version_of(match_naked_int8_7)
       match_naked_int8_7_1 (t : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -346,6 +412,7 @@ match_naked_int16:
 |}]
 [%%expect_fexpr Simplify{|
 <<<<<<< HEAD
+<<<<<<< HEAD
 let code match_naked_int16_8 deleted in
 let $switch_block_36 = Int16_array [|5S; 10S; 2S; 7S|] in
 ||||||| parent of e9ea169fd4 (rework lifted constants)
@@ -353,8 +420,17 @@ let code match_naked_int16_8 deleted in
 let $camlTOP11__switch_block_36 = Int16_array [|5S; 10S; 2S; 7S|] in
 =======
 let $camlTOP11__switch_block_36 = Int16_array [|5S; 10S; 2S; 7S|] in
+||||||| parent of eeedf095 (update tests)
+let $camlTOP11__switch_block_36 = Int16_array [|5S; 10S; 2S; 7S|] in
+=======
+>>>>>>> eeedf095 (update tests)
 let code match_naked_int16_8 deleted in
+<<<<<<< HEAD
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of eeedf095 (update tests)
+=======
+let $camlTOP11__switch_block_36 = Int16_array [|5S; 10S; 2S; 7S|] in
+>>>>>>> eeedf095 (update tests)
 let code loopify(never) size(3) newer_version_of(match_naked_int16_8)
       match_naked_int16_8_1 (t : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -383,6 +459,7 @@ match_symbol:
 |}]
 [%%expect_fexpr Simplify{|
 <<<<<<< HEAD
+<<<<<<< HEAD
 let $immstring_38 = "alpha" in
 let $immstring_39 = "beta" in
 let $immstring_40 = "gamma" in
@@ -408,7 +485,17 @@ let $camlTOP12__switch_block_43 =
 let $camlTOP12__immstring_41 = "delta" in
 let $camlTOP12__immstring_40 = "gamma" in
 let $camlTOP12__immstring_39 = "beta" in
+||||||| parent of eeedf095 (update tests)
+let $camlTOP12__immstring_41 = "delta" in
+let $camlTOP12__immstring_40 = "gamma" in
+let $camlTOP12__immstring_39 = "beta" in
+=======
+>>>>>>> eeedf095 (update tests)
 let $camlTOP12__immstring_38 = "alpha" in
+let $camlTOP12__immstring_39 = "beta" in
+let $camlTOP12__immstring_40 = "gamma" in
+let $camlTOP12__immstring_41 = "delta" in
+let code match_symbol_9 deleted in
 let $camlTOP12__switch_block_43 =
   Value_array [|$camlTOP12__immstring_38;
   $camlTOP12__immstring_39;
@@ -416,7 +503,6 @@ let $camlTOP12__switch_block_43 =
   $camlTOP12__immstring_41|]
 >>>>>>> e9ea169fd4 (rework lifted constants)
 in
-let code match_symbol_9 deleted in
 let code loopify(never) size(2) newer_version_of(match_symbol_9)
       match_symbol_9_1 (t : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -449,6 +535,7 @@ match_symbol_or_tagged_immediate:
 |}]
 [%%expect_fexpr Simplify{|
 <<<<<<< HEAD
+<<<<<<< HEAD
 let $immstring_46 = "foo" in
 let $const_block_47 = Block 1 ($immstring_46) in
 let $const_block_48 = Block 0 (42) in
@@ -466,8 +553,14 @@ let $camlTOP14__switch_block_50 =
   0|]
 =======
 let $camlTOP14__const_block_48 = Block 0 (42) in
+||||||| parent of eeedf095 (update tests)
+let $camlTOP14__const_block_48 = Block 0 (42) in
+=======
+>>>>>>> eeedf095 (update tests)
 let $camlTOP14__immstring_46 = "foo" in
 let $camlTOP14__const_block_47 = Block 1 ($camlTOP14__immstring_46) in
+let $camlTOP14__const_block_48 = Block 0 (42) in
+let code match_symbol_or_tagged_immediate_10 deleted in
 let $camlTOP14__switch_block_50 =
   Value_array [|$camlTOP14__const_block_47;
   1;
@@ -475,7 +568,6 @@ let $camlTOP14__switch_block_50 =
   0|]
 >>>>>>> e9ea169fd4 (rework lifted constants)
 in
-let code match_symbol_or_tagged_immediate_10 deleted in
 let code loopify(never) size(2) newer_version_of(match_symbol_or_tagged_immediate_10)
       match_symbol_or_tagged_immediate_10_1 (t : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -509,6 +601,7 @@ match_symbol_tagged_or_null:
 |}]
 [%%expect_fexpr Simplify{|
 <<<<<<< HEAD
+<<<<<<< HEAD
 let $immstring_52 = "foo" in
 let $const_block_53 = Block 1 ($immstring_52) in
 let $const_block_54 = Block 0 (42) in
@@ -524,8 +617,14 @@ let $camlTOP15__switch_block_56 =
   Value_array [|$camlTOP15__const_block_53;
 =======
 let $camlTOP15__const_block_54 = Block 0 (42) in
+||||||| parent of eeedf095 (update tests)
+let $camlTOP15__const_block_54 = Block 0 (42) in
+=======
+>>>>>>> eeedf095 (update tests)
 let $camlTOP15__immstring_52 = "foo" in
 let $camlTOP15__const_block_53 = Block 1 ($camlTOP15__immstring_52) in
+let $camlTOP15__const_block_54 = Block 0 (42) in
+let code match_symbol_tagged_or_null_11 deleted in
 let $camlTOP15__switch_block_56 =
   Value_array [|$camlTOP15__const_block_53;
 >>>>>>> e9ea169fd4 (rework lifted constants)
@@ -533,7 +632,6 @@ let $camlTOP15__switch_block_56 =
   $const_block_54;
   0|]
 in
-let code match_symbol_tagged_or_null_11 deleted in
 let code loopify(never) size(2) newer_version_of(match_symbol_tagged_or_null_11)
       match_symbol_tagged_or_null_11_1 (t : imm tagged)
         my_closure &my_alloc_region my_depth =
