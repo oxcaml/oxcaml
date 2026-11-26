@@ -1,4 +1,6 @@
+let code g_1 deleted in
 let code id_2 deleted in
+<<<<<<< HEAD
 <<<<<<< HEAD
 let code unused_3 deleted in
 let code u_4 deleted in
@@ -10,6 +12,23 @@ let code inline(never) loopify(never) size(1)
 let code unused_3 deleted in
 let code u_4 deleted in
 let code f_0 deleted in
+||||||| parent of 5fa53572 (update tests)
+=======
+let code unused_3 deleted in
+let code u_4 deleted in
+let code f_0 deleted in
+let code loopify(never) size(9) newer_version_of(g_1)
+      g_1_1 (g_into_my_closure_field_x, h : val)
+        my_closure &my_alloc_region my_depth
+        -> k * k1
+        : imm tagged =
+  let x = g_into_my_closure_field_x in
+  apply &my_alloc_region h (poison.val.reaper_unused_argument) -> k2 * k1
+    where k2 (apply_result : imm tagged) =
+      let int_add = %int_barith.add (x, apply_result) in
+      cont k (int_add)
+in
+>>>>>>> 5fa53572 (update tests)
 let code inline(never) loopify(never) size(1) newer_version_of(id_2)
       id_2_1 (z) my_closure &my_alloc_region my_depth -> k * k1 =
   cont k (z)
@@ -29,8 +48,16 @@ let code inline(never) loopify(never) size(7) newer_version_of(u_4)
 =======
 let $camlArguments_for_unboxed_closure__id_2 = closure id_2_1 @`id` &toplevel
 in
-let code g_1 deleted in
-let code u_4 deleted in
+let code inline(never) loopify(never) size(1) newer_version_of(unused_3)
+      unused_3_1 (param)
+        my_closure &my_alloc_region my_depth
+        -> k * k1
+        : imm tagged =
+  cont k (0)
+in
+let $camlArguments_for_unboxed_closure__unused_3 =
+  closure unused_3_1 @unused &toplevel
+in
 let code inline(never) loopify(never) size(7) newer_version_of(u_4)
 >>>>>>> e9ea169fd4 (rework lifted constants)
       u_4_1
@@ -47,6 +74,7 @@ let code inline(never) loopify(never) size(7) newer_version_of(u_4)
       let int_add = %int_barith.add (x, apply_result) in
       goto ret (int_add)
 in
+<<<<<<< HEAD
 let code unused_3 deleted in
 let code inline(never) loopify(never) size(1) newer_version_of(unused_3)
       unused_3_1 (param) my_closure &my_alloc_region my_depth : imm tagged =
@@ -64,6 +92,32 @@ let code loopify(never) size(9)
       goto ret (int_add)
 in
 let code f_0 deleted in
+||||||| parent of 5fa53572 (update tests)
+let code unused_3 deleted in
+let code inline(never) loopify(never) size(1) newer_version_of(unused_3)
+      unused_3_1 (param)
+        my_closure &my_alloc_region my_depth
+        -> k * k1
+        : imm tagged =
+  cont k (0)
+in
+let $camlArguments_for_unboxed_closure__unused_3 =
+  closure unused_3_1 @unused &toplevel
+in
+let code loopify(never) size(9) newer_version_of(g_1)
+      g_1_1 (g_into_my_closure_field_x, h : val)
+        my_closure &my_alloc_region my_depth
+        -> k * k1
+        : imm tagged =
+  let x = g_into_my_closure_field_x in
+  apply &my_alloc_region h (poison.val.reaper_unused_argument) -> k2 * k1
+    where k2 (apply_result : imm tagged) =
+      let int_add = %int_barith.add (x, apply_result) in
+      cont k (int_add)
+in
+let code f_0 deleted in
+=======
+>>>>>>> 5fa53572 (update tests)
 let code loopify(never) size(13) newer_version_of(f_0)
       f_0_1 (x : imm tagged, y : imm tagged)
         my_closure &my_alloc_region my_depth

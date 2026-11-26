@@ -14,8 +14,16 @@ and code loopify(never) size(14) newer_version_of(escape_0)
 =======
 let $camlBoxed_number_escape__int64_0 = 0L in
 let r = %block.mut.[`0`].`toplevel` ($camlBoxed_number_escape__int64_0) in
+<<<<<<< HEAD
 let code loopify(never) size(14) newer_version_of(escape_0)
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of 5fa53572 (update tests)
+let code loopify(never) size(14) newer_version_of(escape_0)
+=======
+let $camlBoxed_number_escape__escape_1 =
+  closure escape_0_1 @escape &toplevel
+and code loopify(never) size(14) newer_version_of(escape_0)
+>>>>>>> 5fa53572 (update tests)
       escape_0_1 (n : imm tagged)
         my_closure &my_alloc_region my_depth
         : imm tagged =
@@ -32,9 +40,15 @@ let code loopify(never) size(14) newer_version_of(escape_0)
   cont k (int_of_int64)
 =======
   cont k (int_of_int64)
+<<<<<<< HEAD
 and $camlBoxed_number_escape__escape_1 =
   closure escape_0_1 @escape &toplevel
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of 5fa53572 (update tests)
+and $camlBoxed_number_escape__escape_1 =
+  closure escape_0_1 @escape &toplevel
+=======
+>>>>>>> 5fa53572 (update tests)
   with { r = r }
 in
 let $. = Block 0 (r, $escape_1) in

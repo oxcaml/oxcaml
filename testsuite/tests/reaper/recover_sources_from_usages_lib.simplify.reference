@@ -107,6 +107,7 @@ apply direct(make_c_2_1 &toplevel)
             where k =
               ((let Popaque = %opaque (20) in
 <<<<<<< HEAD
+<<<<<<< HEAD
                 let $`fn[recover_sources_from_usages_lib.ml:27,2--17]_6` =
                   closure
                     `fn[recover_sources_from_usages_lib.ml:27,2--17]_1_3`
@@ -123,6 +124,16 @@ apply direct(make_c_2_1 &toplevel)
 =======
                 let code loopify(never) size(4) newer_version_of(`fn[recover_sources_from_usages_lib.ml:27,2--17]_1_1`)
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of 5fa53572 (update tests)
+                let code loopify(never) size(4) newer_version_of(`fn[recover_sources_from_usages_lib.ml:27,2--17]_1_1`)
+=======
+                let $`camlRecover_sources_from_usages_lib__fn[recover_sources_from_usages_lib.ml:27,2--17]_6` =
+                  closure
+                    `fn[recover_sources_from_usages_lib.ml:27,2--17]_1_3`
+                    @`fn[recover_sources_from_usages_lib.ml:27,2--17]`
+                    &toplevel
+                and code loopify(never) size(4) newer_version_of(`fn[recover_sources_from_usages_lib.ml:27,2--17]_1_1`)
+>>>>>>> 5fa53572 (update tests)
                       `fn[recover_sources_from_usages_lib.ml:27,2--17]_1_3`
                         (param : imm tagged)
                         my_closure &my_alloc_region my_depth
@@ -138,12 +149,21 @@ apply direct(make_c_2_1 &toplevel)
                   cont k1 (int_add)
 =======
                   cont k1 (int_add)
+<<<<<<< HEAD
                 and $`camlRecover_sources_from_usages_lib__fn[recover_sources_from_usages_lib.ml:27,2--17]_6` =
                   closure
                     `fn[recover_sources_from_usages_lib.ml:27,2--17]_1_3`
                     @`fn[recover_sources_from_usages_lib.ml:27,2--17]`
                     &toplevel
 >>>>>>> e9ea169fd4 (rework lifted constants)
+||||||| parent of 5fa53572 (update tests)
+                and $`camlRecover_sources_from_usages_lib__fn[recover_sources_from_usages_lib.ml:27,2--17]_6` =
+                  closure
+                    `fn[recover_sources_from_usages_lib.ml:27,2--17]_1_3`
+                    @`fn[recover_sources_from_usages_lib.ml:27,2--17]`
+                    &toplevel
+=======
+>>>>>>> 5fa53572 (update tests)
                   with { a = Popaque; b = 7 }
                 in
                 let code loopify(never) size(6) newer_version_of(`fn[recover_sources_from_usages_lib.ml:33,2--20]_4_1`)
