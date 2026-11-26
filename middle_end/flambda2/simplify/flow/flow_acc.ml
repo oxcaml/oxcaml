@@ -481,16 +481,15 @@ let normalize_lifted_constant_aux lifted_constant (elt : cont_info) =
   elt
 
 let normalize_lifted_constants_aux lifted_constants_list elt =
-  List.fold_left (fun acc lifted_constants ->
+  List.fold_left
+    (fun acc lifted_constants ->
       Lifted_constant_state.fold lifted_constants ~init:acc
         ~f:(fun elt lifted_constant ->
-            normalize_lifted_constant_aux lifted_constant elt
-          )) elt lifted_constants_list
+          normalize_lifted_constant_aux lifted_constant elt))
+    elt lifted_constants_list
 
 let record_lifted_constants lifted_constants (t : t) =
-  { t with
-    lifted_constants = lifted_constants :: t.lifted_constants;
-  }
+  { t with lifted_constants = lifted_constants :: t.lifted_constants }
 
 (* Normalisation *)
 (* ************* *)

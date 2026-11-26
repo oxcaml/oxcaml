@@ -32,10 +32,11 @@ val of_list : LC.t list -> t
 
 val fold : t -> init:'a -> f:('a -> LC.t -> 'a) -> 'a
 
-val diff : t -> t -> t
-(** Difference between two states that are related (one should be the ancestor of another).
+(** Difference between two states that are related (one should be the ancestor
+    of another).
 
     CR gbury: that's actually more like [sub] than [diff] in practice *)
+val diff : t -> t -> t
 
 val all_defined_symbols : t -> Symbol.Set.t
 

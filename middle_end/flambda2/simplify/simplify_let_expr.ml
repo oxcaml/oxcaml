@@ -294,10 +294,13 @@ let update_data_flow dacc closure_info ~lifted_constants_from_defining_expr
          to do anything here. *)
       data_flow
     | Not_in_a_closure ->
-      (* CR gbury: instead of recording lifted constants piece by piece, we could
-         simply give it the full accumulator at the end of the downwards
+      (* CR gbury: instead of recording lifted constants piece by piece, we
+         could simply give it the full accumulator at the end of the downwards
          traversal. *)
-        if debug () then Format.eprintf "### LIFTING ###@\n%a@." LCS.print lifted_constants_from_defining_expr;
+      if debug ()
+      then
+        Format.eprintf "### LIFTING ###@\n%a@." LCS.print
+          lifted_constants_from_defining_expr;
       Flow.Acc.record_lifted_constants lifted_constants_from_defining_expr
         data_flow
   in

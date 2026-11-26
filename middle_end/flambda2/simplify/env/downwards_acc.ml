@@ -188,7 +188,6 @@ let fast_forward_lifted_constant_accumulator ?also_add_to_env t lcs =
   in
   { t with lifted_constants = lcs; denv }
 
-
 let get_lifted_constants t = t.lifted_constants
 
 let no_lifted_constants t = LCS.is_empty t.lifted_constants

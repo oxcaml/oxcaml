@@ -106,9 +106,8 @@ let dacc_inside_function context ~outer_dacc ~params ~my_closure ~my_alloc_mode
   in
   let denv =
     DE.enter_closure code_id denv ~return_continuation ~exn_continuation
-         ~my_closure
-         ~my_alloc_region:
-           (Alloc_mode.For_applications.alloc_region my_alloc_mode)
+      ~my_closure
+      ~my_alloc_region:(Alloc_mode.For_applications.alloc_region my_alloc_mode)
     |> DE.set_loopify_state loopify_state
     |> DE.increment_continuation_scope
   in
@@ -149,7 +148,9 @@ let extract_accumulators_from_function outer_dacc ~dacc_after_body
     | In_a_closure lifted_constants -> lifted_constants
   in
   let lifted_consts_this_function =
-    LCS.diff (DA.get_lifted_constants outer_dacc) lifted_consts_after_this_function
+    LCS.diff
+      (DA.get_lifted_constants outer_dacc)
+      lifted_consts_after_this_function
   in
   let code_ids_to_remember = DA.code_ids_to_remember dacc_after_body in
   let code_ids_to_never_delete = DA.code_ids_to_never_delete dacc_after_body in
