@@ -16,53 +16,54 @@
 
 module LC = Lifted_constant
 
-type t = {
-  constants : LC.t list;
-  n : int;
-}
+type t =
+  { constants : LC.t list;
+    n : int
+  }
 
-let empty = {
-  constants = []; n = 0;
-}
+let empty = { constants = []; n = 0 }
 
 let is_empty t = t.n = 0
 
-let of_list constants =
-  { constants; n = List.length constants; }
+let of_list constants = { constants; n = List.length constants }
 
-let add t const =
-  { constants = const :: t.constants; n = t.n + 1 }
+let add t const = { constants = const :: t.constants; n = t.n + 1 }
 
 let add_list t l =
-  { constants = List.rev_append l t.constants; n = t.n + List.length l; }
+  { constants = List.rev_append l t.constants; n = t.n + List.length l }
 
 let diff t t' =
   (* make sure [t] is the "smaller" one *)
   let t, t' = if t.n > t'.n then t', t else t, t' in
   (* Ensure that [t] is indeed an ancestor of [t'] *)
-  if false && Flambda_features.check_invariants () then begin
+  if false && Flambda_features.check_invariants ()
+  then begin
     let rec drop k = function
       | l when k <= 0 -> l
       | [] -> []
       | _ :: r -> drop (k - 1) r
     in
-    if not (t.constants == drop (t'.n - t.n) t'.constants) then
-      Misc.fatal_errorf "[Lifted_constant_state.diff]: expected one of the LCS.t to be an ancestor of the other, but that is not the case !"
+    if not (t.constants == drop (t'.n - t.n) t'.constants)
+    then
+      Misc.fatal_errorf
+        "[Lifted_constant_state.diff]: expected one of the LCS.t to be an \
+         ancestor of the other, but that is not the case !"
   end;
-  (* Avoid re-allocating a whole list. In practice, the result of the diff
-     is short-lived (and in particular is outlived by the arguments), so
-     that's fine. *)
-  { constants = t'.constants; n = t'.n - t.n; }
+  (* Avoid re-allocating a whole list. In practice, the result of the diff is
+     short-lived (and in particular is outlived by the arguments), so that's
+     fine. *)
+  { constants = t'.constants; n = t'.n - t.n }
 
 let print ppf t =
-  (* CR gbury: this might be more efficient by going through an array instead of a list
-     built twice *)
+  (* CR gbury: this might be more efficient by going through an array instead of
+     a list built twice *)
   let rec take acc n = function
     | [] -> List.rev acc
     | x :: r -> if n <= 0 then List.rev acc else take (x :: acc) (n - 1) r
   in
   Format.fprintf ppf "@[<hov 1>(%a)@]"
-    (Format.pp_print_list ~pp_sep:Format.pp_print_space LC.print) (take [] t.n t.constants)
+    (Format.pp_print_list ~pp_sep:Format.pp_print_space LC.print)
+    (take [] t.n t.constants)
 
 let fold t ~init ~f =
   let rec loop acc n = function
