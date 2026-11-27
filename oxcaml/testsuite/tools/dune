@@ -18,6 +18,22 @@
  (flags (:standard -linkall))
  (modules expectnat))
 
+(executable
+ (name oxpect)
+ (modes native)
+ (enabled_if (= %{context_name} main))
+ (libraries ocamlcommon flambda2 flambda2_ui flambda2_to_cmm ocamloptcomp oxcaml_common unix)
+ (modules oxpect))
+
+(executable
+ (name oxpect)
+ (modes native)
+ (enabled_if (<> %{context_name} main))
+ (libraries ocamlcommon flambda2 flambda2_ui flambda2_to_cmm ocamloptcomp oxcaml_common)
+ (ocamlc_flags (:standard -I +unix unix.cma))
+ (ocamlopt_flags (:standard -I +unix unix.cmxa))
+ (modules oxpect))
+
 (ocamllex
  (modules lexcmm))
 
