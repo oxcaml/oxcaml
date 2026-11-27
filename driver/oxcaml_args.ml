@@ -630,6 +630,12 @@ let mk_no_fdo_profile_check f =
     " Do not stop when the counts of the FDO profile contradict the flow of \
      the code" )
 
+let mk_fdo_reorder_blocks f =
+  ( "-fdo-reorder-blocks",
+    Arg.Unit f,
+    " Lay out the blocks of each function by their execution counts in the FDO \
+     profile (needs -fdo-profile); implies -fdo-counters" )
+
 let mk_dfdo f =
   ( "-dfdo",
     Arg.Unit f,
@@ -1634,6 +1640,7 @@ module type Oxcaml_options = sig
   val fdo_metadata : unit -> unit
   val fdo_profile : string -> unit
   val no_fdo_profile_check : unit -> unit
+  val fdo_reorder_blocks : unit -> unit
   val dfdo : unit -> unit
   val fdo_metadata_names : unit -> unit
   val flambda2_debug : unit -> unit
@@ -1871,6 +1878,7 @@ module Make_oxcaml_options (F : Oxcaml_options) = struct
       mk_fdo_metadata F.fdo_metadata;
       mk_fdo_profile F.fdo_profile;
       mk_no_fdo_profile_check F.no_fdo_profile_check;
+      mk_fdo_reorder_blocks F.fdo_reorder_blocks;
       mk_dfdo F.dfdo;
       mk_fdo_metadata_names F.fdo_metadata_names;
       mk_flambda2_debug F.flambda2_debug;
@@ -2341,6 +2349,7 @@ module Oxcaml_options_impl = struct
   let fdo_metadata = set' Oxcaml_flags.fdo_metadata
   let fdo_profile s = Oxcaml_flags.fdo_profile_path := Some s
   let no_fdo_profile_check = clear' Oxcaml_flags.fdo_profile_check
+  let fdo_reorder_blocks = set' Oxcaml_flags.fdo_reorder_blocks
   let dfdo = set' Oxcaml_flags.dump_fdo
   let fdo_metadata_names = set' Oxcaml_flags.fdo_metadata_names
   let flambda2_debug = set' Oxcaml_flags.Flambda2.debug
@@ -2934,6 +2943,7 @@ module Extra_params = struct
         Oxcaml_flags.fdo_profile_path := Some v;
         true
     | "fdo-profile-check" -> set' Oxcaml_flags.fdo_profile_check
+    | "fdo-reorder-blocks" -> set' Oxcaml_flags.fdo_reorder_blocks
     | "fdo-metadata-names" -> set' Oxcaml_flags.fdo_metadata_names
     | "flambda2-debug" -> set' Oxcaml_flags.Flambda2.debug
     | "reaper-debug-flags" ->

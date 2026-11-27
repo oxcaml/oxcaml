@@ -210,9 +210,12 @@ let fdo_profile () = Lazy.force fdo_profile_lazy
 
 let fdo_profile_check = ref true (* -no-fdo-profile-check *)
 
+let fdo_reorder_blocks = ref false (* -fdo-reorder-blocks *)
+
 let dump_fdo = ref false (* -dfdo *)
 
-let fdo_counters_enabled () = !fdo_counters || !fdo_metadata || !dump_fdo
+let fdo_counters_enabled () =
+  !fdo_counters || !fdo_metadata || !dump_fdo || !fdo_reorder_blocks
 
 let fdo_metadata_names = ref false (* -fdo-metadata-names *)
 

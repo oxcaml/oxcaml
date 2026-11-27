@@ -364,14 +364,25 @@ let reorder_blocks_random ppf_dump cl =
     pass_dump_cfg_if ppf_dump Oxcaml_flags.dump_cfg
       "After reorder_blocks_random" cl
 
-let fdo_counts ppf_dump cl =
-  if !Oxcaml_flags.dump_fdo
-  then
-    Option.iter
-      (fun profile ->
-        Cfg_fdo_counts.dump ppf_dump (Cfg_fdo_counts.compute profile cl))
-      (Oxcaml_flags.fdo_profile ());
-  cl
+(* With -fdo-profile, the execution counts of the function's blocks: printed
+   with -dfdo, and laying out the blocks with -fdo-reorder-blocks. *)
+let fdo_layout ppf_dump cl =
+  match Oxcaml_flags.fdo_profile () with
+  | None -> cl
+  | Some profile ->
+    let dump = if !Oxcaml_flags.dump_fdo then Some ppf_dump else None in
+    if Option.is_none dump && not !Oxcaml_flags.fdo_reorder_blocks
+    then cl
+    else
+      let counts = Cfg_fdo_counts.compute profile cl in
+      Option.iter (fun ppf -> Cfg_fdo_counts.dump ppf counts) dump;
+      if not !Oxcaml_flags.fdo_reorder_blocks
+      then cl
+      else (
+        Cfg_fdo_layout.reorder_blocks counts cl;
+        Option.iter (fun ppf -> Cfg_fdo_layout.dump ppf counts cl) dump;
+        pass_dump_cfg_if ppf_dump Oxcaml_flags.dump_cfg "After cfg_fdo_layout"
+          cl)
 
 let block_layout ppf_dump cl =
   match !Oxcaml_flags.cfg_block_layout with
@@ -556,8 +567,8 @@ let compile_cfg ppf_dump ~funcnames fd_cmm cfg_with_layout =
      for testing that any layout is correct. *)
   ++ cfg_with_layout_profile ~accumulate:true "cfg_block_layout"
        (block_layout ppf_dump)
-  ++ cfg_with_layout_profile ~accumulate:true "cfg_fdo_counts"
-       (fdo_counts ppf_dump)
+  ++ cfg_with_layout_profile ~accumulate:true "cfg_fdo_layout"
+       (fdo_layout ppf_dump)
   ++ cfg_with_layout_profile ~accumulate:true "cfg_reorder_blocks"
        (reorder_blocks_random ppf_dump)
   ++ Profile.record ~accumulate:true "cfg_invariants" (cfg_invariants ppf_dump)
@@ -641,12 +652,6 @@ let compile_via_ssa ~ppf_dump ~funcnames (fd_cmm : Cmm.fundecl) :
   then
     Format.fprintf ppf_dump "*** SSA after Ssa_simplify@.@.%a" Ssa_print.print
       ssa;
-  let ssa =
-    if !Oxcaml_flags.ssa_sink then Ssa_sink.run ~ppf_dump ssa else ssa
-  in
-  if !Oxcaml_flags.dump_ssa && !Oxcaml_flags.ssa_sink
-  then
-    Format.fprintf ppf_dump "*** SSA after Ssa_sink@.@.%a" Ssa_print.print ssa;
   try
     (* Before creating the final CFG that will actually go through register
        allocation, make sure to clear the global list of relocatable registers
