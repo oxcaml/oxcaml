@@ -18,6 +18,12 @@
  (flags (:standard -linkall))
  (modules expectnat))
 
+(executable
+ (name oxpect)
+ (modes native)
+ (libraries ocamlcommon flambda2 flambda2_ui flambda2_to_cmm ocamloptcomp unix)
+ (modules oxpect))
+
 (ocamllex
  (modules lexcmm))
 
