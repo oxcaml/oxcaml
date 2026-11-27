@@ -3992,7 +3992,8 @@ and type_open_decl_aux ?used_slot ?toplevel ~funct_body names env od =
     } in
     open_descr, mode, sg, newenv
 
-and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
+and type_structure
+  ?(toplevel = None) ?(continue_on_error = false) ~funct_body anchor env sstr =
   let names = Signature_names.create () in
   let loc_md = location_of_structure sstr in
   let _, md_mode = register_allocation loc_md in
@@ -4484,6 +4485,10 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
             !Clflags.typing_recovery && Typing_recovery.is_recoverable exn ->
             type_struct env shape_map srem str_acc sig_acc
               sig_acc_include_functor
+        | exception e when continue_on_error ->
+            Location.report_exception !Location.formatter_for_warnings e;
+            type_struct env shape_map srem str_acc sig_acc
+              sig_acc_include_functor
       end
   in
   let delayed () =
@@ -4534,6 +4539,7 @@ let type_module =
   type_module ~strengthen:true ~funct_body:false None
 let type_module_maybe_hold_locks =
   type_module_maybe_hold_locks ~strengthen:true ~funct_body:false None
+let type_structure' = type_structure
 let type_structure =
   type_structure ~funct_body:false None
 
@@ -4873,7 +4879,10 @@ let type_implementation target modulename initial_env ast =
       if !Clflags.as_parameter then
         error Cannot_compile_implementation_as_parameter;
       let delayed () =
-        Profile.record_call "infer" (fun () -> type_structure initial_env ast)
+        let continue_on_error = !Clflags.continue_on_type_error in
+        Profile.record_call "infer" (fun () ->
+          type_structure' ~continue_on_error ~funct_body:false None initial_env
+            ast)
       in
       let (str, sg, mode, names, shape, finalenv) =
         if !Clflags.typing_recovery then
@@ -5048,7 +5057,9 @@ let type_implementation target modulename initial_env ast =
             (* Generating [cmi] without [mli]. This [cmi] could be on the RHS of
                inclusion check, so we zap to identity if mode extension is
                disabled. Otherwise, zapping to floor (strongest) is better. *)
-            Ctype.zap_modalities_to_floor_if_modes_enabled_at Stable
+            if !Clflags.zap_mliless_modality_to_id
+            then Mode.Modality.zap_to_id
+            else Ctype.zap_modalities_to_floor_if_modes_enabled_at Stable
           in
           let simple_sg =
             remove_modality_and_zero_alloc_variables_sg finalenv ~zap_modality
