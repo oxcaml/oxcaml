@@ -1,10 +1,14 @@
 (* TEST
+ ocamlrunparam += ",Xsmall_heap_limit=256k";
  {
    bytecode;
  }{
    native;
  }
 *)
+
+(* This test depends on the major GC running: it undoes the default
+   OCAMLRUNPARAM of the top-level Makefile. *)
 
 let success () = exit 0
 let failure () = failwith "The end was reached without triggering the GC alarm"
