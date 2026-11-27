@@ -694,6 +694,7 @@ let ocaml_ignored_flags =
     "-fdo-counters";
     "-fdo-metadata";
     "-no-fdo-profile-check";
+    "-fdo-reorder-blocks";
     "-dfdo";
     "-fdo-metadata-names";
     "-fdo-metadata-dropped-counters";

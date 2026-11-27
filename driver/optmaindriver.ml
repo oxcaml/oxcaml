@@ -84,6 +84,9 @@ let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
     if !Oxcaml_flags.gc_timings then Gc_timings.start_collection ();
     if !Clflags.plugin then
       Compenv.fatal "-plugin is only supported up to OCaml 4.08.0";
+    if !Oxcaml_flags.fdo_reorder_blocks
+      && Option.is_none !Oxcaml_flags.fdo_profile_path then
+        Compenv.fatal "-fdo-reorder-blocks needs -fdo-profile";
     if !Clflags.requires_metaprogramming
       && not Language_extension.(is_enabled Runtime_metaprogramming) then
         Compenv.fatal "The -requires-metaprogramming flag is only supported \

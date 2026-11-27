@@ -169,14 +169,17 @@ val fdo_profile_path : string option ref
 val fdo_profile : unit -> Fdo_profile.t option
 
 (** Whether to attach FDO counters to the code: with [-fdo-counters], or with
-    another flag that needs them ([-fdo-metadata], and [-dfdo], which matches
-    the counts of the profile with the counters). *)
+    another flag that needs them ([-fdo-metadata], and the flags that match
+    the counts of the profile with the counters: [-dfdo] and the FDO
+    optimizations). *)
 val fdo_counters_enabled : unit -> bool
 
 (** Whether to stop when the counts of the profile contradict the flow of the
     code: they come from other code. [-no-fdo-profile-check] proceeds with
     them. *)
 val fdo_profile_check : bool ref
+
+val fdo_reorder_blocks : bool ref
 
 val dump_fdo : bool ref
 

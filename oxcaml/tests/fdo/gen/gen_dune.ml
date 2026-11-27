@@ -388,7 +388,9 @@ end
 (* Compiles [source] at -O3 with [profile], printing the -dfdo dump. *)
 let with_profile ~profile ~output source =
   let compile =
-    compile ~output ~dump:true ["-O3"; "-fdo-profile"; profile; "-dfdo"] source
+    compile ~output ~dump:true
+      ["-O3"; "-fdo-profile"; profile; "-fdo-reorder-blocks"; "-dfdo"]
+      source
   in
   [Compile compile; Cat (dump_file output)]
 
