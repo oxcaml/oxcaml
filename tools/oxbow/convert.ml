@@ -1,5 +1,3 @@
-[@@@warning "-27-32"] (* CR wsturgeon: remove *)
-
 type context =
   { variables : Ident.t list
   ; labels : Static_label.t list
@@ -593,7 +591,7 @@ let expr_path ~(env : Env.t) (context : context) (path : Path.t) : Model.Expr.t 
       ~zero_alloc_check:None
       (Some path)
     |> lambda context
-  | other ->
+  | _ ->
     raise
       (Error.Message
          (Format.asprintf

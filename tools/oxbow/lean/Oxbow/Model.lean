@@ -249,6 +249,17 @@ mutual
     body : Expr
 end
 
+@[simp]
+def Value.string (bytes : List UInt8) : Value :=
+  .indirection (.noMutableFields { tag := 252, contents := .bytes bytes })
+
+instance : Inhabited Value where
+  default :=
+    "This is the default `Value` from its `Inhabited Value` instance."
+    |>.toUTF8
+    |>.toList
+    |> Value.string
+
 mutual
   universe u
   variable (AbstractTypeConstructor : (arity : Nat) → Type u)
@@ -592,6 +603,8 @@ def delabCtor : Delab := do
   let expr ← getExpr
   let .const name _ := expr.getAppFn | failure
   unless (`Oxbow.Model).isPrefixOf name do failure
+  let env ← getEnv
+  let .some (.ctorInfo _) := env.find? name | failure
   let dotted ← `(.$(mkIdent (Name.mkSimple name.getString!)))
   match ← delabApp with
   | `($_:ident) => pure dotted

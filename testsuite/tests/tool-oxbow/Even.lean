@@ -4,6 +4,32 @@ open Oxbow.SemanticTypes
 open Oxbow.Model
 open Oxbow.Reduction
 
+@[simp]
+abbrev getIsEvenConclusion : Expr :=
+  .apply
+    (.apply
+      (.function
+        (.function
+          (.apply
+            (.apply
+              (.primitive (.cCall "caml_equal"))
+              (.var 1))
+            (.var 0))))
+      (.apply
+        (.apply
+          (.function
+            (.function
+              (.scalarOperation
+                (.binary
+                  .int
+                  (.integral (.modulo true .signed))
+                  (.var 1)
+                  (.var 0)))))
+          (.apply (.var 1) (.var 0)))
+        (.val (.immediate ⟨2⟩))))
+    (.val (.immediate ⟨0⟩))
+
+@[simp]
 abbrev expectedInterface : ModuleType Parametric :=
   let int : ValType Parametric := .constr (.predef .int) []
   let t : ValType Parametric := .constr (.inModule (.inContext 0) 0) []
@@ -17,31 +43,9 @@ abbrev expectedInterface : ModuleType Parametric :=
       , .law
           { params := [.constr (.inModule (.inContext 0) 0) []]
           , assumptions := []
-          , conclusion :=
-              .apply
-                (.apply
-                  (.function
-                    (.function
-                      (.apply
-                        (.apply
-                          (.primitive (.cCall "caml_equal"))
-                          (.var 1))
-                        (.var 0))))
-                  (.apply
-                    (.apply
-                      (.function
-                        (.function
-                          (.scalarOperation
-                            (.binary .int
-                              (.integral (.modulo true .signed))
-                              (.var 1)
-                              (.var 0)))))
-                      (.apply
-                        (.var 1)
-                        (.var 0)))
-                    (.val (.immediate (.mk 2#63)))))
-                (.val (.immediate (.mk 0#63))) }
-          ])
+          , conclusion := getIsEvenConclusion
+          }
+      ])
     (present := [.val create, .val get])
 
 abbrev expectedImplementation : Expr :=
@@ -97,31 +101,9 @@ abbrev refinedInterface : ModuleType SemanticTypeConstructor :=
       , .law
           { params := [.constr (.inModule (.inContext 0) 0) []]
           , assumptions := []
-          , conclusion :=
-              .apply
-                (.apply
-                  (.function
-                    (.function
-                      (.apply
-                        (.apply
-                          (.primitive (.cCall "caml_equal"))
-                          (.var 1))
-                        (.var 0))))
-                  (.apply
-                    (.apply
-                      (.function
-                        (.function
-                          (.scalarOperation
-                            (.binary .int
-                              (.integral (.modulo true .signed))
-                              (.var 1)
-                              (.var 0)))))
-                      (.apply
-                        (.var 1)
-                        (.var 0)))
-                    (.val (.immediate (.mk 2#63)))))
-                (.val (.immediate (.mk 0#63))) }
-          ])
+          , conclusion := getIsEvenConclusion
+          }
+      ])
     (present := [.val create, .val get])
 
 example
@@ -136,12 +118,26 @@ abbrev expectedRelation {Step} [S : StepRelation Step] : PER Value :=
       (PER.cons
         (@PER.closure Step S evenImmediates PER.immediate)
         PER.emptyList))
+  |> PER.refine
+       (fun
+        | .indirection (.noMutableFields { tag, contents }) =>
+          match kind : BlockKind.ofTag tag with
+          | .values =>
+            let .values moduleBlockValues := kind ▸ contents
+            ∀ e : Value,
+            evenImmediates.eq e e →
+            let conclusion :=
+              getIsEvenConclusion.substitute e
+              |> moduleBlockValues.foldr Expr.substitute
+            @Reduce Step conclusion (.immediate ⟨1⟩)
+          | _ => False
+        | _ => False)
 
 abbrev actualRelation {Step} [S : StepRelation Step] : PER Value :=
   @refinedInterface.structuralRelation! Step S []
 
 example {Step} [S : StepRelation Step]
-    : @actualRelation Step S = @expectedRelation Step S := by simp
+    : @actualRelation Step S = @expectedRelation Step S := by simp; rfl
 
 @[simp]
 abbrev expectedValue : Value :=
@@ -207,6 +203,14 @@ theorem lsbZeroIfModTwoZero {bits : BitVec 63} (remainderZero : bits.srem 2 = 0)
   split at remainderZero <;> simp_all [BitVec.toNat_umod, BitVec.toNat_neg,
     BitVec.getElem_eq_testBit_toNat, Nat.testBit_zero] <;> omega
 
+theorem modTwoZeroIfLsbZero {bits : BitVec 63} (lsbZero : bits[0] = false)
+    : bits.srem 2 = 0 := by
+  apply BitVec.eq_of_toNat_eq
+  simp [BitVec.srem, BitVec.msb_eq_decide]
+  have := bits.isLt
+  simp [BitVec.getElem_eq_testBit_toNat, Nat.testBit_zero] at lsbZero
+  split <;> simp_all [BitVec.toNat_umod, BitVec.toNat_neg] <;> omega
+
 theorem ifInputRelationIsEqualityThenDiagonalSufficesForExtensionality {Step}
     {domain codomain : PER Value} {body : Expr}
     (domainIsEquality : ∀ {lhs rhs}, domain.eq lhs rhs → lhs = rhs)
@@ -256,50 +260,69 @@ example
   obtain ⟨⟩ := dependenciesInhabitTheirSignatures
   simp
   constructor
-  constructor
   · constructor
-    apply ifInputRelationIsEqualityThenDiagonalSufficesForExtensionality
-    · rintro _ _ ⟨⟩; rfl
-    · rintro _ output ⟨⟩ reduction
-      rename_i bits
-      by_cases even : bits.srem 2#63 = 0#63
-      · obtain ⟨⟩ := S.deterministic reduction
-          (v' :=
-            .indirection
-              (.noMutableFields
-                { tag := 0,
-                  contents := .values [.immediate { bitsAboveLsb := bits }] }))
-          (by
-            simp
-            apply Reduce.step; apply S.switchScrutinee
-            apply S.applyFunc; apply S.applyArg; apply S.modulo; decide
-            apply Reduce.step; apply S.switchScrutinee
-            apply S.physicalEqualityImmediates
-            rw [if_pos even]
-            apply Reduce.step; apply S.switchImmediate; rfl
-            apply Reduce.step; apply S.makeBlock; rfl
-            apply Reduce.alreadyReduced)
-        exact
-          PER.OxCamlOption.some
-            (PER.RefinedImmediate.refinedImm (lsbZeroIfModTwoZero even))
-      · obtain ⟨⟩ := S.deterministic reduction
-          (v' := .immediate { bitsAboveLsb := 0 })
-          (by
-            simp
-            apply Reduce.step; apply S.switchScrutinee
-            apply S.applyFunc; apply S.applyArg; apply S.modulo; decide
-            apply Reduce.step; apply S.switchScrutinee
-            apply S.physicalEqualityImmediates
-            rw [if_neg even]
-            apply Reduce.step; apply S.switchImmediate; rfl
-            apply Reduce.alreadyReduced)
-        exact PER.OxCamlOption.none
-  · constructor
+    constructor
     · constructor
       apply ifInputRelationIsEqualityThenDiagonalSufficesForExtensionality
       · rintro _ _ ⟨⟩; rfl
       · rintro _ output ⟨⟩ reduction
-        simp at reduction
-        cases S.deterministic reduction .alreadyReduced
-        exact PER.Immediate.imm
+        rename_i bits
+        by_cases even : bits.srem 2#63 = 0#63
+        · obtain ⟨⟩ := S.deterministic reduction
+            (v' :=
+              .indirection
+                (.noMutableFields
+                  { tag := 0,
+                    contents := .values [.immediate { bitsAboveLsb := bits }] }))
+            (by
+              simp
+              apply Reduce.step; apply S.switchScrutinee
+              apply S.applyFunc; apply S.applyArg; apply S.modulo; decide
+              apply Reduce.step; apply S.switchScrutinee
+              apply S.physicalEqualityImmediates
+              rw [if_pos even]
+              apply Reduce.step; apply S.switchImmediate; rfl
+              apply Reduce.step; apply S.makeBlock; rfl
+              apply Reduce.alreadyReduced)
+          exact
+            PER.OxCamlOption.some
+              (PER.RefinedImmediate.refinedImm (lsbZeroIfModTwoZero even))
+        · obtain ⟨⟩ := S.deterministic reduction
+            (v' := .immediate { bitsAboveLsb := 0 })
+            (by
+              simp
+              apply Reduce.step; apply S.switchScrutinee
+              apply S.applyFunc; apply S.applyArg; apply S.modulo; decide
+              apply Reduce.step; apply S.switchScrutinee
+              apply S.physicalEqualityImmediates
+              rw [if_neg even]
+              apply Reduce.step; apply S.switchImmediate; rfl
+              apply Reduce.alreadyReduced)
+          exact PER.OxCamlOption.none
     · constructor
+      · constructor
+        apply ifInputRelationIsEqualityThenDiagonalSufficesForExtensionality
+        · rintro _ _ ⟨⟩; rfl
+        · rintro _ output ⟨⟩ reduction
+          simp at reduction
+          cases S.deterministic reduction .alreadyReduced
+          exact PER.Immediate.imm
+      · constructor
+  · constructor <;>
+    · simp
+      intro e he
+      obtain ⟨lsbZero⟩ := he
+      rename_i bits
+      apply Reduce.step; apply S.applyFunc; apply S.applyFunc; apply S.function
+      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyFunc; apply S.function
+      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyArg; apply S.applyValues; simp
+      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyValues; simp
+      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.function
+      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyValues; simp
+      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.modulo; decide
+      have even : bits.srem 2#63 = 0#63 := modTwoZeroIfLsbZero lsbZero; simp only [even]; clear even
+      apply Reduce.step; apply S.applyFunc; apply S.applyValues; simp
+      apply Reduce.step; apply S.applyFunc; apply S.function
+      apply Reduce.step; apply S.applyValues; simp
+      apply Reduce.step; apply S.camlEqualImmediates; simp
+      apply Reduce.alreadyReduced

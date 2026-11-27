@@ -81,11 +81,28 @@ namespace PER
     symmetric := Eq.symm
     transitive := Eq.trans
 
+  inductive OfUnaryPredicate {α : Type u} (predicate : α → Prop)
+      : α → α → Prop where
+    | validAndEqual {a : α} (valid : predicate a)
+        : OfUnaryPredicate predicate a a
+
+  def ofUnaryPredicate {α : Type u} (predicate : α → Prop) : PER α where
+    eq := OfUnaryPredicate predicate
+    symmetric
+      | .validAndEqual valid => .validAndEqual valid
+    transitive
+      | .validAndEqual valid, .validAndEqual _ => .validAndEqual valid
+
+  def alwaysOrNever {α : Type u} (condition : Prop) : PER α where
+    eq _ _ := condition
+    symmetric h := h
+    transitive h _ := h
+
   def refine {α : Type u} (condition : α → Prop) (per : PER α) : PER α where
     eq lhs rhs := per.eq lhs rhs ∧ condition lhs ∧ condition rhs
     symmetric
       | ⟨e, pl, pr⟩ => ⟨per.symmetric e, pr, pl⟩
-    transitive ab bc := match ab, bc with
+    transitive
       | ⟨ab, pa, _⟩, ⟨bc, _, pc⟩ => ⟨per.transitive ab bc, pa, pc⟩
 
   def forAll {α : Type a} {β : Type b} (parameterized : α → PER β) : PER β where
@@ -501,19 +518,33 @@ mutual
       (userSuppliedRefinedSignature : ModuleType SemanticTypeConstructor)
       : PER Value :=
     match userSuppliedRefinedSignature with
-    | .signature _ present =>
-      let semanticModuleInContext :=
-        userSuppliedRefinedSignature.semanticModuleInContext!
-      let relationOnValuesInTheBlock :=
-        present.foldr
-          (fun item tail =>
-            let head :=
-              @item.structuralRelationInScope! Step S
-                (semanticModuleInContext :: context) dependencies
-            PER.cons head tail)
-          PER.emptyList
-      PER.moduleRuntimeBlock relationOnValuesInTheBlock
+    | .signature absent present =>
+      let context :=
+        userSuppliedRefinedSignature.semanticModuleInContext! :: context
+      PER.emptyList
+      |> present.foldr
+           (@·.structuralRelationInScope! Step S context dependencies
+            |> PER.cons)
+      |> PER.moduleRuntimeBlock
+      |> absent.foldr
+           (fun item tail =>
+              let opt :=
+                @item.structuralRelationInScope! Step S context dependencies
+              match opt with
+              | .some head => PER.refine head tail
+              | .none => tail)
     | .functor _ _ => panic! "functors not yet implemented"
+
+  @[simp]
+  def _root_.Oxbow.Model.ModuleItemAbsentAtRuntime.structuralRelationInScope!
+      {Step} [S : StepRelation Step]
+      (context : List SemanticModuleInContext)
+      (dependencies : List (String × SemanticModuleInContext))
+      : ModuleItemAbsentAtRuntime SemanticTypeConstructor →
+        Option (Value → Prop)
+    | .law decl =>
+      .some (@decl.structuralRelationInScope! Step S context dependencies)
+    | .erased | .typeDecl _ => .none
 
   @[simp]
   def _root_.Oxbow.Model.ModuleItemPresentAtRuntime.structuralRelationInScope!
@@ -549,6 +580,49 @@ mutual
     | .poly _ => panic! "polymorphic types not yet implemented"
     | .product _ => panic! "products not yet implemented"
     | .var _ => panic! "type references not yet implemented"
+
+  @[simp]
+  def _root_.Oxbow.Model.LawDecl.structuralRelationInScope!
+      {Step} [S : StepRelation Step]
+      (context : List SemanticModuleInContext)
+      (dependencies : List (String × SemanticModuleInContext))
+      : LawDecl SemanticTypeConstructor → Value → Prop
+    | { params, assumptions, conclusion } => fun
+      | .indirection (.noMutableFields { tag, contents }) =>
+        match kind : BlockKind.ofTag tag with
+        | .values =>
+          let .values moduleBlockValues := kind ▸ contents
+          @lawToProp Step S context dependencies
+            moduleBlockValues assumptions conclusion params
+        | _ => False
+      | _ => False
+
+  @[simp]
+  def lawToProp
+      {Step} [S : StepRelation Step]
+      (context : List SemanticModuleInContext)
+      (dependencies : List (String × SemanticModuleInContext))
+      (moduleBlockValues : List Value)
+      (assumptions : List Expr)
+      (conclusion : Expr)
+      : (params : List (ValType SemanticTypeConstructor)) → Prop
+    | paramType :: tailParams =>
+      let paramSemanticType : PER Value :=
+        @paramType.structuralRelationInScope! Step S context dependencies
+      let deBruijn := tailParams.length
+      ∀ param : Value, (wellTyped : paramSemanticType.eq param param) →
+      @lawToProp Step S context dependencies moduleBlockValues
+        (assumptions.map (Expr.substitute param deBruijn))
+        (conclusion.substitute param deBruijn)
+        tailParams
+    | [] =>
+      let substituteBlockInto := moduleBlockValues.foldr Expr.substitute
+      let conclusion := substituteBlockInto conclusion
+      let assumptions := assumptions.map substituteBlockInto
+      let reducesToTrue (e : Expr) : Prop := Reduce Step e (.immediate ⟨1⟩)
+      assumptions.foldr
+        (fun assumption conclusion => (reducesToTrue assumption → conclusion))
+        (reducesToTrue conclusion)
 end
 
 def SemanticModuleInContext.refines

@@ -90,6 +90,15 @@ class StepRelation (Step : Expr → Expr → Prop) where
             (.val (.immediate { bitsAboveLsb := lhs })))
           (.val (.immediate { bitsAboveLsb := rhs })))
         (.val (.immediate { bitsAboveLsb := if lhs = rhs then 1 else 0 }))
+  camlEqualImmediates {lhs rhs : BitVec 63}
+    : Step
+        (.apply
+          (.apply
+            /- CR-soon wsturgeon: more robust than a string linker symbol? -/
+            (.primitive (.cCall "caml_equal"))
+            (.val (.immediate { bitsAboveLsb := lhs })))
+          (.val (.immediate { bitsAboveLsb := rhs })))
+        (.val (.immediate { bitsAboveLsb := if lhs = rhs then 1 else 0 }))
   modulo {lhs rhs : BitVec 63}
     (nonzero : rhs ≠ 0)
     : Step
@@ -160,6 +169,14 @@ inductive Step' : Expr → Expr → Prop where
           (.apply
             (.apply
               (.primitive .physicalEquality)
+              (.val (.immediate { bitsAboveLsb := lhs })))
+            (.val (.immediate { bitsAboveLsb := rhs })))
+          (.val (.immediate { bitsAboveLsb := if lhs = rhs then 1 else 0 }))
+  | camlEqualImmediates {lhs rhs : BitVec 63}
+      : Step'
+          (.apply
+            (.apply
+              (.primitive (.cCall "caml_equal"))
               (.val (.immediate { bitsAboveLsb := lhs })))
             (.val (.immediate { bitsAboveLsb := rhs })))
           (.val (.immediate { bitsAboveLsb := if lhs = rhs then 1 else 0 }))
@@ -257,6 +274,7 @@ theorem Step'.diamond {e e₁ e₂} (step₁ : Step' e e₁) (step₂ : Step' e 
     | makeBlock saturated =>
       exact .inl (Step'.onlyMakeBlock saturated (.applyArg step₁))
     | physicalEqualityImmediates => simp_all only [valuesCan'tStep]
+    | camlEqualImmediates => simp_all only [valuesCan'tStep]
   | applyFunc step₁ ih =>
     cases step₂ with
     | applyFunc step₂ =>
@@ -271,6 +289,13 @@ theorem Step'.diamond {e e₁ e₂} (step₁ : Step' e e₁) (step₂ : Step' e 
     | makeBlock saturated =>
       exact .inl (Step'.onlyMakeBlock saturated (.applyFunc step₁))
     | physicalEqualityImmediates =>
+      cases step₁ with
+      | applyArg step₁ => simp_all only [valuesCan'tStep]
+      | applyFunc step₁ =>
+        cases step₁ with
+        | makeBlock saturated => simp at saturated
+      | makeBlock saturated => simp at saturated
+    | camlEqualImmediates =>
       cases step₁ with
       | applyArg step₁ => simp_all only [valuesCan'tStep]
       | applyFunc step₁ =>
@@ -319,6 +344,18 @@ theorem Step'.diamond {e e₁ e₂} (step₁ : Step' e e₁) (step₂ : Step' e 
       | makeBlock saturated => simp at saturated
     | physicalEqualityImmediates => exact .inl rfl
     | makeBlock saturated => simp at saturated
+  | camlEqualImmediates =>
+    cases step₂ with
+    | applyArg step₂ => simp_all only [valuesCan'tStep]
+    | applyFunc step₂ =>
+      cases step₂ with
+      | applyArg step₂ => simp_all only [valuesCan'tStep]
+      | applyFunc step₂ =>
+        cases step₂ with
+        | makeBlock saturated => simp at saturated
+      | makeBlock saturated => simp at saturated
+    | camlEqualImmediates => exact .inl rfl
+    | makeBlock saturated => simp at saturated
   | modulo =>
     cases step₂ with
     | modulo => exact .inl rfl
@@ -365,6 +402,7 @@ instance referenceStepRelationIsValid : StepRelation Step' where
   letBindingValue := .letBindingValue
   makeBlock := .makeBlock
   physicalEqualityImmediates := .physicalEqualityImmediates
+  camlEqualImmediates := .camlEqualImmediates
   modulo := .modulo
   switchScrutinee := .switchScrutinee
   switchImmediate := .switchImmediate
