@@ -60,6 +60,8 @@ jobs:
 
           - name: multidomain stack-checks (x86_64-linux)
             config: --enable-stack-checks --enable-poll-insertion --enable-multidomain
+            # test the major GC with several domains: see OCAMLRUNPARAM in Makefile
+            ocamlrunparam: "Xsmall_heap_limit=256k"
             os: warp-ubuntu-latest-x64-8x
             sysdeps: gdb
 
@@ -139,6 +141,8 @@ jobs:
 
           - name: regalloc multidomain (aarch64-linux)
             config: --enable-poll-insertion --enable-multidomain --disable-warn-error
+            # test the major GC with several domains: see OCAMLRUNPARAM in Makefile
+            ocamlrunparam: "Xsmall_heap_limit=256k"
             os: warp-ubuntu-latest-arm64-8x
             build_ocamlparam: '_,save-ir-before=register_allocation'
             ocamlparam: '_,save-ir-before=register_allocation'

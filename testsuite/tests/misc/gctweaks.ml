@@ -7,8 +7,8 @@
  }
 *)
 
-(* This test depends on the major GC running: it undoes the default
-   OCAMLRUNPARAM of the top-level Makefile. *)
+(* This test needs the GC tweaks to have their default values: it undoes the
+   default OCAMLRUNPARAM of the top-level Makefile. *)
 
 let () =
   (match Gc.Tweak.get "blorp" with
