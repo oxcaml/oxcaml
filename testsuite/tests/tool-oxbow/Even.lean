@@ -428,6 +428,15 @@ example
           cases S.deterministic reduction .alreadyReduced
           exact PER.Immediate.imm
       · constructor
+  · simp; intro i iIsInt iIsOdd
+    cases iIsInt with | @imm i =>
+    apply Reduce.step; apply S.applyArg; apply S.applyValues; simp
+    apply Reduce.step; apply S.applyArg; apply S.switchScrutinee; apply S.applyFunc; apply S.applyArg; apply S.modulo; decide
+    have odd : i.srem 2#63 = 1 := by sorry
+    apply Reduce.step; apply S.applyArg; apply S.switchScrutinee; apply S.physicalEqualityImmediates; simp [odd]
+    apply Reduce.step; apply S.applyArg; apply S.switchImmediate; rfl; simp
+    fail
+    sorry
   iterate 4 · sorry
   all_goals
     · simp
