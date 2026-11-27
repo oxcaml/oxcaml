@@ -39,25 +39,27 @@
 /* The default for [caml_init_local_arena_bsize] (see memory.c). */
 #define Init_local_arena_bsize 4096
 
-/* We allow the local stack to quadruple 19 times, which is virtually infinite.
-   Hardware limit will probably hit first (either out of address space on 32bit
-   systems, or out of physical memory on 64bit)
-
-   19 is the biggest number without triggering some compiler errors about
-   integer overflow during shifting; I don't know if overflow would actually
-   happen if I make the number bigger, but 19 corresponds to 1024TB and should
-   be sufficient for a very long time. */
-#define Max_local_arenas 19
+/* The number of arenas which a new [caml_local_arenas] has room for.
+   Each arena is four times the size of the one before, so this allows for
+   4**3 == 64 times the initial size. */
+#define Init_local_arenas_capacity 4
 
 struct caml_local_arena {
   char* base;
   uintnat length;
 };
+
+/* The local arenas of a stack, oldest first. [arenas] has room for
+   [capacity] arenas, of which the first [count] exist. */
 typedef struct caml_local_arenas {
   int count;
+  int capacity;
   intnat next_length;
-  struct caml_local_arena arenas[Max_local_arenas];
+  struct caml_local_arena arenas[]; /* flexible array member */
 } caml_local_arenas;
+
+#define Local_arenas_bsize(capacity) \
+  (sizeof(caml_local_arenas) + (capacity) * sizeof(struct caml_local_arena))
 
 /* Neither a valid header nor value */
 #define Local_uninit_hd Make_header(0, 0x42, NOT_MARKABLE)

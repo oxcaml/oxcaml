@@ -661,12 +661,19 @@ void caml_local_realloc(void)
   intnat i;
   char* arena;
   if (s == NULL) {
-    s = caml_stat_alloc(sizeof(*s));
+    s = caml_stat_alloc(Local_arenas_bsize(Init_local_arenas_capacity));
     s->count = 0;
+    s->capacity = Init_local_arenas_capacity;
     s->next_length = 0;
+  } else if (s->count == s->capacity) {
+    /* Make room for one more arena. */
+    s = caml_stat_resize_noexc(s, Local_arenas_bsize(s->capacity + 1));
+    if (s == NULL)
+      caml_fatal_error("Local allocation stack overflow - out of memory");
+    ++ s->capacity;
+    /* [s] may have moved. */
+    Caml_state->current_stack->local_arenas = s;
   }
-  if (s->count == Max_local_arenas)
-    caml_fatal_error("Local allocation stack overflow - exceeded Max_local_arenas");
 
   do {
     if (s->next_length == 0) {
@@ -679,10 +686,7 @@ void caml_local_realloc(void)
       }
       s->next_length = init_bsize;
     } else {
-      /* overflow check: static for the default initial size, dynamic for
-         a larger one */
-      static_assert(
-        ((intnat)Init_local_arena_bsize << (2*Max_local_arenas)) > 0, "");
+      /* overflow check */
       if (s->next_length > CAML_INTNAT_MAX / 4) {
         caml_fatal_error("Local allocation stack overflow - arena too large");
       }
