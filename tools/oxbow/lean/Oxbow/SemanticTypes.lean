@@ -105,6 +105,14 @@ namespace PER
     transitive
       | ⟨ab, pa, _⟩, ⟨bc, _, pc⟩ => ⟨per.transitive ab bc, pa, pc⟩
 
+  def law
+      (predicateOnValuesInBlock : List Value → Prop)
+      (relationForTheUnrefinedBlock : PER Value)
+      : PER Value :=
+    PER.refine
+      (Value.predicateOnValuesInBlock predicateOnValuesInBlock)
+      relationForTheUnrefinedBlock
+
   def forAll {α : Type a} {β : Type b} (parameterized : α → PER β) : PER β where
     eq lhs rhs := ∀ a : α, parameterized a |>.eq lhs rhs
     symmetric h a := parameterized a |>.symmetric (h a)
@@ -586,43 +594,37 @@ mutual
       {Step} [S : StepRelation Step]
       (context : List SemanticModuleInContext)
       (dependencies : List (String × SemanticModuleInContext))
-      : LawDecl SemanticTypeConstructor → Value → Prop
-    | { params, assumptions, conclusion } => fun
-      | .indirection (.noMutableFields { tag, contents }) =>
-        match kind : BlockKind.ofTag tag with
-        | .values =>
-          let .values moduleBlockValues := kind ▸ contents
-          @lawToProp Step S context dependencies
-            moduleBlockValues assumptions conclusion params
-        | _ => False
-      | _ => False
+      (law : LawDecl SemanticTypeConstructor)
+      : Value → Prop :=
+    @law.toProp! Step S context dependencies
+    |> Value.predicateOnValuesInBlock
 
   @[simp]
-  def lawToProp
+  def _root_.Oxbow.Model.LawDecl.toProp!
       {Step} [S : StepRelation Step]
       (context : List SemanticModuleInContext)
       (dependencies : List (String × SemanticModuleInContext))
       (moduleBlockValues : List Value)
-      (assumptions : List Expr)
-      (conclusion : Expr)
-      : (params : List (ValType SemanticTypeConstructor)) → Prop
-    | paramType :: tailParams =>
+      : LawDecl SemanticTypeConstructor → Prop
+    | { params := paramType :: tailParams, assumptions, conclusion } =>
       let paramSemanticType : PER Value :=
         @paramType.structuralRelationInScope! Step S context dependencies
       let deBruijn := tailParams.length
       ∀ param : Value, (wellTyped : paramSemanticType.eq param param) →
-      @lawToProp Step S context dependencies moduleBlockValues
-        (assumptions.map (Expr.substitute param deBruijn))
-        (conclusion.substitute param deBruijn)
-        tailParams
-    | [] =>
-      let substituteBlockInto := moduleBlockValues.foldr Expr.substitute
-      let conclusion := substituteBlockInto conclusion
-      let assumptions := assumptions.map substituteBlockInto
+      let substituted : LawDecl SemanticTypeConstructor :=
+        { params := tailParams
+        , assumptions := assumptions.map (Expr.substitute param deBruijn)
+        , conclusion := conclusion.substitute param deBruijn
+        }
+      @substituted.toProp! Step S context dependencies moduleBlockValues
+    | { params := [], assumptions, conclusion } =>
+      let conclusion := conclusion.substituteAll moduleBlockValues
+      let assumptions := assumptions.map (Expr.substituteAll moduleBlockValues)
       let reducesToTrue (e : Expr) : Prop := Reduce Step e (.immediate ⟨1⟩)
       assumptions.foldr
         (fun assumption conclusion => (reducesToTrue assumption → conclusion))
         (reducesToTrue conclusion)
+    termination_by law => law.params
 end
 
 def SemanticModuleInContext.refines

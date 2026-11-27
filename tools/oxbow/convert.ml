@@ -833,6 +833,7 @@ and signature_item_absent_at_runtime
     : Types.signature_item -> Model.module_item_absent_at_runtime = function
   | Sig_law (_, decl, _) -> Law (law decl ~env ~module_context)
   | Sig_type (id, decl, _, _) -> Type (type_decl ~env ~module_context id decl)
+  | Sig_modtype _
   | Sig_module _
   | Sig_value _
     -> Erased

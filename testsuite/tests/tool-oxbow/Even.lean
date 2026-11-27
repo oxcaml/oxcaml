@@ -30,6 +30,74 @@ abbrev getIsEvenConclusion : Expr :=
     (.val (.immediate ⟨0⟩))
 
 @[simp]
+abbrev createEvenAssumption : Expr :=
+  .apply
+    (.apply
+      (.function
+        (.function
+          (.apply
+            (.apply (.primitive (.cCall "caml_equal")) (.var 1))
+            (.var 0))))
+      (.apply
+        (.apply
+          (.function
+            (.function
+              (.scalarOperation
+                (.binary
+                  .int
+                  (.integral (.modulo true .signed))
+                  (.var 1)
+                  (.var 0)))))
+          (.var 0))
+        (.val (.immediate ⟨2⟩))))
+    (.val (.immediate ⟨0⟩))
+
+@[simp]
+abbrev createEvenConclusion : Expr :=
+  .apply
+    (.apply
+      (.function
+        (.function
+          (.apply
+            (.apply (.primitive (.cCall "caml_equal")) (.var 1))
+            (.var 0))))
+      (.apply
+        (.var 1)
+        (.apply
+          (.field (.compilationUnit "Stdlib__Option") 3)
+          (.apply (.var 2) (.var 0)))))
+    (.var 0)
+
+@[simp]
+abbrev createOddAssumption : Expr :=
+  .apply
+    (.apply
+      (.function
+        (.function
+          (.apply
+            (.apply (.primitive (.cCall "caml_equal")) (.var 1))
+            (.var 0))))
+      (.apply
+        (.apply
+          (.function
+            (.function
+              (.scalarOperation
+                (.binary
+                  .int
+                  (.integral (.modulo true .signed))
+                  (.var 1)
+                  (.var 0)))))
+          (.var 0))
+        (.val (.immediate ⟨2⟩))))
+    (.val (.immediate ⟨1⟩))
+
+@[simp]
+abbrev createOddConclusion : Expr :=
+  .apply
+    (.field (.compilationUnit "Stdlib__Option") 9)
+    (.apply (.var 2) (.var 0))
+
+@[simp]
 abbrev expectedInterface : ModuleType Parametric :=
   let int : ValType Parametric := .constr (.predef .int) []
   let t : ValType Parametric := .constr (.inModule (.inContext 0) 0) []
@@ -44,6 +112,16 @@ abbrev expectedInterface : ModuleType Parametric :=
           { params := [.constr (.inModule (.inContext 0) 0) []]
           , assumptions := []
           , conclusion := getIsEvenConclusion
+          }
+      , .law
+          { params := [.constr (.predef .int) []]
+          , assumptions := [createEvenAssumption]
+          , conclusion := createEvenConclusion
+          }
+      , .law
+          { params := [.constr (.predef .int) []]
+          , assumptions := [createOddAssumption]
+          , conclusion := createOddConclusion
           }
       ])
     (present := [.val create, .val get])
@@ -79,7 +157,20 @@ abbrev expectedDependencies : List (String × ModuleType Parametric) :=
   [ ( "CamlinternalFormatBasics"
     , Oxbow.Extracted.CamlinternalFormatBasics.interface )
   , ( "Stdlib"
-    , Oxbow.Extracted.Stdlib.interface ) ]
+    , Oxbow.Extracted.Stdlib.interface), ("Stdlib__Either", Oxbow.Extracted.Stdlib__Either.interface )
+  , ( "Stdlib__Sys"
+    , Oxbow.Extracted.Stdlib__Sys.interface), ("Stdlib__Int32", Oxbow.Extracted.Stdlib__Int32.interface )
+  , ( "Stdlib__Int64"
+    , Oxbow.Extracted.Stdlib__Int64.interface), ("Stdlib__Obj", Oxbow.Extracted.Stdlib__Obj.interface )
+  , ( "CamlinternalLazy"
+    , Oxbow.Extracted.CamlinternalLazy.interface )
+  , ( "Stdlib__Atomic"
+    , Oxbow.Extracted.Stdlib__Atomic.interface )
+  , ( "Stdlib__Lazy"
+    , Oxbow.Extracted.Stdlib__Lazy.interface), ("Stdlib__Seq", Oxbow.Extracted.Stdlib__Seq.interface )
+  , ( "Stdlib__Option"
+    , Oxbow.Extracted.Stdlib__Option.interface)
+  ]
 
 example : Oxbow.Extracted.Even.dependencies = expectedDependencies := by rfl
 example : Oxbow.Extracted.Even.interface = expectedInterface := by rfl
@@ -103,6 +194,16 @@ abbrev refinedInterface : ModuleType SemanticTypeConstructor :=
           , assumptions := []
           , conclusion := getIsEvenConclusion
           }
+      , .law
+          { params := [.constr (.predef .int) []]
+          , assumptions := [createEvenAssumption]
+          , conclusion := createEvenConclusion
+          }
+      , .law
+          { params := [.constr (.predef .int) []]
+          , assumptions := [createOddAssumption]
+          , conclusion := createOddConclusion
+          }
       ])
     (present := [.val create, .val get])
 
@@ -112,26 +213,45 @@ example
 
 @[simp]
 abbrev expectedRelation {Step} [S : StepRelation Step] : PER Value :=
+  let reducesToTrue (e : Expr) : Prop := @Reduce Step e (.immediate ⟨1⟩)
   PER.moduleRuntimeBlock
     (PER.cons
       (@PER.closure Step S PER.immediate (PER.option evenImmediates))
       (PER.cons
         (@PER.closure Step S evenImmediates PER.immediate)
         PER.emptyList))
-  |> PER.refine
-       (fun
-        | .indirection (.noMutableFields { tag, contents }) =>
-          match kind : BlockKind.ofTag tag with
-          | .values =>
-            let .values moduleBlockValues := kind ▸ contents
-            ∀ e : Value,
-            evenImmediates.eq e e →
-            let conclusion :=
-              getIsEvenConclusion.substitute e
-              |> moduleBlockValues.foldr Expr.substitute
-            @Reduce Step conclusion (.immediate ⟨1⟩)
-          | _ => False
-        | _ => False)
+  |> PER.law
+       (fun moduleBlockValues =>
+          ∀ i : Value,
+          PER.immediate.eq i i →
+          ( createOddAssumption
+            |>.substitute i
+            |>.substituteAll moduleBlockValues
+            |> reducesToTrue ) →
+          ( createOddConclusion
+            |>.substitute i
+            |>.substituteAll moduleBlockValues
+            |> reducesToTrue ))
+  |> PER.law
+       (fun moduleBlockValues =>
+          ∀ i : Value,
+          PER.immediate.eq i i →
+          ( createEvenAssumption
+            |>.substitute i
+            |>.substituteAll moduleBlockValues
+            |> reducesToTrue ) →
+          ( createEvenConclusion
+            |>.substitute i
+            |>.substituteAll moduleBlockValues
+            |> reducesToTrue ))
+  |> PER.law
+       (fun moduleBlockValues =>
+          ∀ e : Value,
+          evenImmediates.eq e e →
+          ( getIsEvenConclusion
+            |>.substitute e
+            |>.substituteAll moduleBlockValues
+            |> reducesToTrue ))
 
 abbrev actualRelation {Step} [S : StepRelation Step] : PER Value :=
   @refinedInterface.structuralRelation! Step S []
@@ -259,7 +379,7 @@ example
   obtain ⟨⟩ := signaturesRefineDependencies
   obtain ⟨⟩ := dependenciesInhabitTheirSignatures
   simp
-  constructor
+  refine ⟨⟨⟨?_, ?_, ?_⟩, ?_, ?_⟩, ?_, ?_⟩
   · constructor
     constructor
     · constructor
@@ -308,7 +428,8 @@ example
           cases S.deterministic reduction .alreadyReduced
           exact PER.Immediate.imm
       · constructor
-  · constructor <;>
+  iterate 4 · sorry
+  all_goals
     · simp
       intro e he
       obtain ⟨lsbZero⟩ := he

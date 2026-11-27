@@ -250,6 +250,25 @@ mutual
 end
 
 @[simp]
+def Value.valuesInBlock? : Value → Option (List Value)
+  | .indirection (.noMutableFields { tag, contents }) =>
+    match kind : BlockKind.ofTag tag with
+    | .values =>
+      let .values fields := kind ▸ contents
+      .some fields
+    | _ => .none
+  | _ => .none
+
+@[simp]
+def Value.predicateOnValuesInBlock
+    (predicate : List Value → Prop)
+    (value : Value)
+    : Prop :=
+  match value.valuesInBlock? with
+  | .some valuesInBlock => predicate valuesInBlock
+  | .none => False
+
+@[simp]
 def Value.string (bytes : List UInt8) : Value :=
   .indirection (.noMutableFields { tag := 252, contents := .bytes bytes })
 
@@ -486,6 +505,10 @@ decreasing_by
        have := List.sizeOf_lt_of_mem member
        simp_all
        omega)
+
+@[simp]
+def Expr.substituteAll (replacements : List Value) : Expr → Expr :=
+  replacements.foldr Expr.substitute
 
 @[simp]
 def Expr.substituteCompilationUnits!
