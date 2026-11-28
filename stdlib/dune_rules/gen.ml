@@ -62,7 +62,8 @@ let rec trans_closure ~dst ~src s =
 
 let stdlib_flags =
   "-nopervasives -directory stdlib -strict-sequence -g -absname \
-   -extension runtime_metaprogramming -nostdlib -safe-string -strict-formats \
+   -extension runtime_metaprogramming -extension laws -nostdlib -safe-string \
+   -strict-formats \
    -no-alias-deps -w +a-4-9-40-41-42-44-45-48-66-67-70 -w -221 -principal"
 
 let pp_flags ~awk_dir ~target =
