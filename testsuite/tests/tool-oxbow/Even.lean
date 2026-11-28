@@ -525,4 +525,62 @@ example
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.makeBlock; rfl; simp
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; fail
     all_goals sorry
-  all_goals sorry
+  · simp; intro i iIsInt iIsEven
+    cases iIsInt with | @imm i =>
+    have iModTwoReducesToZero
+        : Value.immediate ⟨1⟩ =
+          .immediate ⟨if i.srem 2#63 = 0#63 then 1#63 else 0#63⟩ := by
+      apply S.deterministic iIsEven
+      apply Reduce.step; apply S.applyFunc; apply S.applyFunc; apply S.function
+      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyFunc; apply S.function
+      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyValues; simp
+      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.function
+      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyValues; simp
+      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.modulo; decide
+      apply Reduce.step; apply S.applyFunc; apply S.applyValues; simp
+      apply Reduce.step; apply S.applyFunc; apply S.function
+      apply Reduce.step; apply S.applyValues; simp
+      apply Reduce.step; apply S.camlEqualImmediates; simp
+      apply Reduce.alreadyReduced
+    have even : i.srem 2#63 = 0#63 := by
+      split at iModTwoReducesToZero
+      · assumption
+      · simp at iModTwoReducesToZero
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.applyValues; simp
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.switchScrutinee; apply S.applyFunc; apply S.applyArg; apply S.modulo; decide
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.switchScrutinee; apply S.physicalEqualityImmediates; simp [even]
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.switchImmediate; rfl; simp
+    apply Reduce.step; apply S.applyFunc; apply S.applyFunc; apply S.function
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.makeBlock; rfl; simp
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; fail
+    all_goals sorry
+  · simp; intro e iIsEvenImm
+    cases iIsEvenImm with | @refinedImm i lsbIsZero =>
+    have modTwoIsZero := modTwoZeroIfLsbZero lsbIsZero; simp at modTwoIsZero
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyFunc; apply S.function
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyArg; apply S.applyValues; simp
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyValues; simp
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.function
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyValues; simp
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.modulo; decide
+    apply Reduce.step; apply S.applyFunc; apply S.applyFunc; apply S.function
+    apply Reduce.step; apply S.applyFunc; apply S.applyValues; simp
+    apply Reduce.step; apply S.applyFunc; apply S.function
+    apply Reduce.step; apply S.applyValues; simp
+    apply Reduce.step; apply S.camlEqualImmediates; simp [modTwoIsZero]
+    apply Reduce.alreadyReduced
+  · simp; intro e iIsEvenImm
+    cases iIsEvenImm with | @refinedImm i lsbIsZero =>
+    have modTwoIsZero := modTwoZeroIfLsbZero lsbIsZero; simp at modTwoIsZero
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyFunc; apply S.function
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyArg; apply S.applyValues; simp
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyValues; simp
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.function
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyValues; simp
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.modulo; decide
+    apply Reduce.step; apply S.applyFunc; apply S.applyFunc; apply S.function
+    apply Reduce.step; apply S.applyFunc; apply S.applyValues; simp
+    apply Reduce.step; apply S.applyFunc; apply S.function
+    apply Reduce.step; apply S.applyValues; simp
+    apply Reduce.step; apply S.camlEqualImmediates; simp [modTwoIsZero]
+    apply Reduce.alreadyReduced
