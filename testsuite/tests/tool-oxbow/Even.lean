@@ -94,8 +94,14 @@ abbrev createOddAssumption : Expr :=
 @[simp]
 abbrev createOddConclusion : Expr :=
   .apply
-    (.field (.compilationUnit "Stdlib__Option") 9)
-    (.apply (.var 2) (.var 0))
+    (.apply
+      (.function
+        (.function
+          (.apply
+            (.apply (.primitive (.cCall "caml_equal")) (.var 1))
+            (.var 0))))
+      (.apply (.var 2) (.var 0)))
+    (.val (.immediate ⟨0⟩))
 
 @[simp]
 abbrev expectedInterface : ModuleType Parametric :=
@@ -430,29 +436,33 @@ example
       · constructor
   · simp; intro i iIsInt iIsOdd
     cases iIsInt with | @imm i =>
-    apply Reduce.step; apply S.applyArg; apply S.applyValues; simp
-    apply Reduce.step; apply S.applyArg; apply S.switchScrutinee; apply S.applyFunc; apply S.applyArg; apply S.modulo; decide
-    have odd : i.srem 2#63 = 1 := by sorry
-    apply Reduce.step; apply S.applyArg; apply S.switchScrutinee; apply S.physicalEqualityImmediates; simp [odd]
-    apply Reduce.step; apply S.applyArg; apply S.switchImmediate; rfl; simp
-    fail
-    sorry
-  iterate 4 · sorry
-  all_goals
-    · simp
-      intro e he
-      obtain ⟨lsbZero⟩ := he
-      rename_i bits
+    have iModTwoReducesToOne
+        : Value.immediate ⟨1⟩ =
+          .immediate ⟨if i.srem 2#63 = 1#63 then 1#63 else 0#63⟩ := by
+      apply S.deterministic iIsOdd
       apply Reduce.step; apply S.applyFunc; apply S.applyFunc; apply S.function
       apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyFunc; apply S.function
-      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyArg; apply S.applyValues; simp
       apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyValues; simp
       apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.function
       apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyValues; simp
       apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.modulo; decide
-      have even : bits.srem 2#63 = 0#63 := modTwoZeroIfLsbZero lsbZero; simp only [even]; clear even
       apply Reduce.step; apply S.applyFunc; apply S.applyValues; simp
       apply Reduce.step; apply S.applyFunc; apply S.function
       apply Reduce.step; apply S.applyValues; simp
       apply Reduce.step; apply S.camlEqualImmediates; simp
       apply Reduce.alreadyReduced
+    have odd : i.srem 2#63 = 1#63 := by
+      split at iModTwoReducesToOne
+      · assumption
+      · simp at iModTwoReducesToOne
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyValues; simp
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.switchScrutinee; apply S.applyFunc; apply S.applyArg; apply S.modulo; decide
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.switchScrutinee; apply S.physicalEqualityImmediates; simp [odd]
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.switchImmediate; rfl; simp
+    apply Reduce.step; apply S.applyFunc; apply S.applyFunc; apply S.function
+    apply Reduce.step; apply S.applyFunc; apply S.applyValues; simp
+    apply Reduce.step; apply S.applyFunc; apply S.function
+    apply Reduce.step; apply S.applyValues; simp
+    apply Reduce.step; apply S.camlEqualImmediates; simp
+    apply Reduce.alreadyReduced
+  all_goals sorry
