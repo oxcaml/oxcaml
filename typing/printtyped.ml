@@ -1035,6 +1035,9 @@ and spec_expression i ppf x =
       line i ppf "Stexp_primitive %a\n" fmt_path (Path.of_unapplied path)
   | Stexp_constant (Spec.Const_int n) ->
       line i ppf "Stexp_constant Const_int %d\n" n
+  | Stexp_construct {lid; args; _} ->
+      line i ppf "Stexp_construct %a\n" fmt_longident lid;
+      list i spec_expression ppf (List.map snd args)
   | Stexp_apply {funct; args; _} ->
       line i ppf "Stexp_apply\n";
       spec_expression i ppf funct;

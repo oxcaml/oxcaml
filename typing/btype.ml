@@ -523,7 +523,7 @@ let type_iterators_without_type_expr =
   and it_law_declaration it ld =
     List.iter (fun (_, ty) -> it.it_type_expr it ty) ld.law_params;
     let clause e =
-      List.iter (fun (Spec.Value, p) -> it.it_path p) (Spec.paths e)
+      List.iter (fun (_, p) -> it.it_path p) (Spec.paths e)
     in
     List.iter clause ld.law_assumptions;
     clause ld.law_conclusion

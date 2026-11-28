@@ -9375,7 +9375,7 @@ let nondep_law_declaration env ids decl =
     | Some id -> raise (Nondep_cannot_erase id)
     | None -> p
   in
-  let spec = Spec.map_paths ~value_path:path in
+  let spec = Spec.map_paths ~value_path:path ~type_path:path in
   try
     let decl =
       { decl with

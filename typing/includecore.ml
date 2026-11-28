@@ -2070,7 +2070,7 @@ let law_module_path (clause_impl : Spec.expression)
       (fun ((ns : Spec.namespace), (path : Path.t)) ->
          match ns, path with
          | Value, Pident id -> Some (ns, Ident.name id)
-         | Value, (Pdot _ | Papply _ | Pextra_ty _) -> None)
+         | Value, (Pdot _ | Papply _ | Pextra_ty _) | Type, _ -> None)
       (Spec.paths clause_intf)
   in
   List.find_map
@@ -2092,6 +2092,7 @@ let law_clauses env (decl_impl : Types.law_declaration)
     let normalize =
       match ns with
       | Value -> Env.normalize_value_path None env
+      | Type -> Env.normalize_type_path None env
     in
     Path.same p1 p2 || Path.same (normalize p1) (normalize p2)
   in

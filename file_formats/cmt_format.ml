@@ -282,6 +282,8 @@ let iter_on_occurrences
           f ~namespace:Value stexp_env (Path.Pident id) lid
       | Stexp_global { path; lid; _ } | Stexp_primitive { path; lid; _ } ->
           f ~namespace:Value stexp_env (Path.of_unapplied path) lid
+      | Stexp_construct { lid; constructor; _ } ->
+          add_constructor_description stexp_env lid constructor
       | Stexp_constant _ | Stexp_apply _ -> ());
       default_iterator.spec_expression sub e);
 

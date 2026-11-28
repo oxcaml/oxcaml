@@ -1200,14 +1200,22 @@ and print_out_spec ppf = function
       in
       fprintf ppf "@[<2>%a%a@]" print_simple_out_spec funct
         (fun ppf -> List.iter (print_arg ppf)) args
-  | Ospec_var _ | Ospec_global _ | Ospec_constant _ as spec ->
+  | Ospec_construct (name, [arg]) ->
+      fprintf ppf "@[<2>%s@ %a@]" name print_simple_out_spec arg
+  | Ospec_construct (name, (_ :: _ :: _ as args)) ->
+      fprintf ppf "@[<2>%s@ (%a)@]" name
+        (print_list print_out_spec (fun ppf -> fprintf ppf ",@ ")) args
+  | Ospec_var _ | Ospec_global _ | Ospec_constant _ | Ospec_construct (_, [])
+    as spec ->
       print_simple_out_spec ppf spec
 
 and print_simple_out_spec ppf = function
   | Ospec_var x -> value_ident ppf x
   | Ospec_global id -> print_value_path ppf id
   | Ospec_constant v -> fprintf ppf "(%a)" print_out_value v
-  | Ospec_apply _ as spec -> fprintf ppf "(%a)" print_out_spec spec
+  | Ospec_construct (name, []) -> pp_print_string ppf name
+  | Ospec_apply _ | Ospec_construct (_, _ :: _) as spec ->
+      fprintf ppf "(%a)" print_out_spec spec
 
 let out_constr = ref print_out_constr
 let out_constr_args = ref print_out_constr_args

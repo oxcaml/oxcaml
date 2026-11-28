@@ -243,8 +243,12 @@ and spectree_desc bound loc desc : spec_expression_desc =
   | Texp_match _ -> unsupported loc Pattern_matching
   | Texp_try _ -> unsupported loc Exception_handlers
   | Texp_tuple _ | Texp_unboxed_tuple _ -> unsupported loc Tuples
-  | Texp_unboxed_unit | Texp_unboxed_bool _ | Texp_construct _ ->
-    unsupported loc Constructors
+  | Texp_construct (_, { cstr_tag = Extension _; _ }, _, _, _) ->
+    unsupported loc Extension_constructors
+  | Texp_construct (lid, constructor, shape, args, alloc_mode) ->
+    let args = List.map (fun (sort, e) -> sort, spectree bound e) args in
+    Stexp_construct { lid; constructor; shape; args; alloc_mode }
+  | Texp_unboxed_unit | Texp_unboxed_bool _ -> unsupported loc Constructors
   | Texp_variant _ -> unsupported loc Polymorphic_variants
   | Texp_record _ | Texp_record_unboxed_product _ -> unsupported loc Records
   | Texp_atomic_loc _ -> unsupported loc Atomic_fields
@@ -322,6 +326,18 @@ let rec spec (e : spec_expression) : Spec.expression =
       } ->
     Sexp_global (Path.of_unapplied path)
   | Stexp_constant c -> Sexp_constant c
+  | Stexp_construct
+      { lid = _; constructor; shape = _; args; alloc_mode = _ } ->
+    let type_path =
+      match Types.get_desc constructor.cstr_res with
+      | Tconstr (path, _, _) -> path
+      | _ -> Misc.fatal_error "Translspec.spec: constructor of a non-variant"
+    in
+    Sexp_construct
+      ( { type_path; name = constructor.cstr_name },
+        List.map
+          (fun (sort, e) -> spec e, Jkind.Sort.default_for_transl_and_get sort)
+          args )
   | Stexp_apply { funct; args; ret_mode = _; yielding = _ } ->
     Sexp_apply
       ( spec funct,
@@ -390,6 +406,13 @@ and typedtree_desc : spec_expression_desc -> Typedtree.expression_desc =
       (Id_prim (locality, sort, yielding))
       ident
   | Stexp_constant (Const_int n) -> Texp_constant (Typedtree.Const_int n)
+  | Stexp_construct { lid; constructor; shape; args; alloc_mode } ->
+    Texp_construct
+      ( lid,
+        constructor,
+        shape,
+        List.map (fun (sort, e) -> sort, typedtree e) args,
+        alloc_mode )
   | Stexp_apply { funct; args; ret_mode; yielding } ->
     Texp_apply
       ( typedtree funct,

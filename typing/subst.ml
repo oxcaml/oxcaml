@@ -1016,6 +1016,7 @@ let law_declaration' copy_scope s decl =
   let spec e =
     Spec.rename_vars ~rename:rename_var e
     |> Spec.map_paths ~value_path:(Values.path ~modules:s.modules s.values)
+         ~type_path:(type_path s)
   in
   { law_params;
     law_assumptions = List.map spec decl.law_assumptions;

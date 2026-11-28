@@ -290,6 +290,9 @@ let[@warning "+9"] spec_expression sub
   | Stexp_var {name_loc; _} -> sub.location sub name_loc
   | Stexp_global {lid; _} | Stexp_primitive {lid; _} -> iter_loc_lid sub lid
   | Stexp_constant _ -> ()
+  | Stexp_construct {lid; args; _} ->
+      iter_loc_lid sub lid;
+      List.iter (fun (_, e) -> sub.spec_expression sub e) args
   | Stexp_apply {funct; args; _} ->
       sub.spec_expression sub funct;
       List.iter (fun (_, e, _) -> sub.spec_expression sub e) args

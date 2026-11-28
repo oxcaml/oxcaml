@@ -347,6 +347,11 @@ let spec_expression sub
     | Stexp_primitive r ->
         Stexp_primitive { r with lid = map_loc_lid sub r.lid }
     | Stexp_constant _ as d -> d
+    | Stexp_construct r ->
+        let args =
+          List.map (fun (sort, e) -> (sort, sub.spec_expression sub e)) r.args
+        in
+        Stexp_construct { r with lid = map_loc_lid sub r.lid; args }
     | Stexp_apply {funct; args; ret_mode; yielding} ->
         let funct = sub.spec_expression sub funct in
         let args =

@@ -273,6 +273,7 @@ and out_spec =
   | Ospec_var of string
   | Ospec_global of out_ident
   | Ospec_constant of out_value
+  | Ospec_construct of string * out_spec list
   | Ospec_apply of out_spec * (arg_label * out_spec) list
 
 

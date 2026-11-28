@@ -3921,6 +3921,8 @@ let rec tree_of_spec ~bound (e : Spec.expression) : out_spec =
       Ospec_global (Oide_dot (tree_of_path (Some Module) (Pident id), name))
   | Spec.Sexp_global path -> Ospec_global (tree_of_path (Some Value) path)
   | Spec.Sexp_constant (Spec.Const_int n) -> Ospec_constant (Oval_int n)
+  | Spec.Sexp_construct ({ name; type_path = _ }, args) ->
+      Ospec_construct (name, List.map (fun (e, _) -> tree_of_spec ~bound e) args)
   | Spec.Sexp_apply (funct, args) ->
       let tree = tree_of_spec ~bound in
       let arg (lbl, e, _) = (label_of_spec lbl, tree e) in

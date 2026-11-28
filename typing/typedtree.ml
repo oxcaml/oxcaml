@@ -1178,6 +1178,13 @@ and spec_expression_desc =
         ident: spec_ident;
       }
   | Stexp_constant of Spec.constant
+  | Stexp_construct of
+      { lid: Longident.t loc;
+        constructor: Data_types.constructor_description;
+        shape: Types.constructor_representation;
+        args: (Jkind.sort * spec_expression) list;
+        alloc_mode: locality_mode_r option;
+      }
   | Stexp_apply of
       { funct: spec_expression;
         args: (Spec.arg_label * spec_expression * Jkind.sort) list;

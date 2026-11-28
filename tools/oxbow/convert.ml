@@ -622,10 +622,56 @@ let rec module_path ~(module_context : Module_indices.t list)
 let spec_constant : Spec.constant -> Model.Value.t = function
   | Const_int bits_above_lsb -> Immediate { bits_above_lsb }
 
+let spec_constructor ~(env : Env.t) ({ type_path; name } : Spec.constructor)
+    (args : (Model.Expr.t * Spec.sort) list) : Model.Expr.t =
+  let constructors =
+    match Env.find_type_descrs type_path env with
+    | Type_variant (constructors, _, _) -> constructors
+    | _ -> Misc.fatal_error "Convert.spec_constructor: not a variant"
+  in
+  let constructor =
+    List.find
+      (fun (c : Data_types.constructor_description) ->
+         String.equal c.cstr_name name)
+      constructors
+  in
+  let all_values =
+    List.for_all
+      (fun (_, (sort : Spec.sort)) ->
+         match sort with Base Scannable -> true | _ -> false)
+      args
+  in
+  match constructor, List.map fst args with
+  | { cstr_tag = Ordinary { runtime_tag; _ }
+    ; cstr_repr = Variant_boxed _
+    ; cstr_constant = true
+    ; _ }, [] ->
+    Value (Immediate { bits_above_lsb = runtime_tag })
+  | { cstr_tag = Ordinary { runtime_tag; _ }
+    ; cstr_repr = Variant_boxed _
+    ; cstr_inlined = None
+    ; cstr_constant = false
+    ; _ }, (_ :: _ as args) when all_values ->
+    let make_block : Model.Expr.Primitive.t =
+      Make_block
+        { mutability = Immutable; n_fields = List.length args; tag = runtime_tag }
+    in
+    List.fold_left
+      (fun func arg -> Model.Expr.Apply { func; arg })
+      (Model.Expr.Primitive make_block)
+      args
+  | _ ->
+    raise
+      (Error.Message
+         (Format.sprintf "constructor not yet implemented: %s" name))
+
 let rec spec_expr ~(env : Env.t) (context : context)
     : Spec.expression -> Model.Expr.t = function
   | Sexp_var id -> Var { de_bruijn = de_bruijn context id }
   | Sexp_constant c -> Value (spec_constant c)
+  | Sexp_construct (constructor, args) ->
+    spec_constructor ~env constructor
+      (List.map (fun (arg, sort) -> spec_expr ~env context arg, sort) args)
   | Sexp_apply (func, args) ->
     List.fold_left
       (fun func (_, arg, _) ->

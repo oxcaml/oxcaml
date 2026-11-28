@@ -367,17 +367,43 @@
             "conclusion": {
               "apply": {
                 "func": {
-                  "field": {
-                    "indexInto": {
-                      "compilationUnit": {"name": "Stdlib__Option"}
+                  "apply": {
+                    "func": {
+                      "function": {
+                        "body": {
+                          "function": {
+                            "body": {
+                              "apply": {
+                                "func": {
+                                  "apply": {
+                                    "func": {
+                                      "primitive": {
+                                        "primitive": {
+                                          "cCall": {"name": "caml_equal"}
+                                        }
+                                      }
+                                    },
+                                    "arg": {"var": {"deBruijn": 1}}
+                                  }
+                                },
+                                "arg": {"var": {"deBruijn": 0}}
+                              }
+                            }
+                          }
+                        }
+                      }
                     },
-                    "index": 9
+                    "arg": {
+                      "apply": {
+                        "func": {"var": {"deBruijn": 2}},
+                        "arg": {"var": {"deBruijn": 0}}
+                      }
+                    }
                   }
                 },
                 "arg": {
-                  "apply": {
-                    "func": {"var": {"deBruijn": 2}},
-                    "arg": {"var": {"deBruijn": 0}}
+                  "val": {
+                    "value": {"immediate": {"imm": {"bitsAboveLsb": 0}}}
                   }
                 }
               }

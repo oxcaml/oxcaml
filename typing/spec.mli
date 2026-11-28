@@ -23,10 +23,16 @@ type arg_label =
 
 type sort = Jkind_types.Sort.Const.t
 
+type constructor =
+  { type_path : Path.t;
+    name : string
+  }
+
 type expression =
   | Sexp_var of Ident.t
   | Sexp_global of Path.t
   | Sexp_constant of constant
+  | Sexp_construct of constructor * (expression * sort) list
   | Sexp_apply of expression * (arg_label * expression * sort) list
       (** The arguments are in the order of the function type's parameters
           (e.g., for [f : x:int -> y:int -> int], [f ~y:2 ~x:1] has already been
@@ -37,14 +43,20 @@ type expression =
 
 (** {1 Traversals} *)
 
-val map_paths : value_path:(Path.t -> Path.t) -> expression -> expression
+val map_paths :
+  value_path:(Path.t -> Path.t) ->
+  type_path:(Path.t -> Path.t) ->
+  expression ->
+  expression
 
 (** Rename local variables, leaving global paths unchanged. [rename] must be
     consistent across occurrences of the same identifier. *)
 val rename_vars : rename:(Ident.t -> Ident.t) -> expression -> expression
 
-(** The namespaces of the global paths of an expression: values. *)
-type namespace = Value
+(** The namespaces of the global paths of an expression: values and types. *)
+type namespace =
+  | Value
+  | Type
 
 (** The global paths of an expression with their namespaces, in traversal order.
 *)
