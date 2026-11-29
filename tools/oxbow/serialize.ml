@@ -75,6 +75,18 @@ let rec expr : Model.Expr.t -> Json.t = function
     |> tag "staticRaise"
   | Scalar_operation operation ->
     scalar_operation operation |> tag "operation" |> tag "scalarOperation"
+  | Send { kind; method_; obj; args } ->
+    Json.Object
+      [ ( "kind"
+        , match kind with
+          | Self -> Json.String "self"
+          | Public -> Json.String "public"
+          | Cached -> Json.String "cached" )
+      ; "method", expr method_
+      ; "object", expr obj
+      ; "args", array expr args
+      ]
+    |> tag "send"
   | String_switch { scrutinee; cases; default } ->
     Json.Object
       [ "scrutinee", expr scrutinee
@@ -151,6 +163,7 @@ and value : Model.Value.t -> Json.t = function
     end
     |> tag "ptr"
     |> tag "indirection"
+  | Null -> Json.String "null"
 
 and string_switch_case
     ({ string; body } : Model.Expr.string_switch_case) : Json.t =
@@ -173,8 +186,8 @@ and block_switch_case
 and scalar_operation : Model.Expr.Scalar_operation.t -> Json.t = function
   | Cast { source; destination; arg } ->
     Json.Object
-      [ "source", integral_width source
-      ; "destination", integral_width destination
+      [ "source", width source
+      ; "destination", width destination
       ; "arg", expr arg
       ]
     |> tag "cast"
@@ -193,6 +206,65 @@ and scalar_operation : Model.Expr.Scalar_operation.t -> Json.t = function
       ; "rhs", expr rhs
       ]
     |> tag "binary"
+  | Float_unary { width; operation; arg } ->
+    Json.Object
+      [ "width", float_width width
+      ; "operation", float_unary operation
+      ; "arg", expr arg
+      ]
+    |> tag "floatUnary"
+  | Float_binary { width; operation; lhs; rhs } ->
+    Json.Object
+      [ "width", float_width width
+      ; "operation", float_binary operation
+      ; "lhs", expr lhs
+      ; "rhs", expr rhs
+      ]
+    |> tag "floatBinary"
+
+and width : Model.Expr.Scalar_operation.Width.t -> Json.t = function
+  | Integral w -> integral_width w |> tag "width" |> tag "integral"
+  | Floating w -> float_width w |> tag "width" |> tag "floating"
+
+and float_width : Model.Expr.Scalar_operation.Float_width.t -> Json.t =
+  function
+  | Float32 -> Json.String "float32"
+  | Float64 -> Json.String "float64"
+  | Unboxed_float32 -> Json.String "unboxedFloat32"
+  | Unboxed_float64 -> Json.String "unboxedFloat64"
+
+and float_unary : Model.Expr.Scalar_operation.Float_unary.t -> Json.t =
+  function
+  | Abs -> Json.String "absolute"
+  | Neg -> Json.String "negate"
+
+and float_binary : Model.Expr.Scalar_operation.Float_binary.t -> Json.t =
+  function
+  | Arithmetic operation ->
+    begin match operation with
+    | Add -> Json.String "add"
+    | Div -> Json.String "divide"
+    | Mul -> Json.String "multiply"
+    | Sub -> Json.String "subtract"
+    end
+    |> tag "arithmetic"
+    |> tag "arithmetic"
+  | Comparison comparison ->
+    begin match comparison with
+    | Eq -> Json.String "equal"
+    | Ne -> Json.String "notEqual"
+    | Lt -> Json.String "lessThan"
+    | Not_lt -> Json.String "notLessThan"
+    | Gt -> Json.String "greaterThan"
+    | Not_gt -> Json.String "notGreaterThan"
+    | Le -> Json.String "lessEqual"
+    | Not_le -> Json.String "notLessEqual"
+    | Ge -> Json.String "greaterEqual"
+    | Not_ge -> Json.String "notGreaterEqual"
+    end
+    |> tag "comparison"
+    |> tag "comparison"
+  | Three_way_compare -> Json.String "threeWayCompare"
 
 and integral_width : Model.Expr.Scalar_operation.Integral_width.t -> Json.t =
   function
@@ -298,6 +370,20 @@ and primitive : Model.Expr.Primitive.t -> Json.t = function
   | Atomic_lxor_field -> Json.String "atomicLxorField"
   | Atomic_set_field -> Json.String "atomicSetField"
   | Atomic_sub_field -> Json.String "atomicSubField"
+  | Bigarray_dim { dimension } ->
+    Json.int dimension |> tag "dimension" |> tag "bigarrayDim"
+  | Bigarray_get { bounds_checked; dimensions } ->
+    Json.Object
+      [ "boundsChecked", bool bounds_checked
+      ; "dimensions", Json.int dimensions
+      ]
+    |> tag "bigarrayGet"
+  | Bigarray_set { bounds_checked; dimensions } ->
+    Json.Object
+      [ "boundsChecked", bool bounds_checked
+      ; "dimensions", Json.int dimensions
+      ]
+    |> tag "bigarraySet"
   | Bytes_get { bounds_checked } ->
     bool bounds_checked |> tag "boundsChecked" |> tag "bytesGet"
   | Bytes_length -> Json.String "bytesLength"
@@ -319,10 +405,29 @@ and primitive : Model.Expr.Primitive.t -> Json.t = function
     end
     |> tag "constant"
     |> tag "compileTimeConstant"
+  | Continue -> Json.String "continue"
+  | Cpu_relax -> Json.String "cpuRelax"
+  | Discontinue -> Json.String "discontinue"
+  | Discontinue_with_backtrace -> Json.String "discontinueWithBacktrace"
+  | Dls_get -> Json.String "dlsGet"
+  | Domain_index -> Json.String "domainIndex"
+  | Duplicate_array { mutability = m } ->
+    mutability m |> tag "mutability" |> tag "duplicateArray"
+  | Float_field { index } -> Json.int index |> tag "index" |> tag "floatField"
   | Get_idx -> Json.String "getIdx"
   | Ignore -> Json.String "ignore"
   | Is_int -> Json.String "isInt"
+  | Is_null -> Json.String "isNull"
   | Is_out -> Json.String "isOut"
+  | Load { container; bits; signed; result; bounds_checked } ->
+    Json.Object
+      [ "container", load_store_container container
+      ; "bits", Json.int bits
+      ; "signed", bool signed
+      ; "result", integral_width result
+      ; "boundsChecked", bool bounds_checked
+      ]
+    |> tag "load"
   | Make_array { mutability = m } ->
     mutability m |> tag "mutability" |> tag "makeArray"
   | Make_block { mutability = m; n_fields; tag = t } ->
@@ -338,6 +443,8 @@ and primitive : Model.Expr.Primitive.t -> Json.t = function
         )
       ]
     |> tag "makeBlock"
+  | Make_float_block { mutability = m } ->
+    mutability m |> tag "mutability" |> tag "makeFloatBlock"
   | Make_lazy_block { tag = lazy_block_tag } ->
     begin match lazy_block_tag with
     | Lazy -> Json.String "lazy"
@@ -348,36 +455,112 @@ and primitive : Model.Expr.Primitive.t -> Json.t = function
   | Mutable_field { index } ->
     Json.int index |> tag "index" |> tag "mutableField"
   | Not -> Json.String "not"
+  | Obj_dup -> Json.String "objDup"
+  | Offset_ref { delta } -> Json.int delta |> tag "delta" |> tag "offsetRef"
+  | Perform -> Json.String "perform"
   | Physical_equality -> Json.String "physicalEquality"
+  | Poll -> Json.String "poll"
   | Raise -> Json.String "raise"
+  | Reperform -> Json.String "reperform"
   | Set_field { index } -> Json.int index |> tag "index" |> tag "setField"
   | Set_field_computed -> Json.String "setFieldComputed"
+  | Set_float_field { index } ->
+    Json.int index |> tag "index" |> tag "setFloatField"
   | Set_idx -> Json.String "setIdx"
+  | Store { container; bits; argument; bounds_checked } ->
+    Json.Object
+      [ "container", load_store_container container
+      ; "bits", Json.int bits
+      ; "argument", integral_width argument
+      ; "boundsChecked", bool bounds_checked
+      ]
+    |> tag "store"
   | String_get { bounds_checked } ->
     bool bounds_checked |> tag "boundsChecked" |> tag "stringGet"
   | String_length -> Json.String "stringLength"
+  | Thread_self_id -> Json.String "threadSelfId"
+  | Tls_get -> Json.String "tlsGet"
+  | Unbox_unit -> Json.String "unboxUnit"
+  | With_stack -> Json.String "withStack"
+  | With_stack_preemptible -> Json.String "withStackPreemptible"
+
+and load_store_container
+    : Model.Expr.Primitive.load_store_container -> Json.t = function
+  | String -> Json.String "string"
+  | Bytes -> Json.String "bytes"
 
 let predef : Model.predef -> Json.t = function
+  | Addr -> Json.String "addr"
+  | Addr_imm -> Json.String "addrImm"
   | Array -> Json.String "array"
   | Atomic_loc -> Json.String "atomicLoc"
   | Bool -> Json.String "bool"
+  | Box -> Json.String "box"
   | Bytes -> Json.String "bytes"
   | Char -> Json.String "char"
+  | Continuation -> Json.String "continuation"
+  | Eff -> Json.String "eff"
+  | Eval -> Json.String "eval"
   | Exn -> Json.String "exn"
+  | Expr -> Json.String "expr"
   | Extension_constructor -> Json.String "extensionConstructor"
   | Float -> Json.String "float"
+  | Float16x16 -> Json.String "float16x16"
+  | Float16x32 -> Json.String "float16x32"
+  | Float16x8 -> Json.String "float16x8"
+  | Float32 -> Json.String "float32"
+  | Float32_u -> Json.String "float32U"
+  | Float32x16 -> Json.String "float32x16"
+  | Float32x4 -> Json.String "float32x4"
+  | Float32x8 -> Json.String "float32x8"
+  | Float64x2 -> Json.String "float64x2"
+  | Float64x4 -> Json.String "float64x4"
+  | Float64x8 -> Json.String "float64x8"
+  | Floatarray -> Json.String "floatarray"
+  | Iarray -> Json.String "iarray"
+  | Idx_atomic -> Json.String "idxAtomic"
+  | Idx_imm -> Json.String "idxImm"
+  | Idx_mut -> Json.String "idxMut"
   | Int -> Json.String "int"
+  | Int16 -> Json.String "int16"
+  | Int16x16 -> Json.String "int16x16"
+  | Int16x32 -> Json.String "int16x32"
+  | Int16x8 -> Json.String "int16x8"
   | Int32 -> Json.String "int32"
+  | Int32_u -> Json.String "int32U"
+  | Int32x16 -> Json.String "int32x16"
+  | Int32x4 -> Json.String "int32x4"
+  | Int32x8 -> Json.String "int32x8"
   | Int64 -> Json.String "int64"
+  | Int64_u -> Json.String "int64U"
+  | Int64x2 -> Json.String "int64x2"
+  | Int64x4 -> Json.String "int64x4"
+  | Int64x8 -> Json.String "int64x8"
+  | Int8 -> Json.String "int8"
+  | Int8x16 -> Json.String "int8x16"
+  | Int8x32 -> Json.String "int8x32"
+  | Int8x64 -> Json.String "int8x64"
   | Lazy_t -> Json.String "lazyT"
+  | Lexing_position -> Json.String "lexingPosition"
   | List -> Json.String "list"
+  | Mask -> Json.String "mask"
   | Nativeint -> Json.String "nativeint"
+  | Nativeint_u -> Json.String "nativeintU"
   | Option -> Json.String "option"
   | Or_null -> Json.String "orNull"
   | String -> Json.String "string"
+  | Uint16_u -> Json.String "uint16U"
+  | Uint32_u -> Json.String "uint32U"
+  | Uint64_u -> Json.String "uint64U"
+  | Uint8_u -> Json.String "uint8U"
+  | Unativeint_u -> Json.String "unativeintU"
   | Unit -> Json.String "unit"
 
 let rec module_path : Model.module_path -> Json.t = function
+  | Apply { functor_; argument } ->
+    Json.Object
+      [ "functor", module_path functor_; "argument", module_path argument ]
+    |> tag "apply"
   | Compilation_unit { name } ->
     global_module_name name
     |> tag "name"
@@ -453,9 +636,17 @@ and val_type : Model.val_type -> Json.t = function
     |> tag "constr"
   | First_class_module { signature } ->
     module_type signature |> tag "signature" |> tag "firstClassModule"
+  | Object { method_names; method_types; rest } ->
+    Json.Object
+      [ "methodNames", array string method_names
+      ; "methodTypes", array val_type method_types
+      ; "rest", option val_type rest
+      ]
+    |> tag "object"
   | Poly { body } -> val_type body |> tag "body" |> tag "poly"
   | Product { components } ->
     array val_type components |> tag "components" |> tag "product"
+  | Quote { body } -> val_type body |> tag "body" |> tag "quote"
   | Type_var { de_bruijn } -> Json.int de_bruijn |> tag "deBruijn" |> tag "var"
 
 let intf = module_type

@@ -20,6 +20,10 @@ module rec Expr : sig
       | Arch_amd64
       | Arch_arm64
 
+    type load_store_container =
+      | String
+      | Bytes
+
     type t =
       | Array_get of
           { bounds_checked : bool
@@ -39,6 +43,17 @@ module rec Expr : sig
       | Atomic_lxor_field
       | Atomic_set_field
       | Atomic_sub_field
+      | Bigarray_dim of
+          { dimension : int
+          }
+      | Bigarray_get of
+          { bounds_checked : bool
+          ; dimensions : int
+          }
+      | Bigarray_set of
+          { bounds_checked : bool
+          ; dimensions : int
+          }
       | Bytes_get of
           { bounds_checked : bool
           }
@@ -52,10 +67,30 @@ module rec Expr : sig
       | Compile_time_constant of
           { constant : compile_time_constant
           }
+      | Continue
+      | Cpu_relax
+      | Discontinue
+      | Discontinue_with_backtrace
+      | Dls_get
+      | Domain_index
+      | Duplicate_array of
+          { mutability : mutability
+          }
+      | Float_field of
+          { index : int
+          }
       | Get_idx
       | Ignore
       | Is_int
+      | Is_null
       | Is_out
+      | Load of
+          { container : load_store_container
+          ; bits : int
+          ; signed : bool
+          ; result : Expr.Scalar_operation.Integral_width.t
+          ; bounds_checked : bool
+          }
       | Make_array of
           { mutability : mutability
           }
@@ -64,6 +99,9 @@ module rec Expr : sig
           ; n_fields : int
           ; tag : int
           }
+      | Make_float_block of
+          { mutability : mutability
+          }
       | Make_lazy_block of
           { tag : lazy_block_tag
           }
@@ -71,17 +109,38 @@ module rec Expr : sig
           { index : int
           }
       | Not
+      | Obj_dup
+      | Offset_ref of
+          { delta : int
+          }
+      | Perform
       | Physical_equality
+      | Poll
       | Raise
+      | Reperform
       | Set_field of
           { index : int
           }
       | Set_field_computed
+      | Set_float_field of
+          { index : int
+          }
       | Set_idx
+      | Store of
+          { container : load_store_container
+          ; bits : int
+          ; argument : Expr.Scalar_operation.Integral_width.t
+          ; bounds_checked : bool
+          }
       | String_get of
           { bounds_checked : bool
           }
       | String_length
+      | Thread_self_id
+      | Tls_get
+      | Unbox_unit
+      | With_stack
+      | With_stack_preemptible
   end
 
   module Scalar_operation : sig
@@ -99,6 +158,20 @@ module rec Expr : sig
         | Unboxed_int32
         | Unboxed_int64
         | Unboxed_nativeint
+    end
+
+    module Float_width : sig
+      type t =
+        | Float32
+        | Float64
+        | Unboxed_float32
+        | Unboxed_float64
+    end
+
+    module Width : sig
+      type t =
+        | Integral of Integral_width.t
+        | Floating of Float_width.t
     end
 
     module Unary : sig
@@ -165,10 +238,45 @@ module rec Expr : sig
         | Three_way_compare of Integral.signedness
     end
 
+    module Float_unary : sig
+      type t =
+        | Abs
+        | Neg
+    end
+
+    module Float_binary : sig
+      module Arithmetic : sig
+        type t =
+          | Add
+          | Div
+          | Mul
+          | Sub
+      end
+
+      module Comparison : sig
+        type t =
+          | Eq
+          | Ne
+          | Lt
+          | Not_lt
+          | Gt
+          | Not_gt
+          | Le
+          | Not_le
+          | Ge
+          | Not_ge
+      end
+
+      type t =
+        | Arithmetic of Arithmetic.t
+        | Comparison of Comparison.t
+        | Three_way_compare
+    end
+
     type t =
       | Cast of
-          { source : Integral_width.t
-          ; destination : Integral_width.t
+          { source : Width.t
+          ; destination : Width.t
           ; arg : Expr.t
           }
       | Unary of
@@ -182,7 +290,23 @@ module rec Expr : sig
           ; lhs : Expr.t
           ; rhs : Expr.t
           }
+      | Float_unary of
+          { width : Float_width.t
+          ; operation : Float_unary.t
+          ; arg : Expr.t
+          }
+      | Float_binary of
+          { width : Float_width.t
+          ; operation : Float_binary.t
+          ; lhs : Expr.t
+          ; rhs : Expr.t
+          }
   end
+
+  type method_kind =
+    | Self
+    | Public
+    | Cached
 
   type t =
     | Apply of
@@ -229,6 +353,12 @@ module rec Expr : sig
         }
     | Primitive of Primitive.t
     | Scalar_operation of Scalar_operation.t
+    | Send of
+        { kind : method_kind
+        ; method_ : t
+        ; obj : t
+        ; args : t list
+        }
     (* CR-soon wsturgeon: encode using a common mechanism with `Try_width` *)
     | Static_catch of
         { body : t
@@ -288,6 +418,7 @@ and Value : sig
         { bits_above_lsb : int
         }
     | Indirection of indirection
+    | Null
 
   and indirection =
     | No_mutable_fields of
@@ -321,6 +452,10 @@ and Value : sig
 end = Value
 
 type module_path =
+  | Apply of
+      { functor_ : module_path
+      ; argument : module_path
+      }
   | Compilation_unit of
       { name : Global_module.Name.t
       }
@@ -381,11 +516,19 @@ and val_type =
   | First_class_module of
       { signature : module_type
       }
+  | Object of
+      { method_names : string list
+      ; method_types : val_type list
+      ; rest : val_type option
+      }
   | Poly of
       { body : val_type
       }
   | Product of
       { components : val_type list
+      }
+  | Quote of
+      { body : val_type
       }
   | Type_var of
       { de_bruijn : int
@@ -399,21 +542,68 @@ and type_constr =
   | Predef of predef
 
 and predef =
+  | Addr
+  | Addr_imm
   | Array
   | Atomic_loc
   | Bool
+  | Box
   | Bytes
   | Char
+  | Continuation
+  | Eff
+  | Eval
   | Exn
+  | Expr
   | Extension_constructor
   | Float
+  | Float16x16
+  | Float16x32
+  | Float16x8
+  | Float32
+  | Float32_u
+  | Float32x16
+  | Float32x4
+  | Float32x8
+  | Float64x2
+  | Float64x4
+  | Float64x8
+  | Floatarray
+  | Iarray
+  | Idx_atomic
+  | Idx_imm
+  | Idx_mut
   | Int
+  | Int16
+  | Int16x16
+  | Int16x32
+  | Int16x8
   | Int32
+  | Int32_u
+  | Int32x16
+  | Int32x4
+  | Int32x8
   | Int64
+  | Int64_u
+  | Int64x2
+  | Int64x4
+  | Int64x8
+  | Int8
+  | Int8x16
+  | Int8x32
+  | Int8x64
   | Lazy_t
+  | Lexing_position
   | List
+  | Mask
   | Nativeint
+  | Nativeint_u
   | Option
   | Or_null
   | String
+  | Uint16_u
+  | Uint32_u
+  | Uint64_u
+  | Uint8_u
+  | Unativeint_u
   | Unit

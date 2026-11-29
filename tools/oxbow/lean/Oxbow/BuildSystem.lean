@@ -48,13 +48,22 @@ deriving instance Lean.FromJson, Lean.ToExpr, Repr for
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for ShiftOperation
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for IntegerComparison
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for BinaryScalarOperation
+deriving instance Lean.FromJson, Lean.ToExpr, Repr for FloatWidth
+deriving instance Lean.FromJson, Lean.ToExpr, Repr for ScalarWidth
+deriving instance Lean.FromJson, Lean.ToExpr, Repr for FloatUnaryOperation
+deriving instance Lean.FromJson, Lean.ToExpr, Repr for FloatArithmetic
+deriving instance Lean.FromJson, Lean.ToExpr, Repr for FloatComparison
+deriving instance Lean.FromJson, Lean.ToExpr, Repr for
+  FloatBinaryScalarOperation
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for Immediate
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for BlockKind
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for Mutability
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for LazyBlockTag
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for CompileTimeConstant
+deriving instance Lean.FromJson, Lean.ToExpr, Repr for LoadStoreContainer
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for Primitive
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for Direction
+deriving instance Lean.FromJson, Lean.ToExpr, Repr for MethodKind
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for CustomOperations
 
 deriving instance Repr for
@@ -81,6 +90,11 @@ namespace WorkaroundForPr14959
       | predefException (name : String)
       | primitive (primitive : Primitive)
       | scalarOperation (operation : ScalarOperation)
+      | send
+          (kind : MethodKind)
+          (method : Expr)
+          (object : Expr)
+          (args : List Expr)
       | staticCatch (body : Expr) (nParams : Nat) (handler : Expr)
       | staticRaise (label : Nat) (args : List Expr)
       | stringSwitch
@@ -145,6 +159,13 @@ namespace WorkaroundForPr14959
     | .primitive p => pure (mkApp (mkConst ``Model.Expr.primitive) (toExpr p))
     | .scalarOperation operation =>
       pure (mkApp (mkConst ``Model.Expr.scalarOperation) operation)
+    | .send kind method object args => do
+      let method ← method.toTerm? dependencyNames
+      let object ← object.toTerm? dependencyNames
+      let args ← args.mapM (·.toTerm? dependencyNames)
+      mkApp4 (mkConst ``Model.Expr.send) (toExpr kind) method object
+        (Lean.Expr.mkList (mkConst ``Model.Expr) args)
+      |> pure
     | .staticCatch body nParams handler => do
       let body ← body.toTerm? dependencyNames
       let handler ← handler.toTerm? dependencyNames
@@ -199,12 +220,14 @@ namespace WorkaroundForPr14959
     inductive Value : Type where
       | immediate (imm : Immediate)
       | indirection (ptr : Indirection)
+      | null
     deriving FromJson
   end Value
 
   def Value.toTerm : Value Lean.Expr → Lean.Expr
     | .immediate imm => mkApp (mkConst ``Model.Value.immediate) (toExpr imm)
     | .indirection ptr => mkApp (mkConst ``Model.Value.indirection) ptr
+    | .null => mkConst ``Model.Value.null
 
   section Indirection
     variable (Block : Type)
@@ -261,7 +284,7 @@ namespace WorkaroundForPr14959
   section ScalarOperation
     variable (Expr : Type)
     inductive ScalarOperation : Type where
-      | cast (source : IntegralWidth) (destination : IntegralWidth) (arg : Expr)
+      | cast (source : ScalarWidth) (destination : ScalarWidth) (arg : Expr)
       | unary
           (width : IntegralWidth)
           (operation : UnaryScalarOperation)
@@ -269,6 +292,15 @@ namespace WorkaroundForPr14959
       | binary
           (width : IntegralWidth)
           (operation : BinaryScalarOperation)
+          (lhs : Expr)
+          (rhs : Expr)
+      | floatUnary
+          (width : FloatWidth)
+          (operation : FloatUnaryOperation)
+          (arg : Expr)
+      | floatBinary
+          (width : FloatWidth)
+          (operation : FloatBinaryScalarOperation)
           (lhs : Expr)
           (rhs : Expr)
     deriving FromJson
@@ -283,6 +315,12 @@ namespace WorkaroundForPr14959
         (toExpr width) (toExpr operation) arg
     | .binary width operation lhs rhs =>
       mkApp4 (mkConst ``Model.ScalarOperation.binary)
+        (toExpr width) (toExpr operation) lhs rhs
+    | .floatUnary width operation arg =>
+      mkApp3 (mkConst ``Model.ScalarOperation.floatUnary)
+        (toExpr width) (toExpr operation) arg
+    | .floatBinary width operation lhs rhs =>
+      mkApp4 (mkConst ``Model.ScalarOperation.floatBinary)
         (toExpr width) (toExpr operation) lhs rhs
 
   section ImmediateSwitchCase
@@ -401,6 +439,7 @@ end WorkaroundForPr14959
 -- TODO: remove when https://github.com/leanprover/lean4/pull/14959 is merged
 namespace WorkaroundForPr14959
   inductive ModulePath : Type where
+    | apply (functor : ModulePath) (argument : ModulePath)
     | compilationUnit (name : String)
     | inContext (deBruijn : Nat)
     | submodule (within : ModulePath) (index : Nat)
@@ -408,6 +447,10 @@ namespace WorkaroundForPr14959
 
   def ModulePath.toTerm? (dependencyNames : List String)
       : ModulePath → Except String Lean.Expr
+    | .apply functor argument => do
+      let functor ← functor.toTerm? dependencyNames
+      let argument ← argument.toTerm? dependencyNames
+      pure (mkApp2 (mkConst ``Model.ModulePath.apply) functor argument)
     | .compilationUnit name => do
       unless dependencyNames.contains name do
         throw s!"couldn't find a dependency called `{name}`"
@@ -546,8 +589,13 @@ namespace WorkaroundForPr14959
       | arrow (domain : ValType) (codomain : ValType)
       | constr (constructor : TypeConstr) (args : List ValType)
       | firstClassModule (signature : ModuleType)
+      | object
+          (methodNames : List String)
+          (methodTypes : List ValType)
+          (rest : Option ValType)
       | poly (body : ValType)
       | product (components : List ValType)
+      | quote (body : ValType)
       | var (deBruijn : Nat)
     deriving FromJson
   end ValType
@@ -566,6 +614,20 @@ namespace WorkaroundForPr14959
       |> pure
     | .firstClassModule signature =>
       pure (mkApp (parametric ``Model.ValType.firstClassModule) signature)
+    | .object methodNames methodTypes rest => do
+      let methodTypes ← methodTypes.mapM (·.toTerm? dependencyNames)
+      let rest ←
+        match rest with
+        | .none => pure .none
+        | .some rest => .some <$> rest.toTerm? dependencyNames
+      mkApp3 (parametric ``Model.ValType.object)
+        (toExpr methodNames)
+        (Lean.Expr.mkList (parametric ``Model.ValType) methodTypes)
+        (Lean.Expr.mkOption (parametric ``Model.ValType) rest)
+      |> pure
+    | .quote body => do
+      let body ← body.toTerm? dependencyNames
+      pure (mkApp (parametric ``Model.ValType.quote) body)
     | .poly body => do
       let body ← body.toTerm? dependencyNames
       pure (mkApp (parametric ``Model.ValType.poly) body)
@@ -666,7 +728,8 @@ def readJson (path : System.FilePath) : IO Json := do
 
 def addTopLevelDefinition (name : Name) (type : Lean.Expr) (value : Lean.Expr)
     : CoreM Unit := do
-  addAndCompile <| .defnDecl
+  let depth := max (maxRecDepth.get (← getOptions)) value.sizeWithoutSharing
+  withOptions (maxRecDepth.set · depth) <| addAndCompile <| .defnDecl
     { name, levelParams := [], type, value, hints := .abbrev, safety := .safe }
   enableRealizationsForConst name
 

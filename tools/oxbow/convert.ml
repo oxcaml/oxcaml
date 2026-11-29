@@ -22,16 +22,48 @@ let integral_width (integral : _ Scalar.Integral.t)
   | Naked (Boxable (Int64 _)) -> Unboxed_int64
   | Naked (Boxable (Nativeint _)) -> Unboxed_nativeint
 
-let scalar_integral_width (scalar : _ Scalar.t)
-    : Model.Expr.Scalar_operation.Integral_width.t =
+let float_width (floating : _ Scalar.Floating.t)
+    : Model.Expr.Scalar_operation.Float_width.t =
+  match floating with
+  | Value (Float32 _) -> Float32
+  | Value (Float64 _) -> Float64
+  | Naked (Float32 _) -> Unboxed_float32
+  | Naked (Float64 _) -> Unboxed_float64
+
+let scalar_width (scalar : _ Scalar.t) : Model.Expr.Scalar_operation.Width.t =
   match scalar with
-  | Value (Integral width) -> integral_width (Value width)
-  | Naked (Integral width) -> integral_width (Naked width)
-  | other ->
-    raise
-      (Error.Message
-         ("Scalar type not yet implemented: "
-          ^ Scalar.to_string (Scalar.ignore_locality other)))
+  | Value (Integral width) -> Integral (integral_width (Value width))
+  | Naked (Integral width) -> Integral (integral_width (Naked width))
+  | Value (Floating width) -> Floating (float_width (Value width))
+  | Naked (Floating width) -> Floating (float_width (Naked width))
+
+let float_arithmetic
+    : Scalar.Operation.Binary.Float_op.t ->
+      Model.Expr.Scalar_operation.Float_binary.Arithmetic.t = function
+  | Add -> Add
+  | Sub -> Sub
+  | Mul -> Mul
+  | Div -> Div
+
+let float_comparison
+    : Scalar.Float_comparison.t ->
+      Model.Expr.Scalar_operation.Float_binary.Comparison.t = function
+  | CFeq -> Eq
+  | CFneq -> Ne
+  | CFlt -> Lt
+  | CFnlt -> Not_lt
+  | CFgt -> Gt
+  | CFngt -> Not_gt
+  | CFle -> Le
+  | CFnle -> Not_le
+  | CFge -> Ge
+  | CFnge -> Not_ge
+
+let float_unary
+    : Scalar.Operation.Unary.Float_op.t ->
+      Model.Expr.Scalar_operation.Float_unary.t = function
+  | Neg -> Neg
+  | Abs -> Abs
 
 let division_is_safe
     : Scalar.Operation.Binary.Int_op.division_is_safe ->
@@ -89,26 +121,27 @@ let unary_int_op
   | Pred -> Pred
   | Succ -> Succ
 
-let binary_operation
-    : _ Scalar.Operation.Binary.t ->
-      Model.Expr.Scalar_operation.Integral_width.t
-      * Model.Expr.Scalar_operation.Binary.t =
+let binary_operation ~(lhs : Model.Expr.t) ~(rhs : Model.Expr.t)
+    : _ Scalar.Operation.Binary.t -> Model.Expr.Scalar_operation.t =
+  let integral width (operation : Model.Expr.Scalar_operation.Binary.t)
+      : Model.Expr.Scalar_operation.t =
+    Binary { width = integral_width width; operation; lhs; rhs }
+  in
+  let floating width (operation : Model.Expr.Scalar_operation.Float_binary.t)
+      : Model.Expr.Scalar_operation.t =
+    Float_binary { width = float_width width; operation; lhs; rhs }
+  in
   function
-  | Integral (integral, op) -> integral_width integral, Integral (int_op op)
-  | Shift (integral, op, _) -> integral_width integral, Shift (shift_op op)
-  | Icmp (integral, comparison) ->
-    ( integral_width integral
-    , Integer_comparison (integer_comparison comparison) )
-  | Three_way_compare_int (s, integral) ->
-    integral_width integral, Three_way_compare (signedness s)
-  | other ->
-    let other =
-      Scalar.Operation.Binary.map other ~f:(fun _ -> Scalar.Any_locality_mode)
-    in
-    raise
-      (Error.Message
-         ("Binary scalar operation not yet implemented: "
-          ^ Scalar.Operation.to_string (Binary other)))
+  | Integral (width, op) -> integral width (Integral (int_op op))
+  | Shift (width, op, _) -> integral width (Shift (shift_op op))
+  | Icmp (width, comparison) ->
+    integral width (Integer_comparison (integer_comparison comparison))
+  | Three_way_compare_int (s, width) ->
+    integral width (Three_way_compare (signedness s))
+  | Floating (width, op) -> floating width (Arithmetic (float_arithmetic op))
+  | Fcmp (width, comparison) ->
+    floating width (Comparison (float_comparison comparison))
+  | Three_way_compare_float width -> floating width Three_way_compare
 
 let de_bruijn (context : context) (id : Ident.t) : int =
   match List.find_index (Ident.same id) context.variables with
@@ -184,6 +217,18 @@ let rec lambda (context : context)
       }
   | Lmutvar id -> Mutable_var { de_bruijn = de_bruijn context id }
   | Lprim (p, args, _) -> primitive context args p
+  | Lsend (kind, method_, obj, args, _, _, _, _, _) ->
+    Send
+      { kind =
+          begin match kind with
+          | Self -> Self
+          | Public -> Public
+          | Cached -> Cached
+          end
+      ; method_ = lambda context method_
+      ; obj = lambda context obj
+      ; args = List.map (lambda context) args
+      }
   | Lregion (body, _) -> lambda context body
   | Lsequence (first, second) ->
     Let_binding
@@ -259,6 +304,15 @@ and lfunction (context : context) (body : Lambda.lambda)
 and structured_constant : Lambda.structured_constant -> Model.Value.t =
   begin function
   | Const_base c -> constant c
+  | Const_null -> Null
+  | Const_immstring s -> bytes_block ~tag:Obj.string_tag s
+  | Const_float_block floats ->
+    let bits = Bytes.create (8 * List.length floats) in
+    List.iteri
+      (fun i f ->
+         Bytes.set_int64_le bits (8 * i) (Int64.bits_of_float (float_of_string f)))
+      floats;
+    bytes_block ~tag:Obj.double_array_tag (Bytes.to_string bits)
   | Const_block (tag, fields) ->
     let values = List.map structured_constant fields in
     Indirection
@@ -279,6 +333,10 @@ and custom (operations : Model.Value.custom_operations) (payload : int64)
            { tag = Obj.custom_tag
            ; contents = Custom { operations; payload } } })
 
+and bytes_block ~(tag : int) (s : string) : Model.Value.t =
+  let bytes = List.map Char.code (List.of_seq (String.to_seq s)) in
+  Indirection (No_mutable_fields { block = { tag; contents = Bytes { bytes } } })
+
 and constant : Typedtree.constant -> Model.Value.t =
   begin function
   | Const_int bits_above_lsb -> Immediate { bits_above_lsb }
@@ -287,11 +345,11 @@ and constant : Typedtree.constant -> Model.Value.t =
   | Const_int64 payload -> custom Boxed_int64 payload
   | Const_nativeint payload ->
     custom Boxed_nativeint (Int64.of_nativeint payload)
-  | Const_string (s, _, _) ->
-    let bytes = List.map Char.code (List.of_seq (String.to_seq s)) in
-    Indirection
-      (No_mutable_fields
-         { block = { tag = Obj.string_tag; contents = Bytes { bytes } } })
+  | Const_string (s, _, _) -> bytes_block ~tag:Obj.string_tag s
+  | Const_float f ->
+    let bits = Bytes.create 8 in
+    Bytes.set_int64_le bits 0 (Int64.bits_of_float (float_of_string f));
+    bytes_block ~tag:Obj.double_tag (Bytes.to_string bits)
   | other ->
     raise
       (Error.Message
@@ -308,6 +366,23 @@ and primitive (context : context) (args : Lambda.lambda list)
       Apply { func; arg = lambda context arg }
     in
     List.fold_left fold (Model.Expr.Primitive primitive) args
+  in
+  let tagged_int tagged : Model.Expr.Scalar_operation.Integral_width.t =
+    if tagged then Int else Untagged_int
+  in
+  let boxed_int32 boxed : Model.Expr.Scalar_operation.Integral_width.t =
+    if boxed then Int32 else Unboxed_int32
+  in
+  let boxed_int64 boxed : Model.Expr.Scalar_operation.Integral_width.t =
+    if boxed then Int64 else Unboxed_int64
+  in
+  let load container ~bits ~signed ~result ~unsafe =
+    primitive
+      (Load { container; bits; signed; result; bounds_checked = not unsafe })
+  in
+  let store container ~bits ~argument ~unsafe =
+    primitive
+      (Store { container; bits; argument; bounds_checked = not unsafe })
   in
   begin function
   | Pfield (index, _, Reads_agree) ->
@@ -398,6 +473,69 @@ and primitive (context : context) (args : Lambda.lambda list)
   | Pmakelazyblock Forward_tag ->
     primitive (Make_lazy_block { tag = Forward })
   | Pnot -> primitive Not
+  | Pbigarraydim dimension -> primitive (Bigarray_dim { dimension })
+  | Pbigarrayref (unsafe, dimensions, Pbigarray_unknown, Pbigarray_unknown_layout)
+    ->
+    primitive (Bigarray_get { bounds_checked = not unsafe; dimensions })
+  | Pbigarrayset (unsafe, dimensions, Pbigarray_unknown, Pbigarray_unknown_layout)
+    ->
+    primitive (Bigarray_set { bounds_checked = not unsafe; dimensions })
+  | Pcpu_relax -> primitive Cpu_relax
+  | Pdls_get -> primitive Dls_get
+  | Ptls_get -> primitive Tls_get
+  | Pdomain_index -> primitive Domain_index
+  | Pthread_self_id -> primitive Thread_self_id
+  | Ppoll -> primitive Poll
+  | Pobj_dup -> primitive Obj_dup
+  | Pwith_stack -> primitive With_stack
+  | Pwith_stack_preemptible -> primitive With_stack_preemptible
+  | Pperform -> primitive Perform
+  | Preperform -> primitive Reperform
+  | Pcontinue -> primitive Continue
+  | Pdiscontinue -> primitive Discontinue
+  | Pdiscontinue_with_backtrace -> primitive Discontinue_with_backtrace
+  | Pfloatfield (index, _, _) -> primitive (Float_field { index })
+  | Pisnull -> primitive Is_null
+  | Psetfloatfield (index, _) -> primitive (Set_float_field { index })
+  | Punbox_unit -> primitive Unbox_unit
+  | Pduparray (_, Immutable) ->
+    primitive (Duplicate_array { mutability = Immutable })
+  | Pduparray (_, Mutable) ->
+    primitive (Duplicate_array { mutability = Mutable })
+  | Pmakefloatblock (Immutable, _) ->
+    primitive (Make_float_block { mutability = Immutable })
+  | Pmakefloatblock (Mutable, _) ->
+    primitive (Make_float_block { mutability = Mutable })
+  | Poffsetref delta -> primitive (Offset_ref { delta })
+  | Pstring_load_i8 { unsafe; index_kind = Ptagged_int_index; tagged } ->
+    load String ~bits:8 ~signed:true ~result:(tagged_int tagged) ~unsafe
+  | Pstring_load_i16 { unsafe; index_kind = Ptagged_int_index; tagged } ->
+    load String ~bits:16 ~signed:true ~result:(tagged_int tagged) ~unsafe
+  | Pstring_load_16 { unsafe; index_kind = Ptagged_int_index } ->
+    load String ~bits:16 ~signed:false ~result:Int ~unsafe
+  | Pstring_load_32 { unsafe; index_kind = Ptagged_int_index; boxed; _ } ->
+    load String ~bits:32 ~signed:true ~result:(boxed_int32 boxed) ~unsafe
+  | Pstring_load_64 { unsafe; index_kind = Ptagged_int_index; boxed; _ } ->
+    load String ~bits:64 ~signed:true ~result:(boxed_int64 boxed) ~unsafe
+  | Pbytes_load_i8 { unsafe; index_kind = Ptagged_int_index; tagged } ->
+    load Bytes ~bits:8 ~signed:true ~result:(tagged_int tagged) ~unsafe
+  | Pbytes_load_i16 { unsafe; index_kind = Ptagged_int_index; tagged } ->
+    load Bytes ~bits:16 ~signed:true ~result:(tagged_int tagged) ~unsafe
+  | Pbytes_load_16 { unsafe; index_kind = Ptagged_int_index } ->
+    load Bytes ~bits:16 ~signed:false ~result:Int ~unsafe
+  | Pbytes_load_32 { unsafe; index_kind = Ptagged_int_index; boxed; _ } ->
+    load Bytes ~bits:32 ~signed:true ~result:(boxed_int32 boxed) ~unsafe
+  | Pbytes_load_64 { unsafe; index_kind = Ptagged_int_index; boxed; _ } ->
+    load Bytes ~bits:64 ~signed:true ~result:(boxed_int64 boxed) ~unsafe
+  | Pbytes_set_8 { unsafe; index_kind = Ptagged_int_index; tagged } ->
+    store Bytes ~bits:8 ~argument:(tagged_int tagged) ~unsafe
+  | Pbytes_set_16 { unsafe; index_kind = Ptagged_int_index; tagged } ->
+    store Bytes ~bits:16 ~argument:(tagged_int tagged) ~unsafe
+  | Pbytes_set_32 { unsafe; index_kind = Ptagged_int_index; boxed } ->
+    store Bytes ~bits:32 ~argument:(boxed_int32 boxed) ~unsafe
+  | Pbytes_set_64 { unsafe; index_kind = Ptagged_int_index; boxed } ->
+    store Bytes ~bits:64 ~argument:(boxed_int64 boxed) ~unsafe
+  | Parray_to_iarray | Parray_of_iarray
   | Pobj_magic _ | Popaque _ | Pbytes_to_string | Pbytes_of_string ->
     begin match args with
     | [arg] -> lambda context arg
@@ -447,14 +585,10 @@ and scalar_operation (context : context) (args : Lambda.lambda list)
   | Binary operation ->
     begin match args with
     | [lhs; rhs] ->
-      let width, operation = binary_operation operation in
       Scalar_operation
-        (Binary
-           { width
-           ; operation
-           ; lhs = lambda context lhs
-           ; rhs = lambda context rhs
-           })
+        (binary_operation operation
+           ~lhs:(lambda context lhs)
+           ~rhs:(lambda context rhs))
     | [] | [_] | _ :: _ :: _ :: _ ->
       raise
         (Error.Message
@@ -478,22 +612,27 @@ and scalar_operation (context : context) (args : Lambda.lambda list)
     | [arg] ->
       Scalar_operation
         (Cast
-           { source = scalar_integral_width src
-           ; destination = scalar_integral_width dst
+           { source = scalar_width src
+           ; destination = scalar_width dst
            ; arg = lambda context arg
            })
     | [] | _ :: _ :: _ ->
       raise
         (Error.Message "Unary scalar operation requires exactly one argument")
     end
-  | Unary _ as operation ->
-    let operation =
-      Scalar.Operation.map operation ~f:(fun _ -> Scalar.Any_locality_mode)
-    in
-    raise
-      (Error.Message
-         ("Unary scalar operation not yet implemented: "
-          ^ Scalar.Operation.to_string operation))
+  | Unary (Floating (floating, operation)) ->
+    begin match args with
+    | [arg] ->
+      Scalar_operation
+        (Float_unary
+           { width = float_width floating
+           ; operation = float_unary operation
+           ; arg = lambda context arg
+           })
+    | [] | _ :: _ :: _ ->
+      raise
+        (Error.Message "Unary scalar operation requires exactly one argument")
+    end
 
 and switch_case
     (context : context)
@@ -544,23 +683,70 @@ module Module_indices = struct
 end
 
 let predef : string -> Model.predef = function
+  | "addr" -> Addr
+  | "addr_imm" -> Addr_imm
   | "array" -> Array
   | "atomic_loc" -> Atomic_loc
   | "bool" -> Bool
+  | "box" -> Box
   | "bytes" -> Bytes
   | "char" -> Char
+  | "continuation" -> Continuation
+  | "eff" -> Eff
+  | "eval" -> Eval
   | "exn" -> Exn
+  | "expr" -> Expr
   | "extension_constructor" -> Extension_constructor
   | "float" -> Float
+  | "float16x16" -> Float16x16
+  | "float16x32" -> Float16x32
+  | "float16x8" -> Float16x8
+  | "float32" -> Float32
+  | "float32_u" -> Float32_u
+  | "float32x16" -> Float32x16
+  | "float32x4" -> Float32x4
+  | "float32x8" -> Float32x8
+  | "float64x2" -> Float64x2
+  | "float64x4" -> Float64x4
+  | "float64x8" -> Float64x8
+  | "floatarray" -> Floatarray
+  | "iarray" -> Iarray
+  | "idx_atomic" -> Idx_atomic
+  | "idx_imm" -> Idx_imm
+  | "idx_mut" -> Idx_mut
   | "int" -> Int
+  | "int16" -> Int16
+  | "int16x16" -> Int16x16
+  | "int16x32" -> Int16x32
+  | "int16x8" -> Int16x8
   | "int32" -> Int32
+  | "int32_u" -> Int32_u
+  | "int32x16" -> Int32x16
+  | "int32x4" -> Int32x4
+  | "int32x8" -> Int32x8
   | "int64" -> Int64
+  | "int64_u" -> Int64_u
+  | "int64x2" -> Int64x2
+  | "int64x4" -> Int64x4
+  | "int64x8" -> Int64x8
+  | "int8" -> Int8
+  | "int8x16" -> Int8x16
+  | "int8x32" -> Int8x32
+  | "int8x64" -> Int8x64
   | "lazy_t" -> Lazy_t
+  | "lexing_position" -> Lexing_position
   | "list" -> List
+  | "mask" -> Mask
   | "nativeint" -> Nativeint
+  | "nativeint_u" -> Nativeint_u
   | "option" -> Option
   | "or_null" -> Or_null
   | "string" -> String
+  | "uint16_u" -> Uint16_u
+  | "uint32_u" -> Uint32_u
+  | "uint64_u" -> Uint64_u
+  | "uint8_u" -> Uint8_u
+  | "unativeint_u" -> Unativeint_u
   | "unit" -> Unit
   | other ->
     raise
@@ -598,26 +784,54 @@ let expr_path ~(env : Env.t) (context : context) (path : Path.t) : Model.Expr.t 
             "value kind not yet implemented: %a"
             (Format_doc.compat Path.print) path))
 
-let rec module_path ~(module_context : Module_indices.t list)
-    : Env.address -> Model.module_path = function
-  | Aunit (compilation_unit, _) ->
-    Compilation_unit
-      { name = Compilation_unit.to_global_name_exn compilation_unit }
-  | Adot (prefix, _, index) ->
-    Submodule { within = module_path ~module_context prefix; index }
-  | Alocal id ->
-    let find (de_bruijn : int) (module_indices : Module_indices.t) =
-      Module_indices.find_present (Ident.same id) module_indices
-      |> Option.map (fun index ->
-           Model.Submodule { within = In_context { de_bruijn }; index })
+let local_module ~(module_context : Module_indices.t list) (id : Ident.t)
+    : Model.module_path =
+  let find (de_bruijn : int) (module_indices : Module_indices.t) =
+    Module_indices.find_present (Ident.same id) module_indices
+    |> Option.map (fun index ->
+         Model.Submodule { within = In_context { de_bruijn }; index })
+  in
+  match List.find_mapi find module_context with
+  | Some submodule -> submodule
+  | None ->
+    raise
+      (Error.Message
+         (Format.asprintf "module not in scope: %a" Ident.print id))
+
+let rec module_path
+    ~(env : Env.t)
+    ~(module_context : Module_indices.t list)
+    (path : Path.t)
+    : Model.module_path =
+  match Env.normalize_module_path None env path with
+  | Pident id when Ident.is_global id ->
+    Compilation_unit { name = Ident.to_global_exn id }
+  | Pident id -> local_module ~module_context id
+  | Pdot (prefix, name) as path ->
+    let Types.{ md_type; _ } = Env.find_module prefix env in
+    let named id = String.equal (Ident.name id) name in
+    let module_indices =
+      Mtype.scrape_alias env md_type |> Module_indices.of_module_type
     in
-    begin match List.find_mapi find module_context with
-    | Some submodule -> submodule
+    begin match Module_indices.find_present named module_indices with
+    | Some index ->
+      Submodule { within = module_path ~env ~module_context prefix; index }
     | None ->
       raise
         (Error.Message
-           (Format.asprintf "module not in scope: %a" Ident.print id))
+           (Format.asprintf "module not in scope: %a"
+              (Format_doc.compat Path.print) path))
     end
+  | Papply (functor_, argument) ->
+    Apply
+      { functor_ = module_path ~env ~module_context functor_
+      ; argument = module_path ~env ~module_context argument
+      }
+  | Pextra_ty _ as path ->
+    raise
+      (Error.Message
+         (Format.asprintf "module path not yet supported: %a"
+            (Format_doc.compat Path.print) path))
 
 let spec_constant : Spec.constant -> Model.Value.t = function
   | Const_int bits_above_lsb -> Immediate { bits_above_lsb }
@@ -712,6 +926,27 @@ let rec val_type
             (fun (_, t) -> val_type ~env ~module_context ~type_context t)
             components
       }
+  | Tobject (fields, _) ->
+    let fields, rest = Ctype.flatten_fields fields in
+    let methods =
+      List.filter_map
+        (fun (name, kind, t) ->
+           match Types.field_kind_repr kind with
+           | Fpublic -> Some (name, val_type ~env ~module_context ~type_context t)
+           | Fprivate | Fabsent -> None)
+        fields
+    in
+    Object
+      { method_names = List.map fst methods
+      ; method_types = List.map snd methods
+      ; rest =
+          begin match Types.get_desc rest with
+          | Tnil -> None
+          | _ -> Some (val_type ~env ~module_context ~type_context rest)
+          end
+      }
+  | Tquote body ->
+    Quote { body = val_type ~env ~module_context ~type_context body }
   | Tvar _ ->
     begin match List.find_index (Types.eq_type t) type_context with
     | Some de_bruijn -> Type_var { de_bruijn }
@@ -757,9 +992,7 @@ and type_constr
     begin match Module_indices.find_absent named module_indices with
     | Some index ->
       In_module
-        { within = module_path ~module_context (Env.find_module_address prefix env)
-        ; index
-        }
+        { within = module_path ~env ~module_context prefix; index }
     | None ->
       raise
         (Error.Message
@@ -788,23 +1021,19 @@ and poly
 and type_decl
     ~(env : Env.t)
     ~(module_context : Module_indices.t list)
-    (id : Ident.t)
     (decl : Types.type_declaration)
     : Model.type_decl =
-  match decl.type_private with
-  | Public ->
-    { manifest =
-        Option.map
-          (val_type ~env ~module_context ~type_context:decl.type_params)
-          decl.type_manifest
-    ; arity = decl.type_arity
-    }
-  | Private ->
-    raise
-      (Error.Message
-         (Format.asprintf
-            "Type declaration not yet implemented: %a"
-            (Printtyp.type_declaration id) decl))
+  let manifest =
+    match decl.type_private with
+    | Public -> decl.type_manifest
+    | Private -> None
+  in
+  { manifest =
+      Option.map
+        (val_type ~env ~module_context ~type_context:decl.type_params)
+        manifest
+  ; arity = decl.type_arity
+  }
 
 and module_type
     ~(env : Env.t)
@@ -878,7 +1107,7 @@ and signature_item_absent_at_runtime
     ~(module_context : Module_indices.t list)
     : Types.signature_item -> Model.module_item_absent_at_runtime = function
   | Sig_law (_, decl, _) -> Law (law decl ~env ~module_context)
-  | Sig_type (id, decl, _, _) -> Type (type_decl ~env ~module_context id decl)
+  | Sig_type (_, decl, _, _) -> Type (type_decl ~env ~module_context decl)
   | Sig_modtype _
   | Sig_module _
   | Sig_value _

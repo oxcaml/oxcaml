@@ -504,6 +504,7 @@ def _root_.Oxbow.Model.ModulePath.resolve!
     (modulePath : ModulePath)
     : SemanticModuleInContext :=
   match modulePath with
+  | .apply _ _ => panic! "functor applications not yet implemented"
   | .inContext deBruijn =>
     match context[deBruijn]? with
     | .none => panic s!"module de Bruijn index out of bounds: #{deBruijn} of {context.length}"
@@ -585,6 +586,8 @@ mutual
       args.map (@ValType.structuralRelationInScope! Step S context dependencies)
       |> ctor.instantiatedWithArguments!
     | .firstClassModule _ => panic! "first-class modules not yet implemented"
+    | .object _ _ _ => panic! "object types not yet implemented"
+    | .quote _ => panic! "quote types not yet implemented"
     | .poly _ => panic! "polymorphic types not yet implemented"
     | .product _ => panic! "products not yet implemented"
     | .var _ => panic! "type references not yet implemented"

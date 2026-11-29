@@ -2,26 +2,74 @@ import Lean
 namespace Oxbow.Model
 
 inductive PredefinedType : Type where
+  | addr
+  | addrImm
   | array
   | atomicLoc
   | bool
+  | box
   | bytes
   | char
+  | continuation
+  | eff
+  | eval
   | exn
+  | expr
   | extensionConstructor
   | float
+  | float16x16
+  | float16x32
+  | float16x8
+  | float32
+  | float32U
+  | float32x16
+  | float32x4
+  | float32x8
+  | float64x2
+  | float64x4
+  | float64x8
+  | floatarray
+  | iarray
+  | idxAtomic
+  | idxImm
+  | idxMut
   | int
+  | int16
+  | int16x16
+  | int16x32
+  | int16x8
   | int32
+  | int32U
+  | int32x16
+  | int32x4
+  | int32x8
   | int64
+  | int64U
+  | int64x2
+  | int64x4
+  | int64x8
+  | int8
+  | int8x16
+  | int8x32
+  | int8x64
   | lazyT
+  | lexingPosition
   | list
+  | mask
   | nativeint
+  | nativeintU
   | option
   | orNull
   | string
+  | uint16U
+  | uint32U
+  | uint64U
+  | uint8U
+  | unativeintU
   | unit
 
 inductive ModulePath : Type where
+  | apply (functor : ModulePath) (argument : ModulePath)
   /--
   An imported dependency.
   Note that only its signature is accessible;
@@ -89,6 +137,43 @@ inductive BinaryScalarOperation : Type where
   | integerComparison (integerComparison : IntegerComparison)
   | threeWayCompare (signedness : Signedness)
 
+inductive FloatWidth : Type where
+  | float32
+  | float64
+  | unboxedFloat32
+  | unboxedFloat64
+
+inductive ScalarWidth : Type where
+  | integral (width : IntegralWidth)
+  | floating (width : FloatWidth)
+
+inductive FloatUnaryOperation : Type where
+  | absolute
+  | negate
+
+inductive FloatArithmetic : Type where
+  | add
+  | divide
+  | multiply
+  | subtract
+
+inductive FloatComparison : Type where
+  | equal
+  | notEqual
+  | lessThan
+  | notLessThan
+  | greaterThan
+  | notGreaterThan
+  | lessEqual
+  | notLessEqual
+  | greaterEqual
+  | notGreaterEqual
+
+inductive FloatBinaryScalarOperation : Type where
+  | arithmetic (arithmetic : FloatArithmetic)
+  | comparison (comparison : FloatComparison)
+  | threeWayCompare
+
 structure Immediate : Type where
   bitsAboveLsb : BitVec 63
 
@@ -127,6 +212,10 @@ inductive CompileTimeConstant : Type where
   | archAmd64
   | archArm64
 
+inductive LoadStoreContainer : Type where
+  | string
+  | bytes
+
 inductive Primitive : Type where
   | arrayGet (boundsChecked : Bool)
   | arrayLength
@@ -142,27 +231,67 @@ inductive Primitive : Type where
   | atomicLxorField
   | atomicSetField
   | atomicSubField
+  | bigarrayDim (dimension : Nat)
+  | bigarrayGet (boundsChecked : Bool) (dimensions : Nat)
+  | bigarraySet (boundsChecked : Bool) (dimensions : Nat)
   | bytesGet (boundsChecked : Bool)
   | bytesLength
   | bytesSet (boundsChecked : Bool)
   | cCall (name : String)
   | compileTimeConstant (constant : CompileTimeConstant)
+  | «continue»
+  | cpuRelax
+  | discontinue
+  | discontinueWithBacktrace
+  | dlsGet
+  | domainIndex
+  | duplicateArray (mutability : Mutability)
+  | floatField (index : Nat)
   | getIdx
   | ignore
   | isInt
+  | isNull
   | isOut
+  | load
+      (container : LoadStoreContainer)
+      (bits : Nat)
+      (signed : Bool)
+      (result : IntegralWidth)
+      (boundsChecked : Bool)
   | makeArray (mutability : Mutability)
   | makeBlock (mutability : Mutability) (nFields : Nat) (tag : UInt8)
+  | makeFloatBlock (mutability : Mutability)
   | makeLazyBlock (tag : LazyBlockTag)
   | mutableField (index : Nat)
   | not
+  | objDup
+  | offsetRef (delta : Int)
+  | perform
   | physicalEquality
+  | poll
   | raise
+  | reperform
   | setField (index : Nat)
   | setFieldComputed
+  | setFloatField (index : Nat)
   | setIdx
+  | store
+      (container : LoadStoreContainer)
+      (bits : Nat)
+      (argument : IntegralWidth)
+      (boundsChecked : Bool)
   | stringGet (boundsChecked : Bool)
   | stringLength
+  | threadSelfId
+  | tlsGet
+  | unboxUnit
+  | withStack
+  | withStackPreemptible
+
+inductive MethodKind : Type where
+  | self
+  | «public»
+  | cached
 
 inductive CustomOperations : Type where
   | boxedInt32
@@ -188,6 +317,11 @@ mutual
     | predefException (name : String)
     | primitive (primitive : Primitive)
     | scalarOperation (operation : ScalarOperation)
+    | send
+        (kind : MethodKind)
+        (method : Expr)
+        (object : Expr)
+        (args : List Expr)
     | staticCatch (body : Expr) (nParams : Nat) (handler : Expr)
     | staticRaise (label : Nat) (args : List Expr)
     | stringSwitch
@@ -209,6 +343,7 @@ mutual
   inductive Value : Type where
     | immediate (imm : Immediate)
     | indirection (ptr : Indirection)
+    | null
 
   inductive Indirection : Type where
     | noMutableFields (block : Block)
@@ -225,7 +360,7 @@ mutual
         : BlockContents .custom
 
   inductive ScalarOperation : Type where
-    | cast (source : IntegralWidth) (destination : IntegralWidth) (arg : Expr)
+    | cast (source : ScalarWidth) (destination : ScalarWidth) (arg : Expr)
     | unary
         (width : IntegralWidth)
         (operation : UnaryScalarOperation)
@@ -233,6 +368,15 @@ mutual
     | binary
         (width : IntegralWidth)
         (operation : BinaryScalarOperation)
+        (lhs : Expr)
+        (rhs : Expr)
+    | floatUnary
+        (width : FloatWidth)
+        (operation : FloatUnaryOperation)
+        (arg : Expr)
+    | floatBinary
+        (width : FloatWidth)
+        (operation : FloatBinaryScalarOperation)
         (lhs : Expr)
         (rhs : Expr)
 
@@ -317,8 +461,13 @@ mutual
     | arrow (domain : ValType) (codomain : ValType)
     | constr (constructor : TypeConstr) (args : List ValType)
     | firstClassModule (signature : ModuleType)
+    | object
+        (methodNames : List String)
+        (methodTypes : List ValType)
+        (rest : Option ValType)
     | poly (body : ValType)
     | product (components : List ValType)
+    | quote (body : ValType)
     | var (deBruijn : Nat)
 
   inductive TypeConstr : Type u where
@@ -396,8 +545,15 @@ mutual
     | .arrow domain codomain => .arrow domain.parameterize codomain.parameterize
     | .constr c args => .constr c.parameterize (args.map (·.parameterize))
     | .firstClassModule signature => .firstClassModule signature.parameterize
+    | .object methodNames methodTypes rest =>
+      .object methodNames
+        (methodTypes.map (·.parameterize))
+        (match rest with
+          | .none => .none
+          | .some rest => .some rest.parameterize)
     | .poly body => .poly body.parameterize
     | .product components => .product (components.map (·.parameterize))
+    | .quote body => .quote body.parameterize
     | .var deBruijn => .var deBruijn
 
   @[simp]
@@ -459,6 +615,19 @@ def Expr.substitute (replacement : Value) (deBruijn : Nat := 0) : Expr → Expr
       (.binary width operation
         (lhs.substitute replacement deBruijn)
         (rhs.substitute replacement deBruijn))
+  | .scalarOperation (.floatUnary width operation arg) =>
+    .scalarOperation
+      (.floatUnary width operation (arg.substitute replacement deBruijn))
+  | .scalarOperation (.floatBinary width operation lhs rhs) =>
+    .scalarOperation
+      (.floatBinary width operation
+        (lhs.substitute replacement deBruijn)
+        (rhs.substitute replacement deBruijn))
+  | .send kind method object args =>
+    .send kind
+      (method.substitute replacement deBruijn)
+      (object.substitute replacement deBruijn)
+      (args.map (·.substitute replacement deBruijn))
   | .staticCatch body nParams handler =>
     .staticCatch
       (body.substitute replacement deBruijn)
@@ -561,6 +730,19 @@ def Expr.substituteCompilationUnits!
       (.binary width operation
         (lhs.substituteCompilationUnits! dependencies)
         (rhs.substituteCompilationUnits! dependencies))
+  | .scalarOperation (.floatUnary width operation arg) =>
+    .scalarOperation
+      (.floatUnary width operation (arg.substituteCompilationUnits! dependencies))
+  | .scalarOperation (.floatBinary width operation lhs rhs) =>
+    .scalarOperation
+      (.floatBinary width operation
+        (lhs.substituteCompilationUnits! dependencies)
+        (rhs.substituteCompilationUnits! dependencies))
+  | .send kind method object args =>
+    .send kind
+      (method.substituteCompilationUnits! dependencies)
+      (object.substituteCompilationUnits! dependencies)
+      (args.map (·.substituteCompilationUnits! dependencies))
   | .staticCatch body nParams handler =>
     .staticCatch
       (body.substituteCompilationUnits! dependencies)
@@ -608,13 +790,14 @@ decreasing_by
 
 attribute [pp_nodot]
   -- ValType
-  ValType.arrow ValType.constr ValType.firstClassModule ValType.poly
-  ValType.product ValType.var
+  ValType.arrow ValType.constr ValType.firstClassModule ValType.object
+  ValType.poly ValType.product ValType.quote ValType.var
   -- Expr
   Expr.apply Expr.assign Expr.compilationUnit Expr.field Expr.forLoop
   Expr.function Expr.letBinding Expr.letRec Expr.mutableLet Expr.mutableVar
   Expr.predefException Expr.primitive Expr.scalarOperation Expr.staticCatch
-  Expr.staticRaise Expr.stringSwitch Expr.switch Expr.tryWith Expr.val Expr.var
+  Expr.send Expr.staticRaise Expr.stringSwitch Expr.switch Expr.tryWith Expr.val
+  Expr.var
   Expr.whileLoop
   -- Please keep this up to date when adding new constructors!
 

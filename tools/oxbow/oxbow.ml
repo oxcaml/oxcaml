@@ -21,8 +21,11 @@ let check_from_same_compilation_unit
           "`.cmti` and `.cmt` were compiled from different units" )
 
 let rehydrate =
-  { Tast_mapper.default with
-    env = fun _ -> Envaux.env_of_only_summary ~allow_missing_modules:true }
+  let env _ env =
+    Envaux.reset_cache ~preserve_persistent_env:true;
+    Envaux.env_of_only_summary ~allow_missing_modules:true env
+  in
+  { Tast_mapper.default with env }
 
 let get_intf_from_cmti (cmti : Cmt_format.cmt_infos)
     : Typedtree.signature =
@@ -70,6 +73,13 @@ let get_impl_from_cmt (intf : Typedtree.signature) (cmt : Cmt_format.cmt_infos)
       -> raise (Error.Message "input `.cmt` must come from a full `.ml` file")
     end
   in
+  List.iter
+    (fun (item : Typedtree.structure_item) ->
+       match item.str_desc with
+       | Tstr_attribute attribute ->
+         Builtin_attributes.parse_standard_implementation_attributes attribute
+       | _ -> ())
+    structure.str_items;
   (* Reorder fields in the [.ml] as necessary to match the [.mli]. *)
   let (coercion, _) : (Typedtree.module_coercion * Shape.t) =
     let mode = Persistent_env.mode_pers_mod Dynamic in
@@ -169,6 +179,9 @@ let main () : unit =
   with
   | Error.Message message ->
     Printf.fprintf stderr "ERROR: %s\n%!" message;
+    exit 2
+  | exn ->
+    Location.report_exception Format.err_formatter exn;
     exit 2
 
 (* Run [main] immediately at toplevel. *)
