@@ -9455,6 +9455,13 @@ and type_expect_
     | Ok { name; name_loc; enabled_at_init; arg; } ->
         check_probe_name name name_loc env;
         Env.add_probe name;
+        (* The handler is compiled as a separate function, to which the
+           values of its free variables are passed, so it cannot use mutable
+           variables bound outside it. *)
+        let env =
+          Env.add_const_closure_lock (loc, Probe)
+            With_regionality.Comonadic.Const.max env
+        in
         let exp = type_expect env mode_legacy arg
                     (mk_expected Predef.type_unit) in
         rue {
