@@ -800,6 +800,12 @@ decreasing_by
        simp_all
        omega)
 
+@[simp]
+def Expr.unrollRecursiveBindings (bindings : List Expr) (body : Expr) : Expr :=
+  bindings.foldr
+    (fun binding body => body.substituteExpr (.letRec bindings binding))
+    body
+
 attribute [pp_nodot]
   -- ValType
   ValType.arrow ValType.constr ValType.firstClassModule ValType.object

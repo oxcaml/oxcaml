@@ -103,6 +103,8 @@ class StepRelation (Step : Expr → Expr → Prop) where
     : Step (.letBinding bound body) (.letBinding bound' body)
   letBindingValue {bound body}
     : Step (.letBinding (.val bound) body) (body.substitute bound)
+  letRec {bindings body}
+    : Step (.letRec bindings body) (body.unrollRecursiveBindings bindings)
   makeBlock {expr block}
     (saturated : Primitive.makeBlock.saturated expr = .some block)
     : Step expr (.val (.indirection (.noMutableFields block)))
@@ -242,7 +244,13 @@ inductive MinimalStepRelation : Expr → Expr → Prop where
       (step : MinimalStepRelation bound bound') {body}
       : MinimalStepRelation (.letBinding bound body) (.letBinding bound' body)
   | letBindingValue {bound body}
-      : MinimalStepRelation (.letBinding (.val bound) body) (body.substitute bound)
+      : MinimalStepRelation
+          (.letBinding (.val bound) body)
+          (body.substitute bound)
+  | letRec {bindings body}
+      : MinimalStepRelation
+          (.letRec bindings body)
+          (body.unrollRecursiveBindings bindings)
   | makeBlock {expr block}
       (saturated : Primitive.makeBlock.saturated expr = .some block)
       : MinimalStepRelation expr (.val (.indirection (.noMutableFields block)))
@@ -418,6 +426,10 @@ theorem MinimalStepRelation.diamond {e e₁}
     | letBinding step₂ => contradiction
     | letBindingValue => exact .inl rfl
     | makeBlock saturated => simp at saturated
+  | letRec =>
+    cases step₂ with
+    | letRec => exact .inl rfl
+    | makeBlock saturated => simp at saturated
   | makeBlock saturated => exact .inl (MinimalStepRelation.onlyMakeBlock saturated step₂).symm
   | physicalEqualityImmediates =>
     cases step₂ with
@@ -474,6 +486,7 @@ instance MinimalStepRelation.isStepRelation
   function := .function
   letBinding := .letBinding
   letBindingValue := .letBindingValue
+  letRec := .letRec
   makeBlock := .makeBlock
   physicalEqualityImmediates := .physicalEqualityImmediates
   camlEqualImmediates := .camlEqualImmediates
@@ -563,6 +576,7 @@ def _root_.Oxbow.Model.Expr.reduce? : Expr → Option Expr
     match ← bound.reduce? with
     | .val boundVal => body.substitute boundVal |>.reduce?
     | bound => pure (.letBinding bound body)
+  | .letRec bindings body => body.unrollRecursiveBindings bindings |>.reduce?
   | .scalarOperation
       (.binary .int (.integral (.modulo true .signed))
         (.val (.immediate { bitsAboveLsb := lhs }))
@@ -634,6 +648,9 @@ theorem _root_.Oxbow.Model.Expr.reduce?.refinesSteps {e e'}
     split at eReducedToE'
     next => exact .trans S.letBindingValue (ih eReducedToE')
     next => cases eReducedToE'; exact .rfl
+  next =>
+    apply Steps.trans S.letRec
+    simpa using ih eReducedToE'
   next =>
     split at eReducedToE'
     next => cases eReducedToE'; exact .rfl
@@ -719,6 +736,7 @@ theorem _root_.Oxbow.Model.Expr.reduce?.stepsAsFarAsPossible {e e' : Expr}
       | letBinding step => exact ih hb step
       | letBindingValue => exact notAValue _ rfl
       | makeBlock saturated => simp at saturated
+  next => exact ih eReducedToE' step
   next =>
     split at eReducedToE'
     next =>
@@ -750,7 +768,7 @@ theorem _root_.Oxbow.Model.Expr.reduce?.stepsAsFarAsPossible {e e' : Expr}
       | switchImmediate => exact notAnImmediate _ rfl
       | makeBlock saturated => simp at saturated
   next =>
-    rename_i notApply notField notFunction notLet notModulo notSwitch
+    rename_i notApply notField notFunction notLet notLetRec notModulo notSwitch
     cases eReducedToE'
     unfold Expr.afterPrimitive at step
     split at step
@@ -765,6 +783,7 @@ theorem _root_.Oxbow.Model.Expr.reduce?.stepsAsFarAsPossible {e e' : Expr}
       | function => exact notFunction _ rfl
       | letBinding => exact notLet _ _ rfl
       | letBindingValue => exact notLet _ _ rfl
+      | letRec => exact notLetRec _ _ rfl
       | makeBlock saturated =>
         rw [Expr.primitiveResult?.notSaturated notPrimitive] at saturated
         cases saturated
