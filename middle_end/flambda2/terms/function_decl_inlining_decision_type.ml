@@ -133,8 +133,8 @@ let report_decision ppf t =
   | Recursive -> Format.fprintf ppf "this@ function@ is@ recursive"
   | Jsir_inlining_disabled ->
     Format.pp_print_text ppf
-      "the function's body refers to closure slots, which cannot be moved into \
-       another function when compiling to Js_of_ocaml"
+      "the function's body defines closures or reads values from its closure, \
+       which prevents inlining in classic mode when compiling to Js_of_ocaml"
 
 type inlining_behaviour =
   | Cannot_be_inlined

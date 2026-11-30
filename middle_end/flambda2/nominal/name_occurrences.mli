@@ -161,6 +161,10 @@ val value_slots_in_normal_projections : t -> Value_slot.Set.t
 val all_value_slots_at_normal_mode : t -> Value_slot.Set.t
 
 (** [true] iff there is at least one function slot or value slot occurrence at
+    normal mode in a set of closures declaration. *)
+val contains_function_or_value_slots_in_declarations : t -> bool
+
+(** [true] iff there is at least one function slot or value slot occurrence at
     normal mode, whether in a projection or in a set of closures declaration. *)
 val contains_function_or_value_slots : t -> bool
 

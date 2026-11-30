@@ -124,7 +124,7 @@ end
 
 module Inlining = struct
   type inlinable_result =
-    | Not_inlinable of { disabled_for_jsir : bool }
+    | Not_inlinable of Inlined_attribute.Use_info.t
     | Inlinable of Code.t
 
   let threshold () =

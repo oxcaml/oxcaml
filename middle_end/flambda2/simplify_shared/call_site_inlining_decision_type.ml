@@ -231,8 +231,9 @@ let rec report_reason fmt t =
       Cost_metrics.print cost_metrics evaluated_to threshold
   | Jsir_inlining_disabled ->
     Format.pp_print_text fmt
-      "the function's body refers to closure slots, which cannot be moved into \
-       another function when compiling to Js_of_ocaml"
+      "the function's body defines closures, or reads values from its closure \
+       that are not known to be available at the call site, which prevents \
+       inlining when compiling to Js_of_ocaml"
 
 let report fmt t =
   Format.fprintf fmt

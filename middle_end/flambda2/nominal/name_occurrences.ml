@@ -887,11 +887,14 @@ let all_value_slots_at_normal_mode t =
       then Value_slot.Set.add value_slot acc
       else acc)
 
+let contains_function_or_value_slots_in_declarations t =
+  For_function_slots.exists_at_normal_mode t.function_slots_in_declarations
+  || For_value_slots.exists_at_normal_mode t.value_slots_in_declarations
+
 let contains_function_or_value_slots t =
   For_function_slots.exists_at_normal_mode t.function_slots_in_projections
-  || For_function_slots.exists_at_normal_mode t.function_slots_in_declarations
   || For_value_slots.exists_at_normal_mode t.value_slots_in_projections
-  || For_value_slots.exists_at_normal_mode t.value_slots_in_declarations
+  || contains_function_or_value_slots_in_declarations t
 
 let variables t = For_names.keys t.names |> Name.set_to_var_set
 

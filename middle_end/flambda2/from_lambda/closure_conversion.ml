@@ -345,6 +345,15 @@ let find_value_approximation_through_symbol acc env simple =
     Acc.find_symbol_approximation acc sym
   | approx -> approx
 
+(* See [Call_site_inlining_decision] for why slots restrict inlining when
+   compiling to JSIR. In classic mode, inlining leaves the slot projections of
+   the inlined body in place, with the callee standing for [my_closure]. So
+   functions whose bodies project slots are never inlined, in addition to those
+   whose bodies define closures. *)
+let jsir_forbids_inlining ~free_names_of_body =
+  Clflags.target_is_jsir ()
+  && Name_occurrences.contains_function_or_value_slots free_names_of_body
+
 module Inlining = struct
   include Closure_conversion_aux.Inlining
 
@@ -361,7 +370,7 @@ module Inlining = struct
     | None | Some (Unknown _) ->
       Inlining_report.record_decision_at_call_site_for_unknown_function ~tracker
         ~apply ~pass:After_closure_conversion ();
-      Not_inlinable { disabled_for_jsir = false }
+      Not_inlinable Unused_because_function_unknown
     | Some (Value_symbol _)
     | Some (Value_const _)
     | Some (Block_approximation _) ->
@@ -381,7 +390,7 @@ module Inlining = struct
           ~callee:(Inlining_history.Absolute.empty compilation_unit)
           ~are_rebuilding_terms ~inlined_forwarded_from:None
           Definition_says_not_to_inline;
-        Not_inlinable { disabled_for_jsir = false })
+        Not_inlinable Unused_because_function_unknown)
       else
         (* These calculations are all in terms of non-unarized parameters. *)
         let params_length_from_code_metadata =
@@ -404,18 +413,22 @@ module Inlining = struct
           match inlined_call with
           | Never_inlined ->
             ( Call_site_inlining_decision_type.Never_inlined_attribute,
-              Not_inlinable { disabled_for_jsir = false } )
+              Not_inlinable Unused_because_function_unknown )
           | Always_inlined _ | Hint_inlined | Default_inlined | Forward_inlined
           | Unroll _
-            when Clflags.target_is_jsir ()
-                 && not (Code.can_be_inlined_for_jsir code) ->
+            when jsir_forbids_inlining
+                   ~free_names_of_body:(Code.free_names_of_params_and_body code)
+            ->
             (* Normally [close_one_function] gives [Jsir_inlining_disabled] to
-               code using slots, so such code should not be present here.
-               However for code imported from other units
-               [Acc.approximation_for_external_symbol] recomputes the decision
-               from [inline] and [cost_metrics] without the JSIR restriction. *)
+               such code, so it should not be present here. There are two
+               exceptions: the wrappers created by
+               [make_unboxed_function_wrapper] inherit the main function's
+               decision while projecting from their own closure, and for code
+               imported from other units [Acc.approximation_for_external_symbol]
+               recomputes the decision from [inline] and [cost_metrics] without
+               the JSIR restriction. *)
             ( Call_site_inlining_decision_type.Jsir_inlining_disabled,
-              Not_inlinable { disabled_for_jsir = true } )
+              Not_inlinable Jsir_inlining_disabled )
           | Always_inlined _ | Hint_inlined ->
             Call_site_inlining_decision_type.Attribute_always, Inlinable code
           | Default_inlined | Forward_inlined | Unroll _ ->
@@ -2050,13 +2063,10 @@ let close_exact_or_unknown_apply acc env
     then Expr_with_acc.create_apply acc apply
     else
       match Inlining.inlinable env apply callee_approx with
-      | Not_inlinable { disabled_for_jsir } ->
+      | Not_inlinable use_info ->
         let apply =
           Apply.with_inlined_attribute apply
-            (Inlined_attribute.with_use_info (Apply.inlined apply)
-               (if disabled_for_jsir
-                then Jsir_inlining_disabled
-                else Unused_because_function_unknown))
+            (Inlined_attribute.with_use_info (Apply.inlined apply) use_info)
         in
         Expr_with_acc.create_apply acc apply
       | Inlinable func_desc ->
@@ -2541,9 +2551,9 @@ let make_unboxed_function_wrapper acc function_slot ~unarized_params:params
     params_arity ~unarized_param_modes:param_modes return result_arity_main_code
     code_id main_code_id decl loc external_env recursive
     contains_no_escaping_local_allocs cost_metrics dbg is_tupled
-    inlining_decision ~wrapper_inlining_decision absolute_history
-    relative_history main_code by_function_slot function_code_ids
-    unboxed_function_slot unboxed_params unboxed_return =
+    inlining_decision absolute_history relative_history main_code
+    by_function_slot function_code_ids unboxed_function_slot unboxed_params
+    unboxed_return =
   (* The outside caller gave us the function slot and code ID meant for the
      boxed function, which will be a wrapper. So in this branch everything
      starting with 'main_' refers to the version with unboxed return/params. *)
@@ -2795,8 +2805,7 @@ let make_unboxed_function_wrapper acc function_slot ~unarized_params:params
       ~fdo_entry_annotation:Fdo_annotation.With_body_hash.empty
         (* The wrapper isn't in the source: the function's entry counter is on
            [main_code]. *)
-      ~is_tupled ~is_my_closure_used:true
-      ~inlining_decision:wrapper_inlining_decision ~absolute_history
+      ~is_tupled ~is_my_closure_used:true ~inlining_decision ~absolute_history
       ~relative_history ~loopify:Never_loopify
   in
   let main_approx =
@@ -3121,7 +3130,6 @@ let close_one_function acc ~code_id ~external_env ~by_function_slot
   in
   let contains_subfunctions = Acc.seen_a_function acc in
   let cost_metrics = Acc.cost_metrics acc in
-  let free_names_of_body = Acc.free_names acc in
   let inline : Inline_attribute.t =
     (* We make a decision based on [fallback_inlining_heuristic] here to try to
        mimic Closure's behaviour as closely as possible, particularly when there
@@ -3138,20 +3146,7 @@ let close_one_function acc ~code_id ~external_env ~by_function_slot
     then Never_inline
     else Inline_attribute.from_lambda (Function_decl.inline decl)
   in
-  let jsir_forbids_inlining =
-    (* In classic mode the decision made below is the only inlining decision
-       that will ever be made for this function, so it must take the JSIR
-       restriction into account. In simplify mode we don't do this, as at this
-       point free variables that will later be lifted to symbols (e.g. other
-       top-level functions of the same module) still appear as value slots,
-       which makes this check too conservative. Instead the decision is
-       recomputed from the simplified body on each round (see
-       [Function_decl_inlining_decision]) and in its call sites (see
-       [Call_site_inlining_decision]). *)
-    Flambda_features.classic_mode ()
-    && Clflags.target_is_jsir ()
-    && Name_occurrences.contains_function_or_value_slots free_names_of_body
-  in
+  let free_names_of_body = Acc.free_names acc in
   let params_and_body =
     Function_params_and_body.create ~return_continuation
       ~exn_continuation:(Exn_continuation.exn_handler exn_continuation)
@@ -3186,7 +3181,11 @@ let close_one_function acc ~code_id ~external_env ~by_function_slot
   let inlining_decision =
     if Flambda_features.classic_mode ()
     then
-      if jsir_forbids_inlining
+      (* This is the only inlining decision that will ever be made for this
+         function, so it must take the JSIR restriction into account. In
+         simplify mode the restriction is instead applied at each call site (see
+         [Call_site_inlining_decision]). *)
+      if jsir_forbids_inlining ~free_names_of_body
       then Function_decl_inlining_decision_type.Jsir_inlining_disabled
       else Inlining.definition_inlining_decision inline cost_metrics
     else if stub
@@ -3241,34 +3240,23 @@ let close_one_function acc ~code_id ~external_env ~by_function_slot
       ~inlining_decision ~absolute_history ~relative_history ~loopify
   in
   let function_code_ids = (function_slot, code_id) :: function_code_ids in
-  let code, inlining_decision, by_function_slot, function_code_ids, acc =
+  let code, by_function_slot, function_code_ids, acc =
     match calling_convention with
     | Normal_calling_convention ->
-      main_code, inlining_decision, by_function_slot, function_code_ids, acc
+      main_code, by_function_slot, function_code_ids, acc
     | Unboxed_calling_convention
         { params_unboxing;
           return_unboxing;
           unboxed_function_slot;
           needs_region_wrapper = _
         } ->
-      let wrapper_inlining_decision =
-        (* The wrapper projects the main function's slot from its own closure,
-           so it can never be inlined when compiling to JSIR (see
-           [Code.can_be_inlined_for_jsir]). *)
-        if Flambda_features.classic_mode () && Clflags.target_is_jsir ()
-        then Function_decl_inlining_decision_type.Jsir_inlining_disabled
-        else inlining_decision
-      in
-      let code, by_function_slot, function_code_ids, acc =
-        make_unboxed_function_wrapper acc function_slot ~unarized_params
-          params_arity ~unarized_param_modes return result_arity_main_code
-          code_id main_code_id decl loc external_env recursive
-          contains_no_escaping_local_allocs cost_metrics dbg is_tupled
-          inlining_decision ~wrapper_inlining_decision absolute_history
-          relative_history main_code by_function_slot function_code_ids
-          unboxed_function_slot params_unboxing return_unboxing
-      in
-      code, wrapper_inlining_decision, by_function_slot, function_code_ids, acc
+      make_unboxed_function_wrapper acc function_slot ~unarized_params
+        params_arity ~unarized_param_modes return result_arity_main_code code_id
+        main_code_id decl loc external_env recursive
+        contains_no_escaping_local_allocs cost_metrics dbg is_tupled
+        inlining_decision absolute_history relative_history main_code
+        by_function_slot function_code_ids unboxed_function_slot params_unboxing
+        return_unboxing
   in
   let approx =
     let code = Code_or_metadata.create code in
