@@ -252,8 +252,6 @@ let r : int array @ portable = [| 42; 24 |]
 val r : int array = [|42; 24|]
 |}]
 
-(* CR zqian: the following should pass but does not. Would have to shuffle
-things in [type_expect_record]. *)
 type 'a r =
   { f : string -> string;
     mutable a : 'a
@@ -263,8 +261,50 @@ let r : int r @ portable =
     a = 42 }
 [%%expect{|
 type 'a r = { f : string -> string; mutable a : 'a; }
-Lines 6-7, characters 2-12:
-6 | ..{ f = (fun x -> x);
-7 |     a = 42 }
+val r : int r = {f = <fun>; a = 42}
+|}]
+
+let kept (r : int r) : _ @ portable = { r with f = (fun x -> x) }
+[%%expect{|
+val kept : int r -> int r @ portable = <fun>
+|}, Principal{|
+Line 1, characters 38-65:
+1 | let kept (r : int r) : _ @ portable = { r with f = (fun x -> x) }
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This value is "nonportable" but is expected to be "portable".
+|}]
+
+let kept_bad (r : (string -> string) r) : _ @ portable =
+  { r with f = (fun x -> x) }
+[%%expect{|
+Line 2, characters 2-29:
+2 |   { r with f = (fun x -> x) }
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This value is "nonportable" but is expected to be "portable".
+|}]
+
+type ('a : value mod portable) p =
+  { f : string -> string;
+    mutable a : 'a
+  }
+let construct () : _ @ portable = { f = (fun x -> x); a = 42 }
+[%%expect{|
+type ('a : value mod portable) p = { f : string -> string; mutable a : 'a; }
+val construct : unit -> int p @ portable = <fun>
+|}, Principal{|
+type ('a : value mod portable) p = { f : string -> string; mutable a : 'a; }
+Line 5, characters 34-62:
+5 | let construct () : _ @ portable = { f = (fun x -> x); a = 42 }
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This value is "nonportable" but is expected to be "portable".
+|}]
+
+let kept (r : int p) : _ @ portable = { r with f = (fun x -> x) }
+[%%expect{|
+val kept : int p -> int p @ portable = <fun>
+|}, Principal{|
+Line 1, characters 38-65:
+1 | let kept (r : int p) : _ @ portable = { r with f = (fun x -> x) }
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
