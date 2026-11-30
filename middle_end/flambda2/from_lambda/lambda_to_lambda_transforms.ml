@@ -1115,25 +1115,72 @@ let ccall_involves_split_vectors (desc : L.external_call_description) =
     (fun (_, repr) -> extern_repr_involves_split_vectors repr)
     (desc.prim_native_repr_res :: desc.prim_native_repr_args)
 
+let rec unboxed_product_leaves ~loc (sort : S.t) arg =
+  match sort with
+  | Product sorts ->
+    let layouts =
+      List.map
+        (fun sort -> L.layout_of_extern_repr (Same_as_ocaml_repr sort))
+        sorts
+    in
+    List.mapi
+      (fun i sort ->
+        unboxed_product_leaves ~loc sort
+          (L.Lprim (Punboxed_product_field (i, layouts), [arg], loc)))
+      sorts
+    |> List.concat
+  | Addressable sort -> unboxed_product_leaves ~loc sort arg
+  | Base Void -> []
+  | Base
+      ( Scannable | Untagged_immediate | Float64 | Float32 | Word | Bits8
+      | Bits16 | Bits32 | Bits64 | Vec128 | Vec256 | Vec512 | Mask )
+  | Univar _ | Genvar _ ->
+    [sort, arg]
+
 (* A split vector is passed to and returned from C as the unboxed product of its
-   128-bit components, that is, like a struct of 128-bit vectors. *)
+   128-bit components, that is, like a struct of 128-bit vectors. Split components
+   of [@unpacked] products are *not* themselves unpacked. *)
 let split_vectors_in_ccall ~loc (desc : L.external_call_description) args =
+  let bindings = ref [] in
+  (* We have no way to respresent a packed vector product inside an unpacked product
+     argument, so we split it into multiple arguments here. This results in the same
+     calling convention as leaving it as an unpacked product. *)
+  let bind (repr : L.extern_repr) (arg : L.lambda) : L.lambda =
+    match[@warning "-4"] arg with
+    | Lvar _ | Lconst _ -> arg
+    | _ ->
+      let id = Ident.create_local "arg" in
+      bindings := (id, L.layout_of_extern_repr repr, arg) :: !bindings;
+      Lvar id
+  in
   let split_arg (mode, (repr : L.extern_repr)) arg =
+    let arg = bind repr arg in
     match repr with
     | Same_as_ocaml_repr sort ->
-      (mode, L.Same_as_ocaml_repr (split_vectors_in_sort sort)), arg
-    | Unpacked_product sort ->
-      (mode, L.Unpacked_product (split_vectors_in_sort sort)), arg
+      [(mode, L.Same_as_ocaml_repr (split_vectors_in_sort sort)), arg]
+    | Unpacked_product sort when sort_involves_split_vectors sort ->
+      List.map
+        (fun (sort, arg) ->
+          (mode, L.Same_as_ocaml_repr (split_vectors_in_sort sort)), arg)
+        (unboxed_product_leaves ~loc sort arg)
+    | Unpacked_product _ -> [(mode, repr), arg]
     | Unboxed_vector Boxed_vec256 ->
-      ( (mode, L.Same_as_ocaml_repr (split_vectors_in_sort S.vec256)),
-        L.Lprim (Punbox_vector Boxed_vec256, [arg], loc) )
+      [ ( (mode, L.Same_as_ocaml_repr (split_vectors_in_sort S.vec256)),
+          L.Lprim (Punbox_vector Boxed_vec256, [arg], loc) ) ]
     | Unboxed_vector (Boxed_vec128 | Boxed_vec512)
     | Unboxed_mask | Unboxed_float _ | Unboxed_or_untagged_integer _
     | Raw_pointer ->
-      (mode, repr), arg
+      [(mode, repr), arg]
   in
   let native_repr_args, args =
-    List.map2 split_arg desc.prim_native_repr_args args |> List.split
+    List.map2 split_arg desc.prim_native_repr_args args
+    |> List.concat |> List.split
+  in
+  let bind_args body =
+    List.fold_right
+      (fun (id, layout, arg) body ->
+        L.Llet (Strict, layout, id, L.debug_uid_none, arg, body))
+      !bindings body
   in
   let ccall native_repr_res =
     let desc =
@@ -1145,6 +1192,8 @@ let split_vectors_in_ccall ~loc (desc : L.external_call_description) args =
     in
     L.Lprim (Pccall desc, args, loc)
   in
+  bind_args
+  @@
   match desc.prim_native_repr_res with
   | mode, Same_as_ocaml_repr sort ->
     ccall (mode, L.Same_as_ocaml_repr (split_vectors_in_sort sort))

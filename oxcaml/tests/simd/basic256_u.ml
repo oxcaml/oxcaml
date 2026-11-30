@@ -464,3 +464,24 @@ let () =
   let v3 = int64x4_of_int64s 13L 14L 15L 16L in
   let v = vector_reg_stack_cutoff 17. v0 v1 v2 v3 18. in
   check v 45L 50L 36L 40L
+
+(* Pass vectors in an [@unpacked] product. Each component of the product is
+   passed as a separate argument, so this has the same calling convention as
+   [vector_reg_stack_cutoff]: on arm64, the last vector is still passed entirely
+   on the stack. *)
+external vector_reg_stack_cutoff_unpacked :
+  float# ->
+  (#(int64x4 * #(unit# * int64x4 * int64x4) * int64x4) [@unpacked]) ->
+  float# ->
+  int64x4 = "" "vector_reg_stack_cutoff256"
+  [@@noalloc]
+
+let () =
+  let v0 = int64x4_of_int64s 1L 2L 3L 4L in
+  let v1 = int64x4_of_int64s 5L 6L 7L 8L in
+  let v2 = int64x4_of_int64s 9L 10L 11L 12L in
+  let v3 = int64x4_of_int64s 13L 14L 15L 16L in
+  let v =
+    vector_reg_stack_cutoff_unpacked #17. #(v0, #(#(), v1, v2), v3) #18.
+  in
+  check v 45L 50L 36L 40L
