@@ -101,9 +101,9 @@ let create (metadata : Fdo_metadata_decode.t) =
     (fun (fn : int64 Function.t) ->
       List.iter
         (fun ({ address; action } : int64 Metadata_format.Entry.t) ->
-          let kind = Metadata_format.Kind.of_action action in
-          if Metadata_format.Kind.on_taken kind then add taken address action;
-          if Metadata_format.Kind.on_fallthrough kind
+          if Metadata_format.Action.on_taken action
+          then add taken address action;
+          if Metadata_format.Action.on_fallthrough action
           then add fallthrough address action)
         fn.entries)
     metadata.functions;
