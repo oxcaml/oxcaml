@@ -76,6 +76,8 @@ module With_body_hash = struct
   let body_hash { body_hash; _ } = body_hash
 
   let function_ { annotation; _ } =
+    (* Look for an entry counter with no inlining stack. There can be at most
+       one. *)
     List.find_map
       (fun counter ->
         let position = Fdo_counter.position counter in

@@ -72,8 +72,7 @@ module With_body_hash : sig
 
   val body_hash : t -> Fdo_counter.Body_hash.t option
 
-  (** The compiled function itself, whose entry counter has no inlining context,
-      if it has one. *)
+  (** The function the entry annotation corresponds to. *)
   val function_ : t -> Fdo_counter.Function.t option
 
   (** The compiled function and its body hash, if it has both. *)
