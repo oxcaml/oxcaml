@@ -100,7 +100,10 @@ let test_deep_dfs () =
         block (label i) (terminator desc))
   in
   let cfg = make_cfg blocks |> Cfg_with_infos.cfg in
-  (* Bound growable stacks too, rather than relying on the runtime's default. *)
+  (* Bound growable stacks too, rather than relying on the runtime's default.
+
+     note: [stack_limit] is only enforced by runtimes whose stacks grow on
+     demand (e.g. when configured with [--enable-stack-checks]). *)
   let gc_control = Gc.get () in
   Gc.set { gc_control with stack_limit = 16_384 };
   Fun.protect
