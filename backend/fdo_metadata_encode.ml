@@ -30,7 +30,6 @@ module D = Asm_targets.Asm_directives
 module L = Asm_targets.Asm_label
 module Hash = Fdo_counter.Position_hash
 module Metadata_format = Fdo_metadata_format
-module Counter_table = Metadata_format.Counter_table
 
 module Event = struct
   type t =
@@ -104,7 +103,11 @@ let add_entry fn address action =
 
 let add_counters fn address
     (action : Fdo_counter.Hashed.t -> L.t Metadata_format.Action.t) counters =
-  List.sort_uniq (List.compare Hash.compare) counters
+  (* Outermost hashes first, so that consecutive counters share their outer
+     hashes (see [Metadata_format.Counter_sharing]). *)
+  List.map List.rev counters
+  |> List.sort_uniq (List.compare Hash.compare)
+  |> List.map List.rev
   |> List.iter (fun counter -> add_entry fn address (action counter))
 
 let record_body t ~function_ ~body_hash =
@@ -193,6 +196,10 @@ module Writer = struct
 
   let hash t hash = int32 t (Hash.to_int32 hash)
 
+  let hashes t hashes =
+    uleb t (List.length hashes);
+    List.iter (hash t) hashes
+
   let raw_string t s = Buffer.add_string t s
 
   let directive t emit =
@@ -205,64 +212,63 @@ module Writer = struct
     directive t (fun () -> D.delta_uleb128 ~upper ~lower)
 end
 
-(* All labels of a function live in one text section, so offsets are assembler
-   constants. *)
-let encode_entry w table ~start
+(* The encoding of a counter after [previous], and whether it is shared: shared
+   if that is shorter than in full. *)
+let encode_counter ~previous counter =
+  let ({ drop; push } : Metadata_format.Counter_sharing.t) =
+    Metadata_format.Counter_sharing.diff ~previous counter
+  in
+  let shared w =
+    Writer.uleb w drop;
+    Writer.hashes w push
+  in
+  let full w = Writer.hashes w counter in
+  let size encode =
+    let w = Writer.create () in
+    encode w;
+    Buffer.length w
+  in
+  if size shared < size full then true, shared else false, full
+
+(* Returns the counter the next entry is encoded relative to. All labels of a
+   function live in one text section, so offsets are assembler constants. *)
+let encode_entry w ~start ~previous
     ({ address; action } : L.t Metadata_format.Entry.t) =
   Writer.delta w ~upper:address ~lower:start;
-  Writer.byte w
-    (Metadata_format.Kind.to_flags (Metadata_format.Kind.of_action action));
-  Option.iter
-    (fun (operand : L.t Metadata_format.Operand.t) ->
-      match operand with
-      | Return_address return_address ->
-        Writer.delta w ~upper:return_address ~lower:address
-      | Target target -> Writer.delta w ~upper:target ~lower:start)
-    (Metadata_format.Action.operand action);
-  Option.iter
-    (fun counter -> Writer.uleb w (Counter_table.Builder.add table counter))
-    (Metadata_format.Action.counter action)
+  let shared, write_counter =
+    match Metadata_format.Action.counter action with
+    | Some counter -> encode_counter ~previous counter
+    | None -> false, ignore
+  in
+  Writer.byte w (Metadata_format.Action.to_flags action ~shared);
+  (match action with
+  | Count_call { return_address; _ } ->
+    Writer.delta w ~upper:return_address ~lower:address
+  | Count_indirect_jump { target; _ } ->
+    Writer.delta w ~upper:target ~lower:start
+  | Count_taken _ | Count_fallthrough _ | Count_executed _ | Count_tail_call _
+  | Unwind_to_handler ->
+    ());
+  write_counter w;
+  Metadata_format.Counter_sharing.next ~previous action
 
-let encode_function w table
+let encode_function w
     ({ start; finish; entries } : L.t Metadata_format.Function.t) =
   Writer.label w start;
   Writer.delta w ~upper:finish ~lower:start;
   Writer.uleb w (List.length entries);
-  List.iter (encode_entry w table ~start) entries
-
-(* The table of every counter of the fragment, which precedes the functions and
-   the dropped counters that refer to it: encoding them only finds their
-   indexes. *)
-let counter_table (metadata : L.t Metadata_format.t) =
-  let table = Counter_table.Builder.create () in
-  let add counter =
-    let (_ : int) = Counter_table.Builder.add table counter in
-    ()
+  let (_ : Fdo_counter.Hashed.t) =
+    List.fold_left
+      (fun previous entry -> encode_entry w ~start ~previous entry)
+      Metadata_format.Counter_sharing.initial entries
   in
-  List.iter
-    (fun ({ entries; _ } : _ Metadata_format.Function.t) ->
-      List.iter
-        (fun ({ action; _ } : _ Metadata_format.Entry.t) ->
-          Option.iter add (Metadata_format.Action.counter action))
-        entries)
-    metadata.functions;
-  List.iter (fun (_, counter) -> add counter) metadata.dropped;
-  table
-
-let encode_counter_table w table =
-  let nodes = Counter_table.Builder.nodes table in
-  Writer.uleb w (List.length nodes);
-  List.iter
-    (fun ({ hash; context } : Counter_table.Node.t) ->
-      Writer.hash w hash;
-      Writer.uleb w (match context with None -> 0 | Some index -> index + 1))
-    nodes
+  ()
 
 let sorted_bindings table =
   Hash.Tbl.fold (fun key value acc -> (key, value) :: acc) table []
   |> List.sort (fun (a, _) (b, _) -> Hash.compare a b)
 
-let encode_tables w table (t : L.t Metadata_format.t) =
+let encode_tables w (t : L.t Metadata_format.t) =
   Writer.uleb w (Hash.Tbl.length t.body_hashes);
   List.iter
     (fun (hash, body_hash) ->
@@ -281,7 +287,7 @@ let encode_tables w table (t : L.t Metadata_format.t) =
   List.iter
     (fun (reason, counter) ->
       Writer.byte w (Fdo_dropped_counters.Reason.to_int reason);
-      Writer.uleb w (Counter_table.Builder.add table counter))
+      Writer.hashes w counter)
     t.dropped
 
 let emit_section t =
@@ -299,7 +305,6 @@ let emit_section t =
       && List.is_empty metadata.dropped)
   then (
     let w = Writer.create () in
-    let table = counter_table metadata in
     let after_length = L.create section in
     let fragment_end = L.create section in
     D.switch_to_section section;
@@ -308,10 +313,9 @@ let emit_section t =
         D.between_labels_64_bit ~upper:fragment_end ~lower:after_length ();
         D.define_label after_length);
     Writer.uleb w Metadata_format.version;
-    encode_counter_table w table;
     Writer.uleb w (List.length metadata.functions);
-    List.iter (encode_function w table) metadata.functions;
-    encode_tables w table metadata;
+    List.iter (encode_function w) metadata.functions;
+    encode_tables w metadata;
     Writer.directive w (fun () -> D.define_label fragment_end);
     (* Emits the names, and forgets them: with -g, DWARF emission emits its own
        strings later. *)
