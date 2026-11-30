@@ -388,7 +388,7 @@ theorem Step'.diamond {e e₁ e₂} (step₁ : Step' e e₁) (step₂ : Step' e 
       rw [found] at found'; cases found'; exact .inl rfl
     | makeBlock saturated => simp at saturated
 
-theorem Reduce.strip {e v} (reduction : Reduce Step' e v) {e'} (step : Step' e e')
+theorem Step'.strip {e v} (reduction : Reduce Step' e v) {e'} (step : Step' e e')
     : Reduce Step' e' v := by
   induction reduction generalizing e' with
   | alreadyReduced => contradiction
@@ -404,7 +404,7 @@ instance referenceStepRelationIsValid : StepRelation Step' where
       cases r' with
       | alreadyReduced => rfl
       | step step reduce => contradiction
-    | step step _ ih => exact ih (r'.strip step)
+    | step step _ ih => exact ih (step.strip r')
   applyArg := .applyArg
   applyFunc := .applyFunc
   applyValues := .applyValues
@@ -418,14 +418,6 @@ instance referenceStepRelationIsValid : StepRelation Step' where
   modulo := .modulo
   switchScrutinee := .switchScrutinee
   switchImmediate := .switchImmediate
-
-theorem congruence {Step : Expr → Expr → Prop} {e e' : Expr}
-    (steps : Steps Step e e') (f : Expr → Expr)
-    (fPreservesStep : ∀ {a b}, Step a b → Step (f a) (f b))
-    : Steps Step (f e) (f e') := by
-  induction steps with
-  | rfl => exact .rfl
-  | trans ab _ ih => exact .trans (fPreservesStep ab) ih
 
 @[simp]
 def _root_.Oxbow.Model.Expr.reduce? : Expr → ExceptT Expr Option Value
@@ -454,7 +446,7 @@ theorem reduceRefinesReduction {e v}
       (Lean.Order.admissible_pi_apply _ (fun e =>
         Lean.Order.admissible_pi _ (fun v =>
           Lean.Order.Option.admissible_eq_some _ (Except.ok v))))
-      (fun recur ih e v reduced => ?_)
+      (fun recur ih e' v' reduced => ?_)
       reduced
   simp [ExceptT.run] at *
   split at reduced
@@ -465,9 +457,17 @@ theorem reduceRefinesReduction {e v}
     rcases ha : recur arg with _ | (_ | argVal) <;>
       simp [ha, ExceptT.bindCont] at reduced
     split at reduced
-    · specialize ih reduced
-      -- TODO: use congruence
-      sorry
+    · have rf := ih hf; clear hf
+      have ra := ih ha; clear ha
+      specialize ih reduced
+      /- CR-someday wsturgeon: use congruence to make this nicer -/
+      generalize E : Value.indirection _ = i at rf
+      induction rf with subst E
+      | alreadyReduced =>
+        induction ra with
+        | alreadyReduced => exact .step S.applyValues ih
+        | step step _ ihArg => exact .step (S.applyArg step) (ihArg ih reduced)
+      | step step _ ihFunc => exact .step (S.applyFunc step) (ihFunc rfl)
     · cases Option.some.inj reduced
   next =>
     have h := Option.some.inj reduced

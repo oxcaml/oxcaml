@@ -570,98 +570,98 @@ instance : Inhabited Expr where
 
 @[simp]
 def Expr.substituteExpr
-    (deBruijn : Nat := 0)
     (container : Expr)
     (replacement : Expr)
+    (deBruijn : Nat := 0)
     : Expr :=
   match container with
   | .apply func arg =>
     .apply
-      (func.substituteExpr deBruijn replacement)
-      (arg.substituteExpr deBruijn replacement)
+      (func.substituteExpr replacement deBruijn)
+      (arg.substituteExpr replacement deBruijn)
   | .assign index value =>
     .assign
       (if index < deBruijn then index else index - 1)
-      (value.substituteExpr deBruijn replacement)
+      (value.substituteExpr replacement deBruijn)
   | .compilationUnit fullyQualifiedName => .compilationUnit fullyQualifiedName
   | .field indexInto index =>
-    .field (indexInto.substituteExpr deBruijn replacement) index
+    .field (indexInto.substituteExpr replacement deBruijn) index
   | .forLoop start stop direction body =>
     .forLoop
-      (start.substituteExpr deBruijn replacement)
-      (stop.substituteExpr deBruijn replacement)
+      (start.substituteExpr replacement deBruijn)
+      (stop.substituteExpr replacement deBruijn)
       direction
-      (body.substituteExpr deBruijn.succ replacement)
-  | .function body => .function (body.substituteExpr deBruijn.succ replacement)
+      (body.substituteExpr replacement deBruijn.succ)
+  | .function body => .function (body.substituteExpr replacement deBruijn.succ)
   | .letBinding bound body =>
     .letBinding
-      (bound.substituteExpr deBruijn replacement)
-      (body.substituteExpr deBruijn.succ replacement)
+      (bound.substituteExpr replacement deBruijn)
+      (body.substituteExpr replacement deBruijn.succ)
   | .letRec bindings body =>
     .letRec
-      (bindings.map (·.substituteExpr (deBruijn + bindings.length) replacement))
-      (body.substituteExpr (deBruijn + bindings.length) replacement)
+      (bindings.map (·.substituteExpr replacement (deBruijn + bindings.length)))
+      (body.substituteExpr replacement (deBruijn + bindings.length))
   | .mutableLet bound body =>
     .mutableLet
-      (bound.substituteExpr deBruijn replacement)
-      (body.substituteExpr deBruijn.succ replacement)
+      (bound.substituteExpr replacement deBruijn)
+      (body.substituteExpr replacement deBruijn.succ)
   | .mutableVar index =>
     .mutableVar (if index < deBruijn then index else index - 1)
   | .predefException name => .predefException name
   | .primitive p => .primitive p
   | .scalarOperation (.cast source destination arg) =>
     .scalarOperation
-      (.cast source destination (arg.substituteExpr deBruijn replacement))
+      (.cast source destination (arg.substituteExpr replacement deBruijn))
   | .scalarOperation (.unary width operation arg) =>
     .scalarOperation
-      (.unary width operation (arg.substituteExpr deBruijn replacement))
+      (.unary width operation (arg.substituteExpr replacement deBruijn))
   | .scalarOperation (.binary width operation lhs rhs) =>
     .scalarOperation
       (.binary width operation
-        (lhs.substituteExpr deBruijn replacement)
-        (rhs.substituteExpr deBruijn replacement))
+        (lhs.substituteExpr replacement deBruijn)
+        (rhs.substituteExpr replacement deBruijn))
   | .scalarOperation (.floatUnary width operation arg) =>
     .scalarOperation
-      (.floatUnary width operation (arg.substituteExpr deBruijn replacement))
+      (.floatUnary width operation (arg.substituteExpr replacement deBruijn))
   | .scalarOperation (.floatBinary width operation lhs rhs) =>
     .scalarOperation
       (.floatBinary width operation
-        (lhs.substituteExpr deBruijn replacement)
-        (rhs.substituteExpr deBruijn replacement))
+        (lhs.substituteExpr replacement deBruijn)
+        (rhs.substituteExpr replacement deBruijn))
   | .send kind method object args =>
     .send kind
-      (method.substituteExpr deBruijn replacement)
-      (object.substituteExpr deBruijn replacement)
-      (args.map (·.substituteExpr deBruijn replacement))
+      (method.substituteExpr replacement deBruijn)
+      (object.substituteExpr replacement deBruijn)
+      (args.map (·.substituteExpr replacement deBruijn))
   | .staticCatch body nParams handler =>
     .staticCatch
-      (body.substituteExpr deBruijn replacement)
+      (body.substituteExpr replacement deBruijn)
       nParams
-      (handler.substituteExpr (deBruijn + nParams) replacement)
+      (handler.substituteExpr replacement (deBruijn + nParams))
   | .staticRaise label args =>
-    .staticRaise label (args.map (·.substituteExpr deBruijn replacement))
+    .staticRaise label (args.map (·.substituteExpr replacement deBruijn))
   | .stringSwitch scrutinee cases default =>
     .stringSwitch
-      (scrutinee.substituteExpr deBruijn replacement)
+      (scrutinee.substituteExpr replacement deBruijn)
       (cases.attach.map fun ⟨{ bytes, body }, _⟩ =>
-        { bytes, body := body.substituteExpr deBruijn replacement })
+        { bytes, body := body.substituteExpr replacement deBruijn })
       (default.attach.map fun ⟨default, _⟩ =>
-        default.substituteExpr deBruijn replacement)
+        default.substituteExpr replacement deBruijn)
   | .switch scrutinee nImmediates nBlocks immediates blocks failAction =>
     .switch
-      (scrutinee.substituteExpr deBruijn replacement)
+      (scrutinee.substituteExpr replacement deBruijn)
       nImmediates
       nBlocks
       (immediates.attach.map fun ⟨{ immediate, body }, _⟩ =>
-        { immediate, body := body.substituteExpr deBruijn replacement })
+        { immediate, body := body.substituteExpr replacement deBruijn })
       (blocks.attach.map fun ⟨{ tag, body }, _⟩ =>
-        { tag, body := body.substituteExpr deBruijn replacement })
+        { tag, body := body.substituteExpr replacement deBruijn })
       (failAction.attach.map fun ⟨failAction, _⟩ =>
-        failAction.substituteExpr deBruijn replacement)
+        failAction.substituteExpr replacement deBruijn)
   | .tryWith body handler =>
     .tryWith
-      (body.substituteExpr deBruijn replacement)
-      (handler.substituteExpr deBruijn.succ replacement)
+      (body.substituteExpr replacement deBruijn)
+      (handler.substituteExpr replacement deBruijn.succ)
   | .val value => .val value
   | .var index =>
     if index < deBruijn then .var index else
@@ -669,8 +669,8 @@ def Expr.substituteExpr
     .var (index - 1)
   | .whileLoop condition body =>
     .whileLoop
-      (condition.substituteExpr deBruijn replacement)
-      (body.substituteExpr deBruijn replacement)
+      (condition.substituteExpr replacement deBruijn)
+      (body.substituteExpr replacement deBruijn)
 termination_by container
 decreasing_by
   all_goals first
