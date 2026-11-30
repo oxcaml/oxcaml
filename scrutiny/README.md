@@ -20,8 +20,9 @@ cannot look them up because it is also built on its own, from
 ## Code layout
 
 - Each experimental feature lives in its own directory, wherever it belongs
-  in the tree, named after the feature. New code goes there. The directory
-  is never moved: promotion changes the flag and the headers, not the path.
+  under the compiler's source directories (see "Build-time registry"), named
+  after the feature. New code goes there. The directory is never moved:
+  promotion changes the flag and the headers, not the path.
 - Changes to existing code are kept to the minimum needed to hook the
   feature in, and are reviewed to the normal standard. So is everything that
   runs with the flag off: module initialisers, registrations with other
@@ -106,11 +107,21 @@ CI enables the same preset with `OCAMLPARAM=_,test-optimizations=1`.
 
 ## Build-time registry
 
-A root dune rule depends on `(glob_files_rec SCRUTINY)` and runs
+A root dune rule depends on `(glob_files_rec <dir>/SCRUTINY)` for each of the
+compiler's source directories, such as `backend` and `middle_end`, and runs
 `tools/gen_experimental_features.ml` to generate
 `experimental_feature_registry.ml` and `.mli` in the build directory. Adding,
 changing or removing a registration regenerates the module. The generator
 uses only the OCaml standard library, not compiler libraries or Python.
+
+The rule holds the list of directories and does not search the whole
+workspace. If it did, dune would need the rules of every directory to build
+the compiler, and those of some directories do not load in every configuration:
+`external/merlin` under `--only-packages`, tests when `ARCH` is not the
+host's, and the JSIR libraries, whose rules are generated from the sources in
+the root directory. A feature that belongs elsewhere needs its directory added
+to the rule; the checker rejects a `SCRUTINY` file that the rule does not
+search.
 
 `Experimental_feature_registry`, in `oxcaml_common`, exposes:
 
@@ -328,6 +339,9 @@ It enforces:
   (`-experimental-<name>` or `-no-experimental-<name>`) collides with an
   existing driver option; no `SCRUTINY` lies under another registered
   directory.
+- Every `SCRUTINY` file lies under a directory that the registry rule
+  searches. The checker reads the `(glob_files_rec <dir>/SCRUTINY)`
+  dependencies from the root `dune` file, without running dune.
 - Each registered directory contains at least one tracked `.ml`/`.mli`/`.v`
   file. Its `level` is `ai-reviewed` or `human-reviewed` and equals the level
   computed from the headers of the files under it.
