@@ -44,6 +44,9 @@ type runtime_counter =
 | EV_C_STACK_FREED
 | EV_C_STACK_IDLED
 | EV_C_STACK_WOKEN
+| EV_C_LOCAL_ARENA_CREATED
+| EV_C_LOCAL_ARENA_FREED
+| EV_C_LOCAL_ARENA_TRIMMED
 
 type runtime_phase =
 | EV_EXPLICIT_GC_SET
@@ -157,6 +160,12 @@ let runtime_counter_name counter =
     "stack_idled"
   | EV_C_STACK_WOKEN ->
     "stack_woken"
+  | EV_C_LOCAL_ARENA_CREATED ->
+    "local_arena_created"
+  | EV_C_LOCAL_ARENA_FREED ->
+    "local_arena_freed"
+  | EV_C_LOCAL_ARENA_TRIMMED ->
+    "local_arena_trimmed"
 
 let runtime_phase_name phase =
   match phase with

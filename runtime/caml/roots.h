@@ -26,6 +26,7 @@
 
 typedef enum {
   SCANNING_ONLY_YOUNG_VALUES = 1, // action is a no-op outside the minor heap
+  SCANNING_TRIM_LOCAL_ARENAS = 2, // trim each scanned stack's local arenas
 } scanning_action_flags;
 
 typedef void (*scanning_action) (void*, value, volatile value *);
