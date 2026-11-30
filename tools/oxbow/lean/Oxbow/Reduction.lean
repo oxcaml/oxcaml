@@ -640,14 +640,15 @@ theorem Steps.afterPrimitive {Step} [S : StepRelation Step] {e}
   next => exact .rfl
 
 @[simp]
-def _root_.Oxbow.Model.Expr.reduce? : Expr → Option Expr
+def _root_.Oxbow.Model.Expr.reduceStep? (recurse : Expr → Option Expr)
+    : Expr → Option Expr
   | .apply func arg => do
-    match ← func.reduce?, ← arg.reduce? with
+    match ← recurse func, ← recurse arg with
     | .val
         (.indirection
           (.noMutableFields { tag := 247, contents := .closure body })),
       .val argVal =>
-      body.substitute argVal |>.reduce?
+      recurse (body.substitute argVal)
     | func, arg => pure (Expr.apply func arg).afterPrimitive
   | .field
       (.val
@@ -669,19 +670,19 @@ def _root_.Oxbow.Model.Expr.reduce? : Expr → Option Expr
         (.indirection
           (.noMutableFields { tag := 247, contents := .closure body })))
   | .letBinding bound body => do
-    match ← bound.reduce? with
-    | .val boundVal => body.substitute boundVal |>.reduce?
+    match ← recurse bound with
+    | .val boundVal => recurse (body.substitute boundVal)
     | bound => pure (.letBinding bound body)
-  | .letRec bindings body => body.unrollRecursiveBindings bindings |>.reduce?
+  | .letRec bindings body => recurse (body.unrollRecursiveBindings bindings)
   | .scalarOperation (.binary width operation lhs rhs) => do
-    let lhs ← lhs.reduce?
-    let rhs ← rhs.reduce?
+    let lhs ← recurse lhs
+    let rhs ← recurse rhs
     pure (Expr.scalarOperation (.binary width operation lhs rhs)).afterPrimitive
   | .switch scrutinee nImmediates nBlocks immediates blocks failAction => do
-    match ← scrutinee.reduce? with
+    match ← recurse scrutinee with
     | .val scrutinee =>
       match scrutinee.selectSwitchCase? immediates blocks failAction with
-      | .some next => next.reduce?
+      | .some next => recurse next
       | .none =>
         pure
           (.switch
@@ -690,7 +691,34 @@ def _root_.Oxbow.Model.Expr.reduce? : Expr → Option Expr
     | scrutinee =>
       pure (.switch scrutinee nImmediates nBlocks immediates blocks failAction)
   | other => pure other.afterPrimitive
+
+open Lean.Order in
+theorem _root_.Oxbow.Model.Expr.reduceStep?.monotoneInRecursion
+    : monotone Expr.reduceStep? := by
+  apply monotone_of_monotone_apply
+  intro e
+  unfold Expr.reduceStep?
+  split <;>
+    repeat
+      first
+      | monotonicity
+      | exact monotone_apply _ _ monotone_id
+      | apply monotone_of_monotone_apply; intro _; split
+
+open Lean.Order in
+@[partial_fixpoint_monotone]
+theorem _root_.Oxbow.Model.Expr.reduceStep?.monotone {α : Sort _} [PartialOrder α]
+    (f : α → Expr → Option Expr) (monotoneF : monotone f) (e : Expr)
+    : monotone (fun x => Expr.reduceStep? (f x) e) :=
+  monotone_apply e _ (monotone_compose monotoneF Expr.reduceStep?.monotoneInRecursion)
+
+def _root_.Oxbow.Model.Expr.reduce? (e : Expr) : Option Expr :=
+  e.reduceStep? (·.reduce?)
 partial_fixpoint
+
+def _root_.Oxbow.Model.Expr.reduceWithFuel? : Nat → Expr → Option Expr
+  | .zero, _ => .none
+  | .succ fuelRemaining, e => e.reduceStep? (·.reduceWithFuel? fuelRemaining)
 
 @[simp]
 def _root_.Oxbow.Model.Expr.reduceToValue? (expr : Expr) : Option Value :=
@@ -705,20 +733,11 @@ def _root_.Oxbow.Model.Expr.reduceToValue! (expr : Expr) : Value :=
   | .some e => panic! s!"got stuck at `{repr e}`"
   | .none => panic! "diverged"
 
-theorem _root_.Oxbow.Model.Expr.reduce?.refinesSteps {e e'}
-    (eReducedToE' : e.reduce? = .some e')
-    {Step : _} [S : StepRelation Step]
+theorem _root_.Oxbow.Model.Expr.reduceStep?.refinesSteps
+    {Step : _} [S : StepRelation Step] {recur : Expr → Option Expr}
+    (ih : ∀ {e e'}, recur e = .some e' → Steps Step e e')
+    {e e'} (eReducedToE' : e.reduceStep? recur = .some e')
     : Steps Step e e' := by
-  refine
-    Expr.reduce?.fixpoint_induct
-      (motive := fun f => ∀ {e e'},
-        (eReducedToE' : f e = .some e') →
-        Steps Step e e')
-      (Lean.Order.admissible_pi_apply _ (fun e =>
-        Lean.Order.admissible_pi _ (fun e' =>
-          Lean.Order.Option.admissible_eq_some _ e')))
-      (fun recur ih e e' eReducedToE' => ?_)
-      eReducedToE'
   simp at eReducedToE'; split at eReducedToE'
   next =>
     rename_i func arg
@@ -768,6 +787,30 @@ theorem _root_.Oxbow.Model.Expr.reduce?.refinesSteps {e e'}
       next => cases eReducedToE'; exact .rfl
     next => cases eReducedToE'; exact .rfl
   next => cases eReducedToE'; exact Steps.afterPrimitive
+
+theorem _root_.Oxbow.Model.Expr.reduce?.refinesSteps {e e'}
+    (eReducedToE' : e.reduce? = .some e')
+    {Step : _} [S : StepRelation Step]
+    : Steps Step e e' :=
+  Expr.reduce?.fixpoint_induct
+    (motive := fun f => ∀ {e e'},
+      (eReducedToE' : f e = .some e') →
+      Steps Step e e')
+    (Lean.Order.admissible_pi_apply _ (fun _ =>
+      Lean.Order.admissible_pi _ (fun e' =>
+        Lean.Order.Option.admissible_eq_some _ e')))
+    (fun _ ih _ _ eReducedToE' => Expr.reduceStep?.refinesSteps ih eReducedToE')
+    eReducedToE'
+
+theorem _root_.Oxbow.Model.Expr.reduceWithFuel?.refinesSteps {fuel e e'}
+    (eReducedToE' : e.reduceWithFuel? fuel = .some e')
+    {Step : _} [S : StepRelation Step]
+    : Steps Step e e' := by
+  induction fuel generalizing e e' with
+  | zero => cases eReducedToE'
+  | succ fuelRemaining ih =>
+    rw [Expr.reduceWithFuel?] at eReducedToE'
+    exact Expr.reduceStep?.refinesSteps ih eReducedToE'
 
 theorem _root_.Oxbow.Model.Expr.reduce?.stepsAsFarAsPossible {e e' : Expr}
     (eReducedToE' : e.reduce? = .some e') {evenFurther}
@@ -904,6 +947,12 @@ theorem _root_.Oxbow.Model.Expr.reduce?.refinesReduction {e v}
     {Step : _} [S : StepRelation Step]
     : Reduce Step e v :=
   Reduce.ofSteps (Expr.reduce?.refinesSteps eReducedToV)
+
+theorem _root_.Oxbow.Model.Expr.reduceWithFuel?.refinesReduction {fuel e v}
+    (eReducedToV : e.reduceWithFuel? fuel = .some (.val v))
+    {Step : _} [S : StepRelation Step]
+    : Reduce Step e v :=
+  Reduce.ofSteps (Expr.reduceWithFuel?.refinesSteps eReducedToV)
 
 theorem _root_.Oxbow.Model.Expr.reduceToValue?.refinesReduction {e v}
     (eReducedToV : e.reduceToValue? = .some v)
