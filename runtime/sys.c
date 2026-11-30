@@ -139,7 +139,8 @@ static void report_stats(void)
      [caml_domain_terminate] reports it instead, now that the ring survives
      until then, so emitting it here as well would count it twice. It goes
      unreported in the one case where neither runs: [cleanup_on_exit] set and
-     [caml_shutdown] returning early with other domains still active. */
+     other domains still active, when [caml_shutdown] stops the domains
+     instead of terminating this one. */
   if (!caml_params->cleanup_on_exit)
     caml_ev_minor_allocated((uintnat)domain_state->young_end
                             - (uintnat)domain_state->young_ptr);
@@ -163,11 +164,11 @@ CAMLexport void caml_do_exit(int retcode)
   /* Tear the ring down after [caml_shutdown], so that the events emitted
      while shutting down are recorded.
 
-     [caml_domain_terminate] tears the ring down itself, later than this.
-     But it only runs when [caml_shutdown] is called and does not return
-     early, which is not the common case: [cleanup_on_exit] is unset by
-     default. Note teardown is idempotent, so whichever happens second does
-     nothing. */
+     [caml_shutdown] tears the ring down itself: in [caml_domain_terminate]
+     when this is the only domain, and otherwise before it stops the other
+     domains, after which this domain could not do it. But [caml_shutdown]
+     only runs when [cleanup_on_exit] is set, which is not the default. Note
+     teardown is idempotent, so whichever happens second does nothing. */
   CAML_RUNTIME_EVENTS_DESTROY();
 #ifdef _WIN32
   caml_restore_win32_terminal();

@@ -2234,6 +2234,11 @@ static void slice_events_begin(collection_slice_mode mode,
   CAML_EV_BEGIN(EV_MAJOR_SLICE);
   CAML_EV_COUNTER(EV_C_MAJOR_SLICE_ALLOC_WORDS, counters->alloc_words);
   CAML_EV_COUNTER(EV_C_MAJOR_DIRECT_ALLOCATED_WORDS, counters->direct_words);
+  /* TODO: this counter omits the words suspended before a slice which logs
+     no events (one which finds no work, or an opportunistic one), because
+     [update_major_slice_work] resets the count on every slice. So the
+     logged values can sum to less than the total which [caml_gc_ramp_up]
+     returns. The other per-slice allocation counters here do the same. */
   CAML_EV_COUNTER(EV_C_MAJOR_SUSPENDED_ALLOCATED_WORDS,
                   counters->suspended_words);
   CAML_EV_COUNTER(EV_C_MAJOR_RESUMED_ALLOCATED_WORDS,
