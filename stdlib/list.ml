@@ -93,6 +93,8 @@ let[@tail_mod_cons] rec map f = function
       let r2 = f a2 in
       r1::r2::map f l
 
+law_? length_map (xs : 'a list) (f : 'a -> 'b) : length (map f xs) = length xs
+
 let[@tail_mod_cons] rec mapi i f = function
     [] -> []
   | [a1] ->

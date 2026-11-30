@@ -13,6 +13,16 @@ abbrev refinedInterface : ModuleType SemanticTypeConstructor :=
   .signature
     (absent := [
       .typeDecl (.mk 1 (.manifest (.constr (.predef .list) [.var 0]))),
+      /- length_map -/
+      .law
+        { params := [.constr (.predef .list) [.var 1], .arrow (.var 1) (.var 0)],
+          assumptions := [],
+          conclusion :=
+            .apply
+              (.apply
+                (.function (.function (.apply (.apply (.primitive (.cCall "caml_equal")) (.var 1)) (.var 0))))
+                (.apply (.var 71) (.apply (.apply (.var 51) (.var 0)) (.var 1))))
+              (.apply (.var 71) (.var 1)) },
     ])
     (present := [
       /- length -/

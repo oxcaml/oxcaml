@@ -127,57 +127,46 @@ namespace PER
     transitive xy yz a pre :=
       parameterized a |>.transitive (xy a pre) (yz a pre)
 
-  /--
-  Wherever the first function is defined (even if nondeterministic),
-  the second function can produce the same result.
-  -/
-  @[simp, pp_nodot]
-  def atLeastAsDefinedAs {α : Type a} {β : Type b}
-      (domain : PER α) (codomain : PER β)
-      (reference maybeMoreDefined : α → β → Prop)
-      : Prop :=
-    ∀ lhs rhs : α, domain.eq lhs rhs →
-    ∀ lhs', reference lhs lhs' →
-    ∃ rhs', maybeMoreDefined rhs rhs' ∧ codomain.eq lhs' rhs'
-
-  inductive Extensionality {α : Type a} {β : Type b}
-      (domain : PER α)
-      (codomain : PER β)
-      : (α → β → Prop) → (α → β → Prop) → Prop where
-    | extensionality {f g : α → β → Prop}
-        (fAtLeastAsDefinedAsG : atLeastAsDefinedAs domain codomain f g)
-        (gAtLeastAsDefinedAsF : atLeastAsDefinedAs domain codomain g f)
-        : Extensionality domain codomain f g
+  inductive Extensionality {Step} (domain codomain : PER Value)
+      : Expr → Expr → Prop where
+    | extensionality {body₁ body₂ : Expr}
+        (totalAndAlwaysRelated
+          : ∀ a₁ a₂,
+            domain.eq a₁ a₂ →
+            ∃ b₁ b₂,
+              Reduce Step (body₁.substitute a₁) b₁ ∧
+              Reduce Step (body₂.substitute a₂) b₂ ∧
+              codomain.eq b₁ b₂)
+        : Extensionality domain codomain body₁ body₂
 
   @[pp_nodot]
-  def extensionality {α : Type a} {β : Type b}
-      (domain : PER α)
-      (codomain : PER β)
-      : PER (α → β → Prop) where
-    eq := Extensionality domain codomain
-    symmetric
-      | .extensionality hf hg => .extensionality hg hf
-    transitive {a b c}
-      | .extensionality ab ba, .extensionality bc cb => by
-        simp at *; constructor <;> intro lhs rhs e lhs' al
-        · obtain ⟨tmp', bTmp, eTmp⟩ := ab lhs rhs e lhs' al
-          obtain ⟨rhs', br, e'⟩ :=
-            bc rhs rhs (domain.transitive (domain.symmetric e) e) tmp' bTmp
-          exact ⟨rhs', ⟨br, codomain.transitive eTmp e'⟩⟩
-        · obtain ⟨tmp', bTmp, eTmp⟩ := cb lhs rhs e lhs' al
-          obtain ⟨rhs', br, e'⟩ :=
-            ba rhs rhs (domain.transitive (domain.symmetric e) e) tmp' bTmp
-          exact ⟨rhs', ⟨br, codomain.transitive eTmp e'⟩⟩
+  def extensionality {Step : Expr → Expr → Prop} [S : StepRelation Step]
+      (domain codomain : PER Value)
+      : PER Expr where
+    eq := @Extensionality Step domain codomain
+    symmetric {body}
+      | .extensionality totalAndAlwaysRelated => by
+        constructor
+        intro a₁ a₂ domainEq
+        obtain ⟨b₂, b₁, r₂, r₁, related⟩ :=
+          totalAndAlwaysRelated a₂ a₁ (domain.symmetric domainEq)
+        exact ⟨b₁, b₂, r₁, r₂, codomain.symmetric related⟩
+    transitive {body₁ body₂ body₃}
+      | .extensionality h₁₂, .extensionality h₂₃ => by
+        constructor
+        intro a₁ a₃ domainEq
+        obtain ⟨b₁, b₂, r₁, r₂, related₁₂⟩ := h₁₂ a₁ a₃ domainEq
+        obtain ⟨b₂', b₃, r₂', r₃, related₂₃⟩ :=
+          h₂₃ a₃ a₃ (domain.transitive (domain.symmetric domainEq) domainEq)
+        cases S.deterministic r₂ r₂'
+        exact ⟨b₁, b₃, r₁, r₃, codomain.transitive related₁₂ related₂₃⟩
 
   inductive Closure {Step} [S : StepRelation Step]
       (domain : PER Value)
       (codomain : PER Value)
       : Value → Value → Prop where
     | closure {f g : Expr}
-        (extensional :
-          (extensionality domain codomain).eq
-            (fun input output => Reduce Step (f.substitute input) output)
-            (fun input output => Reduce Step (g.substitute input) output))
+        (extensional : @extensionality Step S domain codomain |>.eq f g)
         : Closure domain codomain
             (.indirection
               (.noMutableFields { tag := 247, contents := .closure f }))
