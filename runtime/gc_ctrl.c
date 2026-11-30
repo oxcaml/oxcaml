@@ -52,9 +52,7 @@ extern uintnat caml_gc_overhead_adjustment; /* see major_gc.c */
 extern uintnat caml_nohugepage_stacks;    /* see fiber.c */
 extern uintnat caml_enable_segv_handler;  /* see signals.c / signals_nat.c */
 uintnat caml_measure_frametables = 0; /* see frame_descriptors.c */
-/* Test-only override for the size of systhreads' Multicore domain table
-   (see otherlibs/systhreads/multicore.ml). */
-uintnat caml_override_max_domains = 0;
+extern uintnat caml_override_max_domains; /* see domain.c */
 
 /* runtime config parameters set with caml_gc_set */
 extern atomic_uintnat caml_major_heap_increment; /* percent or words; see shared_heap.c */

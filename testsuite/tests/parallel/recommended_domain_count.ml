@@ -4,6 +4,8 @@
  { native; }
 *)
 
+[@@@alert "-use_multicore"]
+
 external get_max_domains : unit -> int = "caml_get_max_domains"
 
 let _ =

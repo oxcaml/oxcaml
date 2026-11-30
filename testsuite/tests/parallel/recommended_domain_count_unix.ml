@@ -8,6 +8,8 @@
  }
 *)
 
+[@@@alert "-use_multicore"]
+
 let try_ext cmd =
   let ic, oc, iec = Unix.open_process_full cmd (Unix.environment ()) in
   let n = try Some (input_line ic |> int_of_string) with _ -> None in
