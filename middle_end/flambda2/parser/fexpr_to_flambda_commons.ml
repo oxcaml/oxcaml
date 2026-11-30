@@ -177,7 +177,7 @@ let get_symbol (_env : env) { Fexpr.txt = qualname; loc = _ } =
   match qualname with
   | Fexpr.Unqualified name ->
     let cunit = Current_unit.get_cu_exn () in
-    Symbol.unsafe_create cunit (Linkage_name.of_string name)
+    Symbol.create cunit (Linkage_name.of_string name)
   | Fexpr.Qualified (cu, name) -> (
     let cunit =
       match cu with
