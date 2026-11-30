@@ -469,8 +469,10 @@ type primitive =
   | Popaque of layout
   (* Statically-defined probes *)
   | Pprobe_is_enabled of { name: string; enabled_at_init: bool option }
-  | Pprobe_point of { name: string; index: int }
-  | Pprobe_point_counts of { name: string }
+  | Pprobe_point of
+      { name: string; compilation_unit: Compilation_unit.t; index: int }
+  | Pprobe_point_counts of
+      { name: string; compilation_unit: Compilation_unit.t }
   (* Primitives for [Obj] *)
   | Pobj_dup
   | Pobj_magic of layout

@@ -3385,14 +3385,10 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
     ]
   | Pprobe_is_enabled { name; enabled_at_init }, [] ->
     [tag_int (Nullary (Probe_is_enabled { name; enabled_at_init }))]
-  | Pprobe_point { name; index }, [] ->
-    [ Nullary
-        (Probe_point
-           { name; compilation_unit = Current_unit.get_cu_exn (); index }) ]
-  | Pprobe_point_counts { name }, [] ->
-    [ Nullary
-        (Probe_point_counts
-           { name; compilation_unit = Current_unit.get_cu_exn () }) ]
+  | Pprobe_point { name; compilation_unit; index }, [] ->
+    [Nullary (Probe_point { name; compilation_unit; index })]
+  | Pprobe_point_counts { name; compilation_unit }, [] ->
+    [Nullary (Probe_point_counts { name; compilation_unit })]
   | Pobj_dup, [[v]] ->
     [Unary (Obj_dup { alloc_region = current_alloc_region }, v)]
   | Pget_header m, [[obj]] ->

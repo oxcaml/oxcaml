@@ -5140,6 +5140,7 @@ let type_interface target modulename env ast =
     let uid = Shape.Uid.of_compilation_unit_id modulename in
     cms_register_toplevel_signature_attributes ~uid ~sourcefile ast
   end;
+  Env.reset_probes ();
   let sg =
     if !Clflags.typing_recovery then
       let caught = ref [] in

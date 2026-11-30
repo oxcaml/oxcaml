@@ -1134,7 +1134,9 @@ let scan_used_globals lam =
   scan lam; !globals
 
 let probe_point_counts () =
-  Misc.Stdlib.String.Map.bindings (Env.probe_point_counts_lengths ())
+  if Clflags.target_is_native () && !Clflags.probes then
+    Misc.Stdlib.String.Map.bindings (Env.probe_point_counts_lengths ())
+  else []
 
 let required_globals ~flambda body =
   let globals = scan_used_globals body in
@@ -1622,7 +1624,6 @@ let transl_instance_impl
     code;
     main_module_block_format;
     required_globals;
-    (* The template's probe point counts belong to the template. *)
     probe_point_counts = [];
   }
 
@@ -1971,7 +1972,7 @@ let transl_functorization compilation_unit
   { compilation_unit;
     main_module_block_format;
     required_globals;
-    probe_point_counts = probe_point_counts ();
+    probe_point_counts = [];
     code
   }
 

@@ -571,6 +571,11 @@ let transl_probe ~scopes ~env ~loc ~handler_loc ~name ~enabled_at_init lam =
   in
   Llet(Strict, Lambda.layout_function, funcid, funcid_duid, handler, lam)
 
+let probe_point_compilation_unit () =
+  match Env.get_current_unit () with
+  | Some unit_info -> Unit_info.modname unit_info
+  | None -> Misc.fatal_error "Translcore: no current compilation unit"
+
 let rec transl_exp ~scopes layout e =
   transl_exp1 ~scopes ~in_new_scope:false layout e
 
@@ -1595,41 +1600,43 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
   | Texp_probe_point {name; index; condition} ->
     if Clflags.target_is_native () && !Clflags.probes then begin
       let loc = of_location ~scopes e.exp_loc in
-      let increment () =
+      let compilation_unit = probe_point_compilation_unit () in
+      let increment =
         Lprim (Patomic_add_field,
-               [Lprim (Pprobe_point_counts {name}, [], loc);
+               [Lprim (Pprobe_point_counts {name; compilation_unit}, [], loc);
                 Lconst (Const_base (Const_int index));
                 Lconst (Const_base (Const_int 1))],
                loc)
       in
       match condition with
+      | None when !Clflags.emit_optimized_probes ->
+          Lprim (Pprobe_point {name; compilation_unit; index}, [], loc)
       | None ->
-        if !Clflags.emit_optimized_probes then
-          Lprim (Pprobe_point {name; index}, [], loc)
-        else
           Lifthenelse
             (Lprim (Pprobe_is_enabled { name; enabled_at_init = Some false },
                     [], loc),
-             increment (), lambda_unit, layout_unit)
+             increment, lambda_unit, layout_unit)
       | Some condition ->
-        let condition = transl_exp ~scopes layout_int condition in
-        let handler =
-          Lifthenelse (condition, increment (), lambda_unit, layout_unit)
-        in
-        transl_probe ~scopes ~env:e.exp_env ~loc:e.exp_loc
-          ~handler_loc:e.exp_loc ~name ~enabled_at_init:false handler
+          let condition = transl_exp ~scopes layout_int condition in
+          let handler =
+            Lifthenelse (condition, increment, lambda_unit, layout_unit)
+          in
+          transl_probe ~scopes ~env:e.exp_env ~loc:e.exp_loc
+            ~handler_loc:e.exp_loc ~name ~enabled_at_init:false handler
     end else
       lambda_unit
   | Texp_probe_point_counts {name} ->
     let loc = of_location ~scopes e.exp_loc in
     if Clflags.target_is_native () && !Clflags.probes then
-      Lprim (Pprobe_point_counts {name}, [], loc)
+      let compilation_unit = probe_point_compilation_unit () in
+      Lprim (Pprobe_point_counts {name; compilation_unit}, [], loc)
     else
       let length =
         Option.value ~default:0 (Env.probe_point_counts_length name)
       in
-      Lprim (Pmakearray (Pintarray, Mutable, alloc_heap),
-             List.init length (fun _ -> Lconst (Const_base (Const_int 0))),
+      Lprim (Pmakearray_dynamic (Pintarray, alloc_heap, With_initializer),
+             [Lconst (Const_base (Const_int length));
+              Lconst (Const_base (Const_int 0))],
              loc)
   | Texp_exclave e ->
     let l = transl_exp ~scopes layout e in

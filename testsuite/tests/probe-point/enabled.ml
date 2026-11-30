@@ -56,6 +56,14 @@ let[@inline never] conditional x =
 
 let[@inline never] disabled () = [%probe_point "b" 1]
 
+external box_int64 : int64_u -> int64 = "%box_int64"
+external box_float : float# -> float = "%box_float"
+
+(* Conditions may refer to unboxed values. *)
+let[@inline never] unboxed (x : int64_u) (y : float#) =
+  [%probe_point "c" 0 (Int64.compare (box_int64 x) 0L > 0)];
+  [%probe_point "c" 1 (Float.compare (box_float y) 0. > 0)]
+
 let run () =
   for i = 0 to 4 do
     ignore (Sys.opaque_identity (leaf (i - 2)))
@@ -65,13 +73,16 @@ let run () =
     conditional i
   done;
   disabled ();
+  unboxed #1L #1.0;
   print "a" [%probe_point_counts "a"];
   print "b" [%probe_point_counts "b"];
+  print "c" [%probe_point_counts "c"];
   Printf.printf "evaluated: %d\n" !evaluated
 
 let () =
   run ();
   enable_probe "a";
+  enable_probe "c";
   run ();
   run ();
   let counts () : int array = Obj.magic_uncontended [%probe_point_counts "a"] in
