@@ -25,6 +25,7 @@ type _ t =
   | Rec_type_parameters : unit t
   | Laws : unit t
   | Type_directed_scalar_literal_disambiguation : unit t
+  | Loop_control : unit t
 
 (* When you update this, update [pair_of_string] below too. *)
 let to_string : type a. a t -> string = function
@@ -49,3 +50,4 @@ let to_string : type a. a t -> string = function
   | Laws -> "laws"
   | Type_directed_scalar_literal_disambiguation ->
     "type_directed_scalar_literal_disambiguation"
+  | Loop_control -> "loop_control"

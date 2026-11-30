@@ -14,7 +14,7 @@ let count_language_extensions typing_input =
     | Polymorphic_parameters | Layouts | SIMD | Small_numbers | Instances
     | Overwriting | Let_mutable | Layout_poly | Runtime_metaprogramming
     | Rec_type_parameters | Laws | Type_directed_scalar_literal_disambiguation
-      ->
+    | Loop_control ->
       let error_msg =
         Format.sprintf "No counters supported for language extension : %s."
           (Language_extension_kernel.to_string lang_ext)
