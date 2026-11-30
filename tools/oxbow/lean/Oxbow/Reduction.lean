@@ -48,12 +48,45 @@ def _root_.Oxbow.Model.Primitive.makeBlock.saturatedAfter (stack : List Value)
 def _root_.Oxbow.Model.Primitive.makeBlock.saturated : Expr → Option Block :=
   Primitive.makeBlock.saturatedAfter []
 
+def _root_.Oxbow.Model.IntegralBinaryScalarOperation.reduce?
+    (operation : IntegralBinaryScalarOperation)
+    (lhs rhs : BitVec 63)
+    : Option (BitVec 63) :=
+  match operation with
+  | .add => .some (lhs + rhs)
+  | .modulo true .signed => if rhs = 0 then .none else .some (lhs.srem rhs)
+  | _ => .none
+
+def _root_.Oxbow.Model.BinaryScalarOperation.reduce?
+    (operation : BinaryScalarOperation)
+    (width : IntegralWidth)
+    (lhs rhs : Value)
+    : Option Value :=
+  match operation, width, lhs, rhs with
+  | .integral operation, .int,
+    .immediate { bitsAboveLsb := lhs }, .immediate { bitsAboveLsb := rhs } =>
+    (operation.reduce? lhs rhs).map fun result =>
+      .immediate { bitsAboveLsb := result }
+  | _, _, _, _ => .none
+
+def _root_.Oxbow.Model.Value.selectSwitchCase?
+    (immediates : List ImmediateSwitchCase)
+    (blocks : List BlockSwitchCase)
+    (failAction : Option Expr)
+    : Value → Option Expr
+  | .immediate { bitsAboveLsb } =>
+    (immediates.find? (·.immediate.bitsAboveLsb = bitsAboveLsb)).map (·.body)
+    <|> failAction
+  | .indirection (.noMutableFields block) =>
+    (blocks.find? (·.tag = block.tag)).map (·.body) <|> failAction
+  | _ => .none
+
 /-- An incomplete axiomatic semantics without an elimination rule. -/
 class StepRelation (Step : Expr → Expr → Prop) where
   /--
   We can't require that steps are deterministic, because they really aren't:
-  for example, function arguments can be evaluated in any order, and the
-  function itself may be evaluated before, after, or during its arguments'
+  for example, function arguments can be reduced in any order, and the
+  function itself may be reduced before, after, or during its arguments'
   evaluation. However, we can say that the overall result is deterministic, so
   we can rule out e.g. "`42` steps to `false`" in proofs without requiring a
   full elimination rule. To do so, it suffices to establish a "diamond" lemma:
@@ -125,29 +158,36 @@ class StepRelation (Step : Expr → Expr → Prop) where
             (.val (.immediate { bitsAboveLsb := lhs })))
           (.val (.immediate { bitsAboveLsb := rhs })))
         (.val (.immediate { bitsAboveLsb := if lhs = rhs then 1 else 0 }))
-  modulo {lhs rhs : BitVec 63}
-    (nonzero : rhs ≠ 0)
+  binaryLhs {lhs lhs'}
+    (step : Step lhs lhs') {width operation rhs}
     : Step
-        (.scalarOperation
-          (.binary .int (.integral (.modulo true .signed))
-            (.val (.immediate { bitsAboveLsb := lhs }))
-            (.val (.immediate { bitsAboveLsb := rhs }))))
-        (.val (.immediate { bitsAboveLsb := lhs.srem rhs }))
+        (.scalarOperation (.binary width operation lhs rhs))
+        (.scalarOperation (.binary width operation lhs' rhs))
+  binaryRhs {rhs rhs'}
+    (step : Step rhs rhs') {width operation lhs}
+    : Step
+        (.scalarOperation (.binary width operation lhs rhs))
+        (.scalarOperation (.binary width operation lhs rhs'))
+  binaryValues {width operation lhs rhs result}
+    (reduced : operation.reduce? width lhs rhs = .some result)
+    : Step
+        (.scalarOperation (.binary width operation (.val lhs) (.val rhs)))
+        (.val result)
   switchScrutinee {scrutinee scrutinee'}
     (step : Step scrutinee scrutinee')
     {nImmediates nBlocks immediates blocks failAction}
     : Step
         (.switch scrutinee nImmediates nBlocks immediates blocks failAction)
         (.switch scrutinee' nImmediates nBlocks immediates blocks failAction)
-  switchImmediate {scrutinee : BitVec 63} {immediates case}
-    (found :
-      immediates.find? (·.immediate.bitsAboveLsb = scrutinee) = .some case)
-    {nImmediates nBlocks blocks failAction}
+  switchValue {scrutinee immediates blocks failAction next}
+    (selected :
+      scrutinee.selectSwitchCase? immediates blocks failAction = .some next)
+    {nImmediates nBlocks}
     : Step
         (.switch
-          (.val (.immediate { bitsAboveLsb := scrutinee }))
+          (.val scrutinee)
           nImmediates nBlocks immediates blocks failAction)
-        case.body
+        next
 
 theorem StepRelation.strip {Step} [S : StepRelation Step] {e v}
     (eReducedToV : Reduce Step e v) {e'}
@@ -206,6 +246,24 @@ theorem Steps.switchScrutinee {Step} [S : StepRelation Step]
   induction scrutineeStepsToScrutinee' with
   | rfl => exact .rfl
   | @trans a b c ab bc ih => exact .trans (S.switchScrutinee ab) ih
+
+theorem Steps.binaryLhs {Step} [S : StepRelation Step] {lhs lhs'}
+    (lhsStepsToLhs' : Steps Step lhs lhs') {width operation rhs}
+    : Steps Step
+        (.scalarOperation (.binary width operation lhs rhs))
+        (.scalarOperation (.binary width operation lhs' rhs)) := by
+  induction lhsStepsToLhs' with
+  | rfl => exact .rfl
+  | @trans a b c ab bc ih => exact .trans (S.binaryLhs ab) ih
+
+theorem Steps.binaryRhs {Step} [S : StepRelation Step] {rhs rhs'}
+    (rhsStepsToRhs' : Steps Step rhs rhs') {width operation lhs}
+    : Steps Step
+        (.scalarOperation (.binary width operation lhs rhs))
+        (.scalarOperation (.binary width operation lhs rhs')) := by
+  induction rhsStepsToRhs' with
+  | rfl => exact .rfl
+  | @trans a b c ab bc ih => exact .trans (S.binaryRhs ab) ih
 
 /--
 A copy of `StepRelation` without assuming determinism, with an elimination rule.
@@ -270,29 +328,36 @@ inductive MinimalStepRelation : Expr → Expr → Prop where
               (.val (.immediate { bitsAboveLsb := lhs })))
             (.val (.immediate { bitsAboveLsb := rhs })))
           (.val (.immediate { bitsAboveLsb := if lhs = rhs then 1 else 0 }))
-  | modulo {lhs rhs : BitVec 63}
-      (nonzero : rhs ≠ 0)
+  | binaryLhs {lhs lhs'}
+      (step : MinimalStepRelation lhs lhs') {width operation rhs}
       : MinimalStepRelation
-          (.scalarOperation
-            (.binary .int (.integral (.modulo true .signed))
-              (.val (.immediate { bitsAboveLsb := lhs }))
-              (.val (.immediate { bitsAboveLsb := rhs }))))
-          (.val (.immediate { bitsAboveLsb := lhs.srem rhs }))
+          (.scalarOperation (.binary width operation lhs rhs))
+          (.scalarOperation (.binary width operation lhs' rhs))
+  | binaryRhs {rhs rhs'}
+      (step : MinimalStepRelation rhs rhs') {width operation lhs}
+      : MinimalStepRelation
+          (.scalarOperation (.binary width operation lhs rhs))
+          (.scalarOperation (.binary width operation lhs rhs'))
+  | binaryValues {width operation lhs rhs result}
+      (reduced : operation.reduce? width lhs rhs = .some result)
+      : MinimalStepRelation
+          (.scalarOperation (.binary width operation (.val lhs) (.val rhs)))
+          (.val result)
   | switchScrutinee {scrutinee scrutinee'}
       (step : MinimalStepRelation scrutinee scrutinee')
       {nImmediates nBlocks immediates blocks failAction}
       : MinimalStepRelation
           (.switch scrutinee nImmediates nBlocks immediates blocks failAction)
           (.switch scrutinee' nImmediates nBlocks immediates blocks failAction)
-  | switchImmediate {scrutinee : BitVec 63} {immediates case}
-      (found :
-        immediates.find? (·.immediate.bitsAboveLsb = scrutinee) = .some case)
-      {nImmediates nBlocks blocks failAction}
+  | switchValue {scrutinee immediates blocks failAction next}
+      (selected :
+        scrutinee.selectSwitchCase? immediates blocks failAction = .some next)
+      {nImmediates nBlocks}
       : MinimalStepRelation
           (.switch
-            (.val (.immediate { bitsAboveLsb := scrutinee }))
+            (.val scrutinee)
             nImmediates nBlocks immediates blocks failAction)
-          case.body
+          next
 
 @[grind ., simp]
 theorem MinimalStepRelation.valuesCan'tStep {v e}
@@ -455,9 +520,34 @@ theorem MinimalStepRelation.diamond {e e₁}
       | makeBlock saturated => simp at saturated
     | camlEqualImmediates => exact .inl rfl
     | makeBlock saturated => simp at saturated
-  | modulo =>
+  | binaryLhs step₁ ih =>
     cases step₂ with
-    | modulo => exact .inl rfl
+    | binaryLhs step₂ =>
+      match ih step₂ with
+      | .inl same => exact .inl (by rw [same])
+      | .inr ⟨_, joined₁, joined₂⟩ =>
+        exact .inr ⟨_, .binaryLhs joined₁, .binaryLhs joined₂⟩
+    | binaryRhs step₂ =>
+      exact .inr ⟨_, .binaryRhs step₂, .binaryLhs step₁⟩
+    | binaryValues => contradiction
+    | makeBlock saturated => simp at saturated
+  | binaryRhs step₁ ih =>
+    cases step₂ with
+    | binaryLhs step₂ =>
+      exact .inr ⟨_, .binaryLhs step₂, .binaryRhs step₁⟩
+    | binaryRhs step₂ =>
+      match ih step₂ with
+      | .inl same => exact .inl (by rw [same])
+      | .inr ⟨_, joined₁, joined₂⟩ =>
+        exact .inr ⟨_, .binaryRhs joined₁, .binaryRhs joined₂⟩
+    | binaryValues => contradiction
+    | makeBlock saturated => simp at saturated
+  | binaryValues reduced =>
+    cases step₂ with
+    | binaryLhs step₂ => contradiction
+    | binaryRhs step₂ => contradiction
+    | binaryValues reduced' =>
+      rw [reduced] at reduced'; cases reduced'; exact .inl rfl
     | makeBlock saturated => simp at saturated
   | switchScrutinee step₁ ih =>
     cases step₂ with
@@ -466,13 +556,13 @@ theorem MinimalStepRelation.diamond {e e₁}
       | .inl same => exact .inl (by rw [same])
       | .inr ⟨_, joined₁, joined₂⟩ =>
         exact .inr ⟨_, .switchScrutinee joined₁, .switchScrutinee joined₂⟩
-    | switchImmediate => contradiction
+    | switchValue => contradiction
     | makeBlock saturated => simp at saturated
-  | switchImmediate found =>
+  | switchValue selected =>
     cases step₂ with
     | switchScrutinee step₂ => contradiction
-    | switchImmediate found' =>
-      rw [found] at found'; cases found'; exact .inl rfl
+    | switchValue selected' =>
+      rw [selected] at selected'; cases selected'; exact .inl rfl
     | makeBlock saturated => simp at saturated
 
 instance MinimalStepRelation.isStepRelation
@@ -490,9 +580,11 @@ instance MinimalStepRelation.isStepRelation
   makeBlock := .makeBlock
   physicalEqualityImmediates := .physicalEqualityImmediates
   camlEqualImmediates := .camlEqualImmediates
-  modulo := .modulo
+  binaryLhs := .binaryLhs
+  binaryRhs := .binaryRhs
+  binaryValues := .binaryValues
   switchScrutinee := .switchScrutinee
-  switchImmediate := .switchImmediate
+  switchValue := .switchValue
 
 def _root_.Oxbow.Model.Expr.primitiveResult? : Expr → Option Value
   | .apply
@@ -507,6 +599,8 @@ def _root_.Oxbow.Model.Expr.primitiveResult? : Expr → Option Value
         (.val (.immediate { bitsAboveLsb := lhs })))
       (.val (.immediate { bitsAboveLsb := rhs })) =>
     .some (.immediate { bitsAboveLsb := if lhs = rhs then 1 else 0 })
+  | .scalarOperation (.binary width operation (.val lhs) (.val rhs)) =>
+    operation.reduce? width lhs rhs
   | expr =>
     Primitive.makeBlock.saturated expr
     |>.map (.indirection <| .noMutableFields ·)
@@ -519,6 +613,7 @@ theorem _root_.Oxbow.Model.Expr.primitiveResult?.steps {e v}
   split at eIsPrimitive
   · cases eIsPrimitive; exact S.physicalEqualityImmediates
   · cases eIsPrimitive; exact S.camlEqualImmediates
+  · exact S.binaryValues eIsPrimitive
   · obtain ⟨block, saturated, rfl⟩ := Option.map_eq_some_iff.mp eIsPrimitive
     exact S.makeBlock saturated
 
@@ -529,6 +624,7 @@ theorem _root_.Oxbow.Model.Expr.primitiveResult?.notSaturated {e}
   split at eIsNotPrimitive
   · cases eIsNotPrimitive
   · cases eIsNotPrimitive
+  · simp
   · simpa using eIsNotPrimitive
 
 def _root_.Oxbow.Model.Expr.afterPrimitive (e : Expr) : Expr :=
@@ -577,26 +673,19 @@ def _root_.Oxbow.Model.Expr.reduce? : Expr → Option Expr
     | .val boundVal => body.substitute boundVal |>.reduce?
     | bound => pure (.letBinding bound body)
   | .letRec bindings body => body.unrollRecursiveBindings bindings |>.reduce?
-  | .scalarOperation
-      (.binary .int (.integral (.modulo true .signed))
-        (.val (.immediate { bitsAboveLsb := lhs }))
-        (.val (.immediate { bitsAboveLsb := rhs }))) =>
-    if rhs = 0 then
-      pure
-        (.scalarOperation
-          (.binary .int (.integral (.modulo true .signed))
-            (.val (.immediate { bitsAboveLsb := lhs }))
-            (.val (.immediate { bitsAboveLsb := rhs }))))
-    else pure (.val (.immediate { bitsAboveLsb := lhs.srem rhs }))
+  | .scalarOperation (.binary width operation lhs rhs) => do
+    let lhs ← lhs.reduce?
+    let rhs ← rhs.reduce?
+    pure (Expr.scalarOperation (.binary width operation lhs rhs)).afterPrimitive
   | .switch scrutinee nImmediates nBlocks immediates blocks failAction => do
     match ← scrutinee.reduce? with
-    | .val (.immediate { bitsAboveLsb := scrutinee }) =>
-      match immediates.find? (·.immediate.bitsAboveLsb = scrutinee) with
-      | .some case => case.body.reduce?
+    | .val scrutinee =>
+      match scrutinee.selectSwitchCase? immediates blocks failAction with
+      | .some next => next.reduce?
       | .none =>
         pure
           (.switch
-            (.val (.immediate { bitsAboveLsb := scrutinee }))
+            (.val scrutinee)
             nImmediates nBlocks immediates blocks failAction)
     | scrutinee =>
       pure (.switch scrutinee nImmediates nBlocks immediates blocks failAction)
@@ -659,12 +748,13 @@ theorem _root_.Oxbow.Model.Expr.reduce?.refinesSteps {e e'}
     apply Steps.trans S.letRec
     simpa using ih eReducedToE'
   next =>
-    split at eReducedToE'
-    next => cases eReducedToE'; exact .rfl
-    next =>
-      rename_i nonzero
-      cases eReducedToE'
-      exact .trans (S.modulo nonzero) .rfl
+    rename_i width operation lhs rhs
+    cases hl : recur lhs with simp [hl] at eReducedToE' | some lhs' =>
+    cases hr : recur rhs with simp [hr] at eReducedToE' | some rhs' =>
+    apply Steps.concat (Steps.binaryLhs (ih hl))
+    apply Steps.concat (Steps.binaryRhs (ih hr))
+    cases eReducedToE'
+    exact Steps.afterPrimitive
   next =>
     rename_i scrutinee nImmediates nBlocks immediates blocks failAction
     cases hs : recur scrutinee with simp [hs] at eReducedToE' | some scrutinee' =>
@@ -673,8 +763,8 @@ theorem _root_.Oxbow.Model.Expr.reduce?.refinesSteps {e e'}
     next =>
       split at eReducedToE'
       next =>
-        rename_i found
-        exact .trans (S.switchImmediate found) (ih eReducedToE')
+        rename_i selected
+        exact .trans (S.switchValue selected) (ih eReducedToE')
       next => cases eReducedToE'; exact .rfl
     next => cases eReducedToE'; exact .rfl
   next => cases eReducedToE'; exact Steps.afterPrimitive
@@ -745,14 +835,21 @@ theorem _root_.Oxbow.Model.Expr.reduce?.stepsAsFarAsPossible {e e' : Expr}
       | makeBlock saturated => simp at saturated
   next => exact ih eReducedToE' step
   next =>
-    split at eReducedToE'
+    rename_i width operation lhs rhs
+    cases hl : recur lhs with simp [hl] at eReducedToE' | some lhs' =>
+    cases hr : recur rhs with simp [hr] at eReducedToE' | some rhs' =>
+    cases eReducedToE'
+    unfold Expr.afterPrimitive at step
+    split at step
+    next => exact MinimalStepRelation.valuesCan'tStep step
     next =>
-      rename_i zero
-      cases eReducedToE'
+      rename_i notPrimitive
       cases step with
-      | modulo nonzero => exact nonzero zero
+      | binaryLhs step => exact ih hl step
+      | binaryRhs step => exact ih hr step
+      | binaryValues reduced =>
+        simp [Expr.primitiveResult?, reduced] at notPrimitive
       | makeBlock saturated => simp at saturated
-    next => cases eReducedToE'; exact MinimalStepRelation.valuesCan'tStep step
   next =>
     rename_i scrutinee nImmediates nBlocks immediates blocks failAction
     cases hs : recur scrutinee with simp [hs] at eReducedToE' | some scrutinee' =>
@@ -761,21 +858,21 @@ theorem _root_.Oxbow.Model.Expr.reduce?.stepsAsFarAsPossible {e e' : Expr}
       split at eReducedToE'
       next => exact ih eReducedToE' step
       next =>
-        rename_i notFound
+        rename_i notSelected
         cases eReducedToE'
         cases step with
         | switchScrutinee step => exact MinimalStepRelation.valuesCan'tStep step
-        | switchImmediate found => rw [notFound] at found; cases found
+        | switchValue selected => rw [notSelected] at selected; cases selected
         | makeBlock saturated => simp at saturated
     next =>
-      rename_i notAnImmediate
+      rename_i notAValue
       cases eReducedToE'
       cases step with
       | switchScrutinee step => exact ih hs step
-      | switchImmediate => exact notAnImmediate _ rfl
+      | switchValue => exact notAValue _ rfl
       | makeBlock saturated => simp at saturated
   next =>
-    rename_i notApply notField notFunction notLet notLetRec notModulo notSwitch
+    rename_i notApply notField notFunction notLet notLetRec notBinary notSwitch
     cases eReducedToE'
     unfold Expr.afterPrimitive at step
     split at step
@@ -796,9 +893,11 @@ theorem _root_.Oxbow.Model.Expr.reduce?.stepsAsFarAsPossible {e e' : Expr}
         cases saturated
       | physicalEqualityImmediates => exact notApply _ _ rfl
       | camlEqualImmediates => exact notApply _ _ rfl
-      | modulo => exact notModulo _ _ rfl
+      | binaryLhs => exact notBinary _ _ _ _ rfl
+      | binaryRhs => exact notBinary _ _ _ _ rfl
+      | binaryValues => exact notBinary _ _ _ _ rfl
       | switchScrutinee => exact notSwitch _ _ _ _ _ _ rfl
-      | switchImmediate => exact notSwitch _ _ _ _ _ _ rfl
+      | switchValue => exact notSwitch _ _ _ _ _ _ rfl
 
 theorem _root_.Oxbow.Model.Expr.reduce?.refinesReduction {e v}
     (eReducedToV : e.reduce? = .some (.val v))

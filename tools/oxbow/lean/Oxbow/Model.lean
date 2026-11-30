@@ -335,12 +335,14 @@ mutual
     | field (indexInto : Expr) (index : Nat)
     | forLoop (start : Expr) (stop : Expr) (direction : Direction) (body : Expr)
     | function (body : Expr)
+    /- CR-soon wsturgeon: maybe translate to `(fun -> body) bound`? -/
     | letBinding (bound : Expr) (body : Expr)
     | letRec (bindings : List Expr) (body : Expr)
     | mutableLet (bound : Expr) (body : Expr)
     | mutableVar (deBruijn : Nat)
     | predefException (name : String)
     | primitive (primitive : Primitive)
+    /- CR-soon wsturgeon: maybe applied without its arguments? -/
     | scalarOperation (operation : ScalarOperation)
     | send
         (kind : MethodKind)
@@ -353,6 +355,7 @@ mutual
         (scrutinee : Expr)
         (cases : List StringSwitchCase)
         (default : Option Expr)
+    /- CR-soon wsturgeon: maybe applied without its scrutinee? -/
     | switch
         (scrutinee : Expr)
         (nImmediates : Nat)

@@ -183,10 +183,10 @@ let rec lambda (context : context)
     let equivalent_switch_statement : Lambda.lambda =
       let cases : Lambda.lambda_switch =
         { sw_numconsts = 2
-        ; sw_consts = [ 0, body_if_false; 1, body_if_true ]
+        ; sw_consts = [ 0, body_if_false ]
         ; sw_numblocks = 0
         ; sw_blocks = []
-        ; sw_failaction = None
+        ; sw_failaction = Some body_if_true
         }
       in
       Lswitch (cond, cases, Debuginfo.Scoped_location.Loc_unknown, layout)
