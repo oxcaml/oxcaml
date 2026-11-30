@@ -5728,7 +5728,7 @@ let allocate_non_scannable_block ~tag ~size ~alloc_kind ~memory_chunks payload
     ~block_kind:(Mixed_block { scannable_prefix = 0 })
     ~mode ~alloc_block_kind:alloc_kind dbg tag size payload memory_chunks
 
-let allocate_array ?(memory_chunk_of_last_word = Word_int)
+let allocate_non_scannable_array ?(memory_chunk_of_last_word = Word_int)
     ?(memory_chunk = Word_int) ~make_payload ~tag_of_length ~alloc_kind
     ~elements mode dbg =
   let payload = make_payload dbg elements in
@@ -5744,7 +5744,7 @@ let allocate_array ?(memory_chunk_of_last_word = Word_int)
     mode dbg
 
 let allocate_untagged_int8_array ~elements mode dbg =
-  allocate_array ~make_payload:make_untagged_int8_array_payload
+  allocate_non_scannable_array ~make_payload:make_untagged_int8_array_payload
     ~tag_of_length:Unboxed_or_untagged_array_tags.untagged_int8_array_tag
     ~alloc_kind:Alloc_block_kind_int8_u_array ~elements mode dbg
 
@@ -5761,7 +5761,7 @@ let make_untagged_int16_array_payload dbg untagged_int16_list =
   aux [] untagged_int16_list
 
 let allocate_untagged_int16_array ~elements mode dbg =
-  allocate_array ~make_payload:make_untagged_int16_array_payload
+  allocate_non_scannable_array ~make_payload:make_untagged_int16_array_payload
     ~tag_of_length:Unboxed_or_untagged_array_tags.untagged_int16_array_tag
     ~alloc_kind:Alloc_block_kind_int16_u_array ~elements mode dbg
 
@@ -5801,7 +5801,7 @@ let make_unboxed_int32_array_payload dbg unboxed_int32_list =
   aux [] unboxed_int32_list
 
 let allocate_unboxed_int32_array ~elements (mode : Cmm.Alloc_mode.t) dbg =
-  allocate_array ~make_payload:make_unboxed_int32_array_payload
+  allocate_non_scannable_array ~make_payload:make_unboxed_int32_array_payload
     ~tag_of_length:Unboxed_or_untagged_array_tags.unboxed_int32_array_tag
     ~alloc_kind:Alloc_block_kind_int32_u_array ~elements mode dbg
 
@@ -5830,14 +5830,14 @@ let allocate_unboxed_float32_array ~elements (mode : Cmm.Alloc_mode.t) dbg =
   let memory_chunk_of_last_word : memory_chunk =
     if List.length elements mod 2 = 0 then Double else Single { reg = Float32 }
   in
-  allocate_array ~memory_chunk:Double ~memory_chunk_of_last_word
+  allocate_non_scannable_array ~memory_chunk:Double ~memory_chunk_of_last_word
     ~make_payload:make_unboxed_float32_array_payload
     ~alloc_kind:Alloc_block_kind_float32_u_array
     ~tag_of_length:Unboxed_or_untagged_array_tags.unboxed_float32_array_tag
     ~elements mode dbg
 
 let allocate_untagged_int_array ~elements (mode : Cmm.Alloc_mode.t) dbg =
-  allocate_array
+  allocate_non_scannable_array
     ~make_payload:(fun _ l -> l)
     ~alloc_kind:Alloc_block_kind_int_u_array
     ~tag_of_length:(fun _ ->
@@ -5845,7 +5845,7 @@ let allocate_untagged_int_array ~elements (mode : Cmm.Alloc_mode.t) dbg =
     ~elements mode dbg
 
 let allocate_unboxed_int64_array ~elements (mode : Cmm.Alloc_mode.t) dbg =
-  allocate_array
+  allocate_non_scannable_array
     ~make_payload:(fun _ l -> l)
     ~alloc_kind:Alloc_block_kind_int64_u_array
     ~tag_of_length:(fun _ ->
@@ -5853,7 +5853,7 @@ let allocate_unboxed_int64_array ~elements (mode : Cmm.Alloc_mode.t) dbg =
     ~elements mode dbg
 
 let allocate_unboxed_nativeint_array ~elements (mode : Cmm.Alloc_mode.t) dbg =
-  allocate_array
+  allocate_non_scannable_array
     ~make_payload:(fun _ l -> l)
     ~alloc_kind:Alloc_block_kind_int64_u_array
     ~tag_of_length:(fun _ ->
@@ -5861,7 +5861,8 @@ let allocate_unboxed_nativeint_array ~elements (mode : Cmm.Alloc_mode.t) dbg =
     ~elements mode dbg
 
 let allocate_unboxed_mask_array ~elements (mode : Cmm.Alloc_mode.t) dbg =
-  allocate_array ~memory_chunk:Word_mask ~memory_chunk_of_last_word:Word_mask
+  allocate_non_scannable_array ~memory_chunk:Word_mask
+    ~memory_chunk_of_last_word:Word_mask
     ~make_payload:(fun _ l -> l)
     ~alloc_kind:Alloc_block_kind_mask_u_array
     ~tag_of_length:(fun _ ->
