@@ -37,11 +37,10 @@
       "FDOM"            4 bytes
       length            u64    bytes after this field, to skip the fragment
       version           uleb
-      counters          uleb n, then n x (hash u32, context uleb)
       functions         uleb n, then n x function
       bodies            uleb n, then n x (function hash u32, body hash u32)
       names             uleb n, then n x (hash u32, .debug_str offset u32)
-      dropped           uleb n, then n x (reason u8, counter uleb)
+      dropped           uleb n, then n x (reason u8, counter with s = 0)
 
     function:
       start             u64    absolute address
@@ -52,45 +51,41 @@
       offset            uleb   from the function's start
       flags             u8
       operand           uleb   by action, see below
-      counter           uleb   if the action has one
+      counter                  if the action has one, see below
 
     flags:
-       7  6  5  4  3  2  1  0
-      +--------+--------+-----+
-      |0  0  0 | action |t  f |   t, f: on taken, on fallthrough
-      +--------+--------+-----+
+       7        4  3  2     0
+      +----------+--+--------+
+      |0  0  0  0|s | action |   s: the counter is shared (see below)
+      +----------+--+--------+
 
-      action                code  t f   operand
-      Count_taken             2   1 0
-      Count_fallthrough       2   0 1
-      Count_executed          2   1 1
-      Count_call              0   1 0   call length
-      Count_tail_call         1   1 0
-      Count_indirect_jump     4   1 0   target offset from the function's start
-      Unwind_to_handler       3   1 1   (and no counter)
+      action                code  operand
+      Count_taken             0
+      Count_fallthrough       1
+      Count_executed          2
+      Count_call              3   call length
+      Count_tail_call         4
+      Count_indirect_jump     5   target offset from the function's start
+      Unwind_to_handler       6   (and no counter, s = 0)
+
+    counter, innermost position first:
+      s = 0:            uleb n, then n x hash u32
+      s = 1:            uleb drop, uleb n, then n x hash u32, put in front of
+                        the previous counter without its [drop] innermost
+                        hashes
     v}
 
-    The counters of the fragment are in a table (see [Counter_table]), to which
-    the entries and the dropped counters refer by index. A call's return address
-    is its address plus its length, so returns need no entries. The names are
-    recorded with [-fdo-metadata-names] and the dropped counters with
-    [-fdo-metadata-dropped-counters]; the tables are empty otherwise. *)
+    The previous counter starts empty in each function and is that of the last
+    entry that had one, in metadata order (see [Counter_sharing]). A call's
+    return address is its address plus its length, so returns need no entries.
+    The names are recorded with [-fdo-metadata-names] and the dropped counters
+    with [-fdo-metadata-dropped-counters]; the tables are empty otherwise. *)
 
 val section_name : string
 
 val magic : string
 
 val version : int
-
-(** The operand of an action, which precedes its counter. *)
-module Operand : sig
-  type 'address t =
-    | Return_address of 'address
-        (** Of a call, encoded as the length of the call instruction. *)
-    | Target of 'address
-        (** Of an indirect jump, encoded as its offset from the start of the
-            function. *)
-end
 
 (** What a decoder does when the instruction at an entry's address executes.
     Every counter is the complete stack of the counter within its function
@@ -125,48 +120,26 @@ module Action : sig
 
   val counter : _ t -> Fdo_counter.Hashed.t option
 
-  val operand : 'address t -> 'address Operand.t option
-end
-
-(** The kind of an action, without its operand and counter. *)
-module Kind : sig
-  type t =
-    | Count_taken
-    | Count_fallthrough
-    | Count_executed
-    | Count_call
-    | Count_tail_call
-    | Count_indirect_jump
-    | Unwind_to_handler
-
-  val of_action : _ Action.t -> t
-
   (** Whether the action applies when the instruction branches. *)
-  val on_taken : t -> bool
+  val on_taken : _ t -> bool
 
   (** Whether the action applies when the instruction executes without
       branching. *)
-  val on_fallthrough : t -> bool
+  val on_fallthrough : _ t -> bool
 
-  (** Whether the action has a counter. *)
-  val has_counter : t -> bool
+  (** The flags byte of an entry with the action, whose counter is [shared] (see
+      [Counter_sharing]) or not. *)
+  val to_flags : _ t -> shared:bool -> int
 
-  (** The operand of the actions of this kind, if they have one. *)
-  val operand : t -> unit Operand.t option
-
-  (** The action of this kind with these parts, or [None] if they are not those
-      of the kind (see [operand] and [has_counter]). *)
-  val to_action :
-    t ->
-    operand:'address Operand.t option ->
-    counter:Fdo_counter.Hashed.t option ->
-    'address Action.t option
-
-  (** The flags byte of an entry. *)
-  val to_flags : t -> int
-
-  (** [None] for a byte that is no valid flags. *)
-  val of_flags : int -> t option
+  (** The action of an entry whose flags byte is [flags], reading its operand
+      with [return_address] or [target] and then its counter with [counter].
+      [None] for a byte that is no valid flags. *)
+  val of_flags :
+    int ->
+    return_address:(unit -> 'address) ->
+    target:(unit -> 'address) ->
+    counter:(shared:bool -> Fdo_counter.Hashed.t) ->
+    'address t option
 end
 
 (** An instruction with an action. *)
@@ -203,40 +176,26 @@ type 'address t =
         (** In metadata order. *)
   }
 
-(** The counters of a fragment. Each is recorded as its innermost position and
-    its context: the counter of the call site that its code was inlined at,
-    which precedes it in the table (the inlining stack of a counter is the
-    counter of that call site). So a context is recorded once however many
-    counters have it.
+(** The encoding of a counter relative to the previous one, see above. *)
+module Counter_sharing : sig
+  type t =
+    { drop : int;
+          (** The number of innermost hashes of the previous counter to drop. *)
+      push : Fdo_counter.Hashed.t
+          (** The hashes to put in front of the rest, innermost first. *)
+    }
 
-    {v context:   0 for none, k for the counter at index k - 1 v} *)
-module Counter_table : sig
-  module Node : sig
-    type t =
-      { hash : Fdo_counter.Position_hash.t;
-        context : int option  (** The index of the context's counter. *)
-      }
-  end
+  (** The previous counter of the first entry of a function. *)
+  val initial : Fdo_counter.Hashed.t
 
-  (** The table of the counters of a fragment, as the encoder fills it. *)
-  module Builder : sig
-    type t
+  (** The sharing that encodes [counter] after [previous], keeping as many of
+      its outer hashes as possible. *)
+  val diff : previous:Fdo_counter.Hashed.t -> Fdo_counter.Hashed.t -> t
 
-    val create : unit -> t
+  (** The counter that [t] encodes after [previous]; [None] if [previous] has
+      fewer than [drop] hashes. *)
+  val apply : previous:Fdo_counter.Hashed.t -> t -> Fdo_counter.Hashed.t option
 
-    (** The index of the counter, which is added with its contexts if absent. *)
-    val add : t -> Fdo_counter.Hashed.t -> int
-
-    (** In index order. *)
-    val nodes : t -> Node.t list
-  end
-
-  (** The table, as the decoder reads it. *)
-  type t
-
-  (** [None] if the context of a node does not precede it. *)
-  val of_nodes : Node.t list -> t option
-
-  (** The counter at an index, if any. *)
-  val find : t -> int -> Fdo_counter.Hashed.t option
+  (** The previous counter of the entry after one with this action. *)
+  val next : previous:Fdo_counter.Hashed.t -> _ Action.t -> Fdo_counter.Hashed.t
 end

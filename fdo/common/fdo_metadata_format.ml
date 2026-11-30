@@ -36,19 +36,13 @@ let section_name = ".debug_fdo_metadata"
 
 let magic = "FDOM"
 
-let version = 20
+let version = 21
 
 (* CR-someday yusumez: Under recursion, the activation that catches an exception
    can be an outer one rather than the one of the nearest frame that
    [Unwind_to_handler] unwinds to. The decoder then keeps the context of the
    inner activation, which is wrong rather than lost. LBR records no stack
    pointer that would tell them apart. *)
-
-module Operand = struct
-  type 'address t =
-    | Return_address of 'address
-    | Target of 'address
-end
 
 module Action = struct
   type 'address t =
@@ -76,100 +70,53 @@ module Action = struct
       Some counter
     | Unwind_to_handler -> None
 
-  let operand : _ t -> _ Operand.t option = function
-    | Count_call { return_address; _ } -> Some (Return_address return_address)
-    | Count_indirect_jump { target; _ } -> Some (Target target)
-    | Count_taken _ | Count_fallthrough _ | Count_executed _ | Count_tail_call _
-    | Unwind_to_handler ->
-      None
-end
-
-module Kind = struct
-  type t =
-    | Count_taken
-    | Count_fallthrough
-    | Count_executed
-    | Count_call
-    | Count_tail_call
-    | Count_indirect_jump
-    | Unwind_to_handler
-
-  let all =
-    [ Count_taken;
-      Count_fallthrough;
-      Count_executed;
-      Count_call;
-      Count_tail_call;
-      Count_indirect_jump;
-      Unwind_to_handler ]
-
-  let of_action : _ Action.t -> t = function
-    | Count_taken _ -> Count_taken
-    | Count_fallthrough _ -> Count_fallthrough
-    | Count_executed _ -> Count_executed
-    | Count_call _ -> Count_call
-    | Count_tail_call _ -> Count_tail_call
-    | Count_indirect_jump _ -> Count_indirect_jump
-    | Unwind_to_handler -> Unwind_to_handler
-
   let on_taken = function
-    | Count_taken | Count_executed | Count_call | Count_tail_call
-    | Count_indirect_jump | Unwind_to_handler ->
+    | Count_taken _ | Count_executed _ | Count_call _ | Count_tail_call _
+    | Count_indirect_jump _ | Unwind_to_handler ->
       true
-    | Count_fallthrough -> false
+    | Count_fallthrough _ -> false
 
   let on_fallthrough = function
-    | Count_fallthrough | Count_executed | Unwind_to_handler -> true
-    | Count_taken | Count_call | Count_tail_call | Count_indirect_jump -> false
+    | Count_fallthrough _ | Count_executed _ | Unwind_to_handler -> true
+    | Count_taken _ | Count_call _ | Count_tail_call _ | Count_indirect_jump _
+      ->
+      false
 
-  let has_counter = function
-    | Count_taken | Count_fallthrough | Count_executed | Count_call
-    | Count_tail_call | Count_indirect_jump ->
-      true
-    | Unwind_to_handler -> false
+  let shared_bit = 8
 
-  let operand : t -> unit Operand.t option = function
-    | Count_call -> Some (Return_address ())
-    | Count_indirect_jump -> Some (Target ())
-    | Count_taken | Count_fallthrough | Count_executed | Count_tail_call
-    | Unwind_to_handler ->
-      None
+  let to_flags t ~shared =
+    let code =
+      match t with
+      | Count_taken _ -> 0
+      | Count_fallthrough _ -> 1
+      | Count_executed _ -> 2
+      | Count_call _ -> 3
+      | Count_tail_call _ -> 4
+      | Count_indirect_jump _ -> 5
+      | Unwind_to_handler -> 6
+    in
+    code lor if shared then shared_bit else 0
 
-  let to_action t ~(operand : _ Operand.t option) ~counter : _ Action.t option =
-    match t, operand, counter with
-    | Count_taken, None, Some counter -> Some (Count_taken counter)
-    | Count_fallthrough, None, Some counter -> Some (Count_fallthrough counter)
-    | Count_executed, None, Some counter -> Some (Count_executed counter)
-    | Count_tail_call, None, Some counter -> Some (Count_tail_call counter)
-    | Count_call, Some (Return_address return_address), Some counter ->
+  (* The [let]s read the operand before the counter, an order that record fields
+     would not fix. *)
+  let of_flags flags ~return_address ~target ~counter =
+    let shared = flags land shared_bit <> 0 in
+    let counter () = counter ~shared in
+    match flags land lnot shared_bit with
+    | 0 -> Some (Count_taken (counter ()))
+    | 1 -> Some (Count_fallthrough (counter ()))
+    | 2 -> Some (Count_executed (counter ()))
+    | 3 ->
+      let return_address = return_address () in
+      let counter = counter () in
       Some (Count_call { return_address; counter })
-    | Count_indirect_jump, Some (Target target), Some counter ->
+    | 4 -> Some (Count_tail_call (counter ()))
+    | 5 ->
+      let target = target () in
+      let counter = counter () in
       Some (Count_indirect_jump { target; counter })
-    | Unwind_to_handler, None, None -> Some Unwind_to_handler
-    | ( ( Count_taken | Count_fallthrough | Count_executed | Count_tail_call
-        | Count_call | Count_indirect_jump | Unwind_to_handler ),
-        _,
-        _ ) ->
-      None
-
-  let code = function
-    | Count_call -> 0
-    | Count_tail_call -> 1
-    | Count_taken | Count_fallthrough | Count_executed -> 2
-    | Unwind_to_handler -> 3
-    | Count_indirect_jump -> 4
-
-  let on_fallthrough_bit = 1
-
-  let on_taken_bit = 2
-
-  let to_flags t =
-    let bit on b = if on t then b else 0 in
-    (code t lsl 2)
-    lor bit on_taken on_taken_bit
-    lor bit on_fallthrough on_fallthrough_bit
-
-  let of_flags n = List.find_opt (fun t -> to_flags t = n) all
+    | 6 when not shared -> Some Unwind_to_handler
+    | _ -> None
 end
 
 module Entry = struct
@@ -209,61 +156,30 @@ type 'address t =
     dropped : (Fdo_dropped_counters.Reason.t * Fdo_counter.Hashed.t) list
   }
 
-module Counter_table = struct
-  module Node = struct
-    type t =
-      { hash : Fdo_counter.Position_hash.t;
-        context : int option
-      }
-  end
+module Counter_sharing = struct
+  type t =
+    { drop : int;
+      push : Fdo_counter.Hashed.t
+    }
 
-  module Builder = struct
-    type t =
-      { indexes : (int32 * int option, int) Hashtbl.t;
-        mutable nodes : Node.t list  (** In reverse index order. *)
-      }
+  let initial = []
 
-    let create () = { indexes = Hashtbl.create 64; nodes = [] }
-
-    let intern t ({ hash; context } : Node.t) =
-      let key = Fdo_counter.Position_hash.to_int32 hash, context in
-      match Hashtbl.find_opt t.indexes key with
-      | Some index -> index
-      | None ->
-        let index = Hashtbl.length t.indexes in
-        Hashtbl.add t.indexes key index;
-        t.nodes <- { hash; context } :: t.nodes;
-        index
-
-    let add t counter =
-      match
-        List.fold_right
-          (fun hash context -> Some (intern t { hash; context }))
-          counter None
-      with
-      | Some index -> index
-      | None -> invalid_arg "Fdo_metadata_format.Counter_table: empty counter"
-
-    let nodes t = List.rev t.nodes
-  end
-
-  type t = Fdo_counter.Hashed.t array
-
-  let of_nodes nodes =
-    let nodes = Array.of_list nodes in
-    let counters = Array.make (Array.length nodes) [] in
-    let resolve (index, ({ hash; context } : Node.t)) =
-      match context with
-      | None ->
-        counters.(index) <- [hash];
-        true
-      | Some context when 0 <= context && context < index ->
-        counters.(index) <- hash :: counters.(context);
-        true
-      | Some _ -> false
+  let diff ~previous counter =
+    let common =
+      Seq.zip (List.to_seq (List.rev previous)) (List.to_seq (List.rev counter))
+      |> Seq.take_while (fun (a, b) -> Fdo_counter.Position_hash.equal a b)
+      |> Seq.length
     in
-    if Seq.for_all resolve (Array.to_seqi nodes) then Some counters else None
+    let push = List.length counter - common in
+    { drop = List.length previous - common;
+      push = List.filteri (fun i _ -> i < push) counter
+    }
 
-  let find t index =
-    if 0 <= index && index < Array.length t then Some t.(index) else None
+  let apply ~previous { drop; push } =
+    if drop > List.length previous
+    then None
+    else Some (push @ List.filteri (fun i _ -> i >= drop) previous)
+
+  let next ~previous action =
+    Option.value (Action.counter action) ~default:previous
 end
