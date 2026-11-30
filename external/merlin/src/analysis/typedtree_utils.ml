@@ -26,10 +26,12 @@ let let_bound_vars bindings =
   List.filter_map
     ~f:(fun value_binding ->
       match value_binding.Typedtree.vb_pat.pat_desc with
-      | Tpat_var { id; name; _ } | Tpat_fun_layout { id; name; _ } ->
-        Some (id, name)
+      | Tpat_var { id; name; _ }
+      | Tpat_fun_layout { id; name; _ }
+      | Tpat_deref { pattern = None; id; name; _ } -> Some (id, name)
       | Typedtree.Tpat_any
       | Typedtree.Tpat_alias _
+      | Typedtree.Tpat_deref { pattern = Some _; _ }
       | Typedtree.Tpat_constant _
       | Typedtree.Tpat_tuple _
       | Typedtree.Tpat_unboxed_tuple _
@@ -39,7 +41,8 @@ let let_bound_vars bindings =
       | Typedtree.Tpat_variant (_, _, _)
       | Typedtree.Tpat_record (_, _, _)
       | Typedtree.Tpat_record_unboxed_product (_, _, _)
-      | Typedtree.Tpat_array _ | Typedtree.Tpat_addr _ | Typedtree.Tpat_lazy _
+      | Typedtree.Tpat_array _ | Typedtree.Tpat_slice _ | Typedtree.Tpat_addr _
+      | Typedtree.Tpat_lazy _
       | Typedtree.Tpat_or (_, _, _) -> None)
     bindings
 

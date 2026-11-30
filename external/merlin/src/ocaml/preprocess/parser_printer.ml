@@ -92,6 +92,8 @@ let print_symbol = function
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_LBRACKETATATAT) -> "[@@@"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_LBRACKETATAT) -> "[@@"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_LBRACKETAT) -> "[@"
+  | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_LBRACKETAMPERCOLON) -> "[&:"
+  | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_LBRACKETAMPERBAR) -> "[&|"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_LBRACKET) -> "["
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_LBRACELESS) -> "{<"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_LBRACE) -> "{"
@@ -154,6 +156,7 @@ let print_symbol = function
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_DOLLAR) -> "$"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_DOCSTRING) -> "DOCSTRING"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_DO) -> "do"
+  | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_DEREF) -> "deref_"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_CONSTRAINT) -> "constraint"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_COMMENT) -> "COMMENT"
   | MenhirInterpreter.X (MenhirInterpreter.T MenhirInterpreter.T_COMMA) -> ","
@@ -216,6 +219,9 @@ let print_symbol = function
   | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_str_exception_declaration) -> "str_exception_declaration"
   | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_spliceable_type) -> "spliceable_type"
   | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_spliceable_expr) -> "spliceable_expr"
+  | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_slice_suffix) -> "slice_suffix"
+  | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_slice_rest) -> "slice_rest"
+  | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_slice_items) -> "slice_items"
   | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_single_attr_id) -> "single_attr_id"
   | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_simple_pattern_not_ident) -> "simple_pattern_not_ident"
   | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_simple_pattern_extend_modes_or_poly) -> "simple_pattern_extend_modes_or_poly"
@@ -234,6 +240,7 @@ let print_symbol = function
   | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_separated_or_terminated_nonempty_list_SEMI_expr_) -> "separated_or_terminated_nonempty_list_SEMI_expr_"
   | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_separated_nonempty_list_BAR_mode_bound_elem_) -> "separated_nonempty_list_BAR_mode_bound_elem_"
   | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_separated_nonempty_list_AMPERSAND_mode_bound_elem_) -> "separated_nonempty_list_AMPERSAND_mode_bound_elem_"
+  | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_second_slice_rest) -> "second_slice_rest"
   | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_row_field) -> "row_field"
   | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_reversed_separated_nontrivial_llist_COMMA_one_type_parameter_of_several_) -> "reversed_separated_nontrivial_llist_COMMA_one_type_parameter_of_several_"
   | MenhirInterpreter.X (MenhirInterpreter.N MenhirInterpreter.N_reversed_separated_nonempty_llist_STAR_labeled_tuple_typ_element_) -> "reversed_separated_nonempty_llist_STAR_labeled_tuple_typ_element_"
@@ -548,6 +555,8 @@ let print_value (type a) : a MenhirInterpreter.symbol -> a -> string = function
   | MenhirInterpreter.T MenhirInterpreter.T_LBRACKETATATAT -> (fun _ -> "[@@@")
   | MenhirInterpreter.T MenhirInterpreter.T_LBRACKETATAT -> (fun _ -> "[@@")
   | MenhirInterpreter.T MenhirInterpreter.T_LBRACKETAT -> (fun _ -> "[@")
+  | MenhirInterpreter.T MenhirInterpreter.T_LBRACKETAMPERCOLON -> (fun _ -> "[&:")
+  | MenhirInterpreter.T MenhirInterpreter.T_LBRACKETAMPERBAR -> (fun _ -> "[&|")
   | MenhirInterpreter.T MenhirInterpreter.T_LBRACKET -> (fun _ -> "[")
   | MenhirInterpreter.T MenhirInterpreter.T_LBRACELESS -> (fun _ -> "{<")
   | MenhirInterpreter.T MenhirInterpreter.T_LBRACE -> (fun _ -> "{")
@@ -610,6 +619,7 @@ let print_value (type a) : a MenhirInterpreter.symbol -> a -> string = function
   | MenhirInterpreter.T MenhirInterpreter.T_DOLLAR -> (fun _ -> "$")
   | MenhirInterpreter.T MenhirInterpreter.T_DOCSTRING -> (fun _ -> "DOCSTRING")
   | MenhirInterpreter.T MenhirInterpreter.T_DO -> (fun _ -> "do")
+  | MenhirInterpreter.T MenhirInterpreter.T_DEREF -> (fun _ -> "deref_")
   | MenhirInterpreter.T MenhirInterpreter.T_CONSTRAINT -> (fun _ -> "constraint")
   | MenhirInterpreter.T MenhirInterpreter.T_COMMENT -> (fun _ -> "COMMENT")
   | MenhirInterpreter.T MenhirInterpreter.T_COMMA -> (fun _ -> ",")
@@ -672,6 +682,9 @@ let print_value (type a) : a MenhirInterpreter.symbol -> a -> string = function
   | MenhirInterpreter.N MenhirInterpreter.N_str_exception_declaration -> (fun _ -> "str_exception_declaration")
   | MenhirInterpreter.N MenhirInterpreter.N_spliceable_type -> (fun _ -> "spliceable_type")
   | MenhirInterpreter.N MenhirInterpreter.N_spliceable_expr -> (fun _ -> "spliceable_expr")
+  | MenhirInterpreter.N MenhirInterpreter.N_slice_suffix -> (fun _ -> "slice_suffix")
+  | MenhirInterpreter.N MenhirInterpreter.N_slice_rest -> (fun _ -> "slice_rest")
+  | MenhirInterpreter.N MenhirInterpreter.N_slice_items -> (fun _ -> "slice_items")
   | MenhirInterpreter.N MenhirInterpreter.N_single_attr_id -> (fun _ -> "single_attr_id")
   | MenhirInterpreter.N MenhirInterpreter.N_simple_pattern_not_ident -> (fun _ -> "simple_pattern_not_ident")
   | MenhirInterpreter.N MenhirInterpreter.N_simple_pattern_extend_modes_or_poly -> (fun _ -> "simple_pattern_extend_modes_or_poly")
@@ -690,6 +703,7 @@ let print_value (type a) : a MenhirInterpreter.symbol -> a -> string = function
   | MenhirInterpreter.N MenhirInterpreter.N_separated_or_terminated_nonempty_list_SEMI_expr_ -> (fun _ -> "separated_or_terminated_nonempty_list_SEMI_expr_")
   | MenhirInterpreter.N MenhirInterpreter.N_separated_nonempty_list_BAR_mode_bound_elem_ -> (fun _ -> "separated_nonempty_list_BAR_mode_bound_elem_")
   | MenhirInterpreter.N MenhirInterpreter.N_separated_nonempty_list_AMPERSAND_mode_bound_elem_ -> (fun _ -> "separated_nonempty_list_AMPERSAND_mode_bound_elem_")
+  | MenhirInterpreter.N MenhirInterpreter.N_second_slice_rest -> (fun _ -> "second_slice_rest")
   | MenhirInterpreter.N MenhirInterpreter.N_row_field -> (fun _ -> "row_field")
   | MenhirInterpreter.N MenhirInterpreter.N_reversed_separated_nontrivial_llist_COMMA_one_type_parameter_of_several_ -> (fun _ -> "reversed_separated_nontrivial_llist_COMMA_one_type_parameter_of_several_")
   | MenhirInterpreter.N MenhirInterpreter.N_reversed_separated_nonempty_llist_STAR_labeled_tuple_typ_element_ -> (fun _ -> "reversed_separated_nonempty_llist_STAR_labeled_tuple_typ_element_")
@@ -1003,6 +1017,8 @@ let print_token = function
   | LBRACKETATATAT -> print_value (MenhirInterpreter.T MenhirInterpreter.T_LBRACKETATATAT) ()
   | LBRACKETATAT -> print_value (MenhirInterpreter.T MenhirInterpreter.T_LBRACKETATAT) ()
   | LBRACKETAT -> print_value (MenhirInterpreter.T MenhirInterpreter.T_LBRACKETAT) ()
+  | LBRACKETAMPERCOLON -> print_value (MenhirInterpreter.T MenhirInterpreter.T_LBRACKETAMPERCOLON) ()
+  | LBRACKETAMPERBAR -> print_value (MenhirInterpreter.T MenhirInterpreter.T_LBRACKETAMPERBAR) ()
   | LBRACKET -> print_value (MenhirInterpreter.T MenhirInterpreter.T_LBRACKET) ()
   | LBRACELESS -> print_value (MenhirInterpreter.T MenhirInterpreter.T_LBRACELESS) ()
   | LBRACE -> print_value (MenhirInterpreter.T MenhirInterpreter.T_LBRACE) ()
@@ -1065,6 +1081,7 @@ let print_token = function
   | DOLLAR -> print_value (MenhirInterpreter.T MenhirInterpreter.T_DOLLAR) ()
   | DOCSTRING v -> print_value (MenhirInterpreter.T MenhirInterpreter.T_DOCSTRING) v
   | DO -> print_value (MenhirInterpreter.T MenhirInterpreter.T_DO) ()
+  | DEREF -> print_value (MenhirInterpreter.T MenhirInterpreter.T_DEREF) ()
   | CONSTRAINT -> print_value (MenhirInterpreter.T MenhirInterpreter.T_CONSTRAINT) ()
   | COMMENT v -> print_value (MenhirInterpreter.T MenhirInterpreter.T_COMMENT) v
   | COMMA -> print_value (MenhirInterpreter.T MenhirInterpreter.T_COMMA) ()
@@ -1169,6 +1186,8 @@ let token_of_terminal (type a) (t : a MenhirInterpreter.terminal) (v : a) : toke
   | MenhirInterpreter.T_LBRACKETATATAT -> LBRACKETATATAT
   | MenhirInterpreter.T_LBRACKETATAT -> LBRACKETATAT
   | MenhirInterpreter.T_LBRACKETAT -> LBRACKETAT
+  | MenhirInterpreter.T_LBRACKETAMPERCOLON -> LBRACKETAMPERCOLON
+  | MenhirInterpreter.T_LBRACKETAMPERBAR -> LBRACKETAMPERBAR
   | MenhirInterpreter.T_LBRACKET -> LBRACKET
   | MenhirInterpreter.T_LBRACELESS -> LBRACELESS
   | MenhirInterpreter.T_LBRACE -> LBRACE
@@ -1231,6 +1250,7 @@ let token_of_terminal (type a) (t : a MenhirInterpreter.terminal) (v : a) : toke
   | MenhirInterpreter.T_DOLLAR -> DOLLAR
   | MenhirInterpreter.T_DOCSTRING -> DOCSTRING v
   | MenhirInterpreter.T_DO -> DO
+  | MenhirInterpreter.T_DEREF -> DEREF
   | MenhirInterpreter.T_CONSTRAINT -> CONSTRAINT
   | MenhirInterpreter.T_COMMENT -> COMMENT v
   | MenhirInterpreter.T_COMMA -> COMMA

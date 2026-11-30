@@ -441,7 +441,6 @@ let array_type_mut env ty =
   match scrape_poly env ty with
   | Some (Tconstr(p, [_], _)) when Path.same p Predef.path_iarray -> Immutable
   | _ -> Mutable
-*)
 
 let slice_type_kind env loc ty =
   match scrape_poly env ty with
@@ -451,6 +450,7 @@ let slice_type_kind env loc ty =
   | _ ->
     Misc.fatal_errorf "Typeopt.slice_type_kind: %a is not a slice type"
       Printtyp.type_expr ty
+*)
 
 let array_kind exp =
   array_type_kind ~elt_ty:None exp.exp_env exp.exp_loc exp.exp_type

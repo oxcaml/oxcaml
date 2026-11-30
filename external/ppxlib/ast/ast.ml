@@ -435,6 +435,11 @@ and pattern_desc = Parsetree.pattern_desc =
         *)
   | Ppat_array of mutable_flag * pattern list
       (** Pattern [[| P1; ...; Pn |]] or [[: P1; ...; Pn :]] *)
+  | Ppat_slice of mutable_flag * slice_pattern
+      (** [Ppat_slice(flag, elements)] represents:
+          - [[&| ... |]] when [flag] is [Mutable]
+          - [[&: ... :]] when [flag] is [Immutable]
+         *)
   | Ppat_or of pattern * pattern  (** Pattern [P1 | P2] *)
   | Ppat_constraint of pattern * core_type option * modes
       (** [Ppat_constraint(tyopt, modes)] represents:
@@ -447,6 +452,9 @@ and pattern_desc = Parsetree.pattern_desc =
           - [addr_ P]     when [flag] is [Mutable]
           - [addr_imm_ P] when [flag] is [Immutable]
        *)
+  | Ppat_deref of pattern  (** Pattern [deref_ P] *)
+  | Ppat_alias_deref of pattern * string loc
+      (** Pattern [P as deref_ x] *)
   | Ppat_lazy of pattern  (** Pattern [lazy P] *)
   | Ppat_unpack of string option loc
       (** [Ppat_unpack(s)] represents:
@@ -459,6 +467,20 @@ and pattern_desc = Parsetree.pattern_desc =
   | Ppat_exception of pattern  (** Pattern [exception P] *)
   | Ppat_extension of extension  (** Pattern [\[%id\]] *)
   | Ppat_open of longident_loc * pattern  (** Pattern [M.(P)] *)
+
+(** The elements of a slice pattern *)
+and slice_pattern = Parsetree.slice_pattern =
+  | Pslice_closed of pattern list  (** [P1; ...; Pn] *)
+  | Pslice_open of
+      { prefix : pattern list;
+        rest : string loc option;
+        suffix : pattern list;
+      }
+      (** [Pslice_open { prefix = [P1; ...; Pn]; rest; suffix = [Q1; ...; Qm] }]
+          represents:
+          - [P1; ...; Pn; ..; Q1; ...; Qm] when [rest] is [None]
+          - [P1; ...; Pn; .. as x; Q1; ...; Qm] when [rest] is [Some x]
+       *)
 
 (** {2 Value expressions} *)
 
@@ -1698,6 +1720,9 @@ class virtual map =
         | Ppat_alias (a, b) ->
             let a = self#pattern a in
             let b = self#loc self#string b in Ppat_alias (a, b)
+        | Ppat_alias_deref (a, b) ->
+            let a = self#pattern a in
+            let b = self#loc self#string b in Ppat_alias_deref (a, b)
         | Ppat_constant a -> let a = self#constant a in Ppat_constant a
         | Ppat_interval (a, b) ->
             let a = self#constant a in
@@ -1762,6 +1787,10 @@ class virtual map =
         | Ppat_addr (a, b) ->
             let a = self#mutable_flag a in
             let b = self#pattern b in Ppat_addr (a, b)
+        | Ppat_slice (a, b) ->
+            let a = self#mutable_flag a in
+            let b = self#slice_pattern b in Ppat_slice (a, b)
+        | Ppat_deref a -> let a = self#pattern a in Ppat_deref a
         | Ppat_lazy a -> let a = self#pattern a in Ppat_lazy a
         | Ppat_unpack a ->
             let a = self#loc (self#option self#string) a in Ppat_unpack a
@@ -1770,6 +1799,16 @@ class virtual map =
         | Ppat_open (a, b) ->
             let a = self#longident_loc a in
             let b = self#pattern b in Ppat_open (a, b)
+    method slice_pattern : slice_pattern -> slice_pattern=
+      fun x ->
+        match x with
+        | Pslice_closed a ->
+            let a = self#list self#pattern a in Pslice_closed a
+        | Pslice_open { prefix; rest; suffix } ->
+            let prefix = self#list self#pattern prefix in
+            let rest = self#option (self#loc self#string) rest in
+            let suffix = self#list self#pattern suffix in
+            Pslice_open { prefix; rest; suffix }
     method expression : expression -> expression=
       fun { pexp_desc; pexp_loc; pexp_loc_stack; pexp_attributes } ->
         let pexp_desc = self#expression_desc pexp_desc in
@@ -2936,6 +2975,7 @@ class virtual iter =
         | Ppat_any -> ()
         | Ppat_var a -> self#loc self#string a
         | Ppat_alias (a, b) -> (self#pattern a; self#loc self#string b)
+        | Ppat_alias_deref (a, b) -> (self#pattern a; self#loc self#string b)
         | Ppat_constant a -> self#constant a
         | Ppat_interval (a, b) -> (self#constant a; self#constant b)
         | Ppat_unboxed_unit -> ()
@@ -2971,11 +3011,21 @@ class virtual iter =
             (self#pattern a; self#option self#core_type b; self#modes c)
         | Ppat_type a -> self#longident_loc a
         | Ppat_addr (a, b) -> (self#mutable_flag a; self#pattern b)
+        | Ppat_slice (a, b) -> (self#mutable_flag a; self#slice_pattern b)
+        | Ppat_deref a -> self#pattern a
         | Ppat_lazy a -> self#pattern a
         | Ppat_unpack a -> self#loc (self#option self#string) a
         | Ppat_exception a -> self#pattern a
         | Ppat_extension a -> self#extension a
         | Ppat_open (a, b) -> (self#longident_loc a; self#pattern b)
+    method slice_pattern : slice_pattern -> unit=
+      fun x ->
+        match x with
+        | Pslice_closed a -> self#list self#pattern a
+        | Pslice_open { prefix; rest; suffix } ->
+            (self#list self#pattern prefix;
+             self#option (self#loc self#string) rest;
+             self#list self#pattern suffix)
     method expression : expression -> unit=
       fun { pexp_desc; pexp_loc; pexp_loc_stack; pexp_attributes } ->
         self#expression_desc pexp_desc;
@@ -3887,6 +3937,9 @@ class virtual ['acc] fold =
         | Ppat_alias (a, b) ->
             let acc = self#pattern a acc in
             let acc = self#loc self#string b acc in acc
+        | Ppat_alias_deref (a, b) ->
+            let acc = self#pattern a acc in
+            let acc = self#loc self#string b acc in acc
         | Ppat_constant a -> self#constant a acc
         | Ppat_interval (a, b) ->
             let acc = self#constant a acc in
@@ -3951,6 +4004,10 @@ class virtual ['acc] fold =
         | Ppat_addr (a, b) ->
             let acc = self#mutable_flag a acc in
             let acc = self#pattern b acc in acc
+        | Ppat_slice (a, b) ->
+            let acc = self#mutable_flag a acc in
+            let acc = self#slice_pattern b acc in acc
+        | Ppat_deref a -> self#pattern a acc
         | Ppat_lazy a -> self#pattern a acc
         | Ppat_unpack a -> self#loc (self#option self#string) a acc
         | Ppat_exception a -> self#pattern a acc
@@ -3958,6 +4015,14 @@ class virtual ['acc] fold =
         | Ppat_open (a, b) ->
             let acc = self#longident_loc a acc in
             let acc = self#pattern b acc in acc
+    method slice_pattern : slice_pattern -> 'acc -> 'acc=
+      fun x acc ->
+        match x with
+        | Pslice_closed a -> self#list self#pattern a acc
+        | Pslice_open { prefix; rest; suffix } ->
+            let acc = self#list self#pattern prefix acc in
+            let acc = self#option (self#loc self#string) rest acc in
+            let acc = self#list self#pattern suffix acc in acc
     method expression : expression -> 'acc -> 'acc=
       fun { pexp_desc; pexp_loc; pexp_loc_stack; pexp_attributes } acc ->
         let acc = self#expression_desc pexp_desc acc in
@@ -5106,6 +5171,10 @@ class virtual ['acc] fold_map =
             let (a, acc) = self#pattern a acc in
             let (b, acc) = self#loc self#string b acc in
             ((Ppat_alias (a, b)), acc)
+        | Ppat_alias_deref (a, b) ->
+            let (a, acc) = self#pattern a acc in
+            let (b, acc) = self#loc self#string b acc in
+            ((Ppat_alias_deref (a, b)), acc)
         | Ppat_constant a ->
             let (a, acc) = self#constant a acc in ((Ppat_constant a), acc)
         | Ppat_interval (a, b) ->
@@ -5182,6 +5251,11 @@ class virtual ['acc] fold_map =
         | Ppat_addr (a, b) ->
             let (a, acc) = self#mutable_flag a acc in
             let (b, acc) = self#pattern b acc in ((Ppat_addr (a, b)), acc)
+        | Ppat_slice (a, b) ->
+            let (a, acc) = self#mutable_flag a acc in
+            let (b, acc) = self#slice_pattern b acc in ((Ppat_slice (a, b)), acc)
+        | Ppat_deref a ->
+            let (a, acc) = self#pattern a acc in ((Ppat_deref a), acc)
         | Ppat_lazy a ->
             let (a, acc) = self#pattern a acc in ((Ppat_lazy a), acc)
         | Ppat_unpack a ->
@@ -5194,6 +5268,18 @@ class virtual ['acc] fold_map =
         | Ppat_open (a, b) ->
             let (a, acc) = self#longident_loc a acc in
             let (b, acc) = self#pattern b acc in ((Ppat_open (a, b)), acc)
+    method slice_pattern :
+      slice_pattern -> 'acc -> (slice_pattern * 'acc)=
+      fun x acc ->
+        match x with
+        | Pslice_closed a ->
+            let (a, acc) = self#list self#pattern a acc in
+            ((Pslice_closed a), acc)
+        | Pslice_open { prefix; rest; suffix } ->
+            let (prefix, acc) = self#list self#pattern prefix acc in
+            let (rest, acc) = self#option (self#loc self#string) rest acc in
+            let (suffix, acc) = self#list self#pattern suffix acc in
+            ((Pslice_open { prefix; rest; suffix }), acc)
     method expression : expression -> 'acc -> (expression * 'acc)=
       fun { pexp_desc; pexp_loc; pexp_loc_stack; pexp_attributes } acc ->
         let (pexp_desc, acc) = self#expression_desc pexp_desc acc in
@@ -6688,6 +6774,9 @@ class virtual ['ctx] map_with_context =
         | Ppat_alias (a, b) ->
             let a = self#pattern ctx a in
             let b = self#loc self#string ctx b in Ppat_alias (a, b)
+        | Ppat_alias_deref (a, b) ->
+            let a = self#pattern ctx a in
+            let b = self#loc self#string ctx b in Ppat_alias_deref (a, b)
         | Ppat_constant a -> let a = self#constant ctx a in Ppat_constant a
         | Ppat_interval (a, b) ->
             let a = self#constant ctx a in
@@ -6754,6 +6843,10 @@ class virtual ['ctx] map_with_context =
         | Ppat_addr (a, b) ->
             let a = self#mutable_flag ctx a in
             let b = self#pattern ctx b in Ppat_addr (a, b)
+        | Ppat_slice (a, b) ->
+            let a = self#mutable_flag ctx a in
+            let b = self#slice_pattern ctx b in Ppat_slice (a, b)
+        | Ppat_deref a -> let a = self#pattern ctx a in Ppat_deref a
         | Ppat_lazy a -> let a = self#pattern ctx a in Ppat_lazy a
         | Ppat_unpack a ->
             let a = self#loc (self#option self#string) ctx a in Ppat_unpack a
@@ -6763,6 +6856,16 @@ class virtual ['ctx] map_with_context =
         | Ppat_open (a, b) ->
             let a = self#longident_loc ctx a in
             let b = self#pattern ctx b in Ppat_open (a, b)
+    method slice_pattern : 'ctx -> slice_pattern -> slice_pattern=
+      fun ctx x ->
+        match x with
+        | Pslice_closed a ->
+            let a = self#list self#pattern ctx a in Pslice_closed a
+        | Pslice_open { prefix; rest; suffix } ->
+            let prefix = self#list self#pattern ctx prefix in
+            let rest = self#option (self#loc self#string) ctx rest in
+            let suffix = self#list self#pattern ctx suffix in
+            Pslice_open { prefix; rest; suffix }
     method expression : 'ctx -> expression -> expression=
       fun ctx { pexp_desc; pexp_loc; pexp_loc_stack; pexp_attributes } ->
         let pexp_desc = self#expression_desc ctx pexp_desc in
@@ -8149,6 +8252,9 @@ class virtual ['res] lift =
         | Ppat_alias (a, b) ->
             let a = self#pattern a in
             let b = self#loc self#string b in self#constr "Ppat_alias" [a; b]
+        | Ppat_alias_deref (a, b) ->
+            let a = self#pattern a in
+            let b = self#loc self#string b in self#constr "Ppat_alias_deref" [a; b]
         | Ppat_constant a ->
             let a = self#constant a in self#constr "Ppat_constant" [a]
         | Ppat_interval (a, b) ->
@@ -8220,6 +8326,11 @@ class virtual ['res] lift =
         | Ppat_addr (a, b) ->
             let a = self#mutable_flag a in
             let b = self#pattern b in self#constr "Ppat_addr" [a; b]
+        | Ppat_slice (a, b) ->
+            let a = self#mutable_flag a in
+            let b = self#slice_pattern b in self#constr "Ppat_slice" [a; b]
+        | Ppat_deref a ->
+            let a = self#pattern a in self#constr "Ppat_deref" [a]
         | Ppat_lazy a ->
             let a = self#pattern a in self#constr "Ppat_lazy" [a]
         | Ppat_unpack a ->
@@ -8232,6 +8343,19 @@ class virtual ['res] lift =
         | Ppat_open (a, b) ->
             let a = self#longident_loc a in
             let b = self#pattern b in self#constr "Ppat_open" [a; b]
+    method slice_pattern : slice_pattern -> 'res=
+      fun x ->
+        match x with
+        | Pslice_closed a ->
+            let a = self#list self#pattern a in
+            self#constr "Pslice_closed" [a]
+        | Pslice_open { prefix; rest; suffix } ->
+            let prefix = self#list self#pattern prefix in
+            let rest = self#option (self#loc self#string) rest in
+            let suffix = self#list self#pattern suffix in
+            self#constr "Pslice_open"
+              [self#record
+                 [("prefix", prefix); ("rest", rest); ("suffix", suffix)]]
     method expression : expression -> 'res=
       fun { pexp_desc; pexp_loc; pexp_loc_stack; pexp_attributes } ->
         let pexp_desc = self#expression_desc pexp_desc in
@@ -9880,6 +10004,11 @@ class virtual ['ctx,'res] lift_map_with_context =
             let b = self#loc self#string ctx b in
             ((Ppat_alias ((Stdlib.fst a), (Stdlib.fst b))),
               (self#constr ctx "Ppat_alias" [Stdlib.snd a; Stdlib.snd b]))
+        | Ppat_alias_deref (a, b) ->
+            let a = self#pattern ctx a in
+            let b = self#loc self#string ctx b in
+            ((Ppat_alias_deref ((Stdlib.fst a), (Stdlib.fst b))),
+              (self#constr ctx "Ppat_alias_deref" [Stdlib.snd a; Stdlib.snd b]))
         | Ppat_constant a ->
             let a = self#constant ctx a in
             ((Ppat_constant (Stdlib.fst a)),
@@ -9991,6 +10120,15 @@ class virtual ['ctx,'res] lift_map_with_context =
             let b = self#pattern ctx b in
             ((Ppat_addr ((Stdlib.fst a), (Stdlib.fst b))),
               (self#constr ctx "Ppat_addr" [Stdlib.snd a; Stdlib.snd b]))
+        | Ppat_slice (a, b) ->
+            let a = self#mutable_flag ctx a in
+            let b = self#slice_pattern ctx b in
+            ((Ppat_slice ((Stdlib.fst a), (Stdlib.fst b))),
+              (self#constr ctx "Ppat_slice" [Stdlib.snd a; Stdlib.snd b]))
+        | Ppat_deref a ->
+            let a = self#pattern ctx a in
+            ((Ppat_deref (Stdlib.fst a)),
+              (self#constr ctx "Ppat_deref" [Stdlib.snd a]))
         | Ppat_lazy a ->
             let a = self#pattern ctx a in
             ((Ppat_lazy (Stdlib.fst a)),
@@ -10012,6 +10150,29 @@ class virtual ['ctx,'res] lift_map_with_context =
             let b = self#pattern ctx b in
             ((Ppat_open ((Stdlib.fst a), (Stdlib.fst b))),
               (self#constr ctx "Ppat_open" [Stdlib.snd a; Stdlib.snd b]))
+    method slice_pattern :
+      'ctx -> slice_pattern -> (slice_pattern * 'res)=
+      fun ctx x ->
+        match x with
+        | Pslice_closed a ->
+            let a = self#list self#pattern ctx a in
+            ((Pslice_closed (Stdlib.fst a)),
+              (self#constr ctx "Pslice_closed" [Stdlib.snd a]))
+        | Pslice_open { prefix; rest; suffix } ->
+            let prefix = self#list self#pattern ctx prefix in
+            let rest = self#option (self#loc self#string) ctx rest in
+            let suffix = self#list self#pattern ctx suffix in
+            ((Pslice_open
+                {
+                  prefix = (Stdlib.fst prefix);
+                  rest = (Stdlib.fst rest);
+                  suffix = (Stdlib.fst suffix)
+                }),
+              (self#constr ctx "Pslice_open"
+                 [self#record ctx
+                    [("prefix", (Stdlib.snd prefix));
+                    ("rest", (Stdlib.snd rest));
+                    ("suffix", (Stdlib.snd suffix))]]))
     method expression : 'ctx -> expression -> (expression * 'res)=
       fun ctx { pexp_desc; pexp_loc; pexp_loc_stack; pexp_attributes } ->
         let pexp_desc = self#expression_desc ctx pexp_desc in

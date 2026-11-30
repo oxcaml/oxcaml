@@ -272,6 +272,14 @@ type block_access =
 
 type unboxed_access = Uaccess_unboxed_field of Astlib.Longident.t loc
 
+type slice_pattern =
+  | Pslice_closed of pattern list
+  | Pslice_open of
+      { prefix : pattern list
+      ; rest : string loc option
+      ; suffix : pattern list
+      }
+
 module Core_type_desc : sig
   type t =
     | Ptyp_any of jkind_annotation option
@@ -327,10 +335,13 @@ module Pattern_desc : sig
     | Ppat_record of (Astlib.Longident.t loc * pattern) list * closed_flag
     | Ppat_record_unboxed_product of (Astlib.Longident.t loc * pattern) list * closed_flag
     | Ppat_array of mutable_flag * pattern list
+    | Ppat_slice of mutable_flag * slice_pattern
     | Ppat_or of pattern * pattern
     | Ppat_constraint of pattern * core_type option * Modes.t
     | Ppat_type of Astlib.Longident.t loc
     | Ppat_addr of mutable_flag * pattern
+    | Ppat_deref of pattern
+    | Ppat_alias_deref of pattern * string loc
     | Ppat_lazy of pattern
     | Ppat_unpack of string option loc
     | Ppat_exception of pattern

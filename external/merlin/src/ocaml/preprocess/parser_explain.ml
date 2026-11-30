@@ -9,6 +9,8 @@ let nullable (type a) : a MenhirInterpreter.nonterminal -> bool =
   | N_type_parameters -> true
   | N_type_kind -> true
   | N_structure -> true
+  | N_slice_suffix -> true
+  | N_slice_items -> true
   | N_signature -> true
   | N_reversed_llist_unboxed_access_ -> true
   | N_reversed_llist_preceded_CONSTRAINT_constrain__ -> true

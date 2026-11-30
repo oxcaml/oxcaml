@@ -2745,6 +2745,9 @@ let prepare_error err =
         Style.inline_code ".n" Style.inline_code ".:" Style.inline_code ".:L"
         Style.inline_code ".:l" Style.inline_code ".:n"
         Style.inline_code ".idx_imm" Style.inline_code ".idx_mut"
+  | Multiple_slice_rests loc ->
+      Location.errorf ~source ~loc
+        "Syntax error: A slice pattern can have at most one rest."
 
 let () =
   Location.register_error_of_exn

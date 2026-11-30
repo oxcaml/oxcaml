@@ -423,8 +423,17 @@ let rec subst_patt initial ~by patt =
       { patt with pat_desc = Tpat_array (m, sort, List.map lst ~f) }
     | Tpat_or (p1, p2, row) ->
       { patt with pat_desc = Tpat_or (f p1, f p2, row) }
+    | Tpat_slice ({ elements; _ } as slice) ->
+      { patt with
+        pat_desc =
+          Tpat_slice { slice with elements = map_slice_pattern f elements }
+      }
     | Tpat_addr (mut, sort, p) ->
       { patt with pat_desc = Tpat_addr (mut, sort, f p) }
+    | Tpat_deref ({ pattern; _ } as deref) ->
+      { patt with
+        pat_desc = Tpat_deref { deref with pattern = Option.map pattern ~f }
+      }
     | Tpat_lazy p -> { patt with pat_desc = Tpat_lazy (f p) }
 
 let rec rm_sub patt sub =
@@ -474,8 +483,17 @@ let rec rm_sub patt sub =
     if p1 == sub then p2
     else if p2 == sub then p1
     else { patt with pat_desc = Tpat_or (f p1, f p2, row) }
+  | Tpat_slice ({ elements; _ } as slice) ->
+    { patt with
+      pat_desc =
+        Tpat_slice { slice with elements = map_slice_pattern f elements }
+    }
   | Tpat_addr (mut, sort, p) ->
     { patt with pat_desc = Tpat_addr (mut, sort, f p) }
+  | Tpat_deref ({ pattern; _ } as deref) ->
+    { patt with
+      pat_desc = Tpat_deref { deref with pattern = Option.map pattern ~f }
+    }
   | Tpat_lazy p -> { patt with pat_desc = Tpat_lazy (f p) }
 
 let rec qualify_constructors ~unmangling_tables f pat =
@@ -559,7 +577,14 @@ let rec qualify_constructors ~unmangling_tables f pat =
       Tpat_array (m, sort, List.map ps ~f:(qualify_constructors f))
     | Tpat_or (p1, p2, row_desc) ->
       Tpat_or (qualify_constructors f p1, qualify_constructors f p2, row_desc)
+    | Tpat_slice ({ elements; _ } as slice) ->
+      Tpat_slice
+        { slice with
+          elements = map_slice_pattern (qualify_constructors f) elements
+        }
     | Tpat_addr (mut, sort, p) -> Tpat_addr (mut, sort, qualify_constructors f p)
+    | Tpat_deref ({ pattern = Some p; _ } as deref) ->
+      Tpat_deref { deref with pattern = Some (qualify_constructors f p) }
     | Tpat_lazy p -> Tpat_lazy (qualify_constructors f p)
     | desc -> desc
   in
@@ -573,8 +598,10 @@ let find_branch patterns sub =
       match patt.pat_desc with
       | Tpat_any | Tpat_var _ | Tpat_constant _
       | Tpat_variant (_, None, _)
-      | Tpat_unboxed_bool _ | Tpat_unboxed_unit | Tpat_fun_layout _ -> false
+      | Tpat_unboxed_bool _ | Tpat_unboxed_unit | Tpat_fun_layout _
+      | Tpat_deref { pattern = None; _ } -> false
       | Tpat_alias { pattern = p; _ }
+      | Tpat_deref { pattern = Some p; _ }
       | Tpat_variant (_, Some p, _)
       | Tpat_addr (_, _, p)
       | Tpat_lazy p -> is_sub_patt p ~sub
@@ -585,6 +612,8 @@ let find_branch patterns sub =
       | Tpat_construct (_, _, _, lst, _) ->
         List.exists lst ~f:(fun (_, p) -> is_sub_patt ~sub p)
       | Tpat_array (_, _, lst) -> List.exists lst ~f:(is_sub_patt ~sub)
+      | Tpat_slice { elements; _ } ->
+        List.exists (slice_element_patterns elements) ~f:(is_sub_patt ~sub)
       | Tpat_record (subs, _, _) ->
         List.exists subs ~f:(fun (_, _, p) -> is_sub_patt p ~sub)
       | Tpat_record_unboxed_product (subs, _, _) ->
@@ -658,9 +687,11 @@ module Conv = struct
       | Tpat_var { name = { txt = "*extension*"; _ } as nm; _ } ->
         (* PR#7330 *)
         mkpat (Ppat_var nm)
-      | Tpat_any | Tpat_var _ | Tpat_fun_layout _ -> mkpat Ppat_any
+      | Tpat_any | Tpat_var _ | Tpat_fun_layout _
+      | Tpat_deref { pattern = None; _ } -> mkpat Ppat_any
       | Tpat_constant c -> mkpat (Ppat_constant (Untypeast.constant c))
-      | Tpat_alias { pattern = p; _ } -> loop p
+      | Tpat_alias { pattern = p; _ } | Tpat_deref { pattern = Some p; _ } ->
+        loop p
       | Tpat_tuple lst ->
         let lst = List.map ~f:(fun (lbl, p, _sort) -> (lbl, loop p)) lst in
         mkpat (Ppat_tuple (lst, Closed))
@@ -695,6 +726,23 @@ module Conv = struct
           | Immutable -> Immutable
         in
         mkpat (Ppat_array (mut, lst))
+      | Tpat_slice { mutability; elements; _ } ->
+        let mut : Asttypes.mutable_flag =
+          match mutability with
+          | Mutable _mode -> Mutable
+          | Immutable -> Immutable
+        in
+        let elements =
+          match elements with
+          | Tslice_closed lst -> Pslice_closed (List.map ~f:loop lst)
+          | Tslice_open { prefix; rest_var = _; suffix } ->
+            Pslice_open
+              { prefix = List.map ~f:loop prefix;
+                rest = None;
+                suffix = List.map ~f:loop suffix
+              }
+        in
+        mkpat (Ppat_slice (mut, elements))
       | Tpat_addr (mut, _, p) ->
         let mut : Asttypes.mutable_flag =
           match mut with

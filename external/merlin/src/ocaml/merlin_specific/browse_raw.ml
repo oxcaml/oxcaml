@@ -399,8 +399,10 @@ let of_pattern_desc (type k) (desc : k pattern_desc) =
   match desc with
   | Tpat_any | Tpat_var _ | Tpat_constant _
   | Tpat_variant (_, None, _)
-  | Tpat_unboxed_bool _ | Tpat_unboxed_unit | Tpat_fun_layout _ -> id_fold
+  | Tpat_unboxed_bool _ | Tpat_unboxed_unit | Tpat_fun_layout _
+  | Tpat_deref { pattern = None; _ } -> id_fold
   | Tpat_alias { pattern = p; _ }
+  | Tpat_deref { pattern = Some p; _ }
   | Tpat_variant (_, Some p, _)
   | Tpat_addr (_, _, p)
   | Tpat_lazy p
@@ -416,6 +418,8 @@ let of_pattern_desc (type k) (desc : k pattern_desc) =
            ** list_fold (fun (_, jkind) -> of_jkind_annotation_opt jkind) jkinds)
          t
   | Tpat_array (_, _, ps) -> list_fold of_pattern ps
+  | Tpat_slice { elements; _ } ->
+    list_fold of_pattern (slice_element_patterns elements)
   | Tpat_record (ls, _, _) ->
     list_fold
       (fun (lid_loc, desc, p) ->

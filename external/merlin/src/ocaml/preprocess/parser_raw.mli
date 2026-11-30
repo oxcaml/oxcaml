@@ -75,6 +75,8 @@ type token =
   | LBRACKETATATAT
   | LBRACKETATAT
   | LBRACKETAT
+  | LBRACKETAMPERCOLON
+  | LBRACKETAMPERBAR
   | LBRACKET
   | LBRACELESS
   | LBRACE
@@ -137,6 +139,7 @@ type token =
   | DOLLAR
   | DOCSTRING of (Docstrings.docstring)
   | DO
+  | DEREF
   | CONSTRAINT
   | COMMENT of (string * Location.t)
   | COMMA
@@ -285,6 +288,8 @@ module MenhirInterpreter : sig
     | T_LBRACKETATATAT : unit terminal
     | T_LBRACKETATAT : unit terminal
     | T_LBRACKETAT : unit terminal
+    | T_LBRACKETAMPERCOLON : unit terminal
+    | T_LBRACKETAMPERBAR : unit terminal
     | T_LBRACKET : unit terminal
     | T_LBRACELESS : unit terminal
     | T_LBRACE : unit terminal
@@ -347,6 +352,7 @@ module MenhirInterpreter : sig
     | T_DOLLAR : unit terminal
     | T_DOCSTRING : (Docstrings.docstring) terminal
     | T_DO : unit terminal
+    | T_DEREF : unit terminal
     | T_CONSTRAINT : unit terminal
     | T_COMMENT : (string * Location.t) terminal
     | T_COMMA : unit terminal
@@ -414,6 +420,9 @@ module MenhirInterpreter : sig
     | N_str_exception_declaration : (Parsetree.type_exception * string Location.loc option) nonterminal
     | N_spliceable_type : (Parsetree.core_type) nonterminal
     | N_spliceable_expr : (Parsetree.expression) nonterminal
+    | N_slice_suffix : (Parsetree.pattern list) nonterminal
+    | N_slice_rest : (string Location.loc option) nonterminal
+    | N_slice_items : (Parsetree.slice_pattern) nonterminal
     | N_single_attr_id : (string) nonterminal
     | N_simple_pattern_not_ident : (Parsetree.pattern) nonterminal
     | N_simple_pattern_extend_modes_or_poly : (Parsetree.pattern) nonterminal
@@ -432,6 +441,7 @@ module MenhirInterpreter : sig
     | N_separated_or_terminated_nonempty_list_SEMI_expr_ : (Parsetree.expression list) nonterminal
     | N_separated_nonempty_list_BAR_mode_bound_elem_ : (Parsetree.mode_bound) nonterminal
     | N_separated_nonempty_list_AMPERSAND_mode_bound_elem_ : (Parsetree.mode_bound) nonterminal
+    | N_second_slice_rest : (Parsetree.pattern list) nonterminal
     | N_row_field : (Parsetree.row_field) nonterminal
     | N_reversed_separated_nontrivial_llist_COMMA_one_type_parameter_of_several_ : (Parsetree.core_type list) nonterminal
     | N_reversed_separated_nonempty_llist_STAR_labeled_tuple_typ_element_ : ((string option * Parsetree.core_type) list) nonterminal

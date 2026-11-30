@@ -62,6 +62,17 @@ and copy_directive_argument_desc_with_loc :
       Ast_999.Parsetree.Pdir_ident (copy_Longident_t ~loc x0)
   | Ast_500.Parsetree.Pdir_bool x0 -> Ast_999.Parsetree.Pdir_bool x0
 
+and copy_slice_pattern :
+    Ast_500.Parsetree.slice_pattern -> Ast_999.Parsetree.slice_pattern = function
+  | Ast_500.Parsetree.Pslice_closed x0 ->
+      Ast_999.Parsetree.Pslice_closed (List.map copy_pattern x0)
+  | Ast_500.Parsetree.Pslice_open { prefix; rest; suffix } ->
+      Ast_999.Parsetree.Pslice_open
+        { prefix = List.map copy_pattern prefix;
+          rest = Option.map (copy_loc (fun x -> x)) rest;
+          suffix = List.map copy_pattern suffix;
+        }
+
 and copy_expression :
     Ast_500.Parsetree.expression -> Ast_999.Parsetree.expression =
   fun {
@@ -673,6 +684,8 @@ and copy_pattern_desc_with_loc :
           copy_closed_flag x1 )
   | Ast_500.Parsetree.Ppat_array (x0, x1) ->
       Ast_999.Parsetree.Ppat_array (copy_mutable_flag x0, List.map copy_pattern x1)
+  | Ast_500.Parsetree.Ppat_slice (x0, x1) ->
+      Ast_999.Parsetree.Ppat_slice (copy_mutable_flag x0, copy_slice_pattern x1)
   | Ast_500.Parsetree.Ppat_or (x0, x1) ->
       Ast_999.Parsetree.Ppat_or (copy_pattern x0, copy_pattern x1)
   | Ast_500.Parsetree.Ppat_constraint (x0, x1, x2) ->
@@ -684,6 +697,11 @@ and copy_pattern_desc_with_loc :
       Ast_999.Parsetree.Ppat_type (copy_loc (copy_Longident_t ~loc:x0.Location.loc) x0)
   | Ast_500.Parsetree.Ppat_addr (x0, x1) ->
       Ast_999.Parsetree.Ppat_addr (copy_mutable_flag x0, copy_pattern x1)
+  | Ast_500.Parsetree.Ppat_deref x0 ->
+      Ast_999.Parsetree.Ppat_deref (copy_pattern x0)
+  | Ast_500.Parsetree.Ppat_alias_deref (x0, x1) ->
+      Ast_999.Parsetree.Ppat_alias_deref
+        (copy_pattern x0, copy_loc (fun x -> x) x1)
   | Ast_500.Parsetree.Ppat_lazy x0 ->
       Ast_999.Parsetree.Ppat_lazy (copy_pattern x0)
   | Ast_500.Parsetree.Ppat_unpack x0 ->

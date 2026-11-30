@@ -418,6 +418,11 @@ module Parsetree = struct
           *)
     | Ppat_array of mutable_flag * pattern list
         (** Pattern [[| P1; ...; Pn |]] or [[: P1; ...; Pn :]] *)
+    | Ppat_slice of mutable_flag * slice_pattern
+        (** [Ppat_slice(flag, elements)] represents:
+            - [[&| ... |]] when [flag] is [Mutable]
+            - [[&: ... :]] when [flag] is [Immutable]
+           *)
     | Ppat_or of pattern * pattern  (** Pattern [P1 | P2] *)
     | Ppat_constraint of pattern * core_type option * modes
         (** [Ppat_constraint(tyopt, modes)] represents:
@@ -430,6 +435,9 @@ module Parsetree = struct
             - [addr_ P]     when [flag] is [Mutable]
             - [addr_imm_ P] when [flag] is [Immutable]
          *)
+    | Ppat_deref of pattern  (** Pattern [deref_ P] *)
+    | Ppat_alias_deref of pattern * string loc
+        (** Pattern [P as deref_ x] *)
     | Ppat_lazy of pattern  (** Pattern [lazy P] *)
     | Ppat_unpack of string option loc
         (** [Ppat_unpack(s)] represents:
@@ -443,6 +451,20 @@ module Parsetree = struct
     | Ppat_effect of pattern * pattern (** Pattern [effect P P] *)
     | Ppat_extension of extension  (** Pattern [[%id]] *)
     | Ppat_open of Longident.t loc * pattern  (** Pattern [M.(P)] *)
+
+  (** The elements of a slice pattern *)
+  and slice_pattern (*IF_CURRENT = Parsetree.slice_pattern *) =
+    | Pslice_closed of pattern list  (** [P1; ...; Pn] *)
+    | Pslice_open of
+        { prefix : pattern list;
+          rest : string loc option;
+          suffix : pattern list;
+        }
+        (** [Pslice_open { prefix = [P1; ...; Pn]; rest; suffix = [Q1; ...; Qm] }]
+            represents:
+            - [P1; ...; Pn; ..; Q1; ...; Qm] when [rest] is [None]
+            - [P1; ...; Pn; .. as x; Q1; ...; Qm] when [rest] is [Some x]
+         *)
 
   (** {2 Value expressions} *)
 

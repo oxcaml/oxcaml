@@ -921,36 +921,16 @@ rule token state = parse
         (* Put back the '[' and return just LESS *)
         produce_and_backtrack lexbuf LESS 1
     }
-<<<<<<< Merlin:temp-demo-rebase
   | "<-" { return LESSMINUS }
   | "="  { return EQUAL }
   | "["  { return LBRACKET }
   | "[|" { return LBRACKETBAR }
   | "[:" { return LBRACKETCOLON }
+  | "[&|" { return LBRACKETAMPERBAR }
+  | "[&:" { return LBRACKETAMPERCOLON }
   | "[<" { return LBRACKETLESS }
   | "[>" { return LBRACKETGREATER }
   | "]"  { return RBRACKET }
-||||||| Compiler:last-imported
-  | "<-" { LESSMINUS }
-  | "="  { EQUAL }
-  | "["  { LBRACKET }
-  | "[|" { LBRACKETBAR }
-  | "[:" { LBRACKETCOLON }
-  | "[<" { LBRACKETLESS }
-  | "[>" { LBRACKETGREATER }
-  | "]"  { RBRACKET }
-=======
-  | "<-" { LESSMINUS }
-  | "="  { EQUAL }
-  | "["  { LBRACKET }
-  | "[|" { LBRACKETBAR }
-  | "[:" { LBRACKETCOLON }
-  | "[&|" { LBRACKETAMPERBAR }
-  | "[&:" { LBRACKETAMPERCOLON }
-  | "[<" { LBRACKETLESS }
-  | "[>" { LBRACKETGREATER }
-  | "]"  { RBRACKET }
->>>>>>> Compiler:HEAD
   | "]>" {
       if Syntax_mode.quotations_enabled () then
         return RBRACKETGREATER
