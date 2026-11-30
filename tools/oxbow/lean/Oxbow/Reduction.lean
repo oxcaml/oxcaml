@@ -12,6 +12,18 @@ inductive Reduce (Step : Expr → Expr → Prop) : Expr → Value → Prop where
     (reduce : Reduce Step e' v)
     : Reduce Step e v
 
+inductive Steps (Step : Expr → Expr → Prop) : Expr → Expr → Prop where
+  | rfl {e} : Steps Step e e
+  | trans {a b c} (ab : Step a b) (bc : Steps Step b c) : Steps Step a c
+
+theorem Reduce.ofSteps {Step e v}
+    (steps : Steps Step e (.val v))
+    : Reduce Step e v := by
+  generalize E : (Expr.val v) = e' at steps
+  induction steps generalizing v with subst E
+  | rfl => exact .alreadyReduced
+  | @trans a b c ab bc ih => exact .step ab (ih rfl)
+
 @[simp]
 def _root_.Oxbow.Model.Primitive.makeBlock.saturatedAfter (stack : List Value)
     : Expr → Option Block
@@ -406,5 +418,69 @@ instance referenceStepRelationIsValid : StepRelation Step' where
   modulo := .modulo
   switchScrutinee := .switchScrutinee
   switchImmediate := .switchImmediate
+
+theorem congruence {Step : Expr → Expr → Prop} {e e' : Expr}
+    (steps : Steps Step e e') (f : Expr → Expr)
+    (fPreservesStep : ∀ {a b}, Step a b → Step (f a) (f b))
+    : Steps Step (f e) (f e') := by
+  induction steps with
+  | rfl => exact .rfl
+  | trans ab _ ih => exact .trans (fPreservesStep ab) ih
+
+@[simp]
+def _root_.Oxbow.Model.Expr.reduce? : Expr → ExceptT Expr Option Value
+  | .apply func arg => do
+    let funcVal ← func.reduce?
+    let argVal ← arg.reduce?
+    match funcVal with
+    | .indirection
+        (.noMutableFields { tag := 247, contents := .closure body }) =>
+      let bodyMaybeNoLongerVal := body.substitute argVal
+      bodyMaybeNoLongerVal.reduce?
+    | _ => throw (.apply (.val funcVal) (.val argVal))
+  | .val v => pure v
+  | e => throw e
+partial_fixpoint
+
+theorem reduceRefinesReduction {e v}
+    (reduced : e.reduce? = .some (.ok v))
+    {Step : _} [S : StepRelation Step]
+    : Reduce Step e v := by
+  refine
+    Expr.reduce?.fixpoint_induct
+      (motive := fun f => ∀ {e v},
+        (reduced : (f e).run = .some (.ok v)) →
+        Reduce Step e v)
+      (Lean.Order.admissible_pi_apply _ (fun e =>
+        Lean.Order.admissible_pi _ (fun v =>
+          Lean.Order.Option.admissible_eq_some _ (Except.ok v))))
+      (fun recur ih e v reduced => ?_)
+      reduced
+  simp [ExceptT.run] at *
+  split at reduced
+  next func arg =>
+    simp only [bind, ExceptT.bind, Option.bind, ExceptT.mk] at reduced
+    rcases hf : recur func with _ | (_ | funcVal) <;>
+      simp [hf, ExceptT.bindCont] at reduced
+    rcases ha : recur arg with _ | (_ | argVal) <;>
+      simp [ha, ExceptT.bindCont] at reduced
+    split at reduced
+    · specialize ih reduced
+      -- TODO: use congruence
+      sorry
+    · cases Option.some.inj reduced
+  next =>
+    have h := Option.some.inj reduced
+    cases h
+    exact .alreadyReduced
+  next =>
+    cases Option.some.inj reduced
+  /-
+  induction e using noOtherMotives generalizing v Step with try trivial
+  | val alreadyValue ihValue =>
+    simp at reduced
+    subst reduced
+    exact Reduce.alreadyReduced
+  -/
 
 end Oxbow.Reduction
