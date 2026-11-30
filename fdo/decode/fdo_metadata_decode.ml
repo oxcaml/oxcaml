@@ -28,7 +28,6 @@
 
 module Hash = Fdo_counter.Position_hash
 module Metadata_format = Fdo_metadata_format
-module Counter_table = Metadata_format.Counter_table
 
 exception Malformed of string
 
@@ -100,79 +99,63 @@ module Reader = struct
     Seq.fold_left (fun acc _ -> f t acc) init (Seq.init n Fun.id)
 end
 
-let read_counter_table r =
-  let nodes =
-    Reader.list r ~f:(fun r : Counter_table.Node.t ->
-        let hash = Reader.hash r in
-        let context =
-          match Reader.uleb r with 0 -> None | index -> Some (index - 1)
-        in
-        { hash; context })
-  in
-  match Counter_table.of_nodes nodes with
-  | Some table -> table
-  | None -> fail "counter context does not precede the counter"
+let read_hashes r = Reader.list r ~f:Reader.hash
 
-let read_counter r table =
-  match Counter_table.find table (Reader.uleb r) with
-  | Some counter -> counter
-  | None -> fail "counter index outside the table"
+(* The counter of an entry, in full or relative to [previous]. *)
+let read_counter r ~previous ~shared =
+  let counter =
+    if not shared
+    then read_hashes r
+    else
+      let drop = Reader.uleb r in
+      let push = read_hashes r in
+      match Metadata_format.Counter_sharing.apply ~previous { drop; push } with
+      | Some counter -> counter
+      | None ->
+        fail "shared counter drops more hashes than the previous one has"
+  in
+  if List.is_empty counter then fail "empty counter";
+  counter
 
 let address_in ~start ~finish offset =
   let address = Int64.add start (Int64.of_int offset) in
   if Int64.compare address finish >= 0 then fail "address outside function";
   address
 
-let read_operand r ~start ~finish ~address
-    (operand : unit Metadata_format.Operand.t) : int64 Metadata_format.Operand.t
-    =
-  match operand with
-  | Return_address () ->
+let read_entry r ~start ~finish ~previous : _ Metadata_format.Entry.t =
+  let address = address_in ~start ~finish (Reader.uleb r) in
+  let return_address () =
     let length = Reader.uleb r in
     if length = 0 then fail "empty call instruction";
     let return_address = Int64.add address (Int64.of_int length) in
     if Int64.compare return_address finish > 0
     then fail "call instruction outside function";
-    Return_address return_address
-  | Target () -> Target (address_in ~start ~finish (Reader.uleb r))
-
-(* The operand comes before the counter. *)
-let read_action r table ~start ~finish ~address (kind : Metadata_format.Kind.t)
-    =
-  let operand =
-    Option.map
-      (read_operand r ~start ~finish ~address)
-      (Metadata_format.Kind.operand kind)
+    return_address
   in
-  let counter =
-    if Metadata_format.Kind.has_counter kind
-    then Some (read_counter r table)
-    else None
-  in
-  match Metadata_format.Kind.to_action kind ~operand ~counter with
-  | Some action -> action
-  | None -> fail "inconsistent entry"
+  let target () = address_in ~start ~finish (Reader.uleb r) in
+  let flags = Reader.byte r in
+  match
+    Metadata_format.Action.of_flags flags ~return_address ~target
+      ~counter:(read_counter r ~previous)
+  with
+  | Some action -> { address; action }
+  | None -> fail "invalid flags"
 
-let read_entry r table ~start ~finish : _ Metadata_format.Entry.t =
-  let address = address_in ~start ~finish (Reader.uleb r) in
-  let kind =
-    match Metadata_format.Kind.of_flags (Reader.byte r) with
-    | Some kind -> kind
-    | None -> fail "invalid flags"
-  in
-  { address; action = read_action r table ~start ~finish ~address kind }
-
-let read_function r table : _ Metadata_format.Function.t =
+let read_function r : _ Metadata_format.Function.t =
   let start = Reader.u64 r in
   let length = Reader.uleb r in
   if length = 0 then fail "empty function";
   let finish = Int64.add start (Int64.of_int length) in
   if Int64.unsigned_compare finish start <= 0
   then fail "function range overflow";
-  { start;
-    finish;
-    entries = Reader.list r ~f:(fun r -> read_entry r table ~start ~finish)
-  }
+  let _, rev_entries =
+    Reader.fold r ~init:(Metadata_format.Counter_sharing.initial, [])
+      ~f:(fun r (previous, rev_entries) ->
+        let entry = read_entry r ~start ~finish ~previous in
+        ( Metadata_format.Counter_sharing.next ~previous entry.action,
+          entry :: rev_entries ))
+  in
+  { start; finish; entries = List.rev rev_entries }
 
 (* CR-someday yusumez: hashes are 32 bits, so collisions are possible. As in
    [Fdo_metadata_encode], the tables keep the first binding. *)
@@ -206,8 +189,7 @@ let read_fragment metadata ~debug_str ~body_hashes ~names pos =
   let version = Reader.uleb r in
   if version <> Metadata_format.version
   then fail "unsupported version %d" version;
-  let table = read_counter_table r in
-  let functions = Reader.list r ~f:(fun r -> read_function r table) in
+  let functions = Reader.list r ~f:read_function in
   Reader.fold r ~init:() ~f:(fun r () ->
       let hash = Reader.hash r in
       add_first body_hashes hash (Fdo_counter.Body_hash.of_int32 (Reader.u32 r)));
@@ -222,7 +204,7 @@ let read_fragment metadata ~debug_str ~body_hashes ~names pos =
           | Some reason -> reason
           | None -> fail "invalid reason of a dropped counter"
         in
-        reason, read_counter r table)
+        reason, read_hashes r)
   in
   if not (Reader.at_end r) then fail "trailing bytes in a fragment";
   (functions, dropped), limit
