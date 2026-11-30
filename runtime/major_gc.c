@@ -1775,7 +1775,10 @@ static intnat mark(intnat budget, enum mark_flag flag) {
   return budget;
 }
 
-static scanning_action_flags darken_scanning_flags = 0;
+/* Each stack is darkened once in a major cycle, so that is when we trim
+   its local arenas. */
+static scanning_action_flags darken_scanning_flags =
+  SCANNING_TRIM_LOCAL_ARENAS;
 
 void caml_darken_cont(value cont)
 {
