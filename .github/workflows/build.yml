@@ -434,10 +434,22 @@ jobs:
           USE_RUNTIME: ${{ matrix.use_runtime }}
 
       - name: Run upstream testsuite
+        id: test
         if: matrix.dwarf_tests_only != true && matrix.llvmize_tests_only != true && steps.build.conclusion == 'success' && always()
         run: bash tools/ci/actions/run-make-target.sh runtest-upstream
         env:
           COLLECT_METRICS: ${{ matrix.collect_metrics }}
+          BUILD_OCAMLPARAM: ${{ matrix.build_ocamlparam }}
+          OCAMLPARAM: ${{ matrix.ocamlparam }}
+          OCAMLRUNPARAM: ${{ matrix.ocamlrunparam }}
+          USE_RUNTIME: ${{ matrix.use_runtime }}
+
+      - name: Summarize the failed upstream tests
+        if: failure() && steps.test.outcome == 'failure'
+        continue-on-error: true
+        run: bash tools/ci/actions/summarize-ocamltest.sh
+        env:
+          MATRIX_CC: ${{ matrix.cc }}
           BUILD_OCAMLPARAM: ${{ matrix.build_ocamlparam }}
           OCAMLPARAM: ${{ matrix.ocamlparam }}
           OCAMLRUNPARAM: ${{ matrix.ocamlrunparam }}
