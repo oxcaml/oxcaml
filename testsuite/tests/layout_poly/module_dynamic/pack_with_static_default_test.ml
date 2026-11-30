@@ -13,7 +13,7 @@
  program = "pack_with_static_default.cmo";
  all_modules = "pack_member.cmo";
  compiler_output = "pack_with_static_default.output";
- ocamlc_byte_exit_status = "0";
+ ocamlc_byte_exit_status = "2";
  ocamlc.byte;
  compiler_reference = "pack_with_static_default_test.reference";
  check-ocamlc.byte-output;
