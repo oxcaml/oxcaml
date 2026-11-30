@@ -416,7 +416,7 @@ let output_cell (pos : output_pos) =
 let deleted pos = not (DLL.is_attached (output_cell pos))
 
 let label_line label =
-  Directive (Asm_targets.Asm_directives.Directive.new_label label)
+  Directive (Asm_targets.Asm_directives.Directive.new_code_label label)
 
 let insert_label_before pos label =
   DLL.insert_before (output_cell pos) (label_line label)
