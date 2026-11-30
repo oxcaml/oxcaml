@@ -652,10 +652,13 @@ let add_int_addr c1 c2 dbg = Cop (Cadda, [c1; c2], dbg)
 
 let rec add_int_out_of_heap_ptr c1 c2 dbg =
   map_tail2 c1 c2 ~f:(fun c1 c2 ->
-      match c1, c2 with
+      match c1, prefer_add c2 with
       | c, (Cconst_int (0, _) | Cconst_natint (0n, _)) -> c
       | Cop (Cadd_pointer, [c1; offset], _), c2 ->
         add_int_out_of_heap_ptr c1 (add_int offset c2 dbg) dbg
+      | c1, Cop (Caddi, [offset1; (Cconst_int _ as offset2)], _) ->
+        Cop
+          (Cadd_pointer, [add_int_out_of_heap_ptr c1 offset1 dbg; offset2], dbg)
       | c1, c2 -> Cop (Cadd_pointer, [c1; c2], dbg))
 
 let add_int_ptr ~ptr_out_of_heap c1 c2 dbg =
