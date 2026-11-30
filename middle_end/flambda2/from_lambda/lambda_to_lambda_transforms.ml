@@ -1138,13 +1138,13 @@ let rec unboxed_product_leaves ~loc (sort : S.t) arg =
     [sort, arg]
 
 (* A split vector is passed to and returned from C as the unboxed product of its
-   128-bit components, that is, like a struct of 128-bit vectors. Split components
-   of [@unpacked] products are *not* themselves unpacked. *)
+   128-bit components, that is, like a struct of 128-bit vectors. Split
+   components of [@unpacked] products are *not* themselves unpacked. *)
 let split_vectors_in_ccall ~loc (desc : L.external_call_description) args =
   let bindings = ref [] in
-  (* We have no way to respresent a packed vector product inside an unpacked product
-     argument, so we split it into multiple arguments here. This results in the same
-     calling convention as leaving it as an unpacked product. *)
+  (* We have no way to respresent a packed vector product inside an unpacked
+     product argument, so we split it into multiple arguments here. This results
+     in the same calling convention as leaving it as an unpacked product. *)
   let bind (repr : L.extern_repr) (arg : L.lambda) : L.lambda =
     match[@warning "-4"] arg with
     | Lvar _ | Lconst _ -> arg
