@@ -321,7 +321,10 @@ module Core_inclusion = struct
 
   let class_declarations ~loc:_ env ~direction:_ subst id ~mmodes decl1 decl2 =
     let modes = Includecore.child_modes (Ident.name id) mmodes in
-    match Includecore.check_modes env ~item:Class modes with
+    let crossing =
+      Mode.Crossing.modality Types.class_modality Mode.Crossing.max
+    in
+    match Includecore.check_modes env ~item:Class ~crossing modes with
     | Error e ->
         Error Error.(Core(Class_declarations(
           mdiff decl1 decl2 mmodes (Class_mode e))))
@@ -436,8 +439,9 @@ let rec print_coercion ppf c =
       pr "@[<2>struct@ %a@ %a@]"
         (print_list print_coercion2) pos_cc_list
         (print_list print_coercion3) id_pos_list
-  | Tcoerce_functor (inp, out, _) ->
-      pr "@[<2>functor@ (%a)@ (%a)@]"
+  | Tcoerce_functor (inp, out, _, staticity) ->
+      pr "@[<2>%sfunctor@ (%a)@ (%a)@]"
+        (match staticity with Static -> "template_" | Dynamic -> "")
         print_coercion inp
         print_coercion out
   | Tcoerce_primitive {pc_desc; pc_env = _; pc_type}  ->
@@ -744,11 +748,7 @@ and try_modtypes ~core ~direction ~loc env subst ~modes
             match strengthened_modtypes ~core ~direction ~loc ~aliasable:true
                     env subst ~modes md.md_type p1 mty2 orig_shape
             with
-            | Ok _ as x ->
-              (* [Typemod.type_module_path_aux] normally enforces that module
-                 paths are representable, but it skips this check for aliases *)
-                Env.check_module_path_representable ~loc p1 env;
-                x
+            | Ok _ as x -> x
             | Error reason -> Error (Error.After_alias_expansion reason)
           end
         | exception Not_found ->
@@ -815,10 +815,6 @@ and try_modtypes ~core ~direction ~loc env subst ~modes
           in
           Ok (Tcoerce_none, final_shape)
       | Ok cc_arg, Ok (cc_res, final_res_shape) ->
-          if not (staticity = Mode.Staticity.Dynamic) then
-            Misc.fatal_errorf
-              "Includemod.try_modtypes: template functor coercion at %a"
-              Location.print_loc_in_lowercase loc;
           let final_shape =
             if final_res_shape == res_shape
             then orig_shape
@@ -844,7 +840,7 @@ and try_modtypes ~core ~direction ~loc env subst ~modes
               (Yielding.join (funct_yielding :: param_yielding))
           in
           Ok
-            (Tcoerce_functor(cc_arg, cc_res, application_yielding),
+            (Tcoerce_functor(cc_arg, cc_res, application_yielding, staticity),
              final_shape)
       | _, Error {Error.symptom = Error.Functor Error.Params res; _} ->
           let got = Error.cons_arg (force_functor_parameter param1) res.got in
@@ -1109,13 +1105,7 @@ and signature_components :
                 | Mp_present, Mp_present, _ -> true, item
                 | _, Mp_absent, _ -> false, item
                 | Mp_absent, Mp_present, Mty_alias p1 ->
-                    let materialize_alias cc =
-                      (* [Typemod.type_module_path_aux] normally enforces that
-                         module paths are representable, but it skips this
-                         check for aliases *)
-                      Env.check_module_path_representable ~loc p1 env;
-                      Tcoerce_alias (env, p1, cc)
-                    in
+                    let materialize_alias cc = Tcoerce_alias (env, p1, cc) in
                     true, Result.map materialize_alias item
                 | Mp_absent, Mp_present, _ -> assert false
               in

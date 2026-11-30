@@ -48,6 +48,9 @@ module Code_age_relation : sig
 
   val get_older_version_of : t -> Code_id.t -> Code_id.t option
 
+  val rewrite_newer_version_of :
+    t -> f:(newer:Code_id.t -> older:Code_id.t -> Code_id.t option) -> t
+
   val all_code_ids_for_export : t -> Code_id.Set.t
 
   val apply_renaming : t -> Renaming.t -> t
@@ -808,6 +811,8 @@ val prove_unique_fully_constructed_immutable_heap_block :
 
 val prove_is_int : Typing_env.t -> t -> bool proof_of_property
 
+val prove_is_null : Typing_env.t -> t -> bool proof_of_property
+
 (* Either a tagged integer or a null poitner. *)
 val prove_is_not_a_pointer : Typing_env.t -> t -> bool proof_of_property
 
@@ -1066,6 +1071,8 @@ module Rewriter : sig
 
     val tag_immediate : 'a t -> 'a t
 
+    val nullable : 'a t -> 'a t
+
     val immutable_block :
       is_unique:bool ->
       Tag.t ->
@@ -1116,14 +1123,22 @@ module Rewriter : sig
         [ofs] of a block with abstraction [t]. [ty] is the type of the field.
 
         If a [tag] is provided, the block is guaranteed to have the
-        corresponding tag; otherwise, it could have any tag. *)
+        corresponding tag; otherwise, it could have any tag.
+
+        If [Unknown] is returned, the type of the field will be forgotten. *)
     val block_slot :
-      ?tag:Tag.t -> t -> Target_ocaml_int.t -> typing_env -> flambda_type -> t
+      ?tag:Tag.t ->
+      t ->
+      Target_ocaml_int.t ->
+      typing_env ->
+      flambda_type ->
+      t Or_unknown.t
 
     (** [array_slot t ofs env ty] returns the abstraction of an array field at
         offset [ofs] of an array with abstraction [t]. [ty] is the type of the
         field. *)
-    val array_slot : t -> Target_ocaml_int.t -> typing_env -> flambda_type -> t
+    val array_slot :
+      t -> Target_ocaml_int.t -> typing_env -> flambda_type -> t Or_unknown.t
 
     type set_of_closures
 
@@ -1136,13 +1151,21 @@ module Rewriter : sig
       Function_slot.t ->
       Code_id.t ->
       flambda_type ->
-      t
+      t Or_unknown.t
 
     val value_slot :
-      set_of_closures -> Value_slot.t -> typing_env -> flambda_type -> t
+      set_of_closures ->
+      Value_slot.t ->
+      typing_env ->
+      flambda_type ->
+      t Or_unknown.t
 
     val function_slot :
-      set_of_closures -> Function_slot.t -> typing_env -> flambda_type -> t
+      set_of_closures ->
+      Function_slot.t ->
+      typing_env ->
+      flambda_type ->
+      t Or_unknown.t
   end) : sig
     val rewrite : typing_env -> (Symbol.t -> X.t) -> typing_env
 

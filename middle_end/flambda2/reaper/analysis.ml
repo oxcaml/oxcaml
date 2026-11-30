@@ -248,9 +248,14 @@ let solve (type f) (problem : f Traverse.Problem.t)
     | ( With_types types_rewrite_context,
         With_types final_typing_env,
         With_types unit_symbol ) ->
+      let final_typing_env =
+        Types_rewriter.rewrite_typing_env types_rewrite_context ~unit_symbol
+          final_typing_env
+      in
       With_types
-        (Types_rewriter.rewrite_typing_env types_rewrite_context ~unit_symbol
-           final_typing_env)
+        (Typing_env.with_code_age_relation final_typing_env
+           (UA.rewrite_code_age_relation code_changes
+              (Typing_env.code_age_relation final_typing_env)))
   in
   { analysis_scope;
     has_usage = Datalog.get_table PTA.Relations.has_usage_tbl db;
@@ -277,6 +282,36 @@ let get_changed_representation (solution : _ Solution.t) cn =
 
 let has_use (solution : _ Solution.t) v =
   Code_id_or_name.Map.mem v solution.has_usage
+
+type decision =
+  | Keep
+  | Delete
+  | Unbox of Unboxing_analysis.unboxed
+
+let get_decision solution name =
+  let is_used =
+    Name.pattern_match name
+      ~symbol:(fun _ -> has_use solution (Code_id_or_name.name name))
+      ~var:(fun var ->
+        match Variable.kind var with
+        (* CR ncourant: we should probably properly track regions *)
+        | Region | Rec_info -> true
+        | Value | Naked_number _ -> has_use solution (Code_id_or_name.name name))
+  in
+  (* CR bclement: it would be nice to handle fixed arity continuations here as
+     well *)
+  if not is_used
+  then Delete
+  else
+    match get_unboxed_fields solution (Code_id_or_name.name name) with
+    | Some fields -> Unbox fields
+    | None -> Keep
+
+let code_id_has_use (solution : _ Solution.t) code_id =
+  (* code_ids from outside the analysis scope can have been used arbitrarily
+     outside the scope *)
+  has_use solution (Code_id_or_name.code_id code_id)
+  || not (Analysis_scope.contains_code_id solution.analysis_scope code_id)
 
 let field_used (solution : _ Solution.t) v f =
   match

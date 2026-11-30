@@ -161,12 +161,14 @@ let make_boxed_const_int (i, m) : static_data =
 %token KWD_MASK [@symbol "mask"]
 %token KWD_MUTABLE [@symbol "mutable"]
 %token KWD_NATIVEINT [@symbol "nativeint"]
+%token KWD_NEEDED_BY_PHANTOM_LET [@symbol "needed_by_phantom_let"]
 %token KWD_NEVER  [@symbol "never"]
 %token KWD_NEWER_VERSION_OF [@symbol "newer_version_of"]
 %token KWD_NOALLOC [@symbol "noalloc"]
 %token KWD_NOTRACE [@symbol "notrace"]
 %token KWD_NULL [@symbol "null"]
 %token KWD_OF     [@symbol "of"]
+%token KWD_PHANTOM [@symbol "phantom"]
 %token KWD_POISON [@symbol "poison"]
 %token KWD_POP    [@symbol "pop"]
 %token KWD_PRODUCT   [@symbol "product"]
@@ -242,7 +244,6 @@ let make_boxed_const_int (i, m) : static_data =
 %type <Fexpr.kind_with_subkind list> kinds_with_subkinds_nonempty
 %type <Fexpr.variable -> Fexpr.static_data> static_data_kind
 %type <Fexpr.symbol_binding> symbol_binding
-%type <Fexpr.is_recursive> recursive
 %type <Fexpr.is_cont_recursive> cont_recursive
 %%
 
@@ -327,12 +328,12 @@ code:
 code_header:
   | KWD_CODE;
     recursive = recursive;
-    inline = option(inline);
+    inline = ioption(inline);
     loopify = loopify_opt;
-    KWD_SIZE LPAREN; code_size = code_size; RPAREN;
-    newer_version_of = option(newer_version_of);
-    is_tupled = boption(KWD_TUPLED);
-    stub = boption(KWD_STUB);
+    code_size = ioption(code_size_annotation);
+    newer_version_of = ioption(newer_version_of);
+    is_tupled = iboption(KWD_TUPLED);
+    stub = iboption(KWD_STUB);
     id = code_id;
     { recursive, inline, loopify, id, newer_version_of, code_size, is_tupled,
       stub }
@@ -353,9 +354,9 @@ static_set_of_closures:
     KWD_END
     { { bindings; elements } }
 
-recursive:
-  | { Nonrecursive }
-  | KWD_REC { Recursive }
+%inline recursive:
+  | { (Nonrecursive : is_recursive) }
+  | KWD_REC { (Recursive : is_recursive) }
 ;
 
 mutability:
@@ -582,7 +583,8 @@ atomic_expr:
 ;
 
 let_(body):
-  | bindings = separated_nonempty_list(KWD_AND, let_binding);
+  | is_phantom = boption(KWD_PHANTOM);
+    bindings = separated_nonempty_list(KWD_AND, let_binding);
 (*  CR lwhite: I think this closure elements stuff is a bit of a hangover from
     when closures definitions contained the code as well. I imagine the closures
     used to look like:
@@ -605,12 +607,13 @@ let_(body):
  *)
     value_slots = with_value_slots_opt;
     KWD_IN body = body;
-    { ({ bindings; value_slots; body } : let_) }
+    { ({ bindings; value_slots; body; is_phantom } : let_) }
 ;
 
 let_binding:
-  | var = variable EQUAL defining_expr = named
-    { { var; defining_expr } }
+  | needed_by_phantom_let = boption(KWD_NEEDED_BY_PHANTOM_LET);
+    var = variable EQUAL defining_expr = named
+    { { var; defining_expr; needed_by_phantom_let } }
 ;
 
 with_value_slots_opt:
@@ -642,9 +645,9 @@ apply_expr:
     inlining_state = option(inlining_state);
     func = func_name_with_optional_arities;
     args = simple_args;
-    MINUSGREATER
-    r = result_continuation e = exn_continuation
+    conts = apply_continuations
      { let (func, arities) = func in
+       let (r, e) = conts in
        let (call_kind, alloc_mode) = call_kind_and_alloc_mode in {
        func;
           continuation = r;
@@ -674,16 +677,12 @@ call_kind:
     RPAREN
     { (Function (Direct { code_id; function_slot; }), alloc) }
   | KWD_CCALL; noalloc = boption(KWD_NOALLOC);
-    fat_ptr_arg_starts = loption(fat_ptr_arg_starts); AMP;
-    alloc_region = region
-    { (C_call { alloc = not noalloc; fat_ptr_arg_starts },
-      (Not_alloc_stack { alloc_region }
-        : region alloc_mode_for_applications)) }
+    fat_ptr_arg_starts = loption(fat_ptr_arg_starts);
+    alloc = alloc_mode_for_applications
+    { (C_call { alloc = not noalloc; fat_ptr_arg_starts }, alloc) }
   | KWD_MCALL LPAREN; kind = method_kind; obj = simple; RPAREN;
-      AMP; alloc_region = region
-    { (Method { kind; obj },
-        (Not_alloc_stack { alloc_region }
-          : region alloc_mode_for_applications)) }
+      alloc = alloc_mode_for_applications
+    { (Method { kind; obj }, alloc) }
 ;
 
 inline:
@@ -711,7 +710,7 @@ inlining_state_depth:
   | KWD_DEPTH LPAREN; i = plain_int; RPAREN { i }
 ;
 
-loopify_opt:
+%inline loopify_opt:
   | { None }
   | KWD_LOOPIFY LPAREN; l = loopify; RPAREN { Some l }
 ;
@@ -732,6 +731,18 @@ region:
 result_continuation:
   | c = continuation { Return c }
   | KWD_NEVER { Never_returns }
+;
+
+apply_continuations:
+  | MINUSGREATER; r = blank_or(result_continuation);
+    e = option(apply_exn_continuation)
+    { Option.value r ~default:(Return (Special Done)),
+      Option.value e ~default:(Special Error, []) }
+;
+
+apply_exn_continuation:
+  | STAR; BLANK { Special Error, [] }
+  | e = exn_continuation { e }
 ;
 
 apply_cont_expr:
@@ -922,7 +933,9 @@ field_of_block:
 ;
 
 kinded_variable:
-  | param = variable; kind = kind_with_subkind_opt { { param; kind } }
+  | needed_by_phantom_let = boption(KWD_NEEDED_BY_PHANTOM_LET);
+    param = variable; kind = kind_with_subkind_opt
+    { { param; kind; needed_by_phantom_let } }
 ;
 
 kind_with_subkind_opt:
@@ -992,6 +1005,15 @@ code_id:
 
 code_size:
   | i = plain_int { i }
+;
+
+%inline iboption(X):
+  | { false }
+  | X { true }
+;
+
+code_size_annotation:
+  | KWD_SIZE LPAREN; size = code_size; RPAREN { size }
 
 function_slot:
   | v = variable { v }
