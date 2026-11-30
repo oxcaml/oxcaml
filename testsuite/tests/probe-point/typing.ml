@@ -1,4 +1,5 @@
 (* TEST
+ flags = "-extension runtime_metaprogramming";
  expect;
 *)
 
@@ -44,6 +45,18 @@ val f : unit -> int = <fun>
 let f (x @ local) = [%probe_point "q" 0 (fst x > 0)]
 [%%expect{|
 val f : int * 'a @ local -> unit = <fun>
+|}]
+
+(* Conditions cannot refer to mutable variables. *)
+let f () =
+  let mutable x = 0 in
+  [%probe_point "q" 0 (x > 0)];
+  x <- 1
+[%%expect{|
+Line 3, characters 23-24:
+3 |   [%probe_point "q" 0 (x > 0)];
+                           ^
+Error: Mutable variable cannot be used inside a probe (at line 3, characters 2-30).
 |}]
 
 let f () = [%probe_point "r" 0 1]
@@ -106,4 +119,15 @@ Line 1, characters 11-34:
 1 | let f () = [%probe_point_counts 0]
                ^^^^^^^^^^^^^^^^^^^^^^^
 Error: %probe_point_counts must specify a single probe name as a string literal
+|}]
+
+#syntax quotations on
+
+let f () = <[ [%probe_point "r" 0] ]>
+[%%expect{|
+Line 1, characters 14-34:
+1 | let f () = <[ [%probe_point "r" 0] ]>
+                  ^^^^^^^^^^^^^^^^^^^^
+Error: Using probe points is not supported inside quoted expressions,
+       as seen at line 1, characters 14-34.
 |}]

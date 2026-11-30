@@ -1380,7 +1380,9 @@ let emit_LEA b dst src =
       assert false
 
 (* [imm_reg] is the opcode extension of the form of the instruction with an
-   immediate source, if there is one. *)
+   immediate source, if there is one. Immediate sources are not supported with
+   RIP-relative destinations, whose displacement would need adjusting for the
+   immediate that follows it. *)
 let emit_lock_op ?imm_reg ~ops b dst src =
   let fail () =
     Misc.fatal_errorf "lock op src=%a dst=%a@." print_old_arg src print_old_arg dst
@@ -1391,7 +1393,7 @@ let emit_lock_op ?imm_reg ~ops b dst src =
     emit_mod_rm_reg b rexw ops rm (rd_of_reg64 reg)
   | ((Mem _ | Mem64_RIP _) as rm), Reg32 reg, _ ->
     emit_mod_rm_reg b no_rex ops rm (rd_of_reg64 reg)
-  | ((Mem { typ = DWORD; _ } | Mem64_RIP (DWORD, _, _)) as rm), Imm n,
+  | (Mem { typ = DWORD; _ } as rm), Imm n,
     Some reg ->
     if is_imm8L n then begin
       emit_mod_rm_reg b no_rex [ 0x83 ] rm reg;
@@ -1400,7 +1402,7 @@ let emit_lock_op ?imm_reg ~ops b dst src =
       emit_mod_rm_reg b no_rex [ 0x81 ] rm reg;
       buf_int32_imm b src
     end
-  | ((Mem { typ = QWORD; _ } | Mem64_RIP (QWORD, _, _)) as rm), Imm n,
+  | (Mem { typ = QWORD; _ } as rm), Imm n,
     Some reg ->
     if is_imm8L n then begin
       emit_mod_rm_reg b rexw [ 0x83 ] rm reg;

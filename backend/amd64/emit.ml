@@ -3200,7 +3200,10 @@ let emit_probe_point_stub ((counts : Cmm.symbol), stub) =
   D.cfi_startproc ();
   if fp
   then (
+    D.cfi_remember_state ();
     push rbp;
+    (* 6 is the DWARF register number of %rbp. *)
+    D.cfi_offset ~reg:6 ~offset:(-16);
     I.mov rsp rbp);
   push rax;
   push rcx;
@@ -3214,9 +3217,13 @@ let emit_probe_point_stub ((counts : Cmm.symbol), stub) =
   I.lock_add (int 2) (mem64 QWORD ~scale:8 ~base:RAX 0 (Scalar RCX));
   pop rcx;
   pop rax;
-  if fp then pop rbp;
+  if fp
+  then (
+    pop rbp;
+    D.cfi_restore_state ());
   I.ret ();
-  D.cfi_endproc ()
+  D.cfi_endproc ();
+  emit_function_type_and_size stub
 
 let emit_probe_handler_wrapper (p : Probe_emission.probe) =
   let wrap_label = probe_handler_wrapper_name p.probe_label in

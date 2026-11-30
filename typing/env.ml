@@ -860,6 +860,7 @@ type no_open_quotations_context =
   | Variant_tag_with_attribute_qt
   | Jkind_annotation_qt
   | Layout_polymorphism_qt
+  | Probe_point_qt
   | Tconst_pat_qt of Longident.t
   | Class_type_qt
 
@@ -5417,6 +5418,8 @@ let print_unsupported_quotation ppf =
       fprintf ppf "Annotating types with kinds"
   | Layout_polymorphism_qt ->
       fprintf ppf "Layout polymorphism"
+  | Probe_point_qt ->
+      fprintf ppf "Using probe points"
   | Tconst_pat_qt tconst ->
       fprintf ppf "Adding type constraint patterns (here #%s)"
         (Format.asprintf "%a" Pprintast.longident tconst)

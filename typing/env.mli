@@ -288,6 +288,7 @@ type no_open_quotations_context =
   | Variant_tag_with_attribute_qt
   | Jkind_annotation_qt
   | Layout_polymorphism_qt
+  | Probe_point_qt
   | Tconst_pat_qt of Longident.t
   | Class_type_qt
 

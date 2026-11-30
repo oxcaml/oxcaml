@@ -9495,6 +9495,7 @@ and type_expect_
         | _ -> Error.log_and_raise loc env Probe_point_format
       in
       check_probe_name name name_loc env;
+      Env.check_no_open_quotations loc env Probe_point_qt;
       let index =
         match int_of_string_opt index with
         | Some i when i >= 0 && i < probe_point_index_limit -> i
@@ -9505,6 +9506,12 @@ and type_expect_
       Env.add_probe_point name index;
       let condition =
         Option.map (fun condition ->
+            (* As for [%probe], the condition is compiled as a separate
+               function, so it cannot refer to mutable variables. *)
+            let env =
+              Env.add_const_closure_lock (loc, Probe)
+                With_regionality.Comonadic.Const.max env
+            in
             type_expect env mode_legacy condition
               (mk_expected Predef.type_bool))
           condition
@@ -9524,6 +9531,7 @@ and type_expect_
               { pconst_desc = Pconst_string (name, _, None); _ };
             pexp_loc = name_loc; _ }, _); _ }] ->
         check_probe_name name name_loc env;
+        Env.check_no_open_quotations loc env Probe_point_qt;
         add_delayed_check
           (fun () ->
              if Option.is_none (Env.probe_point_counts_length name) then
