@@ -92,7 +92,7 @@ CAMLprim value caml_floatarray_get(value array, value index)
   return res;
 }
 
-/* [ floatarray -> int -> local_ float ] */
+/* [ floatarray -> int -> float @ local ] */
 CAMLprim value caml_floatarray_get_local(value array, value index)
 {
   intnat idx = Long_val(index);
@@ -124,7 +124,7 @@ CAMLprim value caml_array_get(value array, value index)
   return caml_array_get_addr(array, index);
 }
 
-/* [ local_ 'a array -> int -> local_ 'a ] */
+/* [ 'a array @ local -> int -> 'a @ local ] */
 CAMLprim value caml_array_get_local(value array, value index)
 {
 #ifdef FLAT_FLOAT_ARRAY
@@ -145,7 +145,7 @@ CAMLprim value caml_array_set_addr(value array, value index, value newval)
   return Val_unit;
 }
 
-/* [ local_ 'a array -> int -> local_ 'a -> unit ] where 'a != float
+/* [ 'a array @ local -> int -> 'a @ local -> unit ] where 'a != float
 
    Must be used carefully, as it can violate the "no forward pointers"
    restriction on the local stack. */
@@ -158,7 +158,7 @@ CAMLprim value caml_array_set_addr_local(value array, value index, value newval)
 }
 
 /* [ floatarray -> int -> float -> unit ]
-   [ local_ floatarray -> int -> local_ float -> unit ] */
+   [ floatarray @ local -> int -> float @ local -> unit ] */
 CAMLprim value caml_floatarray_set(value array, value index, value newval)
 {
   intnat idx = Long_val(index);
@@ -182,7 +182,7 @@ CAMLprim value caml_array_set(value array, value index, value newval)
   return caml_array_set_addr(array, index, newval);
 }
 
-/* [ local_ 'a array -> int -> local_ 'a -> unit ]
+/* [ 'a array @ local -> int -> 'a @ local -> unit ]
 
    Must be used carefully, as it can violate the "no forward pointers"
    restriction on the local stack if the array contains pointers (vs. [int]s or
@@ -212,7 +212,7 @@ CAMLprim value caml_floatarray_unsafe_get(value array, value index)
   return res;
 }
 
-/* [ floatarray -> int -> local_ float ] */
+/* [ floatarray -> int -> float @ local ] */
 CAMLprim value caml_floatarray_unsafe_get_local(value array, value index)
 {
   intnat idx = Long_val(index);
@@ -238,7 +238,7 @@ CAMLprim value caml_array_unsafe_get(value array, value index)
   return Field(array, Long_val(index));
 }
 
-/* [ local_ 'a array -> int -> local_ 'a ] */
+/* [ 'a array @ local -> int -> 'a @ local ] */
 CAMLprim value caml_array_unsafe_get_local(value array, value index)
 {
 #ifdef FLAT_FLOAT_ARRAY
@@ -258,7 +258,7 @@ static value caml_array_unsafe_set_addr(value array, value index,value newval)
   return Val_unit;
 }
 
-/* [ local_ 'a array -> int -> local_ 'a -> unit ] where 'a != float
+/* [ 'a array @ local -> int -> 'a @ local -> unit ] where 'a != float
 
    Must be used carefully, as it can violate the "no forward pointers"
    restriction on the local stack. */
@@ -271,7 +271,7 @@ static value caml_array_unsafe_set_addr_local(value array, value index,
 }
 
 /* [ floatarray -> int -> float -> unit ]
-   [ local_ floatarray -> int -> local_ float -> unit ] */
+   [ floatarray @ local -> int -> float @ local -> unit ] */
 /* [MM]: [caml_array_unsafe_set_addr] has a fence for enforcing the OCaml
    memory model through its use of [caml_modify].
    [MM] [TODO]: [caml_floatarray_unsafe_set] will also need a similar fence in
@@ -297,7 +297,7 @@ CAMLprim value caml_array_unsafe_set(value array, value index, value newval)
   return caml_array_unsafe_set_addr(array, index, newval);
 }
 
-/* [ local_ 'a array -> int -> local_ 'a -> unit ]
+/* [ 'a array @ local -> int -> 'a @ local -> unit ]
 
    Must be used carefully, as it can violate the "no forward pointers"
    restriction on the local stack if the array contains pointers (vs. [int]s or

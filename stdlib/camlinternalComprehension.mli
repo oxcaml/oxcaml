@@ -14,11 +14,11 @@ type 'a rev_list =
 (** List comprehensions are conceptually desugared in terms of difference lists,
     functions from ['a list -> 'a list], which have been built in reverse; we
     use [rev_list] instead of [list] to keep track of the reversedness and get
-    stack allocation.  All [rev_dlist] values should be [local_], as they're all
-    intermediate data structures and can also be stack allocated.  *)
+    stack allocation.  All [rev_dlist] values should be [@ local], as they're
+    all intermediate data structures and can also be stack allocated.  *)
 type 'a rev_dlist = 'a rev_list @ local -> 'a rev_list @ local
 
-(** Reverse a [local_] snoc list to get a global regular list.  To turn a local
+(** Reverse a local snoc list to get a global regular list.  To turn a local
     reversed difference list into a (global, normal, forwards) list, first
     provide it the empty snoc list ([Nil]) and then use this function to get the
     final result. *)

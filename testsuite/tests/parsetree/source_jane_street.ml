@@ -544,16 +544,13 @@ let f ~(x1 @ many)
   let x9 @ local = "hi" in
   let x10 : string @ global = "hi" in
   let x11 : int array @ contended = [| |] in
-  (* This next line actually doesn't pass the round-trip test: the parser
-     does not accept [local_] and [type] on the same let. This seems annoying
-     to fix, and we're getting rid of [local_] someday anyway. *)
-  (* let x12 : type a b c. a -> (b -> a) @ local @@ local many = fun x _ -> x in *)
+  let x12 : type a b c. (a -> (b -> a) @ local) @ local many = fun x _ -> x in
   let (x13 @ global) = "hi" in
   let (x14 @ local) y z = y + z in
   let (x15 @ local) y z : int = y + z in
   (* NO: let (x15 @ local) y z : int @@ local = y + z in *)
   let _ = ("hi" : string @ global) in
-  stack_ (x1, x2, x3, x4, x5, x9, x10, x11, (* x12, *) x13, x14, x15)
+  stack_ (x1, x2, x3, x4, x5, x9, x10, x11, x12, x13, x14, x15)
 
 [%%expect{|
 val f :
@@ -569,8 +566,9 @@ val f :
   string ->
   'd @ local ->
   'b * string * (string -> string) * ('e -> 'e) * 'c * string * string *
-  int array * string * (int -> (int -> int) @ local) *
-  (int -> (int -> int) @ local) @ local contended = <fun>
+  int array * ('f -> ('g -> 'f) @ local) * string *
+  (int -> (int -> int) @ local) * (int -> (int -> int) @ local) @ local
+  contended = <fun>
 |}]
 
 let f1 (_ @ local) = ()

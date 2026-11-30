@@ -462,7 +462,7 @@ let flambda_builds_local_closures metadata =
   Flambda_features.stack_allocation_enabled ()
   && begin match Code_metadata.first_complex_local_param metadata with
   (* `first_complex_local_param` asks "How many arguments can go on the heap?"
-     This is useful e.g. for `let f a (local_ b) c = ...`, where it's 1. For
+     This is useful e.g. for `let f a (b @ local) c = ...`, where it's 1. For
      e.g. `val f : int -> (int -> int) @ local`, it's zero, since `(int -> int)
      @ local` captures the first argument and must be local. *)
   | Index index -> index = 0
