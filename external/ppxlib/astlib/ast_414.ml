@@ -696,8 +696,8 @@ module Parsetree = struct
   and function_constraint (*IF_CURRENT = Parsetree.function_constraint *) =
     { mode_annotations : modes;
       (** The mode annotation placed on a function let-binding, e.g.
-        [let local_ f x : int -> int = ...].
-        The [local_] syntax is parsed into two nodes: the field here, and [pvb_modes].
+        [let (f @ local) x : int -> int = ...].
+        The [@ local] syntax is parsed into two nodes: the field here, and [pvb_modes].
         This field only affects the interpretation of [ret_type_constraint], while the
         latter is translated in [typecore] to [Pexp_constraint] to contrain the mode of the
         function.

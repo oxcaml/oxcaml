@@ -514,7 +514,7 @@ let simplify_direct_partial_application ~simplify_expr dacc apply
       (* At this point, we *have* to allocate the closure on the heap, even if
          the return_mode of the application was maybe_alloc_stack. Indeed,
          consider a three-argument function, of type [string -> string -> string
-         -> string], coerced to [string -> local_ t] where [type t = string ->
+         -> string], coerced to [string -> t @ local] where [type t = string ->
          string -> string].
 
          If we apply this function twice to single arguments, the first

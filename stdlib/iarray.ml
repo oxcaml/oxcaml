@@ -85,7 +85,7 @@ external unsafe_set_mutable :
 [@@layout_poly]
 
 
-(* The implementation is copied from [Array] so that [f] can be [local_] *)
+(* The implementation is copied from [Array] so that [f] can be [@ local] *)
 let init l (f @ local) =
   if l = 0 then unsafe_of_array [||] else
   if l < 0 then invalid_arg "Iarray.init"

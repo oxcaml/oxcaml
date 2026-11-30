@@ -544,9 +544,7 @@ let f ~(x1 @ many)
   let x9 @ local = "hi" in
   let x10 : string @ global = "hi" in
   let x11 : int array @ contended = [| |] in
-  (* This next line actually doesn't pass the round-trip test: the parser
-     does not accept [local_] and [type] on the same let. This seems annoying
-     to fix, and we're getting rid of [local_] someday anyway. *)
+  (* This next line actually doesn't pass the round-trip test. *)
   (* let x12 : type a b c. a -> (b -> a) @ local @@ local many = fun x _ -> x in *)
   let (x13 @ global) = "hi" in
   let (x14 @ local) y z = y + z in

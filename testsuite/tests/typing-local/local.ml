@@ -103,7 +103,7 @@ Error: The value "r" has type "int ref" but an expression was expected of type
  * Type equalities of function types
  *)
 
-  (* When a [local_] argument appears in a function type with multiple arguments,
+  (* When a [@ local] argument appears in a function type with multiple arguments,
      return modes are implicitly stack until the final argument. *)
 type equ_fn = unit
   constraint
@@ -2638,7 +2638,7 @@ Error: Signature mismatch:
        The second is empty and the first is aliased.
 |}]
 
-(* global_ binds closer than star *)
+(* [@@ global] binds closer than star *)
 type gfoo = GFoo of string @@ global * string
 [%%expect{|
 type gfoo = GFoo of string @@ global * string
@@ -2870,7 +2870,7 @@ Hint: This is a partial application
       Adding 1 more argument will make the value non-local
 |}]
 
-(* Regression test for printing of [local_] *)
+(* Regression test for printing of [@ local] *)
 
 module M : sig
   val f : string -> string -> string @ local
@@ -2904,7 +2904,8 @@ Error: Signature mismatch:
 
 (* Escaping uncurried functions *)
 
-(* Valid; [local_ string -> string -> string] is [local_ string -> local_ (string -> string)] *)
+(* Valid; [string @ local -> string -> string] is
+   [string @ local -> (string -> string) @ local] *)
 let f () = ((fun x y -> "") : (string @ local -> string -> string));;
 [%%expect{|
 val f : unit -> string @ local -> string -> string = <fun>
@@ -2936,8 +2937,8 @@ let f () = ((fun x -> (fun y -> "") [@extension.curry])
 val f : unit -> string @ local -> (string -> string) = <fun>
 |}];;
 
-(* mode crossing - the inner closure is [global] despite closing over [local_
-int] *)
+(* mode crossing - the inner closure is [global] despite closing over [int
+   @ local] *)
 let f () = ((fun x y -> x + y) : (int @ local -> (int -> int)));;
 [%%expect{|
 val f : unit -> int @ local -> (int -> int) = <fun>
@@ -2979,9 +2980,9 @@ let f () = exclave_ ((fun x -> (fun y -> x + y) [@extension.curry]) : (_ -> _));
 val f : unit -> (int -> (int -> int)) @ local = <fun>
 |}];;
 
-(* Type annotations on a [local_] binding are interpreted in a local context,
- * so [int -> int -> int] is secretly [int -> local_ (int -> int)]. Contrast
- * with the below type error where `local_` is omitted on the binding.
+(* Type annotations on a [@ local] binding are interpreted in a local context,
+ * so [int -> int -> int] is secretly [int -> (int -> int) @ local]. Contrast
+ * with the below type error where `@ local` is omitted on the binding.
  *)
 let foo () =
   let (_bar1 @ local) : int -> int -> int = stack_ (fun x y -> x + y) in

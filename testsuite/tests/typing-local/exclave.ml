@@ -22,7 +22,7 @@ let foo () =
 val foo : unit -> int option @ local = <fun>
 |}]
 (* sidenote: in the above,
-   y escapes the function even though local_
+   y escapes the function even though local
    - indeed y is in the outer region!
    *)
 
@@ -201,7 +201,7 @@ val f : unit -> unit @ local = <fun>
 - : unit = ()
 |}]
 
-(* exclave_ should follow the allocation behaviour of local_. That means the
+(* exclave_ should follow the allocation behaviour of stack_. That means the
    body must be strictly local (which only matters when allocating functions) *)
 let f () =
   exclave_ (
