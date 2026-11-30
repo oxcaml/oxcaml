@@ -20,6 +20,7 @@
 /* Some runtime initialization functions that are common to bytecode
    and native code. */
 
+#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 #include "caml/memory.h"
@@ -141,7 +142,7 @@ static void scanmult (char_os *opt, uintnat *var)
     base = 16;
     p += 2;
   } else {
-    while (*p == ' ' || (*p >= '\t' && *p <= '\r')) p++;
+    while (isspace((unsigned char) *p)) p++;
     negative = *p == '-';
     if (*p == '-' || *p == '+') p++;
   }
@@ -152,9 +153,9 @@ static void scanmult (char_os *opt, uintnat *var)
   if (p == digits) return;
   if (negative) val = -val;
   switch (*p) {
-  case 'k':   scale = 1024; break;
-  case 'M':   scale = 1024 * 1024; break;
-  case 'G':   scale = 1024 * 1024 * 1024; break;
+  case 'k':   scale = 1024ull; break;
+  case 'M':   scale = 1024ull * 1024; break;
+  case 'G':   scale = 1024ull * 1024 * 1024; break;
   default:    scale = 1; break;
   }
   if (overflow || caml_umul_overflow(val, scale, var)) {
@@ -253,7 +254,8 @@ static void parse_ocamlrunparam(char_os* opt)
 extern char caml_ocamlrunparam[];
 #endif
 
-/* The number of outstanding calls to caml_startup */
+/* The number of outstanding calls to caml_startup: incremented in
+   caml_startup_aux, decremented in caml_shutdown */
 static int startup_count = 0;
 
 void caml_parse_ocamlrunparam(void)
