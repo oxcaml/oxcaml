@@ -399,11 +399,15 @@ val expand_head: Env.t -> type_expr -> type_expr
     [ty] must not be generic: [run] or [default] (and [upon_shape] itself) may
     mutate it.
 
+    [guard] is held until [run] or [default] has run. They may only update
+    generalized mode variables guarded by [guard] (see {!Typing_guard}).
+
     Safety: [run shape] must give [ty]'s head shape [shape] (e.g. by
     unification), which fails if a different shape is already there. *)
 val upon_shape :
   Env.t ->
   type_expr ->
+  guard:Typing_guard.t ->
   run:(type_shape -> unit) ->
   default:(unit -> unit) ->
   unit
