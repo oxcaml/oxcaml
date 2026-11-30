@@ -1296,20 +1296,39 @@ let stack_to_stack_move (src : Reg.t) (dst : Reg.t) =
   assert (Cmm.equal_machtype_component src.typ dst.typ);
   if not (Reg.equal_location src.loc dst.loc)
   then
-    match src.typ with
-    | Int | Val ->
-      (* Not calling move because r15 is not in int_reg_name. *)
-      I.mov (reg src) r15;
-      I.mov r15 (reg dst)
-    | Float | Addr | Vec128 | Vec256 | Vec512 | Mask | Valx2 | Float32 ->
-      Misc.fatal_errorf
-        "Unexpected register type for stack to stack move: from %a to %a\n"
-        Printreg.reg src Printreg.reg dst
+    let size =
+      match src.typ with
+      | Int | Val | Addr | Float | Float32 | Mask -> 8
+      | Vec128 | Valx2 -> 16
+      | Vec256 -> 32
+      | Vec512 -> 64
+    in
+    let word (r : Reg.t) i : X86_ast.arg =
+      match reg r with
+      | Mem m -> Mem { m with typ = QWORD; displ = m.displ + (8 * i) }
+      | Imm _ | Sym _ | Reg8L _ | Reg8H _ | Reg16 _ | Reg32 _ | Reg64 _ | Regf _
+      | Regmask _ | Mem64_RIP _ ->
+        Misc.fatal_errorf "Unexpected location for stack slot %a" Printreg.reg r
+    in
+    (* Copy the slot a word at a time through r15, which is not allocatable (so
+       is not in int_reg_name). *)
+    for i = 0 to (size / 8) - 1 do
+      I.mov (word src i) r15;
+      I.mov r15 (word dst i)
+    done
 
-let move_allowing_stack_to_stack src dst =
+(* Used by probe handler wrappers, whose temporary stack slots are not
+   necessarily aligned. *)
+let move_allowing_stack_to_stack (src : Reg.t) (dst : Reg.t) =
   match Reg.is_stack src, Reg.is_stack dst with
   | true, true -> stack_to_stack_move src dst
-  | _ -> move src dst
+  | _ -> (
+    match src.typ with
+    | Vec128 | Valx2 ->
+      if not (Reg.same_loc src dst)
+      then movpd ~unaligned:true (reg src) (reg dst)
+    | Int | Val | Addr | Float | Float32 | Vec256 | Vec512 | Mask ->
+      move src dst)
 
 (* Entry point for tail recursive calls *)
 let tailrec_entry_point = ref None
@@ -3151,6 +3170,7 @@ let emit_probe_handler_wrapper (p : Probe_emission.probe) =
      refer to slots in the corresponding frame.  (As per the comment above,
      recall that the wrapper does however have its own frame.) *)
   frame_required := true;
+  clear_stack_realloc ();
   stack_offset := p.stack_offset;
   Stack_class.Tbl.copy_values ~from:p.num_stack_slots ~to_:num_stack_slots;
   (* Account for the return address that is now pushed on the stack. *)
@@ -3197,12 +3217,16 @@ let emit_probe_handler_wrapper (p : Probe_emission.probe) =
   else if n >= Stack_check.stack_threshold_size
   then
     emit_stack_check ~size_in_bytes:n ~save_registers:true
-      ~save_simd:(must_save_simd_regs p.probe_insn.live);
+      ~save_simd:
+        (must_save_simd_regs
+           (Reg.add_set_array p.probe_insn.live p.probe_insn.arg));
   emit_stack_offset n;
   (* Save all live hard registers *)
   let offset = aux_offset + tmp_offset + loc_offset in
   let saved_live = stack_locations ~offset live in
-  Array.iteri (fun i reg -> move reg saved_live.(i)) live;
+  Array.iteri
+    (fun i reg -> move_allowing_stack_to_stack reg saved_live.(i))
+    live;
   (* Spill r15 to free it to be used as a temporary register for stack to stack
      copying. *)
   let offset = tmp_offset + loc_offset in
@@ -3244,10 +3268,13 @@ let emit_probe_handler_wrapper (p : Probe_emission.probe) =
   D.define_label (label_to_asm_label ~section:Text label);
   (* After the probe handler has finished executing, restore all live registers
      and free stack space. *)
-  Array.iteri (fun i reg -> move saved_live.(i) reg) live;
+  Array.iteri
+    (fun i reg -> move_allowing_stack_to_stack saved_live.(i) reg)
+    live;
   emit_stack_offset (-n);
   if fp then pop rbp;
   I.ret ();
+  emit_stack_realloc ();
   D.cfi_endproc ();
   emit_function_type_and_size wrap_label
 
