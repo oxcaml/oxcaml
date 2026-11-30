@@ -24,6 +24,14 @@ theorem Reduce.ofSteps {Step e v}
   | rfl => exact .alreadyReduced
   | @trans a b c ab bc ih => exact .step ab (ih rfl)
 
+theorem Steps.concat {Step} {a b}
+    (ab : Steps Step a b) {c}
+    (bc : Steps Step b c)
+    : Steps Step a c := by
+  induction ab generalizing c with
+  | rfl => exact bc
+  | @trans a z b az zb ih => exact .trans az (ih bc)
+
 @[simp]
 def _root_.Oxbow.Model.Primitive.makeBlock.saturatedAfter (stack : List Value)
     : Expr → Option Block
@@ -48,12 +56,16 @@ class StepRelation (Step : Expr → Expr → Prop) where
   function itself may be evaluated before, after, or during its arguments'
   evaluation. However, we can say that the overall result is deterministic, so
   we can rule out e.g. "`42` steps to `false`" in proofs without requiring a
-  full elimination rule.
+  full elimination rule. To do so, it suffices to establish a "diamond" lemma:
+  anytime one step is taken, then anytime another step is taken from the same
+  starting point, either the steps produce the same result, or they can both
+  step to a shared third state.
   -/
-  deterministic {e v}
-    (reduction : Reduce Step e v) {v'}
-    (reduction' : Reduce Step e v')
-    : v = v'
+  diamond {e e₁}
+    (step₁ : Step e e₁) {e₂}
+    (step₂ : Step e e₂)
+    : e₁ = e₂ ∨ ∃ e₃, Step e₁ e₃ ∧ Step e₂ e₃
+  valuesCan'tStep {v e} : ¬ Step (.val v) e
   /-
   Then, each inference rule, phrased as an axiom about `Step`:
   -/
@@ -135,18 +147,58 @@ class StepRelation (Step : Expr → Expr → Prop) where
           nImmediates nBlocks immediates blocks failAction)
         case.body
 
+theorem StepRelation.strip {Step} [S : StepRelation Step] {e v}
+    (eReducedToV : Reduce Step e v) {e'}
+    (eSteppedToE' : Step e e')
+    : Reduce Step e' v := by
+  induction eReducedToV generalizing e' with
+  | @alreadyReduced v' => cases S.valuesCan'tStep eSteppedToE'
+  | @step e'' e''' e''SteppedToE''' v' e'''ReducedToV' ih =>
+    match S.diamond e''SteppedToE''' eSteppedToE' with
+    | .inl alreadyEqual => rw [← alreadyEqual]; exact e'''ReducedToV'
+    | .inr ⟨common, e'''SteppedToCommon, e'SteppedToCommon⟩ =>
+      apply Reduce.step e'SteppedToCommon
+      exact ih e'''SteppedToCommon
+
+theorem StepRelation.deterministic {Step} [S : StepRelation Step] {e v₁}
+    (reduction₁ : Reduce Step e v₁) {v₂}
+    (reduction₂ : Reduce Step e v₂)
+    : v₁ = v₂ := by
+  induction reduction₁ generalizing v₂ with
+  | @alreadyReduced v₁' =>
+    cases reduction₂ with
+    | @alreadyReduced v₂' => rfl
+    | @step e₂ e₂' step₂ v₂' reduction₂ => cases S.valuesCan'tStep step₂
+  | @step e₁ e₁' step₁ v₁' reduction₁ ih =>
+    apply ih
+    exact S.strip reduction₂ step₁
+
+theorem Steps.applyArg {Step} [S : StepRelation Step] {arg arg'}
+    (argStepsToArg' : Steps Step arg arg') {func}
+    : Steps Step (.apply func arg) (.apply func arg') := by
+  induction argStepsToArg' generalizing func with
+  | rfl => exact .rfl
+  | @trans a b c ab bc ih => exact .trans (S.applyArg ab) ih
+
+theorem Steps.applyFunc {Step} [S : StepRelation Step] {func func'}
+    (funcStepsToFunc' : Steps Step func func') {arg}
+    : Steps Step (.apply func arg) (.apply func' arg) := by
+  induction funcStepsToFunc' generalizing arg with
+  | rfl => exact .rfl
+  | @trans a b c ab bc ih => exact .trans (S.applyFunc ab) ih
+
 /--
 A copy of `StepRelation` without assuming determinism, with an elimination rule.
 -/
-inductive Step' : Expr → Expr → Prop where
+inductive MinimalStepRelation : Expr → Expr → Prop where
   | applyArg {arg arg' : Expr}
-      (step : Step' arg arg') {func}
-      : Step' (.apply func arg) (.apply func arg')
+      (step : MinimalStepRelation arg arg') {func}
+      : MinimalStepRelation (.apply func arg) (.apply func arg')
   | applyFunc {func func' : Expr}
-      (step : Step' func func') {arg}
-      : Step' (.apply func arg) (.apply func' arg)
+      (step : MinimalStepRelation func func') {arg}
+      : MinimalStepRelation (.apply func arg) (.apply func' arg)
   | applyValues {body arg}
-      : Step'
+      : MinimalStepRelation
           (.apply
             (.val
               (.indirection
@@ -155,7 +207,7 @@ inductive Step' : Expr → Expr → Prop where
           (body.substitute arg)
   | fieldValues {fields : List Value} {index : Nat} {field : Value}
       (lookup : fields[index]? = .some field)
-      : Step'
+      : MinimalStepRelation
           (.field
             (.val
               (.indirection
@@ -163,21 +215,21 @@ inductive Step' : Expr → Expr → Prop where
             index)
           (.val field)
   | function {body}
-      : Step'
+      : MinimalStepRelation
           (.function body)
           (.val
             (.indirection
               (.noMutableFields { tag := 247, contents := .closure body })))
   | letBinding {bound bound'}
-      (step : Step' bound bound') {body}
-      : Step' (.letBinding bound body) (.letBinding bound' body)
+      (step : MinimalStepRelation bound bound') {body}
+      : MinimalStepRelation (.letBinding bound body) (.letBinding bound' body)
   | letBindingValue {bound body}
-      : Step' (.letBinding (.val bound) body) (body.substitute bound)
+      : MinimalStepRelation (.letBinding (.val bound) body) (body.substitute bound)
   | makeBlock {expr block}
       (saturated : Primitive.makeBlock.saturated expr = .some block)
-      : Step' expr (.val (.indirection (.noMutableFields block)))
+      : MinimalStepRelation expr (.val (.indirection (.noMutableFields block)))
   | physicalEqualityImmediates {lhs rhs : BitVec 63}
-      : Step'
+      : MinimalStepRelation
           (.apply
             (.apply
               (.primitive .physicalEquality)
@@ -185,7 +237,7 @@ inductive Step' : Expr → Expr → Prop where
             (.val (.immediate { bitsAboveLsb := rhs })))
           (.val (.immediate { bitsAboveLsb := if lhs = rhs then 1 else 0 }))
   | camlEqualImmediates {lhs rhs : BitVec 63}
-      : Step'
+      : MinimalStepRelation
           (.apply
             (.apply
               (.primitive (.cCall "caml_equal"))
@@ -194,31 +246,31 @@ inductive Step' : Expr → Expr → Prop where
           (.val (.immediate { bitsAboveLsb := if lhs = rhs then 1 else 0 }))
   | modulo {lhs rhs : BitVec 63}
       (nonzero : rhs ≠ 0)
-      : Step'
+      : MinimalStepRelation
           (.scalarOperation
             (.binary .int (.integral (.modulo true .signed))
               (.val (.immediate { bitsAboveLsb := lhs }))
               (.val (.immediate { bitsAboveLsb := rhs }))))
           (.val (.immediate { bitsAboveLsb := lhs.srem rhs }))
   | switchScrutinee {scrutinee scrutinee'}
-      (step : Step' scrutinee scrutinee')
+      (step : MinimalStepRelation scrutinee scrutinee')
       {nImmediates nBlocks immediates blocks failAction}
-      : Step'
+      : MinimalStepRelation
           (.switch scrutinee nImmediates nBlocks immediates blocks failAction)
           (.switch scrutinee' nImmediates nBlocks immediates blocks failAction)
   | switchImmediate {scrutinee : BitVec 63} {immediates case}
       (found :
         immediates.find? (·.immediate.bitsAboveLsb = scrutinee) = .some case)
       {nImmediates nBlocks blocks failAction}
-      : Step'
+      : MinimalStepRelation
           (.switch
             (.val (.immediate { bitsAboveLsb := scrutinee }))
             nImmediates nBlocks immediates blocks failAction)
           case.body
 
 @[grind ., simp]
-theorem Step'.valuesCan'tStep {v e}
-    : ¬ Step' (.val v) e :=
+theorem MinimalStepRelation.valuesCan'tStep {v e}
+    : ¬ MinimalStepRelation (.val v) e :=
   nofun
 
 theorem _root_.Oxbow.Model.Primitive.makeBlock.saturatedAfter.sameArity
@@ -236,7 +288,7 @@ theorem _root_.Oxbow.Model.Primitive.makeBlock.saturatedAfter.sameArity
     simpa using ih saturated saturated'
   all_goals nomatch saturated
 
-theorem Step'.unsaturatedCan'tStep {expr expr'} (step : Step' expr expr')
+theorem MinimalStepRelation.unsaturatedCan'tStep {expr expr'} (step : MinimalStepRelation expr expr')
     {stack block}
     (saturated : Primitive.makeBlock.saturatedAfter stack expr = .some block)
     : stack = [] := by
@@ -252,9 +304,9 @@ theorem Step'.unsaturatedCan'tStep {expr expr'} (step : Step' expr expr')
     simp_all
   | _ => simp at saturated
 
-theorem Step'.onlyMakeBlock {expr block expr'}
+theorem MinimalStepRelation.onlyMakeBlock {expr block expr'}
     (saturated : Primitive.makeBlock.saturated expr = .some block)
-    (step : Step' expr expr')
+    (step : MinimalStepRelation expr expr')
     : expr' = .val (.indirection (.noMutableFields block)) := by
   cases step with
   | @applyArg arg _ step =>
@@ -269,8 +321,13 @@ theorem Step'.onlyMakeBlock {expr block expr'}
     rfl
   | _ => simp at saturated
 
-theorem Step'.diamond {e e₁ e₂} (step₁ : Step' e e₁) (step₂ : Step' e e₂)
-    : e₁ = e₂ ∨ ∃ e₃, Step' e₁ e₃ ∧ Step' e₂ e₃ := by
+theorem MinimalStepRelation.diamond {e e₁}
+    (step₁ : MinimalStepRelation e e₁) {e₂}
+    (step₂ : MinimalStepRelation e e₂)
+    : e₁ = e₂ ∨
+      ∃ e₃,
+        MinimalStepRelation e₁ e₃ ∧
+        MinimalStepRelation e₂ e₃ := by
   induction step₁ generalizing e₂ with
   | applyArg step₁ ih =>
     cases step₂ with
@@ -284,7 +341,7 @@ theorem Step'.diamond {e e₁ e₂} (step₁ : Step' e e₁) (step₂ : Step' e 
       exact .inr ⟨_, .applyFunc step₂, .applyArg step₁⟩
     | applyValues => simp_all only [valuesCan'tStep]
     | makeBlock saturated =>
-      exact .inl (Step'.onlyMakeBlock saturated (.applyArg step₁))
+      exact .inl (MinimalStepRelation.onlyMakeBlock saturated (.applyArg step₁))
     | physicalEqualityImmediates => simp_all only [valuesCan'tStep]
     | camlEqualImmediates => simp_all only [valuesCan'tStep]
   | applyFunc step₁ ih =>
@@ -299,7 +356,7 @@ theorem Step'.diamond {e e₁ e₂} (step₁ : Step' e e₁) (step₂ : Step' e 
       exact .inr ⟨_, .applyArg step₂, .applyFunc step₁⟩
     | applyValues => simp_all only [valuesCan'tStep]
     | makeBlock saturated =>
-      exact .inl (Step'.onlyMakeBlock saturated (.applyFunc step₁))
+      exact .inl (MinimalStepRelation.onlyMakeBlock saturated (.applyFunc step₁))
     | physicalEqualityImmediates =>
       cases step₁ with
       | applyArg step₁ => simp_all only [valuesCan'tStep]
@@ -343,7 +400,7 @@ theorem Step'.diamond {e e₁ e₂} (step₁ : Step' e e₁) (step₂ : Step' e 
     | letBinding step₂ => contradiction
     | letBindingValue => exact .inl rfl
     | makeBlock saturated => simp at saturated
-  | makeBlock saturated => exact .inl (Step'.onlyMakeBlock saturated step₂).symm
+  | makeBlock saturated => exact .inl (MinimalStepRelation.onlyMakeBlock saturated step₂).symm
   | physicalEqualityImmediates =>
     cases step₂ with
     | applyArg step₂ => simp_all only [valuesCan'tStep]
@@ -388,23 +445,10 @@ theorem Step'.diamond {e e₁ e₂} (step₁ : Step' e e₁) (step₂ : Step' e 
       rw [found] at found'; cases found'; exact .inl rfl
     | makeBlock saturated => simp at saturated
 
-theorem Step'.strip {e v} (reduction : Reduce Step' e v) {e'} (step : Step' e e')
-    : Reduce Step' e' v := by
-  induction reduction generalizing e' with
-  | alreadyReduced => contradiction
-  | step step₁ reduction ih =>
-    match step₁.diamond step with
-    | .inl same => exact same ▸ reduction
-    | .inr ⟨_, joined₁, joined₂⟩ => exact .step joined₂ (ih joined₁)
-
-instance referenceStepRelationIsValid : StepRelation Step' where
-  deterministic {e v} r {v'} r' := by
-    induction r generalizing v' with
-    | alreadyReduced =>
-      cases r' with
-      | alreadyReduced => rfl
-      | step step reduce => contradiction
-    | step step _ ih => exact ih (step.strip r')
+instance MinimalStepRelation.isStepRelation
+    : StepRelation MinimalStepRelation where
+  diamond := MinimalStepRelation.diamond
+  valuesCan'tStep := MinimalStepRelation.valuesCan'tStep
   applyArg := .applyArg
   applyFunc := .applyFunc
   applyValues := .applyValues
@@ -420,67 +464,92 @@ instance referenceStepRelationIsValid : StepRelation Step' where
   switchImmediate := .switchImmediate
 
 @[simp]
-def _root_.Oxbow.Model.Expr.reduce? : Expr → ExceptT Expr Option Value
+def _root_.Oxbow.Model.Expr.reduce? : Expr → Option Expr
   | .apply func arg => do
-    let funcVal ← func.reduce?
-    let argVal ← arg.reduce?
-    match funcVal with
-    | .indirection
-        (.noMutableFields { tag := 247, contents := .closure body }) =>
-      let bodyMaybeNoLongerVal := body.substitute argVal
-      bodyMaybeNoLongerVal.reduce?
-    | _ => throw (.apply (.val funcVal) (.val argVal))
-  | .val v => pure v
-  | e => throw e
+    match ← func.reduce?, ← arg.reduce? with
+    | .val
+        (.indirection
+          (.noMutableFields { tag := 247, contents := .closure body })),
+      .val argVal =>
+      body.substitute argVal |>.reduce?
+    | func, arg => pure (.apply func arg)
+  | other => .some other
 partial_fixpoint
 
-theorem reduceRefinesReduction {e v}
-    (reduced : e.reduce? = .some (.ok v))
+theorem reduceRefinesSteps {e e'}
+    (eReducedToE' : e.reduce? = .some e')
     {Step : _} [S : StepRelation Step]
-    : Reduce Step e v := by
+    : Steps Step e e' := by
   refine
     Expr.reduce?.fixpoint_induct
-      (motive := fun f => ∀ {e v},
-        (reduced : (f e).run = .some (.ok v)) →
-        Reduce Step e v)
+      (motive := fun f => ∀ {e e'},
+        (eReducedToE' : f e = .some e') →
+        Steps Step e e')
       (Lean.Order.admissible_pi_apply _ (fun e =>
-        Lean.Order.admissible_pi _ (fun v =>
-          Lean.Order.Option.admissible_eq_some _ (Except.ok v))))
-      (fun recur ih e' v' reduced => ?_)
-      reduced
-  simp [ExceptT.run] at *
-  split at reduced
-  next func arg =>
-    simp only [bind, ExceptT.bind, Option.bind, ExceptT.mk] at reduced
-    rcases hf : recur func with _ | (_ | funcVal) <;>
-      simp [hf, ExceptT.bindCont] at reduced
-    rcases ha : recur arg with _ | (_ | argVal) <;>
-      simp [ha, ExceptT.bindCont] at reduced
-    split at reduced
-    · have rf := ih hf; clear hf
-      have ra := ih ha; clear ha
-      specialize ih reduced
-      /- CR-someday wsturgeon: use congruence to make this nicer -/
-      generalize E : Value.indirection _ = i at rf
-      induction rf with subst E
-      | alreadyReduced =>
-        induction ra with
-        | alreadyReduced => exact .step S.applyValues ih
-        | step step _ ihArg => exact .step (S.applyArg step) (ihArg ih reduced)
-      | step step _ ihFunc => exact .step (S.applyFunc step) (ihFunc rfl)
-    · cases Option.some.inj reduced
-  next =>
-    have h := Option.some.inj reduced
-    cases h
-    exact .alreadyReduced
-  next =>
-    cases Option.some.inj reduced
-  /-
-  induction e using noOtherMotives generalizing v Step with try trivial
-  | val alreadyValue ihValue =>
-    simp at reduced
-    subst reduced
-    exact Reduce.alreadyReduced
-  -/
+        Lean.Order.admissible_pi _ (fun e' =>
+          Lean.Order.Option.admissible_eq_some _ e')))
+      (fun recur ih e e' eReducedToE' => ?_)
+      eReducedToE'
+  simp at eReducedToE'; split at eReducedToE'
+  next eReducedToE' e₁ func arg =>
+    cases hf : recur func with simp [hf] at eReducedToE' | some func' =>
+    cases ha : recur arg with simp [ha] at eReducedToE' | some arg' =>
+    split at eReducedToE' <;> (
+      apply Steps.concat; apply Steps.applyFunc; exact ih hf
+      apply Steps.concat; apply Steps.applyArg; exact ih ha)
+    next func'' arg'' body argVal =>
+      apply Steps.trans; apply S.applyValues
+      exact ih eReducedToE'
+    next func'' arg'' notAnApplicationOfValues =>
+      simp at eReducedToE'; subst eReducedToE'
+      exact .rfl
+  next e' eReducedToE' e'' eDidNotMatchAnyPreviousPatterns =>
+    simp at eReducedToE'; subst eReducedToE'
+    exact .rfl
+
+theorem refineStepsAsFarAsPossible {e e' : Expr}
+    (eReducedToE' : e.reduce? = .some e') {evenFurther}
+    : ¬ ∀ {Step}, [S : StepRelation Step] → Step e' evenFurther := by
+  intro e'SteppedEvenFurther
+  specialize @e'SteppedEvenFurther _ MinimalStepRelation.isStepRelation
+  revert e'SteppedEvenFurther evenFurther
+  refine
+    Expr.reduce?.fixpoint_induct
+      (motive := fun f => ∀ {e e'},
+        (eReducedToE' : f e = .some e') →
+        ∀ {evenFurther}, ¬ MinimalStepRelation e' evenFurther)
+      (Lean.Order.admissible_pi_apply _ (fun e =>
+        Lean.Order.admissible_pi _ (fun e' =>
+          Lean.Order.Option.admissible_eq_some _ e')))
+      (fun recur ih e e' eReducedToE' => ?_)
+      eReducedToE'
+  intro evenFurther e'SteppedEvenFurther
+  simp at eReducedToE'; split at eReducedToE'
+  next eReducedToE' e₁ func arg =>
+    cases hf : recur func with simp [hf] at eReducedToE' | some func' =>
+    cases ha : recur arg with simp [ha] at eReducedToE' | some arg' =>
+    split at eReducedToE'
+    next func'' arg'' body argVal => exact ih eReducedToE' e'SteppedEvenFurther
+    next func'' arg'' notAnApplicationOfValues =>
+      simp at eReducedToE'; subst eReducedToE'
+      cases e'SteppedEvenFurther with
+      | @applyArg arg''' arg'''' arg'''SteppedToArg'''' func''' =>
+        exact ih ha arg'''SteppedToArg''''
+      | @applyFunc func''' func'''' func'''SteppedToFunc'''' arg''' =>
+        exact ih hf func'''SteppedToFunc''''
+      | @applyValues body argVal =>
+        exact notAnApplicationOfValues _ _ rfl rfl
+      | _ => sorry
+  next eDidNotMatchAnyPreviousPatterns =>
+    simp at eReducedToE'; subst eReducedToE'
+    cases e'SteppedEvenFurther <;>
+      try exact eDidNotMatchAnyPreviousPatterns _ _ rfl
+    all_goals sorry
+
+theorem reduceRefinesReduction {e v}
+    (eReducedToE' : e.reduce? = .some (.val v))
+    {Step : _} [S : StepRelation Step]
+    : Reduce Step e v :=
+  Reduce.ofSteps (reduceRefinesSteps eReducedToE')
 
 end Oxbow.Reduction
