@@ -133,7 +133,15 @@ let emit_probe_notes0 () =
           Misc.fatal_errorf "Cannot create probe: illegal argument: %a"
             Printreg.reg arg
       in
-      Printf.sprintf "%d@%s" (Select_utils.size_component arg.Reg.typ) arg_name
+      (* The size of the argument itself, which for [Float32] is smaller than
+         the size of its stack slot. *)
+      let size =
+        match arg.Reg.typ with
+        | Float32 -> 4
+        | Val | Addr | Int | Float | Vec128 | Valx2 | Vec256 | Vec512 | Mask ->
+          Select_utils.size_component arg.Reg.typ
+      in
+      Printf.sprintf "%d@%s" size arg_name
     in
     let probe_name = p.probe_name in
     let enabled_at_init = p.probe_enabled_at_init in
