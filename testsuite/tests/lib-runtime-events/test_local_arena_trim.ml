@@ -1,6 +1,10 @@
 (* TEST
  {
    include runtime_events;
+   (* Pin the fiber stack size: the fiber recurses deeply, and the
+      default size follows the C library's default thread stack, which
+      is only 128KiB on musl. 131072 words is 1MiB. *)
+   ocamlrunparam += ",Xfiber_stack_size=131072";
    native;
  }
 *)
