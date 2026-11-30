@@ -392,25 +392,38 @@ let translate_apply env res apply =
     (* If there are extra args, create a wrapper continuation, as we do when
        inlining a function into a context where the exception continuation takes
        extra args. *)
-    let env, res, free_vars, effs, extra_args_rev =
-      (* Obtain the Cmm expressions for the extra args *)
-      List.fold_left
-        (fun (env, res, free_vars, effs, extra_args_rev)
-             (extra_arg_simple, _kind) ->
-          let { To_cmm_env.env;
-                res;
-                expr = { cmm = extra_arg; free_vars = free_vars'; effs = effs' }
-              } =
-            C.simple ~dbg env res extra_arg_simple
+    let env, (res, free_vars, effs, extra_args_rev) =
+      (* In the Cmm generated below, the extra arguments are evaluated in the
+         handler of the wrapper, after the call has raised, whereas the Flambda
+         term evaluates them before the call. They are translated as following
+         the call, so that the environment substitutes a delayed binding into
+         them only if it may move past the call. *)
+      Env.after_unbound_expression env ~effs (fun env ->
+          let env, res, free_vars, effs, extra_args_rev =
+            List.fold_left
+              (fun (env, res, free_vars, effs, extra_args_rev)
+                   (extra_arg_simple, _kind) ->
+                let { To_cmm_env.env;
+                      res;
+                      expr =
+                        { cmm = extra_arg;
+                          free_vars = free_vars';
+                          effs = effs'
+                        }
+                    } =
+                  C.simple ~dbg env res extra_arg_simple
+                in
+                ( env,
+                  res,
+                  Backend_var.Set.union free_vars free_vars',
+                  Ece.join effs effs',
+                  extra_arg :: extra_args_rev ))
+              (env, res, free_vars, effs, [])
+              extra_args
           in
-          ( env,
-            res,
-            Backend_var.Set.union free_vars free_vars',
-            Ece.join effs effs',
-            (extra_arg, effs') :: extra_args_rev ))
-        (env, res, free_vars, effs, [])
-        extra_args
+          env, (res, free_vars, effs, extra_args_rev))
     in
+    let extra_args = List.rev extra_args_rev in
     let exn_var = Backend_var.create_local "*exn*" in
     let result_var = Backend_var.create_local "*res*" in
     let result_type =
@@ -435,56 +448,19 @@ let translate_apply env res apply =
           [ C.handler ~dbg pop_cont pop_handler_params (Cvar result_var)
               false (* is_cold *) ]
     in
-    let wrapper extra_args =
-      let handler =
-        (* This exception handler has no extra args, but reraises to the one
-           which does. The exception arising from the function application is in
-           [exn_var]. *)
-        C.raise_prim Raise_reraise (Cvar exn_var) ~extra_args dbg
-      in
+    let handler =
+      (* This exception handler has no extra args, but reraises to the one which
+         does. The exception arising from the function application is in
+         [exn_var]. *)
+      C.raise_prim Raise_reraise (Cvar exn_var) ~extra_args dbg
+    in
+    let cmm =
       (* Catch any exceptions from the function application and send them to our
          handler *)
       C.trywith
         ~exn_var:(Backend_var.With_provenance.create exn_var)
         ~extra_args:[] ~dbg:(Apply.dbg apply) ~body ~handler_cont ~handler ()
     in
-    (* The extra arguments are evaluated in the handler of the wrapper, that is,
-       after the call has raised, whereas the Flambda term evaluates them before
-       the call. The environment may have substituted a delayed binding for one
-       of them: the call is not a binding of the environment, so it has not
-       prevented the substitution. Such an expression may stay in the handler
-       only if the environment would have substituted it past the call on the
-       return path (see [To_cmm_env.can_substitute]): it must be pure, and with
-       [-flambda2-expert-cmm-safe-subst] its validity must not depend on control
-       flow. Otherwise it is bound here, before the call; the last argument is
-       bound first, as for the arguments of a call. *)
-    let may_stay_in_handler extra_arg_effs =
-      let pure =
-        match
-          To_cmm_effects.classify_by_effects_and_coeffects extra_arg_effs
-        with
-        | Pure | Generative_immutable -> true
-        | Effect | Coeffect_only -> false
-      in
-      let valid_after_call =
-        (not (Flambda_features.Expert.cmm_safe_subst ()))
-        ||
-        match (Ece.validity extra_arg_effs : Validity.t) with
-        | Can_move_anywhere -> true
-        | Can't_move_before_any_branch | Control_flow_point -> false
-      in
-      pure && valid_after_call
-    in
-    let rec bind_extra_args extra_args = function
-      | [] -> wrapper extra_args
-      | (extra_arg, extra_arg_effs) :: rest ->
-        if may_stay_in_handler extra_arg_effs
-        then bind_extra_args (extra_arg :: extra_args) rest
-        else
-          C.bind "extra_arg" extra_arg (fun extra_arg ->
-              bind_extra_args (extra_arg :: extra_args) rest)
-    in
-    let cmm = bind_extra_args [] extra_args_rev in
     cmm, free_vars, env, res, effs
 
 (* Helpers for the translation of [Switch] expressions. *)
