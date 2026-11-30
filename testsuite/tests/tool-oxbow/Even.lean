@@ -136,7 +136,6 @@ abbrev expectedImplementation : Expr :=
   let get : Expr := .function (Expr.var 0)
   let intMod : BinaryScalarOperation := .integral (.modulo true .signed)
   let immZero : Immediate := { bitsAboveLsb := 0 }
-  let immOne : Immediate := { bitsAboveLsb := 1 }
   let immTwo : Immediate := { bitsAboveLsb := 2 }
   let zero : Expr := .val (.immediate immZero)
   let two : Expr := .val (.immediate immTwo)
@@ -145,11 +144,9 @@ abbrev expectedImplementation : Expr :=
     .apply (.apply (.primitive .physicalEquality) argModTwo) zero
   let bodyIfFalse : ImmediateSwitchCase :=
     { immediate := immZero, body := zero }
-  let bodyIfTrue : ImmediateSwitchCase :=
-    { immediate := immOne
-    , body := .apply (.primitive (.makeBlock .immutable 1 0)) (.var 0) }
+  let bodyIfTrue : Expr := .apply (.primitive (.makeBlock .immutable 1 0)) (.var 0)
   let create : Expr :=
-    .function (.switch argIsEven 2 0 [bodyIfFalse, bodyIfTrue] [] none)
+    .function (.switch argIsEven 2 0 [bodyIfFalse] [] (.some bodyIfTrue))
 
   .letBinding get
     (.letBinding create
@@ -291,13 +288,12 @@ abbrev expectedValue : Value :=
                           [ { immediate := { bitsAboveLsb := 0 },
                               body :=
                                 .val
-                                  (.immediate { bitsAboveLsb := 0 }) },
-                            { immediate := { bitsAboveLsb := 1 },
-                              body :=
-                                .apply
-                                  (.primitive (.makeBlock .immutable 1 0))
-                                  (.var 0) } ]
-                          [] none) }),
+                                  (.immediate { bitsAboveLsb := 0 }) } ]
+                          []
+                          (.some
+                            (.apply
+                              (.primitive (.makeBlock .immutable 1 0))
+                              (.var 0)))) }),
               .indirection
                 (.noMutableFields
                   { tag := 247,
@@ -337,24 +333,19 @@ theorem modTwoZeroIfLsbZero {bits : BitVec 63} (lsbZero : bits[0] = false)
   simp [BitVec.getElem_eq_testBit_toNat, Nat.testBit_zero] at lsbZero
   split <;> simp_all [BitVec.toNat_umod, BitVec.toNat_neg] <;> omega
 
-theorem ifInputRelationIsEqualityThenDiagonalSufficesForExtensionality {Step}
+theorem ifInputRelationIsEqualityThenDiagonalSufficesForExtensionality
+    {Step : Expr → Expr → Prop} [S : StepRelation Step]
     {domain codomain : PER Value} {body : Expr}
     (domainIsEquality : ∀ {lhs rhs}, domain.eq lhs rhs → lhs = rhs)
-    (resultsRelated :
-      ∀ {input output}, domain.eq input input →
-      Reduce Step (body.substitute input) output →
-      codomain.eq output output)
-    : (PER.extensionality domain codomain).eq
-        (fun input output => Reduce Step (body.substitute input) output)
-        (fun input output => Reduce Step (body.substitute input) output) := by
-  have atLeastAsDefined
-      : PER.atLeastAsDefinedAs domain codomain
-          (fun input output => Reduce Step (body.substitute input) output)
-          (fun input output => Reduce Step (body.substitute input) output) := by
-    intro lhs rhs inputsRelated output reduction
-    cases domainIsEquality inputsRelated
-    exact ⟨output, reduction, resultsRelated inputsRelated reduction⟩
-  exact .extensionality atLeastAsDefined atLeastAsDefined
+    (totalAndRelated :
+      ∀ {input}, domain.eq input input →
+      ∃ output, Reduce Step (body.substitute input) output ∧ codomain.eq output output)
+    : (@PER.extensionality Step S domain codomain).eq body body := by
+  constructor
+  intro input₁ input₂ inputsRelated
+  cases domainIsEquality inputsRelated
+  obtain ⟨output, reduction, related⟩ := totalAndRelated inputsRelated
+  exact ⟨output, output, reduction, reduction, related⟩
 
 example
     : Oxbow.Extracted.Even.implementation.wellTyped
@@ -391,48 +382,41 @@ example
     · constructor
       apply ifInputRelationIsEqualityThenDiagonalSufficesForExtensionality
       · rintro _ _ ⟨⟩; rfl
-      · rintro _ output ⟨⟩ reduction
+      · rintro _ ⟨⟩
         rename_i bits
         by_cases even : bits.srem 2#63 = 0#63
-        · obtain ⟨⟩ := S.deterministic reduction
-            (v' :=
-              .indirection
+        · refine
+            ⟨.indirection
                 (.noMutableFields
                   { tag := 0,
-                    contents := .values [.immediate { bitsAboveLsb := bits }] }))
-            (by
-              simp
-              apply Reduce.step; apply S.switchScrutinee
-              apply S.applyFunc; apply S.applyArg; apply S.modulo; decide
-              apply Reduce.step; apply S.switchScrutinee
-              apply S.physicalEqualityImmediates
-              rw [if_pos even]
-              apply Reduce.step; apply S.switchImmediate; rfl
-              apply Reduce.step; apply S.makeBlock; rfl
-              apply Reduce.alreadyReduced)
-          exact
-            PER.OxCamlOption.some
-              (PER.RefinedImmediate.refinedImm (lsbZeroIfModTwoZero even))
-        · obtain ⟨⟩ := S.deterministic reduction
-            (v' := .immediate { bitsAboveLsb := 0 })
-            (by
-              simp
-              apply Reduce.step; apply S.switchScrutinee
-              apply S.applyFunc; apply S.applyArg; apply S.modulo; decide
-              apply Reduce.step; apply S.switchScrutinee
-              apply S.physicalEqualityImmediates
-              rw [if_neg even]
-              apply Reduce.step; apply S.switchImmediate; rfl
-              apply Reduce.alreadyReduced)
-          exact PER.OxCamlOption.none
+                    contents := .values [.immediate { bitsAboveLsb := bits }] }),
+              ?_,
+              PER.OxCamlOption.some
+                (PER.RefinedImmediate.refinedImm (lsbZeroIfModTwoZero even))⟩
+          simp
+          apply Reduce.step; apply S.switchScrutinee
+          apply S.applyFunc; apply S.applyArg; apply S.binaryValues; rfl
+          apply Reduce.step; apply S.switchScrutinee
+          apply S.physicalEqualityImmediates
+          rw [if_pos even]
+          apply Reduce.step; apply S.switchValue; rfl
+          apply Reduce.step; apply S.makeBlock; rfl
+          apply Reduce.alreadyReduced
+        · refine ⟨.immediate { bitsAboveLsb := 0 }, ?_, PER.OxCamlOption.none⟩
+          simp
+          apply Reduce.step; apply S.switchScrutinee
+          apply S.applyFunc; apply S.applyArg; apply S.binaryValues; rfl
+          apply Reduce.step; apply S.switchScrutinee
+          apply S.physicalEqualityImmediates
+          rw [if_neg even]
+          apply Reduce.step; apply S.switchValue; rfl
+          apply Reduce.alreadyReduced
     · constructor
       · constructor
         apply ifInputRelationIsEqualityThenDiagonalSufficesForExtensionality
         · rintro _ _ ⟨⟩; rfl
-        · rintro _ output ⟨⟩ reduction
-          simp at reduction
-          cases S.deterministic reduction .alreadyReduced
-          exact PER.Immediate.imm
+        · rintro _ ⟨⟩
+          exact ⟨_, by simp; exact .alreadyReduced, PER.Immediate.imm⟩
       · constructor
   · simp; intro i iIsInt iIsOdd
     cases iIsInt with | @imm i =>
@@ -445,7 +429,7 @@ example
       apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyValues; simp
       apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.function
       apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyValues; simp
-      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.modulo; decide
+      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.binaryValues; rfl
       apply Reduce.step; apply S.applyFunc; apply S.applyValues; simp
       apply Reduce.step; apply S.applyFunc; apply S.function
       apply Reduce.step; apply S.applyValues; simp
@@ -456,9 +440,9 @@ example
       · assumption
       · simp at iModTwoReducesToOne
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyValues; simp
-    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.switchScrutinee; apply S.applyFunc; apply S.applyArg; apply S.modulo; decide
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.switchScrutinee; apply S.applyFunc; apply S.applyArg; apply S.binaryValues; rfl
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.switchScrutinee; apply S.physicalEqualityImmediates; simp [odd]
-    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.switchImmediate; rfl; simp
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.switchValue; rfl; simp
     apply Reduce.step; apply S.applyFunc; apply S.applyFunc; apply S.function
     apply Reduce.step; apply S.applyFunc; apply S.applyValues; simp
     apply Reduce.step; apply S.applyFunc; apply S.function
@@ -476,7 +460,7 @@ example
       apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyValues; simp
       apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.function
       apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyValues; simp
-      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.modulo; decide
+      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.binaryValues; rfl
       apply Reduce.step; apply S.applyFunc; apply S.applyValues; simp
       apply Reduce.step; apply S.applyFunc; apply S.function
       apply Reduce.step; apply S.applyValues; simp
@@ -487,9 +471,9 @@ example
       · assumption
       · simp at iModTwoReducesToOne
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyValues; simp
-    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.switchScrutinee; apply S.applyFunc; apply S.applyArg; apply S.modulo; decide
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.switchScrutinee; apply S.applyFunc; apply S.applyArg; apply S.binaryValues; rfl
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.switchScrutinee; apply S.physicalEqualityImmediates; simp [odd]
-    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.switchImmediate; rfl; simp
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.switchValue; rfl; simp
     apply Reduce.step; apply S.applyFunc; apply S.applyFunc; apply S.function
     apply Reduce.step; apply S.applyFunc; apply S.applyValues; simp
     apply Reduce.step; apply S.applyFunc; apply S.function
@@ -507,7 +491,7 @@ example
       apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyValues; simp
       apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.function
       apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyValues; simp
-      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.modulo; decide
+      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.binaryValues; rfl
       apply Reduce.step; apply S.applyFunc; apply S.applyValues; simp
       apply Reduce.step; apply S.applyFunc; apply S.function
       apply Reduce.step; apply S.applyValues; simp
@@ -518,12 +502,12 @@ example
       · assumption
       · simp at iModTwoReducesToZero
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.applyValues; simp
-    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.switchScrutinee; apply S.applyFunc; apply S.applyArg; apply S.modulo; decide
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.switchScrutinee; apply S.applyFunc; apply S.applyArg; apply S.binaryValues; rfl
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.switchScrutinee; apply S.physicalEqualityImmediates; simp [even]
-    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.switchImmediate; rfl; simp
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.switchValue; rfl
     apply Reduce.step; apply S.applyFunc; apply S.applyFunc; apply S.function
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.makeBlock; rfl; simp
-    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; fail
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg
     all_goals sorry
   · simp; intro i iIsInt iIsEven
     cases iIsInt with | @imm i =>
@@ -536,7 +520,7 @@ example
       apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyValues; simp
       apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.function
       apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyValues; simp
-      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.modulo; decide
+      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.binaryValues; rfl
       apply Reduce.step; apply S.applyFunc; apply S.applyValues; simp
       apply Reduce.step; apply S.applyFunc; apply S.function
       apply Reduce.step; apply S.applyValues; simp
@@ -547,12 +531,12 @@ example
       · assumption
       · simp at iModTwoReducesToZero
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.applyValues; simp
-    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.switchScrutinee; apply S.applyFunc; apply S.applyArg; apply S.modulo; decide
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.switchScrutinee; apply S.applyFunc; apply S.applyArg; apply S.binaryValues; rfl
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.switchScrutinee; apply S.physicalEqualityImmediates; simp [even]
-    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.switchImmediate; rfl; simp
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.switchValue; rfl
     apply Reduce.step; apply S.applyFunc; apply S.applyFunc; apply S.function
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.makeBlock; rfl; simp
-    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; fail
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg
     all_goals sorry
   · simp; intro e iIsEvenImm
     cases iIsEvenImm with | @refinedImm i lsbIsZero =>
@@ -562,7 +546,7 @@ example
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyValues; simp
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.function
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyValues; simp
-    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.modulo; decide
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.binaryValues; rfl
     apply Reduce.step; apply S.applyFunc; apply S.applyFunc; apply S.function
     apply Reduce.step; apply S.applyFunc; apply S.applyValues; simp
     apply Reduce.step; apply S.applyFunc; apply S.function
@@ -577,7 +561,7 @@ example
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyValues; simp
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.function
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyValues; simp
-    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.modulo; decide
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.binaryValues; rfl
     apply Reduce.step; apply S.applyFunc; apply S.applyFunc; apply S.function
     apply Reduce.step; apply S.applyFunc; apply S.applyValues; simp
     apply Reduce.step; apply S.applyFunc; apply S.function

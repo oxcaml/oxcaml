@@ -62,29 +62,25 @@
                         "value": {"immediate": {"imm": {"bitsAboveLsb": 0}}}
                       }
                     }
-                  },
-                  {
-                    "immediate": {"bitsAboveLsb": 1},
-                    "body": {
-                      "apply": {
-                        "func": {
-                          "primitive": {
-                            "primitive": {
-                              "makeBlock": {
-                                "mutability": "immutable",
-                                "nFields": 1,
-                                "tag": 0
-                              }
-                            }
-                          }
-                        },
-                        "arg": {"var": {"deBruijn": 0}}
-                      }
-                    }
                   }
                 ],
                 "blocks": [],
-                "failAction": null
+                "failAction": {
+                  "apply": {
+                    "func": {
+                      "primitive": {
+                        "primitive": {
+                          "makeBlock": {
+                            "mutability": "immutable",
+                            "nFields": 1,
+                            "tag": 0
+                          }
+                        }
+                      }
+                    },
+                    "arg": {"var": {"deBruijn": 0}}
+                  }
+                }
               }
             }
           }

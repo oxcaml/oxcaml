@@ -196,7 +196,17 @@
   downstream.impl.json
   extracted_oxcaml_even.olean
   ../../../stdlib/build/extracted_oxcaml_camlinternalFormatBasics.olean
+  ../../../stdlib/build/extracted_oxcaml_camlinternalLazy.olean
   ../../../stdlib/build/extracted_oxcaml_stdlib.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Atomic.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Either.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Int32.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Int64.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Lazy.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Obj.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Option.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Seq.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Sys.olean
   (glob_files ../../../tools/oxbow/lean/Oxbow/*.olean))
  (action
   (run
@@ -215,7 +225,17 @@
   extracted_oxcaml_downstream.olean
   Downstream.lean
   ../../../stdlib/build/extracted_oxcaml_camlinternalFormatBasics.olean
+  ../../../stdlib/build/extracted_oxcaml_camlinternalLazy.olean
   ../../../stdlib/build/extracted_oxcaml_stdlib.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Atomic.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Either.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Int32.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Int64.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Lazy.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Obj.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Option.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Seq.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Sys.olean
   (glob_files ../../../tools/oxbow/lean/Oxbow/*.olean))
  (action
   (progn
