@@ -405,31 +405,80 @@ let block_access_kind_exn (kind : Flambda_primitive.Block_access_kind.t) :
       } ->
     raise Primitive_not_supported
 
-let check_my_closure ~env x =
-  (* It is not possible to project values out of other functions' closures in
-     Jsoo, but certain inlining simplifications in Flambda may cause this. For
-     now we disable inlining so this case should never occur. *)
+(* Projections are supported only from the current function's [my_closure] (read
+   from its environment) and from static closure symbols of the current unit
+   (resolved statically from their [Set_of_closures.t]). *)
+type projected_closure =
+  | My_closure
+  | Static of Symbol.t Function_slot.Lmap.t * Set_of_closures.t
+
+let projected_closure ~env x =
   Simple.pattern_match' x
     ~var:(fun name ~coercion:_ ->
-      if not (To_jsir_env.is_my_closure env name)
-      then
+      if To_jsir_env.is_my_closure env name
+      then My_closure
+      else
         Misc.fatal_error
           "Trying to project from a closure that doesn't belong to the body of \
            the function being translated")
-    ~symbol:(fun _symbol ~coercion:_ ->
-      (* CR selee: We should check here that this is indeed the correct closure
-         symbol for the current function being translated, but we don't yet keep
-         track of this. We plan to refactor the handling of closures and pieces
-         of code so that we only translate the code once we see the
-         corresponding closure (treating each closure as a new instance of the
-         code), which should make this check much easier. For now, we assume
-         that we have the correct symbol. *)
-      ())
+    ~symbol:(fun symbol ~coercion:_ ->
+      match To_jsir_env.get_static_set_of_closures env symbol with
+      | Some (closure_symbols, set_of_closures) ->
+        Static (closure_symbols, set_of_closures)
+      | None ->
+        Misc.fatal_errorf
+          "Trying to project from %a, which is not a closure symbol of the \
+           current compilation unit"
+          Symbol.print symbol)
     ~const:(fun const ->
       Misc.fatal_errorf
         "Trying to project from a closure, but found a constant %a (must be a \
          closure variable or symbol)"
         Reg_width_const.print const)
+
+let dead_slot ~res =
+  let var = Jsir.Var.fresh () in
+  ( var,
+    To_jsir_result.add_instr_exn res (Let (var, Constant (Int Targetint.zero)))
+  )
+
+let my_closure_slot ~env ~res index =
+  match index with
+  | None -> dead_slot ~res
+  | Some index ->
+    let environment = To_jsir_env.my_closure_environment_exn env in
+    let var = Jsir.Var.fresh () in
+    ( var,
+      To_jsir_result.add_instr_exn res
+        (Let (var, Field (environment, index, Non_float))) )
+
+let project_function_slot ~env ~res x ~move_from ~move_to =
+  match projected_closure ~env x with
+  | My_closure ->
+    if Function_slot.equal move_from move_to
+    then To_jsir_shared.simple ~env ~res x
+    else my_closure_slot ~env ~res (To_jsir_env.function_slot_index env move_to)
+  | Static (closure_symbols, _set_of_closures) -> (
+    match Function_slot.Lmap.find_opt move_to closure_symbols with
+    | Some symbol -> To_jsir_env.get_symbol_exn env ~res symbol
+    | None ->
+      Misc.fatal_errorf
+        "Function slot %a not found in the set of closures of %a"
+        Function_slot.print move_to Simple.print x)
+
+let project_value_slot ~env ~res x value_slot =
+  match projected_closure ~env x with
+  | My_closure ->
+    my_closure_slot ~env ~res (To_jsir_env.value_slot_index env value_slot)
+  | Static (_closure_symbols, set_of_closures) -> (
+    match
+      Value_slot.Map.find_opt value_slot
+        (Set_of_closures.value_slots set_of_closures)
+    with
+    | Some simple -> To_jsir_shared.simple ~env ~res simple
+    | None ->
+      Misc.fatal_errorf "Value slot %a not found in the set of closures of %a"
+        Value_slot.print value_slot Simple.print x)
 
 let unary_exn ~env ~res (f : Flambda_primitive.unary_primitive) x =
   let use_prim' prim = use_prim' ~env ~res prim [x] in
@@ -643,12 +692,12 @@ let unary_exn ~env ~res (f : Flambda_primitive.unary_primitive) x =
   | Unbox_number _ | Box_number _ | Untag_immediate | Tag_immediate ->
     (* everything is untagged and "unboxed" in JS: see README *)
     identity ~env ~res x
-  | Project_function_slot { move_from = _; move_to } ->
-    check_my_closure ~env x;
-    Some (To_jsir_env.get_function_slot_exn env move_to), env, res
+  | Project_function_slot { move_from; move_to } ->
+    let var, res = project_function_slot ~env ~res x ~move_from ~move_to in
+    Some var, env, res
   | Project_value_slot { project_from = _; value_slot } ->
-    check_my_closure ~env x;
-    Some (To_jsir_env.get_value_slot_exn env value_slot), env, res
+    let var, res = project_value_slot ~env ~res x value_slot in
+    Some var, env, res
   | Is_boxed_float -> (
     match Clflags.jsir_target_exn () with
     | Js ->

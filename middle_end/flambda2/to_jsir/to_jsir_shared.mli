@@ -44,11 +44,6 @@ val bind_expr_to_var' :
   Jsir.expr ->
   Jsir.Var.t * To_jsir_env.t * To_jsir_result.t
 
-type expr_binding =
-  { bound_var : Jsir.Var.t;
-    defining_expr : Jsir.expr
-  }
-
 (** Convert various integer types into a [Jsir.constant]. *)
 val target_ocaml_int_to_jsir_const : Target_ocaml_int.t -> Jsir.constant
 

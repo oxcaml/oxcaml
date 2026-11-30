@@ -34,32 +34,44 @@ type exn_handler =
     extra_args : Jsir.Var.t list
   }
 
-type code_id =
-  { addr : Jsir.Addr.t;
-    params : Jsir.Var.t list;
-    closure : Jsir.Var.t;
-    closure_bound_with_code : bool;
-    hint : Optimization_hint.closure_hint option;
+type uninstantiated_code =
+  { closure : Jsir.Var.t;
+    projected_function_slots : Function_slot.Set.t
+  }
+
+type code_kind =
+  | Shared
+  | Uninstantiated of uninstantiated_code
+
+type code =
+  { fn : Jsir.Var.t;
+    kind : code_kind;
     loc : Parse_info.t option
   }
 
+type my_closure =
+  { var : Variable.t;
+    environment : Jsir.Var.t option
+  }
+
 type t =
-  { module_symbol : Symbol.t;
+  { offsets : Exported_offsets.t;
+    module_symbol : Symbol.t;
     return_continuation : Continuation.t;
     exn_continuation : Continuation.t;
     continuations : Jsir.Addr.t Continuation.Map.t;
     exn_handlers : exn_handler Continuation.Map.t;
     vars : Jsir.Var.t Variable.Map.t;
     symbols : Jsir.Var.t Symbol.Map.t;
-    code_ids : code_id Code_id.Map.t;
-    function_slots : Jsir.Var.t Function_slot.Map.t;
-    value_slots : Jsir.Var.t Value_slot.Map.t;
-    traps : Continuation.t list;
-    my_closure : Variable.t option
+    code_ids : code Code_id.Map.t;
+    static_sets_of_closures :
+      (Symbol.t Function_slot.Lmap.t * Set_of_closures.t) Symbol.Map.t;
+    my_closure : my_closure option
   }
 
-let create ~module_symbol ~return_continuation ~exn_continuation =
-  { module_symbol;
+let create ~offsets ~module_symbol ~return_continuation ~exn_continuation =
+  { offsets;
+    module_symbol;
     return_continuation;
     exn_continuation;
     continuations = Continuation.Map.empty;
@@ -67,9 +79,7 @@ let create ~module_symbol ~return_continuation ~exn_continuation =
     vars = Variable.Map.empty;
     symbols = Symbol.Map.empty;
     code_ids = Code_id.Map.empty;
-    function_slots = Function_slot.Map.empty;
-    value_slots = Value_slot.Map.empty;
-    traps = [];
+    static_sets_of_closures = Symbol.Map.empty;
     my_closure = None
   }
 
@@ -117,20 +127,17 @@ let add_symbol t ~res symbol jvar =
   let t = add_symbol_without_registering t symbol jvar in
   t, To_jsir_result.register_symbol res symbol jvar
 
-let add_code_id t code_id ~addr ~params ~closure ~closure_bound_with_code ~hint
-    ~loc =
-  let code_ids =
-    Code_id.Map.add code_id
-      { addr; params; closure; closure_bound_with_code; hint; loc }
-      t.code_ids
+let add_code_id t code_id code =
+  { t with code_ids = Code_id.Map.add code_id code t.code_ids }
+
+let add_static_set_of_closures t ~closure_symbols set_of_closures =
+  let static_sets_of_closures =
+    Function_slot.Lmap.fold
+      (fun _slot symbol sets ->
+        Symbol.Map.add symbol (closure_symbols, set_of_closures) sets)
+      closure_symbols t.static_sets_of_closures
   in
-  { t with code_ids }
-
-let add_function_slot t fslot jvar =
-  { t with function_slots = Function_slot.Map.add fslot jvar t.function_slots }
-
-let add_value_slot t vslot jvar =
-  { t with value_slots = Value_slot.Map.add vslot jvar t.value_slots }
+  { t with static_sets_of_closures }
 
 let get_continuation_exn t cont = Continuation.Map.find cont t.continuations
 
@@ -163,15 +170,22 @@ let get_code_id_exn t code_id =
     Misc.fatal_errorf "Code ID %a not found in the environment" Code_id.print
       code_id
 
-let get_function_slot t fslot =
-  Function_slot.Map.find_opt fslot t.function_slots
+let get_static_set_of_closures t symbol =
+  Symbol.Map.find_opt symbol t.static_sets_of_closures
 
-let get_function_slot_exn t fslot =
-  Function_slot.Map.find fslot t.function_slots
+let function_slot_index t slot =
+  match Exported_offsets.function_slot_offset t.offsets slot with
+  | Some (Live_function_slot { offset; size = _ }) -> Some offset
+  | Some Dead_function_slot -> None
+  | None ->
+    Misc.fatal_errorf "No offset for function slot %a" Function_slot.print slot
 
-let get_value_slot t vslot = Value_slot.Map.find_opt vslot t.value_slots
-
-let get_value_slot_exn t vslot = Value_slot.Map.find vslot t.value_slots
+let value_slot_index t slot =
+  match Exported_offsets.value_slot_offset t.offsets slot with
+  | Some (Live_value_slot { offset; size = _; is_scanned = _ }) -> Some offset
+  | Some Dead_value_slot -> None
+  | None ->
+    Misc.fatal_errorf "No offset for value slot %a" Value_slot.print slot
 
 let add_var_alias_of_var_exn t ~var ~alias_of =
   let jvar = get_var_exn t alias_of in
@@ -191,32 +205,18 @@ let add_var_alias_of_symbol_exn t ~res ~var ~alias_of =
   in
   add_var t var jvar, res
 
-let add_if_not_found map item ~mem ~add =
-  if mem item map
-  then map
-  else
-    let var = Jsir.Var.fresh () in
-    add item var map
-
-let add_function_slot_if_not_found t slot =
-  { t with
-    function_slots =
-      add_if_not_found t.function_slots slot ~mem:Function_slot.Map.mem
-        ~add:Function_slot.Map.add
-  }
-
-let add_value_slot_if_not_found t slot =
-  { t with
-    value_slots =
-      add_if_not_found t.value_slots slot ~mem:Value_slot.Map.mem
-        ~add:Value_slot.Map.add
-  }
-
-let set_my_closure t my_closure var =
-  let t = { t with my_closure = Some my_closure } in
+let set_my_closure t my_closure var ~environment =
+  let t = { t with my_closure = Some { var = my_closure; environment } } in
   add_var t my_closure var
 
 let is_my_closure t var =
   match t.my_closure with
   | None -> false
-  | Some my_closure -> Variable.equal var my_closure
+  | Some my_closure -> Variable.equal var my_closure.var
+
+let my_closure_environment_exn t =
+  match t.my_closure with
+  | Some { var = _; environment = Some environment } -> environment
+  | Some { var = _; environment = None } | None ->
+    Misc.fatal_error
+      "The code being translated was not instantiated with an environment"

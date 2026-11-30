@@ -31,57 +31,65 @@ open! Jsoo_imports.Import
 module CIS = Code_id_or_symbol
 module SCC = Strongly_connected_components.Make (Numbers.Int)
 
-(** Definitions to emit after code bodies have been translated.
-
-    [Code] creates a JSIR function value for code that does not need a
-    set-specific closure environment. This is needed even when Flambda has
-    removed the set of closures and retained only direct calls to the code, as
-    JSIR calls still require a function value.
-
-    [Closure] supplies captured values and creates the closures that need them.
-    Functions already created by [Code] are reused. This also binds the set's
-    symbols and function slots to their closures. *)
+(** Definitions of a static group, emitted in dependency order. *)
 type definition =
   | Code of Code_id.t * Code.t
-  | Closure of Symbol.t Function_slot.Lmap.t * Set_of_closures.t
+      (** Binds one JSIR function for a piece of code. *)
+  | Closures of Symbol.t Function_slot.Lmap.t * Set_of_closures.t
+      (** Instantiates the [Uninstantiated] code of a statically allocated set
+          of closures, binding its closure symbols. *)
   | Block of Symbol.t * Static_const.t
+      (** Allocates a block-like static constant. *)
 
-let definitions ~env consts bound_static =
+let definitions consts bound_static =
   Static_const_group.match_against_bound_static consts bound_static ~init:[]
-    ~code:(fun acc code_id code ->
-      if (To_jsir_env.get_code_id_exn env code_id).closure_bound_with_code
-      then Code (code_id, code) :: acc
-      else acc)
+    ~code:(fun acc code_id code -> Code (code_id, code) :: acc)
     ~deleted_code:(fun acc _ -> acc)
     ~set_of_closures:(fun acc ~closure_symbols soc ->
-      Closure (closure_symbols, soc) :: acc)
+      Closures (closure_symbols, soc) :: acc)
     ~block_like:(fun acc symbol const -> Block (symbol, const) :: acc)
   |> List.rev |> Array.of_list
 
-(* Map each symbol or code ID to the index of the definition supplying its
-   value. A code ID maps to its [Code] node if its closure is created
-   separately, or to the [Closure] node that creates it otherwise. *)
+let code_ids_of_closure_symbols ~closure_symbols soc =
+  let funs = Set_of_closures.function_decls soc |> Function_declarations.funs in
+  Function_slot.Lmap.fold
+    (fun slot symbol acc ->
+      match
+        (Function_slot.Map.find slot funs
+          : Function_declarations.code_id_in_function_declaration)
+      with
+      | Deleted _ -> acc
+      | Code_id { code_id; only_full_applications = _ } ->
+        (symbol, code_id) :: acc)
+    closure_symbols []
+
+(* Map each code ID and symbol defined in this static group to the index of the
+   definition that binds its JSIR variable. *)
 let build_indices ~env definitions =
   let indices = ref CIS.Map.empty in
   let add name index = indices := CIS.Map.add name index !indices in
-  let add_closure_code_id index _slot = function
-    | Function_declarations.Deleted _ -> ()
-    | Function_declarations.Code_id { code_id; only_full_applications = _ } ->
-      if not (To_jsir_env.get_code_id_exn env code_id).closure_bound_with_code
-      then add (CIS.create_code_id code_id) index
-  in
   Array.iteri
     (fun index -> function
       | Code (code_id, _) -> add (CIS.create_code_id code_id) index
       | Block (symbol, _) -> add (CIS.create_symbol symbol) index
-      | Closure (symbols, soc) ->
-        Function_slot.Lmap.iter
-          (fun _ symbol -> add (CIS.create_symbol symbol) index)
-          symbols;
-        Function_slot.Lmap.iter
-          (add_closure_code_id index)
-          (Function_declarations.funs_in_order
-             (Set_of_closures.function_decls soc)))
+      | Closures _ -> ())
+    definitions;
+  (* A [Shared] closure symbol aliases its code's [fn], so we have a second pass
+     mapping it to that [Code] definition's index (if defined in this static
+     group) rather than to [Closures]. *)
+  Array.iteri
+    (fun index -> function
+      | Code _ | Block _ -> ()
+      | Closures (closure_symbols, soc) ->
+        List.iter
+          (fun (symbol, code_id) ->
+            match (To_jsir_env.get_code_id_exn env code_id).kind with
+            | Uninstantiated _ -> add (CIS.create_symbol symbol) index
+            | Shared -> (
+              match CIS.Map.find_opt (CIS.create_code_id code_id) !indices with
+              | None -> ()
+              | Some index -> add (CIS.create_symbol symbol) index))
+          (code_ids_of_closure_symbols ~closure_symbols soc))
     definitions;
   !indices
 
@@ -90,120 +98,117 @@ let add_dependency ~indices name deps =
   | None -> deps
   | Some index -> Numbers.Int.Set.add index deps
 
-(* Collect dependencies from free symbols and code IDs. We recursively inspect
-   the body of any nested code, since its free symbols are also captured by the
-   enclosing closure. *)
-let collect_dependencies_from_free_names ~indices ~code_by_id free_names deps =
-  let rec visit_free_names free_names (visited, deps) =
-    let deps =
-      Symbol.Set.fold
-        (fun symbol deps ->
-          add_dependency ~indices (CIS.create_symbol symbol) deps)
-        (Name_occurrences.symbols free_names)
-        deps
-    in
-    Code_id.Set.fold visit_code_id
-      (Name_occurrences.code_ids free_names)
-      (visited, deps)
-  and visit_code_id code_id (visited, deps) =
-    match CIS.Map.find_opt (CIS.create_code_id code_id) indices with
-    | Some index -> visited, Numbers.Int.Set.add index deps
-    | None when Code_id.Set.mem code_id visited -> visited, deps
-    | None -> (
-      match Code_id.Map.find_opt code_id code_by_id with
-      | None -> visited, deps
-      | Some code ->
-        visit_free_names
-          (Code0.free_names_of_params_and_body code)
-          (Code_id.Set.add code_id visited, deps))
-  in
-  visit_free_names free_names (Code_id.Set.empty, deps) |> snd
+let add_symbol_dependencies ~indices free_names deps =
+  Symbol.Set.fold
+    (fun symbol deps -> add_dependency ~indices (CIS.create_symbol symbol) deps)
+    (Name_occurrences.symbols free_names)
+    deps
 
-let collect_dependencies_from_value_slots ~env ~indices ~code_by_id value_slots
-    deps =
+let add_value_slot_dependencies ~indices soc deps =
   Value_slot.Map.fold
-    (fun slot simple deps ->
-      match To_jsir_env.get_value_slot env slot with
-      | None -> deps (* not used *)
-      | Some _ ->
-        collect_dependencies_from_free_names ~indices ~code_by_id
-          (Simple.free_names simple) deps)
-    value_slots deps
+    (fun _slot simple deps ->
+      add_symbol_dependencies ~indices (Simple.free_names simple) deps)
+    (Set_of_closures.value_slots soc)
+    deps
 
-let collect_dependencies_from_function_decl ~env ~indices ~code_by_id decl deps
-    =
-  match decl with
-  | Function_declarations.Deleted _ -> deps
-  | Function_declarations.Code_id { code_id; only_full_applications = _ } -> (
-    if (To_jsir_env.get_code_id_exn env code_id).closure_bound_with_code
-    then add_dependency ~indices (CIS.create_code_id code_id) deps
-    else
-      match Code_id.Map.find_opt code_id code_by_id with
-      | None -> deps (* outside this group *)
-      | Some code ->
-        collect_dependencies_from_free_names ~indices ~code_by_id
-          (Code0.free_names_of_params_and_body code)
-          deps)
+let code_dependencies ~env ~indices code deps =
+  let free_names = Code0.free_names_of_params_and_body code in
+  let deps = add_symbol_dependencies ~indices free_names deps in
+  let deps =
+    Code_id.Set.fold
+      (fun code_id deps ->
+        add_dependency ~indices (CIS.create_code_id code_id) deps)
+      (Name_occurrences.code_ids free_names)
+      deps
+  in
+  (* Projecting a slot from a static closure symbol of the current unit is
+     resolved statically to a sibling closure symbol or a value slot's simple,
+     so those symbols become dependencies too. *)
+  let projects_slots =
+    not
+      (Function_slot.Set.is_empty
+         (Name_occurrences.function_slots_in_normal_projections free_names)
+      && Value_slot.Set.is_empty
+           (Name_occurrences.value_slots_in_normal_projections free_names))
+  in
+  if not projects_slots
+  then deps
+  else
+    Symbol.Set.fold
+      (fun symbol deps ->
+        match To_jsir_env.get_static_set_of_closures env symbol with
+        | None -> deps
+        | Some (closure_symbols, soc) ->
+          let deps =
+            Function_slot.Lmap.fold
+              (fun _slot symbol deps ->
+                add_dependency ~indices (CIS.create_symbol symbol) deps)
+              closure_symbols deps
+          in
+          add_value_slot_dependencies ~indices soc deps)
+      (Name_occurrences.symbols free_names)
+      deps
+
+(* A set of closures with only [Shared] (or deleted) code emits nothing when
+   instantiated, so it has no dependencies; otherwise it depends on its value
+   slots and on the uninstantiated closures it applies. *)
+let closures_dependencies ~env ~indices ~closure_symbols soc =
+  let uninstantiated =
+    List.filter
+      (fun (_symbol, code_id) ->
+        match (To_jsir_env.get_code_id_exn env code_id).kind with
+        | Shared -> false
+        | Uninstantiated _ -> true)
+      (code_ids_of_closure_symbols ~closure_symbols soc)
+  in
+  match uninstantiated with
+  | [] -> Numbers.Int.Set.empty
+  | _ :: _ ->
+    List.fold_left
+      (fun deps (_symbol, code_id) ->
+        add_dependency ~indices (CIS.create_code_id code_id) deps)
+      (add_value_slot_dependencies ~indices soc Numbers.Int.Set.empty)
+      uninstantiated
 
 (* Build edges from each definition to the definitions it depends on. *)
-let dependency_graph ~env ~code_by_id definitions =
-  let indices = build_indices ~env definitions in
-  Array.mapi
-    (fun index definition ->
-      let deps =
-        match definition with
-        | Code (_, code) ->
-          collect_dependencies_from_free_names ~indices ~code_by_id
-            (Code0.free_names_of_params_and_body code)
-            Numbers.Int.Set.empty
-        | Block (_, const) ->
-          collect_dependencies_from_free_names ~indices ~code_by_id
-            (Static_const.free_names const)
-            Numbers.Int.Set.empty
-        | Closure (_, soc) ->
-          let deps =
-            collect_dependencies_from_value_slots ~env ~indices ~code_by_id
-              (Set_of_closures.value_slots soc)
-              Numbers.Int.Set.empty
-          in
-          Function_slot.Lmap.fold
-            (fun _slot decl deps ->
-              collect_dependencies_from_function_decl ~env ~indices ~code_by_id
-                decl deps)
-            (Function_declarations.funs_in_order
-               (Set_of_closures.function_decls soc))
-            deps
-      in
-      index, deps)
+let dependency_graph ~env ~indices definitions =
+  Array.map
+    (function
+      | Code (_, code) ->
+        code_dependencies ~env ~indices code Numbers.Int.Set.empty
+      | Block (_, const) ->
+        add_symbol_dependencies ~indices
+          (Static_const.free_names const)
+          Numbers.Int.Set.empty
+      | Closures (closure_symbols, soc) ->
+        closures_dependencies ~env ~indices ~closure_symbols soc)
     definitions
-  |> Array.to_list
 
-let symbols_defined_by definitions indices =
-  List.fold_left
-    (fun symbols index ->
-      match definitions.(index) with
-      | Code _ -> symbols
-      | Block (symbol, _) -> Symbol.Set.add symbol symbols
-      | Closure (closure_symbols, _) ->
-        Function_slot.Lmap.fold
-          (fun _ symbol symbols -> Symbol.Set.add symbol symbols)
-          closure_symbols symbols)
-    Symbol.Set.empty indices
+let symbols_bound_by ~indices component_set =
+  CIS.Map.fold
+    (fun name index symbols ->
+      if Numbers.Int.Set.mem index component_set
+      then
+        CIS.pattern_match name
+          ~code_id:(fun _ -> symbols)
+          ~symbol:(fun symbol -> Symbol.Set.add symbol symbols)
+      else symbols)
+    indices Symbol.Set.empty
 
 (* If [defer_initialise] is true, we first pre-allocate a mutable block, and
    patch the fields that refer to the cycle later - this is used when there is a
    cyclic dependency. Otherwise, we allocate and initialise the block
    together. *)
-let with_allocated_blocks ~env ~res ~defer_initialise definitions indices ~f =
+let with_allocated_blocks ~env ~res ~defer_initialise ~symbols_in_cycle
+    definitions component ~f =
   let blocks =
     List.filter_map
       (fun index ->
         match definitions.(index) with
         | Block (symbol, const) -> Some (symbol, const)
-        | Code _ | Closure _ -> None)
-      indices
+        | Code _ | Closures _ -> None)
+      component
   in
-  let symbols_in_cycle = symbols_defined_by definitions indices in
   let res =
     List.fold_left
       (fun res (symbol, const) ->
@@ -214,103 +219,131 @@ let with_allocated_blocks ~env ~res ~defer_initialise definitions indices ~f =
         else To_jsir_static_const.block_like ~env ~res symbol const)
       res blocks
   in
-  let res = f res in
-  if defer_initialise
-  then
-    List.fold_left
-      (fun res (symbol, const) ->
-        To_jsir_static_const.initialise_block_like ~env ~res ~symbols_in_cycle
-          symbol const)
-      res blocks
-  else res
-
-let emit_closures ~env definitions indices res =
-  let res, inits =
-    List.fold_left
-      (fun (res, inits) index ->
-        match definitions.(index) with
-        | Code _ | Block _ -> res, inits
-        | Closure (closure_symbols, soc) ->
-          let res, init =
-            To_jsir_set_of_closures.prepare_static_set_of_closures ~env ~res
-              ~closure_symbols soc
-          in
-          res, Numbers.Int.Map.add index init inits)
-      (res, Numbers.Int.Map.empty)
-      indices
-  in
+  let res, result = f res in
   let res =
-    List.fold_left
-      (fun res index ->
-        match definitions.(index) with
-        | Block _ -> res
-        | Code (code_id, _) ->
-          To_jsir_static_const.code_closure ~env ~res code_id
-        | Closure _ ->
-          List.fold_left
-            (fun res { To_jsir_shared.bound_var; defining_expr } ->
-              To_jsir_result.add_instr_exn res (Let (bound_var, defining_expr)))
-            res (Numbers.Int.Map.find index inits).closures)
-      res indices
+    if defer_initialise
+    then
+      List.fold_left
+        (fun res (symbol, const) ->
+          To_jsir_static_const.initialise_block_like ~env ~res ~symbols_in_cycle
+            symbol const)
+        res blocks
+    else res
   in
-  Numbers.Int.Map.fold
-    (fun _ (init : To_jsir_set_of_closures.initialisation) res ->
-      To_jsir_result.add_var_aliases_exn res
-        (init.aliases @ init.value_slot_bindings))
-    inits res
+  res, result
 
-let emit_definitions_for_component ~env ~res definitions component =
-  let cyclic, indices =
+(* Reject a cycle containing both an uninstantiated closure and its own
+   instantiation: instantiating requires calling the uninstantiated closure
+   before the [Code] definitions of the cycle are bound. *)
+let check_instantiations_in_cycle ~env ~indices definitions component
+    component_set =
+  List.iter
+    (fun index ->
+      match definitions.(index) with
+      | Code _ | Block _ -> ()
+      | Closures (closure_symbols, soc) ->
+        List.iter
+          (fun (symbol, code_id) ->
+            match (To_jsir_env.get_code_id_exn env code_id).kind with
+            | Shared -> ()
+            | Uninstantiated _ -> (
+              match CIS.Map.find_opt (CIS.create_code_id code_id) indices with
+              | Some index when Numbers.Int.Set.mem index component_set ->
+                Misc.fatal_errorf
+                  "The closure %a is instantiated from code %a that depends on \
+                   it, through a cycle of static definitions, which the JSIR \
+                   translation does not support"
+                  Symbol.print symbol Code_id.print code_id
+              | Some _ | None -> ()))
+          (code_ids_of_closure_symbols ~closure_symbols soc))
+    component
+
+let emit_definitions_for_component ~env ~res ~translate_body ~indices
+    definitions component =
+  let cyclic, component =
     match component with
     | SCC.No_loop index -> false, [index]
-    | SCC.Has_loop indices -> true, List.sort Int.compare indices
+    | SCC.Has_loop component -> true, List.sort Int.compare component
   in
-  with_allocated_blocks ~env ~res ~defer_initialise:cyclic definitions indices
-    ~f:(emit_closures ~env definitions indices)
+  let symbols_in_cycle =
+    if cyclic
+    then (
+      let component_set = Numbers.Int.Set.of_list component in
+      check_instantiations_in_cycle ~env ~indices definitions component
+        component_set;
+      symbols_bound_by ~indices component_set)
+    else Symbol.Set.empty
+  in
+  (* Within a cycle: preallocate blocks, then instantiate closures (deferring
+     value slots defined by the cycle), then bind [Code] closures consecutively
+     for JSOO, and finally patch the preallocated blocks. *)
+  with_allocated_blocks ~env ~res ~defer_initialise:cyclic ~symbols_in_cycle
+    definitions component ~f:(fun res ->
+      let res, patches =
+        List.fold_left
+          (fun (res, patches) index ->
+            match definitions.(index) with
+            | Block _ | Code _ -> res, patches
+            | Closures (closure_symbols, soc) ->
+              let res, patches' =
+                To_jsir_set_of_closures.static_set_of_closures ~env ~res
+                  ~symbols_in_cycle ~closure_symbols soc
+              in
+              res, patches' @ patches)
+          (res, []) component
+      in
+      let res =
+        List.fold_left
+          (fun res index ->
+            match definitions.(index) with
+            | Block _ | Closures _ -> res
+            | Code (code_id, code) ->
+              To_jsir_static_const.code ~env ~res ~translate_body ~code_id code)
+          res component
+      in
+      res, patches)
 
 let translate ~env ~res ~translate_body bound_static consts =
-  (* Reserve all symbols before translating bodies, since static definitions may
-     refer to one another in any order. *)
-  let symbols = Bound_static.symbols_being_defined bound_static in
   let env =
-    Symbol.Set.fold
-      (fun symbol env ->
+    Static_const_group.match_against_bound_static consts bound_static ~init:env
+      ~code:(fun env code_id code ->
+        To_jsir_static_const.prepare_code ~env ~code_id code)
+      ~deleted_code:(fun env _ -> env)
+      ~set_of_closures:(fun env ~closure_symbols:_ _ -> env)
+      ~block_like:(fun env _ _ -> env)
+  in
+  let env =
+    Static_const_group.match_against_bound_static consts bound_static ~init:env
+      ~code:(fun env _ _ -> env)
+      ~deleted_code:(fun env _ -> env)
+      ~set_of_closures:(fun env ~closure_symbols soc ->
+        To_jsir_set_of_closures.add_closure_symbols ~env ~closure_symbols soc)
+      ~block_like:(fun env symbol _ ->
         To_jsir_env.add_symbol_without_registering env symbol
           (Jsir.Var.fresh ()))
-      symbols env
   in
-  let env, res =
-    Static_const_group.match_against_bound_static consts bound_static
-      ~init:(env, res)
-      ~code:(fun (env, res) code_id code ->
-        To_jsir_static_const.prepare_code ~env ~res ~code_id code)
-      ~deleted_code:(fun acc _ -> acc)
-      ~set_of_closures:(fun acc ~closure_symbols:_ _ -> acc)
-      ~block_like:(fun acc _ _ -> acc)
-  in
-  let env, res =
-    Static_const_group.match_against_bound_static consts bound_static
-      ~init:(env, res)
-      ~code:(fun (env, res) code_id code ->
-        To_jsir_static_const.code ~env ~res ~translate_body ~code_id code)
-      ~deleted_code:(fun acc _ -> acc)
-      ~set_of_closures:(fun acc ~closure_symbols:_ _ -> acc)
-      ~block_like:(fun acc _ _ -> acc)
-  in
-  let definitions = definitions ~env consts bound_static in
+  let definitions = definitions consts bound_static in
+  let indices = build_indices ~env definitions in
   let components =
-    dependency_graph ~env
-      ~code_by_id:(Static_const_group.pieces_of_code consts)
-      definitions
+    dependency_graph ~env ~indices definitions
+    |> Array.mapi (fun index deps -> index, deps)
+    |> Array.to_list
     |> SCC.stable_connected_components_sorted_from_roots_to_leaf
   in
   (* Edges point to dependencies, so visit leaves first. *)
-  let res =
+  let res, patches =
     Array.fold_right
-      (fun component res ->
-        emit_definitions_for_component ~env ~res definitions component)
-      components res
+      (fun component (res, patches) ->
+        let res, patches' =
+          emit_definitions_for_component ~env ~res ~translate_body ~indices
+            definitions component
+        in
+        res, patches' @ patches)
+      components (res, [])
   in
+  (* Emit all environment patches at the end of the static group, once every
+     symbol in the group is bound and before any closure can be called. *)
+  let res = List.fold_left To_jsir_result.add_instr_exn res patches in
   (* The registration of a closure symbol is given the location of its
      closure. *)
   let closure_locs =
@@ -323,6 +356,7 @@ let translate ~env ~res ~translate_body bound_static consts =
         |> Symbol.Map.disjoint_union locs)
       ~block_like:(fun locs _ _ -> locs)
   in
+  let symbols = Bound_static.symbols_being_defined bound_static in
   let res =
     Symbol.Set.fold
       (fun symbol res ->

@@ -38,11 +38,6 @@ let bind_expr_to_var ~env ~res fvar expr =
   let _jvar, env, res = bind_expr_to_var' ~env ~res fvar expr in
   env, res
 
-type expr_binding =
-  { bound_var : Jsir.Var.t;
-    defining_expr : Jsir.expr
-  }
-
 let target_ocaml_int_to_jsir_const targetint : Jsir.constant =
   let repr =
     Target_ocaml_int.to_targetint (To_jsir_target.machine_width ()) targetint

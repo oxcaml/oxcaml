@@ -12,30 +12,30 @@ Entry point: 0
 ==== 1 (v4) ====
   v6 = imm{tag=248; 0 = v2; 1 = v4}
   v7 = "caml_register_symbol"("Events", "camlEvents__E_3", v6) 
-  v9{arith} = fun(v8{x}){2 ()} [hint:(int)->float never_inline]
+  v8{arith} = fun(v9{x}){2 ()} [hint:(int)->float never_inline]
   event events.ml:21:56
-  v14 = "caml_register_symbol"("Events", "camlEvents__arith_4", v9{arith}) 
-  v17{non_tail} = fun(v15{f}, v16{x}){3 ()} [hint:(value,value)->int never_inline]
+  v13 = "caml_register_symbol"("Events", "camlEvents__arith_4", v8{arith}) 
+  v14{non_tail} = fun(v15{f}, v16{x}){3 ()} [hint:(value,value)->int never_inline]
   event events.ml:24:41
-  v22 = "caml_register_symbol"("Events", "camlEvents__non_tail_5", v17{non_tail}) 
-  v25{tail} = fun(v23{f}, v24{x}){5 ()} [hint:(value,value)->value never_inline]
+  v20 = "caml_register_symbol"("Events", "camlEvents__non_tail_5", v14{non_tail}) 
+  v21{tail} = fun(v22{f}, v23{x}){5 ()} [hint:(value,value)->value never_inline]
   event events.ml:27:33
-  v28 = "caml_register_symbol"("Events", "camlEvents__tail_6", v25{tail}) 
-  v30{c_call} = fun(v29{param}){6 ()} [hint:(int)->value never_inline]
+  v25 = "caml_register_symbol"("Events", "camlEvents__tail_6", v21{tail}) 
+  v26{c_call} = fun(v27{param}){6 ()} [hint:(int)->value never_inline]
   event events.ml:30:48
-  v33 = "caml_register_symbol"("Events", "camlEvents__c_call_7", v30{c_call}) 
-  v35{raise_e} = fun(v34{x}){7 ()} [hint:(int)->int never_inline]
+  v29 = "caml_register_symbol"("Events", "camlEvents__c_call_7", v26{c_call}) 
+  v30{raise_e} = fun(v31{x}){7 ()} [hint:(int)->int never_inline]
   event events.ml:33:67
-  v39 = "caml_register_symbol"("Events", "camlEvents__raise_e_8", v35{raise_e}) 
-  v41 = CONST{1}
+  v34 = "caml_register_symbol"("Events", "camlEvents__raise_e_8", v30{raise_e}) 
+  v36 = CONST{1}
   event events.ml:36:17
-  v42 = v9{arith}!(v41)
+  v37 = v8{arith}!(v36)
   event events.ml:36:26
-  branch 10 (v42)
+  branch 10 (v37)
 
 ==== 2 () ====
   event events.ml:21:25
-  v10 = v8{x} + 1
+  v10 = v9{x} + 1
   event events.ml:21:29
   v11 = "caml_float_of_int"(v10) 
   event events.ml:21:29
@@ -45,80 +45,80 @@ Entry point: 0
 
 ==== 3 () ====
   event events.ml:24:34
-  v19 = v15{f}(v16{x})
+  v18 = v15{f}(v16{x})
   event events.ml:24:37
-  branch 4 (v19)
+  branch 4 (v18)
 
-==== 4 (v18) ====
-  v20 = v18 + 1
-  return v20
+==== 4 (v17) ====
+  v19 = v17 + 1
+  return v19
 
 ==== 5 () ====
   event events.ml:27:30
-  v26 = v23{f}(v24{x})
-  return v26
+  v24 = v22{f}(v23{x})
+  return v24
 
 ==== 6 () ====
   event events.ml:30:31
-  v31 = "caml_sys_getenv"(v1) 
-  return v31
+  v28 = "caml_sys_getenv"(v1) 
+  return v28
 
 ==== 7 () ====
   event events.ml:33:27
-  v36 = v34{x} === 3
-  if v36 then 8 () else 9 ()
+  v32 = v31{x} === 3
+  if v32 then 8 () else 9 ()
 
 ==== 8 () ====
-  v37 = imm{tag=0; 0 = v6; 1 = v34{x}}
+  v33 = imm{tag=0; 0 = v6; 1 = v31{x}}
   event events.ml:33:49
-  raise v37
+  raise v33
 
 ==== 9 () ====
-  return v34{x}
+  return v31{x}
 
-==== 10 (v40) ====
-  v45 = fun(v44{x}){12 ()} [hint:(int)->int]
-  v48 = CONST{2}
+==== 10 (v35) ====
+  v39 = fun(v40{x}){12 ()} [hint:(int)->int]
+  v42 = CONST{2}
   event events.ml:37:17
-  v49 = v17{non_tail}!(v45, v48)
+  v43 = v14{non_tail}!(v39, v42)
   event events.ml:37:46
-  branch 11 (v49)
+  branch 11 (v43)
 
-==== 11 (v43) ====
-  v52 = fun(v51{x}){14 ()} [hint:(int)->int]
-  v55 = CONST{3}
+==== 11 (v38) ====
+  v45 = fun(v46{x}){14 ()} [hint:(int)->int]
+  v48 = CONST{3}
   event events.ml:38:17
-  v56 = v25{tail}!(v52, v55)
+  v49 = v21{tail}!(v45, v48)
   event events.ml:38:42
-  branch 13 (v56)
+  branch 13 (v49)
 
 ==== 12 () ====
   event events.ml:37:27
-  v46 = v44{x} + 1
-  return v46
+  v41 = v40{x} + 1
+  return v41
 
-==== 13 (v50) ====
-  v58 = CONST{0}
+==== 13 (v44) ====
+  v51 = CONST{0}
   event events.ml:39:17
-  v59 = v30{c_call}!(v58)
+  v52 = v26{c_call}!(v51)
   event events.ml:39:28
-  branch 15 (v59)
+  branch 15 (v52)
 
 ==== 14 () ====
   event events.ml:38:23
-  v53 = v51{x} + 2
-  return v53
+  v47 = v46{x} + 2
+  return v47
 
-==== 15 (v57) ====
-  v61 = CONST{4}
+==== 15 (v50) ====
+  v54 = CONST{4}
   event events.ml:40:17
-  v62 = v35{raise_e}!(v61)
+  v55 = v30{raise_e}!(v54)
   event events.ml:40:28
-  branch 16 (v62)
+  branch 16 (v55)
 
-==== 16 (v60) ====
-  v63 = imm{tag=0; 0 = v6; 1 = v9{arith}; 2 = v17{non_tail}; 3 = v25{tail}; 4 = v30{c_call}; 5 = v35{raise_e}}
-  v64 = "caml_register_global"(v63, "Events")
+==== 16 (v53) ====
+  v56 = imm{tag=0; 0 = v6; 1 = v8{arith}; 2 = v14{non_tail}; 3 = v21{tail}; 4 = v26{c_call}; 5 = v30{raise_e}}
+  v57 = "caml_register_global"(v56, "Events")
   stop
 
 

@@ -63,24 +63,16 @@ val initialise_block_like :
   Static_const.t ->
   To_jsir_result.t
 
-(** Prepare a static block of code to be translated: reserve its address and
-    parameter variables, and add them and any used value or function slots to
-    the environment. This does not emit any instructions (see [code_closure]).
-*)
+(** Register [code_id] in [env] without emitting instructions (see
+    [To_jsir_set_of_closures] for [Shared] vs [Uninstantiated] code). *)
 val prepare_code :
   env:To_jsir_env.t ->
-  res:To_jsir_result.t ->
   code_id:Code_id.t ->
   Flambda.function_params_and_body Code0.t ->
-  To_jsir_env.t * To_jsir_result.t
+  To_jsir_env.t
 
-(** If the code does not depend on its closure, bind its shared closure (see
-    [To_jsir_env.code_id]) in the current block; otherwise, do nothing. The code
-    must have been prepared with [prepare_code]. *)
-val code_closure :
-  env:To_jsir_env.t -> res:To_jsir_result.t -> Code_id.t -> To_jsir_result.t
-
-(** Translate a static block of code. *)
+(** Translate a piece of code prepared by [prepare_code] and bind its [Shared]
+    closure or uninstantiated closure in the current block. *)
 val code :
   env:To_jsir_env.t ->
   res:To_jsir_result.t ->
@@ -91,4 +83,4 @@ val code :
     To_jsir_env.t * To_jsir_result.t) ->
   code_id:Code_id.t ->
   Flambda.function_params_and_body Code0.t ->
-  To_jsir_env.t * To_jsir_result.t
+  To_jsir_result.t
