@@ -66,15 +66,25 @@ let test_diamond () =
   let left = new_label 1 in
   let right = new_label 2 in
   let join = new_label 3 in
-  make_cfg
-    [ block entry_label
-        (terminator
-           ~arg:[| int.(0) |]
-           (Truth_test { ifso = left; ifnot = right }));
-      block left (terminator (Always join));
-      block right (terminator (Always join));
-      block join (terminator ~arg:[| int.(0) |] Return) ]
-  |> validate
+  let cfg_with_infos =
+    make_cfg
+      [ block entry_label
+          (terminator
+             ~arg:[| int.(0) |]
+             (Truth_test { ifso = left; ifnot = right }));
+        block left (terminator (Always join));
+        block right (terminator (Always join));
+        block join (terminator ~arg:[| int.(0) |] Return) ]
+  in
+  let cfg = Cfg_with_infos.cfg cfg_with_infos in
+  let check_order iter expected =
+    let actual = ref [] in
+    iter cfg ~f:(fun label _block -> actual := label :: !actual);
+    assert (List.equal Label.equal (List.rev !actual) expected)
+  in
+  check_order Cfg.iter_blocks_dfs [entry_label; left; join; right];
+  check_order Cfg.iter_blocks_dfs_postorder [join; left; right; entry_label];
+  validate cfg_with_infos
 
 let test_nested_loops () =
   let outer_header = new_label 4 in
@@ -172,14 +182,14 @@ let test_incorrect_dominators () =
 
 let test_unreachable () =
   let dead = new_label 13 in
-  let cfg_with_infos =
+  let cfg =
     make_cfg
       [ block entry_label (terminator ~arg:[| int.(0) |] Return);
         block dead (terminator ~arg:[| int.(1) |] Return) ]
+    |> Cfg_with_infos.cfg
   in
-  expect_fatal (fun () ->
-      Cfg_reachability_validate.validate_reachability
-        (Cfg_with_infos.cfg cfg_with_infos))
+  expect_fatal (fun () -> Cfg_reachability_validate.validate_reachability cfg);
+  expect_fatal (fun () -> ignore (Cfg_dominators.build cfg : Cfg_dominators.t))
 
 let make_cfg_for_invariants blocks =
   let cfg = make_cfg blocks |> Cfg_with_infos.cfg in

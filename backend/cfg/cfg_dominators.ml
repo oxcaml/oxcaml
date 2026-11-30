@@ -87,16 +87,8 @@ type post_order_stack = Cfg.basic_block Stack.t
 let build_reverse_post_order : Cfg.t -> post_order_stack =
  fun cfg ->
   let stack = Stack.create () in
-  let visited = Label.Tbl.create (Label.Tbl.length cfg.blocks) in
-  let rec visit label =
-    if not (Label.Tbl.mem visited label)
-    then (
-      Label.Tbl.add visited label ();
-      let block = Cfg.get_block_exn cfg label in
-      Label.Set.iter visit (Cfg.successor_labels ~normal:true ~exn:true block);
-      Stack.push block stack)
-  in
-  visit cfg.entry_label;
+  Cfg.iter_blocks_dfs_postorder cfg ~f:(fun _label block ->
+      Stack.push block stack);
   stack
 
 let iter_stack : post_order_stack -> f:(Cfg.basic_block -> unit) -> unit =
@@ -155,6 +147,14 @@ let compute_doms : Cfg.t -> doms =
      calls. All other blocks are reachable from it. *)
   Label.Tbl.add doms cfg.entry_label cfg.entry_label;
   let stack, order = build_order cfg in
+  if Label.Tbl.length order <> Label.Tbl.length cfg.blocks
+  then
+    fatal
+      "Cfg_dominators.compute_doms: blocks %a are not reachable from the entry \
+       block"
+      Label.Set.print
+      (Cfg.fold_blocks cfg ~init:Label.Set.empty ~f:(fun label _block acc ->
+           if Label.Tbl.mem order label then acc else Label.Set.add label acc));
   let changed = ref true in
   while !changed do
     changed := false;
