@@ -2182,8 +2182,6 @@ module Fdo_jumps : sig
 
   val create : unit -> t
 
-  (* Call right after emitting a conditional jump whose taken edge has
-     [taken]. *)
   val add : t -> taken:Fdo_annotation.t -> unit
 
   val record : t -> fallthrough:Fdo_annotation.t -> unit
@@ -2227,8 +2225,6 @@ let record_fdo_jump_table (jumptbl : Linear.successor array) =
   if not (Label.Map.is_empty targets)
   then record_fdo_here (Jump_table (Label.Map.bindings targets))
 
-(* Call right after emitting a call ([~tail:false]) or tail call with this call
-   site counter. *)
 let record_fdo_call ~tail callsite_counter =
   Option.iter
     (fun counter ->
@@ -2478,8 +2474,6 @@ let emit_instr ~first ~last ~fallthrough i =
       match !tailrec_entry_point with
       | None -> Misc.fatal_error "jump to missing tailrec entry point"
       | Some tailrec_entry_point ->
-        (* Selection and SSA already turn self tail calls into jumps and drop
-           their counters. *)
         I.jmp (emit_label_arg ~section:Text tailrec_entry_point)
     else (
       add_used_symbol func.sym_name;
