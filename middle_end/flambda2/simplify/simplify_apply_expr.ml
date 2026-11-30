@@ -1565,11 +1565,10 @@ let simplify_apply ~simplify_expr ~rebuild_expr dacc apply ~down_to_up =
        calls returning to a lifted continuation must go through a wrapper adding
        the lifted params.
 
-       Note that we must not touch the exception continuation, even though it
-       might have been also lifted: we will already add the lifted params when
-       simplifying the body of the wrapper (which contains the rewritten [apply]
-       with the wrapper continuation as a return continuation), so adding the
-       lifted params now would add them twice. *)
+       Note that we don't add the lifted params here, and we also don't touch
+       the exception continuation: these will be added to the `apply_cont` and
+       `apply` in the rewritten expression when it gets simplified, so adding
+       them now would end up adding them twice. *)
     let params =
       List.mapi
         (fun i kind ->

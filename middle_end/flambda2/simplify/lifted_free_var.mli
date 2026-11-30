@@ -27,6 +27,43 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
+(** A lifted free var represents a variable that was in the original
+    (pre-lifting) scope of a lifted continuation, but is no longer in its lifted
+    scope. This includes the parameters of the continuation we are lifting out
+    of, as well as any variable defined before the lifted continuation.
+
+    It is used to uniquely identify the extra ("lifted") parameters added to
+    lifted continuations.
+
+    {b Example}
+
+    Consider the following continuation:
+
+    {[
+    let[@local] k x y =
+      let[@local] k0 () = x in
+      let z = not y in
+      let[@local] k1 () = z in
+      match x with false -> k0 () | true -> k1 ()
+    ]}
+
+    and assume we are lifting [k0] and [k1] out of [k]. We will create lifted
+    free vars for [x], [y] and [z], and each lifted continuation will have extra
+    parameters for each of the lifted free vars in scope at its original
+    definition point: [x] and [y] for [k0]; [x], [y] and [z] for [k1].
+
+    The code after lifting is equivalent to:
+
+    {[
+            let[@local] k0 x y = x in
+            let[@local] k1 x y z = z in
+            let[@local] k x y =
+                    let z = not y in
+     match x with
+     | false -> k0 x y
+     | true -> k1 x y z
+    ]} *)
+
 type t
 
 include Container_types.S with type t := t
