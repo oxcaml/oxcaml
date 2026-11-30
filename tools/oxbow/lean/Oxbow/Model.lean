@@ -67,6 +67,7 @@ inductive PredefinedType : Type where
   | uint8U
   | unativeintU
   | unit
+deriving Repr
 
 inductive ModulePath : Type where
   | apply (functor : ModulePath) (argument : ModulePath)
@@ -78,6 +79,7 @@ inductive ModulePath : Type where
   | compilationUnit (fullyQualifiedName : String)
   | inContext (deBruijn : Nat)
   | submodule (within : ModulePath) (index : Nat)
+deriving Repr
 
 inductive IntegralWidth : Type where
   | int
@@ -92,6 +94,7 @@ inductive IntegralWidth : Type where
   | unboxedInt32
   | unboxedInt64
   | unboxedNativeint
+deriving Repr
 
 inductive UnaryScalarOperation : Type where
   | byteSwap
@@ -99,10 +102,12 @@ inductive UnaryScalarOperation : Type where
   | bitwiseNot
   | predecessor
   | successor
+deriving Repr
 
 inductive Signedness : Type where
   | signed
   | unsigned
+deriving Repr
 
 inductive IntegralBinaryScalarOperation : Type where
   | add
@@ -113,11 +118,13 @@ inductive IntegralBinaryScalarOperation : Type where
   | bitwiseOr
   | subtract
   | bitwiseXor
+deriving Repr
 
 inductive ShiftOperation : Type where
   | arithmeticShiftRight
   | logicalShiftLeft
   | logicalShiftRight
+deriving Repr
 
 inductive IntegerComparison : Type where
   | equal
@@ -130,32 +137,38 @@ inductive IntegerComparison : Type where
   | unsignedGreaterThan
   | unsignedLessEqual
   | unsignedGreaterEqual
+deriving Repr
 
 inductive BinaryScalarOperation : Type where
   | integral (integral : IntegralBinaryScalarOperation)
   | shift (shift : ShiftOperation)
   | integerComparison (integerComparison : IntegerComparison)
   | threeWayCompare (signedness : Signedness)
+deriving Repr
 
 inductive FloatWidth : Type where
   | float32
   | float64
   | unboxedFloat32
   | unboxedFloat64
+deriving Repr
 
 inductive ScalarWidth : Type where
   | integral (width : IntegralWidth)
   | floating (width : FloatWidth)
+deriving Repr
 
 inductive FloatUnaryOperation : Type where
   | absolute
   | negate
+deriving Repr
 
 inductive FloatArithmetic : Type where
   | add
   | divide
   | multiply
   | subtract
+deriving Repr
 
 inductive FloatComparison : Type where
   | equal
@@ -168,14 +181,17 @@ inductive FloatComparison : Type where
   | notLessEqual
   | greaterEqual
   | notGreaterEqual
+deriving Repr
 
 inductive FloatBinaryScalarOperation : Type where
   | arithmetic (arithmetic : FloatArithmetic)
   | comparison (comparison : FloatComparison)
   | threeWayCompare
+deriving Repr
 
 structure Immediate : Type where
   bitsAboveLsb : BitVec 63
+deriving Repr
 
 inductive BlockKind : Type where
   | values
@@ -183,6 +199,7 @@ inductive BlockKind : Type where
   | closure
   | custom
   | notYetSupported
+deriving Repr
 
 @[simp]
 def BlockKind.ofTag (tag : UInt8) : BlockKind :=
@@ -195,10 +212,12 @@ def BlockKind.ofTag (tag : UInt8) : BlockKind :=
 inductive Mutability : Type where
   | immutable
   | mutable
+deriving Repr
 
 inductive LazyBlockTag : Type where
   | lazy
   | forward
+deriving Repr
 
 inductive CompileTimeConstant : Type where
   | bigEndian
@@ -211,10 +230,12 @@ inductive CompileTimeConstant : Type where
   | backendType
   | archAmd64
   | archArm64
+deriving Repr
 
 inductive LoadStoreContainer : Type where
   | string
   | bytes
+deriving Repr
 
 inductive Primitive : Type where
   | arrayGet (boundsChecked : Bool)
@@ -287,20 +308,24 @@ inductive Primitive : Type where
   | unboxUnit
   | withStack
   | withStackPreemptible
+deriving Repr
 
 inductive MethodKind : Type where
   | self
   | «public»
   | cached
+deriving Repr
 
 inductive CustomOperations : Type where
   | boxedInt32
   | boxedInt64
   | boxedNativeint
+deriving Repr
 
 inductive Direction : Type where
   | upto
   | downto
+deriving Repr
 
 mutual
   inductive Expr : Type where
@@ -339,18 +364,22 @@ mutual
     | val (value : Value)
     | var (deBruijn : Nat)
     | whileLoop (condition : Expr) (body : Expr)
+  deriving Repr
 
   inductive Value : Type where
     | immediate (imm : Immediate)
     | indirection (ptr : Indirection)
     | null
+  deriving Repr
 
   inductive Indirection : Type where
     | noMutableFields (block : Block)
+  deriving Repr
 
   structure Block : Type where
     tag : UInt8
     contents : BlockContents (BlockKind.ofTag tag)
+  deriving Repr
 
   inductive BlockContents : BlockKind → Type where
     | values (fields : List Value) : BlockContents .values
@@ -358,6 +387,7 @@ mutual
     | closure (body : Expr) : BlockContents .closure
     | custom (operations : CustomOperations) (payload : BitVec 64)
         : BlockContents .custom
+  deriving Repr
 
   inductive ScalarOperation : Type where
     | cast (source : ScalarWidth) (destination : ScalarWidth) (arg : Expr)
@@ -379,18 +409,22 @@ mutual
         (operation : FloatBinaryScalarOperation)
         (lhs : Expr)
         (rhs : Expr)
+  deriving Repr
 
   structure ImmediateSwitchCase : Type where
     immediate : Immediate
     body : Expr
+  deriving Repr
 
   structure BlockSwitchCase : Type where
     tag : UInt8
     body : Expr
+  deriving Repr
 
   structure StringSwitchCase : Type where
     bytes : List UInt8
     body : Expr
+  deriving Repr
 end
 
 @[simp]

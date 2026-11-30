@@ -609,6 +609,13 @@ def _root_.Oxbow.Model.Expr.reduceToValue? (expr : Expr) : Option Value :=
   | .some (.val v) => .some v
   | _ => .none
 
+@[simp]
+def _root_.Oxbow.Model.Expr.reduceToValue! (expr : Expr) : Value :=
+  match expr.reduce? with
+  | .some (.val v) => v
+  | .some e => panic! s!"got stuck at `{repr e}`"
+  | .none => panic! "diverged"
+
 theorem _root_.Oxbow.Model.Expr.reduce?.refinesSteps {e e'}
     (eReducedToE' : e.reduce? = .some e')
     {Step : _} [S : StepRelation Step]
