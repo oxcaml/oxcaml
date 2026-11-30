@@ -53,8 +53,8 @@ ignore it.
   > (which is the usual case, especially for backend flags), Merlin needs to be told to
   > ignore the flag. Do this by adding it to either \`ocaml_ignored_flags\` or
   > \`ocaml_ignored_parametrized_flags\` in src/kernel/mconfig.ml, depending on whether
-  > the flag takes a parameter. Experimental feature switches are generated from the
-  > compiler's registry instead of being listed individually.
+  > the flag takes a parameter. Experimental feature switches are ignored by their
+  > shape instead of being listed individually.
   > EOF
   >   fi
   > }

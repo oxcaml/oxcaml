@@ -11,8 +11,11 @@ The process is the same.
 
 The metadata checker, status table generation, CI check, build-time registry,
 and native compiler's per-feature flags, universe selection and testing preset
-are implemented. Merlin derives its ignored per-feature switches from the same
-registry, so new registrations need no separate Merlin update.
+are implemented. Merlin ignores per-feature switches by their shape, without
+consulting the registry, so new registrations need no Merlin update. It has to
+accept them because build systems pass the compiler's flags on to it, and it
+cannot look them up because it is also built on its own, from
+`external/merlin` alone, where the generated registry does not exist.
 
 ## Code layout
 
