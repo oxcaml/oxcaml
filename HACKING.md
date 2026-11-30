@@ -10,6 +10,7 @@ want to modify OxCaml.  Jump to:
   - [Updating magic numbers](#updating-magic-numbers)
   - [Running tests](#running-tests)
   - [Running only part of the upstream testsuite](#running-only-part-of-the-upstream-testsuite)
+  - [Reproducing a CI job locally](#reproducing-a-ci-job-locally)
   - [Running tests with coverage analysis](#running-tests-with-coverage-analysis)
   - [Running the compiler produced by "make hacking" on an example without the stdlib](#running-the-compiler-produced-by-make-hacking-on-an-example-without-the-stdlib)
   - [Using the OCaml debugger to debug the compiler](#using-the-ocaml-debugger-to-debug-the-compiler)
@@ -135,6 +136,39 @@ OCAMLSRCDIR=<OXCAML>/_runtest make one DIR=tests/runtime-errors
 where `<OXCAML>` is the path to your clone.
 You may also need the `CAML_LD_LIBRARY_PATH` setting depending on what you are testing (see `Makefile.in` at the
 root).
+
+## Reproducing a CI job locally
+
+Each job of the `build` workflow is an entry of the matrix in
+`.github/workflows/build.yml`. Apart from setup steps, a job runs, with the
+values of its entry:
+
+```
+$ autoconf
+$ [CC=<cc>] ./configure --prefix="$PWD/_install" <config>
+$ export BUILD_OCAMLPARAM=<build_ocamlparam> OCAMLPARAM=<ocamlparam> USE_RUNTIME=<use_runtime>
+$ make compiler
+$ OCAMLRUNPARAM=<ocamlrunparam> make runtest
+$ OCAMLRUNPARAM=<ocamlrunparam> make runtest-upstream
+$ make minimizer
+```
+
+A key that the entry does not set contributes nothing, and its variable is
+empty in the job. `BUILD_OCAMLPARAM` is the `OCAMLPARAM` that the compiler
+itself is built with; it is read once, by the first build of a tree, so run
+`make clean` before changing it. Other keys of an entry change these
+commands: `sysdeps` and `oxcaml_llvm_tag` name packages and tools to install
+first, the `musl-gcc` job also puts kernel headers in `C_INCLUDE_PATH`,
+`disable_testcases` names tests to delete, `install_path` and
+`dissector_assembler` change the `configure` line, `collect_metrics` adds
+profiling flags to both `OCAMLPARAM` variables, and keys such as `check_arch`
+or `dwarf_tests_only` add or replace `make` commands. See the steps of the
+workflow that use them.
+
+When the upstream testsuite fails in a job, the job summary, on the summary
+page of the workflow run, shows these commands down to `make compiler`, with
+the values of the job's entry, and then `make test-one` commands for the
+failed tests that the report of the testsuite lists, up to 50.
 
 ## Running tests with coverage analysis
 
