@@ -89,12 +89,19 @@ val is_main_domain : unit -> bool @@ portable
 (** [is_main_domain ()] returns true if called from the initial domain. *)
 
 val recommended_domain_count : unit -> int @@ portable
+[@@alert use_multicore
+    "To get the number of available CPU cores (i.e. the recommended *maximum*
+    domain count), use [Multicore.max_domains]. To get the recommended
+    steady-state domain count, use [Multicore.default_domains]."]
 (** The recommended maximum number of domains which should be running
     simultaneously (including domains already running).
 
     The value returned is at least [1]. *)
 
 val max_domain_count : int
+[@@alert use_multicore
+    "Use [Multicore.max_domains]. Spawning additional domains will
+    significantly degrade GC performance."]
 (** The maximum number of simultaneously running domains. *)
 
 val self_index : unit -> int @@ portable
