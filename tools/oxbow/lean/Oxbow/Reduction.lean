@@ -187,6 +187,24 @@ theorem Steps.applyFunc {Step} [S : StepRelation Step] {func func'}
   | rfl => exact .rfl
   | @trans a b c ab bc ih => exact .trans (S.applyFunc ab) ih
 
+theorem Steps.letBinding {Step} [S : StepRelation Step] {bound bound'}
+    (boundStepsToBound' : Steps Step bound bound') {body}
+    : Steps Step (.letBinding bound body) (.letBinding bound' body) := by
+  induction boundStepsToBound' with
+  | rfl => exact .rfl
+  | @trans a b c ab bc ih => exact .trans (S.letBinding ab) ih
+
+theorem Steps.switchScrutinee {Step} [S : StepRelation Step]
+    {scrutinee scrutinee'}
+    (scrutineeStepsToScrutinee' : Steps Step scrutinee scrutinee')
+    {nImmediates nBlocks immediates blocks failAction}
+    : Steps Step
+        (.switch scrutinee nImmediates nBlocks immediates blocks failAction)
+        (.switch scrutinee' nImmediates nBlocks immediates blocks failAction) := by
+  induction scrutineeStepsToScrutinee' with
+  | rfl => exact .rfl
+  | @trans a b c ab bc ih => exact .trans (S.switchScrutinee ab) ih
+
 /--
 A copy of `StepRelation` without assuming determinism, with an elimination rule.
 -/
@@ -463,6 +481,55 @@ instance MinimalStepRelation.isStepRelation
   switchScrutinee := .switchScrutinee
   switchImmediate := .switchImmediate
 
+def _root_.Oxbow.Model.Expr.primitiveResult? : Expr → Option Value
+  | .apply
+      (.apply
+        (.primitive .physicalEquality)
+        (.val (.immediate { bitsAboveLsb := lhs })))
+      (.val (.immediate { bitsAboveLsb := rhs })) =>
+    .some (.immediate { bitsAboveLsb := if lhs = rhs then 1 else 0 })
+  | .apply
+      (.apply
+        (.primitive (.cCall "caml_equal"))
+        (.val (.immediate { bitsAboveLsb := lhs })))
+      (.val (.immediate { bitsAboveLsb := rhs })) =>
+    .some (.immediate { bitsAboveLsb := if lhs = rhs then 1 else 0 })
+  | expr =>
+    Primitive.makeBlock.saturated expr
+    |>.map (.indirection <| .noMutableFields ·)
+
+theorem _root_.Oxbow.Model.Expr.primitiveResult?.steps {e v}
+    (eIsPrimitive : e.primitiveResult? = .some v)
+    {Step} [S : StepRelation Step]
+    : Step e (.val v) := by
+  unfold Expr.primitiveResult? at eIsPrimitive
+  split at eIsPrimitive
+  · cases eIsPrimitive; exact S.physicalEqualityImmediates
+  · cases eIsPrimitive; exact S.camlEqualImmediates
+  · obtain ⟨block, saturated, rfl⟩ := Option.map_eq_some_iff.mp eIsPrimitive
+    exact S.makeBlock saturated
+
+theorem _root_.Oxbow.Model.Expr.primitiveResult?.notSaturated {e}
+    (eIsNotPrimitive : e.primitiveResult? = .none)
+    : Primitive.makeBlock.saturated e = .none := by
+  unfold Expr.primitiveResult? at eIsNotPrimitive
+  split at eIsNotPrimitive
+  · cases eIsNotPrimitive
+  · cases eIsNotPrimitive
+  · simpa using eIsNotPrimitive
+
+def _root_.Oxbow.Model.Expr.afterPrimitive (e : Expr) : Expr :=
+  match e.primitiveResult? with
+  | .some v => .val v
+  | .none => e
+
+theorem Steps.afterPrimitive {Step} [S : StepRelation Step] {e}
+    : Steps Step e e.afterPrimitive := by
+  unfold Expr.afterPrimitive
+  split
+  next v eIsPrimitive => exact .trans (Expr.primitiveResult?.steps eIsPrimitive) .rfl
+  next => exact .rfl
+
 @[simp]
 def _root_.Oxbow.Model.Expr.reduce? : Expr → Option Expr
   | .apply func arg => do
@@ -472,11 +539,63 @@ def _root_.Oxbow.Model.Expr.reduce? : Expr → Option Expr
           (.noMutableFields { tag := 247, contents := .closure body })),
       .val argVal =>
       body.substitute argVal |>.reduce?
-    | func, arg => pure (.apply func arg)
-  | other => .some other
+    | func, arg => pure (Expr.apply func arg).afterPrimitive
+  | .field
+      (.val
+        (.indirection
+          (.noMutableFields { tag := 0, contents := .values fields })))
+      index =>
+    match fields[index]? with
+    | .some field => pure (.val field)
+    | .none =>
+      pure
+        (.field
+          (.val
+            (.indirection
+              (.noMutableFields { tag := 0, contents := .values fields })))
+          index)
+  | .function body =>
+    pure
+      (.val
+        (.indirection
+          (.noMutableFields { tag := 247, contents := .closure body })))
+  | .letBinding bound body => do
+    match ← bound.reduce? with
+    | .val boundVal => body.substitute boundVal |>.reduce?
+    | bound => pure (.letBinding bound body)
+  | .scalarOperation
+      (.binary .int (.integral (.modulo true .signed))
+        (.val (.immediate { bitsAboveLsb := lhs }))
+        (.val (.immediate { bitsAboveLsb := rhs }))) =>
+    if rhs = 0 then
+      pure
+        (.scalarOperation
+          (.binary .int (.integral (.modulo true .signed))
+            (.val (.immediate { bitsAboveLsb := lhs }))
+            (.val (.immediate { bitsAboveLsb := rhs }))))
+    else pure (.val (.immediate { bitsAboveLsb := lhs.srem rhs }))
+  | .switch scrutinee nImmediates nBlocks immediates blocks failAction => do
+    match ← scrutinee.reduce? with
+    | .val (.immediate { bitsAboveLsb := scrutinee }) =>
+      match immediates.find? (·.immediate.bitsAboveLsb = scrutinee) with
+      | .some case => case.body.reduce?
+      | .none =>
+        pure
+          (.switch
+            (.val (.immediate { bitsAboveLsb := scrutinee }))
+            nImmediates nBlocks immediates blocks failAction)
+    | scrutinee =>
+      pure (.switch scrutinee nImmediates nBlocks immediates blocks failAction)
+  | other => pure other.afterPrimitive
 partial_fixpoint
 
-theorem reduceRefinesSteps {e e'}
+@[simp]
+def _root_.Oxbow.Model.Expr.reduceToValue? (expr : Expr) : Option Value :=
+  match expr.reduce? with
+  | .some (.val v) => .some v
+  | _ => .none
+
+theorem _root_.Oxbow.Model.Expr.reduce?.refinesSteps {e e'}
     (eReducedToE' : e.reduce? = .some e')
     {Step : _} [S : StepRelation Step]
     : Steps Step e e' := by
@@ -491,25 +610,54 @@ theorem reduceRefinesSteps {e e'}
       (fun recur ih e e' eReducedToE' => ?_)
       eReducedToE'
   simp at eReducedToE'; split at eReducedToE'
-  next eReducedToE' e₁ func arg =>
+  next =>
+    rename_i func arg
     cases hf : recur func with simp [hf] at eReducedToE' | some func' =>
     cases ha : recur arg with simp [ha] at eReducedToE' | some arg' =>
-    split at eReducedToE' <;> (
-      apply Steps.concat; apply Steps.applyFunc; exact ih hf
-      apply Steps.concat; apply Steps.applyArg; exact ih ha)
-    next func'' arg'' body argVal =>
-      apply Steps.trans; apply S.applyValues
-      exact ih eReducedToE'
-    next func'' arg'' notAnApplicationOfValues =>
-      simp at eReducedToE'; subst eReducedToE'
-      exact .rfl
-  next e' eReducedToE' e'' eDidNotMatchAnyPreviousPatterns =>
-    simp at eReducedToE'; subst eReducedToE'
-    exact .rfl
+    apply Steps.concat (Steps.applyFunc (ih hf))
+    apply Steps.concat (Steps.applyArg (ih ha))
+    split at eReducedToE'
+    next => exact .trans S.applyValues (ih eReducedToE')
+    next => cases eReducedToE'; exact Steps.afterPrimitive
+  next =>
+    split at eReducedToE'
+    next =>
+      rename_i lookup
+      cases eReducedToE'
+      exact .trans (S.fieldValues lookup) .rfl
+    next => cases eReducedToE'; exact .rfl
+  next => cases eReducedToE'; exact .trans S.function .rfl
+  next =>
+    rename_i bound body
+    cases hb : recur bound with simp [hb] at eReducedToE' | some bound' =>
+    apply Steps.concat (Steps.letBinding (ih hb))
+    split at eReducedToE'
+    next => exact .trans S.letBindingValue (ih eReducedToE')
+    next => cases eReducedToE'; exact .rfl
+  next =>
+    split at eReducedToE'
+    next => cases eReducedToE'; exact .rfl
+    next =>
+      rename_i nonzero
+      cases eReducedToE'
+      exact .trans (S.modulo nonzero) .rfl
+  next =>
+    rename_i scrutinee nImmediates nBlocks immediates blocks failAction
+    cases hs : recur scrutinee with simp [hs] at eReducedToE' | some scrutinee' =>
+    apply Steps.concat (Steps.switchScrutinee (ih hs))
+    split at eReducedToE'
+    next =>
+      split at eReducedToE'
+      next =>
+        rename_i found
+        exact .trans (S.switchImmediate found) (ih eReducedToE')
+      next => cases eReducedToE'; exact .rfl
+    next => cases eReducedToE'; exact .rfl
+  next => cases eReducedToE'; exact Steps.afterPrimitive
 
-theorem refineStepsAsFarAsPossible {e e' : Expr}
+theorem _root_.Oxbow.Model.Expr.reduce?.stepsAsFarAsPossible {e e' : Expr}
     (eReducedToE' : e.reduce? = .some e') {evenFurther}
-    : ¬ ∀ {Step}, [S : StepRelation Step] → Step e' evenFurther := by
+    : ¬ ∀ {Step}, [StepRelation Step] → Step e' evenFurther := by
   intro e'SteppedEvenFurther
   specialize @e'SteppedEvenFurther _ MinimalStepRelation.isStepRelation
   revert e'SteppedEvenFurther evenFurther
@@ -523,33 +671,122 @@ theorem refineStepsAsFarAsPossible {e e' : Expr}
           Lean.Order.Option.admissible_eq_some _ e')))
       (fun recur ih e e' eReducedToE' => ?_)
       eReducedToE'
-  intro evenFurther e'SteppedEvenFurther
+  intro evenFurther step
   simp at eReducedToE'; split at eReducedToE'
-  next eReducedToE' e₁ func arg =>
+  next =>
+    rename_i func arg
     cases hf : recur func with simp [hf] at eReducedToE' | some func' =>
     cases ha : recur arg with simp [ha] at eReducedToE' | some arg' =>
     split at eReducedToE'
-    next func'' arg'' body argVal => exact ih eReducedToE' e'SteppedEvenFurther
-    next func'' arg'' notAnApplicationOfValues =>
-      simp at eReducedToE'; subst eReducedToE'
-      cases e'SteppedEvenFurther with
-      | @applyArg arg''' arg'''' arg'''SteppedToArg'''' func''' =>
-        exact ih ha arg'''SteppedToArg''''
-      | @applyFunc func''' func'''' func'''SteppedToFunc'''' arg''' =>
-        exact ih hf func'''SteppedToFunc''''
-      | @applyValues body argVal =>
-        exact notAnApplicationOfValues _ _ rfl rfl
-      | _ => sorry
-  next eDidNotMatchAnyPreviousPatterns =>
-    simp at eReducedToE'; subst eReducedToE'
-    cases e'SteppedEvenFurther <;>
-      try exact eDidNotMatchAnyPreviousPatterns _ _ rfl
-    all_goals sorry
+    next => exact ih eReducedToE' step
+    next =>
+      rename_i notAnApplicationOfValues
+      cases eReducedToE'
+      unfold Expr.afterPrimitive at step
+      split at step
+      next => exact MinimalStepRelation.valuesCan'tStep step
+      next =>
+        rename_i notPrimitive
+        cases step with
+        | applyArg step => exact ih ha step
+        | applyFunc step => exact ih hf step
+        | applyValues => exact notAnApplicationOfValues _ _ rfl rfl
+        | makeBlock saturated =>
+          rw [Expr.primitiveResult?.notSaturated notPrimitive] at saturated
+          cases saturated
+        | physicalEqualityImmediates =>
+          simp [Expr.primitiveResult?] at notPrimitive
+        | camlEqualImmediates => simp [Expr.primitiveResult?] at notPrimitive
+  next =>
+    split at eReducedToE'
+    next => cases eReducedToE'; exact MinimalStepRelation.valuesCan'tStep step
+    next =>
+      rename_i noField
+      cases eReducedToE'
+      cases step with
+      | fieldValues lookup => rw [noField] at lookup; cases lookup
+      | makeBlock saturated => simp at saturated
+  next => cases eReducedToE'; exact MinimalStepRelation.valuesCan'tStep step
+  next =>
+    rename_i bound body
+    cases hb : recur bound with simp [hb] at eReducedToE' | some bound' =>
+    split at eReducedToE'
+    next => exact ih eReducedToE' step
+    next =>
+      rename_i notAValue
+      cases eReducedToE'
+      cases step with
+      | letBinding step => exact ih hb step
+      | letBindingValue => exact notAValue _ rfl
+      | makeBlock saturated => simp at saturated
+  next =>
+    split at eReducedToE'
+    next =>
+      rename_i zero
+      cases eReducedToE'
+      cases step with
+      | modulo nonzero => exact nonzero zero
+      | makeBlock saturated => simp at saturated
+    next => cases eReducedToE'; exact MinimalStepRelation.valuesCan'tStep step
+  next =>
+    rename_i scrutinee nImmediates nBlocks immediates blocks failAction
+    cases hs : recur scrutinee with simp [hs] at eReducedToE' | some scrutinee' =>
+    split at eReducedToE'
+    next =>
+      split at eReducedToE'
+      next => exact ih eReducedToE' step
+      next =>
+        rename_i notFound
+        cases eReducedToE'
+        cases step with
+        | switchScrutinee step => exact MinimalStepRelation.valuesCan'tStep step
+        | switchImmediate found => rw [notFound] at found; cases found
+        | makeBlock saturated => simp at saturated
+    next =>
+      rename_i notAnImmediate
+      cases eReducedToE'
+      cases step with
+      | switchScrutinee step => exact ih hs step
+      | switchImmediate => exact notAnImmediate _ rfl
+      | makeBlock saturated => simp at saturated
+  next =>
+    rename_i notApply notField notFunction notLet notModulo notSwitch
+    cases eReducedToE'
+    unfold Expr.afterPrimitive at step
+    split at step
+    next => exact MinimalStepRelation.valuesCan'tStep step
+    next =>
+      rename_i notPrimitive
+      cases step with
+      | applyArg => exact notApply _ _ rfl
+      | applyFunc => exact notApply _ _ rfl
+      | applyValues => exact notApply _ _ rfl
+      | fieldValues => exact notField _ _ rfl
+      | function => exact notFunction _ rfl
+      | letBinding => exact notLet _ _ rfl
+      | letBindingValue => exact notLet _ _ rfl
+      | makeBlock saturated =>
+        rw [Expr.primitiveResult?.notSaturated notPrimitive] at saturated
+        cases saturated
+      | physicalEqualityImmediates => exact notApply _ _ rfl
+      | camlEqualImmediates => exact notApply _ _ rfl
+      | modulo => exact notModulo _ _ rfl
+      | switchScrutinee => exact notSwitch _ _ _ _ _ _ rfl
+      | switchImmediate => exact notSwitch _ _ _ _ _ _ rfl
 
-theorem reduceRefinesReduction {e v}
-    (eReducedToE' : e.reduce? = .some (.val v))
+theorem _root_.Oxbow.Model.Expr.reduce?.refinesReduction {e v}
+    (eReducedToV : e.reduce? = .some (.val v))
     {Step : _} [S : StepRelation Step]
     : Reduce Step e v :=
-  Reduce.ofSteps (reduceRefinesSteps eReducedToE')
+  Reduce.ofSteps (Expr.reduce?.refinesSteps eReducedToV)
+
+theorem _root_.Oxbow.Model.Expr.reduceToValue?.refinesReduction {e v}
+    (eReducedToV : e.reduceToValue? = .some v)
+    {Step : _} [S : StepRelation Step]
+    : Reduce Step e v := by
+  simp at eReducedToV; split at eReducedToV <;> simp at eReducedToV
+  apply Expr.reduce?.refinesReduction
+  rw [← eReducedToV]
+  assumption
 
 end Oxbow.Reduction
