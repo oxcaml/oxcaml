@@ -417,7 +417,45 @@ example
     dependencies₂ dependenciesInhabitTheirSignatures implementation₁
     implementation₂ v₁ reduction₁ v₂ reduction₂
   subst context implementation₁ implementation₂
+  cases signaturesRefineDependencies with | @cons camlinternalFormatBasicsSig _ camlinternalFormatBasicsValid _ _ signaturesRefineDependencies =>
+  obtain ⟨_, camlinternalFormatBasicsSig⟩ := camlinternalFormatBasicsSig
+  obtain ⟨⟨⟩, -⟩ := camlinternalFormatBasicsValid
+  cases signaturesRefineDependencies with | @cons stdlibSig _ stdlibValid _ _ signaturesRefineDependencies =>
+  obtain ⟨_, stdlibSig⟩ := stdlibSig
+  obtain ⟨⟨⟩, stdlibValid⟩ := stdlibValid
+  iterate 9
+    cases signaturesRefineDependencies
+    rename_i sig _ valid signaturesRefineDependencies
+    obtain ⟨_, sig⟩ := sig
+    obtain ⟨⟨⟩, -⟩ := valid
+  obtain ⟨⟩ := signaturesRefineDependencies
+  cases dependenciesInhabitTheirSignatures with | @cons _ camlinternalFormatBasics₁ camlinternalFormatBasics₂ camlinternalFormatBasicsRelated _ _ _ dependenciesInhabitTheirSignatures =>
+  obtain ⟨_, camlinternalFormatBasics₁⟩ := camlinternalFormatBasics₁
+  obtain ⟨_, camlinternalFormatBasics₂⟩ := camlinternalFormatBasics₂
+  obtain ⟨⟨⟩, ⟨⟩, -⟩ := camlinternalFormatBasicsRelated
+  cases dependenciesInhabitTheirSignatures with | @cons _ stdlib₁ stdlib₂ stdlibRelated _ _ _ dependenciesInhabitTheirSignatures =>
+  obtain ⟨_, stdlib₁⟩ := stdlib₁
+  obtain ⟨_, stdlib₂⟩ := stdlib₂
+  obtain ⟨⟨⟩, ⟨⟩, stdlibRelated⟩ := stdlibRelated
+  iterate 9
+    cases dependenciesInhabitTheirSignatures
+    rename_i dependency₁ dependency₂ _ _ related dependenciesInhabitTheirSignatures
+    obtain ⟨_, dependency₁⟩ := dependency₁
+    obtain ⟨_, dependency₂⟩ := dependency₂
+    obtain ⟨⟨⟩, ⟨⟩, -⟩ := related
+  obtain ⟨⟩ := dependenciesInhabitTheirSignatures
+  cases stdlibSig with simp at stdlibValid | signature stdlibAbsent stdlibPresent =>
+  obtain ⟨-, stdlibPresentValid⟩ := stdlibValid
+  have stdlibLength := congrArg List.length stdlibPresentValid
+  simp only [List.length_map, List.length_cons, List.length_nil, Nat.reduceAdd] at stdlibLength
+  obtain ⟨stdlibFields₁, stdlibFields₂, ⟨⟩, ⟨⟩, stdlibLength₁, stdlibLength₂⟩ :=
+    ModuleType.structuralRelationInScope!.moduleBlock stdlibRelated
+  rw [stdlibLength] at stdlibLength₁ stdlibLength₂
+  clear stdlibRelated stdlibPresentValid stdlibLength
   rw [ModuleType.structuralRelation!, refinedInterface, ModuleType.structuralRelationInScope!]
   simp only [List.foldr, ModuleItemAbsentAtRuntime.structuralRelationInScope!]
   refine ⟨sorry, ?_, ?_⟩
-  all_goals sorry
+  · simp
+    fail
+  · simp
+    sorry

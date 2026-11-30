@@ -673,6 +673,50 @@ mutual
     termination_by law => law.params
 end
 
+theorem Oxbow.SemanticTypes.PER.cons.lengths
+    {α : Type} {items : List α} {relation : α → PER Value} {fields₁ fields₂ : List Value}
+    (related :
+      (items.foldr (fun item => PER.cons (relation item)) PER.emptyList).eq
+        fields₁ fields₂)
+    : fields₁.length = items.length ∧ fields₂.length = items.length := by
+  induction items generalizing fields₁ fields₂ with
+  | nil => cases related; exact ⟨rfl, rfl⟩
+  | cons item items lengths =>
+    cases related with
+    | cons _ tails =>
+      obtain ⟨length₁, length₂⟩ := lengths tails
+      exact ⟨congrArg (· + 1) length₁, congrArg (· + 1) length₂⟩
+
+theorem _root_.Oxbow.Model.ModuleType.structuralRelationInScope!.moduleBlock
+    {Step : Expr → Expr → Prop} [S : StepRelation Step]
+    {context : List SemanticModuleInContext}
+    {dependencies : List (String × SemanticModuleInContext)}
+    {absent : List (ModuleItemAbsentAtRuntime SemanticTypeConstructor)}
+    {present : List (ModuleItemPresentAtRuntime SemanticTypeConstructor)}
+    {v₁ v₂ : Value}
+    (related :
+      (@ModuleType.structuralRelationInScope! Step S context dependencies
+        (.signature absent present)).eq v₁ v₂)
+    : ∃ fields₁ fields₂,
+        v₁ = .indirection (.noMutableFields { tag := 0, contents := .values fields₁ }) ∧
+        v₂ = .indirection (.noMutableFields { tag := 0, contents := .values fields₂ }) ∧
+        fields₁.length = present.length ∧
+        fields₂.length = present.length := by
+  rw [ModuleType.structuralRelationInScope!] at related
+  generalize
+    (ModuleType.signature absent present).semanticModuleInContext! :: context =
+      innerContext at related
+  induction absent with
+  | nil =>
+    cases related with
+    | moduleRuntimeBlock fieldsRelated =>
+      exact ⟨_, _, rfl, rfl, PER.cons.lengths fieldsRelated⟩
+  | cons item absent stripped =>
+    simp only [List.foldr] at related
+    split at related
+    · exact stripped related.1
+    · exact stripped related
+
 def SemanticModuleInContext.refines
     (dependencySignature : ModuleType Parametric)
     (semanticModuleInContext : SemanticModuleInContext)
