@@ -68,9 +68,9 @@ val name :
 
 val const : dbg:Debuginfo.t -> Reg_width_const.t -> Cmm.expression
 
-(** The default behaviour is to use
-    [Flambda_features.Expert.inline_effects_in_cmm], which defaults to [false]
-    if no command-line flag is given. *)
+(** Effectful expressions are only inlined if
+    [consider_inlining_effectful_expressions] is [true], which
+    [To_cmm_primitive] requests for the arguments of allocations. *)
 val simple :
   ?consider_inlining_effectful_expressions:bool ->
   dbg:Debuginfo.t ->

@@ -252,7 +252,6 @@ module Flambda2 : sig
   module Expert : sig
     module Default : sig
       val fallback_inlining_heuristic : bool
-      val inline_effects_in_cmm : bool
       val cmm_safe_subst : bool
       val phantom_lets : bool
       val max_block_size_for_projections : int option
@@ -266,7 +265,6 @@ module Flambda2 : sig
 
     type flags = {
       fallback_inlining_heuristic : bool;
-      inline_effects_in_cmm : bool;
       cmm_safe_subst : bool;
       phantom_lets : bool;
       max_block_size_for_projections : int option;
@@ -281,7 +279,6 @@ module Flambda2 : sig
     val default_for_opt_level : opt_level or_default -> flags
 
     val fallback_inlining_heuristic : bool or_default ref
-    val inline_effects_in_cmm : bool or_default ref
     val cmm_safe_subst : bool or_default ref
     val phantom_lets : bool or_default ref
     val max_block_size_for_projections : int option or_default ref

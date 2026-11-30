@@ -1532,9 +1532,8 @@ let trans_prim : To_cmm_env.t To_cmm_env.trans_prim =
   }
 
 let consider_inlining_effectful_expressions p =
-  (* By default we are very conservative about the inlining of effectful
-     expressions into the arguments of primitives. We consider inlining in the
-     following cases:
+  (* Effectful expressions are not inlined into the arguments of primitives,
+     except in the following case:
 
      - in the case where the primitive compiles directly to an allocation.
      Unlike for most primitives, inlining of the arguments gives a real benefit
@@ -1549,15 +1548,15 @@ let consider_inlining_effectful_expressions p =
      that the Cmm translation for such primitive both respects right-to-left
      evaluation order and does not duplicate any arguments. *)
   match[@ocaml.warning "-4"] (p : P.t) with
-  | Variadic ((Make_block _ | Make_array _), _) -> Some true
+  | Variadic ((Make_block _ | Make_array _), _) -> true
   | Nullary _ | Unary _ | Binary _ | Ternary _ | Quaternary _ | Variadic _ ->
-    None
+    false
 
 let prim_simple env res dbg p =
   let consider_inlining_effectful_expressions =
     consider_inlining_effectful_expressions p
   in
-  let arg = arg ?consider_inlining_effectful_expressions ~dbg in
+  let arg = arg ~consider_inlining_effectful_expressions ~dbg in
   (* Somewhat counter-intuitively, the left-to-right translation below (e.g. [x]
      before [y] in the [Binary] case) correctly matches right-to-left evaluation
      order---ensuring maximal inlining---since [arg_list] translates the first
@@ -1626,7 +1625,7 @@ let prim_simple env res dbg p =
     Env.simple expr free_vars, None, env, res, effs
   | Variadic (variadic, l) ->
     let args, free_vars, env, res, effs =
-      arg_list ?consider_inlining_effectful_expressions ~dbg env res l
+      arg_list ~consider_inlining_effectful_expressions ~dbg env res l
     in
     let expr = variadic_primitive env dbg variadic args in
     Env.simple expr free_vars, None, env, res, effs
@@ -1635,7 +1634,7 @@ let prim_complex env res dbg p =
   let consider_inlining_effectful_expressions =
     consider_inlining_effectful_expressions p
   in
-  let arg = arg ?consider_inlining_effectful_expressions ~dbg in
+  let arg = arg ~consider_inlining_effectful_expressions ~dbg in
   (* see comment in [prim_simple] *)
   let prim', args, effs, env, res =
     match (p : P.t) with
@@ -1670,7 +1669,7 @@ let prim_complex env res dbg p =
     | Variadic (variadic, l) ->
       let prim' = P.Without_args.Variadic variadic in
       let args, env, res, effs =
-        arg_list' ?consider_inlining_effectful_expressions ~dbg env res l
+        arg_list' ~consider_inlining_effectful_expressions ~dbg env res l
       in
       prim', args, effs, env, res
   in
