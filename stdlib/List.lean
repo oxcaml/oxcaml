@@ -4,6 +4,33 @@ open Oxbow.SemanticTypes
 open Oxbow.Model
 open Oxbow.Reduction
 
+@[simp]
+abbrev lengthMapLaw : ModuleItemAbsentAtRuntime SemanticTypeConstructor :=
+  .law
+    { params := [.constr (.predef .list) [.var 1], .arrow (.var 1) (.var 0)]
+    , assumptions := []
+    , conclusion :=
+        .apply
+          (.apply
+            (.function
+              (.function
+                (.apply
+                  (.apply
+                    (.primitive (.cCall "caml_equal"))
+                    (.var 1))
+                  (.var 0))))
+            (.apply
+              (.var 71)
+              (.apply
+                (.apply
+                  (.var 51)
+                  (.var 0))
+                (.var 1))))
+          (.apply
+            (.var 71)
+            (.var 1))
+    }
+
 /- CR-soon wsturgeon:
    during extraction, give each top-level definition its own corresponding
    top-level definition of the same name, so we don't just dump these in some
@@ -14,15 +41,7 @@ abbrev refinedInterface : ModuleType SemanticTypeConstructor :=
     (absent := [
       .typeDecl (.mk 1 (.manifest (.constr (.predef .list) [.var 0]))),
       /- length_map -/
-      .law
-        { params := [.constr (.predef .list) [.var 1], .arrow (.var 1) (.var 0)],
-          assumptions := [],
-          conclusion :=
-            .apply
-              (.apply
-                (.function (.function (.apply (.apply (.primitive (.cCall "caml_equal")) (.var 1)) (.var 0))))
-                (.apply (.var 71) (.apply (.apply (.var 51) (.var 0)) (.var 1))))
-              (.apply (.var 71) (.var 1)) },
+      lengthMapLaw,
     ])
     (present := [
       /- length -/
@@ -387,9 +406,7 @@ abbrev refinedInterface : ModuleType SemanticTypeConstructor :=
 
 example
     : refinedInterface.validWrtExtraction
-        Oxbow.Extracted.Stdlib__List.interface := by
-  rw [ModuleType.validWrtExtraction, ModuleType.parameterize, Oxbow.Extracted.Stdlib__List.interface]
-  simp
+        Oxbow.Extracted.Stdlib__List.interface := by simp
 
 example
     : Oxbow.Extracted.Stdlib__List.implementation.wellTyped
@@ -400,4 +417,7 @@ example
     dependencies₂ dependenciesInhabitTheirSignatures implementation₁
     implementation₂ v₁ reduction₁ v₂ reduction₂
   subst context implementation₁ implementation₂
-  sorry
+  rw [ModuleType.structuralRelation!, refinedInterface, ModuleType.structuralRelationInScope!]
+  simp only [List.foldr, ModuleItemAbsentAtRuntime.structuralRelationInScope!]
+  refine ⟨sorry, ?_, ?_⟩
+  all_goals sorry

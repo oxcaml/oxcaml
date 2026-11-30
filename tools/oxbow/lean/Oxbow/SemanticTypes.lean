@@ -268,6 +268,39 @@ namespace PER
       | .none, .none => .none
       | .some ab, .some bc => .some (ifSome.transitive ab bc)
 
+  inductive OxCamlList (element : PER Value) : Value → Value → Prop where
+    | nil
+        : OxCamlList element
+            (.immediate { bitsAboveLsb := 0 })
+            (.immediate { bitsAboveLsb := 0 })
+    | cons
+        {lhsHead rhsHead : Value}
+        (headsRelated : element.eq lhsHead rhsHead)
+        {lhsTail rhsTail : Value}
+        (tailsRelated : OxCamlList element lhsTail rhsTail)
+        : OxCamlList element
+            (.indirection
+              (.noMutableFields
+                { tag := 0, contents := .values [lhsHead, lhsTail] }))
+            (.indirection
+              (.noMutableFields
+                { tag := 0, contents := .values [rhsHead, rhsTail] }))
+
+  @[pp_nodot]
+  def list (element : PER Value) : PER Value where
+    eq := OxCamlList element
+    symmetric related := by
+      induction related with
+      | nil => exact .nil
+      | cons heads _ tails => exact .cons (element.symmetric heads) tails
+    transitive {_ _ c} ab bc := by
+      induction ab generalizing c with
+      | nil => cases bc; exact .nil
+      | cons heads₁₂ _ tails₁₂ =>
+        cases bc with
+        | cons heads₂₃ tails₂₃ =>
+          exact .cons (element.transitive heads₁₂ heads₂₃) (tails₁₂ tails₂₃)
+
   inductive ModuleRuntimeBlock (relationOnValuesInTheBlock : PER (List Value))
       : Value → Value → Prop where
     | moduleRuntimeBlock
@@ -401,6 +434,7 @@ def _root_.Oxbow.Model.PredefinedType.structuralRelation!
   | .bool => ⟨0, PER.boolean⟩
   /- CR-soon wsturgeon: `PER.option` needs a layout as well. -/
   | .option => ⟨1, PER.option⟩
+  | .list => ⟨1, PER.list⟩
   | _ => panic! "predefined type not yet implemented"
 
 structure SemanticModuleInContext : Type 0 where
