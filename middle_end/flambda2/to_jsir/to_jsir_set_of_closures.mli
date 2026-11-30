@@ -28,8 +28,33 @@
 
 open! Jsoo_imports.Import
 
-(** Translate a dynamically allocated [Set_of_closures.t] into a JSIR [Closure].
+(** Translation of Flambda [Set_of_closures.t] into JSIR.
+
+    A JSIR closure does not store Flambda slots. Instead, each piece of Flambda
+    code is bound once (where the code is defined) to a JSIR function [fn]:
+    - [Shared]: the code does not use [my_closure]. [fn] is the closure itself
+      and is reused by every set of closures containing the code.
+    - [Uninstantiated]: [fn] is an "uninstantiated closure", a JSIR function
+      that takes an "environment" block and returns a new closure for a specific
+      set of closures. Applying [fn] to an environment "instantiates" the
+      closure.
+
+    An environment is a JSIR block holding the slots of one set of closures,
+    with each live slot at its offset in [Exported_offsets]. This makes it so
+    that every compilation unit agrees on the layout without knowing which slots
+    a given piece of code reads.
+
+    To instantiate a set of closures containing [Uninstantiated] code:
+    - allocate its environment with the values of its value slots;
+    - apply each uninstantiated closure to the environment;
+    - emit "patches" ([Set_field] instructions) writing any projected sibling
+      closures (and, in static cycles, deferred value slots) into the
+      environment. The environment block is mutable only when there are patches.
 *)
+
+(** Translate a dynamically allocated [Set_of_closures.t], allocating its
+    environment, instantiating its closures, emitting its patches, and binding
+    [bound_vars] in [env]. *)
 val dynamic_set_of_closures :
   env:To_jsir_env.t ->
   res:To_jsir_result.t ->
@@ -37,24 +62,26 @@ val dynamic_set_of_closures :
   Set_of_closures.t ->
   To_jsir_env.t * To_jsir_result.t
 
-type initialisation = private
-  { value_slot_bindings : To_jsir_result.var_binding list;
-        (** Bind value-slot variables to the values captured by the closures. *)
-    closures : To_jsir_shared.expr_binding list;
-        (** Bind function variables to their corresponding [Jsir.Closure]
-            expressions. *)
-    aliases : To_jsir_result.var_binding list
-        (** Bind symbol and function-slot variables to their corresponding
-            function variables. *)
-  }
-
-(** Prepare a static set of closures without emitting its bindings. *)
-val prepare_static_set_of_closures :
+(** Pre-register the closure symbols of a statically allocated
+    [Set_of_closures.t] in [env] without emitting instructions. Also records the
+    set of closures in [env] for static slot projections. *)
+val add_closure_symbols :
   env:To_jsir_env.t ->
-  res:To_jsir_result.t ->
   closure_symbols:Symbol.t Function_slot.Lmap.t ->
   Set_of_closures.t ->
-  To_jsir_result.t * initialisation
+  To_jsir_env.t
+
+(** Instantiate a statically allocated [Set_of_closures.t]. Value slots naming a
+    symbol in [symbols_in_cycle] are left as placeholders and returned among the
+    environment patches for the caller to emit once the cycle's definitions are
+    in place. *)
+val static_set_of_closures :
+  env:To_jsir_env.t ->
+  res:To_jsir_result.t ->
+  symbols_in_cycle:Symbol.Set.t ->
+  closure_symbols:Symbol.t Function_slot.Lmap.t ->
+  Set_of_closures.t ->
+  To_jsir_result.t * Jsir.instr list
 
 (** The locations of the closures of a statically allocated [Set_of_closures.t],
     for its closure symbols. Closures without a location are left out. *)

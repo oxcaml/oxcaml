@@ -33,10 +33,12 @@ type t
 
 (** Create a new environment.
 
-    [return_continuation] and [exn_continuation] refer to the top-level
-    return/exception continuations, and does not change once the environment is
-    created. *)
+    [offsets] gives the native closure layout used to index closure environments
+    (see [To_jsir_set_of_closures]). [return_continuation] and
+    [exn_continuation] refer to the top-level return/exception continuations,
+    and does not change once the environment is created. *)
 val create :
+  offsets:Exported_offsets.t ->
   module_symbol:Symbol.t ->
   return_continuation:Continuation.t ->
   exn_continuation:Continuation.t ->
@@ -122,40 +124,38 @@ val add_symbol_alias_of_var_exn :
   alias_of:Variable.t ->
   t * To_jsir_result.t
 
-type code_id =
-  { addr : Jsir.Addr.t;
-    params : Jsir.Var.t list;
-    closure : Jsir.Var.t;
-    closure_bound_with_code : bool;
-        (** If [true], [closure] is bound to a closure for this code where the
-            code itself is defined, and every [Set_of_closures] containing this
-            code reuses it. Otherwise, [closure] is bound when translating a
-            [Set_of_closures] containing this code. *)
-    hint : Optimization_hint.closure_hint option;
-        (** The optimisation hint to attach to closures of this code. *)
-    loc : Parse_info.t option
-        (** The source location to attach to closures of this code. *)
+type uninstantiated_code =
+  { closure : Jsir.Var.t;
+        (** The closure variable bound inside the uninstantiated closure. *)
+    projected_function_slots : Function_slot.Set.t
+        (** Function slots projected by this code (over-approximated from its
+            free names). *)
   }
 
-(** Map a Flambda2 code ID to the address of the corresponding JSIR block, its
-    parameters, the JSIR varible corresponding to its closure, and the hint and
-    location for its closures. *)
-val add_code_id :
-  t ->
-  Code_id.t ->
-  addr:Jsir.Addr.t ->
-  params:Jsir.Var.t list ->
-  closure:Jsir.Var.t ->
-  closure_bound_with_code:bool ->
-  hint:Optimization_hint.closure_hint option ->
-  loc:Parse_info.t option ->
-  t
+(** How a piece of Flambda code is represented in JSIR. *)
+type code_kind =
+  | Shared
+      (** Does not use [my_closure]. [fn] is the closure itself and is reused by
+          every set of closures containing this code. *)
+  | Uninstantiated of uninstantiated_code
+      (** Uses [my_closure]. [fn] is an uninstantiated closure that takes an
+          environment block and returns the instantiated closure. *)
 
-(** Map a Flambda2 function slot to the corresponding JSIR closure variable. *)
-val add_function_slot : t -> Function_slot.t -> Jsir.Var.t -> t
+type code =
+  { fn : Jsir.Var.t;
+        (** The JSIR function bound where the code is defined (that is, either
+            the shared closure or the uninstantiated closure). *)
+    kind : code_kind;
+    loc : Parse_info.t option
+  }
 
-(** Map a Flambda2 value slot to the corresponding JSIR closure variable. *)
-val add_value_slot : t -> Value_slot.t -> Jsir.Var.t -> t
+(** Map a Flambda2 code ID to its JSIR code representation. *)
+val add_code_id : t -> Code_id.t -> code -> t
+
+(** Record a statically allocated set of closures under each of its closure
+    symbols, so projections from those symbols can be resolved statically. *)
+val add_static_set_of_closures :
+  t -> closure_symbols:Symbol.t Function_slot.Lmap.t -> Set_of_closures.t -> t
 
 (** Return the block address for the given continuation. Raises if given an
     unbound continuation. *)
@@ -184,31 +184,34 @@ val get_symbol :
 val get_symbol_exn :
   t -> res:To_jsir_result.t -> Symbol.t -> Jsir.Var.t * To_jsir_result.t
 
-(** Return the block address, parameter variables and closure variable
-    corresponding to the given [Code_id.t]. Raises if the code ID is not in the
+(** Return the JSIR representation of [code_id]. Raises if not in the
     environment. *)
-val get_code_id_exn : t -> Code_id.t -> code_id
+val get_code_id_exn : t -> Code_id.t -> code
 
-(** Return the variable corresponding to a function slot. *)
-val get_function_slot : t -> Function_slot.t -> Jsir.Var.t option
+(** Return the closure symbols and [Set_of_closures.t] of a statically allocated
+    closure symbol of the current unit, or [None] if not found. *)
+val get_static_set_of_closures :
+  t -> Symbol.t -> (Symbol.t Function_slot.Lmap.t * Set_of_closures.t) option
 
-val get_function_slot_exn : t -> Function_slot.t -> Jsir.Var.t
+(** The index of a function slot in closure environments (from
+    [Exported_offsets]), or [None] if the slot is dead. Raises if the slot has
+    no offset. *)
+val function_slot_index : t -> Function_slot.t -> int option
 
-(** Return the variable corresponding to a value slot. *)
-val get_value_slot : t -> Value_slot.t -> Jsir.Var.t option
+(** The index of a value slot in closure environments (from [Exported_offsets]),
+    or [None] if the slot is dead. Raises if the slot has no offset. *)
+val value_slot_index : t -> Value_slot.t -> int option
 
-val get_value_slot_exn : t -> Value_slot.t -> Jsir.Var.t
+(** Record the [my_closure] variable of the function currently being translated,
+    mapping it to its JSIR closure variable, and its environment parameter
+    ([None] for [Shared] code). *)
+val set_my_closure :
+  t -> Variable.t -> Jsir.Var.t -> environment:Jsir.Var.t option -> t
 
-(** These functions first check whether the given item exists in the
-    environment. If it exists, the environment is unchanged. Otherwise, we
-    create a fresh variable, and add the mapping to the environment. *)
-
-val add_function_slot_if_not_found : t -> Function_slot.t -> t
-
-val add_value_slot_if_not_found : t -> Value_slot.t -> t
-
-(** Keep track of the [my_closure] of the current code block being translated,
-    and maintain a mapping to its JSIR equivalent. *)
-val set_my_closure : t -> Variable.t -> Jsir.Var.t -> t
-
+(** Whether [var] is the [my_closure] variable of the function currently being
+    translated. *)
 val is_my_closure : t -> Variable.t -> bool
+
+(** The environment parameter of the function currently being translated. Raises
+    if no function is being translated or if it is [Shared]. *)
+val my_closure_environment_exn : t -> Jsir.Var.t

@@ -1,118 +1,134 @@
 Entry point: 0
 
 ==== 0 () ====
-  v8 = fun(v7){2 ()} [hint:(int)->int never_inline]
+  v2 = fun(v3){2 ()}
+  v8 = fun(v9){3 ()} [hint:(int)->int never_inline]
   v11 = "caml_register_symbol"("Unyielding", "camlUnyielding__f_1", v8) 
-  v13 = fun(v12){3 ()} [hint:(int)->int never_inline]
-  v19 = "caml_register_symbol"("Unyielding", "camlUnyielding__call_unyielding_2", v13) 
-  v21 = fun(v20){5 ()} [hint:(value)->int never_inline]
-  v27 = "caml_register_symbol"("Unyielding", "camlUnyielding__call_yielding_3", v21) 
-  v29 = fun(v28){7 ()} [hint:(int)->int]
-  v33 = fun(v32){8 ()} [hint:(int)->int never_inline]
-  v36 = "caml_register_symbol"("Unyielding", "camlUnyielding__call_with_unyielding_arg_4", v33) 
-  v43 = fun(v42){10 ()} [hint:(int)->value never_inline]
-  v45 = "caml_register_symbol"("Unyielding", "camlUnyielding__curried_6", v43) 
-  v47 = fun(v46){11 ()} [hint:(int)->int never_inline]
-  v54 = "caml_register_symbol"("Unyielding", "camlUnyielding__over_app_7", v47) 
-  v57 = fun(v55, v56){13 ()} [hint:(int,int)->int never_inline]
-  v60 = "caml_register_symbol"("Unyielding", "camlUnyielding__add_8", v57) 
-  v2 = fun(v1){1 ()} [hint:(int)->int]
-  v62 = "caml_register_symbol"("Unyielding", "camlUnyielding__partial_add_9", v2) 
-  v64 = fun(v63){14 ()} [hint:(int)->int never_inline]
-  v68 = "caml_register_symbol"("Unyielding", "camlUnyielding__partial_app_10", v64) 
-  v70 = CONST{0}
-  v71 = v13!(v70)
-  branch 15 (v71)
+  v12 = fun(v13){4 ()} [hint:(int)->int never_inline]
+  v18 = "caml_register_symbol"("Unyielding", "camlUnyielding__call_unyielding_2", v12) 
+  v19 = fun(v20){6 ()} [hint:(value)->int never_inline]
+  v25 = "caml_register_symbol"("Unyielding", "camlUnyielding__call_yielding_3", v19) 
+  v26 = fun(v27){8 ()} [hint:(int)->int]
+  v29 = fun(v30){9 ()} [hint:(int)->int never_inline]
+  v32 = "caml_register_symbol"("Unyielding", "camlUnyielding__call_with_unyielding_arg_4", v29) 
+  v34 = fun(v35){11 ()}
+  v39 = fun(v40){12 ()} [hint:(int)->value never_inline]
+  v44 = "caml_register_symbol"("Unyielding", "camlUnyielding__curried_6", v39) 
+  v45 = fun(v46){13 ()} [hint:(int)->int never_inline]
+  v52 = "caml_register_symbol"("Unyielding", "camlUnyielding__over_app_7", v45) 
+  v53 = fun(v54, v55){15 ()} [hint:(int,int)->int never_inline]
+  v57 = "caml_register_symbol"("Unyielding", "camlUnyielding__add_8", v53) 
+  v60 = CONST{0}
+  v59 = imm{tag=0; 0 = v60; 1 = v60; 2 = v53}
+  v58 = v2!(v59)
+  v61 = "caml_register_symbol"("Unyielding", "camlUnyielding__partial_add_9", v58) 
+  v62 = fun(v63){16 ()} [hint:(int)->int never_inline]
+  v66 = "caml_register_symbol"("Unyielding", "camlUnyielding__partial_app_10", v62) 
+  v68 = CONST{0}
+  v69 = v12!(v68)
+  branch 17 (v69)
 
 ==== 1 () ====
-  v5 = CONST{1}
-  v6 = v57!~(v5, v1)
-  return v6
+  v5 = v3[2]
+  v6 = CONST{1}
+  v7 = v5!~(v6, v4)
+  return v7
 
 ==== 2 () ====
-  v9 = v7 + 1
-  return v9
+  v1 = fun(v4){1 ()} [hint:(int)->int]
+  return v1
 
 ==== 3 () ====
+  v10 = v9 + 1
+  return v10
+
+==== 4 () ====
   v15 = CONST{41}
   v16 = v8!(v15)
-  branch 4 (v16)
+  branch 5 (v16)
 
-==== 4 (v14) ====
+==== 5 (v14) ====
   v17 = v14 + 1
   return v17
 
-==== 5 () ====
-  v23 = CONST{0}
-  v24 = v20~(v23)
-  branch 6 (v24)
+==== 6 () ====
+  v22 = CONST{0}
+  v23 = v20~(v22)
+  branch 7 (v23)
 
-==== 6 (v22) ====
-  v25 = v22 + 1
-  return v25
-
-==== 7 () ====
-  v30 = CONST{7}
-  return v30
+==== 7 (v21) ====
+  v24 = v21 + 1
+  return v24
 
 ==== 8 () ====
-  v34 = v21!(v29)
-  return v34
+  v28 = CONST{7}
+  return v28
 
 ==== 9 () ====
-  v41 = v42 + v37
-  return v41
+  v31 = v19!(v26)
+  return v31
 
 ==== 10 () ====
-  v38 = fun(v37){9 ()} [hint:(int)->int]
+  v37 = v35[2]
+  v38 = v37 + v36
   return v38
 
 ==== 11 () ====
-  v49 = CONST{1}
-  v50 = v43!(v49)
-  branch 12 (v50)
+  v33 = fun(v36){10 ()} [hint:(int)->int]
+  return v33
 
-==== 12 (v48) ====
-  v51 = CONST{2}
-  v52 = v48(v51)
-  return v52
+==== 12 () ====
+  v43 = CONST{0}
+  v42 = imm{tag=0; 0 = v43; 1 = v43; 2 = v40}
+  v41 = v34!(v42)
+  return v41
 
 ==== 13 () ====
-  v58 = v55 + v56
-  return v58
+  v48 = CONST{1}
+  v49 = v39!(v48)
+  branch 14 (v49)
 
-==== 14 () ====
-  v65 = CONST{5}
-  v66 = v2!(v65)
-  return v66
+==== 14 (v47) ====
+  v50 = CONST{2}
+  v51 = v47(v50)
+  return v51
 
-==== 15 (v69) ====
-  v73 = CONST{0}
-  v74 = v33!(v73)
-  branch 16 (v74)
+==== 15 () ====
+  v56 = v54 + v55
+  return v56
 
-==== 16 (v72) ====
-  v77 = fun(v76){18 ()} [hint:(int)->int]
-  v80 = v21!~(v77)
-  branch 17 (v80)
+==== 16 () ====
+  v64 = CONST{5}
+  v65 = v58!(v64)
+  return v65
 
-==== 17 (v75) ====
+==== 17 (v67) ====
+  v71 = CONST{0}
+  v72 = v29!(v71)
+  branch 18 (v72)
+
+==== 18 (v70) ====
+  v74 = fun(v75){20 ()} [hint:(int)->int]
+  v77 = v19!~(v74)
+  branch 19 (v77)
+
+==== 19 (v73) ====
+  v79 = CONST{0}
+  v80 = v45!(v79)
+  branch 21 (v80)
+
+==== 20 () ====
+  v76 = CONST{8}
+  return v76
+
+==== 21 (v78) ====
   v82 = CONST{0}
-  v83 = v47!(v82)
-  branch 19 (v83)
+  v83 = v62!(v82)
+  branch 22 (v83)
 
-==== 18 () ====
-  v78 = CONST{8}
-  return v78
-
-==== 19 (v81) ====
-  v85 = CONST{0}
-  v86 = v64!(v85)
-  branch 20 (v86)
-
-==== 20 (v84) ====
-  v87 = imm{tag=0; 0 = v8; 1 = v13; 2 = v21; 3 = v33; 4 = v43; 5 = v47; 6 = v57; 7 = v2; 8 = v64}
-  v88 = "caml_register_global"(v87, "Unyielding")
+==== 22 (v81) ====
+  v84 = imm{tag=0; 0 = v8; 1 = v12; 2 = v19; 3 = v29; 4 = v39; 5 = v45; 6 = v53; 7 = v58; 8 = v62}
+  v85 = "caml_register_global"(v84, "Unyielding")
   stop
 
 

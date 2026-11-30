@@ -130,13 +130,6 @@ val external_symbol_var : t -> Symbol.t -> t * Jsir.Var.t
 val add_var_alias_exn :
   t -> bound_var:Jsir.Var.t -> defining_var:Jsir.Var.t -> t
 
-type var_binding =
-  { bound_var : Jsir.Var.t;
-    defining_var : Jsir.Var.t
-  }
-
-val add_var_aliases_exn : t -> var_binding list -> t
-
 type program =
   { program : Jsir.program;
     imported_compilation_units : Compilation_unit.Set.t;

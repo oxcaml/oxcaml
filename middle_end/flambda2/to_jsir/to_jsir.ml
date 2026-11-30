@@ -356,17 +356,16 @@ and apply_expr0 ~env ~res e =
     apply_fn ~res ~f ~args ~exact ~yielding
   | None, Function { function_call = Direct code_id } ->
     let args, res = To_jsir_shared.simples ~env ~res args in
-    let ({ closure;
-           addr = _;
-           params = _;
-           closure_bound_with_code = _;
-           hint = _;
-           loc = _
-         }
-          : To_jsir_env.code_id) =
-      To_jsir_env.get_code_id_exn env code_id
+    let code = To_jsir_env.get_code_id_exn env code_id in
+    let f =
+      match code.kind with
+      | Shared -> code.fn
+      | Uninstantiated _ ->
+        Misc.fatal_errorf
+          "Missing callee for a direct call to code that uses its closure: %a"
+          Apply_expr.print e
     in
-    apply_fn ~res ~f:closure ~args ~exact:true ~yielding
+    apply_fn ~res ~f ~args ~exact:true ~yielding
   | None, Effect effect_ ->
     if List.length args <> 0
     then Misc.fatal_error "Found non-empty argument list for effects";
@@ -677,10 +676,10 @@ and invalid ~env ~res msg =
   in
   env, To_jsir_result.end_block_with_last_exn res (Raise (var, `Normal))
 
-let unit ~offsets:_ ~all_code:_ ~reachable_names flambda_unit =
+let unit ~offsets ~all_code:_ ~reachable_names flambda_unit =
   To_jsir_target.set_num_bits ();
   let env =
-    To_jsir_env.create
+    To_jsir_env.create ~offsets
       ~module_symbol:(Flambda_unit.module_symbol flambda_unit)
       ~return_continuation:(Flambda_unit.return_continuation flambda_unit)
       ~exn_continuation:(Flambda_unit.exn_continuation flambda_unit)
