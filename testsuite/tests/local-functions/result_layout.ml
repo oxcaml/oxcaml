@@ -68,6 +68,19 @@ let () = assert (f 1 = 5)
 
 external is_immediate : 'a -> bool = "%obj_is_int"
 
+(* No construct is erased here: the other branch of the match has a type that
+   is only equal to that of the call under the GADT equation of its own
+   case. *)
+type _ w = I : int w | S : string w
+
+let[@inline never] under_gadt_match (type a) (w : a w) (n : int) (s : a) =
+  let h (x : int) : int = x + n in
+  is_immediate (match w with I -> if n > 0 then h n else h 0 | S -> s : a)
+
+let () =
+  assert (under_gadt_match I 1 2);
+  assert (not (under_gadt_match S 1 (Sys.opaque_identity "str")))
+
 (* [h] returns an opaque value of polymorphic type, but the catch for [&&]
    returns a boolean. With the catch's immediate layout, -O3 can eliminate
    the allocating [Some] branch. The two calls keep the catch from inlining. *)

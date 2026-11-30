@@ -1018,11 +1018,13 @@ let annotated_result_layout ~recurse = function
   | Lifused (_, body)
   | Lexclave body ->
       recurse body
-  | Lprim ((Psequand | Psequor), _, _) ->
-      (* The second argument of [&&] and [||] is in tail position (see
-         [Lambda.shallow_iter]), but the result is always a boolean. *)
-      Some layout_int
-  | Lvar _ | Lmutvar _ | Lconst _ | Lfunction _ | Lprim _ | Lstaticraise _
+  | Lprim (prim, _, _) ->
+      (* [Lambda.primitive_result_layout] is not available in bytecode, where
+         layouts are not used anyway. *)
+      if Clflags.target_is_native () || Clflags.is_flambda2 ()
+      then Some (Lambda.primitive_result_layout prim)
+      else None
+  | Lvar _ | Lmutvar _ | Lconst _ | Lfunction _ | Lstaticraise _
   | Lwhile _ | Lfor _ | Lassign _ | Lkindtemplate _ | Lkindinstantiate _
   | Ltemplate _ | Linstantiate _ ->
       None
@@ -1201,12 +1203,9 @@ let simplify_local_functions lam =
       List.map
         (fun (p: lparam) -> (p.name, p.debug_uid, p.layout)) lf.params
     in
-    (* The catch returns whatever [lam0] returns (either [lf]'s body or another
-       tail branch of [lam0]), so its layout must come from [lam0], not
-       [lf.return]. These can differ because constructs that erase in Lambda,
-       such as [This (h x)] or [(h x :> t)], leave [h x] in tail position of
-       [lam0] while other tail branches of [lam0] return values that
-       [lf.return] does not allow (e.g. [Null] or a block). *)
+    (* The catch returns whatever [lam0] returns: the result of [lf]'s body,
+       or that of any other tail branch of [lam0]. Its layout must therefore
+       be that of [lam0], which can be less precise than [lf.return]. *)
     let layout lf =
       Option.value (result_layout lam0) ~default:lf.return
     in
