@@ -719,6 +719,7 @@ let push_validity_stage env var effs =
   | Validity.Control_flow_point ->
     { env with validity_stages = Control_flow_point var :: env.validity_stages }
 
+(* Removal of [var] from the stages, wherever it is. *)
 let remove_from_stages env var =
   let effect_stages =
     List.filter_map
@@ -1064,9 +1065,26 @@ let after_unbound_expression env ~effs f =
      so that [can_substitute] treats the delayed bindings as it would past such
      a binding. *)
   let var = Variable.create "*unbound*" Flambda_kind.value in
-  let env = push_validity_stage (push_effect_stage env var effs) var effs in
-  let env, result = f env in
-  remove_from_stages env var, result
+  let env_with_var =
+    push_validity_stage (push_effect_stage env var effs) var effs
+  in
+  let env', result = f env_with_var in
+  let env' =
+    if
+      env'.effect_stages == env_with_var.effect_stages
+      && env'.validity_stages == env_with_var.validity_stages
+    then
+      (* The usual case: the stages are as the pushes left them, so removing
+         [var] gives back those of [env]. *)
+      { env' with
+        effect_stages = env.effect_stages;
+        validity_stages = env.validity_stages
+      }
+    else
+      (* [f] has pushed stages above [var] (a binding was split). *)
+      remove_from_stages env' var
+  in
+  env', result
 
 let find_pure_bound_cmm_expr env var =
   let var = resolve_alias env var in
