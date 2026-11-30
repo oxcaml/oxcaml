@@ -140,6 +140,7 @@ let make_boxed_const_int (i, m) : static_data =
 %token KWD_FAT_PTR [@symbol "fat_ptr"]
 %token KWD_FLOAT [@symbol "float"]
 %token KWD_FLOAT32 [@symbol "float32"]
+%token KWD_FORWARD [@symbol "forward"]
 %token KWD_HCF   [@symbol "halt_and_catch_fire"]
 %token KWD_HINT  [@symbol "hint"]
 %token KWD_ID    [@symbol "id"]
@@ -696,6 +697,7 @@ inlined:
   | KWD_INLINED LPAREN KWD_ALWAYS RPAREN { Always_inlined }
   | KWD_INLINED LPAREN KWD_HINT RPAREN { Hint_inlined }
   | KWD_INLINED LPAREN KWD_NEVER RPAREN { Never_inlined }
+  | KWD_INLINED LPAREN KWD_FORWARD RPAREN { Forward_inlined }
   | KWD_UNROLL LPAREN; i = plain_int; RPAREN { Unroll i }
   | KWD_INLINED LPAREN KWD_DEFAULT RPAREN { Default_inlined }
 
@@ -955,7 +957,7 @@ const:
     | Some 's' -> Naked_float32 (fst f)
     | Some c -> Misc.fatal_errorf "Invalid float modifier '%c'" c }
   | KWD_NULL { Null }
-  | KWD_POISON; DOT; k = kind_with_subkind; DOT; s = STRING { Poison (k, s) }
+  | KWD_POISON; DOT; k = kind_with_subkind; DOT; s = IDENT { Poison (k, s) }
 ;
 
 %inline func_name_with_optional_arities:

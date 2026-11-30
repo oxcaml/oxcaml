@@ -144,7 +144,8 @@ let coercion env (co : Fexpr.coercion) : Coercion.t =
   match co with
   | Id -> Coercion.id
   | Change_depth { from; to_ } ->
-    Coercion.change_depth ~from:(rec_info env from) ~to_:(rec_info env to_)
+    Coercion.change_depth_never_id ~from:(rec_info env from)
+      ~to_:(rec_info env to_)
 
 let rec simple env (s : Fexpr.simple) : Simple.t =
   match s with
@@ -832,16 +833,7 @@ let rec expr env acc (e : Fexpr.expr) : _ * RE.t =
         let is_my_closure_used =
           RE.Function_params_and_body.is_my_closure_used params_and_body
         in
-        (* The code is recursive if marked as such, or if its body uses its
-           depth variable, as in [Simplify_set_of_closures] *)
-        let recursive : Recursive.t =
-          match
-            ( convert_recursive_flag recursive,
-              RE.Function_params_and_body.recursive params_and_body )
-          with
-          | Recursive, _ | _, Recursive -> Recursive
-          | Non_recursive, Non_recursive -> Non_recursive
-        in
+        let recursive = convert_recursive_flag recursive in
         let cost_metrics =
           match code_size with
           | Some code_size ->
@@ -1092,7 +1084,7 @@ let bind_all_code_ids_and_function_slots env (unit : Fexpr.flambda_unit) =
           bindings
       in
       go env fs_size_of_code_ids code_ids_of_slots body
-    | Let { bindings; body; _ } ->
+    | Let { bindings; body; value_slots; _ } ->
       let code_ids_of_slots =
         List.fold_left
           (fun code_ids_of_slots (binding : Fexpr.let_binding) ->
@@ -1101,6 +1093,16 @@ let bind_all_code_ids_and_function_slots env (unit : Fexpr.flambda_unit) =
             | Simple _ | Prim _ | Rec_info _ -> code_ids_of_slots)
           code_ids_of_slots bindings
       in
+      Option.iter
+        (List.iter (fun { Fexpr.var; kind; value = _ } ->
+             let kind =
+               match kind with
+               | None -> Flambda_kind.value
+               | Some naked_number_kind ->
+                 Flambda_kind.naked_number naked_number_kind
+             in
+             fresh_or_existing_value_slot env var kind |> ignore))
+        value_slots;
       go env fs_size_of_code_ids code_ids_of_slots body
     | Let_cont { body; bindings; _ } ->
       let env, fs_size_of_code_ids, code_ids_of_slots =

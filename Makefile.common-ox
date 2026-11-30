@@ -305,6 +305,8 @@ endif
 	chmod 755 _runtest/testsuite/tools/expect
 	cp $(main_build)/middle_end/flambda2/tests/tools/fexprc.exe _runtest/testsuite/tools/fexprc
 	chmod 755 _runtest/testsuite/tools/fexprc
+	cp $(main_build)/middle_end/flambda2/tests/tools/fexprformat.exe _runtest/testsuite/tools/fexprformat
+	chmod 755 _runtest/testsuite/tools/fexprformat
 	cp $(main_build)/oxcaml/testsuite/tools/expectnat.exe _runtest/testsuite/tools/expectnat
 	chmod 755 _runtest/testsuite/tools/expectnat
 	cp $(main_build)/oxcaml/testsuite/tools/codegen_main.exe \
@@ -521,6 +523,7 @@ install_for_test_boot: boot-compiler
 	$(dune) build $(ws_main) \
 	  $(foreach u,$(boot_test_universes),otherlibs/stdlib_$(u)/stdlib_$(u).cm{,x}a)
 	$(dune) build middle_end/flambda2/tests/tools/fexprc.exe
+	$(dune) build middle_end/flambda2/tests/tools/fexprformat.exe
 	rm -rf _runtest
 	mkdir -p _runtest/{runtime,tools,ocamltest,stdlib}
 	cp $(boot_build)/$(boot_ocamlc) _runtest/ocamlc.opt
@@ -550,6 +553,9 @@ install_for_test_boot: boot-compiler
 	cp $(boot_build)/middle_end/flambda2/tests/tools/fexprc.exe \
 	  _runtest/testsuite/tools/fexprc
 	chmod 755 _runtest/testsuite/tools/fexprc
+	cp $(boot_build)/middle_end/flambda2/tests/tools/fexprformat.exe \
+	  _runtest/testsuite/tools/fexprformat
+	chmod 755 _runtest/testsuite/tools/fexprformat
 	cp $(ocamldir)/Makefile.* _runtest/
 	cp $(boot_build)/ocamltest/ocamltest.native _runtest/ocamltest/
 	# ocamltest runs ".byte" tools using "$ocamlrun_sys tool", but in our
