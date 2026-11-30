@@ -55,7 +55,9 @@ module Sort = struct
      then [v.contents] is always [None]. *)
   let subject_level = generic_level - 1
 
-  type t =
+  type t = desc
+
+  and desc =
     | Var of var
     | Base of base
     | Product of t list
@@ -799,22 +801,17 @@ module Sort = struct
     | Product ts -> Product (List.map instance ts)
     | Addressable s -> Addressable (instance s)
 
-  let rec get : t -> t = function
-    | (Base _ | Univar _) as t -> t
-    | Product ts as t ->
-      let ts' = List.map get ts in
-      if List.for_all2 ( == ) ts ts' then t else Product ts'
-    | Addressable s as t ->
-      let s' = get s in
-      if s' == s then t else Addressable s'
-    | Var r as t -> (
-      match r.contents with
-      | None -> t
-      | Some s ->
-        let result = get s in
-        (* path compression *)
-        if result != s then set_var_contents r (Some result);
-        result)
+  let rec get_desc : t -> desc = function
+    | Var ({ contents = Some s } as r) ->
+      let d = get_desc s in
+      (* path compression *)
+      if d != s then set_var_contents r (Some d);
+      d
+    | (Var { contents = None } | Base _ | Product _ | Univar _ | Addressable _)
+      as t ->
+      t
+
+  let of_desc (d : desc) : t = d
 
   (** During a call to [generalize_with], [!generalized] is [Some] list of
       generalized variables. Outside of a call, [!generalized] is [None]. *)
@@ -827,9 +824,8 @@ module Sort = struct
     | None -> () (* Not in generalization context *)
     | Some generalized ->
       let rec loop sort =
-        match sort with
+        match get_desc sort with
         | Var v ->
-          assert (Option.is_none v.contents);
           if v.level > current_level && v.level <> generic_level
           then begin
             v.level <- generic_level;
@@ -839,7 +835,7 @@ module Sort = struct
         | Addressable sort -> loop sort
         | Base _ | Univar _ -> ()
       in
-      loop (get sort)
+      loop sort
 
   (** Calls [f] with sort variable generalization enabled, returning its result
       and sort variables generalized during the call. *)
@@ -867,27 +863,23 @@ module Sort = struct
         "Jkind_types.Sort.assert_const: unexpected non-generic variable"
     | Some s -> assert_const s
 
-  let is_scannable_or_var s =
-    let rec go = function
-      | Base Scannable | Var _ -> true
-      | Addressable s -> go s
-      | Base _ | Product _ | Univar _ -> false
-    in
-    go (get s)
+  let rec is_scannable_or_var s =
+    match get_desc s with
+    | Base Scannable | Var _ -> true
+    | Addressable s -> is_scannable_or_var s
+    | Base _ | Product _ | Univar _ -> false
 
-  let implied_externality ~separability s =
-    let rec go ~separability = function
-      | Base b -> base_implied_externality ~separability b
-      | Var _ | Univar _ -> Jkind_axis.Externality.Internal
-      | Product ts ->
-        List.fold_left
-          (fun acc t ->
-            Jkind_axis.Externality.join acc
-              (go ~separability:Jkind_axis.Separability.max t))
-          Jkind_axis.Externality.min ts
-      | Addressable s -> go ~separability s
-    in
-    go ~separability (get s)
+  let rec implied_externality ~separability s =
+    match get_desc s with
+    | Base b -> base_implied_externality ~separability b
+    | Var _ | Univar _ -> Jkind_axis.Externality.Internal
+    | Product ts ->
+      List.fold_left
+        (fun acc t ->
+          Jkind_axis.Externality.join acc
+            (implied_externality ~separability:Jkind_axis.Separability.max t))
+        Jkind_axis.Externality.min ts
+    | Addressable s -> implied_externality ~separability s
 
   (***********************)
   (* equality *)
@@ -999,7 +991,7 @@ module Sort = struct
   let format ppf t =
     let module Fmt = Format_doc in
     let rec pp_element ~nested ppf t =
-      match get t with
+      match get_desc t with
       | Base b -> Fmt.fprintf ppf "%s" (to_string_base b)
       | Var v -> Fmt.fprintf ppf "%s" (Var.name v)
       | Product ts ->
@@ -1415,14 +1407,13 @@ module Layout = struct
 
     let of_sort s sa =
       let rec of_sort (s : Sort.t) sa =
-        match s with
+        match Sort.get_desc s with
         | Var v when Sort.is_genvar v -> Some (Genvar (v, sa))
         | Var _ -> None
         | Base b -> Some (Static.of_base b sa)
         | Product sorts ->
           Option.map
             (fun x -> Product x)
-            (* [Sort.get] is deep, so no need to repeat it here *)
             (* In all cases where sort products are turned into layout products,
                [Scannable_axes.max] is used. The sort product doesn't store
                enough information to make any other choice. *)
@@ -1432,7 +1423,7 @@ module Layout = struct
         | Univar uv -> Some (Univar (uv, sa))
         | Addressable s -> Option.map addressable (of_sort s sa)
       in
-      of_sort (Sort.get s) sa
+      of_sort s sa
 
     let of_flat_sort (s : Sort.Flat.t) sa =
       match s with
