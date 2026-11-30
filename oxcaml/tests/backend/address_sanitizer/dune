@@ -20,7 +20,7 @@
 ;; %{ocaml-config:with_address_sanitizer} (or any of our other configurable extensions for that matter).
 
 (rule
- (enabled_if (= %{context_name} "main"))
+ (enabled_if (<> %{context_name} "default"))
  (targets should_run_tests.out)
  (action
    (with-accepted-exit-codes 0
@@ -35,7 +35,7 @@
 (rule
  (enabled_if
    (and
-    (= %{context_name} "main")
+    (<> %{context_name} "default")
     (= %{architecture} "amd64")))
  (targets address_sanitizer.out)
  (deps address_sanitizer.exe should_run_tests.out)
@@ -49,7 +49,7 @@
  (alias runtest)
  (enabled_if
   (and
-   (= %{context_name} "main")
+   (<> %{context_name} "default")
    (= %{architecture} "amd64")))
  (action
   (progn
