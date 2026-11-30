@@ -1,4 +1,4 @@
-let $camlCross_function_cse_b__first_const_0 = Block 0 () in
+let $first_const_0 = Block 0 () in
 (let code inline(always) size(7)
        some_0 (x)
          my_closure &my_alloc_region my_depth
@@ -42,9 +42,7 @@ let $camlCross_function_cse_b__first_const_0 = Block 0 () in
          -> k1 * k2
          : [ 0 of [ 0 | 0 of val ] * [ 0 | 0 of val ] ] =
    let next_depth = rec_info (succ my_depth) in
-   let Pfield =
-     %block_load.[`1`] ($Cross_function_cse_a.camlCross_function_cse_a)
-   in
+   let Pfield = %block_load.[`1`] ($Cross_function_cse_a.) in
    apply &my_alloc_region inlined(always) Pfield (x) -> k1 * k2
  in
  let code size(7)
@@ -53,9 +51,7 @@ let $camlCross_function_cse_b__first_const_0 = Block 0 () in
          -> k1 * k2
          : [ 0 of [ 0 | 0 of val ] * [ 0 | 0 of val ] ] =
    let next_depth = rec_info (succ my_depth) in
-   let Pfield =
-     %block_load.[`2`] ($Cross_function_cse_a.camlCross_function_cse_a)
-   in
+   let Pfield = %block_load.[`2`] ($Cross_function_cse_a.) in
    apply &my_alloc_region inlined(always) Pfield (x) -> k1 * k2
  in
  let some = closure some_0 @some &toplevel in
@@ -72,7 +68,5 @@ let $camlCross_function_cse_b__first_const_0 = Block 0 () in
     let field_2 = %block_load.tag[`0`].`size`[`5`].[`2`] (module_block) in
     let field_3 = %block_load.tag[`0`].`size`[`5`].[`3`] (module_block) in
     let field_4 = %block_load.tag[`0`].`size`[`5`].[`4`] (module_block) in
-    let $camlCross_function_cse_b =
-      Block 0 (field_0, field_1, field_2, field_3, field_4)
-    in
-    cont done ($camlCross_function_cse_b)
+    let $. = Block 0 (field_0, field_1, field_2, field_3, field_4) in
+    cont done ($.)

@@ -40,7 +40,7 @@ let code loopify(never) size(34) newer_version_of(test_0)
       let `unit` = %end_region (`region`) in
       cont k (acc_unboxed0)
 in
-let $camlPhantom_needed_loop__test_1 = closure test_0_1 @test &toplevel in
-let phantom test = $camlPhantom_needed_loop__test_1 in
-let $camlPhantom_needed_loop = Block 0 ($camlPhantom_needed_loop__test_1) in
-cont done ($camlPhantom_needed_loop)
+let $test_1 = closure test_0_1 @test &toplevel in
+let phantom test = $test_1 in
+let $. = Block 0 ($test_1) in
+cont done ($.)

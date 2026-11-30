@@ -1,15 +1,13 @@
 let code h_1 deleted in
 let code g_2 deleted in
 let code f_0 deleted in
-let $camlSymbol_projections5__immstring_0 = "FOO" in
+let $immstring_0 = "FOO" in
 (let try_region = %begin_try_region () in
  let try_ghost_region = %begin_try_ghost_region () in
  cont k2 push(k1)
    where k2 =
      (apply ccall &toplevel
-        ($`*extern*`.caml_sys_getenv : val -> val)
-          ($camlSymbol_projections5__immstring_0)
-          -> k3 * k1
+        ($`*extern*`.caml_sys_getenv : val -> val) ($immstring_0) -> k3 * k1
         where k3 (param) =
           cont k2
         where k2 =
@@ -19,7 +17,7 @@ let $camlSymbol_projections5__immstring_0 = "FOO" in
      let unit_1 = %end_try_ghost_region (try_ghost_region) in
      cont k (0))
   where k (foo : imm tagged) =
-    let $camlSymbol_projections5__g_3 =
+    let $g_3 =
       closure g_2_1 @g &toplevel
     and code rec loopify(never) size(26) newer_version_of(g_2)
           g_2_1 (y : imm tagged)
@@ -33,17 +31,17 @@ let $camlSymbol_projections5__immstring_0 = "FOO" in
         where k3 =
           let Pmakeblock =
             %block.[`0`].my_alloc_region
-              ($camlSymbol_projections5__g_3 ~ depth my_depth -> succ my_depth)
+              ($g_3 ~ depth my_depth -> succ my_depth)
           in
           cont k (Pmakeblock)
         where k2 =
           let Pmakeblock =
             %block.[`1`].my_alloc_region
-              ($camlSymbol_projections5__g_3 ~ depth my_depth -> succ my_depth)
+              ($g_3 ~ depth my_depth -> succ my_depth)
           in
           cont k (Pmakeblock)
     in
-    let $camlSymbol_projections5__h_2 =
+    let $h_2 =
       closure h_1_1 @h &toplevel
     and code rec loopify(never) size(26) newer_version_of(h_1)
           h_1_1 (z : imm tagged)
@@ -57,13 +55,13 @@ let $camlSymbol_projections5__immstring_0 = "FOO" in
         where k3 =
           let Pmakeblock =
             %block.[`0`].my_alloc_region
-              ($camlSymbol_projections5__h_2 ~ depth my_depth -> succ my_depth)
+              ($h_2 ~ depth my_depth -> succ my_depth)
           in
           cont k (Pmakeblock)
         where k2 =
           let Pmakeblock =
             %block.[`1`].my_alloc_region
-              ($camlSymbol_projections5__h_2 ~ depth my_depth -> succ my_depth)
+              ($h_2 ~ depth my_depth -> succ my_depth)
           in
           cont k (Pmakeblock)
     in
@@ -74,11 +72,9 @@ let $camlSymbol_projections5__immstring_0 = "FOO" in
             : val =
       let untagged = %untag_imm (b) in
       switch untagged
-        | 0 -> k ($camlSymbol_projections5__h_2)
-        | 1 -> k ($camlSymbol_projections5__g_3)
+        | 0 -> k ($h_2)
+        | 1 -> k ($g_3)
     in
-    let $camlSymbol_projections5__f_1 = closure f_0_1 @f &toplevel in
-    let $camlSymbol_projections5 =
-      Block 0 (foo, $camlSymbol_projections5__f_1)
-    in
-    cont done ($camlSymbol_projections5)
+    let $f_1 = closure f_0_1 @f &toplevel in
+    let $. = Block 0 (foo, $f_1) in
+    cont done ($.)

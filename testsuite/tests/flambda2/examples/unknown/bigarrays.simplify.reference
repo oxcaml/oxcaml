@@ -1,7 +1,5 @@
-let $camlBigarrays__string_0 = "index out of bounds" in
-let $camlBigarrays__block_1 =
-  Block 0 ($`*predef*`.caml_exn_Invalid_argument, $camlBigarrays__string_0)
-in
+let $string_0 = "index out of bounds" in
+let $block_1 = Block 0 ($`*predef*`.caml_exn_Invalid_argument, $string_0) in
 (let `region` = %begin_region () in
  (let Pmakearray = %array.`imm`.mut.`toplevel`.local[`region`] (3, 3) in
   apply ccall &toplevel inlining_state(depth(10))
@@ -50,7 +48,7 @@ in
                        where k2 (param) =
                          cont k)))
         where k1 =
-          cont error pop(regular error) ($camlBigarrays__block_1)))
+          cont error pop(regular error) ($block_1)))
   where k =
-    let $camlBigarrays = Block 0 () in
-    cont done ($camlBigarrays)
+    let $. = Block 0 () in
+    cont done ($.)

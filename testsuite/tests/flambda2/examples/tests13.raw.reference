@@ -1,4 +1,4 @@
-let $camlTests13__first_const_0 = Block 0 () in
+let $first_const_0 = Block 0 () in
 (let code size(1)
        `fn[tests13.ml:30,44--59]_2` (param : imm tagged)
          my_closure &my_alloc_region my_depth
@@ -120,5 +120,5 @@ let $camlTests13__first_const_0 = Block 0 () in
  cont k (Pmakeblock))
   where k define_root_symbol (module_block) =
     let field_0 = %block_load.tag[`0`].`size`[`1`].[`0`] (module_block) in
-    let $camlTests13 = Block 0 (field_0) in
-    cont done ($camlTests13)
+    let $. = Block 0 (field_0) in
+    cont done ($.)

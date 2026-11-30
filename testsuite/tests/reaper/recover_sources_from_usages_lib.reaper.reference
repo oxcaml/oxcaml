@@ -30,9 +30,7 @@ let code inline(never) loopify(never) size(13)
   in
   cont k (`fn[recover_sources_from_usages_lib.ml:27,2--17]`)
 in
-let $camlRecover_sources_from_usages_lib__make_c_2 =
-  closure make_c_2_1 @make_c &toplevel
-in
+let $make_c_2 = closure make_c_2_1 @make_c &toplevel in
 let code loopify(never) size(10) newer_version_of(`fn[recover_sources_from_usages_lib.ml:33,2--20]_4`)
       `fn[recover_sources_from_usages_lib.ml:33,2--20]_4_1`
         (param : imm tagged)
@@ -60,9 +58,7 @@ let code inline(never) loopify(never) size(19)
   in
   cont k (`fn[recover_sources_from_usages_lib.ml:33,2--20]`)
 in
-let $camlRecover_sources_from_usages_lib__make_g_4 =
-  closure make_g_5_1 @make_g &toplevel
-in
+let $make_g_4 = closure make_g_5_1 @make_g &toplevel in
 let code inline(never) loopify(never) size(1) newer_version_of(escape_6)
       escape_6_1 (_x)
         my_closure &my_alloc_region my_depth
@@ -70,31 +66,21 @@ let code inline(never) loopify(never) size(1) newer_version_of(escape_6)
         : imm tagged =
   cont k (0)
 in
-let $camlRecover_sources_from_usages_lib__escape_5 =
-  closure escape_6_1 @escape &toplevel
-in
-apply direct(make_c_2_1 &toplevel)
-  ($camlRecover_sources_from_usages_lib__make_c_2 : _ -> val)
-    (5)
-    -> k * error
+let $escape_5 = closure escape_6_1 @escape &toplevel in
+apply direct(make_c_2_1 &toplevel) ($make_c_2 : _ -> val) (5) -> k * error
   where k (c1 : val) =
     (apply direct(make_c_2_1 &toplevel)
-       ($camlRecover_sources_from_usages_lib__make_c_2 : _ -> val)
-         (6)
-         -> k * error
+       ($make_c_2 : _ -> val) (6) -> k * error
        where k (c2 : val) =
          (apply direct(escape_6_1 &toplevel)
-            ($camlRecover_sources_from_usages_lib__escape_5 : _ -> imm tagged
-             )
-              (c1)
-              -> k2 * error
+            ($escape_5 : _ -> imm tagged) (c1) -> k2 * error
             where k2 (function_return : imm tagged) =
               cont k1
             where k1 =
               cont k
             where k =
               ((let Popaque = %opaque (20) in
-                let $`camlRecover_sources_from_usages_lib__fn[recover_sources_from_usages_lib.ml:27,2--17]_6` =
+                let $`fn[recover_sources_from_usages_lib.ml:27,2--17]_6` =
                   closure
                     `fn[recover_sources_from_usages_lib.ml:27,2--17]_1_3`
                     @`fn[recover_sources_from_usages_lib.ml:27,2--17]_1`
@@ -107,7 +93,7 @@ apply direct(make_c_2_1 &toplevel)
                         : imm tagged =
                   let a =
                     %project_value_slot.[`fn[recover_sources_from_usages_lib.ml:27,2--17]_1`].[unboxed_field_a]
-                      ($`camlRecover_sources_from_usages_lib__fn[recover_sources_from_usages_lib.ml:27,2--17]_6`)
+                      ($`fn[recover_sources_from_usages_lib.ml:27,2--17]_6`)
                   in
                   let int_add = %int_barith.add (a, 7) in
                   cont k1 (int_add)
@@ -121,26 +107,24 @@ apply direct(make_c_2_1 &toplevel)
                         : imm tagged =
                   let a =
                     %project_value_slot.[`fn[recover_sources_from_usages_lib.ml:27,2--17]_1`].[unboxed_field_a]
-                      ($`camlRecover_sources_from_usages_lib__fn[recover_sources_from_usages_lib.ml:27,2--17]_6`)
+                      ($`fn[recover_sources_from_usages_lib.ml:27,2--17]_6`)
                   in
                   let int_add = %int_barith.add (a, 7) in
                   let int_add_1 = %int_barith.add (int_add, 1) in
                   cont k1 (int_add_1)
                 in
-                let $`camlRecover_sources_from_usages_lib__fn[recover_sources_from_usages_lib.ml:33,2--20]_7` =
+                let $`fn[recover_sources_from_usages_lib.ml:33,2--20]_7` =
                   closure
                     `fn[recover_sources_from_usages_lib.ml:33,2--20]_4_2`
                     @`fn[recover_sources_from_usages_lib.ml:33,2--20]`
                     &toplevel
                   with {
-                    v =
-                      $`camlRecover_sources_from_usages_lib__fn[recover_sources_from_usages_lib.ml:27,2--17]_6`
+                    v = $`fn[recover_sources_from_usages_lib.ml:27,2--17]_6`
                   }
                 in
                 apply direct(escape_6_1 &toplevel)
-                  ($camlRecover_sources_from_usages_lib__escape_5
-                   : _ -> imm tagged)
-                    ($`camlRecover_sources_from_usages_lib__fn[recover_sources_from_usages_lib.ml:33,2--20]_7`)
+                  ($escape_5 : _ -> imm tagged)
+                    ($`fn[recover_sources_from_usages_lib.ml:33,2--20]_7`)
                     -> k2 * error
                   where k2 (function_return : imm tagged) =
                     cont k1
@@ -153,9 +137,7 @@ apply direct(make_c_2_1 &toplevel)
                            -> k * k1 =
                      cont k (x)
                    in
-                   let $camlRecover_sources_from_usages_lib__id_8 =
-                     closure id_7_1 @`id` &toplevel
-                   in
+                   let $id_8 = closure id_7_1 @`id` &toplevel in
                    ((let Popaque = %opaque (1) in
                      (let untagged = %untag_imm (Popaque) in
                       switch untagged
@@ -163,20 +145,13 @@ apply direct(make_c_2_1 &toplevel)
                         | 1 -> k2)
                        where k2 =
                          apply direct(make_g_5_1 &toplevel)
-                           ($camlRecover_sources_from_usages_lib__make_g_4
-                            : _ -> val)
-                             (c1)
-                             -> k * error
+                           ($make_g_4 : _ -> val) (c1) -> k * error
                        where k1 =
                          (apply direct(make_g_5_1 &toplevel)
-                            ($camlRecover_sources_from_usages_lib__make_g_4
-                             : _ -> val)
-                              (c2)
-                              -> k1 * error
+                            ($make_g_4 : _ -> val) (c2) -> k1 * error
                             where k1 (apply_result : val) =
                               apply direct(id_7_1 &toplevel)
-                                ($camlRecover_sources_from_usages_lib__id_8
-                                 : _ -> val)
+                                ($id_8 : _ -> val)
                                   (apply_result)
                                   -> k * error))
                       where k (o : val) =
@@ -189,8 +164,5 @@ apply direct(make_c_2_1 &toplevel)
                            where k1 =
                              cont k
                            where k =
-                             let $camlRecover_sources_from_usages_lib =
-                               Block 0 ($camlRecover_sources_from_usages_lib__id_8,
-                                        o)
-                             in
-                             cont done ($camlRecover_sources_from_usages_lib))))))
+                             let $. = Block 0 ($id_8, o) in
+                             cont done ($.))))))

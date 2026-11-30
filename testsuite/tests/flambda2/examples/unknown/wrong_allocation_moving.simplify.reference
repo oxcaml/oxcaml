@@ -39,8 +39,6 @@ let code loopify(never) size(57) newer_version_of(f_0)
                (Pmakeblock, `fn[wrong_allocation_moving.ml:21,15--28]`, diff)
                -> k * k1)
 in
-let $camlWrong_allocation_moving__f_1 = closure f_0_1 @f &toplevel in
-let $camlWrong_allocation_moving =
-  Block 0 ($camlWrong_allocation_moving__f_1)
-in
-cont done ($camlWrong_allocation_moving)
+let $f_1 = closure f_0_1 @f &toplevel in
+let $. = Block 0 ($f_1) in
+cont done ($.)

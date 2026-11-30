@@ -9,9 +9,7 @@ let code inline(never) loopify(never) size(1) newer_version_of(ignore_0)
         : imm tagged =
   cont k (0)
 in
-let $camlLocal_fields_through_use__ignore_2 =
-  closure ignore_0_1 @ignore &toplevel
-in
+let $ignore_2 = closure ignore_0_1 @ignore &toplevel in
 let code loopify(never) size(6) newer_version_of(h_3)
       h_3_1 (param : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -20,7 +18,7 @@ let code loopify(never) size(6) newer_version_of(h_3)
   let a = %project_value_slot.[h].[unboxed_field_a] (my_closure) in
   let f' = %array_load (a, 0) in
   apply direct(ignore_0_1 &my_alloc_region)
-    ($camlLocal_fields_through_use__ignore_2 : _ -> imm tagged)
+    ($ignore_2 : _ -> imm tagged)
       (poison.val.reaper_unused_argument)
       -> k * k1
 in
@@ -42,9 +40,6 @@ let code inline(never) loopify(never) size(31) newer_version_of(g_1)
   let h = closure h_3_1 @h &my_alloc_region with { unboxed_field_a = a } in
   cont k (h)
 in
-let $camlLocal_fields_through_use__g_3 = closure g_1_1 @g &toplevel in
-let $camlLocal_fields_through_use =
-  Block 0 ($camlLocal_fields_through_use__ignore_2,
-           $camlLocal_fields_through_use__g_3)
-in
-cont done ($camlLocal_fields_through_use)
+let $g_3 = closure g_1_1 @g &toplevel in
+let $. = Block 0 ($ignore_2, $g_3) in
+cont done ($.)
