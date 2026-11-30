@@ -18,10 +18,6 @@ open! Flambda.Import
 module Env = To_cmm_env
 module Ece = Effects_and_coeffects
 
-(* The judgements of instruction selection on Cmm expressions, used by
-   [translate_apply]. *)
-module Selector = Cfg_selectgen.Make (Cfg_selection)
-
 module C = struct
   include Cmm_helpers
   include Cmm_builtins
@@ -416,29 +412,6 @@ let translate_apply env res apply =
         extra_args
     in
     let extra_args = List.rev extra_args_rev in
-    (* The extra arguments are evaluated in the handler of the wrapper below,
-       that is, after the call has raised, whereas the Flambda term evaluates
-       them before the call. The environment may have substituted a delayed
-       binding for one of them (a load, typically: the call is not a binding of
-       the environment, so it has not prevented the substitution), and such an
-       expression must still be evaluated before the call. It is bound here,
-       around the wrapper, unless instruction selection could itself defer it
-       past an expression with arbitrary effects: one that is pure and has no
-       coeffects. As for the arguments of a call, the last one is evaluated
-       first. *)
-    let extra_args_bindings, extra_args =
-      List.fold_left_map
-        (fun bindings (extra_arg : Cmm.expression) ->
-          if
-            Select_utils.Effect_and_coeffect.pure_and_copure
-              (Selector.effects_of extra_arg)
-          then bindings, extra_arg
-          else
-            let var = Backend_var.create_local "*extra_arg*" in
-            ( (Backend_var.With_provenance.create var, extra_arg) :: bindings,
-              Cmm.Cvar var ))
-        [] extra_args
-    in
     let exn_var = Backend_var.create_local "*exn*" in
     let result_var = Backend_var.create_local "*res*" in
     let result_type =
@@ -463,23 +436,29 @@ let translate_apply env res apply =
           [ C.handler ~dbg pop_cont pop_handler_params (Cvar result_var)
               false (* is_cold *) ]
     in
-    let handler =
-      (* This exception handler has no extra args, but reraises to the one which
-         does. The exception arising from the function application is in
-         [exn_var]. *)
-      C.raise_prim Raise_reraise (Cvar exn_var) ~extra_args dbg
-    in
     let cmm =
-      (* Catch any exceptions from the function application and send them to our
-         handler *)
-      C.trywith
-        ~exn_var:(Backend_var.With_provenance.create exn_var)
-        ~extra_args:[] ~dbg:(Apply.dbg apply) ~body ~handler_cont ~handler ()
-    in
-    let cmm =
-      List.fold_right
-        (fun (var, defining_expr) body -> C.letin var ~defining_expr ~body)
-        extra_args_bindings cmm
+      (* The extra arguments are evaluated in the handler of the wrapper, that
+         is, after the call has raised, whereas the Flambda term evaluates them
+         before the call. The environment may have substituted a delayed binding
+         for one of them (the call is not a binding of the environment, so it
+         has not prevented the substitution); any such expression is bound here,
+         before the call, so that it keeps its position. A load would otherwise
+         observe the effects of the call; a pure expression is kept before the
+         call too, as [-flambda2-expert-cmm-safe-subst] does on the return
+         path. *)
+      C.bind_list "extra_arg" extra_args (fun extra_args ->
+          let handler =
+            (* This exception handler has no extra args, but reraises to the one
+               which does. The exception arising from the function application
+               is in [exn_var]. *)
+            C.raise_prim Raise_reraise (Cvar exn_var) ~extra_args dbg
+          in
+          (* Catch any exceptions from the function application and send them to
+             our handler *)
+          C.trywith
+            ~exn_var:(Backend_var.With_provenance.create exn_var)
+            ~extra_args:[] ~dbg:(Apply.dbg apply) ~body ~handler_cont ~handler
+            ())
     in
     cmm, free_vars, env, res, effs
 

@@ -93,6 +93,13 @@ type arity =
     [fn arg] if [arg] is simple enough *)
 val bind : string -> expression -> (expression -> expression) -> expression
 
+(** [bind_list name args fn] binds each of [args] as [bind] does, the last one
+    outermost (so that they are evaluated from right to left, as the arguments
+    of an operation are), and applies [fn] to the resulting simple expressions,
+    in the order of [args]. *)
+val bind_list :
+  string -> expression list -> (expression list -> expression) -> expression
+
 (** Headers *)
 
 (** A constant equal to the tag for float arrays *)
