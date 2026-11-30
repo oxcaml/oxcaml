@@ -815,7 +815,6 @@ Line 1, characters 19-20:
                        ^
 Error: Unbound record field "u"
 Hint: There is an unboxed record field with this name.
-To project an unboxed record field, use ".#u" instead of ".u".
 |}]
 
 (*****************************************************************************)
