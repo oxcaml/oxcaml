@@ -74,7 +74,7 @@ namespace PER
     transitive := nofun
 
   instance inhabited {α}: Inhabited (PER α) where
-    default := never
+    default := always
 
   def diagonal {α : Type u} : PER α where
     eq := Eq
