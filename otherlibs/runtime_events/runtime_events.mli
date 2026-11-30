@@ -181,6 +181,20 @@ because its continuation was promoted (value: bytes copied).
 An idle stack was woken: copied onto a fresh guarded stack for
 resumption (value: bytes copied).
 @since 5.4 *)
+| EV_C_LOCAL_ARENA_CREATED
+(**
+A local allocation arena was allocated for a stack (value: its size in
+bytes).
+@since 5.6 *)
+| EV_C_LOCAL_ARENA_FREED
+(**
+A local allocation arena was freed (value: its size in bytes).
+@since 5.6 *)
+| EV_C_LOCAL_ARENA_TRIMMED
+(**
+Unused memory of a local allocation arena was returned to the operating
+system; the arena remains allocated (value: bytes returned).
+@since 5.6 *)
 
 (** The type for span events emitted by the runtime. *)
 type runtime_phase =

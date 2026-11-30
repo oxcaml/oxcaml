@@ -1033,6 +1033,8 @@ void caml_scan_stack(
     f(fdata, stack->tls_state, &stack->tls_state);
 
     scan_local_allocations(f, fdata, locals, stack->local_sp);
+    if (fflags & SCANNING_TRIM_LOCAL_ARENAS)
+      caml_trim_local_arenas(stack);
 
     stack = Stack_parent(stack);
   }
@@ -1607,7 +1609,15 @@ void caml_free_stack (struct stack_info* stack)
 #endif
 
   // Don't need to update local_sp since this is no longer the current stack.
-  caml_free_local_arenas(stack->local_arenas);
+  caml_local_arenas* locals = stack->local_arenas;
+  if (locals != NULL) {
+    int count = locals->count;
+    uintnat bsize = caml_free_local_arenas(locals);
+    CAML_GC_MESSAGE(LOCALS,
+                    "Fiber %"ARCH_INT64_PRINTF_FORMAT"d: freed %d local "
+                    "arenas, %"ARCH_INTNAT_PRINTF_FORMAT"u bytes.\n",
+                    (ARCH_INT64_TYPE)stack->id, count, bsize);
+  }
 
   stack_release_memory(stack);
 }
