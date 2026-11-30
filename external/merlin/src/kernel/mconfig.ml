@@ -811,6 +811,20 @@ let ocaml_ignored_flags =
     "-fno-avx512dq";
     "-favx512bf16";
     "-fno-avx512bf16";
+    "-favx512vbmi";
+    "-fno-avx512vbmi";
+    "-favx512vbmi2";
+    "-fno-avx512vbmi2";
+    "-fvaes";
+    "-fno-vaes";
+    "-favx512bitalg";
+    "-fno-avx512bitalg";
+    "-favx512vpopcntdq";
+    "-fno-avx512vpopcntdq";
+    "-favx512ifma";
+    "-fno-avx512ifma";
+    "-fgfni";
+    "-fno-gfni";
     "-fno-trap-notes";
     "-ftrap-notes";
     "-function-sections";
@@ -919,6 +933,7 @@ let ocaml_ignored_parametrized_flags =
     "-zero-alloc-checker-details-cutoff";
     "-zero-alloc-checker-join";
     "-dgranularity";
+    "-dprofile-level";
     "-flambda2-expert-cont-lifting-budget";
     "-vectorize-max-block-size";
     "-save-ir-before";
