@@ -914,16 +914,19 @@ let emit_jump_tables () =
       (* Each function's tables get their own section *)
       List.map section_for_function !jump_tables
     else
-      (* A weak function's tables get their own section, in the function's
-         COMDAT group, since they refer into it. All other functions' tables get
-         put into one section *)
+      (* A weak function's tables need their own section in the function's
+         COMDAT group so that that section can be dropped individually, allowing
+         the function to be dropped. All other functions' tables get put into
+         one section. *)
       let weak, others =
         List.partition (fun { fjt_weak; _ } -> fjt_weak) !jump_tables
       in
-      let tables =
+      let weak_sections = List.map section_for_function weak in
+      let other_tables =
         List.concat_map (fun { fjt_tables; _ } -> fjt_tables) others
       in
-      List.map section_for_function weak @ [~for_function:None, ~tables]
+      let other_section = ~for_function:None, ~tables:other_tables in
+      other_section :: weak_sections
   in
   List.iter emit_jump_table_section sections
 
