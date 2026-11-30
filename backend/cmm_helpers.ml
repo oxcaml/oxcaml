@@ -297,9 +297,6 @@ let mixed_block_header tag sz ~scannable_prefix_len ~color =
 let black_mixed_block_header tag sz ~scannable_prefix_len =
   mixed_block_header tag sz ~scannable_prefix_len ~color:caml_black
 
-let white_mixed_block_header tag sz ~scannable_prefix_len =
-  mixed_block_header tag sz ~scannable_prefix_len ~color:0n
-
 let local_block_header ?block_kind tag sz =
   Nativeint.logor (block_header ?block_kind tag sz) caml_local
 
@@ -5721,30 +5718,15 @@ let make_untagged_int8_array_payload dbg untagged_int8_list =
 
 (* Allocation of a block with no scannable fields (an unboxed array) whose
    contents are [payload]: one expression per element of [memory_chunks], [size]
-   words in all. *)
+   words in all. A block too large for the minor heap is allocated first and
+   then filled, from right to left as [Calloc] evaluates its arguments; the GC
+   never reads the fields of such a block, so it may be exposed before it is
+   filled (no [strict_init]). *)
 let allocate_non_scannable_block ~tag ~size ~alloc_kind ~memory_chunks payload
-    (mode : Cmm.Alloc_mode.t) dbg =
-  let block_kind = Mixed_block { scannable_prefix = 0 } in
-  if Cmm.Alloc_mode.is_local mode || size <= Config.max_young_wosize
-  then
-    let header =
-      match mode with
-      | Heap -> white_mixed_block_header tag size ~scannable_prefix_len:0
-      | Local -> local_block_header tag size ~block_kind
-    in
-    Cop (Calloc (mode, alloc_kind), Cconst_natint (header, dbg) :: payload, dbg)
-  else
-    (* The block is too large for the minor heap. The payload is evaluated
-       first, from right to left as for [Calloc]; the block is then allocated
-       and filled. *)
-    let rec bind_right_to_left bound = function
-      | [] ->
-        make_alloc_generic ~block_kind ~mode ~alloc_block_kind:alloc_kind dbg
-          tag size bound memory_chunks
-      | last :: rest ->
-        bind "elt" last (fun last -> bind_right_to_left (last :: bound) rest)
-    in
-    bind_right_to_left [] (List.rev payload)
+    mode dbg =
+  make_alloc_generic ~strict_init:false
+    ~block_kind:(Mixed_block { scannable_prefix = 0 })
+    ~mode ~alloc_block_kind:alloc_kind dbg tag size payload memory_chunks
 
 let allocate_array ?(memory_chunk_of_last_word = Word_int)
     ?(memory_chunk = Word_int) ~make_payload ~tag_of_length ~alloc_kind
