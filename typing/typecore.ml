@@ -3946,7 +3946,7 @@ and type_pat_aux
            " pattern is expected to have")
           (mk_expected expected_ty)
           (disambiguate_sort_lid_a_list record_form loc false !!penv
-             Env.Projection expected_type)
+             Env.Pattern expected_type)
           lid_sp_list
       in
       let representative_label =

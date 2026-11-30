@@ -86,7 +86,7 @@ let used_constructors : constructor_usage usage_tbl ref =
   s_table Types.Uid.Tbl.create 16
 
 type label_usage =
-    Projection | Mutation | Construct | Exported_private | Exported
+    Projection | Pattern | Mutation | Construct | Exported_private | Exported
 type label_usages =
     {
      mutable lu_projection: bool;
@@ -95,7 +95,7 @@ type label_usages =
     }
 let add_label_usage lu usage =
   match usage with
-  | Projection -> lu.lu_projection <- true;
+  | Projection | Pattern -> lu.lu_projection <- true;
   | Mutation -> lu.lu_mutation <- true
   | Construct -> lu.lu_construct <- true
   | Exported_private ->
@@ -107,7 +107,7 @@ let add_label_usage lu usage =
 
 let is_mutating_label_usage = function
   | Mutation -> true
-  | (Projection | Construct | Exported_private | Exported) -> false
+  | (Projection | Pattern | Construct | Exported_private | Exported) -> false
 
 let label_usages () =
   {lu_projection = false; lu_mutation = false; lu_construct = false}
@@ -5481,10 +5481,15 @@ let report_lookup_error_doc loc env = function
                 "To project an unboxed record field, use %a instead of %a."
                 (Style.as_inline_code print_projection) (".#", lid)
                 (Style.as_inline_code print_projection) (".", lid) ]
+          | Legacy, Pattern ->
+            [ Location.msg
+                "To match on an unboxed record, use %a instead of %a."
+                Style.inline_code "#{ ... }"
+                Style.inline_code "{ ... }" ]
           | Legacy, Mutation ->
             [ Location.msg
                 "Only mutable fields of boxed records can be mutated." ]
-          | _ -> [])
+          | Legacy, (Construct | Exported_private | Exported) -> [])
        | None -> []
      in
      Location.aligned_error_hint ~loc
