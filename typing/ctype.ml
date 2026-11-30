@@ -5529,11 +5529,11 @@ let at_current_levels f =
         nongen_level := saved_nongen)
 
 
-let wait_for_ivar ivar ty ~run ~default ~scheduler =
-  Typing_ivar.upon ivar ~run ~cancel:default ~scheduler;
+let wait_for_ivar ivar ty ~guard ~run ~default ~scheduler =
+  Typing_ivar.upon ivar ~guard ~run ~cancel:default ~scheduler;
   add_to_ivar_pool ~level:!current_level (Transient_expr.coerce ty)
 
-let upon_shape env ty ~run ~default =
+let upon_shape env ty ~guard ~run ~default =
   let run = at_current_levels run in
   let default = at_current_levels default in
   let scheduler = scheduler () in
@@ -5542,18 +5542,18 @@ let upon_shape env ty ~run ~default =
   let ty = expand_head_ignoring_local_constraints env ty in
   match Type_head.of_expanded_type env ty with
   | Var when not (Language_extension.is_enabled Omnidirectionality) ->
-    Typing_scheduler.add scheduler default
+    Typing_scheduler.add scheduler ~guard default
   | Var ->
     let ivar = Typing_ivar.create () in
     transfer_ivar ivar ty;
-    wait_for_ivar ivar ty ~run ~default ~scheduler
-  | Ivar ivar -> wait_for_ivar ivar ty ~run ~default ~scheduler
+    wait_for_ivar ivar ty ~guard ~run ~default ~scheduler
+  | Ivar ivar -> wait_for_ivar ivar ty ~guard ~run ~default ~scheduler
   | Shape s ->
     (* Fast path: [ty] is not a variable, so behaves as if its ivar
        were already filled, or defaulted if [ty] has no shape. *)
-    Typing_scheduler.add scheduler (fun () -> run s)
+    Typing_scheduler.add scheduler ~guard (fun () -> run s)
   | Locally_abstract | Undefined ->
-    Typing_scheduler.add scheduler (fun () -> default ())
+    Typing_scheduler.add scheduler ~guard (fun () -> default ())
 
 (*
    1. When unifying two non-abbreviated types, one type is made a link
@@ -7010,7 +7010,7 @@ end) = struct
     let mode = M.disallow_right mode in
     upon_crossing env ?modalities ty
       ~cross:(fun crossing -> apply crossing mode)
-      ~later:(fun () ->
+      ~later:(fun _guard ->
         let mode' = M.newvar (get_current_level ()) in
         ( M.disallow_right mode',
           ~run:(fun crossed -> check ?pp crossed mode') ))
@@ -7021,7 +7021,7 @@ end) = struct
     let mode = M.disallow_left mode in
     upon_crossing env ?modalities ty
       ~cross:(fun crossing -> apply crossing mode)
-      ~later:(fun () ->
+      ~later:(fun _guard ->
         let mode' = M.newvar (get_current_level ()) in
         ( M.disallow_left mode',
           ~run:(fun crossed -> check ?pp mode' crossed) ))
