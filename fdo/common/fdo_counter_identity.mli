@@ -48,7 +48,7 @@ module Position_hash : sig
 
   val is_function_entry : t -> bool
 
-  (** In hexadecimal, as dumps print hashes without names. *)
+  (** In hexadecimal. *)
   val to_string : t -> string
 
   module Tbl : Hashtbl.S with type key = t
