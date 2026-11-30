@@ -417,10 +417,7 @@ module Inlining = struct
                    ~free_names_of_body:(Code.free_names_of_params_and_body code)
             ->
             (* Normally [close_one_function] gives [Jsir_inlining_disabled] to
-               such code, so it should not be present here. There are two
-               exceptions: the wrappers created by
-               [make_unboxed_function_wrapper] inherit the main function's
-               decision while projecting from their own closure, and for code
+               such code, so it should not be present here. However for code
                imported from other units [Acc.approximation_for_external_symbol]
                recomputes the decision from [inline] and [cost_metrics] without
                the JSIR restriction. *)
