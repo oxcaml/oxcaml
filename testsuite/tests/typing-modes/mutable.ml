@@ -252,11 +252,6 @@ let r : int array @ portable = [| 42; 24 |]
 val r : int array = [|42; 24|]
 |}]
 
-(* XCR zqian: the following should pass but does not. Would have to shuffle
-   things in [type_expect_record].
-
-   aobrien: fixed; mutability is now checked at the instance of the field's
-   type. *)
 type 'a r =
   { f : string -> string;
     mutable a : 'a
