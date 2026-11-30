@@ -222,6 +222,18 @@ val reset_probes: unit -> unit
 val add_probe: string -> unit
 val has_probe: string -> bool
 
+(* [add_probe_point name index] records a [%probe_point name index]. It also
+   adds [name] as a probe name. *)
+val add_probe_point: string -> int -> unit
+
+(* The length of the counts array for probe points named [name] in the current
+   compilation unit, or [None] if there are no such points. *)
+val probe_point_counts_length: string -> int option
+
+(* The length of the counts array for each probe point name used in the
+   current compilation unit. *)
+val probe_point_counts_lengths: unit -> int Misc.Stdlib.String.Map.t
+
 val has_local_constraints: t -> bool
 
 (* Mark definitions as used *)
@@ -274,6 +286,7 @@ type no_open_quotations_context =
   | Variant_tag_with_attribute_qt
   | Jkind_annotation_qt
   | Layout_polymorphism_qt
+  | Probe_point_qt
   | Tconst_pat_qt of Longident.t
   | Class_type_qt
 
