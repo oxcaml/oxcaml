@@ -552,19 +552,26 @@ mutual
       : ModuleItemPresentAtRuntime SemanticTypeConstructor → PER Value
     | .typeExtension => panic! "type extensions not yet implemented"
     | .mod m => @m.structuralRelationInScope! Step S context dependencies
-    | .val v => @v.structuralRelationInScope! Step S context dependencies
+    | .val v =>
+      let panicOnFreeTypeVariables (deBruijn : Nat) : PER Value :=
+        panic! s!"free type variable in a value declaration: #{deBruijn}"
+      @v.structuralRelationInScope! Step S context dependencies
+        panicOnFreeTypeVariables
 
   @[simp]
   def _root_.Oxbow.Model.ValType.structuralRelationInScope!
       {Step} [S : StepRelation Step]
       (context : List SemanticModuleInContext)
       (dependencies : List (String × SemanticModuleInContext))
+      (typeVariables : Nat → PER Value)
       : ValType SemanticTypeConstructor → PER Value
     | .arrow domain codomain =>
       let domain :=
         @domain.structuralRelationInScope! Step S context dependencies
+          typeVariables
       let codomain :=
         @codomain.structuralRelationInScope! Step S context dependencies
+          typeVariables
       @PER.closure Step S domain codomain
     | .constr c args =>
       let ⟨arity, ctor⟩ :=
@@ -572,14 +579,21 @@ mutual
         | .inModule within index =>
           within.resolve! context dependencies |>.getTypeConstructor! index
         | .predef p => p.structuralRelation!
-      args.map (@ValType.structuralRelationInScope! Step S context dependencies)
+      args.map
+        (@ValType.structuralRelationInScope! Step S context dependencies
+          typeVariables)
       |> ctor.instantiatedWithArguments!
     | .firstClassModule _ => panic! "first-class modules not yet implemented"
     | .object _ _ _ => panic! "object types not yet implemented"
     | .quote _ => panic! "quote types not yet implemented"
-    | .poly _ => panic! "polymorphic types not yet implemented"
+    | .poly body =>
+      PER.forAll fun typeVariable : PER Value =>
+        @body.structuralRelationInScope! Step S context dependencies
+          fun
+          | .zero => typeVariable
+          | .succ pred => typeVariables pred
     | .product _ => panic! "products not yet implemented"
-    | .var _ => panic! "type references not yet implemented"
+    | .var deBruijn => typeVariables deBruijn
 
   @[simp]
   def _root_.Oxbow.Model.LawDecl.structuralRelationInScope!
@@ -588,19 +602,24 @@ mutual
       (dependencies : List (String × SemanticModuleInContext))
       (law : LawDecl SemanticTypeConstructor)
       : Value → Prop :=
-    @law.toProp! Step S context dependencies
-    |> Value.predicateOnValuesInBlock
+    Value.predicateOnValuesInBlock
+      (fun moduleBlockValues =>
+        ∀ typeVariables : Nat → PER Value,
+        @law.toProp! Step S context dependencies typeVariables
+          moduleBlockValues)
 
   @[simp]
   def _root_.Oxbow.Model.LawDecl.toProp!
       {Step} [S : StepRelation Step]
       (context : List SemanticModuleInContext)
       (dependencies : List (String × SemanticModuleInContext))
+      (typeVariables : Nat → PER Value)
       (moduleBlockValues : List Value)
       : LawDecl SemanticTypeConstructor → Prop
     | { params := paramType :: tailParams, assumptions, conclusion } =>
       let paramSemanticType : PER Value :=
         @paramType.structuralRelationInScope! Step S context dependencies
+          typeVariables
       let deBruijn := tailParams.length
       ∀ param : Value, (wellTyped : paramSemanticType.eq param param) →
       let substituted : LawDecl SemanticTypeConstructor :=
@@ -608,7 +627,8 @@ mutual
         , assumptions := assumptions.map (Expr.substitute param deBruijn)
         , conclusion := conclusion.substitute param deBruijn
         }
-      @substituted.toProp! Step S context dependencies moduleBlockValues
+      @substituted.toProp! Step S context dependencies typeVariables
+        moduleBlockValues
     | { params := [], assumptions, conclusion } =>
       let conclusion := conclusion.substituteAll moduleBlockValues
       let assumptions := assumptions.map (Expr.substituteAll moduleBlockValues)
