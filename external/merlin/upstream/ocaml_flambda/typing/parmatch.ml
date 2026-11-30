@@ -157,6 +157,28 @@ let extra_pat =
    a "discriminating" pattern on that column (i.e. a non-omega one) and then
    check that every other head pattern in the column is coherent with that one.
 *)
+let slice_args (d : Patterns.Slice.shape) (h : Patterns.Slice.shape) ps =
+  match h with
+  | Closed _ -> ps
+  | Open { prefix; suffix } ->
+      let missing = Patterns.Slice.arity d - prefix - suffix in
+      let prefix_ps = List.filteri (fun i _ -> i < prefix) ps in
+      let suffix_ps = List.filteri (fun i _ -> i >= prefix) ps in
+      prefix_ps @ omegas missing @ suffix_ps
+
+(* The constructors of the split of the lengths of two slice patterns [s1] and
+   [s2] that both cover, with the arguments of both *)
+let slice_common_args s1 s2 =
+  let open Patterns.Slice in
+  let k1 = shape s1 and k2 = shape s2 in
+  let args d k s = slice_args d k (slice_element_patterns s) in
+  List.filter_map
+    (fun d ->
+       if covers d k1 && covers d k2
+       then Some (d, args d k1 s1, args d k2 s2)
+       else None)
+    (split [k1; k2])
+
 let all_coherent column =
   let open Patterns.Head in
   let coherent_heads hp1 hp2 =
@@ -224,9 +246,10 @@ let all_coherent column =
     | Variant _, Variant _
     | Lazy, Lazy -> true
     | Addr (mut1, _), Addr (mut2, _) -> mut1 = mut2
+    | Slice { mutability = m1; _ }, Slice { mutability = m2; _ } -> m1 = m2
     | ( Construct _ | Constant _ | Unboxed_unit | Unboxed_bool _ | Tuple _
       | Unboxed_tuple _ | Record _ | Record_unboxed_product _ | Array _
-      | Variant _ | Addr _ | Lazy ), _ -> false
+      | Variant _ | Addr _ | Slice _ | Lazy ), _ -> false
   in
   match
     List.find
@@ -238,8 +261,8 @@ let all_coherent column =
   | exception Not_found ->
     (* only omegas on the column: the column is coherent. *)
     true
-  | discr_pat ->
-    List.for_all (coherent_heads discr_pat) column
+  | head ->
+    List.for_all (coherent_heads head) column
 
 let first_column simplified_matrix =
   List.map (fun ((head, _args), _rest) -> head) simplified_matrix
@@ -369,12 +392,14 @@ module Compat
     end) = struct
 
   let rec compat p q = match p.pat_desc,q.pat_desc with
-(* Variables match any value *)
-  | ((Tpat_any|Tpat_var _),_)
-  | (_,(Tpat_any|Tpat_var _)) -> true
+(* Variables and dereference patterns match any value *)
+  | ((Tpat_any|Tpat_var _|Tpat_deref { pattern = None; _ }),_)
+  | (_,(Tpat_any|Tpat_var _|Tpat_deref { pattern = None; _ })) -> true
 (* Structural induction *)
-  | Tpat_alias { pattern = p; _ },_      -> compat p q
-  | _,Tpat_alias { pattern = q; _ }      -> compat p q
+  | (Tpat_alias { pattern = p; _ } | Tpat_deref { pattern = Some p; _ }),_ ->
+      compat p q
+  | _,(Tpat_alias { pattern = q; _ } | Tpat_deref { pattern = Some q; _ }) ->
+      compat p q
   | Tpat_or (p1,p2,_),_ ->
       (compat p1 q || compat p2 q)
   | _,Tpat_or (q1,q2,_) ->
@@ -408,6 +433,10 @@ module Compat
       am1 = am2 &&
       List.length ps = List.length qs &&
       compats ps qs
+  | Tpat_slice { mutability = m1; elements = e1; _ },
+    Tpat_slice { mutability = m2; elements = e2; _ } ->
+      m1 = m2 &&
+      List.exists (fun (_, ps, qs) -> compats ps qs) (slice_common_args e1 e2)
   | Tpat_fun_layout _, _
   | Tpat_constant _, _
   | Tpat_unboxed_unit, _
@@ -419,6 +448,7 @@ module Compat
   | Tpat_record (_, _, _), _
   | Tpat_record_unboxed_product (_, _, _), _
   | Tpat_array (_, _, _), _
+  | Tpat_slice _, _
   | Tpat_addr (_, _, _), _
   | Tpat_lazy _, _ ->
       false
@@ -495,8 +525,11 @@ let simple_match d h =
     List.equal (fun (l1, _) (l2, _) -> Option.equal String.equal l1 l2)
       lbls1 lbls2
   | Array (am1, _, len1), Array (am2, _, len2) -> am1 = am2 && len1 = len2
+  | Slice { mutability = m1; shape = d; _ },
+    Slice { mutability = m2; shape = h; _ } ->
+      m1 = m2 && Patterns.Slice.covers d h
   | _, Any -> true
-  | ( Construct _ | Variant _ | Constant _ | Addr _ | Lazy
+  | ( Construct _ | Variant _ | Constant _ | Addr _ | Slice _ | Lazy
     | Record _ | Record_unboxed_product _ | Unboxed_unit | Unboxed_bool _
     | Tuple _ | Unboxed_tuple _ | Array _ | Any), _ -> false
 
@@ -518,6 +551,13 @@ let record_unboxed_product_arg ph =
   | Record_unboxed_product (args, _) -> args
   | _ -> fatal_error "Parmatch.as_record_unboxed_product"
 
+(* extract the shape of a slice head *)
+let slice_shape ph =
+  let open Patterns.Head in
+  match ph.pat_desc with
+  | Slice { shape; _ } -> shape
+  | _ -> fatal_error "Parmatch.slice_shape"
+
 
 let extract_fields lbls arg =
   let get_field pos arg =
@@ -527,7 +567,9 @@ let extract_fields lbls arg =
   in
   List.map (fun lbl -> get_field lbl.lbl_pos arg) lbls
 
-(* Build argument list when p2 >= p1, where p1 is a simple pattern *)
+(* Build the argument list of a pattern with head [head] and arguments [args]
+   for the discriminating head [discr], when [head] matches all the values of
+   [discr] *)
 let simple_match_args discr head args =
   let open Patterns.Head in
   match head.pat_desc with
@@ -541,6 +583,7 @@ let simple_match_args discr head args =
   | Array _
   | Addr _
   | Lazy -> args
+  | Slice { shape; _ } -> slice_args (slice_shape discr) shape args
   | Record (lbls, _) ->
     extract_fields (record_arg discr) (List.combine lbls args)
   | Record_unboxed_product (lbls, _) ->
@@ -548,6 +591,7 @@ let simple_match_args discr head args =
   | Any ->
       begin match discr.pat_desc with
       | Construct (cstr, _, _) -> Patterns.omegas cstr.cstr_arity
+      | Slice { shape; _ } -> Patterns.omegas (Patterns.Slice.arity shape)
       | Variant { has_arg = true }
       | Addr _
       | Lazy -> [Patterns.omega]
@@ -563,75 +607,73 @@ let simple_match_args discr head args =
       | Unboxed_bool _ -> []
       end
 
-(* Consider a pattern matrix whose first column has been simplified to contain
-   only _ or a head constructor
-     | p1, r1...
-     | p2, r2...
-     | p3, r3...
-     | ...
+(* The discriminating head for a head [head] of the first column of [pss]: the
+   head that the matrix is specialized by. A record pattern might only match a
+   subset of the fields of the record, so the discriminating head for a record
+   head has the fields of all records in the column. Other heads are their own
+   discriminating head, so this is the identity on them.
 
-   We build a normalized /discriminating/ pattern from a pattern [q] by folding
-   over the first column of the matrix, "refining" [q] as we go:
-
-   - when we encounter a row starting with [Tuple], [Addr] or [Lazy] then we
-   can stop and return that head, as we cannot refine any further. Indeed,
-   these constructors are alone in their signature, so they will subsume
-   whatever other head we might find, as well as the head we're threading
-   along.
-
-   - when we find a [Record] then it is a bit more involved: it is also alone
-   in its signature, however it might only be matching a subset of the
-   record fields. We use these fields to refine our accumulator and keep going
-   as another row might match on different fields.
-
-   - rows starting with a wildcard do not bring any information, so we ignore
-   them and keep going
-
-   - if we encounter anything else (i.e. any other constructor), then we just
-   stop and return our accumulator.
-*)
-let discr_pat q pss =
+   N.B. we could make the record case "simpler" by refining it using
+   [all_record_args]. In which case we wouldn't need to fold over the first
+   column for records. However it makes the witness we generate for the
+   exhaustivity warning less pretty. *)
+let refine_record_head head pss =
   let open Patterns.Head in
-  let rec refine_pat acc = function
-    | [] -> acc
-    | ((head, _), _) :: rows ->
-      let append_unique lbls lbls_unique =
-        List.fold_right (fun lbl lbls_unique ->
-          if List.exists (fun l -> l.lbl_pos = lbl.lbl_pos) lbls_unique then
-            lbls_unique
-          else
-            lbl :: lbls_unique
-        ) lbls lbls_unique
-      in
-      match head.pat_desc with
-      | Any -> refine_pat acc rows
-      | Tuple _ | Unboxed_tuple _ | Addr _ | Lazy -> head
-      | Record (lbls, repr) ->
-        (* N.B. we could make this case "simpler" by refining the record case
-           using [all_record_args].
-           In which case we wouldn't need to fold over the first column for
-           records.
-           However it makes the witness we generate for the exhaustivity warning
-           less pretty. *)
-        let fields = append_unique lbls (record_arg acc) in
-        let d = { head with pat_desc = Record (fields, repr) } in
-        refine_pat d rows
-      | Record_unboxed_product (lbls, repr) ->
-        let fields = append_unique lbls (record_unboxed_product_arg acc) in
-        let d =
-          { head with pat_desc = Record_unboxed_product (fields, repr) }
-        in
-        refine_pat d rows
-      | Construct _ | Constant _ | Unboxed_unit | Unboxed_bool _ | Variant _
-      | Array _ -> acc
+  let append_unique lbls lbls_unique =
+    List.fold_right (fun lbl lbls_unique ->
+      if List.exists (fun l -> l.lbl_pos = lbl.lbl_pos) lbls_unique then
+        lbls_unique
+      else
+        lbl :: lbls_unique
+    ) lbls lbls_unique
   in
-  let q, _ = deconstruct q in
-  match q.pat_desc with
-  (* short-circuiting: clearly if we have anything other than [Record] or
-     [Any] to start with, we're not going to be able refine at all. So
-     there's no point going over the matrix. *)
-  | Any | Record _ | Record_unboxed_product _ -> refine_pat q pss
-  | _ -> q
+  let fields_in_column fields fields_of_head =
+    List.fold_left
+      (fun fields ((head, _), _) -> append_unique (fields_of_head head) fields)
+      fields pss
+  in
+  match head.pat_desc with
+  | Record (lbls, repr) ->
+    let fields =
+      fields_in_column lbls (fun head ->
+        match head.pat_desc with Record (lbls, _) -> lbls | _ -> [])
+    in
+    { head with pat_desc = Record (fields, repr) }
+  | Record_unboxed_product (lbls, repr) ->
+    let fields =
+      fields_in_column lbls (fun head ->
+        match head.pat_desc with
+        | Record_unboxed_product (lbls, _) -> lbls
+        | _ -> [])
+    in
+    { head with pat_desc = Record_unboxed_product (fields, repr) }
+  | Any | Construct _ | Constant _ | Unboxed_unit | Unboxed_bool _ | Tuple _
+  | Unboxed_tuple _ | Variant _ | Array _ | Addr _ | Slice _ | Lazy -> head
+
+(* The discriminating heads that the head [head] stands for in the first
+   column of [pss]: [head] itself, except that a slice head with a rest stands
+   for each class of lengths of the column that it matches (see
+   [Patterns.Slice.split]) *)
+let split_discr head pss =
+  let open Patterns.Head in
+  match head.pat_desc with
+  | Slice { shape = Closed _; _ } ->
+      (* The only class that covers an exact length is that length *)
+      [head]
+  | Slice { mutability; sort; shape = Open _ as shape } ->
+      let shapes =
+        List.filter_map
+          (fun h ->
+             match h.pat_desc with Slice { shape; _ } -> Some shape | _ -> None)
+          (first_column pss)
+      in
+      Patterns.Slice.split (shape :: shapes)
+      |> List.filter (fun k -> Patterns.Slice.covers k shape)
+      |> List.map (fun shape ->
+             { head with pat_desc = Slice { mutability; sort; shape } })
+  | Any | Construct _ | Constant _ | Unboxed_unit | Unboxed_bool _ | Tuple _
+  | Unboxed_tuple _ | Record _ | Record_unboxed_product _ | Variant _ | Array _
+  | Addr _ | Lazy -> [head]
 
 (*
    In case a matching value is found, set actual arguments
@@ -708,10 +750,23 @@ let set_args q r = match q with
     let args,rest = read_args omegas r in
     make_pat
       (Tpat_array (am, arg_sort, args)) q.pat_type q.pat_env :: rest
+| {pat_desc = Tpat_slice s} ->
+    let elements, rest =
+      match s.elements with
+      | Tslice_closed omegas ->
+          let args, rest = read_args omegas r in
+          Tslice_closed args, rest
+      | Tslice_open { prefix; rest_var; suffix } ->
+          let prefix, r = read_args prefix r in
+          let suffix, rest = read_args suffix r in
+          Tslice_open { prefix; rest_var; suffix }, rest
+    in
+    make_pat (Tpat_slice { s with elements }) q.pat_type q.pat_env :: rest
 | {pat_desc=Tpat_constant _|Tpat_any|Tpat_unboxed_unit|Tpat_unboxed_bool _} ->
     q::r (* case any is used in matching.ml *)
 | {pat_desc =
-     (Tpat_var _ | Tpat_fun_layout _ | Tpat_alias _ | Tpat_or _); _} ->
+     (Tpat_var _ | Tpat_fun_layout _ | Tpat_alias _ | Tpat_deref _
+     | Tpat_or _); _} ->
     fatal_error "Parmatch.set_args"
 
 (* Given a matrix of non-empty rows
@@ -802,73 +857,39 @@ type 'matrix specialized_matrices = {
    See the documentation of [build_specialized_submatrix] for an explanation of
    the [extend_row] parameter.
 *)
-let build_specialized_submatrices ~extend_row discr rows =
-  let extend_group discr p args r rs =
-    let r = extend_row (simple_match_args discr p args) r in
-    (discr, r :: rs)
+let build_specialized_submatrices ~extend_row rows =
+  let is_omega ((head, _), _) =
+    match head.pat_desc with Patterns.Head.Any -> true | _ -> false
   in
-
-  (* insert a row of head [p] and rest [r] into the right group
-
-     Note: with this implementation, the order of the groups
-     is the order of their first row in the source order.
-     This is a nice property to get exhaustivity counter-examples
-     in source order.
-  *)
-  let rec insert_constr head args r = function
-    | [] ->
-      (* if no group matched this row, it has a head constructor that
-         was never seen before; add a new sub-matrix for this head *)
-      [extend_group head head args r []]
-    | (q0,rs) as bd::env ->
-      if simple_match q0 head
-      then extend_group q0 head args r rs :: env
-      else bd :: insert_constr head args r env
-  in
-
-  (* insert a row of head omega into all groups *)
-  let insert_omega r env =
-    List.map (fun (q0,rs) -> extend_group q0 Patterns.Head.omega [] r rs) env
-  in
-
-  let rec form_groups constr_groups omega_tails = function
-    | [] -> (constr_groups, omega_tails)
-    | ((head, args), tail) :: rest ->
-        match head.pat_desc with
-        | Patterns.Head.Any ->
-            (* note that calling insert_omega here would be wrong
-               as some groups may not have been formed yet, if the
-               first row with this head pattern comes after in the list *)
-            form_groups constr_groups (tail :: omega_tails) rest
-        | _ ->
-            form_groups
-              (insert_constr head args tail constr_groups) omega_tails rest
-  in
-
-  let constr_groups, omega_tails =
-    let initial_constr_group =
-      let open Patterns.Head in
-      match discr.pat_desc with
-      | Record _ | Record_unboxed_product _ | Tuple _ | Unboxed_tuple _
-      | Addr _ | Lazy ->
-        (* [discr] comes from [discr_pat], and in this case subsumes any of the
-           patterns we could find on the first column of [rows]. So it is better
-           to use it for our initial environment than any of the normalized
-           pattern we might obtain from the first column. *)
-        [discr,[]]
-      | _ -> []
+  let omega_rows, constr_rows = List.partition is_omega rows in
+  (* The discriminating heads of the column, in the order of their first row,
+     which gives exhaustivity counter-examples in source order *)
+  let discrs =
+    let add_discr discrs d =
+      if List.exists (fun d' -> simple_match d' d) discrs then discrs
+      else d :: discrs
     in
-    form_groups initial_constr_group [] rows
+    List.fold_left
+      (fun discrs ((head, _), _) ->
+         List.fold_left add_discr discrs
+           (split_discr (refine_record_head head rows) rows))
+      [] constr_rows
+    |> List.rev
   in
-
-  (* groups are accumulated in reverse order;
-     we restore the order of rows in the source code *)
-  let default = List.rev omega_tails in
+  let specialize d rows =
+    List.filter_map
+      (fun ((head, args), r) ->
+         if simple_match d head
+         then Some (extend_row (simple_match_args d head args) r)
+         else None)
+      rows
+  in
   let constrs =
-    List.fold_right insert_omega omega_tails constr_groups
-    |> List.map (fun (discr, rs) -> (discr, List.rev rs))
+    List.map
+      (fun d -> d, specialize d constr_rows @ specialize d omega_rows)
+      discrs
   in
-  { default; constrs; }
+  { default = List.map snd omega_rows; constrs }
 
 (* Variant related functions *)
 
@@ -920,6 +941,14 @@ let close_variant env row =
                ~closed:true ~name ~fixed)))
   end
 
+let slice_shapes_of_env env =
+  List.filter_map
+    (fun (d, _) ->
+       match d.pat_desc with
+       | Patterns.Head.Slice { shape; _ } -> Some shape
+       | _ -> None)
+    env
+
 (*
   Check whether the first column of env makes up a complete signature or
   not. We work on the discriminating pattern heads of each sub-matrix: they
@@ -968,6 +997,7 @@ let full_match closing env =  match env with
       List.length env = 0x1_00_00
   | Constant _
   | Array _ -> false
+  | Slice _ -> Option.is_none (Patterns.Slice.missing (slice_shapes_of_env env))
   | Tuple _
   | Unboxed_tuple _
   | Record _
@@ -990,7 +1020,7 @@ let should_extend ext env = match ext with
       | Construct ({cstr_tag=Extension _}, _, _) -> false
       | Constant _ | Unboxed_unit | Unboxed_bool _ | Tuple _ | Unboxed_tuple _
       | Variant _ | Record _ | Record_unboxed_product _
-      | Array _ | Addr _ | Lazy -> false
+      | Array _ | Slice _ | Addr _ | Lazy -> false
       | Any -> assert false
       end
 end
@@ -1331,6 +1361,13 @@ let build_other ext env =
             0.0 (fun f -> f +. 1.0) d env
       | Constant Const_float32 _
       | Constant Const_unboxed_float32 _ -> raise_matched_float32 ()
+      | Slice s ->
+          begin match Patterns.Slice.missing (slice_shapes_of_env env) with
+          | Some shape ->
+              Patterns.Head.to_omega_pattern
+                { d with pat_desc = Slice { s with shape } }
+          | None -> Patterns.omega
+          end
       | Array (am, arg_sort, _) ->
           let all_lengths =
             List.map
@@ -1349,7 +1386,7 @@ let build_other ext env =
 let rec has_instance p = match p.pat_desc with
   | Tpat_variant (l,_,r) when is_absent l r -> false
   | Tpat_any | Tpat_var _ | Tpat_constant _ | Tpat_unboxed_unit
-  | Tpat_fun_layout _
+  | Tpat_fun_layout _ | Tpat_deref { pattern = None; _ }
   | Tpat_unboxed_bool _ | Tpat_variant (_,None,_) -> true
   | Tpat_alias { pattern = p; _ } | Tpat_variant (_,Some p,_) -> has_instance p
   | Tpat_or (p1,p2,_) -> has_instance p1 || has_instance p2
@@ -1363,7 +1400,9 @@ let rec has_instance p = match p.pat_desc with
   | Tpat_record (lps,_,_) -> has_instances (List.map (fun (_,_,x) -> x) lps)
   | Tpat_record_unboxed_product (lps,_,_) ->
       has_instances (List.map (fun (_,_,x) -> x) lps)
-  | Tpat_addr (_, _, p) | Tpat_lazy p
+  | Tpat_slice { elements; _ } ->
+      has_instances (slice_element_patterns elements)
+  | Tpat_addr (_, _, p) | Tpat_deref { pattern = Some p; _ } | Tpat_lazy p
     -> has_instance p
 
 and has_instances = function
@@ -1408,8 +1447,7 @@ let rec satisfiable pss qs = match pss with
             false
           else begin
             let { default; constrs } =
-              let q0 = discr_pat Patterns.Simple.omega pss in
-              build_specialized_submatrices ~extend_row:(@) q0 pss in
+              build_specialized_submatrices ~extend_row:(@) pss in
             if not (full_match false constrs) then
               satisfiable default qs
             else
@@ -1427,11 +1465,13 @@ let rec satisfiable pss qs = match pss with
           let hq, qargs = Patterns.Head.deconstruct q in
           if not (all_coherent (hq :: first_column pss)) then
             false
-          else begin
-              let q0 = discr_pat q pss in
-              satisfiable (build_specialized_submatrix ~extend_row:(@) q0 pss)
-                (simple_match_args q0 hq qargs @ qs)
-            end
+          else
+            List.exists
+              (fun q0 ->
+                 satisfiable
+                   (build_specialized_submatrix ~extend_row:(@) q0 pss)
+                   (simple_match_args q0 hq qargs @ qs))
+              (split_discr (refine_record_head hq pss) pss)
 
 (* While [satisfiable] only checks whether the last row of [pss + qs] is
    satisfiable, this function returns the (possibly empty) list of vectors [es]
@@ -1459,12 +1499,11 @@ let rec list_satisfying_vectors pss qs =
             if not (all_coherent (first_column pss)) then
               []
             else begin
-              let q0 = discr_pat Patterns.Simple.omega pss in
               let wild default_matrix p =
                 List.map (fun qs -> p::qs)
                   (list_satisfying_vectors default_matrix qs)
               in
-              match build_specialized_submatrices ~extend_row:(@) q0 pss with
+              match build_specialized_submatrices ~extend_row:(@) pss with
               | { default; constrs = [] } ->
                   (* first column of pss is made of variables only *)
                   wild default omega
@@ -1502,13 +1541,14 @@ let rec list_satisfying_vectors pss qs =
           let pss = simplify_first_col pss in
           if not (all_coherent (hq :: first_column pss)) then
             []
-          else begin
-            let q0 = discr_pat q pss in
-            List.map (set_args (Patterns.Head.to_omega_pattern q0))
-              (list_satisfying_vectors
-                 (build_specialized_submatrix ~extend_row:(@) q0 pss)
-                 (simple_match_args q0 hq qargs @ qs))
-          end
+          else
+            List.concat_map
+              (fun q0 ->
+                 List.map (set_args (Patterns.Head.to_omega_pattern q0))
+                   (list_satisfying_vectors
+                      (build_specialized_submatrix ~extend_row:(@) q0 pss)
+                      (simple_match_args q0 hq qargs @ qs)))
+              (split_discr (refine_record_head hq pss) pss)
 
 (******************************************)
 (* Look for a row that matches some value *)
@@ -1541,9 +1581,12 @@ let rec do_match pss qs = match qs with
       let pss = simplify_first_col pss in
       (* [pss] will (or won't) match [q0 :: qs] regardless of the coherence of
          its first column. *)
-      do_match
-        (build_specialized_submatrix ~extend_row:(@) q0 pss)
-        (qargs @ qs)
+      List.exists
+        (fun d ->
+           do_match
+             (build_specialized_submatrix ~extend_row:(@) d pss)
+             (simple_match_args d q0 qargs @ qs))
+        (split_discr q0 pss)
 
 (*
 let print_pat pat =
@@ -1636,13 +1679,11 @@ and specialize_and_exhaust ext pss n =
        If [exhaust] has been called by [do_check_fragile], then it is possible
        we might fail to warn the user that the matching is fragile. See for
        example testsuite/tests/warnings/w04_failure.ml. *)
-    let q0 = discr_pat Patterns.Simple.omega pss in
-    match build_specialized_submatrices ~extend_row:(@) q0 pss with
+    match build_specialized_submatrices ~extend_row:(@) pss with
     | { default; constrs = [] } ->
         (* first column of pss is made of variables only *)
         let sub_witnesses = exhaust ext default (n-1) in
-        let q0 = Patterns.Head.to_omega_pattern q0 in
-        Seq.map (fun row -> q0::row) sub_witnesses
+        Seq.map (fun row -> Patterns.omega::row) sub_witnesses
     | { default; constrs } ->
         let try_non_omega (p,pss) =
           if is_absent_pat p then
@@ -1708,8 +1749,7 @@ let rec pressure_variants tdefs = function
       if not (all_coherent (first_column pss)) then
         true
       else begin
-        let q0 = discr_pat Patterns.Simple.omega pss in
-        match build_specialized_submatrices ~extend_row:(@) q0 pss with
+        match build_specialized_submatrices ~extend_row:(@) pss with
         | { default; constrs = [] } -> pressure_variants tdefs default
         | { default; constrs } ->
             let rec try_non_omega = function
@@ -1733,7 +1773,7 @@ let rec pressure_variants tdefs = function
                   try_non_omega constrs
                 else begin
                   let { constrs = partial_constrs; _ } =
-                    build_specialized_submatrices ~extend_row:(@) q0
+                    build_specialized_submatrices ~extend_row:(@)
                       (mark_partial pss)
                   in
                   try_non_omega partial_constrs
@@ -1814,7 +1854,8 @@ let is_var_column rs =
 (* Standard or-args for left-to-right matching *)
 let rec or_args p = match p.pat_desc with
 | Tpat_or (p1,p2,_) -> p1,p2
-| Tpat_alias { pattern = p; _ }  -> or_args p
+| Tpat_alias { pattern = p; _ } | Tpat_deref { pattern = Some p; _ } ->
+    or_args p
 | _                 -> assert false
 
 (* Just remove current column *)
@@ -1860,6 +1901,15 @@ let union_res r1 r2 = match r1, r2 with
 | Used,_    -> r2
 | _, Used   -> r1
 | Upartial u1, Upartial u2 -> Upartial (u1@u2)
+
+(* Intersection of the unused parts of two answers *)
+let inter_res r1 r2 = match r1, r2 with
+| Unused, r | r, Unused -> r
+| Used, _ | _, Used -> Used
+| Upartial u1, Upartial u2 ->
+    match List.filter (fun p -> List.memq p u2) u1 with
+    | [] -> Used
+    | u -> Upartial u
 
 (* propose or pats for expansion *)
 let extract_elements qs =
@@ -1945,13 +1995,18 @@ let rec every_satisfiables pss qs = match qs.active with
            [satisfiable] *)
         if not (all_coherent (hq :: first_column pss)) then
           Unused
-        else begin
-          let q0 = discr_pat q pss in
-          every_satisfiables
-            (build_specialized_submatrix q0 pss
-              ~extend_row:(fun ps r -> { r with active = ps @ r.active }))
-            {qs with active=simple_match_args q0 hq args @ rem}
-        end
+        else
+          (* A sub-pattern is unused if it is unused for every discriminating
+             head. *)
+          let extend_row ps r = { r with active = ps @ r.active } in
+          List.fold_left
+            (fun r q0 ->
+               inter_res r
+                 (every_satisfiables
+                    (build_specialized_submatrix q0 pss ~extend_row)
+                    {qs with active=simple_match_args q0 hq args @ rem}))
+            Unused
+            (split_discr (refine_record_head hq pss) pss)
     end
 
 (*
@@ -1993,9 +2048,11 @@ and every_both pss qs q1 q2 =
 (* le_pat p q  means, forall V,  V matches q implies V matches p *)
 let rec le_pat p q =
   match (p.pat_desc, q.pat_desc) with
-  | (Tpat_var _|Tpat_any),_ -> true
-  | Tpat_alias { pattern = p; _ }, _ -> le_pat p q
-  | _, Tpat_alias { pattern = q; _ } -> le_pat p q
+  | (Tpat_var _|Tpat_any|Tpat_deref { pattern = None; _ }),_ -> true
+  | (Tpat_alias { pattern = p; _ } | Tpat_deref { pattern = Some p; _ }), _ ->
+      le_pat p q
+  | _, (Tpat_alias { pattern = q; _ } | Tpat_deref { pattern = Some q; _ }) ->
+      le_pat p q
   | Tpat_constant(c1), Tpat_constant(c2) -> const_compare c1 c2 = 0
   | Tpat_unboxed_unit, Tpat_unboxed_unit -> true
   | Tpat_unboxed_bool b1, Tpat_unboxed_bool b2 -> Bool.equal b1 b2
@@ -2027,8 +2084,8 @@ let rec le_pat p q =
   | ( Tpat_fun_layout _ | Tpat_constant _ | Tpat_unboxed_unit
     | Tpat_unboxed_bool _ | Tpat_tuple _ | Tpat_unboxed_tuple _
     | Tpat_construct _ | Tpat_variant _ | Tpat_record _
-    | Tpat_record_unboxed_product _ | Tpat_array _ | Tpat_addr _
-    | Tpat_lazy _ | Tpat_or _ ), _ ->
+    | Tpat_record_unboxed_product _ | Tpat_array _ | Tpat_slice _
+    | Tpat_addr _ | Tpat_lazy _ | Tpat_or _ ), _ ->
       not (satisfiable [[p]] [q])
 
 and le_pats ps qs =
@@ -2062,10 +2119,12 @@ let get_mins le ps =
 *)
 
 let rec lub p q = match p.pat_desc,q.pat_desc with
-| Tpat_alias { pattern = p; _ },_      -> lub p q
-| _,Tpat_alias { pattern = q; _ }      -> lub p q
-| (Tpat_any|Tpat_var _),_ -> q
-| _,(Tpat_any|Tpat_var _) -> p
+| (Tpat_alias { pattern = p; _ } | Tpat_deref { pattern = Some p; _ }),_ ->
+    lub p q
+| _,(Tpat_alias { pattern = q; _ } | Tpat_deref { pattern = Some q; _ }) ->
+    lub p q
+| (Tpat_any|Tpat_var _|Tpat_deref { pattern = None; _ }),_ -> q
+| _,(Tpat_any|Tpat_var _|Tpat_deref { pattern = None; _ }) -> p
 | Tpat_or (p1,p2,_),_     -> orlub p1 p2 q
 | _,Tpat_or (q1,q2,_)     -> orlub q1 q2 p (* Thanks god, lub is commutative *)
 | Tpat_constant c1, Tpat_constant c2 when const_compare c1 c2 = 0 -> p
@@ -2111,11 +2170,33 @@ let rec lub p q = match p.pat_desc,q.pat_desc with
         let rs = lubs ps qs in
         make_pat (Tpat_array (am1, arg_sort, rs))
           p.pat_type p.pat_env
+| Tpat_slice s1, Tpat_slice s2
+      when s1.mutability = s2.mutability ->
+    (* The values matched by both patterns, for each constructor of the split
+       of their lengths. This is usually not a single slice pattern, but an
+       or-pattern. *)
+    let lub_at (d, ps, qs) =
+      match lubs ps qs with
+      | exception Empty -> None
+      | rs ->
+          let elements = Patterns.Slice.of_patterns d rs in
+          Some
+            (make_pat (Tpat_slice { s1 with elements }) p.pat_type p.pat_env)
+    in
+    begin match
+      List.filter_map lub_at (slice_common_args s1.elements s2.elements)
+    with
+    | [] -> raise Empty
+    | r :: rs ->
+        List.fold_left
+          (fun acc r -> { p with pat_desc = Tpat_or (acc, r, None) })
+          r rs
+    end
 | ( Tpat_fun_layout _ | Tpat_constant _ | Tpat_unboxed_unit
   | Tpat_unboxed_bool _ | Tpat_tuple _ | Tpat_unboxed_tuple _
   | Tpat_construct _ | Tpat_variant _ | Tpat_record _
-  | Tpat_record_unboxed_product _ | Tpat_array _ | Tpat_addr _
-  | Tpat_lazy _ ), _ ->
+  | Tpat_record_unboxed_product _ | Tpat_array _ | Tpat_slice _
+  | Tpat_addr _ | Tpat_lazy _ ), _ ->
     raise Empty
 
 and orlub p1 p2 q =
@@ -2300,13 +2381,15 @@ let rec collect_paths_from_pat r p = match p.pat_desc with
       (if extendable_path path then add_path path r else r)
       ps
 | Tpat_any|Tpat_var _|Tpat_constant _|Tpat_unboxed_unit|Tpat_unboxed_bool _
-| Tpat_fun_layout _
+| Tpat_fun_layout _ | Tpat_deref { pattern = None; _ }
 | Tpat_variant (_,None,_) -> r
 | Tpat_tuple ps
 | Tpat_unboxed_tuple ps ->
     List.fold_left (fun r (_, p, _) -> collect_paths_from_pat r p) r ps
 | Tpat_array (_, _, ps) ->
     List.fold_left collect_paths_from_pat r ps
+| Tpat_slice { elements; _ } ->
+    List.fold_left collect_paths_from_pat r (slice_element_patterns elements)
 | Tpat_construct (_, {cstr_tag=Extension _}, _, ps, _)->
     List.fold_left collect_paths_from_pat r (List.map snd ps)
 | Tpat_record (lps,_,_) ->
@@ -2317,7 +2400,8 @@ let rec collect_paths_from_pat r p = match p.pat_desc with
     List.fold_left
       (fun r (_, _, p) -> collect_paths_from_pat r p)
       r lps
-| Tpat_variant (_, Some p, _) | Tpat_alias { pattern = p; _ } ->
+| Tpat_variant (_, Some p, _) | Tpat_alias { pattern = p; _ }
+| Tpat_deref { pattern = Some p; _ } ->
     collect_paths_from_pat r p
 | Tpat_or (p1,p2,_) ->
     collect_paths_from_pat (collect_paths_from_pat r p1) p2
@@ -2442,8 +2526,15 @@ let inactive ~partial pat =
         | Tpat_lazy _ | Tpat_addr (Mutable _, _, _)
         | Tpat_array (Mutable _, _, _) ->
           false
+        | Tpat_slice { mutability = Mutable _; elements; _ } ->
+          (* Matching on the length doesn't read mutable memory *)
+          slice_element_patterns elements = []
+        | Tpat_slice { mutability = Immutable; elements; _ } ->
+          List.for_all loop (slice_element_patterns elements)
         | Tpat_any | Tpat_var _ | Tpat_unboxed_unit | Tpat_unboxed_bool _
         | Tpat_variant (_, None, _) | Tpat_fun_layout _
+        (* Binding an address reads nothing *)
+        | Tpat_deref { pattern = None; _ }
         -> true
         | Tpat_constant c -> begin
             match c with
@@ -2465,7 +2556,7 @@ let inactive ~partial pat =
         | Tpat_array (Immutable, _, ps) ->
             List.for_all (fun p -> loop p) ps
         | Tpat_alias { pattern = p; _ } | Tpat_variant (_, Some p, _)
-        | Tpat_addr (Immutable, _, p) ->
+        | Tpat_addr (Immutable, _, p) | Tpat_deref { pattern = Some p; _ } ->
             loop p
         | Tpat_record (ldps,_,_) ->
             List.for_all
@@ -2591,7 +2682,8 @@ type amb_row = { row : pattern list ; varsets : Ident.Set.t list; }
 
 let simplify_head_amb_pat head_bound_variables varsets ~add_column p ps k =
   let rec simpl head_bound_variables varsets p ps k =
-    match (Patterns.General.view p).pat_desc with
+    let general = Patterns.General.view p in
+    match general.pat_desc with
     | `Alias (p,x,_,_,_,_,_) ->
       simpl (Ident.Set.add x head_bound_variables) varsets p ps k
     | `Var (x, _, _, _, _) | `Fun_layout (x, _, _, _, _, _) ->
@@ -2599,6 +2691,17 @@ let simplify_head_amb_pat head_bound_variables varsets ~add_column p ps k =
     | `Or (p1,p2,_) ->
       simpl head_bound_variables varsets p1 ps
         (simpl head_bound_variables varsets p2 ps k)
+    (* Dereference patterns bind the address at the head *)
+    | `Deref (None, id, _, _, _, _, _) ->
+      simpl (Ident.Set.add id head_bound_variables) varsets Patterns.omega ps k
+    | `Deref (Some p, id, _, _, _, _, _) ->
+      simpl (Ident.Set.add id head_bound_variables) varsets p ps k
+    (* CR slice-patterns: the rest [.. as x] of a slice pattern binds a
+       different slice depending on the lengths of the prefix and suffix
+       around it, so it should not be treated as bound to the whole slice. *)
+    | `Slice_rest (_, _, _, Tslice_rest_var { id; _ }, _) ->
+      let p = Patterns.General.(erase (strip_vars general)) in
+      simpl (Ident.Set.add id head_bound_variables) varsets p ps k
     | #Patterns.Simple.view as view ->
       add_column (Patterns.Head.deconstruct { p with pat_desc = view })
         { row = ps; varsets = head_bound_variables :: varsets; } k
@@ -2702,9 +2805,8 @@ let rec matrix_stable_vars m = match m with
             let extend_row columns = function
               | Negative r -> Negative (columns @ r)
               | Positive r -> Positive { r with row = columns @ r.row } in
-            let q0 = discr_pat Patterns.Simple.omega m in
             let { default; constrs } =
-              build_specialized_submatrices ~extend_row q0 m in
+              build_specialized_submatrices ~extend_row m in
             let non_default = List.map snd constrs in
             if full_match false constrs
             then non_default

@@ -133,10 +133,40 @@ let rec pretty_val : type k . _ -> k general_pattern -> _ = fun ppf v ->
   | Tpat_array (am, _arg_sort, vs) ->
       let punct = if Types.is_mutable am then '|' else ':' in
       fprintf ppf "@[[%c %a %c]@]" punct (pretty_vals " ;") vs punct
+  | Tpat_slice { mutability; elements; _ } ->
+      let punct = if Types.is_mutable mutability then '|' else ':' in
+      let is_any p = match p.pat_desc with Tpat_any -> true | _ -> false in
+      let patterns = List.map (fun v -> `Pattern v) in
+      let items =
+        match elements with
+        | Tslice_closed vs -> patterns vs
+        | Tslice_open { prefix; rest_var = None; suffix }
+          when List.for_all is_any suffix ->
+            (* A suffix of wildcards can be printed as part of the prefix *)
+            patterns (prefix @ suffix) @ [`Rest None]
+        | Tslice_open { prefix; rest_var; suffix } ->
+            patterns prefix @ [`Rest rest_var] @ patterns suffix
+      in
+      let pretty_item ppf = function
+        | `Pattern v -> pretty_val ppf v
+        | `Rest None -> fprintf ppf ".."
+        | `Rest (Some (Tslice_rest_var { id; _ })) ->
+            fprintf ppf ".. as %s" (Ident.name id)
+      in
+      begin match items with
+      | [] -> fprintf ppf "@[[&%c %c]@]" punct punct
+      | _ ->
+          fprintf ppf "@[[&%c %a %c]@]" punct
+            (pretty_list pretty_item " ;") items punct
+      end
   | Tpat_addr (Mutable _, _, v) ->
       fprintf ppf "@[<2>addr_@ %a@]" pretty_arg v
   | Tpat_addr (Immutable, _, v) ->
       fprintf ppf "@[<2>addr_imm_@ %a@]" pretty_arg v
+  | Tpat_deref { pattern = None; id = x; _ } ->
+      fprintf ppf "@[<2>deref_@ %s@]" (Ident.name x)
+  | Tpat_deref { pattern = Some v; id = x; _ } ->
+      fprintf ppf "@[(%a@ as deref_ %s)@]" pretty_val v (Ident.name x)
   | Tpat_lazy v ->
       fprintf ppf "@[<2>lazy@ %a@]" pretty_arg v
   | Tpat_alias { pattern = v; id = x; _ } ->
@@ -165,7 +195,8 @@ and pretty_arg ppf v = match v.pat_desc with
 | Tpat_construct (_,_,_,_::_,None)
 | Tpat_variant (_, Some _, _)
 | Tpat_lazy _
-| Tpat_addr _ -> fprintf ppf "(%a)" pretty_val v
+| Tpat_addr _
+| Tpat_deref { pattern = None; _ } -> fprintf ppf "(%a)" pretty_val v
 |  _ -> pretty_val ppf v
 
 and pretty_or : type k . _ -> k general_pattern -> _ = fun ppf v ->

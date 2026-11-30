@@ -1102,6 +1102,7 @@ let merloc startpos ?endpos x =
    string that will not trigger a syntax error; see how [not_expecting]
    is used in the definition of [type_variance]. */
 
+<<<<<<< Merlin:temp-demo-rebase
 %token ADDR [@symbol "addr_"]
 %token ADDR_IMM [@symbol "addr_imm_"]
 %token AMPERAMPER [@symbol "&&"]
@@ -1261,6 +1262,328 @@ let merloc startpos ?endpos x =
 %token WHILE [@symbol "while"]
 %token WITH [@symbol "with"]
 %token <string * Location.t> COMMENT "(* comment *)" [@cost 2][@recovery ("", Location.none)]
+||||||| Compiler:last-imported
+%token ADDR                   "addr_"
+%token ADDR_IMM               "addr_imm_"
+%token AMPERAMPER             "&&"
+%token AMPERSAND              "&"
+%token AND                    "and"
+%token AS                     "as"
+%token ASSERT                 "assert"
+%token BACKQUOTE              "`"
+%token BANG                   "!"
+%token BAR                    "|"
+%token BARBAR                 "||"
+%token BARRBRACKET            "|]"
+%token BEGIN                  "begin"
+%token BORROW                 "borrow_"
+%token <char> CHAR            "'a'" (* just an example *)
+%token <char> HASH_CHAR       "#'a'" (* just an example *)
+%token CLASS                  "class"
+%token COLON                  ":"
+%token COLONCOLON             "::"
+%token COLONEQUAL             ":="
+%token COLONGREATER           ":>"
+%token COLONRBRACKET          ":]"
+%token COMMA                  ","
+%token CONSTRAINT             "constraint"
+%token DO                     "do"
+%token DOLLAR                 "$"
+%token DONE                   "done"
+%token DOT                    "."
+%token DOTDOT                 ".."
+%token DOTHASH                ".#"
+%token DOWNTO                 "downto"
+%token EFFECT                 "effect"
+%token ELSE                   "else"
+%token END                    "end"
+%token EOF                    ""
+%token EQUAL                  "="
+%token EXCEPTION              "exception"
+%token EXCLAVE                "exclave_"
+%token EXTERNAL               "external"
+%token FALSE                  "false"
+%token <string * char option> FLOAT       "42.0" (* just an example *)
+%token <string * char option> HASH_FLOAT "#42.0" (* just an example *)
+%token FOR                    "for"
+%token FUN                    "fun"
+%token FUNCTION               "function"
+%token FUNCTOR                "functor"
+%token GLOBAL                 "global_"
+%token GREATER                ">"
+%token GREATERRBRACE          ">}"
+%token GREATERRBRACKET        ">]"
+%token HASHLPAREN             "#("
+%token HASHLBRACE             "#{"
+%token HASHFALSE              "#false"
+%token HASHTRUE               "#true"
+%token IF                     "if"
+%token IMPLIES                "implies_"
+%token IN                     "in"
+%token INCLUDE                "include"
+%token <string> INFIXOP0      "!="   (* just an example *)
+%token AT                     "@"    (* mode expression *)
+%token ATAT                   "@@"   (* mode expression *)
+%token <string> INFIXOP1      "^"    (* just an example *)
+%token <string> INFIXOP2      "+!"   (* chosen with care; see above *)
+%token <string> INFIXOP3      "land" (* just an example *)
+%token <string> INFIXOP4      "**"   (* just an example *)
+%token <string> DOTOP         ".+"
+%token <string> LETOP         "let*" (* just an example *)
+%token <string> ANDOP         "and*" (* just an example *)
+%token INHERIT                "inherit"
+%token INITIALIZER            "initializer"
+%token <string * char option> INT      "42"  (* just an example *)
+%token <string * char option> HASH_INT "#42l" (* just an example *)
+%token KIND                   "kind_"
+%token KIND_OF                "kind_of_"
+%token <string> LABEL         "~label:" (* just an example *)
+%token LAW                    "law_"
+%token LAZY                   "lazy"
+%token LBRACE                 "{"
+%token LBRACELESS             "{<"
+%token LBRACKET               "["
+%token LBRACKETBAR            "[|"
+%token LBRACKETCOLON          "[:"
+%token LBRACKETLESS           "[<"
+%token LBRACKETGREATER        "[>"
+%token LBRACKETPERCENT        "[%"
+%token LBRACKETPERCENTPERCENT "[%%"
+%token LESS                   "<"
+%token LESSLBRACKET           "<["
+%token LESSMINUS              "<-"
+%token LET                    "let"
+%token <string> LIDENT        "lident" (* just an example *)
+%token LOCAL                  "local_"
+%token LPAREN                 "("
+%token LBRACKETAT             "[@"
+%token LBRACKETATAT           "[@@"
+%token LBRACKETATATAT         "[@@@"
+%token MATCH                  "match"
+%token METHOD                 "method"
+%token MINUS                  "-"
+%token MINUSDOT               "-."
+%token MINUSGREATER           "->"
+%token MOD                    "mod"
+%token MODULE                 "module"
+%token MUTABLE                "mutable"
+%token NEW                    "new"
+%token NONREC                 "nonrec"
+%token OBJECT                 "object"
+%token OF                     "of"
+%token OPEN                   "open"
+%token <string> OPTLABEL      "?label:" (* just an example *)
+%token OR                     "or"
+%token OVERWRITE              "overwrite_"
+/* %token PARSER              "parser" */
+%token POLY                   "poly_"
+%token PERCENT                "%"
+%token PLUS                   "+"
+%token PLUSDOT                "+."
+%token PLUSEQ                 "+="
+%token <string> PREFIXOP      "!+" (* chosen with care; see above *)
+%token PRIVATE                "private"
+%token QUESTION               "?"
+%token QUOTE                  "'"
+%token RBRACE                 "}"
+%token RBRACKET               "]"
+%token RBRACKETGREATER        "]>"
+%token REC                    "rec"
+%token REPR                   "repr_"
+%token RPAREN                 ")"
+%token SEMI                   ";"
+%token SEMISEMI               ";;"
+%token HASH                   "#"
+%token HASH_SUFFIX            "# "
+%token <string> HASHOP        "##" (* just an example *)
+%token SIG                    "sig"
+%token LAYOUT                 "layout_"
+%token STACK                  "stack_"
+%token STAR                   "*"
+%token <string * Location.t * string option>
+       STRING                 "\"hello\"" (* just an example *)
+%token <string * Location.t * string * Location.t * string option>
+       QUOTED_STRING_EXPR     "{%hello|world|}"  (* just an example *)
+%token <string * Location.t * string * Location.t * string option>
+       QUOTED_STRING_ITEM     "{%%hello|world|}" (* just an example *)
+%token STRUCT                 "struct"
+%token THEN                   "then"
+%token TILDE                  "~"
+%token TO                     "to"
+%token TRUE                   "true"
+%token TRY                    "try"
+%token TYPE                   "type"
+%token <string> UIDENT        "UIdent" (* just an example *)
+%token UNDERSCORE             "_"
+%token VAL                    "val"
+%token VIRTUAL                "virtual"
+%token WHEN                   "when"
+%token WHILE                  "while"
+%token WITH                   "with"
+%token <string * Location.t> COMMENT    "(* comment *)"
+=======
+%token ADDR                   "addr_"
+%token ADDR_IMM               "addr_imm_"
+%token AMPERAMPER             "&&"
+%token AMPERSAND              "&"
+%token AND                    "and"
+%token AS                     "as"
+%token ASSERT                 "assert"
+%token BACKQUOTE              "`"
+%token BANG                   "!"
+%token BAR                    "|"
+%token BARBAR                 "||"
+%token BARRBRACKET            "|]"
+%token BEGIN                  "begin"
+%token BORROW                 "borrow_"
+%token <char> CHAR            "'a'" (* just an example *)
+%token <char> HASH_CHAR       "#'a'" (* just an example *)
+%token CLASS                  "class"
+%token COLON                  ":"
+%token COLONCOLON             "::"
+%token COLONEQUAL             ":="
+%token COLONGREATER           ":>"
+%token COLONRBRACKET          ":]"
+%token COMMA                  ","
+%token CONSTRAINT             "constraint"
+%token DEREF                  "deref_"
+%token DO                     "do"
+%token DOLLAR                 "$"
+%token DONE                   "done"
+%token DOT                    "."
+%token DOTDOT                 ".."
+%token DOTHASH                ".#"
+%token DOWNTO                 "downto"
+%token EFFECT                 "effect"
+%token ELSE                   "else"
+%token END                    "end"
+%token EOF                    ""
+%token EQUAL                  "="
+%token EXCEPTION              "exception"
+%token EXCLAVE                "exclave_"
+%token EXTERNAL               "external"
+%token FALSE                  "false"
+%token <string * char option> FLOAT       "42.0" (* just an example *)
+%token <string * char option> HASH_FLOAT "#42.0" (* just an example *)
+%token FOR                    "for"
+%token FUN                    "fun"
+%token FUNCTION               "function"
+%token FUNCTOR                "functor"
+%token GLOBAL                 "global_"
+%token GREATER                ">"
+%token GREATERRBRACE          ">}"
+%token GREATERRBRACKET        ">]"
+%token HASHLPAREN             "#("
+%token HASHLBRACE             "#{"
+%token HASHFALSE              "#false"
+%token HASHTRUE               "#true"
+%token IF                     "if"
+%token IMPLIES                "implies_"
+%token IN                     "in"
+%token INCLUDE                "include"
+%token <string> INFIXOP0      "!="   (* just an example *)
+%token AT                     "@"    (* mode expression *)
+%token ATAT                   "@@"   (* mode expression *)
+%token <string> INFIXOP1      "^"    (* just an example *)
+%token <string> INFIXOP2      "+!"   (* chosen with care; see above *)
+%token <string> INFIXOP3      "land" (* just an example *)
+%token <string> INFIXOP4      "**"   (* just an example *)
+%token <string> DOTOP         ".+"
+%token <string> LETOP         "let*" (* just an example *)
+%token <string> ANDOP         "and*" (* just an example *)
+%token INHERIT                "inherit"
+%token INITIALIZER            "initializer"
+%token <string * char option> INT      "42"  (* just an example *)
+%token <string * char option> HASH_INT "#42l" (* just an example *)
+%token KIND                   "kind_"
+%token KIND_OF                "kind_of_"
+%token <string> LABEL         "~label:" (* just an example *)
+%token LAW                    "law_"
+%token LAZY                   "lazy"
+%token LBRACE                 "{"
+%token LBRACELESS             "{<"
+%token LBRACKET               "["
+%token LBRACKETBAR            "[|"
+%token LBRACKETCOLON          "[:"
+%token LBRACKETAMPERBAR       "[&|"
+%token LBRACKETAMPERCOLON     "[&:"
+%token LBRACKETLESS           "[<"
+%token LBRACKETGREATER        "[>"
+%token LBRACKETPERCENT        "[%"
+%token LBRACKETPERCENTPERCENT "[%%"
+%token LESS                   "<"
+%token LESSLBRACKET           "<["
+%token LESSMINUS              "<-"
+%token LET                    "let"
+%token <string> LIDENT        "lident" (* just an example *)
+%token LOCAL                  "local_"
+%token LPAREN                 "("
+%token LBRACKETAT             "[@"
+%token LBRACKETATAT           "[@@"
+%token LBRACKETATATAT         "[@@@"
+%token MATCH                  "match"
+%token METHOD                 "method"
+%token MINUS                  "-"
+%token MINUSDOT               "-."
+%token MINUSGREATER           "->"
+%token MOD                    "mod"
+%token MODULE                 "module"
+%token MUTABLE                "mutable"
+%token NEW                    "new"
+%token NONREC                 "nonrec"
+%token OBJECT                 "object"
+%token OF                     "of"
+%token OPEN                   "open"
+%token <string> OPTLABEL      "?label:" (* just an example *)
+%token OR                     "or"
+%token OVERWRITE              "overwrite_"
+/* %token PARSER              "parser" */
+%token POLY                   "poly_"
+%token PERCENT                "%"
+%token PLUS                   "+"
+%token PLUSDOT                "+."
+%token PLUSEQ                 "+="
+%token <string> PREFIXOP      "!+" (* chosen with care; see above *)
+%token PRIVATE                "private"
+%token QUESTION               "?"
+%token QUOTE                  "'"
+%token RBRACE                 "}"
+%token RBRACKET               "]"
+%token RBRACKETGREATER        "]>"
+%token REC                    "rec"
+%token REPR                   "repr_"
+%token RPAREN                 ")"
+%token SEMI                   ";"
+%token SEMISEMI               ";;"
+%token HASH                   "#"
+%token HASH_SUFFIX            "# "
+%token <string> HASHOP        "##" (* just an example *)
+%token SIG                    "sig"
+%token LAYOUT                 "layout_"
+%token STACK                  "stack_"
+%token STAR                   "*"
+%token <string * Location.t * string option>
+       STRING                 "\"hello\"" (* just an example *)
+%token <string * Location.t * string * Location.t * string option>
+       QUOTED_STRING_EXPR     "{%hello|world|}"  (* just an example *)
+%token <string * Location.t * string * Location.t * string option>
+       QUOTED_STRING_ITEM     "{%%hello|world|}" (* just an example *)
+%token STRUCT                 "struct"
+%token THEN                   "then"
+%token TILDE                  "~"
+%token TO                     "to"
+%token TRUE                   "true"
+%token TRY                    "try"
+%token TYPE                   "type"
+%token <string> UIDENT        "UIdent" (* just an example *)
+%token UNDERSCORE             "_"
+%token VAL                    "val"
+%token VIRTUAL                "virtual"
+%token WHEN                   "when"
+%token WHILE                  "while"
+%token WITH                   "with"
+%token <string * Location.t> COMMENT    "(* comment *)"
+>>>>>>> Compiler:HEAD
 %token <Docstrings.docstring> DOCSTRING "(** documentation *)"
 
 %token EOL                    "\\n"      (* not great, but EOL is unused *)
@@ -3932,6 +4255,10 @@ pattern_no_exn:
   | mkpat(
       self AS mkrhs(val_ident)
         { Ppat_alias($1, $3) }
+    | self AS DEREF mkrhs(val_ident)
+        { Ppat_alias_deref($1, $4) }
+    | self AS DEREF error
+        { expecting $loc($4) "identifier" }
     | self AS error
         { expecting $loc($3) "identifier"; assert false }
     | labeled_tuple_pattern(self)
@@ -4030,6 +4357,8 @@ pattern_gen:
     ) { $1 }
   | addr_pattern_keyword ext_attributes simple_pattern
       { mkpat_attrs ~loc:$sloc (Ppat_addr ($1, $3)) $2}
+  | DEREF ext_attributes simple_pattern
+      { mkpat_attrs ~loc:$sloc (Ppat_deref $3) $2}
   | LAZY ext_attributes simple_pattern
       { mkpat_attrs ~loc:$sloc (Ppat_lazy $3) $2}
 ;
@@ -4130,6 +4459,10 @@ simple_delimited_pattern:
             Immutable
             $1
         }
+    | LBRACKETAMPERBAR slice_items BARRBRACKET
+        { Ppat_slice (Mutable, $2) }
+    | LBRACKETAMPERCOLON slice_items COLONRBRACKET
+        { Ppat_slice (Immutable, $2) }
     | HASHLPAREN reversed_labeled_tuple_pattern(pattern) RPAREN
         { let (closed, fields) = $2 in
           Ppat_unboxed_tuple (List.rev fields, closed) }
@@ -4139,6 +4472,50 @@ simple_delimited_pattern:
   ps = separated_or_terminated_nonempty_list(SEMI, pattern)
     { ps }
 ;
+(* The elements of a slice pattern. *)
+slice_items:
+  | /* empty */
+      { Pslice_closed [] }
+  | pattern
+      { Pslice_closed [$1] }
+  | pattern SEMI slice_items
+      { match $3 with
+        | Pslice_closed ps -> Pslice_closed ($1 :: ps)
+        | Pslice_open o -> Pslice_open { o with prefix = $1 :: o.prefix } }
+  | slice_rest
+      { Pslice_open { prefix = []; rest = $1; suffix = [] } }
+  | slice_rest SEMI slice_suffix
+      { Pslice_open { prefix = []; rest = $1; suffix = $3 } }
+;
+slice_rest:
+  | DOTDOT
+      { None }
+  | DOTDOT AS mkrhs(val_ident)
+      { Some $3 }
+  | DOTDOT AS error
+      { expecting $loc($3) "identifier" }
+;
+slice_suffix:
+  | /* empty */
+      { [] }
+  | pattern
+      { [$1] }
+  | pattern SEMI slice_suffix
+      { $1 :: $3 }
+/* BEGIN AVOID */
+  | second_slice_rest
+      { $1 }
+  | second_slice_rest SEMI slice_suffix
+      { $1 }
+/* END AVOID */
+;
+/* BEGIN AVOID */
+(* separate production to improve errors *)
+second_slice_rest:
+  | slice_rest
+      { raise Syntaxerr.(Error (Multiple_slice_rests (make_loc $sloc))) }
+;
+/* END AVOID */
 (* A label-pattern list is a nonempty list of label-pattern pairs, optionally
    followed with an UNDERSCORE, separated-or-terminated with semicolons. *)
 %inline record_pat_content:
@@ -5777,6 +6154,7 @@ single_attr_id:
   | BORROW { "borrow_" }
   | CLASS { "class" }
   | CONSTRAINT { "constraint" }
+  | DEREF { "deref_" }
   | DO { "do" }
   | DONE { "done" }
   | DOWNTO { "downto" }

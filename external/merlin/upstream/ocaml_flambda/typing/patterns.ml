@@ -46,6 +46,73 @@ module Non_empty_row = struct
   let map_first f (p, patl) = (f p, patl)
 end
 
+module Slice = struct
+  type shape =
+    | Closed of int
+    | Open of { prefix : int; suffix : int }
+
+  let shape = function
+    | Tslice_closed ps -> Closed (List.length ps)
+    | Tslice_open { prefix; suffix; _ } ->
+        Open { prefix = List.length prefix; suffix = List.length suffix }
+
+  let arity = function
+    | Closed n -> n
+    | Open { prefix; suffix } -> prefix + suffix
+
+  let of_patterns shape ps =
+    match shape with
+    | Closed _ -> Tslice_closed ps
+    | Open { prefix; _ } ->
+        Tslice_open
+          { prefix = List.filteri (fun i _ -> i < prefix) ps;
+            rest_var = None;
+            suffix = List.filteri (fun i _ -> i >= prefix) ps }
+
+  let split shapes =
+    let max_closed, max_prefix, max_suffix =
+      List.fold_left
+        (fun (c, p, s) shape ->
+           match shape with
+           | Closed n -> max c n, p, s
+           | Open { prefix; suffix } -> c, max p prefix, max s suffix)
+        (0, 0, 0) shapes
+    in
+    let max_prefix =
+      if max_closed + 1 >= max_prefix + max_suffix
+      then max_closed + 1 - max_suffix
+      else max_prefix
+    in
+    List.init (max_prefix + max_suffix) (fun n -> Closed n)
+    @ [Open { prefix = max_prefix; suffix = max_suffix }]
+
+  let covers d h =
+    match d, h with
+    | Closed n, Closed m -> n = m
+    | Open _, Closed _ -> false
+    | Closed n, Open { prefix; suffix } -> n >= prefix + suffix
+    | Open { prefix = p; suffix = s }, Open { prefix; suffix } ->
+        prefix <= p && suffix <= s
+
+  let missing shapes =
+    let first_missing_below l =
+      List.init l Fun.id
+      |> List.find_opt (fun n -> not (List.mem (Closed n) shapes))
+      |> Option.map (fun n -> Closed n)
+    in
+    match
+      List.find_opt (function Open _ -> true | Closed _ -> false) shapes
+    with
+    | Some open_shape -> first_missing_below (arity open_shape)
+    | None ->
+        let l =
+          1 + List.fold_left (fun m shape -> max m (arity shape)) 0 shapes
+        in
+        match first_missing_below l with
+        | Some _ as missing -> missing
+        | None -> Some (Open { prefix = l; suffix = 0 })
+end
+
 (* "views" on patterns are polymorphic variants
    that allow to restrict the set of pattern constructors
    statically allowed at a particular place *)
@@ -70,6 +137,7 @@ module Simple = struct
         * record_unboxed_product_representation * closed_flag
     | `Array of mutability * Jkind.sort * pattern list
     | `Addr of mutability * Jkind.sort * pattern
+    | `Slice of mutability * Jkind.sort * slice_pattern
     | `Lazy of pattern
   ]
 
@@ -102,6 +170,16 @@ module General = struct
         * Jkind.Sort.t
         * Mode.With_regionality.l
         * Types.type_expr
+    | `Deref of
+        pattern option
+        * Ident.t
+        * string loc
+        * Uid.t
+        * Jkind.Sort.t
+        * Mode.With_regionality.l
+        * Types.type_expr
+    | `Slice_rest of
+        mutability * Jkind.sort * pattern list * slice_rest_var * pattern list
   ]
   type pattern = view pattern_data
 
@@ -136,6 +214,16 @@ module General = struct
     | Tpat_array (am, arg_sort, ps) -> `Array (am, arg_sort, ps)
     | Tpat_or (p, q, row_desc) -> `Or (p, q, row_desc)
     | Tpat_addr (mut, arg_sort, p) -> `Addr (mut, arg_sort, p)
+    | Tpat_slice
+        { mutability; sort;
+          elements = Tslice_open { prefix; rest_var = Some rest_var; suffix } }
+      ->
+       `Slice_rest (mutability, sort, prefix, rest_var, suffix)
+    | Tpat_slice { mutability; sort; elements } ->
+       `Slice (mutability, sort, elements)
+    | Tpat_deref { pattern = p; id; name = str; uid; sort; mode;
+                   type_expr = ty } ->
+       `Deref (p, id, str, uid, sort, mode, ty)
     | Tpat_lazy p -> `Lazy p
 
   let view p : pattern =
@@ -166,6 +254,16 @@ module General = struct
     | `Array (am, arg_sort, ps) -> Tpat_array (am, arg_sort, ps)
     | `Or (p, q, row_desc) -> Tpat_or (p, q, row_desc)
     | `Addr (mut, arg_sort, p) -> Tpat_addr (mut, arg_sort, p)
+    | `Slice (mutability, sort, elements) ->
+       Tpat_slice { mutability; sort; elements }
+    | `Slice_rest (mutability, sort, prefix, rest_var, suffix) ->
+       Tpat_slice
+         { mutability; sort;
+           elements =
+             Tslice_open { prefix; rest_var = Some rest_var; suffix } }
+    | `Deref (p, id, str, uid, sort, mode, ty) ->
+       Tpat_deref { pattern = p; id; name = str; uid; sort; mode;
+                    type_expr = ty }
     | `Lazy p -> Tpat_lazy p
 
   let erase p : Typedtree.pattern =
@@ -173,8 +271,13 @@ module General = struct
 
   let rec strip_vars (p : pattern) : Half_simple.pattern =
     match p.pat_desc with
-    | `Alias (p, _, _, _, _, _, _) -> strip_vars (view p)
-    | `Var _ | `Fun_layout _ -> { p with pat_desc = `Any }
+    | `Alias (p, _, _, _, _, _, _) | `Deref (Some p, _, _, _, _, _, _) ->
+        strip_vars (view p)
+    | `Var _ | `Fun_layout _ | `Deref (None, _, _, _, _, _, _) ->
+        { p with pat_desc = `Any }
+    | `Slice_rest (mutability, sort, prefix, _, suffix) ->
+        let elements = Tslice_open { prefix; rest_var = None; suffix } in
+        { p with pat_desc = `Slice (mutability, sort, elements) }
     | #Half_simple.view as view -> { p with pat_desc = view }
 end
 
@@ -201,6 +304,8 @@ module Head : sig
           type_row : unit -> row_desc; }
     | Array of mutability * Jkind.sort * int
     | Addr of mutability * Jkind.sort
+    | Slice of { mutability : mutability; sort : Jkind.sort;
+                 shape : Slice.shape }
     | Lazy
 
   type t = desc pattern_data
@@ -237,6 +342,8 @@ end = struct
              hence the (unit -> ...) delay *)
     | Array of mutability * Jkind.sort * int
     | Addr of mutability * Jkind.sort
+    | Slice of { mutability : mutability; sort : Jkind.sort;
+                 shape : Slice.shape }
     | Lazy
 
   type t = desc pattern_data
@@ -281,6 +388,9 @@ end = struct
           Record_unboxed_product (lbls, repr), pats
       | `Addr (mut, arg_sort, p) ->
           Addr (mut, arg_sort), [p]
+      | `Slice (mutability, sort, elements) ->
+          Slice { mutability; sort; shape = Slice.shape elements },
+          slice_element_patterns elements
       | `Lazy p ->
           Lazy, [p]
     in
@@ -301,6 +411,7 @@ end = struct
       | Record_unboxed_product (l, _) -> List.length l
       | Variant { has_arg; _ } -> if has_arg then 1 else 0
       | Addr _ -> 1
+      | Slice { shape; _ } -> Slice.arity shape
       | Lazy -> 1
 
   let to_omega_pattern t =
@@ -309,6 +420,9 @@ end = struct
       match t.pat_desc with
       | Any -> Tpat_any
       | Addr (mut, arg_sort) -> Tpat_addr (mut, arg_sort, omega)
+      | Slice { mutability; sort; shape } ->
+          let elements = Slice.of_patterns shape (omegas (Slice.arity shape)) in
+          Tpat_slice { mutability; sort; elements }
       | Lazy -> Tpat_lazy omega
       | Constant c -> Tpat_constant c
       | Unboxed_unit -> Tpat_unboxed_unit
