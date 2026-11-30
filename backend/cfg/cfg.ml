@@ -286,18 +286,28 @@ let iter_blocks t ~f = Label.Tbl.iter f t.blocks
 
 let iter_blocks_dfs_from_entry cfg ~pre ~post =
   let marked = Label.Tbl.create (Label.Tbl.length cfg.blocks) in
-  let rec iter (label : Label.t) : unit =
+  (* Keep suspended visits on the heap so graph depth does not consume the call
+     stack. Each frame retains its remaining successors in label order. *)
+  let stack = Stack.create () in
+  let visit (label : Label.t) : unit =
     if not (Label.Tbl.mem marked label)
     then (
       Label.Tbl.add marked label ();
       let block = get_block_exn cfg label in
       pre label block;
-      Label.Set.iter
-        (fun succ_label -> iter succ_label)
-        (successor_labels ~normal:true ~exn:true block);
-      post label block)
+      let successors =
+        successor_labels ~normal:true ~exn:true block |> Label.Set.elements
+      in
+      Stack.push (label, block, successors) stack)
   in
-  iter cfg.entry_label;
+  visit cfg.entry_label;
+  while not (Stack.is_empty stack) do
+    match Stack.pop stack with
+    | label, block, [] -> post label block
+    | label, block, successor :: successors ->
+      Stack.push (label, block, successors) stack;
+      visit successor
+  done;
   marked
 
 let iter_blocks_dfs : t -> f:(Label.t -> basic_block -> unit) -> unit =

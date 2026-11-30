@@ -86,6 +86,36 @@ let test_diamond () =
   check_order Cfg.iter_blocks_dfs_postorder [join; left; right; entry_label];
   validate cfg_with_infos
 
+let test_deep_dfs () =
+  (* Exercise the iterators directly: other analyses need not be stack-safe. *)
+  let num_blocks = 100_000 in
+  let label i = if i = 0 then entry_label else new_label i in
+  let blocks =
+    List.init num_blocks (fun i ->
+        let desc =
+          if i + 1 = num_blocks
+          then Tailcall_self { destination = entry_label }
+          else Always (label (i + 1))
+        in
+        block (label i) (terminator desc))
+  in
+  let cfg = make_cfg blocks |> Cfg_with_infos.cfg in
+  (* Bound growable stacks too, rather than relying on the runtime's default. *)
+  let gc_control = Gc.get () in
+  Gc.set { gc_control with stack_limit = 16_384 };
+  Fun.protect
+    ~finally:(fun () -> Gc.set gc_control)
+    (fun () ->
+      let next = ref 0 in
+      Cfg.iter_blocks_dfs cfg ~f:(fun actual _block ->
+          assert (Label.equal actual (label !next));
+          incr next);
+      assert (!next = num_blocks);
+      Cfg.iter_blocks_dfs_postorder cfg ~f:(fun actual _block ->
+          decr next;
+          assert (Label.equal actual (label !next)));
+      assert (!next = 0))
+
 let test_nested_loops () =
   let outer_header = new_label 4 in
   let inner_header = new_label 5 in
@@ -288,6 +318,7 @@ let test_tailcall_to_entry () =
 
 let () =
   test_diamond ();
+  test_deep_dfs ();
   test_nested_loops ();
   test_irreducible ();
   test_reachable ();
