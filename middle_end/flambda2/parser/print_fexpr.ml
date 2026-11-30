@@ -85,16 +85,24 @@ let symbol_part ppf s =
 let directive directive pp ppf v =
   Format.fprintf ppf "%t%a%t" directive pp v Flambda_colours.pop
 
-let symbol0 ppf { txt = cunit, s; loc = _ } =
+let qualname ppf = function
+  | Unqualified s -> symbol_part ppf s
+  | Qualified (cunit, s) -> (
+    match cunit, s with
+    | None, None -> Format.pp_print_char ppf '.'
+    | _, _ ->
+      cunit
+      |> Option.iter (fun { ident; linkage_name } ->
+          symbol_part ppf ident;
+          linkage_name
+          |> Option.iter (fun linkage_name ->
+              Format.fprintf ppf "/%a" symbol_part linkage_name));
+      Format.pp_print_char ppf '.';
+      pp_option ~space:Neither symbol_part ppf s)
+
+let symbol0 ppf { txt; loc = _ } =
   Format.pp_print_char ppf '$';
-  cunit
-  |> Option.iter (fun { ident; linkage_name } ->
-      symbol_part ppf ident;
-      linkage_name
-      |> Option.iter (fun linkage_name ->
-          Format.fprintf ppf "/%a" symbol_part linkage_name);
-      Format.pp_print_char ppf '.');
-  symbol_part ppf s
+  qualname ppf txt
 
 let symbol = directive Flambda_colours.symbol symbol0
 
