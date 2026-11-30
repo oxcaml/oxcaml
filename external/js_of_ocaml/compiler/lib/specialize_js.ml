@@ -65,16 +65,9 @@ let specialize_instr opt_count ~target info i =
       | Some s when Primitive.need_named_value s ->
           incr opt_count;
           Let (x, Prim (Extern (prim, None), [ Pc (String s); z ]))
-      | Some _ -> (
-          match target with
-          | `JavaScript ->
-              incr opt_count;
-              Let (x, Constant (Int Targetint.zero))
-          | `Wasm ->
-              (* [Primitive.need_named_value] only knows the named values that the
-                 JavaScript runtime files look up. The Wasm runtime looks up
-                 others, such as "Effect.Unhandled". *)
-              i)
+      | Some _ ->
+          incr opt_count;
+          Let (x, Constant (Int Targetint.zero))
       | None -> i)
   | Let (x, Prim (Extern ("caml_js_call", _), [ f; o; a ])), _ -> (
       match the_block_contents_of info a with

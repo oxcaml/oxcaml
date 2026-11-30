@@ -345,14 +345,11 @@ let find_value_approximation_through_symbol acc env simple =
     Acc.find_symbol_approximation acc sym
   | approx -> approx
 
-(* See [Call_site_inlining_decision] for why slots restrict inlining when
-   compiling to JSIR. In classic mode, inlining leaves the slot projections of
-   the inlined body in place, with the callee standing for [my_closure]. So
-   functions whose bodies project slots are never inlined, in addition to those
-   whose bodies define closures. *)
 let jsir_forbids_inlining ~free_names_of_body =
   Clflags.target_is_jsir ()
-  && Name_occurrences.contains_function_or_value_slots free_names_of_body
+  && (Name_occurrences.contains_slots_in_normal_declarations free_names_of_body
+     || Name_occurrences.contains_slots_in_normal_projections free_names_of_body
+     )
 
 module Inlining = struct
   include Closure_conversion_aux.Inlining

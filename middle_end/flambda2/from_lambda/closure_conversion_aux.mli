@@ -104,10 +104,6 @@ end
 module Inlining : sig
   type inlinable_result =
     | Not_inlinable of Inlined_attribute.Use_info.t
-        (** The call must not be inlined. The [Use_info.t] says why: it is
-            recorded on the [[@inlined]] or [[@unrolled]] attribute of the call,
-            if there is one, so that the user can be warned that the attribute
-            was not honoured. *)
     | Inlinable of Code.t
 
   val threshold : unit -> int

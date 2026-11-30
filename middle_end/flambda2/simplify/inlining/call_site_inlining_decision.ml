@@ -458,32 +458,16 @@ let make_decision0 dacc ~simplify_expr ~rebuild_expr ~function_type ~apply
             else do_not_inline Unrolling_depth_exceeded
           | `Always -> inline_if_code_present Attribute_always)))
 
-(* When compiling to JSIR, each function slot and value slot is translated to a
-   single JavaScript variable, which is bound where the corresponding set of
-   closures is defined and read wherever the slot is projected (see
-   [To_jsir_set_of_closures] and [To_jsir_primitive]). This restricts inlining
-   in two ways.
+(* When translating to JSIR, we currently require that: 1) each [Code_id.t] is
+   only used by a single [Set_of_closures.t], and 2) functions only project from
+   its own closure.
 
-   First, a body that defines a set of closures cannot be copied into another
-   function, since the copy would bind the same JavaScript variables a second
-   time.
-
-   Second, the variable of a slot is only in scope where its set of closures is
-   defined, which includes the bodies of the functions of the set. Inlining
-   moves the slot projections of the body to the call site, which can be
-   anywhere: in an unrelated function, in another compilation unit, and so on.
-   So we only inline when simplifying the inlined body is certain to remove
-   every slot projection: for each slot that the body projects, the type of the
-   callee must say that the slot is equal to a constant or to a name that can be
-   used at the call site, that is, one at normal name mode.
-
-   The slots are looked up in the type of the callee because the body projects
-   them either from [my_closure] or, when the function's closure is statically
-   allocated, from its closure symbol. *)
+   Thus, we ensure that: 1) code bodies that defines its own set of closures
+   must not be inlined, and 2) all the fields of the type of a closure must be
+   aliased to names that are in name mode normal for it to be inlined. *)
 let jsir_allows_inlining dacc ~apply code =
   let free_names = Code.free_names_of_params_and_body code in
-  if
-    Name_occurrences.contains_function_or_value_slots_in_declarations free_names
+  if Name_occurrences.contains_slots_in_normal_declarations free_names
   then false
   else
     let function_slots =
@@ -502,7 +486,6 @@ let jsir_allows_inlining dacc ~apply code =
       | Some callee ->
         let typing_env = DA.typing_env dacc in
         let callee_ty = T.alias_type_of Flambda_kind.value callee in
-        let min_name_mode = Name_mode.normal in
         let is_known (result : Simple.t T.meet_shortcut) =
           match result with
           | Known_result _ -> true
@@ -511,14 +494,16 @@ let jsir_allows_inlining dacc ~apply code =
         Function_slot.Set.for_all
           (fun function_slot ->
             is_known
-              (T.meet_project_function_slot_simple typing_env ~min_name_mode
-                 callee_ty function_slot))
+              (T.meet_project_function_slot_simple
+                 ~min_name_mode:Name_mode.normal typing_env callee_ty
+                 function_slot))
           function_slots
         && Value_slot.Set.for_all
              (fun value_slot ->
                is_known
-                 (T.meet_project_value_slot_simple typing_env ~min_name_mode
-                    callee_ty value_slot))
+                 (T.meet_project_value_slot_simple
+                    ~min_name_mode:Name_mode.normal typing_env callee_ty
+                    value_slot))
              value_slots
 
 let make_decision dacc ~simplify_expr ~rebuild_expr ~function_type ~apply
