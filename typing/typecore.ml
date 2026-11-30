@@ -9727,6 +9727,7 @@ and type_expect_
       | _ -> Error.log_and_raise loc env Unexpected_hole;
       end
   | Pexp_break ->
+      Language_extension.assert_enabled ~loc Loop_control ();
       let (id, loop_type, loop_loc) = Env.find_loop_label_exn loc env in
       unify_exp_types loop_loc env (instance Predef.type_unit) loop_type;
       rue {
