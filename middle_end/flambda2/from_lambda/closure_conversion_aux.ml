@@ -162,6 +162,11 @@ module Env = struct
       globals : Symbol.t Numeric_types.Int.Map.t;
       simples_to_substitute :
         (Simple.t * Flambda_kind.With_subkind.t) Ident.Map.t;
+      non_var_simples_to_substitute :
+        (Simple.t * Flambda_kind.With_subkind.t) Ident.Map.t;
+          (* The bindings of [simples_to_substitute] whose [Simple] is not a
+             variable, kept separately so that [clear_local_bindings] does not
+             have to traverse [simples_to_substitute]. *)
       current_unit : Compilation_unit.t;
       current_depth : Variable.t option;
       value_approximations : value_approximation Variable.Map.t;
@@ -182,6 +187,7 @@ module Env = struct
     { variables = Ident.Map.empty;
       globals = Numeric_types.Int.Map.empty;
       simples_to_substitute = Ident.Map.empty;
+      non_var_simples_to_substitute = Ident.Map.empty;
       current_unit;
       current_depth = None;
       value_approximations = Variable.Map.empty;
@@ -198,7 +204,8 @@ module Env = struct
   let clear_local_bindings
       { variables = _;
         globals;
-        simples_to_substitute;
+        simples_to_substitute = _;
+        non_var_simples_to_substitute;
         current_unit;
         current_depth;
         value_approximations;
@@ -207,14 +214,10 @@ module Env = struct
         inlining_history_tracker;
         at_toplevel
       } =
-    let simples_to_substitute =
-      Ident.Map.filter
-        (fun _ (simple, _kind) -> not (Simple.is_var simple))
-        simples_to_substitute
-    in
     { variables = Ident.Map.empty;
       globals;
-      simples_to_substitute;
+      simples_to_substitute = non_var_simples_to_substitute;
+      non_var_simples_to_substitute;
       current_unit;
       current_depth;
       value_approximations;
@@ -292,15 +295,27 @@ module Env = struct
     then
       Misc.fatal_errorf "Cannot redefine [Simple] associated with %a"
         Ident.print id;
-    { t with
-      simples_to_substitute =
-        Ident.Map.add id (simple, kind) t.simples_to_substitute
-    }
+    let simples_to_substitute =
+      Ident.Map.add id (simple, kind) t.simples_to_substitute
+    in
+    if Simple.is_var simple
+    then { t with simples_to_substitute }
+    else
+      { t with
+        simples_to_substitute;
+        non_var_simples_to_substitute =
+          Ident.Map.add id (simple, kind) t.non_var_simples_to_substitute
+      }
 
   let add_simple_to_substitute_map t map =
+    let non_var_map =
+      Ident.Map.filter (fun _ (simple, _kind) -> not (Simple.is_var simple)) map
+    in
     { t with
       simples_to_substitute =
-        Ident.Map.disjoint_union map t.simples_to_substitute
+        Ident.Map.disjoint_union map t.simples_to_substitute;
+      non_var_simples_to_substitute =
+        Ident.Map.disjoint_union non_var_map t.non_var_simples_to_substitute
     }
 
   let find_simple_to_substitute_exn t id =
