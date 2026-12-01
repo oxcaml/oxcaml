@@ -653,20 +653,20 @@ let sort_var s var =
 
 let rec sort s srt =
   let open Jkind_types.Sort in
-  match srt with
+  match get_desc srt with
   | Base _ | Univar _ -> srt
   | Product sorts ->
     let sorts' = Misc.Stdlib.List.map_sharing (sort s) sorts in
     if sorts == sorts' then srt
-    else Product sorts'
+    else of_desc (Product sorts')
   | Var var ->
     let var' = sort_var s var in
     if var == var' then srt
-    else Var var'
+    else of_var var'
   | Addressable srt' ->
     let srt'' = sort s srt' in
     if srt' == srt'' then srt
-    else Addressable srt''
+    else of_desc (Addressable srt'')
 
 let rec layout s l =
   let open Jkind_types.Layout in
