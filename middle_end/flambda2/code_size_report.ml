@@ -33,8 +33,20 @@ let csv_field s =
 
 let dump ~prefixname all_code =
   let current_unit = Current_unit.get_cu_exn () in
+  (* One column per model and, for a model whose estimates depend on the target,
+     per architecture; [tools/code_size_histogram.py] reads the names of the
+     columns from the header. *)
+  let columns, print_size =
+    match Flambda_features.code_size_model () with
+    | V1 -> "v1", fun size -> string_of_int (Code_size.to_int size)
+    | V2 ->
+      ( "v2_x86_64,v2_arm64",
+        fun size ->
+          Printf.sprintf "%d,%d" (Code_size.x86_64 size) (Code_size.arm64 size)
+      )
+  in
   Misc.protect_output_to_file (prefixname ^ ".code_sizes.csv") (fun out ->
-      output_string out "symbol,debuginfo,v1\n";
+      Printf.fprintf out "symbol,debuginfo,%s\n" columns;
       (* [all_code] also holds the metadata of the code imported from other
          compilation units; the bodies of the pieces of code of this unit that
          cannot be inlined are absent too, but their metadata is there. *)
@@ -52,11 +64,11 @@ let dump ~prefixname all_code =
                 (Cost_metrics.size cost_metrics)
                 (Cost_metrics.size_of_nested_code cost_metrics)
             in
-            Printf.fprintf out "%s,%s,%d\n"
+            Printf.fprintf out "%s,%s,%s\n"
               (csv_field
                  (Linkage_name.to_string
                     (Flambda2_identifiers.Code_id.linkage_name code_id)))
               (csv_field
                  (Format.asprintf "%a" Debuginfo.print_compact
                     (Code_metadata.dbg metadata)))
-              (Code_size.to_int size)))
+              (print_size size)))

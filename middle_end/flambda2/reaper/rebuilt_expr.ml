@@ -47,7 +47,7 @@ let create_let bound_pattern defining_expr ~cost_metrics_of_defining_expr ~body
   let cost_metrics =
     if Name_mode.is_phantom (Bound_pattern.name_mode bound_pattern)
     then body.cost_metrics
-    else Cost_metrics.( + ) body.cost_metrics cost_metrics_of_defining_expr
+    else Cost_metrics.seq cost_metrics_of_defining_expr body.cost_metrics
   in
   let expr = Flambda.Expr.create_let let_expr in
   { expr; free_names; cost_metrics }
@@ -91,7 +91,8 @@ let create_non_recursive_let_cont cont (cont_handler : continuation_handler)
       cont_handler.free_names
   in
   let cost_metrics =
-    Cost_metrics.( + ) body.cost_metrics cont_handler.cost_metrics
+    Cost_metrics.with_out_of_line body.cost_metrics
+      ~out_of_line:cont_handler.cost_metrics
   in
   { expr; free_names; cost_metrics }
 
@@ -116,7 +117,8 @@ let create_recursive_let_cont ~invariant_params handlers0 ~body =
       handlers0 free_names
   in
   let cost_metrics =
-    Cost_metrics.( + ) body.cost_metrics handlers.cost_metrics
+    Cost_metrics.with_out_of_line body.cost_metrics
+      ~out_of_line:handlers.cost_metrics
   in
   { expr; free_names; cost_metrics }
 

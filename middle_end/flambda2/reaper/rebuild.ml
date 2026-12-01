@@ -53,7 +53,8 @@ type 'f env =
       Unboxing_analysis.param_decision list Continuation.Map.t;
     should_keep_param :
       Continuation.t -> Variable.t -> KS.t -> Unboxing_analysis.param_decision;
-    inside_code_definition : bool
+    inside_code_definition : bool;
+    function_continuations : (Continuation.t * Continuation.t) option
   }
 
 type rebuild_result =
@@ -750,6 +751,20 @@ let rewrite_apply_cont_expr env ac =
 let reaper_produce_invalid_when_never_returns =
   Sys.getenv_opt "REAPER_INVALIDS" <> None
 
+let apply_is_in_tail_position env apply =
+  match
+    env.function_continuations, Apply.continuation apply, Apply.position apply
+  with
+  | Some (return_continuation, exn_continuation), Return cont, Normal ->
+    let exn = Apply.exn_continuation apply in
+    Continuation.equal cont return_continuation
+    && Continuation.equal (Exn_continuation.exn_handler exn) exn_continuation
+    && Misc.Stdlib.List.is_empty (Exn_continuation.extra_args exn)
+  | None, (Return _ | Never_returns), (Normal | Nontail)
+  | Some _, Never_returns, (Normal | Nontail)
+  | Some _, Return _, Nontail ->
+    false
+
 let make_apply_wrapper env
     (make_apply : continuation:Apply_expr.Result_continuation.t -> Apply_expr.t)
     apply_continuation return_decisions =
@@ -758,7 +773,11 @@ let make_apply_wrapper env
     let apply = make_apply ~continuation:Never_returns in
     RE.from_expr ~expr:(Expr.create_apply apply)
       ~free_names:(Apply.free_names apply)
-      ~cost_metrics:(Cost_metrics.from_size (Code_size.apply apply))
+      ~cost_metrics:
+        (Cost_metrics.from_size
+           (Code_size.apply
+              ~is_tail:(apply_is_in_tail_position env apply)
+              apply))
   | Return return_cont -> (
     let return_decisions = List.map freshen_decisions return_decisions in
     let apply_decisions =
@@ -873,7 +892,11 @@ let make_apply_wrapper env
         let apply = make_apply ~continuation:(Return return_cont) in
         RE.from_expr ~expr:(Expr.create_apply apply)
           ~free_names:(Apply.free_names apply)
-          ~cost_metrics:(Cost_metrics.from_size (Code_size.apply apply))
+          ~cost_metrics:
+            (Cost_metrics.from_size
+               (Code_size.apply
+                  ~is_tail:(apply_is_in_tail_position env apply)
+                  apply))
       else
         let apply_expr = Expr.create_apply apply in
         let handler =
@@ -894,7 +917,11 @@ let make_apply_wrapper env
         in
         let body =
           RE.from_expr ~expr:apply_expr ~free_names:(Apply.free_names apply)
-            ~cost_metrics:(Cost_metrics.from_size (Code_size.apply apply))
+            ~cost_metrics:
+              (Cost_metrics.from_size
+                 (Code_size.apply
+                    ~is_tail:(apply_is_in_tail_position env apply)
+                    apply))
         in
         RE.create_non_recursive_let_cont return_cont_wrapper cont_handler ~body
     | Invalid ->
@@ -930,14 +957,22 @@ let make_apply_wrapper env
         let body =
           RE.from_expr ~expr:(Expr.create_apply apply)
             ~free_names:(Apply.free_names apply)
-            ~cost_metrics:(Cost_metrics.from_size (Code_size.apply apply))
+            ~cost_metrics:
+              (Cost_metrics.from_size
+                 (Code_size.apply
+                    ~is_tail:(apply_is_in_tail_position env apply)
+                    apply))
         in
         RE.create_non_recursive_let_cont return_cont_wrapper cont_handler ~body
       else
         let apply = make_apply ~continuation:Never_returns in
         RE.from_expr ~expr:(Expr.create_apply apply)
           ~free_names:(Apply.free_names apply)
-          ~cost_metrics:(Cost_metrics.from_size (Code_size.apply apply)))
+          ~cost_metrics:
+            (Cost_metrics.from_size
+               (Code_size.apply
+                  ~is_tail:(apply_is_in_tail_position env apply)
+                  apply)))
 
 let rewrite_call_kind env (call_kind : Call_kind.t) =
   let rewrite_simple = rewrite_simple env in
@@ -2143,6 +2178,11 @@ and rebuild_function_params_and_body env res code_metadata
       } =
     params_and_body
   in
+  let env =
+    { env with
+      function_continuations = Some (return_continuation, exn_continuation)
+    }
+  in
   let code_id = Code_metadata.code_id code_metadata in
   let updating_calling_convention =
     Analysis.get_calling_convention_change env.solution code_id
@@ -2179,6 +2219,7 @@ and rebuild_function_params_and_body env res code_metadata
        before. *)
     let cost_metrics =
       Cost_metrics.without_removed_operations body.cost_metrics
+      |> Cost_metrics.add_function_frame
     in
     Code_metadata.with_inlining_decision
       (Function_decl_inlining_decision.make_decision
@@ -2421,7 +2462,8 @@ let rebuild (type f) ~machine_width ~cmx_loader ~all_code ~skeleton
       get_code_metadata;
       cont_params_to_keep;
       should_keep_param;
-      inside_code_definition = false
+      inside_code_definition = false;
+      function_continuations = None
     }
   in
   let res =

@@ -441,7 +441,11 @@ and code =
     fdo_entry_annotation : fdo_annotation option
   }
 
-and code_size = int
+(* Sizes for x86-64 and arm64 respectively (see [Code_size]). *)
+and code_size =
+  { x86_64 : int;
+    arm64 : int
+  }
 
 and params_and_body =
   { params : kinded_parameter list;

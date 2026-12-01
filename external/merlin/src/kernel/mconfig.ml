@@ -904,6 +904,7 @@ let ocaml_ignored_parametrized_flags =
     "-dfexpr-to";
     "-reorder-blocks-random";
     "-heap-reduction-threshold";
+    "-flambda2-code-size-model";
     "-flambda2-cse-depth";
     "-dbranch-relaxation-max-displacement";
     "-flambda2-expert-max-block-size-for-projections";

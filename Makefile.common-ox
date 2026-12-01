@@ -117,12 +117,14 @@ compiler: boot-compiler
 # to _build/code_sizes.pdf and printed, and the per-function data is written
 # to _build/code_sizes.csv. Needs Python 3 with matplotlib, and objdump or
 # llvm-objdump. The stdlib, which is built by the boot compiler, is not
-# included.
+# included. CODE_SIZE_MODEL (v1 or v2) selects the model, which is then also
+# the one the inliner uses in that build.
 #
 # The build directory is cleaned first: the .code_sizes.csv files are not
 # known to dune, which deletes them when it next loads the rules of their
 # directories, so an incremental build would be left with the files of the
 # recompiled units only.
+CODE_SIZE_MODEL ?= v1
 code_sizes_build_dir = $(CURDIR)/_build/code_sizes
 .PHONY: code-size-report
 code-size-report: boot-compiler duneconf/code_sizes.ws
@@ -180,9 +182,13 @@ runtest-sancov: compiler
 duneconf/main.ws: ws_extra_ocamlopt_flags =
 duneconf/main.ws: export contents = $(dune_main_context)
 # The workspace for the code-size-report target: the main context again, with
-# -dcode-sizes added.
-duneconf/code_sizes.ws: ws_extra_ocamlopt_flags = -dcode-sizes
+# -dcode-sizes and the chosen code size model added.
+duneconf/code_sizes.ws: ws_extra_ocamlopt_flags = \
+  -dcode-sizes -flambda2-code-size-model $(CODE_SIZE_MODEL)
 duneconf/code_sizes.ws: export contents = $(dune_main_context)
+# Always regenerated, as it depends on CODE_SIZE_MODEL.
+.PHONY: regenerate-code-sizes-ws
+duneconf/code_sizes.ws: regenerate-code-sizes-ws
 duneconf/%.ws: Makefile.common-ox
 	echo "$$contents" > $@
 

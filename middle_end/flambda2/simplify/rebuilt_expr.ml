@@ -162,9 +162,10 @@ let create_let are_rebuilding bound_vars defining_expr ~body
   let name_mode = Bound_pattern.name_mode bound_vars in
   let is_phantom = Name_mode.is_phantom name_mode in
   let cost_metrics =
-    Cost_metrics.( + ) (cost_metrics body)
+    Cost_metrics.seq
       (Cost_metrics.increase_due_to_let_expr ~is_phantom
          ~cost_metrics_of_defining_expr)
+      (cost_metrics body)
   in
   let free_names_of_defining_expr =
     if not is_phantom
@@ -227,9 +228,9 @@ let create_let are_rebuilding bound_vars defining_expr ~body
     |> Expr.create_let
     |> create ?contents_hash ~is_cold:(is_cold body) ~cost_metrics ~free_names
 
-let create_apply are_rebuilding ~is_cold apply =
+let create_apply are_rebuilding ~is_cold ~is_tail apply =
   let free_names = Apply.free_names apply in
-  let cost_metrics = Cost_metrics.from_size (Code_size.apply apply) in
+  let cost_metrics = Cost_metrics.from_size (Code_size.apply ~is_tail apply) in
   if ART.do_not_rebuild_terms are_rebuilding
   then term_not_rebuilt ~is_cold ~cost_metrics ~free_names
   else Expr.create_apply apply |> create ~is_cold ~cost_metrics ~free_names
@@ -368,10 +369,11 @@ let create_non_recursive_let_cont are_rebuilding cont handler ~body =
          (Continuation_handler.free_names handler))
   in
   let cost_metrics =
-    Cost_metrics.( + ) (cost_metrics body)
-      (Cost_metrics.increase_due_to_let_cont_non_recursive
-         ~cost_metrics_of_handler:
-           (Continuation_handler.cost_metrics_of_handler handler))
+    Cost_metrics.with_out_of_line (cost_metrics body)
+      ~out_of_line:
+        (Cost_metrics.increase_due_to_let_cont_non_recursive
+           ~cost_metrics_of_handler:
+             (Continuation_handler.cost_metrics_of_handler handler))
   in
   if ART.do_not_rebuild_terms are_rebuilding
   then term_not_rebuilt ~is_cold:(is_cold body) ~cost_metrics ~free_names
@@ -392,10 +394,11 @@ let create_non_recursive_let_cont' are_rebuilding cont handler ~body
          (Continuation_handler.free_names handler))
   in
   let cost_metrics =
-    Cost_metrics.( + ) (cost_metrics body)
-      (Cost_metrics.increase_due_to_let_cont_non_recursive
-         ~cost_metrics_of_handler:
-           (Continuation_handler.cost_metrics_of_handler handler))
+    Cost_metrics.with_out_of_line (cost_metrics body)
+      ~out_of_line:
+        (Cost_metrics.increase_due_to_let_cont_non_recursive
+           ~cost_metrics_of_handler:
+             (Continuation_handler.cost_metrics_of_handler handler))
   in
   if ART.do_not_rebuild_terms are_rebuilding
   then term_not_rebuilt ~is_cold:(is_cold body) ~cost_metrics ~free_names
@@ -440,8 +443,10 @@ let create_recursive_let_cont are_rebuilding ~invariant_params handlers ~body =
       handlers free_names
   in
   let cost_metrics =
-    Cost_metrics.( + ) (cost_metrics body)
-      (Cost_metrics.increase_due_to_let_cont_recursive ~cost_metrics_of_handlers)
+    Cost_metrics.with_out_of_line (cost_metrics body)
+      ~out_of_line:
+        (Cost_metrics.increase_due_to_let_cont_recursive
+           ~cost_metrics_of_handlers)
   in
   if ART.do_not_rebuild_terms are_rebuilding
   then term_not_rebuilt ~is_cold:(is_cold body) ~cost_metrics ~free_names
