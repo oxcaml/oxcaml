@@ -1,19 +1,20 @@
 #!/bin/sh
 
-# Helper for codegen_variant_selection.ml: runs ocamltest on tests that only
-# run a script, under values of codegen_variant that must make them fail, and
-# checks what ocamltest says.
+# Helper for codegen_variant_selection.ml: runs ocamltest on tests under
+# values of codegen_variant that must make them fail, and checks what
+# ocamltest says.
 
 ocamltest="$1"
 
-# fails <value of codegen_variant> <text>: the test fails, and ocamltest
-# says <text>
+# fails <value of codegen_variant> <text> [<statements>]: the test, which
+# is made of the statements (by default, a script alone), fails, and
+# ocamltest says <text>
 fails () {
+  statements=${3:-'script = "true"; script;'}
   cat > selection.ml <<TEST
 (* TEST
  codegen_variant = "$1";
- script = "true";
- script;
+ $statements
 *)
 TEST
   if "$ocamltest" selection.ml > output 2>&1; then
@@ -62,6 +63,15 @@ done
 # included: this one has frame pointers and stack checks on.
 excludes "fp-sc" no-frame_pointers
 excludes "fp-sc" no-stack-checks
+
+# The same axes in another order are not a name. That is an error wherever
+# the selection is read: in variant_available, which skips for a variant
+# that the compiler under test lacks, in a block that has only a script,
+# and in predicates that the value would otherwise satisfy.
+misspelled='codegen_variant "sc-fp" is neither the name of a codegen variant'
+fails "sc-fp" "$misspelled" 'variant_available; native;'
+fails "sc-fp" "$misspelled"
+fails "sc-fp" "$misspelled" 'no-frame_pointers; no-stack-checks; bytecode;'
 
 # These requirements ask for AddressSanitizer and stack checks, which no
 # compiler has together, and for the two other axes off: the variant that

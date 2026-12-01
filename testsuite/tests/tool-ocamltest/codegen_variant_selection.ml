@@ -1,27 +1,8 @@
 (* TEST
- set misspelled = "${test_source_directory}/misspelled_codegen_variant";
- set unavailable = "${test_source_directory}/unavailable_codegen_variant";
- script = "sh ${test_source_directory}/child-fails.sh ${tsl} ${ocamlsrcdir}/ocamltest/ocamltest ${reason}";
- stdout = "child-fails.output";
- stderr = "child-fails.output";
  {
-   set tsl = "${misspelled}.tsl";
-   set reason = "${misspelled}.reason";
-   script;
- }{
-   set tsl = "${misspelled}_script.tsl";
-   set reason = "${misspelled}.reason";
-   script;
- }{
-   set tsl = "${misspelled}_predicate.tsl";
-   set reason = "${misspelled}.reason";
-   script;
- }{
-   set tsl = "${unavailable}.tsl";
-   set reason = "${unavailable}.reason";
-   script;
- }{
    script = "sh ${test_source_directory}/codegen-variant-selection.sh ${ocamlsrcdir}/ocamltest/ocamltest";
+   stdout = "codegen-variant-selection.output";
+   stderr = "codegen-variant-selection.output";
    script;
  }{
    codegen_variant = "+fp -sc";
