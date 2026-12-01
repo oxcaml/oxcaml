@@ -296,6 +296,20 @@ a C file" ;;
   esac
 done
 
+# The runtime and the stubs of the library root are compiled for base: their
+# C flags are those of a build without variants, whatever variants are
+# built. A variant with frame pointers gets its own flags.
+runtime_flags() {
+  grep '^OC_[A-Z_]*CFLAGS = ' "$work/$1/Makefile.build_config"
+}
+if [ -n "$(runtime_flags none)" ] &&
+   [ "$(runtime_flags control)" = "$(runtime_flags none)" ]; then
+  echo "${run[control]}: C flags of the runtime as with no variant"
+else
+  fail control "${run[control]} changes the C flags of the runtime:
+$(diff <(runtime_flags none) <(runtime_flags control) | head -n 6)"
+fi
+
 # No option sets a default. What configure writes for the build is what the
 # control run wrote, the list of variants and the record of the options
 # aside: the C and linker flags, the settings of the compiler, the macros

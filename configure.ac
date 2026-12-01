@@ -3121,9 +3121,10 @@ dnl every installation.  configure only decides which other variants get
 dnl runtime archives and library trees ("## Codegen variants" below); the
 dnl --enable-<axis> and --disable-<axis> options are requirements on that
 dnl list.  So no option adds linker flags or macros for an axis here, nor
-dnl C flags but those that keep the frame pointer where a variant with
-dnl frame pointers is built ("## Codegen variants" below): the root's m.h
-dnl defines no axis macro, and the build gives each variant its own flags
+dnl C flags but for C stubs, which keep the frame pointer where a variant
+dnl with frame pointers is built ("## Codegen variants" below): the root's
+dnl m.h defines no axis macro, the runtime and the stubs of the root get
+dnl no flag of an axis, and the build gives each variant its own flags
 dnl (utils/codegen_variant_name.ml, which Makefile.codegen-variants
 dnl repeats for the makefiles).  Nor is anything substituted for the
 dnl default of an axis: Config reports the settings of base
@@ -3412,20 +3413,24 @@ AS_IF([test -n "$codegen_variants"],
   [AC_MSG_NOTICE([building codegen variants: $codegen_variants])])
 AC_SUBST([codegen_variants])
 
+dnl The C flags that ocamlc and ocamlopt compile C files with, and that
+dnl -config reports to build systems (bytecode_cflags and native_cflags,
+dnl below), keep the frame pointer when a variant with frame pointers is
+dnl built (its name has the fp token).  A build system that compiles C
+dnl stubs itself compiles them once, with these flags, whatever variant
+dnl the program is built for.  Under a variant with frame pointers and
+dnl stack checks, the runtime takes the word below each c_stack_link of a
+dnl stack that it reallocates for the frame pointer that a stub saved on
+dnl entry, and rewrites the chain from there (caml_try_realloc_stack in
+dnl runtime/fiber.c): a stub that saved none leaves the chain wrong.
+dnl Only these flags have the pair.  The runtime and the stubs of the
+dnl library root are compiled for base, with oc_cflags, which do not have
+dnl it; those of a variant with frame pointers get it from the flags of
+dnl the variant (utils/codegen_variant_name.ml).
 AS_CASE([" $codegen_variants "],
   [*" fp "*|*" fp-"*|*"-fp "*|*"-fp-"*],
-  [dnl A variant with frame pointers is built (its name has the fp token).
-   dnl C stubs that can call back into OCaml (or allocate) must preserve
-   dnl the rbp chain to be linked into frame-pointer-variant programs:
-   dnl the fp runtime's stack-reallocation walk (runtime/fiber.c) steps
-   dnl through every C frame between the c_stack_link and the stub entry.
-   dnl Compiling C stubs with frame pointers is ABI-neutral for non-fp
-   dnl programs, so the configured C flags ask for them: a build system
-   dnl that compiles stubs itself uses these flags whatever variant the
-   dnl program is built for.  (The stubs of the compiler's own libraries
-   dnl are compiled once per variant, with the variant's flags after
-   dnl these.)
-   common_cflags="$common_cflags -fno-omit-frame-pointer -g"])
+  [stub_common_cflags="$common_cflags -fno-omit-frame-pointer -g"],
+  [stub_common_cflags=$common_cflags])
 
 ## CPP mangling
 
@@ -3979,21 +3984,21 @@ oc_bytecode_cppflags="$oc_cppflags"
 oc_native_cflags="$oc_cflags $oc_native_cflags"
 oc_native_cppflags="$oc_cppflags $oc_native_cppflags"
 
-bytecode_cflags="$common_cflags $sharedlib_cflags $bytecode_cflags\
+bytecode_cflags="$stub_common_cflags $sharedlib_cflags $bytecode_cflags\
  $PTHREAD_CFLAGS $COMPILER_BYTECODE_CFLAGS"
-native_cflags="$common_cflags $sharedlib_cflags $native_cflags\
+native_cflags="$stub_common_cflags $sharedlib_cflags $native_cflags\
  $PTHREAD_CFLAGS $COMPILER_NATIVE_CFLAGS"
 
 bytecode_cppflags="$common_cppflags $COMPILER_BYTECODE_CPPFLAGS"
 native_cppflags="$common_cppflags $COMPILER_NATIVE_CPPFLAGS"
 
 dnl The flags that the user adds come last and so override the others, as
-dnl they should, with one exception: where C code has to keep the frame
-dnl pointer (see "Frame pointers" and "Codegen variants" above), a flag of
-dnl theirs must not drop it, so the flag that keeps it is repeated after
-dnl theirs: in the C flags and in the preprocessor flags, which follow
-dnl them on the command line of a C compilation.
-AS_CASE([" $common_cflags "],
+dnl they should, with one exception: where C stubs have to keep the frame
+dnl pointer (see "Codegen variants" above), a flag of theirs must not drop
+dnl it, so the flag that keeps it is repeated after theirs: in the C flags
+dnl and in the preprocessor flags, which follow them on the command line
+dnl of a C compilation.
+AS_CASE([" $stub_common_cflags "],
   [*" -fno-omit-frame-pointer "*],
     [AS_IF([test -n "$COMPILER_BYTECODE_CFLAGS"],
        [bytecode_cflags="$bytecode_cflags -fno-omit-frame-pointer"])
