@@ -302,23 +302,17 @@ end = struct
       Fexpr.Unqualified name |> nowhere
     | _ ->
       let cunit = Symbol.compilation_unit s in
+      let name =
+        if Symbol.equal s (Symbol.for_compilation_unit cunit)
+        then None
+        else Some (Symbol.linkage_name_as_string s)
+      in
       let is_local =
         Compilation_unit.equal cunit (Current_unit.get_cu_exn ())
       in
       if is_local
-      then
-        let name =
-          if Symbol.equal s (Symbol.for_compilation_unit cunit)
-          then None
-          else Some (Symbol.linkage_name_as_string s)
-        in
-        Fexpr.Qualified (None, name) |> nowhere
+      then Fexpr.Qualified (None, name) |> nowhere
       else
-        let name =
-          if Symbol.equal s (Symbol.for_compilation_unit cunit)
-          then None
-          else Some (Symbol.linkage_name s |> Linkage_name.to_string)
-        in
         let cunit =
           let ident =
             Compilation_unit.name cunit |> Compilation_unit.Name.to_string
