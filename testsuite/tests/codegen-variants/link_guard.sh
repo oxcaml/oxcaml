@@ -54,6 +54,10 @@
 #     Says whether an object file has sections of their own for its
 #     functions (-function-sections).
 #
+#   sh link_guard.sh generic-functions <plugin>...
+#     Says whether each plugin defines generic functions (caml_apply<n>,
+#     caml_curry<n>, ...).
+#
 #   sh link_guard.sh refers <assembly file>
 #     Says whether an assembly file that the compiler kept refers to a guard.
 #
@@ -218,6 +222,21 @@ case $mode in
         fi
       else
         echo "$program cannot be inspected"
+      fi
+    done
+    ;;
+  generic-functions)
+    for plugin; do
+      if symbols=$(nm "$plugin" 2>/dev/null); then
+        if echo "$symbols" \
+             | grep -E ' [TtWw] _?caml_(apply|curry|send|tuplify)' > /dev/null
+        then
+          echo "$plugin defines generic functions"
+        else
+          echo "$plugin defines no generic function"
+        fi
+      else
+        echo "$plugin cannot be inspected"
       fi
     done
     ;;
