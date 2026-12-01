@@ -254,12 +254,8 @@ selection: "with_frame_pointers", "with_address_sanitizer" and
 "standard_library" is the standard library directory.
 \item A C file given to "ocamlopt" is compiled for the selected variant; C
 code that is compiled by other means is not, and nothing checks which
-variant C code was compiled for. In a program with frame
-pointers, C code that can call back into OCaml or allocate must keep its
-frame pointer ("-fno-omit-frame-pointer", which is among the C flags that
-"ocamlopt -config" reports when the compiler was built with a variant that
-has frame pointers). AddressSanitizer checks only the C code that is
-compiled with "-fsanitize=address".
+variant C code was compiled for. Section~\ref{ss:c-prim-impl} says what
+that asks of the authors of C code.
 \end{itemize}
 
 \section{s:native-common-errors}{Common errors}

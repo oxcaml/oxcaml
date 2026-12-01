@@ -187,6 +187,34 @@ These files reside in the "caml/" subdirectory of the OCaml
 standard library directory, which is returned by the command
 "ocamlc -where" (usually "/usr/local/lib/ocaml" or "/usr/lib/ocaml").
 
+Native code is compiled for one of several \emph{codegen variants}
+(section~\ref{s:native-codegen-variants}), and nothing checks that C code
+agrees with the variant of the program that it is linked into: unlike a
+compiled OCaml unit, a C object file or library records nothing of the
+kind, and is linked as it is. A C file that is given to "ocamlopt" is
+compiled for the variant that the invocation selects. For C code that is
+compiled by other means:
+\begin{itemize}
+\item In a program with frame pointers, a C function that OCaml code calls
+should save the frame pointer on entry, as the option
+"-fno-omit-frame-pointer" of the C compiler makes it do. This does not
+change what the program computes, but the chain of frame pointers that
+profilers and debuggers follow. Without it, a backtrace through the
+function lacks a frame; and with stack checks as well, the chain is wrong
+once the stack of the caller has been reallocated while the function runs
+OCaml code (through a callback, say), which the debug runtime reports by
+an assertion. The C flags that "ocamlc -config" reports have the option
+when the compiler was built with a variant that has frame pointers.
+\item AddressSanitizer checks only the C code that is compiled with
+"-fsanitize=address".
+\item The include files of the standard library directory describe
+"base". Code that tests the macros "WITH_FRAME_POINTERS",
+"STACK_CHECKS_ENABLED" or "WITH_ADDRESS_SANITIZER", as the internals of
+the runtime system do, is compiled for another variant \var{name} with the
+include files of "variants/"\var{name} in that directory, which define
+the macros of that variant.
+\end{itemize}
+
 \subsection{ss:staticlink-c-code}{Statically linking C code with OCaml code}
 
 The OCaml runtime system comprises three main parts: the bytecode
@@ -1885,9 +1913,9 @@ These symbols are resolved when an executable is linked or a shared object
 is loaded: a link with "-shared" or "-output-obj" that mixes variants can
 succeed, and what it makes is refused then.
 
-Not everything is detected. C code has no such symbols: a C object file or
-library that was compiled for another variant is linked as it is. Of OCaml
-code, three mixtures are not detected: two shared runtime libraries of
+Not everything is detected. C code has no such symbols
+(section~\ref{ss:c-prim-impl}). Of OCaml code, three mixtures are not
+detected: two shared runtime libraries of
 different variants in one process, since nothing is checked when a program
 starts; a plugin that is made of object files alone, which has no unit for
 "Dynlink" to compare with the program; and an object file that is given to

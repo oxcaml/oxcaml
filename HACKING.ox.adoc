@@ -174,11 +174,20 @@ gone, and `configure` only warns that it does not know the option: every
 runtime supports several domains (`caml/m.h` still defines `MULTIDOMAIN`),
 and a program gets them with poll insertion.
 
-One thing in the root depends on the list: when it has a variant with
-frame pointers, as it has by default on x86-64, the C flags that the
-compiler is configured with, and that `ocamlc -config` reports to build
-systems, have `-fno-omit-frame-pointer -g`, so that C stubs can be linked
-into programs of such a variant.
+One thing outside the trees of the variants depends on the list. When it
+has a variant with frame pointers, as it has by default on x86-64, the C
+flags that `ocamlc` and `ocamlopt` compile C files with, and that `-config`
+reports to build systems, have `-fno-omit-frame-pointer -g`, so that a
+stub that is compiled once can be linked into a program of any variant. A
+stub without a frame pointer does not change what a program computes; it
+breaks the chain of frame pointers. Under `fp-sc` and `fp-poll-sc` the
+chain is wrong after a stack reallocation: `caml_try_realloc_stack`
+(`runtime/fiber.c`) takes the word below each `c_stack_link` of the stack
+for the frame pointer that a stub saved, which the debug runtime asserts.
+Under the other variants with frame pointers a backtrace through the stub
+lacks a frame. The runtime and the stubs of the root do not get these
+flags: they are compiled as in a build without variants. Nothing checks
+which variant C code was compiled for (see the manual, `intf-c.etex`).
 
 ### What an installation holds
 
