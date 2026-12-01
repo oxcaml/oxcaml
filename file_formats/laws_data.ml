@@ -36,6 +36,8 @@ module Serializable = struct
   type t = string
 
   let contents laws = laws
+
+  let print_objinfo ppf (_ : t) = Format.fprintf ppf "Unit with laws data"
 end
 
 let serialize laws = laws

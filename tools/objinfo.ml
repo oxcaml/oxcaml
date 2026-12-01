@@ -133,7 +133,10 @@ let print_cmo_infos cu =
         printf "YES\n";
         printf "Primitives declared in this module:\n";
         List.iter print_line l);
-  printf "Force link: %s\n" (if cu.cu_force_link then "YES" else "no")
+  printf "Force link: %s\n" (if cu.cu_force_link then "YES" else "no");
+  Option.iter
+    (Format.printf "%a@." Laws_data.Serializable.print_objinfo)
+    cu.cu_laws
 
 let print_spaced_string s =
   printf " %s" s
@@ -378,6 +381,11 @@ let print_cmx_infos (uir, sections, crc) =
   end;
   if Option.is_some uir.uir_lto_info then
     printf "Flambda 2 unit with LTO information\n";
+  Option.iter
+    (fun laws ->
+       Format.printf "%a@." Laws_data.Serializable.print_objinfo
+         (File_sections.get sections laws))
+    uir.uir_laws;
   print_generic_fns uir.uir_generic_fns;
   printf "Force link: %s\n" (if uir.uir_force_link then "YES" else "no");
   Format.printf "@[<hv 2>Static data:@ %a@]@\n%!"

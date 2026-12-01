@@ -39,6 +39,9 @@ module Serializable : sig
   type t
 
   val contents : t -> string
+
+  (** Summary of the laws data, as printed by [ocamlobjinfo]. *)
+  val print_objinfo : Format.formatter -> t -> unit
 end
 
 (** [None] for [none]. *)
