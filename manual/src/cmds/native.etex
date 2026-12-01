@@ -202,8 +202,9 @@ a build directory or a build context of its own.
 
 A line of the file "ocaml_compiler_internal_params" that names one source
 file sets these keys from that file on in the invocation, the link
-included, like the other settings of such a line; a unit that ends up with
-other settings than the rest of the program is refused.
+included, like the other settings of such a line. The files before it on
+the command line keep the earlier settings: a unit that ends up with other
+settings than the rest of the program is refused, a C file is not.
 
 An installation has the libraries of the compiler distribution and the
 runtime system once per variant: for "base" in the standard library
@@ -212,11 +213,16 @@ directory, and for another variant \var{name} in the directory
 variant. "ocamlopt -config-var codegen_variants" lists the variants that an
 installation has besides "base". "ocamlopt" takes the files of the selected
 variant by itself, also when a file or a directory of the standard library
-directory is named by its absolute path, as build systems do. Other paths
-into that directory are not redirected and name the file of "base": a
-relative path, a path through a symbolic link or "..", and what "-ccopt"
-passes on to the C compiler or the linker. Any other library is compiled
-for one variant, and needs a build for each variant that it is used with.
+directory is named by its absolute path, as build systems do. A directory
+named with "+" is the variant's: one that only the standard library
+directory has is not searched. Other paths into that directory are not
+redirected and name the file of "base": a relative path, any path when
+"OCAMLLIB" gives the directory by a relative path, a path through a
+symbolic link or "..", the current directory, which is searched first, and
+what "-ccopt" passes on to the C compiler or the linker. A compiled OCaml
+file that is found in this way is refused; a C object file or library is
+linked as it is. Any other library is compiled for one variant, and needs
+a build for each variant that it is used with.
 
 Mixing variants is an error, wherever "ocamlopt" or the program can tell:
 \begin{itemize}
@@ -234,7 +240,9 @@ When it names a file of the installation and ends with a note that the
 standard library directory ``does not contain codegen variant'' followed
 by a name, the installation does not have the selected variant.
 \item "Dynlink" refuses a plugin with a unit that was compiled for another
-variant than the program ("Dynlink.Inconsistent_codegen_variant").
+variant than the program ("Dynlink.Inconsistent_codegen_variant"). As after
+any refusal by "Dynlink", the file stays mapped in the process: a program
+that catches the error and goes on loading plugins can run its code.
 \item The system linker refuses an object file or a runtime library of
 another variant: it reports a symbol whose name starts with
 "caml_runtime_codegen_variant_" or "caml_poll_insertion_is_" as undefined

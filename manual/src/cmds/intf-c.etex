@@ -1910,8 +1910,8 @@ of its setting: an object file compiled with the other setting leaves its
 symbol undefined.
 \end{itemize}
 These symbols are resolved when an executable is linked or a shared object
-is loaded: a link with "-shared" or "-output-obj" that mixes variants can
-succeed, and what it makes is refused then.
+is loaded: a link with "-shared", "-output-obj" or "-output-complete-obj"
+that mixes variants can succeed, and what it makes is refused then.
 
 Not everything is detected. C code has no such symbols
 (section~\ref{ss:c-prim-impl}). Of OCaml code, three mixtures are not
@@ -1921,7 +1921,8 @@ starts; a plugin that is made of object files alone, which has no unit for
 "Dynlink" to compare with the program; and an object file that is given to
 the linker without its ".cmx" file, when the linker discards unreferenced
 sections ("--gc-sections") and the link does not export every symbol
-("--no-export-dynamic").
+("--no-export-dynamic"): its references to the symbols go, even where its
+code stays.
 
 % -- This seems completely wrong -- Damien
 % The shared libraries produced by "ocamlc -output-obj" or by "ocamlopt
