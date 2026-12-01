@@ -86,7 +86,6 @@ module Reason : sig
   (** A stable code for the reason, as recorded in the FDO metadata section. *)
   val to_int : t -> int
 
-  (** The reason of a code, if any. *)
   val of_int : int -> t option
 end
 
