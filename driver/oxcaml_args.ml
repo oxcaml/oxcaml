@@ -1160,6 +1160,48 @@ let mk_no_flambda2_speculative_inlining_track_lifted_constants f =
          Flambda2.Inlining.Default.speculative_inlining_track_lifted_constants)
   )
 
+let mk_flambda2_speculative_inlining_budget f =
+  ( "-flambda2-speculative-inlining-budget",
+    Arg.Unit f,
+    Printf.sprintf
+      " Treat the inlining threshold as a budget shared by all speculative\n\
+      \    inlinings performed within a speculatively-inlined function body%s\n\
+      \    (Flambda 2 only)"
+      (format_default Flambda2.Inlining.Default.speculative_inlining_budget) )
+
+let mk_no_flambda2_speculative_inlining_budget f =
+  ( "-no-flambda2-speculative-inlining-budget",
+    Arg.Unit f,
+    Printf.sprintf
+      " Use a fresh inlining threshold for each speculative inlining%s\n\
+      \    (Flambda 2 only)"
+      (format_not_default Flambda2.Inlining.Default.speculative_inlining_budget)
+  )
+
+let mk_flambda2_speculative_inlining_budget_size_ratio f =
+  ( "-flambda2-speculative-inlining-budget-size-ratio",
+    Arg.Float f,
+    " <float>  When using a speculative inlining budget, do not speculate on\n\
+    \    a callee whose code size exceeds this multiple of the remaining\n\
+    \    budget (a value <= 0 means: the large function size divided by\n\
+    \    the inlining threshold) (Flambda 2 only)" )
+
+let mk_flambda2_speculative_inlining_budget_size f =
+  ( "-flambda2-speculative-inlining-budget-size",
+    Arg.Float f,
+    " <float>  Budget of each speculative inlining when\n\
+    \    -flambda2-speculative-inlining-budget is enabled: the speculation is\n\
+    \    abandoned once the body produced so far costs more (a value <= 0\n\
+    \    means: the inlining threshold, the default) (Flambda 2 only)" )
+
+let mk_flambda2_speculative_inlining_budget_max_credit f =
+  ( "-flambda2-speculative-inlining-budget-max-credit",
+    Arg.Float f,
+    " <float>  Removed operations may offset at most this multiple of a\n\
+    \    speculative inlining budget's size (default 1.0; negative means no\n\
+    \    limit; the remaining budget itself never increases) (Flambda 2 only)"
+  )
+
 let mk_flambda2_inlining_report_bin f =
   ( "-flambda2-inlining-report-bin",
     Arg.Unit f,
@@ -1669,6 +1711,11 @@ module type Oxcaml_options = sig
   val no_flambda2_speculative_inlining_only_if_arguments_useful : unit -> unit
   val flambda2_speculative_inlining_track_lifted_constants : unit -> unit
   val no_flambda2_speculative_inlining_track_lifted_constants : unit -> unit
+  val flambda2_speculative_inlining_budget : unit -> unit
+  val no_flambda2_speculative_inlining_budget : unit -> unit
+  val flambda2_speculative_inlining_budget_size_ratio : float -> unit
+  val flambda2_speculative_inlining_budget_size : float -> unit
+  val flambda2_speculative_inlining_budget_max_credit : float -> unit
   val flambda2_inlining_report_bin : unit -> unit
   val flambda2_unicode : unit -> unit
   val flambda2_kind_checks : unit -> unit
@@ -1927,6 +1974,16 @@ module Make_oxcaml_options (F : Oxcaml_options) = struct
         F.flambda2_speculative_inlining_track_lifted_constants;
       mk_no_flambda2_speculative_inlining_track_lifted_constants
         F.no_flambda2_speculative_inlining_track_lifted_constants;
+      mk_flambda2_speculative_inlining_budget
+        F.flambda2_speculative_inlining_budget;
+      mk_no_flambda2_speculative_inlining_budget
+        F.no_flambda2_speculative_inlining_budget;
+      mk_flambda2_speculative_inlining_budget_size_ratio
+        F.flambda2_speculative_inlining_budget_size_ratio;
+      mk_flambda2_speculative_inlining_budget_size
+        F.flambda2_speculative_inlining_budget_size;
+      mk_flambda2_speculative_inlining_budget_max_credit
+        F.flambda2_speculative_inlining_budget_max_credit;
       mk_flambda2_inlining_report_bin F.flambda2_inlining_report_bin;
       mk_flambda2_unicode F.flambda2_unicode;
       mk_flambda2_kind_checks F.flambda2_kind_checks;
@@ -2498,6 +2555,21 @@ module Oxcaml_options_impl = struct
   let no_flambda2_speculative_inlining_track_lifted_constants =
     clear' Flambda2.Inlining.speculative_inlining_track_lifted_constants
 
+  let flambda2_speculative_inlining_budget =
+    set' Flambda2.Inlining.speculative_inlining_budget
+
+  let no_flambda2_speculative_inlining_budget =
+    clear' Flambda2.Inlining.speculative_inlining_budget
+
+  let flambda2_speculative_inlining_budget_size_ratio ratio =
+    Flambda2.Inlining.speculative_inlining_budget_size_ratio := ratio
+
+  let flambda2_speculative_inlining_budget_size size =
+    Flambda2.Inlining.speculative_inlining_budget_size := size
+
+  let flambda2_speculative_inlining_budget_max_credit max_credit =
+    Flambda2.Inlining.speculative_inlining_budget_max_credit := max_credit
+
   let flambda2_inlining_report_bin = set' Flambda2.Inlining.report_bin
   let flambda2_unicode = set Flambda2.unicode
   let flambda2_kind_checks = set Flambda2.kind_checks
@@ -3023,6 +3095,35 @@ module Extra_params = struct
         set' Flambda2.Inlining.speculative_inlining_only_if_arguments_useful
     | "flambda2-speculative-inlining-track-lifted-constants" ->
         set' Flambda2.Inlining.speculative_inlining_track_lifted_constants
+    | "flambda2-speculative-inlining-budget" ->
+        set' Flambda2.Inlining.speculative_inlining_budget
+    | "flambda2-speculative-inlining-budget-size" ->
+        (match float_of_string_opt v with
+        | Some value ->
+            Flambda2.Inlining.speculative_inlining_budget_size := value
+        | None ->
+            Location.print_warning Location.none ppf
+              (Warnings.Bad_env_variable
+                 ("OCAMLPARAM", Printf.sprintf "bad value %s for %s" v name)));
+        true
+    | "flambda2-speculative-inlining-budget-max-credit" ->
+        (match float_of_string_opt v with
+        | Some value ->
+            Flambda2.Inlining.speculative_inlining_budget_max_credit := value
+        | None ->
+            Location.print_warning Location.none ppf
+              (Warnings.Bad_env_variable
+                 ("OCAMLPARAM", Printf.sprintf "bad value %s for %s" v name)));
+        true
+    | "flambda2-speculative-inlining-budget-size-ratio" ->
+        (match float_of_string_opt v with
+        | Some ratio ->
+            Flambda2.Inlining.speculative_inlining_budget_size_ratio := ratio
+        | None ->
+            Location.print_warning Location.none ppf
+              (Warnings.Bad_env_variable
+                 ("OCAMLPARAM", Printf.sprintf "bad value %s for %s" v name)));
+        true
     | "flambda2-inlining-report-bin" -> set' Flambda2.Inlining.report_bin
     | "flambda2-expert-fallback-inlining-heuristic" ->
         set Flambda2.Expert.fallback_inlining_heuristic

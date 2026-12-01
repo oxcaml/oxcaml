@@ -19,6 +19,25 @@ module DE = Downwards_env
 module LCS = Lifted_constant_state
 module TE = Flambda2_types.Typing_env
 
+type speculative_inlining_budget =
+  | Not_in_speculative_region
+  | Remaining of
+      { remaining : float;
+        pending_credit : float;
+        creditable : float
+      }
+  | Exhausted
+
+let print_speculative_inlining_budget ppf budget =
+  match budget with
+  | Not_in_speculative_region -> Format.fprintf ppf "Not_in_speculative_region"
+  | Remaining { remaining; pending_credit; creditable } ->
+    Format.fprintf ppf
+      "@[<hov 1>(Remaining@ (remaining %f)@ (pending_credit %f)@ (creditable \
+       %f))@]"
+      remaining pending_credit creditable
+  | Exhausted -> Format.fprintf ppf "Exhausted"
+
 type t =
   { denv : DE.t;
     continuation_uses_env : CUE.t;
@@ -36,6 +55,8 @@ type t =
     lifted_continuations : (DE.t * Original_handlers.t) list;
     (* head of the list is the innermost continuation being lifted *)
     continuation_lifting_budget : int;
+    speculative_inlining_budget : speculative_inlining_budget;
+    (* See [Flambda_features.Inlining.speculative_inlining_budget]. *)
     continuations_to_specialize : Continuation.Set.t;
     (* CR gbury: we could try and encode the set of continuations to specialize
        into the map below as the keys of the map *)
@@ -52,7 +73,8 @@ let [@ocamlformat "disable"] print ppf
         lifted_constants; flow_acc; demoted_exn_handlers; code_ids_to_remember;
         code_ids_to_never_delete; code_ids_never_simplified; slot_offsets; debuginfo_rewrites;
         are_lifting_conts; lifted_continuations; continuation_lifting_budget;
-        continuations_to_specialize; specialization_map; } =
+        speculative_inlining_budget; continuations_to_specialize;
+        specialization_map; } =
   Format.fprintf ppf "@[<hov 1>(\
       @[<hov 1>(denv@ %a)@]@ \
       @[<hov 1>(continuation_uses_env@ %a)@]@ \
@@ -69,6 +91,7 @@ let [@ocamlformat "disable"] print ppf
       @[<hov 1>(are_lifting_conts@ %a)@]@ \
       @[<hov 1>(lifted_continuations@ %a)@]@ \
       @[<hov 1>(continuation_lifting_budget %d)@]@ \
+      @[<hov 1>(speculative_inlining_budget %a)@]@ \
       @[<hov 1>(continuations_to_specialize %a)@]@ \
       @[<hov 1>(specialization_map %a)@]\
       )@]"
@@ -88,6 +111,7 @@ let [@ocamlformat "disable"] print ppf
     (Format.pp_print_list ~pp_sep:Format.pp_print_space
        print_lifted_cont) lifted_continuations
     continuation_lifting_budget
+    print_speculative_inlining_budget speculative_inlining_budget
     Continuation.Set.print continuations_to_specialize
     (Continuation.Map.print (Apply_cont_rewrite_id.Map.print Continuation.print)) specialization_map
 
@@ -107,6 +131,7 @@ let create denv slot_offsets continuation_uses_env =
     are_lifting_conts = Are_lifting_conts.no_lifting At_toplevel;
     lifted_continuations = [];
     continuation_lifting_budget = Flambda_features.Expert.cont_lifting_budget ();
+    speculative_inlining_budget = Not_in_speculative_region;
     continuations_to_specialize = Continuation.Set.empty;
     specialization_map = Continuation.Map.empty
   }
@@ -122,6 +147,85 @@ let[@inline always] map_flow_acc t ~f = { t with flow_acc = f t.flow_acc }
 let[@inline always] map_denv t ~f = { t with denv = f t.denv }
 
 let[@inline always] with_denv t denv = { t with denv }
+
+let speculative_inlining_budget t = t.speculative_inlining_budget
+
+let with_speculative_inlining_budget t speculative_inlining_budget =
+  { t with speculative_inlining_budget }
+
+let enter_speculative_region t ~budget =
+  let creditable =
+    let max_credit =
+      Flambda_features.Inlining.speculative_inlining_budget_max_credit ()
+    in
+    if Float.compare max_credit 0. < 0
+    then Float.infinity
+    else max_credit *. budget
+  in
+  with_speculative_inlining_budget t
+    (Remaining { remaining = budget; pending_credit = 0.; creditable })
+
+let remaining_speculative_inlining_budget t =
+  match t.speculative_inlining_budget with
+  | Not_in_speculative_region -> None
+  | Remaining { remaining; _ } -> Some remaining
+  | Exhausted -> Some 0.
+
+let speculative_inlining_budget_exhausted t =
+  match t.speculative_inlining_budget with
+  | Exhausted -> true
+  | Not_in_speculative_region | Remaining _ -> false
+
+(* The budget is charged with the cost of code as the downwards traversal
+   produces it, i.e. with post-simplification sizes, rather than with the
+   pre-simplification size of the code being inlined. This matters for dead
+   branches: when a function is inlined at a call site where some arguments are
+   known, switches on those arguments are resolved on the way down and the
+   continuation handlers for the other arms are never traversed (see
+   [Simplify_let_cont_expr]), so they cost neither compile time nor code size.
+   Charging the pre-simplification size of the inlined body would charge for
+   those arms, and the inlinings it would refuse are exactly the cheapest and
+   most valuable ones: specialisations that discard most of the callee.
+   (Charging as the traversal proceeds also keeps the budget a bound on compile
+   time, since only traversed code is charged.)
+
+   The charge for a piece of code is its evaluated cost, i.e. its size less the
+   benefit of the operations its simplification removed, and may be negative.
+   The remaining budget never increases, however: a net credit is kept aside and
+   used to offset code charged later, so removed operations still buy code, and
+   the result is the same as charging the evaluated cost as long as the credit
+   is used. What the credit cannot do is refund budget already spent, so the
+   budget is a bound on the peak evaluated cost. The total credit that may be
+   granted within a region is limited (see [enter_speculative_region]), which
+   bounds the amount of code traversed. *)
+let charge_speculative_inlining_budget t cost_metrics =
+  match t.speculative_inlining_budget with
+  | Not_in_speculative_region | Exhausted -> t
+  | Remaining { remaining; pending_credit; creditable } ->
+    let args = DE.inlining_arguments t.denv in
+    let charge = Cost_metrics.evaluate ~args cost_metrics in
+    let speculative_inlining_budget =
+      if Float.compare charge 0. < 0
+      then
+        let credit = Float.min (-.charge) creditable in
+        Remaining
+          { remaining;
+            pending_credit = pending_credit +. credit;
+            creditable = creditable -. credit
+          }
+      else
+        let from_credit = Float.min charge pending_credit in
+        let remaining = remaining -. (charge -. from_credit) in
+        if Float.compare remaining 0. < 0
+        then Exhausted
+        else
+          Remaining
+            { remaining;
+              pending_credit = pending_credit -. from_credit;
+              creditable
+            }
+    in
+    { t with speculative_inlining_budget }
 
 let with_continuation_uses_env t ~cont_uses_env =
   { t with continuation_uses_env = cont_uses_env }

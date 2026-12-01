@@ -331,6 +331,10 @@ module Flambda2 : sig
       val default_arguments : inlining_arguments
       val speculative_inlining_only_if_arguments_useful : bool
       val speculative_inlining_track_lifted_constants : bool
+      val speculative_inlining_budget : bool
+      val speculative_inlining_budget_size_ratio : float
+      val speculative_inlining_budget_size : float
+      val speculative_inlining_budget_max_credit : float
     end
 
     val oclassic_arguments : inlining_arguments
@@ -358,6 +362,19 @@ module Flambda2 : sig
     val speculative_inlining_only_if_arguments_useful : bool ref
 
     val speculative_inlining_track_lifted_constants : bool ref
+
+    val speculative_inlining_budget : bool ref
+
+    val speculative_inlining_budget_size_ratio : float ref
+
+    (** The budget of a speculative inlining (see
+        [speculative_inlining_budget]); zero or less means: the inlining
+        threshold. *)
+    val speculative_inlining_budget_size : float ref
+
+    (** The most credit, as a multiple of the budget, that removed operations
+        may earn within one speculative region; negative means no limit. *)
+    val speculative_inlining_budget_max_credit : float ref
 
     val report_bin : bool ref
   end
