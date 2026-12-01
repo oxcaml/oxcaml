@@ -957,7 +957,8 @@ module Parsetree = struct
       plaw_attributes : attributes;
       plaw_loc : Location.t
     }
-    (** [law_? name p1 ... pn : A1 implies_ ... implies_ Ak implies_ C] *)
+    (** [law_? name p1 ... pn : A1 implies_ ... implies_ Ak implies_ C], where
+        each parameter [pi] is [x] or [(x : T)] *)
 
 
   (** {1 Class language} *)

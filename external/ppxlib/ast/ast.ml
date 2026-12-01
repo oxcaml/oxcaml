@@ -978,7 +978,8 @@ and extension_constructor_kind = Parsetree.extension_constructor_kind =
       plaw_attributes : attributes;
       plaw_loc : location
     }
-  (** [law_? name p1 ... pn : A1 implies_ ... implies_ Ak implies_ C] *)
+  (** [law_? name p1 ... pn : A1 implies_ ... implies_ Ak implies_ C], where
+      each parameter [pi] is [x] or [(x : T)] *)
 
 (** {1 Class language} *)
 (** {2 Type expressions for the class language} *)
