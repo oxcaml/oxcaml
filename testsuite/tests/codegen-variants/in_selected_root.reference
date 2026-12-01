@@ -1,5 +1,5 @@
-The base variant: 0 of 19 paths change
-A variant without a tree: 0 of 19 paths change
+The base variant: 0 of 20 paths change
+A variant without a tree: 0 of 20 paths change
 A variant with a tree:
   "<root>" -> "<root>/variants/<selected>"
   "<root>/" -> "<root>/variants/<selected>"
@@ -13,6 +13,7 @@ A variant with a tree:
   "<root>/only_in_default/a.cmxa"
   "<root>/unix/missing.cmxa"
   "<root>/a_file_in_the_tree"
+  "<root>/a_directory_in_the_tree"
   "<root>/variants"
   "<root>/variants/<selected>/unix"
   "<root>/variants/<other>/unix"
@@ -21,4 +22,4 @@ A variant with a tree:
   "unix.cmxa"
   ""
 Spelled like a file found in the variant's root: true
-The same variant, compiling to JavaScript: 0 of 19 paths change
+The same variant, compiling to JavaScript: 0 of 20 paths change

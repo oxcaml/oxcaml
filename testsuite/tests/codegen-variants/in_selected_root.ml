@@ -54,6 +54,7 @@ let paths =
     in_root "only_in_default/a.cmxa";
     in_root "unix/missing.cmxa";
     in_root "a_file_in_the_tree";
+    in_root "a_directory_in_the_tree";
     in_root "variants";
     in_root (variant_tree with_tree ^ "/unix");
     in_root (variant_tree other ^ "/unix");
@@ -102,6 +103,9 @@ let () =
          file: only a directory stands for a directory. *)
       in_root "a_file_in_the_tree/a.cmxa";
       in_root (variant_tree with_tree ^ "/a_file_in_the_tree");
+      (* And the converse: only a regular file stands for a regular file. *)
+      in_root "a_directory_in_the_tree";
+      in_root (variant_tree with_tree ^ "/a_directory_in_the_tree/a.cmxa");
       (* Never where a variant's tree is, in an installation; here to show
          that a path below variants/ is not looked up again. *)
       in_root

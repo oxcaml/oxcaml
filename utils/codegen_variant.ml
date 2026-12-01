@@ -270,10 +270,14 @@ let selected_root_mapping () =
         then path
         else
           let counterpart = List.fold_left Filename.concat root rest in
-          (* A directory is replaced by a directory only. *)
+          (* A directory is replaced by a directory only, and a file that is
+             not one by such a file only: what reads the path would fail on
+             the other kind. A path that names nothing is replaced by
+             either. *)
           if Sys.file_exists counterpart
-             && not
-                  (directory_exists path && not (directory_exists counterpart))
+             && ((not (Sys.file_exists path))
+                || Bool.equal (directory_exists path)
+                     (directory_exists counterpart))
           then counterpart
           else path
 
