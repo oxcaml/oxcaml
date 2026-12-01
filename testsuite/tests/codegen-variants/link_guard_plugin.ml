@@ -87,6 +87,14 @@
    all_modules = "${unit}.ml";
    program = "other_internal.cmxs";
    ocamlopt.byte;
+   program = "${test_build_directory}/host.exe";
+   arguments = "other_internal.cmxs";
+   output = "internal-host.output";
+   run;
+   reference =
+     "${test_source_directory}/link_guard_plugin.internal-host.reference";
+   check-program-output;
+   reference = "${undefined}";
    script = "${guard} refuse other-unit.${objext} \
      ${test_build_directory}/host.exe other_internal.cmxs mixed.cmxs";
    output = "internal-refusal.output";
@@ -130,7 +138,8 @@
    "mixed" is opened after "other" and is still refused. Where the compiler
    can write object files itself instead of calling the assembler
    (-internal-assembler: x86-64 Linux), the same holds of "other_internal",
-   which is "other" with its object files written that way.
+   which is "other" with its object files written that way: it is first
+   opened alone, so that the refusal of "mixed" after it is not its own.
 
    The program does not export the guard of its poll-insertion setting
    either: an object file in a plugin, or in another image of the process,
