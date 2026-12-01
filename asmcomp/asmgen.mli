@@ -81,8 +81,9 @@ val compile_phrase : ppf_dump:Format.formatter -> Cmm.phrase -> unit
     setting defines it, for the object files of that link alone
     ([emit_poll_insertion_of_startup], [emit_codegen_variant_guard_definition]).
     Only that second reference is emitted for the LLVM backend, whose object
-    files never have polls and are linked with those of the standard library,
-    which refer to the guard of the runtime.
+    files never have polls: the startup file of the program that takes them
+    refers to the guard of the runtime
+    ([emit_codegen_variant_guard_reference_of_startup]).
 
     Each reference is one word of data that refers to a symbol that exists to
     make a link fail: the system linker, or the loader of a shared object,
@@ -99,9 +100,15 @@ val compile_phrase : ppf_dump:Format.formatter -> Cmm.phrase -> unit
     settings. The functions of this module that compile an implementation emit
     them, except that the phrases of a toplevel do not refer to the guard of the
     poll-insertion setting, which the program that loads them does not export;
-    code that calls [Emit.begin_assembly] itself (the startup file, the cached
-    generic functions) calls this function after it. *)
+    code that calls [Emit.begin_assembly] itself (the cached generic functions)
+    calls this function after it. *)
 val emit_codegen_variant_guard_reference : unit -> unit
+
+(** The same references for the startup file of a program, which calls
+    [Emit.begin_assembly] itself. The guard of the runtime is referred to under
+    both backends here: when every unit of the program comes from the LLVM
+    backend, no other object file of the link refers to it. *)
+val emit_codegen_variant_guard_reference_of_startup : unit -> unit
 
 (** Emits a definition of the same symbol that is not exported from the shared
     object being linked (whatever assembles the file: the system assembler, the

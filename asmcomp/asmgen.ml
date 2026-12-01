@@ -244,6 +244,13 @@ let emit_codegen_variant_guard_reference () =
   emit_link_time_reference (codegen_variant_guard ());
   emit_poll_insertion_guard_reference ()
 
+(* The startup file of a program refers to the guard of the runtime under both
+   backends: when every unit of the program comes from the LLVM backend, no
+   other object file of the link does. *)
+let emit_codegen_variant_guard_reference_of_startup () =
+  emit_data [Cmm.Csymbol_address (codegen_variant_guard ())];
+  emit_poll_insertion_guard_reference ()
+
 let emit_codegen_variant_guard_definition () =
   emit_link_time_definition (codegen_variant_guard ());
   emit_link_time_definition (poll_insertion_guard ())

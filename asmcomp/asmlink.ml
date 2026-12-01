@@ -137,7 +137,7 @@ let make_startup_file linkenv unix ~ppf_dump ~sourcefile_for_dwarf genfns units
   if !Clflags.llvm_backend
   then Llvmize.begin_assembly ~is_startup:true ~sourcefile:sourcefile_for_dwarf
   else Emit.begin_assembly unix;
-  Asmgen.emit_codegen_variant_guard_reference ();
+  Asmgen.emit_codegen_variant_guard_reference_of_startup ();
   let compile_phrase p = Asmgen.compile_phrase ~ppf_dump p in
   let name_list = List.flatten (List.map (fun u -> u.defines) units) in
   (* In manual module init mode, entry_point and global_table should be empty *)
