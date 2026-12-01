@@ -1405,25 +1405,22 @@ module Layout = struct
         | Mask, _ -> mask
     end
 
-    let of_sort s sa =
-      let rec of_sort (s : Sort.t) sa =
-        match Sort.get_desc s with
-        | Var v when Sort.is_genvar v -> Some (Genvar (v, sa))
-        | Var _ -> None
-        | Base b -> Some (Static.of_base b sa)
-        | Product sorts ->
-          Option.map
-            (fun x -> Product x)
-            (* In all cases where sort products are turned into layout products,
-               [Scannable_axes.max] is used. The sort product doesn't store
-               enough information to make any other choice. *)
-            (Misc.Stdlib.List.map_option
-               (fun s -> of_sort s Scannable_axes.max)
-               sorts)
-        | Univar uv -> Some (Univar (uv, sa))
-        | Addressable s -> Option.map addressable (of_sort s sa)
-      in
-      of_sort s sa
+    let rec of_sort s sa =
+      match Sort.get_desc s with
+      | Var v when Sort.is_genvar v -> Some (Genvar (v, sa))
+      | Var _ -> None
+      | Base b -> Some (Static.of_base b sa)
+      | Product sorts ->
+        Option.map
+          (fun x -> Product x)
+          (* In all cases where sort products are turned into layout products,
+              [Scannable_axes.max] is used. The sort product doesn't store
+              enough information to make any other choice. *)
+          (Misc.Stdlib.List.map_option
+             (fun s -> of_sort s Scannable_axes.max)
+             sorts)
+      | Univar uv -> Some (Univar (uv, sa))
+      | Addressable s -> Option.map addressable (of_sort s sa)
 
     let of_flat_sort (s : Sort.Flat.t) sa =
       match s with
