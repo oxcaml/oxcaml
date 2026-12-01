@@ -127,8 +127,9 @@ val string_of_fingerprint : fingerprint -> string
     already honors OCAMLLIB/CAMLLIB), that of any other variant is
     [Config.standard_library]/variants/<name>, when that directory exists.
 
-    The flags are read at every call (they can change between files via
-    OCAMLPARAM), so callers must not capture the result at
+    The flags are read at every call (a line of
+    ocaml_compiler_internal_params that names a source file changes them
+    from that file on), so callers must not capture the result at
     module-initialization time. *)
 val selected_tree : unit -> string option
 
