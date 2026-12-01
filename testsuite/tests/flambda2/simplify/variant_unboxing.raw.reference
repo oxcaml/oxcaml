@@ -7,7 +7,6 @@ let $first_const_0 = Block 0 () in
                [ 0 | 0 of imm tagged |1 of imm tagged * val * val ] *
                [ 0 | 0 of imm tagged |1 of imm tagged * val * val ] ])
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : [ 0 | 0 of imm tagged * val
            |1 of imm tagged *
               [ 0 | 0 of imm tagged |1 of imm tagged * val * val ] *
@@ -17,58 +16,54 @@ let $first_const_0 = Block 0 () in
     let is_scrutinee_int = %tag_imm (prim) in
     let untagged = %untag_imm (is_scrutinee_int) in
     switch untagged
-      | 0 -> k5
-      | 1 -> k6)
-     where k6 =
+      | 0 -> k3
+      | 1 -> k4)
+     where k4 =
        let untagged = %untag_imm (param) in
-       cont k1 (0)
-     where k5 =
+       cont ret (0)
+     where k3 =
        let prim = %get_tag (param) in
        let scrutinee_tag = %tag_imm (prim) in
        let untagged = %untag_imm (scrutinee_tag) in
        switch untagged
-         | 0 -> k3
-         | 1 -> k4
-     where k4 =
+         | 0 -> k1
+         | 1 -> k2
+     where k2 =
        let Pfield = %block_load.[`2`] (param) in
        let Pfield_1 = %block_load.[`1`] (param) in
        let Pfield_2 = %block_load.[`0`] (param) in
        let Pmakeblock =
          %block.[`1`].my_alloc_region (Pfield_2, Pfield_1, Pfield)
        in
-       cont k1 (Pmakeblock)
-     where k3 =
+       cont ret (Pmakeblock)
+     where k1 =
        let Pfield = %block_load.[`0`] (param) in
        let Pmakeblock = %block.[`0`].my_alloc_region (Pfield, 0) in
-       cont k1 (Pmakeblock)
+       cont ret (Pmakeblock)
  in
  let code size(12)
-       is_empty_2 (t : val)
-         my_closure &my_alloc_region my_depth
-         -> k1 * k2
-         : imm tagged =
+       is_empty_2 (t : val) my_closure &my_alloc_region my_depth : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let Tree = %project_value_slot.[is_empty].[Tree] (my_closure) in
    (let Pfield = %block_load.[`0`] (Tree) in
-    apply &my_alloc_region Pfield (t) -> k3 * k2)
-     where k3
+    apply &my_alloc_region Pfield (t) -> k1 * exn)
+     where k1
              (`*match*` :
                 [ 0 | 0 of imm tagged * val |1 of imm tagged * val * val ]) =
        let prim = %is_int (`*match*`) in
        let Pisint = %tag_imm (prim) in
-       cont k1 (Pisint)
+       cont ret (Pisint)
  in
  let code inline(always) loopify(never) size(27)
        Tree_operations_1 (Tree : val)
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : val =
    let next_depth = rec_info (succ my_depth) in
    let is_empty = closure is_empty_2 @is_empty &my_alloc_region
    with { Tree = Tree }
    in
    let Pmakeblock = %block.[`0`].my_alloc_region (is_empty) in
-   cont k1 (Pmakeblock)
+   cont ret (Pmakeblock)
  in
  (let descr = closure descr_0 @descr &toplevel in
   let Pmakeblock = %block.[`0`].`toplevel` (descr) in

@@ -1,30 +1,29 @@
 let $first_const_0 = Block 0 () in
 (let code rec loopify(never) size(25)
-       foo_0 (x : imm tagged) my_closure &my_alloc_region my_depth -> k1 * k2 =
+       foo_0 (x : imm tagged) my_closure &my_alloc_region my_depth =
    let next_depth = rec_info (succ my_depth) in
    (let Popaque = %opaque (1) in
     (let untagged = %untag_imm (Popaque) in
      switch untagged
-       | 0 -> k5
-       | 1 -> k6)
-      where k6 =
-        cont k3
-      where k5 =
-        cont k4)
-     where k4 =
+       | 0 -> k3
+       | 1 -> k4)
+      where k4 =
+        cont k1
+      where k3 =
+        cont k2)
+     where k2 =
        let int_sub = %int_barith.sub (x, 1) in
        apply direct(foo_0 &my_alloc_region)
-         my_closure ~ depth my_depth -> next_depth (int_sub) -> k1 * k2
-     where k3 =
+         my_closure ~ depth my_depth -> next_depth (int_sub) -> ret * exn
+     where k1 =
        let int_add = %int_barith.add (x, 1) in
        apply direct(foo_0 &my_alloc_region)
-         my_closure ~ depth my_depth -> next_depth (int_add) -> k1 * k2
+         my_closure ~ depth my_depth -> next_depth (int_add) -> ret * exn
  in
- let code size(5)
-       bar_1 (x : imm tagged) my_closure &my_alloc_region my_depth -> k1 * k2 =
+ let code size(5) bar_1 (x : imm tagged) my_closure &my_alloc_region my_depth =
    let next_depth = rec_info (succ my_depth) in
    let foo = %project_value_slot.[bar].[foo] (my_closure) in
-   apply direct(foo_0 &my_alloc_region) unroll(2) foo (x) -> k1 * k2
+   apply direct(foo_0 &my_alloc_region) unroll(2) foo (x) -> ret * exn
  in
  let foo = closure foo_0 @foo &toplevel in
  let bar = closure bar_1 @bar &toplevel with { foo = foo } in

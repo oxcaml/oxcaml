@@ -20,53 +20,45 @@ apply direct(init_mod_4 &toplevel)
          let code loopify(never) size(27) newer_version_of(foo_2)
                foo_2_1 (_i, t : [ 0 | 0 of val ])
                  my_closure &my_alloc_region my_depth
-                 -> k * k1
                  : [ 0 | 0 of val ] =
            let X = %project_value_slot.[foo].[X] (my_closure) in
            let prim = %is_int (t) in
            switch prim
-             | 0 -> k2
-             | 1 -> k (0)
-             where k2 =
+             | 0 -> k
+             | 1 -> ret (0)
+             where k =
                ((let Pfield = %block_load.[`0`] (t) in
                  let Pfield_1 = %block_load.[`0`] (X) in
-                 apply &my_alloc_region Pfield_1 (Pfield) -> k2 * k1)
-                  where k2 (apply_result : val) =
+                 apply &my_alloc_region Pfield_1 (Pfield) -> k * exn)
+                  where k (apply_result : val) =
                     let Pmakeblock =
                       %block.[`0`].my_alloc_region (apply_result)
                     in
-                    cont k (Pmakeblock))
+                    cont ret (Pmakeblock))
          in
          let code loopify(never) size(7) newer_version_of(na_1)
                na_1_1 (x : val)
                  my_closure &my_alloc_region my_depth
-                 -> k * k1
                  : [ 0 | 0 of val ] =
            let Pmakeblock = %block.[`0`].my_alloc_region (x) in
-           cont k (Pmakeblock)
+           cont ret (Pmakeblock)
          in
          let $na_6 = closure na_1_1 @na &toplevel in
          let code loopify(never) size(45) newer_version_of(Make_0)
-               Make_0_1 (X : val)
-                 my_closure &my_alloc_region my_depth
-                 -> k * k1
-                 : val =
+               Make_0_1 (X : val) my_closure &my_alloc_region my_depth : val =
            let foo = closure foo_2_1 @foo &my_alloc_region with { X = X } in
            let Pmakeblock = %block.[`0`].my_alloc_region (0, $na_6, foo) in
-           cont k (Pmakeblock)
+           cont ret (Pmakeblock)
          in
          let $Make_5 = closure Make_0_1 @Make &toplevel in
          let $Pmakeblock_7 = Block 0 ($Make_5) in
          ((let $foo_8 =
              closure foo_3_1 @foo_1 &toplevel
            and code loopify(never) size(8) newer_version_of(foo_3)
-                 foo_3_1 (t : val)
-                   my_closure &my_alloc_region my_depth
-                   -> k1 * k2
-                   : val =
+                 foo_3_1 (t : val) my_closure &my_alloc_region my_depth : val =
              let M_1 = %project_value_slot.[foo_1].[M] ($foo_8) in
              let Pfield = %block_load.[`0`] (M_1) in
-             apply &my_alloc_region Pfield (42, t) -> k1 * k2
+             apply &my_alloc_region Pfield (42, t) -> ret * exn
              with { M = M }
            in
            let $Pmakeblock_9 = Block 0 ($foo_8) in

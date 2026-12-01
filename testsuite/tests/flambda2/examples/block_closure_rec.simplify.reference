@@ -2,12 +2,12 @@ let code foo_0 deleted in
 let $foo_1 =
   closure foo_0_1 @foo &toplevel
 and code rec loopify(never) size(8) newer_version_of(foo_0)
-      foo_0_1 (x) my_closure &my_alloc_region my_depth -> k * k1 : val =
+      foo_0_1 (x) my_closure &my_alloc_region my_depth : val =
   let Pmakeblock =
     %block.[`0`].my_alloc_region
       (3505894, $foo_1 ~ depth my_depth -> succ my_depth)
   in
-  cont k (Pmakeblock)
+  cont ret (Pmakeblock)
 in
 let $. = Block 0 ($foo_1) in
 cont ret ($.)

@@ -2,33 +2,30 @@ let $first_const_0 = Block 0 () in
 (let code size(3)
        g_1 (param : imm tagged)
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let x = %project_value_slot.[g].[x] (my_closure) in
    let h = %project_function_slot.[g].[h] (my_closure) in
-   cont k1 (0)
+   cont ret (0)
  in
  let code size(7)
-       h_2 (param : imm tagged)
-         my_closure &my_alloc_region my_depth
-         -> k1 * k2 =
+       h_2 (param : imm tagged) my_closure &my_alloc_region my_depth =
    let next_depth = rec_info (succ my_depth) in
    let x = %project_value_slot.[h].[x] (my_closure) in
    let g = %project_function_slot.[h].[g] (my_closure) in
    apply direct(g_1 &my_alloc_region)
-     (g ~ depth my_depth -> next_depth : _ -> imm tagged) (0) -> k3 * k2
-     where k3 (apply_result : imm tagged) =
-       cont k1 (x)
+     (g ~ depth my_depth -> next_depth : _ -> imm tagged) (0) -> k1 * exn
+     where k1 (apply_result : imm tagged) =
+       cont ret (x)
  in
  let code inline(always) size(22)
-       make_0 (x) my_closure &my_alloc_region my_depth -> k1 * k2 : val =
+       make_0 (x) my_closure &my_alloc_region my_depth : val =
    let next_depth = rec_info (succ my_depth) in
    let g = closure g_1 @g &my_alloc_region
    and h = closure h_2 @h &my_alloc_region
    with { x = x }
    in
-   cont k1 (h)
+   cont ret (h)
  in
  let make = closure make_0 @make &toplevel in
  apply direct(make_0 &toplevel) (make : _ -> val) (0) -> k1 * exn

@@ -2,22 +2,18 @@ let $first_const_0 = Block 0 () in
 (let code size(1)
        `fn[tests13.ml:30,44--59]_2` (param : imm tagged)
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : [ 0 | 0 of val * val ] =
    let next_depth = rec_info (succ my_depth) in
-   cont k1 (0)
+   cont ret (0)
  in
  let code size(1)
-       `fn[tests13.ml:30,31--43]_3` (x)
-         my_closure &my_alloc_region my_depth
-         -> k1 * k2 =
+       `fn[tests13.ml:30,31--43]_3` (x) my_closure &my_alloc_region my_depth =
    let next_depth = rec_info (succ my_depth) in
-   cont k1 (x)
+   cont ret (x)
  in
  let code size(26)
        `fn[tests13.ml:27,2--118]_1` (param : imm tagged)
-         my_closure &my_alloc_region my_depth
-         -> k1 * k2 =
+         my_closure &my_alloc_region my_depth =
    let next_depth = rec_info (succ my_depth) in
    let i = %project_value_slot.[`fn[tests13.ml:27,2--118]`].[i] (my_closure)
    in
@@ -37,12 +33,11 @@ let $first_const_0 = Block 0 () in
    apply &my_alloc_region inlined(never)
      map_foo
        (`fn[tests13.ml:30,31--43]`, `fn[tests13.ml:30,44--59]`, 0)
-       -> k1 * k2
+       -> ret * exn
  in
  let code inline(always) size(36)
        bar_0 (i : imm tagged, map_foo : val)
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : val =
    let next_depth = rec_info (succ my_depth) in
    let `fn[tests13.ml:27,2--118]` =
@@ -50,69 +45,67 @@ let $first_const_0 = Block 0 () in
        &my_alloc_region
    with { i = i; map_foo = map_foo }
    in
-   cont k1 (`fn[tests13.ml:27,2--118]`)
+   cont ret (`fn[tests13.ml:27,2--118]`)
  in
  let code size(1)
        `fn[tests13.ml:41,15--28]_5` (param : imm tagged)
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : [ 0 | 0 of val * val ] =
    let next_depth = rec_info (succ my_depth) in
-   cont k1 (0)
+   cont ret (0)
  in
  let code rec size(72)
        map_foo_4 (f : val, seq : val, param : imm tagged)
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : [ 0 | 0 of val * val ] =
    let next_depth = rec_info (succ my_depth) in
    let bar = %project_value_slot.[map_foo].[bar] (my_closure) in
-   apply &my_alloc_region seq (0) -> k3 * k2
-     where k3 (`*match*` : [ 0 | 0 of val * val ]) =
+   apply &my_alloc_region seq (0) -> k1 * exn
+     where k1 (`*match*` : [ 0 | 0 of val * val ]) =
        ((let prim = %is_int (`*match*`) in
          let Pisint = %tag_imm (prim) in
          (let untagged = %untag_imm (Pisint) in
           switch untagged
-            | 0 -> k4
-            | 1 -> k1 (0))
-           where k4 =
-             cont k3)
-          where k3 =
+            | 0 -> k2
+            | 1 -> ret (0))
+           where k2 =
+             cont k1)
+          where k1 =
             ((let Popaque = %opaque (0) in
               (let untagged = %untag_imm (Popaque) in
                switch untagged
-                 | 0 -> k6
-                 | 1 -> k7)
-                where k7 =
-                  cont k4
-                where k6 =
-                  cont k5)
-               where k5 =
+                 | 0 -> k4
+                 | 1 -> k5)
+                where k5 =
+                  cont k2
+                where k4 =
+                  cont k3)
+               where k3 =
                  apply direct(bar_0 &my_alloc_region)
                    (bar : _ -> val)
                      (20, my_closure ~ depth my_depth -> next_depth)
-                     -> k3 * k2
-               where k4 =
+                     -> k1 * exn
+               where k2 =
                  apply direct(bar_0 &my_alloc_region)
                    (bar : _ -> val)
                      (10, my_closure ~ depth my_depth -> next_depth)
-                     -> k3 * k2
-               where k3 (g : val) =
-                 (apply &my_alloc_region inlined(always) g (0) -> k3 * k2
-                    where k3 (g_result : [ 0 | 0 of val * val ]) =
+                     -> k1 * exn
+               where k1 (g : val) =
+                 (apply &my_alloc_region inlined(always) g (0) -> k1 * exn
+                    where k1 (g_result : [ 0 | 0 of val * val ]) =
                       let Popaque = %opaque (g_result) in
                       let `fn[tests13.ml:41,15--28]` =
                         closure `fn[tests13.ml:41,15--28]_5`
                           @`fn[tests13.ml:41,15--28]` &my_alloc_region
                       in
                       ((let Pfield = %block_load.[`0`] (`*match*`) in
-                        apply &my_alloc_region f (Pfield) -> k3 * k2)
-                         where k3 (apply_result : val) =
+                        apply &my_alloc_region f (Pfield) -> k1 * exn)
+                         where k1 (apply_result : val) =
                            let Pmakeblock =
                              %block.[`0`].my_alloc_region
                                (apply_result, `fn[tests13.ml:41,15--28]`)
                            in
-                           cont k1 (Pmakeblock)))))
+                           cont ret (Pmakeblock)))))
  in
  let bar = closure bar_0 @bar &toplevel in
  let map_foo = closure map_foo_4 @map_foo &toplevel with { bar = bar } in

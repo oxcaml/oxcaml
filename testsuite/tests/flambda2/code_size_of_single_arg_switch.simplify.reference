@@ -6,10 +6,9 @@ let $switch_block_2 = Value_array [|1; 2; 4|] in
 let code loopify(never) size(2) newer_version_of(switch_converted_to_lookup_table_0)
       switch_converted_to_lookup_table_0_1 (x : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   let arg = %array_load.`imm` ($switch_block_2, x) in
-  cont k (arg)
+  cont ret (arg)
 in
 let $switch_converted_to_lookup_table_1 =
   closure switch_converted_to_lookup_table_0_1
@@ -18,10 +17,9 @@ in
 let code loopify(never) size(4) newer_version_of(switch_converted_to_lookup_table'_1)
       switch_converted_to_lookup_table'_1_1 (x : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   apply direct(switch_converted_to_lookup_table_0_1 &my_alloc_region)
-    ($switch_converted_to_lookup_table_1 : _ -> imm tagged) (x) -> k * k1
+    ($switch_converted_to_lookup_table_1 : _ -> imm tagged) (x) -> ret * exn
 in
 let $switch_converted_to_lookup_table'_3 =
   closure switch_converted_to_lookup_table'_1_1
@@ -30,10 +28,9 @@ in
 let code loopify(never) size(3) newer_version_of(switch_converted_to_affine_2)
       switch_converted_to_affine_2_1 (x : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   let final_arg = %int_barith.add (7, x) in
-  cont k (final_arg)
+  cont ret (final_arg)
 in
 let $switch_converted_to_affine_4 =
   closure switch_converted_to_affine_2_1 @switch_converted_to_affine
@@ -42,10 +39,9 @@ in
 let code loopify(never) size(4) newer_version_of(switch_converted_to_affine'_3)
       switch_converted_to_affine'_3_1 (x : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   apply direct(switch_converted_to_affine_2_1 &my_alloc_region)
-    ($switch_converted_to_affine_4 : _ -> imm tagged) (x) -> k * k1
+    ($switch_converted_to_affine_4 : _ -> imm tagged) (x) -> ret * exn
 in
 let $switch_converted_to_affine'_5 =
   closure switch_converted_to_affine'_3_1 @switch_converted_to_affine'

@@ -16,10 +16,9 @@ let code all_boolean_simplifications_0 deleted in
 let code loopify(never) size(2) newer_version_of(all_boolean_simplifications_0)
       all_boolean_simplifications_0_1 (x, param : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : val * val * val =
   let not_scrutinee = %boolean_not (param) in
-  cont k (param, not_scrutinee, x)
+  cont ret (param, not_scrutinee, x)
 in
 let $all_boolean_simplifications_3 =
   closure all_boolean_simplifications_0_1 @all_boolean_simplifications
@@ -42,11 +41,10 @@ let $switch_block_7 = Value_array [|0; 0; $const_block_5; $const_block_5|] in
 let code loopify(never) size(4) newer_version_of(all_large_simplifications_1)
       all_large_simplifications_1_1 (x, param : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : val * val * val * val =
   let final_arg = %int_barith.add (1, param) in
   let arg = %array_load ($switch_block_7, param) in
-  cont k (param, x, final_arg, arg)
+  cont ret (param, x, final_arg, arg)
 in
 let $all_large_simplifications_6 =
   closure all_large_simplifications_1_1 @all_large_simplifications &toplevel
@@ -66,11 +64,10 @@ let code shared_affine_functions_2 deleted in
 let code loopify(never) size(7) newer_version_of(shared_affine_functions_2)
       shared_affine_functions_2_1 (param : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : val * val =
   let scaled_arg = %int_barith.mul (param, 2) in
   let final_arg = %int_barith.add (1, scaled_arg) in
-  cont k (scaled_arg, final_arg)
+  cont ret (scaled_arg, final_arg)
 in
 let $shared_affine_functions_10 =
   closure shared_affine_functions_2_1 @shared_affine_functions &toplevel
@@ -93,10 +90,9 @@ in
 let code loopify(never) size(2) newer_version_of(shared_lookup_table_3)
       shared_lookup_table_3_1 (param : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : val * val * val =
   let arg = %array_load ($switch_block_14, param) in
-  cont k (param, arg, arg)
+  cont ret (param, arg, arg)
 in
 let $shared_lookup_table_13 =
   closure shared_lookup_table_3_1 @shared_lookup_table &toplevel
@@ -118,11 +114,10 @@ let $switch_block_18 = Value_array [|0; 1; 0; 1|] in
 let code loopify(never) size(3) newer_version_of(multiple_lookup_tables_4)
       multiple_lookup_tables_4_1 (param : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : val * val =
   let arg = %array_load.`imm` ($switch_block_18, param) in
   let arg_1 = %array_load.`imm` ($switch_block_19, param) in
-  cont k (arg, arg_1)
+  cont ret (arg, arg_1)
 in
 let $multiple_lookup_tables_17 =
   closure multiple_lookup_tables_4_1 @multiple_lookup_tables &toplevel
@@ -150,22 +145,21 @@ let $switch_block_25 = Value_array [|0; 2; 1|] in
 let code loopify(never) size(30) newer_version_of(offset_lookup_table_5)
       offset_lookup_table_5_1 (i : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   (let prim = %int_comp.ne (i, 0) in
    switch prim
-     | 0 -> k2 (1i)
-     | 1 -> k3
-     where k3 =
+     | 0 -> k (1i)
+     | 1 -> k1
+     where k1 =
        let prim_1 = %int_comp.ne (i, 1) in
        switch prim_1
-         | 0 -> k2 (2i)
-         | 1 -> k2 (3i))
-    where k2 (naked_immediate : imm) =
+         | 0 -> k (2i)
+         | 1 -> k (3i))
+    where k (naked_immediate : imm) =
       let tagged_scrutinee = %tag_imm (naked_immediate) in
       let offset_scrutinee = %int_barith.add (tagged_scrutinee, -1) in
       let arg = %array_load.`imm` ($switch_block_25, offset_scrutinee) in
-      cont k (arg)
+      cont ret (arg)
 in
 let $offset_lookup_table_24 =
   closure offset_lookup_table_5_1 @offset_lookup_table &toplevel
@@ -214,15 +208,14 @@ let $switch_block_32 = Int_array [|0; 0; 1|] in
 let code loopify(never) size(14) newer_version_of(poison_prevents_boolean_not_6)
       poison_prevents_boolean_not_6_1 (b : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   (let arg = %array_load.`int` ($switch_block_32, b) in
    let final_arg = %int_barith.sub (1, b) in
-   cont k2 (arg, final_arg))
-    where k2 (is_int : imm, unboxed_field_0_0) =
+   cont k (arg, final_arg))
+    where k (is_int : imm, unboxed_field_0_0) =
       switch is_int
-        | 0 -> k (unboxed_field_0_0)
-        | 1 -> k (0)
+        | 0 -> ret (unboxed_field_0_0)
+        | 1 -> ret (0)
 in
 let $poison_prevents_boolean_not_31 =
   closure poison_prevents_boolean_not_6_1 @poison_prevents_boolean_not

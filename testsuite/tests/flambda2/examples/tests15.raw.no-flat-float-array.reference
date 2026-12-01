@@ -7,23 +7,22 @@
  let code size(20)
        list_to_array_0 (param : [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : val array =
    let next_depth = rec_info (succ my_depth) in
    (let prim = %is_int (param) in
     let Pisint = %tag_imm (prim) in
     (let untagged = %untag_imm (Pisint) in
      switch untagged
-       | 0 -> k5
-       | 1 -> k6)
-      where k6 =
-        cont k3
-      where k5 =
-        cont k4)
-     where k4 =
-       cont k2 pop(regular k2) ($Pmakeblock_2)
-     where k3 =
-       cont k1 ($empty_array_3)
+       | 0 -> k3
+       | 1 -> k4)
+      where k4 =
+        cont k1
+      where k3 =
+        cont k2)
+     where k2 =
+       cont exn pop(regular exn) ($Pmakeblock_2)
+     where k1 =
+       cont ret ($empty_array_3)
  in
  let code size(18)
        is_c_1
@@ -32,7 +31,6 @@
             [ 0 of imm tagged |1 of imm tagged |2 of imm tagged
             |3 of imm tagged ])
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    (let prim = %get_tag (param) in
@@ -40,58 +38,53 @@
     let untagged = %untag_imm (scrutinee_tag) in
     let eq = %int_comp.`imm`.eq (untagged, 2i) in
     switch eq
-      | 0 -> k3
-      | 1 -> k1 (1))
-     where k3 =
-       cont k1 (0)
+      | 0 -> k1
+      | 1 -> ret (1))
+     where k1 =
+       cont ret (0)
  in
  let code size(6)
        set_to_x_2 (b : val, i : imm tagged)
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let prim = %num_conv.[tagged_imm].[`int8`] (120) in
    let prim_1 = %num_conv.[tagged_imm].[`nativeint`] (i) in
    let Pbytessetu = %bytes_or_bigstring_set.bytes.[`8`] (b, prim_1, prim) in
-   cont k1 (Pbytessetu)
+   cont ret (Pbytessetu)
  in
  let code size(3)
        classical_id_3 (b : imm tagged)
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let Pnot = %boolean_not (b) in
    let Pnot_1 = %boolean_not (Pnot) in
-   cont k1 (Pnot_1)
+   cont ret (Pnot_1)
  in
  let code size(8)
        swapped_4 (param : imm tagged)
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let int_bswap = %int_uarith.bswp (287454020) in
-   cont k1 (int_bswap)
+   cont ret (int_bswap)
  in
  let code size(3)
        negate_5 (x : imm tagged)
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let int_neg = %int_barith.sub (0, x) in
-   cont k1 (int_neg)
+   cont ret (int_neg)
  in
  let code size(2)
        foo_6 (x : imm tagged)
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let int_or = %int_barith.or (x, 42) in
-   cont k1 (int_or)
+   cont ret (int_or)
  in
  let $immstring_4 = " \\ \n " in
  let list_to_array = closure list_to_array_0 @list_to_array &toplevel in

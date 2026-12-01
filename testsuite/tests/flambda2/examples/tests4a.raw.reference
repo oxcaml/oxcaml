@@ -2,22 +2,21 @@ let $first_const_0 = Block 0 () in
 (let code size(22)
        pr2162_3_as_int64_0 (z : imm tagged, x : imm tagged)
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    (let untagged = %untag_imm (z) in
     switch untagged
-      | 0 -> k3 (x)
-      | 1 -> k5)
-     where k5 =
-       cont k4
-     where k4 =
+      | 0 -> k1 (x)
+      | 1 -> k3)
+     where k3 =
+       cont k2
+     where k2 =
        let int_mul = %int_barith.mul (x, 2) in
-       cont k3 (int_mul)
-     where k3 (y : imm tagged) =
+       cont k1 (int_mul)
+     where k1 (y : imm tagged) =
        let prim = %phys_eq (y, x) in
        let eq = %tag_imm (prim) in
-       cont k1 (eq)
+       cont ret (eq)
  in
  let pr2162_3_as_int64 =
    closure pr2162_3_as_int64_0 @pr2162_3_as_int64 &toplevel

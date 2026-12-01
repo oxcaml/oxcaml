@@ -1,32 +1,26 @@
 (let code size(1)
        fn_3 (z : imm tagged)
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : imm tagged =
-   cont k1 (0)
+   cont ret (0)
  in
  let $s0 = closure fn_3 @fn &toplevel in
  let code inline(never) size(1)
-       g_1 (y : imm tagged)
-         my_closure &my_alloc_region my_depth
-         -> k1 * k2
-         : val =
-   cont k1 ($s0)
+       g_1 (y : imm tagged) my_closure &my_alloc_region my_depth : val =
+   cont ret ($s0)
  in
  let code size(11)
        fn_2 (param : imm tagged)
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : imm tagged =
    let g = %project_value_slot.[fn_1].[g] (my_closure) in
-   apply direct(g_1 &my_alloc_region) g (0) -> k3 * k2
-     where k3 (func) =
-       apply &my_alloc_region func (0) -> k1 * k2
+   apply direct(g_1 &my_alloc_region) g (0) -> k1 * exn
+     where k1 (func) =
+       apply &my_alloc_region func (0) -> ret * exn
  in
  let code inline(never) size(27)
        f_0 (param : imm tagged)
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let bind = %project_value_slot.[f].[bind] (my_closure) in
@@ -34,7 +28,7 @@
    let fn = closure fn_2 @fn_1 &my_alloc_region
    with { g = g ~ depth my_depth -> next_depth }
    in
-   apply &my_alloc_region bind (fn) -> k1 * k2
+   apply &my_alloc_region bind (fn) -> ret * exn
  in
  let $s1 = Block 0 () in
  let bind = %opaque (0) in

@@ -15,18 +15,18 @@ let $Pmakeblock_6 =
 in
 let code of__debug_2 deleted in
 let code loopify(never) size(3) newer_version_of(init_0)
-      init_0_1 (x, y) my_closure &my_alloc_region my_depth -> k * k1 =
-  cont k1 pop(regular k1) ($Pmakeblock_2)
+      init_0_1 (x, y) my_closure &my_alloc_region my_depth =
+  cont exn pop(regular exn) ($Pmakeblock_2)
 in
 let $init_7 = closure init_0_1 @init &toplevel in
 let code loopify(never) size(3) newer_version_of(of__unsafe_1)
-      of__unsafe_1_1 (a) my_closure &my_alloc_region my_depth -> k * k1 =
-  cont k1 pop(regular k1) ($Pmakeblock_4)
+      of__unsafe_1_1 (a) my_closure &my_alloc_region my_depth =
+  cont exn pop(regular exn) ($Pmakeblock_4)
 in
 let $of__unsafe_8 = closure of__unsafe_1_1 @of__unsafe &toplevel in
 let code loopify(never) size(3) newer_version_of(of__debug_2)
-      of__debug_2_1 (a) my_closure &my_alloc_region my_depth -> k * k1 =
-  cont k1 pop(regular k1) ($Pmakeblock_6)
+      of__debug_2_1 (a) my_closure &my_alloc_region my_depth =
+  cont exn pop(regular exn) ($Pmakeblock_6)
 in
 let $of__debug_9 = closure of__debug_2_1 @of__debug &toplevel in
 let $Pmakeblock_10 =

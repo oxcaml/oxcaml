@@ -6,33 +6,31 @@ and $g_2 =
 and code rec loopify(never) size(18) newer_version_of(g_1)
       g_1_1 (y : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   let prim = %int_comp.gt (y, 3) in
   switch prim
-    | 0 -> k (7)
-    | 1 -> k2
-    where k2 =
+    | 0 -> ret (7)
+    | 1 -> k
+    where k =
       let int_sub = %int_barith.sub (y, 1) in
       apply direct(f_0_1 &my_alloc_region)
         ($f_1 ~ depth my_depth -> succ my_depth : _ -> imm tagged)
           (int_sub)
-          -> k * k1
+          -> ret * exn
 and code rec loopify(never) size(18) newer_version_of(f_0)
       f_0_1 (x : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   let prim = %int_comp.lt (x, 4) in
   switch prim
-    | 0 -> k (42)
-    | 1 -> k2
-    where k2 =
+    | 0 -> ret (42)
+    | 1 -> k
+    where k =
       let int_sub = %int_barith.sub (x, 1) in
       apply direct(g_1_1 &my_alloc_region)
         ($g_2 ~ depth my_depth -> succ my_depth : _ -> imm tagged)
           (int_sub)
-          -> k * k1
+          -> ret * exn
 in
 let $. = Block 0 ($f_1, $g_2) in
 cont ret ($.)

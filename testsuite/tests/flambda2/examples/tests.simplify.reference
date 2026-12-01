@@ -3,9 +3,8 @@ let code f_1 deleted in
 let code inline(always) loopify(never) size(1) newer_version_of(to_inline_0)
       to_inline_0_1 (_x, _y)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
-  cont k (42)
+  cont ret (42)
 in
 let $to_inline_1 = closure to_inline_0_1 @to_inline &toplevel in
 let code loopify(never) size(22) newer_version_of(f_1)
@@ -16,17 +15,16 @@ let code loopify(never) size(22) newer_version_of(f_1)
          x' : imm tagged,
          y' : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   let prim = %is_int (m) in
   switch prim
-    | 0 -> k2
-    | 1 -> k (0)
-    where k2 =
+    | 0 -> k
+    | 1 -> ret (0)
+    where k =
       let prim_1 = %is_int (n) in
       switch prim_1
-        | 0 -> k (42)
-        | 1 -> k (1)
+        | 0 -> ret (42)
+        | 1 -> ret (1)
 in
 let $f_2 = closure f_1_1 @f &toplevel in
 let $. = Block 0 ($to_inline_1, $f_2) in

@@ -2,32 +2,31 @@ let $first_const_0 = Block 0 () in
 (let code size(38)
        f_0 (bit : imm tagged, bit' : imm tagged)
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    (let prim = %int_comp.lt (bit', 0) in
     let int_lessthan = %tag_imm (prim) in
     (let untagged = %untag_imm (int_lessthan) in
      switch untagged
-       | 0 -> k5
-       | 1 -> k3 (0))
-      where k5 =
-        cont k4)
-     where k4 =
+       | 0 -> k3
+       | 1 -> k1 (0))
+      where k3 =
+        cont k2)
+     where k2 =
        let prim = %int_comp.gt (bit, bit') in
        let int_greaterthan = %tag_imm (prim) in
-       cont k3 (int_greaterthan)
-     where k3 (c : imm tagged) =
+       cont k1 (int_greaterthan)
+     where k1 (c : imm tagged) =
        ((let untagged = %untag_imm (c) in
          switch untagged
-           | 0 -> k1 (0)
-           | 1 -> k4)
-          where k4 =
-            cont k3
-          where k3 =
+           | 0 -> ret (0)
+           | 1 -> k2)
+          where k2 =
+            cont k1
+          where k1 =
             let prim = %phys_ne (bit, 0) in
             let noteq = %tag_imm (prim) in
-            cont k1 (noteq))
+            cont ret (noteq))
  in
  let f = closure f_0 @f &toplevel in
  let Pmakeblock = %block.[`0`].`toplevel` (f) in

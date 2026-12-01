@@ -2,7 +2,6 @@ let $first_const_0 = Block 0 () in
 (let code rec size(8)
        f_0 (param : imm tagged)
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : [ 0 of val * val ] =
    let next_depth = rec_info (succ my_depth) in
    let Pmakeblock =
@@ -10,7 +9,7 @@ let $first_const_0 = Block 0 () in
        (my_closure ~ depth my_depth -> next_depth,
         my_closure ~ depth my_depth -> next_depth)
    in
-   cont k1 (Pmakeblock)
+   cont ret (Pmakeblock)
  in
  let f = closure f_0 @f &toplevel in
  let Pmakeblock = %block.[`0`].`toplevel` (f) in

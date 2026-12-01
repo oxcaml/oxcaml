@@ -1,22 +1,19 @@
 let $first_const_0 = Block 0 () in
 (let code size(17)
-       main_0 (x)
-         my_closure &my_alloc_region my_depth
-         -> k1 * k2
-         : imm tagged =
+       main_0 (x) my_closure &my_alloc_region my_depth : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    (let prim = %is_null (x) in
     let Pisnull = %tag_imm (prim) in
     (let untagged = %untag_imm (Pisnull) in
      switch untagged
-       | 0 -> k4
-       | 1 -> k5)
-      where k5 =
-        cont k3 (1)
-      where k4 =
-        cont k3 (0))
-     where k3 (y) =
-       cont k1 (y)
+       | 0 -> k2
+       | 1 -> k3)
+      where k3 =
+        cont k1 (1)
+      where k2 =
+        cont k1 (0))
+     where k1 (y) =
+       cont ret (y)
  in
  let main = closure main_0 @main &toplevel in
  let Pmakeblock = %block.[`0`].`toplevel` (main) in

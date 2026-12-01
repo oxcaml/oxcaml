@@ -2,17 +2,16 @@ let code f_0 deleted in
 let code loopify(never) size(31) newer_version_of(f_0)
       f_0_1 (x : imm tagged, init : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   let prim = %int_comp.le (0, x) in
   switch prim
-    | 0 -> k (init)
-    | 1 -> k2
-    where k2 =
+    | 0 -> ret (init)
+    | 1 -> k
+    where k =
       let prim_1 = %untag_imm (x) in
       let for_stop_naked = %num_conv.[`imm`].[`int64`] (prim_1) in
-      (cont k2 (0L, init)
-         where rec k2 (for_counter_naked : int64, m_unboxed0 : imm tagged) =
+      (cont k (0L, init)
+         where rec k (for_counter_naked : int64, m_unboxed0 : imm tagged) =
            let prim_2 = %num_conv.[`int64`].[`imm`] (for_counter_naked) in
            let i = %tag_imm (prim_2) in
            let int_add = %int_barith.add (m_unboxed0, i) in
@@ -22,8 +21,8 @@ let code loopify(never) size(31) newer_version_of(f_0)
            let prim_3 = %int_comp.`int64`.le (for_next_naked, for_stop_naked)
            in
            switch prim_3
-             | 0 -> k (int_add)
-             | 1 -> k2 (for_next_naked, int_add))
+             | 0 -> ret (int_add)
+             | 1 -> k (for_next_naked, int_add))
 in
 let $f_1 = closure f_0_1 @f &toplevel in
 let $. = Block 0 ($f_1) in

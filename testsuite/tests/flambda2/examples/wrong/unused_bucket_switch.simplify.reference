@@ -2,8 +2,8 @@ let code opaque_0 deleted in
 let $immstring_0 = "urk" in
 let code f_1 deleted in
 let code inline(never) loopify(never) size(1) newer_version_of(opaque_0)
-      opaque_0_1 (x) my_closure &my_alloc_region my_depth -> k * k1 =
-  cont k (x)
+      opaque_0_1 (x) my_closure &my_alloc_region my_depth =
+  cont ret (x)
 in
 let $opaque_1 = closure opaque_0_1 @opaque &toplevel in
 let `region` = %begin_region () in
@@ -17,18 +17,17 @@ let ghost_region = %begin_ghost_region () in
      let code loopify(never) size(16) newer_version_of(f_1)
            f_1_1 (param : imm tagged)
              my_closure &my_alloc_region my_depth
-             -> k3 * k4
              : imm tagged =
        apply direct(opaque_0_1 &my_alloc_region)
-         ($opaque_1 : _ -> [ 0 |1 ]) (1) -> k6 * k4
-         where k6 (param_1) =
+         ($opaque_1 : _ -> [ 0 |1 ]) (1) -> k4 * exn
+         where k4 (param_1) =
            let unboxed_field = %untag_imm (param_1) in
-           cont k5 (unboxed_field)
-         where k5 (unboxed_field : imm) =
+           cont k3 (unboxed_field)
+         where k3 (unboxed_field : imm) =
            let naked_immediate = unboxed_field in
            switch naked_immediate
-             | 0 -> k4 pop(reraise k4) ($Pmakeblock_3)
-             | 1 -> k3 (42)
+             | 0 -> exn pop(reraise exn) ($Pmakeblock_3)
+             | 1 -> ret (42)
      in
      let $f_2 = closure f_1_1 @f &toplevel in
      apply direct(f_1_1 &toplevel) ($f_2 : _ -> imm tagged) (0) -> k2 * k1
