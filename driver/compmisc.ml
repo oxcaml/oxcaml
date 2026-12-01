@@ -20,6 +20,21 @@ let auto_include find_in_dir fn =
     let alert = Location.auto_include_alert in
     Load_path.auto_include_otherlibs alert find_in_dir fn
 
+(* A name is looked for as [Load_path.find] does it, with the name as
+   written, and the file that is found is then mapped: so no name is
+   searched for under a tree that the search goes through already, and a
+   name with a directory part that the search finds inside the library
+   root, from a directory above it, is the selected variant's, as when it
+   is named by its path.  Under the base variant, and for every file in a
+   directory that is not replaced, this is [Load_path.find]. *)
+let find_input name =
+  if Filename.is_implicit name
+  then Codegen_variant.in_selected_root (Load_path.find name)
+  else
+    (* A counterpart exists: it is not to be searched for. *)
+    let file = Codegen_variant.in_selected_root name in
+    if String.equal file name then Load_path.find name else file
+
 (* Initialize the search path.
    [dir] (default: the current directory)
    is always searched first  unless -nocwd is specified,
@@ -50,7 +65,7 @@ let init_path ?(auto_include=auto_include) ?(dir="") () =
   in
   let visible =
     List.map (fun (e : Clflags.include_dir) : Clflags.include_dir ->
-      { path = Misc.expand_directory Config.standard_library e.path;
+      { path = Codegen_variant.expand_directory e.path;
         cmx_guaranteed = e.cmx_guaranteed })
       visible
   in
@@ -64,7 +79,7 @@ let init_path ?(auto_include=auto_include) ?(dir="") () =
   in
   let hidden =
     List.rev_map (fun (e : Clflags.include_dir) : Clflags.include_dir ->
-      { path = Misc.expand_directory Config.standard_library e.path;
+      { path = Codegen_variant.expand_directory e.path;
         cmx_guaranteed = e.cmx_guaranteed })
       !Clflags.hidden_include_dirs
   in
@@ -97,10 +112,23 @@ let initial_env () =
     else
       Some "Stdlib"
   in
+  (* An interface inside the library root is the selected variant's,
+     like the directory of -H that it is in; this is done for each
+     compilation, since the selection can differ between files. *)
+  let open_implicit_args =
+    List.rev_map
+      (fun (arg : Clflags.open_arg) : Clflags.open_arg ->
+        match arg with
+        | Open _ -> arg
+        | Open_cmi { path; cmx_guaranteed } ->
+          Open_cmi
+            { path = Codegen_variant.in_selected_root path; cmx_guaranteed })
+      !Clflags.open_args
+  in
   Typemod.initial_env
     ~loc:(Location.in_file "command line")
     ~initially_opened_module
-    ~open_implicit_args:(List.rev !Clflags.open_args)
+    ~open_implicit_args
 
 let directory_exists dir =
   Sys.file_exists dir && Sys.is_directory dir

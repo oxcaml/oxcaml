@@ -1269,11 +1269,11 @@ let assembly_code_for_stack_check0 ~far ~max_frame_size_bytes =
   sc_label, sc_return
 
 (* When stack checks are disabled, probe the prospective stack frame at
-   [Domainstate.stack_guard_stride]-byte strides so that a frame big enough to
-   step over the stack's guard page faults. Each probe loads (and discards) into
-   x16, a reserved temporary. *)
+   [Codegen_variant.stack_guard_stride]-byte strides so that a frame big enough
+   to step over the stack's guard page faults. Each probe loads (and discards)
+   into x16, a reserved temporary. *)
 let emit_stack_probes ~max_frame_size_bytes =
-  let stride = Domainstate.stack_guard_stride in
+  let stride = Codegen_variant.stack_guard_stride () in
   assert (stride > 0 && max_frame_size_bytes >= stride);
   let full_pages = max_frame_size_bytes / stride in
   let probe_at offset =

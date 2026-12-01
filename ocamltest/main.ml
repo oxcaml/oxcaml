@@ -51,6 +51,8 @@ let print_exn loc e bt =
       sprintf "This is not the name of a test or an action: \"%s\".\n" name
     | Ocaml_actions.Cannot_compile_file_type t ->
       sprintf "Cannot compile files of type %s.\n" t
+    | Ocaml_flags.Invalid_codegen_variant message ->
+      sprintf "%s.\n" message
     | _ ->
       sprintf "Unexpected exception: %s\n%s" (Printexc.to_string e) bt
   in
@@ -144,7 +146,10 @@ let run_test_tree log add_msg behavior env ast =
         | Skip_all -> (Actions.Static Result.skip, env)
         | Run ->
           begin try
-            let testenv = List.fold_left apply_modifiers env mods in
+            let testenv =
+              Ocaml_flags.with_variant_stdlib
+                (List.fold_left apply_modifiers env mods)
+            in
             Printf.fprintf log "Running test %s with %d actions\n%!"
               test.test_name
               (List.length test.test_actions);
@@ -256,7 +261,11 @@ let test_file test_filename =
        let install_hook name =
          let hook_name = Filename.make_filename hookname_prefix name in
          if Sys.file_exists hook_name then begin
-           let hook = Actions_helpers.run_hook hook_name in
+           let hook =
+             Ocaml_flags.run_for_variant
+               (fun ~command_env ->
+                 Actions_helpers.run_hook ~command_env hook_name)
+           in
            Actions.set_hook name hook
          end in
        String.Set.iter install_hook action_names;
@@ -437,7 +446,53 @@ let () =
   Strace.init ();
   init_tests_to_skip()
 
+(* The native hosts that the test tree has for the base variant and
+   lacks for the suite variant. *)
+let missing_native_hosts () =
+  match Ocaml_flags.suite_codegen_variant with
+  | None -> []
+  | Some _ as variant ->
+    List.filter_map
+      (fun host ->
+        let program = Ocaml_files.native_host ~variant host in
+        if Sys.file_exists (Ocaml_files.native_host ~variant:None host)
+           && not (Sys.file_exists program)
+        then Some program
+        else None)
+      Ocaml_files.[Expectnat; Ocamlnat; Codegen]
+
+(* A suite variant that this install or this test tree cannot serve would
+   turn the whole run into failures, so it is refused before anything
+   runs. *)
+let check_suite_codegen_variant () =
+  let name = Options.codegen_variant in
+  let available () =
+    Printf.sprintf "(available: %s)"
+      (String.concat " " (Ocaml_flags.available_codegen_variants ()))
+  in
+  let problem =
+    if String.equal name "" then None
+    else if Option.is_none (Codegen_variant_name.of_string name)
+    then Some ("is not the name of a codegen variant " ^ available ())
+    else if not (Ocaml_flags.codegen_variant_available name)
+    then Some ("is not built in the install under test " ^ available ())
+    else
+      match missing_native_hosts () with
+      | [] -> None
+      | program :: _ ->
+        Some
+          (Printf.sprintf
+             "has no native test hosts in this test tree (%s does not exist)"
+             program)
+  in
+  match problem with
+  | None -> ()
+  | Some problem ->
+    Printf.eprintf "ocamltest: -codegen-variant: '%s' %s\n%!" name problem;
+    exit 2
+
 let () =
+  check_suite_codegen_variant ();
   let failed = ref false in
   let work_done = ref false in
   let list_all_tests dir =
@@ -494,14 +549,14 @@ let () =
         S [A "subdir"; A gen_dir;
            S [A "rule";
               S [A "target"; A "rules.dune"];
-              S [A "enabled_if"; S [A "<>"; A "%{context_name}"; A "main"]];
+              S [A "enabled_if"; S [A "="; A "%{context_name}"; A "default"]];
               S [A "deps"; S [A "source_tree"; A (inv ^ test_dir)]];
               S [A "action";
                  S [A "with-stdout-to"; A "%{target}";
                     S (A "run" :: cmd)]]];
            S [A "rule";
               S [A "target"; A "rules.dune"];
-              S [A "enabled_if"; S [A "="; A "%{context_name}"; A "main"]];
+              S [A "enabled_if"; S [A "<>"; A "%{context_name}"; A "default"]];
               S [A "action"; S [A "write-file"; A "%{target}"; A ""]]]]
       in
       let subdir_copies =

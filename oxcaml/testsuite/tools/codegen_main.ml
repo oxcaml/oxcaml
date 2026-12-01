@@ -69,6 +69,14 @@ let compile_file filename =
 let usage = "Usage: codegen <options> <files>\noptions are:"
 
 let main() =
+  (* The code is linked with objects built for the codegen variant of this
+     executable. *)
+  Codegen_variant.apply
+    { address_sanitizer = Codegen_host_variant.address_sanitizer;
+      frame_pointers = Codegen_host_variant.frame_pointers;
+      poll_insertion = Codegen_host_variant.poll_insertion;
+      stack_checks = Codegen_host_variant.stack_checks
+    };
   Arg.parse [
      "-S", Arg.Set write_asm_file,
        " Output file to filename.s (default is stdout)";

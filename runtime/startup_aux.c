@@ -62,6 +62,14 @@ static size_t get_pthreads_stack_size_in_bytes(void)
   return res;
 }
 
+#ifdef NATIVE_CODE
+/* Whether the program was linked for a codegen variant with poll
+   insertion: every OCaml unit in it was then compiled with polls.  The
+   startup object defines this word; see asmcomp/asmgen.ml
+   (emit_codegen_variant_guard_of_startup). */
+extern const uintnat caml_startup_poll_insertion;
+#endif
+
 static void init_startup_params(void)
 {
 #ifndef NATIVE_CODE
@@ -96,7 +104,20 @@ static void init_startup_params(void)
   params.init_custom_minor_max_bsz = Custom_minor_max_bsz_def;
   params.init_major_heap_increment = Heap_chunk_def;
   params.init_max_stack_wsz = Max_stack_def;
-  params.max_domains = Max_domains_def;
+#ifdef NATIVE_CODE
+  params.poll_insertion = caml_startup_poll_insertion;
+#else
+  /* Bytecode always polls: bytegen emits Kcheck_signals on while/for back
+     edges (bytecomp/bytegen.ml) and function application reaches
+     CHECK_SIGNALS in the interpreter (runtime/interp.c). */
+  params.poll_insertion = 1;
+#endif
+  /* A program compiled without poll insertion may contain non-allocating
+     loops that never reach a safepoint; a domain spinning in one would
+     block every STW rendezvous, hanging the other domains' GC.  Default
+     such programs to a single domain; OCAMLRUNPARAM d= overrides (with a
+     warning, in caml_init_domains). */
+  params.max_domains = params.poll_insertion ? Max_domains_def : 1;
   params.runtime_events_log_wsize = Default_runtime_events_log_wsize;
   params.use_hugetlb_pages = 0;
 
@@ -241,8 +262,8 @@ static void parse_ocamlrunparam(char_os* opt)
   }
   if (params.max_domains > Max_domains_max) {
     /* Silently clamp to the maximum. Don't fatal error: we don't want
-       to kill executables built with a --disable-multidomain compiler
-       if they happen to be passed an otherwise-reasonable value. */
+       to kill executables that are passed an otherwise-reasonable
+       value. */
     params.max_domains = Max_domains_max;
   }
 }

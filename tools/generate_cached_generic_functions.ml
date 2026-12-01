@@ -50,6 +50,7 @@ let make_cached_generic_functions unix ~ppf_dump ~id genfns =
   in
   Compilenv.reset startup_unit_info;
   Emit.begin_assembly unix;
+  Asmgen.emit_codegen_variant_guard_reference ();
   let compile_phrase p = Asmgen.compile_phrase ~ppf_dump p in
   Profile.record_call "genfns" (fun () ->
     List.iter compile_phrase (
@@ -72,7 +73,7 @@ let cached_generic_functions unix ~ppf_dump ~id output_name genfns =
     );
   )
 
-let main filename =
+let generate filename =
   let unix = (module Unix_for_owee : Compiler_owee.Unix_intf.S) in
   Clflags.set_target Clflags.Target.Native;
   Clflags.use_linscan := true;
@@ -81,25 +82,78 @@ let main filename =
   let file_prefix = Filename.remove_extension filename ^ ext_lib in
   let genfns_partitions = Generic_fns.Cache.all () in
   let objects = ref [] in
+  let temporary_files = ref [] in
   Fun.protect
-    ~finally:(fun () -> List.iter remove_file !objects)
+    ~finally:(fun () -> List.iter remove_file !temporary_files)
     (fun () ->
        Hashtbl.iter (fun name partition ->
          let output_name = Filename.temp_file ("cached-generated-" ^ Generic_fns.Partition.to_string name) "" in
+         temporary_files := output_name :: !temporary_files;
          let obj =
            cached_generic_functions
              unix ~ppf_dump:Format.std_formatter ~id:name output_name partition
          in
+         temporary_files := obj :: !temporary_files;
          objects := obj :: !objects
        ) genfns_partitions;
-       ignore (Ccomp.create_archive file_prefix !objects : int))
+       if Ccomp.create_archive file_prefix !objects <> 0
+       then begin
+         remove_file file_prefix;
+         Location.input_name := file_prefix;
+         raise (Linkenv.Error (Archiver_error file_prefix))
+       end)
 
 let arg_usage =
-  Printf.sprintf "%s FILE : Generate an obj file containing cached generatic functions named FILE" Sys.argv.(0)
+  Printf.sprintf
+    "%s [options] FILE : Generate the archive of cached generic functions \
+     FILE (with the extension of archives) for a codegen variant: the one \
+     that -codegen-variant names, and base without that option"
+    Sys.argv.(0)
+
+(* The variant that -codegen-variant names is the archive to generate. *)
+let named_codegen_variant = ref None
+
+let set_codegen_variant name =
+  match Codegen_variant.of_string name with
+  | Some variant -> named_codegen_variant := Some variant
+  | None ->
+    raise (Arg.Bad (Printf.sprintf "unknown codegen variant %S" name))
+
+(* An archive is for one codegen variant: its members refer to the
+   link-time guards of that variant
+   ([Asmgen.emit_codegen_variant_guard_reference]), so the linker refuses
+   the archive in a program built for another one. *)
+let arg_spec =
+  [ ( "-codegen-variant",
+      Arg.String set_codegen_variant,
+      "<name>  Generate the archive for the named codegen variant (e.g. \
+       base or fp)" ) ]
+
+(* The output file is only recorded during parsing and the generation runs
+   once parsing is complete, so the option takes effect regardless of
+   whether it appears before or after FILE. *)
+let output_file = ref None
+
+let set_output_file filename =
+  match !output_file with
+  | None -> output_file := Some filename
+  | Some _ -> raise (Arg.Bad "only one FILE may be given")
 
 let main () =
   Memtrace.trace_if_requested ~context:"ocamlopt" ();
-  Arg.parse_expand [] main arg_usage;
+  (try
+     Arg.parse_expand arg_spec set_output_file arg_usage;
+     Option.iter Codegen_variant.apply !named_codegen_variant;
+     match !output_file with
+     | None ->
+       prerr_endline arg_usage;
+       exit 2
+     | Some filename -> generate filename
+   with
+   | Compenv.Exit_with_status status -> exit status
+   | exn ->
+     Location.report_exception Format.err_formatter exn;
+     exit 2);
   exit 0
 
 let _ = main ()

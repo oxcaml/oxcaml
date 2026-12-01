@@ -57,6 +57,11 @@ struct caml_params {
   uintnat cleanup_on_exit;
   uintnat event_trace;
   uintnat max_domains;
+  /* Whether the OCaml code of the program has polls: the word
+     caml_startup_poll_insertion of the startup object for native code,
+     always 1 for bytecode (the interpreter polls on loop back edges and
+     applications).  Decides the default of [max_domains]. */
+  uintnat poll_insertion;
   uintnat use_hugetlb_pages;
 };
 

@@ -79,11 +79,26 @@ module Native = struct
         t.dynu_defines
 
     let unsafe_module _t = false
+
+    let codegen_fingerprint (t : t) = t.dynu_codegen_fingerprint
   end
 
   let init () = ()
 
   let is_native = true
+
+  (* The axis values are those this dynlink build was compiled for, which
+     is the host program's codegen variant: dynlink is rebuilt per variant,
+     and each build context bakes its variant's values into the generated
+     [Dynlink_host_variant] module (see otherlibs/dynlink/dune). *)
+  let host_codegen_fingerprint =
+    Some
+      (Codegen_variant.fingerprint
+         { Codegen_variant.address_sanitizer =
+             Dynlink_host_variant.address_sanitizer;
+           frame_pointers = Dynlink_host_variant.frame_pointers;
+           poll_insertion = Dynlink_host_variant.poll_insertion;
+           stack_checks = Dynlink_host_variant.stack_checks })
   let adapt_filename f = Filename.chop_extension f ^ ".cmxs"
 
   let num_globals_inited () = ndl_globals_inited ()
@@ -188,6 +203,11 @@ type error = DT.error =
   | Module_already_loaded of string
   | Private_library_cannot_implement_interface of string
   | Library_file_already_loaded_privately of { filename : string; }
+  | Inconsistent_codegen_variant of
+      { filename : string;
+        unit_name : string;
+        unit_fingerprint : string;
+        host_fingerprint : string; }
 
 exception Error = DT.Error
 let error_message = DT.error_message

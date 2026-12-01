@@ -1,0 +1,4 @@
+the unit runs
+same.cmxs: loaded
+other.cmxs: refused by Dynlink, as compiled for another variant
+other_printf.cmxs: refused by Dynlink, as compiled for another variant

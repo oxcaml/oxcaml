@@ -11,6 +11,7 @@ want to modify OxCaml.  Jump to:
   - [Running tests](#running-tests)
   - [Running only part of the upstream testsuite](#running-only-part-of-the-upstream-testsuite)
   - [Reproducing a CI job locally](#reproducing-a-ci-job-locally)
+    - [Jobs that test the codegen variants of one build](#jobs-that-test-the-codegen-variants-of-one-build)
   - [Running tests with coverage analysis](#running-tests-with-coverage-analysis)
   - [Running the compiler produced by "make hacking" on an example without the stdlib](#running-the-compiler-produced-by-make-hacking-on-an-example-without-the-stdlib)
   - [Using the OCaml debugger to debug the compiler](#using-the-ocaml-debugger-to-debug-the-compiler)
@@ -139,15 +140,16 @@ root).
 
 ## Reproducing a CI job locally
 
-Each job of the `build` workflow is an entry of the matrix in
-`.github/workflows/build.yml`. Apart from setup steps, a job runs, with the
-values of its entry:
+Each job of the `build` workflow, apart from those of the next section, is
+an entry of the matrix of the `build` job in `.github/workflows/build.yml`.
+Apart from setup steps, a job runs, with the values of its entry:
 
 ```
 $ autoconf
 $ [CC=<cc>] ./configure --prefix="$PWD/_install" <config>
 $ export BUILD_OCAMLPARAM=<build_ocamlparam> OCAMLPARAM=<ocamlparam> USE_RUNTIME=<use_runtime>
 $ make compiler
+$ export CODEGEN_VARIANT=<codegen_variant>
 $ OCAMLRUNPARAM=<ocamlrunparam> make runtest
 $ OCAMLRUNPARAM=<ocamlrunparam> make runtest-upstream
 $ make minimizer
@@ -156,19 +158,55 @@ $ make minimizer
 A key that the entry does not set contributes nothing, and its variable is
 empty in the job. `BUILD_OCAMLPARAM` is the `OCAMLPARAM` that the compiler
 itself is built with; it is read once, by the first build of a tree, so run
-`make clean` before changing it. Other keys of an entry change these
-commands: `sysdeps` and `oxcaml_llvm_tag` name packages and tools to install
-first, the `musl-gcc` job also puts kernel headers in `C_INCLUDE_PATH`,
-`disable_testcases` names tests to delete, `install_path` and
-`dissector_assembler` change the `configure` line, `collect_metrics` adds
-profiling flags to both `OCAMLPARAM` variables, and keys such as `check_arch`
-or `dwarf_tests_only` add or replace `make` commands. See the steps of the
-workflow that use them.
+`make clean` before changing it. `CODEGEN_VARIANT` is the codegen variant
+of the build that the tests and the minimizer run for, `base` when it is
+empty (see "Testing other codegen variants and runtimes" in
+`HACKING.ox.adoc`); an entry that sets it has `--enable-...` options in
+`config` with which `configure` fails if it cannot build that variant. Other
+keys of an entry change these commands: `sysdeps` and `oxcaml_llvm_tag` name
+packages and tools to install first, the `musl-gcc` job also puts kernel
+headers in `C_INCLUDE_PATH`, `disable_testcases` names tests to delete,
+`install_path` and `dissector_assembler` change the `configure` line,
+`collect_metrics` adds profiling flags to `OCAMLPARAM` and to the
+compilations of the main build context, `regalloc_options` makes the register
+allocation tool read the IR of the entry's codegen variant, and keys such as
+`check_arch` or `dwarf_tests_only` add or replace `make` commands. See the
+steps of the workflow that use them.
 
 When the upstream testsuite fails in a job, the job summary, on the summary
 page of the workflow run, shows these commands down to `make compiler`, with
 the values of the job's entry, and then `make test-one` commands for the
 failed tests that the report of the testsuite lists, up to 50.
+
+### Jobs that test the codegen variants of one build
+
+One build serves several codegen variants. A `codegen variants build ...`
+job builds a compiler with the `variants` of its matrix entry and checks its
+installation. The `variant <variant> ...` jobs then run the upstream
+testsuite on that build, each on a machine of its own and for one variant.
+In one tree:
+
+```
+$ autoconf
+$ [CC=<cc>] ./configure --prefix="$PWD/_install" \
+    --with-codegen-variants=<variants>
+$ make compiler
+$ bash tools/ci/actions/check-staged-install.sh
+$ make install_for_test
+$ make check-installed
+$ CODEGEN_VARIANT=<variant> make test-no-rebuild
+```
+
+The last command is that of a `variant` job, which adds
+`USE_RUNTIME=d OCAMLRUNPARAM=v=0,V=1` to it when its name has `debug`. The
+others are those of the build job, which with clang also runs
+`bash tools/ci/actions/check-configure-variants.sh clang` after `configure`.
+`codegen variants (aarch64-darwin)` runs all of them in one job: the last
+one for every variant, without and then with the debug runtime.
+
+When the upstream testsuite fails in one of these jobs, the job summary is
+as above, with the variant and the runtime of the job, or of each pass that
+failed, in the variables of the `make test-one` commands.
 
 ## Running tests with coverage analysis
 

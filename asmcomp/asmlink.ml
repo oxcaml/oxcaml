@@ -36,19 +36,47 @@ type unit_link_info = Linkenv.unit_link_info =
     file_name : string;
     crc : Digest.t;
     imports_cmx : Import_info.t list;
+    codegen_fingerprint : Codegen_variant.fingerprint;
     (* for shared libs *)
     dynunit : Cmxs_format.dynunit option
   }
+
+(* The archive of cached generic functions that a link uses, whether or not the
+   file exists.
+
+   The archive carries no fingerprint that the compiler can read: the linker
+   refuses one generated for other frame-pointer, stack-check or
+   AddressSanitizer settings, through the link-time guard (see
+   [Asmgen.emit_codegen_variant_guard_reference]). *)
+let cached_generic_functions_archive () =
+  match !Oxcaml_flags.cached_generic_functions_path with
+  | Some path ->
+    (* An explicit -cached-generic-functions-path that names the archive of the
+       library root selects the one of the selected variant's tree, like any
+       path inside that root. Any other path is used as it is: it is for the
+       linker to refuse an archive generated for another variant. *)
+    Codegen_variant.in_selected_root path
+  | None ->
+    (* The archive of the library tree that serves the selected variant. *)
+    Filename.concat
+      (Codegen_variant.effective_standard_library ())
+      ("cached-generic-functions" ^ Config.ext_lib)
 
 let runtime_lib () =
   let variant =
     if !Clflags.runtime_variant = "nnp" then "" else !Clflags.runtime_variant
   in
-  let libname = "libasmrun" ^ variant ^ ext_lib in
+  (* The archives of the base variant have unsuffixed names; those of the other
+     variants are suffixed with the projection of the variant name onto the
+     runtime axes. The naming rule is described in stdlib/dune_rules/gen.ml
+     (write_runtime_dune). *)
+  let codegen_variant = Codegen_variant.current () in
+  let codegen_suffix = Codegen_variant.runtime_archive_suffix codegen_variant in
+  let libname = "libasmrun" ^ variant ^ codegen_suffix ^ ext_lib in
   try
     if !Clflags.nopervasives || not !Clflags.with_runtime
     then []
-    else [Load_path.find libname]
+    else [Compmisc.find_input libname]
   with Not_found -> raise (Linkenv.Error (File_not_found libname))
 
 (* Second pass: generate the startup file and link it with everything else *)
@@ -109,6 +137,7 @@ let make_startup_file linkenv unix ~ppf_dump ~sourcefile_for_dwarf genfns units
   if !Clflags.llvm_backend
   then Llvmize.begin_assembly ~is_startup:true ~sourcefile:sourcefile_for_dwarf
   else Emit.begin_assembly unix;
+  Asmgen.emit_codegen_variant_guard_reference ();
   let compile_phrase p = Asmgen.compile_phrase ~ppf_dump p in
   let name_list = List.flatten (List.map (fun u -> u.defines) units) in
   (* In manual module init mode, entry_point and global_table should be empty *)
@@ -116,6 +145,13 @@ let make_startup_file linkenv unix ~ppf_dump ~sourcefile_for_dwarf genfns units
     if !Oxcaml_flags.manual_module_init then [] else name_list
   in
   emit_ocamlrunparam ~ppf_dump;
+  (* Whether the code of the program has polls, for the runtime to allow more
+     than one domain. The generic functions never get polls, under either
+     setting ([Cfg_polling]), and need none: none of them can run unboundedly
+     between two polls of the code that it calls. The one loop, the method
+     lookup of [caml_send*] on a cache miss, is a binary search of the method
+     table. A function added to [Generic_fns] must keep that property. *)
+  Asmgen.emit_poll_insertion_of_startup ();
   List.iter compile_phrase (Cmm_helpers.entry_point init_name_list);
   List.iter compile_phrase
     (* Emit the GC roots table, for dynlink. *)
@@ -127,8 +163,6 @@ let make_startup_file linkenv unix ~ppf_dump ~sourcefile_for_dwarf genfns units
   compile_phrase (Cmm_helpers.global_table init_name_list);
   let globals_map = Linkenv.make_globals_map linkenv units in
   compile_phrase (Cmm_helpers.globals_map globals_map);
-  compile_phrase
-    (Cmm_helpers.data_segment_table (startup_comp_unit :: name_list));
   (* CR mshinwell: We should have a separate notion of "backend compilation
      unit" really, since the units here don't correspond to .ml source files. *)
   let system_comp_unit =
@@ -140,7 +174,20 @@ let make_startup_file linkenv unix ~ppf_dump ~sourcefile_for_dwarf genfns units
     then Generic_fns.imported_units cached_gen @ code_comp_units
     else code_comp_units
   in
+  (* The data of every object file whose code is in the code segment table, the
+     cached generic functions included: an object file's references to the
+     link-time guards are at the start of its data, and a linker that discards
+     unreferenced sections must keep them wherever it keeps the code. *)
+  compile_phrase (Cmm_helpers.data_segment_table code_comp_units);
   compile_phrase (Cmm_helpers.code_segment_table code_comp_units);
+  (* The runtime reads the code segment table and not the data segment table.
+     This word follows the former and belongs to it for a linker that discards
+     unreferenced symbols, which then keeps the latter. *)
+  compile_phrase
+    (Cmm.Cdata
+       [ Cmm.Csymbol_address
+           (Cmm.global_symbol ~ty:Cmm.typ_out_of_heap_data_pointer
+              "caml_data_segments") ]);
   let all_comp_units = startup_comp_unit :: system_comp_unit :: name_list in
   let all_comp_units =
     if !Oxcaml_flags.use_cached_generic_functions
@@ -189,6 +236,7 @@ let make_shared_startup_file unix ~ppf_dump ~sourcefile_for_dwarf genfns units =
   if !Clflags.llvm_backend
   then Llvmize.begin_assembly ~is_startup:true ~sourcefile:sourcefile_for_dwarf
   else Emit.begin_assembly unix;
+  Asmgen.emit_codegen_variant_guard_definition ();
   emit_ocamlrunparam ~ppf_dump;
   List.iter compile_phrase
     (Cmm_helpers.emit_gc_roots_table ~symbols:[]
@@ -310,7 +358,7 @@ let call_linker ?dissector_args file_list_rev startup_file output_name =
       let file_list_rev = List.map (fun f -> f.Linkenv.path) file_list_rev in
       let file_list_rev =
         if !Oxcaml_flags.use_cached_generic_functions
-        then !Oxcaml_flags.cached_generic_functions_path :: file_list_rev
+        then cached_generic_functions_archive () :: file_list_rev
         else file_list_rev
       in
       let files = startup_file :: List.rev file_list_rev in
@@ -472,7 +520,7 @@ let link_actual unix linkenv ml_objfiles output_name ~cached_genfns_imports
     then (
       let cached_genfns =
         if !Oxcaml_flags.use_cached_generic_functions
-        then Some !Oxcaml_flags.cached_generic_functions_path
+        then Some (cached_generic_functions_archive ())
         else None
       in
       let temp_dir = mk_temp_dir "camldissector" "" in

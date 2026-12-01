@@ -861,8 +861,9 @@ let add_stack_checks_if_needed (fundecl : Linear.fundecl) ~stack_offset
   let insert_stack_check =
     if not !Clflags.stack_checks
     then
-      Domainstate.stack_guard_stride > 0
-      && max_frame_size >= Domainstate.stack_guard_stride
+      (* Only frames big enough to step over the stack's guard page need
+         probing. *)
+      max_frame_size >= Codegen_variant.stack_guard_stride ()
     else contains_nontail_calls || max_frame_size >= stack_threshold_size
   in
   if insert_stack_check
@@ -989,6 +990,18 @@ let emit_data_item actions (d : Cmm.data_item) =
   | Cstring s -> D.string s
   | Cskip n -> D.space ~bytes:n
   | Calign n -> D.align ~fill:Zero ~bytes:n
+
+let emit_hidden_data_symbol (s : Cmm.symbol) =
+  let module D = Asm_targets.Asm_directives in
+  let sym = symbol_of_cmm_symbol s in
+  D.data ();
+  D.global sym;
+  (match Target_system.assembler () with
+  | GAS_like -> D.hidden sym
+  | MacOS -> D.private_extern sym
+  | MASM -> ());
+  D.define_joint_label_and_symbol ~section:Data sym;
+  D.int8 Numbers.Int8.zero
 
 let reset () =
   reset_debug_info ();

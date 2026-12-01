@@ -39,6 +39,9 @@ val show_timings : bool
 
 val run_ocamlrunparam : string
 
+(* The operand of -codegen-variant ("" when the option is absent). *)
+val codegen_variant : string
+
 val translate : bool
 val style : Translate.style
 val compact : bool

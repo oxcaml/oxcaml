@@ -19,12 +19,11 @@
 # and variables. In a workflow they are also added to the job summary.
 #
 # Usage: summarize-ocamltest.sh [LOG]
-#   LOG defaults to _runtest/testsuite/_log, or to _log.one next to it, which
-#   the testsuite writes instead when it runs without GNU parallel.
+#   LOG defaults to _runtest/testsuite/_log.
 #
 # Environment (all optional):
 #   MATRIX_CC   the C compiler that configure was given through CC
-#   BUILD_OCAMLPARAM, OCAMLPARAM, OCAMLRUNPARAM, USE_RUNTIME
+#   BUILD_OCAMLPARAM, OCAMLPARAM, OCAMLRUNPARAM, USE_RUNTIME, CODEGEN_VARIANT
 #               as given to the step that ran the testsuite
 #   GITHUB_WORKSPACE
 #               the tree as configure was given it, if not $PWD
@@ -34,7 +33,6 @@ export LC_ALL=C
 usage() { echo "Usage: $0 [LOG]" >&2; exit 1; }
 [ $# -le 1 ] || usage
 log=${1:-_runtest/testsuite/_log}
-[ -n "${1:-}" ] || [ -f "$log" ] || log=$log.one
 max_listed=50
 
 # Quote $1 for a shell unless it plainly needs no quoting.
@@ -83,7 +81,8 @@ summary() {
   echo '```'
   # The job has these variables empty or unset where its matrix entry does
   # not set them.
-  echo 'unset BUILD_OCAMLPARAM OCAMLPARAM USE_RUNTIME OCAMLRUNPARAM'
+  echo 'unset BUILD_OCAMLPARAM OCAMLPARAM USE_RUNTIME CODEGEN_VARIANT' \
+    'OCAMLRUNPARAM'
   if [ -f Makefile.config ]; then
     # The arguments as configure recorded them, the tree as "$PWD".
     arguments=$(sed -n 's/^CONFIGURE_ARGS=//p' Makefile.config)
@@ -91,10 +90,12 @@ summary() {
     echo autoconf
     echo "${MATRIX_CC:+CC=$(quote "$MATRIX_CC") }./configure $arguments"
   fi
-  # As in the job, the build runs without OCAMLRUNPARAM.
+  # As in the job, the build runs without OCAMLRUNPARAM. It is the same for
+  # every codegen variant: CODEGEN_VARIANT selects the one that the tests
+  # run for.
   exports BUILD_OCAMLPARAM OCAMLPARAM USE_RUNTIME
   echo 'make compiler'
-  exports OCAMLRUNPARAM
+  exports CODEGEN_VARIANT OCAMLRUNPARAM
   while IFS= read -r test; do
     # A command only for a test file of this tree whose name a shell and
     # make take literally: the report cuts a name at a quote, for one.

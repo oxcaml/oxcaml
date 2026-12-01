@@ -517,8 +517,10 @@ let domainstate_ptr_dwarf_register_number = 14
 let int_regs_destroyed_at_c_call_win64 =
   Regs.[|RAX; RBX; RDX; RCX; R8; R9; R10; R11; RBP|]
 
-(* [destroyed_at_c_call] reads [Clflags.stack_checks] at each call. Each of
-   the two sets is built once, so that selecting one does not allocate. *)
+(* [destroyed_at_c_call] reads [Clflags.stack_checks] at each call: the
+   flag can change between the source files of one invocation
+   ([ocaml_compiler_internal_params]; see compenv.ml). Each of the two sets
+   is built once, so that selecting one does not allocate. *)
 let int_regs_destroyed_at_c_call_stack_checks =
   (* Clobbers R13 to hold stack pointer. See emit.ml *)
   Regs.[|RAX; RDI; RSI; RDX; RCX; R8; R9; R13; R10; R11|]
@@ -572,10 +574,10 @@ let destroyed_at_alloc_or_poll =
 
 let destroyed_at_pushtrap = [| r11 |]
 
-(* The functions below read [Clflags.address_sanitizer] at each call.
-   [destroyed_at_basic] runs on the register-allocation hot path, so each
-   set is built once (lazily where it depends on other flags), and selecting
-   one does not allocate. *)
+(* The functions below read [Arch.is_asan_enabled ()] at each call, for the
+   reason given at [destroyed_at_c_call]. [destroyed_at_basic] runs on the
+   register-allocation hot path, so each set is built once (lazily where it
+   depends on other flags), and selecting one does not allocate. *)
 
 let destroyed_at_large_memory_op_asan =
   (* We need a scratch register [r11] to preform the address sanitizer check,
@@ -587,7 +589,7 @@ let destroyed_at_large_memory_op_asan =
   [| rdi; r11 |]
 
 let destroyed_at_large_memory_op () =
-  if !Clflags.address_sanitizer then destroyed_at_large_memory_op_asan
+  if Arch.is_asan_enabled () then destroyed_at_large_memory_op_asan
   else [||]
 
 let destroyed_at_small_memory_op_asan =
@@ -599,7 +601,7 @@ let destroyed_at_small_memory_op_asan =
   [| rdi; r10; r11 |]
 
 let destroyed_at_small_memory_op () =
-  if !Clflags.address_sanitizer then destroyed_at_small_memory_op_asan
+  if Arch.is_asan_enabled () then destroyed_at_small_memory_op_asan
   else [||]
 
 let destroyed_at_single_float64_store_asan =
@@ -611,7 +613,7 @@ let destroyed_at_single_float64_store_no_asan =
     destroy_xmm MM15)
 
 let destroyed_at_single_float64_store () =
-  if !Clflags.address_sanitizer
+  if Arch.is_asan_enabled ()
   then Lazy.force destroyed_at_single_float64_store_asan
   else Lazy.force destroyed_at_single_float64_store_no_asan
 
@@ -681,7 +683,7 @@ let destroyed_at_atomic_compare_set_asan =
   Array.append destroyed_at_small_memory_op_asan destroyed_rax
 
 let destroyed_at_atomic_compare_set () =
-  if !Clflags.address_sanitizer then destroyed_at_atomic_compare_set_asan
+  if Arch.is_asan_enabled () then destroyed_at_atomic_compare_set_asan
   else destroyed_rax
 
 let may_be_destroyed_by_c_function (r : Reg.t) =

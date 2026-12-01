@@ -71,6 +71,65 @@ val compile_implementation_linear :
 
 val compile_phrase : ppf_dump:Format.formatter -> Cmm.phrase -> unit
 
+(** Emits one word of data that refers to [symbol], for a symbol that exists to
+    make a link fail: the system linker, or the loader of a shared object,
+    refuses the object file being emitted unless something defines the symbol.
+
+    To have that effect under a linker that discards unreferenced sections or
+    symbols, the word must be emitted right after [Emit.begin_assembly], before
+    any other data: it then belongs to the data that the startup file refers to
+    for every object file whose code it registers (see
+    [Asmlink.make_startup_file]). Nothing is emitted for the LLVM backend, whose
+    object files are linked with those of the standard library, which have such
+    references. *)
+val emit_link_time_reference : Cmm.symbol -> unit
+
+(** Defines [symbol] as one byte of data, for the references that
+    [emit_link_time_reference] emits. With [~hidden:true] the definition is not
+    exported from the shared object being linked, whatever assembles the file
+    (the system assembler, the internal one or the LLVM backend): it only serves
+    the object files of that shared object. *)
+val emit_link_time_definition : hidden:bool -> Cmm.symbol -> unit
+
+(** Emits a reference ([emit_link_time_reference]) to the link-time guard of the
+    codegen variant selected by the axis flags
+    ([Codegen_variant.runtime_guard_symbol]): the symbol that the runtimes built
+    for the same frame-pointer, stack-check and AddressSanitizer settings
+    define, and no other runtime. Emits also a reference to the guard of the
+    poll-insertion setting ([Codegen_variant.poll_insertion_guard_symbol]),
+    which changes nothing in the runtime: the startup file of a program or of a
+    plugin linked with that setting defines it, for the object files of that
+    link alone ([emit_poll_insertion_of_startup],
+    [emit_codegen_variant_guard_definition]). That reference is emitted for the
+    LLVM backend as well, whose object files never have polls.
+
+    Every object file of generated code must contain these references, so that
+    the system linker rejects a runtime, or generated code such as a stale
+    object file or an archive of cached generic functions, built for other
+    settings. The functions of this module that compile an implementation emit
+    them, except that the phrases of a toplevel do not refer to the guard of the
+    poll-insertion setting, which the program that loads them does not export;
+    code that calls [Emit.begin_assembly] itself (the startup file, the cached
+    generic functions) calls this function after it. *)
+val emit_codegen_variant_guard_reference : unit -> unit
+
+(** Emits a definition of the same symbol that is not exported from the shared
+    object being linked, for the startup file of a plugin: the units of the
+    plugin are then tied to the settings the plugin was linked for, while
+    loading it only requires the symbols it shares with the host. Comparing
+    those settings with the host's is left to the loader (see [Dynlink]), which
+    has to open the plugin before it can read them. The guard of the
+    poll-insertion setting is defined with it, in the same way. *)
+val emit_codegen_variant_guard_definition : unit -> unit
+
+(** For the startup file of a program: defines the guard of the poll-insertion
+    setting that the program is linked for, and the word
+    [caml_startup_poll_insertion], which tells the runtime that setting. A
+    program gets more than one domain by default only when its code has polls.
+    The guard is not exported, as in a plugin: the definition of one image must
+    not vouch for an object file in another. *)
+val emit_poll_insertion_of_startup : unit -> unit
+
 type error =
   | Assembler_error of string
   | Binary_emitter_mismatch of string

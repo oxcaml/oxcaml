@@ -799,15 +799,15 @@ let emit_stack_check ~size_in_bytes ~save_registers ~save_simd =
        }
        :: !stack_realloc
 
-(* Probe the prospective stack frame at [Domainstate.stack_guard_stride]-byte
-   strides, descending, so that a frame big enough to step over the stack's
+(* Probe the prospective stack frame at [Codegen_variant.stack_guard_stride]-
+   byte strides, descending, so that a frame big enough to step over the stack's
    guard page faults in it instead; the SEGV handler raises [Stack_overflow].
    Used instead of [emit_stack_check] when stack checks are disabled. The probes
    touch but do not change memory. Since a shrink-wrapped prologue may already
    have moved %rsp by up to a page, we start probing at offset zero. We unroll
    up to four strides; beyond that we generate a loop. *)
 let emit_stack_probes ~size_in_bytes ~save_registers =
-  let stride = Domainstate.stack_guard_stride in
+  let stride = Codegen_variant.stack_guard_stride () in
   assert (stride > 0 && size_in_bytes >= stride);
   let full_strides = size_in_bytes / stride in
   let probe ofs = I.or_ (int 0) (mem64 QWORD (-ofs) (Scalar RSP)) in
@@ -1695,7 +1695,7 @@ end = struct
 
   let[@inline always] emit_sanitize ?dependencies ~instr ~address
       (memory_chunk : Cmm.memory_chunk) memory_access =
-    if !Clflags.address_sanitizer && !Arch.is_asan_enabled
+    if Arch.is_asan_enabled ()
     then
       match memory_access with
       (* We can elide the ASAN check for stores made to initialize record fields
@@ -1975,7 +1975,7 @@ let to_addr_width loc : X86_ast.data_type =
     NONE
 
 let emit_simd_sanitize ~address ~instr ~loc ~kind =
-  if !Clflags.address_sanitizer && !Arch.is_asan_enabled
+  if Arch.is_asan_enabled ()
   then
     let chunk : Cmm.memory_chunk option =
       match Simd.loc_memory_width loc with
@@ -2045,9 +2045,7 @@ let emit_simd_instr ?mode (simd : Simd.instr) imm instr =
 (* Only used for instructions that have an implicit memory operand. Explicit
    load/store operations are sanitized automatically by [emit_simd_instr]. *)
 let emit_implicit_simd_sanitize (op : Simd.operation) instr =
-  if
-    !Clflags.address_sanitizer && !Arch.is_asan_enabled
-    && Simd.is_memory_operation op
+  if Arch.is_asan_enabled () && Simd.is_memory_operation op
   then
     let simd = Simd.Pseudo_instr.instr op.instr in
     match[@warning "-4"] simd.id with
@@ -3277,7 +3275,7 @@ let emit_probe_handler_wrapper (p : Probe_emission.probe) =
   clear_stack_realloc ();
   if not !Clflags.stack_checks
   then (
-    if Domainstate.stack_guard_stride > 0 && n >= Domainstate.stack_guard_stride
+    if n >= Codegen_variant.stack_guard_stride ()
     then emit_stack_probes ~size_in_bytes:n ~save_registers:true)
   else
     (* The arguments of the probe are still in their registers. *)
