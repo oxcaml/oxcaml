@@ -10,9 +10,14 @@
  linux;
  function_sections;
  no-tsan;
- codegen_variant = "-fp";
+ split [
+ | axis = "fp";
+ | axis = "sc";
+ ]
+ compiler_directory_suffix = ".${axis}";
+ codegen_variant = "-${axis}";
  variant_available;
- codegen_variant = "+fp";
+ codegen_variant = "+${axis}";
  variant_available;
  setup-ocamlopt.byte-build-env;
  script = "${guard} generate ${generate} ${stdlib} cached";
@@ -34,7 +39,7 @@
  reference =
    "${test_source_directory}/link_guard_gc_sections.sectioned.reference";
  check-program-output;
- codegen_variant = "-fp";
+ codegen_variant = "-${axis}";
  ocamlopt.byte;
  script = "cp other-unit.${objext} link_guard_unit.${objext}";
  script;
@@ -108,7 +113,11 @@
    both runtimes, on the symbol they share. A plugin that contains the object
    file of the first variant still needs that variant's guard from outside
    it when it is loaded; the plugin is stripped, so that the need is read
-   where the dynamic linker reads it. *)
+   where the dynamic linker reads it.
+
+   The two variants differ by frame pointers in one alternative and by
+   stack checks in the other: where the compiler under test has no frame
+   pointers, the second one runs. *)
 
 let apply3 f x y z = (Sys.opaque_identity f) x y z
 
