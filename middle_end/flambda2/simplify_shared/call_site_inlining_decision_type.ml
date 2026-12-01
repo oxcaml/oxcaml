@@ -35,10 +35,20 @@ type t =
   | Recursion_depth_exceeded
   | Never_inlined_attribute
   | Forward_inlined_attribute_but_nothing_to_forward
+  | Speculative_inlining_budget_exhausted of
+      { remaining_budget : float;
+        code_size : Code_size.t;
+        max_code_size : float
+      }
+  | Speculative_inlining_aborted of
+      { budget : float;
+        threshold_is_remaining_budget : bool
+      }
   | Speculatively_not_inline of
       { cost_metrics : Cost_metrics.t;
         evaluated_to : float;
         threshold : float;
+        threshold_is_remaining_budget : bool;
         is_a_functor : bool
       }
   | Attribute_always
@@ -50,6 +60,7 @@ type t =
       { cost_metrics : Cost_metrics.t;
         evaluated_to : float;
         threshold : float;
+        threshold_is_remaining_budget : bool;
         is_a_functor : bool
       }
   | Jsir_inlining_disabled
@@ -74,6 +85,25 @@ let [@ocamlformat "disable"] rec print ppf t =
     Format.fprintf ppf "Never_inlined_attribute"
   | Forward_inlined_attribute_but_nothing_to_forward ->
     Format.fprintf ppf "Forward_inlined_attribute_but_nothing_to_forward"
+  | Speculative_inlining_budget_exhausted
+      { remaining_budget; code_size; max_code_size } ->
+    Format.fprintf ppf
+      "@[<hov 1>(Speculative_inlining_budget_exhausted@ \
+        @[<hov 1>(remaining_budget@ %f)@]@ \
+        @[<hov 1>(code_size@ %a)@]@ \
+        @[<hov 1>(max_code_size@ %f)@]\
+        )@]"
+      remaining_budget
+      Code_size.print code_size
+      max_code_size
+  | Speculative_inlining_aborted { budget; threshold_is_remaining_budget } ->
+    Format.fprintf ppf
+      "@[<hov 1>(Speculative_inlining_aborted@ \
+        @[<hov 1>(budget@ %f)@]@ \
+        @[<hov 1>(threshold_is_remaining_budget@ %b)@]\
+        )@]"
+      budget
+      threshold_is_remaining_budget
   | Attribute_always ->
     Format.fprintf ppf "Attribute_always"
   | Replay_history_says_must_inline t' ->
@@ -93,30 +123,34 @@ let [@ocamlformat "disable"] rec print ppf t =
   | Continue_unrolling ->
     Format.fprintf ppf "Continue_unrolling"
   | Speculatively_not_inline { cost_metrics; threshold; evaluated_to;
-                                is_a_functor; } ->
+                                threshold_is_remaining_budget; is_a_functor; } ->
     Format.fprintf ppf
       "@[<hov 1>(Speculatively_not_inline@ \
         @[<hov 1>(cost_metrics@ %a)@]@ \
         @[<hov 1>(evaluated_to@ %f)@]@ \
         @[<hov 1>(threshold@ %f)@]@ \
+        @[<hov 1>(threshold_is_remaining_budget@ %b)@]@ \
         @[<hov 1>(is_a_functor@ %b)@]\
         )@]"
       Cost_metrics.print cost_metrics
       evaluated_to
       threshold
+      threshold_is_remaining_budget
       is_a_functor
   | Speculatively_inline { cost_metrics; threshold; evaluated_to;
-                            is_a_functor; } ->
+                            threshold_is_remaining_budget; is_a_functor; } ->
     Format.fprintf ppf
       "@[<hov 1>(Speculatively_inline@ \
         @[<hov 1>(cost_metrics@ %a)@]@ \
         @[<hov 1>(evaluated_to@ %f)@]@ \
         @[<hov 1>(threshold@ %f)@]@ \
+        @[<hov 1>(threshold_is_remaining_budget@ %b)@]@ \
         @[<hov 1>(is_a_functor@ %b)@]\
         )@]"
       Cost_metrics.print cost_metrics
       evaluated_to
       threshold
+      threshold_is_remaining_budget
       is_a_functor
   | Jsir_inlining_disabled -> Format.fprintf ppf "Jsir_inlining_disabled"
 
@@ -131,6 +165,7 @@ let rec can_inline (t : t) : can_inline =
   match t with
   | Missing_code | In_a_stub | Doing_speculative_inlining
   | Max_inlining_depth_exceeded | Recursion_depth_exceeded
+  | Speculative_inlining_budget_exhausted _ | Speculative_inlining_aborted _
   | Speculatively_not_inline _ | Definition_says_not_to_inline
   | Argument_types_not_useful ->
     (* If there's an [@inlined] attribute on this, something's gone wrong *)
@@ -215,23 +250,66 @@ let rec report_reason fmt t =
       "this@ function@ was@ decided@ to@ be@ always@ inlined@ at@ its@ \
        definition@ site (annotated@ by@ [@inlined always]@ or@ determined@ to@ \
        be@ small@ enough)"
+  | Speculative_inlining_budget_exhausted
+      { remaining_budget; code_size; max_code_size } ->
+    Format.fprintf fmt
+      "the@ function@ was@ not@ speculated@ upon@ as@ its@ code@ size@ (%a)@ \
+       exceeds@ the@ maximum@ (%f)@ allowed@ by@ the@ remaining@ speculative@ \
+       inlining@ budget@ (%f)@ of@ the@ enclosing@ inlined@ body"
+      Code_size.print code_size max_code_size remaining_budget
+  | Speculative_inlining_aborted { budget; threshold_is_remaining_budget } ->
+    Format.fprintf fmt
+      "the@ speculation@ was@ aborted@ because@ the@ %s@ (%f)@ was@ exhausted@ \
+       while@ simplifying@ the@ inlined@ body"
+      (if threshold_is_remaining_budget then "remaining budget" else "threshold")
+      budget
   | Speculatively_not_inline
-      { cost_metrics; evaluated_to; threshold; is_a_functor } ->
+      { cost_metrics;
+        evaluated_to;
+        threshold;
+        threshold_is_remaining_budget;
+        is_a_functor
+      } ->
     Format.fprintf fmt
       "the@ %s@ was@ not@ inlined@ after@ speculation@ as@ its@ cost@ metrics \
-       were=%a,@ which@ was@ evaluated@ to@ %f > threshold %f"
+       were=%a,@ which@ was@ evaluated@ to@ %f > %s %f"
       (if is_a_functor then "functor" else "function")
-      Cost_metrics.print cost_metrics evaluated_to threshold
-  | Speculatively_inline { cost_metrics; evaluated_to; threshold; is_a_functor }
-    ->
+      Cost_metrics.print cost_metrics evaluated_to
+      (if threshold_is_remaining_budget then "remaining budget" else "threshold")
+      threshold
+  | Speculatively_inline
+      { cost_metrics;
+        evaluated_to;
+        threshold;
+        threshold_is_remaining_budget;
+        is_a_functor
+      } ->
     Format.fprintf fmt
       "the@ %s@ was@ inlined@ after@ speculation@ as@ its@ cost@ metrics \
-       were=%a,@ which@ was@ evaluated@ to@ %f <= threshold %f"
+       were=%a,@ which@ was@ evaluated@ to@ %f <= %s %f"
       (if is_a_functor then "functor" else "function")
-      Cost_metrics.print cost_metrics evaluated_to threshold
+      Cost_metrics.print cost_metrics evaluated_to
+      (if threshold_is_remaining_budget then "remaining budget" else "threshold")
+      threshold
   | Jsir_inlining_disabled ->
     Format.fprintf fmt
       "function@ inlining@ is@ disabled@ for@ Js_of_ocaml@ translation"
+
+let rec speculative_inlining_cost_and_threshold (t : t) =
+  match t with
+  | Speculatively_inline { evaluated_to; threshold; _ } ->
+    Some (evaluated_to, threshold)
+  | Replay_history_says_must_inline t ->
+    speculative_inlining_cost_and_threshold t
+  | Missing_code | Definition_says_not_to_inline | In_a_stub
+  | Doing_speculative_inlining | Argument_types_not_useful
+  | Unrolling_depth_exceeded | Max_inlining_depth_exceeded
+  | Recursion_depth_exceeded | Never_inlined_attribute
+  | Forward_inlined_attribute_but_nothing_to_forward
+  | Speculative_inlining_budget_exhausted _ | Speculative_inlining_aborted _
+  | Speculatively_not_inline _ | Attribute_always | Begin_unrolling _
+  | Continue_unrolling | Definition_says_inline _ | Jsir_inlining_disabled ->
+    None
 
 let report fmt t =
   Format.fprintf fmt

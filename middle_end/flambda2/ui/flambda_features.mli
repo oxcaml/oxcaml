@@ -180,6 +180,10 @@ module Inlining : sig
   val speculative_inlining_only_if_arguments_useful : unit -> bool
 
   val speculative_inlining_track_lifted_constants : unit -> bool
+
+  val speculative_inlining_budget : unit -> bool
+
+  val speculative_inlining_budget_size_ratio : unit -> float
 end
 
 module Debug : sig

@@ -223,7 +223,36 @@ let rebuild_apply
 
 type inlining_decision =
   | Do_not_inline of { erase_attribute : bool }
-  | Inline of DA.t * Expr.t
+  | Inline of
+      { dacc : DA.t;
+        inlined : Expr.t;
+        leaving_speculative_region : bool
+      }
+
+(* When [Flambda_features.Inlining.speculative_inlining_budget] is enabled, a
+   speculative inlining whose call site is not already inside a
+   speculatively-inlined body opens a "region" whose budget is the inlining
+   threshold. The cost of the code produced inside the region is charged against
+   the budget as the downwards traversal proceeds (see [Simplify_expr] and
+   [Simplify_let_expr]), and speculations inside the region are limited to the
+   remaining budget (see [Call_site_inlining_decision]). *)
+let enter_inlined_body_for_speculative_inlining_budget dacc decision =
+  let dacc =
+    DA.charge_speculative_inlining_budget dacc
+      (Cost_metrics.notify_removed ~operation:Removed_operations.call
+         Cost_metrics.zero)
+  in
+  if not (Flambda_features.Inlining.speculative_inlining_budget ())
+  then dacc, false
+  else
+    match
+      ( DA.speculative_inlining_budget dacc,
+        Call_site_inlining_decision_type.speculative_inlining_cost_and_threshold
+          decision )
+    with
+    | Not_in_speculative_region, Some (_evaluated_to, threshold) ->
+      DA.with_speculative_inlining_budget dacc (Remaining threshold), true
+    | (Not_in_speculative_region | Remaining _ | Exhausted), _ -> dacc, false
 
 (* CR vlaviron: fetch [params_arity], [result_arity] and [result_types] from
    [callee's_code_metadata] to prevent using the wrong one by mistake *)
@@ -267,12 +296,20 @@ let simplify_direct_full_application ~simplify_expr ~rebuild_expr dacc apply
           Inlining_transforms.inline dacc ~apply ~unroll_to ~was_inline_always
             function_type
         in
-        Inline (dacc, inlined))
+        let dacc, leaving_speculative_region =
+          enter_inlined_body_for_speculative_inlining_budget dacc decision
+        in
+        Inline { dacc; inlined; leaving_speculative_region })
   in
   match inlined with
-  | Inline (dacc, inlined) ->
+  | Inline { dacc; inlined; leaving_speculative_region } ->
     let is_cold = Code_metadata.cold callee's_code_metadata in
     let down_to_up dacc simplified_body =
+      let dacc =
+        if leaving_speculative_region
+        then DA.with_speculative_inlining_budget dacc Not_in_speculative_region
+        else dacc
+      in
       let simplified_body =
         update_direct_call_benefit simplified_body ~original_call
           ~callee's_code_metadata

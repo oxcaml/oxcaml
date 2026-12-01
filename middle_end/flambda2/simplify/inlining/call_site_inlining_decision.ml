@@ -42,9 +42,21 @@ module UE = Upwards_env
 
 module FT = Flambda2_types.Function_type
 
+type speculative_inlining_result =
+  | Aborted
+  | Completed of Cost_metrics.t
+
 let speculative_inlining dacc ~apply ~function_type ~simplify_expr ~rebuild_expr
-    ~return_arity =
+    ~return_arity ~threshold =
   let dacc = DA.prepare_for_speculative_inlining dacc in
+  let dacc =
+    if Flambda_features.Inlining.speculative_inlining_budget ()
+    then
+      (* The simplification of the inlined body will be aborted if its cost
+         exceeds [threshold] (see [Simplify_expr]). *)
+      DA.with_speculative_inlining_budget dacc (Remaining threshold)
+    else dacc
+  in
   (* CR-someday poechsel: [Inlining_transforms.inline] is preparing the body for
      inlining. Right know it may be called twice (once there and once in
      [simplify_apply_expr]) on the same apply expr. It should be possible to
@@ -155,9 +167,13 @@ let speculative_inlining dacc ~apply ~function_type ~simplify_expr ~rebuild_expr
             (Lifted_constant.definitions lifted_constant))
     else Cost_metrics.zero
   in
-  Cost_metrics.( + )
-    (Rebuilt_expr.cost_metrics expr)
-    cost_metrics_of_lifted_constants
+  if DA.speculative_inlining_budget_exhausted (UA.creation_dacc uacc)
+  then Aborted
+  else
+    Completed
+      (Cost_metrics.( + )
+         (Rebuilt_expr.cost_metrics expr)
+         cost_metrics_of_lifted_constants)
 
 type argument_types_useful =
   | Coarse
@@ -267,6 +283,10 @@ let might_inline dacc ~apply ~code_metadata ~function_type ~simplify_expr
           else Profile.Counters.incr "same_code_size" counters
         | Speculatively_not_inline _ ->
           Profile.Counters.incr "speculatively_not_inline" counters
+        | Speculative_inlining_budget_exhausted _ ->
+          Profile.Counters.incr "speculative_inlining_budget_exhausted" counters
+        | Speculative_inlining_aborted _ ->
+          Profile.Counters.incr "speculative_inlining_aborted" counters
         | Missing_code | Definition_says_not_to_inline | In_a_stub
         | Doing_speculative_inlining | Unrolling_depth_exceeded
         | Max_inlining_depth_exceeded | Recursion_depth_exceeded
@@ -287,29 +307,96 @@ let might_inline dacc ~apply ~code_metadata ~function_type ~simplify_expr
         else if not (code_present ())
         then Missing_code
         else
-          let cost_metrics =
-            speculative_inlining ~apply dacc ~simplify_expr ~rebuild_expr
-              ~return_arity ~function_type
-          in
           let inlining_args =
             Inlining_arguments.combine
               ~from_env:(DE.inlining_arguments denv)
               ~from_metadata:(Apply.inlining_arguments apply)
           in
-          let evaluated_to =
-            Cost_metrics.evaluate ~args:inlining_args cost_metrics
+          let threshold_from_args =
+            Inlining_arguments.threshold inlining_args
           in
-          let threshold = Inlining_arguments.threshold inlining_args in
-          let is_under_inline_threshold =
-            Float.compare evaluated_to threshold <= 0
+          let remaining_budget =
+            if Flambda_features.Inlining.speculative_inlining_budget ()
+            then DA.remaining_speculative_inlining_budget dacc
+            else None
           in
-          if is_under_inline_threshold
-          then
-            Speculatively_inline
-              { cost_metrics; evaluated_to; threshold; is_a_functor }
-          else
-            Speculatively_not_inline
-              { cost_metrics; evaluated_to; threshold; is_a_functor })
+          let threshold, threshold_is_remaining_budget =
+            match remaining_budget with
+            | None -> threshold_from_args, false
+            | Some remaining_budget -> remaining_budget, true
+          in
+          let budget_exhausted =
+            (* When inside a speculatively-inlined body, do not bother
+               speculating on callees whose code size is so large compared to
+               the remaining budget that they are unlikely to fit. *)
+            match remaining_budget with
+            | None -> None
+            | Some remaining_budget ->
+              let ratio =
+                let ratio =
+                  Flambda_features.Inlining
+                  .speculative_inlining_budget_size_ratio ()
+                in
+                if Float.compare ratio 0. > 0
+                then ratio
+                else
+                  let large_size =
+                    if is_a_functor
+                    then Inlining_arguments.large_functor_size inlining_args
+                    else Inlining_arguments.large_function_size inlining_args
+                  in
+                  Float.of_int large_size /. threshold_from_args
+              in
+              let code_size =
+                Code_metadata.cost_metrics code_metadata |> Cost_metrics.size
+              in
+              let max_code_size = remaining_budget *. ratio in
+              if
+                Float.compare
+                  (Float.of_int (Code_size.to_int code_size))
+                  max_code_size
+                > 0
+              then
+                Some
+                  (Call_site_inlining_decision_type
+                   .Speculative_inlining_budget_exhausted
+                     { remaining_budget; code_size; max_code_size })
+              else None
+          in
+          match budget_exhausted with
+          | Some decision -> decision
+          | None -> (
+            match
+              speculative_inlining ~apply dacc ~simplify_expr ~rebuild_expr
+                ~return_arity ~function_type ~threshold
+            with
+            | Aborted ->
+              Speculative_inlining_aborted
+                { budget = threshold; threshold_is_remaining_budget }
+            | Completed cost_metrics ->
+              let evaluated_to =
+                Cost_metrics.evaluate ~args:inlining_args cost_metrics
+              in
+              let is_under_inline_threshold =
+                Float.compare evaluated_to threshold <= 0
+              in
+              if is_under_inline_threshold
+              then
+                Speculatively_inline
+                  { cost_metrics;
+                    evaluated_to;
+                    threshold;
+                    threshold_is_remaining_budget;
+                    is_a_functor
+                  }
+              else
+                Speculatively_not_inline
+                  { cost_metrics;
+                    evaluated_to;
+                    threshold;
+                    threshold_is_remaining_budget;
+                    is_a_functor
+                  }))
 
 let get_rec_info dacc ~function_type =
   let rec_info = FT.rec_info function_type in

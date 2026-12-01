@@ -474,6 +474,10 @@ module Flambda2 = struct
       let speculative_inlining_only_if_arguments_useful = true
 
       let speculative_inlining_track_lifted_constants = false
+
+      let speculative_inlining_budget = false
+
+      let speculative_inlining_budget_size_ratio = 0.0
     end
 
     let max_depth = ref (I.default Default.default_arguments.max_depth)
@@ -505,6 +509,11 @@ module Flambda2 = struct
 
     let speculative_inlining_track_lifted_constants =
       ref Default.speculative_inlining_track_lifted_constants
+
+    let speculative_inlining_budget = ref Default.speculative_inlining_budget
+
+    let speculative_inlining_budget_size_ratio =
+      ref Default.speculative_inlining_budget_size_ratio
 
     let report_bin = ref false
 
