@@ -1237,17 +1237,17 @@ module Let_cont_with_acc = struct
     let free_names_of_body, acc, body =
       Acc.eval_branch_free_names acc ~f:body
     in
-    let body_acc = acc in
-    let cost_metrics_of_handler, handler_free_names, acc, handler =
-      Acc.measure_cost_metrics acc ~f:(fun acc ->
-          let acc, handler = handler acc in
-          Continuation_handler_with_acc.create acc handler_params ~handler
-            ~is_exn_handler ~is_cold)
-    in
     match Name_occurrences.count_continuation free_names_of_body cont with
-    | Zero when not (Continuation_handler.is_exn_handler handler) ->
-      Acc.with_free_names free_names_of_body body_acc, body
+    | Zero when not is_exn_handler ->
+      (* The handler is unreachable, so there is no need to translate it. *)
+      Acc.with_free_names free_names_of_body acc, body
     | Zero | One | More_than_one ->
+      let cost_metrics_of_handler, handler_free_names, acc, handler =
+        Acc.measure_cost_metrics acc ~f:(fun acc ->
+            let acc, handler = handler acc in
+            Continuation_handler_with_acc.create acc handler_params ~handler
+              ~is_exn_handler ~is_cold)
+      in
       (* [create_non_recursive] assumes [acc] contains free names of the body *)
       let acc, expr =
         create_non_recursive
