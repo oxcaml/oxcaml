@@ -89,6 +89,7 @@ let rec is_module_in_summary deep ident' summary =
       is_module_in_summary (deep + 1) ident' summary
   (* Other, no ident *)
   | Env.Env_open (summary, _)
+  | ((Env.Env_bind (summary, _, _)) [@if oxcaml])
   | Env.Env_constraints (summary, _)
   | Env.Env_copy_types summary
   | Env.Env_value_unbound (summary, _, _)

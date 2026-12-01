@@ -326,6 +326,11 @@ let read_and_approximate inputfile =
   end;
   !Depend.free_structure_names
 
+let unit_node intf =
+  match String.Map.find_opt intf !module_map with
+  | Some node -> node
+  | None -> Depend.make_leaf intf
+
 let read_parse_and_extract parse_function extract_function def ast_kind
     source_file =
   Depend.pp_deps := [];
@@ -337,7 +342,7 @@ let read_parse_and_extract parse_function extract_function def ast_kind
       let ast = Pparse.file ~tool_name input_file parse_function ast_kind in
       let bound_vars =
         List.fold_left
-          (fun bv (arg : Clflags.open_arg) ->
+          (fun bv (arg : Clflags.scope_arg) ->
              match arg with
              | Open modname ->
                  let lid =
@@ -351,8 +356,15 @@ let read_parse_and_extract parse_function extract_function def ast_kind
                     not load cmis, so there is nothing to do.  An
                     [Open_cmi] could still reach this list via [OCAMLPARAM],
                     in which case we just skip it. *)
-                 bv)
-          !module_map ((* PR#7248 *) List.rev !Clflags.open_args)
+                 bv
+             | Open_h intf ->
+                 let Depend.Node (free, components) = unit_node intf in
+                 Depend.free_structure_names :=
+                   String.Set.union free !Depend.free_structure_names;
+                 String.Map.fold String.Map.add components bv
+             | Bind (name, intf) ->
+                 String.Map.add name (unit_node intf) bv)
+          !module_map ((* PR#7248 *) List.rev !Clflags.scope_args)
       in
       let r = extract_function bound_vars ast in
       (!Depend.free_structure_names, r)
@@ -629,6 +641,17 @@ let run_main argv =
       "-as-map", Arg.Set Clflags.no_alias_deps,
         " Omit delayed dependencies for module aliases (-no-alias-deps -w -49)";
         (* "compiler uses -no-alias-deps, and no module is coerced"; *)
+      "-bind",
+        (let name = ref "" in
+         Arg.Tuple [
+           Arg.String (fun s -> name := s);
+           Arg.String (fun s ->
+             let name = Compenv.module_name_arg ~flag:"-bind" !name in
+             let intf = Compenv.unit_arg ~flag:"-bind" s in
+             Clflags.scope_args :=
+               Clflags.Bind (name, intf) :: !Clflags.scope_args);
+         ]),
+        "<name> <unit>  Refer to the compilation unit <unit> as <name>";
       "-debug-map", Arg.Set debug,
         " Dump the delayed dependency map for each map file";
       "-I", Arg.String (fun path ->
@@ -681,8 +704,13 @@ let run_main argv =
         " Output one line per file, regardless of the length";
       "-open", Arg.String
         (fun s ->
-           Clflags.open_args := Clflags.Open s :: !Clflags.open_args),
+           Clflags.scope_args := Clflags.Open s :: !Clflags.scope_args),
         "<module>  Opens the module <module> before typing";
+      "-open-h", Arg.String
+        (fun s ->
+           let intf = Compenv.unit_arg ~flag:"-open-h" s in
+           Clflags.scope_args := Clflags.Open_h intf :: !Clflags.scope_args),
+        "<unit>  Same as -open, for a compilation unit <unit>";
       "-plugin", Arg.String(fun _p -> Clflags.plugin := true),
         "<plugin>  (no longer supported)";
       "-pp", Arg.String(fun s -> Clflags.preprocessor := Some s),

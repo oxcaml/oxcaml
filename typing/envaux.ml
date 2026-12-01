@@ -108,6 +108,9 @@ let rec env_from_summary ~allow_missing_modules sum subst =
       | Env_jkind (s, id, desc) ->
           let env = env_from_summary ~allow_missing_modules s subst in
           Env.add_jkind ~check:false id (Subst.jkind_declaration subst desc) env
+      | Env_bind (s, name, intf) ->
+          let env = env_from_summary ~allow_missing_modules s subst in
+          Env.bind_unit name intf env
     in
       Hashtbl.add env_cache (sum, subst) env;
       env
