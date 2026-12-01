@@ -87,12 +87,10 @@ val magic : string
 
 val version : int
 
-(** What a decoder does when the instruction at an entry's address executes.
-    Every counter is the complete stack of the counter within its function
-    (static context); the decoder appends the dynamic context of the callers.
-    ['address] is how addresses are represented: as labels in the encoder, as
-    integers in the decoder. *)
+(** What a decoder does when the instruction at an [Entry.t]'s address executes.
+*)
 module Action : sig
+  (** ['address] is [Label.t] in the encoder and [int64] in the decoder. *)
   type 'address t =
     | Count_taken of Fdo_counter.Hashed.t
         (** Counts when the instruction branches. *)
@@ -131,9 +129,9 @@ module Action : sig
       [Counter_sharing]) or not. *)
   val to_flags : _ t -> shared:bool -> int
 
-  (** The action of an entry whose flags byte is [flags], reading its operand
-      with [return_address] or [target] and then its counter with [counter].
-      [None] for a byte that is no valid flags. *)
+  (** The action of an entry given its flags byte and a way to read its operands
+      ([return_address], [target], [counter]). [None] for an invalid flags byte.
+  *)
   val of_flags :
     int ->
     return_address:(unit -> 'address) ->
@@ -157,8 +155,7 @@ module Function : sig
       entries : 'address Entry.t list  (** In metadata order. *)
     }
 
-  (** The entry position of the function itself (without inlining context), if
-      its entry has a counter. *)
+  (** The entry counter of the function (if there is one). *)
   val entry : _ t -> Fdo_counter.Position_hash.t option
 
   (** Whether the address is in the function's code. *)
@@ -170,7 +167,8 @@ type 'address t =
   { functions : 'address Function.t list;  (** In metadata order. *)
     body_hashes : Fdo_counter.Body_hash.t Fdo_counter.Position_hash.Tbl.t;
         (** The body hash of every compiled instrumented function, by the hash
-            of its entry position. *)
+            of its entry position, including those that never run: a profile
+            then knows that they are cold rather than unknown. *)
     names : string Fdo_counter.Position_hash.Tbl.t;
     dropped : (Fdo_dropped_counters.Reason.t * Fdo_counter.Hashed.t) list
         (** In metadata order. *)

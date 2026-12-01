@@ -75,7 +75,8 @@ module With_body_hash : sig
   (** The function the entry annotation corresponds to. *)
   val function_ : t -> Fdo_counter.Function.t option
 
-  (** The compiled function and its body hash, if it has both. *)
+  (** The function + body counter the entry annotation corresponds to, if it has
+      both. *)
   val function_body :
     t -> (Fdo_counter.Function.t * Fdo_counter.Body_hash.t) option
 

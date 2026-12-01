@@ -53,14 +53,10 @@ type t =
   { record_names : bool;
     mutable functions : L.t Metadata_format.Function.t list;
         (** most recent first *)
-    names : string Hash.Tbl.t;  (** empty without -fdo-metadata-names *)
+    names : string Hash.Tbl.t;
     body_hashes : Fdo_counter.Body_hash.t Hash.Tbl.t;
-        (** of every compiled instrumented function, executed or not, so a
-            profile can tell an unexecuted function from one whose body changed
-        *)
     mutable dropped :
       (Fdo_dropped_counters.Reason.t * Fdo_counter.Hashed.t) list
-        (** empty without -fdo-metadata-dropped-counters *)
   }
 
 type function_metadata =
@@ -77,9 +73,6 @@ let create ~record_names =
     dropped = []
   }
 
-(* CR-someday yusumez: hashes are 32 bits, so collisions are possible. They are
-   rare enough that both tables just keep the first binding. We should check
-   whether we care. *)
 let add_first table hash value =
   if not (Hash.Tbl.mem table hash) then Hash.Tbl.add table hash value
 
