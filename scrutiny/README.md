@@ -13,9 +13,7 @@ The metadata checker, status table generation, CI check, build-time registry,
 and native compiler's per-feature flags, universe selection and testing preset
 are implemented. Merlin ignores per-feature switches by their shape, without
 consulting the registry, so new registrations need no Merlin update. It has to
-accept them because build systems pass the compiler's flags on to it, and it
-cannot look them up because it is also built on its own, from
-`external/merlin` alone, where the generated registry does not exist.
+accept them because build systems pass the compiler's flags on to it.
 
 ## Code layout
 
@@ -64,22 +62,19 @@ The options are available in `ocamlopt` and the native toplevel. In `ocamlopt`,
 they also support `OCAMLPARAM`. `experimental-universe=<level>` selects a
 universe, `experimental-<name>=1` enables a feature, and `experimental-<name>=0`
 disables it. `no-experimental-<name>=1` disables the feature and `=0` enables
-it. Parameters before `_` apply before command-line options; parameters after
-`_` apply before each compilation or link, overriding command-line choices.
-Invalid boolean values warn without changing the selection; unknown parameter
-names use the compiler's existing discarded-parameter warning.
+it.
 
 Feature code queries the typed selection through
 `Oxcaml_flags.Experimental.is_enabled`. For example, once a feature is
-registered as `reaper-escape`, its guard can use:
+registered as `foo-bar`, its guard can use:
 
 ```ocaml
 Oxcaml_flags.Experimental.is_enabled
-  Experimental_feature_registry.Feature_reaper_escape
+  Experimental_feature_registry.Feature_foo_bar
 ```
 
-Selecting a feature does not implicitly enable prerequisite passes, such as
-the reaper, or change target capabilities.
+Selecting a feature does not implicitly enable prerequisite passes, or change
+target capabilities.
 
 ### Testing preset
 
