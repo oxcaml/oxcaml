@@ -1232,7 +1232,9 @@ and signature_components :
              core.law_declarations ~loc env ~direction subst id1 ~mmodes ld1
                ld2
            in
-           let item = mark_error_as_unrecoverable item in
+           (* Nothing can refer to a law, so a mismatch cannot make the
+              remaining items incoherent. *)
+           let item = mark_error_as_recoverable item in
            id1, item, [ld1.law_uid, ld2.law_uid], shape_map, false
         | _ ->
             assert false

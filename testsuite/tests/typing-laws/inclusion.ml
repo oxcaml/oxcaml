@@ -213,9 +213,6 @@ Error: Signature mismatch:
        The parameter "x" has type "'a" but it is expected to have type "int"
 |}]
 
-(* CR sspies: The error message below reads as if it lists all parameter types,
-   but it only shows the variables that differ. *)
-
 let first x _ = x
 module Different_variables : sig
   law_? p (x : 'a) (y : 'a) : first x y = x
@@ -237,7 +234,7 @@ Error: Signature mismatch:
          law_? p (x : 'a) (y : 'b) : (first x y) = x
        is not included in
          law_? p (x : 'a) (y : 'a) : (first x y) = x
-       The parameter types "'b" are not equal to the parameter types "'a"
+       The parameter "y" has type "'b" but it is expected to have type "'a"
 |}]
 
 (* The modes of the parameter types are compared too. *)
@@ -357,7 +354,8 @@ Error: Signature mismatch:
          chosen to have kind value.
 |}]
 
-(* Two laws of a signature cannot have the same name. *)
+(* As for types, we cannot state two laws with the same name successively in a
+   signature. *)
 
 module type Dup = sig
   law_? p : 1 = 1
@@ -371,8 +369,9 @@ Error: Multiple definition of the law name "p".
        Names must be unique in a given structure or signature.
 |}]
 
-(* As for types and modules, a law introduced by an include can be shadowed by a
-   later law of the same name, but cannot shadow an earlier one. *)
+(* However, as for types and modules, a law introduced by an include can be
+   shadowed by a later law of the same name, but cannot shadow an earlier one.
+   *)
 
 module type P = sig law_? p : 1 = 1 end
 module type Dup_written_then_include = sig
