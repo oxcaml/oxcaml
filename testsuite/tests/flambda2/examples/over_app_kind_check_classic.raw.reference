@@ -1,11 +1,10 @@
 (let code inline(never) size(1)
-       f_1 (param) my_closure &my_alloc_region my_depth -> k1 * k2 : int64 =
-   cont k1 (0L)
+       f_1 (param) my_closure &my_alloc_region my_depth : int64 =
+   cont ret (0L)
  in
  let code inline(never) size(0)
        test_0 (u : imm tagged, a, b)
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : imm tagged =
    invalid
  in

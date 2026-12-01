@@ -1,7 +1,6 @@
 (let code size(10)
        f_1 (_x_unboxed : float)
          my_unboxed_closure &my_alloc_region my_depth
-         -> return * k1
          : imm tagged =
    let my_closure =
      %project_function_slot.[f_unboxed].[f] (my_unboxed_closure)
@@ -15,23 +14,21 @@
     cont return_wrapper (0))
      where return_wrapper (unboxed_param_result0 : imm tagged) =
        let `unit` = %end_region (unboxed_param_region) in
-       cont return (unboxed_param_result0)
+       cont ret (unboxed_param_result0)
  in
  let code loopify(never) size(10) stub
        f_1_1 (_x : float boxed)
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : imm tagged =
    let _x_unboxed = %unbox_num.`float` (_x) in
    let f_unboxed = %project_function_slot.[f].[f_unboxed] (my_closure) in
    apply direct(f_1 &my_alloc_region)
-     (f_unboxed : _ -> imm tagged) (_x_unboxed) -> k1 * k2
+     (f_unboxed : _ -> imm tagged) (_x_unboxed) -> ret * exn
  in
  let $float_0 = 0x0p+0 in
  let code size(11)
        g_3 (_x_unboxed : float)
          my_unboxed_closure &my_alloc_region my_depth
-         -> unboxed_return * k1
          : float =
    let my_closure =
      %project_function_slot.[g_unboxed].[g] (my_unboxed_closure)
@@ -46,21 +43,20 @@
      where return_wrapper (boxed_result : float boxed) =
        let result_unboxed = %unbox_num.`float` (boxed_result) in
        let `unit` = %end_region (unboxed_param_region) in
-       cont unboxed_return (result_unboxed)
+       cont ret (result_unboxed)
  in
  let code loopify(never) size(11) stub
        g_3_1 (_x : float boxed)
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : float boxed =
    (let _x_unboxed = %unbox_num.`float` (_x) in
     let g_unboxed = %project_function_slot.[g].[g_unboxed] (my_closure) in
     apply direct(g_3 &my_alloc_region)
-      (g_unboxed : _ -> float) (_x_unboxed) -> k3 * k2)
-     where k3 (unboxed_return : float) =
+      (g_unboxed : _ -> float) (_x_unboxed) -> k1 * exn)
+     where k1 (unboxed_return : float) =
        let boxed_return = %box_num.`float`.my_alloc_region (unboxed_return)
        in
-       cont k1 (boxed_return)
+       cont ret (boxed_return)
  in
  let f = closure f_1_1 @f &toplevel
  and generated = closure f_1 @f_unboxed &toplevel

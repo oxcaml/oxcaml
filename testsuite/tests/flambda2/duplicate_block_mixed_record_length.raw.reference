@@ -1,9 +1,6 @@
 let $first_const_0 = Block 0 () in
 (let code inline(never) size(19)
-       update_0 (x : val)
-         my_closure &my_alloc_region my_depth
-         -> k1 * k2
-         : val =
+       update_0 (x : val) my_closure &my_alloc_region my_depth : val =
    let next_depth = rec_info (succ my_depth) in
    let r = %opaque (x) in
    let newrecord = %duplicate_block.`0`.`385`.my_alloc_region (r) in
@@ -11,36 +8,33 @@ let $first_const_0 = Block 0 () in
    let int_add = %int_barith.add (Pmixedfield, 1) in
    let Psetmixedfield = %block_set.`imm`.[`384`] (newrecord, int_add) in
    let Pobj_magic = %opaque (newrecord) in
-   cont k1 (Pobj_magic)
+   cont ret (Pobj_magic)
  in
  let code inline(never) size(36)
-       update_inlined_1 (x : val)
-         my_closure &my_alloc_region my_depth
-         -> k1 * k2
-         : val =
+       update_inlined_1 (x : val) my_closure &my_alloc_region my_depth : val =
    let next_depth = rec_info (succ my_depth) in
    let `*match*` = %opaque (x) in
    (let prim = %is_int (`*match*`) in
     let Pisint = %tag_imm (prim) in
     (let untagged = %untag_imm (Pisint) in
      switch untagged
-       | 0 -> k5
-       | 1 -> k6)
-      where k6 =
-        cont k3
-      where k5 =
-        cont k4)
-     where k4 =
+       | 0 -> k3
+       | 1 -> k4)
+      where k4 =
+        cont k1
+      where k3 =
+        cont k2)
+     where k2 =
        let newrecord = %duplicate_block.`0`.`385`.my_alloc_region (`*match*`)
        in
        let Pmixedfield = %block_load.`imm`.[`384`] (`*match*`) in
        let int_add = %int_barith.add (Pmixedfield, 1) in
        let Psetmixedfield = %block_set.`imm`.[`384`] (newrecord, int_add) in
        let Pobj_magic = %opaque (newrecord) in
-       cont k1 (Pobj_magic)
-     where k3 =
+       cont ret (Pobj_magic)
+     where k1 =
        let Pobj_magic = %opaque (0) in
-       cont k1 (Pobj_magic)
+       cont ret (Pobj_magic)
  in
  let update = closure update_0 @update &toplevel in
  let update_inlined = closure update_inlined_1 @update_inlined &toplevel in

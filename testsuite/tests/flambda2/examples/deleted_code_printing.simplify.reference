@@ -10,10 +10,9 @@ let set_of_closures
 and code loopify(never) size(4) newer_version_of(foobar_0)
       foobar_0_1 (param : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   apply direct(aux_1_1 &my_alloc_region)
-    ($aux_2 : _ -> imm tagged) (0) -> k * k1
+    ($aux_2 : _ -> imm tagged) (0) -> ret * exn
 and set_of_closures
       $aux_2 =
       closure aux_1_1 @aux &toplevel
@@ -22,7 +21,6 @@ and set_of_closures
 and code loopify(done) size(15) newer_version_of(aux_1)
       aux_1_1 (param : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   cont `self`
     where rec `self` =
@@ -31,10 +29,10 @@ and code loopify(done) size(15) newer_version_of(aux_1)
       ((let untagged = %untag_imm (Popaque) in
         switch untagged
           | 0 -> `self`
-          | 1 -> k2)
-         where k2 =
+          | 1 -> k)
+         where k =
            let Pfield = %block_load.mut.[`0`] (env_2) in
-           cont k (Pfield))
+           cont ret (Pfield))
 in
 let $. = Block 0 (env, $foobar_1) in
 cont ret ($.)

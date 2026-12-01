@@ -12,16 +12,14 @@ in
 let code loopify(never) size(1) newer_version_of(tupled_0) tupled 
       tupled_0_1 (param, param_1)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
-  cont k (1)
+  cont ret (1)
 in
 let $tupled_4 = closure tupled_0_1 @`tupled` &toplevel in
 (let code inline(never) loopify(never) size(1)
        id_1_1 (f)
-         my_closure &my_alloc_region &my_region &my_ghost_region my_depth
-         -> k1 * k2 stack =
-   cont k1 (f)
+         my_closure &my_alloc_region &my_region &my_ghost_region my_depth stack =
+   cont ret (f)
  in
  let $id_5 = closure id_1_1 @`id` &toplevel in
  let over_app_region = %begin_region () in

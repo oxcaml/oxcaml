@@ -4,15 +4,14 @@ let code to_string_0 deleted in
 let code loopify(never) size(12) newer_version_of(to_string_0)
       to_string_0_1 (context : val, t : [ 0 | 0 of val ])
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : val =
   (let prim = %is_int (t) in
    switch prim
-     | 0 -> k2 ($immstring_1)
-     | 1 -> k2 ($immstring_0))
-    where k2 (f) =
+     | 0 -> k ($immstring_1)
+     | 1 -> k ($immstring_0))
+    where k (f) =
       let is_int = 0i in
-      cont k (f)
+      cont ret (f)
 in
 let $to_string_2 = closure to_string_0_1 @to_string &toplevel in
 let $. = Block 0 ($to_string_2) in

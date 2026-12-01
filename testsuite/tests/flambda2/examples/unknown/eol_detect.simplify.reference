@@ -2,37 +2,36 @@ let code f_0 deleted in
 let code loopify(never) size(48) newer_version_of(f_0)
       f_0_1 (read : val, x : [ 0 | 0 of imm tagged ])
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   let try_region = %begin_try_region () in
   let try_ghost_region = %begin_try_ghost_region () in
-  cont k4 push(k2)
-    where k4 =
-      (cont k5
-         where rec k5 =
-           (apply &my_alloc_region read (0) -> k6 * k2
-              where k6 (return_val0 : imm tagged) =
+  cont k2 push(k)
+    where k2 =
+      (cont k3
+         where rec k3 =
+           (apply &my_alloc_region read (0) -> k4 * k
+              where k4 (return_val0 : imm tagged) =
                 let prim = %phys_ne (return_val0, 10) in
                 switch prim
-                  | 0 -> k4
-                  | 1 -> k5)
-         where k4 =
+                  | 0 -> k2
+                  | 1 -> k3)
+         where k2 =
            let prim = %is_int (x) in
            (switch prim
-              | 0 -> k4
-              | 1 -> k3 (0)
-              where k4 =
+              | 0 -> k2
+              | 1 -> k1 (0)
+              where k2 =
                 let Pfield = %block_load.[`0`] (x) in
                 let prim_1 = %int_comp.ne (Pfield, 120) in
                 let int_notequal = %tag_imm (prim_1) in
                 let Pnot = %boolean_not (int_notequal) in
-                cont k3 (Pnot)))
-    where k3 (body_result : imm tagged) =
-      cont k pop(k2) (body_result)
-    where k2 exn (`exn` : val) =
+                cont k1 (Pnot)))
+    where k1 (body_result : imm tagged) =
+      cont ret pop(k) (body_result)
+    where k exn (`exn` : val) =
       let `unit` = %end_try_region (try_region) in
       let unit_1 = %end_try_ghost_region (try_ghost_region) in
-      cont k (0)
+      cont ret (0)
 in
 let $f_1 = closure f_0_1 @f &toplevel in
 let $. = Block 0 ($f_1) in

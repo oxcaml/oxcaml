@@ -2,7 +2,6 @@ let code test_0 deleted in
 let code loopify(never) size(0) newer_version_of(test_0)
       test_0_1 (u : imm tagged, a, b)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   invalid
 in

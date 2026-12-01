@@ -2,42 +2,39 @@ let code ret_local_1 deleted in
 let code loopify(never) size(13) stub
       ret_local_1_1 (param : imm tagged)
         my_closure &my_alloc_region &my_region &my_ghost_region my_depth
-        -> k * k1
         : float boxed stack =
   (let ret_local_unboxed =
      %project_function_slot.[ret_local].[ret_local_unboxed] (my_closure)
    in
    apply &my_alloc_region &my_region &my_ghost_region
-     (ret_local_unboxed : imm tagged -> float) (param) -> k2 * k1)
-    where k2 (unboxed_return : float) =
+     (ret_local_unboxed : imm tagged -> float) (param) -> k * exn)
+    where k (unboxed_return : float) =
       let boxed_return =
         %box_num.`float`.my_alloc_region.local[my_region] (unboxed_return)
       in
-      cont k (boxed_return)
+      cont ret (boxed_return)
 in
 let code ret_heap_3 deleted in
 let code loopify(never) size(13) stub
       ret_heap_3_1 (param : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : float boxed =
   (let ret_heap_unboxed =
      %project_function_slot.[ret_heap].[ret_heap_unboxed] (my_closure)
    in
    apply &my_alloc_region
-     (ret_heap_unboxed : imm tagged -> float) (param) -> k2 * k1)
-    where k2 (unboxed_return : float) =
+     (ret_heap_unboxed : imm tagged -> float) (param) -> k * exn)
+    where k (unboxed_return : float) =
       let boxed_return = %box_num.`float`.my_alloc_region (unboxed_return) in
-      cont k (boxed_return)
+      cont ret (boxed_return)
 in
 let $immstring_7 = "ok" in
 let code loopify(never) size(1) newer_version_of(ret_local_1)
       ret_local_1_2 (param : imm tagged)
         my_unboxed_closure &my_alloc_region &my_region &my_ghost_region
           my_depth
-        -> unboxed_return * k
         : float stack =
-  cont unboxed_return (0x1p+0)
+  cont ret (0x1p+0)
 in
 let $ret_local_8 =
   closure ret_local_1_1 @ret_local &toplevel
@@ -47,9 +44,8 @@ in
 let code loopify(never) size(1) newer_version_of(ret_heap_3)
       ret_heap_3_2 (param : imm tagged)
         my_unboxed_closure &my_alloc_region my_depth
-        -> unboxed_return * k
         : float =
-  cont unboxed_return (0x1p+1)
+  cont ret (0x1p+1)
 in
 let $ret_heap_10 =
   closure ret_heap_3_1 @ret_heap &toplevel

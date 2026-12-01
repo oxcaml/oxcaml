@@ -2,7 +2,6 @@ let $first_const_0 = Block 0 () in
 (let code rec size(23)
        even_0 (n : imm tagged)
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let odd = %project_function_slot.[even].[odd] (my_closure) in
@@ -10,20 +9,19 @@ let $first_const_0 = Block 0 () in
     let eq = %tag_imm (prim) in
     (let untagged = %untag_imm (eq) in
      switch untagged
-       | 0 -> k4
-       | 1 -> k1 (1))
-      where k4 =
-        cont k3)
-     where k3 =
+       | 0 -> k2
+       | 1 -> ret (1))
+      where k2 =
+        cont k1)
+     where k1 =
        let int_sub = %int_barith.sub (n, 1) in
        apply direct(odd_1 &my_alloc_region)
          (odd ~ depth my_depth -> next_depth : _ -> imm tagged)
            (int_sub)
-           -> k1 * k2
+           -> ret * exn
  and code rec size(23)
        odd_1 (n : imm tagged)
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let even = %project_function_slot.[odd].[even] (my_closure) in
@@ -31,16 +29,16 @@ let $first_const_0 = Block 0 () in
     let eq = %tag_imm (prim) in
     (let untagged = %untag_imm (eq) in
      switch untagged
-       | 0 -> k4
-       | 1 -> k1 (0))
-      where k4 =
-        cont k3)
-     where k3 =
+       | 0 -> k2
+       | 1 -> ret (0))
+      where k2 =
+        cont k1)
+     where k1 =
        let int_sub = %int_barith.sub (n, 1) in
        apply direct(even_0 &my_alloc_region)
          (even ~ depth my_depth -> next_depth : _ -> imm tagged)
            (int_sub)
-           -> k1 * k2
+           -> ret * exn
  in
  let even = closure even_0 @even &toplevel
  and odd = closure odd_1 @odd &toplevel

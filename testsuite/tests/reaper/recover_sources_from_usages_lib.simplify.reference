@@ -8,7 +8,6 @@ let code loopify(never) size(5) newer_version_of(`fn[recover_sources_from_usages
       `fn[recover_sources_from_usages_lib.ml:27,2--17]_1_1`
         (param : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   let a =
     %project_value_slot.[`fn[recover_sources_from_usages_lib.ml:27,2--17]`].[a]
@@ -19,68 +18,57 @@ let code loopify(never) size(5) newer_version_of(`fn[recover_sources_from_usages
       (my_closure)
   in
   let int_add = %int_barith.add (a, b) in
-  cont k (int_add)
+  cont ret (int_add)
 in
 let code loopify(never) size(4) newer_version_of(`fn[recover_sources_from_usages_lib.ml:27,2--17]_1_1`)
       `fn[recover_sources_from_usages_lib.ml:27,2--17]_1_2`
         (param : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   let b =
     %project_value_slot.[`fn[recover_sources_from_usages_lib.ml:27,2--17]`].[b]
       (my_closure)
   in
   let int_add = %int_barith.add (10, b) in
-  cont k (int_add)
+  cont ret (int_add)
 in
 let code inline(never) loopify(never) size(14) newer_version_of(make_c_2)
-      make_c_2_1 (x : imm tagged)
-        my_closure &my_alloc_region my_depth
-        -> k * k1
-        : val =
+      make_c_2_1 (x : imm tagged) my_closure &my_alloc_region my_depth : val =
   let `fn[recover_sources_from_usages_lib.ml:27,2--17]` =
     closure `fn[recover_sources_from_usages_lib.ml:27,2--17]_1_2`
       @`fn[recover_sources_from_usages_lib.ml:27,2--17]` &my_alloc_region
   with { a = 10; b = x }
   in
-  cont k (`fn[recover_sources_from_usages_lib.ml:27,2--17]`)
+  cont ret (`fn[recover_sources_from_usages_lib.ml:27,2--17]`)
 in
 let $make_c_2 = closure make_c_2_1 @make_c &toplevel in
 let code loopify(never) size(10) newer_version_of(`fn[recover_sources_from_usages_lib.ml:33,2--20]_4`)
       `fn[recover_sources_from_usages_lib.ml:33,2--20]_4_1`
         (param : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   let v =
     %project_value_slot.[`fn[recover_sources_from_usages_lib.ml:33,2--20]`].[v]
       (my_closure)
   in
-  apply &my_alloc_region v (0) -> k2 * k1
-    where k2 (apply_result : imm tagged) =
+  apply &my_alloc_region v (0) -> k * exn
+    where k (apply_result : imm tagged) =
       let int_add = %int_barith.add (apply_result, 1) in
-      cont k (int_add)
+      cont ret (int_add)
 in
 let code inline(never) loopify(never) size(19) newer_version_of(make_g_5)
-      make_g_5_1 (v : val)
-        my_closure &my_alloc_region my_depth
-        -> k * k1
-        : val =
+      make_g_5_1 (v : val) my_closure &my_alloc_region my_depth : val =
   let `fn[recover_sources_from_usages_lib.ml:33,2--20]` =
     closure `fn[recover_sources_from_usages_lib.ml:33,2--20]_4_1`
       @`fn[recover_sources_from_usages_lib.ml:33,2--20]` &my_alloc_region
   with { v = v }
   in
-  cont k (`fn[recover_sources_from_usages_lib.ml:33,2--20]`)
+  cont ret (`fn[recover_sources_from_usages_lib.ml:33,2--20]`)
 in
 let $make_g_4 = closure make_g_5_1 @make_g &toplevel in
 let code inline(never) loopify(never) size(1) newer_version_of(escape_6)
-      escape_6_1 (_x)
-        my_closure &my_alloc_region my_depth
-        -> k * k1
-        : imm tagged =
-  cont k (0)
+      escape_6_1 (_x) my_closure &my_alloc_region my_depth : imm tagged =
+  cont ret (0)
 in
 let $escape_5 = closure escape_6_1 @escape &toplevel in
 apply direct(make_c_2_1 &toplevel) ($make_c_2 : _ -> val) (5) -> k * exn
@@ -102,21 +90,19 @@ apply direct(make_c_2_1 &toplevel) ($make_c_2 : _ -> val) (5) -> k * exn
                       `fn[recover_sources_from_usages_lib.ml:27,2--17]_1_3`
                         (param : imm tagged)
                         my_closure &my_alloc_region my_depth
-                        -> k1 * k2
                         : imm tagged =
                   let a =
                     %project_value_slot.[`fn[recover_sources_from_usages_lib.ml:27,2--17]`].[a]
                       ($`fn[recover_sources_from_usages_lib.ml:27,2--17]_6`)
                   in
                   let int_add = %int_barith.add (a, 7) in
-                  cont k1 (int_add)
+                  cont ret (int_add)
                   with { a = Popaque; b = 7 }
                 in
                 let code loopify(never) size(6) newer_version_of(`fn[recover_sources_from_usages_lib.ml:33,2--20]_4_1`)
                       `fn[recover_sources_from_usages_lib.ml:33,2--20]_4_2`
                         (param : imm tagged)
                         my_closure &my_alloc_region my_depth
-                        -> k1 * k2
                         : imm tagged =
                   let a =
                     %project_value_slot.[`fn[recover_sources_from_usages_lib.ml:27,2--17]`].[a]
@@ -124,7 +110,7 @@ apply direct(make_c_2_1 &toplevel) ($make_c_2 : _ -> val) (5) -> k * exn
                   in
                   let int_add = %int_barith.add (a, 7) in
                   let int_add_1 = %int_barith.add (int_add, 1) in
-                  cont k1 (int_add_1)
+                  cont ret (int_add_1)
                 in
                 let $`fn[recover_sources_from_usages_lib.ml:33,2--20]_7` =
                   closure
@@ -143,10 +129,8 @@ apply direct(make_c_2_1 &toplevel) ($make_c_2 : _ -> val) (5) -> k * exn
                     cont k)
                  where k =
                    let code inline(never) loopify(never) size(1) newer_version_of(id_7)
-                         id_7_1 (x)
-                           my_closure &my_alloc_region my_depth
-                           -> k * k1 =
-                     cont k (x)
+                         id_7_1 (x) my_closure &my_alloc_region my_depth =
+                     cont ret (x)
                    in
                    let $id_8 = closure id_7_1 @`id` &toplevel in
                    ((let Popaque = %opaque (1) in

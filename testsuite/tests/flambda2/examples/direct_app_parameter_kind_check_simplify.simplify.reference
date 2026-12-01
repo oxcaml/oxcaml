@@ -3,27 +3,25 @@ let code create_1 deleted in
 let code loopify(never) size(21) newer_version_of(send_0)
       send_0_1 (t : val, c : val)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   let `*match*` = %block_load.mut.[`0`] (t) in
   let prim = %is_int (`*match*`) in
   switch prim
-    | 0 -> k2
-    | 1 -> k (0)
-    where k2 =
+    | 0 -> k
+    | 1 -> ret (0)
+    where k =
       let `*match*_1` = %block_load.[`0`] (`*match*`) in
       let Pfield = %block_load.[`1`] (`*match*_1`) in
       let Pfield_1 = %block_load.[`0`] (`*match*_1`) in
-      apply &my_alloc_region c (Pfield_1, Pfield) -> k * k1
+      apply &my_alloc_region c (Pfield_1, Pfield) -> ret * exn
 in
 let $send_1 = closure send_0_1 @send &toplevel in
 let code loopify(never) size(7) newer_version_of(create_1)
       create_1_1 (_arity : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : val =
   let Pmakeblock = %block.mut.[`0`].my_alloc_region (0) in
-  cont k (Pmakeblock)
+  cont ret (Pmakeblock)
 in
 let $create_2 = closure create_1_1 @create &toplevel in
 (let Pmakeblock_0 = 0 in

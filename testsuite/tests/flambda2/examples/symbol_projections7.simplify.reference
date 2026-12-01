@@ -6,14 +6,13 @@ let $`fn[symbol_projections7.ml:20,4--18]_3` =
 and code loopify(never) size(4) newer_version_of(`fn[symbol_projections7.ml:20,4--18]_1`)
       `fn[symbol_projections7.ml:20,4--18]_1_1` (x : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   let y_1 =
     %project_value_slot.[`fn[symbol_projections7.ml:20,4--18]`].[y]
       ($`fn[symbol_projections7.ml:20,4--18]_3`)
   in
   let int_add = %int_barith.add (x, y_1) in
-  cont k (int_add)
+  cont ret (int_add)
   with { y = y }
 in
 let $. = Block 0 ($`fn[symbol_projections7.ml:20,4--18]_3`) in

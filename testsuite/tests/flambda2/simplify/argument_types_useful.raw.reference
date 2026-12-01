@@ -2,17 +2,15 @@ let $first_const_0 = Block 0 () in
 (let code size(4)
        unbox_int_and_add_one_0 (param : [ 0 of imm tagged ])
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let Pfield = %block_load.[`0`] (param) in
    let int_add = %int_barith.add (Pfield, 1) in
-   cont k1 (int_add)
+   cont ret (int_add)
  in
  let code inline(always) size(5)
        unbox_int_and_add_one_wrapper_1 (x : [ 0 of imm tagged ])
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let unbox_int_and_add_one =
@@ -20,12 +18,11 @@ let $first_const_0 = Block 0 () in
        (my_closure)
    in
    apply direct(unbox_int_and_add_one_0 &my_alloc_region)
-     (unbox_int_and_add_one : _ -> imm tagged) (x) -> k1 * k2
+     (unbox_int_and_add_one : _ -> imm tagged) (x) -> ret * exn
  in
  let code size(11)
        box_int_then_call_unbox_int_and_add_one_wrapper_2 (x : imm tagged)
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let unbox_int_and_add_one_wrapper =
@@ -36,7 +33,7 @@ let $first_const_0 = Block 0 () in
    apply direct(unbox_int_and_add_one_wrapper_1 &my_alloc_region)
      (unbox_int_and_add_one_wrapper : _ -> imm tagged)
        (Pmakeblock)
-       -> k1 * k2
+       -> ret * exn
  in
  let unbox_int_and_add_one =
    closure unbox_int_and_add_one_0 @unbox_int_and_add_one &toplevel

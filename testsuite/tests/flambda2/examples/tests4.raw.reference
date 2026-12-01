@@ -3,31 +3,30 @@
  let code size(54)
        pr2162_2_first_0 (z : imm tagged, x : imm tagged, y : float boxed)
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : float boxed =
    let next_depth = rec_info (succ my_depth) in
    (let untagged = %untag_imm (z) in
     switch untagged
-      | 0 -> k6
-      | 1 -> k7)
-     where k7 =
-       cont k4
-     where k6 =
-       cont k5
+      | 0 -> k4
+      | 1 -> k5)
      where k5 =
+       cont k2
+     where k4 =
+       cont k3
+     where k3 =
        let prim = %unbox_num.`float` ($float_0) in
        let prim_1 = %unbox_num.`float` (y) in
        let prim_2 = %bfloat_arith.add (prim_1, prim) in
        let b = %box_num.`float`.my_alloc_region (prim_2) in
-       cont k3 (x, b)
-     where k4 =
+       cont k1 (x, b)
+     where k2 =
        let prim = %unbox_num.`float` ($float_1) in
        let prim_1 = %unbox_num.`float` (y) in
        let prim_2 = %bfloat_arith.mul (prim_1, prim) in
        let b = %box_num.`float`.my_alloc_region (prim_2) in
        let a = %int_barith.mul (x, 2) in
-       cont k3 (a, b)
-     where k3 (a : imm tagged, b : float boxed) =
+       cont k1 (a, b)
+     where k1 (a : imm tagged, b : float boxed) =
        let prim = %untag_imm (a) in
        let prim_1 = %num_conv.[`imm`].[`float`] (prim) in
        let float_of_int = %box_num.`float`.my_alloc_region (prim_1) in
@@ -35,36 +34,35 @@
        let prim_3 = %unbox_num.`float` (float_of_int) in
        let prim_4 = %bfloat_arith.sub (prim_3, prim_2) in
        let float_sub = %box_num.`float`.my_alloc_region (prim_4) in
-       cont k1 (float_sub)
+       cont ret (float_sub)
  in
  let code size(54)
        pr2162_2_1 (z : imm tagged, x : imm tagged, y : float boxed)
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : float boxed =
    let next_depth = rec_info (succ my_depth) in
    (let untagged = %untag_imm (z) in
     switch untagged
-      | 0 -> k6
-      | 1 -> k7)
-     where k7 =
-       cont k4
-     where k6 =
-       cont k5
+      | 0 -> k4
+      | 1 -> k5)
      where k5 =
+       cont k2
+     where k4 =
+       cont k3
+     where k3 =
        let prim = %unbox_num.`float` ($float_0) in
        let prim_1 = %unbox_num.`float` (y) in
        let prim_2 = %bfloat_arith.add (prim_1, prim) in
        let b = %box_num.`float`.my_alloc_region (prim_2) in
-       cont k3 (x, b)
-     where k4 =
+       cont k1 (x, b)
+     where k2 =
        let prim = %unbox_num.`float` ($float_1) in
        let prim_1 = %unbox_num.`float` (y) in
        let prim_2 = %bfloat_arith.mul (prim_1, prim) in
        let b = %box_num.`float`.my_alloc_region (prim_2) in
        let a = %int_barith.mul (x, 2) in
-       cont k3 (a, b)
-     where k3 (a : imm tagged, b : float boxed) =
+       cont k1 (a, b)
+     where k1 (a : imm tagged, b : float boxed) =
        let prim = %untag_imm (a) in
        let prim_1 = %num_conv.[`imm`].[`float`] (prim) in
        let float_of_int = %box_num.`float`.my_alloc_region (prim_1) in
@@ -72,38 +70,37 @@
        let prim_3 = %unbox_num.`float` (float_of_int) in
        let prim_4 = %bfloat_arith.sub (prim_3, prim_2) in
        let float_sub = %box_num.`float`.my_alloc_region (prim_4) in
-       cont k1 (float_sub)
+       cont ret (float_sub)
  in
  let code size(70)
        pr2162_3_2 (z : imm tagged, x : imm tagged, y : float boxed)
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : float boxed =
    let next_depth = rec_info (succ my_depth) in
    (let untagged = %untag_imm (z) in
     switch untagged
-      | 0 -> k6
-      | 1 -> k7)
-     where k7 =
-       cont k4
-     where k6 =
-       cont k5
+      | 0 -> k4
+      | 1 -> k5)
      where k5 =
+       cont k2
+     where k4 =
+       cont k3
+     where k3 =
        let prim = %unbox_num.`float` ($float_0) in
        let prim_1 = %unbox_num.`float` (y) in
        let prim_2 = %bfloat_arith.add (prim_1, prim) in
        let float_add = %box_num.`float`.my_alloc_region (prim_2) in
        let Pmakeblock = %block.[`0`].my_alloc_region (x, float_add) in
-       cont k3 (Pmakeblock)
-     where k4 =
+       cont k1 (Pmakeblock)
+     where k2 =
        let prim = %unbox_num.`float` ($float_1) in
        let prim_1 = %unbox_num.`float` (y) in
        let prim_2 = %bfloat_arith.mul (prim_1, prim) in
        let float_mul = %box_num.`float`.my_alloc_region (prim_2) in
        let int_mul = %int_barith.mul (x, 2) in
        let Pmakeblock = %block.[`0`].my_alloc_region (int_mul, float_mul) in
-       cont k3 (Pmakeblock)
-     where k3 (pair : [ 0 of imm tagged * float boxed ]) =
+       cont k1 (Pmakeblock)
+     where k1 (pair : [ 0 of imm tagged * float boxed ]) =
        let Pmixedfield = %block_load.[`1`] (pair) in
        let Pmixedfield_1 = %block_load.[`0`] (pair) in
        let prim = %untag_imm (Pmixedfield_1) in
@@ -113,7 +110,7 @@
        let prim_3 = %unbox_num.`float` (float_of_int) in
        let prim_4 = %bfloat_arith.sub (prim_3, prim_2) in
        let float_sub = %box_num.`float`.my_alloc_region (prim_4) in
-       cont k1 (float_sub)
+       cont ret (float_sub)
  in
  let $int64_2 = 0L in
  let $int32_3 = 2l in
@@ -123,26 +120,25 @@
        pr2162_3_as_int64_3
          (z : imm tagged, x : imm tagged, y : int64 boxed, y' : int32 boxed)
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : [ 0 of int64 boxed * int32 boxed ] =
    let next_depth = rec_info (succ my_depth) in
    (let untagged = %untag_imm (z) in
     switch untagged
-      | 0 -> k6
-      | 1 -> k7)
-     where k7 =
-       cont k4
-     where k6 =
-       cont k5
+      | 0 -> k4
+      | 1 -> k5)
      where k5 =
+       cont k2
+     where k4 =
+       cont k3
+     where k3 =
        let prim = %unbox_num.`int64` ($int64_2) in
        let prim_1 = %unbox_num.`int64` (y) in
        let prim_2 = %int_barith.`int64`.add (prim_1, prim) in
        let int64_add = %box_num.`int64`.my_alloc_region (prim_2) in
        let Pmakeblock = %block.[`0`].my_alloc_region ($int32_3, int64_add) in
        let Pmakeblock_1 = %block.[`0`].my_alloc_region (x, Pmakeblock) in
-       cont k3 (Pmakeblock_1)
-     where k4 =
+       cont k1 (Pmakeblock_1)
+     where k2 =
        let prim = %unbox_num.`int64` ($int64_4) in
        let prim_1 = %unbox_num.`int64` (y) in
        let prim_2 = %int_barith.`int64`.mul (prim_1, prim) in
@@ -156,8 +152,8 @@
        let int_mul = %int_barith.mul (x, 2) in
        let Pmakeblock_1 = %block.[`0`].my_alloc_region (int_mul, Pmakeblock)
        in
-       cont k3 (Pmakeblock_1)
-     where k3
+       cont k1 (Pmakeblock_1)
+     where k1
              (pair : [ 0 of imm tagged * [ 0 of int32 boxed * int64 boxed ] ]) =
        let b = %block_load.[`1`] (pair) in
        let a = %block_load.[`0`] (pair) in
@@ -179,7 +175,7 @@
        let int64_sub = %box_num.`int64`.my_alloc_region (prim_9) in
        let Pmakeblock = %block.[`0`].my_alloc_region (int64_sub, int32_sub)
        in
-       cont k1 (Pmakeblock)
+       cont ret (Pmakeblock)
  in
  let pr2162_2_first = closure pr2162_2_first_0 @pr2162_2_first &toplevel in
  let pr2162_2 = closure pr2162_2_1 @pr2162_2 &toplevel in
