@@ -1,12 +1,23 @@
 (* TEST
- codegen_variant = "asan-fp";
- variant_available;
- include ocamlcommon;
- include ocamloptcomp;
- setup-ocamlc.byte-build-env;
- ocamlc.byte;
- run;
- check-program-output;
+ {
+   codegen_variant = "asan-fp";
+   variant_available;
+   include ocamlcommon;
+   include ocamloptcomp;
+   setup-ocamlc.byte-build-env;
+   ocamlc.byte;
+   run;
+   check-program-output;
+ }{
+   arch_amd64;
+   readonly_files = "link_guard_unit.ml";
+   setup-ocamlopt.byte-build-env;
+   commandline = "-nostdlib -I ${stdlib} -llvm-backend -frame-pointers \
+     -no-stack-checks -no-asan -enable-poll-insertion -c link_guard_unit.ml";
+   ocamlopt_byte_exit_status = "2";
+   ocamlopt.byte;
+   check-ocamlopt.byte-output;
+ }
 *)
 
 (* What the driver checks of the codegen variant before it generates native
@@ -17,7 +28,11 @@
    accepted for one compiled with -fno-asan, which stays a unit of the
    variant.  Each refusal names flags that can be passed.  (The backend
    itself needs an LLVM toolchain, so the
-   checks are called here as the driver calls them.) *)
+   checks are called here as the driver calls them.)
+
+   The second block gives the flags to the driver itself, where the
+   backend exists: it refuses poll insertion before it generates code for
+   a unit, whatever variant the test runs under. *)
 
 let check description =
   match Oxcaml_flags.validate_codegen_variant () with
