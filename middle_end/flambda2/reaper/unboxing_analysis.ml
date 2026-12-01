@@ -957,7 +957,9 @@ let perform_analysis ?stats db ~analysis_scope =
 
 type code_change =
   { calling_convention_change : calling_convention_change;
-    code_metadata : Code_metadata.t
+    code_metadata : Code_metadata.t;
+    original_params_arity : [`Complex] Flambda_arity.t;
+    original_result_arity : [`Complex] Flambda_arity.t
   }
 
 module Code_changes = struct
@@ -972,7 +974,11 @@ module Code_changes = struct
         Unboxed_fields.ids_for_export Ids_for_export.singleton_variable fields
     in
     Ids_for_export.ids_for_export_code_id_map
-      (fun { calling_convention_change; code_metadata } ->
+      (fun { calling_convention_change;
+             code_metadata;
+             original_params_arity = _;
+             original_result_arity = _
+           } ->
         let ids = Code_metadata.ids_for_export code_metadata in
         match calling_convention_change with
         | Not_changing_calling_convention { used_params = _; never_returns = _ }
@@ -1010,7 +1016,11 @@ module Code_changes = struct
         Unbox (Unboxed_fields.apply_renaming rename_var fields renaming)
     in
     Renaming.apply_code_id_map
-      (fun { calling_convention_change; code_metadata } renaming ->
+      (fun { calling_convention_change;
+             code_metadata;
+             original_params_arity;
+             original_result_arity
+           } renaming ->
         let calling_convention_change =
           match calling_convention_change with
           | Not_changing_calling_convention
@@ -1037,7 +1047,9 @@ module Code_changes = struct
               }
         in
         { calling_convention_change;
-          code_metadata = Code_metadata.apply_renaming code_metadata renaming
+          code_metadata = Code_metadata.apply_renaming code_metadata renaming;
+          original_params_arity;
+          original_result_arity
         })
       renaming t
 end
@@ -1142,6 +1154,8 @@ let compute_code_changes uses ~analysis_scope ~rewrite_kind_with_subkind
               not (PTA.has_source_query uses.db (Code_id_or_name.var return)))
             code_dep.return
         in
+        let original_params_arity = Code_metadata.params_arity code_metadata in
+        let original_result_arity = Code_metadata.result_arity code_metadata in
         let calling_convention_change, code_metadata =
           if cannot_change_calling_convention ~analysis_scope uses code_id
           then
@@ -1152,13 +1166,12 @@ let compute_code_changes uses ~analysis_scope ~rewrite_kind_with_subkind
                 (fun var kind -> rewrite_kind_with_subkind (Name.var var) kind)
                 vars kinds
             in
-            let original_arity = Code_metadata.params_arity code_metadata in
             let params_arity =
               (* As for the result arity below, the structure of the original
                  arity is preserved. *)
-              Flambda_arity.with_unarized_kinds original_arity
+              Flambda_arity.with_unarized_kinds original_params_arity
                 (rewrite_kinds code_dep.params
-                   (Flambda_arity.unarize original_arity))
+                   (Flambda_arity.unarize original_params_arity))
             in
             let used_params =
               List.map
@@ -1169,9 +1182,6 @@ let compute_code_changes uses ~analysis_scope ~rewrite_kind_with_subkind
                 code_dep.params
             in
             let result_arity =
-              let original_result_arity =
-                Code_metadata.result_arity code_metadata
-              in
               Flambda_arity.with_unarized_kinds original_result_arity
                 (rewrite_kinds code_dep.return
                    (Flambda_arity.unarize original_result_arity))
@@ -1307,7 +1317,11 @@ let compute_code_changes uses ~analysis_scope ~rewrite_kind_with_subkind
             in
             Code_metadata.with_result_types result_types code_metadata
         in
-        { calling_convention_change; code_metadata })
+        { calling_convention_change;
+          code_metadata;
+          original_params_arity;
+          original_result_arity
+        })
       code_deps
   in
   let rec rewrite_newer_version_of code_id =
@@ -1321,7 +1335,12 @@ let compute_code_changes uses ~analysis_scope ~rewrite_kind_with_subkind
         (* Not in [code_changes]: we can't have changed the calling
            convention. *)
         Some code_id
-      | Some { calling_convention_change; code_metadata } -> (
+      | Some
+          { calling_convention_change;
+            code_metadata;
+            original_params_arity = _;
+            original_result_arity = _
+          } -> (
         match calling_convention_change with
         | Not_changing_calling_convention _ -> Some code_id
         | Changing_calling_convention _ ->
@@ -1329,7 +1348,7 @@ let compute_code_changes uses ~analysis_scope ~rewrite_kind_with_subkind
             (Code_metadata.newer_version_of code_metadata)))
   in
   Code_id.Map.map
-    (fun { calling_convention_change; code_metadata } ->
+    (fun ({ calling_convention_change; code_metadata; _ } as code_change) ->
       let newer_version_of =
         match calling_convention_change with
         | Changing_calling_convention _ -> None
@@ -1340,7 +1359,7 @@ let compute_code_changes uses ~analysis_scope ~rewrite_kind_with_subkind
       let code_metadata =
         Code_metadata.with_newer_version_of newer_version_of code_metadata
       in
-      { calling_convention_change; code_metadata })
+      { code_change with calling_convention_change; code_metadata })
     code_changes
 
 let rewrite_code_age_relation t code_age_relation =
@@ -1348,7 +1367,7 @@ let rewrite_code_age_relation t code_age_relation =
     ~f:(fun ~newer ~older ->
       match Code_id.Map.find_opt newer t with
       | None -> Some older
-      | Some { code_metadata; calling_convention_change = _ } ->
+      | Some { code_metadata; _ } ->
         Code_metadata.newer_version_of code_metadata)
 
 let get_calling_convention_change t ~analysis_scope ~params_arity code_id =
@@ -1394,3 +1413,31 @@ let find_code_metadata t ~analysis_scope code_id =
         Code_id.print code_id
     else None
   | Some code_change -> Some code_change.code_metadata
+
+let get_original_params_arity t ~analysis_scope code_id =
+  if not (Analysis_scope.contains_code_id analysis_scope code_id)
+  then
+    Misc.fatal_errorf
+      "[get_original_params_arity]: code_id %a not in analysis scope"
+      Code_id.print code_id
+  else
+    match Code_id.Map.find_opt code_id t with
+    | None ->
+      Misc.fatal_errorf
+        "[get_original_params_arity]: code_id %a not in code changes"
+        Code_id.print code_id
+    | Some code_change -> code_change.original_params_arity
+
+let get_original_result_arity t ~analysis_scope code_id =
+  if not (Analysis_scope.contains_code_id analysis_scope code_id)
+  then
+    Misc.fatal_errorf
+      "[get_original_result_arity]: code_id %a not in analysis scope"
+      Code_id.print code_id
+  else
+    match Code_id.Map.find_opt code_id t with
+    | None ->
+      Misc.fatal_errorf
+        "[get_original_result_arity]: code_id %a not in code changes"
+        Code_id.print code_id
+    | Some code_change -> code_change.original_result_arity
