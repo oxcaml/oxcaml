@@ -101,6 +101,17 @@ val newivar : ?name:string -> jkind_lr -> type_expr
     enqueues the ivar's handlers. Unification never runs it. *)
 val scheduler: unit -> Scheduler.t
 
+(** Runs the scheduler and defaults the ivars in the global pool, as no scope
+    will. *)
+val default_all_ivars_if_toplevel : unit -> unit
+
+(** [with_typing_root f] runs [f] under a {!Scheduler.Monitor.root}, then runs
+    the scheduler and defaults every pending ivar. On failure, all ivars are
+    dropped.
+
+    Use it for every typechecker entry point. *)
+val with_typing_root : (unit -> 'a) -> 'a
+
 val new_rep_var
   : ?name:string
   -> why:Jkind.History.concrete_creation_reason

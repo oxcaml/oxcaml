@@ -13492,6 +13492,8 @@ let type_binding env mutable_flag rec_flag ?force_toplevel spat_sexp_list =
       At_toplevel
       env mutable_flag rec_flag spat_sexp_list Modules_rejected
   in
+  (* Before checking uniqueness, which reads the modes they constraint. *)
+  Ctype.default_all_ivars_if_toplevel ();
   maybe_check_uniqueness_value_bindings pat_exp_list;
   (pat_exp_list, new_env)
 
@@ -13516,6 +13518,7 @@ let type_expression env jkind sexp =
         may_lower_contravariant env exp;
         generalize exp.exp_type)
   in
+  Ctype.default_all_ivars_if_toplevel ();
   let exp =
     match sexp.pexp_desc with
       Pexp_ident lid ->
@@ -13538,7 +13541,7 @@ let type_representable_expression ~why env sexp =
 
 (* External entry point (e.g. compiler-libs users). *)
 let type_expression env sexp =
-  Scheduler.Monitor.root (fun () ->
+  Ctype.with_typing_root (fun () ->
       type_expression env (Jkind.Builtin.any ~why:Type_expression_call) sexp)
 
 (* Error report *)
