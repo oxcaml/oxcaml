@@ -660,6 +660,8 @@ let unarize_extern_repr ~machine_width alloc_mode
       unarize_const_sort_for_extern_repr sort
   in
   match extern_repr with
+  | Tagged_immediate ->
+    [{ kind = K.value; arg_transformer = None; return_transformer = None }]
   | Same_as_ocaml_repr sort -> same_as_ocaml_repr sort
   | Unpacked_product sort ->
     (* Unarized like an ordinary unboxed product; see [Lambda.extern_repr]. *)
@@ -773,6 +775,7 @@ let arity_components_of_extern_repr ~machine_width alloc_mode
     (extern_repr : Lambda.extern_repr) :
     [`Complex] Flambda_arity.Component_for_creation.t list =
   match extern_repr with
+  | Tagged_immediate -> [Singleton K.With_subkind.tagged_immediate]
   | Same_as_ocaml_repr ((Product _ | Base Void | Addressable _) as sort) ->
     [arity_component_of_const_sort_for_extern_repr sort]
   | Unpacked_product _ | Raw_pointer ->
@@ -859,8 +862,9 @@ let close_c_call0 acc env ~loc ~let_bound_ids_with_kinds
   | Raw_pointer ->
     Misc.fatal_errorf "close_c_call: Raw_pointer in result position for %s"
       prim_name
-  | Same_as_ocaml_repr _ | Unpacked_product _ | Unboxed_float _
-  | Unboxed_vector _ | Unboxed_mask | Unboxed_or_untagged_integer _ ->
+  | Tagged_immediate | Same_as_ocaml_repr _ | Unpacked_product _
+  | Unboxed_float _ | Unboxed_vector _ | Unboxed_mask
+  | Unboxed_or_untagged_integer _ ->
     ());
   let fat_ptr_arg_starts =
     let _, starts =
@@ -869,7 +873,8 @@ let close_c_call0 acc env ~loc ~let_bound_ids_with_kinds
           let starts =
             match (repr : Lambda.extern_repr) with
             | Raw_pointer -> index :: starts
-            | Same_as_ocaml_repr _ | Unpacked_product _ | Unboxed_float _
+            | Tagged_immediate | Same_as_ocaml_repr _ | Unpacked_product _
+            | Unboxed_float _
             | Unboxed_vector _ | Unboxed_mask | Unboxed_or_untagged_integer _ ->
               starts
           in
@@ -1032,9 +1037,9 @@ let close_c_call0 acc env ~loc ~let_bound_ids_with_kinds
   let wrap_c_call acc ~handler_params ~code_after_call c_call =
     let params =
       List.map2
-        (fun (ret_value, ret_value_duid) { kind; _ } ->
-          BP.create ret_value (K.With_subkind.anything kind) ret_value_duid)
-        handler_params unarized_results
+        (fun (ret_value, ret_value_duid) kind ->
+          BP.create ret_value kind ret_value_duid)
+        handler_params (Flambda_arity.unarize return_arity)
       |> Bound_parameters.create
     in
     Let_cont_with_acc.build_non_recursive acc return_continuation

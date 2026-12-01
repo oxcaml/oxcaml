@@ -507,6 +507,7 @@ type primitive =
 
 and extern_repr =
   | Same_as_ocaml_repr of Jkind.Sort.Const.t
+  | Tagged_immediate
   | Unpacked_product of Jkind.Sort.Const.t
   | Unboxed_float of boxed_float
   | Unboxed_vector of boxed_vector
@@ -3547,6 +3548,7 @@ let rec layout_of_const_sort (c : Jkind.Sort.Const.t) : layout =
   | Genvar var -> Psplicevar (Layout_ident.of_sort_var var)
 
 let layout_of_extern_repr : extern_repr -> _ = function
+  | Tagged_immediate -> layout_int
   | Unboxed_vector v -> layout_boxed_vector v
   | Unboxed_mask -> layout_boxed_mask
   | Unboxed_float bf -> layout_boxed_float bf
@@ -3569,6 +3571,7 @@ let extern_repr_involves_unboxed_products extern_repr =
   | Unpacked_product _ ->
     true
   | Same_as_ocaml_repr (Base _)
+  | Tagged_immediate
   | Same_as_ocaml_repr (Addressable _)
   | Unboxed_vector _ | Unboxed_mask | Unboxed_float _
   | Unboxed_or_untagged_integer _ | Raw_pointer ->
@@ -4140,7 +4143,7 @@ let may_allocate_in_region lam =
     | exception Exit -> true
   end
 
-let simple_prim_on_values ~name ~arity ~alloc =
+let prim_on_values ~result ~name ~arity ~alloc =
   Primitive.make
     ~name
     ~alloc
@@ -4151,9 +4154,14 @@ let simple_prim_on_values ~name ~arity ~alloc =
     ~native_repr_args:
       (Primitive.make_prim_repr_args arity
         (Primitive.Prim_global,Same_as_ocaml_repr Jkind.Sort.Const.scannable))
-    ~native_repr_res:
-      (Prim_global, Same_as_ocaml_repr Jkind.Sort.Const.scannable)
+    ~native_repr_res:(Prim_global, result)
     ~is_layout_poly:false
+
+let simple_prim_on_values =
+  prim_on_values ~result:(Same_as_ocaml_repr Jkind.Sort.Const.scannable)
+
+let simple_prim_on_values_returning_int =
+  prim_on_values ~result:Tagged_immediate
 
 (* The "count_initializers_*" functions count the number of individual
    components in an initializer for the corresponding array kind _after_

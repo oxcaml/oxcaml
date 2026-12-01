@@ -2340,7 +2340,8 @@ let get_pat_args_lazy p rem =
 *)
 
 let prim_obj_tag =
-  Lambda.simple_prim_on_values ~name:"caml_obj_tag" ~arity:1 ~alloc:false
+  Lambda.simple_prim_on_values_returning_int ~name:"caml_obj_tag" ~arity:1
+    ~alloc:false
 
 let code_force_lazy_block =
   lazy (transl_prim "CamlinternalLazy" "force_lazy_block")
@@ -2837,12 +2838,12 @@ let divide_array ~scopes kind ctx pm =
 let strings_test_threshold = 8
 
 let prim_string_notequal =
-  Pccall (Lambda.simple_prim_on_values ~name:"caml_string_notequal" ~arity:2
-            ~alloc:false)
+  Pccall (Lambda.simple_prim_on_values_returning_int
+            ~name:"caml_string_notequal" ~arity:2 ~alloc:false)
 
 let prim_string_compare =
-  Pccall (Lambda.simple_prim_on_values ~name:"caml_string_compare" ~arity:2
-            ~alloc:false)
+  Pccall (Lambda.simple_prim_on_values_returning_int
+            ~name:"caml_string_compare" ~arity:2 ~alloc:false)
 
 let bind_sw arg layout k =
   match arg with
