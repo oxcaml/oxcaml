@@ -958,10 +958,6 @@ let core env id x =
         (Includecore.report_jkind_mismatch "the first" "the second")
         diff.symptom show_locs (diff.got.jkind_loc, diff.expected.jkind_loc)
   | Err.Law_declarations diff ->
-      (* CR sspies: The two laws are printed separately, whereas the subsequent
-         trace prints the names of their type variables together. As a result, a
-         variable can be printed as ['a] in both laws and yet appear as as ['a]
-         and ['a0] in the trace. *)
       Fmt.dprintf "@[<v>@[<hv>%s:@;<1 2>%a@ %s@;<1 2>%a@]%a%a@]"
         "Laws do not match"
         !Oprint.out_sig_item

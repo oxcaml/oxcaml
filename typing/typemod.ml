@@ -752,7 +752,7 @@ let rec find_written_law f (sg : Types.signature) =
 and find_written_law_item f (item : Types.signature_item) =
   match item with
   | Sig_law (id, ld, _) -> if f ld then Some (id, ld) else None
-  | Sig_module (_, _, md, _, _) -> find_written_law_modtype f md.md_type
+  | Sig_module (_, _, md, _, _, _) -> find_written_law_modtype f md.md_type
   | Sig_modtype (_, { mtd_type = Some mty; _ }, _) ->
       find_written_law_modtype f mty
   | Sig_modtype (_, { mtd_type = None; _ }, _)
@@ -781,7 +781,7 @@ let rec find_claimed_law env mty =
       List.find_map
         (function
           | Sig_law (id, ld, _) -> Some (id, ld)
-          | Sig_module (_, _, md, _, _) -> find_claimed_law env md.md_type
+          | Sig_module (_, _, md, _, _, _) -> find_claimed_law env md.md_type
           | Sig_value _ | Sig_type _ | Sig_typext _ | Sig_modtype _
           | Sig_class _ | Sig_class_type _ | Sig_jkind _ ->
               None)
@@ -2160,13 +2160,18 @@ end = struct
           lst
       ) to_remove.hide []
     in
-    (* Laws may additionally refer to values. *)
+    (* Laws may additionally refer to values. Since laws can also occur in
+       modules and module types, these are checked for hidden values too. To
+       avoid this cost in code without laws, we only do so with the laws
+       extension enabled. *)
     let ids_to_remove_from_laws =
-      Ident.Map.fold (fun id (kind,  _, _) lst ->
-        match (kind : Sig_component_kind.t) with
-        | Value -> id :: lst
-        | _ -> lst
-      ) to_remove.hide ids_to_remove
+      if not (Language_extension.is_enabled Laws) then ids_to_remove
+      else
+        Ident.Map.fold (fun id (kind,  _, _) lst ->
+          match (kind : Sig_component_kind.t) with
+          | Value -> id :: lst
+          | _ -> lst
+        ) to_remove.hide ids_to_remove
     in
     let simplify_item (component: Types.signature_item) =
       let user_kind, user_id, user_loc =
@@ -2297,14 +2302,14 @@ let transl_law env (ld : Parsetree.law_declaration)
   Language_extension.assert_enabled ~loc:ld.plaw_loc Laws ();
   (* Shadowing in law parameters causes issues in the generated code, so we
      disallow shadowing. *)
-  List.fold_left
-    (fun seen (name, _) ->
-       if List.mem name.txt seen then
+  let seen = Hashtbl.create (List.length ld.plaw_params) in
+  List.iter
+    (fun ((name : string loc), _) ->
+       if Hashtbl.mem seen name.txt then
          Error.log_and_raise name.loc env
            (Law_duplicate_parameter { parameter = name.txt });
-       name.txt :: seen)
-    [] ld.plaw_params
-  |> ignore;
+       Hashtbl.add seen name.txt ())
+    ld.plaw_params;
   (* We first type check all clauses as [bool] with [type_clause], and then we
      translate them to [Typedtree.spec_expression] and [Spec.expression]
      expressions. We do so before resuming the rest of the law check. *)
