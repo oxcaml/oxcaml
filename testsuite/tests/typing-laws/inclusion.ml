@@ -213,6 +213,89 @@ Error: Signature mismatch:
        The parameter "x" has type "'a" but it is expected to have type "int"
 |}]
 
+(* CR sspies: The error message below reads as if it lists all parameter types,
+   but it only shows the variables that differ. *)
+
+let first x _ = x
+module Different_variables : sig
+  law_? p (x : 'a) (y : 'a) : first x y = x
+end = struct
+  law_? p (x : 'a) (y : 'b) : first x y = x
+end
+[%%expect {|
+val first : 'a -> 'b -> 'a = <fun>
+Lines 4-6, characters 6-3:
+4 | ......struct
+5 |   law_? p (x : 'a) (y : 'b) : first x y = x
+6 | end
+Error: Signature mismatch:
+       Modules do not match:
+         sig law_? p (x : 'a) (y : 'b) : (first x y) = x end
+       is not included in
+         sig law_? p (x : 'a) (y : 'a) : (first x y) = x end
+       Laws do not match:
+         law_? p (x : 'a) (y : 'b) : (first x y) = x
+       is not included in
+         law_? p (x : 'a) (y : 'a) : (first x y) = x
+       The parameter types "'b" are not equal to the parameter types "'a"
+|}]
+
+(* The modes of the parameter types are compared too. *)
+
+let g x = x
+module Modes = struct
+  let f x = x
+  law_? own (x : int) : f x = x
+  law_? outer (x : 'a) (h : 'a -> 'a) : g x = x
+end
+module type Modes_sig = module type of Modes
+module Local_mode : Modes_sig = struct
+  let f x = x
+  law_? own (x : int) : f x = x
+  law_? outer (x : 'a) (h : 'a @ local -> 'a) : g x = x
+end
+[%%expect {|
+val g : 'a -> 'a = <fun>
+module Modes :
+  sig
+    val f : 'a -> 'a
+    law_? own (x : int) : (f x) = x
+    law_? outer (x : 'a) (h : 'a -> 'a) : (g x) = x
+  end
+module type Modes_sig =
+  sig
+    val f : 'a -> 'a @@ stateless
+    law_? own (x : int) : (f x) = x
+    law_? outer (x : 'a) (h : 'a -> 'a) : (g x) = x
+  end
+Lines 8-12, characters 32-3:
+ 8 | ................................struct
+ 9 |   let f x = x
+10 |   law_? own (x : int) : f x = x
+11 |   law_? outer (x : 'a) (h : 'a @ local -> 'a) : g x = x
+12 | end
+Error: Signature mismatch:
+       Modules do not match:
+         sig
+           val f : 'a -> 'a
+           law_? own (x : int) : (f x) = x
+           law_? outer (x : 'a) (h : 'a @ local -> 'a) : (g x) = x
+         end
+       is not included in
+         Modes_sig
+       Laws do not match:
+         law_? outer (x : 'a) (h : 'a @ local -> 'a) : (g x) = x
+       is not included in
+         law_? outer (x : 'a) (h : 'a -> 'a) : (g x) = x
+       The parameter "h" has type "'a @ local -> 'a"
+       but it is expected to have type "'a -> 'a"
+|}]
+
+module Modes_again : Modes_sig = Modes
+[%%expect {|
+module Modes_again : Modes_sig
+|}]
+
 (* The kinds of the parameter types are compared too: a law over any ['a]
    (implicitly [value] kind) is not a law over [('a : immutable_data)]. *)
 
@@ -288,7 +371,76 @@ Error: Multiple definition of the law name "p".
        Names must be unique in a given structure or signature.
 |}]
 
-(* The clauses are compared up to the renaming of the parameters. *)
+(* As for types and modules, a law introduced by an include can be shadowed by a
+   later law of the same name, but cannot shadow an earlier one. *)
+
+module type P = sig law_? p : 1 = 1 end
+module type Dup_written_then_include = sig
+  law_? p : 1 = 0
+  include P
+end
+[%%expect {|
+module type P = sig law_? p : (1) = (1) end
+Line 4, characters 2-11:
+4 |   include P
+      ^^^^^^^^^
+Error: Multiple definition of the law name "p".
+       Names must be unique in a given structure or signature.
+|}]
+
+module type Dup_include_then_written = sig
+  include P
+  law_? p : 1 = 0
+end
+[%%expect {|
+module type Dup_include_then_written = sig law_? p : (1) = (0) end
+|}]
+
+module type Dup_include_then_include = sig
+  include P
+  include sig law_? p : 1 = 0 end
+end
+[%%expect {|
+module type Dup_include_then_include = sig law_? p : (1) = (0) end
+|}]
+
+module type Dup_include_twice = sig
+  include sig law_? p : 1 = 0 end
+  include sig law_? p : 1 = 0 end
+end
+[%%expect {|
+module type Dup_include_twice = sig law_? p : (1) = (0) end
+|}]
+
+(* The same holds in structures. *)
+
+module P_impl = struct law_? p : 1 = 1 end
+module Dup_impl_include_then_written = struct
+  include P_impl
+  law_? p : 1 = 0
+end
+[%%expect {|
+module P_impl : sig law_? p : (1) = (1) end
+module Dup_impl_include_then_written : sig law_? p : (1) = (0) end
+|}]
+
+module Dup_impl_include_then_include = struct
+  include P_impl
+  include struct law_? p : 1 = 0 end
+end
+[%%expect {|
+module Dup_impl_include_then_include : sig law_? p : (1) = (0) end
+|}]
+
+module Dup_impl_include_twice = struct
+  include struct law_? p : 1 = 0 end
+  include struct law_? p : 1 = 0 end
+end
+[%%expect {|
+module Dup_impl_include_twice : sig law_? p : (1) = (0) end
+|}]
+
+(* The clauses are compared up to renaming of the parameters. *)
 
 module Renamed_parameters : sig
   val f : int -> int
