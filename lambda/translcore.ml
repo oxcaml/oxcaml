@@ -394,37 +394,56 @@ let partial_application_callee env (path : Path.t) :
     (head :: List.map (fun m -> Structured_mangling.Module m) modules)
     @ [Structured_mangling.Function name]
 
-(* The scopes of the value declared at the mangling path [path] (see
-   [partial_application_callee]), used to name a closure that stands for that
-   value: the compilation unit at the head of the path when it has one,
-   otherwise the module enclosing [scopes], then the path's modules and its
-   function. A path that cannot be named ([]) gives the value named [name]
-   under [scopes]. A value declared in a local module inside a function is
-   named without that function. *)
-let scopes_of_value_path ~scopes
-    (path : Compilation_unit.t Structured_mangling.path) name =
+(* The scopes in which each module and primitive of the current unit is bound,
+   recorded as they are translated, for [scopes_of_value_path]. *)
+let binding_scopes : scopes Ident.Tbl.t = Ident.Tbl.create 16
+
+let record_binding_scopes id ~scopes =
+  Ident.Tbl.replace binding_scopes id scopes
+
+let clear_binding_scopes () = Ident.Tbl.reset binding_scopes
+
+(* The scopes of the value at [path], used to name a closure that stands for
+   that value. Module aliases and [open]s are expanded, as in
+   [partial_application_callee]. The path is rooted at the compilation unit
+   declaring it when that is another unit, and otherwise at the scopes in which
+   its first component was bound in this unit, so that every use of a primitive
+   gives the same name wherever it is written. A first component bound
+   otherwise (e.g. a functor parameter), or a path through a functor
+   application, is named relative to [scopes], the use site. The closures of
+   one primitive in different units thus share a name, and an FDO identity,
+   which suits closures that all do the same thing. *)
+let scopes_of_value_path ~scopes env (path : Path.t) name =
   let value scopes name =
     enter_value_definition ~scopes
       ~assume_zero_alloc:Zero_alloc_utils.Assume_info.none
       (Ident.create_local name)
   in
-  match path with
-  | [] -> value scopes name
-  | _ :: _ ->
-    let base, items =
-      match path with
-      | Structured_mangling.Compilation_unit cu :: items ->
-        enter_compilation_unit ~scopes:empty_scopes cu, items
-      | items -> enclosing_module_scopes scopes, items
+  let under scopes modules name =
+    value
+      (List.fold_left
+         (fun scopes m ->
+           enter_module_definition ~scopes (Ident.create_local m))
+         scopes modules)
+      name
+  in
+  match Path.flatten (Env.normalize_value_path None env path) with
+  | `Contains_apply -> value scopes name
+  | `Ok (head, []) ->
+    let scopes =
+      Option.value (Ident.Tbl.find_opt binding_scopes head) ~default:scopes
     in
-    List.fold_left
-      (fun scopes (item : _ Structured_mangling.path_item) ->
-        match item with
-        | Module m -> enter_module_definition ~scopes (Ident.create_local m)
-        | Function f -> value scopes f
-        | Compilation_unit _ | Inline_marker | Anonymous_module _ | Class _
-        | Anonymous_function _ | Lazy _ | Partial _ | Stamp _ -> scopes)
-      base items
+    value scopes (Ident.name head)
+  | `Ok (head, names) ->
+    let modules, name = Misc.split_last names in
+    match Env.find_module_address ~loc:Location.none (Pident head) env with
+    | Env.Aunit (cu, _) ->
+      under (enter_compilation_unit ~scopes:empty_scopes cu) modules name
+    | Env.Alocal _ | Env.Adot _ | exception Not_found ->
+      match Ident.Tbl.find_opt binding_scopes head with
+      | Some scopes ->
+        under (enter_module_definition ~scopes head) modules name
+      | None -> under scopes (Ident.name head :: modules) name
 
 (* The number of parameters in the declared type of the function [path],
    which an application of it supplying fewer arguments leaves partially
@@ -463,18 +482,15 @@ let transl_ident ?(in_new_scope = false) loc env ty path desc kind =
       (* A primitive used as a value elsewhere (e.g. passed as an argument) is
          eta-expanded into a closure. Every such closure of a given primitive
          does the same thing, so it is named after the primitive's declaration
-         ([Stdlib.Fun.id], [Fast_strings.to_uppercase]) rather than after the
-         use site, through scopes built from the declaration's path and a
-         let-binding that the middle end names it after. A declaration in
-         another compilation unit yields the path of a copy from that unit,
-         which the demangler shows at its definition site. *)
+         ([Stdlib.Fun.id], [M.bump]) rather than after the use site, through
+         scopes built from the declaration's path and a let-binding that the
+         middle end names it after. A declaration in another compilation unit
+         yields the path of a copy from that unit, which the demangler shows
+         at its definition site. *)
       let name = Path.last path in
       let id = Ident.create_local name in
       let loc =
-        map_scopes
-          (fun scopes ->
-            scopes_of_value_path ~scopes (partial_application_callee env path)
-              name)
+        map_scopes (fun scopes -> scopes_of_value_path ~scopes env path name)
           loc
       in
       begin match
@@ -1470,6 +1486,7 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
       Lsequence(Lprim(Pignore, [lam], of_location ~scopes loc.loc),
                 transl_exp ~scopes layout body)
   | Texp_letmodule(Some id, _loc, Mp_present, modl, body) ->
+      record_binding_scopes id ~scopes;
       let defining_expr =
         let mod_scopes = enter_module_definition ~scopes id in
         !transl_module ~scopes:mod_scopes Tcoerce_none None modl

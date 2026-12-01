@@ -110,6 +110,19 @@ let block_of_module_representation ~loc = function
 
 (* Compile a coercion *)
 
+(* The modules and primitives that an [include] or an [open] of a structure
+   binds are bound in its own scopes: see [Translcore.record_binding_scopes]. *)
+let record_included_binding_scopes ~scopes (sg : Types.signature) =
+  List.iter
+    (fun (item : Types.signature_item) ->
+      match item with
+      | Sig_value (id, _, _) | Sig_module (id, Mp_present, _, _, _, _) ->
+        record_binding_scopes id ~scopes
+      | Sig_module (_, Mp_absent, _, _, _, _)
+      | Sig_type _ | Sig_typext _ | Sig_modtype _ | Sig_class _
+      | Sig_class_type _ | Sig_jkind _ -> ())
+    sg
+
 let rec apply_coercion loc strict restr arg =
   match restr with
     Tcoerce_none ->
@@ -955,6 +968,7 @@ and transl_structure ~scopes loc
           mk_lam_let body, repr
       | Tstr_primitive descr ->
           record_primitive descr.val_val;
+          record_binding_scopes descr.val_id ~scopes;
           transl_structure ~scopes loc fields cc rootpath final_env rem
       | Tstr_type _ ->
           transl_structure ~scopes loc fields cc rootpath final_env rem
@@ -988,6 +1002,7 @@ and transl_structure ~scopes loc
           repr
       | Tstr_module ({mb_presence=Mp_present} as mb) ->
           let id = mb.mb_id in
+          Option.iter (fun id -> record_binding_scopes id ~scopes) id;
           let field =
             Option.map (fun id -> id, Jkind.Sort.(of_const Const.for_module)) id
           in
@@ -1021,6 +1036,11 @@ and transl_structure ~scopes loc
       | Tstr_module ({mb_presence=Mp_absent}) ->
           transl_structure ~scopes loc fields cc rootpath final_env rem
       | Tstr_recmodule bindings ->
+          List.iter
+            (fun mb ->
+              Option.iter (fun id -> record_binding_scopes id ~scopes)
+                mb.mb_id)
+            bindings;
           let newfields =
             List.filter_map
               (fun mb -> Option.map
@@ -1053,6 +1073,7 @@ and transl_structure ~scopes loc
           in
           Value_rec_compiler.compile_letrec class_bindings body, repr
       | Tstr_include incl ->
+          record_included_binding_scopes ~scopes incl.incl_type;
           let ids_with_sorts =
             List.combine (bound_value_identifiers incl.incl_type)
               (Array.to_list incl.incl_repr)
@@ -1105,6 +1126,7 @@ and transl_structure ~scopes loc
           repr
 
       | Tstr_open od ->
+          record_included_binding_scopes ~scopes od.open_bound_items;
           let pure = pure_module od.open_expr in
           (* this optimization shouldn't be needed because Simplif would
              actually remove the [Llet] when it's not used.
@@ -1345,6 +1367,7 @@ let module_block_size component_names coercion =
 
 let transl_implementation compilation_unit impl ~loc =
   reset_labels ();
+  clear_binding_scopes ();
   primitive_declarations := [];
   Translprim.clear_used_primitives ();
   let scopes = enter_compilation_unit ~scopes:empty_scopes compilation_unit in
@@ -1505,12 +1528,14 @@ let transl_toplevel_item ~scopes item =
       (* we need to use the unique name for the module because of issues
          with "open" (PR#8133) *)
       set_toplevel_unique_name id;
+      record_binding_scopes id ~scopes;
       let lam = transl_module
                   ~scopes:(enter_module_definition ~scopes id)
                   Tcoerce_none (Some(Lident (Ident.name id))) modl in
       toploop_setvalue id lam
   | Tstr_recmodule bindings ->
       let idents = List.filter_map (fun mb -> mb.mb_id) bindings in
+      List.iter (fun id -> record_binding_scopes id ~scopes) idents;
       compile_recmodule ~scopes
         (fun id modl ->
            match id with
@@ -1530,6 +1555,7 @@ let transl_toplevel_item ~scopes item =
       Value_rec_compiler.compile_letrec class_bindings
         (make_sequence toploop_setvalue_id ids)
   | Tstr_include incl ->
+      record_included_binding_scopes ~scopes incl.incl_type;
       let ids = bound_value_identifiers incl.incl_type in
       let loc = of_location ~scopes incl.incl_loc in
       let modl = incl.incl_mod in
@@ -1560,8 +1586,10 @@ let transl_toplevel_item ~scopes item =
       Llet(Strict, Lambda.layout_module, mid, mid_duid, modl, set_idents 0 ids)
   | Tstr_primitive descr ->
       record_primitive descr.val_val;
+      record_binding_scopes descr.val_id ~scopes;
       lambda_unit
   | Tstr_open od ->
+      record_included_binding_scopes ~scopes od.open_bound_items;
       let pure = pure_module od.open_expr in
       (* this optimization shouldn't be needed because Simplif would
           actually remove the [Llet] when it's not used.
