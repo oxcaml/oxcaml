@@ -610,21 +610,11 @@ end
 module User : sig
   (** User events is a way for libraries to provide runtime events that can be
       consumed by other tools. These events can carry known data types or custom
-<<<<<<< OxCaml
-      values. The current maximum number of user events is 8192. *)
-||||||| Upstream OCaml
-      values. The current maximum number of user events is 8192.
-
-      @since 5.1 *)
-=======
       values. The current maximum number of user events is 8192.
 
       A consumer registers each user event that it reads, so those events
       count towards the maximum. Once a consumer has reached the maximum,
-      [read_poll] skips the events whose names are not yet registered.
-
-      @since 5.1 *)
->>>>>>> ocaml/ocaml#15442
+      [read_poll] skips the events whose names are not yet registered. *)
 
   type tag = ..
   (** The type for a user event tag. Tags are used to discriminate between

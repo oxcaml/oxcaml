@@ -1130,21 +1130,10 @@ static value caml_runtime_events_user_resolve_cached(
       CAMLreturn(Val_none);
     }
     caml_result res = caml_runtime_events_user_resolve(event_name, event_type);
-<<<<<<< OxCaml
-    if (caml_result_is_exception(res)) {
-      *holder->exception = res.data;
-      holder->corrupt_stream = 1;
-||||||| Upstream OCaml
-    value* exc = caml_result_find_exception(&res);
-    if (exc) {
-      *holder->exception = *exc;
-      holder->corrupt_stream = 1;
-=======
     if (caml_result_is_exception(res)) {
       // The name is valid, so the registration failed because this process
       // has reached the maximum number of user events. The event will never
       // be readable through this cursor: skip it.
->>>>>>> ocaml/ocaml#15442
       CAMLreturn(Val_none);
     }
     event = res.data;
