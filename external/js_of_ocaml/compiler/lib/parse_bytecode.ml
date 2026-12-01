@@ -2072,7 +2072,9 @@ and compile infos pc state (instrs : instr list) =
                   !compiled_blocks
             in
             let isint_var = Var.fresh () in
-            let instrs = Let (isint_var, Prim (IsInt, [ Pv x ])) :: instrs in
+            let instrs =
+              Let (isint_var, Prim (IsInt { variant_only = false }, [ Pv x ])) :: instrs
+            in
             instrs, Cond (isint_var, (isint_branch, []), (isblock_branch, [])), state)
     | BOOLNOT ->
         let y = State.accu state in
@@ -2651,7 +2653,11 @@ and compile infos pc state (instrs : instr list) =
         let x, state = State.fresh_var state in
 
         if debug_parser () then Format.printf "%a = !%a@." Var.print x Var.print y;
-        compile infos (pc + 1) state (Let (x, Prim (IsInt, [ Pv y ])) :: instrs)
+        compile
+          infos
+          (pc + 1)
+          state
+          (Let (x, Prim (IsInt { variant_only = false }, [ Pv y ])) :: instrs)
     | BEQ ->
         let n = gets32 code (pc + 1) in
         let offset = gets code (pc + 2) in
