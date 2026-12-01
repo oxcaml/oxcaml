@@ -501,9 +501,8 @@ let with_variant_c_flags env =
     |> Environments.append Ocaml_variables.mkexe (" " ^ variant_flags)
 
 (* A command that a test writes itself (a script, a hook, the program of
-   [run], a compiler given its whole command line, ocamlmklib) sees the
-   install under test as one configured with the effective variant as its
-   default.
+   [run], a compiler given its whole command line, ocamlmklib) runs for
+   the effective variant.
 
    The compilers that it starts take the variant as their default through
    OCAMLPARAM: its keys go before the '_' of the value the command would

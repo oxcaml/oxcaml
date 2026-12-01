@@ -47,15 +47,14 @@ val suite_codegen_variant : string option
 val codegen_variant : Environments.t -> string option
 
 (* The name of the codegen variant that a test block's native code is
-   built for: the selected variant ([codegen_variant]), the configure-time
-   default when nothing is selected.  Native compilations and links, the
+   built for: the selected variant ([codegen_variant]), base when nothing
+   is selected.  Native compilations and links, the
    programs that compile in process (see [Ocaml_files.native_host]), the
    C code of native programs and the compilers that scripts start all
    follow it; bytecode and JSIR have no codegen variants. *)
 val effective_codegen_variant : Environments.t -> string
 
-(* [effective_codegen_variant] when it is not base
-   variant. *)
+(* [effective_codegen_variant] when it is not base. *)
 val non_base_codegen_variant : Environments.t -> string option
 
 (* Whether [effective_codegen_variant] enables the given axis. *)
@@ -162,8 +161,8 @@ val cflags : Environments.t -> string
 (* [env] for a command that a test writes itself (a script, a hook, the
    program of [run], a compiler given its whole command line, ocamlmklib):
    under a non-base effective variant, OCAMLPARAM makes that variant
-   the default of the compilers that the command starts, as it would be on
-   an install configured with it, and [cflags] and [mkexe] are followed by
+   the default of the compilers that the command starts, and [cflags] and
+   [mkexe] are followed by
    the flags that state the variant for the C code of the block (tests
    also compile C files with [mkexe], and an AddressSanitizer variant
    needs the sanitizer at the link). *)
