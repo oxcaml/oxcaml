@@ -529,7 +529,7 @@ static int has_prefix(const char *symbol, size_t length, const char *prefix)
   return length >= n && memcmp(symbol, prefix, n) == 0;
 }
 
-const char *demangle_ocaml_symbol(size_t length, const char *symbol)
+char *demangle_ocaml_symbol(size_t length, const char *symbol)
 {
   struct buffer out;
   const char *end;

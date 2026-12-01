@@ -43,10 +43,10 @@ CAMLprim value ocamlfilt_demangle_ocaml_symbol(value symbol)
 {
   CAMLparam1(symbol);
   CAMLlocal1(demangled);
-  const char *result =
+  char *result =
     demangle_ocaml_symbol(caml_string_length(symbol), String_val(symbol));
   if (result == NULL) CAMLreturn(Val_none);
   demangled = caml_copy_string(result);
-  free((void *)result);
+  free(result);
   CAMLreturn(caml_alloc_some(demangled));
 }
