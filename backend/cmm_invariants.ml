@@ -427,12 +427,12 @@ type typechecking_env =
   }
 
 let concat_inferred_machtypes tys : inferred_machtype =
-  List.fold_left
-    (fun acc ty ->
-      match acc, ty with
-      | Machtype tys, Machtype ty -> Machtype (Array.append tys ty)
-      | Never_returns, _ | _, Never_returns -> Never_returns)
-    (Machtype Cmm.typ_void) tys
+  let rec collect rev_tys = function
+    | [] -> Machtype (Array.concat (List.rev rev_tys))
+    | Never_returns :: _ -> Never_returns
+    | Machtype ty :: tys -> collect (ty :: rev_tys) tys
+  in
+  collect [] tys
 
 let rec infer_machtype env (expr : Cmm.expression) : inferred_machtype =
   match expr with
