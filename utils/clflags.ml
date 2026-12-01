@@ -407,7 +407,8 @@ let insn_sched = ref insn_sched_default (* -[no-]insn-sched *)
 (* Overridden by [Codegen_variant] (which this module cannot depend on: it
    reads [frame_pointers] below) so that the standard library serving the
    selected codegen variant is used.  Consulted afresh wherever the directory
-   is needed: the selection can change between files via OCAMLPARAM. *)
+   is needed: a line of ocaml_compiler_internal_params that names a source
+   file changes the selection from that file on. *)
 let effective_standard_library : (unit -> string) ref =
   ref (fun () -> Config.standard_library)
 
