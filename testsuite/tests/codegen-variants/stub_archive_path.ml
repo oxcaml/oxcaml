@@ -2,53 +2,31 @@
  readonly_files = "stub_archive_path_lib.ml";
  script = "sh ${test_source_directory}/stub_archive_path.sh \
    ${ocamlsrcdir}/stdlib ${codegen_variant}";
- {
-   codegen_variant = "base";
-   variant_available;
-   file = "${stdlib}/std_exit.cmx";
-   file-exists;
-   compiler_directory_suffix = ".base";
-   setup-ocamlopt.opt-build-env;
-   script;
-   set OCAMLLIB = "${test_build_directory}/root";
-   flags = "-a ${test_build_directory}/root/probe/librecorded.a";
-   all_modules = "stub_archive_path_lib.ml";
-   program = "stub_archive_path_lib.cmxa";
-   ocamlopt.opt;
-   flags = "${test_build_directory}/root/probe/libprobe.a \
-     ${test_build_directory}/root/probe/probe.o \
-     -cclib ${test_build_directory}/root/probe/libcclib.a \
-     ${test_build_directory}/root/probe/libonly.a";
-   all_modules = "stub_archive_path_lib.cmxa stub_archive_path.ml";
-   program = "${test_build_directory}/stub_archive_path.exe";
-   ocamlopt.opt;
-   check-ocamlopt.opt-output;
-   run;
-   check-program-output;
- }{
-   codegen_variant = "fp";
-   variant_available;
-   file = "${stdlib}/std_exit.cmx";
-   file-exists;
-   compiler_directory_suffix = ".fp";
-   setup-ocamlopt.opt-build-env;
-   script;
-   set OCAMLLIB = "${test_build_directory}/root";
-   flags = "-a ${test_build_directory}/root/probe/librecorded.a";
-   all_modules = "stub_archive_path_lib.ml";
-   program = "stub_archive_path_lib.cmxa";
-   ocamlopt.opt;
-   flags = "${test_build_directory}/root/probe/libprobe.a \
-     ${test_build_directory}/root/probe/probe.o \
-     -cclib ${test_build_directory}/root/probe/libcclib.a \
-     ${test_build_directory}/root/probe/libonly.a";
-   all_modules = "stub_archive_path_lib.cmxa stub_archive_path.ml";
-   program = "${test_build_directory}/stub_archive_path.exe";
-   ocamlopt.opt;
-   check-ocamlopt.opt-output;
-   run;
-   check-program-output;
- }
+ split [
+ | codegen_variant = "base";
+ | codegen_variant = "fp";
+ ]
+ variant_available;
+ file = "${stdlib}/std_exit.cmx";
+ file-exists;
+ compiler_directory_suffix = ".${codegen_variant}";
+ setup-ocamlopt.opt-build-env;
+ script;
+ set OCAMLLIB = "${test_build_directory}/root";
+ flags = "-a ${test_build_directory}/root/probe/librecorded.a";
+ all_modules = "stub_archive_path_lib.ml";
+ program = "stub_archive_path_lib.cmxa";
+ ocamlopt.opt;
+ flags = "${test_build_directory}/root/probe/libprobe.a \
+   ${test_build_directory}/root/probe/probe.o \
+   -cclib ${test_build_directory}/root/probe/libcclib.a \
+   ${test_build_directory}/root/probe/libonly.a";
+ all_modules = "stub_archive_path_lib.cmxa stub_archive_path.ml";
+ program = "${test_build_directory}/stub_archive_path.exe";
+ ocamlopt.opt;
+ check-ocamlopt.opt-output;
+ run;
+ check-program-output;
 *)
 
 (* A C object or archive that a link is given by a path inside the
@@ -56,8 +34,8 @@
    the .cmxa files that build systems name in the same way: nothing would
    refuse the root's copy, which has no fingerprint.  The root is
    one that stub_archive_path.sh makes, OCAMLLIB names it, and each function
-   below says which tree its definition comes from.  One block compiles for
-   the base variant, whose tree is the root itself.
+   below says which tree its definition comes from.  One alternative
+   compiles for the base variant, whose tree is the root itself.
 
    One archive is the argument of -cclib, and the one of
    [Stub_archive_path_lib] is recorded in its .cmxa, by the path given to

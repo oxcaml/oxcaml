@@ -1,57 +1,21 @@
 (* TEST
  include eval;
  flags = "-extension runtime_metaprogramming";
- {
-   codegen_variant = "base";
-   variant_available;
-   compiler_directory_suffix = ".base";
-   native;
- } {
-   codegen_variant = "fp";
-   variant_available;
-   compiler_directory_suffix = ".fp";
-   native;
- } {
-   codegen_variant = "sc";
-   variant_available;
-   compiler_directory_suffix = ".sc";
-   native;
- } {
-   codegen_variant = "poll";
-   variant_available;
-   compiler_directory_suffix = ".poll";
-   native;
- } {
-   codegen_variant = "fp-sc";
-   variant_available;
-   compiler_directory_suffix = ".fp-sc";
-   native;
- } {
-   codegen_variant = "fp-poll";
-   variant_available;
-   compiler_directory_suffix = ".fp-poll";
-   native;
- } {
-   codegen_variant = "poll-sc";
-   variant_available;
-   compiler_directory_suffix = ".poll-sc";
-   native;
- } {
-   codegen_variant = "fp-poll-sc";
-   variant_available;
-   compiler_directory_suffix = ".fp-poll-sc";
-   native;
- } {
-   codegen_variant = "asan-fp";
-   variant_available;
-   compiler_directory_suffix = ".asan-fp";
-   native;
- } {
-   codegen_variant = "asan-fp-poll";
-   variant_available;
-   compiler_directory_suffix = ".asan-fp-poll";
-   native;
- }
+ split [
+ | codegen_variant = "base";
+ | codegen_variant = "fp";
+ | codegen_variant = "sc";
+ | codegen_variant = "poll";
+ | codegen_variant = "fp-sc";
+ | codegen_variant = "fp-poll";
+ | codegen_variant = "poll-sc";
+ | codegen_variant = "fp-poll-sc";
+ | codegen_variant = "asan-fp";
+ | codegen_variant = "asan-fp-poll";
+ ]
+ variant_available;
+ compiler_directory_suffix = ".${codegen_variant}";
+ native;
 *)
 
 #syntax quotations on

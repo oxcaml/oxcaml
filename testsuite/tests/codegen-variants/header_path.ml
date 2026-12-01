@@ -4,43 +4,18 @@
  flags = "-I ${ocamlsrcdir}/stdlib/caml \
    -ccopt -UCAML_CODEGEN_VARIANT_EXPLICIT -ccopt -UWITH_FRAME_POINTERS \
    -ccopt -USTACK_CHECKS_ENABLED -ccopt -UWITH_ADDRESS_SANITIZER";
- {
-   codegen_variant = "base";
-   variant_available;
-   compiler_directory_suffix = ".base";
-   reference = "${test_source_directory}/axis_macros.base.reference";
-   native;
- }{
-   codegen_variant = "fp";
-   variant_available;
-   compiler_directory_suffix = ".fp";
-   reference = "${test_source_directory}/axis_macros.fp.reference";
-   native;
- }{
-   codegen_variant = "sc";
-   variant_available;
-   compiler_directory_suffix = ".sc";
-   reference = "${test_source_directory}/axis_macros.sc.reference";
-   native;
- }{
-   codegen_variant = "poll";
-   variant_available;
-   compiler_directory_suffix = ".poll";
-   reference = "${test_source_directory}/axis_macros.base.reference";
-   native;
- }{
-   codegen_variant = "fp-sc";
-   variant_available;
-   compiler_directory_suffix = ".fp-sc";
-   reference = "${test_source_directory}/axis_macros.fp-sc.reference";
-   native;
- }{
-   codegen_variant = "asan-fp";
-   variant_available;
-   compiler_directory_suffix = ".asan-fp";
-   reference = "${test_source_directory}/axis_macros.asan-fp.reference";
-   native;
- }
+ split [
+ | codegen_variant = "base"; macros = "base";
+ | codegen_variant = "fp"; macros = "fp";
+ | codegen_variant = "sc"; macros = "sc";
+ | codegen_variant = "poll"; macros = "base";
+ | codegen_variant = "fp-sc"; macros = "fp-sc";
+ | codegen_variant = "asan-fp"; macros = "asan-fp";
+ ]
+ variant_available;
+ compiler_directory_suffix = ".${codegen_variant}";
+ reference = "${test_source_directory}/axis_macros.${macros}.reference";
+ native;
 *)
 
 (* A directory of C headers named by a path inside the library root

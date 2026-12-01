@@ -6,44 +6,19 @@
  libraries = "unix";
  flags = "-I-manifest ${test_build_directory}/unix.manifest -noautolink \
    -cclib ${ocamlsrcdir}/stdlib/unix/libunix_stubs.a";
- {
-   setup-ocamlopt.opt-build-env;
-   script;
-   ocamlopt.opt;
-   check-ocamlopt.opt-output;
-   run;
-   check-program-output;
- }{
-   codegen_variant = "base";
-   variant_available;
-   compiler_directory_suffix = ".base";
-   setup-ocamlopt.opt-build-env;
-   script;
-   ocamlopt.opt;
-   check-ocamlopt.opt-output;
-   run;
-   check-program-output;
- }{
-   codegen_variant = "fp";
-   variant_available;
-   compiler_directory_suffix = ".fp";
-   setup-ocamlopt.opt-build-env;
-   script;
-   ocamlopt.opt;
-   check-ocamlopt.opt-output;
-   run;
-   check-program-output;
- }{
-   codegen_variant = "asan-fp";
-   variant_available;
-   compiler_directory_suffix = ".asan-fp";
-   setup-ocamlopt.opt-build-env;
-   script;
-   ocamlopt.opt;
-   check-ocamlopt.opt-output;
-   run;
-   check-program-output;
- }
+ split [
+ | (* The variant of the test run. *)
+ | codegen_variant = "base"; compiler_directory_suffix = ".base";
+ | codegen_variant = "fp"; compiler_directory_suffix = ".fp";
+ | codegen_variant = "asan-fp"; compiler_directory_suffix = ".asan-fp";
+ ]
+ variant_available;
+ setup-ocamlopt.opt-build-env;
+ script;
+ ocamlopt.opt;
+ check-ocamlopt.opt-output;
+ run;
+ check-program-output;
 *)
 
 (* A build system that gives the compiler manifests instead of include
@@ -55,8 +30,8 @@
    the copies in the tree of the variant that it compiles for, and the
    root's copies are refused under every variant with a
    fingerprint of its own.  The C stubs are named by their path in the
-   root too, with -cclib.  The first block is the variant of the test run;
-   the others each select one. *)
+   root too, with -cclib.  The first alternative is the variant of the test
+   run; the others each select one. *)
 
 let () =
   Unix.handle_unix_error

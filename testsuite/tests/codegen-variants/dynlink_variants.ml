@@ -2,87 +2,32 @@
  shared-libraries;
  native-dynlink;
  readonly_files = "dynlink_variants_plugin.ml";
- {
-   codegen_variant = "fp";
-   variant_available;
-   compiler_directory_suffix = ".fp-plugin";
-   reference =
-     "${test_source_directory}/dynlink_variants.fp-plugin.reference";
-   setup-ocamlopt.byte-build-env;
-   codegen_variant = "fp";
-   flags = "-shared";
-   program = "dynlink_variants_plugin.cmxs";
-   all_modules = "dynlink_variants_plugin.ml";
-   ocamlopt.byte;
-   codegen_variant = "base";
-   flags = "-I +dynlink";
-   libraries = "dynlink";
-   program = "${test_build_directory}/dynlink_variants.exe";
-   all_modules = "dynlink_variants.ml";
-   ocamlopt.byte;
-   run;
-   check-program-output;
- } {
-   codegen_variant = "fp";
-   variant_available;
-   compiler_directory_suffix = ".fp-host";
-   reference =
-     "${test_source_directory}/dynlink_variants.fp-host.reference";
-   setup-ocamlopt.byte-build-env;
-   codegen_variant = "base";
-   flags = "-shared";
-   program = "dynlink_variants_plugin.cmxs";
-   all_modules = "dynlink_variants_plugin.ml";
-   ocamlopt.byte;
-   codegen_variant = "fp";
-   flags = "-I +dynlink";
-   libraries = "dynlink";
-   program = "${test_build_directory}/dynlink_variants.exe";
-   all_modules = "dynlink_variants.ml";
-   ocamlopt.byte;
-   run;
-   check-program-output;
- } {
-   codegen_variant = "poll";
-   variant_available;
-   compiler_directory_suffix = ".poll-plugin";
-   reference =
-     "${test_source_directory}/dynlink_variants.poll-plugin.reference";
-   setup-ocamlopt.byte-build-env;
-   codegen_variant = "poll";
-   flags = "-shared";
-   program = "dynlink_variants_plugin.cmxs";
-   all_modules = "dynlink_variants_plugin.ml";
-   ocamlopt.byte;
-   codegen_variant = "base";
-   flags = "-I +dynlink";
-   libraries = "dynlink";
-   program = "${test_build_directory}/dynlink_variants.exe";
-   all_modules = "dynlink_variants.ml";
-   ocamlopt.byte;
-   run;
-   check-program-output;
- } {
-   codegen_variant = "poll";
-   variant_available;
-   compiler_directory_suffix = ".poll-host";
-   reference =
-     "${test_source_directory}/dynlink_variants.poll-host.reference";
-   setup-ocamlopt.byte-build-env;
-   codegen_variant = "base";
-   flags = "-shared";
-   program = "dynlink_variants_plugin.cmxs";
-   all_modules = "dynlink_variants_plugin.ml";
-   ocamlopt.byte;
-   codegen_variant = "poll";
-   flags = "-I +dynlink";
-   libraries = "dynlink";
-   program = "${test_build_directory}/dynlink_variants.exe";
-   all_modules = "dynlink_variants.ml";
-   ocamlopt.byte;
-   run;
-   check-program-output;
- }
+ split [
+ | plugin = "fp"; host = "base"; case = "fp-plugin";
+ | plugin = "base"; host = "fp"; case = "fp-host";
+ | plugin = "poll"; host = "base"; case = "poll-plugin";
+ | plugin = "base"; host = "poll"; case = "poll-host";
+ ]
+ codegen_variant = "${plugin}";
+ variant_available;
+ codegen_variant = "${host}";
+ variant_available;
+ compiler_directory_suffix = ".${case}";
+ reference = "${test_source_directory}/dynlink_variants.${case}.reference";
+ setup-ocamlopt.byte-build-env;
+ codegen_variant = "${plugin}";
+ flags = "-shared";
+ program = "dynlink_variants_plugin.cmxs";
+ all_modules = "dynlink_variants_plugin.ml";
+ ocamlopt.byte;
+ codegen_variant = "${host}";
+ flags = "-I +dynlink";
+ libraries = "dynlink";
+ program = "${test_build_directory}/dynlink_variants.exe";
+ all_modules = "dynlink_variants.ml";
+ ocamlopt.byte;
+ run;
+ check-program-output;
 *)
 
 (* A plugin compiled for another codegen variant than the program is

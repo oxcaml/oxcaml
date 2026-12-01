@@ -2,22 +2,13 @@
  ocamlrunparam += ",l=200000";
  script = "sh ${test_source_directory}/overflow_growable.sh ${runtime}";
  config_script;
- {
-   codegen_variant = "-sc";
-   variant_available;
-   compiler_directory_suffix = ".base";
-   native;
- }{
-   codegen_variant = "+sc -fp";
-   variant_available;
-   compiler_directory_suffix = ".sc";
-   native;
- }{
-   codegen_variant = "+sc +fp";
-   variant_available;
-   compiler_directory_suffix = ".fp-sc";
-   native;
- }
+ split [
+ | codegen_variant = "-sc"; compiler_directory_suffix = ".base";
+ | codegen_variant = "+sc -fp"; compiler_directory_suffix = ".sc";
+ | codegen_variant = "+sc +fp"; compiler_directory_suffix = ".fp-sc";
+ ]
+ variant_available;
+ native;
 *)
 
 (* The stack-overflow behavior of both stack-checks modes (see
@@ -44,7 +35,7 @@
      RLIMIT_STACK for any sane rlimit (>= the first [deep]'s needs).
 
    Both modes therefore raise an asynchronous Stack_overflow, catchable
-   only inside Sys.with_async_exns; both blocks check the same output.
+   only inside Sys.with_async_exns; every alternative checks the same output.
 
    Neither mode is there in a runtime configured with
    --enable-mmap-map-stack, whose stacks have a fixed size and no guard

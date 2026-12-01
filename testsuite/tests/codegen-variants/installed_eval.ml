@@ -1,92 +1,23 @@
 (* TEST
  flags = "-extension runtime_metaprogramming -uses-metaprogramming";
  libraries = "eval";
- {
-   codegen_variant = "base";
-   variant_available;
-   file = "${stdlib}/eval.cmxa";
-   file-exists;
-   arguments = "unpolled";
-   compiler_directory_suffix = ".base";
-   native;
- }{
-   codegen_variant = "fp";
-   variant_available;
-   file = "${stdlib}/eval.cmxa";
-   file-exists;
-   arguments = "unpolled";
-   compiler_directory_suffix = ".fp";
-   native;
- }{
-   codegen_variant = "sc";
-   variant_available;
-   file = "${stdlib}/eval.cmxa";
-   file-exists;
-   arguments = "unpolled";
-   compiler_directory_suffix = ".sc";
-   native;
- }{
-   codegen_variant = "fp-sc";
-   variant_available;
-   file = "${stdlib}/eval.cmxa";
-   file-exists;
-   arguments = "unpolled";
-   compiler_directory_suffix = ".fp-sc";
-   native;
- }{
-   codegen_variant = "poll";
-   variant_available;
-   file = "${stdlib}/eval.cmxa";
-   file-exists;
-   multicore;
-   arguments = "polled";
-   compiler_directory_suffix = ".poll";
-   native;
- }{
-   codegen_variant = "asan-fp";
-   variant_available;
-   file = "${stdlib}/eval.cmxa";
-   file-exists;
-   arguments = "unpolled";
-   compiler_directory_suffix = ".asan-fp";
-   native;
- }{
-   codegen_variant = "fp-poll";
-   variant_available;
-   file = "${stdlib}/eval.cmxa";
-   file-exists;
-   multicore;
-   arguments = "polled";
-   compiler_directory_suffix = ".fp-poll";
-   native;
- }{
-   codegen_variant = "poll-sc";
-   variant_available;
-   file = "${stdlib}/eval.cmxa";
-   file-exists;
-   multicore;
-   arguments = "polled";
-   compiler_directory_suffix = ".poll-sc";
-   native;
- }{
-   codegen_variant = "fp-poll-sc";
-   variant_available;
-   file = "${stdlib}/eval.cmxa";
-   file-exists;
-   multicore;
-   arguments = "polled";
-   compiler_directory_suffix = ".fp-poll-sc";
-   native;
- }{
-   codegen_variant = "asan-fp-poll";
-   variant_available;
-   file = "${stdlib}/eval.cmxa";
-   file-exists;
-   multicore;
-   arguments = "polled";
-   compiler_directory_suffix = ".asan-fp-poll";
-   native;
- }
+ split [
+ | codegen_variant = "base"; arguments = "unpolled";
+ | codegen_variant = "fp"; arguments = "unpolled";
+ | codegen_variant = "sc"; arguments = "unpolled";
+ | codegen_variant = "fp-sc"; arguments = "unpolled";
+ | codegen_variant = "asan-fp"; arguments = "unpolled";
+ | codegen_variant = "poll"; arguments = "polled"; multicore;
+ | codegen_variant = "fp-poll"; arguments = "polled"; multicore;
+ | codegen_variant = "poll-sc"; arguments = "polled"; multicore;
+ | codegen_variant = "fp-poll-sc"; arguments = "polled"; multicore;
+ | codegen_variant = "asan-fp-poll"; arguments = "polled"; multicore;
+ ]
+ variant_available;
+ file = "${stdlib}/eval.cmxa";
+ file-exists;
+ compiler_directory_suffix = ".${codegen_variant}";
+ native;
 *)
 
 #syntax quotations on

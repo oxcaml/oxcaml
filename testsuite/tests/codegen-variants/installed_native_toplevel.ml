@@ -2,93 +2,30 @@
  flags = "-I +compiler-libs -I +unix -I +dynlink -linkall";
  libraries = "unix dynlink ocamlcommon ocamlfrontend ocamloptcomp";
  libraries += " ocamlopttoplevel";
- {
-   codegen_variant = "base";
-   variant_available;
-   file = "${stdlib}/compiler-libs";
-   file-exists;
-   arguments = "base";
-   compiler_directory_suffix = ".base";
-   native;
- }{
-   codegen_variant = "fp";
-   variant_available;
-   file = "${stdlib}/compiler-libs";
-   file-exists;
-   arguments = "fp";
-   compiler_directory_suffix = ".fp";
-   native;
- }{
-   codegen_variant = "sc";
-   variant_available;
-   file = "${stdlib}/compiler-libs";
-   file-exists;
-   arguments = "sc";
-   compiler_directory_suffix = ".sc";
-   native;
- }{
-   codegen_variant = "fp-sc";
-   variant_available;
-   file = "${stdlib}/compiler-libs";
-   file-exists;
-   arguments = "fp-sc";
-   compiler_directory_suffix = ".fp-sc";
-   native;
- }{
-   codegen_variant = "poll";
-   variant_available;
-   file = "${stdlib}/compiler-libs";
-   file-exists;
-   arguments = "poll";
-   compiler_directory_suffix = ".poll";
-   native;
- }{
-   codegen_variant = "asan-fp";
-   variant_available;
-   file = "${stdlib}/compiler-libs";
-   file-exists;
-   arguments = "asan-fp";
-   compiler_directory_suffix = ".asan-fp";
-   native;
- }{
-   codegen_variant = "fp-poll";
-   variant_available;
-   file = "${stdlib}/compiler-libs";
-   file-exists;
-   arguments = "fp-poll";
-   compiler_directory_suffix = ".fp-poll";
-   native;
- }{
-   codegen_variant = "poll-sc";
-   variant_available;
-   file = "${stdlib}/compiler-libs";
-   file-exists;
-   arguments = "poll-sc";
-   compiler_directory_suffix = ".poll-sc";
-   native;
- }{
-   codegen_variant = "fp-poll-sc";
-   variant_available;
-   file = "${stdlib}/compiler-libs";
-   file-exists;
-   arguments = "fp-poll-sc";
-   compiler_directory_suffix = ".fp-poll-sc";
-   native;
- }{
-   codegen_variant = "asan-fp-poll";
-   variant_available;
-   file = "${stdlib}/compiler-libs";
-   file-exists;
-   arguments = "asan-fp-poll";
-   compiler_directory_suffix = ".asan-fp-poll";
-   native;
- }
+ split [
+ | codegen_variant = "base";
+ | codegen_variant = "fp";
+ | codegen_variant = "sc";
+ | codegen_variant = "fp-sc";
+ | codegen_variant = "poll";
+ | codegen_variant = "asan-fp";
+ | codegen_variant = "fp-poll";
+ | codegen_variant = "poll-sc";
+ | codegen_variant = "fp-poll-sc";
+ | codegen_variant = "asan-fp-poll";
+ ]
+ variant_available;
+ file = "${stdlib}/compiler-libs";
+ file-exists;
+ arguments = "${codegen_variant}";
+ compiler_directory_suffix = ".${codegen_variant}";
+ native;
 *)
 
 (* The native toplevel library that a program links is the build of it for
    the program's codegen variant: it compiles phrases for that variant,
    against the libraries of that variant's tree, and loads them into the
-   program. Each block passes the name of its variant to the program. *)
+   program. Each alternative passes the name of its variant to the program. *)
 
 let () =
   Clflags.set_target Clflags.Target.Native;

@@ -8,103 +8,25 @@
    ocamlopt.byte;
    check-ocamlopt.byte-output;
  }{
-   codegen_variant = "base";
+   split [
+   | codegen_variant = "base";
+   | codegen_variant = "fp";
+   | codegen_variant = "sc";
+   | codegen_variant = "poll";
+   | codegen_variant = "fp-sc";
+   | codegen_variant = "fp-poll";
+   | codegen_variant = "poll-sc";
+   | codegen_variant = "fp-poll-sc";
+   | codegen_variant = "asan-fp";
+   | codegen_variant = "asan-fp-poll";
+   ]
    variant_available;
-   compiler_directory_suffix = ".base";
+   compiler_directory_suffix = ".${codegen_variant}";
    setup-ocamlopt.byte-build-env;
    ocamlopt.byte;
    check-ocamlopt.byte-output;
-   script = "sh ${test_source_directory}/archive_member_path.sh base";
-   script;
-   check-program-output;
- }{
-   codegen_variant = "fp";
-   variant_available;
-   compiler_directory_suffix = ".fp";
-   setup-ocamlopt.byte-build-env;
-   ocamlopt.byte;
-   check-ocamlopt.byte-output;
-   script = "sh ${test_source_directory}/archive_member_path.sh fp";
-   script;
-   check-program-output;
- }{
-   codegen_variant = "sc";
-   variant_available;
-   compiler_directory_suffix = ".sc";
-   setup-ocamlopt.byte-build-env;
-   ocamlopt.byte;
-   check-ocamlopt.byte-output;
-   script = "sh ${test_source_directory}/archive_member_path.sh sc";
-   script;
-   check-program-output;
- }{
-   codegen_variant = "poll";
-   variant_available;
-   compiler_directory_suffix = ".poll";
-   setup-ocamlopt.byte-build-env;
-   ocamlopt.byte;
-   check-ocamlopt.byte-output;
-   script = "sh ${test_source_directory}/archive_member_path.sh poll";
-   script;
-   check-program-output;
- }{
-   codegen_variant = "fp-sc";
-   variant_available;
-   compiler_directory_suffix = ".fp-sc";
-   setup-ocamlopt.byte-build-env;
-   ocamlopt.byte;
-   check-ocamlopt.byte-output;
-   script = "sh ${test_source_directory}/archive_member_path.sh fp-sc";
-   script;
-   check-program-output;
- }{
-   codegen_variant = "fp-poll";
-   variant_available;
-   compiler_directory_suffix = ".fp-poll";
-   setup-ocamlopt.byte-build-env;
-   ocamlopt.byte;
-   check-ocamlopt.byte-output;
-   script = "sh ${test_source_directory}/archive_member_path.sh fp-poll";
-   script;
-   check-program-output;
- }{
-   codegen_variant = "poll-sc";
-   variant_available;
-   compiler_directory_suffix = ".poll-sc";
-   setup-ocamlopt.byte-build-env;
-   ocamlopt.byte;
-   check-ocamlopt.byte-output;
-   script = "sh ${test_source_directory}/archive_member_path.sh poll-sc";
-   script;
-   check-program-output;
- }{
-   codegen_variant = "fp-poll-sc";
-   variant_available;
-   compiler_directory_suffix = ".fp-poll-sc";
-   setup-ocamlopt.byte-build-env;
-   ocamlopt.byte;
-   check-ocamlopt.byte-output;
-   script = "sh ${test_source_directory}/archive_member_path.sh fp-poll-sc";
-   script;
-   check-program-output;
- }{
-   codegen_variant = "asan-fp";
-   variant_available;
-   compiler_directory_suffix = ".asan-fp";
-   setup-ocamlopt.byte-build-env;
-   ocamlopt.byte;
-   check-ocamlopt.byte-output;
-   script = "sh ${test_source_directory}/archive_member_path.sh asan-fp";
-   script;
-   check-program-output;
- }{
-   codegen_variant = "asan-fp-poll";
-   variant_available;
-   compiler_directory_suffix = ".asan-fp-poll";
-   setup-ocamlopt.byte-build-env;
-   ocamlopt.byte;
-   check-ocamlopt.byte-output;
-   script = "sh ${test_source_directory}/archive_member_path.sh asan-fp-poll";
+   script = "sh ${test_source_directory}/archive_member_path.sh \
+     ${codegen_variant}";
    script;
    check-program-output;
  }

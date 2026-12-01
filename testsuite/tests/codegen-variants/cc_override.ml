@@ -6,29 +6,15 @@
  {
    native;
  }{
-   codegen_variant = "base";
+   split [
+   | codegen_variant = "base";
+   | codegen_variant = "fp";
+   | codegen_variant = "sc";
+   | codegen_variant = "fp-sc";
+   | codegen_variant = "asan-fp";
+   ]
    variant_available;
-   compiler_directory_suffix = ".base";
-   native;
- }{
-   codegen_variant = "fp";
-   variant_available;
-   compiler_directory_suffix = ".fp";
-   native;
- }{
-   codegen_variant = "sc";
-   variant_available;
-   compiler_directory_suffix = ".sc";
-   native;
- }{
-   codegen_variant = "fp-sc";
-   variant_available;
-   compiler_directory_suffix = ".fp-sc";
-   native;
- }{
-   codegen_variant = "asan-fp";
-   variant_available;
-   compiler_directory_suffix = ".asan-fp";
+   compiler_directory_suffix = ".${codegen_variant}";
    native;
  }
 *)
@@ -41,7 +27,7 @@
    for the link, under AddressSanitizer (without it at the link, the
    program of an AddressSanitizer variant does not link).  The first block
    is the variant of the test run, which is base unless the run selects
-   another one; the others each select one. *)
+   another one; the alternatives of the second each select one. *)
 
 external frame_pointers : unit -> bool = "cc_override_frame_pointers"
 

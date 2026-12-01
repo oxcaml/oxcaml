@@ -1,48 +1,29 @@
 (* TEST
  readonly_files = "archive_mismatch_unit.ml";
- {
-   codegen_variant = "fp";
-   variant_available;
-   compiler_directory_suffix = ".fp";
-   compiler_reference =
-     "${test_source_directory}/archive_mismatch.compilers.reference";
-   setup-ocamlopt.byte-build-env;
-   module = "archive_mismatch_unit.ml";
-   ocamlopt.byte;
-   module = "";
-   flags = "-a";
-   program = "archive_mismatch_unit.cmxa";
-   all_modules = "archive_mismatch_unit.cmx";
-   ocamlopt.byte;
-   codegen_variant = "base";
-   flags = "";
-   program = "${test_build_directory}/archive_mismatch.exe";
-   all_modules = "archive_mismatch_unit.cmxa archive_mismatch.ml";
-   ocamlopt_byte_exit_status = "2";
-   ocamlopt.byte;
-   check-ocamlopt.byte-output;
- } {
-   codegen_variant = "poll";
-   variant_available;
-   compiler_directory_suffix = ".poll";
-   compiler_reference =
-     "${test_source_directory}/archive_mismatch.poll.reference";
-   setup-ocamlopt.byte-build-env;
-   module = "archive_mismatch_unit.ml";
-   ocamlopt.byte;
-   module = "";
-   flags = "-a";
-   program = "archive_mismatch_unit.cmxa";
-   all_modules = "archive_mismatch_unit.cmx";
-   ocamlopt.byte;
-   codegen_variant = "base";
-   flags = "";
-   program = "${test_build_directory}/archive_mismatch.exe";
-   all_modules = "archive_mismatch_unit.cmxa archive_mismatch.ml";
-   ocamlopt_byte_exit_status = "2";
-   ocamlopt.byte;
-   check-ocamlopt.byte-output;
- }
+ split [
+ | other = "fp";
+ | other = "poll";
+ ]
+ codegen_variant = "${other}";
+ variant_available;
+ compiler_directory_suffix = ".${other}";
+ compiler_reference =
+   "${test_source_directory}/archive_mismatch.${other}.reference";
+ setup-ocamlopt.byte-build-env;
+ module = "archive_mismatch_unit.ml";
+ ocamlopt.byte;
+ module = "";
+ flags = "-a";
+ program = "archive_mismatch_unit.cmxa";
+ all_modules = "archive_mismatch_unit.cmx";
+ ocamlopt.byte;
+ codegen_variant = "base";
+ flags = "";
+ program = "${test_build_directory}/archive_mismatch.exe";
+ all_modules = "archive_mismatch_unit.cmxa archive_mismatch.ml";
+ ocamlopt_byte_exit_status = "2";
+ ocamlopt.byte;
+ check-ocamlopt.byte-output;
 *)
 
 (* An archive that was built for another codegen variant is refused with
