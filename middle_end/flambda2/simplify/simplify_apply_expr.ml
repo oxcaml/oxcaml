@@ -181,20 +181,44 @@ let simplify_direct_tuple_application ~simplify_expr dacc apply
   in
   simplify_expr dacc expr ~down_to_up
 
-let update_direct_call_benefit expr ~(original_call : Call_kind.Function_call.t)
+let direct_call_benefit ~(original_call : Call_kind.Function_call.t)
     ~callee's_code_metadata =
   match original_call with
   | Indirect_unknown_arity | Indirect_known_arity _ ->
-    SE.notify_removed ~operation:Removed_operations.direct_call_of_indirect expr
+    Some Removed_operations.direct_call_of_indirect
   | Direct old_code_id ->
     let code_id = Code_metadata.code_id callee's_code_metadata in
     if Code_id.equal code_id old_code_id
-    then expr
+    then None
     else
       (* CR pchambart: this is not really a removed operation, but we reuse that
          mechanism for tracking this. At some point we will want to track the
          difference in benefit between the original and the updated code_id *)
-      SE.notify_removed ~operation:Removed_operations.updated_direct_call expr
+      Some Removed_operations.updated_direct_call
+
+let update_direct_call_benefit expr ~original_call ~callee's_code_metadata =
+  match direct_call_benefit ~original_call ~callee's_code_metadata with
+  | None -> expr
+  | Some operation -> SE.notify_removed ~operation expr
+
+(* Credit the speculative inlining budget, if any, for operations removed on the
+   way down. The corresponding [SE.notify_removed] still determines the cost
+   metrics of the rebuilt expression. *)
+let charge_removed_operation dacc operation =
+  DA.charge_speculative_inlining_budget dacc
+    (Cost_metrics.notify_removed ~operation Cost_metrics.zero)
+
+let charge_direct_call_benefit dacc ~original_call ~callee's_code_metadata =
+  match direct_call_benefit ~original_call ~callee's_code_metadata with
+  | None -> dacc
+  | Some operation -> charge_removed_operation dacc operation
+
+let charge_direct_call_of_indirect dacc
+    ~(original_call : Call_kind.Function_call.t) =
+  match original_call with
+  | Direct _ -> dacc
+  | Indirect_known_arity _ | Indirect_unknown_arity ->
+    charge_removed_operation dacc Removed_operations.direct_call_of_indirect
 
 let rebuild_apply
     ({ apply; use_id; exn_cont_use_id; result_arity; is_cold } :
@@ -231,17 +255,14 @@ type inlining_decision =
 
 (* When [Flambda_features.Inlining.speculative_inlining_budget] is enabled, a
    speculative inlining whose call site is not already inside a
-   speculatively-inlined body opens a "region" whose budget is the inlining
+   speculatively-inlined body opens a "region" whose budget is
+   [-flambda2-speculative-inlining-budget-size] or, by default, the inlining
    threshold. The cost of the code produced inside the region is charged against
    the budget as the downwards traversal proceeds (see [Simplify_expr] and
    [Simplify_let_expr]), and speculations inside the region are limited to the
    remaining budget (see [Call_site_inlining_decision]). *)
 let enter_inlined_body_for_speculative_inlining_budget dacc decision =
-  let dacc =
-    DA.charge_speculative_inlining_budget dacc
-      (Cost_metrics.notify_removed ~operation:Removed_operations.call
-         Cost_metrics.zero)
-  in
+  let dacc = charge_removed_operation dacc Removed_operations.call in
   if not (Flambda_features.Inlining.speculative_inlining_budget ())
   then dacc, false
   else
@@ -251,7 +272,13 @@ let enter_inlined_body_for_speculative_inlining_budget dacc decision =
           decision )
     with
     | Not_in_speculative_region, Some (_evaluated_to, threshold) ->
-      DA.with_speculative_inlining_budget dacc (Remaining threshold), true
+      let budget =
+        let size =
+          Flambda_features.Inlining.speculative_inlining_budget_size ()
+        in
+        if Float.compare size 0. > 0 then size else threshold
+      in
+      DA.enter_speculative_region dacc ~budget, true
     | (Not_in_speculative_region | Remaining _ | Exhausted), _ -> dacc, false
 
 (* CR vlaviron: fetch [params_arity], [result_arity] and [result_types] from
@@ -261,6 +288,9 @@ let simplify_direct_full_application ~simplify_expr ~rebuild_expr dacc apply
     ~(result_types : _ Or_unknown_or_bottom.t) ~down_to_up
     ~(original_call : Call_kind.Function_call.t) ~callee's_code_metadata
     ~inlined_forwarded_from =
+  let dacc =
+    charge_direct_call_benefit dacc ~original_call ~callee's_code_metadata
+  in
   let inlined =
     match function_type with
     | None ->
@@ -901,6 +931,11 @@ let simplify_direct_partial_application ~simplify_expr dacc apply
     let expr = SE.notify_removed ~operation:Removed_operations.call expr in
     down_to_up dacc expr
   in
+  let dacc =
+    charge_removed_operation
+      (charge_direct_call_of_indirect dacc ~original_call)
+      Removed_operations.call
+  in
   simplify_expr dacc expr ~down_to_up
 
 let simplify_direct_over_application ~simplify_expr dacc apply ~down_to_up
@@ -921,6 +956,7 @@ let simplify_direct_over_application ~simplify_expr dacc apply ~down_to_up
     in
     down_to_up dacc expr
   in
+  let dacc = charge_direct_call_of_indirect dacc ~original_call in
   simplify_expr dacc expr ~down_to_up
 
 let replace_apply_by_invalid dacc ~down_to_up reason =
@@ -1446,6 +1482,7 @@ let simplify_c_call ~simplify_expr dacc apply ~callee_ty ~arg_types ~down_to_up
   in
   match simplified with
   | Specialised (dacc, expr, operation) ->
+    let dacc = charge_removed_operation dacc operation in
     let down_to_up dacc expr =
       down_to_up dacc (SE.notify_removed ~operation expr)
     in

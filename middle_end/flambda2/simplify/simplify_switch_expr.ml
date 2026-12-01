@@ -1053,12 +1053,36 @@ let simplify_switch dacc switch ~down_to_up =
     (* Rewrite to a regular apply_cont so that it is an inlinable use. *)
     let denv_at_use = DE.with_typing_env (DA.denv dacc) env_at_use in
     let dacc = DA.with_denv dacc denv_at_use in
+    let dacc =
+      (* The speculative inlining budget is charged for what the switch becomes:
+         here a jump, with the branch removed. *)
+      DA.charge_speculative_inlining_budget dacc
+        (Cost_metrics.notify_removed ~operation:Removed_operations.branch
+           (Cost_metrics.from_size
+              (Code_size.apply_cont (Switch_arm.action arm))))
+    in
     Simplify_apply_cont_expr.simplify_apply_cont dacc (Switch_arm.action arm)
       ~down_to_up:(fun dacc simplified_expr ->
         down_to_up dacc
           (SE.notify_removed ~operation:Removed_operations.branch
              simplified_expr))
   | None ->
+    let dacc =
+      (* Likewise, approximately: the switch without the arms that cannot be
+         taken. *)
+      let code_size =
+        if TI.Map.is_empty arms
+        then Code_size.invalid
+        else
+          Code_size.switch
+            (Switch.create
+               ~condition_dbg:(Switch.condition_dbg switch)
+               ~scrutinee
+               ~arms:(TI.Map.map (fun (arm, _env_at_use) -> arm) arms))
+      in
+      DA.charge_speculative_inlining_budget dacc
+        (Cost_metrics.from_size code_size)
+    in
     let arms, dacc = TI.Map.fold simplify_arm arms (TI.Map.empty, dacc) in
     let dacc =
       if TI.Map.cardinal arms <= 1

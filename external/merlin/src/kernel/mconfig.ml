@@ -924,6 +924,8 @@ let ocaml_ignored_parametrized_flags =
     "-flambda2-inline-small-function-size";
     "-flambda2-inline-threshold";
     "-flambda2-speculative-inlining-budget-size-ratio";
+    "-flambda2-speculative-inlining-budget-size";
+    "-flambda2-speculative-inlining-budget-max-credit";
     "-flambda2-inline-small-functor-size";
     "-flambda2-inline-large-functor-size";
     "-flambda2-join-algorithm";

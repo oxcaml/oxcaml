@@ -220,10 +220,8 @@ let rec simplify_expr dacc expr ~down_to_up :
       in
       Simplify_apply_cont_expr.simplify_apply_cont dacc apply_cont ~down_to_up
     | Switch switch ->
-      let dacc =
-        DA.charge_speculative_inlining_budget dacc
-          (Cost_metrics.from_size (Code_size.switch switch))
-      in
+      (* The budget is charged in [Simplify_switch_expr], once the arms that
+         cannot be taken are known. *)
       Simplify_switch_expr.simplify_switch dacc switch ~down_to_up
     | Invalid { message } ->
       (* CR mshinwell: Make sure that a program can be simplified to just

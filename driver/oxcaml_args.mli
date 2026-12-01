@@ -210,6 +210,8 @@ module type Oxcaml_options = sig
   val flambda2_speculative_inlining_budget : unit -> unit
   val no_flambda2_speculative_inlining_budget : unit -> unit
   val flambda2_speculative_inlining_budget_size_ratio : float -> unit
+  val flambda2_speculative_inlining_budget_size : float -> unit
+  val flambda2_speculative_inlining_budget_max_credit : float -> unit
   val flambda2_inlining_report_bin : unit -> unit
   val flambda2_unicode : unit -> unit
   val flambda2_kind_checks : unit -> unit

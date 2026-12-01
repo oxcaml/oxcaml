@@ -261,7 +261,7 @@ let rec report_reason fmt t =
     Format.fprintf fmt
       "the@ speculation@ was@ aborted@ because@ the@ %s@ (%f)@ was@ exhausted@ \
        while@ simplifying@ the@ inlined@ body"
-      (if threshold_is_remaining_budget then "remaining budget" else "threshold")
+      (if threshold_is_remaining_budget then "remaining budget" else "budget")
       budget
   | Speculatively_not_inline
       { cost_metrics;

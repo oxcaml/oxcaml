@@ -312,6 +312,12 @@ module Inlining = struct
 
   let speculative_inlining_budget_size_ratio () =
     !Oxcaml_flags.Flambda2.Inlining.speculative_inlining_budget_size_ratio
+
+  let speculative_inlining_budget_size () =
+    !Oxcaml_flags.Flambda2.Inlining.speculative_inlining_budget_size
+
+  let speculative_inlining_budget_max_credit () =
+    !Oxcaml_flags.Flambda2.Inlining.speculative_inlining_budget_max_credit
 end
 
 module Debug = struct

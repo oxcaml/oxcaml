@@ -47,14 +47,14 @@ type speculative_inlining_result =
   | Completed of Cost_metrics.t
 
 let speculative_inlining dacc ~apply ~function_type ~simplify_expr ~rebuild_expr
-    ~return_arity ~threshold =
+    ~return_arity ~budget =
   let dacc = DA.prepare_for_speculative_inlining dacc in
   let dacc =
     if Flambda_features.Inlining.speculative_inlining_budget ()
     then
-      (* The simplification of the inlined body will be aborted if its cost
-         exceeds [threshold] (see [Simplify_expr]). *)
-      DA.with_speculative_inlining_budget dacc (Remaining threshold)
+      (* The simplification of the inlined body will be aborted if what it has
+         produced costs more than [budget] (see [Simplify_expr]). *)
+      DA.enter_speculative_region dacc ~budget
     else dacc
   in
   (* CR-someday poechsel: [Inlining_transforms.inline] is preparing the body for
@@ -320,10 +320,20 @@ let might_inline dacc ~apply ~code_metadata ~function_type ~simplify_expr
             then DA.remaining_speculative_inlining_budget dacc
             else None
           in
-          let threshold, threshold_is_remaining_budget =
+          (* The budget of this speculation, past which it is aborted, and the
+             threshold its result is compared against: both are the remaining
+             budget of the enclosing inlined body when there is one. *)
+          let budget, threshold, threshold_is_remaining_budget =
             match remaining_budget with
-            | None -> threshold_from_args, false
-            | Some remaining_budget -> remaining_budget, true
+            | None ->
+              let size =
+                Flambda_features.Inlining.speculative_inlining_budget_size ()
+              in
+              let budget =
+                if Float.compare size 0. > 0 then size else threshold_from_args
+              in
+              budget, threshold_from_args, false
+            | Some remaining_budget -> remaining_budget, remaining_budget, true
           in
           let budget_exhausted =
             (* When inside a speculatively-inlined body, do not bother
@@ -368,11 +378,11 @@ let might_inline dacc ~apply ~code_metadata ~function_type ~simplify_expr
           | None -> (
             match
               speculative_inlining ~apply dacc ~simplify_expr ~rebuild_expr
-                ~return_arity ~function_type ~threshold
+                ~return_arity ~function_type ~budget
             with
             | Aborted ->
               Speculative_inlining_aborted
-                { budget = threshold; threshold_is_remaining_budget }
+                { budget; threshold_is_remaining_budget }
             | Completed cost_metrics ->
               let evaluated_to =
                 Cost_metrics.evaluate ~args:inlining_args cost_metrics
