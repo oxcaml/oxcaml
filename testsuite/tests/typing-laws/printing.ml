@@ -43,6 +43,29 @@ module type Kinded =
   end
 |}]
 
+(* This holds even if the first occurrence is in the type of another
+   parameter. *)
+
+let k x _ = x
+module Lookup = struct
+  law_? l
+    (f : 'k -> 'v option)
+    (g : 'v -> 'w)
+    (x : ('k : immediate))
+    (y : ('v : immutable_data))
+    (z : ('w : value mod portable))
+    : k 1 z = 1
+end
+[%%expect {|
+val k : 'a -> 'b -> 'a = <fun>
+module Lookup :
+  sig
+    law_? l (f : ('k : immediate) -> ('v : immutable_data) option)
+      (g : 'v -> ('w : value mod portable)) (x : 'k) (y : 'v) (z : 'w) :
+      (k (1) z) = (1)
+  end
+|}]
+
 (* Names that are keywords are printed escaped, for laws and parameters. *)
 
 module type Raw_names = sig
