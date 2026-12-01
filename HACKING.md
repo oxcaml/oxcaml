@@ -199,7 +199,9 @@ $ CODEGEN_VARIANT=<variant> make test-no-rebuild
 
 The last command is that of a `variant` job, which adds
 `USE_RUNTIME=d OCAMLRUNPARAM=v=0,V=1` to it when its name has `debug`. The
-others are those of the build job, which with clang also runs
+others are those of the build job, which moves `_build` out of the way
+before `make check-installed` (nothing installed may need a file of it),
+and with clang also runs
 `bash tools/ci/actions/check-configure-variants.sh clang` after `configure`.
 `codegen variants (aarch64-darwin)` runs all of them in one job: the last
 one for every variant, without and then with the debug runtime.
