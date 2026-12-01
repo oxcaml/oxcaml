@@ -116,14 +116,13 @@ Line 1, characters 24-25:
 Error: The law parameter "y" must have a type annotation.
 |}]
 
-(* The type annotation contains no holes [_]. *)
+(* The type annotation can contain holes [_]. *)
+(* CR sspies: This is accepted for now. If the generation of laws prints the
+   type annotations (so that they parse again), it must reject this. *)
 
 law_? wildcard (xs : _ list) : List.length xs >= 0
 [%%expect {|
-Line 1, characters 21-22:
-1 | law_? wildcard (xs : _ list) : List.length xs >= 0
-                         ^
-Error: The type annotation of a law parameter cannot contain "_".
+law_? wildcard (xs : 'a list) : (List.length xs) >= (0)
 |}]
 
 (* A type variable of an annotation stays polymorphic. *)
@@ -133,40 +132,33 @@ law_? refl (x : 'a) : x = x
 law_? refl (x : 'a) : x = x
 |}]
 
-(* The clauses cannot instantiate a type variable of an annotation. (For the
-   same printing reason, and because the law would be confusing to read.) *)
+(* The clauses can instantiate a type variable of an annotation. *)
+(* CR sspies: This is accepted for now. If the generation of laws prints the
+   type annotations (so that they parse again), it must reject this. *)
 
 law_? instantiated (x : 'a) : x + 1 = x
 [%%expect {|
-Line 1, characters 24-26:
-1 | law_? instantiated (x : 'a) : x + 1 = x
-                            ^^
-Error: The type variable "'a" of the law parameters stands for "int".
-       Write that type in the annotation instead.
+law_? instantiated (x : int) : (x + (1)) = x
 |}]
 
-(* Nor can they unify two type variables. *)
+(* They can unify two type variables. *)
+(* CR sspies: This is accepted for now. If the generation of laws prints the
+   type annotations (so that they parse again), it must reject this. *)
 
 law_? unified (x : 'a) (y : 'b) : x = y
 [%%expect {|
-Line 1, characters 28-30:
-1 | law_? unified (x : 'a) (y : 'b) : x = y
-                                ^^
-Error: The type variable "'b" of the law parameters stands for "'a".
-       Write that type in the annotation instead.
+law_? unified (x : 'a) (y : 'a) : x = y
 |}]
 
-(* Nor can they refine the kind of a type variable. *)
+(* They can refine the kind of a type variable. *)
+(* CR sspies: This is accepted for now. If the generation of laws prints the
+   type annotations (so that they parse again), it must reject this. *)
 
 let immutable (_ : ('a : immutable_data)) = true
 law_? refined (x : 'a) : immutable x
 [%%expect {|
 val immutable : ('a : immutable_data). 'a -> bool = <fun>
-Line 2, characters 19-21:
-2 | law_? refined (x : 'a) : immutable x
-                       ^^
-Error: The type variable "'a" of the law parameters has the kind
-       "immutable_data". Write that kind in the annotation instead.
+law_? refined (x : ('a : immutable_data)) : immutable x
 |}]
 
 (* Any type variable can be kind annotated. All annotated type variables must
