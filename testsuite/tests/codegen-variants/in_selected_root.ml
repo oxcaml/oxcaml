@@ -6,13 +6,19 @@
    set OCAMLLIB = "${test_build_directory}/absolute/lib";
    run;
    check-program-output;
+ }{
+   set OCAMLLIB = "relative/lib";
+   run;
+   check-program-output;
  }
 *)
 
 (* [Codegen_variant.in_selected_root], the function behind the resolution of
    -I directories and link inputs named by a path inside the library
    root, on a library root that this program creates: OCAMLLIB names it, so
-   it is [Config.standard_library]. *)
+   it is [Config.standard_library].  The root is named by an absolute path
+   and then by a relative one, which makes the paths below relative ones,
+   from a current directory outside the root. *)
 
 let root = Config.standard_library
 
@@ -136,5 +142,20 @@ let () =
        (Filename.concat
           (Codegen_variant.effective_standard_library ())
           "unix/unix.cmxa"));
+  (* A relative path is left alone from a current directory inside the
+     root, which is searched as it is, and from one that was removed. *)
+  let here = Sys.getcwd () in
+  let from ?(removed = false) directory =
+    Sys.chdir directory;
+    if removed then Sys.rmdir directory;
+    let resolved = Codegen_variant.in_selected_root "unix/unix.cmxa" in
+    Sys.chdir here;
+    resolved
+  in
+  Printf.printf "A relative path from inside the root: %S\n" (from root);
+  let directory = Filename.concat here "removed" in
+  Sys.mkdir directory 0o777;
+  Printf.printf "A relative path from a removed current directory: %S\n"
+    (from ~removed:true directory);
   Clflags.set_target Js_of_ocaml;
   none_changes "The same variant, compiling to JavaScript"
