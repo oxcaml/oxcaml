@@ -992,6 +992,15 @@ theorem Reduce.withFuel {Step} [S : StepRelation Step] {e v}
     : v = e.reduceToValueWithFuel! fuel :=
   S.deterministic reduction (Expr.reduceToValueWithFuel?.refinesReduction reduces)
 
+open Lean Meta Elab Tactic in
+elab "kernel_rfl" : tactic => liftMetaFinishingTactic fun goal => do
+  let goalType ← goal.getType
+  let target ← instantiateMVars goalType
+  let some (_, _, rhs) := target.eq? | throwError "kernel_rfl: expected an equality"
+  let eqRefl ← mkEqRefl rhs
+  let auxTheorem ← mkAuxTheorem target eqRefl
+  goal.assign auxTheorem
+
 theorem Reduce.toSteps {Step e v} (reduction : Reduce Step e v)
     : Steps Step e (.val v) := by
   induction reduction with
