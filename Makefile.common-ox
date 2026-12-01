@@ -371,13 +371,6 @@ _build/_bootinstall: Makefile.config Makefile.common-ox \
 # See: https://github.com/ocaml/dune/issues/13225
 	echo '($(if $(filter true,$(FUNCTION_SECTIONS)),-function-sections,))' > ocamlopt_upstream_flags.sexp
 	echo '($(OXCAML_DWARF_FLAGS_FOR_COMPILER) $(ASSEMBLY_FLAG_FOR_COMPILER) $(if $(filter true,$(FUNCTION_SECTIONS)),-function-sections,))' > ocamlopt_oxcaml_flags.sexp
-
-# Per-context host-variant constants modules for otherlibs/dynlink (see the
-# dynlink_host_variant rule there): the values of base for the default and
-# main contexts, each variant's values for its main-<name> context.
-	echo '$(call codegen_variant_dynlink_consts,base)' > duneconf/dynlink_host_variant_default.ml
-	cp duneconf/dynlink_host_variant_default.ml duneconf/dynlink_host_variant_main.ml
-	$(foreach n,$(codegen_variant_names),echo '$(call codegen_variant_dynlink_consts,$(n))' > duneconf/dynlink_host_variant_main-$(n).ml; )
 	{ for flag in $(OXCAML_DWARF_FLAGS_FOR_COMPILER) $(ASSEMBLY_FLAG_FOR_COMPILER) $(if $(filter true,$(FUNCTION_SECTIONS)),-function-sections,); do \
 	    echo "$$flag"; \
 	  done > ocamlopt_stdlib_flags.txt; }

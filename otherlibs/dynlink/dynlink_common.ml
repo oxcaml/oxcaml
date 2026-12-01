@@ -232,7 +232,7 @@ module Make (P : Dynlink_platform_intf.S) = struct
     end
 
   let check_codegen_variant filename ui =
-    match P.host_codegen_fingerprint with
+    match P.host_codegen_fingerprint () with
     | None -> ()
     | Some host ->
       let module CV = Dynlink_compilerlibs.Codegen_variant in

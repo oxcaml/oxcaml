@@ -79,18 +79,13 @@ let check_backend_for_jit_load () =
       "the JIT cannot load code compiled by the LLVM backend; compile the \
        code to load with the native backend"
 
-(* The codegen variant that this executable compiles phrases for.  Its
-   axes are those that this library was built for: the per-context
-   constants baked in by the toplevel_host_variant rule in
-   toplevel/native/dune.  They are not always those of
-   [Codegen_variant.base]: a copy of this library built in a
-   codegen-variant context is built for that context's variant. *)
-let host_variant : Codegen_variant.t =
-  { address_sanitizer = Toplevel_host_variant.address_sanitizer;
-    frame_pointers = Toplevel_host_variant.frame_pointers;
-    poll_insertion = Toplevel_host_variant.poll_insertion;
-    stack_checks = Toplevel_host_variant.stack_checks
-  }
+(* The codegen variant that this executable compiles phrases for: the one
+   of the runtime that it runs on, which is not always
+   [Codegen_variant.base]. *)
+external runtime_codegen_variant : unit -> Codegen_variant.t
+  = "caml_natdynlink_codegen_variant"
+
+let host_variant = runtime_codegen_variant ()
 
 (* Whether code compiled for [variant] can be loaded into this executable:
    every axis must be the host's. *)

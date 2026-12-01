@@ -199,11 +199,8 @@ val default_lookup : string -> Obj.t option
 val check_backend_for_jit_load : unit -> unit
 
 (** The codegen variant that this executable compiles phrases for: the
-    one that this executable's native-toplevel machinery was built for (the
-    per-context constants baked in by the toplevel_host_variant rule in
-    toplevel/native/dune).  It is not always [Codegen_variant.base], since
-    a copy of this library built in a codegen-variant context is built for
-    that context's variant.
+    one that it was linked for, which its runtime reports.  It is not
+    always [Codegen_variant.base].
     This module [Codegen_variant.apply]s it when it is initialized, so
     that the initial load path resolves against the host variant's
     library root.  Executables that compile and load phrases into their

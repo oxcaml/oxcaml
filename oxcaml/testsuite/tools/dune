@@ -28,18 +28,7 @@
  (name codegen_main)
  (modes native)
  (libraries ocamlfrontend ocamloptcomp unix)
- (modules codegen_main codegen_host_variant lexcmm parsecmm parsecmmaux))
-
-; The codegen variant of this context, for which codegen_main generates
-; code: it takes no option that selects one. These are the constants that
-; the _build/_bootinstall recipe in Makefile.common-ox generates for
-; otherlibs/dynlink.
-(rule
- (targets codegen_host_variant.ml)
- (action
-  (copy
-   %{project_root}/duneconf/dynlink_host_variant_%{context_name}.ml
-   %{targets})))
+ (modules codegen_main lexcmm parsecmm parsecmmaux))
 
 ; What ocamltest runs for the native tests that compile inside a tool
 ; (expect.opt and the asmgen tests), built for a codegen variant: the

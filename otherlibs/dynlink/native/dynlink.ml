@@ -54,6 +54,8 @@ module Native = struct
   external ndl_existssym : string -> bool
     = "caml_sys_exit" "caml_natdynlink_existssym"
     [@@noalloc]
+  external ndl_codegen_variant : unit -> Codegen_variant.t
+    = "caml_sys_exit" "caml_natdynlink_codegen_variant"
 
   module Unit_header = struct
     type t = dynunit
@@ -87,18 +89,10 @@ module Native = struct
 
   let is_native = true
 
-  (* The axis values are those this dynlink build was compiled for, which
-     is the host program's codegen variant: dynlink is rebuilt per variant,
-     and each build context bakes its variant's values into the generated
-     [Dynlink_host_variant] module (see otherlibs/dynlink/dune). *)
-  let host_codegen_fingerprint =
-    Some
-      (Codegen_variant.fingerprint
-         { Codegen_variant.address_sanitizer =
-             Dynlink_host_variant.address_sanitizer;
-           frame_pointers = Dynlink_host_variant.frame_pointers;
-           poll_insertion = Dynlink_host_variant.poll_insertion;
-           stack_checks = Dynlink_host_variant.stack_checks })
+  (* The host program's codegen variant is the one of the runtime that it
+     runs on. *)
+  let host_codegen_fingerprint () =
+    Some (Codegen_variant.fingerprint (ndl_codegen_variant ()))
   let adapt_filename f = Filename.chop_extension f ^ ".cmxs"
 
   let num_globals_inited () = ndl_globals_inited ()

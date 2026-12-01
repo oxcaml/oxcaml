@@ -28,6 +28,7 @@
 #include "caml/frame_descriptors.h"
 #include "caml/globroots.h"
 #include "caml/signals.h"
+#include "caml/startup_aux.h"
 
 #include "caml/hooks.h"
 
@@ -221,4 +222,28 @@ CAMLprim value caml_natdynlink_existssym(value symbol)
   // Note this is marked as "noalloc" in OCaml bindings
   void* sym = caml_globalsym(String_val(symbol));
   return sym != NULL ? Val_true : Val_false;
+}
+
+/* The codegen variant of the running program, for what compiles or loads
+   code into it (otherlibs/dynlink, toplevel/native): a Codegen_variant.t
+   of utils/codegen_variant.mli, whose fields are in this order.  Frame
+   pointers, stack checks and AddressSanitizer are those that this runtime
+   was built for, and poll insertion is what the program was linked for. */
+CAMLprim value caml_natdynlink_codegen_variant(value unit)
+{
+  value variant = caml_alloc_small(4, 0);
+  Field(variant, 0) = Val_false; /* address_sanitizer */
+  Field(variant, 1) = Val_false; /* frame_pointers */
+  Field(variant, 2) = Val_bool(caml_params->poll_insertion);
+  Field(variant, 3) = Val_false; /* stack_checks */
+#ifdef WITH_ADDRESS_SANITIZER
+  Field(variant, 0) = Val_true;
+#endif
+#ifdef WITH_FRAME_POINTERS
+  Field(variant, 1) = Val_true;
+#endif
+#ifdef STACK_CHECKS_ENABLED
+  Field(variant, 3) = Val_true;
+#endif
+  return variant;
 }

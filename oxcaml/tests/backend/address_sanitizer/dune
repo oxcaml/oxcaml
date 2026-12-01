@@ -26,27 +26,21 @@
 ;; Whether the executable just built is instrumented (per context, see
 ;; above). The executable reads the answer from should_run_tests.out and
 ;; reduces to a single "Possibly running" line when it is false. The answer
-;; comes from the constants that the _build/_bootinstall recipe in
-;; Makefile.common-ox generates for the context (see otherlibs/dynlink/dune):
-;; dune has no %{ocaml-config:...} variable for it.
+;; comes from the axis settings of the context's variant, which the main
+;; context has none of (see VARIANT_ENV_VARS in Makefile.common-ox): dune
+;; has no %{ocaml-config:...} variable for it.
 
 (rule
  (enabled_if (<> %{context_name} "default"))
  (targets should_run_tests.out)
- (deps
-  (:variant
-   %{project_root}/duneconf/dynlink_host_variant_%{context_name}.ml))
  (action
-  (bash
-   "if grep -q 'let address_sanitizer = true' %{variant} ;
-    then
-       echo true > %{targets}
-    elif grep -q 'let address_sanitizer = false' %{variant} ;
-    then
-       echo false > %{targets}
-    else
-       echo 'no address_sanitizer constant in %{variant}' >&2 ; exit 1
-    fi")))
+  (with-stdout-to
+   %{targets}
+   (bash
+    "case '%{env:OXCAML_VARIANT_OCAMLPARAM=}' in
+       *asan=1*) echo true ;;
+       *) echo false ;;
+     esac"))))
 
 (rule
  (enabled_if

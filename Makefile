@@ -41,7 +41,6 @@ CLEAN_FILES = \
   ocamlopt_upstream_flags.sexp \
   ocamlopt_oxcaml_flags.sexp \
   ocamlopt_stdlib_flags.txt \
-  $(wildcard duneconf/dynlink_host_variant_*.ml) \
   boot_oc_cflags.sexp \
   oc_cflags.sexp \
   $(wildcard duneconf/oc_cflags_main-*.sexp) \

@@ -71,7 +71,7 @@ module Bytecode = struct
   end
 
   (* Bytecode is codegen-variant-independent. *)
-  let host_codegen_fingerprint = None
+  let host_codegen_fingerprint () = None
 
   type handle =
     Stdlib.in_channel * filename * Digest.t * Symtable.global_map option

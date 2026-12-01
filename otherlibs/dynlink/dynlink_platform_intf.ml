@@ -44,7 +44,7 @@ module type S = sig
 
   (** Codegen variant of the host program, or [None] if loaded units need
       not match any particular variant (bytecode). *)
-  val host_codegen_fingerprint : (string * string) list option
+  val host_codegen_fingerprint : unit -> (string * string) list option
 
   val adapt_filename : Dynlink_types.filename -> Dynlink_types.filename
 
