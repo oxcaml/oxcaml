@@ -2787,7 +2787,7 @@ let make_unboxed_function_wrapper acc function_slot ~unarized_params:params
       ~is_a_functor:(Function_decl.is_a_functor decl)
       ~cold:false ~is_opaque:false ~recursive ~newer_version_of:None
       ~cost_metrics
-      ~inlining_arguments:(Inlining_arguments.create ~round:0)
+      ~inlining_arguments:(Acc.inlining_arguments acc)
       ~dbg
       ~fdo_entry_annotation:Fdo_annotation.With_body_hash.empty
         (* The wrapper isn't in the source: the function's entry counter is on
@@ -3213,7 +3213,7 @@ let close_one_function acc ~code_id ~external_env ~by_function_slot
       ~cold:(Function_decl.cold decl)
       ~is_opaque:(Function_decl.is_opaque decl)
       ~recursive ~newer_version_of:None ~cost_metrics
-      ~inlining_arguments:(Inlining_arguments.create ~round:0)
+      ~inlining_arguments:(Acc.inlining_arguments acc)
       ~dbg ~fdo_entry_annotation ~is_tupled:main_code_is_tupled
       ~is_my_closure_used:
         (Function_params_and_body.is_my_closure_used params_and_body)
@@ -3385,7 +3385,7 @@ let close_functions acc external_env ~current_alloc_region ~current_region
             ~is_opaque:(Function_decl.is_opaque decl)
             ~recursive:(Function_decl.recursive decl)
             ~newer_version_of:None ~cost_metrics
-            ~inlining_arguments:(Inlining_arguments.create ~round:0)
+            ~inlining_arguments:(Acc.inlining_arguments acc)
             ~dbg ~fdo_entry_annotation ~is_tupled ~is_my_closure_used:true
             ~inlining_decision:Recursive
             ~absolute_history:(Inlining_history.Absolute.empty compilation_unit)

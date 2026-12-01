@@ -381,6 +381,7 @@ module Acc = struct
      the frequent functional updates of the others copy a small record. *)
   type rarely_updated =
     { machine_width : Target_system.Machine_width.t;
+      inlining_arguments : Inlining_arguments.t;
       declared_symbols : (Symbol.t * Static_const.t) list;
       lifted_sets_of_closures :
         (Symbol.t Function_slot.Lmap.t * Flambda.Set_of_closures.t) list;
@@ -405,6 +406,8 @@ module Acc = struct
   let cost_metrics t = t.cost_metrics
 
   let machine_width t = t.rarely_updated.machine_width
+
+  let inlining_arguments t = t.rarely_updated.inlining_arguments
 
   let increment_metrics metrics t =
     { t with cost_metrics = Cost_metrics.( + ) t.cost_metrics metrics }
@@ -481,6 +484,7 @@ module Acc = struct
       closure_infos = [];
       rarely_updated =
         { machine_width;
+          inlining_arguments = Inlining_arguments.create ~round:0;
           declared_symbols = [];
           lifted_sets_of_closures = [];
           shareable_constants = Static_const.Map.empty;

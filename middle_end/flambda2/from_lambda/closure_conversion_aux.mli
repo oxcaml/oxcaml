@@ -252,6 +252,10 @@ module Acc : sig
 
   val machine_width : t -> Target_system.Machine_width.t
 
+  (** The inlining arguments for round zero, computed once from the command-line
+      flags. *)
+  val inlining_arguments : t -> Inlining_arguments.t
+
   val seen_a_function : t -> bool
 
   val with_seen_a_function : t -> bool -> t
