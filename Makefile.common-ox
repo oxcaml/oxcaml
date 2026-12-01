@@ -875,10 +875,12 @@ endef
 CODEGEN_VARIANT ?=
 
 # $(call check_codegen_variants,<names>): fail, before anything is built or
-# run, if one of <names> is not a codegen variant this tree builds.
+# run, if one of <names> is not a codegen variant this tree builds. The
+# names that are not go to the shell between single quotes, as the text
+# that they are: a name is whatever the caller of make wrote.
 built_codegen_variants = base $(codegen_variant_names)
 define check_codegen_variants
-	@unbuilt="$(filter-out $(built_codegen_variants),$(1))"; \
+	@unbuilt='$(subst ','\'',$(filter-out $(built_codegen_variants),$(1)))'; \
 	if [ -n "$$unbuilt" ]; then \
 	  echo "error: this tree does not build the codegen variant(s):" \
 	    "$$unbuilt" >&2; \
