@@ -7,7 +7,7 @@ let code inline(never) loopify(never) size(9) newer_version_of(g_0)
   let prim = %unbox_num.`float` (x) in
   let prim_1 = %bfloat_arith.add (prim, 0x1.5p+5) in
   let float_add = %box_num.`float`.my_alloc_region (prim_1) in
-  cont ret (float_add)
+  goto ret (float_add)
 in
 let $g_2 = closure g_0_1 @g &toplevel in
 let code loopify(never) size(13) newer_version_of(f_1)
@@ -19,8 +19,8 @@ let code loopify(never) size(13) newer_version_of(f_1)
       let prim = %unbox_num.`float` (y) in
       let prim_1 = %bfloat_arith.add (prim, 0x0p+0) in
       let float_add = %box_num.`float`.my_alloc_region (prim_1) in
-      cont ret (float_add)
+      goto ret (float_add)
 in
 let $f_3 = closure f_1_1 @f &toplevel in
 let $. = Block 0 ($g_2, $f_3) in
-cont ret ($.)
+goto ret ($.)

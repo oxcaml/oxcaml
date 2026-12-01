@@ -4,12 +4,12 @@ let $first_const_0 = Block 0 () in
          my_closure &my_alloc_region my_depth
          : [ 0 | 0 of val * val ] =
    let next_depth = rec_info (succ my_depth) in
-   cont ret (0)
+   goto ret (0)
  in
  let code size(1)
        `fn[tests12.ml:25,39--51]_3` (x) my_closure &my_alloc_region my_depth =
    let next_depth = rec_info (succ my_depth) in
-   cont ret (x)
+   goto ret (x)
  in
  let code size(23)
        `fn[tests12.ml:25,2--70]_1` (param : imm tagged)
@@ -39,7 +39,7 @@ let $first_const_0 = Block 0 () in
        &my_alloc_region
    with { map_foo = map_foo }
    in
-   cont ret (`fn[tests12.ml:25,2--70]`)
+   goto ret (`fn[tests12.ml:25,2--70]`)
  in
  let code rec size(64)
        map_foo_4 (f : val, seq : val, param : imm tagged)
@@ -56,7 +56,7 @@ let $first_const_0 = Block 0 () in
             | 0 -> k2
             | 1 -> ret (0))
            where k2 =
-             cont k1)
+             goto k1)
           where k1 =
             ((let Popaque = %opaque (0) in
               (let untagged = %untag_imm (Popaque) in
@@ -64,9 +64,9 @@ let $first_const_0 = Block 0 () in
                  | 0 -> k4
                  | 1 -> k5)
                 where k5 =
-                  cont k2
+                  goto k2
                 where k4 =
-                  cont k3)
+                  goto k3)
                where k3 =
                  apply direct(bar_0 &my_alloc_region)
                    (bar : _ -> val)
@@ -87,14 +87,14 @@ let $first_const_0 = Block 0 () in
                            let Pmakeblock =
                              %block.[`0`].my_alloc_region (apply_result, g)
                            in
-                           cont ret (Pmakeblock)))))
+                           goto ret (Pmakeblock)))))
  in
  let bar = closure bar_0 @bar &toplevel in
  let map_foo = closure map_foo_4 @map_foo &toplevel with { bar = bar } in
  let Pmakeblock = %block.[`0`].`toplevel` (bar, map_foo) in
- cont k (Pmakeblock))
+ goto k (Pmakeblock))
   where k define_root_symbol (module_block) =
     let field_0 = %block_load.tag[`0`].`size`[`2`].[`0`] (module_block) in
     let field_1 = %block_load.tag[`0`].`size`[`2`].[`1`] (module_block) in
     let $. = Block 0 (field_0, field_1) in
-    cont ret ($.)
+    goto ret ($.)

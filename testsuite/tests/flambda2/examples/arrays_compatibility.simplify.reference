@@ -8,7 +8,7 @@ let code inline(never) loopify(never) size(8) newer_version_of(index_0)
       index_0_1 (source) my_closure &my_alloc_region my_depth : imm array =
   let Pmakearray = %array.`imm`.mut.my_alloc_region (0, 0) in
   let Popaque = %opaque (Pmakearray) in
-  cont ret (Popaque)
+  goto ret (Popaque)
 in
 let $index_3 = closure index_0_1 @index &toplevel in
 let code inline(always) loopify(never) size(60) newer_version_of(convert_fast_1)
@@ -36,15 +36,15 @@ let code inline(always) loopify(never) size(60) newer_version_of(convert_fast_1)
                  let Parrayrefs = %array_load.`imm`.mut (index, int_sub) in
                  let int_sub_1 = %int_barith.sub (offset, Parrayrefs) in
                  let int_add = %int_barith.add (int_sub_1, 1) in
-                 cont k (int_add)
+                 goto k (int_add)
                where k2 =
-                 cont exn pop(regular exn) ($block_2))))
+                 goto exn pop(regular exn) ($block_2))))
     where k1 =
       let int_add = %int_barith.add (offset, 1) in
-      cont k (int_add)
+      goto k (int_add)
     where k (col : imm tagged) =
       let Pmakeblock = %block.[`0`].my_alloc_region (line, col) in
-      cont ret (Pmakeblock)
+      goto ret (Pmakeblock)
 in
 let $convert_fast_4 = closure convert_fast_1_1 @convert_fast &toplevel in
 let $Pmakeblock_5 = Block 0 ($empty_array_0, $index_3, $convert_fast_4) in
@@ -82,16 +82,16 @@ let code loopify(never) size(75) newer_version_of(f_2)
                       in
                       let int_sub_1 = %int_barith.sub (offset, Parrayrefs) in
                       let int_add = %int_barith.add (int_sub_1, 1) in
-                      cont k (int_add)
+                      goto k (int_add)
                     where k2 =
-                      cont exn pop(regular exn) ($block_2))))
+                      goto exn pop(regular exn) ($block_2))))
          where k1 =
            let int_add = %int_barith.add (offset, 1) in
-           cont k (int_add)
+           goto k (int_add)
          where k (col : imm tagged) =
            let Pmakeblock = %block.[`0`].my_alloc_region (line, col) in
-           cont ret (Pmakeblock))
+           goto ret (Pmakeblock))
 in
 let $f_6 = closure f_2_1 @f &toplevel in
 let $. = Block 0 ($Pmakeblock_5, $f_6) in
-cont ret ($.)
+goto ret ($.)

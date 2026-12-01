@@ -25,4 +25,4 @@ apply ccall noalloc &toplevel
     in
     let $f_2 = closure f_0_1 @f &toplevel in
     let $. = Block 0 ($Foo_1, $f_2) in
-    cont ret ($.)
+    goto ret ($.)

@@ -292,4 +292,4 @@ let code loopify(never) size(232) newer_version_of(test3_3)
 in
 let $test3_4 = closure test3_3_1 @test3 &toplevel in
 let $. = Block 0 ($foo_1, $test1_2, $test2_3, $test3_4) in
-cont ret ($.)
+goto ret ($.)

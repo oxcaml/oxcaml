@@ -19,7 +19,7 @@ let code loopify(never) size(77) newer_version_of(true_at_level0_4)
   in
   let try_region = %begin_try_region () in
   let try_ghost_region = %begin_try_ghost_region () in
-  cont k2 push(k)
+  goto k2 push(k)
     where k2 =
       ((let Pfield = %block_load.[`1`] (a) in
         let lvl = %block_load.[`3`] (Pfield) in
@@ -48,9 +48,9 @@ let code loopify(never) size(77) newer_version_of(true_at_level0_4)
               where k2 =
                 let prim = %phys_eq (unboxed_field_1, 0) in
                 let eq = %tag_imm (prim) in
-                cont k1 (eq)))
+                goto k1 (eq)))
     where k1 (body_result : imm tagged) =
-      cont ret pop(k) (body_result)
+      goto ret pop(k) (body_result)
     where k exn (`exn` : val) =
       let `unit` = %end_try_region (try_region) in
       let unit_1 = %end_try_ghost_region (try_ghost_region) in
@@ -80,7 +80,7 @@ let code inline(always) loopify(never) size(56) newer_version_of(eval_level_3)
           | 1 -> k1)
          where k1 =
            let Pmakeblock = %block.[`0`].my_alloc_region (1, lvl) in
-           cont ret (Pmakeblock))
+           goto ret (Pmakeblock))
     where k =
       let Pfield_2 = %block_load.[`2`] (a) in
       let Pfield_3 = %block_load.mut.[`3`] (Pfield_2) in
@@ -90,7 +90,7 @@ let code inline(always) loopify(never) size(56) newer_version_of(eval_level_3)
           | 1 -> k)
          where k =
            let Pmakeblock = %block.[`0`].my_alloc_region (0, lvl) in
-           cont ret (Pmakeblock))
+           goto ret (Pmakeblock))
 in
 let code inline(always) loopify(never) size(3) newer_version_of(is_false_2)
       is_false_2_1 (a : val)
@@ -98,13 +98,13 @@ let code inline(always) loopify(never) size(3) newer_version_of(is_false_2)
         : imm tagged =
   let Pfield = %block_load.[`2`] (a) in
   let Pfield_1 = %block_load.mut.[`3`] (Pfield) in
-  cont ret (Pfield_1)
+  goto ret (Pfield_1)
 in
 let $is_false_7 = closure is_false_2_1 @is_false &toplevel in
 let code inline(always) loopify(never) size(2) newer_version_of(is_true_1)
       is_true_1_1 (a : val) my_closure &my_alloc_region my_depth : imm tagged =
   let Pfield = %block_load.mut.[`3`] (a) in
-  cont ret (Pfield)
+  goto ret (Pfield)
 in
 let $is_true_6 = closure is_true_1_1 @is_true &toplevel in
 let code inline(always) loopify(never) size(176) newer_version_of(Make_0)
@@ -130,7 +130,7 @@ let code inline(always) loopify(never) size(176) newer_version_of(Make_0)
         %block.[`0`].my_alloc_region
           (UndecidedLit, $is_true_6, $is_false_7, eval_level, true_at_level0)
       in
-      cont ret (Pmakeblock)
+      goto ret (Pmakeblock)
 in
 let $Make_5 = closure Make_0_1 @Make &toplevel in
 let code inline(always) loopify(never) size(176) newer_version_of(Make2_5)
@@ -156,8 +156,8 @@ let code inline(always) loopify(never) size(176) newer_version_of(Make2_5)
         %block.[`0`].my_alloc_region
           (UndecidedLit, $is_true_6, $is_false_7, eval_level, true_at_level0)
       in
-      cont ret (Pmakeblock)
+      goto ret (Pmakeblock)
 in
 let $Make2_8 = closure Make2_5_1 @Make2 &toplevel in
 let $. = Block 0 ($Make_5, $Make2_8) in
-cont ret ($.)
+goto ret ($.)

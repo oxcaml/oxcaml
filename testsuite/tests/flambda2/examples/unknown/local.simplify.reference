@@ -36,7 +36,7 @@ let code loopify(never) size(1) newer_version_of(return_local_0)
       return_local_0_1 (param : imm tagged)
         my_closure &my_alloc_region &my_region &my_ghost_region my_depth
         : [ 0 | 0 of val * [ 0 | 0 of val * val ] ] stack =
-  cont ret ($const_block_2)
+  goto ret ($const_block_2)
 in
 let $return_local_18 = closure return_local_0_1 @return_local &toplevel in
 let $map_local_19 =
@@ -66,7 +66,7 @@ and code rec loopify(never) size(31) newer_version_of(map_local_1)
                   %block.[`0`].my_alloc_region.local[my_region]
                     (apply_result_1, apply_result)
                 in
-                cont ret (Pmakeblock)))
+                goto ret (Pmakeblock)))
 in
 let $length_20 =
   closure length_2_1 @length &toplevel
@@ -86,7 +86,7 @@ and code rec loopify(never) size(19) newer_version_of(length_2)
             -> k)
          where k (apply_result : imm tagged) =
            let int_add = %int_barith.add (1, apply_result) in
-           cont ret (int_add))
+           goto ret (int_add))
 in
 apply direct(length_2_1 &toplevel)
   ($length_20 : _ -> imm tagged) ($const_block_3) -> k1
@@ -116,7 +116,7 @@ apply direct(length_2_1 &toplevel)
                    my_closure &my_alloc_region my_depth
                    : imm tagged =
              let int_add = %int_barith.add (i, 1) in
-             cont ret (int_add)
+             goto ret (int_add)
            in
            let $`fn[local.ml:32,27--43]_21` =
              closure `fn[local.ml:32,27--43]_3_1` @`fn[local.ml:32,27--43]`
@@ -144,7 +144,7 @@ apply direct(length_2_1 &toplevel)
                       my_closure &my_alloc_region &my_region &my_ghost_region
                         my_depth
                       : [ 0 | 0 of val * [ 0 | 0 of val * val ] ] stack =
-                cont `self` (l1, l2)
+                goto `self` (l1, l2)
                   where rec `self`
                               (l1_1 :
                                  [ 0 | 0 of val * [ 0 | 0 of val * val ] ],
@@ -161,7 +161,7 @@ apply direct(length_2_1 &toplevel)
                              (Pfield, l2_1)
                          in
                          let Pfield_1 = %block_load.[`1`] (l1_1) in
-                         cont `self` (Pfield_1, Pmakeblock))
+                         goto `self` (Pfield_1, Pmakeblock))
               in
               let $rev_app_22 = closure rev_app_4_1 @rev_app &toplevel in
               let $spans_23 =
@@ -185,7 +185,7 @@ apply direct(length_2_1 &toplevel)
                     let Pmakeblock =
                       %block.[`0`].my_alloc_region.local[my_region] (acc, 0)
                     in
-                    cont ret (Pmakeblock)
+                    goto ret (Pmakeblock)
                   where k =
                     let l_1 = %block_load.[`1`] (l) in
                     let a = %block_load.[`0`] (l) in
@@ -195,7 +195,7 @@ apply direct(length_2_1 &toplevel)
                     (apply &my_alloc_region break_here (a) -> k1
                        where k1 (param : [ 0 |1 ]) =
                          let unboxed_field = %untag_imm (param) in
-                         cont k (unboxed_field)
+                         goto k (unboxed_field)
                        where k (unboxed_field : imm) =
                          let naked_immediate = unboxed_field in
                          (switch naked_immediate
@@ -206,7 +206,7 @@ apply direct(length_2_1 &toplevel)
                                 %block.[`0`].my_alloc_region.local[my_region]
                                   (acc_1, l_1)
                               in
-                              cont ret (Pmakeblock)
+                              goto ret (Pmakeblock)
                             where k =
                               apply
                                      direct(find_span_6_1
@@ -280,7 +280,7 @@ apply direct(length_2_1 &toplevel)
                                      %block.[`0`].my_alloc_region.local[my_region]
                                        (apply_result_1, apply_result)
                                    in
-                                   cont ret (Pmakeblock))))
+                                   goto ret (Pmakeblock))))
               in
               let code loopify(never) size(9) newer_version_of(is_even_7)
                     is_even_7_1 (i : imm tagged)
@@ -289,7 +289,7 @@ apply direct(length_2_1 &toplevel)
                 let int_mod = %int_barith.mod (i, 2) in
                 let prim = %phys_eq (int_mod, 0) in
                 let eq = %tag_imm (prim) in
-                cont ret (eq)
+                goto ret (eq)
               in
               let $is_even_25 = closure is_even_7_1 @is_even &toplevel in
               let region_1 = %begin_region () in
@@ -320,4 +320,4 @@ apply direct(length_2_1 &toplevel)
                               $find_span_24,
                               $is_even_25)
                    in
-                   cont ret ($.))))
+                   goto ret ($.))))

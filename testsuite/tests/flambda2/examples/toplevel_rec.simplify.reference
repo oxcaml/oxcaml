@@ -16,7 +16,7 @@ and code rec loopify(never) size(10) newer_version_of(g_1)
        -> k)
     where k (apply_result : imm tagged) =
       let int_add = %int_barith.add (z_1, apply_result) in
-      cont ret (int_add)
+      goto ret (int_add)
 and code rec loopify(never) size(10) newer_version_of(f_0)
       f_0_1 (x : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -29,8 +29,8 @@ and code rec loopify(never) size(10) newer_version_of(f_0)
        -> k)
     where k (apply_result : imm tagged) =
       let int_add = %int_barith.add (z_1, apply_result) in
-      cont ret (int_add)
+      goto ret (int_add)
   with { z = z }
 in
 let $. = Block 0 (z, $f_1, $g_2) in
-cont ret ($.)
+goto ret ($.)

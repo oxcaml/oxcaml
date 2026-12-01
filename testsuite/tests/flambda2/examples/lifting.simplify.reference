@@ -17,8 +17,8 @@ apply ccall &toplevel ($`*extern*`.rand : val -> val) (0) -> k
                 let int_add = %int_barith.add (x, r0_1) in
                 let int_add_1 = %int_barith.add (int_add, r1_1) in
                 let int_add_2 = %int_barith.add (int_add_1, r2_1) in
-                cont ret (int_add_2)
+                goto ret (int_add_2)
                 with { r0 = r0; r1 = r1; r2 = r2 }
               in
               let $. = Block 0 (r2, $f_1) in
-              cont ret ($.)))
+              goto ret ($.)))

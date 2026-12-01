@@ -23,7 +23,7 @@ let code inline(never) loopify(never) size(11) newer_version_of(add_int64_0)
   let prim_1 = %unbox_num.`int64` (x) in
   let prim_2 = %int_barith.`int64`.add (prim_1, prim) in
   let int64_add = %box_num.`int64`.my_alloc_region (prim_2) in
-  cont ret (int64_add)
+  goto ret (int64_add)
 in
 let $add_int64_1 = closure add_int64_0_1 @add_int64 &toplevel in
 let code inline(never) loopify(never) size(12) newer_version_of(add_int32_1)
@@ -34,7 +34,7 @@ let code inline(never) loopify(never) size(12) newer_version_of(add_int32_1)
   let prim_1 = %unbox_num.`int32` (x) in
   let prim_2 = %int_barith.`int32`.add (prim_1, prim) in
   let int32_add = %box_num.`int32`.my_alloc_region (prim_2) in
-  cont ret (int32_add)
+  goto ret (int32_add)
 in
 let $add_int32_2 = closure add_int32_1_1 @add_int32 &toplevel in
 let code inline(never) loopify(never) size(11) newer_version_of(add_nativeint_2)
@@ -45,7 +45,7 @@ let code inline(never) loopify(never) size(11) newer_version_of(add_nativeint_2)
   let prim_1 = %unbox_num.`nativeint` (x) in
   let prim_2 = %int_barith.`nativeint`.add (prim_1, prim) in
   let nativeint_add = %box_num.`nativeint`.my_alloc_region (prim_2) in
-  cont ret (nativeint_add)
+  goto ret (nativeint_add)
 in
 let $add_nativeint_3 = closure add_nativeint_2_1 @add_nativeint &toplevel in
 let code loopify(never) size(21) newer_version_of(test_int64_3)
@@ -64,7 +64,7 @@ let code loopify(never) size(21) newer_version_of(test_int64_3)
       let prim = %unbox_num.`int64` (apply_result) in
       let prim_1 = %num_conv.[`int64`].[`imm`] (prim) in
       let int_of_int64 = %tag_imm (prim_1) in
-      cont ret (int_of_int64)
+      goto ret (int_of_int64)
 in
 let $test_int64_4 = closure test_int64_3_1 @test_int64 &toplevel in
 let code loopify(never) size(25) newer_version_of(test_int32_4)
@@ -83,7 +83,7 @@ let code loopify(never) size(25) newer_version_of(test_int32_4)
       let prim = %unbox_num.`int32` (apply_result) in
       let prim_1 = %num_conv.[`int32`].[`imm`] (prim) in
       let int_of_int32 = %tag_imm (prim_1) in
-      cont ret (int_of_int32)
+      goto ret (int_of_int32)
 in
 let $test_int32_5 = closure test_int32_4_1 @test_int32 &toplevel in
 let code loopify(never) size(22) newer_version_of(test_nativeint_5)
@@ -104,7 +104,7 @@ let code loopify(never) size(22) newer_version_of(test_nativeint_5)
       let prim = %unbox_num.`nativeint` (apply_result) in
       let prim_1 = %num_conv.[`nativeint`].[`imm`] (prim) in
       let int_of_nativeint = %tag_imm (prim_1) in
-      cont ret (int_of_nativeint)
+      goto ret (int_of_nativeint)
 in
 let $test_nativeint_6 = closure test_nativeint_5_1 @test_nativeint &toplevel
 in
@@ -116,7 +116,7 @@ let code inline(never) loopify(never) size(10) newer_version_of(add_float_6)
   let prim_1 = %unbox_num.`float` (x) in
   let prim_2 = %bfloat_arith.add (prim_1, prim) in
   let float_add = %box_num.`float`.my_alloc_region (prim_2) in
-  cont ret (float_add)
+  goto ret (float_add)
 in
 let $add_float_7 = closure add_float_6_1 @add_float &toplevel in
 let code inline(never) loopify(never) size(10) newer_version_of(add_float32_7)
@@ -127,7 +127,7 @@ let code inline(never) loopify(never) size(10) newer_version_of(add_float32_7)
   let prim_1 = %unbox_num.fnt32 (x) in
   let prim_2 = %bfloat_arith.`float32`.add (prim_1, prim) in
   let float32_add = %box_num.fnt32.my_alloc_region (prim_2) in
-  cont ret (float32_add)
+  goto ret (float32_add)
 in
 let $add_float32_8 = closure add_float32_7_1 @add_float32 &toplevel in
 let code loopify(never) size(23) newer_version_of(test_float_8)
@@ -146,7 +146,7 @@ let code loopify(never) size(23) newer_version_of(test_float_8)
       let prim = %unbox_num.`float` (apply_result) in
       let prim_1 = %num_conv.[`float`].[`imm`] (prim) in
       let int_of_float = %tag_imm (prim_1) in
-      cont ret (int_of_float)
+      goto ret (int_of_float)
 in
 let $test_float_9 = closure test_float_8_1 @test_float &toplevel in
 let code loopify(never) size(23) newer_version_of(test_float32_9)
@@ -167,7 +167,7 @@ let code loopify(never) size(23) newer_version_of(test_float32_9)
       let prim = %unbox_num.fnt32 (apply_result) in
       let prim_1 = %num_conv.[`float32`].[`imm`] (prim) in
       let int_of_float32 = %tag_imm (prim_1) in
-      cont ret (int_of_float32)
+      goto ret (int_of_float32)
 in
 let $test_float32_10 = closure test_float32_9_1 @test_float32 &toplevel in
 let code inline(never) loopify(never) size(6) newer_version_of(read_11)
@@ -178,7 +178,7 @@ let code inline(never) loopify(never) size(6) newer_version_of(read_11)
   let prim = %unbox_num.`int64` (b) in
   let prim_1 = %num_conv.[`int64`].[`imm`] (prim) in
   let int_of_int64 = %tag_imm (prim_1) in
-  cont ret (int_of_int64)
+  goto ret (int_of_int64)
 in
 let code loopify(never) size(29) newer_version_of(test_value_slot_10)
       test_value_slot_10_1 (n : imm tagged)
@@ -195,7 +195,7 @@ let code loopify(never) size(29) newer_version_of(test_value_slot_10)
     where k (apply_result : imm tagged) =
       let int_add = %int_barith.add (apply_result, 1) in
       let `unit` = %end_region (`region`) in
-      cont ret (int_add)
+      goto ret (int_add)
 in
 let $test_value_slot_11 =
   closure test_value_slot_10_1 @test_value_slot &toplevel
@@ -213,7 +213,7 @@ let code inline(never) loopify(never) size(6) newer_version_of(read_13)
   let prim = %unbox_num.`int64` (b) in
   let prim_1 = %num_conv.[`int64`].[`imm`] (prim) in
   let int_of_int64 = %tag_imm (prim_1) in
-  cont ret (int_of_int64)
+  goto ret (int_of_int64)
 in
 let code loopify(never) size(29) newer_version_of(test_value_slot_not_unboxed_12)
       test_value_slot_not_unboxed_12_1 (n : imm tagged)
@@ -231,7 +231,7 @@ let code loopify(never) size(29) newer_version_of(test_value_slot_not_unboxed_12
     where k (apply_result : imm tagged) =
       let int_add = %int_barith.add (apply_result, 1) in
       let `unit` = %end_region (`region`) in
-      cont ret (int_add)
+      goto ret (int_add)
 in
 let $test_value_slot_not_unboxed_12 =
   closure test_value_slot_not_unboxed_12_1 @test_value_slot_not_unboxed
@@ -245,7 +245,7 @@ let code inline(never) loopify(never) size(6) newer_version_of(pair_first_15)
   let prim = %unbox_num.`int64` (Pfield) in
   let prim_1 = %num_conv.[`int64`].[`imm`] (prim) in
   let int_of_int64 = %tag_imm (prim_1) in
-  cont ret (int_of_int64)
+  goto ret (int_of_int64)
 in
 let $pair_first_14 = closure pair_first_15_1 @pair_first &toplevel in
 let code loopify(never) size(23) newer_version_of(test_pair_16)
@@ -275,4 +275,4 @@ let $. =
            $test_value_slot_not_unboxed_12,
            $test_pair_15)
 in
-cont ret ($.)
+goto ret ($.)

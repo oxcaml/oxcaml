@@ -6,7 +6,7 @@ let code loopify(never) size(9) newer_version_of(h_0)
         : imm tagged =
   let int_mul = %int_barith.mul (x, x) in
   let int_mul_1 = %int_barith.mul (int_mul, x) in
-  cont ret (int_mul_1)
+  goto ret (int_mul_1)
 in
 let $h_1 = closure h_0_1 @h &toplevel in
 let code loopify(never) size(17) newer_version_of(g_with_code_size_between_11_and_20_3_1)
@@ -17,7 +17,7 @@ let code loopify(never) size(17) newer_version_of(g_with_code_size_between_11_an
   let int_mul_1 = %int_barith.mul (int_mul, y) in
   let int_mul_2 = %int_barith.mul (int_mul_1, y) in
   let int_mul_3 = %int_barith.mul (int_mul_2, y) in
-  cont ret (int_mul_3)
+  goto ret (int_mul_3)
 in
 let $g_with_code_size_between_11_and_20_2 =
   closure g_with_code_size_between_11_and_20_3
@@ -32,8 +32,8 @@ let code loopify(never) size(17) newer_version_of(q_1)
   let int_mul_1 = %int_barith.mul (int_mul, x) in
   let int_mul_2 = %int_barith.mul (int_mul_1, x) in
   let int_mul_3 = %int_barith.mul (int_mul_2, x) in
-  cont ret (int_mul_3)
+  goto ret (int_mul_3)
 in
 let $q_3 = closure q_1_1 @q &toplevel in
 let $. = Block 0 ($h_1, $g_with_code_size_between_11_and_20_2, $q_3) in
-cont ret ($.)
+goto ret ($.)

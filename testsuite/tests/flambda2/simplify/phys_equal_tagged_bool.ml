@@ -24,7 +24,7 @@ let code loopify(never) size(12) newer_version_of(eq_true_0)
 in
 let $eq_true_2 = closure eq_true_0_1 @eq_true &toplevel in
 let $. = Block 0 ($eq_true_2) in
-cont ret ($.)
+goto ret ($.)
 |}]
 
 let eq_false o =
@@ -44,7 +44,7 @@ let code loopify(never) size(13) newer_version_of(eq_false_1)
 in
 let $eq_false_5 = closure eq_false_1_1 @eq_false &toplevel in
 let $. = Block 0 ($eq_false_5) in
-cont ret ($.)
+goto ret ($.)
 |}]
 
 let neq_true o =
@@ -64,7 +64,7 @@ let code loopify(never) size(13) newer_version_of(neq_true_2)
 in
 let $neq_true_8 = closure neq_true_2_1 @neq_true &toplevel in
 let $. = Block 0 ($neq_true_8) in
-cont ret ($.)
+goto ret ($.)
 |}]
 
 let neq_false o =
@@ -83,7 +83,7 @@ let code loopify(never) size(12) newer_version_of(neq_false_3)
 in
 let $neq_false_11 = closure neq_false_3_1 @neq_false &toplevel in
 let $. = Block 0 ($neq_false_11) in
-cont ret ($.)
+goto ret ($.)
 |}]
 
 (* The constant may be on the left. *)
@@ -103,7 +103,7 @@ let code loopify(never) size(12) newer_version_of(true_eq_4)
 in
 let $true_eq_14 = closure true_eq_4_1 @true_eq &toplevel in
 let $. = Block 0 ($true_eq_14) in
-cont ret ($.)
+goto ret ($.)
 |}]
 
 (* Not a boolean: the comparison stays on the tagged value. *)
@@ -123,7 +123,7 @@ let code loopify(never) size(17) newer_version_of(not_a_bool_5)
 in
 let $not_a_bool_17 = closure not_a_bool_5_1 @not_a_bool &toplevel in
 let $. = Block 0 ($not_a_bool_17) in
-cont ret ($.)
+goto ret ($.)
 |}]
 
 (* Likewise when the constant is 0 or 1 but the other value need not be. *)
@@ -146,5 +146,5 @@ let $not_a_bool_against_one_20 =
   closure not_a_bool_against_one_6_1 @not_a_bool_against_one &toplevel
 in
 let $. = Block 0 ($not_a_bool_against_one_20) in
-cont ret ($.)
+goto ret ($.)
 |}]

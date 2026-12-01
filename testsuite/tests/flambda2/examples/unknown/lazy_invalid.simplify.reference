@@ -10,7 +10,7 @@ apply ccall noalloc &toplevel
        | 1 -> k2
        where k2 =
          let Pfield = %block_load.mut.[`0`] ($immstring_0) in
-         cont k (Pfield)
+         goto k (Pfield)
        where k1 =
          ((let prim_1 = %int_comp.eq (tag, 246) in
            switch prim_1
@@ -35,7 +35,7 @@ apply ccall noalloc &toplevel
                foo_0_1 (x : imm tagged)
                  my_closure &my_alloc_region my_depth
                  : imm tagged =
-           cont ret (x)
+           goto ret (x)
          in
          let $foo_1 = closure foo_0_1 @foo &toplevel in
          let code loopify(never) size(44) newer_version_of(`fn[lazy_invalid.ml:13,13--29]_1`)
@@ -80,7 +80,7 @@ apply ccall noalloc &toplevel
               (t, Pmakelazyblock)
               -> k1
             where k1 (param) =
-              cont k
+              goto k
             where k =
               let $. = Block 0 (region_return, $foo_1, t) in
-              cont ret ($.)))
+              goto ret ($.)))

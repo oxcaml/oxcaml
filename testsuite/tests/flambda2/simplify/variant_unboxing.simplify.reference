@@ -25,7 +25,7 @@ let code loopify(never) size(32) newer_version_of(descr_0)
     where k =
       let Pfield = %block_load.[`0`] (param) in
       let Pmakeblock = %block.[`0`].my_alloc_region (Pfield, 0) in
-      cont ret (Pmakeblock)
+      goto ret (Pmakeblock)
 in
 let $descr_1 = closure descr_0_1 @descr &toplevel in
 let $Pmakeblock_2 = Block 0 ($descr_1) in
@@ -41,7 +41,7 @@ let code loopify(never) size(12) newer_version_of(is_empty_2)
                [ 0 | 0 of imm tagged * val |1 of imm tagged * val * val ]) =
       let prim = %is_int (`*match*`) in
       let Pisint = %tag_imm (prim) in
-      cont ret (Pisint)
+      goto ret (Pisint)
 in
 let code inline(always) loopify(never) size(27) newer_version_of(Tree_operations_1)
       Tree_operations_1_1 (Tree : val)
@@ -51,7 +51,7 @@ let code inline(always) loopify(never) size(27) newer_version_of(Tree_operations
   with { Tree = Tree }
   in
   let Pmakeblock = %block.[`0`].my_alloc_region (is_empty) in
-  cont ret (Pmakeblock)
+  goto ret (Pmakeblock)
 in
 let $Tree_operations_3 =
   closure Tree_operations_1_1 @Tree_operations &toplevel
@@ -61,10 +61,10 @@ let code loopify(never) size(5) newer_version_of(is_empty_2_1)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   (let prim = %is_int (t) in
-   cont k (prim))
+   goto k (prim))
     where k (is_int : imm) =
       let Pisint = %tag_imm (is_int) in
-      cont ret (Pisint)
+      goto ret (Pisint)
 in
 let $is_empty_4 =
   closure is_empty_2_2 @is_empty &toplevel
@@ -72,4 +72,4 @@ let $is_empty_4 =
 in
 let $Pmakeblock_6 = Block 0 ($is_empty_4) in
 let $. = Block 0 ($Pmakeblock_2, $Tree_operations_3, $Pmakeblock_6) in
-cont ret ($.)
+goto ret ($.)

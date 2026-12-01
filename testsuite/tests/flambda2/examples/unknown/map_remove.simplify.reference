@@ -20,7 +20,7 @@ let code inline(never) loopify(never) size(9) newer_version_of(bal_0)
           | 0 of [ 0 | 0 of val * imm tagged * val ] * imm tagged *
               [ 0 | 0 of val * imm tagged * val ] ] =
   let Pmakeblock = %block.[`0`].my_alloc_region (l, v, r) in
-  cont ret (Pmakeblock)
+  goto ret (Pmakeblock)
 in
 let $bal_1 = closure bal_0_1 @bal &toplevel in
 let code loopify(done) size(26) newer_version_of(min_binding_1)
@@ -31,7 +31,7 @@ let code loopify(done) size(26) newer_version_of(min_binding_1)
                [ 0 | 0 of val * imm tagged * val ] ])
         my_closure &my_alloc_region my_depth
         : imm tagged =
-  cont `self` (param)
+  goto `self` (param)
     where rec `self`
                 (param_1 :
                    [ 0
@@ -49,7 +49,7 @@ let code loopify(done) size(26) newer_version_of(min_binding_1)
               | 1 -> k
               where k =
                 let Pfield = %block_load.[`1`] (param_1) in
-                cont ret (Pfield)))
+                goto ret (Pfield)))
 in
 let $min_binding_2 = closure min_binding_1_1 @min_binding &toplevel in
 let $Pmakeblock_4 =
@@ -79,7 +79,7 @@ and code rec loopify(never) size(35) newer_version_of(remove_min_binding_2)
          | 1 -> k1
          where k1 =
            let Pfield = %block_load.[`2`] (param) in
-           cont ret (Pfield)
+           goto ret (Pfield)
          where k =
            let Pfield = %block_load.[`2`] (param) in
            let Pfield_1 = %block_load.[`1`] (param) in
@@ -200,4 +200,4 @@ let $remove_6 = closure remove_4_1 @remove &toplevel in
 let $. =
   Block 0 ($bal_1, $min_binding_2, $remove_min_binding_3, $merge_5, $remove_6)
 in
-cont ret ($.)
+goto ret ($.)

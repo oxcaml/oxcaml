@@ -17,7 +17,7 @@ and code rec loopify(never) size(21) newer_version_of(f_0)
             -> k)
          where k (apply_result : imm tagged) =
            let int_add = %int_barith.add (1, apply_result) in
-           cont ret (int_add))
+           goto ret (int_add))
 in
 let $. = Block 0 ($f_1, 47) in
-cont ret ($.)
+goto ret ($.)

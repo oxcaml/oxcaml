@@ -35,7 +35,7 @@ let code inline(never) loopify(never) size(21) newer_version_of(is_none_any_2)
     where k (o : [ 0 | 0 of any ]) =
       let prim = %is_int (o) in
       let Pisint = %tag_imm (prim) in
-      cont ret (Pisint)
+      goto ret (Pisint)
 in
 let $is_none_any_3 = closure is_none_any_2_1 @is_none_any &toplevel in
 let code inline(never) loopify(never) size(21) newer_version_of(is_none_value_3)
@@ -51,7 +51,7 @@ let code inline(never) loopify(never) size(21) newer_version_of(is_none_value_3)
     where k (o : [ 0 | 0 of val ]) =
       let prim = %is_int (o) in
       let Pisint = %tag_imm (prim) in
-      cont ret (Pisint)
+      goto ret (Pisint)
 in
 let $is_none_value_4 = closure is_none_value_3_1 @is_none_value &toplevel in
 let code inline(never) loopify(never) size(19) newer_version_of(caller_any_4)
@@ -68,7 +68,7 @@ let code inline(never) loopify(never) size(19) newer_version_of(caller_any_4)
          where k =
            let Pfield = %block_load.[`0`] (`*match*`) in
            let int_add = %int_barith.add (Pfield, 1) in
-           cont ret (int_add))
+           goto ret (int_add))
 in
 let $caller_any_5 = closure caller_any_4_1 @caller_any &toplevel in
 let code inline(never) loopify(never) size(19) newer_version_of(caller_value_5)
@@ -85,7 +85,7 @@ let code inline(never) loopify(never) size(19) newer_version_of(caller_value_5)
          where k =
            let Pfield = %block_load.[`0`] (`*match*`) in
            let int_add = %int_barith.add (Pfield, 1) in
-           cont ret (int_add))
+           goto ret (int_add))
 in
 let $caller_value_6 = closure caller_value_5_1 @caller_value &toplevel in
 let $. =
@@ -96,4 +96,4 @@ let $. =
            $caller_any_5,
            $caller_value_6)
 in
-cont ret ($.)
+goto ret ($.)

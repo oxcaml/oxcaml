@@ -15,17 +15,17 @@ let code loopify(never) size(34) newer_version_of(pr2162_2_first_0)
       let prim_1 = %bfloat_arith.mul (prim, 0x1.8p+1) in
       let a = %int_barith.mul (x, 2) in
       let naked_immediate = %untag_imm (a) in
-      cont k (prim_1, naked_immediate)
+      goto k (prim_1, naked_immediate)
     where k1 =
       let prim = %unbox_num.`float` (y) in
       let prim_1 = %bfloat_arith.add (prim, 0x0p+0) in
       let naked_immediate = %untag_imm (x) in
-      cont k (prim_1, naked_immediate)
+      goto k (prim_1, naked_immediate)
     where k (unboxed_float : float, naked_immediate : imm) =
       let prim = %num_conv.[`imm`].[`float`] (naked_immediate) in
       let prim_1 = %bfloat_arith.sub (prim, unboxed_float) in
       let float_sub = %box_num.`float`.my_alloc_region (prim_1) in
-      cont ret (float_sub)
+      goto ret (float_sub)
 in
 let $pr2162_2_first_6 = closure pr2162_2_first_0_1 @pr2162_2_first &toplevel
 in
@@ -42,17 +42,17 @@ let code loopify(never) size(34) newer_version_of(pr2162_2_1)
       let prim_1 = %bfloat_arith.mul (prim, 0x1.8p+1) in
       let a = %int_barith.mul (x, 2) in
       let naked_immediate = %untag_imm (a) in
-      cont k (prim_1, naked_immediate)
+      goto k (prim_1, naked_immediate)
     where k1 =
       let prim = %unbox_num.`float` (y) in
       let prim_1 = %bfloat_arith.add (prim, 0x0p+0) in
       let naked_immediate = %untag_imm (x) in
-      cont k (prim_1, naked_immediate)
+      goto k (prim_1, naked_immediate)
     where k (unboxed_float : float, naked_immediate : imm) =
       let prim = %num_conv.[`imm`].[`float`] (naked_immediate) in
       let prim_1 = %bfloat_arith.sub (prim, unboxed_float) in
       let float_sub = %box_num.`float`.my_alloc_region (prim_1) in
-      cont ret (float_sub)
+      goto ret (float_sub)
 in
 let $pr2162_2_7 = closure pr2162_2_1_1 @pr2162_2 &toplevel in
 let code loopify(never) size(34) newer_version_of(pr2162_3_2)
@@ -68,17 +68,17 @@ let code loopify(never) size(34) newer_version_of(pr2162_3_2)
       let prim_1 = %bfloat_arith.mul (prim, 0x1.8p+1) in
       let int_mul = %int_barith.mul (x, 2) in
       let naked_immediate = %untag_imm (int_mul) in
-      cont k (prim_1, naked_immediate)
+      goto k (prim_1, naked_immediate)
     where k1 =
       let prim = %unbox_num.`float` (y) in
       let prim_1 = %bfloat_arith.add (prim, 0x0p+0) in
       let naked_immediate = %untag_imm (x) in
-      cont k (prim_1, naked_immediate)
+      goto k (prim_1, naked_immediate)
     where k (unboxed_float : float, naked_immediate : imm) =
       let prim = %num_conv.[`imm`].[`float`] (naked_immediate) in
       let prim_1 = %bfloat_arith.sub (prim, unboxed_float) in
       let float_sub = %box_num.`float`.my_alloc_region (prim_1) in
-      cont ret (float_sub)
+      goto ret (float_sub)
 in
 let $pr2162_3_8 = closure pr2162_3_2_1 @pr2162_3 &toplevel in
 let code loopify(never) size(49) newer_version_of(pr2162_3_as_int64_3)
@@ -97,11 +97,11 @@ let code loopify(never) size(49) newer_version_of(pr2162_3_as_int64_3)
       let prim_3 = %int_barith.`int32`.mul (prim_2, 4l) in
       let int_mul = %int_barith.mul (x, 2) in
       let naked_immediate = %untag_imm (int_mul) in
-      cont k (prim_1, prim_3, naked_immediate)
+      goto k (prim_1, prim_3, naked_immediate)
     where k1 =
       let prim = %unbox_num.`int64` (y) in
       let naked_immediate = %untag_imm (x) in
-      cont k (prim, 2l, naked_immediate)
+      goto k (prim, 2l, naked_immediate)
     where k
             (unboxed_int64 : int64,
              unboxed_int32 : int32,
@@ -113,7 +113,7 @@ let code loopify(never) size(49) newer_version_of(pr2162_3_as_int64_3)
       let prim_3 = %int_barith.`int64`.sub (prim_2, unboxed_int64) in
       let int64_sub = %box_num.`int64`.my_alloc_region (prim_3) in
       let Pmakeblock = %block.[`0`].my_alloc_region (int64_sub, int32_sub) in
-      cont ret (Pmakeblock)
+      goto ret (Pmakeblock)
 in
 let $pr2162_3_as_int64_9 =
   closure pr2162_3_as_int64_3_1 @pr2162_3_as_int64 &toplevel
@@ -121,4 +121,4 @@ in
 let $. =
   Block 0 ($pr2162_2_first_6, $pr2162_2_7, $pr2162_3_8, $pr2162_3_as_int64_9)
 in
-cont ret ($.)
+goto ret ($.)

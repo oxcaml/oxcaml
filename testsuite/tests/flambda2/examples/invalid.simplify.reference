@@ -23,12 +23,12 @@ let code inline(always) loopify(never) size(11) newer_version_of(bar_1)
   apply direct(check_0_1 &my_alloc_region)
     ($check_4 : _ -> imm tagged) (t1, t2) -> k1
     where k1 (param : imm tagged) =
-      cont k
+      goto k
     where k =
       let prim = %array_load.`float`.mut (t2, 0) in
       let prim_1 = %float_comp.eq (prim, 0x0p+0) in
       let float_ordered_and_equal = %tag_imm (prim_1) in
-      cont ret (float_ordered_and_equal)
+      goto ret (float_ordered_and_equal)
 in
 let $bar_6 = closure bar_1_1 @bar &toplevel in
 let code loopify(never) size(11) newer_version_of(foo_2)
@@ -39,10 +39,10 @@ let code loopify(never) size(11) newer_version_of(foo_2)
   apply direct(check_0_1 &my_alloc_region) inlining_state(depth(1))
     ($check_4 : _ -> imm tagged) (Pmakearray, $empty_array_2) -> k1
     where k1 (param_1 : imm tagged) =
-      cont k
+      goto k
     where k =
       invalid
 in
 let $foo_7 = closure foo_2_1 @foo &toplevel in
 let $. = Block 0 ($check_4, $bar_6, $foo_7) in
-cont ret ($.)
+goto ret ($.)

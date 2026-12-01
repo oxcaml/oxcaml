@@ -13,14 +13,14 @@ let code loopify(never) size(15) stub
       let boxed_return =
         %block.[`0`].my_alloc_region (unboxed_return, unboxed_return_1)
       in
-      cont ret (boxed_return)
+      goto ret (boxed_return)
 in
 let code loopify(never) size(3) newer_version_of(helper_0)
       helper_0_1 (x : imm tagged, y : imm tagged)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   let int_add = %int_barith.add (x, y) in
-  cont ret (int_add)
+  goto ret (int_add)
 in
 let $helper_1 = closure helper_0_1 @helper &toplevel in
 let code loopify(never) size(5) newer_version_of(f_2)
@@ -30,7 +30,7 @@ let code loopify(never) size(5) newer_version_of(f_2)
   apply direct(helper_0_1 &my_alloc_region)
     ($helper_1 : _ -> imm tagged) (x, y) -> k
     where k (apply_result : imm tagged) =
-      cont ret (x, apply_result)
+      goto ret (x, apply_result)
 in
 let $f_2 =
   closure f_2_1 @f &toplevel
@@ -41,4 +41,4 @@ apply direct(helper_0_1 &toplevel) inlining_state(depth(1))
   ($helper_1 : _ -> imm tagged) (0, 0) -> k
   where k (apply_result : imm tagged) =
     let $. = Block 0 ($helper_1, $f_2, apply_result) in
-    cont ret ($.)
+    goto ret ($.)

@@ -11,7 +11,7 @@ let code inline(never) loopify(never) size(47) newer_version_of(last_any_0)
      where k1 =
        let prim_1 = %untag_imm (for_stop) in
        let for_stop_naked = %num_conv.[`imm`].[`int64`] (prim_1) in
-       (cont k1 (0L)
+       (goto k1 (0L)
           where rec k1 (for_counter_naked : int64) =
             let prim_2 = %num_conv.[`int64`].[`imm`] (for_counter_naked) in
             let i = %tag_imm (prim_2) in
@@ -44,7 +44,7 @@ let code inline(never) loopify(never) size(47) newer_version_of(last_value_1)
      where k1 =
        let prim_1 = %untag_imm (for_stop) in
        let for_stop_naked = %num_conv.[`imm`].[`int64`] (prim_1) in
-       (cont k1 (0L)
+       (goto k1 (0L)
           where rec k1 (for_counter_naked : int64) =
             let prim_2 = %num_conv.[`int64`].[`imm`] (for_counter_naked) in
             let i = %tag_imm (prim_2) in
@@ -66,4 +66,4 @@ let code inline(never) loopify(never) size(47) newer_version_of(last_value_1)
 in
 let $last_value_2 = closure last_value_1_1 @last_value &toplevel in
 let $. = Block 0 ($last_any_1, $last_value_2) in
-cont ret ($.)
+goto ret ($.)

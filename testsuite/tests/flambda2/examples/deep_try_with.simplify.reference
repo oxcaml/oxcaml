@@ -19,7 +19,7 @@ apply ccall noalloc &toplevel
                 | 1 -> k3)
                where k3 =
                  let Popaque_1 = %opaque ($E1_2) in
-                 cont k2 (Popaque_1))
+                 goto k2 (Popaque_1))
               where k2 (Popaque) =
                 let `exn` = Popaque in
                 let `unit` = %end_try_region (try_region_1) in
@@ -36,7 +36,7 @@ apply ccall noalloc &toplevel
                          | 1 -> k2)
                         where k2 =
                           let Popaque_2 = %opaque ($E2_3) in
-                          cont k1 (Popaque_2))))
+                          goto k1 (Popaque_2))))
              where k1 (`exn` : val) =
                let `unit` = %end_try_region (try_region) in
                let unit_1 = %end_try_ghost_region (try_ghost_region) in
@@ -48,4 +48,4 @@ apply ccall noalloc &toplevel
               let int_add = %int_barith.add (x, y) in
               let Popaque = %opaque (int_add) in
               let $. = Block 0 ($E1_2, $E2_3) in
-              cont ret ($.)))
+              goto ret ($.)))

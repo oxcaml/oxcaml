@@ -55,7 +55,7 @@ let code inline(never) loopify(never) size(160) newer_version_of(f_0)
                 in
                 let Pmakeblock_1 = %block.[`0`].my_alloc_region (Pmakeblock)
                 in
-                cont ret (Pmakeblock_1))
+                goto ret (Pmakeblock_1))
          where k2 =
            ((let prim = %is_int (`*match*_1`) in
              switch prim
@@ -80,7 +80,7 @@ let code inline(never) loopify(never) size(160) newer_version_of(f_0)
                 in
                 let Pmakeblock_1 = %block.[`0`].my_alloc_region (Pmakeblock)
                 in
-                cont ret (Pmakeblock_1))
+                goto ret (Pmakeblock_1))
          where k1 =
            let prim = %is_int (`*match*_1`) in
            switch prim
@@ -89,7 +89,7 @@ let code inline(never) loopify(never) size(160) newer_version_of(f_0)
     where k =
       let Popaque = %opaque ($const_block_0) in
       let Pmakeblock = %block.[`0`].my_alloc_region (Popaque) in
-      cont ret (Pmakeblock)
+      goto ret (Pmakeblock)
 in
 let $f_2 = closure f_0_1 @f &toplevel in
 apply direct(f_0_1 &toplevel)
@@ -97,7 +97,7 @@ apply direct(f_0_1 &toplevel)
     ($const_block_1, $const_block_1)
     -> k1
   where k1 (param : [ 0 | 0 of [ 0 of imm tagged * imm tagged ] ]) =
-    cont k
+    goto k
   where k =
     let $. = Block 0 ($f_2) in
-    cont ret ($.)
+    goto ret ($.)

@@ -121,7 +121,7 @@ in
 let $parity_is_1 = closure parity_is_0_1 @parity_is &toplevel in
 let code inline(always) loopify(never) size(1) newer_version_of(k_3)
       k_3_1 (b) my_closure &my_alloc_region my_depth =
-  cont ret (b)
+  goto ret (b)
 in
 let $k_2 = closure k_3_1 @k &toplevel in
 apply direct(k_3_1 &toplevel) inlined(hint) inlining_state(depth(21))
@@ -157,4 +157,4 @@ apply direct(k_3_1 &toplevel) inlined(hint) inlining_state(depth(21))
         $odd_6 ~ depth 0 -> unroll 0 4 (0) -> k)
        where k (four_is_odd : imm tagged) =
          let $. = Block 0 ($parity_is_1, $k_2, one_is_even, four_is_odd) in
-         cont ret ($.))
+         goto ret ($.))

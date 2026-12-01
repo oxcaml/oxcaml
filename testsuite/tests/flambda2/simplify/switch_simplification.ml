@@ -18,14 +18,14 @@ let code loopify(never) size(2) newer_version_of(all_boolean_simplifications_0)
         my_closure &my_alloc_region my_depth
         : val * val * val =
   let not_scrutinee = %boolean_not (param) in
-  cont ret (param, not_scrutinee, x)
+  goto ret (param, not_scrutinee, x)
 in
 let $all_boolean_simplifications_3 =
   closure all_boolean_simplifications_0_1 @all_boolean_simplifications
     &toplevel
 in
 let $. = Block 0 ($all_boolean_simplifications_3) in
-cont ret ($.)
+goto ret ($.)
 |}]
 
 let all_large_simplifications x = function
@@ -44,13 +44,13 @@ let code loopify(never) size(4) newer_version_of(all_large_simplifications_1)
         : val * val * val * val =
   let final_arg = %int_barith.add (1, param) in
   let arg = %array_load ($switch_block_7, param) in
-  cont ret (param, x, final_arg, arg)
+  goto ret (param, x, final_arg, arg)
 in
 let $all_large_simplifications_6 =
   closure all_large_simplifications_1_1 @all_large_simplifications &toplevel
 in
 let $. = Block 0 ($all_large_simplifications_6) in
-cont ret ($.)
+goto ret ($.)
 |}]
 
 let shared_affine_functions = function
@@ -67,13 +67,13 @@ let code loopify(never) size(7) newer_version_of(shared_affine_functions_2)
         : val * val =
   let scaled_arg = %int_barith.mul (param, 2) in
   let final_arg = %int_barith.add (1, scaled_arg) in
-  cont ret (scaled_arg, final_arg)
+  goto ret (scaled_arg, final_arg)
 in
 let $shared_affine_functions_10 =
   closure shared_affine_functions_2_1 @shared_affine_functions &toplevel
 in
 let $. = Block 0 ($shared_affine_functions_10) in
-cont ret ($.)
+goto ret ($.)
 |}]
 
 let shared_lookup_table = function
@@ -92,13 +92,13 @@ let code loopify(never) size(2) newer_version_of(shared_lookup_table_3)
         my_closure &my_alloc_region my_depth
         : val * val * val =
   let arg = %array_load ($switch_block_14, param) in
-  cont ret (param, arg, arg)
+  goto ret (param, arg, arg)
 in
 let $shared_lookup_table_13 =
   closure shared_lookup_table_3_1 @shared_lookup_table &toplevel
 in
 let $. = Block 0 ($shared_lookup_table_13) in
-cont ret ($.)
+goto ret ($.)
 |}]
 
 (* CR-someday bclement: this should be a single unboxed product array *)
@@ -117,13 +117,13 @@ let code loopify(never) size(3) newer_version_of(multiple_lookup_tables_4)
         : val * val =
   let arg = %array_load.`imm` ($switch_block_18, param) in
   let arg_1 = %array_load.`imm` ($switch_block_19, param) in
-  cont ret (arg, arg_1)
+  goto ret (arg, arg_1)
 in
 let $multiple_lookup_tables_17 =
   closure multiple_lookup_tables_4_1 @multiple_lookup_tables &toplevel
 in
 let $. = Block 0 ($multiple_lookup_tables_17) in
-cont ret ($.)
+goto ret ($.)
 |}]
 
 let offset_lookup_table i =
@@ -159,13 +159,13 @@ let code loopify(never) size(30) newer_version_of(offset_lookup_table_5)
       let tagged_scrutinee = %tag_imm (naked_immediate) in
       let offset_scrutinee = %int_barith.add (tagged_scrutinee, -1) in
       let arg = %array_load.`imm` ($switch_block_25, offset_scrutinee) in
-      cont ret (arg)
+      goto ret (arg)
 in
 let $offset_lookup_table_24 =
   closure offset_lookup_table_5_1 @offset_lookup_table &toplevel
 in
 let $. = Block 0 ($offset_lookup_table_24) in
-cont ret ($.)
+goto ret ($.)
 |}]
 
 (* The test below ensures that we don't introduce a %boolean_not primitive that
@@ -211,7 +211,7 @@ let code loopify(never) size(14) newer_version_of(poison_prevents_boolean_not_6)
         : imm tagged =
   (let arg = %array_load.`int` ($switch_block_32, b) in
    let final_arg = %int_barith.sub (1, b) in
-   cont k (arg, final_arg))
+   goto k (arg, final_arg))
     where k (is_int : imm, unboxed_field_0_0) =
       switch is_int
         | 0 -> ret (unboxed_field_0_0)
@@ -222,5 +222,5 @@ let $poison_prevents_boolean_not_31 =
     &toplevel
 in
 let $. = Block 0 ($poison_prevents_boolean_not_31) in
-cont ret ($.)
+goto ret ($.)
 |}]

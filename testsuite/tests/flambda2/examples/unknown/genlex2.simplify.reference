@@ -18,13 +18,13 @@ apply ccall noalloc &toplevel
         where k =
           let try_region = %begin_try_region () in
           let try_ghost_region = %begin_try_ghost_region () in
-          (cont k3 push(k1)
+          (goto k3 push(k1)
              where k3 =
                (apply &my_alloc_region g (0) -> k3 * k1
                   where k3 (param : val) =
-                    cont k2)
+                    goto k2)
              where k2 =
-               cont k pop(k1)
+               goto k pop(k1)
              where k1 exn (`exn` : val) =
                let `unit` = %end_try_region (try_region) in
                let unit_1 = %end_try_ghost_region (try_ghost_region) in
@@ -35,8 +35,8 @@ apply ccall noalloc &toplevel
                  | 0 -> exn pop(reraise exn) (`exn`)
                  | 1 -> exn pop(regular exn) ($Pmakeblock_4)
              where k =
-               cont exn pop(regular exn) ($Pmakeblock_5))
+               goto exn pop(regular exn) ($Pmakeblock_5))
     in
     let $foo_3 = closure foo_0_1 @foo &toplevel in
     let $. = Block 0 ($Error_2, $foo_3) in
-    cont ret ($.)
+    goto ret ($.)

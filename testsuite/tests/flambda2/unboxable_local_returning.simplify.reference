@@ -12,7 +12,7 @@ let code loopify(never) size(13) stub
       let boxed_return =
         %box_num.`float`.my_alloc_region.local[my_region] (unboxed_return)
       in
-      cont ret (boxed_return)
+      goto ret (boxed_return)
 in
 let code ret_heap_3 deleted in
 let code loopify(never) size(13) stub
@@ -26,7 +26,7 @@ let code loopify(never) size(13) stub
      (ret_heap_unboxed : imm tagged -> float) (param) -> k)
     where k (unboxed_return : float) =
       let boxed_return = %box_num.`float`.my_alloc_region (unboxed_return) in
-      cont ret (boxed_return)
+      goto ret (boxed_return)
 in
 let $immstring_7 = "ok" in
 let code loopify(never) size(1) newer_version_of(ret_local_1)
@@ -34,7 +34,7 @@ let code loopify(never) size(1) newer_version_of(ret_local_1)
         my_unboxed_closure &my_alloc_region &my_region &my_ghost_region
           my_depth
         : float stack =
-  cont ret (0x1p+0)
+  goto ret (0x1p+0)
 in
 let $ret_local_8 =
   closure ret_local_1_1 @ret_local &toplevel
@@ -45,7 +45,7 @@ let code loopify(never) size(1) newer_version_of(ret_heap_3)
       ret_heap_3_2 (param : imm tagged)
         my_unboxed_closure &my_alloc_region my_depth
         : float =
-  cont ret (0x1p+1)
+  goto ret (0x1p+1)
 in
 let $ret_heap_10 =
   closure ret_heap_3_1 @ret_heap &toplevel
@@ -57,7 +57,7 @@ apply direct(print_endline_47 &toplevel) inlined(never)
     ($immstring_7)
     -> k1
   where k1 (param : imm tagged) =
-    cont k
+    goto k
   where k =
     let $. = Block 0 ($ret_local_8, $ret_heap_10) in
-    cont ret ($.)
+    goto ret ($.)

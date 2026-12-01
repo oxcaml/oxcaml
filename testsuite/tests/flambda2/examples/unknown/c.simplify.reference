@@ -6,8 +6,8 @@ let code loopify(never) size(9) newer_version_of(neg_0)
   let prim = %unbox_num.`float` (x) in
   let prim_1 = %ufloat_arith.neg (prim) in
   let float_neg = %box_num.`float`.my_alloc_region (prim_1) in
-  cont ret (float_neg)
+  goto ret (float_neg)
 in
 let $neg_1 = closure neg_0_1 @neg &toplevel in
 let $. = Block 0 ($neg_1) in
-cont ret ($.)
+goto ret ($.)

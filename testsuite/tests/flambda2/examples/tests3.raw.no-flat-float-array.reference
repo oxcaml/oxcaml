@@ -11,9 +11,9 @@
       | 0 -> k3
       | 1 -> k4)
      where k4 =
-       cont k2
+       goto k2
      where k3 =
-       cont exn pop(regular exn) ($block_1)
+       goto exn pop(regular exn) ($block_1)
      where k2 =
        let Parrayrefs = %array_load.mut (arr, i) in
        apply &my_alloc_region f (Parrayrefs) -> k1
@@ -24,12 +24,12 @@
            | 0 -> k2
            | 1 -> k3)
           where k3 =
-            cont k1
+            goto k1
           where k2 =
-            cont exn pop(regular exn) ($block_1)
+            goto exn pop(regular exn) ($block_1)
           where k1 =
             let Parraysets = %array_set (arr, i, apply_result) in
-            cont ret (Parraysets))
+            goto ret (Parraysets))
  in
  let code size(41)
        f_1 (c : imm tagged, m, n, x' : imm tagged, y' : imm tagged)
@@ -43,10 +43,10 @@
        | 0 -> k3
        | 1 -> k1 (x'))
       where k3 =
-        cont k2)
+        goto k2)
      where k2 =
        let int_add = %int_barith.add (x', 10) in
-       cont k1 (int_add)
+       goto k1 (int_add)
      where k1 (x : imm tagged) =
        ((let prim = %int_comp.lt (c, 0) in
          let int_lessthan = %tag_imm (prim) in
@@ -55,20 +55,20 @@
             | 0 -> k3
             | 1 -> k1 (y'))
            where k3 =
-             cont k2)
+             goto k2)
           where k2 =
             let int_add = %int_barith.add (y', 20) in
-            cont k1 (int_add)
+            goto k1 (int_add)
           where k1 (y : imm tagged) =
             let int_add = %int_barith.add (x, y) in
-            cont ret (int_add))
+            goto ret (int_add))
  in
  let foo = closure foo_0 @foo &toplevel in
  let f = closure f_1 @f &toplevel in
  let Pmakeblock = %block.[`0`].`toplevel` (foo, f) in
- cont k (Pmakeblock))
+ goto k (Pmakeblock))
   where k define_root_symbol (module_block) =
     let field_0 = %block_load.tag[`0`].`size`[`2`].[`0`] (module_block) in
     let field_1 = %block_load.tag[`0`].`size`[`2`].[`1`] (module_block) in
     let $. = Block 0 (field_0, field_1) in
-    cont ret ($.)
+    goto ret ($.)

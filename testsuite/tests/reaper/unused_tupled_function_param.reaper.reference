@@ -13,13 +13,13 @@ let code loopify(never) size(1) newer_version_of(tupled_0) tupled
       tupled_0_1 (param, param_1)
         my_closure &my_alloc_region my_depth
         : imm tagged =
-  cont ret (1)
+  goto ret (1)
 in
 let $tupled_4 = closure tupled_0_1 @`tupled` &toplevel in
 (let code inline(never) loopify(never) size(1)
        id_1_1 (f)
          my_closure &my_alloc_region &my_region &my_ghost_region my_depth stack =
-   cont ret (f)
+   goto ret (f)
  in
  let $id_5 = closure id_1_1 @`id` &toplevel in
  let over_app_region = %begin_region () in
@@ -30,7 +30,7 @@ let $tupled_4 = closure tupled_0_1 @`tupled` &toplevel in
      (apply &toplevel func ($const_block_0) -> k2
         where k2 (param : [ 0 |1 ]) =
           let unboxed_field = %untag_imm (param) in
-          cont k1 (unboxed_field)
+          goto k1 (unboxed_field)
         where k1 (unboxed_field : imm) =
           let naked_immediate = unboxed_field in
           let `unit` = %end_region (over_app_region) in
@@ -40,4 +40,4 @@ let $tupled_4 = closure tupled_0_1 @`tupled` &toplevel in
             | 1 -> k))
   where k =
     let $. = Block 0 ($tupled_4) in
-    cont ret ($.)
+    goto ret ($.)

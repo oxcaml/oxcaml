@@ -5,7 +5,7 @@ let code call_g_with_always_inlined_3 deleted in
 let code call_g_with_never_inlined_4 deleted in
 let code inline(never) loopify(never) size(1) newer_version_of(f_0)
       f_0_1 (x) my_closure &my_alloc_region my_depth =
-  cont ret (x)
+  goto ret (x)
 in
 let $f_1 = closure f_0_1 @f &toplevel in
 let code inline(always) loopify(never) size(4) newer_version_of(g_1)
@@ -25,7 +25,7 @@ let $call_g_with_default_inlined_3 =
 in
 let code loopify(never) size(1) newer_version_of(call_g_with_always_inlined_3)
       call_g_with_always_inlined_3_1 (x) my_closure &my_alloc_region my_depth =
-  cont ret (x)
+  goto ret (x)
 in
 let $call_g_with_always_inlined_4 =
   closure call_g_with_always_inlined_3_1 @call_g_with_always_inlined
@@ -45,4 +45,4 @@ let $. =
            $call_g_with_always_inlined_4,
            $call_g_with_never_inlined_5)
 in
-cont ret ($.)
+goto ret ($.)

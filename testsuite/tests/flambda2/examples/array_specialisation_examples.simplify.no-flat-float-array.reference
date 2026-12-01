@@ -15,9 +15,9 @@ let code loopify(never) size(19) newer_version_of(f_0)
      | 1 -> k1)
     where k1 =
       let Parrayrefs = %array_load.mut (arr, 0) in
-      cont ret (Parrayrefs)
+      goto ret (Parrayrefs)
     where k =
-      cont exn pop(regular exn) ($block_1)
+      goto exn pop(regular exn) ($block_1)
 in
 let $f_2 = closure f_0_1 @f &toplevel in
 let code loopify(never) size(8) newer_version_of(g_1)
@@ -26,7 +26,7 @@ let code loopify(never) size(8) newer_version_of(g_1)
         : [ 0 | 0 of imm tagged ] =
   let a = %array.mut.my_alloc_region (x) in
   let Parrayrefs = %array_load.mut (a, 0) in
-  cont ret (Parrayrefs)
+  goto ret (Parrayrefs)
 in
 let $g_3 = closure g_1_1 @g &toplevel in
 let code loopify(never) size(8) newer_version_of(h_2)
@@ -35,7 +35,7 @@ let code loopify(never) size(8) newer_version_of(h_2)
         : imm tagged =
   let a = %array.mut.my_alloc_region (x) in
   let Parrayrefs = %array_load.`imm`.mut (a, 0) in
-  cont ret (Parrayrefs)
+  goto ret (Parrayrefs)
 in
 let $h_4 = closure h_2_1 @h &toplevel in
 let code loopify(never) size(22) newer_version_of(i_3)
@@ -50,11 +50,11 @@ let code loopify(never) size(22) newer_version_of(i_3)
       | 1 -> k (0))
      where k1 =
        let Parrayrefs = %array_load.`imm`.mut (a, 0) in
-       cont k (Parrayrefs))
+       goto k (Parrayrefs))
     where k (region_return : imm tagged) =
       let `unit` = %end_region (`region`) in
-      cont ret (region_return)
+      goto ret (region_return)
 in
 let $i_5 = closure i_3_1 @i &toplevel in
 let $. = Block 0 ($f_2, $g_3, $h_4, $i_5) in
-cont ret ($.)
+goto ret ($.)

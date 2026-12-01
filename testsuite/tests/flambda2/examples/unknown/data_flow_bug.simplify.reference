@@ -99,7 +99,7 @@ let Popaque = %opaque ($immstring_3) in
                                                  let Pstringrefs =
                                                    %tag_imm (prim)
                                                  in
-                                                 (cont `self`
+                                                 (goto `self`
                                                          ($const_block_2)
                                                     where rec `self`
                                                                 (param :
@@ -148,13 +148,13 @@ let Popaque = %opaque ($immstring_3) in
                                                                     %block_load.[`1`]
                                                                     (param)
                                                                     in
-                                                                    cont 
+                                                                    goto 
                                                                     `self`
                                                                     (Pfield_1)))))
                                                where k1 =
-                                                 cont exn
+                                                 goto exn
                                                         pop(regular exn)
                                                         ($block_5)))))))))
        where k =
          let $. = Block 0 () in
-         cont ret ($.))
+         goto ret ($.))

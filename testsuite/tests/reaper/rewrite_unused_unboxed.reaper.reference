@@ -4,7 +4,7 @@ let code Make_2 deleted in
 let $Pmakeblock_0 = Block 0 (0) in
 let code inline(never) loopify(never) size(1) newer_version_of(print_int_0)
       print_int_0_1 (x) my_closure &my_alloc_region my_depth : imm tagged =
-  cont ret (0)
+  goto ret (0)
 in
 let $print_int_1 = closure print_int_0_1 @print_int &toplevel in
 let code inline(never) loopify(never) size(5)
@@ -15,7 +15,7 @@ let code inline(never) loopify(never) size(5)
   apply direct(print_int_0_1 &my_alloc_region)
     ($print_int_1 : _ -> imm tagged) (Pfield) -> k
     where k (function_return : imm tagged) =
-      cont ret
+      goto ret
 in
 let $consume_2 = closure consume_1_1 @consume &toplevel in
 let code inline(never) loopify(never) size(6)
@@ -25,12 +25,12 @@ let code inline(never) loopify(never) size(6)
   apply direct(consume_1_1 &my_alloc_region)
     ($consume_2 : _ -> unit) (Pmakeblock_into_Pmakeblock_field_0) -> k
     where k =
-      cont ret
+      goto ret
 in
 let $Make_3 = closure Make_2_1 @Make &toplevel in
 apply direct(Make_2_1 &toplevel) ($Make_3 : _ -> unit) ($Pmakeblock_0) -> k1
   where k1 =
-    cont k
+    goto k
   where k =
     let $. = Block 0 ($print_int_1) in
-    cont ret ($.)
+    goto ret ($.)

@@ -46,9 +46,9 @@ let $block_1 = Block 0 ($`*predef*`.caml_exn_Invalid_argument, $string_0) in
                          (stdout, apply_result, 0, Pstringlength)
                          -> k2
                        where k2 (param) =
-                         cont k)))
+                         goto k)))
         where k1 =
-          cont exn pop(regular exn) ($block_1)))
+          goto exn pop(regular exn) ($block_1)))
   where k =
     let $. = Block 0 () in
-    cont ret ($.)
+    goto ret ($.)

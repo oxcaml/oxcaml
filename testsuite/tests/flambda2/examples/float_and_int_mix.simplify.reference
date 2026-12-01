@@ -4,7 +4,7 @@ let code inline(never) loopify(never) size(1) newer_version_of(read_int_0)
       read_int_0_1 (param : imm tagged)
         my_closure &my_alloc_region my_depth
         : imm tagged =
-  cont ret (42)
+  goto ret (42)
 in
 let $read_int_1 = closure read_int_0_1 @read_int &toplevel in
 let code loopify(never) size(0) newer_version_of(gasp_in_horror_1)
@@ -17,4 +17,4 @@ in
 let $gasp_in_horror_2 = closure gasp_in_horror_1_1 @gasp_in_horror &toplevel
 in
 let $. = Block 0 ($read_int_1, $gasp_in_horror_2) in
-cont ret ($.)
+goto ret ($.)

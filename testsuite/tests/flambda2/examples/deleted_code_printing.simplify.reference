@@ -22,7 +22,7 @@ and code loopify(done) size(15) newer_version_of(aux_1)
       aux_1_1 (param : imm tagged)
         my_closure &my_alloc_region my_depth
         : imm tagged =
-  cont `self`
+  goto `self`
     where rec `self` =
       let env_2 = %project_value_slot.[aux].[env_1] ($aux_2) in
       let Popaque = %opaque (0) in
@@ -32,7 +32,7 @@ and code loopify(done) size(15) newer_version_of(aux_1)
           | 1 -> k)
          where k =
            let Pfield = %block_load.mut.[`0`] (env_2) in
-           cont ret (Pfield))
+           goto ret (Pfield))
 in
 let $. = Block 0 (env, $foobar_1) in
-cont ret ($.)
+goto ret ($.)

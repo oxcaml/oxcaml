@@ -18,10 +18,10 @@ let code loopify(never) size(59) newer_version_of(f_2)
      | 1 -> k2)
     where k2 =
       let Pfield = %block_load.[`0`] ($Value_slot_b.) in
-      cont k (Pfield)
+      goto k (Pfield)
     where k1 =
       let Pfield = %block_load.[`1`] ($Value_slot_b.) in
-      cont k (Pfield)
+      goto k (Pfield)
     where k (g : val) =
       (apply &my_alloc_region inlined(always) g (3) -> k
          where k (`*match*` : [ 0 of imm tagged * imm tagged ]) =
@@ -44,4 +44,4 @@ let code loopify(never) size(59) newer_version_of(f_2)
 in
 let $f_10 = closure f_2_1 @f &toplevel in
 let $. = Block 0 ($f_10) in
-cont ret ($.)
+goto ret ($.)

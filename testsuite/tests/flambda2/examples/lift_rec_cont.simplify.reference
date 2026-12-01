@@ -10,15 +10,15 @@ let code loopify(never) size(42) newer_version_of(f_0_1)
      where k3 =
        let Pfield = %block_load.[`0`] (x) in
        let Paddint = %int_barith.add (Pfield, 1) in
-       cont k2 (Paddint))
+       goto k2 (Paddint))
     where k2 (y : imm tagged) =
       let prim = %int_comp.le (0, y) in
       ((let tagged_scrutinee = %tag_imm (prim) in
-        cont k5 (tagged_scrutinee))
+        goto k5 (tagged_scrutinee))
          where rec k5 (i : imm tagged) =
            (apply &my_alloc_region g (i) -> k
               where k (param) =
-                cont k4
+                goto k4
               where k4 =
                 let prim_1 = %int_comp.le (i, y) in
                 (switch prim_1
@@ -26,8 +26,8 @@ let code loopify(never) size(42) newer_version_of(f_0_1)
                    | 1 -> k3
                    where k3 =
                      let Paddint = %int_barith.add (i, 1) in
-                     cont k5 (Paddint))))
+                     goto k5 (Paddint))))
 in
 let $f_1 = closure f_0_1_1 @f &toplevel in
 let $. = Block 0 ($f_1) in
-cont ret ($.)
+goto ret ($.)

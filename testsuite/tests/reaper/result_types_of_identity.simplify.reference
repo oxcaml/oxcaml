@@ -9,8 +9,8 @@ let code loopify(never) size(5) newer_version_of(always_0_0)
       (0)
       -> k
     where k (param_1) =
-      cont ret (0)
+      goto ret (0)
 in
 let $always_0_3 = closure always_0_0_1 @always_0 &toplevel in
 let $. = Block 0 ($always_0_3) in
-cont ret ($.)
+goto ret ($.)

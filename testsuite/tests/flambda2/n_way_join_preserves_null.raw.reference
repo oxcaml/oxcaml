@@ -11,27 +11,27 @@ let $first_const_0 = Block 0 () in
        | 0 -> k3
        | 1 -> k1 (0))
       where k3 =
-        cont k2)
+        goto k2)
      where k2 =
        let prim = %int_comp.gt (bit, bit') in
        let int_greaterthan = %tag_imm (prim) in
-       cont k1 (int_greaterthan)
+       goto k1 (int_greaterthan)
      where k1 (c : imm tagged) =
        ((let untagged = %untag_imm (c) in
          switch untagged
            | 0 -> ret (0)
            | 1 -> k2)
           where k2 =
-            cont k1
+            goto k1
           where k1 =
             let prim = %phys_ne (bit, 0) in
             let noteq = %tag_imm (prim) in
-            cont ret (noteq))
+            goto ret (noteq))
  in
  let f = closure f_0 @f &toplevel in
  let Pmakeblock = %block.[`0`].`toplevel` (f) in
- cont k (Pmakeblock))
+ goto k (Pmakeblock))
   where k define_root_symbol (module_block) =
     let field_0 = %block_load.tag[`0`].`size`[`1`].[`0`] (module_block) in
     let $. = Block 0 (field_0) in
-    cont ret ($.)
+    goto ret ($.)

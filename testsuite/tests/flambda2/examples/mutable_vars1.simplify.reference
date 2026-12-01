@@ -11,7 +11,7 @@ let code loopify(never) size(64) newer_version_of(escape_string_0)
     | 1 -> k
     where k =
       let for_stop_naked = %num_conv.[`imm`].[`int64`] (prim) in
-      (cont k (0L, 0)
+      (goto k (0L, 0)
          where rec k (for_counter_naked : int64, n_unboxed0 : imm tagged) =
            let prim_2 = %num_conv.[`int64`].[`imm`] (for_counter_naked) in
            let i = %tag_imm (prim_2) in
@@ -30,10 +30,10 @@ let code loopify(never) size(64) newer_version_of(escape_string_0)
                  let Pbytessetu =
                    %bytes_or_bigstring_set.bytes.[`8`] (s', prim_7, prim_6)
                  in
-                 cont k1 (n_unboxed0)
+                 goto k1 (n_unboxed0)
                where k2 =
                  let int_add = %int_barith.add (n_unboxed0, 1) in
-                 cont k1 (int_add))
+                 goto k1 (int_add))
               where k1 (n_unboxed0_1 : imm tagged) =
                 let int_add = %int_barith.add (n_unboxed0_1, 1) in
                 let for_next_naked =
@@ -48,4 +48,4 @@ let code loopify(never) size(64) newer_version_of(escape_string_0)
 in
 let $escape_string_1 = closure escape_string_0_1 @escape_string &toplevel in
 let $. = Block 0 ($escape_string_1) in
-cont ret ($.)
+goto ret ($.)

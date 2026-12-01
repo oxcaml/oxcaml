@@ -4,18 +4,18 @@ let code f_0 deleted in
 let $immstring_0 = "FOO" in
 (let try_region = %begin_try_region () in
  let try_ghost_region = %begin_try_ghost_region () in
- cont k2 push(k1)
+ goto k2 push(k1)
    where k2 =
      (apply ccall &toplevel
         ($`*extern*`.caml_sys_getenv : val -> val) ($immstring_0) -> k3 * k1
         where k3 (param) =
-          cont k2
+          goto k2
         where k2 =
-          cont k pop(k1) (1))
+          goto k pop(k1) (1))
    where k1 exn (`exn` : val) =
      let `unit` = %end_try_region (try_region) in
      let unit_1 = %end_try_ghost_region (try_ghost_region) in
-     cont k (0))
+     goto k (0))
   where k (foo : imm tagged) =
     let $g_3 =
       closure g_2_1 @g &toplevel
@@ -32,13 +32,13 @@ let $immstring_0 = "FOO" in
             %block.[`0`].my_alloc_region
               ($g_3 ~ depth my_depth -> succ my_depth)
           in
-          cont ret (Pmakeblock)
+          goto ret (Pmakeblock)
         where k =
           let Pmakeblock =
             %block.[`1`].my_alloc_region
               ($g_3 ~ depth my_depth -> succ my_depth)
           in
-          cont ret (Pmakeblock)
+          goto ret (Pmakeblock)
     in
     let $h_2 =
       closure h_1_1 @h &toplevel
@@ -55,13 +55,13 @@ let $immstring_0 = "FOO" in
             %block.[`0`].my_alloc_region
               ($h_2 ~ depth my_depth -> succ my_depth)
           in
-          cont ret (Pmakeblock)
+          goto ret (Pmakeblock)
         where k =
           let Pmakeblock =
             %block.[`1`].my_alloc_region
               ($h_2 ~ depth my_depth -> succ my_depth)
           in
-          cont ret (Pmakeblock)
+          goto ret (Pmakeblock)
     in
     let code loopify(never) size(11) newer_version_of(f_0)
           f_0_1 (b : imm tagged) my_closure &my_alloc_region my_depth : val =
@@ -72,4 +72,4 @@ let $immstring_0 = "FOO" in
     in
     let $f_1 = closure f_0_1 @f &toplevel in
     let $. = Block 0 (foo, $f_1) in
-    cont ret ($.)
+    goto ret ($.)

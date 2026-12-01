@@ -8,7 +8,7 @@ let code loopify(never) size(2) newer_version_of(switch_converted_to_lookup_tabl
         my_closure &my_alloc_region my_depth
         : imm tagged =
   let arg = %array_load.`imm` ($switch_block_2, x) in
-  cont ret (arg)
+  goto ret (arg)
 in
 let $switch_converted_to_lookup_table_1 =
   closure switch_converted_to_lookup_table_0_1
@@ -30,7 +30,7 @@ let code loopify(never) size(3) newer_version_of(switch_converted_to_affine_2)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   let final_arg = %int_barith.add (7, x) in
-  cont ret (final_arg)
+  goto ret (final_arg)
 in
 let $switch_converted_to_affine_4 =
   closure switch_converted_to_affine_2_1 @switch_converted_to_affine
@@ -53,4 +53,4 @@ let $. =
            $switch_converted_to_affine_4,
            $switch_converted_to_affine'_5)
 in
-cont ret ($.)
+goto ret ($.)

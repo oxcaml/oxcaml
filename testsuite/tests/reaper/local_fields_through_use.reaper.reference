@@ -6,7 +6,7 @@ let code inline(never) loopify(never) size(1) newer_version_of(ignore_0)
       ignore_0_1 (_x : imm tagged)
         my_closure &my_alloc_region my_depth
         : imm tagged =
-  cont ret (0)
+  goto ret (0)
 in
 let $ignore_2 = closure ignore_0_1 @ignore &toplevel in
 let code loopify(never) size(6) newer_version_of(h_3)
@@ -23,15 +23,15 @@ let code inline(always) loopify(never) size(2) newer_version_of(f_2)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   let n = %project_value_slot.[f].[n] (my_closure) in
-  cont ret (n)
+  goto ret (n)
 in
 let code inline(never) loopify(never) size(31) newer_version_of(g_1)
       g_1_1 (n : imm tagged) my_closure &my_alloc_region my_depth : val =
   let f = closure f_2_1 @f &my_alloc_region with { n = n } in
   let a = %array.my_alloc_region (f) in
   let h = closure h_3_1 @h &my_alloc_region with { unboxed_field_a = a } in
-  cont ret (h)
+  goto ret (h)
 in
 let $g_3 = closure g_1_1 @g &toplevel in
 let $. = Block 0 ($ignore_2, $g_3) in
-cont ret ($.)
+goto ret ($.)

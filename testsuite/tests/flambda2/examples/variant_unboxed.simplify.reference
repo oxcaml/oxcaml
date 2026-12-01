@@ -55,13 +55,13 @@ let code loopify(never) size(47) newer_version_of(foo_0)
            let prim_1 = %num_conv.[`float`].[`imm`] (prim) in
            let int_of_float = %tag_imm (prim_1) in
            let int_add = %int_barith.add (unboxed_field_1_0, int_of_float) in
-           cont ret (int_add)
+           goto ret (int_add)
          where k =
            let int_add =
              %int_barith.add (unboxed_field_0_0, unboxed_field_0_1)
            in
-           cont ret (int_add))
+           goto ret (int_add))
 in
 let $foo_3 = closure foo_0_1 @foo &toplevel in
 let $. = Block 0 ($foo_3) in
-cont ret ($.)
+goto ret ($.)

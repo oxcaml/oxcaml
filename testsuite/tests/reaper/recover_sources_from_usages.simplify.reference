@@ -22,7 +22,7 @@
                (stdout, apply_result_1, 0, Pstringlength)
                -> k2
              where k2 (param) =
-               cont k1)))
+               goto k1)))
   where k1 =
     let stdout =
       %project_value_slot.[print_newline].[stdout]
@@ -33,12 +33,12 @@
          (stdout, 10)
          -> k2
        where k2 (param) =
-         cont k1
+         goto k1
        where k1 =
          (apply ccall &toplevel inlining_state(depth(10))
             ($`*extern*`.caml_ml_flush : val -> val) (stdout) -> k1
             where k1 (param) =
-              cont k))
+              goto k))
   where k =
     let $. = Block 0 () in
-    cont ret ($.)
+    goto ret ($.)

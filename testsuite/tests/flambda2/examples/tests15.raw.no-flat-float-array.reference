@@ -16,13 +16,13 @@
        | 0 -> k3
        | 1 -> k4)
       where k4 =
-        cont k1
+        goto k1
       where k3 =
-        cont k2)
+        goto k2)
      where k2 =
-       cont exn pop(regular exn) ($Pmakeblock_2)
+       goto exn pop(regular exn) ($Pmakeblock_2)
      where k1 =
-       cont ret ($empty_array_3)
+       goto ret ($empty_array_3)
  in
  let code size(18)
        is_c_1
@@ -41,7 +41,7 @@
       | 0 -> k1
       | 1 -> ret (1))
      where k1 =
-       cont ret (0)
+       goto ret (0)
  in
  let code size(6)
        set_to_x_2 (b : val, i : imm tagged)
@@ -51,7 +51,7 @@
    let prim = %num_conv.[tagged_imm].[`int8`] (120) in
    let prim_1 = %num_conv.[tagged_imm].[`nativeint`] (i) in
    let Pbytessetu = %bytes_or_bigstring_set.bytes.[`8`] (b, prim_1, prim) in
-   cont ret (Pbytessetu)
+   goto ret (Pbytessetu)
  in
  let code size(3)
        classical_id_3 (b : imm tagged)
@@ -60,7 +60,7 @@
    let next_depth = rec_info (succ my_depth) in
    let Pnot = %boolean_not (b) in
    let Pnot_1 = %boolean_not (Pnot) in
-   cont ret (Pnot_1)
+   goto ret (Pnot_1)
  in
  let code size(8)
        swapped_4 (param : imm tagged)
@@ -68,7 +68,7 @@
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let int_bswap = %int_uarith.bswp (287454020) in
-   cont ret (int_bswap)
+   goto ret (int_bswap)
  in
  let code size(3)
        negate_5 (x : imm tagged)
@@ -76,7 +76,7 @@
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let int_neg = %int_barith.sub (0, x) in
-   cont ret (int_neg)
+   goto ret (int_neg)
  in
  let code size(2)
        foo_6 (x : imm tagged)
@@ -84,7 +84,7 @@
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let int_or = %int_barith.or (x, 42) in
-   cont ret (int_or)
+   goto ret (int_or)
  in
  let $immstring_4 = " \\ \n " in
  let list_to_array = closure list_to_array_0 @list_to_array &toplevel in
@@ -105,7 +105,7 @@
       $immstring_4,
       foo)
  in
- cont k (Pmakeblock))
+ goto k (Pmakeblock))
   where k define_root_symbol (module_block) =
     let field_0 = %block_load.tag[`0`].`size`[`8`].[`0`] (module_block) in
     let field_1 = %block_load.tag[`0`].`size`[`8`].[`1`] (module_block) in
@@ -124,4 +124,4 @@
                $immstring_4,
                field_7)
     in
-    cont ret ($.)
+    goto ret ($.)

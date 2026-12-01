@@ -66,5 +66,5 @@ in
                 | 1 -> exn pop(regular exn) ($Pmakeblock_4)))
   where k =
     let $. = Block 0 (0) in
-    cont ret ($.)
+    goto ret ($.)
 |}]

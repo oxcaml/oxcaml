@@ -12,7 +12,7 @@ let $first_const_0 = Block 0 () in
       | 1 -> k2)
      where k2 =
        let untagged = %untag_imm (0) in
-       cont ret (0)
+       goto ret (0)
      where k1 =
        let prim = %get_tag (0) in
        let scrutinee_tag = %tag_imm (prim) in
@@ -23,8 +23,8 @@ let $first_const_0 = Block 0 () in
  in
  let f = closure f_0 @f &toplevel in
  let Pmakeblock = %block.[`0`].`toplevel` (f) in
- cont k (Pmakeblock))
+ goto k (Pmakeblock))
   where k define_root_symbol (module_block) =
     let field_0 = %block_load.tag[`0`].`size`[`1`].[`0`] (module_block) in
     let $. = Block 0 (field_0) in
-    cont ret ($.)
+    goto ret ($.)

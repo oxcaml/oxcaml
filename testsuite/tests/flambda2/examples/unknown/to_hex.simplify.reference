@@ -20,14 +20,14 @@ apply ccall &toplevel
     ($immstring_1, $Pmakeblock_5)
     -> k1
   where k1 (param) =
-    cont k
+    goto k
   where k =
     let code loopify(never) size(10) newer_version_of(failwith_0)
           failwith_0_1 (s : val) my_closure &my_alloc_region my_depth : val =
       let Pmakeblock =
         %block.[`0`].my_alloc_region ($`*predef*`.caml_exn_Failure, s)
       in
-      cont exn pop(regular exn) (Pmakeblock)
+      goto exn pop(regular exn) (Pmakeblock)
     in
     let $failwith_6 = closure failwith_0_1 @failwith &toplevel in
     let code loopify(never) size(10) newer_version_of(invalid_arg_1)
@@ -38,7 +38,7 @@ apply ccall &toplevel
         %block.[`0`].my_alloc_region
           ($`*predef*`.caml_exn_Invalid_argument, s)
       in
-      cont exn pop(regular exn) (Pmakeblock)
+      goto exn pop(regular exn) (Pmakeblock)
     in
     let $invalid_arg_7 = closure invalid_arg_1_1 @invalid_arg &toplevel in
     (apply ccall noalloc &toplevel
@@ -81,7 +81,7 @@ apply ccall &toplevel
              | 1 -> ret (x)
              where k =
                let int_neg = %int_barith.sub (0, x) in
-               cont ret (int_neg)
+               goto ret (int_neg)
          in
          let $abs_11 = closure abs_4_1 @abs &toplevel in
          let code loopify(never) size(2) newer_version_of(lnot_5)
@@ -89,7 +89,7 @@ apply ccall &toplevel
                  my_closure &my_alloc_region my_depth
                  : imm tagged =
            let int_xor = %int_uarith.not (x) in
-           cont ret (int_xor)
+           goto ret (int_xor)
          in
          let $lnot_12 = closure lnot_5_1 @lnot &toplevel in
          let $Pmakeblock_13 =
@@ -125,7 +125,7 @@ apply ccall &toplevel
               | 1 -> k (48))
              where k (staticcatch_result : imm tagged) =
                let int_add = %int_barith.add (n, staticcatch_result) in
-               cont ret (int_add)
+               goto ret (int_add)
          in
          let $char_hex_14 = closure char_hex_6_1 @char_hex &toplevel in
          let code loopify(never) size(97) newer_version_of(to_hex_7)
@@ -146,7 +146,7 @@ apply ccall &toplevel
                (apply ccall &my_alloc_region
                   ($`*extern*`.caml_create_bytes : val -> val) (32) -> k
                   where k (result) =
-                    (cont k (0L)
+                    (goto k (0L)
                        where rec k (for_counter_naked : int64) =
                          let prim_1 =
                            %num_conv.[`int64`].[`imm`] (for_counter_naked)
@@ -226,8 +226,8 @@ apply ccall &toplevel
                                           | 0 -> ret (result)
                                           | 1 -> k (for_next_naked)))
                             where k1 =
-                              cont exn pop(regular exn) ($block_4))))
+                              goto exn pop(regular exn) ($block_4))))
          in
          let $to_hex_15 = closure to_hex_7_1 @to_hex &toplevel in
          let $. = Block 0 ($Pmakeblock_13, $char_hex_14, $to_hex_15) in
-         cont ret ($.))
+         goto ret ($.))

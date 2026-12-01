@@ -9,7 +9,7 @@ let code inline(never) loopify(never) size(4)
         : imm tagged =
   let x = %project_value_slot.[g].[unboxed_field_x] (my_closure) in
   let int_add = %int_barith.add (x, y) in
-  cont ret (int_add)
+  goto ret (int_add)
 in
 let code loopify(never) size(16) newer_version_of(f1_0)
       f1_0_1 (x : imm tagged)
@@ -28,7 +28,7 @@ let code inline(never) loopify(never) size(4)
   in
   let x = g_into_g_field_x in
   let int_add = %int_barith.add (x, y) in
-  cont ret (int_add)
+  goto ret (int_add)
 in
 let code g_3_1 deleted in
 let code loopify(never) size(16) newer_version_of(f2_2)
@@ -43,4 +43,4 @@ let code loopify(never) size(16) newer_version_of(f2_2)
 in
 let $f2_2 = closure f2_2_1 @f2 &toplevel in
 let $. = Block 0 ($f1_1, $f2_2) in
-cont ret ($.)
+goto ret ($.)

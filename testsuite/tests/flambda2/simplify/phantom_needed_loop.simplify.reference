@@ -11,7 +11,7 @@ let code loopify(never) size(34) newer_version_of(test_0)
      where k1 =
        let prim_1 = %untag_imm (n) in
        let for_stop_naked = %num_conv.[`imm`].[`int64`] (prim_1) in
-       (cont k1 (1L, 1)
+       (goto k1 (1L, 1)
           where rec k1
                       (needed_by_phantom_let for_counter_naked : int64,
                        needed_by_phantom_let acc_unboxed0 : imm tagged) =
@@ -37,9 +37,9 @@ let code loopify(never) size(34) newer_version_of(test_0)
               | 1 -> k1 (for_next_naked, int_add)))
     where k (acc_unboxed0 : imm tagged) =
       let `unit` = %end_region (`region`) in
-      cont ret (acc_unboxed0)
+      goto ret (acc_unboxed0)
 in
 let $test_1 = closure test_0_1 @test &toplevel in
 let phantom test = $test_1 in
 let $. = Block 0 ($test_1) in
-cont ret ($.)
+goto ret ($.)

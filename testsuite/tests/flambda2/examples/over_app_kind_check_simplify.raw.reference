@@ -4,12 +4,12 @@ let $first_const_0 = Block 0 () in
          my_closure &my_alloc_region my_depth
          : val =
    let next_depth = rec_info (succ my_depth) in
-   cont ret (x)
+   goto ret (x)
  in
  let code inline(never) size(1)
        f_2 (param) my_closure &my_alloc_region my_depth : int64 =
    let next_depth = rec_info (succ my_depth) in
-   cont ret (0L)
+   goto ret (0L)
  in
  let code size(27)
        test_0 (u : imm tagged, a, b)
@@ -24,8 +24,8 @@ let $first_const_0 = Block 0 () in
  in
  let test = closure test_0 @test &toplevel in
  let Pmakeblock = %block.[`0`].`toplevel` (test) in
- cont k (Pmakeblock))
+ goto k (Pmakeblock))
   where k define_root_symbol (module_block) =
     let field_0 = %block_load.tag[`0`].`size`[`1`].[`0`] (module_block) in
     let $. = Block 0 (field_0) in
-    cont ret ($.)
+    goto ret ($.)

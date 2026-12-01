@@ -17,7 +17,7 @@
    let int_add_1 = %int_barith.add (int_add, Pstringlength_2) in
    let int_add_2 = %int_barith.add (int_add_1, Pstringlength_1) in
    let int_add_3 = %int_barith.add (int_add_2, Pstringlength) in
-   cont ret (int_add_3)
+   goto ret (int_add_3)
  in
  let code size(31)
        foo_1 (af : float ^ 2, y : float boxed)
@@ -36,7 +36,7 @@
    let prim_6 = %unbox_num.`float` (x) in
    let prim_7 = %bfloat_arith.add (prim_6, prim_5) in
    let float_add = %box_num.`float`.my_alloc_region (prim_7) in
-   cont ret (float_add)
+   goto ret (float_add)
  in
  let $empty_block_0 = Block 0 () in
  let f = closure f_0 @f &toplevel in
@@ -45,11 +45,11 @@
    %block.[`0`].`toplevel`
      ($empty_block_0, $immstring_1, $immstring_2, f, foo)
  in
- cont k (Pmakeblock))
+ goto k (Pmakeblock))
   where k define_root_symbol (module_block) =
     let field_3 = %block_load.tag[`0`].`size`[`5`].[`3`] (module_block) in
     let field_4 = %block_load.tag[`0`].`size`[`5`].[`4`] (module_block) in
     let $. =
       Block 0 ($empty_block_0, $immstring_1, $immstring_2, field_3, field_4)
     in
-    cont ret ($.)
+    goto ret ($.)

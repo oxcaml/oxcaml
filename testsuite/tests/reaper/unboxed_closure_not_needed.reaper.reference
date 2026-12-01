@@ -2,12 +2,12 @@
        fn_3 (z : imm tagged)
          my_closure &my_alloc_region my_depth
          : imm tagged =
-   cont ret (0)
+   goto ret (0)
  in
  let $s0 = closure fn_3 @fn &toplevel in
  let code inline(never) size(1)
        g_1 my_closure &my_alloc_region my_depth : val =
-   cont ret ($s0)
+   goto ret ($s0)
  in
  let code size(10)
        fn_2 (param : imm tagged)
@@ -26,17 +26,17 @@
    let fn = closure fn_2 @fn_1 &my_alloc_region in
    apply &my_alloc_region bind (fn) -> k1
      where k1 (function_return : imm tagged) =
-       cont ret
+       goto ret
  in
  let bind = %opaque (0) in
  let f_into_f_field_bind = bind in
  apply direct(g_1 &toplevel)  -> k2
    where k2 (function_return_0_g_1 : val) =
-     cont k1
+     goto k1
    where k1 =
      (apply direct(f_0 &toplevel)  (f_into_f_field_bind) -> k1
         where k1 =
-          cont k))
+          goto k))
   where k define_root_symbol =
     let $. = Block 0 () in
-    cont ret ($.)
+    goto ret ($.)

@@ -14,8 +14,8 @@ and code loopify(never) size(14) newer_version_of(escape_0)
   let Psetfield = %block_set.[`0`] (r_1, b) in
   let prim_2 = %num_conv.[`int64`].[`imm`] (prim_1) in
   let int_of_int64 = %tag_imm (prim_2) in
-  cont ret (int_of_int64)
+  goto ret (int_of_int64)
   with { r = r }
 in
 let $. = Block 0 (r, $escape_1) in
-cont ret ($.)
+goto ret ($.)

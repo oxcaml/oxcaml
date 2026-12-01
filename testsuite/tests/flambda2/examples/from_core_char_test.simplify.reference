@@ -34,9 +34,9 @@ let code inline(always) loopify(never) size(40) newer_version_of(char_of_string_
          where k1 =
            let prim_2 = %string_load.[`8`] (s, 0n) in
            let Pstringrefs = %tag_imm (prim_2) in
-           cont ret (Pstringrefs)
+           goto ret (Pstringrefs)
          where k =
-           cont exn pop(regular exn) ($block_1))
+           goto exn pop(regular exn) ($block_1))
 in
 let $char_of_string_9 = closure char_of_string_0_1 @char_of_string &toplevel
 in
@@ -46,7 +46,7 @@ let code inline(always) loopify(never) size(5) newer_version_of(result_is_error_
         : imm tagged =
   let prim = %get_tag (r) in
   let tagged_scrutinee = %tag_imm (prim) in
-  cont ret (tagged_scrutinee)
+  goto ret (tagged_scrutinee)
 in
 let $result_is_error_10 =
   closure result_is_error_1_1 @result_is_error &toplevel
@@ -57,17 +57,17 @@ let code inline(always) loopify(never) size(29) newer_version_of(result_try_with
         : [ 0 of val |1 of val ] =
   let try_region = %begin_try_region () in
   let try_ghost_region = %begin_try_ghost_region () in
-  cont k1 push(k)
+  goto k1 push(k)
     where k1 =
       (apply &my_alloc_region f (0) -> k1 * k
          where k1 (apply_result : val) =
            let Pmakeblock = %block.[`0`].my_alloc_region (apply_result) in
-           cont ret pop(k) (Pmakeblock))
+           goto ret pop(k) (Pmakeblock))
     where k exn (`exn` : val) =
       let `unit` = %end_try_region (try_region) in
       let unit_1 = %end_try_ghost_region (try_ghost_region) in
       let Pmakeblock = %block.[`1`].my_alloc_region (`exn`) in
-      cont ret (Pmakeblock)
+      goto ret (Pmakeblock)
 in
 let $result_try_with_11 =
   closure result_try_with_2_1 @result_try_with &toplevel
@@ -87,7 +87,7 @@ let code inline(always) loopify(never) size(20) newer_version_of(test_3)
       let try_ghost_region = %begin_try_ghost_region () in
       let `unit` = %end_try_region (try_region) in
       let unit_1 = %end_try_ghost_region (try_ghost_region) in
-      cont ret (1)
+      goto ret (1)
 in
 let $test_12 = closure test_3_1 @test &toplevel in
 let code loopify(never) size(30) newer_version_of(top_5)
@@ -105,7 +105,7 @@ let code loopify(never) size(30) newer_version_of(top_5)
        let try_ghost_region = %begin_try_ghost_region () in
        let `unit` = %end_try_region (try_region) in
        let unit_1 = %end_try_ghost_region (try_ghost_region) in
-       cont k (1i))
+       goto k (1i))
     where k (naked_immediate : imm) =
       switch naked_immediate
         | 0 -> exn pop(regular exn) ($Pmakeblock_8)
@@ -119,4 +119,4 @@ let $. =
            $test_12,
            $top_15)
 in
-cont ret ($.)
+goto ret ($.)

@@ -2,7 +2,7 @@ let code id_0 deleted in
 let code foo_1 deleted in
 let code inline(never) loopify(never) size(1) newer_version_of(id_0)
       id_0_1 (lam) my_closure &my_alloc_region my_depth =
-  cont ret (lam)
+  goto ret (lam)
 in
 let $id_1 = closure id_0_1 @`id` &toplevel in
 let code loopify(never) size(42) newer_version_of(foo_1)
@@ -15,7 +15,7 @@ let code loopify(never) size(42) newer_version_of(foo_1)
      | 1 -> k2
      where k2 =
        let Pmakeblock = %block.[`0`].my_alloc_region (v) in
-       cont k (Pmakeblock)
+       goto k (Pmakeblock)
      where k1 =
        let Pmakeblock = %block.[`0`].my_alloc_region (v) in
        apply direct(id_0_1 &my_alloc_region)
@@ -23,8 +23,8 @@ let code loopify(never) size(42) newer_version_of(foo_1)
     where k (x : [ 0 of val ]) =
       let Pmakeblock = %block.[`0`].my_alloc_region (v) in
       let Pmakeblock_1 = %block.[`0`].my_alloc_region (Pmakeblock, x) in
-      cont ret (Pmakeblock_1)
+      goto ret (Pmakeblock_1)
 in
 let $foo_2 = closure foo_1_1 @foo &toplevel in
 let $. = Block 0 ($id_1, $foo_2) in
-cont ret ($.)
+goto ret ($.)

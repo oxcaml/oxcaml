@@ -30,12 +30,12 @@ and code rec loopify(never) size(42) newer_version_of(fact_1)
                   -> k1)
                where k1 (apply_result : imm tagged) =
                  let int_mul = %int_barith.mul (int_sub, apply_result) in
-                 cont k (int_mul)))
+                 goto k (int_mul)))
          where k (apply_result : imm tagged) =
            let int_mul = %int_barith.mul (n, apply_result) in
-           cont ret (int_mul))
+           goto ret (int_mul))
 in
 apply direct(fact_1_1 &toplevel) ($fact_2 : _ -> imm tagged) (1000000) -> k
   where k (i : imm tagged) =
     let $. = Block 0 ($apply_1, $fact_2, i) in
-    cont ret ($.)
+    goto ret ($.)

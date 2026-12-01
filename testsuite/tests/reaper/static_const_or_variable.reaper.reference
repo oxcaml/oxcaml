@@ -26,17 +26,17 @@
       | 0 -> k4
       | 1 -> k2)
      where k4 =
-       cont k3)
+       goto k3)
     where k3 =
-      cont exn pop(regular exn) ($s7)
+      goto exn pop(regular exn) ($s7)
     where k2 =
       let `unit` = %end_region (`region`) in
       let unit_1 = %end_ghost_region (ghost_region) in
-      cont k1)
+      goto k1)
    where k1 =
      let $s8 = Block 0 (v, poison.val.reaper_field_of_static_const) in
-     cont k)
+     goto k)
   where k define_root_symbol =
     let field_0 = %block_load.tag[`0`].`size`[`2`].[`0`] ($s8) in
     let $. = Block 0 (field_0, $s3) in
-    cont ret ($.)
+    goto ret ($.)

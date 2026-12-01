@@ -10,16 +10,16 @@ let code loopify(never) size(27) newer_version_of(f_0)
     where k2 =
       let prim = %unbox_num.`float` (x) in
       let prim_1 = %bfloat_arith.add (prim, 0x1p+0) in
-      cont k (prim_1)
+      goto k (prim_1)
     where k1 =
       let prim = %unbox_num.`float` (x) in
       let prim_1 = %bfloat_arith.add (prim, 0x1.5p+5) in
-      cont k (prim_1)
+      goto k (prim_1)
     where k (unboxed_float : float) =
       let prim = %bfloat_arith.add (unboxed_float, 0x0p+0) in
       let float_add = %box_num.`float`.my_alloc_region (prim) in
-      cont ret (float_add)
+      goto ret (float_add)
 in
 let $f_3 = closure f_0_1 @f &toplevel in
 let $. = Block 0 ($f_3) in
-cont ret ($.)
+goto ret ($.)

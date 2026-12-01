@@ -38,10 +38,10 @@ let code loopify(never) size(82) newer_version_of(maxson_0)
                        | 0 -> ret (0)
                        | 1 -> ret (int_add_2))
               where k1 =
-                cont exn pop(regular exn) ($block_1))
+                goto exn pop(regular exn) ($block_1))
          where k =
-           cont exn pop(regular exn) ($block_1))
+           goto exn pop(regular exn) ($block_1))
 in
 let $maxson_2 = closure maxson_0_1 @maxson &toplevel in
 let $. = Block 0 ($maxson_2) in
-cont ret ($.)
+goto ret ($.)

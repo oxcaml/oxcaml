@@ -12,7 +12,7 @@
   where k (g : val) =
     (apply &toplevel inlined(never) g (2) -> k1
        where k1 (param : [ 0 of imm tagged * imm tagged ]) =
-         cont k
+         goto k
        where k =
          let $. = Block 0 () in
-         cont ret ($.))
+         goto ret ($.))

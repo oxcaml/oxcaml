@@ -17,7 +17,7 @@ and code rec loopify(never) size(23) newer_version_of(fact_0)
             -> k)
          where k (apply_result : imm tagged) =
            let int_mul = %int_barith.mul (n, apply_result) in
-           cont ret (int_mul))
+           goto ret (int_mul))
 in
 apply direct(fact_0_1 &toplevel) inlining_state(depth(40))
   ($fact_1 ~ depth unroll 1 3 -> unroll 0 4 : _ -> imm tagged) (2) -> k
@@ -27,4 +27,4 @@ apply direct(fact_0_1 &toplevel) inlining_state(depth(40))
     let int_mul_2 = %int_barith.mul (5, int_mul_1) in
     let int_mul_3 = %int_barith.mul (6, int_mul_2) in
     let $. = Block 0 ($fact_1, int_mul_3, 720) in
-    cont ret ($.)
+    goto ret ($.)

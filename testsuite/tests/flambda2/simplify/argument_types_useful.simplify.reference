@@ -7,7 +7,7 @@ let code loopify(never) size(4) newer_version_of(unbox_int_and_add_one_0)
         : imm tagged =
   let Pfield = %block_load.[`0`] (param) in
   let int_add = %int_barith.add (Pfield, 1) in
-  cont ret (int_add)
+  goto ret (int_add)
 in
 let $unbox_int_and_add_one_1 =
   closure unbox_int_and_add_one_0_1 @unbox_int_and_add_one &toplevel
@@ -28,7 +28,7 @@ let code loopify(never) size(3) newer_version_of(box_int_then_call_unbox_int_and
         my_closure &my_alloc_region my_depth
         : imm tagged =
   let int_add = %int_barith.add (x, 1) in
-  cont ret (int_add)
+  goto ret (int_add)
 in
 let $box_int_then_call_unbox_int_and_add_one_wrapper_3 =
   closure box_int_then_call_unbox_int_and_add_one_wrapper_2_1
@@ -39,4 +39,4 @@ let $. =
            $unbox_int_and_add_one_wrapper_2,
            $box_int_then_call_unbox_int_and_add_one_wrapper_3)
 in
-cont ret ($.)
+goto ret ($.)

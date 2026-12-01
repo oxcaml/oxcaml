@@ -23,7 +23,7 @@ let code inline(never) loopify(never) size(3) newer_version_of(consume_1)
     %block.[`0`].my_alloc_region (pair_field_0, pair_field_1)
   in
   let int_add = %int_barith.add (pair_field_0, pair_field_1) in
-  cont ret (int_add)
+  goto ret (int_add)
 in
 let $consume_1 =
   closure consume_1_1 @consume &toplevel
@@ -32,4 +32,4 @@ and $consume_unboxed_2 =
 in
 let phantom consume = $consume_1 in
 let $. = Block 0 ($consume_1) in
-cont ret ($.)
+goto ret ($.)

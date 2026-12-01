@@ -3,7 +3,7 @@ let code `fn[symbol_projections2.ml:21,8--17]_2` deleted in
 let code g_1 deleted in
 let code inline(never) loopify(never) size(1) newer_version_of(ignore_0)
       ignore_0_1 (param) my_closure &my_alloc_region my_depth : imm tagged =
-  cont ret (0)
+  goto ret (0)
 in
 let $ignore_1 = closure ignore_0_1 @ignore &toplevel in
 let v = %opaque (33) in
@@ -14,7 +14,7 @@ and code loopify(never) size(5) newer_version_of(g_1)
   apply direct(ignore_0_1 &my_alloc_region)
     ($ignore_1 : _ -> imm tagged) (0) -> k
     where k (param_1 : imm tagged) =
-      cont ret ($`fn[symbol_projections2.ml:21,8--17]_3`)
+      goto ret ($`fn[symbol_projections2.ml:21,8--17]_3`)
 and set_of_closures
       $`fn[symbol_projections2.ml:21,8--17]_3` =
       closure `fn[symbol_projections2.ml:21,8--17]_2_1`
@@ -30,7 +30,7 @@ and code loopify(never) size(4) newer_version_of(`fn[symbol_projections2.ml:21,8
       ($`fn[symbol_projections2.ml:21,8--17]_3`)
   in
   let int_add = %int_barith.add (x, v_2) in
-  cont ret (int_add)
+  goto ret (int_add)
 in
 let $. = Block 0 ($ignore_1, v, $g_2) in
-cont ret ($.)
+goto ret ($.)

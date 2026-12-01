@@ -56,4 +56,4 @@ let code loopify(never) size(60) newer_version_of(of_string_0)
 in
 let $of_string_7 = closure of_string_0_1 @of_string &toplevel in
 let $. = Block 0 ($of_string_7) in
-cont ret ($.)
+goto ret ($.)

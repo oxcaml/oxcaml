@@ -14,9 +14,9 @@ apply ccall noalloc &toplevel
             : imm tagged =
       let try_region = %begin_try_region () in
       let try_ghost_region = %begin_try_ghost_region () in
-      cont k1 push(k)
+      goto k1 push(k)
         where k1 =
-          (cont k1 (x)
+          (goto k1 (x)
              where rec k1 (r_unboxed0 : imm tagged) =
                let prim = %int_comp.lt (r_unboxed0, 42) in
                (switch prim
@@ -26,7 +26,7 @@ apply ccall noalloc &toplevel
                     (apply &my_alloc_region g (r_unboxed0) -> k4 * k
                        where k4 (param : [ 0 |1 ]) =
                          let unboxed_field = %untag_imm (param) in
-                         cont k3 (unboxed_field)
+                         goto k3 (unboxed_field)
                        where k3 (unboxed_field : imm) =
                          let naked_immediate = unboxed_field in
                          switch naked_immediate
@@ -34,7 +34,7 @@ apply ccall noalloc &toplevel
                            | 1 -> k pop(regular k) ($Exit_2)
                        where k2 =
                          let int_add = %int_barith.add (r_unboxed0, 1) in
-                         cont k1 (int_add))))
+                         goto k1 (int_add))))
         where k exn (`exn` : val) =
           let `unit` = %end_try_region (try_region) in
           let unit_1 = %end_try_ghost_region (try_ghost_region) in
@@ -50,7 +50,7 @@ apply ccall noalloc &toplevel
             : imm tagged =
       let try_region = %begin_try_region () in
       let try_ghost_region = %begin_try_ghost_region () in
-      cont k1 (x)
+      goto k1 (x)
         where rec k1 (r_unboxed0 : imm tagged) =
           let prim = %int_comp.lt (r_unboxed0, 42) in
           (switch prim
@@ -59,22 +59,22 @@ apply ccall noalloc &toplevel
              where k2 =
                ((let try_region_1 = %begin_try_region () in
                  let try_ghost_region_1 = %begin_try_ghost_region () in
-                 cont k5 push(k4)
+                 goto k5 push(k4)
                    where k5 =
                      let r_unboxed0_1 = r_unboxed0 in
                      (apply &my_alloc_region g (r_unboxed0) -> k6 * k4
                         where k6 (param : [ 0 |1 ]) =
                           let unboxed_field = %untag_imm (param) in
-                          cont k5 (unboxed_field)
+                          goto k5 (unboxed_field)
                         where k5 (unboxed_field : imm) =
                           let naked_immediate = unboxed_field in
-                          cont k3 pop(k4) (naked_immediate))
+                          goto k3 pop(k4) (naked_immediate))
                    where k4 exn (`exn` : val) =
                      let r_unboxed0_1 = r_unboxed0 in
                      let `unit` = %end_try_region (try_region_1) in
                      let unit_1 = %end_try_ghost_region (try_ghost_region_1)
                      in
-                     cont k3 (0i)
+                     goto k3 (0i)
                    where k3 (naked_immediate : imm) =
                      let r_unboxed0_1 = r_unboxed0 in
                      switch naked_immediate
@@ -83,11 +83,11 @@ apply ccall noalloc &toplevel
                   where k2 =
                     let r_unboxed0_1 = r_unboxed0 in
                     let int_add = %int_barith.add (r_unboxed0_1, 1) in
-                    cont k1 (int_add)))
+                    goto k1 (int_add)))
         where k =
           let `unit` = %end_try_region (try_region) in
           let unit_1 = %end_try_ghost_region (try_ghost_region) in
-          cont ret (42)
+          goto ret (42)
     in
     let $f2_4 = closure f2_1_1 @f2 &toplevel in
     let code loopify(never) size(48) newer_version_of(f3_2)
@@ -96,7 +96,7 @@ apply ccall noalloc &toplevel
             : imm tagged =
       let try_region = %begin_try_region () in
       let try_ghost_region = %begin_try_ghost_region () in
-      cont k1 (x)
+      goto k1 (x)
         where rec k1 (r_unboxed0 : imm tagged) =
           let prim = %int_comp.lt (r_unboxed0, 42) in
           (switch prim
@@ -105,22 +105,22 @@ apply ccall noalloc &toplevel
              where k2 =
                ((let try_region_1 = %begin_try_region () in
                  let try_ghost_region_1 = %begin_try_ghost_region () in
-                 cont k5 push(k4)
+                 goto k5 push(k4)
                    where k5 =
                      let r_unboxed0_1 = r_unboxed0 in
                      (apply &my_alloc_region g (r_unboxed0) -> k6 * k4
                         where k6 (param : [ 0 |1 ]) =
                           let unboxed_field = %untag_imm (param) in
-                          cont k5 (unboxed_field)
+                          goto k5 (unboxed_field)
                         where k5 (unboxed_field : imm) =
                           let naked_immediate = unboxed_field in
-                          cont k3 pop(k4) (naked_immediate))
+                          goto k3 pop(k4) (naked_immediate))
                    where k4 exn (`exn` : val) =
                      let r_unboxed0_1 = r_unboxed0 in
                      let `unit` = %end_try_region (try_region_1) in
                      let unit_1 = %end_try_ghost_region (try_ghost_region_1)
                      in
-                     cont k3 (0i)
+                     goto k3 (0i)
                    where k3 (naked_immediate : imm) =
                      let r_unboxed0_1 = r_unboxed0 in
                      switch naked_immediate
@@ -129,11 +129,11 @@ apply ccall noalloc &toplevel
                   where k2 =
                     let r_unboxed0_1 = r_unboxed0 in
                     let int_add = %int_barith.add (r_unboxed0_1, 1) in
-                    cont k1 (int_add)))
+                    goto k1 (int_add)))
         where k =
           let `unit` = %end_try_region (try_region) in
           let unit_1 = %end_try_ghost_region (try_ghost_region) in
-          cont ret (42)
+          goto ret (42)
     in
     let $f3_5 = closure f3_2_1 @f3 &toplevel in
     (apply ccall noalloc &toplevel
@@ -147,7 +147,7 @@ apply ccall noalloc &toplevel
                  : imm tagged =
            let try_region = %begin_try_region () in
            let try_ghost_region = %begin_try_ghost_region () in
-           cont k1 (x)
+           goto k1 (x)
              where rec k1 (r_unboxed0 : imm tagged) =
                let prim = %int_comp.lt (r_unboxed0, 42) in
                (switch prim
@@ -156,23 +156,23 @@ apply ccall noalloc &toplevel
                   where k2 =
                     ((let try_region_1 = %begin_try_region () in
                       let try_ghost_region_1 = %begin_try_ghost_region () in
-                      cont k5 push(k4)
+                      goto k5 push(k4)
                         where k5 =
                           let r_unboxed0_1 = r_unboxed0 in
                           (apply &my_alloc_region g (r_unboxed0) -> k6 * k4
                              where k6 (param : [ 0 |1 ]) =
                                let unboxed_field = %untag_imm (param) in
-                               cont k5 (unboxed_field)
+                               goto k5 (unboxed_field)
                              where k5 (unboxed_field : imm) =
                                let naked_immediate = unboxed_field in
-                               cont k3 pop(k4) (naked_immediate))
+                               goto k3 pop(k4) (naked_immediate))
                         where k4 exn (`exn` : val) =
                           let r_unboxed0_1 = r_unboxed0 in
                           let `unit` = %end_try_region (try_region_1) in
                           let unit_1 =
                             %end_try_ghost_region (try_ghost_region_1)
                           in
-                          cont k3 (0i)
+                          goto k3 (0i)
                         where k3 (naked_immediate : imm) =
                           let r_unboxed0_1 = r_unboxed0 in
                           (switch naked_immediate
@@ -185,19 +185,19 @@ apply ccall noalloc &toplevel
                                let int_add_1 =
                                  %int_barith.add (r_unboxed0_1, 2)
                                in
-                               cont k (int_add, int_add_1)))
+                               goto k (int_add, int_add_1)))
                        where k2 =
                          let r_unboxed0_1 = r_unboxed0 in
                          let int_add = %int_barith.add (r_unboxed0_1, 1) in
-                         cont k1 (int_add)))
+                         goto k1 (int_add)))
              where k (int_add, int_add_1) =
                let cse_param = int_add in
                let cse_param_1 = int_add_1 in
                let `unit` = %end_try_region (try_region) in
                let unit_1 = %end_try_ghost_region (try_ghost_region) in
                let int_add_2 = %int_barith.add (cse_param_1, cse_param) in
-               cont ret (int_add_2)
+               goto ret (int_add_2)
          in
          let $f4_7 = closure f4_3_1 @f4 &toplevel in
          let $. = Block 0 ($Exit_2, $f1_3, $f2_4, $f3_5, $Exit2_6, $f4_7) in
-         cont ret ($.))
+         goto ret ($.))

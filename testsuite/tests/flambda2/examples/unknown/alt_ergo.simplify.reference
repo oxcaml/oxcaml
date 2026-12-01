@@ -46,7 +46,7 @@ let code loopify(never) size(86) newer_version_of(inv_borne_sup_1)
         apply &my_alloc_region Pobj_magic (Pmixedfield) -> k1
           where k1 (param : [ 0 |1 ]) =
             let unboxed_field = %untag_imm (param) in
-            cont k (unboxed_field))
+            goto k (unboxed_field))
          where k (unboxed_field : imm) =
            let naked_immediate = unboxed_field in
            (switch naked_immediate
@@ -68,7 +68,7 @@ let code loopify(never) size(86) newer_version_of(inv_borne_sup_1)
                      let Pmakeblock_1 =
                        %block.[`1`].my_alloc_region (Pmakeblock)
                      in
-                     cont ret (Pmakeblock_1)
+                     goto ret (Pmakeblock_1)
                    where k =
                      let Pfield = %block_load.[`0`] (b) in
                      let Pmixedfield = %block_load.[`1`] (Pfield) in
@@ -80,7 +80,7 @@ let code loopify(never) size(86) newer_version_of(inv_borne_sup_1)
                      let Pmakeblock_1 =
                        %block.[`0`].my_alloc_region (Pmakeblock)
                      in
-                     cont ret (Pmakeblock_1))))
+                     goto ret (Pmakeblock_1))))
 in
 let $inv_borne_sup_10 = closure inv_borne_sup_1_1 @inv_borne_sup &toplevel in
 let code loopify(never) size(14) newer_version_of(inv_bornes_2)
@@ -104,7 +104,7 @@ let code loopify(never) size(14) newer_version_of(inv_bornes_2)
                [ 0 |1 | 0 of [ 0 of imm tagged * imm tagged ]
                |1 of [ 0 of imm tagged * imm tagged ] ]) =
       let Pmakeblock = %block.[`0`].my_alloc_region (apply_result, u) in
-      cont ret (Pmakeblock)
+      goto ret (Pmakeblock)
 in
 let $inv_bornes_11 = closure inv_bornes_2_1 @inv_bornes &toplevel in
 let code loopify(never) size(45) newer_version_of(inv_3) tupled 
@@ -143,7 +143,7 @@ let code loopify(never) size(45) newer_version_of(inv_3) tupled
                 let Pmakeblock =
                   %block.[`0`].my_alloc_region (apply_result, 0)
                 in
-                cont ret (Pmakeblock)))
+                goto ret (Pmakeblock)))
 in
 let $inv_12 = closure inv_3_1 @inv &toplevel in
 let code loopify(never) size(11) newer_version_of(div_4)
@@ -160,10 +160,10 @@ let code loopify(never) size(11) newer_version_of(div_4)
      where k1
              (param :
                 [ 0 | 0 of [ 0 of val * val ] * [ 0 | 0 of val * val ] ]) =
-       cont k)
+       goto k)
     where k =
-      cont exn pop(regular exn) ($Pmakeblock_8)
+      goto exn pop(regular exn) ($Pmakeblock_8)
 in
 let $div_13 = closure div_4_1 @div &toplevel in
 let $. = Block 0 ($div_13) in
-cont ret ($.)
+goto ret ($.)

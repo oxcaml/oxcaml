@@ -8,7 +8,7 @@ let try_ghost_region = %begin_try_ghost_region () in
   where k1 =
     let `unit` = %end_try_region (try_region) in
     let unit_1 = %end_try_ghost_region (try_ghost_region) in
-    cont k
+    goto k
   where k =
     ((let try_region_1 = %begin_try_region () in
       let try_ghost_region_1 = %begin_try_ghost_region () in
@@ -20,7 +20,7 @@ let try_ghost_region = %begin_try_ghost_region () in
         where k1 =
           let `unit` = %end_try_region (try_region_1) in
           let unit_1 = %end_try_ghost_region (try_ghost_region_1) in
-          cont k)
+          goto k)
        where k =
          let $. = Block 0 () in
-         cont ret ($.))
+         goto ret ($.))

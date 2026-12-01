@@ -5,7 +5,7 @@ let code loopify(never) size(1) newer_version_of(g_1)
       g_1_1 (param : imm tagged)
         my_closure &my_alloc_region my_depth
         : imm tagged =
-  cont ret (0)
+  goto ret (0)
 in
 let code rec loopify(never) size(7) newer_version_of(h_2)
       h_2_1 (param : imm tagged) my_closure &my_alloc_region my_depth =
@@ -14,7 +14,7 @@ let code rec loopify(never) size(7) newer_version_of(h_2)
   apply direct(g_1_1 &my_alloc_region)
     (g ~ depth my_depth -> succ my_depth : _ -> imm tagged) (0) -> k
     where k (param_1 : imm tagged) =
-      cont ret (x)
+      goto ret (x)
 in
 let code inline(always) loopify(never) size(20) newer_version_of(make_0)
       make_0_1 (x) my_closure &my_alloc_region my_depth : val =
@@ -22,14 +22,14 @@ let code inline(always) loopify(never) size(20) newer_version_of(make_0)
   and h = closure h_2_1 @h &my_alloc_region
   with { x = x }
   in
-  cont ret (h)
+  goto ret (h)
 in
 let $make_1 = closure make_0_1 @make &toplevel in
 let code loopify(never) size(1) newer_version_of(g_1_1)
       g_1_2 (param : imm tagged)
         my_closure &my_alloc_region my_depth
         : imm tagged =
-  cont ret (0)
+  goto ret (0)
 in
 let $g_2 =
   closure g_1_2 @g &toplevel
@@ -40,8 +40,8 @@ and code rec loopify(never) size(5) newer_version_of(h_2_1)
   apply direct(g_1_2 &my_alloc_region) inlining_state(depth(1))
     ($g_2 ~ depth my_depth -> succ my_depth : _ -> imm tagged) (0) -> k
     where k (param_1 : imm tagged) =
-      cont ret (0)
+      goto ret (0)
   with { x = 0 }
 in
 let $. = Block 0 ($make_1, $h_3) in
-cont ret ($.)
+goto ret ($.)

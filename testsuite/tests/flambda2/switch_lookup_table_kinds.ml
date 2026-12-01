@@ -39,13 +39,13 @@ let code loopify(never) size(2) newer_version_of(match_tagged_immediate_0)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   let arg = %array_load.`imm` ($switch_block_3, t) in
-  cont ret (arg)
+  goto ret (arg)
 in
 let $match_tagged_immediate_2 =
   closure match_tagged_immediate_0_1 @match_tagged_immediate &toplevel
 in
 let $. = Block 0 ($match_tagged_immediate_2) in
-cont ret ($.)
+goto ret ($.)
 |}]
 
 external untag_int : int -> int# = "%untag_int"
@@ -70,13 +70,13 @@ let code loopify(never) size(2) newer_version_of(match_naked_immediate_1)
         my_closure &my_alloc_region my_depth
         : imm =
   let arg = %array_load.`int` ($switch_block_8, t) in
-  cont ret (arg)
+  goto ret (arg)
 in
 let $match_naked_immediate_7 =
   closure match_naked_immediate_1_1 @match_naked_immediate &toplevel
 in
 let $. = Block 0 ($match_naked_immediate_7) in
-cont ret ($.)
+goto ret ($.)
 |}]
 
 let match_naked_float (t : t) : float# =
@@ -100,13 +100,13 @@ let code loopify(never) size(2) newer_version_of(match_naked_float_2)
         my_closure &my_alloc_region my_depth
         : float =
   let arg = %array_load.`float` ($switch_block_12, t) in
-  cont ret (arg)
+  goto ret (arg)
 in
 let $match_naked_float_11 =
   closure match_naked_float_2_1 @match_naked_float &toplevel
 in
 let $. = Block 0 ($match_naked_float_11) in
-cont ret ($.)
+goto ret ($.)
 |}]
 
 let match_naked_float32 (t : t) : float32_u =
@@ -134,13 +134,13 @@ let code loopify(never) size(3) newer_version_of(match_naked_float32_3)
         my_closure &my_alloc_region my_depth
         : float32 =
   let arg = %array_load.`float32` ($switch_block_16, t) in
-  cont ret (arg)
+  goto ret (arg)
 in
 let $match_naked_float32_15 =
   closure match_naked_float32_3_1 @match_naked_float32 &toplevel
 in
 let $. = Block 0 ($match_naked_float32_15) in
-cont ret ($.)
+goto ret ($.)
 |}]
 
 let match_naked_int32 (t : t) : int32_u =
@@ -163,13 +163,13 @@ let code loopify(never) size(3) newer_version_of(match_naked_int32_4)
         my_closure &my_alloc_region my_depth
         : int32 =
   let arg = %array_load.`int32` ($switch_block_20, t) in
-  cont ret (arg)
+  goto ret (arg)
 in
 let $match_naked_int32_19 =
   closure match_naked_int32_4_1 @match_naked_int32 &toplevel
 in
 let $. = Block 0 ($match_naked_int32_19) in
-cont ret ($.)
+goto ret ($.)
 |}]
 
 let match_naked_int64 (t : t) : int64_u =
@@ -192,13 +192,13 @@ let code loopify(never) size(2) newer_version_of(match_naked_int64_5)
         my_closure &my_alloc_region my_depth
         : int64 =
   let arg = %array_load.`int64` ($switch_block_24, t) in
-  cont ret (arg)
+  goto ret (arg)
 in
 let $match_naked_int64_23 =
   closure match_naked_int64_5_1 @match_naked_int64 &toplevel
 in
 let $. = Block 0 ($match_naked_int64_23) in
-cont ret ($.)
+goto ret ($.)
 |}]
 
 let match_naked_nativeint (t : t) : nativeint_u =
@@ -221,13 +221,13 @@ let code loopify(never) size(2) newer_version_of(match_naked_nativeint_6)
         my_closure &my_alloc_region my_depth
         : nativeint =
   let arg = %array_load.`nativeint` ($switch_block_28, t) in
-  cont ret (arg)
+  goto ret (arg)
 in
 let $match_naked_nativeint_27 =
   closure match_naked_nativeint_6_1 @match_naked_nativeint &toplevel
 in
 let $. = Block 0 ($match_naked_nativeint_27) in
-cont ret ($.)
+goto ret ($.)
 |}]
 
 let match_naked_int8 (t : t) : int8# =
@@ -251,13 +251,13 @@ let code loopify(never) size(3) newer_version_of(match_naked_int8_7)
         my_closure &my_alloc_region my_depth
         : int8 =
   let arg = %array_load.`int8` ($switch_block_32, t) in
-  cont ret (arg)
+  goto ret (arg)
 in
 let $match_naked_int8_31 =
   closure match_naked_int8_7_1 @match_naked_int8 &toplevel
 in
 let $. = Block 0 ($match_naked_int8_31) in
-cont ret ($.)
+goto ret ($.)
 |}]
 
 let match_naked_int16 (t : t) : int16# =
@@ -280,13 +280,13 @@ let code loopify(never) size(3) newer_version_of(match_naked_int16_8)
         my_closure &my_alloc_region my_depth
         : int16 =
   let arg = %array_load.`int16` ($switch_block_36, t) in
-  cont ret (arg)
+  goto ret (arg)
 in
 let $match_naked_int16_35 =
   closure match_naked_int16_8_1 @match_naked_int16 &toplevel
 in
 let $. = Block 0 ($match_naked_int16_35) in
-cont ret ($.)
+goto ret ($.)
 |}]
 
 let match_symbol (t : t) : string =
@@ -318,11 +318,11 @@ let code loopify(never) size(2) newer_version_of(match_symbol_9)
         my_closure &my_alloc_region my_depth
         : val =
   let arg = %array_load ($switch_block_43, t) in
-  cont ret (arg)
+  goto ret (arg)
 in
 let $match_symbol_42 = closure match_symbol_9_1 @match_symbol &toplevel in
 let $. = Block 0 ($match_symbol_42) in
-cont ret ($.)
+goto ret ($.)
 |}]
 
 (* Mixed symbol and tagged-immediate arms. Both are of kind [value], so the
@@ -355,14 +355,14 @@ let code loopify(never) size(2) newer_version_of(match_symbol_or_tagged_immediat
         my_closure &my_alloc_region my_depth
         : [ 0 |1 | 0 of imm tagged |1 of val ] =
   let arg = %array_load ($switch_block_50, t) in
-  cont ret (arg)
+  goto ret (arg)
 in
 let $match_symbol_or_tagged_immediate_49 =
   closure match_symbol_or_tagged_immediate_10_1
     @match_symbol_or_tagged_immediate &toplevel
 in
 let $. = Block 0 ($match_symbol_or_tagged_immediate_49) in
-cont ret ($.)
+goto ret ($.)
 |}]
 
 (* As above, but additionally including a [Null] arm. The [Null] constant is
@@ -396,12 +396,12 @@ let code loopify(never) size(2) newer_version_of(match_symbol_tagged_or_null_11)
       match_symbol_tagged_or_null_11_1 (t : imm tagged)
         my_closure &my_alloc_region my_depth =
   let arg = %array_load ($switch_block_56, t) in
-  cont ret (arg)
+  goto ret (arg)
 in
 let $match_symbol_tagged_or_null_55 =
   closure match_symbol_tagged_or_null_11_1 @match_symbol_tagged_or_null
     &toplevel
 in
 let $. = Block 0 ($match_symbol_tagged_or_null_55) in
-cont ret ($.)
+goto ret ($.)
 |}]

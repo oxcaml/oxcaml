@@ -3,4 +3,4 @@ let x =
 in
 let int_add = %int_barith.add (x, 3) in
 let $. = Block 0 (int_add) in
-cont ret ($.)
+goto ret ($.)

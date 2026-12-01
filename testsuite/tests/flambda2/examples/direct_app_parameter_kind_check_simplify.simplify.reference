@@ -21,7 +21,7 @@ let code loopify(never) size(7) newer_version_of(create_1)
         my_closure &my_alloc_region my_depth
         : val =
   let Pmakeblock = %block.mut.[`0`].my_alloc_region (0) in
-  cont ret (Pmakeblock)
+  goto ret (Pmakeblock)
 in
 let $create_2 = closure create_1_1 @create &toplevel in
 (let Pmakeblock_0 = 0 in
@@ -34,4 +34,4 @@ let $create_2 = closure create_1_1 @create &toplevel in
      invalid)
   where k =
     let $. = Block 0 (0, $send_1, $create_2) in
-    cont ret ($.)
+    goto ret ($.)

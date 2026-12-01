@@ -4,7 +4,7 @@ let code `fn[tests11.ml:23,2--70]_1` deleted in
 let code map_foo_4 deleted in
 let code loopify(never) size(1) newer_version_of(`fn[tests11.ml:23,39--51]_3`)
       `fn[tests11.ml:23,39--51]_3_1` (x) my_closure &my_alloc_region my_depth =
-  cont ret (x)
+  goto ret (x)
 in
 let $`fn[tests11.ml:23,39--51]_3` =
   closure `fn[tests11.ml:23,39--51]_3_1` @`fn[tests11.ml:23,39--51]`
@@ -14,7 +14,7 @@ let code loopify(never) size(1) newer_version_of(`fn[tests11.ml:23,52--67]_2`)
       `fn[tests11.ml:23,52--67]_2_1` (param : imm tagged)
         my_closure &my_alloc_region my_depth
         : [ 0 | 0 of val * val ] =
-  cont ret (0)
+  goto ret (0)
 in
 let $`fn[tests11.ml:23,52--67]_2` =
   closure `fn[tests11.ml:23,52--67]_2_1` @`fn[tests11.ml:23,52--67]`
@@ -57,7 +57,7 @@ and code rec loopify(never) size(69) newer_version_of(map_foo_4)
                    map_foo = $map_foo_4 ~ depth my_depth -> succ my_depth
                  }
                  in
-                 cont k (`fn[tests11.ml:23,2--70]`)
+                 goto k (`fn[tests11.ml:23,2--70]`)
                where k1 =
                  let `fn[tests11.ml:23,2--70]` =
                    closure `fn[tests11.ml:23,2--70]_1_2`
@@ -66,7 +66,7 @@ and code rec loopify(never) size(69) newer_version_of(map_foo_4)
                    map_foo = $map_foo_4 ~ depth my_depth -> succ my_depth
                  }
                  in
-                 cont k (`fn[tests11.ml:23,2--70]`))
+                 goto k (`fn[tests11.ml:23,2--70]`))
               where k (staticcatch_result : val) =
                 ((let Pfield = %block_load.[`0`] (`*match*`) in
                   apply &my_alloc_region f (Pfield) -> k)
@@ -75,7 +75,7 @@ and code rec loopify(never) size(69) newer_version_of(map_foo_4)
                        %block.[`0`].my_alloc_region
                          (apply_result, staticcatch_result)
                      in
-                     cont ret (Pmakeblock))))
+                     goto ret (Pmakeblock))))
 and code loopify(never) size(4) newer_version_of(`fn[tests11.ml:23,2--70]_1_1`)
       `fn[tests11.ml:23,2--70]_1_2` (param : imm tagged)
         my_closure &my_alloc_region my_depth =
@@ -94,4 +94,4 @@ and code loopify(never) size(4) newer_version_of(`fn[tests11.ml:23,2--70]_1_1`)
       -> ret
 in
 let $. = Block 0 ($map_foo_4) in
-cont ret ($.)
+goto ret ($.)

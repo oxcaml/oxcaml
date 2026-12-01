@@ -15,10 +15,10 @@ let code loopify(never) size(29) newer_version_of(foo_0)
       let Parrayrefs = %array_load.mut (arr, i) in
       apply &my_alloc_region f (Parrayrefs) -> k
     where k1 =
-      cont exn pop(regular exn) ($block_1)
+      goto exn pop(regular exn) ($block_1)
     where k (apply_result : val) =
       let Parraysets = %array_set (arr, i, apply_result) in
-      cont ret (0)
+      goto ret (0)
 in
 let $foo_2 = closure foo_0_1 @foo &toplevel in
 let code loopify(never) size(33) newer_version_of(f_1)
@@ -31,7 +31,7 @@ let code loopify(never) size(33) newer_version_of(f_1)
      | 1 -> k (x')
      where k1 =
        let int_add = %int_barith.add (x', 10) in
-       cont k (int_add))
+       goto k (int_add))
     where k (x : imm tagged) =
       ((let prim = %int_comp.lt (c, 0) in
         switch prim
@@ -39,11 +39,11 @@ let code loopify(never) size(33) newer_version_of(f_1)
           | 1 -> k (y')
           where k1 =
             let int_add = %int_barith.add (y', 20) in
-            cont k (int_add))
+            goto k (int_add))
          where k (y : imm tagged) =
            let int_add = %int_barith.add (x, y) in
-           cont ret (int_add))
+           goto ret (int_add))
 in
 let $f_3 = closure f_1_1 @f &toplevel in
 let $. = Block 0 ($foo_2, $f_3) in
-cont ret ($.)
+goto ret ($.)

@@ -9,14 +9,14 @@ let code loopify(never) size(21) newer_version_of(pr2162_3_as_int64_0)
      | 1 -> k1)
     where k1 =
       let int_mul = %int_barith.mul (x, 2) in
-      cont k (int_mul)
+      goto k (int_mul)
     where k (y : imm tagged) =
       let prim = %phys_eq (y, x) in
       let eq = %tag_imm (prim) in
-      cont ret (eq)
+      goto ret (eq)
 in
 let $pr2162_3_as_int64_1 =
   closure pr2162_3_as_int64_0_1 @pr2162_3_as_int64 &toplevel
 in
 let $. = Block 0 ($pr2162_3_as_int64_1) in
-cont ret ($.)
+goto ret ($.)

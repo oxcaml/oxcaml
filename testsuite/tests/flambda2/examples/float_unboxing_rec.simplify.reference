@@ -9,12 +9,12 @@ let code loopify(never) size(41) newer_version_of(f_0)
      | 1 -> k1
      where k2 =
        let unboxed_float = %unbox_num.`float` (x) in
-       cont k (unboxed_float)
+       goto k (unboxed_float)
      where k1 =
        let prim_1 = %untag_imm (n) in
        let for_stop_naked = %num_conv.[`imm`].[`int64`] (prim_1) in
        ((let unboxed_float = %unbox_num.`float` (x) in
-         cont k1 (0L, unboxed_float))
+         goto k1 (0L, unboxed_float))
           where rec k1 (for_counter_naked : int64, unboxed_float : float) =
             let prim_2 = %unbox_num.`float` (x) in
             let prim_3 = %bfloat_arith.add (unboxed_float, prim_2) in
@@ -30,8 +30,8 @@ let code loopify(never) size(41) newer_version_of(f_0)
     where k (unboxed_float : float) =
       let prim = %bfloat_arith.add (unboxed_float, 0x0p+0) in
       let float_add = %box_num.`float`.my_alloc_region (prim) in
-      cont ret (float_add)
+      goto ret (float_add)
 in
 let $f_1 = closure f_0_1 @f &toplevel in
 let $. = Block 0 ($f_1) in
-cont ret ($.)
+goto ret ($.)

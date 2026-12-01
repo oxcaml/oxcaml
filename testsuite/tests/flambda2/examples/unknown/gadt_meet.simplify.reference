@@ -14,14 +14,14 @@ let code loopify(never) size(10) newer_version_of(with_y_0)
   let Pfield = %block_load.[`0`] (b) in
   let int_add = %int_barith.add (Pfield, y) in
   let Pmakeblock = %block.[`0`].my_alloc_region (int_add) in
-  cont ret (Pmakeblock)
+  goto ret (Pmakeblock)
 in
 let $with_y_4 = closure with_y_0_1 @with_y &toplevel in
 let code inline(never) loopify(never) size(1) newer_version_of(f_1)
       f_1_1 (param : imm tagged)
         my_closure &my_alloc_region my_depth
         : [ 0 of [ 0 of imm tagged ] |1 of imm tagged ] =
-  cont ret ($const_block_1)
+  goto ret ($const_block_1)
 in
 let $f_5 = closure f_1_1 @f &toplevel in
 let code loopify(never) size(2) newer_version_of(get_2)
@@ -29,7 +29,7 @@ let code loopify(never) size(2) newer_version_of(get_2)
         my_closure &my_alloc_region my_depth
         : [ 0 of imm tagged ] =
   let Pfield = %block_load.[`0`] (t) in
-  cont ret (Pfield)
+  goto ret (Pfield)
 in
 let $get_6 = closure get_2_1 @get &toplevel in
 let code loopify(never) size(44) newer_version_of(test_3)
@@ -57,7 +57,7 @@ let code loopify(never) size(44) newer_version_of(test_3)
                      let Pmakeblock_1 =
                        %block.[`0`].my_alloc_region (Pmakeblock)
                      in
-                     cont ret (Pmakeblock_1))))
+                     goto ret (Pmakeblock_1))))
 in
 let $test_7 = closure test_3_1 @test &toplevel in
 let $Pmakeblock_9 = Block 0 ($`*predef*`.caml_exn_Failure, $immstring_3) in
@@ -74,8 +74,8 @@ let code loopify(never) size(17) newer_version_of(foo_4)
          | 1 -> exn pop(reraise exn) ($Pmakeblock_9)
          where k =
            let Pfield = %block_load.[`0`] (`*match*`) in
-           cont ret (Pfield))
+           goto ret (Pfield))
 in
 let $foo_8 = closure foo_4_1 @foo &toplevel in
 let $. = Block 0 ($with_y_4, $f_5, $get_6, $test_7, $foo_8) in
-cont ret ($.)
+goto ret ($.)

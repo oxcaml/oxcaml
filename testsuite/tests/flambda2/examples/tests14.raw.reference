@@ -3,7 +3,7 @@ let $first_const_0 = Block 0 () in
        set_0 (t : val) my_closure &my_alloc_region my_depth : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let Psetfield = %block_set.`imm`.[`0`] (t, 42) in
-   cont ret (Psetfield)
+   goto ret (Psetfield)
  in
  let code size(7)
        nth_char_1 (s : val, n : imm tagged)
@@ -13,7 +13,7 @@ let $first_const_0 = Block 0 () in
    let prim = %num_conv.[tagged_imm].[`nativeint`] (n) in
    let prim_1 = %string_load.[`8`] (s, prim) in
    let Pstringrefu = %tag_imm (prim_1) in
-   cont ret (Pstringrefu)
+   goto ret (Pstringrefu)
  in
  let code size(32)
        needs_try_region_2 (param : imm tagged)
@@ -22,12 +22,12 @@ let $first_const_0 = Block 0 () in
    let next_depth = rec_info (succ my_depth) in
    (let try_region = %begin_try_region () in
     let try_ghost_region = %begin_try_ghost_region () in
-    cont k3 push(k2)
+    goto k3 push(k2)
       where k3 =
         let Popaque = %opaque (42) in
-        (cont k3 pop(k2)
+        (goto k3 pop(k2)
            where k3 =
-             cont k1 (Popaque))
+             goto k1 (Popaque))
       where k2 exn (`exn` : val) =
         let `unit` = %end_try_region (try_region) in
         let unit_1 = %end_try_ghost_region (try_ghost_region) in
@@ -39,11 +39,11 @@ let $first_const_0 = Block 0 () in
              | 0 -> k3
              | 1 -> ret (0))
             where k3 =
-              cont k2)
+              goto k2)
            where k2 =
-             cont exn pop(reraise exn) (`exn`)))
+             goto exn pop(reraise exn) (`exn`)))
      where k1 (n : imm tagged) =
-       cont ret (1)
+       goto ret (1)
  in
  let code size(12)
        gadt_match_3 (x : [ 0 |1 | 0 of imm tagged ], n : val)
@@ -56,7 +56,7 @@ let $first_const_0 = Block 0 () in
       | 1 -> k1)
      where k1 =
        let Popaque = %opaque (n) in
-       cont ret (Popaque)
+       goto ret (Popaque)
  in
  let set = closure set_0 @set &toplevel in
  let nth_char = closure nth_char_1 @nth_char &toplevel in
@@ -67,11 +67,11 @@ let $first_const_0 = Block 0 () in
  let Pmakeblock =
    %block.[`0`].`toplevel` (set, nth_char, needs_try_region, gadt_match)
  in
- cont k (Pmakeblock))
+ goto k (Pmakeblock))
   where k define_root_symbol (module_block) =
     let field_0 = %block_load.tag[`0`].`size`[`4`].[`0`] (module_block) in
     let field_1 = %block_load.tag[`0`].`size`[`4`].[`1`] (module_block) in
     let field_2 = %block_load.tag[`0`].`size`[`4`].[`2`] (module_block) in
     let field_3 = %block_load.tag[`0`].`size`[`4`].[`3`] (module_block) in
     let $. = Block 0 (field_0, field_1, field_2, field_3) in
-    cont ret ($.)
+    goto ret ($.)

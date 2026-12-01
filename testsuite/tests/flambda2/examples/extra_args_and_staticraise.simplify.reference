@@ -10,7 +10,7 @@ let code loopify(never) size(31) newer_version_of(f_0)
     where k =
       let prim_1 = %untag_imm (x) in
       let for_stop_naked = %num_conv.[`imm`].[`int64`] (prim_1) in
-      (cont k (0L, init)
+      (goto k (0L, init)
          where rec k (for_counter_naked : int64, m_unboxed0 : imm tagged) =
            let prim_2 = %num_conv.[`int64`].[`imm`] (for_counter_naked) in
            let i = %tag_imm (prim_2) in
@@ -26,4 +26,4 @@ let code loopify(never) size(31) newer_version_of(f_0)
 in
 let $f_1 = closure f_0_1 @f &toplevel in
 let $. = Block 0 ($f_1) in
-cont ret ($.)
+goto ret ($.)

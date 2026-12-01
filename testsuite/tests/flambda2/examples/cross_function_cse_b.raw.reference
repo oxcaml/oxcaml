@@ -3,7 +3,7 @@ let $first_const_0 = Block 0 () in
        some_0 (x) my_closure &my_alloc_region my_depth : [ 0 | 0 of val ] =
    let next_depth = rec_info (succ my_depth) in
    let Pmakeblock = %block.[`0`].my_alloc_region (x) in
-   cont ret (Pmakeblock)
+   goto ret (Pmakeblock)
  in
  let code size(19)
        f_1 (x)
@@ -16,7 +16,7 @@ let $first_const_0 = Block 0 () in
      (some : _ -> [ 0 | 0 of val ]) (x) -> k1
      where k1 (b : [ 0 | 0 of val ]) =
        let Pmakeblock = %block.[`0`].my_alloc_region (a, b) in
-       cont ret (Pmakeblock)
+       goto ret (Pmakeblock)
  in
  let code size(19)
        g_2 (x)
@@ -29,7 +29,7 @@ let $first_const_0 = Block 0 () in
      where k1 (a : [ 0 | 0 of val ]) =
        let b = %block.[`0`].my_alloc_region (x) in
        let Pmakeblock = %block.[`0`].my_alloc_region (a, b) in
-       cont ret (Pmakeblock)
+       goto ret (Pmakeblock)
  in
  let code size(7)
        f_classic_3 (x)
@@ -54,7 +54,7 @@ let $first_const_0 = Block 0 () in
  let g_classic = closure g_classic_4 @g_classic &toplevel in
  let Pmakeblock = %block.[`0`].`toplevel` (some, f, g, f_classic, g_classic)
  in
- cont k (Pmakeblock))
+ goto k (Pmakeblock))
   where k define_root_symbol (module_block) =
     let field_0 = %block_load.tag[`0`].`size`[`5`].[`0`] (module_block) in
     let field_1 = %block_load.tag[`0`].`size`[`5`].[`1`] (module_block) in
@@ -62,4 +62,4 @@ let $first_const_0 = Block 0 () in
     let field_3 = %block_load.tag[`0`].`size`[`5`].[`3`] (module_block) in
     let field_4 = %block_load.tag[`0`].`size`[`5`].[`4`] (module_block) in
     let $. = Block 0 (field_0, field_1, field_2, field_3, field_4) in
-    cont ret ($.)
+    goto ret ($.)

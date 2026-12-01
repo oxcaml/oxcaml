@@ -5,14 +5,14 @@ let code loopify(never) size(10) newer_version_of(foo_0)
         : imm tagged =
   (let prim = %unbox_num.`float` (y) in
    let prim_1 = %bfloat_arith.add (prim, 0x1p+0) in
-   cont k (prim_1))
+   goto k (prim_1))
     where k (unboxed_float : float) =
       let unboxed_field_0 = x in
       let prim = %num_conv.[`float`].[`imm`] (unboxed_float) in
       let int_of_float = %tag_imm (prim) in
       let int_add = %int_barith.add (unboxed_field_0, int_of_float) in
-      cont ret (int_add)
+      goto ret (int_add)
 in
 let $foo_1 = closure foo_0_1 @foo &toplevel in
 let $. = Block 0 ($foo_1) in
-cont ret ($.)
+goto ret ($.)

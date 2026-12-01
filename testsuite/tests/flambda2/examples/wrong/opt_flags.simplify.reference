@@ -1,18 +1,18 @@
 let $immstring_0 = "foo" in
 (let try_region = %begin_try_region () in
  let try_ghost_region = %begin_try_ghost_region () in
- cont k3 push(k2)
+ goto k3 push(k2)
    where k3 =
      (apply ccall &toplevel
         ($`*extern*`.caml_sys_getenv : val -> val) ($immstring_0) -> k4 * k2
         where k4 (param) =
-          cont k3
+          goto k3
         where k3 =
-          cont k1 pop(k2))
+          goto k1 pop(k2))
    where k2 exn (`exn` : val) =
      let `unit` = %end_try_region (try_region) in
      let unit_1 = %end_try_ghost_region (try_ghost_region) in
-     cont k1)
+     goto k1)
   where k1 =
     let is_int = 0i in
     switch is_int
@@ -21,4 +21,4 @@ let $immstring_0 = "foo" in
   where k (y : imm tagged) =
     let $Pmakeblock_10 = Block 0 (42, y, 1701) in
     let $. = Block 0 ($Pmakeblock_10) in
-    cont ret ($.)
+    goto ret ($.)

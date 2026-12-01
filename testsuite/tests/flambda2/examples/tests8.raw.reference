@@ -4,14 +4,14 @@ let $first_const_0 = Block 0 () in
          my_closure &my_alloc_region my_depth
          : [ 0 | 0 of val * val ] =
    let next_depth = rec_info (succ my_depth) in
-   cont ret (0)
+   goto ret (0)
  in
  let code size(1)
        `fn[tests8.ml:20,49--61]_3` (x : val)
          my_closure &my_alloc_region my_depth
          : val =
    let next_depth = rec_info (succ my_depth) in
-   cont ret (x)
+   goto ret (x)
  in
  let code size(21)
        `fn[tests8.ml:20,12--80]_1` (param : imm tagged)
@@ -48,7 +48,7 @@ let $first_const_0 = Block 0 () in
             | 0 -> k2
             | 1 -> ret (0))
            where k2 =
-             cont k1)
+             goto k1)
           where k1 =
             let `fn[tests8.ml:20,12--80]` =
               closure `fn[tests8.ml:20,12--80]_1` @`fn[tests8.ml:20,12--80]`
@@ -62,12 +62,12 @@ let $first_const_0 = Block 0 () in
                    %block.[`0`].my_alloc_region
                      (apply_result, `fn[tests8.ml:20,12--80]`)
                  in
-                 cont ret (Pmakeblock)))
+                 goto ret (Pmakeblock)))
  in
  let map_foo = closure map_foo_0 @map_foo &toplevel in
  let Pmakeblock = %block.[`0`].`toplevel` (map_foo) in
- cont k (Pmakeblock))
+ goto k (Pmakeblock))
   where k define_root_symbol (module_block) =
     let field_0 = %block_load.tag[`0`].`size`[`1`].[`0`] (module_block) in
     let $. = Block 0 (field_0) in
-    cont ret ($.)
+    goto ret ($.)

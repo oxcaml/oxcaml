@@ -3,7 +3,7 @@ let code g_1 deleted in
 let code h_2 deleted in
 let code loopify(never) size(1) newer_version_of(f_0)
       f_0_1 (x) my_closure &my_alloc_region my_depth : imm tagged =
-  cont ret (x)
+  goto ret (x)
 in
 let $f_1 = closure f_0_1 @f &toplevel in
 let code loopify(never) size(6) newer_version_of(g_1)
@@ -13,8 +13,8 @@ in
 let $g_2 = closure g_1_1 @g &toplevel in
 let code loopify(never) size(1) newer_version_of(h_2)
       h_2_1 (x) my_closure &my_alloc_region my_depth : imm tagged =
-  cont ret (x)
+  goto ret (x)
 in
 let $h_3 = closure h_2_1 @h &toplevel in
 let $. = Block 0 ($f_1, $g_2, $h_3) in
-cont ret ($.)
+goto ret ($.)

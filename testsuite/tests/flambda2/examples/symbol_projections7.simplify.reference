@@ -12,8 +12,8 @@ and code loopify(never) size(4) newer_version_of(`fn[symbol_projections7.ml:20,4
       ($`fn[symbol_projections7.ml:20,4--18]_3`)
   in
   let int_add = %int_barith.add (x, y_1) in
-  cont ret (int_add)
+  goto ret (int_add)
   with { y = y }
 in
 let $. = Block 0 ($`fn[symbol_projections7.ml:20,4--18]_3`) in
-cont ret ($.)
+goto ret ($.)
