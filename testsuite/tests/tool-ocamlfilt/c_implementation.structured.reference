@@ -1,4 +1,4 @@
-# Hand-written corpus: 136 inputs
+# Hand-written corpus: 138 inputs
 _CamlU3FooM3BarF3baz                                                                   Foo.Bar.baz
 _CamlU6StdlibF3map                                                                     Stdlib.map
 _CamlU3FooO5MyObj                                                                      Foo.MyObj
@@ -90,6 +90,8 @@ _CamlU3FooP1_P0_                                                                
 _CamlU3FooL007_                                                                        Foo.fn_{7}
 _CamlU3FooD4611686018427387903_                                                        Foo
 _CamlU3FooD4611686018427387904_                                                        (unchanged)
+_CamlU3FooFu16ZZZZZZZZZZZZZZ_x                                                         (unchanged)
+_CamlU3FooFu17ZZZZZZZZZZZZZZZ_x                                                        (unchanged)
 _CamlU1_                                                                               _
 _CamlU2__                                                                              __
 _Camlx                                                                                 (unchanged)

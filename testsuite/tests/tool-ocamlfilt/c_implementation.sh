@@ -53,8 +53,8 @@ if [ "$MODE" = handwritten ]; then
   # the reference implementation: a symbol made only of stamps or of an
   # inline marker, several inline markers, an escaped identifier that
   # decodes to the empty string, a callee path made only of stamps, the
-  # largest and the smallest rejected number, and the flat-scheme corner
-  # cases of the style detection.
+  # largest and the smallest rejected number, base-26 positions too large
+  # for an [int], and the flat-scheme corner cases of the style detection.
   cat > "$INPUTS" <<'EOF'
 _CamlU3FooM3BarF3baz
 _CamlU6StdlibF3map
@@ -147,6 +147,8 @@ _CamlU3FooP1_P0_
 _CamlU3FooL007_
 _CamlU3FooD4611686018427387903_
 _CamlU3FooD4611686018427387904_
+_CamlU3FooFu16ZZZZZZZZZZZZZZ_x
+_CamlU3FooFu17ZZZZZZZZZZZZZZZ_x
 _CamlU1_
 _CamlU2__
 _Camlx
