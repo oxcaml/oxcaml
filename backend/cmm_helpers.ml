@@ -3828,7 +3828,8 @@ let call_caml_apply extended_ty extended_args_type mut clos args pos mode
                   ( Ccmpi Ceq,
                     [ Cop
                         ( Casr,
-                          [ get_field_gen mut clos 1 dbg;
+                          [ get_field_gen_given_memory_chunk Word_int mut
+                              clos 1 dbg;
                             Cconst_int (pos_arity_in_closinfo, dbg) ],
                           dbg );
                       Cconst_int (List.length extended_args_type, dbg) ],
@@ -4157,7 +4158,8 @@ let apply_function_body arity result (mode : Cmx_format.return_mode) =
             ( Ccmpi Ceq,
               [ Cop
                   ( Casr,
-                    [ get_field_gen Asttypes.Immutable (Cvar clos) 1 (dbg ());
+                    [ get_field_gen_given_memory_chunk Word_int
+                        Asttypes.Immutable (Cvar clos) 1 (dbg ());
                       Cconst_int (pos_arity_in_closinfo, dbg ()) ],
                     dbg () );
                 Cconst_int (List.length arity, dbg ()) ],
@@ -4204,7 +4206,7 @@ let send_function (arity, result, mode) =
     let tag_pos =
       Cop
         ( Cadda,
-          [ Cop (Cadda, [cached_pos; Cvar meths], dbg ());
+          [ Cop (Cadda, [Cvar meths; cached_pos], dbg ());
             cconst_int ((3 * size_addr) - 1) ],
           dbg () )
     in
@@ -4237,7 +4239,7 @@ let send_function (arity, result, mode) =
                       ( mk_load_mut Word_val,
                         [ Cop
                             ( Cadda,
-                              [ Cop (Cadda, [Cvar real; Cvar meths], dbg ());
+                              [ Cop (Cadda, [Cvar meths; Cvar real], dbg ());
                                 cconst_int ((2 * size_addr) - 1) ],
                               dbg () ) ],
                         dbg () ) ) ) ) )

@@ -1282,7 +1282,12 @@ let unary_primitive env res dbg f (_arg_simple : Simple.t option)
     with
     | Live_value_slot { offset; _ }, Live_function_slot { offset = base; _ } ->
       let memory_chunk =
-        To_cmm_shared.memory_chunk_of_kind (KS.anything kind)
+        let kind_with_subkind =
+          if Value_slot.is_always_immediate value_slot
+          then KS.tagged_immediate
+          else KS.anything kind
+        in
+        To_cmm_shared.memory_chunk_of_kind kind_with_subkind
       in
       let expr =
         C.get_field_gen_given_memory_chunk memory_chunk Asttypes.Immutable arg

@@ -70,6 +70,8 @@ let machtype_of_kind (kind : Flambda_kind.With_subkind.t) =
   | Value -> (
     match Flambda_kind.With_subkind.non_null_value_subkind kind with
     | Tagged_immediate -> Cmm.typ_int
+    | Variant { non_consts; _ } when Tag.Scannable.Map.is_empty non_consts ->
+      Cmm.typ_int
     | Anything | Boxed_float32 | Boxed_float | Boxed_int32 | Boxed_int64
     | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512 | Boxed_mask
     | Variant _ | Float_block _ | Float_array | Immediate_array
@@ -97,6 +99,8 @@ let extended_machtype_of_kind (kind : Flambda_kind.With_subkind.t) =
   | Value -> (
     match Flambda_kind.With_subkind.non_null_value_subkind kind with
     | Tagged_immediate -> Extended_machtype.typ_tagged_int
+    | Variant { non_consts; _ } when Tag.Scannable.Map.is_empty non_consts ->
+      Extended_machtype.typ_tagged_int
     | Anything | Boxed_float | Boxed_float32 | Boxed_int32 | Boxed_int64
     | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512 | Boxed_mask
     | Variant _ | Float_block _ | Float_array | Immediate_array
@@ -125,6 +129,8 @@ let memory_chunk_of_kind (kind : Flambda_kind.With_subkind.t) : Cmm.memory_chunk
   | Value -> (
     match Flambda_kind.With_subkind.non_null_value_subkind kind with
     | Tagged_immediate -> Word_int
+    | Variant { non_consts; _ } when Tag.Scannable.Map.is_empty non_consts ->
+      Word_int
     | Anything | Boxed_float | Boxed_float32 | Boxed_int32 | Boxed_int64
     | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512 | Boxed_mask
     | Variant _ | Float_block _ | Float_array | Immediate_array

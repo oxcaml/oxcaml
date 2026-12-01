@@ -2831,13 +2831,13 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
            ( Int_comp (I.Tagged_immediate, Yielding_bool (Lt Unsigned)),
              arg1,
              arg2 )) ]
-  | Pfield (index, _int_or_ptr, sem), [[arg]] ->
-    (* CR mshinwell: make use of the int-or-ptr flag (new in OCaml 5)? *)
+  | Pfield (index, int_or_ptr, sem), [[arg]] ->
     let imm = Target_ocaml_int.of_int machine_width index in
     check_non_negative_imm imm "Pfield";
     let mutability = convert_field_read_semantics sem in
+    let field_kind = convert_block_access_field_kind int_or_ptr in
     let block_access : P.Block_access_kind.t =
-      Values { tag = Unknown; size = Unknown; field_kind = Any_value }
+      Values { tag = Unknown; size = Unknown; field_kind }
     in
     [ Unary
         (Block_load { kind = block_access; mut = mutability; field = imm }, arg)
