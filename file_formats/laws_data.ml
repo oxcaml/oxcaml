@@ -26,16 +26,51 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-type t = string option
+type clause =
+  { clause_expr : Parsetree.expression;
+    clause_loc : Location.t
+  }
+
+type law =
+  { law_name : string;
+    law_modules : string list;
+    law_loc : Location.t;
+    law_type_variables : (string * Parsetree.jkind_annotation option) list;
+    law_params : (string * Parsetree.core_type) list;
+    law_assumptions : clause list;
+    law_conclusion : clause
+  }
+
+type scope =
+  { scope_modules : string list;
+    scope_loc : Location.t;
+    scope_functor : Longident.t;
+    scope_params : (string * Parsetree.module_type) list;
+    scope_choices : string;
+    scope_instance : string;
+    scope_items : item list
+  }
+
+and item =
+  | Law of law
+  | Scope of scope
+
+type laws =
+  { unit_name : string;
+    aliases : (string * string) list;
+    items : item list
+  }
+
+type t = laws option
 
 let none = None
 
-let of_string text = Some text
+let of_laws laws = Some laws
 
 module Serializable = struct
-  type t = string
+  type t = laws
 
-  let contents laws = laws
+  let laws laws = laws
 end
 
 let serialize laws = laws

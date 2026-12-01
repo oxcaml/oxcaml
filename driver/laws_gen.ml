@@ -26,308 +26,25 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(* The laws file of a unit [U] has the following shape, where [l1], ...,
-   [ln] are the laws of [U], qualified by their modules, and [F] is an
-   applicative functor of [U] with laws:
-   {[
-     [@@@ocaml.warning "-27"]
-     module Laws_gen_U = U
-     type 'a each = { l1 : 'a; ...; ln : 'a }
-     let names = { l1 = "l1"; ...; ln = "ln" }
-     let locations = { l1 = { CamlinternalLaw.file = "u.ml"; ... }; ... }
-     let map { l1; ...; ln } ~f = { l1 = f l1; ...; ln = f ln }
-     let to_list { l1; ...; ln } = [ l1; ...; ln ]
-     type l1_input = L1_input : ... -> l1_input
-     ...
-     module Instantiate (Choice : CamlinternalLaw.Choice) = struct
-       module Law = CamlinternalLaw.Make (Choice)
-       module type F_choices = sig ... end
-       module type Choices = sig
-         val l1 : l1_input Choice.t
-         ...
-         val f : (module F_choices) Choice.t
-       end
-       let l1 ((module C) : (module Choices)) : unit Law.t = ...
-       ...
-       let laws choices = { l1 = l1 choices; ...; ln = ln choices }
-     end
-   ]}
-   The unit, and every other unit that the laws refer to, is referred to
-   through an alias. *)
+(* The laws data of a unit, see [Laws_data]. The laws are found by a walk of
+   the unit, which roots their paths at the unit. Their syntax is then
+   written with the global modules that they refer to replaced by aliases. *)
 
 open Types
 module String = Misc.Stdlib.String
 
-(* Syntax *)
-
-(* Locationless syntax for the generated file *)
-module P : sig
+(* Kinds, without locations *)
+module Jkind = struct
   open Parsetree
 
-  module Lid : sig
-    val ident : string -> Longident.t
-    val dot : Longident.t -> string -> Longident.t
-  end
+  let mk pjka_desc = { pjka_desc; pjka_loc = Location.none }
+  let default = mk Pjk_default
 
-  module Exp : sig
-    val ident : Longident.t -> expression
-    val var : string -> expression
-    val int : int -> expression
-    val string : string -> expression
-    val unit : expression
-    val tuple : expression list -> expression
-    val list : expression list -> expression
-    val construct : Longident.t -> expression option -> expression
-    val record : (Longident.t * expression) list -> expression
+  let abbreviation name =
+    mk (Pjk_abbreviation (Location.mknoloc (Longident.Lident name)))
 
-    val apply :
-      expression -> (Asttypes.arg_label * expression) list -> expression
-
-    val fun_ :
-      ?return:core_type ->
-      (Asttypes.arg_label * pattern) list ->
-      expression ->
-      expression
-    (** [fun_ ~return params body] is [fun params : return -> body]. *)
-
-    val constraint_ : expression -> core_type -> expression
-    val letmodule : string -> module_expr -> expression -> expression
-  end
-
-  module Pat : sig
-    val var : string -> pattern
-    val any : pattern
-    val unit : pattern
-    val construct : Longident.t -> pattern option -> pattern
-    val record : (Longident.t * pattern) list -> pattern
-    val constraint_ : pattern -> core_type -> pattern
-
-    val unpack : string -> Longident.t -> pattern
-    (** [unpack m s] is [((module m) : (module s))]. *)
-  end
-
-  module Typ : sig
-    val var : string -> core_type
-    val constr : Longident.t -> core_type list -> core_type
-    val package : Longident.t -> core_type
-  end
-
-  module Jkind : sig
-    val default : jkind_annotation
-    val abbreviation : Longident.t -> jkind_annotation
-    val mod_ : jkind_annotation -> mode list -> jkind_annotation
-    val product : jkind_annotation list -> jkind_annotation
-  end
-
-  (** The parameters of a type declaration are its type variables with their
-      kinds, as in [type ('a : k) t]. *)
-  module Type : sig
-    val abbrev :
-      ?params:(string * jkind_annotation option) list ->
-      string ->
-      core_type ->
-      type_declaration
-
-    val record :
-      ?params:(string * jkind_annotation option) list ->
-      string ->
-      (string * core_type) list ->
-      type_declaration
-
-    val variant :
-      ?params:(string * jkind_annotation option) list ->
-      string ->
-      constructor_declaration list ->
-      type_declaration
-
-    val constructor :
-      ?vars:(string * jkind_annotation option) list ->
-      ?args:(string * core_type) list ->
-      ?res:core_type ->
-      string ->
-      constructor_declaration
-    (** [constructor ~vars ~args ~res c] is
-        [c : ('a1 : k1) ... . { x1 : t1; ... } -> res], with no argument when
-        [args] is empty. *)
-  end
-
-  module Mod : sig
-    val ident : Longident.t -> module_expr
-    val apply : module_expr -> module_expr -> module_expr
-    val structure : structure_item list -> module_expr
-    val functor_ : string -> module_type -> module_expr -> module_expr
-  end
-
-  module Mty : sig
-    val ident : Longident.t -> module_type
-    val signature : signature_item list -> module_type
-  end
-
-  module Sig : sig
-    val value : string -> core_type -> signature_item
-    val type_ : type_declaration -> signature_item
-    val module_ : string -> module_type -> signature_item
-    val modtype : string -> module_type -> signature_item
-  end
-
-  module Str : sig
-    val value : string -> expression -> structure_item
-    val type_ : type_declaration -> structure_item
-    val module_ : string -> module_expr -> structure_item
-    val modtype : string -> module_type -> structure_item
-
-    val warning : string -> structure_item
-    (** [warning spec] is [[@@@ocaml.warning spec]]. *)
-  end
-end = struct
-  open Parsetree
-  module H = Ast_helper
-
-  let mknoloc = Location.mknoloc
-
-  module Lid = struct
-    let ident name : Longident.t = Lident name
-    let dot m name : Longident.t = Ldot (mknoloc m, mknoloc name)
-  end
-
-  let type_params params =
-    List.map
-      (fun (a, k) ->
-        (H.Typ.var a k, (Asttypes.NoVariance, Asttypes.NoInjectivity)))
-      params
-
-  let fields decls = List.map (fun (x, ty) -> H.Type.field (mknoloc x) ty) decls
-
-  module Exp = struct
-    let ident l = H.Exp.ident (mknoloc l)
-    let var x = ident (Lid.ident x)
-    let int n = H.Exp.constant (H.Const.int n)
-    let string s = H.Exp.constant (H.Const.string s)
-    let construct c arg = H.Exp.construct (mknoloc c) arg
-    let unit = construct (Lid.ident "()") None
-    let tuple es = H.Exp.tuple (List.map (fun e -> (None, e)) es)
-
-    let rec list = function
-      | [] -> construct (Lid.ident "[]") None
-      | e :: es -> construct (Lid.ident "::") (Some (tuple [ e; list es ]))
-
-    let record fields =
-      H.Exp.record (List.map (fun (f, e) -> (mknoloc f, e)) fields) None
-
-    let apply f args = H.Exp.apply f args
-
-    let fun_ ?return params body =
-      let params =
-        List.map
-          (fun (label, pat) ->
-            {
-              pparam_desc = Pparam_val (label, None, pat);
-              pparam_loc = Location.none;
-            })
-          params
-      in
-      let constraint_ =
-        {
-          mode_annotations = [];
-          ret_mode_annotations = [];
-          ret_type_constraint = Option.map (fun ty -> Pconstraint ty) return;
-        }
-      in
-      H.Exp.function_ params constraint_ (Pfunction_body body)
-
-    let constraint_ e ty = H.Exp.constraint_ e (Some ty) []
-    let letmodule m me body = H.Exp.letmodule (mknoloc (Some m)) me body
-  end
-
-  module Pat = struct
-    let var x = H.Pat.var (mknoloc x)
-    let any = H.Pat.any ()
-
-    let construct c arg =
-      H.Pat.construct (mknoloc c) (Option.map (fun p -> ([], p)) arg)
-
-    let unit = construct (Lid.ident "()") None
-
-    let record fields =
-      H.Pat.record (List.map (fun (f, p) -> (mknoloc f, p)) fields) Closed
-
-    let constraint_ p ty = H.Pat.constraint_ p (Some ty) []
-
-    let unpack m s =
-      constraint_
-        (H.Pat.unpack (mknoloc (Some m)))
-        (H.Typ.package (H.Typ.package_type (mknoloc s) []))
-  end
-
-  module Typ = struct
-    let var x = H.Typ.var x None
-    let constr c args = H.Typ.constr (mknoloc c) args
-    let package s = H.Typ.package (H.Typ.package_type (mknoloc s) [])
-  end
-
-  module Jkind = struct
-    let mk pjka_desc = { pjka_desc; pjka_loc = Location.none }
-    let default = mk Pjk_default
-    let abbreviation l = mk (Pjk_abbreviation (mknoloc l))
-    let mod_ k modes = mk (Pjk_mod (k, List.map mknoloc modes))
-    let product ks = mk (Pjk_product ks)
-  end
-
-  module Type = struct
-    let abbrev ?(params = []) name manifest =
-      H.Type.mk ~params:(type_params params) ~manifest (mknoloc name)
-
-    let record ?(params = []) name decls =
-      H.Type.mk ~params:(type_params params)
-        ~kind:(Ptype_record (fields decls))
-        (mknoloc name)
-
-    let variant ?(params = []) name constructors =
-      H.Type.mk ~params:(type_params params) ~kind:(Ptype_variant constructors)
-        (mknoloc name)
-
-    let constructor ?(vars = []) ?(args = []) ?res name =
-      let vars = List.map (fun (v, k) -> (mknoloc v, k)) vars in
-      let args =
-        match args with
-        | [] -> Pcstr_tuple []
-        | decls -> Pcstr_record (fields decls)
-      in
-      H.Type.constructor ~vars ~args ?res (mknoloc name)
-  end
-
-  module Mod = struct
-    let ident l = H.Mod.ident (mknoloc l)
-    let apply f arg = H.Mod.apply f arg
-    let structure items = H.Mod.structure items
-
-    let functor_ x mty body =
-      H.Mod.functor_ (Named (mknoloc (Some x), mty, [])) body
-  end
-
-  module Mty = struct
-    let ident l = H.Mty.ident (mknoloc l)
-    let signature items = H.Mty.signature (H.Sg.mk items)
-  end
-
-  module Sig = struct
-    let value x ty = H.Sig.value (H.Val.mk (mknoloc x) ty)
-    let type_ decl = H.Sig.type_ Recursive [ decl ]
-    let module_ m mty = H.Sig.module_ (H.Md.mk (mknoloc (Some m)) mty)
-    let modtype s mty = H.Sig.modtype (H.Mtd.mk ~typ:mty (mknoloc s))
-  end
-
-  module Str = struct
-    let value x e = H.Str.value Nonrecursive [ H.Vb.mk (Pat.var x) e ]
-    let type_ decl = H.Str.type_ Recursive [ decl ]
-    let module_ m me = H.Str.module_ (H.Mb.mk (mknoloc (Some m)) me)
-    let modtype s mty = H.Str.modtype (H.Mtd.mk ~typ:mty (mknoloc s))
-
-    let warning spec =
-      H.Str.attribute
-        (H.Attr.mk (mknoloc "ocaml.warning")
-           (PStr [ H.Str.eval (Exp.string spec) ]))
-  end
+  let mod_ k modes = mk (Pjk_mod (k, List.map Location.mknoloc modes))
+  let product ks = mk (Pjk_product ks)
 end
 
 (* Laws and scopes *)
@@ -343,12 +60,9 @@ let rec reroot (paths : paths) (p : Path.t) : Path.t =
   | Pextra_ty (q, extra) -> Pextra_ty (reroot paths q, extra)
 
 type law = {
-  (* The field of [each], qualified by the modules of the law. *)
-  l_field : string;
-  (* The name of the law in its scope. *)
-  l_local : string;
-  (* The path of the law, for messages. *)
-  l_display : string;
+  l_name : string;
+  (* The modules of the law in its scope. *)
+  l_modules : string list;
   l_loc : Location.t;
   (* The scopes of the law, outermost first. *)
   l_frames : frame list;
@@ -359,15 +73,14 @@ type law = {
   l_paths : paths;
 }
 
-(* An applicative functor whose laws are generated: a scope. Its parameters
-   are the fields of the choice module type [M] of the scope, and its result
-   is its application [F (X1) ... (Xn)] in types and the module [I] in
-   values. *)
+(* An applicative functor with laws: a scope. In types, its parameters are
+   its fields, and its result is its application [F (X1) ... (Xn)]. In
+   values, its parameters are the fields of the module [M] of its choices,
+   and its result is the module [I]. *)
 and frame = {
-  (* The name of its choice in the enclosing scope. *)
-  f_local : string;
-  (* The path of the functor, for messages. *)
-  f_display : string;
+  (* The modules of the functor in the enclosing scope, ending with the
+     functor. *)
+  f_modules : string list;
   f_loc : Location.t;
   f_functor : Path.t;
   f_params : (Ident.t * Typedtree.module_type) list;
@@ -406,9 +119,9 @@ let fresh used base =
 (* The laws of a unit *)
 
 (* The laws of a unit are the ones written in it. The laws of a module
-   that the unit refers to, applies or unpacks are generated where they
-   are written, and the ones of a functor are tested under the backend's
-   choice of its parameters rather than at each application. *)
+   that the unit refers to, applies or unpacks are recorded where they
+   are written, and the ones of a functor are recorded in its scope rather
+   than at each application. *)
 
 (* The walk of a unit. [path] below is the path of the current module. *)
 type context = {
@@ -416,8 +129,6 @@ type context = {
      exported items only. *)
   exported : Env.t;
   paths : paths;
-  (* The module path from the top, for the fields of [each]. *)
-  qualifier : string list;
   (* The module path from the scope. *)
   relative : string list;
   (* The module path, for messages. *)
@@ -433,13 +144,10 @@ let add_items paths prefix sg =
       Ident.Map.add id (Path.Pdot (prefix, Ident.name id)) paths)
     paths sg
 
-let qualify path name = String.concat "_" (path @ [ name ])
-
 let enter ctx name =
   {
     ctx with
-    qualifier = ctx.qualifier @ [ String.uncapitalize_ascii name ];
-    relative = ctx.relative @ [ String.uncapitalize_ascii name ];
+    relative = ctx.relative @ [ name ];
     display = ctx.display @ [ name ];
   }
 
@@ -485,9 +193,8 @@ let law ctx (ld : Typedtree.law_declaration) =
   let display = String.concat "." (ctx.display @ [ name ]) in
   check_exported ctx ~loc:ld.law_loc display ld.law_law;
   {
-    l_field = qualify ctx.qualifier name;
-    l_local = qualify ctx.relative name;
-    l_display = display;
+    l_name = name;
+    l_modules = ctx.relative;
     l_loc = ld.law_loc;
     l_frames = List.rev ctx.frames;
     l_params = ld.law_params;
@@ -552,7 +259,7 @@ and walk_functor ctx ~path (me : Typedtree.module_expr) =
       | items -> [ Scope (frame, items) ])
 
 (* A parameter with the name of a parameter of an enclosing functor, which
-   is a field of an enclosing choice module type, is renamed. *)
+   is a field of an enclosing choice module, is renamed. *)
 and scope ctx ~path ~loc params =
   let used =
     ref
@@ -584,8 +291,7 @@ and scope ctx ~path ~loc params =
   let numbered name = if depth = 0 then name else name ^ Int.to_string depth in
   let frame =
     {
-      f_local = String.concat "_" ctx.relative;
-      f_display = String.concat "." ctx.display;
+      f_modules = ctx.relative;
       f_loc = loc;
       f_functor = path;
       f_params = params;
@@ -600,73 +306,15 @@ and scope ctx ~path ~loc params =
   in
   ({ ctx with relative = []; frames = frame :: ctx.frames }, frame)
 
-(* Names *)
-
-let input_type law = law.l_local ^ "_input"
-
-(* The constructor of the input type of a law. It does not capture the
-   predefined constructors, which clauses refer to without
-   qualification. *)
-let constructor law = String.capitalize_ascii (input_type law)
-let module_type_name frame = String.capitalize_ascii frame.f_local ^ "_choices"
-
-let check_names laws =
-  let rec duplicates seen = function
-    | [] -> ()
-    | law :: rest ->
-        begin match List.assoc_opt law.l_field seen with
-        | Some by ->
-            error ~loc:law.l_loc
-              "The laws %s and %s of the generated laws file have the same \
-               name %s."
-              by law.l_display law.l_field
-        | None -> duplicates ((law.l_field, law.l_display) :: seen) rest
-        end
-  in
-  duplicates [] laws;
-  List.iter
-    (fun law ->
-      let c = constructor law in
-      if c.[0] = '_' then
-        error ~loc:law.l_loc
-          "The law %s cannot be given a constructor in the generated laws \
-           file: %s is not a valid constructor name."
-          law.l_display c)
-    laws
-
-(* The choices of a scope are its laws and the scopes in it. *)
-let rec check_choices items =
-  let name = function
-    | Law law -> (law.l_local, law.l_display, law.l_loc)
-    | Scope (frame, _) -> (frame.f_local, frame.f_display, frame.f_loc)
-  in
-  let rec duplicates seen = function
-    | [] -> ()
-    | item :: rest -> (
-        let local, display, loc = name item in
-        match List.assoc_opt local seen with
-        | Some by ->
-            error ~loc
-              "The choices for %s and %s of the generated laws file have the \
-               same name %s."
-              by display local
-        | None -> duplicates ((local, display) :: seen) rest)
-  in
-  duplicates [] items;
-  List.iter
-    (function Law _ -> () | Scope (_, items) -> check_choices items)
-    items
-
 (* Paths *)
 
 (* The paths of the laws are rooted at the unit: the items of the unit are
    qualified by the unit. *)
 
 (* In a scope, the items of the result of the functor are qualified by its
-   application to the fields of the choice module type of the scope. In the
-   clauses, which are values, the application is the instance [I] of the
-   scope and the fields are the ones of the first-class module [M] of its
-   choices. *)
+   application to its parameters. In the clauses, which are values, the
+   application is the instance [I] of the scope and the parameters are the
+   fields of the module [M] of its choices. *)
 let rec in_scope frames (p : Path.t) : Path.t =
   match List.find_opt (fun f -> Path.same f.f_application p) frames with
   | Some frame -> Pident frame.f_instance
@@ -730,24 +378,21 @@ module Jkind_of_outcometree = struct
 
   let rec jkind : out_jkind -> Parsetree.jkind_annotation = function
     | Ojkind_const const -> jkind_const const
-    | Ojkind_product ks -> P.Jkind.product (List.map jkind ks)
+    | Ojkind_product ks -> Jkind.product (List.map jkind ks)
     | Ojkind_var _ -> unsupported "a kind variable"
     | Ojkind_addressable _ -> unsupported "an addressable kind"
     | Ojkind_box _ -> unsupported "a boxed kind"
 
   and jkind_const : out_jkind_const -> Parsetree.jkind_annotation = function
-    | Ojkind_const_default -> P.Jkind.default
-    | Ojkind_const_abbreviation (name, []) ->
-        P.Jkind.abbreviation (P.Lid.ident name)
+    | Ojkind_const_default -> Jkind.default
+    | Ojkind_const_abbreviation (name, []) -> Jkind.abbreviation name
     | Ojkind_const_abbreviation (_, _ :: _) -> unsupported "a kind with axes"
     | Ojkind_const_mod (Some base, ms) ->
-        P.Jkind.mod_ (jkind_const base)
-          (List.map (fun m -> Parsetree.Pmode m) ms)
+        Jkind.mod_ (jkind_const base) (List.map (fun m -> Parsetree.Pmode m) ms)
     | Ojkind_const_mod (None, _) -> unsupported "a mod kind without a base"
     | Ojkind_const_with _ -> unsupported "a kind with a with-bound"
     | Ojkind_const_kind_of _ -> unsupported "the kind of a type"
-    | Ojkind_const_product consts ->
-        P.Jkind.product (List.map jkind_const consts)
+    | Ojkind_const_product consts -> Jkind.product (List.map jkind_const consts)
 end
 
 let printable_jkind ~loc name ty =
@@ -757,357 +402,46 @@ let printable_jkind ~loc name ty =
       try Some (Jkind_of_outcometree.jkind tree)
       with Jkind_of_outcometree.Unsupported construct ->
         error ~loc
-          "@[The kind of %a@ cannot be written in the laws file:@ it contains \
+          "@[The kind of %a@ cannot be written in the laws data:@ it contains \
            %s.@]"
           Misc.Style.inline_code ("'" ^ name) construct)
 
-(* The generated file *)
+(* The type variables of the parameters of a law, with their kinds *)
+let type_variables law =
+  List.concat_map
+    (fun (p : Typedtree.law_param) ->
+      Typemod.law_type_variables p.lp_type.ctyp_type)
+    law.l_params
+  |> List.fold_left
+       (fun vars (name, ty, _) ->
+         if List.mem_assoc name vars then vars else (name, ty) :: vars)
+       []
+  |> List.rev_map (fun (name, ty) ->
+      (name, printable_jkind ~loc:law.l_loc name ty))
 
-let lid = P.Lid.ident
-let ldot m name = P.Lid.dot (lid m) name
-let tconstr name args = P.Typ.constr (lid name) args
-let param pat = (Asttypes.Nolabel, pat)
-let labelled_param label pat = (Asttypes.Labelled label, pat)
+let params print law =
+  List.map
+    (fun (p : Typedtree.law_param) ->
+      (Ident.name p.lp_id, core_type (law_print print law) p.lp_type))
+    law.l_params
 
-let variable laws base =
-  fresh (ref (String.Set.of_list (List.map (fun law -> law.l_field) laws))) base
+let clause print law (e : Typedtree.expression) : Laws_data.clause =
+  {
+    clause_expr = expression (clause_print print law) e;
+    clause_loc = e.exp_loc;
+  }
 
-type names = {
-  aliases : (Ident.t * Ident.t) list; (* root, alias *)
-  choice : string; (* the parameter of [Instantiate] *)
-  print : Path.t -> Longident.t;
-}
-
-(** Where a law or a clause is written, for the messages of the backend:
-    {[
-    {
-      CamlinternalLaw.file = "u.ml";
-      start_line = 3;
-      start_col = 0;
-      end_line = 3;
-      end_col = 40;
-    }
-    ]} *)
-let location (loc : Location.t) =
-  let column (pos : Lexing.position) = pos.pos_cnum - pos.pos_bol in
-  P.Exp.record
-    [
-      (ldot "CamlinternalLaw" "file", P.Exp.string loc.loc_start.pos_fname);
-      (lid "start_line", P.Exp.int loc.loc_start.pos_lnum);
-      (lid "start_col", P.Exp.int (column loc.loc_start));
-      (lid "end_line", P.Exp.int loc.loc_end.pos_lnum);
-      (lid "end_col", P.Exp.int (column loc.loc_end));
-    ]
-
-(** The record of the laws, with one field per law:
-    {[
-      type 'a each = { l1 : 'a; ...; ln : 'a }
-    ]}
-    and [type 'a each = unit] without laws. *)
-let each laws =
-  match laws with
-  | [] -> P.Type.abbrev ~params:[ ("a", None) ] "each" (tconstr "unit" [])
-  | laws ->
-      P.Type.record
-        ~params:[ ("a", None) ]
-        "each"
-        (List.map (fun law -> (law.l_field, P.Typ.var "a")) laws)
-
-(** The values of [each]:
-    {[
-      let names = { l1 = "l1"; ...; ln = "ln" }
-      let locations = { l1 = { CamlinternalLaw.file = ...; ... }; ... }
-      let map { l1; ...; ln } ~f = { l1 = f l1; ...; ln = f ln }
-      let to_list { l1; ...; ln } = [ l1; ...; ln ]
-    ]} *)
-let each_values laws =
-  let value name params body = P.Str.value name (P.Exp.fun_ params body) in
-  match laws with
-  | [] ->
-      [
-        P.Str.value "names" P.Exp.unit;
-        P.Str.value "locations" P.Exp.unit;
-        value "map"
-          [ param P.Pat.unit; labelled_param "f" P.Pat.any ]
-          P.Exp.unit;
-        value "to_list" [ param P.Pat.unit ] (P.Exp.list []);
-      ]
-  | laws ->
-      let field law = lid law.l_field in
-      let fields =
-        P.Pat.record
-          (List.map (fun law -> (field law, P.Pat.var law.l_field)) laws)
-      in
-      let record value =
-        P.Exp.record (List.map (fun law -> (field law, value law)) laws)
-      in
-      let f = variable laws "f" in
-      [
-        P.Str.value "names" (record (fun law -> P.Exp.string law.l_field));
-        P.Str.value "locations" (record (fun law -> location law.l_loc));
-        value "map"
-          [ param fields; labelled_param "f" (P.Pat.var f) ]
-          (record (fun law ->
-               P.Exp.apply (P.Exp.var f) [ (Nolabel, P.Exp.var law.l_field) ]));
-        value "to_list"
-          [ param fields ]
-          (P.Exp.list (List.map (fun law -> P.Exp.var law.l_field) laws));
-      ]
-
-(** The input type of a law [l (x1 : t1) ... (xn : tn)], which quantifies the
-    type variables of the annotations with their kinds:
-    {[
-      type l_input =
-        | L_input : ('a : k) ... . { x1 : t1; ...; xn : tn } -> l_input
-    ]} *)
-let input_declaration print law =
-  let vars =
-    List.concat_map
-      (fun (p : Typedtree.law_param) ->
-        Typemod.law_type_variables p.lp_type.ctyp_type)
-      law.l_params
-    |> List.fold_left
-         (fun vars (name, ty, _) ->
-           if List.mem_assoc name vars then vars else (name, ty) :: vars)
-         []
-    |> List.rev_map (fun (name, ty) ->
-        (name, printable_jkind ~loc:law.l_loc name ty))
-  in
-  let args =
-    List.map
-      (fun (p : Typedtree.law_param) ->
-        (Ident.name p.lp_id, core_type (law_print print law) p.lp_type))
-      law.l_params
-  in
-  P.Type.variant (input_type law)
-    [
-      P.Type.constructor ~vars ~args
-        ~res:(tconstr (input_type law) [])
-        (constructor law);
-    ]
-
-(* Choices *)
-
-(** The choice of a law, or of a scope [F]:
-    {[
-    val l : l_input Choice.t
-    val f : (module F_choices) Choice.t
-    ]} *)
-let choice_declaration names item =
-  let choice ty = P.Typ.constr (ldot names.choice "t") [ ty ] in
-  match item with
-  | Law law -> P.Sig.value law.l_local (choice (tconstr (input_type law) []))
-  | Scope (frame, _) ->
-      P.Sig.value frame.f_local
-        (choice (P.Typ.package (lid (module_type_name frame))))
-
-(** The parameters of a scope, as written:
-    {[
-      module X1 : S1
-      ...
-    ]} *)
 let frame_parameters print frame =
   List.map
     (fun (id, mty) ->
-      P.Sig.module_ (Ident.name id)
-        (module_type (fun p -> print (reroot frame.f_paths p)) mty))
+      let print p = print (reroot frame.f_paths p) in
+      (Ident.name id, module_type print mty))
     frame.f_params
-
-(** The choice module type of a scope [F], with its parameters, the input types
-    of its laws, the choice module types of its scopes, and their choices:
-    {[
-      module type F_choices = sig
-        module X1 : S1
-        ...
-        type l_input = ...
-        module type G_choices = sig ... end
-        val l : l_input Choice.t
-        val g : (module G_choices) Choice.t
-      end
-    ]} *)
-let rec scope_module_type names (frame, items) =
-  let inputs =
-    List.map
-      (function
-        | Law law -> P.Sig.type_ (input_declaration names.print law)
-        | Scope (frame, items) ->
-            let name, mty = scope_module_type names (frame, items) in
-            P.Sig.modtype name mty)
-      items
-  in
-  let choices = List.map (choice_declaration names) items in
-  ( module_type_name frame,
-    P.Mty.signature (frame_parameters names.print frame @ inputs @ choices) )
-
-(** The choice module types of the scopes at the top, and [Choices]:
-    {[
-      module type F_choices = sig ... end
-      ...
-      module type Choices = sig
-        val l : l_input Choice.t
-        val f : (module F_choices) Choice.t
-      end
-    ]} *)
-let module_types names items =
-  List.filter_map
-    (function
-      | Law _ -> None
-      | Scope (frame, items) -> Some (scope_module_type names (frame, items)))
-    items
-  @ [ ("Choices", P.Mty.signature (List.map (choice_declaration names) items)) ]
-
-(* Law bindings *)
-
-(* The names in the binding of a law, in a scope: the choices [M] of the
-   scope, which qualify the input types of its laws, and the input. *)
-type law_names = { choices : string; qualifier : string option; input : string }
-
-let qualified n name =
-  match n.qualifier with None -> lid name | Some m -> ldot m name
-
-let law_constructor name arg = P.Exp.construct (ldot "Law" name) (Some arg)
-
-(** A clause of a law [l] in a scope with choices [M], an [Assumption] or an
-    [Assertion]:
-    {[
-      Law.Assertion
-        { value = input; source = M.l;
-          predicate = (fun (M.L_input { x1; ...; xn } : M.l_input) ->
-            (clause : bool));
-          location = { CamlinternalLaw.file = ...; ... } }
-    ]} *)
-let clause_check ~check print law n (clause : Typedtree.expression) =
-  let fields =
-    match law.l_params with
-    | [] -> None
-    | params ->
-        let field (p : Typedtree.law_param) =
-          let x = Ident.name p.lp_id in
-          (lid x, P.Pat.var x)
-        in
-        Some (P.Pat.record (List.map field params))
-  in
-  let pattern =
-    P.Pat.constraint_
-      (P.Pat.construct (qualified n (constructor law)) fields)
-      (P.Typ.constr (qualified n (input_type law)) [])
-  in
-  let body = expression (clause_print print law) clause in
-  let predicate =
-    P.Exp.fun_ [ param pattern ] (P.Exp.constraint_ body (tconstr "bool" []))
-  in
-  law_constructor check
-    (P.Exp.record
-       [
-         (lid "value", P.Exp.var n.input);
-         (lid "source", P.Exp.ident (ldot n.choices law.l_local));
-         (lid "predicate", predicate);
-         (lid "location", location clause.exp_loc);
-       ])
-
-(** The assumptions of a law, then its conclusion:
-    {[
-      Law.Bind (Law.Assumption { ... }, fun () -> ...
-        Law.Assertion { ... })
-    ]} *)
-let clauses print law n =
-  let rec bind = function
-    | [] -> clause_check ~check:"Assertion" print law n law.l_conclusion
-    | assumption :: rest ->
-        law_constructor "Bind"
-          (P.Exp.tuple
-             [
-               clause_check ~check:"Assumption" print law n assumption;
-               P.Exp.fun_ [ param P.Pat.unit ] (bind rest);
-             ])
-  in
-  bind law.l_assumptions
-
-(** The binding of a law [l], which chooses the scopes of the law, applies their
-    functors, and then chooses the input of the law:
-    {[
-      let f_l ((module C) : (module Choices)) : unit Law.t =
-        Law.Bind (Law.Choose C.f, fun ((module M) : (module F_choices)) ->
-          let module I = Laws_gen_U.F (M.X1) ... (M.Xn) in
-          ...
-          Law.Bind (Law.Choose M.l, fun input -> clauses))
-    ]} *)
-let law_binding print law =
-  let input =
-    fresh
-      (ref
-         (String.Set.of_list
-            (List.map
-               (fun (p : Typedtree.law_param) -> Ident.name p.lp_id)
-               law.l_params)))
-      "input"
-  in
-  let bind choices name k =
-    law_constructor "Bind"
-      (P.Exp.tuple
-         [ law_constructor "Choose" (P.Exp.ident (ldot choices name)); k ])
-  in
-  let rec scopes n = function
-    | [] ->
-        bind n.choices law.l_local
-          (P.Exp.fun_ [ param (P.Pat.var input) ] (clauses print law n))
-    | frame :: frames ->
-        let m = Ident.name frame.f_choices in
-        let instance =
-          List.fold_left
-            (fun f (id, _) ->
-              P.Mod.apply f (P.Mod.ident (ldot m (Ident.name id))))
-            (P.Mod.ident (print (in_scope law.l_frames frame.f_functor)))
-            frame.f_params
-        in
-        bind n.choices frame.f_local
-          (P.Exp.fun_
-             [ param (P.Pat.unpack m (qualified n (module_type_name frame))) ]
-             (P.Exp.letmodule
-                (Ident.name frame.f_instance)
-                instance
-                (scopes { n with choices = m; qualifier = Some m } frames)))
-  in
-  P.Str.value law.l_field
-    (P.Exp.fun_
-       ~return:(P.Typ.constr (ldot "Law" "t") [ tconstr "unit" [] ])
-       [ param (P.Pat.unpack "C" (lid "Choices")) ]
-       (scopes { choices = "C"; qualifier = None; input } law.l_frames))
-
-let laws_type =
-  tconstr "each" [ P.Typ.constr (ldot "Law" "t") [ tconstr "unit" [] ] ]
-
-(** The laws for the choices of a backend:
-    {[
-      let laws choices = { l1 = l1 choices; ...; ln = ln choices }
-    ]}
-    and [let laws (_ : (module Choices)) : unit Law.t each = ()] without laws.
-*)
-let laws_binding laws =
-  match laws with
-  | [] ->
-      let choices = P.Typ.package (lid "Choices") in
-      P.Str.value "laws"
-        (P.Exp.fun_ ~return:laws_type
-           [ param (P.Pat.constraint_ P.Pat.any choices) ]
-           P.Exp.unit)
-  | laws ->
-      let choices = variable laws "choices" in
-      P.Str.value "laws"
-        (P.Exp.fun_
-           [ param (P.Pat.var choices) ]
-           (P.Exp.record
-              (List.map
-                 (fun law ->
-                   ( lid law.l_field,
-                     P.Exp.apply (P.Exp.var law.l_field)
-                       [ (Nolabel, P.Exp.var choices) ] ))
-                 laws)))
 
 (* Aliases *)
 
-(* The global modules and the unit that the generated file refers to. The
-   file is built once with a [print] that records them. *)
+(* The global modules and the unit that the laws refer to. The syntax is
+   built once with a [print] that records them. *)
 let global_roots ~unit items =
   let roots = ref Ident.Set.empty in
   let print p =
@@ -1120,9 +454,9 @@ let global_roots ~unit items =
   in
   List.iter
     (fun law ->
-      ignore (input_declaration print law);
+      ignore (params print law);
       List.iter
-        (fun clause -> ignore (expression (clause_print print law) clause))
+        (fun e -> ignore (clause print law e))
         (law.l_conclusion :: law.l_assumptions);
       List.iter
         (fun frame -> ignore (print (in_scope law.l_frames frame.f_functor)))
@@ -1134,8 +468,8 @@ let global_roots ~unit items =
   Ident.Set.elements !roots
 
 (* The aliases of the roots are fresh among the roots and the parameters
-   of functors, which are fields of the choice module types. *)
-let choose_names ~unit items =
+   of functors. *)
+let aliases ~unit items =
   let params =
     List.concat_map
       (fun frame -> List.map (fun (id, _) -> Ident.name id) frame.f_params)
@@ -1143,72 +477,44 @@ let choose_names ~unit items =
   in
   let roots = global_roots ~unit items in
   let used = ref (String.Set.of_list (List.map Ident.name roots @ params)) in
-  let aliases =
-    List.map
-      (fun id ->
-        let alias = fresh used ("Laws_gen_" ^ Ident.name id) in
-        (id, Ident.create_persistent alias))
-      roots
-  in
-  let alias_paths =
-    List.fold_left
-      (fun paths (id, alias) -> Ident.Map.add id (Path.Pident alias) paths)
-      Ident.Map.empty aliases
-  in
-  let print p = lident (reroot alias_paths p) in
-  (* The fields for the parameters of functors in the choice module types
-     must not shadow the parameter of [Instantiate]. *)
-  let choice = fresh (ref (String.Set.of_list params)) "Choice" in
-  { aliases; choice; print }
-
-(** {[
-      module Laws_gen_U = U
-      ...
-    ]} *)
-let alias_bindings names =
   List.map
-    (fun (root, alias) ->
-      P.Str.module_ (Ident.name alias) (P.Mod.ident (lid (Ident.name root))))
-    names.aliases
+    (fun id ->
+      (id, Ident.create_persistent (fresh used ("Laws_gen_" ^ Ident.name id))))
+    roots
 
-(* The file *)
+(* The laws data *)
 
-let top_laws items =
-  List.filter_map (function Law law -> Some law | Scope _ -> None) items
+let law_data print law : Laws_data.law =
+  {
+    law_name = law.l_name;
+    law_modules = law.l_modules;
+    law_loc = law.l_loc;
+    law_type_variables = type_variables law;
+    law_params = params print law;
+    law_assumptions = List.map (clause print law) law.l_assumptions;
+    law_conclusion = clause print law law.l_conclusion;
+  }
 
-(* The laws file, of the shape above *)
-let implementation names items =
-  let laws = laws_of_items items in
-  let law_module =
-    P.Str.module_ "Law"
-      (P.Mod.apply
-         (P.Mod.ident (ldot "CamlinternalLaw" "Make"))
-         (P.Mod.ident (lid names.choice)))
-  in
-  let instantiate =
-    P.Mod.functor_ names.choice
-      (P.Mty.ident (ldot "CamlinternalLaw" "Choice"))
-      (P.Mod.structure
-         (law_module
-          :: List.map
-               (fun (name, mty) -> P.Str.modtype name mty)
-               (module_types names items)
-         @ List.map (law_binding names.print) laws
-         @ [ laws_binding laws ]))
-  in
-  (* Unused parameters of laws in clauses *)
-  (P.Str.warning "-27" :: alias_bindings names)
-  @ (P.Str.type_ (each laws) :: each_values laws)
-  @ List.map
-      (fun law -> P.Str.type_ (input_declaration names.print law))
-      (top_laws items)
-  @ [ P.Str.module_ "Instantiate" instantiate ]
+(* [frames] are the enclosing scopes, innermost first. *)
+let rec item_data print frames = function
+  | Law law -> Laws_data.Law (law_data print law)
+  | Scope (frame, items) ->
+      Laws_data.Scope
+        {
+          scope_modules = frame.f_modules;
+          scope_loc = frame.f_loc;
+          scope_functor = print (in_scope frames frame.f_functor);
+          scope_params = frame_parameters print frame;
+          scope_choices = Ident.name frame.f_choices;
+          scope_instance = Ident.name frame.f_instance;
+          scope_items = List.map (item_data print (frame :: frames)) items;
+        }
 
 let generate_laws ~unit (impl : Typedtree.implementation) =
   let str = impl.structure in
   (* The unit is a local ident, bound to its interface in the environment
-     of [check_exported]; the generated file refers to it through an alias
-     with its name. *)
+     of [check_exported]; the laws refer to it through an alias with its
+     name. *)
   let unit =
     Ident.create_local
       (Compilation_unit.Name.to_string (Compilation_unit.name unit))
@@ -1221,19 +527,28 @@ let generate_laws ~unit (impl : Typedtree.implementation) =
     {
       exported;
       paths = Ident.Map.empty;
-      qualifier = [];
       relative = [];
       display = [];
       frames = [];
     }
   in
   let items = walk_structure ctx ~path:(Path.Pident unit) str in
-  check_names (laws_of_items items);
-  check_choices items;
-  let names = choose_names ~unit items in
-  Laws_data.of_string
-    (Format.asprintf "%a@." Pprintast.structure (implementation names items))
+  let aliases = aliases ~unit items in
+  let alias_paths =
+    List.fold_left
+      (fun paths (id, alias) -> Ident.Map.add id (Path.Pident alias) paths)
+      Ident.Map.empty aliases
+  in
+  let print p = lident (reroot alias_paths p) in
+  Laws_data.of_laws
+    {
+      unit_name = Ident.name unit;
+      aliases =
+        List.map
+          (fun (root, alias) -> (Ident.name alias, Ident.name root))
+          aliases;
+      items = List.map (item_data print []) items;
+    }
 
 let generate ~unit impl =
-  if !Clflags.allow_laws then generate_laws ~unit impl
-  else Laws_data.none
+  if !Clflags.allow_laws then generate_laws ~unit impl else Laws_data.none
