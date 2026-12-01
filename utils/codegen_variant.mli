@@ -120,39 +120,29 @@ val equal_fingerprint : fingerprint -> fingerprint -> bool
 val string_of_fingerprint : fingerprint -> string
 
 (** The root of the library tree of this installation that serves the
-    codegen variant selected by the current invocation's flags; [None] when
-    the installation has no such tree.
+    codegen variant selected by the current invocation's flags.
 
     The tree of the base variant is [Config.standard_library] (which
     already honors OCAMLLIB/CAMLLIB), that of any other variant is
     [Config.standard_library]/variants/<name>, when that directory exists.
+    When it does not, the installation has no tree for the variant and this
+    is [Config.standard_library] (the library root may itself be a variant
+    tree, e.g. via OCAMLLIB during the in-tree build; mistakes are caught by
+    the artifact-fingerprint and runtime-archive checks).
 
     The flags are read at every call (a line of
     ocaml_compiler_internal_params that names a source file changes them
     from that file on), so callers must not capture the result at
     module-initialization time. *)
-val selected_tree : unit -> string option
-
-(** The root of [selected_tree ()], and [Config.standard_library] when
-    there is none (the library root may itself be a variant tree, e.g. via
-    OCAMLLIB during the in-tree build; mistakes are caught by the
-    artifact-fingerprint and runtime-archive checks).  Like
-    [selected_tree], not to be captured at module-initialization time. *)
 val effective_standard_library : unit -> string
-
-(** The directory that would serve [t]'s standard library when [t] is not
-    base, [Config.standard_library]/variants/<name>, whether or not
-    it exists; callers wanting the fallback semantics described above use
-    [effective_standard_library]. *)
-val variant_root : t -> string
 
 (** The counterpart of [path] in the library tree of the selected variant.
 
     Build systems name the libraries of the installation by path inside the
     library root, the one [-where] and [-config] report whatever the variant
     (<root>/unix, <root>/unix/unix.cmxa).  When the tree that serves the
-    selected variant ([selected_tree]) is not the library root and [path]
-    lies inside [Config.standard_library], this is the same path inside
+    selected variant is not the library root and [path] lies inside
+    [Config.standard_library], this is the same path inside
     [effective_standard_library ()], provided it exists there; in every
     other case it is [path] itself.  So nothing changes when the library
     root serves the selected variant or when no tree does, and a path
@@ -183,7 +173,7 @@ val selected_root_mapping : unit -> string -> string
     starts with '+', and [in_selected_root s] otherwise. *)
 val expand_directory : string -> string
 
-(** When the installation has no tree that serves the selected variant
-    ([selected_tree] is [None]), a note to append to variant-related errors
-    pointing at the probable cause; [None] otherwise. *)
+(** When the installation has no tree that serves the selected variant, a
+    note to append to variant-related errors pointing at the probable cause;
+    [None] otherwise. *)
 val missing_root_hint : unit -> string option

@@ -213,10 +213,12 @@ let emit_link_time_reference symbol =
   if not !Clflags.llvm_backend
   then if_emit_do Emit.data [Cmm.Csymbol_address symbol]
 
-let emit_link_time_definition ~hidden symbol =
-  if not hidden
-  then emit_data [Cmm.Cdefine_symbol symbol; Cmm.Cint8 0]
-  else if !Clflags.llvm_backend
+(* One byte of data named [symbol], for the references of
+   [emit_link_time_reference]. The definition is not exported from the image
+   being linked, whatever assembles the file (the system assembler, the internal
+   one or the LLVM backend): it only serves the object files of that image. *)
+let emit_link_time_definition symbol =
+  if !Clflags.llvm_backend
   then Llvmize.hidden_data_symbol symbol
   else if_emit_do Emitaux.emit_hidden_data_symbol symbol
 
@@ -243,8 +245,8 @@ let emit_codegen_variant_guard_reference () =
   emit_poll_insertion_guard_reference ()
 
 let emit_codegen_variant_guard_definition () =
-  emit_link_time_definition ~hidden:true (codegen_variant_guard ());
-  emit_link_time_definition ~hidden:true (poll_insertion_guard ())
+  emit_link_time_definition (codegen_variant_guard ());
+  emit_link_time_definition (poll_insertion_guard ())
 
 (* For both backends: the runtime reads this word when it sets its parameters
    (runtime/startup_aux.c). *)
@@ -254,7 +256,7 @@ let emit_poll_insertion_of_startup () =
       "caml_startup_poll_insertion"
   in
   let poll_insertion = (Codegen_variant.flags_variant ()).poll_insertion in
-  emit_link_time_definition ~hidden:true (poll_insertion_guard ());
+  emit_link_time_definition (poll_insertion_guard ());
   emit_data
     [Cmm.Cdefine_symbol word; Cmm.Cint (if poll_insertion then 1n else 0n)]
 
