@@ -204,6 +204,11 @@ let ocamlc_default_flags = make ("ocamlc_default_flags",
 let ocamllex_flags = make ("ocamllex_flags",
   "Flags passed to ocamllex")
 
+let ocamlobjinfo_codegen_fingerprint =
+  make ("ocamlobjinfo_codegen_fingerprint",
+    "Set to \"true\" to keep the line of the codegen fingerprint in the \
+     output of ocamlobjinfo")
+
 let ocamlopt_flags = make ("ocamlopt_flags",
   "Flags passed to ocamlopt.byte and ocamlopt.opt")
 
@@ -365,6 +370,7 @@ let init () =
     ocamlparam;
     ocamlrunparam;
     ocamllex_flags;
+    ocamlobjinfo_codegen_fingerprint;
     ocamlyacc_flags;
     ocamldoc_flags;
     ocamldoc_backend;

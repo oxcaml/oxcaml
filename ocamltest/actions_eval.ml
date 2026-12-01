@@ -26,6 +26,8 @@ let run_task_item ~log : Actions.task_item -> Result.t = function
      Builtin_actions.do_check_file_absent ~filename
   | Copy_file { src; dst } ->
      Builtin_actions.do_copy_file log ~src ~dst
+  | Remove_lines { filename; prefix } ->
+     Actions_helpers.do_remove_lines ~filename ~prefix
   | Setup_build_env { source_dir; build_dir; remove; files; subdirs } ->
      Actions_helpers.do_setup_build_env
        ~source_dir ~build_dir ~remove ~files ~subdirs
@@ -131,6 +133,10 @@ let print_task_item ~dirs ~env (t : Actions.task_item) : unit =
      Printf.printf "! test -e %s\n" filename
   | Copy_file {src;dst} ->
      Printf.printf "cp %s %s\n" (quote src) (quote dst)
+  | Remove_lines {filename;prefix} ->
+     Printf.printf "grep -v %s %s > %s.tmp; mv %s.tmp %s\n"
+       (Filename.quote ("^" ^ prefix))
+       (quote filename) (quote filename) (quote filename) (quote filename)
   | Setup_build_env {source_dir;build_dir;remove;files;subdirs} ->
      if remove <> [] then
        Printf.printf "rm -f %s\n" (String.concat " " (List.map quote remove));
@@ -283,6 +289,7 @@ let generate_dune_dependencies ~dir:relative_dir env its =
     | Copy_file {src; dst=_} -> check_path src
     | Check_file_exists p -> check_path p.filename
     | Check_file_absent _ -> ()
+    | Remove_lines _ -> ()
     | Setup_build_env { source_dir; files; subdirs;
                         build_dir = _; remove = _ } ->
        if source_dir <> src_dir' then

@@ -444,6 +444,18 @@ let compare_files kind_of_output output_filename reference_filename log
     [Compare_files {kind_of_output; files; tool; reference_exists; promote;}],
   env
 
+let do_remove_lines ~filename ~prefix =
+  let kept = ref [] in
+  Sys.iter_lines_of_file
+    (fun line ->
+      if not (String.starts_with ~prefix line) then kept := line :: !kept)
+    filename;
+  Sys.with_output_file filename (fun channel ->
+    List.iter
+      (fun line -> output_string channel line; output_char channel '\n')
+      (List.rev !kept));
+  Result.pass
+
 let do_compare_files ~kind_of_output ~files ~tool ~promote log =
   let Filecompare.{filetype=_; reference_filename; output_filename} = files in
   match Filecompare.check_file ~tool files with

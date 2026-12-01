@@ -109,6 +109,8 @@ val ocamlc_default_flags : Variables.t
 
 val ocamllex_flags : Variables.t
 
+val ocamlobjinfo_codegen_fingerprint : Variables.t
+
 val ocamlopt_flags : Variables.t
 val ocamlopt_default_flags : Variables.t
 

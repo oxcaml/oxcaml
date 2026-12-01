@@ -729,6 +729,11 @@ that meets the requirements. Name a variant only
 when the test is about that variant, for example because its reference
 output shows every axis.
 
+The =ocamlobjinfo= action leaves the =Codegen fingerprint:= line of a
+native file out of its output, since that line depends on the variant:
+one reference then holds under every variant. A test that is about that
+line sets ~ocamlobjinfo_codegen_fingerprint = "true"~ and names its variant.
+
 The predicates =frame_pointers=, =no-frame_pointers=, =stack-checks=,
 =no-stack-checks=, =poll-insertion=, =no-poll-insertion=,
 =no-address-sanitizer= and =multicore= (which requires poll insertion) look

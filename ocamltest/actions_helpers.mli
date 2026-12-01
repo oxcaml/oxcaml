@@ -92,6 +92,8 @@ val do_run_cmd :
   out_channel ->
   Result.t
 
+val do_remove_lines : filename:string -> prefix:string -> Result.t
+
 val do_compare_files : 
   kind_of_output:string ->
   files:Filecompare.files ->

@@ -674,6 +674,20 @@ let env_with_lib_unix env =
   in
   Environments.add Ocaml_variables.caml_ld_library_path newlibs env
 
+(* The codegen fingerprint of a native file depends on the codegen variant
+   that the test runs under.  Its line stays out of the output of
+   ocamlobjinfo, so that one reference holds under every variant, unless
+   the test is about it. *)
+let without_codegen_fingerprint env run =
+  if Environments.lookup_as_bool
+       Ocaml_variables.ocamlobjinfo_codegen_fingerprint env
+     = Some true
+  then run
+  else
+    let filename = Environments.safe_lookup Builtin_variables.output env in
+    let prefix = "Codegen fingerprint: " in
+    Actions.seq [run; Task [Remove_lines { filename; prefix }]]
+
 let objinfo log env =
   let tools_directory = Ocaml_directories.tools in
   let program = Environments.safe_lookup Builtin_variables.program env in
@@ -697,6 +711,7 @@ let objinfo log env =
       (env_with_lib_unix env)
   in
   let expected_exit_status = 0 in
+  without_codegen_fingerprint env @@
   Actions_helpers.run_cmd
     ~environment:systemenv
     ~stdout_variable:Builtin_variables.output

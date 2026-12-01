@@ -9,6 +9,7 @@
  ocamlopt.byte;
  check-ocamlopt.byte-output;
  program = "-no-code -no-approx codegen_fingerprint.cmx";
+ ocamlobjinfo_codegen_fingerprint = "true";
  ocamlobjinfo;
  check-program-output;
 *)
@@ -16,5 +17,7 @@
 (* Checks that ocamlobjinfo prints the codegen fingerprint recorded in
    native artifacts.  The reference shows every axis, so the test names
    its variant, and runs wherever the compiler under test has that
-   variant; question.ml covers the rest of the output for every variant. *)
+   variant.  The ocamlobjinfo action only keeps that line where a test
+   asks for it, as this one does: question.ml, which does not, covers the
+   rest of the output for every variant. *)
 let answer () = 42
