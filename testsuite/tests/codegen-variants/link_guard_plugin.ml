@@ -126,8 +126,9 @@
    information next to it. Here the object file of a unit compiled for the
    variant of the program is replaced by the one compiled for the other
    variant. The plugin "mixed", linked around it, cannot be opened: nothing
-   defines the guard of that object file. Only a plugin defines a guard of
-   its own: the program linked from the same files does not link.
+   defines the guard of that object file, neither the plugin, whose startup
+   code defines the guards of its own settings, nor the program. The program
+   linked from the same files does not link, for the same reason.
 
    The plugin "other_printf" is "other" with a use of the standard library.
    It can be opened as well, for Dynlink to refuse it in the same way: the
@@ -150,9 +151,9 @@
    with it cannot be opened by a program without it, whatever else they
    agree on. Those of the first pair differ by frame pointers. Those of the
    second differ by poll insertion, and the program is the one with polls:
-   the object file that takes the place of another is one without. (Where
-   the compiler under test has no two variants that differ by poll
-   insertion alone, the second pair differs by another axis as well.) *)
+   the object file that takes the place of another is one without. (Each
+   variant of a pair is the one that ocamltest selects for its own
+   requirements, so the two can differ by another axis as well.) *)
 
 let load plugin =
   match Dynlink.loadfile plugin with
