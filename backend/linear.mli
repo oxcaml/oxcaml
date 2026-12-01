@@ -99,8 +99,8 @@ and instruction_desc =
   | Llabel_for_jump_target of
       { label : label;
         is_loop_header : bool
-            (* the block starting at this label is a loop header that is not
-               cold; loop headers are computed by [Cfg_to_linear] *)
+            (** The block starting at this label is a loop header that is not
+                cold; loop headers are computed by [Cfg_to_linear]. *)
       }
   | Llabel_for_dwarf of label
       (** Only delimits DWARF ranges, never a jump target. *)

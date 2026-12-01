@@ -2111,20 +2111,21 @@ let prologue_stack_offset () =
 
 let emit_linear_label ~fallthrough ~is_dwarf_only_label ~is_loop_header label =
   let lbl = L.create_int ~is_dwarf_only_label Text (Label.to_int label) in
-  (* Aligning loop headers to 16 bytes makes it less likely that a small loop
-     body straddles a 64-byte cache line boundary. AMD Zen 4 can only fetch from
-     a single 64-byte cache line per cycle, so a short loop crossing a cache
-     line boundary has a 1-cycle frontend penalty on every iteration. 16 bytes
-     matches what GCC and Clang emit for -falign-loops. Padding before a loop
-     header that is entered by fallthrough from outside the loop is executed (as
-     nops) only once per loop entry. *)
-  if is_loop_header && !Oxcaml_flags.align_loops && !fastcode_flag
-  then D.align ~fill:Nop ~bytes:16
-  else if
-    (* A label that only delimits a DWARF range is not a branch target: aligning
-       it would make the generated code depend on debugging information. *)
-    (not fallthrough) && !fastcode_flag && not is_dwarf_only_label
-  then D.align ~fill:Nop ~bytes:4;
+  (* A label that only delimits a DWARF range is not a branch target: aligning
+     it would make the generated code depend on debugging information. *)
+  if !fastcode_flag && not is_dwarf_only_label
+  then
+    (* Aligning loop headers to 16 bytes makes it less likely that a small loop
+       body straddles a 64-byte cache line boundary. AMD Zen 4 can only fetch
+       from a single 64-byte cache line per cycle, so a short loop crossing a
+       cache line boundary has a 1-cycle frontend penalty on every iteration. 16
+       bytes matches what GCC and Clang emit for -falign-loops. Padding before a
+       loop header that is entered by fallthrough from outside the loop is
+       executed (as nops) only once per loop entry. *)
+    if is_loop_header && !Oxcaml_flags.align_loops
+    then D.align ~fill:Nop ~bytes:16
+    else if not fallthrough
+    then D.align ~fill:Nop ~bytes:4;
   D.define_label lbl
 
 (* Emit an instruction *)

@@ -3,7 +3,7 @@
 exec > "${output}" 2>&1
 
 # first, run the program to make sure it doesn't crash
-${program}
+"${program}" || exit $?
 
 # now check the assembly file produced during compilation: for each function,
 # look for a 16-byte alignment directive immediately preceding a numeric local
