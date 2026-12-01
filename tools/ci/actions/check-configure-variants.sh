@@ -149,6 +149,8 @@ refuses pattern here "unknown codegen variant name 'p\[oa\]ll'" \
 # in the automatic list already (AddressSanitizer brings frame pointers), or
 # is added to it.
 builds enable-asan here "$all" --enable-address-sanitizer
+builds enable-asan-poll here 'asan-fp asan-fp-poll fp fp-sc poll sc' \
+  --enable-address-sanitizer --enable-poll-insertion
 builds enable-fp-poll-sc here 'asan-fp fp fp-poll-sc fp-sc poll sc' \
   --enable-frame-pointers --enable-poll-insertion --enable-stack-checks
 # --disable-<axis>: no variant with the axis is built.
@@ -178,6 +180,7 @@ refuses asan-no-fp here "conflicts with --disable-frame-pointers" \
   --enable-address-sanitizer --disable-frame-pointers
 # arm64: poll and sc, and no variant with frame pointers or AddressSanitizer.
 builds arm64 "$arm64" 'poll sc'
+builds arm64-macos aarch64-apple-darwin 'poll sc'
 refuses arm64-fp "$arm64" "$no_fp" --enable-frame-pointers
 refuses arm64-asan "$arm64" "Address Sanitizer requires Clang on x86_64 Linux" \
   --enable-address-sanitizer
