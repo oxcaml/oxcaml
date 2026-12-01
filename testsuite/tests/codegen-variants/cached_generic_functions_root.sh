@@ -49,7 +49,7 @@ case $mode in
     shift 2
     generate_cached_generic_functions.exe -codegen-variant "$variant" \
       "$tree/$archive" || exit 2
-    "$@" $cached $source -o default-path.exe && ./default-path.exe
+    "$@" $cached $source -o default-path.exe && ./default-path.exe || exit 2
     "$@" $cached -cached-generic-functions-path "$OCAMLLIB/$archive" \
       $source -o root-path.exe && ./root-path.exe
     ;;
