@@ -1,0 +1,42 @@
+Entry point: 0
+
+==== 0 () ====
+  v2 = fun(v1){1 ()} [hint:(value)->int never_inline]
+  v7 = "caml_register_symbol"("Is_int", "camlIs_int__variant_1", v2) 
+  v9 = fun(v8){4 ()} [hint:(value)->int never_inline]
+  v14 = "caml_register_symbol"("Is_int", "camlIs_int__polymorphic_variant_2", v9) 
+  v16 = fun(v15){7 ()} [hint:(value)->int never_inline]
+  v19 = "caml_register_symbol"("Is_int", "camlIs_int__generic_3", v16) 
+  v20 = imm{tag=0; 0 = v2; 1 = v9; 2 = v16}
+  v21 = "caml_register_global"(v20, "Is_int")
+  stop
+
+==== 1 () ====
+  v3 = is_int(v1) [variant_only]
+  v4 = CONST{0}
+  if v3 then 3 () else 2 ()
+
+==== 2 () ====
+  v5 = v1[0]
+  return v5
+
+==== 3 () ====
+  return v4
+
+==== 4 () ====
+  v10 = is_int(v8) [variant_only]
+  v11 = CONST{0}
+  if v10 then 6 () else 5 ()
+
+==== 5 () ====
+  v12 = v8[1]
+  return v12
+
+==== 6 () ====
+  return v11
+
+==== 7 () ====
+  v17 = is_int(v15)
+  return v17
+
+
