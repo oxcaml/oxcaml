@@ -57,6 +57,7 @@ let keyword_table =
     "exn", KWD_EXN;
     "float", KWD_FLOAT;
     "float32", KWD_FLOAT32;
+    "forward", KWD_FORWARD;
     "halt_and_catch_fire", KWD_HCF;
     "hint", KWD_HINT;
     "id", KWD_ID;
@@ -131,6 +132,10 @@ let keyword_table =
     "Vec512_array", STATIC_CONST_VEC512_ARRAY;
     "Float_block", STATIC_CONST_FLOAT_BLOCK;
     "Empty_array", STATIC_CONST_EMPTY_ARRAY;
+
+    (* Built-in constants *)
+    "nan", FLOAT (nan, None);
+    "infinity", FLOAT (infinity, None);
 ]
 
 let ident_or_keyword str =

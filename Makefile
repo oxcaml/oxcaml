@@ -193,6 +193,10 @@ hacking-runtest: _build/_bootinstall
 test-tools: boot-compiler
 	$(dune) build $(ws_main) @middle_end/flambda2/tests/tools/all
 
+.PHONY: boot-test-tools
+boot-test-tools: boot-compiler
+	$(dune) build @middle_end/flambda2/tests/tools/all
+
 ARCHES=amd64 arm64
 .PHONY: check_all_arches
 check_all_arches: _build/_bootinstall

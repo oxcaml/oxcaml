@@ -26,6 +26,8 @@ module type S = sig
 
   val change_depth : from:rec_info_expr -> to_:rec_info_expr -> t
 
+  val change_depth_never_id : from:rec_info_expr -> to_:rec_info_expr -> t
+
   val id : t
 
   val is_id : t -> bool
@@ -65,6 +67,8 @@ module Make (Rec_info_expr : Rec_info_expr0.S) :
        when something gets composed when its own inverse, which happens often in
        the back-and-forth in [Typing_env.add_equation] for instance *)
     if from == to_ then Id else Change_depth { from; to_ }
+
+  let change_depth_never_id ~from ~to_ = Change_depth { from; to_ }
 
   let is_id = function Id -> true | Change_depth _ -> false
 
