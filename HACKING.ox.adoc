@@ -54,129 +54,47 @@ rebuilds the compiler and the test tree without running anything.
     $ make test-one-no-rebuild TEST=typing-local/local.ml
     $ make promote-one-no-rebuild DIR=typing-local
 
-Likewise, `test-no-rebuild` runs the whole testsuite again against the
-compiler in `_install` and the test tree in `_runtest`:
-
-    $ make test-no-rebuild
-
-It needs nothing else from the build: `make test` is `make install_for_test`
-followed by `make test-no-rebuild`.
-
-So the suite also runs on another machine, one that received `_install`,
-`_runtest`, `Makefile.config` and `Makefile.build_config` from the machine
-that built them. That takes more than the four: both trees contain absolute
-paths and code compiled against the builder's C library, so the build must
-have been configured with `--prefix=$PWD/_install`, and the other machine
-needs a checkout of the same commit at the same path, and the same
-architecture, C compiler and C library. `tools/ci/actions/test-build.sh`
-packs the four, and unpacks them only on such a machine.
+Likewise, `test-no-rebuild` runs the whole testsuite against the compiler in
+`_install` and the test tree in `_runtest`: `make test` is `make
+install_for_test` followed by `make test-no-rebuild`. CI runs it on other
+machines than the one that built the two trees:
+`tools/ci/actions/test-build.sh` ships them, and says what such a machine
+must have.
 
 ### Testing other codegen variants and runtimes
 
-One build serves every codegen variant it was configured with (see `ocamlopt
--config-var codegen_variants`), and the testsuite can target any of them:
+The tests target `base` unless `CODEGEN_VARIANT` names another variant that
+this tree builds (any other name is an error before anything runs):
 
     $ make test CODEGEN_VARIANT=fp
     $ make test-one DIR=effects CODEGEN_VARIANT=sc
-    $ make test-one-no-rebuild TEST=effects/test1.ml CODEGEN_VARIANT=fp-sc
-    $ make test-no-rebuild CODEGEN_VARIANT=poll
-
-Without the variable the testsuite targets `base`, which is what `ocamlopt`
-compiles for when nothing selects a variant. Under `CODEGEN_VARIANT=<name>`
-it targets that variant instead. Everything that generates or loads native
-code does so for the variant:
-
-- The native programs that the tests compile and link are built for it: with
-  its flags, against its library tree (the compiler's own libraries and `eval`
-  included) and its runtime.
-- Native expect tests, native toplevel tests and asmgen tests run in the
-  builds of `expect.opt`, `ocamlnat` and the `codegen` tool for the variant,
-  which `make install_for_test` puts in
-  `_runtest/testsuite/tools/variants/<name>`.
-- C code that a test compiles for a native program gets the variant's flags
-  and macros (the `cc` action, `${cflags}`, `${mkexe}`).
-- Scripts, hooks and the other commands that a test writes itself (the
-  program of `run`, a compiler given its command line, `ocamlmklib`) run with
-  the variant as the default of the compilers that they start, and `${stdlib}`
-  is the variant's library tree.
-
-This is how the tests that need poll insertion (everything guarded by
-`multicore;`) or stack checks run at all: no build has another default
-variant than `base`. A test that selects a variant itself, with the
-`codegen_variant` variable, keeps its selection.
-
-Bytecode and JSIR have no codegen variant: bytecode steps, bytecode expect and
-toplevel tests and JSIR tests run as they do without the variable, against the
-library root. No test is skipped because of the variable: what a pass
-skips is what the tests' own guards (`no-stack-checks;`,
-`only-default-codegen;`, ...) exclude for that variant.
-
-The dune tests take the same variable:
-
     $ make runtest CODEGEN_VARIANT=fp
 
-builds and runs them in the build context of the variant (`main-fp`) instead
-of the main context, and `make minimizer CODEGEN_VARIANT=fp` builds the
-minimizer there. In the context of a variant:
+- The upstream testsuite (`test`, `test-no-rebuild`, `test-one`, the
+  `promote` targets and their `-no-rebuild` versions) gives the name to
+  ocamltest as its `-codegen-variant` option: see "Testing a codegen
+  variant" in `ocamltest/OCAMLTEST.org`. With `USE_RUNTIME=d` as well, the
+  test programs link the debug runtime of the variant. With `TEST_ID` (see
+  `testsuite/HACKING.adoc`), the runs for several variants can go on at
+  once in one tree, as long as none of them rebuilds it, which `test`,
+  `test-one` and `promote-one` do.
+- The dune tests (`runtest`) and the minimizer (`minimizer`) build in the
+  dune context of the variant, `main-<name>`, instead of `main`. There the
+  boot compiler compiles the programs of the tests for the variant, and a
+  test that runs a compiler runs the `ocamlopt.opt` of that context, which
+  is itself compiled for the variant and compiles for it: the `OCAMLPARAM`
+  of the context says so. The AddressSanitizer tests check instrumented
+  code only in the context of a variant with AddressSanitizer
+  (`CODEGEN_VARIANT=asan-fp`). `make runtest-llvmize` always runs in the
+  context of `fp`, which the tree has to build: the LLVM backend requires
+  frame pointers.
 
-- The programs that dune compiles for the tests are compiled by the boot
-  compiler, as in the main context, with the variant's flags, against the
-  variant's library tree and runtime.
-- The tests that run a compiler themselves run the `ocamlopt.opt` of that
-  context: the compiler's own code, compiled for the variant and linked with
-  the variant's libraries and runtime. Its default is the variant: the
-  context sets every axis in `OCAMLPARAM`, before the `_`, so a flag that a
-  test passes on purpose still wins (`-disable-poll-insertion`, say).
-- Bytecode has no variant here either: bytecode programs run under the
-  `ocamlrun` that the build installs, as in the main context.
-- The AddressSanitizer backend tests check instrumented code in the context
-  of a variant with AddressSanitizer (`make runtest CODEGEN_VARIANT=asan-fp`)
-  and reduce to one line of output in the others. The tests of the LLVM
-  backend, `make runtest-llvmize`, always run in the context of `fp`, which
-  the build has to include.
-
-Two things remain that no pass covers: the installed compiler executables and
-the bytecode runtime (`ocamlrun`, and what `-custom` links) are always built
-for `base`. The upstream testsuite is never driven by an installed compiler
-that is itself compiled for another variant, and never runs bytecode under a
-runtime built with another variant's C flags (an instrumented `ocamlrun`,
-say).
-
-`CODEGEN_VARIANT` composes with the other knobs of the testsuite:
-
-    $ make test CODEGEN_VARIANT=sc USE_RUNTIME=d OCAMLRUNPARAM=v=0,V=1
-    $ make test-one DIR=parallel CODEGEN_VARIANT=poll RUNPARAM=v=0x400
-
-`USE_RUNTIME=d` links the test programs with the debug runtime of the selected
-variant. Do not select a variant through `OCAMLPARAM` (`frame-pointers=1` and
-the like): the testsuite passes the library tree explicitly, and its
-predicates would not know.
-
-Naming a variant that this tree does not build is an error before anything
-runs; naming `base` is the same as not setting the variable.
-
-The `promote-*` targets accept `CODEGEN_VARIANT` too, because a test that
-only runs under a variant can only be promoted there:
-
-    $ make promote-one TEST=parallel/join.ml CODEGEN_VARIANT=poll
-    $ make test CODEGEN_VARIANT=sc; make promote-failed CODEGEN_VARIANT=sc
-
-Reference files are shared by all variants. If the output of a test really
-depends on the variant, the test needs a guard (`no-frame_pointers;`,
-`stack-checks;`, ...) or its own `codegen_variant` blocks, not a promotion.
-
-Passes can be run side by side by hand: `TEST_ID=<label>` gives a pass
-its own build directories (`_ocamltest.<label>`), log
-(`_runtest/testsuite/_log.<label>`) and failure stamp, so that it does not
-disturb another pass in the same tree. `promote-failed` with the same
-`TEST_ID` promotes the failures of that pass.
-
-    $ make install_for_test
-    $ make test-no-rebuild CODEGEN_VARIANT=fp TEST_ID=fp &
-    $ make test-no-rebuild CODEGEN_VARIANT=sc TEST_ID=sc &
-
-`test`, `test-one` and `promote-one` rebuild `_runtest` first: do not start
-them while another pass is running in the same tree.
+This is how the tests that need poll insertion or stack checks run at all:
+no build has another default than `base`. Do not select a variant through
+`OCAMLPARAM` here: ocamltest names the library trees itself, and its
+predicates do not read the variable. No run covers an installed compiler
+or a bytecode runtime that is built for another variant: there is none
+(see "How the build makes the variants" below).
 
 ## Debugging
 

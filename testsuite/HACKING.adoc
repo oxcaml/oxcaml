@@ -8,25 +8,21 @@ More control is available from the `testsuite/` subdirectory (here):
 and you can use `make one DIR=tests/foo` to run the tests of
 a specific sub-directory.
 
-Variables given to `make` select how the tests run:
+Two variables given to `make` are for codegen variants:
 
-- `USE_RUNTIME=d` runs the test programs with the debug runtime.
-- `RUNPARAM=<params>` adds to `OCAMLRUNPARAM` for the test programs only
-  (not for the compilers).
-- `CODEGEN_VARIANT=<name>` runs the tests for another codegen variant of the
-  compiler under test than `base` (`fp`, `sc`, `poll`, ...; see `ocamlopt
-  -config-var codegen_variants`): the native test
-  programs are built for it, and native expect, toplevel and asmgen tests
-  run in the builds of their host programs for it. A test that selects a
-  variant itself keeps its selection. Bytecode and JSIR have no codegen
-  variant and run as usual.
-- `TEST_ID=<label>` keeps a run apart from other runs in the same tree, so
-  that several can go on at once: its build directories are named
-  `_ocamltest.<label>` and its log `_log.<label>`.
+- `CODEGEN_VARIANT=<name>` runs the tests for the codegen variant `<name>`
+  of the compiler under test instead of `base`: it is the `-codegen-variant`
+  option of ocamltest (see "Testing a codegen variant" in
+  `ocamltest/OCAMLTEST.org`).
+- `TEST_ID=<label>` keeps a run apart from the other runs in the same tree,
+  so that the runs for several variants can go on at once: its build
+  directories are named `_ocamltest.<label>` and its log `_log.<label>`
+  (`_log.<label>.one` for `make one`). `promote-failed` with the same label
+  promotes the failures of a whole run with that label.
 
 From the root directory, `make test`, `make test-no-rebuild`, `make
-test-one` and the `promote` targets take the same
-variables; see `HACKING.ox.adoc` there.
+test-one` and the `promote` targets take the same variables; see
+`HACKING.ox.adoc` there.
 
 == Writing new tests
 
@@ -79,9 +75,10 @@ Promoting a test is done using the `make promote DIR=tests/foo`
 target. In general `make promote` accepts the same arguments (`TEST`,
 `LIST`) as `make one` -- there is no analogue to `make all`.
 
-Reference files are shared by every codegen variant. `make promote` accepts
-`CODEGEN_VARIANT`, for the tests that only run under a variant, and says so
-when it is set.
+Reference files are shared by every codegen variant: a test whose output
+depends on the variant needs a guard or its own `codegen_variant` blocks,
+not a promotion. `make promote` accepts `CODEGEN_VARIANT`, for the tests
+that only run under a variant.
 
 Typical use-cases for promotion are changes to a compiler message that
 occurs in the reference results, or code modifications that change
