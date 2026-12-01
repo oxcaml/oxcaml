@@ -685,8 +685,7 @@ let convert_block (env : env) (block : block) : Cfg.basic_block =
       exn = None;
       can_raise;
       is_trap_handler;
-      cold = Block.cold block;
-      is_loop_header = false
+      cold = Block.cold block
     }
   in
   Sub_cfg.set_block_entry_debuginfo cfg_block (Block.entry_dbg block);
@@ -785,8 +784,7 @@ let make_entry_block env cfg ~ssa_entry_label ~fun_arg_locs : Cfg.basic_block =
     exn = None;
     can_raise = false;
     is_trap_handler = false;
-    cold = false;
-    is_loop_header = false
+    cold = false
   }
 
 (** Prepend the function-entry prologue to [entry]'s CFG block: param

@@ -100,7 +100,7 @@ and instruction_desc =
       { label : label;
         is_loop_header : bool
             (* the block starting at this label is a loop header that is not
-               cold, see [Cfg.basic_block.is_loop_header] *)
+               cold; loop headers are computed by [Cfg_to_linear] *)
       }
   | Llabel_for_dwarf of label
       (** Only delimits DWARF ranges, never a jump target. *)

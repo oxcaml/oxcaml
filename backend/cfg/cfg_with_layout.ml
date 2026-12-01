@@ -494,8 +494,7 @@ let insert_block :
           exn = None;
           can_raise = false;
           is_trap_handler = false;
-          cold = predecessor_block.cold;
-          is_loop_header = false
+          cold = predecessor_block.cold
         }
       in
       add_block cfg_with_layout block ~after:predecessor_block.start;

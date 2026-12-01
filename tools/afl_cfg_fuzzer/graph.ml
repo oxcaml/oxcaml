@@ -144,8 +144,7 @@ let to_cfg (graph : t) ~keep =
           exn = Option.map label_of_node graph.exn_successor.(node);
           can_raise = Cfg.can_raise_terminator terminator.desc;
           is_trap_handler = false;
-          cold = false;
-          is_loop_header = false
+          cold = false
         }
       in
       Label.Tbl.replace cfg.blocks block.start block

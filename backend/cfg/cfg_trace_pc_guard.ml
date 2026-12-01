@@ -321,8 +321,7 @@ let instrument_block cfg_with_layout { label; dbg } ~index =
       exn = block.exn;
       can_raise = block.can_raise;
       is_trap_handler = false;
-      cold = block.cold;
-      is_loop_header = false
+      cold = block.cold
     }
   in
   DLL.transfer ~to_:rest.body ~from:block.body ();
@@ -343,8 +342,7 @@ let instrument_block cfg_with_layout { label; dbg } ~index =
       exn = None;
       can_raise = false;
       is_trap_handler = false;
-      cold = true;
-      is_loop_header = false
+      cold = true
     }
   in
   DLL.add_end call.body
