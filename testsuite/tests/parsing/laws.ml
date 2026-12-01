@@ -1,5 +1,5 @@
 (* TEST
- flags = "-extension laws -dsource";
+ flags = "-allow-laws -dsource";
  expect;
 *)
 

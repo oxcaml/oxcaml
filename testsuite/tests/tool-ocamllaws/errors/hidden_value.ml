@@ -1,7 +1,7 @@
 (* TEST
  readonly_files = "hidden_value.mli";
  setup-ocamlopt.opt-build-env;
- flags = "-extension laws";
+ flags = "-allow-laws";
  module = "hidden_value.mli";
  ocamlopt.opt;
  module = "";

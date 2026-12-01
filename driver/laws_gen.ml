@@ -1235,5 +1235,5 @@ let generate_laws ~unit (impl : Typedtree.implementation) =
     (Format.asprintf "%a@." Pprintast.structure (implementation names items))
 
 let generate ~unit impl =
-  if Language_extension.is_enabled Laws then generate_laws ~unit impl
+  if !Clflags.allow_laws then generate_laws ~unit impl
   else Laws_data.none

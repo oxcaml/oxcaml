@@ -1,7 +1,7 @@
 (* TEST
  readonly_files = "law_trace.ml examples.ml";
  setup-ocamlc.byte-build-env;
- flags = "-extension laws";
+ flags = "-allow-laws";
  module = "examples.ml";
  ocamlc.byte;
  script = "${ocamlrun} ${ocamlsrcdir}/tools/ocamllaws extract \

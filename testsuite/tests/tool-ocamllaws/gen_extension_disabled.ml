@@ -9,6 +9,6 @@
  check-program-output;
 *)
 
-(* Without the laws extension, a unit records no laws data. *)
+(* Without [-allow-laws], a unit records no laws data. *)
 
 let x = 1

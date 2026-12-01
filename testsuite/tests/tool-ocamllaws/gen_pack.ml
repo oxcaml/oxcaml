@@ -1,6 +1,6 @@
 (* TEST
  setup-ocamlopt.opt-build-env;
- flags = "-extension laws -for-pack Packed";
+ flags = "-allow-laws -for-pack Packed";
  module = "gen_pack.ml";
  ocamlopt.opt;
  unset module;
@@ -15,7 +15,7 @@
  check-program-output;
 *)
 
-(* A pack is not compiled from a unit and records no laws file, so asking
-   for one is an error. *)
+(* A pack is not compiled from a unit and records no laws data, so asking
+   for its laws is an error. *)
 
 law_? trivial : 1 = 1

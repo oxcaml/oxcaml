@@ -117,6 +117,7 @@ type error =
       { variable : string; jkind : jkind_lr }
   | Law_in_recursive_module of { module_name : string; law : string }
   | Law_in_generative_functor
+  | Laws_not_allowed
 
 
 exception Error_forward of Location.error
@@ -2336,7 +2337,8 @@ let law_type_variables ty =
 
 let transl_law env (ld : Parsetree.law_declaration)
     : Typedtree.law_declaration =
-  Language_extension.assert_enabled ~loc:ld.plaw_loc Laws ();
+  if not !Clflags.allow_laws then
+    Error.log_and_raise ld.plaw_loc env Laws_not_allowed;
   (* Shadowing in law parameters causes issues in the generated code, so we
      disallow shadowing. *)
   List.fold_left
@@ -6199,6 +6201,11 @@ let report_error ~loc env = function
   | Law_in_generative_functor ->
       Location.errorf ~loc
         "Laws in the body of a generative functor are not supported."
+  | Laws_not_allowed ->
+      Location.errorf ~loc
+        "@[Laws are not allowed in this compilation unit.@ \
+         Pass %a to the compiler to allow them.@]"
+        Style.inline_code "-allow-laws"
 
 let report_error env ~loc err =
   Printtyp.wrap_printing_env ~error:true env

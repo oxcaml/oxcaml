@@ -1,6 +1,6 @@
 (* TEST
  setup-ocamlopt.opt-build-env;
- flags = "-extension laws";
+ flags = "-allow-laws";
  module = "empty.ml";
  ocamlopt.opt;
  script = "${ocamlrun} ${ocamlsrcdir}/tools/ocamllaws extract \
@@ -9,7 +9,7 @@
  output = "${test_build_directory}/empty_laws.ml";
  reference = "${test_source_directory}/empty_laws.ml.reference";
  check-program-output;
- flags = "-extension laws";
+ flags = "-allow-laws";
  module = "empty_laws.ml";
  ocamlopt.opt;
 *)

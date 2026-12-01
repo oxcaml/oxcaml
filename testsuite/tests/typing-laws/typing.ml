@@ -1,5 +1,5 @@
 (* TEST
- flags = "-extension laws";
+ flags = "-allow-laws";
  expect;
 *)
 

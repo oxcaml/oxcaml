@@ -1,6 +1,6 @@
 (* TEST
  setup-ocamlopt.opt-build-env;
- flags = "-extension laws";
+ flags = "-allow-laws";
  module = "gen_extension_enabled.ml";
  ocamlopt.opt;
  script = "${ocamlrun} ${ocamlsrcdir}/tools/ocamllaws extract \
@@ -11,7 +11,7 @@
  ocamlopt.opt;
 *)
 
-(* With the laws extension, a unit records a laws file. This test extracts the
+(* With [-allow-laws], a unit records laws data. This test extracts a laws
    file and checks that it compiles.  *)
 
 let double x = 2 * x
