@@ -183,7 +183,6 @@ resumption (value: bytes copied).
 @since 5.4 *)
 | EV_C_MAJOR_SLICE_SWEEP_WORK
 (**
-<<<<<<< OxCaml
 Words of sweeping work performed in the major slice that just ended,
 excluding ephemeron sweeping. Only emitted if non-zero.
 @since 5.5 *)
@@ -202,28 +201,18 @@ ended. Only emitted if non-zero.
 Words of ephemeron sweeping work performed in the major slice that just
 ended. Only emitted if non-zero.
 @since 5.5 *)
-||||||| Upstream OCaml
-Total {b words} promoted from the minor heap of this Domain to the major heap
-in the last minor collection.
-@since 5.4
-*)
-=======
-Total {b words} promoted from the minor heap of this Domain to the major heap
-in the last minor collection.
-@since 5.4
-*)
 | EV_C_MAJOR_DIRECT_ALLOCATED_WORDS
 (**
 Direct allocations to the major heap of this Domain in {b words}, since the
 last major slice. This excludes words promoted from the minor heap, which are
-counted in EV_C_MAJOR_ALLOCATED_WORDS.
+counted in EV_C_MAJOR_SLICE_ALLOC_WORDS.
 @since 5.6
 *)
 | EV_C_MAJOR_SUSPENDED_ALLOCATED_WORDS
 (**
 Allocations of this Domain in {b words} that were suspended during a GC
 ramp-up phase, since the last major slice. The major slice paces against
-EV_C_MAJOR_ALLOCATED_WORDS less this counter plus
+EV_C_MAJOR_SLICE_ALLOC_WORDS less this counter plus
 EV_C_MAJOR_RESUMED_ALLOCATED_WORDS. Zero outside a ramp-up phase.
 @since 5.6
 *)
@@ -234,7 +223,6 @@ last major slice. Work suspended during a ramp-up phase and never resumed is
 never collected against.
 @since 5.6
 *)
->>>>>>> ocaml/ocaml#15001
 
 (** The type for span events emitted by the runtime. *)
 type runtime_phase =
@@ -508,17 +496,13 @@ This includes time spent trying to become stop-the-world leader.
 Event spanning a domain cleaning ephemerons at the end of a minor collection.
 @since 5.4
 *)
-<<<<<<< OxCaml
 | EV_MINOR_DEPENDENT
-||||||| Upstream OCaml
-=======
 | EV_EXPLICIT_GC_RAMP_UP
 (**
 Event spanning a call to Gc.ramp_up, during which the major slice suspends the
 collection work that new allocations would otherwise incur.
 @since 5.6
 *)
->>>>>>> ocaml/ocaml#15001
 
 (** Lifecycle events for Runtime_events and domains. *)
 type lifecycle =
