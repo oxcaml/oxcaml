@@ -942,8 +942,9 @@ stdenv.mkDerivation {
 
   postInstall =
     ''
-      # Without OCAMLPARAM: a setting of the build environment would
-      # otherwise choose the variant that the archives are generated for.
+      # -codegen-variant alone chooses the variant that an archive is
+      # generated for: the generator does not read OCAMLPARAM, so clearing
+      # the variable here changes nothing.
       # The library root holds base, named like the other variants below.
       env -u OCAMLPARAM $out/bin/generate_cached_generic_functions.exe \
         -codegen-variant base $out/lib/ocaml/cached-generic-functions

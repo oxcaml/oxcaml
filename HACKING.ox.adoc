@@ -295,9 +295,10 @@ file that should be the root's differs from it. What it installs in `bin`,
 `-use-cached-generic-functions` links the `cached-generic-functions.a` of
 the tree of the selected variant: the root's for `base`, and
 `variants/<name>/cached-generic-functions.a`
-(`Asmlink.cached_generic_functions_archive`). Installations do not come
-with these archives: `generate_cached_generic_functions.exe
--codegen-variant <name> <file>` writes one.
+(`Asmlink.cached_generic_functions_archive`). `make install` installs none
+of these archives: `generate_cached_generic_functions.exe -codegen-variant
+<name> <file>` writes one. The nix package (`default.nix`) has the archive
+of the root and of every variant's tree, and not the generator.
 
 ### Adding an axis
 
