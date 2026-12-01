@@ -131,6 +131,10 @@ refuses listed-asan no-asan "'asan-fp' cannot be built: .*$cannot_link" \
   --with-codegen-variants=asan-fp
 refuses enabled-asan no-asan "--enable-address-sanitizer: .*$cannot_link" \
   --enable-address-sanitizer
+# The option that used to allow a program several domains is accepted, on
+# and off, and changes nothing.
+builds multidomain here "$all" --enable-multidomain
+builds no-multidomain here "$all" --disable-multidomain
 # No variant, variants without frame pointers, and one with frame pointers
 # where the user's flags drop them: for the C flags, below.
 builds none here '' --disable-codegen-variants
@@ -325,7 +329,7 @@ configuration() {
     cat runtime/caml/m.h runtime/caml/s.h utils/config.generated.ml)
 }
 configuration control > "$work/control.configuration"
-for name in enable-asan enable-fp-poll-sc; do
+for name in enable-asan enable-fp-poll-sc multidomain no-multidomain; do
   configuration "$name" > "$work/$name.configuration"
   if cmp -s "$work/control.configuration" "$work/$name.configuration"; then
     echo "${run[$name]}: sets no default"
@@ -366,5 +370,19 @@ if grep -q "$notice" "$work/control/log"; then
   fail control "a configure without an option of an axis prints the \
 notice about defaults"
 fi
+
+# With --enable-multidomain or --disable-multidomain, its last two lines
+# say that the option has no effect and what a program needs to run several
+# domains.
+for name in multidomain no-multidomain; do
+  if tail -n 2 "$work/$name/log" |
+       grep -q -- "${run[$name]#configure }: this option has no effect" &&
+     tail -n 1 "$work/$name/log" | grep -q 'compiled with poll insertion'; then
+    echo "${run[$name]}: says that the option has no effect"
+  else
+    fail "$name" "${run[$name]} does not end with the notice that the \
+option has no effect"
+  fi
+done
 
 if $failed; then exit 1; fi

@@ -32,6 +32,13 @@
         packages = {
           inherit oxcaml;
           inherit (merlinPackages) merlin-lib dot-merlin-reader merlin;
+          # The compiler with other parameters, which name another codegen
+          # variant than the poll of oxcaml (see default.nix): fp-poll,
+          # asan-fp-poll and base. With no flag, the ocamlopt of each
+          # compiles for base, like that of oxcaml.
+          oxcaml-fp = oxcaml.override { framePointers = true; };
+          oxcaml-asan = oxcaml.override { addressSanitizer = true; };
+          oxcaml-no-parallelism = oxcaml.override { multidomain = false; };
           ppxlib = oxcaml.mkPpxlibLibs oxcaml;
           jsoo = oxcaml.mkJsooLibs oxcaml;
           jsoo-smoke-test = oxcaml.mkJsooSmokeTest oxcaml;
@@ -39,16 +46,23 @@
           default = oxcaml;
         };
 
-        checks = lib.attrsets.filterAttrs (key: drv: !(drv.meta.broken or false)) {
-          inherit (self.packages.${system})
-            oxcaml
-            ppxlib
-            jsoo
-            jsoo-smoke-test
-            installed-libraries
-            merlin
-            ;
-        };
+        checks = lib.attrsets.filterAttrs (key: drv: !(drv.meta.broken or false)) (
+          {
+            inherit (self.packages.${system})
+              oxcaml
+              oxcaml-fp
+              oxcaml-asan
+              ppxlib
+              jsoo
+              jsoo-smoke-test
+              installed-libraries
+              merlin
+              ;
+          }
+          // lib.optionalAttrs (system == "x86_64-linux") {
+            inherit (self.packages.${system}) oxcaml-no-parallelism;
+          }
+        );
 
         formatter = pkgs.nixfmt-tree;
 
@@ -81,15 +95,23 @@
       # What .github/workflows/oxfuzzer.yml fuzzes.
       oxfuzzerGithubActions =
         let
-          # The part of githubActions' matrix for the compiler, so every row
-          # is a check the trusted Nix workflow built (and pushed to the
-          # cache) for the commit being fuzzed: on a system where the
-          # compiler is broken it is missing from self.checks and drops out
-          # of both. Each row is the very derivation the trusted workflow
-          # built, so fuzzing only downloads it.
-          compiler = nix-github-actions.lib.mkGithubMatrix {
+          # The part of githubActions' matrix for these compilers, so every
+          # row is a check the trusted Nix workflow built (and pushed to the
+          # cache) for the commit being fuzzed: a compiler that is broken on
+          # a system is missing from self.checks and drops out of both. Each
+          # row is the very derivation the trusted workflow built, so fuzzing
+          # only downloads it.
+          compilers = nix-github-actions.lib.mkGithubMatrix {
             checks = builtins.mapAttrs (
-              _system: nixpkgs.lib.filterAttrs (name: _drv: name == "oxcaml")
+              _system:
+              nixpkgs.lib.filterAttrs (
+                name: _drv:
+                builtins.elem name [
+                  "oxcaml"
+                  "oxcaml-fp"
+                  "oxcaml-asan"
+                ]
+              )
             ) self.githubActions.checks;
             # Fuzzing is CPU-bound: runners at least as large as
             # githubActions'.
@@ -100,30 +122,16 @@
             };
           };
 
-          # The other codegen variants of that compiler to fuzz, by row
-          # name: the OCAMLPARAM that selects each one when the fuzzed
-          # programs are compiled. Of the systems above, only x86_64-linux
-          # builds them.
-          variants = {
-            oxcaml-fp = "_,frame-pointers=1";
-            oxcaml-asan = "_,asan=1,frame-pointers=1";
-          };
-
-          # The compiler's rows and, after each one whose install serves
-          # the variants, a row per variant. A variant's row names the same
-          # check as the compiler's, so it downloads the same install; the
-          # workflow sets OCAMLPARAM from `ocamlparam`.
-          all = compiler // {
-            matrix = compiler.matrix // {
-              include = builtins.concatMap (
-                row:
-                [ (row // { ocamlparam = ""; }) ]
-                ++ nixpkgs.lib.optionals (row.system == "x86_64-linux") (
-                  nixpkgs.lib.mapAttrsToList (
-                    name: ocamlparam: row // { inherit name ocamlparam; }
-                  ) variants
-                )
-              ) compiler.matrix.include;
+          # With no flag each of these compilers compiles for the base
+          # codegen variant. A row fuzzes the variant that its package
+          # requires and tests (poll for oxcaml, fp-poll for oxcaml-fp,
+          # asan-fp-poll for oxcaml-asan): the workflow sets OCAMLPARAM to
+          # the package's `ocamlparam` for the compilers of the fuzzed cases.
+          all = compilers // {
+            matrix = compilers.matrix // {
+              include = map (
+                row: row // { inherit (self.checks.${row.system}.${row.name}) ocamlparam; }
+              ) compilers.matrix.include;
             };
           };
 

@@ -6,15 +6,15 @@
 #
 # When the trusted Nix workflow (nix-github-actions-trusted.yml) succeeds
 # for a push to main, this workflow fuzzes the commit it built. It fuzzes
-# each row of the flake's `oxfuzzerGithubActions` matrix in its own job,
-# with its own seed: the `oxcaml` compiler on each system where it builds
-# and, on x86_64 Linux, two more codegen variants that the same compiler
-# serves, frame pointers (oxcaml-fp) and AddressSanitizer with frame
-# pointers (oxcaml-asan). A variant's row uses the same compiler as the
-# oxcaml row and selects the variant with OCAMLPARAM: the native code of
-# the fuzzed programs, the libraries and the runtime they link are the
-# variant's, while the compiler itself and the bytecode runtime are the
-# same in every row.
+# each compiler in the flake's `oxfuzzerGithubActions` matrix (oxcaml,
+# oxcaml-fp and oxcaml-asan, on the systems where they build) in its own
+# job, with its own seed. With no flag each of them compiles for the base
+# codegen variant: a row sets OCAMLPARAM to select the variant that its
+# compiler was built to require and test, which has poll insertion in all
+# three (poll for oxcaml, fp-poll for oxcaml-fp, asan-fp-poll for
+# oxcaml-asan). The native code of the fuzzed programs, the libraries and
+# the runtime they link are that variant's; the compiler itself and the
+# bytecode runtime are built for base in every row.
 #
 # The compilers come from the `oxcaml` cachix cache, which the trusted
 # workflow fills and this one only reads. A compiler missing from the
@@ -209,13 +209,13 @@ jobs:
       contents: read
     env:
       FUZZ_SHA: ${{ needs.select.outputs.sha }}
-      # The compiler's check, for example
-      # githubActions.checks.x86_64-linux.oxcaml.
+      # For example githubActions.checks.x86_64-linux."oxcaml-asan".
       ATTR: ${{ matrix.attr }}
       VARIANT: ${{ matrix.name }}
-      # What OCAMLPARAM selects the row's codegen variant with. Empty for
-      # the compiler's default variant, and when the flake of the commit
-      # being fuzzed has no such rows.
+      # What OCAMLPARAM selects the row's codegen variant with, for example
+      # asan=1,frame-pointers=1,poll-insertion=1,_. Empty when the flake of
+      # the commit being fuzzed gives its rows none: its compilers then
+      # compile for their variants with no flag.
       VARIANT_OCAMLPARAM: ${{ matrix.ocamlparam }}
       SYSTEM: ${{ matrix.system }}
       # Input defaults apply only to manual runs: automatic runs have no

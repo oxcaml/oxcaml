@@ -15,9 +15,14 @@
   },
   # Short commit hash of src, recorded in the js_of_ocaml version.
   gitRev ? null,
+  addressSanitizer ? false,
   dev ? false,
   flambdaInvariants ? false,
+  framePointers ? addressSanitizer,
+  multidomain ? true,
   ocamltest ? true,
+  pollInsertion ? multidomain,
+  stackChecks ? false,
   warnError ? true,
   oxcamlClang ? false,
   oxcamlLldb ? false,
@@ -34,10 +39,52 @@ let
   # js_of_ocaml is built on top of ppxlib.
   needsPpxlibSources = withAstDependentLibs || withJsoo;
 
-  # Build with clang unconditionally: the codegen-variant axes are
-  # per-invocation choices against this single install, and the
-  # AddressSanitizer variants require a Clang-built runtime (gcc-built
-  # asan runtimes never worked).
+  # The codegen variant that the parameters name: the axes that are true, in
+  # the order of the variants' names. configure is told to require it (an
+  # --enable-<axis> option for each parameter that is true, which adds the
+  # variant to those that every build has), the check phase tests it, and
+  # `ocamlparam` selects it. The parameters do not change what the
+  # package's ocamlopt compiles with no flag, which is base as for every
+  # installation: a build gets the variant by setting OCAMLPARAM to
+  # `ocamlparam` (keys before the "_", so that a flag on a command line
+  # still overrides them). A parameter that is false passes nothing to
+  # configure: --disable-<axis> would leave out every variant with the
+  # axis. AddressSanitizer brings frame pointers with it, as for configure.
+  # Only the libraries of the compiler distribution are built for every
+  # variant: ppxlib, its dependencies and the js_of_ocaml libraries that the
+  # package ships, like the flake's ppxlib and jsoo packages, are built for
+  # base and do not link into a program of another variant.
+  codegenAxes =
+    lib.optional addressSanitizer {
+      token = "asan";
+      key = "asan";
+    }
+    ++ lib.optional (framePointers || addressSanitizer) {
+      token = "fp";
+      key = "frame-pointers";
+    }
+    ++ lib.optional pollInsertion {
+      token = "poll";
+      key = "poll-insertion";
+    }
+    ++ lib.optional stackChecks {
+      token = "sc";
+      key = "stack-checks";
+    };
+  codegenVariant =
+    if codegenAxes == [ ] then
+      "base"
+    else
+      lib.concatMapStringsSep "-" (axis: axis.token) codegenAxes;
+  ocamlparam = lib.concatMapStrings (axis: "${axis.key}=1,") codegenAxes + "_";
+
+  # Build with clang whatever the parameters are, and not for
+  # addressSanitizer alone: on x86-64 Linux the variant with
+  # AddressSanitizer (asan-fp) is among those that configure builds by
+  # itself for every package, and it leaves that variant out unless the C
+  # compiler is a Clang that links AddressSanitizer executables (the
+  # runtime of the variant relies on attributes that only Clang has). The
+  # other systems, where no variant needs it, are built with it as well.
   stdenv = pkgs.clangStdenv;
 
   # Build configure flags based on features
@@ -59,6 +106,12 @@ let
       (mkFlag warnError "warn-error")
       (mkFlag ocamltest "ocamltest")
       (mkFlag syntaxQuotations "syntax-quotations")
+    ]
+    ++ lib.optional addressSanitizer "--enable-address-sanitizer"
+    ++ lib.optional framePointers "--enable-frame-pointers"
+    ++ lib.optional pollInsertion "--enable-poll-insertion"
+    ++ lib.optional stackChecks "--enable-stack-checks"
+    ++ [
       # Record an absolute C (and C++) compiler rather than the bare `clang`
       # this derivation's stdenv puts on its own build PATH: consumers of the
       # installed compiler (ocamlopt's Config.c_compiler, the -config output,
@@ -860,6 +913,21 @@ let
     };
   };
 in
+# `multidomain` is the default of `pollInsertion` and nothing else: every
+# runtime supports several domains, and a program may run them when it is
+# compiled with poll insertion. So polls without several domains cannot be
+# had.
+assert lib.assertMsg (pollInsertion -> multidomain) (
+  "oxcaml: pollInsertion = true with multidomain = false is not supported: "
+  + "nothing limits a program compiled with poll insertion to one domain "
+  + "when it is built (OCAMLRUNPARAM=d=1 limits a run)"
+);
+# No codegen variant has AddressSanitizer together with stack checks:
+# configure refuses the two options together.
+assert lib.assertMsg (!(addressSanitizer && stackChecks)) (
+  "oxcaml: addressSanitizer = true with stackChecks = true is not supported: "
+  + "no codegen variant has AddressSanitizer together with stack checks"
+);
 stdenv.mkDerivation {
   pname = "oxcaml";
   version = "5.4.0+ox";
@@ -929,8 +997,10 @@ stdenv.mkDerivation {
       # See https://github.com/NixOS/nixpkgs/issues/419771.
       # The filenames in testsuite/tests/unicode get mangled by the cc and ld
       # wrappers used by nix with clang: the magic shell variables disable them.
+      # The dune tests, the upstream testsuite and the minimizer, for the
+      # codegen variant that the parameters name.
       NIX_CC_USE_RESPONSE_FILE=0 NIX_LD_USE_RESPONSE_FILE=0 \
-        make SHELL="$SHELL" ci
+        make SHELL="$SHELL" ci CODEGEN_VARIANT=${codegenVariant}
     ''
     + lib.optionalString withJsoo ''
       # The tests of the js_of_ocaml that the package ships, as built with it.
@@ -985,6 +1055,13 @@ stdenv.mkDerivation {
 
   shellHook =
     let
+      # The test targets are for base unless they are given a variant. The
+      # package's check phase runs this one, for the variant that the
+      # parameters name.
+      variantCommands = lib.optionalString (codegenVariant != "base") (
+        "  make ci CODEGEN_VARIANT=${codegenVariant}\n"
+        + "                           - Run the tests of the package's check phase\n"
+      );
       astDependentLibsCommands =
         if needsPpxlibSources then
           "  make ppxlib-build        - Build ppxlib and its dependencies\n"
@@ -1031,17 +1108,18 @@ stdenv.mkDerivation {
         make install             - Install
         make test                - Run all tests
         make test-one TEST=...   - Run a single test
-      ${astDependentLibsCommands}${jsooCommands}${merlinCommands}EOF
+      ${variantCommands}${astDependentLibsCommands}${jsooCommands}${merlinCommands}EOF
     '';
 
-  # No meta.broken: the compiler builds on every platform this expression
-  # supports. configure computes the list of codegen variants that the
-  # platform has besides base (some with frame pointers and AddressSanitizer
-  # on x86-64 only), and nothing here requires a variant that it could
-  # refuse.
-  meta = { };
+  # configure refuses to require a variant with frame pointers where they
+  # are not supported.
+  meta =
+    { } // (if framePointers && !pkgs.stdenv.hostPlatform.isx86_64 then { broken = true; } else { });
 
   passthru = {
+    # The OCAMLPARAM that selects the codegen variant that the parameters
+    # name (see codegenAxes above): "poll-insertion=1,_" by default.
+    inherit ocamlparam;
     inherit
       ocaml_4_14_2
       ocaml_5_4_0

@@ -169,10 +169,21 @@ The `--enable-<axis>` options used to make their settings the default of
 the compiler. A build that relied on such a default now selects the
 variant where it compiles, for example with `OCAMLPARAM=frame-pointers=1,_`
 in its environment: `configure` says so at its end when it is given an
-`--enable-<axis>` or `--disable-<axis>` option. `--enable-multidomain` is
-gone, and `configure` only warns that it does not know the option: every
-runtime supports several domains (`caml/m.h` still defines `MULTIDOMAIN`),
-and a program gets them with poll insertion.
+`--enable-<axis>` or `--disable-<axis>` option. `--enable-multidomain` and
+`--disable-multidomain` are accepted and have no effect, which `configure`
+also says at its end: every runtime supports several domains (`caml/m.h`
+still defines `MULTIDOMAIN`), and a program gets them with poll insertion.
+
+The nix package (`default.nix`) is no exception: its `ocamlopt` compiles
+for `base` when it is given no flag. Its parameters `addressSanitizer`,
+`framePointers`, `pollInsertion` and `stackChecks` name one variant, the
+one with the axes that are true (`poll` by default; `multidomain` is only
+the default of `pollInsertion`): the package requires it of `configure`,
+tests it in its check phase (`make ci CODEGEN_VARIANT=<name>`), and has the
+`OCAMLPARAM` that selects it as `passthru.ocamlparam` (`poll-insertion=1,_`
+by default). The libraries that the package ships beside the compiler
+(ppxlib, its dependencies, js_of_ocaml) are built for `base` only, like any
+library outside the library root.
 
 One thing outside the trees of the variants depends on the list. When it
 has a variant with frame pointers, as it has by default on x86-64, the C

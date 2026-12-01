@@ -912,6 +912,15 @@ AC_ARG_ENABLE([keep-compiler-asm],
   [],
   [enable_keep_compiler_asm=no])
 
+dnl Accepted for the command lines that were written when this option
+dnl allowed a program more than one domain.  It chooses nothing: see the
+dnl notice at the end of this file.
+AC_ARG_ENABLE([multidomain],
+  [AS_HELP_STRING([--enable-multidomain],
+    [has no effect: every runtime supports several domains, and by default
+     a program may run more than one when it is compiled with poll
+     insertion])])
+
 AC_ARG_ENABLE([assembler-suitable-for-dissector],
   [AS_HELP_STRING([--enable-assembler-suitable-for-dissector@<:@=PATH@:>@],
     [Use LLVM assembler with large code mode for dissector. If PATH is not
@@ -4184,3 +4193,16 @@ AS_IF([test -n "$codegen_axis_options"],
         '$codegen_example_variant',
         OCAMLPARAM=${codegen_example_ocamlparam}_]))],
      [AC_MSG_NOTICE([this configuration builds the 'base' variant only])])])
+
+dnl --enable-multidomain used to be what allowed a program more than one
+dnl domain, and required --enable-poll-insertion.  Say what decides now.
+AS_IF([test -n "$enable_multidomain"],
+  [AS_IF([test x"$enable_multidomain" = "xno"],
+     [multidomain_option=--disable-multidomain],
+     [multidomain_option=--enable-multidomain])
+   AC_MSG_NOTICE(m4_normalize([$multidomain_option: this option has no
+     effect; every runtime supports several domains]))
+   AC_MSG_NOTICE(m4_normalize([by default a program may run more than one
+     domain when it is compiled with poll insertion (-enable-poll-insertion,
+     or poll-insertion=1 in OCAMLPARAM); OCAMLRUNPARAM=d=<n> sets the limit
+     of a run]))])
