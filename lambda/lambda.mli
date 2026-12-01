@@ -513,6 +513,7 @@ type primitive =
     corresponding C struct. *)
 and extern_repr =
   | Same_as_ocaml_repr of Jkind.Sort.Const.t
+  | Tagged_immediate
   | Unpacked_product of Jkind.Sort.Const.t
   | Unboxed_float of boxed_float
   | Unboxed_vector of boxed_vector
@@ -1623,6 +1624,12 @@ val may_allocate_in_region : lambda -> bool
 (* Returns [external_call_description] for [Pccall] assuming arguments
    and result all have layout [value] *)
 val simple_prim_on_values
+:  name:string
+-> arity:int
+-> alloc:bool
+-> external_call_description
+
+val simple_prim_on_values_returning_int
 :  name:string
 -> arity:int
 -> alloc:bool

@@ -233,7 +233,7 @@ let extern_repr_of_native_repr:
 let sort_of_native_repr ~poly_sort repr =
   match extern_repr_of_native_repr ~poly_sort repr with
   | Same_as_ocaml_repr s | Unpacked_product s -> s
-  | (Unboxed_float _ | Unboxed_or_untagged_integer _ |
+  | (Tagged_immediate | Unboxed_float _ | Unboxed_or_untagged_integer _ |
      Unboxed_vector _ | Unboxed_mask) ->
     Jkind.Sort.Const.scannable
   | Raw_pointer -> Jkind.Sort.Const.(product [scannable; bits64])
@@ -242,7 +242,7 @@ let sort_of_native_repr_or_elided ~poly_sort = function
   | Elided_void -> Jkind.Sort.Const.void
   | Native_repr r -> sort_of_native_repr ~poly_sort r
 
-let to_lambda_prim prim ~poly_sort =
+let to_lambda_prim ?result_repr prim ~poly_sort =
   let native_repr_args =
     List.filter_map
     (function
@@ -252,7 +252,8 @@ let to_lambda_prim prim ~poly_sort =
   in
   let native_repr_res =
     let (m, r) = prim.prim_native_repr_res in
-    m, extern_repr_of_native_repr ~poly_sort r
+    m, Option.value result_repr
+         ~default:(extern_repr_of_native_repr ~poly_sort r)
   in
   Primitive.make
     ~name:prim.prim_name
@@ -1903,6 +1904,12 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
     parameter_types prim_desc.prim_native_repr_args ty
   in
   match prim, param_tys with
+  | External { prim_native_repr_res = _, Same_as_ocaml_repr (Base Scannable);
+               _ }, _
+    when Ctype.check_type_separability env res_ty Non_pointer
+      && Ctype.check_type_nullability env res_ty Non_null ->
+    Some (External (to_lambda_prim ~result_repr:Tagged_immediate
+                      prim_desc ~poly_sort))
   | Primitive (Psetfield(n, Pointer, init), arity), [_; p2] -> begin
       match fst (maybe_pointer_type env p2) with
       | Pointer -> None
@@ -2170,52 +2177,50 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
     end
   | _ -> None
 
+let comparison_call = Lambda.simple_prim_on_values_returning_int ~arity:2
+
 let caml_equal =
-  Lambda.simple_prim_on_values ~name:"caml_equal" ~arity:2 ~alloc:true
+  comparison_call ~name:"caml_equal" ~alloc:true
 let caml_string_equal =
-  Lambda.simple_prim_on_values ~name:"caml_string_equal" ~arity:2 ~alloc:false
+  comparison_call ~name:"caml_string_equal" ~alloc:false
 let caml_bytes_equal =
-  Lambda.simple_prim_on_values ~name:"caml_bytes_equal" ~arity:2 ~alloc:false
+  comparison_call ~name:"caml_bytes_equal" ~alloc:false
 let caml_notequal =
-  Lambda.simple_prim_on_values ~name:"caml_notequal" ~arity:2 ~alloc:true
+  comparison_call ~name:"caml_notequal" ~alloc:true
 let caml_string_notequal =
-  Lambda.simple_prim_on_values ~name:"caml_string_notequal" ~arity:2 ~alloc:false
+  comparison_call ~name:"caml_string_notequal" ~alloc:false
 let caml_bytes_notequal =
-  Lambda.simple_prim_on_values ~name:"caml_bytes_notequal" ~arity:2 ~alloc:false
+  comparison_call ~name:"caml_bytes_notequal" ~alloc:false
 let caml_lessequal =
-  Lambda.simple_prim_on_values ~name:"caml_lessequal" ~arity:2 ~alloc:true
+  comparison_call ~name:"caml_lessequal" ~alloc:true
 let caml_string_lessequal =
-  Lambda.simple_prim_on_values ~name:"caml_string_lessequal" ~arity:2 ~alloc:false
+  comparison_call ~name:"caml_string_lessequal" ~alloc:false
 let caml_bytes_lessequal =
-  Lambda.simple_prim_on_values ~name:"caml_bytes_lessequal" ~arity:2 ~alloc:false
+  comparison_call ~name:"caml_bytes_lessequal" ~alloc:false
 let caml_lessthan =
-  Lambda.simple_prim_on_values ~name:"caml_lessthan" ~arity:2 ~alloc:true
+  comparison_call ~name:"caml_lessthan" ~alloc:true
 let caml_string_lessthan =
-  Lambda.simple_prim_on_values ~name:"caml_string_lessthan" ~arity:2 ~alloc:false
+  comparison_call ~name:"caml_string_lessthan" ~alloc:false
 let caml_bytes_lessthan =
-  Lambda.simple_prim_on_values ~name:"caml_bytes_lessthan" ~arity:2 ~alloc:false
+  comparison_call ~name:"caml_bytes_lessthan" ~alloc:false
 let caml_greaterequal =
-  Lambda.simple_prim_on_values ~name:"caml_greaterequal" ~arity:2 ~alloc:true
+  comparison_call ~name:"caml_greaterequal" ~alloc:true
 let caml_string_greaterequal =
-  Lambda.simple_prim_on_values ~name:"caml_string_greaterequal" ~arity:2
-    ~alloc:false
+  comparison_call ~name:"caml_string_greaterequal" ~alloc:false
 let caml_bytes_greaterequal =
-  Lambda.simple_prim_on_values ~name:"caml_bytes_greaterequal" ~arity:2
-    ~alloc:false
+  comparison_call ~name:"caml_bytes_greaterequal" ~alloc:false
 let caml_greaterthan =
-  Lambda.simple_prim_on_values ~name:"caml_greaterthan" ~arity:2 ~alloc:true
+  comparison_call ~name:"caml_greaterthan" ~alloc:true
 let caml_string_greaterthan =
-  Lambda.simple_prim_on_values ~name:"caml_string_greaterthan" ~arity:2
-    ~alloc:false
+  comparison_call ~name:"caml_string_greaterthan" ~alloc:false
 let caml_bytes_greaterthan =
-  Lambda.simple_prim_on_values ~name:"caml_bytes_greaterthan" ~arity:2
-    ~alloc:false
+  comparison_call ~name:"caml_bytes_greaterthan" ~alloc:false
 let caml_compare =
-  Lambda.simple_prim_on_values ~name:"caml_compare" ~arity:2 ~alloc:true
+  comparison_call ~name:"caml_compare" ~alloc:true
 let caml_string_compare =
-  Lambda.simple_prim_on_values ~name:"caml_string_compare" ~arity:2 ~alloc:false
+  comparison_call ~name:"caml_string_compare" ~alloc:false
 let caml_bytes_compare =
-  Lambda.simple_prim_on_values ~name:"caml_bytes_compare" ~arity:2 ~alloc:false
+  comparison_call ~name:"caml_bytes_compare" ~alloc:false
 
 let comparison_primitive comparison comparison_kind =
   let int : any_locality_mode Scalar.Integral.t = Value (Taggable Int) in
