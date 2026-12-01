@@ -275,10 +275,6 @@ exn_extra_args:
 exn_continuation:
   | STAR; cont = continuation; ea = loption(exn_extra_args) { cont, ea }
 
-exn_continuation_id:
-  | STAR cont = continuation_id { cont }
-;
-
 let_symbol(body):
   | KWD_LET;
     bindings = separated_nonempty_list(KWD_AND, symbol_binding);
@@ -304,8 +300,6 @@ code:
     closure_var = variable;
     region_vars = alloc_mode_for_function_params;
     depth_var = variable;
-    MINUSGREATER; ret_cont = continuation_id;
-    exn_cont = exn_continuation_id;
     ret_arity = return_arity;
     result_mode = boption(KWD_STACK);
     EQUAL; body = expr;
@@ -320,7 +314,7 @@ code:
       in
       { id; newer_version_of; param_arity = None; ret_arity; recursive; inline;
         params_and_body = { params; closure_var; region_vars; depth_var;
-                            ret_cont; exn_cont; body };
+                            body };
         code_size; is_tupled; stub; loopify; result_mode;
         (* CR yusumez: parse FDO annotations *)
         fdo_entry_annotation = None; } }

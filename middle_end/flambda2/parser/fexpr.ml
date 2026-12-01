@@ -453,8 +453,6 @@ and params_and_body =
     closure_var : variable;
     region_vars : variable alloc_mode_for_applications;
     depth_var : variable;
-    ret_cont : continuation_id;
-    exn_cont : continuation_id;
     body : expr
   }
 
