@@ -69,14 +69,23 @@ module Sort : sig
 
   type univar = { name : string option }
 
-  type t =
+  type t
+
+  type var
+
+  type desc =
     | Var of var
+        (** When returned by [get_desc], the variable is always unfilled. *)
     | Base of base
     | Product of t list
     | Univar of univar
     | Addressable of t
 
-  and var
+  (** Returns the head of a sort, following filled sort variables. If the result
+      is [Var v], then [v] is unfilled. *)
+  val get_desc : t -> desc
+
+  val of_desc : desc -> t
 
   include
     Jkind_intf.Sort
@@ -98,10 +107,6 @@ module Sort : sig
   val constrain_addressable : allow_mutation:bool -> t -> (unit, error) result
 
   val strip_head_addressable : t -> t
-
-  (** Post-condition (which holds deeply within the sort): If the result is a
-      [Var v], then [!v] is [None]. *)
-  val get : t -> t
 
   (** Determines if the sort is [Scannable] or an unfilled sort variable,
       possibly under [Addressable] wrappers *)

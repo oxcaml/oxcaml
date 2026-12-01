@@ -7258,7 +7258,7 @@ let create_typing_recovery_error_node loc env ty_expected ~attributes =
                 val_kind =
                   Val_reg
                     (Representable
-                       (Var (Jkind.Sort.new_var
+                       (Jkind.Sort.of_var (Jkind.Sort.new_var
                                ~level:(Ctype.get_current_level ()))));
                 val_lpoly = Lpoly.determined [];
                 val_loc = loc;
