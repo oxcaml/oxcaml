@@ -1777,7 +1777,7 @@ module Make_oxcaml_options (F : Oxcaml_options) = struct
       mk_disable_poll_insertion F.disable_poll_insertion;
       mk_enable_poll_insertion F.enable_poll_insertion;
       mk_symbol_visibility_protected F.symbol_visibility_protected;
-      mk_no_symbol_visibility_protected F.symbol_visibility_protected;
+      mk_no_symbol_visibility_protected F.no_symbol_visibility_protected;
       mk_long_frames F.long_frames;
       mk_no_long_frames F.no_long_frames;
       mk_debug_long_frames_threshold F.long_frames_threshold;
