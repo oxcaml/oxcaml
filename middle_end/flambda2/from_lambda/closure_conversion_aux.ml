@@ -377,7 +377,9 @@ module Acc = struct
              mainly stored here for efficiency reasons. *)
     }
 
-  type t =
+  (* The fields that are rarely updated are kept in a separate record, so that
+     the frequent functional updates of the others copy a small record. *)
+  type rarely_updated =
     { machine_width : Target_system.Machine_width.t;
       declared_symbols : (Symbol.t * Static_const.t) list;
       lifted_sets_of_closures :
@@ -387,18 +389,22 @@ module Acc = struct
       approximation_for_external_symbol : Symbol.t -> Env.value_approximation;
       code_in_reverse_order : Code.t list;
       code_map : Code.t Code_id.Map.t;
-      free_names : Name_occurrences.t;
+      code_slot_offsets : Slot_offsets.t Code_id.Map.t
+    }
+
+  type t =
+    { free_names : Name_occurrences.t;
       continuation_applications : continuation_application Continuation.Map.t;
       cost_metrics : Cost_metrics.t;
       seen_a_function : bool;
       slot_offsets : Slot_offsets.t;
-      code_slot_offsets : Slot_offsets.t Code_id.Map.t;
-      closure_infos : closure_info list
+      closure_infos : closure_info list;
+      rarely_updated : rarely_updated
     }
 
   let cost_metrics t = t.cost_metrics
 
-  let machine_width t = t.machine_width
+  let machine_width t = t.rarely_updated.machine_width
 
   let increment_metrics metrics t =
     { t with cost_metrics = Cost_metrics.( + ) t.cost_metrics metrics }
@@ -467,48 +473,51 @@ module Acc = struct
         approx
 
   let create ~cmx_loader ~machine_width =
-    { machine_width;
-      declared_symbols = [];
-      lifted_sets_of_closures = [];
-      shareable_constants = Static_const.Map.empty;
-      symbol_approximations = Symbol.Map.empty;
-      approximation_for_external_symbol =
-        (if Flambda_features.classic_mode ()
-         then approximation_loader cmx_loader
-         else fun _symbol -> Value_approximation.Unknown Flambda_kind.value);
-      code_in_reverse_order = [];
-      code_map = Code_id.Map.empty;
-      free_names = Name_occurrences.empty;
+    { free_names = Name_occurrences.empty;
       continuation_applications = Continuation.Map.empty;
       cost_metrics = Cost_metrics.zero;
       seen_a_function = false;
       slot_offsets = Slot_offsets.empty;
-      code_slot_offsets = Code_id.Map.empty;
-      closure_infos = []
+      closure_infos = [];
+      rarely_updated =
+        { machine_width;
+          declared_symbols = [];
+          lifted_sets_of_closures = [];
+          shareable_constants = Static_const.Map.empty;
+          symbol_approximations = Symbol.Map.empty;
+          approximation_for_external_symbol =
+            (if Flambda_features.classic_mode ()
+             then approximation_loader cmx_loader
+             else fun _symbol -> Value_approximation.Unknown Flambda_kind.value);
+          code_in_reverse_order = [];
+          code_map = Code_id.Map.empty;
+          code_slot_offsets = Code_id.Map.empty
+        }
     }
 
-  let declared_symbols t = t.declared_symbols
+  let declared_symbols t = t.rarely_updated.declared_symbols
 
-  let lifted_sets_of_closures t = t.lifted_sets_of_closures
+  let lifted_sets_of_closures t = t.rarely_updated.lifted_sets_of_closures
 
-  let shareable_constants t = t.shareable_constants
+  let shareable_constants t = t.rarely_updated.shareable_constants
 
   let code t =
     (* This only gets called once *)
-    List.rev t.code_in_reverse_order
+    List.rev t.rarely_updated.code_in_reverse_order
     |> List.map (fun code -> Code.code_id code, code)
     |> Code_id.Lmap.of_list
 
-  let code_map t = t.code_map
+  let code_map t = t.rarely_updated.code_map
 
   let free_names t = t.free_names
 
   let slot_offsets t = t.slot_offsets
 
-  let code_slot_offsets t = t.code_slot_offsets
+  let code_slot_offsets t = t.rarely_updated.code_slot_offsets
 
   let add_declared_symbol ~symbol ~constant t =
-    let declared_symbols = (symbol, constant) :: t.declared_symbols in
+    let r = t.rarely_updated in
+    let declared_symbols = (symbol, constant) :: r.declared_symbols in
     let approx : _ Value_approximation.t =
       match (constant : Static_const.t) with
       | Block (tag, mut, shape, fields) ->
@@ -541,25 +550,33 @@ module Acc = struct
         Unknown Flambda_kind.value
     in
     let symbol_approximations =
-      Symbol.Map.add symbol approx t.symbol_approximations
+      Symbol.Map.add symbol approx r.symbol_approximations
     in
-    { t with declared_symbols; symbol_approximations }
+    { t with
+      rarely_updated = { r with declared_symbols; symbol_approximations }
+    }
 
   let add_lifted_set_of_closures ~symbols ~set_of_closures t =
+    let r = t.rarely_updated in
     { t with
-      lifted_sets_of_closures =
-        (symbols, set_of_closures) :: t.lifted_sets_of_closures
+      rarely_updated =
+        { r with
+          lifted_sets_of_closures =
+            (symbols, set_of_closures) :: r.lifted_sets_of_closures
+        }
     }
 
   let add_shareable_constant ~symbol ~constant t =
+    let r = t.rarely_updated in
     let shareable_constants =
-      Static_const.Map.add constant symbol t.shareable_constants
+      Static_const.Map.add constant symbol r.shareable_constants
     in
-    { t with shareable_constants }
+    { t with rarely_updated = { r with shareable_constants } }
 
   let find_symbol_approximation t symbol =
-    try Symbol.Map.find symbol t.symbol_approximations
-    with Not_found -> t.approximation_for_external_symbol symbol
+    let r = t.rarely_updated in
+    try Symbol.Map.find symbol r.symbol_approximations
+    with Not_found -> r.approximation_for_external_symbol symbol
 
   let add_symbol_approximation t symbol approx =
     match (approx : _ Value_approximation.t) with
@@ -572,21 +589,30 @@ module Acc = struct
     | Value_const _ ->
       (* We need all defined symbols to be present in [symbol_approximations],
          even when their approximation is [Value_unknown] *)
+      let r = t.rarely_updated in
       { t with
-        symbol_approximations =
-          Symbol.Map.add symbol approx t.symbol_approximations
+        rarely_updated =
+          { r with
+            symbol_approximations =
+              Symbol.Map.add symbol approx r.symbol_approximations
+          }
       }
 
-  let symbol_approximations t = t.symbol_approximations
+  let symbol_approximations t = t.rarely_updated.symbol_approximations
 
   let add_code ~code_id ~code ?slot_offsets t =
+    let r = t.rarely_updated in
     { t with
-      code_map = Code_id.Map.add code_id code t.code_map;
-      code_in_reverse_order = code :: t.code_in_reverse_order;
-      code_slot_offsets =
-        (match slot_offsets with
-        | None -> t.code_slot_offsets
-        | Some offsets -> Code_id.Map.add code_id offsets t.code_slot_offsets)
+      rarely_updated =
+        { r with
+          code_map = Code_id.Map.add code_id code r.code_map;
+          code_in_reverse_order = code :: r.code_in_reverse_order;
+          code_slot_offsets =
+            (match slot_offsets with
+            | None -> r.code_slot_offsets
+            | Some offsets ->
+              Code_id.Map.add code_id offsets r.code_slot_offsets)
+        }
     }
 
   let add_free_names free_names t =
@@ -709,7 +735,7 @@ module Acc = struct
     cost_metrics, free_names, with_cost_metrics saved_cost_metrics acc, return
 
   let add_offsets_from_code t code_id =
-    match Code_id.Map.find code_id t.code_slot_offsets with
+    match Code_id.Map.find code_id t.rarely_updated.code_slot_offsets with
     | exception Not_found ->
       Misc.fatal_errorf "No slot offsets constraints found for code id %a"
         Code_id.print code_id
@@ -752,8 +778,9 @@ module Acc = struct
       | [] -> Misc.fatal_error "pop_closure_info called on empty stack"
       | closure_info :: closure_infos -> closure_info, closure_infos
     in
+    let r = t.rarely_updated in
     let code_slot_offsets =
-      Code_id.Map.add closure_info.code_id t.slot_offsets t.code_slot_offsets
+      Code_id.Map.add closure_info.code_id t.slot_offsets r.code_slot_offsets
     in
     let closure_infos =
       match closure_infos with
@@ -768,7 +795,7 @@ module Acc = struct
     ( closure_info,
       { t with
         closure_infos;
-        code_slot_offsets;
+        rarely_updated = { r with code_slot_offsets };
         slot_offsets = closure_info.slot_offsets_at_definition
       } )
 end
