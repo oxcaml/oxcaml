@@ -4,6 +4,7 @@
  split [
  | codegen_variant = "base";
  | codegen_variant = "fp";
+ | codegen_variant = "sc";
  ]
  variant_available;
  file = "${stdlib}/std_exit.cmx";
@@ -23,7 +24,9 @@
    -open-cmi-x, and a manifest that is itself inside the root.
 
    One alternative compiles for the base variant: its tree is the root itself,
-   and nothing changes there.
+   and nothing changes there.  The others compile for a variant with a tree
+   of its own, one with frame pointers and one with stack checks, each
+   where the compiler under test has that variant.
 
    The script copies the library root from its place in the tree of the
    compiler under test and takes the compiler from that tree as well.

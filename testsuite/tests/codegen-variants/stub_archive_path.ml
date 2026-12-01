@@ -5,6 +5,7 @@
  split [
  | codegen_variant = "base";
  | codegen_variant = "fp";
+ | codegen_variant = "sc";
  ]
  variant_available;
  file = "${stdlib}/std_exit.cmx";
@@ -35,7 +36,9 @@
    refuse the root's copy, which has no fingerprint.  The root is
    one that stub_archive_path.sh makes, OCAMLLIB names it, and each function
    below says which tree its definition comes from.  One alternative
-   compiles for the base variant, whose tree is the root itself.
+   compiles for the base variant, whose tree is the root itself, and the
+   others for a variant with a tree of its own: one with frame pointers
+   and one with stack checks.
 
    One archive is the argument of -cclib, and the one of
    [Stub_archive_path_lib] is recorded in its .cmxa, by the path given to
