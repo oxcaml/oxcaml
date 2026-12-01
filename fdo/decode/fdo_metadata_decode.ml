@@ -237,16 +237,20 @@ let function_name t fn =
   Option.fold ~none:"?" ~some:(name t) (Metadata_format.Function.entry fn)
 
 let print_action t ppf (action : int64 Metadata_format.Action.t) =
-  let counter what counter =
-    Format.fprintf ppf "%s %s" what (counter_to_string t counter)
+  (* The keyword of the counter's annotation lets tools/fdo_annotations.ml in
+     the tests find it. *)
+  let counter keyword what counter =
+    Format.fprintf ppf "%s %s(%s)" what keyword (counter_to_string t counter)
   in
+  let edge = Fdo_annotation.Keyword.edge
+  and callsite = Fdo_annotation.Keyword.callsite in
   match action with
-  | Count_taken c -> counter "taken" c
-  | Count_fallthrough c -> counter "fallthrough" c
-  | Count_executed c -> counter "executed" c
-  | Count_indirect_jump { counter = c; _ } -> counter "indirect_jump" c
-  | Count_call { counter = c; _ } -> counter "call" c
-  | Count_tail_call c -> counter "tail_call" c
+  | Count_taken c -> counter edge "taken" c
+  | Count_fallthrough c -> counter edge "fallthrough" c
+  | Count_executed c -> counter edge "executed" c
+  | Count_indirect_jump { counter = c; _ } -> counter edge "indirect_jump" c
+  | Count_call { counter = c; _ } -> counter callsite "call" c
+  | Count_tail_call c -> counter callsite "tail_call" c
   | Unwind_to_handler -> Format.pp_print_string ppf "unwind_to_handler"
 
 let print ppf (t : t) =
