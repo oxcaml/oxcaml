@@ -7,7 +7,7 @@
 
 
 
-flambda_unit: KWD_CONT IDENT LPAREN SYMBOL KWD_WITH
+flambda_unit: KWD_GOTO IDENT LPAREN SYMBOL KWD_WITH
 ##
 ## Ends in an error in state: 231.
 ##
@@ -21,7 +21,7 @@ flambda_unit: KWD_CONT IDENT LPAREN SYMBOL KWD_WITH
 
 Expected a simple value (a symbol, variable, or literal).
 
-flambda_unit: KWD_CONT IDENT LPAREN KWD_WITH
+flambda_unit: KWD_GOTO IDENT LPAREN KWD_WITH
 ##
 ## Ends in an error in state: 230.
 ##
@@ -38,7 +38,7 @@ Examples of continuation calls:
   cont k ()
   cont k (arg1 arg2)
 
-flambda_unit: KWD_CONT IDENT KWD_VAL
+flambda_unit: KWD_GOTO IDENT KWD_VAL
 ##
 ## Ends in an error in state: 507.
 ##
@@ -54,14 +54,14 @@ Examples of continuation calls:
   cont k ()
   cont k (arg1 arg2)
 
-flambda_unit: KWD_CONT KWD_WITH
+flambda_unit: KWD_GOTO KWD_WITH
 ##
 ## Ends in an error in state: 502.
 ##
-## atomic_expr -> KWD_CONT . apply_cont_expr [ RPAREN PIPE KWD_WITH KWD_WHERE KWD_IN KWD_ANDWHERE KWD_AND EOF ]
+## atomic_expr -> KWD_GOTO . apply_cont_expr [ RPAREN PIPE KWD_WITH KWD_WHERE KWD_IN KWD_ANDWHERE KWD_AND EOF ]
 ##
 ## The known suffix of the stack is as follows:
-## KWD_CONT
+## KWD_GOTO
 ##
 
 Expected a continuation to call.
@@ -1844,7 +1844,7 @@ flambda_unit: KWD_LET IDENT EQUAL FLOAT SYMBOL
 
 <YOUR SYNTAX ERROR MESSAGE HERE>
 
-flambda_unit: KWD_CONT IDENT LPAREN FLOAT COMMA TILDE
+flambda_unit: KWD_GOTO IDENT LPAREN FLOAT COMMA TILDE
 ##
 ## Ends in an error in state: 232.
 ##
@@ -3277,7 +3277,7 @@ flambda_unit: KWD_LET KWD_CODE IDENT KWD_DELETED KWD_IN TILDE
 
 <YOUR SYNTAX ERROR MESSAGE HERE>
 
-flambda_unit: KWD_CONT IDENT KWD_PUSH TILDE
+flambda_unit: KWD_GOTO IDENT KWD_PUSH TILDE
 ##
 ## Ends in an error in state: 508.
 ##
@@ -3289,7 +3289,7 @@ flambda_unit: KWD_CONT IDENT KWD_PUSH TILDE
 
 <YOUR SYNTAX ERROR MESSAGE HERE>
 
-flambda_unit: KWD_CONT IDENT KWD_PUSH LPAREN TILDE
+flambda_unit: KWD_GOTO IDENT KWD_PUSH LPAREN TILDE
 ##
 ## Ends in an error in state: 509.
 ##
@@ -3301,7 +3301,7 @@ flambda_unit: KWD_CONT IDENT KWD_PUSH LPAREN TILDE
 
 <YOUR SYNTAX ERROR MESSAGE HERE>
 
-flambda_unit: KWD_CONT IDENT KWD_PUSH LPAREN IDENT TILDE
+flambda_unit: KWD_GOTO IDENT KWD_PUSH LPAREN IDENT TILDE
 ##
 ## Ends in an error in state: 510.
 ##
@@ -3313,7 +3313,7 @@ flambda_unit: KWD_CONT IDENT KWD_PUSH LPAREN IDENT TILDE
 
 <YOUR SYNTAX ERROR MESSAGE HERE>
 
-flambda_unit: KWD_CONT IDENT KWD_POP TILDE
+flambda_unit: KWD_GOTO IDENT KWD_POP TILDE
 ##
 ## Ends in an error in state: 512.
 ##
@@ -3325,7 +3325,7 @@ flambda_unit: KWD_CONT IDENT KWD_POP TILDE
 
 <YOUR SYNTAX ERROR MESSAGE HERE>
 
-flambda_unit: KWD_CONT IDENT KWD_POP LPAREN TILDE
+flambda_unit: KWD_GOTO IDENT KWD_POP LPAREN TILDE
 ##
 ## Ends in an error in state: 513.
 ##
@@ -3337,7 +3337,7 @@ flambda_unit: KWD_CONT IDENT KWD_POP LPAREN TILDE
 
 <YOUR SYNTAX ERROR MESSAGE HERE>
 
-flambda_unit: KWD_CONT IDENT KWD_POP LPAREN KWD_NOTRACE TILDE
+flambda_unit: KWD_GOTO IDENT KWD_POP LPAREN KWD_NOTRACE TILDE
 ##
 ## Ends in an error in state: 518.
 ##
@@ -3349,7 +3349,7 @@ flambda_unit: KWD_CONT IDENT KWD_POP LPAREN KWD_NOTRACE TILDE
 
 <YOUR SYNTAX ERROR MESSAGE HERE>
 
-flambda_unit: KWD_CONT IDENT KWD_POP LPAREN IDENT TILDE
+flambda_unit: KWD_GOTO IDENT KWD_POP LPAREN IDENT TILDE
 ##
 ## Ends in an error in state: 519.
 ##
@@ -3361,7 +3361,7 @@ flambda_unit: KWD_CONT IDENT KWD_POP LPAREN IDENT TILDE
 
 <YOUR SYNTAX ERROR MESSAGE HERE>
 
-flambda_unit: KWD_CONT IDENT KWD_POP LPAREN IDENT RPAREN TILDE
+flambda_unit: KWD_GOTO IDENT KWD_POP LPAREN IDENT RPAREN TILDE
 ##
 ## Ends in an error in state: 522.
 ##

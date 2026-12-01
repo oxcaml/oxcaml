@@ -44,7 +44,6 @@ let keyword_table =
     "cached", KWD_CACHED;
     "closure", KWD_CLOSURE;
     "code", KWD_CODE;
-    "cont", KWD_CONT;
     "default", KWD_DEFAULT;
     "define_root_symbol", KWD_DEFINE_ROOT_SYMBOL;
     "deleted", KWD_DELETED;
@@ -57,6 +56,7 @@ let keyword_table =
     "float", KWD_FLOAT;
     "float32", KWD_FLOAT32;
     "forward", KWD_FORWARD;
+    "goto", KWD_GOTO;
     "halt_and_catch_fire", KWD_HCF;
     "hint", KWD_HINT;
     "id", KWD_ID;

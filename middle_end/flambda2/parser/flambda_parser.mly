@@ -126,7 +126,6 @@ let make_boxed_const_int (i, m) : static_data =
 %token KWD_CACHED  [@symbol "cached"]
 %token KWD_CLOSURE  [@symbol "closure"]
 %token KWD_CODE  [@symbol "code"]
-%token KWD_CONT  [@symbol "cont"]
 %token KWD_DEFAULT [@symbol "default"]
 %token KWD_DEFINE_ROOT_SYMBOL [@symbol "define_root_symbol"]
 %token KWD_DELETED [@symbol "deleted"]
@@ -140,6 +139,7 @@ let make_boxed_const_int (i, m) : static_data =
 %token KWD_FLOAT [@symbol "float"]
 %token KWD_FLOAT32 [@symbol "float32"]
 %token KWD_FORWARD [@symbol "forward"]
+%token KWD_GOTO  [@symbol "goto"]
 %token KWD_HCF   [@symbol "halt_and_catch_fire"]
 %token KWD_HINT  [@symbol "hint"]
 %token KWD_ID    [@symbol "id"]
@@ -572,7 +572,7 @@ atomic_expr:
   | KWD_HCF { Invalid }
   | KWD_UNREACHABLE { Invalid }
   | KWD_INVALID { Invalid }
-  | KWD_CONT; ac = apply_cont_expr { Apply_cont ac }
+  | KWD_GOTO; ac = apply_cont_expr { Apply_cont ac }
   | KWD_APPLY e = apply_expr { Apply e }
   | LPAREN; e = expr; RPAREN { e }
 ;

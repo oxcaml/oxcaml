@@ -716,7 +716,7 @@ let rec expr scope ppf = function
     Format.fprintf ppf "%tinvalid%t" Flambda_colours.invalid_keyword
       Flambda_colours.pop
   | Apply_cont ac ->
-    Format.fprintf ppf "@[%tcont%t %a@]" Flambda_colours.expr_keyword
+    Format.fprintf ppf "@[%tgoto%t %a@]" Flambda_colours.expr_keyword
       Flambda_colours.pop apply_cont ac
   | Let let_ ->
     parens ~if_scope_is:Where_body scope ppf (fun scope ppf ->
