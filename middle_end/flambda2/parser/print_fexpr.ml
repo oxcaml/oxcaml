@@ -778,9 +778,14 @@ let rec expr scope ppf = function
             (Fdo_counter.to_string counter))
         ppf callsite_counter
     in
+    let non_default_exn_continuation ppf =
+      match ek with
+      | Special Error, [] -> ()
+      | Special Error, _ :: _ | (Special Done | Named _), _ ->
+        Format.fprintf ppf "@ %a" exn_continuation ek
+    in
     Format.fprintf ppf
-      "@[<hv 2>%tapply%t@[<2>%t%a%a%a%a%t@]@ @[<hv 2>%a%a@ @[<hov>-> %a@ \
-       %a@]@]@]"
+      "@[<hv 2>%tapply%t@[<2>%t%a%a%a%a%t@]@ @[<hv 2>%a%a@ @[<hov>-> %a%t@]@]@]"
       Flambda_colours.expr_keyword Flambda_colours.pop Flambda_colours.elide
       (call_kind_and_alloc_mode ~space:Before)
       (kind, alloc_mode)
@@ -788,7 +793,7 @@ let rec expr scope ppf = function
       inlined pp_inlining_state () pp_callsite_counter () Flambda_colours.pop
       func_name_with_optional_arities (func, arities)
       (simple_args ~space:Before ~omit_if_empty:true)
-      args result_continuation ret exn_continuation ek
+      args result_continuation ret non_default_exn_continuation
 
 (* CR keryan/bclement: Printing inlined goto only occurs when reprinting parsed
    fexpr, conversion to and from flambda does not preserve this.
