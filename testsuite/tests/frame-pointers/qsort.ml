@@ -5,12 +5,12 @@
  flags = "-ccopt -D_GNU_SOURCE";
  codegen_variant = "+fp";
  variant_available;
- {
-   bytecode;
- }{
-   native;
- }
+ native;
 *)
+
+(* Native code only: [check_frames] follows the frame pointers of whatever
+   called it, and a bytecode program is called by the bytecode runtime,
+   which is that of base and is not compiled with frame pointers. *)
 
 external with_frame : (unit -> 'a) -> 'a = "with_frame"
 external check_frames : unit -> unit = "check_frames"
