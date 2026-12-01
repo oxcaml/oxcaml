@@ -62,6 +62,7 @@ type summary =
   | Env_value_unbound of summary * string * value_unbound_reason
   | Env_module_unbound of summary * string * module_unbound_reason
   | Env_jkind of summary * Ident.t * jkind_declaration
+  | Env_bind of summary * string * Compilation_unit.Name.t
   (* CR zqian: track [add_lock] as well *)
 
 type address = Persistent_env.address =
@@ -288,7 +289,8 @@ type lookup_error =
   | Unbound_type of Longident.t
   | Unbound_constructor of Longident.t
   | Unbound_label of Longident.t * record_form_packed * label_usage
-  | Unbound_module of Longident.t
+  | Unbound_module of Longident.t * string option
+      (* The name that [-bind] binds to the module, if any. *)
   | Unmentionable_module of Longident.t
   | Unbound_class of Longident.t
   | Unbound_modtype of Longident.t
@@ -607,6 +609,16 @@ val open_pers_signature: string -> t -> Path.t * t
    the same name. Used to implement [-open-cmi] and [-open-cmi-x]. *)
 val open_pers_signature_cmi:
   cmx_guaranteed:bool -> string -> t -> Path.t * t
+
+(* [bind_unit name intf env] makes the module name [name] refer to the
+   compilation unit [intf], which may be a hidden dependency, shadowing the
+   earlier bindings of [name] in [env] like an open. Used to implement
+   [-bind]. *)
+val bind_unit: string -> Compilation_unit.Name.t -> t -> t
+
+(* Opens the given compilation unit, which may be a hidden dependency. Used to
+   implement [-open-h]. *)
+val open_hidden_module: loc:Location.t -> Compilation_unit.Name.t -> t -> t
 
 val remove_last_open: Path.t -> t -> t option
 

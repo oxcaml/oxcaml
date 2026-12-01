@@ -113,7 +113,7 @@ val functorize_implementation:
 val initial_env:
   loc:Location.t ->
   initially_opened_module:string option ->
-  open_implicit_args:Clflags.open_arg list -> Env.t
+  scope_args:Clflags.scope_arg list -> Env.t
 
 module Sig_component_kind : sig
   type t =
