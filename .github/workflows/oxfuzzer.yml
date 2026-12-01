@@ -149,7 +149,7 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha || inputs.commit || github.sha }}
           persist-credentials: false
 
-      - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
+      - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
         with:
           # Pin to nix 2.33.0, as in nix-github-actions.yml.
           install_url: https://releases.nixos.org/nix/nix-2.33.0/install
@@ -220,7 +220,7 @@ jobs:
           ref: ${{ needs.select.outputs.sha }}
           persist-credentials: false
 
-      - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
+      - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
         with:
           # Pin to nix 2.33.0, as in nix-github-actions.yml.
           install_url: https://releases.nixos.org/nix/nix-2.33.0/install
@@ -298,7 +298,7 @@ jobs:
 
       - name: Upload failures
         if: failure() || cancelled()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           # The attempt keeps a re-run's upload from colliding with an
           # earlier one.
