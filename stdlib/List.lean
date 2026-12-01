@@ -408,6 +408,198 @@ example
     : refinedInterface.validWrtExtraction
         Oxbow.Extracted.Stdlib__List.interface := by simp
 
+namespace Oxbow.Stdlib.List
+
+def lengthAuxInner : Expr :=
+  .function
+    (.switch (.var 0) 2 0 [⟨⟨0⟩, .var 1⟩] []
+      (.some
+        (.apply
+          (.apply (.var 2)
+            (.scalarOperation (.binary .int (.integral .add) (.var 1) (.imm 1))))
+          (.field (.var 0) 1))))
+
+def lengthAux : Expr := .letRec [.function lengthAuxInner] (.function lengthAuxInner)
+
+def lengthAuxClosure : Value := .closure (lengthAuxInner.substituteExpr lengthAux 1)
+
+theorem lengthAux.steps {Step} [S : StepRelation Step]
+    : Steps Step lengthAux (.val lengthAuxClosure) :=
+  .trans S.letRec (.trans S.function .rfl)
+
+theorem lengthAux.reduces {Step} [S : StepRelation Step] {list length}
+    (isList : list.IsListOfLength length) (accumulator : BitVec 63)
+    : Reduce Step
+        (.apply (.apply lengthAux (.val (.immediate ⟨accumulator⟩))) (.val list))
+        (.immediate ⟨accumulator + BitVec.ofNat 63 length⟩) := by
+  induction isList generalizing accumulator with
+  | nil =>
+    apply Reduce.afterSteps (Steps.applyFunc (Steps.applyFunc lengthAux.steps))
+    apply Reduce.step (S.applyFunc S.applyValues)
+    apply Reduce.step (S.applyFunc S.function)
+    apply Reduce.step S.applyValues
+    apply Reduce.step (S.switchValue rfl)
+    simp
+    exact .alreadyReduced
+  | @cons head tail length isList reduces =>
+    apply Reduce.afterSteps (Steps.applyFunc (Steps.applyFunc lengthAux.steps))
+    apply Reduce.step (S.applyFunc S.applyValues)
+    apply Reduce.step (S.applyFunc S.function)
+    apply Reduce.step S.applyValues
+    apply Reduce.step (S.switchValue rfl)
+    apply Reduce.step (S.applyFunc (S.applyArg (S.binaryValues rfl)))
+    apply Reduce.step (S.applyArg (S.fieldValues rfl))
+    have shifted :
+        accumulator + BitVec.ofNat 63 (length + 1) =
+          accumulator + BitVec.ofNat 63 1 + BitVec.ofNat 63 length := by
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add, Nat.add_comm]
+    rw [shifted]
+    exact reduces _
+
+def lengthClosure : Value := .closure (.apply (.apply lengthAux (.imm 0)) (.var 0))
+
+theorem lengthClosure.reduces {Step} [S : StepRelation Step] {list length}
+    (isList : list.IsListOfLength length)
+    : Reduce Step
+        (.apply (.val lengthClosure) (.val list))
+        (.immediate ⟨BitVec.ofNat 63 length⟩) := by
+  apply Reduce.step S.applyValues
+  have reduces := lengthAux.reduces (Step := Step) isList (BitVec.ofNat 63 0)
+  have zero : BitVec.ofNat 63 0 + BitVec.ofNat 63 length = BitVec.ofNat 63 length :=
+    BitVec.zero_add _
+  rw [zero] at reduces
+  exact reduces
+
+def mapInner : Expr :=
+  .function
+    (.switch (.var 0) 2 0 [⟨⟨0⟩, .imm 0⟩] []
+      (.some
+        (.letBinding (.field (.var 0) 1)
+          (.letBinding (.field (.var 1) 0)
+            (.switch (.var 1) 2 0
+              [⟨⟨0⟩, .letBinding (.apply (.var 3) (.var 0)) (.cons (.var 0) (.imm 0))⟩]
+              []
+              (.some
+                (.letBinding (.apply (.var 3) (.var 0))
+                  (.letBinding (.apply (.var 4) (.field (.var 2) 0))
+                    (.cons (.var 1)
+                      (.cons (.var 0)
+                        (.apply (.apply (.var 6) (.var 5)) (.field (.var 3) 1))))))))))))
+
+def map : Expr := .letRec [.function mapInner] (.function mapInner)
+
+def mapClosure : Value := .closure (mapInner.substituteExpr map 1)
+
+theorem map.steps {Step} [S : StepRelation Step]
+    : Steps Step map (.val mapClosure) :=
+  .trans S.letRec (.trans S.function .rfl)
+
+theorem mapClosure.reduces {Step} [S : StepRelation Step]
+    {domain codomain : PER Value} {f}
+    (fRelated : (@PER.closure Step S domain codomain).eq f f) {list length}
+    (isList : list.IsListOfLength length) (related : (PER.list domain).eq list list)
+    : ∃ mapped,
+        mapped.IsListOfLength length ∧
+        Reduce Step (.apply (.apply (.val mapClosure) (.val f)) (.val list)) mapped := by
+  induction length using Nat.strongRecOn generalizing list with
+  | ind length mapsShorterLists =>
+  cases isList with
+  | nil =>
+    refine ⟨.immediate ⟨0⟩, .nil, ?_⟩
+    apply Reduce.step (S.applyFunc S.applyValues)
+    apply Reduce.step (S.applyFunc S.function)
+    apply Reduce.step S.applyValues
+    apply Reduce.step (S.switchValue rfl)
+    exact .alreadyReduced
+  | @cons head₁ tail₁ length₁ tail₁IsList =>
+    cases related with | cons head₁Related tail₁Related =>
+    obtain ⟨result₁, applied₁⟩ := PER.closure.applies fRelated head₁Related
+    cases tail₁IsList with
+    | nil =>
+      refine ⟨.tagZeroImmutableBlock [result₁, .immediate ⟨0⟩], .cons .nil, ?_⟩
+      apply Reduce.step (S.applyFunc S.applyValues)
+      apply Reduce.step (S.applyFunc S.function)
+      apply Reduce.step S.applyValues
+      apply Reduce.step (S.switchValue rfl)
+      apply Reduce.step (S.letBinding (S.fieldValues rfl))
+      apply Reduce.step S.letBindingValue
+      apply Reduce.step (S.letBinding (S.fieldValues rfl))
+      apply Reduce.step S.letBindingValue
+      apply Reduce.step (S.switchValue rfl)
+      apply Reduce.afterSteps (Steps.letBinding (Reduce.toSteps applied₁))
+      apply Reduce.step S.letBindingValue
+      apply Reduce.step (S.makeBlock rfl)
+      exact .alreadyReduced
+    | @cons head₂ tail₂ length₂ tail₂IsList =>
+      cases tail₁Related with | cons head₂Related tail₂Related =>
+      obtain ⟨result₂, applied₂⟩ := PER.closure.applies fRelated head₂Related
+      obtain ⟨mapped₂, mapped₂IsList, recursive⟩ :=
+        mapsShorterLists length₂ (by omega) tail₂IsList tail₂Related
+      refine ⟨.tagZeroImmutableBlock [result₁, .tagZeroImmutableBlock [result₂, mapped₂]], .cons (.cons mapped₂IsList), ?_⟩
+      apply Reduce.step (S.applyFunc S.applyValues)
+      apply Reduce.step (S.applyFunc S.function)
+      apply Reduce.step S.applyValues
+      apply Reduce.step (S.switchValue rfl)
+      apply Reduce.step (S.letBinding (S.fieldValues rfl))
+      apply Reduce.step S.letBindingValue
+      apply Reduce.step (S.letBinding (S.fieldValues rfl))
+      apply Reduce.step S.letBindingValue
+      apply Reduce.step (S.switchValue rfl)
+      apply Reduce.afterSteps (Steps.letBinding (Reduce.toSteps applied₁))
+      apply Reduce.step S.letBindingValue
+      apply Reduce.step (S.letBinding (S.applyArg (S.fieldValues rfl)))
+      apply Reduce.afterSteps (Steps.letBinding (Reduce.toSteps applied₂))
+      apply Reduce.step S.letBindingValue
+      apply Reduce.afterSteps
+        (Steps.applyArg (Steps.applyArg (Steps.applyFunc (Steps.applyFunc map.steps))))
+      apply Reduce.step (S.applyArg (S.applyArg (S.applyArg (S.fieldValues rfl))))
+      apply Reduce.afterSteps (Steps.applyArg (Steps.applyArg (Reduce.toSteps recursive)))
+      apply Reduce.step (S.applyArg (S.makeBlock rfl))
+      apply Reduce.step (S.makeBlock rfl)
+      exact .alreadyReduced
+
+def equality : Expr :=
+  .function
+    (.function (.apply (.apply (.primitive (.cCall "caml_equal")) (.var 1)) (.var 0)))
+
+def lengthMapWithIndices (f list : Value) : Expr :=
+  .apply
+    (.apply equality
+      (.apply (.var 69) (.apply (.apply (.var 49) (.val f)) (.val list))))
+    (.apply (.var 69) (.val list))
+
+def lengthMapWithFields (f list : Value) : Expr :=
+  .apply
+    (.apply equality
+      (.apply (.val lengthClosure)
+        (.apply (.apply (.val mapClosure) (.val f)) (.val list))))
+    (.apply (.val lengthClosure) (.val list))
+
+theorem lengthMap.holds {Step} [S : StepRelation Step]
+    {domain codomain : PER Value} {f list}
+    (fRelated : (@PER.closure Step S domain codomain).eq f f)
+    (listRelated : (PER.list domain).eq list list)
+    : Reduce Step (lengthMapWithFields f list) (.immediate ⟨1⟩) := by
+  obtain ⟨length, isList⟩ := PER.OxCamlList.isList listRelated
+  obtain ⟨mapped, mappedIsList, mapReduces⟩ :=
+    mapClosure.reduces fRelated isList listRelated
+  apply Reduce.afterSteps
+    (Steps.applyFunc (Steps.applyArg (Steps.applyArg (Reduce.toSteps mapReduces))))
+  apply Reduce.afterSteps
+    (Steps.applyFunc (Steps.applyArg (Reduce.toSteps (lengthClosure.reduces mappedIsList))))
+  apply Reduce.step (S.applyFunc (S.applyFunc S.function))
+  apply Reduce.step (S.applyFunc S.applyValues)
+  apply Reduce.step (S.applyFunc S.function)
+  apply Reduce.afterSteps (Steps.applyArg (Reduce.toSteps (lengthClosure.reduces isList)))
+  apply Reduce.step S.applyValues
+  apply Reduce.step S.camlEqualImmediates
+  simp
+  exact .alreadyReduced
+
+end Oxbow.Stdlib.List
+
+open Oxbow.Stdlib.List
+
 example
     : Oxbow.Extracted.Stdlib__List.implementation.wellTyped
         refinedInterface
@@ -465,9 +657,42 @@ example
   have value₁ := Reduce.withFuel reduction₁ (fuel := 1000) (by unfold Expr.reduceToValueWithFuel!; rfl)
   have value₂ := Reduce.withFuel reduction₂ (fuel := 1000) (by unfold Expr.reduceToValueWithFuel!; rfl)
   clear reduction₁ reduction₂
-  subst v₁ v₂
   refine ⟨sorry, ?_, ?_⟩
-  · simp
-    fail
-  · simp
-    sorry
+  · simp [-Value.valuesInBlock?]
+    have computed :
+        v₁.valuesInBlock?.map
+            (fun fields f list =>
+              List.foldr (fun replacement => Expr.substitute replacement)
+                (lengthMapWithIndices f list) fields) =
+          some lengthMapWithFields := by
+      rw [value₁]; unfold Expr.reduceToValueWithFuel!; rfl
+    split
+    next fields computedFields =>
+      intro typeVariables list listRelated f fRelated
+      rw [computedFields] at computed
+      exact
+        (congrArg (Reduce Step · (.immediate ⟨1⟩))
+          (congrFun (congrFun (Option.some.inj computed) f) list)).mpr
+          (lengthMap.holds fRelated listRelated)
+    next computedNothing =>
+      rw [computedNothing] at computed
+      cases computed
+  · simp [-Value.valuesInBlock?]
+    have computed :
+        v₂.valuesInBlock?.map
+            (fun fields f list =>
+              List.foldr (fun replacement => Expr.substitute replacement)
+                (lengthMapWithIndices f list) fields) =
+          some lengthMapWithFields := by
+      rw [value₂]; unfold Expr.reduceToValueWithFuel!; rfl
+    split
+    next fields computedFields =>
+      intro typeVariables list listRelated f fRelated
+      rw [computedFields] at computed
+      exact
+        (congrArg (Reduce Step · (.immediate ⟨1⟩))
+          (congrFun (congrFun (Option.some.inj computed) f) list)).mpr
+          (lengthMap.holds fRelated listRelated)
+    next computedNothing =>
+      rw [computedNothing] at computed
+      cases computed

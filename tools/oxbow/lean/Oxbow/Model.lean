@@ -605,6 +605,21 @@ instance : Inhabited Expr where
     .compilationUnit
       "This is the default `Expr` from its `Inhabited Expr` instance."
 
+@[simp]
+abbrev Expr.imm (n : Nat) : Expr := .val (.immediate ⟨BitVec.ofNat 63 n⟩)
+
+@[simp]
+abbrev Expr.cons (head tail : Expr) : Expr :=
+  .apply (.apply (.primitive (.makeBlock .immutable 2 0)) head) tail
+
+@[simp]
+abbrev Value.closure (body : Expr) : Value :=
+  .indirection (.noMutableFields { tag := 247, contents := .closure body })
+
+@[simp]
+abbrev Value.tagZeroImmutableBlock (fields : List Value) : Value :=
+  .indirection (.noMutableFields { tag := 0, contents := .values fields })
+
 mutual
   @[simp]
   def Expr.substituteExpr

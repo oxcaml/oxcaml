@@ -14,7 +14,7 @@ abbrev expectedInterface : ModuleType Parametric :=
 abbrev expectedImplementation : Expr :=
   let even : Expr := .compilationUnit "Even"
   let create : Expr := .field even 0
-  let three : Expr := .val (.immediate { bitsAboveLsb := 3#63 })
+  let three : Expr := .imm 3
 
   .letBinding
     (.apply create three)
@@ -65,19 +65,13 @@ example {Step} [S : StepRelation Step]
     : @actualRelation Step S = @expectedRelation := by simp
 
 def expectedValue (threeOpt : Value) : Value :=
-  .indirection (.noMutableFields { tag := 0, contents := .values [threeOpt] })
+  .tagZeroImmutableBlock [threeOpt]
 
 theorem implementationReducesToValueIfEvenCreateDoes
     {Step : Expr → Expr → Prop} {evenCreateBody : Expr} {restOfEven value}
     (evenCreateReduction
-      : let evenCreate : Value :=
-          .indirection
-            (.noMutableFields
-              { tag := 247, contents := .closure evenCreateBody })
-        let even : Value :=
-          .indirection
-            (.noMutableFields
-              { tag := 0, contents := .values (evenCreate :: restOfEven) })
+      : let evenCreate : Value := .closure evenCreateBody
+        let even : Value := .tagZeroImmutableBlock (evenCreate :: restOfEven)
         Reduce Step
           (Oxbow.Extracted.Downstream.implementation.substituteCompilationUnits!
             [("Even", even)])
@@ -86,10 +80,7 @@ theorem implementationReducesToValueIfEvenCreateDoes
         Reduce Step
           (evenCreateBody.substitute (.immediate { bitsAboveLsb := 3 }))
           threeOpt ∧
-        value =
-          .indirection
-            (.noMutableFields
-              { tag := 0, contents := .values [threeOpt] }) := by
+        value = .tagZeroImmutableBlock [threeOpt] := by
   sorry
 
 theorem implementationReducesToValue

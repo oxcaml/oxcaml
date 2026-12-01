@@ -992,4 +992,17 @@ theorem Reduce.withFuel {Step} [S : StepRelation Step] {e v}
     : v = e.reduceToValueWithFuel! fuel :=
   S.deterministic reduction (Expr.reduceToValueWithFuel?.refinesReduction reduces)
 
+theorem Reduce.toSteps {Step e v} (reduction : Reduce Step e v)
+    : Steps Step e (.val v) := by
+  induction reduction with
+  | alreadyReduced => exact .rfl
+  | step step _ steps => exact .trans step steps
+
+theorem Reduce.afterSteps {Step e e' v}
+    (steps : Steps Step e e') (reduction : Reduce Step e' v)
+    : Reduce Step e v := by
+  induction steps with
+  | rfl => exact reduction
+  | trans step _ reduces => exact .step step (reduces reduction)
+
 end Oxbow.Reduction

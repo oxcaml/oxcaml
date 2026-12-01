@@ -62,6 +62,14 @@ structure PER (α : Type u) where
   symmetric {a b} : eq a b → eq b a
   transitive {a b c} : eq a b → eq b c → eq a c
 
+inductive _root_.Oxbow.Model.Value.IsListOfLength : Nat → Value → Prop where
+  | nil : IsListOfLength 0 (.immediate ⟨0⟩)
+  | cons {head tail : Value} {length : Nat}
+      (isList : IsListOfLength length tail)
+      : IsListOfLength length.succ
+          (.indirection
+            (.noMutableFields { tag := 0, contents := .values [head, tail] }))
+
 namespace PER
   def always {α : Type u} : PER α where
     eq _ _ := True
@@ -352,6 +360,27 @@ namespace PER
         .cons
           (headRelation.transitive abHead bcHead)
           (tailRelation.transitive abTail bcTail)
+  theorem closure.applies {Step} [S : StepRelation Step]
+      {domain codomain : PER Value} {f argument}
+      (fRelated : (@closure Step S domain codomain).eq f f)
+      (argumentRelated : domain.eq argument argument)
+      : ∃ result, Reduce Step (.apply (.val f) (.val argument)) result := by
+    cases fRelated with
+    | closure extensional =>
+      cases extensional with
+      | extensionality totalAndAlwaysRelated =>
+        obtain ⟨result, -, reduces, -, -⟩ :=
+          totalAndAlwaysRelated _ _ argumentRelated
+        exact ⟨result, .step S.applyValues reduces⟩
+
+  theorem OxCamlList.isList {element lhs rhs}
+      (related : OxCamlList element lhs rhs)
+      : ∃ length, lhs.IsListOfLength length := by
+    induction related with
+    | nil => exact ⟨0, .nil⟩
+    | cons _ _ tail =>
+      obtain ⟨length, isList⟩ := tail
+      exact ⟨length + 1, .cons isList⟩
 end PER
 
 namespace Statics

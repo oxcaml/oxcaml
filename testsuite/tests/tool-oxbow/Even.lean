@@ -26,8 +26,8 @@ abbrev getIsEvenConclusion : Expr :=
                   (.var 1)
                   (.var 0)))))
           (.apply (.var 1) (.var 0)))
-        (.val (.immediate ⟨2⟩))))
-    (.val (.immediate ⟨0⟩))
+        (.imm 2)))
+    (.imm 0)
 
 @[simp]
 abbrev createEvenAssumption : Expr :=
@@ -49,8 +49,8 @@ abbrev createEvenAssumption : Expr :=
                   (.var 1)
                   (.var 0)))))
           (.var 0))
-        (.val (.immediate ⟨2⟩))))
-    (.val (.immediate ⟨0⟩))
+        (.imm 2)))
+    (.imm 0)
 
 @[simp]
 abbrev createEvenConclusion : Expr :=
@@ -88,8 +88,8 @@ abbrev createOddAssumption : Expr :=
                   (.var 1)
                   (.var 0)))))
           (.var 0))
-        (.val (.immediate ⟨2⟩))))
-    (.val (.immediate ⟨1⟩))
+        (.imm 2)))
+    (.imm 1)
 
 @[simp]
 abbrev createOddConclusion : Expr :=
@@ -101,7 +101,7 @@ abbrev createOddConclusion : Expr :=
             (.apply (.primitive (.cCall "caml_equal")) (.var 1))
             (.var 0))))
       (.apply (.var 2) (.var 0)))
-    (.val (.immediate ⟨0⟩))
+    (.imm 0)
 
 @[simp]
 abbrev expectedInterface : ModuleType Parametric :=
@@ -136,14 +136,11 @@ abbrev expectedImplementation : Expr :=
   let get : Expr := .function (Expr.var 0)
   let intMod : BinaryScalarOperation := .integral (.modulo true .signed)
   let immZero : Immediate := { bitsAboveLsb := 0 }
-  let immTwo : Immediate := { bitsAboveLsb := 2 }
-  let zero : Expr := .val (.immediate immZero)
-  let two : Expr := .val (.immediate immTwo)
-  let argModTwo : Expr := .scalarOperation (.binary .int intMod (.var 0) two)
+  let argModTwo : Expr := .scalarOperation (.binary .int intMod (.var 0) (.imm 2))
   let argIsEven : Expr :=
-    .apply (.apply (.primitive .physicalEquality) argModTwo) zero
+    .apply (.apply (.primitive .physicalEquality) argModTwo) (.imm 0)
   let bodyIfFalse : ImmediateSwitchCase :=
-    { immediate := immZero, body := zero }
+    { immediate := immZero, body := .imm 0 }
   let bodyIfTrue : Expr := .apply (.primitive (.makeBlock .immutable 1 0)) (.var 0)
   let create : Expr :=
     .function (.switch argIsEven 2 0 [bodyIfFalse] [] (.some bodyIfTrue))
@@ -264,40 +261,20 @@ example {Step} [S : StepRelation Step]
 
 @[simp]
 abbrev expectedValue : Value :=
-  .indirection
-    (.noMutableFields
-      { tag := 0,
-        contents :=
-          .values
-            [.indirection
-                (.noMutableFields
-                  { tag := 247,
-                    contents :=
-                      .closure
+  .tagZeroImmutableBlock
+    [ .closure
                         (.switch
                           (.apply
                             (.apply
                               (.primitive .physicalEquality)
                               (.scalarOperation
-                                (.binary .int
-                                  (.integral (.modulo true .signed))
-                                  (.var 0)
-                                  (.val (.immediate { bitsAboveLsb := 2 })))))
-                            (.val (.immediate { bitsAboveLsb := 0 })))
+                (.binary .int (.integral (.modulo true .signed)) (.var 0) (.imm 2))))
+            (.imm 0))
                           2 0
-                          [ { immediate := { bitsAboveLsb := 0 },
-                              body :=
-                                .val
-                                  (.immediate { bitsAboveLsb := 0 }) } ]
+          [{ immediate := { bitsAboveLsb := 0 }, body := .imm 0 }]
                           []
-                          (.some
-                            (.apply
-                              (.primitive (.makeBlock .immutable 1 0))
-                              (.var 0)))) }),
-              .indirection
-                (.noMutableFields
-                  { tag := 247,
-                    contents := .closure (.var 0) })] })
+          (.some (.apply (.primitive (.makeBlock .immutable 1 0)) (.var 0)))),
+      .closure (.var 0) ]
 
 theorem implementationReducesToValue
     : Oxbow.Extracted.Even.implementation.mustReduceTo
@@ -386,10 +363,7 @@ example
         rename_i bits
         by_cases even : bits.srem 2#63 = 0#63
         · refine
-            ⟨.indirection
-                (.noMutableFields
-                  { tag := 0,
-                    contents := .values [.immediate { bitsAboveLsb := bits }] }),
+            ⟨.tagZeroImmutableBlock [.immediate { bitsAboveLsb := bits }],
               ?_,
               PER.OxCamlOption.some
                 (PER.RefinedImmediate.refinedImm (lsbZeroIfModTwoZero even))⟩
