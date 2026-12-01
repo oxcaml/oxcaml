@@ -39,20 +39,12 @@ type runtime_counter =
 | EV_C_MAJOR_SLICE_NEW_WORK
 | EV_C_MAJOR_SLICE_TOTAL_WORK
 | EV_C_MAJOR_SLICE_BUDGET
-<<<<<<< OxCaml
 | EV_C_MAJOR_SLICE_WORK_DONE
 | EV_C_STACK_CREATED
 | EV_C_STACK_FREED
 | EV_C_STACK_IDLED
 | EV_C_STACK_WOKEN
-||||||| Upstream OCaml
-| EV_C_MINOR_ALLOCATED_WORDS
-| EV_C_MINOR_PROMOTED_WORDS
-=======
-| EV_C_MINOR_ALLOCATED_WORDS
-| EV_C_MINOR_PROMOTED_WORDS
 | EV_C_MAJOR_DIRECT_ALLOCATED_WORDS
->>>>>>> ocaml/ocaml#15001
 
 type runtime_phase =
 | EV_EXPLICIT_GC_SET
@@ -156,7 +148,6 @@ let runtime_counter_name counter =
   | EV_C_MAJOR_SLICE_TOTAL_WORK ->
     "major_slice_total_work"
   | EV_C_MAJOR_SLICE_BUDGET ->
-<<<<<<< OxCaml
     "major_slice_budget"
   | EV_C_MAJOR_SLICE_WORK_DONE ->
     "major_slice_work_done"
@@ -168,15 +159,8 @@ let runtime_counter_name counter =
     "stack_idled"
   | EV_C_STACK_WOKEN ->
     "stack_woken"
-||||||| Upstream OCaml
-      "major_slice_budget"
-
-=======
-      "major_slice_budget"
   | EV_C_MAJOR_DIRECT_ALLOCATED_WORDS ->
-      "major_direct_allocated_words"
-
->>>>>>> ocaml/ocaml#15001
+    "major_direct_allocated_words"
 
 let runtime_phase_name phase =
   match phase with

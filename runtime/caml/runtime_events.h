@@ -159,22 +159,13 @@ typedef enum {
     EV_C_MAJOR_SLICE_BUDGET,
     EV_C_MAJOR_SLICE_WORK_DONE,
 
-<<<<<<< OxCaml
     /* Fiber stack lifecycle */
     EV_C_STACK_CREATED,
     EV_C_STACK_FREED,
     EV_C_STACK_IDLED,
     EV_C_STACK_WOKEN,
-||||||| Upstream OCaml
-    EV_C_MINOR_ALLOCATED_WORDS,
-    EV_C_MINOR_PROMOTED_WORDS
 
-=======
-    EV_C_MINOR_ALLOCATED_WORDS,
-    EV_C_MINOR_PROMOTED_WORDS,
-
-    EV_C_MAJOR_DIRECT_ALLOCATED_WORDS
->>>>>>> ocaml/ocaml#15001
+    EV_C_MAJOR_DIRECT_ALLOCATED_WORDS,
 } ev_runtime_counter;
 
 typedef enum {

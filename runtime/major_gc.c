@@ -1045,7 +1045,6 @@ update_major_slice_work(intnat howmuch,
     dom_st->slice_budget = howmuch;
   }
 
-<<<<<<< OxCaml
   CAML_GC_MESSAGE(POLICY, "Major slice [%c] work. "
                   "Allocation: "F_U" words "
                   "(suspended "F_U", resumed "F_U", "
@@ -1073,84 +1072,6 @@ update_major_slice_work(intnat howmuch,
   counters->total_work = (uintnat)diffmod(atomic_load(&total_work_incurred),
                                           atomic_load(&total_work_completed));
   counters->budget = dom_st->slice_budget;
-||||||| Upstream OCaml
-  caml_gc_log("Updated major work: [%c] "
-              " %" CAML_PRIuNAT " heap_words, "
-              " %" CAML_PRIdNAT " allocated, "
-              " %" CAML_PRIdNAT " allocated (direct), "
-              " %" CAML_PRIdNAT " allocated (suspended), "
-              " %" CAML_PRIdNAT " allocated (resumed), "
-              " %" CAML_PRIdNAT " alloc_work, "
-              " %" CAML_PRIdNAT " dependent_work, "
-              " %" CAML_PRIdNAT " extra_work, "
-              " %" CAML_PRIuNAT " work counter %s, "
-              " %" CAML_PRIuNAT " alloc counter, "
-              " %" CAML_PRIdNAT " slice target, "
-              " %" CAML_PRIdNAT " slice budget"
-              ,
-              caml_gc_phase_char(may_access_gc_phase),
-              heap_words, my_alloc_count, my_alloc_direct_count,
-              my_alloc_suspended_count, my_alloc_resumed_count,
-              alloc_work, dependent_work, extra_work,
-              atomic_load (&work_counter),
-              diffmod (work_counter, alloc_counter) > 0
-                ? "[ahead]" : "[behind]",
-              atomic_load (&alloc_counter),
-              dom_st->slice_target, dom_st->slice_budget
-              );
-
-  if (log_events) {
-    CAML_EV_COUNTER(EV_C_MAJOR_HEAP_WORDS, (uintnat)heap_words);
-    CAML_EV_COUNTER(EV_C_MAJOR_ALLOCATED_WORDS, my_alloc_count);
-    /* TODO: add counters for direct, suspended, resumed allocs. */
-    CAML_EV_COUNTER(EV_C_MAJOR_ALLOCATED_WORK, alloc_work);
-    CAML_EV_COUNTER(EV_C_MAJOR_DEPENDENT_WORK, dependent_work);
-    CAML_EV_COUNTER(EV_C_MAJOR_EXTRA_WORK, extra_work);
-    CAML_EV_COUNTER(EV_C_MAJOR_WORK_COUNTER, atomic_load (&work_counter));
-    CAML_EV_COUNTER(EV_C_MAJOR_ALLOC_COUNTER, atomic_load (&alloc_counter));
-    CAML_EV_COUNTER(EV_C_MAJOR_SLICE_TARGET, dom_st->slice_target);
-    CAML_EV_COUNTER(EV_C_MAJOR_SLICE_BUDGET, dom_st->slice_budget);
-  }
-=======
-  caml_gc_log("Updated major work: [%c] "
-              " %" CAML_PRIuNAT " heap_words, "
-              " %" CAML_PRIdNAT " allocated, "
-              " %" CAML_PRIdNAT " allocated (direct), "
-              " %" CAML_PRIdNAT " allocated (suspended), "
-              " %" CAML_PRIdNAT " allocated (resumed), "
-              " %" CAML_PRIdNAT " alloc_work, "
-              " %" CAML_PRIdNAT " dependent_work, "
-              " %" CAML_PRIdNAT " extra_work, "
-              " %" CAML_PRIuNAT " work counter %s, "
-              " %" CAML_PRIuNAT " alloc counter, "
-              " %" CAML_PRIdNAT " slice target, "
-              " %" CAML_PRIdNAT " slice budget"
-              ,
-              caml_gc_phase_char(may_access_gc_phase),
-              heap_words, my_alloc_count, my_alloc_direct_count,
-              my_alloc_suspended_count, my_alloc_resumed_count,
-              alloc_work, dependent_work, extra_work,
-              atomic_load (&work_counter),
-              diffmod (work_counter, alloc_counter) > 0
-                ? "[ahead]" : "[behind]",
-              atomic_load (&alloc_counter),
-              dom_st->slice_target, dom_st->slice_budget
-              );
-
-  if (log_events) {
-    CAML_EV_COUNTER(EV_C_MAJOR_HEAP_WORDS, (uintnat)heap_words);
-    CAML_EV_COUNTER(EV_C_MAJOR_ALLOCATED_WORDS, my_alloc_count);
-    CAML_EV_COUNTER(EV_C_MAJOR_DIRECT_ALLOCATED_WORDS, my_alloc_direct_count);
-    /* TODO: add counters for suspended and resumed allocs. */
-    CAML_EV_COUNTER(EV_C_MAJOR_ALLOCATED_WORK, alloc_work);
-    CAML_EV_COUNTER(EV_C_MAJOR_DEPENDENT_WORK, dependent_work);
-    CAML_EV_COUNTER(EV_C_MAJOR_EXTRA_WORK, extra_work);
-    CAML_EV_COUNTER(EV_C_MAJOR_WORK_COUNTER, atomic_load (&work_counter));
-    CAML_EV_COUNTER(EV_C_MAJOR_ALLOC_COUNTER, atomic_load (&alloc_counter));
-    CAML_EV_COUNTER(EV_C_MAJOR_SLICE_TARGET, dom_st->slice_target);
-    CAML_EV_COUNTER(EV_C_MAJOR_SLICE_BUDGET, dom_st->slice_budget);
-  }
->>>>>>> ocaml/ocaml#15001
 }
 
 #define Chunk_size 0x4000
