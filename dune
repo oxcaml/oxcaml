@@ -472,24 +472,9 @@
 (rule
  (targets ocamlopt_flags.sexp)
  (enabled_if
-   (= %{context_name} "main"))
+   (<> %{context_name} "default"))
  (action
   (copy %{project_root}/ocamlopt_oxcaml_flags.sexp %{targets})))
-
-; Codegen-variant contexts (main-<name>, the complement of default/main):
-; the OxCaml flags plus the variant's per-axis flags. The per-context sexps
-; are written by the _build/_bootinstall recipe in Makefile.common-ox.
-
-(rule
- (targets ocamlopt_flags.sexp)
- (enabled_if
-  (and
-   (<> %{context_name} "default")
-   (<> %{context_name} "main")))
- (action
-  (copy
-   %{project_root}/duneconf/ocamlopt_flags_%{context_name}.sexp
-   %{targets})))
 
 ; The system compiler's runtime lacks some primitives of the OxCaml runtime
 

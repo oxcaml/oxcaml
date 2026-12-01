@@ -112,12 +112,11 @@ endef
 # per-name flag tables live in Makefile.codegen-variants.
 include $(ROOTDIR)/Makefile.codegen-variants
 
-# Each variant context carries its per-axis settings BOTH as ocamlopt flags
-# (env + duneconf/ocamlopt_flags_main-<name>.sexp) and through OCAMLPARAM.
-# The latter is load-bearing: dune compiles the generated library alias
-# modules (<lib>__.ml-gen) and runs custom rules that invoke %{ocamlopt}
-# directly (e.g. dynlink.cmxa) without the configured ocamlopt_flags, and
-# only OCAMLPARAM reaches those. ocamlc silently ignores the keys. A
+# Each variant context carries its per-axis settings through OCAMLPARAM,
+# which reaches every invocation of the compiler: also where dune compiles
+# the generated library alias modules (<lib>__.ml-gen) and runs custom rules
+# that invoke %{ocamlopt} directly (e.g. dynlink.cmxa), without the
+# configured ocamlopt_flags. ocamlc silently ignores the keys. A
 # defined-but-empty BUILD_OCAMLPARAM must degrade to the "_" form: OCAMLPARAM
 # values without a "_" separator are rejected and discarded wholesale, which
 # would silently drop the axis settings.
@@ -163,7 +162,7 @@ define dune_variant_context
     ; -fno-asan: as in the main context. The libraries that are meant to
     ; be instrumented in an AddressSanitizer variant remove it again (see
     ; otherlibs/unix/dune).
-    (ocamlopt_flags (:standard $(main_ocamlopt_optimization_flags) -fno-asan $(call codegen_variant_ocamlopt_flags,$(1))))
+    (ocamlopt_flags (:standard $(main_ocamlopt_optimization_flags) -fno-asan))
     $(call VARIANT_ENV_VARS,$(1))))))
 endef
 
@@ -372,7 +371,6 @@ _build/_bootinstall: Makefile.config Makefile.common-ox \
 # See: https://github.com/ocaml/dune/issues/13225
 	echo '($(if $(filter true,$(FUNCTION_SECTIONS)),-function-sections,))' > ocamlopt_upstream_flags.sexp
 	echo '($(OXCAML_DWARF_FLAGS_FOR_COMPILER) $(ASSEMBLY_FLAG_FOR_COMPILER) $(if $(filter true,$(FUNCTION_SECTIONS)),-function-sections,))' > ocamlopt_oxcaml_flags.sexp
-	$(foreach n,$(codegen_variant_names),echo '($(OXCAML_DWARF_FLAGS_FOR_COMPILER) $(ASSEMBLY_FLAG_FOR_COMPILER) $(if $(filter true,$(FUNCTION_SECTIONS)),-function-sections,) $(call codegen_variant_ocamlopt_flags,$(n)))' > duneconf/ocamlopt_flags_main-$(n).sexp; )
 
 # Per-context host-variant constants modules for otherlibs/dynlink (see the
 # dynlink_host_variant rule there): the values of base for the default and
