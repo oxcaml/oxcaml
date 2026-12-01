@@ -31,14 +31,14 @@ and code rec loopify(never) size(80) newer_version_of(foo_0)
                        inlining_state(depth(20))
                   $foo_1 ~ depth my_depth -> succ (succ (unroll 2 (succ my_depth)))
                     (int_add_2)
-                    -> ret * exn
+                    -> ret
               where k2 =
                 let int_sub = %int_barith.sub (int_add_1, 1) in
                 apply direct(foo_0_1 &my_alloc_region)
                        inlining_state(depth(20))
                   $foo_1 ~ depth my_depth -> succ (succ (unroll 2 (succ my_depth)))
                     (int_sub)
-                    -> ret * exn)
+                    -> ret)
          where k1 =
            let int_sub = %int_barith.sub (int_add, 1) in
            let Popaque_2 = %opaque (1) in
@@ -52,22 +52,22 @@ and code rec loopify(never) size(80) newer_version_of(foo_0)
                        inlining_state(depth(20))
                   $foo_1 ~ depth my_depth -> succ (succ (unroll 2 (succ my_depth)))
                     (int_add_1)
-                    -> ret * exn
+                    -> ret
               where k1 =
                 let int_sub_1 = %int_barith.sub (int_sub, 1) in
                 apply direct(foo_0_1 &my_alloc_region)
                        inlining_state(depth(20))
                   $foo_1 ~ depth my_depth -> succ (succ (unroll 2 (succ my_depth)))
                     (int_sub_1)
-                    -> ret * exn))
+                    -> ret))
     where k =
       let int_sub = %int_barith.sub (x, 1) in
       apply direct(foo_0_1 &my_alloc_region)
-        $foo_1 ~ depth my_depth -> succ my_depth (int_sub) -> ret * exn
+        $foo_1 ~ depth my_depth -> succ my_depth (int_sub) -> ret
 in
 let code loopify(never) size(4) newer_version_of(test1_1)
       test1_1_1 (x : imm tagged) my_closure &my_alloc_region my_depth =
-  apply direct(foo_0_1 &my_alloc_region) $foo_1 (x) -> ret * exn
+  apply direct(foo_0_1 &my_alloc_region) $foo_1 (x) -> ret
 in
 let $test1_2 = closure test1_1_1 @test1 &toplevel in
 let code loopify(never) size(80) newer_version_of(test2_2)
@@ -95,16 +95,12 @@ let code loopify(never) size(80) newer_version_of(test2_2)
                 let int_add_2 = %int_barith.add (int_add_1, 1) in
                 apply direct(foo_0_1 &my_alloc_region)
                        inlining_state(depth(30))
-                  $foo_1 ~ depth unroll 1 0 -> unroll 0 3
-                    (int_add_2)
-                    -> ret * exn
+                  $foo_1 ~ depth unroll 1 0 -> unroll 0 3 (int_add_2) -> ret
               where k2 =
                 let int_sub = %int_barith.sub (int_add_1, 1) in
                 apply direct(foo_0_1 &my_alloc_region)
                        inlining_state(depth(30))
-                  $foo_1 ~ depth unroll 1 0 -> unroll 0 3
-                    (int_sub)
-                    -> ret * exn)
+                  $foo_1 ~ depth unroll 1 0 -> unroll 0 3 (int_sub) -> ret)
          where k1 =
            let int_sub = %int_barith.sub (int_add, 1) in
            let Popaque_2 = %opaque (1) in
@@ -116,20 +112,16 @@ let code loopify(never) size(80) newer_version_of(test2_2)
                 let int_add_1 = %int_barith.add (int_sub, 1) in
                 apply direct(foo_0_1 &my_alloc_region)
                        inlining_state(depth(30))
-                  $foo_1 ~ depth unroll 1 0 -> unroll 0 3
-                    (int_add_1)
-                    -> ret * exn
+                  $foo_1 ~ depth unroll 1 0 -> unroll 0 3 (int_add_1) -> ret
               where k1 =
                 let int_sub_1 = %int_barith.sub (int_sub, 1) in
                 apply direct(foo_0_1 &my_alloc_region)
                        inlining_state(depth(30))
-                  $foo_1 ~ depth unroll 1 0 -> unroll 0 3
-                    (int_sub_1)
-                    -> ret * exn))
+                  $foo_1 ~ depth unroll 1 0 -> unroll 0 3 (int_sub_1) -> ret))
     where k =
       let int_sub = %int_barith.sub (x, 1) in
       apply direct(foo_0_1 &my_alloc_region) inlining_state(depth(10))
-        $foo_1 ~ depth unroll 1 0 -> unroll 0 1 (int_sub) -> ret * exn
+        $foo_1 ~ depth unroll 1 0 -> unroll 0 1 (int_sub) -> ret
 in
 let $test2_3 = closure test2_2_1 @test2 &toplevel in
 let code loopify(never) size(232) newer_version_of(test3_3)
@@ -157,16 +149,12 @@ let code loopify(never) size(232) newer_version_of(test3_3)
                 let int_add_2 = %int_barith.add (int_add_1, 1) in
                 apply direct(foo_0_1 &my_alloc_region)
                        inlining_state(depth(30))
-                  $foo_1 ~ depth unroll 3 0 -> unroll 0 3
-                    (int_add_2)
-                    -> ret * exn
+                  $foo_1 ~ depth unroll 3 0 -> unroll 0 3 (int_add_2) -> ret
               where k2 =
                 let int_sub = %int_barith.sub (int_add_1, 1) in
                 apply direct(foo_0_1 &my_alloc_region)
                        inlining_state(depth(30))
-                  $foo_1 ~ depth unroll 3 0 -> unroll 0 3
-                    (int_sub)
-                    -> ret * exn)
+                  $foo_1 ~ depth unroll 3 0 -> unroll 0 3 (int_sub) -> ret)
          where k1 =
            let int_sub = %int_barith.sub (int_add, 1) in
            let Popaque_2 = %opaque (1) in
@@ -178,16 +166,12 @@ let code loopify(never) size(232) newer_version_of(test3_3)
                 let int_add_1 = %int_barith.add (int_sub, 1) in
                 apply direct(foo_0_1 &my_alloc_region)
                        inlining_state(depth(30))
-                  $foo_1 ~ depth unroll 3 0 -> unroll 0 3
-                    (int_add_1)
-                    -> ret * exn
+                  $foo_1 ~ depth unroll 3 0 -> unroll 0 3 (int_add_1) -> ret
               where k1 =
                 let int_sub_1 = %int_barith.sub (int_sub, 1) in
                 apply direct(foo_0_1 &my_alloc_region)
                        inlining_state(depth(30))
-                  $foo_1 ~ depth unroll 3 0 -> unroll 0 3
-                    (int_sub_1)
-                    -> ret * exn))
+                  $foo_1 ~ depth unroll 3 0 -> unroll 0 3 (int_sub_1) -> ret))
     where k =
       let int_sub = %int_barith.sub (x, 1) in
       let Popaque_1 = %opaque (1) in
@@ -215,14 +199,14 @@ let code loopify(never) size(232) newer_version_of(test3_3)
                             inlining_state(depth(40))
                        $foo_1 ~ depth unroll 2 1 -> unroll 0 4
                          (int_add_2)
-                         -> ret * exn
+                         -> ret
                    where k2 =
                      let int_sub_1 = %int_barith.sub (int_add_1, 1) in
                      apply direct(foo_0_1 &my_alloc_region)
                             inlining_state(depth(40))
                        $foo_1 ~ depth unroll 2 1 -> unroll 0 4
                          (int_sub_1)
-                         -> ret * exn)
+                         -> ret)
               where k1 =
                 let int_sub_1 = %int_barith.sub (int_add, 1) in
                 let Popaque_3 = %opaque (1) in
@@ -236,14 +220,14 @@ let code loopify(never) size(232) newer_version_of(test3_3)
                             inlining_state(depth(40))
                        $foo_1 ~ depth unroll 2 1 -> unroll 0 4
                          (int_add_1)
-                         -> ret * exn
+                         -> ret
                    where k1 =
                      let int_sub_2 = %int_barith.sub (int_sub_1, 1) in
                      apply direct(foo_0_1 &my_alloc_region)
                             inlining_state(depth(40))
                        $foo_1 ~ depth unroll 2 1 -> unroll 0 4
                          (int_sub_2)
-                         -> ret * exn))
+                         -> ret))
          where k =
            let int_sub_1 = %int_barith.sub (int_sub, 1) in
            let Popaque_2 = %opaque (1) in
@@ -271,14 +255,14 @@ let code loopify(never) size(232) newer_version_of(test3_3)
                                  inlining_state(depth(50))
                             $foo_1 ~ depth unroll 1 2 -> unroll 0 5
                               (int_add_2)
-                              -> ret * exn
+                              -> ret
                         where k2 =
                           let int_sub_2 = %int_barith.sub (int_add_1, 1) in
                           apply direct(foo_0_1 &my_alloc_region)
                                  inlining_state(depth(50))
                             $foo_1 ~ depth unroll 1 2 -> unroll 0 5
                               (int_sub_2)
-                              -> ret * exn)
+                              -> ret)
                    where k1 =
                      let int_sub_2 = %int_barith.sub (int_add, 1) in
                      let Popaque_4 = %opaque (1) in
@@ -292,21 +276,19 @@ let code loopify(never) size(232) newer_version_of(test3_3)
                                  inlining_state(depth(50))
                             $foo_1 ~ depth unroll 1 2 -> unroll 0 5
                               (int_add_1)
-                              -> ret * exn
+                              -> ret
                         where k1 =
                           let int_sub_3 = %int_barith.sub (int_sub_2, 1) in
                           apply direct(foo_0_1 &my_alloc_region)
                                  inlining_state(depth(50))
                             $foo_1 ~ depth unroll 1 2 -> unroll 0 5
                               (int_sub_3)
-                              -> ret * exn))
+                              -> ret))
               where k =
                 let int_sub_2 = %int_barith.sub (int_sub_1, 1) in
                 apply direct(foo_0_1 &my_alloc_region)
                        inlining_state(depth(30))
-                  $foo_1 ~ depth unroll 1 2 -> unroll 0 3
-                    (int_sub_2)
-                    -> ret * exn))
+                  $foo_1 ~ depth unroll 1 2 -> unroll 0 3 (int_sub_2) -> ret))
 in
 let $test3_4 = closure test3_3_1 @test3 &toplevel in
 let $. = Block 0 ($foo_1, $test1_2, $test2_3, $test3_4) in

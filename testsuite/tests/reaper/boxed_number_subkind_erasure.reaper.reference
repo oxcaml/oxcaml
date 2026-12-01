@@ -27,14 +27,14 @@ let code loopify(never) size(50) newer_version_of(f_0)
       cont k (int32_mul, int64_mul)
     where k (a : val, b_1 : int64 boxed) =
       (apply direct(merge_usages_1_1 &my_alloc_region)
-         $merge_usages_2 (a) -> k2 * exn
+         $merge_usages_2 (a) -> k2
          where k2 (function_return_0_merge_usages_1) =
            cont k1
          where k1 =
            cont k
          where k =
            (apply direct(merge_usages_1_1 &my_alloc_region)
-              $merge_usages_2 (b_1) -> k * exn
+              $merge_usages_2 (b_1) -> k
               where k (b_2 : int64 boxed) =
                 let prim = %unbox_num.`int64` (b_2) in
                 let prim_1 = %int_barith.`int64`.add (prim, prim) in

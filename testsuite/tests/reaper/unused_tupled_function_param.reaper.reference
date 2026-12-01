@@ -25,9 +25,9 @@ let $tupled_4 = closure tupled_0_1 @`tupled` &toplevel in
  let over_app_region = %begin_region () in
  let over_app_ghost_region = %begin_ghost_region () in
  apply direct(id_1_1 &toplevel &over_app_region &over_app_ghost_region)
-   $id_5 ($tupled_4) -> k1 * exn
+   $id_5 ($tupled_4) -> k1
    where k1 (func) =
-     (apply &toplevel func ($const_block_0) -> k2 * exn
+     (apply &toplevel func ($const_block_0) -> k2
         where k2 (param : [ 0 |1 ]) =
           let unboxed_field = %untag_imm (param) in
           cont k1 (unboxed_field)

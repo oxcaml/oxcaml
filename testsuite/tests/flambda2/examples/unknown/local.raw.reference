@@ -29,10 +29,10 @@
            (my_closure ~ depth my_depth -> next_depth
             : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
              (f, Pfield)
-             -> k1 * exn)
+             -> k1)
           where k1 (apply_result : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
             ((let Pfield = %block_load.[`0`] (l) in
-              apply &my_alloc_region f (Pfield) -> k1 * exn)
+              apply &my_alloc_region f (Pfield) -> k1)
                where k1 (apply_result_1 : val) =
                  let Pmakeblock =
                    %block.[`0`].my_alloc_region.local[my_region]
@@ -58,7 +58,7 @@
          apply direct(length_2 &my_alloc_region)
            (my_closure ~ depth my_depth -> next_depth : _ -> imm tagged)
              (Pfield)
-             -> k1 * exn)
+             -> k1)
           where k1 (apply_result : imm tagged) =
             let int_add = %int_barith.add (1, apply_result) in
             cont ret (int_add))
@@ -96,7 +96,7 @@
          (my_closure ~ depth my_depth -> next_depth
           : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
            (Pfield_1, Pmakeblock)
-           -> ret * exn
+           -> ret
  in
  let code rec size(66)
        find_span_6
@@ -122,7 +122,7 @@
        let l_1 = %block_load.[`1`] (l) in
        let a = %block_load.[`0`] (l) in
        let acc_1 = %block.[`0`].my_alloc_region.local[my_region] (a, acc) in
-       (apply &my_alloc_region break_here (a) -> k4 * exn
+       (apply &my_alloc_region break_here (a) -> k4
           where k4 (apply_result : [ 0 |1 ]) =
             ((let untagged = %untag_imm (apply_result) in
               switch untagged
@@ -141,7 +141,7 @@
                  [ 0 of [ 0 | 0 of val * val ] * [ 0 | 0 of val * val ] ]
                )
                 (break_here, l_1, acc_1)
-                -> ret * exn
+                -> ret
           where k2 =
             let Pmakeblock =
               %block.[`0`].my_alloc_region.local[my_region] (acc_1, l_1)
@@ -176,7 +176,7 @@
           (find_span ~ depth my_depth -> next_depth
            : _ -> [ 0 of [ 0 | 0 of val * val ] * [ 0 | 0 of val * val ] ])
             (break_here, l, 0)
-            -> k1 * exn
+            -> k1
           where k1
                   (`*match*` :
                      [ 0 of [ 0 | 0 of val * val ] * [ 0 | 0 of val * val ] ]) =
@@ -187,7 +187,7 @@
                 (my_closure ~ depth my_depth -> next_depth
                  : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
                   (break_here, Pmixedfield)
-                  -> k1 * exn)
+                  -> k1)
                where k1
                        (apply_result :
                           [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
@@ -198,7 +198,7 @@
                      (rev_app
                       : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
                        (Pmixedfield, 0)
-                       -> k1 * exn)
+                       -> k1)
                     where k1
                             (apply_result_1 :
                                [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
@@ -254,7 +254,7 @@
  let map_local = closure map_local_1 @map_local &toplevel in
  let length = closure length_2 @length &toplevel in
  apply direct(length_2 &toplevel)
-   (length : _ -> imm tagged) ($const_block_3) -> k3 * exn
+   (length : _ -> imm tagged) ($const_block_3) -> k3
    where k3 (apply_result : imm tagged) =
      let prim = %phys_eq (apply_result, 1) in
      let eq = %tag_imm (prim) in
@@ -272,10 +272,10 @@
        apply direct(return_local_0 &toplevel &`region` &ghost_region)
          (return_local : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
            (0)
-           -> k5 * exn
+           -> k5
          where k5 (apply_result : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
            apply direct(length_2 &toplevel) unroll(3)
-             (length : _ -> imm tagged) (apply_result) -> k4 * exn
+             (length : _ -> imm tagged) (apply_result) -> k4
          where k4 (apply_result : imm tagged) =
            let prim = %phys_eq (apply_result, 3) in
            let eq = %tag_imm (prim) in
@@ -297,7 +297,7 @@
             apply direct(return_local_0 &toplevel &`region` &ghost_region)
               (return_local : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
                 (0)
-                -> k3 * exn
+                -> k3
               where k3 (ns : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
                 ((let `fn[local.ml:32,27--43]` =
                     closure `fn[local.ml:32,27--43]_3`
@@ -307,10 +307,10 @@
                     (map_local
                      : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
                       (`fn[local.ml:32,27--43]`, ns)
-                      -> k3 * exn)
+                      -> k3)
                    where k3 (ms : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
                      (apply direct(length_2 &toplevel)
-                        (length : _ -> imm tagged) (ms) -> k4 * exn
+                        (length : _ -> imm tagged) (ms) -> k4
                         where k4 (apply_result : imm tagged) =
                           let prim = %phys_eq (apply_result, 3) in
                           let eq = %tag_imm (prim) in
@@ -338,12 +338,12 @@
                  apply direct(spans_5 &toplevel &`region` &ghost_region)
                    (spans : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
                      (is_even, $const_block_15)
-                     -> k3 * exn
+                     -> k3
                    where k3
                            (even_spans :
                               [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
                      (apply direct(length_2 &toplevel)
-                        (length : _ -> imm tagged) (even_spans) -> k4 * exn
+                        (length : _ -> imm tagged) (even_spans) -> k4
                         where k4 (apply_result : imm tagged) =
                           let prim = %phys_eq (apply_result, 3) in
                           let eq = %tag_imm (prim) in

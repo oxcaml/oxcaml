@@ -43,7 +43,7 @@ let code loopify(never) size(86) newer_version_of(inv_borne_sup_1)
         let Pmixedfield = %block_load.[`0`] (Pfield) in
         let Popaque = %opaque (0) in
         let Pobj_magic = %opaque (Popaque) in
-        apply &my_alloc_region Pobj_magic (Pmixedfield) -> k1 * exn
+        apply &my_alloc_region Pobj_magic (Pmixedfield) -> k1
           where k1 (param : [ 0 |1 ]) =
             let unboxed_field = %untag_imm (param) in
             cont k (unboxed_field))
@@ -98,7 +98,7 @@ let code loopify(never) size(14) newer_version_of(inv_bornes_2)
         |1 of [ 0 of imm tagged * imm tagged ] ]
       )
        (u, is_int, Pmixedfield)
-       -> k * exn)
+       -> k)
     where k
             (apply_result :
                [ 0 |1 | 0 of [ 0 of imm tagged * imm tagged ]
@@ -135,7 +135,7 @@ let code loopify(never) size(45) newer_version_of(inv_3) tupled
                       [ 0 |1 | 0 of val |1 of val ] ]
                 )
                  (Pmakeblock, param_1)
-                 -> k * exn)
+                 -> k)
               where k
                       (apply_result :
                          [ 0 of [ 0 |1 | 0 of val |1 of val ] *
@@ -156,7 +156,7 @@ let code loopify(never) size(11) newer_version_of(div_4)
      ($inv_12 : _ -> [ 0 | 0 of [ 0 of val * val ] * [ 0 | 0 of val * val ] ]
       )
        (tuple_field, tuple_field_1, tuple_field_2)
-       -> k1 * exn
+       -> k1
      where k1
              (param :
                 [ 0 | 0 of [ 0 of val * val ] * [ 0 | 0 of val * val ] ]) =

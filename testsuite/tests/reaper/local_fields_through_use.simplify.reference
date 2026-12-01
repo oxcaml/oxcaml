@@ -17,7 +17,7 @@ let code loopify(never) size(7) newer_version_of(h_3)
   let f' = %array_load (a, 0) in
   let n = %project_value_slot.[f].[n] (f') in
   apply direct(ignore_0_1 &my_alloc_region)
-    ($ignore_2 : _ -> imm tagged) (n) -> ret * exn
+    ($ignore_2 : _ -> imm tagged) (n) -> ret
 in
 let code inline(always) loopify(never) size(2) newer_version_of(f_2)
       f_2_1 (param : imm tagged)

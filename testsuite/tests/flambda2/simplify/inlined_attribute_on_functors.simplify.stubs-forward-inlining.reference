@@ -7,8 +7,7 @@ let code loopify(never) size(15) stub
     %project_value_slot.[`fn[inlined_attribute_on_functors.ml:19,6--272]`].[Make]
       (my_closure)
   in
-  apply &my_alloc_region inlined(forward)
-    (Make : val -> val) (funarg) -> k * exn
+  apply &my_alloc_region inlined(forward) (Make : val -> val) (funarg) -> k
     where k (`let` : val) =
       let Pfield = %block_load.[`1`] (`let`) in
       let Pmakeblock = %block.[`0`].my_alloc_region (Pfield) in

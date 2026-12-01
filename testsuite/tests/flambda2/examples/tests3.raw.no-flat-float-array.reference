@@ -16,7 +16,7 @@
        cont exn pop(regular exn) ($block_1)
      where k2 =
        let Parrayrefs = %array_load.mut (arr, i) in
-       apply &my_alloc_region f (Parrayrefs) -> k1 * exn
+       apply &my_alloc_region f (Parrayrefs) -> k1
      where k1 (apply_result : val) =
        ((let prim = %array_length (arr) in
          let prim_1 = %int_comp.unsigned.lt (i, prim) in

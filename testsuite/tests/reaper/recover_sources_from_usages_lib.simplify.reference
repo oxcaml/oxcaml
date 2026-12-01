@@ -51,7 +51,7 @@ let code loopify(never) size(10) newer_version_of(`fn[recover_sources_from_usage
     %project_value_slot.[`fn[recover_sources_from_usages_lib.ml:33,2--20]`].[v]
       (my_closure)
   in
-  apply &my_alloc_region v (0) -> k * exn
+  apply &my_alloc_region v (0) -> k
     where k (apply_result : imm tagged) =
       let int_add = %int_barith.add (apply_result, 1) in
       cont ret (int_add)
@@ -71,12 +71,12 @@ let code inline(never) loopify(never) size(1) newer_version_of(escape_6)
   cont ret (0)
 in
 let $escape_5 = closure escape_6_1 @escape &toplevel in
-apply direct(make_c_2_1 &toplevel) ($make_c_2 : _ -> val) (5) -> k * exn
+apply direct(make_c_2_1 &toplevel) ($make_c_2 : _ -> val) (5) -> k
   where k (c1 : val) =
-    (apply direct(make_c_2_1 &toplevel) ($make_c_2 : _ -> val) (6) -> k * exn
+    (apply direct(make_c_2_1 &toplevel) ($make_c_2 : _ -> val) (6) -> k
        where k (c2 : val) =
          (apply direct(escape_6_1 &toplevel)
-            ($escape_5 : _ -> imm tagged) (c1) -> k1 * exn
+            ($escape_5 : _ -> imm tagged) (c1) -> k1
             where k1 (param : imm tagged) =
               cont k
             where k =
@@ -124,7 +124,7 @@ apply direct(make_c_2_1 &toplevel) ($make_c_2 : _ -> val) (5) -> k * exn
                 apply direct(escape_6_1 &toplevel)
                   ($escape_5 : _ -> imm tagged)
                     ($`fn[recover_sources_from_usages_lib.ml:33,2--20]_7`)
-                    -> k1 * exn
+                    -> k1
                   where k1 (param : imm tagged) =
                     cont k)
                  where k =
@@ -140,18 +140,18 @@ apply direct(make_c_2_1 &toplevel) ($make_c_2 : _ -> val) (5) -> k * exn
                         | 1 -> k2)
                        where k2 =
                          apply direct(make_g_5_1 &toplevel)
-                           ($make_g_4 : _ -> val) (c1) -> k * exn
+                           ($make_g_4 : _ -> val) (c1) -> k
                        where k1 =
                          (apply direct(make_g_5_1 &toplevel)
-                            ($make_g_4 : _ -> val) (c2) -> k1 * exn
+                            ($make_g_4 : _ -> val) (c2) -> k1
                             where k1 (apply_result : val) =
                               apply direct(id_7_1 &toplevel)
-                                ($id_8 : _ -> val) (apply_result) -> k * exn))
+                                ($id_8 : _ -> val) (apply_result) -> k))
                       where k (o : val) =
                         (apply
                                 direct(`fn[recover_sources_from_usages_lib.ml:33,2--20]_4_1`
                                 &toplevel) inlined(never)
-                           (o : _ -> imm tagged) (0) -> k1 * exn
+                           (o : _ -> imm tagged) (0) -> k1
                            where k1 (param : imm tagged) =
                              cont k
                            where k =

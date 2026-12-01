@@ -58,7 +58,7 @@ let code loopify(never) size(75) newer_version_of(f_2)
      | 1 -> k1)
     where k1 =
       apply direct(index_0_1 &my_alloc_region)
-        ($index_3 : _ -> val) (source) -> k * exn
+        ($index_3 : _ -> val) (source) -> k
     where k (index : val) =
       let line = %opaque (0) in
       ((let prim = %phys_eq (line, 0) in

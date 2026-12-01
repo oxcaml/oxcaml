@@ -17,9 +17,9 @@ let $first_const_0 = Block 0 () in
      where k2 =
        let int_sub = %int_barith.sub (n, 1) in
        apply direct(odd_2 &my_alloc_region)
-         odd ~ depth my_depth -> next_depth (int_sub) -> ret * exn
+         odd ~ depth my_depth -> next_depth (int_sub) -> ret
      where k1 =
-       apply &my_alloc_region inlined(hint) k (1) -> ret * exn
+       apply &my_alloc_region inlined(hint) k (1) -> ret
  and code rec size(31)
        odd_2 (n : imm tagged) my_closure &my_alloc_region my_depth =
    let next_depth = rec_info (succ my_depth) in
@@ -38,9 +38,9 @@ let $first_const_0 = Block 0 () in
      where k2 =
        let int_sub = %int_barith.sub (n, 1) in
        apply direct(even_1 &my_alloc_region)
-         even ~ depth my_depth -> next_depth (int_sub) -> ret * exn
+         even ~ depth my_depth -> next_depth (int_sub) -> ret
      where k1 =
-       apply &my_alloc_region inlined(hint) k (0) -> ret * exn
+       apply &my_alloc_region inlined(hint) k (0) -> ret
  in
  let code inline(always) size(94)
        parity_is_0 (p : imm tagged, n : imm tagged, k : val)
@@ -59,9 +59,9 @@ let $first_const_0 = Block 0 () in
      where k3 =
        cont k2
      where k2 =
-       apply direct(even_1 &my_alloc_region) unroll(3) even (n) -> ret * exn
+       apply direct(even_1 &my_alloc_region) unroll(3) even (n) -> ret
      where k1 =
-       apply direct(odd_2 &my_alloc_region) unroll(4) odd (n) -> ret * exn
+       apply direct(odd_2 &my_alloc_region) unroll(4) odd (n) -> ret
  in
  let code inline(always) size(1) k_3 (b) my_closure &my_alloc_region my_depth =
    let next_depth = rec_info (succ my_depth) in
@@ -70,10 +70,10 @@ let $first_const_0 = Block 0 () in
  let parity_is = closure parity_is_0 @parity_is &toplevel in
  let k = closure k_3 @k &toplevel in
  apply direct(parity_is_0 &toplevel)
-   (parity_is : _ -> imm tagged) (0, 1, k) -> k1 * exn
+   (parity_is : _ -> imm tagged) (0, 1, k) -> k1
    where k1 (one_is_even : imm tagged) =
      (apply direct(parity_is_0 &toplevel)
-        (parity_is : _ -> imm tagged) (1, 4, k) -> k1 * exn
+        (parity_is : _ -> imm tagged) (1, 4, k) -> k1
         where k1 (four_is_odd : imm tagged) =
           let Pmakeblock =
             %block.[`0`].`toplevel` (parity_is, k, one_is_even, four_is_odd)

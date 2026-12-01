@@ -18,9 +18,9 @@ let $first_const_0 = Block 0 () in
    let next_depth = rec_info (succ my_depth) in
    let cast = closure cast_1 @cast &my_alloc_region in
    let f = closure f_2 @f &my_alloc_region in
-   apply direct(cast_1 &my_alloc_region) (cast : _ -> val) (u, f) -> k1 * exn
+   apply direct(cast_1 &my_alloc_region) (cast : _ -> val) (u, f) -> k1
      where k1 (apply_result : val) =
-       apply &my_alloc_region apply_result (0) -> ret * exn
+       apply &my_alloc_region apply_result (0) -> ret
  in
  let test = closure test_0 @test &toplevel in
  let Pmakeblock = %block.[`0`].`toplevel` (test) in

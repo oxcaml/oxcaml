@@ -8,7 +8,7 @@ in
 let $f_1 = closure f_0_1 @f &toplevel in
 let code loopify(never) size(6) newer_version_of(g_1)
       g_1_1 (f : val, x) my_closure &my_alloc_region my_depth : imm tagged =
-  apply &my_alloc_region f (x) -> ret * exn
+  apply &my_alloc_region f (x) -> ret
 in
 let $g_2 = closure g_1_1 @g &toplevel in
 let code loopify(never) size(1) newer_version_of(h_2)

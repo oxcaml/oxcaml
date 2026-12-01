@@ -57,10 +57,10 @@ and code rec loopify(never) size(31) newer_version_of(map_local_1)
           ($map_local_19 ~ depth my_depth -> succ my_depth
            : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
             (f, Pfield)
-            -> k * exn)
+            -> k)
          where k (apply_result : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
            ((let Pfield = %block_load.[`0`] (l) in
-             apply &my_alloc_region f (Pfield) -> k * exn)
+             apply &my_alloc_region f (Pfield) -> k)
               where k (apply_result_1 : val) =
                 let Pmakeblock =
                   %block.[`0`].my_alloc_region.local[my_region]
@@ -83,13 +83,13 @@ and code rec loopify(never) size(19) newer_version_of(length_2)
         apply direct(length_2_1 &my_alloc_region)
           ($length_20 ~ depth my_depth -> succ my_depth : _ -> imm tagged)
             (Pfield)
-            -> k * exn)
+            -> k)
          where k (apply_result : imm tagged) =
            let int_add = %int_barith.add (1, apply_result) in
            cont ret (int_add))
 in
 apply direct(length_2_1 &toplevel)
-  ($length_20 : _ -> imm tagged) ($const_block_3) -> k1 * exn
+  ($length_20 : _ -> imm tagged) ($const_block_3) -> k1
   where k1 (apply_result : imm tagged) =
     let prim = %phys_eq (apply_result, 1) in
     switch prim
@@ -99,7 +99,7 @@ apply direct(length_2_1 &toplevel)
     (apply direct(length_2_1 &toplevel) inlining_state(depth(30))
        ($length_20 ~ depth unroll 1 2 -> unroll 0 3 : _ -> imm tagged)
          (0)
-         -> k1 * exn
+         -> k1
        where k1 (apply_result : imm tagged) =
          let int_add = %int_barith.add (1, apply_result) in
          let int_add_1 = %int_barith.add (1, int_add) in
@@ -125,10 +125,10 @@ apply direct(length_2_1 &toplevel)
            apply direct(map_local_1_1 &toplevel &`region` &ghost_region)
              ($map_local_19 : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
                ($`fn[local.ml:32,27--43]_21`, $const_block_2)
-               -> k1 * exn)
+               -> k1)
             where k1 (ms : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
               (apply direct(length_2_1 &toplevel)
-                 ($length_20 : _ -> imm tagged) (ms) -> k1 * exn
+                 ($length_20 : _ -> imm tagged) (ms) -> k1
                  where k1 (apply_result : imm tagged) =
                    let prim = %phys_eq (apply_result, 3) in
                    switch prim
@@ -192,7 +192,7 @@ apply direct(length_2_1 &toplevel)
                     let acc_1 =
                       %block.[`0`].my_alloc_region.local[my_region] (a, acc)
                     in
-                    (apply &my_alloc_region break_here (a) -> k1 * exn
+                    (apply &my_alloc_region break_here (a) -> k1
                        where k1 (param : [ 0 |1 ]) =
                          let unboxed_field = %untag_imm (param) in
                          cont k (unboxed_field)
@@ -217,7 +217,7 @@ apply direct(length_2_1 &toplevel)
                                        [ 0 | 0 of val * val ] ]
                                  )
                                   (break_here, l_1, acc_1)
-                                  -> ret * exn))
+                                  -> ret))
               and code rec loopify(never) size(33) newer_version_of(spans_5)
                     spans_5_1
                       (break_here : val,
@@ -239,7 +239,7 @@ apply direct(length_2_1 &toplevel)
                               [ 0 | 0 of val * val ] ]
                         )
                          (break_here, l, 0)
-                         -> k * exn
+                         -> k
                        where k
                                (`*match*` :
                                   [ 0 of [ 0 | 0 of val * val ] *
@@ -253,7 +253,7 @@ apply direct(length_2_1 &toplevel)
                                 [ 0 | 0 of val * [ 0 | 0 of val * val ] ]
                               )
                                (break_here, Pmixedfield)
-                               -> k * exn)
+                               -> k)
                             where k
                                     (apply_result :
                                        [ 0
@@ -270,7 +270,7 @@ apply direct(length_2_1 &toplevel)
                                      ]
                                    )
                                     (Pmixedfield, 0)
-                                    -> k * exn)
+                                    -> k)
                                  where k
                                          (apply_result_1 :
                                             [ 0
@@ -297,12 +297,12 @@ apply direct(length_2_1 &toplevel)
               (apply direct(spans_5_1 &toplevel &region_1 &ghost_region_1)
                  ($spans_23 : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
                    ($is_even_25, $const_block_15)
-                   -> k1 * exn
+                   -> k1
                  where k1
                          (even_spans :
                             [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
                    (apply direct(length_2_1 &toplevel)
-                      ($length_20 : _ -> imm tagged) (even_spans) -> k1 * exn
+                      ($length_20 : _ -> imm tagged) (even_spans) -> k1
                       where k1 (apply_result : imm tagged) =
                         let prim = %phys_eq (apply_result, 3) in
                         switch prim

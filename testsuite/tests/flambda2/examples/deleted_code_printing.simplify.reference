@@ -12,7 +12,7 @@ and code loopify(never) size(4) newer_version_of(foobar_0)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   apply direct(aux_1_1 &my_alloc_region)
-    ($aux_2 : _ -> imm tagged) (0) -> ret * exn
+    ($aux_2 : _ -> imm tagged) (0) -> ret
 and set_of_closures
       $aux_2 =
       closure aux_1_1 @aux &toplevel

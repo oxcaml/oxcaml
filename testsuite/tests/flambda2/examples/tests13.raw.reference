@@ -33,7 +33,7 @@ let $first_const_0 = Block 0 () in
    apply &my_alloc_region inlined(never)
      map_foo
        (`fn[tests13.ml:30,31--43]`, `fn[tests13.ml:30,44--59]`, 0)
-       -> ret * exn
+       -> ret
  in
  let code inline(always) size(36)
        bar_0 (i : imm tagged, map_foo : val)
@@ -60,7 +60,7 @@ let $first_const_0 = Block 0 () in
          : [ 0 | 0 of val * val ] =
    let next_depth = rec_info (succ my_depth) in
    let bar = %project_value_slot.[map_foo].[bar] (my_closure) in
-   apply &my_alloc_region seq (0) -> k1 * exn
+   apply &my_alloc_region seq (0) -> k1
      where k1 (`*match*` : [ 0 | 0 of val * val ]) =
        ((let prim = %is_int (`*match*`) in
          let Pisint = %tag_imm (prim) in
@@ -84,14 +84,14 @@ let $first_const_0 = Block 0 () in
                  apply direct(bar_0 &my_alloc_region)
                    (bar : _ -> val)
                      (20, my_closure ~ depth my_depth -> next_depth)
-                     -> k1 * exn
+                     -> k1
                where k2 =
                  apply direct(bar_0 &my_alloc_region)
                    (bar : _ -> val)
                      (10, my_closure ~ depth my_depth -> next_depth)
-                     -> k1 * exn
+                     -> k1
                where k1 (g : val) =
-                 (apply &my_alloc_region inlined(always) g (0) -> k1 * exn
+                 (apply &my_alloc_region inlined(always) g (0) -> k1
                     where k1 (g_result : [ 0 | 0 of val * val ]) =
                       let Popaque = %opaque (g_result) in
                       let `fn[tests13.ml:41,15--28]` =
@@ -99,7 +99,7 @@ let $first_const_0 = Block 0 () in
                           @`fn[tests13.ml:41,15--28]` &my_alloc_region
                       in
                       ((let Pfield = %block_load.[`0`] (`*match*`) in
-                        apply &my_alloc_region f (Pfield) -> k1 * exn)
+                        apply &my_alloc_region f (Pfield) -> k1)
                          where k1 (apply_result : val) =
                            let Pmakeblock =
                              %block.[`0`].my_alloc_region

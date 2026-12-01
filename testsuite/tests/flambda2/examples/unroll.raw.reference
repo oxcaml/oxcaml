@@ -17,17 +17,16 @@ let $first_const_0 = Block 0 () in
          apply direct(fact_0 &my_alloc_region)
            (my_closure ~ depth my_depth -> next_depth : _ -> imm tagged)
              (int_sub)
-             -> k1 * exn)
+             -> k1)
           where k1 (apply_result : imm tagged) =
             let int_mul = %int_barith.mul (n, apply_result) in
             cont ret (int_mul))
  in
  let fact = closure fact_0 @fact &toplevel in
- apply direct(fact_0 &toplevel) unroll(4)
-   (fact : _ -> imm tagged) (6) -> k1 * exn
+ apply direct(fact_0 &toplevel) unroll(4) (fact : _ -> imm tagged) (6) -> k1
    where k1 (i : imm tagged) =
      (apply direct(fact_0 &toplevel) unroll(7)
-        (fact : _ -> imm tagged) (6) -> k1 * exn
+        (fact : _ -> imm tagged) (6) -> k1
         where k1 (j : imm tagged) =
           let Pmakeblock = %block.[`0`].`toplevel` (fact, i, j) in
           cont k (Pmakeblock)))

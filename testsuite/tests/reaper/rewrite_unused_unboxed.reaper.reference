@@ -13,7 +13,7 @@ let code inline(never) loopify(never) size(5)
         : unit =
   let Pfield = Pmakeblock_into_m_field_0 in
   apply direct(print_int_0_1 &my_alloc_region)
-    ($print_int_1 : _ -> imm tagged) (Pfield) -> k * exn
+    ($print_int_1 : _ -> imm tagged) (Pfield) -> k
     where k (function_return : imm tagged) =
       cont ret
 in
@@ -23,13 +23,12 @@ let code inline(never) loopify(never) size(6)
   let x = %block_load.[`0`] (N) in
   let Pmakeblock_into_Pmakeblock_field_0 = x in
   apply direct(consume_1_1 &my_alloc_region)
-    ($consume_2 : _ -> unit) (Pmakeblock_into_Pmakeblock_field_0) -> k * exn
+    ($consume_2 : _ -> unit) (Pmakeblock_into_Pmakeblock_field_0) -> k
     where k =
       cont ret
 in
 let $Make_3 = closure Make_2_1 @Make &toplevel in
-apply direct(Make_2_1 &toplevel)
-  ($Make_3 : _ -> unit) ($Pmakeblock_0) -> k1 * exn
+apply direct(Make_2_1 &toplevel) ($Make_3 : _ -> unit) ($Pmakeblock_0) -> k1
   where k1 =
     cont k
   where k =

@@ -39,7 +39,7 @@ let code loopify(never) size(4) newer_version_of(test_1)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   apply direct(iter_0_1 &my_alloc_region)
-    ($iter_1 : _ -> imm tagged) (fuel, $const_block_0) -> ret * exn
+    ($iter_1 : _ -> imm tagged) (fuel, $const_block_0) -> ret
 in
 let $test_2 = closure test_1_1 @test &toplevel in
 let phantom test = $test_2 in

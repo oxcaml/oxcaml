@@ -19,7 +19,7 @@ let code loopify(never) size(4) newer_version_of(switch_converted_to_lookup_tabl
         my_closure &my_alloc_region my_depth
         : imm tagged =
   apply direct(switch_converted_to_lookup_table_0_1 &my_alloc_region)
-    ($switch_converted_to_lookup_table_1 : _ -> imm tagged) (x) -> ret * exn
+    ($switch_converted_to_lookup_table_1 : _ -> imm tagged) (x) -> ret
 in
 let $switch_converted_to_lookup_table'_3 =
   closure switch_converted_to_lookup_table'_1_1
@@ -41,7 +41,7 @@ let code loopify(never) size(4) newer_version_of(switch_converted_to_affine'_3)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   apply direct(switch_converted_to_affine_2_1 &my_alloc_region)
-    ($switch_converted_to_affine_4 : _ -> imm tagged) (x) -> ret * exn
+    ($switch_converted_to_affine_4 : _ -> imm tagged) (x) -> ret
 in
 let $switch_converted_to_affine'_5 =
   closure switch_converted_to_affine'_3_1 @switch_converted_to_affine'

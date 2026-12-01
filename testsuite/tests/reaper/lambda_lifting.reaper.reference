@@ -16,7 +16,7 @@ let code loopify(never) size(16) newer_version_of(f1_0)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   let g = closure g_1_1 @g &my_alloc_region with { unboxed_field_x = x } in
-  apply direct(g_1_1 &my_alloc_region) (g : _ -> imm tagged) (x) -> ret * exn
+  apply direct(g_1_1 &my_alloc_region) (g : _ -> imm tagged) (x) -> ret
 in
 let $f1_1 = closure f1_0_1 @f1 &toplevel in
 let code inline(never) loopify(never) size(4)
@@ -39,7 +39,7 @@ let code loopify(never) size(16) newer_version_of(f2_2)
   let h = closure h_4_1 @h &my_alloc_region
   with { unboxed_field_g_field_x = g_into_g_field_x }
   in
-  apply direct(h_4_1 &my_alloc_region) (h : _ -> imm tagged) (x) -> ret * exn
+  apply direct(h_4_1 &my_alloc_region) (h : _ -> imm tagged) (x) -> ret
 in
 let $f2_2 = closure f2_2_1 @f2 &toplevel in
 let $. = Block 0 ($f1_1, $f2_2) in

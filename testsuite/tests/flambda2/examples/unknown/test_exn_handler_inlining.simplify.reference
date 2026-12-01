@@ -21,7 +21,7 @@ let code loopify(never) size(19) newer_version_of(p_2)
     where k =
       let Pfield = %block_load.[`1`] (param) in
       let Popaque = %opaque ($id_1) in
-      apply &my_alloc_region Popaque (Pfield) -> ret * exn
+      apply &my_alloc_region Popaque (Pfield) -> ret
 in
 let $p_3 = closure p_2_1 @p &toplevel in
 let code loopify(never) size(4) newer_version_of(g_1)
@@ -29,7 +29,7 @@ let code loopify(never) size(4) newer_version_of(g_1)
         my_closure &my_alloc_region my_depth
         : [ 0 | 0 of val * [ 0 | 0 of val * val ] ] =
   apply direct(p_2_1 &my_alloc_region)
-    ($p_3 : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) (y) -> ret * exn
+    ($p_3 : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) (y) -> ret
 in
 let $g_2 = closure g_1_1 @g &toplevel in
 let code loopify(never) size(18) newer_version_of(f_3)

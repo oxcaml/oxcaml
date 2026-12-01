@@ -16,7 +16,7 @@ and code rec loopify(never) size(18) newer_version_of(g_1)
       apply direct(f_0_1 &my_alloc_region)
         ($f_1 ~ depth my_depth -> succ my_depth : _ -> imm tagged)
           (int_sub)
-          -> ret * exn
+          -> ret
 and code rec loopify(never) size(18) newer_version_of(f_0)
       f_0_1 (x : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -30,7 +30,7 @@ and code rec loopify(never) size(18) newer_version_of(f_0)
       apply direct(g_1_1 &my_alloc_region)
         ($g_2 ~ depth my_depth -> succ my_depth : _ -> imm tagged)
           (int_sub)
-          -> ret * exn
+          -> ret
 in
 let $. = Block 0 ($f_1, $g_2) in
 cont ret ($.)

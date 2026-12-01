@@ -16,7 +16,7 @@ let code loopify(never) size(42) newer_version_of(f_0_1)
       ((let tagged_scrutinee = %tag_imm (prim) in
         cont k5 (tagged_scrutinee))
          where rec k5 (i : imm tagged) =
-           (apply &my_alloc_region g (i) -> k * exn
+           (apply &my_alloc_region g (i) -> k
               where k (param) =
                 cont k4
               where k4 =

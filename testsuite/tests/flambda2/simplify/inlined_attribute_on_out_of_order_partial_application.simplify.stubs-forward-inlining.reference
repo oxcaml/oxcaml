@@ -3,7 +3,7 @@ let code loopify(never) size(7) stub
       g_1 (param) my_closure &my_alloc_region my_depth =
   let f = %project_value_slot.[g].[f] (my_closure) in
   apply &my_alloc_region inlined(forward)
-    (f : val * imm tagged -> val) (param, 0) -> ret * exn
+    (f : val * imm tagged -> val) (param, 0) -> ret
 in
 let code loopify(never) size(3) newer_version_of(f_0)
       f_0_1 (x : imm tagged, y : imm tagged)

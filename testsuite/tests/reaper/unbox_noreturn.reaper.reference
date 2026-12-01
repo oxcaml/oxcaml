@@ -28,7 +28,7 @@ let code inline(never) loopify(never) size(32)
              (Pmakeblock_into_Pmakeblock_field_0,
               Pmakeblock_into_Pmakeblock_field_is_int)
     where k1 =
-      apply &my_alloc_region return (0) -> never * exn
+      apply &my_alloc_region return (0) -> never
     where k
             (`Pmakeblock_into_*match*_field_0`,
              `Pmakeblock_into_*match*_field_is_int` : imm) =
@@ -48,9 +48,7 @@ let code loopify(never) size(45) newer_version_of(run_0)
   with { unboxed_field_b = b; unboxed_field_x = x }
   in
   apply direct(body_1_1 &my_alloc_region)
-    (body : _ -> imm tagged)
-      ($`fn[unbox_noreturn.ml:15,7--28]_2`)
-      -> ret * exn
+    (body : _ -> imm tagged) ($`fn[unbox_noreturn.ml:15,7--28]_2`) -> ret
 in
 let $run_1 = closure run_0_1 @run &toplevel in
 let $. = Block 0 ($run_1) in

@@ -64,7 +64,7 @@ let $first_const_0 = Block 0 () in
                       apply direct(to_inline_0 &my_alloc_region)
                         (to_inline : _ -> imm tagged)
                           (int_add_1, int_add)
-                          -> ret * exn)))
+                          -> ret)))
  in
  let to_inline = closure to_inline_0 @to_inline &toplevel in
  let f = closure f_1 @f &toplevel with { to_inline = to_inline } in

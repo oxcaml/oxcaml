@@ -34,7 +34,7 @@ let code loopify(never) size(10) newer_version_of(`fn[tests13.ml:27,2--118]_1`)
   apply &my_alloc_region inlined(never)
     map_foo
       ($`fn[tests13.ml:30,31--43]_3`, $`fn[tests13.ml:30,44--59]_2`, 0)
-      -> ret * exn
+      -> ret
 in
 let code loopify(never) size(1) newer_version_of(`fn[tests13.ml:41,15--28]_5`)
       `fn[tests13.ml:41,15--28]_5_1` (param : imm tagged)
@@ -52,7 +52,7 @@ and code rec loopify(never) size(77) newer_version_of(map_foo_4)
       map_foo_4_1 (f : val, seq : val, param : imm tagged)
         my_closure &my_alloc_region my_depth
         : [ 0 | 0 of val * val ] =
-  apply &my_alloc_region seq (0) -> k * exn
+  apply &my_alloc_region seq (0) -> k
     where k (`*match*` : [ 0 | 0 of val * val ]) =
       let prim = %is_int (`*match*`) in
       (switch prim
@@ -85,11 +85,11 @@ and code rec loopify(never) size(77) newer_version_of(map_foo_4)
                  in
                  cont k (`fn[tests13.ml:27,2--118]`))
               where k (g : val) =
-                (apply &my_alloc_region inlined(always) g (0) -> k * exn
+                (apply &my_alloc_region inlined(always) g (0) -> k
                    where k (g_result : [ 0 | 0 of val * val ]) =
                      let Popaque = %opaque (g_result) in
                      ((let Pfield = %block_load.[`0`] (`*match*`) in
-                       apply &my_alloc_region f (Pfield) -> k * exn)
+                       apply &my_alloc_region f (Pfield) -> k)
                         where k (apply_result : val) =
                           let Pmakeblock =
                             %block.[`0`].my_alloc_region
@@ -104,7 +104,7 @@ and code loopify(never) size(4) newer_version_of(`fn[tests13.ml:27,2--118]_1_1`)
          inlining_state(depth(1))
     $map_foo_4 ~ depth do_not_inline -> do_not_inline
       ($`fn[tests13.ml:30,31--43]_3`, $`fn[tests13.ml:30,44--59]_2`, 0)
-      -> ret * exn
+      -> ret
 and code loopify(never) size(4) newer_version_of(`fn[tests13.ml:27,2--118]_1_1`)
       `fn[tests13.ml:27,2--118]_1_3` (param : imm tagged)
         my_closure &my_alloc_region my_depth =
@@ -113,7 +113,7 @@ and code loopify(never) size(4) newer_version_of(`fn[tests13.ml:27,2--118]_1_1`)
          inlining_state(depth(1))
     $map_foo_4 ~ depth do_not_inline -> do_not_inline
       ($`fn[tests13.ml:30,31--43]_3`, $`fn[tests13.ml:30,44--59]_2`, 0)
-      -> ret * exn
+      -> ret
 in
 let $. = Block 0 ($map_foo_4) in
 cont ret ($.)

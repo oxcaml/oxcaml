@@ -12,7 +12,7 @@ let code loopify(never) size(16) newer_version_of(always_0_0)
     ($Hidden_identity.camlHidden_identity__hidden_identity_1
      : _ -> imm tagged)
       (0)
-      -> k * exn
+      -> k
     where k (apply_result : imm tagged) =
       let prim = %phys_eq (apply_result, 0) in
       switch prim

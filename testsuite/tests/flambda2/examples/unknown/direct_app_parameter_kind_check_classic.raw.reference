@@ -15,7 +15,7 @@
        let `*match*_1` = %block_load.[`0`] (`*match*`) in
        let Pfield = %block_load.[`1`] (`*match*_1`) in
        let Pfield_1 = %block_load.[`0`] (`*match*_1`) in
-       apply &my_alloc_region c (Pfield_1, Pfield) -> ret * exn
+       apply &my_alloc_region c (Pfield_1, Pfield) -> ret
  in
  let code size(7)
        create_1 (_arity : imm tagged)
@@ -54,7 +54,7 @@
           let `*match*_1` = %block_load.[`0`] (`*match*`) in
           let Pfield = %block_load.[`1`] (`*match*_1`) in
           let Pfield_1 = %block_load.[`0`] (`*match*_1`) in
-          apply &toplevel c (Pfield_1, Pfield) -> k1 * exn)
+          apply &toplevel c (Pfield_1, Pfield) -> k1)
    where k1 (`*match*` : imm tagged) =
      cont k ($s3))
   where k define_root_symbol (module_block) =

@@ -134,9 +134,9 @@ and code loopify(never) size(88) newer_version_of(match_on_ints_6)
               | 0 -> k2
               | 1 -> ret (0)
               where k2 =
-                apply &my_alloc_region opaque_fun2_1 (0) -> ret * exn)
+                apply &my_alloc_region opaque_fun2_1 (0) -> ret)
          where k1 =
-           apply &my_alloc_region opaque_fun1_1 (0) -> ret * exn)
+           apply &my_alloc_region opaque_fun1_1 (0) -> ret)
     where k =
       let prim_1 = %int_comp.`nativeint`.ne (param, 2n) in
       (switch prim_1
@@ -148,9 +148,9 @@ and code loopify(never) size(88) newer_version_of(match_on_ints_6)
               | 0 -> k1
               | 1 -> ret (0)
               where k1 =
-                apply &my_alloc_region opaque_fun4_1 (0) -> ret * exn)
+                apply &my_alloc_region opaque_fun4_1 (0) -> ret)
          where k =
-           apply &my_alloc_region opaque_fun3_1 (0) -> ret * exn)
+           apply &my_alloc_region opaque_fun3_1 (0) -> ret)
   with {
     opaque_fun1 = opaque_fun1;
     opaque_fun2 = opaque_fun2;
@@ -210,13 +210,13 @@ and code loopify(never) size(61) newer_version_of(match_on_tagged_ints_7)
           | 2 -> k2
           | 3 -> k3)
          where k3 =
-           apply &my_alloc_region opaque_fun4_1 (0) -> ret * exn
+           apply &my_alloc_region opaque_fun4_1 (0) -> ret
          where k2 =
-           apply &my_alloc_region opaque_fun3_1 (0) -> ret * exn
+           apply &my_alloc_region opaque_fun3_1 (0) -> ret
          where k1 =
-           apply &my_alloc_region opaque_fun2_1 (0) -> ret * exn
+           apply &my_alloc_region opaque_fun2_1 (0) -> ret
          where k =
-           apply &my_alloc_region opaque_fun1_1 (0) -> ret * exn)
+           apply &my_alloc_region opaque_fun1_1 (0) -> ret)
   with {
     opaque_fun1 = opaque_fun1;
     opaque_fun2 = opaque_fun2;

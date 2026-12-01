@@ -12,7 +12,7 @@ let code rec loopify(never) size(7) newer_version_of(h_2)
   let x = %project_value_slot.[h].[x] (my_closure) in
   let g = %project_function_slot.[h].[g] (my_closure) in
   apply direct(g_1_1 &my_alloc_region)
-    (g ~ depth my_depth -> succ my_depth : _ -> imm tagged) (0) -> k * exn
+    (g ~ depth my_depth -> succ my_depth : _ -> imm tagged) (0) -> k
     where k (param_1 : imm tagged) =
       cont ret (x)
 in
@@ -38,7 +38,7 @@ and $h_3 =
 and code rec loopify(never) size(5) newer_version_of(h_2_1)
       h_2_2 (param : imm tagged) my_closure &my_alloc_region my_depth =
   apply direct(g_1_2 &my_alloc_region) inlining_state(depth(1))
-    ($g_2 ~ depth my_depth -> succ my_depth : _ -> imm tagged) (0) -> k * exn
+    ($g_2 ~ depth my_depth -> succ my_depth : _ -> imm tagged) (0) -> k
     where k (param_1 : imm tagged) =
       cont ret (0)
   with { x = 0 }

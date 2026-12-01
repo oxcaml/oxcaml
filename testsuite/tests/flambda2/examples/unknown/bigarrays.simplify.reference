@@ -5,7 +5,7 @@ let $block_1 = Block 0 ($`*predef*`.caml_exn_Invalid_argument, $string_0) in
   apply ccall &toplevel inlining_state(depth(10))
     ($`*extern*`.caml_ba_create : val * val * val -> val)
       (8, 0, Pmakearray)
-      -> k1 * exn)
+      -> k1)
    where k1 (region_return : val) =
      let `unit` = %end_region (`region`) in
      ((let prim = %bigarray_length.[`1`] (region_return) in
@@ -36,7 +36,7 @@ let $block_1 = Block 0 ($`*predef*`.caml_exn_Invalid_argument, $string_0) in
                (apply ccall &toplevel inlining_state(depth(20))
                   ($`*extern*`.caml_format_int : val * val -> val)
                     ($Stdlib.camlStdlib__immstring_19, i)
-                    -> k2 * exn
+                    -> k2
                   where k2 (apply_result : val) =
                     let prim_4 = %string_length (apply_result) in
                     let Pstringlength = %tag_imm (prim_4) in
@@ -44,7 +44,7 @@ let $block_1 = Block 0 ($`*predef*`.caml_exn_Invalid_argument, $string_0) in
                        ($`*extern*`.caml_ml_output
                         : val * val * val * val -> val)
                          (stdout, apply_result, 0, Pstringlength)
-                         -> k2 * exn
+                         -> k2
                        where k2 (param) =
                          cont k)))
         where k1 =

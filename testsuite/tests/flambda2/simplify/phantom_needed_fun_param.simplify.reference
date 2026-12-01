@@ -11,7 +11,7 @@ let code loopify(never) size(9) stub
   apply &my_alloc_region
     (consume_unboxed : imm tagged * imm tagged -> imm tagged)
       (pair_field_0, pair_field_1)
-      -> ret * exn
+      -> ret
 in
 let code inline(never) loopify(never) size(3) newer_version_of(consume_1)
       consume_1_2

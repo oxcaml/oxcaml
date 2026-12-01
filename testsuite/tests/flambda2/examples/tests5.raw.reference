@@ -16,7 +16,7 @@ let $first_const_0 = Block 0 () in
        apply direct(g_1 &my_alloc_region)
          (g ~ depth my_depth -> next_depth : _ -> imm tagged)
            (int_sub)
-           -> ret * exn
+           -> ret
  and code rec size(23)
        g_1 (y : imm tagged) my_closure &my_alloc_region my_depth : imm tagged =
    let next_depth = rec_info (succ my_depth) in
@@ -34,7 +34,7 @@ let $first_const_0 = Block 0 () in
        apply direct(f_0 &my_alloc_region)
          (f ~ depth my_depth -> next_depth : _ -> imm tagged)
            (int_sub)
-           -> ret * exn
+           -> ret
  in
  let f = closure f_0 @f &toplevel and g = closure g_1 @g &toplevel in
  let Pmakeblock = %block.[`0`].`toplevel` (f, g) in

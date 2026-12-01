@@ -33,16 +33,16 @@ let code loopify(never) size(50) newer_version_of(emit_instr_1)
         | 1 -> k3
     where k3 =
       apply direct(out_0_1 &my_alloc_region)
-        ($out_6 : _ -> imm tagged) ($const_block_0) -> ret * exn
+        ($out_6 : _ -> imm tagged) ($const_block_0) -> ret
     where k2 =
       apply direct(out_0_1 &my_alloc_region)
-        ($out_6 : _ -> imm tagged) ($const_block_1) -> ret * exn
+        ($out_6 : _ -> imm tagged) ($const_block_1) -> ret
     where k1 =
       apply direct(out_0_1 &my_alloc_region)
-        ($out_6 : _ -> imm tagged) ($const_block_2) -> ret * exn
+        ($out_6 : _ -> imm tagged) ($const_block_2) -> ret
     where k =
       apply direct(out_0_1 &my_alloc_region)
-        ($out_6 : _ -> imm tagged) ($const_block_3) -> ret * exn
+        ($out_6 : _ -> imm tagged) ($const_block_3) -> ret
 in
 let $emit_instr_7 = closure emit_instr_1_1 @emit_instr &toplevel in
 let code loopify(done) size(115) newer_version_of(emit_2)
@@ -81,7 +81,7 @@ let code loopify(done) size(115) newer_version_of(emit_2)
                   | 1 -> k2
               where k2 =
                 (apply direct(out_0_1 &my_alloc_region)
-                   ($out_6 : _ -> imm tagged) ($const_block_4) -> k3 * exn
+                   ($out_6 : _ -> imm tagged) ($const_block_4) -> k3
                    where k3 (param_2 : imm tagged) =
                      cont k2
                    where k2 =
@@ -114,7 +114,7 @@ let code loopify(done) size(115) newer_version_of(emit_2)
                                (apply direct(out_0_1 &my_alloc_region)
                                   ($out_6 : _ -> imm tagged)
                                     ($const_block_5)
-                                    -> k2 * exn
+                                    -> k2
                                   where k2 (param_2 : imm tagged) =
                                     cont k1
                                   where k1 =
@@ -124,7 +124,7 @@ let code loopify(done) size(115) newer_version_of(emit_2)
                                     cont `self` (Pfield_1)))))
               where k =
                 (apply direct(emit_instr_1_1 &my_alloc_region)
-                   ($emit_instr_7 : _ -> imm tagged) (instr) -> k1 * exn
+                   ($emit_instr_7 : _ -> imm tagged) (instr) -> k1
                    where k1 (param_2 : imm tagged) =
                      cont k
                    where k =

@@ -14,7 +14,7 @@ and code rec loopify(never) size(21) newer_version_of(f_0)
         apply direct(f_0_1 &my_alloc_region)
           ($f_1 ~ depth my_depth -> succ my_depth : _ -> imm tagged)
             (int_sub)
-            -> k * exn)
+            -> k)
          where k (apply_result : imm tagged) =
            let int_add = %int_barith.add (1, apply_result) in
            cont ret (int_add))

@@ -2,7 +2,7 @@ let code foo_0 deleted in
 let code `fn[lazy_invalid.ml:13,13--29]_1` deleted in
 let $immstring_0 = "" in
 apply ccall noalloc &toplevel
-  ($`*extern*`.caml_obj_tag : val -> val) ($immstring_0) -> k1 * exn
+  ($`*extern*`.caml_obj_tag : val -> val) ($immstring_0) -> k1
   where k1 (tag) =
     let prim = %int_comp.eq (tag, 250) in
     (switch prim
@@ -26,10 +26,10 @@ apply ccall noalloc &toplevel
               apply direct(force_lazy_block_4 &toplevel) inlined(never)
                 $CamlinternalLazy.camlCamlinternalLazy__force_lazy_block_4_5
                   (Popaque)
-                  -> k * exn))
+                  -> k))
   where k (region_return : val) =
     (apply ccall &toplevel
-       ($`*extern*`.caml_alloc_dummy_lazy : val -> val) (0) -> k * exn
+       ($`*extern*`.caml_alloc_dummy_lazy : val -> val) (0) -> k
        where k (t) =
          let code loopify(never) size(1) newer_version_of(foo_0)
                foo_0_1 (x : imm tagged)
@@ -42,7 +42,7 @@ apply ccall noalloc &toplevel
                `fn[lazy_invalid.ml:13,13--29]_1_1` (param : imm tagged)
                  my_closure &my_alloc_region my_depth =
            apply ccall noalloc &my_alloc_region
-             ($`*extern*`.caml_obj_tag : val -> val) ($foo_1) -> k * exn
+             ($`*extern*`.caml_obj_tag : val -> val) ($foo_1) -> k
              where k (tag) =
                let prim = %int_comp.eq (tag, 250) in
                (switch prim
@@ -66,7 +66,7 @@ apply ccall noalloc &toplevel
                                 inlined(never)
                            $CamlinternalLazy.camlCamlinternalLazy__force_lazy_block_4_5
                              (Popaque)
-                             -> ret * exn))
+                             -> ret))
          in
          let $`fn[lazy_invalid.ml:13,13--29]_2` =
            closure `fn[lazy_invalid.ml:13,13--29]_1_1`
@@ -78,7 +78,7 @@ apply ccall noalloc &toplevel
          (apply ccall &toplevel
             ($`*extern*`.caml_update_dummy_lazy : val * val -> val)
               (t, Pmakelazyblock)
-              -> k1 * exn
+              -> k1
             where k1 (param) =
               cont k
             where k =

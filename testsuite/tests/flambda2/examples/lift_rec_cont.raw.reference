@@ -17,7 +17,7 @@ let code loopify(never) size(50) newer_version_of(f_0)
          | 0 -> k5 (0)
          | 1 -> k5 (1)
          where rec k5 (i : imm tagged) =
-           (apply &my_alloc_region g (i) -> k4 * exn
+           (apply &my_alloc_region g (i) -> k4
               where k4 (param) =
                 cont k3
               where k3 =
