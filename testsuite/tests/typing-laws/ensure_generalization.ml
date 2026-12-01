@@ -86,11 +86,7 @@ let use_open_variant (_ : [> `A ]) = true
 law_? clause_open_variant (v : 'a) : use_open_variant v
 [%%expect {|
 val use_open_variant : [> `A ] -> bool = <fun>
-Line 2, characters 31-33:
-2 | law_? clause_open_variant (v : 'a) : use_open_variant v
-                                   ^^
-Error: The type variable "'a" of the law parameters stands for "[> `A ]".
-       Write that type in the annotation instead.
+law_? clause_open_variant (v : [> `A ]) : use_open_variant v
 |}]
 
 class c = object method m = 1 end
