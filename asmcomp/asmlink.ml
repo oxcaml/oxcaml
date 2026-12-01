@@ -466,8 +466,9 @@ let link_actual unix linkenv ml_objfiles output_name ~cached_genfns_imports
             ~sourcefile_for_dwarf:(Some sourcefile_for_dwarf) genfns
             units_tolink cached_genfns_imports));
   Emitaux.reduce_heap_size ~reset:(fun () -> ());
+  let dissector_temp_dir = ref None in
   (* Dissector pass: partitions all object files and rewrites them *)
-  let dissector_args, dissector_temp_dir =
+  let run_dissector () =
     if !Clflags.dissector
     then (
       let cached_genfns =
@@ -476,6 +477,7 @@ let link_actual unix linkenv ml_objfiles output_name ~cached_genfns_imports
         else None
       in
       let temp_dir = mk_temp_dir "camldissector" "" in
+      dissector_temp_dir := Some temp_dir;
       let ml_objfiles_with_symbols =
         List.map
           (fun { Linkenv.path; units } -> path, entry_symbols units)
@@ -502,19 +504,23 @@ let link_actual unix linkenv ml_objfiles output_name ~cached_genfns_imports
           (fun file -> Printf.eprintf "  %s\n" file)
           (Build_linker_args.object_files linker_args);
         Printf.eprintf "  %s\n%!" (Build_linker_args.linker_script linker_args));
-      Some linker_args, Some temp_dir)
-    else None, None
+      Some linker_args)
+    else None
   in
   let cleanup_dissector_temp_dir () =
-    match dissector_temp_dir with
+    match !dissector_temp_dir with
     | None -> ()
     | Some dir ->
       if !Clflags.ddissector_partitions
       then () (* Keep partition files for debugging *)
       else Misc.remove_dir_contents dir
   in
+  (* The dissector pass runs inside [try_finally] too: when it fails, the
+     temporary files must be removed as well. *)
   Misc.try_finally
-    (fun () -> call_linker ?dissector_args ml_objfiles startup_obj output_name)
+    (fun () ->
+      let dissector_args = run_dissector () in
+      call_linker ?dissector_args ml_objfiles startup_obj output_name)
     ~always:(fun () ->
       remove_file startup_obj;
       Option.iter remove_file bundled_cm_obj;
