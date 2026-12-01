@@ -220,7 +220,8 @@ manifests name (`-I-manifest`, `-H-manifest`), the files of a link, an
 archive or a pack (`Compmisc.find_input`: a name is searched for as before,
 and the file that is found is mapped), the C objects and archives of a
 link, which have no fingerprint to refuse them by, and the directives of
-`ocamlnat`. The manual says which paths are not redirected.
+`ocamlnat`. The manual says which paths are not redirected; the directory
+of a script that `ocamlnat` runs, which it searches first, is another.
 
 The compiler offers every variant whose directory it finds under
 `variants`. So `make install` into a prefix that holds an earlier
@@ -240,8 +241,9 @@ the `ocamlfind` and the `dune` of the path.
   invocation's when a `.cmx` file is imported (`Compilenv`) and when a unit
   is linked, archived or packed (`Linkenv`), and with the running
   program's by `Dynlink`, for the units of a plugin, and by the native
-  toplevel, the JIT and eval, for the code that they compile into the
-  program (`Opttoploop.check_codegen_variant_for_in_process_load`). The
+  toplevel, `Jit.jit_load_program` and eval, for the code that they compile
+  into the program (`Opttoploop.check_codegen_variant_for_in_process_load`;
+  `Jit.jit_load`, which loads what its caller compiled, checks nothing). The
   program's variant is what its runtime reports
   (`caml_natdynlink_codegen_variant`). A unit that a link leaves in its
   archive is not compared, and a JSIR compilation counts as `base`.
@@ -257,7 +259,8 @@ the `ocamlfind` and the `dune` of the path.
   number of domains (`runtime/startup_aux.c`). The references of generated
   code, and these definitions, are emitted by `asmcomp/asmgen.ml`. The
   object files of the LLVM backend refer to the guard of poll insertion
-  and not to the one of the runtime.
+  and not to the one of the runtime, to which the startup object of a
+  program refers under both backends.
 
 The startup object of a plugin defines both guards, and no image exports
 its guard of poll insertion or what a plugin defines: the object files of
