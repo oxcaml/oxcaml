@@ -227,6 +227,7 @@ type summary =
   | Env_value_unbound of summary * string * value_unbound_reason
   | Env_module_unbound of summary * string * module_unbound_reason
   | Env_jkind of summary * Ident.t * jkind_declaration
+  | Env_bind of summary * string * Compilation_unit.Name.t
 
 let map_summary f = function
     Env_empty -> Env_empty
@@ -246,6 +247,7 @@ let map_summary f = function
   | Env_value_unbound (s, u, r) -> Env_value_unbound (f s, u, r)
   | Env_module_unbound (s, u, r) -> Env_module_unbound (f s, u, r)
   | Env_jkind (s, id, d) -> Env_jkind (f s, id, d)
+  | Env_bind (s, name, intf) -> Env_bind (f s, name, intf)
 
 type address = Persistent_env.address =
   | Aunit of Compilation_unit.t * Mode.With_regionality.l
@@ -848,7 +850,11 @@ and module_alias_locks = locks
 
 and module_entry =
   | Mod_local of module_data * module_alias_locks
-  | Mod_persistent
+  | Mod_persistent of { bound_to : Compilation_unit.Name.t option }
+      (* If [bound_to] is [Some unit], the name was bound by [-bind] to
+         [unit], which is then allowed to be hidden. Such a name is entered
+         under an identifier of its own, which no path mentions. Otherwise
+         the name refers to the visible unit of that name. *)
   | Mod_unbound of module_unbound_reason
 
 and modtype_data =
@@ -937,7 +943,7 @@ type lookup_error =
   | Unbound_type of Longident.t
   | Unbound_constructor of Longident.t
   | Unbound_label of Longident.t * record_form_packed * label_usage
-  | Unbound_module of Longident.t
+  | Unbound_module of Longident.t * string option
   | Unmentionable_module of Longident.t
   | Unbound_class of Longident.t
   | Unbound_modtype of Longident.t
@@ -1258,14 +1264,14 @@ let find_same_module id tbl =
   | x -> x
   | exception Not_found
     when Ident.is_global id && not (Current_unit.Name.is_ident id) ->
-      Mod_persistent
+      Mod_persistent { bound_to = None }
 
 let find_name_module ~mark ~stage name tbl =
   match IdTbl.find_name_and_locks wrap_module ~mark name tbl with
   | Ok x -> x
   | Error locks when not (in_current_unit_and_stage ~name ~stage) ->
       let path = Pident(Ident.create_persistent name) in
-      path, locks, Mod_persistent
+      path, locks, Mod_persistent { bound_to = None }
   | _ ->
     raise Not_found
 
@@ -1290,7 +1296,7 @@ let add_persistent_structure id env =
       match
         IdTbl.find_name_and_locks wrap_module ~mark:false (Ident.name id) env.modules
       with
-      | Error _ | Ok (_, _, Mod_persistent) -> false
+      | Error _ | Ok (_, _, Mod_persistent { bound_to = None }) -> false
       | _ -> true
     in
     let summary =
@@ -1303,7 +1309,7 @@ let add_persistent_structure id env =
          existence of a cmi when accessing components of the module.
          (See #9991). *)
       if material || not !Clflags.no_alias_deps then
-        IdTbl.add id Mod_persistent env.modules
+        IdTbl.add id (Mod_persistent { bound_to = None }) env.modules
       else
         env.modules
     in
@@ -1480,12 +1486,19 @@ let check_functor_appl
 
 (* Lookup by identifier *)
 
+(* The identifier of the unit that a [Mod_persistent] entry stored under [id]
+   refers to. *)
+let persistent_ident id bound_to =
+  match bound_to with
+  | None -> id
+  | Some intf -> Ident.create_persistent (Compilation_unit.Name.to_string intf)
+
 let find_ident_module id env =
   match find_same_module id env.modules with
   | Mod_local (data, _) -> data
   | Mod_unbound _ -> raise Not_found
-  | Mod_persistent ->
-      match Ident.to_global id with
+  | Mod_persistent { bound_to } ->
+      match Ident.to_global (persistent_ident id bound_to) with
       | Some global_name ->
           let allow_excess_args =
             (* This may be a global that arose by substituting instance
@@ -2000,7 +2013,8 @@ let find_shape env (ns : Shape.Sig_component_kind.t) id =
   | Module ->
       begin match IdTbl.find_same_without_locks id env.modules with
       | Mod_local ({ mda_shape; _ }, _) -> mda_shape
-      | Mod_persistent -> Shape.for_persistent_unit (Ident.name id)
+      | Mod_persistent { bound_to } ->
+          Shape.for_persistent_unit (Ident.name (persistent_ident id bound_to))
       | Mod_unbound _ ->
           (* Only present temporarily while approximating the environment for
              recursive modules.
@@ -2360,7 +2374,17 @@ let iter_env wrap proj1 proj2 f env () =
        | Mod_unbound _ -> ()
        | Mod_local (data, _) ->
            iter_components (Pident id) path data.mda_components
-       | Mod_persistent -> ())
+       | Mod_persistent { bound_to = Some _ as bound_to } -> begin
+           (* As for persistent modules below, only a module bound by [-bind]
+              that is already loaded is visited. *)
+           let unit_id = persistent_ident id bound_to in
+           let name = Ident.to_global_exn unit_id in
+           match Persistent_env.find_in_cache !persistent_env name with
+           | Some data ->
+               iter_components (Pident id) (Pident unit_id) data.mda_components
+           | None -> ()
+         end
+       | Mod_persistent { bound_to = None } -> ())
     env.modules;
   Persistent_env.fold !persistent_env (fun name data () ->
     let id = Ident.create_global name in
@@ -2410,7 +2434,7 @@ let rec find_shadowed_comps path env =
         (fun (p, data) ->
            match data with
            | Mod_local (x, _) -> Some (p, x)
-           | Mod_unbound _ | Mod_persistent -> None)
+           | Mod_unbound _ | Mod_persistent _ -> None)
         (IdTbl.find_all wrap_module (Ident.name id) env.modules)
   | Pdot (p, s) ->
       let l = find_shadowed_comps p env in
@@ -3977,20 +4001,21 @@ type _ load =
   | Don't_load : unit load
 
 let lookup_global_name_module_no_locks
-      (type a) (load : a load) ~errors ~use ~loc name env =
+      (type a) (load : a load) ?(allow_hidden = false) ?bound_as ~errors ~use
+      ~loc name env =
   let path = Pident(Ident.create_global name) in
   match load with
   | Don't_load ->
-      check_pers_mod ~allow_hidden:false ~loc name;
+      check_pers_mod ~allow_hidden ~loc name;
       path, (() : a)
   | Load -> begin
-      match find_pers_mod ~allow_hidden:false name ~allow_excess_args:false with
+      match find_pers_mod ~allow_hidden name ~allow_excess_args:false with
       | mda ->
           use_module ~use ~loc path mda;
           path, (mda : a)
       | exception Not_found ->
           let s = Global_module.Name.to_string name in
-          may_lookup_error errors loc env (Unbound_module (Lident s))
+          may_lookup_error errors loc env (Unbound_module (Lident s, bound_as))
       | exception Persistent_env.Error err ->
           may_lookup_error errors loc env (Error_from_persistent_env err)
     end
@@ -4007,7 +4032,7 @@ let lookup_ident_module (type a) (load : a load) ~errors ~use ~loc s env =
         path, locks, data
     end
     | exception Not_found ->
-        may_lookup_error errors loc env (Unbound_module (Lident s))
+        may_lookup_error errors loc env (Unbound_module (Lident s, None))
   in
   match data with
   | Mod_local ({ mda_mentionability = Unmentionable; _ }, _) ->
@@ -4024,12 +4049,25 @@ let lookup_ident_module (type a) (load : a load) ~errors ~use ~loc s env =
     end
   | Mod_unbound reason ->
       report_module_unbound ~errors ~loc env reason
-  | Mod_persistent -> begin
+  | Mod_persistent { bound_to } -> begin
+      (* A name bound by [-bind] is looked up as the compilation unit it is
+         bound to, which may be hidden. *)
+      let unit_name, allow_hidden, bound_as =
+        match bound_to with
+        | None -> s, false, None
+        | Some intf ->
+            let unit_name = Compilation_unit.Name.to_string intf in
+            if in_current_unit_and_stage ~name:unit_name ~stage:env.stage then
+              may_lookup_error errors loc env
+                (Unbound_module (Lident unit_name, Some s));
+            unit_name, true, Some s
+      in
       (* This is only used when processing [Longident.t]s, which never have
          instance arguments *)
-      let name = Global_module.Name.create_no_args s in
+      let name = Global_module.Name.create_no_args unit_name in
       let path, a =
-        lookup_global_name_module_no_locks load ~errors ~use ~loc name env
+        lookup_global_name_module_no_locks load ~allow_hidden ?bound_as
+          ~errors ~use ~loc name env
       in
       let mode =
         match load with
@@ -4479,7 +4517,7 @@ and lookup_dot_module ~errors ~use ~loc l s env =
       use_module ~use ~loc path mda;
       (path, locks, mda)
   | exception Not_found ->
-      may_lookup_error errors loc env (Unbound_module (Ldot(l, s)))
+      may_lookup_error errors loc env (Unbound_module (Ldot(l, s), None))
 
 let lookup_dot_value ~errors ~use ~loc l s env =
   let (path, (_, locks), comps) =
@@ -4711,7 +4749,8 @@ let remove_last_open root env0 =
     | Env_copy_types _
     | Env_value_unbound _
     | Env_module_unbound _
-    | Env_jkind _ ->
+    | Env_jkind _
+    | Env_bind _ ->
         map_summary filter_summary summary
   in
   match filter_summary env0.summary with
@@ -4755,6 +4794,24 @@ let open_pers_signature_cmi ~cmx_guaranteed filename env =
   in
   let env = add_components None path env comps locks in
   path, env
+
+let bind_unit name intf env =
+  let id = Ident.create_scoped ~scope:Ident.lowest_scope name in
+  { env with
+    modules =
+      IdTbl.add id (Mod_persistent { bound_to = Some intf }) env.modules;
+    summary = Env_bind (env.summary, name, intf) }
+
+let open_hidden_module ~loc intf env =
+  let name = Compilation_unit.Name.to_string intf in
+  if in_current_unit_and_stage ~name ~stage:env.stage then
+    lookup_error loc env (Unbound_module (Lident name, None))
+  else
+    let path, (_ : module_data) =
+      lookup_global_name_module_no_locks Load ~allow_hidden:true ~errors:true
+        ~use:true ~loc (Compilation_unit.Name.to_global_name intf) env
+    in
+    open_signature_by_path path env
 
 let open_signature
     ~used_slot
@@ -5301,17 +5358,20 @@ let fold_modules f lid env acc =
            | Mod_unbound _ -> acc
            | Mod_local (mda, _) ->
                f name p mda.mda_declaration acc
-           | Mod_persistent ->
+           | Mod_persistent { bound_to } ->
                (* CR lmaurer: Setting instance args to [] here isn't right. We
                   really should have [IdTbl.fold_name] provide the whole ident
                   rather than just the name. It looks like the only immediate
                   consequence of this is that spellcheck won't suggest
                   instance names (which is good!). *)
-               let modname = Global_module.Name.create_no_args name in
+               let id =
+                 persistent_ident (Ident.create_persistent name) bound_to
+               in
+               let modname = Ident.to_global_exn id in
                match Persistent_env.find_in_cache !persistent_env modname with
                | None -> acc
                | Some mda ->
-                   f name p mda.mda_declaration acc)
+                   f name (Pident id) mda.mda_declaration acc)
         env.modules
         acc
   | Some l ->
@@ -5379,7 +5439,8 @@ let filter_non_loaded_persistent f env =
          match entry with
          | Mod_local _ -> acc
          | Mod_unbound _ -> acc
-         | Mod_persistent ->
+         | Mod_persistent { bound_to = Some _ } -> acc
+         | Mod_persistent { bound_to = None } ->
              (* CR lmaurer: Again, setting args to [] here is weird but fine
                 for the moment *)
              let modname = Global_module.Name.create_no_args name in
@@ -5421,7 +5482,8 @@ let filter_non_loaded_persistent f env =
       | Env_persistent _
       | Env_value_unbound _
       | Env_module_unbound _
-      | Env_jkind _ ->
+      | Env_jkind _
+      | Env_bind _ ->
           map_summary (fun s -> filter_summary s ids) summary
   in
   { env with
@@ -5611,9 +5673,17 @@ let report_lookup_error_doc loc env = function
        "@{<ralign>Unbound type constructor @}%a"
        quoted_longident lid
        (spellcheck extract_visible_types env lid)
-  | Unbound_module lid -> begin
+  | Unbound_module (lid, bound_as) -> begin
+      let bound ppf =
+        Option.iter
+          (fun name ->
+             fprintf ppf "@ (bound as %a by %a)"
+               Style.inline_code name Style.inline_code "-bind")
+          bound_as
+      in
       let main ppf =
-        fprintf ppf "@{<ralign>Unbound module @}%a" quoted_longident lid in
+        fprintf ppf "@{<ralign>Unbound module @}%a%t"
+          quoted_longident lid bound in
       match find_modtype_by_name_lazy lid env with
       | exception Not_found ->
          Location.aligned_error_hint ~loc "%t" main
