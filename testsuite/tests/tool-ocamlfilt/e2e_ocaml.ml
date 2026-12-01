@@ -542,6 +542,20 @@ module First_class = struct
   external bump : int -> int = "caml_e2e_bump_stub"
 
   let[@inline never] use_bump () = keep bump
+
+  module Nested = struct
+    let[@inline never] use_bump_nested () = keep bump
+  end
+end
+
+(* Uses of [First_class.bump] from a nested module (above), from a sibling
+   module and through [open] name the same closure, [First_class.bump]. *)
+module First_class_sibling = struct
+  let[@inline never] use_qualified () = First_class.keep First_class.bump
+
+  open First_class
+
+  let[@inline never] use_opened () = keep bump
 end
 
 (* {1 Compiler-generated variants of a function}
@@ -672,5 +686,8 @@ let _ =
   ignore (Include_functor.scan 3);
   ignore (First_class.use_id () 5);
   ignore (First_class.use_bump () 6);
+  ignore (First_class.Nested.use_bump_nested () 6);
+  ignore (First_class_sibling.use_qualified () 6);
+  ignore (First_class_sibling.use_opened () 6);
   ignore (Generated.escape "a,b");
   ignore (Generated.map [ 1; 2 ] ~f:(fun x -> x + 1))
