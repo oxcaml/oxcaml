@@ -1,0 +1,19 @@
+File "optional_default_not_a_function.ml", line 1:
+Error: Multiple errors were encountered
+File "optional_default_not_a_function.ml", line 10, characters 14-34:
+10 | let f : int = fun ?(x = 0) () -> x
+                   ^^^^^^^^^^^^^^^^^^^^
+  This expression should not be a function, the expected type is int
+File "optional_default_not_a_function.ml", line 12, characters 23-43:
+12 | let g : x:int -> int = fun ?(x = 0) () -> x
+                            ^^^^^^^^^^^^^^^^^^^^
+  This function should have type x:int -> int
+  but its first argument is labeled ?x instead of ~x
+File "optional_default_not_a_function.ml", line 14, characters 14-48:
+14 | let h : int = fun ~(pos : [%call_pos]) () -> pos
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  This expression should not be a function, the expected type is int
+File "optional_default_not_a_function.ml", line 16, characters 17-19:
+16 | let t : string = 10
+                      ^^
+  The constant 10 has type int but an expression was expected of type string
