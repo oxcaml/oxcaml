@@ -320,9 +320,62 @@ module rec Expr : sig
   end
 
   type method_kind =
-    | Self
-    | Public
     | Cached
+    | Public
+    | Self
+
+  type nullability =
+    | Non_null
+    | Nullable
+
+  type bit_width_32_or_64 =
+    | Bit_width_32
+    | Bit_width_64
+
+  type bit_width_32_or_64_or_native =
+    | Native_bit_width
+    | Platform_independent of bit_width_32_or_64
+
+  type array_kind =
+    | Floats
+    | General_values
+    | Immediates
+    | Non_floats
+
+  type value_kind =
+    { non_null : non_null_value_kind
+    ; nullability : nullability
+    }
+
+  and non_null_value_kind =
+    | Array of array_kind
+    | Boxed_float of
+        { bit_width : bit_width_32_or_64
+        }
+    | Boxed_int of
+        { bit_width : bit_width_32_or_64_or_native
+        }
+    | General_value
+    | Immediate
+    | Variant of
+        { blocks : block_constructor list
+        ; immediates : int list
+        }
+
+  and block_constructor =
+    { tag : int
+    ; shape : block_constructor_shape
+    }
+
+  and block_constructor_shape =
+    | Undetermined
+    | Uniform of value_kind list
+
+  type layout =
+    | Value of
+        { value_kind : value_kind
+        }
+    | Top
 
   type t =
     | Apply of
@@ -350,7 +403,8 @@ module rec Expr : sig
         { body : t
         }
     | Let_binding of
-        { bound : t
+        { layout : layout
+        ; bound : t
         ; body : t
         }
     | Let_rec of

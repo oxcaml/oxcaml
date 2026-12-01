@@ -151,6 +151,86 @@ let de_bruijn (context : context) (id : Ident.t) : int =
       (Error.Message
          (Format.asprintf "variable not in scope: %a" Ident.print id))
 
+let nullability : Lambda.nullable -> Model.Expr.nullability = function
+  | Nullable -> Nullable
+  | Non_nullable -> Non_null
+
+let boxed_float_bit_width
+    : Primitive.boxed_float -> Model.Expr.bit_width_32_or_64 = function
+  | Boxed_float32 -> Bit_width_32
+  | Boxed_float64 -> Bit_width_64
+
+let boxed_int_bit_width
+    : Primitive.boxed_integer -> Model.Expr.bit_width_32_or_64_or_native =
+  function
+  | Boxed_int32 -> Platform_independent Bit_width_32
+  | Boxed_int64 -> Platform_independent Bit_width_64
+  | Boxed_nativeint -> Native_bit_width
+
+let array_kind : Lambda.array_kind -> Model.Expr.array_kind = function
+  | Paddrarray -> Non_floats
+  | Pfloatarray -> Floats
+  | Pgenarray -> General_values
+  | Pintarray -> Immediates
+  | other ->
+    raise
+      (Error.Message
+         ("Array kind not yet implemented: " ^ Printlambda.array_kind other))
+
+let rec value_kind ({ raw_kind; nullable } : Lambda.value_kind)
+    : Model.Expr.value_kind =
+  { non_null = non_null_value_kind raw_kind
+  ; nullability = nullability nullable
+  }
+
+and block_constructor_shape (tag : int)
+    : Lambda.constructor_shape -> Model.Expr.block_constructor = function
+  | Constructor_shape_undetermined -> { tag; shape = Undetermined }
+  | Constructor_shape_uniform value_kinds ->
+    { tag; shape = Uniform (List.map value_kind value_kinds) }
+  | other ->
+    raise
+      (Error.Message
+         (Format.asprintf
+            "Block constructor shape not yet implemented: %a"
+            (Printlambda.tag_and_constructor_shape Printlambda.value_kind)
+              (tag, other)))
+
+and non_null_value_kind
+    : Lambda.value_kind_non_null ->
+      Model.Expr.non_null_value_kind = function
+  | Parrayval ak -> Array (array_kind ak)
+  | Pboxedfloatval bit_width ->
+    Boxed_float { bit_width = boxed_float_bit_width bit_width }
+  | Pboxedintval bit_width ->
+    Boxed_int { bit_width = boxed_int_bit_width bit_width }
+  | Pgenval -> General_value
+  | Pintval -> Immediate
+  | Pvariant { consts; non_consts } ->
+    Variant
+      { immediates = consts
+      ; blocks =
+          List.map
+            (fun (tag, c) -> block_constructor_shape tag c)
+            non_consts
+      }
+  | raw_kind ->
+    raise
+      (Error.Message
+         (Format.asprintf
+            "Non-null value kind not yet implemented: %a"
+            Printlambda.value_kind
+              Lambda.{ raw_kind; nullable = Non_nullable }))
+
+let lambda_layout : Lambda.layout -> Model.Expr.layout = function
+  | Pvalue vk -> Value { value_kind = value_kind vk }
+  | other ->
+    raise
+      (Error.Message
+         (Format.asprintf
+            "Layout not yet implemented: %a"
+            Printlambda.layout other))
+
 let rec lambda (context : context)
     : Lambda.lambda -> Model.Expr.t =
   begin function
@@ -192,9 +272,10 @@ let rec lambda (context : context)
       Lswitch (cond, cases, Debuginfo.Scoped_location.Loc_unknown, layout)
     in
     lambda context equivalent_switch_statement
-  | Llet (_, _, id, _, bound, body) ->
+  | Llet (_, layout, id, _, bound, body) ->
     Let_binding
-      { bound = lambda context bound
+      { layout = lambda_layout layout
+      ; bound = lambda context bound
       ; body = lambda (bind_variables [id] context) body
       }
   | Lletrec (bindings, body) ->
@@ -232,7 +313,8 @@ let rec lambda (context : context)
   | Lregion (body, _) -> lambda context body
   | Lsequence (first, second) ->
     Let_binding
-      { bound = lambda context first
+      { layout = Top
+      ; bound = lambda context first
       ; body =
           lambda (bind_variables [Ident.create_local "_"] context) second
       }

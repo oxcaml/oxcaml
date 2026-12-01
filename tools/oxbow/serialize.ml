@@ -35,6 +35,74 @@ let mutability : Model.Expr.mutability -> Json.t = function
   | Immutable -> Json.String "immutable"
   | Mutable -> Json.String "mutable"
 
+let array_kind (kind : Model.Expr.array_kind) : Json.t =
+  Json.String
+    begin match kind with
+    | Floats -> "floats"
+    | General_values -> "generalValues"
+    | Immediates -> "immediates"
+    | Non_floats -> "nonFloats"
+    end
+
+let bit_width_32_or_64 (bit_width : Model.Expr.bit_width_32_or_64) : Json.t =
+  Json.String
+    begin match bit_width with
+    | Bit_width_32 -> "bitWidth32"
+    | Bit_width_64 -> "bitWidth64"
+    end
+
+let bit_width_32_or_64_or_native
+    : Model.Expr.bit_width_32_or_64_or_native -> Json.t = function
+  | Native_bit_width -> Json.String "nativeBitWidth"
+  | Platform_independent bit_width ->
+    bit_width_32_or_64 bit_width |> tag "bitWidth" |> tag "platformIndependent"
+
+let value_kind_nullability (nullability : Model.Expr.nullability) : Json.t =
+  Json.String
+    begin match nullability with
+    | Nullable -> "nullable"
+    | Non_null -> "nonNull"
+    end
+
+let rec value_kind ({ non_null; nullability } : Model.Expr.value_kind)
+    : Json.t =
+  Json.Object
+    [ "nonNull", non_null_value_kind non_null
+    ; "nullability", value_kind_nullability nullability
+    ]
+
+and non_null_value_kind : Model.Expr.non_null_value_kind -> Json.t = function
+  | Array kind -> array_kind kind |> tag "kind" |> tag "array"
+  | Boxed_float { bit_width } ->
+    bit_width_32_or_64 bit_width |> tag "bitWidth" |> tag "boxedFloat"
+  | Boxed_int { bit_width } ->
+    bit_width_32_or_64_or_native bit_width |> tag "bitWidth" |> tag "boxedInt"
+  | General_value -> Json.String "generalValue"
+  | Immediate -> Json.String "immediate"
+  | Variant { blocks; immediates } ->
+    Json.Object
+      [ "blocks", blocks |> array block_constructor
+      ; "immediates", immediates |> array Json.int
+      ]
+    |> tag "variant"
+
+and block_constructor
+    ({ tag = block_tag; shape } : Model.Expr.block_constructor) : Json.t =
+  Json.Object
+    [ "tag", Json.int block_tag
+    ; "shape", block_constructor_shape shape
+    ]
+
+and block_constructor_shape
+    : Model.Expr.block_constructor_shape -> Json.t = function
+  | Undetermined -> Json.String "undetermined"
+  | Uniform fields ->
+    fields |> array value_kind |> tag "fields" |> tag "uniform"
+
+let expr_layout : Model.Expr.layout -> Json.t = function
+  | Top -> Json.String "top"
+  | Value { value_kind = v } -> value_kind v |> tag "valueKind" |> tag "value"
+
 let rec expr : Model.Expr.t -> Json.t = function
   | Apply { func; arg } ->
     Json.Object
@@ -63,8 +131,13 @@ let rec expr : Model.Expr.t -> Json.t = function
       ]
     |> tag "forLoop"
   | Function { body } -> expr body |> tag "body" |> tag "function"
-  | Let_binding { bound; body } ->
-    Json.Object [ "bound", expr bound; "body", expr body ] |> tag "letBinding"
+  | Let_binding { layout; bound; body } ->
+    Json.Object
+      [ "layout", expr_layout layout
+      ; "bound", expr bound
+      ; "body", expr body
+      ]
+    |> tag "letBinding"
   | Let_rec { bindings; body } ->
     Json.Object [ "bindings", array expr bindings; "body", expr body ]
     |> tag "letRec"
