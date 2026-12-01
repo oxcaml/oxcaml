@@ -189,7 +189,7 @@ let write_oxbow_rules ppf ~table =
       "(deps (sandbox preserve_file_kind) %s \
        (glob_files ../../tools/oxbow/lean/Oxbow/*.olean))\n  \
        (action (setenv LEAN_PATH ../../tools/oxbow/lean:. \
-       (run lean -s 65536 -DautoImplicit=false %s)))"
+       (run lean -s 65536 -DautoImplicit=false -DmaxHeartbeats=0 %s)))"
       (String.concat " " deps) args
   in
   iter_module_deps table (fun ~tgt_file ~base ~deps:_ ->

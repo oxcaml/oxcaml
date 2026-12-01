@@ -452,8 +452,20 @@ example
     ModuleType.structuralRelationInScope!.moduleBlock stdlibRelated
   rw [stdlibLength] at stdlibLength₁ stdlibLength₂
   clear stdlibRelated stdlibPresentValid stdlibLength
+  iterate 37
+    cases stdlibFields₁ with
+    | nil => simp at stdlibLength₁
+    | cons _ stdlibFields₁ => ?_
+  iterate 37
+    cases stdlibFields₂ with
+    | nil => simp at stdlibLength₂
+    | cons _ stdlibFields₂ => ?_
   rw [ModuleType.structuralRelation!, refinedInterface, ModuleType.structuralRelationInScope!]
   simp only [List.foldr, ModuleItemAbsentAtRuntime.structuralRelationInScope!]
+  have value₁ := Reduce.withFuel reduction₁ (fuel := 1000) (by unfold Expr.reduceToValueWithFuel!; rfl)
+  have value₂ := Reduce.withFuel reduction₂ (fuel := 1000) (by unfold Expr.reduceToValueWithFuel!; rfl)
+  clear reduction₁ reduction₂
+  subst v₁ v₂
   refine ⟨sorry, ?_, ?_⟩
   · simp
     fail

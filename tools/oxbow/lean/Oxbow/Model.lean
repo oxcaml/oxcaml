@@ -688,6 +688,7 @@ mutual
       .whileLoop
         (condition.substituteExpr replacement deBruijn)
         (body.substituteExpr replacement deBruijn)
+  termination_by structural container
 
   @[simp]
   def ScalarOperation.substituteExpr
@@ -710,6 +711,7 @@ mutual
       .floatBinary width operation
         (lhs.substituteExpr replacement deBruijn)
         (rhs.substituteExpr replacement deBruijn)
+  termination_by structural operation
 
   @[simp]
   def Expr.substituteExprInAll
@@ -718,6 +720,7 @@ mutual
     | container :: containers, replacement, deBruijn =>
       container.substituteExpr replacement deBruijn ::
         Expr.substituteExprInAll containers replacement deBruijn
+  termination_by structural containers _ _ => containers
 
   @[simp]
   def Expr.substituteExprInOption
@@ -725,6 +728,7 @@ mutual
     | .none, _, _ => .none
     | .some container, replacement, deBruijn =>
       .some (container.substituteExpr replacement deBruijn)
+  termination_by structural container _ _ => container
 
   @[simp]
   def ImmediateSwitchCase.substituteExprInAll
@@ -733,6 +737,7 @@ mutual
     | { immediate, body } :: cases, replacement, deBruijn =>
       { immediate, body := body.substituteExpr replacement deBruijn } ::
         ImmediateSwitchCase.substituteExprInAll cases replacement deBruijn
+  termination_by structural cases _ _ => cases
 
   @[simp]
   def BlockSwitchCase.substituteExprInAll
@@ -741,6 +746,7 @@ mutual
     | { tag, body } :: cases, replacement, deBruijn =>
       { tag, body := body.substituteExpr replacement deBruijn } ::
         BlockSwitchCase.substituteExprInAll cases replacement deBruijn
+  termination_by structural cases _ _ => cases
 
   @[simp]
   def StringSwitchCase.substituteExprInAll
@@ -749,6 +755,7 @@ mutual
     | { bytes, body } :: cases, replacement, deBruijn =>
       { bytes, body := body.substituteExpr replacement deBruijn } ::
         StringSwitchCase.substituteExprInAll cases replacement deBruijn
+  termination_by structural cases _ _ => cases
 end
 
 @[simp]
@@ -842,6 +849,7 @@ mutual
       .whileLoop
         (condition.substituteCompilationUnits! dependencies)
         (body.substituteCompilationUnits! dependencies)
+  termination_by structural expr => expr
 
   @[simp]
   def ScalarOperation.substituteCompilationUnits!
@@ -862,6 +870,7 @@ mutual
       .floatBinary width operation
         (lhs.substituteCompilationUnits! dependencies)
         (rhs.substituteCompilationUnits! dependencies)
+  termination_by structural operation => operation
 
   @[simp]
   def Expr.substituteCompilationUnitsInAll!
@@ -871,6 +880,7 @@ mutual
     | expr :: exprs =>
       expr.substituteCompilationUnits! dependencies ::
         Expr.substituteCompilationUnitsInAll! dependencies exprs
+  termination_by structural exprs => exprs
 
   @[simp]
   def Expr.substituteCompilationUnitsInOption!
@@ -878,6 +888,7 @@ mutual
       : Option Expr → Option Expr
     | .none => .none
     | .some expr => .some (expr.substituteCompilationUnits! dependencies)
+  termination_by structural expr => expr
 
   @[simp]
   def ImmediateSwitchCase.substituteCompilationUnitsInAll!
@@ -887,6 +898,7 @@ mutual
     | { immediate, body } :: cases =>
       { immediate, body := body.substituteCompilationUnits! dependencies } ::
         ImmediateSwitchCase.substituteCompilationUnitsInAll! dependencies cases
+  termination_by structural cases => cases
 
   @[simp]
   def BlockSwitchCase.substituteCompilationUnitsInAll!
@@ -896,6 +908,7 @@ mutual
     | { tag, body } :: cases =>
       { tag, body := body.substituteCompilationUnits! dependencies } ::
         BlockSwitchCase.substituteCompilationUnitsInAll! dependencies cases
+  termination_by structural cases => cases
 
   @[simp]
   def StringSwitchCase.substituteCompilationUnitsInAll!
@@ -905,6 +918,7 @@ mutual
     | { bytes, body } :: cases =>
       { bytes, body := body.substituteCompilationUnits! dependencies } ::
         StringSwitchCase.substituteCompilationUnitsInAll! dependencies cases
+  termination_by structural cases => cases
 end
 
 @[simp]

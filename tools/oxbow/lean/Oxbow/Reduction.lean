@@ -963,4 +963,33 @@ theorem _root_.Oxbow.Model.Expr.reduceToValue?.refinesReduction {e v}
   rw [← eReducedToV]
   assumption
 
+def _root_.Oxbow.Model.Expr.reduceToValueWithFuel? (fuel : Nat) (e : Expr) : Option Value :=
+  match e.reduceWithFuel? fuel with
+  | .some (.val v) => .some v
+  | _ => .none
+
+theorem _root_.Oxbow.Model.Expr.reduceToValueWithFuel?.refinesReduction
+    {Step} [S : StepRelation Step] {fuel e v}
+    (reduced : e.reduceToValueWithFuel? fuel = .some v)
+    : Reduce Step e v := by
+  unfold Expr.reduceToValueWithFuel? at reduced
+  split at reduced
+  next reducedToValue =>
+    cases reduced
+    exact Expr.reduceWithFuel?.refinesReduction reducedToValue
+  next => cases reduced
+
+@[irreducible]
+def _root_.Oxbow.Model.Expr.reduceToValueWithFuel! (fuel : Nat) (e : Expr) : Value :=
+  match e.reduceWithFuel? fuel with
+  | .some (.val v) => v
+  | .some e => panic! s!"got stuck at `{repr e}`"
+  | .none => panic! "ran out of fuel"
+
+theorem Reduce.withFuel {Step} [S : StepRelation Step] {e v}
+    (reduction : Reduce Step e v) {fuel}
+    (reduces : e.reduceToValueWithFuel? fuel = .some (e.reduceToValueWithFuel! fuel))
+    : v = e.reduceToValueWithFuel! fuel :=
+  S.deterministic reduction (Expr.reduceToValueWithFuel?.refinesReduction reduces)
+
 end Oxbow.Reduction
