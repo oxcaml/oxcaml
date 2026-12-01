@@ -926,9 +926,14 @@ jobs:
       # the build is shipped, so that the tests of the build run whatever
       # it finds. They start when the build jobs have ended: nothing else
       # may follow the three steps above except what reports a failure.
+      # The build directory is out of the way, as on a machine that has
+      # the installation alone: nothing installed may need a file of it.
       - name: Check the installed compiler with findlib and dune projects
         id: check
-        run: bash tools/ci/actions/run-make-target.sh check-installed
+        run: |
+          set -euo pipefail
+          mv _build _build.away
+          bash tools/ci/actions/run-make-target.sh check-installed
 
       - name: Say how to run the check locally
         if: ${{ failure() && steps.check.outcome == 'failure' }}
