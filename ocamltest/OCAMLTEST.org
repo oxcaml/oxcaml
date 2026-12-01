@@ -651,7 +651,9 @@ the variant:
 - The commands that a test writes itself (=script=, =config_script=,
   hooks, the program of =run=, a native compiler that is given its
   =commandline=, =ocamlmklib=) run with =OCAMLPARAM= extended so that the
-  variant is the default of the compilers that they start.
+  variant is the default of the compilers that they start. The options of
+  such a command, and the keys of an =OCAMLPARAM= that the test sets
+  itself, override it.
 - =cflags= and =mkexe= are followed by the variant's C flags and macros in
   those commands and in the flags that a test gives a native compiler, and
   =stdlib= is the variant's library tree unless the test assigns it.
@@ -693,9 +695,10 @@ The predicates =frame_pointers=, =no-frame_pointers=, =stack-checks=,
 poll insertion) look at the variant in effect: the one that the block
 selects, else the one of the run. =only-default-codegen= and
 =only-stack-checks-codegen= pass only under =base= and =sc=. The
-=ocamlobjinfo= action leaves the =Codegen fingerprint:= line of a native
-file out of its output, so that one reference holds under every variant,
-unless the test sets ~ocamlobjinfo_codegen_fingerprint = "true"~.
+=ocamlobjinfo= action removes the =Codegen fingerprint:= lines from its
+output file, those of earlier calls in the block included, so that one
+reference holds under every variant, unless the test sets
+~ocamlobjinfo_codegen_fingerprint = "true"~.
 
 The option =-codegen-variant NAME= selects a variant for the whole run (the
 testsuite's =make= targets pass it when =CODEGEN_VARIANT= is set): every
