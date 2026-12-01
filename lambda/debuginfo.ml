@@ -168,9 +168,10 @@ module Scoped_location = struct
 
   (* The wrapper closures of partial applications and of eta-expansions share
      a scope item; only the former get a mangling item. *)
-  let enter_wrapper ~scopes ~str mangling_item =
-    cons scopes Sc_partial_or_eta_wrapper str ""
-      ~assume_zero_alloc:ZA.Assume_info.none mangling_item
+  let enter_wrapper ?(assume_zero_alloc = ZA.Assume_info.none) ~scopes ~str
+      mangling_item =
+    cons scopes Sc_partial_or_eta_wrapper str "" ~assume_zero_alloc
+      mangling_item
 
   let partial_str scopes = dot ~no_parens:() scopes "(partial)"
 
@@ -189,14 +190,17 @@ module Scoped_location = struct
   (* The closure created by a partial application compiled by the middle end,
      whose scopes are those of the application site. [str], which names
      functions in DWARF and assembly output, is left as it is, except that a
-     wrapper without any enclosing scope is named like the frontend's. *)
+     wrapper without any enclosing scope is named like the frontend's. The
+     site's zero_alloc assumption is kept too: the zero_alloc checker consults
+     the wrapper's debug info for the allocation of its closure, so a
+     [[@zero_alloc assume]] on the application still covers it. *)
   let add_partial_application_item ~scopes callee =
-    let str =
+    let str, assume_zero_alloc =
       match scopes with
-      | Empty -> partial_str scopes
-      | Cons { str; _ } -> str
+      | Empty -> partial_str scopes, ZA.Assume_info.none
+      | Cons { str; assume_zero_alloc; _ } -> str, assume_zero_alloc
     in
-    enter_wrapper ~scopes ~str (Some (Partial callee))
+    enter_wrapper ~scopes ~str ~assume_zero_alloc (Some (Partial callee))
 
   let update_assume_zero_alloc ~scopes ~assume_zero_alloc =
     match scopes with
