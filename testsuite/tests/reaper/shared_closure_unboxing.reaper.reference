@@ -37,12 +37,12 @@ let code inline(never) loopify(never) size(11) newer_version_of(test_3)
 in
 let $test_6 = closure test_3_1 @test &toplevel in
 apply direct(test_3_1 &toplevel)
-  ($test_6 : _ -> imm tagged) (1, 2, 3) -> k1 * error
+  ($test_6 : _ -> imm tagged) (1, 2, 3) -> k1 * exn
   where k1 (apply_result : imm tagged) =
     let prim = %phys_eq (apply_result, 8) in
     switch prim
-      | 0 -> error pop(regular error) ($Pmakeblock_2)
+      | 0 -> exn pop(regular exn) ($Pmakeblock_2)
       | 1 -> k
   where k =
     let $. = Block 0 ($test_6) in
-    cont done ($.)
+    cont ret ($.)

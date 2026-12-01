@@ -49,4 +49,4 @@ let $. =
            $call_g_with_always_inlined_4,
            $call_g_with_never_inlined_5)
 in
-cont done ($.)
+cont ret ($.)

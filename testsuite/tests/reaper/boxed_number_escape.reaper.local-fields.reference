@@ -19,4 +19,4 @@ and code loopify(never) size(14) newer_version_of(escape_0)
   with { unboxed_field_r = r }
 in
 let $. = Block 0 (r, $escape_1) in
-cont done ($.)
+cont ret ($.)

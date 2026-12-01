@@ -53,7 +53,6 @@ let keyword_table =
     "do_not_inline", KWD_DO_NOT_INLINE;
     "done", KWD_DONE;
     "end", KWD_END;
-    "error", KWD_ERROR;
     "exn", KWD_EXN;
     "float", KWD_FLOAT;
     "float32", KWD_FLOAT32;
@@ -93,6 +92,7 @@ let keyword_table =
     "push", KWD_PUSH;
     "rec", KWD_REC;
     "rec_info", KWD_REC_INFO;
+    "ret", KWD_RET;
     "region", KWD_REGION;
     "regular", KWD_REGULAR;
     "reraise", KWD_RERAISE;

@@ -1,2 +1,2 @@
 let $. = Block 0 (45) in
-cont done ($.)
+cont ret ($.)

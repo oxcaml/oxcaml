@@ -10,4 +10,4 @@ let code loopify(never) size(4) newer_version_of(main_0)
 in
 let $main_1 = closure main_0_1 @main &toplevel in
 let $. = Block 0 ($main_1) in
-cont done ($.)
+cont ret ($.)

@@ -94,4 +94,4 @@ let $. =
            $immstring_4,
            $foo_11)
 in
-cont done ($.)
+cont ret ($.)

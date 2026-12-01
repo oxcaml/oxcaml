@@ -105,4 +105,4 @@ let $immstring_0 = "FOO" in
           cont k (Pmakeblock_1)
     in
     let $. = Block 0 (foo, $f_1) in
-    cont done ($.)
+    cont ret ($.)

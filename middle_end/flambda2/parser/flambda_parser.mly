@@ -135,7 +135,6 @@ let make_boxed_const_int (i, m) : static_data =
 %token KWD_DO_NOT_INLINE [@symbol "do_not_inline"]
 %token KWD_DONE  [@symbol "done"]
 %token KWD_END   [@symbol "end"]
-%token KWD_ERROR [@symbol "error"]
 %token KWD_EXN   [@symbol "exn"]
 %token KWD_FAT_PTR [@symbol "fat_ptr"]
 %token KWD_FLOAT [@symbol "float"]
@@ -176,6 +175,7 @@ let make_boxed_const_int (i, m) : static_data =
 %token KWD_PUSH   [@symbol "push"]
 %token KWD_REC    [@symbol "rec"]
 %token KWD_REC_INFO [@symbol "rec_info"]
+%token KWD_RET [@symbol "ret"]
 %token KWD_REGION [@symbol "region"]
 %token KWD_REGULAR [@symbol "regular"]
 %token KWD_RERAISE [@symbol "reraise"]
@@ -1044,8 +1044,8 @@ continuation:
 ;
 
 special_continuation:
-  | KWD_DONE { Done }
-  | KWD_ERROR { Error }
+  | KWD_RET { Done }
+  | KWD_EXN { Error }
 ;
 
 value_slot_for_projection:

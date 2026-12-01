@@ -197,4 +197,4 @@ let code loopify(never) size(222) newer_version_of(aabb_hit_2)
 in
 let $aabb_hit_4 = closure aabb_hit_2_1 @aabb_hit &toplevel in
 let $. = Block 0 ($min_2, $max_3, $aabb_hit_4) in
-cont done ($.)
+cont ret ($.)

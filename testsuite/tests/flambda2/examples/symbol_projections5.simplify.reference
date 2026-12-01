@@ -77,4 +77,4 @@ let $immstring_0 = "FOO" in
     in
     let $f_1 = closure f_0_1 @f &toplevel in
     let $. = Block 0 (foo, $f_1) in
-    cont done ($.)
+    cont ret ($.)

@@ -10,12 +10,12 @@ let $const_block_1 = Block 0 ($immstring_0, 13, 6) in
 apply direct(init_mod_4 &toplevel)
   ($CamlinternalMod.camlCamlinternalMod__init_mod_4_11 : _ -> val)
     ($const_block_1, $const_block_3)
-    -> k * error
+    -> k * exn
   where k (M0 : val) =
     (apply direct(init_mod_4 &toplevel)
        ($CamlinternalMod.camlCamlinternalMod__init_mod_4_11 : _ -> val)
          ($const_block_4, $const_block_3)
-         -> k * error
+         -> k * exn
        where k (M : val) =
          let code loopify(never) size(27) newer_version_of(foo_2)
                foo_2_1 (_i, t : [ 0 | 0 of val ])
@@ -74,12 +74,12 @@ apply direct(init_mod_4 &toplevel)
              ($CamlinternalMod.camlCamlinternalMod__update_mod_7_15
               : _ -> imm tagged)
                ($const_block_3, M0, $Pmakeblock_9)
-               -> k1 * error
+               -> k1 * exn
              where k1 (param : imm tagged) =
                cont k)
             where k =
               (apply direct(Make_0_1 &toplevel)
-                 ($Make_5 : _ -> val) (M0) -> k1 * error
+                 ($Make_5 : _ -> val) (M0) -> k1 * exn
                  where k1 (include : val) =
                    let Pfield = %block_load.[`2`] (include) in
                    let $Pmakeblock_10 = Block 0 (Pfield) in
@@ -87,9 +87,9 @@ apply direct(init_mod_4 &toplevel)
                       ($CamlinternalMod.camlCamlinternalMod__update_mod_7_15
                        : _ -> imm tagged)
                         ($const_block_3, M, $Pmakeblock_10)
-                        -> k1 * error
+                        -> k1 * exn
                       where k1 (param : imm tagged) =
                         cont k)
                  where k =
                    let $. = Block 0 (M0, M, $Pmakeblock_7) in
-                   cont done ($.))))
+                   cont ret ($.))))

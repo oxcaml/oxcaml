@@ -138,4 +138,4 @@ let code loopify(done) size(115) newer_version_of(emit_2)
 in
 let $emit_8 = closure emit_2_1 @emit &toplevel in
 let $. = Block 0 ($emit_8) in
-cont done ($.)
+cont ret ($.)

@@ -30,4 +30,4 @@ and code loopify(never) size(8) newer_version_of(g_1)
   with { r_1 = r }
 in
 let $. = Block 0 (r, $f_1, $g_2) in
-cont done ($.)
+cont ret ($.)

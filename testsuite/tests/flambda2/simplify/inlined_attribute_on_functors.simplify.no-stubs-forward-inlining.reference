@@ -31,9 +31,9 @@ let $Pmakeblock_3 =
   Block 0 ($`fn[inlined_attribute_on_functors.ml:19,6--272]_2`)
 in
 apply direct(Make_0_1 &toplevel)
-  ($Make_1 : _ -> val) ($Pmakeblock_0) -> k * error
+  ($Make_1 : _ -> val) ($Pmakeblock_0) -> k * exn
   where k (`let` : val) =
     let Pfield = %block_load.[`1`] (`let`) in
     let $Pmakeblock_5 = Block 0 (Pfield) in
     let $. = Block 0 ($Pmakeblock_3, $Pmakeblock_5) in
-    cont done ($.)
+    cont ret ($.)

@@ -50,7 +50,7 @@ let $map_ints_to_float_constants_1 =
     &toplevel
 in
 let $. = Block 0 ($map_ints_to_float_constants_1) in
-cont done ($.)
+cont ret ($.)
 |}]
 
 let map_tagged_ints_to_float_constants = function
@@ -81,7 +81,7 @@ let $map_tagged_ints_to_float_constants_4 =
     @map_tagged_ints_to_float_constants &toplevel
 in
 let $. = Block 0 ($map_tagged_ints_to_float_constants_4) in
-cont done ($.)
+cont ret ($.)
 |}]
 
 
@@ -162,7 +162,7 @@ and code loopify(never) size(88) newer_version_of(match_on_ints_6)
   }
 in
 let $. = Block 0 ($match_on_ints_20) in
-cont done ($.)
+cont ret ($.)
 |}]
 
 
@@ -229,5 +229,5 @@ and code loopify(never) size(61) newer_version_of(match_on_tagged_ints_7)
   }
 in
 let $. = Block 0 ($match_on_tagged_ints_23) in
-cont done ($.)
+cont ret ($.)
 |}]

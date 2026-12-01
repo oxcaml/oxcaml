@@ -170,4 +170,4 @@ let code loopify(never) size(11) newer_version_of(div_4)
 in
 let $div_13 = closure div_4_1 @div &toplevel in
 let $. = Block 0 ($div_13) in
-cont done ($.)
+cont ret ($.)

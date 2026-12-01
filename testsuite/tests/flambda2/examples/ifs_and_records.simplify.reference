@@ -321,4 +321,4 @@ let $. =
            $main_hand_inline_17,
            $main_hand_inline_tuple_18)
 in
-cont done ($.)
+cont ret ($.)

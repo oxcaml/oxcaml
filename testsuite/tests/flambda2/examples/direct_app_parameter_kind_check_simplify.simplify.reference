@@ -36,4 +36,4 @@ let $create_2 = closure create_1_1 @create &toplevel in
      invalid)
   where k =
     let $. = Block 0 (0, $send_1, $create_2) in
-    cont done ($.)
+    cont ret ($.)

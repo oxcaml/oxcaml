@@ -29,4 +29,4 @@ let code loopify(never) size(2) newer_version_of(not_switch_2)
 in
 let $not_switch_3 = closure not_switch_2_1 @not_switch &toplevel in
 let $. = Block 0 ($x_1, $id_switch_2, $not_switch_3) in
-cont done ($.)
+cont ret ($.)

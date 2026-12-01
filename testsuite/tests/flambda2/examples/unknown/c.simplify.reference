@@ -11,4 +11,4 @@ let code loopify(never) size(9) newer_version_of(neg_0)
 in
 let $neg_1 = closure neg_0_1 @neg &toplevel in
 let $. = Block 0 ($neg_1) in
-cont done ($.)
+cont ret ($.)

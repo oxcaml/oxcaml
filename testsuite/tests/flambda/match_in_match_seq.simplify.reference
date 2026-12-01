@@ -28,4 +28,4 @@ in
 let $foo_9 = closure foo_12_1 @foo &toplevel in
 let $Pmakeblock_20 = Block 0 ($foo_9) in
 let $. = Block 0 ($Pmakeblock_20) in
-cont done ($.)
+cont ret ($.)

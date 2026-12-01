@@ -31,4 +31,4 @@ let code loopify(never) size(34) newer_version_of(h_0)
 in
 let $h_1 = closure h_0_1 @h &toplevel in
 let $. = Block 0 ($h_1) in
-cont done ($.)
+cont ret ($.)

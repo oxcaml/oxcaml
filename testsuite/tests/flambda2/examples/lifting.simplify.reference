@@ -1,10 +1,10 @@
 let code f_0 deleted in
-apply ccall &toplevel ($`*extern*`.rand : val -> val) (0) -> k * error
+apply ccall &toplevel ($`*extern*`.rand : val -> val) (0) -> k * exn
   where k (r0) =
-    (apply ccall &toplevel ($`*extern*`.rand : val -> val) (0) -> k * error
+    (apply ccall &toplevel ($`*extern*`.rand : val -> val) (0) -> k * exn
        where k (r1) =
          (apply ccall &toplevel
-            ($`*extern*`.rand : val -> val) (0) -> k * error
+            ($`*extern*`.rand : val -> val) (0) -> k * exn
             where k (r2) =
               let $f_1 =
                 closure f_0_1 @f &toplevel
@@ -23,4 +23,4 @@ apply ccall &toplevel ($`*extern*`.rand : val -> val) (0) -> k * error
                 with { r0 = r0; r1 = r1; r2 = r2 }
               in
               let $. = Block 0 (r2, $f_1) in
-              cont done ($.)))
+              cont ret ($.)))

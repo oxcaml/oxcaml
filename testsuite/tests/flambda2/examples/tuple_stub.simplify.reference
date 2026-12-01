@@ -7,4 +7,4 @@ let code loopify(never) size(1) newer_version_of(thd3_0) tupled
 in
 let $thd3_1 = closure thd3_0_1 @thd3 &toplevel in
 let $. = Block 0 ($thd3_1) in
-cont done ($.)
+cont ret ($.)

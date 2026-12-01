@@ -20,4 +20,4 @@ let $pr2162_3_as_int64_1 =
   closure pr2162_3_as_int64_0_1 @pr2162_3_as_int64 &toplevel
 in
 let $. = Block 0 ($pr2162_3_as_int64_1) in
-cont done ($.)
+cont ret ($.)

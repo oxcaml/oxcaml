@@ -55,7 +55,7 @@ in
 let $partial_f_4 = closure partial_f_3 @partial_f &toplevel with { f = $f_3 }
 in
 apply direct(default_0_1 &toplevel)
-  ($default_1 : _ -> imm tagged) (0) -> k * error
+  ($default_1 : _ -> imm tagged) (0) -> k * exn
   where k (x : imm tagged) =
     let $. = Block 0 ($default_1, $f_3, $partial_f_4, x) in
-    cont done ($.)
+    cont ret ($.)

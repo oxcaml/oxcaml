@@ -88,7 +88,7 @@ in
  apply direct(set_mode_pattern_4_1 &toplevel)
    ($set_mode_pattern_5 : _ -> imm tagged)
      ($`fn[protect_refs.ml:41,26--40]_8`)
-     -> k1 * error
+     -> k1 * exn
    where k1 (param) =
      cont k)
   where k =
@@ -98,4 +98,4 @@ in
                umode,
                $set_mode_pattern_5)
     in
-    cont done ($.)
+    cont ret ($.)

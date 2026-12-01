@@ -39,4 +39,4 @@ let code loopify(never) size(17) newer_version_of(q_1)
 in
 let $q_3 = closure q_1_1 @q &toplevel in
 let $. = Block 0 ($h_1, $g_with_code_size_between_11_and_20_2, $q_3) in
-cont done ($.)
+cont ret ($.)

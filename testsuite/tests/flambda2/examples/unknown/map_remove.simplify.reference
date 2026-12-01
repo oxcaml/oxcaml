@@ -205,4 +205,4 @@ let $remove_6 = closure remove_4_1 @remove &toplevel in
 let $. =
   Block 0 ($bal_1, $min_binding_2, $remove_min_binding_3, $merge_5, $remove_6)
 in
-cont done ($.)
+cont ret ($.)

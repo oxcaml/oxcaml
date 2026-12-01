@@ -42,11 +42,11 @@
  and g = closure g_1 @g &toplevel
  with { bind = bind }
  in
- apply direct(g_1 &toplevel)  (0) -> k1 * error
+ apply direct(g_1 &toplevel)  (0) -> k1 * exn
    where k1 (apply_result : val) =
-     (apply direct(f_0 &toplevel) (f : _ -> imm tagged) (0) -> k1 * error
+     (apply direct(f_0 &toplevel) (f : _ -> imm tagged) (0) -> k1 * exn
         where k1 (apply_result_1 : imm tagged) =
           cont k ($s1)))
   where k define_root_symbol (module_block) =
     let $. = Block 0 () in
-    cont done ($.)
+    cont ret ($.)

@@ -54,4 +54,4 @@
     let $. =
       Block 0 ($empty_block_0, $immstring_1, $immstring_2, field_3, field_4)
     in
-    cont done ($.)
+    cont ret ($.)

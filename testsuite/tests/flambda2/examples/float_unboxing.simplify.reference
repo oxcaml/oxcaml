@@ -36,4 +36,4 @@ in
 let $f_2 = closure f_0_1 @f &toplevel in
 let $Pmakeblock_3 = Block 0 ($f_2) in
 let $. = Block 0 ($Pmakeblock_3) in
-cont done ($.)
+cont ret ($.)

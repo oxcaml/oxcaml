@@ -60,4 +60,4 @@ and code loopify(never) size(4) newer_version_of(`fn[tests8.ml:20,12--80]_1`)
       -> k * k1
 in
 let $. = Block 0 ($map_foo_1) in
-cont done ($.)
+cont ret ($.)

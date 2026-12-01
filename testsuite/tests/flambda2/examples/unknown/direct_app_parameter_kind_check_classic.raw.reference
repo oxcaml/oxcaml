@@ -57,9 +57,9 @@
           let `*match*_1` = %block_load.[`0`] (`*match*`) in
           let Pfield = %block_load.[`1`] (`*match*_1`) in
           let Pfield_1 = %block_load.[`0`] (`*match*_1`) in
-          apply &toplevel c (Pfield_1, Pfield) -> k1 * error)
+          apply &toplevel c (Pfield_1, Pfield) -> k1 * exn)
    where k1 (`*match*` : imm tagged) =
      cont k ($s3))
   where k define_root_symbol (module_block) =
     let $. = Block 0 (0, $s0, $s1) in
-    cont done ($.)
+    cont ret ($.)

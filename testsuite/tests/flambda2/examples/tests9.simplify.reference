@@ -1149,4 +1149,4 @@ let $. =
            $sort_uniq_7,
            $foo_8)
 in
-cont done ($.)
+cont ret ($.)

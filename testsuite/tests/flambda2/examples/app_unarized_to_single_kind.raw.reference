@@ -29,4 +29,4 @@ let $first_const_0 = Block 0 () in
     let field_1 = %block_load.tag[`0`].`size`[`3`].[`1`] (module_block) in
     let field_2 = %block_load.tag[`0`].`size`[`3`].[`2`] (module_block) in
     let $. = Block 0 (field_0, field_1, field_2) in
-    cont done ($.)
+    cont ret ($.)

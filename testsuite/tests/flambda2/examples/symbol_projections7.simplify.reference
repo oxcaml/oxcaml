@@ -17,4 +17,4 @@ and code loopify(never) size(4) newer_version_of(`fn[symbol_projections7.ml:20,4
   with { y = y }
 in
 let $. = Block 0 ($`fn[symbol_projections7.ml:20,4--18]_3`) in
-cont done ($.)
+cont ret ($.)

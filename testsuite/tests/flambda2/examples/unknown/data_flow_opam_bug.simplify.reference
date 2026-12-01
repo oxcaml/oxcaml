@@ -16,4 +16,4 @@ let code loopify(never) size(12) newer_version_of(to_string_0)
 in
 let $to_string_2 = closure to_string_0_1 @to_string &toplevel in
 let $. = Block 0 ($to_string_2) in
-cont done ($.)
+cont ret ($.)

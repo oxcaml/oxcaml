@@ -25,10 +25,10 @@ let $first_const_0 = Block 0 () in
  in
  let fact = closure fact_0 @fact &toplevel in
  apply direct(fact_0 &toplevel) unroll(4)
-   (fact : _ -> imm tagged) (6) -> k1 * error
+   (fact : _ -> imm tagged) (6) -> k1 * exn
    where k1 (i : imm tagged) =
      (apply direct(fact_0 &toplevel) unroll(7)
-        (fact : _ -> imm tagged) (6) -> k1 * error
+        (fact : _ -> imm tagged) (6) -> k1 * exn
         where k1 (j : imm tagged) =
           let Pmakeblock = %block.[`0`].`toplevel` (fact, i, j) in
           cont k (Pmakeblock)))
@@ -37,4 +37,4 @@ let $first_const_0 = Block 0 () in
     let field_1 = %block_load.tag[`0`].`size`[`3`].[`1`] (module_block) in
     let field_2 = %block_load.tag[`0`].`size`[`3`].[`2`] (module_block) in
     let $. = Block 0 (field_0, field_1, field_2) in
-    cont done ($.)
+    cont ret ($.)

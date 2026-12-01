@@ -33,4 +33,4 @@ let $Pmakeblock_10 =
   Block 0 ($init_7, $of__unsafe_8, $of__debug_9, $of__unsafe_8)
 in
 let $. = Block 0 (0, $Pmakeblock_10) in
-cont done ($.)
+cont ret ($.)

@@ -38,4 +38,4 @@ let code loopify(never) size(23) newer_version_of(baz_1)
 in
 let $baz_2 = closure baz_1_1 @baz &toplevel in
 let $. = Block 0 ($f_1, $baz_2) in
-cont done ($.)
+cont ret ($.)

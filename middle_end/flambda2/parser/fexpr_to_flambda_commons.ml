@@ -71,9 +71,9 @@ type env =
 
 let init_env () =
   let done_continuation =
-    Continuation.create ~sort:Toplevel_return ~name:"done" ()
+    Continuation.create ~sort:Toplevel_return ~name:"ret" ()
   in
-  let exn_handler = Continuation.create ~name:"error" () in
+  let exn_handler = Continuation.create ~name:"exn" () in
   let error_continuation =
     Exn_continuation.create ~exn_handler ~extra_args:[]
   in

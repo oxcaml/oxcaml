@@ -33,4 +33,4 @@ in
 let $foo_4 = closure foo_1_1 @foo &toplevel in
 let $. = Block 0 ($empty_block_0, $immstring_1, $immstring_2, $f_3, $foo_4)
 in
-cont done ($.)
+cont ret ($.)
