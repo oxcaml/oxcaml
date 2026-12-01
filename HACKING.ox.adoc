@@ -337,6 +337,12 @@ of these archives: `generate_cached_generic_functions.exe -codegen-variant
 <name> <file>` writes one. The nix package (`default.nix`) has the archive
 of the root and of every variant's tree, and not the generator.
 
+A link that does not find the archive says so before it generates the
+startup code, with that command when the archive is the one of the tree of
+the selected variant (`existing_cached_generic_functions_archive` in
+`asmcomp/asmlink.ml`). Where the installation has no tree for the variant,
+the archive is the root's, and the error gives no command.
+
 ### Adding an axis
 
 An axis has to be added in each of these places:
