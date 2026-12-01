@@ -1,11 +1,21 @@
-/* Identical to the stub in testsuite/tests/frame-pointers/stack_realloc_.c,
-   but compiled with -fomit-frame-pointer by the test that uses it (see
-   stub_invariant.ml). */
+/* The stub of testsuite/tests/frame-pointers/stack_realloc_.c, compiled with
+   -fomit-frame-pointer by the test that uses it (see stub_invariant.ml). */
 
 #define CAML_NAME_SPACE
+#include <sys/resource.h>
 #include <caml/mlvalues.h>
 #include <caml/fail.h>
 #include <caml/callback.h>
+
+/* The program of that test ends on a failed assertion of the runtime, which
+   is a fatal signal, on purpose: it leaves no core dump. This runs when the
+   program starts, and leaves c_fun as it is. */
+__attribute__((constructor))
+static void no_core_dump(void)
+{
+  struct rlimit none = { 0, 0 };
+  setrlimit(RLIMIT_CORE, &none);
+}
 
 value c_fun(void)
 {

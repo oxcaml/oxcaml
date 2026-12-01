@@ -28,7 +28,9 @@
    exit_status -4 (ocamltest reports signal deaths as the negated signal
    number).  Every failed CAMLassert ends in that signal, so the script
    then looks for this assertion in the message, which goes to a file of
-   its own since it embeds a source line number. *)
+   its own since it embeds a source line number.  The stub file sets the
+   limit on the size of a core dump to zero when the program starts: the
+   signal would otherwise leave one at every run of the test. *)
 
 open Effect
 open Effect.Deep
