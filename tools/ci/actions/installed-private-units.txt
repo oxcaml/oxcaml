@@ -1,7 +1,8 @@
 # Module names of the dependencies built privately (see joinConsumingProject in
 # default.nix): the private sub-libraries, and the build-only sedlex ppx and
 # utils. No installed top-level compilation unit (a .cmi without "__") outside
-# lib/ocaml may have one of these names: it would clash with a user's own copy.
+# the compiler's own libraries may have one of these names: it would clash
+# with a user's own copy.
 # A trailing * matches any suffix.
 # cmdliner
 Cmdliner

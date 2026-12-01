@@ -696,7 +696,7 @@ ifeq ($(with_jsir),true)
 	@for program in js_of_ocaml wasm_of_ocaml; do \
 	  test -x _install/bin/$$program || { \
 	    echo "error: with_jsir=true but _install/bin/$$program is missing;" \
-	      "make test needs jsoo-install-shipped to install into" \
+	      "make test needs jsoo-install-jsir to install into" \
 	      "$(CURDIR)/_install (OXCAML_INSTALL and AST_DEPENDENT_LIBS_PREFIX)," \
 	      "or use make test-without-jsir" >&2; \
 	    exit 1; }; \

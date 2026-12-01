@@ -1,6 +1,7 @@
 ; The libraries that depend on the compiler's AST (see the top-level Makefile).
-; They are built in the compiler's own workspace, in its main context, and
-; against an installed compiler with this directory as the dune root. The
+; They are built in the compiler's own workspace, in its main context and,
+; for the packages of jsoo-packages, in the context of each codegen variant,
+; and against an installed compiler with this directory as the dune root. The
 ; symlinks next to this file point at sources vendored in external/; those
 ; under deps/ (shared and test dependencies) and under the projects'
 ; oxcaml-private/ directories (private dependencies) are created by make from
@@ -30,7 +31,7 @@
   ppxlib_jane/ppxlib_jane.install))
 
 (alias
- (name jsoo-libs)
+ (name jsoo-packages)
  (deps
   (alias ppxlib-libs)
   js_of_ocaml/js_of_ocaml-compiler.install
@@ -38,7 +39,15 @@
   js_of_ocaml/js_of_ocaml-ppx.install
   js_of_ocaml/js_of_ocaml-runtime.install
   js_of_ocaml/js_of_ocaml.install
-  js_of_ocaml/js_of_ocaml-toplevel.install
+  js_of_ocaml/js_of_ocaml-toplevel.install))
+
+; With the standard library for JSIR, which the contexts of the codegen
+; variants do not build.
+
+(alias
+ (name jsoo-libs)
+ (deps
+  (alias jsoo-packages)
   stdlib-jsir/stdlib-jsir.install
   stdlib-jsir/stdlib-wasm.install))
 

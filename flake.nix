@@ -43,6 +43,11 @@
           jsoo = oxcaml.mkJsooLibs oxcaml;
           jsoo-smoke-test = oxcaml.mkJsooSmokeTest oxcaml;
           installed-libraries = oxcaml.mkInstalledLibrariesCheck oxcaml;
+          # The same check of what oxcaml-fp and oxcaml-asan install: their
+          # libraries include those of the variant that their parameters name.
+          # oxcaml-no-parallelism installs the variants that oxcaml does.
+          installed-libraries-fp = oxcaml.mkInstalledLibrariesCheck self.packages.${system}.oxcaml-fp;
+          installed-libraries-asan = oxcaml.mkInstalledLibrariesCheck self.packages.${system}.oxcaml-asan;
           default = oxcaml;
         };
 
@@ -56,6 +61,8 @@
               jsoo
               jsoo-smoke-test
               installed-libraries
+              installed-libraries-fp
+              installed-libraries-asan
               merlin
               ;
           }

@@ -50,10 +50,11 @@ let
   # still overrides them). A parameter that is false passes nothing to
   # configure: --disable-<axis> would leave out every variant with the
   # axis. AddressSanitizer brings frame pointers with it, as for configure.
-  # Only the libraries of the compiler distribution are built for every
-  # variant: ppxlib, its dependencies and the js_of_ocaml libraries that the
-  # package ships, like the flake's ppxlib and jsoo packages, are built for
-  # base and do not link into a program of another variant.
+  # The libraries that the package ships with the compiler (ppxlib, its
+  # dependencies and those of js_of_ocaml) are built for every variant of
+  # the installation as well, in postInstall. The flake's ppxlib and jsoo
+  # packages are built for base and do not link into a program of another
+  # variant.
   codegenAxes =
     lib.optional addressSanitizer {
       token = "asan";
