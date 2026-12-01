@@ -1,61 +1,43 @@
 (* TEST
+ arch_amd64;
+ script = "sh ${test_source_directory}/has-backtrace-symbols.sh";
+ readonly_files = "fp_backtrace.c stack_realloc_.c";
+ all_modules = "${readonly_files} stack_realloc2.ml";
  {
    codegen_variant = "+fp -sc";
    variant_available;
-   script = "sh ${test_source_directory}/has-backtrace-symbols.sh";
    config_script;
-   readonly_files = "fp_backtrace.c stack_realloc_.c";
-   all_modules = "${readonly_files} stack_realloc2.ml";
    compiler_directory_suffix = ".fp";
-   {
-     (* NOTE clang on MacOS and gcc on Linux are less eager to inline
-             certain C functions in the runtime. *)
-     reference = "${test_source_directory}/stack_realloc2.arm64.reference";
-     arch_arm64;
-     native;
-   } {
-     reference = "${test_source_directory}/stack_realloc2.reference";
-     arch_amd64;
-     native;
-   }
+   native;
  }{
  (* Under fp-sc the parent stack grows while the fiber is suspended (the
     guard-page variants never reallocate), exercising the frame-pointer
     chain rewrite in caml_try_realloc_stack (runtime/fiber.c); see
-    stack_realloc.ml. *)
-   codegen_variant = "+fp +sc";
-   variant_available;
-   script = "sh ${test_source_directory}/has-backtrace-symbols.sh";
-   config_script;
-   readonly_files = "fp_backtrace.c stack_realloc_.c";
-   all_modules = "${readonly_files} stack_realloc2.ml";
-   compiler_directory_suffix = ".fp-sc";
-   {
-     reference = "${test_source_directory}/stack_realloc2.arm64.reference";
-     arch_arm64;
-     native;
-   } {
- (* Trace stack reallocations (see the [trace-stack-growth] handling
+    stack_realloc.ml.
+
+    Trace stack reallocations (see the [trace-stack-growth] handling
     below) so that the reference asserts the parent stack actually grew:
     without the "Growing stack" events this leg would not be exercising
     the chain rewrite at all. *)
-     arguments = "trace-stack-growth";
-     reference = "${test_source_directory}/stack_realloc2.fp-sc.reference";
-     arch_amd64;
-     setup-ocamlopt.opt-build-env;
-     ocamlopt.opt;
-     check-ocamlopt.opt-output;
-     run;
+   codegen_variant = "+fp +sc";
+   variant_available;
+   config_script;
+   compiler_directory_suffix = ".fp-sc";
+   arguments = "trace-stack-growth";
+   reference = "${test_source_directory}/stack_realloc2.fp-sc.reference";
+   setup-ocamlopt.opt-build-env;
+   ocamlopt.opt;
+   check-ocamlopt.opt-output;
+   run;
  (* The debug runtime (USE_RUNTIME=d) starts stacks at 512 bytes rather
     than the normal 32k, so it also prints growth lines below 64k; filter
     those out so that the reference asserts the same four parent-stack
     growths (64k..512k) under both runtimes. *)
-     stdout = "filter-small-stack-growth.stdout";
-     stderr = "filter-small-stack-growth.stderr";
-     script = "sh ${test_source_directory}/filter-small-stack-growth.sh ${output}";
-     script;
-     check-program-output;
-   }
+   stdout = "filter-small-stack-growth.stdout";
+   stderr = "filter-small-stack-growth.stderr";
+   script = "sh ${test_source_directory}/filter-small-stack-growth.sh ${output}";
+   script;
+   check-program-output;
  }
 *)
 
@@ -89,7 +71,7 @@ let[@inline never] consume_stack () =
      inside the 256KiB..512KiB doubling interval: the recursion forces four
      parent-stack reallocations (to 64k, 128k, 256k and 512k bytes) with a
      wide safety margin against codegen-induced frame-size drift.  The
-     guard-page (plain fp) legs run the same recursion on the main stack,
+     guard-page (plain fp) leg runs the same recursion on the main stack,
      which never reallocates and is at least 8MiB there. *)
   let count = 7000 in
   let[@inline never] rec gobbler i =

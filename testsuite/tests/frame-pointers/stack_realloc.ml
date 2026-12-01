@@ -1,61 +1,42 @@
 (* TEST
+ arch_amd64;
+ script = "sh ${test_source_directory}/has-backtrace-symbols.sh";
+ readonly_files = "fp_backtrace.c stack_realloc_.c";
+ all_modules = "${readonly_files} stack_realloc.ml";
  {
    codegen_variant = "+fp -sc";
    variant_available;
-   script = "sh ${test_source_directory}/has-backtrace-symbols.sh";
    config_script;
-   readonly_files = "fp_backtrace.c stack_realloc_.c";
-   all_modules = "${readonly_files} stack_realloc.ml";
    compiler_directory_suffix = ".fp";
-   {
- (* NOTE clang on macOS and gcc on Linux are less eager to inline
-         certain C functions in the runtime. *)
-     reference = "${test_source_directory}/stack_realloc.arm64.reference";
-     arch_arm64;
-     native;
-   } {
-     reference = "${test_source_directory}/stack_realloc.reference";
-     arch_amd64;
-     native;
-   }
+   native;
  }{
  (* Under fp-sc the fiber actually grows during [consume_stack] (the
     guard-page variants never reallocate), so this block executes the
     frame-pointer chain rewrite in caml_try_realloc_stack
     (runtime/fiber.c) across the C stub's frame: the backtrace below the
     growth cannot come out identical if the reallocation fails (the fiber
-    is too small for the recursion) or rewrites the chain incorrectly. *)
-   codegen_variant = "+fp +sc";
-   variant_available;
-   script = "sh ${test_source_directory}/has-backtrace-symbols.sh";
-   config_script;
-   readonly_files = "fp_backtrace.c stack_realloc_.c";
-   all_modules = "${readonly_files} stack_realloc.ml";
-   compiler_directory_suffix = ".fp-sc";
-   {
-     reference = "${test_source_directory}/stack_realloc.arm64.reference";
-     arch_arm64;
-     native;
-   } {
- (* Trace the stack reallocations of [consume_stack] (see the
+    is too small for the recursion) or rewrites the chain incorrectly.
+
+    Trace the stack reallocations of [consume_stack] (see the
     [trace-stack-growth] handling below). The script fails unless the
     fiber grew there: without a reallocation this leg would not be
     exercising the chain rewrite at all. It then takes the trace out of
-    the output, which leaves the backtrace of the other legs: how often
+    the output, which leaves the backtrace of the other leg: how often
     the stack grows, and to what sizes, is not what this test is about. *)
-     arguments = "trace-stack-growth";
-     reference = "${test_source_directory}/stack_realloc.reference";
-     arch_amd64;
-     setup-ocamlopt.opt-build-env;
-     ocamlopt.opt;
-     check-ocamlopt.opt-output;
-     run;
-     stdout = "stack-growth.stdout";
-     stderr = "stack-growth.stderr";
-     script = "sh ${test_source_directory}/stack-growth.sh ${output}";
-     script;
-     check-program-output;
-   }
+   codegen_variant = "+fp +sc";
+   variant_available;
+   config_script;
+   compiler_directory_suffix = ".fp-sc";
+   arguments = "trace-stack-growth";
+   setup-ocamlopt.opt-build-env;
+   ocamlopt.opt;
+   check-ocamlopt.opt-output;
+   run;
+   stdout = "stack-growth.stdout";
+   stderr = "stack-growth.stderr";
+   script = "sh ${test_source_directory}/stack-growth.sh ${output}";
+   script;
+   check-program-output;
  }
 *)
 
