@@ -198,7 +198,7 @@ type error = Tags of label * label
 exception Error of Location.t * error
 
 (* Layouts for types defined in camlinternalOO.ml *)
-let layout_label = layout_any_value
+let layout_label = layout_int
 let layout_label_array = layout_any_value
 let layout_t = layout_any_value
 let layout_obj = layout_any_value
@@ -266,6 +266,9 @@ let lsequence l1 l2 =
 
 let lfield v i =
   Lprim(Pfield (i, Pointer, Reads_vary), [Lvar v], Loc_unknown)
+
+let lfield_imm v i =
+  Lprim(Pfield (i, Immediate, Reads_vary), [Lvar v], Loc_unknown)
 
 let transl_label l = share (Const_immstring l)
 
@@ -558,7 +561,7 @@ let bind_methods tbl meths vals cl_init =
          (* CR sspies: Can we get a better debugging uid here? *)
          (fun (_lab, id) lam -> decr i; Llet(StrictOpt, layout_label, id,
                                            Lambda.debug_uid_none,
-                                           lfield ids !i, lam))
+                                           lfield_imm ids !i, lam))
          (methl @ vals) cl_init)
 
 let output_methods tbl methods lam =
@@ -1141,7 +1144,10 @@ let transl_class ~scopes ids cl_id pub_meths cl vflag =
     let i = ref (i0-1) in
     List.fold_left
       (fun subst id ->
-        incr i; Ident.Map.add id (lfield env !i)  subst)
+        incr i;
+        if Ident.Set.mem id !method_ids
+        then Ident.Map.add id (lfield_imm env !i) subst
+        else Ident.Map.add id (lfield env !i) subst)
       Ident.Map.empty !new_ids'
   in
   let new_ids_meths = ref [] in
