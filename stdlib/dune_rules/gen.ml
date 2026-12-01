@@ -213,8 +213,8 @@ let iter_module_deps table f =
      only an empty alias is emitted, keeping every @stdlib_<name>
      well-defined. *)
 (* [@inline never] [@local never]: this must stay the body of a function.
-   All the calls are tail calls of the expression that ends this file, so
-   the function would otherwise become a continuation of the module's
+   Where all its calls are tail calls of the expression that ends this
+   file, the function otherwise becomes a continuation of the module's
    initialization code, where the compiler stops on the body under
    -O3 -flambda2-match-in-match ("symbol is used but not defined", checked
    after Simplify). *)
@@ -662,12 +662,16 @@ let () =
   | "stdlib-jsir" -> write_stdlib_jsir_dune stdout
   | "runtime" -> write_runtime_dune stdout
   | "primitives" -> write_primitives_dune stdout
-  | s when String.starts_with s ~prefix:"stdlib_" ->
-     (* "stdlib_<variant name>": emits the build rules for the named
-        variant tree when the name is in the configure-computed build
-        list, and an empty @stdlib_<name> alias otherwise (stdlib/dune has
-        a stanza for every name of the curated set, built or not; see
-        write_stdlib_dune). *)
-     let name = String.sub s 7 (String.length s - 7) in
-     write_stdlib_dune ~variant:(`Variant name) stdout
+  | "stdlib-variants" ->
+     (* The files "stdlib_<variant name>.dune" named after the dependency
+        table: each gets the build rules for the named variant tree when
+        the name is in the configure-computed build list, and an empty
+        @stdlib_<name> alias otherwise (stdlib/dune has a stanza for every
+        name of the curated set, built or not; see write_stdlib_dune). *)
+     for i = 4 to Array.length Sys.argv - 1 do
+       let s = Filename.remove_extension (Filename.basename Sys.argv.(i)) in
+       let name = String.sub s 7 (String.length s - 7) in
+       Out_channel.with_open_text Sys.argv.(i)
+         (write_stdlib_dune ~variant:(`Variant name))
+     done
   | s -> failwith ("Unknown target " ^ s)
