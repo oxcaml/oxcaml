@@ -85,6 +85,15 @@ named_in() {
   grep -E "(^|[^A-Za-z0-9_])_?$1([^A-Za-z0-9_]|\$)" "$2" > /dev/null
 }
 
+# Whether the log says that the symbol is defined twice: "multiple
+# definition of `<symbol>'" (GNU ld), "duplicate symbol: <symbol>" (lld),
+# "duplicate symbol '_<symbol>' in:" (the macOS linker). A symbol that a
+# link fails on is one that nothing defines unless the linker says this.
+defined_twice_in() {
+  twice='(multiple definition of .|duplicate symbol:? .?)'
+  grep -E "${twice}_?$1([^A-Za-z0-9_]|\$)" "$2" > /dev/null
+}
+
 # The symbol that every runtime defines next to its guard.
 unique=caml_runtime_codegen_variant_must_be_unique
 
@@ -115,9 +124,12 @@ refusal() {
     return
   fi
   poll_guard=$(poll_guard_of "$1" | sed -n 1p)
-  if named_in "$unique" "$2"; then
+  poll_guard=${poll_guard:-no guard}
+  if defined_twice_in "$unique" "$2"; then
     echo "refused: two runtimes"
-  elif named_in "$guard" "$2" || named_in "${poll_guard:-no guard}" "$2"; then
+  elif { named_in "$guard" "$2" || named_in "$poll_guard" "$2"; } \
+       && ! defined_twice_in "$guard" "$2" \
+       && ! defined_twice_in "$poll_guard" "$2"; then
     echo "refused: nothing defines the guard of the code"
   else
     echo "failed for another reason:"
