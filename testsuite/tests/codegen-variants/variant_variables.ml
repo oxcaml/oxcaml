@@ -12,22 +12,18 @@
    script = "sh ${test_source_directory}/variant_variables.sh own-stdlib ${ocamlsrcdir}/stdlib";
    script;
  }{
-   compiler_directory_suffix = ".sc";
+   split [
+   | variant = "sc";
+   | variant = "fp";
+   ]
+   compiler_directory_suffix = ".${variant}";
    setup-ocamlopt.byte-build-env;
-   codegen_variant = "sc";
+   codegen_variant = "${variant}";
    variant_available;
    script = "sh variant_variables.sh native";
    script;
-   reference = "${test_source_directory}/variant_variables.sc.reference";
-   check-program-output;
- }{
-   compiler_directory_suffix = ".fp";
-   setup-ocamlopt.byte-build-env;
-   codegen_variant = "fp";
-   variant_available;
-   script = "sh variant_variables.sh native";
-   script;
-   reference = "${test_source_directory}/variant_variables.fp.reference";
+   reference =
+     "${test_source_directory}/variant_variables.${variant}.reference";
    check-program-output;
  }{
    compiler_directory_suffix = ".ccopt";

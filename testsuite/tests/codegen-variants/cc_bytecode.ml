@@ -4,20 +4,10 @@
  {
    codegen_variant = "+asan";
    variant_available;
-   setup-ocamlc.byte-build-env;
-   modules = "cc_bytecode_.c";
-   arguments = "-c";
-   program = "cc_bytecode_.${objext}";
-   cc;
-   arguments = "";
-   program = "${test_build_directory}/cc_bytecode.byte";
-   ocamlc.byte;
-   check-ocamlc.byte-output;
-   run;
- }{
-   codegen_variant = "+asan";
-   variant_available;
-   setup-ocaml-build-env;
+   split [
+   | setup-ocamlc.byte-build-env;
+   | setup-ocaml-build-env;
+   ]
    modules = "cc_bytecode_.c";
    arguments = "-c";
    program = "cc_bytecode_.${objext}";
