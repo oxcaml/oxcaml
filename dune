@@ -1172,6 +1172,7 @@
   (alias_rec lex/check)
   (alias_rec printer/check)
   (alias_rec chamelon/check)
+  (alias_rec fdo/check)
   (alias_rec extract_externals/check)
   (alias_rec ocamltest/check)))
 

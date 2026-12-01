@@ -101,7 +101,6 @@ end
 
 let read_hashes r = Reader.list r ~f:Reader.hash
 
-(* The counter of an entry, in full or relative to [previous]. *)
 let read_counter r ~previous ~shared =
   let counter =
     if not shared
@@ -238,18 +237,16 @@ let function_name t fn =
   Option.fold ~none:"?" ~some:(name t) (Metadata_format.Function.entry fn)
 
 let print_action t ppf (action : int64 Metadata_format.Action.t) =
-  let counter keyword what counter =
-    Format.fprintf ppf "%s %s(%s)" what keyword (counter_to_string t counter)
+  let counter what counter =
+    Format.fprintf ppf "%s %s" what (counter_to_string t counter)
   in
   match action with
-  | Count_taken c -> counter Fdo_annotation.Keyword.edge "taken" c
-  | Count_fallthrough c -> counter Fdo_annotation.Keyword.edge "fallthrough" c
-  | Count_executed c -> counter Fdo_annotation.Keyword.edge "executed" c
-  | Count_indirect_jump { counter = c; _ } ->
-    counter Fdo_annotation.Keyword.edge "indirect_jump" c
-  | Count_call { counter = c; _ } ->
-    counter Fdo_annotation.Keyword.callsite "call" c
-  | Count_tail_call c -> counter Fdo_annotation.Keyword.callsite "tail_call" c
+  | Count_taken c -> counter "taken" c
+  | Count_fallthrough c -> counter "fallthrough" c
+  | Count_executed c -> counter "executed" c
+  | Count_indirect_jump { counter = c; _ } -> counter "indirect_jump" c
+  | Count_call { counter = c; _ } -> counter "call" c
+  | Count_tail_call c -> counter "tail_call" c
   | Unwind_to_handler -> Format.pp_print_string ppf "unwind_to_handler"
 
 let print ppf (t : t) =

@@ -478,7 +478,7 @@
 
 (rule
  (targets metadata.output.corrected)
- (deps linear.ml cfg.ml to_cmm.ml simplify.ml)
+ (deps actions.ml linear.ml cfg.ml to_cmm.ml simplify.ml)
  (enabled_if
   (and
    (= %{context_name} "main")
@@ -487,6 +487,14 @@
  (action
   (progn
    (run mkdir -p metadata)
+   (setenv
+    OCAMLPARAM
+    ""
+    (with-stderr-to
+     metadata.actions.cmx.dump
+     (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-metadata-names
+      -fdo-metadata-dropped-counters -dlinear -color never -o
+      metadata/actions.cmx actions.ml)))
    (setenv
     OCAMLPARAM
     ""
@@ -522,6 +530,12 @@
    (with-stdout-to
     metadata.output.corrected
     (progn
+     (run %{bin:ocamlopt.opt} -o metadata/actions.exe metadata/actions.cmx)
+     (with-stdout-to
+      metadata.actions.metadata
+      (run %{bin:oxcaml-fdo-decode} -dump-metadata -binary metadata/actions.exe))
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
+      metadata.actions.cmx.dump metadata.actions.metadata)
      (run %{bin:ocamlopt.opt} -o metadata/linear.exe metadata/linear.cmx)
      (with-stdout-to
       metadata.linear.metadata
@@ -547,7 +561,7 @@
        metadata/simplify.exe))
      (run %{exe:tools/fdo_annotations.exe} compare-sets
       metadata.simplify.cmx.dump metadata.simplify.metadata)
-     (run cat metadata.linear.metadata))))))
+     (run cat metadata.actions.metadata))))))
 
 (rule
  (alias runtest)

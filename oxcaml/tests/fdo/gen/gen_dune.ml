@@ -383,10 +383,11 @@ let tests =
       (fun ~dump _ -> [check (dump "cmm") (dump "linear")]);
     (* The metadata of executables, as the decoder reads it back: it has every
        counter that reaches Linear, apart from those that peephole optimization
-       deletes (which are dropped). *)
+       deletes (which are dropped). That of [actions.ml], which has every
+       action, is printed. *)
     metadata "metadata"
-      ~sources:["linear.ml"; "cfg.ml"; "to_cmm.ml"; "simplify.ml"]
-      ~print:["linear.ml"];
+      ~sources:["actions.ml"; "linear.ml"; "cfg.ml"; "to_cmm.ml"; "simplify.ml"]
+      ~print:["actions.ml"];
     Codegen
       { sources =
           [ "body_hash.ml";
