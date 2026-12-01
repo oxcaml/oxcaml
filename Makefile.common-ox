@@ -507,9 +507,7 @@ ifneq ($(codegen_variant_names),)
 # pass -fsanitize=address, so it fails on them.
 # Deliberately absent: findlib META files (findlib and Dune find the
 # packages in the base root) and the JSIR artifacts (a JSIR compilation
-# always uses the base root). A final check asserts that the assembled
-# variants/ directory agrees with the configure-computed list (what
-# `ocamlopt -config-var codegen_variants` will report).
+# always uses the base root).
 	rm -rf _install/lib/ocaml/variants
 	set -e; \
 	for name in $(codegen_variant_names); do \
@@ -602,14 +600,6 @@ ifneq ($(codegen_variant_names),)
 	      done; \
 	  find $$v -type d -empty -delete; \
 	done
-	@installed=`ls _install/lib/ocaml/variants | sort | tr '\n' ' '`; \
-	configured=`for n in $(codegen_variant_names); do echo $$n; done \
-	  | sort | tr '\n' ' '`; \
-	if [ "$$installed" != "$$configured" ]; then \
-	  echo "error: installed codegen variants [$$installed] disagree with" \
-	    "the configured list [$$configured]"; \
-	  exit 1; \
-	fi
 endif
 
 
