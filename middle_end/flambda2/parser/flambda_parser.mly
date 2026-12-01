@@ -377,6 +377,7 @@ empty_array_kind:
   | KWD_VEC128 { Naked_vec128s }
   | KWD_VEC256 { Naked_vec256s }
   | KWD_VEC512 { Naked_vec512s }
+  | KWD_MASK { Naked_masks }
   | KWD_PRODUCT { Unboxed_products }
 
 alloc_mode_for_allocations:
@@ -455,6 +456,7 @@ naked_number_kind:
   | KWD_VEC128 { Naked_vec128 }
   | KWD_VEC256 { Naked_vec256 }
   | KWD_VEC512 { Naked_vec512 }
+  | KWD_MASK { Naked_mask }
 ;
 (*
 kind:
