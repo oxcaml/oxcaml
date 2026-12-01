@@ -108,12 +108,12 @@ two_runtimes_in() {
 
 # The symbols that a shared object defines for what loads it or is loaded
 # after it, and those that it needs from there: the dynamic symbols where
-# the format has such a table, and the external symbols elsewhere. A symbol
-# that is defined has an address, in the first column. Both fail when the
-# file cannot be read.
+# the format has such a table, and the external symbols elsewhere: where nm
+# fails for the dynamic symbols, or shows none. A symbol that is defined has
+# an address, in the first column. Both fail when the file cannot be read.
 exported_symbols() {
-  table=$(nm -D "$1" 2>/dev/null) || table=$(nm -g "$1" 2>/dev/null) \
-    || return 1
+  table=$(nm -D "$1" 2>/dev/null)
+  [ -n "$table" ] || table=$(nm -g "$1" 2>/dev/null) || return 1
   echo "$table" | grep -E '^[0-9a-fA-F]+ ' || true
 }
 needed_symbols() {

@@ -25,10 +25,6 @@
  ocamlopt.byte;
  script = "cp ${unit}.${objext} other-unit.${objext}";
  script;
- flags = "-shared -internal-assembler";
- program = "other_internal.cmxs";
- ocamlopt.byte;
- flags = "-shared";
  all_modules = "link_guard_printf_unit.ml";
  program = "other_printf.cmxs";
  ocamlopt.byte;
@@ -64,7 +60,7 @@
  run;
  reference = "${test_source_directory}/link_guard_plugin.reference";
  check-program-output;
- script = "${guard} exports other.cmxs other_internal.cmxs";
+ script = "${guard} exports other.cmxs";
  output = "exports.output";
  script;
  reference = "${test_source_directory}/link_guard_plugin.exports.reference";
@@ -75,12 +71,34 @@
  reference =
    "${test_source_directory}/link_guard_plugin.poll-exports.reference";
  check-program-output;
- output = "refusal.output";
  reference = "${undefined}";
- script = "${guard} refuse other-unit.${objext} ${program} \
-   other_internal.cmxs mixed.cmxs";
- script;
- check-program-output;
+ {
+   script = "${guard} refuse other-unit.${objext} ${program} \
+     other.cmxs mixed.cmxs";
+   output = "refusal.output";
+   script;
+   check-program-output;
+ }{
+   arch_amd64;
+   linux;
+   codegen_variant = "${other}";
+   flags = "-shared -internal-assembler";
+   libraries = "";
+   all_modules = "${unit}.ml";
+   program = "other_internal.cmxs";
+   ocamlopt.byte;
+   script = "${guard} refuse other-unit.${objext} \
+     ${test_build_directory}/host.exe other_internal.cmxs mixed.cmxs";
+   output = "internal-refusal.output";
+   script;
+   check-program-output;
+   script = "${guard} exports other_internal.cmxs";
+   output = "internal-exports.output";
+   script;
+   reference =
+     "${test_source_directory}/link_guard_plugin.internal-exports.reference";
+   check-program-output;
+ }
 *)
 
 (* The link-time guard of the codegen variant and plugins.
@@ -109,9 +127,10 @@
 
    A refused plugin stays in the program's address space. It must not
    export its guard, which would define it for the plugins opened later:
-   "mixed" is opened after "other_internal", which is "other" with its
-   object files written by the compiler itself (-internal-assembler)
-   instead of the assembler, and is still refused.
+   "mixed" is opened after "other" and is still refused. Where the compiler
+   can write object files itself instead of calling the assembler
+   (-internal-assembler: x86-64 Linux), the same holds of "other_internal",
+   which is "other" with its object files written that way.
 
    The program does not export the guard of its poll-insertion setting
    either: an object file in a plugin, or in another image of the process,
