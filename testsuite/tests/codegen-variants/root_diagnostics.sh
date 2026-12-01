@@ -3,9 +3,9 @@
 # usage: sh root_diagnostics.sh <library tree> <compiler> <argument>...
 #
 # <library tree> is the tree that serves the codegen variant that OCAMLPARAM
-# selects, and OCAMLLIB the library root of the installation. When the tree
-# is a variant's own (root/variants/<name>) and the runtime of the variant
-# is not that of base, tries two links that must fail
+# selects, and OCAMLLIB the library root of the installation. The tree must
+# be a variant's own (root/variants/<name>), and the runtime of the variant
+# must not be that of base. Tries two links that must fail
 # and writes what their errors say to the file diagnostics.output; see
 # root_diagnostics.ml.
 
@@ -13,7 +13,7 @@ tree=$1
 shift
 case $tree in
   */variants/*) ;;
-  *) exit 0 ;;
+  *) echo "$tree is not the tree of a variant" >&2; exit 2 ;;
 esac
 root=$OCAMLLIB
 
@@ -26,11 +26,9 @@ guard_of() {
 ( unset OCAMLPARAM; "$@" -c link_guard_unit.ml ) || exit 2
 "$@" -c -o selected_unit.cmx link_guard_unit.ml || exit 2
 if [ "$(guard_of link_guard_unit.o)" = "$(guard_of selected_unit.o)" ]; then
-  exit 0
+  echo "the variant of $tree has the runtime of base" >&2
+  exit 2
 fi
-
-# Both variants of the test can get here.
-rm -rf bare flavor
 
 describe() {
   text=$(tr '\n' ' ' < "$1" | sed -e 's/  */ /g')
