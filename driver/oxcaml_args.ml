@@ -300,7 +300,11 @@ let experimental_feature_options =
 
 let mk_experimental_universe f =
   ( "-experimental-universe",
-    Arg.Symbol (List.map fst experimental_universes, f),
+    Arg.Symbol
+      ( List.map fst experimental_universes,
+        (* [Arg.Symbol] only accepts the names of [experimental_universes]. *)
+        fun name -> Option.iter f (List.assoc_opt name experimental_universes)
+      ),
     " Select registered experimental features by minimum review level \
      (default: none)" )
 
@@ -1583,7 +1587,9 @@ module type Oxcaml_options = sig
   val experimental_feature :
     Experimental_feature_registry.t -> enabled:bool -> unit
 
-  val experimental_universe : string -> unit
+  val experimental_universe :
+    Experimental_feature_registry.review_level option -> unit
+
   val test_optimizations : unit -> unit
   val reorder_blocks_random : int -> unit
   val align_loops : unit -> unit
@@ -2593,19 +2599,7 @@ module Oxcaml_options_impl = struct
   let djsir () = Clflags.dump_jsir := true
   let x = Extra_options.parse_one_arg
   let experimental_feature = Oxcaml_flags.Experimental.set_enabled
-
-  let experimental_universe value =
-    match
-      List.find_opt
-        (fun (name, _) -> String.equal name value)
-        experimental_universes
-    with
-    | Some (_, level) -> Oxcaml_flags.Experimental.set_universe level
-    | None ->
-        Compenv.fatal
-          (Printf.sprintf
-             "Unknown experimental universe %S (expected one of: %s)" value
-             (String.concat ", " (List.map fst experimental_universes)))
+  let experimental_universe = Oxcaml_flags.Experimental.set_universe
 
   (* Testing preset: the legacy codegen bundle plus reviewed experiments. *)
   let test_optimizations () =
@@ -2737,6 +2731,14 @@ module Extra_params = struct
          (fun (parameter, _, _) -> String.equal parameter name)
          experimental_feature_options)
 
+  let read_experimental_universe ppf name value =
+    match List.assoc_opt value experimental_universes with
+    | Some level -> Oxcaml_flags.Experimental.set_universe level
+    | None ->
+        Printf.ksprintf (Compenv.print_error ppf)
+          "bad value %s for %s (expected one of: %s)" value name
+          (String.concat ", " (List.map fst experimental_universes))
+
   let read_param ppf position name v =
     let set option =
       let b = Compenv.check_bool ppf name v in
@@ -2838,7 +2840,7 @@ module Extra_params = struct
         set' Oxcaml_flags.cfg_value_propagation_flow
     | "cfg-copy-propagation" -> set' Oxcaml_flags.cfg_copy_propagation
     | "experimental-universe" ->
-        Oxcaml_options_impl.experimental_universe v;
+        read_experimental_universe ppf name v;
         true
     | "test-optimizations" ->
         if Compenv.check_bool ppf name v then
