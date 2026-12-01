@@ -98,9 +98,12 @@ class StepRelation (Step : Expr → Expr → Prop) where
     (step₁ : Step e e₁) {e₂}
     (step₂ : Step e e₂)
     : e₁ = e₂ ∨ ∃ e₃, Step e₁ e₃ ∧ Step e₂ e₃
+  /-
+  Another axiom, that values cannot step (in case `Step` defines extra rules):
+  -/
   valuesCan'tStep {v e} : ¬ Step (.val v) e
   /-
-  Then, each inference rule, phrased as an axiom about `Step`:
+  Then, each reduction rule, phrased as axioms about `Step`:
   -/
   applyArg {arg arg' : Expr}
     (step : Step arg arg') {func}
@@ -1000,14 +1003,9 @@ theorem Reduce.bindWithFuel {Step} [S : StepRelation Step] {e v}
   rw [S.deterministic reduction (Expr.reduceToValueWithFuel?.refinesReduction reduced)]
   exact result
 
-open Lean Meta Elab Tactic in
-elab "kernel_rfl" : tactic => liftMetaFinishingTactic fun goal => do
-  let goalType ← goal.getType
-  let target ← instantiateMVars goalType
-  let some (_, _, rhs) := target.eq? | throwError "kernel_rfl: expected an equality"
-  let eqRefl ← mkEqRefl rhs
-  let auxTheorem ← mkAuxTheorem target eqRefl
-  goal.assign auxTheorem
+open Lean Elab Tactic in
+macro "kernel_rfl" : tactic =>
+  `(tactic| as_aux_lemma => run_tac liftMetaFinishingTactic (·.refl (check := false)))
 
 theorem Reduce.toSteps {Step e v} (reduction : Reduce Step e v)
     : Steps Step e (.val v) := by
