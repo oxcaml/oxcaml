@@ -358,6 +358,35 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
           (List.map (fun f -> f.Linkenv.path) ml_objfiles)
           output_name ~ppf_dump ~genfns ~units_tolink)
 
+  (* Whether two paths of files resolved by [Load_path] name the same file, as
+     far as their spelling tells: a relative path is taken from the current
+     directory, and repeated separators and "." components do not count.
+     Symbolic links are not resolved, and ".." is not followed, since the
+     directory before it can be a symbolic link; a hard link or a copy is
+     another file. A relative path is the same as no other path when the current
+     directory cannot be read. *)
+  let same_path path1 path2 =
+    let components path =
+      let path =
+        if Filename.is_relative path
+        then Filename.concat (Sys.getcwd ()) path
+        else path
+      in
+      List.filter
+        (fun component ->
+          not
+            (String.equal component ""
+            || String.equal component Filename.current_dir_name))
+        (String.split_on_char '/' path)
+    in
+    String.equal path1 path2
+    || String.equal (Filename.basename path1) (Filename.basename path2)
+       &&
+       match components path1, components path2 with
+       | components1, components2 ->
+         List.equal String.equal components1 components2
+       | exception Sys_error _ -> false
+
   (* Main entry point *)
 
   let link ~ppf_dump objfiles output_name =
@@ -400,8 +429,8 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
           else
             (* Avoid double linking errors in the case where the user has
                already passed one of the support files on the command line. The
-               equality used here is the full path as resolved by [Load_path]
-               (see also [scan_file], above). *)
+               equality used here is [same_path] on the full paths as resolved
+               by [Load_path] (see also [scan_file], above). *)
             List.filter_map
               (fun support_file ->
                 (* CR mshinwell: it's unclear that [Load_path] does anything
@@ -409,7 +438,9 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
                    as good as we would like *)
                 match Load_path.find support_file with
                 | full_path ->
-                  if List.mem full_path full_paths then Some full_path else None
+                  if List.exists (same_path full_path) full_paths
+                  then Some full_path
+                  else None
                 | exception Not_found ->
                   (* An error will be reported by [scan_file], called below, in
                      this case. (This is likely to be a compiler bug or a
@@ -459,7 +490,7 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
                   match Load_path.find file with
                   | full_path ->
                     not
-                      (List.mem full_path
+                      (List.exists (same_path full_path)
                          full_paths_of_eval_support_files_already_provided_by_user)
                   | exception Not_found ->
                     (* Some kind of race has occurred, just ignore it. *)
