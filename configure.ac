@@ -3216,14 +3216,33 @@ dnl   the variant with exactly the enabled axes has to be built:
 dnl   codegen_required_variant, whose tokens are collected in canonical
 dnl   (sorted-name) order.  Address Sanitizer brings frame pointers with
 dnl   it, and is rejected together with stack checks.
-dnl - No variant with a disabled axis is built: codegen_disabled_tokens.
+dnl - No variant with a disabled axis is built.
 dnl codegen_enable_options and codegen_axis_options are the options given,
 dnl for the messages (see also the end of this file).
+dnl
+dnl codegen_no_<token> is why no variant with that token can be built, in
+dnl the words that follow the name of such a variant in an error, or empty
+dnl where one can: what is unsupported here first, then what an option
+dnl disables.  ASan cannot be combined with TSan in one process (the
+dnl compiler rejects -fsanitize=address together with the configured
+dnl -fsanitize=thread), so a TSan runtime build gets no asan variants.
 
 codegen_enable_options=''
 codegen_axis_options=''
 codegen_required_tokens=''
-codegen_disabled_tokens=''
+codegen_no_asan=''
+codegen_no_fp=''
+codegen_no_poll=''
+codegen_no_sc=''
+AS_IF([$tsan],
+  [codegen_no_asan="m4_normalize([cannot be combined with --enable-tsan (the
+     compiler rejects -fsanitize=address together with
+     -fsanitize=thread)])"],
+  [$asan_supported], [],
+  [codegen_no_asan="cannot be built: $asan_unsupported_reason"])
+AS_IF([$fp_variant_supported], [],
+  [codegen_no_fp="m4_normalize([cannot be built: frame pointers not supported
+     on this platform])"])
 
 AS_CASE([$enable_address_sanitizer],
   [yes],
@@ -3250,7 +3269,7 @@ AS_CASE([$enable_address_sanitizer],
      codegen_required_tokens="asan fp"],
   [no],
     [codegen_axis_options="$codegen_axis_options --disable-address-sanitizer"
-     codegen_disabled_tokens="$codegen_disabled_tokens asan"])
+     : "${codegen_no_asan:=conflicts with --disable-address-sanitizer}"])
 
 AS_CASE([$enable_frame_pointers],
   [yes],
@@ -3261,7 +3280,7 @@ AS_CASE([$enable_frame_pointers],
        [codegen_required_tokens="fp"])],
   [no],
     [codegen_axis_options="$codegen_axis_options --disable-frame-pointers"
-     codegen_disabled_tokens="$codegen_disabled_tokens fp"])
+     : "${codegen_no_fp:=conflicts with --disable-frame-pointers}"])
 
 AS_CASE([$enable_poll_insertion],
   [yes],
@@ -3273,7 +3292,7 @@ AS_CASE([$enable_poll_insertion],
      codegen_required_tokens="$codegen_required_tokens poll"],
   [no],
     [codegen_axis_options="$codegen_axis_options --disable-poll-insertion"
-     codegen_disabled_tokens="$codegen_disabled_tokens poll"])
+     codegen_no_poll='conflicts with --disable-poll-insertion'])
 
 dnl Where stack checks are mandatory, the options about them change
 dnl nothing, as before.
@@ -3288,7 +3307,7 @@ AS_IF([$stack_checks_mandatory], [],
         codegen_required_tokens="$codegen_required_tokens sc"],
      [no],
        [codegen_axis_options="$codegen_axis_options --disable-stack-checks"
-        codegen_disabled_tokens="$codegen_disabled_tokens sc"])])
+        codegen_no_sc='conflicts with --disable-stack-checks'])])
 
 codegen_enable_options=`echo $codegen_enable_options`
 codegen_axis_options=`echo $codegen_enable_options $codegen_axis_options`
@@ -3301,33 +3320,27 @@ dnl whether the list is the automatic one or comes from
 dnl --with-codegen-variants=NAME,NAME:
 dnl - the variant that the --enable-<axis> options require is built: it is
 dnl   added to the automatic list, and has to be in an explicit one;
-dnl - no variant with an axis that a --disable-<axis> option names is
-dnl   built: the automatic list leaves them out, and naming one in an
-dnl   explicit list is an error.
-dnl The automatic list is fp, sc, poll and fp-sc with the amd64 backend,
-dnl and poll and sc with the arm64 one, which has neither frame pointers
-dnl nor Address Sanitizer.  fp-sc is there because it is the one
+dnl - no variant with an axis that cannot be built here, or that a
+dnl   --disable-<axis> option names, is built (codegen_no_<token> above):
+dnl   the automatic list leaves them out, and naming one in an explicit
+dnl   list is an error.
+dnl The automatic list is asan-fp, fp, fp-sc, poll and sc, which leaves
+dnl poll and sc with the arm64 backend: it has neither frame pointers nor
+dnl Address Sanitizer.  fp-sc is there because it is the one
 dnl configuration that executes the frame-pointer stack-reallocation walk
 dnl in runtime/fiber.c (live only with frame pointers AND stack checks).
-dnl With the amd64 backend it also has asan-fp where a variant with Address
-dnl Sanitizer can be built: with a Clang on Linux that can link Address
-dnl Sanitizer executables (asan_supported, from the "## Address Sanitizer"
-dnl section above) and a runtime built without ThreadSanitizer (the
-dnl compiler rejects -fsanitize=address together with -fsanitize=thread).
-dnl Elsewhere the automatic list leaves it out, silently unless the link
-dnl is all that is missing, and naming such a variant in
-dnl --with-codegen-variants is an error.
+dnl asan-fp is there where a variant with Address Sanitizer can be built:
+dnl with a Clang on Linux that can link Address Sanitizer executables
+dnl (asan_supported, from the "## Address Sanitizer" section above) and a
+dnl runtime built without ThreadSanitizer.  Elsewhere the automatic list
+dnl leaves it out, silently unless the link is all that is missing.
 dnl The list is emptied by --disable-codegen-variants, which therefore
 dnl conflicts with every --enable-<axis> option, and is silently empty
 dnl where codegen variants cannot be built.
 
-asan_variant_supported=$asan_supported
-dnl ASan cannot be combined with TSan in one process (the compiler rejects
-dnl -fsanitize=address together with the configured -fsanitize=thread), so
-dnl a TSan runtime build gets no asan variants.
-AS_IF([$tsan], [asan_variant_supported=false])
-
 codegen_variants=''
+codegen_variants_listed=false
+codegen_variant_candidates=''
 AS_IF([test x"$enable_codegen_variants" = "xno"],
   [AS_IF([test -n "$with_codegen_variants" \
             -a x"$with_codegen_variants" != "xno"],
@@ -3348,81 +3361,44 @@ AS_IF([test x"$enable_codegen_variants" = "xno"],
      [AC_MSG_ERROR(m4_normalize([--with-codegen-variants: codegen variants
        are not supported on this platform/configuration]))])],
   [test -n "$with_codegen_variants" -a x"$with_codegen_variants" != "xyes"],
-  [dnl Explicit list: validate each name against the supported token
-   dnl subsets and the disabled axes, and drop base (always built, in the
-   dnl library root).
-   save_IFS=$IFS
-   IFS=' ,'
-   dnl The list is split into names, which must not be expanded as file
-   dnl name patterns as well.
-   set -f
-   for name in $with_codegen_variants; do
-     IFS=$save_IFS
-     AS_CASE([$name],
-       [asan-fp|asan-fp-poll|base|fp|fp-poll|fp-poll-sc|fp-sc|poll|poll-sc|sc],
-         [:],
-       [AC_MSG_ERROR(m4_normalize([unknown codegen variant name
-         '$name' in --with-codegen-variants]))])
-     AS_CASE([$name],
-       [asan-*],
-         [AS_IF([$tsan],
-            [AC_MSG_ERROR(m4_normalize([--with-codegen-variants: '$name'
-              cannot be combined with --enable-tsan (the compiler rejects
-              -fsanitize=address together with -fsanitize=thread)]))],
-            [test x"$asan_variant_supported" != "xtrue"],
-            [AC_MSG_ERROR(m4_normalize([--with-codegen-variants: '$name'
-              cannot be built: $asan_unsupported_reason]))])])
-     AS_CASE(["-$name-"],
-       [*-fp-*],
-         [AS_IF([$fp_variant_supported], [],
-            [AC_MSG_ERROR(m4_normalize([--with-codegen-variants: '$name'
-              cannot be built: frame pointers not supported on this
-              platform]))])])
-     for token in $codegen_disabled_tokens; do
-       AS_CASE(["-$name-"],
-         [*"-$token-"*],
-           [AS_CASE([$token],
-              [asan], [disable_option=--disable-address-sanitizer],
-              [fp], [disable_option=--disable-frame-pointers],
-              [poll], [disable_option=--disable-poll-insertion],
-              [disable_option=--disable-stack-checks])
-            AC_MSG_ERROR(m4_normalize([--with-codegen-variants: '$name'
-              conflicts with $disable_option]))])
-     done
-     AS_IF([test x"$name" = "xbase"],
-       [AC_MSG_NOTICE(m4_normalize([--with-codegen-variants: 'base' is
-         always built, in the library root; skipping]))],
-       [AS_CASE([" $codegen_variants "],
-          [*" $name "*], [:],
-          [codegen_variants="$codegen_variants $name"])])
-   done
-   set +f
-   IFS=$save_IFS
-   codegen_variants=`echo $codegen_variants`],
-  [dnl Automatic list.
-   AS_CASE([$arch],
-     [amd64],
-       [codegen_variant_candidates='fp sc poll fp-sc'
-        AS_CASE([" $codegen_disabled_tokens "],
-          [*" asan "*], [:],
-          [AS_IF([test x"$asan_variant_supported" = "xtrue"],
-             [codegen_variant_candidates="$codegen_variant_candidates asan-fp"],
-             [$tsan], [:],
-             [$asan_link_failed],
-             [AC_MSG_NOTICE(m4_normalize([not building an Address Sanitizer
-                codegen variant: $asan_unsupported_reason]))])])],
-     [codegen_variant_candidates='poll sc'])
-   for name in $codegen_variant_candidates; do
-     keep=true
-     for token in $codegen_disabled_tokens; do
-       AS_CASE(["-$name-"], [*"-$token-"*], [keep=false])
-     done
-     AS_IF([$keep], [codegen_variants="$codegen_variants $name"])
-   done
-   codegen_variants="$codegen_variants $codegen_required_variant"
-   codegen_variants=`for name in $codegen_variants; do echo $name; done \
-     | LC_ALL=C sort -u`
-   codegen_variants=`echo $codegen_variants`])
+  [codegen_variants_listed=true
+   codegen_variant_candidates=$with_codegen_variants],
+  [codegen_variant_candidates=`for name in asan-fp fp fp-sc poll sc \
+       $codegen_required_variant; do echo $name; done \
+     | LC_ALL=C sort -u | tr '\n' ' '`
+   AS_IF([$asan_link_failed && ! $tsan \
+            && test x"$enable_address_sanitizer" != "xno"],
+     [AC_MSG_NOTICE(m4_normalize([not building an Address Sanitizer
+        codegen variant: $asan_unsupported_reason]))])])
+dnl Every candidate that can be built, once.  A listed one has to be the
+dnl name of a variant that can be; base is always built, in the library
+dnl root.  The list is split into names, which must not be expanded as
+dnl file name patterns as well.
+save_IFS=$IFS
+IFS=' ,'
+set -f
+for name in $codegen_variant_candidates; do
+  IFS=$save_IFS
+  AS_CASE([$name],
+    [base],
+      [AC_MSG_NOTICE(m4_normalize([--with-codegen-variants: 'base' is
+        always built, in the library root; skipping]))],
+    [asan-fp|asan-fp-poll|fp|fp-poll|fp-poll-sc|fp-sc|poll|poll-sc|sc],
+      [problem=''
+       for token in `echo $name | tr '-' ' '`; do
+         AS_IF([test -z "$problem"], [eval problem=\$codegen_no_$token])
+       done
+       AS_CASE([$problem," $codegen_variants "],
+         [,*" $name "*], [:],
+         [,*], [codegen_variants="$codegen_variants $name"],
+         [AS_IF([$codegen_variants_listed],
+            [AC_MSG_ERROR([--with-codegen-variants: '$name' $problem])])])],
+    [AC_MSG_ERROR(m4_normalize([unknown codegen variant name
+      '$name' in --with-codegen-variants]))])
+done
+set +f
+IFS=$save_IFS
+codegen_variants=`echo $codegen_variants`
 AS_IF([test -n "$codegen_required_variant"],
   [AS_CASE([" $codegen_variants "],
      [*" $codegen_required_variant "*], [],
