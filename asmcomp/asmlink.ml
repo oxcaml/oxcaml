@@ -152,6 +152,7 @@ let make_startup_file linkenv unix ~ppf_dump ~sourcefile_for_dwarf genfns units
      lookup of [caml_send*] on a cache miss, is a binary search of the method
      table. A function added to [Generic_fns] must keep that property. *)
   Asmgen.emit_poll_insertion_of_startup ();
+  Asmgen.emit_codegen_variant_guard_name_of_startup ();
   List.iter compile_phrase (Cmm_helpers.entry_point init_name_list);
   List.iter compile_phrase
     (* Emit the GC roots table, for dynlink. *)
@@ -236,7 +237,12 @@ let make_shared_startup_file unix ~ppf_dump ~sourcefile_for_dwarf genfns units =
   if !Clflags.llvm_backend
   then Llvmize.begin_assembly ~is_startup:true ~sourcefile:sourcefile_for_dwarf
   else Emit.begin_assembly unix;
-  Asmgen.emit_codegen_variant_guard_definition ();
+  (* A plugin vouches for its units, whose headers tell the loader what they
+     were compiled for. A plugin without units has nothing to vouch with: the
+     object files in it are left to need the guard of the program's runtime. *)
+  (match units with
+  | [] -> Asmgen.emit_poll_insertion_guard_definition ()
+  | _ :: _ -> Asmgen.emit_codegen_variant_guard_definition ());
   emit_ocamlrunparam ~ppf_dump;
   List.iter compile_phrase
     (Cmm_helpers.emit_gc_roots_table ~symbols:[]

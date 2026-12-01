@@ -44,6 +44,36 @@ extern char caml_system__code_begin, caml_system__code_end;
 
 extern uintnat caml_prelinking_in_use;
 
+/* The codegen variant of the program.
+
+   The linker refuses code compiled for other frame-pointer, stack-check
+   or AddressSanitizer settings than this runtime's, through the
+   link-time guard (codegen_variant_guard.c).  It cannot refuse a
+   program that is linked with the runtimes of two variants, of which
+   at least one is a shared library: one defines the guard that the code
+   refers to, and the other may be the one that starts the program.  So
+   the startup object that ocamlopt generates names the guard of the
+   runtime that the program was linked for
+   (emit_codegen_variant_guard_name_of_startup in asmcomp/asmgen.ml),
+   and the runtime that starts the program checks that this is its own.
+
+   Poll insertion is not part of this: one runtime serves both settings,
+   and the startup object tells it which one the program has
+   (caml_startup_poll_insertion, startup_aux.c). */
+
+extern const char caml_startup_codegen_variant_guard[];
+
+static void check_codegen_variant(void)
+{
+  static const char own[] = CAML_EXPAND_STRINGIFY(CAML_CODEGEN_VARIANT_GUARD);
+  if (strcmp(caml_startup_codegen_variant_guard, own) != 0)
+    caml_fatal_error(
+      "this program was linked for the runtime of another codegen variant "
+      "than the one that started it (its code needs %s, and the runtime "
+      "that started it defines %s)",
+      caml_startup_codegen_variant_guard, own);
+}
+
 /* Initialize the static data and code area limits. */
 
 struct segment { char * begin; char * end; };
@@ -115,6 +145,8 @@ value caml_startup_common(char_os const * const * argv, int pooling)
     pooling = 1;
   if (!caml_startup_aux(pooling))
     return Val_unit;
+
+  check_codegen_variant();
 
   caml_init_codefrag();
   caml_init_locale();

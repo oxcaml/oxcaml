@@ -246,8 +246,10 @@ that catches the error and goes on loading plugins can run its code.
 \item The system linker refuses an object file or a runtime library of
 another variant: it reports a symbol whose name starts with
 "caml_runtime_codegen_variant_" or "caml_poll_insertion_is_" as undefined
-or as defined twice. See section~\ref{ss:c-embedded-code}, which also says
-what is not detected.
+or as defined twice. Where two runtime libraries link together, the runtime
+system that starts a program stops it if the program was linked for the
+other one. See section~\ref{ss:c-embedded-code}, which also says what is
+not detected.
 \item A setting that the target does not support is refused. The LLVM
 backend ("-llvm-backend") requires frame pointers and supports neither
 stack checks, nor poll insertion, nor the instrumentation of "-asan".

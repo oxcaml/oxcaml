@@ -255,6 +255,20 @@ let emit_codegen_variant_guard_definition () =
   emit_link_time_definition (codegen_variant_guard ());
   emit_link_time_definition (poll_insertion_guard ())
 
+let emit_poll_insertion_guard_definition () =
+  emit_link_time_definition (poll_insertion_guard ())
+
+(* For both backends: the runtime that starts the program compares this name
+   with that of its own guard (runtime/startup_nat.c). *)
+let emit_codegen_variant_guard_name_of_startup () =
+  let name =
+    Cmm.global_symbol ~ty:Cmm.typ_out_of_heap_data_pointer
+      "caml_startup_codegen_variant_guard"
+  in
+  emit_data
+    [ Cmm.Cdefine_symbol name;
+      Cmm.Cstring ((codegen_variant_guard ()).sym_name ^ "\000") ]
+
 (* For both backends: the runtime reads this word when it sets its parameters
    (runtime/startup_aux.c). *)
 let emit_poll_insertion_of_startup () =

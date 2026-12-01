@@ -1915,16 +1915,27 @@ These symbols are resolved when an executable is linked or a shared object
 is loaded: a link with "-shared", "-output-obj" or "-output-complete-obj"
 that mixes variants can succeed, and what it makes is refused then.
 
+The runtime libraries of two variants can be linked into one program when
+one of them is a shared library, which may define what another library
+defines. So the startup code of a program names the symbol of the runtime
+library that the program was linked for, and the runtime system that starts
+the program stops it with a fatal error unless that symbol is its own.
+
 Not everything is detected. C code has no such symbols
 (section~\ref{ss:c-prim-impl}). Of OCaml code, three mixtures are not
-detected: two shared runtime libraries of
-different variants in one process, since nothing is checked when a program
-starts; a plugin that is made of object files alone, which has no unit for
-"Dynlink" to compare with the program; and an object file that is given to
-the linker without its ".cmx" file, when the linker discards unreferenced
-sections ("--gc-sections") and the link does not export every symbol
-("--no-export-dynamic"): its references to the symbols go, even where its
-code stays.
+detected: in a process that holds the runtime libraries of two variants
+(both linked into the program, or one in a shared library that is loaded
+with its symbols visible), what the program or its plugins take from the
+wrong one, when the runtime system that starts the program is the one that
+it was linked for: an object file of the other variant is accepted, and
+parts of the runtime system can come from the other library; in a plugin
+that is made of object files alone, which has no unit for "Dynlink" to
+compare with the program, the poll-insertion setting, and every setting of
+an object file that the LLVM backend compiled; and an object file that is
+given to the linker without its ".cmx" file, when the linker discards
+unreferenced sections ("--gc-sections") and the link does not export every
+symbol ("--no-export-dynamic"): its references to the symbols go, even
+where its code stays.
 
 % -- This seems completely wrong -- Damien
 % The shared libraries produced by "ocamlc -output-obj" or by "ocamlopt
