@@ -31,6 +31,12 @@
  program = "pack.cmx";
  ocamlopt_byte_exit_status = "2";
  ocamlopt.byte;
+ flags = "-a";
+ program = "archive.cmxa";
+ ocamlopt.byte;
+ flags = "-shared";
+ program = "plugin.cmxs";
+ ocamlopt.byte;
  check-ocamlopt.byte-output;
 *)
 
@@ -38,6 +44,7 @@
    with a clear codegen-configuration error: each alternative compiles the
    unit for a variant that differs from base by one axis (frame pointers,
    stack checks, poll insertion) and links it for base.  Packing it for
-   base (-pack) is rejected in the same way. *)
+   base (-pack), putting it in an archive (-a) and making a plugin of it
+   (-shared) are rejected in the same way. *)
 
 let () = print_endline "should not link"
