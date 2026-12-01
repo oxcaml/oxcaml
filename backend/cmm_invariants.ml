@@ -377,11 +377,16 @@ let check_machtype ~dbg ~(what : unit -> string) ~(expected : Cmm.machtype)
       Array.length expected = Array.length actual
       && Array.for_all2
            (fun expected_comp actual_comp ->
-              (* [Int] and [Val] are treated as compatible. See the doc comment
-                 for [check_machtypes]. *)
-              (Cmm.equal_machtype_component expected_comp Int
-               && Cmm.equal_machtype_component actual_comp Val)
-              || Cmm.ge_component_bool expected_comp actual_comp)
+              Cmm.ge_component_bool expected_comp actual_comp
+              ||
+              (* [Int], [Val], and [Static_block] are treated as compatible. See
+                 the doc comment for [check_machtypes]. *)
+              ( ( Cmm.equal_machtype_component expected_comp Int
+                  || Cmm.equal_machtype_component expected_comp Static_block )
+                &&
+                ( Cmm.equal_machtype_component actual_comp Int
+                  || Cmm.equal_machtype_component actual_comp Val
+                  || Cmm.equal_machtype_component actual_comp Static_block ) ))
            expected actual
     in
     if not compatible
