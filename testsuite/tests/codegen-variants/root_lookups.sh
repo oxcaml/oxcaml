@@ -20,18 +20,12 @@ log=$here/compilers.log
 failed=false
 trap '$failed && cat "$log" >&2' EXIT
 
-# Every axis is stated, so that nothing depends on the base variant or
-# on the one that the testsuite runs under.
-axis () { # <token> <flag when on> <flag when off>
-  case -$variant- in *-$1-*) echo "$2";; *) echo "$3";; esac
-}
-variant=$2
-flags="$(axis fp -frame-pointers -no-frame-pointers) \
-  $(axis sc -stack-checks -no-stack-checks) $(axis asan -asan -no-asan) \
-  $(axis poll -enable-poll-insertion -disable-poll-insertion)"
+# The compiler compiles for <variant> without being told: ocamltest runs
+# this script with the variant of the block as the default of the compilers
+# that it starts.
 ocamlopt () {
   echo "+ ocamlopt $*" >> "$log"
-  "$ocamlsrcdir/ocamlopt.opt" $flags "$@" >> "$log" 2>&1
+  "$ocamlsrcdir/ocamlopt.opt" "$@" >> "$log" 2>&1
 }
 
 # trees <command> <argument>...: runs the command for the root and
