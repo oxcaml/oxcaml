@@ -169,6 +169,21 @@ Error: The type variable "'a" of the law parameters has the kind
        "immutable_data". Write that kind in the annotation instead.
 |}]
 
+(* Any type variable can be kind annotated. All annotated type variables must
+   agree on the kind. *)
+
+law_? kinded_later (x : 'a) (y : ('a : immutable_data)) : immutable y
+[%%expect {|
+law_? kinded_later (x : ('a : immutable_data)) (y : 'a) : immutable y
+|}]
+
+(* CR sspies: This is a bug. We should not allow a conflict here. *)
+
+law_? kinded_conflict (x : ('a : value)) (y : ('a : immutable_data)) : 1 = 1
+[%%expect {|
+law_? kinded_conflict (x : ('a : immutable_data)) (y : 'a) : (1) = (1)
+|}]
+
 (* Two parameters of a law cannot have the same name (because we generate record
    fields from them). *)
 

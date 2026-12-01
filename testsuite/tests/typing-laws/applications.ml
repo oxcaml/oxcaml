@@ -179,3 +179,85 @@ Error: Signature mismatch:
        The clauses of the two laws differ: "F(A).x = F(A).x" is not the same as
        "M.x = M.x".
 |}]
+
+(* CR sspies: The test below illustrates a limitation of the current
+   implementation, not the eventually intended behavior. *)
+(* For a functor without a signature, a law in a submodule is accepted. But then
+   type checking fails upon instantiating the functor. *)
+
+module G (X : sig val r : int ref end) = struct
+  let x = incr X.r; !X.r
+  module Sub = struct law_? p : x = x end
+end
+module GM = G (A)
+[%%expect {|
+module G :
+  functor (X : sig val r : int ref end) ->
+    sig val x : int module Sub : sig law_? p : x = x end end
+Line 1:
+Error: In module "GM":
+       Modules do not match:
+         sig val x : int module Sub = GM.Sub end
+       is not included in
+         sig val x : int module Sub : sig law_? p : x = x end end
+       In module "GM.Sub":
+       Modules do not match:
+         sig law_? p : GM.x = GM.x end
+       is not included in
+         sig law_? p : x = x end
+       In module "GM.Sub":
+       Laws do not match:
+         law_? p : GM.x = GM.x
+       is not included in
+         law_? p : x = x
+       The first law refers to "GM.x", but the second law refers to "x". The two
+       are not known to be the same value.
+       Hint: consider referring to "GM.x" in the second one.
+|}]
+
+(* With a signature for the result of the functor, the application
+   succeeds. *)
+
+module type S = sig
+  val x : int
+  module Sub : sig law_? p : x = x end
+end
+module G (X : sig val r : int ref end) : S = struct
+  let x = incr X.r; !X.r
+  module Sub = struct law_? p : x = x end
+end
+module GM = G (A)
+module GN = G (A)
+[%%expect {|
+module type S = sig val x : int module Sub : sig law_? p : x = x end end
+module G : functor (X : sig val r : int ref end) -> S
+module GM : sig val x : int module Sub : sig law_? p : x = x end end
+module GN : sig val x : int module Sub : sig law_? p : x = x end end
+|}]
+
+(* As for [Different_applications], the laws of the submodules of two
+   applications are about different values. *)
+
+module Cross : sig module Sub : sig law_? p : GM.x = GM.x end end = GN
+[%%expect {|
+Line 1, characters 68-70:
+1 | module Cross : sig module Sub : sig law_? p : GM.x = GM.x end end = GN
+                                                                        ^^
+Error: Signature mismatch:
+       Modules do not match:
+         sig val x : int module Sub = GN.Sub end
+       is not included in
+         sig module Sub : sig law_? p : GM.x = GM.x end end
+       In module "Sub":
+       Modules do not match:
+         sig law_? p : GN.x = GN.x end
+       is not included in
+         sig law_? p : GM.x = GM.x end
+       In module "Sub":
+       Laws do not match:
+         law_? p : GN.x = GN.x
+       is not included in
+         law_? p : GM.x = GM.x
+       The clauses of the two laws differ: "GN.x = GN.x" is not the same as
+       "GM.x = GM.x".
+|}]

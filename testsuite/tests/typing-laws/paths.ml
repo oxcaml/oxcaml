@@ -188,3 +188,63 @@ Error: Signature mismatch:
        two are not known to be the same value.
        Hint: consider referring to "Other.f" in the second one.
 |}]
+
+(* CR sspies: The test below illustrates a limitation of the current
+   implementation, not the eventually intended behavior. *)
+(* A functor parameter is not aliasable, so [module Alias = X] does not make
+   [Alias] an alias of [X], and [Alias.f] is not known to be [X.f]. *)
+
+module Through_parameter_alias (X : sig val f : int -> int end) : sig
+  law_? l (x : int) : X.f x = x
+end = struct
+  module Alias = X
+  law_? l (x : int) : Alias.f x = x
+end
+[%%expect {|
+Lines 3-6, characters 6-3:
+3 | ......struct
+4 |   module Alias = X
+5 |   law_? l (x : int) : Alias.f x = x
+6 | end
+Error: Signature mismatch:
+       Modules do not match:
+         sig
+           module Alias : sig val f : int -> int end
+           law_? l (x : int) : (Alias.f x) = x
+         end
+       is not included in
+         sig law_? l (x : int) : (X.f x) = x end
+       Laws do not match:
+         law_? l (x : int) : (Alias.f x) = x
+       is not included in
+         law_? l (x : int) : (X.f x) = x
+       The clauses of the two laws differ: "(Alias.f x) = x" is not the same as
+       "(X.f x) = x".
+|}]
+
+(* Aliasing information is not preserved across let bindings. *)
+
+let g = Outer.f
+module Through_value : sig
+  law_? l (x : int) : Outer.f x = x
+end = struct
+  law_? l (x : int) : g x = x
+end
+[%%expect {|
+val g : 'a -> 'a = <fun>
+Lines 4-6, characters 6-3:
+4 | ......struct
+5 |   law_? l (x : int) : g x = x
+6 | end
+Error: Signature mismatch:
+       Modules do not match:
+         sig law_? l (x : int) : (g x) = x end
+       is not included in
+         sig law_? l (x : int) : (Outer.f x) = x end
+       Laws do not match:
+         law_? l (x : int) : (g x) = x
+       is not included in
+         law_? l (x : int) : (Outer.f x) = x
+       The clauses of the two laws differ: "(g x) = x" is not the same as
+       "(Outer.f x) = x".
+|}]

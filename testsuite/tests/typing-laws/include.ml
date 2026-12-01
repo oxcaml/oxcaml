@@ -70,6 +70,21 @@ Line 3, characters 2-30:
   outside of this module.
 |}]
 
+(* However, if a subsequent include shadows the law as well, shadowing the value
+   is fine, since the law no longer refers to the value. *)
+
+module Trivial_id = struct law_? id : 1 = 1 end
+module Included_shadowed_law = struct
+  include I
+  let f x = x + 1
+  include Trivial_id
+end
+[%%expect {|
+module Trivial_id : sig law_? id : (1) = (1) end
+module Included_shadowed_law :
+  sig val f : int -> int law_? id : (1) = (1) end
+|}]
+
 (* Including a functor application or a functor parameter works. *)
 
 module F (X : sig end) : Id = struct
