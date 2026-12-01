@@ -105,8 +105,9 @@ Values before _ precede the arguments; values after _ override them.
   >   ./selection_driver.exe
   sample-ai=true sample-human=false cfg-merge-blocks=false
 
-Invalid boolean values warn without changing the selection. Unknown parameter
-names use the compiler's existing discarded-parameter diagnostic.
+Invalid boolean and universe values warn without changing the selection.
+Unknown parameter names use the compiler's existing discarded-parameter
+diagnostic.
 
   $ OCAMLPARAM='_,experimental-sample-ai=invalid' \
   >   ./selection_driver.exe -experimental-sample-ai
@@ -118,21 +119,23 @@ names use the compiler's existing discarded-parameter diagnostic.
   File "_none_", line 1:
   Warning 46 [bad-env-variable]: illegal environment variable OCAMLPARAM : bad value invalid for no-experimental-sample-ai
   sample-ai=true sample-human=false cfg-merge-blocks=false
+  $ OCAMLPARAM='_,experimental-universe=invalid' \
+  >   ./selection_driver.exe -experimental-sample-ai
+  File "_none_", line 1:
+  Warning 46 [bad-env-variable]: illegal environment variable OCAMLPARAM : bad value invalid for experimental-universe (expected one of: none, ai-reviewed, human-reviewed)
+  sample-ai=true sample-human=false cfg-merge-blocks=false
   $ OCAMLPARAM='_,experimental-missing=1' ./selection_driver.exe 2> warning
   sample-ai=false sample-human=false cfg-merge-blocks=false
   $ sed '/^$/d' warning
   File "_none_", line 1:
   Warning 46 [bad-env-variable]: illegal environment variable OCAMLPARAM : Warning: discarding value of variable "experimental-missing" in OCAMLPARAM
 
-Invalid universe values and unknown command-line features are rejected.
+On the command line, invalid universe values and unknown features are rejected.
 
   $ ./selection_driver.exe -experimental-universe=invalid 2> error
   [2]
   $ head -1 error
   ./selection_driver.exe: wrong argument 'invalid'; option '-experimental-universe=invalid' expects one of: none ai-reviewed human-reviewed.
-  $ OCAMLPARAM='experimental-universe=invalid,_' ./selection_driver.exe
-  Unknown experimental universe "invalid" (expected one of: none, ai-reviewed, human-reviewed)
-  [2]
   $ ./selection_driver.exe -experimental-missing 2> error
   [2]
   $ head -1 error
