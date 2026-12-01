@@ -679,10 +679,11 @@ let is_basename fn = Filename.basename fn = fn
 
 (* let auto_include_otherlibs =
   (* The standard-library root cannot be captured at module initialization:
-     it depends on the selected codegen variant, which can change between
-     files via OCAMLPARAM.  This callback fires on every failed load-path
-     lookup, so the directories are memoized keyed by the effective root and
-     rebuilt only when it changes. *)
+     it depends on the selected codegen variant, which the command line and
+     OCAMLPARAM select, and which a line of ocaml_compiler_internal_params
+     that names a source file changes from that file on.  This callback
+     fires on every failed load-path lookup, so the directories are memoized
+     keyed by the effective root and rebuilt only when it changes. *)
   let cache = ref None in
   let otherlibs () =
     let root = Codegen_variant.effective_standard_library () in
