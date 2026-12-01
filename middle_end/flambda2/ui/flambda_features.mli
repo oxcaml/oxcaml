@@ -111,6 +111,13 @@ val fexpr_print_branch_annotations : unit -> bool
 
 val fexpr_print_fdo_counters : unit -> bool
 
+(** Which model is used to estimate the code size of Flambda terms. *)
+type code_size_model = Oxcaml_flags.Flambda2.code_size_model =
+  | V1
+  | V2
+
+val code_size_model : unit -> code_size_model
+
 (** Whether to write a CSV file of the code size estimates of the functions of
     each compilation unit (see [Code_size_report]). *)
 val dump_code_sizes : unit -> bool

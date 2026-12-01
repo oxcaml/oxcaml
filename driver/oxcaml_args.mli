@@ -219,6 +219,7 @@ module type Oxcaml_options = sig
   val dfexpr_annot_after : string -> unit
   val fexpr_print_branch_annotations : unit -> unit
   val fexpr_print_fdo_counters : unit -> unit
+  val flambda2_code_size_model : string -> unit
   val dslot_offsets : unit -> unit
   val dfreshen : unit -> unit
   val dflow : unit -> unit

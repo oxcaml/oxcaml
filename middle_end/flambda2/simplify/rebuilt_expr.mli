@@ -59,7 +59,9 @@ val create_let :
   cost_metrics_of_defining_expr:Cost_metrics.t ->
   t
 
-val create_apply : Are_rebuilding_terms.t -> is_cold:bool -> Apply.t -> t
+(** [is_tail] is as for [Code_size.apply]. *)
+val create_apply :
+  Are_rebuilding_terms.t -> is_cold:bool -> is_tail:bool -> Apply.t -> t
 
 (** [Apply_cont] expressions are always rebuilt to allow optimisations in
     [Simplify_switch_expr] and [Simplify_let_cont_expr]. *)

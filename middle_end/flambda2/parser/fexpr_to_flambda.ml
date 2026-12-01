@@ -845,8 +845,11 @@ let rec expr env acc (e : Fexpr.expr) : _ * RE.t =
         let cost_metrics =
           match code_size with
           | Some code_size ->
-            Cost_metrics.from_size (Code_size.of_int code_size)
-          | None -> RE.Function_params_and_body.cost_metrics params_and_body
+            Cost_metrics.from_size
+              (Code_size.create ~x86_64:code_size.x86_64 ~arm64:code_size.arm64)
+          | None ->
+            RE.Function_params_and_body.cost_metrics params_and_body
+            |> Cost_metrics.add_function_frame
         in
         let params_and_body =
           RE.Function_params_and_body.to_function_params_and_body
@@ -1026,7 +1029,16 @@ let rec expr env acc (e : Fexpr.expr) : _ * RE.t =
         ~callsite_counter ~inlined ~inlining_state ~probe:None ~position:Normal
         ~yielding:May_yield ~relative_history:Inlining_history.Relative.empty
     in
-    acc, RE.create_apply are_rebuilding ~is_cold:false apply
+    let is_tail =
+      match Flambda.Apply.continuation apply with
+      | Never_returns -> false
+      | Return cont ->
+        Continuation.equal cont (fst env.done_continuation)
+        && Exn_continuation.equal
+             (Flambda.Apply.exn_continuation apply)
+             env.error_continuation
+    in
+    acc, RE.create_apply are_rebuilding ~is_cold:false ~is_tail apply
   | Invalid -> acc, RE.create_invalid (Message "Invalid from fexpr")
 
 and inlined_goto env acc (handler_body : Fexpr.expr) =

@@ -177,6 +177,12 @@ let fexpr_print_branch_annotations () =
 let fexpr_print_fdo_counters () =
   !Oxcaml_flags.Flambda2.Dump.fexpr_print_fdo_counters
 
+type code_size_model = Oxcaml_flags.Flambda2.code_size_model =
+  | V1
+  | V2
+
+let code_size_model () = !Oxcaml_flags.Flambda2.code_size_model
+
 let dump_code_sizes () = !Oxcaml_flags.Flambda2.Dump.code_sizes
 
 type pass = Oxcaml_flags.Flambda2.Dump.pass =
