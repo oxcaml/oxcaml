@@ -263,16 +263,16 @@ example {Step} [S : StepRelation Step]
 abbrev expectedValue : Value :=
   .tagZeroImmutableBlock
     [ .closure
-                        (.switch
-                          (.apply
-                            (.apply
-                              (.primitive .physicalEquality)
-                              (.scalarOperation
+        (.switch
+          (.apply
+            (.apply
+              (.primitive .physicalEquality)
+              (.scalarOperation
                 (.binary .int (.integral (.modulo true .signed)) (.var 0) (.imm 2))))
             (.imm 0))
-                          2 0
+          2 0
           [{ immediate := { bitsAboveLsb := 0 }, body := .imm 0 }]
-                          []
+          []
           (.some (.apply (.primitive (.makeBlock .immutable 1 0)) (.var 0)))),
       .closure (.var 0) ]
 

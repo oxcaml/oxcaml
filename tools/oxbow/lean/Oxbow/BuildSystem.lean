@@ -682,13 +682,13 @@ namespace WorkaroundForPr14959
         (json : Json)
         : Except String (Named Lean.Expr) := do
       let item (json : Json) : Except String Lean.Expr :=
-      @instFromJsonModuleItemAbsentAtRuntime
-        Lean.Expr
-        Lean.Expr
-        ⟨LawDecl.fromJson? dependencyNames⟩
-        ⟨TypeDecl.fromJson? dependencyNames⟩
-      |>.fromJson? json
-      |>.map (·.toTerm)
+        @instFromJsonModuleItemAbsentAtRuntime
+          Lean.Expr
+          Lean.Expr
+          ⟨LawDecl.fromJson? dependencyNames⟩
+          ⟨TypeDecl.fromJson? dependencyNames⟩
+        |>.fromJson? json
+        |>.map (·.toTerm)
       @instFromJsonNamed Lean.Expr ⟨item⟩ |>.fromJson? json
 
     partial def ModuleItemPresentAtRuntime.fromJson?
@@ -696,13 +696,13 @@ namespace WorkaroundForPr14959
         (json : Json)
         : Except String (Named Lean.Expr) := do
       let item (json : Json) : Except String Lean.Expr :=
-      @instFromJsonModuleItemPresentAtRuntime
-        Lean.Expr
-        Lean.Expr
-        ⟨ModuleType.fromJson? dependencyNames⟩
-        ⟨ValType.fromJson? dependencyNames⟩
-      |>.fromJson? json
-      |>.map (·.toTerm)
+        @instFromJsonModuleItemPresentAtRuntime
+          Lean.Expr
+          Lean.Expr
+          ⟨ModuleType.fromJson? dependencyNames⟩
+          ⟨ValType.fromJson? dependencyNames⟩
+        |>.fromJson? json
+        |>.map (·.toTerm)
       @instFromJsonNamed Lean.Expr ⟨item⟩ |>.fromJson? json
 
     partial def TypeDecl.fromJson?
