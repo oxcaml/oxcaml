@@ -261,3 +261,25 @@ Line 2, characters 12-13:
                 ^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
+
+(* Toplevel edge case *)
+module type S = sig end
+
+type 'a t =
+  { f : (module S);
+    g : 'a option
+  }
+
+module M =
+  (val let x @ nonportable =
+         (fun () -> { f = (module struct end : S); g = None }) ()
+       in
+       (x : _ @ portable).f)
+[%%expect {|
+module type S = sig end
+type 'a t = { f : (module S); g : 'a option; }
+Line 12, characters 8-9:
+12 |        (x : _ @ portable).f)
+             ^
+Error: This value is "nonportable" but is expected to be "portable".
+|}]

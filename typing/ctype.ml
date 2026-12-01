@@ -195,19 +195,45 @@ let scheduler () = !scheduler
 let run_scheduler_and_default_ivars () =
   let rec loop () =
     Scheduler.run (scheduler ());
-    let defaulted = ref false in
-    List.iter (fun (Ivar.Packed ivar) ->
-        if Ivar.is_empty ivar then begin
-          defaulted := true;
-          Ivar.cancel_all ivar ~scheduler:(scheduler ())
-        end)
-      (Ivar.Global_pool.take ());
-    if !defaulted then loop ()
+    match
+      List.filter (fun (Ivar.Packed ivar) -> Ivar.is_empty ivar)
+        (Ivar.Global_pool.take ())
+    with
+    | [] -> ()
+    | ivars ->
+      Ivar.cancel_all ivars ~scheduler:(scheduler ());
+      loop ()
   in
   loop ()
 
+let drop_all_ivars () =
+  Ivar.drop_all (Ivar.Global_pool.take ());
+  Scheduler.clear (scheduler ())
+
+let try_or_drop_all_ivars f =
+  Misc.try_finally ~exceptionally:drop_all_ivars f
+
+let default_all_ivars () = try_or_drop_all_ivars run_scheduler_and_default_ivars
+
 let try_then_default_all_ivars f =
-  Misc.try_finally f ~always:run_scheduler_and_default_ivars
+  let result = try_or_drop_all_ivars f in
+  default_all_ivars ();
+  result
+
+let default_all_ivars_if_toplevel () = default_all_ivars ()
+
+let assert_no_pending_ivars () =
+  if
+    not
+      (Scheduler.is_empty (scheduler ())
+      && List.is_empty (Ivar.Global_pool.take ()))
+  then fatal_error "Ctype.assert_no_pending_ivars: pending ivars"
+
+let with_typing_root f =
+  try_or_drop_all_ivars (fun () ->
+      let result = Scheduler.Monitor.root f in
+      assert_no_pending_ivars ();
+      result)
 
 let get_current_level () = !current_level
 let init_def level = current_level := level; nongen_level := level
@@ -281,9 +307,6 @@ let with_local_level_gen ~begin_def ~structure ?before_generalize f =
            without introducing polymorphism *)
         if ty.level >= level then Transient_expr.set_level ty !current_level;
         add_to_pool ~level:ty.level ty
-    | Tivar _ ->
-      (* [Tivar]s cannot exist after defaulting *)
-      fatal_error "Ctype.with_local_level_gen: unsupported Tivar"
     | Tlink _ -> ()
         (* If a node is no longer used as representative, no need
            to track it anymore *)
@@ -297,6 +320,11 @@ let with_local_level_gen ~begin_def ~structure ?before_generalize f =
           (* Generalize all remaining nodes *)
           Transient_expr.set_level ty generic_level;
           match ty.desc with
+          | Tivar { ivar; name; jkind } ->
+              (* Only empty generalizable [Tivar]s exist after defaulting *)
+              if Ivar.has_handlers ivar
+              then fatal_error "Ctype.with_local_level_gen: unsupported Tivar";
+              Transient_expr.set_desc ty (Tvar { name; jkind })
           | Tconstr (_, _, abbrev) when structure ->
               (* In structure mode, we drop abbreviations, as the goal of
                  this mode is to reduce sharing *)
@@ -1090,11 +1118,13 @@ let rec generalize stage_offset ty =
     | Tsplice ty' ->
         generalize (stage_offset - 1) ty'
     (* Normalize the variable to be at [stage_offset = 0] *)
-    | Tvar name ->
-        update_variable_stage stage_offset ty name.name name.jkind;
-        Jkind.generalize ~current_level name.jkind
-    | Tivar _ ->
-        fatal_error "Ctype.generalize: unsupported Tivar"
+    | Tvar { name; jkind } ->
+        generalize_var_stage_and_jkind stage_offset ty name jkind
+    | Tivar { ivar; name; jkind } ->
+        if Ivar.has_handlers ivar
+        then fatal_error "Ctype.generalize: unsupported Tivar";
+        set_type_desc ty (Tvar { name; jkind });
+        generalize_var_stage_and_jkind stage_offset ty name jkind
     (* Do not generalize cross-stage row-polymorphic types, as we cannot
        quote or splice row variables.
        Weak type variables that arise here are considered cross-stage,
@@ -1117,6 +1147,10 @@ let rec generalize stage_offset ty =
       iter_type_expr (generalize stage_offset) mgen ty
     end;
   end
+
+and generalize_var_stage_and_jkind stage_offset ty name jkind =
+  update_variable_stage stage_offset ty name jkind;
+  Jkind.generalize ~current_level:!current_level jkind
 
 let generalize ty =
   simple_abbrevs := Mnil;
@@ -7381,7 +7415,7 @@ let moregeneral ~self_check env inst_nongen
           (fun () -> generic_instance_aux ~instantiate_modes pat_sch)
       in
       match
-        Scheduler.Monitor.root (fun () ->
+        with_typing_root (fun () ->
             try_then_default_all_ivars (fun () ->
                 with_univar_pairs [] (fun () ->
                     let type_pairs = fresh_moregen_pairs () in
@@ -8052,7 +8086,7 @@ let match_class_types ?(trace=true) env pat_sch subj_sch =
           moregen true Covariant type_pairs env row1 row2;
           (* May fail *)
           match
-            Scheduler.Monitor.root (fun () ->
+            with_typing_root (fun () ->
                 try_then_default_all_ivars (fun () ->
                     moregen_clty trace type_pairs env patt subj))
           with
