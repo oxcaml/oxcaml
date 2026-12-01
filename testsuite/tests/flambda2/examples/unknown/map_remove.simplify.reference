@@ -91,7 +91,7 @@ and code rec loopify(never) size(35) newer_version_of(remove_min_binding_2)
                      [ 0 | 0 of val * imm tagged * val ] ]
                )
                 (l)
-                -> k * exn
+                -> k
               where k
                       (apply_result :
                          [ 0
@@ -106,7 +106,7 @@ and code rec loopify(never) size(35) newer_version_of(remove_min_binding_2)
                          imm tagged * [ 0 | 0 of val * imm tagged * val ] ]
                    )
                     (apply_result, Pfield_1, Pfield)
-                    -> ret * exn))
+                    -> ret))
 in
 let code loopify(never) size(34) newer_version_of(merge_3)
       merge_3_1
@@ -133,7 +133,7 @@ let code loopify(never) size(34) newer_version_of(merge_3)
          | 1 -> ret (t1)
          where k =
            (apply direct(min_binding_1_1 &my_alloc_region)
-              ($min_binding_2 : _ -> imm tagged) (t2) -> k * exn
+              ($min_binding_2 : _ -> imm tagged) (t2) -> k
               where k (x : imm tagged) =
                 (apply direct(remove_min_binding_2_1 &my_alloc_region)
                    ($remove_min_binding_3
@@ -143,7 +143,7 @@ let code loopify(never) size(34) newer_version_of(merge_3)
                           imm tagged * [ 0 | 0 of val * imm tagged * val ] ]
                     )
                      (t2)
-                     -> k * exn
+                     -> k
                    where k
                            (apply_result :
                               [ 0
@@ -159,7 +159,7 @@ let code loopify(never) size(34) newer_version_of(merge_3)
                               [ 0 | 0 of val * imm tagged * val ] ]
                         )
                          (t1, x, apply_result)
-                         -> ret * exn)))
+                         -> ret)))
 in
 let $merge_5 = closure merge_3_1 @merge &toplevel in
 let code loopify(never) size(30) newer_version_of(remove_4)
@@ -194,7 +194,7 @@ let code loopify(never) size(30) newer_version_of(remove_4)
                     [ 0 | 0 of val * imm tagged * val ] ]
               )
                (l, Pfield_1)
-               -> ret * exn)
+               -> ret)
 in
 let $remove_6 = closure remove_4_1 @remove &toplevel in
 let $. =

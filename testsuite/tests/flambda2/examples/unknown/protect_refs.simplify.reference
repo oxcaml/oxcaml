@@ -16,7 +16,7 @@ let code loopify(done) size(22) newer_version_of(iter_0)
          | 1 -> ret (0)
          where k =
            ((let Pfield = %block_load.[`0`] (param_1) in
-             apply &my_alloc_region f_1 (Pfield) -> k1 * exn
+             apply &my_alloc_region f_1 (Pfield) -> k1
                where k1 (param_2) =
                  cont k)
               where k =
@@ -45,11 +45,11 @@ let code loopify(never) size(11) newer_version_of(`fn[protect_refs.ml:29,2--43]_
   apply direct(iter_0_1 &my_alloc_region) inlining_state(depth(10))
     ($iter_1 : _ -> imm tagged)
       ($`fn[protect_refs.ml:28,24--50]_3`, refs)
-      -> k1 * exn
+      -> k1
     where k1 (param : imm tagged) =
       cont k
     where k =
-      apply &my_alloc_region f (0) -> ret * exn
+      apply &my_alloc_region f (0) -> ret
 in
 let $`fn[protect_refs.ml:29,2--43]_4` =
   closure `fn[protect_refs.ml:29,2--43]_3_1` @`fn[protect_refs.ml:29,2--43]`
@@ -62,7 +62,7 @@ let $set_mode_pattern_5 =
 and code inline(never) loopify(never) size(4) newer_version_of(set_mode_pattern_4)
       set_mode_pattern_4_1 (f : val) my_closure &my_alloc_region my_depth =
   apply direct(`fn[protect_refs.ml:29,2--43]_3_1` &my_alloc_region)
-    $`fn[protect_refs.ml:29,2--43]_4` ($Pmakeblock_7, f) -> ret * exn
+    $`fn[protect_refs.ml:29,2--43]_4` ($Pmakeblock_7, f) -> ret
 and $Pmakeblock_6 =
   Block 0 (umode_1, 1)
 and $Pmakeblock_7 =
@@ -82,7 +82,7 @@ in
  apply direct(set_mode_pattern_4_1 &toplevel)
    ($set_mode_pattern_5 : _ -> imm tagged)
      ($`fn[protect_refs.ml:41,26--40]_8`)
-     -> k1 * exn
+     -> k1
    where k1 (param) =
      cont k)
   where k =

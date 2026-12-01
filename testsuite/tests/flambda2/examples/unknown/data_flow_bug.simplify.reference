@@ -69,7 +69,7 @@ let Popaque = %opaque ($immstring_3) in
                                      ($`*extern*`.caml_string_notequal
                                       : val * val -> val)
                                        (Popaque, $immstring_3)
-                                       -> k1 * exn
+                                       -> k1
                                      where k1 (Pccall) =
                                        ((let untagged = %untag_imm (Pccall)
                                          in
@@ -130,7 +130,7 @@ let Popaque = %opaque ($immstring_3) in
                                                                )
                                                                 (Pfield,
                                                                  Pstringrefs)
-                                                                -> k2 * exn
+                                                                -> k2
                                                               where k2
                                                                     (Pccall_1) =
                                                                 let prim_2 =

@@ -16,9 +16,7 @@ let code loopify(never) size(6) newer_version_of(h_3)
   let a = %project_value_slot.[h].[unboxed_field_a] (my_closure) in
   let f' = %array_load (a, 0) in
   apply direct(ignore_0_1 &my_alloc_region)
-    ($ignore_2 : _ -> imm tagged)
-      (poison.val.reaper_unused_argument)
-      -> ret * exn
+    ($ignore_2 : _ -> imm tagged) (poison.val.reaper_unused_argument) -> ret
 in
 let code inline(always) loopify(never) size(2) newer_version_of(f_2)
       f_2_1 (param : imm tagged)

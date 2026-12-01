@@ -15,7 +15,7 @@ let code loopify(never) size(60) newer_version_of(of_string_0)
   apply ccall noalloc &my_alloc_region
     ($`*extern*`.caml_string_notequal : val * val -> val)
       (str, $immstring_0)
-      -> k * exn
+      -> k
     where k (Pccall) =
       ((let untagged = %untag_imm (Pccall) in
         switch untagged
@@ -25,7 +25,7 @@ let code loopify(never) size(60) newer_version_of(of_string_0)
            (apply ccall noalloc &my_alloc_region
               ($`*extern*`.caml_string_notequal : val * val -> val)
                 (str, $immstring_1)
-                -> k * exn
+                -> k
               where k (Pccall_1) =
                 ((let untagged = %untag_imm (Pccall_1) in
                   switch untagged
@@ -35,7 +35,7 @@ let code loopify(never) size(60) newer_version_of(of_string_0)
                      (apply ccall noalloc &my_alloc_region
                         ($`*extern*`.caml_string_notequal : val * val -> val)
                           (str, $immstring_2)
-                          -> k * exn
+                          -> k
                         where k (Pccall_2) =
                           ((let untagged = %untag_imm (Pccall_2) in
                             switch untagged
@@ -46,7 +46,7 @@ let code loopify(never) size(60) newer_version_of(of_string_0)
                                   ($`*extern*`.caml_string_notequal
                                    : val * val -> val)
                                     (str, $immstring_3)
-                                    -> k * exn
+                                    -> k
                                   where k (Pccall_3) =
                                     let untagged = %untag_imm (Pccall_3) in
                                     switch untagged

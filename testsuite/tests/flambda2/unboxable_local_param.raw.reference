@@ -23,7 +23,7 @@
    let _x_unboxed = %unbox_num.`float` (_x) in
    let f_unboxed = %project_function_slot.[f].[f_unboxed] (my_closure) in
    apply direct(f_1 &my_alloc_region)
-     (f_unboxed : _ -> imm tagged) (_x_unboxed) -> ret * exn
+     (f_unboxed : _ -> imm tagged) (_x_unboxed) -> ret
  in
  let $float_0 = 0x0p+0 in
  let code size(11)
@@ -52,7 +52,7 @@
    (let _x_unboxed = %unbox_num.`float` (_x) in
     let g_unboxed = %project_function_slot.[g].[g_unboxed] (my_closure) in
     apply direct(g_3 &my_alloc_region)
-      (g_unboxed : _ -> float) (_x_unboxed) -> k1 * exn)
+      (g_unboxed : _ -> float) (_x_unboxed) -> k1)
      where k1 (unboxed_return : float) =
        let boxed_return = %box_num.`float`.my_alloc_region (unboxed_return)
        in

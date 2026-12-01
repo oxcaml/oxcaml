@@ -14,13 +14,13 @@ and code rec loopify(never) size(23) newer_version_of(fact_0)
         apply direct(fact_0_1 &my_alloc_region)
           ($fact_1 ~ depth my_depth -> succ my_depth : _ -> imm tagged)
             (int_sub)
-            -> k * exn)
+            -> k)
          where k (apply_result : imm tagged) =
            let int_mul = %int_barith.mul (n, apply_result) in
            cont ret (int_mul))
 in
 apply direct(fact_0_1 &toplevel) inlining_state(depth(40))
-  ($fact_1 ~ depth unroll 1 3 -> unroll 0 4 : _ -> imm tagged) (2) -> k * exn
+  ($fact_1 ~ depth unroll 1 3 -> unroll 0 4 : _ -> imm tagged) (2) -> k
   where k (apply_result : imm tagged) =
     let int_mul = %int_barith.mul (3, apply_result) in
     let int_mul_1 = %int_barith.mul (4, int_mul) in

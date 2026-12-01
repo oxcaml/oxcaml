@@ -25,9 +25,9 @@ let code loopify(never) size(33) newer_version_of(shouldn't_alloc_1)
          | 0 -> k
          | 1 -> k1
          where k1 =
-           apply &my_alloc_region g (0) -> ret * exn
+           apply &my_alloc_region g (0) -> ret
          where k =
-           apply &my_alloc_region f (unboxed_field_0_0) -> ret * exn)
+           apply &my_alloc_region f (unboxed_field_0_0) -> ret)
 in
 let $shouldn't_alloc_2 =
   closure shouldn't_alloc_1_1 @shouldn't_alloc &toplevel

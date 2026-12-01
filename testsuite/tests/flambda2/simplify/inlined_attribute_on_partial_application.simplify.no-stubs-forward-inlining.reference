@@ -5,7 +5,7 @@ let code loopify(never) size(7) stub
         : imm tagged =
   let f = %project_value_slot.[partial_f].[f] (my_closure) in
   apply &my_alloc_region
-    (f : imm tagged * imm tagged -> imm tagged) (0, param1) -> ret * exn
+    (f : imm tagged * imm tagged -> imm tagged) (0, param1) -> ret
 in
 let code loopify(never) size(3) newer_version_of(f_0)
       f_0_1 (x : imm tagged, y : imm tagged)
@@ -17,7 +17,7 @@ in
 let $f_1 = closure f_0_1 @f &toplevel in
 let $partial_f_2 = closure partial_f_1 @partial_f &toplevel with { f = $f_1 }
 in
-apply direct(f_0_1 &toplevel) ($f_1 : _ -> imm tagged) (0, 0) -> k * exn
+apply direct(f_0_1 &toplevel) ($f_1 : _ -> imm tagged) (0, 0) -> k
   where k (h : imm tagged) =
     let $. = Block 0 ($f_1, $partial_f_2, h) in
     cont ret ($.)

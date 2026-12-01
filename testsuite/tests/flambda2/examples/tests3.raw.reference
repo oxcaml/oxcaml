@@ -27,7 +27,7 @@
             let ifso_result = %box_num.`float`.my_alloc_region (prim) in
             cont k2 (ifso_result)
           where k2 (if_then_else_result) =
-            apply &my_alloc_region f (if_then_else_result) -> k1 * exn)
+            apply &my_alloc_region f (if_then_else_result) -> k1)
      where k1 (apply_result : val) =
        ((let prim = %array_length.generic (arr) in
          let prim_1 = %int_comp.unsigned.lt (i, prim) in

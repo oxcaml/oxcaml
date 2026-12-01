@@ -13,9 +13,9 @@
        fn_2 (param : imm tagged)
          my_closure &my_alloc_region my_depth
          : imm tagged =
-   apply direct(g_1 &my_alloc_region)  -> k1 * exn
+   apply direct(g_1 &my_alloc_region)  -> k1
      where k1 (func) =
-       apply &my_alloc_region func (0) -> ret * exn
+       apply &my_alloc_region func (0) -> ret
  in
  let code inline(never) size(24)
        f_0 (f_into_my_closure_field_bind)
@@ -24,17 +24,17 @@
    let next_depth = rec_info (succ my_depth) in
    let bind = f_into_my_closure_field_bind in
    let fn = closure fn_2 @fn_1 &my_alloc_region in
-   apply &my_alloc_region bind (fn) -> k1 * exn
+   apply &my_alloc_region bind (fn) -> k1
      where k1 (function_return : imm tagged) =
        cont ret
  in
  let bind = %opaque (0) in
  let f_into_f_field_bind = bind in
- apply direct(g_1 &toplevel)  -> k2 * exn
+ apply direct(g_1 &toplevel)  -> k2
    where k2 (function_return_0_g_1 : val) =
      cont k1
    where k1 =
-     (apply direct(f_0 &toplevel)  (f_into_f_field_bind) -> k1 * exn
+     (apply direct(f_0 &toplevel)  (f_into_f_field_bind) -> k1
         where k1 =
           cont k))
   where k define_root_symbol =

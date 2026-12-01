@@ -23,8 +23,7 @@ let $first_const_0 = Block 0 () in
          : val =
    let next_depth = rec_info (succ my_depth) in
    let make = %project_value_slot.[h].[make] (my_closure) in
-   apply direct(make_0 &my_alloc_region)
-     (make : _ -> val) (a, b) -> ret * exn
+   apply direct(make_0 &my_alloc_region) (make : _ -> val) (a, b) -> ret
  in
  let make = closure make_0 @make &toplevel in
  let h = closure h_2 @h &toplevel with { make = make } in

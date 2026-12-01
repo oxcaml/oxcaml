@@ -16,7 +16,7 @@ let code loopify(never) size(10) newer_version_of(h_2)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   let g = %project_value_slot.[h].[g] (my_closure) in
-  apply direct(g_1_1 &my_alloc_region) (g : _ -> imm tagged) (0) -> k * exn
+  apply direct(g_1_1 &my_alloc_region) (g : _ -> imm tagged) (0) -> k
     where k (apply_result : imm tagged) =
       let int_add = %int_barith.add (acc, x) in
       let int_add_1 = %int_barith.add (int_add, apply_result) in
@@ -40,7 +40,7 @@ let code loopify(never) size(58) newer_version_of(f_0)
            let Pfield = %block_load.[`1`] (l_1) in
            ((let Pfield_1 = %block_load.[`0`] (l_1) in
              apply direct(h_2_1 &my_alloc_region) inlining_state(depth(10))
-               h (accu, Pfield_1) -> k * exn)
+               h (accu, Pfield_1) -> k)
               where k (apply_result) =
                 cont `self` (apply_result, Pfield)))
 in

@@ -26,7 +26,7 @@ let code loopify(never) size(23) newer_version_of(baz_1)
      | 1 -> k2)
     where k2 =
       apply direct(f_0_1 &my_alloc_region)
-        ($f_1 : _ -> [ 0 of float boxed |1 of imm tagged ]) (x) -> k * exn
+        ($f_1 : _ -> [ 0 of float boxed |1 of imm tagged ]) (x) -> k
     where k1 =
       let Pmakeblock = %block.[`1`].my_alloc_region (z) in
       cont k (Pmakeblock)

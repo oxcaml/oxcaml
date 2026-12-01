@@ -21,7 +21,7 @@ let code loopify(never) size(4) newer_version_of(g_1)
         my_closure &my_alloc_region my_depth
         : [ 0 of val * val ] =
   apply direct(f_0_1 &my_alloc_region)
-    ($f_1 : _ -> [ 0 of val * val ]) (b, x, y) -> ret * exn
+    ($f_1 : _ -> [ 0 of val * val ]) (b, x, y) -> ret
 in
 let $g_2 = closure g_1_1 @g &toplevel in
 let $. = Block 0 ($f_1, $g_2) in

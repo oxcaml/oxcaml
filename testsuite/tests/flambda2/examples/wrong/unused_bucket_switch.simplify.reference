@@ -19,7 +19,7 @@ let ghost_region = %begin_ghost_region () in
              my_closure &my_alloc_region my_depth
              : imm tagged =
        apply direct(opaque_0_1 &my_alloc_region)
-         ($opaque_1 : _ -> [ 0 |1 ]) (1) -> k4 * exn
+         ($opaque_1 : _ -> [ 0 |1 ]) (1) -> k4
          where k4 (param_1) =
            let unboxed_field = %untag_imm (param_1) in
            cont k3 (unboxed_field)

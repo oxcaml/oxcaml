@@ -22,7 +22,7 @@ let $foo_3 = closure foo_1_1 @foo &toplevel in
     | 1 -> k1)
    where k1 =
      (apply direct(foo_1_1 &toplevel)
-        ($foo_3 : _ -> val) ($immstring_0) -> k1 * exn
+        ($foo_3 : _ -> val) ($immstring_0) -> k1
         where k1 (apply_result : val) =
           let Pmakeblock =
             %block.[`0`].`toplevel` (apply_result, $immstring_1)

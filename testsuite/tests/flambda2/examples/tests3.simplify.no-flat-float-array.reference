@@ -13,7 +13,7 @@ let code loopify(never) size(29) newer_version_of(foo_0)
      | 1 -> k2)
     where k2 =
       let Parrayrefs = %array_load.mut (arr, i) in
-      apply &my_alloc_region f (Parrayrefs) -> k * exn
+      apply &my_alloc_region f (Parrayrefs) -> k
     where k1 =
       cont exn pop(regular exn) ($block_1)
     where k (apply_result : val) =

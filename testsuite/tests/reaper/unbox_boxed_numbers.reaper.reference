@@ -68,7 +68,7 @@ let code loopify(never) size(9) newer_version_of(test_int64_3)
      ($add_int64_1 : _ -> int64)
        (int64_of_int_into_int64_of_int_field_unboxed_int64_1,
         int64_of_int_into_int64_of_int_field_unboxed_int64)
-       -> k * exn)
+       -> k)
     where k (int64_add_into_apply_result_field_unboxed_int64 : int64) =
       let prim = int64_add_into_apply_result_field_unboxed_int64 in
       let prim_1 = %num_conv.[`int64`].[`imm`] (prim) in
@@ -90,7 +90,7 @@ let code loopify(never) size(11) newer_version_of(test_int32_4)
      ($add_int32_2 : _ -> int32)
        (int32_of_int_into_int32_of_int_field_unboxed_int32_1,
         int32_of_int_into_int32_of_int_field_unboxed_int32)
-       -> k * exn)
+       -> k)
     where k (int32_add_into_apply_result_field_unboxed_int32 : int32) =
       let prim = int32_add_into_apply_result_field_unboxed_int32 in
       let prim_1 = %num_conv.[`int32`].[`imm`] (prim) in
@@ -116,7 +116,7 @@ let code loopify(never) size(10) newer_version_of(test_nativeint_5)
      ($add_nativeint_3 : _ -> nativeint)
        (nativeint_of_int_into_nativeint_of_int_field_unboxed_nativeint_1,
         nativeint_of_int_into_nativeint_of_int_field_unboxed_nativeint)
-       -> k * exn)
+       -> k)
     where k
             (nativeint_add_into_apply_result_field_unboxed_nativeint :
                nativeint) =
@@ -167,7 +167,7 @@ let code loopify(never) size(12) newer_version_of(test_float_8)
      ($add_float_7 : _ -> float)
        (float_of_int_into_float_of_int_field_unboxed_float_1,
         float_of_int_into_float_of_int_field_unboxed_float)
-       -> k * exn)
+       -> k)
     where k (float_add_into_apply_result_field_unboxed_float : float) =
       let prim = float_add_into_apply_result_field_unboxed_float in
       let prim_1 = %num_conv.[`float`].[`imm`] (prim) in
@@ -189,7 +189,7 @@ let code loopify(never) size(12) newer_version_of(test_float32_9)
      ($add_float32_8 : _ -> float32)
        (float32_of_int_into_float32_of_int_field_unboxed_float32_1,
         float32_of_int_into_float32_of_int_field_unboxed_float32)
-       -> k * exn)
+       -> k)
     where k (float32_add_into_apply_result_field_unboxed_float32 : float32) =
       let prim = float32_add_into_apply_result_field_unboxed_float32 in
       let prim_1 = %num_conv.[`float32`].[`imm`] (prim) in
@@ -221,7 +221,7 @@ let code loopify(never) size(10) newer_version_of(test_value_slot_10)
     b_into_b_field_unboxed_int64
   in
   apply direct(read_11_1 &my_alloc_region)
-     (read_into_read_field_b_field_unboxed_int64) -> k * exn
+     (read_into_read_field_b_field_unboxed_int64) -> k
     where k (apply_result : imm tagged) =
       let int_add = %int_barith.add (apply_result, 1) in
       let `unit` = %end_region (`region`) in
@@ -232,7 +232,7 @@ let $test_value_slot_11 =
 in
 let code inline(never) loopify(never) size(6)
       indirect_14_1 (read : val) my_closure &my_alloc_region my_depth =
-  apply &my_alloc_region read (0) -> ret * exn
+  apply &my_alloc_region read (0) -> ret
 in
 let $indirect_13 = closure indirect_14_1 @indirect &toplevel in
 let code inline(never) loopify(never) size(4) newer_version_of(read_13)
@@ -263,7 +263,7 @@ let code loopify(never) size(22) newer_version_of(test_value_slot_not_unboxed_12
       b_into_b_field_unboxed_int64
   }
   in
-  apply direct(indirect_14_1 &my_alloc_region) $indirect_13 (read) -> k * exn
+  apply direct(indirect_14_1 &my_alloc_region) $indirect_13 (read) -> k
     where k (apply_result : imm tagged) =
       let int_add = %int_barith.add (apply_result, 1) in
       let `unit` = %end_region (`region`) in
@@ -299,7 +299,7 @@ let code loopify(never) size(5) newer_version_of(test_pair_16)
   apply direct(pair_first_15_1 &my_alloc_region)
     ($pair_first_14 : _ -> imm tagged)
       (Pmakeblock_into_Pmakeblock_field_0_field_unboxed_int64)
-      -> ret * exn
+      -> ret
 in
 let $test_pair_15 = closure test_pair_16_1 @test_pair &toplevel in
 let $. =

@@ -15,10 +15,10 @@ let code loopify(never) size(13) newer_version_of(test_1)
         : imm tagged =
   let `region` = %begin_region () in
   apply direct(produce_0_1 &my_alloc_region)
-    ($produce_1 : _ -> imm tagged) (x) -> k * exn
+    ($produce_1 : _ -> imm tagged) (x) -> k
     where k (needed_by_phantom_let apply_result : imm tagged) =
       (apply direct(produce_0_1 &my_alloc_region)
-         ($produce_1 : _ -> imm tagged) (x) -> k * exn
+         ($produce_1 : _ -> imm tagged) (x) -> k
          where k (needed_by_phantom_let apply_result_1 : imm tagged) =
            let phantom pair =
              %block.[`0`].my_alloc_region.local[`region`]

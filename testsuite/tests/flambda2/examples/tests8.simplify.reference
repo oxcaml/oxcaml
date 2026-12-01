@@ -25,7 +25,7 @@ and code rec loopify(never) size(44) newer_version_of(map_foo_0)
       map_foo_0_1 (f : val, seq : val, param : imm tagged)
         my_closure &my_alloc_region my_depth
         : [ 0 | 0 of val * val ] =
-  apply &my_alloc_region seq (0) -> k * exn
+  apply &my_alloc_region seq (0) -> k
     where k (`*match*` : [ 0 | 0 of val * val ]) =
       let prim = %is_int (`*match*`) in
       (switch prim
@@ -38,7 +38,7 @@ and code rec loopify(never) size(44) newer_version_of(map_foo_0)
            with { my_closure = $map_foo_1 ~ depth my_depth -> succ my_depth }
            in
            ((let Pfield = %block_load.[`0`] (`*match*`) in
-             apply &my_alloc_region f (Pfield) -> k * exn)
+             apply &my_alloc_region f (Pfield) -> k)
               where k (apply_result : val) =
                 let Pmakeblock =
                   %block.[`0`].my_alloc_region
@@ -53,7 +53,7 @@ and code loopify(never) size(4) newer_version_of(`fn[tests8.ml:20,12--80]_1`)
     ($map_foo_1 ~ depth do_not_inline -> do_not_inline
      : _ -> [ 0 | 0 of val * val ])
       ($`fn[tests8.ml:20,49--61]_3`, $`fn[tests8.ml:20,62--77]_2`, 0)
-      -> ret * exn
+      -> ret
 in
 let $. = Block 0 ($map_foo_1) in
 cont ret ($.)

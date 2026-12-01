@@ -37,18 +37,16 @@ let code loopify(never) size(44) newer_version_of(test_3)
         my_closure &my_alloc_region my_depth
         : [ 0 | 0 of [ 0 of val * val ] ] =
   apply direct(f_1_1 &my_alloc_region)
-    ($f_5 : _ -> [ 0 of [ 0 of imm tagged ] |1 of imm tagged ])
-      (0)
-      -> k * exn
+    ($f_5 : _ -> [ 0 of [ 0 of imm tagged ] |1 of imm tagged ]) (0) -> k
     where k (op : [ 0 of [ 0 of imm tagged ] |1 of imm tagged ]) =
       let Pfield = %block_load.[`0`] (op) in
       (apply direct(with_y_0_1 &my_alloc_region)
-         ($with_y_4 : _ -> [ 0 of imm tagged ]) (Pfield, 1) -> k * exn
+         ($with_y_4 : _ -> [ 0 of imm tagged ]) (Pfield, 1) -> k
          where k (apply_result : [ 0 of imm tagged ]) =
            (apply ccall &my_alloc_region
               ($`*extern*`.caml_equal : val * val -> val)
                 (apply_result, $const_block_2)
-                -> k * exn
+                -> k
               where k (Pccall) =
                 ((let untagged = %untag_imm (Pccall) in
                   switch untagged
@@ -68,7 +66,7 @@ let code loopify(never) size(17) newer_version_of(foo_4)
         my_closure &my_alloc_region my_depth
         : [ 0 of imm tagged * [ 0 of val |1 of imm tagged ] ] =
   apply direct(test_3_1 &my_alloc_region)
-    ($test_7 : _ -> [ 0 | 0 of [ 0 of imm tagged * val ] ]) (0) -> k * exn
+    ($test_7 : _ -> [ 0 | 0 of [ 0 of imm tagged * val ] ]) (0) -> k
     where k (`*match*` : [ 0 | 0 of [ 0 of imm tagged * val ] ]) =
       let prim = %is_int (`*match*`) in
       (switch prim

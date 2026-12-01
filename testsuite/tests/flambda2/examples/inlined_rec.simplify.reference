@@ -2,7 +2,7 @@ let code apply_0 deleted in
 let code fact_1 deleted in
 let code inline(always) loopify(never) size(6) newer_version_of(apply_0)
       apply_0_1 (f : val, i) my_closure &my_alloc_region my_depth =
-  apply &my_alloc_region inlined(hint) f (i) -> ret * exn
+  apply &my_alloc_region inlined(hint) f (i) -> ret
 in
 let $apply_1 = closure apply_0_1 @`apply` &toplevel in
 let $fact_2 =
@@ -27,7 +27,7 @@ and code rec loopify(never) size(42) newer_version_of(fact_1)
                      inlining_state(depth(12))
                 $fact_2 ~ depth my_depth -> succ (unroll 1 (succ my_depth))
                   (int_sub_1)
-                  -> k1 * exn)
+                  -> k1)
                where k1 (apply_result : imm tagged) =
                  let int_mul = %int_barith.mul (int_sub, apply_result) in
                  cont k (int_mul)))
@@ -35,8 +35,7 @@ and code rec loopify(never) size(42) newer_version_of(fact_1)
            let int_mul = %int_barith.mul (n, apply_result) in
            cont ret (int_mul))
 in
-apply direct(fact_1_1 &toplevel)
-  ($fact_2 : _ -> imm tagged) (1000000) -> k * exn
+apply direct(fact_1_1 &toplevel) ($fact_2 : _ -> imm tagged) (1000000) -> k
   where k (i : imm tagged) =
     let $. = Block 0 ($apply_1, $fact_2, i) in
     cont ret ($.)

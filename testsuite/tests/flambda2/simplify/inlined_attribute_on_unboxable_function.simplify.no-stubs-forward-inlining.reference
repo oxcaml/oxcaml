@@ -8,7 +8,7 @@ let code loopify(never) size(15) stub
    apply &my_alloc_region
      (f_unboxed : imm tagged * imm tagged -> imm tagged * imm tagged)
        (x, y)
-       -> k * exn)
+       -> k)
     where k (unboxed_return : imm tagged, unboxed_return_1 : imm tagged) =
       let boxed_return =
         %block.[`0`].my_alloc_region (unboxed_return, unboxed_return_1)
@@ -28,7 +28,7 @@ let code loopify(never) size(5) newer_version_of(f_2)
         my_unboxed_closure &my_alloc_region my_depth
         : imm tagged * imm tagged =
   apply direct(helper_0_1 &my_alloc_region)
-    ($helper_1 : _ -> imm tagged) (x, y) -> k * exn
+    ($helper_1 : _ -> imm tagged) (x, y) -> k
     where k (apply_result : imm tagged) =
       cont ret (x, apply_result)
 in
@@ -38,7 +38,7 @@ and $f_unboxed_3 =
   closure f_2_2 @f_unboxed &toplevel
 in
 apply direct(f_2_2 &toplevel)
-  ($f_unboxed_3 : _ -> imm tagged * imm tagged) (0, 0) -> k * exn
+  ($f_unboxed_3 : _ -> imm tagged * imm tagged) (0, 0) -> k
   where k (unboxed_return : imm tagged, unboxed_return_1 : imm tagged) =
     let int_add = %int_barith.add (unboxed_return, unboxed_return_1) in
     let $. = Block 0 ($helper_1, $f_2, int_add) in

@@ -12,8 +12,7 @@ let code loopify(never) size(27) stub
      | 0 -> k1
      | 1 -> k2
      where k2 =
-       apply &my_alloc_region
-         (`default` : imm tagged -> imm tagged) (0) -> k * exn
+       apply &my_alloc_region (`default` : imm tagged -> imm tagged) (0) -> k
      where k1 =
        let Pfield = %block_load.[`0`] (`*opt*x`) in
        cont k (Pfield))
@@ -21,7 +20,7 @@ let code loopify(never) size(27) stub
       apply &my_alloc_region
         (f_inner : imm tagged * imm tagged * imm tagged -> imm tagged)
           (x, y, z)
-          -> ret * exn
+          -> ret
 in
 let code loopify(never) size(5) stub
       partial_f_3 (param2 : imm tagged)
@@ -29,7 +28,7 @@ let code loopify(never) size(5) stub
         : imm tagged =
   let f = %project_value_slot.[partial_f].[f] (my_closure) in
   apply direct(f_1 &my_alloc_region)
-    (f : _ -> imm tagged) (0, 0, param2) -> ret * exn
+    (f : _ -> imm tagged) (0, 0, param2) -> ret
 in
 let code loopify(never) size(1) newer_version_of(default_0)
       default_0_1 (x) my_closure &my_alloc_region my_depth =
@@ -51,11 +50,10 @@ let $f_3 =
 in
 let $partial_f_4 = closure partial_f_3 @partial_f &toplevel with { f = $f_3 }
 in
-apply direct(default_0_1 &toplevel)
-  ($default_1 : _ -> imm tagged) (0) -> k1 * exn
+apply direct(default_0_1 &toplevel) ($default_1 : _ -> imm tagged) (0) -> k1
   where k1 (x : imm tagged) =
     apply direct(f_inner_2_1 &toplevel)
-      ($f_inner_2 : _ -> imm tagged) (x, 0, 0) -> k * exn
+      ($f_inner_2 : _ -> imm tagged) (x, 0, 0) -> k
   where k (h : imm tagged) =
     let $. = Block 0 ($default_1, $f_3, $partial_f_4, h) in
     cont ret ($.)

@@ -18,7 +18,7 @@ let code loopify(never) size(16) newer_version_of(f_1)
         my_closure &my_alloc_region my_depth
         : float boxed =
   apply direct(g_0_1 &my_alloc_region)
-    ($g_2 : _ -> [ 0 of float boxed * float boxed ]) (x) -> k * exn
+    ($g_2 : _ -> [ 0 of float boxed * float boxed ]) (x) -> k
     where k (`*match*` : [ 0 of float boxed * float boxed ]) =
       let Pmixedfield = %block_load.[`1`] (`*match*`) in
       let Pmixedfield_1 = %block_load.[`0`] (`*match*`) in

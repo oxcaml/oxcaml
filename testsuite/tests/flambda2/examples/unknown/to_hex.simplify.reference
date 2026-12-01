@@ -18,7 +18,7 @@ in
 apply ccall &toplevel
   ($`*extern*`.caml_register_named_value : val * val -> val)
     ($immstring_1, $Pmakeblock_5)
-    -> k1 * exn
+    -> k1
   where k1 (param) =
     cont k
   where k =
@@ -42,7 +42,7 @@ apply ccall &toplevel
     in
     let $invalid_arg_7 = closure invalid_arg_1_1 @invalid_arg &toplevel in
     (apply ccall noalloc &toplevel
-       ($`*extern*`.caml_fresh_oo_id : val -> val) (0) -> k * exn
+       ($`*extern*`.caml_fresh_oo_id : val -> val) (0) -> k
        where k (Pccall) =
          let $Exit_8 = Block immutable_unique 248 ($immstring_2, Pccall) in
          let code loopify(never) size(21) newer_version_of(min_2)
@@ -50,9 +50,7 @@ apply ccall &toplevel
                  my_closure &my_alloc_region my_depth
                  : val =
            apply ccall &my_alloc_region
-             ($`*extern*`.caml_lessequal : val * val -> val)
-               (x, y)
-               -> k * exn
+             ($`*extern*`.caml_lessequal : val * val -> val) (x, y) -> k
              where k (Pccall_1) =
                let untagged = %untag_imm (Pccall_1) in
                switch untagged
@@ -65,9 +63,7 @@ apply ccall &toplevel
                  my_closure &my_alloc_region my_depth
                  : val =
            apply ccall &my_alloc_region
-             ($`*extern*`.caml_greaterequal : val * val -> val)
-               (x, y)
-               -> k * exn
+             ($`*extern*`.caml_greaterequal : val * val -> val) (x, y) -> k
              where k (Pccall_1) =
                let untagged = %untag_imm (Pccall_1) in
                switch untagged
@@ -144,15 +140,11 @@ apply ccall &toplevel
               | 1 -> k1
               where k1 =
                 apply direct(invalid_arg_1_1 &my_alloc_region)
-                  ($invalid_arg_7 : _ -> imm tagged)
-                    ($immstring_3)
-                    -> never * exn)
+                  ($invalid_arg_7 : _ -> imm tagged) ($immstring_3) -> never)
              where k (prim : imm) =
                let cse_param = prim in
                (apply ccall &my_alloc_region
-                  ($`*extern*`.caml_create_bytes : val -> val)
-                    (32)
-                    -> k * exn
+                  ($`*extern*`.caml_create_bytes : val -> val) (32) -> k
                   where k (result) =
                     (cont k (0L)
                        where rec k (for_counter_naked : int64) =
@@ -183,7 +175,7 @@ apply ccall &toplevel
                                 apply direct(char_hex_6_1 &my_alloc_region)
                                   ($char_hex_14 : _ -> imm tagged)
                                     (int_lsr)
-                                    -> k2 * exn)
+                                    -> k2)
                                  where k2 (apply_result : imm tagged) =
                                    let int_mul = %int_barith.mul (i, 2) in
                                    let prim_4 =
@@ -205,7 +197,7 @@ apply ccall &toplevel
                                             &my_alloc_region)
                                        ($char_hex_14 : _ -> imm tagged)
                                          (int_and)
-                                         -> k2 * exn)
+                                         -> k2)
                                       where k2 (apply_result_1 : imm tagged) =
                                         let int_add =
                                           %int_barith.add (int_mul, 1)

@@ -4,7 +4,7 @@ let $first_const_0 = Block 0 () in
    let next_depth = rec_info (succ my_depth) in
    let f = %project_value_slot.[aux].[f] (my_closure) in
    let next = %project_value_slot.[aux].[next] (my_closure) in
-   apply &my_alloc_region inlined(hint) next (s) -> k1 * exn
+   apply &my_alloc_region inlined(hint) next (s) -> k1
      where k1 (`*match*` : [ 0 | 0 of val * val ]) =
        ((let prim = %is_int (`*match*`) in
          let Pisint = %tag_imm (prim) in
@@ -17,12 +17,12 @@ let $first_const_0 = Block 0 () in
           where k1 =
             let Pfield = %block_load.[`1`] (`*match*`) in
             ((let Pfield_1 = %block_load.[`0`] (`*match*`) in
-              apply &my_alloc_region f (acc, Pfield_1) -> k1 * exn)
+              apply &my_alloc_region f (acc, Pfield_1) -> k1)
                where k1 (apply_result) =
                  apply direct(aux_1 &my_alloc_region)
                    my_closure ~ depth my_depth -> next_depth
                      (apply_result, Pfield)
-                     -> ret * exn))
+                     -> ret))
  in
  let code inline(always) size(52)
        fold_left_0 (f : val, acc, param : [ 0 of [ 0 of val * val ] ])
@@ -34,7 +34,7 @@ let $first_const_0 = Block 0 () in
    with { f = f; next = next }
    in
    let Pmixedfield = %block_load.[`0`] (`*match*`) in
-   apply direct(aux_1 &my_alloc_region) aux (acc, Pmixedfield) -> ret * exn
+   apply direct(aux_1 &my_alloc_region) aux (acc, Pmixedfield) -> ret
  in
  let code size(39)
        `fn[match_in_match_seq.ml:35,14--125]_3` (s : val)
@@ -49,7 +49,7 @@ let $first_const_0 = Block 0 () in
      %project_value_slot.[`fn[match_in_match_seq.ml:35,14--125]`].[next_1]
        (my_closure)
    in
-   apply &my_alloc_region inlined(hint) next (s) -> k1 * exn
+   apply &my_alloc_region inlined(hint) next (s) -> k1
      where k1 (`*match*` : [ 0 | 0 of val * val ]) =
        ((let prim = %is_int (`*match*`) in
          let Pisint = %tag_imm (prim) in
@@ -62,7 +62,7 @@ let $first_const_0 = Block 0 () in
           where k1 =
             let Pfield = %block_load.[`1`] (`*match*`) in
             ((let Pfield_1 = %block_load.[`0`] (`*match*`) in
-              apply &my_alloc_region f (Pfield_1) -> k1 * exn)
+              apply &my_alloc_region f (Pfield_1) -> k1)
                where k1 (apply_result : val) =
                  let Pmakeblock =
                    %block.[`0`].my_alloc_region (apply_result, Pfield)
@@ -96,7 +96,7 @@ let $first_const_0 = Block 0 () in
    let next_depth = rec_info (succ my_depth) in
    let f = %project_value_slot.[aux_1].[f_2] (my_closure) in
    let next = %project_value_slot.[aux_1].[next_2] (my_closure) in
-   apply &my_alloc_region inlined(hint) next (s) -> k1 * exn
+   apply &my_alloc_region inlined(hint) next (s) -> k1
      where k1 (`*match*` : [ 0 | 0 of val * val ]) =
        ((let prim = %is_int (`*match*`) in
          let Pisint = %tag_imm (prim) in
@@ -109,7 +109,7 @@ let $first_const_0 = Block 0 () in
           where k1 =
             let s' = %block_load.[`1`] (`*match*`) in
             let x = %block_load.[`0`] (`*match*`) in
-            (apply &my_alloc_region f (x) -> k3 * exn
+            (apply &my_alloc_region f (x) -> k3
                where k3 (apply_result : [ 0 |1 ]) =
                  ((let untagged = %untag_imm (apply_result) in
                    switch untagged
@@ -124,7 +124,7 @@ let $first_const_0 = Block 0 () in
                    (my_closure ~ depth my_depth -> next_depth
                     : _ -> [ 0 | 0 of val * val ])
                      (s')
-                     -> ret * exn
+                     -> ret
                where k1 =
                  let Pmakeblock = %block.[`0`].my_alloc_region (x, s') in
                  cont ret (Pmakeblock)))
@@ -197,7 +197,7 @@ let $first_const_0 = Block 0 () in
    apply direct(unfold_6 &my_alloc_region)
      (unfold : _ -> [ 0 of [ 0 of val * val ] ])
        (`fn[match_in_match_seq.ml:55,11--63]`, lo)
-       -> ret * exn
+       -> ret
  in
  let code size(3) stub
        `fn[match_in_match_seq.ml:57,33--36]_11`
@@ -221,7 +221,7 @@ let $first_const_0 = Block 0 () in
    apply direct(fold_left_0 &my_alloc_region)
      (fold_left : _ -> imm tagged)
        (`fn[match_in_match_seq.ml:57,33--36]`, 0, s)
-       -> ret * exn
+       -> ret
  in
  let code size(5)
        `fn[match_in_match_seq.ml:60,28--44]_13` (i : imm tagged)
@@ -243,7 +243,7 @@ let $first_const_0 = Block 0 () in
    let ints = %project_value_slot.[foo].[ints] (my_closure) in
    let sum = %project_value_slot.[foo].[sum] (my_closure) in
    apply direct(ints_8 &my_alloc_region)
-     (ints : _ -> [ 0 of [ 0 of val * val ] ]) (0, 11) -> k3 * exn
+     (ints : _ -> [ 0 of [ 0 of val * val ] ]) (0, 11) -> k3
      where k3 (apply_result : [ 0 of [ 0 of val * val ] ]) =
        let `fn[match_in_match_seq.ml:60,28--44]` =
          closure `fn[match_in_match_seq.ml:60,28--44]_13`
@@ -252,15 +252,15 @@ let $first_const_0 = Block 0 () in
        apply direct(filter_4 &my_alloc_region)
          (filter : _ -> [ 0 of [ 0 of val * val ] ])
            (`fn[match_in_match_seq.ml:60,28--44]`, apply_result)
-           -> k2 * exn
+           -> k2
      where k2 (apply_result : [ 0 of [ 0 of val * val ] ]) =
        apply direct(map_2 &my_alloc_region)
          (map : _ -> [ 0 of [ 0 of val * val ] ])
            (square, apply_result)
-           -> k1 * exn
+           -> k1
      where k1 (apply_result : [ 0 of [ 0 of val * val ] ]) =
        apply direct(sum_10 &my_alloc_region)
-         (sum : _ -> imm tagged) (apply_result) -> ret * exn
+         (sum : _ -> imm tagged) (apply_result) -> ret
  in
  (let fold_left = closure fold_left_0 @fold_left &toplevel in
   let map = closure map_2 @map &toplevel in

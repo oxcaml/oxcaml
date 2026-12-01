@@ -13,7 +13,7 @@ let code loopify(never) size(33) newer_version_of(main_0)
            | 0 -> k (1i)
            | 1 -> k1)
           where k1 =
-            (apply &my_alloc_region f (0) -> k1 * exn
+            (apply &my_alloc_region f (0) -> k1
                where k1 (param : imm tagged) =
                  cont k (1i))))
     where k (cse_param : imm) =

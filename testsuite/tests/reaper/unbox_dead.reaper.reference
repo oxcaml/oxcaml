@@ -21,11 +21,11 @@ let code inline(never) loopify(never) size(65) newer_version_of(f_0)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   apply ccall noalloc &my_alloc_region
-    ($`*extern*`.sqrt : float -> float) (0x1p+1) -> k * exn
+    ($`*extern*`.sqrt : float -> float) (0x1p+1) -> k
     where k (a : float) =
       let a_into_a_field_unboxed_float = a in
       (apply direct(go2_2_1 &my_alloc_region)
-         ($go2_8 : _ -> float) (a_into_a_field_unboxed_float) -> k * exn
+         ($go2_8 : _ -> float) (a_into_a_field_unboxed_float) -> k
          where k (a_into_r1_field_unboxed_float : float) =
            ((let prim = a_into_r1_field_unboxed_float in
              let prim_1 = %float_comp.gt (prim, 0x1p+0) in
@@ -41,7 +41,7 @@ let code inline(never) loopify(never) size(65) newer_version_of(f_0)
                     ($`*extern*`.caml_ml_output
                      : val * val * val * val -> val)
                       (stdout, $immstring_2, 0, 1)
-                      -> k2 * exn
+                      -> k2
                     where k2 (function_return) =
                       cont k1
                     where k1 =
@@ -55,14 +55,14 @@ let code inline(never) loopify(never) size(65) newer_version_of(f_0)
                      (apply direct(go2_2_1 &my_alloc_region)
                         ($go2_8 : _ -> float)
                           (a_into_a_field_unboxed_float)
-                          -> k2 * exn
+                          -> k2
                         where k2
                                 (a_into_function_return_0_go2_2_field_unboxed_float :
                                    float) =
                           cont k1)
                    where k1 =
                      (apply direct(go_1_1 &my_alloc_region)
-                        ($go_7 : _ -> unit) -> k1 * exn
+                        ($go_7 : _ -> unit) -> k1
                         where k1 =
                           cont k)
                    where k =
@@ -74,10 +74,10 @@ let code inline(never) loopify(never) size(65) newer_version_of(f_0)
                        ($`*extern*`.caml_ml_output
                         : val * val * val * val -> imm tagged)
                          (stdout, $immstring_4, 0, 1)
-                         -> ret * exn)))
+                         -> ret)))
 in
 let $f_6 = closure f_0_1 @f &toplevel in
-apply direct(f_0_1 &toplevel) ($f_6 : _ -> imm tagged) (0) -> k3 * exn
+apply direct(f_0_1 &toplevel) ($f_6 : _ -> imm tagged) (0) -> k3
   where k3 (function_return : imm tagged) =
     cont k2
   where k2 =
@@ -90,7 +90,7 @@ apply direct(f_0_1 &toplevel) ($f_6 : _ -> imm tagged) (0) -> k3 * exn
     (apply ccall &toplevel inlining_state(depth(20))
        ($`*extern*`.caml_ml_output : val * val * val * val -> val)
          (stdout, $immstring_5, 0, 1)
-         -> k2 * exn
+         -> k2
        where k2 (function_return) =
          cont k1
        where k1 =

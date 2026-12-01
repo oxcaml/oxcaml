@@ -13,7 +13,7 @@ let code loopify(never) size(21) newer_version_of(send_0)
       let `*match*_1` = %block_load.[`0`] (`*match*`) in
       let Pfield = %block_load.[`1`] (`*match*_1`) in
       let Pfield_1 = %block_load.[`0`] (`*match*_1`) in
-      apply &my_alloc_region c (Pfield_1, Pfield) -> ret * exn
+      apply &my_alloc_region c (Pfield_1, Pfield) -> ret
 in
 let $send_1 = closure send_0_1 @send &toplevel in
 let code loopify(never) size(7) newer_version_of(create_1)

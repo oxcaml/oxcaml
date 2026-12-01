@@ -13,7 +13,7 @@ let $first_const_0 = Block 0 () in
    let some = %project_value_slot.[f].[some] (my_closure) in
    let a = %block.[`0`].my_alloc_region (x) in
    apply direct(some_0 &my_alloc_region)
-     (some : _ -> [ 0 | 0 of val ]) (x) -> k1 * exn
+     (some : _ -> [ 0 | 0 of val ]) (x) -> k1
      where k1 (b : [ 0 | 0 of val ]) =
        let Pmakeblock = %block.[`0`].my_alloc_region (a, b) in
        cont ret (Pmakeblock)
@@ -25,7 +25,7 @@ let $first_const_0 = Block 0 () in
    let next_depth = rec_info (succ my_depth) in
    let some = %project_value_slot.[g].[some_1] (my_closure) in
    apply direct(some_0 &my_alloc_region)
-     (some : _ -> [ 0 | 0 of val ]) (x) -> k1 * exn
+     (some : _ -> [ 0 | 0 of val ]) (x) -> k1
      where k1 (a : [ 0 | 0 of val ]) =
        let b = %block.[`0`].my_alloc_region (x) in
        let Pmakeblock = %block.[`0`].my_alloc_region (a, b) in
@@ -37,7 +37,7 @@ let $first_const_0 = Block 0 () in
          : [ 0 of [ 0 | 0 of val ] * [ 0 | 0 of val ] ] =
    let next_depth = rec_info (succ my_depth) in
    let Pfield = %block_load.[`1`] ($Cross_function_cse_a.) in
-   apply &my_alloc_region inlined(always) Pfield (x) -> ret * exn
+   apply &my_alloc_region inlined(always) Pfield (x) -> ret
  in
  let code size(7)
        g_classic_4 (x)
@@ -45,7 +45,7 @@ let $first_const_0 = Block 0 () in
          : [ 0 of [ 0 | 0 of val ] * [ 0 | 0 of val ] ] =
    let next_depth = rec_info (succ my_depth) in
    let Pfield = %block_load.[`2`] ($Cross_function_cse_a.) in
-   apply &my_alloc_region inlined(always) Pfield (x) -> ret * exn
+   apply &my_alloc_region inlined(always) Pfield (x) -> ret
  in
  let some = closure some_0 @some &toplevel in
  let f = closure f_1 @f &toplevel with { some = some } in

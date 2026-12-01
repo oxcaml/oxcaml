@@ -5,7 +5,7 @@ let code loopify(never) size(7) stub
         : imm tagged =
   let f = %project_value_slot.[partial_f].[f] (my_closure) in
   apply &my_alloc_region inlined(forward)
-    (f : imm tagged * imm tagged -> imm tagged) (0, param1) -> ret * exn
+    (f : imm tagged * imm tagged -> imm tagged) (0, param1) -> ret
 in
 let code loopify(never) size(3) newer_version_of(f_0)
       f_0_1 (x : imm tagged, y : imm tagged)

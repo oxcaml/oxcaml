@@ -21,8 +21,7 @@ in
 let $F2_2 = closure F2_1_1 @F2 &toplevel in
 let code loopify(never) size(13) newer_version_of(F3_2)
       F3_2_1 (M1 : val, M2 : val) my_closure &my_alloc_region my_depth : val =
-  apply direct(F2_1_1 &my_alloc_region)
-    ($F2_2 : _ -> val) (M1, M2) -> k * exn
+  apply direct(F2_1_1 &my_alloc_region) ($F2_2 : _ -> val) (M1, M2) -> k
     where k (include : val) =
       let Pfield = %block_load.[`0`] (include) in
       let Pmakeblock = %block.[`0`].my_alloc_region (Pfield, 0) in

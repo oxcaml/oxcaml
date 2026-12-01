@@ -59,9 +59,7 @@ let code loopify(never) size(21) newer_version_of(test_int64_3)
    let prim_3 = %num_conv.[`imm`].[`int64`] (prim_2) in
    let int64_of_int_1 = %box_num.`int64`.my_alloc_region (prim_3) in
    apply direct(add_int64_0_1 &my_alloc_region)
-     ($add_int64_1 : _ -> int64 boxed)
-       (int64_of_int_1, int64_of_int)
-       -> k * exn)
+     ($add_int64_1 : _ -> int64 boxed) (int64_of_int_1, int64_of_int) -> k)
     where k (apply_result : int64 boxed) =
       let prim = %unbox_num.`int64` (apply_result) in
       let prim_1 = %num_conv.[`int64`].[`imm`] (prim) in
@@ -80,9 +78,7 @@ let code loopify(never) size(25) newer_version_of(test_int32_4)
    let prim_3 = %num_conv.[`imm`].[`int32`] (prim_2) in
    let int32_of_int_1 = %box_num.`int32`.my_alloc_region (prim_3) in
    apply direct(add_int32_1_1 &my_alloc_region)
-     ($add_int32_2 : _ -> int32 boxed)
-       (int32_of_int_1, int32_of_int)
-       -> k * exn)
+     ($add_int32_2 : _ -> int32 boxed) (int32_of_int_1, int32_of_int) -> k)
     where k (apply_result : int32 boxed) =
       let prim = %unbox_num.`int32` (apply_result) in
       let prim_1 = %num_conv.[`int32`].[`imm`] (prim) in
@@ -103,7 +99,7 @@ let code loopify(never) size(22) newer_version_of(test_nativeint_5)
    apply direct(add_nativeint_2_1 &my_alloc_region)
      ($add_nativeint_3 : _ -> nativeint boxed)
        (nativeint_of_int_1, nativeint_of_int)
-       -> k * exn)
+       -> k)
     where k (apply_result : nativeint boxed) =
       let prim = %unbox_num.`nativeint` (apply_result) in
       let prim_1 = %num_conv.[`nativeint`].[`imm`] (prim) in
@@ -145,9 +141,7 @@ let code loopify(never) size(23) newer_version_of(test_float_8)
    let prim_3 = %num_conv.[`imm`].[`float`] (prim_2) in
    let float_of_int_1 = %box_num.`float`.my_alloc_region (prim_3) in
    apply direct(add_float_6_1 &my_alloc_region)
-     ($add_float_7 : _ -> float boxed)
-       (float_of_int_1, float_of_int)
-       -> k * exn)
+     ($add_float_7 : _ -> float boxed) (float_of_int_1, float_of_int) -> k)
     where k (apply_result : float boxed) =
       let prim = %unbox_num.`float` (apply_result) in
       let prim_1 = %num_conv.[`float`].[`imm`] (prim) in
@@ -168,7 +162,7 @@ let code loopify(never) size(23) newer_version_of(test_float32_9)
    apply direct(add_float32_7_1 &my_alloc_region)
      ($add_float32_8 : _ -> float32 boxed)
        (float32_of_int_1, float32_of_int)
-       -> k * exn)
+       -> k)
     where k (apply_result : float32 boxed) =
       let prim = %unbox_num.fnt32 (apply_result) in
       let prim_1 = %num_conv.[`float32`].[`imm`] (prim) in
@@ -197,8 +191,7 @@ let code loopify(never) size(29) newer_version_of(test_value_slot_10)
   let read = closure read_11_1 @read &my_alloc_region &`region`
   with { b = b }
   in
-  apply direct(read_11_1 &my_alloc_region)
-    (read : _ -> imm tagged) (0) -> k * exn
+  apply direct(read_11_1 &my_alloc_region) (read : _ -> imm tagged) (0) -> k
     where k (apply_result : imm tagged) =
       let int_add = %int_barith.add (apply_result, 1) in
       let `unit` = %end_region (`region`) in
@@ -209,7 +202,7 @@ let $test_value_slot_11 =
 in
 let code inline(never) loopify(never) size(6) newer_version_of(indirect_14)
       indirect_14_1 (read : val) my_closure &my_alloc_region my_depth =
-  apply &my_alloc_region read (0) -> ret * exn
+  apply &my_alloc_region read (0) -> ret
 in
 let $indirect_13 = closure indirect_14_1 @indirect &toplevel in
 let code inline(never) loopify(never) size(6) newer_version_of(read_13)
@@ -234,7 +227,7 @@ let code loopify(never) size(29) newer_version_of(test_value_slot_not_unboxed_12
   with { b_1 = b }
   in
   apply direct(indirect_14_1 &my_alloc_region)
-    ($indirect_13 : _ -> imm tagged) (read) -> k * exn
+    ($indirect_13 : _ -> imm tagged) (read) -> k
     where k (apply_result : imm tagged) =
       let int_add = %int_barith.add (apply_result, 1) in
       let `unit` = %end_region (`region`) in
@@ -269,7 +262,7 @@ let code loopify(never) size(23) newer_version_of(test_pair_16)
     %block.[`0`].my_alloc_region (int64_of_int_1, int64_of_int)
   in
   apply direct(pair_first_15_1 &my_alloc_region)
-    ($pair_first_14 : _ -> imm tagged) (Pmakeblock) -> ret * exn
+    ($pair_first_14 : _ -> imm tagged) (Pmakeblock) -> ret
 in
 let $test_pair_15 = closure test_pair_16_1 @test_pair &toplevel in
 let $. =

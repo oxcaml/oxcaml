@@ -95,7 +95,7 @@ let $f_2 = closure f_0_1 @f &toplevel in
 apply direct(f_0_1 &toplevel)
   ($f_2 : _ -> [ 0 | 0 of [ 0 of imm tagged * imm tagged ] ])
     ($const_block_1, $const_block_1)
-    -> k1 * exn
+    -> k1
   where k1 (param : [ 0 | 0 of [ 0 of imm tagged * imm tagged ] ]) =
     cont k
   where k =

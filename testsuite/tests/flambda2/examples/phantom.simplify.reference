@@ -110,7 +110,7 @@ let $is_true_6 = closure is_true_1_1 @is_true &toplevel in
 let code inline(always) loopify(never) size(176) newer_version_of(Make_0)
       Make_0_1 (F : val) my_closure &my_alloc_region my_depth : val =
   apply ccall noalloc &my_alloc_region
-    ($`*extern*`.caml_fresh_oo_id : val -> val) (0) -> k * exn
+    ($`*extern*`.caml_fresh_oo_id : val -> val) (0) -> k
     where k (Pccall) =
       let UndecidedLit =
         %block.immut_uniq.[`248`].my_alloc_region ($immstring_0, Pccall)
@@ -136,7 +136,7 @@ let $Make_5 = closure Make_0_1 @Make &toplevel in
 let code inline(always) loopify(never) size(176) newer_version_of(Make2_5)
       Make2_5_1 (F : val) my_closure &my_alloc_region my_depth : val =
   apply ccall noalloc &my_alloc_region inlining_state(depth(1))
-    ($`*extern*`.caml_fresh_oo_id : val -> val) (0) -> k * exn
+    ($`*extern*`.caml_fresh_oo_id : val -> val) (0) -> k
     where k (Pccall) =
       let UndecidedLit =
         %block.immut_uniq.[`248`].my_alloc_region ($immstring_0, Pccall)

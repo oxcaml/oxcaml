@@ -7,7 +7,7 @@ let code loopify(never) size(5) newer_version_of(always_0_0)
     ($Hidden_identity.camlHidden_identity__hidden_identity_1
      : _ -> imm tagged)
       (0)
-      -> k * exn
+      -> k
     where k (param_1) =
       cont ret (0)
 in
