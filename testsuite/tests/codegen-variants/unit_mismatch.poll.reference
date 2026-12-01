@@ -1,6 +1,6 @@
-File "fp_mismatch.ml", line 1:
-Error: File fp_unit.cmx, which contains unit Fp_unit,
+File "unit_mismatch.ml", line 1:
+Error: File sc_unit.cmx, which contains unit Sc_unit,
        was compiled with codegen configuration
-       [frame_pointers=true, stack_checks=false, address_sanitizer=false, poll_insertion=false],
+       [frame_pointers=false, stack_checks=false, address_sanitizer=false, poll_insertion=true],
        which is incompatible with this invocation's
        [frame_pointers=false, stack_checks=false, address_sanitizer=false, poll_insertion=false]
