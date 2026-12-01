@@ -1133,17 +1133,28 @@ let rec compute_specialized_continuation ~simplify_expr ~original_cont
   in
   let use_with_extra_args =
     let extra_arg_types =
-      List.mapi
-        (fun i param ->
-          let kind = K.With_subkind.kind (Bound_parameter.kind param) in
-          match extra_args with
-          | Invalid -> T.bottom kind
-          | Ok extra_args -> (
-            match (List.nth extra_args i : EPA.Extra_arg.t) with
+      match extra_args with
+      | Invalid ->
+        (* CR bclement and ncourant: This should cause the use to become
+           invalid. *)
+        List.map
+          (fun param ->
+            let kind = K.With_subkind.kind (Bound_parameter.kind param) in
+            T.bottom kind)
+          (Bound_parameters.to_list extra_params)
+      | Ok extra_args ->
+        List.map2
+          (fun param (arg : EPA.Extra_arg.t) ->
+            let kind = K.With_subkind.kind (Bound_parameter.kind param) in
+            match arg with
             | Already_in_scope simple -> T.alias_type_of kind simple
             | New_let_binding _ | New_let_binding_with_named_args _ ->
-              T.unknown kind))
-        (Bound_parameters.to_list extra_params)
+              (* CR bclement and ncourant: this will lose some equations in the
+                 types in case of unboxing, which we could recover with an
+                 annotation on the parameters ("computed extra parameters"). *)
+              T.unknown kind)
+          (Bound_parameters.to_list extra_params)
+          extra_args
     in
     One_continuation_use.create
       (One_continuation_use.use_kind use)
