@@ -208,8 +208,11 @@ let rec simplify_expr dacc expr ~down_to_up :
         ~down_to_up
     | Apply apply ->
       let dacc =
+        let is_tail =
+          Downwards_env.apply_is_in_tail_position (DA.denv dacc) apply
+        in
         DA.charge_speculative_inlining_budget dacc
-          (Cost_metrics.from_size (Code_size.apply apply))
+          (Cost_metrics.from_size (Code_size.apply ~is_tail apply))
       in
       Simplify_apply_expr.simplify_apply ~simplify_expr ~rebuild_expr dacc apply
         ~down_to_up
