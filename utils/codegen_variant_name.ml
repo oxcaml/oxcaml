@@ -72,14 +72,14 @@ let equal_token t1 t2 =
 
 let compare_token t1 t2 = String.compare (token_name t1) (token_name t2)
 
-(* Per-token data tables: the single source of the name/flag scheme.  The
-   Makefile-side tables in Makefile.codegen-variants are a second encoder of
-   these and must be kept in sync.  What catches drift: the consistency
-   test keeps the NAMES honest; ocamlopt-axis drift shows up as fingerprint
-   mismatches when the variant trees are built; and the cc/aspp/OCAMLPARAM
-   columns are asserted against these tables when stdlib/dune_rules/gen.ml
-   parses the build-settings records (no fingerprint covers runtime C or
-   assembler flags). *)
+(* Per-token data tables: the single source of the name/flag scheme: the
+   rules of the runtime archives and of the stdlib trees are generated
+   from them (stdlib/dune_rules/gen.ml).  The tables in
+   Makefile.codegen-variants are a second encoder of the OCAMLPARAM keys
+   and of the C flags, and must stay in sync.  What catches drift: the
+   consistency test keeps the NAMES honest; OCAMLPARAM drift is a
+   fingerprint mismatch when the variant trees are built; the stubs of
+   the variant contexts check their C flags (otherlibs/unix). *)
 
 let ocamlopt_flag token ~enabled =
   match token, enabled with

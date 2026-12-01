@@ -25,10 +25,8 @@ let fprintf = Printf.fprintf
 module StrTbl = Hashtbl.Make (String)
 module StrSet = Set.Make (String)
 
-(* Parse a file of "key1: val1 val2 val3" lines.  A key may appear on
-   several lines (e.g. the per-variant "codegen_variant" records); every
-   occurrence is kept, in file order. *)
-let parse_table filename : string list list StrTbl.t =
+(* Parse a file of "key1: val1 val2 val3" lines *)
+let parse_table filename : string list StrTbl.t =
   let table = StrTbl.create 10 in
   let process_line s =
     match String.index_opt s ':' with
@@ -40,8 +38,7 @@ let parse_table filename : string list list StrTbl.t =
          |> String.split_on_char ' '
          |> List.filter (fun s -> s <> "")
        in
-       let prev = try StrTbl.find table key with Not_found -> [] in
-       StrTbl.replace table key (prev @ [vals])
+       StrTbl.replace table key vals
   in
   In_channel.with_open_text filename (fun ch ->
     while
@@ -158,82 +155,24 @@ let gen_rule ~ppf ~tgt_file ~base ~deps ~variant =
 
 let settings_table = parse_table Sys.argv.(1)
 let setting s =
-  match StrTbl.find settings_table s with
-  | [vals] -> vals
-  | _ :: _ :: _ -> failwith ("Duplicated build_setting " ^ s)
-  | [] | exception Not_found -> failwith ("Missing build_setting " ^ s)
+  try StrTbl.find settings_table s
+  with Not_found -> failwith ("Missing build_setting " ^ s)
 
-(* All the value lines for a key that may legitimately appear on several
-   lines (or not at all). *)
-let multi_setting s =
-  try StrTbl.find settings_table s with Not_found -> []
-
-(* The per-variant build records written by Makefile.upstream, one line per
-   codegen variant in the configure-computed list (base is not in it):
-     "codegen_variant: <name>|<ocamlopt>|<cc>|<aspp>|<OCAMLPARAM>"
-   gen.ml consumes the flag fields verbatim: the name->flag derivation
-   lives in Makefile.codegen-variants (the Makefile-side encoding of
-   utils/codegen_variant_name.ml's tables).  Because no fingerprint covers
-   the runtime cc/aspp flags (and nothing else would catch OCAMLPARAM
-   drift), every parsed record is asserted against the flags the linked
-   copy of codegen_variant_name.ml derives for the name, failing
-   generation when the two encoders have drifted.  Kept as functions:
-   unconfigured trees have empty values for these keys, and only the code
-   paths that need them may evaluate them. *)
-type codegen_variant_record = {
-  cv_name : Codegen_variant_name.t;
-  cv_ocamlopt_flags : string list;
-  cv_cc_flags : string list;
-  cv_aspp_flags : string list;
-}
-
-let codegen_variant_records () =
-  multi_setting "codegen_variant"
-  |> List.map (fun vals ->
-    let line = String.concat " " vals in
-    match String.split_on_char '|' line with
-    | [name; ocamlopt; cc; aspp; ocamlparam] ->
-       let words s =
-         String.split_on_char ' ' s |> List.filter (fun s -> s <> "")
-       in
-       let name = String.trim name in
-       let cv_name =
-         match Codegen_variant_name.of_string name with
-         | Some n -> n
-         | None ->
-            failwith (sprintf "Invalid codegen variant name %S" name)
-       in
-       let check_drift column expected actual =
-         if not (List.equal String.equal expected actual) then
-           failwith
-             (sprintf
-                "codegen_variant record for %S: %s flags [%s] disagree \
-                 with [%s] from utils/codegen_variant_name.ml; the tables \
-                 in Makefile.codegen-variants have drifted from it"
-                name column
-                (String.concat " " actual)
-                (String.concat " " expected))
-       in
-       check_drift "ocamlopt"
-         (Codegen_variant_name.ocamlopt_flags cv_name) (words ocamlopt);
-       check_drift "cc"
-         (Codegen_variant_name.variant_cc_flags cv_name) (words cc);
-       check_drift "aspp"
-         (Codegen_variant_name.variant_aspp_flags cv_name) (words aspp);
-       check_drift "OCAMLPARAM"
-         [String.concat "," (Codegen_variant_name.ocamlparams cv_name)]
-         [String.trim ocamlparam];
-       { cv_name;
-         cv_ocamlopt_flags = words ocamlopt;
-         cv_cc_flags = words cc;
-         cv_aspp_flags = words aspp }
-    | _ -> failwith ("Malformed codegen_variant record: " ^ line))
+(* The codegen variants that configure selected, besides base:
+   Makefile.upstream writes their names, and the flags of each one are
+   those of the linked copy of utils/codegen_variant_name.ml.  A function:
+   only the rules of the bootstrap build have this setting. *)
+let codegen_variants () =
+  setting "codegen_variants"
+  |> List.map (fun name ->
+    match Codegen_variant_name.of_string name with
+    | Some variant -> variant
+    | None -> failwith ("Invalid codegen variant name " ^ name))
 
 let module_deps_table filename =
   parse_table filename
   |> StrTbl.to_seq
-  |> Seq.map (fun (tgt_file, deps_lines) ->
-    let deps = List.concat deps_lines in
+  |> Seq.map (fun (tgt_file, deps) ->
     let strip s =
       if String.starts_with s ~prefix:"./" then
         String.sub s 2 (String.length s - 2)
@@ -262,9 +201,8 @@ let iter_module_deps table f =
    - [`Variant name]: the sibling stdlib/build_<name> tree serving the named
      codegen variant (absolute naming: build_fp is always the
      frame-pointer tree). Only the native artifacts are rebuilt, by
-     boot_ocamlopt with the variant's per-axis ocamlopt flags (from the
-     codegen_variant build-settings record) prepended to the stdlib flags,
-     from the sources of stdlib/build (see gen_rule);
+     boot_ocamlopt with the variant's per-axis ocamlopt flags prepended to
+     the stdlib flags, from the sources of stdlib/build (see gen_rule);
      the codegen-variant-agnostic byte artifacts (.cmi/.cmo/.cma/...) are
      copied from build/, and the variant's runtime archives (built by
      @runtime_variants; suffixed by the variant name's projection onto the
@@ -286,24 +224,24 @@ let[@inline never] [@local never] write_stdlib_dune ~variant ppf =
     | `Base -> "stdlib"
     | `Variant name -> "stdlib_" ^ name
   in
-  let record =
+  let built =
     match variant with
     | `Base -> None
     | `Variant name ->
        List.find_opt
-         (fun r -> String.equal (Codegen_variant_name.to_string r.cv_name) name)
-         (codegen_variant_records ())
+         (fun v -> String.equal (Codegen_variant_name.to_string v) name)
+         (codegen_variants ())
   in
   let active =
     match variant with
     | `Base -> true
-    | `Variant _ -> Option.is_some record
+    | `Variant _ -> Option.is_some built
   in
   if not active then fprintf ppf "(alias (name %s))\n" alias_name else
   let extra_native_flags =
-    match record with
+    match built with
     | None -> ""
-    | Some r -> String.concat " " r.cv_ocamlopt_flags
+    | Some v -> String.concat " " (Codegen_variant_name.ocamlopt_flags v)
   in
   let native_only = variant <> `Base in
   let rule_variant =
@@ -351,10 +289,9 @@ let[@inline never] [@local never] write_stdlib_dune ~variant ppf =
      an earlier build left in it, and an unsuffixed archive in a variant's
      tree would be the runtime of base. *)
   let codegen_suff =
-    match record with
+    match built with
     | None -> ""
-    | Some r ->
-       Codegen_variant_name.runtime_archive_suffix r.cv_name
+    | Some v -> Codegen_variant_name.runtime_archive_suffix v
   in
   let runtime_archives =
     [ "libcamlrun.a"; "libcamlrund.a"; "libcamlrun_pic.a";
@@ -522,12 +459,9 @@ let write_runtime_dune ppf =
      Codegen_variant.runtime_archive_suffix (utils/codegen_variant.ml,
      via the copied utils/codegen_variant_name.ml) and with the
      archive-name composition in asmcomp/asmlink.ml (runtime_lib), which
-     resolves these archives at link time. gen.ml is a standalone
-     generator that cannot depend on compilerlibs, so the per-variant
-     flags reach it through build_settings.txt (the codegen_variant record
-     lines, written by Makefile.upstream from Makefile.config).
+     resolves these archives at link time.
 
-     The per-record cc/aspp flags state the variant in full:
+     The cc/aspp flags of a variant state it in full:
      -DCAML_CODEGEN_VARIANT_EXPLICIT plus -D<macro>=1 for exactly the axes
      that are on.  The unsuffixed archives pass neither and take what m.h
      says, which defines no axis macro where there are variants.  The
@@ -535,25 +469,20 @@ let write_runtime_dune ppf =
      files need the macros too (amd64.S and arm64.S include m.h and test
      WITH_FRAME_POINTERS), hence the separate aspp list. *)
   let codegen_archive_sets =
-    match codegen_variant_records () with
-    | [] -> []
-    | records ->
-       List.filter_map
-         (fun r ->
-           let suffix =
-             Codegen_variant_name.runtime_archive_suffix r.cv_name
-           in
-           if suffix = "" then None
-           else
-             Some { cg_suffix = suffix;
-                    cg_cc_flags = r.cv_cc_flags;
-                    cg_aspp_flags = r.cv_aspp_flags })
-         records
-       (* One archive set per DISTINCT projection suffix: variants
-          differing only in non-runtime axes share archives (their records
-          carry identical runtime-axis cc/aspp flags by construction). *)
-       |> List.sort_uniq (fun c1 c2 ->
-            String.compare c1.cg_suffix c2.cg_suffix)
+    codegen_variants ()
+    |> List.filter_map (fun variant ->
+      (* One archive set per DISTINCT projection onto the runtime axes:
+         variants differing only in the other axes share archives. *)
+      let runtime = Codegen_variant_name.runtime_projection variant in
+      match Codegen_variant_name.runtime_archive_suffix runtime with
+      | "" -> None
+      | cg_suffix ->
+         Some { cg_suffix;
+                cg_cc_flags = Codegen_variant_name.variant_cc_flags runtime;
+                cg_aspp_flags =
+                  Codegen_variant_name.variant_aspp_flags runtime })
+    |> List.sort_uniq (fun c1 c2 ->
+         String.compare c1.cg_suffix c2.cg_suffix)
   in
   let variant_suff ~variant =
     match variant with

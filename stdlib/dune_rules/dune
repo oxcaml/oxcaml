@@ -5,7 +5,6 @@
  (deps
   ../../Makefile.upstream ../../Makefile.common ../../Makefile.config_if_required
   ../../Makefile.build_config ../../Makefile.config ../../Makefile.best_binaries
-  ../../Makefile.codegen-variants
   ../../Makefile.menhir ../../.depend.menhir ../../Makefile.dev ../StdlibModules)
  (action (chdir ../../ (run make -s -o config.status -f Makefile.upstream V=1 COMPUTE_DEPS=false stdlib/dune_rules/build_settings.txt stdlib/dune_rules/ld.conf))))
 
