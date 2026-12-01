@@ -17,11 +17,11 @@ let code loopify(never) size(19) newer_version_of(f_0)
    switch prim_1
      | 0 -> k2
      | 1 -> k3)
-    where k3 =
-      let Parrayrefs = %array_load.mut (arr, 0) in
-      cont k (Parrayrefs)
-    where k2 =
-      cont k1 pop(regular k1) ($camlArray_specialisation_examples__block_1)
+  where k3 =
+    let Parrayrefs = %array_load.mut (arr, 0) in
+    cont k (Parrayrefs)
+  where k2 =
+    cont k1 pop(regular k1) ($camlArray_specialisation_examples__block_1)
 in
 let $camlArray_specialisation_examples__f_2 = closure f_0_1 @f &toplevel in
 let code loopify(never) size(8) newer_version_of(g_1)
@@ -55,12 +55,12 @@ let code loopify(never) size(22) newer_version_of(i_3)
     switch untagged
       | 0 -> k3
       | 1 -> k2 (0))
-     where k3 =
-       let Parrayrefs = %array_load.`imm`.mut (a, 0) in
-       cont k2 (Parrayrefs))
-    where k2 (region_return : imm tagged) =
-      let `unit` = %end_region (`region`) in
-      cont k (region_return)
+   where k3 =
+     let Parrayrefs = %array_load.`imm`.mut (a, 0) in
+     cont k2 (Parrayrefs))
+  where k2 (region_return : imm tagged) =
+    let `unit` = %end_region (`region`) in
+    cont k (region_return)
 in
 let $camlArray_specialisation_examples__i_5 = closure i_3_1 @i &toplevel in
 let $camlArray_specialisation_examples =

@@ -165,18 +165,18 @@ let code loopify(never) size(30) newer_version_of(offset_lookup_table_5)
    switch prim
      | 0 -> k2 (1i)
      | 1 -> k3
-     where k3 =
-       let prim_1 = %int_comp.ne (i, 1) in
-       switch prim_1
-         | 0 -> k2 (2i)
-         | 1 -> k2 (3i))
-    where k2 (naked_immediate : imm) =
-      let tagged_scrutinee = %tag_imm (naked_immediate) in
-      let offset_scrutinee = %int_barith.add (tagged_scrutinee, -1) in
-      let arg =
-        %array_load.`imm` ($camlTOP8__switch_block_25, offset_scrutinee)
-      in
-      cont k (arg)
+   where k3 =
+     let prim_1 = %int_comp.ne (i, 1) in
+     switch prim_1
+       | 0 -> k2 (2i)
+       | 1 -> k2 (3i))
+  where k2 (naked_immediate : imm) =
+    let tagged_scrutinee = %tag_imm (naked_immediate) in
+    let offset_scrutinee = %int_barith.add (tagged_scrutinee, -1) in
+    let arg =
+      %array_load.`imm` ($camlTOP8__switch_block_25, offset_scrutinee)
+    in
+    cont k (arg)
 in
 let $camlTOP8__offset_lookup_table_24 =
   closure offset_lookup_table_5_1 @offset_lookup_table &toplevel
@@ -230,10 +230,10 @@ let code loopify(never) size(14) newer_version_of(poison_prevents_boolean_not_6)
   (let arg = %array_load.`int` ($camlTOP11__switch_block_32, b) in
    let final_arg = %int_barith.sub (1, b) in
    cont k2 (arg, final_arg))
-    where k2 (is_int : imm, unboxed_field_0_0) =
-      switch is_int
-        | 0 -> k (unboxed_field_0_0)
-        | 1 -> k (0)
+  where k2 (is_int : imm, unboxed_field_0_0) =
+    switch is_int
+      | 0 -> k (unboxed_field_0_0)
+      | 1 -> k (0)
 in
 let $camlTOP11__poison_prevents_boolean_not_31 =
   closure poison_prevents_boolean_not_6_1 @poison_prevents_boolean_not

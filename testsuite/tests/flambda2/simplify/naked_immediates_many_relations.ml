@@ -46,25 +46,25 @@ in
  switch untagged
    | 0 -> k1 (1i)
    | 1 -> k1 (0i))
-  where k1 (tag : imm) =
-    ((let Popaque = %opaque (1) in
-      let untagged = %untag_imm (Popaque) in
-      switch untagged
-        | 0 -> k1 (1i)
-        | 1 -> k1 (0i))
-       where k1 (tag_1 : imm) =
-         (switch tag
-            | 0 -> k1
-            | 1 -> k2
-            where k2 =
-              switch tag_1
-                | 0 -> error pop(regular error) ($camlTOP3__Pmakeblock_4)
-                | 1 -> k
-            where k1 =
-              switch tag_1
-                | 0 -> k
-                | 1 -> error pop(regular error) ($camlTOP3__Pmakeblock_4)))
-  where k =
-    let $camlTOP3 = Block 0 (0) in
-    cont done ($camlTOP3)
+where k1 (tag : imm) =
+  ((let Popaque = %opaque (1) in
+    let untagged = %untag_imm (Popaque) in
+    switch untagged
+      | 0 -> k1 (1i)
+      | 1 -> k1 (0i))
+   where k1 (tag_1 : imm) =
+     (switch tag
+        | 0 -> k1
+        | 1 -> k2
+      where k2 =
+        switch tag_1
+          | 0 -> error pop(regular error) ($camlTOP3__Pmakeblock_4)
+          | 1 -> k
+      where k1 =
+        switch tag_1
+          | 0 -> k
+          | 1 -> error pop(regular error) ($camlTOP3__Pmakeblock_4)))
+where k =
+  let $camlTOP3 = Block 0 (0) in
+  cont done ($camlTOP3)
 |}]
