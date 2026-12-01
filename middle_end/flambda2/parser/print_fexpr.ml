@@ -920,17 +920,12 @@ and code_binding ppf
     (pp_option ~space:Before
        (pp_like "fdo_entry_annotation%a" Fdo_annotation.With_body_hash.print))
     fdo_entry_annotation Flambda_colours.pop code_id id;
-  let { params; closure_var; region_vars; depth_var; ret_cont; exn_cont; body }
-      =
-    params_and_body
-  in
-  Format.fprintf ppf
-    "%a@]@ @[<hov 2>%a%a@ %a@]@ @[<hv 2>-> %a@ * %a@]%a%s@]@] =@ %a"
+  let { params; closure_var; region_vars; depth_var; body } = params_and_body in
+  Format.fprintf ppf "%a@]@ @[<hov 2>%a%a@ %a@]%a%s@]@] =@ %a"
     (kinded_parameters ~space:Before)
     params variable closure_var
     (alloc_mode_for_applications variable ~space:Before)
-    region_vars variable depth_var continuation_id ret_cont continuation_id
-    exn_cont
+    region_vars variable depth_var
     (pp_option ~space:Before (pp_like ": %a" arity))
     ret_arity
     (match result_mode with
