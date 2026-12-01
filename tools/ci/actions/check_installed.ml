@@ -553,7 +553,19 @@ let check_variant_consumers t packages =
     in
     let check_program program =
       let output = capture program [] in
-      if (output = "two domains") <> enabled "poll" then
+      (* What the runtime says when it refuses the second domain of a
+         program without polls is part of the message of the failure. *)
+      let limited = "compiled without poll insertion" in
+      let contains_limited =
+        let rec search i =
+          i + String.length limited <= String.length output
+          && (String.sub output i (String.length limited) = limited
+              || search (i + 1))
+        in
+        search 0
+      in
+      if not (if enabled "poll" then output = "two domains"
+              else contains_limited) then
         fail "%s is not linked for codegen variant %s, whose programs are \
               %scompiled with poll insertion: it printed %S" program variant
           (if enabled "poll" then "" else "not ") output
