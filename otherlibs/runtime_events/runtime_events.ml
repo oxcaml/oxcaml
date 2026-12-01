@@ -322,7 +322,13 @@ module User = struct
        memory: the number of buffers for a domain is equal to the
        maximum number of threads that requested a buffer concurrently,
        and we never free those buffers. *)
-    let create_buffer () = Bytes.create 1024 in
+    let create_buffer () =
+      (* RUNTIME_EVENTS_MAX_CUSTOM_VALUE_BYTES plus one 64-bit element for
+         the trailing byte recording how much padding was added to reach
+         a whole number of elements. *)
+      let write_buffer_size = 1024 + 8 in
+      Bytes.create write_buffer_size
+    in
     let open struct
       type buffer_cache = bytes Modes.Contended.t list Atomic.t
     end in
@@ -359,35 +365,7 @@ module User = struct
     (* only custom events need a write buffer *)
     match event.typ with
     | Type.Custom _ ->
-<<<<<<< OxCaml
         with_write_buffer (fun buf -> user_write buf event value)
-||||||| Upstream OCaml
-        let cache = Domain.DLS.get write_buffer in
-        let buf = Atomic.exchange cache Bytes.empty in
-        (* The buffer size is 1024 bytes. This size must be equal to
-           the maximum value length in the documentation of
-           [User.register] in runtime_events.mli, and to the size of
-           the consumer's read buffer in runtime_events_consumer.c. *)
-        let buf = if Bytes.length buf = 0 then Bytes.create 1024 else buf in
-        begin match user_write buf event value with
-        | () -> Atomic.set cache buf
-        | exception exn -> Atomic.set cache buf; raise exn
-        end
-=======
-        let cache = Domain.DLS.get write_buffer in
-        let buf = Atomic.exchange cache Bytes.empty in
-        let buf =
-          (* RUNTIME_EVENTS_MAX_CUSTOM_VALUE_BYTES plus one 64-bit element for
-             the trailing byte recording how much padding was added to reach
-             a whole number of elements. *)
-          let write_buffer_size = 1024 + 8 in
-          if Bytes.length buf = 0 then Bytes.create write_buffer_size else buf
-        in
-        begin match user_write buf event value with
-        | () -> Atomic.set cache buf
-        | exception exn -> Atomic.set cache buf; raise exn
-        end
->>>>>>> ocaml/ocaml#15077
     | Type.Unit | Type.Int | Type.Span ->
         user_write Bytes.empty event value
 
