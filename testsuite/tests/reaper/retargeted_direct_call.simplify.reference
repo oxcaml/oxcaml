@@ -1,0 +1,170 @@
+let code two_1 deleted in
+let code id1_2 deleted in
+let code id2_3 deleted in
+let code run1_0 deleted in
+let code two_5 deleted in
+let code id1_6 deleted in
+let code id2_7 deleted in
+let code run2_4 deleted in
+let code inline(never) loopify(never) size(1) newer_version_of(two_1)
+      two_1_1 (x) my_closure &my_alloc_region my_depth : val * val =
+  goto ret (x, x)
+in
+let $two_2 = closure two_1_1 @two &toplevel in
+let $jb_5 = Block 1 ($two_2) in
+let code inline(never) loopify(never) size(1) newer_version_of(id2_3)
+      id2_3_1 (x) my_closure &my_alloc_region my_depth =
+  goto ret (x)
+in
+let $id2_4 = closure id2_3_1 @id2 &toplevel in
+let code inline(never) loopify(never) size(1) newer_version_of(id1_2)
+      id1_2_1 (x) my_closure &my_alloc_region my_depth =
+  goto ret (x)
+in
+let $id1_3 = closure id1_2_1 @id1 &toplevel in
+let code inline(never) loopify(never) size(60) newer_version_of(run1_0)
+      run1_0_1 (z : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let Popaque = %opaque (1) in
+  (let untagged = %untag_imm (Popaque) in
+   switch untagged
+     | 0 -> k1
+     | 1 -> k2)
+    where k2 =
+      (apply direct(id1_2_1 &my_alloc_region) inlining_state(depth(1))
+         ($id1_3 : _ -> [ 0 of val |1 of val ]) ($jb_5) -> k2
+         where k2 (k : [ 0 of val |1 of val ]) =
+           let prim = %get_tag (k) in
+           switch prim
+             | 0 -> exn pop(reraise exn) ($Stdlib.camlStdlib__Exit1460_42)
+             | 1 -> k (k))
+    where k1 =
+      (apply direct(id2_3_1 &my_alloc_region) inlining_state(depth(1))
+         ($id2_4 : _ -> [ 0 of val |1 of val ]) ($jb_5) -> k1
+         where k1 (k : [ 0 of val |1 of val ]) =
+           let prim = %get_tag (k) in
+           switch prim
+             | 0 -> exn pop(reraise exn) ($Stdlib.camlStdlib__Exit1460_42)
+             | 1 -> k (k))
+    where k (i : [ 0 of val |1 of val ]) =
+      ((let prim = %get_tag (i) in
+        switch prim
+          | 0 -> k
+          | 1 -> ret (z))
+         where k =
+           let Pfield = %block_load.[`0`] (i) in
+           apply direct(f_1 &my_alloc_region) inlining_state(depth(1))
+             (Pfield : _ -> imm tagged) (3) -> ret)
+in
+let $run1_1 = closure run1_0_1 @run1 &toplevel in
+let code inline(never) loopify(never) size(1) newer_version_of(two_5)
+      two_5_1 (x) my_closure &my_alloc_region my_depth =
+  goto ret (x)
+in
+let $two_7 = closure two_5_1 @two_1 &toplevel in
+let $jb_10 = Block 1 ($two_7) in
+let code inline(never) loopify(never) size(1) newer_version_of(id2_7)
+      id2_7_1 (x) my_closure &my_alloc_region my_depth =
+  goto ret (x)
+in
+let $id2_9 = closure id2_7_1 @id2_1 &toplevel in
+let code inline(never) loopify(never) size(1) newer_version_of(id1_6)
+      id1_6_1 (x) my_closure &my_alloc_region my_depth =
+  goto ret (x)
+in
+let $id1_8 = closure id1_6_1 @id1_1 &toplevel in
+let code inline(never) loopify(never) size(60) newer_version_of(run2_4)
+      run2_4_1 (z : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let Popaque = %opaque (1) in
+  (let untagged = %untag_imm (Popaque) in
+   switch untagged
+     | 0 -> k1
+     | 1 -> k2)
+    where k2 =
+      (apply direct(id1_6_1 &my_alloc_region) inlining_state(depth(1))
+         ($id1_8 : _ -> [ 0 of val |1 of val ]) ($jb_10) -> k2
+         where k2 (k : [ 0 of val |1 of val ]) =
+           let prim = %get_tag (k) in
+           switch prim
+             | 0 -> exn pop(reraise exn) ($Stdlib.camlStdlib__Exit1460_42)
+             | 1 -> k (k))
+    where k1 =
+      (apply direct(id2_7_1 &my_alloc_region) inlining_state(depth(1))
+         ($id2_9 : _ -> [ 0 of val |1 of val ]) ($jb_10) -> k1
+         where k1 (k : [ 0 of val |1 of val ]) =
+           let prim = %get_tag (k) in
+           switch prim
+             | 0 -> exn pop(reraise exn) ($Stdlib.camlStdlib__Exit1460_42)
+             | 1 -> k (k))
+    where k (i : [ 0 of val |1 of val ]) =
+      ((let prim = %get_tag (i) in
+        switch prim
+          | 0 -> k
+          | 1 -> ret (z))
+         where k =
+           let Pfield = %block_load.[`0`] (i) in
+           apply direct(f_3 &my_alloc_region) inlining_state(depth(1))
+             (Pfield : _ -> imm tagged) (3, 4) -> ret)
+in
+let $run2_6 = closure run2_4_1 @run2 &toplevel in
+apply direct(run1_0_1 &toplevel) ($run1_1 : _ -> imm tagged) (4) -> k2
+  where k2 (apply_result : imm tagged) =
+    let stdout =
+      %project_value_slot.[print_int].[stdout_1]
+        ($Stdlib.camlStdlib__print_int_45_96)
+    in
+    (apply ccall &toplevel inlining_state(depth(20))
+       ($`*extern*`.caml_format_int : val * val -> val)
+         ($Stdlib.camlStdlib__immstring_19, apply_result)
+         -> k2
+       where k2 (apply_result_1 : val) =
+         let prim = %string_length (apply_result_1) in
+         let Pstringlength = %tag_imm (prim) in
+         (apply ccall &toplevel inlining_state(depth(20))
+            ($`*extern*`.caml_ml_output : val * val * val * val -> val)
+              (stdout, apply_result_1, 0, Pstringlength)
+              -> k2
+            where k2 (param) =
+              goto k1))
+  where k1 =
+    (apply direct(run2_4_1 &toplevel) ($run2_6 : _ -> imm tagged) (4) -> k2
+       where k2 (apply_result : imm tagged) =
+         let stdout =
+           %project_value_slot.[print_int].[stdout_1]
+             ($Stdlib.camlStdlib__print_int_45_96)
+         in
+         (apply ccall &toplevel inlining_state(depth(20))
+            ($`*extern*`.caml_format_int : val * val -> val)
+              ($Stdlib.camlStdlib__immstring_19, apply_result)
+              -> k2
+            where k2 (apply_result_1 : val) =
+              let prim = %string_length (apply_result_1) in
+              let Pstringlength = %tag_imm (prim) in
+              (apply ccall &toplevel inlining_state(depth(20))
+                 ($`*extern*`.caml_ml_output : val * val * val * val -> val)
+                   (stdout, apply_result_1, 0, Pstringlength)
+                   -> k2
+                 where k2 (param) =
+                   goto k1))
+       where k1 =
+         let stdout =
+           %project_value_slot.[print_newline].[stdout]
+             ($Stdlib.camlStdlib__print_newline_48_99)
+         in
+         (apply ccall &toplevel inlining_state(depth(10))
+            ($`*extern*`.caml_ml_output_char : val * val -> val)
+              (stdout, 10)
+              -> k2
+            where k2 (param) =
+              goto k1
+            where k1 =
+              (apply ccall &toplevel inlining_state(depth(10))
+                 ($`*extern*`.caml_ml_flush : val -> val) (stdout) -> k1
+                 where k1 (param) =
+                   goto k)))
+  where k =
+    let $. = Block 0 ($run1_1, $run2_6) in
+    goto ret ($.)

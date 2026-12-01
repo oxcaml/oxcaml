@@ -348,10 +348,26 @@ let find_answer map callee query =
     Misc.fatal_errorf "Analysis: no %s request for callee %a" query
       Code_id_or_name.print callee
 
-let code_id_actually_directly_called (solution : _ Solution.t) closure =
-  find_answer solution.directly_called
-    (Code_id_or_name.name closure)
-    "direct-call targets"
+let code_id_actually_directly_called (solution : _ Solution.t) closure
+    ~original_params_arity ~original_result_arity =
+  let code_ids =
+    find_answer solution.directly_called
+      (Code_id_or_name.name closure)
+      "direct-call targets"
+  in
+  let is_possible code_id =
+    let params_arity =
+      Unboxing_analysis.get_original_params_arity solution.code_changes
+        ~analysis_scope:solution.analysis_scope code_id
+    in
+    let result_arity =
+      Unboxing_analysis.get_original_result_arity solution.code_changes
+        ~analysis_scope:solution.analysis_scope code_id
+    in
+    Flambda_arity.equal_ignoring_subkinds original_params_arity params_arity
+    && Flambda_arity.equal_ignoring_subkinds original_result_arity result_arity
+  in
+  Or_unknown.map code_ids ~f:(Code_id.Set.filter is_possible)
 
 let rec apply_mask callee query mask arity =
   match arity, mask with
