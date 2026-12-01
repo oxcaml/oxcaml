@@ -51,18 +51,44 @@ TEST
   fi
 }
 
+# includes <value of codegen_variant> <predicate>: the predicate holds for
+# the variant that the value selects, whether or not the compiler under
+# test has that variant: the test goes on, and fails, on its script or for
+# a variant that the compiler lacks.
+includes () {
+  cat > selection.ml <<TEST
+(* TEST
+ codegen_variant = "$1";
+ $2;
+ script = "false";
+ script;
+*)
+TEST
+  if "$ocamltest" selection.ml > output 2>&1 \
+     || grep -q -F "is not satisfied" output
+  then
+    echo "codegen_variant = \"$1\": the predicate $2 is not satisfied:"
+    cat output
+    exit 1
+  fi
+}
+
 # A value that starts with a sign is requirements: signed axes, with
 # blanks between them and in any order. These ask for frame
 # pointers on and stack checks off.
 for value in "+fp -sc" "-sc +fp"; do
   excludes "$value" no-frame_pointers
   excludes "$value" stack-checks
+  includes "$value" frame_pointers
+  includes "$value" no-stack-checks
 done
 
 # A value that does not start with a sign is the name of a variant, hyphens
 # included: this one has frame pointers and stack checks on.
 excludes "fp-sc" no-frame_pointers
 excludes "fp-sc" no-stack-checks
+includes "fp-sc" frame_pointers
+includes "fp-sc" stack-checks
 
 # The same axes in another order are not a name. That is an error wherever
 # the selection is read: in variant_available, which skips for a variant
