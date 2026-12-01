@@ -9,9 +9,7 @@ let code inline(never) loopify(never) size(1) newer_version_of(ignore_0)
         : imm tagged =
   cont k (0)
 in
-let $camlLocal_fields_through_use__ignore_2 =
-  closure ignore_0_1 @ignore &toplevel
-in
+let $ignore_2 = closure ignore_0_1 @ignore &toplevel in
 let code loopify(never) size(7) newer_version_of(h_3)
       h_3_1 (param : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -21,7 +19,7 @@ let code loopify(never) size(7) newer_version_of(h_3)
   let f' = %array_load (a, 0) in
   let n = %project_value_slot.[f].[n] (f') in
   apply direct(ignore_0_1 &my_alloc_region)
-    ($camlLocal_fields_through_use__ignore_2 : _ -> imm tagged) (n) -> k * k1
+    ($ignore_2 : _ -> imm tagged) (n) -> k * k1
 in
 let code inline(always) loopify(never) size(2) newer_version_of(f_2)
       f_2_1 (param : imm tagged)
@@ -39,13 +37,10 @@ let code inline(never) loopify(never) size(33) newer_version_of(g_1)
   let f = closure f_2_1 @f &my_alloc_region with { n = n } in
   let a = %array.my_alloc_region (f) in
   let h = closure h_3_1 @h &my_alloc_region
-  with { ignore = $camlLocal_fields_through_use__ignore_2; a = a }
+  with { ignore = $ignore_2; a = a }
   in
   cont k (h)
 in
-let $camlLocal_fields_through_use__g_3 = closure g_1_1 @g &toplevel in
-let $camlLocal_fields_through_use =
-  Block 0 ($camlLocal_fields_through_use__ignore_2,
-           $camlLocal_fields_through_use__g_3)
-in
-cont done ($camlLocal_fields_through_use)
+let $g_3 = closure g_1_1 @g &toplevel in
+let $. = Block 0 ($ignore_2, $g_3) in
+cont done ($.)

@@ -57,11 +57,10 @@
            (Pfield_1, Pmakeblock)
            -> k1 * k2
  in
- let $camlTests9__immstring_0 = "tests9.ml" in
- let $camlTests9__const_block_1 = Block 0 ($camlTests9__immstring_0, 39, 52)
- in
- let $camlTests9__Pmakeblock_2 =
-   Block 0 ($`*predef*`.caml_exn_Assert_failure, $camlTests9__const_block_1)
+ let $immstring_0 = "tests9.ml" in
+ let $const_block_1 = Block 0 ($immstring_0, 39, 52) in
+ let $Pmakeblock_2 =
+   Block 0 ($`*predef*`.caml_exn_Assert_failure, $const_block_1)
  in
  let code rec loopify(default tailrec) size(42)
        chop_3 (k : imm tagged, l : [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
@@ -97,7 +96,7 @@
                 (int_sub, Pfield)
                 -> k1 * k2
           where k3 =
-            cont k2 pop(regular k2) ($camlTests9__Pmakeblock_2))
+            cont k2 pop(regular k2) ($Pmakeblock_2))
  in
  let code rec loopify(default tailrec) size(119)
        rev_merge_5
@@ -1672,7 +1671,6 @@
     let field_3 = %block_load.tag[`0`].`size`[`6`].[`3`] (module_block) in
     let field_4 = %block_load.tag[`0`].`size`[`6`].[`4`] (module_block) in
     let field_5 = %block_load.tag[`0`].`size`[`6`].[`5`] (module_block) in
-    let $camlTests9 =
-      Block 0 (field_0, field_1, field_2, field_3, field_4, field_5)
+    let $. = Block 0 (field_0, field_1, field_2, field_3, field_4, field_5)
     in
-    cont done ($camlTests9)
+    cont done ($.)

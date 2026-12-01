@@ -155,15 +155,17 @@ let unquote_ident str =
       | _ -> str
     end
 
-let symbol cunit_ident cunit_linkage_name ident =
+let qualified_symbol cunit_ident cunit_linkage_name ident =
   let cunit =
     Option.map (fun cunit_ident ->
       { Fexpr.ident = unquote_ident cunit_ident;
         linkage_name = Option.map unquote_ident cunit_linkage_name }
     ) cunit_ident
   in
-  SYMBOL (cunit, unquote_ident ident)
+  SYMBOL (Fexpr.Qualified (cunit, Option.map unquote_ident ident))
 
+let unqualified_symbol ident =
+  SYMBOL (Fexpr.Unqualified (unquote_ident ident))
 }
 
 let blank = [' ' '\009' '\012']
@@ -246,10 +248,13 @@ rule token = parse
          { IDENT (unquote_ident ident) }
   | '$'
     (((identchar* | quoted_ident) as cunit_ident)
-     ('/' ((identchar* | quoted_ident) as cunit_linkage_name))?
-     '.')?
+     ('/' ((identchar* | quoted_ident) as cunit_linkage_name))?)?
+    '.'
+    ((identchar+ | quoted_ident) as ident)?
+         { qualified_symbol cunit_ident cunit_linkage_name ident }
+  | '$'
     ((identchar+ | quoted_ident) as ident)
-         { symbol cunit_ident cunit_linkage_name ident }
+         { unqualified_symbol ident }
   | '%' identchar+ as p
          { PRIM p }
   | (int_literal as lit) (num_modifier as modif)?

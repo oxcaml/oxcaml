@@ -107,7 +107,7 @@ let make_boxed_const_int (i, m) : static_data =
 %token SEMICOLON [@symbol ";"]
 %token STAR   [@symbol "*"]
 %token<string> STRING
-%token<Fexpr.compilation_unit option * string> SYMBOL
+%token<Fexpr.qualname> SYMBOL
 %token TILDE [@symbol "~"]
 %token EOF
 

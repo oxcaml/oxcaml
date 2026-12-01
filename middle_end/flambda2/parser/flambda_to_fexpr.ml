@@ -410,24 +410,6 @@ and static_let_expr env bound_static defining_expr body : Fexpr.expr =
     Named.must_be_static_consts defining_expr |> Static_const_group.to_list
   in
   let bound_static = bound_static |> Bound_static.to_list in
-  let env =
-    let bind_names env (pat : Bound_static.Pattern.t) =
-      match pat with
-      | Code _code_id ->
-        (* Already bound at the beginning; see [bind_all_code_ids] *)
-        env
-      | Block_like symbol ->
-        let _, env = Env.bind_symbol env symbol in
-        env
-      | Set_of_closures closure_symbols ->
-        Function_slot.Lmap.fold
-          (fun _function_slot symbol env ->
-            let _, env = Env.bind_symbol env symbol in
-            env)
-          closure_symbols env
-    in
-    List.fold_left bind_names env bound_static
-  in
   let translate_const (pat : Bound_static.Pattern.t)
       (const : Static_const_or_code.t) : Fexpr.symbol_binding =
     match pat, const with

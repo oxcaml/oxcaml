@@ -94,7 +94,7 @@ let code inline(always) loopify(never) size(103) newer_version_of(inline_0)
            in
            cont k (h))
 in
-let $camlOffset__inline_1 = closure inline_0_1 @`inline` &toplevel in
+let $inline_1 = closure inline_0_1 @`inline` &toplevel in
 apply direct(partial_apply1_44 &toplevel) inlined(never)
        inlining_state(depth(11))
   ($Stdlib__Random.camlStdlib__Random__partial_apply1_44_73 : _ -> imm tagged
@@ -116,11 +116,11 @@ apply direct(partial_apply1_44 &toplevel) inlined(never)
                  : imm tagged =
            cont k (0)
          in
-         let $camlOffset__f_3 =
+         let $f_3 =
            closure f_2_2 @f &toplevel
-         and $camlOffset__g_4 =
+         and $g_4 =
            closure g_3_2 @g &toplevel
-         and $camlOffset__h_5 =
+         and $h_5 =
            closure h_4_2 @h &toplevel
          and code rec loopify(never) size(6) newer_version_of(h_4_1)
                h_4_2 (x : imm tagged, y : imm tagged)
@@ -129,8 +129,7 @@ apply direct(partial_apply1_44 &toplevel) inlined(never)
                  : imm tagged =
            let int_add = %int_barith.add (x, y) in
            apply direct(f_2_2 &my_alloc_region) inlining_state(depth(1))
-             ($camlOffset__f_3 ~ depth my_depth -> succ my_depth
-              : _ -> imm tagged)
+             ($f_3 ~ depth my_depth -> succ my_depth : _ -> imm tagged)
                (int_add)
                -> k * k1
          and code loopify(never) size(4) newer_version_of(f_2_1)
@@ -138,7 +137,7 @@ apply direct(partial_apply1_44 &toplevel) inlined(never)
                  my_closure &my_alloc_region my_depth
                  -> k * k1
                  : imm tagged =
-           let r_1 = %project_value_slot.[f].[r] ($camlOffset__f_3) in
+           let r_1 = %project_value_slot.[f].[r] ($f_3) in
            let int_add = %int_barith.add (r_1, x) in
            cont k (int_add)
            with { a = 1; b = 0; r = r; s = s }
@@ -178,17 +177,13 @@ apply direct(partial_apply1_44 &toplevel) inlined(never)
                            : imm tagged =
                      cont k (0)
                    in
-                   let $camlOffset__f_6 =
+                   let $f_6 =
                      closure f_2_3 @f &toplevel
-                   and $camlOffset__g_7 =
+                   and $g_7 =
                      closure g_3_3 @g &toplevel
-                   and $camlOffset__h_8 =
+                   and $h_8 =
                      closure h_4_3 @h &toplevel
                      with { a = 0; b = 0; r = r_1; s = s_1 }
                    in
-                   let $camlOffset =
-                     Block 0 ($camlOffset__inline_1,
-                              $camlOffset__h_5,
-                              $camlOffset__h_8)
-                   in
-                   cont done ($camlOffset))))
+                   let $. = Block 0 ($inline_1, $h_5, $h_8) in
+                   cont done ($.))))

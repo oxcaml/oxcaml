@@ -8,7 +8,7 @@ let code loopify(never) size(3) newer_version_of(`fn[unbox_noreturn.ml:15,7--28]
         : val =
   cont k1 pop(reraise k1) ($Stdlib.camlStdlib__Exit1460_42)
 in
-let $`camlUnbox_noreturn__fn[unbox_noreturn.ml:15,7--28]_2` =
+let $`fn[unbox_noreturn.ml:15,7--28]_2` =
   closure `fn[unbox_noreturn.ml:15,7--28]_2_1`
     @`fn[unbox_noreturn.ml:15,7--28]` &toplevel
 in
@@ -51,10 +51,8 @@ let code loopify(never) size(45) newer_version_of(run_0)
   with { unboxed_field_b = b; unboxed_field_x = x }
   in
   apply direct(body_1_1 &my_alloc_region)
-    (body : _ -> imm tagged)
-      ($`camlUnbox_noreturn__fn[unbox_noreturn.ml:15,7--28]_2`)
-      -> k * k1
+    (body : _ -> imm tagged) ($`fn[unbox_noreturn.ml:15,7--28]_2`) -> k * k1
 in
-let $camlUnbox_noreturn__run_1 = closure run_0_1 @run &toplevel in
-let $camlUnbox_noreturn = Block 0 ($camlUnbox_noreturn__run_1) in
-cont done ($camlUnbox_noreturn)
+let $run_1 = closure run_0_1 @run &toplevel in
+let $. = Block 0 ($run_1) in
+cont done ($.)

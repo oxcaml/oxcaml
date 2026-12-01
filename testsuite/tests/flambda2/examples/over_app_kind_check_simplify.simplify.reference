@@ -6,10 +6,6 @@ let code loopify(never) size(0) newer_version_of(test_0)
         : imm tagged =
   invalid
 in
-let $camlOver_app_kind_check_simplify__test_1 =
-  closure test_0_1 @test &toplevel
-in
-let $camlOver_app_kind_check_simplify =
-  Block 0 ($camlOver_app_kind_check_simplify__test_1)
-in
-cont done ($camlOver_app_kind_check_simplify)
+let $test_1 = closure test_0_1 @test &toplevel in
+let $. = Block 0 ($test_1) in
+cont done ($.)

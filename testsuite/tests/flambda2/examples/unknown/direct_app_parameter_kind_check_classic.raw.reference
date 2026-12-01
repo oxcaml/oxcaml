@@ -33,26 +33,16 @@
          : imm tagged =
    cont k1 (0)
  in
- let $camlDirect_app_parameter_kind_check_classic__s0 =
-   closure send_0 @send &toplevel
- in
- let $camlDirect_app_parameter_kind_check_classic__s1 =
-   closure create_1 @create &toplevel
- in
- let $camlDirect_app_parameter_kind_check_classic__s3 =
-   Block 0 (0,
-            $camlDirect_app_parameter_kind_check_classic__s0,
-            $camlDirect_app_parameter_kind_check_classic__s1)
- in
- let $camlDirect_app_parameter_kind_check_classic__s2 =
-   closure fn_2 @fn &toplevel
- in
+ let $s0 = closure send_0 @send &toplevel in
+ let $s1 = closure create_1 @create &toplevel in
+ let $s3 = Block 0 (0, $s0, $s1) in
+ let $s2 = closure fn_2 @fn &toplevel in
  (let inlined_dbg = %inlined_apply () in
   let Pmakeblock = %block.mut.[`0`].`toplevel` (0) in
   cont k2 (Pmakeblock))
    where k2 (apply_result : val) =
      let inlined_dbg = %inlined_apply () in
-     let c = $camlDirect_app_parameter_kind_check_classic__s2 in
+     let c = $s2 in
      let t = apply_result in
      let `*match*` = %block_load.mut.[`0`] (t) in
      ((let prim = %is_int (`*match*`) in
@@ -69,11 +59,7 @@
           let Pfield_1 = %block_load.[`0`] (`*match*_1`) in
           apply &toplevel c (Pfield_1, Pfield) -> k1 * error)
    where k1 (`*match*` : imm tagged) =
-     cont k ($camlDirect_app_parameter_kind_check_classic__s3))
+     cont k ($s3))
   where k define_root_symbol (module_block) =
-    let $camlDirect_app_parameter_kind_check_classic =
-      Block 0 (0,
-               $camlDirect_app_parameter_kind_check_classic__s0,
-               $camlDirect_app_parameter_kind_check_classic__s1)
-    in
-    cont done ($camlDirect_app_parameter_kind_check_classic)
+    let $. = Block 0 (0, $s0, $s1) in
+    cont done ($.)

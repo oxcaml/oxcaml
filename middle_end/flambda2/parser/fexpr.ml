@@ -20,7 +20,12 @@ type compilation_unit =
     linkage_name : string option (* defaults to same as ident *)
   }
 
-type symbol = (compilation_unit option * string) located
+type qualname =
+  | Unqualified of string  (** `$shortname` *)
+  | Qualified of compilation_unit option * string option
+      (** `$.`, `$.longname`, `$Other_unit.` and `$Other_unit.longname` *)
+
+type symbol = qualname located
 
 type immediate = string
 

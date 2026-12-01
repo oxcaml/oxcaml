@@ -1,7 +1,4 @@
-(let Pfield =
-   %block_load.[`1`]
-     ($Recover_sources_from_usages_lib.camlRecover_sources_from_usages_lib)
- in
+(let Pfield = %block_load.[`1`] ($Recover_sources_from_usages_lib.) in
  let v =
    %project_value_slot.[`fn[recover_sources_from_usages_lib.ml:33,2--20]`].[v]
      (Pfield)
@@ -43,5 +40,5 @@
             where k1 (param) =
               cont k))
   where k =
-    let $camlRecover_sources_from_usages = Block 0 () in
-    cont done ($camlRecover_sources_from_usages)
+    let $. = Block 0 () in
+    cont done ($.)
