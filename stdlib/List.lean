@@ -331,9 +331,6 @@ example
     | cons _ stdlibFields₂ => ?_
   rw [ModuleType.structuralRelation!, refinedInterface, ModuleType.structuralRelationInScope!]
   simp only [List.foldr, ModuleItemAbsentAtRuntime.structuralRelationInScope!]
-  have value₁ := Reduce.withFuel reduction₁ (fuel := 1000) (by kernel_rfl)
-  have value₂ := Reduce.withFuel reduction₂ (fuel := 1000) (by kernel_rfl)
-  clear reduction₁ reduction₂
   refine ⟨sorry, ?_, ?_⟩
   · simp [-Value.valuesInBlock?]
     have computed :
@@ -342,7 +339,7 @@ example
               List.foldr (fun replacement => Expr.substitute replacement)
                 (lengthMapWithIndices f list) fields) =
           some lengthMapWithFields := by
-      rewrite [value₁]
+      apply Reduce.bindWithFuel reduction₁ (fuel := 1000)
       kernel_rfl
     split
     next fields computedFields =>
@@ -362,7 +359,7 @@ example
               List.foldr (fun replacement => Expr.substitute replacement)
                 (lengthMapWithIndices f list) fields) =
           some lengthMapWithFields := by
-      rewrite [value₂]
+      apply Reduce.bindWithFuel reduction₂ (fuel := 1000)
       kernel_rfl
     split
     next fields computedFields =>

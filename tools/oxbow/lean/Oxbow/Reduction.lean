@@ -992,6 +992,14 @@ theorem Reduce.withFuel {Step} [S : StepRelation Step] {e v}
     : v = e.reduceToValueWithFuel! fuel :=
   S.deterministic reduction (Expr.reduceToValueWithFuel?.refinesReduction reduces)
 
+theorem Reduce.bindWithFuel {Step} [S : StepRelation Step] {e v}
+    (reduction : Reduce Step e v) {fuel α} {f : Value → Option α} {a}
+    (computed : (e.reduceToValueWithFuel? fuel).bind f = some a)
+    : f v = some a := by
+  obtain ⟨_, reduced, result⟩ := Option.bind_eq_some_iff.mp computed
+  rw [S.deterministic reduction (Expr.reduceToValueWithFuel?.refinesReduction reduced)]
+  exact result
+
 open Lean Meta Elab Tactic in
 elab "kernel_rfl" : tactic => liftMetaFinishingTactic fun goal => do
   let goalType ← goal.getType
