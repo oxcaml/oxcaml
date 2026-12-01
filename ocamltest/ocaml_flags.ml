@@ -75,10 +75,11 @@ let suite_codegen_variant =
 (* A value of [codegen_variant] that is neither a name nor requirements is
    an error of the test, reported wherever the selection is read: a
    misspelled selection must look neither like a variant that the install
-   lacks nor like no selection at all.  The exception carries the message. *)
+   lacks nor like no selection at all.  The exception carries the message,
+   which starts with the same words whatever the [reason]. *)
 exception Invalid_codegen_variant of string
 
-let invalid_codegen_variant selection =
+let invalid_codegen_variant ?reason selection =
   let message =
     Printf.sprintf
       "codegen_variant \"%s\" is neither the name of a codegen variant (such \
@@ -86,7 +87,11 @@ let invalid_codegen_variant selection =
        (such as \"+fp -sc\" for fp on and sc off)"
       selection
   in
-  raise (Invalid_codegen_variant message)
+  raise
+    (Invalid_codegen_variant
+       (match reason with
+        | None -> message
+        | Some reason -> message ^ ": " ^ reason))
 
 (* The variant that [name] names.  Every name that ocamltest computes with
    is one: the base variant, the suite variant (checked at
@@ -115,6 +120,7 @@ let is_requirements selection =
   first_character 0
 
 let requirements_of_selection selection =
+  let invalid reason = invalid_codegen_variant ~reason selection in
   let length = String.length selection in
   let rec word_end i =
     if i < length && not (is_blank selection.[i])
@@ -135,13 +141,29 @@ let requirements_of_selection selection =
         if List.exists
              (fun (other, _) -> Codegen_variant_name.equal_token token other)
              requirements
-        then invalid_codegen_variant selection
+        then invalid (Printf.sprintf "the axis %s is given twice" name)
         else
           requirements_from j
             ((token, Char.equal selection.[i] '+') :: requirements)
-      | None -> invalid_codegen_variant selection
+      | None ->
+        invalid
+          (if String.equal name ""
+           then "a sign has no axis after it"
+           else if Option.is_some (Codegen_variant_name.of_string name)
+           then
+             Printf.sprintf "\"%s\" is the name of a variant, not an axis"
+               name
+           else
+             Printf.sprintf "\"%s\" is not an axis (the axes are %s)" name
+               (String.concat ", "
+                  (List.map Codegen_variant_name.token_name
+                     Codegen_variant_name.all_tokens)))
     end
-    else invalid_codegen_variant selection
+    else
+      let j = word_end i in
+      invalid
+        (Printf.sprintf "\"%s\" has no sign in front"
+           (String.sub selection i (j - i)))
   in
   requirements_from 0 []
 
@@ -466,6 +488,70 @@ let builds_native_programs env =
 let c_code_variant_work env task =
   if builds_native_programs env then variant_work_for env task else task
 
+(* ocamltest gives the compilers that a command starts their variant in
+   OCAMLPARAM ([command_environment]), and a command may start another
+   ocamltest: a test of ocamltest itself, or of the testsuite's makefile.
+   What the first ocamltest put in front of the value is for that command
+   and not for the tests of the second one, which have variants of their
+   own: the first one says what it was in a variable of its own
+   ([Ocaml_variables.ocamlparam_variant_prefix]), and the second one takes
+   exactly that off.  [inherited_ocamlparam] is the value without it, and
+   [take_off_inherited_variant_prefix] makes it the value that the
+   commands of this run inherit. *)
+let inherited_variant_prefix =
+  Ocamltest_stdlib.Sys.safe_getenv
+    (Variables.name_of_variable Ocaml_variables.ocamlparam_variant_prefix)
+
+let inherited_ocamlparam, has_inherited_variant_prefix =
+  let value = Ocamltest_stdlib.Sys.safe_getenv "OCAMLPARAM" in
+  let prefix = inherited_variant_prefix in
+  match Ocamltest_stdlib.String.remove_prefix ~prefix value with
+  | Some rest when not (String.equal prefix "") -> rest, true
+  | Some _ | None -> value, false
+
+let take_off_inherited_variant_prefix () =
+  if has_inherited_variant_prefix
+  then Ocamltest_stdlib.Unix.putenv "OCAMLPARAM" inherited_ocamlparam;
+  if not (String.equal inherited_variant_prefix "")
+  then
+    Ocamltest_stdlib.Unix.putenv
+      (Variables.name_of_variable Ocaml_variables.ocamlparam_variant_prefix)
+      ""
+
+(* Any other setting of an axis in the value that ocamltest inherited is
+   one that the user wrote.  The compilers that the tests start read the
+   value, while the predicates, the library tree and the hosts follow the
+   selection of ocamltest: ocamltest refuses it before it runs anything,
+   and says where it is.  The items of a value are separated by its first
+   character if that is a separator, by commas otherwise. *)
+let inherited_axis_settings =
+  let is_axis_setting item =
+    List.exists
+      (fun token ->
+        let setting = Codegen_variant_name.ocamlparam token ~enabled:true in
+        let key = String.sub setting 0 (String.index setting '=' + 1) in
+        String.starts_with ~prefix:key item)
+      Codegen_variant_name.all_tokens
+  in
+  let separator =
+    if String.equal inherited_ocamlparam ""
+    then ','
+    else
+      match inherited_ocamlparam.[0] with
+      | (':' | '|' | ';' | ' ' | ',') as separator -> separator
+      | _ -> ','
+  in
+  let items = String.split_on_char separator inherited_ocamlparam in
+  let rec settings where = function
+    | [] -> []
+    | "_" :: items -> settings " after its '_'" items
+    | item :: items ->
+      if is_axis_setting item
+      then (item ^ where) :: settings where items
+      else settings where items
+  in
+  settings (if List.mem "_" items then " before its '_'" else "") items
+
 (* What a C compiler needs after the configured flags to compile the C
    code of the block against the installed headers, which describe the
    base variant: for native programs under another variant, the marker
@@ -518,7 +604,9 @@ let literal value env =
    The compilers that it starts take the variant as their default through
    OCAMLPARAM: its keys go before the '_' of the value the command would
    otherwise see (the test's own, or the one ocamltest inherited), so they
-   are defaults that the command's own flags still override.
+   are defaults that the command's own flags still override.  What was put
+   in front of the value is also in a variable of its own, for an ocamltest
+   that the command starts (see [inherited_ocamlparam]).
 
    [cflags] and [mkexe], which tests use for the C code of their programs
    and for the links that ocamlopt leaves to them (such as the final link
@@ -536,20 +624,26 @@ let command_environment env =
       then Environments.safe_lookup Ocaml_variables.ocamlparam env
       else Ocamltest_stdlib.Sys.safe_getenv "OCAMLPARAM"
     in
-    let value =
+    (* What goes in front of the value, and the value: an empty one becomes
+       the '_' that ends the defaults.  A value may start with the separator
+       that it uses.  The keys and the separators have no character that
+       the expansion of a test variable changes, so the prefix is recorded
+       as it is. *)
+    let prefix, current =
       if String.equal current ""
-      then String.concat "," (keys @ ["_"])
+      then String.concat "," keys ^ ",", "_"
       else
-        (* A value may start with the separator that it uses. *)
         match current.[0] with
         | (':' | '|' | ';' | ' ' | ',') as separator ->
           let separator = String.make 1 separator in
-          separator ^ String.concat separator keys ^ current
-        | _ -> String.concat "," keys ^ "," ^ current
+          separator ^ String.concat separator keys, current
+        | _ -> String.concat "," keys ^ ",", current
     in
-    let value, env = literal value env in
+    let value, env = literal (prefix ^ current) env in
     with_variant_c_flags
-      (Environments.add Ocaml_variables.ocamlparam value env)
+      (env
+       |> Environments.add Ocaml_variables.ocamlparam value
+       |> Environments.add Ocaml_variables.ocamlparam_variant_prefix prefix)
 
 let run_for_variant run log env =
   let task, env_after = run ~command_env:command_environment log env in

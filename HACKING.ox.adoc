@@ -97,9 +97,10 @@ this tree builds (any other name is an error before anything runs):
 This is how the tests that need poll insertion or stack checks run at all:
 no build has another default than `base`. Do not select a variant through
 `OCAMLPARAM` here: ocamltest names the library trees itself, and its
-predicates do not read the variable. No run covers an installed compiler
-or a bytecode runtime that is built for another variant: there is none
-(see "How the build makes the variants" below).
+predicates do not read the variable, so it does not start when the
+variable sets an axis. No run covers an installed compiler or a bytecode
+runtime that is built for another variant: there is none (see "How the
+build makes the variants" below).
 
 `BUILD_OCAMLPARAM` is the `OCAMLPARAM` of the build contexts. A tree reads
 it when it is first built: dune does not compile a file again because the
