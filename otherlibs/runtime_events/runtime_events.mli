@@ -745,7 +745,12 @@ val create_cursor : (string * int) option -> cursor
 *)
 
 val free_cursor : cursor -> unit
-(** Free a previously created runtime_events cursor. *)
+(** Free a previously created runtime_events cursor.
+
+    @raise Failure if [cursor] has already been freed, or if
+    {!val:read_poll} is running on [cursor] (in a callback, or in another
+    domain).
+*)
 
 val read_poll : cursor -> Callbacks.t -> int option -> int
 (** [read_poll cursor callbacks max_option] calls the corresponding functions
