@@ -13,6 +13,18 @@ let option (f : 'a -> Json.t) : 'a option -> Json.t = function
   | None -> Json.Null
   | Some a -> f a
 
+let kind : Model.Kind.t -> Json.t = function
+  | Val -> Json.String "Val"
+  | Type -> Json.String "Type"
+  | Module -> Json.String "Module"
+  | Module_type -> Json.String "ModuleType"
+  | Law -> Json.String "Law"
+  | Extension_constructor -> Json.String "ExtensionConstructor"
+
+let named (f : 'a -> Json.t) ({ kind = k; name; item } : 'a Model.named)
+    : Json.t =
+  Json.Object [ "kind", kind k; "name", string name; "item", f item ]
+
 let bytes (s : string) : Json.t =
   array (fun c -> Json.int (Char.code c)) (List.of_seq (String.to_seq s))
 
@@ -580,8 +592,8 @@ let type_constr : Model.type_constr -> Json.t = function
 let rec module_type : Model.module_type -> Json.t = function
   | Signature { absent; present } ->
     Json.Object
-      [ "absent", array module_item_absent_at_runtime absent
-      ; "present", array module_item_present_at_runtime present
+      [ "absent", array (named module_item_absent_at_runtime) absent
+      ; "present", array (named module_item_present_at_runtime) present
       ]
     |> tag "signature"
   | Functor { parameter; result } ->

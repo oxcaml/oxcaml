@@ -1092,15 +1092,31 @@ and signature_item
     (item : Types.signature_item)
     ({ absent; present } : Model.signature)
     : Model.signature =
+  let kind = signature_item_kind item in
+  let name = Ident.name (Types.signature_item_id item) in
   if Includemod.is_runtime_component item
   then
     let item =
       signature_item_present_at_runtime ~env ~module_context item
     in
-    { absent; present = item :: present }
+    { absent; present = { kind; name; item } :: present }
   else
     let item = signature_item_absent_at_runtime ~env ~module_context item in
-    { absent = item :: absent; present }
+    { absent = { kind; name; item } :: absent; present }
+
+and signature_item_kind : Types.signature_item -> Model.Kind.t = function
+  | Sig_value _ -> Val
+  | Sig_type _ -> Type
+  | Sig_typext _ -> Extension_constructor
+  | Sig_module _ -> Module
+  | Sig_modtype _ -> Module_type
+  | Sig_law _ -> Law
+  | (Sig_class _ | Sig_class_type _ | Sig_jkind _) as other ->
+    raise
+      (Error.Message
+         (Format.asprintf
+            "module item kind not yet implemented: %a"
+            Printtyp.signature [other]))
 
 and signature_item_absent_at_runtime
     ~(env : Env.t)

@@ -1,3 +1,19 @@
+module Kind = struct
+  type t =
+    | Val
+    | Type
+    | Module
+    | Module_type
+    | Law
+    | Extension_constructor
+end
+
+type 'a named =
+  { kind : Kind.t
+  ; name : string
+  ; item : 'a
+  }
+
 module rec Expr : sig
   type mutability =
     | Immutable
@@ -475,8 +491,8 @@ type module_type =
       }
 
 and signature =
-  { absent : module_item_absent_at_runtime list
-  ; present : module_item_present_at_runtime list
+  { absent : module_item_absent_at_runtime named list
+  ; present : module_item_present_at_runtime named list
   }
 
 and functor_parameter =

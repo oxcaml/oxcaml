@@ -70,6 +70,12 @@ deriving instance Repr for
   Model.Expr, Value, Indirection, Block, BlockContents, ScalarOperation,
   ImmediateSwitchCase, BlockSwitchCase, StringSwitchCase
 
+structure Named (Item : Type) : Type where
+  kind : String
+  name : String
+  item : Item
+deriving FromJson
+
 -- TODO: remove when https://github.com/leanprover/lean4/pull/14959 is merged
 namespace WorkaroundForPr14959
   section Expr
@@ -486,17 +492,18 @@ namespace WorkaroundForPr14959
     deriving FromJson
   end ModuleType
 
-  def ModuleType.toTerm : ModuleType Lean.Expr Lean.Expr Lean.Expr → Lean.Expr
+  def ModuleType.toTerm
+      : ModuleType Lean.Expr (Named Lean.Expr) (Named Lean.Expr) → Lean.Expr
     | .functor parameter result =>
       mkApp2 (parametric ``Model.ModuleType.functor) parameter result.toTerm
     | .signature absent present =>
       mkApp2 (parametric ``Model.ModuleType.signature)
         (Lean.Expr.mkList
           (parametric ``Model.ModuleItemAbsentAtRuntime)
-          absent)
+          (absent.map (·.item)))
         (Lean.Expr.mkList
           (parametric ``Model.ModuleItemPresentAtRuntime)
-          present)
+          (present.map (·.item)))
 
   section FunctorParameter
     variable (ModuleType : Type)
@@ -644,15 +651,21 @@ namespace WorkaroundForPr14959
         (dependencyNames : List String)
         (json : Json)
         : Except String Lean.Expr := do
+      ModuleType.parse? dependencyNames json |>.map (·.toTerm)
+
+    partial def ModuleType.parse?
+        (dependencyNames : List String)
+        (json : Json)
+        : Except String
+            (ModuleType Lean.Expr (Named Lean.Expr) (Named Lean.Expr)) := do
       @instFromJsonModuleType
         Lean.Expr
-        Lean.Expr
-        Lean.Expr
+        (Named Lean.Expr)
+        (Named Lean.Expr)
         ⟨FunctorParameter.fromJson? dependencyNames⟩
         ⟨ModuleItemAbsentAtRuntime.fromJson? dependencyNames⟩
         ⟨ModuleItemPresentAtRuntime.fromJson? dependencyNames⟩
       |>.fromJson? json
-      |>.map (·.toTerm)
 
     partial def FunctorParameter.fromJson?
         (dependencyNames : List String)
@@ -667,7 +680,8 @@ namespace WorkaroundForPr14959
     partial def ModuleItemAbsentAtRuntime.fromJson?
         (dependencyNames : List String)
         (json : Json)
-        : Except String Lean.Expr := do
+        : Except String (Named Lean.Expr) := do
+      let item (json : Json) : Except String Lean.Expr :=
       @instFromJsonModuleItemAbsentAtRuntime
         Lean.Expr
         Lean.Expr
@@ -675,11 +689,13 @@ namespace WorkaroundForPr14959
         ⟨TypeDecl.fromJson? dependencyNames⟩
       |>.fromJson? json
       |>.map (·.toTerm)
+      @instFromJsonNamed Lean.Expr ⟨item⟩ |>.fromJson? json
 
     partial def ModuleItemPresentAtRuntime.fromJson?
         (dependencyNames : List String)
         (json : Json)
-        : Except String Lean.Expr := do
+        : Except String (Named Lean.Expr) := do
+      let item (json : Json) : Except String Lean.Expr :=
       @instFromJsonModuleItemPresentAtRuntime
         Lean.Expr
         Lean.Expr
@@ -687,6 +703,7 @@ namespace WorkaroundForPr14959
         ⟨ValType.fromJson? dependencyNames⟩
       |>.fromJson? json
       |>.map (·.toTerm)
+      @instFromJsonNamed Lean.Expr ⟨item⟩ |>.fromJson? json
 
     partial def TypeDecl.fromJson?
         (dependencyNames : List String)
@@ -733,6 +750,43 @@ def addTopLevelDefinition (name : Name) (type : Lean.Expr) (value : Lean.Expr)
     { name, levelParams := [], type, value, hints := .abbrev, safety := .safe }
   enableRealizationsForConst name
 
+def generalizeParametric
+    (binder : Name → BinderInfo → Lean.Expr → Lean.Expr → Lean.Expr)
+    (term : Lean.Expr) : Lean.Expr :=
+  let typeConstructor := mkFVar ⟨`AbstractTypeConstructor⟩
+  let parametricReplaced :=
+    term.replace fun subterm =>
+      if subterm.isConstOf ``Model.Parametric
+      then some typeConstructor
+      else none
+  binder `AbstractTypeConstructor .implicit
+    (mkForall `arity .default (mkConst ``Nat) (mkSort .one))
+    (parametricReplaced.abstract #[typeConstructor])
+
+def addSignatureItem (namespace_ : Name) (itemType : Name)
+    (named : Named Lean.Expr)
+    : CommandElabM Lean.Expr := do
+  let { kind, name, item } := named
+  let constant := namespace_ ++ .mkSimple kind ++ .mkSimple name
+  let hasAbstractTypes :=
+    (item.find? (·.isConstOf ``Model.Parametric.parametric)).isSome
+  let generalize binder term :=
+    if hasAbstractTypes then term else generalizeParametric binder term
+  liftCoreM <|
+    addTopLevelDefinition constant
+      (generalize mkForall (parametric itemType))
+      (generalize mkLambda item)
+  elabCommand (← `(attribute [simp, reducible] $(mkIdent constant)))
+  if hasAbstractTypes
+  then return mkConst constant
+  else return mkApp (mkConst constant) (mkConst ``Model.Parametric)
+
+def addSignatureItems (namespace_ : Name) (itemType : Name)
+    : List (Named Lean.Expr) →
+      CommandElabM (List (Named Lean.Expr)) :=
+  List.mapM fun named => do
+    return { named with item := ← addSignatureItem namespace_ itemType named }
+
 elab "_do_not_use_this_outside_automatically_generated_files%" : command => do
   let file : System.FilePath := ← getFileName
   let some unit := file.fileStem >>= (·.dropPrefix? "extracted_oxcaml_")
@@ -747,11 +801,22 @@ elab "_do_not_use_this_outside_automatically_generated_files%" : command => do
       |>.map (·.toString.capitalize)
   let interface : Json ← file.withFileName s!"{unit}.intf.json" |> readJson
   let implementation : Json ← file.withFileName s!"{unit}.impl.json" |> readJson
-  let interface : Lean.Expr ←
-    WorkaroundForPr14959.ModuleType.fromJson?
+  let interface ←
+    WorkaroundForPr14959.ModuleType.parse?
       dependencyNames
       interface
     |> IO.ofExcept
+  let interface : Lean.Expr ←
+    match interface with
+    | .signature absent present => do
+      let absent ←
+        addSignatureItems (prefixComponents ++ `Interface)
+          ``Model.ModuleItemAbsentAtRuntime absent
+      let present ←
+        addSignatureItems (prefixComponents ++ `Interface)
+          ``Model.ModuleItemPresentAtRuntime present
+      pure (WorkaroundForPr14959.ModuleType.signature absent present).toTerm
+    | functor => pure functor.toTerm
   let implementation : Lean.Expr ←
     WorkaroundForPr14959.Expr.fromJson?
       dependencyNames
