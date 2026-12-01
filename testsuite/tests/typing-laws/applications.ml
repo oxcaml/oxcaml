@@ -61,8 +61,10 @@ module type Signature_open = sig
   law_? p : x = x
 end
 [%%expect {|
-Uncaught exception: Not_found
-
+Line 3, characters 12-13:
+3 |   law_? p : x = x
+                ^
+Error: Laws do not support values through functor applications.
 |}]
 
 (* In a signature, a law can in principle be written using functor applications

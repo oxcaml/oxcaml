@@ -4,10 +4,13 @@
  script;
 *)
 
-(* The interface that [-i] prints for this file is compiled, and this file
-   is compiled against it. Inclusion then compares each printed law with
-   the original: the parameter types must be equal and the clauses
-   alpha-equivalent. *)
+(* This file acts as a test for the specification printing in types. Concretely,
+   this file is compiled against the interface obtained by compiling with [-i].
+   Inclusion then compares each printed law with the original. This check does
+   not work for all possible laws, because there can be subtle differences in
+   types. It is nevertheless a useful test of the printing functionality,
+   ensuring for example that we associate correctly when printing and re-parsing
+   [x + y >= x]. *)
 
 let f x = x
 let g ~a c = a + c
