@@ -48,9 +48,16 @@ let notify_removed ~operation t =
   { t with removed = Removed_operations.( + ) t.removed operation }
 
 let ( + ) a b =
-  { size = Code_size.( + ) a.size b.size;
-    removed = Removed_operations.( + ) a.removed b.removed
-  }
+  let removed =
+    (* Avoid allocating in the common case where one side comes from
+       [from_size]. *)
+    if b.removed == Removed_operations.zero
+    then a.removed
+    else if a.removed == Removed_operations.zero
+    then b.removed
+    else Removed_operations.( + ) a.removed b.removed
+  in
+  { size = Code_size.( + ) a.size b.size; removed }
 
 (* The metrics for a set of closures are the sum of the metrics for each closure
    it contains. The intuition behind it is that if we do inline a function f in
