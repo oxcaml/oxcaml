@@ -200,6 +200,11 @@ the alias module of a wrapped library without the flags of its stanza. And
 dune does not rebuild when only "OCAMLPARAM" changes, so each variant needs
 a build directory or a build context of its own.
 
+A line of the file "ocaml_compiler_internal_params" that names one source
+file sets these keys from that file on in the invocation, the link
+included, like the other settings of such a line; a unit that ends up with
+other settings than the rest of the program is refused.
+
 An installation has the libraries of the compiler distribution and the
 runtime system once per variant: for "base" in the standard library
 directory, and for another variant \var{name} in the directory
