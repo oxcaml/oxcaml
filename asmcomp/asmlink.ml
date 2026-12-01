@@ -45,8 +45,8 @@ type unit_link_info = Linkenv.unit_link_info =
    file exists.
 
    The archive carries no fingerprint that the compiler can read: the linker
-   refuses one generated for other frame-pointer, stack-check or
-   AddressSanitizer settings, through the link-time guard (see
+   refuses one generated for other frame-pointer, stack-check, AddressSanitizer
+   or poll-insertion settings, through the link-time guards (see
    [Asmgen.emit_codegen_variant_guard_reference]). *)
 let cached_generic_functions_archive () =
   match !Oxcaml_flags.cached_generic_functions_path with
