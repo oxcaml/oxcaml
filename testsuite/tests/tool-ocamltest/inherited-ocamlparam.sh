@@ -7,13 +7,18 @@
 ocamltest="$1"
 seen=$PWD/seen
 
+# The test that this script writes and runs. ocamltest builds it in a
+# directory named after it, next to those of the tests that run at the same
+# time as this one: the name is this script's own.
+inner=inherited_ocamlparam_inner
+
 cat > show.sh <<SCRIPT
 printf '%s\\n' "\$OCAMLPARAM" > $seen
 SCRIPT
 
 # sees <expected> <statements> [<OCAMLPARAM of ocamltest>]
 sees () {
-  cat > selection.ml <<TEST
+  cat > $inner.ml <<TEST
 (* TEST
  codegen_variant = "+sc";
  $2
@@ -22,7 +27,7 @@ sees () {
 *)
 TEST
   rm -f "$seen"
-  if ! OCAMLPARAM=$3 "$ocamltest" selection.ml > output 2>&1; then
+  if ! OCAMLPARAM=$3 "$ocamltest" $inner.ml > output 2>&1; then
     echo "the test failed:"
     cat output
     exit 1
