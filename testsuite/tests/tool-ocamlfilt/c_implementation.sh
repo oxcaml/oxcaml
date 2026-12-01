@@ -6,13 +6,13 @@
 #
 # Usage: sh c_implementation.sh handwritten|objects [<object file>...]
 #
-# With [handwritten], a fixed corpus of symbols (the test vectors of
-# doc/STRUCTURED_NAME_MANGLING.md and the inputs of the other tests in this
-# directory) is compared first and its demangling is printed, so that the
-# reference documents it. Then every symbol that nm reports for each object
-# file, OCaml-mangled or not, is compared, so that pass-through is exercised
-# too. Only a line per object is printed for those, since the symbols of an
-# object depend on the inlining decisions of the compiler.
+# With [handwritten], a fixed corpus of symbols (hand-written test vectors
+# and the inputs of the other tests in this directory) is compared first
+# and its demangling is printed, so that the reference documents it. Then
+# every symbol that nm reports for each object file, OCaml-mangled or not,
+# is compared, so that pass-through is exercised too. Only a line per
+# object is printed for those, since the symbols of an object depend on the
+# inlining decisions of the compiler.
 set -eu
 
 # Fixed locale for a stable [sort] order across platforms.
@@ -47,14 +47,14 @@ shift
 
 if [ "$MODE" = handwritten ]; then
   INPUTS="$D/handwritten.syms"
-  # The test vectors of doc/STRUCTURED_NAME_MANGLING.md (with stamps made
-  # up where the document leaves them unspecified), the inputs of
-  # structured.sh, flat0.sh, flat1.sh and reject.sh, and some edge cases of
-  # the reference implementation: a symbol made only of stamps or of an
-  # inline marker, several inline markers, an escaped identifier that
-  # decodes to the empty string, a callee path made only of stamps, the
-  # largest and the smallest rejected number, base-26 positions too large
-  # for an [int], and the flat-scheme corner cases of the style detection.
+  # Test vectors covering every item of the structured scheme (see
+  # utils/structured_mangling.mli), the inputs of structured.sh, flat0.sh,
+  # flat1.sh and reject.sh, and some edge cases of the reference
+  # implementation: a symbol made only of stamps or of an inline marker,
+  # several inline markers, an escaped identifier that decodes to the empty
+  # string, a callee path made only of stamps, the largest and the smallest
+  # rejected number, base-26 positions too large for an [int], and the
+  # flat-scheme corner cases of the style detection.
   cat > "$INPUTS" <<'EOF'
 _CamlU3FooM3BarF3baz
 _CamlU6StdlibF3map
