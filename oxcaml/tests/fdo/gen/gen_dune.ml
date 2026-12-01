@@ -305,35 +305,31 @@ let tests =
           ~dumps:["-dfdo-dropped-counters"; "-stop-after"; "middle_end"]
           "simplify.ml" ]
       [list "simplify.simplify.fl"; Cat "simplify.cmx.dump"];
-    (* The same at -O3 with the reaper, in a directory of its own so that the
-       module keeps its name. Without local value slots, which CI may enable by
+    (* The same source at -O3 with the reaper, in a directory of its own so that
+       the module keeps its name: the reaper and To_cmm keep the counters that
+       Simplify leaves. Without local value slots, which CI may enable by
        default and which remove the code of [R.step]. *)
-    dumps "simplify_o3_reaper"
-      [ fexpr ~output:"o3_reaper/simplify.cmx"
+    dumps "simplify_reaper"
+      [ fexpr ~output:"reaper/simplify.cmx"
           ~flags:["-O3"; "-flambda2-reaper"; "-no-reaper-local-fields"]
-          ~pass:"reaper"
-          ~dumps:["-dfdo-dropped-counters"; "-stop-after"; "middle_end"]
+          ~pass:"simplify"
+          ~dumps:["-dfexpr-annot-after"; "reaper"; "-dcmm"]
           "simplify.ml" ]
-      [list "o3_reaper/simplify.reaper.fl"; Cat "o3_reaper.simplify.cmx.dump"];
+      [ compare_sets "reaper/simplify.simplify.fl" "reaper/simplify.reaper.fl";
+        compare_sets "reaper/simplify.reaper.fl" "reaper.simplify.cmx.dump" ];
     (* [to_cmm.ml] is also compiled with the inline fast path of [caml_apply],
-       whose two calls share the counter, and [simplify.ml] at -O3 with the
-       reaper. *)
+       whose two calls share the counter. *)
     (let cmm = ["-dcmm"] in
      dumps "to_cmm"
        [ fexpr ~output:"to_cmm.cmx" ~pass:"simplify" ~dumps:cmm "to_cmm.ml";
          fexpr ~output:"to_cmm_fast_path/to_cmm.cmx"
            ~flags:["-caml-apply-inline-fast-path"]
-           ~pass:"simplify" ~dumps:cmm "to_cmm.ml";
-         fexpr ~output:"to_cmm_o3_reaper/simplify.cmx"
-           ~flags:["-O3"; "-flambda2-reaper"]
-           ~pass:"reaper" ~dumps:cmm "simplify.ml" ]
+           ~pass:"simplify" ~dumps:cmm "to_cmm.ml" ]
        [ compare_sets "to_cmm.simplify.fl" "to_cmm.cmx.dump";
          list "to_cmm.cmx.dump";
          compare_sets "to_cmm_fast_path/to_cmm.simplify.fl"
            "to_cmm_fast_path.to_cmm.cmx.dump";
-         list "to_cmm_fast_path.to_cmm.cmx.dump";
-         compare_sets "to_cmm_o3_reaper/simplify.reaper.fl"
-           "to_cmm_o3_reaper.simplify.cmx.dump" ]);
+         list "to_cmm_fast_path.to_cmm.cmx.dump" ]);
     dumps "to_cmm_reaper"
       [ fexpr
           ~flags:["-O3"; "-flambda2-reaper"]
@@ -350,46 +346,17 @@ let tests =
           ["-fdo-counters"; "-dcmm"; "-dfdo-dropped-counters"]
           "to_cmm_probe.ml" ]
       [list "to_cmm_probe.cmx.dump"; dropped "to_cmm_probe.cmx.dump"];
-    (* The Cfg dumps hold every pass that prints one. *)
-    pipeline "cfg" ~sources:["cfg.ml"; "to_cmm.ml"]
-      ~stages:["cmm", ["-dcmm"]; "cfg", ["-dcfg"; "-dfdo-dropped-counters"]]
-      (fun ~dump source ->
-        compare_sets (dump "cmm") (dump "cfg")
-        ::
-        (if String.equal source "cfg.ml"
-         then [list (dump "cmm"); list (dump "cfg"); dropped (dump "cfg")]
-         else []));
-    (* -use-ssa also checks, by -ssa-validate, that the Cfg converted from SSA
-       has the counters of the one selected from Cmm, on the same edges and
-       calls. The SSA dumps hold the SSA before and after [Ssa_simplify]. *)
-    pipeline "ssa"
-      ~configs:["", ["-use-ssa"]]
-      ~sources:["cfg.ml"; "to_cmm.ml"]
-      ~stages:
-        [ "cmm", ["-dcmm"];
-          "ssa", ["-dssa"; "-dfdo-dropped-counters"];
-          "cfg", ["-dcfg"] ]
-      (fun ~dump source ->
-        [compare_sets (dump "cmm") (dump "ssa")]
-        @ (if String.equal source "cfg.ml"
-           then [list (dump "ssa"); dropped (dump "ssa")]
-           else [])
-        @ [compare_sets (dump "cmm") (dump "cfg")]);
-    pipeline "linear"
-      ~sources:["linear.ml"; "cfg.ml"; "to_cmm.ml"]
-      ~stages:["cmm", ["-dcmm"]; "linear", ["-dlinear"]]
-      (fun ~dump source ->
-        compare_sets (dump "cmm") (dump "linear")
-        ::
-        (if String.equal source "to_cmm.ml" then [] else [list (dump "linear")]));
-    (* End to end through the backend and the emission of the metadata, at -O3,
-       with the SSA pipeline and with the merging of identical blocks, and with
-       the flags of CI. *)
-    pipeline "backend_o3" ~ci_flags:true
+    (* End to end through the backend and the emission of the metadata, at the
+       default level and at -O3, with the SSA pipeline and with the merging of
+       identical blocks, and with the flags of CI. -use-ssa also checks, by
+       -ssa-validate, that the Cfg converted from SSA has the counters of the
+       one selected from Cmm, on the same edges and calls. *)
+    pipeline "backend" ~ci_flags:true
       ~configs:
-        [ "", ["-O3"; "-fdo-metadata"];
-          "_ssa", ["-O3"; "-use-ssa"; "-fdo-metadata"];
-          "_merge_blocks", ["-O3"; "-cfg-merge-blocks"; "-fdo-metadata"] ]
+        [ "", ["-fdo-metadata"];
+          "_o3", ["-O3"; "-fdo-metadata"];
+          "_o3_ssa", ["-O3"; "-use-ssa"; "-fdo-metadata"];
+          "_o3_merge_blocks", ["-O3"; "-cfg-merge-blocks"; "-fdo-metadata"] ]
       ~sources:
         ["linear.ml"; "cfg.ml"; "to_cmm.ml"; "to_cmm_reaper.ml"; "simplify.ml"]
       ~stages:

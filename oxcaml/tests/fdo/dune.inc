@@ -238,41 +238,43 @@
  (action (diff simplify.output simplify.output.corrected)))
 
 (rule
- (targets simplify_o3_reaper.output.corrected)
+ (targets simplify_reaper.output.corrected)
  (deps simplify.ml)
  (enabled_if (= %{context_name} "main"))
  (action
   (progn
-   (run mkdir -p o3_reaper)
+   (run mkdir -p reaper)
    (setenv
     OCAMLPARAM
     ""
     (with-stderr-to
-     o3_reaper.simplify.cmx.dump
+     reaper.simplify.cmx.dump
      (run %{bin:ocamlopt.opt} -c -O3 -flambda2-reaper -no-reaper-local-fields
       -fdo-counters -fexpr-print-fdo-counters -fexpr-print-branch-annotations
-      -dflambda-heavy-invariants -dfexpr-annot-after reaper
-      -dfdo-dropped-counters -stop-after middle_end -color never -o
-      o3_reaper/simplify.cmx simplify.ml)))
+      -dflambda-heavy-invariants -dfexpr-annot-after simplify
+      -dfexpr-annot-after reaper -dcmm -color never -o reaper/simplify.cmx
+      simplify.ml)))
    (with-stdout-to
-    simplify_o3_reaper.output.corrected
+    simplify_reaper.output.corrected
     (progn
-     (run %{exe:tools/fdo_annotations.exe} list o3_reaper/simplify.reaper.fl)
-     (run cat o3_reaper.simplify.cmx.dump))))))
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
+      reaper/simplify.simplify.fl reaper/simplify.reaper.fl)
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
+      reaper/simplify.reaper.fl reaper.simplify.cmx.dump))))))
 
 (rule
  (alias runtest)
  (enabled_if (= %{context_name} "main"))
- (deps simplify_o3_reaper.output simplify_o3_reaper.output.corrected)
- (action (diff simplify_o3_reaper.output simplify_o3_reaper.output.corrected)))
+ (deps simplify_reaper.output simplify_reaper.output.corrected)
+ (action (diff simplify_reaper.output simplify_reaper.output.corrected)))
 
 (rule
  (targets to_cmm.output.corrected)
- (deps to_cmm.ml simplify.ml)
+ (deps to_cmm.ml)
  (enabled_if (= %{context_name} "main"))
  (action
   (progn
-   (run mkdir -p to_cmm_fast_path to_cmm_o3_reaper)
+   (run mkdir -p to_cmm_fast_path)
    (setenv
     OCAMLPARAM
     ""
@@ -290,15 +292,6 @@
       -fexpr-print-fdo-counters -fexpr-print-branch-annotations
       -dflambda-heavy-invariants -dfexpr-annot-after simplify -dcmm -color never
       -o to_cmm_fast_path/to_cmm.cmx to_cmm.ml)))
-   (setenv
-    OCAMLPARAM
-    ""
-    (with-stderr-to
-     to_cmm_o3_reaper.simplify.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -O3 -flambda2-reaper -fdo-counters
-      -fexpr-print-fdo-counters -fexpr-print-branch-annotations
-      -dflambda-heavy-invariants -dfexpr-annot-after reaper -dcmm -color never
-      -o to_cmm_o3_reaper/simplify.cmx simplify.ml)))
    (with-stdout-to
     to_cmm.output.corrected
     (progn
@@ -308,9 +301,7 @@
      (run %{exe:tools/fdo_annotations.exe} compare-sets
       to_cmm_fast_path/to_cmm.simplify.fl to_cmm_fast_path.to_cmm.cmx.dump)
      (run %{exe:tools/fdo_annotations.exe} list
-      to_cmm_fast_path.to_cmm.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} compare-sets
-      to_cmm_o3_reaper/simplify.reaper.fl to_cmm_o3_reaper.simplify.cmx.dump))))))
+      to_cmm_fast_path.to_cmm.cmx.dump))))))
 
 (rule
  (alias runtest)
@@ -381,202 +372,56 @@
  (action (diff to_cmm_probe.output to_cmm_probe.output.corrected)))
 
 (rule
- (targets cfg.output.corrected)
- (deps cfg.ml to_cmm.ml)
- (enabled_if (= %{context_name} "main"))
- (action
-  (progn
-   (run mkdir -p cfg_cmm cfg_cfg)
-   (setenv
-    OCAMLPARAM
-    ""
-    (with-stderr-to
-     cfg_cmm.cfg.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -fdo-counters -dcmm -color never -o
-      cfg_cmm/cfg.cmx cfg.ml)))
-   (setenv
-    OCAMLPARAM
-    ""
-    (with-stderr-to
-     cfg_cfg.cfg.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -fdo-counters -dcfg -dfdo-dropped-counters
-      -color never -o cfg_cfg/cfg.cmx cfg.ml)))
-   (setenv
-    OCAMLPARAM
-    ""
-    (with-stderr-to
-     cfg_cmm.to_cmm.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -fdo-counters -dcmm -color never -o
-      cfg_cmm/to_cmm.cmx to_cmm.ml)))
-   (setenv
-    OCAMLPARAM
-    ""
-    (with-stderr-to
-     cfg_cfg.to_cmm.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -fdo-counters -dcfg -dfdo-dropped-counters
-      -color never -o cfg_cfg/to_cmm.cmx to_cmm.ml)))
-   (with-stdout-to
-    cfg.output.corrected
-    (progn
-     (run %{exe:tools/fdo_annotations.exe} compare-sets cfg_cmm.cfg.cmx.dump
-      cfg_cfg.cfg.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} list cfg_cmm.cfg.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} list cfg_cfg.cfg.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} dropped cfg_cfg.cfg.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} compare-sets cfg_cmm.to_cmm.cmx.dump
-      cfg_cfg.to_cmm.cmx.dump))))))
-
-(rule
- (alias runtest)
- (enabled_if (= %{context_name} "main"))
- (deps cfg.output cfg.output.corrected)
- (action (diff cfg.output cfg.output.corrected)))
-
-(rule
- (targets ssa.output.corrected)
- (deps cfg.ml to_cmm.ml)
- (enabled_if (= %{context_name} "main"))
- (action
-  (progn
-   (run mkdir -p ssa_cmm ssa_ssa ssa_cfg)
-   (setenv
-    OCAMLPARAM
-    ""
-    (with-stderr-to
-     ssa_cmm.cfg.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -use-ssa -fdo-counters -dcmm -color never -o
-      ssa_cmm/cfg.cmx cfg.ml)))
-   (setenv
-    OCAMLPARAM
-    ""
-    (with-stderr-to
-     ssa_ssa.cfg.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -use-ssa -fdo-counters -dssa
-      -dfdo-dropped-counters -color never -o ssa_ssa/cfg.cmx cfg.ml)))
-   (setenv
-    OCAMLPARAM
-    ""
-    (with-stderr-to
-     ssa_cfg.cfg.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -use-ssa -fdo-counters -dcfg -color never -o
-      ssa_cfg/cfg.cmx cfg.ml)))
-   (setenv
-    OCAMLPARAM
-    ""
-    (with-stderr-to
-     ssa_cmm.to_cmm.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -use-ssa -fdo-counters -dcmm -color never -o
-      ssa_cmm/to_cmm.cmx to_cmm.ml)))
-   (setenv
-    OCAMLPARAM
-    ""
-    (with-stderr-to
-     ssa_ssa.to_cmm.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -use-ssa -fdo-counters -dssa
-      -dfdo-dropped-counters -color never -o ssa_ssa/to_cmm.cmx to_cmm.ml)))
-   (setenv
-    OCAMLPARAM
-    ""
-    (with-stderr-to
-     ssa_cfg.to_cmm.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -use-ssa -fdo-counters -dcfg -color never -o
-      ssa_cfg/to_cmm.cmx to_cmm.ml)))
-   (with-stdout-to
-    ssa.output.corrected
-    (progn
-     (run %{exe:tools/fdo_annotations.exe} compare-sets ssa_cmm.cfg.cmx.dump
-      ssa_ssa.cfg.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} list ssa_ssa.cfg.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} dropped ssa_ssa.cfg.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} compare-sets ssa_cmm.cfg.cmx.dump
-      ssa_cfg.cfg.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} compare-sets ssa_cmm.to_cmm.cmx.dump
-      ssa_ssa.to_cmm.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} compare-sets ssa_cmm.to_cmm.cmx.dump
-      ssa_cfg.to_cmm.cmx.dump))))))
-
-(rule
- (alias runtest)
- (enabled_if (= %{context_name} "main"))
- (deps ssa.output ssa.output.corrected)
- (action (diff ssa.output ssa.output.corrected)))
-
-(rule
- (targets linear.output.corrected)
- (deps linear.ml cfg.ml to_cmm.ml)
- (enabled_if (= %{context_name} "main"))
- (action
-  (progn
-   (run mkdir -p linear_cmm linear_linear)
-   (setenv
-    OCAMLPARAM
-    ""
-    (with-stderr-to
-     linear_cmm.linear.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -fdo-counters -dcmm -color never -o
-      linear_cmm/linear.cmx linear.ml)))
-   (setenv
-    OCAMLPARAM
-    ""
-    (with-stderr-to
-     linear_linear.linear.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -fdo-counters -dlinear -color never -o
-      linear_linear/linear.cmx linear.ml)))
-   (setenv
-    OCAMLPARAM
-    ""
-    (with-stderr-to
-     linear_cmm.cfg.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -fdo-counters -dcmm -color never -o
-      linear_cmm/cfg.cmx cfg.ml)))
-   (setenv
-    OCAMLPARAM
-    ""
-    (with-stderr-to
-     linear_linear.cfg.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -fdo-counters -dlinear -color never -o
-      linear_linear/cfg.cmx cfg.ml)))
-   (setenv
-    OCAMLPARAM
-    ""
-    (with-stderr-to
-     linear_cmm.to_cmm.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -fdo-counters -dcmm -color never -o
-      linear_cmm/to_cmm.cmx to_cmm.ml)))
-   (setenv
-    OCAMLPARAM
-    ""
-    (with-stderr-to
-     linear_linear.to_cmm.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -fdo-counters -dlinear -color never -o
-      linear_linear/to_cmm.cmx to_cmm.ml)))
-   (with-stdout-to
-    linear.output.corrected
-    (progn
-     (run %{exe:tools/fdo_annotations.exe} compare-sets
-      linear_cmm.linear.cmx.dump linear_linear.linear.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} list linear_linear.linear.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} compare-sets linear_cmm.cfg.cmx.dump
-      linear_linear.cfg.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} list linear_linear.cfg.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} compare-sets
-      linear_cmm.to_cmm.cmx.dump linear_linear.to_cmm.cmx.dump))))))
-
-(rule
- (alias runtest)
- (enabled_if (= %{context_name} "main"))
- (deps linear.output linear.output.corrected)
- (action (diff linear.output linear.output.corrected)))
-
-(rule
- (targets backend_o3.output.corrected)
+ (targets backend.output.corrected)
  (deps linear.ml cfg.ml to_cmm.ml to_cmm_reaper.ml simplify.ml)
  (enabled_if (= %{context_name} "main"))
  (action
   (progn
-   (run mkdir -p backend_o3_cmm backend_o3_linear backend_o3_ssa_cmm
-    backend_o3_ssa_linear backend_o3_merge_blocks_cmm
+   (run mkdir -p backend_cmm backend_linear backend_o3_cmm backend_o3_linear
+    backend_o3_ssa_cmm backend_o3_ssa_linear backend_o3_merge_blocks_cmm
     backend_o3_merge_blocks_linear)
+   (with-stderr-to
+    backend_cmm.linear.cmx.dump
+    (run %{bin:ocamlopt.opt} -c -fdo-metadata -fdo-counters -dcmm -color never
+     -o backend_cmm/linear.cmx linear.ml))
+   (with-stderr-to
+    backend_linear.linear.cmx.dump
+    (run %{bin:ocamlopt.opt} -c -fdo-metadata -fdo-counters -dlinear
+     -dfdo-dropped-counters -color never -o backend_linear/linear.cmx linear.ml))
+   (with-stderr-to
+    backend_cmm.cfg.cmx.dump
+    (run %{bin:ocamlopt.opt} -c -fdo-metadata -fdo-counters -dcmm -color never
+     -o backend_cmm/cfg.cmx cfg.ml))
+   (with-stderr-to
+    backend_linear.cfg.cmx.dump
+    (run %{bin:ocamlopt.opt} -c -fdo-metadata -fdo-counters -dlinear
+     -dfdo-dropped-counters -color never -o backend_linear/cfg.cmx cfg.ml))
+   (with-stderr-to
+    backend_cmm.to_cmm.cmx.dump
+    (run %{bin:ocamlopt.opt} -c -fdo-metadata -fdo-counters -dcmm -color never
+     -o backend_cmm/to_cmm.cmx to_cmm.ml))
+   (with-stderr-to
+    backend_linear.to_cmm.cmx.dump
+    (run %{bin:ocamlopt.opt} -c -fdo-metadata -fdo-counters -dlinear
+     -dfdo-dropped-counters -color never -o backend_linear/to_cmm.cmx to_cmm.ml))
+   (with-stderr-to
+    backend_cmm.to_cmm_reaper.cmx.dump
+    (run %{bin:ocamlopt.opt} -c -fdo-metadata -fdo-counters -dcmm -color never
+     -o backend_cmm/to_cmm_reaper.cmx to_cmm_reaper.ml))
+   (with-stderr-to
+    backend_linear.to_cmm_reaper.cmx.dump
+    (run %{bin:ocamlopt.opt} -c -fdo-metadata -fdo-counters -dlinear
+     -dfdo-dropped-counters -color never -o backend_linear/to_cmm_reaper.cmx
+     to_cmm_reaper.ml))
+   (with-stderr-to
+    backend_cmm.simplify.cmx.dump
+    (run %{bin:ocamlopt.opt} -c -fdo-metadata -fdo-counters -dcmm -color never
+     -o backend_cmm/simplify.cmx simplify.ml))
+   (with-stderr-to
+    backend_linear.simplify.cmx.dump
+    (run %{bin:ocamlopt.opt} -c -fdo-metadata -fdo-counters -dlinear
+     -dfdo-dropped-counters -color never -o backend_linear/simplify.cmx
+     simplify.ml))
    (with-stderr-to
     backend_o3_cmm.linear.cmx.dump
     (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-counters -dcmm -color
@@ -717,8 +562,18 @@
      -fdo-counters -dlinear -dfdo-dropped-counters -color never -o
      backend_o3_merge_blocks_linear/simplify.cmx simplify.ml))
    (with-stdout-to
-    backend_o3.output.corrected
+    backend.output.corrected
     (progn
+     (run %{exe:tools/fdo_annotations.exe} check backend_cmm.linear.cmx.dump
+      backend_linear.linear.cmx.dump)
+     (run %{exe:tools/fdo_annotations.exe} check backend_cmm.cfg.cmx.dump
+      backend_linear.cfg.cmx.dump)
+     (run %{exe:tools/fdo_annotations.exe} check backend_cmm.to_cmm.cmx.dump
+      backend_linear.to_cmm.cmx.dump)
+     (run %{exe:tools/fdo_annotations.exe} check
+      backend_cmm.to_cmm_reaper.cmx.dump backend_linear.to_cmm_reaper.cmx.dump)
+     (run %{exe:tools/fdo_annotations.exe} check backend_cmm.simplify.cmx.dump
+      backend_linear.simplify.cmx.dump)
      (run %{exe:tools/fdo_annotations.exe} check backend_o3_cmm.linear.cmx.dump
       backend_o3_linear.linear.cmx.dump)
      (run %{exe:tools/fdo_annotations.exe} check backend_o3_cmm.cfg.cmx.dump
@@ -761,8 +616,8 @@
 (rule
  (alias runtest)
  (enabled_if (= %{context_name} "main"))
- (deps backend_o3.output backend_o3.output.corrected)
- (action (diff backend_o3.output backend_o3.output.corrected)))
+ (deps backend.output backend.output.corrected)
+ (action (diff backend.output backend.output.corrected)))
 
 (rule
  (targets body_hash.default.without.code body_hash.default.with.code)
