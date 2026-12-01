@@ -54,6 +54,11 @@ jobs:
             sysdeps: gdb
 
           - name: multidomain (x86_64-linux)
+            config: --enable-poll-insertion --enable-multidomain
+            os: warp-ubuntu-latest-x64-8x
+            sysdeps: gdb
+
+          - name: multidomain stack-checks (x86_64-linux)
             config: --enable-stack-checks --enable-poll-insertion --enable-multidomain
             os: warp-ubuntu-latest-x64-8x
             sysdeps: gdb
@@ -95,7 +100,7 @@ jobs:
             disable_testcases: 'testsuite/tests/flambda2/examples/unknown/* testsuite/tests/flambda2/examples/wrong/* testsuite/tests/flambda2/examples/*.[mf]l testsuite/tests/tool-ocamlfilt/e2e_[os]*.ml testsuite/tests/flambda2/rec_info_alias/*.ml testsuite/tests/reaper/unboxed_closure_not_needed.ml testsuite/tests/reaper/static_const_or_variable.ml'
 
           - name: Oclassic frame-pointers poll-insertion flambda-invariants (x86_64-linux)
-            config: --enable-frame-pointers --enable-poll-insertion --enable-flambda-invariants
+            config: --enable-frame-pointers --enable-poll-insertion --enable-multidomain --enable-flambda-invariants
             os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: ''
             ocamlparam: '_,Oclassic=1'
@@ -141,7 +146,7 @@ jobs:
             sysdeps: gdb
 
           - name: frame-pointers irc (x86_64-linux)
-            config: --enable-frame-pointers
+            config: --enable-frame-pointers --enable-poll-insertion --enable-multidomain
             os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: '_,regalloc=irc'
             ocamlparam: '_,regalloc=irc'
@@ -149,6 +154,7 @@ jobs:
             sysdeps: gdb
 
           - name: cfg-invariants (x86_64-linux)
+            config: --enable-poll-insertion --enable-multidomain
             os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: '_,regalloc=cfg,cfg-invariants=1'
             ocamlparam: '_,regalloc=cfg,cfg-invariants=1'
@@ -156,6 +162,7 @@ jobs:
             sysdeps: gdb
 
           - name: cfg-invariants (aarch64-linux)
+            config: --enable-poll-insertion --enable-multidomain
             os: warp-ubuntu-latest-arm64-8x
             build_ocamlparam: "_,regalloc=cfg,cfg-invariants=1"
             ocamlparam: "_,regalloc=cfg,cfg-invariants=1"
@@ -163,6 +170,7 @@ jobs:
             sysdeps: gdb
 
           - name: vectorizer (x86_64-linux)
+            config: --enable-poll-insertion --enable-multidomain
             os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: '_,regalloc=cfg,vectorize=1'
             ocamlparam: '_,regalloc=cfg,vectorize=1'
@@ -170,6 +178,7 @@ jobs:
             sysdeps: gdb
 
           - name: x86-peephole (x86_64-linux)
+            config: --enable-poll-insertion --enable-multidomain
             os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: '_,x86-peephole-optimize=1'
             ocamlparam: '_,x86-peephole-optimize=1'
@@ -181,6 +190,7 @@ jobs:
           # entry of a raise names another raise or is missing (for
           # backtrace_or_exception.ml, only together with -use-ssa).
           - name: experimental-optimizations (x86_64-linux)
+            config: --enable-poll-insertion --enable-multidomain
             os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: "_,experimental-optimizations=1"
             ocamlparam: "_,experimental-optimizations=1"
@@ -226,6 +236,7 @@ jobs:
           # some tests rely on explicitely controlling whether the reaper is
           # enabled.
           - name: reaper
+            config: --enable-poll-insertion --enable-multidomain
             os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: 'reaper=1,_'
             ocamlparam: 'reaper=1,_'
@@ -233,6 +244,7 @@ jobs:
             sysdeps: gdb
 
           - name: reaper with local value slots
+            config: --enable-poll-insertion --enable-multidomain
             os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: 'reaper=1,reaper-local-fields=1,_'
             ocamlparam: 'reaper=1,reaper-local-fields=1,_'
@@ -243,6 +255,7 @@ jobs:
           # lifting and specialization, also it's pointless to test match-in-match without O3 (or more)
           # because it requires join points.
           - name: match-in-match
+            config: --enable-poll-insertion --enable-multidomain
             os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: 'O3=1,flambda2-match-in-match=1,_'
             ocamlparam: 'O3=1,flambda2-match-in-match=1,_'
