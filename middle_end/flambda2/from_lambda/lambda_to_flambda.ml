@@ -1416,6 +1416,12 @@ and cps_function env ~fid ~fuid ~let_bound ~(recursive : Recursive.t)
   in
   let unboxing_kind (layout : Lambda.layout) :
       Function_decl.unboxing_kind option =
+    let unboxing_impossible () =
+      Location.prerr_warning
+        (Debuginfo.Scoped_location.to_location loc)
+        Warnings.Unboxing_impossible;
+      None
+    in
     match[@warning "-fragile-match"] layout with
     | Pvalue
         { nullable = Non_nullable;
@@ -1465,6 +1471,14 @@ and cps_function env ~fid ~fuid ~let_bound ~(recursive : Recursive.t)
         | Boxed_nativeint -> Naked_nativeint
       in
       Some (Unboxed_number bn)
+    | Pvalue
+        { nullable = Non_nullable;
+          raw_kind =
+            Pboxedvectorval (Boxed_vec256 | Boxed_vec512) | Pboxedmaskval
+        }
+      when L.split_vectors ->
+      (* There are no naked numbers of these kinds on this target. *)
+      unboxing_impossible ()
     | Pvalue { nullable = Non_nullable; raw_kind = Pboxedvectorval bv } ->
       let bn : Flambda_kind.Boxable_number.t =
         match bv with
@@ -1482,10 +1496,7 @@ and cps_function env ~fid ~fuid ~let_bound ~(recursive : Recursive.t)
     | Pvalue { nullable = Nullable; raw_kind = _ }
     | Ptop | Pbottom | Punboxed_float _ | Punboxed_or_untagged_integer _
     | Punboxed_vector _ | Punboxed_mask | Pvoid | Punboxed_product _ ->
-      Location.prerr_warning
-        (Debuginfo.Scoped_location.to_location loc)
-        Warnings.Unboxing_impossible;
-      None
+      unboxing_impossible ()
     | Psplicevar ident -> Lambda.fatal_error_unevaluated_splice_var ident
   in
   let params_arity =
