@@ -500,6 +500,17 @@ let with_variant_c_flags env =
     |> Environments.append Ocaml_variables.cflags (" " ^ variant_flags)
     |> Environments.append Ocaml_variables.mkexe (" " ^ variant_flags)
 
+(* [value] written as the value of a test variable that expands to it, and
+   [env] as it is: the value that OCAMLPARAM gets below is the one that the
+   command must see, and a '$' in it does not name a test variable
+   ("ccopt=-Wl,-rpath,$ORIGIN" in the value that ocamltest inherited).  In
+   the value of a test variable a backslash and a dollar sign stand for a
+   dollar sign, and any other backslash for itself, also one in front of
+   that pair ([Buffer.add_substitute]): only the dollar signs are written
+   differently, and nothing has to be bound in [env] for them. *)
+let literal value env =
+  String.concat "\\$" (String.split_on_char '$' value), env
+
 (* A command that a test writes itself (a script, a hook, the program of
    [run], a compiler given its whole command line, ocamlmklib) runs for
    the effective variant.
@@ -515,33 +526,6 @@ let with_variant_c_flags env =
    command), are followed by [variant_cc_flags].  The variables themselves
    keep what the test has in them, so the addition follows the selection
    and the block, and a test can change them. *)
-
-(* A test variable whose value is a backslash, for [literal]. *)
-let backslash = Variables.make ("ocamltest_backslash", "A backslash")
-
-(* [value] written as the value of a test variable that expands to it, and
-   the environment in which it does: the value that OCAMLPARAM gets below
-   is the one that the command must see, and a '$' in it does not name a
-   test variable ("ccopt=-Wl,-rpath,$ORIGIN" in the value that ocamltest
-   inherited).  In the value of a test variable a backslash and a dollar
-   sign stand for a dollar sign, and a backslash in front of them would be
-   read with them, so a backslash is written as a reference to
-   [backslash]. *)
-let literal value env =
-  let buffer = Buffer.create (String.length value) in
-  String.iter
-    (function
-      | '$' -> Buffer.add_string buffer "\\$"
-      | '\\' ->
-        Buffer.add_string buffer
-          ("${" ^ Variables.name_of_variable backslash ^ "}")
-      | character -> Buffer.add_char buffer character)
-    value;
-  ( Buffer.contents buffer,
-    if String.contains value '\\'
-    then Environments.add backslash "\\" env
-    else env )
-
 let command_environment env =
   match non_base_codegen_variant env with
   | None -> env
