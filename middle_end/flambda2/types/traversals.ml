@@ -699,12 +699,14 @@ module Make (X : sig
 
   (* CR vlaviron: Not all recursive calls to rewrite_arbitrary_type change the
      metadata. We should enhance the signature with metadata transformers for
-     all types of accesses (i.e. array lenghts, boxed number contents, ...) to
-     better reflect the actual traversal. *)
+     all types of accesses (i.e. array lenghts, ...) to better reflect the
+     actual traversal. *)
 
   val block_slot : ?tag:Tag.t -> t -> TI.t -> TE.t -> TG.t -> t Or_unknown.t
 
   val array_slot : t -> TI.t -> TE.t -> TG.t -> t Or_unknown.t
+
+  val boxed_number : t -> K.Boxable_number.t -> TE.t -> TG.t -> t Or_unknown.t
 
   type set_of_closures
 
@@ -1059,31 +1061,76 @@ struct
         acc )
     | Mutable_block { alloc_mode = _ } -> head, acc
     | Boxed_float32 (ty, alloc_mode) ->
-      let ty, acc = rewrite_arbitrary_type env acc metadata ty in
+      let field_metadata =
+        X.boxed_number metadata K.Boxable_number.Naked_float32 env ty
+      in
+      let ty, acc =
+        rewrite_arbitrary_type_or_unknown env acc field_metadata ty
+      in
       TG.Head_of_kind_value_non_null.create_boxed_float32 ty alloc_mode, acc
     | Boxed_float (ty, alloc_mode) ->
-      let ty, acc = rewrite_arbitrary_type env acc metadata ty in
+      let field_metadata =
+        X.boxed_number metadata K.Boxable_number.Naked_float env ty
+      in
+      let ty, acc =
+        rewrite_arbitrary_type_or_unknown env acc field_metadata ty
+      in
       TG.Head_of_kind_value_non_null.create_boxed_float ty alloc_mode, acc
     | Boxed_int32 (ty, alloc_mode) ->
-      let ty, acc = rewrite_arbitrary_type env acc metadata ty in
+      let field_metadata =
+        X.boxed_number metadata K.Boxable_number.Naked_int32 env ty
+      in
+      let ty, acc =
+        rewrite_arbitrary_type_or_unknown env acc field_metadata ty
+      in
       TG.Head_of_kind_value_non_null.create_boxed_int32 ty alloc_mode, acc
     | Boxed_int64 (ty, alloc_mode) ->
-      let ty, acc = rewrite_arbitrary_type env acc metadata ty in
+      let field_metadata =
+        X.boxed_number metadata K.Boxable_number.Naked_int64 env ty
+      in
+      let ty, acc =
+        rewrite_arbitrary_type_or_unknown env acc field_metadata ty
+      in
       TG.Head_of_kind_value_non_null.create_boxed_int64 ty alloc_mode, acc
     | Boxed_nativeint (ty, alloc_mode) ->
-      let ty, acc = rewrite_arbitrary_type env acc metadata ty in
+      let field_metadata =
+        X.boxed_number metadata K.Boxable_number.Naked_nativeint env ty
+      in
+      let ty, acc =
+        rewrite_arbitrary_type_or_unknown env acc field_metadata ty
+      in
       TG.Head_of_kind_value_non_null.create_boxed_nativeint ty alloc_mode, acc
     | Boxed_vec128 (ty, alloc_mode) ->
-      let ty, acc = rewrite_arbitrary_type env acc metadata ty in
+      let field_metadata =
+        X.boxed_number metadata K.Boxable_number.Naked_vec128 env ty
+      in
+      let ty, acc =
+        rewrite_arbitrary_type_or_unknown env acc field_metadata ty
+      in
       TG.Head_of_kind_value_non_null.create_boxed_vec128 ty alloc_mode, acc
     | Boxed_vec256 (ty, alloc_mode) ->
-      let ty, acc = rewrite_arbitrary_type env acc metadata ty in
+      let field_metadata =
+        X.boxed_number metadata K.Boxable_number.Naked_vec256 env ty
+      in
+      let ty, acc =
+        rewrite_arbitrary_type_or_unknown env acc field_metadata ty
+      in
       TG.Head_of_kind_value_non_null.create_boxed_vec256 ty alloc_mode, acc
     | Boxed_vec512 (ty, alloc_mode) ->
-      let ty, acc = rewrite_arbitrary_type env acc metadata ty in
+      let field_metadata =
+        X.boxed_number metadata K.Boxable_number.Naked_vec512 env ty
+      in
+      let ty, acc =
+        rewrite_arbitrary_type_or_unknown env acc field_metadata ty
+      in
       TG.Head_of_kind_value_non_null.create_boxed_vec512 ty alloc_mode, acc
     | Boxed_mask (ty, alloc_mode) ->
-      let ty, acc = rewrite_arbitrary_type env acc metadata ty in
+      let field_metadata =
+        X.boxed_number metadata K.Boxable_number.Naked_mask env ty
+      in
+      let ty, acc =
+        rewrite_arbitrary_type_or_unknown env acc field_metadata ty
+      in
       TG.Head_of_kind_value_non_null.create_boxed_mask ty alloc_mode, acc
     | Closures { by_function_slot; alloc_mode } ->
       let by_function_slot, acc =

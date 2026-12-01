@@ -866,10 +866,28 @@ module Rewriter = struct
         match
           Flambda2_types.meet_single_closures_entry typing_env flambda_type
         with
-        | Invalid ->
+        | Invalid -> (
           (* Not a closure. For now, we can never change the representation of
-             this, so no rewrite is necessary. *)
-          Rule.identity
+             this. However, if it is a boxed number whose contents is never
+             read, we replace the whole boxed number by poison, so make sure to
+             erase the type here. *)
+          match
+            Flambda2_types.prove_is_a_boxed_or_tagged_number typing_env
+              flambda_type
+          with
+          | Unknown ->
+            (* CR-someday ncourant: like with [meet_single_closure_entry] (see
+               comment below), this relies on the fact that there are no types
+               which are "boxed number or something else". *)
+            Rule.identity
+          | Proved Tagged_immediate -> Rule.identity
+          | Proved (Boxed (_alloc_mode, kind, _type)) -> (
+            let r = follow_field context usages (Field.boxed_number kind) in
+            match r with
+            | At_least_one_source_no_usages -> forget_type ()
+            | No_source | Single_source _ | Many_sources_any_usage
+            | Many_sources_usages _ ->
+              Rule.identity))
         | Need_meet ->
           (* Multiple closures are possible. We are never able to use this
              information currently; convert to Unknown. Note that this case
@@ -878,6 +896,9 @@ module Rewriter = struct
         | Known_result
             (current_function_slot, alloc_mode, closures_entry, _function_type)
           ->
+          (* CR-someday ncourant: this relies on the fact that if a given type
+             is a closure, it can't be something else as well, for instance,
+             we don't have types which say "this is a block or a closure". *)
           (* If the original type was nullable, preserve it. CR ncourant: if we
              were [Single_source], maybe we could erase nullability because we
              knew the result was never null? *)
@@ -1286,6 +1307,14 @@ module Rewriter = struct
        was created has been treated as escaping, thus giving a
        [Many_sources_any_usage] context. *)
     Or_unknown.Known (context, Many_sources_any_usage)
+
+  let boxed_number (context, t) kind _typing_env _flambda_type =
+    let r = follow_field context t (Field.boxed_number kind) in
+    match r with
+    | At_least_one_source_no_usages -> Or_unknown.Unknown
+    | No_source | Single_source _ | Many_sources_any_usage
+    | Many_sources_usages _ ->
+      Or_unknown.Known (context, r)
 
   let set_of_closures _t _function_slot _typing_env _closures_entry =
     Misc.fatal_error
