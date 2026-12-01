@@ -8,52 +8,19 @@
  ocaml_link = "${ocamlrun} ${ocamlopt_byte} link_guard_output_obj.ml";
  no-tsan;
  {
-   codegen_variant = "+fp";
+   split [
+   | axis = "fp";
+   | axis = "sc";
+   ]
+   codegen_variant = "+${axis}";
    variant_available;
-   codegen_variant = "-fp";
+   codegen_variant = "-${axis}";
    variant_available;
-   compiler_directory_suffix = ".fp";
+   compiler_directory_suffix = ".${axis}";
    setup-ocamlopt.byte-build-env;
    script = "${guard} runtime ${stdlib} other.${libext}";
    script;
-   codegen_variant = "+fp";
-   setup-ocamlopt.byte-build-env;
-   script = "${guard} runtime ${stdlib} own.${libext}";
-   script;
-   flags = "-output-obj";
-   program = "camlcode.${objext}";
-   ocamlopt.byte;
-   script = "${c_link} own.${libext} ${nativecc_libs} -o own.exe";
-   script;
-   program = "./own.exe";
-   output = "own.output";
-   run;
-   check-program-output;
-   output = "refusal.output";
-   reference = "${undefined}";
-   script = "${guard} refuse camlcode.${objext} \
-     ${c_link} other.${libext} ${nativecc_libs} -o other.exe";
-   script;
-   check-program-output;
-   script = "${guard} refuse camlcode.${objext} \
-     ${ocaml_link} -without-runtime other.${libext} -o other.exe";
-   script;
-   check-program-output;
-   reference = "${two_runtimes}";
-   script = "${guard} refuse camlcode.${objext} \
-     ${ocaml_link} other.${libext} -o other.exe";
-   script;
-   check-program-output;
- }{
-   codegen_variant = "+sc";
-   variant_available;
-   codegen_variant = "-sc";
-   variant_available;
-   compiler_directory_suffix = ".sc";
-   setup-ocamlopt.byte-build-env;
-   script = "${guard} runtime ${stdlib} other.${libext}";
-   script;
-   codegen_variant = "+sc";
+   codegen_variant = "+${axis}";
    setup-ocamlopt.byte-build-env;
    script = "${guard} runtime ${stdlib} own.${libext}";
    script;
@@ -124,11 +91,12 @@
 
    Each block compiles this file with -output-obj for one variant, links it
    with the runtime of that variant from a C main program (it runs), and
-   then with the runtime of another variant (refused). The first two blocks
-   also give that other runtime to ocamlopt by name: without the runtime of
-   the variant (-without-runtime), the guard is undefined; with it, the
-   guard is found in the second runtime, which then collides with the
-   first on the symbol that every runtime defines. *)
+   then with the runtime of another variant (refused). The first block
+   does so for two pairs of variants, and also gives that other runtime to
+   ocamlopt by name: without the runtime of the variant
+   (-without-runtime), the guard is undefined; with it, the guard is found
+   in the second runtime, which then collides with the first on the symbol
+   that every runtime defines. *)
 
 let rec sum n acc = if n = 0 then acc else sum (n - 1) (acc + n)
 

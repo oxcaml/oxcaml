@@ -8,77 +8,44 @@
    link_guard_caller.c own.${libext} ${nativecc_libs} -o mixed.exe";
  linux;
  no-tsan;
- {
-   codegen_variant = "+fp -asan";
-   variant_available;
-   codegen_variant = "-fp -asan";
-   variant_available;
-   compiler_directory_suffix = ".fp";
-   setup-ocamlopt.byte-build-env;
-   script = "${guard} runtime ${stdlib} other.${libext}";
-   script;
-   codegen_variant = "+fp -asan";
-   setup-ocamlopt.byte-build-env;
-   script = "${guard} runtime ${stdlib} own.${libext}";
-   script;
-   script = "${guard} shared-runtime ${stdlib} own.so";
-   script;
-   flags = "-output-obj";
-   program = "camlcode.${objext}";
-   ocamlopt.byte;
-   output = "refusal.output";
-   reference = "${two_runtimes}";
-   script = "${guard} refuse camlcode.${objext} ${cc_link} ${mixed}";
-   script;
-   check-program-output;
-   script = "${guard} refuse camlcode.${objext} ${cc_link} \
-     -Wl,--gc-sections ${mixed}";
-   script;
-   check-program-output;
-   script = "${cc_link} link_guard_main.c camlcode.${objext} ./own.so \
-     ${nativecc_libs} -o own-shared.exe";
-   script;
-   program = "./own-shared.exe";
-   output = "own.output";
-   reference = "${test_source_directory}/link_guard_two_runtimes.reference";
-   run;
-   check-program-output;
- }{
-   codegen_variant = "+sc -asan";
-   variant_available;
-   codegen_variant = "-sc -asan";
-   variant_available;
-   compiler_directory_suffix = ".sc";
-   setup-ocamlopt.byte-build-env;
-   script = "${guard} runtime ${stdlib} other.${libext}";
-   script;
-   codegen_variant = "+sc -asan";
-   setup-ocamlopt.byte-build-env;
-   script = "${guard} runtime ${stdlib} own.${libext}";
-   script;
-   script = "${guard} shared-runtime ${stdlib} own.so";
-   script;
-   flags = "-output-obj";
-   program = "camlcode.${objext}";
-   ocamlopt.byte;
-   output = "refusal.output";
-   reference = "${two_runtimes}";
-   script = "${guard} refuse camlcode.${objext} ${cc_link} ${mixed}";
-   script;
-   check-program-output;
-   script = "${guard} refuse camlcode.${objext} ${cc_link} \
-     -Wl,--gc-sections ${mixed}";
-   script;
-   check-program-output;
-   script = "${cc_link} link_guard_main.c camlcode.${objext} ./own.so \
-     ${nativecc_libs} -o own-shared.exe";
-   script;
-   program = "./own-shared.exe";
-   output = "own.output";
-   reference = "${test_source_directory}/link_guard_two_runtimes.reference";
-   run;
-   check-program-output;
- }
+ split [
+ | axis = "fp";
+ | axis = "sc";
+ ]
+ codegen_variant = "+${axis} -asan";
+ variant_available;
+ codegen_variant = "-${axis} -asan";
+ variant_available;
+ compiler_directory_suffix = ".${axis}";
+ setup-ocamlopt.byte-build-env;
+ script = "${guard} runtime ${stdlib} other.${libext}";
+ script;
+ codegen_variant = "+${axis} -asan";
+ setup-ocamlopt.byte-build-env;
+ script = "${guard} runtime ${stdlib} own.${libext}";
+ script;
+ script = "${guard} shared-runtime ${stdlib} own.so";
+ script;
+ flags = "-output-obj";
+ program = "camlcode.${objext}";
+ ocamlopt.byte;
+ output = "refusal.output";
+ reference = "${two_runtimes}";
+ script = "${guard} refuse camlcode.${objext} ${cc_link} ${mixed}";
+ script;
+ check-program-output;
+ script = "${guard} refuse camlcode.${objext} ${cc_link} \
+   -Wl,--gc-sections ${mixed}";
+ script;
+ check-program-output;
+ script = "${cc_link} link_guard_main.c camlcode.${objext} ./own.so \
+   ${nativecc_libs} -o own-shared.exe";
+ script;
+ program = "./own-shared.exe";
+ output = "own.output";
+ reference = "${test_source_directory}/link_guard_two_runtimes.reference";
+ run;
+ check-program-output;
 *)
 
 (* A link that names the runtimes of two codegen variants.

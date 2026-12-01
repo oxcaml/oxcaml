@@ -4,24 +4,11 @@
  guard = "sh ${test_source_directory}/link_guard.sh";
  ocamlrunparam = "v=0";
  {
-   codegen_variant = "+fp";
+   split [
+   | codegen_variant = "+fp"; compiler_directory_suffix = ".fp";
+   | codegen_variant = "+sc"; compiler_directory_suffix = ".sc";
+   ]
    variant_available;
-   compiler_directory_suffix = ".fp";
-   setup-ocamlopt.byte-build-env;
-   flags = "-runtime-variant d";
-   program = "${test_build_directory}/debug.exe";
-   ocamlopt.byte;
-   run;
-   check-program-output;
-   flags = "-runtime-variant _pic";
-   program = "${test_build_directory}/pic.exe";
-   ocamlopt.byte;
-   run;
-   check-program-output;
- }{
-   codegen_variant = "+sc";
-   variant_available;
-   compiler_directory_suffix = ".sc";
    setup-ocamlopt.byte-build-env;
    flags = "-runtime-variant d";
    program = "${test_build_directory}/debug.exe";

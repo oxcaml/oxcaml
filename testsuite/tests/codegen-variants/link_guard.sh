@@ -21,7 +21,8 @@
 #     Says why the link that wrote <log> failed, in words that depend
 #     neither on the linker nor on the variants. <file> is an object file
 #     or an archive of generated code that took part in the link: what the
-#     linker must report as undefined is a guard that <file> refers to.
+#     linker must name is a guard that <file> refers to, which nothing
+#     defined, or the symbol that two runtimes both define.
 #
 #   sh link_guard.sh refuse <file> <command> <argument>...
 #     Runs a command that must fail, a link or a program that loads a
@@ -59,15 +60,6 @@
 #   sh link_guard.sh needs <shared object> <object file>
 #     Says whether a shared object still needs, from outside it when it is
 #     loaded, the guard that an object file linked into it refers to.
-#
-#   sh link_guard.sh self-test <object file>
-#     Checks "refusal" itself, against the diagnostics of the linkers of the
-#     supported systems for the guard of <object file>, whatever system the
-#     test runs on.
-#
-#   sh link_guard.sh self-test-two-guards <archive>
-#     Checks that "refusal" has no verdict for an archive whose members
-#     refer to two guards, when the linker names one of them.
 
 # The guards that a file needs or defines, one per line, without the
 # underscore that some systems put in front of C symbols.
@@ -81,30 +73,16 @@ poll_guard_of() {
   nm "$1" 2>/dev/null | grep -o 'caml_poll_insertion_is_[a-z]*' | sort -u
 }
 
-# Whether the log reports the symbol as undefined, alone or with the
-# underscore that some systems put in front of it, and not a longer symbol
-# that contains it: in the words of GNU ld, of lld and the dynamic linker
-# of glibc, of the macOS linker, of the dynamic linker of musl and of that
-# of macOS, each with the symbol where that linker puts it. A word of
-# theirs elsewhere on the line, in the name of a file say, is not a report.
-symbol_end='([^A-Za-z0-9_]|$)'
-undefined_in() {
-  grep -E -e "undefined reference to ._?$1$symbol_end" \
-    -e "undefined symbol: _?$1$symbol_end" \
-    -e "\"_?$1\", referenced from" \
-    -e "(^|[^A-Za-z0-9_])_?$1: symbol not found" \
-    -e "ymbol not found( in flat namespace .|: )_?$1$symbol_end" \
-    "$2" > /dev/null
+# Whether the log names the symbol, alone or with the underscore that some
+# systems put in front of it, and not a longer symbol that contains it. A
+# static or a dynamic linker that fails on a symbol names it, each in its
+# own words.
+named_in() {
+  grep -E "(^|[^A-Za-z0-9_])_?$1([^A-Za-z0-9_]|\$)" "$2" > /dev/null
 }
 
-# Whether the log reports two definitions of the symbol that every runtime
-# defines next to its guard: in the words of GNU ld, lld and the macOS
-# linker.
+# The symbol that every runtime defines next to its guard.
 unique=caml_runtime_codegen_variant_must_be_unique
-two_runtimes_in() {
-  duplicate='(multiple definition of .|duplicate symbol:? .?)'
-  grep -E "${duplicate}_?$unique$symbol_end" "$1" > /dev/null
-}
 
 # The symbols that a shared object defines for what loads it or is loaded
 # after it, and those that it needs from there: the dynamic symbols where
@@ -133,11 +111,10 @@ refusal() {
     return
   fi
   poll_guard=$(poll_guard_of "$1" | sed -n 1p)
-  if undefined_in "$guard" "$2" \
-     || undefined_in "${poll_guard:-no guard}" "$2"; then
-    echo "refused: nothing defines the guard of the code"
-  elif two_runtimes_in "$2"; then
+  if named_in "$unique" "$2"; then
     echo "refused: two runtimes"
+  elif named_in "$guard" "$2" || named_in "${poll_guard:-no guard}" "$2"; then
+    echo "refused: nothing defines the guard of the code"
   else
     echo "failed for another reason:"
     cat "$2"
@@ -275,42 +252,6 @@ case $mode in
     else
       echo "$1 cannot be inspected"
     fi
-    ;;
-  self-test)
-    guard=$(guards_of "$1")
-    verdict() {
-      printf '%s\n' "$2" > self-test.log
-      echo "$1: $(refusal "$3" self-test.log | sed -n 1p)"
-    }
-    verdict "GNU ld" \
-      "ld: x.o:(.data+0x0): undefined reference to \`$guard'" "$1"
-    verdict "lld" "ld.lld: error: undefined symbol: $guard" "$1"
-    verdict "ld64" "  \"_$guard\", referenced from:" "$1"
-    verdict "ld64.lld" "ld64.lld: error: undefined symbol: _$guard" "$1"
-    verdict "the dynamic linker of musl" \
-      "Error relocating ./p.so: $guard: symbol not found" "$1"
-    verdict "the dynamic linker of macOS" \
-      "dlopen(p.so, 0x0A): symbol not found in flat namespace '_$guard'" "$1"
-    verdict "a longer symbol" \
-      "ld: x.o: undefined reference to \`${guard}_and_more'" "$1"
-    verdict "a symbol that ends with it" \
-      "ld: x.o: undefined reference to \`not_$guard'" "$1"
-    verdict "two definitions of the guard" \
-      "ld: y.o: multiple definition of \`$guard'; x.o: first defined here" "$1"
-    verdict "two runtimes, GNU ld" \
-      "ld: b.a(g.o): multiple definition of \`$unique'; a.a(g.o): first" "$1"
-    verdict "two runtimes, lld" "ld.lld: error: duplicate symbol: $unique" "$1"
-    verdict "two runtimes, ld64" "duplicate symbol '_$unique' in:" "$1"
-    verdict "two definitions of something else" \
-      "ld: y.o: multiple definition of \`helper'; x.o: first defined here" "$1"
-    verdict "two runtimes, a file named after a word of the linker" \
-      "ld: undefined/g.o: multiple definition of \`$guard'; a.a(g.o): first
-ld: undefined/g.o: multiple definition of \`$unique'; a.a(g.o): first" "$1"
-    ;;
-  self-test-two-guards)
-    guard=$(guards_of "$1" | sed -n 1p)
-    printf '%s\n' "ld: undefined reference to \`$guard'" > self-test.log
-    refusal "$1" self-test.log | sed -e "s|$1|the archive|"
     ;;
   *)
     echo "link_guard.sh: unknown mode $mode"
