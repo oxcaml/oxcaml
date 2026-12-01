@@ -108,6 +108,9 @@ let set_laws laws =
   match Laws_data.serialize laws with
   | None -> ()
   | Some laws ->
+    (* Adding a second section would leave the previous one unreachable. *)
+    if Option.is_some current_unit.uib_laws then
+      Misc.fatal_error "Compilenv.set_laws: laws already set for this unit";
     current_unit.uib_laws <-
       Some (File_sections.Builder.add current_unit.uib_file_sections laws)
 

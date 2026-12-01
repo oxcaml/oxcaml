@@ -57,7 +57,8 @@ val set_lto_info : Flambda2_reaper.Lto_info.t -> unit
         (* Set the LTO information for the current unit. *)
 
 val set_laws : Laws_data.t -> unit
-        (* Record the laws data of the current unit *)
+        (* Record the laws data of the current unit. Fatal error if laws
+           data has already been recorded for the unit. *)
 
 val need_curry_fun:
   Lambda.function_kind -> Cmm.machtype list -> Cmm.machtype -> unit
