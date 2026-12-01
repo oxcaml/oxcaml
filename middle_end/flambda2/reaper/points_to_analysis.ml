@@ -811,6 +811,19 @@ type 'a set_of_closures_def =
   | Not_a_set_of_closures
   | Set_of_closures of 'a
 
+let is_set_of_closures_def :
+    Datalog.database -> Code_id_or_name.t -> unit set_of_closures_def =
+  let q =
+    query
+      (let^$ [x], [relation; y] = ["x"], ["relation"; "y"] in
+       [ constructor ~base:x relation ~from:y;
+         when1 Field.is_function_slot relation ]
+       =>? [])
+  in
+  fun db v ->
+    Cursor.fold_with_parameters q [v] db ~init:Not_a_set_of_closures
+      ~f:(fun [] _ -> Set_of_closures ())
+
 let get_set_of_closures_def :
     Datalog.database ->
     Code_id_or_name.t ->

@@ -138,6 +138,9 @@ type 'a set_of_closures_def =
   | Not_a_set_of_closures
   | Set_of_closures of 'a
 
+val is_set_of_closures_def :
+  Datalog.database -> Code_id_or_name.t -> unit set_of_closures_def
+
 val get_set_of_closures_def :
   Datalog.database ->
   Code_id_or_name.t ->
