@@ -1,18 +1,10 @@
 (* TEST
-<<<<<<< OxCaml
  {
    include runtime_events;
-   ocamlrunparam += ",e=4";
+   ocamlrunparam += ",e=5";
    { bytecode; }
    { native; }
  }
-||||||| Upstream OCaml
- include runtime_events;
- ocamlrunparam += ",e=4";
-=======
- include runtime_events;
- ocamlrunparam += ",e=5";
->>>>>>> ocaml/ocaml#14834
 *)
 
 (* We set the ring buffer size smaller and witness that we do indeed
