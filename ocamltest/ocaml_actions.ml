@@ -677,7 +677,9 @@ let env_with_lib_unix env =
 (* The codegen fingerprint of a native file depends on the codegen variant
    that the test runs under.  Its line stays out of the output of
    ocamlobjinfo, so that one reference holds under every variant, unless
-   the test is about it. *)
+   the test is about it.  The lines are removed from the whole output file:
+   those of an earlier ocamlobjinfo that kept them in the same file go
+   too. *)
 let without_codegen_fingerprint env run =
   if Environments.lookup_as_bool
        Ocaml_variables.ocamlobjinfo_codegen_fingerprint env
