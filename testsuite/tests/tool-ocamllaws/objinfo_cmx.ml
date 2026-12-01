@@ -11,4 +11,4 @@
 
 (* [ocamlobjinfo] reports that a .cmx records laws data. *)
 
-law_? trivial : 1 = 1
+let x = 1

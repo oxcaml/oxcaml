@@ -18,4 +18,4 @@
 (* A pack is not compiled from a unit and records no laws file, so asking
    for one is an error. *)
 
-law_? trivial : 1 = 1
+let x = 1

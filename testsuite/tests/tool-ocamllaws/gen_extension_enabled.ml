@@ -11,4 +11,4 @@
 
 (* With the laws extension, a unit records laws data. *)
 
-law_? trivial : 1 = 1
+let x = 1
