@@ -13,7 +13,7 @@
 (*                                                                        *)
 (**************************************************************************)
 
-[@@@alert "-do_not_spawn_domains"]
+[@@@alert "-use_multicore"]
 
 type ('a : value_or_null) spawn_result =
   | Spawned

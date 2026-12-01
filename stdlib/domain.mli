@@ -27,7 +27,7 @@ type !'a t : value mod portable contended with 'a
     result of type 'a, or an exception *)
 
 val spawn : (unit -> 'a) -> 'a t
-[@@alert do_not_spawn_domains
+[@@alert use_multicore
    "User programs should never spawn domains. To execute a function on a \
     domain, use [Multicore] from the threading library. This is because \
     spawning more than [recommended_domain_count] domains (the CPU core count) \
@@ -264,7 +264,7 @@ module Safe : sig @@ portable
   end
 
   val spawn : (unit -> 'a) @ portable once -> 'a t
-  [@@alert do_not_spawn_domains
+  [@@alert use_multicore
      "User programs should never spawn domains. To execute a function on a \
       domain, use [Multicore] from the threading library. This is because \
       spawning more than [recommended_domain_count] domains (the CPU core \
