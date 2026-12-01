@@ -1899,8 +1899,10 @@ The linker checks the variant, with symbols that exist for that purpose:
 ("caml_runtime_codegen_variant_is_base", "caml_runtime_codegen_variant_is_fp",
 "caml_runtime_codegen_variant_is_fp_sc", \ldots), and every object file
 that "ocamlopt" generates refers to the one of the settings that it was
-compiled for. Linked with another runtime library, the code leaves its
-symbol undefined: the end of the name says which runtime library it needs.
+compiled for (with "-llvm-backend", the startup code of the program does,
+not the object file of a unit). Linked with another runtime library, the
+code leaves its symbol undefined: the end of the name says which runtime
+library it needs.
 \item A link that takes object files from the runtime libraries of two
 variants defines "caml_runtime_codegen_variant_must_be_unique" twice.
 \item The startup code of a program, which "ocamlopt" generates when it
