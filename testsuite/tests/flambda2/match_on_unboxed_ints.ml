@@ -24,26 +24,26 @@ let code loopify(never) size(60) newer_version_of(map_ints_to_float_constants_0)
   switch prim
     | 0 -> k2
     | 1 -> k3
-    where k3 =
-      let prim_1 = %int_comp.`nativeint`.ne (param, 0n) in
-      (switch prim_1
-         | 0 -> k (0x0p+0)
-         | 1 -> k3
-         where k3 =
-           let prim_2 = %int_comp.`nativeint`.ne (param, 1n) in
-           switch prim_2
-             | 0 -> k (0x1p+0)
-             | 1 -> k (0x1p+2))
-    where k2 =
-      let prim_1 = %int_comp.`nativeint`.ne (param, 2n) in
-      (switch prim_1
-         | 0 -> k (0x1p+1)
-         | 1 -> k2
-         where k2 =
-           let prim_2 = %int_comp.`nativeint`.ne (param, 3n) in
-           switch prim_2
-             | 0 -> k (0x1.8p+1)
-             | 1 -> k (0x1p+2))
+  where k3 =
+    let prim_1 = %int_comp.`nativeint`.ne (param, 0n) in
+    (switch prim_1
+       | 0 -> k (0x0p+0)
+       | 1 -> k3
+     where k3 =
+       let prim_2 = %int_comp.`nativeint`.ne (param, 1n) in
+       switch prim_2
+         | 0 -> k (0x1p+0)
+         | 1 -> k (0x1p+2))
+  where k2 =
+    let prim_1 = %int_comp.`nativeint`.ne (param, 2n) in
+    (switch prim_1
+       | 0 -> k (0x1p+1)
+       | 1 -> k2
+     where k2 =
+       let prim_2 = %int_comp.`nativeint`.ne (param, 3n) in
+       switch prim_2
+         | 0 -> k (0x1.8p+1)
+         | 1 -> k (0x1p+2))
 in
 let $camlTOP1__map_ints_to_float_constants_1 =
   closure map_ints_to_float_constants_0_1 @map_ints_to_float_constants
@@ -77,9 +77,9 @@ let code loopify(never) size(14) newer_version_of(map_tagged_ints_to_float_const
   switch prim
     | 0 -> k2
     | 1 -> k (0x1p+2)
-    where k2 =
-      let arg = %array_load.`float` ($camlTOP2__switch_block_5, param) in
-      cont k (arg)
+  where k2 =
+    let arg = %array_load.`float` ($camlTOP2__switch_block_5, param) in
+    cont k (arg)
 in
 let $camlTOP2__map_tagged_ints_to_float_constants_4 =
   closure map_tagged_ints_to_float_constants_1_1
@@ -135,34 +135,34 @@ and code loopify(never) size(88) newer_version_of(match_on_ints_6)
   switch prim
     | 0 -> k2
     | 1 -> k3
-    where k3 =
-      let prim_1 = %int_comp.`nativeint`.ne (param, 0n) in
-      (switch prim_1
-         | 0 -> k3
-         | 1 -> k4
-         where k4 =
-           let prim_2 = %int_comp.`nativeint`.ne (param, 1n) in
-           (switch prim_2
-              | 0 -> k4
-              | 1 -> k (0)
-              where k4 =
-                apply &my_alloc_region opaque_fun2_1 (0) -> k * k1)
-         where k3 =
-           apply &my_alloc_region opaque_fun1_1 (0) -> k * k1)
-    where k2 =
-      let prim_1 = %int_comp.`nativeint`.ne (param, 2n) in
-      (switch prim_1
-         | 0 -> k2
-         | 1 -> k3
-         where k3 =
-           let prim_2 = %int_comp.`nativeint`.ne (param, 3n) in
-           (switch prim_2
-              | 0 -> k3
-              | 1 -> k (0)
-              where k3 =
-                apply &my_alloc_region opaque_fun4_1 (0) -> k * k1)
-         where k2 =
-           apply &my_alloc_region opaque_fun3_1 (0) -> k * k1)
+  where k3 =
+    let prim_1 = %int_comp.`nativeint`.ne (param, 0n) in
+    (switch prim_1
+       | 0 -> k3
+       | 1 -> k4
+     where k4 =
+       let prim_2 = %int_comp.`nativeint`.ne (param, 1n) in
+       (switch prim_2
+          | 0 -> k4
+          | 1 -> k (0)
+        where k4 =
+          apply &my_alloc_region opaque_fun2_1 (0) -> k * k1)
+     where k3 =
+       apply &my_alloc_region opaque_fun1_1 (0) -> k * k1)
+  where k2 =
+    let prim_1 = %int_comp.`nativeint`.ne (param, 2n) in
+    (switch prim_1
+       | 0 -> k2
+       | 1 -> k3
+     where k3 =
+       let prim_2 = %int_comp.`nativeint`.ne (param, 3n) in
+       (switch prim_2
+          | 0 -> k3
+          | 1 -> k (0)
+        where k3 =
+          apply &my_alloc_region opaque_fun4_1 (0) -> k * k1)
+     where k2 =
+       apply &my_alloc_region opaque_fun3_1 (0) -> k * k1)
   with {
     opaque_fun1 = opaque_fun1;
     opaque_fun2 = opaque_fun2;
@@ -215,21 +215,21 @@ and code loopify(never) size(61) newer_version_of(match_on_tagged_ints_7)
   switch prim
     | 0 -> k2
     | 1 -> k (0)
-    where k2 =
-      ((let untagged = %untag_imm (param) in
-        switch untagged
-          | 0 -> k2
-          | 1 -> k3
-          | 2 -> k4
-          | 3 -> k5)
-         where k5 =
-           apply &my_alloc_region opaque_fun4_1 (0) -> k * k1
-         where k4 =
-           apply &my_alloc_region opaque_fun3_1 (0) -> k * k1
-         where k3 =
-           apply &my_alloc_region opaque_fun2_1 (0) -> k * k1
-         where k2 =
-           apply &my_alloc_region opaque_fun1_1 (0) -> k * k1)
+  where k2 =
+    ((let untagged = %untag_imm (param) in
+      switch untagged
+        | 0 -> k2
+        | 1 -> k3
+        | 2 -> k4
+        | 3 -> k5)
+     where k5 =
+       apply &my_alloc_region opaque_fun4_1 (0) -> k * k1
+     where k4 =
+       apply &my_alloc_region opaque_fun3_1 (0) -> k * k1
+     where k3 =
+       apply &my_alloc_region opaque_fun2_1 (0) -> k * k1
+     where k2 =
+       apply &my_alloc_region opaque_fun1_1 (0) -> k * k1)
   with {
     opaque_fun1 = opaque_fun1;
     opaque_fun2 = opaque_fun2;
