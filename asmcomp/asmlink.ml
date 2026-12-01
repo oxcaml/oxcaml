@@ -77,7 +77,14 @@ let runtime_lib () =
     if !Clflags.nopervasives || not !Clflags.with_runtime
     then []
     else [Compmisc.find_input libname]
-  with Not_found -> raise (Linkenv.Error (File_not_found libname))
+  with Not_found ->
+    (* A variant with runtime libraries of its own may lack this one because the
+       installation lacks the variant: that error says so. *)
+    raise
+      (Linkenv.Error
+         (if String.equal codegen_suffix ""
+          then File_not_found libname
+          else Runtime_library_not_found libname))
 
 (* Second pass: generate the startup file and link it with everything else *)
 

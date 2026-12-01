@@ -1,6 +1,27 @@
+the root is the tree of the variant:
+  the error is about a file compiled for another variant
+  it says nothing of the root
+the same root, and a unit that is imported:
+  the error is about a file compiled for another variant
+  it says nothing of the root
+the same root, and a runtime library that it lacks:
+  the error is about the runtime library of the variant
+  it says nothing of the root
 the root has no tree for the variant:
   the error is about a file compiled for another variant
   it notes that the root lacks the variant
+the same root, and a link that takes no unit from it:
+  the error is about the default runtime library of the variant
+  it notes that the root lacks the variant
++both, which the tree of the variant has:
+  not refused
++pkg, a library of the root alone:
+  the error is about a file compiled for another variant
+  it says nothing of the root
++plain, of the root alone: an interface:
+  not refused
++plain, of the root alone: a C header:
+  not refused
 a runtime library of the base variant alone:
   the error is about the runtime library of the variant
   it says nothing of the root

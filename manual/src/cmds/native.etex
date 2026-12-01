@@ -214,8 +214,8 @@ variant. "ocamlopt -config-var codegen_variants" lists the variants that an
 installation has besides "base". "ocamlopt" takes the files of the selected
 variant by itself, also when a file or a directory of the standard library
 directory is named by its absolute path, as build systems do. A directory
-named with "+" is the variant's: one that only the standard library
-directory has is not searched. Other paths into that directory are not
+named with "+" is the variant's, or the one of the standard library
+directory when the variant lacks it. Other paths into that directory are not
 redirected and name the file of "base": a relative path, any path when
 "OCAMLLIB" gives the directory by a relative path, a path through a
 symbolic link or "..", the current directory, which is searched first, and
@@ -238,7 +238,9 @@ Error: a.cmx, which contains unit A, was compiled with codegen configuration
 \end{verbatim}
 When it names a file of the installation and ends with a note that the
 standard library directory ``does not contain codegen variant'' followed
-by a name, the installation does not have the selected variant.
+by a name, the installation does not have the selected variant. The same
+note follows ``Cannot find file'' for a runtime library that only the
+variant has.
 \item "Dynlink" refuses a plugin with a unit that was compiled for another
 variant than the program ("Dynlink.Inconsistent_codegen_variant"). As after
 any refusal by "Dynlink", the file stays mapped in the process: a program

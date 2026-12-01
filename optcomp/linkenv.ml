@@ -39,6 +39,7 @@ module Cmx_consistbl = Consistbl.Make (CU) (Unit)
 
 type error =
   | File_not_found of filepath
+  | Runtime_library_not_found of filepath
   | Companion_object_file_not_found_via_manifest of
       { object_filename : filepath;
         requested_filename : filepath
@@ -331,6 +332,10 @@ open Format_doc
 let report_error ppf = function
   | File_not_found name ->
     fprintf ppf "Cannot find file %a" Location.Doc.quoted_filename name
+  | Runtime_library_not_found name ->
+    fprintf ppf "@[<hov>Cannot find file %a%t@]" Location.Doc.quoted_filename
+      name (fun ppf ->
+        Option.iter (fprintf ppf "@ (%s)") (Compilenv.missing_root_hint ()))
   | Companion_object_file_not_found_via_manifest
       { object_filename; requested_filename } ->
     fprintf ppf
@@ -402,8 +407,7 @@ let report_error ppf = function
       Location.Doc.quoted_filename filename CU.print_as_inline_code unit_name
       (Codegen_variant.string_of_fingerprint saved)
       (Codegen_variant.string_of_fingerprint current) (fun ppf ->
-        Option.iter (fprintf ppf "@ (%s)")
-          (Codegen_variant.missing_root_hint ()))
+        Option.iter (fprintf ppf "@ (%s)") (Compilenv.missing_root_hint ()))
 
 let () =
   Location.register_error_of_exn (function

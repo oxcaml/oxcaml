@@ -283,9 +283,17 @@ let selected_root_mapping () =
 
 let in_selected_root path = selected_root_mapping () path
 
+(* A '+'-directory that the tree of the selected variant lacks is that of the
+   library root, as for an absolute path into the root that has no counterpart
+   in the tree ([in_selected_root]): whether the files there suit the variant
+   is for the fingerprint checks to decide. *)
 let expand_directory s =
   if is_plus_directory s
-  then Misc.expand_directory (effective_standard_library ()) s
+  then
+    let in_tree = Misc.expand_directory (effective_standard_library ()) s in
+    if directory_exists in_tree
+    then in_tree
+    else Misc.expand_directory Config.standard_library s
   else in_selected_root s
 
 (* [Clflags] computes the -I flag for the standard library but cannot depend
