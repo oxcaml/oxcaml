@@ -1140,6 +1140,13 @@ module Rewriter : sig
     val array_slot :
       t -> Target_ocaml_int.t -> typing_env -> flambda_type -> t Or_unknown.t
 
+    val boxed_number :
+      t ->
+      Flambda_kind.Boxable_number.t ->
+      typing_env ->
+      flambda_type ->
+      t Or_unknown.t
+
     type set_of_closures
 
     val set_of_closures :

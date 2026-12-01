@@ -159,6 +159,13 @@ module Make (X : sig
   val array_slot :
     t -> Target_ocaml_int.t -> Typing_env.t -> Type_grammar.t -> t Or_unknown.t
 
+  val boxed_number :
+    t ->
+    Flambda_kind.Boxable_number.t ->
+    Typing_env.t ->
+    Type_grammar.t ->
+    t Or_unknown.t
+
   type set_of_closures
 
   val set_of_closures :
