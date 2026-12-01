@@ -113,8 +113,9 @@ let compile_file ?output ?(opt="") ?stable_name name =
   let codegen_variant_flags =
     (* A .c file given to ocamlopt is compiled for the invocation's codegen
        variant, so that it matches the image it will be linked into (the
-       per-token tables are the ones the in-tree runtime and stub archives
-       use, Codegen_variant_name via Makefile.codegen-variants):
+       per-token tables are those of Codegen_variant_name, which the rules
+       of the in-tree runtime archives are generated from and which
+       Makefile.codegen-variants repeats for the stub archives):
 
        - the variant is stated on every compilation
          (-DCAML_CODEGEN_VARIANT_EXPLICIT plus -D<macro>=1 for exactly the

@@ -108,8 +108,9 @@ endef
 # $(ws_main) builds never build anything there: each has its own workspace
 # file, and duneconf/compiler.ws holds them all next to the main context.
 # Each context's OCAMLLIB points at the variant stdlib tree
-# (stdlib/build_<name>, built in the boot context by @stdlib_<name>). The
-# per-name flag tables live in Makefile.codegen-variants.
+# (stdlib/build_<name>, built in the boot context by @stdlib_<name>).
+# Makefile.codegen-variants has what the makefiles need of the flag tables
+# of utils/codegen_variant_name.ml: the OCAMLPARAM keys and the C flags.
 include $(ROOTDIR)/Makefile.codegen-variants
 
 # Each variant context carries its per-axis settings through OCAMLPARAM,

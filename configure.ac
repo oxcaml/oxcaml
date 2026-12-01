@@ -3120,11 +3120,14 @@ dnl variant (every axis off), whose libraries are in the library root, on
 dnl every installation.  configure only decides which other variants get
 dnl runtime archives and library trees ("## Codegen variants" below); the
 dnl --enable-<axis> and --disable-<axis> options are requirements on that
-dnl list.  So no option adds C flags, linker flags or macros for an axis
-dnl here: the root's m.h defines no axis macro, and the build gives each
-dnl variant its own flags (Makefile.codegen-variants).  Nor is anything
-dnl substituted for the default of an axis: Config reports the settings of
-dnl base (utils/config.common.ml.in).
+dnl list.  So no option adds linker flags or macros for an axis here, nor
+dnl C flags but those that keep the frame pointer where a variant with
+dnl frame pointers is built ("## Codegen variants" below): the root's m.h
+dnl defines no axis macro, and the build gives each variant its own flags
+dnl (utils/codegen_variant_name.ml, which Makefile.codegen-variants
+dnl repeats for the makefiles).  Nor is anything substituted for the
+dnl default of an axis: Config reports the settings of base
+dnl (utils/config.common.ml.in).
 
 dnl Where codegen variants can be built: with the native backends that
 dnl generate code for more than one of them, on the systems and with the
