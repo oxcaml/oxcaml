@@ -446,171 +446,6 @@ CAMLprim value caml_ml_runtime_warnings_enabled(value unit)
   return Val_bool(caml_runtime_warnings);
 }
 
-<<<<<<< OxCaml
-||||||| Upstream OCaml
-
-/* Ramp-up phase. */
-
-static uintnat get_ramp_up_suspended_words(void) {
-  return (Caml_state->current_ramp_up_allocated_words_diff
-          + Caml_state->allocated_words_suspended);
-}
-
-static void set_ramp_up_suspended_words(uintnat suspended_words) {
-  Caml_state->current_ramp_up_allocated_words_diff =
-    suspended_words - Caml_state->allocated_words_suspended;
-}
-
-caml_result caml_gc_ramp_up(value callback, uintnat *out_suspended_words) {
-    /* Calls to [caml_gc_ramp_up] could be nested, so we are careful
-       to save the current setting beforehand and restore it afterwards.
-
-       When nesting an inner ramp-up phase within an outer ramp-up
-       phase, the allocations suspended during the inner phase should
-       be returned as the suspended count of the inner call, and
-       should not be double-counted as suspended allocations of the
-       outer phase. */
-
-    CAML_GC_MESSAGE(SLICESIZE, "Entering a GC ramp-up phase.\n");
-
-    intnat ramp_up_already = (Caml_state->gc_policy & CAML_GC_RAMP_UP);
-    if (!ramp_up_already)
-      Caml_state->gc_policy = (Caml_state->gc_policy | CAML_GC_RAMP_UP);
-
-    /* Save the suspended words of a potential outer phase,
-       and start a new ramp_up phase. */
-    uintnat suspended_words_outer = get_ramp_up_suspended_words();
-    if (!ramp_up_already) CAMLassert(suspended_words_outer == 0);
-    set_ramp_up_suspended_words(0);
-
-    caml_result res = caml_callback_res(callback, Val_unit);
-
-    /* Write the suspended words of the inner phase,
-       restore the suspended words of the outer phase. */
-    uintnat suspended_words_inner = get_ramp_up_suspended_words();
-    *out_suspended_words = suspended_words_inner;
-    set_ramp_up_suspended_words(suspended_words_outer);
-
-    CAML_GC_MESSAGE(SLICESIZE,
-      "Leaving a GC ramp-up phase; suspended words: %" CAML_PRIuNAT "\n",
-      suspended_words_inner);
-
-    if (!ramp_up_already)
-      Caml_state->gc_policy = (Caml_state->gc_policy & ~CAML_GC_RAMP_UP);
-
-    return res;
-}
-
-void caml_gc_ramp_down(uintnat ramp_up_words) {
-  Caml_state->allocated_words_resumed += ramp_up_words;
-}
-
-CAMLprim value caml_ml_gc_ramp_up(value callback) {
-  CAMLparam1(callback);
-  CAMLlocal1(v);
-  uintnat deferred_words;
-  caml_result res = caml_gc_ramp_up(callback, &deferred_words);
-  if (caml_result_is_exception(res)) {
-    // We will re-raise the exception below; before that,
-    // we ramp_down to avoid discarding the deferred work.
-    caml_gc_ramp_down(deferred_words);
-  }
-  v = caml_get_value_or_raise(res);
-  CAMLreturn (caml_alloc_2(0, v, Val_long(deferred_words)));
-}
-
-CAMLprim value caml_ml_gc_ramp_down(value work) {
-  uintnat resumed_words = Long_val(work);
-  CAML_GC_MESSAGE(SLICESIZE,
-    "GC ramp-down; resumed words: %" CAML_PRIuNAT "\n", resumed_words);
-  caml_gc_ramp_down(resumed_words);
-  return Val_unit;
-}
-
-=======
-
-/* Ramp-up phase. */
-
-static uintnat get_ramp_up_suspended_words(void) {
-  return (Caml_state->current_ramp_up_allocated_words_diff
-          + Caml_state->allocated_words_suspended);
-}
-
-static void set_ramp_up_suspended_words(uintnat suspended_words) {
-  Caml_state->current_ramp_up_allocated_words_diff =
-    suspended_words - Caml_state->allocated_words_suspended;
-}
-
-caml_result caml_gc_ramp_up(value callback, uintnat *out_suspended_words) {
-    /* Calls to [caml_gc_ramp_up] could be nested, so we are careful
-       to save the current setting beforehand and restore it afterwards.
-
-       When nesting an inner ramp-up phase within an outer ramp-up
-       phase, the allocations suspended during the inner phase should
-       be returned as the suspended count of the inner call, and
-       should not be double-counted as suspended allocations of the
-       outer phase. */
-
-    CAML_GC_MESSAGE(SLICESIZE, "Entering a GC ramp-up phase.\n");
-    CAML_EV_BEGIN(EV_EXPLICIT_GC_RAMP_UP);
-
-    intnat ramp_up_already = (Caml_state->gc_policy & CAML_GC_RAMP_UP);
-    if (!ramp_up_already)
-      Caml_state->gc_policy = (Caml_state->gc_policy | CAML_GC_RAMP_UP);
-
-    /* Save the suspended words of a potential outer phase,
-       and start a new ramp_up phase. */
-    uintnat suspended_words_outer = get_ramp_up_suspended_words();
-    if (!ramp_up_already) CAMLassert(suspended_words_outer == 0);
-    set_ramp_up_suspended_words(0);
-
-    caml_result res = caml_callback_res(callback, Val_unit);
-
-    /* Write the suspended words of the inner phase,
-       restore the suspended words of the outer phase. */
-    uintnat suspended_words_inner = get_ramp_up_suspended_words();
-    *out_suspended_words = suspended_words_inner;
-    set_ramp_up_suspended_words(suspended_words_outer);
-
-    CAML_GC_MESSAGE(SLICESIZE,
-      "Leaving a GC ramp-up phase; suspended words: %" CAML_PRIuNAT "\n",
-      suspended_words_inner);
-
-    if (!ramp_up_already)
-      Caml_state->gc_policy = (Caml_state->gc_policy & ~CAML_GC_RAMP_UP);
-
-    CAML_EV_END(EV_EXPLICIT_GC_RAMP_UP);
-
-    return res;
-}
-
-void caml_gc_ramp_down(uintnat ramp_up_words) {
-  Caml_state->allocated_words_resumed += ramp_up_words;
-}
-
-CAMLprim value caml_ml_gc_ramp_up(value callback) {
-  CAMLparam1(callback);
-  CAMLlocal1(v);
-  uintnat deferred_words;
-  caml_result res = caml_gc_ramp_up(callback, &deferred_words);
-  if (caml_result_is_exception(res)) {
-    // We will re-raise the exception below; before that,
-    // we ramp_down to avoid discarding the deferred work.
-    caml_gc_ramp_down(deferred_words);
-  }
-  v = caml_get_value_or_raise(res);
-  CAMLreturn (caml_alloc_2(0, v, Val_long(deferred_words)));
-}
-
-CAMLprim value caml_ml_gc_ramp_down(value work) {
-  uintnat resumed_words = Long_val(work);
-  CAML_GC_MESSAGE(SLICESIZE,
-    "GC ramp-down; resumed words: %" CAML_PRIuNAT "\n", resumed_words);
-  caml_gc_ramp_down(resumed_words);
-  return Val_unit;
-}
-
->>>>>>> ocaml/ocaml#15001
 struct gc_tweak {
   const char* name;
   uintnat* ptr; /* TODO: atomic_uintnat? */
@@ -817,6 +652,7 @@ caml_result caml_gc_ramp_up(value callback, uintnat *out_suspended_words) {
        outer phase. */
 
     CAML_GC_MESSAGE(POLICY, "Entering a GC ramp-up phase.\n");
+    CAML_EV_BEGIN(EV_EXPLICIT_GC_RAMP_UP);
 
     intnat ramp_up_already = (Caml_state->gc_policy & CAML_GC_RAMP_UP);
     if (!ramp_up_already)
@@ -843,6 +679,8 @@ caml_result caml_gc_ramp_up(value callback, uintnat *out_suspended_words) {
 
     if (!ramp_up_already)
       Caml_state->gc_policy = (Caml_state->gc_policy & ~CAML_GC_RAMP_UP);
+
+    CAML_EV_END(EV_EXPLICIT_GC_RAMP_UP);
 
     return res;
 }
