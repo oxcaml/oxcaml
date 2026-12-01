@@ -623,8 +623,7 @@ let simplify_direct_partial_application ~simplify_expr dacc apply
               K.With_subkind.non_null_value_subkind kind
             with
             | Tagged_immediate -> true
-            | Variant { non_consts; _ } ->
-              Tag.Scannable.Map.is_empty non_consts
+            | Variant { non_consts; _ } -> Tag.Scannable.Map.is_empty non_consts
             | _ -> false
           in
           Value_slot.create compilation_unit ~name:"arg" ~is_always_immediate

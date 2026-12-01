@@ -507,9 +507,10 @@ module Block_access_field_kind = struct
     | Tagged_immediate -> Immediate
     | Variant { non_consts; _ }
       when Tag.Scannable.Map.is_empty non_consts
-           && (match K.With_subkind.nullable kind with
-              | Non_nullable -> true
-              | Nullable -> false) ->
+           &&
+           match K.With_subkind.nullable kind with
+           | Non_nullable -> true
+           | Nullable -> false ->
       Immediate
     | Anything | Boxed_float32 | Boxed_float | Boxed_int32 | Boxed_int64
     | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512 | Variant _

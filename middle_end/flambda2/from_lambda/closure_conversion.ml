@@ -876,8 +876,8 @@ let close_c_call0 acc env ~loc ~let_bound_ids_with_kinds
             match (repr : Lambda.extern_repr) with
             | Raw_pointer -> index :: starts
             | Tagged_immediate | Same_as_ocaml_repr _ | Unpacked_product _
-            | Unboxed_float _
-            | Unboxed_vector _ | Unboxed_mask | Unboxed_or_untagged_integer _ ->
+            | Unboxed_float _ | Unboxed_vector _ | Unboxed_mask
+            | Unboxed_or_untagged_integer _ ->
               starts
           in
           ( index
@@ -1042,7 +1042,8 @@ let close_c_call0 acc env ~loc ~let_bound_ids_with_kinds
       List.map2
         (fun (ret_value, ret_value_duid) kind ->
           BP.create ret_value kind ret_value_duid)
-        handler_params (Flambda_arity.unarize return_arity)
+        handler_params
+        (Flambda_arity.unarize return_arity)
       |> Bound_parameters.create
     in
     Let_cont_with_acc.build_non_recursive acc return_continuation
