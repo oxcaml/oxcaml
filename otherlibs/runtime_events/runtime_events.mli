@@ -72,16 +72,8 @@ Triggering of a minor collection during memprof young sampling.
 *)
 | EV_C_MINOR_PROMOTED
 (**
-<<<<<<< OxCaml
-Total {b bytes} promoted from the minor heap to the major in the last
-minor collection.
-||||||| Upstream OCaml
-Total words promoted from the minor heap to the major in the last minor
-collection.
-=======
 Total {b bytes} promoted from the minor heap of this Domain to the major heap
 in the last minor collection.
->>>>>>> ocaml/ocaml#14189
 @since 5.0
 *)
 | EV_C_MINOR_ALLOCATED
@@ -149,55 +141,17 @@ Live blocks of a Domain's major heap large allocations.
 @since 5.1 *)
 | EV_C_MAJOR_SLICE_ALLOC_WORDS
 (**
-<<<<<<< OxCaml
 Words of heap allocation by this domain since the last major slice
 @since 5.4 *)
 | EV_C_MAJOR_SLICE_ALLOC_DEPENDENT_WORDS
-||||||| Upstream OCaml
-Major heap size in words of a Domain.
-@since 5.3 *)
-| EV_C_MAJOR_ALLOCATED_WORDS
-=======
-Major heap size in {b words} of a Domain.
-@since 5.3 *)
-| EV_C_MAJOR_ALLOCATED_WORDS
->>>>>>> ocaml/ocaml#14189
 (**
-<<<<<<< OxCaml
 Words of off-heap allocation by this domain since the last major slice
 @since 5.4 *)
 | EV_C_MAJOR_SLICE_NEW_WORK
-||||||| Upstream OCaml
-Allocations to the major heap of this Domain in words, since the last major
-slice.
-@since 5.3
-*)
-| EV_C_MAJOR_ALLOCATED_WORK
-=======
-Allocations to the major heap of this Domain in {b words}, since the last major
-slice.
-@since 5.3
-*)
-| EV_C_MAJOR_ALLOCATED_WORK
->>>>>>> ocaml/ocaml#14189
 (**
-<<<<<<< OxCaml
 New GC work incurred by this domain since the last major slice
 @since 5.4 *)
 | EV_C_MAJOR_SLICE_TOTAL_WORK
-||||||| Upstream OCaml
-The amount of major GC 'work' needing to be done as a result of allocations to
-the major heap of this Domain in words, since the last major slice.
-@since 5.3
-*)
-| EV_C_MAJOR_DEPENDENT_WORK
-=======
-The amount of major GC 'work' needing to be done as a result of allocations to
-the major heap of this Domain in {b words}, since the last major slice.
-@since 5.3
-*)
-| EV_C_MAJOR_DEPENDENT_WORK
->>>>>>> ocaml/ocaml#14189
 (**
 Total pending GC work (for all domains) at start of slice
 @since 5.4 *)
@@ -212,7 +166,6 @@ Total work done by this domain in a slice.
 @since 5.4 *)
 | EV_C_STACK_CREATED
 (**
-<<<<<<< OxCaml
 Memory for a fiber stack was allocated (value: its size in bytes).
 @since 5.4 *)
 | EV_C_STACK_FREED
@@ -249,44 +202,6 @@ ended. Only emitted if non-zero.
 Words of ephemeron sweeping work performed in the major slice that just
 ended. Only emitted if non-zero.
 @since 5.5 *)
-| EV_C_MAJOR_DIRECT_ALLOCATED_WORDS
-(**
-Direct allocations to the major heap of this Domain in {b words}, since the
-last major slice. This excludes words promoted from the minor heap, which are
-counted in EV_C_MAJOR_SLICE_ALLOC_WORDS.
-@since 5.6
-||||||| Upstream OCaml
-The global words of major GC allocations done by all domains since the program
-began.
-@since 5.3
-=======
-The global {b words} of major GC allocations done by all domains since the
-program began.
-@since 5.3
->>>>>>> ocaml/ocaml#14189
-*)
-| EV_C_MAJOR_SUSPENDED_ALLOCATED_WORDS
-(**
-Allocations of this Domain in {b words} that were suspended during a GC
-ramp-up phase, since the last major slice. The major slice paces against
-EV_C_MAJOR_SLICE_ALLOC_WORDS less this counter plus
-EV_C_MAJOR_RESUMED_ALLOCATED_WORDS. Zero outside a ramp-up phase.
-@since 5.6
-*)
-| EV_C_MAJOR_RESUMED_ALLOCATED_WORDS
-(**
-<<<<<<< OxCaml
-Allocations of this Domain in {b words} returned by Gc.ramp_down since the
-last major slice. Work suspended during a ramp-up phase and never resumed is
-never collected against.
-@since 5.6
-||||||| Upstream OCaml
-The budget in 'work' that a domain has to do during the major slice.
-@since 5.3
-=======
-The budget in 'work' that a domain has to do during the major slice.
-@since 5.3
- *)
 | EV_C_MINOR_ALLOCATED_WORDS
 (**
 Total {b words} allocated in the minor heap of this Domain in the
@@ -298,7 +213,28 @@ last minor collection.
 Total {b words} promoted from the minor heap of this Domain to the major heap
 in the last minor collection.
 @since 5.4
->>>>>>> ocaml/ocaml#14189
+*)
+| EV_C_MAJOR_DIRECT_ALLOCATED_WORDS
+(**
+Direct allocations to the major heap of this Domain in {b words}, since the
+last major slice. This excludes words promoted from the minor heap, which are
+counted in EV_C_MAJOR_SLICE_ALLOC_WORDS.
+@since 5.6
+*)
+| EV_C_MAJOR_SUSPENDED_ALLOCATED_WORDS
+(**
+Allocations of this Domain in {b words} that were suspended during a GC
+ramp-up phase, since the last major slice. The major slice paces against
+EV_C_MAJOR_SLICE_ALLOC_WORDS less this counter plus
+EV_C_MAJOR_RESUMED_ALLOCATED_WORDS. Zero outside a ramp-up phase.
+@since 5.6
+*)
+| EV_C_MAJOR_RESUMED_ALLOCATED_WORDS
+(**
+Allocations of this Domain in {b words} returned by Gc.ramp_down since the
+last major slice. Work suspended during a ramp-up phase and never resumed is
+never collected against.
+@since 5.6
 *)
 
 (** The type for span events emitted by the runtime. *)
