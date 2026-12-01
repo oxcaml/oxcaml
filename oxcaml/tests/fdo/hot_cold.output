@@ -9,14 +9,14 @@
   entry: ["Hot_cold.f":0]
   block 1: 100
   block 113: 100
-  block 115: 100
-  block 118: 0
+  block 115: 0
+  block 118: 100
   edge entry -> 1: 100
   edge 1 -> 113: 100 (derived)
-  edge 113 -> 115 ["Hot_cold.f":0:16665463:0:branch(1)]: 100
-  edge 115 -> exit: 100 (derived)
-  edge 113 -> 118 ["Hot_cold.f":0:16665463:0:branch(2)]: 0
-  edge 118 -> exit: 0 (derived)
-  call from block 115 ["Hot_cold.f":0:16665463:1:call] to camlHot_cold__cold_1_4_code: 100
-  layout: 1 113 115 118
+  edge 113 -> 118 ["Hot_cold.f":0:16665463:0:branch(2)]: 100
+  edge 118 -> exit: 100 (derived)
+  edge 113 -> 115 ["Hot_cold.f":0:16665463:0:branch(1)]: 0
+  edge 115 -> exit: 0 (derived)
+  call from block 118 ["Hot_cold.f":0:16665463:2:call] to camlHot_cold__hot_0_3_code: 100
+  layout: 1 113 118 115
 *** FDO block frequencies for camlHot_cold__entry: not profiled
