@@ -235,7 +235,7 @@ module Gen = struct
     | Mty_signature sig_items ->
       let env = Env.add_signature sig_items env in
       Mod.structure @@ structure env sig_items
-    | Mty_functor (param, out, _) ->
+    | Mty_functor (param, out, _, _) ->
       let param =
         match param with
         | Unit -> Parsetree.Unit
@@ -273,7 +273,7 @@ module Gen = struct
         @@ Util.var_of_id id
       in
       Ast_helper.Str.modtype mtd
-    | Sig_module (id, _, mod_decl, _, _) ->
+    | Sig_module (id, _, mod_decl, _, _, _) ->
       let module_binding =
         Ast_helper.Mb.mk (Location.mknoloc (Some (Ident.name id)))
         @@ module_ env mod_decl.md_type
@@ -534,7 +534,7 @@ module Gen = struct
                   val_kind =
                     (* CR-someday: this sort should be based on the jkind of [tyleft]. But
                        this isn't important since this value is just used for printing. *)
-                    Val_reg (Base Scannable);
+                    Val_reg (Representable (Base Scannable));
                   val_lpoly = Lpoly.determined [];
                   val_loc = Location.none;
                   val_attributes = [];

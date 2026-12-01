@@ -152,7 +152,6 @@ let find_dependency target_kind modname (byt_deps, opt_deps) =
   | exception Not_found -> (byt_deps, opt_deps)
   | filename ->
     let basename = Filename.chop_extension filename in
-    (* CR jvanburen: update this for ocamlj? *)
     let cmi_file = basename ^ ".cmi" in
     let cmx_file = basename ^ ".cmx" in
     let mli_exists =
@@ -439,10 +438,10 @@ let process_file_as process_fun def source_file =
   Compenv.readenv stderr (Before_compile source_file);
   load_path := [];
   let cwd = if !nocwd then [] else [Filename.current_dir_name] in
-  List.iter add_to_load_path !Clflags.hidden_include_dirs;
   List.iter
-    (fun (dir : Clflags.visible_include) -> add_to_load_path dir.path)
-    (!Compenv.last_include_dirs @
+    (fun (dir : Clflags.include_dir) -> add_to_load_path dir.path)
+    (!Clflags.hidden_include_dirs @
+     !Compenv.last_include_dirs @
      !Clflags.include_dirs @
      !Compenv.first_include_dirs);
   List.iter add_to_load_path cwd;
@@ -641,8 +640,15 @@ let run_main argv =
           { Clflags.path; cmx_guaranteed = true }),
         "<dir>  Add <dir> to the list of include directories \
          (cmx guaranteed)";
-      "-H", Arg.String (prepend_to_list Clflags.hidden_include_dirs),
+      "-H", Arg.String (fun path ->
+        prepend_to_list Clflags.hidden_include_dirs
+          { Clflags.path; cmx_guaranteed = false }),
         "<dir>  Add <dir> to the list of hidden include directories";
+      "-Hx", Arg.String (fun path ->
+        prepend_to_list Clflags.hidden_include_dirs
+          { Clflags.path; cmx_guaranteed = true }),
+        "<dir>  Add <dir> to the list of hidden include directories \
+         (cmx guaranteed)";
       "-nocwd", Arg.Set nocwd,
         " Do not add current working directory to \
           the list of include directories";
@@ -699,6 +705,10 @@ let run_main argv =
       "-no-syntax-quotations", Arg.Clear Clflags.syntax_quotations,
         " Do not lex quotation syntax in files that do not use the #syntax \
          quotations directive (see ocamlc)";
+      "-legacy-mode-syntax", Arg.Set Clflags.legacy_mode_syntax,
+        " Accept the legacy local_ and global_ mode syntax (see ocamlc)";
+      "-no-legacy-mode-syntax", Arg.Clear Clflags.legacy_mode_syntax,
+        " Reject the legacy local_ and global_ mode syntax (see ocamlc)";
       "-version", Arg.Unit print_version,
         " Print version and exit";
       "-vnum", Arg.Unit print_version_num,

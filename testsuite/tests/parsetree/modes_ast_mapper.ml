@@ -1,5 +1,12 @@
 (* TEST
  include ocamlcommon;
+ {
+   bytecode;
+ }{
+   native;
+ }{
+   jsir;
+ }
 *)
 
 let locs_to_string (locs : 'a Location.loc list) (f : 'a -> string) : string =
@@ -18,7 +25,8 @@ let mapper: Ast_mapper.mapper =
       | [] -> ();
       | _ ->
         Format.printf "modes: %s\n"
-          (locs_to_string m (fun (Mode s) -> s))
+          (locs_to_string m (fun m ->
+             Format.asprintf "%a" Pprintast.mode (Location.mknoloc m)))
       );
       default_mapper.modes sub m
     );
@@ -39,8 +47,8 @@ let test mapper s =
   Format.printf "------------------------------\n"
 
 let () =
-  test mapper "let f (local_ x) = x";
-  test mapper "let (f @ unique) (local_ x) = x";
-  test mapper "let local_ f x: int -> int = x";
+  test mapper "let f (x @ local) = x";
+  test mapper "let (f @ unique) (x @ local) = x";
+  test mapper "let (f @ local) x: int -> int = x";
   test mapper "module M : sig val x : string -> string @ foo @@ bar hello end = struct end";
   ()

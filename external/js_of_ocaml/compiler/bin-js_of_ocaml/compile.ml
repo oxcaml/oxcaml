@@ -139,7 +139,7 @@ let run
     ; source_map
     ; runtime_files = runtime_files_from_cmdline
     ; no_runtime
-    ; bytecode
+    ; input
     ; output_file
     ; params
     ; static_env
@@ -375,7 +375,7 @@ let run
       ~link:(`All_from runtime_files_from_cmdline)
       output_file
   in
-  (match bytecode with
+  (match input with
   | `None ->
       let primitives, aliases =
         let all = Linker.list_all_with_aliases () in
@@ -413,14 +413,80 @@ let run
             ~link:`All
             output_file
           |> sourcemap_of_info ~base:source_map_base)
-  | (`Stdin | `File _) as bytecode ->
+  | `Jsir_file filename ->
+      let t1 = Timer.make () in
+      (* Read a file produced by the OxCaml JSIR backend: a magic number
+         followed by a marshaled [Code.jsir_file]. *)
+      let unit =
+        let ic = open_in_bin filename in
+        Fun.protect
+          ~finally:(fun () -> close_in ic)
+          (fun () -> Parse_bytecode.from_jsir_channel ~target:Code.Js ~filename ic)
+      in
+      if times () then Format.eprintf "  parsing: %a@." Timer.print t1;
+      (* CR-soon selee: the OxCaml JSIR backend does not produce any
+         debug-related information yet. This should be updated once the JSIR
+         file format changes. *)
+      let one : Parse_bytecode.one =
+        { code = unit.program
+        ; cmis = StringSet.empty
+        ; debug = Parse_bytecode.Debug.default_summary
+        }
+      in
+      if unit.whole_program
+      then
+        output_gen
+          ~write_shape:false
+          ~standalone:true
+          ~custom_header
+          ~build_info:(Build_info.create `Exe)
+          ~source_map
+          (fst output_file)
+          (fun ~standalone ~shapes ~source_map output_file ->
+            output
+              one
+              ~check_sourcemap:false
+              ~standalone
+              ~shapes
+              ~source_map
+              ~link:(if linkall then `All else `Needed)
+              output_file
+            |> sourcemap_of_info ~base:source_map_base)
+      else
+        output_gen
+          ~write_shape:false
+          ~standalone:false
+          ~custom_header
+          ~build_info:(Build_info.create `Jsir)
+          ~source_map
+          (fst output_file)
+          (fun ~standalone ~shapes ~source_map ((_, fmt) as output_file) ->
+            let runtime =
+              if include_runtime
+              then [ output_partial_runtime ~standalone ~shapes ~source_map output_file ]
+              else []
+            in
+            Pretty_print.string fmt "\n";
+            Pretty_print.string fmt (Unit_info.to_string unit.info);
+            let sm =
+              output
+                one
+                ~check_sourcemap:false
+                ~standalone
+                ~shapes
+                ~source_map
+                ~link:`Needed
+                output_file
+            in
+            sourcemap_of_infos ~base:source_map_base (runtime @ [ sm ]))
+  | (`Bytecode_stdin | `Bytecode_file _) as bytecode ->
       let kind, ic, close_ic, include_dirs =
         match bytecode with
-        | `Stdin ->
+        | `Bytecode_stdin ->
             let res = Parse_bytecode.from_channel stdin in
             Gc.compact ();
             res, stdin, (fun () -> ()), include_dirs
-        | `File fn ->
+        | `Bytecode_file fn ->
             let ch = open_in_bin fn in
             let res = Parse_bytecode.from_channel ch in
             Gc.compact ();

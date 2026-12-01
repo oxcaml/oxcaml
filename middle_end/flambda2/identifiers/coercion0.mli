@@ -43,6 +43,16 @@ module type S = sig
 
   val change_depth : from:rec_info_expr -> to_:rec_info_expr -> t
 
+  (* The existence of this function is an ugly hack because [change_depth]
+     incorrectly simplifies [change_depth ~from:depth ~to_:depth] to [id] for
+     performance reasons even though other bits of the code rely on a depth
+     change from [Do_not_inline] to [Do_not_inline] NOT being the identity.
+
+     We really should fix this, but in the meantime, [change_depth_never_id]
+     allows to bypass the shortcut when we want to ensure we get a
+     [Change_depth] (e.g. when parsing coercions from fexpr). *)
+  val change_depth_never_id : from:rec_info_expr -> to_:rec_info_expr -> t
+
   val id : t
 
   (* CR lmaurer: This should be renamed to [is_obviously_id] since we can't

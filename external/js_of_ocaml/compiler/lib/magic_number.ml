@@ -37,6 +37,7 @@ let kind_of_string = function
   | "Caml2012T" -> "cmt"
   | "Caml1999M" -> "impl"
   | "Caml1999N" -> "intf"
+  | "Caml1999J" -> "jsir"
   | _ -> raise Not_found
 
 let of_string s =
@@ -53,6 +54,7 @@ let kind (s, _) =
   | "exe" -> `Exe
   | "cmo" -> `Cmo
   | "cma" -> `Cma
+  | "jsir" -> `Jsir
   | other -> `Other other
 
 let to_string (k, v) = Printf.sprintf "%s%03d" k v
@@ -79,7 +81,11 @@ let current_cmo = "Caml1999O", v
 
 let current_cma = "Caml1999A", v
 
+let current_jsir = "Caml1999J", v
+
+
 let current = function
   | `Exe -> current_exe
   | `Cmo -> current_cmo
   | `Cma -> current_cma
+  | `Jsir -> current_jsir

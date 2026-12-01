@@ -50,12 +50,6 @@ module Hint_for_solver (* : Solver_intf.Hint *) = struct
         callee, Argument_to_parameter (Comonadic, { parameter; argument = pp })
       | Argument_to_parameter (Monadic, { parameter; argument }) ->
         argument, Parameter_to_argument (Monadic, { parameter; callee = pp })
-      | Functor_to_parameter loc ->
-        (loc, Functor), Parameter_to_functor (fst pp)
-      | Parameter_to_functor loc ->
-        (loc, Functor_parameter), Functor_to_parameter (fst pp)
-      | Functor_to_application loc ->
-        (loc, Functor), Application_to_functor (fst pp)
       | Unknown -> (Location.none, Unknown), Unknown
       | Allocation_r loc -> pp, Allocation loc
       | Allocation loc -> pp, Allocation_l loc
@@ -82,12 +76,6 @@ module Hint_for_solver (* : Solver_intf.Hint *) = struct
         callee, Argument_to_parameter (Monadic, { parameter; argument = pp })
       | Argument_to_parameter (Comonadic, { parameter; argument }) ->
         argument, Parameter_to_argument (Comonadic, { parameter; callee = pp })
-      | Functor_to_parameter loc ->
-        (loc, Functor), Parameter_to_functor (fst pp)
-      | Parameter_to_functor loc ->
-        (loc, Functor_parameter), Functor_to_parameter (fst pp)
-      | Application_to_functor loc ->
-        (loc, Module), Functor_to_application (fst pp)
       | Unknown -> (Location.none, Unknown), Unknown
       | Allocation_l loc -> pp, Allocation loc
       | Allocation loc -> pp, Allocation_r loc
@@ -111,9 +99,6 @@ module Hint_for_solver (* : Solver_intf.Hint *) = struct
         | Close_over (Monadic, x) -> Close_over (Monadic, x)
         | Close_over (Comonadic, x) -> Close_over (Comonadic, x)
         | Crossing -> Crossing
-        | Functor_to_parameter p -> Functor_to_parameter p
-        | Parameter_to_functor p -> Parameter_to_functor p
-        | Application_to_functor loc -> Application_to_functor loc
         | Parameter_to_argument (Monadic, x) ->
           Parameter_to_argument (Monadic, x)
         | Argument_to_parameter (Comonadic, x) ->
@@ -133,13 +118,10 @@ module Hint_for_solver (* : Solver_intf.Hint *) = struct
         | Is_closed_by (Monadic, x) -> Is_closed_by (Monadic, x)
         | Is_closed_by (Comonadic, x) -> Is_closed_by (Comonadic, x)
         | Crossing -> Crossing
-        | Functor_to_parameter p -> Functor_to_parameter p
-        | Parameter_to_functor p -> Parameter_to_functor p
         | Parameter_to_argument (Comonadic, x) ->
           Parameter_to_argument (Comonadic, x)
         | Argument_to_parameter (Monadic, x) ->
           Argument_to_parameter (Monadic, x)
-        | Functor_to_application loc -> Functor_to_application loc
         | Allocation_r loc -> Allocation_r loc
         | Allocation loc -> Allocation loc
         | Contains_r (Comonadic, x) -> Contains_r (Comonadic, x)
@@ -157,8 +139,6 @@ module Hint_for_solver (* : Solver_intf.Hint *) = struct
         | Is_closed_by (Monadic, x) -> Is_closed_by (Monadic, x)
         | Is_closed_by (Comonadic, x) -> Is_closed_by (Comonadic, x)
         | Crossing -> Crossing
-        | Functor_to_parameter p -> Functor_to_parameter p
-        | Parameter_to_functor p -> Parameter_to_functor p
         | Parameter_to_argument (Comonadic, x) ->
           Parameter_to_argument (Comonadic, x)
         | Parameter_to_argument (Monadic, x) ->
@@ -167,8 +147,6 @@ module Hint_for_solver (* : Solver_intf.Hint *) = struct
           Argument_to_parameter (Comonadic, x)
         | Argument_to_parameter (Monadic, x) ->
           Argument_to_parameter (Monadic, x)
-        | Functor_to_application loc -> Functor_to_application loc
-        | Application_to_functor loc -> Application_to_functor loc
         | Allocation_r loc -> Allocation_r loc
         | Allocation_l loc -> Allocation_l loc
         | Allocation loc -> Allocation loc
@@ -197,10 +175,6 @@ module Hint_for_solver (* : Solver_intf.Hint *) = struct
           Argument_to_parameter (Comonadic, x)
         | Argument_to_parameter (Monadic, x) ->
           Argument_to_parameter (Monadic, x)
-        | Functor_to_parameter p -> Functor_to_parameter p
-        | Parameter_to_functor p -> Parameter_to_functor p
-        | Functor_to_application loc -> Functor_to_application loc
-        | Application_to_functor loc -> Application_to_functor loc
         | Allocation_l loc -> Allocation_l loc
         | Allocation_r loc -> Allocation_r loc
         | Allocation loc -> Allocation loc
@@ -240,6 +214,7 @@ module Hint_for_solver (* : Solver_intf.Hint *) = struct
         | Spliced Monadic -> Spliced Monadic
         | Spliced Comonadic -> Spliced Comonadic
         | Lpoly_inst -> Lpoly_inst
+        | Template_inst -> Template_inst
         | Contained_by c -> Contained_by c
         | Annotation annotation -> Annotation annotation
 
@@ -291,6 +266,7 @@ module Hint_for_solver (* : Solver_intf.Hint *) = struct
         | Escape_region x -> Escape_region x
         | Quoted_computation -> Quoted_computation
         | Lpoly_inst -> Lpoly_inst
+        | Template_inst -> Template_inst
         | Spliced Monadic -> Spliced Monadic
         | Spliced Comonadic -> Spliced Comonadic
         | Contained_by c -> Contained_by c
@@ -320,6 +296,7 @@ module Hint_for_solver (* : Solver_intf.Hint *) = struct
         | Borrowed (loc, Comonadic) -> Borrowed (loc, Comonadic)
         | Escape_region x -> Escape_region x
         | Lpoly_inst -> Lpoly_inst
+        | Template_inst -> Template_inst
         | Quoted_computation -> Quoted_computation
         | Spliced Monadic -> Spliced Monadic
         | Spliced Comonadic -> Spliced Comonadic
@@ -406,12 +383,8 @@ module Lattices = struct
   [@@inline]
 
   module type Diamond = sig
-    (** A lattice is a partial order, if for any [a] [b], either:
-        - [a <= b] or [b <= a]
-        - [a] and [b] are incomparable.
-
-        This interface and the [Diamond] functor below are specialized to
-        partial lattices of the form
+    (** This interface and the [Diamond] functor below are specialized to
+        lattices of the following form
         {v
             Max
             / \
@@ -4737,8 +4710,7 @@ module Report = struct
     | Parameter -> Some (print_article_noun Consonant "parameter")
     | Return -> Some (print_article_noun Consonant "function return")
     | Functor -> Some (print_article_noun Consonant "functor")
-    | Functor_parameter ->
-      Some (print_article_noun Consonant "functor parameter")
+    | Functor_return -> Some (print_article_noun Consonant "functor return")
     | Lazy -> Some (print_article_noun Consonant "lazy expression")
     | Quote -> Some (print_article_noun Consonant "quoted expression")
     | Expression -> Some (print_article_noun Vowel "expression")
@@ -4788,13 +4760,20 @@ module Report = struct
 
   let print_mutable_part ppf = function
     | Record_field s ->
-      Fmt.fprintf ppf "mutable field %a" Misc.Style.inline_code s
-    | Array_elements -> Fmt.fprintf ppf "array elements"
+      Fmt.fprintf ppf "its mutable field %a" Misc.Style.inline_code s
+    | Array_elements -> Fmt.fprintf ppf "its array elements"
+    | Address_contents -> Fmt.fprintf ppf "the value it points to"
 
   let print_always_dynamic = function
     | Application -> Fmt.dprintf "function applications"
     | Try_with -> Fmt.dprintf "try-with clauses"
     | Generative_functor -> Fmt.dprintf "generative functors"
+    | Generative_functor_application ->
+      Fmt.dprintf "generative functor applications"
+    | Non_template_functor -> Fmt.dprintf "non-template functors"
+    | Non_template_functor_application ->
+      Fmt.dprintf "non-template functor applications"
+    | Recursive_module -> Fmt.dprintf "recursive modules"
 
   let print_legacy = function
     | Toplevel -> print_article_noun Consonant "top-level clause"
@@ -4804,6 +4783,9 @@ module Report = struct
 
   let print_region_desc : region_desc -> _ = function
     | Borrow -> print_article_noun Consonant "borrow region"
+    | Try_body -> print_article_noun Consonant "try-with region"
+    | Match_with_exception ->
+      print_article_noun Consonant "match-with-exception region"
 
   let print_region : capitalize:_ -> region -> _ =
    fun ~capitalize (loc, desc) ->
@@ -4835,10 +4817,6 @@ module Report = struct
         "is projected (at %a) from a float record (and thus allocated)"
         (Location.Doc.loc ~capitalize_first:false)
         loc
-    | Lpoly_captured_environment ->
-      Fmt.dprintf "is defined by a layout-polymorphic expression (at %a)"
-        (Location.Doc.loc ~capitalize_first:false)
-        loc
     | Captured_by_partial_application ->
       Fmt.dprintf "has a partial application capturing a value"
 
@@ -4855,9 +4833,6 @@ module Report = struct
          allocation)"
     | Float_projection ->
       Fmt.dprintf "is a float-record projection (and thus an allocation)"
-    | Lpoly_captured_environment ->
-      (* currently not testable *)
-      Fmt.dprintf "is a layout-polymorphic expression"
     | Captured_by_partial_application ->
       Fmt.dprintf "is captured by a partial application"
 
@@ -4868,9 +4843,10 @@ module Report = struct
           print the remaining chain. *)
     then (fun _ppf Modality -> ()), pp
     else
-      (* if the modality change the bound, we signal that. Moreover, since each
-         axis is total ordering, the modality is solely responsible for the
-         bound, and we omit the remaining chain. *)
+      (* if the modality does change the bound, we signal that. Moreover, since
+         each axis is total or diamond-shaped (with incomparable elements
+         joining to max and meeting to min), the modality is solely responsible
+         for the bound, and we omit the remaining chain. *)
       (* CR-someday zqian: print the modality on the offending axis. *)
       ( (fun ppf Modality -> Fmt.fprintf ppf " (with some modality)"),
         (Location.none, Unknown : pinpoint) )
@@ -4892,6 +4868,9 @@ module Report = struct
               Misc.Style.inline_code s maybe_modality moda print_pp
           | Array moda ->
             Fmt.dprintf "is an array that contains%a %t" maybe_modality moda
+              print_pp
+          | Address moda ->
+            Fmt.dprintf "is an address that points to%a %t" maybe_modality moda
               print_pp
           | Constructor (s, moda) ->
             Fmt.dprintf "contains (via constructor %a)%a %t"
@@ -4917,6 +4896,10 @@ module Report = struct
         container
     | Array moda ->
       Fmt.dprintf "is an element%a of the array at %a" maybe_modality moda
+        (Location.Doc.loc ~capitalize_first:false)
+        container
+    | Address moda ->
+      Fmt.dprintf "is the value%a at the address at %a" maybe_modality moda
         (Location.Doc.loc ~capitalize_first:false)
         container
     | Constructor (s, moda) ->
@@ -4970,10 +4953,9 @@ module Report = struct
       Fmt.pp_print_string ppf "it is the function in a tail call"
     | Tailcall_argument ->
       Fmt.pp_print_string ppf "it is an argument in a tail call"
-    | Mutable_read m ->
-      Fmt.fprintf ppf "its %a is being read" print_mutable_part m
+    | Mutable_read m -> Fmt.fprintf ppf "%a is being read" print_mutable_part m
     | Mutable_write m ->
-      Fmt.fprintf ppf "its %a is being written" print_mutable_part m
+      Fmt.fprintf ppf "%a is being written" print_mutable_part m
     | Lazy_forced -> (
       match pp_desc with
       | Lazy ->
@@ -4989,7 +4971,7 @@ module Report = struct
     | Module_allocated_on_heap ->
       (match pp_desc with
       | Ident { category = Module; _ }
-      | Functor | Functor_parameter | Module | Structure
+      | Functor | Module | Structure
       | Structure_item (Module, _) ->
         (* if we already said it's a module, we don't need to emphasize it again. *)
         Fmt.pp_print_string ppf "modules always need"
@@ -5019,6 +5001,8 @@ module Report = struct
     | Lpoly_inst ->
       Fmt.pp_print_string ppf
         "it is layout-polymorphic and being instantiated here"
+    | Template_inst ->
+      Fmt.pp_print_string ppf "it is a template functor instantiated here"
     | Spliced _ -> Fmt.fprintf ppf "it is spliced"
     | Contained_by c ->
       let print_mod ppf Modality = Fmt.fprintf ppf " (with some modality)" in
@@ -5069,32 +5053,6 @@ module Report = struct
               (print_pp ~definite:true ~capitalize:false),
             pp ))
     | Crossing -> Some (Fmt.dprintf "crosses with something", pp)
-    | Functor_to_parameter loc ->
-      let funct_pp = loc, Functor in
-      print_pinpoint funct_pp
-      |> Option.map (fun print_pp ->
-          ( Fmt.dprintf "shares the staticity of %t"
-              (print_pp ~definite:true ~capitalize:false),
-            funct_pp ))
-    | Parameter_to_functor loc ->
-      let param_pp = loc, Functor_parameter in
-      print_pinpoint param_pp
-      |> Option.map (fun print_pp ->
-          ( Fmt.dprintf "shares the staticity of %t"
-              (print_pp ~definite:true ~capitalize:false),
-            param_pp ))
-    | Functor_to_application loc ->
-      Some
-        ( Fmt.dprintf "is an application of the functor at %a"
-            (Location.Doc.loc ~capitalize_first:false)
-            loc,
-          (loc, Functor) )
-    | Application_to_functor loc ->
-      Some
-        ( Fmt.dprintf "is applied at %a"
-            (Location.Doc.loc ~capitalize_first:false)
-            loc,
-          (loc, Module) )
     | Allocation_r alloc -> Some (print_allocation_r alloc, pp)
     | Allocation_l alloc -> Some (print_allocation_l alloc, pp)
     | Contains_l (_, contains) -> print_contains ~fixpoint contains
@@ -5223,8 +5181,7 @@ module Report = struct
     let fixpoint = equal_mode src obj a b in
     match hint with
     | Unknown | Close_over _ | Is_closed_by _ | Contains_l _ | Contains_r _
-    | Is_contained_by _ | Functor_to_parameter _ | Parameter_to_functor _
-    | Functor_to_application _ | Application_to_functor _ ->
+    | Is_contained_by _ ->
       (* These morphisms should never be skipped *)
       ~is_skip:false, ~fixpoint
     | Parameter_to_argument _ | Argument_to_parameter _ ->
@@ -5442,11 +5399,67 @@ module Error = struct
     Location.error_of_printer ~loc print ()
 end
 
-exception Submode_error_simple_context of Hint.pinpoint * Error.packed
+module rec Typing_recovery_functions : sig
+  type t =
+    { log_and_raise : 'a. exn -> 'a;
+      register_recoverable : (exn -> bool) -> unit
+    }
+
+  val get : unit -> t
+
+  val set : t -> unit
+end = struct
+  type t =
+    { log_and_raise : 'a. exn -> 'a;
+      register_recoverable : (exn -> bool) -> unit
+    }
+
+  let f =
+    ref
+      { log_and_raise =
+          (fun _ ->
+            failwith
+              "This value should be filled in with \
+               Typing_recovery.log_and_raise");
+        register_recoverable =
+          (fun _ ->
+            failwith
+              "This value should be filled in with \
+               Typing_recovery.register_recoverable")
+      }
+
+  let get () = !f
+
+  let set t =
+    f := t;
+    Submode_error_simple_context.register ()
+end
+
+and Submode_error_simple_context : sig
+  type exn += private In_context of Hint.pinpoint * Error.packed
+
+  val log_and_raise : Hint.pinpoint -> Error.packed -> 'a
+
+  val register : unit -> unit
+end = struct
+  type exn += In_context of Hint.pinpoint * Error.packed
+
+  let log_and_raise hint err =
+    (Typing_recovery_functions.get ()).log_and_raise (In_context (hint, err))
+
+  let register () =
+    (* We can't call this immediately upon startup because we need to wait for
+       the ref in [Typing_recovery_functions] to get filled. Instead, we make
+       [Typing_recovery_functions.set] call this, so that we register once it is
+       filled. *)
+    (Typing_recovery_functions.get ()).register_recoverable (function
+      | In_context _ -> true
+      | _ -> false)
+end
 
 let () =
   Location.register_error_of_exn (function
-    | Submode_error_simple_context (pp, err) ->
+    | Submode_error_simple_context.In_context (pp, err) ->
       Some (Error.print_packed_simple_context pp err)
     | _ -> None)
 
@@ -5584,7 +5597,7 @@ module Comonadic_gen (Obj : Obj) = struct
   let submode_err pp a b =
     match submode ~pp a b with
     | Ok () -> ()
-    | Error e -> raise (Submode_error_simple_context (pp, All (obj, e)))
+    | Error e -> Submode_error_simple_context.log_and_raise pp (All (obj, e))
 
   let print_error pp err = Error.print_all pp obj err
 
@@ -5634,7 +5647,8 @@ module Comonadic_gen (Obj : Obj) = struct
   let equate_err pp a b =
     match equate ~pp a b with
     | Ok () -> ()
-    | Error (_, e) -> raise (Submode_error_simple_context (pp, All (obj, e)))
+    | Error (_, e) ->
+      Submode_error_simple_context.log_and_raise pp (All (obj, e))
 
   let equate_exn m1 m2 = equate m1 m2 |> Result.get_ok
 
@@ -5681,29 +5695,25 @@ module Comonadic_gen (Obj : Obj) = struct
 
   let to_of_const_exn m = S.to_of_const_exn obj m
 
-  let unhint = S.Unhint.unhint
+  let apply_hint hint m = S.apply obj ~hint C.id m
 
-  let hint ?hint = S.Unhint.hint obj ?hint
-
-  let wrap ?hint:h f m = m |> unhint |> f |> hint ?hint:h
-
-  let apply_hint hint m = wrap ~hint Fun.id m
-
-  let meet_const_unhint c m =
+  let meet_const_morph c =
     (* [meet_const max] is the identity *)
     if C.le obj (C.max obj) c
-    then m
-    else S.Unhint.apply obj (Simple (Meet_const c)) m
+    then C.id
+    else C.Simple (C.Simple_morph.Meet_const c)
 
-  let meet_const ?hint c m = wrap ?hint (meet_const_unhint c) (disallow_right m)
+  let meet_const ?hint c m =
+    S.apply obj ?hint (meet_const_morph c) (disallow_right m)
 
-  let imply_const_unhint c m =
+  let imply_const_morph c =
     (* [imply_const max] is the identity *)
     if C.le obj (C.max obj) c
-    then m
-    else S.Unhint.apply obj (Simple (Imply_const c)) m
+    then C.id
+    else C.Simple (C.Simple_morph.Imply_const c)
 
-  let imply_const c m = m |> disallow_left |> wrap (imply_const_unhint c)
+  let imply_const ?hint c m =
+    S.apply obj ?hint (imply_const_morph c) (disallow_left m)
 
   let desc a = S.desc obj a
 
@@ -5789,7 +5799,7 @@ module Monadic_gen (Obj : Obj) = struct
   let submode_err pp a b =
     match submode ~pp a b with
     | Ok () -> ()
-    | Error e -> raise (Submode_error_simple_context (pp, All (obj, e)))
+    | Error e -> Submode_error_simple_context.log_and_raise pp (All (obj, e))
 
   let generic_level = S.generic_level
 
@@ -5843,7 +5853,8 @@ module Monadic_gen (Obj : Obj) = struct
   let equate_err pp a b =
     match equate ~pp a b with
     | Ok () -> ()
-    | Error (_, e) -> raise (Submode_error_simple_context (pp, All (obj, e)))
+    | Error (_, e) ->
+      Submode_error_simple_context.log_and_raise pp (All (obj, e))
 
   let equate_exn m1 m2 = equate m1 m2 |> Result.get_ok
 
@@ -5890,31 +5901,27 @@ module Monadic_gen (Obj : Obj) = struct
 
   let to_of_const_exn m = S.to_of_const_exn obj m
 
-  let unhint = S.Unhint.unhint
+  let apply_hint hint m = S.apply obj ~hint C.id m
 
-  let hint ?hint = S.Unhint.hint obj ?hint
-
-  let wrap ?hint:h f m = m |> unhint |> f |> hint ?hint:h
-
-  let apply_hint hint m = wrap ~hint Fun.id m
-
-  let join_const_unhint c m =
+  let join_const_morph c =
     (* The underlying object is the opposite lattice, so this is a meet, and
        [meet_const max] is the identity *)
     if C.le obj (C.max obj) c
-    then m
-    else S.Unhint.apply Obj.obj (Simple (Meet_const c)) m
+    then C.id
+    else C.Simple (C.Simple_morph.Meet_const c)
 
-  let join_const ?hint c m = wrap ?hint (join_const_unhint c) (disallow_left m)
+  let join_const ?hint c m =
+    S.apply obj ?hint (join_const_morph c) (disallow_left m)
 
-  let subtract_const_unhint c m =
+  let subtract_const_morph c =
     (* The underlying object is the opposite lattice, so this is an imply, and
        [imply_const max] is the identity *)
     if C.le obj (C.max obj) c
-    then m
-    else S.Unhint.apply obj (Simple (Imply_const c)) m
+    then C.id
+    else C.Simple (C.Simple_morph.Imply_const c)
 
-  let subtract_const c m = m |> disallow_right |> wrap (subtract_const_unhint c)
+  let subtract_const ?hint c m =
+    S.apply obj ?hint (subtract_const_morph c) (disallow_right m)
 
   let desc a = S.desc obj a
 
@@ -5922,6 +5929,10 @@ module Monadic_gen (Obj : Obj) = struct
     let get_floor m = S.get_ceil obj m
 
     let get_ceil m = S.get_floor obj m
+
+    let get_loose_floor m = S.get_loose_ceil obj m
+
+    let get_loose_ceil m = S.get_loose_floor obj m
 
     let check_const m =
       let floor = get_floor m in
@@ -6370,14 +6381,14 @@ module Comonadic_with (Areality : Areality) = struct
     | Ok () -> ()
     | Error e ->
       let (Error (ax, _)) = to_simple_error e in
-      raise (Submode_error_simple_context (pp, Proj (Obj.obj, ax, e)))
+      Submode_error_simple_context.log_and_raise pp (Proj (Obj.obj, ax, e))
 
   let equate_err pp a b =
     match equate ~pp a b with
     | Ok () -> ()
     | Error (_, e) ->
       let (Error (ax, _)) = to_simple_error e in
-      raise (Submode_error_simple_context (pp, Proj (Obj.obj, ax, e)))
+      Submode_error_simple_context.log_and_raise pp (Proj (Obj.obj, ax, e))
 
   let print_error pp err =
     let (Error (ax, _)) = to_simple_error err in
@@ -6528,14 +6539,14 @@ module Monadic = struct
     | Ok () -> ()
     | Error e ->
       let (Error (ax, _)) = to_simple_error e in
-      raise (Submode_error_simple_context (pp, Proj (Obj.obj, ax, e)))
+      Submode_error_simple_context.log_and_raise pp (Proj (Obj.obj, ax, e))
 
   let equate_err pp a b =
     match equate ~pp a b with
     | Ok () -> ()
     | Error (_, e) ->
       let (Error (ax, _)) = to_simple_error e in
-      raise (Submode_error_simple_context (pp, Proj (Obj.obj, ax, e)))
+      Submode_error_simple_context.log_and_raise pp (Proj (Obj.obj, ax, e))
 
   let print_error pp err =
     let (Error (ax, _)) = to_simple_error err in
@@ -6669,16 +6680,6 @@ module Mode_with (Areality : Areality) = struct
     let comonadic = Comonadic.to_of_const_exn comonadic in
     let monadic = Monadic.to_of_const_exn monadic in
     { comonadic; monadic }
-
-  let unhint { monadic; comonadic } =
-    let comonadic = Comonadic.unhint comonadic in
-    let monadic = Monadic.unhint monadic in
-    { monadic; comonadic }
-
-  let hint ?monadic ?comonadic t =
-    let comonadic = Comonadic.hint ?hint:comonadic t.comonadic in
-    let monadic = Monadic.hint ?hint:monadic t.monadic in
-    { monadic; comonadic }
 
   module Const = struct
     (* CR-soon zqian: make a functor [Mode.With_regionality.Const.Make] to generalize over any type
@@ -7648,6 +7649,14 @@ module Mode_with (Areality : Areality) = struct
       let comonadic = Comonadic.Guts.get_ceil comonadic in
       merge { monadic; comonadic }
 
+    let sub_loose m1 m2 =
+      Comonadic.Const.le
+        (Comonadic.Guts.get_loose_ceil m1.comonadic)
+        (Comonadic.Guts.get_loose_floor m2.comonadic)
+      && Monadic.Const.le
+           (Monadic.Guts.get_loose_ceil m1.monadic)
+           (Monadic.Guts.get_loose_floor m2.monadic)
+
     let in_bounds c { monadic; comonadic } =
       let c = split c in
       let monadic = Monadic.Guts.in_bounds c.monadic monadic in
@@ -7729,6 +7738,64 @@ module Const = struct
       statefulness;
       visibility;
       staticity
+    }
+
+  let implied_forkable : Locality.Const.t -> Forkable.Const.t = function
+    | Global -> Forkable
+    | Local -> Unforkable
+
+  let implied_yielding : Locality.Const.t -> Yielding.Const.t = function
+    | Global -> Unyielding
+    | Local -> Yielding
+
+  let implied_contention : Visibility.Const.t -> Contention.Const.t = function
+    | Immutable -> Contended
+    | Read -> Shared
+    | Write -> Corrupted
+    | Read_write -> Uncontended
+
+  let implied_portability : Statefulness.Const.t -> Portability.Const.t =
+    function
+    | Stateless -> Portable
+    | Reading -> Shareable
+    | Writing -> Corruptible
+    | Stateful -> Nonportable
+
+  let apply_implications (m : With_locality.Const.Option.t) :
+      With_locality.Const.Option.t =
+    let imply implied source target =
+      match target, source with
+      | Some _, _ | None, None -> target
+      | None, Some source -> Some (implied source)
+    in
+    { m with
+      forkable = imply implied_forkable m.areality m.forkable;
+      yielding = imply implied_yielding m.areality m.yielding;
+      contention = imply implied_contention m.visibility m.contention;
+      portability = imply implied_portability m.statefulness m.portability
+    }
+
+  let erase_implications (m : With_locality.Const.t) :
+      With_locality.Const.Option.t =
+    let erase equal implied source target =
+      if equal (implied source) target then None else Some target
+    in
+    { areality = Some m.areality;
+      linearity = Some m.linearity;
+      uniqueness = Some m.uniqueness;
+      portability =
+        erase Portability.Const.equal implied_portability m.statefulness
+          m.portability;
+      contention =
+        erase Contention.Const.equal implied_contention m.visibility
+          m.contention;
+      forkable =
+        erase Forkable.Const.equal implied_forkable m.areality m.forkable;
+      yielding =
+        erase Yielding.Const.equal implied_yielding m.areality m.yielding;
+      statefulness = Some m.statefulness;
+      visibility = Some m.visibility;
+      staticity = Some m.staticity
     }
 
   module Axis = struct
@@ -8515,15 +8582,15 @@ module Crossing = struct
     let modality m (Modality t) = Modality (Modality.Const.concat ~then_:t m)
 
     let apply_left (Modality (Join_const c)) m =
-      Mode.subtract_const_unhint c
-        (Mode.unhint (Mode.join [Mode.of_const c; m]))
+      (* [subtract_const c] is the left adjoint of [join_const c], and
+         [subtract_const c (join_const c m) = subtract_const c m] *)
+      Mode.subtract_const ~hint:Crossing c m
 
-    let apply_right_unhint (Modality (Join_const c)) m =
-      (* The right adjoint of join is a restriction of identity *)
-      Mode.join_const_unhint c m
+    let apply_right (Modality (Join_const c)) m =
+      (* On the image of join, identity is its right adjoint *)
+      Mode.join_const ~hint:Crossing c m
 
-    let apply_right_with_locality t m =
-      Monadic.hint ~hint:Crossing (apply_right_unhint t (S.Unhint.unhint m))
+    let apply_right_with_locality = apply_right
 
     let proj (type a) (ax : a Mode.Axis.t) (Modality (Join_const c)) : a Atom.t
         =
@@ -8552,14 +8619,6 @@ module Crossing = struct
     let print ppf (Modality m) =
       Fmt.fprintf ppf "Modality %a" Modality.Const.print m
   end
-
-  let comonadic_locality_as_regionality comonadic =
-    S.Unhint.apply With_regionality.Comonadic.Obj.obj
-      (Simple (Core (Locality_full Locality_as_regionality))) comonadic
-
-  let comonadic_regional_to_local comonadic =
-    S.Unhint.apply With_locality.Comonadic.Obj.obj
-      (Simple (Core (Locality_full Regional_to_local))) comonadic
 
   module Comonadic = struct
     module Modality = Modality.Comonadic
@@ -8624,17 +8683,48 @@ module Crossing = struct
 
     let modality m (Modality t) = Modality (Modality.Const.concat ~then_:t m)
 
-    let apply_left_unhint (Modality (Meet_const c)) m =
-      (* The left adjoint of meet is a restriction of identity *)
-      Mode.meet_const_unhint c m
-
-    let apply_left_with_locality t m =
-      With_locality.Comonadic.hint ~hint:Crossing
-        (comonadic_locality_as_regionality (S.Unhint.unhint m)
-        |> apply_left_unhint t |> comonadic_regional_to_local)
+    let apply_left (Modality (Meet_const c)) m =
+      (* On the image of meet, identity is its left adjoint *)
+      Mode.meet_const ~hint:Crossing c m
 
     let apply_right (Modality (Meet_const c)) m =
-      Mode.imply_const_unhint c (Mode.unhint (Mode.meet [Mode.of_const c; m]))
+      (* [imply_const c] is the right adjoint of [meet_const c], and
+         [imply_const c (meet_const c m) = imply_const c m] *)
+      Mode.imply_const ~hint:Crossing c m
+
+    (* Our mode crossing is for [With_regionality] modes, but can be extended
+       to [With_locality] modes via [locality_as_regionality], defined as
+       follows:
+
+       Given a mode crossing [f] for [With_regionality], and we are to check
+       [With_locality] submoding [m1 <= m2], we will instead check
+       [f (locality_as_regionality m1) <= f (locality_as_regionality m2)].
+
+       By adjunction tricks, this is equivalent to
+       - [ m1 <= regional_to_global ∘ fr ∘ f ∘ locality_as_regionality m2 ]
+       - [ regional_to_local ∘ fl ∘ f ∘ locality_as_regionality m1 <= m2 ]
+       where [regional_to_global] is the right adjoint of
+       [locality_as_regionality], and [regional_to_local] the left adjoint.
+
+       The morphisms are composed before being applied, so that the whole
+       composition is explained by a single [Crossing] hint. *)
+
+    let via_regionality locality_adjoint f m =
+      let obj = With_locality.Comonadic.Obj.obj in
+      let morph =
+        C.compose obj locality_adjoint
+          (C.compose Mode.Obj.obj f
+             (C.Simple (Core (Locality_full Locality_as_regionality))))
+      in
+      S.apply obj ~hint:Crossing morph m
+
+    let apply_left_with_locality (Modality (Meet_const c)) m =
+      via_regionality (C.Simple (Core (Locality_full Regional_to_local)))
+        (Mode.meet_const_morph c) m
+
+    let apply_right_with_locality (Modality (Meet_const c)) m =
+      via_regionality (C.Simple (Core (Locality_full Regional_to_global)))
+        (Mode.imply_const_morph c) m
 
     let le (Modality (Meet_const c1)) (Modality (Meet_const c2)) =
       Mode.Const.le c1 c2
@@ -8749,81 +8839,32 @@ module Crossing = struct
     let comonadic = Comonadic.modality m.comonadic comonadic in
     { monadic; comonadic }
 
-  let apply_left_unhint t { monadic; comonadic } =
-    let monadic = Monadic.apply_left t.monadic monadic in
-    let comonadic =
-      Comonadic.apply_left_unhint t.comonadic (S.Unhint.unhint comonadic)
-    in
-    { monadic; comonadic }
-
   let apply_left t m =
-    With_regionality.hint ~monadic:Crossing ~comonadic:Crossing
-      (apply_left_unhint t (With_regionality.disallow_right m))
-
-  let apply_right_unhint t { monadic; comonadic } =
-    let monadic =
-      Monadic.apply_right_unhint t.monadic (S.Unhint.unhint monadic)
-    in
-    let comonadic = Comonadic.apply_right t.comonadic comonadic in
+    let { monadic; comonadic } = With_regionality.disallow_right m in
+    let monadic = Monadic.apply_left t.monadic monadic in
+    let comonadic = Comonadic.apply_left t.comonadic comonadic in
     { monadic; comonadic }
 
   let apply_right t m =
-    With_regionality.hint ~monadic:Crossing ~comonadic:Crossing
-      (apply_right_unhint t (With_regionality.disallow_left m))
+    let { monadic; comonadic } = With_regionality.disallow_left m in
+    let monadic = Monadic.apply_right t.monadic monadic in
+    let comonadic = Comonadic.apply_right t.comonadic comonadic in
+    { monadic; comonadic }
 
-  (* Our mode crossing is for [With_regionality] modes, but can be extended to
-     [With_locality] modes via [with_locality_as_regionality], defined as
-     follows:
+  let apply_left_with_locality t { monadic; comonadic } =
+    let monadic = Monadic.apply_left t.monadic monadic in
+    let comonadic = Comonadic.apply_left_with_locality t.comonadic comonadic in
+    { monadic; comonadic }
 
-     Given a mode crossing [f] for [With_regionality], and we are to check
-     [With_locality] submoding [m1 <= m2], we will instead check
-     [f (with_locality_as_regionality m1) <=
-      f (with_locality_as_regionality m2)].
+  let apply_right_with_locality t { monadic; comonadic } =
+    let monadic = Monadic.apply_right t.monadic monadic in
+    let comonadic = Comonadic.apply_right_with_locality t.comonadic comonadic in
+    { monadic; comonadic }
 
-     By adjunction tricks, this is equivalent to
-     - [ m1 <= regional_to_global ∘ fr ∘ f ∘ with_locality_as_regionality m2 ]
-     - [ regional_to_local ∘ fl ∘ f ∘ with_locality_as_regionality m1 <= m2 ]
-     where [regional_to_global] is the right adjoint of
-     [with_locality_as_regionality], and [regional_to_local] the left
-     adjoint. *)
-
-  let with_regionality_to_locality_r2l_unhint m =
-    let { comonadic; monadic } = m in
-    let comonadic =
-      S.Unhint.apply With_locality.Comonadic.Obj.obj
-        (Simple (Core (Locality_full Regional_to_local))) comonadic
-    in
-    { comonadic; monadic }
-
-  let with_regionality_to_locality_r2g_unhint m =
-    let { comonadic; monadic } = m in
-    let comonadic =
-      S.Unhint.apply With_locality.Comonadic.Obj.obj
-        (Simple (Core (Locality_full Regional_to_global))) comonadic
-    in
-    { comonadic; monadic }
-
-  let apply_left_with_locality t m =
-    m |> with_locality_as_regionality |> apply_left_unhint t
-    |> with_regionality_to_locality_r2l_unhint
-    |> With_locality.hint ~comonadic:Crossing ~monadic:Crossing
-
-  let apply_right_with_locality t m =
-    m |> with_locality_as_regionality |> apply_right_unhint t
-    |> with_regionality_to_locality_r2g_unhint
-    |> With_locality.hint ~comonadic:Crossing ~monadic:Crossing
-
-  let apply_left_right_with_locality t m =
-    let { monadic; comonadic } = With_locality.unhint m in
-    let monadic = Monadic.apply_right_unhint t.monadic monadic in
-    let comonadic =
-      comonadic |> comonadic_locality_as_regionality
-      |> Comonadic.apply_left_unhint t.comonadic
-      |> comonadic_regional_to_local
-      (* the left adjoint of [locality_as_regionality]*)
-    in
-    With_locality.hint ~monadic:Crossing ~comonadic:Crossing
-      { monadic; comonadic }
+  let apply_left_right_with_locality t { monadic; comonadic } =
+    let monadic = Monadic.apply_right t.monadic monadic in
+    let comonadic = Comonadic.apply_left_with_locality t.comonadic comonadic in
+    { monadic; comonadic }
 
   let le t1 t2 =
     Monadic.le t1.monadic t2.monadic && Comonadic.le t1.comonadic t2.comonadic

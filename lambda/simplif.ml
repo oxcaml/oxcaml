@@ -104,7 +104,7 @@ let rec eliminate_ref id = function
       Lregion(eliminate_ref id e, layout)
   | Lexclave e ->
       Lexclave(eliminate_ref id e)
-  | Lsplice _ | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
+  | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
   | Linstantiate _ as lam ->
       fatal_error_invalid_constructor lam
 
@@ -203,7 +203,7 @@ let simplify_exits lam =
   | Lifused(_v, l) -> count ~try_depth l
   | Lregion (l, _) -> count ~try_depth:(try_depth+1) l
   | Lexclave l -> count ~try_depth:(try_depth-1) l
-  | Lsplice _ | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
+  | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
   | Linstantiate _ as lam ->
       fatal_error_invalid_constructor lam
 
@@ -393,7 +393,7 @@ let simplify_exits lam =
       simplif ~layout ~try_depth:(try_depth + 1) l,
       result_layout ly)
   | Lexclave l -> Lexclave (simplif ~layout ~try_depth:(try_depth - 1) l)
-  | Lsplice _ | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
+  | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
   | Linstantiate _ ->
       fatal_error_invalid_constructor l
   in
@@ -556,7 +556,7 @@ let simplify_lets lam ~restrict_to_upstream_dwarf ~gdwarf_may_alter_codegen =
       count bv l1;
       (* Don't move code into an exclave *)
       count Ident.Map.empty l2
-  | Lsplice _ | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
+  | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
   | Linstantiate _ as lam ->
       fatal_error_invalid_constructor lam
 
@@ -728,7 +728,7 @@ let simplify_lets lam ~restrict_to_upstream_dwarf ~gdwarf_may_alter_codegen =
       if count_var v > 0 then simplif l else lambda_unit
   | Lregion (l, layout) -> Lregion (simplif l, layout)
   | Lexclave l -> Lexclave (simplif l)
-  | Lsplice _ | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
+  | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
   | Linstantiate _ as l ->
     fatal_error_invalid_constructor l
   in
@@ -828,7 +828,7 @@ let rec emit_tail_infos is_tail lambda =
       emit_tail_infos is_tail lam
   | Lexclave lam ->
       emit_tail_infos is_tail lam
-  | Lsplice _ | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
+  | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
   | Linstantiate _ ->
       fatal_error_invalid_constructor lambda
 and list_emit_tail_infos_fun f is_tail =
@@ -999,6 +999,36 @@ module LamTbl = Hashtbl.Make(struct
     let hash = Hashtbl.hash
   end)
 
+(* The layout of the result of a term, when the term is annotated with it. *)
+let annotated_result_layout ~recurse = function
+  | Lapply { ap_result_layout = layout; _ }
+  | Lswitch (_, _, _, layout)
+  | Lstringswitch (_, _, _, _, layout)
+  | Lstaticcatch (_, _, _, _, layout)
+  | Ltrywith (_, _, _, _, layout)
+  | Lifthenelse (_, _, _, layout)
+  | Lsend (_, _, _, _, _, _, _, layout, _)
+  | Lregion (_, layout) ->
+      Some layout
+  | Llet (_, _, _, _, _, body)
+  | Lmutlet (_, _, _, _, body)
+  | Lletrec (_, body)
+  | Lsequence (_, body)
+  | Levent (body, _)
+  | Lifused (_, body)
+  | Lexclave body ->
+      recurse body
+  | Lprim (prim, _, _) ->
+      (* [Lambda.primitive_result_layout] is not available in bytecode, where
+         layouts are not used anyway. *)
+      if Clflags.target_is_native () || Clflags.is_flambda2 ()
+      then Some (Lambda.primitive_result_layout prim)
+      else None
+  | Lvar _ | Lmutvar _ | Lconst _ | Lfunction _ | Lstaticraise _
+  | Lwhile _ | Lfor _ | Lassign _ | Lkindtemplate _ | Lkindinstantiate _
+  | Ltemplate _ | Linstantiate _ ->
+      None
+
 let simplify_local_functions lam =
   let slots = Hashtbl.create 16 in
   let static_id = Hashtbl.create 16 in (* function id -> static id *)
@@ -1144,6 +1174,15 @@ let simplify_local_functions lam =
     current_region_scope := old_tail_scope
   in
   tail lam;
+  let layouts = LamTbl.create 16 in
+  let rec result_layout lam =
+    match LamTbl.find_opt layouts lam with
+    | Some result -> result
+    | None ->
+        let result = annotated_result_layout ~recurse:result_layout lam in
+        LamTbl.add layouts lam result;
+        result
+  in
   let rec rewrite lam0 =
     let lam =
       match lam0 with
@@ -1164,6 +1203,12 @@ let simplify_local_functions lam =
       List.map
         (fun (p: lparam) -> (p.name, p.debug_uid, p.layout)) lf.params
     in
+    (* The catch returns whatever [lam0] returns: the result of [lf]'s body,
+       or that of any other tail branch of [lam0]. Its layout must therefore
+       be that of [lam0], which can be less precise than [lf.return]. *)
+    let layout lf =
+      Option.value (result_layout lam0) ~default:lf.return
+    in
     List.fold_right
       (fun (st, lf, exclave) lam ->
          let body = rewrite lf.body in
@@ -1173,7 +1218,7 @@ let simplify_local_functions lam =
            | Exclave -> Lexclave body, Same_region
            | Within_exclave -> body, Popped_region
          in
-         Lstaticcatch (lam, (st, new_params lf), body, r, lf.return)
+         Lstaticcatch (lam, (st, new_params lf), body, r, layout lf)
       )
       (LamTbl.find_all static lam0)
       lam

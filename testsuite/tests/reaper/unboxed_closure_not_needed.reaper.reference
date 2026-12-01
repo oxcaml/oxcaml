@@ -31,7 +31,6 @@
      where k3 (function_return : imm tagged) =
        cont k1
  in
- let  in
  let bind = %opaque (0) in
  let f_into_f_field_bind = bind in
  apply direct(g_1 &toplevel)  -> k2 * error

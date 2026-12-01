@@ -1,10 +1,14 @@
 (* TEST
- native;
+ {
+   native;
+ }{
+   jsir;
+ }
 *)
 
 type n = Z | S of n
 
-let rec gen_locals (local_ n) depth _ = exclave_
+let rec gen_locals (n @ local) depth _ = exclave_
   if depth = 0
   then
     S n

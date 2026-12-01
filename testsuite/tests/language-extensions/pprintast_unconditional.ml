@@ -1,6 +1,13 @@
 (* TEST
  include ocamlcommon;
  flags = "-I ${ocamlsrcdir}/parsing";
+ {
+   bytecode;
+ }{
+   native;
+ }{
+   jsir;
+ }
 *)
 
 (* See [testsuite/tests/parsetree/source_jane_street.ml] for tests for
@@ -28,7 +35,7 @@ module Example = struct
   let constr           = longident
   let expression       = parse expression "[x for x = 1 to 10]"
   let pattern          = parse pattern "[:_:]"
-  let core_type        = parse core_type "local_ ('a : value) -> unit"
+  let core_type        = parse core_type "('a : value) @ local -> unit"
   let signature        = parse interface "include functor F"
   let structure        = parse implementation "include functor F"
   let module_expr      = parse module_expr "struct include functor F end"
@@ -110,7 +117,7 @@ module Example = struct
           );
     }
 
-  let mode = { Location.txt = (Parsetree.Mode "global"); loc }
+  let mode = { Location.txt = (Parsetree.Pmode "global"); loc }
 end
 
 let print_test_header name =

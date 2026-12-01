@@ -70,18 +70,20 @@ module Persistent_signature = struct
   type t =
     { filename : string;
       cmi : Cmi_format.cmi_infos_lazy;
-      visibility : Load_path.visibility }
+      include_flags : Load_path.include_flags }
 
   let load = ref (fun ~allow_hidden ~unit_name ->
     let unit_name = CU.Name.to_string unit_name in
-    match Load_path.find_normalized_with_visibility (unit_name ^ ".cmi") with
-    | filename, visibility when allow_hidden ->
+    match
+      Load_path.find_normalized_with_include_flags (unit_name ^ ".cmi")
+    with
+    | filename, include_flags when allow_hidden ->
       let cmi = Cmi_cache.read filename in
-      Some { filename; cmi; visibility}
-    | filename, (Visible _ as visibility) ->
+      Some { filename; cmi; include_flags }
+    | filename, ({ visibility = Visible; _ } as include_flags) ->
       let cmi = Cmi_cache.read filename in
-      Some { filename; cmi; visibility}
-    | _, Hidden
+      Some { filename; cmi; include_flags }
+    | _, { visibility = Hidden; _ }
     | exception Not_found -> None)
 end
 
@@ -109,16 +111,21 @@ type import = {
   imp_raw_sign : Signature_with_global_bindings.t;
   imp_filename : string;
   imp_uid : Shape.Uid.t;
-  imp_visibility: Load_path.visibility;
+  imp_include_flags: Load_path.include_flags;
   imp_crcs : Import_info.Intf.t array;
   imp_flags : Cmi_format.pers_flags list;
+  imp_cmi_name : CU.Name.t;
+  (* Physically the [cmi_name] of the [cmi_infos] this import was read from;
+     Merlin compares it with [==] against the [Cmi_cache] entry. *)
 }
 
-(* If a .cmi file is missing (or invalid), we
-   store it as Missing in the cache. *)
+(* If a .cmi file is missing (or failed to load), we store it as Missing in the
+   cache. We use Invalid when a .cmi is present, readable, but is inconsistent.
+   *)
 type import_info =
   | Missing of { hidden_were_allowed : bool }
   | Found of import
+  | Invalid of import
 
 (* Data relating to a global name (possibly with arguments) but not necessarily
    a value in scope. For example, if we've encountered a module only by seeing
@@ -217,7 +224,7 @@ let clear_missing {imports; _} =
     Hashtbl.fold
       (fun name r acc -> match r with
        | Missing _ -> name :: acc
-       | Found _ -> acc)
+       | Found _ | Invalid _ -> acc)
       imports []
   in
   List.iter (Hashtbl.remove imports) missing_entries
@@ -239,7 +246,7 @@ let register_import_as_opaque {imported_opaque_units; _} s =
 let find_import_info_in_cache {imports; _} import =
   match Hashtbl.find imports import with
   | exception Not_found -> None
-  | Missing _ -> None
+  | Missing _ | Invalid _ -> None
   | Found imp -> Some imp
 
 let find_info_in_cache {persistent_structures; _} name =
@@ -271,8 +278,11 @@ let import_crcs penv ~source crcs =
     match info with
     | None -> ()
     | Some (kind, crc) ->
-        add_import penv name;
-        Consistbl.check crc_units name kind crc source
+        match Consistbl.find crc_units name with
+        | Some (_, known_crc) when Digest.equal known_crc crc -> ()
+        | _ ->
+          add_import penv name;
+          Consistbl.check crc_units name kind crc source
   in Array.iter import_crc crcs
 
 let check_consistency penv imp =
@@ -361,7 +371,8 @@ let register_pers_for_short_paths penv modname ps components =
   in
   (* CR parameterized modules: [depends] and [alias_depends] are missing instantiation. *)
   Short_paths.Basis.load (short_paths_basis penv) modname
-    ~depends ~alias_depends desc ps.ps_name_info.pn_import.imp_visibility deprecated
+    ~depends ~alias_depends desc ps.ps_name_info.pn_import.imp_include_flags.visibility
+    deprecated
 (* Reading persistent structures from .cmi files *)
 
 let save_import penv crc modname impl flags filename =
@@ -379,33 +390,13 @@ let save_import penv crc modname impl flags filename =
    this .cmi. *)
 
 let acknowledge_import penv ~check modname pers_sig =
-  let { Persistent_signature.filename; cmi; visibility } = pers_sig in
+  let { Persistent_signature.filename; cmi; include_flags } = pers_sig in
   let found_name = cmi.cmi_name in
   let kind = cmi.cmi_kind in
   let params = cmi.cmi_params in
   let crcs = cmi.cmi_crcs in
   let flags = cmi.cmi_flags in
   let sign = Signature_with_global_bindings.read_from_cmi cmi in
-  if not (CU.Name.equal modname found_name) then
-    error (Illegal_renaming(modname, found_name, filename));
-  List.iter
-    (function
-        | Rectypes ->
-            if not !Clflags.recursive_types then
-              error (Need_recursive_types(modname))
-        | Alerts _ -> ()
-        | Opaque -> register_import_as_opaque penv modname)
-    flags;
-  begin match kind, Current_unit.get_cu () with
-  | Normal { cmi_impl = imported_unit }, Some current_unit ->
-      let access_allowed =
-        CU.can_access_by_name imported_unit ~accessed_by:current_unit
-      in
-      if not access_allowed then
-        let prefix = CU.for_pack_prefix current_unit in
-        error (Direct_reference_from_wrong_package (imported_unit, filename, prefix));
-  | _, _ -> ()
-  end;
   let is_param =
     match kind with
     | Normal _ -> false
@@ -437,29 +428,58 @@ let acknowledge_import penv ~check modname pers_sig =
       imp_raw_sign = sign;
       imp_filename = filename;
       imp_uid = uid;
-      imp_visibility = visibility;
+      imp_include_flags = include_flags;
       imp_crcs = crcs;
       imp_flags = flags;
+      imp_cmi_name = found_name;
     }
   in
-  if check then check_consistency penv import;
+  begin try
+  if not (CU.Name.equal modname found_name) then
+    error (Illegal_renaming(modname, found_name, filename));
+  List.iter
+    (function
+        | Rectypes ->
+            if not !Clflags.recursive_types then
+              error (Need_recursive_types(modname))
+        | Alerts _ -> ()
+        | Opaque -> register_import_as_opaque penv modname)
+    flags;
+  begin match kind, Current_unit.get_cu () with
+  | Normal { cmi_impl = imported_unit }, Some current_unit ->
+      let access_allowed =
+        CU.can_access_by_name imported_unit ~accessed_by:current_unit
+      in
+      if not access_allowed then
+        let prefix = CU.for_pack_prefix current_unit in
+        error (Direct_reference_from_wrong_package (imported_unit, filename, prefix));
+  | _, _ -> ()
+  end;
+  if check then check_consistency penv import
+  with Error _ as exn ->
+    (* Merlin needs to know that a module was found even if it is invalid to
+       properly invalidate the cache. *)
+    Hashtbl.replace imports modname (Invalid import);
+    raise exn
+  end;
   Hashtbl.add imports modname (Found import);
   import
 
 let read_import penv ~check modname cmi =
   let filename = Unit_info.Artifact.filename cmi in
   add_import penv modname;
-  let cmi = read_cmi_lazy filename in
+  let cmi = Cmi_cache.read filename in
   let pers_sig =
     { Persistent_signature.filename; cmi;
-      visibility = Visible { cmx_guaranteed = false } }
+      include_flags =
+        { visibility = Visible; cmx_guaranteed = false } }
   in
   acknowledge_import penv ~check modname pers_sig
 
 let check_visibility ~allow_hidden imp =
-  match imp.imp_visibility with
+  match imp.imp_include_flags.visibility with
   | Hidden when not allow_hidden -> raise Not_found
-  | Hidden | Visible _ -> ()
+  | Hidden | Visible -> ()
 
 let find_import ~allow_hidden penv ~check modname =
   let {imports; _} = penv in
@@ -468,7 +488,7 @@ let find_import ~allow_hidden penv ~check modname =
   | Found imp -> check_visibility ~allow_hidden imp; imp
   | Missing { hidden_were_allowed = true } -> raise Not_found
   | Missing { hidden_were_allowed = false }
-  | exception Not_found ->
+  | Invalid _ | exception Not_found ->
       match can_load_cmis penv with
       | Cannot_load_cmis _ -> raise Not_found
       | Can_load_cmis ->
@@ -752,21 +772,6 @@ and acknowledge_new_pers_name penv check global_name global import =
   let pn_sign =
     let signature, staticity = sign.sign in
     let mode = Mode.With_regionality.disallow_right (mode_pers_mod staticity) in
-    let mode =
-      match import.imp_visibility with
-      | Visible { cmx_guaranteed = true } ->
-        mode
-      | Visible { cmx_guaranteed = false } | Hidden ->
-        (* Without a guaranteed [.cmx], the unit is not available for
-           compile-time evaluation, so its staticity is forced to [Dynamic]
-           regardless of what the [.cmi] claims. *)
-        Mode.With_regionality.join
-          [ mode;
-            Mode.With_regionality.min_with_monadic Staticity
-              (Mode.Staticity.of_const
-                 ~hint:(Cmx_not_guaranteed import.imp_impl)
-                 Mode.Staticity.Dynamic) ]
-    in
     signature, mode
   in
   let pn = { pn_import = import;
@@ -887,7 +892,21 @@ let acknowledge_new_pers_struct penv modname pers_name val_of_pers_sig short_pat
   let {persistent_structures; locals_bound_to_runtime_parameters; _} = penv in
   let import = pers_name.pn_import in
   let global = pers_name.pn_global in
-  let (_, mode) as sign = pers_name.pn_sign in
+  let signature, mode = pers_name.pn_sign in
+  let mode =
+    if import.imp_include_flags.cmx_guaranteed then mode
+    else
+      (* Without a guaranteed [.cmx], the unit is not available for
+         compile-time evaluation, so its staticity is forced to [Dynamic]
+         regardless of what the [.cmi] claims. *)
+      Mode.With_regionality.join
+        [ mode;
+          Mode.With_regionality.min_with_monadic Staticity
+            (Mode.Staticity.of_const
+               ~hint:(Cmx_not_guaranteed import.imp_impl)
+               Mode.Staticity.Dynamic) ]
+  in
+  let sign = signature, mode in
   let is_param = import.imp_is_param in
   let impl = import.imp_impl in
   let filename = import.imp_filename in
@@ -1043,15 +1062,16 @@ let check_pers_struct ~allow_hidden penv f1 f2 ~loc name =
 let read penv modname a =
   read_pers_struct penv true modname a
 
-let read_cmi_file penv filename =
-  let cmi = read_cmi_lazy filename in
+let read_cmi_file penv ~cmx_guaranteed filename =
+  let cmi = Cmi_cache.read filename in
   let unit_name = cmi.cmi_name in
   let modname = CU.Name.to_global_name unit_name in
   add_import penv unit_name;
   (* Register as hidden so that direct user-code references to the module
      are still reported as unbound; only transitive lookups can reach it. *)
   let pers_sig =
-    { Persistent_signature.filename; cmi; visibility = Load_path.Hidden }
+    { Persistent_signature.filename; cmi;
+      include_flags = { visibility = Hidden; cmx_guaranteed } }
   in
   let import = acknowledge_import penv ~check:true unit_name pers_sig in
   let pers_name =
@@ -1387,11 +1407,13 @@ let with_cmis penv f x =
           [R (penv.can_load_cmis, Can_load_cmis)]
           (fun () -> f x))
 
-let forall ~found ~missing t =
+let forall ~found ~invalid ~missing t =
   Std.Hashtbl.forall t.imports (fun name -> function
       | Missing _ -> missing name
       | Found import ->
-        found name import.imp_filename name
+        found name import.imp_filename import.imp_cmi_name
+      | Invalid import ->
+        invalid name import.imp_filename import.imp_cmi_name
     )
 
 let report_error = Format_doc.compat report_error_doc

@@ -46,15 +46,17 @@ let rec reduce_strengthen_lazy ~aliasable mty p =
     Mty_signature sg ->
       Some (Mty_signature(strengthen_lazy_sig ~aliasable sg p))
 
-  | Mty_functor(Named (Some param, arg, marg), res, mres)
+  | Mty_functor(Named (Some param, arg, marg), res, mres, st)
     when !Clflags.applicative_functors ->
       Some (Mty_functor(Named (Some param, arg, marg),
-        strengthen_lazy ~aliasable:false res (Papply(p, Pident param)), mres))
-  | Mty_functor(Named (None, arg, marg), res, mres)
+        strengthen_lazy ~aliasable:false res (Papply(p, Pident param)),
+        mres, st))
+  | Mty_functor(Named (None, arg, marg), res, mres, st)
     when !Clflags.applicative_functors ->
       let param = Ident.create_scoped ~scope:(Path.scope p) "Arg" in
       Some (Mty_functor(Named (Some param, arg, marg),
-        strengthen_lazy ~aliasable:false res (Papply(p, Pident param)), mres))
+        strengthen_lazy ~aliasable:false res (Papply(p, Pident param)),
+        mres, st))
 
   | Mty_strengthen (mty,q,Not_aliasable) when aliasable ->
       (* Normally, we have S/M/N = S/M. However, if the inner strengthening is
@@ -130,11 +132,11 @@ and strengthen_lazy_sig' ~aliasable sg p =
         strengthen_lazy_sig' ~aliasable rem p
   | (Sig_typext _ as sigelt) :: rem ->
       sigelt :: strengthen_lazy_sig' ~aliasable rem p
-  | Sig_module(id, pres, md, rs, vis) :: rem ->
+  | Sig_module(id, pres, md, rs, vis, ment) :: rem ->
       let str =
         strengthen_lazy_decl ~aliasable md (Pdot(p, Ident.name id))
       in
-      Sig_module(id, pres, str, rs, vis)
+      Sig_module(id, pres, str, rs, vis, ment)
       :: strengthen_lazy_sig' ~aliasable rem p
   | Sig_modtype(id, decl, vis) :: rem ->
       let newdecl =
@@ -259,7 +261,7 @@ let rec expand_paths_lazy paths env =
   function
     Mty_signature sg ->
       Mty_signature (expand_paths_lazy_sig paths env sg)
-  | Mty_functor (param,res,mres) ->
+  | Mty_functor (param,res,mres,st) ->
       let param, env = match param with
         Unit -> Unit, env
       | Named (name,mty,mm) ->
@@ -278,7 +280,7 @@ let rec expand_paths_lazy paths env =
           Named (name, mty, mm), env
       in
       let res = expand_paths_lazy paths env res in
-      Mty_functor (param,res,mres)
+      Mty_functor (param,res,mres,st)
   | Mty_strengthen (_,p,_) as mty when Path.Set.mem p paths ->
       (* If the path we're strengthening with is in paths then we need to
           unfold the node. *)
@@ -307,13 +309,14 @@ and expand_paths_lazy_sig paths env sg =
 and expand_paths_lazy_sig_items paths env sg =
   let open Subst.Lazy in
   let expand_item env = function
-    | Sig_module (id,pres,md,rs,vis) ->
+    | Sig_module (id,pres,md,rs,vis,ment) ->
         let md = { md with md_type = expand_paths_lazy paths env md.md_type }
         in
         let env =
-          Env.add_module_declaration_lazy ~update_summary:false id pres md env
+          Env.add_module_declaration_lazy ~update_summary:false
+            ~ment id pres md env
         in
-        env, Sig_module (id,pres,md,rs,vis)
+        env, Sig_module (id,pres,md,rs,vis,ment)
       | Sig_modtype (id,mtd,vis) ->
           let mt = Option.map (expand_paths_lazy paths env) mtd.mtd_type in
           let mtd = { mtd with mtd_type = mt } in
@@ -369,13 +372,14 @@ let rec sig_make_manifest sg =
     Sig_type(Ident.rename id, newdecl, rs, vis) :: sig_make_manifest rem
   | Sig_typext _ as sigelt :: rem ->
     sigelt :: sig_make_manifest rem
-  | Sig_module(id, pres, md, rs, vis) :: rem ->
+  | Sig_module(id, pres, md, rs, vis, ment) :: rem ->
     let md =
       match md.md_type with
       | Mty_alias _ -> md
       | _ -> {md with md_type = Mty_alias (Pident id)}
     in
-    Sig_module(Ident.rename id, pres, md, rs, vis) :: sig_make_manifest rem
+    Sig_module(Ident.rename id, pres, md, rs, vis, ment)
+    :: sig_make_manifest rem
   | Sig_modtype(id, decl, vis) :: rem ->
     let newdecl =
       {decl with mtd_type =
@@ -404,7 +408,7 @@ let rec make_aliases_absent ~aliased pres mty =
   | Mty_alias _ -> Mp_absent, mty
   | Mty_signature sg ->
       let make_item = function
-        | Sig_module(id, pres, md, rs, priv) ->
+        | Sig_module(id, pres, md, rs, priv, ment) ->
           let pres, md = if aliased
             then Mp_absent, md
             else
@@ -413,15 +417,15 @@ let rec make_aliases_absent ~aliased pres mty =
               in
               pres, { md with md_type }
           in
-          Sig_module(id, pres, md, rs, priv)
+          Sig_module(id, pres, md, rs, priv, ment)
         | Sig_value _ | Sig_type _ | Sig_typext _ | Sig_modtype _
         | Sig_class _ | Sig_class_type _ | Sig_jkind _ as item ->
           item
       in
       pres, Mty_signature(List.map make_item sg)
-  | Mty_functor(arg, res, mres) ->
+  | Mty_functor(arg, res, mres, st) ->
       let _, res = make_aliases_absent ~aliased:false Mp_present res in
-      pres, Mty_functor(arg, res, mres)
+      pres, Mty_functor(arg, res, mres, st)
   | Mty_ident _ ->
       pres, mty
   | Mty_strengthen (mty,p,a) ->
@@ -506,9 +510,9 @@ let rec nondep_mty_with_presence env va ids pres mty =
   | Mty_signature sg ->
       let mty = Mty_signature(nondep_sig env va ids sg) in
       pres, mty
-  | Mty_functor(Unit, res, mres) ->
-      pres, Mty_functor(Unit, nondep_mty env va ids res, mres)
-  | Mty_functor(Named (param, arg, marg), res, mres) ->
+  | Mty_functor(Unit, res, mres, st) ->
+      pres, Mty_functor(Unit, nondep_mty env va ids res, mres, st)
+  | Mty_functor(Named (param, arg, marg), res, mres, st) ->
       let var_inv =
         match va with Co -> Contra | Contra -> Co | Strict -> Strict in
       let mode =
@@ -523,7 +527,7 @@ let rec nondep_mty_with_presence env va ids pres mty =
       in
       let mty =
         Mty_functor(Named (param, nondep_mty env var_inv ids arg, marg),
-                    nondep_mty res_env va ids res, mres)
+                    nondep_mty res_env va ids res, mres, st)
       in
       pres, mty
   | Mty_strengthen (mty,p,a) ->
@@ -550,9 +554,9 @@ and nondep_sig_item env va ids = function
       Sig_type(id, Ctype.nondep_type_decl env ids (va = Co) d, rs, vis)
   | Sig_typext(id, ext, es, vis) ->
       Sig_typext(id, Ctype.nondep_extension_constructor env ids ext, es, vis)
-  | Sig_module(id, pres, md, rs, vis) ->
+  | Sig_module(id, pres, md, rs, vis, ment) ->
       let pres, mty = nondep_mty_with_presence env va ids pres md.md_type in
-      Sig_module(id, pres, {md with md_type = mty}, rs, vis)
+      Sig_module(id, pres, {md with md_type = mty}, rs, vis, ment)
   | Sig_modtype(id, d, vis) ->
       Sig_modtype(id, nondep_modtype_decl env ids d, vis)
   | Sig_class(id, d, rs, vis) ->
@@ -642,13 +646,13 @@ and enrich_item env p = function
     Sig_type(id, decl, rs, priv) ->
       Sig_type(id,
                 enrich_typedecl env (Pdot(p, Ident.name id)) id decl, rs, priv)
-  | Sig_module(id, pres, md, rs, priv) ->
+  | Sig_module(id, pres, md, rs, priv, ment) ->
       Sig_module(id, pres,
                   {md with
                    md_type = enrich_modtype env
                        (Pdot(p, Ident.name id)) md.md_type},
                  rs,
-                 priv)
+                 priv, ment)
   | item -> item
 
 let rec type_and_jkind_paths env p mty =
@@ -666,12 +670,13 @@ and type_and_jkind_paths_sig env p sg =
   | Sig_jkind(id, _decl, _) :: rem ->
     let ~types, ~jkinds = type_and_jkind_paths_sig env p rem in
     ~types, ~jkinds:(Pdot(p, Ident.name id) :: jkinds)
-  | Sig_module(id, pres, md, _, _) :: rem ->
+  | Sig_module(id, pres, md, _, _, ment) :: rem ->
     let ~types:nested_types, ~jkinds:nested_jkinds =
       type_and_jkind_paths env (Pdot(p, Ident.name id)) md.md_type
     in
     let env =
-      Env.add_module_declaration ~check:false id pres md env
+      Env.add_module_declaration ~check:false ~ment id pres md
+        env
     in
     let ~types:rem_types, ~jkinds:rem_jkinds =
       type_and_jkind_paths_sig env p rem
@@ -702,10 +707,12 @@ and no_code_needed_sig env sg =
       | Val_prim _ -> no_code_needed_sig env rem
       | _ -> false
       end
-  | Sig_module(id, pres, md, _, _) :: rem ->
+  | Sig_module(id, pres, md, _, _, ment) :: rem ->
       no_code_needed_mod env pres md.md_type &&
       no_code_needed_sig
-        (Env.add_module_declaration ~check:false id pres md env) rem
+        (Env.add_module_declaration ~check:false ~ment
+           id pres md env)
+        rem
   | (Sig_type _ | Sig_modtype _ | Sig_class_type _ | Sig_jkind _) :: rem ->
       no_code_needed_sig env rem
   | (Sig_typext _ | Sig_class _) :: _ ->
@@ -729,7 +736,7 @@ module Contains_type_or_jkind = struct
       Mty_ident _ -> raise (Contains Type) (* PR#6427 *)
     | Mty_signature sg ->
         contains_type_or_jkind_sig env sg
-    | Mty_functor (_, body, _) ->
+    | Mty_functor (_, body, _, _) ->
         contains_type_or_jkind env body
     | Mty_alias _ ->
         ()
@@ -751,7 +758,7 @@ module Contains_type_or_jkind = struct
         raise (Contains Type)
     | Sig_jkind (_, {jkind_manifest = None; _}, _) ->
         raise (Contains Jkind)
-    | Sig_module (_, _, {md_type = mty}, _, _) ->
+    | Sig_module (_, _, {md_type = mty}, _, _, _) ->
         contains_type_or_jkind env mty
     | Sig_value _
     | Sig_type _
@@ -818,11 +825,11 @@ let collect_arg_paths mty =
     and it_signature_item it si =
       super.it_signature_item it si;
       match si with
-      | Sig_module (id, _, {md_type=Mty_alias p}, _, _) ->
+      | Sig_module (id, _, {md_type=Mty_alias p}, _, _, _) ->
           bindings := Ident.add id p !bindings
-      | Sig_module (id, _, {md_type=Mty_signature sg}, _, _) ->
+      | Sig_module (id, _, {md_type=Mty_signature sg}, _, _, _) ->
           List.iter
-            (function Sig_module (id', _, _, _, _) ->
+            (function Sig_module (id', _, _, _, _, _) ->
                 subst :=
                   Path.Map.add (Pdot (Pident id, Ident.name id')) id' !subst
               | _ -> ())
@@ -874,7 +881,7 @@ let rec remove_aliases_mty env args pres mty =
 and remove_aliases_sig env args sg =
   match sg with
     [] -> []
-  | Sig_module(id, pres, md, rs, priv) :: rem  ->
+  | Sig_module(id, pres, md, rs, priv, ment) :: rem  ->
       let pres, mty =
         match md.md_type with
           Mty_alias p when args.exclude (Alias id) p ->
@@ -882,8 +889,12 @@ and remove_aliases_sig env args sg =
         | mty ->
             remove_aliases_mty env args pres mty
       in
-      Sig_module(id, pres, {md with md_type = mty} , rs, priv) ::
-      remove_aliases_sig (Env.add_module id pres mty env) args rem
+      let env =
+        Env.add_module_declaration ~check:false ~ment id pres
+          {md with md_type = mty} env
+      in
+      Sig_module(id, pres, {md with md_type = mty} , rs, priv, ment) ::
+      remove_aliases_sig env args rem
   | Sig_modtype(id, mtd, priv) :: rem ->
       Sig_modtype(id, mtd, priv) ::
       remove_aliases_sig (Env.add_modtype id mtd env) args rem
@@ -918,15 +929,26 @@ let scrape_for_type_of ~remove_aliases env mty =
 
 (* Lower non-generalizable type variables *)
 
+type escape = { var : type_expr; kind : Path.t }
+exception Escape of escape
+
 let lower_nongen nglev mty =
   let open Btype in
   with_type_mark begin fun mark ->
     let super = type_iterators mark in
     let it_do_type_expr it ty =
       match get_desc ty with
-        Tvar _ ->
+        Tvar { jkind } ->
           let level = get_level ty in
-          if level < generic_level && level > nglev then set_level ty nglev
+          if level < generic_level && level > nglev then (
+            set_level ty nglev;
+            match Jkind.update_level Env.empty nglev jkind with
+            | Ok None -> ()
+            | Ok (Some jkind) -> set_var_jkind ty jkind
+            | Error Rigid ->
+              Misc.fatal_error "Ctype.lower_nongen: rigid sort variable"
+            | Error (Escape kind) ->
+              raise (Escape { var = ty; kind }))
       | _ ->
           super.it_do_type_expr it ty
     in
@@ -935,5 +957,6 @@ let lower_nongen nglev mty =
       Mode.With_locality.update_level nglev m
   in
   let it = {super with it_do_type_expr; it_mode_expr} in
-  it.it_module_type it mty
+  try it.it_module_type it mty; Ok ()
+  with Escape { var; kind } -> Error { var; kind }
   end

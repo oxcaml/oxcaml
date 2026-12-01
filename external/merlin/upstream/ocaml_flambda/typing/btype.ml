@@ -125,12 +125,16 @@ let lowest_level = Ident.lowest_scope
    the only function returning the contents of a pool is [with_new_pool],
    so that the initial pool can be added to, but never read from. *)
 
-type pool = {level: int; mutable pool: transient_expr list; next: pool}
+type pool =
+  { level: int;
+    mutable pool: transient_expr list;
+    mutable sort_pool: Jkind_types.Sort.t list;
+    next: pool}
 (* To avoid an indirection we choose to add a dummy level at the end of
    the list. It will never be accessed, as [pool_of_level] is always called
    with [level >= 0]. *)
-let rec dummy = {level = max_int; pool = []; next = dummy}
-let pool_stack = s_table (fun () -> {level = 0; pool = []; next = dummy}) ()
+let rec dummy = {level = max_int; pool = []; sort_pool = []; next = dummy}
+let pool_stack = s_table (fun () -> { dummy with level = 0 }) ()
 
 (* Lookup in the stack is linear, but the depth is the number of nested
    generalization points (e.g. lhs of let-definitions), which in ML is known
@@ -147,16 +151,24 @@ let rec pool_of_level level pool =
 
 (* Create a new pool at given level, and use it locally. *)
 let with_new_pool ~level f =
-  let pool = {level; pool = []; next = !pool_stack} in
+  let pool = {level; pool = []; sort_pool = []; next = !pool_stack} in
   let r =
     Misc.protect_refs [ R(pool_stack, pool) ] f
   in
-  (r, pool.pool)
+  (r, pool.pool, pool.sort_pool)
 
 let add_to_pool ~level ty =
   if level >= generic_level || level <= lowest_level then () else
   let pool = pool_of_level level !pool_stack in
   pool.pool <- ty :: pool.pool
+
+let add_to_sort_pool ~level v =
+  if level >= generic_level || level <= lowest_level then () else
+  let pool = pool_of_level level !pool_stack in
+  pool.sort_pool <- v :: pool.sort_pool
+
+let () =
+  Jkind_types.Sort.set_add_to_pool add_to_sort_pool
 
 (**** Some type creators ****)
 
@@ -177,6 +189,14 @@ let new_splice_ty t = newty2 ~level:(get_level t) (Tsplice t)
 let new_quote_ty t = newty2 ~level:(get_level t) (Tquote t)
 let new_quote_eval_ty t = newty2 ~level:(get_level t) (Tquote_eval t)
 let new_box_ty t = newty2 ~level:(get_level t) (Tbox t)
+
+(**** Some sort creators ****)
+
+let new_sort_var ~level =
+  let open Jkind_types.Sort in
+  let var = proto_new_var ~level in
+  add_to_sort_pool ~level (of_var var);
+  var
 
 (**** Check some types ****)
 
@@ -466,7 +486,7 @@ let type_iterators_without_type_expr =
       Sig_value (_, vd, _)          -> it.it_value_description it vd
     | Sig_type (_, td, _, _)        -> it.it_type_declaration it td
     | Sig_typext (_, td, _, _)      -> it.it_extension_constructor it td
-    | Sig_module (_, _, md, _, _)   -> it.it_module_declaration it md
+    | Sig_module (_, _, md, _, _, _) -> it.it_module_declaration it md
     | Sig_modtype (_, mtd, _)       -> it.it_modtype_declaration it mtd
     | Sig_class (_, cd, _, _)       -> it.it_class_declaration it cd
     | Sig_class_type (_, ctd, _, _) -> it.it_class_type_declaration it ctd
@@ -515,7 +535,7 @@ let type_iterators_without_type_expr =
       Mty_ident p
     | Mty_alias p -> it.it_path p
     | Mty_signature sg -> it.it_signature it sg
-    | Mty_functor (p, mt, mm) ->
+    | Mty_functor (p, mt, mm, _) ->
         it.it_functor_param it p;
         it.it_module_type it mt;
         it.it_mode_expr mm
@@ -1741,6 +1761,35 @@ module Jkind0 = struct
           name = "bits64 mod everything"
         }
 
+      let addr_layout =
+        Layout.Const.product
+          [ base Scannable
+              { nullability = Maybe_null; separability = Maybe_separable };
+            base Bits64 Scannable_axes.max ]
+
+      (* Addresses have the same modal base kind as a record with a field of the
+         same mutability. *)
+      let kind_of_addr =
+        { jkind =
+            { base = Layout addr_layout;
+              mod_bounds = mutable_data_mod_bounds;
+              with_bounds = No_with_bounds
+            };
+          name =
+            "value_or_null & bits64 mod forkable unyielding many stateless"
+        }
+
+      let kind_of_addr_imm =
+        { jkind =
+            { base = Layout addr_layout;
+              mod_bounds = immutable_data_mod_bounds;
+              with_bounds = No_with_bounds
+            };
+          name =
+            "value_or_null & bits64 mod forkable unyielding many stateless \
+             immutable"
+        }
+
       let vec128 =
         { jkind =
             mk_jkind (base Vec128 Scannable_axes.max)
@@ -1920,17 +1969,6 @@ module Jkind0 = struct
         of_const Const.Builtin.immediate_or_null.jkind
     end
 
-    let product tys_modalities layouts =
-      let base = Layout (Jkind_types.Layout.product layouts) in
-      let mod_bounds = Mod_bounds.min in
-      let with_bounds =
-        List.fold_right
-          (fun (type_expr, modality) bounds ->
-            With_bounds.add_modality ~type_expr ~modality bounds)
-          tys_modalities No_with_bounds
-      in
-      { base; mod_bounds; with_bounds }
-
     let get_const t =
       Base_and_axes.map_layout_option Jkind_types.Layout.get_const t
   end
@@ -1939,7 +1977,7 @@ module Jkind0 = struct
     module Sub_failure_reason = struct
       type t =
         | Axis_disagreement of Jkind_axis.Axis.packed
-        | Layout_disagreement
+        | Layout_disagreement of Jkind_types.Sort.error
         | With_bounds_on_left
         | Constrain_ran_out_of_fuel
     end
@@ -2135,14 +2173,6 @@ module Jkind0 = struct
         fresh_jkind Jkind_desc.Builtin.immediate_or_null
           ~annotation:(mk_annot "immediate_or_null")
           ~why:(Immediate_or_null_creation why)
-
-      let product ~why tys_modalities layouts =
-        let desc = Jkind_desc.product tys_modalities layouts in
-        fresh_jkind_poly desc ~annotation:None ~why:(Product_creation why)
-        (* [mark_best] is correct here because the with-bounds of a product
-           jkind include all the components of the product. Accordingly, looking
-           through the product, by one step, never loses any information. *)
-        |> mark_best
 
       let product_of_any ~why arity =
         let layout =
@@ -2415,6 +2445,57 @@ module Jkind0 = struct
         (orphaned_type_var_list @ domain)
         (type_of_kind_list @ range)
 
+  let add_with_bounds_for_cstr ~decl_params ~type_apply ~get_free_vars
+    jkind_so_far cstr =
+    let cstr_arg_tys, cstr_arg_modalities =
+      match cstr.cd_args with
+      | Cstr_tuple args ->
+        List.fold_left
+          (fun (tys, ms) arg -> arg.ca_type :: tys, arg.ca_modalities :: ms)
+          ([], []) args
+      | Cstr_record lbls ->
+        List.fold_left
+          (fun (tys, ms) lbl -> lbl.ld_type :: tys, lbl.ld_modalities :: ms)
+          ([], []) lbls
+    in
+    let extra_substs =
+      gadt_payload_subst
+        ~projected_params:decl_params ~cstr_res:cstr.cd_res
+        ~payload_tys:cstr_arg_tys ~get_free_vars
+    in
+    let cstr_arg_tys =
+      match extra_substs with
+      | [] -> cstr_arg_tys
+      | _ ->
+        let domain, range = List.split extra_substs in
+        List.map (fun ty -> type_apply domain ty range) cstr_arg_tys
+    in
+    List.fold_left2
+      (fun jkind type_expr modality ->
+        add_with_bounds ~modality ~type_expr jkind)
+      jkind_so_far cstr_arg_tys cstr_arg_modalities
+
+  let for_unboxed_variant ~decl_params ~type_apply ~get_free_vars ~get_ty_base
+    cstr =
+    let inner_ty =
+      match cstr.cd_args with
+      | Cstr_tuple  [ { ca_type; _ } ] -> ca_type
+      | Cstr_record [ { ld_type; _ } ] -> ld_type
+      | (Cstr_tuple ([] | _ :: _ :: _) | Cstr_record ([] | _ :: _ :: _)) ->
+        assert false
+    in
+    let inner_jkind_base = get_ty_base inner_ty in
+    let jkind_of_base =
+      fresh_jkind
+        { base = inner_jkind_base;
+          mod_bounds = Mod_bounds.min;
+          with_bounds = No_with_bounds
+        }
+        ~annotation:None ~why:(Value_creation Unboxed_variant)
+    in
+    add_with_bounds_for_cstr ~decl_params ~type_apply ~get_free_vars
+      jkind_of_base cstr
+
   let for_boxed_variant ~loc ~decl_params ~type_apply ~get_free_vars
       ~cstr_layouts cstrs =
     let base =
@@ -2448,34 +2529,8 @@ module Jkind0 = struct
         |> jkind_of_mutability ~why:Boxed_variant
     in
     let base = mark_best base in
-    let add_with_bounds_for_cstr jkind_so_far cstr =
-      let cstr_arg_tys, cstr_arg_modalities =
-        match cstr.cd_args with
-        | Cstr_tuple args ->
-          List.fold_left
-            (fun (tys, ms) arg -> arg.ca_type :: tys, arg.ca_modalities :: ms)
-            ([], []) args
-        | Cstr_record lbls ->
-          List.fold_left
-            (fun (tys, ms) lbl -> lbl.ld_type :: tys, lbl.ld_modalities :: ms)
-            ([], []) lbls
-      in
-      let extra_substs =
-        gadt_payload_subst
-          ~projected_params:decl_params ~cstr_res:cstr.cd_res
-          ~payload_tys:cstr_arg_tys ~get_free_vars
-      in
-      let cstr_arg_tys =
-        match extra_substs with
-        | [] -> cstr_arg_tys
-        | _ ->
-          let domain, range = List.split extra_substs in
-          List.map (fun ty -> type_apply domain ty range) cstr_arg_tys
-      in
-      List.fold_left2
-        (fun jkind type_expr modality ->
-          add_with_bounds ~modality ~type_expr jkind)
-        jkind_so_far cstr_arg_tys cstr_arg_modalities
+    let add_with_bounds_for_cstr =
+      add_with_bounds_for_cstr ~type_apply ~decl_params ~get_free_vars
     in
     List.fold_left add_with_bounds_for_cstr base cstrs
 

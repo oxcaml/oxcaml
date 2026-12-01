@@ -144,7 +144,8 @@ let coercion env (co : Fexpr.coercion) : Coercion.t =
   match co with
   | Id -> Coercion.id
   | Change_depth { from; to_ } ->
-    Coercion.change_depth ~from:(rec_info env from) ~to_:(rec_info env to_)
+    Coercion.change_depth_never_id ~from:(rec_info env from)
+      ~to_:(rec_info env to_)
 
 let rec simple env (s : Fexpr.simple) : Simple.t =
   match s with
@@ -267,6 +268,47 @@ module Acc = struct
       } )
 end
 
+module RE = Flambda2_simplify.Rebuilt_expr
+
+let are_rebuilding = Are_rebuilding_terms.are_rebuilding
+
+let cost_metrics_of_set_of_closures set =
+  let slot_size_of_code_ids =
+    Function_slot.Map.fold
+      (fun function_slot
+           (code_id : Function_declarations.code_id_in_function_declaration)
+           sizes ->
+        match code_id with
+        | Code_id { code_id; only_full_applications = _ } ->
+          Code_id.Map.add code_id (Function_slot.size function_slot) sizes
+        | Deleted _ -> sizes)
+      (Function_declarations.funs (Set_of_closures.function_decls set))
+      Code_id.Map.empty
+  in
+  Cost_metrics.set_of_closures set ~find_code_characteristics:(fun code_id ->
+      (* Strictly speaking wrong, but good enough for now (if we care about the
+         code size for fexpr input, we can always write it explicitly) *)
+      { cost_metrics = Cost_metrics.zero;
+        function_slot_size = Code_id.Map.find code_id slot_size_of_code_ids
+      })
+
+let cost_metrics_of_named (named : Flambda.Named.t) =
+  match named with
+  | Simple simple -> Cost_metrics.from_size (Code_size.simple simple)
+  | Prim (prim, _) ->
+    Cost_metrics.from_size (Code_size.prim ~machine_width prim)
+  | Set_of_closures (set, _) -> cost_metrics_of_set_of_closures set
+  | Static_consts _ ->
+    (* We only care about the code size within closures, and those can't contain
+       static consts. *)
+    Cost_metrics.zero
+  | Rec_info _ -> Cost_metrics.zero
+
+let create_let bound named ~body =
+  RE.create_let are_rebuilding bound (Or_null.this named) ~body
+    ~free_names_of_defining_expr:(Flambda.Named.free_names named)
+    ~cost_metrics_of_defining_expr:(cost_metrics_of_named named)
+
 let set_of_closures env fun_decls value_slots =
   let fun_decls : Function_declarations.t =
     let translate_fun_decl (fun_decl : Fexpr.fun_decl) :
@@ -309,7 +351,7 @@ let set_of_closures env fun_decls value_slots =
     in
     List.map convert value_slots |> Value_slot.Map.of_list
   in
-  Set_of_closures.create ~value_slots fun_decls
+  Set_of_closures.create ~value_slots ~dbg:Debuginfo.none fun_decls
 
 let apply_cont env acc ({ cont; args; trap_action } : Fexpr.apply_cont) =
   let trap_action : Trap_action.t option =
@@ -342,16 +384,21 @@ let continuation_sort (sort : Fexpr.continuation_sort) : Continuation.Sort.t =
   | Exn -> Normal_or_exn
   | Define_root_symbol -> Define_root_symbol
 
-let rec expr env acc (e : Fexpr.expr) : _ * Flambda.Expr.t =
+let rec expr env acc (e : Fexpr.expr) : _ * RE.t =
   match e with
   | Let { bindings = []; _ } -> assert false (* should not be possible *)
   | Let
       { bindings = { defining_expr = Closure { alloc; _ }; _ } :: _ as bindings;
         value_slots;
-        body
+        body;
+        is_phantom
       } ->
+    let name_mode =
+      if is_phantom then Name_mode.phantom else Name_mode.normal
+    in
     let binding_to_var_and_closure_binding : Fexpr.let_binding -> _ = function
-      | { var; defining_expr = Closure binding; _ } -> var, binding
+      | { var; defining_expr = Closure binding; needed_by_phantom_let = _ } ->
+        var, binding
       | { var = { txt = _; loc };
           defining_expr = Simple _ | Prim _ | Rec_info _;
           _
@@ -365,7 +412,7 @@ let rec expr env acc (e : Fexpr.expr) : _ * Flambda.Expr.t =
     let bound_vars, env =
       let convert_binding env (var, _) : Bound_var.t * env =
         let var, var_duid, env = fresh_var env var Flambda_kind.value in
-        let var = Bound_var.create var var_duid Name_mode.normal in
+        let var = Bound_var.create var var_duid name_mode in
         var, env
       in
       map_accum_left convert_binding env vars_and_closure_bindings
@@ -379,11 +426,7 @@ let rec expr env acc (e : Fexpr.expr) : _ * Flambda.Expr.t =
     let alloc_mode = alloc_mode_for_allocations env alloc in
     let named = Flambda.Named.create_set_of_closures ~alloc_mode soc in
     let acc, body = expr env acc body in
-    let let_expr =
-      Flambda.Let.create bound named ~body ~free_names_of_body:Unknown
-      |> Flambda.Expr.create_let
-    in
-    acc, let_expr
+    acc, create_let bound named ~body
   | Let
       { bindings =
           { defining_expr = Simple _ | Prim _ | Rec_info _; _ } :: _ :: _;
@@ -393,17 +436,21 @@ let rec expr env acc (e : Fexpr.expr) : _ * Flambda.Expr.t =
       "Multiple let bindings only allowed when defining closures"
   | Let { value_slots = Some _; _ } ->
     Misc.fatal_errorf "'with' clause only allowed when defining closures"
-  | Let { bindings = [{ var; defining_expr = d }]; body; value_slots = None } ->
+  | Let
+      { bindings = [{ var; defining_expr = d; needed_by_phantom_let = _ }];
+        body;
+        value_slots = None;
+        is_phantom
+      } ->
     let named = defining_expr env d in
     let id, id_duid, env = fresh_var env var (Flambda.Named.kind named) in
     let acc, body = expr env acc body in
-    let var = Bound_var.create id id_duid Name_mode.normal in
-    let bound = Bound_pattern.singleton var in
-    let let_expr =
-      Flambda.Let.create bound named ~body ~free_names_of_body:Unknown
-      |> Flambda.Expr.create_let
+    let name_mode =
+      if is_phantom then Name_mode.phantom else Name_mode.normal
     in
-    acc, let_expr
+    let var = Bound_var.create id id_duid name_mode in
+    let bound = Bound_pattern.singleton var in
+    acc, create_let bound named ~body
   | Let_cont { recursive; body; bindings = [{ name; params; sort; handler }] }
     ->
     let sort =
@@ -428,7 +475,8 @@ let rec expr env acc (e : Fexpr.expr) : _ * Flambda.Expr.t =
     let create_params env params =
       let env, parameters =
         List.fold_right
-          (fun ({ param; kind } : Fexpr.kinded_parameter) (env, args) ->
+          (fun ({ param; kind; needed_by_phantom_let = _ } :
+                 Fexpr.kinded_parameter) (env, args) ->
             let kind = value_kind_with_subkind_opt kind in
             let var, var_duid, env =
               fresh_var env param (Flambda_kind.With_subkind.kind kind)
@@ -447,35 +495,35 @@ let rec expr env acc (e : Fexpr.expr) : _ * Flambda.Expr.t =
     let handler_env, params = create_params env params in
     let acc, handler = expr handler_env acc handler in
     let handler =
-      Flambda.Continuation_handler.create params ~handler
-        ~free_names_of_handler:Unknown ~is_exn_handler ~is_cold:false
+      RE.Continuation_handler.create params ~handler ~is_exn_handler
     in
     let let_cont =
       match recursive with
       | Nonrecursive ->
-        Flambda.Let_cont.create_non_recursive name handler ~body
-          ~free_names_of_body:Unknown
+        RE.create_non_recursive_let_cont are_rebuilding name handler ~body
       | Recursive _ ->
         let handlers = Continuation.Lmap.singleton name handler in
-        Flambda.Let_cont.create_recursive ~invariant_params handlers ~body
+        RE.create_recursive_let_cont are_rebuilding ~invariant_params handlers
+          ~body
     in
     acc, let_cont
   | Let_cont _ -> failwith "TODO andwhere"
   | Apply_cont ac ->
     let acc, ac = apply_cont env acc ac in
-    acc, Flambda.Expr.create_apply_cont ac
+    acc, RE.create_apply_cont ~is_cold:false ac
   | Switch { scrutinee; cases } ->
     let (acc, build_let_ks), arms =
       List.fold_left_map
-        (fun (acc, build_let_ks) (case, apply) ->
-          match (apply : Fexpr.apply_or_inlined_cont) with
+        (fun (acc, build_let_ks)
+             ({ tag; action; annotations } : Fexpr.switch_case) ->
+          let arm apply = Switch_arm.create ~annotations apply in
+          match action with
           | Named_cont apply ->
             (* CR mshinwell: Should get machine_width from fexpr context when
                available *)
             let acc, apply = apply_cont env acc apply in
-            let arm = Switch_arm.from_apply_cont apply in
             ( (acc, build_let_ks),
-              (Target_ocaml_int.of_int machine_width case, arm) )
+              (Target_ocaml_int.of_int machine_width tag, arm apply) )
           | Inlined_goto body ->
             let (acc : Acc.t), build_let, (apply : Apply_cont_expr.t) =
               inlined_goto env acc body
@@ -484,15 +532,14 @@ let rec expr env acc (e : Fexpr.expr) : _ * Flambda.Expr.t =
               let acc, let_k = build_let acc body in
               build_let_ks acc let_k
             in
-            let arm = Switch_arm.from_apply_cont apply in
             ( (acc, build_let_ks),
-              (Target_ocaml_int.of_int machine_width case, arm) ))
+              (Target_ocaml_int.of_int machine_width tag, arm apply) ))
         (acc, fun acc e -> acc, e)
         cases
     in
     let arms = Target_ocaml_int.Map.of_list arms in
     build_let_ks acc
-    @@ Flambda.Expr.create_switch
+    @@ RE.create_switch are_rebuilding ~is_cold:false
          (Flambda.Switch.create ~condition_dbg:Debuginfo.none
             ~scrutinee:(simple env scrutinee) ~arms)
   | Let_symbol { bindings; value_slots; body } ->
@@ -682,7 +729,8 @@ let rec expr env acc (e : Fexpr.expr) : _ * Flambda.Expr.t =
             is_tupled;
             stub;
             loopify;
-            result_mode
+            result_mode;
+            fdo_entry_annotation
           } ->
         let code_id = find_code_id env id in
         let newer_version_of = Option.map (find_code_id env) newer_version_of in
@@ -703,11 +751,7 @@ let rec expr env acc (e : Fexpr.expr) : _ * Flambda.Expr.t =
             Flambda_arity.create_singletons [Flambda_kind.With_subkind.any_value]
           | Some ar -> arity ar
         in
-        let ( _params,
-              params_and_body,
-              free_names_of_params_and_body,
-              is_my_closure_used,
-              acc ) =
+        let params_and_body, acc =
           let { Fexpr.params;
                 closure_var;
                 region_vars;
@@ -720,7 +764,9 @@ let rec expr env acc (e : Fexpr.expr) : _ * Flambda.Expr.t =
           in
           let params, env =
             map_accum_left
-              (fun env ({ param; kind } : Fexpr.kinded_parameter) ->
+              (fun env
+                   ({ param; kind; needed_by_phantom_let = _ } :
+                     Fexpr.kinded_parameter) ->
                 let kind = value_kind_with_subkind_opt kind in
                 let var, var_duid, env =
                   fresh_var env param (Flambda_kind.With_subkind.kind kind)
@@ -757,37 +803,52 @@ let rec expr env acc (e : Fexpr.expr) : _ * Flambda.Expr.t =
             fresh_var env depth_var Flambda_kind.rec_info
           in
           (* CR sspies: In the future, consider propagating these debug UIDs. *)
+          let return_arity = Flambda_arity.cardinal_unarized result_arity in
           let return_continuation, env =
-            fresh_cont env ret_cont ~sort:Return
-              ~arity:(Flambda_arity.cardinal_unarized result_arity)
+            fresh_cont env ret_cont ~sort:Return ~arity:return_arity
           in
           let exn_continuation, env = fresh_exn_cont env exn_cont ~arity:1 in
+          let env =
+            { env with
+              done_continuation = return_continuation, return_arity;
+              error_continuation =
+                Exn_continuation.create ~exn_handler:exn_continuation
+                  ~extra_args:[]
+            }
+          in
           let acc = Acc.push_closure_info acc ~code_id in
           let acc, body = expr env acc body in
           let _closure_info, acc = Acc.pop_closure_info acc in
           let params_and_body =
-            Flambda.Function_params_and_body.create ~return_continuation
+            RE.Function_params_and_body.create ~return_continuation
               ~exn_continuation
               (Bound_parameters.create params)
               ~body ~my_closure ~my_alloc_mode ~my_depth
-              ~free_names_of_body:Unknown
           in
-          let free_names =
-            (* CR mshinwell: This needs fixing XXX *)
-            Name_occurrences.empty
-          in
-          ( params,
-            params_and_body,
-            free_names,
-            Flambda.Function_params_and_body.is_my_closure_used params_and_body,
-            acc )
+          params_and_body, acc
+        in
+        let free_names_of_params_and_body =
+          RE.Function_params_and_body.free_names params_and_body
+        in
+        let is_my_closure_used =
+          RE.Function_params_and_body.is_my_closure_used params_and_body
+        in
+        let recursive = convert_recursive_flag recursive in
+        let cost_metrics =
+          match code_size with
+          | Some code_size ->
+            Cost_metrics.from_size (Code_size.of_int code_size)
+          | None -> RE.Function_params_and_body.cost_metrics params_and_body
+        in
+        let params_and_body =
+          RE.Function_params_and_body.to_function_params_and_body
+            params_and_body are_rebuilding
         in
         let result_mode =
           match result_mode with
           | Not_alloc_stack -> Lambda.not_alloc_stack
           | Maybe_alloc_stack -> Lambda.maybe_alloc_stack
         in
-        let recursive = convert_recursive_flag recursive in
         let inline =
           inline |> Option.value ~default:Inline_attribute.Default_inline
         in
@@ -795,9 +856,6 @@ let rec expr env acc (e : Fexpr.expr) : _ * Flambda.Expr.t =
           loopify
           |> Option.value
                ~default:Loopify_attribute.Default_loopify_and_not_tailrec
-        in
-        let cost_metrics =
-          Cost_metrics.from_size (Code_size.of_int code_size)
         in
         (* CR ncourant: allow fexpr to specify modes? *)
         let param_modes =
@@ -820,7 +878,11 @@ let rec expr env acc (e : Fexpr.expr) : _ * Flambda.Expr.t =
             ~inlining_arguments:(Inlining_arguments.create ~round:0)
             ~poll_attribute:Default ~regalloc_attribute:Default_regalloc
             ~regalloc_param_attribute:Default_regalloc_params ~cold:false
-            ~dbg:Debuginfo.none ~is_tupled ~is_my_closure_used
+            ~dbg:Debuginfo.none
+            ~fdo_entry_annotation:
+              (Option.value fdo_entry_annotation
+                 ~default:Fdo_annotation.With_body_hash.empty)
+            ~is_tupled ~is_my_closure_used
             ~inlining_decision:Never_inline_attribute
             ~absolute_history:
               (Inlining_history.Absolute.empty (Current_unit.get_cu_exn ()))
@@ -836,11 +898,10 @@ let rec expr env acc (e : Fexpr.expr) : _ * Flambda.Expr.t =
     let static_consts = Flambda.Static_const_group.create static_const_group in
     let acc, body = expr env acc body in
     ( acc,
-      Flambda.Let.create
+      create_let
         (Bound_pattern.static bound_static)
         (Flambda.Named.create_static_consts static_consts)
-        ~body ~free_names_of_body:Unknown
-      |> Flambda.Expr.create_let )
+        ~body )
   | Apply
       { func;
         call_kind;
@@ -850,7 +911,8 @@ let rec expr env acc (e : Fexpr.expr) : _ * Flambda.Expr.t =
         continuation;
         exn_continuation;
         args;
-        arities
+        arities;
+        callsite_counter
       } ->
     let continuation = find_result_cont env continuation in
     let return_mode = alloc_mode_for_applications env alloc_mode in
@@ -894,13 +956,14 @@ let rec expr env acc (e : Fexpr.expr) : _ * Flambda.Expr.t =
           ( Call_kind.indirect_function_call_unknown_arity,
             params_arity,
             return_arity ))
-      | C_call { alloc = needs_caml_c_call } -> (
+      | C_call { alloc = needs_caml_c_call; fat_ptr_arg_starts } -> (
         match arities with
         | Some { params_arity = Some params_arity; ret_arity } ->
           let params_arity = arity params_arity in
           let return_arity = arity ret_arity in
           ( Call_kind.c_call ~needs_caml_c_call ~is_c_builtin:false
-              ~effects:Arbitrary_effects ~coeffects:Has_coeffects,
+              ~fat_ptr_arg_starts ~effects:Arbitrary_effects
+              ~coeffects:Has_coeffects,
             params_arity,
             return_arity )
         | None | Some { params_arity = None; ret_arity = _ } ->
@@ -952,26 +1015,23 @@ let rec expr env acc (e : Fexpr.expr) : _ * Flambda.Expr.t =
         ~continuation exn_continuation
         ~args:((List.map (simple env)) args)
         ~args_arity ~return_arity ~call_kind ~return_mode Debuginfo.none
-        ~inlined ~inlining_state ~probe:None ~position:Normal
-        ~relative_history:Inlining_history.Relative.empty
+        ~callsite_counter ~inlined ~inlining_state ~probe:None ~position:Normal
+        ~yielding:May_yield ~relative_history:Inlining_history.Relative.empty
     in
-    acc, Flambda.Expr.create_apply apply
-  | Invalid -> acc, Flambda.Expr.create_invalid (Message "Invalid from fexpr")
+    acc, RE.create_apply are_rebuilding ~is_cold:false apply
+  | Invalid -> acc, RE.create_invalid (Message "Invalid from fexpr")
 
 and inlined_goto env acc (handler_body : Fexpr.expr) =
   let acc, handler = expr env acc handler_body in
   let handler =
-    Flambda.Continuation_handler.create Bound_parameters.empty
-      ~free_names_of_handler:Unknown ~is_exn_handler:false ~is_cold:false
-      ~handler
+    RE.Continuation_handler.create Bound_parameters.empty ~handler
+      ~is_exn_handler:false
   in
   (* no need to propagate env, nothing here can nor should be used elsewhere *)
   let cont = Continuation.create ~name:"branch_k" ~sort:Normal_or_exn () in
   let apply = Flambda.Apply_cont.create cont ~args:[] ~dbg:Debuginfo.none in
   let build_let acc body =
-    ( acc,
-      Flambda.Let_cont.create_non_recursive cont handler ~body
-        ~free_names_of_body:Unknown )
+    acc, RE.create_non_recursive_let_cont are_rebuilding cont handler ~body
   in
   acc, build_let, apply
 
@@ -1024,7 +1084,7 @@ let bind_all_code_ids_and_function_slots env (unit : Fexpr.flambda_unit) =
           bindings
       in
       go env fs_size_of_code_ids code_ids_of_slots body
-    | Let { bindings; body; _ } ->
+    | Let { bindings; body; value_slots; _ } ->
       let code_ids_of_slots =
         List.fold_left
           (fun code_ids_of_slots (binding : Fexpr.let_binding) ->
@@ -1033,6 +1093,16 @@ let bind_all_code_ids_and_function_slots env (unit : Fexpr.flambda_unit) =
             | Simple _ | Prim _ | Rec_info _ -> code_ids_of_slots)
           code_ids_of_slots bindings
       in
+      Option.iter
+        (List.iter (fun { Fexpr.var; kind; value = _ } ->
+             let kind =
+               match kind with
+               | None -> Flambda_kind.value
+               | Some naked_number_kind ->
+                 Flambda_kind.naked_number naked_number_kind
+             in
+             fresh_or_existing_value_slot env var kind |> ignore))
+        value_slots;
       go env fs_size_of_code_ids code_ids_of_slots body
     | Let_cont { body; bindings; _ } ->
       let env, fs_size_of_code_ids, code_ids_of_slots =
@@ -1069,7 +1139,7 @@ let conv comp_unit (fexpr : Fexpr.flambda_unit) : conv_result =
     |> Symbol.create_wrapped
   in
   let env = init_env () in
-  let { done_continuation = return_continuation;
+  let { done_continuation = return_continuation, _;
         error_continuation;
         toplevel_alloc_region;
         _
@@ -1079,6 +1149,7 @@ let conv comp_unit (fexpr : Fexpr.flambda_unit) : conv_result =
   let exn_continuation = Exn_continuation.exn_handler error_continuation in
   let env = bind_all_code_ids_and_function_slots env fexpr in
   let acc, body = expr env Acc.empty fexpr.body in
+  let body = RE.to_expr body are_rebuilding in
   let code_slot_offsets = acc.Acc.code_slot_offsets in
   let unit =
     Flambda_unit.create ~return_continuation ~exn_continuation

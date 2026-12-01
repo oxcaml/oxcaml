@@ -37,6 +37,7 @@ let keyword_table =
     "available", KWD_AVAILABLE;
     "boxed", KWD_BOXED;
     "ccall", KWD_CCALL;
+    "fat_ptr", KWD_FAT_PTR;
     "mcall", KWD_MCALL;
     "self", KWD_SELF;
     "public", KWD_PUBLIC;
@@ -56,6 +57,7 @@ let keyword_table =
     "exn", KWD_EXN;
     "float", KWD_FLOAT;
     "float32", KWD_FLOAT32;
+    "forward", KWD_FORWARD;
     "halt_and_catch_fire", KWD_HCF;
     "hint", KWD_HINT;
     "id", KWD_ID;
@@ -77,12 +79,14 @@ let keyword_table =
     "mask", KWD_MASK;
     "mutable", KWD_MUTABLE;
     "nativeint", KWD_NATIVEINT;
+    "needed_by_phantom_let", KWD_NEEDED_BY_PHANTOM_LET;
     "never", KWD_NEVER;
     "newer_version_of", KWD_NEWER_VERSION_OF;
     "noalloc", KWD_NOALLOC;
     "notrace", KWD_NOTRACE;
     "null", KWD_NULL;
     "of", KWD_OF;
+    "phantom", KWD_PHANTOM;
     "poison", KWD_POISON;
     "pop", KWD_POP;
     "product", KWD_PRODUCT;
@@ -128,6 +132,10 @@ let keyword_table =
     "Vec512_array", STATIC_CONST_VEC512_ARRAY;
     "Float_block", STATIC_CONST_FLOAT_BLOCK;
     "Empty_array", STATIC_CONST_EMPTY_ARRAY;
+
+    (* Built-in constants *)
+    "nan", FLOAT (nan, None);
+    "infinity", FLOAT (infinity, None);
 ]
 
 let ident_or_keyword str =
