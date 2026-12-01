@@ -111,13 +111,8 @@ theorem lengthAux.reduces {Step} [S : StepRelation Step] {list length}
         (.immediate ⟨accumulator + BitVec.ofNat 63 length⟩) := by
   induction isList generalizing accumulator with
   | nil =>
-    apply Reduce.afterSteps (Steps.applyFunc (Steps.applyFunc lengthAux.steps))
-    apply Reduce.step (S.applyFunc S.applyValues)
-    apply Reduce.step (S.applyFunc S.function)
-    apply Reduce.step S.applyValues
-    apply Reduce.step (S.switchValue rfl)
-    simp
-    exact .alreadyReduced
+    rw [show accumulator + BitVec.ofNat 63 0 = accumulator from BitVec.add_zero _]
+    exact Expr.reduceToValueWithFuel?.refinesReduction (fuel := 10) rfl
   | @cons head tail length isList reduces =>
     apply Reduce.afterSteps (Steps.applyFunc (Steps.applyFunc lengthAux.steps))
     apply Reduce.step (S.applyFunc S.applyValues)
@@ -182,12 +177,7 @@ theorem mapClosure.reduces {Step} [S : StepRelation Step]
   | ind length mapsShorterLists =>
   cases isList with
   | nil =>
-    refine ⟨.immediate ⟨0⟩, .nil, ?_⟩
-    apply Reduce.step (S.applyFunc S.applyValues)
-    apply Reduce.step (S.applyFunc S.function)
-    apply Reduce.step S.applyValues
-    apply Reduce.step (S.switchValue rfl)
-    exact .alreadyReduced
+    exact ⟨.immediate ⟨0⟩, .nil, Expr.reduceToValueWithFuel?.refinesReduction (fuel := 10) rfl⟩
   | @cons head₁ tail₁ length₁ tail₁IsList =>
     cases related with | cons head₁Related tail₁Related =>
     obtain ⟨result₁, applied₁⟩ := PER.closure.applies fRelated head₁Related
