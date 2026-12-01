@@ -1,43 +1,64 @@
 open Import
 
-let save unit filename =
-  let out = open_out filename in
+let read_file filename = In_channel.with_open_bin filename In_channel.input_all
+
+let write_file filename contents =
+  Out_channel.with_open_bin filename (fun oc ->
+      Out_channel.output_string oc contents)
+
+let print_unit unit =
+  let fexpr = Flambda_to_fexpr.conv unit in
+  Flambda2_ui.Flambda_colours.without_colours ~f:(fun () ->
+      Format.asprintf "%a" Print_fexpr.flambda_unit fexpr)
+
+let parse_file file =
+  let unit_info = Parse_flambda.make_unit_info ~filename:file in
+  (* Need to get this right or the conversion will complain about binding
+     non-local symbols *)
+  Env.set_current_unit unit_info;
+  Parse_flambda.parse file
+
+let format_fexpr_file file =
+  match parse_file file with
+  | Ok unit -> print_unit unit
+  | Error e ->
+    Test_utils.dump_error e;
+    prerr_string (read_file file);
+    raise Test_utils.Failure
+
+let format_fexpr_string ~context text =
+  let tmp = Filename.temp_file "fexprformat" ".fl" in
   Misc.try_finally
-    ~always:(fun () -> close_out out)
-    ~exceptionally:(fun () -> Misc.remove_file filename)
+    ~always:(fun () -> Misc.remove_file tmp)
     (fun () ->
-      let ppf = out |> Format.formatter_of_out_channel in
-      let fexpr = unit |> Flambda_to_fexpr.conv in
-      Flambda2_ui.Flambda_colours.without_colours ~f:(fun () ->
-          Print_fexpr.flambda_unit ppf fexpr);
-      Format.pp_print_flush ppf ())
+      write_file tmp text;
+      match parse_file tmp with
+      | Ok unit -> Some (print_unit unit)
+      | Error e ->
+        Printf.eprintf "%s: skipping block that does not parse:\n%!" context;
+        Test_utils.dump_error e;
+        None)
 
-let dump_text filename =
-  In_channel.with_open_text filename (fun in_ ->
-      let rec loop () =
-        match In_channel.input_line in_ with
-        | Some line ->
-          Printf.eprintf "%s\n" line;
-          loop ()
-        | None -> ()
-      in
-      loop ())
+let format_expect_file file =
+  Expectcommon.map_expectations file ~f:(fun kind filters str ->
+      match kind, filters with
+      | Expect_fexpr, [_] -> (
+        let text =
+          if String.starts_with ~prefix:"\n" str
+          then String.sub str 1 (String.length str - 1)
+          else str
+        in
+        match format_fexpr_string ~context:file text with
+        | Some text -> "\n" ^ text
+        | None -> str)
+      | (Expect_toplevel | Expect_asm _ | Expect_fexpr), _ -> str)
 
-let fexprformat file =
-  try
-    let unit_info = Parse_flambda.make_unit_info ~filename:file in
-    (* Need to get this right or the conversion will complain about binding
-       non-local symbols *)
-    Env.set_current_unit unit_info;
-    match Parse_flambda.parse file with
-    | Ok unit -> unit
-    | Error e ->
-      Test_utils.dump_error e;
-      dump_text file;
-      raise Test_utils.Failure
-  with Test_utils.Failure -> exit 1
+let format_file file =
+  if Filename.check_suffix file ".ml"
+  then format_expect_file file
+  else format_fexpr_file file
 
-let usage_msg = "fexprformat [-i | --inplace] <file1> [<file2>] ..."
+let usage_msg = "fexprformat [-i | --inplace | --check] <file1> [<file2>] ..."
 
 let input_files = ref []
 
@@ -68,28 +89,27 @@ let () =
       "fexprformat: Must specify exactly one input file without --inplace or \
        --check";
     exit 1);
+  let ok = ref true in
   List.iter
     (fun input_file ->
-      let unit = fexprformat input_file in
-      if !in_place
-      then save unit input_file
-      else if !check
-      then (
-        let input_text =
-          let ic = open_in input_file in
-          Misc.try_finally
-            ~always:(fun () -> close_in ic)
-            (fun () -> In_channel.input_all ic)
-        in
-        let output_text =
-          let fexpr = Flambda_to_fexpr.conv unit in
-          Flambda2_ui.Flambda_colours.without_colours ~f:(fun () ->
-              Format.asprintf "%a" Print_fexpr.flambda_unit fexpr)
-        in
-        if not (String.equal input_text output_text) then exit 1)
-      else
-        let fexpr = Flambda_to_fexpr.conv unit in
-        Flambda2_ui.Flambda_colours.without_colours ~f:(fun () ->
-            Format.printf "%a" Print_fexpr.flambda_unit fexpr;
-            Format.pp_print_flush Format.std_formatter ()))
-    !input_files
+      match format_file input_file with
+      | exception exn ->
+        (match exn with
+        | Test_utils.Failure | Misc.Fatal_error -> ()
+        | _ -> Location.report_exception Format.err_formatter exn);
+        Printf.eprintf "fexprformat: failed to format %s\n%!" input_file;
+        ok := false
+      | output_text ->
+        if !in_place
+        then (
+          if not (String.equal (read_file input_file) output_text)
+          then write_file input_file output_text)
+        else if !check
+        then (
+          if not (String.equal (read_file input_file) output_text)
+          then (
+            Printf.eprintf "fexprformat: %s is not formatted\n%!" input_file;
+            ok := false))
+        else print_string output_text)
+    (List.rev !input_files);
+  if not !ok then exit 1
