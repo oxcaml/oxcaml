@@ -2550,19 +2550,30 @@ let get_pat_args_tuple arity p rem =
     (List.map (fun (_, p, _) -> p) args) @ rem
   | _ -> assert false
 
-let get_expr_args_tuple ~is_unboxed ~scopes shape head { arg; mut; _ } rem =
+let get_expr_args_tuple ~is_unboxed ~scopes shape head
+    { arg; mut; layout; _ } rem =
   let loc = head_loc ~scopes head in
-  let shape =
-    List.map (fun (_, sort) ->
-      let sort = Jkind.Sort.default_for_transl_and_get sort in
-      sort,
-      (* CR layouts v7.1: consider whether more accurate [Lambda.layout]s here
-         would make a difference for later optimizations. *)
-      Typeopt.layout_of_sort (Scoped_location.to_location loc) sort
-    ) shape
+  let sorts =
+    List.map (fun (_, sort) -> Jkind.Sort.default_for_transl_and_get sort) shape
+  in
+  let layouts_of_sorts () =
+    List.map (Typeopt.layout_of_sort head.pat_loc) sorts
+  in
+  let layouts =
+    match layout with
+    | Pvalue { raw_kind = Pvariant { consts = []; non_consts = [0, shape] };
+               _ } ->
+      begin match shape with
+      | Constructor_shape_uniform kinds ->
+        List.map (fun kind -> Pvalue kind) kinds
+      | Constructor_shape_mixed fields ->
+        Array.to_list (Array.map Lambda.layout_of_mixed_block_element fields)
+      | Constructor_shape_undetermined -> layouts_of_sorts ()
+      end
+    | Punboxed_product layouts -> layouts
+    | _ -> layouts_of_sorts ()
   in
   let read, binding_kind =
-    let layouts = List.map (fun (_, layout) -> layout) shape in
     if is_unboxed
     then (fun pos -> Punboxed_product_field (pos, layouts)), Alias
     else begin
@@ -2584,7 +2595,7 @@ let get_expr_args_tuple ~is_unboxed ~scopes shape head { arg; mut; _ } rem =
       mut = compose_mut mut Immutable;
       sort;
       layout;
-    }) shape
+    }) (List.combine sorts layouts)
   @ rem
 
 let divide_tuple ~is_unboxed ~scopes head shape ctx pm =
