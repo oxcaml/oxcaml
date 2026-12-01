@@ -605,117 +605,151 @@ instance : Inhabited Expr where
     .compilationUnit
       "This is the default `Expr` from its `Inhabited Expr` instance."
 
-@[simp]
-def Expr.substituteExpr
-    (container : Expr)
-    (replacement : Expr)
-    (deBruijn : Nat := 0)
-    : Expr :=
-  match container with
-  | .apply func arg =>
-    .apply
-      (func.substituteExpr replacement deBruijn)
-      (arg.substituteExpr replacement deBruijn)
-  | .assign index value =>
-    .assign
-      (if index < deBruijn then index else index - 1)
-      (value.substituteExpr replacement deBruijn)
-  | .compilationUnit fullyQualifiedName => .compilationUnit fullyQualifiedName
-  | .field indexInto index =>
-    .field (indexInto.substituteExpr replacement deBruijn) index
-  | .forLoop start stop direction body =>
-    .forLoop
-      (start.substituteExpr replacement deBruijn)
-      (stop.substituteExpr replacement deBruijn)
-      direction
-      (body.substituteExpr replacement deBruijn.succ)
-  | .function body => .function (body.substituteExpr replacement deBruijn.succ)
-  | .letBinding bound body =>
-    .letBinding
-      (bound.substituteExpr replacement deBruijn)
-      (body.substituteExpr replacement deBruijn.succ)
-  | .letRec bindings body =>
-    .letRec
-      (bindings.map (·.substituteExpr replacement (deBruijn + bindings.length)))
-      (body.substituteExpr replacement (deBruijn + bindings.length))
-  | .mutableLet bound body =>
-    .mutableLet
-      (bound.substituteExpr replacement deBruijn)
-      (body.substituteExpr replacement deBruijn.succ)
-  | .mutableVar index =>
-    .mutableVar (if index < deBruijn then index else index - 1)
-  | .predefException name => .predefException name
-  | .primitive p => .primitive p
-  | .scalarOperation (.cast source destination arg) =>
-    .scalarOperation
-      (.cast source destination (arg.substituteExpr replacement deBruijn))
-  | .scalarOperation (.unary width operation arg) =>
-    .scalarOperation
-      (.unary width operation (arg.substituteExpr replacement deBruijn))
-  | .scalarOperation (.binary width operation lhs rhs) =>
-    .scalarOperation
-      (.binary width operation
+mutual
+  @[simp]
+  def Expr.substituteExpr
+      (container : Expr)
+      (replacement : Expr)
+      (deBruijn : Nat := 0)
+      : Expr :=
+    match container with
+    | .apply func arg =>
+      .apply
+        (func.substituteExpr replacement deBruijn)
+        (arg.substituteExpr replacement deBruijn)
+    | .assign index value =>
+      .assign
+        (if index < deBruijn then index else index - 1)
+        (value.substituteExpr replacement deBruijn)
+    | .compilationUnit fullyQualifiedName => .compilationUnit fullyQualifiedName
+    | .field indexInto index =>
+      .field (indexInto.substituteExpr replacement deBruijn) index
+    | .forLoop start stop direction body =>
+      .forLoop
+        (start.substituteExpr replacement deBruijn)
+        (stop.substituteExpr replacement deBruijn)
+        direction
+        (body.substituteExpr replacement deBruijn.succ)
+    | .function body => .function (body.substituteExpr replacement deBruijn.succ)
+    | .letBinding bound body =>
+      .letBinding
+        (bound.substituteExpr replacement deBruijn)
+        (body.substituteExpr replacement deBruijn.succ)
+    | .letRec bindings body =>
+      .letRec
+        (Expr.substituteExprInAll bindings replacement
+          (deBruijn + bindings.length))
+        (body.substituteExpr replacement (deBruijn + bindings.length))
+    | .mutableLet bound body =>
+      .mutableLet
+        (bound.substituteExpr replacement deBruijn)
+        (body.substituteExpr replacement deBruijn.succ)
+    | .mutableVar index =>
+      .mutableVar (if index < deBruijn then index else index - 1)
+    | .predefException name => .predefException name
+    | .primitive p => .primitive p
+    | .scalarOperation operation =>
+      .scalarOperation (operation.substituteExpr replacement deBruijn)
+    | .send kind method object args =>
+      .send kind
+        (method.substituteExpr replacement deBruijn)
+        (object.substituteExpr replacement deBruijn)
+        (Expr.substituteExprInAll args replacement deBruijn)
+    | .staticCatch body nParams handler =>
+      .staticCatch
+        (body.substituteExpr replacement deBruijn)
+        nParams
+        (handler.substituteExpr replacement (deBruijn + nParams))
+    | .staticRaise label args =>
+      .staticRaise label (Expr.substituteExprInAll args replacement deBruijn)
+    | .stringSwitch scrutinee cases default =>
+      .stringSwitch
+        (scrutinee.substituteExpr replacement deBruijn)
+        (StringSwitchCase.substituteExprInAll cases replacement deBruijn)
+        (Expr.substituteExprInOption default replacement deBruijn)
+    | .switch scrutinee nImmediates nBlocks immediates blocks failAction =>
+      .switch
+        (scrutinee.substituteExpr replacement deBruijn)
+        nImmediates
+        nBlocks
+        (ImmediateSwitchCase.substituteExprInAll immediates replacement deBruijn)
+        (BlockSwitchCase.substituteExprInAll blocks replacement deBruijn)
+        (Expr.substituteExprInOption failAction replacement deBruijn)
+    | .tryWith body handler =>
+      .tryWith
+        (body.substituteExpr replacement deBruijn)
+        (handler.substituteExpr replacement deBruijn.succ)
+    | .val value => .val value
+    | .var index =>
+      if index < deBruijn then .var index else
+      if index = deBruijn then replacement else
+      .var (index - 1)
+    | .whileLoop condition body =>
+      .whileLoop
+        (condition.substituteExpr replacement deBruijn)
+        (body.substituteExpr replacement deBruijn)
+
+  @[simp]
+  def ScalarOperation.substituteExpr
+      (operation : ScalarOperation)
+      (replacement : Expr)
+      (deBruijn : Nat)
+      : ScalarOperation :=
+    match operation with
+    | .cast source destination arg =>
+      .cast source destination (arg.substituteExpr replacement deBruijn)
+    | .unary width operation arg =>
+      .unary width operation (arg.substituteExpr replacement deBruijn)
+    | .binary width operation lhs rhs =>
+      .binary width operation
         (lhs.substituteExpr replacement deBruijn)
-        (rhs.substituteExpr replacement deBruijn))
-  | .scalarOperation (.floatUnary width operation arg) =>
-    .scalarOperation
-      (.floatUnary width operation (arg.substituteExpr replacement deBruijn))
-  | .scalarOperation (.floatBinary width operation lhs rhs) =>
-    .scalarOperation
-      (.floatBinary width operation
+        (rhs.substituteExpr replacement deBruijn)
+    | .floatUnary width operation arg =>
+      .floatUnary width operation (arg.substituteExpr replacement deBruijn)
+    | .floatBinary width operation lhs rhs =>
+      .floatBinary width operation
         (lhs.substituteExpr replacement deBruijn)
-        (rhs.substituteExpr replacement deBruijn))
-  | .send kind method object args =>
-    .send kind
-      (method.substituteExpr replacement deBruijn)
-      (object.substituteExpr replacement deBruijn)
-      (args.map (·.substituteExpr replacement deBruijn))
-  | .staticCatch body nParams handler =>
-    .staticCatch
-      (body.substituteExpr replacement deBruijn)
-      nParams
-      (handler.substituteExpr replacement (deBruijn + nParams))
-  | .staticRaise label args =>
-    .staticRaise label (args.map (·.substituteExpr replacement deBruijn))
-  | .stringSwitch scrutinee cases default =>
-    .stringSwitch
-      (scrutinee.substituteExpr replacement deBruijn)
-      (cases.attach.map fun ⟨{ bytes, body }, _⟩ =>
-        { bytes, body := body.substituteExpr replacement deBruijn })
-      (default.attach.map fun ⟨default, _⟩ =>
-        default.substituteExpr replacement deBruijn)
-  | .switch scrutinee nImmediates nBlocks immediates blocks failAction =>
-    .switch
-      (scrutinee.substituteExpr replacement deBruijn)
-      nImmediates
-      nBlocks
-      (immediates.attach.map fun ⟨{ immediate, body }, _⟩ =>
-        { immediate, body := body.substituteExpr replacement deBruijn })
-      (blocks.attach.map fun ⟨{ tag, body }, _⟩ =>
-        { tag, body := body.substituteExpr replacement deBruijn })
-      (failAction.attach.map fun ⟨failAction, _⟩ =>
-        failAction.substituteExpr replacement deBruijn)
-  | .tryWith body handler =>
-    .tryWith
-      (body.substituteExpr replacement deBruijn)
-      (handler.substituteExpr replacement deBruijn.succ)
-  | .val value => .val value
-  | .var index =>
-    if index < deBruijn then .var index else
-    if index = deBruijn then replacement else
-    .var (index - 1)
-  | .whileLoop condition body =>
-    .whileLoop
-      (condition.substituteExpr replacement deBruijn)
-      (body.substituteExpr replacement deBruijn)
-termination_by container
-decreasing_by
-  all_goals first
-    | decreasing_tactic
-    | (rename_i member
-       have := List.sizeOf_lt_of_mem member
-       simp_all
-       omega)
+        (rhs.substituteExpr replacement deBruijn)
+
+  @[simp]
+  def Expr.substituteExprInAll
+      : List Expr → Expr → Nat → List Expr
+    | [], _, _ => []
+    | container :: containers, replacement, deBruijn =>
+      container.substituteExpr replacement deBruijn ::
+        Expr.substituteExprInAll containers replacement deBruijn
+
+  @[simp]
+  def Expr.substituteExprInOption
+      : Option Expr → Expr → Nat → Option Expr
+    | .none, _, _ => .none
+    | .some container, replacement, deBruijn =>
+      .some (container.substituteExpr replacement deBruijn)
+
+  @[simp]
+  def ImmediateSwitchCase.substituteExprInAll
+      : List ImmediateSwitchCase → Expr → Nat → List ImmediateSwitchCase
+    | [], _, _ => []
+    | { immediate, body } :: cases, replacement, deBruijn =>
+      { immediate, body := body.substituteExpr replacement deBruijn } ::
+        ImmediateSwitchCase.substituteExprInAll cases replacement deBruijn
+
+  @[simp]
+  def BlockSwitchCase.substituteExprInAll
+      : List BlockSwitchCase → Expr → Nat → List BlockSwitchCase
+    | [], _, _ => []
+    | { tag, body } :: cases, replacement, deBruijn =>
+      { tag, body := body.substituteExpr replacement deBruijn } ::
+        BlockSwitchCase.substituteExprInAll cases replacement deBruijn
+
+  @[simp]
+  def StringSwitchCase.substituteExprInAll
+      : List StringSwitchCase → Expr → Nat → List StringSwitchCase
+    | [], _, _ => []
+    | { bytes, body } :: cases, replacement, deBruijn =>
+      { bytes, body := body.substituteExpr replacement deBruijn } ::
+        StringSwitchCase.substituteExprInAll cases replacement deBruijn
+end
 
 @[simp]
 def Expr.substitute
@@ -728,114 +762,150 @@ def Expr.substitute
 def Expr.substituteAll (replacements : List Value) : Expr → Expr :=
   replacements.foldr Expr.substitute
 
-@[simp]
-def Expr.substituteCompilationUnits!
-    (dependencies : List (String × Value))
-    : Expr → Expr
-  | .apply func arg =>
-    .apply
-      (func.substituteCompilationUnits! dependencies)
-      (arg.substituteCompilationUnits! dependencies)
-  | .assign index value =>
-    .assign index (value.substituteCompilationUnits! dependencies)
-  | .compilationUnit fullyQualifiedName =>
-    match List.lookup fullyQualifiedName dependencies with
-    | .some dependency => .val dependency
-    | .none =>
-      panic! s!"no dependency compilation unit named \"{fullyQualifiedName}\""
-  | .field indexInto index =>
-    .field (indexInto.substituteCompilationUnits! dependencies) index
-  | .forLoop start stop direction body =>
-    .forLoop
-      (start.substituteCompilationUnits! dependencies)
-      (stop.substituteCompilationUnits! dependencies)
-      direction
-      (body.substituteCompilationUnits! dependencies)
-  | .function body =>
-    .function (body.substituteCompilationUnits! dependencies)
-  | .letBinding bound body =>
-    .letBinding
-      (bound.substituteCompilationUnits! dependencies)
-      (body.substituteCompilationUnits! dependencies)
-  | .letRec bindings body =>
-    .letRec
-      (bindings.map (Expr.substituteCompilationUnits! dependencies))
-      (body.substituteCompilationUnits! dependencies)
-  | .mutableLet bound body =>
-    .mutableLet
-      (bound.substituteCompilationUnits! dependencies)
-      (body.substituteCompilationUnits! dependencies)
-  | .mutableVar index => .mutableVar index
-  | .predefException name => .predefException name
-  | .primitive p => .primitive p
-  | .scalarOperation (.cast source destination arg) =>
-    .scalarOperation
-      (.cast source destination (arg.substituteCompilationUnits! dependencies))
-  | .scalarOperation (.unary width operation arg) =>
-    .scalarOperation
-      (.unary width operation (arg.substituteCompilationUnits! dependencies))
-  | .scalarOperation (.binary width operation lhs rhs) =>
-    .scalarOperation
-      (.binary width operation
+mutual
+  @[simp]
+  def Expr.substituteCompilationUnits!
+      (dependencies : List (String × Value))
+      : Expr → Expr
+    | .apply func arg =>
+      .apply
+        (func.substituteCompilationUnits! dependencies)
+        (arg.substituteCompilationUnits! dependencies)
+    | .assign index value =>
+      .assign index (value.substituteCompilationUnits! dependencies)
+    | .compilationUnit fullyQualifiedName =>
+      match List.lookup fullyQualifiedName dependencies with
+      | .some dependency => .val dependency
+      | .none =>
+        panic! s!"no dependency compilation unit named \"{fullyQualifiedName}\""
+    | .field indexInto index =>
+      .field (indexInto.substituteCompilationUnits! dependencies) index
+    | .forLoop start stop direction body =>
+      .forLoop
+        (start.substituteCompilationUnits! dependencies)
+        (stop.substituteCompilationUnits! dependencies)
+        direction
+        (body.substituteCompilationUnits! dependencies)
+    | .function body =>
+      .function (body.substituteCompilationUnits! dependencies)
+    | .letBinding bound body =>
+      .letBinding
+        (bound.substituteCompilationUnits! dependencies)
+        (body.substituteCompilationUnits! dependencies)
+    | .letRec bindings body =>
+      .letRec
+        (Expr.substituteCompilationUnitsInAll! dependencies bindings)
+        (body.substituteCompilationUnits! dependencies)
+    | .mutableLet bound body =>
+      .mutableLet
+        (bound.substituteCompilationUnits! dependencies)
+        (body.substituteCompilationUnits! dependencies)
+    | .mutableVar index => .mutableVar index
+    | .predefException name => .predefException name
+    | .primitive p => .primitive p
+    | .scalarOperation operation =>
+      .scalarOperation (operation.substituteCompilationUnits! dependencies)
+    | .send kind method object args =>
+      .send kind
+        (method.substituteCompilationUnits! dependencies)
+        (object.substituteCompilationUnits! dependencies)
+        (Expr.substituteCompilationUnitsInAll! dependencies args)
+    | .staticCatch body nParams handler =>
+      .staticCatch
+        (body.substituteCompilationUnits! dependencies)
+        nParams
+        (handler.substituteCompilationUnits! dependencies)
+    | .staticRaise label args =>
+      .staticRaise label
+        (Expr.substituteCompilationUnitsInAll! dependencies args)
+    | .stringSwitch scrutinee cases default =>
+      .stringSwitch
+        (scrutinee.substituteCompilationUnits! dependencies)
+        (StringSwitchCase.substituteCompilationUnitsInAll! dependencies cases)
+        (Expr.substituteCompilationUnitsInOption! dependencies default)
+    | .switch scrutinee nImmediates nBlocks immediates blocks failAction =>
+      .switch
+        (scrutinee.substituteCompilationUnits! dependencies)
+        nImmediates
+        nBlocks
+        (ImmediateSwitchCase.substituteCompilationUnitsInAll!
+          dependencies immediates)
+        (BlockSwitchCase.substituteCompilationUnitsInAll! dependencies blocks)
+        (Expr.substituteCompilationUnitsInOption! dependencies failAction)
+    | .tryWith body handler =>
+      .tryWith
+        (body.substituteCompilationUnits! dependencies)
+        (handler.substituteCompilationUnits! dependencies)
+    | .val value => .val value
+    | .var index => .var index
+    | .whileLoop condition body =>
+      .whileLoop
+        (condition.substituteCompilationUnits! dependencies)
+        (body.substituteCompilationUnits! dependencies)
+
+  @[simp]
+  def ScalarOperation.substituteCompilationUnits!
+      (dependencies : List (String × Value))
+      : ScalarOperation → ScalarOperation
+    | .cast source destination arg =>
+      .cast source destination (arg.substituteCompilationUnits! dependencies)
+    | .unary width operation arg =>
+      .unary width operation (arg.substituteCompilationUnits! dependencies)
+    | .binary width operation lhs rhs =>
+      .binary width operation
         (lhs.substituteCompilationUnits! dependencies)
-        (rhs.substituteCompilationUnits! dependencies))
-  | .scalarOperation (.floatUnary width operation arg) =>
-    .scalarOperation
-      (.floatUnary width operation (arg.substituteCompilationUnits! dependencies))
-  | .scalarOperation (.floatBinary width operation lhs rhs) =>
-    .scalarOperation
-      (.floatBinary width operation
+        (rhs.substituteCompilationUnits! dependencies)
+    | .floatUnary width operation arg =>
+      .floatUnary width operation
+        (arg.substituteCompilationUnits! dependencies)
+    | .floatBinary width operation lhs rhs =>
+      .floatBinary width operation
         (lhs.substituteCompilationUnits! dependencies)
-        (rhs.substituteCompilationUnits! dependencies))
-  | .send kind method object args =>
-    .send kind
-      (method.substituteCompilationUnits! dependencies)
-      (object.substituteCompilationUnits! dependencies)
-      (args.map (·.substituteCompilationUnits! dependencies))
-  | .staticCatch body nParams handler =>
-    .staticCatch
-      (body.substituteCompilationUnits! dependencies)
-      nParams
-      (handler.substituteCompilationUnits! dependencies)
-  | .staticRaise label args =>
-    .staticRaise label
-      (args.map (Expr.substituteCompilationUnits! dependencies))
-  | .stringSwitch scrutinee cases default =>
-    .stringSwitch
-      (scrutinee.substituteCompilationUnits! dependencies)
-      (cases.attach.map fun ⟨{ bytes, body }, _⟩ =>
-        { bytes, body := body.substituteCompilationUnits! dependencies })
-      (default.attach.map fun ⟨default, _⟩ =>
-        default.substituteCompilationUnits! dependencies)
-  | .switch scrutinee nImmediates nBlocks immediates blocks failAction =>
-    .switch
-      (scrutinee.substituteCompilationUnits! dependencies)
-      nImmediates
-      nBlocks
-      (immediates.attach.map fun ⟨{ immediate, body }, _⟩ =>
-        { immediate, body := body.substituteCompilationUnits! dependencies })
-      (blocks.attach.map fun ⟨{ tag, body }, _⟩ =>
-        { tag, body := body.substituteCompilationUnits! dependencies })
-      (failAction.attach.map fun ⟨failAction, _⟩ =>
-        failAction.substituteCompilationUnits! dependencies)
-  | .tryWith body handler =>
-    .tryWith
-      (body.substituteCompilationUnits! dependencies)
-      (handler.substituteCompilationUnits! dependencies)
-  | .val value => .val value
-  | .var index => .var index
-  | .whileLoop condition body =>
-    .whileLoop
-      (condition.substituteCompilationUnits! dependencies)
-      (body.substituteCompilationUnits! dependencies)
-termination_by expr => expr
-decreasing_by
-  all_goals first
-    | decreasing_tactic
-    | (rename_i member
-       have := List.sizeOf_lt_of_mem member
-       simp_all
-       omega)
+        (rhs.substituteCompilationUnits! dependencies)
+
+  @[simp]
+  def Expr.substituteCompilationUnitsInAll!
+      (dependencies : List (String × Value))
+      : List Expr → List Expr
+    | [] => []
+    | expr :: exprs =>
+      expr.substituteCompilationUnits! dependencies ::
+        Expr.substituteCompilationUnitsInAll! dependencies exprs
+
+  @[simp]
+  def Expr.substituteCompilationUnitsInOption!
+      (dependencies : List (String × Value))
+      : Option Expr → Option Expr
+    | .none => .none
+    | .some expr => .some (expr.substituteCompilationUnits! dependencies)
+
+  @[simp]
+  def ImmediateSwitchCase.substituteCompilationUnitsInAll!
+      (dependencies : List (String × Value))
+      : List ImmediateSwitchCase → List ImmediateSwitchCase
+    | [] => []
+    | { immediate, body } :: cases =>
+      { immediate, body := body.substituteCompilationUnits! dependencies } ::
+        ImmediateSwitchCase.substituteCompilationUnitsInAll! dependencies cases
+
+  @[simp]
+  def BlockSwitchCase.substituteCompilationUnitsInAll!
+      (dependencies : List (String × Value))
+      : List BlockSwitchCase → List BlockSwitchCase
+    | [] => []
+    | { tag, body } :: cases =>
+      { tag, body := body.substituteCompilationUnits! dependencies } ::
+        BlockSwitchCase.substituteCompilationUnitsInAll! dependencies cases
+
+  @[simp]
+  def StringSwitchCase.substituteCompilationUnitsInAll!
+      (dependencies : List (String × Value))
+      : List StringSwitchCase → List StringSwitchCase
+    | [] => []
+    | { bytes, body } :: cases =>
+      { bytes, body := body.substituteCompilationUnits! dependencies } ::
+        StringSwitchCase.substituteCompilationUnitsInAll! dependencies cases
+end
 
 @[simp]
 def Expr.unrollRecursiveBindings (bindings : List Expr) (body : Expr) : Expr :=
