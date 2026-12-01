@@ -1,0 +1,28 @@
+no limit: 128 (a domain was spawned)
+a unit with the limit 4: 4 (a domain was spawned)
+  and d=2: 2 (a domain was spawned)
+  and d=8: [ocaml] Warning: max_domains (OCAMLRUNPARAM d) is 8 but this program was compiled with -max-domains 4: max_domains is 4.
+4 (a domain was spawned)
+units with the limits 4 and 2, and without one: 2 (a domain was spawned)
+units without a limit, linked with the limit 5: 5 (a domain was spawned)
+a unit with the limit 4, linked with the limit 5: 4 (a domain was spawned)
+an archive, one of whose two units is linked, with the limit 3: 3 (a domain was spawned)
+an archive made with the limit 7, of units with none, 4 and 8: 7 (a domain was spawned)
+a pack with a member that has the limit 2: 2 (a domain was spawned)
+a pack made with the limit 6, of a member with 8: 6 (a domain was spawned)
+in free.cmx:
+in four.cmx: Max domains: 4
+in members.cmxa: Max domains: 3 Max domains: 1
+in archive.cmxa: Max domains: 7 Max domains: 4 Max domains: 7
+in pack.cmx: Max domains: 2
+in outer.cmx: Max domains: 6
+a unit compiled under max-domains=9 in OCAMLPARAM: 9 (a domain was spawned)
+a unit with the limit 1: 1 (failed to allocate domain: this program was compiled with -max-domains 1, so it is limited to one domain)
+  and d=2: [ocaml] Warning: max_domains (OCAMLRUNPARAM d) is 2 but this program was compiled with -max-domains 1: max_domains is 1.
+1 (failed to allocate domain: this program was compiled with -max-domains 1, so it is limited to one domain)
+-max-domains 0: refused
+OCAMLPARAM: max-domains must be an integer that is at least 1, not "0"
+max-domains=0 in OCAMLPARAM: refused
+-max-domains none: refused
+OCAMLPARAM: max-domains must be an integer that is at least 1, not "none"
+max-domains=none in OCAMLPARAM: refused

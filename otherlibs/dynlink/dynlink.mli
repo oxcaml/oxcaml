@@ -148,6 +148,14 @@ type error = private
     (** In native code, a loaded unit must have been compiled for the same
         codegen configuration (e.g. frame pointers, poll insertion) as the
         host program. *)
+  | Inconsistent_max_domains of
+      { filename : string;
+        unit_name : string;
+        unit_max_domains : int;
+        host_max_domains : int; }
+    (** In native code, a loaded unit must allow as many domains as the
+        host program does, when [ocamlopt -max-domains] limits the unit or
+        the file that it is loaded from. *)
 
 (* CR-someday mshinwell: Consider implementing the check required for
    [Library_file_already_loaded_privately] in bytecode mode.  It might be

@@ -245,10 +245,23 @@ module Make (P : Dynlink_platform_intf.S) = struct
             host_fingerprint = CV.string_of_fingerprint host }))
       end
 
+  (* The program got its number of domains when it started: a unit that was
+     compiled for fewer ([ocamlopt -max-domains]) is refused. *)
+  let check_max_domains filename ui =
+    match UH.max_domains ui with
+    | Some limit when limit < Domain.max_domain_count ->
+      raise (DT.Error (Inconsistent_max_domains
+        { filename;
+          unit_name = UH.name ui;
+          unit_max_domains = limit;
+          host_max_domains = Domain.max_domain_count }))
+    | Some _ | None -> ()
+
   let check filename (units : UH.t list) (state : State.t)
       ~unsafe_allowed ~priv =
     List.iter (fun ui -> check_unsafe_module unsafe_allowed ui) units;
     List.iter (fun ui -> check_codegen_variant filename ui) units;
+    List.iter (fun ui -> check_max_domains filename ui) units;
     let new_units =
       String.Set.of_list (List.map (fun ui -> UH.name ui) units)
     in

@@ -461,6 +461,12 @@ let mk_disable_poll_insertion f =
 let mk_enable_poll_insertion f =
   ("-enable-poll-insertion", Arg.Unit f, " Insert poll points")
 
+let mk_max_domains f =
+  ( "-max-domains",
+    Arg.Int f,
+    "<n>  Limit a program that contains what this command produces to <n> \
+     domains" )
+
 let mk_long_frames f =
   ("-long-frames", Arg.Unit f, " Allow stack frames longer than 2^16 bytes")
 
@@ -1605,6 +1611,7 @@ module type Oxcaml_options = sig
   val disable_builtin_check : unit -> unit
   val disable_poll_insertion : unit -> unit
   val enable_poll_insertion : unit -> unit
+  val max_domains : int -> unit
   val symbol_visibility_protected : unit -> unit
   val no_symbol_visibility_protected : unit -> unit
   val long_frames : unit -> unit
@@ -1840,6 +1847,7 @@ module Make_oxcaml_options (F : Oxcaml_options) = struct
       mk_disable_builtin_check F.disable_builtin_check;
       mk_disable_poll_insertion F.disable_poll_insertion;
       mk_enable_poll_insertion F.enable_poll_insertion;
+      mk_max_domains F.max_domains;
       mk_symbol_visibility_protected F.symbol_visibility_protected;
       mk_no_symbol_visibility_protected F.no_symbol_visibility_protected;
       mk_long_frames F.long_frames;
@@ -2299,6 +2307,10 @@ module Oxcaml_options_impl = struct
   let disable_builtin_check = set' Oxcaml_flags.disable_builtin_check
   let disable_poll_insertion = clear' Clflags.poll_insertion
   let enable_poll_insertion = set' Clflags.poll_insertion
+
+  let max_domains n =
+    if n < 1 then raise (Arg.Bad "-max-domains: the limit must be at least 1");
+    Clflags.max_domains := Some n
 
   let symbol_visibility_protected =
     set' Oxcaml_flags.symbol_visibility_protected
@@ -2900,6 +2912,20 @@ module Extra_params = struct
        the key now matches every other boolean OCAMLPARAM axis key and
        the codegen-variant OCAMLPARAM fragments rely on it.) *)
     | "poll-insertion" -> set' Clflags.poll_insertion
+    (* A bad value is an error, where that of another key is a warning: the
+       program would run without the limit that was asked for. (A value of
+       OCAMLPARAM that cannot be read as a whole is still only a warning,
+       whatever its keys.) *)
+    | "max-domains" ->
+        (match int_of_string_opt v with
+        | Some n when n >= 1 -> Clflags.max_domains := Some n
+        | Some _ | None ->
+            Compenv.fatal
+              (Printf.sprintf
+                 "OCAMLPARAM: max-domains must be an integer that is at least \
+                  1, not %S"
+                 v));
+        true
     | "symbol-visibility-protected" ->
         set' Oxcaml_flags.symbol_visibility_protected
     | "long-frames" -> set' Oxcaml_flags.allow_long_frames

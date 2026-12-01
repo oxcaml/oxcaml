@@ -940,6 +940,7 @@ let ocaml_ignored_parametrized_flags =
     "-gdwarf-max-function-complexity";
     "-function-layout";
     "-cfg-stack-checks-threshold";
+    "-max-domains";
     "-zero-alloc-checker-details-cutoff";
     "-zero-alloc-checker-join";
     "-dgranularity";

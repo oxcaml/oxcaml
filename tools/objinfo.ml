@@ -357,6 +357,10 @@ let print_generic_fns gfns =
   printf "Apply functions:%a\n" pr_afuns gfns.apply_fun;
   printf "Send functions:%a\n" pr_afuns gfns.send_fun
 
+(* A line only for what has a limit ([-max-domains]). *)
+let print_max_domains max_domains =
+  Option.iter (printf "Max domains: %d\n") max_domains
+
 let print_cmx_infos (uir, sections, crc) =
   print_general_infos Compilation_unit.output uir.uir_unit crc uir.uir_defines
     (Some uir.uir_format)
@@ -390,6 +394,7 @@ let print_cmx_infos (uir, sections, crc) =
   printf "Force link: %s\n" (if uir.uir_force_link then "YES" else "no");
   printf "Codegen fingerprint: %s\n"
     (Codegen_variant.string_of_fingerprint uir.uir_codegen_fingerprint);
+  print_max_domains uir.uir_max_domains;
   Format.printf "@[<hv 2>Static data:@ %a@]@\n%!"
     (Format_doc.compat Slambda.CU_data.print)
     (Slambda.CU_data.read uir.uir_static_data ~sections);
@@ -417,7 +422,8 @@ let print_cmxa_infos (lib : Cmx_format.library_infos) =
           (fun f -> B.iter (fun i -> f lib.lib_quoted_cmx.(i)) u.li_quoted_cmx);
         printf "Force link: %s\n" (if u.li_force_link then "YES" else "no");
         printf "Codegen fingerprint: %s\n"
-          (Codegen_variant.string_of_fingerprint u.li_codegen_fingerprint))
+          (Codegen_variant.string_of_fingerprint u.li_codegen_fingerprint);
+        print_max_domains u.li_max_domains)
 
 let print_cmxs_infos header =
   List.iter
@@ -432,7 +438,8 @@ let print_cmxs_infos header =
          (fun f -> Array.iter f ui.dynu_quoted_cmi)
          (fun f -> Array.iter f ui.dynu_quoted_cmx);
        printf "Codegen fingerprint: %s\n"
-         (Codegen_variant.string_of_fingerprint ui.dynu_codegen_fingerprint))
+         (Codegen_variant.string_of_fingerprint ui.dynu_codegen_fingerprint);
+       print_max_domains ui.dynu_max_domains)
     header.dynu_units
 
 let p_title title = printf "%s:\n" title

@@ -335,6 +335,12 @@ val stack_checks : bool ref
 val address_sanitizer : bool ref
 val poll_insertion : bool ref
 
+(* The most domains that a program may have when it contains what the
+   invocation produces ([-max-domains]), if there is such a limit. It is not
+   an axis of the codegen variant: files with different limits are linked
+   together, and the lowest limit is the program's. *)
+val max_domains : int option ref
+
 val runtime_variant : string ref
 val ocamlrunparam : string ref
 val with_runtime : bool ref

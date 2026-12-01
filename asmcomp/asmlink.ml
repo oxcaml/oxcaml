@@ -37,6 +37,7 @@ type unit_link_info = Linkenv.unit_link_info =
     crc : Digest.t;
     imports_cmx : Import_info.t list;
     codegen_fingerprint : Codegen_variant.fingerprint;
+    max_domains : int option;
     (* for shared libs *)
     dynunit : Cmxs_format.dynunit option
   }
@@ -152,6 +153,12 @@ let make_startup_file linkenv unix ~ppf_dump ~sourcefile_for_dwarf genfns units
      lookup of [caml_send*] on a cache miss, is a binary search of the method
      table. A function added to [Generic_fns] must keep that property. *)
   Asmgen.emit_poll_insertion_of_startup ();
+  (* The program may have as many domains as each unit linked into it was
+     compiled for, and this link: the lowest [-max-domains] of all of them. *)
+  Asmgen.emit_max_domains_of_startup
+    (List.fold_left
+       (fun limit unit -> Linkenv.min_max_domains limit unit.max_domains)
+       !Clflags.max_domains units);
   List.iter compile_phrase (Cmm_helpers.entry_point init_name_list);
   List.iter compile_phrase
     (* Emit the GC roots table, for dynlink. *)

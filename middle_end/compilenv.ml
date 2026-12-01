@@ -158,6 +158,7 @@ let read_unit_info filename =
       ui_static_data = uir.uir_static_data;
       ui_lto_info = uir.uir_lto_info;
       ui_codegen_fingerprint = uir.uir_codegen_fingerprint;
+      ui_max_domains = uir.uir_max_domains;
       ui_file_sections = sections;
     }
     in
@@ -350,6 +351,7 @@ let write_unit_info info filename =
     uir_static_data = info.ui_static_data;
     uir_lto_info = info.ui_lto_info;
     uir_codegen_fingerprint = info.ui_codegen_fingerprint;
+    uir_max_domains = info.ui_max_domains;
     uir_sections_length = total_length;
   } in
   Misc.protect_output_to_file filename (fun oc ->
@@ -390,6 +392,7 @@ let build_unit_info ~main_module_block_format ~static_data =
     ui_external_symbols = current_unit.uib_external_symbols;
     ui_lto_info = current_unit.uib_lto_info;
     ui_codegen_fingerprint = Codegen_variant.current_fingerprint ();
+    ui_max_domains = !Clflags.max_domains;
     ui_file_sections =
       File_sections.Builder.build current_unit.uib_file_sections;
   }

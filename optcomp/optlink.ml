@@ -45,6 +45,7 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
       crc : Digest.t;
       imports_cmx : Import_info.t list;
       codegen_fingerprint : Codegen_variant.fingerprint;
+      max_domains : int option;
       (* for shared libs *)
       dynunit : Cmxs_format.dynunit option
     }
@@ -183,7 +184,9 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
               dynu_imports_cmx = info.ui_imports_cmx |> Array.of_list;
               dynu_quoted_cmi = info.ui_quoted_cmi |> Array.of_list;
               dynu_quoted_cmx = info.ui_quoted_cmx |> Array.of_list;
-              dynu_codegen_fingerprint = info.ui_codegen_fingerprint
+              dynu_codegen_fingerprint = info.ui_codegen_fingerprint;
+              dynu_max_domains =
+                Linkenv.min_max_domains info.ui_max_domains !Clflags.max_domains
             }
       in
       let unit =
@@ -193,6 +196,7 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
           file_name = resolved_pathname;
           imports_cmx = info.ui_imports_cmx;
           codegen_fingerprint = info.ui_codegen_fingerprint;
+          max_domains = info.ui_max_domains;
           dynunit
         }
       in
@@ -327,7 +331,10 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
                         |> Array.of_list;
                       dynu_quoted_cmi = quoted_cmi |> Array.of_list;
                       dynu_quoted_cmx = quoted_cmx |> Array.of_list;
-                      dynu_codegen_fingerprint = info.li_codegen_fingerprint
+                      dynu_codegen_fingerprint = info.li_codegen_fingerprint;
+                      dynu_max_domains =
+                        Linkenv.min_max_domains info.li_max_domains
+                          !Clflags.max_domains
                     }
               in
               let imports_cmx =
@@ -340,6 +347,7 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
                   file_name = resolved_pathname;
                   imports_cmx;
                   codegen_fingerprint = info.li_codegen_fingerprint;
+                  max_domains = info.li_max_domains;
                   dynunit
                 }
               in
@@ -540,6 +548,7 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
         crc;
         imports_cmx = u.ui_imports_cmx;
         codegen_fingerprint = u.ui_codegen_fingerprint;
+        max_domains = u.ui_max_domains;
         dynunit = None
       }
     in

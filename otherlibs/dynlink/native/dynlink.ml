@@ -83,6 +83,8 @@ module Native = struct
     let unsafe_module _t = false
 
     let codegen_fingerprint (t : t) = t.dynu_codegen_fingerprint
+
+    let max_domains (t : t) = t.dynu_max_domains
   end
 
   let init () = ()
@@ -202,6 +204,11 @@ type error = DT.error =
         unit_name : string;
         unit_fingerprint : string;
         host_fingerprint : string; }
+  | Inconsistent_max_domains of
+      { filename : string;
+        unit_name : string;
+        unit_max_domains : int;
+        host_max_domains : int; }
 
 exception Error = DT.Error
 let error_message = DT.error_message

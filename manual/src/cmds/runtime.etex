@@ -138,7 +138,11 @@ The following environment variables are also consulted:
         message that says so. A larger value given here takes effect for
         such a program too; the runtime then warns that a loop compiled
         without poll insertion can block the garbage collection of the
-        other domains. Values above 4096 count as 4096.
+        other domains. Values above 4096 count as 4096. A native-code
+        program compiled with "-max-domains"
+        (section~\ref{s:native-max-domains}) never has more domains than
+        that option allows: the default is at most that limit, and a
+        larger value given here is replaced by it, with a warning.
   \item[e] ("runtime_events_log_wsize") Size of the per-domain runtime events ring
         buffers in log powers of two words. Defaults to 16, giving 64k word or
         512kb buffers on 64-bit systems.

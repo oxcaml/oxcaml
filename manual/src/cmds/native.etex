@@ -172,7 +172,9 @@ Maintain frame pointers, for profilers and debuggers
 Check the stack limit explicitly instead of relying on guard pages.
 \item["-enable-poll-insertion"]
 Insert poll points. A program has several domains by default only when it
-is compiled with this option: see "d" in section~\ref{s:ocamlrun-options}.
+is compiled with this option: see "d" in section~\ref{s:ocamlrun-options},
+and section~\ref{s:native-max-domains} for a limit that is chosen when
+code is compiled.
 \item["-asan"]
 Expose the memory operations of OCaml code to AddressSanitizer. On x86-64
 Linux only, with Clang as the C compiler and a compiler that was not
@@ -269,6 +271,65 @@ selection: "with_frame_pointers", "with_address_sanitizer" and
 code that is compiled by other means is not, and nothing checks which
 variant C code was compiled for. Section~\ref{ss:c-prim-impl} says what
 that asks of the authors of C code.
+\end{itemize}
+
+\section{s:native-max-domains}{Limiting the number of domains}
+
+\begin{options}
+\item["-max-domains" \var{n}]
+A program that contains what this invocation produces has at most \var{n}
+domains, where \var{n} is at least 1. The key of "OCAMLPARAM" is
+"max-domains", as in "OCAMLPARAM=_,max-domains=1"; a value that is not
+such a number is an error there too. (An "OCAMLPARAM" that cannot be read
+as a whole, one without "_" for instance, sets nothing and is only a
+warning, as for every key.)
+\end{options}
+
+The limit is recorded in what the invocation writes: a unit, a pack, the
+units of an archive or of a plugin. It is not a setting of the codegen
+variant: files with different limits, and with none, are linked together,
+and the limit of the program is the lowest one of the units that are
+linked into it and of the link itself. That limit lowers the default
+number of domains of the program, and replaces a larger number given with
+"d" in "OCAMLRUNPARAM" (section~\ref{s:ocamlrun-options}). It raises
+nothing: a program without poll insertion still has one domain by default.
+For example, with a library that is compiled with poll insertion and must
+still not run on several domains:
+\begin{verbatim}
+        ocamlopt -enable-poll-insertion -max-domains 1 -c lib.ml
+        ocamlopt -enable-poll-insertion lib.cmx main.ml -o prog
+\end{verbatim}
+"Domain.spawn" fails in "prog", with a message that names the option, and
+"OCAMLRUNPARAM=d=4 ./prog" behaves the same after
+\begin{verbatim}
+[ocaml] Warning: max_domains (OCAMLRUNPARAM d) is 4 but this program was
+compiled with -max-domains 1: max_domains is 1.
+\end{verbatim}
+(on one line).
+
+The number of domains that a program may have is fixed when it starts. So
+"Dynlink" refuses a plugin with a unit whose limit is lower than that
+number ("Dynlink.Inconsistent_max_domains", with both numbers), and
+"ocamlnat", which has the option but does not read "OCAMLPARAM", does not
+start under such a limit.
+
+What the limit does not cover:
+\begin{itemize}
+\item C code: a C file given to "ocamlopt" is compiled as without the
+option.
+\item Bytecode: "ocamlc" does not have the option and ignores the key, and
+a bytecode program is not limited.
+\item Code without its ".cmx" file. The limit is recorded with units, in
+".cmx", ".cmxa" and ".cmxs" files: an object file of OCaml code that is
+given to a link by itself adds no limit, and a plugin that is made of such
+files alone has none. An invocation that resumes from a saved intermediate
+representation writes no ".cmx" file: the unit keeps the limit of the
+invocation that saved it, whatever the option says on resuming.
+\item Code that is inlined at run time. "ocamlnat" compiles a phrase
+against the ".cmx" files that it finds, and can inline a function of a
+unit that was never loaded, whatever the limit of that unit. So can a
+program that compiles quoted code, from the ".cmx" files that were bundled
+with it.
 \end{itemize}
 
 \section{s:native-common-errors}{Common errors}

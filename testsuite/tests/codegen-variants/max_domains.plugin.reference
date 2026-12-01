@@ -1,0 +1,17 @@
+in free.cmxs:
+in linked.cmxs: Max domains: 1
+a program without a limit:
+  ./free.cmxs: loaded
+  The unit `One' in the dynamic library file `./compiled.cmxs' was built with -max-domains 1 and cannot be loaded into this program, which allows 128 domains
+  The unit `Other' in the dynamic library file `./linked.cmxs' was built with -max-domains 1 and cannot be loaded into this program, which allows 128 domains
+  The unit `Member' in the dynamic library file `./archive.cmxs' was built with -max-domains 1 and cannot be loaded into this program, which allows 128 domains
+the same program under d=1:
+  ./free.cmxs: loaded
+  ./compiled.cmxs: loaded
+  ./linked.cmxs: loaded
+  ./archive.cmxs: loaded
+a program linked with the limit 1:
+  ./free.cmxs: loaded
+  ./compiled.cmxs: loaded
+  ./linked.cmxs: loaded
+  ./archive.cmxs: loaded

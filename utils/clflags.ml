@@ -434,6 +434,8 @@ let stack_checks = ref false (* -[no-]stack-checks *)
 let address_sanitizer = ref false (* -[no-]asan *)
 let poll_insertion = ref false (* -{enable,disable}-poll-insertion *)
 
+let max_domains = ref None (* -max-domains *)
+
 let runtime_variant = ref ""
 let ocamlrunparam = ref ""
 

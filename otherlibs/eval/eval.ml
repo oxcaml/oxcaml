@@ -92,6 +92,7 @@ let read_bundles ~marshalled_cmi_bundle ~marshalled_cmx_bundle =
             ui_static_data = uir.uir_static_data;
             ui_lto_info = uir.uir_lto_info;
             ui_codegen_fingerprint = uir.uir_codegen_fingerprint;
+            ui_max_domains = uir.uir_max_domains;
             ui_file_sections = sections
           }
         in

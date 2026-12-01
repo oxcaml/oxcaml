@@ -1,0 +1,3 @@
+a unit with the limit 2: 2 (a domain was spawned)
+  and d=8: [ocaml] Warning: max_domains (OCAMLRUNPARAM d) is 8 but this program was compiled with -max-domains 2: max_domains is 2.
+2 (a domain was spawned)

@@ -47,6 +47,11 @@ type error =
         unit_name : string;
         unit_fingerprint : string;
         host_fingerprint : string; }
+  | Inconsistent_max_domains of
+      { filename : string;
+        unit_name : string;
+        unit_max_domains : int;
+        host_max_domains : int; }
 
 exception Error of error
 
@@ -92,6 +97,12 @@ let error_message = function
     ^ "' was compiled with codegen configuration [" ^ unit_fingerprint
     ^ "], which is incompatible with the host program's ["
     ^ host_fingerprint ^ "]"
+  | Inconsistent_max_domains
+      { filename; unit_name; unit_max_domains; host_max_domains } ->
+    "The unit `" ^ unit_name ^ "' in the dynamic library file `" ^ filename
+    ^ "' was built with -max-domains " ^ string_of_int unit_max_domains
+    ^ " and cannot be loaded into this program, which allows "
+    ^ string_of_int host_max_domains ^ " domains"
 
 let () =
   Printexc.Safe.register_printer (function
@@ -130,6 +141,10 @@ let () =
         Printf.sprintf
           "Inconsistent_codegen_variant (%S, %S, [%s], [%s])"
           filename unit_name unit_fingerprint host_fingerprint
+      | Inconsistent_max_domains
+          { filename; unit_name; unit_max_domains; host_max_domains } ->
+        Printf.sprintf "Inconsistent_max_domains (%S, %S, %d, %d)"
+          filename unit_name unit_max_domains host_max_domains
       in
       Some (Printf.sprintf "Dynlink.Error (Dynlink.%s)" msg)
     | _ -> None)

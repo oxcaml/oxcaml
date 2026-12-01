@@ -1,0 +1,1 @@
+this executable allows 2 domains and cannot compile and load phrases with -max-domains 1 into its own image

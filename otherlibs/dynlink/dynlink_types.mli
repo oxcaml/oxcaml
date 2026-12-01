@@ -47,6 +47,11 @@ type error =
         unit_name : string;
         unit_fingerprint : string;
         host_fingerprint : string; }
+  | Inconsistent_max_domains of
+      { filename : string;
+        unit_name : string;
+        unit_max_domains : int;
+        host_max_domains : int; }
 
 exception Error of error
 

@@ -309,6 +309,19 @@ every unit that it registers: that keeps them under a linker that discards
 unreferenced sections, and is why an object file that the linker gets
 without its `.cmx` file can lose its reference there.
 
+`-max-domains <n>` is not an axis and selects nothing: the limit is a
+field next to the fingerprint in `.cmx`, `.cmxa` and `.cmxs` files, which
+`ocamlobjinfo` prints as `Max domains:`, and units with different limits
+link together. The startup object of a program states the lowest limit of
+the units of the link and of the link itself in the word
+`caml_startup_max_domains` (0 for none), next to
+`caml_startup_poll_insertion`; `max_domains` never exceeds it
+(`runtime/startup_aux.c`). `Dynlink` refuses a plugin, and
+`Opttoploop.check_codegen_variant_for_in_process_load` the flags of an
+in-process compilation, whose limit is lower than the `max_domains` of the
+running program; nothing looks at the `.cmx` files that such a compilation
+inlines from.
+
 ### How the build makes the variants
 
 For each variant `<name>` of `CODEGEN_VARIANTS`, `make compiler` builds
