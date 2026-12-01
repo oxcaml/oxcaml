@@ -53,7 +53,9 @@ let has_gc_root_arg (op : finished Instruction.op_data) : bool =
     (fun arg ->
       match Value.typ arg with
       | Val | Valx2 -> true
-      | Addr | Int | Float | Vec128 | Vec256 | Vec512 | Mask | Float32 -> false)
+      | Addr | Int | Static_block | Code_pointer | Out_of_heap_data_pointer
+      | Float | Vec128 | Vec256 | Vec512 | Mask | Float32 ->
+        false)
     op.args
 
 let sinkable (instr : finished Instruction.op_data) : sinkable option =
@@ -70,7 +72,8 @@ let sinkable (instr : finished Instruction.op_data) : sinkable option =
   | Stackoffset _ | Load _ | Store _ | Intop _ | Int128op _ | Intop_imm _
   | Intop_atomic _ | Floatop _ | Csel _ | Reinterpret_cast _ | Static_cast _
   | Probe_is_enabled _ | Begin_region | End_region | Specific _
-  | Name_for_debugger _ | Dls_get | Tls_get | Domain_index | Pause -> (
+  | Name_for_debugger _ | Dls_get | Tls_get | Domain_index | Thread_self_id
+  | Pause | Trace_pc_guard_gate | Trace_pc_guard _ -> (
     match Cse.class_of_operation op with
     | (Op_pure | Op_load Immutable) when not (Operation.is_pure op) ->
       (* [Operation.is_pure] also rules out the [Value_of_int] and
