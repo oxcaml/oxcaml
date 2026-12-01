@@ -2281,13 +2281,22 @@ let get_expr_args_constr ~scopes head { arg; mut; sort; layout; _ } rem =
     | Constructor_mixed _ ->
       fatal_error "Matching.get_exr_args_constr: not constant"
   in
-  let make_field_access binding_kind sort ~field:_ ~pos =
+  let make_field_access ?field_kinds binding_kind sort ~pos =
     if cstr.cstr_constant then
       make_void_access binding_kind sort
     else
+      let layout =
+        match field_kinds with
+        | Some kinds -> Pvalue kinds.(pos)
+        | None -> Typeopt.layout_of_sort head.pat_loc sort
+      in
       let prim =
         match cstr_shape with
-        | Constructor_uniform_value -> Pfield (pos, Pointer, sem)
+        | Constructor_uniform_value ->
+          let ptr =
+            if equal_layout layout layout_int then Immediate else Pointer
+          in
+          Pfield (pos, ptr, sem)
         | Constructor_mixed shape ->
             let shape =
               Lambda.mixed_product_shape_for_read
@@ -2302,7 +2311,6 @@ let get_expr_args_constr ~scopes head { arg; mut; sort; layout; _ } rem =
         | Constructor_immediate_all_void ->
             fatal_error "Matching.get_exr_args_constr: non-constant immediate"
       in
-      let layout = Typeopt.layout_of_sort head.pat_loc sort in
       {
         arg = Lprim (prim, [ arg ], loc);
         binding_kind;
@@ -2318,17 +2326,24 @@ let get_expr_args_constr ~scopes head { arg; mut; sort; layout; _ } rem =
   else
     match cstr.cstr_repr with
     | Variant_boxed _ ->
+      let field_kinds =
+        match cstr_shape, cstr.cstr_tag, layout with
+        | Constructor_uniform_value, Ordinary { runtime_tag },
+          Pvalue { raw_kind = Pvariant { non_consts; _ }; _ }
+          when not cstr.cstr_constant ->
+          begin match List.assoc_opt runtime_tag non_consts with
+          | Some (Constructor_shape_uniform kinds) -> Some (Array.of_list kinds)
+          | _ -> None
+          end
+        | _ -> None
+      in
       List.mapi
-      (fun i ca_sort ->
-         make_field_access binding_kind ca_sort ~field:i ~pos:i)
-      arg_sorts
+        (fun pos sort -> make_field_access ?field_kinds binding_kind sort ~pos)
+        arg_sorts
         @ rem
     | Variant_unboxed | Variant_with_null ->
       if cstr.cstr_constant then
-        List.mapi
-          (fun i ca_sort ->
-             make_field_access binding_kind ca_sort ~field:i ~pos:i)
-          arg_sorts
+        List.map (make_void_access binding_kind) arg_sorts
         @ rem
       else
         { arg; binding_kind; mut; sort; layout; deref_address = None } :: rem
@@ -2345,7 +2360,7 @@ let get_expr_args_constr ~scopes head { arg; mut; sort; layout; _ } rem =
                      "unexpected variable sort in extensible constructor %s"
                      cstr.cstr_name
              in
-             make_field_access binding_kind ca_sort ~field:i ~pos:(i+1))
+             make_field_access binding_kind ca_sort ~pos:(i+1))
           cstr.cstr_args
         @ rem
 
