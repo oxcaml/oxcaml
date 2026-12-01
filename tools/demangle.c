@@ -89,9 +89,10 @@
       before it; only the items after the first marker are rendered, so that
       every copy of a function has the name of its definition site.
 
-   The complete specification of the structured scheme, with test vectors, is
-   doc/STRUCTURED_NAME_MANGLING.md in the OxCaml repository. The authoritative
-   encoder and parser are in utils/structured_mangling.ml.
+   The structured scheme is documented in utils/structured_mangling.mli in the
+   OxCaml repository, and its authoritative encoder and parser are in
+   utils/structured_mangling.ml; testsuite/tests/tool-ocamlfilt checks this file
+   against them.
 
    Limits: decimal numbers above 2^62 - 1 (the largest OCaml integer, which
    is what the reference implementation parses them into) are rejected, as
