@@ -40,7 +40,7 @@ extern "C" {
    and must be released with `free()`; `NULL` is also returned if the
    allocation fails. `symbol` need not be NUL-terminated: exactly `length`
    bytes of it are read. */
-const char* demangle_ocaml_symbol(size_t length, const char* symbol);
+char *demangle_ocaml_symbol(size_t length, const char *symbol);
 
 #ifdef __cplusplus
 }
