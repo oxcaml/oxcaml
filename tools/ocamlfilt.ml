@@ -431,8 +431,9 @@ let specs =
     ( "--c-implementation",
       Arg.Unit (fun () -> implementation_ref := C),
       " Demangle with the standalone C implementation (tools/demangle.c) \
-       instead of the OCaml one. It only implements the default behavior: \
-       --format, --stamps and --specialization-site are ignored" );
+       instead of the OCaml one. It only implements the default behavior, so \
+       it cannot be combined with --format (other than auto), --stamps or \
+       --specialization-site" );
     ( "--encode",
       Arg.Unit (fun () -> codecops_ref := Encode :: !codecops_ref),
       " Encode input as an identifier, instead of demangling; can be pipelined \
@@ -442,9 +443,24 @@ let specs =
       " Decode input as an identifier, instead of demangling; can be pipelined \
        with --encode to round-trip" ) ]
 
+(* The options that change the output of the OCaml implementation but that the
+   C one, which only implements the default behavior, would ignore. *)
+let unsupported_by_c_implementation { format; structured; implementation } =
+  match implementation with
+  | Ocaml -> []
+  | C ->
+    List.concat
+      [ (match format with
+        | Auto -> []
+        | Flat0 | Flat1 | Structured -> ["--format"]);
+        (match structured.show_stamps with false -> [] | true -> ["--stamps"]);
+        (match structured.show_specialization_site with
+        | false -> []
+        | true -> ["--specialization-site"]) ]
+
 let () =
   Arg.parse specs (fun s -> symbols_ref := !symbols_ref @ [s]) usage_msg;
-  main
+  let options =
     { format = !format_ref;
       structured =
         { show_stamps = !show_stamps_ref;
@@ -452,4 +468,11 @@ let () =
         };
       implementation = !implementation_ref
     }
-    (List.rev !codecops_ref) !symbols_ref
+  in
+  match unsupported_by_c_implementation options with
+  | [] -> main options (List.rev !codecops_ref) !symbols_ref
+  | unsupported ->
+    Printf.eprintf "ocamlfilt: --c-implementation cannot be combined with %s.\n"
+      (String.concat ", " unsupported);
+    Arg.usage specs usage_msg;
+    exit 2
