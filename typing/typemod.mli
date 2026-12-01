@@ -222,10 +222,6 @@ type error =
       { ty : type_expr; violation : Jkind.Violation.t }
   | Law_duplicate_parameter of { parameter : string }
   | Law_unannotated_parameter of { parameter : string }
-  | Law_wildcard_in_parameter
-  | Law_instantiated_type_variable of { variable : string; ty : type_expr }
-  | Law_refined_type_variable_kind of
-      { variable : string; jkind : jkind_lr }
   | Law_in_recursive_module of { module_name : string; law : string }
 
 exception Error_forward of Location.error
