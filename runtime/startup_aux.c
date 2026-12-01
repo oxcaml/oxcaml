@@ -66,7 +66,7 @@ static size_t get_pthreads_stack_size_in_bytes(void)
 /* Whether the program was linked for a codegen variant with poll
    insertion: every OCaml unit in it was then compiled with polls.  The
    startup object defines this word; see asmcomp/asmgen.ml
-   (emit_codegen_variant_guard_of_startup). */
+   (emit_poll_insertion_of_startup). */
 extern const uintnat caml_startup_poll_insertion;
 #endif
 
