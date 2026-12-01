@@ -1,0 +1,20 @@
+File "unlogged_errors.ml", line 21, characters 35-38:
+21 | let non_unit_statement (r : M.t) = r.a; ()
+                                        ^^^
+Warning 10 [non-unit-statement]: this expression should have type unit.
+
+File "unlogged_errors.ml", line 23, characters 39-47:
+23 | let nonreturning_statement (r : M.t) = exit r.a; ()
+                                            ^^^^^^^^
+Warning 21 [nonreturning-statement]: this statement never returns (or has an unsound type.)
+
+File "unlogged_errors.ml", line 25, characters 53-54:
+25 | let redundant_case (x : M.c) = match x with C -> 1 | C -> 2 | D -> 3
+                                                          ^
+Warning 11 [redundant-case]: this match case is unused.
+
+File "unlogged_errors.ml", line 27, characters 46-47:
+27 | let unrefuted_case (v : int g) = match v with A -> .
+                                                   ^
+Error: This match case could not be refuted.
+       Here is an example of a value that would reach it: A
