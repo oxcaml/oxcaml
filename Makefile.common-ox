@@ -121,12 +121,14 @@ include $(ROOTDIR)/Makefile.codegen-variants
 # defined-but-empty BUILD_OCAMLPARAM must degrade to the "_" form: OCAMLPARAM
 # values without a "_" separator are rejected and discarded wholesale, which
 # would silently drop the axis settings.
-# The axis settings come before the "_": they are the context's defaults,
-# which a flag on a command line overrides. The tests that run in the
-# context rely on that (oxcaml/tests/backend/polls compiles with
+# The axis settings come right before the "_". They are the context's
+# defaults, which a flag on a command line overrides: the tests that run in
+# the context rely on that (oxcaml/tests/backend/polls compiles with
 # -disable-poll-insertion whatever the variant); no library of the build
-# passes such a flag. OXCAML_VARIANT_OCAMLPARAM has the axis settings
-# alone, for the test rules that replace OCAMLPARAM
+# passes such a flag. And they follow the defaults of BUILD_OCAMLPARAM,
+# which must not change the variant of the context (frame-pointers=0, say,
+# in a value meant for the main context). OXCAML_VARIANT_OCAMLPARAM has the
+# axis settings alone, for the test rules that replace OCAMLPARAM
 # (oxcaml/tests/backend/vectorizer).
 # A variant context also compiles its C stubs for its variant: its
 # OC_CFLAGS_SEXP names its own C flags, duneconf/oc_cflags_main-<name>.sexp,
@@ -143,7 +145,7 @@ stub_macros_expected = $(strip $(foreach t,asan fp sc,\
   -DEXPECT_$(t)=$(if $(call codegen_variant_has,$(1),$(t)),1,0)))
 
 # $(call VARIANT_ENV_VARS,<name>)
-VARIANT_ENV_VARS = (env-vars ("OCAMLPARAM" "syntax-quotations=0,$(call codegen_variant_ocamlparam,$(1)),$(if $(BUILD_OCAMLPARAM),$(BUILD_OCAMLPARAM),_)") ("OXCAML_VARIANT_OCAMLPARAM" "$(call codegen_variant_ocamlparam,$(1)),_") ("OC_CFLAGS_SEXP" "duneconf/oc_cflags_main-$(1).sexp"))
+VARIANT_ENV_VARS = (env-vars ("OCAMLPARAM" "$(subst $(codegen_variants_comma)_,$(codegen_variants_comma)$(call codegen_variant_ocamlparam,$(1))$(codegen_variants_comma)_,syntax-quotations=0$(codegen_variants_comma)$(if $(BUILD_OCAMLPARAM),$(BUILD_OCAMLPARAM),_))") ("OXCAML_VARIANT_OCAMLPARAM" "$(call codegen_variant_ocamlparam,$(1)),_") ("OC_CFLAGS_SEXP" "duneconf/oc_cflags_main-$(1).sexp"))
 
 # $(call dune_variant_context,<name>)
 define dune_variant_context
