@@ -684,34 +684,48 @@ module Acc = struct
   let remove_var_opt_from_free_names var t =
     { t with free_names = Name_occurrences.remove_var_opt t.free_names ~var }
 
-  let add_continuation_application ~cont args_approx t =
-    let continuation_application =
-      match args_approx with
-      | None -> Untrackable
-      | Some args ->
-        if Continuation.Map.mem cont t.continuation_applications
-        then Untrackable
-        else Trackable_arguments args
-    in
-    { t with
-      continuation_applications =
-        Continuation.Map.add cont continuation_application
-          t.continuation_applications
-    }
-
   let mark_continuation_as_untrackable cont t =
-    { t with
-      continuation_applications =
-        Continuation.Map.add cont Untrackable t.continuation_applications
-    }
+    match Continuation.Map.find_opt cont t.continuation_applications with
+    | Some Untrackable -> t
+    | None | Some (Trackable_arguments _) ->
+      { t with
+        continuation_applications =
+          Continuation.Map.add cont Untrackable t.continuation_applications
+      }
+
+  let add_continuation_application ~cont args_approx t =
+    match args_approx with
+    | None -> mark_continuation_as_untrackable cont t
+    | Some args -> (
+      match Continuation.Map.find_opt cont t.continuation_applications with
+      | Some Untrackable -> t
+      | Some (Trackable_arguments _) ->
+        { t with
+          continuation_applications =
+            Continuation.Map.add cont Untrackable t.continuation_applications
+        }
+      | None ->
+        { t with
+          continuation_applications =
+            Continuation.Map.add cont (Trackable_arguments args)
+              t.continuation_applications
+        })
 
   let remove_continuation_from_free_names continuation t =
     { t with
       free_names =
         Name_occurrences.remove_continuation t.free_names ~continuation
-        (* We don't remove the continuation from [t.continuation_applications]
-           here because we need this information of the module block to escape
-           its scope to build the .cmx in [Closure_conversion.close_program]. *)
+    }
+
+  let leave_scope_of_continuation continuation ~keep_continuation_applications t
+      =
+    { t with
+      free_names =
+        Name_occurrences.remove_continuation t.free_names ~continuation;
+      continuation_applications =
+        (if keep_continuation_applications
+         then t.continuation_applications
+         else Continuation.Map.remove continuation t.continuation_applications)
     }
 
   let remove_code_id_from_free_names code_id t =
@@ -1214,7 +1228,7 @@ end
 
 module Let_cont_with_acc = struct
   let create_non_recursive acc cont handler ~body ~free_names_of_body
-      ~cost_metrics_of_handler =
+      ~cost_metrics_of_handler ~keep_continuation_applications =
     let acc =
       Acc.increment_metrics
         (Cost_metrics.increase_due_to_let_cont_non_recursive
@@ -1226,7 +1240,9 @@ module Let_cont_with_acc = struct
       Let_cont.create_non_recursive cont handler ~body
         ~free_names_of_body:(Known free_names_of_body)
     in
-    let acc = Acc.remove_continuation_from_free_names cont acc in
+    let acc =
+      Acc.leave_scope_of_continuation cont ~keep_continuation_applications acc
+    in
     acc, expr
 
   let create_recursive acc ~invariant_params handlers ~body
@@ -1243,7 +1259,9 @@ module Let_cont_with_acc = struct
     in
     let acc =
       Continuation.Lmap.fold
-        (fun cont _ acc -> Acc.remove_continuation_from_free_names cont acc)
+        (fun cont _ acc ->
+          Acc.leave_scope_of_continuation cont
+            ~keep_continuation_applications:false acc)
         handlers acc
     in
     acc, expr
@@ -1276,8 +1294,8 @@ module Let_cont_with_acc = struct
     create_recursive acc ~invariant_params handlers ~body
       ~free_names_of_handlers:handlers_free_names ~cost_metrics_of_handlers
 
-  let build_non_recursive acc cont ~handler_params ~handler ~body
-      ~is_exn_handler ~is_cold =
+  let build_non_recursive ?(keep_continuation_applications = false) acc cont
+      ~handler_params ~handler ~body ~is_exn_handler ~is_cold =
     (* We need to evaluate the body before the handler to pass along information
        on the argument for inlining *)
     let free_names_of_body, acc, body =
@@ -1299,6 +1317,7 @@ module Let_cont_with_acc = struct
         create_non_recursive
           (Acc.with_free_names free_names_of_body acc)
           cont handler ~body ~free_names_of_body ~cost_metrics_of_handler
+          ~keep_continuation_applications
       in
       Acc.add_free_names handler_free_names acc, expr
 end

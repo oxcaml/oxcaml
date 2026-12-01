@@ -3157,9 +3157,11 @@ let close_one_function acc ~code_id ~external_env ~by_function_slot
     |> Acc.remove_var_opt_from_free_names my_ghost_region
     |> Acc.remove_var_from_free_names alloc_region
     |> Acc.remove_var_from_free_names my_depth
-    |> Acc.remove_continuation_from_free_names return_continuation
-    |> Acc.remove_continuation_from_free_names
+    |> Acc.leave_scope_of_continuation return_continuation
+         ~keep_continuation_applications:false
+    |> Acc.leave_scope_of_continuation
          (Exn_continuation.exn_handler exn_continuation)
+         ~keep_continuation_applications:false
   in
   let closure_info, acc = Acc.pop_closure_info acc in
   let is_tupled =
@@ -4434,9 +4436,11 @@ let wrap_final_module_block acc env ~program ~prog_return_cont
     let acc, body = program acc env in
     bind_static_consts_and_code acc body
   in
-  Let_cont_with_acc.build_non_recursive acc prog_return_cont
-    ~handler_params:load_fields_handler_param ~handler:load_fields_body ~body
-    ~is_exn_handler:false ~is_cold:false
+  (* The information about the applications of [prog_return_cont] is needed by
+     [close_program], after this [Let_cont] has been built. *)
+  Let_cont_with_acc.build_non_recursive ~keep_continuation_applications:true acc
+    prog_return_cont ~handler_params:load_fields_handler_param
+    ~handler:load_fields_body ~body ~is_exn_handler:false ~is_cold:false
 
 let close_program (type mode) ~(mode : mode Flambda_features.mode)
     ~machine_width ~big_endian ~cmx_loader ~compilation_unit ~module_repr

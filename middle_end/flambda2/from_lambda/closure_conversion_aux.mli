@@ -282,6 +282,12 @@ module Acc : sig
 
   val remove_continuation_from_free_names : Continuation.t -> t -> t
 
+  (** To be called once the binding of a continuation has been built: as well as
+      removing the continuation from the free names, the information about its
+      applications is forgotten unless [keep_continuation_applications]. *)
+  val leave_scope_of_continuation :
+    Continuation.t -> keep_continuation_applications:bool -> t -> t
+
   val mark_continuation_as_untrackable : Continuation.t -> t -> t
 
   val continuation_known_arguments :
@@ -517,6 +523,7 @@ module Let_cont_with_acc : sig
     Expr_with_acc.t
 
   val build_non_recursive :
+    ?keep_continuation_applications:bool ->
     Acc.t ->
     Continuation.t ->
     handler_params:Bound_parameters.t ->
