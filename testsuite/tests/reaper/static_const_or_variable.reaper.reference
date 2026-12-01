@@ -28,7 +28,7 @@
      where k4 =
        cont k3)
     where k3 =
-      cont error pop(regular error) ($s7)
+      cont exn pop(regular exn) ($s7)
     where k2 =
       let `unit` = %end_region (`region`) in
       let unit_1 = %end_ghost_region (ghost_region) in
@@ -39,4 +39,4 @@
   where k define_root_symbol =
     let field_0 = %block_load.tag[`0`].`size`[`2`].[`0`] ($s8) in
     let $. = Block 0 (field_0, $s3) in
-    cont done ($.)
+    cont ret ($.)

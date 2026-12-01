@@ -19,4 +19,4 @@ in
 let $gasp_in_horror_2 = closure gasp_in_horror_1_1 @gasp_in_horror &toplevel
 in
 let $. = Block 0 ($read_int_1, $gasp_in_horror_2) in
-cont done ($.)
+cont ret ($.)

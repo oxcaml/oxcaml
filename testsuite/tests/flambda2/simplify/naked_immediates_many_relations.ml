@@ -58,13 +58,13 @@ in
             | 1 -> k2
             where k2 =
               switch tag_1
-                | 0 -> error pop(regular error) ($Pmakeblock_4)
+                | 0 -> exn pop(regular exn) ($Pmakeblock_4)
                 | 1 -> k
             where k1 =
               switch tag_1
                 | 0 -> k
-                | 1 -> error pop(regular error) ($Pmakeblock_4)))
+                | 1 -> exn pop(regular exn) ($Pmakeblock_4)))
   where k =
     let $. = Block 0 (0) in
-    cont done ($.)
+    cont ret ($.)
 |}]

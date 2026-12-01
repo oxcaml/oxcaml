@@ -125,4 +125,4 @@ in
 let $. =
   Block 0 ($pr2162_2_first_6, $pr2162_2_7, $pr2162_3_8, $pr2162_3_as_int64_9)
 in
-cont done ($.)
+cont ret ($.)

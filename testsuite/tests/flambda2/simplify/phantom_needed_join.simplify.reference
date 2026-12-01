@@ -25,4 +25,4 @@ in
 let $test_1 = closure test_0_1 @test &toplevel in
 let phantom test = $test_1 in
 let $. = Block 0 ($test_1) in
-cont done ($.)
+cont ret ($.)

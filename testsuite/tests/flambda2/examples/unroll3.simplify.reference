@@ -35,9 +35,7 @@ and code rec loopify(never) size(18) newer_version_of(even_0)
           -> k * k1
 in
 apply direct(odd_1_1 &toplevel) inlining_state(depth(20))
-  ($odd_2 ~ depth unroll 1 1 -> unroll 0 2 : _ -> imm tagged)
-    (2)
-    -> k * error
+  ($odd_2 ~ depth unroll 1 1 -> unroll 0 2 : _ -> imm tagged) (2) -> k * exn
   where k (four_is_odd : imm tagged) =
     let $. = Block 0 ($even_1, $odd_2, 0, four_is_odd) in
-    cont done ($.)
+    cont ret ($.)

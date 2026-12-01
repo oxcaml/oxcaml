@@ -42,4 +42,4 @@ let code inline(never) loopify(never) size(31) newer_version_of(g_1)
 in
 let $g_3 = closure g_1_1 @g &toplevel in
 let $. = Block 0 ($ignore_2, $g_3) in
-cont done ($.)
+cont ret ($.)

@@ -76,4 +76,4 @@ let $is_empty_4 =
 in
 let $Pmakeblock_6 = Block 0 ($is_empty_4) in
 let $. = Block 0 ($Pmakeblock_2, $Tree_operations_3, $Pmakeblock_6) in
-cont done ($.)
+cont ret ($.)

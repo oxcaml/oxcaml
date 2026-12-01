@@ -79,7 +79,7 @@ let code inline(never) loopify(never) size(65) newer_version_of(f_0)
                          -> k * k1)))
 in
 let $f_6 = closure f_0_1 @f &toplevel in
-apply direct(f_0_1 &toplevel) ($f_6 : _ -> imm tagged) (0) -> k3 * error
+apply direct(f_0_1 &toplevel) ($f_6 : _ -> imm tagged) (0) -> k3 * exn
   where k3 (function_return : imm tagged) =
     cont k2
   where k2 =
@@ -92,11 +92,11 @@ apply direct(f_0_1 &toplevel) ($f_6 : _ -> imm tagged) (0) -> k3 * error
     (apply ccall &toplevel inlining_state(depth(20))
        ($`*extern*`.caml_ml_output : val * val * val * val -> val)
          (stdout, $immstring_5, 0, 1)
-         -> k2 * error
+         -> k2 * exn
        where k2 (function_return) =
          cont k1
        where k1 =
          cont k)
   where k =
     let $. = Block 0 ($f_6) in
-    cont done ($.)
+    cont ret ($.)

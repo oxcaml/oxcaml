@@ -23,4 +23,4 @@ let code loopify(never) size(27) newer_version_of(f_0)
 in
 let $f_3 = closure f_0_1 @f &toplevel in
 let $. = Block 0 ($f_3) in
-cont done ($.)
+cont ret ($.)

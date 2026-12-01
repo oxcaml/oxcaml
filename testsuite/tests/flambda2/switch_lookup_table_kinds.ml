@@ -46,7 +46,7 @@ let $match_tagged_immediate_2 =
   closure match_tagged_immediate_0_1 @match_tagged_immediate &toplevel
 in
 let $. = Block 0 ($match_tagged_immediate_2) in
-cont done ($.)
+cont ret ($.)
 |}]
 
 external untag_int : int -> int# = "%untag_int"
@@ -78,7 +78,7 @@ let $match_naked_immediate_7 =
   closure match_naked_immediate_1_1 @match_naked_immediate &toplevel
 in
 let $. = Block 0 ($match_naked_immediate_7) in
-cont done ($.)
+cont ret ($.)
 |}]
 
 let match_naked_float (t : t) : float# =
@@ -109,7 +109,7 @@ let $match_naked_float_11 =
   closure match_naked_float_2_1 @match_naked_float &toplevel
 in
 let $. = Block 0 ($match_naked_float_11) in
-cont done ($.)
+cont ret ($.)
 |}]
 
 let match_naked_float32 (t : t) : float32_u =
@@ -144,7 +144,7 @@ let $match_naked_float32_15 =
   closure match_naked_float32_3_1 @match_naked_float32 &toplevel
 in
 let $. = Block 0 ($match_naked_float32_15) in
-cont done ($.)
+cont ret ($.)
 |}]
 
 let match_naked_int32 (t : t) : int32_u =
@@ -174,7 +174,7 @@ let $match_naked_int32_19 =
   closure match_naked_int32_4_1 @match_naked_int32 &toplevel
 in
 let $. = Block 0 ($match_naked_int32_19) in
-cont done ($.)
+cont ret ($.)
 |}]
 
 let match_naked_int64 (t : t) : int64_u =
@@ -204,7 +204,7 @@ let $match_naked_int64_23 =
   closure match_naked_int64_5_1 @match_naked_int64 &toplevel
 in
 let $. = Block 0 ($match_naked_int64_23) in
-cont done ($.)
+cont ret ($.)
 |}]
 
 let match_naked_nativeint (t : t) : nativeint_u =
@@ -234,7 +234,7 @@ let $match_naked_nativeint_27 =
   closure match_naked_nativeint_6_1 @match_naked_nativeint &toplevel
 in
 let $. = Block 0 ($match_naked_nativeint_27) in
-cont done ($.)
+cont ret ($.)
 |}]
 
 let match_naked_int8 (t : t) : int8# =
@@ -265,7 +265,7 @@ let $match_naked_int8_31 =
   closure match_naked_int8_7_1 @match_naked_int8 &toplevel
 in
 let $. = Block 0 ($match_naked_int8_31) in
-cont done ($.)
+cont ret ($.)
 |}]
 
 let match_naked_int16 (t : t) : int16# =
@@ -295,7 +295,7 @@ let $match_naked_int16_35 =
   closure match_naked_int16_8_1 @match_naked_int16 &toplevel
 in
 let $. = Block 0 ($match_naked_int16_35) in
-cont done ($.)
+cont ret ($.)
 |}]
 
 let match_symbol (t : t) : string =
@@ -332,7 +332,7 @@ let code loopify(never) size(2) newer_version_of(match_symbol_9)
 in
 let $match_symbol_42 = closure match_symbol_9_1 @match_symbol &toplevel in
 let $. = Block 0 ($match_symbol_42) in
-cont done ($.)
+cont ret ($.)
 |}]
 
 (* Mixed symbol and tagged-immediate arms. Both are of kind [value], so the
@@ -373,7 +373,7 @@ let $match_symbol_or_tagged_immediate_49 =
     @match_symbol_or_tagged_immediate &toplevel
 in
 let $. = Block 0 ($match_symbol_or_tagged_immediate_49) in
-cont done ($.)
+cont ret ($.)
 |}]
 
 (* As above, but additionally including a [Null] arm. The [Null] constant is
@@ -415,5 +415,5 @@ let $match_symbol_tagged_or_null_55 =
     &toplevel
 in
 let $. = Block 0 ($match_symbol_tagged_or_null_55) in
-cont done ($.)
+cont ret ($.)
 |}]

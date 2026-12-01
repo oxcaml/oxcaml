@@ -37,4 +37,4 @@ and code loopify(done) size(15) newer_version_of(aux_1)
            cont k (Pfield))
 in
 let $. = Block 0 (env, $foobar_1) in
-cont done ($.)
+cont ret ($.)

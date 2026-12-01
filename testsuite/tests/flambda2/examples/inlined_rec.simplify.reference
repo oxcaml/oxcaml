@@ -37,7 +37,7 @@ and code rec loopify(never) size(42) newer_version_of(fact_1)
            cont k (int_mul))
 in
 apply direct(fact_1_1 &toplevel)
-  ($fact_2 : _ -> imm tagged) (1000000) -> k * error
+  ($fact_2 : _ -> imm tagged) (1000000) -> k * exn
   where k (i : imm tagged) =
     let $. = Block 0 ($apply_1, $fact_2, i) in
-    cont done ($.)
+    cont ret ($.)

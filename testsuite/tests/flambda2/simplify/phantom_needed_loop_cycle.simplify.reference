@@ -46,4 +46,4 @@ in
 let $test_2 = closure test_1_1 @test &toplevel in
 let phantom test = $test_2 in
 let $. = Block 0 ($iter_1, $test_2) in
-cont done ($.)
+cont ret ($.)

@@ -23,4 +23,4 @@ let try_ghost_region = %begin_try_ghost_region () in
           cont k)
        where k =
          let $. = Block 0 () in
-         cont done ($.))
+         cont ret ($.))

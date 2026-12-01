@@ -41,7 +41,7 @@ and $f_unboxed_3 =
   closure f_2_2 @f_unboxed &toplevel
 in
 apply direct(helper_0_1 &toplevel) inlining_state(depth(1))
-  ($helper_1 : _ -> imm tagged) (0, 0) -> k * error
+  ($helper_1 : _ -> imm tagged) (0, 0) -> k * exn
   where k (apply_result : imm tagged) =
     let $. = Block 0 ($helper_1, $f_2, apply_result) in
-    cont done ($.)
+    cont ret ($.)

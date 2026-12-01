@@ -128,7 +128,7 @@ let code inline(always) loopify(never) size(1) newer_version_of(k_3)
 in
 let $k_2 = closure k_3_1 @k &toplevel in
 apply direct(k_3_1 &toplevel) inlined(hint) inlining_state(depth(21))
-  $k_2 (0) -> k * error
+  $k_2 (0) -> k * exn
   where k (one_is_even : imm tagged) =
     ((let $even_5 =
         closure even_1_2 @even &toplevel
@@ -161,7 +161,7 @@ apply direct(k_3_1 &toplevel) inlined(hint) inlining_state(depth(21))
         with { k = $k_2 }
       in
       apply direct(odd_2_2 &toplevel) inlining_state(depth(41))
-        $odd_6 ~ depth 0 -> unroll 0 4 (0) -> k * error)
+        $odd_6 ~ depth 0 -> unroll 0 4 (0) -> k * exn)
        where k (four_is_odd : imm tagged) =
          let $. = Block 0 ($parity_is_1, $k_2, one_is_even, four_is_odd) in
-         cont done ($.))
+         cont ret ($.))

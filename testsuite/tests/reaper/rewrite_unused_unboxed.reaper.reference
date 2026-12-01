@@ -36,9 +36,9 @@ let code inline(never) loopify(never) size(6)
 in
 let $Make_3 = closure Make_2_1 @Make &toplevel in
 apply direct(Make_2_1 &toplevel)
-  ($Make_3 : _ -> unit) ($Pmakeblock_0) -> k1 * error
+  ($Make_3 : _ -> unit) ($Pmakeblock_0) -> k1 * exn
   where k1 =
     cont k
   where k =
     let $. = Block 0 ($print_int_1) in
-    cont done ($.)
+    cont ret ($.)

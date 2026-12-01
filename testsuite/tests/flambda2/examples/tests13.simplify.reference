@@ -124,4 +124,4 @@ and code loopify(never) size(4) newer_version_of(`fn[tests13.ml:27,2--118]_1_1`)
       -> k * k1
 in
 let $. = Block 0 ($map_foo_4) in
-cont done ($.)
+cont ret ($.)

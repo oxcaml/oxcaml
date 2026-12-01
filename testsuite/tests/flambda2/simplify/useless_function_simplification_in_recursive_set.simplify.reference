@@ -50,4 +50,4 @@ and code rec loopify(never) size(5) newer_version_of(h_2_1)
   with { x = 0 }
 in
 let $. = Block 0 ($make_1, $h_3) in
-cont done ($.)
+cont ret ($.)

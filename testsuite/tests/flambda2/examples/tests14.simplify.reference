@@ -48,4 +48,4 @@ let code loopify(never) size(12) newer_version_of(gadt_match_3)
 in
 let $gadt_match_4 = closure gadt_match_3_1 @gadt_match &toplevel in
 let $. = Block 0 ($set_1, $nth_char_2, $needs_try_region_3, $gadt_match_4) in
-cont done ($.)
+cont ret ($.)

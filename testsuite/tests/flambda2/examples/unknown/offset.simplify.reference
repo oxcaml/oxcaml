@@ -100,14 +100,14 @@ apply direct(partial_apply1_44 &toplevel) inlined(never)
   ($Stdlib__Random.camlStdlib__Random__partial_apply1_44_73 : _ -> imm tagged
    )
     (10)
-    -> k * error
+    -> k * exn
   where k (r : imm tagged) =
     (apply direct(partial_apply1_44 &toplevel) inlined(never)
             inlining_state(depth(11))
        ($Stdlib__Random.camlStdlib__Random__partial_apply1_44_73
         : _ -> imm tagged)
          (10)
-         -> k * error
+         -> k * exn
        where k (s : imm tagged) =
          let code loopify(never) size(1) newer_version_of(g_3_1)
                g_3_2 (x : imm tagged, y : imm tagged)
@@ -147,14 +147,14 @@ apply direct(partial_apply1_44 &toplevel) inlined(never)
             ($Stdlib__Random.camlStdlib__Random__partial_apply1_44_73
              : _ -> imm tagged)
               (10)
-              -> k * error
+              -> k * exn
             where k (r_1 : imm tagged) =
               (apply direct(partial_apply1_44 &toplevel) inlined(never)
                       inlining_state(depth(11))
                  ($Stdlib__Random.camlStdlib__Random__partial_apply1_44_73
                   : _ -> imm tagged)
                    (10)
-                   -> k * error
+                   -> k * exn
                  where k (s_1 : imm tagged) =
                    let code loopify(never) size(1) newer_version_of(f_2_1)
                          f_2_3 (x : imm tagged)
@@ -186,4 +186,4 @@ apply direct(partial_apply1_44 &toplevel) inlined(never)
                      with { a = 0; b = 0; r = r_1; s = s_1 }
                    in
                    let $. = Block 0 ($inline_1, $h_5, $h_8) in
-                   cont done ($.))))
+                   cont ret ($.))))

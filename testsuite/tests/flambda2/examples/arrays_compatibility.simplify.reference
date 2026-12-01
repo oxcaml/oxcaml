@@ -99,4 +99,4 @@ let code loopify(never) size(75) newer_version_of(f_2)
 in
 let $f_6 = closure f_2_1 @f &toplevel in
 let $. = Block 0 ($Pmakeblock_5, $f_6) in
-cont done ($.)
+cont ret ($.)

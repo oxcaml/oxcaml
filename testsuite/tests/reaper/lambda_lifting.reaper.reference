@@ -47,4 +47,4 @@ let code loopify(never) size(16) newer_version_of(f2_2)
 in
 let $f2_2 = closure f2_2_1 @f2 &toplevel in
 let $. = Block 0 ($f1_1, $f2_2) in
-cont done ($.)
+cont ret ($.)

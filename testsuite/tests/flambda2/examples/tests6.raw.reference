@@ -27,7 +27,7 @@ let $first_const_0 = Block 0 () in
   let ghost_region = %begin_ghost_region () in
   (let f = closure f_0 @f &toplevel &`region` in
    apply direct(f_0 &toplevel) unroll(10)
-     (f : _ -> imm tagged) (3) -> k2 * error)
+     (f : _ -> imm tagged) (3) -> k2 * exn)
     where k2 (region_return : imm tagged) =
       let `unit` = %end_region (`region`) in
       let unit_1 = %end_ghost_region (ghost_region) in
@@ -38,4 +38,4 @@ let $first_const_0 = Block 0 () in
   where k define_root_symbol (module_block) =
     let field_0 = %block_load.tag[`0`].`size`[`1`].[`0`] (module_block) in
     let $. = Block 0 (field_0) in
-    cont done ($.)
+    cont ret ($.)

@@ -32,4 +32,4 @@ let $Pmakeblock_3 =
 in
 let $Pmakeblock_5 = Block 0 (0) in
 let $. = Block 0 ($Pmakeblock_3, $Pmakeblock_5) in
-cont done ($.)
+cont ret ($.)

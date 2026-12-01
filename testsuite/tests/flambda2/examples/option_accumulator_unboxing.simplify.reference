@@ -68,4 +68,4 @@ let code inline(never) loopify(never) size(47) newer_version_of(last_value_1)
 in
 let $last_value_2 = closure last_value_1_1 @last_value &toplevel in
 let $. = Block 0 ($last_any_1, $last_value_2) in
-cont done ($.)
+cont ret ($.)

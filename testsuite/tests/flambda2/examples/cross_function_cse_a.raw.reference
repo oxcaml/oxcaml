@@ -41,4 +41,4 @@
  cont k ($s3))
   where k define_root_symbol (module_block) =
     let $. = Block 0 ($s0, $s1, $s2) in
-    cont done ($.)
+    cont ret ($.)

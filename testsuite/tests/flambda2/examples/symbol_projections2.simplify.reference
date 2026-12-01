@@ -40,4 +40,4 @@ and code loopify(never) size(4) newer_version_of(`fn[symbol_projections2.ml:21,8
   cont k (int_add)
 in
 let $. = Block 0 ($ignore_1, v, $g_2) in
-cont done ($.)
+cont ret ($.)

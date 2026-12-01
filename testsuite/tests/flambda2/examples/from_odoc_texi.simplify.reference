@@ -25,7 +25,7 @@ let $foo_3 = closure foo_1_1 @foo &toplevel in
     | 1 -> k1)
    where k1 =
      (apply direct(foo_1_1 &toplevel)
-        ($foo_3 : _ -> val) ($immstring_0) -> k1 * error
+        ($foo_3 : _ -> val) ($immstring_0) -> k1 * exn
         where k1 (apply_result : val) =
           let Pmakeblock =
             %block.[`0`].`toplevel` (apply_result, $immstring_1)
@@ -34,4 +34,4 @@ let $foo_3 = closure foo_1_1 @foo &toplevel in
           cont k (Pmakeblock_1)))
   where k (y : [ 0 | 0 of [ 0 of val * val ] * [ 0 | 0 of val * val ] ]) =
     let $. = Block 0 ($`!_2`, esc_8bits, $foo_3, y) in
-    cont done ($.)
+    cont ret ($.)

@@ -78,7 +78,7 @@ let $first_const_0 = Block 0 () in
        closure Tree_operations_1 @Tree_operations &toplevel
      in
      (apply direct(Tree_operations_1 &toplevel)
-        (Tree_operations : _ -> val) (Set0) -> k2 * error
+        (Tree_operations : _ -> val) (Set0) -> k2 * exn
         where k2 (include : val) =
           let Pfield = %block_load.[`0`] (include) in
           let Pmakeblock = %block.[`0`].`toplevel` (Pfield) in
@@ -93,4 +93,4 @@ let $first_const_0 = Block 0 () in
     let field_1 = %block_load.tag[`0`].`size`[`3`].[`1`] (module_block) in
     let field_2 = %block_load.tag[`0`].`size`[`3`].[`2`] (module_block) in
     let $. = Block 0 (field_0, field_1, field_2) in
-    cont done ($.)
+    cont ret ($.)

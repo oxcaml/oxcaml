@@ -42,4 +42,4 @@ let $. =
            $unbox_int_and_add_one_wrapper_2,
            $box_int_then_call_unbox_int_and_add_one_wrapper_3)
 in
-cont done ($.)
+cont ret ($.)

@@ -39,4 +39,4 @@ let code loopify(never) size(49) newer_version_of(sum_0)
 in
 let $sum_1 = closure sum_0_1 @sum &toplevel in
 let $. = Block 0 ($sum_1) in
-cont done ($.)
+cont ret ($.)

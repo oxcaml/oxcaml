@@ -1673,4 +1673,4 @@
     let field_5 = %block_load.tag[`0`].`size`[`6`].[`5`] (module_block) in
     let $. = Block 0 (field_0, field_1, field_2, field_3, field_4, field_5)
     in
-    cont done ($.)
+    cont ret ($.)

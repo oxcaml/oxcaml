@@ -23,7 +23,7 @@ let code loopify(never) size(2) newer_version_of(get0_0)
 in
 let $get0_2 = closure get0_0_1 @get0 &toplevel in
 let $. = Block 0 ($get0_2) in
-cont done ($.)
+cont ret ($.)
 |}]
 
 let set0 (x : t0) a =
@@ -42,7 +42,7 @@ let code loopify(never) size(5) newer_version_of(set0_1)
 in
 let $set0_5 = closure set0_1_1 @set0 &toplevel in
 let $. = Block 0 ($set0_5) in
-cont done ($.)
+cont ret ($.)
 |}]
 ;;
 
@@ -74,5 +74,5 @@ in
 let $`fn[:8,2--97]_11` = closure `fn[:8,2--97]_4_1` @`fn[:8,2--97]` &toplevel
 in
 let $. = Block 0 ($`fn[:8,2--97]_11`) in
-cont done ($.)
+cont ret ($.)
 |}]

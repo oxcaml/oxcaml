@@ -20,4 +20,4 @@ let code loopify(never) size(17) newer_version_of(foo_1)
 in
 let $foo_3 = closure foo_1_1 @foo &toplevel in
 let $. = Block 0 ($foo_3) in
-cont done ($.)
+cont ret ($.)

@@ -32,4 +32,4 @@ let code loopify(never) size(28) newer_version_of(test_1)
 in
 let $test_2 = closure test_1_1 @test &toplevel in
 let $. = Block 0 ($of_src_1, $test_2) in
-cont done ($.)
+cont ret ($.)

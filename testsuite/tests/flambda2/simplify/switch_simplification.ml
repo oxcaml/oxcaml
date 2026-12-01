@@ -26,7 +26,7 @@ let $all_boolean_simplifications_3 =
     &toplevel
 in
 let $. = Block 0 ($all_boolean_simplifications_3) in
-cont done ($.)
+cont ret ($.)
 |}]
 
 let all_large_simplifications x = function
@@ -52,7 +52,7 @@ let $all_large_simplifications_6 =
   closure all_large_simplifications_1_1 @all_large_simplifications &toplevel
 in
 let $. = Block 0 ($all_large_simplifications_6) in
-cont done ($.)
+cont ret ($.)
 |}]
 
 let shared_affine_functions = function
@@ -76,7 +76,7 @@ let $shared_affine_functions_10 =
   closure shared_affine_functions_2_1 @shared_affine_functions &toplevel
 in
 let $. = Block 0 ($shared_affine_functions_10) in
-cont done ($.)
+cont ret ($.)
 |}]
 
 let shared_lookup_table = function
@@ -102,7 +102,7 @@ let $shared_lookup_table_13 =
   closure shared_lookup_table_3_1 @shared_lookup_table &toplevel
 in
 let $. = Block 0 ($shared_lookup_table_13) in
-cont done ($.)
+cont ret ($.)
 |}]
 
 (* CR-someday bclement: this should be a single unboxed product array *)
@@ -128,7 +128,7 @@ let $multiple_lookup_tables_17 =
   closure multiple_lookup_tables_4_1 @multiple_lookup_tables &toplevel
 in
 let $. = Block 0 ($multiple_lookup_tables_17) in
-cont done ($.)
+cont ret ($.)
 |}]
 
 let offset_lookup_table i =
@@ -171,7 +171,7 @@ let $offset_lookup_table_24 =
   closure offset_lookup_table_5_1 @offset_lookup_table &toplevel
 in
 let $. = Block 0 ($offset_lookup_table_24) in
-cont done ($.)
+cont ret ($.)
 |}]
 
 (* The test below ensures that we don't introduce a %boolean_not primitive that
@@ -229,5 +229,5 @@ let $poison_prevents_boolean_not_31 =
     &toplevel
 in
 let $. = Block 0 ($poison_prevents_boolean_not_31) in
-cont done ($.)
+cont ret ($.)
 |}]

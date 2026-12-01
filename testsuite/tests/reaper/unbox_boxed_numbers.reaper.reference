@@ -330,4 +330,4 @@ let $. =
            $test_value_slot_not_unboxed_12,
            $test_pair_15)
 in
-cont done ($.)
+cont ret ($.)

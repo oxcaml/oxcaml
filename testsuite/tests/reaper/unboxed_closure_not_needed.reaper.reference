@@ -33,13 +33,13 @@
  in
  let bind = %opaque (0) in
  let f_into_f_field_bind = bind in
- apply direct(g_1 &toplevel)  -> k2 * error
+ apply direct(g_1 &toplevel)  -> k2 * exn
    where k2 (function_return_0_g_1 : val) =
      cont k1
    where k1 =
-     (apply direct(f_0 &toplevel)  (f_into_f_field_bind) -> k1 * error
+     (apply direct(f_0 &toplevel)  (f_into_f_field_bind) -> k1 * exn
         where k1 =
           cont k))
   where k define_root_symbol =
     let $. = Block 0 () in
-    cont done ($.)
+    cont ret ($.)

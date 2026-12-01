@@ -41,8 +41,8 @@ and $f_unboxed_3 =
   closure f_2_2 @f_unboxed &toplevel
 in
 apply direct(f_2_2 &toplevel)
-  ($f_unboxed_3 : _ -> imm tagged * imm tagged) (0, 0) -> k * error
+  ($f_unboxed_3 : _ -> imm tagged * imm tagged) (0, 0) -> k * exn
   where k (unboxed_return : imm tagged, unboxed_return_1 : imm tagged) =
     let int_add = %int_barith.add (unboxed_return, unboxed_return_1) in
     let $. = Block 0 ($helper_1, $f_2, int_add) in
-    cont done ($.)
+    cont ret ($.)

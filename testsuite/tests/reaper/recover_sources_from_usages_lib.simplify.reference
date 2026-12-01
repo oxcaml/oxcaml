@@ -83,13 +83,12 @@ let code inline(never) loopify(never) size(1) newer_version_of(escape_6)
   cont k (0)
 in
 let $escape_5 = closure escape_6_1 @escape &toplevel in
-apply direct(make_c_2_1 &toplevel) ($make_c_2 : _ -> val) (5) -> k * error
+apply direct(make_c_2_1 &toplevel) ($make_c_2 : _ -> val) (5) -> k * exn
   where k (c1 : val) =
-    (apply direct(make_c_2_1 &toplevel)
-       ($make_c_2 : _ -> val) (6) -> k * error
+    (apply direct(make_c_2_1 &toplevel) ($make_c_2 : _ -> val) (6) -> k * exn
        where k (c2 : val) =
          (apply direct(escape_6_1 &toplevel)
-            ($escape_5 : _ -> imm tagged) (c1) -> k1 * error
+            ($escape_5 : _ -> imm tagged) (c1) -> k1 * exn
             where k1 (param : imm tagged) =
               cont k
             where k =
@@ -139,7 +138,7 @@ apply direct(make_c_2_1 &toplevel) ($make_c_2 : _ -> val) (5) -> k * error
                 apply direct(escape_6_1 &toplevel)
                   ($escape_5 : _ -> imm tagged)
                     ($`fn[recover_sources_from_usages_lib.ml:33,2--20]_7`)
-                    -> k1 * error
+                    -> k1 * exn
                   where k1 (param : imm tagged) =
                     cont k)
                  where k =
@@ -157,22 +156,20 @@ apply direct(make_c_2_1 &toplevel) ($make_c_2 : _ -> val) (5) -> k * error
                         | 1 -> k2)
                        where k2 =
                          apply direct(make_g_5_1 &toplevel)
-                           ($make_g_4 : _ -> val) (c1) -> k * error
+                           ($make_g_4 : _ -> val) (c1) -> k * exn
                        where k1 =
                          (apply direct(make_g_5_1 &toplevel)
-                            ($make_g_4 : _ -> val) (c2) -> k1 * error
+                            ($make_g_4 : _ -> val) (c2) -> k1 * exn
                             where k1 (apply_result : val) =
                               apply direct(id_7_1 &toplevel)
-                                ($id_8 : _ -> val)
-                                  (apply_result)
-                                  -> k * error))
+                                ($id_8 : _ -> val) (apply_result) -> k * exn))
                       where k (o : val) =
                         (apply
                                 direct(`fn[recover_sources_from_usages_lib.ml:33,2--20]_4_1`
                                 &toplevel) inlined(never)
-                           (o : _ -> imm tagged) (0) -> k1 * error
+                           (o : _ -> imm tagged) (0) -> k1 * exn
                            where k1 (param : imm tagged) =
                              cont k
                            where k =
                              let $. = Block 0 ($id_8, o) in
-                             cont done ($.))))))
+                             cont ret ($.))))))

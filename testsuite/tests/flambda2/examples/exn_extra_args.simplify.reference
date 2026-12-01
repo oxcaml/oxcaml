@@ -61,4 +61,4 @@ let $ld_conf_contents_2 =
   closure ld_conf_contents_1_1 @ld_conf_contents &toplevel
 in
 let $. = Block 0 ($input_line_1, $ld_conf_contents_2) in
-cont done ($.)
+cont ret ($.)

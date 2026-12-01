@@ -42,4 +42,4 @@ let ghost_region = %begin_ghost_region () in
     let `unit` = %end_region (`region`) in
     let unit_1 = %end_ghost_region (ghost_region) in
     let $. = Block 0 ($opaque_1, region_return) in
-    cont done ($.)
+    cont ret ($.)

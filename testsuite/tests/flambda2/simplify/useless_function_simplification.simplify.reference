@@ -30,4 +30,4 @@ let code loopify(never) size(15) newer_version_of(h_2)
 in
 let $h_2 = closure h_2_1 @h &toplevel in
 let $. = Block 0 ($make_1, $h_2) in
-cont done ($.)
+cont ret ($.)

@@ -28,4 +28,4 @@ let code loopify(never) size(4) newer_version_of(bar_2)
 in
 let $bar_3 = closure bar_2_1 @bar &toplevel in
 let $. = Block 0 ($f_1, $foo_2, $bar_3) in
-cont done ($.)
+cont ret ($.)

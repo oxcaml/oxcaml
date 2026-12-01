@@ -262,7 +262,7 @@
  let map_local = closure map_local_1 @map_local &toplevel in
  let length = closure length_2 @length &toplevel in
  apply direct(length_2 &toplevel)
-   (length : _ -> imm tagged) ($const_block_3) -> k3 * error
+   (length : _ -> imm tagged) ($const_block_3) -> k3 * exn
    where k3 (apply_result : imm tagged) =
      let prim = %phys_eq (apply_result, 1) in
      let eq = %tag_imm (prim) in
@@ -273,17 +273,17 @@
         where k3 =
           cont k2)
    where k2 =
-     cont error pop(regular error) ($Pmakeblock_6)
+     cont exn pop(regular exn) ($Pmakeblock_6)
    where k1 (`*match*` : imm tagged) =
      ((let `region` = %begin_region () in
        let ghost_region = %begin_ghost_region () in
        apply direct(return_local_0 &toplevel &`region` &ghost_region)
          (return_local : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
            (0)
-           -> k5 * error
+           -> k5 * exn
          where k5 (apply_result : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
            apply direct(length_2 &toplevel) unroll(3)
-             (length : _ -> imm tagged) (apply_result) -> k4 * error
+             (length : _ -> imm tagged) (apply_result) -> k4 * exn
          where k4 (apply_result : imm tagged) =
            let prim = %phys_eq (apply_result, 3) in
            let eq = %tag_imm (prim) in
@@ -294,7 +294,7 @@
               where k4 =
                 cont k3)
          where k3 =
-           cont error pop(regular error) ($Pmakeblock_8)
+           cont exn pop(regular exn) ($Pmakeblock_8)
          where k2 (region_return : imm tagged) =
            let `unit` = %end_region (`region`) in
            let unit_1 = %end_ghost_region (ghost_region) in
@@ -305,7 +305,7 @@
             apply direct(return_local_0 &toplevel &`region` &ghost_region)
               (return_local : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
                 (0)
-                -> k3 * error
+                -> k3 * exn
               where k3 (ns : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
                 ((let `fn[local.ml:32,27--43]` =
                     closure `fn[local.ml:32,27--43]_3`
@@ -315,10 +315,10 @@
                     (map_local
                      : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
                       (`fn[local.ml:32,27--43]`, ns)
-                      -> k3 * error)
+                      -> k3 * exn)
                    where k3 (ms : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
                      (apply direct(length_2 &toplevel)
-                        (length : _ -> imm tagged) (ms) -> k4 * error
+                        (length : _ -> imm tagged) (ms) -> k4 * exn
                         where k4 (apply_result : imm tagged) =
                           let prim = %phys_eq (apply_result, 3) in
                           let eq = %tag_imm (prim) in
@@ -329,7 +329,7 @@
                              where k4 =
                                cont k3)
                         where k3 =
-                          cont error pop(regular error) ($Pmakeblock_10)))
+                          cont exn pop(regular exn) ($Pmakeblock_10)))
               where k2 (region_return : imm tagged) =
                 let `unit` = %end_region (`region`) in
                 let unit_1 = %end_ghost_region (ghost_region) in
@@ -346,12 +346,12 @@
                  apply direct(spans_5 &toplevel &`region` &ghost_region)
                    (spans : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
                      (is_even, $const_block_15)
-                     -> k3 * error
+                     -> k3 * exn
                    where k3
                            (even_spans :
                               [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
                      (apply direct(length_2 &toplevel)
-                        (length : _ -> imm tagged) (even_spans) -> k4 * error
+                        (length : _ -> imm tagged) (even_spans) -> k4 * exn
                         where k4 (apply_result : imm tagged) =
                           let prim = %phys_eq (apply_result, 3) in
                           let eq = %tag_imm (prim) in
@@ -362,7 +362,7 @@
                              where k4 =
                                cont k3)
                         where k3 =
-                          cont error pop(regular error) ($Pmakeblock_17))
+                          cont exn pop(regular exn) ($Pmakeblock_17))
                    where k2 (region_return : imm tagged) =
                      let `unit` = %end_region (`region`) in
                      let unit_1 = %end_ghost_region (ghost_region) in
@@ -390,4 +390,4 @@
     let $. =
       Block 0 (field_0, field_1, field_2, field_3, field_4, field_5, field_6)
     in
-    cont done ($.)
+    cont ret ($.)

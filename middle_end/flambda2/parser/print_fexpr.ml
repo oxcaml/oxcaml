@@ -128,8 +128,8 @@ let continuation_id ppf ({ txt = s; loc = _ } : continuation_id) =
 
 let special_continuation ppf special_cont =
   match special_cont with
-  | Done -> Format.fprintf ppf "done"
-  | Error -> Format.fprintf ppf "error"
+  | Done -> Format.fprintf ppf "ret"
+  | Error -> Format.fprintf ppf "exn"
 
 let continuation ppf (cont : continuation) =
   match cont with

@@ -141,4 +141,4 @@ in
 let $f3_returning_a_3 = closure f3_returning_a_2_1 @f3_returning_a &toplevel
 in
 let $. = Block 0 ($f1_1, $f2_2, $f3_returning_a_3) in
-cont done ($.)
+cont ret ($.)

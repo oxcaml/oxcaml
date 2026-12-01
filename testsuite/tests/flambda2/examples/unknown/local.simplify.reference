@@ -92,24 +92,24 @@ and code rec loopify(never) size(19) newer_version_of(length_2)
            cont k (int_add))
 in
 apply direct(length_2_1 &toplevel)
-  ($length_20 : _ -> imm tagged) ($const_block_3) -> k1 * error
+  ($length_20 : _ -> imm tagged) ($const_block_3) -> k1 * exn
   where k1 (apply_result : imm tagged) =
     let prim = %phys_eq (apply_result, 1) in
     switch prim
-      | 0 -> error pop(regular error) ($Pmakeblock_6)
+      | 0 -> exn pop(regular exn) ($Pmakeblock_6)
       | 1 -> k
   where k =
     (apply direct(length_2_1 &toplevel) inlining_state(depth(30))
        ($length_20 ~ depth unroll 1 2 -> unroll 0 3 : _ -> imm tagged)
          (0)
-         -> k1 * error
+         -> k1 * exn
        where k1 (apply_result : imm tagged) =
          let int_add = %int_barith.add (1, apply_result) in
          let int_add_1 = %int_barith.add (1, int_add) in
          let int_add_2 = %int_barith.add (1, int_add_1) in
          let prim = %phys_eq (int_add_2, 3) in
          switch prim
-           | 0 -> error pop(regular error) ($Pmakeblock_8)
+           | 0 -> exn pop(regular exn) ($Pmakeblock_8)
            | 1 -> k
        where k =
          let `region` = %begin_region () in
@@ -129,14 +129,14 @@ apply direct(length_2_1 &toplevel)
            apply direct(map_local_1_1 &toplevel &`region` &ghost_region)
              ($map_local_19 : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
                ($`fn[local.ml:32,27--43]_21`, $const_block_2)
-               -> k1 * error)
+               -> k1 * exn)
             where k1 (ms : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
               (apply direct(length_2_1 &toplevel)
-                 ($length_20 : _ -> imm tagged) (ms) -> k1 * error
+                 ($length_20 : _ -> imm tagged) (ms) -> k1 * exn
                  where k1 (apply_result : imm tagged) =
                    let prim = %phys_eq (apply_result, 3) in
                    switch prim
-                     | 0 -> error pop(regular error) ($Pmakeblock_10)
+                     | 0 -> exn pop(regular exn) ($Pmakeblock_10)
                      | 1 -> k)
             where k =
               let `unit` = %end_region (`region`) in
@@ -305,18 +305,16 @@ apply direct(length_2_1 &toplevel)
               (apply direct(spans_5_1 &toplevel &region_1 &ghost_region_1)
                  ($spans_23 : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
                    ($is_even_25, $const_block_15)
-                   -> k1 * error
+                   -> k1 * exn
                  where k1
                          (even_spans :
                             [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
                    (apply direct(length_2_1 &toplevel)
-                      ($length_20 : _ -> imm tagged)
-                        (even_spans)
-                        -> k1 * error
+                      ($length_20 : _ -> imm tagged) (even_spans) -> k1 * exn
                       where k1 (apply_result : imm tagged) =
                         let prim = %phys_eq (apply_result, 3) in
                         switch prim
-                          | 0 -> error pop(regular error) ($Pmakeblock_17)
+                          | 0 -> exn pop(regular exn) ($Pmakeblock_17)
                           | 1 -> k)
                  where k =
                    let unit_2 = %end_region (region_1) in
@@ -330,4 +328,4 @@ apply direct(length_2_1 &toplevel)
                               $find_span_24,
                               $is_even_25)
                    in
-                   cont done ($.))))
+                   cont ret ($.))))

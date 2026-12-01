@@ -19,4 +19,4 @@ let code loopify(never) size(1) newer_version_of(b_1)
 in
 let $b_3 = closure b_1_1 @b &toplevel in
 let $. = Block 0 ($a_2, $b_3) in
-cont done ($.)
+cont ret ($.)

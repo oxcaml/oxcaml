@@ -370,8 +370,8 @@ let apply_cont env acc ({ cont; args; trap_action } : Fexpr.apply_cont) =
    then
      let cont_str =
        match cont with
-       | Special Done -> "done"
-       | Special Error -> "error"
+       | Special Done -> "ret"
+       | Special Error -> "exn"
        | Named { txt = cont_id; _ } -> cont_id
      in
      Misc.fatal_errorf "wrong continuation arity %s" cont_str);

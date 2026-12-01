@@ -21,4 +21,4 @@ and code rec loopify(never) size(21) newer_version_of(f_0)
            cont k (int_add))
 in
 let $. = Block 0 ($f_1, 47) in
-cont done ($.)
+cont ret ($.)

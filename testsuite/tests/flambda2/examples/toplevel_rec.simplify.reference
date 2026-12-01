@@ -35,4 +35,4 @@ and code rec loopify(never) size(10) newer_version_of(f_0)
   with { z = z }
 in
 let $. = Block 0 (z, $f_1, $g_2) in
-cont done ($.)
+cont ret ($.)

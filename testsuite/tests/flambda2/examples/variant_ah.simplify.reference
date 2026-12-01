@@ -35,4 +35,4 @@ let $shouldn't_alloc_2 =
   closure shouldn't_alloc_1_1 @shouldn't_alloc &toplevel
 in
 let $. = Block 0 ($maybe_1, $shouldn't_alloc_2) in
-cont done ($.)
+cont ret ($.)

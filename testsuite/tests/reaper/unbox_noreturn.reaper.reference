@@ -55,4 +55,4 @@ let code loopify(never) size(45) newer_version_of(run_0)
 in
 let $run_1 = closure run_0_1 @run &toplevel in
 let $. = Block 0 ($run_1) in
-cont done ($.)
+cont ret ($.)
