@@ -45,3 +45,21 @@ check_reject structured "_CamlU3FooFu11G2A_funcsub"
 # [__caml...]; that's a structured-scheme shape ([__Caml...]).
 check_reject flat1 '__camlFoo__bar_0'
 check_reject flat0 '__camlFoo__bar_0'
+
+# Options that the C implementation, which only implements the default
+# behavior, would ignore are refused with a usage error rather than
+# silently dropped. [--format auto] is the default and is accepted.
+check_refused () {
+  if ${OCAMLFILT} "$@" _CamlU3FooF3bar > /dev/null 2>&1; then
+    echo "UNEXPECTEDLY ACCEPTED: $*"
+    exit 1
+  else
+    echo "refused: $*"
+  fi
+}
+check_refused --c-implementation --stamps
+check_refused --c-implementation --specialization-site
+check_refused --c-implementation --format structured
+check_refused --stamps --c-implementation --format flat1
+echo "accepted: --c-implementation --format auto ->" \
+  "$(${OCAMLFILT} --c-implementation --format auto _CamlU3FooF3bar)"
