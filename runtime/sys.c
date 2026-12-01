@@ -133,14 +133,7 @@ static void caml_sys_check_path(value name)
 
 static void report_stats(void)
 {
-<<<<<<< OxCaml
-||||||| Upstream OCaml
   caml_domain_state* domain_state = Caml_state;
-  struct gc_stats s;
-
-=======
-  caml_domain_state* domain_state = Caml_state;
-  struct gc_stats s;
 
   /* Report the minor heap allocation outstanding at exit, which no
      collection will ever report. With [cleanup_on_exit] the collection in
@@ -152,7 +145,6 @@ static void report_stats(void)
     caml_ev_minor_allocated((uintnat)domain_state->young_end
                             - (uintnat)domain_state->young_ptr);
 
->>>>>>> ocaml/ocaml#15068
   if ((atomic_load_relaxed(&caml_verb_gc) & CAML_GC_MSG_STATS) != 0) {
     caml_report_gc_stats();
     caml_stack_stats_print();
