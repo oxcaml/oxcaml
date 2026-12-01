@@ -1,4 +1,19 @@
 ; oxcaml-fdo-decode: reads the FDO metadata of OxCaml executables.
+;
+; We also build in the boot context ("default") for Merlin. There, [unix] is
+; not in [libraries], as that would build otherlibs/unix/ with the system
+; compiler (and that won't work since that's for oxcaml...). Instead, we use
+; the system compiler's own unix library as in chamelon/.
+
+(library
+ (name fdo_decode)
+ (modes native)
+ (flags
+  (:standard -w +a-40-41-42 -I %{ocaml_where}/unix))
+ (libraries ocamlcommon compiler_owee)
+ (modules elf_info fdo_metadata_decode)
+ (enabled_if
+  (= %{context_name} "default")))
 
 (library
  (name fdo_decode)
@@ -6,7 +21,21 @@
  (flags
   (:standard -w +a-40-41-42))
  (libraries ocamlcommon compiler_owee unix)
- (modules elf_info fdo_metadata_decode))
+ (modules elf_info fdo_metadata_decode)
+ (enabled_if
+  (= %{context_name} "main")))
+
+(executable
+ (name oxcaml_fdo_decode)
+ (modes native)
+ (flags
+  (:standard -w +a-40-41-42-70))
+ (ocamlopt_flags
+  (:standard -I %{ocaml_where}/unix unix.cmxa))
+ (libraries fdo_decode ocamlcommon)
+ (modules oxcaml_fdo_decode)
+ (enabled_if
+  (= %{context_name} "default")))
 
 (executable
  (name oxcaml_fdo_decode)
@@ -14,10 +43,14 @@
  (flags
   (:standard -w +a-40-41-42-70))
  (libraries fdo_decode ocamlcommon)
- (modules oxcaml_fdo_decode))
+ (modules oxcaml_fdo_decode)
+ (enabled_if
+  (= %{context_name} "main")))
 
 (install
  (files
   (oxcaml_fdo_decode.exe as oxcaml-fdo-decode))
  (section bin)
- (package ocaml))
+ (package ocaml)
+ (enabled_if
+  (= %{context_name} "main")))

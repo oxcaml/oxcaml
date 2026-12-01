@@ -29,10 +29,9 @@
 (** Reads back the [".debug_fdo_metadata"] section of an executable (see
     [Fdo_metadata_format]). *)
 
-(** Raised on a malformed section, with a message. *)
 exception Malformed of string
 
-(** The fragments of the section, concatenated. *)
+(** The concatenated fragments of the section. *)
 type t = int64 Fdo_metadata_format.t
 
 (** Parses the section, given the executable's [".debug_str"] section for the
