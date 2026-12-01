@@ -3293,6 +3293,7 @@ let close_functions acc external_env ~current_alloc_region ~current_region
               Flambda_kind.With_subkind.non_null_value_subkind kind
             with
             | Tagged_immediate -> true
+            | Variant { non_consts; _ } -> Tag.Scannable.Map.is_empty non_consts
             | _ -> false
           in
           Ident.Map.add id

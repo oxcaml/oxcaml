@@ -505,6 +505,12 @@ module Block_access_field_kind = struct
   let from_kind kind =
     match K.With_subkind.non_null_value_subkind kind with
     | Tagged_immediate -> Immediate
+    | Variant { non_consts; _ }
+      when Tag.Scannable.Map.is_empty non_consts
+           && (match K.With_subkind.nullable kind with
+              | Non_nullable -> true
+              | Nullable -> false) ->
+      Immediate
     | Anything | Boxed_float32 | Boxed_float | Boxed_int32 | Boxed_int64
     | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512 | Variant _
     | Float_block _ | Float_array | Immediate_array | Value_array
@@ -610,9 +616,9 @@ module Block_access_kind = struct
   let from_block_shape (block_shape : K.Block_shape.t)
       ~(index : Target_ocaml_int.t) ~(result_kind : K.With_subkind.t) : t =
     let field_kind_of_value_subkind () : Block_access_field_kind.t =
-      if K.With_subkind.equal result_kind K.With_subkind.tagged_immediate
-      then Immediate
-      else Any_value
+      match K.With_subkind.nullable result_kind with
+      | Nullable -> Any_value
+      | Non_nullable -> Block_access_field_kind.from_kind result_kind
     in
     match block_shape with
     | Scannable Value_only ->
