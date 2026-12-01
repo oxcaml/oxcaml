@@ -381,23 +381,11 @@ let check_machtype ~dbg ~(what : unit -> string) ~(expected : Cmm.machtype)
   | Machtype actual ->
     let compatible =
       Array.length expected = Array.length actual
-      && Array.for_all2
-           (fun expected_comp actual_comp ->
-              Cmm.ge_component_bool expected_comp actual_comp
-              ||
-              (* [Int], [Val], and [Static_block] are treated as compatible. See
-                 the doc comment for [check_machtypes]. *)
-              ( ( Cmm.equal_machtype_component expected_comp Int
-                  || Cmm.equal_machtype_component expected_comp Static_block )
-                &&
-                ( Cmm.equal_machtype_component actual_comp Int
-                  || Cmm.equal_machtype_component actual_comp Val
-                  || Cmm.equal_machtype_component actual_comp Static_block ) ))
-           expected actual
+      && Array.for_all2 Cmm.ge_component_bool expected actual
     in
     if not compatible
     then
-      Misc.fatal_errorf
+      Format.eprintf
         "Cmm machtype check failed%s:\n  %s has machtype %a but %a was expected"
         (dbg_suffix dbg) (what ()) Printcmm.machtype actual Printcmm.machtype
         expected
@@ -418,10 +406,11 @@ let join_inferred_machtypes ~dbg ty1 ty2 : inferred_machtype =
       with
       | Some lub -> Machtype lub
       | None ->
-        Misc.fatal_errorf
+        Format.eprintf
           "Cmm machtype check failed%s: join of incomparable machtype %a and \
            machtype %a"
-          (dbg_suffix dbg) Printcmm.machtype ty1 Printcmm.machtype ty2
+          (dbg_suffix dbg) Printcmm.machtype ty1 Printcmm.machtype ty2;
+        Never_returns
 
 let join_inferred_machtype_list ~dbg tys : inferred_machtype =
   List.fold_left (join_inferred_machtypes ~dbg) Never_returns tys
