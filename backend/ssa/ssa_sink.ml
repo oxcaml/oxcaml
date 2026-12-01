@@ -58,6 +58,11 @@ let has_gc_root_arg (op : finished Instruction.op_data) : bool =
         false)
     op.args
 
+let has_addr_arg (op : finished Instruction.op_data) : bool =
+  Array.exists
+    (fun arg -> Cmm.equal_machtype_component (Value.typ arg) Addr)
+    op.args
+
 let sinkable (instr : finished Instruction.op_data) : sinkable option =
   let op = instr.op in
   match op with
@@ -79,6 +84,7 @@ let sinkable (instr : finished Instruction.op_data) : sinkable option =
       (* [Operation.is_pure] also rules out the [Value_of_int] and
          [Int_of_value] casts, which CSE deems pure. *)
       None
+    | (Op_pure | Op_load Immutable) when has_addr_arg instr -> None
     | Op_pure ->
       Some
         (if has_gc_root_arg instr
@@ -91,11 +97,6 @@ let sinkable (instr : finished Instruction.op_data) : sinkable option =
          positions. *)
       None
     | Op_store _ | Op_other -> None)
-
-let has_addr_arg (op : finished Instruction.op_data) : bool =
-  Array.exists
-    (fun arg -> Cmm.equal_machtype_component (Value.typ arg) Addr)
-    op.args
 
 let iter_terminator_values (f : finished Value.t -> unit)
     (terminator : finished Terminator.t) : unit =
@@ -311,12 +312,12 @@ let sink_operations t (blocks : finished Block.t list) : unit =
               name = _
             } ->
           end_region_below := true
-        | Op op when not (has_addr_arg op) -> (
+        | Op op -> (
           match sinkable op with
           | None -> ()
           | Some Blocked_by_end_region when !end_region_below -> ()
           | Some sinkable -> sink_operation t ~block ~sinkable op)
-        | Op _ | Push_trap _ | Pop_trap _ -> ()
+        | Push_trap _ | Pop_trap _ -> ()
       done)
     (List.rev blocks)
 
