@@ -147,8 +147,6 @@ module Env : sig
 
   val bind_bound_var : t -> Bound_var.t -> Fexpr.variable * t
 
-  val bind_code_id : t -> Code_id.t -> Fexpr.code_id * t
-
   val bind_named_continuation : t -> Continuation.t -> Fexpr.continuation_id * t
 
   val bind_special_continuation :
@@ -180,22 +178,6 @@ end = struct
     let name v = raw_name v
 
     let stamp v = Some (name_stamp v)
-
-    let add_tag = default_add_tag
-
-    let mk_fexpr_id name = name |> nowhere
-  end)
-
-  module Code_id_name_map = Global_name_map (struct
-    include Code_id
-
-    type fexpr_id = Fexpr.code_id
-
-    let desc = "code id"
-
-    let name v = Code_id.name v
-
-    let stamp _ = None
 
     let add_tag = default_add_tag
 
@@ -255,7 +237,6 @@ end = struct
 
   type t =
     { variables : Variable_name_map.t;
-      code_ids : Code_id_name_map.t;
       function_slots : Function_slot_name_map.t;
       vars_within_closures : Value_slot_name_map.t;
       continuations : Continuation_name_map.t;
@@ -264,7 +245,6 @@ end = struct
 
   let create () =
     { variables = Variable_name_map.empty;
-      code_ids = Code_id_name_map.create ();
       function_slots = Function_slot_name_map.create ();
       vars_within_closures = Value_slot_name_map.create ();
       continuations = Continuation_name_map.empty;
@@ -276,10 +256,6 @@ end = struct
     v, { t with variables }
 
   let bind_bound_var t v = bind_var t (v |> Bound_var.var)
-
-  let bind_code_id t c =
-    let c = Code_id_name_map.translate t.code_ids c in
-    c, t
 
   let bind_named_continuation t c =
     let c, continuations = Continuation_name_map.bind t.continuations c in
@@ -295,6 +271,16 @@ end = struct
   let bind_toplevel_alloc_region t v = { t with toplevel_alloc_region = Some v }
 
   let find_var_exn t v = Variable_name_map.find_exn t.variables v
+
+  let find_compilation_unit cunit =
+    let ident =
+      Compilation_unit.name cunit |> Compilation_unit.Name.to_string
+    in
+    let linkage_name = Compilation_unit.full_path_as_string cunit in
+    let linkage_name =
+      if String.equal ident linkage_name then None else Some linkage_name
+    in
+    { Fexpr.ident; linkage_name }
 
   let find_symbol_exn _t s =
     match Symbol.as_compilation_unit_and_name s with
@@ -313,19 +299,19 @@ end = struct
       if is_local
       then Fexpr.Qualified (None, name) |> nowhere
       else
-        let cunit =
-          let ident =
-            Compilation_unit.name cunit |> Compilation_unit.Name.to_string
-          in
-          let linkage_name = Compilation_unit.full_path_as_string cunit in
-          let linkage_name =
-            if String.equal ident linkage_name then None else Some linkage_name
-          in
-          { Fexpr.ident; linkage_name }
-        in
+        let cunit = find_compilation_unit cunit in
         Fexpr.Qualified (Some cunit, name) |> nowhere
 
-  let find_code_id_exn t c = Code_id_name_map.translate t.code_ids c
+  let find_code_id_exn _t c =
+    let cunit = Code_id.get_compilation_unit c in
+    let is_local = Current_unit.is_current cunit in
+    if is_local
+    then Fexpr.Unqualified (Code_id.name c) |> nowhere
+    else
+      let cunit = find_compilation_unit cunit in
+      Fexpr.Qualified
+        (Some cunit, Some (Code_id.linkage_name c |> Linkage_name.to_string))
+      |> nowhere
 
   let find_continuation_exn t c =
     Continuation_name_map.find_exn t.continuations c

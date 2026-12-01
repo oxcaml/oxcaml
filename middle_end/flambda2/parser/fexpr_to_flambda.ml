@@ -316,7 +316,9 @@ let set_of_closures env fun_decls value_slots =
       let code_id = find_code_id env fun_decl.code_id in
       let function_slot =
         (* By default, pun the code id as the function slot *)
-        fun_decl.function_slot |> Option.value ~default:fun_decl.code_id
+        fun_decl.function_slot
+        |> Option.value
+             ~default:{ fun_decl.code_id with txt = Code_id.name code_id }
       in
       let function_slot = find_function_slot env function_slot in
       function_slot, code_id
@@ -601,9 +603,11 @@ let rec expr env acc (e : Fexpr.expr) : _ * RE.t =
           let closure_binding env
               ({ symbol; fun_decl = { function_slot; code_id; _ } } :
                 Fexpr.static_closure_binding) =
+            let code_id_name = find_code_id env code_id |> Code_id.name in
             let symbol = declare_symbol env symbol in
             let function_slot =
-              function_slot |> Option.value ~default:code_id
+              function_slot
+              |> Option.value ~default:{ code_id with txt = code_id_name }
             in
             let function_slot = find_function_slot env function_slot in
             (function_slot, symbol), env
@@ -1037,8 +1041,10 @@ and inlined_goto env acc (handler_body : Fexpr.expr) =
 
 let bind_all_code_ids_and_function_slots env (unit : Fexpr.flambda_unit) =
   let add_code_id_of_slot code_ids_of_slots (fun_decl : Fexpr.fun_decl) =
+    let code_id = find_code_id env fun_decl.code_id in
     ( fun_decl.code_id,
-      Option.value fun_decl.function_slot ~default:fun_decl.code_id )
+      Option.value fun_decl.function_slot
+        ~default:{ fun_decl.code_id with txt = Code_id.name code_id } )
     :: code_ids_of_slots
   in
   let rec go env fs_size_of_code_ids code_ids_of_slots (e : Fexpr.expr) =

@@ -87,6 +87,7 @@ let make_boxed_const_int (i, m) : static_data =
 %token AT    [@symbol "@"]
 %token BLANK [@symbol "_"]
 %token CARET [@symbol "^"]
+%token<Fexpr.qualname> CODE_ID
 %token COLON  [@symbol ":"]
 %token COMMA [@symbol ","]
 %token DOT   [@symbol "."]
@@ -1002,7 +1003,8 @@ rec_info:
 ;
 
 code_id:
-  | v = variable { v }
+  | v = IDENT { make_located (Fexpr.Unqualified v) ($startpos, $endpos) }
+  | c = CODE_ID  { make_located c ($startpos, $endpos) }
 ;
 
 code_size:

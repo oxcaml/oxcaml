@@ -126,16 +126,96 @@ let fresh_var env { Fexpr.txt = name; loc = _ } k =
   (* CR sspies: In the future, try to improve the debug UID propagation here. *)
   v, v_duid, { env with variables = VM.add name v env.variables }
 
-let fresh_or_existing_code_id env { Fexpr.txt = name; loc = _ } =
-  match DM.find_opt env.code_ids name with
-  | Some code_id -> code_id
-  | None ->
-    let c =
-      Code_id.create ~name ~slot_stamp:None ~debug:Debuginfo.none
-        (Current_unit.get_cu_exn ())
+let compilation_unit { Fexpr.ident; linkage_name } =
+  (* CR lmaurer: This ignores the ident when the linkage name is given; is that
+     what we want? Why did we have the ability to specify both? *)
+  let linkage_name = linkage_name |> Option.value ~default:ident in
+  Compilation_unit.of_string linkage_name
+
+let fresh_or_existing_code_id env { Fexpr.txt = qualname; loc = _ } =
+  match qualname with
+  | Fexpr.Qualified (cunit, name) -> (
+    let cunit =
+      match cunit with
+      | None -> Current_unit.get_cu_exn ()
+      | Some cunit -> compilation_unit cunit
     in
-    DM.add env.code_ids name c;
-    c
+    match name with
+    | None -> Misc.fatal_error "Code ids must have an explicit name"
+    | Some linkage_name -> (
+      match Structured_mangling.Parse.parse linkage_name with
+      | None -> (
+        let linkage_name = Linkage_name.of_string linkage_name in
+        match
+          Flambda2_import.Symbol.unsafe_create cunit linkage_name
+          |> Flambda2_import.Symbol.as_compilation_unit_and_name
+        with
+        | None ->
+          Misc.fatal_errorf "Invalid flat name for code id: %a"
+            Linkage_name.print linkage_name
+        | Some (cunit, name) ->
+          let name =
+            if String.ends_with ~suffix:"_code" name
+            then String.sub name 0 (String.length name - String.length "_code")
+            else name
+          in
+          (* strip name_stamp *)
+          let name =
+            match String.rindex name '_' with
+            | i -> String.sub name 0 i
+            | exception Invalid_argument _ ->
+              Misc.fatal_errorf "Invalid flat name for code id: %a"
+                Linkage_name.print linkage_name
+          in
+          (* Extract slot stamp *)
+          let name, slot_stamp =
+            match String.rindex name '_' with
+            | exception Invalid_argument _ ->
+              Misc.fatal_errorf "Invalid flat name for code id: %a"
+                Linkage_name.print linkage_name
+            | i -> (
+              let slot_stamp =
+                String.sub name (i + 1) (String.length name - i - 1)
+              in
+              match int_of_string_opt slot_stamp with
+              | None -> name, None
+              | Some slot_stamp -> String.sub name 0 i, Some slot_stamp)
+          in
+          Code_id.unsafe_create ~name ~slot_stamp ~debug:Debuginfo.none cunit
+            linkage_name)
+      | Some path ->
+        let rec extract_name_and_stamps stamps : _ Structured_mangling.path -> _
+            = function
+          | [] -> assert false
+          | Stamp stamp :: rev_path ->
+            extract_name_and_stamps (stamp :: stamps) rev_path
+          | Function name :: _ -> name, stamps
+          | ( Compilation_unit _ | Inline_marker | Module _ | Anonymous_module _
+            | Class _ | Anonymous_function _ | Lazy _ | Partial_function _ )
+            :: _ ->
+            assert false
+        in
+        let name, stamps = extract_name_and_stamps [] (List.rev path) in
+        let slot_stamp =
+          match stamps with
+          | [_name_stamp] -> None
+          | [slot_stamp; _name_stamp] -> Some slot_stamp
+          | _ ->
+            Misc.fatal_errorf "Invalid structured mangling name for code id: %s"
+              linkage_name
+        in
+        Code_id.unsafe_create ~name ~slot_stamp ~debug:Debuginfo.none cunit
+          (Linkage_name.of_string linkage_name)))
+  | Fexpr.Unqualified name -> (
+    match DM.find_opt env.code_ids name with
+    | Some code_id -> code_id
+    | None ->
+      let c =
+        Code_id.create ~name ~slot_stamp:None ~debug:Debuginfo.none
+          (Current_unit.get_cu_exn ())
+      in
+      DM.add env.code_ids name c;
+      c)
 
 let fresh_function_slot env { Fexpr.txt = name; loc = _ } ~size =
   let c = Function_slot.create (Current_unit.get_cu_exn ()) ~name ~size in
@@ -166,12 +246,6 @@ let print_scoped_location ppf loc =
   match (loc : Lambda.scoped_location) with
   | Loc_unknown -> Format.pp_print_string ppf "Unknown"
   | Loc_known { loc; _ } -> Location.print_loc ppf loc
-
-let compilation_unit { Fexpr.ident; linkage_name } =
-  (* CR lmaurer: This ignores the ident when the linkage name is given; is that
-     what we want? Why did we have the ability to specify both? *)
-  let linkage_name = linkage_name |> Option.value ~default:ident in
-  Compilation_unit.of_string linkage_name
 
 let get_symbol (_env : env) { Fexpr.txt = qualname; loc = _ } =
   match qualname with

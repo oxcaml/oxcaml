@@ -237,11 +237,12 @@ let value_slots env map =
     (map |> Value_slot.Map.bindings)
 
 let function_declaration env code_id function_slot alloc : Fexpr.fun_decl =
+  let code_id_name = Code_id.name code_id in
   let code_id = Env.find_code_id_exn env code_id in
   let function_slot = Env.translate_function_slot env function_slot in
   (* Omit the function slot when possible *)
   let function_slot =
-    if String.equal code_id.txt function_slot.txt
+    if String.equal code_id_name function_slot.txt
     then None
     else Some function_slot
   in
@@ -822,113 +823,6 @@ and switch_expr env switch : Fexpr.expr =
   in
   Switch { scrutinee; cases }
 
-(* Iter on all sets of closures of a given program. *)
-module Iter = struct
-  let rec expr f_c f_s e =
-    match (Expr.descr e : Expr.descr) with
-    | Let e' -> let_expr f_c f_s e'
-    | Let_cont e' -> let_cont f_c f_s e'
-    | Apply e' -> apply_expr f_c f_s e'
-    | Apply_cont e' -> apply_cont f_c f_s e'
-    | Switch e' -> switch f_c f_s e'
-    | Invalid { message = _ } -> ()
-
-  and named let_expr (bound_pattern : Bound_pattern.t) f_c f_s n =
-    match (n : Named.t) with
-    | Simple _ | Prim _ | Rec_info _ -> ()
-    | Set_of_closures (s, _alloc_mode) ->
-      let is_phantom =
-        Name_mode.is_phantom (Bound_pattern.name_mode bound_pattern)
-      in
-      f_s ~closure_symbols:None ~is_phantom s
-    | Static_consts consts -> (
-      match bound_pattern with
-      | Static bound_static -> static_consts f_c f_s bound_static consts
-      | Singleton _ | Set_of_closures _ ->
-        Misc.fatal_errorf
-          "[Static_const] can only be bound to a [Static] pattern:@ %a"
-          Let.print let_expr)
-
-  and let_expr f_c f_s t =
-    Let.pattern_match t ~f:(fun bound_pattern ~body ->
-        let e = Let.defining_expr t in
-        named t bound_pattern f_c f_s e;
-        expr f_c f_s body)
-
-  and let_cont f_c f_s (let_cont : Flambda.Let_cont.t) =
-    match let_cont with
-    | Non_recursive { handler; _ } ->
-      Non_recursive_let_cont_handler.pattern_match handler ~f:(fun k ~body ->
-          let h = Non_recursive_let_cont_handler.handler handler in
-          let_cont_aux f_c f_s k h body)
-    | Recursive handlers ->
-      Recursive_let_cont_handlers.pattern_match handlers
-        ~f:(fun ~invariant_params:_ ~body conts ->
-          assert (not (Continuation_handlers.contains_exn_handler conts));
-          let_cont_rec f_c f_s conts body)
-
-  and let_cont_aux f_c f_s k h body =
-    continuation_handler f_c f_s k h;
-    expr f_c f_s body
-
-  and let_cont_rec f_c f_s conts body =
-    let map = Continuation_handlers.to_map conts in
-    Continuation.Lmap.iter (continuation_handler f_c f_s) map;
-    expr f_c f_s body
-
-  and continuation_handler f_c f_s _ h =
-    Continuation_handler.pattern_match h ~f:(fun _ ~handler ->
-        expr f_c f_s handler)
-
-  (* Expression application, continuation application and Switches only use
-     single expressions and continuations, so no sets_of_closures can
-     syntatically appear inside. *)
-  and apply_expr _ _ _ = ()
-
-  and apply_cont _ _ _ = ()
-
-  and switch _ _ _ = ()
-
-  and static_consts f_c f_s bound_static static_consts =
-    Static_const_group.match_against_bound_static static_consts bound_static
-      ~init:()
-      ~code:(fun () code_id (code : Code.t) ->
-        f_c ~id:code_id (Some code);
-        let params_and_body = Code.params_and_body code in
-        Function_params_and_body.pattern_match params_and_body
-          ~f:(fun
-              ~return_continuation:_
-              ~exn_continuation:_
-              _
-              ~body
-              ~my_closure:_
-              ~is_my_closure_used:_
-              ~my_alloc_mode:_
-              ~my_depth:_
-              ~free_names_of_body:_
-            -> expr f_c f_s body))
-      ~deleted_code:(fun () code_id -> f_c ~id:code_id None)
-      ~set_of_closures:(fun () ~closure_symbols set_of_closures ->
-        f_s ~closure_symbols:(Some closure_symbols) ~is_phantom:false
-          set_of_closures)
-      ~block_like:(fun () _ _ -> ())
-end
-
-let ignore_code ~id:_ _ = ()
-
-let ignore_set_of_closures ~closure_symbols:_ ~is_phantom:_ _ = ()
-
-let iter ?(code = ignore_code) ?(set_of_closures = ignore_set_of_closures) unit
-    =
-  Iter.expr code set_of_closures (Flambda_unit.body unit)
-
-let bind_all_code_ids env unit =
-  let env = ref env in
-  iter unit ~code:(fun ~id _code ->
-      let _id, new_env = Env.bind_code_id !env id in
-      env := new_env);
-  !env
-
 let conv flambda_unit =
   let done_ = Flambda_unit.return_continuation flambda_unit in
   let error = Flambda_unit.exn_continuation flambda_unit in
@@ -939,8 +833,5 @@ let conv flambda_unit =
     Env.bind_toplevel_alloc_region env
       (Flambda_unit.toplevel_my_alloc_region flambda_unit)
   in
-  (* Bind all code ids in toplevel let bindings at the start, since they don't
-     necessarily occur in dependency order *)
-  let env = bind_all_code_ids env flambda_unit in
   let body = expr env (Flambda_unit.body flambda_unit) in
   { Fexpr.body }

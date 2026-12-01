@@ -117,8 +117,14 @@ let variable ppf { txt = s; loc = _ } =
 let value_slot ppf { txt = s; loc = _ } =
   directive Flambda_colours.value_slot ident ppf s
 
-let code_id ppf ({ txt = s; loc = _ } : code_id) =
-  directive Flambda_colours.code_id ident ppf s
+let code_id0 ppf ({ txt; loc = _ } : code_id) =
+  match txt with
+  | Unqualified s -> ident ppf s
+  | Qualified _ ->
+    Format.pp_print_char ppf '#';
+    qualname ppf txt
+
+let code_id ppf s = directive Flambda_colours.code_id code_id0 ppf s
 
 let function_slot ppf ({ txt = s; loc = _ } : function_slot) =
   directive Flambda_colours.function_slot ident ppf s

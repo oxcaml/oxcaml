@@ -955,6 +955,12 @@ module Code_id = struct
     in
     Table.add !grand_table_of_code_ids data
 
+  let unsafe_create ~name ~slot_stamp ~debug compilation_unit linkage_name =
+    let data : Code_id_data.t =
+      { compilation_unit; name; slot_stamp; debug_info = debug; linkage_name }
+    in
+    Table.add !grand_table_of_code_ids data
+
   let rename t =
     let { Code_id_data.name; slot_stamp; debug_info; _ } = find_data t in
     create ~name ~slot_stamp ~debug:debug_info (Current_unit.get_cu_exn ())

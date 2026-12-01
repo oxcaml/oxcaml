@@ -275,6 +275,14 @@ module Code_id : sig
     Compilation_unit.t ->
     t
 
+  val unsafe_create :
+    name:string ->
+    slot_stamp:int option ->
+    debug:Debuginfo.t ->
+    Compilation_unit.t ->
+    Linkage_name.t ->
+    t
+
   val get_compilation_unit : t -> Compilation_unit.t
 
   val in_compilation_unit : t -> Compilation_unit.t -> bool

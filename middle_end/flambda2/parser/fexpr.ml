@@ -9,8 +9,6 @@ type variable = string located
 
 type continuation_id = string located
 
-type code_id = string located
-
 type function_slot = string located
 
 type value_slot = string located
@@ -26,6 +24,8 @@ type qualname =
       (** `$.`, `$.longname`, `$Other_unit.` and `$Other_unit.longname` *)
 
 type symbol = qualname located
+
+type code_id = qualname located
 
 type immediate = string
 
