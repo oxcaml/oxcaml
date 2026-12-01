@@ -3830,8 +3830,8 @@ let call_caml_apply extended_ty extended_args_type mut clos args pos mode
                   ( Ccmpi Ceq,
                     [ Cop
                         ( Casr,
-                          [ get_field_gen_given_memory_chunk Word_int mut
-                              clos 1 dbg;
+                          [ get_field_gen_given_memory_chunk Word_int mut clos 1
+                              dbg;
                             Cconst_int (pos_arity_in_closinfo, dbg) ],
                           dbg );
                       Cconst_int (List.length extended_args_type, dbg) ],
