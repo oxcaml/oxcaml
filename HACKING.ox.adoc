@@ -82,7 +82,7 @@ this tree builds (any other name is an error before anything runs):
   test programs link the debug runtime of the variant. With `TEST_ID` (see
   `testsuite/HACKING.adoc`), the runs for several variants can go on at
   once in one tree, as long as none of them rebuilds it, which `test`,
-  `test-one` and `promote-one` do.
+  `test-one`, `promote-one` and `test-variants` do.
 - The dune tests (`runtest`) and the minimizer (`minimizer`) build in the
   dune context of the variant, `main-<name>`, instead of `main`. There the
   boot compiler compiles the programs of the tests for the variant, and a
@@ -118,6 +118,20 @@ compiler's own sources, and no variable gives a default that `configure`
 compiles in (`--enable-flambda-invariants`, `--enable-keyword-edition`) to
 the programs that do not read `OCAMLPARAM`: a build of its own covers
 those.
+
+`make test-variants` runs the upstream testsuite once for every variant of
+the build, or for those of `TEST_VARIANTS`, one pass after the other:
+
+    $ make test-variants
+    $ make -j16 test-variants TEST_VARIANTS="base fp sc"
+
+It rebuilds once (`test-variants-no-rebuild` does not). Each pass is
+`test-no-rebuild` with its own `CODEGEN_VARIANT`, `TEST_ID` and `TESTLOG`,
+whatever the command is given for them, and writes its output to
+`_runtest/test-variants.<variant>.out`. The failures and the summary of
+every pass are printed together at the end, and the command fails if a pass
+did. `make promote-failed CODEGEN_VARIANT=<variant> TEST_ID=<variant>`
+promotes the failures of one pass.
 
 ## Debugging
 
