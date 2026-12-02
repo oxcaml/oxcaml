@@ -1452,17 +1452,18 @@ let () = test_loop ~loop_loc_first:false 10
 
 let () = test_loop ~loop_loc_first:false 20
 
-let () =
-  (* Between the calls only [x] and [z] occur initially. Rematerializing them
-     introduces uses of [a] and [p], retaining [p]'s reload and allowing [a] to
-     be rematerialized before [x] in the same split pass. *)
-  let ids = InstructionId.make_sequence () in
+(* Builders for CFGs that are run through the allocators. Calls take their
+   arguments in [arg0] and [arg1]. *)
+module Calls_cfg () = struct
+  let ids = InstructionId.make_sequence ()
+
   let instruction ?(arg = [||]) ?(res = [||]) desc =
     Cfg.make_instruction ~desc ~arg ~res ~stack_offset:0
       ~id:(InstructionId.get_and_incr ids)
       ()
-  in
-  let copy src dst = instruction (Op Move) ~arg:[| src |] ~res:[| dst |] in
+
+  let copy src dst = instruction (Op Move) ~arg:[| src |] ~res:[| dst |]
+
   let load src dst offset =
     instruction
       (Op
@@ -1473,7 +1474,7 @@ let () =
               is_atomic = false
             }))
       ~arg:[| src |] ~res:[| dst |]
-  in
+
   let block label body terminator =
     let block =
       { (Cfg.make_empty_block ~label terminator) with
@@ -1483,19 +1484,13 @@ let () =
     in
     List.iter (DLL.add_end block.body) body;
     block
-  in
-  let p = Reg.create Val in
-  let a = Reg.create Val in
-  let x = Reg.create Val in
-  let z = Reg.create Val in
-  let y = Reg.create Val in
-  let other = Reg.create Val in
-  let result = Reg.create Int in
-  let arg0 = Proc.phys_reg Val (P RAX) in
-  let arg1 = Proc.phys_reg Val (P RBX) in
-  let return_reg = Proc.phys_reg Int (P RAX) in
-  let middle_label = Label.new_label () in
-  let last_label = Label.new_label () in
+
+  let arg0 = Proc.phys_reg Val (P RAX)
+
+  let arg1 = Proc.phys_reg Val (P RBX)
+
+  let return_reg = Proc.phys_reg Int (P RAX)
+
   let call label_after =
     instruction
       (Call
@@ -1503,7 +1498,65 @@ let () =
            label_after
          })
       ~arg:[| arg0; arg1 |] ~res:[| arg0 |]
-  in
+
+  let layout ~fun_name ~params (blocks : Cfg.basic_block list) =
+    let cfg =
+      Cfg.create ~fun_name ~fun_args:[| arg0 |]
+        ~fun_codegen_options:[Use_regalloc_param params]
+        ~fun_dbg:Debuginfo.none ~fun_contains_calls:true
+        ~fun_num_stack_slots:(Stack_class.Tbl.make 0)
+        ~fun_poll:Lambda.Default_poll ~next_instruction_id:ids
+        ~fun_ret_type:Cmm.typ_int ~fun_phantom_lets:Backend_var.Map.empty
+        ~allowed_to_be_irreducible:false
+    in
+    List.iter (Cfg.add_block_exn cfg) blocks;
+    Cfg.register_predecessors_for_all_blocks cfg;
+    Cfg_with_layout.create cfg
+      ~layout:
+        (DLL.of_list
+           (List.map (fun (block : Cfg.basic_block) -> block.start) blocks))
+
+  let description layout =
+    Misc.protect_refs
+      [R (Oxcaml_flags.regalloc_validate, true)]
+      (fun () -> Regalloc_validate.Description.create layout)
+    |> Option.get
+
+  (* The rematerialized copies in [block], with their indices. *)
+  let copies rematerializations (block : Cfg.basic_block) =
+    DLL.to_list block.body
+    |> List.mapi (fun index instr -> index, instr)
+    |> List.filter_map (fun (index, instr) ->
+        match
+          Regalloc_rematerializations.find rematerializations instr.Cfg.id
+        with
+        | None -> None
+        | Some record -> Some (index, instr, record))
+
+  let validate_allocation description ~rematerializations allocated =
+    match
+      Regalloc_validate.test description ~rematerializations
+        (Cfg_with_infos.cfg_with_layout allocated)
+    with
+    | Ok _ -> ()
+    | Error error -> Misc.fatal_errorf "%a" Regalloc_validate.Error.print error
+end
+
+let () =
+  (* Between the calls only [x] and [z] occur initially. Rematerializing them
+     introduces uses of [a] and [p], retaining [p]'s reload and allowing [a] to
+     be rematerialized before [x] in the same split pass. *)
+  let module Builders = Calls_cfg () in
+  let open Builders in
+  let p = Reg.create Val in
+  let a = Reg.create Val in
+  let x = Reg.create Val in
+  let z = Reg.create Val in
+  let y = Reg.create Val in
+  let other = Reg.create Val in
+  let result = Reg.create Int in
+  let middle_label = Label.new_label () in
+  let last_label = Label.new_label () in
   let a_load = load p a 0 in
   let x_load = load a x 0 in
   let z_load = load p z 8 in
@@ -1523,47 +1576,21 @@ let () =
         copy result return_reg ]
       (instruction Return ~arg:[| return_reg |])
   in
-  let cfg =
-    Cfg.create ~fun_name:"cascading_rematerialization" ~fun_args:[| arg0 |]
-      ~fun_codegen_options:
-        [ Use_regalloc_param
-            [ "SPLIT_REMATERIALIZE:on";
-              "IRC_INTERF_THRESHOLD:0";
-              "STACK_SLOTS_THRESHOLD:1" ] ]
-      ~fun_dbg:Debuginfo.none ~fun_contains_calls:true
-      ~fun_num_stack_slots:(Stack_class.Tbl.make 0)
-      ~fun_poll:Lambda.Default_poll ~next_instruction_id:ids
-      ~fun_ret_type:Cmm.typ_int ~fun_phantom_lets:Backend_var.Map.empty
-      ~allowed_to_be_irreducible:false
-  in
-  List.iter (Cfg.add_block_exn cfg) [first; middle; last];
-  Cfg.register_predecessors_for_all_blocks cfg;
   let layout =
-    Cfg_with_layout.create cfg
-      ~layout:(DLL.of_list [first.start; middle.start; last.start])
+    layout ~fun_name:"cascading_rematerialization"
+      ~params:
+        [ "SPLIT_REMATERIALIZE:on";
+          "IRC_INTERF_THRESHOLD:0";
+          "STACK_SLOTS_THRESHOLD:1" ]
+      [first; middle; last]
   in
-  let description =
-    Misc.protect_refs
-      [R (Oxcaml_flags.regalloc_validate, true)]
-      (fun () -> Regalloc_validate.Description.create layout)
-    |> Option.get
-  in
+  let description = description layout in
   let prepared =
     match Regalloc_irc.run (Cfg_with_infos.make layout) with
     | Ok _ -> failwith "IRC did not fall back"
     | Error prepared -> prepared
   in
-  let copies =
-    DLL.to_list middle.body
-    |> List.mapi (fun index instr -> index, instr)
-    |> List.filter_map (fun (index, instr) ->
-        match
-          Regalloc_rematerializations.find prepared.rematerializations
-            instr.Cfg.id
-        with
-        | None -> None
-        | Some record -> Some (index, instr, record))
-  in
+  let copies = copies prepared.rematerializations middle in
   let find_copy (source : Cfg.basic Cfg.instruction) =
     List.find
       (fun (_, _, record) ->
@@ -1590,10 +1617,57 @@ let () =
   assert (Reg.Set.for_all Reg.is_stack stack_regs);
   assert (Regalloc_stack_slots.total_number_of_slots prepared.stack_slots = 1);
   assert (rematerializations == prepared.rematerializations);
-  (match
-     Regalloc_validate.test description ~rematerializations
-       (Cfg_with_infos.cfg_with_layout allocated)
-   with
-  | Ok _ -> ()
-  | Error error -> Misc.fatal_errorf "%a" Regalloc_validate.Error.print error);
+  validate_allocation description ~rematerializations allocated;
   Format.printf "Cascading rematerialization and IRC fallback: OK\n%!"
+
+let test_rematerialization_depth depth =
+  (* Between the calls only [x3] occurs initially. Rematerializing a link of the
+     chain [p -> x1 -> x2 -> x3] introduces a use of the previous link, which
+     can be rematerialized in turn, at most [depth] times. *)
+  let module Builders = Calls_cfg () in
+  let open Builders in
+  let p = Reg.create Val in
+  let x1 = Reg.create Val in
+  let x2 = Reg.create Val in
+  let x3 = Reg.create Val in
+  let sum = Reg.create Int in
+  let result = Reg.create Int in
+  let middle_label = Label.new_label () in
+  let last_label = Label.new_label () in
+  let first =
+    block Label.entry_label
+      [ copy arg0 p;
+        load p x1 0;
+        load x1 x2 0;
+        load x2 x3 0;
+        copy x3 arg0;
+        copy x3 arg1 ]
+      (call middle_label)
+  in
+  let middle =
+    block middle_label [copy x3 arg0; copy x3 arg1] (call last_label)
+  in
+  let last =
+    block last_label
+      [ instruction (Op (Intop Iadd)) ~arg:[| p; x1 |] ~res:[| sum |];
+        instruction (Op (Intop Iadd)) ~arg:[| sum; x2 |] ~res:[| result |];
+        copy result return_reg ]
+      (instruction Return ~arg:[| return_reg |])
+  in
+  let layout =
+    layout ~fun_name:"rematerialization_depth"
+      ~params:
+        [ "SPLIT_REMATERIALIZE:on";
+          Printf.sprintf "SPLIT_REMATERIALIZE_DEPTH:%d" depth ]
+      [first; middle; last]
+  in
+  let description = description layout in
+  let allocated, rematerializations =
+    Regalloc_ls.run (Cfg_with_infos.make layout)
+  in
+  (* [p] is not rematerializable, so at most three links are. *)
+  assert (List.length (copies rematerializations middle) = Int.min depth 3);
+  validate_allocation description ~rematerializations allocated;
+  Format.printf "Rematerialization depth %d: OK\n%!" depth
+
+let () = List.iter test_rematerialization_depth [0; 1; 2; 3; 4]

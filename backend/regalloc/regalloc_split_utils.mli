@@ -8,6 +8,11 @@ val split_around_loops : bool Regalloc_utils.Param.t
 
 val split_rematerialize : bool Regalloc_utils.Param.t
 
+(** Number of planning rounds during which a rematerialization can introduce
+    uses of its arguments at block entry (cf. [Regalloc_split_state.make]). It
+    bounds the length of a chain of rematerializations built that way. *)
+val split_rematerialize_depth : int Regalloc_utils.Param.t
+
 val indent : unit -> unit
 
 val dedent : unit -> unit

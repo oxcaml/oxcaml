@@ -16,6 +16,9 @@ let split_around_loops : bool Param.t =
 let split_rematerialize : bool Param.t =
   bool_of_param "SPLIT_REMATERIALIZE" ~default:false
 
+let split_rematerialize_depth : int Param.t =
+  int_of_param "SPLIT_REMATERIALIZE_DEPTH" ~default:3
+
 let log_function = Param.make (fun () -> make_log_function ~label:"split")
 
 let indent () = (Param.get log_function).indent ()

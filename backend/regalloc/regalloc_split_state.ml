@@ -660,11 +660,13 @@ module RewriteAsRematerialize : sig
     Cfg_with_infos.t ->
     uses:Uses.t ->
     definitely_defined:Definitely_defined.t Lazy.t ->
+    additional_uses:additional_uses ->
+    allow_new_uses:bool ->
     definitions_at_beginning:unqualified_definitions_at_beginning ->
     definition_kind Reg.Map.t Label.Map.t
 end = struct
-  let optimize cfg_with_infos ~uses ~definitely_defined
-      ~definitions_at_beginning =
+  let optimize cfg_with_infos ~uses ~definitely_defined ~additional_uses
+      ~allow_new_uses ~definitions_at_beginning =
     if debug
     then (
       log "RewriteAsRematerialize.optimize";
@@ -687,9 +689,16 @@ end = struct
               (* An argument must be live at the beginning of the block (so that
                  split keeps its value available there), set at most once (so
                  that this value is the one the source read), and definitely
-                 defined (so that it is not garbage on some path). *)
+                 defined (so that it is not garbage on some path). Unless new
+                 uses are allowed, it must also already be an additional use of
+                 the block. *)
+              let previous_uses =
+                additional_uses_in_block additional_uses label
+              in
               let is_arg_ok reg =
-                at_most_once_in uses live_at_beginning reg && is_available reg
+                at_most_once_in uses live_at_beginning reg
+                && is_available reg
+                && (allow_new_uses || Reg.Set.mem reg previous_uses)
               in
               Reg.Set.fold
                 (fun reg acc ->
@@ -933,12 +942,15 @@ let make cfg_with_infos =
   in
   let uses = Uses.compute cfg_with_infos in
   let definitely_defined = lazy (Definitely_defined.compute cfg_with_infos) in
+  let max_depth = Param.get split_rematerialize_depth in
   (* A rematerialization introduces argument uses at block entry. Replan with
      these uses so that their reloads are not moved past the copies or removed.
      Those reloads can themselves become rematerializations. The accumulated
      uses only grow, and each is already live at that block in the original CFG,
-     so this reaches a fixpoint without changing liveness or register names. *)
-  let rec plan additional_uses =
+     so this reaches a fixpoint without changing liveness or register names.
+     After [split_rematerialize_depth] rounds, rematerializations can no longer
+     introduce uses: the next round is then the last one. *)
+  let rec plan ~depth additional_uses =
     let destructions_at_end, definitions_at_beginning =
       if Param.get split_around_loops
       then
@@ -965,6 +977,7 @@ let make cfg_with_infos =
     in
     let definitions =
       RewriteAsRematerialize.optimize cfg_with_infos ~uses ~definitely_defined
+        ~additional_uses ~allow_new_uses:(depth < max_depth)
         ~definitions_at_beginning
     in
     let changed = ref false in
@@ -988,7 +1001,7 @@ let make cfg_with_infos =
         definitions additional_uses
     in
     if !changed
-    then plan additional_uses
+    then plan ~depth:(depth + 1) additional_uses
     else
       let phi_at_beginning =
         compute_phis cfg_with_infos ~destructions_at_end
@@ -1000,7 +1013,7 @@ let make cfg_with_infos =
         stack_slots = Regalloc_stack_slots.make ()
       }
   in
-  plan Label.Map.empty
+  plan ~depth:0 Label.Map.empty
 
 let destructions_at_end state = state.destructions_at_end
 
