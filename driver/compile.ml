@@ -80,21 +80,21 @@ let to_bytecode i Typedtree.{structure; coercion; argument_interface; _} =
     (Translmod.transl_implementation ~loc i.module_name)
   |> tlambda_to_bytecode i
 
-let emit_bytecode i
+let emit_bytecode i ~laws
       (bytecode, required_globals, main_module_block_format) =
   let cmo = Unit_info.cmo i.target in
   Misc.protect_output_to_file (Unit_info.Artifact.filename cmo) (fun oc ->
        bytecode
        |> Profile.(record ~accumulate:true generate)
          (Emitcode.to_file oc i.module_name cmo ~required_globals
-            ~main_module_block_format);
+            ~main_module_block_format ~laws);
     )
 
 let emit_lambda_program info program =
   match tlambda_to_bytecode info program with
   | Some bytecode
     when not (Clflags.should_stop_after Clflags.Compiler_pass.Lambda) ->
-    emit_bytecode info bytecode
+    emit_bytecode info ~laws:Laws_data.none bytecode
   | Some _ | None -> ()
 
 type starting_point =
@@ -121,7 +121,8 @@ let implementation_aux ~start_from ~source_file ~output_prefix
   match start_from with
   | Parsing ->
     let backend info typed =
-      Option.iter (emit_bytecode info) (to_bytecode info typed)
+      let laws = Laws_gen.generate ~unit:info.module_name typed in
+      Option.iter (emit_bytecode info ~laws) (to_bytecode info typed)
     in
     Compile_common.implementation
       ~hook_parse_tree:Fun.id
@@ -140,7 +141,8 @@ let implementation_aux ~start_from ~source_file ~output_prefix
       Translmod.transl_instance info.module_name ~runtime_args
         ~main_module_block_repr
     in
-    Option.iter (emit_bytecode info) (tlambda_to_bytecode info impl)
+    Option.iter (emit_bytecode info ~laws:Laws_data.none)
+      (tlambda_to_bytecode info impl)
 
 let implementation ~start_from ~source_file ~output_prefix ~keep_symbol_tables =
   let start_from = start_from |> starting_point_of_compiler_pass in
