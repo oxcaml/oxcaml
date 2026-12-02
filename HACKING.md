@@ -162,7 +162,11 @@ itself is built with; it is read once, by the first build of a tree, so run
 of the build that the tests and the minimizer run for, `base` when it is
 empty (see "Testing other codegen variants and runtimes" in
 `HACKING.ox.adoc`); an entry that sets it has `--enable-...` options in
-`config` with which `configure` fails if it cannot build that variant. Other
+`config` with which `configure` fails if it cannot build that variant, and
+`--with-codegen-variants=<that variant>`, so that the build makes no other
+variant. An entry that does not set it has `--disable-codegen-variants`,
+except `default` and `clang`, which build the variants that a plain
+`configure` selects. Other
 keys of an entry change these commands: `sysdeps` and `oxcaml_llvm_tag` name
 packages and tools to install first, the `musl-gcc` job also puts kernel
 headers in `C_INCLUDE_PATH`, `disable_testcases` names tests to delete,

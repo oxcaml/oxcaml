@@ -25,6 +25,10 @@ permissions: {}
 # compilation. Its configure options name the axes of the variant
 # (`--enable-stack-checks` for `sc`), which makes configure fail unless it
 # can build that variant; `make` fails too when the variant is not built.
+# An entry builds what its tests use: the tree of that one variant
+# (`--with-codegen-variants`), or none (`--disable-codegen-variants`) when
+# it tests `base`. `default` and `clang` build what a plain configure
+# selects.
 #
 # The `variants-*` jobs test every variant of one install, on x86_64 Linux
 # with the system's C compiler (gcc) and with clang, which the
@@ -89,6 +93,7 @@ jobs:
             sysdeps: gdb
 
           - name: dissector-assembler (x86_64-linux)
+            config: --disable-codegen-variants
             os: warp-ubuntu-latest-x64-8x
             oxcaml_llvm_tag: oxcaml-llvmize-16.0.6-minus3
             oxcaml_llvm_source_branch: llvmize-oxcaml
@@ -96,7 +101,7 @@ jobs:
             sysdeps: gdb
 
           - name: stack-checks (x86_64-linux)
-            config: --enable-stack-checks
+            config: --enable-stack-checks --with-codegen-variants=sc
             codegen_variant: sc
             os: warp-ubuntu-latest-x64-8x
             sysdeps: gdb
@@ -104,39 +109,39 @@ jobs:
           # Poll insertion with one domain: under `d=1` ocamltest skips the
           # tests that need several, which the next entry runs.
           - name: poll-insertion (x86_64-linux)
-            config: --enable-poll-insertion
+            config: --enable-poll-insertion --with-codegen-variants=poll
             codegen_variant: poll
             os: warp-ubuntu-latest-x64-8x
             ocamlrunparam: d=1
             sysdeps: gdb
 
           - name: multidomain (x86_64-linux)
-            config: --enable-poll-insertion
+            config: --enable-poll-insertion --with-codegen-variants=poll
             codegen_variant: poll
             os: warp-ubuntu-latest-x64-8x
             sysdeps: gdb
 
           - name: multidomain stack-checks (x86_64-linux)
-            config: --enable-stack-checks --enable-poll-insertion
+            config: --enable-stack-checks --enable-poll-insertion --with-codegen-variants=poll-sc
             codegen_variant: poll-sc
             os: warp-ubuntu-latest-x64-8x
             sysdeps: gdb
 
           - name: no-flat-float-array (x86_64-linux)
-            config: --disable-flat-float-array
+            config: --disable-flat-float-array --disable-codegen-variants
             os: warp-ubuntu-latest-x64-8x
             sysdeps: gdb
 
           # We use a custom install prefix for this workflow.
           # Consider renaming it to indicate as such when convenient.
           - name: dev (x86_64-linux)
-            config: --enable-dev --enable-keyword-edition=5.2
+            config: --enable-dev --enable-keyword-edition=5.2 --disable-codegen-variants
             os: warp-ubuntu-latest-x64-8x
             install_path: _custom_install
             sysdeps: gdb
 
           - name: debug stack-checks (x86_64-linux)
-            config: --enable-stack-checks --enable-keyword-edition=5.4
+            config: --enable-stack-checks --enable-keyword-edition=5.4 --with-codegen-variants=sc
             codegen_variant: sc
             os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: ''
@@ -145,7 +150,7 @@ jobs:
             sysdeps: gdb
 
           - name: debug (x86_64-linux)
-            config: --enable-keyword-edition=5.2+effect
+            config: --enable-keyword-edition=5.2+effect --disable-codegen-variants
             os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: ''
             use_runtime: d
@@ -153,6 +158,7 @@ jobs:
             sysdeps: gdb
 
           - name: O3 metrics (x86_64-linux)
+            config: --disable-codegen-variants
             os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: '_'
             ocamlparam: '_,O3=1'
@@ -160,7 +166,7 @@ jobs:
             disable_testcases: 'testsuite/tests/flambda2/examples/unknown/* testsuite/tests/flambda2/examples/wrong/* testsuite/tests/flambda2/examples/*.[mf]l testsuite/tests/tool-ocamlfilt/e2e_[os]*.ml testsuite/tests/flambda2/rec_info_alias/*.ml testsuite/tests/reaper/unboxed_closure_not_needed.ml testsuite/tests/reaper/static_const_or_variable.ml'
 
           - name: Oclassic frame-pointers poll-insertion flambda-invariants (x86_64-linux)
-            config: --enable-frame-pointers --enable-poll-insertion --enable-flambda-invariants
+            config: --enable-frame-pointers --enable-poll-insertion --enable-flambda-invariants --with-codegen-variants=fp-poll
             codegen_variant: fp-poll
             os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: ''
@@ -175,14 +181,14 @@ jobs:
             disable_testcases: 'testsuite/tests/typing-local/regression_cmm_unboxing.ml testsuite/tests/backtrace/backtrace_effects_nested.ml testsuite/tests/backtrace/print_location.ml testsuite/tests/effects/preemptible_fibers.ml testsuite/tests/effects/preemption/basic.ml testsuite/tests/effects/preemption/basic2.ml testsuite/tests/effects/preemption/gc_in_handler.ml testsuite/tests/effects/preemption/lazy_values.ml testsuite/tests/effects/preemption/live_across_preemption1.ml testsuite/tests/effects/preemption/live_across_preemption2.ml testsuite/tests/effects/preemption/multiple_live_continuations.ml testsuite/tests/effects/preemption/resume_after_alloc.ml testsuite/tests/effects/preemption/shallow_handlers.ml testsuite/tests/effects/preemption/stored_continuation.ml testsuite/tests/effects/preemption/weak_references.ml testsuite/tests/int64-unboxing/test.ml testsuite/tests/flambda2/inlining_cost_of_primitive_on_parameters.ml testsuite/tests/flambda2/code_size_of_single_arg_switch.ml testsuite/tests/flambda2/code_size_of_boolean_not_switch.ml testsuite/tests/flambda2/removed_operations_of_switch.ml testsuite/tests/reaper/* testsuite/tests/lto/* testsuite/tests/flambda2/n_way_join_null.ml testsuite/tests/flambda2/n_way_join_preserves_null.ml testsuite/tests/flambda2/issue5721.ml testsuite/tests/flambda2/stdlib_functor_inlining.ml testsuite/tests/flambda2/examples/unknown/* testsuite/tests/flambda2/examples/wrong/* testsuite/tests/flambda2/examples/*.[mf]l testsuite/tests/flambda2/gadt_simplified_switch.ml testsuite/tests/flambda2/simplify/* testsuite/tests/frame-pointers/c_call.ml testsuite/tests/frame-pointers/effects.ml testsuite/tests/frame-pointers/exceptions.ml testsuite/tests/frame-pointers/reperform.ml testsuite/tests/frame-pointers/stack_realloc.ml testsuite/tests/frame-pointers/stack_realloc2.ml testsuite/tests/quotation/eval/current_unit/eval_before_init_ok.ml testsuite/tests/tool-ocamlobjinfo/question.ml testsuite/tests/flambda2/array_element_kind_meet.ml testsuite/tests/tool-ocamlfilt/e2e_[ios]*.ml testsuite/tests/flambda2/rec_info_alias/*.ml'
 
           - name: regalloc (aarch64-darwin)
-            config: --disable-warn-error
+            config: --disable-warn-error --disable-codegen-variants
             os: warp-macos-15-arm64-6x
             build_ocamlparam: '_,save-ir-before=register_allocation,verify-binary-emitter=1'
             ocamlparam: '_,save-ir-before=register_allocation,verify-binary-emitter=1'
             run_regalloc_tool: true
 
           - name: debug regalloc (aarch64-darwin)
-            config: --disable-warn-error
+            config: --disable-warn-error --disable-codegen-variants
             os: warp-macos-15-arm64-6x
             build_ocamlparam: '_,save-ir-before=register_allocation'
             ocamlparam: '_,save-ir-before=register_allocation'
@@ -191,7 +197,7 @@ jobs:
             run_regalloc_tool: true
 
           - name: regalloc (aarch64-linux)
-            config: --disable-warn-error
+            config: --disable-warn-error --disable-codegen-variants
             os: warp-ubuntu-latest-arm64-8x
             build_ocamlparam: '_,save-ir-before=register_allocation,verify-binary-emitter=1'
             ocamlparam: '_,save-ir-before=register_allocation,verify-binary-emitter=1'
@@ -202,7 +208,7 @@ jobs:
           # `regalloc_options` is what selects the IR of `codegen_variant`
           # for the register allocation tool: keep the two in step.
           - name: regalloc multidomain (aarch64-linux)
-            config: --enable-poll-insertion --disable-warn-error
+            config: --enable-poll-insertion --disable-warn-error --with-codegen-variants=poll
             codegen_variant: poll
             os: warp-ubuntu-latest-arm64-8x
             build_ocamlparam: '_,save-ir-before=register_allocation'
@@ -212,7 +218,7 @@ jobs:
             sysdeps: gdb parallel
 
           - name: frame-pointers irc (x86_64-linux)
-            config: --enable-frame-pointers --enable-poll-insertion
+            config: --enable-frame-pointers --enable-poll-insertion --with-codegen-variants=fp-poll
             codegen_variant: fp-poll
             os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: '_,regalloc=irc'
@@ -221,7 +227,7 @@ jobs:
             sysdeps: gdb
 
           - name: cfg-invariants (x86_64-linux)
-            config: --enable-poll-insertion
+            config: --enable-poll-insertion --with-codegen-variants=poll
             codegen_variant: poll
             os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: '_,regalloc=cfg,cfg-invariants=1'
@@ -230,7 +236,7 @@ jobs:
             sysdeps: gdb
 
           - name: cfg-invariants (aarch64-linux)
-            config: --enable-poll-insertion
+            config: --enable-poll-insertion --with-codegen-variants=poll
             codegen_variant: poll
             os: warp-ubuntu-latest-arm64-8x
             build_ocamlparam: "_,regalloc=cfg,cfg-invariants=1"
@@ -239,7 +245,7 @@ jobs:
             sysdeps: gdb
 
           - name: vectorizer (x86_64-linux)
-            config: --enable-poll-insertion
+            config: --enable-poll-insertion --with-codegen-variants=poll
             codegen_variant: poll
             os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: '_,regalloc=cfg,vectorize=1'
@@ -248,7 +254,7 @@ jobs:
             sysdeps: gdb
 
           - name: x86-peephole (x86_64-linux)
-            config: --enable-poll-insertion
+            config: --enable-poll-insertion --with-codegen-variants=poll
             codegen_variant: poll
             os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: '_,x86-peephole-optimize=1'
@@ -261,7 +267,7 @@ jobs:
           # entry of a raise names another raise or is missing (for
           # backtrace_or_exception.ml, only together with -use-ssa).
           - name: experimental-optimizations (x86_64-linux)
-            config: --enable-poll-insertion
+            config: --enable-poll-insertion --with-codegen-variants=poll
             codegen_variant: poll
             os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: "_,experimental-optimizations=1"
@@ -284,7 +290,7 @@ jobs:
           # AddressSanitizer executables; with --enable-address-sanitizer
           # it fails instead, so this job cannot pass without those tests.
           - name: address-sanitizer (x86_64-linux)
-            config: --enable-address-sanitizer
+            config: --enable-address-sanitizer --with-codegen-variants=asan-fp
             codegen_variant: asan-fp
             os: warp-ubuntu-latest-x64-8x
             cc: clang
@@ -298,7 +304,7 @@ jobs:
           # at least one CI build to test that the compiler itself can be built
           # with DWARF enabled under function sections.
           - name: dwarf-tests (x86_64-linux)
-            config: --enable-function-sections
+            config: --enable-function-sections --disable-codegen-variants
             os: warp-ubuntu-latest-x64-8x
             dwarf_tests_only: true
             oxcaml_llvm_tag: oxcaml-lldb-21.1.0+oxcaml1
@@ -309,7 +315,7 @@ jobs:
           # variant, whatever `codegen_variant` is: the LLVM backend needs
           # frame pointers.
           - name: frame-pointers llvmize-tests (x86_64-linux)
-            config: --enable-frame-pointers
+            config: --enable-frame-pointers --with-codegen-variants=fp
             os: warp-ubuntu-latest-x64-8x
             llvmize_tests_only: true
             oxcaml_llvm_tag: oxcaml-llvmize-16.0.6-minus4
@@ -317,6 +323,7 @@ jobs:
             sysdeps: gdb
 
           - name: musl (x86_64-linux)
+            config: --disable-codegen-variants
             os: warp-ubuntu-latest-x64-8x
             cc: musl-gcc
             sysdeps: musl musl-tools
@@ -325,7 +332,7 @@ jobs:
           # some tests rely on explicitely controlling whether the reaper is
           # enabled.
           - name: reaper
-            config: --enable-poll-insertion
+            config: --enable-poll-insertion --with-codegen-variants=poll
             codegen_variant: poll
             os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: 'reaper=1,_'
@@ -334,7 +341,7 @@ jobs:
             sysdeps: gdb
 
           - name: reaper with local value slots
-            config: --enable-poll-insertion
+            config: --enable-poll-insertion --with-codegen-variants=poll
             codegen_variant: poll
             os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: 'reaper=1,reaper-local-fields=1,_'
@@ -346,7 +353,7 @@ jobs:
           # lifting and specialization, also it's pointless to test match-in-match without O3 (or more)
           # because it requires join points.
           - name: match-in-match
-            config: --enable-poll-insertion
+            config: --enable-poll-insertion --with-codegen-variants=poll
             codegen_variant: poll
             os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: 'O3=1,flambda2-match-in-match=1,_'
