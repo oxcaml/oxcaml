@@ -6826,19 +6826,25 @@ let crossing_of_jkind env jkind =
   let context = mk_jkind_context_check_principal env in
   Ikind.crossing_of_jkind ~context env jkind
 
-let crossing_of_ty env ?modalities ty =
-  let principal = is_principal ty in
+let crossing_of_ty ?(check_principality = true) env ?modalities ty =
   let crossing =
-    if not principal
+    if check_principality && not (is_principal ty)
     then Crossing.max
     else
       let jkind_crossing () =
         let jkind = type_jkind_purely env ty in
-        crossing_of_jkind env jkind
+        let context =
+          if check_principality
+          then mk_jkind_context_check_principal env
+          else mk_jkind_context_always_principal env
+        in
+        Ikind.crossing_of_jkind ~context env jkind
       in
       if !Clflags.ikinds
       then (
-        let ikind_crossing = Ikind.crossing_of_type env ty in
+        let ikind_crossing =
+          Ikind.crossing_of_type ~check_principality env ty
+        in
         if debug_ikind_crossing_mismatch then (
           let old_jkind_crossing = jkind_crossing () in
           if not (Crossing.equal ikind_crossing old_jkind_crossing)
@@ -6859,18 +6865,6 @@ let crossing_of_ty env ?modalities ty =
   match modalities with
   | None -> crossing
   | Some m -> Crossing.modality m crossing
-
-let crosses_locality env ty =
-  let areality = Crossing.Axis.Comonadic Areality in
-  let crossing =
-    if !Clflags.ikinds
-    then Ikind.crossing_of_type env ty
-    else crossing_of_jkind env (type_jkind_purely env ty)
-  in
-  not
-    (Crossing.Per_axis.le areality
-       (Crossing.proj areality Crossing.max)
-       (Crossing.proj areality crossing))
 
 let cross_left env ?modalities ty mode =
   let crossing = crossing_of_ty env ?modalities ty in
