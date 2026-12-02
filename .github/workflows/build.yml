@@ -30,13 +30,19 @@ permissions: {}
 # it tests `base`. `default` and `clang` build what a plain configure
 # selects.
 #
-# The `variants-*` jobs test every variant of one install, on x86_64 Linux
-# with the system's C compiler (gcc) and with clang, which the
-# AddressSanitizer variants need, and on arm64 Linux:
-# - `variants-build` builds, with each C compiler, a compiler that serves
-#   every variant that C compiler supports, ships the installed compiler
-#   and the test tree, and builds findlib and dune projects against the
-#   installed compiler, for every variant;
+# The C compiler on Linux is clang (`cc`), except in four entries.
+# `default` and `regalloc multidomain (aarch64-linux)` use the system's,
+# gcc, so that gcc still builds the compiler and the library tree of a
+# codegen variant on each architecture; so does `O3 metrics`, since the
+# sizes that it publishes include what the C compiler builds. `musl` uses
+# musl-gcc.
+#
+# The `variants-*` jobs test every variant of one install, on x86_64 and
+# arm64 Linux, with clang, which the AddressSanitizer variants need:
+# - `variants-build` builds a compiler that serves every variant of its
+#   platform, ships the installed compiler and the test tree, and builds
+#   findlib and dune projects against the installed compiler, for every
+#   variant;
 # - `variants-test` runs the whole upstream testsuite on a shipped build once
 #   for every variant and runtime, on a machine each, selecting the variant
 #   when the tests run.
@@ -60,8 +66,8 @@ permissions: {}
 # cannot be reached, and checks the file it gets against the digest before
 # unpacking it. A build job that fails before it ships a build has no such
 # output, even while the artifact of an earlier attempt is still there: so
-# a job only ever uses the build that the build job of its platform and C
-# compiler last shipped.
+# a job only ever uses the build that the build job of its platform last
+# shipped.
 #
 # A job that is re-run on its own uses the build of the earlier attempt,
 # whose outputs it still gets, for as long as the artifact is kept, 3 days:
@@ -95,16 +101,18 @@ jobs:
           - name: dissector-assembler (x86_64-linux)
             config: --disable-codegen-variants
             os: warp-ubuntu-latest-x64-8x
+            cc: clang
             oxcaml_llvm_tag: oxcaml-llvmize-16.0.6-minus3
             oxcaml_llvm_source_branch: llvmize-oxcaml
             dissector_assembler: true
-            sysdeps: gdb
+            sysdeps: clang gdb
 
           - name: stack-checks (x86_64-linux)
             config: --enable-stack-checks --with-codegen-variants=sc
             codegen_variant: sc
             os: warp-ubuntu-latest-x64-8x
-            sysdeps: gdb
+            cc: clang
+            sysdeps: clang gdb
 
           # Poll insertion with one domain: under `d=1` ocamltest skips the
           # tests that need several, which the next entry runs.
@@ -112,50 +120,57 @@ jobs:
             config: --enable-poll-insertion --with-codegen-variants=poll
             codegen_variant: poll
             os: warp-ubuntu-latest-x64-8x
+            cc: clang
             ocamlrunparam: d=1
-            sysdeps: gdb
+            sysdeps: clang gdb
 
           - name: multidomain (x86_64-linux)
             config: --enable-poll-insertion --with-codegen-variants=poll
             codegen_variant: poll
             os: warp-ubuntu-latest-x64-8x
-            sysdeps: gdb
+            cc: clang
+            sysdeps: clang gdb
 
           - name: multidomain stack-checks (x86_64-linux)
             config: --enable-stack-checks --enable-poll-insertion --with-codegen-variants=poll-sc
             codegen_variant: poll-sc
             os: warp-ubuntu-latest-x64-8x
-            sysdeps: gdb
+            cc: clang
+            sysdeps: clang gdb
 
           - name: no-flat-float-array (x86_64-linux)
             config: --disable-flat-float-array --disable-codegen-variants
             os: warp-ubuntu-latest-x64-8x
-            sysdeps: gdb
+            cc: clang
+            sysdeps: clang gdb
 
           # We use a custom install prefix for this workflow.
           # Consider renaming it to indicate as such when convenient.
           - name: dev (x86_64-linux)
             config: --enable-dev --enable-keyword-edition=5.2 --disable-codegen-variants
             os: warp-ubuntu-latest-x64-8x
+            cc: clang
             install_path: _custom_install
-            sysdeps: gdb
+            sysdeps: clang gdb
 
           - name: debug stack-checks (x86_64-linux)
             config: --enable-stack-checks --enable-keyword-edition=5.4 --with-codegen-variants=sc
             codegen_variant: sc
             os: warp-ubuntu-latest-x64-8x
+            cc: clang
             build_ocamlparam: ''
             use_runtime: d
             ocamlrunparam: "v=0,V=1"
-            sysdeps: gdb
+            sysdeps: clang gdb
 
           - name: debug (x86_64-linux)
             config: --enable-keyword-edition=5.2+effect --disable-codegen-variants
             os: warp-ubuntu-latest-x64-8x
+            cc: clang
             build_ocamlparam: ''
             use_runtime: d
             ocamlrunparam: "v=0,V=1"
-            sysdeps: gdb
+            sysdeps: clang gdb
 
           - name: O3 metrics (x86_64-linux)
             config: --disable-codegen-variants
@@ -169,6 +184,8 @@ jobs:
             config: --enable-frame-pointers --enable-poll-insertion --enable-flambda-invariants --with-codegen-variants=fp-poll
             codegen_variant: fp-poll
             os: warp-ubuntu-latest-x64-8x
+            cc: clang
+            sysdeps: clang
             build_ocamlparam: ''
             ocamlparam: '_,Oclassic=1'
             # CR-someday dallsopp: various failures, descending from this
@@ -199,11 +216,12 @@ jobs:
           - name: regalloc (aarch64-linux)
             config: --disable-warn-error --disable-codegen-variants
             os: warp-ubuntu-latest-arm64-8x
+            cc: clang
             build_ocamlparam: '_,save-ir-before=register_allocation,verify-binary-emitter=1'
             ocamlparam: '_,save-ir-before=register_allocation,verify-binary-emitter=1'
             run_regalloc_tool: true
             # GNU parallel for "Run register allocation on artifacts".
-            sysdeps: gdb parallel
+            sysdeps: clang gdb parallel
 
           # `regalloc_options` is what selects the IR of `codegen_variant`
           # for the register allocation tool: keep the two in step.
@@ -221,46 +239,51 @@ jobs:
             config: --enable-frame-pointers --enable-poll-insertion --with-codegen-variants=fp-poll
             codegen_variant: fp-poll
             os: warp-ubuntu-latest-x64-8x
+            cc: clang
             build_ocamlparam: '_,regalloc=irc'
             ocamlparam: '_,regalloc=irc'
             check_arch: true
-            sysdeps: gdb
+            sysdeps: clang gdb
 
           - name: cfg-invariants (x86_64-linux)
             config: --enable-poll-insertion --with-codegen-variants=poll
             codegen_variant: poll
             os: warp-ubuntu-latest-x64-8x
+            cc: clang
             build_ocamlparam: '_,regalloc=cfg,cfg-invariants=1'
             ocamlparam: '_,regalloc=cfg,cfg-invariants=1'
             check_arch: true
-            sysdeps: gdb
+            sysdeps: clang gdb
 
           - name: cfg-invariants (aarch64-linux)
             config: --enable-poll-insertion --with-codegen-variants=poll
             codegen_variant: poll
             os: warp-ubuntu-latest-arm64-8x
+            cc: clang
             build_ocamlparam: "_,regalloc=cfg,cfg-invariants=1"
             ocamlparam: "_,regalloc=cfg,cfg-invariants=1"
             check_arch: true
-            sysdeps: gdb
+            sysdeps: clang gdb
 
           - name: vectorizer (x86_64-linux)
             config: --enable-poll-insertion --with-codegen-variants=poll
             codegen_variant: poll
             os: warp-ubuntu-latest-x64-8x
+            cc: clang
             build_ocamlparam: '_,regalloc=cfg,vectorize=1'
             ocamlparam: '_,regalloc=cfg,vectorize=1'
             check_arch: true
-            sysdeps: gdb
+            sysdeps: clang gdb
 
           - name: x86-peephole (x86_64-linux)
             config: --enable-poll-insertion --with-codegen-variants=poll
             codegen_variant: poll
             os: warp-ubuntu-latest-x64-8x
+            cc: clang
             build_ocamlparam: '_,x86-peephole-optimize=1'
             ocamlparam: '_,x86-peephole-optimize=1'
             check_arch: true
-            sysdeps: gdb
+            sysdeps: clang gdb
 
           # Under the bundle, -cfg-merge-blocks merges blocks that differ only
           # in debug info, so in the native backtraces of the tests below the
@@ -270,11 +293,12 @@ jobs:
             config: --enable-poll-insertion --with-codegen-variants=poll
             codegen_variant: poll
             os: warp-ubuntu-latest-x64-8x
+            cc: clang
             build_ocamlparam: "_,experimental-optimizations=1"
             ocamlparam: "_,experimental-optimizations=1"
             disable_testcases: 'testsuite/tests/backtrace/backtrace3.ml testsuite/tests/backtrace/backtrace_or_exception.ml testsuite/tests/backtrace/raw_backtrace.ml'
             check_arch: true
-            sysdeps: gdb
+            sysdeps: clang gdb
 
           # A plain configure with clang, whose tests run for the base
           # variant.
@@ -306,10 +330,11 @@ jobs:
           - name: dwarf-tests (x86_64-linux)
             config: --enable-function-sections --disable-codegen-variants
             os: warp-ubuntu-latest-x64-8x
+            cc: clang
             dwarf_tests_only: true
             oxcaml_llvm_tag: oxcaml-lldb-21.1.0+oxcaml1
             oxcaml_llvm_source_branch: oxcaml-llvm-plugin
-            sysdeps: gdb
+            sysdeps: clang gdb
 
           # `make runtest-llvmize` runs in the build context of the fp
           # variant, whatever `codegen_variant` is: the LLVM backend needs
@@ -317,10 +342,11 @@ jobs:
           - name: frame-pointers llvmize-tests (x86_64-linux)
             config: --enable-frame-pointers --with-codegen-variants=fp
             os: warp-ubuntu-latest-x64-8x
+            cc: clang
             llvmize_tests_only: true
             oxcaml_llvm_tag: oxcaml-llvmize-16.0.6-minus4
             oxcaml_llvm_source_branch: llvmize-oxcaml
-            sysdeps: gdb
+            sysdeps: clang gdb
 
           - name: musl (x86_64-linux)
             config: --disable-codegen-variants
@@ -335,19 +361,21 @@ jobs:
             config: --enable-poll-insertion --with-codegen-variants=poll
             codegen_variant: poll
             os: warp-ubuntu-latest-x64-8x
+            cc: clang
             build_ocamlparam: 'reaper=1,_'
             ocamlparam: 'reaper=1,_'
             disable_testcases: 'testsuite/tests/tool-ocamlobjinfo/question.ml testsuite/tests/flambda2/examples/array_kind.ml testsuite/tests/flambda2/examples/code_id_join_b.ml testsuite/tests/flambda2/examples/cross_function_cse_b.ml testsuite/tests/flambda2/examples/functor_call.ml testsuite/tests/flambda2/examples/invalid.ml testsuite/tests/flambda2/examples/value_slot_c.ml testsuite/tests/flambda2/examples/value_slot_use_b.ml testsuite/tests/flambda2/examples/unknown/bigarrays.ml testsuite/tests/tool-ocamlfilt/e2e_ocaml.ml testsuite/tests/flambda2/simplify/* testsuite/tests/flambda2/rec_info_alias/*.ml'
-            sysdeps: gdb
+            sysdeps: clang gdb
 
           - name: reaper with local value slots
             config: --enable-poll-insertion --with-codegen-variants=poll
             codegen_variant: poll
             os: warp-ubuntu-latest-x64-8x
+            cc: clang
             build_ocamlparam: 'reaper=1,reaper-local-fields=1,_'
             ocamlparam: 'reaper=1,reaper-local-fields=1,_'
             disable_testcases: 'testsuite/tests/tool-ocamlobjinfo/question.ml testsuite/tests/flambda2/examples/array_kind.ml testsuite/tests/flambda2/examples/code_id_join_b.ml testsuite/tests/flambda2/examples/cross_function_cse_b.ml testsuite/tests/flambda2/examples/functor_call.ml testsuite/tests/flambda2/examples/invalid.ml testsuite/tests/flambda2/examples/value_slot_c.ml testsuite/tests/flambda2/examples/value_slot_use_b.ml testsuite/tests/flambda2/examples/unknown/bigarrays.ml testsuite/tests/flambda2/examples/unknown/test_cmx_offsets2.ml testsuite/tests/tool-ocamlfilt/e2e_[os]*.ml testsuite/tests/flambda2/simplify/* testsuite/tests/flambda2/rec_info_alias/*.ml'
-            sysdeps: gdb
+            sysdeps: clang gdb
 
           # Same as for the reaper, some tests rely on being able to enable or disable
           # lifting and specialization, also it's pointless to test match-in-match without O3 (or more)
@@ -356,10 +384,11 @@ jobs:
             config: --enable-poll-insertion --with-codegen-variants=poll
             codegen_variant: poll
             os: warp-ubuntu-latest-x64-8x
+            cc: clang
             build_ocamlparam: 'O3=1,flambda2-match-in-match=1,_'
             ocamlparam: 'O3=1,flambda2-match-in-match=1,_'
             disable_testcases: 'testsuite/tests/flambda2/n_way_join_preserves_null.ml testsuite/tests/basic-modules/recursive_module_init.ml testsuite/tests/flambda2/examples/unknown/* testsuite/tests/flambda2/examples/wrong/* testsuite/tests/flambda2/examples/*.[mf]l testsuite/tests/flambda2/simplify/variant_unboxing.ml testsuite/tests/backtrace/lazy.ml testsuite/tests/tool-ocamlfilt/e2e_[os]*.ml testsuite/tests/native-debugger/linux-gdb-amd64.ml'
-            sysdeps: gdb
+            sysdeps: clang gdb
 
     steps:
       - name: Checkout the OxCaml repo
@@ -753,7 +782,7 @@ jobs:
           path: /Users/runner/Library/Logs/DiagnosticReports
 
   variants-build:
-    name: codegen variants build${{ matrix.name_part }} (${{ matrix.platform }})
+    name: codegen variants build (${{ matrix.platform }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     permissions:
@@ -763,46 +792,36 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # `variants` is what `variants-test` tests for the platform and
-          # the toolchain: keep the two in step. `base` is the variant of
-          # the compiler's default library root: every build has it, and
-          # configure ignores it in this list. arm64 has no frame pointers
-          # and no AddressSanitizer.
+          # `variants` is what `variants-test` tests for the platform:
+          # keep the two in step. `base` is the variant of the compiler's
+          # default library root: every build has it, and configure ignores
+          # it in this list. arm64 has no frame pointers and no
+          # AddressSanitizer.
           - platform: x86_64-linux
             os: warp-ubuntu-latest-x64-32x
-            toolchain: gcc
-            variants: base,fp,fp-poll,fp-poll-sc,fp-sc,poll,poll-sc,sc
-          - platform: x86_64-linux
-            os: warp-ubuntu-latest-x64-32x
-            toolchain: clang
-            cc: clang
-            name_part: ' clang'
             variants: base,fp,fp-poll,fp-poll-sc,fp-sc,poll,poll-sc,sc,asan-fp,asan-fp-poll
           - platform: aarch64-linux
             os: warp-ubuntu-latest-arm64-32x
-            toolchain: gcc
             variants: base,poll,poll-sc,sc
 
     # The digest of the build that each job of the matrix shipped, under
-    # the platform and the toolchain of that job. A matrix has the outputs
-    # of all its jobs together, and each of them sets its own.
+    # the platform of that job. A matrix has the outputs of all its jobs
+    # together, and each of them sets its own.
     outputs:
-      x86_64-linux-gcc: ${{ steps.shipped.outputs.x86_64-linux-gcc }}
-      x86_64-linux-clang: ${{ steps.shipped.outputs.x86_64-linux-clang }}
-      aarch64-linux-gcc: ${{ steps.shipped.outputs.aarch64-linux-gcc }}
+      x86_64-linux: ${{ steps.shipped.outputs.x86_64-linux }}
+      aarch64-linux: ${{ steps.shipped.outputs.aarch64-linux }}
 
     env:
       # This job's `name`, for artifact names.
-      JOB_NAME: codegen variants build${{ matrix.name_part }} (${{ matrix.platform }})
-      # Empty for the system's C compiler.
-      VARIANTS_CC: ${{ matrix.cc }}
+      JOB_NAME: codegen variants build (${{ matrix.platform }})
+      VARIANTS_CC: clang
       # The packages of the jobs that use the build: gdb for the tests, and
-      # the C compiler when it is not the system's.
-      SYSDEPS: gdb ${{ matrix.cc }}
+      # the C compiler.
+      SYSDEPS: gdb clang
       VARIANTS: ${{ matrix.variants }}
       # The file that carries the build to the jobs that use it. It is
       # uploaded as it is, so it gives the artifact its name.
-      TEST_BUILD: oxcaml-test-build-${{ matrix.platform }}-${{ matrix.toolchain }}.tar.zst
+      TEST_BUILD: oxcaml-test-build-${{ matrix.platform }}.tar.zst
 
     steps:
       - name: Checkout the OxCaml repo
@@ -845,11 +864,8 @@ jobs:
       - name: Configure OxCaml
         run: |
           set -euo pipefail
-          if [[ -n "$VARIANTS_CC" ]]; then
-            export CC="$VARIANTS_CC"
-          fi
           autoconf
-          ./configure \
+          CC="$VARIANTS_CC" ./configure \
             --prefix="$GITHUB_WORKSPACE/_install" \
             --with-codegen-variants="$VARIANTS"
 
@@ -857,9 +873,10 @@ jobs:
       # that no job of this workflow is in. With a compiler that cannot link
       # AddressSanitizer executables, for one, configure must leave the
       # AddressSanitizer variants out of what it builds by default and fail
-      # when it is asked for them, as it would be here. It takes a clang.
+      # when it is asked for them, as it would be here. It takes a clang
+      # for x86_64 Linux.
       - name: Check what configure decides about codegen variants
-        if: ${{ matrix.toolchain == 'clang' }}
+        if: ${{ matrix.platform == 'x86_64-linux' }}
         run: bash tools/ci/actions/check-configure-variants.sh "$VARIANTS_CC"
 
       - name: Setup for saving core files
@@ -917,7 +934,7 @@ jobs:
       - name: Tell the jobs that use the build which file it is
         id: shipped
         env:
-          BUILD: ${{ matrix.platform }}-${{ matrix.toolchain }}
+          BUILD: ${{ matrix.platform }}
           DIGEST: ${{ steps.upload.outputs.artifact-digest }}
         run: echo "$BUILD=$DIGEST" >> "$GITHUB_OUTPUT"
 
@@ -951,7 +968,7 @@ jobs:
             echo
             echo '```'
             echo autoconf
-            echo "${VARIANTS_CC:+CC=$VARIANTS_CC }./configure" \
+            echo "CC=$VARIANTS_CC ./configure" \
               "${arguments//"$PWD"/$pwd_variable}"
             echo 'make install'
             echo 'make check-installed'
@@ -970,7 +987,7 @@ jobs:
           path: /cores
 
   variants-test:
-    name: variant ${{ matrix.variant }}${{ matrix.name_part }}${{ matrix.suffix }} (${{ matrix.platform }})
+    name: variant ${{ matrix.variant }}${{ matrix.suffix }} (${{ matrix.platform }})
     needs: variants-build
     # Also when a build failed: see the top of this file.
     if: ${{ !cancelled() }}
@@ -984,19 +1001,15 @@ jobs:
       fail-fast: false
       matrix:
         platform: [x86_64-linux, aarch64-linux]
-        toolchain: [gcc, clang]
         variant: [base, fp, fp-poll, fp-poll-sc, fp-sc, poll, poll-sc, sc, asan-fp, asan-fp-poll]
         runtime: [release, debug]
         exclude:
-          # The AddressSanitizer variants need clang.
-          - toolchain: gcc
-            variant: asan-fp
-          - toolchain: gcc
-            variant: asan-fp-poll
-          # arm64 is built with the system's C compiler only, and has no
-          # frame pointers: what is left is base, poll, poll-sc and sc.
+          # arm64 has no frame pointers and no AddressSanitizer: what is
+          # left is base, poll, poll-sc and sc.
           - platform: aarch64-linux
-            toolchain: clang
+            variant: asan-fp
+          - platform: aarch64-linux
+            variant: asan-fp-poll
           - platform: aarch64-linux
             variant: fp
           - platform: aarch64-linux
@@ -1011,22 +1024,12 @@ jobs:
             os: warp-ubuntu-latest-x64-32x
           - platform: aarch64-linux
             os: warp-ubuntu-latest-arm64-32x
-          # Added to every combination that has `toolchain: clang`.
-          - toolchain: clang
-            cc: clang
-            name_part: ' clang'
-          # Added to every combination that has the `platform` and the
-          # `toolchain`: the digest of the build, from the job that shipped
-          # it.
+          # Added to every combination that has the `platform`: the digest
+          # of the build, from the job that shipped it.
           - platform: x86_64-linux
-            toolchain: gcc
-            digest: ${{ needs.variants-build.outputs.x86_64-linux-gcc }}
-          - platform: x86_64-linux
-            toolchain: clang
-            digest: ${{ needs.variants-build.outputs.x86_64-linux-clang }}
+            digest: ${{ needs.variants-build.outputs.x86_64-linux }}
           - platform: aarch64-linux
-            toolchain: gcc
-            digest: ${{ needs.variants-build.outputs.aarch64-linux-gcc }}
+            digest: ${{ needs.variants-build.outputs.aarch64-linux }}
           # Added to every combination that has `runtime: debug`.
           - runtime: debug
             suffix: ' debug'
@@ -1035,17 +1038,16 @@ jobs:
 
     env:
       # This job's `name`, for artifact names.
-      JOB_NAME: variant ${{ matrix.variant }}${{ matrix.name_part }}${{ matrix.suffix }} (${{ matrix.platform }})
+      JOB_NAME: variant ${{ matrix.variant }}${{ matrix.suffix }} (${{ matrix.platform }})
       # The job that builds what this job uses.
-      BUILD_NAME: codegen variants build${{ matrix.name_part }} (${{ matrix.platform }})
-      # Empty for the system's C compiler.
-      VARIANTS_CC: ${{ matrix.cc }}
+      BUILD_NAME: codegen variants build (${{ matrix.platform }})
+      VARIANTS_CC: clang
       # gdb for the tests, GNU parallel to run them at once, and the C
-      # compiler when it is not the system's.
-      SYSDEPS: gdb parallel ${{ matrix.cc }}
+      # compiler.
+      SYSDEPS: gdb parallel clang
       # The file that carries the build to the jobs that use it. It is
       # uploaded as it is, so it gives the artifact its name.
-      TEST_BUILD: oxcaml-test-build-${{ matrix.platform }}-${{ matrix.toolchain }}.tar.zst
+      TEST_BUILD: oxcaml-test-build-${{ matrix.platform }}.tar.zst
       # Empty if the build job shipped none in this attempt of the run.
       TEST_BUILD_DIGEST: ${{ matrix.digest }}
       # What `make test-no-rebuild` reads, for every step that runs tests.
