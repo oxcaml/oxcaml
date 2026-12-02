@@ -81,7 +81,7 @@ and non_null_value_kind : Model.Expr.non_null_value_kind -> Json.t = function
   | Immediate -> Json.String "immediate"
   | Variant { blocks; immediates } ->
     Json.Object
-      [ "blocks", blocks |> array block_constructor_kind
+      [ "blockCtorKinds", blocks |> array block_constructor_kind
       ; "immediates"
       , immediates |> array (fun i -> Json.int i |> tag "bitsAboveLsb")
       ]

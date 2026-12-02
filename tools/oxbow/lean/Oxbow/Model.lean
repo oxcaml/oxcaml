@@ -1,4 +1,82 @@
 import Lean
+
+universe u a b c l r
+
+inductive _root_.List.ForAll {α : Type u} (condition : α → Prop)
+    : List α → Prop where
+  | nil : [].ForAll condition
+  | cons {head : α}
+      (headHolds : condition head) {tail : List α}
+      (tailHolds : tail.ForAll condition)
+      : (head :: tail).ForAll condition
+
+inductive _root_.List.ForAllPairs {L : Type l} {R : Type r}
+    (condition : L → R → Prop)
+    : List L → List R → Prop where
+  | nil : [].ForAllPairs condition []
+  | cons {lhsHead rhsHead}
+      (headsHold : condition lhsHead rhsHead) {lhsTail : List L} {rhsTail}
+      (tailsHold : lhsTail.ForAllPairs condition rhsTail)
+      : (lhsHead :: lhsTail).ForAllPairs condition (rhsHead :: rhsTail)
+
+inductive _root_.List.ForAllTriples {A : Type a} {B : Type b} {C : Type c}
+    (condition : A → B → C → Prop)
+    : List A → List B → List C → Prop where
+  | nil : [].ForAllTriples condition [] []
+  | cons {aHead bHead cHead}
+      (headsHold : condition aHead bHead cHead) {aTail : List A} {bTail} {cTail}
+      (tailsHold : aTail.ForAllTriples condition bTail cTail)
+      : (aHead :: aTail).ForAllTriples
+          condition
+          (bHead :: bTail)
+          (cHead :: cTail)
+
+def _root_.List.decideForAllPairsCons {L : Type l} {R : Type r}
+    {condition : L → R → Prop} {lhsHead : L} {rhsHead : R}
+    {lhsTail : List L} {rhsTail : List R}
+    (decideHeads : Decidable (condition lhsHead rhsHead))
+    (decideTails : Decidable (lhsTail.ForAllPairs condition rhsTail))
+    : Decidable ((lhsHead :: lhsTail).ForAllPairs condition (rhsHead :: rhsTail)) :=
+  match decideHeads, decideTails with
+  | .isTrue headsHold, .isTrue tailsHold => .isTrue (.cons headsHold tailsHold)
+  | .isFalse headsDon'tHold, _ =>
+    .isFalse fun | .cons headsHold _ => headsDon'tHold headsHold
+  | _, .isFalse tailsDon'tHold =>
+    .isFalse fun | .cons _ tailsHold => tailsDon'tHold tailsHold
+
+instance _root_.List.decideForAllPairs {L : Type l} {R : Type r}
+    {condition : L → R → Prop}
+    [decideCondition : ∀ lhs rhs, Decidable (condition lhs rhs)]
+    : (lhs : List L) → (rhs : List R) → Decidable (lhs.ForAllPairs condition rhs)
+  | [], [] => .isTrue .nil
+  | lhsHead :: lhsTail, rhsHead :: rhsTail =>
+    List.decideForAllPairsCons
+      (decideCondition lhsHead rhsHead)
+      (List.decideForAllPairs lhsTail rhsTail)
+  | [], _ :: _ | _ :: _, [] => .isFalse nofun
+
+theorem _root_.List.ForAllTriples.ForAllPairs
+    {A : Type a} {B : Type b} {C : Type c}
+    {condition : A → B → C → Prop} {condition' : A → B → Prop}
+    (project : ∀ {a b c}, condition a b c → condition' a b)
+    {as : List A} {bs : List B} {cs : List C}
+    (triples : as.ForAllTriples condition bs cs)
+    : as.ForAllPairs condition' bs := by
+  induction triples with
+  | nil => exact .nil
+  | cons headsHold _ tailsHold => exact .cons (project headsHold) tailsHold
+
+theorem _root_.List.ForAllTriples.flip
+    {A : Type a} {B : Type b} {C : Type c}
+    {condition : A → B → C → Prop}
+    {as : List A} {bs : List B} {cs : List C}
+    (triples : as.ForAllTriples condition bs cs)
+    : as.ForAllTriples (fun a c b => condition a b c) cs bs := by
+  induction triples with
+  | nil => exact .nil
+  | cons headsHold _ tailsHold =>
+    exact .cons (condition := fun a c b => condition a b c) headsHold tailsHold
+
 namespace Oxbow.Model
 
 inductive PredefinedType : Type where
@@ -191,7 +269,7 @@ deriving Repr
 
 structure Immediate : Type where
   bitsAboveLsb : BitVec 63
-deriving Repr
+deriving DecidableEq, Repr
 
 inductive BlockKind : Type where
   | values
@@ -361,7 +439,9 @@ mutual
     | boxedInt (bitWidth : BitWidth32Or64OrNative)
     | generalValue
     | immediate
-    | variant (blocks : List BlockConstructorKind) (immediates : List Immediate)
+    | variant
+        (blockCtorKinds : List BlockConstructorKind)
+        (immediates : List Immediate)
   deriving Repr
 
   structure BlockConstructorKind : Type where
@@ -515,14 +595,53 @@ instance : Inhabited Value where
     |>.toList
     |> Value.string
 
-inductive NonNullValueKind.CanRepresent : NonNullValueKind → Value → Prop where
+mutual
+  inductive ValueKind.CanRepresent : ValueKind → Value → Prop where
+    | null {nonNull}
+        : ValueKind.CanRepresent { nonNull, nullability := .nullable } .null
+    | nonNull {nonNull : NonNullValueKind} {value}
+        (nonNullCanRepresentValue : nonNull.CanRepresent value) {nullability}
+        : ValueKind.CanRepresent { nonNull, nullability } value
 
-inductive ValueKind.CanRepresent : ValueKind → Value → Prop where
-  | null {nonNull}
-      : ValueKind.CanRepresent { nonNull, nullability := .nullable } .null
-  | nonNull {nonNull : NonNullValueKind} {value}
-      (nonNullCanRepresentValue : nonNull.CanRepresent value) {nullability}
-      : ValueKind.CanRepresent { nonNull, nullability } value
+  inductive NonNullValueKind.CanRepresent
+      : NonNullValueKind → Value → Prop where
+    | generalValueBlock {block}
+        : NonNullValueKind.generalValue
+          |>.CanRepresent (.block (.noMutableFields block))
+    | generalValueImmediate {imm}
+        : NonNullValueKind.generalValue |>.CanRepresent (.immediate imm)
+    | immediate {imm}
+        : NonNullValueKind.immediate |>.CanRepresent (.immediate imm)
+    | variantBlock {blockCtorKinds : List BlockConstructorKind}
+        {blockCtorKind : BlockConstructorKind}
+        (blockCtorKindInBlockCtorKinds : blockCtorKind ∈ blockCtorKinds) {block}
+        (blockCtorKindCanRepresentBlock : blockCtorKind.CanRepresent block)
+        {immediates}
+        : NonNullValueKind.variant blockCtorKinds immediates
+          |>.CanRepresent (.block (.noMutableFields block))
+    | variantImmediate {immediates : List Immediate} {imm}
+        (immInImmediates : imm ∈ immediates) {blocks}
+        : NonNullValueKind.variant blocks immediates
+          |>.CanRepresent (.immediate imm)
+
+  inductive BlockConstructorKind.CanRepresent
+      : BlockConstructorKind → Block → Prop where
+    | representableTagAndShape {shape : BlockConstructorShape} {values}
+        (shapeCanRepresentValues : shape.CanRepresent values) {tag}
+        (tagDenotesABlockOfValues : BlockKind.ofTag tag = .values)
+        : BlockConstructorKind.CanRepresent
+            { tag, shape }
+            { tag, contents := tagDenotesABlockOfValues ▸ .values values }
+
+  inductive BlockConstructorShape.CanRepresent
+      : BlockConstructorShape → List Value → Prop where
+    | undetermined {values}
+        : BlockConstructorShape.undetermined.CanRepresent values
+    | uniform {valueKinds values}
+        (valueKindsCanRepresentValues
+          : valueKinds.ForAllPairs ValueKind.CanRepresent values)
+        : BlockConstructorShape.uniform valueKinds |>.CanRepresent values
+end
 
 inductive Layout.CanRepresent : Layout → Value → Prop where
   | top {value} : Layout.top |>.CanRepresent value
@@ -531,36 +650,206 @@ inductive Layout.CanRepresent : Layout → Value → Prop where
       : Layout.value valueKind |>.CanRepresent value
   | void {nil : BitVec 0} : Layout.void |>.CanRepresent (.unboxed 0 nil)
 
-instance NonNullValueKind.decideCanRepresent
-    (valueKind : NonNullValueKind)
-    (value : Value)
-    : Decidable (valueKind.CanRepresent value) :=
-  .isFalse nofun
-
 theorem NonNullValueKind.can'tRepresentNull (valueKind : NonNullValueKind)
     : ¬ valueKind.CanRepresent .null := by
   intro impossible
   cases impossible with
 
-instance ValueKind.decideCanRepresent (valueKind : ValueKind) (value : Value)
-    : Decidable (valueKind.CanRepresent value) :=
-  let { nonNull, nullability } := valueKind
-  match v : value with
-  | .null =>
-    match nullability with
-    | .nullable => .isTrue .null
-    | .nonNull => .isFalse nofun
-  | .block _ | .immediate _ | .unboxed _ _ =>
-    v ▸
-    match nonNull.decideCanRepresent value with
-    | .isTrue nonNullCanRepresentValue =>
-      .isTrue (.nonNull nonNullCanRepresentValue)
-    | .isFalse nonNullCan'tRepresentValue =>
-      .isFalse fun impossible => by
-        cases impossible with
-        | null => simp at v
-        | nonNull nonNullCanRepresentValue =>
-          exact nonNullCan'tRepresentValue nonNullCanRepresentValue
+theorem BlockConstructorKind.CanRepresent.tagsAgree
+    {blockCtorKind : BlockConstructorKind} {block : Block}
+    (canRepresent : blockCtorKind.CanRepresent block)
+    : blockCtorKind.tag = block.tag := by
+  cases canRepresent
+  rfl
+
+theorem BlockConstructorKind.CanRepresent.tagDenotesABlockOfValues
+    {blockCtorKind : BlockConstructorKind} {block : Block}
+    (canRepresent : blockCtorKind.CanRepresent block)
+    : BlockKind.ofTag block.tag = .values := by
+  cases canRepresent
+  assumption
+
+theorem BlockConstructorKind.CanRepresent.shapeCanRepresentValues
+    {shape : BlockConstructorShape} {tag : UInt8}
+    {tagDenotesABlockOfValues : BlockKind.ofTag tag = .values}
+    {values : List Value}
+    (canRepresent :
+      BlockConstructorKind.CanRepresent
+        { tag, shape }
+        { tag, contents := tagDenotesABlockOfValues ▸ .values values })
+    : shape.CanRepresent values := by
+  generalize blockEq :
+      ({ tag, contents := tagDenotesABlockOfValues ▸ .values values } : Block) =
+        block at canRepresent
+  cases canRepresent with
+  | representableTagAndShape shapeCanRepresentValues =>
+    obtain ⟨-, contentsEq⟩ := Block.mk.inj blockEq
+    have valuesEq : BlockContents.values values = .values _ :=
+      eq_of_heq ((eqRec_heq _ _).symm.trans (contentsEq.trans (eqRec_heq _ _)))
+    cases valuesEq
+    exact shapeCanRepresentValues
+
+def BlockConstructorKind.decideCanRepresentContents
+    {shape : BlockConstructorShape}
+    (decideShape : (values : List Value) → Decidable (shape.CanRepresent values))
+    (tag : UInt8)
+    {kind : BlockKind}
+    (tagDenotesKind : BlockKind.ofTag tag = kind)
+    (contents : BlockContents kind)
+    : Decidable
+        (BlockConstructorKind.CanRepresent
+          { tag, shape }
+          { tag, contents := tagDenotesKind ▸ contents }) :=
+  match kind, tagDenotesKind, contents with
+  | .values, tagDenotesKind, .values values =>
+    match decideShape values with
+    | .isTrue shapeCanRepresentValues =>
+      .isTrue (.representableTagAndShape shapeCanRepresentValues tagDenotesKind)
+    | .isFalse shapeCan'tRepresentValues =>
+      .isFalse fun canRepresent =>
+        shapeCan'tRepresentValues
+          (canRepresent.shapeCanRepresentValues
+            (tagDenotesABlockOfValues := tagDenotesKind))
+  | .bytes, tagDenotesKind, .bytes _
+  | .closure, tagDenotesKind, .closure _ _
+  | .custom, tagDenotesKind, .custom _ _ =>
+    .isFalse fun canRepresent =>
+      nomatch canRepresent.tagDenotesABlockOfValues.symm.trans tagDenotesKind
+
+mutual
+  def ValueKind.decideCanRepresent (valueKind : ValueKind) (value : Value)
+      : Decidable (valueKind.CanRepresent value) :=
+    let { nonNull, nullability } := valueKind
+    match v : value with
+    | .null =>
+      match nullability with
+      | .nullable => .isTrue .null
+      | .nonNull => .isFalse nofun
+    | .block _ | .immediate _ | .unboxed _ _ =>
+      v ▸
+      match nonNull.decideCanRepresent value with
+      | .isTrue nonNullCanRepresentValue =>
+        .isTrue (.nonNull nonNullCanRepresentValue)
+      | .isFalse nonNullCan'tRepresentValue =>
+        .isFalse fun impossible => by
+          cases impossible with
+          | null => simp at v
+          | nonNull nonNullCanRepresentValue =>
+            exact nonNullCan'tRepresentValue nonNullCanRepresentValue
+
+  def NonNullValueKind.decideCanRepresent
+      (valueKind : NonNullValueKind)
+      (value : Value)
+      : Decidable (valueKind.CanRepresent value) :=
+    match valueKind, value with
+    | .generalValue, .block (.noMutableFields _) => .isTrue .generalValueBlock
+    | .generalValue, .immediate _ => .isTrue .generalValueImmediate
+    | .immediate, .immediate _ => .isTrue .immediate
+    | .variant blockCtorKinds _, .block (.noMutableFields block) =>
+      match BlockConstructorKind.decideAnyCanRepresent blockCtorKinds block with
+      | .isTrue someBlockCtorKindCanRepresentBlock =>
+        .isTrue (by
+          obtain ⟨_, blockCtorKindInBlockCtorKinds, blockCtorKindCanRepresentBlock⟩ :=
+            someBlockCtorKindCanRepresentBlock
+          exact .variantBlock blockCtorKindInBlockCtorKinds blockCtorKindCanRepresentBlock)
+      | .isFalse noBlockCtorKindCanRepresentBlock =>
+        .isFalse fun
+          | .variantBlock blockCtorKindInBlockCtorKinds blockCtorKindCanRepresentBlock =>
+            noBlockCtorKindCanRepresentBlock
+              ⟨_, blockCtorKindInBlockCtorKinds, blockCtorKindCanRepresentBlock⟩
+    | .variant _ immediates, .immediate imm =>
+      if immInImmediates : imm ∈ immediates then
+        .isTrue (.variantImmediate immInImmediates)
+      else
+        .isFalse fun
+          | .variantImmediate immInImmediates' => immInImmediates immInImmediates'
+    | .array _, _ | .boxedFloat _, _ | .boxedInt _, _
+    | .generalValue, .null | .generalValue, .unboxed _ _
+    | .immediate, .block _ | .immediate, .null | .immediate, .unboxed _ _
+    | .variant _ _, .null | .variant _ _, .unboxed _ _ =>
+      .isFalse nofun
+
+  def BlockConstructorKind.decideAnyCanRepresent
+      (blockCtorKinds : List BlockConstructorKind)
+      (block : Block)
+      : Decidable (∃ blockCtorKind ∈ blockCtorKinds, blockCtorKind.CanRepresent block) :=
+    match blockCtorKinds with
+    | [] => .isFalse nofun
+    | blockCtorKind :: blockCtorKinds =>
+      match blockCtorKind.decideCanRepresent block with
+      | .isTrue blockCtorKindCanRepresentBlock =>
+        .isTrue ⟨blockCtorKind, List.mem_cons_self, blockCtorKindCanRepresentBlock⟩
+      | .isFalse blockCtorKindCan'tRepresentBlock =>
+        match BlockConstructorKind.decideAnyCanRepresent blockCtorKinds block with
+        | .isTrue someBlockCtorKindCanRepresentBlock =>
+          .isTrue (by
+            obtain ⟨other, otherInBlockCtorKinds, otherCanRepresentBlock⟩ :=
+              someBlockCtorKindCanRepresentBlock
+            exact ⟨other, List.mem_cons_of_mem _ otherInBlockCtorKinds, otherCanRepresentBlock⟩)
+        | .isFalse noBlockCtorKindCanRepresentBlock =>
+          .isFalse fun ⟨other, otherInBlockCtorKinds, otherCanRepresentBlock⟩ => by
+            cases otherInBlockCtorKinds with
+            | head => exact blockCtorKindCan'tRepresentBlock otherCanRepresentBlock
+            | tail _ otherInBlockCtorKinds =>
+              exact noBlockCtorKindCanRepresentBlock
+                ⟨other, otherInBlockCtorKinds, otherCanRepresentBlock⟩
+
+  def BlockConstructorKind.decideCanRepresent
+      (blockCtorKind : BlockConstructorKind)
+      (block : Block)
+      : Decidable (blockCtorKind.CanRepresent block) :=
+    let { tag := ctorTag, shape } := blockCtorKind
+    let { tag, contents } := block
+    if tagsAgree : ctorTag = tag then
+      match
+        BlockConstructorKind.decideCanRepresentContents
+          shape.decideCanRepresent tag rfl contents
+      with
+      | .isTrue canRepresent => .isTrue (tagsAgree ▸ canRepresent)
+      | .isFalse can'tRepresent =>
+        .isFalse fun canRepresent => can'tRepresent (tagsAgree ▸ canRepresent)
+    else
+      .isFalse fun canRepresent => tagsAgree canRepresent.tagsAgree
+
+  def BlockConstructorShape.decideCanRepresent
+      (shape : BlockConstructorShape)
+      (values : List Value)
+      : Decidable (shape.CanRepresent values) :=
+    match shape with
+    | .undetermined => .isTrue .undetermined
+    | .uniform valueKinds =>
+      match ValueKind.decideAllCanRepresent valueKinds values with
+      | .isTrue valueKindsCanRepresentValues =>
+        .isTrue (.uniform valueKindsCanRepresentValues)
+      | .isFalse valueKindsCan'tRepresentValues =>
+        .isFalse fun
+          | .uniform valueKindsCanRepresentValues =>
+            valueKindsCan'tRepresentValues valueKindsCanRepresentValues
+
+  def ValueKind.decideAllCanRepresent
+      (valueKinds : List ValueKind)
+      (values : List Value)
+      : Decidable (valueKinds.ForAllPairs ValueKind.CanRepresent values) :=
+    match valueKinds, values with
+    | [], [] => .isTrue .nil
+    | valueKind :: valueKinds, value :: values =>
+      List.decideForAllPairsCons
+        (valueKind.decideCanRepresent value)
+        (ValueKind.decideAllCanRepresent valueKinds values)
+    | [], _ :: _ | _ :: _, [] => .isFalse nofun
+end
+
+attribute [reducible]
+  ValueKind.decideCanRepresent
+  NonNullValueKind.decideCanRepresent
+  BlockConstructorKind.decideCanRepresent
+  BlockConstructorShape.decideCanRepresent
+
+attribute [instance]
+  ValueKind.decideCanRepresent
+  NonNullValueKind.decideCanRepresent
+  BlockConstructorKind.decideCanRepresent
+  BlockConstructorShape.decideCanRepresent
 
 instance Layout.decideCanRepresent (layout : Layout) (value : Value)
     : Decidable (layout.CanRepresent value) :=
@@ -586,7 +875,6 @@ structure ValueInLayout : Type where
   layoutCanRepresentValue : layout.CanRepresent value
 
 mutual
-  universe u
   variable (AbstractTypeConstructor : (arity : Nat) → Type u)
 
   inductive FunctorParameter : Type u where
@@ -647,7 +935,6 @@ inductive Parametric (arity : Nat) : Type 0 where
   | parametric
 
 mutual
-  universe u
   variable (AbstractTypeConstructor : (arity : Nat) → Type u)
 
   @[simp]

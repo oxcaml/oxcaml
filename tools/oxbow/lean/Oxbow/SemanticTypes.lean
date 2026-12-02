@@ -6,57 +6,6 @@ universe u a b c l r
 
 namespace Oxbow.SemanticTypes
 
-inductive _root_.List.forAll {α : Type u} (condition : α → Prop)
-    : List α → Prop where
-  | nil : [].forAll condition
-  | cons {head : α}
-      (headHolds : condition head) {tail : List α}
-      (tailHolds : tail.forAll condition)
-      : (head :: tail).forAll condition
-
-inductive _root_.List.forAllPairs {L : Type l} {R : Type r}
-    (condition : L → R → Prop)
-    : List L → List R → Prop where
-  | nil : [].forAllPairs condition []
-  | cons {lhsHead rhsHead}
-      (headsHold : condition lhsHead rhsHead) {lhsTail : List L} {rhsTail}
-      (tailsHold : lhsTail.forAllPairs condition rhsTail)
-      : (lhsHead :: lhsTail).forAllPairs condition (rhsHead :: rhsTail)
-
-inductive _root_.List.forAllTriples {A : Type a} {B : Type b} {C : Type c}
-    (condition : A → B → C → Prop)
-    : List A → List B → List C → Prop where
-  | nil : [].forAllTriples condition [] []
-  | cons {aHead bHead cHead}
-      (headsHold : condition aHead bHead cHead) {aTail : List A} {bTail} {cTail}
-      (tailsHold : aTail.forAllTriples condition bTail cTail)
-      : (aHead :: aTail).forAllTriples
-          condition
-          (bHead :: bTail)
-          (cHead :: cTail)
-
-theorem _root_.List.forAllTriples.forAllPairs
-    {A : Type a} {B : Type b} {C : Type c}
-    {condition : A → B → C → Prop} {condition' : A → B → Prop}
-    (project : ∀ {a b c}, condition a b c → condition' a b)
-    {as : List A} {bs : List B} {cs : List C}
-    (triples : as.forAllTriples condition bs cs)
-    : as.forAllPairs condition' bs := by
-  induction triples with
-  | nil => exact .nil
-  | cons headsHold _ tailsHold => exact .cons (project headsHold) tailsHold
-
-theorem _root_.List.forAllTriples.flip
-    {A : Type a} {B : Type b} {C : Type c}
-    {condition : A → B → C → Prop}
-    {as : List A} {bs : List B} {cs : List C}
-    (triples : as.forAllTriples condition bs cs)
-    : as.forAllTriples (fun a c b => condition a b c) cs bs := by
-  induction triples with
-  | nil => exact .nil
-  | cons headsHold _ tailsHold =>
-    exact .cons (condition := fun a c b => condition a b c) headsHold tailsHold
-
 structure PER (α : Type u) where
   eq : α → α → Prop
   symmetric {a b} : eq a b → eq b a
@@ -794,7 +743,7 @@ def _root_.List.enforceModularity
     : Prop :=
   {refinedSignatures : List (String × ModuleType SemanticTypeConstructor)} →
   (signaturesRefineDependencies
-      : refinedSignatures.forAllPairs
+      : refinedSignatures.ForAllPairs
           (fun ⟨name₁, semantic⟩ ⟨name₂, parametric⟩ =>
             name₁ = name₂ ∧
             ModuleType.validWrtExtraction semantic parametric)
@@ -813,7 +762,7 @@ def _root_.List.enforceModularityAndPartialEquivalence {T : Type u}
     (fun
         {refinedSignatures
           : List (String × ModuleType SemanticTypeConstructor)} =>
-      refinedSignatures.forAllPairs
+      refinedSignatures.ForAllPairs
         (fun ⟨name₁, semantic⟩ ⟨name₂, parametric⟩ =>
           name₁ = name₂ ∧
           ModuleType.validWrtExtraction semantic parametric)
@@ -830,7 +779,7 @@ def _root_.List.forAllDependencyValues
   let context := refinedSignatures.toContext!
   {dependencies : List (String × Value)} →
   (dependenciesInhabitTheirSignatures
-      : refinedSignatures.forAllPairs
+      : refinedSignatures.ForAllPairs
           (fun ⟨name₁, sig⟩ ⟨name₂, v⟩ =>
             name₁ = name₂ ∧
             (@sig.structuralRelation! Step S context).eq v v)
@@ -850,7 +799,7 @@ def _root_.List.enforceRepresentationInvariance
   let context := refinedSignatures.toContext!
   {dependencies₁ dependencies₂ : List (String × Value)} →
   (dependenciesInhabitTheirSignatures
-      : refinedSignatures.forAllTriples
+      : refinedSignatures.ForAllTriples
           (fun ⟨name₀, sig⟩ ⟨name₁, v₁⟩ ⟨name₂, v₂⟩ =>
             name₀ = name₁ ∧
             name₁ = name₂ ∧
