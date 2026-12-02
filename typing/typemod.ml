@@ -2395,8 +2395,21 @@ let transl_law env (ld : Parsetree.law_declaration)
                  lp_id desc env)
             env params
         in
-        let type_clause sexp =
-          Typecore.type_expect env sexp (Typecore.mk_expected Predef.type_bool)
+        let type_clause (sexp : Parsetree.expression) =
+          match sexp.pexp_desc with
+          | Pexp_apply
+              ({ pexp_desc = Pexp_ident { txt = Lident "=:="; _ }; _ },
+               [Nolabel, lhs; Nolabel, rhs]) ->
+              let lhs = Typecore.type_exp env lhs in
+              let rhs =
+                Typecore.type_expect env rhs
+                  (Typecore.mk_expected lhs.exp_type)
+              in
+              `Compares_equal (lhs, rhs)
+          | _ ->
+              `Evaluates_to_true
+                (Typecore.type_expect env sexp
+                   (Typecore.mk_expected Predef.type_bool))
         in
         let law_assumptions = List.map type_clause ld.plaw_assumptions in
         let law_conclusion = type_clause ld.plaw_conclusion in
@@ -2408,11 +2421,25 @@ let transl_law env (ld : Parsetree.law_declaration)
       (fun bound p -> Ident.Set.add p.lp_id bound)
       Ident.Set.empty law_params
   in
-  let spectree = Translspec.spectree ~bound in
+  let spectree : _ -> Typedtree.law_clause = function
+    | `Evaluates_to_true e ->
+        Tlaw_evaluates_to_true (Translspec.spectree ~bound e)
+    | `Compares_equal (lhs, rhs) ->
+        Tlaw_compares_equal
+          (Translspec.spectree ~bound lhs, Translspec.spectree ~bound rhs)
+  in
+  let spec : Typedtree.law_clause -> Types.law_clause = function
+    | Tlaw_evaluates_to_true e -> Evaluates_to_true (Translspec.spec e)
+    | Tlaw_compares_equal (lhs, rhs) ->
+        Compares_equal
+          { type_of_lhs_and_rhs = lhs.stexp_type;
+            lhs = Translspec.spec lhs;
+            rhs = Translspec.spec rhs }
+  in
   let law_assumptions = List.map spectree law_assumptions in
   let law_conclusion = spectree law_conclusion in
-  let spec_assumptions = List.map Translspec.spec law_assumptions in
-  let spec_conclusion = Translspec.spec law_conclusion in
+  let spec_assumptions = List.map spec law_assumptions in
+  let spec_conclusion = spec law_conclusion in
   (* Type variables in parameter annotations may not be instantiated, including
      by other type variables, and their kinds may not be refined. *)
   let same_kind annotated current =
@@ -2449,9 +2476,14 @@ let transl_law env (ld : Parsetree.law_declaration)
   (* Mode and sort variables are zapped as in the other items of a
      signature (see [remove_mode_and_jkind_variables]). *)
   With_locality.with_zap_scope (fun ~zap_scope ->
-    List.iter
-      (fun (_, ty) -> Ctype.remove_mode_and_jkind_variables ~zap_scope ty)
-      law_law.law_params);
+    let zap ty = Ctype.remove_mode_and_jkind_variables ~zap_scope ty in
+    let zap_clause = function
+      | Evaluates_to_true _ -> ()
+      | Compares_equal { type_of_lhs_and_rhs; _ } -> zap type_of_lhs_and_rhs
+    in
+    List.iter (fun (_, ty) -> zap ty) law_law.law_params;
+    List.iter zap_clause law_law.law_assumptions;
+    zap_clause law_law.law_conclusion);
   { law_id = Ident.create_local ld.plaw_name.txt;
     law_name = ld.plaw_name;
     law_law;

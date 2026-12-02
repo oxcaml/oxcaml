@@ -522,8 +522,11 @@ let type_iterators_without_type_expr =
     it.it_path ctd.clty_path
   and it_law_declaration it ld =
     List.iter (fun (_, ty) -> it.it_type_expr it ty) ld.law_params;
-    let clause e =
-      List.iter (fun (_, p) -> it.it_path p) (Spec.paths e)
+    let spec e = List.iter (fun (_, p) -> it.it_path p) (Spec.paths e) in
+    let clause = function
+      | Evaluates_to_true e -> spec e
+      | Compares_equal { type_of_lhs_and_rhs; lhs; rhs } ->
+          it.it_type_expr it type_of_lhs_and_rhs; spec lhs; spec rhs
     in
     List.iter clause ld.law_assumptions;
     clause ld.law_conclusion

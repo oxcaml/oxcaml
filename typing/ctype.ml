@@ -9376,12 +9376,20 @@ let nondep_law_declaration env ids decl =
     | None -> p
   in
   let spec = Spec.map_paths ~value_path:path ~type_path:path in
+  let clause = function
+    | Evaluates_to_true e -> Evaluates_to_true (spec e)
+    | Compares_equal { type_of_lhs_and_rhs; lhs; rhs } ->
+        Compares_equal
+          { type_of_lhs_and_rhs = ty type_of_lhs_and_rhs;
+            lhs = spec lhs;
+            rhs = spec rhs }
+  in
   try
     let decl =
       { decl with
         law_params = List.map (fun (x, ty_) -> (x, ty ty_)) decl.law_params;
-        law_assumptions = List.map spec decl.law_assumptions;
-        law_conclusion = spec decl.law_conclusion }
+        law_assumptions = List.map clause decl.law_assumptions;
+        law_conclusion = clause decl.law_conclusion }
     in
     clear_hash ();
     decl

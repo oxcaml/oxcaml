@@ -530,7 +530,7 @@ type law_mismatch =
   | Law_parameter_types of
       { parameter : string option; error : Errortrace.equality_error }
   | Law_assumption_count of { impl : int; intf : int }
-  | Law_clauses of { impl : Spec.expression; intf : Spec.expression }
+  | Law_clauses of { impl : Types.law_clause; intf : Types.law_clause }
   | Law_module_path of { path : Path.t; name : string }
 
 module Printtyp = Printtyp.Doc
@@ -2063,15 +2063,20 @@ let law_parameter_types env (decl_impl : Types.law_declaration)
    [Law_module_path { path; name }] for the first path [path] of the
    implementation clause that ends in a name [name] to which the interface
    clause refers by an ident. *)
-let law_module_path (clause_impl : Spec.expression)
-      (clause_intf : Spec.expression) =
+let law_module_path (clause_impl : Types.law_clause)
+      (clause_intf : Types.law_clause) =
+  let paths = function
+    | Evaluates_to_true e -> Spec.paths e
+    | Compares_equal { type_of_lhs_and_rhs = _; lhs; rhs } ->
+        Spec.paths lhs @ Spec.paths rhs
+  in
   let names =
     List.filter_map
       (fun ((ns : Spec.namespace), (path : Path.t)) ->
          match ns, path with
          | Value, Pident id -> Some (ns, Ident.name id)
          | Value, (Pdot _ | Papply _ | Pextra_ty _) | Type, _ -> None)
-      (Spec.paths clause_intf)
+      (paths clause_intf)
   in
   List.find_map
     (fun (ns, (path : Path.t)) ->
@@ -2079,7 +2084,7 @@ let law_module_path (clause_impl : Spec.expression)
        | Pdot (_, name) when List.mem (ns, name) names ->
            Some (Law_module_path { path; name })
        | Pdot _ | Pident _ | Papply _ | Pextra_ty _ -> None)
-    (Spec.paths clause_impl)
+    (paths clause_impl)
 
 (* CR sspies: Strengthening a signature with a path [M] gives its type [t]
    the manifest [M.t], but records nothing about its value [f]. Thus, the
@@ -2100,8 +2105,18 @@ let law_clauses env (decl_impl : Types.law_declaration)
     List.map2 (fun (x_impl, _) (x_intf, _) -> (x_impl, x_intf))
       decl_impl.law_params decl_intf.law_params
   in
+  let equal = Spec.alpha_equal ~same_path ~vars in
   let compare_clauses impl intf =
-    if Spec.alpha_equal ~same_path ~vars impl intf then None
+    let same =
+      match impl, intf with
+      | Evaluates_to_true e_impl, Evaluates_to_true e_intf ->
+          equal e_impl e_intf
+      | Compares_equal c_impl, Compares_equal c_intf ->
+          equal c_impl.lhs c_intf.lhs && equal c_impl.rhs c_intf.rhs
+      | Evaluates_to_true _, Compares_equal _
+      | Compares_equal _, Evaluates_to_true _ -> false
+    in
+    if same then None
     else
       Some (Option.value (law_module_path impl intf)
               ~default:(Law_clauses { impl; intf }))

@@ -1018,10 +1018,18 @@ let law_declaration' copy_scope s decl =
     |> Spec.map_paths ~value_path:(Values.path ~modules:s.modules s.values)
          ~type_path:(type_path s)
   in
+  let clause = function
+    | Evaluates_to_true e -> Evaluates_to_true (spec e)
+    | Compares_equal { type_of_lhs_and_rhs; lhs; rhs } ->
+        Compares_equal
+          { type_of_lhs_and_rhs = ty type_of_lhs_and_rhs;
+            lhs = spec lhs;
+            rhs = spec rhs }
+  in
   { law_flag = decl.law_flag;
     law_params;
-    law_assumptions = List.map spec decl.law_assumptions;
-    law_conclusion = spec decl.law_conclusion;
+    law_assumptions = List.map clause decl.law_assumptions;
+    law_conclusion = clause decl.law_conclusion;
     law_attributes = attrs s decl.law_attributes;
     law_uid = decl.law_uid;
     law_loc = loc s decl.law_loc;

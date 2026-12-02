@@ -570,9 +570,17 @@ and law_decl =
   { flag : Asttypes.law_flag
   ; type_parameter_layouts : Layout.parameter list
   ; params : val_type list
-  ; assumptions : Expr.t list
-  ; conclusion : Expr.t
+  ; assumptions : law_clause list
+  ; conclusion : law_clause
   }
+
+and law_clause =
+  | Evaluates_to_true of Expr.t
+  | Compares_equal of
+      { type_of_lhs_and_rhs : val_type
+      ; lhs : Expr.t
+      ; rhs : Expr.t
+      }
 
 and module_item_absent_at_runtime =
   | Type of type_decl

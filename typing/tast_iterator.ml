@@ -308,8 +308,13 @@ let[@warning "+9"] law_declaration sub
     (fun {lp_id = _; lp_name; lp_type} ->
        iter_loc sub lp_name; sub.typ sub lp_type)
     law_params;
-  List.iter (sub.spec_expression sub) law_assumptions;
-  sub.spec_expression sub law_conclusion
+  let clause = function
+    | Tlaw_evaluates_to_true e -> sub.spec_expression sub e
+    | Tlaw_compares_equal (lhs, rhs) ->
+        sub.spec_expression sub lhs; sub.spec_expression sub rhs
+  in
+  List.iter clause law_assumptions;
+  clause law_conclusion
 
 let pat_extra sub (e, loc, attrs) =
   sub.location sub loc;

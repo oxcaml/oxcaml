@@ -42,7 +42,7 @@ val get : ('a : value_or_null). 'a option -> 'a
 
     @raise Invalid_argument if [o] is [None]. *)
 
-law_? get_some (x : int) : get (Some x) = x
+law_ get_some (x : 'a) : get (Some x) =:= x
 
 val bind : ('a : value_or_null) ('b : any)
   . 'a option -> ('a -> 'b option) -> 'b option

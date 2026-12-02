@@ -309,12 +309,20 @@ and law_declaration =
   {
     law_flag : Asttypes.law_flag;
     law_params : (Ident.t * type_expr) list;
-    law_assumptions : Spec.expression list;
-    law_conclusion : Spec.expression;
+    law_assumptions : law_clause list;
+    law_conclusion : law_clause;
     law_attributes : Parsetree.attributes;
     law_uid : Shape.Uid.t;
     law_loc : Location.t
   }
+
+and law_clause =
+  | Evaluates_to_true of Spec.expression
+  | Compares_equal of
+      { type_of_lhs_and_rhs : type_expr;
+        lhs : Spec.expression;
+        rhs : Spec.expression
+      }
 
 module TransientTypeOps = struct
   type t = type_expr

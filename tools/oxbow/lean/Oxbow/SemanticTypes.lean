@@ -533,6 +533,16 @@ def _root_.Oxbow.Model.ModulePath.resolve!
   | .compilationUnit fullyQualifiedName =>
     dependencies.getDependencyCompilationUnit! fullyQualifiedName
 
+@[simp]
+def _root_.Oxbow.Model.LawClause.toProp (Step : Expr → Expr → Prop)
+    : LawClause (PER Value) → Prop
+  | .evaluatesToTrue condition => Reduce Step condition (.immediate ⟨1⟩)
+  | .comparesEqual relation lhs rhs =>
+    ∃ lhsValue rhsValue,
+      Reduce Step lhs lhsValue ∧
+      Reduce Step rhs rhsValue ∧
+      relation.eq lhsValue rhsValue
+
 mutual
   @[simp]
   def _root_.Oxbow.Model.ModuleType.structuralRelationInScope!
@@ -654,44 +664,64 @@ mutual
       (typeVariables : Nat → PER Value)
       (moduleBlockValues : List Value)
       : LawDecl SemanticTypeConstructor → Prop
-    | { flag
-      , typeParameterLayouts
-      , params := paramType :: tailParams
-      , assumptions
-      , conclusion
-      } =>
+    | { params, assumptions, conclusion, .. } =>
+      @params.toProp! Step S context dependencies typeVariables
+        moduleBlockValues
+        (assumptions.map
+          (@·.structuralRelationInScope! Step S context dependencies
+            typeVariables))
+        (@conclusion.structuralRelationInScope! Step S context dependencies
+          typeVariables)
+
+  @[simp]
+  def _root_.Oxbow.Model.LawClause.structuralRelationInScope!
+      {Step} [S : StepRelation Step]
+      (context : List SemanticModuleInContext)
+      (dependencies : List (String × SemanticModuleInContext))
+      (typeVariables : Nat → PER Value)
+      : LawClause (ValType SemanticTypeConstructor) → LawClause (PER Value)
+    | .evaluatesToTrue condition => .evaluatesToTrue condition
+    | .comparesEqual typeOfLhsAndRhs lhs rhs =>
+      .comparesEqual
+        (@typeOfLhsAndRhs.structuralRelationInScope! Step S context dependencies
+          typeVariables)
+        lhs rhs
+
+  @[simp]
+  def _root_.List.toProp!
+      {Step} [S : StepRelation Step]
+      (params : List (ValType SemanticTypeConstructor))
+      (context : List SemanticModuleInContext)
+      (dependencies : List (String × SemanticModuleInContext))
+      (typeVariables : Nat → PER Value)
+      (moduleBlockValues : List Value)
+      (assumptions : List (LawClause (PER Value)))
+      (conclusion : LawClause (PER Value))
+      : Prop :=
+    match params with
+    | paramType :: tailParams =>
       let paramSemanticType : PER Value :=
         @paramType.structuralRelationInScope! Step S context dependencies
           typeVariables
       let deBruijn := tailParams.length
       ∀ param : Value, (wellTyped : paramSemanticType.eq param param) →
       ∀ layout : Layout, (layoutCanRepresentParam : layout.CanRepresent param) →
-      let substituted : LawDecl SemanticTypeConstructor :=
-        { flag := flag
-        , typeParameterLayouts := typeParameterLayouts
-        , params := tailParams
-        , assumptions :=
-            assumptions.map
-              (Expr.substitute param layoutCanRepresentParam deBruijn)
-        , conclusion :=
-            conclusion.substitute param layoutCanRepresentParam deBruijn
-        }
-      @substituted.toProp! Step S context dependencies typeVariables
+      let substitute := Expr.substitute param layoutCanRepresentParam deBruijn
+      @tailParams.toProp! Step S context dependencies typeVariables
         moduleBlockValues
-    | { params := [], assumptions, conclusion, .. } =>
+        (assumptions.map (·.mapExprs substitute))
+        (conclusion.mapExprs substitute)
+    | [] =>
       let moduleBlockValuesWithAnyLayout : List ValueInLayout :=
         moduleBlockValues.map
           (fun value =>
             { value, layout := .top, layoutCanRepresentValue := .top })
-      let conclusion :=
-        conclusion.substituteAll moduleBlockValuesWithAnyLayout
-      let assumptions :=
-        assumptions.map (Expr.substituteAll moduleBlockValuesWithAnyLayout)
-      let reducesToTrue (e : Expr) : Prop := Reduce Step e (.immediate ⟨1⟩)
+      let holds (clause : LawClause (PER Value)) : Prop :=
+        clause.mapExprs (Expr.substituteAll moduleBlockValuesWithAnyLayout)
+        |>.toProp Step
       assumptions.foldr
-        (fun assumption conclusion => (reducesToTrue assumption → conclusion))
-        (reducesToTrue conclusion)
-    termination_by law => law.params
+        (fun assumption conclusion => (holds assumption → conclusion))
+        (holds conclusion)
 end
 
 theorem Oxbow.SemanticTypes.PER.cons.lengths

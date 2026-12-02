@@ -720,9 +720,20 @@ and law
     [ "flag", law_flag flag
     ; "typeParameterLayouts", array parameter_layout type_parameter_layouts
     ; "params", array val_type params
-    ; "assumptions", array expr assumptions
-    ; "conclusion", expr conclusion
+    ; "assumptions", array law_clause assumptions
+    ; "conclusion", law_clause conclusion
     ]
+
+and law_clause : Model.law_clause -> Json.t = function
+  | Evaluates_to_true condition ->
+    Json.Object [ "condition", expr condition ] |> tag "evaluatesToTrue"
+  | Compares_equal { type_of_lhs_and_rhs; lhs; rhs } ->
+    Json.Object
+      [ "typeOfLhsAndRhs", val_type type_of_lhs_and_rhs
+      ; "lhs", expr lhs
+      ; "rhs", expr rhs
+      ]
+    |> tag "comparesEqual"
 
 and module_item_absent_at_runtime
     : Model.module_item_absent_at_runtime -> Json.t = function

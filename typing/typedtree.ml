@@ -1135,8 +1135,8 @@ and law_declaration =
     law_name: string loc;
     law_law: Types.law_declaration;
     law_params: law_param list;
-    law_assumptions: spec_expression list;
-    law_conclusion: spec_expression;
+    law_assumptions: law_clause list;
+    law_conclusion: law_clause;
     law_attributes: attribute list;
     law_loc: Location.t
    }
@@ -1146,6 +1146,10 @@ and law_param =
     lp_name: string loc;
     lp_type: core_type
    }
+
+and law_clause =
+  | Tlaw_evaluates_to_true of spec_expression
+  | Tlaw_compares_equal of spec_expression * spec_expression
 
 and spec_expression =
   { stexp_desc: spec_expression_desc;

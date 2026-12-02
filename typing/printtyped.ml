@@ -1012,9 +1012,16 @@ and law_declaration i ppf x =
   line i ppf "law_params =\n";
   list (i+1) law_param ppf x.law_params;
   line i ppf "law_assumptions =\n";
-  list (i+1) spec_expression ppf x.law_assumptions;
+  list (i+1) law_clause ppf x.law_assumptions;
   line i ppf "law_conclusion =\n";
-  spec_expression (i+1) ppf x.law_conclusion
+  law_clause (i+1) ppf x.law_conclusion
+
+and law_clause i ppf = function
+  | Tlaw_evaluates_to_true e -> spec_expression i ppf e
+  | Tlaw_compares_equal (lhs, rhs) ->
+      line i ppf "Tlaw_compares_equal\n";
+      spec_expression (i+1) ppf lhs;
+      spec_expression (i+1) ppf rhs
 
 and law_param i ppf x =
   line i ppf "%a\n" fmt_ident x.lp_id;

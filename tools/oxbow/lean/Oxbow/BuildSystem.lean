@@ -604,13 +604,13 @@ namespace WorkaroundForPr14959
       mkApp2 (parametric ``Model.TypeDecl.mk) arity manifest
 
   section LawDecl
-    variable (Expr ValType : Type)
+    variable (LawClause ValType : Type)
     structure LawDecl : Type where
       flag : LawFlag
       typeParameterLayouts : List TypeParameterLayout
       params : List ValType
-      assumptions : List Expr
-      conclusion : Expr
+      assumptions : List LawClause
+      conclusion : LawClause
     deriving FromJson
   end LawDecl
 
@@ -620,8 +620,27 @@ namespace WorkaroundForPr14959
         (toExpr flag)
         (toExpr typeParameterLayouts)
         (Lean.Expr.mkList (parametric ``Model.ValType) params)
-        (Lean.Expr.mkList (mkConst ``Model.Expr) assumptions)
+        (Lean.Expr.mkList
+          (mkApp (mkConst ``Model.LawClause [.zero])
+            (parametric ``Model.ValType))
+          assumptions)
         conclusion
+
+  section LawClause
+    variable (Expr ValType : Type)
+    inductive LawClause : Type where
+      | evaluatesToTrue (condition : Expr)
+      | comparesEqual (typeOfLhsAndRhs : ValType) (lhs rhs : Expr)
+    deriving FromJson
+  end LawClause
+
+  def LawClause.toTerm : LawClause Lean.Expr Lean.Expr → Lean.Expr
+    | .evaluatesToTrue condition =>
+      mkApp2 (mkConst ``Model.LawClause.evaluatesToTrue [.zero])
+        (parametric ``Model.ValType) condition
+    | .comparesEqual typeOfLhsAndRhs lhs rhs =>
+      mkApp4 (mkConst ``Model.LawClause.comparesEqual [.zero])
+        (parametric ``Model.ValType) typeOfLhsAndRhs lhs rhs
 
   section ValType
     variable (ModuleType : Type)
@@ -753,6 +772,18 @@ namespace WorkaroundForPr14959
         (json : Json)
         : Except String Lean.Expr := do
       @instFromJsonLawDecl
+        Lean.Expr
+        Lean.Expr
+        ⟨LawClause.fromJson? dependencyNames⟩
+        ⟨ValType.fromJson? dependencyNames⟩
+      |>.fromJson? json
+      |>.map (·.toTerm)
+
+    partial def LawClause.fromJson?
+        (dependencyNames : List String)
+        (json : Json)
+        : Except String Lean.Expr := do
+      @instFromJsonLawClause
         Lean.Expr
         Lean.Expr
         ⟨Expr.fromJson? dependencyNames⟩

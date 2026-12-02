@@ -884,6 +884,10 @@ structure ValueInLayout : Type where
   value : Value
   layoutCanRepresentValue : layout.CanRepresent value
 
+inductive LawClause (ValType : Type u) : Type u where
+  | evaluatesToTrue (condition : Expr)
+  | comparesEqual (typeOfLhsAndRhs : ValType) (lhs rhs : Expr)
+
 mutual
   variable (AbstractTypeConstructor : (arity : Nat) → Type u)
 
@@ -938,8 +942,8 @@ mutual
     flag : LawFlag
     typeParameterLayouts : List TypeParameterLayout
     params : List ValType
-    assumptions : List Expr
-    conclusion : Expr
+    assumptions : List (LawClause ValType)
+    conclusion : LawClause ValType
 end
 
 /-- Sentinel used to denote that abstract types are left undefined. -/
@@ -981,9 +985,17 @@ mutual
       { flag
       , typeParameterLayouts
       , params := params.map (·.parameterize)
-      , assumptions
-      , conclusion
+      , assumptions := assumptions.map (·.parameterize)
+      , conclusion := conclusion.parameterize
       }
+
+  @[simp]
+  def LawClause.parameterize
+      : LawClause (ValType AbstractTypeConstructor) ->
+        LawClause (ValType Parametric)
+    | .evaluatesToTrue condition => .evaluatesToTrue condition
+    | .comparesEqual typeOfLhsAndRhs lhs rhs =>
+      .comparesEqual typeOfLhsAndRhs.parameterize lhs rhs
 
   @[simp]
   def ModuleItemPresentAtRuntime.parameterize
@@ -1217,6 +1229,13 @@ def Expr.substituteAll (replacements : List ValueInLayout) : Expr → Expr :=
   replacements.foldr
     (fun { value, layoutCanRepresentValue, .. } acc =>
       acc.substitute value layoutCanRepresentValue)
+
+@[simp]
+def LawClause.mapExprs {Ty : Type u} (f : Expr → Expr)
+    : LawClause Ty → LawClause Ty
+  | .evaluatesToTrue condition => .evaluatesToTrue (f condition)
+  | .comparesEqual typeOfLhsAndRhs lhs rhs =>
+    .comparesEqual typeOfLhsAndRhs (f lhs) (f rhs)
 
 mutual
   @[simp]

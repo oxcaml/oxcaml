@@ -1282,12 +1282,22 @@ and law
     |> bind_variables law_param_ids
   in
   let type_context = law_param_types |> Ctype.free_variables_list in
+  let clause : Types.law_clause -> Model.law_clause = function
+    | Evaluates_to_true e -> Evaluates_to_true (spec_expr ~env context e)
+    | Compares_equal { type_of_lhs_and_rhs; lhs; rhs } ->
+      Compares_equal
+        { type_of_lhs_and_rhs =
+            val_type ~env ~module_context ~type_context type_of_lhs_and_rhs
+        ; lhs = spec_expr ~env context lhs
+        ; rhs = spec_expr ~env context rhs
+        }
+  in
   { flag = law_flag
   ; type_parameter_layouts = List.map (layout_of_type_parameter ~env) type_context
   ; params =
       List.map (val_type ~env ~module_context ~type_context) law_param_types
-  ; assumptions = List.map (spec_expr ~env context) law_assumptions
-  ; conclusion = (spec_expr ~env context) law_conclusion
+  ; assumptions = List.map clause law_assumptions
+  ; conclusion = clause law_conclusion
   }
 
 let intf

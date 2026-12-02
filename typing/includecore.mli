@@ -141,7 +141,7 @@ type law_mismatch =
   | Law_parameter_types of
       { parameter : string option; error : Errortrace.equality_error }
   | Law_assumption_count of { impl : int; intf : int }
-  | Law_clauses of { impl : Spec.expression; intf : Spec.expression }
+  | Law_clauses of { impl : Types.law_clause; intf : Types.law_clause }
   | Law_module_path of { path : Path.t; name : string }
 
 type jkind_mismatch =

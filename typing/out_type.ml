@@ -4000,7 +4000,12 @@ let tree_of_law_clause decl =
       (fun bound (x, _) -> String.Set.add (Ident.name x) bound)
       String.Set.empty decl.law_params
   in
-  tree_of_spec ~bound
+  function
+  | Evaluates_to_true e -> tree_of_spec ~bound e
+  | Compares_equal { type_of_lhs_and_rhs = _; lhs; rhs } ->
+      Ospec_apply
+        (Ospec_global (Oide_ident { printed_name = "=:=" }),
+         [Nolabel, tree_of_spec ~bound lhs; Nolabel, tree_of_spec ~bound rhs])
 
 let tree_of_law_declaration id decl =
   let olaw_params = tree_of_law_params decl.law_params in

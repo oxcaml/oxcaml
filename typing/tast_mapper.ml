@@ -380,8 +380,15 @@ let[@warning "+9"] law_declaration sub
           lp_type = sub.typ sub lp_type})
       law_params
   in
-  let law_assumptions = List.map (sub.spec_expression sub) law_assumptions in
-  let law_conclusion = sub.spec_expression sub law_conclusion in
+  let clause = function
+    | Tlaw_evaluates_to_true e ->
+        Tlaw_evaluates_to_true (sub.spec_expression sub e)
+    | Tlaw_compares_equal (lhs, rhs) ->
+        Tlaw_compares_equal
+          (sub.spec_expression sub lhs, sub.spec_expression sub rhs)
+  in
+  let law_assumptions = List.map clause law_assumptions in
+  let law_conclusion = clause law_conclusion in
   let law_attributes = sub.attributes sub law_attributes in
   let law_loc = sub.location sub law_loc in
   {law_id; law_name; law_law; law_params; law_assumptions; law_conclusion;

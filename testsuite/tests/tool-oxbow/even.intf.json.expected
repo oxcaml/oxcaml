@@ -12,6 +12,7 @@
         "item": {
           "law": {
             "decl": {
+              "flag": "provable",
               "typeParameterLayouts": [],
               "params": [
                 {
@@ -28,55 +29,28 @@
               ],
               "assumptions": [],
               "conclusion": {
-                "apply": {
-                  "func": {
+                "comparesEqual": {
+                  "typeOfLhsAndRhs": {
+                    "constr": {
+                      "constructor": {"predef": {"predef": "int"}},
+                      "args": []
+                    }
+                  },
+                  "lhs": {
                     "apply": {
                       "func": {
-                        "function": {
-                          "layout": {
-                            "value": {
-                              "valueKind": {
-                                "nullability": "nullable",
-                                "nonNull": "generalValue"
-                              }
-                            }
-                          },
-                          "body": {
+                        "apply": {
+                          "func": {
                             "function": {
                               "layout": {
                                 "value": {
                                   "valueKind": {
-                                    "nullability": "nullable",
-                                    "nonNull": "generalValue"
+                                    "nullability": "nonNull",
+                                    "nonNull": "immediate"
                                   }
                                 }
                               },
                               "body": {
-                                "apply": {
-                                  "func": {
-                                    "apply": {
-                                      "func": {
-                                        "primitive": {
-                                          "primitive": {
-                                            "cCall": {"name": "caml_equal"}
-                                          }
-                                        }
-                                      },
-                                      "arg": {"var": {"deBruijn": 1}}
-                                    }
-                                  },
-                                  "arg": {"var": {"deBruijn": 0}}
-                                }
-                              }
-                            }
-                          }
-                        }
-                      },
-                      "arg": {
-                        "apply": {
-                          "func": {
-                            "apply": {
-                              "func": {
                                 "function": {
                                   "layout": {
                                     "value": {
@@ -87,60 +61,48 @@
                                     }
                                   },
                                   "body": {
-                                    "function": {
-                                      "layout": {
-                                        "value": {
-                                          "valueKind": {
-                                            "nullability": "nonNull",
-                                            "nonNull": "immediate"
-                                          }
-                                        }
-                                      },
-                                      "body": {
-                                        "scalarOperation": {
+                                    "scalarOperation": {
+                                      "operation": {
+                                        "binary": {
+                                          "width": "int",
                                           "operation": {
-                                            "binary": {
-                                              "width": "int",
-                                              "operation": {
-                                                "integral": {
-                                                  "integral": {
-                                                    "modulo": {
-                                                      "isSafe": true,
-                                                      "signedness": "signed"
-                                                    }
-                                                  }
+                                            "integral": {
+                                              "integral": {
+                                                "modulo": {
+                                                  "isSafe": true,
+                                                  "signedness": "signed"
                                                 }
-                                              },
-                                              "lhs": {"var": {"deBruijn": 1}},
-                                              "rhs": {"var": {"deBruijn": 0}}
+                                              }
                                             }
-                                          }
+                                          },
+                                          "lhs": {"var": {"deBruijn": 1}},
+                                          "rhs": {"var": {"deBruijn": 0}}
                                         }
                                       }
                                     }
                                   }
                                 }
-                              },
-                              "arg": {
-                                "apply": {
-                                  "func": {"var": {"deBruijn": 1}},
-                                  "arg": {"var": {"deBruijn": 0}}
-                                }
                               }
                             }
                           },
                           "arg": {
-                            "val": {
-                              "value": {
-                                "immediate": {"imm": {"bitsAboveLsb": 2}}
-                              }
+                            "apply": {
+                              "func": {"var": {"deBruijn": 1}},
+                              "arg": {"var": {"deBruijn": 0}}
                             }
+                          }
+                        }
+                      },
+                      "arg": {
+                        "val": {
+                          "value": {
+                            "immediate": {"imm": {"bitsAboveLsb": 2}}
                           }
                         }
                       }
                     }
                   },
-                  "arg": {
+                  "rhs": {
                     "val": {
                       "value": {"immediate": {"imm": {"bitsAboveLsb": 0}}}
                     }
@@ -157,6 +119,7 @@
         "item": {
           "law": {
             "decl": {
+              "flag": "provable",
               "typeParameterLayouts": [],
               "params": [
                 {
@@ -168,55 +131,28 @@
               ],
               "assumptions": [
                 {
-                  "apply": {
-                    "func": {
+                  "comparesEqual": {
+                    "typeOfLhsAndRhs": {
+                      "constr": {
+                        "constructor": {"predef": {"predef": "int"}},
+                        "args": []
+                      }
+                    },
+                    "lhs": {
                       "apply": {
                         "func": {
-                          "function": {
-                            "layout": {
-                              "value": {
-                                "valueKind": {
-                                  "nullability": "nullable",
-                                  "nonNull": "generalValue"
-                                }
-                              }
-                            },
-                            "body": {
+                          "apply": {
+                            "func": {
                               "function": {
                                 "layout": {
                                   "value": {
                                     "valueKind": {
-                                      "nullability": "nullable",
-                                      "nonNull": "generalValue"
+                                      "nullability": "nonNull",
+                                      "nonNull": "immediate"
                                     }
                                   }
                                 },
                                 "body": {
-                                  "apply": {
-                                    "func": {
-                                      "apply": {
-                                        "func": {
-                                          "primitive": {
-                                            "primitive": {
-                                              "cCall": {"name": "caml_equal"}
-                                            }
-                                          }
-                                        },
-                                        "arg": {"var": {"deBruijn": 1}}
-                                      }
-                                    },
-                                    "arg": {"var": {"deBruijn": 0}}
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        },
-                        "arg": {
-                          "apply": {
-                            "func": {
-                              "apply": {
-                                "func": {
                                   "function": {
                                     "layout": {
                                       "value": {
@@ -227,59 +163,43 @@
                                       }
                                     },
                                     "body": {
-                                      "function": {
-                                        "layout": {
-                                          "value": {
-                                            "valueKind": {
-                                              "nullability": "nonNull",
-                                              "nonNull": "immediate"
-                                            }
-                                          }
-                                        },
-                                        "body": {
-                                          "scalarOperation": {
+                                      "scalarOperation": {
+                                        "operation": {
+                                          "binary": {
+                                            "width": "int",
                                             "operation": {
-                                              "binary": {
-                                                "width": "int",
-                                                "operation": {
-                                                  "integral": {
-                                                    "integral": {
-                                                      "modulo": {
-                                                        "isSafe": true,
-                                                        "signedness": "signed"
-                                                      }
-                                                    }
+                                              "integral": {
+                                                "integral": {
+                                                  "modulo": {
+                                                    "isSafe": true,
+                                                    "signedness": "signed"
                                                   }
-                                                },
-                                                "lhs": {
-                                                  "var": {"deBruijn": 1}
-                                                },
-                                                "rhs": {
-                                                  "var": {"deBruijn": 0}
                                                 }
                                               }
-                                            }
+                                            },
+                                            "lhs": {"var": {"deBruijn": 1}},
+                                            "rhs": {"var": {"deBruijn": 0}}
                                           }
                                         }
                                       }
                                     }
                                   }
-                                },
-                                "arg": {"var": {"deBruijn": 0}}
-                              }
-                            },
-                            "arg": {
-                              "val": {
-                                "value": {
-                                  "immediate": {"imm": {"bitsAboveLsb": 2}}
                                 }
                               }
+                            },
+                            "arg": {"var": {"deBruijn": 0}}
+                          }
+                        },
+                        "arg": {
+                          "val": {
+                            "value": {
+                              "immediate": {"imm": {"bitsAboveLsb": 2}}
                             }
                           }
                         }
                       }
                     },
-                    "arg": {
+                    "rhs": {
                       "val": {
                         "value": {"immediate": {"imm": {"bitsAboveLsb": 0}}}
                       }
@@ -288,78 +208,37 @@
                 }
               ],
               "conclusion": {
-                "apply": {
-                  "func": {
+                "comparesEqual": {
+                  "typeOfLhsAndRhs": {
+                    "constr": {
+                      "constructor": {"predef": {"predef": "int"}},
+                      "args": []
+                    }
+                  },
+                  "lhs": {
                     "apply": {
-                      "func": {
-                        "function": {
-                          "layout": {
-                            "value": {
-                              "valueKind": {
-                                "nullability": "nullable",
-                                "nonNull": "generalValue"
-                              }
-                            }
-                          },
-                          "body": {
-                            "function": {
-                              "layout": {
-                                "value": {
-                                  "valueKind": {
-                                    "nullability": "nullable",
-                                    "nonNull": "generalValue"
-                                  }
-                                }
-                              },
-                              "body": {
-                                "apply": {
-                                  "func": {
-                                    "apply": {
-                                      "func": {
-                                        "primitive": {
-                                          "primitive": {
-                                            "cCall": {"name": "caml_equal"}
-                                          }
-                                        }
-                                      },
-                                      "arg": {"var": {"deBruijn": 1}}
-                                    }
-                                  },
-                                  "arg": {"var": {"deBruijn": 0}}
-                                }
-                              }
-                            }
-                          }
-                        }
-                      },
+                      "func": {"var": {"deBruijn": 1}},
                       "arg": {
                         "apply": {
-                          "func": {"var": {"deBruijn": 1}},
+                          "func": {
+                            "field": {
+                              "indexInto": {
+                                "compilationUnit": {"name": "Stdlib__Option"}
+                              },
+                              "index": 3
+                            }
+                          },
                           "arg": {
                             "apply": {
-                              "func": {
-                                "field": {
-                                  "indexInto": {
-                                    "compilationUnit": {
-                                      "name": "Stdlib__Option"
-                                    }
-                                  },
-                                  "index": 3
-                                }
-                              },
-                              "arg": {
-                                "apply": {
-                                  "func": {"var": {"deBruijn": 2}},
-                                  "arg": {"var": {"deBruijn": 0}}
-                                }
-                              }
+                              "func": {"var": {"deBruijn": 2}},
+                              "arg": {"var": {"deBruijn": 0}}
                             }
                           }
                         }
                       }
                     }
                   },
-                  "arg": {"var": {"deBruijn": 0}}
+                  "rhs": {"var": {"deBruijn": 0}}
                 }
               }
             }
@@ -372,6 +251,7 @@
         "item": {
           "law": {
             "decl": {
+              "flag": "provable",
               "typeParameterLayouts": [],
               "params": [
                 {
@@ -383,55 +263,28 @@
               ],
               "assumptions": [
                 {
-                  "apply": {
-                    "func": {
+                  "comparesEqual": {
+                    "typeOfLhsAndRhs": {
+                      "constr": {
+                        "constructor": {"predef": {"predef": "int"}},
+                        "args": []
+                      }
+                    },
+                    "lhs": {
                       "apply": {
                         "func": {
-                          "function": {
-                            "layout": {
-                              "value": {
-                                "valueKind": {
-                                  "nullability": "nullable",
-                                  "nonNull": "generalValue"
-                                }
-                              }
-                            },
-                            "body": {
+                          "apply": {
+                            "func": {
                               "function": {
                                 "layout": {
                                   "value": {
                                     "valueKind": {
-                                      "nullability": "nullable",
-                                      "nonNull": "generalValue"
+                                      "nullability": "nonNull",
+                                      "nonNull": "immediate"
                                     }
                                   }
                                 },
                                 "body": {
-                                  "apply": {
-                                    "func": {
-                                      "apply": {
-                                        "func": {
-                                          "primitive": {
-                                            "primitive": {
-                                              "cCall": {"name": "caml_equal"}
-                                            }
-                                          }
-                                        },
-                                        "arg": {"var": {"deBruijn": 1}}
-                                      }
-                                    },
-                                    "arg": {"var": {"deBruijn": 0}}
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        },
-                        "arg": {
-                          "apply": {
-                            "func": {
-                              "apply": {
-                                "func": {
                                   "function": {
                                     "layout": {
                                       "value": {
@@ -442,59 +295,43 @@
                                       }
                                     },
                                     "body": {
-                                      "function": {
-                                        "layout": {
-                                          "value": {
-                                            "valueKind": {
-                                              "nullability": "nonNull",
-                                              "nonNull": "immediate"
-                                            }
-                                          }
-                                        },
-                                        "body": {
-                                          "scalarOperation": {
+                                      "scalarOperation": {
+                                        "operation": {
+                                          "binary": {
+                                            "width": "int",
                                             "operation": {
-                                              "binary": {
-                                                "width": "int",
-                                                "operation": {
-                                                  "integral": {
-                                                    "integral": {
-                                                      "modulo": {
-                                                        "isSafe": true,
-                                                        "signedness": "signed"
-                                                      }
-                                                    }
+                                              "integral": {
+                                                "integral": {
+                                                  "modulo": {
+                                                    "isSafe": true,
+                                                    "signedness": "signed"
                                                   }
-                                                },
-                                                "lhs": {
-                                                  "var": {"deBruijn": 1}
-                                                },
-                                                "rhs": {
-                                                  "var": {"deBruijn": 0}
                                                 }
                                               }
-                                            }
+                                            },
+                                            "lhs": {"var": {"deBruijn": 1}},
+                                            "rhs": {"var": {"deBruijn": 0}}
                                           }
                                         }
                                       }
                                     }
                                   }
-                                },
-                                "arg": {"var": {"deBruijn": 0}}
-                              }
-                            },
-                            "arg": {
-                              "val": {
-                                "value": {
-                                  "immediate": {"imm": {"bitsAboveLsb": 2}}
                                 }
                               }
+                            },
+                            "arg": {"var": {"deBruijn": 0}}
+                          }
+                        },
+                        "arg": {
+                          "val": {
+                            "value": {
+                              "immediate": {"imm": {"bitsAboveLsb": 2}}
                             }
                           }
                         }
                       }
                     },
-                    "arg": {
+                    "rhs": {
                       "val": {
                         "value": {"immediate": {"imm": {"bitsAboveLsb": 1}}}
                       }
@@ -503,59 +340,32 @@
                 }
               ],
               "conclusion": {
-                "apply": {
-                  "func": {
-                    "apply": {
-                      "func": {
-                        "function": {
-                          "layout": {
-                            "value": {
-                              "valueKind": {
-                                "nullability": "nullable",
-                                "nonNull": "generalValue"
+                "comparesEqual": {
+                  "typeOfLhsAndRhs": {
+                    "constr": {
+                      "constructor": {"predef": {"predef": "option"}},
+                      "args": [
+                        {
+                          "constr": {
+                            "constructor": {
+                              "inModule": {
+                                "within": {"inContext": {"deBruijn": 0}},
+                                "index": 0
                               }
-                            }
-                          },
-                          "body": {
-                            "function": {
-                              "layout": {
-                                "value": {
-                                  "valueKind": {
-                                    "nullability": "nullable",
-                                    "nonNull": "generalValue"
-                                  }
-                                }
-                              },
-                              "body": {
-                                "apply": {
-                                  "func": {
-                                    "apply": {
-                                      "func": {
-                                        "primitive": {
-                                          "primitive": {
-                                            "cCall": {"name": "caml_equal"}
-                                          }
-                                        }
-                                      },
-                                      "arg": {"var": {"deBruijn": 1}}
-                                    }
-                                  },
-                                  "arg": {"var": {"deBruijn": 0}}
-                                }
-                              }
-                            }
+                            },
+                            "args": []
                           }
                         }
-                      },
-                      "arg": {
-                        "apply": {
-                          "func": {"var": {"deBruijn": 2}},
-                          "arg": {"var": {"deBruijn": 0}}
-                        }
-                      }
+                      ]
                     }
                   },
-                  "arg": {
+                  "lhs": {
+                    "apply": {
+                      "func": {"var": {"deBruijn": 2}},
+                      "arg": {"var": {"deBruijn": 0}}
+                    }
+                  },
+                  "rhs": {
                     "val": {
                       "value": {"immediate": {"imm": {"bitsAboveLsb": 0}}}
                     }

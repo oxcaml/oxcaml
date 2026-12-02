@@ -348,6 +348,14 @@ let jkind_declaration _sub decl =
     pjkind_attributes = decl.jkind_attributes;
     pjkind_loc = decl.jkind_jkind.jkind_loc }
 
+let law_clause sub : T.law_clause -> Parsetree.expression =
+  let expr e = sub.expr sub (Translspec.typedtree e) in
+  function
+  | Tlaw_evaluates_to_true e -> expr e
+  | Tlaw_compares_equal (lhs, rhs) ->
+      Exp.apply (Exp.ident (mknoloc (Longident.Lident "=:=")))
+        [Nolabel, expr lhs; Nolabel, expr rhs]
+
 let law_declaration sub (decl : T.law_declaration) =
   { plaw_flag = decl.law_law.law_flag;
     plaw_name = map_loc sub decl.law_name;
@@ -356,11 +364,8 @@ let law_declaration sub (decl : T.law_declaration) =
         (fun (p : T.law_param) ->
            (map_loc sub p.lp_name, Some (sub.typ sub p.lp_type)))
         decl.law_params;
-    plaw_assumptions =
-      List.map
-        (fun e -> sub.expr sub (Translspec.typedtree e))
-        decl.law_assumptions;
-    plaw_conclusion = sub.expr sub (Translspec.typedtree decl.law_conclusion);
+    plaw_assumptions = List.map (law_clause sub) decl.law_assumptions;
+    plaw_conclusion = law_clause sub decl.law_conclusion;
     plaw_attributes = sub.attributes sub decl.law_attributes;
     plaw_loc = sub.location sub decl.law_loc }
 
