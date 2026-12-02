@@ -204,3 +204,28 @@ Line 2, characters 26-37:
 Error: Unboxed vector types are not yet supported in arrays of unboxed
        products.
 |}]
+
+(* test array kind glb computations *)
+
+(* When specializing array primitives, we compute the meet of:
+   - The array kind we get from looking at the primitive name
+   - The array kind we get from looking at layouts of the primitive's arguments
+   But in the case of a layout-polymorphic array, the primitive's arguments don't tell us
+   anything, so we just report an error. *)
+
+external flen : ('a : any separable) . 'a array -> int =
+  "%floatarray_length" [@@layout_poly]
+[%%expect{|
+external flen : ('a : any separable). 'a array -> int = "%floatarray_length"
+  [@@layout_poly]
+|}]
+
+let () =
+  let poly_ f x = flen [| x |] in
+  ignore f
+[%%expect{|
+Line 2, characters 18-30:
+2 |   let poly_ f x = flen [| x |] in
+                      ^^^^^^^^^^^^
+Error: Primitive "%floatarray_length" can't be used on arrays with unknown element layouts.
+|}]
