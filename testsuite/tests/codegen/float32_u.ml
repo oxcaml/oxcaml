@@ -129,3 +129,51 @@ lt:
   leaq  1(%rax,%rax), %rax
   ret
 |}]
+
+let to_bits x = Float32_u.to_bits x
+[%%expect_asm X86_64{|
+to_bits:
+  vmovd %xmm0, %eax
+  movslq %eax, %rax
+  ret
+|}]
+
+let of_bits x = Float32_u.of_bits x
+[%%expect_asm X86_64{|
+of_bits:
+  vmovd %eax, %xmm0
+  ret
+|}]
+
+(* The bit casts are constant-folded by the simplifier. *)
+let to_bits_const () = Float32_u.to_bits (-#2.0s)
+[%%expect_asm X86_64{|
+to_bits_const:
+  movq  $-1073741824, %rax
+  ret
+|}]
+
+let of_bits_const () = Float32_u.of_bits #0x3f800000l
+[%%expect_asm X86_64{|
+of_bits_const:
+  vmovss <hidden PC-relative offset>(%rip), %xmm0
+  ret
+|}]
+
+let float32_bits_roundtrip x = Float32_u.of_bits (Float32_u.to_bits x)
+[%%expect_asm X86_64{|
+float32_bits_roundtrip:
+  vmovd %xmm0, %eax
+  movslq %eax, %rax
+  vmovd %eax, %xmm0
+  ret
+|}]
+
+let int32_bits_roundtrip x = Float32_u.to_bits (Float32_u.of_bits x)
+[%%expect_asm X86_64{|
+int32_bits_roundtrip:
+  vmovd %eax, %xmm0
+  vmovd %xmm0, %eax
+  movslq %eax, %rax
+  ret
+|}]
