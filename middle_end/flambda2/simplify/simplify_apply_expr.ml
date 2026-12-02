@@ -1561,6 +1561,9 @@ let simplify_apply ~simplify_expr ~rebuild_expr dacc apply ~down_to_up =
   let denv = DA.denv dacc in
   match Apply.continuation apply with
   | Return cont when DE.has_lifted_params denv cont ->
+    (* CR bclement and ncourant: it would be better to allow shortcuts in the
+       return continuation of [apply]s. *)
+
     (* The return continuation of an [apply] cannot have extra arguments, so
        calls returning to a lifted continuation must go through a wrapper adding
        the lifted params.

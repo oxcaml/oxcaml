@@ -60,4 +60,12 @@ let rename_list_as_bound_parameters ts =
   renaming, Bound_parameters.create bound_parameters
 
 let place_lifted ~is_exn_handler ~lifted l =
-  if is_exn_handler then l @ lifted else lifted @ l
+  if is_exn_handler
+  then
+    match l with
+    | [] ->
+      Misc.fatal_error
+        "Continuation handlers must have at least one parameter for the \
+         exception bucket"
+    | exn :: extra -> exn :: (lifted @ extra)
+  else lifted @ l
