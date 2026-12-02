@@ -1171,10 +1171,10 @@ let rec compute_specialized_continuation ~simplify_expr ~original_cont
     let uses = Continuation_uses.add_use uses use in
     Continuation_uses.get_arg_types_by_use_id uses
   in
+  let env_at_fork = data.after_downwards_traversal_of_body.denv_for_join in
   let dacc, unbox_decisions, is_exn_handler, extra_params_and_args_from_join =
-    prepare_dacc_for_handlers dacc
-      ~env_at_fork:data.after_downwards_traversal_of_body.denv_for_join ~params
-      ~extra_params ~lifted_params:Bound_parameters.empty ~lifted_free_vars:[]
+    prepare_dacc_for_handlers dacc ~env_at_fork ~params ~extra_params
+      ~lifted_params:Bound_parameters.empty ~lifted_free_vars:[]
       ~consts_lifted_after_fork:
         (LCS.diff
            ~ancestor:
@@ -1184,7 +1184,11 @@ let rec compute_specialized_continuation ~simplify_expr ~original_cont
       (* Exception handlers are not specialized; see comment in
          simplify_switch_expr.ml *)
       [use_with_extra_args]
-      ~arg_types_by_use_id
+      ~arg_types_by_use_id ~at_unit_toplevel:false
+      ~is_cold:
+        (* CR bclement: it might be that some of the specialized handlers are
+           cold even though the generic handler was not cold. *)
+        generic.generic_is_cold
   in
   let extra_params_and_args =
     EPA.concat ~outer:extra_params_and_args_from_generic_handler
@@ -1198,7 +1202,7 @@ let rec compute_specialized_continuation ~simplify_expr ~original_cont
   let dacc =
     DA.with_are_lifting_conts dacc
       (Are_lifting_conts.no_lifting In_continuation_specialization)
-    |> DA.map_denv ~f:DE.forget_lifted_continuations
+    |> DA.map_denv ~f:DE.for_resimplification
   in
   simplify_handler ~simplify_expr ~is_recursive:false ~is_exn_handler ~params
     cont dacc handler ~invariant_params:Bound_parameters.empty
@@ -1409,7 +1413,8 @@ and after_downwards_traversal_of_body_and_handlers
 and prepare_dacc_for_handlers dacc ~env_at_fork ~params
     ?(extra_params = Bound_parameters.empty) ~is_recursive
     ~consts_lifted_after_fork continuation_sort is_exn_handler_cont uses
-    ~lifted_params ~lifted_free_vars ~arg_types_by_use_id =
+    ~lifted_params ~lifted_free_vars ~arg_types_by_use_id ~at_unit_toplevel
+    ~is_cold =
   (* In the recursive case, [params] are actually the invariant params, as we
      prepare a common dacc for all handlers. If the continuation has been
      lifted, [params] include its lifted params, [lifted_params], for the free
@@ -1426,6 +1431,7 @@ and prepare_dacc_for_handlers dacc ~env_at_fork ~params
      been unboxed). *)
   let env_at_fork =
     DE.enter_set_of_handlers env_at_fork ~lifted_free_vars ~lifted_params
+      ~is_cold ~at_unit_toplevel
   in
   let join_result =
     Join_points.compute_handler_env uses
@@ -1688,9 +1694,7 @@ and simplify_handlers ~simplify_expr ~down_to_up ~denv_for_join ~simplified_body
              (Continuation.Set.of_list
                 [cont; DE.unit_toplevel_exn_continuation denv])
       in
-      let denv = DE.set_at_unit_toplevel_state denv at_unit_toplevel in
-      let denv = if is_cold then DE.mark_as_cold denv else denv in
-      let is_cold = DE.is_cold denv in
+      let is_cold = is_cold || DE.is_cold denv in
       let dacc, unbox_decisions, is_exn_handler, extra_params_and_args =
         prepare_dacc_for_handlers dacc ~env_at_fork:denv ~params ~lifted_params
           ~lifted_free_vars
@@ -1701,6 +1705,7 @@ and simplify_handlers ~simplify_expr ~down_to_up ~denv_for_join ~simplified_body
           (if is_exn_handler then Some cont else None)
           (Continuation_uses.get_uses uses)
           ~arg_types_by_use_id:(Continuation_uses.get_arg_types_by_use_id uses)
+          ~is_cold ~at_unit_toplevel
       in
       simplify_handler ~simplify_expr ~is_recursive:false ~is_exn_handler
         ~params cont dacc handler ~invariant_params:Bound_parameters.empty
@@ -1757,7 +1762,6 @@ and simplify_handlers ~simplify_expr ~down_to_up ~denv_for_join ~simplified_body
       DA.with_are_lifting_conts dacc
         (Are_lifting_conts.no_lifting In_recursive_continuation)
     in
-    let denv = DE.set_at_unit_toplevel_state denv false in
     let all_conts_set =
       Continuation.Set.of_list @@ Continuation.Lmap.keys continuation_handlers
     in
@@ -1783,7 +1787,8 @@ and simplify_handlers ~simplify_expr ~down_to_up ~denv_for_join ~simplified_body
           (LCS.diff ~ancestor:data.lifted_constants_before_body
              (DA.get_lifted_constants dacc))
         (Normal_or_exn : Continuation.Sort.t)
-        None uses ~arg_types_by_use_id
+        None uses ~arg_types_by_use_id ~at_unit_toplevel:false
+        ~is_cold:(DE.is_cold denv)
     in
     let machine_width = DE.machine_width denv in
     let invariant_epa =
@@ -1827,9 +1832,12 @@ and down_to_up_for_lifted_continuations ~simplify_expr ~denv_for_join
 
        - [denv] is the denv just before the letk for k'
 
-       And we need to decide which parts of denv to use to simplify the handlers
-       of k' after there are lifted out from the handler of k. *)
-    let actual_denv = DE.denv_for_lifted_continuation ~denv_for_join ~denv in
+       The handlers of k' are simplified with the typing information at the let
+       cont for k (where they are lifted), but with the source context at the
+       let cont for k' (where they were originally). *)
+    let actual_denv =
+      DE.for_code_motion ~origin:denv ~destination:denv_for_join
+    in
     (* The handlers of k' can use the lifted continuations that were in scope
        where k' was defined: the ones lifted from the let conts around it, which
        precede it in the list, and its own continuations if it is recursive. *)

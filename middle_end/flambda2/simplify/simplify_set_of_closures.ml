@@ -109,10 +109,8 @@ let dacc_inside_function context ~outer_dacc ~params ~my_closure ~my_alloc_mode
       ~my_closure
       ~my_alloc_region:(Alloc_mode.For_applications.alloc_region my_alloc_mode)
       ~loopify_state
+      ~is_cold:(Code_metadata.cold code_metadata)
     |> DE.increment_continuation_scope
-  in
-  let denv =
-    if Code_metadata.cold code_metadata then DE.mark_as_cold denv else denv
   in
   let dacc = DA.with_denv dacc denv in
   let code_ids_to_remember = DA.code_ids_to_remember outer_dacc in
