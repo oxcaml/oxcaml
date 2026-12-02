@@ -419,19 +419,19 @@ module Reinterpret_64_bit_word : sig
     | Unboxed_float64_as_unboxed_int64
 end
 
-(** How a boolean is represented: as a tagged immediate, like values of the
-    OCaml type [bool], or as a naked immediate. Either way it is 0 or 1 once
-    untagged. *)
-type boolean_representation =
-  | Tagged_bool
-  | Naked_bool
-
 (** Reinterpretation operations for 32-bit words. *)
 module Reinterpret_32_bit_word : sig
   type t =
     | Unboxed_int32_as_unboxed_float32
     | Unboxed_float32_as_unboxed_int32
 end
+
+(** How a boolean is represented: as a tagged immediate, like values of the
+    OCaml type [bool], or as a naked immediate. Either way it is 0 or 1 once
+    untagged. *)
+type boolean_representation =
+  | Tagged_bool
+  | Naked_bool
 
 (** Primitives taking exactly one argument. *)
 type unary_primitive =

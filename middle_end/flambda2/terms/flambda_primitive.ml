@@ -1178,10 +1178,6 @@ module Reinterpret_64_bit_word = struct
       Format.pp_print_string ppf "Unboxed_float64_as_unboxed_int64"
 end
 
-type boolean_representation =
-  | Tagged_bool
-  | Naked_bool
-
 module Reinterpret_32_bit_word = struct
   type t =
     | Unboxed_int32_as_unboxed_float32
@@ -1196,6 +1192,10 @@ module Reinterpret_32_bit_word = struct
     | Unboxed_float32_as_unboxed_int32 ->
       Format.pp_print_string ppf "Unboxed_float32_as_unboxed_int32"
 end
+
+type boolean_representation =
+  | Tagged_bool
+  | Naked_bool
 
 type unary_primitive =
   | Block_load of
@@ -1433,12 +1433,11 @@ let compare_unary_primitive p1 p2 =
       | Is_null | Get_tag | String_length _ | Int_as_pointer _
       | Opaque_identity _ | Int_arith _ | Num_conv _ | Boolean_not _
       | Reinterpret_64_bit_word _ | Reinterpret_32_bit_word _
-      | Reinterpret_boxed_vector | Float_arith _
-      | Array_length _ | Bigarray_length _ | Unbox_number _ | Box_number _
-      | Untag_immediate | Tag_immediate | Project_function_slot _
-      | Project_value_slot _ | Is_boxed_float | Is_flat_float_array
-      | End_region _ | End_try_region _ | Obj_dup _ | Get_header | Peek _
-      | Make_lazy _ ),
+      | Reinterpret_boxed_vector | Float_arith _ | Array_length _
+      | Bigarray_length _ | Unbox_number _ | Box_number _ | Untag_immediate
+      | Tag_immediate | Project_function_slot _ | Project_value_slot _
+      | Is_boxed_float | Is_flat_float_array | End_region _ | End_try_region _
+      | Obj_dup _ | Get_header | Peek _ | Make_lazy _ ),
       _ ) ->
     Stdlib.compare (unary_primitive_numbering p1) (unary_primitive_numbering p2)
 
@@ -1766,10 +1765,10 @@ let free_names_unary_primitive p =
   | Block_load _ | Is_int _ | Is_null | Get_tag | String_length _
   | Opaque_identity _ | Int_arith _ | Num_conv _ | Boolean_not _
   | Reinterpret_64_bit_word _ | Reinterpret_32_bit_word _
-  | Reinterpret_boxed_vector | Float_arith _
-  | Array_length _ | Bigarray_length _ | Unbox_number _ | Untag_immediate
-  | Tag_immediate | Is_boxed_float | Is_flat_float_array | End_region _
-  | End_try_region _ | Get_header
+  | Reinterpret_boxed_vector | Float_arith _ | Array_length _
+  | Bigarray_length _ | Unbox_number _ | Untag_immediate | Tag_immediate
+  | Is_boxed_float | Is_flat_float_array | End_region _ | End_try_region _
+  | Get_header
   | Peek (_ : Flambda_kind.Standard_int_or_float.t) ->
     Name_occurrences.empty
 
@@ -1815,11 +1814,10 @@ let apply_renaming_unary_primitive p renaming =
   | Block_load _ | Is_int _ | Is_null | Get_tag | String_length _
   | Opaque_identity _ | Int_arith _ | Num_conv _ | Boolean_not _
   | Reinterpret_64_bit_word _ | Reinterpret_32_bit_word _
-  | Reinterpret_boxed_vector | Float_arith _
-  | Array_length _ | Bigarray_length _ | Unbox_number _ | Untag_immediate
-  | Tag_immediate | Is_boxed_float | Is_flat_float_array | End_region _
-  | End_try_region _ | Project_function_slot _ | Project_value_slot _
-  | Get_header
+  | Reinterpret_boxed_vector | Float_arith _ | Array_length _
+  | Bigarray_length _ | Unbox_number _ | Untag_immediate | Tag_immediate
+  | Is_boxed_float | Is_flat_float_array | End_region _ | End_try_region _
+  | Project_function_slot _ | Project_value_slot _ | Get_header
   | Peek (_ : Flambda_kind.Standard_int_or_float.t) ->
     p
 
@@ -1835,11 +1833,10 @@ let ids_for_export_unary_primitive p =
   | Block_load _ | Is_int _ | Is_null | Get_tag | String_length _
   | Opaque_identity _ | Int_arith _ | Num_conv _ | Boolean_not _
   | Reinterpret_64_bit_word _ | Reinterpret_32_bit_word _
-  | Reinterpret_boxed_vector | Float_arith _
-  | Array_length _ | Bigarray_length _ | Unbox_number _ | Untag_immediate
-  | Tag_immediate | Is_boxed_float | Is_flat_float_array | End_region _
-  | End_try_region _ | Project_function_slot _ | Project_value_slot _
-  | Get_header
+  | Reinterpret_boxed_vector | Float_arith _ | Array_length _
+  | Bigarray_length _ | Unbox_number _ | Untag_immediate | Tag_immediate
+  | Is_boxed_float | Is_flat_float_array | End_region _ | End_try_region _
+  | Project_function_slot _ | Project_value_slot _ | Get_header
   | Peek (_ : Flambda_kind.Standard_int_or_float.t) ->
     Ids_for_export.empty
 

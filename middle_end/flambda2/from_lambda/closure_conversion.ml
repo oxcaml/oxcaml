@@ -984,23 +984,19 @@ let close_c_call0 acc env ~loc ~let_bound_ids_with_kinds
     in
     match prim_native_name with
     | "caml_int64_float_of_bits_unboxed" ->
-      reinterpret
-        ~src_kind:(Unboxed_or_untagged_integer Unboxed_int64)
+      reinterpret ~src_kind:(Unboxed_or_untagged_integer Unboxed_int64)
         ~dst_kind:(Unboxed_float Boxed_float64)
         ~op:(Reinterpret_64_bit_word Unboxed_int64_as_unboxed_float64)
     | "caml_int64_bits_of_float_unboxed" ->
-      reinterpret
-        ~src_kind:(Unboxed_float Boxed_float64)
+      reinterpret ~src_kind:(Unboxed_float Boxed_float64)
         ~dst_kind:(Unboxed_or_untagged_integer Unboxed_int64)
         ~op:(Reinterpret_64_bit_word Unboxed_float64_as_unboxed_int64)
     | "caml_float32_of_bits" ->
-      reinterpret
-        ~src_kind:(Unboxed_or_untagged_integer Unboxed_int32)
+      reinterpret ~src_kind:(Unboxed_or_untagged_integer Unboxed_int32)
         ~dst_kind:(Unboxed_float Boxed_float32)
         ~op:(Reinterpret_32_bit_word Unboxed_int32_as_unboxed_float32)
     | "caml_float32_to_bits" ->
-      reinterpret
-        ~src_kind:(Unboxed_float Boxed_float32)
+      reinterpret ~src_kind:(Unboxed_float Boxed_float32)
         ~dst_kind:(Unboxed_or_untagged_integer Unboxed_int32)
         ~op:(Reinterpret_32_bit_word Unboxed_float32_as_unboxed_int32)
     | _ ->
