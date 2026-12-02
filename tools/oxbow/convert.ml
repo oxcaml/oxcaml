@@ -151,23 +151,23 @@ let de_bruijn (context : context) (id : Ident.t) : int =
       (Error.Message
          (Format.asprintf "variable not in scope: %a" Ident.print id))
 
-let nullability : Lambda.nullable -> Model.Expr.nullability = function
+let nullability : Lambda.nullable -> Model.Layout.nullability = function
   | Nullable -> Nullable
   | Non_nullable -> Non_null
 
 let boxed_float_bit_width
-    : Primitive.boxed_float -> Model.Expr.bit_width_32_or_64 = function
+    : Primitive.boxed_float -> Model.Layout.bit_width_32_or_64 = function
   | Boxed_float32 -> Bit_width_32
   | Boxed_float64 -> Bit_width_64
 
 let boxed_int_bit_width
-    : Primitive.boxed_integer -> Model.Expr.bit_width_32_or_64_or_native =
+    : Primitive.boxed_integer -> Model.Layout.bit_width_32_or_64_or_native =
   function
   | Boxed_int32 -> Platform_independent Bit_width_32
   | Boxed_int64 -> Platform_independent Bit_width_64
   | Boxed_nativeint -> Native_bit_width
 
-let array_kind : Lambda.array_kind -> Model.Expr.array_kind = function
+let array_kind : Lambda.array_kind -> Model.Layout.array_kind = function
   | Paddrarray -> Non_floats
   | Pfloatarray -> Floats
   | Pgenarray -> General_values
@@ -178,13 +178,13 @@ let array_kind : Lambda.array_kind -> Model.Expr.array_kind = function
          ("Array kind not yet implemented: " ^ Printlambda.array_kind other))
 
 let rec value_kind ({ raw_kind; nullable } : Lambda.value_kind)
-    : Model.Expr.value_kind =
+    : Model.Layout.value_kind =
   { non_null = non_null_value_kind raw_kind
   ; nullability = nullability nullable
   }
 
 and block_constructor_kind (tag : int)
-    : Lambda.constructor_shape -> Model.Expr.block_constructor_kind = function
+    : Lambda.constructor_shape -> Model.Layout.block_constructor_kind = function
   | Constructor_shape_undetermined -> { tag; shape = Undetermined }
   | Constructor_shape_uniform value_kinds ->
     { tag; shape = Uniform (List.map value_kind value_kinds) }
@@ -198,7 +198,7 @@ and block_constructor_kind (tag : int)
 
 and non_null_value_kind
     : Lambda.value_kind_non_null ->
-      Model.Expr.non_null_value_kind = function
+      Model.Layout.non_null_value_kind = function
   | Parrayval ak -> Array (array_kind ak)
   | Pboxedfloatval bit_width ->
     Boxed_float { bit_width = boxed_float_bit_width bit_width }
@@ -222,7 +222,7 @@ and non_null_value_kind
             Printlambda.value_kind
               Lambda.{ raw_kind; nullable = Non_nullable }))
 
-let lambda_layout : Lambda.layout -> Model.Expr.layout = function
+let lambda_layout : Lambda.layout -> Model.Layout.t = function
   | Pvalue vk -> Value { value_kind = value_kind vk }
   | Pvoid -> Void
   | other ->
@@ -1101,8 +1101,37 @@ and poly
     : Types.type_expr list -> Model.val_type = function
   | [] -> val_type ~env ~module_context ~type_context body
   | var :: variables ->
+    let jkind =
+      begin match Types.get_desc var with
+      | Tvar { jkind; _ }
+      | Tunivar { jkind; _ }
+        -> jkind
+      | _ ->
+        raise
+          (Error.Message
+             (Format.asprintf
+                "type variable without jkind not yet supported: %a"
+                Printtyp.type_expr var))
+      end
+    in
+    let sort_opt =
+      Jkind.disallow_right jkind
+      |> Jkind.sort_option_of_jkind env
+      |> Option.map Jkind.Sort.default_for_transl_and_get
+    in
+    let layout : Model.Layout.parameter =
+      begin match sort_opt with
+      | Some sort ->
+        Fixed_layout
+          (Typeopt.layout env Location.none sort var |> lambda_layout)
+      | None -> Layout_polymorphic
+      end
+    in
     let type_context = var :: type_context in
-    Poly { body = poly ~env ~module_context ~type_context body variables }
+    Poly
+      { layout
+      ; body = poly ~env ~module_context ~type_context body variables
+      }
 
 and type_decl
     ~(env : Env.t)

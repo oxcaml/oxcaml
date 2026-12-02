@@ -89,6 +89,7 @@ deriving instance Lean.FromJson, Lean.ToExpr, Repr for BitWidth32Or64OrNative
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for
   ValueKind, NonNullValueKind, BlockConstructorKind, BlockConstructorShape
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for Layout
+deriving instance Lean.FromJson, Lean.ToExpr, Repr for TypeParameterLayout
 
 deriving instance Repr for
   Model.Expr, Value, Indirection, Block, BlockContents, ScalarOperation,
@@ -627,7 +628,7 @@ namespace WorkaroundForPr14959
           (methodNames : List String)
           (methodTypes : List ValType)
           (rest : Option ValType)
-      | poly (body : ValType)
+      | poly (layout : TypeParameterLayout) (body : ValType)
       | product (components : List ValType)
       | quote (body : ValType)
       | var (deBruijn : Nat)
@@ -662,9 +663,9 @@ namespace WorkaroundForPr14959
     | .quote body => do
       let body ← body.toTerm? dependencyNames
       pure (mkApp (parametric ``Model.ValType.quote) body)
-    | .poly body => do
+    | .poly layout body => do
       let body ← body.toTerm? dependencyNames
-      pure (mkApp (parametric ``Model.ValType.poly) body)
+      pure (mkApp2 (parametric ``Model.ValType.poly) (toExpr layout) body)
     | .product components => do
       let components ← components.mapM (·.toTerm? dependencyNames)
       mkApp (parametric ``Model.ValType.product)

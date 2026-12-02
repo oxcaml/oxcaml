@@ -14,6 +14,66 @@ type 'a named =
   ; item : 'a
   }
 
+module Layout = struct
+  type nullability =
+    | Non_null
+    | Nullable
+
+  type bit_width_32_or_64 =
+    | Bit_width_32
+    | Bit_width_64
+
+  type bit_width_32_or_64_or_native =
+    | Native_bit_width
+    | Platform_independent of bit_width_32_or_64
+
+  type array_kind =
+    | Floats
+    | General_values
+    | Immediates
+    | Non_floats
+
+  type value_kind =
+    { non_null : non_null_value_kind
+    ; nullability : nullability
+    }
+
+  and non_null_value_kind =
+    | Array of array_kind
+    | Boxed_float of
+        { bit_width : bit_width_32_or_64
+        }
+    | Boxed_int of
+        { bit_width : bit_width_32_or_64_or_native
+        }
+    | General_value
+    | Immediate
+    | Variant of
+        { blocks : block_constructor_kind list
+        ; immediates : int list
+        }
+
+  and block_constructor_kind =
+    { tag : int
+    ; shape : block_constructor_shape
+    }
+
+  and block_constructor_shape =
+    | Undetermined
+    | Uniform of value_kind list
+
+  type t =
+    | Top
+    | Value of
+        { value_kind : value_kind
+        }
+    | Void
+
+  type parameter =
+    | Fixed_layout of t
+    | Layout_polymorphic
+end
+
 module rec Expr : sig
   type mutability =
     | Immutable
@@ -324,60 +384,6 @@ module rec Expr : sig
     | Public
     | Self
 
-  type nullability =
-    | Non_null
-    | Nullable
-
-  type bit_width_32_or_64 =
-    | Bit_width_32
-    | Bit_width_64
-
-  type bit_width_32_or_64_or_native =
-    | Native_bit_width
-    | Platform_independent of bit_width_32_or_64
-
-  type array_kind =
-    | Floats
-    | General_values
-    | Immediates
-    | Non_floats
-
-  type value_kind =
-    { non_null : non_null_value_kind
-    ; nullability : nullability
-    }
-
-  and non_null_value_kind =
-    | Array of array_kind
-    | Boxed_float of
-        { bit_width : bit_width_32_or_64
-        }
-    | Boxed_int of
-        { bit_width : bit_width_32_or_64_or_native
-        }
-    | General_value
-    | Immediate
-    | Variant of
-        { blocks : block_constructor_kind list
-        ; immediates : int list
-        }
-
-  and block_constructor_kind =
-    { tag : int
-    ; shape : block_constructor_shape
-    }
-
-  and block_constructor_shape =
-    | Undetermined
-    | Uniform of value_kind list
-
-  type layout =
-    | Top
-    | Value of
-        { value_kind : value_kind
-        }
-    | Void
-
   type t =
     | Apply of
         { func : t
@@ -401,11 +407,11 @@ module rec Expr : sig
         ; body : t
         }
     | Function of
-        { layout : layout
+        { layout : Layout.t
         ; body : t
         }
     | Let_binding of
-        { layout : layout
+        { layout : Layout.t
         ; bound : t
         ; body : t
         }
@@ -594,7 +600,8 @@ and val_type =
       ; rest : val_type option
       }
   | Poly of
-      { body : val_type
+      { layout : Layout.parameter
+      ; body : val_type
       }
   | Product of
       { components : val_type list

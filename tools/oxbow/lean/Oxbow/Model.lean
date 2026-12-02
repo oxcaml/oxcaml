@@ -461,6 +461,11 @@ inductive Layout : Type where
   | void
 deriving Repr
 
+inductive TypeParameterLayout : Type where
+  | fixedLayout (layout : Layout)
+  | layoutPolymorphic
+deriving Repr
+
 mutual
   inductive Expr : Type where
     | apply (func : Expr) (arg : Expr)
@@ -915,7 +920,7 @@ mutual
         (methodNames : List String)
         (methodTypes : List ValType)
         (rest : Option ValType)
-    | poly (body : ValType)
+    | poly (layout : TypeParameterLayout) (body : ValType)
     | product (components : List ValType)
     | quote (body : ValType)
     | var (deBruijn : Nat)
@@ -1000,7 +1005,7 @@ mutual
         (match rest with
           | .none => .none
           | .some rest => .some rest.parameterize)
-    | .poly body => .poly body.parameterize
+    | .poly layout body => .poly layout body.parameterize
     | .product components => .product (components.map (·.parameterize))
     | .quote body => .quote body.parameterize
     | .var deBruijn => .var deBruijn

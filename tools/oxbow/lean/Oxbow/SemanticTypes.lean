@@ -11,6 +11,10 @@ structure PER (α : Type u) where
   symmetric {a b} : eq a b → eq b a
   transitive {a b c} : eq a b → eq b c → eq a c
 
+@[simp]
+def PER.RespectsLayout (per : PER Value) (layout : Layout) : Prop :=
+  ∀ {v₁ v₂ : Value}, (inDomain : per.eq v₁ v₂) → layout.CanRepresent v₁
+
 inductive _root_.Oxbow.Model.Value.IsListOfLength : Nat → Value → Prop where
   | nil : IsListOfLength 0 (.immediate ⟨0⟩)
   | cons {head tail : Value} {length : Nat}
@@ -88,18 +92,15 @@ namespace PER
       (layout : Layout) (domain codomain : PER Value)
       : Expr → Expr → Prop where
     | extensionality
-        (domainWithinLayout
-          : {a₁ a₂ : Value} →
-            (inDomain : domain.eq a₁ a₂) →
-            layout.CanRepresent a₁)
+        (domainRespectsLayout : domain.RespectsLayout layout)
         {body₁ body₂ : Expr}
         (totalAndAlwaysRelated
           : {a₁ a₂ : Value} →
             (inDomain : domain.eq a₁ a₂) →
             let a₁Representable : layout.CanRepresent a₁ :=
-              inDomain |> domainWithinLayout
+              inDomain |> domainRespectsLayout
             let a₂Representable : layout.CanRepresent a₂ :=
-              inDomain |> domain.symmetric |> domainWithinLayout
+              inDomain |> domain.symmetric |> domainRespectsLayout
             ∃ b₁ b₂,
               Reduce Step (body₁.substitute a₁ a₁Representable) b₁ ∧
               Reduce Step (body₂.substitute a₂ a₂Representable) b₂ ∧
@@ -112,7 +113,7 @@ namespace PER
       : PER Expr where
     eq := @Extensionality Step layout domain codomain
     symmetric {body}
-      | .extensionality domainWithinLayout totalAndAlwaysRelated => by
+      | .extensionality domainRespectsLayout totalAndAlwaysRelated => by
         constructor
         intro a₁ a₂ domainEq
         obtain ⟨b₂, b₁, r₂, r₁, related⟩ :=
@@ -326,11 +327,14 @@ namespace PER
     cases fRelated with
     | closure extensional =>
       cases extensional with
-      | extensionality domainWithinLayout totalAndAlwaysRelated =>
+      | extensionality domainRespectsLayout totalAndAlwaysRelated =>
         obtain ⟨result, -, reduces, -, -⟩ :=
           totalAndAlwaysRelated argumentRelated
         exists result
-        exact .step (S.applyValues (domainWithinLayout argumentRelated)) reduces
+        exact
+          .step
+            (S.applyValues (domainRespectsLayout argumentRelated))
+            reduces
 
   theorem OxCamlList.isList {element lhs rhs}
       (related : OxCamlList element lhs rhs)
@@ -608,12 +612,17 @@ mutual
     | .firstClassModule _ => panic! "first-class modules not yet implemented"
     | .object _ _ _ => panic! "object types not yet implemented"
     | .quote _ => panic! "quote types not yet implemented"
-    | .poly body =>
-      PER.forAll fun typeVariable : PER Value =>
-        @body.structuralRelationInScope! Step S context dependencies
-          fun
-          | .zero => typeVariable
-          | .succ pred => typeVariables pred
+    | .poly parameterLayout body =>
+      PER.forAllWhere
+        (fun typeVariable : PER Value =>
+          match parameterLayout with
+          | .fixedLayout layout => typeVariable.RespectsLayout layout
+          | .layoutPolymorphic => True)
+        (fun typeVariable : PER Value =>
+          @body.structuralRelationInScope! Step S context dependencies
+            fun
+            | .zero => typeVariable
+            | .succ pred => typeVariables pred)
     | .product _ => panic! "products not yet implemented"
     | .var deBruijn => typeVariables deBruijn
 

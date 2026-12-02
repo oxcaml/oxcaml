@@ -118,12 +118,87 @@ abbrev listLayout : Layout :=
           (immediates := [⟨0⟩])
     , nullability := .nonNull }
 
-theorem _root_.Oxbow.Model.Value.IsListOfLength.generalValue {list length}
-    (isList : list.IsListOfLength length) {nullability}
+inductive IsListOfGeneralValues : Nat → Value → Prop where
+  | nil : IsListOfGeneralValues 0 (.immediate ⟨0⟩)
+  | cons {head tail : Value} {length : Nat}
+      (headIsGeneralValue : nullableGeneralValueLayout.CanRepresent head)
+      (isList : IsListOfGeneralValues length tail)
+      : IsListOfGeneralValues length.succ (.tagZeroImmutableBlock [head, tail])
+
+theorem IsListOfGeneralValues.generalValue {list length}
+    (isList : IsListOfGeneralValues length list) {nullability}
     : (Layout.value { nonNull := .generalValue, nullability }).CanRepresent list := by
   cases isList with
   | nil => exact .value (.nonNull .generalValueImmediate)
   | cons => exact .value (.nonNull .generalValueBlock)
+
+theorem IsListOfGeneralValues.listLayout {list length}
+    (isList : IsListOfGeneralValues length list)
+    : listLayout.CanRepresent list := by
+  cases isList with
+  | nil => decide
+  | @cons _ tail _ headIsGeneralValue tailIsList =>
+    cases headIsGeneralValue with | value headIsGeneralValue =>
+    have tailIsInnerList :
+        ValueKind.CanRepresent
+          { nonNull :=
+              .variant
+                [ { tag := 0
+                  , shape := .uniform [
+                      { nonNull := .generalValue, nullability := .nullable },
+                      { nonNull := .generalValue, nullability := .nonNull }] } ]
+                [⟨0⟩]
+          , nullability := .nonNull }
+          tail := by
+      cases tailIsList with
+      | nil => exact .nonNull (.variantImmediate (.head _))
+      | cons tailHeadIsGeneralValue tailTailIsList =>
+        cases tailHeadIsGeneralValue with | value tailHeadIsGeneralValue =>
+        have tailTailIsGeneralValue := tailTailIsList.generalValue (nullability := .nonNull)
+        cases tailTailIsGeneralValue with | value tailTailIsGeneralValue =>
+        exact
+          .nonNull
+            (.variantBlock (.head _)
+              (.representableTagAndShape
+                (.uniform (.cons tailHeadIsGeneralValue (.cons tailTailIsGeneralValue .nil)))
+                rfl))
+    exact
+      .value
+        (.nonNull
+          (.variantBlock (.head _)
+            (.representableTagAndShape
+              (.uniform (.cons headIsGeneralValue (.cons tailIsInnerList .nil)))
+              rfl)))
+
+theorem _root_.Oxbow.SemanticTypes.PER.OxCamlList.isListOfGeneralValues
+    {element : PER Value}
+    (elementIsGeneralValue : element.RespectsLayout nullableGeneralValueLayout)
+    {lhs rhs} (related : PER.OxCamlList element lhs rhs)
+    : ∃ length, IsListOfGeneralValues length lhs := by
+  induction related with
+  | nil => exact ⟨0, .nil⟩
+  | cons headsRelated _ tail =>
+    obtain ⟨length, isList⟩ := tail
+    exact ⟨length + 1, .cons (elementIsGeneralValue headsRelated) isList⟩
+
+theorem _root_.Oxbow.SemanticTypes.PER.closure.appliesWithinCodomain
+    {Step} [S : StepRelation Step]
+    {domain codomain : PER Value} {f argument}
+    (fRelated : (@PER.closure Step S domain codomain).eq f f)
+    (argumentRelated : domain.eq argument argument)
+    : ∃ result,
+        codomain.eq result result ∧
+        Reduce Step (.apply (.val f) (.val argument)) result := by
+  cases fRelated with
+  | closure extensional =>
+    cases extensional with
+    | extensionality domainRespectsLayout totalAndAlwaysRelated =>
+      obtain ⟨result₁, result₂, reduces, -, related⟩ :=
+        totalAndAlwaysRelated argumentRelated
+      exact
+        ⟨ result₁
+        , codomain.transitive related (codomain.symmetric related)
+        , .step (S.applyValues (domainRespectsLayout argumentRelated)) reduces ⟩
 
 theorem _root_.Oxbow.SemanticTypes.PER.Closure.generalValue {Step} [S : StepRelation Step]
     {domain codomain : PER Value} {f g}
@@ -154,7 +229,7 @@ theorem lengthAux.steps {Step} [S : StepRelation Step]
   .trans S.letRec (.trans S.function .rfl)
 
 theorem lengthAux.reduces {Step} [S : StepRelation Step] {list length}
-    (isList : list.IsListOfLength length) (accumulator : BitVec 63)
+    (isList : IsListOfGeneralValues length list) (accumulator : BitVec 63)
     : Reduce Step
         (.apply (.apply lengthAux (.val (.immediate ⟨accumulator⟩))) (.val list))
         (.immediate ⟨accumulator + BitVec.ofNat 63 length⟩) := by
@@ -162,11 +237,11 @@ theorem lengthAux.reduces {Step} [S : StepRelation Step] {list length}
   | nil =>
     rw [show accumulator + BitVec.ofNat 63 0 = accumulator from BitVec.add_zero _]
     exact Expr.reduceToValueWithFuel?.refinesReduction (fuel := 10) rfl
-  | @cons head tail length isList reduces =>
+  | @cons head tail length headIsGeneralValue tailIsList reduces =>
     apply Reduce.afterSteps (Steps.applyFunc (Steps.applyFunc lengthAux.steps))
     refine Reduce.step (S.applyFunc (S.applyValues (.value (.nonNull .immediate)))) ?_
     apply Reduce.step (S.applyFunc S.function)
-    refine Reduce.step (S.applyValues sorry) ?_
+    refine Reduce.step (S.applyValues (IsListOfGeneralValues.cons headIsGeneralValue tailIsList).listLayout) ?_
     apply Reduce.step (S.switchValue rfl)
     apply Reduce.step (S.applyFunc (S.applyArg (S.binaryValues rfl)))
     apply Reduce.step (S.applyArg (S.fieldValues rfl))
@@ -181,11 +256,11 @@ def lengthClosure : Value :=
   .closure listLayout (.apply (.apply lengthAux (.imm 0)) (.var 0))
 
 theorem lengthClosure.reduces {Step} [S : StepRelation Step] {list length}
-    (isList : list.IsListOfLength length)
+    (isList : IsListOfGeneralValues length list)
     : Reduce Step
         (.apply (.val lengthClosure) (.val list))
         (.immediate ⟨BitVec.ofNat 63 length⟩) := by
-  refine Reduce.step (S.applyValues sorry) ?_
+  refine Reduce.step (S.applyValues isList.listLayout) ?_
   have reduces := lengthAux.reduces (Step := Step) isList (BitVec.ofNat 63 0)
   have zero : BitVec.ofNat 63 0 + BitVec.ofNat 63 length = BitVec.ofNat 63 length :=
     BitVec.zero_add _
@@ -224,11 +299,13 @@ theorem map.steps {Step} [S : StepRelation Step]
   .trans S.letRec (.trans S.function .rfl)
 
 theorem mapClosure.reduces {Step} [S : StepRelation Step]
-    {domain codomain : PER Value} {f}
-    (fRelated : (@PER.closure Step S domain codomain).eq f f) {list length}
-    (isList : list.IsListOfLength length) (related : (PER.list domain).eq list list)
+    {domain codomain : PER Value}
+    (codomainIsGeneralValue : codomain.RespectsLayout nullableGeneralValueLayout)
+    {f} (fRelated : (@PER.closure Step S domain codomain).eq f f) {list length}
+    (isList : IsListOfGeneralValues length list)
+    (related : (PER.list domain).eq list list)
     : ∃ mapped,
-        mapped.IsListOfLength length ∧
+        IsListOfGeneralValues length mapped ∧
         Reduce Step (.apply (.apply (.val mapClosure) (.val f)) (.val list)) mapped := by
   induction length using Nat.strongRecOn generalizing list with
   | ind length mapsShorterLists =>
@@ -236,45 +313,56 @@ theorem mapClosure.reduces {Step} [S : StepRelation Step]
   | nil =>
     cases fRelated
     exact ⟨.immediate ⟨0⟩, .nil, Expr.reduceToValueWithFuel?.refinesReduction (fuel := 10) rfl⟩
-  | @cons head₁ tail₁ length₁ tail₁IsList =>
+  | @cons head₁ tail₁ length₁ head₁IsGeneralValue tail₁IsList =>
+    have listIsList := IsListOfGeneralValues.cons head₁IsGeneralValue tail₁IsList
     cases related with | cons head₁Related tail₁Related =>
-    obtain ⟨result₁, applied₁⟩ := PER.closure.applies fRelated head₁Related
+    obtain ⟨result₁, result₁Related, applied₁⟩ :=
+      PER.closure.appliesWithinCodomain fRelated head₁Related
+    have result₁IsGeneralValue := codomainIsGeneralValue result₁Related
     cases tail₁IsList with
     | nil =>
-      refine ⟨.tagZeroImmutableBlock [result₁, .immediate ⟨0⟩], .cons .nil, ?_⟩
+      refine
+        ⟨ .tagZeroImmutableBlock [result₁, .immediate ⟨0⟩]
+        , .cons result₁IsGeneralValue .nil
+        , ?_ ⟩
       refine Reduce.step (S.applyFunc (S.applyValues fRelated.generalValue)) ?_
       apply Reduce.step (S.applyFunc S.function)
-      refine Reduce.step (S.applyValues sorry) ?_
+      refine Reduce.step (S.applyValues listIsList.listLayout) ?_
       apply Reduce.step (S.switchValue rfl)
       apply Reduce.step (S.letBinding (S.fieldValues rfl))
       refine Reduce.step (S.letBindingValue (.value (.nonNull .generalValueImmediate))) ?_
       apply Reduce.step (S.letBinding (S.fieldValues rfl))
-      refine Reduce.step (S.letBindingValue sorry) ?_
+      refine Reduce.step (S.letBindingValue head₁IsGeneralValue) ?_
       apply Reduce.step (S.switchValue rfl)
       apply Reduce.afterSteps (Steps.letBinding (Reduce.toSteps applied₁) _)
-      refine Reduce.step (S.letBindingValue sorry) ?_
+      refine Reduce.step (S.letBindingValue result₁IsGeneralValue) ?_
       apply Reduce.step (S.makeBlock rfl)
       exact .alreadyReduced
-    | @cons head₂ tail₂ length₂ tail₂IsList =>
+    | @cons head₂ tail₂ length₂ head₂IsGeneralValue tail₂IsList =>
       cases tail₁Related with | cons head₂Related tail₂Related =>
-      obtain ⟨result₂, applied₂⟩ := PER.closure.applies fRelated head₂Related
+      obtain ⟨result₂, result₂Related, applied₂⟩ :=
+        PER.closure.appliesWithinCodomain fRelated head₂Related
+      have result₂IsGeneralValue := codomainIsGeneralValue result₂Related
       obtain ⟨mapped₂, mapped₂IsList, recursive⟩ :=
         mapsShorterLists length₂ (by omega) tail₂IsList tail₂Related
-      refine ⟨.tagZeroImmutableBlock [result₁, .tagZeroImmutableBlock [result₂, mapped₂]], .cons (.cons mapped₂IsList), ?_⟩
+      refine
+        ⟨ .tagZeroImmutableBlock [result₁, .tagZeroImmutableBlock [result₂, mapped₂]]
+        , .cons result₁IsGeneralValue (.cons result₂IsGeneralValue mapped₂IsList)
+        , ?_ ⟩
       refine Reduce.step (S.applyFunc (S.applyValues fRelated.generalValue)) ?_
       apply Reduce.step (S.applyFunc S.function)
-      refine Reduce.step (S.applyValues sorry) ?_
+      refine Reduce.step (S.applyValues listIsList.listLayout) ?_
       apply Reduce.step (S.switchValue rfl)
       apply Reduce.step (S.letBinding (S.fieldValues rfl))
       refine Reduce.step (S.letBindingValue (.value (.nonNull .generalValueBlock))) ?_
       apply Reduce.step (S.letBinding (S.fieldValues rfl))
-      refine Reduce.step (S.letBindingValue sorry) ?_
+      refine Reduce.step (S.letBindingValue head₁IsGeneralValue) ?_
       apply Reduce.step (S.switchValue rfl)
       apply Reduce.afterSteps (Steps.letBinding (Reduce.toSteps applied₁) _)
-      refine Reduce.step (S.letBindingValue sorry) ?_
+      refine Reduce.step (S.letBindingValue result₁IsGeneralValue) ?_
       apply Reduce.step (S.letBinding (S.applyArg (S.fieldValues rfl)))
       apply Reduce.afterSteps (Steps.letBinding (Reduce.toSteps applied₂) _)
-      refine Reduce.step (S.letBindingValue sorry) ?_
+      refine Reduce.step (S.letBindingValue result₂IsGeneralValue) ?_
       apply Reduce.afterSteps
         (Steps.applyArg (Steps.applyArg (Steps.applyFunc (Steps.applyFunc map.steps))))
       apply Reduce.step (S.applyArg (S.applyArg (S.applyArg (S.fieldValues rfl))))
@@ -301,13 +389,17 @@ def lengthMapWithFields (f list : Value) : Expr :=
     (.apply (.val lengthClosure) (.val list))
 
 theorem lengthMap.holds {Step} [S : StepRelation Step]
-    {domain codomain : PER Value} {f list}
+    {domain codomain : PER Value}
+    (domainIsGeneralValue : domain.RespectsLayout nullableGeneralValueLayout)
+    (codomainIsGeneralValue : codomain.RespectsLayout nullableGeneralValueLayout)
+    {f list}
     (fRelated : (@PER.closure Step S domain codomain).eq f f)
     (listRelated : (PER.list domain).eq list list)
     : Reduce Step (lengthMapWithFields f list) (.immediate ⟨1⟩) := by
-  obtain ⟨length, isList⟩ := PER.OxCamlList.isList listRelated
+  obtain ⟨length, isList⟩ :=
+    PER.OxCamlList.isListOfGeneralValues domainIsGeneralValue listRelated
   obtain ⟨mapped, mappedIsList, mapReduces⟩ :=
-    mapClosure.reduces fRelated isList listRelated
+    mapClosure.reduces codomainIsGeneralValue fRelated isList listRelated
   apply Reduce.afterSteps
     (Steps.applyFunc (Steps.applyArg (Steps.applyArg (Reduce.toSteps mapReduces))))
   apply Reduce.afterSteps
@@ -320,6 +412,67 @@ theorem lengthMap.holds {Step} [S : StepRelation Step]
   apply Reduce.step S.camlEqualImmediates
   simp
   exact .alreadyReduced
+
+theorem _root_.Oxbow.Model.ModuleType.structuralRelationInScope!.fieldsRelated
+    {Step : Expr → Expr → Prop} [S : StepRelation Step]
+    {context : List SemanticModuleInContext}
+    {dependencies : List (String × SemanticModuleInContext)}
+    {absent : List (ModuleItemAbsentAtRuntime SemanticTypeConstructor)}
+    {present : List (ModuleItemPresentAtRuntime SemanticTypeConstructor)}
+    {v₁ v₂ : Value}
+    (related :
+      (@ModuleType.structuralRelationInScope! Step S context dependencies
+        (.signature absent present)).eq v₁ v₂)
+    : ∃ fields₁ fields₂,
+        v₁ =
+          .block (.noMutableFields { tag := 0, contents := .values fields₁ }) ∧
+        v₂ =
+          .block (.noMutableFields { tag := 0, contents := .values fields₂ }) ∧
+        (present.foldr
+          (fun item =>
+            PER.cons
+              (@item.structuralRelationInScope! Step S
+                ((ModuleType.signature absent present).semanticModuleInContext! ::
+                  context)
+                dependencies))
+          PER.emptyList).eq fields₁ fields₂ := by
+  rw [ModuleType.structuralRelationInScope!] at related
+  generalize
+    (ModuleType.signature absent present).semanticModuleInContext! :: context =
+      innerContext at related ⊢
+  induction absent with
+  | nil =>
+    cases related with
+    | moduleRuntimeBlock fieldsRelated => exact ⟨_, _, rfl, rfl, fieldsRelated⟩
+  | cons item absent stripped =>
+    simp only [List.foldr] at related
+    split at related
+    · exact stripped related.1
+    · exact stripped related
+
+theorem _root_.Oxbow.SemanticTypes.PER.cons.field
+    {α : Type} {items : List α} {relation : α → PER Value}
+    {fields₁ fields₂ : List Value}
+    (related :
+      (items.foldr (fun item => PER.cons (relation item)) PER.emptyList).eq
+        fields₁ fields₂)
+    {index : Nat} {item : α} (lookup : items[index]? = .some item)
+    : ∃ field₁ field₂,
+        fields₁[index]? = .some field₁ ∧
+        fields₂[index]? = .some field₂ ∧
+        (relation item).eq field₁ field₂ := by
+  induction items generalizing index fields₁ fields₂ with
+  | nil => simp at lookup
+  | cons head tail tailFields =>
+    cases related with
+    | cons headsRelated tailsRelated =>
+      cases index with
+      | zero =>
+        cases lookup
+        exact ⟨_, _, rfl, rfl, headsRelated⟩
+      | succ index =>
+        simp only [List.getElem?_cons_succ] at lookup ⊢
+        exact tailFields tailsRelated lookup
 
 end Oxbow.Stdlib.List
 
@@ -365,10 +518,30 @@ example
   obtain ⟨-, stdlibPresentValid⟩ := stdlibValid
   have stdlibLength := congrArg List.length stdlibPresentValid
   simp only [List.length_map, List.length_cons, List.length_nil, Nat.reduceAdd] at stdlibLength
-  obtain ⟨stdlibFields₁, stdlibFields₂, ⟨⟩, ⟨⟩, stdlibLength₁, stdlibLength₂⟩ :=
-    ModuleType.structuralRelationInScope!.moduleBlock stdlibRelated
+  have appendValid := congrArg (·[36]?) stdlibPresentValid
+  simp only [List.getElem?_map, List.getElem?_cons_succ, List.getElem?_cons_zero] at appendValid
+  obtain ⟨appendItem, appendLookup, appendValid⟩ := Option.map_eq_some_iff.mp appendValid
+  cases appendItem with simp at appendValid | val appendType =>
+  cases appendType with (try simp at appendValid)
+  | object _ _ rest => cases rest <;> simp at appendValid
+  | poly appendLayout appendBody =>
+  obtain ⟨rfl, appendValid⟩ := appendValid
+  cases appendBody with (try simp at appendValid)
+  | object _ _ rest => cases rest <;> simp at appendValid
+  | arrow appendDomain appendCodomain =>
+  obtain ⟨stdlibFields₁, stdlibFields₂, ⟨⟩, ⟨⟩, stdlibFieldsRelated⟩ :=
+    ModuleType.structuralRelationInScope!.fieldsRelated stdlibRelated
+  obtain ⟨stdlibLength₁, stdlibLength₂⟩ := PER.cons.lengths stdlibFieldsRelated
+  obtain ⟨append₁, append₂, append₁Lookup, append₂Lookup, appendRelated⟩ :=
+    PER.cons.field stdlibFieldsRelated appendLookup
+  simp only
+    [ ModuleItemPresentAtRuntime.structuralRelationInScope!
+    , ValType.structuralRelationInScope!
+    , PER.forAllWhere ] at appendRelated
+  have appendIsAClosure := appendRelated PER.never nofun
+  cases appendIsAClosure
   rw [stdlibLength] at stdlibLength₁ stdlibLength₂
-  clear stdlibRelated stdlibPresentValid stdlibLength
+  clear stdlibRelated stdlibPresentValid stdlibLength stdlibFieldsRelated appendRelated appendLookup appendValid
   iterate 37
     cases stdlibFields₁ with
     | nil => simp at stdlibLength₁
@@ -377,6 +550,8 @@ example
     cases stdlibFields₂ with
     | nil => simp at stdlibLength₂
     | cons _ stdlibFields₂ => ?_
+  simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq] at append₁Lookup append₂Lookup
+  subst append₁Lookup append₂Lookup
   rw [ModuleType.structuralRelation!, refinedInterface, ModuleType.structuralRelationInScope!]
   simp only [List.foldr, ModuleItemAbsentAtRuntime.structuralRelationInScope!]
   refine ⟨sorry, ?_, ?_⟩
@@ -397,7 +572,7 @@ example
       exact
         (congrArg (Reduce Step · (.immediate ⟨1⟩))
           (congrFun (congrFun (Option.some.inj computed) f) list)).mpr
-          (lengthMap.holds fRelated listRelated)
+          (lengthMap.holds sorry sorry fRelated listRelated)
     next computedNothing =>
       rw [computedNothing] at computed
       cases computed
@@ -418,7 +593,7 @@ example
       exact
         (congrArg (Reduce Step · (.immediate ⟨1⟩))
           (congrFun (congrFun (Option.some.inj computed) f) list)).mpr
-          (lengthMap.holds fRelated listRelated)
+          (lengthMap.holds sorry sorry fRelated listRelated)
     next computedNothing =>
       rw [computedNothing] at computed
       cases computed

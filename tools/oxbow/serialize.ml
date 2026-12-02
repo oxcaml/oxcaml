@@ -35,7 +35,7 @@ let mutability : Model.Expr.mutability -> Json.t = function
   | Immutable -> Json.String "immutable"
   | Mutable -> Json.String "mutable"
 
-let array_kind (kind : Model.Expr.array_kind) : Json.t =
+let array_kind (kind : Model.Layout.array_kind) : Json.t =
   Json.String
     begin match kind with
     | Floats -> "floats"
@@ -44,7 +44,7 @@ let array_kind (kind : Model.Expr.array_kind) : Json.t =
     | Non_floats -> "nonFloats"
     end
 
-let bit_width_32_or_64 (bit_width : Model.Expr.bit_width_32_or_64) : Json.t =
+let bit_width_32_or_64 (bit_width : Model.Layout.bit_width_32_or_64) : Json.t =
   Json.String
     begin match bit_width with
     | Bit_width_32 -> "bitWidth32"
@@ -52,26 +52,26 @@ let bit_width_32_or_64 (bit_width : Model.Expr.bit_width_32_or_64) : Json.t =
     end
 
 let bit_width_32_or_64_or_native
-    : Model.Expr.bit_width_32_or_64_or_native -> Json.t = function
+    : Model.Layout.bit_width_32_or_64_or_native -> Json.t = function
   | Native_bit_width -> Json.String "nativeBitWidth"
   | Platform_independent bit_width ->
     bit_width_32_or_64 bit_width |> tag "bitWidth" |> tag "platformIndependent"
 
-let value_kind_nullability (nullability : Model.Expr.nullability) : Json.t =
+let value_kind_nullability (nullability : Model.Layout.nullability) : Json.t =
   Json.String
     begin match nullability with
     | Nullable -> "nullable"
     | Non_null -> "nonNull"
     end
 
-let rec value_kind ({ non_null; nullability } : Model.Expr.value_kind)
+let rec value_kind ({ non_null; nullability } : Model.Layout.value_kind)
     : Json.t =
   Json.Object
     [ "nonNull", non_null_value_kind non_null
     ; "nullability", value_kind_nullability nullability
     ]
 
-and non_null_value_kind : Model.Expr.non_null_value_kind -> Json.t = function
+and non_null_value_kind : Model.Layout.non_null_value_kind -> Json.t = function
   | Array kind -> array_kind kind |> tag "kind" |> tag "array"
   | Boxed_float { bit_width } ->
     bit_width_32_or_64 bit_width |> tag "bitWidth" |> tag "boxedFloat"
@@ -88,22 +88,26 @@ and non_null_value_kind : Model.Expr.non_null_value_kind -> Json.t = function
     |> tag "variant"
 
 and block_constructor_kind
-    ({ tag = block_tag; shape } : Model.Expr.block_constructor_kind) : Json.t =
+    ({ tag = block_tag; shape } : Model.Layout.block_constructor_kind) : Json.t =
   Json.Object
     [ "tag", Json.int block_tag
     ; "shape", block_constructor_shape shape
     ]
 
 and block_constructor_shape
-    : Model.Expr.block_constructor_shape -> Json.t = function
+    : Model.Layout.block_constructor_shape -> Json.t = function
   | Undetermined -> Json.String "undetermined"
   | Uniform value_kinds ->
     value_kinds |> array value_kind |> tag "valueKinds" |> tag "uniform"
 
-let expr_layout : Model.Expr.layout -> Json.t = function
+let expr_layout : Model.Layout.t -> Json.t = function
   | Top -> Json.String "top"
   | Value { value_kind = v } -> value_kind v |> tag "valueKind" |> tag "value"
   | Void -> Json.String "void"
+
+let parameter_layout : Model.Layout.parameter -> Json.t = function
+  | Fixed_layout layout -> expr_layout layout |> tag "layout" |> tag "fixedLayout"
+  | Layout_polymorphic -> Json.String "layoutPolymorphic"
 
 let rec expr : Model.Expr.t -> Json.t = function
   | Apply { func; arg } ->
@@ -735,7 +739,12 @@ and val_type : Model.val_type -> Json.t = function
       ; "rest", option val_type rest
       ]
     |> tag "object"
-  | Poly { body } -> val_type body |> tag "body" |> tag "poly"
+  | Poly { layout; body } ->
+    Json.Object
+      [ "layout", parameter_layout layout
+      ; "body", val_type body
+      ]
+    |> tag "poly"
   | Product { components } ->
     array val_type components |> tag "components" |> tag "product"
   | Quote { body } -> val_type body |> tag "body" |> tag "quote"
