@@ -130,13 +130,20 @@ let rec expr : Model.Expr.t -> Json.t = function
     |> tag "field"
   | For { start; stop; direction; body } ->
     Json.Object
-      [ "start", expr start
-      ; "stop", expr stop
+      [ ( "start"
+        , expr start
+        )
+      ; ( "stop"
+        , expr stop
+        )
       ; ( "direction"
         , match direction with
           | Upto -> Json.String "upto"
-          | Downto -> Json.String "downto" )
-      ; "body", expr body
+          | Downto -> Json.String "downto"
+        )
+      ; ( "body"
+        , expr body
+        )
       ]
     |> tag "forLoop"
   | Function { layout; body } ->

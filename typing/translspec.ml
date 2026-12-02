@@ -326,8 +326,7 @@ let rec spec (e : spec_expression) : Spec.expression =
       } ->
     Sexp_global (Path.of_unapplied path)
   | Stexp_constant c -> Sexp_constant c
-  | Stexp_construct
-      { lid = _; constructor; shape = _; args; alloc_mode = _ } ->
+  | Stexp_construct { lid = _; constructor; shape = _; args; alloc_mode = _ } ->
     let type_path =
       match Types.get_desc constructor.cstr_res with
       | Tconstr (path, _, _) -> path
