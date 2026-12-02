@@ -32,7 +32,8 @@ let fatal_errorf_doc fmt =
 
 (* Exceptions *)
 
-let try_finally ?(always=(fun () -> ())) ?(exceptionally=(fun () -> ())) work =
+let[@inline] try_finally ?(always = fun () -> ())
+    ?(exceptionally = fun () -> ()) work =
   match work () with
     | result ->
       begin match always () with

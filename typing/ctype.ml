@@ -5500,10 +5500,20 @@ let unify3_var uenv jkind1 t1' t2 t2' =
 let at_current_levels f =
   let level = !current_level and nongen = !nongen_level in
   fun x ->
-    saved_level := (!current_level, !nongen_level) :: !saved_level;
+    (* Like [begin_def] (without allocating a tuple or cons-cell) *)
+    let saved_current = !current_level and saved_nongen = !nongen_level in
     current_level := level;
     nongen_level := nongen;
-    wrap_end_def (fun () -> f x)
+    Misc.try_finally
+      (fun () -> f x)
+      ~always:(fun () ->
+        current_level := saved_current;
+        nongen_level := saved_nongen)
+
+
+let wait_for_ivar ivar ty ~run ~default ~scheduler =
+  Typing_ivar.upon ivar ~run ~cancel:default ~scheduler;
+  add_to_ivar_pool ~level:!current_level (Transient_expr.coerce ty)
 
 let upon_shape env ty ~run ~default =
   let run = at_current_levels run in
@@ -5512,19 +5522,14 @@ let upon_shape env ty ~run ~default =
   if get_level ty = generic_level
   then Misc.fatal_error "Ctype.upon_shape: generic type";
   let ty = expand_head_ignoring_local_constraints env ty in
-  let head = Type_head.of_expanded_type env ty in
-  let wait ivar =
-    Typing_ivar.upon ivar ~run ~cancel:default ~scheduler;
-    add_to_ivar_pool ~level:!current_level (Transient_expr.coerce ty)
-  in
-  match head with
+  match Type_head.of_expanded_type env ty with
   | Var when not (Language_extension.is_enabled Omnidirectionality) ->
     Typing_scheduler.add scheduler default
   | Var ->
     let ivar = Typing_ivar.create () in
     transfer_ivar ivar ty;
-    wait ivar
-  | Ivar ivar -> wait ivar
+    wait_for_ivar ivar ty ~run ~default ~scheduler
+  | Ivar ivar -> wait_for_ivar ivar ty ~run ~default ~scheduler
   | Shape s ->
     (* Fast path: [ty] is not a variable, so behaves as if its ivar
        were already filled, or defaulted if [ty] has no shape. *)
