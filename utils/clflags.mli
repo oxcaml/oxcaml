@@ -51,7 +51,7 @@ val set_int_arg :
 val set_float_arg :
     int option -> Float_arg_helper.parsed ref -> float -> float option -> unit
 
-type profile_column = [ `Time | `Alloc | `Top_heap | `Abs_top_heap | `Counters ]
+type profile_column = [ `Time | `Alloc | `Counters ]
 type profile_granularity_level = File_level | Function_level | Block_level
 type flambda_invariant_checks = No_checks | Light_checks | Heavy_checks
 type dwarf_fission = Fission_none | Fission_objcopy | Fission_dsymutil
@@ -59,7 +59,7 @@ type shape_format = Old_merlin | Debugging_shapes
 type gdwarf_fidelity =
   | Fidelity_low | Fidelity_medium | Fidelity_high
   | Fidelity_very_high | Fidelity_ultra_high | Fidelity_unlimited
-type visible_include =
+type include_dir =
   { path : string;
     cmx_guaranteed : bool;
   }
@@ -81,8 +81,8 @@ val dllibs : string list ref
 val cmi_file : string option ref
 val compile_only : bool ref
 val output_name : string option ref
-val include_dirs : visible_include list ref
-val hidden_include_dirs : string list ref
+val include_dirs : include_dir list ref
+val hidden_include_dirs : include_dir list ref
 val include_manifests : string list ref
 val hidden_include_manifests : string list ref
 
@@ -135,7 +135,7 @@ val match_context_rows : int ref
 val safer_matching : bool ref
 type open_arg =
   | Open of string
-  | Open_cmi of string
+  | Open_cmi of { path : string; cmx_guaranteed : bool }
 
 val open_args : open_arg list ref
 val preprocessor : string option ref
@@ -229,6 +229,7 @@ end
 
 val set_target : Target.t -> unit
 val target_is_native : unit -> bool
+val target_is_bytecode : unit -> bool
 
 (** Whether the target is one of the JSIR targets. *)
 val target_is_jsir : unit -> bool
@@ -238,11 +239,15 @@ val jsir_target_exn : unit -> Jsir_target.t
 (** The invocations of [js_of_ocaml] (or [wasm_of_ocaml] with
     [-target wasm_of_ocaml]) that options can be passed through to, with
     [-jsoo-opt-<phase>] (and [-jsoo-opt] for all of them):
-    - [Compile]: [js_of_ocaml compile], producing a unit's [.cmjo]
-      ([.cmwo]);
-    - [Archive]: [js_of_ocaml link -a], producing a [.cmja] ([.cmwa]) ([-a]);
-    - [Runtime]: [js_of_ocaml build-runtime], when linking an executable;
-    - [Link]: [js_of_ocaml link], when linking an executable. *)
+    - [Compile]: [js_of_ocaml compile], producing a unit's [.cmo-js]
+      ([.cmo-wasm]), or compiling the whole program when linking an executable
+      with [-link-jsir];
+    - [Archive]: [js_of_ocaml link -a], producing a [.cma-js] ([.cma-wasm])
+      ([-a]); not run with [-link-jsir];
+    - [Runtime]: [js_of_ocaml build-runtime], when linking an executable (not
+      run with [-link-jsir]);
+    - [Link]: [js_of_ocaml link], when linking an executable (not run with
+      [-link-jsir]). *)
 module Jsoo_phase : sig
   type t = All | Compile | Archive | Runtime | Link
 
@@ -272,6 +277,13 @@ module Jsoo_effects : sig
   val default : Jsir_target.t -> t
 end
 
+(** Whether the units of an executable are linked as JSIR into one program
+    that [js_of_ocaml] (or [wasm_of_ocaml]) compiles as a whole, instead of
+    being compiled one by one and linked by [js_of_ocaml link]. Object files
+    then hold JSIR (see [Jscomp]). *)
+val link_jsir : bool ref
+
+val jsir_inlined_frames : bool ref
 val set_jsoo_effects : Jsoo_effects.t -> unit
 val jsoo_effects : unit -> Jsoo_effects.t option
 
@@ -314,7 +326,11 @@ val keep_locs : bool ref
 val opaque : bool ref
 val default_timings_precision : int
 val timings_precision : int ref
+val all_profile_columns : profile_column list
 val profile_columns : profile_column list ref
+val profile_level : int ref
+val set_profile_columns : profile_column list -> unit
+val set_profile_level : int -> unit
 val profile_granularity : profile_granularity_level ref
 val profile_output_name : string option ref
 val all_profile_granularity_levels : string list
@@ -336,6 +352,8 @@ val dump_jsir : bool ref
 val classic_inlining : bool ref
 val afl_instrument : bool ref
 val afl_inst_ratio : int ref
+val gated_trace_pc_guard : bool ref
+val gated_trace_pc_guard_define_gate : bool ref
 val function_sections : bool ref
 val probes : bool ref
 val kind_verbosity : int ref
@@ -364,6 +382,10 @@ val parse_keyword_edition: string -> (int*int) option * string list
 (** Whether quotation syntax is lexed in a file that has not yet used the
     [#syntax quotations] directive. Defaults to the configure-time setting. *)
 val syntax_quotations : bool ref
+
+(** Whether the legacy [local_] and [global_] mode syntax is accepted.
+    Defaults to the configure-time setting. *)
+val legacy_mode_syntax : bool ref
 
 (* Support for flags that can also be set from an environment variable *)
 type 'a env_reader = {
@@ -415,7 +437,7 @@ module Compiler_ir : sig
 end
 
 module Compiler_pass : sig
-  type t = Parsing | Typing | Lambda | Middle_end
+  type t = Parsing | Typing | Transl | Lambda | Middle_end
          | Linearization | Emit | Simplify_cfg | Selection
          | Register_allocation | Llvmize
   val of_string : string -> t option

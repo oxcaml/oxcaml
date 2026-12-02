@@ -45,12 +45,12 @@ let code loopify(never) size(60) newer_version_of(map_ints_to_float_constants_0)
              | 0 -> k (0x1.8p+1)
              | 1 -> k (0x1p+2))
 in
-let $camlTOP1__map_ints_to_float_constants_1 =
+let $map_ints_to_float_constants_1 =
   closure map_ints_to_float_constants_0_1 @map_ints_to_float_constants
     &toplevel
 in
-let $camlTOP1 = Block 0 ($camlTOP1__map_ints_to_float_constants_1) in
-cont done ($camlTOP1)
+let $. = Block 0 ($map_ints_to_float_constants_1) in
+cont done ($.)
 |}]
 
 let map_tagged_ints_to_float_constants = function
@@ -62,12 +62,7 @@ let map_tagged_ints_to_float_constants = function
 ;;
 [%%expect_fexpr Simplify{|
 let code map_tagged_ints_to_float_constants_1 deleted in
-let $camlTOP2__switch_block_5 =
-  Float_array [|0x0p+0;
-  0x1p+0;
-  0x1p+1;
-  0x1.8p+1|]
-in
+let $switch_block_5 = Float_array [|0x0p+0; 0x1p+0; 0x1p+1; 0x1.8p+1|] in
 let code loopify(never) size(14) newer_version_of(map_tagged_ints_to_float_constants_1)
       map_tagged_ints_to_float_constants_1_1 (param : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -78,15 +73,15 @@ let code loopify(never) size(14) newer_version_of(map_tagged_ints_to_float_const
     | 0 -> k2
     | 1 -> k (0x1p+2)
     where k2 =
-      let arg = %array_load.`float` ($camlTOP2__switch_block_5, param) in
+      let arg = %array_load.`float` ($switch_block_5, param) in
       cont k (arg)
 in
-let $camlTOP2__map_tagged_ints_to_float_constants_4 =
+let $map_tagged_ints_to_float_constants_4 =
   closure map_tagged_ints_to_float_constants_1_1
     @map_tagged_ints_to_float_constants &toplevel
 in
-let $camlTOP2 = Block 0 ($camlTOP2__map_tagged_ints_to_float_constants_4) in
-cont done ($camlTOP2)
+let $. = Block 0 ($map_tagged_ints_to_float_constants_4) in
+cont done ($.)
 |}]
 
 
@@ -104,11 +99,11 @@ let match_on_ints = function
 ;;
 [%%expect_fexpr Simplify{|
 let code match_on_ints_6 deleted in
-let opaque_fun4 = %block_load.[`0`] ($TOP6.camlTOP6) in
-let opaque_fun3 = %block_load.[`0`] ($TOP5.camlTOP5) in
-let opaque_fun2 = %block_load.[`0`] ($TOP4.camlTOP4) in
-let opaque_fun1 = %block_load.[`0`] ($TOP3.camlTOP3) in
-let $camlTOP7__match_on_ints_20 =
+let opaque_fun4 = %block_load.[`0`] ($TOP6.) in
+let opaque_fun3 = %block_load.[`0`] ($TOP5.) in
+let opaque_fun2 = %block_load.[`0`] ($TOP4.) in
+let opaque_fun1 = %block_load.[`0`] ($TOP3.) in
+let $match_on_ints_20 =
   closure match_on_ints_6_1 @match_on_ints &toplevel
 and code loopify(never) size(88) newer_version_of(match_on_ints_6)
       match_on_ints_6_1 (param : nativeint)
@@ -116,20 +111,16 @@ and code loopify(never) size(88) newer_version_of(match_on_ints_6)
         -> k * k1
         : imm tagged =
   let opaque_fun1_1 =
-    %project_value_slot.[match_on_ints].[opaque_fun1]
-      ($camlTOP7__match_on_ints_20)
+    %project_value_slot.[match_on_ints].[opaque_fun1] ($match_on_ints_20)
   in
   let opaque_fun2_1 =
-    %project_value_slot.[match_on_ints].[opaque_fun2]
-      ($camlTOP7__match_on_ints_20)
+    %project_value_slot.[match_on_ints].[opaque_fun2] ($match_on_ints_20)
   in
   let opaque_fun3_1 =
-    %project_value_slot.[match_on_ints].[opaque_fun3]
-      ($camlTOP7__match_on_ints_20)
+    %project_value_slot.[match_on_ints].[opaque_fun3] ($match_on_ints_20)
   in
   let opaque_fun4_1 =
-    %project_value_slot.[match_on_ints].[opaque_fun4]
-      ($camlTOP7__match_on_ints_20)
+    %project_value_slot.[match_on_ints].[opaque_fun4] ($match_on_ints_20)
   in
   let prim = %int_comp.`nativeint`.lt (param, 2n) in
   switch prim
@@ -170,8 +161,8 @@ and code loopify(never) size(88) newer_version_of(match_on_ints_6)
     opaque_fun4 = opaque_fun4
   }
 in
-let $camlTOP7 = Block 0 ($camlTOP7__match_on_ints_20) in
-cont done ($camlTOP7)
+let $. = Block 0 ($match_on_ints_20) in
+cont done ($.)
 |}]
 
 
@@ -184,11 +175,11 @@ let match_on_tagged_ints = function
 ;;
 [%%expect_fexpr Simplify{|
 let code match_on_tagged_ints_7 deleted in
-let opaque_fun4 = %block_load.[`0`] ($TOP6.camlTOP6) in
-let opaque_fun3 = %block_load.[`0`] ($TOP5.camlTOP5) in
-let opaque_fun2 = %block_load.[`0`] ($TOP4.camlTOP4) in
-let opaque_fun1 = %block_load.[`0`] ($TOP3.camlTOP3) in
-let $camlTOP8__match_on_tagged_ints_23 =
+let opaque_fun4 = %block_load.[`0`] ($TOP6.) in
+let opaque_fun3 = %block_load.[`0`] ($TOP5.) in
+let opaque_fun2 = %block_load.[`0`] ($TOP4.) in
+let opaque_fun1 = %block_load.[`0`] ($TOP3.) in
+let $match_on_tagged_ints_23 =
   closure match_on_tagged_ints_7_1 @match_on_tagged_ints &toplevel
 and code loopify(never) size(61) newer_version_of(match_on_tagged_ints_7)
       match_on_tagged_ints_7_1 (param : imm tagged)
@@ -197,19 +188,19 @@ and code loopify(never) size(61) newer_version_of(match_on_tagged_ints_7)
         : imm tagged =
   let opaque_fun1_1 =
     %project_value_slot.[match_on_tagged_ints].[opaque_fun1]
-      ($camlTOP8__match_on_tagged_ints_23)
+      ($match_on_tagged_ints_23)
   in
   let opaque_fun2_1 =
     %project_value_slot.[match_on_tagged_ints].[opaque_fun2]
-      ($camlTOP8__match_on_tagged_ints_23)
+      ($match_on_tagged_ints_23)
   in
   let opaque_fun3_1 =
     %project_value_slot.[match_on_tagged_ints].[opaque_fun3]
-      ($camlTOP8__match_on_tagged_ints_23)
+      ($match_on_tagged_ints_23)
   in
   let opaque_fun4_1 =
     %project_value_slot.[match_on_tagged_ints].[opaque_fun4]
-      ($camlTOP8__match_on_tagged_ints_23)
+      ($match_on_tagged_ints_23)
   in
   let prim = %int_comp.unsigned.lt (3, param) in
   switch prim
@@ -237,6 +228,6 @@ and code loopify(never) size(61) newer_version_of(match_on_tagged_ints_7)
     opaque_fun4 = opaque_fun4
   }
 in
-let $camlTOP8 = Block 0 ($camlTOP8__match_on_tagged_ints_23) in
-cont done ($camlTOP8)
+let $. = Block 0 ($match_on_tagged_ints_23) in
+cont done ($.)
 |}]

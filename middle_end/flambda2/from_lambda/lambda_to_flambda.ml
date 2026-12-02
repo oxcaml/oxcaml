@@ -1416,6 +1416,12 @@ and cps_function env ~fid ~fuid ~let_bound ~(recursive : Recursive.t)
   in
   let unboxing_kind (layout : Lambda.layout) :
       Function_decl.unboxing_kind option =
+    let unboxing_impossible () =
+      Location.prerr_warning
+        (Debuginfo.Scoped_location.to_location loc)
+        Warnings.Unboxing_impossible;
+      None
+    in
     match[@warning "-fragile-match"] layout with
     | Pvalue
         { nullable = Non_nullable;
@@ -1465,6 +1471,14 @@ and cps_function env ~fid ~fuid ~let_bound ~(recursive : Recursive.t)
         | Boxed_nativeint -> Naked_nativeint
       in
       Some (Unboxed_number bn)
+    | Pvalue
+        { nullable = Non_nullable;
+          raw_kind =
+            Pboxedvectorval (Boxed_vec256 | Boxed_vec512) | Pboxedmaskval
+        }
+      when L.split_vectors ->
+      (* There are no naked numbers of these kinds on this target. *)
+      unboxing_impossible ()
     | Pvalue { nullable = Non_nullable; raw_kind = Pboxedvectorval bv } ->
       let bn : Flambda_kind.Boxable_number.t =
         match bv with
@@ -1482,10 +1496,7 @@ and cps_function env ~fid ~fuid ~let_bound ~(recursive : Recursive.t)
     | Pvalue { nullable = Nullable; raw_kind = _ }
     | Ptop | Pbottom | Punboxed_float _ | Punboxed_or_untagged_integer _
     | Punboxed_vector _ | Punboxed_mask | Pvoid | Punboxed_product _ ->
-      Location.prerr_warning
-        (Debuginfo.Scoped_location.to_location loc)
-        Warnings.Unboxing_impossible;
-      None
+      unboxing_impossible ()
     | Psplicevar ident -> Lambda.fatal_error_unevaluated_splice_var ident
   in
   let params_arity =
@@ -1520,10 +1531,17 @@ and cps_function env ~fid ~fuid ~let_bound ~(recursive : Recursive.t)
             (Function_slot.size_from_arity ~num_complex_params:1
                ~is_tupled:false)
       in
+      (* Do not consult [unboxing_kind] unless return unboxing was actually
+         requested: it emits [Unboxing_impossible] warnings, which would
+         otherwise fire spuriously (for example for a function with an unboxable
+         parameter but a non-unboxable return type). *)
       let return_unboxing =
-        match unboxing_kind return, attr.unbox_return with
-        | Some kind, Some mode -> Some (kind, mode)
-        | _, _ -> None
+        match attr.unbox_return with
+        | None -> None
+        | Some mode -> (
+          match unboxing_kind return with
+          | Some kind -> Some (kind, mode)
+          | None -> None)
       in
       let unboxed_param (param : Lambda.lparam) =
         if param.attributes.unbox_param

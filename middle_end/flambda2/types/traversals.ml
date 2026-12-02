@@ -549,6 +549,7 @@ type 'a expr =
   | Identity of 'a
   | Unknown of K.With_subkind.t
   | Tag_imm of 'a expr
+  | Nullable of 'a expr
   | Block of
       { is_unique : bool;
         tag : Tag.t;
@@ -575,6 +576,8 @@ module Expr = struct
       Format.fprintf ppf "@[<hv 1>(unknown@ %a)@]" K.With_subkind.print kind
     | Tag_imm expr ->
       Format.fprintf ppf "@[<hv 1>(tag_imm@ %a)@]" (print pp) expr
+    | Nullable expr ->
+      Format.fprintf ppf "@[<hv 1>(nullable@ %a)@]" (print pp) expr
     | Block _ -> Format.fprintf ppf "@[<hv 1>(block)@]"
     | Closure
         { exact = true;
@@ -639,6 +642,8 @@ module Expr = struct
 
   let tag_immediate naked = Tag_imm naked
 
+  let nullable value = Nullable value
+
   let immutable_block ~is_unique tag ~shape alloc_mode ~fields =
     Block { is_unique; tag; shape; alloc_mode; fields }
 
@@ -694,12 +699,14 @@ module Make (X : sig
 
   (* CR vlaviron: Not all recursive calls to rewrite_arbitrary_type change the
      metadata. We should enhance the signature with metadata transformers for
-     all types of accesses (i.e. array lenghts, boxed number contents, ...) to
-     better reflect the actual traversal. *)
+     all types of accesses (i.e. array lenghts, ...) to better reflect the
+     actual traversal. *)
 
-  val block_slot : ?tag:Tag.t -> t -> TI.t -> TE.t -> TG.t -> t
+  val block_slot : ?tag:Tag.t -> t -> TI.t -> TE.t -> TG.t -> t Or_unknown.t
 
-  val array_slot : t -> TI.t -> TE.t -> TG.t -> t
+  val array_slot : t -> TI.t -> TE.t -> TG.t -> t Or_unknown.t
+
+  val boxed_number : t -> K.Boxable_number.t -> TE.t -> TG.t -> t Or_unknown.t
 
   type set_of_closures
 
@@ -707,11 +714,18 @@ module Make (X : sig
     t -> Function_slot.t -> TE.t -> TG.closures_entry -> set_of_closures
 
   val rec_info :
-    TE.t -> set_of_closures -> Function_slot.t -> Code_id.t -> TG.t -> t
+    TE.t ->
+    set_of_closures ->
+    Function_slot.t ->
+    Code_id.t ->
+    TG.t ->
+    t Or_unknown.t
 
-  val value_slot : set_of_closures -> Value_slot.t -> TE.t -> TG.t -> t
+  val value_slot :
+    set_of_closures -> Value_slot.t -> TE.t -> TG.t -> t Or_unknown.t
 
-  val function_slot : set_of_closures -> Function_slot.t -> TE.t -> TG.t -> t
+  val function_slot :
+    set_of_closures -> Function_slot.t -> TE.t -> TG.t -> t Or_unknown.t
 end) =
 struct
   open Or_unknown.Let_syntax
@@ -844,6 +858,7 @@ struct
     | Unknown kind -> MTC.unknown_with_subkind ~machine_width kind
     | Tag_imm field ->
       TG.tag_immediate (rewrite_expr ~machine_width sigma field)
+    | Nullable field -> TG.nullable (rewrite_expr ~machine_width sigma field)
     | Block { is_unique; tag; shape; alloc_mode; fields } ->
       let fields = List.map (rewrite_expr ~machine_width sigma) fields in
       MTC.immutable_block ~machine_width ~is_unique tag ~shape alloc_mode
@@ -911,6 +926,11 @@ struct
         Format.eprintf "@[<v>Context is rewriting type:@;<1 2>@[%a@]@]@."
           TG.print ty;
         Printexc.raise_with_backtrace e bt)
+
+  and rewrite_arbitrary_type_or_unknown env acc (abs : _ Or_unknown.t) ty =
+    match abs with
+    | Or_unknown.Unknown -> More_type_creators.unknown_like ty, acc
+    | Or_unknown.Known abs -> rewrite_arbitrary_type env acc abs ty
 
   and rewrite_arbitrary_type env acc abs ty =
     match TG.get_alias_opt ty with
@@ -1041,31 +1061,76 @@ struct
         acc )
     | Mutable_block { alloc_mode = _ } -> head, acc
     | Boxed_float32 (ty, alloc_mode) ->
-      let ty, acc = rewrite_arbitrary_type env acc metadata ty in
+      let field_metadata =
+        X.boxed_number metadata K.Boxable_number.Naked_float32 env ty
+      in
+      let ty, acc =
+        rewrite_arbitrary_type_or_unknown env acc field_metadata ty
+      in
       TG.Head_of_kind_value_non_null.create_boxed_float32 ty alloc_mode, acc
     | Boxed_float (ty, alloc_mode) ->
-      let ty, acc = rewrite_arbitrary_type env acc metadata ty in
+      let field_metadata =
+        X.boxed_number metadata K.Boxable_number.Naked_float env ty
+      in
+      let ty, acc =
+        rewrite_arbitrary_type_or_unknown env acc field_metadata ty
+      in
       TG.Head_of_kind_value_non_null.create_boxed_float ty alloc_mode, acc
     | Boxed_int32 (ty, alloc_mode) ->
-      let ty, acc = rewrite_arbitrary_type env acc metadata ty in
+      let field_metadata =
+        X.boxed_number metadata K.Boxable_number.Naked_int32 env ty
+      in
+      let ty, acc =
+        rewrite_arbitrary_type_or_unknown env acc field_metadata ty
+      in
       TG.Head_of_kind_value_non_null.create_boxed_int32 ty alloc_mode, acc
     | Boxed_int64 (ty, alloc_mode) ->
-      let ty, acc = rewrite_arbitrary_type env acc metadata ty in
+      let field_metadata =
+        X.boxed_number metadata K.Boxable_number.Naked_int64 env ty
+      in
+      let ty, acc =
+        rewrite_arbitrary_type_or_unknown env acc field_metadata ty
+      in
       TG.Head_of_kind_value_non_null.create_boxed_int64 ty alloc_mode, acc
     | Boxed_nativeint (ty, alloc_mode) ->
-      let ty, acc = rewrite_arbitrary_type env acc metadata ty in
+      let field_metadata =
+        X.boxed_number metadata K.Boxable_number.Naked_nativeint env ty
+      in
+      let ty, acc =
+        rewrite_arbitrary_type_or_unknown env acc field_metadata ty
+      in
       TG.Head_of_kind_value_non_null.create_boxed_nativeint ty alloc_mode, acc
     | Boxed_vec128 (ty, alloc_mode) ->
-      let ty, acc = rewrite_arbitrary_type env acc metadata ty in
+      let field_metadata =
+        X.boxed_number metadata K.Boxable_number.Naked_vec128 env ty
+      in
+      let ty, acc =
+        rewrite_arbitrary_type_or_unknown env acc field_metadata ty
+      in
       TG.Head_of_kind_value_non_null.create_boxed_vec128 ty alloc_mode, acc
     | Boxed_vec256 (ty, alloc_mode) ->
-      let ty, acc = rewrite_arbitrary_type env acc metadata ty in
+      let field_metadata =
+        X.boxed_number metadata K.Boxable_number.Naked_vec256 env ty
+      in
+      let ty, acc =
+        rewrite_arbitrary_type_or_unknown env acc field_metadata ty
+      in
       TG.Head_of_kind_value_non_null.create_boxed_vec256 ty alloc_mode, acc
     | Boxed_vec512 (ty, alloc_mode) ->
-      let ty, acc = rewrite_arbitrary_type env acc metadata ty in
+      let field_metadata =
+        X.boxed_number metadata K.Boxable_number.Naked_vec512 env ty
+      in
+      let ty, acc =
+        rewrite_arbitrary_type_or_unknown env acc field_metadata ty
+      in
       TG.Head_of_kind_value_non_null.create_boxed_vec512 ty alloc_mode, acc
     | Boxed_mask (ty, alloc_mode) ->
-      let ty, acc = rewrite_arbitrary_type env acc metadata ty in
+      let field_metadata =
+        X.boxed_number metadata K.Boxable_number.Naked_mask env ty
+      in
+      let ty, acc =
+        rewrite_arbitrary_type_or_unknown env acc field_metadata ty
+      in
       TG.Head_of_kind_value_non_null.create_boxed_mask ty alloc_mode, acc
     | Closures { by_function_slot; alloc_mode } ->
       let by_function_slot, acc =
@@ -1242,7 +1307,7 @@ struct
             X.function_slot metadata function_slot env function_slot_ty
           in
           let function_slot_ty', acc =
-            rewrite_arbitrary_type env acc function_slot_metadata
+            rewrite_arbitrary_type_or_unknown env acc function_slot_metadata
               function_slot_ty
           in
           ( Function_slot.Map.add function_slot function_slot_ty'
@@ -1263,7 +1328,8 @@ struct
             X.value_slot metadata value_slot env value_slot_ty
           in
           let value_slot_ty', acc =
-            rewrite_arbitrary_type env acc value_slot_metadata value_slot_ty
+            rewrite_arbitrary_type_or_unknown env acc value_slot_metadata
+              value_slot_ty
           in
           ( Value_slot.Map.add value_slot value_slot_ty'
               value_slot_components_by_index,
@@ -1279,7 +1345,7 @@ struct
         (fun (acc, index) field_ty ->
           let field_metadata = slot metadata index env field_ty in
           let field_ty', acc =
-            rewrite_arbitrary_type env acc field_metadata field_ty
+            rewrite_arbitrary_type_or_unknown env acc field_metadata field_ty
           in
           (acc, TI.(add index (one (TE.machine_width env)))), field_ty')
         (acc, TI.of_int (TE.machine_width env) 0)
@@ -1293,7 +1359,7 @@ struct
       X.rec_info env metadata function_slot code_id rec_info
     in
     let rec_info, acc =
-      rewrite_arbitrary_type env acc rec_info_metadata rec_info
+      rewrite_arbitrary_type_or_unknown env acc rec_info_metadata rec_info
     in
     TG.Function_type.create code_id ~rec_info, acc
 

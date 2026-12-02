@@ -11,7 +11,7 @@ let code inline(never) loopify(never) size(6) newer_version_of(passthrough_any_0
         : [ 0 | 0 of any ] =
   apply &my_alloc_region h (0) -> k * k1
 in
-let $camlOption_untouched_payload__passthrough_any_1 =
+let $passthrough_any_1 =
   closure passthrough_any_0_1 @passthrough_any &toplevel
 in
 let code inline(never) loopify(never) size(6) newer_version_of(passthrough_value_1)
@@ -21,7 +21,7 @@ let code inline(never) loopify(never) size(6) newer_version_of(passthrough_value
         : [ 0 | 0 of val ] =
   apply &my_alloc_region h (0) -> k * k1
 in
-let $camlOption_untouched_payload__passthrough_value_2 =
+let $passthrough_value_2 =
   closure passthrough_value_1_1 @passthrough_value &toplevel
 in
 let code inline(never) loopify(never) size(21) newer_version_of(is_none_any_2)
@@ -40,9 +40,7 @@ let code inline(never) loopify(never) size(21) newer_version_of(is_none_any_2)
       let Pisint = %tag_imm (prim) in
       cont k (Pisint)
 in
-let $camlOption_untouched_payload__is_none_any_3 =
-  closure is_none_any_2_1 @is_none_any &toplevel
-in
+let $is_none_any_3 = closure is_none_any_2_1 @is_none_any &toplevel in
 let code inline(never) loopify(never) size(21) newer_version_of(is_none_value_3)
       is_none_value_3_1 (p : imm tagged, h : val)
         my_closure &my_alloc_region my_depth
@@ -59,19 +57,14 @@ let code inline(never) loopify(never) size(21) newer_version_of(is_none_value_3)
       let Pisint = %tag_imm (prim) in
       cont k (Pisint)
 in
-let $camlOption_untouched_payload__is_none_value_4 =
-  closure is_none_value_3_1 @is_none_value &toplevel
-in
+let $is_none_value_4 = closure is_none_value_3_1 @is_none_value &toplevel in
 let code inline(never) loopify(never) size(19) newer_version_of(caller_any_4)
       caller_any_4_1 (h : val)
         my_closure &my_alloc_region my_depth
         -> k * k1
         : imm tagged =
   apply direct(passthrough_any_0_1 &my_alloc_region)
-    ($camlOption_untouched_payload__passthrough_any_1
-     : _ -> [ 0 | 0 of imm tagged ])
-      (h)
-      -> k2 * k1
+    ($passthrough_any_1 : _ -> [ 0 | 0 of imm tagged ]) (h) -> k2 * k1
     where k2 (`*match*` : [ 0 | 0 of imm tagged ]) =
       let prim = %is_int (`*match*`) in
       (switch prim
@@ -82,19 +75,14 @@ let code inline(never) loopify(never) size(19) newer_version_of(caller_any_4)
            let int_add = %int_barith.add (Pfield, 1) in
            cont k (int_add))
 in
-let $camlOption_untouched_payload__caller_any_5 =
-  closure caller_any_4_1 @caller_any &toplevel
-in
+let $caller_any_5 = closure caller_any_4_1 @caller_any &toplevel in
 let code inline(never) loopify(never) size(19) newer_version_of(caller_value_5)
       caller_value_5_1 (h : val)
         my_closure &my_alloc_region my_depth
         -> k * k1
         : imm tagged =
   apply direct(passthrough_value_1_1 &my_alloc_region)
-    ($camlOption_untouched_payload__passthrough_value_2
-     : _ -> [ 0 | 0 of val ])
-      (h)
-      -> k2 * k1
+    ($passthrough_value_2 : _ -> [ 0 | 0 of val ]) (h) -> k2 * k1
     where k2 (`*match*` : [ 0 | 0 of val ]) =
       let prim = %is_int (`*match*`) in
       (switch prim
@@ -105,15 +93,13 @@ let code inline(never) loopify(never) size(19) newer_version_of(caller_value_5)
            let int_add = %int_barith.add (Pfield, 1) in
            cont k (int_add))
 in
-let $camlOption_untouched_payload__caller_value_6 =
-  closure caller_value_5_1 @caller_value &toplevel
+let $caller_value_6 = closure caller_value_5_1 @caller_value &toplevel in
+let $. =
+  Block 0 ($passthrough_any_1,
+           $passthrough_value_2,
+           $is_none_any_3,
+           $is_none_value_4,
+           $caller_any_5,
+           $caller_value_6)
 in
-let $camlOption_untouched_payload =
-  Block 0 ($camlOption_untouched_payload__passthrough_any_1,
-           $camlOption_untouched_payload__passthrough_value_2,
-           $camlOption_untouched_payload__is_none_any_3,
-           $camlOption_untouched_payload__is_none_value_4,
-           $camlOption_untouched_payload__caller_any_5,
-           $camlOption_untouched_payload__caller_value_6)
-in
-cont done ($camlOption_untouched_payload)
+cont done ($.)

@@ -256,10 +256,18 @@ end = struct
       if Array.length args = 0
       then report t "%a: Indirect tailcall with no arguments" Label.print label;
       check ~expected_args:[] ~expected_res:[0]
-    | Tailcall_func (Direct _) ->
-      (* No result registers are produced by a tailcall. *)
+    | Call_no_return (Indirect _) ->
+      (* Similar to an indirect tailcall. *)
+      if Array.length args = 0
+      then
+        report t "%a: Indirect nonreturning call with no arguments" Label.print
+          label;
       check ~expected_args:[] ~expected_res:[0]
-    | Call_no_return { ty_args; ty_res; _ } ->
+    | Tailcall_func (Direct _) | Call_no_return (Direct _) ->
+      (* No result registers are produced by a tailcall or a nonreturning
+         call. *)
+      check ~expected_args:[] ~expected_res:[0]
+    | External_call_no_return { ty_args; ty_res; _ } ->
       (* External calls that do not return still follow the external calling
          convention for both arguments and (nonexistent) results. *)
       check_external ~ty_args ~ty_res
@@ -408,7 +416,9 @@ end = struct
       | Name_for_debugger _ -> check ~expected_args:[0] ~expected_res:[0]
       | Dls_get | Tls_get | Domain_index | Thread_self_id ->
         check ~expected_args:[0] ~expected_res:[1]
-      | Poll | Pause -> check ~expected_args:[0] ~expected_res:[0]
+      | Poll | Pause | Trace_pc_guard _ ->
+        check ~expected_args:[0] ~expected_res:[0]
+      | Trace_pc_guard_gate -> check ~expected_args:[0] ~expected_res:[1]
       | Alloc _ -> check ~expected_args:[0] ~expected_res:[1])
 
   let check_tailrec t _label block =
@@ -424,7 +434,7 @@ end = struct
             Label.print l Label.print destination)
     | Call _ | Prim _ | Tailcall_func _ | Never | Always _ | Parity_test _
     | Truth_test _ | Float_test _ | Int_test _ | Switch _ | Return | Raise _
-    | Call_no_return _ | Invalid _ ->
+    | Call_no_return _ | External_call_no_return _ | Invalid _ ->
       ()
 
   let check_can_raise t label (block : Cfg.basic_block) =
@@ -525,7 +535,8 @@ end = struct
               | Floatop _ | Csel _ | Static_cast _ | Reinterpret_cast _
               | Probe_is_enabled _ | Opaque | Begin_region | End_region
               | Specific _ | Name_for_debugger _ | Dls_get | Tls_get
-              | Domain_index | Thread_self_id | Poll | Pause | Alloc _ )
+              | Domain_index | Thread_self_id | Poll | Pause
+              | Trace_pc_guard_gate | Trace_pc_guard _ | Alloc _ )
           | Reloadretaddr | Prologue | Epilogue | Stack_check _ ->
             cur_stack_offset)
     in
@@ -706,7 +717,8 @@ end = struct
         | Tailcall_self _ -> ()
         | Never | Always _ | Parity_test _ | Truth_test _ | Float_test _
         | Int_test _ | Switch _ | Return | Raise _ | Tailcall_func _
-        | Call_no_return _ | Call _ | Prim _ | Invalid _ ->
+        | Call_no_return _ | External_call_no_return _ | Call _ | Prim _
+        | Invalid _ ->
           report t
             "Block %a is a predecessor of the entry block, but its terminator \
              is not a self tail call"

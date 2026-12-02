@@ -1,5 +1,5 @@
 (executables
-  (names fldiff fexprc roundtrip)
+  (names fldiff fexprc roundtrip fexprformat)
   (modes native)
   (libraries
    ocamlfrontend ocamloptcomp

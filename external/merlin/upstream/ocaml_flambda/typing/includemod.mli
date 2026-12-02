@@ -117,6 +117,7 @@ module Error: sig
         (Types.modtype_declaration, module_type_declaration_symptom) diff
     | Module_type of module_type_diff
     | Unrepresentable_item of Types.type_expr * Jkind.Violation.t
+    | Mentionability of Types.mentionability core_diff
 
   and module_type_declaration_symptom =
     | Illegal_permutation of Typedtree.module_coercion

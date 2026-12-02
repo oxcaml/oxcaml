@@ -29,6 +29,10 @@
   script;
   check-program-output;
 
+  case = "unmentionable";
+  script;
+  check-program-output;
+
   case = "partial_deps";
   script;
   check-program-output;

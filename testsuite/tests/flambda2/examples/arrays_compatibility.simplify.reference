@@ -1,11 +1,8 @@
 let code index_0 deleted in
-let $camlArrays_compatibility__string_1 = "index out of bounds" in
-let $camlArrays_compatibility__block_2 =
-  Block 0 ($`*predef*`.caml_exn_Invalid_argument,
-           $camlArrays_compatibility__string_1)
-in
+let $string_1 = "index out of bounds" in
+let $block_2 = Block 0 ($`*predef*`.caml_exn_Invalid_argument, $string_1) in
 let code convert_fast_1 deleted in
-let $camlArrays_compatibility__empty_array_0 = Empty_array in
+let $empty_array_0 = Empty_array in
 let code f_2 deleted in
 let code inline(never) loopify(never) size(8) newer_version_of(index_0)
       index_0_1 (source)
@@ -16,8 +13,7 @@ let code inline(never) loopify(never) size(8) newer_version_of(index_0)
   let Popaque = %opaque (Pmakearray) in
   cont k (Popaque)
 in
-let $camlArrays_compatibility__index_3 = closure index_0_1 @index &toplevel
-in
+let $index_3 = closure index_0_1 @index &toplevel in
 let code inline(always) loopify(never) size(60) newer_version_of(convert_fast_1)
       convert_fast_1_1 (offset : imm tagged, index : imm array)
         my_closure &my_alloc_region my_depth
@@ -46,7 +42,7 @@ let code inline(always) loopify(never) size(60) newer_version_of(convert_fast_1)
                  let int_add = %int_barith.add (int_sub_1, 1) in
                  cont k2 (int_add)
                where k4 =
-                 cont k1 pop(regular k1) ($camlArrays_compatibility__block_2))))
+                 cont k1 pop(regular k1) ($block_2))))
     where k3 =
       let int_add = %int_barith.add (offset, 1) in
       cont k2 (int_add)
@@ -54,14 +50,8 @@ let code inline(always) loopify(never) size(60) newer_version_of(convert_fast_1)
       let Pmakeblock = %block.[`0`].my_alloc_region (line, col) in
       cont k (Pmakeblock)
 in
-let $camlArrays_compatibility__convert_fast_4 =
-  closure convert_fast_1_1 @convert_fast &toplevel
-in
-let $camlArrays_compatibility__Pmakeblock_5 =
-  Block 0 ($camlArrays_compatibility__empty_array_0,
-           $camlArrays_compatibility__index_3,
-           $camlArrays_compatibility__convert_fast_4)
-in
+let $convert_fast_4 = closure convert_fast_1_1 @convert_fast &toplevel in
+let $Pmakeblock_5 = Block 0 ($empty_array_0, $index_3, $convert_fast_4) in
 let code loopify(never) size(75) newer_version_of(f_2)
       f_2_1 (fast : imm tagged, source : val, offset : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -69,11 +59,11 @@ let code loopify(never) size(75) newer_version_of(f_2)
         : [ 0 of imm tagged * imm tagged ] =
   (let untagged = %untag_imm (fast) in
    switch untagged
-     | 0 -> k2 ($camlArrays_compatibility__empty_array_0)
+     | 0 -> k2 ($empty_array_0)
      | 1 -> k3)
     where k3 =
       apply direct(index_0_1 &my_alloc_region)
-        ($camlArrays_compatibility__index_3 : _ -> val) (source) -> k2 * k1
+        ($index_3 : _ -> val) (source) -> k2 * k1
     where k2 (index : val) =
       let line = %opaque (0) in
       ((let prim = %phys_eq (line, 0) in
@@ -99,9 +89,7 @@ let code loopify(never) size(75) newer_version_of(f_2)
                       let int_add = %int_barith.add (int_sub_1, 1) in
                       cont k2 (int_add)
                     where k4 =
-                      cont k1
-                             pop(regular k1)
-                             ($camlArrays_compatibility__block_2))))
+                      cont k1 pop(regular k1) ($block_2))))
          where k3 =
            let int_add = %int_barith.add (offset, 1) in
            cont k2 (int_add)
@@ -109,9 +97,6 @@ let code loopify(never) size(75) newer_version_of(f_2)
            let Pmakeblock = %block.[`0`].my_alloc_region (line, col) in
            cont k (Pmakeblock))
 in
-let $camlArrays_compatibility__f_6 = closure f_2_1 @f &toplevel in
-let $camlArrays_compatibility =
-  Block 0 ($camlArrays_compatibility__Pmakeblock_5,
-           $camlArrays_compatibility__f_6)
-in
-cont done ($camlArrays_compatibility)
+let $f_6 = closure f_2_1 @f &toplevel in
+let $. = Block 0 ($Pmakeblock_5, $f_6) in
+cont done ($.)
