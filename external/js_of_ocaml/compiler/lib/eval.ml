@@ -779,6 +779,13 @@ let the_cond_of info x =
              | Int64 _ )) -> Non_zero
       | Some (Block (_, _, _, _)) -> Non_zero
       | Some (Field _ | Closure _ | Prim _ | Apply _ | Special _) -> Unknown
+      | Some
+          ( Code _
+          | External_code _
+          | Set_of_closures _
+          | Project_function_slot _
+          | Project_value_slot _
+          | Apply_code _ ) -> Unknown
       | None -> Unknown)
     Unknown
     (fun u v ->
@@ -825,7 +832,12 @@ let rec do_not_raise pc visited rewrite blocks =
         | Let (_, e) -> (
             match e with
             | Block (_, _, _, _) | Field (_, _, _) | Constant _ | Closure _ -> ()
-            | Apply _ -> raise May_raise
+            | Code _
+            | External_code _
+            | Set_of_closures _
+            | Project_function_slot _
+            | Project_value_slot _ -> ()
+            | Apply _ | Apply_code _ -> raise May_raise
             | Special _ -> ()
             | Prim (Extern (name, _), _) when Primitive.is_pure name -> ()
             | Prim (Extern _, _) -> raise May_raise

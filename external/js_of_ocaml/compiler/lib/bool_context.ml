@@ -87,6 +87,19 @@ let f (p : program) =
         | Let (_, Field (x, _, _)) -> mark_var not_bool_only worklist x
         | Let (_, Closure (_, cont, _)) -> add_cont_edges cont
         | Let (_, (Constant _ | Special _)) -> ()
+        (* Flambda closures are unused by the JavaScript backend; treat
+           conservatively. *)
+        | Let (_, Code { cont; _ }) -> add_cont_edges cont
+        | Let (_, External_code _) -> ()
+        | Let (_, Set_of_closures { function_slots; value_slots }) ->
+            List.iter function_slots ~f:(fun (_, c) -> mark_var not_bool_only worklist c);
+            List.iter value_slots ~f:(fun (_, v) -> mark_var not_bool_only worklist v)
+        | Let (_, (Project_function_slot { closure; _ } | Project_value_slot { closure; _ }))
+          -> mark_var not_bool_only worklist closure
+        | Let (_, Apply_code { code; closure; args }) ->
+            mark_var not_bool_only worklist code;
+            Option.iter closure ~f:(mark_var not_bool_only worklist);
+            List.iter args ~f:(mark_var not_bool_only worklist)
         | Assign (x, y) ->
             (* x <- y: backward edge from x to y *)
             backward_edges.(Var.idx x) <- y :: backward_edges.(Var.idx x)

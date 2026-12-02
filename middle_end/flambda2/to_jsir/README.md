@@ -40,8 +40,8 @@ Every `wasm_of_ocaml` command is given `--enable=portable-int`, as we use 63-bit
 We can print JSIR with `-djsir`, and `-verbose` shows the `js_of_ocaml` commands.
 C sources and objects and `-ccopt`/`-cclib` are ignored (with a warning under `-verbose`).
 
-`-jsoo-effects` selects the implementation of effect handlers, passed as `--effects` to `compile` and `build-runtime`: `disabled`, `cps` or `double-translation` (the default) for `js_of_ocaml`, and `disabled`, `cps`, `jspi` (the default) or `native` for `wasm_of_ocaml`.
-Only `jspi` (and `disabled`, which uses the same runtime) has a precompiled `wasm_of_ocaml` runtime for 63-bit integers; with `cps` or `native`, `build-runtime` compiles the runtime from its sources every time an executable is linked, which is slow.
+`-jsoo-effects` selects the implementation of effect handlers, passed as `--effects` to `compile` and `build-runtime`: `disabled`, `cps` or `double-translation` (the default) for `js_of_ocaml`, and `disabled`, `jspi` (the default) or `native` for `wasm_of_ocaml`. The compiler rejects `cps` for `wasm_of_ocaml` (see [Closures](#closures)).
+Only `jspi` (and `disabled`, which uses the same runtime) has a precompiled `wasm_of_ocaml` runtime for 63-bit integers; with `native`, `build-runtime` compiles the runtime from its sources every time an executable is linked, which is slow.
 
 Options passed in through `-jsoo-opt` are passed through to all `js_of_ocaml` commands. The flags `-jsoo-opt-compile`, `-jsoo-opt-archive`, `-jsoo-opt-runtime` and `-jsoo-opt-link` pass in arguments to one of them only: `js_of_ocaml compile` (for `-c`), `js_of_ocaml link -a` (for `-a`), `js_of_ocaml build-runtime` (the runtime and the stubs of an executable) and the `js_of_ocaml link` of an executable, respectively. They apply to the same `wasm_of_ocaml` commands. With `-link-jsir`, the only command is the `compile` of the whole program, so only `-jsoo-opt` and `-jsoo-opt-compile` have an effect. `OCAMLPARAM` accepts them as `jsoo-opt=`, `jsoo-opt-compile=`, etc., and also `target=` and `jsoo-effects=`.
 
@@ -89,6 +89,8 @@ The JSIR of a unit refers to the symbols of other units through the runtime's sy
 JSIR files record these variables (`symbol_imports` and `symbol_exports` in [`Code.jsir_file`](../../../external/js_of_ocaml/compiler/lib/code.mli)), and the linker substitutes the importing unit's variable with the exporting unit's, deleting the `caml_get_symbol` binding.
 The `caml_register_global` calls are deleted too, so that `js_of_ocaml` can remove the fields of module blocks that are not used.
 
+For WebAssembly, code is linked the same way (see [Closures](#closures)): each `External_code` variable is replaced with the variable of the matching `Code` exported by an earlier unit, the `External_code` binding is removed, and all `Code` exports are cleared so `wasm_of_ocaml` can drop unused code. Linking fails if no earlier unit exports the code.
+
 A unit whose toplevel code never exits normally (it always raises) makes the units after it unreachable, and the linker leaves them out.
 
 ## Number representations
@@ -114,6 +116,35 @@ Beware - immediates are 32 bits in JavaScript, instead of 63 or 31!
 Smallints (`Naked_int8` and `Naked_int16`) follow the same convention as bytecode and Cmm, where they are stored sign-extended.
 This means that JavaScript stubs receive exactly the same values for `int8#`/`int16#` arguments as they do in bytecode, and must likewise return sign-extended values.
 Conversions between smallints and other integers go through ints (e.g. `caml_int32_of_int`), which are identities in JavaScript.
+
+## Closures
+For `-target js_of_ocaml`, each piece of Flambda code translates to a lexically scoped JSIR `Closure` (one JSIR variable per value or function slot). This requires every piece of code to belong to one set of closures, so Flambda inlining is disabled (`Flambda_features.jsir_inlining_disabled`).
+
+For `-target wasm_of_ocaml`, closures use the explicit JSIR closure constructs (see [`Code.expr`](../../../external/js_of_ocaml/compiler/lib/code.mli)), and Flambda inlining is enabled:
+
+| Flambda | JSIR |
+|---------|------|
+| `Code` | `Code`, bound to a code variable in toplevel code when its static group is translated. Its parameters are the Flambda parameters followed by `my_closure`. It captures nothing: its body refers only to parameters, symbols, and code variables. |
+| `Set_of_closures` (dynamic or static) | `Set_of_closures` for the first live function slot, then a `Project_function_slot` from it for each remaining live function slot. Dead function slots bind to `0`; dead value slots (not projected anywhere) are omitted. |
+| `Project_function_slot`, `Project_value_slot` | The same JSIR constructs, applied to any closure value. Projections involving a dead slot are unreachable and raise. |
+| `Apply` (`Direct`, current unit) | `Apply_code` of the code variable. Passes the callee as the closure only if `Code_metadata.is_my_closure_used` (as in `To_cmm`); otherwise `my_closure` is left unbound in the code body. |
+| `Apply` (`Direct`, another unit) | Exact `Apply` of the callee (as for JavaScript) so the defining unit need not export the code, unless there is no callee or the code's closures cannot be applied (see below), in which case it emits `Apply_code`. |
+| Other `Apply`s | `Apply` of the closure, as for JavaScript. |
+| External code (in a set of closures or `Apply_code`) | `External_code`, bound to a code variable once at the start of the entry block. |
+
+Flambda assigns each slot a globally consistent offset across sets and compilation units (`Slot_offsets`, `Exported_offsets`). For `wasm_of_ocaml`, each function slot has size 1 (`Function_slot.size_from_arity`) and header size 0 (`Function_slot.header_size`), so a set's function slots occupy offsets `0, 1, 2, ...` (in any order) and its value slots follow (unscanned slots first, then scannable). Offsets can be unused (e.g. after a multi-word value slot, or where the reaper dropped a value slot from one copy of a set), and value slots that never share a set may share an offset. `wasm_of_ocaml` accepts any distinct non-negative offsets. Each `Function_slot.t` also records its code's unarised parameter arity (without subkinds) at creation time, as projections need the arity even in another compilation unit.
+
+`wasm_of_ocaml` compiles each `Code` to one WebAssembly function taking the closure as its last parameter and reading symbols from globals. Because WasmGC has no interior pointers, each function slot is its own struct—a subtype of the ordinary closure type for its arity (so generic application and the runtime work unchanged) with one extra field holding the shared environment array. The slot at offset `o` is at index `o` of this array (holding value slots and, when the set has multiple function slots, their closures). A set with one function slot does not store its closure, so index 0 is unused; all unused entries hold `0`. A projection casts the closure to the source slot's struct type and reads the array. See `Gc_target.Closure` and `Generate` in `external/js_of_ocaml/compiler/lib-wasm`, and `Flambda_closures` in `external/js_of_ocaml/compiler/lib` for optimisations.
+
+`wasm_of_ocaml`'s CPS transformation does not support these constructs (`Driver.check_flambda_closures`), so the compiler rejects `-jsoo-effects cps` with `-target wasm_of_ocaml`.
+
+A `Code` is exported under its code ID's linkage name (matching `External_code`), patched by `To_jsir_result.to_program_exn` after translating the unit. `wasm_of_ocaml` cannot remove exported code, so a `Code` is exported only if another unit can refer to it. Another unit only gets terms of this unit by inlining a code body that is in the `.cmx` file, so a current-unit `Code` is exported only if it is in `reachable_names` and either:
+- referenced by a set of closures or a direct call without a callee inside a code body exported in `.cmx` (`To_jsir_env.is_code_body_exported`), or
+- never partially applied (`First_complex_local_param.Never_partially_applied`), as the reaper may change its calling convention so other units must call it via `Apply_code`.
+
+Closures that are never called indirectly—when their code is deleted, or when the reaper changed their code's calling convention so its arity (comparing parameter kinds, ignoring subkinds) no longer matches the function slot—get code that fails when called (`To_jsir_result.invalid_code_var`).
+
+In a static constant group, all `Code` is bound first. Blocks and sets of closures are then emitted in dependency order (through block fields and live value slots), breaking cycles by pre-allocating blocks and filling them after sets of closures. A cycle of sets of closures through value slots alone is a fatal error, as Flambda requires every static-group cycle to pass through a code ID (`Bound_static.create`).
 
 ## Block indices
 JSIR blocks have the same flattened and reordered layout as native blocks. However, these blocks
@@ -166,7 +197,7 @@ The JSIR pass attaches the same hints, computed from Flambda instead (see [`Opti
 | Hint | Attached to |
 |------|-------------|
 | `Vectlength` kind | `Array_length`: `Float` for flat float arrays, `Value` for every other array (an ordinary block in JSIR), `Generic` when Flambda does not know. |
-| Closure hints | Every `Closure`, from the metadata of its code: the representation of its parameters and result (from the arities), its `inline` attribute (`Available_inline` is `Hint_inline`) and whether it is a functor. |
+| Closure hints | Every `Closure` (`Code` for WebAssembly), from the metadata of its code: the representation of its parameters and result (from the arities), its `inline` attribute (`Available_inline` is `Hint_inline`) and whether it is a functor. |
 | `Hint_unsafe` | String, bytes and bigstring accesses of 16 bits or more (`String_or_bigstring_load`, `Bytes_or_bigstring_set`). Flambda inserts the bounds checks itself, so these accesses are always unsafe and call the unchecked runtime primitives (`caml_string_get16u`, ...), as `js_of_ocaml` does for bytecode accesses with this hint. Signed accesses load the unsigned value and sign-extend it. The runtime only provides the unchecked 16- and 64-bit bigstring accessors for OCaml >= 5.6, so those still call the checked ones. |
 | `Hint_bigarray` | `Bigarray_load`, `Bigarray_set` and byte accesses to bigstrings (`caml_ba_get_raw_unsafe`, `caml_ba_set_raw_unsafe`), giving the kind and layout of the bigarray. |
 | `Hint_int` | Comparisons of unboxed `int64`s, `int32`s and `nativeint`s. |

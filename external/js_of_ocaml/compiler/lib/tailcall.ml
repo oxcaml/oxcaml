@@ -37,18 +37,25 @@ let rec remove_last l =
   | [ _ ] -> []
   | x :: r -> x :: remove_last r
 
-let rec tail_call x f l =
+let rec tail_call x f f_params l =
   match l with
   | [] -> None
   | [ Let (y, Apply { f = g; args; _ }) ] when Var.compare x y = 0 && Var.compare f g = 0
     -> Some args
-  | _ :: rem -> tail_call x f rem
+  | [ Let (y, Apply_code { code = g; closure; args }) ]
+    when Var.compare x y = 0 && Var.compare f g = 0 -> (
+      (* The last parameter of a [Code] is its closure; when [closure] is
+         [None], the function ignores it, so reusing its own parameter is safe. *)
+      match closure, List.last f_params with
+      | Some closure, _ | None, Some closure -> Some (args @ [ closure ])
+      | None, None -> None)
+  | _ :: rem -> tail_call x f f_params rem
 
 let rewrite_block update_count (f, f_params, f_pc, used) pc blocks =
   let block = Addr.Map.find pc blocks in
   match block.branch with
   | Return x -> (
-      match tail_call x f block.body with
+      match tail_call x f f_params block.body with
       | Some f_args ->
           if List.compare_lengths f_params f_args = 0
           then (
@@ -102,7 +109,8 @@ let f p =
       let rewrite_body = ref false in
       let body =
         List.map block.body ~f:(function
-          | Let (f, Closure (params, (pc_head, args), cloc)) as i ->
+          | ( Let (f, Closure (params, (pc_head, args), _))
+            | Let (f, Code { params; cont = pc_head, args; _ }) ) as i ->
               if List.equal ~eq:Code.Var.equal params args
               then (
                 blocks :=
@@ -141,7 +149,12 @@ let f p =
                       { params; body; branch = Branch (pc_head, args) }
                       !blocks;
                   rewrite_body := true;
-                  Let (f, Closure (new_params, (intermediate_pc, new_params), cloc)))
+                  let cont = intermediate_pc, new_params in
+                  match i with
+                  | Let (_, Closure (_, _, cloc)) ->
+                      Let (f, Closure (new_params, cont, cloc))
+                  | Let (_, Code code) -> Let (f, Code { code with params = new_params; cont })
+                  | _ -> assert false)
                 else i
           | i -> i)
       in
