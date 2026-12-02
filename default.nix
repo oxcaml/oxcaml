@@ -660,6 +660,17 @@ let
       substituteInPlace src/dune \
         --replace-fail '(public_name pprint)' "" \
         --replace-fail '(documentation)' ""
+      # Partial applications are local for OxCaml, and a method's result must be
+      # global: eta-expand the methods that wrap an output channel or a buffer.
+      substituteInPlace src/PPrintEngine.ml \
+        --replace-fail 'method char = output_char channel' \
+          'method char c = output_char channel c' \
+        --replace-fail 'method substring = output_substring channel' \
+          'method substring s ofs len = output_substring channel s ofs len' \
+        --replace-fail 'method char = Buffer.add_char buffer' \
+          'method char c = Buffer.add_char buffer c' \
+        --replace-fail 'method substring = Buffer.add_substring buffer' \
+          'method substring s ofs len = Buffer.add_substring buffer s ofs len'
     '';
   };
 
