@@ -1036,7 +1036,46 @@ module With_subkind = struct
     | Naked_vec512 -> boxed_vec512
     | Naked_mask -> boxed_mask
 
+  module Lambda_value_kind_tbl = Hashtbl.Make (struct
+    type t = Lambda.value_kind
+
+    let equal = Lambda.equal_value_kind
+
+    let hash (t : t) = Hashtbl.hash t
+  end)
+
+  (* The conversions of [Pvariant] value kinds are memoised: such kinds can be
+     large, and the same ones are converted over and over again (for example for
+     each construction of a block of a given type). The table is specific to a
+     machine width. *)
+  let variant_kinds_from_lambda = ref None
+
+  let variant_kinds_from_lambda_for ~machine_width =
+    match !variant_kinds_from_lambda with
+    | Some (machine_width', tbl)
+      when Target_system.Machine_width.equal machine_width machine_width' ->
+      tbl
+    | None | Some _ ->
+      let tbl = Lambda_value_kind_tbl.create 256 in
+      variant_kinds_from_lambda := Some (machine_width, tbl);
+      tbl
+
   let rec from_lambda_value_kind (vk : Lambda.value_kind) ~machine_width =
+    match vk.raw_kind with
+    | Pvariant _ -> (
+      let tbl = variant_kinds_from_lambda_for ~machine_width in
+      match Lambda_value_kind_tbl.find tbl vk with
+      | t -> t
+      | exception Not_found ->
+        let t = from_lambda_value_kind_not_memoised vk ~machine_width in
+        Lambda_value_kind_tbl.add tbl vk t;
+        t)
+    | Pgenval | Pintval | Pboxedfloatval _ | Pboxedintval _ | Parrayval _
+    | Pboxedvectorval _ | Pboxedmaskval ->
+      from_lambda_value_kind_not_memoised vk ~machine_width
+
+  and from_lambda_value_kind_not_memoised (vk : Lambda.value_kind)
+      ~machine_width =
     let value_subkind : Non_null_value_subkind.t =
       match vk.raw_kind with
       | Pgenval -> Anything
