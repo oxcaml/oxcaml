@@ -662,16 +662,36 @@ module RewriteAsRematerialize : sig
     definitely_defined:Definitely_defined.t Lazy.t ->
     additional_uses:additional_uses ->
     allow_new_uses:bool ->
+    destructions_at_end:destructions_at_end ->
     definitions_at_beginning:unqualified_definitions_at_beginning ->
     definition_kind Reg.Map.t Label.Map.t
 end = struct
+  let block_cost cfg_with_infos (block : Cfg.basic_block) =
+    let loop_depths = (Cfg_with_infos.loop_infos cfg_with_infos).loop_depths in
+    let loop_depth =
+      Option.value (Label.Map.find_opt block.start loop_depths) ~default:0
+    in
+    SpillCosts.block_cost block ~loop_depth
+
+  (* The cost of the spills of each register. *)
+  let spill_costs cfg_with_infos ~(destructions_at_end : destructions_at_end) =
+    let costs = SpillCosts.empty () in
+    Label.Map.iter
+      (fun label ((_ : destruction_kind), regs) ->
+        let block = Cfg_with_infos.get_block_exn cfg_with_infos label in
+        let cost = block_cost cfg_with_infos block in
+        Reg.Set.iter (fun reg -> SpillCosts.add_to_reg costs reg cost) regs)
+      destructions_at_end;
+    costs
+
   let optimize cfg_with_infos ~uses ~definitely_defined ~additional_uses
-      ~allow_new_uses ~definitions_at_beginning =
+      ~allow_new_uses ~destructions_at_end ~definitions_at_beginning =
     if debug
     then (
       log "RewriteAsRematerialize.optimize";
       indent ());
     let enabled = Param.get split_rematerialize in
+    let spill_costs = lazy (spill_costs cfg_with_infos ~destructions_at_end) in
     let result =
       Label.Map.mapi
         (fun (label : Label.t) (regs : Reg.Set.t) ->
@@ -695,13 +715,28 @@ end = struct
               let previous_uses =
                 additional_uses_in_block additional_uses label
               in
-              let is_arg_ok reg =
+              (* A new use makes the argument defined in the block. Unless the
+                 block already needs the argument, this must not cost more than
+                 the spills of the rematerialized register, which are all a
+                 rematerialization can save. *)
+              let block = Cfg_with_infos.get_block_exn cfg_with_infos label in
+              let block_cost = block_cost cfg_with_infos block in
+              let spill_costs = Lazy.force spill_costs in
+              let is_needed reg =
+                Reg.Set.mem reg regs || occurs_block block reg
+              in
+              let is_arg_ok ~rematerialized reg =
                 at_most_once_in uses live_at_beginning reg
                 && is_available reg
-                && (allow_new_uses || Reg.Set.mem reg previous_uses)
+                && (Reg.Set.mem reg previous_uses
+                   || allow_new_uses
+                      && (is_needed reg
+                         || block_cost
+                            <= SpillCosts.for_reg spill_costs rematerialized))
               in
               Reg.Set.fold
                 (fun reg acc ->
+                  let is_arg_ok = is_arg_ok ~rematerialized:reg in
                   match try_rematerialize uses ~is_arg_ok ~is_available reg with
                   | None -> acc
                   | Some source -> Reg.Map.add reg source acc)
@@ -978,7 +1013,7 @@ let make cfg_with_infos =
     let definitions =
       RewriteAsRematerialize.optimize cfg_with_infos ~uses ~definitely_defined
         ~additional_uses ~allow_new_uses:(depth < max_depth)
-        ~definitions_at_beginning
+        ~destructions_at_end ~definitions_at_beginning
     in
     let changed = ref false in
     let additional_uses =

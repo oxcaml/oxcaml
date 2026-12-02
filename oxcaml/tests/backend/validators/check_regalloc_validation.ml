@@ -1671,3 +1671,62 @@ let test_rematerialization_depth depth =
   Format.printf "Rematerialization depth %d: OK\n%!" depth
 
 let () = List.iter test_rematerialization_depth [0; 1; 2; 3; 4]
+
+let test_rematerialization_in_loop ~address_used_in_loop =
+  (* [x] is spilled before the loop, and needed after the call of the loop.
+     Rematerializing it there uses [p]: unless the loop already uses [p], it
+     would have to be reloaded at each iteration. *)
+  let module Builders = Calls_cfg () in
+  let open Builders in
+  let p = Reg.create Val in
+  let x = Reg.create Val in
+  let y = Reg.create Val in
+  let condition = Reg.create Val in
+  let result = Reg.create Int in
+  let preheader_label = Label.new_label () in
+  let loop_label = Label.new_label () in
+  let after_label = Label.new_label () in
+  let last_label = Label.new_label () in
+  let first =
+    block Label.entry_label
+      [copy arg0 p; load p x 0; copy x arg0; copy x arg1]
+      (call preheader_label)
+  in
+  let preheader = block preheader_label [] (instruction (Always loop_label)) in
+  let loop = block loop_label [copy x arg0; copy x arg1] (call after_label) in
+  let after =
+    block after_label
+      [ (if address_used_in_loop then load p condition 8 else copy arg0 condition)
+      ]
+      (instruction
+         (Truth_test { ifso = loop_label; ifnot = last_label })
+         ~arg:[| condition |])
+  in
+  let last =
+    block last_label
+      [ load p y 16;
+        instruction (Op (Intop Iadd)) ~arg:[| x; y |] ~res:[| result |];
+        copy result return_reg ]
+      (instruction Return ~arg:[| return_reg |])
+  in
+  let layout =
+    layout ~fun_name:"rematerialization_in_loop"
+      ~params:["SPLIT_REMATERIALIZE:on"]
+      [first; preheader; loop; after; last]
+  in
+  let description = description layout in
+  let allocated, rematerializations =
+    Regalloc_ls.run (Cfg_with_infos.make layout)
+  in
+  assert (
+    List.length (copies rematerializations after)
+    = if address_used_in_loop then 1 else 0);
+  validate_allocation description ~rematerializations allocated;
+  Format.printf "Rematerialization in loop (address used: %b): OK\n%!"
+    address_used_in_loop
+
+let () =
+  List.iter
+    (fun address_used_in_loop ->
+      test_rematerialization_in_loop ~address_used_in_loop)
+    [false; true]
