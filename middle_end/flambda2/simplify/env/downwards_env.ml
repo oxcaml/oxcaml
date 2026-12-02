@@ -84,7 +84,7 @@ type lifting_analysis =
            out of it. *)
   }
 
-and lifted_continuations =
+type lifted_continuations =
   { continuations :
       (Lifted_free_var.t list * is_exn_handler:bool) Continuation.Map.t;
         (* The continuations that have been lifted (out of a continuation being
@@ -96,7 +96,7 @@ and lifted_continuations =
            free variable (see [lifted_free_var_arg]). *)
   }
 
-and t =
+type t =
   { round : int;
     machine_width : Target_system.Machine_width.t;
     typing_env : TE.t;
@@ -1065,7 +1065,9 @@ let add_lifted_args_to_exn_continuation t exn_continuation =
         lifted_args
     in
     Exn_continuation.create ~exn_handler
-      ~extra_args:(extra_args @ lifted_extra_args)
+      ~extra_args:
+        (Lifted_free_var.place_lifted ~is_exn_handler:true
+           ~lifted:lifted_extra_args extra_args)
 
 let add_liftable_let_cont t =
   let lifting_analysis = t.lifting_analysis in
