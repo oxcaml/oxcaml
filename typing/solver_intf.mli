@@ -313,6 +313,18 @@ module type Solver_mono = sig
   val update_level :
     int -> 'a obj -> ('a, 'l * 'r) mode -> log:changes ref option -> unit
 
+  (** A variable, of any object. *)
+  type packed_var
+
+  (** [Btype.add_to_mode_pool] *)
+  val add_to_pool_later : (packed_var -> level:int -> unit) Defined_later.Fun.t
+
+  val var_level : packed_var -> int
+
+  (** [update_level_var ~level v] updates the level of [v] to [level]. *)
+  val update_level_var :
+    level:int -> packed_var -> log:changes ref option -> unit
+
   (** Moves a variable [u] whose level is above [current_level] and below
       [generic_level] to [generic_level + i], where [i] is the difference
       between [u.level] and [current_level] (the same is then done to all of
@@ -339,6 +351,11 @@ module type Solver_mono = sig
     ('a, 'l * 'r) mode ->
     log:changes ref option ->
     unit
+
+  (** [generalize_var ~current_level v] generalizes [v], whose level is above
+      [current_level], as [generalize]. *)
+  val generalize_var :
+    current_level:int -> packed_var -> log:changes ref option -> unit
 
   (** Resets the counter used to allocate the (negative) ids of persistent
       copies of mode variables. Mirrors [Subst.reset_additional_action_id] for

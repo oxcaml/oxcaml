@@ -1758,9 +1758,44 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
     decr persistent_id;
     id
 
-  let fresh ?(neg = false) ?upper ?upper_hint ?lower ?lower_hint ?vlower ?vupper
-      ~level obj =
-    let id = if neg then next_persistent_id () else next_live_id () in
+  type packed_var = Packed_var : 'a C.obj * 'a var -> packed_var
+
+  let var_level (Packed_var (_, v)) = v.level
+
+  let update_level_var ~level (Packed_var (obj, v)) ~log =
+    update_level_v ~log obj level v
+
+  let add_to_pool_later =
+    Defined_later.Fun.create ~name:"Btype.add_to_mode_pool"
+
+  let add_to_pool obj v =
+    if
+      v.level < generic_level
+      && Language_extension.(is_at_least Mode_polymorphism Alpha)
+    then
+      Defined_later.Fun.get add_to_pool_later ~level:v.level
+        (Packed_var (obj, v))
+
+  (* A new variable with [id], not in any pool. *)
+  let create ~id ~level ~upper ~upper_hint ~lower ~lower_hint ~vlower ~vupper =
+    let var =
+      { level;
+        upper;
+        upper_hint;
+        lower;
+        lower_hint;
+        vlower;
+        vupper;
+        id;
+        gencopy = None;
+        subst = None
+      }
+    in
+    vars := Var var :: !vars;
+    var
+
+  (* A new live variable, in the pool of its level. *)
+  let fresh ?upper ?upper_hint ?lower ?lower_hint ?vlower ?vupper ~level obj =
     let upper, upper_hint =
       match upper, upper_hint with
       | None, None -> C.max obj, Comp_hint.Max
@@ -1777,22 +1812,11 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
     in
     let vlower = Option.value vlower ~default:VarMap.empty in
     let vupper = Option.value vupper ~default:VarMap.empty in
-    let gencopy = None in
-    let subst = None in
     let var =
-      { level;
-        upper;
-        upper_hint;
-        lower;
-        lower_hint;
-        vlower;
-        vupper;
-        id;
-        gencopy;
-        subst
-      }
+      create ~id:(next_live_id ()) ~level ~upper ~upper_hint ~lower ~lower_hint
+        ~vlower ~vupper
     in
-    vars := Var var :: !vars;
+    add_to_pool obj var;
     var
 
   let unhint_morphvar (Amorphvar (v, f, _)) =
@@ -1976,6 +2000,9 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
           generalize_v ~log obj ~current_level v)
         mvs
 
+  let generalize_var ~current_level (Packed_var (obj, v)) ~log =
+    generalize_v ~log obj ~current_level v
+
   let generalize_structure (type a l r) ~current_level (obj : a C.obj)
       (a : (a, l * r) mode) ~log =
     match a with
@@ -2047,9 +2074,16 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
         match v.subst with
         | Some v' -> v'
         | None ->
+          (* Added to a pool once at its final level, unless persistent (as
+             stored in cmi files). *)
+          let id =
+            if cause = `Save then next_persistent_id () else next_live_id ()
+          in
           let copy =
-            fresh ~neg:(cause = `Save) ~upper:v.upper ~lower:v.lower
-              ~level:v.level obj
+            create ~id ~level:v.level ~upper:v.upper
+              ~upper_hint:(Comp_hint.Unknown v.upper) ~lower:v.lower
+              ~lower_hint:(Comp_hint.Unknown v.lower) ~vlower:VarMap.empty
+              ~vupper:VarMap.empty
           in
           set_optcopy ~changes:copy_scope obj ~target_level v (Some copy);
           let vupper =
@@ -2079,6 +2113,7 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
           copy.vupper <- vupper;
           copy.vlower <- vlower;
           set_level ~allow_rigid:true ~log:None copy target_level;
+          if cause <> `Save then add_to_pool obj copy;
           copy)
       end
 

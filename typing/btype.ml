@@ -149,7 +149,8 @@ let lowest_level = Ident.lowest_scope
 type pool_contents =
   { types : transient_expr list;
     sorts : Jkind_types.Sort.t list;
-    tivars : transient_expr list
+    tivars : transient_expr list;
+    modes : Mode.packed_var list
   }
 
 type pool_state =
@@ -163,6 +164,7 @@ type pool =
     mutable pool: transient_expr list;
     mutable sort_pool: Jkind_types.Sort.t list;
     mutable tivars: transient_expr list;
+    mutable modes: Mode.packed_var list;
     mutable state: pool_state;
     next: pool}
 
@@ -177,6 +179,7 @@ let rec dummy =
     pool = [];
     sort_pool = [];
     tivars = [];
+    modes = [];
     state = Open;
     next = dummy
   }
@@ -201,7 +204,8 @@ let pool_level pool = pool.level
 let clear_pool pool =
   pool.pool <- [];
   pool.sort_pool <- [];
-  pool.tivars <- []
+  pool.tivars <- [];
+  pool.modes <- []
 
 module Pending_pools = Priority_queue.Make (Int)
 
@@ -221,7 +225,11 @@ let close_pool pool = pool.state <- Closed
 
 let take_pool_contents pool =
   let contents =
-    { types = pool.pool; sorts = pool.sort_pool; tivars = pool.tivars }
+    { types = pool.pool;
+      sorts = pool.sort_pool;
+      tivars = pool.tivars;
+      modes = pool.modes
+    }
   in
   clear_pool pool;
   contents
@@ -276,6 +284,7 @@ let with_new_pool ~level ~exit f =
       pool = [];
       sort_pool = [];
       tivars = [];
+      modes = [];
       state = Open;
       next = !pool_stack
     }
@@ -304,6 +313,18 @@ let add_to_sort_pool ~level v =
 
 let () =
   Jkind_types.Sort.set_add_to_pool add_to_sort_pool
+
+let add_to_mode_pool ~level v =
+  if level >= generic_level || level <= lowest_level
+  then ()
+  else
+    let pool = pool_of_level level !pool_stack in
+    pool.modes <- v :: pool.modes;
+    mark_if_closed pool
+
+let () =
+  Defined_later.Fun.define_exn Mode.add_to_pool_later (fun v ~level ->
+      add_to_mode_pool ~level v)
 
 let add_to_ivar_pool ~level ty =
   let pool = pool_of_level level !pool_stack in
