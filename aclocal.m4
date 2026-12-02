@@ -263,12 +263,19 @@ camlConftest__entry:
   OCAML_CC_RESTORE_VARIABLES
 ])
 
+dnl The assembler's spelling of the "progbits" section type.  On arm64, "@"
+dnl starts a comment, so it is "%progbits".
+AC_DEFUN([OCAML_AS_PROGBITS_SECTION_TYPE], [
+  AS_CASE([$arch],
+    [arm64], [as_progbits_section_type='%progbits'],
+    [as_progbits_section_type='@progbits'])
+])
+
 dnl Probe whether the assembler accepts an ELF section with the "o"
 dnl (SHF_LINK_ORDER) flag whose linked-to section is given by a symbol, as
 dnl used by -frametable-sections.  GNU as accepts the symbol form from
 dnl binutils 2.35; older versions reject it or accept it with a warning, so
-dnl any diagnostic counts as failure.  On arm64, "@" starts a comment, so the
-dnl section type is spelled "%progbits".
+dnl any diagnostic counts as failure.
 AC_DEFUN([OCAML_AS_HAS_LINK_ORDER_SECTIONS], [
   AC_MSG_CHECKING([whether the assembler supports link-order sections])
   OCAML_CC_SAVE_VARIABLES
@@ -283,16 +290,12 @@ AC_DEFUN([OCAML_AS_HAS_LINK_ORDER_SECTIONS], [
   # Treat any output on stderr as failure
   ac_c_werror_flag=yes
 
-  AS_CASE([$arch],
-    [arm64], [link_order_section_type='%progbits'],
-    [link_order_section_type='@progbits'])
-
   AC_COMPILE_IFELSE(
     [AC_LANG_SOURCE([
         .text
 foo:
         .long   0
-        .section .caml_frametable,"ao",$link_order_section_type,foo
+        .section .caml_frametable,"ao",$as_progbits_section_type,foo
         .long   0
     ])],
     [frametable_sections=true
