@@ -106,6 +106,7 @@ and mark_reachable st pc =
               mark_var st x;
               mark_var st y)
         | Let (_, e) -> if not (pure_expr st.pure_funs e) then mark_expr st e
+        | Let_multi (_, a) -> mark_expr st (Apply a)
         | Event _ | Assign _ -> ()
         | Set_field (x, _, _, y) -> (
             match st.defs.(Var.idx x) with
@@ -122,6 +123,7 @@ and mark_reachable st pc =
         | Offset_ref (x, _) -> mark_var st x);
     match block.branch with
     | Return x | Raise (x, _) -> mark_var st x
+    | Return_multi l -> List.iter l ~f:(fun x -> mark_var st x)
     | Stop -> ()
     | Branch cont | Poptrap cont -> mark_cont_reachable st cont
     | Cond (x, cont1, cont2) ->
@@ -143,7 +145,7 @@ let live_instr st i =
       st.live.(Var.idx x) > 0
   | Let (x, e) -> st.live.(Var.idx x) > 0 || not (pure_expr st.pure_funs e)
   | Assign (x, _) | Set_field (x, _, _, _) -> st.live.(Var.idx x) > 0
-  | Event _ | Offset_ref _ | Array_set _ -> true
+  | Event _ | Offset_ref _ | Array_set _ | Let_multi _ -> true
 
 let rec filter_args st pl al =
   match pl, al with
@@ -168,7 +170,7 @@ let filter_closure blocks st i =
 
 let filter_live_last blocks st l =
   match l with
-  | Return _ | Raise _ | Stop -> l
+  | Return _ | Return_multi _ | Raise _ | Stop -> l
   | Branch cont -> Branch (filter_cont blocks st cont)
   | Cond (x, cont1, cont2) ->
       Cond (x, filter_cont blocks st cont1, filter_cont blocks st cont2)
@@ -265,7 +267,7 @@ let merge_blocks p =
             mark_cont cont1;
             mark_cont cont2
         | Poptrap cont -> mark_cont cont
-        | Return _ | Raise _ | Stop -> ())
+        | Return _ | Return_multi _ | Raise _ | Stop -> ())
       p.blocks
   in
   let p =
@@ -403,7 +405,7 @@ let remove_empty_blocks st (p : Code.program) : Code.program =
               not (Addr.Hashtbl.mem shortcuts pc1 || Addr.Hashtbl.mem shortcuts pc2)
           | Switch (_, a) ->
               not (Array.exists ~f:(fun (pc, _) -> Addr.Hashtbl.mem shortcuts pc) a)
-          | Return _ | Raise _ | Stop -> true
+          | Return _ | Return_multi _ | Raise _ | Stop -> true
         then blocks
         else
           Addr.Map.add
@@ -444,7 +446,7 @@ let remove_empty_blocks st (p : Code.program) : Code.program =
                      | Pushtrap (cont1, x, cont2) ->
                          Pushtrap (resolve cont1, x, resolve cont2)
                      | Poptrap cont -> Poptrap (resolve cont)
-                     | Cond _ | Return _ | Raise _ | Stop -> assert false)
+                     | Cond _ | Return _ | Return_multi _ | Raise _ | Stop -> assert false)
                 })
             blocks)
       p.blocks
@@ -465,10 +467,13 @@ let f pure_funs ({ blocks; _ } as p : Code.program) =
           match i with
           | Let (x, e) -> add_def defs x (Expr e)
           | Assign (x, y) -> add_def defs x (Var y)
-          | Event _ | Set_field (_, _, _, _) | Array_set (_, _, _) | Offset_ref (_, _) ->
-              ());
+          | Event _
+          | Set_field (_, _, _, _)
+          | Array_set (_, _, _)
+          | Offset_ref (_, _)
+          | Let_multi _ -> ());
       match block.branch with
-      | Return _ | Raise _ | Stop -> ()
+      | Return _ | Return_multi _ | Raise _ | Stop -> ()
       | Branch cont -> add_cont_dep blocks defs cont
       | Cond (_, cont1, cont2) ->
           add_cont_dep blocks defs cont1;

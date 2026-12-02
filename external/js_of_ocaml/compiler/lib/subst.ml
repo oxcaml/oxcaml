@@ -41,15 +41,19 @@ module Excluding_Binders = struct
         if phys_equal y' y then x else Pv y'
     | Pc _ -> x
 
+  let apply s ({ f; args; exact; yielding } as a) =
+    let f' = s f in
+    let args' = List.map_sharing args ~f:s in
+    if phys_equal f' f && phys_equal args' args
+    then a
+    else { f = f'; args = args'; exact; yielding }
+
   let expr s e =
     match e with
     | Constant _ -> e
-    | Apply { f; args; exact; yielding } ->
-        let f' = s f in
-        let args' = List.map_sharing args ~f:s in
-        if phys_equal f' f && phys_equal args' args
-        then e
-        else Apply { f = f'; args = args'; exact; yielding }
+    | Apply a ->
+        let a' = apply s a in
+        if phys_equal a' a then e else Apply a'
     | Block (n, a, k, mut) ->
         let a' = Array.map_sharing a ~f:s in
         if phys_equal a' a then e else Block (n, a', k, mut)
@@ -88,6 +92,9 @@ module Excluding_Binders = struct
         then i
         else Array_set (x', y', z')
     | Event _ -> i
+    | Let_multi (l, a) ->
+        let a' = apply s a in
+        if phys_equal a' a then i else Let_multi (l, a')
 
   let instrs s l = List.map_sharing l ~f:(fun i -> instr s i)
 
@@ -106,6 +113,9 @@ module Excluding_Binders = struct
     | Return x ->
         let x' = s x in
         if phys_equal x' x then l else Return x'
+    | Return_multi xs ->
+        let xs' = List.map_sharing xs ~f:s in
+        if phys_equal xs' xs then l else Return_multi xs'
     | Raise (x, k) ->
         let x' = s x in
         if phys_equal x' x then l else Raise (x', k)
@@ -177,11 +187,13 @@ let from_map m x = Var.Map.find_opt x m |> Option.value ~default:x
 (****)
 
 module Including_Binders = struct
+  let apply s { f; args; exact; yielding } =
+    { f = s f; args = List.map args ~f:s; exact; yielding }
+
   let expr s e =
     match e with
     | Constant _ -> e
-    | Apply { f; args; exact; yielding } ->
-        Apply { f = s f; args = List.map args ~f:s; exact; yielding }
+    | Apply a -> Apply (apply s a)
     | Block (n, a, k, mut) -> Block (n, Array.map a ~f:s, k, mut)
     | Field (x, n, typ) -> Field (s x, n, typ)
     | Closure (l, pc, loc) -> Closure (List.map l ~f:s, subst_cont s pc, loc)
@@ -202,6 +214,7 @@ module Including_Binders = struct
     | Offset_ref (x, n) -> Offset_ref (s x, n)
     | Array_set (x, y, z) -> Array_set (s x, s y, s z)
     | Event _ -> i
+    | Let_multi (l, a) -> Let_multi (List.map l ~f:s, apply s a)
 
   let instrs s l = List.map l ~f:(fun i -> instr s i)
 
@@ -211,6 +224,7 @@ module Including_Binders = struct
     | Branch cont -> Branch (subst_cont s cont)
     | Pushtrap (cont1, x, cont2) -> Pushtrap (subst_cont s cont1, s x, subst_cont s cont2)
     | Return x -> Return (s x)
+    | Return_multi xs -> Return_multi (List.map xs ~f:s)
     | Raise (x, k) -> Raise (s x, k)
     | Cond (x, cont1, cont2) -> Cond (s x, subst_cont s cont1, subst_cont s cont2)
     | Switch (x, conts) -> Switch (s x, Array.map conts ~f:(fun cont -> subst_cont s cont))
@@ -228,8 +242,7 @@ module Including_Binders = struct
     let expr m s e =
       match e with
       | Constant _ -> e
-      | Apply { f; args; exact; yielding } ->
-          Apply { f = s f; args = List.map args ~f:s; exact; yielding }
+      | Apply a -> Apply (apply s a)
       | Block (n, a, k, mut) -> Block (n, Array.map a ~f:s, k, mut)
       | Field (x, n, typ) -> Field (s x, n, typ)
       | Closure (l, pc, loc) -> Closure (List.map l ~f:s, subst_cont m s pc, loc)
@@ -250,6 +263,7 @@ module Including_Binders = struct
       | Offset_ref (x, n) -> Offset_ref (s x, n)
       | Array_set (x, y, z) -> Array_set (s x, s y, s z)
       | Event _ -> i
+      | Let_multi (l, a) -> Let_multi (List.map l ~f:s, apply s a)
 
     let instrs m s l = List.map l ~f:(fun i -> instr m s i)
 
@@ -260,6 +274,7 @@ module Including_Binders = struct
       | Pushtrap (cont1, x, cont2) ->
           Pushtrap (subst_cont m s cont1, s x, subst_cont m s cont2)
       | Return x -> Return (s x)
+      | Return_multi xs -> Return_multi (List.map xs ~f:s)
       | Raise (x, k) -> Raise (s x, k)
       | Cond (x, cont1, cont2) -> Cond (s x, subst_cont m s cont1, subst_cont m s cont2)
       | Switch (x, a1) -> Switch (s x, Array.map a1 ~f:(fun cont -> subst_cont m s cont))

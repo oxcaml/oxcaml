@@ -198,7 +198,7 @@ let rec traverse var_depth (program, functions) pc depth limit =
                   }
                 in
                 let functions =
-                  Let (f'', Closure (List.map s ~f:snd, (pc'', []), (None, None)))
+                  Let (f'', Closure (List.map s ~f:snd, (pc'', []), (None, None, 1)))
                   :: functions
                 in
                 let rem', st = rewrite_body false (program, functions) rem in
