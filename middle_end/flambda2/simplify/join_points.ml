@@ -339,28 +339,10 @@ let compute_handler_env ?cut_after uses ~is_recursive ~env_at_fork
       DE.add_lifted_constant_state ~maybe_already_defined:() use_env
         consts_lifted_after_fork
     in
-    (* The use environment might have a deeper inlining depth increment than the
-       fork environment. (e.g. where an [Apply] was inlined, revealing the
-       linear inlinable use of the continuation). We need to make sure the
-       handler is simplified using the depth from the fork environment. Likewise
-       for the inlining history tracker and debuginfo. *)
+    (* We are moving code that was initially in the [env_at_fork] context to the
+       [handler_env] context. *)
     let handler_env =
-      DE.set_inlining_state handler_env (DE.get_inlining_state env_at_fork)
-    in
-    let handler_env =
-      DE.set_inlining_history_tracker
-        (DE.inlining_history_tracker env_at_fork)
-        handler_env
-    in
-    let handler_env = DE.set_inlined_debuginfo handler_env ~from:env_at_fork in
-    let handler_env =
-      DE.set_at_unit_toplevel_state handler_env
-        (DE.at_unit_toplevel env_at_fork)
-    in
-    (* Likewise, lifted parameters for any lifted continuations must come from
-       the fork environment. *)
-    let handler_env =
-      DE.inherit_lifted_continuations ~from:env_at_fork handler_env
+      DE.for_code_motion ~destination:handler_env ~origin:env_at_fork
     in
     { handler_env;
       extra_params_and_args = EPA.empty;
