@@ -41,6 +41,13 @@ let pure_expr pure_funs e =
       match p with
       | Extern (f, _) -> Primitive.is_pure f
       | _ -> true)
+  | Code { export; _ } ->
+      (* Exported code may be referenced by other compilation units, so it is
+         never dead. *)
+      Option.is_none export
+  | External_code _ | Set_of_closures _ | Project_function_slot _ | Project_value_slot _
+    -> true
+  | Apply_code _ -> false
 
 let pure_instr pure_funs i =
   match i with

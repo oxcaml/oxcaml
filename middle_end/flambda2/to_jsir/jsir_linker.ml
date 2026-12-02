@@ -45,6 +45,15 @@ type error =
         unit_ : string;
         exporter : string
       }
+  | Undefined_code of
+      { name : string;
+        unit_ : string
+      }
+  | Code_defined_later of
+      { name : string;
+        unit_ : string;
+        exporter : string
+      }
 
 exception Error of error
 
@@ -56,10 +65,53 @@ type unit_ =
     blocks : Jsir.block Jsir.Addr.Map.t;
     symbol_imports : (Jsir.Var.t * Jsir.Linkage_name.t) list;
     symbol_exports : (Jsir.Linkage_name.t * Jsir.Var.t) list;
+    code_imports : (Jsir.Var.t * Jsir.Linkage_name.t) list;
+        (** Code variables bound to [External_code], with their prefixed code
+            names. *)
+    code_exports : (Jsir.Linkage_name.t * Jsir.Var.t) list;
+        (** Prefixed code names of exported [Code] bindings, with their code
+            variables. *)
     exits : Jsir.Addr.t list
         (** The blocks of the toplevel code (reachable without entering
             closures) ending in [Stop]: its normal exits. *)
   }
+
+(* With [-shorten-symbol-names], a code linkage name can collide with a symbol
+   name, so code keys in the shared symbol tables carry this prefix. *)
+let code_prefix = "code:"
+
+let code_name name = Jsir.Linkage_name.of_string (code_prefix ^ name)
+
+let name_of_code symbol =
+  let key = Jsir.Linkage_name.to_string symbol in
+  if String.starts_with ~prefix:code_prefix key
+  then
+    Some
+      (String.sub key
+         (String.length code_prefix)
+         (String.length key - String.length code_prefix))
+  else None
+
+let add_code_import_or_export ((imports, exports) as acc) (instr : Jsir.instr) =
+  match instr with
+  | Let (v, External_code { name; arity = _ }) ->
+    (v, code_name name) :: imports, exports
+  | Let (v, Code { export = Some name; _ }) ->
+    imports, (code_name name, v) :: exports
+  | Let
+      ( _,
+        ( Code { export = None; _ }
+        | Apply _ | Block _ | Field _ | Closure _ | Constant _ | Prim _
+        | Special _ | Set_of_closures _ | Project_function_slot _
+        | Project_value_slot _ | Apply_code _ ) )
+  | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Event _ ->
+    acc
+
+let code_imports_and_exports blocks =
+  Jsir.Addr.Map.fold
+    (fun _ (block : Jsir.block) acc ->
+      List.fold_left add_code_import_or_export acc block.body)
+    blocks ([], [])
 
 (* The variables of a unit are given the indices starting at [first_var], and
    its blocks the addresses starting at [first_addr]. Returns the unit and the
@@ -96,7 +148,10 @@ let renumber (file : Jsir.jsir_file) ~first_var ~first_addr =
   let symbol_exports =
     List.map (fun (symbol, v) -> symbol, var v) file.symbol_exports
   in
+  let code_imports, code_exports = code_imports_and_exports blocks in
   let start = addr program.start in
+  (* [Jsir.fold_children] follows block branches only, so closure and [Code]
+     bodies are not visited. *)
   let exits =
     Jsir.traverse
       { Jsir.fold = Jsir.fold_children }
@@ -118,6 +173,8 @@ let renumber (file : Jsir.jsir_file) ~first_var ~first_addr =
       blocks;
       symbol_imports;
       symbol_exports;
+      code_imports;
+      code_exports;
       exits
     },
     first_var + !max_var + 1,
@@ -148,9 +205,26 @@ let registers_symbol ~register_globals (instr : Jsir.instr) =
         ( Prim
             ( (Vectlength _ | Array_get | Not | IsInt | Eq | Neq | Lt | Le | Ult),
               _ )
-        | Apply _ | Block _ | Field _ | Closure _ | Constant _ | Special _ ) )
+        | Apply _ | Block _ | Field _ | Closure _ | Constant _ | Special _
+        | Code _ | External_code _ | Set_of_closures _ | Project_function_slot _
+        | Project_value_slot _ | Apply_code _ ) )
   | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Event _ ->
     false
+
+(* Clear exports so wasm_of_ocaml can dead-code-eliminate unused [Code] in the
+   linked whole program. *)
+let clear_export (instr : Jsir.instr) : Jsir.instr =
+  match instr with
+  | Let (v, Code ({ export = Some _; _ } as code)) ->
+    Let (v, Code { code with export = None })
+  | Let
+      ( _,
+        ( Code { export = None; _ }
+        | Apply _ | Block _ | Field _ | Closure _ | Constant _ | Prim _
+        | Special _ | External_code _ | Set_of_closures _
+        | Project_function_slot _ | Project_value_slot _ | Apply_code _ ) )
+  | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Event _ ->
+    instr
 
 let rec reachable_units (units : unit_ list) =
   match units with
@@ -160,7 +234,7 @@ let rec reachable_units (units : unit_ list) =
     | [] -> [unit_]
     | _ :: _ -> unit_ :: reachable_units next_units)
 
-(* Maps each symbol to the name of the unit exporting it. *)
+(* Map each exported symbol and prefixed code name to its exporting unit. *)
 let exporters (units : unit_ list) =
   let exporters = Symbol_table.create 1024 in
   let add_export (unit_ : unit_) (symbol, _) =
@@ -172,20 +246,26 @@ let exporters (units : unit_ list) =
     | None -> Symbol_table.add exporters symbol unit_.name
   in
   List.iter
-    (fun (unit_ : unit_) -> List.iter (add_export unit_) unit_.symbol_exports)
+    (fun (unit_ : unit_) ->
+      List.iter (add_export unit_) unit_.symbol_exports;
+      List.iter (add_export unit_) unit_.code_exports)
     units;
   exporters
 
 let unresolved_import ~exporters (unit_ : unit_) symbol =
-  match Symbol_table.find_opt exporters symbol with
-  | None -> raise (Error (Undefined_symbol { symbol; unit_ = unit_.name }))
-  | Some exporter ->
-    raise
-      (Error (Symbol_defined_later { symbol; unit_ = unit_.name; exporter }))
+  let unit_ = unit_.name in
+  let error =
+    match Symbol_table.find_opt exporters symbol, name_of_code symbol with
+    | None, None -> Undefined_symbol { symbol; unit_ }
+    | None, Some name -> Undefined_code { name; unit_ }
+    | Some exporter, None -> Symbol_defined_later { symbol; unit_; exporter }
+    | Some exporter, Some name -> Code_defined_later { name; unit_; exporter }
+  in
+  raise (Error error)
 
-(* Resolve the imports of a unit against the exports of the units before it.
-   [available] holds the variables of the symbols that the units seen so far
-   export, and [subst] maps the variables bound to imports to these. *)
+(* Resolve [unit_]'s symbol and code imports against earlier exports in
+   [available], extending [subst] with the imported-to-exported variable
+   mapping. *)
 let resolve_imports' ~exporters ~available subst (unit_ : unit_) =
   let resolve_import subst (v, symbol) =
     match Symbol_table.find_opt available symbol with
@@ -193,11 +273,13 @@ let resolve_imports' ~exporters ~available subst (unit_ : unit_) =
     | None -> unresolved_import ~exporters unit_ symbol
   in
   let subst = List.fold_left resolve_import subst unit_.symbol_imports in
+  let subst = List.fold_left resolve_import subst unit_.code_imports in
   let add_export (symbol, d) =
     (* [d] may itself be bound to an import of this unit. *)
     Symbol_table.add available symbol (Jsir_subst.from_map subst d)
   in
   List.iter add_export unit_.symbol_exports;
+  List.iter add_export unit_.code_exports;
   subst
 
 (* Maps the variable bound to each import to the variable of the exporting
@@ -240,7 +322,8 @@ let link ~register_globals (files : Jsir.jsir_file list) =
         Jsir.Addr.Map.fold
           (fun pc (block : Jsir.block) blocks ->
             let body =
-              List.filter keep_instr block.body |> remove_consecutive_events
+              List.filter keep_instr block.body
+              |> List.map clear_export |> remove_consecutive_events
             in
             let branch : Jsir.last =
               match next_start with
@@ -283,6 +366,15 @@ let report_error_doc ppf = function
       unit_
       (Jsir.Linkage_name.to_string symbol)
       exporter
+  | Undefined_code { name; unit_ } ->
+    Format_doc.fprintf ppf
+      "@[<hov>%s refers to the code %s of another compilation unit,@ which no \
+       linked compilation unit exports@]"
+      unit_ name
+  | Code_defined_later { name; unit_; exporter } ->
+    Format_doc.fprintf ppf
+      "@[<hov>%s refers to the code %s of %s,@ which is linked after it@]" unit_
+      name exporter
 
 let () =
   Location.register_error_of_exn (function

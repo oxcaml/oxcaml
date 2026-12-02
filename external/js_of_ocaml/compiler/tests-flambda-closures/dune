@@ -1,0 +1,12 @@
+; Test generator for the explicit Flambda closure representation in JSIR
+; (Code, Set_of_closures, ...); see the header comment in gen.ml.
+
+(executable
+ (name gen)
+ (libraries js_of_ocaml-compiler))
+
+(rule
+ (alias check-flambda-closures)
+ (deps gen.exe)
+ (action
+  (run sh %{dep:run.sh} %{bin:wasm_of_ocaml} %{bin:js_of_ocaml} %{bin:node})))

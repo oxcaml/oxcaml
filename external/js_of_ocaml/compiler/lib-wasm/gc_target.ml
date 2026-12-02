@@ -237,9 +237,16 @@ module Type = struct
   let ref_field ty =
     { W.mut = false; typ = W.Value (Ref { nullable = false; typ = Type ty }) }
 
+  (* A non-CPS 0-arity closure (a function whose parameters were all void)
+     needs two code pointers like multi-argument closures: a 1-argument entry
+     point ([Curry.apply_nullary]) so generic application works, followed by
+     the 0-arity function itself. CPS functions always take a continuation
+     parameter, so CPS arity 0 only needs one code pointer. *)
+  let single_code_pointer ~cps arity = arity = 1 || (cps && arity = 0)
+
   let code_pointer_fields ~cps arity =
     match arity with
-    | 0 ->
+    | 0 when cps ->
         let* fun_ty = function_type ~cps 0 in
         return [ ref_field fun_ty ]
     | 1 ->
@@ -271,11 +278,9 @@ module Type = struct
       match usage with
       | `Alloc -> closure_last_arg_type ~cps
       | `Access -> closure_type_1 ~cps
-    else if arity = 0
+    else if arity = 0 && cps
     then
-      register_type
-        (if cps then "cps_closure_0" else "closure_0")
-        (fun () ->
+      register_type "cps_closure_0" (fun () ->
           let* fields = code_pointer_fields ~cps arity in
           return { supertype = None; final = false; typ = W.Struct fields })
     else
@@ -382,6 +387,25 @@ module Type = struct
                       }
                     ])
             })
+
+  (* Closure struct for a function slot of a [Code.Set_of_closures]: a final
+     subtype of the ordinary non-CPS closure type of [arity], containing its
+     code pointers followed by the set's shared environment array
+     ([block_type]). Each value slot at offset [o] is stored at array index
+     [o]; when the set has multiple function slots, each function slot's
+     closure is also stored at its offset. A single-function set does not
+     store its closure in the environment (and uses an empty placeholder
+     array when it has no value slots). Unused indices hold integer 0. *)
+  let flambda_closure_type arity =
+    register_type (Printf.sprintf "flambda_closure_%d" arity) (fun () ->
+        let* cl_typ = closure_type ~usage:`Alloc ~cps:false arity in
+        let* code_pointers = code_pointer_fields ~cps:false arity in
+        let* env_typ = block_type in
+        return
+          { supertype = Some cl_typ
+          ; final = true
+          ; typ = W.Struct (code_pointers @ [ ref_field env_typ ])
+          })
 
   let rec curry_type ~cps arity m =
     register_type
@@ -1078,13 +1102,8 @@ module Memory = struct
 
   let set_field e idx e' = wasm_array_set e (Arith.const (Int32.of_int (idx + 1))) e'
 
-  let env_start ~no_code_pointer arity =
-    if no_code_pointer
-    then 0
-    else
-      match arity with
-      | 0 | 1 -> 1
-      | _ -> 2
+  let env_start ~cps ~no_code_pointer arity =
+    if no_code_pointer then 0 else if Type.single_code_pointer ~cps arity then 1 else 2
 
   let load_function_pointer ~cps ~arity ?(skip_cast = false) closure =
     let arity = if cps then arity - 1 else arity in
@@ -1092,7 +1111,10 @@ module Memory = struct
     let* fun_ty = Type.function_type ~cps arity in
     let casted_closure = if skip_cast then closure else wasm_cast ty closure in
     let* e =
-      wasm_struct_get ty casted_closure (env_start ~no_code_pointer:false arity - 1)
+      wasm_struct_get
+        ty
+        casted_closure
+        (env_start ~cps ~no_code_pointer:false arity - 1)
     in
     return (fun_ty, e)
 
@@ -1106,7 +1128,7 @@ module Memory = struct
         (wasm_struct_get
            ty
            (wasm_cast ty closure)
-           (env_start ~no_code_pointer:false arity))
+           (env_start ~cps ~no_code_pointer:false arity))
     in
     return (cl_typ, e)
 
@@ -1431,6 +1453,14 @@ module Closure = struct
     | [ (g, _) ] -> Code.Var.equal f g
     | _ :: r -> is_last_fun r f
 
+  (* Must match [Type.code_pointer_fields]. *)
+  let code_pointers ~cps ~arity f =
+    if Type.single_code_pointer ~cps arity
+    then return [ W.RefFunc f ]
+    else
+      let* curry_fun = need_curry_fun ~cps ~arity in
+      return [ W.RefFunc curry_fun; RefFunc f ]
+
   let translate ~context ~closures ~cps ~no_code_pointer f =
     let info = Code.Var.Map.find f closures in
     let free_variables = get_free_variables ~context info in
@@ -1441,8 +1471,8 @@ module Closure = struct
            free_variables));
     let _, arity = List.find ~f:(fun (f', _) -> Code.Var.equal f f') info.functions in
     let arity = if cps then arity - 1 else arity in
-    let* curry_fun =
-      if arity > 1 && not no_code_pointer then need_curry_fun ~cps ~arity else return f
+    let* code_pointers =
+      if no_code_pointer then return [] else code_pointers ~cps ~arity f
     in
     if List.is_empty free_variables
     then
@@ -1456,14 +1486,7 @@ module Closure = struct
         register_global
           name
           { mut = false; typ = Type.value }
-          (W.StructNew
-             ( typ
-             , if no_code_pointer
-               then []
-               else
-                 match arity with
-                 | 0 | 1 -> [ W.RefFunc f ]
-                 | _ -> [ RefFunc curry_fun; RefFunc f ] ))
+          (W.StructNew (typ, code_pointers))
       in
       return (W.GlobalGet name)
     else
@@ -1481,16 +1504,7 @@ module Closure = struct
       | [ _ ] ->
           let* typ = Type.env_type ~cps ~arity ~no_code_pointer ~env_type_id ~env_type in
           let* l = expression_list load free_variables in
-          return
-            (W.StructNew
-               ( typ
-               , (if no_code_pointer
-                  then []
-                  else
-                    match arity with
-                    | 0 | 1 -> [ W.RefFunc f ]
-                    | _ -> [ RefFunc curry_fun; RefFunc f ])
-                 @ l ))
+          return (W.StructNew (typ, code_pointers @ l))
       | (g, _) :: _ as functions ->
           let function_count = List.length functions in
           let* env_typ = Type.rec_env_type ~function_count ~env_type_id ~env_type in
@@ -1525,16 +1539,7 @@ module Closure = struct
           in
           let res =
             let* env = env in
-            return
-              (W.StructNew
-                 ( typ
-                 , (if no_code_pointer
-                    then []
-                    else
-                      match arity with
-                      | 0 | 1 -> [ W.RefFunc f ]
-                      | _ -> [ RefFunc curry_fun; RefFunc f ])
-                   @ [ env ] ))
+            return (W.StructNew (typ, code_pointers @ [ env ]))
           in
           if is_last_fun functions f
           then
@@ -1566,7 +1571,7 @@ module Closure = struct
       let env_type_id = Option.value ~default:(-1) info.id in
       let _, arity = List.find ~f:(fun (f', _) -> Code.Var.equal f f') info.functions in
       let arity = if cps then arity - 1 else arity in
-      let offset = Memory.env_start ~no_code_pointer arity in
+      let offset = Memory.env_start ~cps ~no_code_pointer arity in
       match info.Closure_conversion.functions with
       | [ _ ] ->
           let* typ =
@@ -1637,11 +1642,148 @@ module Closure = struct
       else Type.curry_type ~cps arity (m + 1)
     in
     let cast e = if m = 2 then Memory.wasm_cast ty e else e in
-    let offset = Memory.env_start ~no_code_pointer:false 1 in
+    let offset = Memory.env_start ~cps ~no_code_pointer:false 1 in
     return
       ( Memory.wasm_struct_get ty (cast (load closure)) (offset + 1)
       , Memory.wasm_struct_get ty (cast (load closure)) offset
       , Some (W.Ref { nullable = false; typ = Type cl_ty }) )
+
+  (* Flambda closures and their shared environment; see
+     [Type.flambda_closure_type] for the layout. *)
+
+  let flambda_closure ~(slot : Code.function_slot) ~code ~env =
+    let arity = slot.arity in
+    let* typ = Type.flambda_closure_type arity in
+    let* code_pointers = code_pointers ~cps:false ~arity code in
+    return (W.StructNew (typ, code_pointers @ [ env ]))
+
+  let flambda_env_size ~store_closures ~function_slots ~value_slots =
+    let function_offsets =
+      if store_closures
+      then
+        List.map ~f:(fun ((slot : Code.function_slot), _) -> slot.offset) function_slots
+      else []
+    in
+    let offsets = function_offsets @ List.map ~f:fst value_slots in
+    1 + List.fold_left ~f:max ~init:(-1) offsets
+
+  let flambda_env_alloc ~block_typ ~size ~large ~value_slots =
+    let zero = W.RefI31 (Const (I32 0l)) in
+    if large
+    then W.ArrayNew (block_typ, zero, Const (I32 (Int32.of_int size)))
+    else
+      let contents = Array.make size zero in
+      List.iter ~f:(fun (offset, v) -> contents.(offset) <- v) value_slots;
+      W.ArrayNewFixed (block_typ, Array.to_list contents)
+
+  let flambda_constant_closure ~block_typ ~slot ~code =
+    let* env = array_placeholder block_typ in
+    let* closure = flambda_closure ~slot ~code ~env in
+    let name = Code.Var.fresh_n "closure" in
+    let* () = register_global name { mut = false; typ = Type.value } closure in
+    return (W.GlobalGet name)
+
+  let flambda_closures_sharing_env
+      ~block_typ
+      ~large
+      ~store_closures
+      ~value_slots
+      ~env
+      first_slot
+      other_slots =
+    let env_var = Code.Var.fresh_n "env" in
+    let first = Code.Var.fresh_n "closure" in
+    let env_typ = W.Ref { nullable = false; typ = Type block_typ } in
+    let set offset v =
+      let* env = load env_var in
+      instr (W.ArraySet (block_typ, env, Const (I32 (Int32.of_int offset)), v))
+    in
+    let set_value_slot cont (offset, v) =
+      let* () = cont in
+      set offset v
+    in
+    let closure ((slot : Code.function_slot), code) =
+      let* env = load env_var in
+      flambda_closure ~slot ~code ~env
+    in
+    let set_function_slot ((slot : Code.function_slot), _) closure =
+      let* closure = closure in
+      set slot.offset closure
+    in
+    let set_other_slot cont slot =
+      let* () = cont in
+      set_function_slot slot (closure slot)
+    in
+    seq
+      (let* () = store ~always:true ~typ:env_typ env_var (return env) in
+       let* () =
+         if large
+         then List.fold_left ~f:set_value_slot ~init:(return ()) value_slots
+         else return ()
+       in
+       let* () = store ~always:true first (closure first_slot) in
+       let* () =
+         if store_closures then set_function_slot first_slot (load first) else return ()
+       in
+       List.fold_left ~f:set_other_slot ~init:(return ()) other_slots)
+      (load first)
+
+  let flambda_set_of_closures
+      ~safepoint_friendly_array_init
+      ~function_slots
+      ~value_slots =
+    let* block_typ = Type.block_type in
+    let store_closures = List.compare_length_with function_slots ~len:1 > 0 in
+    let size = flambda_env_size ~store_closures ~function_slots ~value_slots in
+    match function_slots, value_slots with
+    | [], _ -> assert false
+    | [ (slot, code) ], [] -> flambda_constant_closure ~block_typ ~slot ~code
+    | first_slot :: other_slots, _ -> (
+        (* Wasm engines may cap [array.new_fixed] at 10,000 operands. *)
+        let large =
+          size > 10_000
+          || (safepoint_friendly_array_init && size >= Memory.allocation_threshold)
+        in
+        let env = flambda_env_alloc ~block_typ ~size ~large ~value_slots in
+        match first_slot, other_slots with
+        | (slot, code), [] when not large ->
+            (* No [array.set] is needed here because the closure is not stored
+               in the environment, keeping the expression constant when all
+               value slots are constants. *)
+            flambda_closure ~slot ~code ~env
+        | _ ->
+            flambda_closures_sharing_env
+              ~block_typ
+              ~large
+              ~store_closures
+              ~value_slots
+              ~env
+              first_slot
+              other_slots)
+
+  let flambda_env ~(slot : Code.function_slot) closure =
+    let arity = slot.arity in
+    let* typ = Type.flambda_closure_type arity in
+    Memory.wasm_struct_get
+      typ
+      (Memory.wasm_cast typ closure)
+      (Memory.env_start ~cps:false ~no_code_pointer:false arity)
+
+  let flambda_env_get ~slot closure offset =
+    let* block_typ = Type.block_type in
+    let* env = flambda_env ~slot closure in
+    return (W.ArrayGet (None, block_typ, env, Const (I32 (Int32.of_int offset))))
+
+  let flambda_project_value_slot ~closure ~project_from ~value_slot =
+    flambda_env_get ~slot:project_from closure value_slot
+
+  let flambda_project_function_slot
+      ~closure
+      ~(move_from : Code.function_slot)
+      ~(move_to : Code.function_slot) =
+    if move_from.offset = move_to.offset
+    then closure
+    else flambda_env_get ~slot:move_from closure move_to.offset
 
   let dummy ~cps ~arity =
     (* The runtime only handle function with arity up to 4
@@ -1649,14 +1791,9 @@ module Closure = struct
     let arity = if cps then 1 else if arity > 4 then 1 else arity in
     let* dummy_fun = need_dummy_fun ~cps ~arity in
     let* ty = Type.dummy_closure_type ~cps ~arity in
-    let* curry_fun = if arity > 1 then need_curry_fun ~cps ~arity else return dummy_fun in
+    let* code_pointers = code_pointers ~cps ~arity dummy_fun in
     let* cl_typ = Type.closure_type ~usage:`Alloc ~cps arity in
-    let closure_contents =
-      match arity with
-      | 0 | 1 -> [ W.RefFunc dummy_fun; RefNull (Type cl_typ) ]
-      | _ -> [ RefFunc curry_fun; RefFunc dummy_fun; RefNull (Type cl_typ) ]
-    in
-    return (W.StructNew (ty, closure_contents))
+    return (W.StructNew (ty, code_pointers @ [ W.RefNull (Type cl_typ) ]))
 end
 
 module Math = struct
