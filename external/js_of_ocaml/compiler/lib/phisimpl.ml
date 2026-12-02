@@ -75,9 +75,10 @@ let program_deps { blocks; _ } =
           | Assign (x, y) ->
               add_dep deps x y;
               add_def vars defs x y
+          | Let_multi (l, _) -> List.iter l ~f:(fun x -> add_var vars x)
           | Event _ | Set_field _ | Array_set _ | Offset_ref _ -> ());
       match block.branch with
-      | Return _ | Raise _ | Stop -> ()
+      | Return _ | Return_multi _ | Raise _ | Stop -> ()
       | Branch cont -> cont_deps blocks vars deps defs cont
       | Cond (_, cont1, cont2) ->
           cont_deps blocks vars deps defs cont1;

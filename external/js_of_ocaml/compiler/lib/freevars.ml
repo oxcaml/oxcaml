@@ -56,10 +56,14 @@ let iter_instr_free_vars f i =
       f z
   | Assign (_, y) -> f y
   | Event _ -> ()
+  | Let_multi (_, { f = x; args; _ }) ->
+      f x;
+      List.iter ~f args
 
 let iter_last_free_var f l =
   match l with
   | Return x | Raise (x, _) -> f x
+  | Return_multi l -> List.iter ~f l
   | Stop -> ()
   | Branch cont | Poptrap cont -> iter_cont_free_vars f cont
   | Cond (x, cont1, cont2) ->
@@ -80,11 +84,13 @@ let iter_block_free_vars f block =
 let iter_instr_bound_vars f i =
   match i with
   | Let (x, _) -> f x
+  | Let_multi (l, _) -> List.iter ~f l
   | Event _ | Set_field _ | Offset_ref _ | Array_set _ | Assign _ -> ()
 
 let iter_last_bound_vars f l =
   match l with
-  | Return _ | Raise _ | Stop | Branch _ | Cond _ | Switch _ | Poptrap _ -> ()
+  | Return _ | Return_multi _ | Raise _ | Stop | Branch _ | Cond _ | Switch _ | Poptrap _
+    -> ()
   | Pushtrap (_, x, _) -> f x
 
 let iter_block_bound_vars f block =

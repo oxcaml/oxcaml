@@ -83,7 +83,8 @@ let prepare ~env ~res ~bindings ~add_to_env soc =
                  closure = fn_var;
                  closure_bound_with_code;
                  hint;
-                 loc
+                 loc;
+                 results
                }
                 : To_jsir_env.code_id) =
             To_jsir_env.get_code_id_exn env code_id
@@ -94,7 +95,7 @@ let prepare ~env ~res ~bindings ~add_to_env soc =
             then closures (* The code definition will later bind its closure. *)
             else
               let expr : Jsir.expr =
-                Closure (params, (addr, []), (hint, loc))
+                Closure (params, (addr, []), (hint, loc, results))
               in
               { To_jsir_shared.bound_var = fn_var; defining_expr = expr }
               :: closures

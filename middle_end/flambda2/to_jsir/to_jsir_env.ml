@@ -40,7 +40,8 @@ type code_id =
     closure : Jsir.Var.t;
     closure_bound_with_code : bool;
     hint : Optimization_hint.closure_hint option;
-    loc : Parse_info.t option
+    loc : Parse_info.t option;
+    results : int
   }
 
 type t =
@@ -48,6 +49,7 @@ type t =
     at_unit_toplevel : bool;
     return_continuation : Continuation.t;
     exn_continuation : Continuation.t;
+    results : int;
     continuations : Jsir.Addr.t Continuation.Map.t;
     exn_handlers : exn_handler Continuation.Map.t;
     vars : Jsir.Var.t Variable.Map.t;
@@ -64,6 +66,7 @@ let create ~module_symbol ~return_continuation ~exn_continuation =
     at_unit_toplevel = true;
     return_continuation;
     exn_continuation;
+    results = 1;
     continuations = Continuation.Map.empty;
     exn_handlers = Continuation.Map.empty;
     vars = Variable.Map.empty;
@@ -81,8 +84,15 @@ let return_continuation t = t.return_continuation
 
 let exn_continuation t = t.exn_continuation
 
-let enter_function_body t ~return_continuation ~exn_continuation =
-  { t with return_continuation; exn_continuation; at_unit_toplevel = false }
+let results t = t.results
+
+let enter_function_body t ~return_continuation ~exn_continuation ~results =
+  { t with
+    return_continuation;
+    exn_continuation;
+    results;
+    at_unit_toplevel = false
+  }
 
 let at_unit_toplevel t = t.at_unit_toplevel
 
@@ -122,10 +132,10 @@ let add_symbol t ~res symbol jvar =
   t, To_jsir_result.register_symbol res symbol jvar
 
 let add_code_id t code_id ~addr ~params ~closure ~closure_bound_with_code ~hint
-    ~loc =
+    ~loc ~results =
   let code_ids =
     Code_id.Map.add code_id
-      { addr; params; closure; closure_bound_with_code; hint; loc }
+      { addr; params; closure; closure_bound_with_code; hint; loc; results }
       t.code_ids
   in
   { t with code_ids }

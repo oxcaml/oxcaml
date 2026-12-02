@@ -38,6 +38,10 @@ type context =
   ; mutable cps_curry_funs : Code.Var.t Stdlib.IntMap.t
   ; mutable dummy_funs : Code.Var.t Stdlib.IntMap.t
   ; mutable cps_dummy_funs : Code.Var.t Stdlib.IntMap.t
+  ; mutable multi_apply_funs : ((int * int) * Code.Var.t) list
+        (* Functions that return several values, by arity and number of results *)
+  ; mutable multi_curry_funs : ((int * int) * Code.Var.t) list
+  ; mutable multi_return_stub : Code.Var.t option
   ; mutable init_code : Wasm_ast.instruction list
         (** Initialization code, stored in reverse execution order *)
   ; mutable fragments : Javascript.expression StringMap.t
@@ -255,9 +259,11 @@ val is_closure : Code.Var.t -> bool t
 
 val unit_name : string option t
 
-val need_apply_fun : cps:bool -> arity:int -> Code.Var.t t
+val need_apply_fun : cps:bool -> arity:int -> ?results:int -> unit -> Code.Var.t t
 
-val need_curry_fun : cps:bool -> arity:int -> Code.Var.t t
+val need_curry_fun : cps:bool -> arity:int -> ?results:int -> unit -> Code.Var.t t
+
+val need_multi_return_stub : Code.Var.t t
 
 val need_dummy_fun : cps:bool -> arity:int -> Code.Var.t t
 

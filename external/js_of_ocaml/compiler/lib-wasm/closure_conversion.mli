@@ -19,6 +19,7 @@
 type closure =
   { functions : (Code.Var.t * int) list
   ; free_variables : Code.Var.t list
+  ; results : int  (** Number of values the function returns *)
   ; mutable id : int option
   }
 

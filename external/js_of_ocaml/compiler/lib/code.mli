@@ -199,26 +199,33 @@ type yielding_kind =
   | May_yield
   | Unknown
 
+type apply =
+  { f : Var.t
+  ; args : Var.t list
+  ; exact : bool (* if true, then # of arguments = # of parameters *)
+  ; yielding : yielding_kind
+    (* if [Unyielding], the OCaml compiler has proven that this call cannot
+       perform an effect that would capture the current continuation
+       (see [Instruct.Event_unyielding_call]). It is thus safe to call
+       the direct-style version of the function even in CPS context.
+       [May_yield] is always a sound default. The flag applies only to this
+       call; it says nothing about the call's result (which may be a
+       closure that yields when later applied).
+       [Unknown] is used for calls emitted by passes that run after
+       [Partial_cps_analysis], which fails if it encounters [Unknown]. *)
+  }
+
 type expr =
-  | Apply of
-      { f : Var.t
-      ; args : Var.t list
-      ; exact : bool (* if true, then # of arguments = # of parameters *)
-      ; yielding : yielding_kind
-        (* if [Unyielding], the OCaml compiler has proven that this call cannot
-           perform an effect that would capture the current continuation
-           (see [Instruct.Event_unyielding_call]). It is thus safe to call
-           the direct-style version of the function even in CPS context.
-           [May_yield] is always a sound default. The flag applies only to this
-           call; it says nothing about the call's result (which may be a
-           closure that yields when later applied).
-           [Unknown] is used for calls emitted by passes that run after
-           [Partial_cps_analysis], which fails if it encounters [Unknown]. *)
-      }
+  | Apply of apply
   | Block of int * Var.t array * array_or_not * mutability
   | Field of Var.t * int * field_type
   | Closure of
-      Var.t list * cont * (Optimization_hint.closure_hint option * Parse_info.t option)
+      Var.t list
+      * cont
+      * (Optimization_hint.closure_hint option * Parse_info.t option * int)
+      (** The integer is the number of values the function returns: 1 when
+          it returns with [Return], and the length of the list when it
+          returns with [Return_multi]. *)
   | Constant of constant
   | Prim of prim * prim_arg list
   | Special of special
@@ -230,9 +237,16 @@ type instr =
   | Offset_ref of Var.t * int
   | Array_set of Var.t * Var.t * Var.t
   | Event of Parse_info.t
+  | Let_multi of Var.t list * apply
+      (** Call a function that returns several values (with [Return_multi]),
+          binding one variable to each. There are at least two variables.
+          Only the OxCaml JSIR backend produces this, for functions that
+          return unboxed products; see [Multi_return]. *)
 
 type last =
   | Return of Var.t
+  | Return_multi of Var.t list
+      (** Return several values (at least two), to a [Let_multi]. *)
   | Raise of Var.t * [ `Normal | `Notrace | `Reraise ]
   | Stop
   | Branch of cont
@@ -391,6 +405,10 @@ val fold_children_skip_try_body : 'c fold_blocs
 val poptraps : block Addr.Map.t -> Addr.t -> Addr.Set.t
 
 val return_values : program -> Var.Set.t Var.Map.t
+
+val multi_return_values : program -> Var.t list list Var.Map.t
+(** For each function that returns several values, the lists of variables
+    it returns with [Return_multi]. *)
 
 val traverse :
   fold_blocs_poly -> (Addr.t -> 'c -> 'c) -> Addr.t -> block Addr.Map.t -> 'c -> 'c

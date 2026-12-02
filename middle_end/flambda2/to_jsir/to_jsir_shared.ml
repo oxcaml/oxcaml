@@ -173,12 +173,21 @@ let repr_of_kind (kind : Flambda_kind.With_subkind.t) :
 let reprs_of_arity arity =
   Flambda_arity.unarize arity |> Misc.Stdlib.List.map_option repr_of_kind
 
+let results_of_arity arity =
+  match Flambda_arity.cardinal_unarized arity with
+  | 0 ->
+    (* We have to return something: a dummy value, which is ignored at the
+       application site. *)
+    1
+  | n -> n
+
 let return_repr_of_arity arity : Optimization_hint.repr option =
   match reprs_of_arity arity with
   | None -> None
   | Some [repr] -> Some repr
   | Some ([] | _ :: _ :: _) ->
-    (* Several unarised results are returned as a block. *)
+    (* No unarised result is returned as a dummy value. Several unarised results
+       are returned as several values, which the hint cannot describe. *)
     Some Value
 
 let closure_hint code_metadata ~params : Optimization_hint.closure_hint option =
