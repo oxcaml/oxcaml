@@ -980,7 +980,7 @@ let expr_of_generic_handler ~params (simplified_handler : SE.t) =
         "Unexpected terminator at the end of a handler being specialized:@ %a"
         SE.print simplified_handler
   in
-  let rec rebuild rev_free_vars rev_phantom_vars lifted_conts
+  let rec rebuild rev_free_vars rev_phantom_bindings lifted_conts
       (lets_and_let_conts : SE.simplified_lets_and_let_conts) =
     match lets_and_let_conts with
     | Simplified_terminator ->
@@ -1012,21 +1012,24 @@ let expr_of_generic_handler ~params (simplified_handler : SE.t) =
                 simplified_handler)
           bindings_to_place
       in
-      let rev_free_vars, rev_phantom_vars =
+      let rev_free_vars, rev_phantom_bindings =
         List.fold_left
-          (fun (rev_free_vars, rev_phantom_vars) (bound_var, _) ->
+          (fun (rev_free_vars, rev_phantom_bindings) (bound_var, defining_expr)
+             ->
             if Name_mode.is_normal (Bound_var.name_mode bound_var)
             then
               ( lifted_free_var (Bound_var.var bound_var)
                   (Bound_var.debug_uid bound_var)
                 :: rev_free_vars,
-                rev_phantom_vars )
-            else rev_free_vars, bound_var :: rev_phantom_vars)
-          (rev_free_vars, rev_phantom_vars)
+                rev_phantom_bindings )
+            else
+              rev_free_vars, (bound_var, defining_expr) :: rev_phantom_bindings)
+          (rev_free_vars, rev_phantom_bindings)
           bindings
       in
       let body, removed_operations_in_body, lifted_let_conts =
-        rebuild rev_free_vars rev_phantom_vars lifted_conts lets_and_let_conts
+        rebuild rev_free_vars rev_phantom_bindings lifted_conts
+          lets_and_let_conts
       in
       let expr =
         List.fold_right
@@ -1055,13 +1058,14 @@ let expr_of_generic_handler ~params (simplified_handler : SE.t) =
             continuation_handlers lifted_conts
       in
       let body, removed_operations, lifted_let_conts =
-        rebuild rev_free_vars rev_phantom_vars lifted_conts lets_and_let_conts
+        rebuild rev_free_vars rev_phantom_bindings lifted_conts
+          lets_and_let_conts
       in
       let lifted_let_cont : SE.lifted_let_cont =
         { denv;
           handlers =
             Original_handlers.add_params_to_lift handlers free_vars
-              ~phantom_vars:(List.rev rev_phantom_vars)
+              ~phantom_bindings:(List.rev rev_phantom_bindings)
         }
       in
       body, removed_operations, lifted_let_cont :: lifted_let_conts
