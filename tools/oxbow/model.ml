@@ -567,7 +567,8 @@ and type_decl =
   }
 
 and law_decl =
-  { type_parameter_layouts : Layout.parameter list
+  { flag : Asttypes.law_flag
+  ; type_parameter_layouts : Layout.parameter list
   ; params : val_type list
   ; assumptions : Expr.t list
   ; conclusion : Expr.t

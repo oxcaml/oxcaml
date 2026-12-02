@@ -701,12 +701,17 @@ and type_decl ({ manifest; arity } : Model.type_decl) : Json.t =
     ; "arity", Json.int arity
     ]
 
+and law_flag : Asttypes.law_flag -> Json.t = function
+  | Testable -> Json.String "testable"
+  | Provable -> Json.String "provable"
+
 and law
-    ({ type_parameter_layouts; params; assumptions; conclusion }
+    ({ flag; type_parameter_layouts; params; assumptions; conclusion }
      : Model.law_decl)
     : Json.t =
   Json.Object
-    [ "typeParameterLayouts", array parameter_layout type_parameter_layouts
+    [ "flag", law_flag flag
+    ; "typeParameterLayouts", array parameter_layout type_parameter_layouts
     ; "params", array val_type params
     ; "assumptions", array expr assumptions
     ; "conclusion", expr conclusion

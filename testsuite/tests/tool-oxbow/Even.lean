@@ -124,19 +124,22 @@ abbrev expectedInterface : ModuleType Parametric :=
     (absent :=
       [ .typeDecl { manifest := .abstract .parametric, arity := 0 }
       , .law
-          { typeParameterLayouts := []
+          { flag := .provable
+          , typeParameterLayouts := []
           , params := [.constr (.inModule (.inContext 0) 0) []]
           , assumptions := []
           , conclusion := getIsEvenConclusion
           }
       , .law
-          { typeParameterLayouts := []
+          { flag := .provable
+          , typeParameterLayouts := []
           , params := [.constr (.predef .int) []]
           , assumptions := [createEvenAssumption]
           , conclusion := createEvenConclusion
           }
       , .law
-          { typeParameterLayouts := []
+          { flag := .provable
+          , typeParameterLayouts := []
           , params := [.constr (.predef .int) []]
           , assumptions := [createOddAssumption]
           , conclusion := createOddConclusion
@@ -203,19 +206,22 @@ abbrev refinedInterface : ModuleType SemanticTypeConstructor :=
     (absent :=
       [ .typeDecl { manifest := .abstract evenImmediates, arity := 0 }
       , .law
-          { typeParameterLayouts := []
+          { flag := .provable
+          , typeParameterLayouts := []
           , params := [.constr (.inModule (.inContext 0) 0) []]
           , assumptions := []
           , conclusion := getIsEvenConclusion
           }
       , .law
-          { typeParameterLayouts := []
+          { flag := .provable
+          , typeParameterLayouts := []
           , params := [.constr (.predef .int) []]
           , assumptions := [createEvenAssumption]
           , conclusion := createEvenConclusion
           }
       , .law
-          { typeParameterLayouts := []
+          { flag := .provable
+          , typeParameterLayouts := []
           , params := [.constr (.predef .int) []]
           , assumptions := [createOddAssumption]
           , conclusion := createOddConclusion

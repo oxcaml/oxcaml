@@ -298,8 +298,8 @@ let[@warning "+9"] spec_expression sub
       List.iter (fun (_, e, _) -> sub.spec_expression sub e) args
 
 let[@warning "+9"] law_declaration sub
-      ({law_id = _; law_name; law_flag = _; law_law = _; law_params;
-        law_assumptions; law_conclusion; law_attributes; law_loc} as x) =
+      ({law_id = _; law_name; law_law = _; law_params; law_assumptions;
+        law_conclusion; law_attributes; law_loc} as x) =
   sub.item_declaration sub (Law x);
   sub.location sub law_loc;
   sub.attributes sub law_attributes;

@@ -193,7 +193,7 @@ val map : ('a : value_or_null) ('b : value_or_null)
    with the results returned by [f].
  *)
 
-law_? length_map (xs : 'a list) (f : 'a -> 'b) : length (map f xs) = length xs
+law_ length_map (xs : 'a list) (f : 'a -> 'b) : length (map f xs) = length xs
 
 val mapi : ('a : value_or_null) ('b : value_or_null)
   . (int -> 'a -> 'b) -> 'a list -> 'b list

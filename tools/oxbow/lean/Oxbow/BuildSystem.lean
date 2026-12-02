@@ -90,6 +90,7 @@ deriving instance Lean.FromJson, Lean.ToExpr, Repr for
   ValueKind, NonNullValueKind, BlockConstructorKind, BlockConstructorShape
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for Layout
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for TypeParameterLayout
+deriving instance Lean.FromJson, Lean.ToExpr, Repr for LawFlag
 
 deriving instance Repr for
   Model.Expr, Value, Indirection, Block, BlockContents, ScalarOperation,
@@ -605,6 +606,7 @@ namespace WorkaroundForPr14959
   section LawDecl
     variable (Expr ValType : Type)
     structure LawDecl : Type where
+      flag : LawFlag
       typeParameterLayouts : List TypeParameterLayout
       params : List ValType
       assumptions : List Expr
@@ -613,8 +615,9 @@ namespace WorkaroundForPr14959
   end LawDecl
 
   def LawDecl.toTerm : LawDecl Lean.Expr Lean.Expr → Lean.Expr
-    | { typeParameterLayouts, params, assumptions, conclusion } =>
-      mkApp4 (parametric ``Model.LawDecl.mk)
+    | { flag, typeParameterLayouts, params, assumptions, conclusion } =>
+      mkApp5 (parametric ``Model.LawDecl.mk)
+        (toExpr flag)
         (toExpr typeParameterLayouts)
         (Lean.Expr.mkList (parametric ``Model.ValType) params)
         (Lean.Expr.mkList (mkConst ``Model.Expr) assumptions)

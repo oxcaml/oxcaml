@@ -567,7 +567,10 @@ mutual
       : ModuleItemAbsentAtRuntime SemanticTypeConstructor →
         Option (Value → Prop)
     | .law decl =>
-      .some (@decl.structuralRelationInScope! Step S context dependencies)
+      match decl.flag with
+      | .provable =>
+        .some (@decl.structuralRelationInScope! Step S context dependencies)
+      | .testable => .none
     | .erased | .typeDecl _ => .none
 
   @[simp]
@@ -651,7 +654,8 @@ mutual
       (typeVariables : Nat → PER Value)
       (moduleBlockValues : List Value)
       : LawDecl SemanticTypeConstructor → Prop
-    | { typeParameterLayouts
+    | { flag
+      , typeParameterLayouts
       , params := paramType :: tailParams
       , assumptions
       , conclusion
@@ -663,7 +667,8 @@ mutual
       ∀ param : Value, (wellTyped : paramSemanticType.eq param param) →
       ∀ layout : Layout, (layoutCanRepresentParam : layout.CanRepresent param) →
       let substituted : LawDecl SemanticTypeConstructor :=
-        { typeParameterLayouts := typeParameterLayouts
+        { flag := flag
+        , typeParameterLayouts := typeParameterLayouts
         , params := tailParams
         , assumptions :=
             assumptions.map

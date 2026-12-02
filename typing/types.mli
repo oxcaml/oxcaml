@@ -476,6 +476,7 @@ and jkind_declaration =
 
 and law_declaration =
   {
+    law_flag : Asttypes.law_flag;
     law_params : (Ident.t * type_expr) list;
     law_assumptions : Spec.expression list;
     law_conclusion : Spec.expression;

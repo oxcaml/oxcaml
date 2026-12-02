@@ -466,6 +466,11 @@ inductive TypeParameterLayout : Type where
   | layoutPolymorphic
 deriving Repr
 
+inductive LawFlag : Type where
+  | testable
+  | provable
+deriving Repr
+
 mutual
   inductive Expr : Type where
     | apply (func : Expr) (arg : Expr)
@@ -930,6 +935,7 @@ mutual
     | predef (predef : PredefinedType)
 
   structure LawDecl : Type u where
+    flag : LawFlag
     typeParameterLayouts : List TypeParameterLayout
     params : List ValType
     assumptions : List Expr
@@ -971,8 +977,9 @@ mutual
   @[simp]
   def LawDecl.parameterize
       : LawDecl AbstractTypeConstructor -> LawDecl Parametric
-    | { typeParameterLayouts, params, assumptions, conclusion } =>
-      { typeParameterLayouts
+    | { flag, typeParameterLayouts, params, assumptions, conclusion } =>
+      { flag
+      , typeParameterLayouts
       , params := params.map (·.parameterize)
       , assumptions
       , conclusion
