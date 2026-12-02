@@ -992,6 +992,12 @@ stdenv.mkDerivation {
     ''
       prefix="$(pwd)/_install"
 
+      # So that builds and tests don't depend on what the calling environment
+      # sets: the expected outputs of tests assume that OCAMLRUNPARAM does not
+      # ask for backtraces, which some machines export by default. Export them
+      # inside the shell to use them.
+      unset OCAMLRUNPARAM CAMLRUNPARAM OCAMLPARAM
+
       cat >&2 << EOF
       OxCaml $version Development Environment
       ===============================''${version//?/=}
