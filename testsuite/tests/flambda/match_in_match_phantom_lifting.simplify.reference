@@ -83,7 +83,7 @@ let code loopify(never) size(59) newer_version_of(f_2)
       let phantom c2_1 = c2 in
       let phantom z_1 = z in
       let phantom dbg = %int_barith.add (z, 1) in
-      let phantom dbg_1 = %optimised_out () in
+      let phantom dbg_1 = %int_barith.add (z, 1) in
       ((let untagged = %untag_imm (c2) in
         switch untagged
           | 0 -> k4
@@ -101,7 +101,7 @@ let code loopify(never) size(59) newer_version_of(f_2)
       let phantom c2_1 = c2 in
       let phantom z_1 = z in
       let phantom dbg = %int_barith.add (z, 1) in
-      let phantom dbg_1 = %optimised_out () in
+      let phantom dbg_1 = %int_barith.add (z, 1) in
       (apply direct(g_0_1 &my_alloc_region) inlining_state(depth(1))
          ($camlMatch_in_match_phantom_lifting__g_1 : _ -> imm tagged)
            (z)
@@ -110,7 +110,7 @@ let code loopify(never) size(59) newer_version_of(f_2)
            let phantom dbg2 = %int_barith.add (dbg_1, 2) in
            cont k3 (apply_result))
     where k4 =
-      let phantom dbg = %optimised_out () in
+      let phantom dbg = %int_barith.add (z, 1) in
       let phantom dbg2 = %int_barith.add (dbg, 2) in
       let int_add = %int_barith.add (z, 2) in
       apply direct(g_0_1 &my_alloc_region) inlining_state(depth(1))
@@ -118,14 +118,14 @@ let code loopify(never) size(59) newer_version_of(f_2)
           (int_add)
           -> k2 * k1
     where k3 (unboxed_field_0) =
-      let phantom dbg = %optimised_out () in
+      let phantom dbg = %int_barith.add (z, 1) in
       let int_add = %int_barith.add (unboxed_field_0, 1) in
       apply direct(g_0_1 &my_alloc_region) inlining_state(depth(1))
         ($camlMatch_in_match_phantom_lifting__g_1 : _ -> imm tagged)
           (int_add)
           -> k2 * k1
     where k2 (w : imm tagged) =
-      let phantom dbg = %optimised_out () in
+      let phantom dbg = %int_barith.add (z, 1) in
       let phantom dbg2 = %optimised_out () in
       let phantom dbg3 = %int_barith.add (dbg2, dbg) in
       let int_mul = %int_barith.mul (w, 2) in

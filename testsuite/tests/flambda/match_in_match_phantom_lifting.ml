@@ -15,7 +15,7 @@
    specialized, and its handler binds the phantom variable [dbg], which the
    continuations lifted out of it refer to (in the definitions of other
    phantom variables). Phantom variables cannot be passed as arguments: they
-   are bound as optimised out in the lifted handlers. *)
+   are duplicated in the lifted handlers. *)
 
 external opaque : 'a -> 'a = "%opaque"
 
