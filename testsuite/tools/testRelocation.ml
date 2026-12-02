@@ -192,17 +192,18 @@ let libdir_rules config file =
                             "runtime-launch-info"] then
         (* These files all embed the Standard Library location *)
         (~stdlib:true, ~ocaml_debug:false, ~c_debug:false, ~s:false)
-      else if basename = "config.cmx" then
+      else if String.starts_with ~prefix:"config.cmx" basename then
         (* config.cmx inlines Config.standard_library as a string constant only
            when the native compiler exports cross-module inlining information,
            i.e. an optimising build. OxCaml's dev profile disables this (so its
            config.cmx carries no path); its main profile and upstream do not. *)
-        (~stdlib:config.cross_module_inlining,
+        (~stdlib:(config.cross_module_inlining || basename <> "config.cmx"),
          ~ocaml_debug:false, ~c_debug:false, ~s:false)
-      else if List.mem ext [".cma"; ".cmo"; ".cmt"; ".cmti"] then
+      else if List.mem ext [".cma"; ".cmo"; ".cmt"; ".cmti";
+                            ".cma-js"; ".cma-jsir-js"; ".cma-jsir-wasm"] then
         let stdlib = (* via Config.standard_library *)
-          List.mem basename ["config.cmt"; "config_main.cmt";
-                             "ocamlcommon.cma"]
+          String.starts_with ~prefix:"ocamlcommon.cma" basename
+          || List.mem basename ["config.cmt"; "config_main.cmt"]
           (* OxCaml's dynlink still bundles Dynlink_compilerlibs, a full copy of
              Config (so it embeds Config.bindir and Config.standard_library).
              Upstream replaced this with a lean Dynlink_config that drops those;
