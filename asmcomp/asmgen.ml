@@ -401,7 +401,7 @@ let cfg_final_profile cfg_with_layout =
 (* Like [cfg_with_infos_profile], for the register allocators, which also return
    the rematerializations they performed (cf. [Regalloc_rematerializations]). *)
 let register_allocator_profile ?accumulate pass f x =
-  cfg_profile
+  cfg_profile ~block_counters:cfg_block_counters ~whole_cfg_counters
     (fun ((cfg_with_infos, _) :
            Cfg_with_infos.t * Regalloc_rematerializations.t) ->
       Cfg_with_infos.cfg cfg_with_infos)
