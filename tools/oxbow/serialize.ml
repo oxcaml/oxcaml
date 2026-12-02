@@ -67,8 +67,8 @@ let value_kind_nullability (nullability : Model.Layout.nullability) : Json.t =
 let rec value_kind ({ non_null; nullability } : Model.Layout.value_kind)
     : Json.t =
   Json.Object
-    [ "nonNull", non_null_value_kind non_null
-    ; "nullability", value_kind_nullability nullability
+    [ "nullability", value_kind_nullability nullability
+    ; "nonNull", non_null_value_kind non_null
     ]
 
 and non_null_value_kind : Model.Layout.non_null_value_kind -> Json.t = function
@@ -81,9 +81,12 @@ and non_null_value_kind : Model.Layout.non_null_value_kind -> Json.t = function
   | Immediate -> Json.String "immediate"
   | Variant { blocks; immediates } ->
     Json.Object
-      [ "blockCtorKinds", blocks |> array block_constructor_kind
-      ; "immediates"
-      , immediates |> array (fun i -> Json.int i |> tag "bitsAboveLsb")
+      [ ( "immediates"
+        , immediates |> array (fun i -> Json.int i |> tag "bitsAboveLsb")
+        )
+      ; ( "blockCtorKinds"
+        , blocks |> array block_constructor_kind
+        )
       ]
     |> tag "variant"
 

@@ -3,24 +3,24 @@
     "layout": {
       "value": {
         "valueKind": {
+          "nullability": "nonNull",
           "nonNull": {
             "variant": {
+              "immediates": [{"bitsAboveLsb": 0}],
               "blockCtorKinds": [
                 {
                   "tag": 0,
                   "shape": {
                     "uniform": {
                       "valueKinds": [
-                        {"nonNull": "generalValue", "nullability": "nonNull"}
+                        {"nullability": "nonNull", "nonNull": "generalValue"}
                       ]
                     }
                   }
                 }
-              ],
-              "immediates": [{"bitsAboveLsb": 0}]
+              ]
             }
-          },
-          "nullability": "nonNull"
+          }
         }
       }
     },
