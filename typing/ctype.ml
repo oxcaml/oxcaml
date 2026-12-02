@@ -190,48 +190,85 @@ let scheduler = s_ref_of_create Scheduler.create ()
 
 let scheduler () = !scheduler
 
-(* Runs the scheduler, then defaults any still-empty ivars, until none
-   remain. *)
-let run_scheduler_and_default_ivars () =
+let get_pool_ivars ~level ~min_level =
+  let ivars = ref [] in
+  iter_ivar_pool ~level (fun ty ->
+      let ty = Transient_expr.type_expr ty in
+      if get_level ty >= min_level
+      then
+        match get_desc ty with
+        | Tivar { ivar; _ } when Ivar.has_handlers ivar ->
+          ivars := ivar :: !ivars
+        | _ -> ());
+  !ivars
+
+let get_local_ivars ~level = get_pool_ivars ~level ~min_level:level
+
+let get_all_ivars () =
+  get_pool_ivars ~level:!current_level ~min_level:lowest_level
+
+(* Runs the scheduler, then defaults any still-empty ivars returned
+   by [get_ivars], until none remain. *)
+let[@inline always] default_ivars get_ivars =
+  let scheduler = scheduler () in
   let rec loop () =
-    Scheduler.run (scheduler ());
-    let defaulted = ref false in
-    List.iter (fun (Ivar.Packed ivar) ->
-        if Ivar.is_empty ivar then begin
-          defaulted := true;
-          Ivar.cancel_all ivar ~scheduler:(scheduler ())
-        end)
-      (Ivar.Global_pool.take ());
-    if !defaulted then loop ()
+    Scheduler.run scheduler;
+    match get_ivars () with
+    | [] -> ()
+    | ivars ->
+      Ivar.cancel_all ivars ~scheduler;
+      loop ()
   in
   loop ()
 
 let drop_all_ivars () =
-  ignore (Ivar.Global_pool.take () : Ivar.packed list);
+  Ivar.drop_all (get_all_ivars ());
   Scheduler.clear (scheduler ())
 
 let try_or_drop_all_ivars f =
   Misc.try_finally ~exceptionally:drop_all_ivars f
 
-let default_all_ivars () = try_or_drop_all_ivars run_scheduler_and_default_ivars
+let default_local_ivars ~level =
+  default_ivars (fun () -> get_local_ivars ~level)
+
+let default_all_ivars () =
+  try_or_drop_all_ivars (fun () -> default_ivars get_all_ivars)
 
 let try_then_default_all_ivars f =
   let result = try_or_drop_all_ivars f in
   default_all_ivars ();
   result
 
-let default_all_ivars_if_toplevel () = default_all_ivars ()
+let default_all_ivars_if_toplevel () =
+  if not (in_generalization_scope ()) then default_all_ivars ()
 
 let assert_no_pending_ivars () =
   if
     not
       (Scheduler.is_empty (scheduler ())
-      || List.is_empty (Ivar.Global_pool.take ()))
+      || List.is_empty (get_all_ivars ()))
   then fatal_error "Ctype.assert_no_pending_ivars: pending ivars"
 
 let with_typing_root f =
   Misc.try_finally ~always:assert_no_pending_ivars (fun () ->
-      Scheduler.Monitor.root (fun () -> try_then_default_all_ivars f))
+      Scheduler.Monitor.root f)
+
+(* No pool walk generalizes the nodes of the initial pool *)
+let rewrite_defaulted_toplevel_tivars () =
+  if Language_extension.is_enabled Omnidirectionality
+  then
+    List.iter
+      (fun ty ->
+        let ty = Transient_expr.(repr (type_expr ty)) in
+        match ty.desc with
+        | Tivar { ivar; name; jkind } ->
+          if Ivar.has_handlers ivar
+          then
+            fatal_error
+              "Ctype.rewrite_defaulted_toplevel_tivars: undefaulted Tivar";
+          Transient_expr.set_desc ty (Tvar { name; jkind })
+        | _ -> ())
+      (take_ivar_pool ~level:!current_level)
 
 let get_current_level () = !current_level
 let init_def level = current_level := level; nongen_level := level
@@ -267,11 +304,11 @@ let with_local_level_gen ~begin_def ~structure ?before_generalize ~generalize f
     =
   begin_def ();
   let level = !current_level in
-  let result, pool, sort_pool =
+  let result, { types; sorts; tivars } =
     with_new_pool ~level:!current_level begin fun () ->
       let result = wrap_end_def f in
       Option.iter (fun g -> g result) before_generalize;
-      if not structure then run_scheduler_and_default_ivars ();
+      if not structure then default_local_ivars ~level;
       generalize result;
       result
     end
@@ -298,9 +335,6 @@ let with_local_level_gen ~begin_def ~structure ?before_generalize ~generalize f
            without introducing polymorphism *)
         if ty.level >= level then Transient_expr.set_level ty !current_level;
         add_to_pool ~level:ty.level ty
-    | Tivar _ ->
-      (* [Tivar]s cannot exist after defaulting *)
-      fatal_error "Ctype.with_local_level_gen: unsupported Tivar"
     | Tlink _ -> ()
         (* If a node is no longer used as representative, no need
            to track it anymore *)
@@ -314,6 +348,11 @@ let with_local_level_gen ~begin_def ~structure ?before_generalize ~generalize f
           (* Generalize all remaining nodes *)
           Transient_expr.set_level ty generic_level;
           match ty.desc with
+          | Tivar { ivar; name; jkind } ->
+              (* Only empty generalizable [Tivar]s exist after defaulting *)
+              if Ivar.has_handlers ivar
+              then fatal_error "Ctype.with_local_level_gen: unsupported Tivar";
+              Transient_expr.set_desc ty (Tvar { name; jkind })
           | Tconstr (_, _, abbrev) when structure ->
               (* In structure mode, we drop abbreviations, as the goal of
                  this mode is to reduce sharing *)
@@ -327,7 +366,7 @@ let with_local_level_gen ~begin_def ~structure ?before_generalize ~generalize f
                 mret
           | _ -> ()
         end
-  end pool;
+  end types;
   List.iter begin fun s ->
     let open Jkind_types.Sort in
     (* In contrast to types, which can be generalised implicitly, sort variables
@@ -339,7 +378,17 @@ let with_local_level_gen ~begin_def ~structure ?before_generalize ~generalize f
       if get_level t = generic_level then () else
       update_level !current_level t;
       add_to_sort_pool ~level:(get_level t) t)
-  end sort_pool;
+  end sorts;
+  (* The [Tivar]s waited on in the pool that are not local to it (they were
+     lowered, or are of an outer level) move to the pool of their level, to be
+     defaulted if they block its generalization (or rewritten at toplevel).
+     The local ones were generalized. *)
+  List.iter begin fun ty ->
+    let ty = Transient_expr.(repr (type_expr ty)) in
+    match ty.desc with
+    | Tivar _ when ty.level < level -> add_to_ivar_pool ~level:ty.level ty
+    | _ -> ()
+  end tivars;
   result
 
 let with_local_level_generalize ?before_generalize ~generalize f =
@@ -419,10 +468,6 @@ let new_scoped_ty scope desc = newty3 ~level:!current_level ~scope desc
 
 let newvar ?name jkind =
   newty2 ~level:!current_level (Tvar { name; jkind })
-
-let newivar ?name jkind =
-  let ivar = Ivar.create ~in_global_pool:true () in
-  newty2 ~level:!current_level (Tivar { name; jkind; ivar })
 
 let new_rep_var ?name ~why () =
   let jkind, sort = Jkind.of_new_sort_var ~why ~level:!current_level in
@@ -1113,11 +1158,13 @@ let rec generalize stage_offset ty =
     | Tsplice ty' ->
         generalize (stage_offset - 1) ty'
     (* Normalize the variable to be at [stage_offset = 0] *)
-    | Tvar name ->
-        update_variable_stage stage_offset ty name.name name.jkind;
-        Jkind.generalize ~current_level name.jkind
-    | Tivar _ ->
-        fatal_error "Ctype.generalize: unsupported Tivar"
+    | Tvar { name; jkind } ->
+        generalize_var_stage_and_jkind stage_offset ty name jkind
+    | Tivar { ivar; name; jkind } ->
+        if Ivar.has_handlers ivar
+        then fatal_error "Ctype.generalize: unsupported Tivar";
+        set_type_desc ty (Tvar { name; jkind });
+        generalize_var_stage_and_jkind stage_offset ty name jkind
     (* Do not generalize cross-stage row-polymorphic types, as we cannot
        quote or splice row variables.
        Weak type variables that arise here are considered cross-stage,
@@ -1140,6 +1187,10 @@ let rec generalize stage_offset ty =
       iter_type_expr (generalize stage_offset) mgen ty
     end;
   end
+
+and generalize_var_stage_and_jkind stage_offset ty name jkind =
+  update_variable_stage stage_offset ty name jkind;
+  Jkind.generalize ~current_level:!current_level jkind
 
 let generalize ty =
   simple_abbrevs := Mnil;
@@ -5358,11 +5409,18 @@ let link_var tr_exn env t1 t2 =
   | Tvar _ -> link_type t1 t2
   | Tivar { ivar = ivar1; _ } -> (
     let t2' = expand_head_ignoring_local_constraints_for tr_exn env t2 in
+    (* Sharing of [simple_abbrevs] is dangerous after a speculative
+       expansion on [t2] to compute its head. *)
+    simple_abbrevs := Mnil;
     let head = Type_head.of_expanded_type env t2' in
     link_type t1 t2;
     match head with
     | Var -> transfer_ivar ivar1 t2'
-    | Locally_abstract | Undefined -> ()
+    | Locally_abstract | Undefined ->
+      (* [t2'] has no shape, so [ivar1] will never be filled.
+         No [Tivar] holds it any more, so no drain would find
+         it: default now, as [upon_shape] does. *)
+      Ivar.cancel_all [ivar1] ~scheduler:(scheduler ())
     | Ivar ivar2 -> merge_ivars tr_exn ivar1 ivar2
     | Shape s -> fill_ivar tr_exn ivar1 s)
   | _ -> Misc.fatal_error "Ctype.link_var: expected Tvar or Tivar"
@@ -5456,24 +5514,14 @@ let upon_shape env ty ~run ~default =
   let ty = expand_head_ignoring_local_constraints env ty in
   let head = Type_head.of_expanded_type env ty in
   let wait ivar =
-    let cancel () =
-      (* [cancel]ling because we did not determine [ty]'s shape: turn [ty]
-         back into a [Tvar] and run its default constraint. If [ty] is now a
-         [Tivar] for a different ivar (registered by an earlier default),
-         leave it. *)
-      (match get_desc ty with
-      | Tivar { name; jkind; ivar = ivar' } when ivar == ivar' ->
-        set_type_desc ty (Tvar { name; jkind })
-      | _ -> ());
-      default ()
-    in
-    Ivar.upon ivar ~run ~cancel ~scheduler
+    Ivar.upon ivar ~run ~cancel:default ~scheduler;
+    add_to_ivar_pool ~level:!current_level (Transient_expr.coerce ty)
   in
   match head with
   | Var when not (Language_extension.is_enabled Omnidirectionality) ->
     Scheduler.add scheduler default
   | Var ->
-    let ivar = Ivar.create ~in_global_pool:true () in
+    let ivar = Ivar.create () in
     transfer_ivar ivar ty;
     wait ivar
   | Ivar ivar -> wait ivar
@@ -7065,8 +7113,7 @@ let rec moregen inst_nongen variance type_pairs env t1 t2 =
         instantiating [t2], which we do not wish to do *)
         check_type_jkind_exn env Moregen t2 (Jkind.disallow_left jkind);
         (* A [Tivar] [t1] may be waited on by a crossing delayed by
-           [moregen]. An orphaned ivar is defaulted on exit from [moregeneral]
-           or [match_class_types]. *)
+           [moregen], which [moregeneral] defaults before returning. *)
         link_var Moregen env t1 t2
     | (Tconstr (p1, [], _), Tconstr (p2, [], _)) when Path.same p1 p2 ->
         ()
@@ -7405,10 +7452,11 @@ let moregeneral ~self_check env inst_nongen
       in
       match
         with_typing_root (fun () ->
-            with_univar_pairs [] (fun () ->
-                let type_pairs = fresh_moregen_pairs () in
-                moregen inst_nongen Covariant type_pairs env
-                  pat_inst subj_inst'))
+            try_then_default_all_ivars (fun () ->
+                with_univar_pairs [] (fun () ->
+                    let type_pairs = fresh_moregen_pairs () in
+                    moregen inst_nongen Covariant type_pairs env pat_inst
+                      subj_inst')))
       with
       | () -> subj_inst, Ok (subj_inst_sorts, pat_inst_sorts)
       | exception Moregen trace -> subj_inst, Error trace
@@ -8075,7 +8123,8 @@ let match_class_types ?(trace=true) env pat_sch subj_sch =
           (* May fail *)
           match
             with_typing_root (fun () ->
-                moregen_clty trace type_pairs env patt subj)
+                try_then_default_all_ivars (fun () ->
+                    moregen_clty trace type_pairs env patt subj))
           with
           | () -> []
           | exception Moregen_clty res -> res

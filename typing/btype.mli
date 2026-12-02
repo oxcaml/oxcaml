@@ -66,17 +66,38 @@ val subject_level: int
 val lowest_level: int
         (* lowest level for type nodes; = Ident.lowest_scope *)
 
+type pool_contents =
+  { types : transient_expr list;
+    sorts : Jkind_types.Sort.t list;
+    tivars : transient_expr list
+  }
+
 val with_new_pool:
   level:int -> (unit -> 'a)
-  -> 'a * transient_expr list * Jkind_types.Sort.t list
+  -> 'a * pool_contents
         (* [with_new_pool ~level f] executes [f] and returns the type and sort
-           nodes that were created at level [level] and above *)
+           nodes that were created at level [level] and above, and the [Tivar]s
+           left in the pool *)
 val add_to_pool: level:int -> transient_expr -> unit
         (* Add a type node to the pool associated to the level (which should
            be the level of the type node).
            Do nothing if [level = generic_level] or [level = lowest_level]. *)
 val add_to_sort_pool: level:int -> Jkind_types.Sort.t -> unit
         (* Like [add_to_pool], but adds a sort to the pool. *)
+
+(** Add a [Tivar] waited on at [level] to the pool for [level]. *)
+val add_to_ivar_pool : level:int -> transient_expr -> unit
+
+(** Whether [with_new_pool] is running, i.e. some pool other than the initial
+    one is open. *)
+val in_generalization_scope : unit -> bool
+
+(** Iterate over the [Tivar]s of the pool for [level] (see
+    {!add_to_ivar_pool}). Some may have been lowered, or linked. *)
+val iter_ivar_pool : level:int -> (transient_expr -> unit) -> unit
+
+(** Empty the [Tivar]s of the pool for [level], returning them. *)
+val take_ivar_pool : level:int -> transient_expr list
 
 val newty3: level:int -> scope:int -> type_desc -> type_expr
         (* Create a type with a fresh id *)

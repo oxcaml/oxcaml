@@ -4426,6 +4426,7 @@ let type_toplevel_phrase env sig_acc s =
   Typecore.reset_allocations ();
   let (str, sg, mode, to_remove_from_sg, shape, env) =
     type_structure ~toplevel:(Some sig_acc) ~funct_body:false None env s in
+  Ctype.rewrite_defaulted_toplevel_tivars ();
   With_regionality.submode_err (Location.none, Structure) mode toplevel_mode;
   remove_mode_and_jkind_variables env sg;
   remove_mode_and_jkind_variables_for_toplevel str;
@@ -4466,31 +4467,41 @@ and normalize_signature_item = function
 
 let type_module_type_of env smod =
   let remove_aliases = has_remove_aliases_attribute smod.pmod_attributes in
-  let tmty, skip_nongen_check =
+  let scrape tmty =
+    Mtype.scrape_for_type_of ~remove_aliases env tmty.mod_type
+  in
+  (* PR#5036: must not contain non-generalized type variables *)
+  let check_nongen mty =
+    Mode.With_locality.with_zap_scope (fun ~zap_scope ->
+       check_nongen_modtype ~zap_scope env smod.pmod_loc mty)
+  in
+  let tmty, mty =
     match smod.pmod_desc with
     | Pmod_ident lid -> (* turn off strengthening in this case *)
         let path, md, (mode, locks) =
           Env.lookup_module ~loc:smod.pmod_loc lid.txt env
         in
-        let skip_nongen_check =
-          List.for_all Ident.is_global (Path.heads path)
-        in
+        let tmty =
           { mod_desc = Tmod_ident (path, lid);
             mod_type = md.md_type;
             mod_mode = mode, Some (locks, lid.txt, lid.loc);
             mod_env = env;
             mod_attributes = smod.pmod_attributes;
-            mod_loc = smod.pmod_loc },
-          skip_nongen_check
+            mod_loc = smod.pmod_loc }
+        in
+        let mty = scrape tmty in
+        if not (List.for_all Ident.is_global (Path.heads path))
+        then check_nongen mty;
+        tmty, mty
     | _ ->
-        let me, _shape = type_module env smod in
-        me, false
+        Ctype.with_local_level_generalize
+          (fun () ->
+             let me, _shape = type_module env smod in
+             me, scrape me)
+          (* After defaulting, and before generalizing would hide weak
+             variables. *)
+          ~generalize:(fun (_, mty) -> check_nongen mty)
   in
-  let mty = Mtype.scrape_for_type_of ~remove_aliases env tmty.mod_type in
-  (* PR#5036: must not contain non-generalized type variables *)
-  if not skip_nongen_check then
-    Mode.With_locality.with_zap_scope (fun ~zap_scope ->
-       check_nongen_modtype ~zap_scope env smod.pmod_loc mty);
   let zap_modality = Ctype.zap_modalities_to_floor_if_modes_enabled_at Stable in
   let mty =
     remove_modality_and_zero_alloc_variables_mty env ~zap_modality mty
@@ -4803,6 +4814,7 @@ let type_implementation target modulename initial_env ast =
           remove_modality_and_zero_alloc_variables_sg finalenv ~zap_modality
             simple_sg
         in
+        Ctype.rewrite_defaulted_toplevel_tivars ();
         Typecore.force_delayed_checks ();
         Mode.erase_hints ();
         Typecore.optimise_allocations ();
@@ -4891,6 +4903,7 @@ let type_implementation target modulename initial_env ast =
             check_argument_type_if_given initial_env source_intf
               ~actual_staticity:staticity dclsig arg_type
           in
+          Ctype.rewrite_defaulted_toplevel_tivars ();
           Typecore.force_delayed_checks ();
           Mode.erase_hints ();
           Typecore.optimise_allocations ();
@@ -4940,6 +4953,7 @@ let type_implementation target modulename initial_env ast =
             check_argument_type_if_given initial_env sourcefile
               ~actual_staticity:Staticity.Dynamic simple_sg arg_type
           in
+          Ctype.rewrite_defaulted_toplevel_tivars ();
           Typecore.force_delayed_checks ();
           Mode.erase_hints ();
           Typecore.optimise_allocations ();
@@ -5049,6 +5063,7 @@ let type_interface target modulename env ast =
   ignore (check_argument_type_if_given env sourcefile ~actual_staticity
             sg.sig_type arg_type
           : Typedtree.argument_interface option);
+  Ctype.rewrite_defaulted_toplevel_tivars ();
   sg
 
 let type_interface target modulename env ast =
