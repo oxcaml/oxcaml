@@ -445,11 +445,24 @@ let adjust_stack_offset body (block : Cfg.basic_block)
     let delta_bytes = block_stack_offset - prev_stack_offset in
     to_linear_instr (Ladjust_stack_offset { delta_bytes }) ~next:body
 
+(* The loop headers of [cfg], i.e. the destinations of its back edges. They are
+   computed here, at the end of the CFG pipeline, because earlier passes can
+   change which blocks are loop headers (in particular [Simplify_terminator] can
+   turn a while loop into a do-while loop). The CFG may be irreducible at this
+   point, so [Cfg_loop_infos.build] cannot be used, but the back edges of a DFS
+   still include at least one edge of every cycle. *)
+let loop_headers (cfg : Cfg.t) : Label.Set.t =
+  Cfg_edge.Set.fold
+    (fun { Cfg_edge.src = _; dst } acc -> Label.Set.add dst acc)
+    (Cfg_loop_infos.compute_back_edges cfg)
+    Label.Set.empty
+
 (* CR-someday gyorsh: handle duplicate labels in new layout: print the same
    block more than once. *)
 let run cfg_with_layout =
   let cfg = CL.cfg cfg_with_layout in
   let layout = CL.layout cfg_with_layout in
+  let loop_headers = loop_headers cfg in
   let next = ref Linear_utils.labelled_insn_end in
   let tailrec_label = ref None in
   DLL.iter_right_cell layout ~f:(fun cell ->
@@ -492,7 +505,13 @@ let run cfg_with_layout =
             if need_starting_label block ~prev_block
             then
               let instr =
-                to_linear_instr (Linear.Llabel_for_jump_target block.start)
+                to_linear_instr
+                  (Linear.Llabel_for_jump_target
+                     { label = block.start;
+                       is_loop_header =
+                         Label.Set.mem block.start loop_headers
+                         && not block.cold
+                     })
                   ~next:body
               in
               { instr with
