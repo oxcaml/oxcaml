@@ -511,6 +511,20 @@ float_of_bits:
   ret
 |}]
 
+let int64_bits_roundtrip x = Int64_u.bits_of_float (Int64_u.float_of_bits x)
+[%%expect_asm X86_64{|
+int64_bits_roundtrip:
+  ret
+|}]
+
+let float_bits_roundtrip x =
+  Float_u.of_float
+    (Int64_u.float_of_bits (Int64_u.bits_of_float (Float_u.to_float x)))
+[%%expect_asm X86_64{|
+float_bits_roundtrip:
+  ret
+|}]
+
 (* CR ttebbi: Subtraction should be done on byte registers. *)
 let compare x y = Int64_u.compare x y
 [%%expect_asm X86_64{|

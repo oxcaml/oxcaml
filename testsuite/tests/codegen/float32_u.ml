@@ -163,17 +163,11 @@ of_bits_const:
 let float32_bits_roundtrip x = Float32_u.of_bits (Float32_u.to_bits x)
 [%%expect_asm X86_64{|
 float32_bits_roundtrip:
-  vmovd %xmm0, %eax
-  movslq %eax, %rax
-  vmovd %eax, %xmm0
   ret
 |}]
 
 let int32_bits_roundtrip x = Float32_u.to_bits (Float32_u.of_bits x)
 [%%expect_asm X86_64{|
 int32_bits_roundtrip:
-  vmovd %eax, %xmm0
-  vmovd %xmm0, %eax
-  movslq %eax, %rax
   ret
 |}]
