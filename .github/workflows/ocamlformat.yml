@@ -74,6 +74,12 @@ jobs:
             echo "Could not parse PR number from '$HEAD_REF'; not skipping 80ch."
           fi
 
+      - name: Configure OxCaml
+        run: |
+          autoconf
+          opam exec -- ./configure --prefix=$GITHUB_WORKSPACE/_install
+          opam exec -- make _build/_bootinstall
+
       - name: Check OCaml Formatting
         run: opam exec -- bash tools/ci/actions/check-fmt.sh
 
