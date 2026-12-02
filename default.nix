@@ -628,6 +628,10 @@ let
         find . -mindepth 1 -maxdepth 1 ! -name src ! -name support \
           -exec rm -r {} +
         cp ${mainDune} src/dune
+        # Partial applications are local for OxCaml, and the printer keeps its
+        # output function: eta-expand it.
+        substituteInPlace src/main.ml \
+          --replace-fail '(output_string oc)' '(fun s -> output_string oc s)'
         cp ${midDune} src/mid/dune
         cp ${utilsDune} src/utils/dune
         cp ${supportDune} support/dune
