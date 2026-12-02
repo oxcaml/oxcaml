@@ -14,102 +14,76 @@ abbrev nullableGeneralValueLayout : Layout :=
   .value { nonNull := .generalValue, nullability := .nullable }
 
 @[simp]
-abbrev getIsEvenConclusion : Expr :=
-  .apply
+abbrev getIsEvenConclusion {AbstractTypeConstructor : Nat → Type}
+    : LawClause (ValType AbstractTypeConstructor) :=
+  .comparesEqual (.constr (.predef .int) [])
     (.apply
-      (.function nullableGeneralValueLayout
-        (.function nullableGeneralValueLayout
-          (.apply
-            (.apply
-              (.primitive (.cCall "caml_equal"))
-              (.var 1))
-            (.var 0))))
       (.apply
-        (.apply
+        (.function immediateLayout
           (.function immediateLayout
-            (.function immediateLayout
-              (.scalarOperation
-                (.binary
-                  .int
-                  (.integral (.modulo true .signed))
-                  (.var 1)
-                  (.var 0)))))
-          (.apply (.var 1) (.var 0)))
-        (.imm 2)))
+            (.scalarOperation
+              (.binary
+                .int
+                (.integral (.modulo true .signed))
+                (.var 1)
+                (.var 0)))))
+        (.apply (.var 1) (.var 0)))
+      (.imm 2))
     (.imm 0)
 
 @[simp]
-abbrev createEvenAssumption : Expr :=
-  .apply
+abbrev createEvenAssumption {AbstractTypeConstructor : Nat → Type}
+    : LawClause (ValType AbstractTypeConstructor) :=
+  .comparesEqual (.constr (.predef .int) [])
     (.apply
-      (.function nullableGeneralValueLayout
-        (.function nullableGeneralValueLayout
-          (.apply
-            (.apply (.primitive (.cCall "caml_equal")) (.var 1))
-            (.var 0))))
       (.apply
-        (.apply
+        (.function immediateLayout
           (.function immediateLayout
-            (.function immediateLayout
-              (.scalarOperation
-                (.binary
-                  .int
-                  (.integral (.modulo true .signed))
-                  (.var 1)
-                  (.var 0)))))
-          (.var 0))
-        (.imm 2)))
+            (.scalarOperation
+              (.binary
+                .int
+                (.integral (.modulo true .signed))
+                (.var 1)
+                (.var 0)))))
+        (.var 0))
+      (.imm 2))
     (.imm 0)
 
 @[simp]
-abbrev createEvenConclusion : Expr :=
-  .apply
+abbrev createEvenConclusion {AbstractTypeConstructor : Nat → Type}
+    : LawClause (ValType AbstractTypeConstructor) :=
+  .comparesEqual (.constr (.predef .int) [])
     (.apply
-      (.function nullableGeneralValueLayout
-        (.function nullableGeneralValueLayout
-          (.apply
-            (.apply (.primitive (.cCall "caml_equal")) (.var 1))
-            (.var 0))))
+      (.var 1)
       (.apply
-        (.var 1)
-        (.apply
-          (.field (.compilationUnit "Stdlib__Option") 3)
-          (.apply (.var 2) (.var 0)))))
+        (.field (.compilationUnit "Stdlib__Option") 3)
+        (.apply (.var 2) (.var 0))))
     (.var 0)
 
 @[simp]
-abbrev createOddAssumption : Expr :=
-  .apply
+abbrev createOddAssumption {AbstractTypeConstructor : Nat → Type}
+    : LawClause (ValType AbstractTypeConstructor) :=
+  .comparesEqual (.constr (.predef .int) [])
     (.apply
-      (.function nullableGeneralValueLayout
-        (.function nullableGeneralValueLayout
-          (.apply
-            (.apply (.primitive (.cCall "caml_equal")) (.var 1))
-            (.var 0))))
       (.apply
-        (.apply
+        (.function immediateLayout
           (.function immediateLayout
-            (.function immediateLayout
-              (.scalarOperation
-                (.binary
-                  .int
-                  (.integral (.modulo true .signed))
-                  (.var 1)
-                  (.var 0)))))
-          (.var 0))
-        (.imm 2)))
+            (.scalarOperation
+              (.binary
+                .int
+                (.integral (.modulo true .signed))
+                (.var 1)
+                (.var 0)))))
+        (.var 0))
+      (.imm 2))
     (.imm 1)
 
 @[simp]
-abbrev createOddConclusion : Expr :=
-  .apply
-    (.apply
-      (.function nullableGeneralValueLayout
-        (.function nullableGeneralValueLayout
-          (.apply
-            (.apply (.primitive (.cCall "caml_equal")) (.var 1))
-            (.var 0))))
-      (.apply (.var 2) (.var 0)))
+abbrev createOddConclusion {AbstractTypeConstructor : Nat → Type}
+    : LawClause (ValType AbstractTypeConstructor) :=
+  .comparesEqual
+    (.constr (.predef .option) [.constr (.inModule (.inContext 0) 0) []])
+    (.apply (.var 2) (.var 0))
     (.imm 0)
 
 @[simp]
