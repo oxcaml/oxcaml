@@ -5406,8 +5406,21 @@ let extract_values path env =
   fold_values (fun name _ _ _ acc -> name :: acc) path env []
 let extract_visible_types path env =
   fold_visible_types (fun name _ _ acc -> name :: acc) path env []
-let extract_modules path env =
-  fold_modules (fun name _ _ acc -> name :: acc) path env []
+(* Like [fold_modules], for the names only. Unlike it, persistent modules
+   are included even if they are not loaded. *)
+let fold_module_names f lid env acc =
+  match lid with
+  | None ->
+      IdTbl.fold_name wrap_module
+        (fun name (_, entry) acc ->
+           match entry with
+           | Mod_unbound _ -> acc
+           | Mod_local _ | Mod_persistent _ -> f name acc)
+        env.modules
+        acc
+  | Some _ -> fold_modules (fun name _ _ acc -> f name acc) lid env acc
+
+let extract_modules path env = fold_module_names List.cons path env []
 let extract_constructors path env =
   fold_constructors (fun desc acc -> desc.cstr_name :: acc) path env []
 let extract_labels record_form path env =
