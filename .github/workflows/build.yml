@@ -68,7 +68,6 @@ jobs:
   build:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
     permissions:
       contents: read
       actions: read # the "Print diff artifact URL" step reads workflow artifacts via `gh api`
@@ -82,7 +81,7 @@ jobs:
         # fails the native upstream tests that expect no compiler output.
         include:
           - name: default (x86_64-linux)
-            os: warp-ubuntu-latest-x64-32x
+            os: warp-ubuntu-latest-x64-8x
             build_debug: true
             build_ast_dependent_libs: true
             check_installed: true
@@ -90,7 +89,7 @@ jobs:
             sysdeps: gdb
 
           - name: dissector-assembler (x86_64-linux)
-            os: warp-ubuntu-latest-x64-32x
+            os: warp-ubuntu-latest-x64-8x
             oxcaml_llvm_tag: oxcaml-llvmize-16.0.6-minus3
             oxcaml_llvm_source_branch: llvmize-oxcaml
             dissector_assembler: true
@@ -99,7 +98,7 @@ jobs:
           - name: stack-checks (x86_64-linux)
             config: --enable-stack-checks
             codegen_variant: sc
-            os: warp-ubuntu-latest-x64-32x
+            os: warp-ubuntu-latest-x64-8x
             sysdeps: gdb
 
           # Poll insertion with one domain: under `d=1` ocamltest skips the
@@ -107,39 +106,39 @@ jobs:
           - name: poll-insertion (x86_64-linux)
             config: --enable-poll-insertion
             codegen_variant: poll
-            os: warp-ubuntu-latest-x64-32x
+            os: warp-ubuntu-latest-x64-8x
             ocamlrunparam: d=1
             sysdeps: gdb
 
           - name: multidomain (x86_64-linux)
             config: --enable-poll-insertion
             codegen_variant: poll
-            os: warp-ubuntu-latest-x64-32x
+            os: warp-ubuntu-latest-x64-8x
             sysdeps: gdb
 
           - name: multidomain stack-checks (x86_64-linux)
             config: --enable-stack-checks --enable-poll-insertion
             codegen_variant: poll-sc
-            os: warp-ubuntu-latest-x64-32x
+            os: warp-ubuntu-latest-x64-8x
             sysdeps: gdb
 
           - name: no-flat-float-array (x86_64-linux)
             config: --disable-flat-float-array
-            os: warp-ubuntu-latest-x64-32x
+            os: warp-ubuntu-latest-x64-8x
             sysdeps: gdb
 
           # We use a custom install prefix for this workflow.
           # Consider renaming it to indicate as such when convenient.
           - name: dev (x86_64-linux)
             config: --enable-dev --enable-keyword-edition=5.2
-            os: warp-ubuntu-latest-x64-32x
+            os: warp-ubuntu-latest-x64-8x
             install_path: _custom_install
             sysdeps: gdb
 
           - name: debug stack-checks (x86_64-linux)
             config: --enable-stack-checks --enable-keyword-edition=5.4
             codegen_variant: sc
-            os: warp-ubuntu-latest-x64-32x
+            os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: ''
             use_runtime: d
             ocamlrunparam: "v=0,V=1"
@@ -147,17 +146,12 @@ jobs:
 
           - name: debug (x86_64-linux)
             config: --enable-keyword-edition=5.2+effect
-            os: warp-ubuntu-latest-x64-32x
+            os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: ''
             use_runtime: d
             ocamlrunparam: "v=0,V=1"
             sysdeps: gdb
 
-          # This leg publishes the time that each pass of the compiler takes
-          # (see "Collect and push metrics"). That time depends on how many
-          # compilations the machine runs at once, so the size of this runner
-          # is part of what is measured: changing it puts a step into the
-          # published series.
           - name: O3 metrics (x86_64-linux)
             os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: '_'
@@ -168,7 +162,7 @@ jobs:
           - name: Oclassic frame-pointers poll-insertion flambda-invariants (x86_64-linux)
             config: --enable-frame-pointers --enable-poll-insertion --enable-flambda-invariants
             codegen_variant: fp-poll
-            os: warp-ubuntu-latest-x64-32x
+            os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: ''
             ocamlparam: '_,Oclassic=1'
             # CR-someday dallsopp: various failures, descending from this
@@ -182,14 +176,14 @@ jobs:
 
           - name: regalloc (aarch64-darwin)
             config: --disable-warn-error
-            os: warp-macos-15-arm64-12x
+            os: warp-macos-15-arm64-6x
             build_ocamlparam: '_,save-ir-before=register_allocation,verify-binary-emitter=1'
             ocamlparam: '_,save-ir-before=register_allocation,verify-binary-emitter=1'
             run_regalloc_tool: true
 
           - name: debug regalloc (aarch64-darwin)
             config: --disable-warn-error
-            os: warp-macos-15-arm64-12x
+            os: warp-macos-15-arm64-6x
             build_ocamlparam: '_,save-ir-before=register_allocation'
             ocamlparam: '_,save-ir-before=register_allocation'
             use_runtime: d
@@ -198,7 +192,7 @@ jobs:
 
           - name: regalloc (aarch64-linux)
             config: --disable-warn-error
-            os: warp-ubuntu-latest-arm64-32x
+            os: warp-ubuntu-latest-arm64-8x
             build_ocamlparam: '_,save-ir-before=register_allocation,verify-binary-emitter=1'
             ocamlparam: '_,save-ir-before=register_allocation,verify-binary-emitter=1'
             run_regalloc_tool: true
@@ -210,7 +204,7 @@ jobs:
           - name: regalloc multidomain (aarch64-linux)
             config: --enable-poll-insertion --disable-warn-error
             codegen_variant: poll
-            os: warp-ubuntu-latest-arm64-32x
+            os: warp-ubuntu-latest-arm64-8x
             build_ocamlparam: '_,save-ir-before=register_allocation'
             ocamlparam: '_,save-ir-before=register_allocation'
             run_regalloc_tool: true
@@ -220,7 +214,7 @@ jobs:
           - name: frame-pointers irc (x86_64-linux)
             config: --enable-frame-pointers --enable-poll-insertion
             codegen_variant: fp-poll
-            os: warp-ubuntu-latest-x64-32x
+            os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: '_,regalloc=irc'
             ocamlparam: '_,regalloc=irc'
             check_arch: true
@@ -229,7 +223,7 @@ jobs:
           - name: cfg-invariants (x86_64-linux)
             config: --enable-poll-insertion
             codegen_variant: poll
-            os: warp-ubuntu-latest-x64-32x
+            os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: '_,regalloc=cfg,cfg-invariants=1'
             ocamlparam: '_,regalloc=cfg,cfg-invariants=1'
             check_arch: true
@@ -238,7 +232,7 @@ jobs:
           - name: cfg-invariants (aarch64-linux)
             config: --enable-poll-insertion
             codegen_variant: poll
-            os: warp-ubuntu-latest-arm64-32x
+            os: warp-ubuntu-latest-arm64-8x
             build_ocamlparam: "_,regalloc=cfg,cfg-invariants=1"
             ocamlparam: "_,regalloc=cfg,cfg-invariants=1"
             check_arch: true
@@ -247,7 +241,7 @@ jobs:
           - name: vectorizer (x86_64-linux)
             config: --enable-poll-insertion
             codegen_variant: poll
-            os: warp-ubuntu-latest-x64-32x
+            os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: '_,regalloc=cfg,vectorize=1'
             ocamlparam: '_,regalloc=cfg,vectorize=1'
             check_arch: true
@@ -256,7 +250,7 @@ jobs:
           - name: x86-peephole (x86_64-linux)
             config: --enable-poll-insertion
             codegen_variant: poll
-            os: warp-ubuntu-latest-x64-32x
+            os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: '_,x86-peephole-optimize=1'
             ocamlparam: '_,x86-peephole-optimize=1'
             check_arch: true
@@ -269,7 +263,7 @@ jobs:
           - name: experimental-optimizations (x86_64-linux)
             config: --enable-poll-insertion
             codegen_variant: poll
-            os: warp-ubuntu-latest-x64-32x
+            os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: "_,experimental-optimizations=1"
             ocamlparam: "_,experimental-optimizations=1"
             disable_testcases: 'testsuite/tests/backtrace/backtrace3.ml testsuite/tests/backtrace/backtrace_or_exception.ml testsuite/tests/backtrace/raw_backtrace.ml'
@@ -279,7 +273,7 @@ jobs:
           # A plain configure with clang, whose tests run for the base
           # variant.
           - name: clang (x86_64-linux)
-            os: warp-ubuntu-latest-x64-32x
+            os: warp-ubuntu-latest-x64-8x
             cc: clang
             sysdeps: clang gdb
 
@@ -292,7 +286,7 @@ jobs:
           - name: address-sanitizer (x86_64-linux)
             config: --enable-address-sanitizer
             codegen_variant: asan-fp
-            os: warp-ubuntu-latest-x64-32x
+            os: warp-ubuntu-latest-x64-8x
             cc: clang
             sysdeps: clang
 
@@ -305,7 +299,7 @@ jobs:
           # with DWARF enabled under function sections.
           - name: dwarf-tests (x86_64-linux)
             config: --enable-function-sections
-            os: warp-ubuntu-latest-x64-32x
+            os: warp-ubuntu-latest-x64-8x
             dwarf_tests_only: true
             oxcaml_llvm_tag: oxcaml-lldb-21.1.0+oxcaml1
             oxcaml_llvm_source_branch: oxcaml-llvm-plugin
@@ -316,14 +310,14 @@ jobs:
           # frame pointers.
           - name: frame-pointers llvmize-tests (x86_64-linux)
             config: --enable-frame-pointers
-            os: warp-ubuntu-latest-x64-32x
+            os: warp-ubuntu-latest-x64-8x
             llvmize_tests_only: true
             oxcaml_llvm_tag: oxcaml-llvmize-16.0.6-minus4
             oxcaml_llvm_source_branch: llvmize-oxcaml
             sysdeps: gdb
 
           - name: musl (x86_64-linux)
-            os: warp-ubuntu-latest-x64-32x
+            os: warp-ubuntu-latest-x64-8x
             cc: musl-gcc
             sysdeps: musl musl-tools
 
@@ -333,7 +327,7 @@ jobs:
           - name: reaper
             config: --enable-poll-insertion
             codegen_variant: poll
-            os: warp-ubuntu-latest-x64-32x
+            os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: 'reaper=1,_'
             ocamlparam: 'reaper=1,_'
             disable_testcases: 'testsuite/tests/tool-ocamlobjinfo/question.ml testsuite/tests/flambda2/examples/array_kind.ml testsuite/tests/flambda2/examples/code_id_join_b.ml testsuite/tests/flambda2/examples/cross_function_cse_b.ml testsuite/tests/flambda2/examples/functor_call.ml testsuite/tests/flambda2/examples/invalid.ml testsuite/tests/flambda2/examples/value_slot_c.ml testsuite/tests/flambda2/examples/value_slot_use_b.ml testsuite/tests/flambda2/examples/unknown/bigarrays.ml testsuite/tests/tool-ocamlfilt/e2e_ocaml.ml testsuite/tests/flambda2/simplify/* testsuite/tests/flambda2/rec_info_alias/*.ml'
@@ -342,7 +336,7 @@ jobs:
           - name: reaper with local value slots
             config: --enable-poll-insertion
             codegen_variant: poll
-            os: warp-ubuntu-latest-x64-32x
+            os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: 'reaper=1,reaper-local-fields=1,_'
             ocamlparam: 'reaper=1,reaper-local-fields=1,_'
             disable_testcases: 'testsuite/tests/tool-ocamlobjinfo/question.ml testsuite/tests/flambda2/examples/array_kind.ml testsuite/tests/flambda2/examples/code_id_join_b.ml testsuite/tests/flambda2/examples/cross_function_cse_b.ml testsuite/tests/flambda2/examples/functor_call.ml testsuite/tests/flambda2/examples/invalid.ml testsuite/tests/flambda2/examples/value_slot_c.ml testsuite/tests/flambda2/examples/value_slot_use_b.ml testsuite/tests/flambda2/examples/unknown/bigarrays.ml testsuite/tests/flambda2/examples/unknown/test_cmx_offsets2.ml testsuite/tests/tool-ocamlfilt/e2e_[os]*.ml testsuite/tests/flambda2/simplify/* testsuite/tests/flambda2/rec_info_alias/*.ml'
@@ -354,7 +348,7 @@ jobs:
           - name: match-in-match
             config: --enable-poll-insertion
             codegen_variant: poll
-            os: warp-ubuntu-latest-x64-32x
+            os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: 'O3=1,flambda2-match-in-match=1,_'
             ocamlparam: 'O3=1,flambda2-match-in-match=1,_'
             disable_testcases: 'testsuite/tests/flambda2/n_way_join_preserves_null.ml testsuite/tests/basic-modules/recursive_module_init.ml testsuite/tests/flambda2/examples/unknown/* testsuite/tests/flambda2/examples/wrong/* testsuite/tests/flambda2/examples/*.[mf]l testsuite/tests/flambda2/simplify/variant_unboxing.ml testsuite/tests/backtrace/lazy.ml testsuite/tests/tool-ocamlfilt/e2e_[os]*.ml testsuite/tests/native-debugger/linux-gdb-amd64.ml'
@@ -545,18 +539,17 @@ jobs:
           CODEGEN_VARIANT: ${{ matrix.codegen_variant }}
           REGALLOC_OPTIONS: ${{ matrix.regalloc_options }}
         run: |
-          set -euo pipefail
           # A run of the tool processes the IR of one configuration, which
           # its options select (the base variant's without any), reports
           # what it skips of the others, and fails when it finds none of
           # its own. For a job with a codegen variant, that is the IR in
           # the build context of the variant.
           ir=_build${CODEGEN_VARIANT:+/main-$CODEGEN_VARIANT}
-          # The tool only reads that IR, so its runs are independent: GNU
-          # parallel runs each line below as one command and stops at the
-          # first failure. A run with irc needs several times the memory
-          # of the others (about 3 GB), hence the limit on the runs at
-          # once and the order that spreads them out.
+          # The commands do not change the IR under _build and do not depend
+          # on one another, so GNU parallel runs them at once, one per
+          # processor. It prints the output of a command in one piece, each
+          # line prefixed with the command. When a command fails, it starts
+          # no more, lets the running ones end, and names each that failed.
           regalloc="./_build/main/tools/regalloc/regalloc.exe $ir -validate $REGALLOC_OPTIONS"
           {
             for options in "-summary" "-insert-prologue" \
@@ -573,7 +566,7 @@ jobs:
                 echo "$regalloc $options -regalloc $allocator"
               done
             done
-          } | parallel --gnu --no-notice --jobs 8 --keep-order --tag --halt now,fail=1
+          } | parallel --tag --halt soon,fail=1 2>&1
 
       - name: Run upstream testsuite
         id: test

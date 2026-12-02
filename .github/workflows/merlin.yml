@@ -31,15 +31,18 @@ concurrency:
 
 jobs:
   build:
-    # Branch protection requires a check with exactly this name, which dates
-    # from a one-entry matrix (os: ubuntu-latest, name: flambda2). The runner
-    # below is an Ubuntu image too, with more cores.
-    name: merlin (ubuntu-latest, flambda2)
-    runs-on: warp-ubuntu-latest-x64-32x
-    timeout-minutes: 60
+    name: merlin
+    runs-on: ${{ matrix.os }}
     permissions:
       contents: read
       pull-requests: read # the merge-queue step reads the PR's labels via `gh pr view`
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            name: flambda2
 
     env:
       MERLIN_TESTS: all
