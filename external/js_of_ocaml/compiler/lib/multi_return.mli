@@ -20,14 +20,15 @@
     [Code.Let_multi]), which the OxCaml JSIR backend produces for functions
     returning unboxed products. *)
 
-val supported : unit -> bool
+val supported : target:Code.jsir_target -> bool
 (** Whether the code generator compiles functions that return several values
     as such: only for WebAssembly, when the code is not CPS-transformed, and
     unless disabled with [--disable multi-return]. Otherwise, the program is
     [lower]ed when it is read, and the rest of the compiler never sees
     [Code.Let_multi] or [Code.Return_multi]. The choice only depends on the
     target and the effects backend, which are the same for all the compilation
-    units of a program. *)
+    units of a program. The effects backend is only consulted for WebAssembly,
+    so it does not have to be set to read JavaScript units. *)
 
 val lower : Code.program -> Code.program
 (** Make each function that returns several values return them in an

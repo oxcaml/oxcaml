@@ -3782,7 +3782,9 @@ let from_jsir_channel ~target:(expected_target : Code.jsir_target) ~filename ic 
   List.iter var_names ~f:(fun (var, name) -> Code.Variable_name.set var name);
   let program = restore_source_paths (Code.Marshalable_program.to_program program) in
   let program =
-    if Multi_return.supported () then program else Multi_return.lower program
+    if Multi_return.supported ~target:expected_target
+    then program
+    else Multi_return.lower program
   in
   register_externals program;
   let program =
