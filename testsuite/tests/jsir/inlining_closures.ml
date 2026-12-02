@@ -1,5 +1,6 @@
 (* TEST
  include stdlib_upstream_compatible;
+ flags = "-w -55";
  flambda2;
  {
    native;
