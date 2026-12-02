@@ -854,9 +854,7 @@ let simplify_arm arm (switch_arm, env_at_use) (arms, dacc) =
     S.simplify_simples (DA.with_denv dacc denv_at_use) args
   in
   let denv_at_use =
-    if Switch_arm.is_cold switch_arm
-    then DE.mark_as_cold denv_at_use
-    else denv_at_use
+    DE.enter_switch_arm denv_at_use ~is_cold:(Switch_arm.is_cold switch_arm)
   in
   let dacc, rewrite_id =
     DA.record_continuation_use dacc (AC.continuation action) use_kind
