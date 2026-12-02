@@ -358,11 +358,11 @@ module rec Expr : sig
     | General_value
     | Immediate
     | Variant of
-        { blocks : block_constructor list
+        { blocks : block_constructor_kind list
         ; immediates : int list
         }
 
-  and block_constructor =
+  and block_constructor_kind =
     { tag : int
     ; shape : block_constructor_shape
     }
@@ -372,10 +372,11 @@ module rec Expr : sig
     | Uniform of value_kind list
 
   type layout =
+    | Top
     | Value of
         { value_kind : value_kind
         }
-    | Top
+    | Void
 
   type t =
     | Apply of
@@ -400,7 +401,8 @@ module rec Expr : sig
         ; body : t
         }
     | Function of
-        { body : t
+        { layout : layout
+        ; body : t
         }
     | Let_binding of
         { layout : layout
@@ -484,10 +486,10 @@ end = Expr
 
 and Value : sig
   type t =
+    | Block of indirection
     | Immediate of
         { bits_above_lsb : int
         }
-    | Indirection of indirection
     | Null
 
   and indirection =

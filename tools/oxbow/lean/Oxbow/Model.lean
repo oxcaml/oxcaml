@@ -378,6 +378,7 @@ end
 inductive Layout : Type where
   | top
   | value (valueKind : ValueKind)
+  | void
 deriving Repr
 
 mutual
@@ -528,6 +529,7 @@ inductive Layout.CanRepresent : Layout → Value → Prop where
   | value {valueKind : ValueKind} {value}
       (valueKindCanRepresentValue : valueKind.CanRepresent value)
       : Layout.value valueKind |>.CanRepresent value
+  | void {nil : BitVec 0} : Layout.void |>.CanRepresent (.unboxed 0 nil)
 
 instance NonNullValueKind.decideCanRepresent
     (valueKind : NonNullValueKind)
@@ -573,6 +575,10 @@ instance Layout.decideCanRepresent (layout : Layout) (value : Value)
         cases impossible with
         | value valueKindCanRepresentValue =>
           exact valueKindCan'tRepresentValue valueKindCanRepresentValue
+  | .void =>
+    match value with
+    | .unboxed 0 nil => .isTrue .void
+    | .unboxed (.succ _) _  | .block _ | .immediate _ | .null => .isFalse nofun
 
 structure ValueInLayout : Type where
   layout : Layout

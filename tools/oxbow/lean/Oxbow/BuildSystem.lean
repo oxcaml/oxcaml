@@ -10,7 +10,6 @@ instance {n : Nat} : Lean.FromJson (Fin n) where
     then pure (Fin.mk natFromJson lt)
     else throw s!"{n} must be less than {n}"
 
-/-
 def BitVec.ofInt? {width : Nat} (i : Int)
     : Except String (BitVec width.succ) := do
   if -2^width ≤ i ∧ i < 2^width
@@ -26,13 +25,20 @@ def BitVec.unsignedFromJson? {n : Nat}
     (json : Json)
     : Except String (BitVec n) :=
   BitVec.ofFin <$> Lean.FromJson.fromJson? json
+
+/-
+instance {bitWidth : Nat} : Lean.FromJson (BitVec bitWidth) where
+  fromJson? json := BitVec.ofFin <$> Lean.FromJson.fromJson? json
 -/
 
 instance {bitWidth : Nat} : Lean.FromJson (BitVec bitWidth) where
-  fromJson? json := BitVec.ofFin <$> Lean.FromJson.fromJson? json
+  fromJson? :=
+    match bitWidth with
+    | .zero => BitVec.unsignedFromJson?
+    | .succ _ => BitVec.signedFromJson?
 
 instance : Lean.FromJson UInt8 where
-  fromJson? json := UInt8.ofBitVec <$> Lean.FromJson.fromJson? json
+  fromJson? json := UInt8.ofBitVec <$> BitVec.unsignedFromJson? json
 
 def Lean.Expr.mkList (type : Lean.Expr) : List Lean.Expr → Lean.Expr
   | [] => mkApp (mkConst ``List.nil [.zero]) type
@@ -106,7 +112,7 @@ namespace WorkaroundForPr14959
       | field (indexInto : Expr) (index : Nat)
       | forLoop
           (start : Expr) (stop : Expr) (direction : Direction) (body : Expr)
-      | function (body : Expr)
+      | function (layout : Layout) (body : Expr)
       | letBinding (layout : Layout) (bound : Expr) (body : Expr)
       | letRec (bindings : List Expr) (body : Expr)
       | mutableLet (bound : Expr) (body : Expr)
@@ -159,9 +165,9 @@ namespace WorkaroundForPr14959
       let body ← body.toTerm? dependencyNames
       mkApp4 (mkConst ``Model.Expr.forLoop) start stop (toExpr direction) body
       |> pure
-    | .function body => do
+    | .function layout body => do
       let body ← body.toTerm? dependencyNames
-      pure (mkApp (mkConst ``Model.Expr.function) body)
+      pure (mkApp2 (mkConst ``Model.Expr.function) (toExpr layout) body)
     | .letBinding layout bound body => do
       let bound ← bound.toTerm? dependencyNames
       let body ← body.toTerm? dependencyNames

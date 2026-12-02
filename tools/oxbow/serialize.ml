@@ -81,13 +81,14 @@ and non_null_value_kind : Model.Expr.non_null_value_kind -> Json.t = function
   | Immediate -> Json.String "immediate"
   | Variant { blocks; immediates } ->
     Json.Object
-      [ "blocks", blocks |> array block_constructor
-      ; "immediates", immediates |> array Json.int
+      [ "blocks", blocks |> array block_constructor_kind
+      ; "immediates"
+      , immediates |> array (fun i -> Json.int i |> tag "bitsAboveLsb")
       ]
     |> tag "variant"
 
-and block_constructor
-    ({ tag = block_tag; shape } : Model.Expr.block_constructor) : Json.t =
+and block_constructor_kind
+    ({ tag = block_tag; shape } : Model.Expr.block_constructor_kind) : Json.t =
   Json.Object
     [ "tag", Json.int block_tag
     ; "shape", block_constructor_shape shape
@@ -96,12 +97,13 @@ and block_constructor
 and block_constructor_shape
     : Model.Expr.block_constructor_shape -> Json.t = function
   | Undetermined -> Json.String "undetermined"
-  | Uniform fields ->
-    fields |> array value_kind |> tag "fields" |> tag "uniform"
+  | Uniform value_kinds ->
+    value_kinds |> array value_kind |> tag "valueKinds" |> tag "uniform"
 
 let expr_layout : Model.Expr.layout -> Json.t = function
   | Top -> Json.String "top"
   | Value { value_kind = v } -> value_kind v |> tag "valueKind" |> tag "value"
+  | Void -> Json.String "void"
 
 let rec expr : Model.Expr.t -> Json.t = function
   | Apply { func; arg } ->
@@ -130,7 +132,12 @@ let rec expr : Model.Expr.t -> Json.t = function
       ; "body", expr body
       ]
     |> tag "forLoop"
-  | Function { body } -> expr body |> tag "body" |> tag "function"
+  | Function { layout; body } ->
+    Json.Object
+      [ "layout", expr_layout layout
+      ; "body", expr body
+      ]
+    |> tag "function"
   | Let_binding { layout; bound; body } ->
     Json.Object
       [ "layout", expr_layout layout
@@ -205,12 +212,7 @@ let rec expr : Model.Expr.t -> Json.t = function
     |> tag "whileLoop"
 
 and value : Model.Value.t -> Json.t = function
-  | Immediate { bits_above_lsb } ->
-    Json.int bits_above_lsb
-    |> tag "bitsAboveLsb"
-    |> tag "imm"
-    |> tag "immediate"
-  | Indirection indirection ->
+  | Block indirection ->
     begin match indirection with
     | No_mutable_fields { block } ->
       begin match block with
@@ -246,8 +248,13 @@ and value : Model.Value.t -> Json.t = function
       |> tag "block"
       |> tag "noMutableFields"
     end
-    |> tag "ptr"
     |> tag "indirection"
+    |> tag "block"
+  | Immediate { bits_above_lsb } ->
+    Json.int bits_above_lsb
+    |> tag "bitsAboveLsb"
+    |> tag "imm"
+    |> tag "immediate"
   | Null -> Json.String "null"
 
 and string_switch_case

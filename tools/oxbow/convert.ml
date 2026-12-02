@@ -183,8 +183,8 @@ let rec value_kind ({ raw_kind; nullable } : Lambda.value_kind)
   ; nullability = nullability nullable
   }
 
-and block_constructor_shape (tag : int)
-    : Lambda.constructor_shape -> Model.Expr.block_constructor = function
+and block_constructor_kind (tag : int)
+    : Lambda.constructor_shape -> Model.Expr.block_constructor_kind = function
   | Constructor_shape_undetermined -> { tag; shape = Undetermined }
   | Constructor_shape_uniform value_kinds ->
     { tag; shape = Uniform (List.map value_kind value_kinds) }
@@ -211,7 +211,7 @@ and non_null_value_kind
       { immediates = consts
       ; blocks =
           List.map
-            (fun (tag, c) -> block_constructor_shape tag c)
+            (fun (tag, c) -> block_constructor_kind tag c)
             non_consts
       }
   | raw_kind ->
@@ -224,6 +224,7 @@ and non_null_value_kind
 
 let lambda_layout : Lambda.layout -> Model.Expr.layout = function
   | Pvalue vk -> Value { value_kind = value_kind vk }
+  | Pvoid -> Void
   | other ->
     raise
       (Error.Message
@@ -380,8 +381,11 @@ and lfunction (context : context) (body : Lambda.lambda)
     : Lambda.lparam list -> Model.Expr.t =
   function
   | [] -> lambda context body
-  | { name; _ } :: params ->
-    Function { body = lfunction (bind_variables [name] context) body params }
+  | { name; layout; _ } :: params ->
+    Function
+      { layout = lambda_layout layout
+      ; body = lfunction (bind_variables [name] context) body params
+      }
 
 and structured_constant : Lambda.structured_constant -> Model.Value.t =
   begin function
@@ -397,7 +401,7 @@ and structured_constant : Lambda.structured_constant -> Model.Value.t =
     bytes_block ~tag:Obj.double_array_tag (Bytes.to_string bits)
   | Const_block (tag, fields) ->
     let values = List.map structured_constant fields in
-    Indirection
+    Block
       (No_mutable_fields { block = { tag; contents = Values { values } } })
   | other ->
     raise
@@ -409,7 +413,7 @@ and structured_constant : Lambda.structured_constant -> Model.Value.t =
 
 and custom (operations : Model.Value.custom_operations) (payload : int64)
     : Model.Value.t =
-  Indirection
+  Block
     (No_mutable_fields
        { block =
            { tag = Obj.custom_tag
@@ -417,7 +421,7 @@ and custom (operations : Model.Value.custom_operations) (payload : int64)
 
 and bytes_block ~(tag : int) (s : string) : Model.Value.t =
   let bytes = List.map Char.code (List.of_seq (String.to_seq s)) in
-  Indirection (No_mutable_fields { block = { tag; contents = Bytes { bytes } } })
+  Block (No_mutable_fields { block = { tag; contents = Bytes { bytes } } })
 
 and constant : Typedtree.constant -> Model.Value.t =
   begin function
