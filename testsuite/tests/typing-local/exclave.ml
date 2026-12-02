@@ -132,6 +132,29 @@ Line 3, characters 4-17:
 Error: Exclave expression should only be in tail position of the current region.
 |}]
 
+(* the bounds of a FOR loop are not in a region *)
+let foo () =
+  for i = exclave_ 1 to 42 do
+    ()
+  done
+[%%expect{|
+Line 2, characters 10-20:
+2 |   for i = exclave_ 1 to 42 do
+              ^^^^^^^^^^
+Error: Exclave expression should only be in tail position of the current region.
+|}]
+
+let foo () =
+  for i = 42 downto exclave_ 1 do
+    ()
+  done
+[%%expect{|
+Line 2, characters 20-30:
+2 |   for i = 42 downto exclave_ 1 do
+                        ^^^^^^^^^^
+Error: Exclave expression should only be in tail position of the current region.
+|}]
+
 type t = { x : int option }
 
 let foo (x @ local) =
