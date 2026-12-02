@@ -17,11 +17,20 @@ end = struct
      backtraces. *)
 
   let basic_dbg_in_frame_descr : Cfg.basic -> bool = function
-    | Op _ ->
+    | Op (Alloc _ | Poll) ->
       (* The frame descriptors of allocations use the [dbginfo] of the
          operation, which is compared by [Cfg.equal_basic], and the ones of
          polls carry no debug info. *)
       false
+    | Op
+        ( Move | Spill | Reload | Const_int _ | Const_float32 _ | Const_float _
+        | Const_symbol _ | Const_vec128 _ | Const_vec256 _ | Const_vec512 _
+        | Const_mask _ | Stackoffset _ | Load _ | Store _ | Intop _ | Int128op _
+        | Intop_imm _ | Intop_atomic _ | Floatop _ | Csel _ | Reinterpret_cast _
+        | Static_cast _ | Probe_is_enabled _ | Opaque | Begin_region
+        | End_region | Specific _ | Name_for_debugger _ | Dls_get | Tls_get
+        | Domain_index | Thread_self_id | Pause | Trace_pc_guard_gate
+        | Trace_pc_guard _ )
     | Reloadretaddr | Prologue | Epilogue | Pushtrap _ | Poptrap _
     | Stack_check _ ->
       false
