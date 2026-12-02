@@ -1162,8 +1162,7 @@ module With_subkind = struct
       | Parrayval (Pgcscannableproductarray _ | Pgcignorableproductarray _) ->
         Unboxed_product_array
       | Parrayval (Ptemplatearray _) ->
-        Misc.fatal_error
-          "Flambda_kind.from_lambda_value_kind: Ptemplatearray"
+        Misc.fatal_error "Flambda_kind.from_lambda_value_kind: Ptemplatearray"
       | Parrayval Punspecializedarray ->
         Misc.fatal_error
           "Flambda_kind.from_lambda_value_kind: Punspecializedarray"

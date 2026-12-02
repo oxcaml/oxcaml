@@ -2843,7 +2843,8 @@ let lambda_primitive_needs_event_after = function
   | Pstringrefs | Pbytesrefs
   | Pbytessets | Pmakearray ((Pgenarray | Ptemplatearray _), _, _) | Pduparray _
   | Pmakearray_dynamic ((Pgenarray | Ptemplatearray _), _, _)
-  | Parrayrefu ((Pgenarray_ref _ | Pfloatarray_ref _ | Ptemplatearray_ref _), _, _)
+  | Parrayrefu ((Pgenarray_ref _ | Pfloatarray_ref _
+                 | Ptemplatearray_ref _), _, _)
   | Parrayrefs _ | Parraysets _
   | Pbigarrayref _ | Pbigarrayset _ | Pbigarraydim _
   | Pstring_load_i8 _ | Pstring_load_i16 _ | Pstring_load_16 _

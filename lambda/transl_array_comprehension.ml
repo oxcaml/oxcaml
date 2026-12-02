@@ -904,8 +904,7 @@ let comprehension ~transl_exp ~scopes ~loc ~(array_kind : Lambda.array_kind)
     Misc.fatal_error
       "Transl_array_comprehension.comprehension: unboxed product array"
   | Ptemplatearray _ ->
-    Misc.fatal_error
-      "Transl_array_comprehension.comprehension: Ptemplatearray"
+    Misc.fatal_error "Transl_array_comprehension.comprehension: Ptemplatearray"
   | Punspecializedarray ->
     Misc.fatal_error
       "Transl_array_comprehension.comprehension: Punspecializedarray");

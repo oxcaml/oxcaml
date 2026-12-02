@@ -524,11 +524,9 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
         (index_kind : Lambda.array_index_kind) =
       match ref_kind with
       | Ptemplatearray_ref _ ->
-        Misc.fatal_error
-          "Blambda_of_lambda.array_ref: Ptemplatearray_ref"
+        Misc.fatal_error "Blambda_of_lambda.array_ref: Ptemplatearray_ref"
       | Punspecializedarray_ref _ ->
-        Misc.fatal_error
-          "Blambda_of_lambda.array_ref: Punspecializedarray_ref"
+        Misc.fatal_error "Blambda_of_lambda.array_ref: Punspecializedarray_ref"
       | Punboxedvectorarray_ref _ | Punboxedmaskarray_ref ->
         simd_is_not_supported ()
       | _ ->
@@ -575,11 +573,9 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
         (index_kind : Lambda.array_index_kind) =
       match set_kind with
       | Ptemplatearray_set _ ->
-        Misc.fatal_error
-          "Blambda_of_lambda.array_set: Ptemplatearray_set"
+        Misc.fatal_error "Blambda_of_lambda.array_set: Ptemplatearray_set"
       | Punspecializedarray_set _ ->
-        Misc.fatal_error
-          "Blambda_of_lambda.array_set: Punspecializedarray_set"
+        Misc.fatal_error "Blambda_of_lambda.array_set: Punspecializedarray_set"
       | Punboxedvectorarray_set _ | Punboxedmaskarray_set ->
         simd_is_not_supported ()
       | _ -> (
@@ -815,8 +811,7 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
         | Ptemplatearray _ ->
           Misc.fatal_error "Blambda_of_lambda: Pduparray Ptemplatearray"
         | Punspecializedarray ->
-          Misc.fatal_error "Blambda_of_lambda: Pduparray Punspecializedarray"
-      ))
+          Misc.fatal_error "Blambda_of_lambda: Pduparray Punspecializedarray"))
     | Pmakeblock (tag, _mut, shape, _) -> (
       (* There is no notion of a mixed block at runtime in bytecode, and
          source-level unboxed types are represented as boxed in bytecode.
@@ -1235,8 +1230,7 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
         | Alloc_heap -> binary (Ccall "caml_array_make")
         | Alloc_local -> binary (Ccall "caml_array_make_local"))
       | Ptemplatearray _ ->
-        Misc.fatal_error
-          "Blambda_of_lambda: Pmakearray_dynamic Ptemplatearray"
+        Misc.fatal_error "Blambda_of_lambda: Pmakearray_dynamic Ptemplatearray"
       | Punspecializedarray ->
         Misc.fatal_error
           "Blambda_of_lambda: Pmakearray_dynamic Punspecializedarray")

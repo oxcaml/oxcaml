@@ -3175,8 +3175,10 @@ let primitive_may_allocate : primitive -> locality_mode option = function
       | Punboxedvectorarray_ref _ | Punboxedmaskarray_ref
       | Pgcscannableproductarray_ref _
       | Pgcignorableproductarray_ref _), _, _) -> None
-  | Parrayrefu ((Pgenarray_ref m | Pfloatarray_ref m | Ptemplatearray_ref (_, m)), _, _)
-  | Parrayrefs ((Pgenarray_ref m | Pfloatarray_ref m | Ptemplatearray_ref (_, m)), _, _) -> Some m
+  | Parrayrefu ((Pgenarray_ref m | Pfloatarray_ref m
+      | Ptemplatearray_ref (_, m)), _, _)
+  | Parrayrefs ((Pgenarray_ref m | Pfloatarray_ref m
+      | Ptemplatearray_ref (_, m)), _, _) -> Some m
   | Parrayrefu (Punspecializedarray_ref _, _, _)
   | Parrayrefs (Punspecializedarray_ref _, _, _) ->
     Misc.fatal_error "Lambda.primitive_may_allocate: Punspecializedarray_ref"
