@@ -68,6 +68,8 @@ let can_be_lifted = function
   | Recursive { can_be_lifted; _ } -> can_be_lifted
 
 let bind_phantom_vars phantom_vars handler =
+  (* CR ncourant: It would be better to copy the phantom bindings instead of
+     replacing them with <Optimised out>. *)
   List.fold_right
     (fun bound_var body ->
       if not (Name_mode.is_phantom (Bound_var.name_mode bound_var))

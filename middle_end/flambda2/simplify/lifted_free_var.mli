@@ -55,13 +55,13 @@
     The code after lifting is equivalent to:
 
     {[
-            let[@local] k0 x y = x in
-            let[@local] k1 x y z = z in
-            let[@local] k x y =
-                    let z = not y in
-     match x with
-     | false -> k0 x y
-     | true -> k1 x y z
+    let[@local] k0 x y = x
+
+    let[@local] k1 x y z = z
+
+    let[@local] k x y =
+      let z = not y in
+      match x with false -> k0 x y | true -> k1 x y z
     ]} *)
 
 type t
@@ -82,5 +82,5 @@ val rename_list_as_bound_parameters : t list -> Renaming.t * Bound_parameters.t
     or arguments) from [lifted] to the list [l].
 
     Lifted variables come first, except in exception handlers, where they come
-    last, because the first param must remain the exception bucket. *)
+    after the exception bucket. *)
 val place_lifted : is_exn_handler:bool -> lifted:'a list -> 'a list -> 'a list
