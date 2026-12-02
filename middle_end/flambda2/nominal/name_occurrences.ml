@@ -1185,7 +1185,45 @@ let add_occurrences_of_variable t var occurrences =
     names = For_names.add_occurrences t.names (Name.var var) occurrences
   }
 
-let without_variables_or_continuations t =
+let has_slots t =
+  not
+    (For_function_slots.is_empty t.function_slots_in_projections
+    && For_value_slots.is_empty t.value_slots_in_projections
+    && For_function_slots.is_empty t.function_slots_in_declarations
+    && For_value_slots.is_empty t.value_slots_in_declarations)
+
+let union_slots t ~slots_of =
+  if not (has_slots slots_of)
+  then t
+  else
+    { t with
+      function_slots_in_projections =
+        For_function_slots.union t.function_slots_in_projections
+          slots_of.function_slots_in_projections;
+      value_slots_in_projections =
+        For_value_slots.union t.value_slots_in_projections
+          slots_of.value_slots_in_projections;
+      function_slots_in_declarations =
+        For_function_slots.union t.function_slots_in_declarations
+          slots_of.function_slots_in_declarations;
+      value_slots_in_declarations =
+        For_value_slots.union t.value_slots_in_declarations
+          slots_of.value_slots_in_declarations
+    }
+
+let increase_counts_of_slots t =
+  { t with
+    function_slots_in_projections =
+      For_function_slots.increase_counts t.function_slots_in_projections;
+    value_slots_in_projections =
+      For_value_slots.increase_counts t.value_slots_in_projections;
+    function_slots_in_declarations =
+      For_function_slots.increase_counts t.function_slots_in_declarations;
+    value_slots_in_declarations =
+      For_value_slots.increase_counts t.value_slots_in_declarations
+  }
+
+let without_variables_continuations_or_slots t =
   let names =
     if For_names.is_empty t.names
     then t.names
@@ -1193,19 +1231,14 @@ let without_variables_or_continuations t =
   in
   if
     For_names.is_empty names
-    && For_function_slots.is_empty t.function_slots_in_projections
-    && For_value_slots.is_empty t.value_slots_in_projections
-    && For_function_slots.is_empty t.function_slots_in_declarations
-    && For_value_slots.is_empty t.value_slots_in_declarations
     && For_code_ids.is_empty t.code_ids
     && For_code_ids.is_empty t.newer_version_of_code_ids
   then empty
   else
-    { t with
+    { empty with
       names;
-      continuations = For_continuations.empty;
-      continuations_with_traps = For_continuations.empty;
-      continuations_in_trap_actions = For_continuations.empty
+      code_ids = t.code_ids;
+      newer_version_of_code_ids = t.newer_version_of_code_ids
     }
 
 let fold_continuations_including_in_trap_actions t ~init ~f =

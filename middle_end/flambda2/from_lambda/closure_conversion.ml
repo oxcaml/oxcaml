@@ -2846,6 +2846,7 @@ let close_one_function acc ~code_id ~external_env ~by_function_slot
     ~function_code_ids decl ~has_lifted_closure ~value_slots_from_idents
     ~function_slots_from_idents ~approx_map function_declarations =
   let acc = Acc.with_free_names Name_occurrences.empty acc in
+  let function_scope = Acc.enter_function_scope acc in
   let body = Function_decl.body decl in
   let loc = Function_decl.loc decl in
   let dbg = Debuginfo.from_location loc in
@@ -3166,6 +3167,7 @@ let close_one_function acc ~code_id ~external_env ~by_function_slot
     @ Option.to_list my_region
     @ Option.to_list my_ghost_region
   in
+  let acc = Acc.leave_function_scope acc function_scope in
   let free_names_of_body =
     Acc.free_names_with_occurrences_of acc
       ~variables:variables_bound_by_function
@@ -4568,6 +4570,6 @@ let close_program (type mode) ~(mode : mode Flambda_features.mode)
         Classic
           ( all_code,
             symbols_approximations,
-            Acc.free_names acc,
+            Acc.free_names_with_slots acc,
             Acc.slot_offsets acc )
     }

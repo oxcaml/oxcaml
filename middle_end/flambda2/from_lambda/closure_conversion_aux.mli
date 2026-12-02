@@ -249,9 +249,26 @@ module Acc : sig
   val code_map : t -> Code.t Code_id.Map.t
 
   (** The free names of the expression being built, apart from its free
-      variables and continuations, whose occurrences are tracked separately: see
-      [num_occurrences_of_variable] and [num_occurrences_of_continuation]. *)
+      variables and continuations, whose occurrences are tracked separately (see
+      [num_occurrences_of_variable] and [num_occurrences_of_continuation]), and
+      apart from the slots, which are only available for a whole function (see
+      [leave_function_scope] and [free_names_with_slots]). *)
   val free_names : t -> Name_occurrences.t
+
+  type function_scope
+
+  (** To be called before starting to convert the body of a function. *)
+  val enter_function_scope : t -> function_scope
+
+  (** To be called once the body of a function has been converted: adds to the
+      free names the occurrences of slots in that body, and returns to
+      collecting the occurrences of slots for the enclosing function. *)
+  val leave_function_scope : t -> function_scope -> t
+
+  (** [free_names], together with the occurrences of slots collected so far for
+      the function being converted. The slots occurring at toplevel are only
+      collected in classic mode. *)
+  val free_names_with_slots : t -> Name_occurrences.t
 
   val machine_width : t -> Target_system.Machine_width.t
 

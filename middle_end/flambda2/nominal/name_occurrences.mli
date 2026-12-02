@@ -263,9 +263,20 @@ val fold_continuations_with_occurrences :
 val add_occurrences_of_continuation :
   t -> Continuation.t -> continuation_use -> Occurrences_of_one_name.t -> t
 
-(** The given free names without any variables or continuations (symbols are
-    kept). *)
-val without_variables_or_continuations : t -> t
+(** The given free names without any variables, continuations or slots (symbols
+    are kept). *)
+val without_variables_continuations_or_slots : t -> t
+
+(** Whether any function slot or value slot occurs, in a projection or in a
+    declaration. *)
+val has_slots : t -> bool
+
+(** [union_slots t ~slots_of] adds to [t] the occurrences of slots, and only
+    those, in [slots_of]. *)
+val union_slots : t -> slots_of:t -> t
+
+(** Like [increase_counts], but only for the slots. *)
+val increase_counts_of_slots : t -> t
 
 val fold_names : t -> init:'a -> f:('a -> Name.t -> 'a) -> 'a
 

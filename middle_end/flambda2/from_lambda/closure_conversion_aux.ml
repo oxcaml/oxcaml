@@ -413,9 +413,16 @@ module Acc = struct
       continuation_occurrences : continuation_occurrences Continuation_tbl.t;
       mutable num_enclosing_recursive_handlers : int;
       mutable used_in_recursive_handlers : Variable.t list;
-      mutable continuations_used_in_recursive_handlers : Continuation.t list
+      mutable continuations_used_in_recursive_handlers : Continuation.t list;
           (* The variables and continuations used since the outermost enclosing
              set of recursive handlers was entered, most recent first. *)
+      mutable collect_slots : bool;
+      mutable pending_slots : Name_occurrences.t list
+          (* The occurrences of slots are not tracked in [free_names] either.
+             Free names containing occurrences of slots in the function being
+             converted are kept here, most recent first, and only combined when
+             the free names of the whole function are needed. Nothing is kept
+             when [collect_slots] is false. *)
     }
 
   (* The fields that are rarely updated are kept in a separate record, so that
@@ -531,7 +538,9 @@ module Acc = struct
               continuation_occurrences = Continuation_tbl.create 256;
               num_enclosing_recursive_handlers = 0;
               used_in_recursive_handlers = [];
-              continuations_used_in_recursive_handlers = []
+              continuations_used_in_recursive_handlers = [];
+              collect_slots = Flambda_features.classic_mode ();
+              pending_slots = []
             };
           inlining_arguments = Inlining_arguments.create ~round:0;
           declared_symbols = [];
@@ -735,6 +744,11 @@ module Acc = struct
     | for_cont ->
       not (Occurrences.equal for_cont.applied_with_traps Occurrences.none)
 
+  let add_slots t free_names =
+    let vo = t.rarely_updated.variable_occurrences in
+    if vo.collect_slots && Name_occurrences.has_slots free_names
+    then vo.pending_slots <- free_names :: vo.pending_slots
+
   let add_free_names free_names t =
     if Name_occurrences.is_empty free_names
     then t
@@ -745,8 +759,9 @@ module Acc = struct
       Name_occurrences.fold_continuations_with_occurrences free_names ~init:()
         ~f:(fun () cont use occurrences ->
           add_occurrences_of_continuation t cont use occurrences);
+      add_slots t free_names;
       let free_names =
-        Name_occurrences.without_variables_or_continuations free_names
+        Name_occurrences.without_variables_continuations_or_slots free_names
       in
       if Name_occurrences.is_empty free_names
       then t
@@ -909,9 +924,10 @@ module Acc = struct
     Name_occurrences.fold_continuations_with_occurrences free_names ~init:()
       ~f:(fun () cont use occurrences ->
         add_occurrences_of_continuation t cont use occurrences);
+    add_slots t free_names;
     { t with
       free_names =
-        Name_occurrences.without_variables_or_continuations free_names
+        Name_occurrences.without_variables_continuations_or_slots free_names
     }
 
   let rename_variable_in_free_names t ~from ~to_ =
@@ -932,17 +948,36 @@ module Acc = struct
         ~f:(fun () use occurrences ->
           add_occurrences_of_continuation t to_ use occurrences)
 
-  type recursive_handlers_mark = Variable.t list * Continuation.t list
+  type recursive_handlers_mark =
+    Variable.t list * Continuation.t list * Name_occurrences.t list
 
   let enter_recursive_handlers t : recursive_handlers_mark =
     let vo = t.rarely_updated.variable_occurrences in
     vo.num_enclosing_recursive_handlers
       <- vo.num_enclosing_recursive_handlers + 1;
-    vo.used_in_recursive_handlers, vo.continuations_used_in_recursive_handlers
+    ( vo.used_in_recursive_handlers,
+      vo.continuations_used_in_recursive_handlers,
+      vo.pending_slots )
 
   let leave_recursive_handlers t
-      ((vars_mark, conts_mark) : recursive_handlers_mark) =
+      ((vars_mark, conts_mark, slots_mark) : recursive_handlers_mark) =
     let vo = t.rarely_updated.variable_occurrences in
+    let rec slots_since_mark pending slots =
+      if pending == slots_mark
+      then slots
+      else
+        match pending with
+        | [] -> slots
+        | free_names :: pending ->
+          slots_since_mark pending
+            (Name_occurrences.union_slots slots ~slots_of:free_names)
+    in
+    if vo.pending_slots != slots_mark
+    then
+      vo.pending_slots
+        <- Name_occurrences.increase_counts_of_slots
+             (slots_since_mark vo.pending_slots Name_occurrences.empty)
+           :: slots_mark;
     let rec increase_counts_of_vars vars =
       if vars == vars_mark
       then ()
@@ -982,6 +1017,28 @@ module Acc = struct
     then (
       vo.used_in_recursive_handlers <- [];
       vo.continuations_used_in_recursive_handlers <- [])
+
+  type function_scope = bool * Name_occurrences.t list
+
+  let enter_function_scope t : function_scope =
+    let vo = t.rarely_updated.variable_occurrences in
+    let scope = vo.collect_slots, vo.pending_slots in
+    vo.collect_slots <- true;
+    vo.pending_slots <- [];
+    scope
+
+  let free_names_with_slots t =
+    List.fold_left
+      (fun free_names slots_of ->
+        Name_occurrences.union_slots free_names ~slots_of)
+      t.free_names t.rarely_updated.variable_occurrences.pending_slots
+
+  let leave_function_scope t ((collect_slots, pending_slots) : function_scope) =
+    let free_names = free_names_with_slots t in
+    let vo = t.rarely_updated.variable_occurrences in
+    vo.collect_slots <- collect_slots;
+    vo.pending_slots <- pending_slots;
+    { t with free_names }
 
   let mark_continuation_as_untrackable cont t =
     match Continuation.Map.find_opt cont t.continuation_applications with
