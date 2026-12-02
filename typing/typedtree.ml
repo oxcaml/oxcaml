@@ -1133,6 +1133,7 @@ and jkind_declaration =
 and law_declaration =
   { law_id: Ident.t;
     law_name: string loc;
+    law_flag: Asttypes.law_flag;
     law_law: Types.law_declaration;
     law_params: law_param list;
     law_assumptions: spec_expression list;

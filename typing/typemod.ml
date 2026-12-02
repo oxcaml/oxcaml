@@ -2453,6 +2453,7 @@ let transl_law env (ld : Parsetree.law_declaration)
       law_law.law_params);
   { law_id = Ident.create_local ld.plaw_name.txt;
     law_name = ld.plaw_name;
+    law_flag = ld.plaw_flag;
     law_law;
     law_params;
     law_assumptions;
