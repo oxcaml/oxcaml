@@ -19,11 +19,14 @@
 open! Stdlib
 open Code
 
-let supported () =
-  match Config.target (), Config.effects () with
-  | `Wasm, (`Disabled | `Jspi | `Native) -> Config.Flag.multi_return ()
-  | `Wasm, `Cps | `JavaScript, _ -> false
-  | `Wasm, `Double_translation -> assert false
+let supported ~(target : Code.jsir_target) =
+  match target with
+  | Js -> false
+  | Wasm -> (
+      match Config.effects () with
+      | `Disabled | `Jspi | `Native -> Config.Flag.multi_return ()
+      | `Cps -> false
+      | `Double_translation -> assert false)
 
 (* [fields_of tuple l body_rev] checks that the reversed list of instructions
    [body_rev] starts with the instructions that bind the variables [l], in
