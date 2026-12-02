@@ -327,6 +327,59 @@ inductive Direction : Type where
   | downto
 deriving Repr
 
+inductive Nullability : Type where
+  | nonNull
+  | nullable
+deriving Repr
+
+inductive ArrayKind : Type where
+  | floats
+  | generalValues
+  | immediates
+  | nonFloats
+deriving Repr
+
+inductive BitWidth32Or64 : Type where
+  | bitWidth32
+  | bitWidth64
+deriving Repr
+
+inductive BitWidth32Or64OrNative : Type where
+  | nativeBitWidth
+  | platformIndependent (bitWidth : BitWidth32Or64)
+deriving Repr
+
+mutual
+  structure ValueKind : Type where
+    nonNull : NonNullValueKind
+    nullability : Nullability
+  deriving Repr
+
+  inductive NonNullValueKind : Type where
+    | array (kind : ArrayKind)
+    | boxedFloat (bitWidth : BitWidth32Or64)
+    | boxedInt (bitWidth : BitWidth32Or64OrNative)
+    | generalValue
+    | immediate
+    | variant (blocks : List BlockConstructorKind) (immediates : List Immediate)
+  deriving Repr
+
+  structure BlockConstructorKind : Type where
+    tag : UInt8
+    shape : BlockConstructorShape
+  deriving Repr
+
+  inductive BlockConstructorShape : Type where
+    | undetermined
+    | uniform (valueKinds : List ValueKind)
+  deriving Repr
+end
+
+inductive Layout : Type where
+  | top
+  | value (valueKind : ValueKind)
+deriving Repr
+
 mutual
   inductive Expr : Type where
     | apply (func : Expr) (arg : Expr)
@@ -334,9 +387,9 @@ mutual
     | compilationUnit (fullyQualifiedName : String)
     | field (indexInto : Expr) (index : Nat)
     | forLoop (start : Expr) (stop : Expr) (direction : Direction) (body : Expr)
-    | function (body : Expr)
+    | function (layout : Layout) (body : Expr)
     /- CR-soon wsturgeon: maybe translate to `(fun -> body) bound`? -/
-    | letBinding (bound : Expr) (body : Expr)
+    | letBinding (layout : Layout) (bound : Expr) (body : Expr)
     | letRec (bindings : List Expr) (body : Expr)
     | mutableLet (bound : Expr) (body : Expr)
     | mutableVar (deBruijn : Nat)
@@ -370,9 +423,10 @@ mutual
   deriving Repr
 
   inductive Value : Type where
+    | block (indirection : Indirection)
     | immediate (imm : Immediate)
-    | indirection (ptr : Indirection)
     | null
+    | unboxed (bitWidth : Nat) (bits : BitVec bitWidth)
   deriving Repr
 
   inductive Indirection : Type where
@@ -387,7 +441,7 @@ mutual
   inductive BlockContents : BlockKind → Type where
     | values (fields : List Value) : BlockContents .values
     | bytes (data : List UInt8) : BlockContents .bytes
-    | closure (body : Expr) : BlockContents .closure
+    | closure (layout : Layout) (body : Expr) : BlockContents .closure
     | custom (operations : CustomOperations) (payload : BitVec 64)
         : BlockContents .custom
   deriving Repr
@@ -432,7 +486,7 @@ end
 
 @[simp]
 def Value.valuesInBlock? : Value → Option (List Value)
-  | .indirection (.noMutableFields { tag, contents }) =>
+  | .block (.noMutableFields { tag, contents }) =>
     match kind : BlockKind.ofTag tag with
     | .values =>
       let .values fields := kind ▸ contents
@@ -451,7 +505,7 @@ def Value.predicateOnValuesInBlock
 
 @[simp]
 def Value.string (bytes : List UInt8) : Value :=
-  .indirection (.noMutableFields { tag := 252, contents := .bytes bytes })
+  .block (.noMutableFields { tag := 252, contents := .bytes bytes })
 
 instance : Inhabited Value where
   default :=
@@ -459,6 +513,71 @@ instance : Inhabited Value where
     |>.toUTF8
     |>.toList
     |> Value.string
+
+inductive NonNullValueKind.CanRepresent : NonNullValueKind → Value → Prop where
+
+inductive ValueKind.CanRepresent : ValueKind → Value → Prop where
+  | null {nonNull}
+      : ValueKind.CanRepresent { nonNull, nullability := .nullable } .null
+  | nonNull {nonNull : NonNullValueKind} {value}
+      (nonNullCanRepresentValue : nonNull.CanRepresent value) {nullability}
+      : ValueKind.CanRepresent { nonNull, nullability } value
+
+inductive Layout.CanRepresent : Layout → Value → Prop where
+  | top {value} : Layout.top |>.CanRepresent value
+  | value {valueKind : ValueKind} {value}
+      (valueKindCanRepresentValue : valueKind.CanRepresent value)
+      : Layout.value valueKind |>.CanRepresent value
+
+instance NonNullValueKind.decideCanRepresent
+    (valueKind : NonNullValueKind)
+    (value : Value)
+    : Decidable (valueKind.CanRepresent value) :=
+  .isFalse nofun
+
+theorem NonNullValueKind.can'tRepresentNull (valueKind : NonNullValueKind)
+    : ¬ valueKind.CanRepresent .null := by
+  intro impossible
+  cases impossible with
+
+instance ValueKind.decideCanRepresent (valueKind : ValueKind) (value : Value)
+    : Decidable (valueKind.CanRepresent value) :=
+  let { nonNull, nullability } := valueKind
+  match v : value with
+  | .null =>
+    match nullability with
+    | .nullable => .isTrue .null
+    | .nonNull => .isFalse nofun
+  | .block _ | .immediate _ | .unboxed _ _ =>
+    v ▸
+    match nonNull.decideCanRepresent value with
+    | .isTrue nonNullCanRepresentValue =>
+      .isTrue (.nonNull nonNullCanRepresentValue)
+    | .isFalse nonNullCan'tRepresentValue =>
+      .isFalse fun impossible => by
+        cases impossible with
+        | null => simp at v
+        | nonNull nonNullCanRepresentValue =>
+          exact nonNullCan'tRepresentValue nonNullCanRepresentValue
+
+instance Layout.decideCanRepresent (layout : Layout) (value : Value)
+    : Decidable (layout.CanRepresent value) :=
+  match layout with
+  | .top => .isTrue .top
+  | .value valueKind =>
+    match valueKind.decideCanRepresent value with
+    | .isTrue valueKindCanRepresentValue =>
+      .isTrue (.value valueKindCanRepresentValue)
+    | .isFalse valueKindCan'tRepresentValue =>
+      .isFalse fun impossible => by
+        cases impossible with
+        | value valueKindCanRepresentValue =>
+          exact valueKindCan'tRepresentValue valueKindCanRepresentValue
+
+structure ValueInLayout : Type where
+  layout : Layout
+  value : Value
+  layoutCanRepresentValue : layout.CanRepresent value
 
 mutual
   universe u
@@ -613,12 +732,12 @@ abbrev Expr.cons (head tail : Expr) : Expr :=
   .apply (.apply (.primitive (.makeBlock .immutable 2 0)) head) tail
 
 @[simp]
-abbrev Value.closure (body : Expr) : Value :=
-  .indirection (.noMutableFields { tag := 247, contents := .closure body })
+abbrev Value.closure (layout : Layout) (body : Expr) : Value :=
+  .block (.noMutableFields { tag := 247, contents := .closure layout body })
 
 @[simp]
 abbrev Value.tagZeroImmutableBlock (fields : List Value) : Value :=
-  .indirection (.noMutableFields { tag := 0, contents := .values fields })
+  .block (.noMutableFields { tag := 0, contents := .values fields })
 
 mutual
   @[simp]
@@ -645,9 +764,11 @@ mutual
         (stop.substituteExpr replacement deBruijn)
         direction
         (body.substituteExpr replacement deBruijn.succ)
-    | .function body => .function (body.substituteExpr replacement deBruijn.succ)
-    | .letBinding bound body =>
+    | .function layout body =>
+      .function layout (body.substituteExpr replacement deBruijn.succ)
+    | .letBinding layout bound body =>
       .letBinding
+        layout
         (bound.substituteExpr replacement deBruijn)
         (body.substituteExpr replacement deBruijn.succ)
     | .letRec bindings body =>
@@ -774,15 +895,18 @@ mutual
 end
 
 @[simp]
-def Expr.substitute
+def Expr.substitute {layout : Layout}
     (replacement : Value)
+    (_layoutCanRepresentReplacement : layout.CanRepresent replacement)
     (deBruijn : Nat := 0)
     : Expr → Expr :=
   (·.substituteExpr (deBruijn := deBruijn) (.val replacement))
 
 @[simp]
-def Expr.substituteAll (replacements : List Value) : Expr → Expr :=
-  replacements.foldr Expr.substitute
+def Expr.substituteAll (replacements : List ValueInLayout) : Expr → Expr :=
+  replacements.foldr
+    (fun { value, layoutCanRepresentValue, .. } acc =>
+      acc.substitute value layoutCanRepresentValue)
 
 mutual
   @[simp]
@@ -808,10 +932,11 @@ mutual
         (stop.substituteCompilationUnits! dependencies)
         direction
         (body.substituteCompilationUnits! dependencies)
-    | .function body =>
-      .function (body.substituteCompilationUnits! dependencies)
-    | .letBinding bound body =>
+    | .function layout body =>
+      .function layout (body.substituteCompilationUnits! dependencies)
+    | .letBinding layout bound body =>
       .letBinding
+        layout
         (bound.substituteCompilationUnits! dependencies)
         (body.substituteCompilationUnits! dependencies)
     | .letRec bindings body =>

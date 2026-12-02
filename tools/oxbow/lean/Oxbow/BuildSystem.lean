@@ -3,25 +3,36 @@ import Oxbow.Model
 
 open Oxbow.Model Lean Elab Command
 
+instance {n : Nat} : Lean.FromJson (Fin n) where
+  fromJson? json := do
+    let natFromJson : Nat ← Lean.FromJson.fromJson? json
+    if lt : natFromJson < n
+    then pure (Fin.mk natFromJson lt)
+    else throw s!"{n} must be less than {n}"
+
+/-
 def BitVec.ofInt? {width : Nat} (i : Int)
     : Except String (BitVec width.succ) := do
   if -2^width ≤ i ∧ i < 2^width
   then return BitVec.ofInt width.succ i
   else throw s!"{i} (signed) does not fit into {width.succ} bits"
 
-def BitVec.ofNat? {width : Nat} (n : Nat) : Except String (BitVec width) := do
-  if n < 2^width
-  then return BitVec.ofNat width n
-  else throw s!"{n} (unsigned) does not fit into {width} bits"
+def BitVec.signedFromJson? {n : Nat}
+    (json : Json)
+    : Except String (BitVec n.succ) :=
+  Lean.FromJson.fromJson? json >>= BitVec.ofInt?
 
-instance {n : Nat} : Lean.FromJson (BitVec n.succ) where
-  fromJson? json := Lean.FromJson.fromJson? json >>= BitVec.ofInt?
+def BitVec.unsignedFromJson? {n : Nat}
+    (json : Json)
+    : Except String (BitVec n) :=
+  BitVec.ofFin <$> Lean.FromJson.fromJson? json
+-/
+
+instance {bitWidth : Nat} : Lean.FromJson (BitVec bitWidth) where
+  fromJson? json := BitVec.ofFin <$> Lean.FromJson.fromJson? json
 
 instance : Lean.FromJson UInt8 where
-  fromJson? json := do
-    let n : Nat ← Lean.FromJson.fromJson? json
-    let b8 : BitVec 8 ← BitVec.ofNat? n
-    return UInt8.ofBitVec b8
+  fromJson? json := UInt8.ofBitVec <$> Lean.FromJson.fromJson? json
 
 def Lean.Expr.mkList (type : Lean.Expr) : List Lean.Expr → Lean.Expr
   | [] => mkApp (mkConst ``List.nil [.zero]) type
@@ -62,9 +73,16 @@ deriving instance Lean.FromJson, Lean.ToExpr, Repr for LazyBlockTag
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for CompileTimeConstant
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for LoadStoreContainer
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for Primitive
-deriving instance Lean.FromJson, Lean.ToExpr, Repr for Direction
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for MethodKind
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for CustomOperations
+deriving instance Lean.FromJson, Lean.ToExpr, Repr for Direction
+deriving instance Lean.FromJson, Lean.ToExpr, Repr for Nullability
+deriving instance Lean.FromJson, Lean.ToExpr, Repr for ArrayKind
+deriving instance Lean.FromJson, Lean.ToExpr, Repr for BitWidth32Or64
+deriving instance Lean.FromJson, Lean.ToExpr, Repr for BitWidth32Or64OrNative
+deriving instance Lean.FromJson, Lean.ToExpr, Repr for
+  ValueKind, NonNullValueKind, BlockConstructorKind, BlockConstructorShape
+deriving instance Lean.FromJson, Lean.ToExpr, Repr for Layout
 
 deriving instance Repr for
   Model.Expr, Value, Indirection, Block, BlockContents, ScalarOperation,
@@ -89,7 +107,7 @@ namespace WorkaroundForPr14959
       | forLoop
           (start : Expr) (stop : Expr) (direction : Direction) (body : Expr)
       | function (body : Expr)
-      | letBinding (bound : Expr) (body : Expr)
+      | letBinding (layout : Layout) (bound : Expr) (body : Expr)
       | letRec (bindings : List Expr) (body : Expr)
       | mutableLet (bound : Expr) (body : Expr)
       | mutableVar (deBruijn : Nat)
@@ -144,10 +162,10 @@ namespace WorkaroundForPr14959
     | .function body => do
       let body ← body.toTerm? dependencyNames
       pure (mkApp (mkConst ``Model.Expr.function) body)
-    | .letBinding bound body => do
+    | .letBinding layout bound body => do
       let bound ← bound.toTerm? dependencyNames
       let body ← body.toTerm? dependencyNames
-      pure (mkApp2 (mkConst ``Model.Expr.letBinding) bound body)
+      pure (mkApp3 (mkConst ``Model.Expr.letBinding) (toExpr layout) bound body)
     | .letRec bindings body => do
       let bindings ← bindings.mapM (·.toTerm? dependencyNames)
       let body ← body.toTerm? dependencyNames
@@ -224,16 +242,19 @@ namespace WorkaroundForPr14959
   section Value
     variable (Indirection : Type)
     inductive Value : Type where
+      | block (indirection : Indirection)
       | immediate (imm : Immediate)
-      | indirection (ptr : Indirection)
       | null
+      | unboxed (bitWidth : Nat) (bits : BitVec bitWidth)
     deriving FromJson
   end Value
 
   def Value.toTerm : Value Lean.Expr → Lean.Expr
+    | .block indirection => mkApp (mkConst ``Model.Value.block) indirection
     | .immediate imm => mkApp (mkConst ``Model.Value.immediate) (toExpr imm)
-    | .indirection ptr => mkApp (mkConst ``Model.Value.indirection) ptr
     | .null => mkConst ``Model.Value.null
+    | .unboxed bitWidth bits =>
+      mkApp2 (mkConst ``Model.Value.unboxed) (toExpr bitWidth) (toExpr bits)
 
   section Indirection
     variable (Block : Type)

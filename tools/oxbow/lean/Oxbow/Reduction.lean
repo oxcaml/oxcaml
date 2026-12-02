@@ -4,13 +4,13 @@ open Oxbow.Model
 namespace Oxbow.Reduction
 
 inductive Reduce (Step : Expr → Expr → Prop) : Expr → Value → Prop where
-  | alreadyReduced {v} : Reduce Step (.val v) v
+  | alreadyReduced {value : Value} : Reduce Step (.val value) value
   | step
-    {e e' : Expr}
-    (step : Step e e')
-    {v : Value}
-    (reduce : Reduce Step e' v)
-    : Reduce Step e v
+      {e e' : Expr}
+      (step : Step e e')
+      {v : Value}
+      (reduce : Reduce Step e' v)
+      : Reduce Step e v
 
 inductive Steps (Step : Expr → Expr → Prop) : Expr → Expr → Prop where
   | rfl {e} : Steps Step e e
@@ -77,7 +77,7 @@ def _root_.Oxbow.Model.Value.selectSwitchCase?
   | .immediate { bitsAboveLsb } =>
     (immediates.find? (·.immediate.bitsAboveLsb = bitsAboveLsb)).map (·.body)
     <|> failAction
-  | .indirection (.noMutableFields block) =>
+  | .block (.noMutableFields block) =>
     (blocks.find? (·.tag = block.tag)).map (·.body) <|> failAction
   | _ => .none
 
@@ -111,39 +111,43 @@ class StepRelation (Step : Expr → Expr → Prop) where
   applyFunc {func func' : Expr}
     (step : Step func func') {arg}
     : Step (.apply func arg) (.apply func' arg)
-  applyValues {body arg}
+  applyValues {layout : Layout} {arg}
+    (layoutCanRepresentArg : layout.CanRepresent arg) {body}
     : Step
         (.apply
           (.val
-            (.indirection
-              (.noMutableFields { tag := 247, contents := .closure body })))
+            (.block
+              (.noMutableFields { tag := 247, contents := .closure layout body })))
           (.val arg))
-        (body.substitute arg)
+        (body.substitute arg layoutCanRepresentArg)
   fieldValues {fields : List Value} {index : Nat} {field : Value}
     (lookup : fields[index]? = .some field)
     : Step
         (.field
           (.val
-            (.indirection
+            (.block
               (.noMutableFields { tag := 0, contents := .values fields })))
           index)
         (.val field)
-  function {body}
+  function {layout body}
     : Step
-        (.function body)
+        (.function layout body)
         (.val
-          (.indirection
-            (.noMutableFields { tag := 247, contents := .closure body })))
+          (.block
+            (.noMutableFields { tag := 247, contents := .closure layout body })))
   letBinding {bound bound'}
-    (step : Step bound bound') {body}
-    : Step (.letBinding bound body) (.letBinding bound' body)
-  letBindingValue {bound body}
-    : Step (.letBinding (.val bound) body) (body.substitute bound)
+    (step : Step bound bound') {layout body}
+    : Step (.letBinding layout bound body) (.letBinding layout bound' body)
+  letBindingValue {layout : Layout} {bound}
+    (layoutCanRepresentBound : layout.CanRepresent bound) {body}
+    : Step
+        (.letBinding layout (.val bound) body)
+        (body.substitute bound layoutCanRepresentBound)
   letRec {bindings body}
     : Step (.letRec bindings body) (body.unrollRecursiveBindings bindings)
   makeBlock {expr block}
     (saturated : Primitive.makeBlock.saturated expr = .some block)
-    : Step expr (.val (.indirection (.noMutableFields block)))
+    : Step expr (.val (.block (.noMutableFields block)))
   physicalEqualityImmediates {lhs rhs : BitVec 63}
     : Step
         (.apply
@@ -233,8 +237,10 @@ theorem Steps.applyFunc {Step} [S : StepRelation Step] {func func'}
   | @trans a b c ab bc ih => exact .trans (S.applyFunc ab) ih
 
 theorem Steps.letBinding {Step} [S : StepRelation Step] {bound bound'}
-    (boundStepsToBound' : Steps Step bound bound') {body}
-    : Steps Step (.letBinding bound body) (.letBinding bound' body) := by
+    (boundStepsToBound' : Steps Step bound bound') layout {body}
+    : Steps Step
+        (.letBinding layout bound body)
+        (.letBinding layout bound' body) := by
   induction boundStepsToBound' with
   | rfl => exact .rfl
   | @trans a b c ab bc ih => exact .trans (S.letBinding ab) ih
@@ -278,43 +284,47 @@ inductive MinimalStepRelation : Expr → Expr → Prop where
   | applyFunc {func func' : Expr}
       (step : MinimalStepRelation func func') {arg}
       : MinimalStepRelation (.apply func arg) (.apply func' arg)
-  | applyValues {body arg}
+  | applyValues {layout : Layout} {arg}
+      (layoutCanRepresentArg : layout.CanRepresent arg) {body}
       : MinimalStepRelation
           (.apply
             (.val
-              (.indirection
-                (.noMutableFields { tag := 247, contents := .closure body })))
+              (.block
+                (.noMutableFields { tag := 247, contents := .closure layout body })))
             (.val arg))
-          (body.substitute arg)
+          (body.substitute arg layoutCanRepresentArg)
   | fieldValues {fields : List Value} {index : Nat} {field : Value}
       (lookup : fields[index]? = .some field)
       : MinimalStepRelation
           (.field
             (.val
-              (.indirection
+              (.block
                 (.noMutableFields { tag := 0, contents := .values fields })))
             index)
           (.val field)
-  | function {body}
+  | function {layout body}
       : MinimalStepRelation
-          (.function body)
+          (.function layout body)
           (.val
-            (.indirection
-              (.noMutableFields { tag := 247, contents := .closure body })))
+            (.block
+              (.noMutableFields { tag := 247, contents := .closure layout body })))
   | letBinding {bound bound'}
-      (step : MinimalStepRelation bound bound') {body}
-      : MinimalStepRelation (.letBinding bound body) (.letBinding bound' body)
-  | letBindingValue {bound body}
+      (step : MinimalStepRelation bound bound') {layout body}
       : MinimalStepRelation
-          (.letBinding (.val bound) body)
-          (body.substitute bound)
+          (.letBinding layout bound body)
+          (.letBinding layout bound' body)
+  | letBindingValue {layout : Layout} {bound}
+      (layoutCanRepresentBound : layout.CanRepresent bound) {body}
+      : MinimalStepRelation
+          (.letBinding layout (.val bound) body)
+          (body.substitute bound layoutCanRepresentBound)
   | letRec {bindings body}
       : MinimalStepRelation
           (.letRec bindings body)
           (body.unrollRecursiveBindings bindings)
   | makeBlock {expr block}
       (saturated : Primitive.makeBlock.saturated expr = .some block)
-      : MinimalStepRelation expr (.val (.indirection (.noMutableFields block)))
+      : MinimalStepRelation expr (.val (.block (.noMutableFields block)))
   | physicalEqualityImmediates {lhs rhs : BitVec 63}
       : MinimalStepRelation
           (.apply
@@ -401,7 +411,7 @@ theorem MinimalStepRelation.unsaturatedCan'tStep {expr expr'} (step : MinimalSte
 theorem MinimalStepRelation.onlyMakeBlock {expr block expr'}
     (saturated : Primitive.makeBlock.saturated expr = .some block)
     (step : MinimalStepRelation expr expr')
-    : expr' = .val (.indirection (.noMutableFields block)) := by
+    : expr' = .val (.block (.noMutableFields block)) := by
   cases step with
   | @applyArg arg _ step =>
     cases arg <;> simp at saturated
@@ -606,7 +616,7 @@ def _root_.Oxbow.Model.Expr.primitiveResult? : Expr → Option Value
     operation.reduce? width lhs rhs
   | expr =>
     Primitive.makeBlock.saturated expr
-    |>.map (.indirection <| .noMutableFields ·)
+    |>.map (.block <| .noMutableFields ·)
 
 theorem _root_.Oxbow.Model.Expr.primitiveResult?.steps {e v}
     (eIsPrimitive : e.primitiveResult? = .some v)
@@ -648,14 +658,16 @@ def _root_.Oxbow.Model.Expr.reduceStep? (recurse : Expr → Option Expr)
   | .apply func arg => do
     match ← recurse func, ← recurse arg with
     | .val
-        (.indirection
-          (.noMutableFields { tag := 247, contents := .closure body })),
+        (.block
+          (.noMutableFields { tag := 247, contents := .closure layout body })),
       .val argVal =>
-      recurse (body.substitute argVal)
+      if layoutCanRepresentArg : layout.CanRepresent argVal
+      then body.substitute argVal layoutCanRepresentArg |> recurse
+      else .none
     | func, arg => pure (Expr.apply func arg).afterPrimitive
   | .field
       (.val
-        (.indirection
+        (.block
           (.noMutableFields { tag := 0, contents := .values fields })))
       index =>
     match fields[index]? with
@@ -664,19 +676,22 @@ def _root_.Oxbow.Model.Expr.reduceStep? (recurse : Expr → Option Expr)
       pure
         (.field
           (.val
-            (.indirection
+            (.block
               (.noMutableFields { tag := 0, contents := .values fields })))
           index)
-  | .function body =>
+  | .function layout body =>
     pure
       (.val
-        (.indirection
-          (.noMutableFields { tag := 247, contents := .closure body })))
-  | .letBinding bound body => do
+        (.block
+          (.noMutableFields { tag := 247, contents := .closure layout body })))
+  | .letBinding layout bound body => do
     match ← recurse bound with
-    | .val boundVal => recurse (body.substitute boundVal)
-    | bound => pure (.letBinding bound body)
-  | .letRec bindings body => recurse (body.unrollRecursiveBindings bindings)
+    | .val boundVal =>
+      if layoutCanRepresentBound : layout.CanRepresent boundVal
+      then body.substitute boundVal layoutCanRepresentBound |> recurse
+      else .none
+    | bound => pure (.letBinding layout bound body)
+  | .letRec bindings body => body.unrollRecursiveBindings bindings |> recurse
   | .scalarOperation (.binary width operation lhs rhs) => do
     let lhs ← recurse lhs
     let rhs ← recurse rhs
@@ -749,7 +764,11 @@ theorem _root_.Oxbow.Model.Expr.reduceStep?.refinesSteps
     apply Steps.concat (Steps.applyFunc (ih hf))
     apply Steps.concat (Steps.applyArg (ih ha))
     split at eReducedToE'
-    next => exact .trans S.applyValues (ih eReducedToE')
+    next =>
+      split at eReducedToE'
+      next layoutCanRepresentArg =>
+        exact .trans (S.applyValues layoutCanRepresentArg) (ih eReducedToE')
+      next => cases eReducedToE'
     next => cases eReducedToE'; exact Steps.afterPrimitive
   next =>
     split at eReducedToE'
@@ -760,11 +779,15 @@ theorem _root_.Oxbow.Model.Expr.reduceStep?.refinesSteps
     next => cases eReducedToE'; exact .rfl
   next => cases eReducedToE'; exact .trans S.function .rfl
   next =>
-    rename_i bound body
+    rename_i layout bound body
     cases hb : recur bound with simp [hb] at eReducedToE' | some bound' =>
-    apply Steps.concat (Steps.letBinding (ih hb))
+    apply Steps.concat (Steps.letBinding (ih hb) layout)
     split at eReducedToE'
-    next => exact .trans S.letBindingValue (ih eReducedToE')
+    next =>
+      split at eReducedToE'
+      next layoutCanRepresentBound =>
+        exact .trans (S.letBindingValue layoutCanRepresentBound) (ih eReducedToE')
+      next => cases eReducedToE'
     next => cases eReducedToE'; exact .rfl
   next =>
     apply Steps.trans S.letRec
@@ -838,7 +861,10 @@ theorem _root_.Oxbow.Model.Expr.reduce?.stepsAsFarAsPossible {e e' : Expr}
     cases hf : recur func with simp [hf] at eReducedToE' | some func' =>
     cases ha : recur arg with simp [ha] at eReducedToE' | some arg' =>
     split at eReducedToE'
-    next => exact ih eReducedToE' step
+    next =>
+      split at eReducedToE'
+      next => exact ih eReducedToE' step
+      next => cases eReducedToE'
     next =>
       rename_i notAnApplicationOfValues
       cases eReducedToE'
@@ -850,7 +876,7 @@ theorem _root_.Oxbow.Model.Expr.reduce?.stepsAsFarAsPossible {e e' : Expr}
         cases step with
         | applyArg step => exact ih ha step
         | applyFunc step => exact ih hf step
-        | applyValues => exact notAnApplicationOfValues _ _ rfl rfl
+        | applyValues => exact notAnApplicationOfValues _ _ _ rfl rfl
         | makeBlock saturated =>
           rw [Expr.primitiveResult?.notSaturated notPrimitive] at saturated
           cases saturated
@@ -871,7 +897,10 @@ theorem _root_.Oxbow.Model.Expr.reduce?.stepsAsFarAsPossible {e e' : Expr}
     rename_i bound body
     cases hb : recur bound with simp [hb] at eReducedToE' | some bound' =>
     split at eReducedToE'
-    next => exact ih eReducedToE' step
+    next =>
+      split at eReducedToE'
+      next => exact ih eReducedToE' step
+      next => cases eReducedToE'
     next =>
       rename_i notAValue
       cases eReducedToE'
@@ -930,9 +959,9 @@ theorem _root_.Oxbow.Model.Expr.reduce?.stepsAsFarAsPossible {e e' : Expr}
       | applyFunc => exact notApply _ _ rfl
       | applyValues => exact notApply _ _ rfl
       | fieldValues => exact notField _ _ rfl
-      | function => exact notFunction _ rfl
-      | letBinding => exact notLet _ _ rfl
-      | letBindingValue => exact notLet _ _ rfl
+      | function => exact notFunction _ _ rfl
+      | letBinding => exact notLet _ _ _ rfl
+      | letBindingValue => exact notLet _ _ _ rfl
       | letRec => exact notLetRec _ _ rfl
       | makeBlock saturated =>
         rw [Expr.primitiveResult?.notSaturated notPrimitive] at saturated

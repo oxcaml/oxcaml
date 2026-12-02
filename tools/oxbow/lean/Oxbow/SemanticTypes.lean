@@ -67,7 +67,7 @@ inductive _root_.Oxbow.Model.Value.IsListOfLength : Nat → Value → Prop where
   | cons {head tail : Value} {length : Nat}
       (isList : IsListOfLength length tail)
       : IsListOfLength length.succ
-          (.indirection
+          (.block
             (.noMutableFields { tag := 0, contents := .values [head, tail] }))
 
 namespace PER
@@ -135,37 +135,48 @@ namespace PER
     transitive xy yz a pre :=
       parameterized a |>.transitive (xy a pre) (yz a pre)
 
-  inductive Extensionality {Step} (domain codomain : PER Value)
+  inductive Extensionality {Step}
+      (layout : Layout) (domain codomain : PER Value)
       : Expr → Expr → Prop where
-    | extensionality {body₁ body₂ : Expr}
+    | extensionality
+        (domainWithinLayout
+          : {a₁ a₂ : Value} →
+            (inDomain : domain.eq a₁ a₂) →
+            layout.CanRepresent a₁)
+        {body₁ body₂ : Expr}
         (totalAndAlwaysRelated
-          : ∀ a₁ a₂,
-            domain.eq a₁ a₂ →
+          : {a₁ a₂ : Value} →
+            (inDomain : domain.eq a₁ a₂) →
+            let a₁Representable : layout.CanRepresent a₁ :=
+              inDomain |> domainWithinLayout
+            let a₂Representable : layout.CanRepresent a₂ :=
+              inDomain |> domain.symmetric |> domainWithinLayout
             ∃ b₁ b₂,
-              Reduce Step (body₁.substitute a₁) b₁ ∧
-              Reduce Step (body₂.substitute a₂) b₂ ∧
+              Reduce Step (body₁.substitute a₁ a₁Representable) b₁ ∧
+              Reduce Step (body₂.substitute a₂ a₂Representable) b₂ ∧
               codomain.eq b₁ b₂)
-        : Extensionality domain codomain body₁ body₂
+        : Extensionality layout domain codomain body₁ body₂
 
   @[pp_nodot]
   def extensionality {Step : Expr → Expr → Prop} [S : StepRelation Step]
-      (domain codomain : PER Value)
+      (layout : Layout) (domain codomain : PER Value)
       : PER Expr where
-    eq := @Extensionality Step domain codomain
+    eq := @Extensionality Step layout domain codomain
     symmetric {body}
-      | .extensionality totalAndAlwaysRelated => by
+      | .extensionality domainWithinLayout totalAndAlwaysRelated => by
         constructor
         intro a₁ a₂ domainEq
         obtain ⟨b₂, b₁, r₂, r₁, related⟩ :=
-          totalAndAlwaysRelated a₂ a₁ (domain.symmetric domainEq)
+          domainEq |> domain.symmetric |> totalAndAlwaysRelated
         exact ⟨b₁, b₂, r₁, r₂, codomain.symmetric related⟩
     transitive {body₁ body₂ body₃}
-      | .extensionality h₁₂, .extensionality h₂₃ => by
+      | .extensionality d₁₂ r₁₂, .extensionality d₂₃ r₂₃ => by
         constructor
         intro a₁ a₃ domainEq
-        obtain ⟨b₁, b₂, r₁, r₂, related₁₂⟩ := h₁₂ a₁ a₃ domainEq
+        obtain ⟨b₁, b₂, r₁, r₂, related₁₂⟩ :=
+          domainEq |> r₁₂
         obtain ⟨b₂', b₃, r₂', r₃, related₂₃⟩ :=
-          h₂₃ a₃ a₃ (domain.transitive (domain.symmetric domainEq) domainEq)
+          domainEq |> domain.transitive (domain.symmetric domainEq) |> r₂₃
         cases S.deterministic r₂ r₂'
         exact ⟨b₁, b₃, r₁, r₃, codomain.transitive related₁₂ related₂₃⟩
 
@@ -173,13 +184,13 @@ namespace PER
       (domain : PER Value)
       (codomain : PER Value)
       : Value → Value → Prop where
-    | closure {f g : Expr}
-        (extensional : @extensionality Step S domain codomain |>.eq f g)
+    | closure {layout : Layout} {f g : Expr}
+        (extensional : @extensionality Step S layout domain codomain |>.eq f g)
         : Closure domain codomain
-            (.indirection
-              (.noMutableFields { tag := 247, contents := .closure f }))
-            (.indirection
-              (.noMutableFields { tag := 247, contents := .closure g }))
+            (.block
+              (.noMutableFields { tag := 247, contents := .closure layout f }))
+            (.block
+              (.noMutableFields { tag := 247, contents := .closure layout g }))
 
   @[pp_nodot]
   def closure {Step} [S : StepRelation Step]
@@ -189,10 +200,10 @@ namespace PER
     eq := @Closure Step S domain codomain
     symmetric
       | .closure extensional =>
-        .closure ((extensionality domain codomain).symmetric extensional)
+        .closure ((extensionality _ domain codomain).symmetric extensional)
     transitive
       | .closure ab, .closure bc =>
-        .closure ((extensionality domain codomain).transitive ab bc)
+        .closure ((extensionality _ domain codomain).transitive ab bc)
 
   inductive EmptyList {α} : List α → List α → Prop where
     | emptyList : EmptyList [] []
@@ -261,9 +272,9 @@ namespace PER
         {lhs rhs : Value}
         (relatedValuesInSome : ifSome.eq lhs rhs)
         : OxCamlOption ifSome
-            (.indirection
+            (.block
               (.noMutableFields { tag := 0, contents := .values [lhs] }))
-            (.indirection
+            (.block
               (.noMutableFields { tag := 0, contents := .values [rhs] }))
 
   @[pp_nodot]
@@ -287,10 +298,10 @@ namespace PER
         {lhsTail rhsTail : Value}
         (tailsRelated : OxCamlList element lhsTail rhsTail)
         : OxCamlList element
-            (.indirection
+            (.block
               (.noMutableFields
                 { tag := 0, contents := .values [lhsHead, lhsTail] }))
-            (.indirection
+            (.block
               (.noMutableFields
                 { tag := 0, contents := .values [rhsHead, rhsTail] }))
 
@@ -315,10 +326,8 @@ namespace PER
         {lhs rhs}
         (valuesSatisfyRelation : relationOnValuesInTheBlock.eq lhs rhs)
         : ModuleRuntimeBlock relationOnValuesInTheBlock
-            (.indirection (.noMutableFields
-              { tag := 0, contents := .values lhs }))
-            (.indirection (.noMutableFields
-              { tag := 0, contents := .values rhs }))
+            (.block (.noMutableFields { tag := 0, contents := .values lhs }))
+            (.block (.noMutableFields { tag := 0, contents := .values rhs }))
 
   @[pp_nodot]
   def moduleRuntimeBlock
@@ -368,10 +377,11 @@ namespace PER
     cases fRelated with
     | closure extensional =>
       cases extensional with
-      | extensionality totalAndAlwaysRelated =>
+      | extensionality domainWithinLayout totalAndAlwaysRelated =>
         obtain ⟨result, -, reduces, -, -⟩ :=
-          totalAndAlwaysRelated _ _ argumentRelated
-        exact ⟨result, .step S.applyValues reduces⟩
+          totalAndAlwaysRelated argumentRelated
+        exists result
+        exact .step (S.applyValues (domainWithinLayout argumentRelated)) reduces
 
   theorem OxCamlList.isList {element lhs rhs}
       (related : OxCamlList element lhs rhs)
@@ -685,16 +695,26 @@ mutual
           typeVariables
       let deBruijn := tailParams.length
       ∀ param : Value, (wellTyped : paramSemanticType.eq param param) →
+      ∀ layout : Layout, (layoutCanRepresentParam : layout.CanRepresent param) →
       let substituted : LawDecl SemanticTypeConstructor :=
         { params := tailParams
-        , assumptions := assumptions.map (Expr.substitute param deBruijn)
-        , conclusion := conclusion.substitute param deBruijn
+        , assumptions :=
+            assumptions.map
+              (Expr.substitute param layoutCanRepresentParam deBruijn)
+        , conclusion :=
+            conclusion.substitute param layoutCanRepresentParam deBruijn
         }
       @substituted.toProp! Step S context dependencies typeVariables
         moduleBlockValues
     | { params := [], assumptions, conclusion } =>
-      let conclusion := conclusion.substituteAll moduleBlockValues
-      let assumptions := assumptions.map (Expr.substituteAll moduleBlockValues)
+      let moduleBlockValuesWithAnyLayout : List ValueInLayout :=
+        moduleBlockValues.map
+          (fun value =>
+            { value, layout := .top, layoutCanRepresentValue := .top })
+      let conclusion :=
+        conclusion.substituteAll moduleBlockValuesWithAnyLayout
+      let assumptions :=
+        assumptions.map (Expr.substituteAll moduleBlockValuesWithAnyLayout)
       let reducesToTrue (e : Expr) : Prop := Reduce Step e (.immediate ⟨1⟩)
       assumptions.foldr
         (fun assumption conclusion => (reducesToTrue assumption → conclusion))
@@ -727,8 +747,10 @@ theorem _root_.Oxbow.Model.ModuleType.structuralRelationInScope!.moduleBlock
       (@ModuleType.structuralRelationInScope! Step S context dependencies
         (.signature absent present)).eq v₁ v₂)
     : ∃ fields₁ fields₂,
-        v₁ = .indirection (.noMutableFields { tag := 0, contents := .values fields₁ }) ∧
-        v₂ = .indirection (.noMutableFields { tag := 0, contents := .values fields₂ }) ∧
+        v₁ =
+          .block (.noMutableFields { tag := 0, contents := .values fields₁ }) ∧
+        v₂ =
+          .block (.noMutableFields { tag := 0, contents := .values fields₂ }) ∧
         fields₁.length = present.length ∧
         fields₂.length = present.length := by
   rw [ModuleType.structuralRelationInScope!] at related
