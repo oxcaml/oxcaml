@@ -311,24 +311,12 @@ let make_reload : type a. a make_operation =
     ~id:(InstructionId.get_and_incr instr_id)
     ~copy ~from:stack_reg ~to_:new_reg
 
-(* Creates a rematerialized copy of [source] (a [Load], [Const], or [Intop_imm],
-   cf. [Regalloc_split_utils.Uses.source]) for the register named `old_reg`
-   before substitution and `new_reg` after substitution, copying debug and FDO
-   information from `copy`. The [desc] of [source] is preserved verbatim, and
-   its arguments are renamed with `block_subst`.
-
-   The source has exactly one result (cf. [Uses.classify_source]), and the copy
-   is emitted with [res = [|new_reg|]]. Note that [old_reg] might not equal
-   [source.res.(0)] when [try_rematerialize] followed a [Move] chain: assigning
-   the source's value directly to [new_reg] transparently bypasses that chain
-   (sound because [Move] preserves bits, and the chain's intermediate moves have
-   matching machtypes by construction in [Uses.classify_source]).
-
-   The copy is recorded in [rematerializations] (cf.
-   [Regalloc_rematerializations]) as a copy of [source] (by id: [source] keeps
-   the id of the pre-split instruction, cf. [try_rematerialize]) recomputing
-   [old_reg] (by stamp), for the validator, which checks that record against its
-   pre-allocation description. *)
+(* Creates a rematerialization instruction for the register named `old_reg`
+   before substitution and `new_reg` after substitution, as a copy of `source`
+   with its arguments renamed by `block_subst`, copying debug and FDO
+   information from `copy`. `old_reg` is not the result of `source` if moves
+   were followed (cf. [try_rematerialize]). The instruction is recorded in
+   `rematerializations`, for the validator. *)
 let make_rematerialization :
     rematerializations:Regalloc_rematerializations.t ->
     instr_id:InstructionId.sequence ->
@@ -352,12 +340,9 @@ let make_rematerialization :
   Cfg.make_instruction_from_copy copy ~desc:source.desc ~id ~arg ~res ()
 
 (* Inserts the reloads in a block, as late as possible (i.e. immediately before
-   the register is first read), to reduce live ranges. Rematerialized
-   instructions are pre-inserted at the head of the block; the regular first-use
-   iteration then runs for the [Reload] entries, and naturally places the reload
-   of any register used as an argument by a rematerialized instruction before
-   its consumer. Copies are ordered by their dependencies, so a rematerialized
-   argument is also defined before its consumers. *)
+   the register is first read), to reduce live ranges. Rematerializations are
+   inserted at the beginning of the block, in dependency order; the reloads of
+   their arguments are thus inserted before them. *)
 let insert_reloads_in_block :
     State.t ->
     rematerializations:Regalloc_rematerializations.t ->
@@ -383,15 +368,9 @@ let insert_reloads_in_block :
     | None -> dummy_instr_of_terminator block.terminator
     | Some hd -> hd
   in
-  (* One rematerialized instruction is emitted per [old_reg], even when several
-     entries share the same source instruction. This happens when
-     [try_rematerialize] follows a [Move] chain (e.g. [a := Load ...; b := a; c
-     := b]): several distinct registers along the chain can independently land
-     in [definitions_at_beginning] at the same block, each routed to its own
-     fresh register by [compute_substitution_tree], and each needs its own
-     materializing instruction. Downstream coalescing in the register allocator
-     can then often merge them back if they end up in the same physical
-     register. *)
+  (* There is one rematerialization per register, even if several registers have
+     the same source: when moves are followed (e.g. [a := Load ...; b := a]),
+     each register gets its own name through substitution. *)
   let scheduled = ref Reg.Set.empty in
   let reverse_order = ref [] in
   let rec schedule visiting reg =

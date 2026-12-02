@@ -54,10 +54,8 @@ val is_rematerializable_shape : Cfg.basic -> bool
 module Uses : sig
   type source =
     | Rematerializable of Regalloc_utils.Instruction.t
-        (** Single-result instruction accepted by [is_rematerializable_shape]
-            (immutable non-atomic load, constant, or safe [Intop_imm]). This is
-            the live CFG instruction, valid until the split pass renames
-            registers in place; see {!try_rematerialize}. *)
+        (** Single-result instruction accepted by [is_rematerializable_shape],
+            valid until the split pass renames registers in place. *)
     | Move of Reg.t
     | Other
 
@@ -96,20 +94,13 @@ end
     and is a member of [available]. *)
 val at_most_once_in : Uses.t -> Reg.Set.t -> Reg.t -> bool
 
-(** [try_rematerialize uses ~is_arg_ok ~is_available reg] returns [Some instr]
-    if [reg] can be rematerialized as a copy of the rematerializable instruction
-    [instr]. The chain [reg <- move <- ... <- move <- source] is followed of
-    arbitrary length; every register on the chain must be set at most once, and
-    a cycle (only possible in ill-formed or unreachable code) yields [None].
-    [source] is a [Rematerializable] instruction (cf. {!Uses.source}). The
-    source is accepted iff [is_available] holds for its (single) result, i.e.
-    the source is executed on every path reaching the rematerialization point,
-    and [is_arg_ok] holds for every one of its register arguments (which is
-    vacuously true for zero-arg constants). The returned instruction is a copy
-    of the source with fresh [arg] and [res] arrays, unaffected by the in-place
-    renaming the split pass performs later; it keeps the [id] of the source,
-    which identifies the source to the validator (cf.
-    [Regalloc_rematerializations]). *)
+(** [try_rematerialize uses ~is_arg_ok ~is_available reg] returns the
+    instruction [reg] can be rematerialized as a copy of, if any: the
+    [Rematerializable] source reached from [reg] by following moves between
+    registers set at most once. [is_available] has to hold for the result of the
+    source, and [is_arg_ok] for each of its arguments. The returned instruction
+    has fresh [arg] and [res] arrays, and the [id] of the source (which
+    identifies it to the validator). *)
 val try_rematerialize :
   Uses.t ->
   is_arg_ok:(Reg.t -> bool) ->

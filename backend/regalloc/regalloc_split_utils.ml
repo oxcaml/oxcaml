@@ -179,17 +179,9 @@ module Uses = struct
         Format.fprintf fmt "%a ~> %a" Printreg.reg reg format_set num_set)
       t
 
-  (* Classify [instr] as a rematerialization source. Only single-result
-     instructions are classified: a rematerialized copy is emitted with a single
-     result register (cf. [Regalloc_split.make_rematerialization]). The accepted
-     shapes are exactly those of [is_rematerializable_shape] (which is re-used
-     by the validator). [Move] is classified separately because it is not itself
-     a rematerialization source, but rather a step on the chain that
-     [try_rematerialize] follows back to the actual source.
-
-     The captured instruction is the live CFG instruction, not a copy: [Uses.t]
-     does not outlive [Regalloc_split_state.make], which runs before the split
-     pass renames registers in place (cf. [try_rematerialize] for the copy). *)
+  (* Only single-result instructions can be sources. The instruction is the one
+     of the CFG, not a copy: [Uses.t] is only used before the split pass renames
+     registers in place. *)
   let classify_source (instr : Cfg.basic Cfg.instruction) : source =
     if Array.length instr.res <> 1
     then Other
@@ -239,20 +231,10 @@ module Uses = struct
         acc)
 end
 
-(* Forward "must" analysis computing, for each block, the set of
-   pseudo-registers that have been assigned on every path from the function
-   entry to the beginning of the block. Only instructions actually executed on a
-   path count: the results of a terminator are not defined on its exceptional
-   successor (they are only written when the call returns normally), and body
-   instructions cannot raise. Blocks not reachable from the entry keep the
-   bottom value and report nothing as defined.
-
-   [RewriteAsRematerialize] uses this to establish that a rematerialization
-   source was executed on every path reaching the block where its copy is
-   inserted (its result is definitely defined there), so that re-executing it
-   cannot trap and recomputes the same value, and likewise that each of its
-   arguments is defined. Liveness alone does not provide this: a register may be
-   live at a block without being defined on every path reaching it. *)
+(* Used to ensure that the source of a rematerialization was executed on every
+   path reaching its copy, and that its arguments are defined there. Liveness is
+   not enough: a register may be live at a block without being defined on every
+   path reaching it. *)
 module Definitely_defined = struct
   module Domain = struct
     type t =
@@ -339,32 +321,21 @@ let try_rematerialize :
     Reg.t ->
     Instruction.t option =
  fun uses ~is_arg_ok ~is_available reg ->
-  (* Walk the at-most-once-set-by chain of [reg]: through any number of moves,
-     stopping at the rematerialization source that ultimately produces the
-     value. Every register on the chain is [At_most_once] (a single static write
-     site, outside any loop), which does not by itself rule out a cycle: a
-     self-move [x := x], or mutually-defined registers [x := y; y := x] in
-     unreachable or otherwise ill-formed code, each have a single write site.
-     [visited] bounds the walk; a cycle has no source and yields [None]. *)
   let accept (instr : Instruction.t) =
-    (* [instr] has exactly one result (cf. [Uses.classify_source]). Requiring it
-       to be available means the source was executed on every path reaching the
-       rematerialization point: re-executing it cannot trap (for a load, the
-       address is known to be dereferenceable) and yields the same value.
-       Without this, a load whose execution was guarded by a test on some path
-       could be re-executed speculatively on a path where the address is
-       garbage. The regalloc validator independently checks the source load's
-       original block strictly dominates the copy's block. *)
+    (* The result being available means that the source was executed on every
+       path reaching the rematerialization point: executing it again cannot
+       trap, and yields the same value. *)
     if is_available instr.res.(0) && Array.for_all instr.arg ~f:is_arg_ok
     then
-      (* Return a copy: [instr] is the live CFG instruction, whose [arg] and
-         [res] arrays the split pass later renames in place (cf.
-         [Regalloc_substitution.apply_cfg_in_place]), while the rematerialized
-         copies must be built from, and recorded with the validator under, the
-         pre-split names (cf. [Regalloc_split.make_rematerialization]). *)
+      (* The arrays are copied because the split pass renames the registers of
+         [instr] in place, while rematerializations are built from the original
+         names. *)
       Some { instr with arg = Array.copy instr.arg; res = Array.copy instr.res }
     else None
   in
+  (* Follows the moves from [reg] to its source. [visited] guards against
+     cycles: registers of unreachable code (e.g. [x := y; y := x]) can form one
+     while being set at most once. *)
   let rec chase visited reg =
     if Reg.Set.mem reg visited
     then None

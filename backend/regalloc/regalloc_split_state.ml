@@ -645,16 +645,11 @@ end = struct
     res
 end
 
-(* Converts the unqualified `definitions_at_beginning` (a set of registers) to a
-   qualified one (a map from register to `definition_kind`), turning entries
-   into `Rematerialize` when possible and `Reload` otherwise. A register can be
-   rematerialized as a copy of an immutable load, a constant, or a safe
-   [Intop_imm] (cf. [try_rematerialize]), provided the source and each of its
-   arguments are definitely defined at the beginning of the block (cf.
-   [Definitely_defined]): the copy is then a re-execution of an instruction that
-   ran on every path reaching the block, never a speculative one. Dependencies
-   between rematerializations are allowed; insertion orders their copies before
-   their consumers. *)
+(* Qualifies `definitions_at_beginning`, turning a definition into a
+   `Rematerialize` when the register can be recomputed by a copy of its source
+   (cf. [try_rematerialize]), and into a `Reload` otherwise. The source and its
+   arguments have to be definitely defined at the beginning of the block, so
+   that the copy is not speculative. *)
 module RewriteAsRematerialize : sig
   val optimize :
     Cfg_with_infos.t ->
