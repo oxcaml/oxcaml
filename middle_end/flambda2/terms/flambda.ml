@@ -954,14 +954,28 @@ module Continuation_handler = struct
 
   module A = Name_abstraction.Make (Bound_parameters) (T0)
 
-  let create params ~handler ~free_names_of_handler ~is_exn_handler ~is_cold =
+  let create0 params ~handler ~num_occurrences_of_params ~is_exn_handler
+      ~is_cold =
     Bound_parameters.check_no_duplicates params;
-    let num_occurrences_of_params =
-      num_occurrences_of_params params ~free_names:free_names_of_handler
-    in
     let t0 : T0.t = { num_occurrences_of_params; handler } in
     let cont_handler_abst = A.create params t0 in
     { cont_handler_abst; is_exn_handler; is_cold }
+
+  let create params ~handler ~free_names_of_handler ~is_exn_handler ~is_cold =
+    let num_occurrences_of_params =
+      num_occurrences_of_params params ~free_names:free_names_of_handler
+    in
+    create0 params ~handler ~num_occurrences_of_params ~is_exn_handler ~is_cold
+
+  let create_with_num_occurrences params ~handler ~num_occurrences_in_handler
+      ~is_exn_handler ~is_cold =
+    let num_occurrences_of_params =
+      ListLabels.fold_left (Bound_parameters.to_list params)
+        ~init:Variable.Map.empty ~f:(fun num_occurrences param ->
+          let var = Bound_parameter.var param in
+          Variable.Map.add var (num_occurrences_in_handler var) num_occurrences)
+    in
+    create0 params ~handler ~num_occurrences_of_params ~is_exn_handler ~is_cold
 
   let pattern_match t ~f =
     let open A in
@@ -1152,8 +1166,8 @@ module Let_expr = struct
 
   let print = print_let_expr
 
-  let create (bound_pattern : Bound_pattern.t) (defining_expr : named) ~body
-      ~(free_names_of_body : _ Or_unknown.t) =
+  let create0 (bound_pattern : Bound_pattern.t) (defining_expr : named) ~body
+      ~num_occurrences_of_bound_vars =
     (match defining_expr, bound_pattern with
     | Prim _, Singleton _
     | Simple _, Singleton _
@@ -1177,20 +1191,29 @@ module Let_expr = struct
       Misc.fatal_errorf
         "Cannot bind a non-[Static_const] to [Symbols]:@ %a =@ %a"
         Bound_pattern.print bound_pattern print_named defining_expr);
-    let num_occurrences_of_bound_vars =
-      match free_names_of_body with
-      | Unknown -> Variable.Map.empty
-      | Known free_names_of_body ->
-        let free_names_of_bindable = Bound_pattern.free_names bound_pattern in
-        Name_occurrences.fold_variables free_names_of_bindable
-          ~init:Variable.Map.empty ~f:(fun num_occurrences var ->
-            Variable.Map.add var
-              (Name_occurrences.count_variable_by_name_mode free_names_of_body
-                 var)
-              num_occurrences)
-    in
     let t0 : T0.t = { num_occurrences_of_bound_vars; body } in
     { let_abst = A.create bound_pattern t0; defining_expr }
+
+  let create_with_num_occurrences bound_pattern defining_expr ~body
+      ~num_occurrences_in_body =
+    let num_occurrences_of_bound_vars =
+      let free_names_of_bindable = Bound_pattern.free_names bound_pattern in
+      Name_occurrences.fold_variables free_names_of_bindable
+        ~init:Variable.Map.empty ~f:(fun num_occurrences var ->
+          Variable.Map.add var (num_occurrences_in_body var) num_occurrences)
+    in
+    create0 bound_pattern defining_expr ~body ~num_occurrences_of_bound_vars
+
+  let create bound_pattern defining_expr ~body
+      ~(free_names_of_body : _ Or_unknown.t) =
+    match free_names_of_body with
+    | Unknown ->
+      create0 bound_pattern defining_expr ~body
+        ~num_occurrences_of_bound_vars:Variable.Map.empty
+    | Known free_names_of_body ->
+      create_with_num_occurrences bound_pattern defining_expr ~body
+        ~num_occurrences_in_body:(fun var ->
+          Name_occurrences.count_variable_by_name_mode free_names_of_body var)
 
   let defining_expr t = t.defining_expr
 

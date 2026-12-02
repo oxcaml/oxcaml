@@ -248,6 +248,9 @@ module Acc : sig
 
   val code_map : t -> Code.t Code_id.Map.t
 
+  (** The free names of the expression being built, apart from its free
+      variables and continuations, whose occurrences are tracked separately: see
+      [num_occurrences_of_variable] and [num_occurrences_of_continuation]. *)
   val free_names : t -> Name_occurrences.t
 
   val machine_width : t -> Target_system.Machine_width.t
@@ -276,15 +279,75 @@ module Acc : sig
 
   val add_free_names : Name_occurrences.t -> t -> t
 
-  val remove_var_from_free_names : Variable.t -> t -> t
+  val add_free_names_of_prim_and_check_my_closure_use :
+    Flambda_primitive.t -> t -> t
 
-  val remove_var_opt_from_free_names : Variable.t option -> t -> t
+  val add_free_names_of_apply_cont_and_check_my_closure_use :
+    t ->
+    Continuation.t ->
+    args:Simple.t list ->
+    trap_action:Trap_action.t option ->
+    t
 
-  val remove_continuation_from_free_names : Continuation.t -> t -> t
+  val add_simple_to_free_names : t -> Simple.t -> t
 
-  (** To be called once the binding of a continuation has been built: as well as
-      removing the continuation from the free names, the information about its
-      applications is forgotten unless [keep_continuation_applications]. *)
+  (** The number of occurrences of a variable in the expression being built.
+      This is only meaningful until the binder of the variable is built. *)
+  val num_occurrences_of_variable :
+    t -> Variable.t -> Num_occurrences.By_name_mode.t
+
+  val variable_is_used : t -> Variable.t -> bool
+
+  (** To be called once the binder of a variable has been built. *)
+  val leave_scope_of_variable : Variable.t -> t -> unit
+
+  (** The number of applications of a continuation in the expression being
+      built. This is only meaningful until the binder of the continuation is
+      built. *)
+  val num_occurrences_of_continuation : t -> Continuation.t -> Num_occurrences.t
+
+  val continuation_is_applied_with_traps : t -> Continuation.t -> bool
+
+  (** To be called when an expression that has been built, consisting solely of
+      an application without trap action of the given continuation to the given
+      variables, each of which occurs nowhere else, is discarded. *)
+  val forget_goto : t -> Continuation.t -> args:Variable.t list -> unit
+
+  (** [free_names], together with the occurrences of the given variables and
+      continuations. *)
+  val free_names_with_occurrences_of :
+    t ->
+    variables:Variable.t list ->
+    continuations:Continuation.t list ->
+    Name_occurrences.t
+
+  (** Sets the free names to those of the body of a function that is being
+      inlined, including the occurrences of its variables and continuations. *)
+  val with_free_names_of_inlined_body : Name_occurrences.t -> t -> t
+
+  (** Accounts for a variable that is free in the expression being built having
+      been renamed. *)
+  val rename_variable_in_free_names :
+    t -> from:Variable.t -> to_:Variable.t -> unit
+
+  val rename_continuation_in_free_names :
+    t -> from:Continuation.t -> to_:Continuation.t -> unit
+
+  type recursive_handlers_mark
+
+  (** To be called before starting to build a set of recursive continuation
+      handlers. *)
+  val enter_recursive_handlers : t -> recursive_handlers_mark
+
+  (** To be called once a set of recursive continuation handlers has been built:
+      increases the numbers of occurrences of the variables and continuations
+      used in the handlers that are bound outside of them, like
+      [Name_occurrences.increase_counts]. *)
+  val leave_recursive_handlers : t -> recursive_handlers_mark -> unit
+
+  (** To be called once the binding of a continuation has been built: the
+      occurrences of the continuation are forgotten, as is the information about
+      its applications unless [keep_continuation_applications]. *)
   val leave_scope_of_continuation :
     Continuation.t -> keep_continuation_applications:bool -> t -> t
 
@@ -293,6 +356,7 @@ module Acc : sig
   val continuation_known_arguments :
     cont:Continuation.t -> t -> Env.value_approximation list option
 
+  (** The given free names must not contain any variables or continuations. *)
   val with_free_names : Name_occurrences.t -> t -> t
 
   (* This is intended to evaluate a distinct free_names from the one in acc, one

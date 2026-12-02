@@ -243,6 +243,16 @@ module Let_expr : sig
     free_names_of_body:Name_occurrences.t Or_unknown.t ->
     t
 
+  (** Like [create], for callers that track the numbers of occurrences of
+      variables themselves rather than having the free names of the body:
+      [num_occurrences_in_body] is called on each bound variable. *)
+  val create_with_num_occurrences :
+    Bound_pattern.t ->
+    named ->
+    body:expr ->
+    num_occurrences_in_body:(Variable.t -> Num_occurrences.By_name_mode.t) ->
+    t
+
   (** The defining expression of the [Let]. *)
   val defining_expr : t -> named
 
@@ -305,6 +315,16 @@ module Continuation_handler : sig
     Bound_parameters.t ->
     handler:expr ->
     free_names_of_handler:Name_occurrences.t Or_unknown.t ->
+    is_exn_handler:bool ->
+    is_cold:bool ->
+    t
+
+  (** Like [create], with [num_occurrences_in_handler] being called on each
+      parameter instead of the free names of the handler being provided. *)
+  val create_with_num_occurrences :
+    Bound_parameters.t ->
+    handler:expr ->
+    num_occurrences_in_handler:(Variable.t -> Num_occurrences.By_name_mode.t) ->
     is_exn_handler:bool ->
     is_cold:bool ->
     t

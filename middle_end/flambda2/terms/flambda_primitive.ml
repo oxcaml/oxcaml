@@ -2828,6 +2828,15 @@ end)
 
 let equal t1 t2 = compare t1 t2 = 0
 
+let free_names_except_args t =
+  match t with
+  | Nullary prim -> free_names_nullary_primitive prim
+  | Unary (prim, _) -> free_names_unary_primitive prim
+  | Binary (prim, _, _) -> free_names_binary_primitive prim
+  | Ternary (prim, _, _, _) -> free_names_ternary_primitive prim
+  | Quaternary (prim, _, _, _, _) -> free_names_quaternary_primitive prim
+  | Variadic (prim, _) -> free_names_variadic_primitive prim
+
 let free_names t =
   match t with
   | Nullary prim -> free_names_nullary_primitive prim

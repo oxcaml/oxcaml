@@ -433,7 +433,7 @@ module Inlining = struct
       | Some depth -> Rec_info_expr.var depth
     in
     let bind_params ~params ~args ~body:(acc, body) =
-      let acc = Acc.with_free_names free_names_of_body acc in
+      let acc = Acc.with_free_names_of_inlined_body free_names_of_body acc in
       List.fold_left2
         (fun (acc, body) (param, param_duid) arg ->
           Let_with_acc.create acc
@@ -455,6 +455,28 @@ module Inlining = struct
           (Name_occurrences.apply_renaming (Acc.free_names acc) renaming)
           acc
       in
+      (* The only free variables and continuations of the body at this point are
+         the region variables and the return and exception continuations of the
+         function being inlined, which are renamed to those of the
+         application. *)
+      let rename_continuation cont =
+        let cont' = Renaming.apply_continuation renaming cont in
+        if not (Continuation.equal cont cont')
+        then Acc.rename_continuation_in_free_names acc ~from:cont ~to_:cont'
+      in
+      rename_continuation return_continuation;
+      rename_continuation exn_continuation;
+      let rename_region_variable var =
+        let var' = Renaming.apply_variable renaming var in
+        if not (Variable.equal var var')
+        then Acc.rename_variable_in_free_names acc ~from:var ~to_:var'
+      in
+      (match (my_alloc_mode : Alloc_mode.For_applications.t) with
+      | Not_alloc_stack { alloc_region } -> rename_region_variable alloc_region
+      | Maybe_alloc_stack { alloc_region; region; ghost_region } ->
+        rename_region_variable alloc_region;
+        rename_region_variable region;
+        rename_region_variable ghost_region);
       acc, Expr.apply_renaming body renaming
     in
     let acc, body =
@@ -1091,11 +1113,14 @@ let close_c_call0 acc env ~loc ~let_bound_ids_with_kinds
       wrap_c_call acc ~handler_params:let_bound_vars ~code_after_call:keep_body
         call
     else
-      (* Here the body is discarded. It might be useful to explicitly remove
-         anything that has been added to the acc while converting the body.
-         However, as we are hitting this code only when body is a goto
-         continuation where the only parameter is [let_bound_var] this operation
-         would be a noop and we can skip it. *)
+      (* Here the body is discarded. We are hitting this code only when the body
+         is a goto continuation whose only arguments are the [let_bound_vars],
+         so the occurrences in that goto are all that there is to remove from
+         the [acc]. *)
+      let () =
+        Acc.forget_goto acc return_continuation
+          ~args:(List.map fst let_bound_vars)
+      in
       call acc
   else
     let code_after_call, handler_params = box_unboxed_returns () in
@@ -3133,7 +3158,23 @@ let close_one_function acc ~code_id ~external_env ~by_function_slot
     then Never_inline
     else Inline_attribute.from_lambda (Function_decl.inline decl)
   in
-  let free_names_of_body = Acc.free_names acc in
+  (* These are the only variables and continuations that can be free in the
+     body. *)
+  let variables_bound_by_function =
+    List.map BP.var (Bound_parameters.to_list main_code_unarized_params)
+    @ [my_closure; alloc_region; my_depth]
+    @ Option.to_list my_region
+    @ Option.to_list my_ghost_region
+  in
+  let free_names_of_body =
+    Acc.free_names_with_occurrences_of acc
+      ~variables:variables_bound_by_function
+      ~continuations:
+        [return_continuation; Exn_continuation.exn_handler exn_continuation]
+  in
+  List.iter
+    (fun var -> Acc.leave_scope_of_variable var acc)
+    variables_bound_by_function;
   let params_and_body =
     Function_params_and_body.create ~return_continuation
       ~exn_continuation:(Exn_continuation.exn_handler exn_continuation)
@@ -3148,15 +3189,7 @@ let close_one_function acc ~code_id ~external_env ~by_function_slot
   | Some _ -> assert (Lambda.is_maybe_alloc_stack result_mode)
   | None -> assert (Lambda.is_not_alloc_stack result_mode));
   let acc =
-    List.fold_left
-      (fun acc param -> Acc.remove_var_from_free_names (BP.var param) acc)
-      acc
-      (Bound_parameters.to_list main_code_unarized_params)
-    |> Acc.remove_var_from_free_names my_closure
-    |> Acc.remove_var_opt_from_free_names my_region
-    |> Acc.remove_var_opt_from_free_names my_ghost_region
-    |> Acc.remove_var_from_free_names alloc_region
-    |> Acc.remove_var_from_free_names my_depth
+    acc
     |> Acc.leave_scope_of_continuation return_continuation
          ~keep_continuation_applications:false
     |> Acc.leave_scope_of_continuation
