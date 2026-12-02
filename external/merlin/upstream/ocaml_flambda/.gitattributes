@@ -52,3 +52,5 @@ utils/target_system.ml* merlin-exclude
 utils/terminfo.ml* merlin-exclude
 utils/id_counter.ml merlin-exclude
 utils/id_counter.mli merlin-exclude
+file_formats/laws_data.ml merlin-exclude
+file_formats/laws_data.mli merlin-exclude
