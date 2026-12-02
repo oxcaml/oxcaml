@@ -306,8 +306,8 @@ endif
 	_build/main/$(ocamldir)/tools/merge_archives.exe -suffixed \
 	  `find _install -name '*.cma' -o -name '*.byte'` \
 	  _install/bin/ocaml _install/bin/ocamldebug _install/lib/ocaml/expunge
-	cd _install/lib/ocaml/stublibs && for f in *.so; do \
-	  mv $$f $${f%.so}-$(TARGET)-$(BYTECODE_RUNTIME_ID).so; \
+	cd _install/lib/ocaml/stublibs && for f in *$(EXT_DLL); do \
+	  mv $$f $${f%$(EXT_DLL)}-$(TARGET)-$(BYTECODE_RUNTIME_ID)$(EXT_DLL); \
 	done
 
 

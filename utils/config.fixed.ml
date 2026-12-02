@@ -97,7 +97,7 @@ let ar_supports_response_files = true
 let shebangscripts = false
 let suffixing = false
 let launch_method = "sh"
-let search_method = "always"
+let search_method = "enable"
 
 let no_stack_checks = false
 (* This setting is only for bootstrap, does not affect dune-built compilers: *)
