@@ -1371,8 +1371,16 @@ static void* domain_thread_func(void* v)
 #endif
 
   domain_create(caml_params->init_minor_heap_wsz, p->parent->state);
-  if (domain_self)
+  if (domain_self) {
     domain_self->tid = pthread_self();
+    /* This thread detaches itself. Its parent, which joins this thread if
+       the domain could not be created, could only detach it after the
+       handshake below, when this thread may be exiting, and glibc's
+       [pthread_detach] (seen in 2.28, 2.39 and 2.42) reads the thread's
+       descriptor after marking it detached, which races with the thread's
+       exit (glibc bug 19951). */
+    pthread_detach(pthread_self());
+  }
 
   /* this domain is now part of the STW participant set */
   p->newdom = domain_self;
@@ -1496,17 +1504,15 @@ CAMLprim value caml_domain_spawn(value callback, value term_sync)
   caml_plat_unlock(&p.lock);
   caml_leave_blocking_section();
 
-  if (p.status == Dom_started) {
-    /* successfully created a domain.
-       p.ml_values is now owned by that domain */
-    pthread_detach(th);
-  } else {
+  if (p.status != Dom_started) {
     CAMLassert (p.status == Dom_failed);
     /* failed */
     pthread_join(th, 0);
     free_domain_ml_values(p.ml_values);
     caml_failwith("failed to allocate domain");
   }
+  /* successfully created a domain, whose thread has detached itself.
+     p.ml_values is now owned by that domain */
   caml_plat_mutex_free(&p.lock);
   caml_plat_cond_free(&p.cond);
 
