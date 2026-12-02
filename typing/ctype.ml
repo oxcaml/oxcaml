@@ -206,8 +206,32 @@ let run_scheduler_and_default_ivars () =
   in
   loop ()
 
+let drop_all_ivars () =
+  ignore (Ivar.Global_pool.take () : Ivar.packed list);
+  Scheduler.clear (scheduler ())
+
+let try_or_drop_all_ivars f =
+  Misc.try_finally ~exceptionally:drop_all_ivars f
+
+let default_all_ivars () = try_or_drop_all_ivars run_scheduler_and_default_ivars
+
 let try_then_default_all_ivars f =
-  Misc.try_finally f ~always:run_scheduler_and_default_ivars
+  let result = try_or_drop_all_ivars f in
+  default_all_ivars ();
+  result
+
+let default_all_ivars_if_toplevel () = default_all_ivars ()
+
+let assert_no_pending_ivars () =
+  if
+    not
+      (Scheduler.is_empty (scheduler ())
+      || List.is_empty (Ivar.Global_pool.take ()))
+  then fatal_error "Ctype.assert_no_pending_ivars: pending ivars"
+
+let with_typing_root f =
+  Misc.try_finally ~always:assert_no_pending_ivars (fun () ->
+      Scheduler.Monitor.root (fun () -> try_then_default_all_ivars f))
 
 let get_current_level () = !current_level
 let init_def level = current_level := level; nongen_level := level
@@ -7381,12 +7405,11 @@ let moregeneral ~self_check env inst_nongen
           (fun () -> generic_instance_aux ~instantiate_modes pat_sch)
       in
       match
-        Scheduler.Monitor.root (fun () ->
-            try_then_default_all_ivars (fun () ->
-                with_univar_pairs [] (fun () ->
-                    let type_pairs = fresh_moregen_pairs () in
-                    moregen inst_nongen Covariant type_pairs env pat_inst
-                      subj_inst')))
+        with_typing_root (fun () ->
+            with_univar_pairs [] (fun () ->
+                let type_pairs = fresh_moregen_pairs () in
+                moregen inst_nongen Covariant type_pairs env
+                  pat_inst subj_inst'))
       with
       | () -> subj_inst, Ok (subj_inst_sorts, pat_inst_sorts)
       | exception Moregen trace -> subj_inst, Error trace
@@ -8052,9 +8075,8 @@ let match_class_types ?(trace=true) env pat_sch subj_sch =
           moregen true Covariant type_pairs env row1 row2;
           (* May fail *)
           match
-            Scheduler.Monitor.root (fun () ->
-                try_then_default_all_ivars (fun () ->
-                    moregen_clty trace type_pairs env patt subj))
+            with_typing_root (fun () ->
+                moregen_clty trace type_pairs env patt subj)
           with
           | () -> []
           | exception Moregen_clty res -> res
