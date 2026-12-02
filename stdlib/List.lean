@@ -118,6 +118,12 @@ abbrev listLayout : Layout :=
           (immediates := [⟨0⟩])
     , nullability := .nonNull }
 
+theorem _root_.Oxbow.SemanticTypes.PER.RespectsLayout.nullable {per : PER Value}
+    (respectsLayout : per.RespectsLayout generalValueLayout)
+    : per.RespectsLayout nullableGeneralValueLayout := fun related =>
+  match respectsLayout related with
+  | .value (.nonNull representable) => .value (.nonNull representable)
+
 inductive IsListOfGeneralValues : Nat → Value → Prop where
   | nil : IsListOfGeneralValues 0 (.immediate ⟨0⟩)
   | cons {head tail : Value} {length : Nat}
@@ -390,16 +396,16 @@ def lengthMapWithFields (f list : Value) : Expr :=
 
 theorem lengthMap.holds {Step} [S : StepRelation Step]
     {domain codomain : PER Value}
-    (domainIsGeneralValue : domain.RespectsLayout nullableGeneralValueLayout)
-    (codomainIsGeneralValue : codomain.RespectsLayout nullableGeneralValueLayout)
+    (domainIsGeneralValue : domain.RespectsLayout generalValueLayout)
+    (codomainIsGeneralValue : codomain.RespectsLayout generalValueLayout)
     {f list}
     (fRelated : (@PER.closure Step S domain codomain).eq f f)
     (listRelated : (PER.list domain).eq list list)
     : Reduce Step (lengthMapWithFields f list) (.immediate ⟨1⟩) := by
   obtain ⟨length, isList⟩ :=
-    PER.OxCamlList.isListOfGeneralValues domainIsGeneralValue listRelated
+    PER.OxCamlList.isListOfGeneralValues domainIsGeneralValue.nullable listRelated
   obtain ⟨mapped, mappedIsList, mapReduces⟩ :=
-    mapClosure.reduces codomainIsGeneralValue fRelated isList listRelated
+    mapClosure.reduces codomainIsGeneralValue.nullable fRelated isList listRelated
   apply Reduce.afterSteps
     (Steps.applyFunc (Steps.applyArg (Steps.applyArg (Reduce.toSteps mapReduces))))
   apply Reduce.afterSteps
@@ -567,12 +573,16 @@ example
       kernel_rfl
     split
     next fields computedFields =>
-      intro typeVariables list listRelated _ _ f fRelated _ _
+      intro typeVariables typeVariablesRespectLayouts list listRelated _ _ f fRelated _ _
       rw [computedFields] at computed
       exact
         (congrArg (Reduce Step · (.immediate ⟨1⟩))
           (congrFun (congrFun (Option.some.inj computed) f) list)).mpr
-          (lengthMap.holds sorry sorry fRelated listRelated)
+          (lengthMap.holds
+            (typeVariablesRespectLayouts 1 _ rfl)
+            (typeVariablesRespectLayouts 0 _ rfl)
+            fRelated
+            listRelated)
     next computedNothing =>
       rw [computedNothing] at computed
       cases computed
@@ -588,12 +598,16 @@ example
       kernel_rfl
     split
     next fields computedFields =>
-      intro typeVariables list listRelated _ _ f fRelated _ _
+      intro typeVariables typeVariablesRespectLayouts list listRelated _ _ f fRelated _ _
       rw [computedFields] at computed
       exact
         (congrArg (Reduce Step · (.immediate ⟨1⟩))
           (congrFun (congrFun (Option.some.inj computed) f) list)).mpr
-          (lengthMap.holds sorry sorry fRelated listRelated)
+          (lengthMap.holds
+            (typeVariablesRespectLayouts 1 _ rfl)
+            (typeVariablesRespectLayouts 0 _ rfl)
+            fRelated
+            listRelated)
     next computedNothing =>
       rw [computedNothing] at computed
       cases computed

@@ -698,9 +698,13 @@ and type_decl ({ manifest; arity } : Model.type_decl) : Json.t =
     ; "arity", Json.int arity
     ]
 
-and law ({ params; assumptions; conclusion } : Model.law_decl) : Json.t =
+and law
+    ({ type_parameter_layouts; params; assumptions; conclusion }
+     : Model.law_decl)
+    : Json.t =
   Json.Object
-    [ "params", array val_type params
+    [ "typeParameterLayouts", array parameter_layout type_parameter_layouts
+    ; "params", array val_type params
     ; "assumptions", array expr assumptions
     ; "conclusion", expr conclusion
     ]

@@ -930,6 +930,7 @@ mutual
     | predef (predef : PredefinedType)
 
   structure LawDecl : Type u where
+    typeParameterLayouts : List TypeParameterLayout
     params : List ValType
     assumptions : List Expr
     conclusion : Expr
@@ -970,8 +971,12 @@ mutual
   @[simp]
   def LawDecl.parameterize
       : LawDecl AbstractTypeConstructor -> LawDecl Parametric
-    | { params, assumptions, conclusion } =>
-      { params := params.map (·.parameterize), assumptions, conclusion }
+    | { typeParameterLayouts, params, assumptions, conclusion } =>
+      { typeParameterLayouts
+      , params := params.map (·.parameterize)
+      , assumptions
+      , conclusion
+      }
 
   @[simp]
   def ModuleItemPresentAtRuntime.parameterize

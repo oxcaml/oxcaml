@@ -636,6 +636,10 @@ mutual
     Value.predicateOnValuesInBlock
       (fun moduleBlockValues =>
         ∀ typeVariables : Nat → PER Value,
+        (typeVariablesRespectLayouts
+          : ∀ deBruijn layout,
+            law.typeParameterLayouts[deBruijn]? = .some (.fixedLayout layout) →
+            (typeVariables deBruijn).RespectsLayout layout) →
         @law.toProp! Step S context dependencies typeVariables
           moduleBlockValues)
 
@@ -647,7 +651,11 @@ mutual
       (typeVariables : Nat → PER Value)
       (moduleBlockValues : List Value)
       : LawDecl SemanticTypeConstructor → Prop
-    | { params := paramType :: tailParams, assumptions, conclusion } =>
+    | { typeParameterLayouts
+      , params := paramType :: tailParams
+      , assumptions
+      , conclusion
+      } =>
       let paramSemanticType : PER Value :=
         @paramType.structuralRelationInScope! Step S context dependencies
           typeVariables
@@ -655,7 +663,8 @@ mutual
       ∀ param : Value, (wellTyped : paramSemanticType.eq param param) →
       ∀ layout : Layout, (layoutCanRepresentParam : layout.CanRepresent param) →
       let substituted : LawDecl SemanticTypeConstructor :=
-        { params := tailParams
+        { typeParameterLayouts := typeParameterLayouts
+        , params := tailParams
         , assumptions :=
             assumptions.map
               (Expr.substitute param layoutCanRepresentParam deBruijn)
@@ -664,7 +673,7 @@ mutual
         }
       @substituted.toProp! Step S context dependencies typeVariables
         moduleBlockValues
-    | { params := [], assumptions, conclusion } =>
+    | { params := [], assumptions, conclusion, .. } =>
       let moduleBlockValuesWithAnyLayout : List ValueInLayout :=
         moduleBlockValues.map
           (fun value =>

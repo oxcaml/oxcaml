@@ -232,6 +232,32 @@ let lambda_layout : Lambda.layout -> Model.Layout.t = function
             "Layout not yet implemented: %a"
             Printlambda.layout other))
 
+let jkind_of_type_parameter (t : Types.type_expr) : Types.jkind_lr =
+  begin match Types.get_desc t with
+  | Tvar { jkind; _ }
+  | Tunivar { jkind; _ }
+    -> jkind
+  | _ ->
+    raise
+      (Error.Message
+         (Format.asprintf
+            "type parameter without jkind not yet supported: %a"
+            Printtyp.type_expr t))
+  end
+
+let sort_of_type_parameter ~env (t : Types.type_expr) : Spec.sort option =
+  jkind_of_type_parameter t
+  |> Jkind.disallow_right
+  |> Jkind.sort_option_of_jkind env
+  |> Option.map Jkind.Sort.default_for_transl_and_get
+
+let layout_of_type_parameter ~env (t : Types.type_expr) : Model.Layout.parameter =
+  match sort_of_type_parameter ~env t with
+  | Some sort ->
+    Fixed_layout
+      (Typeopt.layout env Location.none sort t |> lambda_layout)
+  | None -> Layout_polymorphic
+
 let rec lambda (context : context)
     : Lambda.lambda -> Model.Expr.t =
   begin function
@@ -1101,35 +1127,9 @@ and poly
     : Types.type_expr list -> Model.val_type = function
   | [] -> val_type ~env ~module_context ~type_context body
   | var :: variables ->
-    let jkind =
-      begin match Types.get_desc var with
-      | Tvar { jkind; _ }
-      | Tunivar { jkind; _ }
-        -> jkind
-      | _ ->
-        raise
-          (Error.Message
-             (Format.asprintf
-                "type variable without jkind not yet supported: %a"
-                Printtyp.type_expr var))
-      end
-    in
-    let sort_opt =
-      Jkind.disallow_right jkind
-      |> Jkind.sort_option_of_jkind env
-      |> Option.map Jkind.Sort.default_for_transl_and_get
-    in
-    let layout : Model.Layout.parameter =
-      begin match sort_opt with
-      | Some sort ->
-        Fixed_layout
-          (Typeopt.layout env Location.none sort var |> lambda_layout)
-      | None -> Layout_polymorphic
-      end
-    in
     let type_context = var :: type_context in
     Poly
-      { layout
+      { layout = layout_of_type_parameter ~env var
       ; body = poly ~env ~module_context ~type_context body variables
       }
 
@@ -1281,7 +1281,8 @@ and law
     |> bind_variables law_param_ids
   in
   let type_context = law_param_types |> Ctype.free_variables_list in
-  { params =
+  { type_parameter_layouts = List.map (layout_of_type_parameter ~env) type_context
+  ; params =
       List.map (val_type ~env ~module_context ~type_context) law_param_types
   ; assumptions = List.map (spec_expr ~env context) law_assumptions
   ; conclusion = (spec_expr ~env context) law_conclusion

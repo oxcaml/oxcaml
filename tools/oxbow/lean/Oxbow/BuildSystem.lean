@@ -605,6 +605,7 @@ namespace WorkaroundForPr14959
   section LawDecl
     variable (Expr ValType : Type)
     structure LawDecl : Type where
+      typeParameterLayouts : List TypeParameterLayout
       params : List ValType
       assumptions : List Expr
       conclusion : Expr
@@ -612,8 +613,9 @@ namespace WorkaroundForPr14959
   end LawDecl
 
   def LawDecl.toTerm : LawDecl Lean.Expr Lean.Expr → Lean.Expr
-    | { params, assumptions, conclusion } =>
-      mkApp3 (parametric ``Model.LawDecl.mk)
+    | { typeParameterLayouts, params, assumptions, conclusion } =>
+      mkApp4 (parametric ``Model.LawDecl.mk)
+        (toExpr typeParameterLayouts)
         (Lean.Expr.mkList (parametric ``Model.ValType) params)
         (Lean.Expr.mkList (mkConst ``Model.Expr) assumptions)
         conclusion

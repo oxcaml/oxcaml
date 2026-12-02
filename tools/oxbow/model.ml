@@ -567,7 +567,8 @@ and type_decl =
   }
 
 and law_decl =
-  { params : val_type list
+  { type_parameter_layouts : Layout.parameter list
+  ; params : val_type list
   ; assumptions : Expr.t list
   ; conclusion : Expr.t
   }
