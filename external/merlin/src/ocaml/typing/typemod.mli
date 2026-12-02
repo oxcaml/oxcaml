@@ -181,6 +181,7 @@ type error =
       { vars : type_expr list; item : value_description; mty : module_type }
   | Implementation_is_required of string
   | Interface_not_compiled of string
+  | Pack_interface_is_static of string
   | Not_allowed_in_functor_body of Mtype.Contains_type_or_jkind.t
   | Not_includable_in_functor_body of Mtype.Contains_type_or_jkind.t
   | Not_a_packed_module of type_expr
