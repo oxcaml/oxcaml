@@ -70,7 +70,8 @@ let parse_table filename : string list StrTbl.t =
        StrTbl.replace table key vals;
        table
   in
-  In_channel.with_open_text filename @@ In_channel.fold_lines process_line table
+  In_channel.with_open_text filename
+    (fun x -> In_channel.fold_lines process_line table x)
 
 let rec trans_closure ~dst ~src s =
   match StrTbl.find dst s with
