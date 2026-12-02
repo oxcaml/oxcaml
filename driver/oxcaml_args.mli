@@ -97,6 +97,8 @@ module type Oxcaml_options = sig
   val no_zero_alloc_checker_details_extra : unit -> unit
   val zero_alloc_checker_join : int -> unit
   val function_layout : string -> unit
+  val float_op_fusion : unit -> unit
+  val no_float_op_fusion : unit -> unit
   val name_mangling_scheme : string -> unit
   val disable_builtin_check : unit -> unit
   val disable_poll_insertion : unit -> unit
@@ -154,7 +156,6 @@ module type Oxcaml_options = sig
   val flambda2_join_depth : int -> unit
   val flambda2_reaper : unit -> unit
   val no_flambda2_reaper : unit -> unit
-  val reaper_preserve_direct_calls : string -> unit
   val reaper_local_fields : unit -> unit
   val no_reaper_local_fields : unit -> unit
   val reaper_unbox : unit -> unit
@@ -218,9 +219,12 @@ module type Oxcaml_options = sig
   val dfexpr_after : string -> unit
   val dfexpr_annot : unit -> unit
   val dfexpr_annot_after : string -> unit
+  val fexpr_print_branch_annotations : unit -> unit
+  val fexpr_print_fdo_counters : unit -> unit
   val dslot_offsets : unit -> unit
   val dfreshen : unit -> unit
   val dflow : unit -> unit
+  val dsimplified : unit -> unit
   val dsimplify : unit -> unit
   val dreaper : unit -> unit
   val use_cached_generic_functions : unit -> unit
@@ -228,6 +232,8 @@ module type Oxcaml_options = sig
   val target : Clflags.Target.t -> unit
   val jsoo_opt : Clflags.Jsoo_phase.t -> string -> unit
   val jsoo_effects : Clflags.Jsoo_effects.t -> unit
+  val link_jsir : unit -> unit
+  val jsir_inlined_frames : unit -> unit
   val djsir : unit -> unit
   val x : string -> unit
 end

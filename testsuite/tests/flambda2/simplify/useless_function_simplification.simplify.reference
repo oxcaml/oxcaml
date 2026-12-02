@@ -19,9 +19,7 @@ let code inline(always) loopify(never) size(15) newer_version_of(make_0)
   let g = closure g_1_1 @g &my_alloc_region with { x = x; y = y } in
   cont k (g)
 in
-let $camlUseless_function_simplification__make_1 =
-  closure make_0_1 @make &toplevel
-in
+let $make_1 = closure make_0_1 @make &toplevel in
 let code loopify(never) size(15) newer_version_of(h_2)
       h_2_1 (a : imm tagged, b : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -30,9 +28,6 @@ let code loopify(never) size(15) newer_version_of(h_2)
   let g = closure g_1_1 @g &my_alloc_region with { x = a; y = b } in
   cont k (g)
 in
-let $camlUseless_function_simplification__h_2 = closure h_2_1 @h &toplevel in
-let $camlUseless_function_simplification =
-  Block 0 ($camlUseless_function_simplification__make_1,
-           $camlUseless_function_simplification__h_2)
-in
-cont done ($camlUseless_function_simplification)
+let $h_2 = closure h_2_1 @h &toplevel in
+let $. = Block 0 ($make_1, $h_2) in
+cont done ($.)

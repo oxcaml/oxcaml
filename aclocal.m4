@@ -267,8 +267,9 @@ dnl Probe whether the assembler accepts an ELF section with the "o"
 dnl (SHF_LINK_ORDER) flag whose linked-to section is given by a symbol, as
 dnl used by -frametable-sections.  GNU as accepts the symbol form from
 dnl binutils 2.35; older versions reject it or accept it with a warning, so
-dnl any diagnostic counts as failure.  On arm64, "@" starts a comment, so the
-dnl section type is spelled "%progbits".
+dnl any diagnostic counts as failure.  The section type is spelled
+dnl "%progbits" because every assembler accepts that, whereas on 32-bit ARM
+dnl "@" starts a comment.
 AC_DEFUN([OCAML_AS_HAS_LINK_ORDER_SECTIONS], [
   AC_MSG_CHECKING([whether the assembler supports link-order sections])
   OCAML_CC_SAVE_VARIABLES
@@ -283,16 +284,12 @@ AC_DEFUN([OCAML_AS_HAS_LINK_ORDER_SECTIONS], [
   # Treat any output on stderr as failure
   ac_c_werror_flag=yes
 
-  AS_CASE([$arch],
-    [arm64], [link_order_section_type='%progbits'],
-    [link_order_section_type='@progbits'])
-
   AC_COMPILE_IFELSE(
     [AC_LANG_SOURCE([
         .text
 foo:
         .long   0
-        .section .caml_frametable,"ao",$link_order_section_type,foo
+        .section .caml_frametable,"ao",%progbits,foo
         .long   0
     ])],
     [frametable_sections=true
@@ -308,7 +305,6 @@ dnl Probe the order in which the assembler takes the arguments of a section
 dnl that is both link-order ("o") and in a group ("G"), as used for the frame
 dnl descriptors of weak functions.  GNU as and LLVM from version 18 take the
 dnl linked-to symbol first; earlier versions of LLVM take the group first.
-dnl Uses $link_order_section_type from OCAML_AS_HAS_LINK_ORDER_SECTIONS.
 AC_DEFUN([OCAML_AS_LINK_ORDER_GROUP_SYNTAX], [
   AC_MSG_CHECKING([the argument order of link-order sections in groups])
   OCAML_CC_SAVE_VARIABLES
@@ -325,22 +321,22 @@ AC_DEFUN([OCAML_AS_LINK_ORDER_GROUP_SYNTAX], [
 
   AC_COMPILE_IFELSE(
     [AC_LANG_SOURCE([
-        .section .text.foo,"axG",$link_order_section_type,foo,comdat
+        .section .text.foo,"axG",%progbits,foo,comdat
         .weak   foo
 foo:
         .long   0
-        .section caml_frametable,"aoG",$link_order_section_type,foo,foo,comdat
+        .section caml_frametable,"aoG",%progbits,foo,foo,comdat
         .long   0
     ])],
     [link_order_group_syntax='Some Link_symbol_first'
     AC_MSG_RESULT([linked-to symbol first])],
     [AC_COMPILE_IFELSE(
       [AC_LANG_SOURCE([
-        .section .text.foo,"axG",$link_order_section_type,foo,comdat
+        .section .text.foo,"axG",%progbits,foo,comdat
         .weak   foo
 foo:
         .long   0
-        .section caml_frametable,"aoG",$link_order_section_type,foo,comdat,foo
+        .section caml_frametable,"aoG",%progbits,foo,comdat,foo
         .long   0
       ])],
       [link_order_group_syntax='Some Group_first'

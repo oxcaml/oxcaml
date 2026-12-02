@@ -378,6 +378,10 @@ val parameterised_modules : bool
 val syntax_quotations : bool
 (** Whether quote [<[_]>] and splice [$] syntax is enabled. *)
 
+val legacy_mode_syntax : bool
+(** Whether the legacy [local_] and [global_] mode syntax is accepted by
+    default. *)
+
 (** Access to configuration values *)
 val print_config : out_channel -> unit
 
@@ -446,6 +450,33 @@ val has_avx512bw : bool
 
 val has_avx512vl : bool
 (* Whether the compiler was configured on a machine with AVX512VL *)
+
+val has_avx512bf16 : bool
+(* Whether the compiler was configured on a machine with AVX512_BF16 *)
+
+val has_vpclmulqdq : bool
+(* Whether the compiler was configured on a machine with VPCLMULQDQ *)
+
+val has_avx512vbmi : bool
+(* Whether the compiler was configured on a machine with AVX512_VBMI *)
+
+val has_avx512vbmi2 : bool
+(* Whether the compiler was configured on a machine with AVX512_VBMI2 *)
+
+val has_vaes : bool
+(* Whether the compiler was configured on a machine with VAES *)
+
+val has_avx512bitalg : bool
+(* Whether the compiler was configured on a machine with AVX512_BITALG *)
+
+val has_avx512vpopcntdq : bool
+(* Whether the compiler was configured on a machine with AVX512_VPOPCNTDQ *)
+
+val has_avx512ifma : bool
+(* Whether the compiler was configured on a machine with AVX512_IFMA *)
+
+val has_gfni : bool
+(* Whether the compiler was configured on a machine with GFNI *)
 
 val oxcaml_dwarf : bool
 (* Whether OxCaml DWARF is used by default *)

@@ -65,7 +65,7 @@ let unboxed_product_uninitialized_array_check loc array_kind =
 let event_before loc exp lam = match lam with
 | Lstaticraise (_,_) -> lam
 | _ ->
-  if !Clflags.debug && not (Clflags.target_is_native ())
+  if !Clflags.debug && Clflags.target_is_bytecode ()
   then Levent(lam, {lev_loc = loc;
                     lev_kind = Lev_before;
                     lev_repr = None;
@@ -73,7 +73,7 @@ let event_before loc exp lam = match lam with
   else lam
 
 let event_after loc exp lam =
-  if !Clflags.debug && not (Clflags.target_is_native ())
+  if !Clflags.debug && Clflags.target_is_bytecode ()
   then Levent(lam, {lev_loc = loc;
                     lev_kind = Lev_after exp.exp_type;
                     lev_repr = None;
@@ -2855,8 +2855,6 @@ let lambda_primitive_needs_event_after = function
   | Punboxed_int32_array_set_vec _ | Punboxed_int64_array_set_vec _
   | Punboxed_nativeint_array_set_vec _
   | Pjoin_vec256 | Psplit_vec256
-  | Preinterpret_boxed_vector_as_tuple _
-  | Preinterpret_tuple_as_boxed_vector _
   | Pget_idx _ | Pset_idx _
   | Pget_ptr _ | Pset_ptr _
   | Pget_ext_ptr _ | Pset_ext_ptr _
@@ -2925,6 +2923,9 @@ let lambda_primitive_needs_event_after = function
   | Pbox_vector (_, _)
   | Pbox_mask _
   | Punbox_unit
+  | Preinterpret_boxed_vector_as_tuple _
+  | Preinterpret_tuple_as_boxed_vector _
+  | Preinterpret_boxed_mask_as_tuple | Preinterpret_tuple_as_boxed_mask
     -> false
   | Pmakearray (Punspecializedarray, _, _)
   | Pmakearray_dynamic (Punspecializedarray, _, _) ->

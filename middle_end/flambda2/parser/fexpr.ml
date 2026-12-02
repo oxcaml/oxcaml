@@ -20,7 +20,12 @@ type compilation_unit =
     linkage_name : string option (* defaults to same as ident *)
   }
 
-type symbol = (compilation_unit option * string) located
+type qualname =
+  | Unqualified of string  (** `$shortname` *)
+  | Qualified of compilation_unit option * string option
+      (** `$.`, `$.longname`, `$Other_unit.` and `$Other_unit.longname` *)
+
+type symbol = qualname located
 
 type immediate = string
 
@@ -200,7 +205,15 @@ type coercion =
 
 type kinded_parameter =
   { param : variable;
-    kind : kind_with_subkind option
+    kind : kind_with_subkind option;
+    needed_by_phantom_let : bool
+        (** Whether the variable is needed by phantom lets (see
+            [Num_occurrences.By_name_mode.needed_by_phantom_let]): it is
+            referenced by the defining expression of at least one phantom let
+            within the scope of its binder, and is of a kind whose values such
+            expressions can evaluate. Printed as "needed_by_phantom_let". This
+            is derived from the occurrence counts recorded in Flambda terms, so
+            it is ignored when converting to Flambda. *)
   }
 
 type name =
@@ -311,7 +324,8 @@ type apply =
     alloc_mode : region alloc_mode_for_applications;
     arities : function_arities option;
     inlined : inlined_attribute option;
-    inlining_state : inlining_state option
+    inlining_state : inlining_state option;
+    callsite_counter : Fdo_counter.t option
   }
 
 type size = int
@@ -334,9 +348,15 @@ type expr =
   | Apply_cont of apply_cont
   | Switch of
       { scrutinee : simple;
-        cases : (int * apply_or_inlined_cont) list
+        cases : switch_case list
       }
   | Invalid
+
+and switch_case =
+  { tag : int;
+    action : apply_or_inlined_cont;
+    annotations : Branch_annotations.t
+  }
 
 and apply_or_inlined_cont =
   | Inlined_goto of expr
@@ -354,11 +374,14 @@ and one_value_slot =
 and let_ =
   { bindings : let_binding list;
     value_slots : value_slots option;
-    body : expr
+    body : expr;
+    is_phantom : bool
   }
 
 and let_binding =
   { var : variable;
+    needed_by_phantom_let : bool;
+        (** See [kinded_parameter]; only set at normal name mode. *)
     defining_expr : named
   }
 
@@ -415,7 +438,7 @@ and code =
     recursive : is_recursive;
     inline : inline_attribute option;
     params_and_body : params_and_body;
-    code_size : code_size;
+    code_size : code_size option;
     is_tupled : bool;
     stub : bool;
     loopify : loopify_attribute option;
