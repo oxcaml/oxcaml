@@ -1,10 +1,43 @@
 {
   "letBinding": {
-    "bound": {"function": {"body": {"var": {"deBruijn": 0}}}},
+    "layout": {
+      "value": {
+        "valueKind": {"nonNull": "generalValue", "nullability": "nonNull"}
+      }
+    },
+    "bound": {
+      "function": {
+        "layout": {
+          "value": {
+            "valueKind": {
+              "nonNull": "generalValue",
+              "nullability": "nullable"
+            }
+          }
+        },
+        "body": {"var": {"deBruijn": 0}}
+      }
+    },
     "body": {
       "letBinding": {
+        "layout": {
+          "value": {
+            "valueKind": {
+              "nonNull": "generalValue",
+              "nullability": "nonNull"
+            }
+          }
+        },
         "bound": {
           "function": {
+            "layout": {
+              "value": {
+                "valueKind": {
+                  "nonNull": "immediate",
+                  "nullability": "nonNull"
+                }
+              }
+            },
             "body": {
               "switch": {
                 "scrutinee": {

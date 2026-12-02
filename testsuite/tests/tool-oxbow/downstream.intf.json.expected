@@ -3,23 +3,27 @@
     "absent": [],
     "present": [
       {
-        "val": {
-          "valType": {
-            "constr": {
-              "constructor": {"predef": {"predef": "option"}},
-              "args": [
-                {
-                  "constr": {
-                    "constructor": {
-                      "inModule": {
-                        "within": {"compilationUnit": {"name": "Even"}},
-                        "index": 0
-                      }
-                    },
-                    "args": []
+        "kind": "Val",
+        "name": "three_opt",
+        "item": {
+          "val": {
+            "valType": {
+              "constr": {
+                "constructor": {"predef": {"predef": "option"}},
+                "args": [
+                  {
+                    "constr": {
+                      "constructor": {
+                        "inModule": {
+                          "within": {"compilationUnit": {"name": "Even"}},
+                          "index": 0
+                        }
+                      },
+                      "args": []
+                    }
                   }
-                }
-              ]
+                ]
+              }
             }
           }
         }

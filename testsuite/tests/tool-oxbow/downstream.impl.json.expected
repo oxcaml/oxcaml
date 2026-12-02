@@ -1,5 +1,29 @@
 {
   "letBinding": {
+    "layout": {
+      "value": {
+        "valueKind": {
+          "nonNull": {
+            "variant": {
+              "blockCtorKinds": [
+                {
+                  "tag": 0,
+                  "shape": {
+                    "uniform": {
+                      "valueKinds": [
+                        {"nonNull": "generalValue", "nullability": "nonNull"}
+                      ]
+                    }
+                  }
+                }
+              ],
+              "immediates": [{"bitsAboveLsb": 0}]
+            }
+          },
+          "nullability": "nonNull"
+        }
+      }
+    },
     "bound": {
       "apply": {
         "func": {

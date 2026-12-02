@@ -4,12 +4,21 @@ open Oxbow.SemanticTypes
 open Oxbow.Model
 open Oxbow.Reduction
 
+abbrev immediateLayout : Layout :=
+  .value { nonNull := .immediate, nullability := .nonNull }
+
+abbrev generalValueLayout : Layout :=
+  .value { nonNull := .generalValue, nullability := .nonNull }
+
+abbrev nullableGeneralValueLayout : Layout :=
+  .value { nonNull := .generalValue, nullability := .nullable }
+
 @[simp]
 abbrev getIsEvenConclusion : Expr :=
   .apply
     (.apply
-      (.function
-        (.function
+      (.function nullableGeneralValueLayout
+        (.function nullableGeneralValueLayout
           (.apply
             (.apply
               (.primitive (.cCall "caml_equal"))
@@ -17,8 +26,8 @@ abbrev getIsEvenConclusion : Expr :=
             (.var 0))))
       (.apply
         (.apply
-          (.function
-            (.function
+          (.function immediateLayout
+            (.function immediateLayout
               (.scalarOperation
                 (.binary
                   .int
@@ -33,15 +42,15 @@ abbrev getIsEvenConclusion : Expr :=
 abbrev createEvenAssumption : Expr :=
   .apply
     (.apply
-      (.function
-        (.function
+      (.function nullableGeneralValueLayout
+        (.function nullableGeneralValueLayout
           (.apply
             (.apply (.primitive (.cCall "caml_equal")) (.var 1))
             (.var 0))))
       (.apply
         (.apply
-          (.function
-            (.function
+          (.function immediateLayout
+            (.function immediateLayout
               (.scalarOperation
                 (.binary
                   .int
@@ -56,8 +65,8 @@ abbrev createEvenAssumption : Expr :=
 abbrev createEvenConclusion : Expr :=
   .apply
     (.apply
-      (.function
-        (.function
+      (.function nullableGeneralValueLayout
+        (.function nullableGeneralValueLayout
           (.apply
             (.apply (.primitive (.cCall "caml_equal")) (.var 1))
             (.var 0))))
@@ -72,15 +81,15 @@ abbrev createEvenConclusion : Expr :=
 abbrev createOddAssumption : Expr :=
   .apply
     (.apply
-      (.function
-        (.function
+      (.function nullableGeneralValueLayout
+        (.function nullableGeneralValueLayout
           (.apply
             (.apply (.primitive (.cCall "caml_equal")) (.var 1))
             (.var 0))))
       (.apply
         (.apply
-          (.function
-            (.function
+          (.function immediateLayout
+            (.function immediateLayout
               (.scalarOperation
                 (.binary
                   .int
@@ -95,8 +104,8 @@ abbrev createOddAssumption : Expr :=
 abbrev createOddConclusion : Expr :=
   .apply
     (.apply
-      (.function
-        (.function
+      (.function nullableGeneralValueLayout
+        (.function nullableGeneralValueLayout
           (.apply
             (.apply (.primitive (.cCall "caml_equal")) (.var 1))
             (.var 0))))
@@ -115,17 +124,20 @@ abbrev expectedInterface : ModuleType Parametric :=
     (absent :=
       [ .typeDecl { manifest := .abstract .parametric, arity := 0 }
       , .law
-          { params := [.constr (.inModule (.inContext 0) 0) []]
+          { typeParameterLayouts := []
+          , params := [.constr (.inModule (.inContext 0) 0) []]
           , assumptions := []
           , conclusion := getIsEvenConclusion
           }
       , .law
-          { params := [.constr (.predef .int) []]
+          { typeParameterLayouts := []
+          , params := [.constr (.predef .int) []]
           , assumptions := [createEvenAssumption]
           , conclusion := createEvenConclusion
           }
       , .law
-          { params := [.constr (.predef .int) []]
+          { typeParameterLayouts := []
+          , params := [.constr (.predef .int) []]
           , assumptions := [createOddAssumption]
           , conclusion := createOddConclusion
           }
@@ -133,7 +145,7 @@ abbrev expectedInterface : ModuleType Parametric :=
     (present := [.val create, .val get])
 
 abbrev expectedImplementation : Expr :=
-  let get : Expr := .function (Expr.var 0)
+  let get : Expr := .function nullableGeneralValueLayout (Expr.var 0)
   let intMod : BinaryScalarOperation := .integral (.modulo true .signed)
   let immZero : Immediate := { bitsAboveLsb := 0 }
   let argModTwo : Expr := .scalarOperation (.binary .int intMod (.var 0) (.imm 2))
@@ -143,10 +155,11 @@ abbrev expectedImplementation : Expr :=
     { immediate := immZero, body := .imm 0 }
   let bodyIfTrue : Expr := .apply (.primitive (.makeBlock .immutable 1 0)) (.var 0)
   let create : Expr :=
-    .function (.switch argIsEven 2 0 [bodyIfFalse] [] (.some bodyIfTrue))
+    .function immediateLayout
+      (.switch argIsEven 2 0 [bodyIfFalse] [] (.some bodyIfTrue))
 
-  .letBinding get
-    (.letBinding create
+  .letBinding generalValueLayout get
+    (.letBinding generalValueLayout create
       (.apply
         (.apply
           (.primitive (.makeBlock .immutable 2 0))
@@ -190,17 +203,20 @@ abbrev refinedInterface : ModuleType SemanticTypeConstructor :=
     (absent :=
       [ .typeDecl { manifest := .abstract evenImmediates, arity := 0 }
       , .law
-          { params := [.constr (.inModule (.inContext 0) 0) []]
+          { typeParameterLayouts := []
+          , params := [.constr (.inModule (.inContext 0) 0) []]
           , assumptions := []
           , conclusion := getIsEvenConclusion
           }
       , .law
-          { params := [.constr (.predef .int) []]
+          { typeParameterLayouts := []
+          , params := [.constr (.predef .int) []]
           , assumptions := [createEvenAssumption]
           , conclusion := createEvenConclusion
           }
       , .law
-          { params := [.constr (.predef .int) []]
+          { typeParameterLayouts := []
+          , params := [.constr (.predef .int) []]
           , assumptions := [createOddAssumption]
           , conclusion := createOddConclusion
           }
@@ -222,34 +238,49 @@ abbrev expectedRelation {Step} [S : StepRelation Step] : PER Value :=
         PER.emptyList))
   |> PER.law
        (fun moduleBlockValues =>
+          let moduleBlockValues : List ValueInLayout :=
+            moduleBlockValues.map fun value =>
+              { value, layout := .top, layoutCanRepresentValue := .top }
           ∀ i : Value,
           PER.immediate.eq i i →
+          ∀ layout : Layout,
+          (iRepresentable : layout.CanRepresent i) →
           ( createOddAssumption
-            |>.substitute i
+            |>.substitute i iRepresentable
             |>.substituteAll moduleBlockValues
             |> reducesToTrue ) →
           ( createOddConclusion
-            |>.substitute i
+            |>.substitute i iRepresentable
             |>.substituteAll moduleBlockValues
             |> reducesToTrue ))
   |> PER.law
        (fun moduleBlockValues =>
+          let moduleBlockValues : List ValueInLayout :=
+            moduleBlockValues.map fun value =>
+              { value, layout := .top, layoutCanRepresentValue := .top }
           ∀ i : Value,
           PER.immediate.eq i i →
+          ∀ layout : Layout,
+          (iRepresentable : layout.CanRepresent i) →
           ( createEvenAssumption
-            |>.substitute i
+            |>.substitute i iRepresentable
             |>.substituteAll moduleBlockValues
             |> reducesToTrue ) →
           ( createEvenConclusion
-            |>.substitute i
+            |>.substitute i iRepresentable
             |>.substituteAll moduleBlockValues
             |> reducesToTrue ))
   |> PER.law
        (fun moduleBlockValues =>
+          let moduleBlockValues : List ValueInLayout :=
+            moduleBlockValues.map fun value =>
+              { value, layout := .top, layoutCanRepresentValue := .top }
           ∀ e : Value,
           evenImmediates.eq e e →
+          ∀ layout : Layout,
+          (eRepresentable : layout.CanRepresent e) →
           ( getIsEvenConclusion
-            |>.substitute e
+            |>.substitute e eRepresentable
             |>.substituteAll moduleBlockValues
             |> reducesToTrue ))
 
@@ -262,7 +293,7 @@ example {Step} [S : StepRelation Step]
 @[simp]
 abbrev expectedValue : Value :=
   .tagZeroImmutableBlock
-    [ .closure
+    [ .closure immediateLayout
         (.switch
           (.apply
             (.apply
@@ -274,7 +305,7 @@ abbrev expectedValue : Value :=
           [{ immediate := { bitsAboveLsb := 0 }, body := .imm 0 }]
           []
           (.some (.apply (.primitive (.makeBlock .immutable 1 0)) (.var 0)))),
-      .closure (.var 0) ]
+      .closure nullableGeneralValueLayout (.var 0) ]
 
 theorem implementationReducesToValue
     : Oxbow.Extracted.Even.implementation.mustReduceTo
@@ -286,13 +317,7 @@ theorem implementationReducesToValue
   subst context implementation
   obtain ⟨⟩ := signaturesRefineDependencies
   obtain ⟨⟩ := dependenciesInhabitTheirSignatures
-  simp
-  apply Reduce.step; apply S.letBinding; apply S.function
-  apply Reduce.step; apply S.letBindingValue; simp
-  apply Reduce.step; apply S.letBinding; apply S.function
-  apply Reduce.step; apply S.letBindingValue; simp
-  apply Reduce.step; apply S.makeBlock; rfl
-  apply Reduce.alreadyReduced
+  exact Expr.reduceToValueWithFuel?.refinesReduction (fuel := 10) rfl
 
 theorem lsbZeroIfModTwoZero {bits : BitVec 63} (remainderZero : bits.srem 2 = 0)
     : bits[0] = false := by
@@ -312,14 +337,16 @@ theorem modTwoZeroIfLsbZero {bits : BitVec 63} (lsbZero : bits[0] = false)
 
 theorem ifInputRelationIsEqualityThenDiagonalSufficesForExtensionality
     {Step : Expr → Expr → Prop} [S : StepRelation Step]
-    {domain codomain : PER Value} {body : Expr}
+    {layout : Layout} {domain codomain : PER Value} {body : Expr}
+    (domainRespectsLayout : domain.RespectsLayout layout)
     (domainIsEquality : ∀ {lhs rhs}, domain.eq lhs rhs → lhs = rhs)
     (totalAndRelated :
-      ∀ {input}, domain.eq input input →
-      ∃ output, Reduce Step (body.substitute input) output ∧ codomain.eq output output)
-    : (@PER.extensionality Step S domain codomain).eq body body := by
-  constructor
-  intro input₁ input₂ inputsRelated
+      ∀ {input} (inDomain : domain.eq input input),
+      ∃ output,
+        Reduce Step (body.substitute input (domainRespectsLayout inDomain)) output ∧
+        codomain.eq output output)
+    : (@PER.extensionality Step S layout domain codomain).eq body body := by
+  refine .extensionality domainRespectsLayout fun {input₁ input₂} inputsRelated => ?_
   cases domainIsEquality inputsRelated
   obtain ⟨output, reduction, related⟩ := totalAndRelated inputsRelated
   exact ⟨output, output, reduction, reduction, related⟩
@@ -336,14 +363,14 @@ example
   obtain ⟨⟩ :=
     S.deterministic reduction₁
       (implementationReducesToValue signaturesRefineDependencies
-        (dependenciesInhabitTheirSignatures.forAllPairs fun {a b c} related => by
+        (dependenciesInhabitTheirSignatures.ForAllPairs fun {a b c} related => by
           obtain ⟨_, _⟩ := a; obtain ⟨_, _⟩ := b; obtain ⟨_, _⟩ := c
           obtain ⟨namesAgree, -, related⟩ := related
           exact ⟨namesAgree, PER.transitive _ related (PER.symmetric _ related)⟩))
   obtain ⟨⟩ :=
     S.deterministic reduction₂
       (implementationReducesToValue signaturesRefineDependencies
-        (dependenciesInhabitTheirSignatures.flip.forAllPairs
+        (dependenciesInhabitTheirSignatures.flip.ForAllPairs
           fun {a c b} related => by
             obtain ⟨_, _⟩ := a; obtain ⟨_, _⟩ := b; obtain ⟨_, _⟩ := c
             obtain ⟨namesAgree₀₁, namesAgree₁₂, related⟩ := related
@@ -358,6 +385,7 @@ example
     constructor
     · constructor
       apply ifInputRelationIsEqualityThenDiagonalSufficesForExtensionality
+        fun related => by cases related; exact .value (.nonNull .immediate)
       · rintro _ _ ⟨⟩; rfl
       · rintro _ ⟨⟩
         rename_i bits
@@ -388,11 +416,12 @@ example
     · constructor
       · constructor
         apply ifInputRelationIsEqualityThenDiagonalSufficesForExtensionality
+          fun related => by cases related; exact .value (.nonNull .generalValueImmediate)
         · rintro _ _ ⟨⟩; rfl
         · rintro _ ⟨⟩
           exact ⟨_, by simp; exact .alreadyReduced, PER.Immediate.imm⟩
       · constructor
-  · simp; intro i iIsInt iIsOdd
+  · simp; intro i iIsInt _ _ iIsOdd
     cases iIsInt with | @imm i =>
     have iModTwoReducesToOne
         : Value.immediate ⟨1⟩ =
@@ -400,30 +429,30 @@ example
       apply S.deterministic iIsOdd
       apply Reduce.step; apply S.applyFunc; apply S.applyFunc; apply S.function
       apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyFunc; apply S.function
-      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyValues; simp
+      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyValues (.value (.nonNull .immediate)); simp
       apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.function
-      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyValues; simp
+      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyValues (.value (.nonNull .immediate)); simp
       apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.binaryValues; rfl
-      apply Reduce.step; apply S.applyFunc; apply S.applyValues; simp
+      apply Reduce.step; apply S.applyFunc; apply S.applyValues (.value (.nonNull .generalValueImmediate)); simp
       apply Reduce.step; apply S.applyFunc; apply S.function
-      apply Reduce.step; apply S.applyValues; simp
+      apply Reduce.step; apply S.applyValues (.value (.nonNull .generalValueImmediate)); simp
       apply Reduce.step; apply S.camlEqualImmediates; simp
       apply Reduce.alreadyReduced
     have odd : i.srem 2#63 = 1#63 := by
       split at iModTwoReducesToOne
       · assumption
       · simp at iModTwoReducesToOne
-    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyValues; simp
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyValues (.value (.nonNull .immediate)); simp
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.switchScrutinee; apply S.applyFunc; apply S.applyArg; apply S.binaryValues; rfl
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.switchScrutinee; apply S.physicalEqualityImmediates; simp [odd]
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.switchValue; rfl; simp
     apply Reduce.step; apply S.applyFunc; apply S.applyFunc; apply S.function
-    apply Reduce.step; apply S.applyFunc; apply S.applyValues; simp
+    apply Reduce.step; apply S.applyFunc; apply S.applyValues (.value (.nonNull .generalValueImmediate)); simp
     apply Reduce.step; apply S.applyFunc; apply S.function
-    apply Reduce.step; apply S.applyValues; simp
+    apply Reduce.step; apply S.applyValues (.value (.nonNull .generalValueImmediate)); simp
     apply Reduce.step; apply S.camlEqualImmediates; simp
     apply Reduce.alreadyReduced
-  · simp; intro i iIsInt iIsOdd
+  · simp; intro i iIsInt _ _ iIsOdd
     cases iIsInt with | @imm i =>
     have iModTwoReducesToOne
         : Value.immediate ⟨1⟩ =
@@ -431,30 +460,30 @@ example
       apply S.deterministic iIsOdd
       apply Reduce.step; apply S.applyFunc; apply S.applyFunc; apply S.function
       apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyFunc; apply S.function
-      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyValues; simp
+      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyValues (.value (.nonNull .immediate)); simp
       apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.function
-      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyValues; simp
+      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyValues (.value (.nonNull .immediate)); simp
       apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.binaryValues; rfl
-      apply Reduce.step; apply S.applyFunc; apply S.applyValues; simp
+      apply Reduce.step; apply S.applyFunc; apply S.applyValues (.value (.nonNull .generalValueImmediate)); simp
       apply Reduce.step; apply S.applyFunc; apply S.function
-      apply Reduce.step; apply S.applyValues; simp
+      apply Reduce.step; apply S.applyValues (.value (.nonNull .generalValueImmediate)); simp
       apply Reduce.step; apply S.camlEqualImmediates; simp
       apply Reduce.alreadyReduced
     have odd : i.srem 2#63 = 1#63 := by
       split at iModTwoReducesToOne
       · assumption
       · simp at iModTwoReducesToOne
-    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyValues; simp
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyValues (.value (.nonNull .immediate)); simp
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.switchScrutinee; apply S.applyFunc; apply S.applyArg; apply S.binaryValues; rfl
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.switchScrutinee; apply S.physicalEqualityImmediates; simp [odd]
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.switchValue; rfl; simp
     apply Reduce.step; apply S.applyFunc; apply S.applyFunc; apply S.function
-    apply Reduce.step; apply S.applyFunc; apply S.applyValues; simp
+    apply Reduce.step; apply S.applyFunc; apply S.applyValues (.value (.nonNull .generalValueImmediate)); simp
     apply Reduce.step; apply S.applyFunc; apply S.function
-    apply Reduce.step; apply S.applyValues; simp
+    apply Reduce.step; apply S.applyValues (.value (.nonNull .generalValueImmediate)); simp
     apply Reduce.step; apply S.camlEqualImmediates; simp
     apply Reduce.alreadyReduced
-  · simp; intro i iIsInt iIsEven
+  · simp; intro i iIsInt _ _ iIsEven
     cases iIsInt with | @imm i =>
     have iModTwoReducesToZero
         : Value.immediate ⟨1⟩ =
@@ -462,20 +491,20 @@ example
       apply S.deterministic iIsEven
       apply Reduce.step; apply S.applyFunc; apply S.applyFunc; apply S.function
       apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyFunc; apply S.function
-      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyValues; simp
+      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyValues (.value (.nonNull .immediate)); simp
       apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.function
-      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyValues; simp
+      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyValues (.value (.nonNull .immediate)); simp
       apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.binaryValues; rfl
-      apply Reduce.step; apply S.applyFunc; apply S.applyValues; simp
+      apply Reduce.step; apply S.applyFunc; apply S.applyValues (.value (.nonNull .generalValueImmediate)); simp
       apply Reduce.step; apply S.applyFunc; apply S.function
-      apply Reduce.step; apply S.applyValues; simp
+      apply Reduce.step; apply S.applyValues (.value (.nonNull .generalValueImmediate)); simp
       apply Reduce.step; apply S.camlEqualImmediates; simp
       apply Reduce.alreadyReduced
     have even : i.srem 2#63 = 0#63 := by
       split at iModTwoReducesToZero
       · assumption
       · simp at iModTwoReducesToZero
-    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.applyValues; simp
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.applyValues (.value (.nonNull .immediate)); simp
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.switchScrutinee; apply S.applyFunc; apply S.applyArg; apply S.binaryValues; rfl
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.switchScrutinee; apply S.physicalEqualityImmediates; simp [even]
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.switchValue; rfl
@@ -483,7 +512,7 @@ example
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.makeBlock; rfl; simp
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg
     all_goals sorry
-  · simp; intro i iIsInt iIsEven
+  · simp; intro i iIsInt _ _ iIsEven
     cases iIsInt with | @imm i =>
     have iModTwoReducesToZero
         : Value.immediate ⟨1⟩ =
@@ -491,20 +520,20 @@ example
       apply S.deterministic iIsEven
       apply Reduce.step; apply S.applyFunc; apply S.applyFunc; apply S.function
       apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyFunc; apply S.function
-      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyValues; simp
+      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyValues (.value (.nonNull .immediate)); simp
       apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.function
-      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyValues; simp
+      apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyValues (.value (.nonNull .immediate)); simp
       apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.binaryValues; rfl
-      apply Reduce.step; apply S.applyFunc; apply S.applyValues; simp
+      apply Reduce.step; apply S.applyFunc; apply S.applyValues (.value (.nonNull .generalValueImmediate)); simp
       apply Reduce.step; apply S.applyFunc; apply S.function
-      apply Reduce.step; apply S.applyValues; simp
+      apply Reduce.step; apply S.applyValues (.value (.nonNull .generalValueImmediate)); simp
       apply Reduce.step; apply S.camlEqualImmediates; simp
       apply Reduce.alreadyReduced
     have even : i.srem 2#63 = 0#63 := by
       split at iModTwoReducesToZero
       · assumption
       · simp at iModTwoReducesToZero
-    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.applyValues; simp
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.applyValues (.value (.nonNull .immediate)); simp
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.switchScrutinee; apply S.applyFunc; apply S.applyArg; apply S.binaryValues; rfl
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.switchScrutinee; apply S.physicalEqualityImmediates; simp [even]
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.switchValue; rfl
@@ -512,33 +541,33 @@ example
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg; apply S.applyArg; apply S.makeBlock; rfl; simp
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyArg
     all_goals sorry
-  · simp; intro e iIsEvenImm
+  · simp; intro e iIsEvenImm _ _
     cases iIsEvenImm with | @refinedImm i lsbIsZero =>
     have modTwoIsZero := modTwoZeroIfLsbZero lsbIsZero; simp at modTwoIsZero
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyFunc; apply S.function
-    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyArg; apply S.applyValues; simp
-    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyValues; simp
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyArg; apply S.applyValues (.value (.nonNull .generalValueImmediate)); simp
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyValues (.value (.nonNull .immediate)); simp
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.function
-    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyValues; simp
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyValues (.value (.nonNull .immediate)); simp
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.binaryValues; rfl
     apply Reduce.step; apply S.applyFunc; apply S.applyFunc; apply S.function
-    apply Reduce.step; apply S.applyFunc; apply S.applyValues; simp
+    apply Reduce.step; apply S.applyFunc; apply S.applyValues (.value (.nonNull .generalValueImmediate)); simp
     apply Reduce.step; apply S.applyFunc; apply S.function
-    apply Reduce.step; apply S.applyValues; simp
+    apply Reduce.step; apply S.applyValues (.value (.nonNull .generalValueImmediate)); simp
     apply Reduce.step; apply S.camlEqualImmediates; simp [modTwoIsZero]
     apply Reduce.alreadyReduced
-  · simp; intro e iIsEvenImm
+  · simp; intro e iIsEvenImm _ _
     cases iIsEvenImm with | @refinedImm i lsbIsZero =>
     have modTwoIsZero := modTwoZeroIfLsbZero lsbIsZero; simp at modTwoIsZero
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyFunc; apply S.function
-    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyArg; apply S.applyValues; simp
-    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyValues; simp
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyArg; apply S.applyValues (.value (.nonNull .generalValueImmediate)); simp
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.applyValues (.value (.nonNull .immediate)); simp
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyFunc; apply S.function
-    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyValues; simp
+    apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.applyValues (.value (.nonNull .immediate)); simp
     apply Reduce.step; apply S.applyFunc; apply S.applyArg; apply S.binaryValues; rfl
     apply Reduce.step; apply S.applyFunc; apply S.applyFunc; apply S.function
-    apply Reduce.step; apply S.applyFunc; apply S.applyValues; simp
+    apply Reduce.step; apply S.applyFunc; apply S.applyValues (.value (.nonNull .generalValueImmediate)); simp
     apply Reduce.step; apply S.applyFunc; apply S.function
-    apply Reduce.step; apply S.applyValues; simp
+    apply Reduce.step; apply S.applyValues (.value (.nonNull .generalValueImmediate)); simp
     apply Reduce.step; apply S.camlEqualImmediates; simp [modTwoIsZero]
     apply Reduce.alreadyReduced

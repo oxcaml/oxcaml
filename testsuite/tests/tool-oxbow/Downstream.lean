@@ -11,12 +11,22 @@ abbrev expectedInterface : ModuleType Parametric :=
 
   .signature (absent := []) (present := [.val t_option])
 
+abbrev optionLayout : Layout :=
+  .value
+    { nonNull :=
+        .variant
+          [ { tag := 0
+            , shape := .uniform [{ nonNull := .generalValue, nullability := .nonNull }]
+            } ]
+          [⟨0⟩]
+    , nullability := .nonNull }
+
 abbrev expectedImplementation : Expr :=
   let even : Expr := .compilationUnit "Even"
   let create : Expr := .field even 0
   let three : Expr := .imm 3
 
-  .letBinding
+  .letBinding optionLayout
     (.apply create three)
     (.apply (.primitive (.makeBlock .immutable 1 0)) (.var 0))
 
@@ -68,9 +78,11 @@ def expectedValue (threeOpt : Value) : Value :=
   .tagZeroImmutableBlock [threeOpt]
 
 theorem implementationReducesToValueIfEvenCreateDoes
-    {Step : Expr → Expr → Prop} {evenCreateBody : Expr} {restOfEven value}
+    {Step : Expr → Expr → Prop} {evenCreateLayout : Layout} {evenCreateBody : Expr}
+    (threeRepresentable : evenCreateLayout.CanRepresent (.immediate { bitsAboveLsb := 3 }))
+    {restOfEven value}
     (evenCreateReduction
-      : let evenCreate : Value := .closure evenCreateBody
+      : let evenCreate : Value := .closure evenCreateLayout evenCreateBody
         let even : Value := .tagZeroImmutableBlock (evenCreate :: restOfEven)
         Reduce Step
           (Oxbow.Extracted.Downstream.implementation.substituteCompilationUnits!
@@ -78,7 +90,7 @@ theorem implementationReducesToValueIfEvenCreateDoes
           value)
     : ∃ threeOpt,
         Reduce Step
-          (evenCreateBody.substitute (.immediate { bitsAboveLsb := 3 }))
+          (evenCreateBody.substitute (.immediate { bitsAboveLsb := 3 }) threeRepresentable)
           threeOpt ∧
         value = .tagZeroImmutableBlock [threeOpt] := by
   sorry
@@ -151,13 +163,14 @@ theorem implementationReducesToValue
   cases evenWellTyped with | @cons evenCreate _ evenCreateWellTyped even _ evenWellTyped =>
   cases evenWellTyped with | @cons evenGet _ evenGetWellTyped even _ evenWellTyped =>
   cases evenWellTyped with | emptyList =>
-  cases evenCreateWellTyped with | @closure evenCreate _ evenCreateWellTyped =>
-  cases evenCreateWellTyped with | extensionality evenCreateWellTyped₁ =>
+  cases evenCreateWellTyped with | @closure _ evenCreate _ evenCreateWellTyped =>
+  cases evenCreateWellTyped with | extensionality evenCreateRespectsLayout evenCreateWellTyped₁ =>
   simp at evenCreateWellTyped₁
   simp
   apply Reduce.step; apply S.letBinding; apply S.applyFunc; apply S.fieldValues; rfl
   apply Reduce.step; apply S.letBinding; apply S.applyValues
-  specialize evenCreateWellTyped₁ (.immediate ⟨3#63⟩) (.immediate ⟨3#63⟩) (by constructor)
+  exact evenCreateRespectsLayout .imm
+  specialize @evenCreateWellTyped₁ (.immediate ⟨3#63⟩) (.immediate ⟨3#63⟩) (by constructor)
   apply Reduce.step; apply S.letBinding
   all_goals sorry /- CR-soon wsturgeon: use extensionality -/
 
@@ -230,7 +243,7 @@ example
   cases evenWellTyped with | moduleRuntimeBlock evenWellTyped =>
   cases evenWellTyped with | cons evenCreateWellTyped evenGetWellTyped =>
   cases evenCreateWellTyped with | closure evenCreateWellTyped =>
-  cases evenCreateWellTyped with | extensionality evenCreateWellTyped =>
+  cases evenCreateWellTyped with | extensionality _ evenCreateWellTyped =>
   cases evenGetWellTyped with | cons evenGetWellTyped empty =>
   cases empty with | emptyList =>
   simp at reduction₁

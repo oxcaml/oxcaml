@@ -46,6 +46,8 @@
   (sandbox preserve_file_kind)
   repr.intf.json
   repr.impl.json
+  ../../../stdlib/build/extracted_oxcaml_camlinternalFormatBasics.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib.olean
   (glob_files ../../../tools/oxbow/lean/Oxbow/*.olean))
  (action
   (run
@@ -62,6 +64,8 @@
   repr.impl.json
   extracted_oxcaml_repr.olean
   Repr.lean
+  ../../../stdlib/build/extracted_oxcaml_camlinternalFormatBasics.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib.olean
   (glob_files ../../../tools/oxbow/lean/Oxbow/*.olean))
  (action
   (progn
