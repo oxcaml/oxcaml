@@ -306,10 +306,22 @@ let mark_persistent_in_quotations env =
 let exit_pool ~structure pool =
   let level = pool_level pool in
   if not structure then default_local_ivars ~level;
-  let { types; sorts; tivars } = take_pool_contents pool in
+  let { types; sorts; tivars; modes } = take_pool_contents pool in
   (* The level outside, which the pool's nodes may be lowered to *)
   let outer_level = level - 1 in
   simple_abbrevs := Mnil;
+  List.iter begin fun v ->
+    let v_level = Mode.var_level v in
+    if v_level >= generic_level
+    then ()
+    else if v_level < level
+    then add_to_mode_pool ~level:v_level v
+    else if structure
+    then (
+      Mode.update_level_var ~level:outer_level v;
+      add_to_mode_pool ~level:outer_level v)
+    else Mode.generalize_var ~current_level:outer_level v
+  end modes;
   (* Nodes in [nodes] were either created in the pool, or they were created
      before, generalized, and then added to the pool by [update_level].
      In the latter case, their level was already kept for backtracking
@@ -352,13 +364,6 @@ let exit_pool ~structure pool =
               (* In structure mode, we drop abbreviations, as the goal of
                  this mode is to reduce sharing *)
               abbrev := Mnil
-          | Tarrow ((_, marg, mret), _, _, _) when not structure ->
-              With_locality.generalize_topology
-                ~current_level:outer_level
-                marg;
-              With_locality.generalize_topology
-                ~current_level:outer_level
-                mret
           | _ -> ()
         end
   end types;
