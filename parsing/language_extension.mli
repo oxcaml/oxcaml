@@ -35,6 +35,7 @@ type 'a t = 'a Language_extension_kernel.t =
   | Layout_poly : maturity t
   | Runtime_metaprogramming : unit t
   | Rec_type_parameters : unit t
+  | Loop_control : unit t
 
 (** Require that an extension is enabled for at least the provided level, or
     else throw an exception at the provided location saying otherwise. *)

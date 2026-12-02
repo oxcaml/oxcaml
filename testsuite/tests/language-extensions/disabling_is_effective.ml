@@ -72,3 +72,11 @@ Line 1, characters 28-49:
                                 ^^^^^^^^^^^^^^^^^^^^^
 Error: The extension "comprehensions" is disabled and cannot be used
 |}]
+
+let f () = for _ = 0 to 1 do break_ done
+[%%expect{|
+Line 1, characters 29-35:
+1 | let f () = for _ = 0 to 1 do break_ done
+                                 ^^^^^^
+Error: The extension "loop_control" is disabled and cannot be used
+|}]
