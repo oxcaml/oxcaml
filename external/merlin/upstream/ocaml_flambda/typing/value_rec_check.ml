@@ -347,8 +347,11 @@ let classify_expression : Typedtree.expression -> sd =
         classify_path env path
     | Tmod_structure _ ->
         Static
-    | Tmod_functor _ ->
+    (* Only non-template functors can be pre-allocated. *)
+    | Tmod_functor (_, _, Dynamic) ->
         Static
+    | Tmod_functor (_, _, Static) ->
+        Dynamic
     | Tmod_apply _ ->
         Dynamic
     | Tmod_apply_unit _ ->
@@ -359,8 +362,11 @@ let classify_expression : Typedtree.expression -> sd =
             classify_module_expression env mexp
         | Tcoerce_structure _ ->
             Static
-        | Tcoerce_functor _ ->
+        | Tcoerce_functor (_, _, _, Dynamic) ->
             Static
+        | Tcoerce_functor (_, _, _, Static) ->
+            (* As above, only non-template functors can be pre-allocated *)
+            Dynamic
         | Tcoerce_primitive _ ->
             Misc.fatal_error "letrec: primitive coercion on a module"
         | Tcoerce_alias _ ->

@@ -46,7 +46,7 @@ type summary =
   | Env_type of summary * Ident.t * type_declaration
   | Env_extension of summary * Ident.t * extension_constructor
   | Env_module of summary * Ident.t * module_presence * module_declaration *
-      Mode.With_regionality.l * locks
+      mentionability * Mode.With_regionality.l * locks
   (* CR zqian: change to [locks option], so for module aliases it could be
   [Some []]. *)
   | Env_modtype of summary * Ident.t * modtype_declaration
@@ -165,10 +165,12 @@ type address_head =
 
 val address_head : address -> address_head
 
-val find_value_address: Path.t -> t -> address
-val find_module_address: Path.t -> t -> address
-val find_class_address: Path.t -> t -> address
-val find_constructor_address: Path.t -> t -> address
+(* The [find_*_address] functions raise a lookup error at [loc] if forcing the
+   address projects from a module that contains unrepresentable items. *)
+val find_value_address: loc:Location.t -> Path.t -> t -> address
+val find_module_address: loc:Location.t -> Path.t -> t -> address
+val find_class_address: loc:Location.t -> Path.t -> t -> address
+val find_constructor_address: loc:Location.t -> Path.t -> t -> address
 
 val find_module_address_head : Location.t -> Path.t -> t -> address_head
 
@@ -287,6 +289,7 @@ type lookup_error =
   | Unbound_constructor of Longident.t
   | Unbound_label of Longident.t * record_form_packed * label_usage
   | Unbound_module of Longident.t
+  | Unmentionable_module of Longident.t
   | Unbound_class of Longident.t
   | Unbound_modtype of Longident.t
   | Unbound_cltype of Longident.t
@@ -385,10 +388,6 @@ val lookup_jkind :
 val lookup_module_path:
   ?use:bool -> loc:Location.t -> load:bool -> Longident.t -> t ->
     Path.t * mode_with_locks
-(* Raises a lookup error if the module at [path] is projected out of a module
-   that is not representable. *)
-val check_module_path_representable:
-  loc:Location.t -> Path.t -> t -> unit
 val lookup_modtype_path:
   ?use:bool -> loc:Location.t -> Longident.t -> t -> Path.t
 val lookup_module_instance_path:
@@ -527,10 +526,12 @@ val add_module_lazy:
   ?mode:Mode.With_regionality.l ->
   t ->
   t
-val add_module_declaration: ?arg:bool -> ?shape:Shape.t -> check:bool ->
+val add_module_declaration: ?arg:bool -> ment:mentionability ->
+  ?shape:Shape.t -> check:bool ->
   Ident.t -> module_presence -> module_declaration ->
   ?mode:(Mode.allowed * 'r) Mode.With_regionality.t -> ?locks:locks -> t -> t
 val add_module_declaration_lazy: ?arg:bool -> update_summary:bool ->
+  ment:mentionability ->
   Ident.t -> module_presence -> Subst.Lazy.module_declaration ->
   ?mode:(Mode.allowed * 'r) Mode.With_regionality.t -> ?locks:locks -> t -> t
 val add_modtype: Ident.t -> modtype_declaration -> t -> t
@@ -603,8 +604,9 @@ val open_pers_signature: string -> t -> Path.t * t
 
 (* Like [open_pers_signature], but takes a [.cmi] file path and loads it
    directly (bypassing the include path) and ignores any in-scope module of
-   the same name. Used to implement [-open-cmi]. *)
-val open_pers_signature_cmi: string -> t -> Path.t * t
+   the same name. Used to implement [-open-cmi] and [-open-cmi-x]. *)
+val open_pers_signature_cmi:
+  cmx_guaranteed:bool -> string -> t -> Path.t * t
 
 val remove_last_open: Path.t -> t -> t option
 

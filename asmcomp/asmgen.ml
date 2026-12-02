@@ -339,6 +339,15 @@ let cfg_with_layout_profile ?accumulate pass f x =
 let cfg_with_infos_profile ?accumulate pass f x =
   cfg_profile Cfg_with_infos.cfg ?accumulate pass f x
 
+(* Like [cfg_with_infos_profile], for the register allocators, which also return
+   the rematerializations they performed (cf. [Regalloc_rematerializations]). *)
+let register_allocator_profile ?accumulate pass f x =
+  cfg_profile
+    (fun ((cfg_with_infos, _) :
+           Cfg_with_infos.t * Regalloc_rematerializations.t) ->
+      Cfg_with_infos.cfg cfg_with_infos)
+    ?accumulate pass f x
+
 let ( ++ ) x f = f x
 
 let reorder_blocks_random ppf_dump cl =
@@ -363,25 +372,26 @@ let block_layout ppf_dump cl =
     pass_dump_cfg_if ppf_dump Oxcaml_flags.dump_cfg "After cfg_block_layout" cl
 
 let register_allocator_gi cfg_with_infos =
-  cfg_with_infos_profile ~accumulate:true "cfg_gi" Regalloc_gi.run
+  register_allocator_profile ~accumulate:true "cfg_gi" Regalloc_gi.run
     cfg_with_infos
 
 let register_allocator_irc cfg_with_infos =
   (* CR-soon xclerc for xclerc: we are mis-attributing the time to IRC even when
      we switch to linscan *)
-  cfg_with_infos_profile ~accumulate:true "cfg_irc"
+  register_allocator_profile ~accumulate:true "cfg_irc"
     (fun cfg_with_infos ->
       match Regalloc_irc.run cfg_with_infos with
-      | Some res -> res
-      | None -> Regalloc_ls.run cfg_with_infos)
+      | Ok result -> result
+      | Error prepared -> Regalloc_ls.run_after_prelude prepared)
     cfg_with_infos
 
 let register_allocator_ls cfg_with_infos =
-  cfg_with_infos_profile ~accumulate:true "cfg_ls" Regalloc_ls.run
+  register_allocator_profile ~accumulate:true "cfg_ls" Regalloc_ls.run
     cfg_with_infos
 
 type register_allocator =
-  { allocator : Cfg_with_infos.t -> Cfg_with_infos.t;
+  { allocator :
+      Cfg_with_infos.t -> Cfg_with_infos.t * Regalloc_rematerializations.t;
     copy_propagation : bool
   }
 
@@ -456,6 +466,19 @@ let compile_cfg ppf_dump ~funcnames fd_cmm cfg_with_layout =
   ++ Compiler_hooks.execute_and_pipe Compiler_hooks.Cfg_cse
   ++ Cfg_with_infos.make
   ++ cfg_with_infos_profile ~accumulate:true "cfg_deadcode" Cfg_deadcode.run
+  ++ (fun cfg_with_infos ->
+  match !Clflags.gated_trace_pc_guard with
+  | false -> cfg_with_infos
+  | true ->
+    cfg_with_infos
+    ++ cfg_with_infos_profile ~accumulate:true "cfg_trace_pc_guard"
+         Cfg_trace_pc_guard.run
+    ++ fun cfg_with_infos ->
+    let (_ : Cfg_with_layout.t) =
+      pass_dump_cfg_if ppf_dump Oxcaml_flags.dump_cfg "After cfg_trace_pc_guard"
+        (Cfg_with_infos.cfg_with_layout cfg_with_infos)
+    in
+    cfg_with_infos)
   ++ save_cfg_before_regalloc
   (* CR-soon xclerc for xclerc: copy propagation should be "moved inside"
      register allocation, so that it would be covered by the validator; it
@@ -473,9 +496,10 @@ let compile_cfg ppf_dump ~funcnames fd_cmm cfg_with_layout =
         Regalloc_validate.Description.create
           (Cfg_with_infos.cfg_with_layout cfg_with_infos)
       in
-      cfg_with_infos ++ allocator
+      let cfg_with_infos, rematerializations = allocator cfg_with_infos in
+      cfg_with_infos
       ++ cfg_with_infos_profile ~accumulate:true "cfg_validate_description"
-           (Regalloc_validate.run cfg_description)))
+           (Regalloc_validate.run cfg_description ~rematerializations)))
   ++ cfg_with_infos_profile ~accumulate:true "cfg_prologue" Cfg_prologue.run
   ++ cfg_with_infos_profile ~accumulate:true "cfg_prologue_validate"
        Cfg_prologue.validate
@@ -617,14 +641,16 @@ let compile_via_ssa ~ppf_dump ~funcnames (fd_cmm : Cmm.fundecl) :
 let compile_fundecl ~ppf_dump ~funcnames fd_cmm =
   Reg.clear_relocatable_regs ();
   fd_cmm
-  ++ Profile.record ~accumulate:true "cmm_invariants" (cmm_invariants ppf_dump)
+  ++ Profile.record ~accumulate:true ~level:2 "cmm_invariants"
+       (cmm_invariants ppf_dump)
   ++ (if !Oxcaml_flags.use_ssa
       then compile_via_ssa ~ppf_dump ~funcnames
       else Cfg_selection.emit_fundecl ~future_funcnames:funcnames)
   ++ pass_dump_cfg_if ppf_dump Oxcaml_flags.dump_cfg
        (if !Oxcaml_flags.use_ssa then "After SSA" else "After selection")
-  ++ Profile.record ~accumulate:true "cfg_invariants" (cfg_invariants ppf_dump)
-  ++ Profile.record ~accumulate:true "cfg" (fun cfg_with_layout ->
+  ++ Profile.record ~accumulate:true ~level:2 "cfg_invariants"
+       (cfg_invariants ppf_dump)
+  ++ Profile.record ~accumulate:true ~level:2 "cfg" (fun cfg_with_layout ->
       if !Clflags.llvm_backend
       then compile_via_llvm ~ppf_dump ~funcnames cfg_with_layout
       else compile_via_linear ~ppf_dump ~funcnames fd_cmm cfg_with_layout)
@@ -690,6 +716,9 @@ let compile_unit unix ~output_prefix ~asm_filename ~keep_asm ~obj_filename
        (empty) temporary file should be deleted. *)
     if (not create_asm) || not keep_asm then remove_file asm_filename
   in
+  if !Clflags.llvm_backend && !Clflags.gated_trace_pc_guard
+  then
+    Misc.fatal_error "-gated-trace-pc-guard is not supported with -llvm-backend";
   if !Clflags.llvm_backend then Llvmize.init ~output_prefix ~ppf_dump;
   let open_asm_file () =
     if create_asm
@@ -792,7 +821,10 @@ let end_gen_implementation unix ?toplevel ~ppf_dump ~sourcefile make_cmm =
           (fun prim ->
             if not (Primitive.native_name_is_external prim)
             then None
-            else Some (Cmm.global_symbol (Primitive.native_name prim)))
+            else
+              Some
+                (Cmm.global_symbol ~ty:Cmm.typ_code_pointer
+                   (Primitive.native_name prim)))
           !Translmod.primitive_declarations));
   emit_end_assembly ~sourcefile ()
 

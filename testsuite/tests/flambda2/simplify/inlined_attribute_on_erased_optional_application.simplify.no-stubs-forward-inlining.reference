@@ -37,9 +37,7 @@ let code loopify(never) size(1) newer_version_of(default_0)
       default_0_1 (x) my_closure &my_alloc_region my_depth -> k * k1 =
   cont k (x)
 in
-let $camlInlined_attribute_on_erased_optional_application__default_1 =
-  closure default_0_1 @`default` &toplevel
-in
+let $default_1 = closure default_0_1 @`default` &toplevel in
 let code loopify(never) size(5) newer_version_of(f_inner_2)
       f_inner_2_1 (x : imm tagged, y : imm tagged, z : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -49,38 +47,18 @@ let code loopify(never) size(5) newer_version_of(f_inner_2)
   let int_add_1 = %int_barith.add (int_add, z) in
   cont k (int_add_1)
 in
-let $camlInlined_attribute_on_erased_optional_application__f_inner_2 =
-  closure f_inner_2_1 @f_inner &toplevel
-in
-let $camlInlined_attribute_on_erased_optional_application__f_3 =
+let $f_inner_2 = closure f_inner_2_1 @f_inner &toplevel in
+let $f_3 =
   closure f_1 @f &toplevel
-  with {
-    `default` =
-      $camlInlined_attribute_on_erased_optional_application__default_1;
-    f_inner =
-      $camlInlined_attribute_on_erased_optional_application__f_inner_2
-  }
+  with { `default` = $default_1; f_inner = $f_inner_2 }
 in
-let $camlInlined_attribute_on_erased_optional_application__partial_f_4 =
-  closure partial_f_3 @partial_f &toplevel
-  with { f = $camlInlined_attribute_on_erased_optional_application__f_3 }
+let $partial_f_4 = closure partial_f_3 @partial_f &toplevel with { f = $f_3 }
 in
 apply direct(default_0_1 &toplevel)
-  ($camlInlined_attribute_on_erased_optional_application__default_1
-   : _ -> imm tagged)
-    (0)
-    -> k1 * error
+  ($default_1 : _ -> imm tagged) (0) -> k1 * error
   where k1 (x : imm tagged) =
     apply direct(f_inner_2_1 &toplevel)
-      ($camlInlined_attribute_on_erased_optional_application__f_inner_2
-       : _ -> imm tagged)
-        (x, 0, 0)
-        -> k * error
+      ($f_inner_2 : _ -> imm tagged) (x, 0, 0) -> k * error
   where k (h : imm tagged) =
-    let $camlInlined_attribute_on_erased_optional_application =
-      Block 0 ($camlInlined_attribute_on_erased_optional_application__default_1,
-               $camlInlined_attribute_on_erased_optional_application__f_3,
-               $camlInlined_attribute_on_erased_optional_application__partial_f_4,
-               h)
-    in
-    cont done ($camlInlined_attribute_on_erased_optional_application)
+    let $. = Block 0 ($default_1, $f_3, $partial_f_4, h) in
+    cont done ($.)

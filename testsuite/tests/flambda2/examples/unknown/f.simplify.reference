@@ -1,7 +1,5 @@
-let $camlF__string_0 = "index out of bounds" in
-let $camlF__block_1 =
-  Block 0 ($`*predef*`.caml_exn_Invalid_argument, $camlF__string_0)
-in
+let $string_0 = "index out of bounds" in
+let $block_1 = Block 0 ($`*predef*`.caml_exn_Invalid_argument, $string_0) in
 let code maxson_0 deleted in
 let code loopify(never) size(82) newer_version_of(maxson_0)
       maxson_0_1 (cmp : val, a : float array, l : imm tagged, i : imm tagged)
@@ -42,10 +40,10 @@ let code loopify(never) size(82) newer_version_of(maxson_0)
                        | 0 -> k (0)
                        | 1 -> k (int_add_2))
               where k3 =
-                cont k1 pop(regular k1) ($camlF__block_1))
+                cont k1 pop(regular k1) ($block_1))
          where k2 =
-           cont k1 pop(regular k1) ($camlF__block_1))
+           cont k1 pop(regular k1) ($block_1))
 in
-let $camlF__maxson_2 = closure maxson_0_1 @maxson &toplevel in
-let $camlF = Block 0 ($camlF__maxson_2) in
-cont done ($camlF)
+let $maxson_2 = closure maxson_0_1 @maxson &toplevel in
+let $. = Block 0 ($maxson_2) in
+cont done ($.)

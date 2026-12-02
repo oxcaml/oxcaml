@@ -12,15 +12,10 @@
          : int64 =
    invalid
  in
- let $camlPartial_app_kind_check_classic__s0 = closure test_0 @test &toplevel
- in
- let $camlPartial_app_kind_check_classic__s2 =
-   Block 0 ($camlPartial_app_kind_check_classic__s0)
- in
- let $camlPartial_app_kind_check_classic__s1 = closure f_1 @f &toplevel in
- cont k ($camlPartial_app_kind_check_classic__s2))
+ let $s0 = closure test_0 @test &toplevel in
+ let $s2 = Block 0 ($s0) in
+ let $s1 = closure f_1 @f &toplevel in
+ cont k ($s2))
   where k define_root_symbol (module_block) =
-    let $camlPartial_app_kind_check_classic =
-      Block 0 ($camlPartial_app_kind_check_classic__s0)
-    in
-    cont done ($camlPartial_app_kind_check_classic)
+    let $. = Block 0 ($s0) in
+    cont done ($.)

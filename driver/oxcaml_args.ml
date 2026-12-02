@@ -408,6 +408,19 @@ let mk_function_layout f =
     Printf.sprintf " Order of functions in the generated assembly (default: %s)"
       default )
 
+let mk_float_op_fusion f =
+  ( "-float-op-fusion",
+    Arg.Unit f,
+    " Allow fusing floating-point operations into single operations that round \
+     only once, where available, e.g. a multiplication and an addition into a \
+     fused multiply-add (default)" )
+
+let mk_no_float_op_fusion f =
+  ( "-no-float-op-fusion",
+    Arg.Unit f,
+    " Do not fuse floating-point operations into single operations that round \
+     only once" )
+
 let mk_name_mangling_scheme f =
   ( "-name-mangling-scheme",
     Arg.Symbol ([ "flat"; "structured" ], f),
@@ -740,19 +753,6 @@ let mk_no_flambda2_reaper f =
     Arg.Unit f,
     Printf.sprintf " Disable reaper pass%s (Flambda2 only)"
       (format_not_default Flambda2.Default.enable_reaper) )
-
-let mk_reaper_preserve_direct_calls f =
-  ( "-reaper-preserve-direct-calls",
-    Arg.Symbol ([ "never"; "always"; "zero-alloc"; "auto" ], f),
-    Printf.sprintf
-      " Choose the direct call preservation strategy of the reaper (Flambda2 \
-       only)\n\
-      \      Valid values are: \n\
-      \       \"never\": do not try to preserve direct calls to old functions;\n\
-      \       \"always\": always preserve existing direct calls;\n\
-      \       \"zero-alloc\": preserve direct calls only in zero-alloc checked;\n\
-      \       \"auto\": preserve direct calls only when the reaper is unable \
-       to identify a set of possibly called functions." )
 
 let mk_reaper_local_fields f =
   ( "-reaper-local-fields",
@@ -1236,6 +1236,18 @@ let mk_dfexpr_to f =
     Arg.String f,
     "<file> Like -dfexpr but dumps to given file (Flambda 2 only)" )
 
+let mk_fexpr_print_branch_annotations f =
+  ( "-fexpr-print-branch-annotations",
+    Arg.Unit f,
+    " Print the branch annotations of switch arms in fexpr\n\
+    \     (Flambda 2 only)" )
+
+let mk_fexpr_print_fdo_counters f =
+  ( "-fexpr-print-fdo-counters",
+    Arg.Unit f,
+    " Print the FDO annotations of function entries and call sites in fexpr\n\
+    \     (Flambda 2 only)" )
+
 let mk_dslot_offsets f =
   ("-dslot-offsets", Arg.Unit f, " Dump closure offsets (Flambda 2 only)")
 
@@ -1248,6 +1260,11 @@ let mk_dflow f =
   ( "-dflow",
     Arg.Unit f,
     " Dump debug info for the flow computation (Flambda 2 only)" )
+
+let mk_dsimplified f =
+  ( "-dsimplified",
+    Arg.Unit f,
+    " Print the intermediate simplified term (Flambda 2 only)" )
 
 let mk_dsimplify f =
   ( "-dsimplify",
@@ -1385,17 +1402,17 @@ let mk_jsoo_opt f =
         "<opt>  Pass option <opt> to every js_of_ocaml or wasm_of_ocaml \
          invocation"
     | Compile ->
-        "<opt>  Pass option <opt> when compiling a unit (js_of_ocaml or \
-         wasm_of_ocaml compile)"
+        "<opt>  Pass option <opt> when compiling a unit, or the whole program \
+         with -link-jsir (js_of_ocaml or wasm_of_ocaml compile)"
     | Archive ->
         "<opt>  Pass option <opt> when creating an archive with -a \
          (js_of_ocaml or wasm_of_ocaml link -a)"
     | Runtime ->
         "<opt>  Pass option <opt> when building the runtime of an executable \
-         (js_of_ocaml or wasm_of_ocaml build-runtime)"
+         (js_of_ocaml or wasm_of_ocaml build-runtime, not run with -link-jsir)"
     | Link ->
         "<opt>  Pass option <opt> when linking an executable (js_of_ocaml or \
-         wasm_of_ocaml link)"
+         wasm_of_ocaml link, not run with -link-jsir)"
   in
   List.map
     (fun phase ->
@@ -1427,6 +1444,19 @@ let mk_jsoo_effects f =
     Arg.Symbol (List.map fst assoc_list, fun s -> f (List.assoc s assoc_list)),
     Printf.sprintf " Effect handlers backend: %s; %s" (doc_for_target Js)
       (doc_for_target Wasm) )
+
+let mk_link_jsir f =
+  ( "-link-jsir",
+    Arg.Unit f,
+    " Link the units of an executable as JSIR, into one program that \
+     js_of_ocaml or wasm_of_ocaml compiles as a whole. " )
+
+let mk_jsir_inlined_frames f =
+  ( "-jsir-inlined-frames",
+    Arg.Unit f,
+    " With -g, record the call sites that code was inlined through in the \
+     source file names of its locations, as FILE<-FILE:LINE:COL<-... (with \
+     -target js_of_ocaml or wasm_of_ocaml)" )
 
 let mk_djsir f =
   ( "-djsir",
@@ -1532,6 +1562,8 @@ module type Oxcaml_options = sig
   val no_zero_alloc_checker_details_extra : unit -> unit
   val zero_alloc_checker_join : int -> unit
   val function_layout : string -> unit
+  val float_op_fusion : unit -> unit
+  val no_float_op_fusion : unit -> unit
   val name_mangling_scheme : string -> unit
   val disable_builtin_check : unit -> unit
   val disable_poll_insertion : unit -> unit
@@ -1589,7 +1621,6 @@ module type Oxcaml_options = sig
   val flambda2_join_depth : int -> unit
   val flambda2_reaper : unit -> unit
   val no_flambda2_reaper : unit -> unit
-  val reaper_preserve_direct_calls : string -> unit
   val reaper_local_fields : unit -> unit
   val no_reaper_local_fields : unit -> unit
   val reaper_unbox : unit -> unit
@@ -1653,9 +1684,12 @@ module type Oxcaml_options = sig
   val dfexpr_after : string -> unit
   val dfexpr_annot : unit -> unit
   val dfexpr_annot_after : string -> unit
+  val fexpr_print_branch_annotations : unit -> unit
+  val fexpr_print_fdo_counters : unit -> unit
   val dslot_offsets : unit -> unit
   val dfreshen : unit -> unit
   val dflow : unit -> unit
+  val dsimplified : unit -> unit
   val dsimplify : unit -> unit
   val dreaper : unit -> unit
   val use_cached_generic_functions : unit -> unit
@@ -1663,6 +1697,8 @@ module type Oxcaml_options = sig
   val target : Clflags.Target.t -> unit
   val jsoo_opt : Clflags.Jsoo_phase.t -> string -> unit
   val jsoo_effects : Clflags.Jsoo_effects.t -> unit
+  val link_jsir : unit -> unit
+  val jsir_inlined_frames : unit -> unit
   val djsir : unit -> unit
   val x : string -> unit
 end
@@ -1752,6 +1788,8 @@ module Make_oxcaml_options (F : Oxcaml_options) = struct
         F.no_zero_alloc_checker_details_extra;
       mk_zero_alloc_checker_join F.zero_alloc_checker_join;
       mk_function_layout F.function_layout;
+      mk_float_op_fusion F.float_op_fusion;
+      mk_no_float_op_fusion F.no_float_op_fusion;
       mk_name_mangling_scheme F.name_mangling_scheme;
       mk_disable_builtin_check F.disable_builtin_check;
       mk_disable_poll_insertion F.disable_poll_insertion;
@@ -1817,7 +1855,6 @@ module Make_oxcaml_options (F : Oxcaml_options) = struct
       mk_flambda2_join_depth F.flambda2_join_depth;
       mk_flambda2_reaper F.flambda2_reaper;
       mk_no_flambda2_reaper F.no_flambda2_reaper;
-      mk_reaper_preserve_direct_calls F.reaper_preserve_direct_calls;
       mk_reaper_local_fields F.reaper_local_fields;
       mk_no_reaper_local_fields F.no_reaper_local_fields;
       mk_reaper_unbox F.reaper_unbox;
@@ -1904,15 +1941,20 @@ module Make_oxcaml_options (F : Oxcaml_options) = struct
       mk_dfexpr_after F.dfexpr_after;
       mk_dfexpr_annot F.dfexpr_annot;
       mk_dfexpr_annot_after F.dfexpr_annot_after;
+      mk_fexpr_print_branch_annotations F.fexpr_print_branch_annotations;
+      mk_fexpr_print_fdo_counters F.fexpr_print_fdo_counters;
       mk_dslot_offsets F.dslot_offsets;
       mk_dfreshen F.dfreshen;
       mk_dflow F.dflow;
+      mk_dsimplified F.dsimplified;
       mk_dsimplify F.dsimplify;
       mk_dreaper F.dreaper;
       mk_use_cached_generic_functions F.use_cached_generic_functions;
       mk_cached_generic_functions_path F.cached_generic_functions_path;
       mk_target F.target;
       mk_jsoo_effects F.jsoo_effects;
+      mk_link_jsir F.link_jsir;
+      mk_jsir_inlined_frames F.jsir_inlined_frames;
       mk_djsir F.djsir;
       mk_x F.x;
     ]
@@ -2185,6 +2227,9 @@ module Oxcaml_options_impl = struct
     | None -> () (* this should not occur as we use Arg.Symbol *)
     | Some layout -> Oxcaml_flags.function_layout := layout
 
+  let float_op_fusion = set' Oxcaml_flags.float_op_fusion
+  let no_float_op_fusion = clear' Oxcaml_flags.float_op_fusion
+
   let name_mangling_scheme s =
     let scheme : Config.name_mangling_scheme option =
       match s with
@@ -2299,24 +2344,6 @@ module Oxcaml_options_impl = struct
   let no_flambda2_reaper = clear Flambda2.enable_reaper
   let flambda2_match_in_match = set Flambda2.match_in_match
   let no_flambda2_match_in_match = clear Flambda2.match_in_match
-
-  let reaper_preserve_direct_calls s =
-    match s with
-    | "never" ->
-        Flambda2.reaper_preserve_direct_calls :=
-          Oxcaml_flags.Set
-            (Oxcaml_flags.Never : Oxcaml_flags.reaper_preserve_direct_calls)
-    | "always" ->
-        Flambda2.reaper_preserve_direct_calls :=
-          Oxcaml_flags.Set Oxcaml_flags.Always
-    | "zero-alloc" ->
-        Flambda2.reaper_preserve_direct_calls :=
-          Oxcaml_flags.Set Oxcaml_flags.Zero_alloc
-    | "auto" ->
-        Flambda2.reaper_preserve_direct_calls :=
-          Oxcaml_flags.Set Oxcaml_flags.Auto
-    | _ -> () (* This should not occur as we use Arg.Symbol *)
-
   let reaper_local_fields = set Flambda2.reaper_local_fields
   let no_reaper_local_fields = clear Flambda2.reaper_local_fields
   let reaper_unbox = set Flambda2.reaper_unbox
@@ -2491,9 +2518,14 @@ module Oxcaml_options_impl = struct
   let dfexpr_annot_after pass =
     Flambda2.Dump.fexpr_annot_after := pass :: !Flambda2.Dump.fexpr_annot_after
 
+  let fexpr_print_branch_annotations =
+    set' Flambda2.Dump.fexpr_print_branch_annotations
+
+  let fexpr_print_fdo_counters = set' Flambda2.Dump.fexpr_print_fdo_counters
   let dslot_offsets = set' Flambda2.Dump.slot_offsets
   let dfreshen = set' Flambda2.Dump.freshen
   let dflow = set' Flambda2.Dump.flow
+  let dsimplified = set' Flambda2.Dump.simplified
   let dsimplify = set' Flambda2.Dump.simplify
   let dreaper = set' Flambda2.Dump.reaper
 
@@ -2506,17 +2538,15 @@ module Oxcaml_options_impl = struct
   let target = Clflags.set_target
   let jsoo_opt = Compenv.add_first_jsoo_opt
   let jsoo_effects = Clflags.set_jsoo_effects
+  let link_jsir () = Clflags.link_jsir := true
+  let jsir_inlined_frames () = Clflags.jsir_inlined_frames := true
   let djsir () = Clflags.dump_jsir := true
   let x = Extra_options.parse_one_arg
 
   (* Bundle of experimental codegen optimizations enabled by
      [-experimental-optimizations]. *)
   let experimental_optimizations () =
-    cfg_prologue_shrink_wrap ();
-    cfg_prologue_validate ();
     x86_peephole_optimize ();
-    regalloc_param "SPLIT_AROUND_LOOPS:on";
-    regalloc_param "AFFINITY:on";
     regalloc_param "BIT_MATRIX_THRESHOLD:8192";
     regalloc_param "IRC_INTERF_THRESHOLD:4096";
     cfg_merge_blocks ();
@@ -2564,8 +2594,13 @@ module Make_debugging_options (F : Debugging_options) = struct
 end
 
 module Debugging_options_impl = struct
-  let dwarf_inlined_frames () = Debugging.dwarf_inlined_frames := true
-  let no_dwarf_inlined_frames () = Debugging.dwarf_inlined_frames := false
+  let dwarf_inlined_frames () =
+    Debugging.dwarf_inlined_frames := true;
+    Debugging.no_dwarf_inlined_frames := false
+
+  let no_dwarf_inlined_frames () =
+    Debugging.dwarf_inlined_frames := false;
+    Debugging.no_dwarf_inlined_frames := true
 
   let gdwarf_version version =
     match version with
@@ -2781,6 +2816,7 @@ module Extra_params = struct
         | None ->
             raise (Arg.Bad (Printf.sprintf "Unexpected value %s for %s" v name))
         )
+    | "float-op-fusion" -> set' Oxcaml_flags.float_op_fusion
     | "name-mangling-scheme" -> (
         let scheme : Config.name_mangling_scheme option =
           match v with
@@ -2813,7 +2849,13 @@ module Extra_params = struct
     | "caml-apply-inline-fast-path" ->
         set' Oxcaml_flags.caml_apply_inline_fast_path
     | "dasm-comments" -> set' Oxcaml_flags.dasm_comments
-    | "gdwarf-inlined-frames" -> set' Debugging.dwarf_inlined_frames
+    | "gdwarf-inlined-frames" ->
+        Compenv.setter ppf
+          (fun b -> not b)
+          name
+          [ Debugging.no_dwarf_inlined_frames ]
+          v;
+        set' Debugging.dwarf_inlined_frames
     | "gdwarf-may-alter-codegen" -> set' Debugging.gdwarf_may_alter_codegen
     | "gdwarf-may-alter-codegen-experimental" ->
         set' Debugging.gdwarf_may_alter_codegen_experimental
@@ -2996,6 +3038,19 @@ module Extra_params = struct
               "OCAMLPARAM: unknown target %S (possible values: js_of_ocaml, \
                wasm_of_ocaml)"
               v)
+    | "link-jsir" ->
+        let link_jsir = Compenv.check_bool ppf name v in
+        (match position with
+        | Compenv.Before_args -> Clflags.link_jsir := link_jsir
+        | Compenv.Before_compile _ | Compenv.Before_link ->
+            (* The backend has been chosen by then, and with it the
+               extensions of the object files. *)
+            Compenv.fatal
+              "OCAMLPARAM: link-jsir must be given before the _ separator");
+        true
+    | "jsir-inlined-frames" ->
+        Clflags.jsir_inlined_frames := Compenv.check_bool ppf name v;
+        true
     | "jsoo-effects" -> (
         match Clflags.Jsoo_effects.of_string v with
         | Some effects ->
@@ -3008,23 +3063,6 @@ module Extra_params = struct
                  (List.map Clflags.Jsoo_effects.to_string
                     Clflags.Jsoo_effects.all)))
     | "reaper" -> set Flambda2.enable_reaper
-    | "reaper-preserve-direct-calls" ->
-        (match String.lowercase_ascii v with
-        | "never" ->
-            Flambda2.reaper_preserve_direct_calls :=
-              Oxcaml_flags.(Set (Never : reaper_preserve_direct_calls))
-        | "always" ->
-            Flambda2.reaper_preserve_direct_calls := Oxcaml_flags.(Set Always)
-        | "zero-alloc" ->
-            Flambda2.reaper_preserve_direct_calls :=
-              Oxcaml_flags.(Set Zero_alloc)
-        | "auto" ->
-            Flambda2.reaper_preserve_direct_calls := Oxcaml_flags.(Set Auto)
-        | _ ->
-            Misc.fatal_error
-              "Syntax: reaper-preserve-direct-calls: \
-               always|never|zero-alloc|auto");
-        true
     | "reaper-local-fields" -> set Flambda2.reaper_local_fields
     | "reaper-unbox" -> set Flambda2.reaper_unbox
     | "reaper-change-calling-conventions" ->

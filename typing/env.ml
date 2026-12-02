@@ -204,7 +204,7 @@ type summary =
   | Env_type of summary * Ident.t * type_declaration
   | Env_extension of summary * Ident.t * extension_constructor
   | Env_module of summary * Ident.t * module_presence * module_declaration *
-      Mode.With_regionality.l * locks
+      mentionability * Mode.With_regionality.l * locks
   | Env_modtype of summary * Ident.t * modtype_declaration
   | Env_class of summary * Ident.t * class_declaration
   | Env_cltype of summary * Ident.t * class_type_declaration
@@ -222,7 +222,8 @@ let map_summary f = function
   | Env_value (s, id, d, m) -> Env_value (f s, id, d, m)
   | Env_type (s, id, d) -> Env_type (f s, id, d)
   | Env_extension (s, id, d) -> Env_extension (f s, id, d)
-  | Env_module (s, id, p, d, m, l) -> Env_module (f s, id, p, d, m, l)
+  | Env_module (s, id, p, d, ment, m, l) ->
+      Env_module (f s, id, p, d, ment, m, l)
   | Env_modtype (s, id, d) -> Env_modtype (f s, id, d)
   | Env_class (s, id, d) -> Env_class (f s, id, d)
   | Env_cltype (s, id, d) -> Env_cltype (f s, id, d)
@@ -791,6 +792,7 @@ and module_data =
     mda_components : module_components;
     mda_address : address_lazy;
     mda_mode : Mode.With_regionality.l;
+    mda_mentionability : mentionability;
     mda_shape: Shape.t; }
 
 and module_alias_locks = locks
@@ -881,6 +883,7 @@ type lookup_error =
   | Unbound_constructor of Longident.t
   | Unbound_label of Longident.t * record_form_packed * label_usage
   | Unbound_module of Longident.t
+  | Unmentionable_module of Longident.t
   | Unbound_class of Longident.t
   | Unbound_modtype of Longident.t
   | Unbound_cltype of Longident.t
@@ -1281,6 +1284,7 @@ let read_sign_of_cmi (sign, mda_mode) name uid ~shape ~address:addr ~flags =
     mda_address;
     mda_mode;
     mda_shape;
+    mda_mentionability = Mentionable;
   }
 
 let persistent_env : module_data Persistent_env.t ref =
@@ -1843,6 +1847,20 @@ let find_constructor_address path env =
       get_constrs_address (NameMap.find s c.comp_constrs)
   | Papply _ | Pextra_ty _ -> raise Not_found
 
+let error_if_unrepresentable find ~loc path env =
+  match find path env with
+  | address -> address
+  | exception Unrepresentable_type (unrep_loc, id, ty, unrep_env, violation) ->
+    lookup_error loc env
+      (Module_projection_unrepresentable
+         {
+           unrep_loc;
+           unrep_id = id;
+           unrep_ty = ty;
+           unrep_env;
+           violation
+         })
+
 let find_hash_type path env =
   match path with
   | Pident id ->
@@ -2030,7 +2048,7 @@ let normalize_module_path oloc env path =
 let find_module_address_head loc path env =
   let path = normalize_module_path (Some loc) env path in
   let root = Path.Pident (Path.head path) in
-  let address = find_module_address root env in
+  let address = error_if_unrepresentable find_module_address ~loc root env in
   address_head address
 
 let add_required_global_for_quote loc path env =
@@ -2371,10 +2389,10 @@ let prefix_idents root prefixing_sub sg =
         ((Sig_typext(id, ec, es, vis), p) :: items_and_paths)
         (Subst.add_type id p prefixing_sub)
         rem
-    | Sig_module(id, pres, md, rs, vis) :: rem ->
+    | Sig_module(id, pres, md, rs, vis, ment) :: rem ->
       let p = Pdot(root, Ident.name id) in
       prefix_idents root
-        ((Sig_module(id, pres, md, rs, vis), p) :: items_and_paths)
+        ((Sig_module(id, pres, md, rs, vis, ment), p) :: items_and_paths)
         (Subst.add_module id p prefixing_sub)
         rem
     | Sig_modtype(id, mtd, vis) :: rem ->
@@ -2587,7 +2605,7 @@ let rec components_of_module_maker
               { cda_description = descr; cda_address = Some addr; cda_shape }
             in
             c.comp_constrs <- add_to_tbl (Ident.name id) cda c.comp_constrs
-        | Sig_module(id, pres, md, _, _) ->
+        | Sig_module(id, pres, md, _, _, ment) ->
             let md, mode = Normalize_mode.md Normalize_exn md cm_mode in
             let md' =
               (* The prefixed items get the same scope as [cm_path], which is
@@ -2619,6 +2637,7 @@ let rec components_of_module_maker
                 mda_mode = mode;
                 mda_components = comps;
                 mda_address = addr;
+                mda_mentionability = ment;
                 mda_shape = shape; }
             in
             c.comp_modules <-
@@ -2628,7 +2647,7 @@ let rec components_of_module_maker
                populated env when forced. *)
             env :=
               store_module ~update_summary:false ~full_env:inner_full_env
-                ~check:None
+                ~check:None ~ment
                 id addr pres md mode shape locks_empty !env
         | Sig_modtype(id, decl, _) ->
             let final_decl =
@@ -2944,7 +2963,7 @@ and store_extension ~check ~rebind id addr ext shape env =
     constrs = TycompTbl.add id cda env.constrs;
     summary = Env_extension(env.summary, id, ext) }
 
-and store_module ?(update_summary=true) ~full_env ~check
+and store_module ?(update_summary=true) ~full_env ~ment ~check
                  id addr presence md mode shape alias_locks env =
   let open Subst.Lazy in
   let loc = md.md_loc in
@@ -2962,12 +2981,13 @@ and store_module ?(update_summary=true) ~full_env ~check
       mda_mode = mode;
       mda_components = comps;
       mda_address = addr;
+      mda_mentionability = ment;
       mda_shape = shape }
   in
   let summary =
     if not update_summary then env.summary
-    else Env_module (env.summary, id, presence, force_module_decl md, mode,
-      alias_locks)
+    else Env_module (env.summary, id, presence, force_module_decl md,
+      ment, mode, alias_locks)
   in
   { env with
     modules = IdTbl.add id (Mod_local (mda, alias_locks)) env.modules;
@@ -3091,7 +3111,8 @@ and add_extension ~check ?shape ~rebind id ext env =
   store_extension ~check ~rebind id addr ext shape env
 
 and add_module_declaration_lazy
-      ~update_summary ?(arg=false) ?shape ?full_env ~check id presence md
+      ~update_summary ?(arg=false) ~(ment : mentionability) ?shape
+      ?full_env ~check id presence md
       ?(mode = Mode.With_regionality.(allow_right max)) ?(locks = []) env =
   let check =
     if not check then
@@ -3108,8 +3129,8 @@ and add_module_declaration_lazy
   let shape = shape_or_leaf md.Subst.Lazy.md_uid shape in
   let mode = Mode.With_regionality.disallow_right mode in
   let env =
-    store_module ~update_summary ~full_env ~check id addr presence md mode shape
-      locks env
+    store_module ~update_summary ~full_env ~ment ~check id addr
+      presence md mode shape locks env
   in
   if arg then add_functor_arg id env else env
 
@@ -3117,10 +3138,11 @@ let add_jkind ~check ?shape id decl env =
   let shape = shape_or_leaf decl.jkind_uid shape in
   store_jkind ~check id decl shape env
 
-let add_module_declaration ?(arg=false) ?shape ~check id presence md
+let add_module_declaration ?(arg=false) ~(ment : mentionability)
+  ?shape ~check id presence md
   ?mode ?locks env =
-  add_module_declaration_lazy ~update_summary:true ~arg ?shape ~check id
-    presence (Subst.Lazy.of_module_decl md) ?mode ?locks env
+  add_module_declaration_lazy ~update_summary:true ~arg ~ment ?shape
+    ~check id presence (Subst.Lazy.of_module_decl md) ?mode ?locks env
 
 and add_modtype_lazy ~update_summary ?shape id info env =
   let shape = shape_or_leaf info.Subst.Lazy.mtd_uid shape in
@@ -3146,11 +3168,12 @@ let add_module_lazy ~update_summary id presence mty ?mode env =
                        md_loc = Location.none;
                        md_uid = Uid.internal_not_actually_unique}
   in
-  add_module_declaration_lazy ~update_summary ~check:false id presence md ?mode
-    env
+  add_module_declaration_lazy ~update_summary ~ment:Mentionable
+    ~check:false id presence md ?mode env
 
 let add_module ?arg ?shape id presence mty ?mode env =
-  add_module_declaration ~check:false ?arg ?shape id presence (md mty) ?mode env
+  add_module_declaration ~check:false ?arg ~ment:Mentionable ?shape
+    id presence (md mty) ?mode env
 
 let add_local_constraint ~stage path info env =
   { env with
@@ -3205,8 +3228,8 @@ let enter_extension ~scope ~rebind name ext env =
 
 let enter_module_declaration ~scope ?arg ?shape s presence md ?mode ?locks env =
   let id = Ident.create_scoped ~scope s in
-  (id, add_module_declaration ?arg ?shape ~check:true id presence md ?mode
-    ?locks env)
+  (id, add_module_declaration ?arg ~ment:Mentionable ?shape
+    ~check:true id presence md ?mode ?locks env)
 
 let enter_modtype ~scope name mtd env =
   let id = Ident.create_scoped ~scope name in
@@ -3319,7 +3342,8 @@ module Add_signature(T : Types.Wrapped)(M : sig
     T.value_description ->
     t ->
     t
-  val add_module_declaration: ?arg:bool -> ?shape:Shape.t
+  val add_module_declaration: ?arg:bool -> ment:mentionability
+    -> ?shape:Shape.t
     -> full_env:t ref -> check:bool
     -> Ident.t -> module_presence -> T.module_declaration
     -> ?mode:(Mode.allowed * 'r) Mode.With_regionality.t -> ?locks:locks ->
@@ -3339,10 +3363,10 @@ end) = struct
     | Sig_typext(id, ext, _, _) ->
         let map, shape = proj_shape map mod_shape (Shape.Item.extension_constructor id) in
         map, add_extension ~check:false ?shape ~rebind:false id ext env
-    | Sig_module(id, presence, md, _, _) ->
+    | Sig_module(id, presence, md, _, _, ment) ->
         let map, shape = proj_shape map mod_shape (Shape.Item.module_ id) in
-        map, M.add_module_declaration ~check:false ?shape ~full_env id presence
-          md ~mode env
+        map, M.add_module_declaration ~check:false ~ment ?shape
+          ~full_env id presence md ~mode env
     | Sig_modtype(id, decl, _)  ->
         let map, shape = proj_shape map mod_shape (Shape.Item.module_type id) in
         map, M.add_modtype ?shape id decl env
@@ -3378,10 +3402,11 @@ let add_signature map mod_shape sg ?mode env =
   let module M = Add_signature(Types)(struct
     let add_value ?shape ~mode id vd =
       add_value_lazy ?shape ~mode id (Subst.Lazy.of_value_description vd)
-    let add_module_declaration ?arg ?shape ~full_env ~check id presence md
-      ?mode ?locks env =
-      add_module_declaration_lazy ~update_summary:true ?arg ?shape ~full_env
-        ~check id presence (Subst.Lazy.of_module_decl md) ?mode ?locks env
+    let add_module_declaration ?arg ~ment ?shape ~full_env ~check id
+      presence md ?mode ?locks env =
+      add_module_declaration_lazy ~update_summary:true ?arg ~ment
+        ?shape ~full_env ~check id presence (Subst.Lazy.of_module_decl md) ?mode
+        ?locks env
     let add_modtype = add_modtype
   end)
   in
@@ -3390,10 +3415,10 @@ let add_signature map mod_shape sg ?mode env =
 let add_signature_lazy =
   let module M = Add_signature(Subst.Lazy)(struct
     let add_value ?shape ~mode = add_value_lazy ?check:None ?shape ~mode
-    let add_module_declaration ?arg ?shape ~full_env ~check id pres md
-      ?mode ?locks env =
-      add_module_declaration_lazy ~update_summary:true ?arg ?shape ~full_env
-        ~check id pres md ?mode ?locks env
+    let add_module_declaration ?arg ~ment ?shape ~full_env ~check id
+      pres md ?mode ?locks env =
+      add_module_declaration_lazy ~update_summary:true ?arg ~ment
+        ?shape ~full_env ~check id pres md ?mode ?locks env
     let add_modtype = add_modtype_lazy ~update_summary:true
   end)
   in
@@ -3490,7 +3515,8 @@ let save_signature_with_transform cmi_transform ~alerts (sg, staticity) modname
   let pers_sig =
     Persistent_env.Persistent_signature.{
       filename; cmi;
-      visibility = Visible { cmx_guaranteed = false }
+      include_flags =
+        { visibility = Visible; cmx_guaranteed = false }
     }
   in
   Persistent_env.save_cmi !persistent_env pers_sig;
@@ -3662,28 +3688,6 @@ let may_lookup_error report_errors loc env err =
   if report_errors then lookup_error loc env err
   else raise Not_found
 
-let check_representable ~errors ~loc ~env address =
-  match address () with
-  | exception Unrepresentable_type (unrep_loc, id, ty, unrep_env, violation) ->
-    may_lookup_error errors loc env
-      (Module_projection_unrepresentable
-         {
-           unrep_loc;
-           unrep_id = id;
-           unrep_ty = ty;
-           unrep_env;
-           violation
-       })
-  | (_ : address) -> ()
-
-let check_address_representable ~errors ~loc ~env a =
-  check_representable ~errors ~loc ~env (fun () -> get_address a)
-
-(* Only extension constructors have an address. *)
-let check_constructor_address_representable ~errors ~loc ~env cda =
-  Option.iter (check_address_representable ~errors ~loc ~env)
-    cda.cda_address
-
 let path_is_persistent_in_quotations env path =
   Path.scope path <= env.persistent_scope
 
@@ -3792,14 +3796,13 @@ let use_modtype ~use ~loc path desc =
       (Path.name path)
   end
 
-let use_class ~errors ~use ~loc ~env path clda =
+let use_class ~use ~loc path clda =
   if use then begin
     let desc = clda.clda_declaration in
     mark_class_used desc.cty_uid;
     Builtin_attributes.check_alerts loc desc.cty_attributes
       (Path.name path)
-  end;
-  check_address_representable ~errors ~loc ~env clda.clda_address
+  end
 
 let use_cltype ~use ~loc path desc =
   if use then begin
@@ -3830,9 +3833,8 @@ let use_constructor_desc ~use ~loc usage env cstr =
     Builtin_attributes.check_alerts loc cstr.cstr_attributes cstr.cstr_name
   end
 
-let use_constructor ~errors ~use ~loc usage env cda =
-  use_constructor_desc ~use ~loc usage env cda.cda_description;
-  check_constructor_address_representable ~errors ~loc ~env cda
+let use_constructor ~use ~loc usage env cda =
+  use_constructor_desc ~use ~loc usage env cda.cda_description
 
 type _ load =
   | Load : module_data load
@@ -3857,6 +3859,8 @@ let lookup_global_name_module_no_locks
           may_lookup_error errors loc env (Error_from_persistent_env err)
     end
 
+(* CR-someday zqian: only module lookups check mentionability; lookups of the
+   other kinds of items should check it as well. *)
 let lookup_ident_module (type a) (load : a load) ~errors ~use ~loc s env =
   let path, locks, data =
     match find_name_module ~mark:use ~stage:env.stage s env.modules with
@@ -3870,6 +3874,8 @@ let lookup_ident_module (type a) (load : a load) ~errors ~use ~loc s env =
         may_lookup_error errors loc env (Unbound_module (Lident s))
   in
   match data with
+  | Mod_local ({ mda_mentionability = Unmentionable; _ }, _) ->
+      may_lookup_error errors loc env (Unmentionable_module (Lident s))
   | Mod_local (mda, alias_locks) -> begin
       use_module ~use ~loc path mda;
       let _, mode = Normalize_mode.mda Assert_normalized mda in
@@ -4109,7 +4115,7 @@ let lookup_ident_class ~errors ~use ~loc s env =
       let stage_locks, locks = partition_locks locks in
       check_cross_quotation ~errors ~loc_def:loc
         ~loc_use:clda.clda_declaration.cty_loc env path (Lident s) stage_locks;
-      use_class ~errors ~use ~loc ~env path clda;
+      use_class ~use ~loc path clda;
       path, locks, clda.clda_declaration
   | Error _ ->
       may_lookup_error errors loc env (Unbound_class (Lident s))
@@ -4194,7 +4200,7 @@ let lookup_all_ident_constructors ~errors ~use ~loc usage s env =
       List.map
         (fun (_path, cda, (locks, use_fn)) ->
            let use_fn () =
-             use_constructor ~errors ~use ~loc usage env cda;
+             use_constructor ~use ~loc usage env cda;
              use_fn ()
            in
            ((cda.cda_description, locks), use_fn))
@@ -4330,6 +4336,8 @@ and lookup_dot_module ~errors ~use ~loc l s env =
     lookup_structure_components ~errors ~use l env
   in
   match NameMap.find s.txt comps.comp_modules with
+  | { mda_mentionability = Unmentionable; _ } ->
+      may_lookup_error errors loc env (Unmentionable_module (Ldot(l, s)))
   | mda ->
       let path = Pdot(p, s.txt) in
       use_module ~use ~loc path mda;
@@ -4380,7 +4388,7 @@ let lookup_dot_class ~errors ~use ~loc l s env =
   match NameMap.find s.txt comps.comp_classes with
   | clda ->
       let path = Pdot(p, s.txt) in
-      use_class ~errors ~use ~loc ~env path clda;
+      use_class ~use ~loc path clda;
       (path, locks, clda.clda_declaration)
   | exception Not_found ->
       may_lookup_error errors loc env (Unbound_class (Ldot(l, s)))
@@ -4436,7 +4444,7 @@ let lookup_all_dot_constructors ~errors ~use ~loc usage l s env =
           List.map
             (fun cda ->
                let use_fun () =
-                 use_constructor ~errors ~use ~loc usage env cda;
+                 use_constructor ~use ~loc usage env cda;
                in
                ((cda.cda_description, locks), use_fun))
             cstrs
@@ -4569,9 +4577,9 @@ let open_pers_signature name env =
   in
   path, env
 
-let open_pers_signature_cmi filename env =
+let open_pers_signature_cmi ~cmx_guaranteed filename env =
   let global_name, _sign =
-    Persistent_env.read_cmi_file !persistent_env filename
+    Persistent_env.read_cmi_file !persistent_env ~cmx_guaranteed filename
   in
   let mda =
     find_pers_mod ~allow_hidden:true global_name ~allow_excess_args:false
@@ -4692,10 +4700,6 @@ let lookup_value_lazy ~errors ~use ~loc lid env =
     | Lapply _ -> assert false
   in
   let vd, mode = Normalize_mode.vda Normalize vda in
-  (match vd.val_kind with
-   | Val_reg _ -> check_address_representable ~errors ~loc ~env vda.vda_address
-   | Val_mut _ | Val_prim _ | Val_ivar _ | Val_self _ | Val_anc _ -> ()
-  );
   path, vd, (mode, locks)
 
 let lookup_value ~errors ~use ~loc lid env =
@@ -4945,23 +4949,11 @@ let lookup_modtype ?(use=true) ~loc lid env =
 let lookup_modtype_path ?(use=true) ~loc lid env =
   fst (lookup_modtype_lazy ~errors:true ~use ~loc lid env)
 
-let check_module_path_representable ~loc path env =
-  check_representable ~errors:true ~loc ~env
-    (fun () -> find_module_address path env)
-
-let fatal_if_unrepresentable find path env =
-  match find path env with
-  | address -> address
-  | exception Unrepresentable_type (_, _, _, _, _) ->
-    (* the type checker should have already checked that the address's
-       enclosing modules are representable *)
-    Misc.fatal_error "expected representable type"
-
-let find_value_address = fatal_if_unrepresentable find_value_address
-let find_module_address = fatal_if_unrepresentable find_module_address
-let find_class_address = fatal_if_unrepresentable find_class_address
+let find_value_address = error_if_unrepresentable find_value_address
+let find_module_address = error_if_unrepresentable find_module_address
+let find_class_address = error_if_unrepresentable find_class_address
 let find_constructor_address =
-  fatal_if_unrepresentable find_constructor_address
+  error_if_unrepresentable find_constructor_address
 
 let lookup_class ?(use=true) ~loc lid env =
   let path, desc, vmode = lookup_class ~errors:true ~use ~loc lid env in
@@ -5467,6 +5459,10 @@ let report_lookup_error_doc loc env = function
                    quoted_longident lid
            ]
     end
+  | Unmentionable_module lid ->
+     Location.errorf ~loc
+       "The module %a cannot be referenced by name."
+       quoted_longident lid
   | Unbound_constructor lid ->
      Location.aligned_error_hint ~loc
        "@{<ralign>Unbound constructor @}%a"
@@ -5506,6 +5502,9 @@ let report_lookup_error_doc loc env = function
                 "To project an unboxed record field, use %a instead of %a."
                 (Style.as_inline_code print_projection) (".#", lid)
                 (Style.as_inline_code print_projection) (".", lid) ]
+          | Legacy, Mutation ->
+            [ Location.msg
+                "Only mutable fields of boxed records can be mutated." ]
           | _ -> [])
        | None -> []
      in

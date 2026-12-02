@@ -3,7 +3,7 @@ let code f1_0 deleted in
 let code g_3 deleted in
 let code h_4 deleted in
 let code f2_2 deleted in
-let code inline(never) loopify(never) size(4) newer_version_of(g_1)
+let code inline(never) loopify(never) size(4)
       g_1_1 (y : imm tagged)
         my_closure &my_alloc_region my_depth
         -> k * k1
@@ -20,8 +20,8 @@ let code loopify(never) size(16) newer_version_of(f1_0)
   let g = closure g_1_1 @g &my_alloc_region with { unboxed_field_x = x } in
   apply direct(g_1_1 &my_alloc_region) (g : _ -> imm tagged) (x) -> k * k1
 in
-let $camlLambda_lifting__f1_1 = closure f1_0_1 @f1 &toplevel in
-let code inline(never) loopify(never) size(4) newer_version_of(h_4)
+let $f1_1 = closure f1_0_1 @f1 &toplevel in
+let code inline(never) loopify(never) size(4)
       h_4_1 (y : imm tagged)
         my_closure &my_alloc_region my_depth
         -> k * k1
@@ -45,8 +45,6 @@ let code loopify(never) size(16) newer_version_of(f2_2)
   in
   apply direct(h_4_1 &my_alloc_region) (h : _ -> imm tagged) (x) -> k * k1
 in
-let $camlLambda_lifting__f2_2 = closure f2_2_1 @f2 &toplevel in
-let $camlLambda_lifting =
-  Block 0 ($camlLambda_lifting__f1_1, $camlLambda_lifting__f2_2)
-in
-cont done ($camlLambda_lifting)
+let $f2_2 = closure f2_2_1 @f2 &toplevel in
+let $. = Block 0 ($f1_1, $f2_2) in
+cont done ($.)
