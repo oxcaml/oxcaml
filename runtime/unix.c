@@ -762,3 +762,12 @@ CAMLextern char_os* caml_locate_standard_library (const char *exe_name,
     return caml_stat_strdup(stdlib_default);
   }
 }
+
+/* On macOS, MADV_DONTNEED is ineffective: the pages stay in the
+   footprint of the process. MADV_FREE_REUSABLE takes them out of it,
+   but then needs MADV_FREE_REUSE before the pages are used again, so
+   this interface would need a second function for that. */
+bool caml_plat_mem_dontneed(void *mem, uintnat size)
+{
+  return madvise(mem, size, MADV_DONTNEED) == 0;
+}

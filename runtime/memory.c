@@ -25,9 +25,6 @@
 #if defined(_WIN32)
 #include <malloc.h>
 #endif
-#ifdef __linux__
-#include <sys/mman.h> /* for madvise */
-#endif
 #include "caml/config.h"
 #include "caml/custom.h"
 #include "caml/misc.h"
@@ -647,19 +644,6 @@ CAMLexport void caml_use_local_arenas(caml_local_arenas* s, uintnat local_sp)
   Caml_state->local_limit = Caml_state->current_stack->local_limit;
 }
 
-/* Local arena statistics, reported at process exit. A stack's arenas
-   can be freed by a domain other than the one which allocated them, so
-   these are not per-domain. */
-static atomic_uintnat local_arenas_created = 0;
-static atomic_uintnat local_arenas_freed = 0;
-/* The total size in bytes of the local arenas which exist now, and the
-   largest value it has had. */
-static atomic_uintnat local_arenas_bsize = 0;
-static atomic_uintnat local_arenas_bsize_peak = 0;
-/* The total size in bytes of the pages of arenas which have been
-   returned to the operating system (see [local_arenas_release_pages]). */
-static atomic_uintnat local_arenas_released_bsize = 0;
-
 uintnat caml_free_local_arenas(caml_local_arenas* s) {
 
   if (s == NULL) return 0;
@@ -670,8 +654,8 @@ uintnat caml_free_local_arenas(caml_local_arenas* s) {
     CAML_EV_COUNTER(EV_C_LOCAL_ARENA_FREED, s->arenas[i].length);
     bsize += s->arenas[i].length;
   }
-  atomic_fetch_add(&local_arenas_freed, s->count);
-  atomic_fetch_sub(&local_arenas_bsize, bsize);
+  atomic_fetch_add(Stack_stat(arenas_freed), s->count);
+  atomic_fetch_add(Stack_stat(arenas_freed_bytes), bsize);
 
   caml_stat_free(s);
   return bsize;
@@ -715,8 +699,8 @@ static void local_arenas_free_empty(struct stack_info* stack)
   }
   if (freed == 0) return;
 
-  atomic_fetch_add(&local_arenas_freed, freed);
-  atomic_fetch_sub(&local_arenas_bsize, freed_bsize);
+  atomic_fetch_add(Stack_stat(arenas_freed), freed);
+  atomic_fetch_add(Stack_stat(arenas_freed_bytes), freed_bsize);
   CAML_GC_MESSAGE(LOCALS,
                   "Fiber %"ARCH_INT64_PRINTF_FORMAT"d: trimmed %d local "
                   "arenas, %"ARCH_INTNAT_PRINTF_FORMAT"u bytes.\n",
@@ -735,12 +719,16 @@ static void local_arenas_free_empty(struct stack_info* stack)
     stack->local_top = NULL;
     stack->local_limit = 0;
   } else {
-    /* Allocation continues in the newest arena which is left. */
+    /* Allocation continues in the newest arena which is left. If that
+       is the arena which was the newest before, it keeps its limit. */
     struct caml_local_arena newest = s->arenas[kept - 1];
+    void* top = (void*)(newest.base + newest.length);
     s->count = kept;
     s->next_length = newest.length;
-    stack->local_top = (void*)(newest.base + newest.length);
-    stack->local_limit = - (intnat)newest.length;
+    if (stack->local_top != top) {
+      stack->local_top = top;
+      stack->local_limit = - (intnat)newest.length;
+    }
     CAMLassert(stack->local_limit <= stack->local_sp);
   }
 }
@@ -750,8 +738,6 @@ static void local_arenas_free_empty(struct stack_info* stack)
    madvise_local_arenas GC tweak. Off by default, because returning
    part of a transparent hugepage splits it. */
 uintnat caml_madvise_local_arenas = 0;
-
-#ifdef __linux__
 
 /* The address of the start of the page which contains [addr]. */
 static uintnat page_start(char* addr)
@@ -779,26 +765,17 @@ static void local_arenas_release_pages(struct stack_info* stack)
   uintnat hi = page_start(top + stack->local_sp);
   if (hi <= lo) return;
   /* If this fails, we try again at the next major cycle. */
-  if (madvise((void*)lo, hi - lo, MADV_DONTNEED) != 0) return;
+  if (!caml_mem_dontneed((void*)lo, hi - lo)) return;
 
   stack->local_limit = (char*)hi - top;
   CAML_EV_COUNTER(EV_C_LOCAL_ARENA_TRIMMED, hi - lo);
-  atomic_fetch_add(&local_arenas_released_bsize, hi - lo);
+  atomic_fetch_add(Stack_stat(arenas_released_bytes), hi - lo);
   CAML_GC_MESSAGE(LOCALS,
                   "Fiber %"ARCH_INT64_PRINTF_FORMAT"d: returned %"
                   ARCH_INTNAT_PRINTF_FORMAT"u bytes of its newest local "
                   "arena to the operating system.\n",
                   (ARCH_INT64_TYPE)stack->id, hi - lo);
 }
-
-#else
-
-static void local_arenas_release_pages(struct stack_info* stack)
-{
-  (void)stack;
-}
-
-#endif /* __linux__ */
 
 void caml_trim_local_arenas(struct stack_info* stack)
 {
@@ -813,25 +790,6 @@ void caml_trim_local_arenas(struct stack_info* stack)
   }
 }
 
-/* Report the local arena counters. */
-void caml_local_arena_stats_print(void)
-{
-  uintnat created = atomic_load_relaxed(&local_arenas_created);
-  uintnat freed = atomic_load_relaxed(&local_arenas_freed);
-  CAML_GC_MESSAGE(STATS,
-                  "Local arenas: %"ARCH_INTNAT_PRINTF_FORMAT"u created, "
-                  "%"ARCH_INTNAT_PRINTF_FORMAT"u freed, "
-                  "%"ARCH_INTNAT_PRINTF_FORMAT"u live "
-                  "(%"ARCH_INTNAT_PRINTF_FORMAT"u bytes), "
-                  "peak %"ARCH_INTNAT_PRINTF_FORMAT"u bytes; "
-                  "%"ARCH_INTNAT_PRINTF_FORMAT"u bytes returned to the "
-                  "operating system.\n",
-                  created, freed, created - freed,
-                  atomic_load_relaxed(&local_arenas_bsize),
-                  atomic_load_relaxed(&local_arenas_bsize_peak),
-                  atomic_load_relaxed(&local_arenas_released_bsize));
-}
-
 /* The size in bytes of a stack's first local arena; each later arena is
    four times the size of the one before. Set by the init_local_arena_size
    GC tweak, and read when a stack makes its first local allocation. */
@@ -842,7 +800,6 @@ void caml_local_realloc(void)
   caml_local_arenas* s = caml_refresh_locals(Caml_state->current_stack);
   intnat i;
   char* arena;
-#ifdef __linux__
   if (s != NULL) {
     struct caml_local_arena newest = s->arenas[s->count - 1];
     if (Caml_state->local_sp >= - (intnat)newest.length) {
@@ -858,14 +815,15 @@ void caml_local_realloc(void)
       return;
     }
   }
-#endif
+
   if (s == NULL) {
     s = caml_stat_alloc(Local_arenas_bsize(Init_local_arenas_capacity));
     s->count = 0;
     s->capacity = Init_local_arenas_capacity;
     s->next_length = 0;
   } else if (s->count == s->capacity) {
-    /* Make room for one more arena. */
+    /* Make room for one more arena. Arenas grow exponentially so
+     * this is O(log^2 N), not O(N^2) in local memory size. */
     s = caml_stat_resize_noexc(s, Local_arenas_bsize(s->capacity + 1));
     if (s == NULL)
       caml_fatal_error("Local allocation stack overflow - out of memory");
@@ -916,14 +874,8 @@ void caml_local_realloc(void)
                   (ARCH_INT64_TYPE)Caml_state->current_stack->id,
                   s->count, s->next_length);
   CAML_EV_COUNTER(EV_C_LOCAL_ARENA_CREATED, s->next_length);
-  caml_atomic_counter_incr(&local_arenas_created);
-  uintnat bsize =
-    atomic_fetch_add(&local_arenas_bsize, s->next_length) + s->next_length;
-  uintnat peak = atomic_load_relaxed(&local_arenas_bsize_peak);
-  while (bsize > peak) {
-    if (atomic_compare_exchange_weak(&local_arenas_bsize_peak, &peak, bsize))
-      break;
-  }
+  caml_atomic_counter_incr(Stack_stat(arenas_created));
+  atomic_fetch_add(Stack_stat(arenas_created_bytes), s->next_length);
   s->count++;
   s->arenas[s->count-1].length = s->next_length;
   s->arenas[s->count-1].base = arena;
