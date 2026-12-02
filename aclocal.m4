@@ -263,19 +263,13 @@ camlConftest__entry:
   OCAML_CC_RESTORE_VARIABLES
 ])
 
-dnl The assembler's spelling of the "progbits" section type.  On arm64, "@"
-dnl starts a comment, so it is "%progbits".
-AC_DEFUN([OCAML_AS_PROGBITS_SECTION_TYPE], [
-  AS_CASE([$arch],
-    [arm64], [as_progbits_section_type='%progbits'],
-    [as_progbits_section_type='@progbits'])
-])
-
 dnl Probe whether the assembler accepts an ELF section with the "o"
 dnl (SHF_LINK_ORDER) flag whose linked-to section is given by a symbol, as
 dnl used by -frametable-sections.  GNU as accepts the symbol form from
 dnl binutils 2.35; older versions reject it or accept it with a warning, so
-dnl any diagnostic counts as failure.
+dnl any diagnostic counts as failure.  The section type is spelled
+dnl "%progbits" because every assembler accepts that, whereas on 32-bit ARM
+dnl "@" starts a comment.
 AC_DEFUN([OCAML_AS_HAS_LINK_ORDER_SECTIONS], [
   AC_MSG_CHECKING([whether the assembler supports link-order sections])
   OCAML_CC_SAVE_VARIABLES
@@ -295,7 +289,7 @@ AC_DEFUN([OCAML_AS_HAS_LINK_ORDER_SECTIONS], [
         .text
 foo:
         .long   0
-        .section .caml_frametable,"ao",$as_progbits_section_type,foo
+        .section .caml_frametable,"ao",%progbits,foo
         .long   0
     ])],
     [frametable_sections=true

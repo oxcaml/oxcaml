@@ -3056,8 +3056,6 @@ AS_IF([$native_compiler],
     OCAML_CC_COMPRESSION_SUPPORT
     OCAML_OBJCOPY_COMPRESSION_SUPPORT])])
 
-OCAML_AS_PROGBITS_SECTION_TYPE
-
 ## Is -frametable-sections supported (needs ELF link-order sections)
 frametable_sections=false
 AS_IF([$native_compiler],
