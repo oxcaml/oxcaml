@@ -518,6 +518,12 @@ let reinterp_64bit_word =
         "int64_as_float64", Unboxed_int64_as_unboxed_float64;
         "float64_as_int64", Unboxed_float64_as_unboxed_int64 ]
 
+let reinterp_32bit_word =
+  D.constructor_flag
+    P.Reinterpret_32_bit_word.
+      [ "int32_as_float32", Unboxed_int32_as_unboxed_float32;
+        "float32_as_int32", Unboxed_float32_as_unboxed_int32 ]
+
 let atomic_offset_units =
   D.constructor_flag P.["field", Field_index; "offset", Byte_offset]
 
@@ -880,6 +886,11 @@ let reinterpret_64_bit_word =
   D.(
     unary "%reinterpret_64_bit_word" ~params:reinterp_64bit_word (fun _ r ->
         P.Reinterpret_64_bit_word r))
+
+let reinterpret_32_bit_word =
+  D.(
+    unary "%reinterpret_32_bit_word" ~params:reinterp_32bit_word (fun _ r ->
+        P.Reinterpret_32_bit_word r))
 
 let ufloat_arith =
   D.(
@@ -1407,6 +1418,7 @@ module OfFlambda = struct
     | Project_function_slot { move_from; move_to } ->
       project_function_slot env (move_from, move_to)
     | Reinterpret_64_bit_word r -> reinterpret_64_bit_word env r
+    | Reinterpret_32_bit_word r -> reinterpret_32_bit_word env r
     | String_length String -> string_length env ()
     | String_length Bytes -> bytes_length env ()
     | Tag_immediate -> tag_immediate env ()

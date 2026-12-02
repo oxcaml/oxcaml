@@ -5364,6 +5364,11 @@ let int64_as_float = unary (Creinterpret_cast Float_of_int64)
 
 let float_as_int64 = unary (Creinterpret_cast Int64_of_float)
 
+let int32_as_float32 = unary (Creinterpret_cast Float32_of_int32)
+
+let float32_as_int32 ~dbg x =
+  sign_extend ~bits:32 ~dbg (unary (Creinterpret_cast Int32_of_float32) ~dbg x)
+
 let int_of_float = unary (Cstatic_cast (Int_of_float Float64))
 
 let float_of_int = unary (Cstatic_cast (Float_of_int Float64))
