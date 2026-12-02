@@ -106,6 +106,7 @@ void *caml_plat_mem_map(uintnat size, uintnat flags, const char* name);
 void *caml_plat_mem_commit(void *, uintnat, const char*);
 void caml_plat_mem_decommit(void *, uintnat, const char*);
 void caml_plat_mem_unmap(void *, uintnat);
+bool caml_plat_mem_dontneed(void *, uintnat);
 void caml_plat_mem_name_map(void *, size_t, const char *);
 
 

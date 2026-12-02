@@ -54,7 +54,6 @@
 #include "caml/fiber.h"
 #include "caml/gc_ctrl.h"
 #include "caml/major_gc.h"
-#include "caml/memory.h"
 #include "caml/io.h"
 #include "caml/mlvalues.h"
 #include "caml/osdeps.h"
@@ -135,7 +134,6 @@ static void report_stats(void)
   if ((atomic_load_relaxed(&caml_verb_gc) & CAML_GC_MSG_STATS) != 0) {
     caml_report_gc_stats();
     caml_stack_stats_print();
-    caml_local_arena_stats_print();
     /* TODO: add other (non-GC) stats reporting here */
   }
 }

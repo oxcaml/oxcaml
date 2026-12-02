@@ -185,16 +185,16 @@ resumption (value: bytes copied).
 (**
 A local allocation arena was allocated for a stack (value: its size in
 bytes).
-@since 5.6 *)
+@since ox *)
 | EV_C_LOCAL_ARENA_FREED
 (**
 A local allocation arena was freed (value: its size in bytes).
-@since 5.6 *)
+@since ox *)
 | EV_C_LOCAL_ARENA_TRIMMED
 (**
 Unused memory of a local allocation arena was returned to the operating
 system; the arena remains allocated (value: bytes returned).
-@since 5.6 *)
+@since ox *)
 
 (** The type for span events emitted by the runtime. *)
 type runtime_phase =

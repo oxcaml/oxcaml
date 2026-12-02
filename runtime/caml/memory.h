@@ -290,13 +290,10 @@ CAMLextern uintnat caml_free_local_arenas(caml_local_arenas* s);
 
 /* Free the local arenas of [stack] which hold no allocated block. If
    the madvise_local_arenas GC tweak is set, also return the unused
-   pages of the newest arena to the operating system (Linux only). The
+   pages of the newest arena to the operating system. The
    caller must have exclusive access to [stack], and [stack->local_sp]
    must be up to date (see [caml_refresh_locals]). */
 void caml_trim_local_arenas(struct stack_info* stack);
-
-/* Report the local arena counters via CAML_GC_MESSAGE (STATS category). */
-void caml_local_arena_stats_print(void);
 
 #endif /* CAML_INTERNALS */
 

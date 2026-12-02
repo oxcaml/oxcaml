@@ -492,41 +492,28 @@ Caml_inline struct stack_info* stack_of_cached(struct cached_stack* cached)
 static atomic_uintnat stack_count = 0;
 static atomic_uintnat stack_count_peak = 0;
 
-/* Per-domain stack stats, reported at process exit: the owning domain
-   is the only writer, so updates are cheap. */
-struct stack_stats {
-  atomic_uintnat created;
-  atomic_uintnat freed;
-  /* The remaining counters are only used with STACK_GUARD_PAGES. */
-  atomic_uintnat idled;
-  atomic_uintnat idled_bytes;
-  atomic_uintnat woken;
-  atomic_uintnat woken_bytes;
-  atomic_uintnat demoted;
-  atomic_uintnat hits_local;    /* stack-cache hits at each level */
-  atomic_uintnat hits_global;
-  atomic_uintnat hits_extra;
-  uintnat pad[6]; /* Pad to whole cache line */
-};
-static_assert(sizeof(struct stack_stats) % 64 == 0, "");
-static struct stack_stats domain_stack_stats[Max_domains_max];
-
-/* The current domain's statistics counter [field]. */
-#define Stack_stat(field) (&domain_stack_stats[Caml_state->id].field)
+/* Per-domain stack stats (see fiber.h). */
+static_assert(sizeof(struct caml_stack_stats) % 64 == 0, "");
+struct caml_stack_stats caml_domain_stack_stats[Max_domains_max];
 
 /* Totals of the per-domain slots, in a local (so plainly-read)
    struct; racily stale, which is fine for reporting. */
-static struct stack_stats stack_stats_sum(void)
+static struct caml_stack_stats stack_stats_sum(void)
 {
-  struct stack_stats t = { 0, };
+  struct caml_stack_stats t = { 0, };
   for (int i = 0; i < caml_params->max_domains; i++) {
-    struct stack_stats* s = &domain_stack_stats[i];
+    struct caml_stack_stats* s = &caml_domain_stack_stats[i];
     /* [t] is local, so these relaxed accesses are just arithmetic. */
 #define Add(field) \
     atomic_store_relaxed(&t.field, atomic_load_relaxed(&t.field) \
                                    + atomic_load_relaxed(&s->field))
     Add(created);
     Add(freed);
+    Add(arenas_created);
+    Add(arenas_created_bytes);
+    Add(arenas_freed);
+    Add(arenas_freed_bytes);
+    Add(arenas_released_bytes);
     Add(idled);
     Add(idled_bytes);
     Add(woken);
@@ -2018,7 +2005,7 @@ void caml_stack_cache_compact_from_stw_single(void)
     }
   }
   caml_plat_unlock(&stack_cache_global_lock);
-  struct stack_stats t = stack_stats_sum();
+  struct caml_stack_stats t = stack_stats_sum();
   CAML_GC_MESSAGE(STACKS,
                   "Freed %" ARCH_INTNAT_PRINTF_FORMAT "u cached stack "
                   "mappings (lifetime: %" ARCH_INTNAT_PRINTF_FORMAT
@@ -2041,7 +2028,7 @@ void caml_stack_cache_compact_from_stw_single(void)
 void caml_stack_stats_print(void)
 {
 #define F_U "%"ARCH_INTNAT_PRINTF_FORMAT"u"
-  struct stack_stats t = stack_stats_sum();
+  struct caml_stack_stats t = stack_stats_sum();
   CAML_GC_MESSAGE(STATS,
                   "Stacks: "F_U" created, "F_U" freed, "
                   F_U" live, "F_U" peak.\n",
@@ -2059,6 +2046,14 @@ void caml_stack_stats_print(void)
                   "  Cache hits: "F_U" local, "F_U" global, "F_U" extra\n",
                   t.hits_local, t.hits_global, t.hits_extra);
 #endif
+  CAML_GC_MESSAGE(STATS,
+                  "Local arenas: "F_U" created, "F_U" freed, "F_U" live "
+                  "("F_U" bytes); "F_U" bytes returned to the operating "
+                  "system.\n",
+                  t.arenas_created, t.arenas_freed,
+                  t.arenas_created - t.arenas_freed,
+                  t.arenas_created_bytes - t.arenas_freed_bytes,
+                  t.arenas_released_bytes);
 }
 
 static void assert_is_cont(value cont) {
