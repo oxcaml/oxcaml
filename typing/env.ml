@@ -2069,7 +2069,7 @@ let add_required_global_for_quote loc path env =
   begin match Ident.to_global (Path.head path) with
   | None -> ()
   | Some global ->
-    let name = Compilation_unit.Name.of_head_of_global_name global in
+    let name = global.Global_module.Name.head in
     if Current_unit.Name.is (Compilation_unit.Name.to_string name)
     then begin
       (* The current compilation unit appears in quotes.
@@ -2340,9 +2340,7 @@ let same_types env1 env2 =
 let used_persistent () =
   Persistent_env.fold !persistent_env
     (fun s _m r ->
-       Compilation_unit.Name.Set.add
-         (s |> Compilation_unit.Name.of_head_of_global_name)
-         r)
+       Compilation_unit.Name.Set.add s.Global_module.Name.head r)
     Compilation_unit.Name.Set.empty
 
 let find_all_comps wrap proj s (p, mda) =
@@ -3928,7 +3926,10 @@ let lookup_ident_module (type a) (load : a load) ~errors ~use ~loc s env =
       in
       (* This is only used when processing [Longident.t]s, which never have
          instance arguments *)
-      let name = Global_module.Name.create_no_args unit_name in
+      let name =
+        Global_module.Name.create_no_args
+          (Compilation_unit.Name.of_string unit_name)
+      in
       let path, a =
         lookup_global_name_module_no_locks load ~allow_hidden ?bound_as
           ~errors ~use ~loc name env
@@ -4647,7 +4648,7 @@ let open_hidden_module ~loc intf env =
   else
     let path, (_ : module_data) =
       lookup_global_name_module_no_locks Load ~allow_hidden:true ~errors:true
-        ~use:true ~loc (Compilation_unit.Name.to_global_name intf) env
+        ~use:true ~loc (Global_module.Name.create_no_args intf) env
     in
     open_signature_by_path path env
 
@@ -5116,7 +5117,8 @@ let bound_module name env =
       else begin
         match
           find_pers_mod ~allow_hidden:false ~allow_excess_args:false
-            (Global_module.Name.create_no_args name)
+            (Global_module.Name.create_no_args
+               (Compilation_unit.Name.of_string name))
         with
         | (_ : module_data) -> true
         | exception Not_found -> false
@@ -5281,7 +5283,10 @@ let filter_non_loaded_persistent f env =
          | Mod_persistent { bound_to = None } ->
              (* CR lmaurer: Again, setting args to [] here is weird but fine
                 for the moment *)
-             let modname = Global_module.Name.create_no_args name in
+             let modname =
+               Global_module.Name.create_no_args
+                 (Compilation_unit.Name.of_string name)
+             in
              match Persistent_env.find_in_cache !persistent_env modname with
              | Some _ -> acc
              | None ->
