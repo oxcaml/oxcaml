@@ -367,12 +367,11 @@ type coeffects =
 type is_global =
   | Global
   | Local
-  | Weak
 
 let equal_is_global g g' =
   match g, g' with
-  | Local, Local | Global, Global | Weak, Weak -> true
-  | (Local | Global | Weak), _ -> false
+  | Local, Local | Global, Global -> true
+  | Local, Global | Global, Local -> false
 
 type symbol =
   { sym_name : string;
@@ -732,7 +731,7 @@ let global_symbol ~ty sym_name =
 
 let local_symbol ~ty sym_name = { sym_name; sym_global = Local; sym_type = ty }
 
-let weak_symbol ~ty sym_name = { sym_name; sym_global = Weak; sym_type = ty }
+let weak_symbol = global_symbol
 
 type ccatch_flag =
   | Normal

@@ -220,12 +220,11 @@ type coeffects =
 type is_global =
   | Global
   | Local
-  | Weak
 
 val equal_is_global : is_global -> is_global -> bool
 
-(* Symbols are marked with whether they are local, global, or weak, at both
-   definition and use sites.
+(* Symbols are marked with whether they are local or global, at both definition
+   and use sites.
 
    Symbols defined as [Local] may only be referenced within the same file, and
    all such references must also be [Local].
@@ -233,12 +232,6 @@ val equal_is_global : is_global -> is_global -> bool
    Symbols defined as [Global] may be referenced from other files. References
    from other files must be [Global], but references from the same file may be
    [Local].
-
-   Symbols defined as [Weak] are like [Global] but are expected to have the same
-   definition in more than one compilation unit; the linker deduplicates them
-   (via COMDAT on ELF). They are used for the code of instantiations of
-   layout-polymorphic functions (see [Cohort_id]); only functions may be [Weak],
-   not data, and only when [Oxcaml_flags.weak_functions_supported ()].
 
    (Marking symbols in this way speeds up linking, as many references can then
    be resolved early) *)
@@ -581,6 +574,9 @@ val global_symbol : ty:machtype -> string -> symbol
 
 val local_symbol : ty:machtype -> string -> symbol
 
+(* A symbol for a function that several compilation units may define, for the
+   linker to deduplicate. Such definitions are not yet implemented (see
+   [Oxcaml_flags.weak_functions_supported]), so this is [global_symbol]. *)
 val weak_symbol : ty:machtype -> string -> symbol
 
 type ccatch_flag =

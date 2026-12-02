@@ -63,8 +63,7 @@ type t =
   | Trace_pc_guard_init_array
   | Frametable_piece of
       { unit_symbol : string;
-        link_symbol : string;
-        group : string option
+        link_symbol : string
       }
   | Custom of
       { names : string list;
@@ -136,11 +135,8 @@ let print ppf t =
     | Trace_pc_guard_constructor -> "Trace_pc_guard_constructor"
     | Trace_pc_guard_init_array -> "Trace_pc_guard_init_array"
     | Trace_pc_guard_gate -> "Trace_pc_guard_gate"
-    | Frametable_piece { unit_symbol; link_symbol; group = None } ->
+    | Frametable_piece { unit_symbol; link_symbol } ->
       Printf.sprintf "(Frametable_piece %s -> %s)" unit_symbol link_symbol
-    | Frametable_piece { unit_symbol; link_symbol; group = Some group } ->
-      Printf.sprintf "(Frametable_piece %s -> %s in %s)" unit_symbol link_symbol
-        group
     | Custom { names; _ } ->
       Printf.sprintf "(Custom %s)" (String.concat " " names)
   in
@@ -341,24 +337,10 @@ let details t first_occurrence =
     (* "ao" = SHF_ALLOC | SHF_LINK_ORDER; the linker drops the section together
        with the section defining [link_symbol]. The name is a C identifier, so
        that the unit's pieces have start and stop symbols. *)
-    | Frametable_piece { unit_symbol; link_symbol; group = None }, arch, _ ->
+    | Frametable_piece { unit_symbol; link_symbol }, arch, _ ->
       ( ["caml_frametable_pieces" ^ unit_symbol],
         Some "ao",
         [progbits arch; link_symbol] )
-    | Frametable_piece { unit_symbol; link_symbol; group = Some group }, arch, _
-      ->
-      (* "G" adds SHF_GROUP. *)
-      let args =
-        match Config.link_order_group_syntax with
-        | Some Link_symbol_first -> [link_symbol; group; "comdat"]
-        | Some Group_first -> [group; "comdat"; link_symbol]
-        | None ->
-          Misc.fatal_error
-            "The assembler does not support frametable pieces in groups"
-      in
-      ( ["caml_frametable_pieces" ^ unit_symbol],
-        Some "aoG",
-        progbits arch :: args )
     | Custom { names; flags; args; _ }, _, _ -> names, flags, args
   in
   let is_delayed = is_delayed t in
