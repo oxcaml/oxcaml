@@ -33,6 +33,7 @@
 #define STACK_ARG_BEGIN x20
 #define STACK_ARG_END x21
 #define TMP x16
+#define TMPW w16
 #define TMP2 x17
 
 #define C_ARG_1 x0
@@ -1027,7 +1028,8 @@ L(trap_handler):
 FUNCTION(caml_raise_exn)
         CFI_STARTPROC
     /* Test if backtrace is active */
-        ldr     TMP, Caml_state(backtrace_active)
+        ADDRGLOBAL(TMP, caml_backtrace_active)
+        ldrb    TMPW, [TMP]
         cbnz    TMP, 2f
 1:
         JUMP_TO_TRAP_PTR
@@ -1053,7 +1055,8 @@ END_FUNCTION(caml_raise_exn)
 
 FUNCTION(caml_reraise_exn)
         CFI_STARTPROC
-        ldr     TMP, Caml_state(backtrace_active)
+        ADDRGLOBAL(TMP, caml_backtrace_active)
+        ldrb    TMPW, [TMP]
         cbnz    TMP, L(caml_reraise_exn_stash)
         JUMP_TO_TRAP_PTR
         CFI_ENDPROC
