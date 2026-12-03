@@ -58,6 +58,14 @@ machines than the one that built the two trees:
 `tools/ci/actions/test-build.sh` ships them, and says what such a machine
 must have.
 
+`runtest-no-rebuild` and `minimizer-no-rebuild` are `runtest` and
+`minimizer` without `make compiler` first. They are for a tree that got its
+build tree from another machine too, with the same script: dune finds what
+`make compiler` built for the tested variant up to date there, builds what
+is left for the tests, runs them, and never looks at the other contexts,
+which need not be there. In a tree that you built, use `runtest` and
+`minimizer`.
+
 ### Testing other codegen variants and runtimes
 
 The tests target `base` unless `CODEGEN_VARIANT` names another variant that
@@ -92,6 +100,24 @@ no build has another default than `base`. Do not select a variant through
 predicates do not read the variable. No run covers an installed compiler
 or a bytecode runtime that is built for another variant: there is none
 (see "How the build makes the variants" below).
+
+`BUILD_OCAMLPARAM` is the `OCAMLPARAM` of the build contexts. A tree reads
+it when it is first built: dune does not compile a file again because the
+variable changed, so `make runtest` in a tree that is built compiles the
+tests under what the tree was built with. `runtest-no-rebuild` and
+`minimizer-no-rebuild` take the variable as it is when they run, for what
+they compile themselves:
+
+    $ BUILD_OCAMLPARAM=_,regalloc=irc make runtest-no-rebuild CODEGEN_VARIANT=poll
+
+compiles the dune tests of `poll` under `regalloc=irc`, in a tree that got
+its build tree from a build without the option, and links them with the
+libraries of that build as they are. So such a run covers what the option
+does to the tests. It does not cover what the option does to the
+compiler's own sources, and no variable gives a default that `configure`
+compiles in (`--enable-flambda-invariants`, `--enable-keyword-edition`) to
+the programs that do not read `OCAMLPARAM`: a build of its own covers
+those.
 
 ## Debugging
 

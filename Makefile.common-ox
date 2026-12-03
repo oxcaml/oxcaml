@@ -292,8 +292,38 @@ tested_codegen_variant_workspace = \
 # OXCAML_POLL_INSERTION carries the poll setting of that variant, for tests
 # that must gate on compiler-inserted polls
 # (oxcaml/tests/simd/preemption256.ml).
-runtest: check-codegen-variant compiler
+define runtest_recipe
 	OXCAML_NAME_MANGLING=$(NAME_MANGLING_SCHEME) OXCAML_POLL_INSERTION=$(if $(call codegen_variant_has,$(tested_codegen_variant),poll),true,false) $(dune) build $(tested_codegen_variant_workspace) $(runtest_targets)
+endef
+
+runtest: check-codegen-variant compiler
+	$(runtest_recipe)
+
+# The dune tests of a tree whose build was made elsewhere, without
+# `compiler` first: the tree has the build context of the tested variant
+# as another machine built it (tools/ci/actions/test-build.sh ships it),
+# dune finds it up to date there, and the other contexts, which `compiler`
+# would build, can be absent. Dune still builds what the tests need and
+# the tree lacks: the tests themselves, to begin with. minimizer-no-rebuild
+# (Makefile) is the same for the minimizer.
+#
+# Both write the workspace file of the tested context again, from the
+# variables of this make. BUILD_OCAMLPARAM is then the OCAMLPARAM of what
+# this run compiles: dune does not compile again what was built under
+# another OCAMLPARAM (BUILD_OCAMLPARAM is otherwise read by the first
+# build of a tree for that reason). So the tests are compiled under it,
+# and the libraries that they link stay as they were built.
+tested_codegen_variant_workspace_file = \
+  duneconf/main$(if $(tested_codegen_variant_is_base),,-$(tested_codegen_variant)).ws
+
+.PHONY: tested-workspace
+tested-workspace: check-codegen-variant
+	rm -f $(tested_codegen_variant_workspace_file)
+	$(MAKE) $(tested_codegen_variant_workspace_file)
+
+.PHONY: runtest-no-rebuild
+runtest-no-rebuild: tested-workspace
+	$(runtest_recipe)
 
 # The LLVM backend requires frame pointers and rejects stack checks and
 # AddressSanitizer (see validate_llvm_backend in driver/oxcaml_flags.ml),
@@ -870,8 +900,8 @@ endef
 # testsuite/Makefile). The variable is honored by test, test-no-rebuild,
 # test-one, test-one-no-rebuild, promote-one, promote-one-no-rebuild,
 # promote-failed and runtest-upstream.
-# runtest and minimizer honor the variable too: they build in the variant's
-# context (see runtest).
+# runtest, minimizer and their -no-rebuild versions honor the variable too:
+# they build in the variant's context (see runtest).
 CODEGEN_VARIANT ?=
 
 # $(call check_codegen_variants,<names>): fail, before anything is built or

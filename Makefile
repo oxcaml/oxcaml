@@ -184,11 +184,21 @@ boot-minimizer:
 # variant, in the variant's build context (see runtest in
 # Makefile.common-ox), which needs the variant's library tree: `make
 # compiler` builds it.
+define minimizer_recipe
+	cp chamelon/compat/dune.ox chamelon/compat/dune
+	$(dune) build $(tested_codegen_variant_workspace) @chamelon/all
+endef
+
 .PHONY: minimizer
 minimizer: check-codegen-variant \
   $(if $(tested_codegen_variant_is_base),boot-compiler,compiler)
-	cp chamelon/compat/dune.ox chamelon/compat/dune
-	$(dune) build $(tested_codegen_variant_workspace) @chamelon/all
+	$(minimizer_recipe)
+
+# The minimizer in a tree whose build was made elsewhere: see
+# runtest-no-rebuild in Makefile.common-ox.
+.PHONY: minimizer-no-rebuild
+minimizer-no-rebuild: tested-workspace
+	$(minimizer_recipe)
 
 .PHONY: hacking-externals
 hacking-externals: _build/_bootinstall
