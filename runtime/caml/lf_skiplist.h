@@ -29,16 +29,13 @@
 
 #include "config.h"
 
-#define NUM_LEVELS 17
+#define LF_SKIPLIST_REPEAT_LEVELS(...) \
+  __VA_ARGS__ __VA_ARGS__ __VA_ARGS__ __VA_ARGS__ __VA_ARGS__ \
+  __VA_ARGS__ __VA_ARGS__ __VA_ARGS__ __VA_ARGS__ __VA_ARGS__ \
+  __VA_ARGS__ __VA_ARGS__ __VA_ARGS__ __VA_ARGS__ __VA_ARGS__ \
+  __VA_ARGS__ __VA_ARGS__
 
-/* The head of a skip list */
-
-struct lf_skiplist {
-  struct lf_skipcell *head;
-  struct lf_skipcell *tail;
-  uintnat _Atomic search_level; /* racy level to start searches at */
-  struct lf_skipcell *_Atomic garbage_head;
-};
+#define NUM_LEVELS (0 LF_SKIPLIST_REPEAT_LEVELS(+ 1))
 
 /* The cells of a skip list */
 
@@ -47,8 +44,39 @@ struct lf_skipcell {
   uintnat data;
   uintnat top_level;
   struct lf_skipcell *_Atomic garbage_next;
+};
+
+struct lf_skipcell_flexible {
+  struct lf_skipcell cell;
   struct lf_skipcell *_Atomic forward[]; /* flexible array member */
 };
+
+struct lf_skipcell_sentinel {
+  struct lf_skipcell cell;
+  struct lf_skipcell *_Atomic forward[NUM_LEVELS];
+};
+
+Caml_inline struct lf_skipcell *_Atomic *
+caml_lf_skiplist_fwd(struct lf_skipcell *cell, int level) {
+  return &((struct lf_skipcell_flexible *)cell)->forward[level];
+}
+
+/* A single shared tail sentinel node. */
+
+extern struct lf_skipcell_sentinel caml_lf_skiplist_tail;
+
+/* The head of a skip list */
+
+struct lf_skiplist {
+  uintnat _Atomic search_level; /* racy level to start searches at */
+  struct lf_skipcell *_Atomic garbage_head;
+  struct lf_skipcell_sentinel head;
+};
+
+#define LF_SKIPLIST_STATIC_INITIALIZER                                  \
+  { 0, NULL,                                                            \
+    { { 0, 0, NUM_LEVELS - 1, NULL },                                   \
+      { LF_SKIPLIST_REPEAT_LEVELS(&caml_lf_skiplist_tail.cell,) } } }
 
 /* Initialize a skip list */
 extern void caml_lf_skiplist_init(struct lf_skiplist *sk);
@@ -90,7 +118,7 @@ extern void caml_lf_skiplist_free_garbage(struct lf_skiplist *sk);
 #define LF_SK_UNMARK(p) ((struct lf_skipcell *)(((uintptr_t)(p)) & ~1))
 #define LF_SK_EXTRACT(from, mark_to, ptr_to)                                   \
   {                                                                            \
-    uintptr_t tmp = (uintptr_t)atomic_load(&(from));                           \
+    uintptr_t tmp = (uintptr_t)atomic_load(from);                              \
     mark_to = LF_SK_IS_MARKED(tmp);                                            \
     ptr_to = LF_SK_UNMARK(tmp);                                                \
   }
@@ -104,18 +132,18 @@ extern void caml_lf_skiplist_free_garbage(struct lf_skiplist *sk);
    Other operations performed over the skiplist during its traversal have
    unspecified effects on the traversal. */
 
-#define FOREACH_LF_SKIPLIST_ELEMENT(var, sk, action)                           \
-  {                                                                            \
-    struct lf_skipcell *var, *caml__next;                                      \
-    int caml__marked;                                                          \
-    var = (sk)->head->forward[0];                                              \
-    while (var != (sk)->tail) {                                                \
-      LF_SK_EXTRACT(var->forward[0], caml__marked, caml__next);                \
-      if (!caml__marked) {                                                     \
-        action;                                                                \
-      }                                                                        \
-      var = caml__next;                                                        \
-    }                                                                          \
+#define FOREACH_LF_SKIPLIST_ELEMENT(var, sk, action)                    \
+  {                                                                     \
+    struct lf_skipcell *var, *caml__next;                               \
+    int caml__marked;                                                   \
+    var = (sk)->head.forward[0];                                        \
+    while (var != &caml_lf_skiplist_tail.cell) {                        \
+      LF_SK_EXTRACT(caml_lf_skiplist_fwd(var, 0), caml__marked, caml__next); \
+      if (!caml__marked) {                                              \
+        action;                                                         \
+      }                                                                 \
+      var = caml__next;                                                 \
+    }                                                                   \
   }
 #endif /* CAML_INTERNALS */
 
