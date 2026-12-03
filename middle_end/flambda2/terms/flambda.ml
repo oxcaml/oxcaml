@@ -1197,9 +1197,9 @@ module Let_expr = struct
   let create_with_num_occurrences bound_pattern defining_expr ~body
       ~num_occurrences_in_body =
     let num_occurrences_of_bound_vars =
-      let free_names_of_bindable = Bound_pattern.free_names bound_pattern in
-      Name_occurrences.fold_variables free_names_of_bindable
-        ~init:Variable.Map.empty ~f:(fun num_occurrences var ->
+      Bound_pattern.fold_all_bound_vars bound_pattern ~init:Variable.Map.empty
+        ~f:(fun num_occurrences bound_var ->
+          let var = Bound_var.var bound_var in
           Variable.Map.add var (num_occurrences_in_body var) num_occurrences)
     in
     create0 bound_pattern defining_expr ~body ~num_occurrences_of_bound_vars
