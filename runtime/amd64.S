@@ -1186,7 +1186,7 @@ CFI_STARTPROC
         ENTER_FUNCTION
 LBL(caml_raise_exn):
         LEA_VAR(caml_backtrace_active, %rdi)
-        testq   $1, (%rdi)
+        testb   $1, (%rdi)
         jne   LBL(116)
         CFI_REMEMBER_STATE
         RESTORE_EXN_HANDLER_OCAML
@@ -1235,7 +1235,7 @@ FUNCTION(caml_reraise_exn)
 CFI_STARTPROC
         ENTER_FUNCTION
         LEA_VAR(caml_backtrace_active, %rdi)
-        testq   $1, (%rdi)
+        testb   $1, (%rdi)
         jne   LBL(117)
         RESTORE_EXN_HANDLER_OCAML
         ret

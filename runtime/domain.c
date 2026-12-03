@@ -846,7 +846,7 @@ static void domain_create(uintnat initial_minor_heap_wsize,
 
   /* Copy the [backtrace_enabled] parameter to [backtrace_active] state once. */
   if (domain_state->unique_id == 0 && caml_params->backtrace_enabled) {
-    caml_record_backtraces(1);
+    caml_record_backtraces(true);
   }
 
   domain_state->raising_async_exn = 0;

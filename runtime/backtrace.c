@@ -19,6 +19,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <assert.h>
 
 #include "caml/alloc.h"
 #include "caml/memory.h"
@@ -27,12 +28,12 @@
 #include "caml/fail.h"
 #include "caml/startup.h"
 
-CAMLexport atomic_intnat caml_backtrace_active = 0;
+CAMLexport atomic_bool caml_backtrace_active = false;
+static_assert(sizeof(caml_backtrace_active) == 1, "assumed byte in asm code");
 
 /* Start or stop the backtrace machinery */
-CAMLexport void caml_record_backtraces(int flag_int)
+CAMLexport void caml_record_backtraces(bool flag)
 {
-  intnat flag = !!flag_int;
   if (flag != caml_backtrace_active) {
     caml_backtrace_active = flag;
     Caml_state->backtrace_pos = 0;
@@ -44,14 +45,14 @@ CAMLexport void caml_record_backtraces(int flag_int)
 
 CAMLprim value caml_record_backtrace(value flag)
 {
-  caml_record_backtraces(Int_val(flag));
+  caml_record_backtraces(Bool_val(flag));
   return Val_unit;
 }
 
 /* Return the status of the backtrace machinery */
 CAMLprim value caml_backtrace_status(value vunit)
 {
-  return Val_int(caml_backtrace_active);
+  return Val_bool(caml_backtrace_active);
 }
 
 /* Print location information -- same behavior as in Printexc

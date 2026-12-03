@@ -29,7 +29,7 @@ extern "C" {
  * It might be called before GC initialization, so it shouldn't do OCaml
  * allocation.
  */
-CAMLextern void caml_record_backtraces(int);
+CAMLextern void caml_record_backtraces(bool);
 
 #ifdef __cplusplus
 }
@@ -72,11 +72,11 @@ CAMLextern void caml_record_backtraces(int);
  * [backtrace] (more expensive)
  *   OCaml values of algebraic data-type [Printexc.backtrace_slot]
  */
- /* [caml_backtrace_active] is non zero iff backtraces are recorded.
+ /* [caml_backtrace_active] is true iff backtraces are recorded.
  * This variable must be changed with [caml_record_backtrace] in OCaml or
  * [caml_record_backtraces] in C.
  */
-CAMLextern atomic_intnat caml_backtrace_active;
+CAMLextern atomic_bool caml_backtrace_active;
 /* The [Caml_state->backtrace_buffer] and [Caml_state->backtrace_last_exn]
  * variables are valid only if [caml_backtrace_active != 0].
  *

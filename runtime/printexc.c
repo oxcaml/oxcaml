@@ -116,7 +116,7 @@ static void default_fatal_uncaught_exception(value exn, const char *msg2)
   char * msg;
   const value * at_exit;
   intnat saved_backtrace_pos;
-  intnat backtrace_active;
+  bool backtrace_active;
   backtrace_slot* saved_backtrace_buffer;
 
   /* Build a string representation of the exception */
