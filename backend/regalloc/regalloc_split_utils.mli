@@ -49,7 +49,7 @@ type definition_kind =
     non-atomic loads, and selected immediate integer operations. Callers must
     separately check that the instruction has exactly one result, that its
     operand values are available and unchanged, and placement is safe. *)
-val is_rematerializable_shape : Cfg.basic -> bool
+val is_rematerializable_shape : Cfg.basic Cfg.instruction -> bool
 
 module Uses : sig
   type source =

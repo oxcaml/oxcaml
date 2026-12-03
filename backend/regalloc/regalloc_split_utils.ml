@@ -124,13 +124,21 @@ type definition_kind =
   | Reload
   | Rematerialize of Instruction.t
 
-let is_rematerializable_shape : Cfg.basic -> bool =
- fun desc ->
-  match[@ocaml.warning "-fragile-match"] desc with
+let is_rematerializable_shape : Cfg.basic Cfg.instruction -> bool =
+ fun instr ->
+  let is_not_heap_pointer (reg : Reg.t) =
+    match reg.typ with
+    | Val | Addr | Valx2 -> false
+    | Int | Static_block | Code_pointer | Out_of_heap_data_pointer | Float
+    | Vec128 | Vec256 | Vec512 | Mask | Float32 ->
+      true
+  in
+  match[@ocaml.warning "-fragile-match"] instr.desc with
   | Op (Load { mutability = Immutable; is_atomic = false; _ })
   | Op
       ( Const_int _ | Const_float _ | Const_float32 _ | Const_symbol _
-      | Const_vec128 _ | Const_vec256 _ | Const_vec512 _ )
+      | Const_vec128 _ | Const_vec256 _ | Const_vec512 _ ) ->
+    true
   (* CR-soon xclerc for xclerc: also handle [Stackoffset]. *)
   | Op
       (Intop_imm
@@ -142,7 +150,12 @@ let is_rematerializable_shape : Cfg.basic -> bool =
        non-immediate amd64 forms use fixed registers: [%rax]/[%rdx] for
        division/modulo, and [%rax] with the result in [%rdx] for
        multiply-high. *)
-    true
+    (* The registers must not hold heap pointers: the result would only be
+       related to the argument until the next GC. In particular,
+       [Cfg_comballoc] computes the address of each block of a combined
+       allocation from the previous one. *)
+    Array.for_all instr.arg ~f:is_not_heap_pointer
+    && Array.for_all instr.res ~f:is_not_heap_pointer
   | _ -> false
 
 module Uses = struct
@@ -185,7 +198,7 @@ module Uses = struct
   let classify_source (instr : Cfg.basic Cfg.instruction) : source =
     if Array.length instr.res <> 1
     then Other
-    else if is_rematerializable_shape instr.desc
+    else if is_rematerializable_shape instr
     then Rematerializable instr
     else
       match[@ocaml.warning "-fragile-match"] instr.desc with

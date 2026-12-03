@@ -328,7 +328,7 @@ end
    shared with the classification side ([Regalloc_split_utils.Uses.compute]) so
    the two ends stay in lock-step. *)
 let is_rematerialized_shape (instr : basic Cfg.instruction) =
-  Regalloc_split_utils.is_rematerializable_shape instr.desc
+  Regalloc_split_utils.is_rematerializable_shape instr
 
 module Description : sig
   (** A pre-allocation snapshot of instruction [desc], [arg] and [res] fields
