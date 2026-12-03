@@ -393,7 +393,9 @@ let value_descriptions ~loc env name ~mmodes ~self_check vd1 subst2 vd2 =
   in
   cc
 
-let check_modes env ?(crossing = Crossing.max) ~item ?typ =
+let check_modes env ?(crossing = Crossing.max [@untested]
+  (* Unreachable: every caller passes ~crossing *)
+  ) ~item ?typ =
   check_modes env ~crossing:(fun () -> crossing) ~static:false ~item ?typ
 
 (* Inclusion between manifest types (particularly for private row types) *)

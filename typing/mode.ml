@@ -1658,7 +1658,8 @@ module Lattices_mono = struct
       | Uniqueness -> Monadic ax
       | Visibility -> Monadic ax
       | Contention -> Monadic ax
-      | Staticity -> Monadic ax
+      | Staticity -> Monadic ax [@untested]
+        (* Not reached: needs a monadic axis in this lattice operation *)
   end
 
   type packed_obj = Obj : 'a obj -> packed_obj
@@ -2775,7 +2776,8 @@ module Lattices_mono = struct
         (a, b, l * r) compose_result =
      fun src dst ax0 ax1 ->
       match Axis.owner src ax0, Axis.owner dst ax1 with
-      | Axis.Monadic _, Axis.Monadic _ -> Id
+      | Axis.Monadic _, Axis.Monadic _ -> Id [@untested]
+        (* Not reached: needs an identity morphism here *)
       | Axis.Comonadic (src, _), Axis.Comonadic (dst, _) ->
         Locality_morph.id_r2l src dst |> lift_locality_compose_result
       | Axis.Monadic _, Axis.Comonadic _ -> .
@@ -4884,9 +4886,12 @@ module Report = struct
 
   let print_region_desc : region_desc -> _ = function
     | Borrow -> print_article_noun Consonant "borrow region"
-    | Try_body -> print_article_noun Consonant "try-with region"
+    | Try_body -> print_article_noun Consonant "try-with region" [@untested]
+      (* Not reached: needs a mode error that escapes a try-with region *)
     | Match_with_exception ->
-      print_article_noun Consonant "match-with-exception region"
+      print_article_noun Consonant "match-with-exception region" [@untested]
+        (* Not reached: needs a mode error that escapes a match-with-
+           exception region *)
 
   let print_region : capitalize:_ -> region -> _ =
    fun ~capitalize (loc, desc) ->
@@ -4972,7 +4977,8 @@ module Report = struct
               print_pp
           | Address moda ->
             Fmt.dprintf "is an address that points to%a %t" maybe_modality moda
-              print_pp
+              print_pp [@untested]
+                (* Not reached: needs a mode error through an address *)
           | Constructor (s, moda) ->
             Fmt.dprintf "contains (via constructor %a)%a %t"
               Misc.Style.inline_code s maybe_modality moda print_pp
@@ -5539,12 +5545,14 @@ end = struct
           (fun _ ->
             failwith
               "This value should be filled in with \
-               Typing_recovery.log_and_raise");
+               Typing_recovery.log_and_raise"
+                 [@untested] (* Unreachable: Typing_recovery fills this in *));
         register_recoverable =
           (fun _ ->
             failwith
               "This value should be filled in with \
-               Typing_recovery.register_recoverable")
+               Typing_recovery.register_recoverable"
+                 [@untested] (* Unreachable: Typing_recovery fills this in *))
       }
 
   let get () = !f

@@ -278,8 +278,10 @@ let with_local_level_gen ~begin_def ~structure ?before_generalize f =
       | Ok () -> ()
       | Error Rigid ->
         Misc.fatal_error "Ctype.with_local_level_gen: rigid sort variable"
+          [@untested] (* Not reached: needs a rigid sort variable to lower *)
       | Error (Escape _) ->
         Misc.fatal_error "Ctype.with_local_level_gen: kind escape"
+          [@untested] (* Not reached: needs a local kind to escape here *)
       end;
       add_to_sort_pool ~level:(get_level t) t)
   end sort_pool;
@@ -1030,11 +1032,15 @@ let rec lower_all ty =
     | Tvar { jkind } -> (
       match Jkind.update_level Env.empty !current_level jkind with
       | Ok None -> ()
-      | Ok (Some jkind) -> set_var_jkind ty jkind
+      | Ok (Some jkind) -> set_var_jkind ty jkind [@untested]
+        (* Not reached: needs a variable of a local kind alias in an open
+           object type under a quote *)
       | Error Rigid ->
         Misc.fatal_error "Ctype.lower_all: rigid sort variable in generalize"
+          [@untested] (* Not reached: needs a rigid sort variable to lower *)
       | Error (Escape _) ->
-        Misc.fatal_error "Ctype.lower_all: kind escape in generalize")
+        Misc.fatal_error "Ctype.lower_all: kind escape in generalize"
+          [@untested] (* Not reached: needs a local kind to escape here *))
     | _ -> ()
     end;
     iter_type_expr lower_all (Mode.With_locality.update_level !current_level) ty
@@ -1105,11 +1111,15 @@ let rec generalize_structure ty =
       set_level ty current_level;
       match Jkind.update_level Env.empty current_level jkind with
       | Ok None -> ()
-      | Ok (Some jkind) -> set_var_jkind ty jkind
+      | Ok (Some jkind) -> set_var_jkind ty jkind [@untested]
+        (* Not reached: leaving the scope of a local kind alias expands it
+           first *)
       | Error Rigid ->
         Misc.fatal_error "Ctype.generalize_structure: rigid sort variable"
+          [@untested] (* Not reached: needs a rigid sort variable to lower *)
       | Error (Escape _) ->
-        Misc.fatal_error "Ctype.generalize_structure: kind escape")
+        Misc.fatal_error "Ctype.generalize_structure: kind escape"
+          [@untested] (* Not reached: needs a local kind to escape here *))
     | _ ->
       begin match get_desc ty with
         Tconstr (_, _, abbrev) ->
@@ -1336,6 +1346,7 @@ let rec update_level env level expand ty =
       | Ok (Some jkind) -> set_jkind ty jkind
       | Error Rigid ->
         Misc.fatal_error "Ctype.update_level: rigid sort variable"
+          [@untested] (* Not reached: needs a rigid sort variable to lower *)
       | Error (Escape path) ->
         raise_escape_exn (Constructor (Kind, path)))
     | _ ->
@@ -1381,12 +1392,18 @@ let rec lower_contravariant env var_level visited contra ty =
           set_level ty var_level;
           match Jkind.update_level env var_level jkind with
           | Ok None -> ()
-          | Ok (Some jkind) -> set_var_jkind ty jkind
+          | Ok (Some jkind) -> set_var_jkind ty jkind [@untested]
+            (* Not reached: leaving the scope of a local kind alias expands
+               it first *)
           | Error Rigid ->
             Misc.fatal_error
               "Ctype.lower_contravariant: rigid sort variable"
+                [@untested]
+                (* Not reached: needs a rigid sort variable to lower *)
           | Error (Escape path) ->
-            raise_escape_exn (Constructor (Kind, path))
+            raise_escape_exn (Constructor (Kind, path)) [@untested]
+              (* Not reached: leaving the scope of a local abstract kind
+                 fails first *)
         end
     | Tconstr (_, [], _) -> ()
     | Tconstr (path, tyl, _abbrev) ->
@@ -1404,7 +1421,10 @@ let rec lower_contravariant env var_level visited contra ty =
           let not_expanded () =
             List.iter2
               (fun v t ->
-                if Variance.is_null v then () else
+                if Variance.is_null v then () [@untested]
+                  (* Not reached: needs a constructor with a parameter of
+                     null variance *)
+                  else
                   if Variance.(mem May_weak v)
                   then lower_rec true t
                   else lower_rec contra t)
@@ -2781,8 +2801,11 @@ and try_reduce_quote_eval env t =
       ref (
         Option.map
           (fun (p, tl) ->
-            path_must_be_persistent env p;
-            p, List.map new_quote_eval_ty tl)
+            (path_must_be_persistent env p;
+            p, List.map new_quote_eval_ty tl) [@untested]
+              (* Not reached: needs an object type with a class path under
+                 eval *)
+              )
           !ct))
   (* [<[ < a: t, .. > ]> eval] ==> [<a : <[t]> eval, <[..]> eval >] *)
   | Tfield (s, k, t_method, t_rest) ->
@@ -3784,7 +3807,10 @@ let constrain_type_jkind ~allow_mutation env ty jkind =
              | Ok () ->
                Error (Jkind.Violation.of_ ~context env
                         (Not_a_subjkind (ty's_jkind, jkind,
-                                         sub_failure_reasons)))
+                                         sub_failure_reasons))) [@untested]
+                                           (* Not reached: needs a best kind
+                                              that is a subkind when the kind
+                                              is not *)
            in
            let product ~fuel unwrapped_tys =
              let num_components = List.length unwrapped_tys in
@@ -4179,7 +4205,8 @@ let is_contractive_with_rectypes_decl p decl =
 let is_contractive_with_rectypes env p =
   match Env.find_type p env with
   | decl -> is_contractive_with_rectypes_decl p decl
-  | exception Not_found -> false
+  | exception Not_found -> false [@untested]
+    (* Not reached: needs -rectypes and a missing cmi *)
 
 
                               (*****************)
@@ -4221,7 +4248,10 @@ let rec occur_precise env visited occurs allow_recursive ty0 ty =
                   (fun acc ty ->
                      occur_precise env visited occurs allow_recursive ty0 ty
                      && acc)
-                  (fun acc _ -> acc) true ty
+                  (fun acc _ -> acc [@untested]
+                    (* Not reached: needs an argument of a missing type that
+                       is safe *)
+                    ) true ty
             | decl ->
                 if allow_recursive && is_contractive_with_rectypes_decl p decl
                 then true
@@ -4275,7 +4305,9 @@ let rec occur_with_expansion
                 (Fun.const ()) ty
           | decl ->
               if allow_recursive && is_contractive_with_rectypes_decl p decl
-              then ()
+              then () [@untested]
+                (* Not reached: needs recursive types the precise check
+                   cannot decide *)
               else begin
                 match try_expand_head try_expand_safe env ty with
                 | ty' ->
@@ -4288,12 +4320,17 @@ let rec occur_with_expansion
                          if Variance.(mem May_noncontractive v) then
                            occur_with_expansion
                              env visited_with_expansion visited_precise
-                             occurs allow_recursive ty0 t)
+                             occurs allow_recursive ty0 t else () [@untested]
+                               (* Not reached: needs recursive types the
+                                  precise check cannot decide *)
+                               )
                       decl.type_variance tl
               end
           end
       | Tobject _ | Tvariant _ ->
-          ()
+          () [@untested]
+            (* Not reached: needs recursive types the precise check cannot
+               decide *)
       | _ ->
           if not allow_recursive then begin
             iter_type_expr_with_stages
@@ -4302,7 +4339,9 @@ let rec occur_with_expansion
                    env visited_with_expansion visited_precise
                    occurs allow_recursive ty0)
               env (Fun.const ()) ty
-          end
+          end else () [@untested]
+            (* Not reached: needs recursive types the precise check cannot
+               decide *)
       end
     end
   end
@@ -4338,9 +4377,14 @@ let occur uenv ty0 ty =
       type_changed := false;
       if not (eq_type ty0 ty) then begin
         occur_full env allow_recursive ty0 ty
-      end;
+      end else () [@untested]
+        (* Not reached: the occur check is never asked about a type and
+           itself *)
+        ;
       !type_changed
-    do () (* prerr_endline "changed" *) done;
+    do () [@untested]
+      (* Not reached: needs an occur check that changes the type it checks *)
+      (* prerr_endline "changed" *) done;
     merge type_changed old
   with exn ->
     merge type_changed old;
@@ -7054,7 +7098,9 @@ let moregen_mode_fast v m1 m2 =
     | Invariant -> With_locality.Guts.(sub_loose m1 m2 && sub_loose m2 m1)
     | Covariant -> With_locality.Guts.sub_loose m1 m2
     | Contravariant -> With_locality.Guts.sub_loose m2 m1
-    | Bivariant -> true
+    | Bivariant -> true [@untested]
+      (* Unreachable: the fast path starts covariant and negation never gives
+         Bivariant *)
   in
   if not ok then raise_notrace Complicated_moregen
 
@@ -7104,7 +7150,9 @@ let rec mgen_fast env subst scope maxnodes variance t1 t2 =
   | Tconstr (p1, tl1, _), Tconstr (p2, tl2, _) ->
     let p2 =
       try Subst.type_path subst p2
-      with Subst.Not_path -> raise_notrace Complicated_moregen
+      with Subst.Not_path -> raise_notrace Complicated_moregen [@untested]
+        (* Not reached: needs a type function in the substitution of an
+           inclusion check *)
     in
     if Path.same p1 p2 then mgen_fast_list env subst scope maxnodes tl1 tl2
     else begin
@@ -7132,7 +7180,8 @@ and mgen_fast_list env subst scope maxnodes tl1 tl2 =
   | t1 :: tl1, t2 :: tl2 ->
     mgen_fast env subst scope maxnodes Invariant t1 t2;
     mgen_fast_list env subst scope maxnodes tl1 tl2
-  | _, _ -> raise_notrace Complicated_moregen
+  | _, _ -> raise_notrace Complicated_moregen [@untested]
+    (* Not reached: needs applications to different numbers of arguments *)
 
 and mgen_fast_labeled env subst scope maxnodes variance tl1 tl2 =
   match tl1, tl2 with
@@ -7144,7 +7193,8 @@ and mgen_fast_labeled env subst scope maxnodes variance tl1 tl2 =
       raise_notrace Complicated_moregen;
     mgen_fast env subst scope maxnodes variance t1 t2;
     mgen_fast_labeled env subst scope maxnodes variance tl1 tl2
-  | _, _ -> raise_notrace Complicated_moregen
+  | _, _ -> raise_notrace Complicated_moregen [@untested]
+    (* Not reached: needs tuples of different lengths *)
 
 let moregeneral_fast env patt subst subj =
   For_copy.with_scope (fun scope ->

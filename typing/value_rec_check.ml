@@ -255,7 +255,8 @@ let classify_expression : Typedtree.expression -> sd =
        | Punspecializedarray -> Static
        end
     | Texp_idx _ ->
-        Static
+        Static [@untested]
+          (* Not reached: needs a recursive array of unboxed elements *)
     | Texp_pack mexp ->
         classify_module_expression env mexp
     | Texp_function _ ->
@@ -370,7 +371,9 @@ let classify_expression : Typedtree.expression -> sd =
             Static
         | Tcoerce_functor (_, _, _, Static) ->
             (* As above, only non-template functors can be pre-allocated *)
-            Dynamic
+            Dynamic [@untested]
+              (* Not reached: needs a recursive module coerced by a static
+                 functor *)
         (* Unreachable: primitive and kind template coercions only occur
            inside a [Tcoerce_structure], and [Tcoerce_invalid] never leaves
            the recursive module check. *)
@@ -1595,7 +1598,8 @@ and is_destructuring_pattern : type k . k general_pattern -> bool =
     | Tpat_record _ -> true
     | Tpat_record_unboxed_product _ -> true
     | Tpat_array _ -> true
-    | Tpat_addr _ -> true
+    | Tpat_addr _ -> true [@untested]
+      (* Not reached: needs an address pattern in a recursive binding *)
     | Tpat_lazy _ -> true
     | Tpat_value pat -> is_destructuring_pattern (pat :> pattern)
     | Tpat_exception _ -> false

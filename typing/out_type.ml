@@ -1066,7 +1066,7 @@ let is_generic_curry_mode m =
     [Variable_names.reserve] needs the type aliases before the printer marks
     them. *)
 let aliases_of_type : (type_expr -> transient_expr list) ref =
-  ref (fun _ -> assert false)
+  ref (fun _ -> assert false (* Unreachable: Aliases fills this in *))
 
 module Variable_names : sig
   val reset_names : unit -> unit
@@ -1380,6 +1380,8 @@ end = struct
 
   let mark_aliased pair =
     if not (is_aliased pair) then aliased_pairs := pair :: !aliased_pairs
+      else () [@untested]
+      (* Not reached: needs a mode pair aliased twice *)
 
   (** Aliased types of the type being reserved, see [aliases_of_type] *)
   let type_aliases = ref ([] : transient_expr list)
@@ -1968,7 +1970,9 @@ end = struct
     let cnt = !modename_counter in
     modename_counter := cnt + 1;
     let m = pick_name cnt in
-    if name_is_already_used m then new_mode_name () else m
+    if name_is_already_used m then new_mode_name () [@untested]
+      (* Not reached: needs a mode variable name that is already used *)
+      else m
 
   let add_named_modevar name =
     let mopt =
@@ -2090,7 +2094,9 @@ end = struct
       List.find_opt (fun (pair', _) -> eq_pair pair pair') !edge_table
     with
     | Some (_, edges) -> edges
-    | None -> { lower = []; upper = [] }
+    | None -> { lower = []; upper = [] } [@untested]
+      (* Not reached: needs a mode pair without edges, which main fails on
+         first *)
 
   let is_implied_curry_mode : With_locality.lr -> Curry_mode.t -> bool =
     fun m acc_mode ->
@@ -2218,7 +2224,9 @@ end = struct
             with
             | Tconstr (path, [ty], _) when Path.same path Predef.path_option ->
               register arg_acc ty
-            | _ -> ()
+            | _ -> () [@untested]
+              (* Not reached: needs an optional argument whose type is not an
+                 option *)
           end
           else register arg_acc ty1;
           let acc_mode = curry_acc acc_mode marg in
@@ -2362,7 +2370,8 @@ end = struct
     if List.exists (fun (H v) -> mem_head !suppressed_curry_heads v)
          (heads_of_mode modes)
     then
-      fatal_error "Out_type.name_of_modes: printing an elided curry mode";
+      fatal_error "Out_type.name_of_modes: printing an elided curry mode"
+        [@untested] (* Unreachable: elided curry modes are not printed *);
     match
       List.find_opt (fun (pair', _) -> eq_pair pair pair') !printed_aliases
     with

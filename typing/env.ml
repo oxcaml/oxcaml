@@ -1135,6 +1135,7 @@ let type_sort =
   (* to be filled with Ctype.type_sort *)
   ref
     (fun ~why:_ ~allow_mutation:_ _env _ty -> assert false
+      (* Unreachable: Ctype fills this in *)
       : why:Jkind_intf.History.concrete_creation_reason ->
         allow_mutation:bool ->
         t ->
@@ -1209,7 +1210,9 @@ type address_head =
 let rec address_head = function
   | Aunit (cu, _) -> AHunit cu
   | Alocal id -> AHlocal id
-  | Adot (a, _, _) -> address_head a
+  | Adot (a, _, _) -> address_head a [@untested]
+    (* Not reached: the head of a quoted global path has the address of its
+       unit *)
 
 let set_current_unit = Current_unit.set
 let get_current_unit = Current_unit.get
@@ -2110,7 +2113,8 @@ let find_module_address_head loc path env =
 
 let add_required_global_for_quote loc path env =
   begin match Ident.to_global (Path.head path) with
-  | None -> ()
+  | None -> () [@untested]
+    (* Not reached: needs a quoted path whose head is not a global *)
   | Some global ->
     let name = Compilation_unit.Name.of_head_of_global_name global in
     if Current_unit.Name.is (Compilation_unit.Name.to_string name)
@@ -2494,11 +2498,13 @@ let prefix_idents root prefixing_sub sg =
      better than allocating a list of [Pdot] entries eagerly. See #7854. *)
   let values =
     lazy
-      (List.filter_map
+      ((List.filter_map
          (function
            | Sig_value (id, _, _) -> Some (id, Pdot (root, Ident.name id))
            | _ -> None)
          sg)
+       [@untested] (* Only forced by lookups of [Subst.Values], which have no
+                      callers yet *))
   in
   items_and_paths, Subst.add_lazy_values values prefixing_sub
 
@@ -3039,7 +3045,9 @@ and store_extension ~check ~rebind id addr ext shape env =
     constrs = TycompTbl.add id cda env.constrs;
     summary = Env_extension(env.summary, id, ext) }
 
-and store_module ?(update_summary=true) ~full_env ~ment ~check
+and store_module ?(update_summary=true [@untested]
+  (* Unreachable: every caller passes ~update_summary *)
+  ) ~full_env ~ment ~check
                  id addr presence md mode shape alias_locks env =
   let open Subst.Lazy in
   let loc = md.md_loc in
@@ -5320,7 +5328,9 @@ let filter_non_loaded_persistent f env =
                 for the moment *)
              let modname = Global_module.Name.create_no_args name in
              match Persistent_env.find_in_cache !persistent_env modname with
-             | Some _ -> acc
+             | Some _ -> acc [@untested]
+               (* Not reached: needs a loaded persistent module when
+                  filtering the unloaded ones *)
              | None ->
                  if f (Ident.create_persistent name) then
                    acc

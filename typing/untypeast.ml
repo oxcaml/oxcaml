@@ -234,6 +234,7 @@ let modalities_of_val_modal_info = function
         | { txt = Pmode mode; loc } -> { txt = Modality mode; loc }
         | { txt = Pmode_var _ | Pmode_bounded _; _ } ->
             Misc.fatal_error "Untypeast.modality_of_mode: non-constant mode"
+              [@untested] (* Unreachable: primitives have constant modes *)
       in
       List.map modality_of_mode (Typemode.untransl_mode modes)
 
@@ -446,6 +447,8 @@ let pattern : type k . _ -> k T.general_pattern -> _ = fun sub pat ->
     | Tpat_array (am, _, list) ->
         Ppat_array (mutable_ am, List.map (sub.pat sub) list)
     | Tpat_addr (mut, _, p) -> Ppat_addr (mutable_ mut, sub.pat sub p)
+      [@untested]
+      (* Not reached: needs untyping an address pattern *)
     | Tpat_lazy p -> Ppat_lazy (sub.pat sub p)
 
     | Tpat_exception p -> Ppat_exception (sub.pat sub p)
