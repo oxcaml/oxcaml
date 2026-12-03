@@ -1,0 +1,25 @@
+(tests
+ (names toplevel_phrases_test)
+ (libraries ocamlfrontend)
+ (deps toplevel_phrases_test.exe)
+ (action
+  (run sh %{dep:../quiet.sh} %{test})))
+
+; Coverage (make oxmut-coverage, see HACKING.ox.adoc): a run of each test
+; with the instrumented compiler libraries records its coverage in
+; <test>.hits. Written by oxcaml/tests/typing/coverage_dune.py.
+
+(rule
+ (alias oxmut-coverage)
+ (targets toplevel_phrases_test.hits toplevel_phrases_test.cov-output)
+ (deps toplevel_phrases_test.exe toplevel_phrases_test.expected)
+ (action
+  (progn
+   (write-file toplevel_phrases_test.hits "#test\toxcaml/tests/typing/toplevel/toplevel_phrases_test.ml\n")
+   (with-stdout-to
+    toplevel_phrases_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     toplevel_phrases_test.hits
+     (run sh %{dep:../quiet.sh} toplevel_phrases_test.exe)))
+   (diff toplevel_phrases_test.expected toplevel_phrases_test.cov-output))))

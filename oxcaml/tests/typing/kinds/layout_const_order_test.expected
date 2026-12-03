@@ -1,0 +1,37 @@
+== Layout.Const.less_or_equal
+addressable any, addressable any: equal
+addressable univar, any: less
+addressable univar, scannable: not_le
+addressable univar, univar: not_le
+scannable, addressable univar: not_le
+univar, addressable any: not_le
+box, box: equal
+box, scannable: less
+box, any: less
+box, float64: not_le
+float64, box: not_le
+any, any: less
+scannable, any: less
+scannable, any with smaller axes: not_le
+genvar, any: less
+float64, any: less
+any, float64: not_le
+scannable, scannable: less
+float64, float64: equal
+float64, scannable: not_le
+products of the same length: less
+products of different lengths: not_le
+the same univar: equal
+different univars: not_le
+the same genvar: less
+different genvars: not_le
+genvar, float64: not_le
+== Sort.get_level
+base: generic
+univar: generic
+product: 3
+addressable: 5
+filled variable: generic
+== Sort.constrain_addressable
+product of scannable and float64: error
+product of scannable and void: error
