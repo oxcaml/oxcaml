@@ -299,6 +299,11 @@ module Acc : sig
   val add_free_names_of_prim_and_check_my_closure_use :
     Flambda_primitive.t -> t -> t
 
+  (** Equivalent to [add_free_names_and_check_my_closure_use] on
+      [Apply_expr.free_names_except_callee]. *)
+  val add_free_names_of_apply_except_callee_and_check_my_closure_use :
+    t -> Apply_expr.t -> t
+
   val add_free_names_of_apply_cont_and_check_my_closure_use :
     t ->
     Continuation.t ->

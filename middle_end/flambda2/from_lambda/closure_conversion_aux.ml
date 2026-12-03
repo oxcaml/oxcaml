@@ -853,6 +853,48 @@ module Acc = struct
         Occurrences.one_normal_occurrence;
       add_free_names (Trap_action.free_names trap_action) t
 
+  let add_variable_to_free_names t var =
+    add_name_to_free_names ~is_tail_call:false ~name:(Name.var var) t
+
+  let add_free_names_of_apply_except_callee_and_check_my_closure_use t apply =
+    (match Apply_expr.continuation apply with
+    | Never_returns -> ()
+    | Return cont ->
+      add_occurrences_of_continuation t cont Applied
+        Occurrences.one_normal_occurrence);
+    let exn_continuation = Apply_expr.exn_continuation apply in
+    add_occurrences_of_continuation t
+      (Exn_continuation.exn_handler exn_continuation)
+      Applied Occurrences.one_normal_occurrence;
+    let t =
+      List.fold_left
+        (fun t (simple, _kind) -> add_simple_to_free_names t simple)
+        t
+        (Exn_continuation.extra_args exn_continuation)
+    in
+    let t = List.fold_left add_simple_to_free_names t (Apply_expr.args apply) in
+    let t =
+      match Apply_expr.call_kind apply with
+      | Function { function_call = Direct code_id; _ } ->
+        { t with
+          free_names =
+            Name_occurrences.add_code_id t.free_names code_id Name_mode.normal
+        }
+      | Function
+          { function_call = Indirect_unknown_arity | Indirect_known_arity _; _ }
+      | Method _ | C_call _ | Effect _ ->
+        add_free_names_and_check_my_closure_use
+          (Call_kind.free_names (Apply_expr.call_kind apply))
+          t
+    in
+    match Apply_expr.return_mode apply with
+    | Not_alloc_stack { alloc_region } ->
+      add_variable_to_free_names t alloc_region
+    | Maybe_alloc_stack { alloc_region; region; ghost_region } ->
+      let t = add_variable_to_free_names t region in
+      let t = add_variable_to_free_names t ghost_region in
+      add_variable_to_free_names t alloc_region
+
   let remove_code_id_or_symbol_from_free_names code_id_or_symbol t =
     { t with
       free_names =
@@ -1447,9 +1489,8 @@ module Expr_with_acc = struct
         Acc.add_simple_to_free_names_maybe_tail_call ~is_tail_call acc callee
     in
     let acc =
-      Acc.add_free_names_and_check_my_closure_use
-        (Apply_expr.free_names_except_callee apply)
-        acc
+      Acc.add_free_names_of_apply_except_callee_and_check_my_closure_use acc
+        apply
     in
     let acc =
       match Apply_expr.continuation apply with
