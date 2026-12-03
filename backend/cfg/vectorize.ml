@@ -1076,8 +1076,9 @@ end = struct
           | Move | Reinterpret_cast _ | Static_cast _ | Const_int _
           | Const_float32 _ | Const_float _ | Const_symbol _ | Const_vec128 _
           | Const_vec256 _ | Const_vec512 _ | Const_mask _ | Stackoffset _
-          | Intop _ | Int128op _ | Intop_imm _ | Floatop _ | Csel _ | Alloc _ ->
-            None)
+          | Intop _ | Int128op _ | Intop_imm _ | Floatop _ | Csel _ ->
+            None
+          | Alloc _ -> create Memory_access.Alloc)
 
       let create (instruction : Instruction.t) reaching_definitions : t option =
         match memory_access instruction with
@@ -1492,15 +1493,28 @@ end = struct
         let t = { t with accesses } in
         update_aliases t instruction result_may_point_to_partitions
 
+      let may_access_partitions t op =
+        let addr_args = Operation.address_args op in
+        if Array.length addr_args = 0
+        then
+          (* The address of a symbol. *)
+          Partition.Set.unknown
+        else Aliases.get_regs addr_args t.aliases
+
       let transform_write t ~is_atomic ~may_access_any_partition instruction op
           =
-        let addr_args = Operation.address_args op in
         let may_access_partitions =
           if may_access_any_partition
           then Partitions.all t.partitions
-          else Aliases.get_regs addr_args t.aliases
+          else may_access_partitions t op
         in
-        let value_to_store = Operation.non_address_args op in
+        let value_to_store =
+          if may_access_any_partition
+          then
+            (* Any argument may be stored, or be the result. *)
+            Instruction.arguments instruction
+          else Operation.non_address_args op
+        in
         let may_point_to_partitions =
           Aliases.get_regs value_to_store t.aliases
         in
@@ -1515,9 +1529,14 @@ end = struct
       let transform t instruction ~reaching_definitions =
         match Operation.create instruction reaching_definitions with
         | None ->
-          (* propagates from args to res *)
+          (* propagates from args to res. A result that is computed from no
+             register, such as the address of a symbol, points to the unknown
+             partition. *)
+          let arguments = Instruction.arguments instruction in
           let args_may_point_to_partitions =
-            Aliases.get_regs (Instruction.arguments instruction) t.aliases
+            if Array.length arguments = 0
+            then Partition.Set.unknown
+            else Aliases.get_regs arguments t.aliases
           in
           update_aliases t instruction args_may_point_to_partitions
         | Some op -> (
@@ -1541,8 +1560,7 @@ end = struct
             let may_point_to_partitions =
               Aliases.get_regs non_address_args t.aliases
             in
-            let addr_args = Operation.address_args op in
-            let may_access_partitions = Aliases.get_regs addr_args t.aliases in
+            let may_access_partitions = may_access_partitions t op in
             update t ~may_access_partitions ~may_point_to_partitions ~is_atomic
               instruction op
           | Write _ ->
