@@ -32,9 +32,8 @@
       perf record -e cycles:u -j any,u -- ./prog
       oxcaml-fdo-decode -dump-trace -perf-data perf.data -binary ./prog
 
-    The samples can also be read from captured perf script output
-    (-perf-script-output), in link-time addresses, as the tests' emulator
-    writes them. -dump-trace prints the decisions the decoder takes for each
+    The samples can also be read from the captured output of perf script
+    (-perf-script-output), as the tests' emulator writes it. -dump-trace prints the decisions the decoder takes for each
     sample (see [Fdo_sample_decode]); -dump-metadata prints the metadata
     itself. Positions are stored as hashes, so the dumps print hashes unless
     the executable was compiled with -fdo-metadata-names. *)
@@ -53,7 +52,7 @@ let binary = ref ""
 
 let perf_data = ref "perf.data"
 
-let perf_script_output = ref ""
+let perf_script_output = ref None
 
 let dump_metadata = ref false
 
@@ -65,9 +64,10 @@ let args =
       Arg.Set_string perf_data,
       "<file>  the perf profile to decode (default: perf.data)" );
     ( "-perf-script-output",
-      Arg.Set_string perf_script_output,
-      "<file>  read captured 'perf script -F period,ip,brstack' output, in\n\
-      \     link-time addresses, instead of running perf" );
+      Arg.String (fun file -> perf_script_output := Some file),
+      "<file>  read the captured output of 'perf script -F\n\
+      \     pid,period,brstack --show-mmap-events --show-task-events' instead\n\
+      \     of running perf" );
     ( "-dump-trace",
       Arg.Set dump_trace,
       " print the decisions of the decoder for each sample" );
@@ -94,21 +94,21 @@ let read_metadata elf =
       exit 1)
 
 let iter_samples elf ~f =
-  if String.equal !perf_script_output ""
-  then
-    Perf_script.collect
-      ~executable:
-        { path = !binary; address_of_offset = Elf_info.address_of_offset elf }
-      ~perf_data:!perf_data ~f
-  else (
-    if Elf_info.is_pie elf
-    then
-      Printf.eprintf
-        "Warning: %s is position-independent; the addresses of the captured \
-         perf script output are used as they are.\n"
-        !binary;
-    In_channel.with_open_text !perf_script_output (fun ic ->
-        Perf_script.iter_channel ic ~f))
+  let executable : Perf_script.Executable.t =
+    { path = !binary; address_of_offset = Elf_info.address_of_offset elf }
+  in
+  match
+    match !perf_script_output with
+    | None -> Perf_script.collect ~executable ~perf_data:!perf_data ~f
+    | Some file ->
+      In_channel.with_open_text file (Perf_script.iter_channel ~executable ~f)
+  with
+  | () -> ()
+  | exception Perf_script.Malformed message ->
+    Printf.eprintf "%s: %s\n"
+      (Option.value !perf_script_output ~default:!perf_data)
+      message;
+    exit 1
 
 let print_trace elf =
   let metadata = read_metadata elf in
@@ -118,6 +118,7 @@ let print_trace elf =
   in
   iter_samples elf ~f:(fun (sample : Perf_script.Sample.t) ->
       Format.printf "sample@.";
+      (* CR-soon yusumez: replace the [ignore] *)
       Fdo_sample_decode.process_sample ~trace decoder
         ~code_byte:(Elf_info.code_byte elf) ~branches:sample.branches ~f:ignore)
 
@@ -130,6 +131,12 @@ let () =
     prerr_endline usage;
     exit 2);
   let elf = Elf_info.read !binary in
-  if !dump_metadata
-  then Fdo_metadata_decode.print Format.std_formatter (read_metadata elf)
-  else print_trace elf
+  match
+    if !dump_metadata
+    then Fdo_metadata_decode.print Format.std_formatter (read_metadata elf)
+    else print_trace elf
+  with
+  | () -> ()
+  | exception Elf_info.Malformed message ->
+    prerr_endline message;
+    exit 1
