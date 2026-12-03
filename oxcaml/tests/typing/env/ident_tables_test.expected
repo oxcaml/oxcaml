@@ -1,0 +1,15 @@
+all: a=97 b=98 c=99 d=100 e=101 f=102 g=103
+without d: a=97 b=98 c=99 e=101 f=102 g=103
+without b: a=97 c=99 d=100 e=101 f=102 g=103
+without f: a=97 b=98 c=99 d=100 e=101 g=103
+without a: b=98 c=99 d=100 e=101 f=102 g=103
+without c: a=97 b=98 d=100 e=101 f=102 g=103
+without e: a=97 b=98 c=99 d=100 f=102 g=103
+without g: a=97 b=98 c=99 d=100 e=101 f=102
+without 0: a=97 b=98 c=99 d=100 e=101 f=102 g=103
+without z: a=97 b=98 c=99 d=100 e=101 f=102 g=103
+b, a without b: a=1
+a with a' bound: a'=0 a=97
+a with a' removed: a=97
+c: c=99
+z: []

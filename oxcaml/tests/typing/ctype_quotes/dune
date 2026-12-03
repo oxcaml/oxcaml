@@ -1,0 +1,26 @@
+(tests
+ (names
+  eval_reductions_test)
+ (libraries ocamlfrontend)
+ (deps eval_reductions_test.exe)
+ (action
+  (run sh %{dep:../quiet.sh} %{test})))
+
+; Coverage (make oxmut-coverage, see HACKING.ox.adoc): a run of each test
+; with the instrumented compiler libraries records its coverage in
+; <test>.hits. Written by oxcaml/tests/typing/coverage_dune.py.
+
+(rule
+ (alias oxmut-coverage)
+ (targets eval_reductions_test.hits eval_reductions_test.cov-output)
+ (deps eval_reductions_test.exe eval_reductions_test.expected)
+ (action
+  (progn
+   (write-file eval_reductions_test.hits "#test\toxcaml/tests/typing/ctype_quotes/eval_reductions_test.ml\n")
+   (with-stdout-to
+    eval_reductions_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     eval_reductions_test.hits
+     (run sh %{dep:../quiet.sh} eval_reductions_test.exe)))
+   (diff eval_reductions_test.expected eval_reductions_test.cov-output))))

@@ -1,0 +1,39 @@
+to_simple_error of local <= legacy: expected locality: local vs global, got locality: local vs global
+to_simple_error of contended <= legacy: expected contention: contended vs uncontended, got contention: contended vs uncontended
+to_simple_error of local <= global on regionality: expected local vs global, got local vs global
+print_error of local <= global on regionality: expected local vs global, got local vs global
+to_simple_error of contended <= uncontended on contention: expected contended vs uncontended, got contended vs uncontended
+print_error of contended <= uncontended on contention: expected contended vs uncontended, got contended vs uncontended
+equate_err of two equal constants on each kind of mode: expected returns, returns, returns, returns, got returns, returns, returns, returns
+submode_exn of local <= legacy raises: expected raises, got raises
+to_const_exn of a constant: expected local,many,nonportable,forkable,unyielding,stateful,aliased,uncontended,read_write,dynamic, got local,many,nonportable,forkable,unyielding,stateful,aliased,uncontended,read_write,dynamic
+to_const_exn of a generic variable raises: expected raises, got raises
+zap_to_legacy_exn of a generic variable raises: expected raises, got raises
+zap_to_legacy_force without commit, then local <= the variable: expected legacy, ok, got legacy, ok
+Guts.check_const of a constant and of a variable: expected local,many,nonportable,forkable,unyielding,stateful,aliased,uncontended,read_write,dynamic, None, got local,many,nonportable,forkable,unyielding,stateful,aliased,uncontended,read_write,dynamic, None
+Guts.check_const of constant monadic and variable comonadic fragments: expected None, got None
+to_const_exn of a constant comonadic and a generic monadic fragment raises: expected raises, got raises
+join_const_with contended of the legacy mode is contended: expected contended, got contended
+join_const of the monadic maximum is the monadic maximum: expected aliased,contended,immutable,dynamic, got aliased,contended,immutable,dynamic
+Guts.check_const of constant comonadic and variable monadic fragments: expected None, got None
+Guts.check_const of constant comonadic and fixed variable monadic fragments: expected global,many,nonportable,forkable,unyielding,stateful,aliased,uncontended,read_write,dynamic, got global,many,nonportable,forkable,unyielding,stateful,aliased,uncontended,read_write,dynamic
+Guts.in_bounds of itself in a variable fixed to regional,many,nonportable,forkable,unyielding,stateful,aliased,shared,read_write,dynamic: expected true, got true
+Guts.in_bounds of global in a variable fixed to regional,many,nonportable,forkable,unyielding,stateful,aliased,shared,read_write,dynamic: expected false, got false
+Guts.in_bounds of local in a variable fixed to regional,many,nonportable,forkable,unyielding,stateful,aliased,shared,read_write,dynamic: expected false, got false
+Guts.in_bounds of uncontended in a variable fixed to regional,many,nonportable,forkable,unyielding,stateful,aliased,shared,read_write,dynamic: expected false, got false
+Guts.in_bounds of contended in a variable fixed to regional,many,nonportable,forkable,unyielding,stateful,aliased,shared,read_write,dynamic: expected false, got false
+Guts.in_bounds of the lower bound in a variable between global,many,nonportable,forkable,unyielding,stateful,aliased,uncontended,read_write,dynamic and local,many,nonportable,forkable,unyielding,stateful,aliased,contended,read_write,dynamic: expected true, got true
+Guts.in_bounds of the upper bound in a variable between global,many,nonportable,forkable,unyielding,stateful,aliased,uncontended,read_write,dynamic and local,many,nonportable,forkable,unyielding,stateful,aliased,contended,read_write,dynamic: expected true, got true
+Guts.in_bounds of regional and shared in a variable between global,many,nonportable,forkable,unyielding,stateful,aliased,uncontended,read_write,dynamic and local,many,nonportable,forkable,unyielding,stateful,aliased,contended,read_write,dynamic: expected true, got true
+Locality.Guts.check_const of global: expected global, got global
+Locality.Guts.check_const_conservative of a variable and of global: expected None, global, got None, global
+without constraints on the closure, the value's floor is unique: expected unique, got unique
+the value under a many closure is aliased: expected aliased, got aliased
+the value under a portable closure is contended: expected contended, got contended
+the value under a stateless closure is immutable: expected immutable, got immutable
+newvar_above max: expected false, got false
+newvar_above max comonadic, min monadic: expected true, got true
+newvar_above min comonadic, max monadic: expected true, got true
+newvar_below min: expected false, got false
+newvar_below min comonadic, max monadic: expected true, got true
+newvar_below max comonadic, min monadic: expected true, got true

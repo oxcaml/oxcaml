@@ -1,0 +1,4 @@
+unify 'a. [< `A of 'a ] -> unit, 'b. [< `A of 'b ] -> unit: true
+unify 'a. [< `A of 'a ] -> unit, [< `A of int ] -> unit: false
+unify [< `A of [< `A ] ], [< `A of p ]: true
+  result: [ `A of [ `A of 'a ] as 'a ]

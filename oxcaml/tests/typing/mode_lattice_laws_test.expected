@@ -1,0 +1,8 @@
+le is reflexive: holds
+le is antisymmetric: holds
+le is transitive: holds
+min and max are the least and greatest elements: holds
+join is the least upper bound: holds
+meet is the greatest lower bound: holds
+imply is right adjoint to meet: holds
+morphisms are monotone: holds

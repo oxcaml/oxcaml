@@ -1,0 +1,38 @@
+== marks
+nested marks are independent up to depth 100
+marked inside: true, after: false
+== transient expressions
+transient scope: 5
+scope after setting it again: 5
+set_scope with mark bits: invalid argument Types.Transient_expr.set_scope
+set_stub_desc on an instantiated type: assertion failure
+set_var_jkind on a non-variable: fatal error
+== field kinds
+through a link: k1 public true, k2 public true
+link_kind inside a public kind: invalid argument Types.link_kind
+== commutation flags
+through a link: c1 ok true, c2 ok true
+linked to a chain: c3 ok true
+linked to itself: c4 ok false
+link_commu inside an ok flag: invalid argument Types.link_commu
+== row fields
+link_row_field_ext inside a present field: invalid argument Types.link_row_field_ext
+rf_either using the extension of a present field: fatal error
+present with an argument
+absent
+either (no_arg false, 1 types, matched false, unresolved)
+either (no_arg false, 1 types, matched false, resolved)
+== backtracking
+level kept: true
+level restored: true
+backtrack to a later snapshot: failure Types.backtrack
+== path compression
+changed node kept: true
+compressed: true
+restored: true
+== names of linked variables
+a (level 1) linked to b (level 2): a
+c (level 2) linked to d (level 1): d
+== backtracking of commutation flags and zero-alloc variables
+set_commu_ok: true, after backtracking: false
+zero-alloc variable constrained: true, check, after backtracking: default

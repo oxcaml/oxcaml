@@ -1,0 +1,42 @@
+(tests
+ (names
+  btype_api_test
+  ctype_api_test)
+ (libraries ocamlfrontend)
+ (deps btype_api_test.exe ctype_api_test.exe)
+ (action
+  (run sh %{dep:../quiet.sh} %{test})))
+
+; Coverage (make oxmut-coverage, see HACKING.ox.adoc): a run of each test
+; with the instrumented compiler libraries records its coverage in
+; <test>.hits. Written by oxcaml/tests/typing/coverage_dune.py.
+
+(rule
+ (alias oxmut-coverage)
+ (targets btype_api_test.hits btype_api_test.cov-output)
+ (deps btype_api_test.exe btype_api_test.expected)
+ (action
+  (progn
+   (write-file btype_api_test.hits "#test\toxcaml/tests/typing/ctype/btype_api_test.ml\n")
+   (with-stdout-to
+    btype_api_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     btype_api_test.hits
+     (run sh %{dep:../quiet.sh} btype_api_test.exe)))
+   (diff btype_api_test.expected btype_api_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets ctype_api_test.hits ctype_api_test.cov-output)
+ (deps ctype_api_test.exe ctype_api_test.expected)
+ (action
+  (progn
+   (write-file ctype_api_test.hits "#test\toxcaml/tests/typing/ctype/ctype_api_test.ml\n")
+   (with-stdout-to
+    ctype_api_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     ctype_api_test.hits
+     (run sh %{dep:../quiet.sh} ctype_api_test.exe)))
+   (diff ctype_api_test.expected ctype_api_test.cov-output))))

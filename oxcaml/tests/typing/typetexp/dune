@@ -1,0 +1,26 @@
+(tests
+ (names
+  ppx_only_types_test)
+ (libraries ocamlfrontend)
+ (deps ppx_only_types_test.exe)
+ (action
+  (run sh %{dep:../quiet.sh} %{test})))
+
+; Coverage (make oxmut-coverage, see HACKING.ox.adoc): a run of each test
+; with the instrumented compiler libraries records its coverage in
+; <test>.hits. Written by oxcaml/tests/typing/coverage_dune.py.
+
+(rule
+ (alias oxmut-coverage)
+ (targets ppx_only_types_test.hits ppx_only_types_test.cov-output)
+ (deps ppx_only_types_test.exe ppx_only_types_test.expected)
+ (action
+  (progn
+   (write-file ppx_only_types_test.hits "#test\toxcaml/tests/typing/typetexp/ppx_only_types_test.ml\n")
+   (with-stdout-to
+    ppx_only_types_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     ppx_only_types_test.hits
+     (run sh %{dep:../quiet.sh} ppx_only_types_test.exe)))
+   (diff ppx_only_types_test.expected ppx_only_types_test.cov-output))))

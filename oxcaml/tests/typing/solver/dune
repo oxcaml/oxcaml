@@ -1,0 +1,58 @@
+(tests
+ (names
+  mode_joins_meets_test
+  mode_rigid_vars_test
+  mode_zap_bounds_test)
+ (libraries ocamlfrontend)
+ (deps mode_joins_meets_test.exe mode_rigid_vars_test.exe mode_zap_bounds_test.exe)
+ (action
+  (run sh %{dep:../quiet.sh} %{test})))
+
+; Coverage (make oxmut-coverage, see HACKING.ox.adoc): a run of each test
+; with the instrumented compiler libraries records its coverage in
+; <test>.hits. Written by oxcaml/tests/typing/coverage_dune.py.
+
+(rule
+ (alias oxmut-coverage)
+ (targets mode_joins_meets_test.hits mode_joins_meets_test.cov-output)
+ (deps mode_joins_meets_test.exe mode_joins_meets_test.expected)
+ (action
+  (progn
+   (write-file mode_joins_meets_test.hits "#test\toxcaml/tests/typing/solver/mode_joins_meets_test.ml\n")
+   (with-stdout-to
+    mode_joins_meets_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     mode_joins_meets_test.hits
+     (run sh %{dep:../quiet.sh} mode_joins_meets_test.exe)))
+   (diff mode_joins_meets_test.expected mode_joins_meets_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets mode_rigid_vars_test.hits mode_rigid_vars_test.cov-output)
+ (deps mode_rigid_vars_test.exe mode_rigid_vars_test.expected)
+ (action
+  (progn
+   (write-file mode_rigid_vars_test.hits "#test\toxcaml/tests/typing/solver/mode_rigid_vars_test.ml\n")
+   (with-stdout-to
+    mode_rigid_vars_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     mode_rigid_vars_test.hits
+     (run sh %{dep:../quiet.sh} mode_rigid_vars_test.exe)))
+   (diff mode_rigid_vars_test.expected mode_rigid_vars_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets mode_zap_bounds_test.hits mode_zap_bounds_test.cov-output)
+ (deps mode_zap_bounds_test.exe mode_zap_bounds_test.expected)
+ (action
+  (progn
+   (write-file mode_zap_bounds_test.hits "#test\toxcaml/tests/typing/solver/mode_zap_bounds_test.ml\n")
+   (with-stdout-to
+    mode_zap_bounds_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     mode_zap_bounds_test.hits
+     (run sh %{dep:../quiet.sh} mode_zap_bounds_test.exe)))
+   (diff mode_zap_bounds_test.expected mode_zap_bounds_test.cov-output))))

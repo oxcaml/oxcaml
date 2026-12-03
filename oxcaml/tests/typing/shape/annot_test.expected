@@ -1,0 +1,64 @@
+== calls
+"test.ml" 1 0 0 "test.ml" 1 0 5
+call(
+  stack
+)
+call(
+  tail
+)
+"test.ml" 1 0 6 "test.ml" 1 0 9
+call(
+  inline
+)
+-- "test.ml" 1 0 10
+call(
+  tail
+)
+== an implementation without source file, from summaries
+"test.ml" 1 0 4 "test.ml" 1 0 5
+type(
+  int
+)
+ident(
+  def x "test.ml" 2 10 10 "_none_" 0 0 -1
+)
+"test.ml" 1 0 8 "test.ml" 1 0 9
+type(
+  int
+)
+"test.ml" 2 10 14 "test.ml" 2 10 15
+type(
+  int
+)
+ident(
+  def y "test.ml" 2 10 19 "_none_" 0 0 -1
+)
+"test.ml" 2 10 18 "test.ml" 2 10 19
+type(
+  int
+)
+ident(
+  int_ref x "test.ml" 1 0 4 "test.ml" 1 0 5
+)
+== an interface
+== parts
+"test.ml" 1 0 4 "test.ml" 1 0 5
+type(
+  int
+)
+ident(
+  def z "test.ml" 1 0 9 "_none_" 0 0 -1
+)
+type(
+  int
+)
+ident(
+  def z "test.ml" 1 0 9 "_none_" 0 0 -1
+)
+"test.ml" 1 0 8 "test.ml" 1 0 9
+type(
+  int
+)
+type(
+  int
+)

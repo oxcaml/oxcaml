@@ -1,0 +1,38 @@
+pervasive: t
+pervasive again: t
+local, after the pervasive: t/1
+local: t
+pervasive, after the local: Stdlib.t
+pervasive, after the local, again: Stdlib.t
+values: v/2, v
+unboxed labels: l/2, l
+explanations: 4
+instance: M(P)(Q(R)(S)) [@jane.non_erasable.instances]
+extension constructor type: e
+type path: t
+rewrite Foo__Bar: Foo.Bar
+rewrite Baz__Qux: Baz__Qux
+rewrite Nowhere__Else: Nowhere__Else
+rewrite Quux__Corge: Quux__Corge
+absent field A: false, 0
+substitution: <Tsubst>
+nested quantifications: 'a. 'a. 'a -> 'a
+repr of a non-quantified type: 'a -> 'a
+repr with too many sort variables: 'a. 'a -> 'a
+repr of a value variable: 'a. 'a -> 'a
+repr of a variable of an abstract kind: ('b : k). 'b -> unit
+repr of a non-variable: 'a -> 'a
+optional argument that is not an option: ?x:<hidden> -> unit -> unit
+type with a non-variable parameter: type nonrec +'a d = D of 'a0
+                                      constraint 'a = int
+extension with a non-variable parameter: type 'a e += C
+module with an ellipsis attribute: module M : sig ... end
+class with a non-variable parameter: class [+-'a] c :
+                                       object constraint 'a = int end
+class with an optional non-option argument: ?x:<hidden> -> object  end
+class with a label, without labels: 'a -> object  end
+assume: val v : 'a -> 'a [@@zero_alloc assume]
+assume: val v : 'a -> 'a
+          [@@zero_alloc assume strict never_returns_normally partial arity 2]
+same path, dropped parameters: true
+extension constructor type under -short-paths: x

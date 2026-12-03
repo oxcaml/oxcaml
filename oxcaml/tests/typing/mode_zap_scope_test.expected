@@ -1,0 +1,16 @@
+regionality, both: expected global, got global
+linearity, both: expected many, got many
+portability, both: expected nonportable, got nonportable
+forkable, both: expected forkable, got forkable
+yielding, both: expected unyielding, got unyielding
+statefulness, both: expected stateful, got stateful
+uniqueness, both: expected aliased, got aliased
+contention, both: expected uncontended, got uncontended
+visibility, both: expected read_write, got read_write
+staticity, both: expected dynamic, got dynamic
+linearity, below: expected many, got many
+linearity, above: expected once, got once
+contention, below: expected uncontended, got uncontended
+contention, above: expected contended, got contended
+regionality, above one and below another: expected global, got global
+comonadic fragment, below both fragments: expected global,many,portable,forkable,unyielding,stateless, got global,once,nonportable,forkable,unyielding,stateful

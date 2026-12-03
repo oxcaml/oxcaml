@@ -1,0 +1,7 @@
+row with a private field: < m : 'a; .. >
+variant named after itself: type t = [ `A | `B ]
+'s box: 's box
+'s box addressable: 's box
+explanations:
+Hint: $a is an existential type bound by the constructor E.
+out of scope, ambiguous: t

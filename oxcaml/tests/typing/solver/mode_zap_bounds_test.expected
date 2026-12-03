@@ -1,0 +1,2 @@
+a variable around a generic mode fixed to the minimum: expected global, got global
+a variable below a generic mode with a constant monadic fragment: expected global, got global

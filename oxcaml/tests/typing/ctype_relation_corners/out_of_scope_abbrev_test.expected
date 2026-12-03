@@ -1,0 +1,3 @@
+unify < m : 'x > and < m : 'x > p: true
+  'x: < m : 'a > as 'a
+  a p: < m : 'a > as 'a

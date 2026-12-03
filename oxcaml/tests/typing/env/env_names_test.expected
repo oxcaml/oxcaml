@@ -1,0 +1,20 @@
+index of the first x: 2
+index of the first t: 2
+index of the first X: 1
+index of the first T: 2
+the first c is shadowed: true
+the first ct is shadowed: true
+index of the first x in a copy under a lock: 2
+index of the first y, which is not bound: none
+bound: type t true, module type T true, class c true, class type ct true, type u false
+types: c ct t
+types in M: c ct r t
+module types in M: T
+classes in M: c
+class types in M: c ct
+modules in M: N
+types in F: []
+modules in F: []
+labels in F: 0
+constructors in M: 0
+types shadowed by M.t: 1, M.N.t: 0, F(M).t: 0, F.t: 0

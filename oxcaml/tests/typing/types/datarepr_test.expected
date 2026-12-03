@@ -1,0 +1,11 @@
+== descriptions of declarations of other kinds
+constructors of a record: 0
+labels of a variant: 0
+unboxed labels of a record: 0
+== find_constr_by_tag
+extension constructor: not found
+== find_variant_with_null_payload
+constructor with two arguments: fatal error
+== find_constr_by_tag on Null
+constant, tag -1: Null
+non-constant, tag -1: not found

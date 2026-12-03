@@ -1,0 +1,27 @@
+On each axis:
+le is reflexive: holds
+le is antisymmetric: holds
+le is transitive: holds
+equal is le both ways: holds
+min and max are the least and greatest elements: holds
+join is the least upper bound: holds
+meet is the greatest lower bound: holds
+On the product:
+set changes the given axis to the given crossing, and no other: holds
+le is le on every axis: holds
+equal is equal on every axis: holds
+join is join on every axis: holds
+meet is meet on every axis: holds
+Monadic.equal is equal on every monadic axis: holds
+Comonadic.equal is equal on every comonadic axis: holds
+Axes crossed by create with a single argument true:
+  ~regionality: regionality
+  ~linearity: linearity
+  ~uniqueness: uniqueness
+  ~portability: portability
+  ~contention: contention
+  ~forkable: forkable
+  ~yielding: yielding
+  ~statefulness: statefulness
+  ~visibility: visibility
+  ~staticity: staticity

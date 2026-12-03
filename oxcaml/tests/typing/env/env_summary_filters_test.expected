@@ -1,0 +1,7 @@
+after undoing the open of M, rebuilt from the summary:
+  in_m bound: false, Foo.in_local_foo: found
+  added since bound: true
+  constructor A of: before, B of: v2
+after forgetting the persistent Foo, rebuilt from the summary:
+  in_m bound: true, Foo.in_local_foo: found
+  added since bound: true

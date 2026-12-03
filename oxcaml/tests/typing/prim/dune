@@ -1,0 +1,218 @@
+(tests
+ (names
+  primitive_repr_equality_test
+  printtyp_items_test
+  typedtree_declaration_names_test
+  oprint_outcome_trees_test
+  out_type_names_test
+  zero_alloc_sub_test
+  typedtree_contracts_test
+  errortrace_explain_test
+  typeopt_layout_test
+  out_type_trees_test
+  out_type_mode_graphs_test
+  out_type_detached_states_test
+  oprint_values_test)
+ (libraries ocamlfrontend)
+ (deps primitive_repr_equality_test.exe printtyp_items_test.exe typedtree_declaration_names_test.exe oprint_outcome_trees_test.exe out_type_names_test.exe zero_alloc_sub_test.exe typedtree_contracts_test.exe errortrace_explain_test.exe typeopt_layout_test.exe out_type_trees_test.exe out_type_mode_graphs_test.exe out_type_detached_states_test.exe oprint_values_test.exe)
+ (action
+  (run sh %{dep:../quiet.sh} %{test})))
+
+; Coverage (make oxmut-coverage, see HACKING.ox.adoc): a run of each test
+; with the instrumented compiler libraries records its coverage in
+; <test>.hits. Written by oxcaml/tests/typing/coverage_dune.py.
+
+(rule
+ (alias oxmut-coverage)
+ (targets primitive_repr_equality_test.hits primitive_repr_equality_test.cov-output)
+ (deps primitive_repr_equality_test.exe primitive_repr_equality_test.expected)
+ (action
+  (progn
+   (write-file primitive_repr_equality_test.hits "#test\toxcaml/tests/typing/prim/primitive_repr_equality_test.ml\n")
+   (with-stdout-to
+    primitive_repr_equality_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     primitive_repr_equality_test.hits
+     (run sh %{dep:../quiet.sh} primitive_repr_equality_test.exe)))
+   (diff primitive_repr_equality_test.expected primitive_repr_equality_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets printtyp_items_test.hits printtyp_items_test.cov-output)
+ (deps printtyp_items_test.exe printtyp_items_test.expected)
+ (action
+  (progn
+   (write-file printtyp_items_test.hits "#test\toxcaml/tests/typing/prim/printtyp_items_test.ml\n")
+   (with-stdout-to
+    printtyp_items_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     printtyp_items_test.hits
+     (run sh %{dep:../quiet.sh} printtyp_items_test.exe)))
+   (diff printtyp_items_test.expected printtyp_items_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets typedtree_declaration_names_test.hits typedtree_declaration_names_test.cov-output)
+ (deps typedtree_declaration_names_test.exe typedtree_declaration_names_test.expected)
+ (action
+  (progn
+   (write-file typedtree_declaration_names_test.hits "#test\toxcaml/tests/typing/prim/typedtree_declaration_names_test.ml\n")
+   (with-stdout-to
+    typedtree_declaration_names_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     typedtree_declaration_names_test.hits
+     (run sh %{dep:../quiet.sh} typedtree_declaration_names_test.exe)))
+   (diff typedtree_declaration_names_test.expected typedtree_declaration_names_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets oprint_outcome_trees_test.hits oprint_outcome_trees_test.cov-output)
+ (deps oprint_outcome_trees_test.exe oprint_outcome_trees_test.expected)
+ (action
+  (progn
+   (write-file oprint_outcome_trees_test.hits "#test\toxcaml/tests/typing/prim/oprint_outcome_trees_test.ml\n")
+   (with-stdout-to
+    oprint_outcome_trees_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     oprint_outcome_trees_test.hits
+     (run sh %{dep:../quiet.sh} oprint_outcome_trees_test.exe)))
+   (diff oprint_outcome_trees_test.expected oprint_outcome_trees_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets out_type_names_test.hits out_type_names_test.cov-output)
+ (deps out_type_names_test.exe out_type_names_test.expected)
+ (action
+  (progn
+   (write-file out_type_names_test.hits "#test\toxcaml/tests/typing/prim/out_type_names_test.ml\n")
+   (with-stdout-to
+    out_type_names_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     out_type_names_test.hits
+     (run sh %{dep:../quiet.sh} out_type_names_test.exe)))
+   (diff out_type_names_test.expected out_type_names_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets zero_alloc_sub_test.hits zero_alloc_sub_test.cov-output)
+ (deps zero_alloc_sub_test.exe zero_alloc_sub_test.expected)
+ (action
+  (progn
+   (write-file zero_alloc_sub_test.hits "#test\toxcaml/tests/typing/prim/zero_alloc_sub_test.ml\n")
+   (with-stdout-to
+    zero_alloc_sub_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     zero_alloc_sub_test.hits
+     (run sh %{dep:../quiet.sh} zero_alloc_sub_test.exe)))
+   (diff zero_alloc_sub_test.expected zero_alloc_sub_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets typedtree_contracts_test.hits typedtree_contracts_test.cov-output)
+ (deps typedtree_contracts_test.exe typedtree_contracts_test.expected)
+ (action
+  (progn
+   (write-file typedtree_contracts_test.hits "#test\toxcaml/tests/typing/prim/typedtree_contracts_test.ml\n")
+   (with-stdout-to
+    typedtree_contracts_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     typedtree_contracts_test.hits
+     (run sh %{dep:../quiet.sh} typedtree_contracts_test.exe)))
+   (diff typedtree_contracts_test.expected typedtree_contracts_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets errortrace_explain_test.hits errortrace_explain_test.cov-output)
+ (deps errortrace_explain_test.exe errortrace_explain_test.expected)
+ (action
+  (progn
+   (write-file errortrace_explain_test.hits "#test\toxcaml/tests/typing/prim/errortrace_explain_test.ml\n")
+   (with-stdout-to
+    errortrace_explain_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     errortrace_explain_test.hits
+     (run sh %{dep:../quiet.sh} errortrace_explain_test.exe)))
+   (diff errortrace_explain_test.expected errortrace_explain_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets typeopt_layout_test.hits typeopt_layout_test.cov-output)
+ (deps typeopt_layout_test.exe typeopt_layout_test.expected)
+ (action
+  (progn
+   (write-file typeopt_layout_test.hits "#test\toxcaml/tests/typing/prim/typeopt_layout_test.ml\n")
+   (with-stdout-to
+    typeopt_layout_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     typeopt_layout_test.hits
+     (run sh %{dep:../quiet.sh} typeopt_layout_test.exe)))
+   (diff typeopt_layout_test.expected typeopt_layout_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets out_type_trees_test.hits out_type_trees_test.cov-output)
+ (deps out_type_trees_test.exe out_type_trees_test.expected)
+ (action
+  (progn
+   (write-file out_type_trees_test.hits "#test\toxcaml/tests/typing/prim/out_type_trees_test.ml\n")
+   (with-stdout-to
+    out_type_trees_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     out_type_trees_test.hits
+     (run sh %{dep:../quiet.sh} out_type_trees_test.exe)))
+   (diff out_type_trees_test.expected out_type_trees_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets out_type_mode_graphs_test.hits out_type_mode_graphs_test.cov-output)
+ (deps out_type_mode_graphs_test.exe out_type_mode_graphs_test.expected)
+ (action
+  (progn
+   (write-file out_type_mode_graphs_test.hits "#test\toxcaml/tests/typing/prim/out_type_mode_graphs_test.ml\n")
+   (with-stdout-to
+    out_type_mode_graphs_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     out_type_mode_graphs_test.hits
+     (run sh %{dep:../quiet.sh} out_type_mode_graphs_test.exe)))
+   (diff out_type_mode_graphs_test.expected out_type_mode_graphs_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets out_type_detached_states_test.hits out_type_detached_states_test.cov-output)
+ (deps out_type_detached_states_test.exe out_type_detached_states_test.expected)
+ (action
+  (progn
+   (write-file out_type_detached_states_test.hits "#test\toxcaml/tests/typing/prim/out_type_detached_states_test.ml\n")
+   (with-stdout-to
+    out_type_detached_states_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     out_type_detached_states_test.hits
+     (run sh %{dep:../quiet.sh} out_type_detached_states_test.exe)))
+   (diff out_type_detached_states_test.expected out_type_detached_states_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets oprint_values_test.hits oprint_values_test.cov-output)
+ (deps oprint_values_test.exe oprint_values_test.expected)
+ (action
+  (progn
+   (write-file oprint_values_test.hits "#test\toxcaml/tests/typing/prim/oprint_values_test.ml\n")
+   (with-stdout-to
+    oprint_values_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     oprint_values_test.hits
+     (run sh %{dep:../quiet.sh} oprint_values_test.exe)))
+   (diff oprint_values_test.expected oprint_values_test.cov-output))))

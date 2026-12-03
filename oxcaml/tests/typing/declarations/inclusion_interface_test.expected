@@ -1,0 +1,27 @@
+no current unit: the inclusion check
+primitive from the current unit: the primitive
+value from the current unit: the value
+primitive with an internal uid: the inclusion check
+inferred modalities: true
+min below max: all children included
+max not below min: children checked
+ The second is portable and the first is not.
+The mode crossing of the first is not allowed here.
+The inferred kind is not below the required kind along contention and visibility.
+File "_none_", line 1:
+Error: The value y is required but not provided
+       File "test.ml", line 1, characters 16-17: Expected declaration
+
+F(A).u: not found
+F(B).u: found
+Modules do not match:
+  (X : sig end) (Y : sig end) -> ...
+is not included in
+  (X : sig end) (Y : sig end) -> ...
+1. Module types sig end and sig end match 2. Module types sig end and sig end match
+
+File "_none_", line 1:
+Error: Unbound module Missing
+
+The two packages types do not share the same positions for runtime
+components.

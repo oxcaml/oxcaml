@@ -1,0 +1,10 @@
+a rigid variable below itself: expected ok, got ok
+a rigid variable below another: expected error, got error
+a variable above regional, below a rigid variable: expected error, got error
+a rigid variable below a variable below regional: expected error, got error
+an unconstrained variable, after it is put below a rigid variable: expected global, got global
+a variable above one above regional, below a rigid variable: expected error, got error
+a rigid variable below a variable below one below global: expected error, got error
+a rigid instance below a variable below one below regional, below regional: expected ok, got ok
+a rigid instance below two variables below one below regional, below global: expected error, got error
+a variable below one bounded by regional afterwards, at the latter's level: expected regional, got regional

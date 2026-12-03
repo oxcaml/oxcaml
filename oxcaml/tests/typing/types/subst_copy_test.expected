@@ -1,0 +1,40 @@
+== copies
+generalized: 2 fields, row variable shared false, `B undetermined, then undetermined
+not generalized: 2 fields, row variable shared true, `B undetermined, then absent
+generalized, row variable not: 2 fields, row variable shared true, `B undetermined, then absent
+generalized, universal row variable: 2 fields, row variable shared true, `B undetermined, then undetermined
+not generalized, static: 2 fields, row variable shared false, `B present, then present
+not generalized, private: 2 fields, row variable shared false, `B undetermined, then undetermined
+not generalized, duplicating variables: 2 fields, row variable shared false (persistent copy), `B undetermined, then undetermined
+== variants sharing their row variable
+same copy: true, true
+row variable: the copy's true, the original's false
+== row variables copied first
+row variable: the copy's true, the original's false, persistent true
+== arrows
+copy: int @ local -> string
+argument shared false, result shared false
+commutation flag of the original kept: true
+== other types
+mod bounds: type shared false, int
+type of a kind: k'
+== paths in types
+package: u
+object: #u u
+variant: [u] u
+== universal variables
+kind: k'
+kind, duplicating variables: k'
+== self types
+not generalized: kept
+generalized: copied
+not generalized, duplicating variables: copied
+== variables whose kind is unchanged
+addressable sort: kept
+product sort: kept
+addressable layout: kept
+boxed layout: kept
+product layout: kept
+== with-bounds of the kinds of types
+with-bounds of the kind of r, with u replaced by w: with w @@ global aliased dynamic
+external_

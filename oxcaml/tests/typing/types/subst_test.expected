@@ -1,0 +1,45 @@
+== paths
+M.A extension record: N.A
+A extension record: A
+unsafe: true
+== ill-formed paths
+module_path of a type path: fatal error
+modtype_path of an application: fatal error
+modtype_path of a type path: fatal error
+type_path of an application: fatal error
+type_path of the extension record of an application: fatal error
+modtype of an application: fatal error
+== declarations
+module declaration: N.S
+module type declaration: N.S
+line after composing: 7, in the other order: 7
+identity, then M by N: N.S
+== composition of additional actions
+identity duplicates: false
+duplicating twice duplicates: true
+saving: File "_none_", line 1:
+Error: Unconstrained layout variable detected when saving artifacts of compilation to disk.
+       Please report this error to the Jane Street compilers team.
+duplicating, then saving: File "_none_", line 1:
+Error: Unconstrained layout variable detected when saving artifacts of compilation to disk.
+       Please report this error to the Jane Street compilers team.
+saving, then duplicating: File "_none_", line 1:
+Error: Unconstrained layout variable detected when saving artifacts of compilation to disk.
+       Please report this error to the Jane Street compilers team.
+loading twice: fatal error
+saving twice: fatal error
+saving, then loading: fatal error
+== composition of kind substitutions
+i by j, then j by value: fatal error
+j by value, then i by j: returns
+== substitution of kinds in kind declarations
+kind_ k2 = value
+== sort variables
+product sort: 2 variables, all fresh: true
+addressable sort: 1 variables, all fresh: true
+product layout: 2 variables, all fresh: true
+boxed layout: 1 variables, all fresh: true
+addressable sort without variables: 0 variables, all fresh: true
+saving a non-generic layout variable: fatal error
+== names of object types
+named: false

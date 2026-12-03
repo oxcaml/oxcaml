@@ -1,0 +1,6 @@
+int list c <: int list: yes
+string c <: int list: no
+int list p <: int list: yes
+string p <: int list: no
+kind of int list r: immutable_data with int
+kind of string r: any
