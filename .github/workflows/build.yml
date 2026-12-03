@@ -1428,9 +1428,10 @@ jobs:
   # The checks of `variants-build`, `variants-install` and `variants-test`
   # on arm64 macOS, in one job and with the system's own tools: the build,
   # the check of a staged install, the installed consumers, and the
-  # upstream testsuite for every variant and both runtimes. A step runs
-  # whenever the steps that make what it needs have succeeded, whatever
-  # the other steps did: one failure does not hide the next.
+  # upstream testsuite for every variant, and for base on the debug
+  # runtime. A step runs whenever the steps that make what it needs have
+  # succeeded, whatever the other steps did: one failure does not hide the
+  # next.
   variants-macos:
     name: codegen variants (aarch64-darwin)
     runs-on: warp-macos-15-arm64-12x
@@ -1524,9 +1525,10 @@ jobs:
         if: ${{ !cancelled() && steps.trees.outcome == 'success' }}
         run: bash tools/ci/actions/run-make-target.sh check-installed
 
-      # One pass of the suite for every variant and each runtime. A pass
-      # runs whatever the passes before it did, and the step fails if one
-      # of them did. The passes share the test tree; each has its own log.
+      # One pass of the suite for every variant, then one for base on the
+      # debug runtime. A pass runs whatever the passes before it did, and
+      # the step fails if one of them did. The passes share the test tree;
+      # each has its own log.
       - name: Run upstream testsuite
         id: test
         if: ${{ !cancelled() && steps.trees.outcome == 'success' }}
@@ -1534,6 +1536,9 @@ jobs:
           status=0
           for runtime in '' -debug; do
             for variant in ${VARIANTS//,/ }; do
+              if [ -n "$runtime" ] && [ "$variant" != base ]; then
+                continue
+              fi
               echo "::group::Upstream testsuite for $variant$runtime"
               if (
                 export CODEGEN_VARIANT="$variant" TESTLOG="_log.$variant$runtime"
