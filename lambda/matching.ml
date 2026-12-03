@@ -2376,14 +2376,14 @@ let divide_constructor ~scopes ctx pm =
 
 let get_expr_args_variant_constant = drop_expr_arg
 
-let nonconstant_variant_field ubr index =
+let nonconstant_variant_field ubr index kind =
   let sem = add_barrier_to_read ubr Reads_agree in
-  Lambda.Pfield(index, Pointer, sem)
+  Lambda.Pfield(index, kind, sem)
 
 let get_expr_args_variant_nonconst ~scopes head { arg; mut; _ } rem =
   let loc = head_loc ~scopes head in
   let ubr = Translmode.transl_unique_barrier (head.pat_unique_barrier) in
-  let field_prim = nonconstant_variant_field ubr 1 in
+  let field_prim = nonconstant_variant_field ubr 1 Pointer in
   let binding_kind = add_barrier_to_let_kind ubr Alias in
   {
     arg = Lprim (field_prim, [ arg ], loc);
@@ -4089,7 +4089,7 @@ let call_switcher_variant_constr value_kind loc fail arg pat_barrier int_lambda_
       Lambda.layout_int,
       v,
       v_duid,
-      Lprim (nonconstant_variant_field ubr 0, [ arg ], loc),
+      Lprim (nonconstant_variant_field ubr 0 Immediate, [ arg ], loc),
       call_switcher value_kind loc fail (Lvar v) int_lambda_list )
 
 let combine_variant value_kind loc row arg pat_barrier partial ctx def
