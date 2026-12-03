@@ -987,8 +987,11 @@ jobs:
     # Also when a build failed: see the top of this file.
     if: ${{ !cancelled() }}
     # The runner of every tester, for either platform, unless the entry
-    # names another as `os`: the two on the debug runtime, where the tests
-    # take twice as long, have 16 cores.
+    # names another as `os`. Four x86_64 testers have 16 cores, with which
+    # `debug` went from 15.0 minutes to 10.5: the two on the debug runtime,
+    # where the tests take twice as long, `poll-insertion`, whose dune
+    # tests take about twice as long as the others', and
+    # `address-sanitizer`.
     runs-on: &test_runner ${{ matrix.os || (matrix.platform == 'aarch64-linux' && 'warp-ubuntu-latest-arm64-8x' || 'warp-ubuntu-latest-x64-8x') }}
     timeout-minutes: 90
     permissions:
@@ -1020,6 +1023,7 @@ jobs:
           # tests that need several, which the next entry runs.
           - name: poll-insertion (x86_64-linux)
             platform: x86_64-linux
+            os: warp-ubuntu-latest-x64-16x
             codegen_variant: poll
             ocamlrunparam: d=1
 
@@ -1038,6 +1042,7 @@ jobs:
           # build that this job tests cannot be without it.
           - name: address-sanitizer (x86_64-linux)
             platform: x86_64-linux
+            os: warp-ubuntu-latest-x64-16x
             codegen_variant: asan-fp
 
           - name: address-sanitizer multidomain (x86_64-linux)
