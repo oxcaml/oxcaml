@@ -62,16 +62,15 @@ let record_continuation_arity t (handlers : Original_handlers.t) =
              (Bound_parameters.arity handler.params)))
       continuation_handlers t
 
+let continuation_arity t cont =
+  match Continuation.Map.find_opt cont t.continuation_arities with
+  | None ->
+    Misc.fatal_errorf "Continuation %a not found in continuation_uses_env %a"
+      Continuation.print cont print t
+  | Some arity -> arity
+
 let add_continuation_use t cont kind ~id ~env_at_use ~arg_types =
-  let arity =
-    match Continuation.Map.find_opt cont t.continuation_arities with
-    | None ->
-      Misc.fatal_errorf
-        "[CUE.add_continuation_use]: Continuation %a not found in \
-         continuation_uses_env %a"
-        Continuation.print cont print t
-    | Some arity -> arity
-  in
+  let arity = continuation_arity t cont in
   let arg_types, env_at_use =
     (* Refine types based on arity of continuation *)
     let tenv = DE.typing_env env_at_use in

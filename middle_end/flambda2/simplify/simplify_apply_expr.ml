@@ -225,6 +225,35 @@ type inlining_decision =
   | Do_not_inline of { erase_attribute : bool }
   | Inline of DA.t * Expr.t
 
+let refine_immediate_results arity ~known =
+  let results = Flambda_arity.unarize arity in
+  let known = Flambda_arity.unarize known in
+  let can_refine result known =
+    KS.is_immediate_or_null known
+    && K.is_value (KS.kind result)
+    && KS.Non_null_value_subkind.equal
+         (KS.non_null_value_subkind result)
+         Anything
+  in
+  if
+    List.compare_lengths results known = 0
+    && List.exists2 can_refine results known
+  then
+    Flambda_arity.with_unarized_kinds arity
+      (List.map2
+         (fun result known ->
+           if not (can_refine result known)
+           then result
+           else
+             let nullable =
+               match KS.nullable result with
+               | Non_nullable -> KS.Nullable.Non_nullable
+               | Nullable -> KS.nullable known
+             in
+             KS.create K.value (KS.non_null_value_subkind known) nullable)
+         results known)
+  else arity
+
 (* CR vlaviron: fetch [params_arity], [result_arity] and [result_types] from
    [callee's_code_metadata] to prevent using the wrong one by mistake *)
 let simplify_direct_full_application ~simplify_expr ~rebuild_expr dacc apply
@@ -232,6 +261,14 @@ let simplify_direct_full_application ~simplify_expr ~rebuild_expr dacc apply
     ~(result_types : _ Or_unknown_or_bottom.t) ~down_to_up
     ~(original_call : Call_kind.Function_call.t) ~callee's_code_metadata
     ~inlined_forwarded_from =
+  let call_result_arity = Apply.return_arity apply in
+  let result_arity =
+    refine_immediate_results result_arity ~known:call_result_arity
+  in
+  let apply =
+    Apply.with_return_arity apply
+      (refine_immediate_results call_result_arity ~known:result_arity)
+  in
   let inlined =
     match function_type with
     | None ->
@@ -264,8 +301,8 @@ let simplify_direct_full_application ~simplify_expr ~rebuild_expr dacc apply
           DA.map_denv dacc ~f:(DE.record_inlining_decision ~apply decision)
         in
         let dacc, inlined =
-          Inlining_transforms.inline dacc ~apply ~unroll_to ~was_inline_always
-            function_type
+          Inlining_transforms.inline dacc ~apply ~result_arity ~unroll_to
+            ~was_inline_always function_type
         in
         Inline (dacc, inlined))
   in
@@ -1332,12 +1369,20 @@ let simplify_apply_shared dacc apply : _ simplify_apply_shared_result =
         | Some (inlined_from_env, ~forwarded_from) ->
           inlined_from_env, Some forwarded_from)
     in
+    let return_arity = Apply.return_arity apply in
+    let return_arity =
+      match Apply.call_kind apply, Apply.continuation apply with
+      | (Function _ | Method _), Return cont ->
+        refine_immediate_results return_arity
+          ~known:(CUE.continuation_arity (DA.continuation_uses_env dacc) cont)
+      | (Function _ | Method _), Never_returns | (C_call _ | Effect _), _ ->
+        return_arity
+    in
     let apply =
       Apply.create ~callee:simplified_callee
         ~continuation:(Apply.continuation apply)
         (Apply.exn_continuation apply)
-        ~args ~args_arity:(Apply.args_arity apply)
-        ~return_arity:(Apply.return_arity apply)
+        ~args ~args_arity:(Apply.args_arity apply) ~return_arity
         ~call_kind:(Apply.call_kind apply)
         ~return_mode:(Apply.return_mode apply)
         (DE.add_inlined_debuginfo (DA.denv dacc) (Apply.dbg apply))

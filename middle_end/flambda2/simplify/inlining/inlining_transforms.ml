@@ -102,7 +102,8 @@ let wrap_inlined_body_for_exn_extra_args ~extra_args ~apply_exn_continuation
     ~apply_exn_continuation ~apply_return_continuation ~result_arity
     ~make_inlined_body ~apply_cont_create ~let_cont_create
 
-let inline dacc ~apply ~unroll_to ~was_inline_always function_decl =
+let inline dacc ~apply ~result_arity ~unroll_to ~was_inline_always function_decl
+    =
   let callee = Apply.callee apply in
   let () =
     match Apply.call_kind apply with
@@ -176,7 +177,7 @@ let inline dacc ~apply ~unroll_to ~was_inline_always function_decl =
               ~apply_return_continuation
           | extra_args ->
             wrap_inlined_body_for_exn_extra_args ~extra_args
-              ~apply_exn_continuation ~apply_return_continuation
-              ~result_arity:(Code.result_arity code) ~make_inlined_body
+              ~apply_exn_continuation ~apply_return_continuation ~result_arity
+              ~make_inlined_body
         in
         DA.with_denv dacc denv, expr)
