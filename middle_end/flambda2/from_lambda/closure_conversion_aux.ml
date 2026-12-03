@@ -773,6 +773,14 @@ module Function_decls = struct
       | Unboxed_number of Flambda_kind.Boxable_number.t
       | Unboxed_float_record of int
 
+    let unboxed_kinds unboxing_kind =
+      match unboxing_kind with
+      | Fields_of_block_with_tag_zero kinds -> kinds
+      | Unboxed_number bn ->
+        [Flambda_kind.With_subkind.naked_of_boxable_number bn]
+      | Unboxed_float_record num_fields ->
+        List.init num_fields (fun _ -> Flambda_kind.With_subkind.naked_float)
+
     type unboxing_return_kind = unboxing_kind * Lambda.locality_mode
 
     type calling_convention =

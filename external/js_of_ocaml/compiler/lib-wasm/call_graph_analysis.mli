@@ -20,4 +20,13 @@ type t
 
 val direct_calls_only : t -> Code.Var.t -> bool
 
+val direct_calls_to_code : t -> Code.Var.t -> bool
+(** Whether [Code.Apply_code] calls to this [Code.Code] variable may use a
+    specialized calling convention (when [optcall] is enabled). Indirect and
+    cross-unit calls go through a closure or an export, which use the generic
+    convention. *)
+
 val f : Code.program -> Global_flow.info -> t
+
+val has_code : t -> bool
+(** Whether the program defines at least one [Code.Code]. *)

@@ -1,0 +1,16 @@
+dep: 4 45 31
+imported: 16 33 18
+imported: 6 6 -4 6 6 -4
+local: 16 31 4 45 33 18
+local: 6 6 -4 6 6 -4
+disjoint: 12 31 8
+wrap: 6 0 -6 0
+static: 6 12 -10
+rec 0: 1 7 8 1 7 8
+rec 1: 5 9 7 5 9 7
+rec 2: 7 8 15 7 8 15
+rec 3: 6 16 17 6 16 17
+rec 4: 10 18 16 10 18 16
+rec 5: 12 17 24 12 17 24
+counter: 52 21 18 11 17
+counter: 115 121

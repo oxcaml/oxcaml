@@ -269,7 +269,9 @@ module Jsoo_effects : sig
 
   val of_string : string -> t option
 
-  (** The values supported by a target, in the order of [all]. *)
+  (** The values supported by a target, in the order of [all]. [Wasm] excludes
+      [Cps] because its explicit closure representation is rejected by the CPS
+      transformation of [wasm_of_ocaml]. *)
   val supported_by : Jsir_target.t -> t list
 
   (** The value used when [-jsoo-effects] is not given: [Double_translation]
