@@ -814,6 +814,82 @@ mutual
   termination_by dependencies _ _ => (dependencies.length, 0, 0)
 end
 
+theorem _root_.List.DependencyValuesRelated.nil
+    {Step} [S : StepRelation Step]
+    {dependencyValues₁ dependencyValues₂ : List (String × Value)}
+    (related : @List.DependencyValuesRelated Step S [] dependencyValues₁ dependencyValues₂)
+    : dependencyValues₁ = [] ∧ dependencyValues₂ = [] := by
+  match dependencyValues₁, dependencyValues₂, related with
+  | [], [], _ => exact ⟨rfl, rfl⟩
+  | _ :: _, _, related | [], _ :: _, related =>
+    unfold List.DependencyValuesRelated at related; exact related.elim
+
+theorem _root_.List.DependencyValuesRelated.cons
+    {Step} [S : StepRelation Step]
+    {name : String} {refinedSignature : ModuleType SemanticTypeConstructor}
+    {earlier : List (String × ModuleType SemanticTypeConstructor)}
+    {dependencyValues₁ dependencyValues₂ : List (String × Value)}
+    (related :
+      @List.DependencyValuesRelated Step S ((name, refinedSignature) :: earlier)
+        dependencyValues₁ dependencyValues₂)
+    : ∃ v₁ tail₁ v₂ tail₂,
+        dependencyValues₁ = (name, v₁) :: tail₁ ∧
+        dependencyValues₂ = (name, v₂) :: tail₂ ∧
+        (@refinedSignature.structuralRelationInScope! Step S [] earlier).eq v₁ v₂ ∧
+        @earlier.DependencyValuesRelated Step S tail₁ tail₂ := by
+  match dependencyValues₁, dependencyValues₂, related with
+  | (_, v₁) :: tail₁, (_, v₂) :: tail₂, related =>
+    unfold List.DependencyValuesRelated at related
+    obtain ⟨rfl, rfl, valuesRelated, tailsRelated⟩ := related
+    exact ⟨v₁, tail₁, v₂, tail₂, rfl, rfl, valuesRelated, tailsRelated⟩
+  | [], _, related | _ :: _, [], related =>
+    unfold List.DependencyValuesRelated at related; exact related.elim
+
+theorem _root_.List.DependencyValuesRelated.symmetric
+    {Step} [S : StepRelation Step]
+    {dependencies : List (String × ModuleType SemanticTypeConstructor)}
+    {dependencyValues₁ dependencyValues₂ : List (String × Value)}
+    (related :
+      @dependencies.DependencyValuesRelated Step S dependencyValues₁ dependencyValues₂)
+    : @dependencies.DependencyValuesRelated Step S dependencyValues₂ dependencyValues₁ := by
+  induction dependencies generalizing dependencyValues₁ dependencyValues₂ with
+  | nil =>
+    obtain ⟨rfl, rfl⟩ := related.nil
+    unfold List.DependencyValuesRelated; trivial
+  | cons dependency earlier tailsSymmetric =>
+    obtain ⟨name, refinedSignature⟩ := dependency
+    obtain ⟨v₁, tail₁, v₂, tail₂, rfl, rfl, valuesRelated, tailsRelated⟩ := related.cons
+    unfold List.DependencyValuesRelated
+    exact ⟨rfl, rfl, PER.symmetric _ valuesRelated, tailsSymmetric tailsRelated⟩
+
+theorem _root_.List.DependencyValuesRelated.left
+    {Step} [S : StepRelation Step]
+    {dependencies : List (String × ModuleType SemanticTypeConstructor)}
+    {dependencyValues₁ dependencyValues₂ : List (String × Value)}
+    (related :
+      @dependencies.DependencyValuesRelated Step S dependencyValues₁ dependencyValues₂)
+    : @dependencies.DependencyValuesRelated Step S dependencyValues₁ dependencyValues₁ := by
+  induction dependencies generalizing dependencyValues₁ dependencyValues₂ with
+  | nil =>
+    obtain ⟨rfl, rfl⟩ := related.nil
+    unfold List.DependencyValuesRelated; trivial
+  | cons dependency earlier tailsLeft =>
+    obtain ⟨name, refinedSignature⟩ := dependency
+    obtain ⟨v₁, tail₁, v₂, tail₂, rfl, rfl, valuesRelated, tailsRelated⟩ := related.cons
+    unfold List.DependencyValuesRelated
+    exact
+      ⟨rfl, rfl, PER.transitive _ valuesRelated (PER.symmetric _ valuesRelated),
+        tailsLeft tailsRelated⟩
+
+theorem _root_.List.DependencyValuesRelated.right
+    {Step} [S : StepRelation Step]
+    {dependencies : List (String × ModuleType SemanticTypeConstructor)}
+    {dependencyValues₁ dependencyValues₂ : List (String × Value)}
+    (related :
+      @dependencies.DependencyValuesRelated Step S dependencyValues₁ dependencyValues₂)
+    : @dependencies.DependencyValuesRelated Step S dependencyValues₂ dependencyValues₂ :=
+  related.symmetric.left
+
 theorem Oxbow.SemanticTypes.PER.cons.lengths
     {α : Type} {items : List α} {relation : α → PER Value} {fields₁ fields₂ : List Value}
     (related :
