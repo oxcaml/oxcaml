@@ -48,13 +48,11 @@ val fdo : t -> Fdo_from_lambda_env.t option
     [Fdo_instrumentation.call]). To be called once per call, on reaching it. *)
 val fdo_call_counter : t -> Lambda.scoped_location -> Fdo_counter.t option
 
-(** The FDO counters of the switches a [Lambda] switch translates to (see
-    [Fdo_instrumentation.switch]). To be called once per switch, on reaching it.
-*)
-val fdo_switch_counters :
-  t ->
-  Lambda.lambda_switch ->
-  Fdo_instrumentation.Lambda_switch_counters.t option
+(** [fdo_branch_counters t ~reserve] reserves [reserve] many FDO branch counters
+    of a construct and returns them (see [Fdo_instrumentation.branches]), or
+    empty annotations if [-fdo-counters] is off. To be called once per
+    construct, on reaching it. *)
+val fdo_branch_counters : t -> reserve:int -> Fdo_annotation.t array
 
 val machine_width : t -> Target_system.Machine_width.t
 
