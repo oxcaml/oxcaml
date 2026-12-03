@@ -342,16 +342,16 @@ let equal_atomic_op left right =
 type atomic_bitwidth =
   | Thirtytwo
   | Sixtyfour
-  | Word
+  | Word_int
   | Word_val
 
 let equal_atomic_bitwidth (left : atomic_bitwidth) (right : atomic_bitwidth) =
   match left, right with
   | Thirtytwo, Thirtytwo -> true
   | Sixtyfour, Sixtyfour -> true
-  | Word, Word -> true
+  | Word_int, Word_int -> true
   | Word_val, Word_val -> true
-  | (Thirtytwo | Sixtyfour | Word | Word_val), _ -> false
+  | (Thirtytwo | Sixtyfour | Word_int | Word_val), _ -> false
 
 type effects =
   | No_effects
