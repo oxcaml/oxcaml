@@ -269,6 +269,7 @@ RUNTIMEI=$(INSTRUMENTED_RUNTIME)
 
 install_prefix = @prefix@
 dune = @dune@
+oxmut = @oxmut@
 middle_end = @middle_end@
 coverage = @coverage@
 legacy_layout = @legacy_layout@

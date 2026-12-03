@@ -424,6 +424,15 @@ let find_tests dir =
   else if is_test dir then [dir]
   else []
 
+(* oxmut: the processes a test runs have different working directories, so
+   they must all append to the same, absolute, coverage file. *)
+let () =
+  match Sys.getenv_opt "OXMUT_COVERAGE_FILE" with
+  | Some f when f <> "" && Filename.is_relative f ->
+    Ocamltest_unix.putenv "OXMUT_COVERAGE_FILE"
+      (Filename.concat (Sys.getcwd ()) f)
+  | _ -> ()
+
 let () =
   Actions.init ();
   Builtin_actions.init ();

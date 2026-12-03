@@ -39,3 +39,4 @@ let symlink ?to_dir source =
   wrap (fun dest -> Unix.symlink ?to_dir source dest)
 let chmod file =
   wrap (fun perms -> Unix.chmod file perms)
+let putenv name value = Unix.putenv name value

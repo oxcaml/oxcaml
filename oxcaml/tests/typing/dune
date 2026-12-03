@@ -1,3 +1,56 @@
 (tests
- (names global_module_test axis_lattice_roundtrip_test ldd_imply_test)
- (libraries ocamlfrontend))
+ (names
+  global_module_test
+  axis_lattice_roundtrip_test
+  ldd_imply_test)
+ (libraries ocamlfrontend)
+ (deps global_module_test.exe axis_lattice_roundtrip_test.exe ldd_imply_test.exe)
+ (action
+  (run sh %{dep:quiet.sh} %{test})))
+
+; Coverage (make oxmut-coverage, see HACKING.ox.adoc): a run of each test
+; with the instrumented compiler libraries records its coverage in
+; <test>.hits. Written by oxcaml/tests/typing/coverage_dune.py.
+
+(rule
+ (alias oxmut-coverage)
+ (targets global_module_test.hits global_module_test.cov-output)
+ (deps global_module_test.exe global_module_test.expected)
+ (action
+  (progn
+   (write-file global_module_test.hits "#test\toxcaml/tests/typing/global_module_test.ml\n")
+   (with-stdout-to
+    global_module_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     global_module_test.hits
+     (run sh %{dep:quiet.sh} global_module_test.exe)))
+   (diff global_module_test.expected global_module_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets axis_lattice_roundtrip_test.hits axis_lattice_roundtrip_test.cov-output)
+ (deps axis_lattice_roundtrip_test.exe)
+ (action
+  (progn
+   (write-file axis_lattice_roundtrip_test.hits "#test\toxcaml/tests/typing/axis_lattice_roundtrip_test.ml\n")
+   (with-stdout-to
+    axis_lattice_roundtrip_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     axis_lattice_roundtrip_test.hits
+     (run sh %{dep:quiet.sh} axis_lattice_roundtrip_test.exe))))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets ldd_imply_test.hits ldd_imply_test.cov-output)
+ (deps ldd_imply_test.exe)
+ (action
+  (progn
+   (write-file ldd_imply_test.hits "#test\toxcaml/tests/typing/ldd_imply_test.ml\n")
+   (with-stdout-to
+    ldd_imply_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     ldd_imply_test.hits
+     (run sh %{dep:quiet.sh} ldd_imply_test.exe))))))

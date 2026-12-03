@@ -70,7 +70,9 @@ let
       (mkFlag warnError "warn-error")
       (mkFlag ocamltest "ocamltest")
       (mkFlag syntaxQuotations "syntax-quotations")
-    ];
+    ]
+    # Coverage of the boot compilers, by oxcov's oxmut
+    ++ lib.optional oxmut "--with-oxmut=${ocaml_5_4_0}/bin/oxmut";
 
   # Boot compilers
   ocaml_4_14_2 = (pkgs.ocaml-ng.ocamlPackages_4_14.ocaml.override { inherit stdenv; }).overrideAttrs {

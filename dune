@@ -1289,3 +1289,41 @@
   otherlibs/dynlink/dynlink.cmxa
   middle_end/flambda2/from_lambda/flambda2_from_lambda.cma
   middle_end/flambda2/from_lambda/flambda2_from_lambda.cmxa))
+
+; The coverage report (configure --with-oxmut, see "Coverage" in
+; HACKING.ox.adoc) of the boot compilers by the tests whose coverage records
+; (<test>.hits) the globs OXMUT_REPORT_TESTS and OXMUT_REPORT_UNIT_TESTS
+; match, with .hits appended; make oxmut-coverage and make coverage-watch set
+; them. Building it runs those tests; a test that fails writes no record, so
+; the report is only made when they all pass.
+
+(rule
+ (alias oxmut-report)
+ (target oxmut-report.txt)
+ (enabled_if
+  (= %{context_name} "default"))
+ (deps
+  Makefile.config
+  (env_var OXMUT_REPORT_FLAGS)
+  (:exes boot_ocamlopt.exe main_native.exe
+   oxcaml/testsuite/tools/boot/oxpect.exe)
+  (:hits
+   (glob_files_rec %{env:OXMUT_REPORT_TESTS=testsuite/run/*}.hits)
+   (glob_files_rec %{env:OXMUT_REPORT_UNIT_TESTS=oxcaml/tests/typing/*}.hits)))
+ (action
+  (with-stdout-to
+   %{target}
+   (run sh %{dep:oxcaml/testsuite/tools/oxmut_report.sh} Makefile.config
+    %{exes} -- %{hits}))))
+
+; The first lines of the report, printed on every build (for make
+; coverage-watch).
+
+(rule
+ (alias oxmut-summary)
+ (enabled_if
+  (= %{context_name} "default"))
+ (deps
+  (universe))
+ (action
+  (run head -n 2 %{dep:oxmut-report.txt})))
