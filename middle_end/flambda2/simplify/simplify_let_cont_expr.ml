@@ -537,8 +537,8 @@ let add_phantom_params_bindings uacc handler new_phantom_params =
   EB.make_new_let_bindings uacc ~body:handler
     ~bindings_outermost_first:new_phantom_param_bindings_outermost_first
 
-let rebuild_single_non_recursive_handler ~rebuild_expr
-    ~is_single_inlinable_use ~original_invariant_params cont
+let rebuild_single_non_recursive_handler ~rebuild_expr ~is_single_inlinable_use
+    ~original_invariant_params cont
     (handler_to_rebuild : Simplified_expr.simplified_handler) uacc k =
   let { Simplified_expr.is_exn_handler;
         is_cold;

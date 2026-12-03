@@ -529,21 +529,22 @@ let is_lifted_constant_used uacc body lifted_constant =
   in
   (* Invariant check
 
-     Note: During speculation at toplevel, we cannot check coherence between free
-       names and data flow result, since data flow did not perform any
-       meaningful analysis. *)
-  if Flambda_features.check_light_invariants ()
-      && is_in_free_names
-      && (not (symbols_live || keep_code_id || code_ids_live))
-      && not speculative_toplevel
-    then
-      Misc.fatal_errorf
-        "Data flow analysis result (required_name + reachable code ids) should \
-         be a superset of name_occurrences/free names.@\n\
-         symbols_live: %b / keep_code_id: %b / code_ids_live: %b@\n\
-         %a"
-        symbols_live keep_code_id code_ids_live Lifted_constant.print
-        lifted_constant;
+     Note: During speculation at toplevel, we cannot check coherence between
+     free names and data flow result, since data flow did not perform any
+     meaningful analysis. *)
+  if
+    Flambda_features.check_light_invariants ()
+    && is_in_free_names
+    && (not (symbols_live || keep_code_id || code_ids_live))
+    && not speculative_toplevel
+  then
+    Misc.fatal_errorf
+      "Data flow analysis result (required_name + reachable code ids) should \
+       be a superset of name_occurrences/free names.@\n\
+       symbols_live: %b / keep_code_id: %b / code_ids_live: %b@\n\
+       %a"
+      symbols_live keep_code_id code_ids_live Lifted_constant.print
+      lifted_constant;
   is_in_free_names || symbols_live || code_ids_live
 
 let rec place_lifted_constants_if_used ~uacc ~body = function
