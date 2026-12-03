@@ -76,6 +76,62 @@ The test's ocamltest `flags` are passed to oxpect, as to `ocamlopt`. Reports
 that belong to no item, such as syntax errors, are printed on stderr and make
 the test fail. See `testsuite/tests/oxpect` for examples.
 
+### Coverage
+
+Coverage measures which parts of the boot compilers the tests run under the
+dune test rules exercise. Code is opted in with attributes: `[@@@tested]`
+at the top of a file, and `[@untested]` on code that is excluded, with a
+comment saying why (e.g. debug printers, unreachable code). A stock
+compiler ignores them.
+
+It needs oxcov, OCaml 5.4.0 with coverage support, as the boot compiler,
+on x86_64 Linux. With Nix, the dev shell `nix develop .#oxmut` (`default.nix`
+with `oxmut = true`) boots with it, and its `configurePhase` passes
+`--with-oxmut`. With opam, install `ocaml-base-compiler.5.4.0+oxcaml+oxmut`
+from `tools/ci/local-opam` (see its README). Otherwise, put oxcov's `bin`
+first on the `PATH`. Then configure with
+
+    $ ./configure --with-oxmut ...
+
+which finds `oxmut` on the `PATH` (`--with-oxmut=PATH` names it).
+`./configure --with-oxmut` (with `--prefix`) is enough: the tests of
+`testsuite/tests/coverage` and `oxcaml/tests/typing` pass, with the same
+coverage, whatever the other options (among them `--enable-dev`,
+`--enable-syntax-quotations`, `--disable-legacy-mode-syntax`,
+`--enable-frame-pointers`, `--enable-poll-insertion`,
+`--enable-multidomain`, `--enable-stack-checks`,
+`--enable-flambda-invariants`, `--enable-cmm-invariants` and
+`--enable-oxcaml-dwarf`), except `--disable-flat-float-array`, on which some
+of their expected outputs depend, and `--disable-ocamltest`: the coverage
+targets stop, saying so, with either.
+
+Then
+
+    $ make oxmut-coverage DIR=typing-modes
+
+builds the boot compilers with the compiler libraries instrumented, runs
+the tests of `testsuite/tests/typing-modes` (one test with `TEST=`, all of
+them without `DIR` or `TEST`) and the unit tests of `OXMUT_UNIT_TESTS`
+(`oxcaml/tests/typing` by default), each of which writes `<test>.hits`, and
+prints the report, `_build/default/oxmut-report.txt`: the total, the
+coverage of each file, the points no test hit and the tests that recorded
+no coverage. `OXMUT_REPORT_FLAGS=-tests` also lists the tests that hit each
+point. The reports are only made when every test passes: a test that fails
+records no coverage, and the build fails, naming it.
+
+    $ make coverage-watch DIR=typing-modes
+
+is a polling version, like `make testing`: it keeps
+`_build/default/oxmut-report.txt` up to date as you edit, and prints its
+total after each build. Editing a test reruns only that test; editing the
+compiler (e.g. `typing/`) rebuilds the boot compilers and reruns every test.
+When a test fails, it prints the failure, which can be promoted as usual,
+instead of the total, and the reports in `_build/default` are those of the
+last build in which every test passed.
+
+Only native compilers are instrumented: steps that run `ocamlc.byte` record
+nothing.
+
 ## Debugging
 
 We make several custom printers available so that we can print more values in
