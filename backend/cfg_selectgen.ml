@@ -497,6 +497,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         let dst_size : Cmm.memory_chunk =
           match size with
           | Word | Sixtyfour -> Word_int
+          | Word_val -> Word_val
           | Thirtytwo -> Thirtytwo_signed
         in
         let addr, eloc = Target.select_addressing dst_size dst in
@@ -506,6 +507,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         let dst_size : Cmm.memory_chunk =
           match size with
           | Word | Sixtyfour -> Word_int
+          | Word_val -> Word_val
           | Thirtytwo -> Thirtytwo_signed
         in
         let addr, eloc = Target.select_addressing dst_size dst in

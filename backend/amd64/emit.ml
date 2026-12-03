@@ -1747,7 +1747,7 @@ let emit_atomic instr (op : Cmm.atomic_op) (size : Cmm.atomic_bitwidth) addr =
   let typ, src =
     match size with
     | Thirtytwo -> X86_ast.DWORD, arg32 instr src_index
-    | Sixtyfour | Word -> X86_ast.QWORD, arg instr src_index
+    | Sixtyfour | Word | Word_val -> X86_ast.QWORD, arg instr src_index
   in
   let dst = addressing addr typ instr first_memory_arg_index in
   Address_sanitizer.emit_sanitize ~dependencies:[| src |] ~instr ~address:dst
