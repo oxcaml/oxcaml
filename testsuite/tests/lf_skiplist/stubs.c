@@ -61,27 +61,30 @@ static int get_len(struct  lf_skipcell *p) {
   return len ;
 }
 
+static bool has_marked_node(struct lf_skiplist *sk) {
+  for (int level = NUM_LEVELS - 1; level >= 0; level--) {
+    struct lf_skipcell *curr = sk->head;
 
-static uintnat count_marks(struct lf_skiplist *sk) {
-  uintnat r = 0;
-  struct lf_skipcell *p = sk->head;
-  uintptr_t succ = 0;
+    while (curr != sk->tail) {
+      int is_marked;
+      struct lf_skipcell *succ;
 
-  while (p) {
-    for (int k = p->top_level; k >= 0; k--) {
-      succ = (uintptr_t)atomic_load_relaxed(&p->forward[k]);
-      if (LF_SK_IS_MARKED(succ)) r++ ;
+      LF_SK_EXTRACT(curr->forward[level], is_marked, succ);
+
+      if (is_marked)
+        return true;
+
+      curr = succ;
     }
-    p = LF_SK_UNMARK(succ);
   }
-  return r;
+  return false;
 }
 
 CAMLprim value clean_skiplist(value val) {
   CAMLparam1(val);
   intnat v = Long_val(val) ;
 
-  assert (count_marks(&the_list) == 0) ;
+  assert (!has_marked_node(&the_list)) ;
   {
     int len = get_len(atomic_load(&the_list.garbage_head)) ;
     if (v >= 0) {
