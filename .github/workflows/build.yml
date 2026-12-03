@@ -100,8 +100,9 @@ permissions: {}
 # a branch or a pull request put in the cache, whatever the cache holds.
 #
 # A job that is re-run on its own uses the build of the earlier attempt,
-# whose outputs it still gets, for as long as the artifact is kept, 3 days:
-# from the cache if the entry is still there, from the artifact otherwise.
+# whose outputs it still gets, for as long as the artifact is kept, one
+# day: from the cache if the entry is still there, from the artifact
+# otherwise.
 # After that the download fails: re-run every job. When the build job runs
 # again, its upload replaces the artifact, and its output the digest.
 jobs:
@@ -120,8 +121,11 @@ jobs:
         # Such a key after "_" then fails the compiler build, and the warning
         # fails the native upstream tests that expect no compiler output.
         include:
+          # 16 cores: a plain configure selects four codegen variants, so
+          # this entry builds five build contexts where the others build
+          # one or two.
           - name: default (x86_64-linux)
-            os: warp-ubuntu-latest-x64-8x
+            os: warp-ubuntu-latest-x64-16x
             build_debug: true
             build_ast_dependent_libs: true
             check_installed: true
@@ -795,8 +799,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # The processor too: the time of these jobs depends on which one the
+      # runner has.
       - name: Runner information
-        run: cat /etc/apt/apt-mirrors.txt
+        run: |
+          cat /etc/apt/apt-mirrors.txt
+          lscpu | grep -E '^(Model name|CPU\(s\)|Thread|Core|Socket|CPU max MHz)' || :
 
       - name: Install system dependencies
         run: |
@@ -867,8 +875,11 @@ jobs:
           archive: false
           if-no-files-found: error
           overwrite: true
-          # Also the number of days in "Explain a missing test build".
-          retention-days: 3
+          # The artifact is only the fallback of the cache and of a job
+          # that is re-run on its own, and it is some gigabytes for each
+          # run: one day. A job re-run later than that, once the cache
+          # has dropped the entry too, finds no build: re-run all jobs.
+          retention-days: 1
 
       # The file is uploaded as it is, so the digest that the upload reports
       # is the file's SHA-256.
@@ -904,8 +915,10 @@ jobs:
     needs: variants-build
     # Also when a build failed: see the top of this file.
     if: ${{ !cancelled() }}
-    # The runner of every job of the matrix, for either platform.
-    runs-on: ${{ matrix.platform == 'aarch64-linux' && 'warp-ubuntu-latest-arm64-8x' || 'warp-ubuntu-latest-x64-8x' }}
+    # The runner of every job of the matrix, for either platform, unless
+    # the entry names another as `os`: the two on the debug runtime, where
+    # the tests take twice as long, have 16 cores.
+    runs-on: ${{ matrix.os || (matrix.platform == 'aarch64-linux' && 'warp-ubuntu-latest-arm64-8x' || 'warp-ubuntu-latest-x64-8x') }}
     timeout-minutes: 90
     permissions:
       contents: read
@@ -963,6 +976,7 @@ jobs:
           # The upstream testsuite on the debug runtime.
           - name: debug (x86_64-linux)
             platform: x86_64-linux
+            os: warp-ubuntu-latest-x64-16x
             build_ocamlparam: 'keywords=5.2+effect,_'
             ocamlparam: 'keywords=5.2+effect,_'
             use_runtime: d
@@ -970,6 +984,7 @@ jobs:
 
           - name: debug stack-checks (x86_64-linux)
             platform: x86_64-linux
+            os: warp-ubuntu-latest-x64-16x
             codegen_variant: sc
             build_ocamlparam: 'keywords=5.4,_'
             ocamlparam: 'keywords=5.4,_'
@@ -1037,8 +1052,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # The processor too: the time of these jobs depends on which one the
+      # runner has.
       - name: Runner information
-        run: cat /etc/apt/apt-mirrors.txt
+        run: |
+          cat /etc/apt/apt-mirrors.txt
+          lscpu | grep -E '^(Model name|CPU\(s\)|Thread|Core|Socket|CPU max MHz)' || :
 
       - name: Install system dependencies
         run: |
@@ -1296,8 +1315,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # The processor too: the time of these jobs depends on which one the
+      # runner has.
       - name: Runner information
-        run: cat /etc/apt/apt-mirrors.txt
+        run: |
+          cat /etc/apt/apt-mirrors.txt
+          lscpu | grep -E '^(Model name|CPU\(s\)|Thread|Core|Socket|CPU max MHz)' || :
 
       - name: Install system dependencies
         run: |
