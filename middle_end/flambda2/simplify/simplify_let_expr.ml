@@ -18,7 +18,7 @@ open! Simplify_import
 
 let rebuild_let ({ SE.bindings_to_place; removed_operations; rewrite_id }, body)
     uacc ~after_rebuild =
-  (* TODO: this does not need to be a function anymore *)
+  (* CR gbury: this does not need to be a function anymore *)
   let put_bindings_around_body uacc ~body =
     let body = RE.notify_removed ~operation:removed_operations body in
     let bindings =
@@ -297,10 +297,6 @@ let update_data_flow dacc closure_info ~lifted_constants_from_defining_expr
       (* CR gbury: instead of recording lifted constants piece by piece, we
          could simply give it the full accumulator at the end of the downwards
          traversal. *)
-      if debug ()
-      then
-        Format.eprintf "### LIFTING ###@\n%a@." LCS.print
-          lifted_constants_from_defining_expr;
       Flow.Acc.record_lifted_constants lifted_constants_from_defining_expr
         data_flow
   in

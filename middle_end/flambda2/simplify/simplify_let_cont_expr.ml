@@ -537,7 +537,7 @@ let add_phantom_params_bindings uacc handler new_phantom_params =
   EB.make_new_let_bindings uacc ~body:handler
     ~bindings_outermost_first:new_phantom_param_bindings_outermost_first
 
-let rebuild_single_non_recursive_handler ~rebuild_expr ~at_unit_toplevel:_
+let rebuild_single_non_recursive_handler ~rebuild_expr
     ~is_single_inlinable_use ~original_invariant_params cont
     (handler_to_rebuild : Simplified_expr.simplified_handler) uacc k =
   let { Simplified_expr.is_exn_handler;
@@ -756,7 +756,7 @@ let rec rebuild_continuation_handlers_loop ~rebuild_body ~rebuild_expr
     prepare_to_rebuild_body ~rebuild_body data uacc ~after_rebuild
   | Non_recursive { cont; handler; is_single_inlinable_use }
     :: groups_to_rebuild ->
-    rebuild_single_non_recursive_handler ~rebuild_expr ~at_unit_toplevel
+    rebuild_single_non_recursive_handler ~rebuild_expr
       ~original_invariant_params ~is_single_inlinable_use cont handler uacc
       (fun rebuilt_handler uacc ->
         rebuild_continuation_handlers_loop ~rebuild_body ~rebuild_expr
@@ -1236,10 +1236,6 @@ and prepare_dacc_for_handlers dacc ~replay ~env_at_fork ~params ~is_recursive
     Bound_parameters.append params
       (Lifted_cont_params.bound_parameters lifted_params)
   in
-  if debug ()
-  then
-    Format.eprintf "*** JOIN ***@\n%a@\n%a@." LCS.print consts_lifted_after_fork
-      Bound_parameters.print params;
   let join_result =
     (* We add to the continuation uses (and therefore to the handler env) the
        params added by the eventual lifting of continuations. *)
@@ -1530,7 +1526,6 @@ and simplify_handlers ~simplify_expr ~down_to_up ~denv_for_join ~simplified_body
       let denv = DE.set_at_unit_toplevel_state denv at_unit_toplevel in
       let denv = if is_cold then DE.mark_as_cold denv else denv in
       let is_cold = DE.is_cold denv in
-      if debug () then Format.eprintf "%a@." Continuation.print cont;
       let dacc, unbox_decisions, is_exn_handler, extra_params_and_args =
         prepare_dacc_for_handlers dacc ~env_at_fork:denv ~params ~lifted_params
           ~consts_lifted_after_fork:
