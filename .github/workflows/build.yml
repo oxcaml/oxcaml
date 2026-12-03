@@ -18,7 +18,7 @@ permissions: {}
 # compiler itself, and the variables that its tests run under. A
 # configuration that needs no build of its own, because it differs from a
 # build that other jobs share only in a codegen variant and in what its
-# tests read, is an entry of the `variants-test` matrix instead: see below.
+# tests read, is an entry of a `variants-test` matrix instead: see below.
 #
 # One build serves several codegen variants, selected each time the compiler
 # runs: the compiler itself is always the `base` variant. An entry of the
@@ -39,62 +39,69 @@ permissions: {}
 # sizes that it publishes include what the C compiler builds. `musl` uses
 # musl-gcc.
 #
-# The `variants-*` jobs build once for a platform, x86_64 and arm64 Linux,
-# with clang, which the AddressSanitizer variants need, and test that
-# build in other jobs:
-# - `variants-build` builds a compiler that serves every variant of its
-#   platform and ships the build: the installed compiler, the test tree,
-#   and the build tree. It does nothing else, so that the jobs below start
-#   as soon as there is a build;
-# - `variants-test` has a job for each configuration that such a build
-#   serves. It unpacks the installed compiler, the test tree and the build
-#   tree of its codegen variant, in which dune finds the compiler up to
-#   date, and runs what an entry of the `build` matrix runs after its
-#   build: the dune tests and the minimizer in the build context of the
-#   variant, and the whole upstream testsuite with the variant as the
-#   default of every native compilation. The keys of an entry are those of
-#   the `build` matrix. `build_ocamlparam` is the OCAMLPARAM under which
-#   the job compiles what the build job left to it: the dune tests and,
-#   for a variant other than base, the minimizer and the compiler driver
-#   that some of the tests run. The libraries that they link stay as the
-#   build job compiled them. `ocamlparam` is the OCAMLPARAM of the
-#   upstream testsuite. `ocamlrunparam` is for the dune tests and the
-#   upstream testsuite, `use_runtime` for the latter. An entry cannot have
-#   what must be compiled into the compiler: an option of configure, or an
-#   OCAMLPARAM for the compiler's own sources. Such a configuration is an
-#   entry of the `build` matrix;
-# - `variants-install` checks the installation of a shipped build: what
-#   configure decides about codegen variants, a staged install, and
-#   findlib and dune projects built against the installed compiler for
-#   every variant.
-# `build-options` and `variants-test-options` have the entries that differ
-# from the shared build in an OCAMLPARAM alone, the first with a build of
-# their own and the second as testers: see `build-options` for which of
-# the two runs.
+# The `variants-*` jobs build a compiler that serves several codegen
+# variants, with clang, which the AddressSanitizer variants need, and test
+# that build in other jobs. There are three such builds, each with its own
+# jobs: one for x86_64 Linux and one for arm64 Linux with every variant of
+# the platform, and one for x86_64 Linux with a few of them, which is
+# ready sooner (see `variants-build-early`).
+# - `variants-build`, `variants-build-early` and `variants-build-arm64`
+#   each build a compiler that serves the variants of their list and ship
+#   the build: the installed compiler, the test tree, and the build tree.
+#   They do nothing else, so that the jobs below start as soon as there is
+#   a build;
+# - `variants-test`, `variants-test-early` and `variants-test-arm64` have
+#   a job for each configuration that the build of the same suffix serves,
+#   and start when that build is shipped. Such a job unpacks the installed
+#   compiler, the test tree and the build tree of its codegen variant, in
+#   which dune finds the compiler up to date, and runs what an entry of
+#   the `build` matrix runs after its build: the dune tests and the
+#   minimizer in the build context of the variant, and the whole upstream
+#   testsuite with the variant as the default of every native
+#   compilation. The keys of an entry are those of the `build` matrix,
+#   and `build`, the build that it tests. `build_ocamlparam` is the
+#   OCAMLPARAM under which the job compiles what the build job left to
+#   it: the dune tests and, for a variant other than base, the minimizer
+#   and the compiler driver that some of the tests run. The libraries that
+#   they link stay as the build job compiled them. `ocamlparam` is the
+#   OCAMLPARAM of the upstream testsuite. `ocamlrunparam` is for the dune
+#   tests and the upstream testsuite, `use_runtime` for the latter. An
+#   entry cannot have what must be compiled into the compiler: an option
+#   of configure, or an OCAMLPARAM for the compiler's own sources. Such a
+#   configuration is an entry of the `build` matrix;
+# - `variants-install` checks the installation of each shipped build, when
+#   the last of the builds has ended: a staged install, and findlib and
+#   dune projects built against the installed compiler for every variant
+#   of the build; and once, in the job of `variants-build`, what configure
+#   decides about codegen variants.
+# `build-options` and the `variants-test-options` jobs have the entries
+# that differ from a shared build in an OCAMLPARAM alone, the first with a
+# build of their own and the others as testers: see `build-options` for
+# which of the two runs.
 # A job whose build job made no build fails, so that every check reports a
-# result; the jobs of the other builds still run. `needs` names the whole
-# build matrix, so the jobs of every build start when the slowest of the
-# build jobs has ended. That wait is the price of defining `variants-test`
-# once: a `needs` chain per build would take a copy of it for each.
+# result; the jobs of the other builds still run. The jobs of one kind
+# share their definition through YAML anchors, and differ in the build
+# that they need and in their matrix: a job that needed one matrix of all
+# the builds would start when the slowest of them has ended.
 # `variants-macos` builds on arm64 macOS and runs, in the same job, the
 # checks of `variants-install` and the upstream testsuite for every
 # variant: nothing is shipped, since the scripts that ship a build need
 # GNU tools.
 #
-# A build is shipped once, as one file of about 3 GB, in the runner
-# provider's cache: about twenty jobs restore it from there at the same
+# A build is shipped once, as one file of 2 to 3 GB, in the runner
+# provider's cache: the jobs that use it restore it from there at the same
 # time, in 10 to 20 seconds each. It is not a workflow artifact as well:
 # the upload of one kept the build job, which all these jobs wait for, one
 # to five minutes longer. A job unpacks what it needs of the file: the
 # build tree of one codegen variant, or all of it
 # (tools/ci/actions/test-build.sh). The build job says which file it packed
-# in this attempt of the run: one of its outputs, named after the build, is
-# the digest (SHA-256) of the file, which it computes before it saves the
-# file, so that the output does not depend on the save. A job that uses the
+# in this attempt of the run: its output `digest` is the digest (SHA-256)
+# of the file, which it computes before it saves the file, so that the
+# output does not depend on the save. A job that uses the
 # build restores the cache entry whose key has that digest, and checks the
 # file that it gets against the digest before unpacking it. A build job
 # that fails before it has packed a build has no such output: so a job
-# only ever uses the build that the build job of its platform last made.
+# only ever uses the build that its build job last made.
 #
 # What a job restores from the cache is therefore the build of its own
 # run, whoever saved the entry: the key has the digest that this run's
@@ -109,7 +116,7 @@ permissions: {}
 # runner differs from the builder's in what the build depends on (the C
 # compiler, the C library, dune and the tools of the opam switch:
 # test-build.sh compares them before it unpacks anything):
-# - a job of `variants-test` or `variants-test-options` builds the compiler
+# - a tester (a job of `variants-test` and the like) builds the compiler
 #   itself, for its own codegen variant alone, as an entry of the `build`
 #   matrix with that variant does, and runs its tests on that build. It
 #   reports 10 to 15 minutes later, without the tests that need the
@@ -685,30 +692,34 @@ jobs:
           name: DiagnosticReports-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.name }}
           path: /Users/runner/Library/Logs/DiagnosticReports
 
-  # The entries with a build of their own that differ from the build of
-  # `variants-build` in an OCAMLPARAM alone: `build_ocamlparam` for the
-  # compiler's own sources and the dune tests, `ocamlparam` for the
-  # upstream testsuite. They are the entries of `build` in every other
-  # respect, and run its steps.
+  # The entries with a build of their own that differ from a shared build
+  # (`variants-build` and the like) in an OCAMLPARAM alone:
+  # `build_ocamlparam` for the compiler's own sources and the dune tests,
+  # `ocamlparam` for the upstream testsuite. They are the entries of
+  # `build` in every other respect, and run its steps.
   #
-  # `variants-test-options` has the same entries as testers of the shared
-  # build. A tester compiles the dune tests, the minimizer and the
-  # upstream testsuite under the option, on what the build job built
+  # The `variants-test-options` jobs have the same entries as testers of
+  # the shared builds. A tester compiles the dune tests, the minimizer and
+  # the upstream testsuite under the option, on what the build job built
   # without it: only the build of its own compiles the compiler, its
   # libraries and the programs that host tests under the option. The
-  # shared build also has the frame-pointer variants, so the C files of
-  # the tests are compiled with a frame pointer there. So these builds run
-  # in the merge queue and for pushes, whatever the setting below.
+  # shared builds of x86_64 also have variants with frame pointers, so
+  # the C files of the tests are compiled with a frame pointer there. So
+  # these builds run in the merge queue and for pushes, whatever the
+  # setting below.
   #
   # On pull requests the testers run in place of the builds when the
   # repository variable OPTION_ENTRIES_AS_TESTERS_ON_PULL_REQUESTS is
   # `true` (in any case). An administrator sets it under the Actions
   # variables of the repository; it is not set by default, and then
   # `build-options` runs for every event, as these entries always did,
-  # and the testers never do. `option-entries` reads the
-  # variable once for the run, so that the two jobs go by the same answer,
-  # also when one of them is re-run later: a run has one job of each of
-  # these names. Without an answer the builds run.
+  # and the testers never do. As a tester, `frame-pointers irc` waits for
+  # `variants-build`, the larger of the two x86_64 builds and the one
+  # that has its variant; the six other x86_64 entries wait for
+  # `variants-build-early`. `option-entries` reads the variable once for
+  # the run, so that these jobs go by the same answer, also when one of
+  # them is re-run later: a run has one job of each of these names.
+  # Without an answer the builds run.
   option-entries:
     name: entries with a build-time option
     runs-on: ubuntu-latest
@@ -829,39 +840,38 @@ jobs:
 
     steps: *build_steps
 
+  # The three builds that other jobs test: `variants-build` and
+  # `variants-build-early` for x86_64 Linux, `variants-build-arm64`. Each
+  # is a job of its own, so that the jobs that test a build start when
+  # that build is shipped: a job that needs a matrix waits for every job
+  # of the matrix. Each is a matrix of one entry, so that the three jobs
+  # differ in that entry alone. `build` names the build for the jobs that
+  # use it. `variants` is what the build serves. `base` is the variant of
+  # the compiler's default library root: every build has it, and configure
+  # ignores it in this list.
+  #
+  # This one has every variant of x86_64, in one installation.
   variants-build:
-    name: codegen variants build (${{ matrix.platform }})
-    runs-on: ${{ matrix.os }}
+    name: &variants_build_name codegen variants build (${{ matrix.build }})
+    runs-on: &variants_build_runner ${{ matrix.os }}
     timeout-minutes: 60
-    permissions:
+    permissions: &variants_build_permissions
       contents: read
 
     strategy:
-      fail-fast: false
       matrix:
         include:
-          # `variants` is what `variants-test` tests for the platform:
-          # keep the two in step. `base` is the variant of the compiler's
-          # default library root: every build has it, and configure ignores
-          # it in this list. arm64 has no frame pointers and no
-          # AddressSanitizer.
-          - platform: x86_64-linux
+          - build: x86_64-linux
             os: warp-ubuntu-latest-x64-32x
             variants: base,fp,fp-poll,fp-poll-sc,fp-sc,poll,poll-sc,sc,asan-fp,asan-fp-poll
-          - platform: aarch64-linux
-            os: warp-ubuntu-latest-arm64-32x
-            variants: base,poll,poll-sc,sc
 
-    # The digest of the build that each job of the matrix packed, under
-    # the platform of that job. A matrix has the outputs of all its jobs
-    # together, and each of them sets its own.
-    outputs:
-      x86_64-linux: ${{ steps.shipped.outputs.x86_64-linux }}
-      aarch64-linux: ${{ steps.shipped.outputs.aarch64-linux }}
+    # The digest of the build that the job packed.
+    outputs: &variants_build_outputs
+      digest: ${{ steps.shipped.outputs.digest }}
 
-    env:
+    env: &variants_build_env
       # This job's `name`, for artifact names.
-      JOB_NAME: codegen variants build (${{ matrix.platform }})
+      JOB_NAME: codegen variants build (${{ matrix.build }})
       VARIANTS_CC: clang
       # The packages of the jobs that use the build: gdb for the tests, and
       # the C compiler.
@@ -869,9 +879,9 @@ jobs:
       VARIANTS: ${{ matrix.variants }}
       # The file that carries the build to the jobs that use it: its name
       # starts the key of its cache entry.
-      TEST_BUILD: oxcaml-test-build-${{ matrix.platform }}.tar.zst
+      TEST_BUILD: oxcaml-test-build-${{ matrix.build }}.tar.zst
 
-    steps:
+    steps: &variants_build_steps
       - name: Checkout the OxCaml repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -948,13 +958,10 @@ jobs:
       # must know that there was a build.
       - name: Tell the jobs that use the build which file it is
         id: shipped
-        env:
-          BUILD: ${{ matrix.platform }}
         run: |
           set -euo pipefail
           digest=$(sha256sum < "$RUNNER_TEMP/test-build/$TEST_BUILD")
           digest=${digest%% *}
-          echo "$BUILD=$digest" >> "$GITHUB_OUTPUT"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
       # The only copy of the file that the other jobs can get. The action
@@ -969,7 +976,7 @@ jobs:
           key: ${{ env.TEST_BUILD }}-${{ steps.shipped.outputs.digest }}
 
       # Nothing else follows, except what reports a failure: the jobs that
-      # use the build start when the build jobs have ended.
+      # use the build start when this job has ended.
       - name: Kernel diagnostics
         if: ${{ failure() }}
         run: bash tools/ci/actions/kernel-diagnostics.sh
@@ -981,20 +988,67 @@ jobs:
           name: cores-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.JOB_NAME }}
           path: /cores
 
+  # x86_64 Linux again, with the variants of the six testers that are
+  # required checks of the repository (the entries of
+  # `variants-test-early`), which a pull request waits for, and no others:
+  # the time of a build grows with the number of its variants, and its
+  # testers start when it is shipped. Each of these variants is built
+  # twice, here and in `variants-build`.
+  #
+  # A tester of this build has the libraries of these variants only. A
+  # test of the upstream testsuite that chooses a codegen variant itself
+  # takes what is installed, as it does in an entry of the `build` matrix:
+  # one that names a variant which is not here is skipped, by the
+  # `variant_available` that follows the choice, and one that asks for a
+  # property gets the nearest variant that has it, so `+fp` is `asan-fp`
+  # here, where a tester on a build with every variant gets its own
+  # variant with frame pointers (`fp-sc` for `sc`). And these testers
+  # neither wait for `variants-build` nor fail with it: what only that
+  # build has, the other six variants and all ten in one installation,
+  # is tested by its own testers and install checks.
+  variants-build-early:
+    name: *variants_build_name
+    runs-on: *variants_build_runner
+    timeout-minutes: 60
+    permissions: *variants_build_permissions
+    strategy:
+      matrix:
+        include:
+          - build: x86_64-linux-early
+            os: warp-ubuntu-latest-x64-32x
+            variants: base,poll,sc,asan-fp
+    outputs: *variants_build_outputs
+    env: *variants_build_env
+    steps: *variants_build_steps
+
+  # arm64 has no frame pointers and no AddressSanitizer.
+  variants-build-arm64:
+    name: *variants_build_name
+    runs-on: *variants_build_runner
+    timeout-minutes: 60
+    permissions: *variants_build_permissions
+    strategy:
+      matrix:
+        include:
+          - build: aarch64-linux
+            os: warp-ubuntu-latest-arm64-32x
+            variants: base,poll,poll-sc,sc
+    outputs: *variants_build_outputs
+    env: *variants_build_env
+    steps: *variants_build_steps
+
+  # The testers of `variants-build`. `variants-test-early` and
+  # `variants-test-arm64` are this job for the other two builds.
   variants-test:
     name: ${{ matrix.name }}
     needs: variants-build
-    # Also when a build failed: see the top of this file.
+    # Also when the build failed: see the top of this file.
     if: ${{ !cancelled() }}
-    # The runner of every tester, for either platform, unless the entry
-    # names another as `os`. Four x86_64 testers have 16 cores, with which
-    # `debug` went from 15.0 minutes to 10.5: the two on the debug runtime,
-    # where the tests take twice as long, `poll-insertion`, whose dune
-    # tests take about twice as long as the others', and
-    # `address-sanitizer`.
-    runs-on: &test_runner ${{ matrix.os || (matrix.platform == 'aarch64-linux' && 'warp-ubuntu-latest-arm64-8x' || 'warp-ubuntu-latest-x64-8x') }}
+    # The runner of every tester, of any build, unless the entry names
+    # another as `os`: see `variants-test-early`.
+    runs-on: &test_runner ${{ matrix.os || (matrix.build == 'aarch64-linux' && 'warp-ubuntu-latest-arm64-8x' || 'warp-ubuntu-latest-x64-8x') }}
     timeout-minutes: 90
-    permissions:
+    permissions: &test_permissions
       contents: read
       actions: read # the "Print diff artifact URL" step reads workflow artifacts via `gh api`
 
@@ -1002,122 +1056,56 @@ jobs:
       fail-fast: false
       matrix:
         # An entry is one configuration: see the top of this file for its
-        # keys. Every codegen variant of a platform's build (`variants` in
-        # `variants-build`) has an entry: keep the two in step. arm64 has
-        # no frame pointers and no AddressSanitizer.
-        #
-        # A setting before `_` in an OCAMLPARAM is a default, which the
-        # options of a test override, as they override what an option of
-        # configure sets. The two keyword editions below were such options
-        # of entries of the `build` matrix; today both select the keywords
-        # of the default edition.
+        # keys, and `build` is the build that it tests, the one that this
+        # job needs. Every codegen variant of x86_64 has an entry here or
+        # in `variants-test-early`, whose build has the variant of each of
+        # its entries: keep them in step with the two lists of `variants`.
         include:
           - name: clang (x86_64-linux)
-            platform: x86_64-linux
-
-          - name: stack-checks (x86_64-linux)
-            platform: x86_64-linux
-            codegen_variant: sc
-
-          # Poll insertion with one domain: under `d=1` ocamltest skips the
-          # tests that need several, which the next entry runs.
-          - name: poll-insertion (x86_64-linux)
-            platform: x86_64-linux
-            os: warp-ubuntu-latest-x64-16x
-            codegen_variant: poll
-            ocamlrunparam: d=1
-
-          - name: multidomain (x86_64-linux)
-            platform: x86_64-linux
-            codegen_variant: poll
+            build: x86_64-linux
 
           - name: multidomain stack-checks (x86_64-linux)
-            platform: x86_64-linux
+            build: x86_64-linux
             codegen_variant: poll-sc
 
-          # AddressSanitizer with the frame pointers that it needs. The
-          # AddressSanitizer dune tests, which check instrumented code, run
-          # only in the build context of such a variant. configure fails
-          # when it cannot build a variant that it is asked for, so the
-          # build that this job tests cannot be without it.
-          - name: address-sanitizer (x86_64-linux)
-            platform: x86_64-linux
-            os: warp-ubuntu-latest-x64-16x
-            codegen_variant: asan-fp
-
           - name: address-sanitizer multidomain (x86_64-linux)
-            platform: x86_64-linux
+            build: x86_64-linux
             codegen_variant: asan-fp-poll
 
-          # The upstream testsuite on the debug runtime.
-          - name: debug (x86_64-linux)
-            platform: x86_64-linux
-            os: warp-ubuntu-latest-x64-16x
-            build_ocamlparam: 'keywords=5.2+effect,_'
-            ocamlparam: 'keywords=5.2+effect,_'
-            use_runtime: d
-            ocamlrunparam: "v=0,V=1"
-
-          - name: debug stack-checks (x86_64-linux)
-            platform: x86_64-linux
-            os: warp-ubuntu-latest-x64-16x
-            codegen_variant: sc
-            build_ocamlparam: 'keywords=5.4,_'
-            ocamlparam: 'keywords=5.4,_'
-            use_runtime: d
-            ocamlrunparam: "v=0,V=1"
-
           - name: frame-pointers (x86_64-linux)
-            platform: x86_64-linux
+            build: x86_64-linux
             codegen_variant: fp
 
           - name: frame-pointers stack-checks (x86_64-linux)
-            platform: x86_64-linux
+            build: x86_64-linux
             codegen_variant: fp-sc
 
           - name: frame-pointers multidomain (x86_64-linux)
-            platform: x86_64-linux
+            build: x86_64-linux
             codegen_variant: fp-poll
 
           - name: frame-pointers multidomain stack-checks (x86_64-linux)
-            platform: x86_64-linux
+            build: x86_64-linux
             codegen_variant: fp-poll-sc
-
-          - name: clang (aarch64-linux)
-            platform: aarch64-linux
-
-          - name: stack-checks (aarch64-linux)
-            platform: aarch64-linux
-            codegen_variant: sc
-
-          - name: multidomain (aarch64-linux)
-            platform: aarch64-linux
-            codegen_variant: poll
-
-          - name: multidomain stack-checks (aarch64-linux)
-            platform: aarch64-linux
-            codegen_variant: poll-sc
-
-          - name: debug (aarch64-linux)
-            platform: aarch64-linux
-            use_runtime: d
-            ocamlrunparam: "v=0,V=1"
 
     env: &test_env
       # This job's `name`, for artifact names.
       JOB_NAME: ${{ matrix.name }}
       # The job that builds what this job uses.
-      BUILD_NAME: codegen variants build (${{ matrix.platform }})
+      BUILD_NAME: codegen variants build (${{ matrix.build }})
       VARIANTS_CC: clang
       # gdb for the tests, GNU parallel to run them at once, and the C
       # compiler.
       SYSDEPS: gdb parallel clang
       # The file that carries the build to the jobs that use it: its name
       # starts the key of its cache entry.
-      TEST_BUILD: oxcaml-test-build-${{ matrix.platform }}.tar.zst
-      # The digest of the platform's build, from the job that made it:
-      # empty if that job packed none in this attempt of the run.
-      TEST_BUILD_DIGEST: ${{ matrix.platform == 'aarch64-linux' && needs.variants-build.outputs.aarch64-linux || matrix.platform == 'x86_64-linux' && needs.variants-build.outputs.x86_64-linux || '' }}
+      TEST_BUILD: oxcaml-test-build-${{ matrix.build }}.tar.zst
+      # The digest of the entry's build, from the job that made it: empty
+      # if that job packed none in this attempt of the run, and if this
+      # job does not need the build that the entry names. Of the three
+      # build jobs, `needs` has the one that the job needs; what it has
+      # not is empty.
+      TEST_BUILD_DIGEST: ${{ matrix.build == 'x86_64-linux' && needs.variants-build.outputs.digest || matrix.build == 'x86_64-linux-early' && needs.variants-build-early.outputs.digest || matrix.build == 'aarch64-linux' && needs.variants-build-arm64.outputs.digest || '' }}
       # For every step that runs make. The other variables differ between
       # the parts of the job: each step has its own.
       CODEGEN_VARIANT: ${{ matrix.codegen_variant }}
@@ -1452,63 +1440,172 @@ jobs:
           name: cores-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.JOB_NAME }}
           path: /cores
 
-  # The entries of `build-options` as testers of the shared build, on pull
+  # The testers of `variants-build-early`: those that are required checks
+  # of the repository.
+  #
+  # Four of them have 16 cores, with which `debug` went from 15.0 minutes
+  # to 10.5: the two on the debug runtime, where the tests take twice as
+  # long, `poll-insertion`, whose dune tests take about twice as long as
+  # the others', and `address-sanitizer`.
+  variants-test-early:
+    name: ${{ matrix.name }}
+    needs: variants-build-early
+    if: ${{ !cancelled() }}
+    runs-on: *test_runner
+    timeout-minutes: 90
+    permissions: *test_permissions
+    strategy:
+      fail-fast: false
+      matrix:
+        # A setting before `_` in an OCAMLPARAM is a default, which the
+        # options of a test override, as they override what an option of
+        # configure sets. The two keyword editions below were such options
+        # of entries of the `build` matrix; today both select the keywords
+        # of the default edition.
+        include:
+          - name: stack-checks (x86_64-linux)
+            build: x86_64-linux-early
+            codegen_variant: sc
+
+          # Poll insertion with one domain: under `d=1` ocamltest skips the
+          # tests that need several, which the next entry runs.
+          - name: poll-insertion (x86_64-linux)
+            build: x86_64-linux-early
+            os: warp-ubuntu-latest-x64-16x
+            codegen_variant: poll
+            ocamlrunparam: d=1
+
+          - name: multidomain (x86_64-linux)
+            build: x86_64-linux-early
+            codegen_variant: poll
+
+          # AddressSanitizer with the frame pointers that it needs. The
+          # AddressSanitizer dune tests, which check instrumented code, run
+          # only in the build context of such a variant. configure fails
+          # when it cannot build a variant that it is asked for, so the
+          # build that this job tests cannot be without it.
+          - name: address-sanitizer (x86_64-linux)
+            build: x86_64-linux-early
+            os: warp-ubuntu-latest-x64-16x
+            codegen_variant: asan-fp
+
+          # The upstream testsuite on the debug runtime.
+          - name: debug (x86_64-linux)
+            build: x86_64-linux-early
+            os: warp-ubuntu-latest-x64-16x
+            build_ocamlparam: 'keywords=5.2+effect,_'
+            ocamlparam: 'keywords=5.2+effect,_'
+            use_runtime: d
+            ocamlrunparam: "v=0,V=1"
+
+          - name: debug stack-checks (x86_64-linux)
+            build: x86_64-linux-early
+            os: warp-ubuntu-latest-x64-16x
+            codegen_variant: sc
+            build_ocamlparam: 'keywords=5.4,_'
+            ocamlparam: 'keywords=5.4,_'
+            use_runtime: d
+            ocamlrunparam: "v=0,V=1"
+
+    env: *test_env
+    steps: *test_steps
+
+  # The testers of `variants-build-arm64`.
+  variants-test-arm64:
+    name: ${{ matrix.name }}
+    needs: variants-build-arm64
+    if: ${{ !cancelled() }}
+    runs-on: *test_runner
+    timeout-minutes: 90
+    permissions: *test_permissions
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: clang (aarch64-linux)
+            build: aarch64-linux
+
+          - name: stack-checks (aarch64-linux)
+            build: aarch64-linux
+            codegen_variant: sc
+
+          - name: multidomain (aarch64-linux)
+            build: aarch64-linux
+            codegen_variant: poll
+
+          - name: multidomain stack-checks (aarch64-linux)
+            build: aarch64-linux
+            codegen_variant: poll-sc
+
+          - name: debug (aarch64-linux)
+            build: aarch64-linux
+            use_runtime: d
+            ocamlrunparam: "v=0,V=1"
+
+    env: *test_env
+    steps: *test_steps
+
+  # The entries of `build-options` as testers of the shared builds, on pull
   # requests when the repository variable says so: see that job for what a
   # tester covers and what only the build covers. A tester has the
   # OCAMLPARAM of its entry for the dune tests, the minimizer and the
   # upstream testsuite, its deleted tests and its check of the other
-  # architectures.
+  # architectures. Each of the three jobs has the entries of one build.
   variants-test-options:
     name: ${{ matrix.name }}
     needs: [option-entries, variants-build]
     if: ${{ !cancelled() && needs.option-entries.outputs.testers == 'true' }}
     runs-on: *test_runner
     timeout-minutes: 90
-    permissions:
-      contents: read
-      actions: read # the "Print diff artifact URL" step reads workflow artifacts via `gh api`
-
+    permissions: *test_permissions
     strategy:
       fail-fast: false
       matrix:
         include:
           - name: frame-pointers irc (x86_64-linux)
-            platform: x86_64-linux
+            build: x86_64-linux
             codegen_variant: fp-poll
             build_ocamlparam: *irc
             ocamlparam: *irc
             check_arch: true
 
-          - name: cfg-invariants (x86_64-linux)
-            platform: x86_64-linux
-            codegen_variant: poll
-            build_ocamlparam: *cfg_invariants
-            ocamlparam: *cfg_invariants
-            check_arch: true
+    env: *test_env
+    steps: *test_steps
 
-          - name: cfg-invariants (aarch64-linux)
-            platform: aarch64-linux
+  variants-test-options-early:
+    name: ${{ matrix.name }}
+    needs: [option-entries, variants-build-early]
+    if: ${{ !cancelled() && needs.option-entries.outputs.testers == 'true' }}
+    runs-on: *test_runner
+    timeout-minutes: 90
+    permissions: *test_permissions
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: cfg-invariants (x86_64-linux)
+            build: x86_64-linux-early
             codegen_variant: poll
             build_ocamlparam: *cfg_invariants
             ocamlparam: *cfg_invariants
             check_arch: true
 
           - name: vectorizer (x86_64-linux)
-            platform: x86_64-linux
+            build: x86_64-linux-early
             codegen_variant: poll
             build_ocamlparam: *vectorizer
             ocamlparam: *vectorizer
             check_arch: true
 
           - name: x86-peephole (x86_64-linux)
-            platform: x86_64-linux
+            build: x86_64-linux-early
             codegen_variant: poll
             build_ocamlparam: *x86_peephole
             ocamlparam: *x86_peephole
             check_arch: true
 
           - name: experimental-optimizations (x86_64-linux)
-            platform: x86_64-linux
+            build: x86_64-linux-early
             codegen_variant: poll
             build_ocamlparam: *experimental_optimizations
             ocamlparam: *experimental_optimizations
@@ -1516,30 +1613,51 @@ jobs:
             check_arch: true
 
           - name: reaper
-            platform: x86_64-linux
+            build: x86_64-linux-early
             codegen_variant: poll
             build_ocamlparam: *reaper
             ocamlparam: *reaper
             disable_testcases: *reaper_disabled
 
           - name: reaper with local value slots
-            platform: x86_64-linux
+            build: x86_64-linux-early
             codegen_variant: poll
             build_ocamlparam: *reaper_local
             ocamlparam: *reaper_local
             disable_testcases: *reaper_local_disabled
 
     env: *test_env
-
     steps: *test_steps
 
-  # The checks of the installation that a shipped build makes. They need
-  # the whole build tree and the switch that built it, and nothing waits for
-  # them. Each check runs whatever the others did, once the build is
-  # unpacked.
+  variants-test-options-arm64:
+    name: ${{ matrix.name }}
+    needs: [option-entries, variants-build-arm64]
+    if: ${{ !cancelled() && needs.option-entries.outputs.testers == 'true' }}
+    runs-on: *test_runner
+    timeout-minutes: 90
+    permissions: *test_permissions
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: cfg-invariants (aarch64-linux)
+            build: aarch64-linux
+            codegen_variant: poll
+            build_ocamlparam: *cfg_invariants
+            ocamlparam: *cfg_invariants
+            check_arch: true
+
+    env: *test_env
+    steps: *test_steps
+
+  # The checks of the installation that a shipped build makes, for each of
+  # the three builds. They need the whole build tree and the switch that
+  # built it, and nothing waits for them: they start when the last of the
+  # builds has ended. Each check runs whatever the others did, once the
+  # build is unpacked.
   variants-install:
-    name: codegen variants install checks (${{ matrix.platform }})
-    needs: variants-build
+    name: codegen variants install checks (${{ matrix.build }})
+    needs: [variants-build, variants-build-early, variants-build-arm64]
     # Also when a build failed: see the top of this file.
     if: ${{ !cancelled() }}
     runs-on: ${{ matrix.os }}
@@ -1551,26 +1669,29 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # `digest` is the digest of the platform's build, from the job
-          # that made it.
-          - platform: x86_64-linux
+          # `digest` is the digest of the build, from the job that made
+          # it.
+          - build: x86_64-linux
             os: warp-ubuntu-latest-x64-8x
-            digest: ${{ needs.variants-build.outputs.x86_64-linux }}
-          - platform: aarch64-linux
+            digest: ${{ needs.variants-build.outputs.digest }}
+          - build: x86_64-linux-early
+            os: warp-ubuntu-latest-x64-8x
+            digest: ${{ needs.variants-build-early.outputs.digest }}
+          - build: aarch64-linux
             os: warp-ubuntu-latest-arm64-8x
-            digest: ${{ needs.variants-build.outputs.aarch64-linux }}
+            digest: ${{ needs.variants-build-arm64.outputs.digest }}
 
     env:
       # This job's `name`, for artifact names.
-      JOB_NAME: codegen variants install checks (${{ matrix.platform }})
+      JOB_NAME: codegen variants install checks (${{ matrix.build }})
       # The job that builds what this job uses.
-      BUILD_NAME: codegen variants build (${{ matrix.platform }})
+      BUILD_NAME: codegen variants build (${{ matrix.build }})
       VARIANTS_CC: clang
       # The C compiler of the build.
       SYSDEPS: clang
       # The file that carries the build to the jobs that use it: its name
       # starts the key of its cache entry.
-      TEST_BUILD: oxcaml-test-build-${{ matrix.platform }}.tar.zst
+      TEST_BUILD: oxcaml-test-build-${{ matrix.build }}.tar.zst
       # Empty if the build job packed none in this attempt of the run.
       TEST_BUILD_DIGEST: ${{ matrix.digest }}
 
@@ -1697,9 +1818,9 @@ jobs:
       # AddressSanitizer variants out of what it builds by default and fail
       # when it is asked for them, as it would be in the build job. It takes
       # a clang for x86_64 Linux, and the configure script, which the
-      # build has.
+      # build has: once, in the job of the build with every variant.
       - name: Check what configure decides about codegen variants
-        if: ${{ !cancelled() && steps.unpack.outcome == 'success' && matrix.platform == 'x86_64-linux' }}
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' && matrix.build == 'x86_64-linux' }}
         run: |
           set -euo pipefail
           [ -x configure ] || autoconf

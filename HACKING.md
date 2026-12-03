@@ -191,10 +191,14 @@ A configuration that needs no build of its own is not an entry of that
 matrix: it differs from a build that other jobs share only in a codegen
 variant and in variables that its tests read. A `codegen variants build ...`
 job builds a compiler with clang and the `variants` of its matrix entry, and
-ships the whole build. Each entry of the matrix of the `variants-test` job
-is then a job that unpacks the installed compiler, the test tree and the
-build tree of its codegen variant, and runs the tests that the jobs above
-run, with the values of its entry. To do the same in a tree of your own:
+ships the whole build. There are three: for x86_64 and for arm64 Linux with
+every variant of the platform, and `x86_64-linux-early` with the few
+variants of the six such jobs that are required checks, which is ready
+sooner. Each entry of the matrices of the `variants-test` jobs names one of
+them as `build`, and is a job that unpacks the installed compiler, the test
+tree and the build tree of its codegen variant, and runs the tests that the
+jobs above run, with the values of its entry. To do the same in a tree of
+your own, with the `variants` of that build:
 
 ```
 $ autoconf
@@ -227,21 +231,25 @@ driver that some of the tests run. The libraries that they link were built
 without it. It only reaches what the tree has not compiled yet: give it to
 the first run of these targets in a tree.
 
-Eight entries that differ from the shared build in an `OCAMLPARAM` for
+Eight entries that differ from a shared build in an `OCAMLPARAM` for
 the build and the tests (`frame-pointers irc`, both `cfg-invariants`, `vectorizer`,
 `x86-peephole`, `experimental-optimizations`, `reaper` and `reaper with
-local value slots`) are in two matrices: in that of `build-options` with a
-build of their own, and in that of `variants-test-options` as jobs of this
-kind, with the option in `build_ocamlparam` and `ocamlparam`. Such a job
+local value slots`) are in two places: in the matrix of `build-options`
+with a build of their own, and in those of the `variants-test-options` jobs
+as jobs of this kind, with the option in `build_ocamlparam` and
+`ocamlparam`. Such a job
 also deletes the tests of `disable_testcases` from `_runtest` before the
 upstream testsuite, and runs `make check_all_arches` where the entry has
 `check_arch`. It does not compile the compiler, its libraries or the
 programs that host tests under the option, so the builds always run in the
-merge queue and for pushes. On pull requests the jobs of
-`variants-test-options` run in their place when an administrator has set
+merge queue and for pushes. On pull requests the `variants-test-options`
+jobs run in their place when an administrator has set
 the repository variable `OPTION_ENTRIES_AS_TESTERS_ON_PULL_REQUESTS` to
 `true` (in the settings of the repository, under the variables of Actions).
-It is not set by default, and then the builds run for every event.
+It is not set by default, and then the builds run for every event. As such
+a job, `frame-pointers irc` waits for the x86_64 build with every variant,
+which has its variant, and the other x86_64 entries for
+`x86_64-linux-early`.
 
 A `codegen variants install checks ...` job unpacks all of the build and
 checks its installation; it fails if it cannot restore or use the build,
@@ -254,8 +262,9 @@ $ make install
 $ make check-installed
 ```
 
-The first is for x86_64 only. The job runs `make check-installed` on the
-installation that it received, before the check of a staged install, and
+The first runs once, in the job of the x86_64 build with every variant.
+The job runs `make check-installed` on the installation that it received,
+before the check of a staged install, and
 with `_build` out of the way meanwhile (nothing installed may need a file
 of it). `codegen variants (aarch64-darwin)` builds with the system's C
 compiler and runs the last three and the upstream testsuite in one job: for
