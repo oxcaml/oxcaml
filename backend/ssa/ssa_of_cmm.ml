@@ -278,7 +278,7 @@ and emit env c (exp : Cmm.expression) ~tail : result =
     | Cconst_natint (n, dbg) ->
       Ok (emit_op env c (SU.make_const_int n) dbg Cmm.typ_int [||])
     | Cconst_float32 (n, dbg) ->
-      let op = SU.make_const_float32 (Int32.bits_of_float n) in
+      let op = SU.make_const_float32 n in
       Ok (emit_op env c op dbg Cmm.typ_float32 [||])
     | Cconst_float (n, dbg) ->
       let op = SU.make_const_float (Int64.bits_of_float n) in

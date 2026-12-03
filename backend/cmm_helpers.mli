@@ -853,7 +853,7 @@ val symbol : dbg:Debuginfo.t -> Cmm.symbol -> Cmm.expression
 val float : dbg:Debuginfo.t -> float -> expression
 
 (** Create a constant float32 expression. *)
-val float32 : dbg:Debuginfo.t -> float -> expression
+val float32 : dbg:Debuginfo.t -> int32 -> expression
 
 (** Create a constant int expression. *)
 val int : dbg:Debuginfo.t -> int -> expression
