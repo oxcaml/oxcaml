@@ -2404,11 +2404,22 @@ let rec mixed_block_element_for_read ~get_value_kind ~get_mode i
 and mixed_product_shape_for_read ~get_value_kind ~get_mode shape =
   Array.mapi (mixed_block_element_for_read ~get_value_kind ~get_mode) shape
 
-let mod_field ?(read_semantics=Reads_agree) pos = function
+let mod_field_with_kind ~field_kind ~read_semantics pos = function
   | Module_value_only _ ->
-    Pfield(pos, Pointer, read_semantics)
+    Pfield(pos, field_kind, read_semantics)
   | Module_mixed (_, shape_for_read) ->
+    let shape_for_read =
+      match field_kind, shape_for_read.(pos) with
+      | Immediate, Value _ ->
+        let shape = Array.copy shape_for_read in
+        shape.(pos) <- Value { raw_kind = Pintval; nullable = Non_nullable };
+        shape
+      | _ -> shape_for_read
+    in
     Pmixedfield([pos], shape_for_read, read_semantics)
+
+let mod_field ?(read_semantics=Reads_agree) pos repr =
+  mod_field_with_kind ~field_kind:Pointer ~read_semantics pos repr
 
 let rec transl_layout (layout : Jkind_types.Layout.Const.t)
     : unit mixed_block_element =
@@ -2452,7 +2463,7 @@ let transl_module_representation repr =
 
 (* Translate an access path *)
 
-let rec transl_address loc = function
+let rec transl_address_with_kind ~field_kind loc = function
   | Env.Aunit (cu, mode) ->
     let staticity = Mode.With_regionality.proj_monadic Staticity mode in
     let staticity =
@@ -2467,29 +2478,37 @@ let rec transl_address loc = function
       else Lvar id
   | Env.Adot(addr, module_repr, pos) ->
       let module_repr = transl_module_representation module_repr in
-      Lprim(mod_field pos module_repr, [transl_address loc addr], loc)
+      Lprim(mod_field_with_kind ~field_kind ~read_semantics:Reads_agree
+              pos module_repr,
+            [transl_address loc addr], loc)
 
-let transl_path find loc env path =
+and transl_address loc addr =
+  transl_address_with_kind ~field_kind:Pointer loc addr
+
+let transl_path ~field_kind find loc env path =
   match
     find ~loc:(Debuginfo.Scoped_location.to_location loc) path env
   with
   | exception Not_found ->
       fatal_error ("Cannot find address for: " ^ (Path.name path))
-  | addr -> transl_address loc addr
+  | addr -> transl_address_with_kind ~field_kind loc addr
 
 (* Translation of identifiers *)
 
 let transl_module_path loc env path =
-  transl_path Env.find_module_address loc env path
+  transl_path ~field_kind:Pointer Env.find_module_address loc env path
+
+let transl_value_path_with_kind ~field_kind loc env path =
+  transl_path ~field_kind Env.find_value_address loc env path
 
 let transl_value_path loc env path =
-  transl_path Env.find_value_address loc env path
+  transl_value_path_with_kind ~field_kind:Pointer loc env path
 
 let transl_extension_path loc env path =
-  transl_path Env.find_constructor_address loc env path
+  transl_path ~field_kind:Pointer Env.find_constructor_address loc env path
 
 let transl_class_path loc env path =
-  transl_path Env.find_class_address loc env path
+  transl_path ~field_kind:Pointer Env.find_class_address loc env path
 
 let transl_prim modname field =
   let mod_ident = Ident.create_persistent modname in

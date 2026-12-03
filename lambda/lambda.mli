@@ -1393,6 +1393,9 @@ val free_sort_vars: lambda -> Layout_ident.Set.t
 
 val transl_module_path: scoped_location -> Env.t -> Path.t -> lambda
 val transl_value_path: scoped_location -> Env.t -> Path.t -> lambda
+val transl_value_path_with_kind:
+  field_kind:immediate_or_pointer -> scoped_location -> Env.t -> Path.t ->
+  lambda
 val transl_extension_path: scoped_location -> Env.t -> Path.t -> lambda
 val transl_class_path: scoped_location -> Env.t -> Path.t -> lambda
 
