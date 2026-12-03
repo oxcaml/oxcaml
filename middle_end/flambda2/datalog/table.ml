@@ -62,6 +62,8 @@ let rec concat : type t k v. (t, k, v) Column.hlist -> earlier:t -> later:t -> t
   match columns with
   | [] -> later
   | column :: columns ->
+    (* Not sharing: this is used to concatenate new, already deduplicated,
+       facts. *)
     Column.union_total column
       (fun earlier later -> concat columns ~earlier ~later)
       earlier later
@@ -289,6 +291,8 @@ module Map = struct
   let is_empty = Int.Map.is_empty
 
   let concat ~earlier:tables1 ~later:tables2 =
+    (* Not sharing: this is used to concatenate new, already deduplicated,
+       facts. *)
     Int.Map.union_total
       (fun _ (Binding (id1, table1)) (Binding (id2, table2)) ->
         let table =

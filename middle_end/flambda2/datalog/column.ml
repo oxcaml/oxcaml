@@ -113,11 +113,6 @@ let union_total : type t k v. (t, k, v) id -> (v -> v -> v) -> t -> t -> t =
 [@@inline]
 
 let union_total_hlist (type v) columns (f : v -> v -> v) t1 t2 =
-  (* Cautious changing this function -- it is used in hot loops in the datalog
-     interpreter and its performance is very sensitive. It is written in such a
-     way as to minimize allocations and wrappers, while allowing specialization
-     over specific instances of [f] (important in the common case where [v] is
-     [unit]). *)
   let rec union_total_hlist : type t k. (t, k, v) hlist -> t -> t -> t =
    fun columns t1 t2 ->
     match columns with
@@ -125,6 +120,52 @@ let union_total_hlist (type v) columns (f : v -> v -> v) t1 t2 =
     | column :: columns -> union_total column (union_total_hlist columns) t1 t2
   in
   union_total_hlist columns t1 t2
+[@@inline]
+
+let union_total_sharing : type t k v.
+    (t, k, v) id -> (v -> v -> v) -> t -> t -> t =
+ fun { repr; _ } f t1 t2 ->
+  let Patricia_tree_repr = repr in
+  Int.Map.union_total_sharing (fun _ v1 v2 -> f v1 v2) t1 t2
+[@@inline]
+
+let union_total_sharing_hlist (type v) columns (f : v -> v -> v) t1 t2 =
+  (* Cautious changing this function -- it is used in hot loops in the datalog
+     interpreter and its performance is very sensitive. It is written in such a
+     way as to minimize allocations and wrappers, while allowing specialization
+     over specific instances of [f] (important in the common case where [v] is
+     [unit]). *)
+  let rec union_total_sharing_hlist : type t k. (t, k, v) hlist -> t -> t -> t =
+   fun columns t1 t2 ->
+    match columns with
+    | [] -> (f [@inlined hint]) t1 t2
+    | column :: columns ->
+      union_total_sharing column (union_total_sharing_hlist columns) t1 t2
+  in
+  union_total_sharing_hlist columns t1 t2
+[@@inline]
+
+let union_total_shared : type t k v.
+    (t, k, v) id -> (v -> v -> v) -> t -> t -> t =
+ fun { repr; _ } f t1 t2 ->
+  let Patricia_tree_repr = repr in
+  Int.Map.union_total_shared (fun _ v1 v2 -> f v1 v2) t1 t2
+[@@inline]
+
+let union_total_shared_hlist (type v) columns (f : v -> v -> v) t1 t2 =
+  (* Cautious changing this function -- it is used in hot loops in the datalog
+     interpreter and its performance is very sensitive. It is written in such a
+     way as to minimize allocations and wrappers, while allowing specialization
+     over specific instances of [f] (important in the common case where [v] is
+     [unit]). *)
+  let rec union_total_shared_hlist : type t k. (t, k, v) hlist -> t -> t -> t =
+   fun columns t1 t2 ->
+    match columns with
+    | [] -> (f [@inlined hint]) t1 t2
+    | column :: columns ->
+      union_total_shared column (union_total_shared_hlist columns) t1 t2
+  in
+  union_total_shared_hlist columns t1 t2
 [@@inline]
 
 let diff_or_null : type t k v.

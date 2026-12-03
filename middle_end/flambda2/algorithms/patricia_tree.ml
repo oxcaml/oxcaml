@@ -500,6 +500,8 @@ module Tree_operations (Tree : Tree) : sig
 
   val union_total : (key -> 'a -> 'a -> 'a) -> 'a t -> 'a t -> 'a t
 
+  val union_total_sharing : (key -> 'a -> 'a -> 'a) -> 'a t -> 'a t -> 'a t
+
   val union_total_shared : (key -> 'a -> 'a -> 'a) -> 'a t -> 'a t -> 'a t
 
   val union_left_biased : 'a t -> 'a t -> 'a t
@@ -1161,6 +1163,23 @@ end = struct
   let union_total_shared f t0 t1 =
     toplevel_union_total
       (fun[@inline] t0 t1 -> union_total_shared_tree f t0 t1)
+      t0 t1
+
+  let rec union_total_sharing_tree f t0 t1 =
+    let iv = is_value_of_tree t0 in
+    pattern_match_pair_merge_total_sharing
+      ~phys_eq_check_branch_right:phys_eq_check_branch
+      ~phys_eq_check_leaf_right:phys_eq_check_leaf
+      ~only_left:(fun t0 -> Non_empty t0)
+      ~only_right:(fun t1 -> Non_empty t1)
+      ~both_sides:(fun t0 t1 -> Non_empty (union_total_sharing_tree f t0 t1))
+      iv
+      (fun[@inline] k t t' -> Some (f k t t'))
+      t0 t1
+
+  let union_total_sharing f t0 t1 =
+    toplevel_union_total
+      (fun[@inline] t0 t1 -> union_total_sharing_tree f t0 t1)
       t0 t1
 
   let rec union_left_biased_tree t0 t1 =

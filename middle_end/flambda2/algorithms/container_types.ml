@@ -39,6 +39,8 @@ module Make_map (T : Thing) (Set : Set_plus_stdlib with type elt = T.t) = struct
   let union_total f t1 t2 =
     union (fun key datum1 datum2 -> Some (f key datum1 datum2)) t1 t2
 
+  let union_total_sharing f t1 t2 = union_total f t1 t2
+
   let union_total_shared f t1 t2 = union_total f t1 t2
 
   let union_left_biased t1 t2 = union_total (fun _ left _right -> left) t1 t2

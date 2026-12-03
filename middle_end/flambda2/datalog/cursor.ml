@@ -629,6 +629,9 @@ module Incremental = struct
               | Null -> ~output, ~added
               | This output_table ->
                 let union_trie =
+                  (* [union_total_sharing_hlist] would just waste time doing
+                     extra comparisons since we have just computed a [diff] with
+                     the current value of the table. *)
                   Column.union_total_hlist columns
                     (Table.result_repr_union result_repr)
                 in

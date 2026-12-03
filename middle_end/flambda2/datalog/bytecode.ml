@@ -605,6 +605,15 @@ module Make (Iterator : Leapfrog.Iterator) = struct
      returning instead of calling [next] is a type error. *)
   type explicit_exit = Explicit_exit
 
+  type union_sharing =
+    | No_sharing
+    | Inner_shared
+    | Full_shared
+
+  let union_sharing =
+    Oxcaml_args.Extra_options.symbol __LOC__ "datalog-union-sharing" No_sharing
+      ["inner", Inner_shared; "full", Full_shared]
+
   let[@loop] rec exec code pc : explicit_exit =
     (* This assumes that the bytecode is well-formed, i.e. there are no
        out-of-range labels and the last instruction is an [Exit], in order to
@@ -671,10 +680,34 @@ module Make (Iterator : Leapfrog.Iterator) = struct
       | Null -> table.contents <- Or_null.this entry
       | This contents ->
         let union_value = Table.result_repr_union repr in
+        (* The outer call uses [union_total_sharing_hlist] because we have not
+           deduplicated the output yet, and we want to avoid re-allocating in
+           the case we yield the same output multiple times, but we are
+           computing an union with a freshly-allocated singleton that has zero
+           chance of already being physically present in the map.
+
+           The inner call uses [union_total_shared_hlist]
+
+           Sharing is important here, because we might be copying relatively
+           large sets of values and the output is not deduplicated yet, so we
+           want to avoid re-allocating in case of duplication. *)
         let contents =
-          Column.union_total_hlist columns
-            (fun s1 s2 -> Column.union_total_hlist inner_cols union_value s1 s2)
-            contents entry
+          match union_sharing () with
+          | No_sharing ->
+            Column.union_total_hlist columns
+              (fun s1 s2 ->
+                Column.union_total_hlist inner_cols union_value s1 s2)
+              contents entry
+          | Inner_shared ->
+            Column.union_total_sharing_hlist columns
+              (fun s1 s2 ->
+                Column.union_total_shared_hlist inner_cols union_value s1 s2)
+              contents entry
+          | Full_shared ->
+            Column.union_total_shared_hlist columns
+              (fun s1 s2 ->
+                Column.union_total_shared_hlist inner_cols union_value s1 s2)
+              contents entry
         in
         table.contents <- Or_null.this contents);
       next ()

@@ -169,6 +169,11 @@ module type Map = sig
       [union (fun k x y -> Some (f k x y)) m1 m2] *)
   val union_total : (key -> 'a -> 'a -> 'a) -> 'a t -> 'a t -> 'a t
 
+  (** [union_total_sharing f m1 m2] is the same as
+      [union_sharing (fun k x y -> Some (f k x y)) m1 m2], i.e. it is a version
+      of [union_total] that also maximises sharing of the result with [m1]. *)
+  val union_total_sharing : (key -> 'a -> 'a -> 'a) -> 'a t -> 'a t -> 'a t
+
   (** [union_total_shared f m1 m2] is a version of [union_total f m1 m2] that
       also exploits sharing of [m1] and [m2] to avoid calling [f] when possible,
       assuming that [f k x x = x] for all keys [k] and values [x]. It also
