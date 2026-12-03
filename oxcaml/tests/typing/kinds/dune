@@ -2,12 +2,13 @@
  (names
   ikind_inputs_test
   kind_axes_test
+  layout_const_order_test
   ldd_variables_test
   scalar_comparisons_test
   scalar_widths_test
   sort_operations_test)
  (libraries ocamlfrontend)
- (deps ikind_inputs_test.exe kind_axes_test.exe ldd_variables_test.exe scalar_comparisons_test.exe scalar_widths_test.exe sort_operations_test.exe)
+ (deps ikind_inputs_test.exe kind_axes_test.exe layout_const_order_test.exe ldd_variables_test.exe scalar_comparisons_test.exe scalar_widths_test.exe sort_operations_test.exe)
  (action
   (run sh %{dep:../quiet.sh} %{test})))
 
@@ -44,6 +45,21 @@
      kind_axes_test.hits
      (run sh %{dep:../quiet.sh} kind_axes_test.exe)))
    (diff kind_axes_test.expected kind_axes_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets layout_const_order_test.hits layout_const_order_test.cov-output)
+ (deps layout_const_order_test.exe layout_const_order_test.expected)
+ (action
+  (progn
+   (write-file layout_const_order_test.hits "#test\toxcaml/tests/typing/kinds/layout_const_order_test.ml\n")
+   (with-stdout-to
+    layout_const_order_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     layout_const_order_test.hits
+     (run sh %{dep:../quiet.sh} layout_const_order_test.exe)))
+   (diff layout_const_order_test.expected layout_const_order_test.cov-output))))
 
 (rule
  (alias oxmut-coverage)

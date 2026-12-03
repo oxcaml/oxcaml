@@ -1,0 +1,690 @@
+# external ( = ) : 'a -> 'a -> bool = "%equal"
+external ( + ) : int -> int -> int = "%addint"
+type 'a ref = { mutable contents : 'a }
+let ref x = { contents = x }
+external ( = ) : 'a -> 'a -> bool = "%equal" = <value>
+external ( + ) : int -> int -> int = "%addint" = <value>
+type 'a ref = { mutable contents : 'a; }
+val ref : 'a -> 'a ref = <value>
+# module Empty = struct end
+type u = A
+type v = B
+module type S = sig end
+let m = (module Empty:S)
+module M = struct type 'a t = X of 'a end
+let x = M.X (A,B,m)
+module Empty : sig end
+type u = A
+type v = B
+module type S = sig end
+val m : (module S) = <value>
+module M : sig type 'a t = X of 'a end
+val x : (u * v * (module S)) M.t = <value>
+# module type S = sig end
+let m = (module Empty:S)
+type u = A
+type v = B
+module M = struct type 'a t = X of 'a end
+let y = M.X (A,B,m)
+module type S = sig end
+val m : (module S) = <value>
+type u = A
+type v = B
+module M : sig type 'a t = X of 'a end
+val y : (u * v * (module S)) M.t = <value>
+# let _ = x = y
+Line 1, characters 12-13:
+Error: The value y has type (u/1 * v/1 * (module S/1)) M/1.t
+       but an expression was expected of type
+         (u/2 * v/2 * (module S/2)) M/2.t
+       Hint: The types v and u have been defined multiple times in this
+         toplevel session. Some toplevel values still refer to old versions
+         of those types. Did you try to redefine them?
+       Hint: The module M has been defined multiple times in this toplevel
+         session. Some toplevel values still refer to old versions of this
+         module. Did you try to redefine them?
+       Hint: The module type S has been defined multiple times in this
+         toplevel session. Some toplevel values still refer to old versions
+         of this module type. Did you try to redefine them?
+# let r = ref None
+val r : '_weak1 option ref = <value>
+# let p = (fun (x : 'weak2) -> x), ref None
+val p : ('_weak2 -> '_weak2) * '_weak3 option ref = <value>
+# r.contents <- Some 1
+- : unit = <value>
+# let r' = ref None
+val r' : '_weak4 option ref = <value>
+# 1 + 1
+- : int = <value>
+# let _ = fun x -> x
+# type 'a t = ..
+type 'a t = ..
+# type 'a t += A of 'a | B
+let z = 1
+type 'a t += A of 'a | B
+val z : int = <value>
+# type 'a t += C
+type 'a t += C
+# module N = struct let w = 1 end
+module N : sig val w : int end
+# open N
+# open struct let q = 2 end
+val q : int = <value>
+# w
+- : int = <value>
+# external ( ! ) : 'a ref -> 'a = "%field0"
+external ( ! ) : 'a ref -> 'a = "%field0" = <value>
+# external ( := ) : 'a ref -> 'a -> unit = "%setfield0"
+external ( := ) : 'a ref -> 'a -> unit = "%setfield0" = <value>
+# external ( == ) : 'a -> 'a -> bool = "%eq"
+external ( == ) : 'a -> 'a -> bool = "%eq" = <value>
+# external ignore : 'a -> unit = "%ignore"
+external ignore : 'a -> unit = "%ignore" = <value>
+
+(* From testsuite/tests/printing-types/disambiguation.ml, with -principal *)
+# type 'a x = private [> `x] as 'a
+type !'a x = private 'a constraint 'a = [> `x ]
+
+(* From testsuite/tests/typing-abstract-kinds/basics.ml *)
+# type ('a : any) id : value
+type ('a : any) id
+# module F (X : sig kind_ ka end) : sig
+  val mk : ('a : X.ka). 'a id -> 'a id
+end = struct
+  let mk x = x
+end
+module F :
+  functor (X : sig kind_ ka end) ->
+    sig val mk : ('a : X.ka). 'a id -> 'a id end
+# module M_include_anon_functor = struct
+  kind_ ka = value
+  include functor (functor (X : sig kind_ ka end) -> struct
+    let c = ref (None : (_ : X.ka) id option)
+    let get () = !c
+  end)
+end
+Fatal error
+# let () = M_include_anon_functor.c := (None : int id option)
+
+Line 1, characters 9-31:
+Error: Unbound module M_include_anon_functor
+# let (_ : bool id option) = M_include_anon_functor.get ()
+
+Line 1, characters 27-49:
+Error: Unbound module M_include_anon_functor
+
+(* From testsuite/tests/typing-implicit-source-positions/application_via_option.ml *)
+# let f = fun ~(call_pos:[%call_pos]) () -> call_pos
+val f : call_pos:[%call_pos] -> unit -> lexing_position = <value>
+# let _ = f ?call_pos:None ();
+
+Line 1, characters 20-24:
+Error: the argument labeled call_pos is a [%call_pos] argument, filled in 
+       automatically if omitted. It cannot be passed with '?'.
+
+(* From testsuite/tests/typing-implicit-source-positions/expressions.ml *)
+# let wrap x f g h ~here =
+  match x with
+  | `F -> f ~here
+  | `G -> g ~(here : [%call_pos]) ()
+  | `H -> h ~h_arg:(here : [%call_pos]) ()
+val wrap :
+  [< `F | `G | `H ] ->
+  (here:lexing_position -> 'a) ->
+  (here:[%call_pos] -> unit -> 'a) ->
+  (h_arg:[%call_pos] -> unit -> 'a) -> here:lexing_position -> 'a = <value>
+
+(* From testsuite/tests/typing-jkind-bounds/gadt.ml *)
+# type 'a t1 constraint 'a = [< `A ]
+type 'a t1 constraint 'a = [< `A ]
+# type 'a t2 = 'a t1
+type 'a t2 = 'a t1 constraint 'a = [< `A ]
+# type 'a t3 = T : 'a t2 -> 'a t3
+type 'a t3 = T : 'b t2 -> ([< `A ] as 'b) t3
+
+(* From testsuite/tests/typing-jkind-bounds/row.ml *)
+# type ('a, 'b) t : immutable_data with 'a = [< `X | `Y of 'a] as 'b
+
+Line 1, characters 0-66:
+Error: This type definition does not satisfy its kind annotation
+         immutable_data with 'a,
+       because polymorphic variants are not mod forkable unyielding many
+                 stateless immutable.
+
+(* From testsuite/tests/typing-layouts-addressable/basics.ml *)
+# let bad (x : ('a : (value & float64) addressable)) (y : #('b * 'c)) =
+  if true then x else y
+
+Line 2, characters 22-23:
+Error: The value y has type #('b * 'c) but an expression was expected of type
+         ('a : (value & float64) addressable)
+       The layout of #('b * 'c) is 
+           value_or_null & '_representable_layout_1 addressable
+         because it is an unboxed tuple.
+       But the layout of #('b * 'c) must be a sublayout of 
+           (value & float64) addressable
+         because of the annotation on the type variable 'a.
+
+(* From testsuite/tests/typing-layouts-box/kind_basics.ml *)
+# type t : (any & value) box
+type t : (any & value) box
+# type bad = t v_req
+
+Line 1, characters 13-18:
+Error: Unbound type constructor v_req
+# type ('a : any box) any_box_req
+type ('a : any box) any_box_req
+# type t : bits8 box
+type t : bits8 box
+# type ok = t any_box_req
+type ok = t any_box_req
+# let f (x : 'a) (_ : 'a any_box_req) = x
+val f : ('a : any box). 'a -> 'a any_box_req -> 'a = <value>
+
+(* From testsuite/tests/typing-layouts-products/typing_warnings_implicit_unboxed_records.ml, with -principal *)
+# external ignore_product : ('a : value & value). 'a -> unit = "%ignore"
+external ignore_product : ('a : value & value). 'a -> unit = "%ignore" =
+  <value>
+# module M = struct type foo = {x:int;y:int} end
+module M : sig type foo = { x : int; y : int; } end
+# module F6 = struct
+  open M
+  let f r = ignore_product (r: foo#); #{ r with x = 3; a = 4 }
+end
+
+Line 3, characters 55-56:
+Error: This unboxed record expression is expected to have type M.foo#
+       There is no unboxed record field a within type M.foo#
+
+(* From testsuite/tests/typing-mode-polymorphism/functions.ml, with -principal *)
+# let rec map f = function
+  | [] -> []
+  | x :: xs -> f x :: map f xs
+val map :
+  ('a @ [> 'm | dynamic] -> 'b @ [< 'n & global]) @ [< global many > aliased] ->
+  'a list @ [< 'm > dynamic] -> 'b list @ [< global > 'n | dynamic] = <value>
+# let foo (y @ portable) =
+  let g () = y in
+  let l = [(); (); ()] in
+  let lg = map g l in
+  use_portable lg
+
+Line 5, characters 2-14:
+Error: Unbound value use_portable
+
+(* From testsuite/tests/typing-mode-polymorphism/mode_polymorphism_printing.ml *)
+# let curry_acc_mismatch_imprecise f k a =
+  ignore (f == (fun x (y @ local) z -> z));
+  let h = f a in
+  k (fun () -> let _ = h in ()); ()
+val curry_acc_mismatch_imprecise :
+  ('a @ [< past('m) & global > 'n] ->
+   ('b @ [> local] -> 'c @ [< 'p] -> 'c @ [> 'p]) @ [< past('o) > past('m)]) @ [< global many uncontended forkable unyielding read_write] ->
+  ((unit @ 'q -> unit @ 'mm0) @ [> past('o)] -> 'd @ 'mm1) @ [< global] ->
+  'a @ [< 'n & global] -> unit @ 'mm2 = <value>
+# let empty_heads (x @ local once unforkable yielding)
+    (f : a:int -> b:int -> _ @ local once -> _) g =
+  exclave_ (if true then f x else fun ~a:_ -> g)
+val empty_heads :
+  'a @ [< 'm & uncontended read_write > local once unforkable yielding] ->
+  (a:int -> (b:int -> 'a @ local once -> 'b)) @ [< global many forkable unyielding] ->
+  (b:int -> 'b @ ([> aliased nonportable stateful dynamic] as 'n)) @ [< 'o mod aliased contended immutable] ->
+  (a:int ->
+   (b:int -> 'b @ 'n) @ [> 'o | local once nonportable unforkable yielding stateful]) @ [> 'm | local once nonportable unforkable yielding stateful dynamic] =
+  <value>
+
+(* From testsuite/tests/typing-modes/atomic_loc.ml *)
+# type 'a portable_atomic = { mutable contents : 'a @@ portable [@atomic] }
+type 'a portable_atomic = { mutable contents : 'a @@ portable [@atomic]; }
+# let foo (t : _ portable_atomic) = [%atomic.loc t.contents]
+
+Line 1, characters 34-58:
+Error: Modalities are not allowed on fields given to [%atomic.loc] (here, contents)
+
+(* From testsuite/tests/typing-modes/currying.ml *)
+# let overapp ~(a @ local) ~b = (); fun ~c ~d -> ()
+val overapp : a:'a @ local -> b:'b -> (c:'c -> d:'d -> unit) = <value>
+# let () = overapp ~a:1 ~b:2 ~c:3 ~d:4
+
+Line 1, characters 9-26:
+Error: This application is complete, but surplus arguments were provided afterwards.
+       When passing or calling local values, extra arguments are passed in a separate application.
+Hint: Try wrapping the marked application in parentheses.
+# let () = overapp ~b:2 ~a:1 ~c:3 ~d:4
+
+Line 1, characters 20-21:
+Error: This application is complete, but surplus arguments were provided afterwards.
+       When passing or calling local values, extra arguments are passed in a separate application.
+Hint: Try splitting the application in two. The arguments that come
+after this one in the function's type should be applied separately.
+
+(* From testsuite/tests/typing-modes/module.ml *)
+# module type Abstract = sig
+  module type S
+  module M : S
+end
+module type Abstract = sig module type S module M : S end
+# let abstract_alias ((module X) : (module Abstract) @ nonportable) =
+  let module M : sig @@ portable module N = X.M end = struct
+    module N = X.M
+  end in
+  ()
+
+Lines 2-4, characters 54-5:
+Error: Signature mismatch:
+       Modules do not match:
+         sig module N = X.M @@ stateless nonportable end @ nonportable
+       is not included in
+         sig module N = X.M @@ portable end @ nonportable
+       In module N:
+       Got nonportable
+       but expected portable.
+
+(* From testsuite/tests/typing-modes/val_modalities.ml *)
+# module Inclusion_weakens_monadic = struct
+    module M : sig
+        val x : int ref @@ contended
+    end = struct
+        let x @ uncontended = ref 10
+    end
+    let _ = uncontended_use M.x
+end
+
+Line 7, characters 12-27:
+Error: Unbound value uncontended_use
+# module M @ nonportable = struct class foo = object end end
+module M : sig class foo : object  end end
+# module N = (M : sig class foo : object end end @ portable)
+
+Line 1, characters 12-13:
+Error: Signature mismatch:
+       Modules do not match:
+         sig class foo : object  end end @ nonportable
+       is not included in
+         sig class foo : object  end end @ portable
+       Class declarations foo do not match: 
+       First is nonportable
+         because it contains the class foo defined as the class at line 1, characters 32-54
+         which is nonportable because classes are always at the legacy modes.
+       However, second is portable.
+
+(* From testsuite/tests/typing-modules/inclusion_errors_elision.ml *)
+# module A = struct
+  type a and b and c and d
+end
+module A : sig type a and b and c and d end
+# module type S = sig
+  module B = A
+end
+module type S = sig module B = A end
+# module C : S = struct
+  module B = struct
+    type a and b and c and d and e and f and g and h
+  end
+end
+
+Lines 1-5, characters 15-3:
+Error: Signature mismatch:
+       Modules do not match:
+         sig
+           module B :
+             sig type a and b and c and d and e and f and g and h end
+         end
+       is not included in
+         S
+       In module B:
+       Modules do not match:
+         sig
+           type a = B.a
+           and b = B.b
+           and c = B.c
+           and d = B.d
+           and e = B.e
+           and f = B.f
+           and g = B.g
+           and h = B.h
+         end
+       is not included in
+         (module A)
+
+(* From testsuite/tests/typing-modules/merge_constraint.ml, with -principal *)
+# (** Merging and approximation ***)
+# (** Module constraints during approximation **)
+# module type Module_Abstract_Shallow = sig
+  module X0 : sig type t end
+  module rec X : (sig module X1 : sig end end with module X1 = X0)
+     and Y : sig type u = X.X1.t end
+end
+module type Module_Abstract_Shallow =
+  sig
+    module X0 : sig type t end
+    module rec X : sig module X1 : sig type t = X0.t end end
+    and Y : sig type u = X.X1.t end
+  end
+
+(* From testsuite/tests/typing-warnings/untagged_external_small_int_return.ml *)
+# external foo : int -> (int8 [@unboxed]) = "" "foo"
+external foo : int -> (int8 [@untagged]) = "" "foo" = <value>
+# external foo : int -> (int16 [@unboxed]) = "" "foo"
+external foo : int -> (int16 [@untagged]) = "" "foo" = <value>
+
+(* From testsuite/tests/shadow_include/shadow_all.ml *)
+# module type S = sig
+  type t
+
+  val unit : unit
+
+  external e : unit -> unit = "%identity"
+
+  module M : sig type t end
+
+  module type T
+
+  exception E
+
+  type ext = ..
+  type ext += C
+
+  class c : object end
+
+  class type ct = object end
+end
+module type S =
+  sig
+    type t
+    val unit : unit
+    external e : unit -> unit = "%identity"
+    module M : sig type t end
+    module type T
+    exception E
+    type ext = ..
+    type ext += C
+    class c : object  end
+    class type ct = object  end
+  end
+# module type Module_type_fail = sig
+  include S
+  module type U = T
+  include S
+end
+
+Line 4, characters 2-11:
+Error: Illegal shadowing of included module type T/2 by T/1.
+Line 2, characters 2-11:
+  Module type T/2 came from this include.
+Line 3, characters 2-19:
+  The module type U has no valid type if T/2 is shadowed.
+# module N = struct
+  type t
+
+  let unit = ()
+
+  external e : unit -> unit = "%identity"
+
+  module M = struct end
+
+  module type T = sig end
+
+  exception E
+
+  type ext = ..
+  type ext += C
+
+  class c = object end
+
+  class type ct = object end
+end
+module N :
+  sig
+    type t
+    val unit : unit
+    external e : unit -> unit = "%identity"
+    module M : sig end
+    module type T = sig end
+    exception E
+    type ext = ..
+    type ext += C
+    class c : object  end
+    class type ct = object  end
+  end
+# module Extension = struct
+  include N
+  type ext += C2
+  include N
+end
+module Extension :
+  sig
+    type N.ext += C2
+    type t = N.t
+    val unit : unit
+    external e : unit -> unit = "%identity"
+    module M = N.M
+    module type T = N.T
+    exception E
+    type ext = N.ext = ..
+    type ext += C
+    class c : object  end
+    class type ct = object  end
+  end
+
+(* From Leo White (AI)'s later tests: testsuite/tests/typing-misc/ambiguous_shadowed_label.ml *)
+# [@@@warning "+41"]
+# type r = { l : int }
+type r = { l : int; }
+# type r = { l : int }
+type r = { l : int; }
+# let f x = x.l
+val f : r -> int = <value>
+
+(* From Leo White (AI)'s later tests: testsuite/tests/typing-warnings/fragile_matching_columns.ml *)
+# [@@@warning "+4"]
+# type a = A1 | A2
+type a = A1 | A2
+# type b = B1 | B2
+type b = B1 | B2
+# let f = function (A1, _) -> 0 | (_, B1) -> 1 | (_, _) -> 2
+val f : a * b -> int = <value>
+# let f = function (A1, _) -> 0 | (_, B1) -> 1 | (A2, B2) -> 2
+val f : a * b -> int = <value>
+# let f = function [| A1 |] -> 0 | _ -> 1
+val f : a array -> int = <value>
+
+(* From Leo White (AI)'s later tests: testsuite/tests/implicit-types/implicit_kind_conflicts.ml *)
+# [@@@implicit_kind: ('a : bits64)]
+# type ('a : value) t1
+
+Line 1, characters 6-16:
+Error: The type variable 'a has conflicting kind annotations.
+       It has an explicit annotation value
+       but was already implicitly annotated with bits64
+# type t3 = (int as ('a : value)) list
+
+Line 1, characters 19-21:
+Error: The type variable 'a has conflicting kind annotations.
+       It has an explicit annotation value
+       but was already implicitly annotated with bits64
+
+(* From testsuite/tests/typing-layouts-void/elide_void.ml *)
+# type w : void
+type w : void
+# external w : unit -> w = "%unbox_unit"
+external w : unit -> w = "%unbox_unit" = <value>
+# external id_first : (w [@elide_void]) -> 'a -> 'b = "%identity"
+
+Line 1, characters 20-49:
+Error: The primitive [%identity] is used in an invalid declaration.
+       The declaration contains argument/return types with the wrong layout.
+# external add_mid : int -> (w [@ocaml.elide_void]) -> int -> int
+  = "%addint"
+external add_mid : int -> (w [@elide_void]) -> int -> int = "%addint" =
+  <value>
+# external lab : a:int -> w:(w [@elide_void]) -> int -> int = "elide_stub"
+external lab : a:int -> w:(w [@elide_void]) -> int -> int = "elide_stub" =
+  <value>
+# external mixed : (w [@elide_void]) -> w -> int -> int
+  = "elide_bytecode" "elide_native"
+external mixed : (w [@elide_void]) -> w -> int -> int = "elide_bytecode"
+  "elide_native" = <value>
+# external file : (w [@elide_void]) -> string = "%loc_FILE"
+external file : (w [@elide_void]) -> string = "%loc_FILE" = <value>
+# external untagged :
+  (int [@untagged]) -> (w [@elide_void]) -> (int [@untagged])
+  = "elide_bytecode" "elide_native" [@@noalloc]
+external untagged : int -> (w [@elide_void]) -> int = "elide_bytecode"
+  "elide_native" [@@untagged] [@@noalloc] = <value>
+# external hypot : float -> (w [@elide_void]) -> float -> float
+  = "caml_hypot_float" "caml_hypot" [@@unboxed] [@@noalloc]
+external hypot : float -> (w [@elide_void]) -> float -> float
+  = "caml_hypot_float" "caml_hypot" [@@unboxed] [@@noalloc] = <value>
+
+(* From testsuite/tests/typing-layouts-products/fat_ptr_typing.ml *)
+# external ok : (#(bytes * int64_u)[@fat_ptr]) -> unit = "b" "n" [@@noalloc]
+external ok : (#(bytes * int64_u) [@fat_ptr]) -> unit = "b" "n" [@@noalloc] =
+  <value>
+
+(* From testsuite/tests/quotation/typing/eval/reductions.ml *)
+# external eval : 'p expr @ once -> 'p eval = "%identity"
+external eval : 'p expr @ once -> 'p eval = "%identity" = <value>
+# let f (x : <[[ `A of $('p) | `B of $('q) | `C ]]> expr)
+    : [ `A of 'p eval | `B of 'q eval | `C ] = eval x
+val f :
+  <[[ `A of $('p) | `B of $('q) | `C ]]> expr ->
+  [ `A of 'p eval | `B of 'q eval | `C ] = <value>
+# module type OrderedType = sig type t val compare : t -> t -> int end
+module type OrderedType = sig type t val compare : t -> t -> int end
+# #mark_persistent_in_quotations
+# let f (x : <[(module OrderedType with type t = $('p)) -> unit]> expr)
+    : (module OrderedType with type t = 'p eval) -> unit = eval x
+val f :
+  <[(module OrderedType with type t = $('p)) -> unit]> expr ->
+  (module OrderedType with type t = 'p eval) -> unit = <value>
+# external magic : 'p -> 'q = "%identity"
+external magic : 'p -> 'q = "%identity" = <value>
+# let eval0 : 'p expr @ once -> 'p eval = magic (fun x -> x)
+val eval0 : ('p : any). 'p expr @ once -> 'p eval = <value>
+# let eval1 : <[ $('p) expr @ once -> $('p) eval ]> expr = magic <[fun x -> x]>
+val eval1 : ('p : any). <[$('p) expr @ once -> $('p) eval]> expr = <value>
+# let f (x : <[ $('p) expr ]> expr) : <[ $('p) eval ]> eval =
+  eval0 <[ $eval1 $x ]>
+val f : <[$('p) expr]> expr -> <[$('p) eval]> eval = <value>
+# let f (x : <[int]> expr) : <[int]> eval =
+  eval0 x
+val f : <[int]> expr -> int = <value>
+
+(* From testsuite/tests/typing-unique/rbtree.ml *)
+# external ( < ) : 'x -> 'x -> bool = "%lessthan"
+external ( < ) : 'x -> 'x -> bool = "%lessthan" = <value>
+# external ( > ) : 'x -> 'x -> bool = "%greaterthan"
+external ( > ) : 'x -> 'x -> bool = "%greaterthan" = <value>
+# type color = Red | Black
+type color = Red | Black
+# type ('k, 'v) tree =
+  | Node of { color : color;
+              left : ('k, 'v) tree;
+              key : 'k @@ aliased many;
+              value : 'v @@ aliased many;
+              right : ('k, 'v) tree }
+  | Leaf
+type ('k, 'v) tree =
+    Node of { color : color; left : ('k, 'v) tree; key : 'k @@ many aliased;
+      value : 'v @@ many aliased; right : ('k, 'v) tree;
+    }
+  | Leaf
+# let rec fold f b t =
+  match t with
+  | Node { left; key; value; right } ->
+      fold f (f key value (fold f b left)) right
+  | Leaf -> b
+val fold : ('a -> 'b -> 'c -> 'c) -> 'c -> ('a, 'b) tree -> 'c = <value>
+# module Make_Unique_Okasaki(Ord : sig type t val compare : t -> t -> int end) = struct
+  type 'e t = (Ord.t, 'e) tree
+
+  let fold = fold
+
+  let set_color c t =
+    match t with
+    | Node _ -> overwrite_ t with Node { color = c }
+                                | Leaf -> assert false
+
+let set_black = set_color Black
+let set_red = set_color Red
+
+  (* t is black and its left child is red *)
+  let balance_left t =
+    match t with
+    | Node { left = l } ->
+        begin match l with
+        | Node { left = Node { color = Red } as ll; right = lr } ->
+            overwrite_ l with
+              Node { color = Red;
+                     left  = overwrite_ ll with Node { color = Black };
+                     right = overwrite_ t  with Node { color = Black; left = lr } }
+        | Node { right = Node { color = Red; left = lrl; right = lrr } as lr } ->
+            overwrite_ lr with
+              Node { color = Red;
+                     left  = overwrite_ l with Node { color = Black; right = lrl };
+                     right = overwrite_ t with Node { color = Black; left = lrr } }
+        | Node _ -> overwrite_ t with Node { color = Black; left = set_red l }
+        | Leaf -> assert false
+        end
+    | Leaf -> assert false
+
+  (* t is black and its right child is red *)
+  let balance_right t =
+    match t with
+    | Node { right = r } ->
+        begin match r with
+        | Node { right = Node { color = Red } as rr; left = rl } ->
+            overwrite_ r with
+              Node { color = Red;
+                     left  = overwrite_ t  with Node { color = Black; right = rl };
+                     right = overwrite_ rr with Node { color = Black } }
+        | Node { left = Node { color = Red; left = rll; right = rlr } as rl } as r ->
+            overwrite_ rl with
+              Node { color = Red;
+                     left  = overwrite_ t with Node { color = Black; right = rll };
+                     right = overwrite_ r with Node { color = Black; left = rlr } }
+        | Node _ -> overwrite_ t with Node { color = Black; right = set_red r }
+        | Leaf -> assert false
+        end
+    | Leaf -> assert false
+
+  let[@tail_mod_cons] rec ins k v t =
+    match t with
+    | Leaf -> Node { color = Red; left = Leaf; key = k; value = v; right = Leaf }
+    | Node { key; left; right } ->
+        match Ord.compare k key with
+        | c when c < 0 -> begin
+            match left with
+            | Node { color = Red } ->
+                balance_left (overwrite_ t with Node { left = ins k v left }) [@nontail]
+            | _ -> overwrite_ t with Node { left = ins k v left } end
+        | c when c > 0 -> begin
+            match right with
+            | Node { color = Red } ->
+                balance_right (overwrite_ t with Node { right = ins k v right }) [@nontail]
+            | _ -> overwrite_ t with Node { right = ins k v right } end
+        | _ (* k == key *) -> overwrite_ t with Node { value = v }
+
+  let insert k v t = set_black (ins k v t)
+end
+module Make_Unique_Okasaki :
+  functor (Ord : sig type t val compare : t -> t -> int end) ->
+    sig
+      type 'e t = (Ord.t, 'e) tree
+      val fold : ('a -> 'b -> 'c -> 'c) -> 'c -> ('a, 'b) tree -> 'c
+      val set_color : color -> ('a, 'b) tree @ unique -> ('a, 'b) tree
+      val set_black : (Ord.t, '_weak5) tree @ unique -> (Ord.t, '_weak5) tree
+      val set_red : (Ord.t, '_weak5) tree @ unique -> (Ord.t, '_weak5) tree
+      val balance_left :
+        (Ord.t, '_weak5) tree @ unique -> (Ord.t, '_weak5) tree
+      val balance_right :
+        (Ord.t, '_weak5) tree @ unique -> (Ord.t, '_weak5) tree
+      val ins :
+        Ord.t ->
+        '_weak5 ->
+        (Ord.t, '_weak5) tree @ unique -> (Ord.t, '_weak5) tree @ unique
+      val insert :
+        Ord.t ->
+        '_weak5 -> (Ord.t, '_weak5) tree @ unique -> (Ord.t, '_weak5) tree
+    end

@@ -1,0 +1,284 @@
+co 0 proj of meet: meet(global,many,nonportable,forkable,unyielding,stateless)
+co 1 proj statefulness: meet(global,many,portable,forkable,unyielding,stateful)
+co 2 proj yielding: meet(global,many,portable,forkable,yielding,stateless)
+co 3 proj forkable: meet(global,many,portable,unforkable,unyielding,stateless)
+co 4 proj linearity: meet(global,once,portable,forkable,unyielding,stateless)
+co 5 proj areality: meet(local,many,portable,forkable,unyielding,stateless)
+co 6 proj portability: meet(global,many,nonportable,forkable,unyielding,stateless)
+co 7 close_over0: monadic_op_to_comonadic_min
+co 8 close_over1: id
+co 9 partial_apply: id
+co 10 r2l of las: regional_to_local_regionality_full
+co 11 r2g of l2r: local_to_regional_full . regional_to_global_full
+co 12 r2l meet: meet(global,many,nonportable,forkable,unyielding,stateful) . locality_as_regionality_full
+co 13 r2g: local_to_regional_full
+co 14 r2l: locality_as_regionality_full
+co 15 min_with linearity: min_with_Linearity
+co 16 min_with forkable: min_with_Forkable
+co 17 min_with statefulness: min_with_Statefulness
+co 18 min_with yielding: min_with_Yielding
+co 19 min_with areality: min_with_Regionality
+co 20 min_with portability: min_with_Portability
+co 21 meet_const: meet(global,many,nonportable,forkable,unyielding,stateful)
+co 22 m2c max: monadic_op_to_comonadic_max
+co 23 meet portable: meet(local,once,portable,unforkable,yielding,stateful)
+co 24 meet legacy: meet(global,many,nonportable,forkable,unyielding,stateful)
+co 25 meet min: meet(global,many,portable,forkable,unyielding,stateless)
+co 26 meet max: meet(local,once,nonportable,unforkable,yielding,stateful)
+co 27 id: id
+co 28 close_over1 . close_over0: monadic_op_to_comonadic_min
+co 29 close_over1 . close_over1: id
+co 30 close_over1 . min_with areality: min_with_Regionality
+co 31 close_over1 . min_with portability: min_with_Portability
+co 32 close_over1 . r2l of las: regional_to_local_regionality_full
+co 33 close_over1 . r2l of l2r: regional_to_local_regionality_full
+co 34 close_over1 . r2l: locality_as_regionality_full
+co 35 close_over1 . meet_const: meet(global,many,nonportable,forkable,unyielding,stateful)
+co 36 close_over1 . meet min: meet(global,many,portable,forkable,unyielding,stateless)
+co 37 close_over1 . meet portable: meet(local,once,portable,unforkable,yielding,stateful)
+co 38 close_over1 . meet legacy: meet(global,many,nonportable,forkable,unyielding,stateful)
+co 39 close_over1 . id: id
+co 40 r2l of las . close_over0: monadic_op_to_comonadic_min
+co 41 r2l of las . close_over1: regional_to_local_regionality_full
+co 42 r2l of las . min_with areality: min_with_Regionality . regional_to_local_regionality
+co 43 r2l of las . min_with portability: min_with_Portability
+co 44 r2l of las . r2l of las: regional_to_local_regionality_full
+co 45 r2l of las . r2l of l2r: regional_to_local_regionality_full
+co 46 r2l of las . r2l: locality_as_regionality_full
+co 47 r2l of las . meet_const: meet(global,many,nonportable,forkable,unyielding,stateful) . regional_to_local_regionality_full
+co 48 r2l of las . meet min: meet(global,many,portable,forkable,unyielding,stateless) . regional_to_local_regionality_full
+co 49 r2l of las . meet portable: meet(local,once,portable,unforkable,yielding,stateful) . regional_to_local_regionality_full
+co 50 r2l of las . meet legacy: meet(global,many,nonportable,forkable,unyielding,stateful) . regional_to_local_regionality_full
+co 51 r2l of las . id: regional_to_local_regionality_full
+co 52 r2l of l2r . close_over0: monadic_op_to_comonadic_min
+co 53 r2l of l2r . close_over1: regional_to_local_regionality_full
+co 54 r2l of l2r . min_with areality: min_with_Regionality . regional_to_local_regionality
+co 55 r2l of l2r . min_with portability: min_with_Portability
+co 56 r2l of l2r . r2l of las: regional_to_local_regionality_full
+co 57 r2l of l2r . r2l of l2r: regional_to_local_regionality_full
+co 58 r2l of l2r . r2l: locality_as_regionality_full
+co 59 r2l of l2r . meet_const: meet(global,many,nonportable,forkable,unyielding,stateful) . regional_to_local_regionality_full
+co 60 r2l of l2r . meet min: meet(global,many,portable,forkable,unyielding,stateless) . regional_to_local_regionality_full
+co 61 r2l of l2r . meet portable: meet(local,once,portable,unforkable,yielding,stateful) . regional_to_local_regionality_full
+co 62 r2l of l2r . meet legacy: meet(global,many,nonportable,forkable,unyielding,stateful) . regional_to_local_regionality_full
+co 63 r2l of l2r . id: regional_to_local_regionality_full
+co 64 meet_const . close_over0: meet(global,many,nonportable,forkable,unyielding,stateful) . monadic_op_to_comonadic_min
+co 65 meet_const . close_over1: meet(global,many,nonportable,forkable,unyielding,stateful)
+co 66 meet_const . min_with areality: min_with_Regionality . meet(global)
+co 67 meet_const . min_with portability: min_with_Portability . meet(nonportable)
+co 68 meet_const . r2l of las: meet(global,many,nonportable,forkable,unyielding,stateful) . regional_to_local_regionality_full
+co 69 meet_const . r2l of l2r: meet(global,many,nonportable,forkable,unyielding,stateful) . regional_to_local_regionality_full
+co 70 meet_const . r2l: meet(global,many,nonportable,forkable,unyielding,stateful) . locality_as_regionality_full
+co 71 meet_const . meet_const: meet(global,many,nonportable,forkable,unyielding,stateful)
+co 72 meet_const . meet min: meet(global,many,portable,forkable,unyielding,stateless)
+co 73 meet_const . meet portable: meet(global,many,portable,forkable,unyielding,stateful)
+co 74 meet_const . meet legacy: meet(global,many,nonportable,forkable,unyielding,stateful)
+co 75 meet_const . id: meet(global,many,nonportable,forkable,unyielding,stateful)
+co 76 meet min . close_over0: meet(global,many,portable,forkable,unyielding,stateless) . monadic_op_to_comonadic_min
+co 77 meet min . close_over1: meet(global,many,portable,forkable,unyielding,stateless)
+co 78 meet min . min_with areality: min_with_Regionality . meet(global)
+co 79 meet min . min_with portability: min_with_Portability . meet(portable)
+co 80 meet min . r2l of las: meet(global,many,portable,forkable,unyielding,stateless) . regional_to_local_regionality_full
+co 81 meet min . r2l of l2r: meet(global,many,portable,forkable,unyielding,stateless) . regional_to_local_regionality_full
+co 82 meet min . r2l: meet(global,many,portable,forkable,unyielding,stateless) . locality_as_regionality_full
+co 83 meet min . meet_const: meet(global,many,portable,forkable,unyielding,stateless)
+co 84 meet min . meet min: meet(global,many,portable,forkable,unyielding,stateless)
+co 85 meet min . meet portable: meet(global,many,portable,forkable,unyielding,stateless)
+co 86 meet min . meet legacy: meet(global,many,portable,forkable,unyielding,stateless)
+co 87 meet min . id: meet(global,many,portable,forkable,unyielding,stateless)
+co 88 meet portable . close_over0: meet(local,once,portable,unforkable,yielding,stateful) . monadic_op_to_comonadic_min
+co 89 meet portable . close_over1: meet(local,once,portable,unforkable,yielding,stateful)
+co 90 meet portable . min_with areality: min_with_Regionality . meet(local)
+co 91 meet portable . min_with portability: min_with_Portability . meet(portable)
+co 92 meet portable . r2l of las: meet(local,once,portable,unforkable,yielding,stateful) . regional_to_local_regionality_full
+co 93 meet portable . r2l of l2r: meet(local,once,portable,unforkable,yielding,stateful) . regional_to_local_regionality_full
+co 94 meet portable . r2l: meet(local,once,portable,unforkable,yielding,stateful) . locality_as_regionality_full
+co 95 meet portable . meet_const: meet(global,many,portable,forkable,unyielding,stateful)
+co 96 meet portable . meet min: meet(global,many,portable,forkable,unyielding,stateless)
+co 97 meet portable . meet portable: meet(local,once,portable,unforkable,yielding,stateful)
+co 98 meet portable . meet legacy: meet(global,many,portable,forkable,unyielding,stateful)
+co 99 meet portable . id: meet(local,once,portable,unforkable,yielding,stateful)
+co 100 meet legacy . close_over0: meet(global,many,nonportable,forkable,unyielding,stateful) . monadic_op_to_comonadic_min
+co 101 meet legacy . close_over1: meet(global,many,nonportable,forkable,unyielding,stateful)
+co 102 meet legacy . min_with areality: min_with_Regionality . meet(global)
+co 103 meet legacy . min_with portability: min_with_Portability . meet(nonportable)
+co 104 meet legacy . r2l of las: meet(global,many,nonportable,forkable,unyielding,stateful) . regional_to_local_regionality_full
+co 105 meet legacy . r2l of l2r: meet(global,many,nonportable,forkable,unyielding,stateful) . regional_to_local_regionality_full
+co 106 meet legacy . r2l: meet(global,many,nonportable,forkable,unyielding,stateful) . locality_as_regionality_full
+co 107 meet legacy . meet_const: meet(global,many,nonportable,forkable,unyielding,stateful)
+co 108 meet legacy . meet min: meet(global,many,portable,forkable,unyielding,stateless)
+co 109 meet legacy . meet portable: meet(global,many,portable,forkable,unyielding,stateful)
+co 110 meet legacy . meet legacy: meet(global,many,nonportable,forkable,unyielding,stateful)
+co 111 meet legacy . id: meet(global,many,nonportable,forkable,unyielding,stateful)
+co 112 id . close_over0: monadic_op_to_comonadic_min
+co 113 id . close_over1: id
+co 114 id . min_with areality: min_with_Regionality
+co 115 id . min_with portability: min_with_Portability
+co 116 id . r2l of las: regional_to_local_regionality_full
+co 117 id . r2l of l2r: regional_to_local_regionality_full
+co 118 id . r2l: locality_as_regionality_full
+co 119 id . meet_const: meet(global,many,nonportable,forkable,unyielding,stateful)
+co 120 id . meet min: meet(global,many,portable,forkable,unyielding,stateless)
+co 121 id . meet portable: meet(local,once,portable,unforkable,yielding,stateful)
+co 122 id . meet legacy: meet(global,many,nonportable,forkable,unyielding,stateful)
+co 123 id . id: id
+co  0 =>>><<=>>>><<>><<<<<<<><<><>>><<>>><><<>>><<>>><<<<>>><<>>><<<<><<<<<<<<>><<<><<<<<>>>>><<<<<<<>><><<<<<<<<<>><<>><<>>><><<>
+co  1 <=<<<<<>>>><<>><<<<<<<><<><>>><<>>><><<>>><<>>><<<<>>><<>>><<<<><<<<<<<<>=<<<><<<<<>>>>><<<<<<<=><=<<<<<<<<<>=<<>><<>>><><<>
+co  2 <>=<<<<>>>><<>><<<<<<<><<><>>><<>>><><<>>><<>>><<<<>>><<>>><<<<><<<<<<<<>><<<><<<<<>>>>><<<<<<<>><><<<<<<<<<>><<>><<>>><><<>
+co  3 <>>=<<<>>>><<>><<<<<<<><<><>>><<>>><><<>>><<>>><<<<>>><<>>><<<<><<<<<<<<>><<<><<<<<>>>>><<<<<<<>><><<<<<<<<<>><<>><<>>><><<>
+co  4 >>>>=<>>>>><<>><<<<<<>><>><>>><<>>>>><>>>><<>>><<<<>>><<>>><<<<><><<<<<>>>>><><<<<<>>>>><<<<<<<>><><<><<<<<>>>>>>><<>>>>><>>
+co  5 >>>>>=>>>>><<>><<<<<<>><>><>>><<>>>>><>>>><<>>><<<<>>><<>>><<<<><><<<<<>>>>><><<<<<>>>>><<<<<<<>><><<><<<<<>>>>>>><<>>>>><>>
+co  6 =>>><<=>>>><<>><<<<<<<><<><>>><<>>><><<>>><<>>><<<<>>><<>>><<<<><<<<<<<<>><<<><<<<<>>>>><<<<<<<>><><<<<<<<<<>><<>><<>>><><<>
+co  7 <<<<<<<=>>><<>><<<<<<<<<<<<>=><<>>><<<<>=><<>>><<<<>=><<>>><<<<><<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<=><<>>><<<<>
+co  8 <<<<<<<<==<<<<<<<<<<<<<<<<<=<=<<<<<<<<<=<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<=<<<<<<<<<=
+co  9 <<<<<<<<==<<<<<<<<<<<<<<<<<=<=<<<<<<<<<=<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<=<<<<<<<<<=
+co 10 <<<<<<<<>>=<<>><<<<<<<<<<<<><><<==><<<<><=<<==><<<<=<=<<==><<<<=<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<><<==><<<<>
+co 11 >>>>>>>>>>>=>>><<<<<<>>>>>>>>><<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>
+co 12 >>>>>>>>>>><=>><<<<<<>>>>>>>>><<>>>>>>>>>><<>>><><<>>><<>>><><<><><<<<=>>>>>>><<>>>>>>>><><<<<<>>>>><><<<<=>>>>>>><<>>>>>>>>
+co 13 <<<<<<<<>><<<=<<<<<<<<<<<<<><><<<<<<<<<><<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<><<<<<<<<<>
+co 14 <<<<<<<<>><<<>=<<<<<<<<<<<<><><<<<=<<<<><<<<<<=<<<<<<<<<<<=<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<><<<<=<<<<>
+co 15 >>>>>>>>>>>>>>>=><>><>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>
+co 16 >>>>>>>>>>>>>>><=<<><>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>
+co 17 >>>>>>>>>>>>>>>>>=>><>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>
+co 18 >>>>>>>>>>>>>>><><=><>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>
+co 19 >>>>>>>>>>>>>>><<<<=<>>>>>>>>>=<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>>>=<>>>>>>>>
+co 20 >>>>>>>>>>>>>>>>>>>>=>>>>>>>>>>=>>>>>>>>>>>=>>>>>>>>>>>=>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>>=>>>>>>>>
+co 21 >>>><<>>>>><<>><<<<<<=><=><>>><<>>>=><=>>><<>>><<<<>>><<>>><<<<><=<<<<<=>>==<><<<<<>>>>><<<<<<<>><><<=<<<<<=>>==>><<>>>=><=>
+co 22 <<<<<<<>>>><<>><<<<<<<=<<<<>>><<>>><<<<>>><<>>><<<<>>><<>>><<<<><<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<>><<>>><<<<>
+co 23 >>>>>>>>>>><<>><<<<<<>>=>><>>><<>>>>>=>>>><<>>><<<<>>><<>>><<<<><><<<<<>>>>><><<<<<>>>>><=<<<<<>>=>=<><<<<<>>>>>>><<>>>>>=>>
+co 24 >>>><<>>>>><<>><<<<<<=><=><>>><<>>>=><=>>><<>>><<<<>>><<>>><<<<><=<<<<<=>>==<><<<<<>>>>><<<<<<<>><><<=<<<<<=>>==>><<>>>=><=>
+co 25 <<<<<<<>>>><<>><<<<<<<><<=<>>><<>>><=<<>>><<>>><<<<>>><<>>><<<<><<<<<<<<=<<<<=<<<<<=====<<<<<<<<=<<<<<<<<<<<=<<<>><<>>><=<<>
+co 26 >>>>>>>>>>><<>><<<<<<>>>>>=>>><<>>>>>>>>>><<>>><<<<>>><<>>><<<<><><<<<<>>>>><><<<<<>>>>><><<<<<>>>>><><<<<<>>>>>>><<>>>>>>>>
+co 27 <<<<<<<<==<<<<<<<<<<<<<<<<<=<=<<<<<<<<<=<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<=<<<<<<<<<=
+co 28 <<<<<<<=>>><<>><<<<<<<<<<<<>=><<>>><<<<>=><<>>><<<<>=><<>>><<<<><<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<=><<>>><<<<>
+co 29 <<<<<<<<==<<<<<<<<<<<<<<<<<=<=<<<<<<<<<=<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<=<<<<<<<<<=
+co 30 >>>>>>>>>>>>>>><<<<=<>>>>>>>>>=<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>>>=<>>>>>>>>
+co 31 >>>>>>>>>>>>>>>>>>>>=>>>>>>>>>>=>>>>>>>>>>>=>>>>>>>>>>>=>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>>=>>>>>>>>
+co 32 <<<<<<<<>>=<<>><<<<<<<<<<<<><><<==><<<<><=<<==><<<<=<=<<==><<<<=<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<><<==><<<<>
+co 33 <<<<<<<<>>=<<>><<<<<<<<<<<<><><<==><<<<><=<<==><<<<=<=<<==><<<<=<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<><<==><<<<>
+co 34 <<<<<<<<>><<<>=<<<<<<<<<<<<><><<<<=<<<<><<<<<<=<<<<<<<<<<<=<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<><<<<=<<<<>
+co 35 >>>><<>>>>><<>><<<<<<=><=><>>><<>>>=><=>>><<>>><<<<>>><<>>><<<<><=<<<<<=>>==<><<<<<>>>>><<<<<<<>><><<=<<<<<=>>==>><<>>>=><=>
+co 36 <<<<<<<>>>><<>><<<<<<<><<=<>>><<>>><=<<>>><<>>><<<<>>><<>>><<<<><<<<<<<<=<<<<=<<<<<=====<<<<<<<<=<<<<<<<<<<<=<<<>><<>>><=<<>
+co 37 >>>>>>>>>>><<>><<<<<<>>=>><>>><<>>>>>=>>>><<>>><<<<>>><<>>><<<<><><<<<<>>>>><><<<<<>>>>><=<<<<<>>=>=<><<<<<>>>>>>><<>>>>>=>>
+co 38 >>>><<>>>>><<>><<<<<<=><=><>>><<>>>=><=>>><<>>><<<<>>><<>>><<<<><=<<<<<=>>==<><<<<<>>>>><<<<<<<>><><<=<<<<<=>>==>><<>>>=><=>
+co 39 <<<<<<<<==<<<<<<<<<<<<<<<<<=<=<<<<<<<<<=<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<=<<<<<<<<<=
+co 40 <<<<<<<=>>><<>><<<<<<<<<<<<>=><<>>><<<<>=><<>>><<<<>=><<>>><<<<><<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<=><<>>><<<<>
+co 41 <<<<<<<<>>=<<>><<<<<<<<<<<<><><<==><<<<><=<<==><<<<=<=<<==><<<<=<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<><<==><<<<>
+co 42 >>>>>>>>>>>>>>><<<<><>>>>>>>>>><>>>>>>>>>>=<>>>>>>>>>>=<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>>>><>>>>>>>>
+co 43 >>>>>>>>>>>>>>>>>>>>=>>>>>>>>>>=>>>>>>>>>>>=>>>>>>>>>>>=>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>>=>>>>>>>>
+co 44 <<<<<<<<>>=<<>><<<<<<<<<<<<><><<==><<<<><=<<==><<<<=<=<<==><<<<=<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<><<==><<<<>
+co 45 <<<<<<<<>>=<<>><<<<<<<<<<<<><><<==><<<<><=<<==><<<<=<=<<==><<<<=<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<><<==><<<<>
+co 46 <<<<<<<<>><<<>=<<<<<<<<<<<<><><<<<=<<<<><<<<<<=<<<<<<<<<<<=<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<><<<<=<<<<>
+co 47 >>>>>>>>>>><>>><<<<<<>>>>>>>>><<>>>>>>>>>><<>>>=><=>>><<>>>=><=><><<==>>>>>>>><<>>>>>>>><><<<<<>>>>><><<==>>>>>>>><<>>>>>>>>
+co 48 >>>>>>>>>>><<>><<<<<<>>>>>>>>><<>>>>>>>>>><<>>><=<<>>><<>>><=<<><><<<<<>>>>><><<==>>>>>><><<<<<>>>>><><<<<<>>>>>>><<>>>>>>>>
+co 49 >>>>>>>>>>><>>><<<<<<>>>>>>>>><<>>>>>>>>>><<>>>>>=>>>><<>>>>>=>>>><<>>>>>>>>>><<>>>>>>>><><<==>>>>>>>><<>>>>>>>>>><<>>>>>>>>
+co 50 >>>>>>>>>>><>>><<<<<<>>>>>>>>><<>>>>>>>>>><<>>>=><=>>><<>>>=><=><><<==>>>>>>>><<>>>>>>>><><<<<<>>>>><><<==>>>>>>>><<>>>>>>>>
+co 51 <<<<<<<<>>=<<>><<<<<<<<<<<<><><<==><<<<><=<<==><<<<=<=<<==><<<<=<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<><<==><<<<>
+co 52 <<<<<<<=>>><<>><<<<<<<<<<<<>=><<>>><<<<>=><<>>><<<<>=><<>>><<<<><<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<=><<>>><<<<>
+co 53 <<<<<<<<>>=<<>><<<<<<<<<<<<><><<==><<<<><=<<==><<<<=<=<<==><<<<=<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<><<==><<<<>
+co 54 >>>>>>>>>>>>>>><<<<><>>>>>>>>>><>>>>>>>>>>=<>>>>>>>>>>=<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>>>><>>>>>>>>
+co 55 >>>>>>>>>>>>>>>>>>>>=>>>>>>>>>>=>>>>>>>>>>>=>>>>>>>>>>>=>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>>=>>>>>>>>
+co 56 <<<<<<<<>>=<<>><<<<<<<<<<<<><><<==><<<<><=<<==><<<<=<=<<==><<<<=<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<><<==><<<<>
+co 57 <<<<<<<<>>=<<>><<<<<<<<<<<<><><<==><<<<><=<<==><<<<=<=<<==><<<<=<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<><<==><<<<>
+co 58 <<<<<<<<>><<<>=<<<<<<<<<<<<><><<<<=<<<<><<<<<<=<<<<<<<<<<<=<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<><<<<=<<<<>
+co 59 >>>>>>>>>>><>>><<<<<<>>>>>>>>><<>>>>>>>>>><<>>>=><=>>><<>>>=><=><><<==>>>>>>>><<>>>>>>>><><<<<<>>>>><><<==>>>>>>>><<>>>>>>>>
+co 60 >>>>>>>>>>><<>><<<<<<>>>>>>>>><<>>>>>>>>>><<>>><=<<>>><<>>><=<<><><<<<<>>>>><><<==>>>>>><><<<<<>>>>><><<<<<>>>>>>><<>>>>>>>>
+co 61 >>>>>>>>>>><>>><<<<<<>>>>>>>>><<>>>>>>>>>><<>>>>>=>>>><<>>>>>=>>>><<>>>>>>>>>><<>>>>>>>><><<==>>>>>>>><<>>>>>>>>>><<>>>>>>>>
+co 62 >>>>>>>>>>><>>><<<<<<>>>>>>>>><<>>>>>>>>>><<>>>=><=>>><<>>>=><=><><<==>>>>>>>><<>>>>>>>><><<<<<>>>>><><<==>>>>>>>><<>>>>>>>>
+co 63 <<<<<<<<>>=<<>><<<<<<<<<<<<><><<==><<<<><=<<==><<<<=<=<<==><<<<=<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<><<==><<<<>
+co 64 >>>>>>>>>>><>>><<<<<<>>>>>>>>><<>>>>>>>>>><<>>>>><>>>><<>>>>><>>=><<>>>>>>>>>><<>>>>>>>><><<<<<>>>>>=><<>>>>>>>>>><<>>>>>>>>
+co 65 >>>><<>>>>><<>><<<<<<=><=><>>><<>>>=><=>>><<>>><<<<>>><<>>><<<<><=<<<<<=>>==<><<<<<>>>>><<<<<<<>><><<=<<<<<=>>==>><<>>>=><=>
+co 66 >>>>>>>>>>>>>>><<<<><>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>=<>>>>>>>>>>=<>>>>>>>>>><<>>>>>>>>>>=<>>>>>>>>>>><>>>>>>>>
+co 67 >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>=>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>=>>>>>>>>>>>>>>>>>>>>
+co 68 >>>>>>>>>>><>>><<<<<<>>>>>>>>><<>>>>>>>>>><<>>>=><=>>><<>>>=><=><><<==>>>>>>>><<>>>>>>>><><<<<<>>>>><><<==>>>>>>>><<>>>>>>>>
+co 69 >>>>>>>>>>><>>><<<<<<>>>>>>>>><<>>>>>>>>>><<>>>=><=>>><<>>>=><=><><<==>>>>>>>><<>>>>>>>><><<<<<>>>>><><<==>>>>>>>><<>>>>>>>>
+co 70 >>>>>>>>>>><=>><<<<<<>>>>>>>>><<>>>>>>>>>><<>>><><<>>><<>>><><<><><<<<=>>>>>>><<>>>>>>>><><<<<<>>>>><><<<<=>>>>>>><<>>>>>>>>
+co 71 >>>><<>>>>><<>><<<<<<=><=><>>><<>>>=><=>>><<>>><<<<>>><<>>><<<<><=<<<<<=>>==<><<<<<>>>>><<<<<<<>><><<=<<<<<=>>==>><<>>>=><=>
+co 72 <<<<<<<>>>><<>><<<<<<<><<=<>>><<>>><=<<>>><<>>><<<<>>><<>>><<<<><<<<<<<<=<<<<=<<<<<=====<<<<<<<<=<<<<<<<<<<<=<<<>><<>>><=<<>
+co 73 <=<<<<<>>>><<>><<<<<<<><<><>>><<>>><><<>>><<>>><<<<>>><<>>><<<<><<<<<<<<>=<<<><<<<<>>>>><<<<<<<=><=<<<<<<<<<>=<<>><<>>><><<>
+co 74 >>>><<>>>>><<>><<<<<<=><=><>>><<>>>=><=>>><<>>><<<<>>><<>>><<<<><=<<<<<=>>==<><<<<<>>>>><<<<<<<>><><<=<<<<<=>>==>><<>>>=><=>
+co 75 >>>><<>>>>><<>><<<<<<=><=><>>><<>>>=><=>>><<>>><<<<>>><<>>><<<<><=<<<<<=>>==<><<<<<>>>>><<<<<<<>><><<=<<<<<=>>==>><<>>>=><=>
+co 76 >>>>>>>>>>><<>><<<<<<>>>>>>>>><<>>>>>>>>>><<>>><><<>>><<>>><><<><><<<<<>>>>>=><<>>>>>>>><><<<<<>>>>><><<<<<>>>>>>><<>>>>>>>>
+co 77 <<<<<<<>>>><<>><<<<<<<><<=<>>><<>>><=<<>>><<>>><<<<>>><<>>><<<<><<<<<<<<=<<<<=<<<<<=====<<<<<<<<=<<<<<<<<<<<=<<<>><<>>><=<<>
+co 78 >>>>>>>>>>>>>>><<<<><>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>=<>>>>>>>>>>=<>>>>>>>>>><<>>>>>>>>>>=<>>>>>>>>>>><>>>>>>>>
+co 79 >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>><>>>>>>>>>>>=>>>>>>>>>>>=>>>>>>>>>>><>>>>>>>>>>>>>>>>>>>>
+co 80 >>>>>>>>>>><<>><<<<<<>>>>>>>>><<>>>>>>>>>><<>>><=<<>>><<>>><=<<><><<<<<>>>>><><<==>>>>>><><<<<<>>>>><><<<<<>>>>>>><<>>>>>>>>
+co 81 >>>>>>>>>>><<>><<<<<<>>>>>>>>><<>>>>>>>>>><<>>><=<<>>><<>>><=<<><><<<<<>>>>><><<==>>>>>><><<<<<>>>>><><<<<<>>>>>>><<>>>>>>>>
+co 82 >>>>>>>>>>><<>><<<<<<>>>>>>>>><<>>>>>>>>>><<>>><<<<>>><<>>><<<<><><<<<<>>>>><><<<<=>>>>><><<<<<>>>>><><<<<<>>>>>>><<>>>>>>>>
+co 83 <<<<<<<>>>><<>><<<<<<<><<=<>>><<>>><=<<>>><<>>><<<<>>><<>>><<<<><<<<<<<<=<<<<=<<<<<=====<<<<<<<<=<<<<<<<<<<<=<<<>><<>>><=<<>
+co 84 <<<<<<<>>>><<>><<<<<<<><<=<>>><<>>><=<<>>><<>>><<<<>>><<>>><<<<><<<<<<<<=<<<<=<<<<<=====<<<<<<<<=<<<<<<<<<<<=<<<>><<>>><=<<>
+co 85 <<<<<<<>>>><<>><<<<<<<><<=<>>><<>>><=<<>>><<>>><<<<>>><<>>><<<<><<<<<<<<=<<<<=<<<<<=====<<<<<<<<=<<<<<<<<<<<=<<<>><<>>><=<<>
+co 86 <<<<<<<>>>><<>><<<<<<<><<=<>>><<>>><=<<>>><<>>><<<<>>><<>>><<<<><<<<<<<<=<<<<=<<<<<=====<<<<<<<<=<<<<<<<<<<<=<<<>><<>>><=<<>
+co 87 <<<<<<<>>>><<>><<<<<<<><<=<>>><<>>><=<<>>><<>>><<<<>>><<>>><<<<><<<<<<<<=<<<<=<<<<<=====<<<<<<<<=<<<<<<<<<<<=<<<>><<>>><=<<>
+co 88 >>>>>>>>>>><>>><<<<<<>>>>>>>>><<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>=><<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>
+co 89 >>>>>>>>>>><<>><<<<<<>>=>><>>><<>>>>>=>>>><<>>><<<<>>><<>>><<<<><><<<<<>>>>><><<<<<>>>>><=<<<<<>>=>=<><<<<<>>>>>>><<>>>>>=>>
+co 90 >>>>>>>>>>>>>>><<<<><>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>=<>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>
+co 91 >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>><>>>>>>>>>>>=>>>>>>>>>>>=>>>>>>>>>>><>>>>>>>>>>>>>>>>>>>>
+co 92 >>>>>>>>>>><>>><<<<<<>>>>>>>>><<>>>>>>>>>><<>>>>>=>>>><<>>>>>=>>>><<>>>>>>>>>><<>>>>>>>><><<==>>>>>>>><<>>>>>>>>>><<>>>>>>>>
+co 93 >>>>>>>>>>><>>><<<<<<>>>>>>>>><<>>>>>>>>>><<>>>>>=>>>><<>>>>>=>>>><<>>>>>>>>>><<>>>>>>>><><<==>>>>>>>><<>>>>>>>>>><<>>>>>>>>
+co 94 >>>>>>>>>>><>>><<<<<<>>>>>>>>><<>>>>>>>>>><<>>>>><>>>><<>>>>><>>>><<>>>>>>>>>><<>>>>>>>><><<<<=>>>>>>><<>>>>>>>>>><<>>>>>>>>
+co 95 <=<<<<<>>>><<>><<<<<<<><<><>>><<>>><><<>>><<>>><<<<>>><<>>><<<<><<<<<<<<>=<<<><<<<<>>>>><<<<<<<=><=<<<<<<<<<>=<<>><<>>><><<>
+co 96 <<<<<<<>>>><<>><<<<<<<><<=<>>><<>>><=<<>>><<>>><<<<>>><<>>><<<<><<<<<<<<=<<<<=<<<<<=====<<<<<<<<=<<<<<<<<<<<=<<<>><<>>><=<<>
+co 97 >>>>>>>>>>><<>><<<<<<>>=>><>>><<>>>>>=>>>><<>>><<<<>>><<>>><<<<><><<<<<>>>>><><<<<<>>>>><=<<<<<>>=>=<><<<<<>>>>>>><<>>>>>=>>
+co 98 <=<<<<<>>>><<>><<<<<<<><<><>>><<>>><><<>>><<>>><<<<>>><<>>><<<<><<<<<<<<>=<<<><<<<<>>>>><<<<<<<=><=<<<<<<<<<>=<<>><<>>><><<>
+co 99 >>>>>>>>>>><<>><<<<<<>>=>><>>><<>>>>>=>>>><<>>><<<<>>><<>>><<<<><><<<<<>>>>><><<<<<>>>>><=<<<<<>>=>=<><<<<<>>>>>>><<>>>>>=>>
+co 100 >>>>>>>>>>><>>><<<<<<>>>>>>>>><<>>>>>>>>>><<>>>>><>>>><<>>>>><>>=><<>>>>>>>>>><<>>>>>>>><><<<<<>>>>>=><<>>>>>>>>>><<>>>>>>>>
+co 101 >>>><<>>>>><<>><<<<<<=><=><>>><<>>>=><=>>><<>>><<<<>>><<>>><<<<><=<<<<<=>>==<><<<<<>>>>><<<<<<<>><><<=<<<<<=>>==>><<>>>=><=>
+co 102 >>>>>>>>>>>>>>><<<<><>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>=<>>>>>>>>>>=<>>>>>>>>>><<>>>>>>>>>>=<>>>>>>>>>>><>>>>>>>>
+co 103 >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>=>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>=>>>>>>>>>>>>>>>>>>>>
+co 104 >>>>>>>>>>><>>><<<<<<>>>>>>>>><<>>>>>>>>>><<>>>=><=>>><<>>>=><=><><<==>>>>>>>><<>>>>>>>><><<<<<>>>>><><<==>>>>>>>><<>>>>>>>>
+co 105 >>>>>>>>>>><>>><<<<<<>>>>>>>>><<>>>>>>>>>><<>>>=><=>>><<>>>=><=><><<==>>>>>>>><<>>>>>>>><><<<<<>>>>><><<==>>>>>>>><<>>>>>>>>
+co 106 >>>>>>>>>>><=>><<<<<<>>>>>>>>><<>>>>>>>>>><<>>><><<>>><<>>><><<><><<<<=>>>>>>><<>>>>>>>><><<<<<>>>>><><<<<=>>>>>>><<>>>>>>>>
+co 107 >>>><<>>>>><<>><<<<<<=><=><>>><<>>>=><=>>><<>>><<<<>>><<>>><<<<><=<<<<<=>>==<><<<<<>>>>><<<<<<<>><><<=<<<<<=>>==>><<>>>=><=>
+co 108 <<<<<<<>>>><<>><<<<<<<><<=<>>><<>>><=<<>>><<>>><<<<>>><<>>><<<<><<<<<<<<=<<<<=<<<<<=====<<<<<<<<=<<<<<<<<<<<=<<<>><<>>><=<<>
+co 109 <=<<<<<>>>><<>><<<<<<<><<><>>><<>>><><<>>><<>>><<<<>>><<>>><<<<><<<<<<<<>=<<<><<<<<>>>>><<<<<<<=><=<<<<<<<<<>=<<>><<>>><><<>
+co 110 >>>><<>>>>><<>><<<<<<=><=><>>><<>>>=><=>>><<>>><<<<>>><<>>><<<<><=<<<<<=>>==<><<<<<>>>>><<<<<<<>><><<=<<<<<=>>==>><<>>>=><=>
+co 111 >>>><<>>>>><<>><<<<<<=><=><>>><<>>>=><=>>><<>>><<<<>>><<>>><<<<><=<<<<<=>>==<><<<<<>>>>><<<<<<<>><><<=<<<<<=>>==>><<>>>=><=>
+co 112 <<<<<<<=>>><<>><<<<<<<<<<<<>=><<>>><<<<>=><<>>><<<<>=><<>>><<<<><<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<=><<>>><<<<>
+co 113 <<<<<<<<==<<<<<<<<<<<<<<<<<=<=<<<<<<<<<=<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<=<<<<<<<<<=
+co 114 >>>>>>>>>>>>>>><<<<=<>>>>>>>>>=<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>>><<>>>>>>>>>>=<>>>>>>>>
+co 115 >>>>>>>>>>>>>>>>>>>>=>>>>>>>>>>=>>>>>>>>>>>=>>>>>>>>>>>=>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>><>>>>>>>>>>>=>>>>>>>>
+co 116 <<<<<<<<>>=<<>><<<<<<<<<<<<><><<==><<<<><=<<==><<<<=<=<<==><<<<=<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<><<==><<<<>
+co 117 <<<<<<<<>>=<<>><<<<<<<<<<<<><><<==><<<<><=<<==><<<<=<=<<==><<<<=<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<><<==><<<<>
+co 118 <<<<<<<<>><<<>=<<<<<<<<<<<<><><<<<=<<<<><<<<<<=<<<<<<<<<<<=<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<><<<<=<<<<>
+co 119 >>>><<>>>>><<>><<<<<<=><=><>>><<>>>=><=>>><<>>><<<<>>><<>>><<<<><=<<<<<=>>==<><<<<<>>>>><<<<<<<>><><<=<<<<<=>>==>><<>>>=><=>
+co 120 <<<<<<<>>>><<>><<<<<<<><<=<>>><<>>><=<<>>><<>>><<<<>>><<>>><<<<><<<<<<<<=<<<<=<<<<<=====<<<<<<<<=<<<<<<<<<<<=<<<>><<>>><=<<>
+co 121 >>>>>>>>>>><<>><<<<<<>>=>><>>><<>>>>>=>>>><<>>><<<<>>><<>>><<<<><><<<<<>>>>><><<<<<>>>>><=<<<<<>>=>=<><<<<<>>>>>>><<>>>>>=>>
+co 122 >>>><<>>>>><<>><<<<<<=><=><>>><<>>>=><=>>><<>>><<<<>>><<>>><<<<><=<<<<<=>>==<><<<<<>>>>><<<<<<<>><><<=<<<<<=>>==>><<>>>=><=>
+co 123 <<<<<<<<==<<<<<<<<<<<<<<<<<=<=<<<<<<<<<=<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<=<<<<<<<<<=
+mo 0 proj of join: meet(aliased,uncontended,immutable,dynamic)
+mo 1 proj staticity: meet(aliased,contended,immutable,static)
+mo 2 proj visibility: meet(aliased,contended,read_write,dynamic)
+mo 3 proj uniqueness: meet(unique,contended,immutable,dynamic)
+mo 4 proj contention: meet(aliased,uncontended,immutable,dynamic)
+mo 5 max_with staticity: min_with_Staticity_op
+mo 6 max_with visibility: min_with_Visibility_op
+mo 7 max_with uniqueness: min_with_Uniqueness_op
+mo 8 max_with contention: min_with_Contention_op
+mo 9 join_const: meet(aliased,uncontended,read_write,dynamic)
+mo 10 c2m min: comonadic_to_monadic_op_max
+mo 11 c2m of r2g: comonadic_to_monadic_op_max
+mo 12 c2m of r2l: comonadic_to_monadic_op_max
+mo 13 r2l: id
+mo 14 meet contended: meet(unique,contended,read_write,static)
+mo 15 meet min: meet(unique,uncontended,read_write,static)
+mo 16 meet max: meet(aliased,contended,immutable,dynamic)
+mo 17 id: id
+mo  0 =<<>=<<<<>>>>>>><>
+mo  1 >=>>><<<<>>>>>>><>
+mo  2 ><=>><<<<>>>>>>><>
+mo  3 <<<=<<<<<<>>>>>><>
+mo  4 =<<>=<<<<>>>>>>><>
+mo  5 >>>>>=>>>>>>>>>>>>
+mo  6 >>>>><=><>>>>>>>>>
+mo  7 >>>>><<=<>>>>>>>>>
+mo  8 >>>>><>>=>>>>>>>>>
+mo  9 <<<><<<<<=>>>>>><>
+mo 10 <<<<<<<<<<=>>><<<>
+mo 11 <<<<<<<<<<<==><<<>
+mo 12 <<<<<<<<<<<==><<<>
+mo 13 <<<<<<<<<<<<<=<<<=
+mo 14 <<<<<<<<<<>>>>=><>
+mo 15 <<<<<<<<<<>>>><=<>
+mo 16 >>>>><<<<>>>>>>>=>
+mo 17 <<<<<<<<<<<<<=<<<=

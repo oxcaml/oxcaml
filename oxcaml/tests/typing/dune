@@ -12,13 +12,16 @@
   mode_var_test
   mode_zap_scope_test
   mode_crossing_laws_test
+  mode_morph_compose_test
+  mode_morph_relations_test
+  mode_morph_relations_regionality_test
   mode_compose_test
   mode_hint_adjoint_test
   mode_lattice_laws_test
   mode_morph_order_test
   mode_responsible_axis_test)
  (libraries ocamlfrontend)
- (deps global_module_test.exe axis_lattice_roundtrip_test.exe ldd_imply_test.exe mode_const_test.exe mode_crossing_test.exe mode_desc_print_test.exe mode_hint_messages_test.exe mode_modality_test.exe mode_product_var_test.exe mode_var_test.exe mode_zap_scope_test.exe mode_crossing_laws_test.exe mode_compose_test.exe mode_hint_adjoint_test.exe mode_lattice_laws_test.exe mode_morph_order_test.exe mode_responsible_axis_test.exe)
+ (deps global_module_test.exe axis_lattice_roundtrip_test.exe ldd_imply_test.exe mode_const_test.exe mode_crossing_test.exe mode_desc_print_test.exe mode_hint_messages_test.exe mode_modality_test.exe mode_product_var_test.exe mode_var_test.exe mode_zap_scope_test.exe mode_crossing_laws_test.exe mode_morph_compose_test.exe mode_morph_relations_test.exe mode_morph_relations_regionality_test.exe mode_compose_test.exe mode_hint_adjoint_test.exe mode_lattice_laws_test.exe mode_morph_order_test.exe mode_responsible_axis_test.exe)
  (action
   (run sh %{dep:quiet.sh} %{test})))
 
@@ -203,6 +206,51 @@
      mode_crossing_laws_test.hits
      (run sh %{dep:quiet.sh} mode_crossing_laws_test.exe)))
    (diff mode_crossing_laws_test.expected mode_crossing_laws_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets mode_morph_compose_test.hits mode_morph_compose_test.cov-output)
+ (deps mode_morph_compose_test.exe mode_morph_compose_test.expected)
+ (action
+  (progn
+   (write-file mode_morph_compose_test.hits "#test\toxcaml/tests/typing/mode_morph_compose_test.ml\n")
+   (with-stdout-to
+    mode_morph_compose_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     mode_morph_compose_test.hits
+     (run sh %{dep:quiet.sh} mode_morph_compose_test.exe)))
+   (diff mode_morph_compose_test.expected mode_morph_compose_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets mode_morph_relations_test.hits mode_morph_relations_test.cov-output)
+ (deps mode_morph_relations_test.exe mode_morph_relations_test.expected)
+ (action
+  (progn
+   (write-file mode_morph_relations_test.hits "#test\toxcaml/tests/typing/mode_morph_relations_test.ml\n")
+   (with-stdout-to
+    mode_morph_relations_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     mode_morph_relations_test.hits
+     (run sh %{dep:quiet.sh} mode_morph_relations_test.exe)))
+   (diff mode_morph_relations_test.expected mode_morph_relations_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets mode_morph_relations_regionality_test.hits mode_morph_relations_regionality_test.cov-output)
+ (deps mode_morph_relations_regionality_test.exe mode_morph_relations_regionality_test.expected)
+ (action
+  (progn
+   (write-file mode_morph_relations_regionality_test.hits "#test\toxcaml/tests/typing/mode_morph_relations_regionality_test.ml\n")
+   (with-stdout-to
+    mode_morph_relations_regionality_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     mode_morph_relations_regionality_test.hits
+     (run sh %{dep:quiet.sh} mode_morph_relations_regionality_test.exe)))
+   (diff mode_morph_relations_regionality_test.expected mode_morph_relations_regionality_test.cov-output))))
 
 (rule
  (alias oxmut-coverage)
