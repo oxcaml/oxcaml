@@ -6581,11 +6581,17 @@ let atomic_compare_exchange_extcall ~dbg ~mode block offset ~old_value
       [block; atomic_field_index_for_extcall offset dbg; old_value; new_value],
       dbg )
 
-let atomic_compare_exchange ~dbg (imm_or_ptr : Lambda.immediate_or_pointer)
-    ~mode block offset ~old_value ~new_value =
-  match imm_or_ptr with
+let atomic_compare_exchange ~dbg ~(atomic_kind : Lambda.immediate_or_pointer)
+    ~(args_kind : Lambda.immediate_or_pointer) ~mode block offset ~old_value
+    ~new_value =
+  match args_kind with
   | Immediate ->
-    let op = Catomic { op = Compare_exchange; size = Word } in
+    (* No write barrier is needed, but a failed comparison returns the contents
+       of the atomic, which need not be immediate. *)
+    let size : atomic_bitwidth =
+      match atomic_kind with Immediate -> Word | Pointer -> Word_val
+    in
+    let op = Catomic { op = Compare_exchange; size } in
     if Proc.operation_supported op
     then Cop (op, [old_value; new_value; atomic_address block offset dbg], dbg)
     else

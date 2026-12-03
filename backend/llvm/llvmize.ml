@@ -1051,7 +1051,7 @@ let atomic t (i : Cfg.basic Cfg.instruction) (op : Cmm.atomic_op) ~size ~addr =
   let typ =
     match (size : Cmm.atomic_bitwidth) with
     | Thirtytwo -> T.i32
-    | Sixtyfour | Word -> T.i64
+    | Sixtyfour | Word | Word_val -> T.i64
   in
   let arg = load_reg_to_temp ~typ t i.arg.(ptr_arg_idx - 1) in
   let ptr = load_address_from_reg t addr i.arg.(ptr_arg_idx) |> cast_to_ptr t in

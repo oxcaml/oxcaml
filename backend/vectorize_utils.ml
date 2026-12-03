@@ -26,7 +26,7 @@ module Width_in_bits = struct
     | Fivetwelve_unaligned | Fivetwelve_aligned -> W512
 
   let of_atomic_bitwidth (b : Cmm.atomic_bitwidth) =
-    match b with Thirtytwo -> W32 | Sixtyfour -> W64 | Word -> W64
+    match b with Thirtytwo -> W32 | Sixtyfour | Word | Word_val -> W64
 
   let to_int t =
     match t with

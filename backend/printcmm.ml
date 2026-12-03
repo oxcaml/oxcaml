@@ -169,6 +169,7 @@ let chunk = function
 
 let atomic_bitwidth : Cmm.atomic_bitwidth -> string = function
   | Word -> "int"
+  | Word_val -> "val"
   | Thirtytwo -> "int32"
   | Sixtyfour -> "int64"
 

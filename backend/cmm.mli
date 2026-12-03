@@ -213,6 +213,9 @@ type atomic_bitwidth =
   | Thirtytwo
   | Sixtyfour
   | Word
+  | Word_val
+      (** A word that can hold a pointer into the OCaml heap. [Exchange] and
+          [Compare_exchange] return the previous contents as a [Val]. *)
 
 val equal_atomic_bitwidth : atomic_bitwidth -> atomic_bitwidth -> bool
 
