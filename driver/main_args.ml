@@ -557,7 +557,8 @@ let mk_bind f =
       Arg.String (fun s -> name := s);
       Arg.String (fun s -> f !name s);
     ],
-    "<name> <unit>  Refer to the compilation unit <unit> as <name>"
+    "<name> <unit>  Refer to the (possibly hidden) compilation unit <unit>\n\
+    \    as <name>"
 
 let mk_output_obj f =
   "-output-obj", Arg.Unit f, " Output an object file instead of an executable"
