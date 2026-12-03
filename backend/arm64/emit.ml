@@ -2360,18 +2360,21 @@ let fundecl fundecl =
   emit_debug_info fundecl.fun_dbg;
   D.cfi_startproc ();
   let num_call_gc_sites = relax_branches env fundecl.fun_body in
-  let emitted_counters = Emitted_counters.create () in
-  if Emitted_counters.enabled ()
-  then
-    A.set_observe_instruction ~observe_instruction:(fun instr ->
-        Emitted_counters.count emitted_counters (emitted_instruction_kind instr));
-  emit_all env fundecl.fun_body;
-  (* The out-of-line code: GC calls, local and stack reallocations. *)
-  Emitted_counters.start_out_of_line emitted_counters;
-  List.iter emit_call_gc (Env.call_gc_sites env);
-  List.iter emit_local_realloc (Env.local_realloc_sites env);
-  emit_stack_realloc env;
-  A.clear_observe_instruction ();
+  Emitted_counters.record (fun ~counters_enabled ->
+      let emitted_counters = Emitted_counters.create () in
+      if counters_enabled
+      then
+        A.set_observe_instruction ~observe_instruction:(fun instr ->
+            Emitted_counters.count emitted_counters
+              (emitted_instruction_kind instr));
+      emit_all env fundecl.fun_body;
+      (* The out-of-line code: GC calls, local and stack reallocations. *)
+      Emitted_counters.start_out_of_line emitted_counters;
+      List.iter emit_call_gc (Env.call_gc_sites env);
+      List.iter emit_local_realloc (Env.local_realloc_sites env);
+      emit_stack_realloc env;
+      A.clear_observe_instruction ();
+      emitted_counters);
   let num_call_gc_sites_after_relaxation =
     List.length (Env.call_gc_sites env)
   in
@@ -2397,8 +2400,7 @@ let fundecl fundecl =
      minus symbol definition". *)
   D.type_symbol ~ty:Function fun_sym;
   D.size fun_sym;
-  emit_literals env;
-  Emitted_counters.record (fun () -> emitted_counters)
+  emit_literals env
 
 (* Emission of data *)
 

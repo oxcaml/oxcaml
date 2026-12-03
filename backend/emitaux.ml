@@ -1044,8 +1044,6 @@ module Emitted_counters = struct
 
   let start_out_of_line t = t.out_of_line <- true
 
-  let enabled () = List.mem `Counters !Clflags.profile_columns
-
   let to_profile_counters t =
     Profile.Counters.create ()
     |> Profile.Counters.set "emitted_instruction" t.instructions
@@ -1059,7 +1057,9 @@ module Emitted_counters = struct
     |> Profile.Counters.set "emitted_cmov" t.cmovs
 
   let record f =
-    Profile.record_with_counters ~accumulate:true
-      ~counter_f:(fun () -> to_profile_counters (f ()))
-      "emit_final" Fun.id ()
+    let (_ : t) =
+      Profile.record_call_with_gated_counters ~accumulate:true
+        ~counter_f:to_profile_counters "emit_final" f
+    in
+    ()
 end

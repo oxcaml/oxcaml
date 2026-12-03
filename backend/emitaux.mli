@@ -217,10 +217,9 @@ module Emitted_counters : sig
       instructions counted afterwards are also counted as out-of-line. *)
   val start_out_of_line : t -> unit
 
-  (** Whether the profile reports counters; counting is useless otherwise. *)
-  val enabled : unit -> bool
-
-  (** [record f] adds the counters of a function to the profile. [f] is called
-      only if the profile reports counters. *)
-  val record : (unit -> t) -> unit
+  (** [record f] runs [f] as the [emit_final] pass of the profile; [f] returns
+      the counters of a function, which are added to the profile.
+      [counters_enabled] tells [f] whether the profile reports counters;
+      counting is useless otherwise. *)
+  val record : (counters_enabled:bool -> t) -> unit
 end
