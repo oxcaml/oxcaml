@@ -5130,6 +5130,9 @@ let for_optional_arg_default
        representation, which we could expose in [Predef] as a function of the
        argument sort. *)
     match default_arg_layout with
+    | Pvalue { raw_kind = (Pintval | Pvariant { non_consts = []; _ });
+               nullable = Non_nullable } ->
+      Pfield (0, Immediate, Reads_agree)
     | Pvalue _ -> Pfield (0, Pointer, Reads_agree)
     | _ ->
       let shape = [| mixed_block_element_of_layout default_arg_layout |] in
