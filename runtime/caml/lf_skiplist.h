@@ -87,6 +87,12 @@ extern void caml_lf_skiplist_init(struct lf_skiplist *sk);
 extern int caml_lf_skiplist_find(struct lf_skiplist *sk, uintnat key,
                                  /*out*/ uintnat *data);
 
+/* Search a skip list.
+   If [key] is found, return a pointer to its associated data.
+   If [key] is not found, return NULL.
+   The returned pointer is valid until the next STW. */
+extern uintnat* caml_lf_skiplist_find_ptr(struct lf_skiplist *sk, uintnat key);
+
 /* Search the entry of the skip list that has the largest key less than
    or equal to [k].
    If such an entry exists, store its key in [*key], the associated data in
