@@ -547,6 +547,8 @@ CAMLprim value caml_makearray_dynamic_non_scannable_unboxed_product(
 static inline void array_scannable_unboxed_product_init(
   value res, mlsize_t size, value init, mlsize_t num_initializers)
 {
+  CAMLassert(num_initializers == 0 ? size == 0 : size % num_initializers == 0);
+
   mlsize_t delta = 0;
 
   while (delta < 16 && delta < size) {
