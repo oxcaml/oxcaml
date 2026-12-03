@@ -562,7 +562,7 @@ and functor_parameter =
   | Applicative of module_type
 
 and type_decl =
-  { arity : int
+  { parameter_layouts : Layout.parameter list
   ; manifest : type_manifest
   }
 

@@ -60,10 +60,10 @@ abbrev expectedRelation : PER Value :=
     fun refinedSignatures =>
       let context := refinedSignatures.toContext!
       let even := context.getDependencyCompilationUnit! "Even"
-      let ⟨_even_t_arity, even_t⟩ := even.getTypeConstructor! 0
+      let { constructor := even_t, .. } := even.getTypeConstructor! 0
       PER.moduleRuntimeBlock
         (PER.cons
-          (PER.option (even_t.instantiatedWithArguments! []))
+          (PER.option (even_t.instantiatedWithArguments! []).val)
           PER.emptyList)
 
 abbrev actualRelation {Step} [S : StepRelation Step] : PER Value :=
@@ -73,6 +73,139 @@ abbrev actualRelation {Step} [S : StepRelation Step] : PER Value :=
 
 example {Step} [S : StepRelation Step]
     : @actualRelation Step S = @expectedRelation := by simp
+
+abbrev evenTLayout : Layout :=
+  .value { nonNull := .generalValue, nullability := .nonNull }
+
+theorem optionLayoutCanRepresentOption
+    {evenT : PER Value} (evenTRespectsLayout : evenT.RespectsLayout evenTLayout)
+    {opt₁ opt₂} (related : (PER.option evenT).eq opt₁ opt₂)
+    : optionLayout.CanRepresent opt₁ := by
+  cases related with
+  | none => exact .value (.nonNull (.variantImmediate (by simp)))
+  | some contentsRelated =>
+    cases evenTRespectsLayout contentsRelated with | value contentsRepresentable =>
+    exact
+      .value
+        (.nonNull
+          (.variantBlock (by simp)
+            (.representableTagAndShape
+              (.uniform (.cons contentsRepresentable .nil))
+              rfl)))
+
+theorem implementationReducesToBlock
+    {Step} [S : StepRelation Step] {createLayout createBody rest threeOpt}
+    {dependencies : List (String × Value)}
+    (evenFound :
+      dependencies.lookup "Even" =
+        .some (.tagZeroImmutableBlock (.closure createLayout createBody :: rest)))
+    (threeRepresentable : createLayout.CanRepresent (.immediate ⟨3⟩))
+    (createReduces :
+      Reduce Step
+        (createBody.substitute (.immediate ⟨3⟩) threeRepresentable)
+        threeOpt)
+    (threeOptRepresentable : optionLayout.CanRepresent threeOpt)
+    : Reduce Step
+        (Oxbow.Extracted.Downstream.implementation.substituteCompilationUnits!
+          dependencies)
+        (.tagZeroImmutableBlock [threeOpt]) := by
+  simp [evenFound]
+  apply Reduce.step; apply S.letBinding; apply S.applyFunc; apply S.fieldValues; rfl
+  apply Reduce.step; apply S.letBinding; apply S.applyValues threeRepresentable
+  apply Reduce.afterSteps (Steps.letBinding (Reduce.toSteps createReduces) _)
+  apply Reduce.step; apply S.letBindingValue threeOptRepresentable
+  apply Reduce.step; apply S.makeBlock; rfl
+  exact .alreadyReduced
+
+example
+    : Oxbow.Extracted.Downstream.implementation.wellTyped
+        refinedInterface
+        Oxbow.Extracted.Downstream.dependencies := by
+  intro
+    Step S refinedSignatures signaturesRefineDependencies context dependencies₁
+    dependencies₂ dependenciesInhabitTheirSignatures implementation₁
+    implementation₂ v₁ reduction₁ v₂ reduction₂
+  subst context implementation₁ implementation₂
+  iterate 12
+    cases signaturesRefineDependencies
+    rename_i sig _ valid signaturesRefineDependencies
+    obtain ⟨_, sig⟩ := sig
+    obtain ⟨⟨⟩, -⟩ := valid
+  cases signaturesRefineDependencies with | @cons evenSig _ evenValid _ _ signaturesRefineDependencies =>
+  obtain ⟨⟩ := signaturesRefineDependencies
+  iterate 12
+    cases dependenciesInhabitTheirSignatures
+    rename_i dependency₁ dependency₂ _ _ wellTyped dependenciesInhabitTheirSignatures
+    obtain ⟨_, dependency₁⟩ := dependency₁
+    obtain ⟨_, dependency₂⟩ := dependency₂
+    obtain ⟨⟨⟩, ⟨⟩, -⟩ := wellTyped
+  cases dependenciesInhabitTheirSignatures with | @cons _ even₁ even₂ evenWellTyped _ _ _ dependenciesInhabitTheirSignatures =>
+  obtain ⟨⟩ := dependenciesInhabitTheirSignatures
+  obtain ⟨evenSigName, evenSig⟩ := evenSig
+  obtain ⟨evenName₁, even₁⟩ := even₁; obtain ⟨evenName₂, even₂⟩ := even₂
+  simp at evenValid; obtain ⟨⟨⟩, evenValid⟩ := evenValid
+  cases evenSig with simp at evenValid | signature evenAbsent evenPresent =>
+  obtain ⟨evenAbsentValid, evenPresentValid⟩ := evenValid
+  cases evenAbsent with simp at evenAbsentValid | cons evenT evenAbsent =>
+  cases evenAbsent with simp at evenAbsentValid | cons getIsEvenLaw evenAbsent =>
+  cases evenAbsent with simp at evenAbsentValid | cons createEvenLaw evenAbsent =>
+  cases evenAbsent with simp at evenAbsentValid | cons createOddLaw evenAbsent =>
+  cases evenAbsent with simp at evenAbsentValid | nil =>
+  obtain ⟨evenTValid, getIsEvenLawValid, createEvenLawValid, createOddLawValid⟩ :=
+    evenAbsentValid
+  cases evenT with simp at evenTValid | typeDecl evenT =>
+  cases getIsEvenLaw with simp at getIsEvenLawValid | law getIsEvenLaw =>
+  cases createEvenLaw with simp at createEvenLawValid | law createEvenLaw =>
+  cases createOddLaw with simp at createOddLawValid | law createOddLaw =>
+  obtain ⟨evenTParams, evenT⟩ := evenT
+  cases evenTParams with simp at evenTValid | nil =>
+  cases evenT with simp at evenTValid | abstract evenTLayout evenT =>
+  obtain ⟨rfl, -⟩ := evenTValid
+  obtain ⟨evenT, evenTRespectsLayout⟩ := evenT
+  obtain ⟨getIsEvenFlag⟩ := getIsEvenLaw
+  obtain ⟨createEvenFlag⟩ := createEvenLaw
+  obtain ⟨createOddFlag⟩ := createOddLaw
+  simp at getIsEvenLawValid createEvenLawValid createOddLawValid
+  obtain ⟨⟨⟩, -⟩ := getIsEvenLawValid
+  obtain ⟨⟨⟩, -⟩ := createEvenLawValid
+  obtain ⟨⟨⟩, -⟩ := createOddLawValid
+  simp at evenTRespectsLayout
+  cases evenPresent with simp at evenPresentValid | cons evenCreate evenPresent =>
+  cases evenPresent with simp at evenPresentValid | cons evenGet evenPresent =>
+  cases evenPresent with simp at evenPresentValid | nil =>
+  obtain ⟨evenCreateValid, -⟩ := evenPresentValid
+  cases evenCreate with simp at evenCreateValid | val evenCreate =>
+  cases evenCreate with (try simp at evenCreateValid) | object _ _ rest => (cases rest <;> simp at evenCreateValid) | arrow evenCreateDomain evenCreateCodomain =>
+  cases evenCreateDomain with (try simp at evenCreateValid) | object _ _ rest => (cases rest <;> simp at evenCreateValid) | constr evenCreateDomain evenCreateDomainArgs =>
+  cases evenCreateDomain with simp at evenCreateValid | predef evenCreateDomain =>
+  cases evenCreateDomain with simp at evenCreateValid | int =>
+  cases evenCreateDomainArgs with simp at evenCreateValid | nil =>
+  cases evenCreateCodomain with (try simp at evenCreateValid) | object _ _ rest => (cases rest <;> simp at evenCreateValid) | constr evenCreateCodomain evenCreateCodomainArgs =>
+  cases evenCreateCodomain with simp at evenCreateValid | predef evenCreateCodomain =>
+  cases evenCreateCodomain with simp at evenCreateValid | option =>
+  cases evenCreateCodomainArgs with simp at evenCreateValid | cons evenCreateCodomainArg evenCreateCodomainArgs =>
+  cases evenCreateCodomainArgs with simp at evenCreateValid | nil =>
+  cases evenCreateCodomainArg with (try simp at evenCreateValid) | object _ _ rest => (cases rest <;> simp at evenCreateValid) | constr evenCreateCodomainArg evenCreateCodomainArgArgs =>
+  cases evenCreateCodomainArgArgs with simp at evenCreateValid | nil =>
+  cases evenCreateCodomainArg with simp at evenCreateValid | inModule within index =>
+  obtain ⟨⟨⟩, ⟨⟩⟩ := evenCreateValid
+  simp at evenWellTyped; obtain ⟨⟨⟩, ⟨⟨⟩, evenWellTyped⟩⟩ := evenWellTyped
+  obtain ⟨⟨⟨evenWellTyped, -, -⟩, -, -⟩, -, -⟩ := evenWellTyped
+  cases evenWellTyped with | moduleRuntimeBlock evenWellTyped =>
+  cases evenWellTyped with | cons createRelated _ =>
+  cases createRelated with | closure createRelated =>
+  cases createRelated with | extensionality threeRepresentable createRelated =>
+  obtain ⟨threeOpt₁, threeOpt₂, createReduces₁, createReduces₂, threeOptsRelated⟩ :=
+    createRelated (PER.Immediate.imm (bitsAboveLsb := 3))
+  cases S.deterministic reduction₁
+    (implementationReducesToBlock rfl _ createReduces₁
+      (optionLayoutCanRepresentOption evenTRespectsLayout threeOptsRelated))
+  cases S.deterministic reduction₂
+    (implementationReducesToBlock rfl _ createReduces₂
+      (optionLayoutCanRepresentOption evenTRespectsLayout
+        (PER.symmetric _ threeOptsRelated)))
+  simp
+  exact .moduleRuntimeBlock (.cons threeOptsRelated .emptyList)
 
 theorem implementationReducesToNone
     : Oxbow.Extracted.Downstream.implementation.mustReduceTo
@@ -112,8 +245,8 @@ theorem implementationReducesToNone
   cases getIsEvenLaw with simp at getIsEvenLawValid | law getIsEvenLaw =>
   cases createEvenLaw with simp at createEvenLawValid | law createEvenLaw =>
   cases createOddLaw with simp at createOddLawValid | law createOddLaw =>
-  obtain ⟨evenTArity, evenT⟩ := evenT
-  cases evenTArity with simp at evenTValid | zero =>
+  obtain ⟨evenTParams, evenT⟩ := evenT
+  cases evenTParams with simp at evenTValid | nil =>
   cases evenT with simp at evenTValid | abstract evenT =>
   cases evenPresent with simp at evenPresentValid | cons evenCreate evenPresent =>
   cases evenPresent with simp at evenPresentValid | cons evenGet evenPresent =>
@@ -166,48 +299,3 @@ theorem implementationReducesToNone
   apply Reduce.step; apply S.letBindingValue (.value (.nonNull (.variantImmediate (by simp))))
   apply Reduce.step; apply S.makeBlock; rfl
   exact .alreadyReduced
-
-example
-    : Oxbow.Extracted.Downstream.implementation.wellTyped
-        refinedInterface
-        Oxbow.Extracted.Downstream.dependencies := by
-  intro
-    Step S refinedSignatures signaturesRefineDependencies context dependencies₁
-    dependencies₂ dependenciesInhabitTheirSignatures implementation₁
-    implementation₂ v₁ reduction₁ v₂ reduction₂
-  subst context implementation₁ implementation₂
-  obtain ⟨⟩ :=
-    S.deterministic reduction₁
-      (implementationReducesToNone signaturesRefineDependencies
-        (dependenciesInhabitTheirSignatures.ForAllPairs fun {a b c} related => by
-          obtain ⟨_, _⟩ := a; obtain ⟨_, _⟩ := b; obtain ⟨_, _⟩ := c
-          obtain ⟨namesAgree, -, related⟩ := related
-          exact ⟨namesAgree, PER.transitive _ related (PER.symmetric _ related)⟩))
-  obtain ⟨⟩ :=
-    S.deterministic reduction₂
-      (implementationReducesToNone signaturesRefineDependencies
-        (dependenciesInhabitTheirSignatures.flip.ForAllPairs
-          fun {a c b} related => by
-            obtain ⟨_, _⟩ := a; obtain ⟨_, _⟩ := b; obtain ⟨_, _⟩ := c
-            obtain ⟨namesAgree₀₁, namesAgree₁₂, related⟩ := related
-            exact
-              ⟨namesAgree₀₁.trans namesAgree₁₂,
-                PER.transitive _ (PER.symmetric _ related) related⟩))
-  iterate 12
-    cases signaturesRefineDependencies
-    rename_i sig _ valid signaturesRefineDependencies
-    obtain ⟨_, sig⟩ := sig
-    obtain ⟨⟨⟩, -⟩ := valid
-  cases signaturesRefineDependencies with | @cons evenSig _ evenValid _ _ signaturesRefineDependencies =>
-  obtain ⟨⟩ := signaturesRefineDependencies
-  obtain ⟨evenSigName, evenSig⟩ := evenSig
-  simp at evenValid; obtain ⟨⟨⟩, evenValid⟩ := evenValid
-  cases evenSig with simp at evenValid | signature evenAbsent evenPresent =>
-  cases evenAbsent with simp at evenValid | cons evenT evenAbsent =>
-  obtain ⟨⟨evenTValid, -⟩, -⟩ := evenValid
-  cases evenT with simp at evenTValid | typeDecl evenT =>
-  obtain ⟨evenTArity, evenT⟩ := evenT
-  cases evenTArity with simp at evenTValid | zero =>
-  cases evenT with simp at evenTValid | abstract evenT =>
-  simp
-  exact .moduleRuntimeBlock (.cons PER.OxCamlOption.none .emptyList)

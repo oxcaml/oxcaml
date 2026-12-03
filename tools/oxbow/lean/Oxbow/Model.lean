@@ -879,6 +879,73 @@ instance Layout.decideCanRepresent (layout : Layout) (value : Value)
     | .unboxed 0 nil => .isTrue .void
     | .unboxed (.succ _) _  | .block _ | .immediate _ | .null => .isFalse nofun
 
+@[simp]
+def Nullability.subsumes : Nullability → Nullability → Bool
+  | .nonNull, _ | .nullable, .nullable => true
+  | .nullable, .nonNull => false
+
+@[simp]
+def NonNullValueKind.subsumes : NonNullValueKind → NonNullValueKind → Bool
+  | .immediate, .immediate
+  | .immediate, .generalValue
+  | .generalValue, .generalValue
+  | .variant _ _, .generalValue => true
+  | _, _ => false
+
+@[simp]
+def ValueKind.subsumes (sub super : ValueKind) : Bool :=
+  sub.nullability.subsumes super.nullability &&
+  sub.nonNull.subsumes super.nonNull
+
+@[simp]
+def Layout.subsumes : Layout → Layout → Bool
+  | _, .top => true
+  | .value sub, .value super => sub.subsumes super
+  | .void, .void => true
+  | _, _ => false
+
+@[simp]
+def TypeParameterLayout.subsumes (sub super : TypeParameterLayout) : Bool :=
+  match super with
+  | .layoutPolymorphic => true
+  | .fixedLayout super =>
+    match sub with
+    | .fixedLayout sub => sub.subsumes super
+    | .layoutPolymorphic => false
+
+theorem NonNullValueKind.subsumes.canRepresent {sub super : NonNullValueKind}
+    (subsumes : sub.subsumes super = true) {value : Value}
+    (representable : sub.CanRepresent value)
+    : super.CanRepresent value := by
+  cases representable <;> cases super <;> simp at subsumes
+  all_goals first
+    | exact .generalValueBlock
+    | exact .generalValueImmediate
+    | exact .immediate
+
+theorem ValueKind.subsumes.canRepresent {sub super : ValueKind}
+    (subsumes : sub.subsumes super = true) {value : Value}
+    (representable : sub.CanRepresent value)
+    : super.CanRepresent value := by
+  obtain ⟨superNonNull, superNullability⟩ := super
+  simp only [ValueKind.subsumes, Bool.and_eq_true] at subsumes
+  obtain ⟨nullabilitySubsumes, nonNullSubsumes⟩ := subsumes
+  cases representable with
+  | null => cases superNullability <;> simp at nullabilitySubsumes; exact .null
+  | nonNull representable =>
+    exact .nonNull (NonNullValueKind.subsumes.canRepresent nonNullSubsumes representable)
+
+theorem Layout.subsumes.canRepresent {sub super : Layout}
+    (subsumes : sub.subsumes super = true) {value : Value}
+    (representable : sub.CanRepresent value)
+    : super.CanRepresent value := by
+  cases representable <;> cases super <;> simp at subsumes
+  case value.top | top.top | void.top => exact .top
+  case value.value representable _ =>
+    exact .value
+      (ValueKind.subsumes.canRepresent (by simpa using subsumes) representable)
+  case void.void => exact .void
+
 structure ValueInLayout : Type where
   layout : Layout
   value : Value
@@ -889,7 +956,10 @@ inductive LawClause (ValType : Type u) : Type u where
   | comparesEqual (typeOfLhsAndRhs : ValType) (lhs rhs : Expr)
 
 mutual
-  variable (AbstractTypeConstructor : (arity : Nat) → Type u)
+  variable
+    (AbstractTypeConstructor
+      : (params : List TypeParameterLayout) → (result : TypeParameterLayout) →
+        Type u)
 
   inductive FunctorParameter : Type u where
     | generative
@@ -912,14 +982,14 @@ mutual
     | val (valType : ValType)
 
   structure TypeDecl : Type u where
-    arity : Nat
-    manifest : TypeManifest arity
+    params : List TypeParameterLayout
+    manifest : TypeManifest params
 
-  inductive TypeManifest : (arity : Nat) → Type u where
-    | abstract (layout : TypeParameterLayout) {arity}
-        (abstractType : AbstractTypeConstructor arity)
-        : TypeManifest arity
-    | manifest {arity} (definition : ValType) : TypeManifest arity
+  inductive TypeManifest : (params : List TypeParameterLayout) → Type u where
+    | abstract (layout : TypeParameterLayout) {params}
+        (abstractType : AbstractTypeConstructor params layout)
+        : TypeManifest params
+    | manifest {params} (definition : ValType) : TypeManifest params
 
   inductive ValType : Type u where
     | arrow (domain : ValType) (codomain : ValType)
@@ -947,11 +1017,15 @@ mutual
 end
 
 /-- Sentinel used to denote that abstract types are left undefined. -/
-inductive Parametric (arity : Nat) : Type 0 where
+inductive Parametric (params : List TypeParameterLayout) (result : TypeParameterLayout)
+    : Type 0 where
   | parametric
 
 mutual
-  variable (AbstractTypeConstructor : (arity : Nat) → Type u)
+  variable
+    (AbstractTypeConstructor
+      : (params : List TypeParameterLayout) → (result : TypeParameterLayout) →
+        Type u)
 
   @[simp]
   def ModuleType.parameterize
@@ -1008,12 +1082,12 @@ mutual
   @[simp]
   def TypeDecl.parameterize
       : TypeDecl AbstractTypeConstructor -> TypeDecl Parametric
-    | { arity, manifest } => { arity, manifest := manifest.parameterize }
+    | { params, manifest } => { params, manifest := manifest.parameterize }
 
   @[simp]
-  def TypeManifest.parameterize {arity}
-      : TypeManifest AbstractTypeConstructor arity ->
-        TypeManifest Parametric arity
+  def TypeManifest.parameterize {params}
+      : TypeManifest AbstractTypeConstructor params ->
+        TypeManifest Parametric params
     | .abstract layout _ => .abstract layout .parametric
     | .manifest definition => .manifest definition.parameterize
 

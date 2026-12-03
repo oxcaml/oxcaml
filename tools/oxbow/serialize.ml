@@ -702,10 +702,10 @@ and functor_parameter : Model.functor_parameter -> Json.t = function
   | Applicative parameter ->
     module_type parameter |> tag "parameter" |> tag "applicative"
 
-and type_decl ({ manifest; arity } : Model.type_decl) : Json.t =
+and type_decl ({ manifest; parameter_layouts } : Model.type_decl) : Json.t =
   Json.Object
     [ "manifest", type_manifest manifest
-    ; "arity", Json.int arity
+    ; "params", array parameter_layout parameter_layouts
     ]
 
 and type_manifest : Model.type_manifest -> Json.t = function

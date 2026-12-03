@@ -591,23 +591,24 @@ namespace WorkaroundForPr14959
 
     structure TypeDecl : Type where
       manifest : TypeManifest ValType
-      arity : Nat
+      params : List TypeParameterLayout
     deriving FromJson
   end TypeDecl
 
   def TypeDecl.toTerm : TypeDecl Lean.Expr → Lean.Expr
-    | { manifest, arity } =>
-      let arity := toExpr arity
+    | { manifest, params } =>
+      let params := toExpr params
       let manifest := match manifest with
         | .abstract layout =>
+          let layout := toExpr layout
           mkApp3
             (parametric ``Model.TypeManifest.abstract)
-            (toExpr layout)
-            arity
-            (mkApp (mkConst ``Model.Parametric.parametric) arity)
+            layout
+            params
+            (mkApp2 (mkConst ``Model.Parametric.parametric) params layout)
         | .manifest definition =>
-          mkApp2 (parametric ``Model.TypeManifest.manifest) arity definition
-      mkApp2 (parametric ``Model.TypeDecl.mk) arity manifest
+          mkApp2 (parametric ``Model.TypeManifest.manifest) params definition
+      mkApp2 (parametric ``Model.TypeDecl.mk) params manifest
 
   section LawDecl
     variable (LawClause ValType : Type)
@@ -830,7 +831,10 @@ def generalizeParametric
       then some typeConstructor
       else none
   binder `AbstractTypeConstructor .implicit
-    (mkForall `arity .default (mkConst ``Nat) (mkSort .one))
+    (mkForall `params .default
+      (mkApp (mkConst ``List [.zero]) (mkConst ``Model.TypeParameterLayout))
+      (mkForall `result .default (mkConst ``Model.TypeParameterLayout)
+        (mkSort .one)))
     (parametricReplaced.abstract #[typeConstructor])
 
 def addSignatureItem (namespace_ : Name) (itemType : Name)

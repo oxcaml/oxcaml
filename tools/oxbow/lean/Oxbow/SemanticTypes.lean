@@ -398,19 +398,101 @@ end Oxbow.SemanticTypes
 
 open Oxbow.SemanticTypes
 
+abbrev _root_.Oxbow.Model.TypeParameterLayout.immediate : TypeParameterLayout :=
+  .fixedLayout (.value { nonNull := .immediate, nullability := .nonNull })
+
+abbrev _root_.Oxbow.Model.TypeParameterLayout.generalValue : TypeParameterLayout :=
+  .fixedLayout (.value { nonNull := .generalValue, nullability := .nonNull })
+
+@[simp]
+def Oxbow.SemanticTypes.PER.RespectsParameterLayout (relation : PER Value)
+    : TypeParameterLayout → Prop
+  | .fixedLayout layout => relation.RespectsLayout layout
+  | .layoutPolymorphic => True
+
+abbrev Oxbow.SemanticTypes.PER.InLayout (layout : TypeParameterLayout) : Type 0 :=
+  { relation : PER Value // relation.RespectsParameterLayout layout }
+
+structure Oxbow.SemanticTypes.PER.WithLayout : Type 0 where
+  layout : TypeParameterLayout
+  relation : PER Value
+  respectsLayout : relation.RespectsParameterLayout layout
+
+theorem Oxbow.SemanticTypes.PER.RespectsParameterLayout.ofImplies
+    {relation relation' : PER Value} {layout : TypeParameterLayout}
+    (implies : ∀ {v₁ v₂}, relation.eq v₁ v₂ → relation'.eq v₁ v₂)
+    (respects : relation'.RespectsParameterLayout layout)
+    : relation.RespectsParameterLayout layout := by
+  cases layout with
+  | fixedLayout _ => exact fun related => respects (implies related)
+  | layoutPolymorphic => trivial
+
+theorem Oxbow.SemanticTypes.PER.RespectsParameterLayout.lift
+    {relation : PER Value} {sub super : TypeParameterLayout}
+    (subsumes : sub.subsumes super = true)
+    (respects : relation.RespectsParameterLayout sub)
+    : relation.RespectsParameterLayout super := by
+  cases super with
+  | layoutPolymorphic => trivial
+  | fixedLayout super =>
+    cases sub with
+    | layoutPolymorphic => simp at subsumes
+    | fixedLayout sub =>
+      exact fun related => Layout.subsumes.canRepresent subsumes (respects related)
+
+def Oxbow.SemanticTypes.PER.InLayout.never {layout : TypeParameterLayout}
+    : PER.InLayout layout :=
+  ⟨PER.never, .ofImplies (relation' := PER.never) id (by
+    cases layout with
+    | fixedLayout _ => exact fun related => False.elim related
+    | layoutPolymorphic => trivial)⟩
+
+instance {layout} : Inhabited (PER.InLayout layout) where
+  default := .never
+
+instance : Inhabited PER.WithLayout where
+  default := ⟨.layoutPolymorphic, PER.InLayout.never.val, PER.InLayout.never.property⟩
+
+theorem Oxbow.SemanticTypes.PER.immediate.respectsLayout
+    : PER.immediate.RespectsParameterLayout .immediate := by
+  rintro _ _ ⟨⟩; exact .value (.nonNull .immediate)
+
+theorem Oxbow.SemanticTypes.PER.boolean.respectsLayout
+    : PER.boolean.RespectsParameterLayout .immediate := by
+  rintro _ _ (⟨⟩ | ⟨⟩) <;> exact .value (.nonNull .immediate)
+
+theorem Oxbow.SemanticTypes.PER.option.respectsLayout {ifSome : PER Value}
+    : (PER.option ifSome).RespectsParameterLayout .generalValue := by
+  rintro _ _ (⟨⟩ | ⟨_⟩)
+  · exact .value (.nonNull .generalValueImmediate)
+  · exact .value (.nonNull .generalValueBlock)
+
+theorem Oxbow.SemanticTypes.PER.list.respectsLayout {element : PER Value}
+    : (PER.list element).RespectsParameterLayout .generalValue := by
+  rintro _ _ (⟨⟩ | ⟨_, _⟩)
+  · exact .value (.nonNull .generalValueImmediate)
+  · exact .value (.nonNull .generalValueBlock)
+
+theorem Oxbow.SemanticTypes.PER.closure.respectsLayout
+    {Step} [S : StepRelation Step] {domain codomain : PER Value}
+    : (@PER.closure Step S domain codomain).RespectsParameterLayout .generalValue := by
+  rintro _ _ ⟨_⟩; exact .value (.nonNull .generalValueBlock)
+
 @[simp, reducible]
-def SemanticTypeConstructor : (arity : Nat) → Type 0
-  | .zero => PER Value
-  | .succ pred => PER Value → SemanticTypeConstructor pred
+def SemanticTypeConstructor
+    : (params : List TypeParameterLayout) → (result : TypeParameterLayout) →
+      Type 0
+  | [], result => PER.InLayout result
+  | param :: params, result =>
+    PER.InLayout param → SemanticTypeConstructor params result
 
-instance {arity} : Inhabited (SemanticTypeConstructor arity) where
-  default := by
-    induction arity with
-    | zero => exact PER.inhabited.default
-    | succ pred ih => exact fun _ => ih
+structure AnySemanticTypeConstructor : Type 0 where
+  params : List TypeParameterLayout
+  result : TypeParameterLayout
+  constructor : SemanticTypeConstructor params result
 
-instance : Inhabited ((arity : Nat) × SemanticTypeConstructor arity) where
-  default := ⟨0, PER.inhabited.default⟩
+instance : Inhabited AnySemanticTypeConstructor where
+  default := ⟨[], .layoutPolymorphic, .never⟩
 
 @[simp]
 def _root_.Oxbow.Model.ModuleType.validWrtExtraction
@@ -421,16 +503,20 @@ def _root_.Oxbow.Model.ModuleType.validWrtExtraction
 
 @[simp]
 def _root_.Oxbow.Model.PredefinedType.structuralRelation!
-    : PredefinedType → (arity : Nat) × SemanticTypeConstructor arity
-  | .int => ⟨0, PER.immediate⟩
-  | .bool => ⟨0, PER.boolean⟩
+    : PredefinedType → AnySemanticTypeConstructor
+  | .int => ⟨[], .immediate, ⟨PER.immediate, PER.immediate.respectsLayout⟩⟩
+  | .bool => ⟨[], .immediate, ⟨PER.boolean, PER.boolean.respectsLayout⟩⟩
   /- CR-soon wsturgeon: `PER.option` needs a layout as well. -/
-  | .option => ⟨1, PER.option⟩
-  | .list => ⟨1, PER.list⟩
+  | .option =>
+    ⟨[.layoutPolymorphic], .generalValue,
+      fun ifSome => ⟨PER.option ifSome.val, PER.option.respectsLayout⟩⟩
+  | .list =>
+    ⟨[.layoutPolymorphic], .generalValue,
+      fun element => ⟨PER.list element.val, PER.list.respectsLayout⟩⟩
   | _ => panic! "predefined type not yet implemented"
 
 structure SemanticModuleInContext : Type 0 where
-  absent : List (Option ((arity : Nat) × SemanticTypeConstructor arity))
+  absent : List (Option AnySemanticTypeConstructor)
   present : List (Option SemanticModuleInContext)
 deriving Inhabited
 
@@ -438,7 +524,7 @@ deriving Inhabited
 def SemanticModuleInContext.getTypeConstructor!
     (index : Nat)
     (semanticModule : SemanticModuleInContext)
-    : (arity : Nat) × SemanticTypeConstructor arity :=
+    : AnySemanticTypeConstructor :=
   match semanticModule.absent[index]? with
   | .some (.some typeConstructor) => typeConstructor
   | .some .none => panic! s!"type constructor index not populated: #{index} of {semanticModule.absent.length}"
@@ -446,19 +532,19 @@ def SemanticModuleInContext.getTypeConstructor!
 
 @[simp]
 def SemanticTypeConstructor.instantiatedWithArguments!
-    {arity : Nat}
-    (relation : SemanticTypeConstructor arity)
-    (args : List (PER Value))
-    : PER Value :=
-  match arity with
-  | .zero =>
-    match args with
-    | [] => relation
-    | _ :: _ => panic! s!"semantic type constructor arity mismatch: too many arguments ({arity} left over)"
-  | .succ _ =>
-    match args with
-    | [] => panic! s!"semantic type constructor arity mismatch: not enough arguments (expected {arity} more)"
-    | head :: tail => relation head |>.instantiatedWithArguments! tail
+    : {params : List TypeParameterLayout} → {result : TypeParameterLayout} →
+      SemanticTypeConstructor params result → List PER.WithLayout →
+      PER.InLayout result
+  | [], _, constructor, [] => constructor
+  | [], _, _, _ :: _ =>
+    panic! "semantic type constructor arity mismatch: too many arguments"
+  | _ :: _, _, _, [] =>
+    panic! "semantic type constructor arity mismatch: not enough arguments"
+  | param :: _, _, constructor, ⟨layout, argument, respectsLayout⟩ :: arguments =>
+    if subsumes : layout.subsumes param then
+      constructor ⟨argument, respectsLayout.lift subsumes⟩
+      |>.instantiatedWithArguments! arguments
+    else panic! "type argument's layout does not fit its parameter's layout"
 
 mutual
   @[simp]
@@ -475,15 +561,15 @@ mutual
   @[simp]
   def _root_.Oxbow.Model.TypeDecl.semanticModuleInContext!
       (typeDecl : TypeDecl SemanticTypeConstructor)
-      : (arity : Nat) × SemanticTypeConstructor arity :=
+      : AnySemanticTypeConstructor :=
     match typeDecl.manifest with
-    | .abstract _ constructor => ⟨typeDecl.arity, constructor⟩
+    | .abstract result constructor => ⟨typeDecl.params, result, constructor⟩
     | .manifest _ => panic! "types with manifests not yet implemented"
 
   @[simp]
   def _root_.Oxbow.Model.ModuleItemAbsentAtRuntime.semanticModuleInContext!
       : ModuleItemAbsentAtRuntime SemanticTypeConstructor →
-        Option ((arity : Nat) × SemanticTypeConstructor arity)
+        Option AnySemanticTypeConstructor
     | .typeDecl decl => .some decl.semanticModuleInContext!
     | .law _ | .erased => .none
 
@@ -592,18 +678,18 @@ mutual
     | .typeExtension => panic! "type extensions not yet implemented"
     | .mod m => @m.structuralRelationInScope! Step S context dependencies
     | .val v =>
-      let panicOnFreeTypeVariables (deBruijn : Nat) : PER Value :=
+      let panicOnFreeTypeVariables (deBruijn : Nat) : PER.WithLayout :=
         panic! s!"free type variable in a value declaration: #{deBruijn}"
-      @v.structuralRelationInScope! Step S context dependencies
-        panicOnFreeTypeVariables
+      (@v.structuralRelationInScope! Step S context dependencies
+        panicOnFreeTypeVariables).relation
 
   @[simp]
   def _root_.Oxbow.Model.ValType.structuralRelationInScope!
       {Step} [S : StepRelation Step]
       (context : List SemanticModuleInContext)
       (dependencies : List (String × SemanticModuleInContext))
-      (typeVariables : Nat → PER Value)
-      : ValType SemanticTypeConstructor → PER Value
+      (typeVariables : Nat → PER.WithLayout)
+      : ValType SemanticTypeConstructor → PER.WithLayout
     | .arrow domain codomain =>
       let domain :=
         @domain.structuralRelationInScope! Step S context dependencies
@@ -611,31 +697,35 @@ mutual
       let codomain :=
         @codomain.structuralRelationInScope! Step S context dependencies
           typeVariables
-      @PER.closure Step S domain codomain
+      ⟨.generalValue,
+        @PER.closure Step S domain.relation codomain.relation,
+        PER.closure.respectsLayout⟩
     | .constr c args =>
-      let ⟨arity, ctor⟩ :=
+      let { params := _, result, constructor } : AnySemanticTypeConstructor :=
         match c with
         | .inModule within index =>
           within.resolve! context dependencies |>.getTypeConstructor! index
         | .predef p => p.structuralRelation!
-      args.map
-        (@ValType.structuralRelationInScope! Step S context dependencies
-          typeVariables)
-      |> ctor.instantiatedWithArguments!
+      let instantiated :=
+        args.map
+          (@ValType.structuralRelationInScope! Step S context dependencies
+            typeVariables)
+        |> constructor.instantiatedWithArguments!
+      ⟨result, instantiated.val, instantiated.property⟩
     | .firstClassModule _ => panic! "first-class modules not yet implemented"
     | .object _ _ _ => panic! "object types not yet implemented"
     | .quote _ => panic! "quote types not yet implemented"
     | .poly parameterLayout body =>
-      PER.forAllWhere
-        (fun typeVariable : PER Value =>
-          match parameterLayout with
-          | .fixedLayout layout => typeVariable.RespectsLayout layout
-          | .layoutPolymorphic => True)
-        (fun typeVariable : PER Value =>
-          @body.structuralRelationInScope! Step S context dependencies
-            fun
-            | .zero => typeVariable
-            | .succ pred => typeVariables pred)
+      let instantiated (typeVariable : PER.InLayout parameterLayout) :=
+        @body.structuralRelationInScope! Step S context dependencies
+          fun
+          | .zero => ⟨parameterLayout, typeVariable.val, typeVariable.property⟩
+          | .succ pred => typeVariables pred
+      let instantiatedWithNever := instantiated .never
+      ⟨instantiatedWithNever.layout,
+        PER.forAll (fun typeVariable => (instantiated typeVariable).relation),
+        .ofImplies (fun related => related .never)
+          instantiatedWithNever.respectsLayout⟩
     | .product _ => panic! "products not yet implemented"
     | .var deBruijn => typeVariables deBruijn
 
@@ -648,12 +738,13 @@ mutual
       : Value → Prop :=
     Value.predicateOnValuesInBlock
       (fun moduleBlockValues =>
-        ∀ typeVariables : Nat → PER Value,
-        (typeVariablesRespectLayouts
-          : ∀ deBruijn layout,
-            law.typeParameterLayouts[deBruijn]? = .some (.fixedLayout layout) →
-            (typeVariables deBruijn).RespectsLayout layout) →
-        @law.toProp! Step S context dependencies typeVariables
+        ∀ typeVariables :
+          (deBruijn : Nat) →
+            PER.InLayout
+              (law.typeParameterLayouts[deBruijn]?.getD .layoutPolymorphic),
+        @law.toProp! Step S context dependencies
+          (fun deBruijn =>
+            ⟨_, (typeVariables deBruijn).val, (typeVariables deBruijn).property⟩)
           moduleBlockValues)
 
   @[simp]
@@ -661,7 +752,7 @@ mutual
       {Step} [S : StepRelation Step]
       (context : List SemanticModuleInContext)
       (dependencies : List (String × SemanticModuleInContext))
-      (typeVariables : Nat → PER Value)
+      (typeVariables : Nat → PER.WithLayout)
       (moduleBlockValues : List Value)
       : LawDecl SemanticTypeConstructor → Prop
     | { params, assumptions, conclusion, .. } =>
@@ -678,13 +769,13 @@ mutual
       {Step} [S : StepRelation Step]
       (context : List SemanticModuleInContext)
       (dependencies : List (String × SemanticModuleInContext))
-      (typeVariables : Nat → PER Value)
+      (typeVariables : Nat → PER.WithLayout)
       : LawClause (ValType SemanticTypeConstructor) → LawClause (PER Value)
     | .evaluatesToTrue condition => .evaluatesToTrue condition
     | .comparesEqual typeOfLhsAndRhs lhs rhs =>
       .comparesEqual
         (@typeOfLhsAndRhs.structuralRelationInScope! Step S context dependencies
-          typeVariables)
+          typeVariables).relation
         lhs rhs
 
   @[simp]
@@ -693,7 +784,7 @@ mutual
       (params : List (ValType SemanticTypeConstructor))
       (context : List SemanticModuleInContext)
       (dependencies : List (String × SemanticModuleInContext))
-      (typeVariables : Nat → PER Value)
+      (typeVariables : Nat → PER.WithLayout)
       (moduleBlockValues : List Value)
       (assumptions : List (LawClause (PER Value)))
       (conclusion : LawClause (PER Value))
@@ -701,8 +792,8 @@ mutual
     match params with
     | paramType :: tailParams =>
       let paramSemanticType : PER Value :=
-        @paramType.structuralRelationInScope! Step S context dependencies
-          typeVariables
+        (@paramType.structuralRelationInScope! Step S context dependencies
+          typeVariables).relation
       let deBruijn := tailParams.length
       ∀ param : Value, (wellTyped : paramSemanticType.eq param param) →
       ∀ layout : Layout, (layoutCanRepresentParam : layout.CanRepresent param) →

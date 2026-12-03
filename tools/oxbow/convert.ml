@@ -1149,7 +1149,10 @@ and type_decl
       let t = Ctype.newconstr (Pident id) decl.type_params in
       Abstract { layout = layout_of_jkind ~env decl.type_jkind t }
   in
-  { manifest; arity = decl.type_arity }
+  { manifest
+  ; parameter_layouts =
+      List.map (layout_of_type_parameter ~env) decl.type_params
+  }
 
 and module_type
     ~(env : Env.t)
