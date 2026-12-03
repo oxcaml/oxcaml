@@ -2,24 +2,23 @@ let code f_0 deleted in
 let code loopify(never) size(30) newer_version_of(f_0)
       f_0_1 (bit : imm tagged, bit' : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   (let prim = %int_comp.lt (bit', 0) in
    switch prim
-     | 0 -> k3
-     | 1 -> k2 (0i)
-     where k3 =
+     | 0 -> k1
+     | 1 -> k (0i)
+     where k1 =
        let prim_1 = %int_comp.gt (bit, bit') in
-       cont k2 (prim_1))
-    where k2 (naked_immediate : imm) =
+       goto k (prim_1))
+    where k (naked_immediate : imm) =
       (switch naked_immediate
-         | 0 -> k (0)
-         | 1 -> k2
-         where k2 =
+         | 0 -> ret (0)
+         | 1 -> k
+         where k =
            let prim = %phys_ne (bit, 0) in
            let noteq = %tag_imm (prim) in
-           cont k (noteq))
+           goto ret (noteq))
 in
 let $f_1 = closure f_0_1 @f &toplevel in
 let $. = Block 0 ($f_1) in
-cont done ($.)
+goto ret ($.)

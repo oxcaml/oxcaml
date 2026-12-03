@@ -3,19 +3,16 @@ let code foo_1 deleted in
 let $immstring_1 = "b" in
 let $immstring_0 = "a" in
 let code loopify(never) size(2) newer_version_of(`!_0`)
-      `!_0_1` (param : val)
-        my_closure &my_alloc_region my_depth
-        -> k * k1
-        : val =
+      `!_0_1` (param : val) my_closure &my_alloc_region my_depth : val =
   let Pfield = %block_load.mut.[`0`] (param) in
-  cont k (Pfield)
+  goto ret (Pfield)
 in
 let $`!_2` = closure `!_0_1` @`!` &toplevel in
 let esc_8bits = %block.mut.[`0`].`toplevel` (0) in
 let code inline(never) loopify(never) size(1) newer_version_of(foo_1)
-      foo_1_1 (x : val) my_closure &my_alloc_region my_depth -> k * k1 : val =
+      foo_1_1 (x : val) my_closure &my_alloc_region my_depth : val =
   let Popaque = %opaque (x) in
-  cont k (Popaque)
+  goto ret (Popaque)
 in
 let $foo_3 = closure foo_1_1 @foo &toplevel in
 (let Pfield = %block_load.mut.[`0`] (esc_8bits) in
@@ -25,13 +22,13 @@ let $foo_3 = closure foo_1_1 @foo &toplevel in
     | 1 -> k1)
    where k1 =
      (apply direct(foo_1_1 &toplevel)
-        ($foo_3 : _ -> val) ($immstring_0) -> k1 * error
+        ($foo_3 : _ -> val) ($immstring_0) -> k1
         where k1 (apply_result : val) =
           let Pmakeblock =
             %block.[`0`].`toplevel` (apply_result, $immstring_1)
           in
           let Pmakeblock_1 = %block.[`0`].`toplevel` (Pmakeblock, 0) in
-          cont k (Pmakeblock_1)))
+          goto k (Pmakeblock_1)))
   where k (y : [ 0 | 0 of [ 0 of val * val ] * [ 0 | 0 of val * val ] ]) =
     let $. = Block 0 ($`!_2`, esc_8bits, $foo_3, y) in
-    cont done ($.)
+    goto ret ($.)

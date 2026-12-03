@@ -7,58 +7,54 @@ let code i_3 deleted in
 let code loopify(never) size(19) newer_version_of(f_0)
       f_0_1 (arr : val array)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : [ 0 | 0 of imm tagged ] =
   (let prim = %array_length (arr) in
    let prim_1 = %int_comp.unsigned.lt (0, prim) in
    switch prim_1
-     | 0 -> k2
-     | 1 -> k3)
-    where k3 =
+     | 0 -> k
+     | 1 -> k1)
+    where k1 =
       let Parrayrefs = %array_load.mut (arr, 0) in
-      cont k (Parrayrefs)
-    where k2 =
-      cont k1 pop(regular k1) ($block_1)
+      goto ret (Parrayrefs)
+    where k =
+      goto exn pop(regular exn) ($block_1)
 in
 let $f_2 = closure f_0_1 @f &toplevel in
 let code loopify(never) size(8) newer_version_of(g_1)
       g_1_1 (x : [ 0 | 0 of imm tagged ])
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : [ 0 | 0 of imm tagged ] =
   let a = %array.mut.my_alloc_region (x) in
   let Parrayrefs = %array_load.mut (a, 0) in
-  cont k (Parrayrefs)
+  goto ret (Parrayrefs)
 in
 let $g_3 = closure g_1_1 @g &toplevel in
 let code loopify(never) size(8) newer_version_of(h_2)
       h_2_1 (x : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   let a = %array.mut.my_alloc_region (x) in
   let Parrayrefs = %array_load.`imm`.mut (a, 0) in
-  cont k (Parrayrefs)
+  goto ret (Parrayrefs)
 in
 let $h_4 = closure h_2_1 @h &toplevel in
 let code loopify(never) size(22) newer_version_of(i_3)
       i_3_1 (w : imm tagged, x : val)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   let `region` = %begin_region () in
   (let a = %array.mut.my_alloc_region.local[`region`] (x) in
    (let untagged = %untag_imm (w) in
     switch untagged
-      | 0 -> k3
-      | 1 -> k2 (0))
-     where k3 =
+      | 0 -> k1
+      | 1 -> k (0))
+     where k1 =
        let Parrayrefs = %array_load.`imm`.mut (a, 0) in
-       cont k2 (Parrayrefs))
-    where k2 (region_return : imm tagged) =
+       goto k (Parrayrefs))
+    where k (region_return : imm tagged) =
       let `unit` = %end_region (`region`) in
-      cont k (region_return)
+      goto ret (region_return)
 in
 let $i_5 = closure i_3_1 @i &toplevel in
 let $. = Block 0 ($f_2, $g_3, $h_4, $i_5) in
-cont done ($.)
+goto ret ($.)

@@ -11,50 +11,49 @@ let code of_string_0 deleted in
 let code loopify(never) size(60) newer_version_of(of_string_0)
       of_string_0_1 (str : val)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   apply ccall noalloc &my_alloc_region
     ($`*extern*`.caml_string_notequal : val * val -> val)
       (str, $immstring_0)
-      -> k2 * k1
-    where k2 (Pccall) =
+      -> k
+    where k (Pccall) =
       ((let untagged = %untag_imm (Pccall) in
         switch untagged
-          | 0 -> k (1)
-          | 1 -> k2)
-         where k2 =
+          | 0 -> ret (1)
+          | 1 -> k)
+         where k =
            (apply ccall noalloc &my_alloc_region
               ($`*extern*`.caml_string_notequal : val * val -> val)
                 (str, $immstring_1)
-                -> k2 * k1
-              where k2 (Pccall_1) =
+                -> k
+              where k (Pccall_1) =
                 ((let untagged = %untag_imm (Pccall_1) in
                   switch untagged
-                    | 0 -> k (2)
-                    | 1 -> k2)
-                   where k2 =
+                    | 0 -> ret (2)
+                    | 1 -> k)
+                   where k =
                      (apply ccall noalloc &my_alloc_region
                         ($`*extern*`.caml_string_notequal : val * val -> val)
                           (str, $immstring_2)
-                          -> k2 * k1
-                        where k2 (Pccall_2) =
+                          -> k
+                        where k (Pccall_2) =
                           ((let untagged = %untag_imm (Pccall_2) in
                             switch untagged
-                              | 0 -> k (3)
-                              | 1 -> k2)
-                             where k2 =
+                              | 0 -> ret (3)
+                              | 1 -> k)
+                             where k =
                                (apply ccall noalloc &my_alloc_region
                                   ($`*extern*`.caml_string_notequal
                                    : val * val -> val)
                                     (str, $immstring_3)
-                                    -> k2 * k1
-                                  where k2 (Pccall_3) =
+                                    -> k
+                                  where k (Pccall_3) =
                                     let untagged = %untag_imm (Pccall_3) in
                                     switch untagged
-                                      | 0 -> k (0)
+                                      | 0 -> ret (0)
                                       | 1 ->
-                                        k1 pop(regular k1) ($Pmakeblock_6)))))))
+                                        exn pop(regular exn) ($Pmakeblock_6)))))))
 in
 let $of_string_7 = closure of_string_0_1 @of_string &toplevel in
 let $. = Block 0 ($of_string_7) in
-cont done ($.)
+goto ret ($.)

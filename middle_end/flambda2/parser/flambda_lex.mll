@@ -44,7 +44,6 @@ let keyword_table =
     "cached", KWD_CACHED;
     "closure", KWD_CLOSURE;
     "code", KWD_CODE;
-    "cont", KWD_CONT;
     "default", KWD_DEFAULT;
     "define_root_symbol", KWD_DEFINE_ROOT_SYMBOL;
     "deleted", KWD_DELETED;
@@ -53,11 +52,11 @@ let keyword_table =
     "do_not_inline", KWD_DO_NOT_INLINE;
     "done", KWD_DONE;
     "end", KWD_END;
-    "error", KWD_ERROR;
     "exn", KWD_EXN;
     "float", KWD_FLOAT;
     "float32", KWD_FLOAT32;
     "forward", KWD_FORWARD;
+    "goto", KWD_GOTO;
     "halt_and_catch_fire", KWD_HCF;
     "hint", KWD_HINT;
     "id", KWD_ID;
@@ -93,6 +92,7 @@ let keyword_table =
     "push", KWD_PUSH;
     "rec", KWD_REC;
     "rec_info", KWD_REC_INFO;
+    "ret", KWD_RET;
     "region", KWD_REGION;
     "regular", KWD_REGULAR;
     "reraise", KWD_RERAISE;

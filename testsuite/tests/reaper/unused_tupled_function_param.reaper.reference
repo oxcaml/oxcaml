@@ -12,34 +12,32 @@ in
 let code loopify(never) size(1) newer_version_of(tupled_0) tupled 
       tupled_0_1 (param, param_1)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
-  cont k (1)
+  goto ret (1)
 in
 let $tupled_4 = closure tupled_0_1 @`tupled` &toplevel in
 (let code inline(never) loopify(never) size(1)
        id_1_1 (f)
-         my_closure &my_alloc_region &my_region &my_ghost_region my_depth
-         -> k1 * k2 stack =
-   cont k1 (f)
+         my_closure &my_alloc_region &my_region &my_ghost_region my_depth stack =
+   goto ret (f)
  in
  let $id_5 = closure id_1_1 @`id` &toplevel in
  let over_app_region = %begin_region () in
  let over_app_ghost_region = %begin_ghost_region () in
  apply direct(id_1_1 &toplevel &over_app_region &over_app_ghost_region)
-   $id_5 ($tupled_4) -> k1 * error
+   $id_5 ($tupled_4) -> k1
    where k1 (func) =
-     (apply &toplevel func ($const_block_0) -> k2 * error
+     (apply &toplevel func ($const_block_0) -> k2
         where k2 (param : [ 0 |1 ]) =
           let unboxed_field = %untag_imm (param) in
-          cont k1 (unboxed_field)
+          goto k1 (unboxed_field)
         where k1 (unboxed_field : imm) =
           let naked_immediate = unboxed_field in
           let `unit` = %end_region (over_app_region) in
           let unit_1 = %end_ghost_region (over_app_ghost_region) in
           switch naked_immediate
-            | 0 -> error pop(regular error) ($Pmakeblock_3)
+            | 0 -> exn pop(regular exn) ($Pmakeblock_3)
             | 1 -> k))
   where k =
     let $. = Block 0 ($tupled_4) in
-    cont done ($.)
+    goto ret ($.)

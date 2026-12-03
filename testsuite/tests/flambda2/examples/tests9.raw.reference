@@ -2,52 +2,49 @@
        length_aux_0
          (len : imm tagged, param : [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    (let prim = %is_int (param) in
     let Pisint = %tag_imm (prim) in
     (let untagged = %untag_imm (Pisint) in
      switch untagged
-       | 0 -> k4
-       | 1 -> k1 (len))
-      where k4 =
-        cont k3)
-     where k3 =
+       | 0 -> k2
+       | 1 -> ret (len))
+      where k2 =
+        goto k1)
+     where k1 =
        let Pfield = %block_load.[`1`] (param) in
        let int_add = %int_barith.add (len, 1) in
        apply direct(length_aux_0 &my_alloc_region)
          (my_closure ~ depth my_depth -> next_depth : _ -> imm tagged)
            (int_add, Pfield)
-           -> k1 * k2
+           -> ret
  in
  let code size(5)
        length_1 (l : [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let length_aux = %project_value_slot.[length].[length_aux] (my_closure) in
    apply direct(length_aux_0 &my_alloc_region)
-     (length_aux : _ -> imm tagged) (0, l) -> k1 * k2
+     (length_aux : _ -> imm tagged) (0, l) -> ret
  in
  let code rec loopify(default tailrec) size(28)
        rev_append_2
          (l1 : [ 0 | 0 of val * [ 0 | 0 of val * val ] ],
           l2 : [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : [ 0 | 0 of val * [ 0 | 0 of val * val ] ] =
    let next_depth = rec_info (succ my_depth) in
    (let prim = %is_int (l1) in
     let Pisint = %tag_imm (prim) in
     (let untagged = %untag_imm (Pisint) in
      switch untagged
-       | 0 -> k4
-       | 1 -> k1 (l2))
-      where k4 =
-        cont k3)
-     where k3 =
+       | 0 -> k2
+       | 1 -> ret (l2))
+      where k2 =
+        goto k1)
+     where k1 =
        let Pfield = %block_load.[`0`] (l1) in
        let Pmakeblock = %block.[`0`].my_alloc_region (Pfield, l2) in
        let Pfield_1 = %block_load.[`1`] (l1) in
@@ -55,7 +52,7 @@
          (my_closure ~ depth my_depth -> next_depth
           : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
            (Pfield_1, Pmakeblock)
-           -> k1 * k2
+           -> ret
  in
  let $immstring_0 = "tests9.ml" in
  let $const_block_1 = Block 0 ($immstring_0, 39, 52) in
@@ -65,38 +62,37 @@
  let code rec loopify(default tailrec) size(42)
        chop_3 (k : imm tagged, l : [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : [ 0 | 0 of val * [ 0 | 0 of val * val ] ] =
    let next_depth = rec_info (succ my_depth) in
    (let prim = %phys_eq (k, 0) in
     let eq = %tag_imm (prim) in
     (let untagged = %untag_imm (eq) in
      switch untagged
-       | 0 -> k4
-       | 1 -> k1 (l))
-      where k4 =
-        cont k3)
-     where k3 =
+       | 0 -> k2
+       | 1 -> ret (l))
+      where k2 =
+        goto k1)
+     where k1 =
        ((let prim = %is_int (l) in
          let Pisint = %tag_imm (prim) in
          (let untagged = %untag_imm (Pisint) in
           switch untagged
-            | 0 -> k5
-            | 1 -> k6)
-           where k6 =
-             cont k3
-           where k5 =
-             cont k4)
-          where k4 =
+            | 0 -> k3
+            | 1 -> k4)
+           where k4 =
+             goto k1
+           where k3 =
+             goto k2)
+          where k2 =
             let Pfield = %block_load.[`1`] (l) in
             let int_sub = %int_barith.sub (k, 1) in
             apply direct(chop_3 &my_alloc_region)
               (my_closure ~ depth my_depth -> next_depth
                : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
                 (int_sub, Pfield)
-                -> k1 * k2
-          where k3 =
-            cont k2 pop(regular k2) ($Pmakeblock_2))
+                -> ret
+          where k1 =
+            goto exn pop(regular exn) ($Pmakeblock_2))
  in
  let code rec loopify(default tailrec) size(119)
        rev_merge_5
@@ -104,7 +100,6 @@
           l2 : [ 0 | 0 of val * [ 0 | 0 of val * val ] ],
           accu : [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : [ 0 | 0 of val * [ 0 | 0 of val * val ] ] =
    let next_depth = rec_info (succ my_depth) in
    let rev_append = %project_value_slot.[rev_merge].[rev_append] (my_closure)
@@ -114,52 +109,52 @@
     let Pisint = %tag_imm (prim) in
     (let untagged = %untag_imm (Pisint) in
      switch untagged
-       | 0 -> k5
-       | 1 -> k6)
-      where k6 =
-        cont k3
-      where k5 =
-        cont k4)
-     where k4 =
+       | 0 -> k3
+       | 1 -> k4)
+      where k4 =
+        goto k1
+      where k3 =
+        goto k2)
+     where k2 =
        ((let prim = %is_int (l2) in
          let Pisint = %tag_imm (prim) in
          (let untagged = %untag_imm (Pisint) in
           switch untagged
-            | 0 -> k6
-            | 1 -> k7)
-           where k7 =
-             cont k4
-           where k6 =
-             cont k5)
-          where k5 =
+            | 0 -> k4
+            | 1 -> k5)
+           where k5 =
+             goto k2
+           where k4 =
+             goto k3)
+          where k3 =
             let t2 = %block_load.[`1`] (l2) in
             let h2 = %block_load.[`0`] (l2) in
             let t1 = %block_load.[`1`] (l1) in
             let h1 = %block_load.[`0`] (l1) in
-            (apply &my_alloc_region cmp (h1, h2) -> k5 * k2
-               where k5 (c : imm tagged) =
+            (apply &my_alloc_region cmp (h1, h2) -> k3
+               where k3 (c : imm tagged) =
                  ((let prim = %phys_eq (c, 0) in
                    let eq = %tag_imm (prim) in
                    (let untagged = %untag_imm (eq) in
                     switch untagged
-                      | 0 -> k7
-                      | 1 -> k8)
-                     where k8 =
-                       cont k5
-                     where k7 =
-                       cont k6)
-                    where k6 =
+                      | 0 -> k5
+                      | 1 -> k6)
+                     where k6 =
+                       goto k3
+                     where k5 =
+                       goto k4)
+                    where k4 =
                       ((let prim = %int_comp.lt (c, 0) in
                         let int_lessthan = %tag_imm (prim) in
                         (let untagged = %untag_imm (int_lessthan) in
                          switch untagged
-                           | 0 -> k8
-                           | 1 -> k9)
-                          where k9 =
-                            cont k6
-                          where k8 =
-                            cont k7)
-                         where k7 =
+                           | 0 -> k6
+                           | 1 -> k7)
+                          where k7 =
+                            goto k4
+                          where k6 =
+                            goto k5)
+                         where k5 =
                            let Pmakeblock =
                              %block.[`0`].my_alloc_region (h2, accu)
                            in
@@ -169,8 +164,8 @@
                                 [ 0 | 0 of val * [ 0 | 0 of val * val ] ]
                               )
                                (l1, t2, Pmakeblock)
-                               -> k1 * k2
-                         where k6 =
+                               -> ret
+                         where k4 =
                            let Pmakeblock =
                              %block.[`0`].my_alloc_region (h1, accu)
                            in
@@ -180,8 +175,8 @@
                                 [ 0 | 0 of val * [ 0 | 0 of val * val ] ]
                               )
                                (t1, l2, Pmakeblock)
-                               -> k1 * k2)
-                    where k5 =
+                               -> ret)
+                    where k3 =
                       let Pmakeblock =
                         %block.[`0`].my_alloc_region (h1, accu)
                       in
@@ -189,17 +184,17 @@
                         (my_closure ~ depth my_depth -> next_depth
                          : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
                           (t1, t2, Pmakeblock)
-                          -> k1 * k2))
-          where k4 =
+                          -> ret))
+          where k2 =
             apply direct(rev_append_2 &my_alloc_region)
               (rev_append : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
                 (l1, accu)
-                -> k1 * k2)
-     where k3 =
+                -> ret)
+     where k1 =
        apply direct(rev_append_2 &my_alloc_region)
          (rev_append : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
            (l2, accu)
-           -> k1 * k2
+           -> ret
  in
  let code rec loopify(default tailrec) size(119)
        rev_merge_rev_6
@@ -207,7 +202,6 @@
           l2 : [ 0 | 0 of val * [ 0 | 0 of val * val ] ],
           accu : [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : [ 0 | 0 of val * [ 0 | 0 of val * val ] ] =
    let next_depth = rec_info (succ my_depth) in
    let rev_append =
@@ -218,52 +212,52 @@
     let Pisint = %tag_imm (prim) in
     (let untagged = %untag_imm (Pisint) in
      switch untagged
-       | 0 -> k5
-       | 1 -> k6)
-      where k6 =
-        cont k3
-      where k5 =
-        cont k4)
-     where k4 =
+       | 0 -> k3
+       | 1 -> k4)
+      where k4 =
+        goto k1
+      where k3 =
+        goto k2)
+     where k2 =
        ((let prim = %is_int (l2) in
          let Pisint = %tag_imm (prim) in
          (let untagged = %untag_imm (Pisint) in
           switch untagged
-            | 0 -> k6
-            | 1 -> k7)
-           where k7 =
-             cont k4
-           where k6 =
-             cont k5)
-          where k5 =
+            | 0 -> k4
+            | 1 -> k5)
+           where k5 =
+             goto k2
+           where k4 =
+             goto k3)
+          where k3 =
             let t2 = %block_load.[`1`] (l2) in
             let h2 = %block_load.[`0`] (l2) in
             let t1 = %block_load.[`1`] (l1) in
             let h1 = %block_load.[`0`] (l1) in
-            (apply &my_alloc_region cmp (h1, h2) -> k5 * k2
-               where k5 (c : imm tagged) =
+            (apply &my_alloc_region cmp (h1, h2) -> k3
+               where k3 (c : imm tagged) =
                  ((let prim = %phys_eq (c, 0) in
                    let eq = %tag_imm (prim) in
                    (let untagged = %untag_imm (eq) in
                     switch untagged
-                      | 0 -> k7
-                      | 1 -> k8)
-                     where k8 =
-                       cont k5
-                     where k7 =
-                       cont k6)
-                    where k6 =
+                      | 0 -> k5
+                      | 1 -> k6)
+                     where k6 =
+                       goto k3
+                     where k5 =
+                       goto k4)
+                    where k4 =
                       ((let prim = %int_comp.gt (c, 0) in
                         let int_greaterthan = %tag_imm (prim) in
                         (let untagged = %untag_imm (int_greaterthan) in
                          switch untagged
-                           | 0 -> k8
-                           | 1 -> k9)
-                          where k9 =
-                            cont k6
-                          where k8 =
-                            cont k7)
-                         where k7 =
+                           | 0 -> k6
+                           | 1 -> k7)
+                          where k7 =
+                            goto k4
+                          where k6 =
+                            goto k5)
+                         where k5 =
                            let Pmakeblock =
                              %block.[`0`].my_alloc_region (h2, accu)
                            in
@@ -273,8 +267,8 @@
                                 [ 0 | 0 of val * [ 0 | 0 of val * val ] ]
                               )
                                (l1, t2, Pmakeblock)
-                               -> k1 * k2
-                         where k6 =
+                               -> ret
+                         where k4 =
                            let Pmakeblock =
                              %block.[`0`].my_alloc_region (h1, accu)
                            in
@@ -284,8 +278,8 @@
                                 [ 0 | 0 of val * [ 0 | 0 of val * val ] ]
                               )
                                (t1, l2, Pmakeblock)
-                               -> k1 * k2)
-                    where k5 =
+                               -> ret)
+                    where k3 =
                       let Pmakeblock =
                         %block.[`0`].my_alloc_region (h1, accu)
                       in
@@ -293,22 +287,21 @@
                         (my_closure ~ depth my_depth -> next_depth
                          : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
                           (t1, t2, Pmakeblock)
-                          -> k1 * k2))
-          where k4 =
+                          -> ret))
+          where k2 =
             apply direct(rev_append_2 &my_alloc_region)
               (rev_append : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
                 (l1, accu)
-                -> k1 * k2)
-     where k3 =
+                -> ret)
+     where k1 =
        apply direct(rev_append_2 &my_alloc_region)
          (rev_append : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
            (l2, accu)
-           -> k1 * k2
+           -> ret
  in
  let code rec size(696)
        sort_7 (n : imm tagged, l : [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : [ 0 | 0 of val * [ 0 | 0 of val * val ] ] =
    let next_depth = rec_info (succ my_depth) in
    let chop = %project_value_slot.[sort].[chop] (my_closure) in
@@ -322,62 +315,62 @@
     let int_notequal = %tag_imm (prim) in
     (let untagged = %untag_imm (int_notequal) in
      switch untagged
-       | 0 -> k6
-       | 1 -> k7)
-      where k7 =
-        cont k4
-      where k6 =
-        cont k5)
-     where k5 =
+       | 0 -> k4
+       | 1 -> k5)
+      where k5 =
+        goto k2
+      where k4 =
+        goto k3)
+     where k3 =
        ((let prim = %is_int (l) in
          let Pisint = %tag_imm (prim) in
          (let untagged = %untag_imm (Pisint) in
           switch untagged
-            | 0 -> k6
-            | 1 -> k7)
-           where k7 =
-             cont k3
-           where k6 =
-             cont k5)
-          where k5 =
+            | 0 -> k4
+            | 1 -> k5)
+           where k5 =
+             goto k1
+           where k4 =
+             goto k3)
+          where k3 =
             let `*match*` = %block_load.[`1`] (l) in
             ((let prim = %is_int (`*match*`) in
               let Pisint = %tag_imm (prim) in
               (let untagged = %untag_imm (Pisint) in
                switch untagged
-                 | 0 -> k6
-                 | 1 -> k7)
-                where k7 =
-                  cont k3
-                where k6 =
-                  cont k5)
-               where k5 =
+                 | 0 -> k4
+                 | 1 -> k5)
+                where k5 =
+                  goto k1
+                where k4 =
+                  goto k3)
+               where k3 =
                  let x2 = %block_load.[`0`] (`*match*`) in
                  let x1 = %block_load.[`0`] (l) in
-                 (apply &my_alloc_region cmp (x1, x2) -> k5 * k2
-                    where k5 (c : imm tagged) =
+                 (apply &my_alloc_region cmp (x1, x2) -> k3
+                    where k3 (c : imm tagged) =
                       ((let prim = %phys_eq (c, 0) in
                         let eq = %tag_imm (prim) in
                         (let untagged = %untag_imm (eq) in
                          switch untagged
-                           | 0 -> k7
-                           | 1 -> k8)
-                          where k8 =
-                            cont k5
-                          where k7 =
-                            cont k6)
-                         where k6 =
+                           | 0 -> k5
+                           | 1 -> k6)
+                          where k6 =
+                            goto k3
+                          where k5 =
+                            goto k4)
+                         where k4 =
                            ((let prim = %int_comp.lt (c, 0) in
                              let int_lessthan = %tag_imm (prim) in
                              (let untagged = %untag_imm (int_lessthan) in
                               switch untagged
-                                | 0 -> k8
-                                | 1 -> k9)
-                               where k9 =
-                                 cont k6
-                               where k8 =
-                                 cont k7)
-                              where k7 =
+                                | 0 -> k6
+                                | 1 -> k7)
+                               where k7 =
+                                 goto k4
+                               where k6 =
+                                 goto k5)
+                              where k5 =
                                 let Pmakeblock =
                                   %block.[`0`].my_alloc_region (x1, 0)
                                 in
@@ -385,8 +378,8 @@
                                   %block.[`0`].my_alloc_region
                                     (x2, Pmakeblock)
                                 in
-                                cont k1 (Pmakeblock_1)
-                              where k6 =
+                                goto ret (Pmakeblock_1)
+                              where k4 =
                                 let Pmakeblock =
                                   %block.[`0`].my_alloc_region (x2, 0)
                                 in
@@ -394,91 +387,91 @@
                                   %block.[`0`].my_alloc_region
                                     (x1, Pmakeblock)
                                 in
-                                cont k1 (Pmakeblock_1))
-                         where k5 =
+                                goto ret (Pmakeblock_1))
+                         where k3 =
                            let Pmakeblock =
                              %block.[`0`].my_alloc_region (x1, 0)
                            in
-                           cont k1 (Pmakeblock)))))
-     where k4 =
+                           goto ret (Pmakeblock)))))
+     where k2 =
        ((let prim = %int_comp.ne (n, 3) in
          let int_notequal = %tag_imm (prim) in
          (let untagged = %untag_imm (int_notequal) in
           switch untagged
-            | 0 -> k5
-            | 1 -> k6)
-           where k6 =
-             cont k3
-           where k5 =
-             cont k4)
-          where k4 =
+            | 0 -> k3
+            | 1 -> k4)
+           where k4 =
+             goto k1
+           where k3 =
+             goto k2)
+          where k2 =
             ((let prim = %is_int (l) in
               let Pisint = %tag_imm (prim) in
               (let untagged = %untag_imm (Pisint) in
                switch untagged
-                 | 0 -> k5
-                 | 1 -> k6)
-                where k6 =
-                  cont k3
-                where k5 =
-                  cont k4)
-               where k4 =
+                 | 0 -> k3
+                 | 1 -> k4)
+                where k4 =
+                  goto k1
+                where k3 =
+                  goto k2)
+               where k2 =
                  let `*match*` = %block_load.[`1`] (l) in
                  ((let prim = %is_int (`*match*`) in
                    let Pisint = %tag_imm (prim) in
                    (let untagged = %untag_imm (Pisint) in
                     switch untagged
-                      | 0 -> k5
-                      | 1 -> k6)
-                     where k6 =
-                       cont k3
-                     where k5 =
-                       cont k4)
-                    where k4 =
+                      | 0 -> k3
+                      | 1 -> k4)
+                     where k4 =
+                       goto k1
+                     where k3 =
+                       goto k2)
+                    where k2 =
                       let `*match*_1` = %block_load.[`1`] (`*match*`) in
                       ((let prim = %is_int (`*match*_1`) in
                         let Pisint = %tag_imm (prim) in
                         (let untagged = %untag_imm (Pisint) in
                          switch untagged
-                           | 0 -> k5
-                           | 1 -> k6)
-                          where k6 =
-                            cont k3
-                          where k5 =
-                            cont k4)
-                         where k4 =
+                           | 0 -> k3
+                           | 1 -> k4)
+                          where k4 =
+                            goto k1
+                          where k3 =
+                            goto k2)
+                         where k2 =
                            let x3 = %block_load.[`0`] (`*match*_1`) in
                            let x2 = %block_load.[`0`] (`*match*`) in
                            let x1 = %block_load.[`0`] (l) in
-                           (apply &my_alloc_region cmp (x1, x2) -> k4 * k2
-                              where k4 (c : imm tagged) =
+                           (apply &my_alloc_region cmp (x1, x2) -> k2
+                              where k2 (c : imm tagged) =
                                 ((let prim = %phys_eq (c, 0) in
                                   let eq = %tag_imm (prim) in
                                   (let untagged = %untag_imm (eq) in
                                    switch untagged
-                                     | 0 -> k6
-                                     | 1 -> k7)
-                                    where k7 =
-                                      cont k4
-                                    where k6 =
-                                      cont k5)
-                                   where k5 =
+                                     | 0 -> k4
+                                     | 1 -> k5)
+                                    where k5 =
+                                      goto k2
+                                    where k4 =
+                                      goto k3)
+                                   where k3 =
                                      ((let prim = %int_comp.lt (c, 0) in
                                        let int_lessthan = %tag_imm (prim) in
                                        (let untagged =
                                           %untag_imm (int_lessthan)
                                         in
                                         switch untagged
-                                          | 0 -> k7
-                                          | 1 -> k8)
-                                         where k8 =
-                                           cont k5
-                                         where k7 =
-                                           cont k6)
-                                        where k6 =
+                                          | 0 -> k5
+                                          | 1 -> k6)
+                                         where k6 =
+                                           goto k3
+                                         where k5 =
+                                           goto k4)
+                                        where k4 =
                                           (apply &my_alloc_region
-                                             cmp (x1, x3) -> k6 * k2
-                                             where k6 (c_1 : imm tagged) =
+                                             cmp (x1, x3) -> k4
+                                             where k4 (c_1 : imm tagged) =
                                                ((let prim = %phys_eq (c_1, 0)
                                                  in
                                                  let eq = %tag_imm (prim) in
@@ -486,13 +479,13 @@
                                                     %untag_imm (eq)
                                                   in
                                                   switch untagged
-                                                    | 0 -> k8
-                                                    | 1 -> k9)
-                                                   where k9 =
-                                                     cont k6
-                                                   where k8 =
-                                                     cont k7)
-                                                  where k7 =
+                                                    | 0 -> k6
+                                                    | 1 -> k7)
+                                                   where k7 =
+                                                     goto k4
+                                                   where k6 =
+                                                     goto k5)
+                                                  where k5 =
                                                     ((let prim =
                                                         %int_comp.lt (c_1, 0)
                                                       in
@@ -504,19 +497,19 @@
                                                            (int_lessthan)
                                                        in
                                                        switch untagged
-                                                         | 0 -> k9
-                                                         | 1 -> k10)
-                                                        where k10 =
-                                                          cont k7
-                                                        where k9 =
-                                                          cont k8)
-                                                       where k8 =
+                                                         | 0 -> k7
+                                                         | 1 -> k8)
+                                                        where k8 =
+                                                          goto k5
+                                                        where k7 =
+                                                          goto k6)
+                                                       where k6 =
                                                          (apply
                                                                  &my_alloc_region
                                                             cmp
                                                               (x2, x3)
-                                                              -> k8 * k2
-                                                            where k8
+                                                              -> k6
+                                                            where k6
                                                                     (
                                                                     c_2 :
                                                                     imm tagged) =
@@ -535,16 +528,16 @@
                                                                     (eq)
                                                                  in
                                                                  switch untagged
-                                                                   | 0 -> k10
-                                                                   | 1 -> k11)
+                                                                   | 0 -> k8
+                                                                   | 1 -> k9)
                                                                   where 
-                                                                    k11 =
-                                                                    cont k8
+                                                                    k9 =
+                                                                    goto k6
                                                                   where 
-                                                                    k10 =
-                                                                    cont k9)
+                                                                    k8 =
+                                                                    goto k7)
                                                                  where 
-                                                                   k9 =
+                                                                   k7 =
                                                                    ((let prim =
                                                                     %int_comp.lt
                                                                     (c_2, 0)
@@ -558,37 +551,36 @@
                                                                     (int_lessthan)
                                                                     in
                                                                     switch untagged
-                                                                    | 0 ->
-                                                                    k11
+                                                                    | 0 -> k9
                                                                     | 1 ->
-                                                                    k12)
-                                                                    where 
-                                                                    k12 =
-                                                                    cont k9
-                                                                    where 
-                                                                    k11 =
-                                                                    cont k10)
+                                                                    k10)
                                                                     where 
                                                                     k10 =
-                                                                    let Pmakeblock =
-                                                                    %block.[`0`].my_alloc_region
-                                                                    (x1, 0)
-                                                                    in
-                                                                    let Pmakeblock_1 =
-                                                                    %block.[`0`].my_alloc_region
-                                                                    (x2,
-                                                                    Pmakeblock)
-                                                                    in
-                                                                    let Pmakeblock_2 =
-                                                                    %block.[`0`].my_alloc_region
-                                                                    (x3,
-                                                                    Pmakeblock_1)
-                                                                    in
-                                                                    cont 
-                                                                    k1
-                                                                    (Pmakeblock_2)
+                                                                    goto k7
                                                                     where 
                                                                     k9 =
+                                                                    goto k8)
+                                                                    where 
+                                                                    k8 =
+                                                                    let Pmakeblock =
+                                                                    %block.[`0`].my_alloc_region
+                                                                    (x1, 0)
+                                                                    in
+                                                                    let Pmakeblock_1 =
+                                                                    %block.[`0`].my_alloc_region
+                                                                    (x2,
+                                                                    Pmakeblock)
+                                                                    in
+                                                                    let Pmakeblock_2 =
+                                                                    %block.[`0`].my_alloc_region
+                                                                    (x3,
+                                                                    Pmakeblock_1)
+                                                                    in
+                                                                    goto 
+                                                                    ret
+                                                                    (Pmakeblock_2)
+                                                                    where 
+                                                                    k7 =
                                                                     let Pmakeblock =
                                                                     %block.[`0`].my_alloc_region
                                                                     (x1, 0)
@@ -603,11 +595,11 @@
                                                                     (x2,
                                                                     Pmakeblock_1)
                                                                     in
-                                                                    cont 
-                                                                    k1
+                                                                    goto 
+                                                                    ret
                                                                     (Pmakeblock_2))
                                                                  where 
-                                                                   k8 =
+                                                                   k6 =
                                                                    let Pmakeblock =
                                                                     %block.[`0`].my_alloc_region
                                                                     (x1, 0)
@@ -617,10 +609,10 @@
                                                                     (x2,
                                                                     Pmakeblock)
                                                                    in
-                                                                   cont 
-                                                                   k1
+                                                                   goto 
+                                                                   ret
                                                                     (Pmakeblock_1)))
-                                                       where k7 =
+                                                       where k5 =
                                                          let Pmakeblock =
                                                            %block.[`0`].my_alloc_region
                                                              (x3, 0)
@@ -634,9 +626,9 @@
                                                              (x2,
                                                               Pmakeblock_1)
                                                          in
-                                                         cont k1
+                                                         goto ret
                                                                 (Pmakeblock_2))
-                                                  where k6 =
+                                                  where k4 =
                                                     let Pmakeblock =
                                                       %block.[`0`].my_alloc_region
                                                         (x1, 0)
@@ -645,11 +637,11 @@
                                                       %block.[`0`].my_alloc_region
                                                         (x2, Pmakeblock)
                                                     in
-                                                    cont k1 (Pmakeblock_1)))
-                                        where k5 =
+                                                    goto ret (Pmakeblock_1)))
+                                        where k3 =
                                           (apply &my_alloc_region
-                                             cmp (x2, x3) -> k5 * k2
-                                             where k5 (c_1 : imm tagged) =
+                                             cmp (x2, x3) -> k3
+                                             where k3 (c_1 : imm tagged) =
                                                ((let prim = %phys_eq (c_1, 0)
                                                  in
                                                  let eq = %tag_imm (prim) in
@@ -657,13 +649,13 @@
                                                     %untag_imm (eq)
                                                   in
                                                   switch untagged
-                                                    | 0 -> k7
-                                                    | 1 -> k8)
-                                                   where k8 =
-                                                     cont k5
-                                                   where k7 =
-                                                     cont k6)
-                                                  where k6 =
+                                                    | 0 -> k5
+                                                    | 1 -> k6)
+                                                   where k6 =
+                                                     goto k3
+                                                   where k5 =
+                                                     goto k4)
+                                                  where k4 =
                                                     ((let prim =
                                                         %int_comp.lt (c_1, 0)
                                                       in
@@ -675,19 +667,19 @@
                                                            (int_lessthan)
                                                        in
                                                        switch untagged
-                                                         | 0 -> k8
-                                                         | 1 -> k9)
-                                                        where k9 =
-                                                          cont k6
-                                                        where k8 =
-                                                          cont k7)
-                                                       where k7 =
+                                                         | 0 -> k6
+                                                         | 1 -> k7)
+                                                        where k7 =
+                                                          goto k4
+                                                        where k6 =
+                                                          goto k5)
+                                                       where k5 =
                                                          (apply
                                                                  &my_alloc_region
                                                             cmp
                                                               (x1, x3)
-                                                              -> k7 * k2
-                                                            where k7
+                                                              -> k5
+                                                            where k5
                                                                     (
                                                                     c_2 :
                                                                     imm tagged) =
@@ -706,16 +698,16 @@
                                                                     (eq)
                                                                  in
                                                                  switch untagged
-                                                                   | 0 -> k9
-                                                                   | 1 -> k10)
+                                                                   | 0 -> k7
+                                                                   | 1 -> k8)
                                                                   where 
-                                                                    k10 =
-                                                                    cont k7
+                                                                    k8 =
+                                                                    goto k5
                                                                   where 
-                                                                    k9 =
-                                                                    cont k8)
+                                                                    k7 =
+                                                                    goto k6)
                                                                  where 
-                                                                   k8 =
+                                                                   k6 =
                                                                    ((let prim =
                                                                     %int_comp.lt
                                                                     (c_2, 0)
@@ -729,37 +721,35 @@
                                                                     (int_lessthan)
                                                                     in
                                                                     switch untagged
-                                                                    | 0 ->
-                                                                    k10
-                                                                    | 1 ->
-                                                                    k11)
-                                                                    where 
-                                                                    k11 =
-                                                                    cont k8
-                                                                    where 
-                                                                    k10 =
-                                                                    cont k9)
+                                                                    | 0 -> k8
+                                                                    | 1 -> k9)
                                                                     where 
                                                                     k9 =
-                                                                    let Pmakeblock =
-                                                                    %block.[`0`].my_alloc_region
-                                                                    (x2, 0)
-                                                                    in
-                                                                    let Pmakeblock_1 =
-                                                                    %block.[`0`].my_alloc_region
-                                                                    (x1,
-                                                                    Pmakeblock)
-                                                                    in
-                                                                    let Pmakeblock_2 =
-                                                                    %block.[`0`].my_alloc_region
-                                                                    (x3,
-                                                                    Pmakeblock_1)
-                                                                    in
-                                                                    cont 
-                                                                    k1
-                                                                    (Pmakeblock_2)
+                                                                    goto k6
                                                                     where 
                                                                     k8 =
+                                                                    goto k7)
+                                                                    where 
+                                                                    k7 =
+                                                                    let Pmakeblock =
+                                                                    %block.[`0`].my_alloc_region
+                                                                    (x2, 0)
+                                                                    in
+                                                                    let Pmakeblock_1 =
+                                                                    %block.[`0`].my_alloc_region
+                                                                    (x1,
+                                                                    Pmakeblock)
+                                                                    in
+                                                                    let Pmakeblock_2 =
+                                                                    %block.[`0`].my_alloc_region
+                                                                    (x3,
+                                                                    Pmakeblock_1)
+                                                                    in
+                                                                    goto 
+                                                                    ret
+                                                                    (Pmakeblock_2)
+                                                                    where 
+                                                                    k6 =
                                                                     let Pmakeblock =
                                                                     %block.[`0`].my_alloc_region
                                                                     (x2, 0)
@@ -774,11 +764,11 @@
                                                                     (x1,
                                                                     Pmakeblock_1)
                                                                     in
-                                                                    cont 
-                                                                    k1
+                                                                    goto 
+                                                                    ret
                                                                     (Pmakeblock_2))
                                                                  where 
-                                                                   k7 =
+                                                                   k5 =
                                                                    let Pmakeblock =
                                                                     %block.[`0`].my_alloc_region
                                                                     (x2, 0)
@@ -788,10 +778,10 @@
                                                                     (x1,
                                                                     Pmakeblock)
                                                                    in
-                                                                   cont 
-                                                                   k1
+                                                                   goto 
+                                                                   ret
                                                                     (Pmakeblock_1)))
-                                                       where k6 =
+                                                       where k4 =
                                                          let Pmakeblock =
                                                            %block.[`0`].my_alloc_region
                                                              (x3, 0)
@@ -805,9 +795,9 @@
                                                              (x1,
                                                               Pmakeblock_1)
                                                          in
-                                                         cont k1
+                                                         goto ret
                                                                 (Pmakeblock_2))
-                                                  where k5 =
+                                                  where k3 =
                                                     let Pmakeblock =
                                                       %block.[`0`].my_alloc_region
                                                         (x2, 0)
@@ -816,23 +806,23 @@
                                                       %block.[`0`].my_alloc_region
                                                         (x1, Pmakeblock)
                                                     in
-                                                    cont k1 (Pmakeblock_1))))
-                                   where k4 =
+                                                    goto ret (Pmakeblock_1))))
+                                   where k2 =
                                      (apply &my_alloc_region
-                                        cmp (x2, x3) -> k4 * k2
-                                        where k4 (c_1 : imm tagged) =
+                                        cmp (x2, x3) -> k2
+                                        where k2 (c_1 : imm tagged) =
                                           ((let prim = %phys_eq (c_1, 0) in
                                             let eq = %tag_imm (prim) in
                                             (let untagged = %untag_imm (eq)
                                              in
                                              switch untagged
-                                               | 0 -> k6
-                                               | 1 -> k7)
-                                              where k7 =
-                                                cont k4
-                                              where k6 =
-                                                cont k5)
-                                             where k5 =
+                                               | 0 -> k4
+                                               | 1 -> k5)
+                                              where k5 =
+                                                goto k2
+                                              where k4 =
+                                                goto k3)
+                                             where k3 =
                                                ((let prim =
                                                    %int_comp.lt (c_1, 0)
                                                  in
@@ -843,13 +833,13 @@
                                                     %untag_imm (int_lessthan)
                                                   in
                                                   switch untagged
-                                                    | 0 -> k7
-                                                    | 1 -> k8)
-                                                   where k8 =
-                                                     cont k5
-                                                   where k7 =
-                                                     cont k6)
-                                                  where k6 =
+                                                    | 0 -> k5
+                                                    | 1 -> k6)
+                                                   where k6 =
+                                                     goto k3
+                                                   where k5 =
+                                                     goto k4)
+                                                  where k4 =
                                                     let Pmakeblock =
                                                       %block.[`0`].my_alloc_region
                                                         (x2, 0)
@@ -858,8 +848,8 @@
                                                       %block.[`0`].my_alloc_region
                                                         (x3, Pmakeblock)
                                                     in
-                                                    cont k1 (Pmakeblock_1)
-                                                  where k5 =
+                                                    goto ret (Pmakeblock_1)
+                                                  where k3 =
                                                     let Pmakeblock =
                                                       %block.[`0`].my_alloc_region
                                                         (x3, 0)
@@ -868,44 +858,43 @@
                                                       %block.[`0`].my_alloc_region
                                                         (x2, Pmakeblock)
                                                     in
-                                                    cont k1 (Pmakeblock_1))
-                                             where k4 =
+                                                    goto ret (Pmakeblock_1))
+                                             where k2 =
                                                let Pmakeblock =
                                                  %block.[`0`].my_alloc_region
                                                    (x2, 0)
                                                in
-                                               cont k1 (Pmakeblock)))))))))
-     where k3 =
+                                               goto ret (Pmakeblock)))))))))
+     where k1 =
        let prim = %untag_imm (1) in
        let n1 = %int_shift.asr (n, prim) in
        let n2 = %int_barith.sub (n, n1) in
        (apply direct(chop_3 &my_alloc_region)
           (chop : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
             (n1, l)
-            -> k3 * k2
-          where k3 (l2 : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
+            -> k1
+          where k1 (l2 : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
             (apply direct(rev_sort_8 &my_alloc_region)
                (rev_sort ~ depth my_depth -> next_depth
                 : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
                  (n1, l)
-                 -> k3 * k2
-               where k3 (s1 : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
+                 -> k1
+               where k1 (s1 : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
                  (apply direct(rev_sort_8 &my_alloc_region)
                     (rev_sort ~ depth my_depth -> next_depth
                      : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
                       (n2, l2)
-                      -> k3 * k2
-                    where k3 (s2 : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
+                      -> k1
+                    where k1 (s2 : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
                       apply direct(rev_merge_rev_6 &my_alloc_region)
                         (rev_merge_rev
                          : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
                           (s1, s2, 0)
-                          -> k1 * k2)))
+                          -> ret)))
  and code rec size(696)
        rev_sort_8
          (n : imm tagged, l : [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : [ 0 | 0 of val * [ 0 | 0 of val * val ] ] =
    let next_depth = rec_info (succ my_depth) in
    let chop = %project_value_slot.[rev_sort].[chop] (my_closure) in
@@ -919,62 +908,62 @@
     let int_notequal = %tag_imm (prim) in
     (let untagged = %untag_imm (int_notequal) in
      switch untagged
-       | 0 -> k6
-       | 1 -> k7)
-      where k7 =
-        cont k4
-      where k6 =
-        cont k5)
-     where k5 =
+       | 0 -> k4
+       | 1 -> k5)
+      where k5 =
+        goto k2
+      where k4 =
+        goto k3)
+     where k3 =
        ((let prim = %is_int (l) in
          let Pisint = %tag_imm (prim) in
          (let untagged = %untag_imm (Pisint) in
           switch untagged
-            | 0 -> k6
-            | 1 -> k7)
-           where k7 =
-             cont k3
-           where k6 =
-             cont k5)
-          where k5 =
+            | 0 -> k4
+            | 1 -> k5)
+           where k5 =
+             goto k1
+           where k4 =
+             goto k3)
+          where k3 =
             let `*match*` = %block_load.[`1`] (l) in
             ((let prim = %is_int (`*match*`) in
               let Pisint = %tag_imm (prim) in
               (let untagged = %untag_imm (Pisint) in
                switch untagged
-                 | 0 -> k6
-                 | 1 -> k7)
-                where k7 =
-                  cont k3
-                where k6 =
-                  cont k5)
-               where k5 =
+                 | 0 -> k4
+                 | 1 -> k5)
+                where k5 =
+                  goto k1
+                where k4 =
+                  goto k3)
+               where k3 =
                  let x2 = %block_load.[`0`] (`*match*`) in
                  let x1 = %block_load.[`0`] (l) in
-                 (apply &my_alloc_region cmp (x1, x2) -> k5 * k2
-                    where k5 (c : imm tagged) =
+                 (apply &my_alloc_region cmp (x1, x2) -> k3
+                    where k3 (c : imm tagged) =
                       ((let prim = %phys_eq (c, 0) in
                         let eq = %tag_imm (prim) in
                         (let untagged = %untag_imm (eq) in
                          switch untagged
-                           | 0 -> k7
-                           | 1 -> k8)
-                          where k8 =
-                            cont k5
-                          where k7 =
-                            cont k6)
-                         where k6 =
+                           | 0 -> k5
+                           | 1 -> k6)
+                          where k6 =
+                            goto k3
+                          where k5 =
+                            goto k4)
+                         where k4 =
                            ((let prim = %int_comp.gt (c, 0) in
                              let int_greaterthan = %tag_imm (prim) in
                              (let untagged = %untag_imm (int_greaterthan) in
                               switch untagged
-                                | 0 -> k8
-                                | 1 -> k9)
-                               where k9 =
-                                 cont k6
-                               where k8 =
-                                 cont k7)
-                              where k7 =
+                                | 0 -> k6
+                                | 1 -> k7)
+                               where k7 =
+                                 goto k4
+                               where k6 =
+                                 goto k5)
+                              where k5 =
                                 let Pmakeblock =
                                   %block.[`0`].my_alloc_region (x1, 0)
                                 in
@@ -982,8 +971,8 @@
                                   %block.[`0`].my_alloc_region
                                     (x2, Pmakeblock)
                                 in
-                                cont k1 (Pmakeblock_1)
-                              where k6 =
+                                goto ret (Pmakeblock_1)
+                              where k4 =
                                 let Pmakeblock =
                                   %block.[`0`].my_alloc_region (x2, 0)
                                 in
@@ -991,75 +980,75 @@
                                   %block.[`0`].my_alloc_region
                                     (x1, Pmakeblock)
                                 in
-                                cont k1 (Pmakeblock_1))
-                         where k5 =
+                                goto ret (Pmakeblock_1))
+                         where k3 =
                            let Pmakeblock =
                              %block.[`0`].my_alloc_region (x1, 0)
                            in
-                           cont k1 (Pmakeblock)))))
-     where k4 =
+                           goto ret (Pmakeblock)))))
+     where k2 =
        ((let prim = %int_comp.ne (n, 3) in
          let int_notequal = %tag_imm (prim) in
          (let untagged = %untag_imm (int_notequal) in
           switch untagged
-            | 0 -> k5
-            | 1 -> k6)
-           where k6 =
-             cont k3
-           where k5 =
-             cont k4)
-          where k4 =
+            | 0 -> k3
+            | 1 -> k4)
+           where k4 =
+             goto k1
+           where k3 =
+             goto k2)
+          where k2 =
             ((let prim = %is_int (l) in
               let Pisint = %tag_imm (prim) in
               (let untagged = %untag_imm (Pisint) in
                switch untagged
-                 | 0 -> k5
-                 | 1 -> k6)
-                where k6 =
-                  cont k3
-                where k5 =
-                  cont k4)
-               where k4 =
+                 | 0 -> k3
+                 | 1 -> k4)
+                where k4 =
+                  goto k1
+                where k3 =
+                  goto k2)
+               where k2 =
                  let `*match*` = %block_load.[`1`] (l) in
                  ((let prim = %is_int (`*match*`) in
                    let Pisint = %tag_imm (prim) in
                    (let untagged = %untag_imm (Pisint) in
                     switch untagged
-                      | 0 -> k5
-                      | 1 -> k6)
-                     where k6 =
-                       cont k3
-                     where k5 =
-                       cont k4)
-                    where k4 =
+                      | 0 -> k3
+                      | 1 -> k4)
+                     where k4 =
+                       goto k1
+                     where k3 =
+                       goto k2)
+                    where k2 =
                       let `*match*_1` = %block_load.[`1`] (`*match*`) in
                       ((let prim = %is_int (`*match*_1`) in
                         let Pisint = %tag_imm (prim) in
                         (let untagged = %untag_imm (Pisint) in
                          switch untagged
-                           | 0 -> k5
-                           | 1 -> k6)
-                          where k6 =
-                            cont k3
-                          where k5 =
-                            cont k4)
-                         where k4 =
+                           | 0 -> k3
+                           | 1 -> k4)
+                          where k4 =
+                            goto k1
+                          where k3 =
+                            goto k2)
+                         where k2 =
                            let x3 = %block_load.[`0`] (`*match*_1`) in
                            let x2 = %block_load.[`0`] (`*match*`) in
                            let x1 = %block_load.[`0`] (l) in
-                           (apply &my_alloc_region cmp (x1, x2) -> k4 * k2
-                              where k4 (c : imm tagged) =
+                           (apply &my_alloc_region cmp (x1, x2) -> k2
+                              where k2 (c : imm tagged) =
                                 ((let prim = %phys_eq (c, 0) in
                                   let eq = %tag_imm (prim) in
                                   (let untagged = %untag_imm (eq) in
                                    switch untagged
-                                     | 0 -> k6
-                                     | 1 -> k7)
-                                    where k7 =
-                                      cont k4
-                                    where k6 =
-                                      cont k5)
-                                   where k5 =
+                                     | 0 -> k4
+                                     | 1 -> k5)
+                                    where k5 =
+                                      goto k2
+                                    where k4 =
+                                      goto k3)
+                                   where k3 =
                                      ((let prim = %int_comp.gt (c, 0) in
                                        let int_greaterthan = %tag_imm (prim)
                                        in
@@ -1067,16 +1056,16 @@
                                           %untag_imm (int_greaterthan)
                                         in
                                         switch untagged
-                                          | 0 -> k7
-                                          | 1 -> k8)
-                                         where k8 =
-                                           cont k5
-                                         where k7 =
-                                           cont k6)
-                                        where k6 =
+                                          | 0 -> k5
+                                          | 1 -> k6)
+                                         where k6 =
+                                           goto k3
+                                         where k5 =
+                                           goto k4)
+                                        where k4 =
                                           (apply &my_alloc_region
-                                             cmp (x1, x3) -> k6 * k2
-                                             where k6 (c_1 : imm tagged) =
+                                             cmp (x1, x3) -> k4
+                                             where k4 (c_1 : imm tagged) =
                                                ((let prim = %phys_eq (c_1, 0)
                                                  in
                                                  let eq = %tag_imm (prim) in
@@ -1084,13 +1073,13 @@
                                                     %untag_imm (eq)
                                                   in
                                                   switch untagged
-                                                    | 0 -> k8
-                                                    | 1 -> k9)
-                                                   where k9 =
-                                                     cont k6
-                                                   where k8 =
-                                                     cont k7)
-                                                  where k7 =
+                                                    | 0 -> k6
+                                                    | 1 -> k7)
+                                                   where k7 =
+                                                     goto k4
+                                                   where k6 =
+                                                     goto k5)
+                                                  where k5 =
                                                     ((let prim =
                                                         %int_comp.gt (c_1, 0)
                                                       in
@@ -1102,19 +1091,19 @@
                                                            (int_greaterthan)
                                                        in
                                                        switch untagged
-                                                         | 0 -> k9
-                                                         | 1 -> k10)
-                                                        where k10 =
-                                                          cont k7
-                                                        where k9 =
-                                                          cont k8)
-                                                       where k8 =
+                                                         | 0 -> k7
+                                                         | 1 -> k8)
+                                                        where k8 =
+                                                          goto k5
+                                                        where k7 =
+                                                          goto k6)
+                                                       where k6 =
                                                          (apply
                                                                  &my_alloc_region
                                                             cmp
                                                               (x2, x3)
-                                                              -> k8 * k2
-                                                            where k8
+                                                              -> k6
+                                                            where k6
                                                                     (
                                                                     c_2 :
                                                                     imm tagged) =
@@ -1133,16 +1122,16 @@
                                                                     (eq)
                                                                  in
                                                                  switch untagged
-                                                                   | 0 -> k10
-                                                                   | 1 -> k11)
+                                                                   | 0 -> k8
+                                                                   | 1 -> k9)
                                                                   where 
-                                                                    k11 =
-                                                                    cont k8
+                                                                    k9 =
+                                                                    goto k6
                                                                   where 
-                                                                    k10 =
-                                                                    cont k9)
+                                                                    k8 =
+                                                                    goto k7)
                                                                  where 
-                                                                   k9 =
+                                                                   k7 =
                                                                    ((let prim =
                                                                     %int_comp.gt
                                                                     (c_2, 0)
@@ -1156,37 +1145,36 @@
                                                                     (int_greaterthan)
                                                                     in
                                                                     switch untagged
-                                                                    | 0 ->
-                                                                    k11
+                                                                    | 0 -> k9
                                                                     | 1 ->
-                                                                    k12)
-                                                                    where 
-                                                                    k12 =
-                                                                    cont k9
-                                                                    where 
-                                                                    k11 =
-                                                                    cont k10)
+                                                                    k10)
                                                                     where 
                                                                     k10 =
-                                                                    let Pmakeblock =
-                                                                    %block.[`0`].my_alloc_region
-                                                                    (x1, 0)
-                                                                    in
-                                                                    let Pmakeblock_1 =
-                                                                    %block.[`0`].my_alloc_region
-                                                                    (x2,
-                                                                    Pmakeblock)
-                                                                    in
-                                                                    let Pmakeblock_2 =
-                                                                    %block.[`0`].my_alloc_region
-                                                                    (x3,
-                                                                    Pmakeblock_1)
-                                                                    in
-                                                                    cont 
-                                                                    k1
-                                                                    (Pmakeblock_2)
+                                                                    goto k7
                                                                     where 
                                                                     k9 =
+                                                                    goto k8)
+                                                                    where 
+                                                                    k8 =
+                                                                    let Pmakeblock =
+                                                                    %block.[`0`].my_alloc_region
+                                                                    (x1, 0)
+                                                                    in
+                                                                    let Pmakeblock_1 =
+                                                                    %block.[`0`].my_alloc_region
+                                                                    (x2,
+                                                                    Pmakeblock)
+                                                                    in
+                                                                    let Pmakeblock_2 =
+                                                                    %block.[`0`].my_alloc_region
+                                                                    (x3,
+                                                                    Pmakeblock_1)
+                                                                    in
+                                                                    goto 
+                                                                    ret
+                                                                    (Pmakeblock_2)
+                                                                    where 
+                                                                    k7 =
                                                                     let Pmakeblock =
                                                                     %block.[`0`].my_alloc_region
                                                                     (x1, 0)
@@ -1201,11 +1189,11 @@
                                                                     (x2,
                                                                     Pmakeblock_1)
                                                                     in
-                                                                    cont 
-                                                                    k1
+                                                                    goto 
+                                                                    ret
                                                                     (Pmakeblock_2))
                                                                  where 
-                                                                   k8 =
+                                                                   k6 =
                                                                    let Pmakeblock =
                                                                     %block.[`0`].my_alloc_region
                                                                     (x1, 0)
@@ -1215,10 +1203,10 @@
                                                                     (x2,
                                                                     Pmakeblock)
                                                                    in
-                                                                   cont 
-                                                                   k1
+                                                                   goto 
+                                                                   ret
                                                                     (Pmakeblock_1)))
-                                                       where k7 =
+                                                       where k5 =
                                                          let Pmakeblock =
                                                            %block.[`0`].my_alloc_region
                                                              (x3, 0)
@@ -1232,9 +1220,9 @@
                                                              (x2,
                                                               Pmakeblock_1)
                                                          in
-                                                         cont k1
+                                                         goto ret
                                                                 (Pmakeblock_2))
-                                                  where k6 =
+                                                  where k4 =
                                                     let Pmakeblock =
                                                       %block.[`0`].my_alloc_region
                                                         (x1, 0)
@@ -1243,11 +1231,11 @@
                                                       %block.[`0`].my_alloc_region
                                                         (x2, Pmakeblock)
                                                     in
-                                                    cont k1 (Pmakeblock_1)))
-                                        where k5 =
+                                                    goto ret (Pmakeblock_1)))
+                                        where k3 =
                                           (apply &my_alloc_region
-                                             cmp (x2, x3) -> k5 * k2
-                                             where k5 (c_1 : imm tagged) =
+                                             cmp (x2, x3) -> k3
+                                             where k3 (c_1 : imm tagged) =
                                                ((let prim = %phys_eq (c_1, 0)
                                                  in
                                                  let eq = %tag_imm (prim) in
@@ -1255,13 +1243,13 @@
                                                     %untag_imm (eq)
                                                   in
                                                   switch untagged
-                                                    | 0 -> k7
-                                                    | 1 -> k8)
-                                                   where k8 =
-                                                     cont k5
-                                                   where k7 =
-                                                     cont k6)
-                                                  where k6 =
+                                                    | 0 -> k5
+                                                    | 1 -> k6)
+                                                   where k6 =
+                                                     goto k3
+                                                   where k5 =
+                                                     goto k4)
+                                                  where k4 =
                                                     ((let prim =
                                                         %int_comp.gt (c_1, 0)
                                                       in
@@ -1273,19 +1261,19 @@
                                                            (int_greaterthan)
                                                        in
                                                        switch untagged
-                                                         | 0 -> k8
-                                                         | 1 -> k9)
-                                                        where k9 =
-                                                          cont k6
-                                                        where k8 =
-                                                          cont k7)
-                                                       where k7 =
+                                                         | 0 -> k6
+                                                         | 1 -> k7)
+                                                        where k7 =
+                                                          goto k4
+                                                        where k6 =
+                                                          goto k5)
+                                                       where k5 =
                                                          (apply
                                                                  &my_alloc_region
                                                             cmp
                                                               (x1, x3)
-                                                              -> k7 * k2
-                                                            where k7
+                                                              -> k5
+                                                            where k5
                                                                     (
                                                                     c_2 :
                                                                     imm tagged) =
@@ -1304,16 +1292,16 @@
                                                                     (eq)
                                                                  in
                                                                  switch untagged
-                                                                   | 0 -> k9
-                                                                   | 1 -> k10)
+                                                                   | 0 -> k7
+                                                                   | 1 -> k8)
                                                                   where 
-                                                                    k10 =
-                                                                    cont k7
+                                                                    k8 =
+                                                                    goto k5
                                                                   where 
-                                                                    k9 =
-                                                                    cont k8)
+                                                                    k7 =
+                                                                    goto k6)
                                                                  where 
-                                                                   k8 =
+                                                                   k6 =
                                                                    ((let prim =
                                                                     %int_comp.gt
                                                                     (c_2, 0)
@@ -1327,37 +1315,35 @@
                                                                     (int_greaterthan)
                                                                     in
                                                                     switch untagged
-                                                                    | 0 ->
-                                                                    k10
-                                                                    | 1 ->
-                                                                    k11)
-                                                                    where 
-                                                                    k11 =
-                                                                    cont k8
-                                                                    where 
-                                                                    k10 =
-                                                                    cont k9)
+                                                                    | 0 -> k8
+                                                                    | 1 -> k9)
                                                                     where 
                                                                     k9 =
-                                                                    let Pmakeblock =
-                                                                    %block.[`0`].my_alloc_region
-                                                                    (x2, 0)
-                                                                    in
-                                                                    let Pmakeblock_1 =
-                                                                    %block.[`0`].my_alloc_region
-                                                                    (x1,
-                                                                    Pmakeblock)
-                                                                    in
-                                                                    let Pmakeblock_2 =
-                                                                    %block.[`0`].my_alloc_region
-                                                                    (x3,
-                                                                    Pmakeblock_1)
-                                                                    in
-                                                                    cont 
-                                                                    k1
-                                                                    (Pmakeblock_2)
+                                                                    goto k6
                                                                     where 
                                                                     k8 =
+                                                                    goto k7)
+                                                                    where 
+                                                                    k7 =
+                                                                    let Pmakeblock =
+                                                                    %block.[`0`].my_alloc_region
+                                                                    (x2, 0)
+                                                                    in
+                                                                    let Pmakeblock_1 =
+                                                                    %block.[`0`].my_alloc_region
+                                                                    (x1,
+                                                                    Pmakeblock)
+                                                                    in
+                                                                    let Pmakeblock_2 =
+                                                                    %block.[`0`].my_alloc_region
+                                                                    (x3,
+                                                                    Pmakeblock_1)
+                                                                    in
+                                                                    goto 
+                                                                    ret
+                                                                    (Pmakeblock_2)
+                                                                    where 
+                                                                    k6 =
                                                                     let Pmakeblock =
                                                                     %block.[`0`].my_alloc_region
                                                                     (x2, 0)
@@ -1372,11 +1358,11 @@
                                                                     (x1,
                                                                     Pmakeblock_1)
                                                                     in
-                                                                    cont 
-                                                                    k1
+                                                                    goto 
+                                                                    ret
                                                                     (Pmakeblock_2))
                                                                  where 
-                                                                   k7 =
+                                                                   k5 =
                                                                    let Pmakeblock =
                                                                     %block.[`0`].my_alloc_region
                                                                     (x2, 0)
@@ -1386,10 +1372,10 @@
                                                                     (x1,
                                                                     Pmakeblock)
                                                                    in
-                                                                   cont 
-                                                                   k1
+                                                                   goto 
+                                                                   ret
                                                                     (Pmakeblock_1)))
-                                                       where k6 =
+                                                       where k4 =
                                                          let Pmakeblock =
                                                            %block.[`0`].my_alloc_region
                                                              (x3, 0)
@@ -1403,9 +1389,9 @@
                                                              (x1,
                                                               Pmakeblock_1)
                                                          in
-                                                         cont k1
+                                                         goto ret
                                                                 (Pmakeblock_2))
-                                                  where k5 =
+                                                  where k3 =
                                                     let Pmakeblock =
                                                       %block.[`0`].my_alloc_region
                                                         (x2, 0)
@@ -1414,23 +1400,23 @@
                                                       %block.[`0`].my_alloc_region
                                                         (x1, Pmakeblock)
                                                     in
-                                                    cont k1 (Pmakeblock_1))))
-                                   where k4 =
+                                                    goto ret (Pmakeblock_1))))
+                                   where k2 =
                                      (apply &my_alloc_region
-                                        cmp (x2, x3) -> k4 * k2
-                                        where k4 (c_1 : imm tagged) =
+                                        cmp (x2, x3) -> k2
+                                        where k2 (c_1 : imm tagged) =
                                           ((let prim = %phys_eq (c_1, 0) in
                                             let eq = %tag_imm (prim) in
                                             (let untagged = %untag_imm (eq)
                                              in
                                              switch untagged
-                                               | 0 -> k6
-                                               | 1 -> k7)
-                                              where k7 =
-                                                cont k4
-                                              where k6 =
-                                                cont k5)
-                                             where k5 =
+                                               | 0 -> k4
+                                               | 1 -> k5)
+                                              where k5 =
+                                                goto k2
+                                              where k4 =
+                                                goto k3)
+                                             where k3 =
                                                ((let prim =
                                                    %int_comp.gt (c_1, 0)
                                                  in
@@ -1442,13 +1428,13 @@
                                                       (int_greaterthan)
                                                   in
                                                   switch untagged
-                                                    | 0 -> k7
-                                                    | 1 -> k8)
-                                                   where k8 =
-                                                     cont k5
-                                                   where k7 =
-                                                     cont k6)
-                                                  where k6 =
+                                                    | 0 -> k5
+                                                    | 1 -> k6)
+                                                   where k6 =
+                                                     goto k3
+                                                   where k5 =
+                                                     goto k4)
+                                                  where k4 =
                                                     let Pmakeblock =
                                                       %block.[`0`].my_alloc_region
                                                         (x2, 0)
@@ -1457,8 +1443,8 @@
                                                       %block.[`0`].my_alloc_region
                                                         (x3, Pmakeblock)
                                                     in
-                                                    cont k1 (Pmakeblock_1)
-                                                  where k5 =
+                                                    goto ret (Pmakeblock_1)
+                                                  where k3 =
                                                     let Pmakeblock =
                                                       %block.[`0`].my_alloc_region
                                                         (x3, 0)
@@ -1467,44 +1453,43 @@
                                                       %block.[`0`].my_alloc_region
                                                         (x2, Pmakeblock)
                                                     in
-                                                    cont k1 (Pmakeblock_1))
-                                             where k4 =
+                                                    goto ret (Pmakeblock_1))
+                                             where k2 =
                                                let Pmakeblock =
                                                  %block.[`0`].my_alloc_region
                                                    (x2, 0)
                                                in
-                                               cont k1 (Pmakeblock)))))))))
-     where k3 =
+                                               goto ret (Pmakeblock)))))))))
+     where k1 =
        let prim = %untag_imm (1) in
        let n1 = %int_shift.asr (n, prim) in
        let n2 = %int_barith.sub (n, n1) in
        (apply direct(chop_3 &my_alloc_region)
           (chop : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
             (n1, l)
-            -> k3 * k2
-          where k3 (l2 : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
+            -> k1
+          where k1 (l2 : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
             (apply direct(sort_7 &my_alloc_region)
                (sort ~ depth my_depth -> next_depth
                 : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
                  (n1, l)
-                 -> k3 * k2
-               where k3 (s1 : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
+                 -> k1
+               where k1 (s1 : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
                  (apply direct(sort_7 &my_alloc_region)
                     (sort ~ depth my_depth -> next_depth
                      : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
                       (n2, l2)
-                      -> k3 * k2
-                    where k3 (s2 : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
+                      -> k1
+                    where k1 (s2 : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
                       apply direct(rev_merge_5 &my_alloc_region)
                         (rev_merge
                          : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
                           (s1, s2, 0)
-                          -> k1 * k2)))
+                          -> ret)))
  in
  let code size(1693)
        sort_uniq_4 (cmp : val, l : [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : [ 0 | 0 of val * [ 0 | 0 of val * val ] ] =
    let next_depth = rec_info (succ my_depth) in
    let length = %project_value_slot.[sort_uniq].[length] (my_closure) in
@@ -1529,27 +1514,26 @@
    }
    in
    apply direct(length_1 &my_alloc_region)
-     (length : _ -> imm tagged) (l) -> k3 * k2
-     where k3 (len : imm tagged) =
+     (length : _ -> imm tagged) (l) -> k1
+     where k1 (len : imm tagged) =
        ((let prim = %int_comp.lt (len, 2) in
          let int_lessthan = %tag_imm (prim) in
          (let untagged = %untag_imm (int_lessthan) in
           switch untagged
-            | 0 -> k4
-            | 1 -> k1 (l))
-           where k4 =
-             cont k3)
-          where k3 =
+            | 0 -> k2
+            | 1 -> ret (l))
+           where k2 =
+             goto k1)
+          where k1 =
             apply direct(sort_7 &my_alloc_region)
               (sort : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
                 (len, l)
-                -> k1 * k2)
+                -> ret)
  in
  let code rec size(6)
        sort_10
          (n : imm tagged, l : [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : [ 0 | 0 of val * [ 0 | 0 of val * val ] ] =
    let next_depth = rec_info (succ my_depth) in
    let cmp = %project_value_slot.[sort_1].[cmp_3] (my_closure) in
@@ -1559,12 +1543,11 @@
      (rev_sort ~ depth my_depth -> next_depth
       : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
        (n, l)
-       -> k1 * k2
+       -> ret
  and code rec size(97)
        rev_sort_11
          (n : imm tagged, l : [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : [ 0 | 0 of val * [ 0 | 0 of val * val ] ] =
    let next_depth = rec_info (succ my_depth) in
    let cmp = %project_value_slot.[rev_sort_1].[cmp_3] (my_closure) in
@@ -1573,71 +1556,70 @@
     let int_notequal = %tag_imm (prim) in
     (let untagged = %untag_imm (int_notequal) in
      switch untagged
-       | 0 -> k5
-       | 1 -> k6)
-      where k6 =
-        cont k3
-      where k5 =
-        cont k4)
-     where k4 =
+       | 0 -> k3
+       | 1 -> k4)
+      where k4 =
+        goto k1
+      where k3 =
+        goto k2)
+     where k2 =
        ((let prim = %is_int (l) in
          let Pisint = %tag_imm (prim) in
          (let untagged = %untag_imm (Pisint) in
           switch untagged
-            | 0 -> k5
-            | 1 -> k6)
-           where k6 =
-             cont k3
-           where k5 =
-             cont k4)
-          where k4 =
+            | 0 -> k3
+            | 1 -> k4)
+           where k4 =
+             goto k1
+           where k3 =
+             goto k2)
+          where k2 =
             let `*match*` = %block_load.[`1`] (l) in
             ((let prim = %is_int (`*match*`) in
               let Pisint = %tag_imm (prim) in
               (let untagged = %untag_imm (Pisint) in
                switch untagged
-                 | 0 -> k5
-                 | 1 -> k6)
-                where k6 =
-                  cont k3
-                where k5 =
-                  cont k4)
-               where k4 =
+                 | 0 -> k3
+                 | 1 -> k4)
+                where k4 =
+                  goto k1
+                where k3 =
+                  goto k2)
+               where k2 =
                  let x2 = %block_load.[`0`] (`*match*`) in
                  let x1 = %block_load.[`0`] (l) in
-                 (apply &my_alloc_region cmp (x1, x2) -> k4 * k2
-                    where k4 (c : imm tagged) =
+                 (apply &my_alloc_region cmp (x1, x2) -> k2
+                    where k2 (c : imm tagged) =
                       ((let prim = %int_comp.lt (c, 0) in
                         let int_lessthan = %tag_imm (prim) in
                         (let untagged = %untag_imm (int_lessthan) in
                          switch untagged
-                           | 0 -> k6
-                           | 1 -> k7)
-                          where k7 =
-                            cont k4
-                          where k6 =
-                            cont k5)
-                         where k5 =
+                           | 0 -> k4
+                           | 1 -> k5)
+                          where k5 =
+                            goto k2
+                          where k4 =
+                            goto k3)
+                         where k3 =
                            let Pmakeblock =
                              %block.[`0`].my_alloc_region (x2, 0)
                            in
-                           cont k1 (Pmakeblock)
-                         where k4 =
+                           goto ret (Pmakeblock)
+                         where k2 =
                            let Pmakeblock =
                              %block.[`0`].my_alloc_region (x1, 0)
                            in
-                           cont k1 (Pmakeblock)))))
-     where k3 =
+                           goto ret (Pmakeblock)))))
+     where k1 =
        apply direct(sort_10 &my_alloc_region)
          (sort ~ depth my_depth -> next_depth
           : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
            (n, l)
-           -> k1 * k2
+           -> ret
  in
  let code size(120)
        foo_9 (cmp : val, l : [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
          my_closure &my_alloc_region my_depth
-         -> k1 * k2
          : [ 0 | 0 of val * [ 0 | 0 of val * val ] ] =
    let next_depth = rec_info (succ my_depth) in
    let sort = closure sort_10 @sort_1 &my_alloc_region
@@ -1645,9 +1627,7 @@
    with { cmp_3 = cmp }
    in
    apply direct(sort_10 &my_alloc_region)
-     (sort : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
-       (42, l)
-       -> k1 * k2
+     (sort : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) (42, l) -> ret
  in
  let length_aux = closure length_aux_0 @length_aux &toplevel in
  let length = closure length_1 @length &toplevel
@@ -1663,7 +1643,7 @@
    %block.[`0`].`toplevel`
      (length_aux, length, rev_append, chop, sort_uniq, foo)
  in
- cont k (Pmakeblock))
+ goto k (Pmakeblock))
   where k define_root_symbol (module_block) =
     let field_0 = %block_load.tag[`0`].`size`[`6`].[`0`] (module_block) in
     let field_1 = %block_load.tag[`0`].`size`[`6`].[`1`] (module_block) in
@@ -1673,4 +1653,4 @@
     let field_5 = %block_load.tag[`0`].`size`[`6`].[`5`] (module_block) in
     let $. = Block 0 (field_0, field_1, field_2, field_3, field_4, field_5)
     in
-    cont done ($.)
+    goto ret ($.)

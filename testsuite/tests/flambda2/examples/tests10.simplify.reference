@@ -4,14 +4,13 @@ let $f_1 =
 and code rec loopify(never) size(8) newer_version_of(f_0)
       f_0_1 (param : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : [ 0 of val * val ] =
   let Pmakeblock =
     %block.[`0`].my_alloc_region
       ($f_1 ~ depth my_depth -> succ my_depth,
        $f_1 ~ depth my_depth -> succ my_depth)
   in
-  cont k (Pmakeblock)
+  goto ret (Pmakeblock)
 in
 let $. = Block 0 ($f_1) in
-cont done ($.)
+goto ret ($.)

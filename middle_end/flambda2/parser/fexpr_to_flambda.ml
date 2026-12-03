@@ -370,8 +370,8 @@ let apply_cont env acc ({ cont; args; trap_action } : Fexpr.apply_cont) =
    then
      let cont_str =
        match cont with
-       | Special Done -> "done"
-       | Special Error -> "error"
+       | Special Done -> "ret"
+       | Special Error -> "exn"
        | Named { txt = cont_id; _ } -> cont_id
      in
      Misc.fatal_errorf "wrong continuation arity %s" cont_str);
@@ -752,14 +752,7 @@ let rec expr env acc (e : Fexpr.expr) : _ * RE.t =
           | Some ar -> arity ar
         in
         let params_and_body, acc =
-          let { Fexpr.params;
-                closure_var;
-                region_vars;
-                depth_var;
-                ret_cont;
-                exn_cont;
-                body
-              } =
+          let { Fexpr.params; closure_var; region_vars; depth_var; body } =
             params_and_body
           in
           let params, env =
@@ -804,10 +797,10 @@ let rec expr env acc (e : Fexpr.expr) : _ * RE.t =
           in
           (* CR sspies: In the future, consider propagating these debug UIDs. *)
           let return_arity = Flambda_arity.cardinal_unarized result_arity in
-          let return_continuation, env =
-            fresh_cont env ret_cont ~sort:Return ~arity:return_arity
-          in
-          let exn_continuation, env = fresh_exn_cont env exn_cont ~arity:1 in
+          (* The continuations of the code are only referred to as [ret] and
+             [exn] *)
+          let return_continuation = Continuation.create ~sort:Return () in
+          let exn_continuation = Continuation.create () in
           let env =
             { env with
               done_continuation = return_continuation, return_arity;

@@ -1,17 +1,14 @@
 (let code rec inline(always) size(8)
-       f_1 (x) my_closure &my_alloc_region my_depth -> k1 * k2 : imm tagged =
+       f_1 (x) my_closure &my_alloc_region my_depth : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let y = %project_value_slot.[f].[y] (my_closure) in
    apply direct(f_1 &my_alloc_region)
-     (my_closure ~ depth my_depth -> next_depth : _ -> imm tagged)
-       (x)
-       -> k3 * k2
-     where k3 (apply_result : imm tagged) =
+     (my_closure ~ depth my_depth -> next_depth : _ -> imm tagged) (x) -> k1
+     where k1 (apply_result : imm tagged) =
        let int_add = %int_barith.add (y, apply_result) in
-       cont k1 (int_add)
+       goto ret (int_add)
  in
- let code size(9)
-       g_2 (y) my_closure &my_alloc_region my_depth -> k1 * k2 : imm tagged =
+ let code size(9) g_2 (y) my_closure &my_alloc_region my_depth : imm tagged =
    let f = %project_value_slot.[g].[f] (my_closure) in
    let inlined_dbg = %inlined_apply () in
    let my_depth_1 = rec_info my_depth in
@@ -22,23 +19,20 @@
    apply direct(f_1 &my_alloc_region)
      (my_closure_1 ~ depth my_depth_1 -> next_depth : _ -> imm tagged)
        (x)
-       -> k3 * k2
-     where k3 (apply_result : imm tagged) =
+       -> k1
+     where k1 (apply_result : imm tagged) =
        let int_add = %int_barith.add (y_1, apply_result) in
-       cont k1 (int_add)
+       goto ret (int_add)
  in
  let code inline(always) size(34)
-       p_0 (y : imm tagged)
-         my_closure &my_alloc_region my_depth
-         -> k1 * k2
-         : val =
+       p_0 (y : imm tagged) my_closure &my_alloc_region my_depth : val =
    let f = closure f_1 @f &my_alloc_region with { y = y } in
    let g = closure g_2 @g &my_alloc_region with { f = f } in
-   cont k1 (g)
+   goto ret (g)
  in
  let $s0 = closure p_0 @p &toplevel in
  let $s1 = Block 0 ($s0) in
- cont k ($s1))
+ goto k ($s1))
   where k define_root_symbol (module_block) =
     let $. = Block 0 ($s0) in
-    cont done ($.)
+    goto ret ($.)

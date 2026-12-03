@@ -5,18 +5,16 @@ let code b_1 deleted in
 let code loopify(never) size(1) newer_version_of(a_0)
       a_0_1 (param : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : float32 boxed =
-  cont k ($float32_0)
+  goto ret ($float32_0)
 in
 let $a_2 = closure a_0_1 @a &toplevel in
 let code loopify(never) size(1) newer_version_of(b_1)
       b_1_1 (param : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : float32 boxed =
-  cont k ($float32_1)
+  goto ret ($float32_1)
 in
 let $b_3 = closure b_1_1 @b &toplevel in
 let $. = Block 0 ($a_2, $b_3) in
-cont done ($.)
+goto ret ($.)

@@ -4,19 +4,17 @@ let b = %block_load.[`4`] ($Stdlib__Sys.) in
 let code loopify(never) size(3) newer_version_of(f_0)
       f_0_1 (n : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   let int_add = %int_barith.add (n, 42) in
-  cont k (int_add)
+  goto ret (int_add)
 in
 let $f_2 = closure f_0_1 @f &toplevel in
 let code loopify(never) size(5) newer_version_of(g_1)
       g_1_1 (m : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   let int_mul = %int_barith.mul (m, 42) in
-  cont k (int_mul)
+  goto ret (int_mul)
 in
 let $g_3 = closure g_1_1 @g &toplevel in
 let $. =
@@ -26,4 +24,4 @@ let $. =
            $f_2,
            $g_3)
 in
-cont done ($.)
+goto ret ($.)

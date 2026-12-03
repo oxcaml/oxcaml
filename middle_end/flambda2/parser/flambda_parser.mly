@@ -126,7 +126,6 @@ let make_boxed_const_int (i, m) : static_data =
 %token KWD_CACHED  [@symbol "cached"]
 %token KWD_CLOSURE  [@symbol "closure"]
 %token KWD_CODE  [@symbol "code"]
-%token KWD_CONT  [@symbol "cont"]
 %token KWD_DEFAULT [@symbol "default"]
 %token KWD_DEFINE_ROOT_SYMBOL [@symbol "define_root_symbol"]
 %token KWD_DELETED [@symbol "deleted"]
@@ -135,12 +134,12 @@ let make_boxed_const_int (i, m) : static_data =
 %token KWD_DO_NOT_INLINE [@symbol "do_not_inline"]
 %token KWD_DONE  [@symbol "done"]
 %token KWD_END   [@symbol "end"]
-%token KWD_ERROR [@symbol "error"]
 %token KWD_EXN   [@symbol "exn"]
 %token KWD_FAT_PTR [@symbol "fat_ptr"]
 %token KWD_FLOAT [@symbol "float"]
 %token KWD_FLOAT32 [@symbol "float32"]
 %token KWD_FORWARD [@symbol "forward"]
+%token KWD_GOTO  [@symbol "goto"]
 %token KWD_HCF   [@symbol "halt_and_catch_fire"]
 %token KWD_HINT  [@symbol "hint"]
 %token KWD_ID    [@symbol "id"]
@@ -176,6 +175,7 @@ let make_boxed_const_int (i, m) : static_data =
 %token KWD_PUSH   [@symbol "push"]
 %token KWD_REC    [@symbol "rec"]
 %token KWD_REC_INFO [@symbol "rec_info"]
+%token KWD_RET [@symbol "ret"]
 %token KWD_REGION [@symbol "region"]
 %token KWD_REGULAR [@symbol "regular"]
 %token KWD_RERAISE [@symbol "reraise"]
@@ -275,10 +275,6 @@ exn_extra_args:
 exn_continuation:
   | STAR; cont = continuation; ea = loption(exn_extra_args) { cont, ea }
 
-exn_continuation_id:
-  | STAR cont = continuation_id { cont }
-;
-
 let_symbol(body):
   | KWD_LET;
     bindings = separated_nonempty_list(KWD_AND, symbol_binding);
@@ -304,8 +300,6 @@ code:
     closure_var = variable;
     region_vars = alloc_mode_for_function_params;
     depth_var = variable;
-    MINUSGREATER; ret_cont = continuation_id;
-    exn_cont = exn_continuation_id;
     ret_arity = return_arity;
     result_mode = boption(KWD_STACK);
     EQUAL; body = expr;
@@ -320,7 +314,7 @@ code:
       in
       { id; newer_version_of; param_arity = None; ret_arity; recursive; inline;
         params_and_body = { params; closure_var; region_vars; depth_var;
-                            ret_cont; exn_cont; body };
+                            body };
         code_size; is_tupled; stub; loopify; result_mode;
         (* CR yusumez: parse FDO annotations *)
         fdo_entry_annotation = None; } }
@@ -578,7 +572,7 @@ atomic_expr:
   | KWD_HCF { Invalid }
   | KWD_UNREACHABLE { Invalid }
   | KWD_INVALID { Invalid }
-  | KWD_CONT; ac = apply_cont_expr { Apply_cont ac }
+  | KWD_GOTO; ac = apply_cont_expr { Apply_cont ac }
   | KWD_APPLY e = apply_expr { Apply e }
   | LPAREN; e = expr; RPAREN { e }
 ;
@@ -1044,8 +1038,8 @@ continuation:
 ;
 
 special_continuation:
-  | KWD_DONE { Done }
-  | KWD_ERROR { Error }
+  | KWD_RET { Done }
+  | KWD_EXN { Error }
 ;
 
 value_slot_for_projection:

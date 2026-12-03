@@ -4,40 +4,35 @@ let code call_g_with_default_inlined_2 deleted in
 let code call_g_with_always_inlined_3 deleted in
 let code call_g_with_never_inlined_4 deleted in
 let code inline(always) loopify(never) size(1) newer_version_of(f_0)
-      f_0_1 (x) my_closure &my_alloc_region my_depth -> k * k1 =
-  cont k (x)
+      f_0_1 (x) my_closure &my_alloc_region my_depth =
+  goto ret (x)
 in
 let $f_1 = closure f_0_1 @f &toplevel in
 let code inline(always) loopify(never) size(4) newer_version_of(g_1)
-      g_1_1 (x) my_closure &my_alloc_region my_depth -> k * k1 =
-  apply direct(f_0_1 &my_alloc_region) inlined(forward) $f_1 (x) -> k * k1
+      g_1_1 (x) my_closure &my_alloc_region my_depth =
+  apply direct(f_0_1 &my_alloc_region) inlined(forward) $f_1 (x) -> ret
 in
 let $g_2 = closure g_1_1 @g &toplevel in
 let code loopify(never) size(1) newer_version_of(call_g_with_default_inlined_2)
       call_g_with_default_inlined_2_1 (x)
-        my_closure &my_alloc_region my_depth
-        -> k * k1 =
-  cont k (x)
+        my_closure &my_alloc_region my_depth =
+  goto ret (x)
 in
 let $call_g_with_default_inlined_3 =
   closure call_g_with_default_inlined_2_1 @call_g_with_default_inlined
     &toplevel
 in
 let code loopify(never) size(1) newer_version_of(call_g_with_always_inlined_3)
-      call_g_with_always_inlined_3_1 (x)
-        my_closure &my_alloc_region my_depth
-        -> k * k1 =
-  cont k (x)
+      call_g_with_always_inlined_3_1 (x) my_closure &my_alloc_region my_depth =
+  goto ret (x)
 in
 let $call_g_with_always_inlined_4 =
   closure call_g_with_always_inlined_3_1 @call_g_with_always_inlined
     &toplevel
 in
 let code loopify(never) size(4) newer_version_of(call_g_with_never_inlined_4)
-      call_g_with_never_inlined_4_1 (x)
-        my_closure &my_alloc_region my_depth
-        -> k * k1 =
-  apply direct(g_1_1 &my_alloc_region) inlined(never) $g_2 (x) -> k * k1
+      call_g_with_never_inlined_4_1 (x) my_closure &my_alloc_region my_depth =
+  apply direct(g_1_1 &my_alloc_region) inlined(never) $g_2 (x) -> ret
 in
 let $call_g_with_never_inlined_5 =
   closure call_g_with_never_inlined_4_1 @call_g_with_never_inlined &toplevel
@@ -49,4 +44,4 @@ let $. =
            $call_g_with_always_inlined_4,
            $call_g_with_never_inlined_5)
 in
-cont done ($.)
+goto ret ($.)

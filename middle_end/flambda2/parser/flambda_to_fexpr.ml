@@ -489,11 +489,11 @@ and static_let_expr env bound_static defining_expr body : Fexpr.expr =
               :
               Fexpr.params_and_body
             ->
-            let ret_cont, env =
-              Env.bind_named_continuation env return_continuation
+            let env =
+              Env.bind_special_continuation env return_continuation ~to_:Done
             in
-            let exn_cont, env =
-              Env.bind_named_continuation env exn_continuation
+            let env =
+              Env.bind_special_continuation env exn_continuation ~to_:Error
             in
             let needed_by_phantom_let var =
               match (free_names_of_body : _ Or_unknown.t) with
@@ -525,15 +525,8 @@ and static_let_expr env bound_static defining_expr body : Fexpr.expr =
             in
             let depth_var, env = Env.bind_var env my_depth in
             let body = expr env body in
-            (* CR-someday lmaurer: Omit exn_cont, closure_var if not used *)
-            { params;
-              ret_cont;
-              exn_cont;
-              closure_var;
-              region_vars;
-              depth_var;
-              body
-            })
+            (* CR-someday lmaurer: Omit closure_var if not used *)
+            { params; closure_var; region_vars; depth_var; body })
       in
       let code_size =
         Some (Code.cost_metrics code |> Cost_metrics.size |> Code_size.to_int)
