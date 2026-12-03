@@ -466,7 +466,8 @@ end = struct
         ({ trace } : Errortrace.unification_error) =
     Errortrace.unification_error ~trace:(trace_copy_raw ?copy trace)
 
-  let trace_subtype_copy ?(copy=deep_copy ())
+  let trace_subtype_copy ?(copy=(deep_copy ())
+    [@untested "unused"])
         (error_trace : Errortrace.Subtype.error_trace) =
     Errortrace.Subtype.map_types copy error_trace
 
@@ -778,7 +779,7 @@ let apply_contains_r ?contains mode =
   let monadic =
     let hint : _ Mode.Hint.morph =
       match contains with
-      | None -> Unknown
+      | None -> Unknown [@untested "unused"]
       | Some x -> Contains_r (Monadic, x)
     in
     Mode.With_regionality.Monadic.apply_hint hint monadic
@@ -786,7 +787,7 @@ let apply_contains_r ?contains mode =
   let comonadic =
     let hint : _ Mode.Hint.morph =
       match contains with
-      | None -> Unknown
+      | None -> Unknown [@untested "unused"]
       | Some x -> Contains_r (Comonadic, x)
     in
     Mode.With_regionality.Comonadic.apply_hint hint comonadic
@@ -5111,7 +5112,8 @@ let check_counter_example_pat ~counter_example_args penv tp expected_ty =
 
 (* this function is passed to Partial.parmatch
    to type check gadt nonexhaustiveness *)
-let partial_pred ~lev ~splitting_mode ?(explode=0) env expected_ty p =
+let partial_pred ~lev ~splitting_mode ?(explode=(0)
+  [@untested "unused"]) env expected_ty p =
   let penv = Pattern_env.make env
       ~equations_scope:lev ~in_counterexample:true in
   let state = save_state penv in
@@ -5147,7 +5149,8 @@ let check_partial
     loc cases
 
 let check_unused
-      ?(lev=get_current_level ()) env expected_ty cases
+      ?(lev=(get_current_level ())
+        [@untested "unused"]) env expected_ty cases
   =
   Parmatch.check_unused
     (fun refute pat ->
@@ -7411,7 +7414,8 @@ and type_expect ?recarg ?(overwrite=No_overwrite) env
     )
 
 and type_expect_
-    ?(recarg=Rejected) ?(overwrite=No_overwrite)
+    ?(recarg=Rejected) ?(overwrite=(No_overwrite)
+      [@untested "unused"])
     env (expected_mode : expected_mode) sexp ty_expected_explained =
   let { ty = ty_expected; explanation } = ty_expected_explained in
   let loc = sexp.pexp_loc in
@@ -14325,12 +14329,12 @@ let report_error ~loc env =
         (label ~long:second_long) expected
         maybe_positional_argument_hint
   | Scoping_let_module(id, ty) ->
-      Location.errorf ~loc
+      (Location.errorf ~loc
         "This %a expression has type@ %a@ \
          In this type, the locally bound module name %a escapes its scope"
         Style.inline_code "let module"
         (Style.as_inline_code Printtyp.type_expr) ty
-        Style.inline_code id
+        Style.inline_code id) [@untested "unused"]
   | Private_type ty ->
       Location.errorf ~loc "Cannot create values of the private type %a"
         (Style.as_inline_code Printtyp.type_expr) ty
@@ -14469,9 +14473,10 @@ let report_error ~loc env =
         "%%probe_is_enabled points must specify a single probe name as a \
          string literal"
   | Extension_not_enabled ext ->
-    let name = Language_extension.to_string ext in
+    (let name = Language_extension.to_string ext in
     Location.errorf ~loc
-        "Extension %s must be enabled to use this feature." name
+        "Extension %s must be enabled to use this feature." name)
+          [@untested "unused"]
   | Modalities_on_atomic_field lid ->
     Location.errorf ~loc
       "Modalities are not allowed on fields given to %a (here, %a)"
@@ -14797,11 +14802,11 @@ let report_error ~loc env =
                   (Comonadic ax)))
             right
     end
-  | Uncurried_function_escapes_locality -> begin
+  | Uncurried_function_escapes_locality -> (begin
       Location.errorf ~loc
         "This function or one of its parameters escape their region@ \
         when it is partially applied."
-    end
+    end) [@untested "unused"]
   | Bad_tail_annotation err ->
       Location.errorf ~loc
         "The tail-call annotation on this application %s."
@@ -14819,15 +14824,17 @@ let report_error ~loc env =
       Location.errorf ~loc
         "Optional parameters cannot be polymorphic"
   | Function_returns_local ->
-      Location.errorf ~loc
-        "This function is local-returning, but was expected otherwise."
+      (Location.errorf ~loc
+        "This function is local-returning, but was expected otherwise.")
+          [@untested "unused"]
   | Tail_call_local_returning ->
       Location.errorf ~loc
         "@[This local-returning application is in a tail position that is not@ \
           enclosed in an exclave_ expression.@]"
   | Unboxed_int_literals_not_supported ->
-      Location.errorf ~loc
-        "@[Unboxed int literals aren't supported yet.@]"
+      (Location.errorf ~loc
+        "@[Unboxed int literals aren't supported yet.@]")
+          [@untested "unused"]
   | Function_type_not_rep (ty,violation) ->
       Location.errorf ~loc
         "@[Function arguments and returns must be representable.@]@ %a"
@@ -14858,11 +14865,11 @@ let report_error ~loc env =
         (Location.Doc.loc ~capitalize_first:false) match_loc
         how what requirement
   | Record_projection_not_rep (ty,violation) ->
-      Location.errorf ~loc
+      (Location.errorf ~loc
         "@[Records being projected from must be representable.@]@ %a"
         (Jkind.Violation.report_with_offender
            ~offender:(fun ppf -> Printtyp.type_expr ppf ty)
-           env) violation
+           env) violation) [@untested "unused"]
   | Record_not_rep (ty,violation) ->
       Location.errorf ~loc
         "@[Record expressions must be representable.@]@ %a"
@@ -14870,11 +14877,11 @@ let report_error ~loc env =
            ~offender:(fun ppf -> Printtyp.type_expr ppf ty)
            env) violation
   | Mutable_var_not_rep (ty, violation) ->
-      Location.errorf ~loc
+      (Location.errorf ~loc
         "@[Mutable variables must be representable.@]@ %a"
         (Jkind.Violation.report_with_offender
            ~offender:(fun ppf -> Printtyp.type_expr ppf ty)
-           env) violation
+           env) violation) [@untested "unused"]
   | Field_value_not_rep (ty,violation) ->
       Location.errorf ~loc
         "@[Values of fields must be representable.@]@ %a"
@@ -14900,12 +14907,13 @@ let report_error ~loc env =
            ~offender:(fun ppf -> Printtyp.type_expr ppf ty)
            env) violation
   | Invalid_label_for_src_pos arg_label ->
-      Location.errorf ~loc
+      (Location.errorf ~loc
         "A position argument must not be %s."
         (match arg_label with
         | Nolabel -> "unlabelled"
         | Optional _ -> "optional"
-        | Labelled _ | Position _ -> assert false )
+        | Labelled _ | Position _ -> assert false ))
+          [@untested "unused"]
   | Nonoptional_call_pos_label label ->
     Location.errorf ~loc
       "@[the argument labeled %a is a %a argument, filled in @ \

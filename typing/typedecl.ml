@@ -181,6 +181,7 @@ end = struct
 
   let log_or_raise loc err =
     Typing_recovery.log_or_raise (In_context (loc, err))
+      [@untested "unused"]
 
   let () =
     Typing_recovery.register_recoverable (function

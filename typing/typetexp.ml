@@ -469,6 +469,7 @@ end = struct
 
   let make_poly_univars env vars =
     List.map (mk_poly_univars_tuple_without_jkind env) vars
+      [@untested "unused"]
 
   let make_poly_univars_jkinds env ~context vars_jkinds =
     let mk_trip = function
@@ -2008,10 +2009,12 @@ let report_error_doc loc env = function
          but is here applied to %i argument(s)"
         (Style.as_inline_code longident) lid expected provided
   | Bound_type_variable name ->
-      Location.errorf ~loc "Already bound type parameter %a"
-        (Style.as_inline_code Pprintast.Doc.tyvar) name
+      (Location.errorf ~loc "Already bound type parameter %a"
+        (Style.as_inline_code Pprintast.Doc.tyvar) name)
+          [@untested "unused"]
   | Recursive_type ->
       Location.errorf ~loc "This type is recursive"
+        [@untested "unused"]
   | Type_mismatch trace ->
       let msg = Format_doc.Doc.msg in
       Location.errorf ~loc "%t" @@ fun ppf ->
@@ -2156,7 +2159,7 @@ let report_error_doc loc env = function
            ~offender:(fun ppf -> pp_type ppf typ)
            env) err
   | Non_sort {vloc; typ; err} ->
-    let s =
+    (let s =
       match vloc with
       | Fun_arg -> "Function argument"
       | Fun_ret -> "Function return"
@@ -2164,7 +2167,7 @@ let report_error_doc loc env = function
     Location.errorf ~loc "%s types must have a representable layout.@ %a"
       s (Jkind.Violation.report_with_offender
            ~offender:(fun ppf -> pp_type ppf typ)
-           env) err
+           env) err) [@untested "unused"]
   | Bad_jkind_annot(ty, violation) ->
     Location.errorf ~loc "@[<b 2>Bad layout annotation:@ %a@]"
       (Jkind.Violation.report_with_offender

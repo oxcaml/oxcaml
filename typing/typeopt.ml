@@ -1452,9 +1452,10 @@ let function2_return_layout env loc sort ty =
   | None -> Misc.fatal_errorf "function_return_layout called on non-function type"
 
 let function_arg_layout env loc sort ty =
-  match is_function_type env ty with
+  (match is_function_type env ty with
   | Some (arg_type, _) -> layout env loc sort arg_type
-  | None -> Misc.fatal_error "function_arg_layout called on non-function type"
+  | None -> Misc.fatal_error "function_arg_layout called on non-function type")
+    [@untested "unused"]
 
 (** Whether a forward block is needed for a lazy thunk on a value, i.e.
     if the value can be represented as a float/forward/lazy *)

@@ -2047,7 +2047,7 @@ end = struct
   let check_value ?info t loc id =
     let info =
       match info with
-      | Some i -> i
+      | Some i -> i [@untested "unused"]
       | None -> `Shadowable {self=id; group=[id]; loc}
     in
     check Sig_component_kind.Value t loc id info

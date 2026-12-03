@@ -7430,6 +7430,7 @@ and moregen_row inst_nongen variance type_pairs env row1 row2 =
                        (fun t1 -> moregen inst_nongen variance type_pairs env t1 t2)
                        tl1
                    | [] -> if tl1 <> [] then raise_unexplained_for Moregen
+                     else () [@untested "unused"]
                end
              with Moregen_trace trace ->
                raise_trace_for Moregen
