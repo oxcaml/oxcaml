@@ -84,3 +84,5 @@ val rename_list_as_bound_parameters : t list -> Renaming.t * Bound_parameters.t
     Lifted variables come first, except in exception handlers, where they come
     after the exception bucket. *)
 val place_lifted : is_exn_handler:bool -> lifted:'a list -> 'a list -> 'a list
+
+val place_lifted_exn_extra_args : lifted:'a list -> 'a list -> 'a list

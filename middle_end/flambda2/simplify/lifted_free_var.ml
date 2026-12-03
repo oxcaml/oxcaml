@@ -69,3 +69,5 @@ let place_lifted ~is_exn_handler ~lifted l =
          exception bucket"
     | exn :: extra -> exn :: (lifted @ extra)
   else lifted @ l
+
+let place_lifted_exn_extra_args ~lifted extra = lifted @ extra
