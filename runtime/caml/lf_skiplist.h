@@ -113,6 +113,10 @@ extern int caml_lf_skiplist_insert(struct lf_skiplist *sk, uintnat key,
    If [key] was not there, leave the skip list unchanged and return 0. */
 extern int caml_lf_skiplist_remove(struct lf_skiplist *sk, uintnat key);
 
+/* Empty an already initialized skip list.  Only safe to call by a
+   single domain during a STW. */
+extern void caml_lf_skiplist_empty(struct lf_skiplist * sk);
+
 /* This must only be called by a single domain during a stop-the world
     protected by global barriers. */
 extern void caml_lf_skiplist_free_garbage(struct lf_skiplist *sk);
