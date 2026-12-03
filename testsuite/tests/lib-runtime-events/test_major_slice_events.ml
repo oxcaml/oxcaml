@@ -1,10 +1,14 @@
 (* TEST
+ ocamlrunparam += ",Xsmall_heap_limit=256k";
  {
    include runtime_events;
    multicore;
    native;
  }
 *)
+
+(* This test depends on the major GC running: it undoes the default
+   OCAMLRUNPARAM of the top-level Makefile. *)
 
 (* Tests the runtime events emitted for major GC slices:
    - major slice spans contain at least one sweep/mark/ephemeron subspan
