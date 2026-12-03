@@ -226,16 +226,15 @@
      ocamlc.byte;
    }
  }{
-   (* [Foo] is only mentioned, under [-no-alias-deps]: a consumer still
-      resolves the module. *)
+   (* [Foo] is only mentioned, under [-no-alias-deps]: [Lib__bar] need not be
+      compiled yet, and a consumer still resolves the module. *)
    setup-ocamlc.byte-build-env;
-   flags = "-nostdlib -nopervasives -I lib";
-   module = "lib/lib__bar.ml";
-   ocamlc.byte;
    flags = "-nostdlib -nopervasives -H lib -no-alias-deps -bind Foo Lib__bar";
    module = "mention_only.ml";
    ocamlc.byte;
    flags = "-nostdlib -nopervasives -I lib";
+   module = "lib/lib__bar.ml";
+   ocamlc.byte;
    module = "mention_only_consumer.ml";
    ocamlc.byte;
  }{
