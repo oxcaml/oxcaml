@@ -27,38 +27,8 @@ let code inline(never) loopify(never) size(6)
     where k =
       goto ret
 in
-<<<<<<< HEAD
 let $Make_3 = closure Make_2_1 @Make &toplevel in
-apply direct(Make_2_1 &toplevel) ($Make_3 : _ -> unit) ($Pmakeblock_0) -> k1
-  where k1 =
-    goto k
-||||||| parent of e9ea169fd4 (rework lifted constants)
-let $camlRewrite_unused_unboxed__Make_3 = closure Make_2_1 @Make &toplevel in
-apply direct(Make_2_1 &toplevel)
-  ($camlRewrite_unused_unboxed__Make_3 : _ -> unit)
-    ($camlRewrite_unused_unboxed__Pmakeblock_0)
-    -> k1 * error
-  where k1 =
-    cont k
-=======
-let $camlRewrite_unused_unboxed__Make_3 = closure Make_2_1 @Make &toplevel in
-let $camlRewrite_unused_unboxed =
-  Block 0 ($camlRewrite_unused_unboxed__print_int_1)
-in
-apply direct(Make_2_1 &toplevel)
-  ($camlRewrite_unused_unboxed__Make_3 : _ -> unit)
-    ($camlRewrite_unused_unboxed__Pmakeblock_0)
-    -> k * error
->>>>>>> e9ea169fd4 (rework lifted constants)
+let $. = Block 0 ($print_int_1) in
+apply direct(Make_2_1 &toplevel) ($Make_3 : _ -> unit) ($Pmakeblock_0) -> k
   where k =
-<<<<<<< HEAD
-    let $. = Block 0 ($print_int_1) in
     goto ret ($.)
-||||||| parent of e9ea169fd4 (rework lifted constants)
-    let $camlRewrite_unused_unboxed =
-      Block 0 ($camlRewrite_unused_unboxed__print_int_1)
-    in
-    cont done ($camlRewrite_unused_unboxed)
-=======
-    cont done ($camlRewrite_unused_unboxed)
->>>>>>> e9ea169fd4 (rework lifted constants)

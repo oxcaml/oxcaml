@@ -7,19 +7,7 @@ let code inline(never) loopify(never) size(3) newer_version_of(produce_0)
   let int_add = %int_barith.add (x, 1) in
   goto ret (int_add)
 in
-<<<<<<< HEAD
 let $produce_1 = closure produce_0_1 @produce &toplevel in
-let phantom produce = $produce_1 in
-||||||| parent of eeedf095 (update tests)
-let $camlPhantom_needed_pair__produce_1 =
-  closure produce_0_1 @produce &toplevel
-in
-let phantom produce = $camlPhantom_needed_pair__produce_1 in
-=======
-let $camlPhantom_needed_pair__produce_1 =
-  closure produce_0_1 @produce &toplevel
-in
->>>>>>> eeedf095 (update tests)
 let code loopify(never) size(13) newer_version_of(test_1)
       test_1_1 (x : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -39,26 +27,8 @@ let code loopify(never) size(13) newer_version_of(test_1)
            let `unit` = %end_region (`region`) in
            goto ret (int_add))
 in
-<<<<<<< HEAD
 let $test_2 = closure test_1_1 @test &toplevel in
-let phantom test = $test_2 in
 let $. = Block 0 ($produce_1, $test_2) in
+let phantom produce = $produce_1 in
+let phantom test = $test_2 in
 goto ret ($.)
-||||||| parent of eeedf095 (update tests)
-let $camlPhantom_needed_pair__test_2 = closure test_1_1 @test &toplevel in
-let phantom test = $camlPhantom_needed_pair__test_2 in
-let $camlPhantom_needed_pair =
-  Block 0 ($camlPhantom_needed_pair__produce_1,
-           $camlPhantom_needed_pair__test_2)
-in
-cont done ($camlPhantom_needed_pair)
-=======
-let $camlPhantom_needed_pair__test_2 = closure test_1_1 @test &toplevel in
-let $camlPhantom_needed_pair =
-  Block 0 ($camlPhantom_needed_pair__produce_1,
-           $camlPhantom_needed_pair__test_2)
-in
-let phantom produce = $camlPhantom_needed_pair__produce_1 in
-let phantom test = $camlPhantom_needed_pair__test_2 in
-cont done ($camlPhantom_needed_pair)
->>>>>>> eeedf095 (update tests)

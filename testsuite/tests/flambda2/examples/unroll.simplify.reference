@@ -1,23 +1,7 @@
 let code fact_0 deleted in
-<<<<<<< HEAD
-<<<<<<< HEAD
 let $fact_1 =
   closure fact_0_1 @fact &toplevel
 and code rec loopify(never) size(23) newer_version_of(fact_0)
-||||||| parent of e9ea169fd4 (rework lifted constants)
-let $camlUnroll__fact_1 =
-  closure fact_0_1 @fact &toplevel
-and code rec loopify(never) size(23) newer_version_of(fact_0)
-=======
-let code rec loopify(never) size(23) newer_version_of(fact_0)
->>>>>>> e9ea169fd4 (rework lifted constants)
-||||||| parent of eeedf095 (update tests)
-let code rec loopify(never) size(23) newer_version_of(fact_0)
-=======
-let $camlUnroll__fact_1 =
-  closure fact_0_1 @fact &toplevel
-and code rec loopify(never) size(23) newer_version_of(fact_0)
->>>>>>> eeedf095 (update tests)
       fact_0_1 (n : imm tagged)
         my_closure &my_alloc_region my_depth
         : imm tagged =
@@ -33,21 +17,7 @@ and code rec loopify(never) size(23) newer_version_of(fact_0)
             -> k)
          where k (apply_result : imm tagged) =
            let int_mul = %int_barith.mul (n, apply_result) in
-<<<<<<< HEAD
            goto ret (int_mul))
-||||||| parent of e9ea169fd4 (rework lifted constants)
-           cont k (int_mul))
-=======
-           cont k (int_mul))
-<<<<<<< HEAD
-and $camlUnroll__fact_1 =
-  closure fact_0_1 @fact &toplevel
->>>>>>> e9ea169fd4 (rework lifted constants)
-||||||| parent of eeedf095 (update tests)
-and $camlUnroll__fact_1 =
-  closure fact_0_1 @fact &toplevel
-=======
->>>>>>> eeedf095 (update tests)
 in
 apply direct(fact_0_1 &toplevel) inlining_state(depth(40))
   ($fact_1 ~ depth unroll 1 3 -> unroll 0 4 : _ -> imm tagged) (2) -> k

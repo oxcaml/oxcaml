@@ -16,117 +16,95 @@ let $Pmakeblock_5 =
   Block 0 ($`*predef*`.caml_exn_Invalid_argument, $immstring_0)
 in
 let code loopify(never) size(10) newer_version_of(failwith_0)
-      failwith_0_1 (s : val)
-        my_closure &my_alloc_region my_depth
-        -> k * k1
-        : val =
+      failwith_0_1 (s : val) my_closure &my_alloc_region my_depth : val =
   let Pmakeblock =
     %block.[`0`].my_alloc_region ($`*predef*`.caml_exn_Failure, s)
   in
-  cont k1 pop(regular k1) (Pmakeblock)
+  goto exn pop(regular exn) (Pmakeblock)
 in
-let $camlTo_hex__failwith_6 = closure failwith_0_1 @failwith &toplevel in
+let $failwith_6 = closure failwith_0_1 @failwith &toplevel in
 let code loopify(never) size(10) newer_version_of(invalid_arg_1)
-      invalid_arg_1_1 (s : val)
-        my_closure &my_alloc_region my_depth
-        -> k * k1
-        : val =
+      invalid_arg_1_1 (s : val) my_closure &my_alloc_region my_depth : val =
   let Pmakeblock =
     %block.[`0`].my_alloc_region ($`*predef*`.caml_exn_Invalid_argument, s)
   in
-  cont k1 pop(regular k1) (Pmakeblock)
+  goto exn pop(regular exn) (Pmakeblock)
 in
-let $camlTo_hex__invalid_arg_7 =
-  closure invalid_arg_1_1 @invalid_arg &toplevel
-in
+let $invalid_arg_7 = closure invalid_arg_1_1 @invalid_arg &toplevel in
 let code loopify(never) size(21) newer_version_of(min_2)
-      min_2_1 (x : val, y : val)
-        my_closure &my_alloc_region my_depth
-        -> k * k1
-        : val =
+      min_2_1 (x : val, y : val) my_closure &my_alloc_region my_depth : val =
   apply ccall &my_alloc_region
-    ($`*extern*`.caml_lessequal : val * val -> val) (x, y) -> k2 * k1
-    where k2 (Pccall) =
+    ($`*extern*`.caml_lessequal : val * val -> val) (x, y) -> k
+    where k (Pccall) =
       let untagged = %untag_imm (Pccall) in
       switch untagged
-        | 0 -> k (y)
-        | 1 -> k (x)
+        | 0 -> ret (y)
+        | 1 -> ret (x)
 in
-let $camlTo_hex__min_9 = closure min_2_1 @min &toplevel in
+let $min_9 = closure min_2_1 @min &toplevel in
 let code loopify(never) size(21) newer_version_of(max_3)
-      max_3_1 (x : val, y : val)
-        my_closure &my_alloc_region my_depth
-        -> k * k1
-        : val =
+      max_3_1 (x : val, y : val) my_closure &my_alloc_region my_depth : val =
   apply ccall &my_alloc_region
-    ($`*extern*`.caml_greaterequal : val * val -> val) (x, y) -> k2 * k1
-    where k2 (Pccall) =
+    ($`*extern*`.caml_greaterequal : val * val -> val) (x, y) -> k
+    where k (Pccall) =
       let untagged = %untag_imm (Pccall) in
       switch untagged
-        | 0 -> k (y)
-        | 1 -> k (x)
+        | 0 -> ret (y)
+        | 1 -> ret (x)
 in
-let $camlTo_hex__max_10 = closure max_3_1 @max &toplevel in
+let $max_10 = closure max_3_1 @max &toplevel in
 let code loopify(never) size(15) newer_version_of(abs_4)
       abs_4_1 (x : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   let prim = %int_comp.ge (x, 0) in
   switch prim
-    | 0 -> k2
-    | 1 -> k (x)
-    where k2 =
+    | 0 -> k
+    | 1 -> ret (x)
+    where k =
       let int_neg = %int_barith.sub (0, x) in
-      cont k (int_neg)
+      goto ret (int_neg)
 in
-let $camlTo_hex__abs_11 = closure abs_4_1 @abs &toplevel in
+let $abs_11 = closure abs_4_1 @abs &toplevel in
 let code loopify(never) size(2) newer_version_of(lnot_5)
       lnot_5_1 (x : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   let int_xor = %int_uarith.not (x) in
-  cont k (int_xor)
+  goto ret (int_xor)
 in
-let $camlTo_hex__lnot_12 = closure lnot_5_1 @lnot &toplevel in
+let $lnot_12 = closure lnot_5_1 @lnot &toplevel in
 let code loopify(never) size(15) newer_version_of(char_hex_6)
       char_hex_6_1 (n : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   (let prim = %int_comp.lt (n, 10) in
    switch prim
-     | 0 -> k2 (87)
-     | 1 -> k2 (48))
-    where k2 (staticcatch_result : imm tagged) =
+     | 0 -> k (87)
+     | 1 -> k (48))
+    where k (staticcatch_result : imm tagged) =
       let int_add = %int_barith.add (n, staticcatch_result) in
-      cont k (int_add)
+      goto ret (int_add)
 in
-let $camlTo_hex__char_hex_14 = closure char_hex_6_1 @char_hex &toplevel in
+let $char_hex_14 = closure char_hex_6_1 @char_hex &toplevel in
 let code loopify(never) size(97) newer_version_of(to_hex_7)
-      to_hex_7_1 (d : val)
-        my_closure &my_alloc_region my_depth
-        -> k * k1
-        : val =
+      to_hex_7_1 (d : val) my_closure &my_alloc_region my_depth : val =
   (let prim = %string_length (d) in
    let Pstringlength = %tag_imm (prim) in
    let prim_1 = %phys_ne (Pstringlength, 16) in
    switch prim_1
-     | 0 -> k2 (prim)
-     | 1 -> k3
-     where k3 =
+     | 0 -> k (prim)
+     | 1 -> k1
+     where k1 =
        apply direct(invalid_arg_1_1 &my_alloc_region)
-         ($camlTo_hex__invalid_arg_7 : _ -> imm tagged)
-           ($camlTo_hex__immstring_3)
-           -> never * k1)
-    where k2 (prim : imm) =
+         ($invalid_arg_7 : _ -> imm tagged) ($immstring_3) -> never)
+    where k (prim : imm) =
       let cse_param = prim in
       (apply ccall &my_alloc_region
-         ($`*extern*`.caml_create_bytes : val -> val) (32) -> k2 * k1
-         where k2 (result) =
-           (cont k2 (0L)
-              where rec k2 (for_counter_naked : int64) =
+         ($`*extern*`.caml_create_bytes : val -> val) (32) -> k
+         where k (result) =
+           (goto k (0L)
+              where rec k (for_counter_naked : int64) =
                 let prim_1 = %num_conv.[`int64`].[`imm`] (for_counter_naked)
                 in
                 let i = %tag_imm (prim_1) in
@@ -136,18 +114,16 @@ let code loopify(never) size(97) newer_version_of(to_hex_7)
                     %int_comp.`nativeint`.unsigned.lt (prim_3, prim_2)
                   in
                   switch prim_4
-                    | 0 -> k3
-                    | 1 -> k4 (prim_3))
-                   where k4 (prim_2 : nativeint) =
+                    | 0 -> k1
+                    | 1 -> k2 (prim_3))
+                   where k2 (prim_2 : nativeint) =
                      let cse_param_1 = prim_2 in
                      let prim_3 = %string_load.[`8`] (d, cse_param_1) in
                      let x = %tag_imm (prim_3) in
                      ((let int_lsr = %int_shift.lsr (x, 4i) in
                        apply direct(char_hex_6_1 &my_alloc_region)
-                         ($camlTo_hex__char_hex_14 : _ -> imm tagged)
-                           (int_lsr)
-                           -> k4 * k1)
-                        where k4 (apply_result : imm tagged) =
+                         ($char_hex_14 : _ -> imm tagged) (int_lsr) -> k2)
+                        where k2 (apply_result : imm tagged) =
                           let int_mul = %int_barith.mul (i, 2) in
                           let prim_4 =
                             %num_conv.[tagged_imm].[`int8`] (apply_result)
@@ -161,10 +137,10 @@ let code loopify(never) size(97) newer_version_of(to_hex_7)
                           in
                           ((let int_and = %int_barith.`and` (x, 15) in
                             apply direct(char_hex_6_1 &my_alloc_region)
-                              ($camlTo_hex__char_hex_14 : _ -> imm tagged)
+                              ($char_hex_14 : _ -> imm tagged)
                                 (int_and)
-                                -> k4 * k1)
-                             where k4 (apply_result_1 : imm tagged) =
+                                -> k2)
+                             where k2 (apply_result_1 : imm tagged) =
                                let int_add = %int_barith.add (int_mul, 1) in
                                let prim_6 =
                                  %num_conv.[tagged_imm].[`int8`]
@@ -186,12 +162,12 @@ let code loopify(never) size(97) newer_version_of(to_hex_7)
                                  %int_comp.`int64`.le (for_next_naked, 15L)
                                in
                                switch prim_8
-                                 | 0 -> k (result)
-                                 | 1 -> k2 (for_next_naked)))
-                   where k3 =
-                     cont k1 pop(regular k1) ($camlTo_hex__block_4))))
+                                 | 0 -> ret (result)
+                                 | 1 -> k (for_next_naked)))
+                   where k1 =
+                     goto exn pop(regular exn) ($block_4))))
 in
-let $camlTo_hex__to_hex_15 = closure to_hex_7_1 @to_hex &toplevel in
+let $to_hex_15 = closure to_hex_7_1 @to_hex &toplevel in
 apply ccall &toplevel
   ($`*extern*`.caml_register_named_value : val * val -> val)
     ($immstring_1, $Pmakeblock_5)
@@ -199,384 +175,14 @@ apply ccall &toplevel
   where k1 (param) =
     goto k
   where k =
-<<<<<<< HEAD
-<<<<<<< HEAD
-    let code loopify(never) size(10) newer_version_of(failwith_0)
-          failwith_0_1 (s : val) my_closure &my_alloc_region my_depth : val =
-      let Pmakeblock =
-        %block.[`0`].my_alloc_region ($`*predef*`.caml_exn_Failure, s)
-      in
-      goto exn pop(regular exn) (Pmakeblock)
-    in
-    let $failwith_6 = closure failwith_0_1 @failwith &toplevel in
-    let code loopify(never) size(10) newer_version_of(invalid_arg_1)
-          invalid_arg_1_1 (s : val)
-            my_closure &my_alloc_region my_depth
-            : val =
-      let Pmakeblock =
-        %block.[`0`].my_alloc_region
-          ($`*predef*`.caml_exn_Invalid_argument, s)
-      in
-      goto exn pop(regular exn) (Pmakeblock)
-    in
-    let $invalid_arg_7 = closure invalid_arg_1_1 @invalid_arg &toplevel in
-||||||| parent of eeedf095 (update tests)
-<<<<<<< HEAD
-    let code loopify(never) size(10) newer_version_of(failwith_0)
-          failwith_0_1 (s : val)
-            my_closure &my_alloc_region my_depth
-            -> k * k1
-            : val =
-      let Pmakeblock =
-        %block.[`0`].my_alloc_region ($`*predef*`.caml_exn_Failure, s)
-      in
-      cont k1 pop(regular k1) (Pmakeblock)
-    in
-    let $camlTo_hex__failwith_6 = closure failwith_0_1 @failwith &toplevel in
-    let code loopify(never) size(10) newer_version_of(invalid_arg_1)
-          invalid_arg_1_1 (s : val)
-            my_closure &my_alloc_region my_depth
-            -> k * k1
-            : val =
-      let Pmakeblock =
-        %block.[`0`].my_alloc_region
-          ($`*predef*`.caml_exn_Invalid_argument, s)
-      in
-      cont k1 pop(regular k1) (Pmakeblock)
-    in
-    let $camlTo_hex__invalid_arg_7 =
-      closure invalid_arg_1_1 @invalid_arg &toplevel
-    in
-=======
->>>>>>> eeedf095 (update tests)
     (apply ccall noalloc &toplevel
-<<<<<<< HEAD
-<<<<<<< HEAD
        ($`*extern*`.caml_fresh_oo_id : val -> val) (0) -> k
-||||||| parent of e9ea169fd4 (rework lifted constants)
-       ($`*extern*`.caml_fresh_oo_id : val -> val) (0) -> k * error
-=======
-||||||| parent of b06baf7923 (rework lifted constants)
-    let code loopify(never) size(10) newer_version_of(failwith_0)
-          failwith_0_1 (s : val)
-            my_closure &my_alloc_region my_depth
-            -> k * k1
-            : val =
-      let Pmakeblock =
-        %block.[`0`].my_alloc_region ($`*predef*`.caml_exn_Failure, s)
-      in
-      cont k1 pop(regular k1) (Pmakeblock)
-    in
-    let $camlTo_hex__failwith_6 = closure failwith_0_1 @failwith &toplevel in
-    let code loopify(never) size(10) newer_version_of(invalid_arg_1)
-          invalid_arg_1_1 (s : val)
-            my_closure &my_alloc_region my_depth
-            -> k * k1
-            : val =
-      let Pmakeblock =
-        %block.[`0`].my_alloc_region
-          ($`*predef*`.caml_exn_Invalid_argument, s)
-      in
-      cont k1 pop(regular k1) (Pmakeblock)
-    in
-    let $camlTo_hex__invalid_arg_7 =
-      closure invalid_arg_1_1 @invalid_arg &toplevel
-    in
-    (apply ccall noalloc
-=======
-    (apply ccall noalloc
->>>>>>> b06baf7923 (rework lifted constants)
-||||||| parent of eeedf095 (update tests)
-||||||| parent of b06baf7923 (rework lifted constants)
-    let code loopify(never) size(10) newer_version_of(failwith_0)
-          failwith_0_1 (s : val)
-            my_closure &my_alloc_region my_depth
-            -> k * k1
-            : val =
-      let Pmakeblock =
-        %block.[`0`].my_alloc_region ($`*predef*`.caml_exn_Failure, s)
-      in
-      cont k1 pop(regular k1) (Pmakeblock)
-    in
-    let $camlTo_hex__failwith_6 = closure failwith_0_1 @failwith &toplevel in
-    let code loopify(never) size(10) newer_version_of(invalid_arg_1)
-          invalid_arg_1_1 (s : val)
-            my_closure &my_alloc_region my_depth
-            -> k * k1
-            : val =
-      let Pmakeblock =
-        %block.[`0`].my_alloc_region
-          ($`*predef*`.caml_exn_Invalid_argument, s)
-      in
-      cont k1 pop(regular k1) (Pmakeblock)
-    in
-    let $camlTo_hex__invalid_arg_7 =
-      closure invalid_arg_1_1 @invalid_arg &toplevel
-    in
-    (apply ccall noalloc
-=======
-    (apply ccall noalloc
->>>>>>> b06baf7923 (rework lifted constants)
-=======
->>>>>>> eeedf095 (update tests)
-       ($`*extern*`.caml_fresh_oo_id : val -> val) (0) -> k * error
->>>>>>> e9ea169fd4 (rework lifted constants)
        where k (Pccall) =
-<<<<<<< HEAD
          let $Exit_8 = Block immutable_unique 248 ($immstring_2, Pccall) in
-||||||| parent of e9ea169fd4 (rework lifted constants)
-         let $camlTo_hex__Exit_8 =
-           Block immutable_unique
-           248 ($camlTo_hex__immstring_2, Pccall)
-         in
-=======
-         let $camlTo_hex__Exit_8 =
-           Block immutable_unique
-           248 ($camlTo_hex__immstring_2, Pccall)
-         in
-<<<<<<< HEAD
-<<<<<<< HEAD
->>>>>>> e9ea169fd4 (rework lifted constants)
-         let code loopify(never) size(21) newer_version_of(min_2)
-               min_2_1 (x : val, y : val)
-                 my_closure &my_alloc_region my_depth
-                 : val =
-           apply ccall &my_alloc_region
-             ($`*extern*`.caml_lessequal : val * val -> val) (x, y) -> k
-             where k (Pccall_1) =
-               let untagged = %untag_imm (Pccall_1) in
-               switch untagged
-                 | 0 -> ret (y)
-                 | 1 -> ret (x)
-         in
-         let $min_9 = closure min_2_1 @min &toplevel in
-         let code loopify(never) size(21) newer_version_of(max_3)
-               max_3_1 (x : val, y : val)
-                 my_closure &my_alloc_region my_depth
-                 : val =
-           apply ccall &my_alloc_region
-             ($`*extern*`.caml_greaterequal : val * val -> val) (x, y) -> k
-             where k (Pccall_1) =
-               let untagged = %untag_imm (Pccall_1) in
-               switch untagged
-                 | 0 -> ret (y)
-                 | 1 -> ret (x)
-         in
-         let $max_10 = closure max_3_1 @max &toplevel in
-         let code loopify(never) size(15) newer_version_of(abs_4)
-               abs_4_1 (x : imm tagged)
-                 my_closure &my_alloc_region my_depth
-                 : imm tagged =
-           let prim = %int_comp.ge (x, 0) in
-           switch prim
-             | 0 -> k
-             | 1 -> ret (x)
-             where k =
-               let int_neg = %int_barith.sub (0, x) in
-               goto ret (int_neg)
-         in
-         let $abs_11 = closure abs_4_1 @abs &toplevel in
-         let code loopify(never) size(2) newer_version_of(lnot_5)
-               lnot_5_1 (x : imm tagged)
-                 my_closure &my_alloc_region my_depth
-                 : imm tagged =
-           let int_xor = %int_uarith.not (x) in
-           goto ret (int_xor)
-         in
-<<<<<<< HEAD
-         let $lnot_12 = closure lnot_5_1 @lnot &toplevel in
          let $Pmakeblock_13 =
            Block 0 ($failwith_6,
                     $invalid_arg_7,
                     $Exit_8,
-||||||| parent of e9ea169fd4 (rework lifted constants)
-         let $camlTo_hex__lnot_12 = closure lnot_5_1 @lnot &toplevel in
-         let $camlTo_hex__Pmakeblock_13 =
-           Block 0 ($camlTo_hex__failwith_6,
-                    $camlTo_hex__invalid_arg_7,
-                    $camlTo_hex__Exit_8,
-=======
-         let $camlTo_hex__lnot_12 = closure lnot_5_1 @lnot &toplevel in
-||||||| parent of b06baf7923 (rework lifted constants)
-         let code loopify(never) size(21) newer_version_of(min_2)
-               min_2_1 (x : val, y : val)
-                 my_closure &my_alloc_region my_depth
-                 -> k * k1
-                 : val =
-           apply ccall
-             ($`*extern*`.caml_lessequal : val * val -> val)
-               (x, y)
-               -> k2 * k1
-             where k2 (Pccall_1) =
-               let untagged = %untag_imm (Pccall_1) in
-               switch untagged
-                 | 0 -> k (y)
-                 | 1 -> k (x)
-         in
-         let $camlTo_hex__min_9 = closure min_2_1 @min &toplevel in
-         let code loopify(never) size(21) newer_version_of(max_3)
-               max_3_1 (x : val, y : val)
-                 my_closure &my_alloc_region my_depth
-                 -> k * k1
-                 : val =
-           apply ccall
-             ($`*extern*`.caml_greaterequal : val * val -> val)
-               (x, y)
-               -> k2 * k1
-             where k2 (Pccall_1) =
-               let untagged = %untag_imm (Pccall_1) in
-               switch untagged
-                 | 0 -> k (y)
-                 | 1 -> k (x)
-         in
-         let $camlTo_hex__max_10 = closure max_3_1 @max &toplevel in
-         let code loopify(never) size(15) newer_version_of(abs_4)
-               abs_4_1 (x : imm tagged)
-                 my_closure &my_alloc_region my_depth
-                 -> k * k1
-                 : imm tagged =
-           let prim = %int_comp.ge (x, 0) in
-           switch prim
-             | 0 -> k2
-             | 1 -> k (x)
-             where k2 =
-               let int_neg = %int_barith.sub (0, x) in
-               cont k (int_neg)
-         in
-         let $camlTo_hex__abs_11 = closure abs_4_1 @abs &toplevel in
-         let code loopify(never) size(2) newer_version_of(lnot_5)
-               lnot_5_1 (x : imm tagged)
-                 my_closure &my_alloc_region my_depth
-                 -> k * k1
-                 : imm tagged =
-           let int_xor = %int_uarith.not (x) in
-           cont k (int_xor)
-         in
-         let $camlTo_hex__lnot_12 = closure lnot_5_1 @lnot &toplevel in
-=======
->>>>>>> b06baf7923 (rework lifted constants)
-||||||| parent of eeedf095 (update tests)
-<<<<<<< HEAD
-         let code loopify(never) size(21) newer_version_of(min_2)
-               min_2_1 (x : val, y : val)
-                 my_closure &my_alloc_region my_depth
-                 -> k * k1
-                 : val =
-           apply ccall &my_alloc_region
-             ($`*extern*`.caml_lessequal : val * val -> val)
-               (x, y)
-               -> k2 * k1
-             where k2 (Pccall_1) =
-               let untagged = %untag_imm (Pccall_1) in
-               switch untagged
-                 | 0 -> k (y)
-                 | 1 -> k (x)
-         in
-         let $camlTo_hex__min_9 = closure min_2_1 @min &toplevel in
-         let code loopify(never) size(21) newer_version_of(max_3)
-               max_3_1 (x : val, y : val)
-                 my_closure &my_alloc_region my_depth
-                 -> k * k1
-                 : val =
-           apply ccall &my_alloc_region
-             ($`*extern*`.caml_greaterequal : val * val -> val)
-               (x, y)
-               -> k2 * k1
-             where k2 (Pccall_1) =
-               let untagged = %untag_imm (Pccall_1) in
-               switch untagged
-                 | 0 -> k (y)
-                 | 1 -> k (x)
-         in
-         let $camlTo_hex__max_10 = closure max_3_1 @max &toplevel in
-         let code loopify(never) size(15) newer_version_of(abs_4)
-               abs_4_1 (x : imm tagged)
-                 my_closure &my_alloc_region my_depth
-                 -> k * k1
-                 : imm tagged =
-           let prim = %int_comp.ge (x, 0) in
-           switch prim
-             | 0 -> k2
-             | 1 -> k (x)
-             where k2 =
-               let int_neg = %int_barith.sub (0, x) in
-               cont k (int_neg)
-         in
-         let $camlTo_hex__abs_11 = closure abs_4_1 @abs &toplevel in
-         let code loopify(never) size(2) newer_version_of(lnot_5)
-               lnot_5_1 (x : imm tagged)
-                 my_closure &my_alloc_region my_depth
-                 -> k * k1
-                 : imm tagged =
-           let int_xor = %int_uarith.not (x) in
-           cont k (int_xor)
-         in
-         let $camlTo_hex__lnot_12 = closure lnot_5_1 @lnot &toplevel in
-||||||| parent of b06baf7923 (rework lifted constants)
-         let code loopify(never) size(21) newer_version_of(min_2)
-               min_2_1 (x : val, y : val)
-                 my_closure &my_alloc_region my_depth
-                 -> k * k1
-                 : val =
-           apply ccall
-             ($`*extern*`.caml_lessequal : val * val -> val)
-               (x, y)
-               -> k2 * k1
-             where k2 (Pccall_1) =
-               let untagged = %untag_imm (Pccall_1) in
-               switch untagged
-                 | 0 -> k (y)
-                 | 1 -> k (x)
-         in
-         let $camlTo_hex__min_9 = closure min_2_1 @min &toplevel in
-         let code loopify(never) size(21) newer_version_of(max_3)
-               max_3_1 (x : val, y : val)
-                 my_closure &my_alloc_region my_depth
-                 -> k * k1
-                 : val =
-           apply ccall
-             ($`*extern*`.caml_greaterequal : val * val -> val)
-               (x, y)
-               -> k2 * k1
-             where k2 (Pccall_1) =
-               let untagged = %untag_imm (Pccall_1) in
-               switch untagged
-                 | 0 -> k (y)
-                 | 1 -> k (x)
-         in
-         let $camlTo_hex__max_10 = closure max_3_1 @max &toplevel in
-         let code loopify(never) size(15) newer_version_of(abs_4)
-               abs_4_1 (x : imm tagged)
-                 my_closure &my_alloc_region my_depth
-                 -> k * k1
-                 : imm tagged =
-           let prim = %int_comp.ge (x, 0) in
-           switch prim
-             | 0 -> k2
-             | 1 -> k (x)
-             where k2 =
-               let int_neg = %int_barith.sub (0, x) in
-               cont k (int_neg)
-         in
-         let $camlTo_hex__abs_11 = closure abs_4_1 @abs &toplevel in
-         let code loopify(never) size(2) newer_version_of(lnot_5)
-               lnot_5_1 (x : imm tagged)
-                 my_closure &my_alloc_region my_depth
-                 -> k * k1
-                 : imm tagged =
-           let int_xor = %int_uarith.not (x) in
-           cont k (int_xor)
-         in
-         let $camlTo_hex__lnot_12 = closure lnot_5_1 @lnot &toplevel in
-=======
->>>>>>> b06baf7923 (rework lifted constants)
-=======
->>>>>>> eeedf095 (update tests)
-         let $camlTo_hex__Pmakeblock_13 =
-           Block 0 ($camlTo_hex__failwith_6,
-                    $camlTo_hex__invalid_arg_7,
-                    $camlTo_hex__Exit_8,
->>>>>>> e9ea169fd4 (rework lifted constants)
                     $`*predef*`.caml_exn_Match_failure,
                     $`*predef*`.caml_exn_Assert_failure,
                     $`*predef*`.caml_exn_Invalid_argument,
@@ -596,521 +202,5 @@ apply ccall &toplevel
                     4611686018427387903,
                     -4611686018427387904)
          in
-<<<<<<< HEAD
-<<<<<<< HEAD
-         let code loopify(never) size(15) newer_version_of(char_hex_6)
-               char_hex_6_1 (n : imm tagged)
-                 my_closure &my_alloc_region my_depth
-                 : imm tagged =
-           (let prim = %int_comp.lt (n, 10) in
-            switch prim
-              | 0 -> k (87)
-              | 1 -> k (48))
-             where k (staticcatch_result : imm tagged) =
-               let int_add = %int_barith.add (n, staticcatch_result) in
-               goto ret (int_add)
-         in
-         let $char_hex_14 = closure char_hex_6_1 @char_hex &toplevel in
-         let code loopify(never) size(97) newer_version_of(to_hex_7)
-               to_hex_7_1 (d : val)
-                 my_closure &my_alloc_region my_depth
-                 : val =
-           (let prim = %string_length (d) in
-            let Pstringlength = %tag_imm (prim) in
-            let prim_1 = %phys_ne (Pstringlength, 16) in
-            switch prim_1
-              | 0 -> k (prim)
-              | 1 -> k1
-              where k1 =
-                apply direct(invalid_arg_1_1 &my_alloc_region)
-                  ($invalid_arg_7 : _ -> imm tagged) ($immstring_3) -> never)
-             where k (prim : imm) =
-               let cse_param = prim in
-               (apply ccall &my_alloc_region
-                  ($`*extern*`.caml_create_bytes : val -> val) (32) -> k
-                  where k (result) =
-                    (goto k (0L)
-                       where rec k (for_counter_naked : int64) =
-                         let prim_1 =
-                           %num_conv.[`int64`].[`imm`] (for_counter_naked)
-                         in
-                         let i = %tag_imm (prim_1) in
-                         ((let prim_2 =
-                             %num_conv.[`imm`].[`nativeint`] (cse_param)
-                           in
-                           let prim_3 =
-                             %num_conv.[tagged_imm].[`nativeint`] (i)
-                           in
-                           let prim_4 =
-                             %int_comp.`nativeint`.unsigned.lt
-                               (prim_3, prim_2)
-                           in
-                           switch prim_4
-                             | 0 -> k1
-                             | 1 -> k2 (prim_3))
-                            where k2 (prim_2 : nativeint) =
-                              let cse_param_1 = prim_2 in
-                              let prim_3 =
-                                %string_load.[`8`] (d, cse_param_1)
-                              in
-                              let x = %tag_imm (prim_3) in
-                              ((let int_lsr = %int_shift.lsr (x, 4i) in
-                                apply direct(char_hex_6_1 &my_alloc_region)
-                                  ($char_hex_14 : _ -> imm tagged)
-                                    (int_lsr)
-                                    -> k2)
-                                 where k2 (apply_result : imm tagged) =
-                                   let int_mul = %int_barith.mul (i, 2) in
-                                   let prim_4 =
-                                     %num_conv.[tagged_imm].[`int8`]
-                                       (apply_result)
-                                   in
-                                   let prim_5 =
-                                     %num_conv.[tagged_imm].[`nativeint`]
-                                       (int_mul)
-                                   in
-                                   let Pbytessetu =
-                                     %bytes_or_bigstring_set.bytes.[`8`]
-                                       (result, prim_5, prim_4)
-                                   in
-                                   ((let int_and = %int_barith.`and` (x, 15)
-                                     in
-                                     apply
-                                            direct(char_hex_6_1
-                                            &my_alloc_region)
-                                       ($char_hex_14 : _ -> imm tagged)
-                                         (int_and)
-                                         -> k2)
-                                      where k2 (apply_result_1 : imm tagged) =
-                                        let int_add =
-                                          %int_barith.add (int_mul, 1)
-                                        in
-                                        let prim_6 =
-                                          %num_conv.[tagged_imm].[`int8`]
-                                            (apply_result_1)
-                                        in
-                                        let prim_7 =
-                                          %num_conv.[tagged_imm].[`nativeint`]
-                                            (int_add)
-                                        in
-                                        let Pbytessetu_1 =
-                                          %bytes_or_bigstring_set.bytes.[`8`]
-                                            (result, prim_7, prim_6)
-                                        in
-                                        let for_next_naked =
-                                          %int_barith.`int64`.add
-                                            (for_counter_naked, 1L)
-                                        in
-                                        let prim_8 =
-                                          %int_comp.`int64`.le
-                                            (for_next_naked, 15L)
-                                        in
-                                        switch prim_8
-                                          | 0 -> ret (result)
-                                          | 1 -> k (for_next_naked)))
-                            where k1 =
-                              goto exn pop(regular exn) ($block_4))))
-         in
-<<<<<<< HEAD
-         let $to_hex_15 = closure to_hex_7_1 @to_hex &toplevel in
          let $. = Block 0 ($Pmakeblock_13, $char_hex_14, $to_hex_15) in
          goto ret ($.))
-||||||| parent of e9ea169fd4 (rework lifted constants)
-         let $camlTo_hex__to_hex_15 = closure to_hex_7_1 @to_hex &toplevel in
-         let $camlTo_hex =
-           Block 0 ($camlTo_hex__Pmakeblock_13,
-                    $camlTo_hex__char_hex_14,
-                    $camlTo_hex__to_hex_15)
-         in
-         cont done ($camlTo_hex))
-=======
-         let $camlTo_hex__to_hex_15 = closure to_hex_7_1 @to_hex &toplevel in
-||||||| parent of b06baf7923 (rework lifted constants)
-         let code loopify(never) size(15) newer_version_of(char_hex_6)
-               char_hex_6_1 (n : imm tagged)
-                 my_closure &my_alloc_region my_depth
-                 -> k * k1
-                 : imm tagged =
-           (let prim = %int_comp.lt (n, 10) in
-            switch prim
-              | 0 -> k2 (87)
-              | 1 -> k2 (48))
-             where k2 (staticcatch_result : imm tagged) =
-               let int_add = %int_barith.add (n, staticcatch_result) in
-               cont k (int_add)
-         in
-         let $camlTo_hex__char_hex_14 =
-           closure char_hex_6_1 @char_hex &toplevel
-         in
-         let code loopify(never) size(97) newer_version_of(to_hex_7)
-               to_hex_7_1 (d : val)
-                 my_closure &my_alloc_region my_depth
-                 -> k * k1
-                 : val =
-           (let prim = %string_length (d) in
-            let Pstringlength = %tag_imm (prim) in
-            let prim_1 = %phys_ne (Pstringlength, 16) in
-            switch prim_1
-              | 0 -> k2 (prim)
-              | 1 -> k3
-              where k3 =
-                apply direct(invalid_arg_1_1 &my_alloc_region)
-                  ($camlTo_hex__invalid_arg_7 : _ -> imm tagged)
-                    ($camlTo_hex__immstring_3)
-                    -> never * k1)
-             where k2 (prim : imm) =
-               let cse_param = prim in
-               (apply ccall
-                  ($`*extern*`.caml_create_bytes : val -> val)
-                    (32)
-                    -> k2 * k1
-                  where k2 (result) =
-                    (cont k2 (0L)
-                       where rec k2 (for_counter_naked : int64) =
-                         let prim_1 =
-                           %num_conv.[`int64`].[`imm`] (for_counter_naked)
-                         in
-                         let i = %tag_imm (prim_1) in
-                         ((let prim_2 =
-                             %num_conv.[`imm`].[`nativeint`] (cse_param)
-                           in
-                           let prim_3 =
-                             %num_conv.[tagged_imm].[`nativeint`] (i)
-                           in
-                           let prim_4 =
-                             %int_comp.`nativeint`.unsigned.lt
-                               (prim_3, prim_2)
-                           in
-                           switch prim_4
-                             | 0 -> k3
-                             | 1 -> k4 (prim_3))
-                            where k4 (prim_2 : nativeint) =
-                              let cse_param_1 = prim_2 in
-                              let prim_3 =
-                                %string_load.[`8`] (d, cse_param_1)
-                              in
-                              let x = %tag_imm (prim_3) in
-                              ((let int_lsr = %int_shift.lsr (x, 4i) in
-                                apply direct(char_hex_6_1 &my_alloc_region)
-                                  ($camlTo_hex__char_hex_14 : _ -> imm tagged
-                                   )
-                                    (int_lsr)
-                                    -> k4 * k1)
-                                 where k4 (apply_result : imm tagged) =
-                                   let int_mul = %int_barith.mul (i, 2) in
-                                   let prim_4 =
-                                     %num_conv.[tagged_imm].[`int8`]
-                                       (apply_result)
-                                   in
-                                   let prim_5 =
-                                     %num_conv.[tagged_imm].[`nativeint`]
-                                       (int_mul)
-                                   in
-                                   let Pbytessetu =
-                                     %bytes_or_bigstring_set.bytes.[`8`]
-                                       (result, prim_5, prim_4)
-                                   in
-                                   ((let int_and = %int_barith.`and` (x, 15)
-                                     in
-                                     apply
-                                            direct(char_hex_6_1
-                                            &my_alloc_region)
-                                       ($camlTo_hex__char_hex_14
-                                        : _ -> imm tagged)
-                                         (int_and)
-                                         -> k4 * k1)
-                                      where k4 (apply_result_1 : imm tagged) =
-                                        let int_add =
-                                          %int_barith.add (int_mul, 1)
-                                        in
-                                        let prim_6 =
-                                          %num_conv.[tagged_imm].[`int8`]
-                                            (apply_result_1)
-                                        in
-                                        let prim_7 =
-                                          %num_conv.[tagged_imm].[`nativeint`]
-                                            (int_add)
-                                        in
-                                        let Pbytessetu_1 =
-                                          %bytes_or_bigstring_set.bytes.[`8`]
-                                            (result, prim_7, prim_6)
-                                        in
-                                        let for_next_naked =
-                                          %int_barith.`int64`.add
-                                            (for_counter_naked, 1L)
-                                        in
-                                        let prim_8 =
-                                          %int_comp.`int64`.le
-                                            (for_next_naked, 15L)
-                                        in
-                                        switch prim_8
-                                          | 0 -> k (result)
-                                          | 1 -> k2 (for_next_naked)))
-                            where k3 =
-                              cont k1 pop(regular k1) ($camlTo_hex__block_4))))
-         in
-         let $camlTo_hex__to_hex_15 = closure to_hex_7_1 @to_hex &toplevel in
-=======
->>>>>>> b06baf7923 (rework lifted constants)
-||||||| parent of eeedf095 (update tests)
-<<<<<<< HEAD
-         let code loopify(never) size(15) newer_version_of(char_hex_6)
-               char_hex_6_1 (n : imm tagged)
-                 my_closure &my_alloc_region my_depth
-                 -> k * k1
-                 : imm tagged =
-           (let prim = %int_comp.lt (n, 10) in
-            switch prim
-              | 0 -> k2 (87)
-              | 1 -> k2 (48))
-             where k2 (staticcatch_result : imm tagged) =
-               let int_add = %int_barith.add (n, staticcatch_result) in
-               cont k (int_add)
-         in
-         let $camlTo_hex__char_hex_14 =
-           closure char_hex_6_1 @char_hex &toplevel
-         in
-         let code loopify(never) size(97) newer_version_of(to_hex_7)
-               to_hex_7_1 (d : val)
-                 my_closure &my_alloc_region my_depth
-                 -> k * k1
-                 : val =
-           (let prim = %string_length (d) in
-            let Pstringlength = %tag_imm (prim) in
-            let prim_1 = %phys_ne (Pstringlength, 16) in
-            switch prim_1
-              | 0 -> k2 (prim)
-              | 1 -> k3
-              where k3 =
-                apply direct(invalid_arg_1_1 &my_alloc_region)
-                  ($camlTo_hex__invalid_arg_7 : _ -> imm tagged)
-                    ($camlTo_hex__immstring_3)
-                    -> never * k1)
-             where k2 (prim : imm) =
-               let cse_param = prim in
-               (apply ccall &my_alloc_region
-                  ($`*extern*`.caml_create_bytes : val -> val)
-                    (32)
-                    -> k2 * k1
-                  where k2 (result) =
-                    (cont k2 (0L)
-                       where rec k2 (for_counter_naked : int64) =
-                         let prim_1 =
-                           %num_conv.[`int64`].[`imm`] (for_counter_naked)
-                         in
-                         let i = %tag_imm (prim_1) in
-                         ((let prim_2 =
-                             %num_conv.[`imm`].[`nativeint`] (cse_param)
-                           in
-                           let prim_3 =
-                             %num_conv.[tagged_imm].[`nativeint`] (i)
-                           in
-                           let prim_4 =
-                             %int_comp.`nativeint`.unsigned.lt
-                               (prim_3, prim_2)
-                           in
-                           switch prim_4
-                             | 0 -> k3
-                             | 1 -> k4 (prim_3))
-                            where k4 (prim_2 : nativeint) =
-                              let cse_param_1 = prim_2 in
-                              let prim_3 =
-                                %string_load.[`8`] (d, cse_param_1)
-                              in
-                              let x = %tag_imm (prim_3) in
-                              ((let int_lsr = %int_shift.lsr (x, 4i) in
-                                apply direct(char_hex_6_1 &my_alloc_region)
-                                  ($camlTo_hex__char_hex_14 : _ -> imm tagged
-                                   )
-                                    (int_lsr)
-                                    -> k4 * k1)
-                                 where k4 (apply_result : imm tagged) =
-                                   let int_mul = %int_barith.mul (i, 2) in
-                                   let prim_4 =
-                                     %num_conv.[tagged_imm].[`int8`]
-                                       (apply_result)
-                                   in
-                                   let prim_5 =
-                                     %num_conv.[tagged_imm].[`nativeint`]
-                                       (int_mul)
-                                   in
-                                   let Pbytessetu =
-                                     %bytes_or_bigstring_set.bytes.[`8`]
-                                       (result, prim_5, prim_4)
-                                   in
-                                   ((let int_and = %int_barith.`and` (x, 15)
-                                     in
-                                     apply
-                                            direct(char_hex_6_1
-                                            &my_alloc_region)
-                                       ($camlTo_hex__char_hex_14
-                                        : _ -> imm tagged)
-                                         (int_and)
-                                         -> k4 * k1)
-                                      where k4 (apply_result_1 : imm tagged) =
-                                        let int_add =
-                                          %int_barith.add (int_mul, 1)
-                                        in
-                                        let prim_6 =
-                                          %num_conv.[tagged_imm].[`int8`]
-                                            (apply_result_1)
-                                        in
-                                        let prim_7 =
-                                          %num_conv.[tagged_imm].[`nativeint`]
-                                            (int_add)
-                                        in
-                                        let Pbytessetu_1 =
-                                          %bytes_or_bigstring_set.bytes.[`8`]
-                                            (result, prim_7, prim_6)
-                                        in
-                                        let for_next_naked =
-                                          %int_barith.`int64`.add
-                                            (for_counter_naked, 1L)
-                                        in
-                                        let prim_8 =
-                                          %int_comp.`int64`.le
-                                            (for_next_naked, 15L)
-                                        in
-                                        switch prim_8
-                                          | 0 -> k (result)
-                                          | 1 -> k2 (for_next_naked)))
-                            where k3 =
-                              cont k1 pop(regular k1) ($camlTo_hex__block_4))))
-         in
-         let $camlTo_hex__to_hex_15 = closure to_hex_7_1 @to_hex &toplevel in
-||||||| parent of b06baf7923 (rework lifted constants)
-         let code loopify(never) size(15) newer_version_of(char_hex_6)
-               char_hex_6_1 (n : imm tagged)
-                 my_closure &my_alloc_region my_depth
-                 -> k * k1
-                 : imm tagged =
-           (let prim = %int_comp.lt (n, 10) in
-            switch prim
-              | 0 -> k2 (87)
-              | 1 -> k2 (48))
-             where k2 (staticcatch_result : imm tagged) =
-               let int_add = %int_barith.add (n, staticcatch_result) in
-               cont k (int_add)
-         in
-         let $camlTo_hex__char_hex_14 =
-           closure char_hex_6_1 @char_hex &toplevel
-         in
-         let code loopify(never) size(97) newer_version_of(to_hex_7)
-               to_hex_7_1 (d : val)
-                 my_closure &my_alloc_region my_depth
-                 -> k * k1
-                 : val =
-           (let prim = %string_length (d) in
-            let Pstringlength = %tag_imm (prim) in
-            let prim_1 = %phys_ne (Pstringlength, 16) in
-            switch prim_1
-              | 0 -> k2 (prim)
-              | 1 -> k3
-              where k3 =
-                apply direct(invalid_arg_1_1 &my_alloc_region)
-                  ($camlTo_hex__invalid_arg_7 : _ -> imm tagged)
-                    ($camlTo_hex__immstring_3)
-                    -> never * k1)
-             where k2 (prim : imm) =
-               let cse_param = prim in
-               (apply ccall
-                  ($`*extern*`.caml_create_bytes : val -> val)
-                    (32)
-                    -> k2 * k1
-                  where k2 (result) =
-                    (cont k2 (0L)
-                       where rec k2 (for_counter_naked : int64) =
-                         let prim_1 =
-                           %num_conv.[`int64`].[`imm`] (for_counter_naked)
-                         in
-                         let i = %tag_imm (prim_1) in
-                         ((let prim_2 =
-                             %num_conv.[`imm`].[`nativeint`] (cse_param)
-                           in
-                           let prim_3 =
-                             %num_conv.[tagged_imm].[`nativeint`] (i)
-                           in
-                           let prim_4 =
-                             %int_comp.`nativeint`.unsigned.lt
-                               (prim_3, prim_2)
-                           in
-                           switch prim_4
-                             | 0 -> k3
-                             | 1 -> k4 (prim_3))
-                            where k4 (prim_2 : nativeint) =
-                              let cse_param_1 = prim_2 in
-                              let prim_3 =
-                                %string_load.[`8`] (d, cse_param_1)
-                              in
-                              let x = %tag_imm (prim_3) in
-                              ((let int_lsr = %int_shift.lsr (x, 4i) in
-                                apply direct(char_hex_6_1 &my_alloc_region)
-                                  ($camlTo_hex__char_hex_14 : _ -> imm tagged
-                                   )
-                                    (int_lsr)
-                                    -> k4 * k1)
-                                 where k4 (apply_result : imm tagged) =
-                                   let int_mul = %int_barith.mul (i, 2) in
-                                   let prim_4 =
-                                     %num_conv.[tagged_imm].[`int8`]
-                                       (apply_result)
-                                   in
-                                   let prim_5 =
-                                     %num_conv.[tagged_imm].[`nativeint`]
-                                       (int_mul)
-                                   in
-                                   let Pbytessetu =
-                                     %bytes_or_bigstring_set.bytes.[`8`]
-                                       (result, prim_5, prim_4)
-                                   in
-                                   ((let int_and = %int_barith.`and` (x, 15)
-                                     in
-                                     apply
-                                            direct(char_hex_6_1
-                                            &my_alloc_region)
-                                       ($camlTo_hex__char_hex_14
-                                        : _ -> imm tagged)
-                                         (int_and)
-                                         -> k4 * k1)
-                                      where k4 (apply_result_1 : imm tagged) =
-                                        let int_add =
-                                          %int_barith.add (int_mul, 1)
-                                        in
-                                        let prim_6 =
-                                          %num_conv.[tagged_imm].[`int8`]
-                                            (apply_result_1)
-                                        in
-                                        let prim_7 =
-                                          %num_conv.[tagged_imm].[`nativeint`]
-                                            (int_add)
-                                        in
-                                        let Pbytessetu_1 =
-                                          %bytes_or_bigstring_set.bytes.[`8`]
-                                            (result, prim_7, prim_6)
-                                        in
-                                        let for_next_naked =
-                                          %int_barith.`int64`.add
-                                            (for_counter_naked, 1L)
-                                        in
-                                        let prim_8 =
-                                          %int_comp.`int64`.le
-                                            (for_next_naked, 15L)
-                                        in
-                                        switch prim_8
-                                          | 0 -> k (result)
-                                          | 1 -> k2 (for_next_naked)))
-                            where k3 =
-                              cont k1 pop(regular k1) ($camlTo_hex__block_4))))
-         in
-         let $camlTo_hex__to_hex_15 = closure to_hex_7_1 @to_hex &toplevel in
-=======
->>>>>>> b06baf7923 (rework lifted constants)
-=======
->>>>>>> eeedf095 (update tests)
-         let $camlTo_hex =
-           Block 0 ($camlTo_hex__Pmakeblock_13,
-                    $camlTo_hex__char_hex_14,
-                    $camlTo_hex__to_hex_15)
-         in
-         cont done ($camlTo_hex))
->>>>>>> e9ea169fd4 (rework lifted constants)
