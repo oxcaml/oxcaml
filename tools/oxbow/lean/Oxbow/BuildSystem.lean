@@ -584,8 +584,13 @@ namespace WorkaroundForPr14959
 
   section TypeDecl
     variable (ValType : Type)
+    inductive TypeManifest : Type where
+      | abstract (layout : TypeParameterLayout)
+      | manifest (definition : ValType)
+    deriving FromJson
+
     structure TypeDecl : Type where
-      manifest : Option ValType
+      manifest : TypeManifest ValType
       arity : Nat
     deriving FromJson
   end TypeDecl
@@ -594,12 +599,13 @@ namespace WorkaroundForPr14959
     | { manifest, arity } =>
       let arity := toExpr arity
       let manifest := match manifest with
-        | .none =>
-          mkApp2
+        | .abstract layout =>
+          mkApp3
             (parametric ``Model.TypeManifest.abstract)
+            (toExpr layout)
             arity
             (mkApp (mkConst ``Model.Parametric.parametric) arity)
-        | .some definition =>
+        | .manifest definition =>
           mkApp2 (parametric ``Model.TypeManifest.manifest) arity definition
       mkApp2 (parametric ``Model.TypeDecl.mk) arity manifest
 

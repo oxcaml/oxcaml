@@ -168,6 +168,8 @@
    ../../../stdlib/build
    -I
    .
+   -extension
+   laws
    -bin-annot
    -stop-after
    typing

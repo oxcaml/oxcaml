@@ -563,8 +563,16 @@ and functor_parameter =
 
 and type_decl =
   { arity : int
-  ; manifest : val_type option
+  ; manifest : type_manifest
   }
+
+and type_manifest =
+  | Abstract of
+      { layout : Layout.parameter
+      }
+  | Manifest of
+      { definition : val_type
+      }
 
 and law_decl =
   { flag : Asttypes.law_flag

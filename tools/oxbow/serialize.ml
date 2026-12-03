@@ -704,9 +704,15 @@ and functor_parameter : Model.functor_parameter -> Json.t = function
 
 and type_decl ({ manifest; arity } : Model.type_decl) : Json.t =
   Json.Object
-    [ "manifest", option val_type manifest
+    [ "manifest", type_manifest manifest
     ; "arity", Json.int arity
     ]
+
+and type_manifest : Model.type_manifest -> Json.t = function
+  | Abstract { layout } ->
+    parameter_layout layout |> tag "layout" |> tag "abstract"
+  | Manifest { definition } ->
+    val_type definition |> tag "definition" |> tag "manifest"
 
 and law_flag : Asttypes.law_flag -> Json.t = function
   | Testable -> Json.String "testable"

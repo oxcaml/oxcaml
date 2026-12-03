@@ -245,18 +245,16 @@ let jkind_of_type_parameter (t : Types.type_expr) : Types.jkind_lr =
             Printtyp.type_expr t))
   end
 
-let sort_of_type_parameter ~env (t : Types.type_expr) : Spec.sort option =
-  jkind_of_type_parameter t
-  |> Jkind.disallow_right
-  |> Jkind.sort_option_of_jkind env
-  |> Option.map Jkind.Sort.default_for_transl_and_get
+let layout_of_jkind ~env (jkind : Types.jkind_l) (t : Types.type_expr)
+    : Model.Layout.parameter =
+  match Jkind.sort_option_of_jkind env jkind with
+  | Some sort ->
+    let sort = Jkind.Sort.default_for_transl_and_get sort in
+    Fixed_layout (Typeopt.layout env Location.none sort t |> lambda_layout)
+  | None -> Layout_polymorphic
 
 let layout_of_type_parameter ~env (t : Types.type_expr) : Model.Layout.parameter =
-  match sort_of_type_parameter ~env t with
-  | Some sort ->
-    Fixed_layout
-      (Typeopt.layout env Location.none sort t |> lambda_layout)
-  | None -> Layout_polymorphic
+  layout_of_jkind ~env (jkind_of_type_parameter t |> Jkind.disallow_right) t
 
 let rec lambda (context : context)
     : Lambda.lambda -> Model.Expr.t =
@@ -1136,19 +1134,22 @@ and poly
 and type_decl
     ~(env : Env.t)
     ~(module_context : Module_indices.t list)
+    (id : Ident.t)
     (decl : Types.type_declaration)
     : Model.type_decl =
-  let manifest =
-    match decl.type_private with
-    | Public -> decl.type_manifest
-    | Private -> None
+  let manifest : Model.type_manifest =
+    match decl.type_private, decl.type_manifest with
+    | Public, Some definition ->
+      Manifest
+        { definition =
+            val_type ~env ~module_context ~type_context:decl.type_params
+              definition
+        }
+    | Public, None | Private, _ ->
+      let t = Ctype.newconstr (Pident id) decl.type_params in
+      Abstract { layout = layout_of_jkind ~env decl.type_jkind t }
   in
-  { manifest =
-      Option.map
-        (val_type ~env ~module_context ~type_context:decl.type_params)
-        manifest
-  ; arity = decl.type_arity
-  }
+  { manifest; arity = decl.type_arity }
 
 and module_type
     ~(env : Env.t)
@@ -1238,7 +1239,7 @@ and signature_item_absent_at_runtime
     ~(module_context : Module_indices.t list)
     : Types.signature_item -> Model.module_item_absent_at_runtime = function
   | Sig_law (_, decl, _) -> Law (law decl ~env ~module_context)
-  | Sig_type (_, decl, _, _) -> Type (type_decl ~env ~module_context decl)
+  | Sig_type (id, decl, _, _) -> Type (type_decl ~env ~module_context id decl)
   | Sig_modtype _
   | Sig_module _
   | Sig_value _

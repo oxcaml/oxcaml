@@ -477,7 +477,7 @@ mutual
       (typeDecl : TypeDecl SemanticTypeConstructor)
       : (arity : Nat) × SemanticTypeConstructor arity :=
     match typeDecl.manifest with
-    | .abstract constructor => ⟨typeDecl.arity, constructor⟩
+    | .abstract _ constructor => ⟨typeDecl.arity, constructor⟩
     | .manifest _ => panic! "types with manifests not yet implemented"
 
   @[simp]

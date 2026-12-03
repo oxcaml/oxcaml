@@ -916,7 +916,7 @@ mutual
     manifest : TypeManifest arity
 
   inductive TypeManifest : (arity : Nat) → Type u where
-    | abstract {arity}
+    | abstract (layout : TypeParameterLayout) {arity}
         (abstractType : AbstractTypeConstructor arity)
         : TypeManifest arity
     | manifest {arity} (definition : ValType) : TypeManifest arity
@@ -1014,7 +1014,7 @@ mutual
   def TypeManifest.parameterize {arity}
       : TypeManifest AbstractTypeConstructor arity ->
         TypeManifest Parametric arity
-    | .abstract _ => .abstract .parametric
+    | .abstract layout _ => .abstract layout .parametric
     | .manifest definition => .manifest definition.parameterize
 
   @[simp]
