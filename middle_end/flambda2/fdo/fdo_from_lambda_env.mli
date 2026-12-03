@@ -50,6 +50,6 @@ val entry_annotation : t -> Fdo_annotation.With_body_hash.t
     [Fdo_instrumentation.call]). *)
 val call_counter : t -> Lambda.scoped_location -> Fdo_counter.t
 
-(** The counters of [reserve] many branch edges of a construct in the function
-    [t] is for (see [Fdo_instrumentation.branches]). *)
-val branch_counters : t -> reserve:int -> Fdo_annotation.t array
+(** The counters of [n] new branch edges of a construct in the function [t] is
+    for (see [Fdo_instrumentation.branches]). *)
+val branch_counters : t -> int -> Fdo_annotation.t array
