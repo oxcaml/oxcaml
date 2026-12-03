@@ -1563,10 +1563,10 @@ jobs:
   # The testers of `variants-build-early`: those that are required checks
   # of the repository.
   #
-  # Four of them have 16 cores, with which `debug` went from 15.0 minutes
-  # to 10.5: the two on the debug runtime, where the tests take twice as
-  # long, `poll-insertion`, whose dune tests take about twice as long as
-  # the others', and `address-sanitizer`.
+  # All six have 16 cores, with which `debug` went from 15.0 minutes to
+  # 10.5. On 8 cores, `stack-checks` and `multidomain` have each been the
+  # last required check of a run to end, after the entries that have a
+  # build of their own.
   variants-test-early:
     name: ${{ matrix.name }}
     needs: variants-build-early
@@ -1585,6 +1585,7 @@ jobs:
         include:
           - name: stack-checks (x86_64-linux)
             build: x86_64-linux-early
+            os: warp-ubuntu-latest-x64-16x
             codegen_variant: sc
 
           # Poll insertion with one domain: under `d=1` ocamltest skips the
@@ -1597,6 +1598,7 @@ jobs:
 
           - name: multidomain (x86_64-linux)
             build: x86_64-linux-early
+            os: warp-ubuntu-latest-x64-16x
             codegen_variant: poll
 
           # AddressSanitizer with the frame pointers that it needs. The
