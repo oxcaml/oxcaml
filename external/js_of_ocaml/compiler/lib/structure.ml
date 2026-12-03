@@ -72,7 +72,7 @@ let rec leave_try_body block_order preds blocks pc =
   then false
   else
     match Addr.Map.find pc blocks with
-    | { body; branch = Return _ | Stop; _ } when empty_body body -> false
+    | { body; branch = Return _ | Return_multi _ | Stop; _ } when empty_body body -> false
     | { body; branch = Branch (pc', _); _ } when empty_body body ->
         leave_try_body block_order preds blocks pc'
     | _ -> true

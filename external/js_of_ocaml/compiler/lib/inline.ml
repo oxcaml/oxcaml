@@ -49,8 +49,8 @@ let collect_closures p =
         List.iter
           ~f:(fun i ->
             match i with
-            | Let (f, Closure (params, ((pc', _) as cont), (hint, _))) ->
-                Var.Hashtbl.add closures f (params, cont, enclosing, hint);
+            | Let (f, Closure (params, ((pc', _) as cont), (hint, _, results))) ->
+                Var.Hashtbl.add closures f (params, cont, enclosing, hint, results);
                 traverse p (Some f) pc'
             | _ -> ())
           block.body)
@@ -86,7 +86,7 @@ let collect_deps p closures =
       p.blocks
       ()
   in
-  Var.Hashtbl.iter (fun f (_, (pc, _), _, _) -> traverse p f pc) closures;
+  Var.Hashtbl.iter (fun f (_, (pc, _), _, _, _) -> traverse p f pc) closures;
   Var.Hashtbl.fold (fun f s m -> Var.Map.add f !s m) deps Var.Map.empty
 
 module Var_SCC = Strongly_connected_components.Make (Var)
@@ -95,12 +95,15 @@ let visit_closures p ~live_vars f acc =
   let closures = collect_closures p in
   let deps = collect_deps p closures in
   let f' ~recursive acc g =
-    let params, cont, enclosing_function, closure_hint = Var.Hashtbl.find closures g in
+    let params, cont, enclosing_function, closure_hint, results =
+      Var.Hashtbl.find closures g
+    in
     f
       ~recursive
       ~enclosing_function
       ~current_function:(Some g)
       ~closure_hint
+      ~results
       ~params
       ~cont
       acc
@@ -125,7 +128,7 @@ let visit_closures p ~live_vars f acc =
                           (* Make sure that inner closures are
                              processed before their enclosing
                              closure *)
-                          let _, _, enclosing, _ = Var.Hashtbl.find closures g in
+                          let _, _, enclosing, _, _ = Var.Hashtbl.find closures g in
                           match enclosing with
                           | None -> Var.Set.empty
                           | Some enclosing -> Var.Set.singleton enclosing
@@ -144,6 +147,7 @@ let visit_closures p ~live_vars f acc =
     ~enclosing_function:None
     ~current_function:None
     ~closure_hint:None
+    ~results:1
     ~params:[]
     ~cont:(p.start, [])
     acc
@@ -184,6 +188,7 @@ type info =
   ; params : Var.t list
   ; cont : Code.cont
   ; closure_hint : Optimization_hint.closure_hint option
+  ; results : int  (** Number of values that the function returns *)
   ; enclosing_function : Var.t option
   ; recursive : bool
   ; loops : bool cache
@@ -333,7 +338,7 @@ let count_init_code ~context info =
         match i with
         | Let (_, (Closure _ | Field _ | Constant _ | Block _)) -> n + 1
         | Let (_, (Apply _ | Prim _ | Special _))
-        | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Event _ -> n)
+        | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Event _ | Let_multi _ -> n)
       ~init:0
       body)
 
@@ -352,6 +357,7 @@ let returns_a_block ~context info =
               match Code.last_instr block.body with
               | Some (Let (x', Block _)) -> Var.equal x x'
               | _ -> false)
+          | Return_multi _ -> false
           | Raise _ | Stop | Branch _ | Cond _ | Switch _ | Pushtrap _ | Poptrap _ -> true)
         pc
         blocks
@@ -482,7 +488,8 @@ and relevant_arguments ~context info args =
         let info' = Var.Map.find arg context.env in
         let _, arity = List.find ~f:(fun (p, _) -> Var.equal p param) relevant_params in
         if
-          List.compare_length_with info'.params ~len:arity = 0
+          info'.results = 1
+          && List.compare_length_with info'.params ~len:arity = 0
           && should_inline
                ~context:
                  { context with
@@ -622,6 +629,7 @@ let rewrite_block pc' pc blocks =
   let block =
     match block.branch, pc' with
     | Return y, Some pc' -> { block with branch = Branch (pc', [ y ]) }
+    | Return_multi l, Some pc' -> { block with branch = Branch (pc', l) }
     | _ -> block
   in
   Addr.Map.add pc block blocks
@@ -634,16 +642,21 @@ let rewrite_closure blocks cont_pc clos_pc =
     blocks
     blocks
 
-let rewrite_inlined_function p rem branch x params cont args =
+(* [xs] are the variables bound to the values that the function
+   returns: a single one, except for a function that returns several
+   values. *)
+let rewrite_inlined_function p rem branch xs params cont args =
   let blocks, cont_pc, free_pc =
-    match rem, branch with
-    | [], Return y when Var.equal x y ->
+    match rem, branch, xs with
+    | [], Return y, [ x ] when Var.equal x y ->
         (* We do not need a continuation block for tail calls *)
+        p.blocks, None, p.free_pc
+    | [], Return_multi l, _ when List.equal ~eq:Var.equal xs l ->
         p.blocks, None, p.free_pc
     | _ ->
         let fresh_addr = p.free_pc in
         let free_pc = fresh_addr + 1 in
-        ( Addr.Map.add fresh_addr { params = [ x ]; body = rem; branch } p.blocks
+        ( Addr.Map.add fresh_addr { params = xs; body = rem; branch } p.blocks
         , Some fresh_addr
         , free_pc )
   in
@@ -693,7 +706,15 @@ let rec inline_recursively ~context ~info p params (pc, _) args =
                      applied only once. *)
                   let f' = Var.Map.find f subst in
                   let body, state =
-                    inline_function ~context ~force_duplicate:true i x f' args rem state
+                    inline_function
+                      ~context
+                      ~force_duplicate:true
+                      i
+                      [ x ]
+                      f'
+                      args
+                      rem
+                      state
                   in
                   let inlined =
                     (* The body is empty when the call is inlined *)
@@ -709,10 +730,10 @@ let rec inline_recursively ~context ~info p params (pc, _) args =
       p.blocks
       (p, Var.Set.empty)
 
-and inline_function ~context ~force_duplicate i x f args rem state =
+and inline_function ~context ~force_duplicate i xs f args rem state =
   let info = Var.Map.find f context.env in
   let { params; cont; _ } = info in
-  trace_inlining ~context info x args;
+  trace_inlining ~context info (List.hd xs) args;
   if should_inline ~context info args
   then (
     let branch, p = state in
@@ -741,16 +762,26 @@ and inline_function ~context ~force_duplicate i x f args rem state =
         (List.filter (List.combine params args) ~f:(fun (param, _) ->
              not (Var.Set.mem param inlined)))
     in
-    rewrite_inlined_function p rem branch x params cont args)
+    rewrite_inlined_function p rem branch xs params cont args)
   else i :: rem, state
+
+(* The function [f] is a candidate for inlining at a call that expects
+   [results] values. *)
+let inlinable ~context f ~results =
+  match Var.Map.find_opt f context.env with
+  | Some info -> info.results = results
+  | None -> false
 
 let inline_in_block ~context pc block p =
   let body, (branch, p) =
     List.fold_right
       ~f:(fun i (rem, state) ->
         match i with
-        | Let (x, Apply { f; args; exact = true; _ }) when Var.Map.mem f context.env ->
-            inline_function ~context ~force_duplicate:false i x f args rem state
+        | Let (x, Apply { f; args; exact = true; _ }) when inlinable ~context f ~results:1
+          -> inline_function ~context ~force_duplicate:false i [ x ] f args rem state
+        | Let_multi (xs, { f; args; exact = true; _ })
+          when inlinable ~context f ~results:(List.length xs) ->
+            inline_function ~context ~force_duplicate:false i xs f args rem state
         | _ -> i :: rem, state)
       ~init:([], (block.branch, p))
       block.body
@@ -766,6 +797,7 @@ let inline ~profile ~inline_count p ~live_vars =
           ~enclosing_function
           ~current_function
           ~closure_hint
+          ~results
           ~params
           ~cont:((pc, _) as cont)
           (context : context)
@@ -786,7 +818,8 @@ let inline ~profile ~inline_count p ~live_vars =
                List.for_all
                  ~f:(fun i ->
                    match i with
-                   | Let (_, Apply { f; _ }) -> not (Var.Map.mem f context.env)
+                   | Let (_, Apply { f; _ }) | Let_multi (_, { f; _ }) ->
+                       not (Var.Map.mem f context.env)
                    | _ -> true)
                  block.body
              then p
@@ -811,6 +844,7 @@ let inline ~profile ~inline_count p ~live_vars =
                ; params
                ; cont
                ; closure_hint
+               ; results
                ; enclosing_function
                ; recursive
                ; loops = ref None

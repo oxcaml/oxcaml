@@ -115,6 +115,20 @@ Smallints (`Naked_int8` and `Naked_int16`) follow the same convention as bytecod
 This means that JavaScript stubs receive exactly the same values for `int8#`/`int16#` arguments as they do in bytecode, and must likewise return sign-extended values.
 Conversions between smallints and other integers go through ints (e.g. `caml_int32_of_int`), which are identities in JavaScript.
 
+## Functions returning unboxed products
+A function whose result is an unboxed product returns one value for each unarised component: its JSIR returns with `Return_multi`, its closure records the number of values, and its callers bind them with `Let_multi`.
+A function with no unarised result (a `void` result) still returns one dummy value.
+
+`js_of_ocaml` and `wasm_of_ocaml` decide what to do with these when they read the JSIR (see [`Multi_return`](../../../external/js_of_ocaml/compiler/lib/multi_return.mli)):
+
+- For WebAssembly, the function returns several WebAssembly values, with no allocation. Its closure has a type that depends on the number of values, so a caller and a callee that disagree on it fail a cast. Calls with an unknown number of arguments go through a generic application function specific to the number of arguments and of values.
+- For JavaScript, and for WebAssembly with `-jsoo-effects cps`, the JSIR is lowered first: the function returns an immutable block of tag 0 holding the values, and the callers read its fields.
+
+The choice only depends on the target and on the effects backend, so all the units of a program agree. `-jsoo-opt --disable -jsoo-opt multi-return` forces the lowering for WebAssembly; it must then be given for every unit of the program, standard library included, so it is only usable with `-link-jsir`.
+
+`wasm_of_ocaml` treats these functions like the others: they are inlined, and a function whose closure does not escape and whose call sites are all known is called directly, with unboxed numbers as parameters and results.
+Two passes remain conservative: calls with an unknown number of arguments are not specialised when the function turns out to be known, and the global dead code elimination keeps all the arguments and results of these calls.
+
 ## Block indices
 JSIR blocks have the same flattened and reordered layout as native blocks. However, these blocks
 are represented as JavaScript arrays, and thus each (unarised) element always occupies one slot.

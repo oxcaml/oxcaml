@@ -166,7 +166,7 @@ and rewrite_body
       in
       (* Add to returned list of lifter functions definitions *)
       let functions =
-        Let (f'', Closure (List.map s ~f:snd, (pc'', []), (None, None))) :: functions
+        Let (f'', Closure (List.map s ~f:snd, (pc'', []), (None, None, 1))) :: functions
       in
       let lifters = Var.Map.add f f' lifters in
       rewrite_body
@@ -285,7 +285,7 @@ and rewrite_body
               }
             in
             let functions =
-              Let (f_tuple, Closure (List.map s ~f:snd, (pc_tuple, []), (None, None)))
+              Let (f_tuple, Closure (List.map s ~f:snd, (pc_tuple, []), (None, None, 1)))
               :: functions
             in
             let lifters =

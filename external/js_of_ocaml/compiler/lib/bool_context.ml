@@ -98,10 +98,14 @@ let f (p : program) =
             mark_var not_bool_only worklist x;
             mark_var not_bool_only worklist y;
             mark_var not_bool_only worklist z
-        | Event _ -> ());
+        | Event _ -> ()
+        | Let_multi (_, { f = fv; args; _ }) ->
+            mark_var not_bool_only worklist fv;
+            List.iter args ~f:(mark_var not_bool_only worklist));
     (* Classify terminator uses *)
     match block.branch with
     | Return v | Raise (v, _) -> mark_var not_bool_only worklist v
+    | Return_multi l -> List.iter l ~f:(mark_var not_bool_only worklist)
     | Stop -> ()
     | Branch cont -> add_cont_edges cont
     | Cond (_, cont1, cont2) ->

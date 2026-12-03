@@ -104,7 +104,9 @@ let add_instr_exn t instr =
 let push_event parse_info (body : Jsir.instr list) : Jsir.instr list =
   match body with
   | Event _ :: body -> Event parse_info :: body
-  | (Let _ | Assign _ | Set_field _ | Offset_ref _ | Array_set _) :: _ | [] ->
+  | (Let _ | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Let_multi _)
+    :: _
+  | [] ->
     Event parse_info :: body
 
 let inlined_frames dbg ~file =

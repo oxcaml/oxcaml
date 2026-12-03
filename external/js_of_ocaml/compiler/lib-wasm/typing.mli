@@ -67,6 +67,11 @@ val var_type : t -> Code.Var.t -> typ
 
 val return_type : t -> Code.Var.t -> typ
 
+val multi_return_types : t -> Code.Var.t -> results:int -> typ list
+(** The types of the [results > 1] values returned by a function *)
+
+val can_unbox_return_value : Call_graph_analysis.t -> Code.Var.t -> bool
+
 val reset : unit -> unit
 
 val register_prim : string -> unbox:bool -> typ -> unit

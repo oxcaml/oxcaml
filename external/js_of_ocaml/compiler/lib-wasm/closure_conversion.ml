@@ -22,6 +22,7 @@ open Code
 type closure =
   { functions : (Var.t * int) list
   ; free_variables : Var.t list
+  ; results : int
   ; mutable id : int option
   }
 
@@ -145,8 +146,12 @@ let rec traverse var_depth closures program pc depth =
                   in
                   List.iter
                     ~f:(fun (f, _) ->
+                      let _, _, (_, _, results) = Var.Map.find f l in
                       closures :=
-                        Var.Map.add f { functions; free_variables; id = None } !closures)
+                        Var.Map.add
+                          f
+                          { functions; free_variables; results; id = None }
+                          !closures)
                     functions;
                   fun_lst)
                 components

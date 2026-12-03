@@ -130,9 +130,12 @@ let program_deps { blocks; _ } =
           | Assign (x, y) ->
               add_dep deps x y;
               add_assign_def vars defs x y
+          | Let_multi (l, _) ->
+              (* We do not track the values that the function returns *)
+              List.iter l ~f:(fun x -> add_param_def vars defs x)
           | Event _ | Set_field _ | Array_set _ | Offset_ref _ -> ());
       match block.branch with
-      | Return _ | Raise _ | Stop -> ()
+      | Return _ | Return_multi _ | Raise _ | Stop -> ()
       | Branch cont | Poptrap cont -> cont_deps blocks vars deps defs cont
       | Cond (_, cont1, cont2) ->
           cont_deps blocks vars deps defs cont1;
@@ -280,6 +283,7 @@ let program_escape defs known_origins { blocks; _ } =
       List.iter block.body ~f:(fun i ->
           match i with
           | Let (x, e) -> expr_escape st x e
+          | Let_multi (_, { args; _ }) -> List.iter args ~f:(fun x -> block_escape st x)
           | Event _ | Assign _ -> ()
           | Set_field (x, _, _, y) | Array_set (x, _, y) ->
               Var.Set.iter
@@ -292,6 +296,7 @@ let program_escape defs known_origins { blocks; _ } =
                 (Var.Tbl.get known_origins x));
       match block.branch with
       | Return x | Raise (x, _) -> block_escape st x
+      | Return_multi l -> List.iter l ~f:(fun x -> block_escape st x)
       | Stop | Branch _ | Cond _ | Switch _ | Pushtrap _ | Poptrap _ -> ())
     blocks;
   possibly_mutable
@@ -623,6 +628,10 @@ let the_shape_of ~return_values ~pure ~blocks info =
                 { fields_vars = Array.map ~f:Var.Set.singleton a
                 ; fields_shapes = Array.make (Array.length a) Shape.Set.empty
                 }
+        | Expr (Closure (_, _, (_, _, results))) when results <> 1 ->
+            (* Calls to functions that return several values are not
+               specialized. *)
+            PTop
         | Expr (Closure (l, _, _)) ->
             let res_vars =
               match Var.Map.find_opt x return_values with

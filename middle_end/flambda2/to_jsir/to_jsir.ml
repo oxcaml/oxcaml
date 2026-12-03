@@ -54,15 +54,37 @@ let create_let_prim ~env ~res fvar prim =
   | Some jvar -> To_jsir_env.add_var env fvar jvar, res
 
 (** Apply the function pointed to by the variable in [f] with [args], bind the
-    return value to a variable, and return the variable and the result. *)
-let apply_fn ~res ~f ~args ~exact ~(yielding : Apply_expr.Yielding.t) =
+    [results] values it returns to variables, and return the variables and the
+    result. *)
+let apply_fn ~res ~f ~args ~exact ~(yielding : Apply_expr.Yielding.t) ~results =
   let yielding : Jsir.yielding_kind =
     match yielding with May_yield -> May_yield | Unyielding -> Unyielding
   in
-  let apply : Jsir.expr = Apply { f; args; exact; yielding } in
-  let var = Jsir.Var.fresh () in
-  let res = To_jsir_result.add_call_exn res (Let (var, apply)) in
-  var, res
+  let apply : Jsir.apply = { f; args; exact; yielding } in
+  let vars = List.init results (fun _ -> Jsir.Var.fresh ()) in
+  let instr : Jsir.instr =
+    match vars with
+    | [var] -> Let (var, Apply apply)
+    | [] | _ :: _ :: _ -> Let_multi (vars, apply)
+  in
+  let res = To_jsir_result.add_call_exn res instr in
+  vars, res
+
+(** Bind fresh variables to the fields of the block [var], which holds the
+    [results] values of a call that cannot return several values. *)
+let fields_of_result ~res var ~results =
+  match results with
+  | 1 -> [var], res
+  | _ ->
+    let vars = List.init results (fun _ -> Jsir.Var.fresh ()) in
+    let res, _ =
+      List.fold_left
+        (fun (res, i) var' ->
+          let field : Jsir.expr = Field (var, i, Non_float) in
+          To_jsir_result.add_instr_exn res (Let (var', field)), i + 1)
+        (res, 0) vars
+    in
+    vars, res
 
 (** For exception continuations with multiple arguments. See comment in
     [let_cont]. *)
@@ -302,39 +324,43 @@ and apply_expr ~env ~res e =
       then `Return
       else `Branch cont
   in
-  let return_var, res =
+  let return_vars, res =
     To_jsir_result.with_debuginfo_exn res (Apply_expr.dbg e)
       ~event_after:
         (match continuation with `Return -> false | `Branch _ -> true)
       ~f:(fun res -> apply_expr0 ~env ~res e)
   in
   match continuation with
-  | `Return ->
-    env, To_jsir_result.end_block_with_last_exn res (Return return_var)
+  | `Return -> (
+    match return_vars with
+    | _ when List.compare_length_with return_vars (To_jsir_env.results env) <> 0
+      ->
+      (* A call that never returns need not have the return arity of the
+         function being translated. *)
+      invalid ~env ~res "A call that never returns has returned"
+    | [return_var] ->
+      env, To_jsir_result.end_block_with_last_exn res (Return return_var)
+    | [] | _ :: _ :: _ ->
+      env, To_jsir_result.end_block_with_last_exn res (Return_multi return_vars)
+    )
   | `Branch cont ->
     let addr = To_jsir_env.get_continuation_exn env cont in
-    let arity = Apply_expr.return_arity e |> Flambda_arity.cardinal_unarized in
-    let return_vars, res =
-      match arity with
-      | 0 -> [], res
-      | 1 -> [return_var], res
-      | _ as arity ->
-        let return_vars = List.init arity (fun i -> i, Jsir.Var.fresh ()) in
-        let res =
-          List.fold_left
-            (fun res (i, var) ->
-              let field : Jsir.expr = Field (return_var, i, Non_float) in
-              To_jsir_result.add_instr_exn res (Let (var, field)))
-            res return_vars
-        in
-        List.map snd return_vars, res
+    let return_vars =
+      match Apply_expr.return_arity e |> Flambda_arity.cardinal_unarized with
+      | 0 ->
+        (* The call returned a dummy value, which we ignore. *)
+        []
+      | _ -> return_vars
     in
     env, To_jsir_result.end_block_with_last_exn res (Branch (addr, return_vars))
 
-(** Translate the call itself, returning the variable bound to its result. *)
+(** Translate the call itself, returning the variables bound to its results: as
+    many as [To_jsir_shared.results_of_arity] says. *)
 and apply_expr0 ~env ~res e =
   let args = Apply_expr.args e in
   let yielding = Apply_expr.yielding e in
+  let results = To_jsir_shared.results_of_arity (Apply_expr.return_arity e) in
+  let apply_fn = apply_fn ~results in
   match Apply_expr.callee e, Apply_expr.call_kind e with
   | Some _, Effect _ ->
     Misc.fatal_error "Received a nonempty callee for effects"
@@ -361,7 +387,8 @@ and apply_expr0 ~env ~res e =
            params = _;
            closure_bound_with_code = _;
            hint = _;
-           loc = _
+           loc = _;
+           results = _
          }
           : To_jsir_env.code_id) =
       To_jsir_env.get_code_id_exn env code_id
@@ -434,7 +461,7 @@ and apply_expr0 ~env ~res e =
     let prim : Jsir.expr = Prim (Extern (prim_name, None), args) in
     let var = Jsir.Var.fresh () in
     let res = To_jsir_result.add_call_exn res (Let (var, prim)) in
-    var, res
+    fields_of_result ~res var ~results
   | Some callee, Method { obj; kind } ->
     let args, res = To_jsir_shared.simples ~env ~res args in
     let obj, res = To_jsir_shared.simple ~env ~res obj in
@@ -477,7 +504,9 @@ and apply_expr0 ~env ~res e =
           "Expected callee to be a symbol for C calls, instead found %a"
           Simple.print callee
     in
-    To_jsir_primitive.extern ~env ~res symbol args
+    (* A stub returns several values in a block. *)
+    let var, res = To_jsir_primitive.extern ~env ~res symbol args in
+    fields_of_result ~res var ~results
 
 and apply_cont0 ~env ~res apply_cont =
   let args, res =
@@ -517,24 +546,18 @@ and apply_cont0 ~env ~res apply_cont =
                      Pc (To_jsir_target.name_constant module_name) ] ) ))
       in
       Stop, res
-    | (Return | Normal_or_exn) when is_return_continuation ->
-      let arg, res =
-        match args with
-        | [arg] -> arg, res
-        | [] ->
-          (* We have to return something - we will ignore this at the
-             application site. *)
-          let arg = Jsir.Var.fresh () in
-          arg, To_jsir_result.add_instr_exn res (Let (arg, Constant Null_))
-        | _ :: _ as args ->
-          (* We box these back into a regular tuple - we will unbox this at the
-             application site. *)
-          let args = Array.of_list args in
-          let block : Jsir.expr = Block (0, args, NotArray, Immutable) in
-          let arg = Jsir.Var.fresh () in
-          arg, To_jsir_result.add_instr_exn res (Let (arg, block))
-      in
-      Return arg, res
+    | (Return | Normal_or_exn) when is_return_continuation -> (
+      match args with
+      | [arg] -> Return arg, res
+      | [] ->
+        (* We have to return something - we will ignore this at the application
+           site. *)
+        let arg = Jsir.Var.fresh () in
+        Return arg, To_jsir_result.add_instr_exn res (Let (arg, Constant Null_))
+      | _ :: _ :: _ ->
+        (* One value for each unarised result, which the application site binds
+           with [Let_multi]. *)
+        Return_multi args, res)
     | Return ->
       Misc.fatal_errorf
         "Apply_cont to %a, which has sort [Return] but is not the return \
@@ -585,7 +608,8 @@ and apply_cont0 ~env ~res apply_cont =
     in
     match last with
     | Branch cont -> Jsir.Pushtrap (cont, handler_var, (handler_addr, [])), res
-    | Return _ | Raise _ | Stop | Cond _ | Switch _ | Pushtrap _ | Poptrap _ ->
+    | Return _ | Return_multi _ | Raise _ | Stop | Cond _ | Switch _
+    | Pushtrap _ | Poptrap _ ->
       let res, addr = To_jsir_result.new_block res ~params:[] in
       let res = To_jsir_result.end_block_with_last_exn res last in
       Jsir.Pushtrap ((addr, []), handler_var, (handler_addr, [])), res)
@@ -602,8 +626,8 @@ and apply_cont0 ~env ~res apply_cont =
          to a new block that actually does the thing we want. *)
       match last with
       | Branch cont -> Jsir.Poptrap cont, res
-      | Return _ | Raise _ | Stop | Cond _ | Switch _ | Pushtrap _ | Poptrap _
-        ->
+      | Return _ | Return_multi _ | Raise _ | Stop | Cond _ | Switch _
+      | Pushtrap _ | Poptrap _ ->
         let res, addr = To_jsir_result.new_block res ~params:[] in
         let res = To_jsir_result.end_block_with_last_exn res last in
         Jsir.Poptrap (addr, []), res)
@@ -647,8 +671,8 @@ and switch ~env ~res e =
         in
         match (last : Jsir.last) with
         | Branch cont -> (res, invalid_block), cont
-        | Return _ | Raise _ | Stop | Cond _ | Switch _ | Pushtrap _ | Poptrap _
-          ->
+        | Return _ | Return_multi _ | Raise _ | Stop | Cond _ | Switch _
+        | Pushtrap _ | Poptrap _ ->
           let res, addr = To_jsir_result.new_block res ~params:[] in
           let res = To_jsir_result.end_block_with_last_exn res last in
           (res, invalid_block), (addr, []))
