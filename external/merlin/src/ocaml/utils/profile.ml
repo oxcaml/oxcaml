@@ -97,11 +97,13 @@ let reset () = hierarchy := create ()
    least as detailed, so they are skipped too *)
 let skipping = ref false
 
+(* [f] is told whether [counter_f] is going to be called on its result *)
 let record_call_internal ?(accumulate = false) ?(level = 1) ?counter_f name f =
   if !Clflags.profile_level = 0 || !skipping then
-    f ()
+    f ~counters_enabled:false
   else if !Clflags.profile_level < level then
-    Misc.protect_refs [R (skipping, true)] f
+    Misc.protect_refs [R (skipping, true)]
+      (fun () -> f ~counters_enabled:false)
   else
   let E prev_hierarchy = !hierarchy in
   let start_measure = Measure.create () in
@@ -124,11 +126,13 @@ let record_call_internal ?(accumulate = false) ?(level = 1) ?counter_f name f =
     match counter_f with
     | Some counter_f ->
         fun () ->
-          let result = f () in
-          if List.mem `Counters !Clflags.profile_columns then
+          let counters_enabled =
+            List.mem `Counters !Clflags.profile_columns in
+          let result = f ~counters_enabled in
+          if counters_enabled then
             counters := counter_f result;
           result
-    | None -> f
+    | None -> fun () -> f ~counters_enabled:false
     )
     ~always:(fun () ->
         hierarchy := E prev_hierarchy;
@@ -137,16 +141,24 @@ let record_call_internal ?(accumulate = false) ?(level = 1) ?counter_f name f =
           Measure_diff.accumulate this_measure_diff start_measure end_measure in
         Hashtbl.add prev_hierarchy name (measure_diff, E this_table))
 
-let record_call = record_call_internal ?counter_f:None
+let record_call ?accumulate ?level name f =
+  record_call_internal ?accumulate ?level name
+    (fun ~counters_enabled:_ -> f ())
 
-let record_call_with_counters ?accumulate ?level ~counter_f =
-  record_call_internal ?accumulate ?level ~counter_f
+let record_call_with_counters ?accumulate ?level ~counter_f name f =
+  record_call_internal ?accumulate ?level ~counter_f name
+    (fun ~counters_enabled:_ -> f ())
+
+let record_call_with_gated_counters ?accumulate ?level ~counter_f name f =
+  record_call_internal ?accumulate ?level ~counter_f name f
 
 let record ?accumulate ?level pass f x =
-  record_call ?accumulate ?level pass (fun () -> f x)
+  record_call_internal ?accumulate ?level pass
+    (fun ~counters_enabled:_ -> f x)
 
 let record_with_counters ?accumulate ?level ~counter_f pass f x =
-  record_call_internal ?accumulate ?level ~counter_f pass (fun () -> f x)
+  record_call_internal ?accumulate ?level ~counter_f pass
+    (fun ~counters_enabled:_ -> f x)
 
 let file_prefix = "file="
 
