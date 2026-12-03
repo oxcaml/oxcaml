@@ -211,8 +211,15 @@ $ OCAMLPARAM=<ocamlparam> OCAMLRUNPARAM=<ocamlrunparam> \
 ```
 
 The last three commands are those of the job, which gets the first four
-from the build job (`tools/ci/actions/test-build.sh`). The `-no-rebuild`
-targets run the tests without building the compiler first.
+from the build job (`tools/ci/actions/test-build.sh`): the build job saves
+its build in the cache of the runner provider, and nowhere else. A job that
+cannot restore it from there, or whose runner differs from the build job's
+in the C compiler, the C library or the tools of the opam switch, runs the
+first four commands itself, with its own variant alone as `<variants>`
+(`--disable-codegen-variants` for base), and says so in a warning of the
+run: the tests of the upstream testsuite that select another variant are
+then skipped. The `-no-rebuild` targets run the tests without building the
+compiler first.
 `build_ocamlparam` is the `OCAMLPARAM` under which `runtest-no-rebuild` and
 `minimizer-no-rebuild` compile what `make compiler` left to them: the dune
 tests and, for a variant other than base, the minimizer and the compiler
@@ -237,7 +244,8 @@ the repository variable `OPTION_ENTRIES_AS_TESTERS_ON_PULL_REQUESTS` to
 It is not set by default, and then the builds run for every event.
 
 A `codegen variants install checks ...` job unpacks all of the build and
-checks its installation. In the tree above, after `make compiler`:
+checks its installation; it fails if it cannot restore or use the build,
+and re-running it tries again. In the tree above, after `make compiler`:
 
 ```
 $ bash tools/ci/actions/check-configure-variants.sh clang

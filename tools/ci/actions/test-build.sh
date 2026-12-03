@@ -25,6 +25,10 @@
 #     Unpack in a fresh checkout of the same commit, after checking that
 #     ARCHIVE has the digest SHA256, if given. ARCHIVE may also be a
 #     directory that holds the archive and nothing else.
+#     The exit status is 3, and only then, when ARCHIVE is that file, of
+#     this commit and for this kind of machine, and this machine cannot
+#     use it (see below): nothing was unpacked, and a caller that can
+#     build what it needs may do that instead.
 #     Without VARIANT, unpack what `make test-no-rebuild` reads: the
 #     install tree, the test tree, and the two configure outputs that the
 #     top-level Makefile includes.
@@ -50,11 +54,13 @@
 # against the builder's C library. They only work on a machine like the
 # builder, in a checkout at the same path. `pack` describes the builder in
 # _runtest/BUILD_INFO, and `unpack` reads that first: when this machine
-# differs it fails and unpacks nothing. An `unpack` that fails later leaves
-# nothing either. The build tree also needs what dune runs from outside
-# the tree to be what the builder had: dune itself and the tools of the
-# opam switch. The description has them too, and an `unpack` that takes a
-# part of the build tree compares them as well.
+# differs it unpacks nothing, and exits with status 3; a build of another
+# commit, or for another kind of machine, is a failure. An `unpack` that
+# fails later leaves nothing either. The build tree also needs what dune
+# runs from outside the tree to be what the builder had: dune itself and
+# the tools of the opam switch. The description has them too, and an
+# `unpack` that takes a part of the build tree compares them as well, with
+# status 3 when they differ.
 #
 # tar, find and grep are GNU's.
 
@@ -89,6 +95,7 @@ record=_runtest/BUILD_FILES
 staged=''
 unpacking=false
 unpacking_build=false
+refused=false
 cleanup() {
   local path
   local trees=("${packed[@]}")
@@ -112,7 +119,14 @@ cleanup() {
   fi
   [ -z "$staged" ] || rm -rf -- "$staged"
 }
-trap cleanup EXIT
+# Status 3 is that of `refuse` alone: a command that fails with it is a
+# failure like another.
+at_exit() {
+  local status=$?
+  cleanup
+  [ "$status" -ne 3 ] || $refused || exit 1
+}
+trap at_exit EXIT
 # The trees repeat a lot of code far apart: each codegen variant's native
 # libraries and test programs are near copies of those of base, and many
 # executables link the same libraries. Only a window this long lets zstd
@@ -128,6 +142,19 @@ die() {
     echo "$0: error: $*" >&2
   fi
   exit 1
+}
+
+# For an archive that this machine cannot use, before anything of it is
+# unpacked: status 3, by which a caller tells this from a failure. In a
+# workflow it is a warning: the caller says whether its job fails.
+refuse() {
+  if [ "${GITHUB_ACTIONS:-}" = true ]; then
+    echo "::warning::$*" >&2
+  else
+    echo "$0: error: $*" >&2
+  fi
+  refused=true
+  exit 3
 }
 
 # What must agree between the builder and a machine that runs its tests,
@@ -359,8 +386,7 @@ unpack() {
   local selection=()
   need_gnu_tar
   if [ -d "$archive" ]; then
-    # actions/download-artifact names the file after a header of the
-    # server's response: take whatever single file it left.
+    # Whatever the file is called: it is the only one there.
     files=("$archive"/*)
     [ -e "${files[0]}" ] || die "$archive is empty"
     [ ${#files[@]} -eq 1 ] ||
@@ -397,16 +423,26 @@ unpack() {
   describe_machine "$staged/Makefile.config" > "$staged/here"
   while IFS='=' read -r field actual; do
     expected=$(sed -n "s/^$field=//p" "$staged/$info")
-    if [ "$expected" != "$actual" ]; then
+    if [ -z "$expected" ]; then
+      die "$archive does not say which $field built it"
+    elif [ "$expected" != "$actual" ]; then
       echo "$field differs: this machine has $actual" >&2
       differing+=" $field"
     fi
   done < "$staged/here"
+  # Not a build for this checkout, or not for this kind of machine: the
+  # caller asked for the wrong one, and must not go on without it.
+  case " $differing " in
+    *" commit "* | *" machine "*)
+      die "the build is of another commit or for another kind of machine" \
+        "than this one (${differing# }: see the log of this step):" \
+        "nothing was unpacked" ;;
+  esac
   [ -z "$differing" ] ||
-    die "this machine differs from the one that built the tests" \
+    refuse "this machine differs from the one that built the tests" \
       "(${differing# }: see the log of this step), so they cannot run" \
-      "here and nothing was unpacked. Re-run all the jobs of the run, not" \
-      "only the failed ones, so that the build is made again."
+      "here and nothing was unpacked. To use that build, re-run all the" \
+      "jobs of the run, not only the failed ones, so that it is made again."
   if [ -n "$what" ]; then
     # With a part of the build tree, the tools that dune runs as well.
     describe_tools > "$staged/tools"
@@ -422,12 +458,13 @@ unpack() {
       fi
     done < "$staged/tools"
     [ -z "$differing" ] ||
-      die "the tools or the settings of dune on this machine are not" \
+      refuse "the tools or the settings of dune on this machine are not" \
         "those that built the compiler (different or missing here:" \
         "${differing# }; see the log of this step), so dune would build" \
-        "the compiler again here, and nothing was unpacked. For a tool of" \
-        "the opam switch, re-run all the jobs of the run, not only the" \
-        "failed ones, so that every job restores the same switch."
+        "the compiler again here, and nothing was unpacked. To use that" \
+        "build when a tool of the opam switch differs, re-run all the jobs" \
+        "of the run, not only the failed ones, so that every job restores" \
+        "the same switch."
   fi
   # What tar takes from the archive: the members named or, of the build
   # tree, every member but those excluded.
