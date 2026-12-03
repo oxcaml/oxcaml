@@ -1827,8 +1827,6 @@ val atomic_compare_and_set :
   new_value:expression ->
   expression
 
-(** [atomic_kind] describes the values that the atomic can hold, and so the
-    result. [args_kind] describes [old_value] and [new_value]. *)
 val atomic_compare_exchange :
   dbg:Debuginfo.t ->
   atomic_kind:Lambda.immediate_or_pointer ->
