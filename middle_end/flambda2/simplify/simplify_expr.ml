@@ -42,16 +42,10 @@ let simplified_expr_header dacc =
       } ->
     Format.asprintf "During Simplify of %a" Code_id.print code_id
 
-let print_simplified_expr ppf (expr, dacc) =
-  match DE.closure_info (DA.denv dacc) with
-  | Not_in_a_closure ->
-    Format.fprintf ppf "%a@\n%a" LCS.print
-      (DA.get_lifted_constants dacc)
-      Simplified_expr.print expr
-  | In_a_set_of_closures_but_not_yet_in_a_specific_closure | Closure _ ->
-    Format.fprintf ppf "%a@\n%a" LCS.print
-      (DA.get_lifted_constants dacc)
-      Simplified_expr.print expr
+let print_simplified_expr ppf (lifted_constants_before, expr, dacc) =
+  let lifted_constants = LCS.diff lifted_constants_before (DA.get_lifted_constants dacc) in
+  Format.fprintf ppf "%a@\n%a" LCS.print lifted_constants
+    Simplified_expr.print expr
 
 let rec rebuild_expr (expr : Simplified_expr.t) uacc ~after_rebuild =
   let { Simplified_expr.simplified_lets_and_let_conts;
@@ -107,12 +101,13 @@ let simplify_toplevel_common dacc simplify ~params ~implicit_params
     DA.record_continuation dacc exn_continuation
       (Flambda_arity.create [Singleton K.With_subkind.any_value])
   in
+  let lifted_constants_before_simplify = DA.get_lifted_constants dacc in
   let expr, dacc = simplify dacc ~down_to_up:(fun dacc expr -> expr, dacc) in
   Flambda_dump.if_enabled
     ~header:(simplified_expr_header dacc)
     (DE.ppf_dump (DA.denv dacc))
     (Flambda_features.dump_simplified ())
-    ~f:print_simplified_expr (expr, dacc);
+    ~f:print_simplified_expr (lifted_constants_before_simplify, expr, dacc);
   let expr, uacc =
     let dacc =
       DA.map_flow_acc dacc ~f:(Flow.Acc.exit_continuation dummy_toplevel_cont)
