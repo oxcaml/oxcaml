@@ -61,23 +61,23 @@ let [@inline never] fiber2 () =
     exnc = raise;
     effc = (fun (type a) (e : a t) ->
         match e with
-        | E2 v -> Some (fun (k : (a, _) continuation) ->
+        | E2 v -> This (fun (k : (a, _) continuation) ->
               print_endline "E2 handler before continue";
               let v = continue k v in
               print_endline "E2 handler after continue";
               v)
-        | e -> None) };
+        | e -> Null) };
   42
 
-let effh : type a. a t -> ((a, 'b) continuation -> 'b) option = function
-  | E1 v -> Some (fun k ->
+let effh : type a. a t -> ((a, 'b) continuation @ unique -> 'b) or_null = function
+  | E1 v -> This (fun k ->
       print_endline "E1 handler before continue";
       race 0;
       let v = continue k (v + 1) in
       print_endline "E1 handler after continue";
       v + 1
       )
-  | e -> None
+  | e -> Null
 
 let [@inline never] fiber1 () =
   ignore @@ match_with fiber2 ()

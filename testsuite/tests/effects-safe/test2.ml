@@ -19,11 +19,11 @@ let v =
     exnc = (fun e -> raise e);
     effc = (fun (type a) (e : a t) ->
       match e with
-      | E v -> Some (fun (k : (a, _) continuation) ->
+      | E v -> This (fun (k : (a, _) continuation) ->
           printf "caught effect (E %d). continuing..\n%!" v;
           let v = continue k (v + 1) in
           printf "continue returns %d\n%!" v;
           v + 1)
-      | e -> None) }
+      | e -> Null) }
 
 let () = printf "result=%d\n%!" v

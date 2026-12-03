@@ -60,11 +60,11 @@ let[@inline never] f () =
     let w = c_fun () in
     v + w + 1
   in
-  let f_effc (type a) (eff : a t) : ((a, 'b) continuation -> 'b) option =
+  let f_effc (type a) (eff : a t) : ((a, 'b) continuation @ unique -> 'b) or_null =
     let[@inline never] f_effc_e v k = continue k (v + 1) in
     match eff with
-    | E v -> Some (f_effc_e v)
-    | e -> None
+    | E v -> This (f_effc_e v)
+    | e -> Null
   in
   match_with f_comp ()
   { retc = (fun v -> v);

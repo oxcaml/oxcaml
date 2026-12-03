@@ -16,7 +16,7 @@ let r =
   match f () with
   | v -> v
   | effect (Foo i), k ->
-      begin match continue k (i + 1) with
+      begin match continue (Obj.magic_unique k) (i + 1) with
       | v -> v
       | effect (Foo i), k -> failwith "NO"
       end

@@ -23,7 +23,7 @@ let () =
   try_with (f E) ok3 {
     effc = fun (type a) (e : a t) ->
       match e with
-      | F -> Some (fun k -> assert false)
-      | _ -> None
+      | F -> This (fun k -> assert false)
+      | _ -> Null
   };
   Printf.printf "%b\n%!" !ok3

@@ -704,8 +704,7 @@ let k_is_uncontended () =
   match perform Need_unit with
   | () -> ()
   | effect Need_unit, k ->
-      use_uncontended k;
-      continue k ()
+      use_uncontended k
 [%%expect {|
 val k_is_uncontended : unit -> unit = <fun>
 |}]
@@ -738,8 +737,7 @@ let k_is_read_write () =
   match perform Need_unit with
   | () -> ()
   | effect Need_unit, k ->
-      use_read_write k;
-      continue k ()
+      use_read_write k
 [%%expect {|
 val k_is_read_write : unit -> unit = <fun>
 |}]

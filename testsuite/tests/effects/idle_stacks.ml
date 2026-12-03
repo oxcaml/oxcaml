@@ -45,10 +45,10 @@ let test_mass () =
           (fun (type a) (e : a Effect.t) ->
             match e with
             | E n ->
-              Some
+              This
                 (fun (k : (a, _) continuation) ->
-                  Queue.push (fun () -> continue k (n * 2)) pending)
-            | _ -> None) }
+                  Queue.push (Obj.magic_many (fun () -> continue k (n * 2))) pending)
+            | _ -> Null) }
   in
   for i = 1 to 1500 do
     spawn i
@@ -85,15 +85,15 @@ let test_discontinue () =
           (fun (type a) (e : a Effect.t) ->
             match e with
             | E n ->
-              Some (fun (k : (a, _) continuation) -> saved := (n, k) :: !saved)
-            | _ -> None) }
+              This (fun (k : (a, _) continuation) -> saved := (n, k) :: !saved)
+            | _ -> Null) }
   in
   for i = 1 to 100 do
     spawn i
   done;
   churn 100_000;
   Gc.full_major ();
-  List.iter (fun (i, k) -> discontinue k (Boom i)) !saved;
+  List.iter (fun (i, k) -> discontinue (Obj.magic_unique k) (Boom i)) !saved;
   Printf.printf "discontinue: %d\n" !count
 
 (* A continuation capturing a chain of two fibers (the effect crosses an
@@ -116,20 +116,20 @@ let test_nested () =
           effc =
             (fun (type a) (e : a Effect.t) ->
               match e with
-              | F -> Some (fun (k : (a, _) continuation) -> continue k 100)
-              | _ -> None) })
+              | F -> This (fun (k : (a, _) continuation) -> continue k 100)
+              | _ -> Null) })
     ()
     { retc = Fun.id;
       exnc = raise;
       effc =
         (fun (type a) (e : a Effect.t) ->
           match e with
-          | E n -> Some (fun (k : (a, _) continuation) -> saved := Some (k, n))
-          | _ -> None) };
+          | E n -> This (fun (k : (a, _) continuation) -> saved := Some (k, n))
+          | _ -> Null) };
   churn 100_000;
   Gc.compact ();
   (match !saved with
-  | Some (k, n) -> continue k (n * 3)
+  | Some (k, n) -> continue (Obj.magic_unique k) (n * 3)
   | None -> assert false);
   Printf.printf "nested: %d\n" !result
 
@@ -147,15 +147,15 @@ let test_callstack () =
       effc =
         (fun (type a) (e : a Effect.t) ->
           match e with
-          | E _ -> Some (fun (k : (a, _) continuation) -> saved := Some k)
-          | _ -> None) };
+          | E _ -> This (fun (k : (a, _) continuation) -> saved := Some k)
+          | _ -> Null) };
   churn 100_000;
   Gc.full_major ();
   match !saved with
   | Some k ->
-    let bt = get_callstack k 100 in
+    let bt = get_callstack (borrow_ k) 100 in
     Printf.printf "callstack: %b\n" (Printexc.raw_backtrace_length bt > 0);
-    continue k 0
+    continue (Obj.magic_unique k) 0
   | None -> assert false
 
 (* An effect cannot be captured across the C boundary installed by
@@ -179,11 +179,11 @@ let test_async_boundary () =
       effc =
         (fun (type a) (e : a Effect.t) ->
           match e with
-          | E _ -> Some (fun (k : (a, _) continuation) -> saved := Some k)
-          | _ -> None) };
+          | E _ -> This (fun (k : (a, _) continuation) -> saved := Some k)
+          | _ -> Null) };
   churn 100_000;
   Gc.full_major ();
-  match !saved with Some k -> continue k 20 | None -> assert false
+  match !saved with Some k -> continue (Obj.magic_unique k) 20 | None -> assert false
 
 (* A dynamic binding made in the fiber lives in its stack's dynamic
    table, which travels with the stack when it is idled and woken. *)
@@ -206,11 +206,11 @@ let test_dynamic () =
       effc =
         (fun (type a) (e : a Effect.t) ->
           match e with
-          | E _ -> Some (fun (k : (a, _) continuation) -> saved := Some k)
-          | _ -> None) };
+          | E _ -> This (fun (k : (a, _) continuation) -> saved := Some k)
+          | _ -> Null) };
   churn 100_000;
   Gc.full_major ();
-  match !saved with Some k -> continue k 9 | None -> assert false
+  match !saved with Some k -> continue (Obj.magic_unique k) 9 | None -> assert false
 
 (* Local allocations live across a suspension: the fiber's arenas and
    local-allocation state travel with the stack when idled and woken. *)
@@ -228,11 +228,11 @@ let test_locals () =
       effc =
         (fun (type a) (e : a Effect.t) ->
           match e with
-          | E _ -> Some (fun (k : (a, _) continuation) -> saved := Some k)
-          | _ -> None) };
+          | E _ -> This (fun (k : (a, _) continuation) -> saved := Some k)
+          | _ -> Null) };
   churn 100_000;
   Gc.full_major ();
-  match !saved with Some k -> continue k 25 | None -> assert false
+  match !saved with Some k -> continue (Obj.magic_unique k) 25 | None -> assert false
 
 (* A three-fiber chain: the effect reperforms through two inner handlers
    that do not handle it, so waking relocates a chain of three stacks
@@ -247,8 +247,8 @@ let test_chain3 () =
         effc =
           (fun (type a) (e : a Effect.t) ->
             match e with
-            | F -> Some (fun (k : (a, _) continuation) -> continue k 0)
-            | _ -> None) }
+            | F -> This (fun (k : (a, _) continuation) -> continue k 0)
+            | _ -> Null) }
   in
   match_with
     (fun () ->
@@ -260,11 +260,11 @@ let test_chain3 () =
       effc =
         (fun (type a) (e : a Effect.t) ->
           match e with
-          | E _ -> Some (fun (k : (a, _) continuation) -> saved := Some k)
-          | _ -> None) };
+          | E _ -> This (fun (k : (a, _) continuation) -> saved := Some k)
+          | _ -> Null) };
   churn 100_000;
   Gc.full_major ();
-  (match !saved with Some k -> continue k 777 | None -> assert false);
+  (match !saved with Some k -> continue (Obj.magic_unique k) 777 | None -> assert false);
   Printf.printf "chain3: %d\n" !result
 
 (* A deep nest of live running fibers, well past the soft bound on
@@ -283,8 +283,8 @@ let test_live_nest_gc_count () =
           effc =
             (fun (type a) (e : a Effect.t) ->
               match e with
-              | F -> Some (fun (_ : (a, _) continuation) -> assert false)
-              | _ -> None) }
+              | F -> This (fun (_ : (a, _) continuation) -> assert false)
+              | _ -> Null) }
   in
   let before = (Gc.quick_stat ()).minor_collections in
   let depth = nest 5000 in
@@ -310,10 +310,10 @@ let test_reperform_gc ~gc_inner ~gc_outer label =
         effc =
           (fun (type a) (e : a Effect.t) ->
             match e with
-            | F -> Some (fun (k : (a, _) continuation) -> continue k 0)
+            | F -> This (fun (k : (a, _) continuation) -> continue k 0)
             | _ ->
               if gc then Gc.minor ();
-              None) }
+              Null) }
   in
   match_with
     (fun () ->
@@ -325,11 +325,11 @@ let test_reperform_gc ~gc_inner ~gc_outer label =
       effc =
         (fun (type a) (e : a Effect.t) ->
           match e with
-          | E _ -> Some (fun (k : (a, _) continuation) -> saved := Some k)
-          | _ -> None) };
+          | E _ -> This (fun (k : (a, _) continuation) -> saved := Some k)
+          | _ -> Null) };
   churn 100_000;
   Gc.full_major ();
-  (match !saved with Some k -> continue k 888 | None -> assert false);
+  (match !saved with Some k -> continue (Obj.magic_unique k) 888 | None -> assert false);
   Printf.printf "%s: %d\n" label !result
 
 (* Reperform with GC pressure: the effect is forwarded through a middle
@@ -355,7 +355,7 @@ let test_reperform_idle () =
         effc =
           (fun (type a) (e : a Effect.t) ->
             match e with
-            | F -> Some (fun (_ : (a, _) continuation) -> assert false)
+            | F -> This (fun (_ : (a, _) continuation) -> assert false)
             | _ ->
               (* Allocate in the forwarding window: small arrays, so they
                  come from the minor heap and dominate the loop's minor
@@ -363,7 +363,7 @@ let test_reperform_idle () =
               for _ = 1 to 4 do
                 sink := Array.make 100 0
               done;
-              None) }
+              Null) }
   in
   match_with middle ()
     { retc = (fun () -> ());
@@ -371,8 +371,8 @@ let test_reperform_idle () =
       effc =
         (fun (type a) (e : a Effect.t) ->
           match e with
-          | E n -> Some (fun (k : (a, _) continuation) -> continue k n)
-          | _ -> None) };
+          | E n -> This (fun (k : (a, _) continuation) -> continue k n)
+          | _ -> Null) };
   ignore (Sys.opaque_identity !sink);
   Printf.printf "reperform_idle: %d\n" !total
 
@@ -396,11 +396,11 @@ let test_shallow_rehandle () =
                   it is re-handled. *)
                churn 100_000;
                Gc.minor ();
-               Some
+               This
                  (fun (k : (a, int) Effect.Shallow.continuation) ->
                     saved := Some k;
                     0)
-             | _ -> None) }
+             | _ -> Null) }
   in
   assert (parked = 0);
   match !saved with
@@ -408,10 +408,10 @@ let test_shallow_rehandle () =
     (* The fiber computes 5 + 10 and must return through *this* value
        handler, multiplying by 100. *)
     let v =
-      Effect.Shallow.continue_with k 5
+      Effect.Shallow.continue_with (Obj.magic_unique k) 5
         { Effect.Shallow.retc = (fun v -> v * 100);
           exnc = raise;
-          effc = (fun (type a) (_ : a Effect.t) -> None) }
+          effc = (fun (type a) (_ : a Effect.t) -> Null) }
     in
     Printf.printf "shallow_rehandle: %d\n" v
   | None -> assert false

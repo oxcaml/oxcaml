@@ -18,7 +18,7 @@ let () =
       let _ = Array.init 10000 (fun i -> ref i) in
       Gc.full_major ();
       Gc.compact ();
-      List.iter (fun k -> continue k ()) (List.rev !conts)
+      List.iter (fun k -> continue (Obj.magic_unique k) ()) (List.rev !conts)
     end else begin
       let done_ = ref false in
       let v = ref 0 in
@@ -37,11 +37,11 @@ let () =
           tickc = This (fun () -> Preempt);
           effc = fun (type a) (e : a t) ->
             match e with
-            | Preemption -> Some (fun (k : (a, _) continuation) ->
+            | Preemption -> This (fun (k : (a, _) continuation) ->
               conts := k :: !conts;
               done_ := true;
               collect (remaining - 1))
-            | _ -> None }
+            | _ -> Null }
     end
   in
   Domain.Tick.with_ ~interval_usec:10_000 (fun _ ->

@@ -136,10 +136,10 @@ let[@inline never] in_fiber n =
         (fun (type a) (e : a Effect.t) ->
           match e with
           | Yield k ->
-            Some
+            This
               (fun (cont : (a, _) Effect.Deep.continuation) ->
                 Effect.Deep.continue cont (if k > 3 then k + 1 else k - 1))
-          | _ -> None)
+          | _ -> Null)
     }
 
 (* Number of distinct guards hit while running [f] with the gate open. *)

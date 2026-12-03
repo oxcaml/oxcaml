@@ -25,5 +25,5 @@ let () =
   Effect.Deep.match_with main () {
     retc = ignore;
     exnc = raise;
-    effc = fun _ -> None
+    effc = fun _ -> Null
   }

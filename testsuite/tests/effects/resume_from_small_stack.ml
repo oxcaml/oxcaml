@@ -34,11 +34,11 @@ let suspend i =
         (fun (type a) (e : a Effect.t) ->
           match e with
           | Suspend ->
-            Some
+            This
               (fun (k : (a, int) continuation) ->
                 suspended.(i) <- Some k;
                 -1)
-          | _ -> None)
+          | _ -> Null)
     }
 
 let[@inline never] rec under_frames n f =
@@ -50,9 +50,9 @@ let resume i ~frames =
   | Some k ->
     suspended.(i) <- None;
     match_with
-      (fun () -> under_frames frames (fun () -> continue k ()))
+      (fun () -> under_frames frames (fun () -> continue (Obj.magic_unique k) ()))
       ()
-      { retc = Fun.id; exnc = raise; effc = (fun _ -> None) }
+      { retc = Fun.id; exnc = raise; effc = (fun _ -> Null) }
 
 let () =
   for i = 0 to count - 1 do

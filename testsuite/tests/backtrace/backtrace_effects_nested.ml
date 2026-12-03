@@ -28,9 +28,9 @@ let baz () =
     try_with blorp ()
     { effc = fun (type a) (e : a t) ->
         match e with
-        | Inc -> Some (fun (k : (a, _) continuation) ->
+        | Inc -> This (fun (k : (a, _) continuation) ->
             1 + continue k ())
-        | _ -> None }
+        | _ -> Null }
 
 let f () =
   match_with baz ()
@@ -38,12 +38,12 @@ let f () =
     exnc = (fun e -> raise e);
     effc = fun (type a) (e : a t) ->
           match e with
-          | E -> Some (fun (k : (a, _) continuation) ->
-              Deep.get_callstack k 100 |>
+          | E -> This (fun (k : (a, _) continuation) ->
+              Deep.get_callstack (borrow_ k) 100 |>
               Printexc.raw_backtrace_to_string |>
               print_string;
               continue k ())
-          | _ -> None }
+          | _ -> Null }
 
 let () = f ()
 

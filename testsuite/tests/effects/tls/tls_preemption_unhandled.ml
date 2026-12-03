@@ -46,7 +46,7 @@ let () =
               effc = (fun (type a) (_ : a Effect.t) ->
                 (* Runs on P. *)
                 assert (get () = "P");
-                None) };
+                Null) };
           assert (get () = "P"))
         ()
         { retc = Fun.id; exnc = raise;
@@ -56,8 +56,8 @@ let () =
               (* Runs on the thread; forward to nobody. *)
               assert (get () = "thread");
               incr unhandled;
-              None
-            | _ -> None);
+              Null
+            | _ -> Null);
           tickc = This (fun () -> Preempt) });
   assert (get () = "thread");
   print_endline "OK"

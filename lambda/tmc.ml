@@ -876,7 +876,7 @@ let rec choice ctx t =
                  * not track this information. *)
                 List.for_all2 (fun (param : lparam) arg ->
                     is_heap_mode param.mode
-                    || outlives_region ctx arg) 
+                    || outlives_region ctx arg)
                   specialized.params args
           in
           {

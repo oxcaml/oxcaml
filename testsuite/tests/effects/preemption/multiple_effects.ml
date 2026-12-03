@@ -31,15 +31,15 @@ let () =
       ()
       { effc = (fun (type a) (e : a t) ->
           match e with
-          | Preemption -> Some (fun (k : (a, _) continuation) ->
+          | Preemption -> This (fun (k : (a, _) continuation) ->
             preempted := true;
             Gc.full_major ();
             continue k ())
-          | Inc n -> Some (fun (k : (a, _) continuation) ->
+          | Inc n -> This (fun (k : (a, _) continuation) ->
             continue k (n + 1))
-          | Dec n -> Some (fun (k : (a, _) continuation) ->
+          | Dec n -> This (fun (k : (a, _) continuation) ->
             continue k (n - 50))
-          | _ -> None) }
+          | _ -> Null) }
     in
     { Modes.Global.global =
         { Modes.Aliased.aliased = { Modes.Many.many = result } } })

@@ -172,7 +172,7 @@ let () =
     total
       := !total
          + Effect.Deep.match_with (deep fire depth) depth
-             { retc = Fun.id; exnc = raise; effc = (fun _ -> None) }
+             { retc = Fun.id; exnc = raise; effc = (fun _ -> Null) }
   done;
   Printf.printf "%s: fired %d times, handler total %d, total %d\n" Sys.argv.(1)
     !fired !handler_total !total

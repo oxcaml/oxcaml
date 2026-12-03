@@ -29,16 +29,16 @@ let suspend_handler () =
   { Preemptible.retc = Fun.id; exnc = raise;
     effc = (fun (type a) (e : a Effect.t) ->
       match e with
-      | Suspend -> Some (fun (k' : (a, _) continuation) ->
+      | Suspend -> This (fun (k' : (a, _) continuation) ->
           assert (get () = "thread");
           continue k' ())
-      | _ -> None);
+      | _ -> Null);
     tickc = This (fun () -> Continue) }
 
 let non_preemptible f =
   match_with f ()
     { retc = Fun.id; exnc = raise;
-      effc = (fun (type a) (_ : a Effect.t) -> None) }
+      effc = (fun (type a) (_ : a Effect.t) -> Null) }
 
 let () =
   set "thread";

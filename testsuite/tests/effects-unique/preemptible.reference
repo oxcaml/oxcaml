@@ -1,0 +1,4 @@
+normal_effect ok
+preempt_and_gc ok
+unhandled_preemption ok
+shallow_preemptible ok

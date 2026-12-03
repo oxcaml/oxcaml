@@ -38,11 +38,11 @@ let () =
       done
     in
     let effc (type a) : a t -> _ = function
-      | Preemption -> Some (fun (k : (a,_) continuation) ->
+      | Preemption -> This (fun (k : (a,_) continuation) ->
         for _i = 1 to Random.int 1000 do ignore (alloc ()) done;
         Atomic.set bang true;
         continue k ())
-      | _ -> None
+      | _ -> Null
     in
     Preemptible.try_with
       ~on_tick:(fun () -> Preempt)

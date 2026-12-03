@@ -30,7 +30,7 @@ let () =
             if i mod 2 = 0 then
               match_with (fun () -> TLS.set keys.(i) (i * i)) ()
                 { retc = Fun.id; exnc = raise;
-                  effc = (fun (type a) (_ : a Effect.t) -> None) }
+                  effc = (fun (type a) (_ : a Effect.t) -> Null) }
             else TLS.set keys.(i) (i * i);
             for j = 0 to i do
               assert (TLS.get keys.(j) = j * j)
@@ -48,10 +48,10 @@ let () =
         { retc = Fun.id; exnc = raise;
           effc = (fun (type a) (e : a Effect.t) ->
             match e with
-            | Preemption -> Some (fun (k : (a, _) continuation) ->
+            | Preemption -> This (fun (k : (a, _) continuation) ->
                 incr preemptions;
                 continue k ())
-            | _ -> None);
+            | _ -> Null);
           tickc = This (fun () -> Preempt) });
   (* The thread's own keys were never set. *)
   assert (TLS.get keys.(0) = -1);

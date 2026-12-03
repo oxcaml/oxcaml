@@ -23,7 +23,7 @@ let in_fresh_fiber (f : unit -> unit) =
   Effect.Deep.match_with f ()
     { retc = (fun () -> ());
       exnc = (fun e -> raise e);
-      effc = (fun (type a) (_ : a Effect.t) -> None) }
+      effc = (fun (type a) (_ : a Effect.t) -> Null) }
 
 (* Deeply nest [with_temporarily] on a single variable. Each level pushes onto
    the *same* binding stack, forcing it to grow (init capacity 4, doubling).

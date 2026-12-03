@@ -28,7 +28,7 @@ let () =
       TLS.set k1 "set-in-deep-fiber")
     ()
     { retc = Fun.id; exnc = raise;
-      effc = (fun (type a) (_ : a Effect.t) -> None) };
+      effc = (fun (type a) (_ : a Effect.t) -> Null) };
   assert (TLS.get k1 = "set-in-deep-fiber");
 
   (* Nested non-preemptible fibers: all share the thread's state. *)
@@ -38,11 +38,11 @@ let () =
           TLS.set k2 2)
         ()
         { retc = Fun.id; exnc = raise;
-          effc = (fun (type a) (_ : a Effect.t) -> None) };
+          effc = (fun (type a) (_ : a Effect.t) -> Null) };
       assert (TLS.get k2 = 2))
     ()
     { retc = Fun.id; exnc = raise;
-      effc = (fun (type a) (_ : a Effect.t) -> None) };
+      effc = (fun (type a) (_ : a Effect.t) -> Null) };
   assert (TLS.get k2 = 2);
 
   (* The effect handler runs on the parent chain and shares the same state
@@ -55,11 +55,11 @@ let () =
     { retc = Fun.id; exnc = raise;
       effc = (fun (type a) (e : a Effect.t) ->
         match e with
-        | Ask -> Some (fun (k : (a, _) continuation) ->
+        | Ask -> This (fun (k : (a, _) continuation) ->
             assert (TLS.get k2 = 3);
             TLS.set k2 4;
             continue k ())
-        | _ -> None) };
+        | _ -> Null) };
   assert (TLS.get k2 = 4);
 
   print_endline "OK"

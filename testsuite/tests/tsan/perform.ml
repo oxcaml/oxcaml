@@ -56,15 +56,15 @@ let [@inline never] f () =
   print_endline "Computation, leaving f";
   v + 1
 
-let effh : type a. a t -> ((a, 'b) continuation -> 'b) option = function
-  | E v -> Some (fun k ->
+let effh : type a. a t -> ((a, 'b) continuation @ unique -> 'b) or_null = function
+  | E v -> This (fun k ->
       print_endline "In the effect handler";
       race 1;
       let v = continue k (v + 1) in
       print_endline "Handler after continue";
       v + 1
       )
-  | e -> None
+  | e -> Null
 
 let[@inline never] main () =
   print_endline "Let's work!";

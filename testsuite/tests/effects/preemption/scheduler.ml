@@ -62,12 +62,12 @@ module Scheduler = struct
             effc = fun (type a) (e : a t) ->
               match e with
               | Preemption ->
-                Some (fun (k : (a, _) Preemptible.continuation) ->
+                This (fun (k : (a, _) Preemptible.continuation) ->
                   Atomic.incr num_preemptions;
-                  Work_queue.push work_queue (fun () -> run k))
-              | Yield -> Some (fun (k : (a, _) Preemptible.continuation) ->
-                Work_queue.push work_queue (fun () -> run k))
-              | _ -> None }
+                  Work_queue.push work_queue (fun () -> run (Obj.magic_unique k)))
+              | Yield -> This (fun (k : (a, _) Preemptible.continuation) ->
+                Work_queue.push work_queue (fun () -> run (Obj.magic_unique k)))
+              | _ -> Null }
       in
       run k)
 end
@@ -157,9 +157,9 @@ let sequential () =
           exnc = raise;
           effc = fun (type a) (e : a t) ->
             match e with
-            | Yield -> Some (fun (k : (a, _) continuation) ->
+            | Yield -> This (fun (k : (a, _) continuation) ->
               run k)
-            | _ -> None }
+            | _ -> Null }
     in
     run k
   done;

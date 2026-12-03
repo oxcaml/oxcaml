@@ -29,7 +29,7 @@ let run =
   let enqueue k = with_mutex run_m (fun () -> Queue.push k run_q) in
   let dequeue () =
     with_mutex run_m (fun () -> Queue.take_opt run_q)
-    |> Option.iter (fun k -> continue k ())
+    |> Option.iter (fun k -> continue (Obj.magic_unique k) ())
   in
 
   let rec spawn f =
@@ -45,11 +45,11 @@ let run =
           (fun (type a) (e : a Effect.t) ->
             match e with
             | Fork f ->
-                Some
+                This
                   (fun (k : (a, unit) continuation) ->
                     enqueue k;
                     spawn f)
-            | _ -> None);
+            | _ -> Null);
       }
   in
   let domains =

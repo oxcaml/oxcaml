@@ -10,8 +10,8 @@ let handle_partial f =
   try_with f ()
   { effc = fun (type a) (e : a t) ->
       match e with
-      | E -> Some (fun k -> assert false)
-      | _ -> None }
+      | E -> This (fun k -> assert false)
+      | _ -> Null }
 
 let f () x = perform E
 
@@ -23,5 +23,5 @@ let () =
       | e -> raise e);
     effc = fun (type a) (e : a t) ->
       match e with
-      | E -> Some (fun (k : (a, _) continuation) -> discontinue k Done)
-      | _ -> None }
+      | E -> This (fun (k : (a, _) continuation) -> discontinue k Done)
+      | _ -> Null }

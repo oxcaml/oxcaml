@@ -60,10 +60,10 @@ let rec handle : (unit -> unit) -> unit = fun f ->
     { retc = (fun () -> ());
       exnc = (fun e -> raise e);
       effc = (fun (type a) (e : a Effect.t) :
-                ((a, unit) Effect.Deep.continuation -> unit) option ->
+                ((a, unit) Effect.Deep.continuation @ unique -> unit) or_null ->
         match e with
         | Fork (parent, g1, g2) ->
-          Some (fun k ->
+          This (fun k ->
             let w = !next_worker in
             next_worker := !next_worker + 100;
             with_temp d_worker w ~f:(fun () ->
@@ -72,15 +72,15 @@ let rec handle : (unit -> unit) -> unit = fun f ->
                 run_task parent g2));
             Effect.Deep.continue k ())
         | Spawn_detached g ->
-          Some (fun k ->
+          This (fun k ->
             handle_task g;
             Effect.Deep.continue k ())
         | Yield ->
-          Some (fun k ->
+          This (fun k ->
             handle_task (fun () ->
               with_temp d_worker 999 ~f:(fun () ->
-                Effect.Deep.continue k ())))
-        | _ -> None) }
+                Effect.Deep.continue (Obj.magic_unique k) ())))
+        | _ -> Null) }
 
 and handle_task : (unit -> unit) -> unit = fun f ->
   handle (fun () ->
@@ -96,7 +96,7 @@ let passthrough f =
   Effect.Deep.match_with f ()
     { retc = (fun x -> x);
       exnc = (fun e -> raise e);
-      effc = (fun _ -> None) }
+      effc = (fun _ -> Null) }
 
 let () =
   reset ();
@@ -279,13 +279,13 @@ let () =
             { retc = (fun () -> ());
               exnc = (fun e -> raise e);
               effc = (fun (type a) (e : a Effect.t) :
-                        ((a, unit) Effect.Deep.continuation -> unit) option ->
+                        ((a, unit) Effect.Deep.continuation @ unique -> unit) or_null ->
                 match e with
-                | Escape -> Some (fun k -> stash := Some k)
-                | _ -> None) })
+                | Escape -> This (fun k -> stash := Some k)
+                | _ -> Null) })
         (fun () -> ())));
   match !stash with
-  | Some k -> with_temp d_lex 9 ~f:(fun () -> Effect.Deep.continue k ())
+  | Some k -> with_temp d_lex 9 ~f:(fun () -> Effect.Deep.continue (Obj.magic_unique k) ())
   | None -> assert false
 
 (* The fork-point handle is the fiber's stable dynamic-state node, so it
@@ -375,12 +375,12 @@ let () =
           { retc = (fun () -> ());
             exnc = (fun e -> raise e);
             effc = (fun (type a) (e : a Effect.t) :
-                      ((a, unit) Effect.Deep.continuation -> unit) option ->
+                      ((a, unit) Effect.Deep.continuation @ unique -> unit) or_null ->
               match e with
-              | Capture -> Some (fun k -> stash := Some k)
-              | _ -> None) }));
+              | Capture -> This (fun k -> stash := Some k)
+              | _ -> Null) }));
     match !stash with
-    | Some k -> with_temp d_inter 8 ~f:(fun () -> Effect.Deep.continue k ())
+    | Some k -> with_temp d_inter 8 ~f:(fun () -> Effect.Deep.continue (Obj.magic_unique k) ())
     | None -> assert false)
 
 (* fork_join freezes the fork point's chain before
@@ -520,14 +520,14 @@ let () =
         { retc = (fun () -> ());
           exnc = (fun e -> raise e);
           effc = (fun (type a) (e : a Effect.t) :
-                    ((a, unit) Effect.Deep.continuation -> unit) option ->
+                    ((a, unit) Effect.Deep.continuation @ unique -> unit) or_null ->
             match e with
-            | Pause -> Some (fun k ->
+            | Pause -> This (fun k ->
                 (* resume X inside a new plain fiber rebinding d_lex *)
                 passthrough (fun () ->
                   with_temp d_lex 2 ~f:(fun () ->
-                    Effect.Deep.continue k ())))
-            | _ -> None) }))
+                    Effect.Deep.continue (Obj.magic_unique k) ())))
+            | _ -> Null) }))
 
 (* Each freeze snapshots the path independently: bindings pushed on the fork
    point after a freeze appear only in later scopes, and a binding on the
@@ -601,12 +601,12 @@ let () =
             { retc = (fun () -> ());
               exnc = (fun e -> raise e);
               effc = (fun (type a) (e : a Effect.t) :
-                        ((a, unit) Effect.Deep.continuation -> unit) option ->
+                        ((a, unit) Effect.Deep.continuation @ unique -> unit) or_null ->
                 match e with
-                | Rebind -> Some (fun k ->
+                | Rebind -> This (fun k ->
                     with_temp d_inter 8 ~f:(fun () ->
                       Effect.Deep.continue k ()))
-                | _ -> None) }))))
+                | _ -> Null) }))))
 
 (* A frozen scope is a value: it survives the fork point, its intermediates,
    the task it was frozen under, and a compaction, and using it under a

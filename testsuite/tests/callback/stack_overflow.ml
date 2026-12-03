@@ -28,5 +28,5 @@ let () =
        exnc = (fun e -> raise e);
        effc = fun (type a) (e : a t) ->
          match e with
-         | E -> Some (fun k -> assert false)
-         | _ -> None })
+         | E -> This (fun k -> assert false)
+         | _ -> Null })

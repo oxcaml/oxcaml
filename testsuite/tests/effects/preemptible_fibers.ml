@@ -35,10 +35,10 @@ let perform_normal_effect () =
     ()
     { effc = (fun (type a) (eff : a Effect.t) ->
         match eff with
-        | Go -> Some (fun (k : (a, _) continuation) ->
+        | Go -> This (fun (k : (a, _) continuation) ->
           happened := true;
           continue k ())
-        | _ -> None)
+        | _ -> Null)
     };
   assert !happened;
   print_endline "OK"
@@ -59,10 +59,10 @@ let preempt_on_tick () =
     ; exnc = raise
     ; effc = (fun (type a) (eff : a Effect.t) ->
         match eff with
-        | Preemption -> Some (fun (k : (a, _) continuation) ->
+        | Preemption -> This (fun (k : (a, _) continuation) ->
           preempted := true;
           continue k ())
-        | _ -> None)
+        | _ -> Null)
     ; tickc = This (fun () -> Preempt)
     };
   assert !preempted;
@@ -85,10 +85,10 @@ let preempt_after_two_ticks () =
     ; exnc = raise
     ; effc = (fun (type a) (eff : a Effect.t) ->
         match eff with
-        | Preemption -> Some (fun (k : (a, _) continuation) ->
+        | Preemption -> This (fun (k : (a, _) continuation) ->
           preempted := true;
           continue k ())
-        | _ -> None)
+        | _ -> Null)
     ; tickc = This (fun () ->
         incr ticks_received;
         if !ticks_received = 2
@@ -119,17 +119,17 @@ let two_preemptible_inner_handles_tick () =
            { effc = (fun (type a) (eff : a Effect.t) ->
                match eff with
                | Preemption ->
-                 Some (fun (k : (a, _) continuation) ->
+                 This (fun (k : (a, _) continuation) ->
                    inner_preempted := true;
                    continue k ())
-               | _ -> None)
+               | _ -> Null)
            }
        ) ()
        { effc =
-           (fun (type a) (_eff : a Effect.t) -> None)
+           (fun (type a) (_eff : a Effect.t) -> Null)
        })
     ()
-    { effc = (fun (type a) (_eff : a Effect.t) -> None)
+    { effc = (fun (type a) (_eff : a Effect.t) -> Null)
     };
   assert !outer_ticked;
   assert !inner_preempted;
@@ -152,20 +152,20 @@ let two_preemptible_outer_handles_tick () =
            (fun () -> busy_wait_for outer_preempted)
            ()
            { effc =
-               (fun (type a) (_eff : a Effect.t) -> None)
+               (fun (type a) (_eff : a Effect.t) -> Null)
            }
        ) ()
        { effc =
-           (fun (type a) (_eff : a Effect.t) -> None)
+           (fun (type a) (_eff : a Effect.t) -> Null)
        })
     ()
     { effc = (fun (type a) (eff : a Effect.t) ->
         match eff with
         | Preemption ->
-          Some (fun (k : (a, _) continuation) ->
+          This (fun (k : (a, _) continuation) ->
             outer_preempted := true;
             continue k ())
-        | _ -> None)
+        | _ -> Null)
     };
   assert (not !inner_ticked);
   assert !outer_preempted;
@@ -185,10 +185,10 @@ let resume_preempted_within_preemptible () =
     { effc = (fun (type a) (eff : a Effect.t) ->
         match eff with
         | Preemption ->
-          Some (fun (k : (a, _) continuation) ->
+          This (fun (k : (a, _) continuation) ->
             preempted := true;
             saved_k := Some k)
-        | _ -> None)
+        | _ -> Null)
     };
   assert !preempted;
   let k =
@@ -200,11 +200,11 @@ let resume_preempted_within_preemptible () =
   Preemptible.try_with
     ~on_tick:(fun () -> Continue)
     (fun () ->
-       continue k ();
+       continue (Obj.magic_unique k) ();
        resumed_ok := true)
     ()
     { effc =
-        (fun (type a) (_eff : a Effect.t) -> None)
+        (fun (type a) (_eff : a Effect.t) -> Null)
     };
   assert !resumed_ok;
   print_endline "OK"
@@ -226,15 +226,15 @@ let resume_cont_with_nonpreemptible () =
          (fun () -> Effect.perform Suspend)
          ()
          { effc =
-             (fun (type a) (_eff : a Effect.t) -> None)
+             (fun (type a) (_eff : a Effect.t) -> Null)
          })
     ()
     { effc = (fun (type a) (eff : a Effect.t) ->
         match eff with
         | Suspend ->
-          Some (fun (k : (a, _) continuation) ->
+          This (fun (k : (a, _) continuation) ->
             saved_k := Some k)
-        | _ -> None)
+        | _ -> Null)
     };
   let k =
     match !saved_k with
@@ -249,16 +249,16 @@ let resume_cont_with_nonpreemptible () =
   Preemptible.try_with
     ~on_tick:(fun () -> Preempt)
     (fun () ->
-       continue k ();
+       continue (Obj.magic_unique k) ();
        busy_wait_for preempted)
     ()
     { effc = (fun (type a) (eff : a Effect.t) ->
         match eff with
         | Preemption ->
-          Some (fun (k : (a, _) continuation) ->
+          This (fun (k : (a, _) continuation) ->
             preempted := true;
             continue k ())
-        | _ -> None)
+        | _ -> Null)
     };
   assert !preempted;
   print_endline "OK"
@@ -277,10 +277,10 @@ let resume_preempted_in_fiber_then_tick () =
     { effc = (fun (type a) (eff : a Effect.t) ->
         match eff with
         | Preemption ->
-          Some (fun (k : (a, _) continuation) ->
+          This (fun (k : (a, _) continuation) ->
             preempted_1 := true;
             saved_k := Some k)
-        | _ -> None)
+        | _ -> Null)
     };
   assert !preempted_1;
   let k =
@@ -297,20 +297,20 @@ let resume_preempted_in_fiber_then_tick () =
     (fun () ->
        Effect.Deep.try_with
          (fun () ->
-            continue k ();
+            continue (Obj.magic_unique k) ();
             busy_wait_for preempted_2)
          ()
          { effc =
-             (fun (type a) (_eff : a Effect.t) -> None)
+             (fun (type a) (_eff : a Effect.t) -> Null)
          })
     ()
     { effc = (fun (type a) (eff : a Effect.t) ->
         match eff with
         | Preemption ->
-          Some (fun (k : (a, _) continuation) ->
+          This (fun (k : (a, _) continuation) ->
             preempted_2 := true;
             continue k ())
-        | _ -> None)
+        | _ -> Null)
     };
   assert !outer_ticked;
   assert !preempted_2;
@@ -350,29 +350,29 @@ let resume_preempted_with_inner_preemptible () =
                       match eff with
                       | Preemption ->
                         if !phase = 2 then
-                          Some (fun (k : (a, _) continuation) ->
+                          This (fun (k : (a, _) continuation) ->
                             preempted_by_c := true;
                             continue k ())
-                        else None
-                      | _ -> None)
+                        else Null
+                      | _ -> Null)
                   }
               ) ()
               { effc =
-                  (fun (type a) (_eff : a Effect.t) -> None)
+                  (fun (type a) (_eff : a Effect.t) -> Null)
               })
            ()
            { effc =
-               (fun (type a) (_eff : a Effect.t) -> None)
+               (fun (type a) (_eff : a Effect.t) -> Null)
            }
        ) ()
        { effc =
-           (fun (type a) (_eff : a Effect.t) -> None)
+           (fun (type a) (_eff : a Effect.t) -> Null)
        })
     ()
     { effc = (fun (type a) (eff : a Effect.t) ->
         match eff with
         | Preemption ->
-          Some (fun (k : (a, _) continuation) ->
+          This (fun (k : (a, _) continuation) ->
             if !phase = 1 then begin
               preempted_phase_1 := true;
               saved_k := Some k;
@@ -382,7 +382,7 @@ let resume_preempted_with_inner_preemptible () =
                  still being forwarded here, so the earlier one arrives
                  after phase 2 has started. *)
               continue k ())
-        | _ -> None)
+        | _ -> Null)
     };
   assert !preempted_phase_1;
   let k =
@@ -390,7 +390,7 @@ let resume_preempted_with_inner_preemptible () =
     | Some k -> k
     | None -> failwith "No continuation saved"
   in
-  continue k ();
+  continue (Obj.magic_unique k) ();
   assert !preempted_by_c;
   print_endline "OK"
 ;;
@@ -411,26 +411,26 @@ let multiple_nonpreemptible_layers () =
                { effc = (fun (type a) (eff : a Effect.t) ->
                    match eff with
                    | Preemption ->
-                     Some (fun (k : (a, _) continuation) ->
+                     This (fun (k : (a, _) continuation) ->
                        inner_preempted := true;
                        continue k ())
-                   | _ -> None)
+                   | _ -> Null)
                }
            ) ()
            { effc =
-               (fun (type a) (_eff : a Effect.t) -> None)
+               (fun (type a) (_eff : a Effect.t) -> Null)
            }
          ) ()
          { effc =
-             (fun (type a) (_eff : a Effect.t) -> None)
+             (fun (type a) (_eff : a Effect.t) -> Null)
          }
        ) ()
        { effc =
-           (fun (type a) (_eff : a Effect.t) -> None)
+           (fun (type a) (_eff : a Effect.t) -> Null)
        })
     ()
     { effc =
-        (fun (type a) (_eff : a Effect.t) -> None)
+        (fun (type a) (_eff : a Effect.t) -> Null)
     };
   assert !inner_preempted;
   print_endline "OK"
@@ -450,11 +450,11 @@ let inner_preemptible_finishes_then_outer_ticks () =
            (fun () -> inner_done := true)
            ()
            { effc =
-               (fun (type a) (_eff : a Effect.t) -> None)
+               (fun (type a) (_eff : a Effect.t) -> Null)
            }
        ) ()
        { effc =
-           (fun (type a) (_eff : a Effect.t) -> None)
+           (fun (type a) (_eff : a Effect.t) -> Null)
        };
        assert !inner_done;
        busy_wait_for outer_preempted)
@@ -462,10 +462,10 @@ let inner_preemptible_finishes_then_outer_ticks () =
     { effc = (fun (type a) (eff : a Effect.t) ->
         match eff with
         | Preemption ->
-          Some (fun (k : (a, _) continuation) ->
+          This (fun (k : (a, _) continuation) ->
             outer_preempted := true;
             continue k ())
-        | _ -> None)
+        | _ -> Null)
     };
   assert !outer_preempted;
   print_endline "OK"
@@ -486,11 +486,11 @@ let inner_preemptible_finishes_sibling_ticks () =
            (fun () -> first_done := true)
            ()
            { effc =
-               (fun (type a) (_eff : a Effect.t) -> None)
+               (fun (type a) (_eff : a Effect.t) -> Null)
            }
        ) ()
        { effc =
-           (fun (type a) (_eff : a Effect.t) -> None)
+           (fun (type a) (_eff : a Effect.t) -> Null)
        };
        assert !first_done;
        (* Second inner preemptible fiber: should get ticks *)
@@ -502,18 +502,18 @@ let inner_preemptible_finishes_sibling_ticks () =
            { effc = (fun (type a) (eff : a Effect.t) ->
                match eff with
                | Preemption ->
-                 Some (fun (k : (a, _) continuation) ->
+                 This (fun (k : (a, _) continuation) ->
                    second_preempted := true;
                    continue k ())
-               | _ -> None)
+               | _ -> Null)
            }
        ) ()
        { effc =
-           (fun (type a) (_eff : a Effect.t) -> None)
+           (fun (type a) (_eff : a Effect.t) -> Null)
        })
     ()
     { effc =
-        (fun (type a) (_eff : a Effect.t) -> None)
+        (fun (type a) (_eff : a Effect.t) -> Null)
     };
   assert !second_preempted;
   print_endline "OK"
@@ -543,26 +543,26 @@ let three_preemptible_middle_finishes () =
                   { effc = (fun (type a) (eff : a Effect.t) ->
                       match eff with
                       | Preemption ->
-                        Some (fun (k : (a, _) continuation) ->
+                        This (fun (k : (a, _) continuation) ->
                           inner_preempted := true;
                           continue k ())
-                      | _ -> None)
+                      | _ -> Null)
                   }
               ) ()
               { effc =
-                  (fun (type a) (_eff : a Effect.t) -> None)
+                  (fun (type a) (_eff : a Effect.t) -> Null)
               })
            ()
            { effc =
-               (fun (type a) (_eff : a Effect.t) -> None)
+               (fun (type a) (_eff : a Effect.t) -> Null)
            }
        ) ()
        { effc =
-           (fun (type a) (_eff : a Effect.t) -> None)
+           (fun (type a) (_eff : a Effect.t) -> Null)
        })
     ()
     { effc =
-        (fun (type a) (_eff : a Effect.t) -> None)
+        (fun (type a) (_eff : a Effect.t) -> Null)
     };
   assert !middle_done;
   assert !inner_preempted;
@@ -583,24 +583,24 @@ let multiple_layers_outer_preempts () =
              (fun () -> busy_wait_for outer_preempted)
              ()
              { effc =
-                 (fun (type a) (_eff : a Effect.t) -> None)
+                 (fun (type a) (_eff : a Effect.t) -> Null)
              }
          ) ()
          { effc =
-             (fun (type a) (_eff : a Effect.t) -> None)
+             (fun (type a) (_eff : a Effect.t) -> Null)
          }
        ) ()
        { effc =
-           (fun (type a) (_eff : a Effect.t) -> None)
+           (fun (type a) (_eff : a Effect.t) -> Null)
        })
     ()
     { effc = (fun (type a) (eff : a Effect.t) ->
         match eff with
         | Preemption ->
-          Some (fun (k : (a, _) continuation) ->
+          This (fun (k : (a, _) continuation) ->
             outer_preempted := true;
             continue k ())
-        | _ -> None)
+        | _ -> Null)
     };
   assert !outer_preempted;
   print_endline "OK"

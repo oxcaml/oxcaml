@@ -33,8 +33,8 @@ let rec bar n =
         exnc = raise;
         effc = fun (type a) (eff : a t) ->
           match eff with
-          | F -> Some (fun (k : (a, _) continuation) -> continue k ())
-          | _ -> None }
+          | F -> This (fun (k : (a, _) continuation) -> continue k ())
+          | _ -> Null }
     end;
     bar (n + 1) + n
   end
@@ -43,5 +43,5 @@ let _ =
   try_with bar 0
   { effc = fun (type a) (eff : a t) ->
       match eff with
-      | E -> Some (fun (k : (a, _) continuation) -> continue k ())
-      | _ -> None }
+      | E -> This (fun (k : (a, _) continuation) -> continue k ())
+      | _ -> Null }

@@ -14,7 +14,7 @@ let on_fresh_stack f =
   Effect.Deep.match_with f ()
     { retc = (fun v -> v);
       exnc = (fun e -> raise e);
-      effc = (fun (type a) (_ : a Effect.t) -> None) }
+      effc = (fun (type a) (_ : a Effect.t) -> Null) }
 
 external call_from_c : (unit -> unit) -> unit = "dynamic_callback_call"
 

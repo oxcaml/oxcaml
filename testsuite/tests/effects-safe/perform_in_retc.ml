@@ -23,7 +23,7 @@ let () =
          ()
          { retc = (fun h v -> perform h (Ping v))
          ; exnc = (fun _h e -> raise e)
-         ; effc = (fun (type a) _h (_e : a t) -> None)
+         ; effc = (fun (type a) _h (_e : a t) -> Null)
          })
     ()
     { retc = (fun v -> v)
@@ -31,8 +31,8 @@ let () =
     ; effc =
         (fun (type a) (e : a t) ->
           match e with
-          | Ping i -> Some (fun (k : (a, _) continuation) -> continue k (i + 10))
-          | _ -> None)
+          | Ping i -> This (fun (k : (a, _) continuation) -> continue k (i + 10))
+          | _ -> Null)
     }
   |> print_int;
   print_newline ()

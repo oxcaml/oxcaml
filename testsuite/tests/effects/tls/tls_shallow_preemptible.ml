@@ -25,13 +25,13 @@ let sh_handler k2ref =
     effc = (fun (type c) (e : c Effect.t) ->
       match e with
       | Ping ->
-        Some (fun (k2 : (c, _) Shallow.Preemptible.continuation) ->
+        This (fun (k2 : (c, _) Shallow.Preemptible.continuation) ->
           (* [c] is [unit] here (from matching [Ping]), but the equation
              cannot escape into [k2ref]'s type. *)
           k2ref :=
             Some
               (Obj.magic k2 : (unit, unit) Shallow.Preemptible.continuation))
-      | _ -> None);
+      | _ -> Null);
     tickc = This (fun () -> Continue) }
 
 let () =
@@ -50,7 +50,7 @@ let () =
   assert (TLS.get split_key = 6);
   TLS.set split_key 7;
   (match !k2ref with
-   | Some k2 -> Shallow.Preemptible.continue_with k2 () (sh_handler (ref None))
+   | Some k2 -> Shallow.Preemptible.continue_with (Obj.magic_unique k2) () (sh_handler (ref None))
    | None -> assert false);
   assert (TLS.get split_key = 7);
 
@@ -61,6 +61,6 @@ let () =
   in
   Shallow.continue_with k ()
     { Shallow.retc = Fun.id; exnc = raise;
-      effc = (fun (type c) (_ : c Effect.t) -> None) };
+      effc = (fun (type c) (_ : c Effect.t) -> Null) };
   assert (TLS.get split_key = 8);
   print_endline "OK"

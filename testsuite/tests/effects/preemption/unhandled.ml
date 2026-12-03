@@ -39,6 +39,6 @@ let () =
           ) !accu;
         done)
       ()
-      { effc = (fun (type a) (_eff : a Effect.t) -> None) };
+      { effc = (fun (type a) (_eff : a Effect.t) -> Null) };
     ());
   ()

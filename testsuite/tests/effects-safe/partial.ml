@@ -14,8 +14,8 @@ let handle_partial () =
   try_with (fun _h () -> ()) ()
   { effc = fun (type a) (e : a t) ->
       match e with
-      | E -> Some (fun k -> assert false)
-      | _ -> None }
+      | E -> This (fun k -> assert false)
+      | _ -> Null }
 
 let f h () = Effect.Safe.perform h E [@nontail]
 
@@ -27,5 +27,5 @@ let () =
       | e -> raise e);
     effc = fun (type a) (e : a t) ->
       match e with
-      | E -> Some (fun (k : (a, _) continuation) -> discontinue k Done)
-      | _ -> None }
+      | E -> This (fun (k : (a, _) continuation) -> discontinue k Done)
+      | _ -> Null }

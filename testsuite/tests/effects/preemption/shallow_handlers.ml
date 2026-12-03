@@ -43,13 +43,13 @@ let resume_preemptible_with_different_tickc () =
       ; tickc = This (fun () -> incr count_a; Preempt)
       ; effc = (fun (type a) (eff : a Effect.t) ->
           match eff with
-          | Preemption -> Some (fun (k : (a, _) Preemptible.continuation) ->
+          | Preemption -> This (fun (k : (a, _) Preemptible.continuation) ->
             preempted_a := true;
             saved_k := Some k)
-          | Yield -> Some (fun (k : (a, _) Preemptible.continuation) ->
+          | Yield -> This (fun (k : (a, _) Preemptible.continuation) ->
             incr yields_a;
             handler_a k)
-          | _ -> None)
+          | _ -> Null)
       }
   in
   handler_a f;
@@ -67,16 +67,16 @@ let resume_preemptible_with_different_tickc () =
       ; tickc = This (fun () -> incr count_b; Preempt)
       ; effc = (fun (type a) (eff : a Effect.t) ->
           match eff with
-          | Preemption -> Some (fun (k : (a, _) Preemptible.continuation) ->
+          | Preemption -> This (fun (k : (a, _) Preemptible.continuation) ->
             preempted_b := true;
             handler_b k)
-          | Yield -> Some (fun (k : (a, _) Preemptible.continuation) ->
+          | Yield -> This (fun (k : (a, _) Preemptible.continuation) ->
             incr yields_b;
             handler_b k)
-          | _ -> None)
+          | _ -> Null)
       }
   in
-  handler_b k;
+  handler_b (Obj.magic_unique k);
   assert !preempted_b;
   assert (!count_b > 0);
   assert (!count_a = count_a_at_resume);

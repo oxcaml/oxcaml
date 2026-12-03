@@ -21,5 +21,5 @@ let () =
        Effect.Deep.match_with (fun () -> ignore (go 0)) ()
          { retc = (fun () -> ());
            exnc = (fun e -> raise e);
-           effc = (fun (type a) (_ : a Effect.t) -> None) })
+           effc = (fun (type a) (_ : a Effect.t) -> Null) })
    with Stack_overflow -> print_endline "Stack overflow caught")

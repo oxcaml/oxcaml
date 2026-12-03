@@ -33,13 +33,13 @@ let domain_handler f =
     exnc = (fun e -> raise e);
     effc = fun (type a) (e : a t) ->
           match e with
-          | Poke -> Some (fun (k : (a, _) continuation) ->
+          | Poke -> This (fun (k : (a, _) continuation) ->
               Poking (fun () ->
                 print "...";
-                ignore (continue k ());
+                ignore (continue (Obj.magic_unique k) ());
                 print "success\n";
                 Done))
-          | _ -> None }
+          | _ -> Null }
 
 (* Re-runs the poker that happened inside a domain. *)
 let rerunner = function

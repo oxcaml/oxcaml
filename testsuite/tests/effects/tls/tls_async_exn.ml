@@ -43,7 +43,7 @@ let () =
           done)
         ()
         { retc = Fun.id; exnc = raise;
-          effc = (fun (type a) (_ : a Effect.t) -> None);
+          effc = (fun (type a) (_ : a Effect.t) -> Null);
           tickc = This (fun () -> Continue) })
   with
   | Sys.Break -> assert !finished

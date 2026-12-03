@@ -17,8 +17,8 @@ let rec nest = function
        exnc = (fun e -> Printf.printf " !%d]\n" n; raise e);
        effc = fun (type a) (e : a t) ->
          match e with
-         | F -> Some (fun k -> assert false)
-         | _ -> None }
+         | F -> This (fun k -> assert false)
+         | _ -> Null }
 
 let () =
   match_with nest 5
@@ -26,8 +26,8 @@ let () =
     exnc = (fun e -> raise e);
     effc = fun (type a) (e : a t) ->
       match e with
-      | E n -> Some (fun (k : (a, _) continuation) -> continue k (n + 100))
-      | _ -> None }
+      | E n -> This (fun (k : (a, _) continuation) -> continue k (n + 100))
+      | _ -> Null }
 
 let () =
   match_with nest 5
@@ -35,5 +35,5 @@ let () =
     exnc = (fun e -> Printf.printf "%s\n" (Printexc.to_string e));
     effc = fun (type a) (e : a t) ->
       match e with
-      | F -> Some (fun k -> assert false)
-      | _ -> None }
+      | F -> This (fun k -> assert false)
+      | _ -> Null }

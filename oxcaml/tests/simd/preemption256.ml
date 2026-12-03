@@ -53,11 +53,11 @@ let run_with_tick_handler ?(interval = 0.1) ?(repeating = false)
           (fun (type a) (e : a t) ->
             match e with
             | Preemption ->
-              Some
+              This
                 (fun (k : (a, _) continuation) ->
                   on_tick ();
                   continue k ())
-            | _ -> None)
+            | _ -> Null)
       };
     ());
   ()

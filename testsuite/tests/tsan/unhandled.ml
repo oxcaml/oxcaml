@@ -53,10 +53,10 @@ let [@inline never] fiber2 () =
   ignore @@ match_with f ()
   { retc = Fun.id;
     exnc = raise;
-    effc = (fun (type a) (e : a t) -> None) };
+    effc = (fun (type a) (e : a t) -> Null) };
   42
 
-let effh : type a. a t -> ((a, 'b) continuation -> 'b) option = fun _ -> None
+let effh : type a. a t -> ((a, 'b) continuation @ unique -> 'b) or_null = fun _ -> Null
 
 let [@inline never] fiber1 () =
   ignore @@ match_with fiber2 ()

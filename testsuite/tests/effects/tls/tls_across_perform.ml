@@ -30,13 +30,13 @@ let () =
     { retc = Fun.id; exnc = raise;
       effc = (fun (type a) (e : a Effect.t) ->
         match e with
-        | Suspend -> Some (fun (k' : (a, _) continuation) ->
+        | Suspend -> This (fun (k' : (a, _) continuation) ->
             Printf.printf "in handler: %s\n" (TLS.get k);
             (* Writes in the handler go to the parent's state, not the
                suspended fiber's. *)
             TLS.set k "handler";
             continue k' ())
-        | _ -> None);
+        | _ -> Null);
       tickc = This (fun () -> Continue) };
   assert (TLS.get k = "handler");
   print_endline "OK"

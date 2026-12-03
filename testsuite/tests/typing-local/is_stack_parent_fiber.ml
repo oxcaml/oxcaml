@@ -36,7 +36,7 @@ let rec in_fiber ~depth f =
     Effect.Deep.try_with
       (fun () -> in_fiber ~depth:(depth - 1) f)
       ()
-      { effc = (fun (type a) (_ : a Effect.t) -> None) }
+      { effc = (fun (type a) (_ : a Effect.t) -> Null) }
 
 (* Apply [f] to [v] in a fiber [depth] levels below the current one. *)
 let[@inline never] from_fiber (v : 'a @ local) ~depth (f : 'a @ local -> unit) =

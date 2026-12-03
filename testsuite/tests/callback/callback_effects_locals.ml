@@ -11,7 +11,7 @@ let wrap_callback ch f =
   |> Array.iter print_endline
 
 let wrap_fiber f =
-  Effect.Deep.try_with f () { effc = fun _ -> None }
+  Effect.Deep.try_with f () { effc = fun _ -> Null }
 
 let f () =
   Gc.minor ();

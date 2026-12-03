@@ -181,7 +181,7 @@ struct
   let rec dequeue () =
     match Q.pop pqueue with
       | Some k ->
-          continue k ()
+          continue (Obj.magic_unique k) ()
       | None ->
           ignore (Unix.select [] [] [] 0.01);
           dequeue ()
@@ -193,22 +193,22 @@ struct
         exnc = (fun e -> raise e);
         effc = fun (type a) (e : a t) ->
           match e with
-          | Suspend f -> Some (fun (k : (a, _) continuation) ->
+          | Suspend f -> This (fun (k : (a, _) continuation) ->
               match f k with
                 | None -> dequeue ()
-                | Some v -> continue k v)
-        | Resume (t, v) -> Some (fun (k : (a, _) continuation) ->
+                | Some v -> continue (Obj.magic_unique k) v)
+        | Resume (t, v) -> This (fun (k : (a, _) continuation) ->
             enqueue k;
-            continue t v)
-        | GetTid -> Some (fun (k : (a, _) continuation) ->
+            continue (Obj.magic_unique t) v)
+        | GetTid -> This (fun (k : (a, _) continuation) ->
             continue k pid)
-        | Spawn f -> Some (fun (k : (a, _) continuation) ->
+        | Spawn f -> This (fun (k : (a, _) continuation) ->
             enqueue k;
             exec f)
-        | Yield -> Some (fun (k : (a, _) continuation) ->
+        | Yield -> This (fun (k : (a, _) continuation) ->
             enqueue k;
             dequeue ())
-        | _ -> None }
+        | _ -> Null }
 
   let num_threads = 2
 

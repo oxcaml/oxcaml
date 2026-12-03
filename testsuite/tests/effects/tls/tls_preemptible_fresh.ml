@@ -17,7 +17,7 @@ let k2 = TLS.new_key (fun () -> 0)
 
 let handler () =
   { Preemptible.retc = Fun.id; exnc = raise;
-    effc = (fun (type a) (_ : a Effect.t) -> None);
+    effc = (fun (type a) (_ : a Effect.t) -> Null);
     tickc = This (fun () -> Continue) }
 
 let () =
@@ -39,7 +39,7 @@ let () =
           TLS.set k2 200)
         ()
         { retc = Fun.id; exnc = raise;
-          effc = (fun (type a) (_ : a Effect.t) -> None) };
+          effc = (fun (type a) (_ : a Effect.t) -> Null) };
       assert (TLS.get k2 = 200);
 
       (* Nested preemptible fibers each own their own state. *)

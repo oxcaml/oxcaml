@@ -11,5 +11,5 @@ let () =
     try_with (fun _h x -> x) 10
     { effc = (fun (type a) (e : a t) ->
         match e with
-        | E -> Some (fun k -> 11)
-        | e -> None) }
+        | E -> This (fun k -> 11)
+        | e -> Null) }

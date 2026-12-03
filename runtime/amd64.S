@@ -127,6 +127,7 @@ G(name):
 #define IF_DEBUG(...)
 #endif
 
+#define Stack_cont_fiber         Stack_cont_fiber_offset
 #define Stack_sp                 Stack_sp_offset
 #define Stack_exception          Stack_exception_offset
 #define Stack_handler            Stack_handler_offset
@@ -137,6 +138,7 @@ G(name):
 #define Stack_local_limit        Stack_local_limit_offset
 #define Stack_tls_state          Stack_tls_state_offset
 #define Stack_idled_from_high    Stack_idled_from_high_offset
+#define Stack_dirty_minor_cycle  Stack_dirty_minor_cycle_offset
 #define Handler_value            Handler_value_offset
 #define Handler_exception        Handler_exception_offset
 #define Handler_effect           Handler_effect_offset
@@ -1359,11 +1361,25 @@ END_FUNCTION(caml_callback3_asm)
 
 FUNCTION(caml_perform)
 CFI_STARTPROC
-    /*  %rax: effect to perform
-        %rbx: freshly allocated continuation */
+    /*  %rax: effect to perform */
         movq    Caml_state(current_stack), %rsi /* %rsi := old stack */
-        leaq    1(%rsi), %rdi /* %rdi (last_fiber) := Val_ptr(old stack) */
-        movq    %rdi, Cont_fiber(%rbx) /* Initialise continuation */
+        LEA_VAR(caml_minor_dirty_epoch, %r11)
+        movq    (%r11), %r11
+        cmpq    %r11, Stack_dirty_minor_cycle(%rsi)
+        je      1f
+        movq    %rax, %r12                      /* save effect across C call */
+        movq    %rsi, %r13                      /* save old stack across C call */
+        movq    %rsi, C_ARG_1
+        SWITCH_OCAML_TO_C
+        C_call  (GCALL(caml_record_dirty_suspended_stack))
+        SWITCH_C_TO_OCAML
+        movq    %r12, %rax
+        movq    %r13, %rsi
+1:      movq    %rsp, Stack_sp(%rsi)            /* Publish valid sp before Cont_fiber */
+        leaq    Stack_cont_fiber(%rsi), %rbx    /* %rbx := &old_stack->cont_fiber */
+        leaq    1(%rsi), %rdi                   /* %rdi (last_fiber) := Val_ptr(old stack) */
+        movq    %rdi, Cont_fiber(%rbx)          /* Initialise continuation */
+        movq    $0, Cont_gc_regs(%rbx)
 LBL(do_perform):
     /*  %rdi: last_fiber
         %rsi: old stack */
@@ -1446,9 +1462,8 @@ LBL(112):
     /* No parent stack. If this is a preemption effect (wosize of the
        continuation is 3, meaning we have a gc_regs present) then just continue
        execution. Otherwise, raise Effect.Unhandled. */
-        WOSIZE_BLOCK_VAL(%rbx, %rcx)
-        cmpq    $3, %rcx
-        je      LBL(preemption_unhandled)
+        cmpq    $0, Cont_gc_regs(%rbx)
+        jne     LBL(preemption_unhandled)
         CFI_REMEMBER_STATE
         ENTER_FUNCTION
 #if defined(WITH_THREAD_SANITIZER)
@@ -1482,6 +1497,7 @@ LBL(preemption_unhandled):
        handle redoing the interrupted allocation, restoring registers, and
        returning to user code */
         movq   Cont_gc_regs(%rbx), %rdx
+        movq   $0, Cont_gc_regs(%rbx)
         jmp    LBL(resume_preemption)
 LBL(113):
         ENTER_FUNCTION
@@ -1502,7 +1518,7 @@ CFI_STARTPROC
         movq    Cont_fiber(%rbx), %r10
         subq    $1, %r10             /* %r10 := Ptr_val(fiber) */
         testq   %r10, %r10
-        jz      1f
+        jz      2f
 
      /* If a minor collection idled the continuation's stacks during this
         perform (moving them), %rdi is stale: wake the stacks in place
@@ -1526,7 +1542,25 @@ CFI_STARTPROC
         testq   %r10, %r10
         jz      LBL(113)                 /* could not wake: raise */
         movq    Cont_last_fiber(%rbx), %rdi
-1:      movq    Caml_state(current_stack), %rsi  /* %rsi := old stack */
+        movq    Cont_fiber(%rbx), %r10
+        subq    $1, %r10
+     /* Record the continuation head in dirty_suspended_stacks in case a minor
+        GC drained the buffer before this reperform appended a stack with young
+        pointers. */
+1:      LEA_VAR(caml_minor_dirty_epoch, %r11)
+        movq    (%r11), %r11
+        cmpq    %r11, Stack_dirty_minor_cycle(%r10)
+        je      2f
+        movq    %rax, %r12               /* save effect across C call */
+        movq    %rdi, %r13               /* save last_fiber across C call */
+        movq    Cont_fiber(%rbx), C_ARG_1
+        subq    $1, C_ARG_1              /* C_ARG_1 := Ptr_val(fiber) */
+        SWITCH_OCAML_TO_C
+        C_call  (GCALL(caml_record_dirty_suspended_stack))
+        SWITCH_C_TO_OCAML
+        movq    %r12, %rax
+        movq    %r13, %rdi
+2:      movq    Caml_state(current_stack), %rsi  /* %rsi := old stack */
         movq    Stack_handler_from_cont(%rdi), %r10
         movq    %rsi, Handler_parent(%r10)       /* Append to last_fiber */
         leaq    1(%rsi), %rdi  /* %rdi (last_fiber) := Val_ptr(old stack) */
@@ -1555,17 +1589,11 @@ CFI_STARTPROC
            need to make sure there's another one available for the preemption
            handler */
         C_call  (GCALL(caml_ensure_gc_regs))
+        movq    Caml_state(current_stack), C_ARG_1
+        C_call  (GCALL(caml_record_dirty_suspended_stack))
         C_call  (GCALL(caml_get_preemption_effect)) /* %rax := Preemption */
         SWITCH_C_TO_OCAML
         movq    Caml_state(preemption), %rbx        /* %rbx := continuation */
-#ifdef DEBUG
-        /* Verify that the preemption continuation is freshly allocated */
-        leaq    -8(%rbx), %r11
-        cmp     %r11, %r15
-        je      1f
-        int3
-1:
-#endif
         /* Reset Caml_state->preemption back to Val_unit, indicating no
            preemption is scheduled */
         movq    $1, Caml_state(preemption)
@@ -1586,15 +1614,17 @@ END_FUNCTION(caml_preempt)
 /* The TSan instrumentation shared by the resume primitives */
 #if defined(WITH_THREAD_SANITIZER)
 #define RESUME_SWITCH_TSAN \
-    /* Save non-callee-saved registers %rax, %rsi and %r10 before C call */ \
+    /* Save non-callee-saved registers %rax, %rdx, %rsi and %r10 before C call */ \
         ENTER_FUNCTION ; \
         pushq   %rax; CFI_ADJUST(8); \
+        pushq   %rdx; CFI_ADJUST(8); \
         pushq   %rsi; CFI_ADJUST(8); \
         pushq   %r10; CFI_ADJUST(8); \
     /* Necessary to include the caller in the TSan backtrace */ \
-        TSAN_ENTER_FUNCTION(24) ; \
+        TSAN_ENTER_FUNCTION(32) ; \
         popq    %r10; CFI_ADJUST(-8); \
         popq    %rsi; CFI_ADJUST(-8); \
+        popq    %rdx; CFI_ADJUST(-8); \
         popq    %rax; CFI_ADJUST(-8); \
         TSAN_SAVE_CALLER_REGS ; \
     /* Signal to TSan all stack frames exited by the perform. */ \
@@ -1619,14 +1649,25 @@ END_FUNCTION(caml_preempt)
    caml_discontinue_with_backtrace. */
 #define DO_RESUME_SWITCH \
         movq   %rax, %r13 ;             /* %r13 := the continuation */ \
-        WOSIZE_BLOCK_VAL(%rax, %rcx) ; \
-        cmpq   $3, %rcx ;                    /* Wosize_hd(%rax) == 3 ? */ \
-        je     1f ; \
-        pushq  $0 ;                          /* no gc_regs, push NULL */ \
+    /* Fast path: when not marking and not idled, take Cont_fiber directly \
+       without a C call or atomic CAS. */ \
+        LEA_VAR(caml_gc_phase, %rcx) ; \
+        cmpl   $0, (%rcx) ;             /* Phase_sweep_main (not marking)? */ \
+        jne    1f ; \
+        movq   Cont_fiber(%rax), %r10 ; \
+        subq   $1, %r10 ;               /* %r10 := Ptr_val(fiber) */ \
+        testq  %r10, %r10 ; \
+        jz     1f ; \
+        cmpq   $0, Stack_idled_from_high(%r10) ; \
+        jne    1f ; \
+        movq   $1, Cont_fiber(%rax) ;   /* Val_ptr(NULL) */ \
+        movq   Cont_gc_regs(%rax), %rdx ; \
+        movq   $0, Cont_gc_regs(%rax) ; \
+        movq   Cont_last_fiber(%rax), %r13 ; /* %r13 := last_fiber */ \
         jmp    2f ; \
-1:      pushq  Cont_gc_regs(%rax) ;      /* we have a gc_regs, push it */ \
-        CFI_ADJUST(8) ;                          /* for either push */ \
-2:      movq   %rax, C_ARG_1 ; \
+1:      pushq  Cont_gc_regs(%rax) ;     /* 0 for normal, gc_regs for preemption */ \
+        CFI_ADJUST(8) ; \
+        movq   %rax, C_ARG_1 ; \
         SWITCH_OCAML_TO_C ; \
         /* use cont before looking at last_fiber, in case it's idled */ \
         C_call (GCALL(caml_continuation_use_noexc)) ; /* %rax := stack */ \
@@ -1635,15 +1676,16 @@ END_FUNCTION(caml_preempt)
     /* check if stack null, then already used */ \
         testq   %r10, %r10 ; \
         jz      LBL(continuation_already_resumed) ; \
+        movq   $0, Cont_gc_regs(%r13) ; \
         movq   Cont_last_fiber(%r13),  %r13 ; /* %r13 := last_fiber */ \
-        RESUME_SWITCH_TSAN ; \
+        popq   %rdx; CFI_ADJUST(-8) ; \
+2:      RESUME_SWITCH_TSAN ; \
     /* Record fiber id */ \
         cmpb    $0, G(caml_cpu_ptwrite)(%rip) ; \
-        je      1f ; \
+        je      3f ; \
         ptwriteq Stack_id(%r10) ; \
     /* Add current stack to the last fiber */ \
-1:      popq    %rdx; CFI_ADJUST(-8) ; \
-        movq    Stack_handler_from_cont(%r13), %rdi ; \
+3:      movq    Stack_handler_from_cont(%r13), %rdi ; \
         movq    Caml_state(current_stack), %rsi ; \
         movq    %rsi, Handler_parent(%rdi) ; \
     /* Need to update the oldest saved frame pointer here as the current \

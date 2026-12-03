@@ -50,16 +50,16 @@ let restart () =
 let rec corun (f: unit -> unit) =
   match f () with
   | () | exception Terminate -> restart ()
-  | effect Spawn f, k -> suspend (continue k); corun f
-  | effect Yield, k -> suspend (continue k); restart ()
+  | effect Spawn f, k -> suspend (Obj.magic_many (fun x -> continue k x)); corun f
+  | effect Yield, k -> suspend (Obj.magic_many (fun x -> continue k x)); restart ()
   | effect Send(ch, v), k ->
           begin match Queue.take_opt ch.receivers with
-          | Some rc -> suspend (continue k); continue rc v
+          | Some rc -> suspend (Obj.magic_many (fun x -> continue k x)); continue (Obj.magic_unique rc) v
           | None    -> Queue.add (v, k) ch.senders; restart()
           end
   | effect Recv ch, k ->
           begin match Queue.take_opt ch.senders with
-          | Some(v, sn) -> suspend (continue sn); continue k v
+          | Some(v, sn) -> suspend (Obj.magic_many (fun x -> continue (Obj.magic_unique sn) x)); continue k v
           | None        -> Queue.add k ch.receivers; restart()
           end
 

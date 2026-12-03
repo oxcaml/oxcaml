@@ -12,9 +12,9 @@ let () =
     exnc = (fun e -> raise e);
     effc = fun (type a) (e : a t) ->
       match e with
-      | E -> Some (fun (k : (a,_) continuation) ->
-          continue k ();
+      | E -> This (fun (k : (a,_) continuation) ->
+          continue (Obj.magic_unique k) ();
           r := Some (k : (unit, unit) continuation);
           Gc.full_major ();
           print_string "ok\n")
-      | _ -> None }
+      | _ -> Null }

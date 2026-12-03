@@ -89,7 +89,7 @@ let rec run_consumer (p : unit -> unit event) (c : 'c event) : 'c =
   | Ret x ->
       x
   | Eff (Await, k) ->
-      let c : data -> 'c event = continue k in
+      let c : data -> 'c event = Obj.magic_many (fun x -> continue (Obj.magic_unique k) x) in
       run_producer p c
   | Eff (Yield _, _) ->
       assert false (* consumer must not yield *)
@@ -99,7 +99,7 @@ and run_producer (p : unit -> unit event) (c : data -> 'c event) : 'c =
   | Ret () ->
       assert false (* producer must not stop early *)
   | Eff (Yield data, k) ->
-      run_consumer (continue k) (c data)
+      run_consumer (Obj.magic_many (fun x -> continue (Obj.magic_unique k) x)) (c data)
   | Eff (Await, _) ->
       assert false (* producer must not await *)
 

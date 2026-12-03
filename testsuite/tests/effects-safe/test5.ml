@@ -13,12 +13,12 @@ let r =
   try_with f ()
   { effc = fun (type a) (e : a t) ->
       match e with
-      | Foo i -> Some (fun (k : (a, _) continuation) ->
-          try_with (fun _h x -> continue k x) (i + 1)
+      | Foo i -> This (fun (k : (a, _) continuation) ->
+          try_with (fun _h x -> continue (Obj.magic_unique k) x) (i + 1)
           { effc = fun (type a) (e : a t) ->
               match e with
-              | Foo i -> Some (fun k -> failwith "NO")
-              | _ -> None })
-      | e -> None }
+              | Foo i -> This (fun k -> failwith "NO")
+              | _ -> Null })
+      | e -> Null }
 
 let () = Printf.printf "%d\n" r
