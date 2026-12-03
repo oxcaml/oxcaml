@@ -52,7 +52,7 @@ module type Common_options = sig
   val _open : string -> unit
   val _open_cmi : string -> unit
   val _open_cmi_x : string -> unit
-  val _open_h : string -> unit
+  val _open_global : string -> unit
   val _bind : string -> string -> unit
   val _ppx : string -> unit
   val _keywords: string -> unit

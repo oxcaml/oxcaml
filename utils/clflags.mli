@@ -136,7 +136,7 @@ val safer_matching : bool ref
 type scope_arg =
   | Open of string
   | Open_cmi of { path : string; cmx_guaranteed : bool }
-  | Open_h of string
+  | Open_global of string
   | Bind of string * string
 
 val scope_args : scope_arg list ref

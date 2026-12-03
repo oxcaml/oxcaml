@@ -357,7 +357,7 @@ let read_parse_and_extract parse_function extract_function def ast_kind
                     [Open_cmi] could still reach this list via [OCAMLPARAM],
                     in which case we just skip it. *)
                  bv
-             | Open_h intf ->
+             | Open_global intf ->
                  let Depend.Node (free, components) = unit_node intf in
                  Depend.free_structure_names :=
                    String.Set.union free !Depend.free_structure_names;
@@ -706,10 +706,11 @@ let run_main argv =
         (fun s ->
            Clflags.scope_args := Clflags.Open s :: !Clflags.scope_args),
         "<module>  Opens the module <module> before typing";
-      "-open-h", Arg.String
+      "-open-global", Arg.String
         (fun s ->
-           let intf = Compenv.unit_arg ~flag:"-open-h" s in
-           Clflags.scope_args := Clflags.Open_h intf :: !Clflags.scope_args),
+           let intf = Compenv.unit_arg ~flag:"-open-global" s in
+           Clflags.scope_args :=
+             Clflags.Open_global intf :: !Clflags.scope_args),
         "<unit>  Same as -open, for a compilation unit <unit>";
       "-plugin", Arg.String(fun _p -> Clflags.plugin := true),
         "<plugin>  (no longer supported)";

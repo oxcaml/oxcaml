@@ -536,8 +536,8 @@ let mk_open_cmi_x f =
   "<file.cmi>  Same as -open-cmi, but indicates that the cmx file for\n\
   \    the module is always available (like -Ix)"
 
-let mk_open_h f =
-  "-open-h", Arg.String f,
+let mk_open_global f =
+  "-open-global", Arg.String f,
   "<unit>  Same as -open, for a compilation unit <unit>, which stays hidden\n\
   \    if it is a hidden dependency"
 
@@ -1284,7 +1284,7 @@ module type Common_options = sig
   val _open : string -> unit
   val _open_cmi : string -> unit
   val _open_cmi_x : string -> unit
-  val _open_h : string -> unit
+  val _open_global : string -> unit
   val _bind : string -> string -> unit
   val _ppx : string -> unit
   val _keywords: string -> unit
@@ -1658,7 +1658,7 @@ struct
     mk_open F._open;
     mk_open_cmi F._open_cmi;
     mk_open_cmi_x F._open_cmi_x;
-    mk_open_h F._open_h;
+    mk_open_global F._open_global;
     mk_bind F._bind;
     mk_output_obj F._output_obj;
     mk_output_complete_obj F._output_complete_obj;
@@ -1796,7 +1796,7 @@ struct
     mk_open F._open;
     mk_open_cmi F._open_cmi;
     mk_open_cmi_x F._open_cmi_x;
-    mk_open_h F._open_h;
+    mk_open_global F._open_global;
     mk_bind F._bind;
     mk_ppx F._ppx;
     mk_keywords F._keywords;
@@ -1974,7 +1974,7 @@ struct
     mk_open F._open;
     mk_open_cmi F._open_cmi;
     mk_open_cmi_x F._open_cmi_x;
-    mk_open_h F._open_h;
+    mk_open_global F._open_global;
     mk_bind F._bind;
     mk_output_obj F._output_obj;
     mk_output_complete_obj F._output_complete_obj;
@@ -2167,7 +2167,7 @@ module Make_opttop_options (F : Opttop_options) = struct
     mk_open F._open;
     mk_open_cmi F._open_cmi;
     mk_open_cmi_x F._open_cmi_x;
-    mk_open_h F._open_h;
+    mk_open_global F._open_global;
     mk_bind F._bind;
     mk_ppx F._ppx;
     mk_principal F._principal;
@@ -2286,7 +2286,7 @@ struct
     mk_open F._open;
     mk_open_cmi F._open_cmi;
     mk_open_cmi_x F._open_cmi_x;
-    mk_open_h F._open_h;
+    mk_open_global F._open_global;
     mk_bind F._bind;
     mk_pp F._pp;
     mk_ppx F._ppx;
@@ -2417,8 +2417,9 @@ module Default = struct
       scope_args := Open_cmi { path; cmx_guaranteed = false } :: !scope_args
     let _open_cmi_x path =
       scope_args := Open_cmi { path; cmx_guaranteed = true } :: !scope_args
-    let _open_h s =
-      scope_args := Open_h (Compenv.unit_arg ~flag:"-open-h" s) :: !scope_args
+    let _open_global s =
+      let intf = Compenv.unit_arg ~flag:"-open-global" s in
+      scope_args := Open_global intf :: !scope_args
     let _bind name intf =
       let name = Compenv.module_name_arg ~flag:"-bind" name in
       let intf = Compenv.unit_arg ~flag:"-bind" intf in

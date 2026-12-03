@@ -1,5 +1,5 @@
 (* TEST
-(* Tests the -bind and -open-h flags.
+(* Tests the -bind and -open-global flags.
 
    [-bind <name> <module>] lets the source of the compiled unit refer to the
    compilation unit [<module>], typically a hidden dependency, as [<name>].
@@ -7,7 +7,7 @@
    Under [-short-paths], which every compilation below uses, printed types may
    use [<name>] in place of the unit's own name.
 
-   [-open-h <module>] opens the compilation unit [<module>], which stays
+   [-open-global <module>] opens the compilation unit [<module>], which stays
    hidden if it is a hidden dependency.
 
    Module [Lib__bar] (in subdirectory [lib]) is a hidden dependency, via
@@ -21,7 +21,7 @@
     mention_only.ml mention_only_consumer.ml misspelt.ml old_name.ml \
     hide.ml wrap.ml bind_after_open.ml \
     open_after_bind.ml vis.ml cmimod.mli order_open.ml order_open_cmi.ml \
-    order_open_h.ml order_bind.ml";
+    order_open_global.ml order_bind.ml";
  ocamlc_flags = "-short-paths";
 
  setup-ocamlc.byte-build-env;
@@ -95,7 +95,7 @@
    flags = "-nostdlib -nopervasives -I lib -bind Foo Lib__bar";
    module = "use_foo.ml";
    ocamlc.byte;
-   flags = "-nostdlib -nopervasives -I lib -open-h Lib__bar";
+   flags = "-nostdlib -nopervasives -I lib -open-global Lib__bar";
    module = "hide.ml";
    ocamlc.byte;
  }{
@@ -166,7 +166,7 @@
      "${test_source_directory}/open_before_bind.ocamlc.reference";
    check-ocamlc.byte-output;
  }{
-   (* [-open], [-open-cmi], [-open-h] and [-bind] are processed in
+   (* [-open], [-open-cmi], [-open-global] and [-bind] are processed in
       command-line order: each one brings a module [M] into scope, and the
       last one shadows the others, whichever it is. *)
    setup-ocamlc.byte-build-env;
@@ -182,21 +182,21 @@
    ocamlc.byte;
    {
      flags = "-nostdlib -nopervasives -H lib -bind M Lib__bnd \
-              -open-h Lib__hid -open-cmi cmimod.cmi -open Vis";
+              -open-global Lib__hid -open-cmi cmimod.cmi -open Vis";
      module = "order_open.ml";
      ocamlc.byte;
    }{
      flags = "-nostdlib -nopervasives -H lib -open Vis -bind M Lib__bnd \
-              -open-h Lib__hid -open-cmi cmimod.cmi";
+              -open-global Lib__hid -open-cmi cmimod.cmi";
      module = "order_open_cmi.ml";
      ocamlc.byte;
    }{
      flags = "-nostdlib -nopervasives -H lib -open-cmi cmimod.cmi -open Vis \
-              -bind M Lib__bnd -open-h Lib__hid";
-     module = "order_open_h.ml";
+              -bind M Lib__bnd -open-global Lib__hid";
+     module = "order_open_global.ml";
      ocamlc.byte;
    }{
-     flags = "-nostdlib -nopervasives -H lib -open-h Lib__hid \
+     flags = "-nostdlib -nopervasives -H lib -open-global Lib__hid \
               -open-cmi cmimod.cmi -open Vis -bind M Lib__bnd";
      module = "order_bind.ml";
      ocamlc.byte;
@@ -246,27 +246,27 @@
    compiler_reference = "${test_source_directory}/misspelt.ocamlc.reference";
    check-ocamlc.byte-output;
  }{
-   (* [-open-h Lib__bar]: the contents of [Lib__bar] are in scope, but
+   (* [-open-global Lib__bar]: the contents of [Lib__bar] are in scope, but
       [Lib__bar] itself stays hidden. *)
    setup-ocamlc.byte-build-env;
    flags = "-nostdlib -nopervasives -I lib";
    module = "lib/lib__bar.ml";
    ocamlc.byte;
-   flags = "-nostdlib -nopervasives -H lib -open-h Lib__bar";
+   flags = "-nostdlib -nopervasives -H lib -open-global Lib__bar";
    module = "hide.ml";
    ocamlc_byte_exit_status = "2";
    ocamlc.byte;
    compiler_reference = "${test_source_directory}/hide.ocamlc.reference";
    check-ocamlc.byte-output;
  }{
-   (* [-open-h] of a unit that does not exist is reported like [-open]. *)
+   (* [-open-global] of a unit that does not exist is reported like [-open]. *)
    setup-ocamlc.byte-build-env;
-   flags = "-nostdlib -nopervasives -H lib -open-h Missing";
+   flags = "-nostdlib -nopervasives -H lib -open-global Missing";
    module = "use_foo.ml";
    ocamlc_byte_exit_status = "2";
    ocamlc.byte;
    compiler_reference =
-     "${test_source_directory}/open_h_missing.ocamlc.reference";
+     "${test_source_directory}/open_global_missing.ocamlc.reference";
    check-ocamlc.byte-output;
  }{
    (* A name bound to a unit that does not exist is reported when used. *)
@@ -294,19 +294,19 @@
      "${test_source_directory}/bind_not_unit.ocamlc.reference";
    check-ocamlc.byte-output;
  }{
-   (* Likewise for [-open-h]. *)
+   (* Likewise for [-open-global]. *)
    setup-ocamlc.byte-build-env;
-   compiler_output = "open-h.raw";
-   flags = "-nostdlib -nopervasives -H lib -open-h Outer.Lib__bar";
+   compiler_output = "open-global.raw";
+   flags = "-nostdlib -nopervasives -H lib -open-global Outer.Lib__bar";
    module = "use_foo.ml";
    ocamlc_byte_exit_status = "2";
    ocamlc.byte;
-   script = "sh ${test_source_directory}/strip_program_name.sh open-h.raw";
+   script = "sh ${test_source_directory}/strip_program_name.sh open-global.raw";
    output = "compiler-output";
    script;
    compiler_output = "compiler-output";
    compiler_reference =
-     "${test_source_directory}/open_h_not_unit.ocamlc.reference";
+     "${test_source_directory}/open_global_not_unit.ocamlc.reference";
    check-ocamlc.byte-output;
  }{
    (* The bound name must be a module name... *)
@@ -373,13 +373,13 @@
      check-ocamlc.byte-output;
    }{
      flags = "-nostdlib -nopervasives -H lib -bind Foo Lib__bar \
-              -open-h Withmli";
+              -open-global Withmli";
      module = "withmli.ml";
-     compiler_output = "open_h_self.output";
+     compiler_output = "open_global_self.output";
      ocamlc_byte_exit_status = "2";
      ocamlc.byte;
      compiler_reference =
-       "${test_source_directory}/open_h_self.ocamlc.reference";
+       "${test_source_directory}/open_global_self.ocamlc.reference";
      check-ocamlc.byte-output;
    }
  }{
@@ -388,7 +388,7 @@
    flags = "-nostdlib -nopervasives -I lib";
    module = "lib/lib__bar.ml";
    ocamlc.byte;
-   set OCAMLPARAM = "bind=Foo=Lib__bar,open-h=Lib__bar,_";
+   set OCAMLPARAM = "bind=Foo=Lib__bar,open-global=Lib__bar,_";
    flags = "-nostdlib -nopervasives -H lib";
    module = "use_foo.ml";
    ocamlc.byte;
@@ -396,9 +396,9 @@
    ocamlc.byte;
  }{
    (* [ocamldep] reports a use of [Foo] as a dependency on [Lib__bar], and
-      [-open-h Lib__baz] as a dependency on [Lib__baz]... *)
+      [-open-global Lib__baz] as a dependency on [Lib__baz]... *)
    setup-ocamlc.byte-build-env;
-   commandline = "-depend -modules -bind Foo Lib__bar -open-h Lib__baz \
+   commandline = "-depend -modules -bind Foo Lib__bar -open-global Lib__baz \
                   use_foo.ml -o depend_modules.output";
    ocamlc.byte;
    output = "depend_modules.output";
@@ -407,8 +407,8 @@
  }{
    (* ... both of which it finds in the hidden directory. *)
    setup-ocamlc.byte-build-env;
-   commandline = "-depend -slash -H lib -bind Foo Lib__bar -open-h Lib__baz \
-                  use_foo.ml -o depend.output";
+   commandline = "-depend -slash -H lib -bind Foo Lib__bar \
+                  -open-global Lib__baz use_foo.ml -o depend.output";
    ocamlc.byte;
    output = "depend.output";
    reference = "${test_source_directory}/depend.reference";
