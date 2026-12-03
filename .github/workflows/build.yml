@@ -86,12 +86,18 @@ permissions: {}
 # shipped in this attempt of the run: one of its outputs, named after the
 # build, is the digest (SHA-256) that the artifact was uploaded with. A job
 # that uses the build restores the cache entry whose key has that digest,
-# downloads the artifact when the cache has no entry of exactly that key or
-# cannot be reached, and checks the file it gets against the digest before
+# downloads the artifact when the cache does not give it the file with
+# that digest, and checks the file it gets against the digest before
 # unpacking it. A build job that fails before it ships a build has no such
 # output, even while the artifact of an earlier attempt is still there: so
 # a job only ever uses the build that the build job of its platform last
 # shipped.
+#
+# What a job restores from the cache is therefore the build of its own
+# run, whoever saved the entry: the key has the digest that this run's
+# build job gives as its output, and the job checks the file against that
+# digest before it unpacks anything. No job uses another file that a run,
+# a branch or a pull request put in the cache, whatever the cache holds.
 #
 # A job that is re-run on its own uses the build of the earlier attempt,
 # whose outputs it still gets, for as long as the artifact is kept, 3 days:
@@ -1090,9 +1096,28 @@ jobs:
           path: ${{ runner.temp }}/test-build/${{ env.TEST_BUILD }}
           key: ${{ env.TEST_BUILD }}-${{ env.TEST_BUILD_DIGEST }}
 
-      # `cache-hit` is `true` only when the entry restored has that very key.
+      # The restore can say that it has the entry and leave no file, or a
+      # part of it: only a file with the digest of the build, alone in its
+      # directory, is used. Whatever else is there goes, so that the
+      # download starts from an empty directory.
+      - name: Check the restored test build
+        id: restored
+        run: |
+          set -euo pipefail
+          file=$RUNNER_TEMP/test-build/$TEST_BUILD
+          if [ -f "$file" ] &&
+            [ "$(ls -A "$RUNNER_TEMP/test-build")" = "$TEST_BUILD" ] &&
+            [ "$(sha256sum < "$file" | cut -d ' ' -f 1)" = "$TEST_BUILD_DIGEST" ]
+          then
+            echo "usable=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "The cache gave no file with the digest of the build:" \
+              "the artifact is downloaded instead."
+            rm -rf -- "$RUNNER_TEMP/test-build"
+          fi
+
       - name: Download the test build
-        if: ${{ steps.restore.outputs.cache-hit != 'true' }}
+        if: ${{ steps.restored.outputs.usable != 'true' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ env.TEST_BUILD }}
@@ -1138,8 +1163,10 @@ jobs:
       # dune rebuilds what it does not find up to date, without a word: the
       # tests would then pass on libraries that this job compiled, minutes
       # later. The script fails if a file of the shipped build tree was
-      # written again.
+      # written again, and names the first of them: the outputs of the
+      # first rules that dune ran again.
       - name: Check that dune did not rebuild the shipped build
+        id: rebuilt
         if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
         run: bash tools/ci/actions/test-build.sh rebuilt
 
@@ -1329,9 +1356,28 @@ jobs:
           path: ${{ runner.temp }}/test-build/${{ env.TEST_BUILD }}
           key: ${{ env.TEST_BUILD }}-${{ env.TEST_BUILD_DIGEST }}
 
-      # `cache-hit` is `true` only when the entry restored has that very key.
+      # The restore can say that it has the entry and leave no file, or a
+      # part of it: only a file with the digest of the build, alone in its
+      # directory, is used. Whatever else is there goes, so that the
+      # download starts from an empty directory.
+      - name: Check the restored test build
+        id: restored
+        run: |
+          set -euo pipefail
+          file=$RUNNER_TEMP/test-build/$TEST_BUILD
+          if [ -f "$file" ] &&
+            [ "$(ls -A "$RUNNER_TEMP/test-build")" = "$TEST_BUILD" ] &&
+            [ "$(sha256sum < "$file" | cut -d ' ' -f 1)" = "$TEST_BUILD_DIGEST" ]
+          then
+            echo "usable=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "The cache gave no file with the digest of the build:" \
+              "the artifact is downloaded instead."
+            rm -rf -- "$RUNNER_TEMP/test-build"
+          fi
+
       - name: Download the test build
-        if: ${{ steps.restore.outputs.cache-hit != 'true' }}
+        if: ${{ steps.restored.outputs.usable != 'true' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ env.TEST_BUILD }}
@@ -1411,6 +1457,7 @@ jobs:
       # As in `variants-test`: the checks above would pass on a build that
       # this job made again.
       - name: Check that dune did not rebuild the shipped build
+        id: rebuilt
         if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
         run: bash tools/ci/actions/test-build.sh rebuilt
 

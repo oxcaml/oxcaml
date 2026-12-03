@@ -41,9 +41,9 @@
 #     After tests ran in a tree that `unpack` made for a variant or with
 #     --all: fail if a file of the build tree has been written again since.
 #     Dune then executed rules of the build instead of using what was
-#     shipped, as it does when its cache setting (DUNE_CACHE), a tool of
-#     the opam switch or the C compiler differs from the builder's: the
-#     tests ran, but not on the build that the other jobs test.
+#     shipped, as it does when something that a rule depends on differs
+#     from the builder's: the tests ran, but not on the build that the
+#     other jobs test. The failure says where to look.
 #
 # The trees contain absolute paths (shebangs, ld.conf, the compiler's
 # default library directory, the dune workspace files) and code compiled
@@ -52,8 +52,9 @@
 # _runtest/BUILD_INFO, and `unpack` reads that first: when this machine
 # differs it fails and unpacks nothing. An `unpack` that fails later leaves
 # nothing either. The build tree also needs what dune runs from outside
-# the tree where the builder had it: dune itself and the tools of the opam
-# switch.
+# the tree to be what the builder had: dune itself and the tools of the
+# opam switch. The description has them too, and an `unpack` that takes a
+# part of the build tree compares them as well.
 #
 # tar, find and grep are GNU's.
 
@@ -160,6 +161,35 @@ describe_machine() {
   echo "cc=$cc $version"
   version=$(getconf GNU_LIBC_VERSION 2>/dev/null) || version=unknown
   echo "libc=$version"
+}
+
+# The programs from outside the tree that dune is, runs or asks about the
+# compiler in the boot context: those of the opam switch. Dune finds a rule
+# of the shipped build up to date only if the programs that the rule runs
+# are the builder's, at the same place and byte for byte. As FIELD=VALUE
+# lines: where the program is, its SHA-256 and its version, or `missing`.
+# The last line has dune's own settings in the environment (DUNE_CACHE and
+# the like), which decide too: their names and values, nothing else of the
+# environment.
+tools=(dune menhir ocamllex ocaml ocamlc ocamlopt ocamldep)
+describe_tools() {
+  local tool path digest option version settings
+  for tool in "${tools[@]}"; do
+    if ! path=$(command -v "$tool"); then
+      echo "$tool=missing"
+      continue
+    fi
+    digest=$(sha256sum < "$path") || die "cannot read $path"
+    case $tool in
+      dune | menhir) option=--version ;;
+      *) option=-version ;;
+    esac
+    version=$("$path" "$option" 2>/dev/null) || version=''
+    version=${version%%$'\n'*}
+    echo "$tool=$path ${digest%% *} ${version:-unknown version}"
+  done
+  settings=$(env | grep '^DUNE_' | LC_ALL=C sort | tr '\n' ' ') || settings=''
+  echo "dune_settings=${settings:-none}"
 }
 
 # Succeeds if every symbolic link of the install and test trees resolves to
@@ -288,6 +318,7 @@ pack() {
   # A tree that `unpack` made has the record of that.
   rm -f -- "$record"
   describe_machine Makefile.config > "$info"
+  describe_tools >> "$info"
   # The description comes first, with the makefile that `unpack` describes
   # the other machine with, so that it reads both without the rest; they
   # are then packed again where they are. After them, what configure and
@@ -376,6 +407,28 @@ unpack() {
       "(${differing# }: see the log of this step), so they cannot run" \
       "here and nothing was unpacked. Re-run all the jobs of the run, not" \
       "only the failed ones, so that the build is made again."
+  if [ -n "$what" ]; then
+    # With a part of the build tree, the tools that dune runs as well.
+    describe_tools > "$staged/tools"
+    while IFS='=' read -r field actual; do
+      expected=$(sed -n "s/^$field=//p" "$staged/$info")
+      if [ -z "$expected" ]; then
+        die "$archive does not say which $field built it: it was packed" \
+          "by a version of this script that did not record the tools of" \
+          "the builder. Pack the build again."
+      elif [ "$expected" != "$actual" ]; then
+        echo "$field differs: this machine has $actual" >&2
+        differing+=" $field"
+      fi
+    done < "$staged/tools"
+    [ -z "$differing" ] ||
+      die "the tools or the settings of dune on this machine are not" \
+        "those that built the compiler (different or missing here:" \
+        "${differing# }; see the log of this step), so dune would build" \
+        "the compiler again here, and nothing was unpacked. For a tool of" \
+        "the opam switch, re-run all the jobs of the run, not only the" \
+        "failed ones, so that every job restores the same switch."
+  fi
   # What tar takes from the archive: the members named or, of the build
   # tree, every member but those excluded.
   read -ra variants <<< "$(sed -n 's/^CODEGEN_VARIANTS=//p' \
@@ -448,9 +501,13 @@ rebuilt() {
   die "dune executed rules of the build instead of using what was" \
     "shipped: $count files of the build tree were written again here (the" \
     "log of this step names the first). The tests ran, but not on the" \
-    "build that the other jobs test. Dune does that when its cache" \
-    "setting (DUNE_CACHE), a tool of the opam switch or the C compiler" \
-    "differs from the builder's."
+    "build that the other jobs test. \`unpack\` compared the builder's" \
+    "description with this machine (the C compiler by its command and" \
+    "version; dune, menhir and the OCaml of the opam switch byte for" \
+    "byte; dune's settings in the environment), so look at what the" \
+    "steps that run dune set after that, and for a file that this" \
+    "checkout has and the builder's had not, or the reverse. The files" \
+    "above are the outputs of the first rules that dune ran again."
 }
 
 case $action in
