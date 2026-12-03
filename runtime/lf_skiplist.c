@@ -546,3 +546,18 @@ void caml_lf_skiplist_free_garbage(struct lf_skiplist *sk) {
 
   atomic_store_release(&sk->garbage_head, NULL);
 }
+
+void caml_lf_skiplist_empty(struct lf_skiplist *sk) {
+  for (struct lf_skipcell *e = sk->head.forward[0], *next;
+       e != &caml_lf_skiplist_tail.cell;
+       e = next) {
+    next = *FWD(e, 0);
+    CAMLassert(!LF_SK_IS_MARKED((uintptr_t)next));
+    caml_stat_free(e);
+  }
+  for (int i = 0; i <= sk->head.cell.top_level; i++)
+    sk->head.forward[i] = &caml_lf_skiplist_tail.cell;
+  sk->search_level = 0;
+
+  caml_lf_skiplist_free_garbage(sk);
+}
