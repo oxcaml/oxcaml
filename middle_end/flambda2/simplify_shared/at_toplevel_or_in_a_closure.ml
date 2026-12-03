@@ -31,10 +31,8 @@ type ('toplevel, 'in_a_closure) t =
   | In_a_closure of 'in_a_closure
 
 let print ~toplevel ~in_a_closure ppf = function
-  | At_toplevel x ->
-    Format.fprintf ppf "(at_toplevel@ %a)" toplevel x
-  | In_a_closure y ->
-      Format.fprintf ppf "(in_a_closure@ %a)" in_a_closure y
+  | At_toplevel x -> Format.fprintf ppf "(at_toplevel@ %a)" toplevel x
+  | In_a_closure y -> Format.fprintf ppf "(in_a_closure@ %a)" in_a_closure y
 
 let map ~toplevel ~in_a_closure = function
   | At_toplevel x -> At_toplevel (toplevel x)
