@@ -63,6 +63,8 @@
   _Static_assert((name) == (expr), \
                  #name " in caml/asm_offsets.h disagrees with " #expr)
 
+CHECK_ASM_OFFSET(Stack_cont_fiber_offset,
+                 offsetof(struct stack_info, cont_fiber));
 CHECK_ASM_OFFSET(Stack_sp_offset, offsetof(struct stack_info, sp));
 CHECK_ASM_OFFSET(Stack_exception_offset,
                  offsetof(struct stack_info, exception_ptr));
@@ -80,6 +82,8 @@ CHECK_ASM_OFFSET(Stack_tls_state_offset,
                  offsetof(struct stack_info, tls_state));
 CHECK_ASM_OFFSET(Stack_idled_from_high_offset,
                  offsetof(struct stack_info, idled_from_high));
+CHECK_ASM_OFFSET(Stack_dirty_minor_cycle_offset,
+                 offsetof(struct stack_info, dirty_minor_cycle));
 CHECK_ASM_OFFSET(Handler_value_offset,
                  offsetof(struct stack_handler, handle_value));
 CHECK_ASM_OFFSET(Handler_exception_offset,
@@ -109,7 +113,7 @@ CHECK_ASM_OFFSET(SIZEOF_C_STACK_LINK, sizeof(struct c_stack_link));
 static_assert(sizeof(struct stack_info) == Stack_ctx_words * sizeof(value), "");
 #if defined(TARGET_amd64) || defined(TARGET_arm64)
 /* caml_reperform (in asm) reads [idled_from_high] at Stack_idled_from_high. */
-static_assert(offsetof(struct stack_info, idled_from_high) == 112, "");
+static_assert(offsetof(struct stack_info, idled_from_high) == 144, "");
 #endif
 
 static _Atomic int64_t fiber_id_global = 0;
@@ -257,12 +261,13 @@ Caml_inline struct stack_info* alloc_for_stack (mlsize_t wosize, int64_t id)
     stack_alignment);
   len += trailer_size;
 
-  // We need two more pages for stack_info and guard
-  CAMLassert(sizeof(struct stack_info) <= page_size);
-  len += 2 * page_size;
+  // We need one more page for the guard page. [struct stack_info] is
+  // allocated separately so that embedded continuations remain at a stable
+  // address if the mapping is released during stack idling.
+  len += page_size;
   len = caml_mem_round_up_mapping_size(len);
 
-  // Stack layout (higher addresses are at the top):
+  // Mapping layout (higher addresses are at the top):
   //
   // --------------------
   // struct stack_handler
@@ -270,58 +275,58 @@ Caml_inline struct stack_info* alloc_for_stack (mlsize_t wosize, int64_t id)
   // pad word (amd64-no-fp)
   // -------------------- <- Stack_high
   // the stack itself
-  // -------------------- <- page-aligned
+  // -------------------- <- Stack_base, page-aligned
   // guard page
-  // -------------------- <- page-aligned
-  // padding to one page
-  // struct stack_info
-  // -------------------- <- [stack], page/hugepage-aligned (by caml_mem_map)
-  struct stack_info* stack;
-  /* These mappings should never use HugeTLB pages, due to the guard page */
-  stack = caml_mem_map(len, CAML_MAP_NO_HUGETLB, NULL);
+  // -------------------- <- [stack->base], page-aligned
+  struct stack_info* stack = caml_stat_alloc_noexc(sizeof(struct stack_info));
   if (stack == NULL) {
+    return NULL;
+  }
+  /* These mappings should never use HugeTLB pages, due to the guard page */
+  void* mapping = caml_mem_map(len, CAML_MAP_NO_HUGETLB, NULL);
+  if (mapping == NULL) {
+    caml_stat_free(stack);
     return NULL;
   }
 #ifdef __linux__
   /* On Linux, (optionally) disable *any* hugepage usage for stacks.
      (Huge pages are not as beneficial for stacks, because you use the same few
      kb over and over again, but can have a significant RAM cost) */
-  if (caml_nohugepage_stacks) madvise(stack, len, MADV_NOHUGEPAGE);
+  if (caml_nohugepage_stacks) madvise(mapping, len, MADV_NOHUGEPAGE);
 #endif
   // mmap is always expected to return a page-aligned value.
-  CAMLassert((uintnat)stack % page_size == 0);
+  CAMLassert((uintnat)mapping % page_size == 0);
+
+  stack->base = mapping;
 
   /* The compiler probes large frames at [Stack_guard_stride]-byte strides; a
      guard page at least that big can never be stepped over. */
   CAMLassert(page_size >= Stack_guard_stride);
   if (mprotect(Protected_stack_page(stack), page_size, PROT_NONE)) {
-    caml_mem_unmap(stack, len);
+    caml_mem_unmap(mapping, len);
+    caml_stat_free(stack);
     return NULL;
   }
 
 #ifdef DEBUG /* Avoid unnecessary syscalls in release builds */
 #ifdef __linux__
   /* On Linux, give names to the various mappings */
-  caml_mem_name_map(stack, page_size,
-                    "stack info (original fiber id %ld, tid %ld)",
-                    id, (long)syscall(SYS_gettid));
-
   caml_mem_name_map(Protected_stack_page(stack), page_size,
                     "guard page for stack (original fiber id %ld, tid %ld)",
                     id, (long)syscall(SYS_gettid));
 
-  caml_mem_name_map(Stack_base(stack), len - 2*page_size,
+  caml_mem_name_map(Stack_base(stack), len - page_size,
                     "stack (original fiber id %ld, tid %ld)",
                     id, (long)syscall(SYS_gettid));
 #endif /* __linux__ */
 #endif /* DEBUG */
 
   // Assert that the guard page does not impinge on the actual stack area.
-  CAMLassert((char*) stack + len - (trailer_size + Bsize_wsize(wosize))
+  CAMLassert((char*) mapping + len - (trailer_size + Bsize_wsize(wosize))
     >= Protected_stack_page(stack) + page_size);
 
   stack->size = len;
-  stack->handler = (struct stack_handler*)((char*)stack + len - trailer_size);
+  stack->handler = (struct stack_handler*)((char*)mapping + len - trailer_size);
   CAMLassert(((uintnat) stack->handler) % stack_alignment == 0);
 
   return stack;
@@ -378,8 +383,8 @@ Caml_inline int stack_cache_bucket (mlsize_t wosize) {
    can be used for some other fiber.
 
    - Running stacks (the current stack of some thread and its ancestors)
-     and the stacks of continuations on the minor heap are guarded.
-   - When a continuation is promoted to the major heap, its stacks are
+     and newly suspended stacks are guarded.
+   - At minor GC, suspended stacks in [dirty_suspended_stacks] are
      "idled": their data is copied into malloced buffers and their
      guarded stacks are recycled. Pointers into the interior of the
      stack are left unrelocated, because nothing follows them while
@@ -491,6 +496,20 @@ Caml_inline struct stack_info* stack_of_cached(struct cached_stack* cached)
  * per-domain stat. */
 static atomic_uintnat stack_count = 0;
 static atomic_uintnat stack_count_peak = 0;
+
+/* Lock-free singly-linked list of stacks whose memory/header reclamation is
+   deferred until [caml_sweep_stacks_from_stw]. */
+static _Atomic(struct stack_info*) pending_free_stacks = NULL;
+
+static void pending_free_push(struct stack_info* stack)
+{
+  struct stack_info* head = atomic_load_relaxed(&pending_free_stacks);
+  do {
+    stack->pending_free_next = head;
+  } while (!atomic_compare_exchange_weak_explicit(
+              &pending_free_stacks, &head, stack,
+              memory_order_release, memory_order_relaxed));
+}
 
 /* Per-domain stack stats, reported at process exit: the owning domain
    is the only writer, so updates are cheap. */
@@ -615,6 +634,16 @@ stack_alloc_uncached(mlsize_t wosize, int cache_bucket, int64_t id)
   }
   CAML_EV_COUNTER(EV_C_STACK_CREATED, stack->size);
   stack->cache_bucket = cache_bucket;
+  stack->cont_header = Embedded_cont_hd;
+  stack->cont_fiber = Val_ptr(NULL);
+  stack->cont_last_fiber = Val_ptr(NULL);
+  stack->cont_gc_regs = 0;
+  atomic_store_relaxed(&stack->scan_lock, 0);
+  atomic_store_relaxed(&stack->mark_cycle, 0);
+  atomic_store_relaxed(&stack->compact_cycle, 0);
+  atomic_store_relaxed(&stack->dirty_minor_cycle, 0);
+  atomic_store_relaxed(&stack->minor_scan_cycle, 0);
+  stack->pending_free_next = NULL;
   return stack;
 }
 
@@ -686,6 +715,10 @@ alloc_size_class_stack_noexc(mlsize_t wosize, int cache_bucket, value hval,
   stack->is_task = false;
   /* Preemptible fibers own TLS state; see fiber.h. */
   stack->tls_state = preemptible ? Atom(0) : Val_null;
+  stack->cont_header = Embedded_cont_hd;
+  stack->cont_fiber = Val_ptr(NULL);
+  stack->cont_last_fiber = Val_ptr(NULL);
+  stack->cont_gc_regs = 0;
 #ifdef DEBUG
   stack->magic = 42;
 #endif
@@ -804,6 +837,10 @@ static int visit(scanning_action f, void* fdata,
     /* Local, marked */
     return -1;
   } else if (Color_hd(hd) == NOT_MARKABLE) {
+    if (hd == Embedded_cont_hd) {
+      f(fdata, v, p);
+      return -1;
+    }
     /* Local (unmarked) or external */
 
     if (locals == NULL)
@@ -1419,8 +1456,22 @@ struct stack_info* caml_alloc_main_stack (uintnat init_wsize)
                                       /*htick=*/Val_null, true, id);
 }
 
-static void free_stack_memory(struct stack_info* stack)
+static void free_stack_memory_unlinked(struct stack_info* stack)
 {
+#ifdef STACK_GUARD_PAGES
+  if (stack->idled_from_high != NULL) {
+    caml_stat_free(stack->base);
+    stack->base = NULL;
+    stack->idled_from_high = NULL;
+  } else if (stack->base != NULL) {
+    caml_atomic_counter_incr(Stack_stat(freed));
+    (void)caml_atomic_counter_decr(&stack_count);
+    CAML_EV_COUNTER(EV_C_STACK_FREED, stack->size);
+    caml_mem_unmap(stack->base, stack->size);
+    stack->base = NULL;
+  }
+  caml_stat_free(stack);
+#else
   caml_atomic_counter_incr(Stack_stat(freed));
   (void)caml_atomic_counter_decr(&stack_count);
   CAML_EV_COUNTER(EV_C_STACK_FREED, stack->size);
@@ -1429,11 +1480,59 @@ static void free_stack_memory(struct stack_info* stack)
 #endif
 #if defined(USE_MMAP_MAP_STACK)
   munmap(stack, stack->size);
-#elif defined(STACK_GUARD_PAGES)
-  caml_mem_unmap(stack, stack->size);
 #else
   caml_stat_free(stack);
 #endif
+#endif
+}
+
+static void free_stack_memory_or_defer(struct stack_info* stack)
+{
+#ifdef STACK_GUARD_PAGES
+  /* Release the mapping immediately: [stack] is no longer live or
+     cached. Only the small [struct stack_info] header is deferred until
+     [caml_sweep_stacks_from_stw] so concurrent markers and dirty-stack scans
+     never dereference freed memory. */
+  if (stack->idled_from_high == NULL && stack->base != NULL) {
+    caml_atomic_counter_incr(Stack_stat(freed));
+    (void)caml_atomic_counter_decr(&stack_count);
+    CAML_EV_COUNTER(EV_C_STACK_FREED, stack->size);
+    caml_mem_unmap(stack->base, stack->size);
+    stack->base = NULL;
+  }
+#endif
+  /* Defer freeing [stack] until [caml_sweep_stacks_from_stw] so concurrent
+     marking and minor GC dirty-stack scans never touch freed memory. */
+  pending_free_push(stack);
+}
+
+void caml_sweep_stacks_from_stw(void)
+{
+  /* [caml_major_cycles_completed] was just incremented, so [completed_done] is
+     now the mark stamp of the cycle that just finished. We free a pending
+     stack only if nothing marked it in the finished cycle and it is not in a
+     current dirty-stack buffer. */
+  uintnat completed_done = caml_major_cycles_completed << 1;
+  uintnat current = atomic_load_relaxed(&caml_minor_dirty_epoch);
+  struct stack_info* stk =
+    atomic_exchange_explicit(&pending_free_stacks, NULL, memory_order_acquire);
+  struct stack_info* keep = NULL;
+  while (stk != NULL) {
+    struct stack_info* next = stk->pending_free_next;
+    if (atomic_load_relaxed(&stk->mark_cycle) != completed_done &&
+        atomic_load_relaxed(&stk->dirty_minor_cycle) != current) {
+      free_stack_memory_unlinked(stk);
+    } else {
+      stk->pending_free_next = keep;
+      keep = stk;
+    }
+    stk = next;
+  }
+  while (keep != NULL) {
+    struct stack_info* next = keep->pending_free_next;
+    pending_free_push(keep);
+    keep = next;
+  }
 }
 
 struct stack_cache* caml_alloc_stack_caches(void)
@@ -1461,7 +1560,7 @@ void caml_free_stack_caches(struct stack_cache* caches)
     while (caches[i].head != NULL) {
       struct cached_stack* stk = caches[i].head;
       caches[i].head = stk->stack.cache_next;
-      free_stack_memory(stack_of_cached(stk));
+      free_stack_memory_or_defer(stack_of_cached(stk));
     }
   }
   caml_stat_free(caches);
@@ -1519,7 +1618,7 @@ void caml_disable_stack_caches(struct stack_cache* caches)
       struct cached_stack* next = top->stack.cache_next;
       if(atomic_compare_exchange_weak(&cache->head, &top, next)) {
         cache->len -= 1;
-        free_stack_memory(stack_of_cached(top));
+        free_stack_memory_or_defer(stack_of_cached(top));
       }
     }
 
@@ -1562,7 +1661,7 @@ static void stack_release_memory(struct stack_info* stack)
       // The cache may have fewer than [len] stacks, but we know other domains
       // have committed to pushing stacks up to [limit].
       cache->len -= 1;
-      free_stack_memory(stack);
+      free_stack_memory_or_defer(stack);
     } else {
       struct cached_stack* cached = cached_of_stack(stack);
       bool freed = false;
@@ -1573,7 +1672,7 @@ static void stack_release_memory(struct stack_info* stack)
       } while(!freed);
     }
   } else {
-    free_stack_memory(stack);
+    free_stack_memory_or_defer(stack);
   }
 }
 
@@ -1625,41 +1724,63 @@ void caml_free_gc_regs_buckets(value *gc_regs_buckets)
 
 /**** Idling and waking stacks ****/
 
-/* Idle guarded stack [stack]: copy its data into a malloced buffer and
-   return the idle copy, which takes over the fiber state (local
-   allocations, dynamic bindings). The exception and frame-pointer chains
-   are left pointing into the old guarded stack, to be relocated from
-   [idled_from_high] when the stack is woken. Cannot raise: aborts on
-   allocation failure, as the caller (the minor GC) cannot recover. */
-static struct stack_info* stack_idle(struct stack_info* stack)
+/* Idle guarded stack [stack]: copy its data into a malloced buffer,
+   release its mapping, and store a pointer to the buffer in its place.
+   The exception and frame-pointer chains are left pointing into the old
+   guarded stack, to be relocated from [idled_from_high] when the stack
+   is woken. Cannot raise: aborts on allocation failure, as the caller
+   (the minor GC) cannot recover. */
+static void stack_idle(struct stack_info* stack)
 {
   /* The data from [sp] to the handler (including any padding word) and
      the handler itself are contiguous: copy them together. */
   size_t data_bytes = (char*)stack->handler - (char*)stack->sp;
   /* Lay the copy out with the handler 16-aligned, as on a mapped stack. */
-  size_t handler_off = round_up_p2(sizeof(struct stack_info) + data_bytes,
-                                   16);
+  size_t handler_off = round_up_p2(data_bytes, 16);
 
   CAMLassert(stack->idled_from_high == NULL);
+  CAMLassert(stack->base != NULL);
   CAMLassert(stack->magic == 42);
 
-  struct stack_info* idle =
+  void* idle =
     caml_stat_alloc_noexc(handler_off + sizeof(struct stack_handler));
   if (idle == NULL)
-    caml_fatal_error("Fatal error: out of memory idling a fiber stack");
+    caml_fatal_error("out of memory idling a fiber stack");
 
-  *idle = *stack;
-  idle->sp = (char*)idle + handler_off - data_bytes;
-  idle->handler = (struct stack_handler*)((char*)idle + handler_off);
-  idle->idled_from_high = Stack_high(stack);
-  memcpy(idle->sp, stack->sp, data_bytes + sizeof(struct stack_handler));
+  struct stack_info* info = caml_stat_alloc_noexc(sizeof(struct stack_info));
+  if (info == NULL)
+    caml_fatal_error("out of memory idling a fiber stack");
+
+  char* idle_sp = (char*)idle + handler_off - data_bytes;
+  struct stack_handler* idle_handler =
+    (struct stack_handler*)((char*)idle + handler_off);
+  memcpy(idle_sp, stack->sp, data_bytes + sizeof(struct stack_handler));
+
+  memset(info, 0, sizeof(*info));
+  info->base = stack->base;
+  info->size = stack->size;
+  info->handler = stack->handler;
+  info->cache_bucket = stack->cache_bucket;
+  info->domain_idx = stack->domain_idx;
+  info->magic = 42;
+  info->cont_header = Embedded_cont_hd;
+  info->cont_fiber = Val_ptr(NULL);
+  info->cont_last_fiber = Val_ptr(NULL);
+  info->tls_state = Val_null;
+  info->dynamic = Val_null;
+
+  stack->idled_from_high = Stack_high(stack);
+  stack->base = idle;
+  stack->sp = idle_sp;
+  stack->handler = idle_handler;
+
+  stack_release_memory(info);
 
   caml_atomic_counter_incr(Stack_stat(idled));
   atomic_fetch_add(Stack_stat(idled_bytes),
                    data_bytes + sizeof(struct stack_handler));
   CAML_EV_COUNTER(EV_C_STACK_IDLED,
                   data_bytes + sizeof(struct stack_handler));
-  return idle;
 }
 
 /* Where the data of a woken stack moved: from the guarded stack spanning
@@ -1712,41 +1833,46 @@ static struct stack_info* wake_acquire_stacks(struct stack_info* idle)
   return head;
 }
 
-/* The inverse of [stack_idle]: copy idle stack [idle] onto the acquired
-   guarded stack [stack], relocate its stack-internal pointers, and free
-   the idle copy. Fills [*reloc] with the data's movement, for the
-   relocation of any cross-stack links into this stack. Cannot fail: the
-   stack it needs has already been acquired. */
-static void stack_wake(struct stack_info* idle, struct stack_info* stack,
+/* The inverse of [stack_idle]: copy [idle]'s data onto [donor]'s
+   mapping, reassign [idle] to that mapping, relocate its stack-internal
+   pointers, and free the malloced buffer and [donor]. Fills [*reloc]
+   with the data's movement, for the relocation of any cross-stack links
+   into this stack. Cannot fail: the stack it needs has already been
+   acquired. */
+static void stack_wake(struct stack_info* idle, struct stack_info* donor,
                        struct stack_reloc* reloc)
 {
   CAMLassert(idle->idled_from_high != NULL);
+  CAMLassert(donor->idled_from_high == NULL);
+  CAMLassert(donor->base != NULL);
   CAMLassert(idle->magic == 42);
 
   size_t data_bytes = (char*)idle->handler - (char*)idle->sp;
-  char* new_sp = (char*)stack->handler - data_bytes;
-  CAMLassert(new_sp >= (char*)Stack_base(stack));
+  char* new_sp = (char*)donor->handler - data_bytes;
+  CAMLassert(new_sp >= (char*)Stack_base(donor));
   memcpy(new_sp, idle->sp, data_bytes + sizeof(struct stack_handler));
-  /* Preserve mapping-specific fields over the struct copy. */
-  struct stack_handler* handler = stack->handler;
-  size_t size = stack->size;
-  int cache_bucket = stack->cache_bucket;
-  int domain_idx = stack->domain_idx;
-  *stack = *idle;
-  stack->handler = handler;
-  stack->size = size;
-  stack->cache_bucket = cache_bucket;
-  stack->domain_idx = domain_idx;
-  stack->idled_from_high = NULL;
-  stack->sp = new_sp;
+
+  void* old_base = idle->base;
+  char* old_high = (char*)idle->idled_from_high;
+  char* old_low = old_high - ((char*)Stack_high(idle) - (char*)idle->sp);
+
+  idle->base = donor->base;
+  idle->size = donor->size;
+  idle->handler = donor->handler;
+  idle->cache_bucket = donor->cache_bucket;
+  idle->domain_idx = donor->domain_idx;
+  idle->sp = new_sp;
+  idle->idled_from_high = NULL;
+
+  /* Detach the mapping from [donor] before defer-freeing its header. */
+  donor->base = NULL;
+  free_stack_memory_or_defer(donor);
 
   /* Relocate the exception chain and (under WITH_FRAME_POINTERS) the
      frame-pointer chain by the distance the stack data has moved since
      it was idled. Both chains climb the stack, reaching non-stack
      memory (NULL, or the eventual resumer's stack) at their final link. */
-  char* old_high = (char*)idle->idled_from_high;
-  char* old_low = old_high - ((char*)Stack_high(idle) - (char*)idle->sp);
-  ptrdiff_t delta = (char*)Stack_high(stack) - old_high;
+  ptrdiff_t delta = (char*)Stack_high(idle) - old_high;
   reloc->old_low = old_low;
   reloc->old_high = old_high;
   reloc->delta = delta;
@@ -1757,7 +1883,7 @@ static void stack_wake(struct stack_info* idle, struct stack_info* stack,
      stack-internal pointer is already correct. */
   if (delta != 0) {
     /* Relocate chain of exception handler pointers */
-    char** p = (char**)&stack->exception_ptr;
+    char** p = (char**)&idle->exception_ptr;
     while (old_low <= *p && *p < old_high) {
       *p = *p + delta;
       p = (char**)*p;
@@ -1767,7 +1893,7 @@ static void stack_wake(struct stack_info* idle, struct stack_info* stack,
        pointer pushed when the stack was suspended (by
        SWITCH_OCAML_STACKS). The chain's last link is rewritten by
        UPDATE_BASE_POINTER when the stack is resumed. */
-    p = (char**)stack->sp;
+    p = (char**)idle->sp;
     while (old_low <= *p && *p < old_high) {
       *p = *p + delta;
       p = (char**)*p;
@@ -1780,34 +1906,23 @@ static void stack_wake(struct stack_info* idle, struct stack_info* stack,
                    data_bytes + sizeof(struct stack_handler));
   CAML_EV_COUNTER(EV_C_STACK_WOKEN,
                   data_bytes + sizeof(struct stack_handler));
-  caml_stat_free(idle);
+  caml_stat_free(old_base);
 }
 
 struct stack_info* caml_cont_idle_stacks_from_stw(value cont)
 {
-  struct stack_info* stack = Ptr_val(Cont_fiber(cont));
-  struct stack_info* head = NULL;
-  struct stack_info* prev = NULL;
+  struct stack_info* head = Ptr_val(Cont_fiber(cont));
 
   CAMLassert(Is_block(cont) && Tag_val(cont) == Cont_tag);
-  CAMLassert(stack != NULL);
+  CAMLassert(head != NULL);
 
-  if (!caml_idle_stacks) return stack;
+  if (!caml_idle_stacks) return head;
 
-  while (stack != NULL) {
-    struct stack_info* next = Stack_parent(stack);
-    struct stack_info* idle = stack_idle(stack);
-    stack_release_memory(stack);
-    if (prev == NULL)
-      head = idle;
-    else
-      Stack_parent(prev) = idle;
-    prev = idle;
-    stack = next;
+  for (struct stack_info* s = head; s != NULL; s = Stack_parent(s)) {
+    if (s->idled_from_high == NULL) {
+      stack_idle(s);
+    }
   }
-  /* Both fields hold integer-tagged pointers: plain stores are fine. */
-  Cont_fiber(cont) = Val_ptr(head);
-  Cont_last_fiber(cont) = Val_ptr(prev);
   return head;
 }
 
@@ -1820,7 +1935,7 @@ static CAMLthread_local bool wake_failed = false;
 
 /* Wake the whole stack chain of [cont], whose (idle) head is [idle];
    the chain has just been taken from the continuation, so we own it.
-   Updates the last-fiber field of [cont] and returns the new head. */
+   Wakes each link and returns [idle]. */
 static value continuation_wake_stacks(value cont, struct stack_info* idle)
 {
   struct stack_info* prev = NULL;
@@ -1830,8 +1945,8 @@ static value continuation_wake_stacks(value cont, struct stack_info* idle)
 
   /* Acquire a stack for every link before waking any of them, so that
      running out cannot leave the chain partly woken. */
-  struct stack_info* head = wake_acquire_stacks(idle);
-  if (head == NULL) {
+  struct stack_info* donor = wake_acquire_stacks(idle);
+  if (donor == NULL) {
     /* Nothing has been woken, so put the chain back as it was and let the
        resume path raise. */
     caml_continuation_replace(cont, idle);
@@ -1839,16 +1954,14 @@ static value continuation_wake_stacks(value cont, struct stack_info* idle)
     return Val_ptr(NULL);
   }
 
-  struct stack_info* stack = head;
+  struct stack_info* head = idle;
   while (idle != NULL) {
     struct stack_info* next = Stack_parent(idle);
-    /* [stack_wake] copies the idle stack's handler, and hence its parent
-       link, over this stack's own: read the next one first. */
-    struct stack_info* next_stack = Stack_parent(stack);
+    struct stack_info* next_donor = Stack_parent(donor);
     struct stack_reloc reloc;
-    stack_wake(idle, stack, &reloc);
+    stack_wake(idle, donor, &reloc);
     if (prev != NULL) {
-      Stack_parent(prev) = stack;
+      Stack_parent(prev) = idle;
 #ifdef WITH_FRAME_POINTERS
       /* The oldest frame pointer saved on [prev] (pushed by the first
          function run on it, under caml_runstack) points into this, its
@@ -1862,9 +1975,9 @@ static value continuation_wake_stacks(value cont, struct stack_info* idle)
         *slot = *slot + reloc.delta;
 #endif
     }
-    prev = stack;
+    prev = idle;
     idle = next;
-    stack = next_stack;
+    donor = next_donor;
   }
   Cont_last_fiber(cont) = Val_ptr(prev);
   return Val_ptr(head);
@@ -1893,11 +2006,11 @@ void caml_stack_cache_flush_from_stw(void)
     flushing[i] = stk;
     while (stk != NULL) {
 #ifdef MADV_FREE
-      /* Let the OS know we don't care about anything above the guard
-         page; the first page holds the stack's own fields. */
+      /* Let the OS know we don't care about anything above the guard page. */
       struct stack_info* stack = stack_of_cached(stk);
       char* data = (char*)Stack_base(stack);
-      (void)madvise(data, ((char*)stack + stack->size) - data, MADV_FREE);
+      (void)madvise(data, ((char*)stack->base + stack->size) - data,
+                    MADV_FREE);
 #endif
       stk->stack.cache_stamp = caml_major_cycles_completed;
       ++ n;
@@ -1957,7 +2070,7 @@ void caml_stack_cache_trim_from_stw_single(void)
       struct cached_stack* next = stk->stack.cache_next;
       atomic_store_relaxed(&stack_cache_extra[i].len,
                            atomic_load_relaxed(&stack_cache_extra[i].len) - 1);
-      free_stack_memory(stack_of_cached(stk));
+      free_stack_memory_or_defer(stack_of_cached(stk));
       ++ freed;
       stk = next;
     }
@@ -1969,7 +2082,7 @@ void caml_stack_cache_trim_from_stw_single(void)
         atomic_store_relaxed(
           &stack_cache_global[i].len,
           atomic_load_relaxed(&stack_cache_global[i].len) - 1);
-        free_stack_memory(stack_of_cached(stk));
+        free_stack_memory_or_defer(stack_of_cached(stk));
         ++ freed;
       } else {
         stk->stack.cache_next = keep;
@@ -2001,7 +2114,7 @@ void caml_stack_cache_compact_from_stw_single(void)
         struct cached_stack* next = stk->stack.cache_next;
         atomic_store_relaxed(&cs[j]->len,
                              atomic_load_relaxed(&cs[j]->len) - 1);
-        free_stack_memory(stack_of_cached(stk));
+        free_stack_memory_or_defer(stack_of_cached(stk));
         ++ freed;
         stk = next;
       }
@@ -2052,7 +2165,7 @@ void caml_stack_stats_print(void)
 }
 
 static void assert_is_cont(value cont) {
-  CAMLassert(Is_block(cont) && Tag_val(cont) == Cont_tag);
+  CAMLassert(Is_block(cont) && Is_embedded_cont(cont));
 }
 
 /* Take the stack chain out of [cont] without mapping it. */
@@ -2120,9 +2233,30 @@ intnat caml_cont_wake_stacks (value cont)
   return 1;
 }
 
+/* Ensure [cont]'s stack chain is mapped before resuming it through the
+   [Stdlib.Effect] shim. Returns [Val_false] (leaving [cont] intact with
+   [wake_failed] cleared) if waking failed with out-of-fibers. */
+CAMLprim value caml_continuation_wake_noexc (value cont)
+{
+  CAMLnoalloc;
+#ifdef STACK_GUARD_PAGES
+  value v = Cont_fiber(cont);
+  struct stack_info* stk = Ptr_val(v);
+  if (stk != NULL && stk->idled_from_high != NULL) {
+    if (!caml_cont_wake_stacks(cont)) {
+      wake_failed = false;
+      return Val_false;
+    }
+  }
+#else
+  (void)cont;
+#endif
+  return Val_true;
+}
+
 bool caml_continuation_is_preemption(value cont) {
   assert_is_cont(cont);
-  return Wosize_val(cont) == 3;
+  return Cont_gc_regs(cont) != 0;
 }
 
 value* caml_continuation_gc_regs(value cont) {
@@ -2173,6 +2307,7 @@ CAMLprim value caml_continuation_update_handler_noexc
   Stack_handle_exception(stk) = hexn;
   Stack_handle_effect(stk) = heff;
   Stack_handle_tick(stk) = htick;
+  caml_record_dirty_suspended_stack(Ptr_val(stack));
   caml_continuation_replace(cont, Ptr_val(stack));
 
   return cont;
@@ -2199,6 +2334,7 @@ CAMLprim value caml_continuation_update_tick_handler_noexc
   while (Stack_parent(stk) != NULL) stk = Stack_parent(stk);
   check_preemptable(stk, htick);
   Stack_handle_tick(stk) = htick;
+  caml_record_dirty_suspended_stack(Ptr_val(stack));
   caml_continuation_replace(cont, Ptr_val(stack));
 
   return cont;

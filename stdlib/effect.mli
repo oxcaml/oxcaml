@@ -266,9 +266,8 @@ module Deep : sig
     end
   end
 
-  external get_callstack :
-    ('a,'b) continuation -> int -> Printexc.raw_backtrace =
-    "caml_get_continuation_callstack"
+  val get_callstack :
+    ('a,'b) continuation -> int -> Printexc.raw_backtrace
   (** [get_callstack c n] returns a description of the top of the call stack on
       the continuation [c], with at most [n] entries. *)
 end
@@ -481,16 +480,14 @@ module Shallow : sig
       end
     end
 
-    external get_callstack :
-      ('a,'b) continuation -> int -> Printexc.raw_backtrace =
-      "caml_get_continuation_callstack"
+    val get_callstack :
+      ('a,'b) continuation -> int -> Printexc.raw_backtrace
     (** [get_callstack c n] returns a description of the top of the call
         stack on the continuation [c], with at most [n] entries. *)
   end
 
-  external get_callstack :
-    ('a,'b) continuation -> int -> Printexc.raw_backtrace =
-    "caml_get_continuation_callstack"
+  val get_callstack :
+    ('a,'b) continuation -> int -> Printexc.raw_backtrace
   (** [get_callstack c n] returns a description of the top of the call stack on
       the continuation [c], with at most [n] entries. *)
 end

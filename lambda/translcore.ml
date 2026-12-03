@@ -1641,9 +1641,12 @@ and transl_list_with_layout ~scopes expr_list =
     transl_exp ~scopes layout exp, sort, layout)
     expr_list
 
-and transl_guard ~scopes guard rhs_layout rhs =
+and transl_guard ~scopes ?cont ?c_cont guard rhs_layout rhs =
   let layout = rhs_layout in
-  let expr = event_before ~scopes rhs (transl_exp ~scopes rhs_layout rhs) in
+  let expr =
+    transl_cont cont c_cont
+      (event_before ~scopes rhs (transl_exp ~scopes rhs_layout rhs))
+  in
   match guard with
   | None -> expr
   | Some cond ->
@@ -1654,15 +1657,22 @@ and transl_guard ~scopes guard rhs_layout rhs =
 and transl_cont cont c_cont body =
   match cont, c_cont with
   | Some id1, Some id2 ->
-      Llet(Alias, Lambda.layout_function, id2,
-        Lambda.debug_uid_none, Lvar id1, body)
+      (* Wrap the raw runtime continuation in the 1-field atomic shim expected
+         by [Stdlib.Effect.Deep.continuation]. Allocated after any [when] guard
+         succeeds so failing guards do not allocate or expose a live shim. *)
+      let shim =
+        Lprim(Pmakeblock(0, Mutable, All_value, alloc_heap),
+              [Lvar id1], Loc_unknown)
+      in
+      Llet(Strict, Lambda.layout_block, id2,
+        Lambda.debug_uid_none, shim, body)
   | None, None
   | Some _, None -> body
   | None, Some _ -> assert false
 
 and transl_case ~scopes ?cont rhs_layout {c_lhs; c_cont; c_guard; c_rhs} =
   (c_lhs,
-   transl_cont cont c_cont (transl_guard ~scopes c_guard rhs_layout c_rhs))
+   transl_guard ~scopes ?cont ?c_cont c_guard rhs_layout c_rhs)
 
 and transl_cases ~scopes ?cont rhs_layout cases =
   let cases =

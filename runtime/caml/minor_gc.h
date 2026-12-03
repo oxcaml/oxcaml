@@ -48,6 +48,10 @@ extern "C" {
 /* Count of the total number of minor collections performed by the program */
 CAMLextern atomic_uintnat caml_minor_collections_count;
 
+/* The epoch number for dirty suspended stacks. Bumped inside STW after all
+   domains enter minor GC, to avoid racing [caml_empty_minor_heap_setup]. */
+CAMLextern atomic_uintnat caml_minor_dirty_epoch;
+
 /* The epoch number for major slice. Used to trigger major slices.
    Always, [caml_major_slice_epoch <= caml_minor_collections_count] */
 CAMLextern atomic_uintnat caml_major_slice_epoch;
@@ -72,11 +76,15 @@ struct caml_dependent_elt {
 };
 struct caml_dependent_table CAML_TABLE_STRUCT(struct caml_dependent_elt);
 
+struct stack_info;
+struct caml_stack_table CAML_TABLE_STRUCT(struct stack_info *);
+
 struct caml_minor_tables {
   struct caml_ref_table major_ref;
   struct caml_ephe_ref_table ephe_ref;
   struct caml_custom_table custom;
   struct caml_dependent_table dependent;
+  struct caml_stack_table dirty_suspended_stacks;
 };
 
 /* Setting this to a different value can be useful for debugging
@@ -114,6 +122,8 @@ extern void caml_realloc_ref_table (struct caml_ref_table *);
 extern void caml_realloc_ephe_ref_table (struct caml_ephe_ref_table *);
 extern void caml_realloc_custom_table (struct caml_custom_table *);
 extern void caml_realloc_dependent_table (struct caml_dependent_table *);
+extern void caml_realloc_stack_table(struct caml_stack_table *);
+extern void caml_record_dirty_suspended_stack(struct stack_info *);
 struct caml_minor_tables* caml_alloc_minor_tables(void);
 void caml_free_minor_tables(struct caml_minor_tables*);
 void caml_empty_minor_heap_setup(caml_domain_state* domain, void*);

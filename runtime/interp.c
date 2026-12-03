@@ -1494,7 +1494,8 @@ do_resume: {
         goto raise_exception;
       }
 
-      Alloc_small(cont, 2, Cont_tag, Enter_gc);
+      cont = Embedded_cont_of_stack(old_stack);
+      caml_record_dirty_suspended_stack(old_stack);
 
       sp -= 4;
       sp[0] = Val_long(domain_state->trap_sp_off);
@@ -1557,6 +1558,12 @@ do_resume: {
       Stack_parent(self) = NULL;
       Stack_parent(cont_tail) = self;
       Field(cont, 1) = Val_ptr(self);
+      if (Is_embedded_cont(cont)) {
+        struct stack_info* head = Ptr_val(Cont_fiber(cont));
+        if (head != NULL) {
+          caml_record_dirty_suspended_stack(head);
+        }
+      }
 
       domain_state->trap_sp_off = Long_val(sp[0]);
       extra_args = Long_val(sp[1]);

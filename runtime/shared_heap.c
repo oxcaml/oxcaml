@@ -915,7 +915,7 @@ static intnat extent_sweep(struct caml_heap_state* local, intnat budget) {
     value *next; /* next value of p */
     /* The header being read here may be concurrently written by a thread doing
        marking. This is fine because marking can only make UNMARKED objects
-       MARKED (or NOT_MARKABLE with Cont_tag). */
+       MARKED. */
     header_t hd = Hd_hp(hp);
     if (Is_extent_free_hd(hd)) {
       free = true;
@@ -1269,17 +1269,21 @@ static void verify_object(struct heap_verify_state* st, value v) {
   if (*entry != ADDRMAP_NOT_PRESENT) return;
   *entry = 1;
 
+  if (Is_embedded_cont(v)) {
+    struct stack_info* stk = Ptr_val(Cont_fiber(v));
+    if (stk != NULL)
+      caml_scan_stack(verify_push, verify_scanning_flags, st, stk,
+                      (value *)Cont_gc_regs(v));
+    return;
+  }
+
   if (Has_status_val(v, NOT_MARKABLE)) return;
   st->objs++;
 
   CAMLassert(Has_status_val(v, caml_global_heap_state.UNMARKED));
+  CAMLassert(Tag_val(v) != Cont_tag);
 
-  if (Tag_val(v) == Cont_tag) {
-    struct stack_info* stk = Ptr_val(Field(v, 0));
-    value *gc_regs = caml_continuation_gc_regs(v);
-    if (stk != NULL)
-      caml_scan_stack(verify_push, verify_scanning_flags, st, stk, gc_regs);
-  } else if (Scannable_val(v)) {
+  if (Scannable_val(v)) {
     int i = 0;
     if (Tag_val(v) == Closure_tag) {
       i = Start_env_closinfo(Closinfo_val(v));
@@ -1395,6 +1399,8 @@ static void compact_debug_check_heap_start(struct caml_heap_state *heap,
 /* Given a single value `v`, found at `p`, check if it points to an
    evacuated block, and if so update it using the forwarding pointer
    created by the compactor. */
+static uintnat compact_fix_epoch = 0;
+
 static inline void compact_update_value(void* ignored,
                                         value v,
                                         volatile value* p)
@@ -1415,8 +1421,23 @@ static inline void compact_update_value(void* ignored,
     }
 
     /* non-markable blocks can't move */
-    if (Has_status_val(v, NOT_MARKABLE))
+    if (Has_status_val(v, NOT_MARKABLE)) {
+      if (Is_embedded_cont(v)) {
+        struct stack_info* cont_stk = Stack_of_embedded_cont(v);
+        uintnat current_compact = compact_fix_epoch;
+        uintnat prev = atomic_load_relaxed(&cont_stk->compact_cycle);
+        if (prev != current_compact &&
+            atomic_compare_exchange_strong(&cont_stk->compact_cycle, &prev,
+                                           current_compact)) {
+          struct stack_info* stk = Ptr_val(Cont_fiber(v));
+          if (stk != NULL) {
+            caml_scan_stack(&compact_update_value, 0, NULL, stk,
+                            (value *)cont_stk->cont_gc_regs);
+          }
+        }
+      }
       return;
+  }
 
     if (Whsize_val(v) <= SIZECLASS_MAX) {
       /* MARKED header status means the location `p` points to a block that
@@ -1457,26 +1478,18 @@ static void compact_update_block(header_t* p)
     large allocations. We could find it in roots but those use
     [compact_update_value]. */
   CAMLassert(tag != Infix_tag);
+  CAMLassert(tag != Cont_tag);
 
-  if (tag == Cont_tag) {
-    value v = Val_hp(p);
-    value stk = Field(v, 0);
-    if (Ptr_val(stk)) {
-      value *gc_regs = caml_continuation_gc_regs(v);
-      caml_scan_stack(&compact_update_value, 0, NULL, Ptr_val(stk), gc_regs);
-    }
-  } else {
-    uintnat offset = 0;
+  uintnat offset = 0;
 
-    if (tag == Closure_tag) {
-      offset = Start_env_closinfo(Closinfo_val(Val_hp(p)));
-    }
+  if (tag == Closure_tag) {
+    offset = Start_env_closinfo(Closinfo_val(Val_hp(p)));
+  }
 
-    if (Scannable_tag(tag)) {
-      mlsize_t scannable_wosz = Scannable_wosize_hd(hd);
-      for (mlsize_t i = offset; i < scannable_wosz; i++) {
-        compact_update_value_at(&Field(Val_hp(p), i));
-      }
+  if (Scannable_tag(tag)) {
+    mlsize_t scannable_wosz = Scannable_wosize_hd(hd);
+    for (mlsize_t i = offset; i < scannable_wosz; i++) {
+      compact_update_value_at(&Field(Val_hp(p), i));
     }
   }
 }
@@ -2149,6 +2162,9 @@ void compact_run_phase(struct caml_heap_state* heap,
 
   compact_debug_check_heap(heap);
 
+  if (participants[0] == Caml_state) {
+    compact_fix_epoch++;
+  }
   caml_global_barrier(participating_count);
   compact_fix(participants[0] == Caml_state);
   caml_global_barrier(participating_count);
