@@ -1,6 +1,7 @@
 (* TEST
  reference = "${test_source_directory}/unboxed_float32s.reference";
  include stdlib_stable;
+ include stdlib_upstream_compatible;
  flambda2;
  {
    flags = "-extension layouts_alpha";
@@ -1003,4 +1004,8 @@ let () =
   check_float32_bits 0x3e000000l 0x1p-3s;
   check_float32_bits 0x41f80000l 0x1.fp4s;
   check_float32_bits 0x1e000000l 0x1p-67s;
-  check_float32_bits 0xde800000l (-0x1p62s)
+  check_float32_bits 0xde800000l (-0x1p62s);
+  check_float32_bits 0x7f800001l (Float32.of_bits 0x7f800001l);
+  assert (Stdlib_upstream_compatible.Int32_u.equal #0x7f800001l
+            (Float32_u.to_bits
+               (Sys.opaque_identity (Float32_u.of_bits #0x7f800001l))));
