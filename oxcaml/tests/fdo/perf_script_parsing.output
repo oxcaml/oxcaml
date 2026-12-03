@@ -1,13 +1,13 @@
-samples with and without call chains:
-  2: 401000->401100 7f0000000000->401000
-  7: 402000->403000
-  1: 404000->405000
+samples:
+  2: 401010->401004 foreign->401010
+  7:
+  3: 401020->401030
 garbage sample:
   error: cannot parse sample "not a sample"
 garbage branch:
-  error: cannot parse sample "x/y/z"
-call chain without a sample:
-  error: cannot parse sample "\t401234"
+  error: cannot parse sample "10 1 x/y/z"
+sample without a period:
+  error: cannot parse sample "10"
 translation:
   2: 401010->401004
   3: 401010->401004

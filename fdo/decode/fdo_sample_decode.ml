@@ -49,102 +49,65 @@ module Trace_event = struct
     | Discard_context
 end
 
-module Address_tbl = Hashtbl.Make (Int64)
-
-(* The number of elements of [array], sorted by [key], whose key is at most
-   [address]. *)
-let count_at_most array ~key address =
-  let rec search lo hi =
-    if lo >= hi
-    then lo
-    else
-      let mid = (lo + hi) / 2 in
-      if Int64.compare (key array.(mid)) address <= 0
-      then search (mid + 1) hi
-      else search lo mid
-  in
-  search 0 (Array.length array)
-
+module Address_map = Map.Make (Int64)
 module Function = Metadata_format.Function
 
-(* The actions of the entries at one address, in metadata order. *)
-module Located = struct
-  type t =
-    { address : int64;
-      actions : int64 Action.t list
-    }
-end
-
 type t =
-  { taken : Located.t Address_tbl.t;
-        (** The actions that apply when the instruction at the address branches.
-        *)
-    fallthrough : Located.t array;
-        (** By address, the actions that apply when the instruction executes
-            without branching. *)
-    functions : int64 Function.t array  (** By start address. *)
+  { taken : int64 Action.t list Address_map.t;
+        (** The actions that apply when the instruction at the address branches,
+            in metadata order. *)
+    fallthrough : int64 Action.t list Address_map.t;
+        (** The actions that apply when the instruction at the address executes
+            without branching, in metadata order. *)
+    functions : int64 Function.t Address_map.t  (** By start address. *)
   }
-
-(* In metadata order once [create] has put them in order. *)
-let actions_at table address =
-  match Address_tbl.find_opt table address with
-  | Some ({ actions; _ } : Located.t) -> actions
-  | None -> []
 
 let create (metadata : Fdo_metadata_decode.t) =
-  let taken = Address_tbl.create 256 and fallthrough = Address_tbl.create 256 in
-  let add table address action =
-    Address_tbl.replace table address
-      { Located.address; actions = action :: actions_at table address }
+  let add address action actions =
+    Address_map.update address
+      (fun at_address -> Some (action :: Option.value at_address ~default:[]))
+      actions
   in
-  List.iter
-    (fun (fn : int64 Function.t) ->
-      List.iter
-        (fun ({ address; action } : int64 Metadata_format.Entry.t) ->
-          if Metadata_format.Action.on_taken action
-          then add taken address action;
-          if Metadata_format.Action.on_fallthrough action
-          then add fallthrough address action)
-        fn.entries)
-    metadata.functions;
-  let in_order (located : Located.t) =
-    { located with actions = List.rev located.actions }
+  let add_entry (taken, fallthrough)
+      ({ address; action } : int64 Metadata_format.Entry.t) =
+    ( (if Action.on_taken action then add address action taken else taken),
+      if Action.on_fallthrough action
+      then add address action fallthrough
+      else fallthrough )
   in
-  Address_tbl.filter_map_inplace
-    (fun _ located -> Some (in_order located))
-    taken;
-  let by_address ~key array =
-    Array.sort (fun a b -> Int64.compare (key a) (key b)) array;
-    array
+  let taken, fallthrough =
+    List.concat_map
+      (fun (fn : int64 Function.t) -> fn.entries)
+      metadata.functions
+    |> List.fold_left add_entry (Address_map.empty, Address_map.empty)
   in
-  { taken;
-    fallthrough =
-      Address_tbl.to_seq_values fallthrough
-      |> Seq.map in_order |> Array.of_seq
-      |> by_address ~key:(fun ({ address; _ } : Located.t) -> address);
+  { taken = Address_map.map List.rev taken;
+    fallthrough = Address_map.map List.rev fallthrough;
     functions =
-      Array.of_list metadata.functions
-      |> by_address ~key:(fun ({ start; _ } : int64 Function.t) -> start)
+      List.to_seq metadata.functions
+      |> Seq.map (fun (fn : int64 Function.t) -> fn.start, fn)
+      |> Address_map.of_seq
   }
 
+let actions_at actions address =
+  Option.value (Address_map.find_opt address actions) ~default:[]
+
 let function_at t address =
-  let i =
-    count_at_most t.functions
-      ~key:(fun ({ start; _ } : int64 Function.t) -> start)
-      address
-    - 1
-  in
-  if i >= 0 && Function.contains t.functions.(i) address
-  then Some t.functions.(i)
-  else None
+  match
+    Address_map.find_last_opt
+      (fun start -> Int64.compare start address <= 0)
+      t.functions
+  with
+  | Some (_, fn) when Function.contains fn address -> Some fn
+  | Some _ | None -> None
 
 let function_start t address =
   Option.map
     (fun ({ start; _ } : int64 Function.t) -> start)
     (function_at t address)
 
-(* A call that led to the current code, which a return pops. *)
 module Frame = struct
+  (** A call that led to the current code, which a return pops. *)
   type t =
     { counter : Fdo_counter.Hashed.t;
       return_address : int64 option;  (** [None] for a tail call. *)
@@ -164,7 +127,8 @@ end
 (* The dynamic context, newest frame first. *)
 type state = { mutable frames : Frame.t list }
 
-let apply t state ~count ~trace ~address (action : int64 Action.t) =
+let apply t state ~count ~(trace : Trace_event.t -> unit) ~address
+    (action : int64 Action.t) =
   let push counter ~return_address =
     state.frames
       <- { Frame.counter; return_address; caller = function_start t address }
@@ -173,11 +137,11 @@ let apply t state ~count ~trace ~address (action : int64 Action.t) =
   match action with
   | Count_call { return_address; counter } ->
     count counter;
-    trace (Trace_event.Call counter);
+    trace (Call counter);
     push counter ~return_address:(Some return_address)
   | Count_tail_call counter ->
     count counter;
-    trace (Trace_event.Tail_call counter);
+    trace (Tail_call counter);
     push counter ~return_address:None
   | Count_taken counter
   | Count_fallthrough counter
@@ -185,7 +149,7 @@ let apply t state ~count ~trace ~address (action : int64 Action.t) =
   | Count_indirect_jump { counter; _ } ->
     count counter
   | Unwind_to_handler ->
-    trace Trace_event.Unwind_to_handler;
+    trace Unwind_to_handler;
     let caller = function_start t address in
     state.frames
       <- Frame.below state.frames ~f:(fun (frame : Frame.t) ->
@@ -193,13 +157,13 @@ let apply t state ~count ~trace ~address (action : int64 Action.t) =
              && Option.equal Int64.equal frame.caller caller)
          |> Option.value ~default:[]
 
-let return_to state ~trace target =
+let return_to state ~(trace : Trace_event.t -> unit) target =
   match
     Frame.below state.frames ~f:(fun (frame : Frame.t) ->
         Option.equal Int64.equal frame.return_address (Some target))
   with
   | Some frames ->
-    trace Trace_event.Return;
+    trace Return;
     state.frames <- frames
   | None -> ()
 
@@ -229,26 +193,26 @@ let is_return ~code_byte address =
 let range t ~lo ~hi =
   match function_at t lo with
   | Some fn when Int64.compare lo hi <= 0 && Function.contains fn hi ->
-    let key ({ address; _ } : Located.t) = address in
-    let first = count_at_most t.fallthrough ~key (Int64.pred lo) in
-    let last = count_at_most t.fallthrough ~key (Int64.pred hi) in
-    Array.sub t.fallthrough first (last - first) |> Array.to_list
+    Address_map.to_seq_from lo t.fallthrough
+    |> Seq.take_while (fun (address, _) -> Int64.compare address hi < 0)
+    |> List.of_seq
   | Some _ | None -> []
 
-let process_sample ?(trace = ignore) t ~code_byte ~branches ~f =
+let process_sample ?(trace : Trace_event.t -> unit = ignore) t ~code_byte
+    ~branches ~f =
   let state = { frames = [] } in
   let count counter =
-    let counted =
-      { Counted.static = counter; dynamic = Frame.context state.frames }
+    let counted : Counted.t =
+      { static = counter; dynamic = Frame.context state.frames }
     in
-    trace (Trace_event.Count counted);
+    trace (Count counted);
     f counted
   in
   let discard_context () =
-    if not (List.is_empty state.frames) then trace Trace_event.Discard_context;
+    if not (List.is_empty state.frames) then trace Discard_context;
     state.frames <- []
   in
-  let apply_all ~count ({ address; actions } : Located.t) =
+  let apply_all ~count (address, actions) =
     List.iter (apply t state ~count ~trace ~address) actions
   in
   let branch previous_target ({ source; target } as branch : Branch.t) =
@@ -259,7 +223,7 @@ let process_sample ?(trace = ignore) t ~code_byte ~branches ~f =
         List.iter (apply_all ~count) (range t ~lo ~hi:source);
         count
     in
-    trace (Trace_event.Branch branch);
+    trace (Branch branch);
     let source_available = Option.is_some (code_byte source) in
     let target_available = Option.is_some (code_byte target) in
     if not source_available then discard_context ();
@@ -274,7 +238,7 @@ let process_sample ?(trace = ignore) t ~code_byte ~branches ~f =
               apply ();
               true)
             else (
-              trace Trace_event.Skip_call;
+              trace Skip_call;
               called)
           | Count_indirect_jump { target = jump_target; _ } ->
             if Int64.equal jump_target target then apply ();
