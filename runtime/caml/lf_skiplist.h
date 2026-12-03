@@ -46,7 +46,6 @@ struct lf_skipcell {
   uintnat key;
   uintnat data;
   uintnat top_level;
-  void *stat_block;
   struct lf_skipcell *_Atomic garbage_next;
   struct lf_skipcell *_Atomic forward[]; /* flexible array member */
 };
