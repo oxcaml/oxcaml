@@ -30,7 +30,7 @@ type ('toplevel, 'in_a_closure) t =
   | At_toplevel of 'toplevel
   | In_a_closure of 'in_a_closure
 
-let[@ocamlformat "disable"] print ~toplevel ~in_a_closure ppf = function
+let print ~toplevel ~in_a_closure ppf = function
   | At_toplevel x ->
     Format.fprintf ppf "(at_toplevel@ %a)" toplevel x
   | In_a_closure y ->
