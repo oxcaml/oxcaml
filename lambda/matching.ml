@@ -2662,7 +2662,6 @@ let get_expr_args_record ~scopes head { arg; mut; sort; layout; _ } rem =
       rem
     else
       let lbl = all_labels.(pos) in
-      let ptr, _ = Typeopt.maybe_pointer_type head.pat_env lbl.lbl_arg in
       let lbl_sort =
         Translrepr.label_sort_for_representation lbl lbl_repres
           ~record_sort:sort ~variable_sorts
@@ -2673,12 +2672,22 @@ let get_expr_args_record ~scopes head { arg; mut; sort; layout; _ } rem =
       in
       let ubr = Translmode.transl_unique_barrier head.pat_unique_barrier in
       let sem = add_barrier_to_read ubr sem in
+      let boxed_field pos =
+        let ptr, nullable =
+          Typeopt.maybe_pointer_type head.pat_env lbl.lbl_arg
+        in
+        let layout =
+          match ptr with
+          | Immediate -> Pvalue { raw_kind = Pintval; nullable }
+          | Pointer -> lbl_layout
+        in
+        Lprim (Pfield (pos, ptr, sem), [ arg ], loc), lbl_sort, layout
+      in
       let access, sort, layout =
         match lbl_repres with
         | Record_boxed
         | Record_inlined (_, Constructor_uniform_value, Variant_boxed) ->
-            Lprim (Pfield (lbl.lbl_pos, ptr, sem), [ arg ], loc),
-            lbl_sort, lbl_layout
+            boxed_field lbl.lbl_pos
         | Record_unboxed
         | Record_inlined (_, _, Variant_unboxed) -> arg, sort, layout
         | Record_float ->
@@ -2691,8 +2700,7 @@ let get_expr_args_record ~scopes head { arg; mut; sort; layout; _ } rem =
            (* Here we are projecting an unboxed float from a float record. *)
            lbl_sort, lbl_layout
         | Record_inlined (_, Constructor_uniform_value, Variant_extensible) ->
-            Lprim (Pfield (lbl.lbl_pos + 1, ptr, sem), [ arg ], loc),
-            lbl_sort, lbl_layout
+            boxed_field (lbl.lbl_pos + 1)
         | Record_inlined (_, Constructor_mixed _, Variant_extensible) ->
             (* CR layouts v5.9: support this *)
             fatal_error
