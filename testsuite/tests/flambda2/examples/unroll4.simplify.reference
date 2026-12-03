@@ -1,8 +1,6 @@
 let code odd_2 deleted and code even_1 deleted in
 let code parity_is_0 deleted in
 let code k_3 deleted in
-<<<<<<< HEAD
-<<<<<<< HEAD
 let code rec loopify(never) size(26) newer_version_of(odd_2)
       odd_2_1 (n : imm tagged) my_closure &my_alloc_region my_depth =
   let k = %project_value_slot.[odd].[k] (my_closure) in
@@ -19,60 +17,6 @@ let code rec loopify(never) size(26) newer_version_of(odd_2)
         even ~ depth my_depth -> succ my_depth (int_sub) -> ret
 and code rec loopify(never) size(26) newer_version_of(even_1)
       even_1_1 (n : imm tagged) my_closure &my_alloc_region my_depth =
-||||||| parent of e9ea169fd4 (rework lifted constants)
-let code rec loopify(never) size(26) newer_version_of(odd_2)
-      odd_2_1 (n : imm tagged) my_closure &my_alloc_region my_depth -> k * k1 =
-  let k = %project_value_slot.[odd].[k] (my_closure) in
-  let even = %project_function_slot.[odd].[even] (my_closure) in
-||||||| parent of eeedf095 (update tests)
-let code rec loopify(never) size(26) newer_version_of(even_1)
-      even_1_1 (n : imm tagged)
-        my_closure &my_alloc_region my_depth
-        -> k * k1 =
-  let k = %project_value_slot.[even].[k] (my_closure) in
-  let odd = %project_function_slot.[even].[odd] (my_closure) in
-=======
-let code rec loopify(never) size(26) newer_version_of(odd_2)
-      odd_2_1 (n : imm tagged) my_closure &my_alloc_region my_depth -> k * k1 =
-  let k = %project_value_slot.[odd].[k] (my_closure) in
-  let even = %project_function_slot.[odd].[even] (my_closure) in
-  let prim = %phys_eq (n, 0) in
-  switch prim
-    | 0 -> k2
-    | 1 -> k3
-    where k3 =
-      apply &my_alloc_region inlined(hint) k (0) -> k * k1
-    where k2 =
-      let int_sub = %int_barith.sub (n, 1) in
-      apply direct(even_1_1 &my_alloc_region)
-        even ~ depth my_depth -> succ my_depth (int_sub) -> k * k1
-and code rec loopify(never) size(26) newer_version_of(even_1)
-      even_1_1 (n : imm tagged)
-        my_closure &my_alloc_region my_depth
-        -> k * k1 =
-  let k = %project_value_slot.[even].[k] (my_closure) in
-  let odd = %project_function_slot.[even].[odd] (my_closure) in
->>>>>>> eeedf095 (update tests)
-  let prim = %phys_eq (n, 0) in
-  switch prim
-    | 0 -> k2
-    | 1 -> k3
-    where k3 =
-      apply &my_alloc_region inlined(hint) k (0) -> k * k1
-    where k2 =
-      let int_sub = %int_barith.sub (n, 1) in
-      apply direct(even_1_1 &my_alloc_region)
-        even ~ depth my_depth -> succ my_depth (int_sub) -> k * k1
-and code rec loopify(never) size(26) newer_version_of(even_1)
-      even_1_1 (n : imm tagged)
-        my_closure &my_alloc_region my_depth
-        -> k * k1 =
-=======
-let code rec loopify(never) size(26) newer_version_of(even_1)
-      even_1_1 (n : imm tagged)
-        my_closure &my_alloc_region my_depth
-        -> k * k1 =
->>>>>>> e9ea169fd4 (rework lifted constants)
   let k = %project_value_slot.[even].[k] (my_closure) in
   let odd = %project_function_slot.[even].[odd] (my_closure) in
   let prim = %phys_eq (n, 0) in
@@ -84,45 +28,7 @@ let code rec loopify(never) size(26) newer_version_of(even_1)
     where k =
       let int_sub = %int_barith.sub (n, 1) in
       apply direct(odd_2_1 &my_alloc_region)
-<<<<<<< HEAD
         odd ~ depth my_depth -> succ my_depth (int_sub) -> ret
-||||||| parent of e9ea169fd4 (rework lifted constants)
-        odd ~ depth my_depth -> succ my_depth (int_sub) -> k * k1
-=======
-        odd ~ depth my_depth -> succ my_depth (int_sub) -> k * k1
-<<<<<<< HEAD
-and code rec loopify(never) size(26) newer_version_of(odd_2)
-      odd_2_1 (n : imm tagged) my_closure &my_alloc_region my_depth -> k * k1 =
-  let k = %project_value_slot.[odd].[k] (my_closure) in
-  let even = %project_function_slot.[odd].[even] (my_closure) in
-  let prim = %phys_eq (n, 0) in
-  switch prim
-    | 0 -> k2
-    | 1 -> k3
-    where k3 =
-      apply &my_alloc_region inlined(hint) k (0) -> k * k1
-    where k2 =
-      let int_sub = %int_barith.sub (n, 1) in
-      apply direct(even_1_1 &my_alloc_region)
-        even ~ depth my_depth -> succ my_depth (int_sub) -> k * k1
->>>>>>> e9ea169fd4 (rework lifted constants)
-||||||| parent of eeedf095 (update tests)
-and code rec loopify(never) size(26) newer_version_of(odd_2)
-      odd_2_1 (n : imm tagged) my_closure &my_alloc_region my_depth -> k * k1 =
-  let k = %project_value_slot.[odd].[k] (my_closure) in
-  let even = %project_function_slot.[odd].[even] (my_closure) in
-  let prim = %phys_eq (n, 0) in
-  switch prim
-    | 0 -> k2
-    | 1 -> k3
-    where k3 =
-      apply &my_alloc_region inlined(hint) k (0) -> k * k1
-    where k2 =
-      let int_sub = %int_barith.sub (n, 1) in
-      apply direct(even_1_1 &my_alloc_region)
-        even ~ depth my_depth -> succ my_depth (int_sub) -> k * k1
-=======
->>>>>>> eeedf095 (update tests)
 in
 let code inline(always) loopify(never) size(222) newer_version_of(parity_is_0)
       parity_is_0_1 (p : imm tagged, n : imm tagged, k : val)
@@ -217,118 +123,38 @@ let code inline(always) loopify(never) size(1) newer_version_of(k_3)
       k_3_1 (b) my_closure &my_alloc_region my_depth =
   goto ret (b)
 in
-<<<<<<< HEAD
 let $k_2 = closure k_3_1 @k &toplevel in
-||||||| parent of e9ea169fd4 (rework lifted constants)
-let $camlUnroll4__k_2 = closure k_3_1 @k &toplevel in
-=======
-let $camlUnroll4__k_2 = closure k_3_1 @k &toplevel in
-let $camlUnroll4__even_5 =
+let $even_5 =
   closure even_1_2 @even &toplevel
-and $camlUnroll4__odd_6 =
+and $odd_6 =
   closure odd_2_2 @odd &toplevel
 and code rec loopify(never) size(18) newer_version_of(odd_2_1)
-      odd_2_2 (n : imm tagged) my_closure &my_alloc_region my_depth -> k * k1 =
+      odd_2_2 (n : imm tagged) my_closure &my_alloc_region my_depth =
   let prim = %phys_eq (n, 0) in
   switch prim
-    | 0 -> k2
-    | 1 -> k (0)
-    where k2 =
+    | 0 -> k
+    | 1 -> ret (0)
+    where k =
       let int_sub = %int_barith.sub (n, 1) in
       apply direct(even_1_2 &my_alloc_region) inlining_state(depth(1))
-        $camlUnroll4__even_5 ~ depth my_depth -> succ my_depth
-          (int_sub)
-          -> k * k1
+        $even_5 ~ depth my_depth -> succ my_depth (int_sub) -> ret
 and code rec loopify(never) size(18) newer_version_of(even_1_1)
-      even_1_2 (n : imm tagged)
-        my_closure &my_alloc_region my_depth
-        -> k * k1 =
+      even_1_2 (n : imm tagged) my_closure &my_alloc_region my_depth =
   let prim = %phys_eq (n, 0) in
   switch prim
-    | 0 -> k2
-    | 1 -> k (1)
-    where k2 =
+    | 0 -> k
+    | 1 -> ret (1)
+    where k =
       let int_sub = %int_barith.sub (n, 1) in
       apply direct(odd_2_2 &my_alloc_region) inlining_state(depth(1))
-        $camlUnroll4__odd_6 ~ depth my_depth -> succ my_depth
-          (int_sub)
-          -> k * k1
-  with { k = $camlUnroll4__k_2 }
+        $odd_6 ~ depth my_depth -> succ my_depth (int_sub) -> ret
+  with { k = $k_2 }
 in
->>>>>>> e9ea169fd4 (rework lifted constants)
 apply direct(k_3_1 &toplevel) inlined(hint) inlining_state(depth(21))
   $k_2 (0) -> k
   where k (one_is_even : imm tagged) =
-<<<<<<< HEAD
-    ((let $even_5 =
-        closure even_1_2 @even &toplevel
-      and $odd_6 =
-        closure odd_2_2 @odd &toplevel
-      and code rec loopify(never) size(18) newer_version_of(odd_2_1)
-            odd_2_2 (n : imm tagged) my_closure &my_alloc_region my_depth =
-        let prim = %phys_eq (n, 0) in
-        switch prim
-          | 0 -> k1
-          | 1 -> ret (0)
-          where k1 =
-            let int_sub = %int_barith.sub (n, 1) in
-            apply direct(even_1_2 &my_alloc_region) inlining_state(depth(1))
-              $even_5 ~ depth my_depth -> succ my_depth (int_sub) -> ret
-      and code rec loopify(never) size(18) newer_version_of(even_1_1)
-            even_1_2 (n : imm tagged) my_closure &my_alloc_region my_depth =
-        let prim = %phys_eq (n, 0) in
-        switch prim
-          | 0 -> k1
-          | 1 -> ret (1)
-          where k1 =
-            let int_sub = %int_barith.sub (n, 1) in
-            apply direct(odd_2_2 &my_alloc_region) inlining_state(depth(1))
-              $odd_6 ~ depth my_depth -> succ my_depth (int_sub) -> ret
-        with { k = $k_2 }
-      in
-      apply direct(odd_2_2 &toplevel) inlining_state(depth(41))
-        $odd_6 ~ depth 0 -> unroll 0 4 (0) -> k)
-||||||| parent of e9ea169fd4 (rework lifted constants)
-    ((let $camlUnroll4__even_5 =
-        closure even_1_2 @even &toplevel
-      and $camlUnroll4__odd_6 =
-        closure odd_2_2 @odd &toplevel
-      and code rec loopify(never) size(18) newer_version_of(odd_2_1)
-            odd_2_2 (n : imm tagged)
-              my_closure &my_alloc_region my_depth
-              -> k1 * k2 =
-        let prim = %phys_eq (n, 0) in
-        switch prim
-          | 0 -> k3
-          | 1 -> k1 (0)
-          where k3 =
-            let int_sub = %int_barith.sub (n, 1) in
-            apply direct(even_1_2 &my_alloc_region) inlining_state(depth(1))
-              $camlUnroll4__even_5 ~ depth my_depth -> succ my_depth
-                (int_sub)
-                -> k1 * k2
-      and code rec loopify(never) size(18) newer_version_of(even_1_1)
-            even_1_2 (n : imm tagged)
-              my_closure &my_alloc_region my_depth
-              -> k1 * k2 =
-        let prim = %phys_eq (n, 0) in
-        switch prim
-          | 0 -> k3
-          | 1 -> k1 (1)
-          where k3 =
-            let int_sub = %int_barith.sub (n, 1) in
-            apply direct(odd_2_2 &my_alloc_region) inlining_state(depth(1))
-              $camlUnroll4__odd_6 ~ depth my_depth -> succ my_depth
-                (int_sub)
-                -> k1 * k2
-        with { k = $camlUnroll4__k_2 }
-      in
-      apply direct(odd_2_2 &toplevel) inlining_state(depth(41))
-        $camlUnroll4__odd_6 ~ depth 0 -> unroll 0 4 (0) -> k * error)
-=======
     (apply direct(odd_2_2 &toplevel) inlining_state(depth(41))
-       $camlUnroll4__odd_6 ~ depth 0 -> unroll 0 4 (0) -> k * error
->>>>>>> e9ea169fd4 (rework lifted constants)
+       $odd_6 ~ depth 0 -> unroll 0 4 (0) -> k
        where k (four_is_odd : imm tagged) =
          let $. = Block 0 ($parity_is_1, $k_2, one_is_even, four_is_odd) in
          goto ret ($.))

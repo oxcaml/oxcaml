@@ -1,23 +1,7 @@
 let code f_0 deleted in
-<<<<<<< HEAD
-<<<<<<< HEAD
 let $f_1 =
   closure f_0_1 @f &toplevel
 and code rec loopify(never) size(8) newer_version_of(f_0)
-||||||| parent of e9ea169fd4 (rework lifted constants)
-let $camlTests10__f_1 =
-  closure f_0_1 @f &toplevel
-and code rec loopify(never) size(8) newer_version_of(f_0)
-=======
-let code rec loopify(never) size(8) newer_version_of(f_0)
->>>>>>> e9ea169fd4 (rework lifted constants)
-||||||| parent of eeedf095 (update tests)
-let code rec loopify(never) size(8) newer_version_of(f_0)
-=======
-let $camlTests10__f_1 =
-  closure f_0_1 @f &toplevel
-and code rec loopify(never) size(8) newer_version_of(f_0)
->>>>>>> eeedf095 (update tests)
       f_0_1 (param : imm tagged)
         my_closure &my_alloc_region my_depth
         : [ 0 of val * val ] =
@@ -26,21 +10,7 @@ and code rec loopify(never) size(8) newer_version_of(f_0)
       ($f_1 ~ depth my_depth -> succ my_depth,
        $f_1 ~ depth my_depth -> succ my_depth)
   in
-<<<<<<< HEAD
   goto ret (Pmakeblock)
-||||||| parent of e9ea169fd4 (rework lifted constants)
-  cont k (Pmakeblock)
-=======
-  cont k (Pmakeblock)
-<<<<<<< HEAD
-and $camlTests10__f_1 =
-  closure f_0_1 @f &toplevel
->>>>>>> e9ea169fd4 (rework lifted constants)
-||||||| parent of eeedf095 (update tests)
-and $camlTests10__f_1 =
-  closure f_0_1 @f &toplevel
-=======
->>>>>>> eeedf095 (update tests)
 in
 let $. = Block 0 ($f_1) in
 goto ret ($.)

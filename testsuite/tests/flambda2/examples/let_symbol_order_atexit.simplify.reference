@@ -7,35 +7,11 @@ let code loopify(never) size(1) newer_version_of(id_0)
         : imm tagged =
   goto ret (0)
 in
-<<<<<<< HEAD
 let $id_1 = closure id_0_1 @`id` &toplevel in
 let exit_function = %block.mut.[`0`].`toplevel` ($id_1) in
 let $do_at_exit_2 =
   closure do_at_exit_1_1 @do_at_exit &toplevel
 and code loopify(never) size(8) newer_version_of(do_at_exit_1)
-||||||| parent of e9ea169fd4 (rework lifted constants)
-let $camlLet_symbol_order_atexit__id_1 = closure id_0_1 @`id` &toplevel in
-let exit_function =
-  %block.mut.[`0`].`toplevel` ($camlLet_symbol_order_atexit__id_1)
-in
-let $camlLet_symbol_order_atexit__do_at_exit_2 =
-  closure do_at_exit_1_1 @do_at_exit &toplevel
-and code loopify(never) size(8) newer_version_of(do_at_exit_1)
-=======
-let $camlLet_symbol_order_atexit__id_1 = closure id_0_1 @`id` &toplevel in
-let exit_function =
-  %block.mut.[`0`].`toplevel` ($camlLet_symbol_order_atexit__id_1)
-in
-<<<<<<< HEAD
-let code loopify(never) size(8) newer_version_of(do_at_exit_1)
->>>>>>> e9ea169fd4 (rework lifted constants)
-||||||| parent of eeedf095 (update tests)
-let code loopify(never) size(8) newer_version_of(do_at_exit_1)
-=======
-let $camlLet_symbol_order_atexit__do_at_exit_2 =
-  closure do_at_exit_1_1 @do_at_exit &toplevel
-and code loopify(never) size(8) newer_version_of(do_at_exit_1)
->>>>>>> eeedf095 (update tests)
       do_at_exit_1_1 (param : imm tagged)
         my_closure &my_alloc_region my_depth
         : imm tagged =
@@ -43,21 +19,7 @@ and code loopify(never) size(8) newer_version_of(do_at_exit_1)
     %project_value_slot.[do_at_exit].[exit_function] ($do_at_exit_2)
   in
   let Pfield = %block_load.mut.[`0`] (exit_function_1) in
-<<<<<<< HEAD
   apply &my_alloc_region Pfield (0) -> ret
-||||||| parent of e9ea169fd4 (rework lifted constants)
-  apply &my_alloc_region Pfield (0) -> k * k1
-=======
-  apply &my_alloc_region Pfield (0) -> k * k1
-<<<<<<< HEAD
-and $camlLet_symbol_order_atexit__do_at_exit_2 =
-  closure do_at_exit_1_1 @do_at_exit &toplevel
->>>>>>> e9ea169fd4 (rework lifted constants)
-||||||| parent of eeedf095 (update tests)
-and $camlLet_symbol_order_atexit__do_at_exit_2 =
-  closure do_at_exit_1_1 @do_at_exit &toplevel
-=======
->>>>>>> eeedf095 (update tests)
   with { exit_function = exit_function }
 in
 let code loopify(never) size(19) newer_version_of(exit_3)
