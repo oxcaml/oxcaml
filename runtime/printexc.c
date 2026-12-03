@@ -126,6 +126,8 @@ static void default_fatal_uncaught_exception(value exn, const char *msg2)
      be triggered by this */
   backtrace_active = caml_backtrace_active;
   if (backtrace_active) {
+    /* Instead of globally disabling backtrace recording during
+       "at_exit" processing, we save and restore the backtrace */
     saved_backtrace_pos = Caml_state->backtrace_pos;
     Caml_state->backtrace_pos = 0;
 
