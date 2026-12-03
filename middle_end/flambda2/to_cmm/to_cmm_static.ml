@@ -418,9 +418,7 @@ let static_const0 env res ~updates (bound_static : Bound_static.Pattern.t)
   | Block_like symbol, Boxed_float32 v ->
     let default = Numeric_types.Float32_by_bit_pattern.zero in
     let transl = Numeric_types.Float32_by_bit_pattern.to_bits in
-    let structured bits =
-      Cmmgen_state.Const_float32 (Int32.float_of_bits bits)
-    in
+    let structured bits = Cmmgen_state.Const_float32 bits in
     let res, env, updates =
       static_boxed_number ~kind:UK.naked_float32_fields ~env ~symbol ~default
         ~emit:C.emit_float32_constant ~transl ~structured v res updates
