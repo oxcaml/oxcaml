@@ -493,11 +493,13 @@ end
 module Block_access_field_kind = struct
   type t =
     | Any_value
+    | Gc_ignorable_value
     | Immediate
 
   let print ppf t =
     match t with
     | Any_value -> Format.pp_print_string ppf "Any_value"
+    | Gc_ignorable_value -> Format.pp_print_string ppf "Gc_ignorable_value"
     | Immediate -> Format.pp_print_string ppf "Immediate"
 
   let compare = Stdlib.compare
@@ -505,6 +507,7 @@ module Block_access_field_kind = struct
   let from_kind kind =
     match K.With_subkind.non_null_value_subkind kind with
     | Tagged_immediate -> Immediate
+    | Gc_ignorable -> Gc_ignorable_value
     | Anything | Boxed_float32 | Boxed_float | Boxed_int32 | Boxed_int64
     | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512 | Variant _
     | Float_block _ | Float_array | Immediate_array | Value_array
@@ -591,8 +594,8 @@ module Block_access_kind = struct
 
   let element_subkind_for_load t =
     match t with
-    | Values { field_kind = Any_value; _ }
-    | Mixed { field_kind = Value_prefix Any_value; _ } ->
+    | Values { field_kind = Any_value | Gc_ignorable_value; _ }
+    | Mixed { field_kind = Value_prefix (Any_value | Gc_ignorable_value); _ } ->
       K.With_subkind.any_value
     | Values { field_kind = Immediate; _ }
     | Mixed { field_kind = Value_prefix Immediate; _ } ->
@@ -1915,7 +1918,8 @@ let binary_primitive_eligible_for_cse p =
        floating-point arithmetic operations. See also the comment in
        effects_and_coeffects of unary primitives. *)
     Flambda_features.float_const_prop ()
-  | Atomic_load ((Field_index | Byte_offset), (Any_value | Immediate))
+  | Atomic_load
+      ((Field_index | Byte_offset), (Any_value | Gc_ignorable_value | Immediate))
   | Poke _ | Read_offset _ ->
     false
 
@@ -2072,7 +2076,7 @@ let args_kind_of_binary_primitive p =
   | Float_arith (Float32, _) | Float_comp (Float32, _) ->
     K.naked_float32, K.naked_float32
   | Bigarray_get_alignment _ -> bigstring_kind, K.naked_immediate
-  | Atomic_load (offset_units, (Any_value | Immediate)) ->
+  | Atomic_load (offset_units, (Any_value | Gc_ignorable_value | Immediate)) ->
     K.value, kind_of_atomic_offset offset_units
   | Poke kind -> K.naked_nativeint, K.Standard_int_or_float.to_kind kind
   | Read_offset _ -> K.value, K.naked_int64
@@ -2102,7 +2106,9 @@ let result_kind_of_binary_primitive p : result_kind =
   | Float_arith (Float32, _) -> Singleton K.naked_float32
   | Phys_equal _ | Int_comp _ | Float_comp _ -> Singleton K.naked_immediate
   | Bigarray_get_alignment _ -> Singleton K.naked_immediate
-  | Atomic_load ((Field_index | Byte_offset), (Any_value | Immediate)) ->
+  | Atomic_load
+      ((Field_index | Byte_offset), (Any_value | Gc_ignorable_value | Immediate))
+    ->
     Singleton K.value
   | Poke _ -> Unit
   | Read_offset (kind, _) -> Singleton (K.With_subkind.kind kind)
@@ -2141,7 +2147,9 @@ let effects_and_coeffects_of_binary_primitive p : Effects_and_coeffects.t =
     else No_effects, Has_coeffects, Strict, Can't_move_before_any_branch
   | Bigarray_get_alignment _ ->
     No_effects, No_coeffects, Strict, Can't_move_before_any_branch
-  | Atomic_load ((Field_index | Byte_offset), (Any_value | Immediate)) ->
+  | Atomic_load
+      ((Field_index | Byte_offset), (Any_value | Gc_ignorable_value | Immediate))
+    ->
     Arbitrary_effects, Has_coeffects, Strict, Can't_move_before_any_branch
   | Poke _ ->
     Arbitrary_effects, No_coeffects, Strict, Can't_move_before_any_branch
@@ -2252,20 +2260,26 @@ let ternary_primitive_eligible_for_cse p =
   match p with
   | Array_set _ | Bytes_or_bigstring_set _ | Bigarray_set _ | Atomic_int_arith _
   | Atomic_set
-      ((Field_index | Byte_offset), (Immediate | Any_value), (Heap | Local))
+      ( (Field_index | Byte_offset),
+        (Immediate | Gc_ignorable_value | Any_value),
+        (Heap | Local) )
   | Atomic_exchange
-      ((Field_index | Byte_offset), (Immediate | Any_value), (Heap | Local))
+      ( (Field_index | Byte_offset),
+        (Immediate | Gc_ignorable_value | Any_value),
+        (Heap | Local) )
   | Write_offset _ ->
     false
 
 let quaternary_primitive_eligible_for_cse p =
   match p with
   | Atomic_compare_and_set
-      ((Field_index | Byte_offset), (Immediate | Any_value), (Heap | Local))
+      ( (Field_index | Byte_offset),
+        (Immediate | Gc_ignorable_value | Any_value),
+        (Heap | Local) )
   | Atomic_compare_exchange
       { offset_units = Field_index | Byte_offset;
-        atomic_kind = Immediate | Any_value;
-        args_kind = Immediate | Any_value;
+        atomic_kind = Immediate | Gc_ignorable_value | Any_value;
+        args_kind = Immediate | Gc_ignorable_value | Any_value;
         mode = Heap | Local
       } ->
     false
@@ -2469,8 +2483,14 @@ let args_kind_of_ternary_primitive p =
   | Bigarray_set (_, kind, _) ->
     bigarray_kind, bigarray_index_kind, Bigarray_kind.element_kind kind
   | Atomic_int_arith (offset_units, _)
-  | Atomic_set (offset_units, (Immediate | Any_value), (Heap | Local))
-  | Atomic_exchange (offset_units, (Immediate | Any_value), (Heap | Local)) ->
+  | Atomic_set
+      ( offset_units,
+        (Immediate | Gc_ignorable_value | Any_value),
+        (Heap | Local) )
+  | Atomic_exchange
+      ( offset_units,
+        (Immediate | Gc_ignorable_value | Any_value),
+        (Heap | Local) ) ->
     K.value, kind_of_atomic_offset offset_units, K.value
   | Write_offset (_, kind, _) ->
     K.value, K.naked_int64, K.With_subkind.kind kind
@@ -2478,11 +2498,13 @@ let args_kind_of_ternary_primitive p =
 let args_kind_of_quaternary_primitive p =
   match p with
   | Atomic_compare_and_set
-      (offset_units, (Immediate | Any_value), (Heap | Local))
+      ( offset_units,
+        (Immediate | Gc_ignorable_value | Any_value),
+        (Heap | Local) )
   | Atomic_compare_exchange
       { offset_units;
-        atomic_kind = Immediate | Any_value;
-        args_kind = Immediate | Any_value;
+        atomic_kind = Immediate | Gc_ignorable_value | Any_value;
+        args_kind = Immediate | Gc_ignorable_value | Any_value;
         mode = Heap | Local
       } ->
     K.value, kind_of_atomic_offset offset_units, K.value, K.value

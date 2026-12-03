@@ -669,7 +669,7 @@ let makearray_dynamic0 env (lambda_array_kind : L.array_kind)
        by ensuring that values without the bottom bit set cannot be returned at
        type [int]). *)
     let init =
-      if List.exists L.ignorable_product_element_kind_involves_int ignorable
+      if List.exists L.ignorable_product_element_kind_involves_value ignorable
       then Some (must_have_initializer ())
       else init
     in

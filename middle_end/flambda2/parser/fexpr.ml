@@ -70,6 +70,7 @@ type subkind =
   | Boxed_vec512
   | Boxed_mask
   | Tagged_immediate
+  | Gc_ignorable
   | Variant of
       { consts : targetint list;
         non_consts : (tag_scannable * kind_with_subkind list option) list
