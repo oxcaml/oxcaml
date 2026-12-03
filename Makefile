@@ -200,9 +200,11 @@ boot-test-tools: boot-compiler
 ARCHES=amd64 arm64
 .PHONY: check_all_arches
 check_all_arches: _build/_bootinstall
+	STATUS=0; \
 	for arch in $(ARCHES); do \
-	  ARCH=$$arch $(dune) build $(ws_boot) ocamloptcomp.cma; \
-	done
+	  ARCH=$$arch $(dune) build $(ws_boot) ocamloptcomp.cma || STATUS=1; \
+	done; \
+	exit $$STATUS
 
 # Compare the OxCaml installation tree against the upstream one.
 
