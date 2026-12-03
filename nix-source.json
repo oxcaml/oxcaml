@@ -1,1 +1,1 @@
-{ "exclude": [".github", "flake.nix", "flake.lock"] }
+{ "exclude": [".github", "flake.nix", "flake.lock", "nix-source.json"] }
