@@ -1063,8 +1063,8 @@ let add_lifted_args_to_exn_continuation t exn_continuation =
     in
     Exn_continuation.create ~exn_handler
       ~extra_args:
-        (Lifted_free_var.place_lifted ~is_exn_handler:true
-           ~lifted:lifted_extra_args extra_args)
+        (Lifted_free_var.place_lifted_exn_extra_args ~lifted:lifted_extra_args
+           extra_args)
 
 let add_liftable_let_cont t =
   let lifting_analysis = t.lifting_analysis in
