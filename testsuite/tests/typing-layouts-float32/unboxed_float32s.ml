@@ -973,3 +973,44 @@ let () =
   check_float32_constant 0x5e800000l #0x1p62s;
   check_float32_constant 0x61800000l #0x1p68s;
   check_float32_constant 0xde800000l (-#0x1p62s)
+
+(* Bit casts between float32 and int32.  The primitives are declared as in
+   [codegen/intrinsics.ml], so that this checks the results of the code whose
+   shape is checked by [codegen/float32_u.ml]. *)
+external float32_of_bits : (int32[@local_opt]) -> float32 =
+  "caml_float32_of_bits_bytecode" "caml_float32_of_bits"
+  [@@unboxed] [@@noalloc] [@@builtin]
+
+external float32_to_bits : (float32[@local_opt]) -> int32 =
+  "caml_float32_to_bits_bytecode" "caml_float32_to_bits"
+  [@@unboxed] [@@noalloc] [@@builtin]
+
+let[@inline never] float32_bits_roundtrip x =
+  float32_of_bits (float32_to_bits x)
+
+let[@inline never] int32_bits_roundtrip x =
+  float32_to_bits (float32_of_bits x)
+
+let[@inline always] check_float32_bits bits x =
+  let unknown_bits = Sys.opaque_identity bits in
+  let unknown_x = Sys.opaque_identity x in
+  let runtime_bits y = float32_to_bits (Sys.opaque_identity y) in
+  (* On constants, where the simplifier folds the cast. *)
+  assert (Int32.equal unknown_bits (float32_to_bits x));
+  assert (Int32.equal unknown_bits (runtime_bits (float32_of_bits bits)));
+  (* On unknown values, where the cast happens at runtime. *)
+  assert (Int32.equal bits (float32_to_bits unknown_x));
+  assert (Int32.equal bits (runtime_bits (float32_of_bits unknown_bits)));
+  (* Round trips on unknown values, which the simplifier cancels. *)
+  assert (Int32.equal bits (int32_bits_roundtrip unknown_bits));
+  assert (Int32.equal bits (runtime_bits (float32_bits_roundtrip unknown_x)))
+
+let () =
+  check_float32_bits 0x00000000l 0.0s;
+  check_float32_bits 0x80000000l (-0.0s);
+  check_float32_bits 0x3f800000l 1.0s;
+  check_float32_bits 0xc0000000l (-2.0s);
+  check_float32_bits 0x3e000000l 0x1p-3s;
+  check_float32_bits 0x41f80000l 0x1.fp4s;
+  check_float32_bits 0x1e000000l 0x1p-67s;
+  check_float32_bits 0xde800000l (-0x1p62s)

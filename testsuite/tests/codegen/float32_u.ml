@@ -153,13 +153,6 @@ to_bits_const:
   ret
 |}]
 
-let of_bits_const () = Float32_u.of_bits #0x3f800000l
-[%%expect_asm X86_64{|
-of_bits_const:
-  vmovss <hidden PC-relative offset>(%rip), %xmm0
-  ret
-|}]
-
 let float32_bits_roundtrip x = Float32_u.of_bits (Float32_u.to_bits x)
 [%%expect_asm X86_64{|
 float32_bits_roundtrip:

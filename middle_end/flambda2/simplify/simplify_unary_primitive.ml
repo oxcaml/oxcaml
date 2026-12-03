@@ -601,6 +601,7 @@ Make_simplify_reinterpret_word (struct
 
   let any_dst = T.any_tagged_immediate
 
+  (* No inverse, since tagging loses the least significant bit of the int64. *)
   let inverse = None
 end)
 
@@ -620,7 +621,7 @@ Make_simplify_reinterpret_word (struct
 
   let any_dst = T.any_naked_int64
 
-  let inverse = None
+  let inverse = Some (P.Reinterpret_64_bit_word Unboxed_int64_as_tagged_int63)
 end)
 
 module Simplify_reinterpret_unboxed_int32_as_unboxed_float32 =
