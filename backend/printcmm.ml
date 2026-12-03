@@ -571,7 +571,7 @@ let data_item ppf = function
   | Cint16 n -> fprintf ppf "int16 %i" n
   | Cint32 n -> fprintf ppf "int32 %s" (Nativeint.to_string n)
   | Cint n -> fprintf ppf "int %s" (Nativeint.to_string n)
-  | Csingle f -> fprintf ppf "single %F" f
+  | Csingle bits -> fprintf ppf "single %F" (Int32.float_of_bits bits)
   | Cdouble f -> fprintf ppf "double %F" f
   | Cvec128 { word0; word1 } ->
     fprintf ppf "vec128 %s:%s" (Int64.to_string word1) (Int64.to_string word0)

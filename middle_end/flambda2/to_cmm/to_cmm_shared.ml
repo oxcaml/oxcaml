@@ -287,7 +287,7 @@ let rec const_static cst : Cmm.data_item list =
        add the padding otherwise subsequent values will be misaligned. If this
        code is ever used on big-endian systems (which seems unlikely), this
        needs checking. (It should be fine so long as a 32-bit load is used.) *)
-    [cfloat32 (Numeric_types.Float32_by_bit_pattern.to_float f); cint32 0l]
+    [cfloat32 (Numeric_types.Float32_by_bit_pattern.to_bits f); cint32 0l]
   | Naked_int32 i ->
     (* Just in case of future big endian support, this is also written
        explicitly in two halves. *)
