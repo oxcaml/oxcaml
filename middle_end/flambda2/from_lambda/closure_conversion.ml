@@ -1989,7 +1989,10 @@ let close_exact_or_unknown_apply acc env
           else
             let can_erase_callee =
               Flambda_features.classic_mode ()
-              && not (Code_metadata.is_my_closure_used meta)
+              && (not (Code_metadata.is_my_closure_used meta))
+              (* A JavaScript target calls through the closure, which the
+                 translation only knows for the code of this unit. *)
+              && not (Clflags.target_is_jsir () && Code_id.is_imported code_id)
             in
             acc, Call_kind.direct_function_call code_id, can_erase_callee, false
       | None ->
