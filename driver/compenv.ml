@@ -403,8 +403,8 @@ let read_one_param ppf position name v =
   | "open-cmi-x" ->
       add_scope_args ppf v (fun path ->
         Open_cmi { path; cmx_guaranteed = true })
-  | "open-h" ->
-      add_scope_args ppf v (fun s -> Open_h (unit_arg ~flag:name s))
+  | "open-global" ->
+      add_scope_args ppf v (fun s -> Open_global (unit_arg ~flag:name s))
   | "bind" ->
       add_scope_args ppf v (fun s ->
         match Misc.cut_at s '=' with

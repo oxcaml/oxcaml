@@ -42,7 +42,7 @@ end)
 type scope_arg =
   | Open of string
   | Open_cmi of { path : string; cmx_guaranteed : bool }
-  | Open_h of string
+  | Open_global of string
   | Bind of string * string
 
 let objfiles = ref ([] : string list)         (* .cmo and .cma files *)

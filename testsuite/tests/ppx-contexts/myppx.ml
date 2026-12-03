@@ -34,7 +34,7 @@ let () =
           Printf.sprintf "Open_cmi(%S)" path
         | Open_cmi { path; cmx_guaranteed = true } ->
           Printf.sprintf "Open_cmi_x(%S)" path
-        | Open_h s -> Printf.sprintf "Open_h(%S)" s
+        | Open_global s -> Printf.sprintf "Open_global(%S)" s
         | Bind (name, intf) -> Printf.sprintf "Bind(%S, %S)" name intf
       in
       Printf.eprintf "scope_args: [%s]\n"
