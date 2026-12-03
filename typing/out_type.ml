@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (* Compute a spanning tree representation of types *)
 
 module Std_map = Map
@@ -763,6 +765,9 @@ let wrap_printing_env ~error env f =
 and wrap_printing_env_unguarded env f =
   wrap_printing_env ~reset_names:false env f
 
+(* [is_unambiguous] applies this only to the paths of [Env.find_shadowed_types],
+   which are identifiers or projections from module paths, so neither they nor
+   their prefixes are [Pextra_ty]. *)
 let rec lid_of_path = function
     Path.Pident id ->
       Longident.Lident (Ident.name id)
@@ -771,14 +776,14 @@ let rec lid_of_path = function
   | Path.Papply (p1, p2) ->
       Longident.Lapply
         (Location.mknoloc (lid_of_path p1), Location.mknoloc (lid_of_path p2))
-  | Path.Pextra_ty (p, Pext_ty) -> lid_of_path p
+  | Path.Pextra_ty (p, Pext_ty) -> lid_of_path p [@untested]
   | Path.Pextra_ty (p, Punboxed_ty) ->
-    match p with
-    | Pident id -> Longident.Lident (Ident.name id ^ "#")
-    | Pdot (p, s) ->
-      Longident.Ldot (Location.mknoloc (lid_of_path p),
-                      Location.mknoloc(s ^ "#"))
-    | Papply _ | Pextra_ty _ -> assert false
+    (match p with
+     | Pident id -> Longident.Lident (Ident.name id ^ "#")
+     | Pdot (p, s) ->
+       Longident.Ldot (Location.mknoloc (lid_of_path p),
+                       Location.mknoloc(s ^ "#"))
+     | Papply _ | Pextra_ty _ -> assert false) [@untested]
 
 let is_unambiguous path env =
   let l = Env.find_shadowed_types path env in
@@ -837,7 +842,9 @@ let path_size path env =
 let rec get_best_path r env =
   match !r with
     Best p' -> p'
-  | Paths [] -> raise Not_found
+  (* Entries of [printing_map] are created with non-empty lists, and only
+     emptied below while they are evaluated. *)
+  | Paths [] -> raise Not_found [@untested]
   | Paths l ->
       r := Paths [];
       List.iter
@@ -983,7 +990,7 @@ end = struct
     String.Map.iter
       (fun constr out_idents ->
         match out_idents with
-        | [] -> ()
+        | [] -> () [@untested] (* Only non-empty lists are added. *)
         | [out_ident] ->
             fprintf ppf
               "@ @[<2>@{<hint>Hint@}:@ %a@ is an existential type@ \
@@ -1444,8 +1451,9 @@ end = struct
                 | Is_eq ->
                   let (f : ((b, s, (allowed * allowed)) C.morph)) = f in
                   Some f
+                (* The objects of a variable's morphisms agree. *)
                 | Is_not_eq ->
-                  fatal_error "Out_type.find_visible_morph_opt"
+                  fatal_error "Out_type.find_visible_morph_opt" [@untested]
             end
         | Desc.Amode _ -> None
       in
@@ -1497,7 +1505,9 @@ end = struct
               List.map (fun (P { dst = gdst; var = u; path = g }) ->
                 match C.equal_obj fsrc gdst with
                 | Is_eq -> P { dst; var = u; path = C.compose dst f g }
-                | Is_not_eq -> fatal_error "Out_type.paths_from_vlowers")
+                (* The objects of a variable's morphisms agree. *)
+                | Is_not_eq ->
+                  fatal_error "Out_type.paths_from_vlowers" [@untested])
                 (paths_to_visible ~stack fsrc w))
             v.desc_vlower
         in
@@ -1540,8 +1550,9 @@ end = struct
                 let fgh' = C.compose dst fg h' in
                 Paths.add visible_paths table (v, (K (gsrc, u))) fgh'
               ) (find_visible_morph_opt table gsrc u)
+            (* The objects of a variable's morphisms agree. *)
             | Is_not_eq ->
-              fatal_error "Out_type.find_path_from_description"
+              fatal_error "Out_type.find_path_from_description" [@untested]
           ) paths
 
   (** [add_visible_paths] is expensive and should be called once during
@@ -1764,9 +1775,12 @@ end = struct
         match mon0, mon1 with
         | Amodevar (Amorphvar (v, _)), Amodevar (Amorphvar (u, _)) ->
           Simple_name { target = u; src = v; via }
+        (* [construct_edge_condition] checked that one part of both ends
+           is a variable. *)
         | _, _ ->
           fatal_error
             "Out_type.construct_name: edge without variable endpoints"
+          [@untested]
 
   let construct_comonadic_name :
       visible_pair
@@ -2511,7 +2525,7 @@ module Aliases = struct
     match get_desc ty with
     | Tvariant row -> not (static_row row)
     | Tobject _ -> opened_object ty
-    | _ -> false
+    | _ -> false [@untested] (* Only called on objects and variants. *)
 
   let rec mark_loops_rec visited ty =
     let px = proxy ty in
@@ -2847,7 +2861,8 @@ let rec tree_of_modal_typexp mode modal ty =
         (* This case should only happen when debugging the compiler *)
         Otyp_stuff "<Tsubst>"
     | Tlink _ ->
-        fatal_error "Out_type.tree_of_typexp"
+        (* [get_desc] follows links. *)
+        fatal_error "Out_type.tree_of_typexp" [@untested]
     | Tpoly (ty, []) | Trepr (ty, []) ->
         tree_of_acc_typexp mode acc_mode ty
     | Tpoly (ty, tyl) ->
@@ -2887,7 +2902,9 @@ let rec tree_of_modal_typexp mode modal ty =
                    sort_vars tyl
                with
                | result -> result
-               | exception Invalid_argument _ -> false
+               (* Typing builds [Trepr]s with a sort variable for each
+                  univar. *)
+               | exception Invalid_argument _ -> false [@untested]
              in
              if sorts_match then begin
                let tyl = List.map Transient_expr.repr tyl in
@@ -2977,7 +2994,7 @@ and tree_of_qsvs qtvs =
       match v.desc with
       | Tunivar _ ->
         Some (Variable_names.name_of_type Variable_names.new_name v)
-      | _ -> None)
+      | _ -> None [@untested] (* [sorts_match] checked they are univars. *))
     qtvs
 
 and tree_of_row_field (l, f) =
@@ -3073,7 +3090,8 @@ and tree_of_typobject mode fi nm =
       let (p', s) = best_type_path p in
       assert (s = Id);
       Otyp_class (tree_of_path (Some Type) p', args)
-  | _ -> fatal_error "Out_type.tree_of_typobject"
+  (* The arguments of an object abbreviation start with its row. *)
+  | _ -> fatal_error "Out_type.tree_of_typobject" [@untested]
 
 and tree_of_typfields rest = function
   | [] ->
@@ -3081,7 +3099,8 @@ and tree_of_typfields rest = function
         match get_desc rest with
         | Tvar _ | Tunivar _ | Tconstr _-> true
         | Tnil -> false
-        | _ -> fatal_error "typfields (1)"
+        (* Rows of objects end with a variable, [Tnil] or an abbreviation. *)
+        | _ -> fatal_error "typfields (1)" [@untested]
       in
       ([], open_row)
   | field :: l ->
@@ -3201,7 +3220,8 @@ let tree_of_label l =
           let open With_regionality.Comonadic in
           match equate mode legacy with
           | Ok () -> Om_mutable (None, atomic)
-          | Error _ -> Om_mutable (Some "<non-legacy>", atomic)
+          (* Mutable fields are always declared at the legacy mode. *)
+          | Error _ -> Om_mutable (Some "<non-legacy>", atomic) [@untested]
         in
         mut
     | Immutable -> Om_immutable
@@ -3317,9 +3337,11 @@ let tree_of_type_decl id decl =
     | Otyp_var (ot_non_gen, ot_name) ->
         {ot_non_gen; ot_name;
          ot_variance; ot_injectivity; ot_rec; ot_jkind}
+    (* Parameters are named, so they are printed as variables, even when
+       constrained. *)
     | _ ->
         {ot_non_gen=false; ot_name="?";
-         ot_variance; ot_injectivity; ot_rec; ot_jkind}
+         ot_variance; ot_injectivity; ot_rec; ot_jkind} [@untested]
   in
   let type_defined decl =
     let abstr =
@@ -3561,7 +3583,7 @@ let prepared_tree_of_extension_constructor
   let type_param =
     function
     | Otyp_var (_, id) -> id
-    | _ -> "?"
+    | _ -> "?" [@untested] (* Parameters are named, as for type declarations. *)
   in
   let param_scope f =
     match ext.ext_ret_type with
@@ -3844,9 +3866,10 @@ let tree_of_class_param param variance =
   | Otyp_var (ot_non_gen, ot_name) ->
       {ot_non_gen; ot_name; ot_variance = fst ot_variance;
        ot_injectivity = snd ot_variance; ot_rec = false; ot_jkind}
+  (* Parameters are named, as for type declarations. *)
   | _ ->
       {ot_non_gen=false; ot_name="?"; ot_variance = fst ot_variance;
-       ot_injectivity = snd ot_variance; ot_rec = false; ot_jkind}
+       ot_injectivity = snd ot_variance; ot_rec = false; ot_jkind} [@untested]
 
 let class_variance =
   let open Variance in let open Asttypes in
@@ -4002,6 +4025,7 @@ let with_hidden_items ids f =
 let add_sigitem env x =
   Env.add_signature (Signature_group.flatten x) env
 
+(* [Mtype] sets this when it is initialized. *)
 let expand_module_type =
   ref ((fun _env _mty -> assert false) :
       Env.t -> module_type -> module_type)
@@ -4372,5 +4396,7 @@ let prepare_class_type cty = prepare_class_type [] cty
 
 let tree_of_type_path p =
   let (p', s) = best_type_path p in
-  let p'' = if (s = Id) then p' else p in
+  (* Callers pass paths of variants and records, which are not
+     abbreviations. *)
+  let p'' = if (s = Id) then p' else p [@untested] in
   tree_of_path p''

@@ -12,6 +12,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (* warn on fragile matches *)
 [@@@warning "+4"]
 
@@ -89,6 +91,10 @@ module Hint_for_solver (* : Solver_intf.Hint *) = struct
         container, Contains_l (Monadic, { containing; contained = pp })
 
     include Magic_allow_disallow (struct
+      (* Magic_allow_disallow only uses these for type-checking: at runtime they
+         are replaced by [Obj.magic]. *)
+      [@@@untested]
+
       type (_, _, 'd) sided = 'd t constraint 'd = 'l * 'r
 
       let allow_left : type l r. (allowed * r) t -> (l * r) t =
@@ -197,6 +203,10 @@ module Hint_for_solver (* : Solver_intf.Hint *) = struct
     let min : _ t = Unknown
 
     include Magic_allow_disallow (struct
+      (* Magic_allow_disallow only uses these for type-checking: at runtime they
+         are replaced by [Obj.magic]. *)
+      [@@@untested]
+
       type (_, _, 'd) sided = 'd t constraint 'd = 'l * 'r
 
       let allow_left : type l r. (allowed * r) t -> (l * r) t =
@@ -1219,9 +1229,10 @@ module Lattices = struct
     | Contention_op -> true
     | Visibility_op -> true
     | Staticity_op -> true
-    | Monadic_op -> true
-    | Comonadic_with_locality -> false
-    | Comonadic_with_regionality -> false
+    (* Errors are reported per axis, so [Report] never asks about products. *)
+    | Monadic_op -> true [@untested]
+    | Comonadic_with_locality -> false [@untested]
+    | Comonadic_with_regionality -> false [@untested]
 
   let print_obj : type a. _ -> a obj -> unit =
    fun ppf -> function
@@ -1399,17 +1410,18 @@ module Lattices = struct
 
   (* Returns an arbitrary element of a given object *)
   let arbitrary : type a. a obj -> a = function
-    | Locality -> Locality.min
-    | Regionality -> Regionality.min
-    | Uniqueness_op -> Uniqueness_op.min
-    | Contention_op -> Contention_op.min
-    | Visibility_op -> Visibility_op.min
-    | Linearity -> Linearity.min
-    | Portability -> Portability.min
-    | Forkable -> Forkable.min
-    | Yielding -> Yielding.min
-    | Statefulness -> Statefulness.min
-    | Staticity_op -> Staticity_op.min
+    (* Only used on products, by [Simple_morph.lift_max] and [lift_min]. *)
+    | Locality -> Locality.min [@untested]
+    | Regionality -> Regionality.min [@untested]
+    | Uniqueness_op -> Uniqueness_op.min [@untested]
+    | Contention_op -> Contention_op.min [@untested]
+    | Visibility_op -> Visibility_op.min [@untested]
+    | Linearity -> Linearity.min [@untested]
+    | Portability -> Portability.min [@untested]
+    | Forkable -> Forkable.min [@untested]
+    | Yielding -> Yielding.min [@untested]
+    | Statefulness -> Statefulness.min [@untested]
+    | Staticity_op -> Staticity_op.min [@untested]
     | Monadic_op -> Monadic_op.min
     | Comonadic_with_locality -> Comonadic_with_locality.min
     | Comonadic_with_regionality -> Comonadic_with_regionality.min
@@ -1842,6 +1854,9 @@ module Lattices_mono = struct
       | Regional_to_local_regionality -> Local_to_regional_regionality
       | Regional_to_global_regionality -> Regional_to_local_regionality
 
+    (* The [allow_*] and [disallow_*] functions marked [@@untested] are only
+       used by the argument of [Magic_allow_disallow] in [Lattices_mono], which
+       replaces them by [Obj.magic] at runtime. *)
     let allow_left : type a b l r. (a, b, allowed * r) t -> (a, b, l * r) t =
       function
       | Local_to_regional -> Local_to_regional
@@ -1849,6 +1864,7 @@ module Lattices_mono = struct
       | Regional_to_local -> Regional_to_local
       | Local_to_regional_regionality -> Local_to_regional_regionality
       | Regional_to_local_regionality -> Regional_to_local_regionality
+    [@@untested]
 
     let allow_right : type a b l r. (a, b, l * allowed) t -> (a, b, l * r) t =
       function
@@ -1857,14 +1873,20 @@ module Lattices_mono = struct
       | Regional_to_global -> Regional_to_global
       | Regional_to_local_regionality -> Regional_to_local_regionality
       | Regional_to_global_regionality -> Regional_to_global_regionality
+    [@@untested]
 
+    (* [disallow_left] and [disallow_right] are only used by
+       [Core_morph.lift_r] and [lift_l], which never see the morphisms of the
+       [@untested] arms (not reached by the compositions in
+       oxcaml/tests/typing/mode_compose_test.ml). *)
     let disallow_left : type a b l r.
         (a, b, l * r) t -> (a, b, disallowed * r) t = function
-      | Local_to_regional -> Local_to_regional
+      | Local_to_regional -> Local_to_regional [@untested]
       | Regional_to_local -> Regional_to_local
       | Locality_as_regionality -> Locality_as_regionality
       | Regional_to_global -> Regional_to_global
-      | Local_to_regional_regionality -> Local_to_regional_regionality
+      | Local_to_regional_regionality ->
+        Local_to_regional_regionality [@untested]
       | Regional_to_local_regionality -> Regional_to_local_regionality
       | Regional_to_global_regionality -> Regional_to_global_regionality
 
@@ -1873,10 +1895,11 @@ module Lattices_mono = struct
       | Local_to_regional -> Local_to_regional
       | Regional_to_local -> Regional_to_local
       | Locality_as_regionality -> Locality_as_regionality
-      | Regional_to_global -> Regional_to_global
+      | Regional_to_global -> Regional_to_global [@untested]
       | Local_to_regional_regionality -> Local_to_regional_regionality
       | Regional_to_local_regionality -> Regional_to_local_regionality
-      | Regional_to_global_regionality -> Regional_to_global_regionality
+      | Regional_to_global_regionality ->
+        Regional_to_global_regionality [@untested]
 
     type ('a, 'b, 'd) maybe_allowed_right =
       | Allowed_right :
@@ -2044,6 +2067,9 @@ module Lattices_mono = struct
           (** Dualize the comonadic fragment to the monadic fragment. The
               areality axis is ignored, the staticity axis is set to max. *)
 
+    (* The [allow_*] and [disallow_*] functions marked [@@untested] are only
+       used by the argument of [Magic_allow_disallow] in [Lattices_mono], which
+       replaces them by [Obj.magic] at runtime. *)
     let allow_left : type a b l r. (a, b, allowed * r) t -> (a, b, l * r) t =
       function
       | Locality_restricted m ->
@@ -2057,6 +2083,7 @@ module Lattices_mono = struct
       | Statefulness_to_visibility_op -> Statefulness_to_visibility_op
       | Monadic_op_to_comonadic_min -> Monadic_op_to_comonadic_min
       | Comonadic_to_monadic_op_min a -> Comonadic_to_monadic_op_min a
+    [@@untested]
 
     let allow_right : type a b l r. (a, b, l * allowed) t -> (a, b, l * r) t =
       function
@@ -2071,6 +2098,7 @@ module Lattices_mono = struct
       | Statefulness_to_visibility_op -> Statefulness_to_visibility_op
       | Comonadic_to_monadic_op_max a -> Comonadic_to_monadic_op_max a
       | Monadic_op_to_comonadic_max -> Monadic_op_to_comonadic_max
+    [@@untested]
 
     let disallow_left : type a b l r.
         (a, b, l * r) t -> (a, b, disallowed * r) t = function
@@ -2087,6 +2115,7 @@ module Lattices_mono = struct
       | Comonadic_to_monadic_op_min a -> Comonadic_to_monadic_op_min a
       | Monadic_op_to_comonadic_max -> Monadic_op_to_comonadic_max
       | Comonadic_to_monadic_op_max a -> Comonadic_to_monadic_op_max a
+    [@@untested]
 
     let disallow_right : type a b l r.
         (a, b, l * r) t -> (a, b, l * disallowed) t = function
@@ -2103,6 +2132,7 @@ module Lattices_mono = struct
       | Comonadic_to_monadic_op_min a -> Comonadic_to_monadic_op_min a
       | Monadic_op_to_comonadic_max -> Monadic_op_to_comonadic_max
       | Comonadic_to_monadic_op_max a -> Comonadic_to_monadic_op_max a
+    [@@untested]
 
     let src : type a b d. (a, b, d) t -> a obj = function
       | Locality_restricted m -> Locality_morph.src_restricted m
@@ -2343,14 +2373,18 @@ module Lattices_mono = struct
         Locality_restricted (Locality_morph.right_adjoint m)
       | Locality_full m -> Locality_full (Locality_morph.right_adjoint m)
       | Uniqueness_op_to_linearity -> Linearity_to_uniqueness_op
-      | Linearity_to_uniqueness_op -> Uniqueness_op_to_linearity
+      (* The following are the right adjoints of left morphisms from comonadic
+         to monadic axes, which [Mode]'s operations only build on the right
+         ([comonadic_to_monadic_min]): the solver never needs them. *)
+      | Linearity_to_uniqueness_op -> Uniqueness_op_to_linearity [@untested]
       | Contention_op_to_portability -> Portability_to_contention_op
-      | Portability_to_contention_op -> Contention_op_to_portability
+      | Portability_to_contention_op -> Contention_op_to_portability [@untested]
       | Visibility_op_to_statefulness -> Statefulness_to_visibility_op
-      | Statefulness_to_visibility_op -> Visibility_op_to_statefulness
+      | Statefulness_to_visibility_op ->
+        Visibility_op_to_statefulness [@untested]
       | Monadic_op_to_comonadic_min ->
         Comonadic_to_monadic_op_max (comonadic_obj_areality dst)
-      | Comonadic_to_monadic_op_min _ -> Monadic_op_to_comonadic_max
+      | Comonadic_to_monadic_op_min _ -> Monadic_op_to_comonadic_max [@untested]
 
     let left_adjoint : type a b l.
         b obj -> (a, b, l * allowed) t -> (b, a, allowed * disallowed) t =
@@ -2727,7 +2761,9 @@ module Lattices_mono = struct
         (a comonadic_with, b comonadic_with, l * r) compose_result = function
       | Locality_morph.Id -> Id
       | Locality_morph.Morph lm -> Morph (Locality_full lm)
-      | Locality_morph.Disallowed -> Disallowed
+      | Locality_morph.Disallowed -> Disallowed [@untested]
+    (* Not reached by the compositions of generated morphisms in
+         oxcaml/tests/typing/mode_compose_test.ml. *)
 
     (** Closest-to-identity morphism between full product objects, as enforced
         by the [Axis.t] arguments. No guarantees can be made over the behavior
@@ -2919,12 +2955,16 @@ module Lattices_mono = struct
               appear on either side to ensure that there are a finite number of
               morphisms we can encounter in practice. *)
 
+    (* The [allow_*] and [disallow_*] functions marked [@@untested] are only
+       used by the argument of [Magic_allow_disallow] in [Lattices_mono], which
+       replaces them by [Obj.magic] at runtime. *)
     let allow_left : type a b l r. (a, b, allowed * r) t -> (a, b, l * r) t =
       function
       | Id -> Id
       | Core m -> Core (Core_morph.allow_left m)
       | Meet_const c -> Meet_const c
       | Meet_const_core (c, m) -> Meet_const_core (c, Core_morph.allow_left m)
+    [@@untested]
 
     let allow_right : type a b l r. (a, b, l * allowed) t -> (a, b, l * r) t =
       function
@@ -2932,6 +2972,7 @@ module Lattices_mono = struct
       | Core m -> Core (Core_morph.allow_right m)
       | Imply_const c -> Imply_const c
       | Core_imply_const (m, c) -> Core_imply_const (Core_morph.allow_right m, c)
+    [@@untested]
 
     let rec disallow_left : type a b l r.
         (a, b, l * r) t -> (a, b, disallowed * r) t = function
@@ -2946,6 +2987,7 @@ module Lattices_mono = struct
         let mb = disallow_left mb in
         let ma = disallow_left ma in
         Compose (mb, ma)
+    [@@untested]
 
     let rec disallow_right : type a b l r.
         (a, b, l * r) t -> (a, b, l * disallowed) t = function
@@ -2961,6 +3003,7 @@ module Lattices_mono = struct
         let mb = disallow_right mb in
         let ma = disallow_right ma in
         Compose (mb, ma)
+    [@@untested]
 
     let rec src : type a b d. b obj -> (a, b, d) t -> a obj =
      fun dst f ->
@@ -3175,7 +3218,7 @@ module Lattices_mono = struct
         b obj -> (a, b, l * disallowed) t -> a -> (a, b, l * disallowed) t =
      fun dst m c ->
       match m with
-      | Id -> Meet_const c
+      | Id -> Meet_const c [@untested] (* [compose] handles this case first *)
       | Core m ->
         let c = Core_morph.commute_meet_const_from_right dst m c in
         Meet_const_core (c, m)
@@ -3191,7 +3234,7 @@ module Lattices_mono = struct
         b obj -> b -> (a, b, disallowed * r) t -> (a, b, disallowed * r) t =
      fun dst c m ->
       match m with
-      | Id -> Imply_const c
+      | Id -> Imply_const c [@untested] (* [compose] handles this case first *)
       | Core m ->
         begin match Core_morph.maybe_allowed_right m with
         | Not_allowed_right -> Compose (Imply_const c, Core m)
@@ -3199,7 +3242,9 @@ module Lattices_mono = struct
           let c = Core_morph.commute_imply_from_left dst c m' in
           Core_imply_const (m, c)
         end
-      | Imply_const c' -> Imply_const (meet dst c c')
+      | Imply_const c' ->
+        Imply_const (meet dst c c')
+        [@untested] (* [compose] handles this case first *)
       | Core_imply_const (m, c') ->
         begin match Core_morph.maybe_allowed_right m with
         | Not_allowed_right -> Compose (Imply_const c, Core_imply_const (m, c'))
@@ -3207,7 +3252,9 @@ module Lattices_mono = struct
           let c = Core_morph.commute_imply_from_left dst c m' in
           Core_imply_const (m, meet (Core_morph.src m) c c')
         end
-      | Meet_const _ as m -> Compose (Imply_const c, m)
+      | Meet_const _ as m ->
+        Compose (Imply_const c, m)
+        [@untested] (* [compose] handles this case first *)
       | Meet_const_core _ as m -> Compose (Imply_const c, m)
       | Compose _ as m -> Compose (Imply_const c, m)
 
@@ -3321,7 +3368,7 @@ module Lattices_mono = struct
         c obj -> (b, c, d) t -> (a, b, d) Core_morph.t -> (a, c, d) t =
      fun dst m1 m2 ->
       match m1 with
-      | Id -> Core m2
+      | Id -> Core m2 [@untested] (* [compose] handles this case first *)
       | Core m1 -> compose_core dst m1 m2
       | Imply_const c1 ->
         begin match Core_morph.maybe_allowed_right m2 with
@@ -3330,6 +3377,7 @@ module Lattices_mono = struct
           let c1 = Core_morph.commute_imply_from_left dst c1 m2' in
           Core_imply_const (m2, c1)
         end
+        [@untested] (* [compose] handles this case first *)
       | Core_imply_const (m1, c1) ->
         begin match Core_morph.maybe_allowed_right m2 with
         | Not_allowed_right -> Compose (Core_imply_const (m1, c1), Core m2)
@@ -3339,7 +3387,9 @@ module Lattices_mono = struct
           let m = compose_core dst m1 m2 in
           compose_imply_const_right dst m c1
         end
-      | Meet_const c1 -> Meet_const_core (c1, m2)
+      | Meet_const c1 ->
+        Meet_const_core (c1, m2)
+        [@untested] (* [compose] handles this case first *)
       | Meet_const_core (c1, m1) ->
         compose_meet_const_left dst c1 (compose_core dst m1 m2)
       | Compose _ as m1 -> Compose (m1, Core m2)
@@ -3348,14 +3398,19 @@ module Lattices_mono = struct
         c obj -> (b, c, d) Core_morph.t -> (a, b, d) t -> (a, c, d) t =
      fun dst m1 m2 ->
       match m2 with
-      | Id -> Core m1
-      | Core m2 -> compose_core dst m1 m2
-      | Imply_const c2 -> Core_imply_const (m1, c2)
+      | Id -> Core m1 [@untested] (* [compose] handles this case first *)
+      | Core m2 ->
+        compose_core dst m1 m2
+        [@untested] (* [compose] handles this case first *)
+      | Imply_const c2 ->
+        Core_imply_const (m1, c2)
+        [@untested] (* [compose] handles this case first *)
       | Core_imply_const (m2, c2) ->
         compose_imply_const_right dst (compose_core dst m1 m2) c2
       | Meet_const c2 ->
-        let c2 = Core_morph.commute_meet_const_from_right dst m1 c2 in
-        Meet_const_core (c2, m1)
+        (let c2 = Core_morph.commute_meet_const_from_right dst m1 c2 in
+         Meet_const_core (c2, m1))
+        [@untested] (* [compose] handles this case first *)
       | Meet_const_core (c2, m2) ->
         let c2 = Core_morph.commute_meet_const_from_right dst m1 c2 in
         let m = compose_core dst m1 m2 in
@@ -3534,6 +3589,10 @@ module Lattices_mono = struct
             we can encounter in practice. *)
 
   include Magic_allow_disallow (struct
+    (* Magic_allow_disallow only uses these for type-checking: at runtime they
+       are replaced by [Obj.magic]. *)
+    [@@@untested]
+
     type ('a, 'b, 'd) sided = ('a, 'b, 'd) morph constraint 'd = _ * _
 
     let allow_left : type a b l r.
@@ -3629,12 +3688,15 @@ module Lattices_mono = struct
         let Refl = equal_obj src1 src2 |> Misc.get_eq_exn in
         let c = Axis.compare ax1 ax2 in
         if c <> 0
-        then c
+        then c [@untested] (* the axis of a product determines its object *)
         else
           let Refl = Axis.equal ax1 ax2 |> Misc.get_eq_exn in
           Simple_morph.compare_total dst m1 m2
-    | Simple_proj _, _ -> -1
-    | _, Simple_proj _ -> 1
+    (* Only against [Compose], which compositions of generated morphisms never
+       produce at the type of a [Simple_proj] (see
+       oxcaml/tests/typing/mode_compose_test.ml). *)
+    | Simple_proj _, _ -> (-1 [@untested])
+    | _, Simple_proj _ -> (1 [@untested])
     | Max_with_simple (ax1, m1), Max_with_simple (ax2, m2) ->
       let c = Axis.compare ax1 ax2 in
       if c <> 0
@@ -3679,7 +3741,9 @@ module Lattices_mono = struct
       | Misc.Is_not_eq -> Misc.Is_not_eq
       | Misc.Is_eq -> (
         match Axis.equal ax1 ax2 with
-        | Misc.Is_not_eq -> Misc.Is_not_eq
+        | Misc.Is_not_eq ->
+          Misc.Is_not_eq
+          [@untested] (* the axis of a product determines its object *)
         | Misc.Is_eq -> (
           match Simple_morph.equal dst m1 m2 with
           | Misc.Is_eq -> Misc.Is_eq
@@ -3760,7 +3824,9 @@ module Lattices_mono = struct
     | Min_with_simple (ax, m) ->
       let mid = proj_obj ax dst in
       Simple_proj (Simple_morph.right_adjoint mid m, ax, dst)
-    | Const_min _ -> Const_max dst
+    (* [Mode]'s operations don't build constant morphisms whose adjoints the
+       solver needs. *)
+    | Const_min _ -> Const_max dst [@untested]
 
   let left_adjoint : type a b l.
       b obj -> (a, b, l * allowed) morph -> (b, a, allowed * disallowed) morph =
@@ -3772,7 +3838,8 @@ module Lattices_mono = struct
     | Max_with_simple (ax, m) ->
       let mid = proj_obj ax dst in
       Simple_proj (Simple_morph.left_adjoint mid m, ax, dst)
-    | Const_max _ -> Const_min dst
+    | Const_max _ -> Const_min dst [@untested]
+  (* See [right_adjoint]. *)
 
   let const_max_or_apply : type a c p r.
       c obj ->
@@ -3971,7 +4038,9 @@ module Lattices_mono = struct
     | _, Core_imply_const (Locality_restricted _, _), _, _ -> .
     | _, Compose _, _, _ -> Compose (m0, m1)
     | _, _, _, _ -> .
-  [@@warning "-4"]
+  [@@warning "-4"] [@@untested]
+  (* Not reached by the compositions of generated morphisms in
+     oxcaml/tests/typing/mode_compose_test.ml. *)
 
   let compose : type a b c d.
       c obj -> (b, c, d) morph -> (a, b, d) morph -> (a, c, d) morph =
@@ -4070,15 +4139,17 @@ module Lattices_mono = struct
     | _, Simple_proj (Core (Locality_restricted _), _, _) -> .
     | _, Simple_proj (Meet_const_core (_, Locality_restricted _), _, _) -> .
     | _, Simple_proj (Core_imply_const (Locality_restricted _, _), _, _) -> .
-    | _, Simple_proj (Compose _, _, _) -> Compose (m0, m1)
+    (* The following are not reached by the compositions of generated
+       morphisms in oxcaml/tests/typing/mode_compose_test.ml. *)
+    | _, Simple_proj (Compose _, _, _) -> Compose (m0, m1) [@untested]
     | Max_with_simple (ax0, m0'), Max_with_simple (ax1, _) ->
-      refute_compose_and_with dst ax0 m0' ax1 m0 m1
+      refute_compose_and_with dst ax0 m0' ax1 m0 m1 [@untested]
     | Max_with_simple (ax0, m0'), Min_with_simple (ax1, _) ->
-      refute_compose_and_with dst ax0 m0' ax1 m0 m1
+      refute_compose_and_with dst ax0 m0' ax1 m0 m1 [@untested]
     | Min_with_simple (ax0, m0'), Max_with_simple (ax1, _) ->
-      refute_compose_and_with dst ax0 m0' ax1 m0 m1
+      refute_compose_and_with dst ax0 m0' ax1 m0 m1 [@untested]
     | Min_with_simple (ax0, m0'), Min_with_simple (ax1, _) ->
-      refute_compose_and_with dst ax0 m0' ax1 m0 m1
+      refute_compose_and_with dst ax0 m0' ax1 m0 m1 [@untested]
     | _, _ -> .
   [@@warning "-4"]
 
@@ -4277,7 +4348,9 @@ module Lattices_mono = struct
       | Compose (mb, ma) ->
         begin match find_responsible_axis_proj_simple mb ax with
         | None_responsible -> None_responsible
-        | All_responsible -> All_responsible
+        | All_responsible -> All_responsible [@untested]
+        (* Not reached by the compositions of generated morphisms in
+           oxcaml/tests/typing/mode_responsible_axis_test.ml. *)
         | Axis ax -> find_responsible_axis_proj_simple ma ax
         end
 
@@ -4288,7 +4361,9 @@ module Lattices_mono = struct
      fun m ax ->
       match m with
       | Simple m -> find_responsible_axis_proj_simple m ax
-      | Simple_proj (_, ax, _) -> Axis ax
+      | Simple_proj (_, ax, _) -> Axis ax [@untested]
+      (* Not reached by the compositions of generated morphisms in
+         oxcaml/tests/typing/mode_responsible_axis_test.ml. *)
       | Max_with_simple (m_ax, _) ->
         begin match Axis.equal m_ax ax with
         | Misc.Is_not_eq -> None_responsible
@@ -4317,18 +4392,22 @@ module Lattices_mono = struct
       | Const_max _ | Const_min _ | Const _ -> None_responsible
       | Compose (mb, ma) -> (
         match find_responsible_axis_all mb with
-        | None_responsible -> None_responsible
+        | None_responsible -> None_responsible [@untested]
         | All_responsible -> find_responsible_axis_all ma
-        | Axis ax -> find_responsible_axis_proj ma ax)
+        | Axis ax -> find_responsible_axis_proj ma ax [@untested])
+    (* The [@untested] cases are not reached by the compositions of
+         generated morphisms in
+         oxcaml/tests/typing/mode_responsible_axis_test.ml. *)
   end
 end
 
 module For_testing = struct
   open Lattices_mono
 
-  let ( let* ) xs f = List.concat_map f xs
+  let ( let* ) xs f = List.concat_map f xs [@@untested]
+  (* Only used by [check_composition_jobs]. *)
 
-  let ( let+ ) xs f = List.map f xs
+  let ( let+ ) xs f = List.map f xs [@@untested]
 
   type error =
     | Composition_check_failed :
@@ -4361,6 +4440,8 @@ module For_testing = struct
       print_obj source print_obj middle print_obj target (print_morph target) f
       (print_morph middle) g (print_morph target) result (print source) input
       (print target) expected (print target) actual
+  [@@untested]
+  (* only on test failures *)
 
   let check_compose : type a b c.
       full:bool ->
@@ -4391,9 +4472,13 @@ module For_testing = struct
                  expected;
                  actual
                })
+          [@untested] (* only on test failures *)
         else check_inputs inputs
     in
     check_inputs (get_elements ~full src)
+  [@@untested]
+  (* Run by testsuite/tests/typing-modes/test_morph_compose.ml, a native test
+     whose coverage isn't recorded. *)
 
   let check_composition_jobs ~full () =
     let* (Obj dst) = all_objs in
@@ -4407,10 +4492,14 @@ module For_testing = struct
           let src = src mid g in
           begin match check_compose ~full src mid dst f g with
           | Ok () -> check_morphs morphs
-          | Error _ as error -> error
+          | Error _ as error -> error [@untested]
+          (* only on test failures *)
           end
       in
       check_morphs morphs_to_mid
+  [@@untested]
+  (* Run by testsuite/tests/typing-modes/test_morph_compose.ml, a native test
+     whose coverage isn't recorded. *)
 end
 
 module C = Lattices_mono
@@ -4440,8 +4529,11 @@ module Axis = C.Axis
 
 type nonrec 'a simple_error = 'a simple_error
 
+(* Set by [Printtyp] before any error is printed. *)
 let print_longident =
-  ref (fun _ _ -> assert false : Fmt.formatter -> Longident.t -> unit)
+  ref
+    ((fun _ _ -> assert false) [@untested]
+      : Fmt.formatter -> Longident.t -> unit)
 
 module Report = struct
   open Hint
@@ -4471,8 +4563,9 @@ module Report = struct
   let print_bug ?explanation () ppf =
     let print_explanation ppf = function
       | None -> ()
-      | Some explanation ->
-        Fmt.fprintf ppf " (%a)" Fmt.pp_print_text explanation
+      | Some explanation -> (
+        (* Only for internal errors of hint reporting. *)
+        Fmt.fprintf ppf " (%a)" Fmt.pp_print_text explanation [@untested])
     in
     Fmt.pp_force_newline ppf ();
     Fmt.fprintf ppf
@@ -4485,6 +4578,7 @@ module Report = struct
     Misc.output_of_doc_print
       (fun ppf () -> print_bug ?explanation () ppf)
       stderr ()
+  [@@untested]
 
   (** Convert Solver error to report. *)
   module Of_solver = struct
@@ -4508,14 +4602,16 @@ module Report = struct
       | Meet ->
         if C.le a_obj other x
         then begin
-          if C.le a_obj other y then print_bug_stderr ();
+          (* In a valid error, [other] is not on the same side of both [x] and
+             [y]. *)
+          if C.le a_obj other y then print_bug_stderr () [@untested];
           `Second
         end
         else `First
       | Join ->
         if C.le a_obj x other
         then begin
-          if C.le a_obj y other then print_bug_stderr ();
+          if C.le a_obj y other then print_bug_stderr () [@untested];
           `Second
         end
         else `First
@@ -4551,7 +4647,13 @@ module Report = struct
      fun obj side a morph_hint morph ~other ahint res ->
       let src = C.src obj morph in
       match res with
-      | None_responsible -> a, Irrelevant
+      | None_responsible ->
+        (* Unreachable: the output of the morphism on this axis is the bottom
+           (for left modes) or top (for right modes), and thus can't be
+           responsible for the error; [choose_branch_axis] never chooses such
+           a branch. *)
+        (a, Irrelevant)
+        [@untested]
       | All_responsible ->
         let morph' = adjoint obj side morph in
         let other = C.apply src morph' other in
@@ -4930,6 +5032,7 @@ module Report = struct
       (l * r) const -> unit = function
     | Unknown ->
       print_bug ~explanation:"Unknown hint should not be printed" () ppf
+      [@untested]
     | Lazy_allocated_on_heap ->
       (match pp_desc with
       | Lazy ->
@@ -5009,7 +5112,7 @@ module Report = struct
       Fmt.fprintf ppf "it %t" (print_containing print_mod c)
     | Annotation _ ->
       print_bug ~explanation:"Annotation should be printed by print_ahint" ()
-        ppf
+        ppf [@untested]
     | Mod_unpack ->
       Fmt.fprintf ppf "unpacked first-class modules are always dynamic"
 
@@ -5025,6 +5128,7 @@ module Report = struct
    fun ~fixpoint pp -> function
     | Skip ->
       Some (print_bug ~explanation:"Skip hint should not be printed" (), pp)
+      [@untested]
     | Allocation _ ->
       Some
         ( print_bug
@@ -5033,6 +5137,7 @@ module Report = struct
                and should never be printed"
             (),
           pp )
+      [@untested]
     | Unknown -> None
     | Close_over (Comonadic, { closed = pp; _ }) ->
       print_pinpoint pp
@@ -5065,6 +5170,7 @@ module Report = struct
             ~explanation:"parameter to argument morphisms should not be printed"
             (),
           pp )
+      [@untested]
 
   let print_mode : type a.
       [`Actual | `Expected] -> a C.obj -> Fmt.formatter -> a -> unit =
@@ -5124,7 +5230,10 @@ module Report = struct
    fun src obj a b ->
     match C.equal_obj src obj with
     | Misc.Is_eq -> implements_morph obj (Simple Id) a b
-    | Misc.Is_not_eq -> false
+    | Misc.Is_not_eq ->
+      (* Unreachable: the hint is misplaced *)
+      false
+      [@untested]
 
   let implements_regionality_to_locality : type l r a b.
       (C.Regionality.t, C.Locality.t, l * r) C.Locality_morph.t ->
@@ -5139,7 +5248,9 @@ module Report = struct
       implements_morph obj (Simple (Core (Locality_restricted locality_morph)))
         a b
     | Comonadic_with_regionality, Comonadic_with_locality ->
+      (* Errors on products are reported per axis. *)
       implements_morph obj (Simple (Core (Locality_full locality_morph))) a b
+      [@untested]
     | _, _ -> implements_identity src obj a b
 
   let implements_locality_to_regionality : type l r a b.
@@ -5155,7 +5266,9 @@ module Report = struct
       implements_morph obj (Simple (Core (Locality_restricted locality_morph)))
         a b
     | Comonadic_with_locality, Comonadic_with_regionality ->
+      (* Errors on products are reported per axis. *)
       implements_morph obj (Simple (Core (Locality_full locality_morph))) a b
+      [@untested]
     | _, _ -> implements_identity src obj a b
 
   let equal_mode : type a b. a C.obj -> b C.obj -> a -> b -> bool =
@@ -5185,7 +5298,9 @@ module Report = struct
       (* These morphisms should never be skipped *)
       ~is_skip:false, ~fixpoint
     | Parameter_to_argument _ | Argument_to_parameter _ ->
-      if not (implements_identity src obj a b) then print_bug_stderr ();
+      (* The checks for internal errors below hold in valid hints. *)
+      if not (implements_identity src obj a b)
+      then print_bug_stderr () [@untested];
       ~is_skip:true, ~fixpoint
     | Skip | Crossing ->
       (* We only skip when the morphism changes the mode *)
@@ -5193,7 +5308,7 @@ module Report = struct
     | Allocation_r _ ->
       (* We check that the morphism is with_regionality_to_locality_r2g *)
       if not (implements_regionality_to_locality Regional_to_global src obj a b)
-      then print_bug_stderr ();
+      then print_bug_stderr () [@untested];
       (* We only skip when the morphism changes the mode, but allow for axis changes *)
       ( ~is_skip:(implements_locality_to_regionality Locality_as_regionality obj
                     src b a),
@@ -5201,7 +5316,7 @@ module Report = struct
     | Allocation_l _ ->
       (* We check that the morphism is with_regionality_to_locality_r2l *)
       if not (implements_regionality_to_locality Regional_to_local src obj a b)
-      then print_bug_stderr ();
+      then print_bug_stderr () [@untested];
       (* We only skip when the morphism changes the mode, but allow for axis changes *)
       ( ~is_skip:(implements_locality_to_regionality Locality_as_regionality obj
                     src b a),
@@ -5213,7 +5328,7 @@ module Report = struct
         not
           (implements_locality_to_regionality Locality_as_regionality src obj a
              b)
-      then print_bug_stderr ();
+      then print_bug_stderr () [@untested];
       ~is_skip:true, ~fixpoint
 
   let rec print_ahint : type a l r.
@@ -5248,14 +5363,16 @@ module Report = struct
       print_mode_with_side ~sub side obj ppf a;
       Some Mode
     | Irrelevant ->
-      if not sub
-      then
-        print_bug
-          ~explanation:
-            "the current mode is not responsible for the error, so must be \
-             inside a responsible morphism"
-          () ppf;
-      None
+      (* Unreachable: see [Of_solver.hint_apply]. *)
+      (if not sub
+       then
+         print_bug
+           ~explanation:
+             "the current mode is not responsible for the error, so must be \
+              inside a responsible morphism"
+           () ppf;
+       None)
+      [@untested]
     | Const c ->
       Fmt.fprintf ppf "%a@ because %a"
         (print_mode_with_side ~sub side obj)
@@ -5308,15 +5425,17 @@ module Report = struct
     let left ppf =
       match print_ahint_sided pp obj ppf actual with
       | None ->
-        print_bug_stderr ();
-        Mode
+        (print_bug_stderr ();
+         Mode)
+        [@untested]
       | Some hint -> hint
     in
     let right ppf =
       match print_ahint_sided pp obj ppf expected with
       | None ->
-        print_bug_stderr ();
-        Mode
+        (print_bug_stderr ();
+         Mode)
+        [@untested]
       | Some hint -> hint
     in
     { left; right }
@@ -5331,7 +5450,8 @@ type changes = S.changes
 let undo_changes = S.undo_changes
 
 (* To be filled in by [types.ml] *)
-let append_changes : (changes ref -> unit) ref = ref (fun _ -> assert false)
+let append_changes : (changes ref -> unit) ref =
+  ref ((fun _ -> assert false) [@untested])
 
 let set_append_changes f = append_changes := f
 
@@ -7104,6 +7224,10 @@ module Mode_with (Areality : Areality) = struct
   let rigid_level = Comonadic.rigid_level
 
   include Magic_allow_disallow (struct
+    (* Magic_allow_disallow only uses these for type-checking: at runtime they
+       are replaced by [Obj.magic]. *)
+    [@@@untested]
+
     type (_, _, 'd) sided = 'd t
 
     let allow_left { monadic; comonadic } =
@@ -7536,7 +7660,8 @@ module Mode_with (Areality : Areality) = struct
         then
           Z.add_zap_to_floor_to_zap_scope id (Z.morph_key_mon morph)
             (Z.Pmon (Monadic.join [monadic_upper; m]))
-            scope);
+            scope
+        else () [@untested]);
     Comonadic.iter_covariant comonadic (fun ~id ~level ~morph m ->
         if level <> generic_level
         then
@@ -7560,7 +7685,8 @@ module Mode_with (Areality : Areality) = struct
         then
           Z.add_zap_to_ceil_to_zap_scope id (Z.morph_key_co morph)
             (Z.Pco (Comonadic.meet [comonadic_upper; m]))
-            scope)
+            scope
+        else () [@untested])
 
   let add_mode_to_zap_scope ~arg m { visible } = visible := (arg, m) :: !visible
 
@@ -7620,6 +7746,10 @@ module Mode_with (Areality : Areality) = struct
     type nonrec 'd t = 'd t list
 
     include Magic_allow_disallow (struct
+      (* Magic_allow_disallow only uses these for type-checking: at runtime
+         they are replaced by [Obj.magic]. *)
+      [@@@untested]
+
       type (_, _, 'd) sided = 'd t
 
       let allow_left l = List.map allow_left l
@@ -7997,8 +8127,10 @@ module Modality = struct
       let set ax (Join_const a : _ Atom.t) (Join_const c) =
         Join_const (Axis.set ax a c)
 
+      (* For debugging only, like [Modality.Const.print]. *)
       let print ppf = function
         | Join_const c -> Fmt.fprintf ppf "join_const(%a)" Mode.Const.print c
+      [@@untested]
     end
 
     type t =
@@ -8033,9 +8165,9 @@ module Modality = struct
         Ok ()
       | Const _, Diff _ ->
         Misc.fatal_error
-          "inferred modality Diff should not be on the RHS of sub."
+          "inferred modality Diff should not be on the RHS of sub." [@untested]
       | Undefined, _ | _, Undefined ->
-        Misc.fatal_error "modality Undefined should not be in sub."
+        Misc.fatal_error "modality Undefined should not be in sub." [@untested]
 
     let apply_left : type r.
         ?is_contained_by:Hint.is_contained_by ->
@@ -8046,13 +8178,15 @@ module Modality = struct
       match t with
       | Const c -> Const.apply_left ?is_contained_by c x |> Mode.disallow_right
       | Undefined ->
-        Misc.fatal_error "modality Undefined should not be applied."
+        Misc.fatal_error "modality Undefined should not be applied." [@untested]
       | Diff (_, m) -> Mode.join [Mode.allow_right m; x]
 
+    (* For debugging only, like [Modality.print]. *)
     let print ppf = function
       | Const c -> Const.print ppf c
       | Undefined -> Fmt.fprintf ppf "undefined"
       | Diff _ -> Fmt.fprintf ppf "diff"
+    [@@untested]
 
     (* All zapping functions mutate [mm] and [m] to the degree that's sufficient
        to fix [subtract_mm m], and return it. [subtract] is antitone for [mm]
@@ -8060,7 +8194,8 @@ module Modality = struct
 
     let zap_to_floor = function
       | Const c -> c
-      | Undefined -> Misc.fatal_error "modality Undefined should not be zapped."
+      | Undefined ->
+        Misc.fatal_error "modality Undefined should not be zapped." [@untested]
       | Diff (mm, m) ->
         (* Ideally we will take [c = subtract_mm m] and zap it to floor.
            However, [subtract] requires [mm] to be constant. We get the ceil of
@@ -8087,7 +8222,12 @@ module Modality = struct
       | Const c -> Some c
       | Undefined ->
         Misc.fatal_error "modality Undefined should not be looked at"
-      | Diff _ -> None
+        [@untested]
+      | Diff _ ->
+        (* Unreachable: [Modality.to_const_opt] looks at the comonadic part
+           first, which is [Exactly] whenever the monadic part is [Diff]. *)
+        None
+        [@untested]
 
     let of_const c = Const c
 
@@ -8177,8 +8317,10 @@ module Modality = struct
       let set ax (Meet_const a : _ Atom.t) (Meet_const c) =
         Meet_const (Axis.set ax a c)
 
+      (* For debugging only, like [Modality.Const.print]. *)
       let print ppf = function
         | Meet_const c -> Fmt.fprintf ppf "meet_const(%a)" Mode.Const.print c
+      [@@untested]
     end
 
     type t =
@@ -8215,8 +8357,9 @@ module Modality = struct
       | Const _, Exactly _ ->
         Misc.fatal_error
           "inferred modaltiy Exactly should not be on the RHS of sub."
+        [@untested]
       | Undefined, _ | _, Undefined ->
-        Misc.fatal_error "modality Undefined should not be in sub."
+        Misc.fatal_error "modality Undefined should not be in sub." [@untested]
 
     let apply_left : type r.
         ?is_contained_by:Hint.is_contained_by ->
@@ -8227,7 +8370,7 @@ module Modality = struct
       match t with
       | Const c -> Const.apply_left ?is_contained_by c x |> Mode.disallow_right
       | Undefined ->
-        Misc.fatal_error "modality Undefined should not be applied."
+        Misc.fatal_error "modality Undefined should not be applied." [@untested]
       | Exactly (_mm, m) ->
         (* Ideally want to return [meet_(imply_mm m) x], which we can't do
            without binary mode solver, so instead we return [meet_m x] (See
@@ -8235,10 +8378,12 @@ module Modality = struct
            equal to [m]. *)
         Mode.disallow_right m
 
+    (* For debugging only, like [Modality.print]. *)
     let print ppf = function
       | Const c -> Const.print ppf c
       | Undefined -> Fmt.fprintf ppf "undefined"
       | Exactly _ -> Fmt.fprintf ppf "exactly"
+    [@@untested]
 
     let infer ~md_mode ~mode = Exactly (md_mode, mode)
 
@@ -8250,7 +8395,8 @@ module Modality = struct
 
     let zap_to_ceil = function
       | Const c -> c
-      | Undefined -> Misc.fatal_error "modality Undefined should not be zapped."
+      | Undefined ->
+        Misc.fatal_error "modality Undefined should not be zapped." [@untested]
       | Exactly (mm, m) ->
         (* Ideally we will take [c = imply_mm m] and zap it to ceil. However,
            [imply] requires [mm] to be constant. We get the floor of [mm] to
@@ -8275,7 +8421,8 @@ module Modality = struct
 
     let zap_to_floor = function
       | Const c -> c
-      | Undefined -> Misc.fatal_error "modality Undefined should not be zapped."
+      | Undefined ->
+        Misc.fatal_error "modality Undefined should not be zapped." [@untested]
       | Exactly (mm, m) ->
         (* The following zaps [mm] to ceil, which might conflict with future
            mode constraints on [mm]. We find constraining [mm] to [legacy] a
@@ -8291,6 +8438,7 @@ module Modality = struct
       | Const c -> Some c
       | Undefined ->
         Misc.fatal_error "modality Undefined should not be looked at"
+        [@untested]
       | Exactly _ -> None
 
     let of_const c = Const c
@@ -8421,8 +8569,10 @@ module Modality = struct
           if a1 = a2 then None else Some (Atom (ax, a2)))
         With_regionality.Axis.all
 
+    (* For debugging only (see its documentation): used by [-dtypedtree]. *)
     let print ppf { monadic; comonadic } =
       Fmt.fprintf ppf "%a;%a" Monadic.print monadic Comonadic.print comonadic
+    [@@untested]
   end
 
   type t = (Monadic.t, Comonadic.t) monadic_comonadic
@@ -8453,8 +8603,10 @@ module Modality = struct
 
   let equate m1 m2 = try_with_log (equate_from_submode sub_log m1 m2)
 
+  (* For debugging only (see its documentation). *)
   let print ppf ({ monadic; comonadic } : t) =
     Fmt.fprintf ppf "%a;%a" Monadic.print monadic Comonadic.print comonadic
+  [@@untested]
 
   let infer ~md_mode ~mode : t =
     let comonadic =
@@ -8616,8 +8768,11 @@ module Crossing = struct
     let meet (Modality (Join_const c1)) (Modality (Join_const c2)) =
       Modality (Join_const (Mode.Const.join c1 c2))
 
+    (* Prints the representation, for debugging only: [Crossing.print] is
+       the user-facing printer. *)
     let print ppf (Modality m) =
       Fmt.fprintf ppf "Modality %a" Modality.Const.print m
+    [@@untested]
   end
 
   module Comonadic = struct
@@ -8742,8 +8897,11 @@ module Crossing = struct
     let meet (Modality (Meet_const c1)) (Modality (Meet_const c2)) =
       Modality (Meet_const (Mode.Const.meet c1 c2))
 
+    (* Prints the representation, for debugging only: [Crossing.print] is
+       the user-facing printer. *)
     let print ppf (Modality m) =
       Fmt.fprintf ppf "Modality %a" Modality.Const.print m
+    [@@untested]
   end
 
   module Axis = struct

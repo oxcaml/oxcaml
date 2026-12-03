@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 module Style = Misc.Style
 module Fmt = Format_doc
 module Printtyp = Printtyp.Doc
@@ -31,7 +33,7 @@ module Context = struct
         let rec subm path = function
           | [] -> path
           | Module id :: rem -> subm (Path.Pdot (path, Ident.name id)) rem
-          | _ -> assert false
+          | _ -> assert false (* contexts of modules only *)
         in subm (Path.Pident id) rem
     | _ -> assert false
 
@@ -128,9 +130,16 @@ module Runtime_coercion = struct
           (first_change_under (InBody::path)) res
     | Tcoerce_none -> None
     | Tcoerce_alias _ | Tcoerce_primitive _ | Tcoerce_kindtemplate _ -> None
+      [@untested]
+      (* these coercions are only made for the items of signatures (see
+         [Includemod.signature_components] and
+         [Includecore.value_descriptions]), which [first_non_id] matches
+         before calling [first_change_under] *)
     | Tcoerce_invalid ->
       Misc.fatal_error
         "Includemod_errorprinter.first_change_under: invalid coercion"
+        [@untested]
+        (* only made by consistency checks, which have no coercion *)
 
   (* we search the first point which is not invariant at the current level *)
   and first_item_transposition path pos = function
@@ -396,7 +405,7 @@ let print_modes ?in_structure ax (modes : Includemod.modes) =
   let (P ax) : Mode.With_regionality.Axis.packed = ax in
   let mode1, mode2 =
     match modes with
-    | All -> assert false
+    | All -> assert false (* only called with [Specific] *)
     | Specific ((mode1, _), mode2) ->
         Mode.With_regionality.disallow_right mode1,
         Mode.With_regionality.disallow_left mode2
@@ -623,7 +632,12 @@ module Functor_suberror = struct
         Fmt.pp_close_stag ()
     in
     let rec pp_params = function
-      | [] -> ignore
+      | [] -> ignore [@untested]
+      (* the lists printed are never empty: every argument and every
+         parameter is in a [Keep], [Change], [Delete] (arguments) or [Insert]
+         (parameters), the actual and expected parameters of
+         [compare_functor_params] are not empty, and an application whose
+         changes are all [Delete]s is reported as not being a functor *)
       | [_,param] -> pp_param param
       | (id,param) :: q ->
           Fmt.dprintf "%t%a%t"
@@ -770,7 +784,9 @@ module Functor_suberror = struct
       let mty1_with_mode = dmodtype mty1 |> dthen_mode_l ~is_modal mode1 in
       let mty2_with_mode =
         match e.With_shorthand.item with
-        | Types.Unit -> Fmt.dprintf "()"
+        | Types.Unit -> Fmt.dprintf "()" [@untested]
+          (* a [Mismatch] is only with a named parameter, see
+             [Includemod.Functor_app_diff.test] *)
         | Types.Named(_, mty, mm) ->
             dmodtype mty |> dthen_mode_with_locality_r ~is_modal mm
       in
@@ -855,7 +871,7 @@ let dwith_context_and_elision ?loc ctx print_diff =
 (* Merge sub msgs into one printer *)
 let coalesce msgs =
   match List.rev msgs with
-  | [] -> ignore
+  | [] -> ignore [@untested] (* [all] makes at least one message *)
   | before ->
       let ctx ppf =
         Fmt.pp_print_list ~pp_sep:space
@@ -1167,7 +1183,7 @@ and signature ~expansion_token ~env:_ ~before ~ctx sgs =
       | [], a :: _ ->
           let env = {i_env=sgs.env; i_subst=sgs.subst } in
           sigitem ~expansion_token ~env ~before ~ctx a
-      | [], [] -> assert false
+      | [], [] -> assert false (* there is an error *)
     )
 and sigitem ~expansion_token ~env ~before ~ctx (name,s) = match s with
   | Core c ->
@@ -1234,7 +1250,8 @@ and module_type_decl ~expansion_token ~env ~before ~ctx id diff =
         ~ctx:(Context.Modtype id :: ctx) mts.less_than
   | Illegal_permutation c ->
       begin match diff.got.Types.mtd_type with
-      | None -> assert false
+      | None ->
+          assert false (* a permutation is in a concrete type *)
       | Some mty ->
           with_context (Modtype id::ctx)
             (Runtime_coercion.illegal_permutation Context.alt_pp env.i_env)

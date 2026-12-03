@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 open Misc
 open Longident
 open Path
@@ -171,8 +173,11 @@ let rec path_concat head p =
   match p with
     Pident tail -> Pdot (Pident head, Ident.name tail)
   | Pdot (pre, s) -> Pdot (path_concat head pre, s)
+  (* [path_concat] is only applied to the paths of signature items built by
+     [Merge.merge_signature] *)
   | Papply _ -> assert false
-  | Pextra_ty (p, extra) -> Pextra_ty (path_concat head p, extra)
+  | Pextra_ty (p, extra) ->
+      Pextra_ty (path_concat head p, extra) [@untested]
 
 let location_of_structure sstr =
   sstr
@@ -601,14 +606,17 @@ let rec iter_path_apply p ~f =
   | Pextra_ty (p, t) ->
      match t with
      | Punboxed_ty -> iter_path_apply p ~f
-     | Pcstr_ty _ | Pext_ty -> assert false
+     | Pcstr_ty _ | Pext_ty -> assert false (* not module paths *)
 
 let path_is_strict_prefix =
   let rec list_is_strict_prefix l ~prefix =
     match l, prefix with
-    | [], [] -> false
+    (* [path] is a type path and [prefix] a module path: as type names are
+       lowercase and module names capitalized, neither is a prefix of the
+       other. *)
+    | [], [] -> false [@untested]
     | _ :: _, [] -> true
-    | [], _ :: _ -> false
+    | [], _ :: _ -> false [@untested]
     | s1 :: t1, s2 :: t2 ->
        String.equal s1 s2 && list_is_strict_prefix t1 ~prefix:t2
   in
@@ -675,7 +683,11 @@ let retype_applicative_functor_type ~loc env funct arg =
   let mty_param =
     match Mtype.scrape_alias env mty_functor with
     | Mty_functor (Named (_, mty_param, _), _, _, _) -> mty_param
-    | _ -> assert false (* could trigger due to MPR#7611 *)
+    | _ -> assert false
+    (* [Typetexp] reports the paths [F(X)] where [F] is not a functor with a
+       named parameter (generative ones, as in MPR#7611, and modules of
+       abstract module types), and a deep [with] substitution only replaces
+       a module by one whose module type is included in its own. *)
   in
   Includemod.check_functor_application ~loc env mty_arg arg mty_param
 
@@ -725,9 +737,9 @@ let do_check_after_substitution env ~loc ~lid paths sg =
   in
   (* The last item is the one that's removed. We don't need to check how
         it's used since it's replaced by a more specific type/module. *)
-  assert (match last with Pident _ -> true | _ -> false);
+  assert (match last with Pident _ -> true | _ -> false [@untested]);
   let iterator = match rest with
-    | [] -> iterator
+    | [] -> iterator [@untested] (* there are at least two paths *)
     | _ :: _ ->
         check_usage_of_path_of_substituted_item rest ~loc ~lid env iterator
   in
@@ -1176,7 +1188,8 @@ module Merge = struct
             (* if the type is an alias of [lid], replace by the definition *)
             let replacement, _ =
               try Env.find_type_by_name lid.txt env
-              with Not_found -> assert false
+              with Not_found ->
+                assert false (* found by [Typedecl] *)
             in
             fun s path -> Subst.Unsafe.add_type_path path replacement s
         | None ->
@@ -1188,7 +1201,8 @@ module Merge = struct
             fun s path ->
               Subst.Unsafe.add_type_function path ~params ~body s
       else
-        fun s _ -> s
+        fun s _ -> s [@untested]
+        (* [post_process] only uses [replace] for destructive constraints *)
     in
     let sg =
       post_process ~approx:false ~destructive loc lid env paths sg replace in
@@ -1383,6 +1397,9 @@ module Merge = struct
     let manifest =
       match jkd.jkind_jkind.jkind_manifest with
       | None -> Misc.fatal_error "Typemod.merge_jkind: no manifest"
+        [@untested]
+        (* [Typedecl.transl_jkind_constraint] fails first on a constraint
+           without a manifest *)
       | Some jk -> jk
     in
     let replace =
@@ -1392,13 +1409,14 @@ module Merge = struct
           (* if the kind is an alias of [lid], replace by the definition *)
           let replacement, _ =
             try Env.find_jkind_by_name lid.txt env
-            with Not_found -> assert false
+            with Not_found -> assert false (* likewise *)
           in
           fun s path -> Subst.Unsafe.add_jkind_path path replacement s
         | None ->
           fun s path -> Subst.Unsafe.add_jkind path manifest s
       else
-        fun s _ -> s
+        fun s _ -> s [@untested]
+        (* [post_process] only uses [replace] for destructive constraints *)
     in
     let sg =
       post_process ~approx:false ~destructive loc lid env paths sg replace
@@ -3014,7 +3032,7 @@ let remove_functor_mode_variables ~zap_scope = function
       | Unit -> ()
       | Named (_, _, marg) -> zap_mode ~arg:true marg
       end
-  | _ -> ()
+  | _ -> () [@untested] (* [nongen_modtype] only calls it on functors *)
 
 let check_nongen_modtype ~zap_scope env loc mty =
   let rm_mty _env mty = remove_functor_mode_variables ~zap_scope mty in
@@ -3216,7 +3234,7 @@ let check_recmodule_inclusion env bindings =
       match check depth with
       | result -> Some result
       | exception (Out_of_memory | Stack_overflow | Sys.Break as exn) ->
-        raise exn
+        raise exn [@untested] (* asynchronous exceptions *)
       (* Fall back to a more exhaustive check on compiler errors. *)
       | exception _ -> None
   in
@@ -3277,8 +3295,13 @@ and package_constraints env loc mty constrs =
     | mty ->
       let rec ident = function
           Mty_ident p -> p
-        | Mty_strengthen (mty,_,_) -> ident mty
-        | Mty_functor _ | Mty_alias _ | Mty_signature _ -> assert false
+        | Mty_strengthen (mty,_,_) -> ident mty [@untested]
+          (* Package constraints are on abstract types
+             ([With_package_manifest]), and strengthening gives a manifest to
+             every abstract type of the module type it strengthens. *)
+        | Mty_functor _ | Mty_alias _ | Mty_signature _ ->
+            assert false
+          (* constrained package types are signatures, see [Typetexp] *)
       in
       Error.log_and_raise loc env
         (Cannot_scrape_package_type (ident mty))
@@ -3866,6 +3889,8 @@ and type_one_application ~ctx:(apply_loc,sfunct,md_f,args)
             with
             | Tcoerce_none -> ()
             | _ ->
+                (* Sanity checks: [nondep_supertype] returns a supertype. *)
+                begin[@untested]
                 if !Clflags.ikinds_debug then
                   Format.eprintf
                     "[nondep-supertype] unexpected coercion@;original=%a@;\
@@ -3875,7 +3900,9 @@ and type_one_application ~ctx:(apply_loc,sfunct,md_f,args)
                 fatal_error
                   "unexpected coercion from original module type to \
                    nondep_supertype one"
+                end
             | exception Includemod.Error _ ->
+                begin[@untested]
                 if !Clflags.ikinds_debug then
                   Format.eprintf
                     "[nondep-supertype] inclusion failure@;original=%a@;\
@@ -3884,6 +3911,7 @@ and type_one_application ~ctx:(apply_loc,sfunct,md_f,args)
                     Printtyp.modtype nondep_mty;
                 fatal_error
                   "nondep_supertype not included in original module type"
+                end
             end;
             nondep_mty
       in
@@ -4597,7 +4625,8 @@ let type_module_type_of env smod =
 
 (* For Typecore *)
 
-(* Graft a longident onto a path *)
+(* Graft a longident onto a path. The longidents of package constraints are
+   built by [Longident.unflatten], so they don't contain applications. *)
 let rec extend_path path =
   fun lid ->
     match lid with
@@ -4605,7 +4634,7 @@ let rec extend_path path =
     | Ldot({ txt = m; _ }, { txt = name; _ }) -> Pdot(extend_path path m, name)
     | Lapply _ -> assert false
 
-(* Lookup a type's longident within a signature *)
+(* Lookup a type's longident within a signature (no applications either) *)
 let lookup_type_in_sig sg =
   let types, modules =
     List.fold_left
@@ -4842,7 +4871,9 @@ let collect_recovery_errors unit exn_list =
         match Location.error_of_exn exn with
         | Some (`Ok error) -> Typing_recovery.Error_set.add error set
         | Some `Already_displayed
-        | None -> set
+        | None -> set [@untested]
+          (* the recoverable exceptions are typing errors, which are
+             registered with [Location.register_error_of_exn] *)
       ) exn_list (Typing_recovery.Error_set.empty)
   in
   (* In recovery mode, he location should point to the actual input file
@@ -5101,7 +5132,8 @@ let type_implementation target modulename initial_env ast =
             Profile.record_call "save_cmt" (fun () ->
               let annots = Cmt_format.Implementation str in
               save_cmt_and_cms target annots initial_env (Some cmi) (Some shape));
-          end;
+          end
+          else () [@untested]; (* only ocamldoc sets [dont_write_files] *)
           { structure = str;
             coercion;
             shape;
@@ -5291,12 +5323,13 @@ let functorize_interface initial_env ~params ~module_sigs unit_info
     Cms_format.save_cms (Unit_info.cmsi unit_info) modulename
       Cmt_format.Functorize initial_env None decl_deps
   end
+  else () [@untested] (* likewise *)
 
 let functorize_implementation initial_env ~params ~modules ~module_sigs
       unit_info modulename =
   let sg = functorize_signature ~params ~modules:module_sigs in
   Ident.reinit ();
-  if !Clflags.dont_write_files then Tcoerce_none
+  if !Clflags.dont_write_files then Tcoerce_none [@untested] (* likewise *)
   else begin
     (* Build cmt/cms artifacts directly via [Artifact.from_filename] so they
        get [raw_source_file = None].  The bundle has no source [.ml]; passing
@@ -5492,7 +5525,8 @@ let package_units initial_env objfiles target_cmi modulename =
         (Cmt_format.Packed (sign, objfiles)) initial_env (Some cmi) (Some shape);
       Cms_format.save_cms (Unit_info.companion_cms target_cmi)  modulename
         (Cmt_format.Packed (sign, objfiles)) initial_env (Some shape) decl_deps;
-    end;
+    end
+    else () [@untested]; (* likewise *)
     Tcoerce_none
   end
 
@@ -5524,6 +5558,7 @@ let report_error ~loc env = function
       Location.errorf ~loc
         "@[This module is not a functor; it has type@ %a@]"
         (Style.as_inline_code modtype) mty
+      [@untested] (* never raised *)
   | Not_included errs ->
       Location.errorf ~loc ~footnote:Out_type.Ident_conflicts.err_msg
         "@[<v>Signature mismatch:@ %a@]"

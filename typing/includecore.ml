@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (* Inclusion checks for the core language *)
 
 open Asttypes
@@ -124,7 +126,7 @@ let native_repr_args nra1 nra2 =
   let rec loop i nra1 nra2 =
     match nra1, nra2 with
     | [], [] -> None
-    | [], _ :: _ -> assert false
+    | [], _ :: _ -> assert false (* the arities are equal *)
     | _ :: _, [] -> assert false
     | (_, Primitive.Elided_void) :: _, (_, Primitive.Native_repr _) :: _
     | (_, Primitive.Native_repr _) :: _, (_, Primitive.Elided_void) :: _ ->
@@ -243,7 +245,9 @@ let rec compilation_unit_of_uid = function
   | Uid.Compilation_unit comp_unit
   | Uid.Item { comp_unit; _ } ->
     Some comp_unit
-  | Uid.Unboxed_version uid -> compilation_unit_of_uid uid
+  | Uid.Unboxed_version uid ->
+    compilation_unit_of_uid uid [@untested]
+    (* only called on the uids of values, which are not unboxed versions *)
   | Uid.Internal | Uid.Predef _ -> None
 
 let uid_is_from_current_unit uid =
@@ -303,7 +307,7 @@ let value_descriptions_without_modes ~loc env name ~self_check
                 but a kind-template coercion is necessary@ \
                 between primitives at %a@ and %a."
                 Location.print_loc_in_lowercase vd1.val_loc
-                Location.print_loc_in_lowercase vd2.val_loc
+                Location.print_loc_in_lowercase vd2.val_loc [@untested]
              | exception Ctype.Moregen err -> raise (Dont_match (Type err))
            ) yielding
           ) forkable
@@ -697,9 +701,12 @@ let report_record_mismatch first second decl env ppf err =
   | Label_mismatch patch ->
       report_patch pp_record_diff first second decl env ppf patch
   | Inlined_representation ord ->
+      (* Never raised: see [Record_diffing.compare_with_representation] *)
+      begin[@untested]
       pr "@[<hv>Their internal representations differ:@ %s %s %s.@]"
         (choose ord first second) decl
         "is an inlined record"
+      end
   | Float_representation ord ->
       pr "@[<hv>Their internal representations differ:@ %s %s %s.@]"
         (choose ord first second) decl
@@ -714,9 +721,12 @@ let report_record_mismatch first second decl env ppf err =
         "uses float# representation"
   | Mixed_representation ord ->
       (* CR layouts: As above. *)
+      (* Never raised: see [Record_diffing.compare_with_representation] *)
+      begin[@untested]
       pr "@[<hv>Their internal representations differ:@ %s %s %s.@]"
         (choose ord first second) decl
         "uses mixed representation"
+      end
   | Mixed_representation_with_flat_floats ord ->
       pr "@[<hv>Their internal representations differ:@ %s %s %s.@]"
         (choose ord first second) decl
@@ -921,9 +931,12 @@ let report_type_mismatch first second decl env ppf err =
         pr "@ Hint: %s %s has [%@unboxed]. Did you mean [%@%@unboxed]?"
           (choose ord second first) decl
   | Extensible_representation ord ->
+      (* Never raised: see [Variant_diffing.compare_with_representation] *)
+      begin[@untested]
       pr "Their internal representations differ:@ %s %s %s."
          (choose ord first second) decl
          "is extensible"
+      end
   | With_null_representation ord ->
       pr "Their internal representations differ:@ %s %s %s."
          (choose ord first second) decl
@@ -1169,11 +1182,13 @@ module Record_diffing = struct
         | Record_unboxed, _ -> Some (Unboxed_representation (First, []))
         | _, Record_unboxed -> Some (Unboxed_representation (Second, []))
 
-        | Record_inlined _, Record_inlined _ -> None
+        (* Only the records of type declarations are compared, and they
+           are never [Record_inlined]. *)
+        | Record_inlined _, Record_inlined _ -> None [@untested]
         | Record_inlined _, _ ->
-           Some (Record_mismatch (Inlined_representation First))
+           Some (Record_mismatch (Inlined_representation First)) [@untested]
         | _, Record_inlined _ ->
-           Some (Record_mismatch (Inlined_representation Second))
+           Some (Record_mismatch (Inlined_representation Second)) [@untested]
 
         | Record_float, Record_float -> None
         | Record_float, _ ->
@@ -1194,20 +1209,26 @@ module Record_diffing = struct
             | None -> None
             | Some mismatch -> Some (Record_mismatch mismatch)
             end
+        (* A record is mixed iff a field has a non-value layout. The
+           fields of both records have equal types, hence equal layouts, or
+           a layout unknown on one side, which makes its representation
+           [Record_undetermined] (matched above). *)
         | Record_mixed _, _ ->
-           Some (Record_mismatch (Mixed_representation First))
+           Some (Record_mismatch (Mixed_representation First)) [@untested]
         | _, Record_mixed _ ->
-           Some (Record_mismatch (Mixed_representation Second))
+           Some (Record_mismatch (Mixed_representation Second)) [@untested]
 
         | Record_boxed, Record_boxed -> None
 
         | Record_dummy _, _ | _, Record_dummy _ ->
           Misc.fatal_error
             "compare_with_representation: dummy record representation"
+            [@untested]
         | Record_variable _, _
         | _, Record_variable _ ->
           Misc.fatal_error
             "compare_with_representation: instantiated record representation"
+            [@untested]
         end
       | Unboxed_product ->
         begin match rep1, rep2 with
@@ -1223,6 +1244,7 @@ module Record_diffing = struct
         | _, Record_unboxed_product_variable _ ->
             Misc.fatal_error
               "compare_with_representation: instantiated record representation"
+              [@untested]
         end
 end
 
@@ -1422,7 +1444,9 @@ module Variant_diffing = struct
     let attrs_of_only cstrs =
       match cstrs with
       | [cstr] -> cstr.Types.cd_attributes
-      | _ -> []
+      | _ -> [] [@untested]
+      (* only used when the other side is unboxed, so has one constructor,
+         and the constructors are equal *)
     in
     match err, rep1, rep2 with
     | None, Variant_unboxed, Variant_unboxed
@@ -1435,10 +1459,12 @@ module Variant_diffing = struct
         Some (Unboxed_representation (First, attrs_of_only cstrs2))
     | None, Variant_boxed _, Variant_unboxed ->
         Some (Unboxed_representation (Second, attrs_of_only cstrs1))
+    (* Only extension constructors are [Variant_extensible], not the
+       variants of type declarations that are compared here. *)
     | None, Variant_extensible, _ ->
-      Some (Extensible_representation First)
+      Some (Extensible_representation First) [@untested]
     | None, _, Variant_extensible ->
-      Some (Extensible_representation Second)
+      Some (Extensible_representation Second) [@untested]
     | None, Variant_with_null, _ ->
       Some (With_null_representation First)
     | None, _, Variant_with_null ->
@@ -1752,6 +1778,7 @@ let type_declarations ?(equality = false) ~loc env ~mark name
                        Errortrace_report.unification ppf env err
                          (Fmt.doc_printf "The type")
                          (Fmt.doc_printf "does not unify with the type"))
+                    [@untested]
         end
       | () -> None
   in
@@ -1850,7 +1877,7 @@ let type_declarations ?(equality = false) ~loc env ~mark name
          "Unification failure in type inclusion rigidity check:@;\
           %s unified with %a."
          (match name with None -> "_" | Some n -> "'" ^ n)
-         Printtyp.type_expr ty
+         Printtyp.type_expr ty [@untested]
   | Jkind_mismatch { original_jkind; inferred_jkind; ty } ->
      let context = Ctype.mk_jkind_context_always_principal env in
      Some (Parameter_jkind

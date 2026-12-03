@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (* typetexp.ml,v 1.34.4.9 2002/01/07 08:39:16 garrigue Exp *)
 
 (* Typechecking of type expressions for the core language *)
@@ -381,7 +383,9 @@ end = struct
 
   let get_in_scope_names () =
     let add_name name _ l =
-      if name = "_" then l else Pprintast.tyvar_of_name name :: l
+      (* Names starting with [_] are rejected by [check_tyvar_name]. *)
+      if name = "_" then l [@untested]
+      else Pprintast.tyvar_of_name name :: l
     in
     TyVarMap.fold add_name !type_variables []
 
@@ -577,6 +581,7 @@ end = struct
       match get_desc v with
       | Tunivar { name; jkind } ->
          set_type_desc v (Tvar { name; jkind })
+      (* [check_poly_univars] only returns univars. *)
       | _ -> assert false);
     vs
 
@@ -615,7 +620,8 @@ end = struct
     assert (not_generic v);
     let rigid, annotated_jkind =
       match TyVarMap.find name !used_variables with
-      | info -> info.rigid, info.annotated_jkind
+      (* Only called after [lookup_local] failed to find [name]. *)
+      | info -> (info.rigid, info.annotated_jkind) [@untested]
       | exception Not_found -> rigid, annotated_jkind
     in
     let unused = match check with
@@ -763,9 +769,11 @@ end = struct
 
 (* Support for first-class modules. *)
 
-let transl_modtype_longident = ref (fun _ -> assert false)
-let transl_modtype = ref (fun _ -> assert false)
-let check_package_with_type_constraints = ref (fun _ -> assert false)
+(* Set by Typemod before use. *)
+let transl_modtype_longident = ref ((fun _ -> assert false) [@untested])
+let transl_modtype = ref ((fun _ -> assert false) [@untested])
+let check_package_with_type_constraints =
+  ref ((fun _ -> assert false) [@untested])
 
 let sort_constraints_no_duplicates loc env l =
   List.sort
@@ -934,6 +942,7 @@ let rec extract_params styp =
         | _ -> [], r, ret_mode
       in
       (l, arg_mode, a) :: params, ret, ret_mode
+  (* Only called on arrows. *)
   | _ -> assert false
 
 let check_arg_type styp =
@@ -1001,7 +1010,7 @@ let type_open :
   (?used_slot:bool ref -> override_flag -> Env.t -> Location.t ->
    Longident.t loc -> Path.t * Env.t)
     ref =
-  ref (fun ?used_slot:_ _ -> assert false)
+  ref ((fun ?used_slot:_ _ -> assert false) [@untested]) (* Set by Typemod *)
 
 let rec transl_type env ~policy ?(aliased=false) ~row_context mode styp =
   let delayed () =
@@ -1172,7 +1181,9 @@ and transl_type_aux env ~row_context ~aliased ~policy mode styp =
               match lid.txt with
               | Lident s -> Lident (s ^ "#")
               | Ldot (l, s) -> Ldot (l, { s with txt = s.txt ^ "#" })
-              | Lapply _ -> fatal_error "Typetexp.transl_type"
+              (* The lookup of an [Lapply] class type path fails on an
+                 assertion before raising [Unbound_cltype]. *)
+              | Lapply _ -> fatal_error "Typetexp.transl_type" [@untested]
             in
             match Env.find_type_by_name unboxed_lid env with
             | exception Not_found -> raise exn
@@ -1204,6 +1215,7 @@ and transl_type_aux env ~row_context ~aliased ~policy mode styp =
             let _, tv = flatten_fields fi in
             TyVarEnv.add_pre_univar tv policy;
             ty
+        (* The [#c] type of a class type is an object type. *)
         | _ ->
             assert false
       in
@@ -1574,8 +1586,12 @@ and transl_type_alias env ~row_context ~policy mode attrs styp_loc styp name_opt
         begin match get_desc px with
         | Tvar { name = None; jkind } ->
            set_type_desc px (Tvar { name = Some alias; jkind })
+        (* [t] was unified with a type just translated, whose proxy (the
+           type itself, or the row variable of a variant or object type,
+           created after its fields) is not a universal variable: these are
+           only made when a polytype is checked, under its [Tpoly]. *)
         | Tunivar { name = None; jkind } ->
-           set_type_desc px (Tunivar {name = Some alias; jkind})
+           set_type_desc px (Tunivar {name = Some alias; jkind}) [@untested]
         | _ -> ()
         end;
         { ty with ctyp_type = t }, jkind_annot
@@ -1584,7 +1600,10 @@ and transl_type_alias env ~row_context ~policy mode attrs styp_loc styp name_opt
       let cty = transl_type env ~policy ~row_context mode styp in
       let cty_expr = cty.ctyp_type in
       let jkind_annot = match jkind_annot_opt with
-        | None -> Misc.fatal_error "anonymous alias without layout annotation"
+        (* Rejected by [Ast_invariants]. *)
+        | None ->
+            Misc.fatal_error "anonymous alias without layout annotation"
+            [@untested]
         | Some jkind_annot -> jkind_annot
       in
       let jkind =
@@ -1679,6 +1698,7 @@ and transl_fields env ~policy ~row_context o fields =
                     add_typed_field sty.ptyp_loc s ty1;
                     iter_add ty2
                 | Tnil -> ()
+                (* Open object types were rejected above. *)
                 | _ -> assert false
               in
               iter_add tf;
@@ -2160,6 +2180,7 @@ let report_error_doc loc env = function
         (match arg_label with
         | Nolabel -> "unlabelled"
         | Optional _ -> "optional"
+        (* [transl_label] accepts labelled position arguments. *)
         | Labelled _ -> assert false )
   | Invalid_variable_stage {name; intro_stage; usage_stage} ->
     Location.errorf ~loc

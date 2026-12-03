@@ -14,6 +14,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 open Asttypes
 open Types
 
@@ -101,8 +103,9 @@ let compute_variance env visited vari ty =
           with Not_found ->
             List.iter (compute_variance_rec env unknown) tl
         end
+    (* Unreachable: [Tmod] only appears in with-bounds. *)
     | Tmod _ ->
-        Misc.fatal_error "compute_variance_rec: unexpected Tmod"
+        Misc.fatal_error "compute_variance_rec: unexpected Tmod" [@untested]
     | Tobject (ty, _) ->
         compute_variance_rec env (Variance.contractive vari) ty
     | Tquote ty ->
@@ -354,6 +357,7 @@ let compute_variance_gadt env ~check (required, _ as rloc) decl
           let _ =
             List.fold_left2
               (fun (index, fv1,fv2) ty {plus; minus; _} ->
+                (* Unreachable: [fvl] has an element per parameter. *)
                 match fv2 with [] -> assert false
                 | fv :: fv2 ->
                     (* fv1 @ fv2 = free_variables of other parameters *)
@@ -371,6 +375,8 @@ let compute_variance_gadt env ~check (required, _ as rloc) decl
           compute_variance_type env ~check rloc
             {decl with type_params = tyl; type_private = Private}
             (for_constr tl)
+      (* Unreachable: the result type of a GADT constructor is a type
+         constructor. *)
       | _ -> assert false
 
 let compute_variance_extension env decl ext rloc =
@@ -441,6 +447,7 @@ let compute_variance_decl env ~check decl (required, _ as rloc) =
             match List.append vari constructor_variance with
             | vari :: rem ->
                 List.fold_left (List.map2 Variance.union) vari rem
+            (* Unreachable: a GADT has constructors. *)
             | _ -> assert false
           end
       | Type_record (ftl, _, _) ->
@@ -473,7 +480,9 @@ type req = surface_variance list
 let property : (prop, req) Typedecl_properties.property =
   let open Typedecl_properties in
   let eq li1 li2 =
-    try List.for_all2 Variance.eq li1 li2 with _ -> false in
+    (* Unreachable handler: the variances of a declaration have one element
+       per parameter. *)
+    try List.for_all2 Variance.eq li1 li2 with _ -> (false [@untested]) in
   let merge ~prop ~new_prop =
     List.map2 Variance.union prop new_prop in
   let default decl =
@@ -483,7 +492,9 @@ let property : (prop, req) Typedecl_properties.property =
   let update_decl decl variance =
     { decl with type_variance = variance } in
   let check env id decl (req, req') =
-    if is_hash id then () else begin
+    (* Unreachable: the identifiers of the declarations checked (types and
+       the object types of classes) never start with [#]. *)
+    if is_hash id then () [@untested] else begin
       check_decl env (Some (id, false)) decl req;
       Option.iter (fun d ->
           check_decl env (Some (id, true)) d (Option.get req'))

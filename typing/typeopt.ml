@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (* Auxiliaries for type-based optimizations, e.g. array kinds *)
 
 open Path
@@ -155,13 +157,16 @@ let type_layout_and_make_representable ~why env loc ty =
         match Jkind.get_layout_defaulting_to_scannable env jkind with
         | Some layout -> layout
         | None ->
+          (* [type_sort] succeeded, so the jkind has a representable layout. *)
           Misc.fatal_error
             "Typeopt.type_layout_and_make_representable: \
              unexpected missing layout"
+          [@untested]
       in
       (match Jkind_types.Layout.Const.get_sort layout with
       | None -> Misc.fatal_error
                    "called type_sort but didn't get a representable layout"
+                [@untested]
       | Some _ -> layout)
     | Error err -> raise (Error (loc, Not_a_sort (env, ty, err))))
 
@@ -189,7 +194,10 @@ type 'a classification =
 let rec classify ~classify_product env ty layout : _ classification =
   match (layout : Jkind.Layout.Const.t) with
   | Addressable layout -> classify ~classify_product env ty layout
-  | Any _ -> Misc.fatal_error "classify called with non-representable layout"
+  (* Callers pass representable layouts (or [value], for lazy values). *)
+  | Any _ ->
+    Misc.fatal_error "classify called with non-representable layout"
+    [@untested]
   | Base (Scannable, _) | Box _ -> begin
   (* CR layouts-scannable: Consider using the scannable axes here to avoid
      these calls. *)
@@ -203,7 +211,8 @@ let rec classify ~classify_product env ty layout : _ classification =
   else match get_desc ty with
   | Tvar _ | Tunivar _ | Tof_kind _ ->
       Any
-  | Tmod _ -> Misc.fatal_error "Typeopt.classify: unexpected Tmod"
+  (* [Tmod] only appears in the with-bounds of jkinds. *)
+  | Tmod _ -> Misc.fatal_error "Typeopt.classify: unexpected Tmod" [@untested]
   | Tconstr (p, _args, _abbrev) ->
       begin match Predef.find_type_constr p with
       | Some `Float -> Float
@@ -211,7 +220,7 @@ let rec classify ~classify_product env ty layout : _ classification =
       | Some (`Int | `Char | `Int8 | `Int16) ->
         (* This should be unreachable anyway because we check
            [is_always_gc_ignorable] above *)
-        Immediate
+        Immediate [@untested]
       | Some (`String | `Bytes
              | `Int32 | `Int64 | `Nativeint
              | `Extension_constructor | `Continuation
@@ -264,6 +273,8 @@ let rec classify ~classify_product env ty layout : _ classification =
      Unreduced splices and evals might stand for anything. *)
   | Tquote _ | Tsplice _ | Tquote_eval _ | Tbox _ ->
       Any
+  (* [scrape_ty] removes links and quantifiers, and values have none of the
+     other types. *)
   | Tlink _ | Tsubst _ | Tpoly _ | Tfield _ | Tunboxed_tuple _
   | Trepr _ ->
       assert false
@@ -277,9 +288,11 @@ let rec classify ~classify_product env ty layout : _ classification =
   | Base (Vec128, _) -> Unboxed_vector Unboxed_vec128
   | Base (Vec256, _) ->
     if split_vectors
+    (* Only on arm64 targets. *)
     then Product (Pgcignorableproductarray
                     [ Punboxedvector_ignorable Unboxed_vec128;
                       Punboxedvector_ignorable Unboxed_vec128 ])
+         [@untested]
     else Unboxed_vector Unboxed_vec256
   | Base (Vec512, _) ->
     if split_vectors
@@ -296,7 +309,8 @@ let rec classify ~classify_product env ty layout : _ classification =
   | Base (Void, _) -> Void
   | Product c -> Product (classify_product ty c)
   | Univar _ -> Misc.fatal_error "classify: Univar"
-  | Genvar _ -> Misc.fatal_error "classify: Genvar"
+  (* [type_representable_layout] defaults generalized sort variables. *)
+  | Genvar _ -> Misc.fatal_error "classify: Genvar" [@untested]
 
 let rec scannable_product_array_kind elt_ty_for_error loc layouts =
   List.map (sort_to_scannable_product_element_kind elt_ty_for_error loc) layouts
@@ -304,8 +318,9 @@ let rec scannable_product_array_kind elt_ty_for_error loc layouts =
 and sort_to_scannable_product_element_kind elt_ty_for_error loc
       (layout : Jkind.Layout.Const.t) =
   match layout with
+  (* Products come from representable layouts. *)
   | Any _ -> Misc.fatal_error "sort_to_scannable_product_element_kind called \
-                               with non-representable layout"
+                               with non-representable layout" [@untested]
   | Base (Scannable, { separability; _ }) | Box (_, { separability; _ }) ->
       let open Jkind_axis.Separability in
       if le separability (upper_bound_if_is_always_gc_ignorable ())
@@ -321,8 +336,10 @@ and sort_to_scannable_product_element_kind elt_ty_for_error loc
     sort_to_scannable_product_element_kind elt_ty_for_error loc layout
   | Univar _ ->
     Misc.fatal_error "sort_to_scannable_product_element_kind: Univar"
+  (* [type_representable_layout] defaults generalized sort variables. *)
   | Genvar _ ->
     Misc.fatal_error "sort_to_scannable_product_element_kind: Genvar"
+    [@untested]
 
 let rec ignorable_product_array_kind loc (sorts : Jkind.Layout.Const.t list) =
   match sorts with
@@ -338,8 +355,9 @@ let rec ignorable_product_array_kind loc (sorts : Jkind.Layout.Const.t list) =
 
 and sort_to_ignorable_product_element_kind loc (layout : Jkind.Layout.Const.t) =
   match layout with
+  (* Products come from representable layouts. *)
   | Any _ -> Misc.fatal_error "sort_to_ignorable_product_element_kind called \
-                               with non-representable layout"
+                               with non-representable layout" [@untested]
   (* Scannable axes are irrelevant, since we already know we can ignore *)
   | Base (Scannable, _) | Box _ -> Pint_ignorable
   | Base (Float64, _) -> Punboxedfloat_ignorable Unboxed_float64
@@ -356,10 +374,15 @@ and sort_to_ignorable_product_element_kind loc (layout : Jkind.Layout.Const.t) =
   | Base (Void, _) -> raise (Error (loc, Unsupported_void_in_array))
   | Product sorts -> Pproduct_ignorable (ignorable_product_array_kind loc sorts)
   | Addressable layout -> sort_to_ignorable_product_element_kind loc layout
+  (* Elements whose layouts are univars are not known to be ignored by the
+     GC, so their products are not either. *)
   | Univar _ ->
     Misc.fatal_error "sort_to_ignorable_product_element_kind: Univar"
+    [@untested]
+  (* [type_representable_layout] defaults generalized sort variables. *)
   | Genvar _ ->
     Misc.fatal_error "sort_to_ignorable_product_element_kind: Genvar"
+    [@untested]
 
 let array_kind_of_representable_elt env loc elt_ty elt_layout =
   let elt_ty_for_error = elt_ty in (* report the un-scraped ty in errors *)
@@ -379,7 +402,9 @@ let array_kind_of_representable_elt env loc elt_ty elt_layout =
       && not (Ctype.check_type_separability env ty Non_float)
     then Pgenarray
     else Paddrarray
-  | Float -> if Config.flat_float_array then Pfloatarray else Paddrarray
+  | Float ->
+    if Config.flat_float_array then Pfloatarray
+    else Paddrarray [@untested] (* Only in builds without flat float arrays. *)
   | Addr | Lazy -> Paddrarray
   | Immediate -> Pintarray
   | Immediate_or_null -> Pgcignorableaddrarray
@@ -414,7 +439,9 @@ let array_type_kind ~elt_ty env loc ty =
     | Some elt_ty ->
       let rhs = Jkind.Builtin.value ~why:Array_type_kind in
       begin match Ctype.constrain_type_jkind env elt_ty rhs with
-      | Ok _ -> if Config.flat_float_array then Pgenarray else Paddrarray
+      | Ok _ ->
+        if Config.flat_float_array then Pgenarray
+        else Paddrarray [@untested] (* Only without flat float arrays. *)
       | Error e ->
         (* CR layouts v4: rather than constraining [elt_ty]'s jkind to be value,
            we could instead use its jkind to determine a non-value array kind.
@@ -517,7 +544,10 @@ let value_kind_of_scannable_jkind env jkind =
       | Immediate, Immediate | Immediate, Pointer | Pointer, Immediate ->
         Pintval
       | Pointer, Pointer -> Pgenval)
-    | Addressable layout -> of_layout layout
+    (* Scannable layouts are addressable, so they are not wrapped in
+       [Addressable]. *)
+    | Addressable layout -> of_layout layout [@untested]
+    (* Callers have checked that the type is a value. *)
     | Any _
     | Product _
     | Univar _
@@ -526,11 +556,11 @@ let value_kind_of_scannable_jkind env jkind =
              | Bits8 | Bits16 | Bits32 | Bits64 | Vec128 | Vec256
              | Vec512 | Mask ),
              _ ) ->
-      Misc.fatal_error "expected a layout of scannable"
+      Misc.fatal_error "expected a layout of scannable" [@untested]
   in
   match layout with
   | Some layout -> of_layout layout
-  | None -> Misc.fatal_error "expected a layout of scannable"
+  | None -> Misc.fatal_error "expected a layout of scannable" [@untested]
 
 (* [value_kind] has a pre-condition that it is only called on values.  With the
    current set of sort restrictions, there are two reasons this invariant may
@@ -776,13 +806,15 @@ let rec value_kind env ~loc ~visited ~depth ~num_nodes_visited (ty : type_expr)
             (fun () -> value_kind_record env ~loc ~visited ~depth
                          ~num_nodes_visited ~params:decl.type_params ~args
                          labels rep)
+        (* Representations are determined once declarations are typed. *)
         | Type_record_unboxed_product
             (_, Record_unboxed_product_undetermined, _) ->
-          num_nodes_visited, nullable Pgenval
+          (num_nodes_visited, nullable Pgenval) [@untested]
         | Type_record_unboxed_product
             (_, Record_unboxed_product_variable _, _) ->
           Misc.fatal_error
             "Typeopt.value_kind: variable representation in a declaration"
+          [@untested]
         | Type_record_unboxed_product ([{ld_type}],
                                        Record_unboxed_product, _) ->
           let depth = depth + 1 in
@@ -793,8 +825,10 @@ let rec value_kind env ~loc ~visited ~depth ~num_nodes_visited (ty : type_expr)
         | Type_record_unboxed_product (([] | _::_::_),
                                        Record_unboxed_product,
                                        _) ->
+          (* Checked above: the type is a value. *)
           Misc.fatal_error
             "Typeopt.value_kind: non-unary unboxed record can't have kind value"
+          [@untested]
         | Type_abstract _ ->
           num_nodes_visited,
           add_nullability_from_ty env scty
@@ -867,7 +901,8 @@ and value_kind_mixed_block_field
         match get_desc ty with
         | Tunboxed_tuple fields ->
           Misc.Stdlib.Array.of_list_map (fun (_, field) -> Some field) fields
-        | Tmod _ -> Misc.fatal_error "Typeopt: unexpected Tmod"
+        (* [Tmod] only appears in the with-bounds of jkinds. *)
+        | Tmod _ -> Misc.fatal_error "Typeopt: unexpected Tmod" [@untested]
         | Tconstr(p, args, _) ->
           begin match Env.find_type p env with
           | exception Not_found -> unknown ()
@@ -889,7 +924,9 @@ and value_kind_mixed_block_field
         | Tlink _ | Tsubst _ | Tvariant _ | Tunivar _ | Tpoly _ | Tpackage _
         | Tquote _ | Tsplice _ | Tquote_eval _ | Tof_kind _ | Tbox _ ->
           unknown ()
-        | Trepr _ -> Misc.fatal_error "value_kind_mixed_block_field: Trepr"
+        (* Fields can't have layout-polymorphic types. *)
+        | Trepr _ ->
+          Misc.fatal_error "value_kind_mixed_block_field: Trepr" [@untested]
         end
     in
     let (_, num_nodes_visited), kinds =
@@ -926,6 +963,7 @@ and value_kind_variant env ~loc ~visited ~depth ~num_nodes_visited
       ~params ~args (cstrs : Types.constructor_declaration list)
       (rep : Types.variant_representation) =
   match rep with
+  (* Only extension constructors have this representation. *)
   | Variant_extensible -> assert false
   | Variant_with_null -> begin
     match Datarepr.find_variant_with_null_payload cstrs with
@@ -934,7 +972,7 @@ and value_kind_variant env ~loc ~visited ~depth ~num_nodes_visited
         value_kind env ~loc ~visited ~depth ~num_nodes_visited ty
       in
       num_nodes_visited + 1, { kind with nullable = Nullable }
-    | None -> assert false
+    | None -> assert false (* Such variants have a payload. *)
     end
   | Variant_unboxed -> begin
       (* CR layouts v1.5: This should only be reachable in the case of a missing
@@ -944,7 +982,7 @@ and value_kind_variant env ~loc ~visited ~depth ~num_nodes_visited
       | [{cd_args=Cstr_tuple [{ca_type=ty}]}]
       | [{cd_args=Cstr_record [{ld_type=ty}]}] ->
         value_kind env ~loc ~visited ~depth ~num_nodes_visited ty
-      | _ -> assert false
+      | _ -> assert false (* Unboxed variants have one argument. *)
     end
   | Variant_boxed cstr_layouts ->
     let depth = depth + 1 in
@@ -990,12 +1028,16 @@ and value_kind_variant env ~loc ~visited ~depth ~num_nodes_visited
                 ~shape (List.map (fun f -> Some (field_to_type f)) fields)
           | Constructor_undetermined ->
               num_nodes_visited, Lambda.Constructor_shape_undetermined
+          (* Such constructors are constant, and representations are
+             determined once declarations are typed. *)
           | Constructor_immediate_all_void ->
               Misc.fatal_error
                 "Typeopt.value_kind_variant: unexpected immediate constructor"
+              [@untested]
           | Constructor_variable _ ->
               Misc.fatal_error
                 "Typeopt.value_kind_variant: unexpected variable representation"
+              [@untested]
         in
         (false, num_nodes_visited), fields
       | Cstr_record labels ->
@@ -1016,12 +1058,16 @@ and value_kind_variant env ~loc ~visited ~depth ~num_nodes_visited
                 ~shape (List.map (fun f -> Some (field_to_type f)) labels)
           | Constructor_undetermined ->
               num_nodes_visited, Lambda.Constructor_shape_undetermined
+          (* Such constructors are constant, and representations are
+             determined once declarations are typed. *)
           | Constructor_immediate_all_void ->
               Misc.fatal_error
                 "Typeopt.value_kind_variant: unexpected immediate constructor"
+              [@untested]
           | Constructor_variable _ ->
               Misc.fatal_error
                 "Typeopt.value_kind_variant: unexpected variable representation"
+              [@untested]
         in
         (is_mutable, num_nodes_visited), fields
     in
@@ -1078,7 +1124,9 @@ and value_kind_variant env ~loc ~visited ~depth ~num_nodes_visited
       | Some (num_nodes_visited, _, consts, _, non_consts) ->
         match non_consts with
         | [] ->
+          (* [cstr_layouts] has a non-constant constructor. *)
           Misc.fatal_error "Typeopt.value_kind_variant: became all-constant"
+          [@untested]
         | _::_ ->
           (num_nodes_visited, Pvariant { consts; non_consts })
       end
@@ -1108,9 +1156,11 @@ and value_kind_immutable_record env ~loc ~visited ~depth ~num_nodes_visited
       | Record_float | Record_ufloat -> Obj.double_array_tag
       | Record_boxed | Record_mixed _ | Record_undetermined
       | Record_inlined (Extension _, _, _) -> 0
+      (* Only called on the representations below. *)
       | Record_unboxed | Record_dummy _ | Record_variable _
       | Record_inlined (Null, _, _) ->
           Misc.fatal_error "Typeopt: unexpected record representation"
+          [@untested]
     in
     num_nodes_visited,
     non_nullable (Pvariant { consts = []; non_consts = [tag, fields] })
@@ -1153,15 +1203,19 @@ and value_kind_immutable_record env ~loc ~visited ~depth ~num_nodes_visited
       match labels with
       | [{ld_type}] ->
         value_kind env ~loc ~visited ~depth ~num_nodes_visited ld_type
-      | [] | _ :: _ :: _ -> assert false
+      | [] | _ :: _ :: _ -> assert false (* One field. *)
     end
+  (* Representations are determined once declarations are typed. *)
   | Record_dummy _ ->
     Misc.fatal_error
       "Typeopt.value_kind_record: unexpected dummy representation"
+    [@untested]
   | Record_variable _
   | Record_inlined (_, Constructor_variable _, _) ->
     Misc.fatal_error
       "Typeopt.value_kind_record: unexpected variable representation"
+    [@untested]
+  (* Constructors of [or_null]-like variants have no inline records. *)
   | Record_inlined (_, _, Variant_with_null) -> assert false
   | Record_inlined (_, _, (Variant_boxed _ | Variant_extensible))
   | Record_boxed | Record_float | Record_ufloat | Record_mixed _ -> begin
@@ -1325,6 +1379,8 @@ let[@inline always] rec layout_of_const_sort_generic ~value_kind ~error
 let layout env loc sort ty =
   layout_of_const_sort_generic sort
     ~value_kind:(lazy (value_kind env loc ty))
+    (* [layout_of_const_sort_generic] only calls [error] on the base sorts
+       and products that need extensions. *)
     ~error:(function
       | Base Scannable -> assert false
       | Base Void as const ->
@@ -1350,6 +1406,7 @@ let layout env loc sort ty =
 
 let layout_of_sort loc sort =
   layout_of_const_sort_generic sort ~value_kind:(lazy Lambda.generic_value)
+    (* As in [layout]. *)
     ~error:(function
     | Base Scannable -> assert false
     | Base Void as const ->
@@ -1409,9 +1466,12 @@ let lazy_val_requires_forward env loc ty =
          setting them to [max] is totally fine. *)
       Jkind_types.Scannable_axes.max
   in
+  (* [layout] is a value layout, so [classify] never calls [classify_product]
+     and never returns the classifications of non-value layouts. *)
   let classify_product _ layouts =
     let layout = Jkind_types.Layout.Const.product layouts in
     raise (Error (loc, Unsupported_product_in_lazy layout))
+  [@@untested]
   in
   match classify ~classify_product env ty layout with
   | Any | Lazy -> true
@@ -1421,6 +1481,7 @@ let lazy_val_requires_forward env loc ty =
      type has layout [value] which is different from these unboxed layouts. *)
   | Unboxed_float _ | Unboxed_int _ | Unboxed_vector _ | Unboxed_mask | Void ->
     Misc.fatal_error "Unboxed value encountered inside lazy expression"
+    [@untested]
   | Float -> Config.flat_float_array
   | Addr | Immediate | Immediate_or_null -> false
   | Product _ -> assert false (* because [classify_product] raises *)
@@ -1444,7 +1505,7 @@ let classify_lazy_argument : Typedtree.expression ->
     | Texp_constant(Const_float _) ->
        if Config.flat_float_array
        then `Float_that_cannot_be_shortcut
-       else `Constant_or_function
+       else `Constant_or_function [@untested] (* Only without flat float arrays. *)
     | Texp_ident _ when lazy_val_requires_forward e.exp_env e.exp_loc e.exp_type ->
        `Identifier `Forward_value
     | Texp_ident _ ->
@@ -1491,7 +1552,9 @@ let report_error ppf = function
         match Language_extension.(is_at_least Layouts Stable),
               Language_extension.(is_enabled Small_numbers) with
         | false, true -> " layouts", "is", "this flag"
-        | true, false -> " small_numbers", "is", "this flag"
+        (* [float32] only needs the layouts extension, so this error is only
+           raised without it. *)
+        | true, false -> (" small_numbers", "is", "this flag") [@untested]
         | false, false -> "s layouts and small_numbers", "are", "these flags"
         | true, true -> assert false
       in
@@ -1527,10 +1590,11 @@ let report_error ppf = function
            ~offender:(fun ppf -> Printtyp.Doc.type_expr ppf ty)
            env) err
   | Unsupported_product_in_lazy const ->
-      fprintf ppf
+      (* Never raised: see [lazy_val_requires_forward]. *)
+      (fprintf ppf
         "Product layout %s detected in [lazy] in [Typeopt.Layout]@ \
          Please report this error to the Jane Street compilers team."
-        (Jkind.Layout.Const.to_string const)
+        (Jkind.Layout.Const.to_string const) [@untested])
   | Unsupported_vector_in_product_array ->
       fprintf ppf
         "Unboxed vector types are not yet supported in arrays of unboxed@ \

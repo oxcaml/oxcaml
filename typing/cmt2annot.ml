@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (* Generate an .annot file from a .cmt file. *)
 
 open Asttypes

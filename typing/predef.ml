@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (* Predefined type constructors (with special typing rules in typecore) *)
 
 open Path
@@ -642,8 +644,10 @@ let list_argument_jkind = Jkind.Builtin.any ~why:(
 
 let ikind_of_jkind_ref :
     (params:type_expr list -> jkind_l -> type_ikind) ref =
+  (* Replaced by [Ikind] when it is initialised *)
   ref (fun ~params:_ _jkind ->
-    failwith "Predef.ikind_of_jkind called before initialization")
+    failwith "Predef.ikind_of_jkind called before initialization"
+      [@untested])
 
 let set_ikind_of_jkind f = ikind_of_jkind_ref := f
 
@@ -796,7 +800,9 @@ let decl_of_type_constr type_constr =
         | Cstr_tuple args ->
           array_of_list_map_option (fun { ca_sort } -> ca_sort) args
         | Cstr_record lbls ->
-          array_of_list_map_option (fun { ld_sort } -> ld_sort) lbls
+          (* Unreachable: no predefined constructor has an inline record. *)
+          (array_of_list_map_option (fun { ld_sort } -> ld_sort) lbls
+           [@untested])
       in
       match sorts with
       | Some sorts ->
@@ -1215,14 +1221,16 @@ let build_initial_env add_type add_extension add_jkind empty_env =
   let add_jkind = mk_add_jkind add_jkind in
   let add_extension id l =
     List.iter (fun (_, sort) ->
-        let raise_error () = Misc.fatal_error
+        (* Unreachable: the arguments of predefined exceptions are values. *)
+        let[@untested] raise_error () = Misc.fatal_error
             "sanity check failed: non-value jkind in predef extension \
               constructor; should this have Constructor_mixed shape?" in
         match (sort : Jkind_types.Sort.Const.t) with
         | Base Scannable -> ()
         | Base (Void | Untagged_immediate | Float32 | Float64 | Word | Bits8 |
               Bits16 | Bits32 | Bits64 | Vec128 | Vec256 | Vec512 | Mask)
-        | Univar _ | Genvar _ | Product _ | Addressable _ -> raise_error ())
+        | Univar _ | Genvar _ | Product _ | Addressable _ ->
+          raise_error () [@untested])
       l;
     add_extension id
       { ext_type_path = path_exn;
