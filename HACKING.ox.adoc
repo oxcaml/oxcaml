@@ -78,18 +78,27 @@ the test fail. See `testsuite/tests/oxpect` for examples.
 
 ### Coverage
 
-Coverage measures which parts of the boot compilers the tests run under the
-dune test rules exercise. Code is opted in with attributes: `[@@@tested]`
-at the top of a file, and `[@untested]` on code that is excluded, with a
-comment saying why (e.g. debug printers, unreachable code). A stock
-compiler ignores them.
+Coverage measures which parts of the boot compilers the coverage tests
+exercise: the tests of `testsuite/tests/coverage`, which run under the dune
+test rules, and the unit tests of `oxcaml/tests/typing`. Main's other tests
+don't take part (they run under `make test` and `make testing` as before),
+so that a failure in one of them doesn't stop the report; where one of them
+is the only test to reach some code, the items of it that do are copied into
+`testsuite/tests/coverage/typing`, with a header naming it. Code is opted in
+with attributes: `[@@@tested]` at the top of a file, and `[@untested]` on
+code that is excluded, with a comment saying why (e.g. debug printers,
+unreachable code). A stock compiler ignores them. An expression that is
+exactly `assert false` (with at most a type constraint) is excluded without
+one, so unreachable cases need no attribute; code that does anything before
+`assert false` is not.
 
-It needs oxcov, OCaml 5.4.0 with coverage support, as the boot compiler,
-on x86_64 Linux. With Nix, the dev shell `nix develop .#oxmut` (`default.nix`
-with `oxmut = true`) boots with it, and its `configurePhase` passes
-`--with-oxmut`. With opam, install `ocaml-base-compiler.5.4.0+oxcaml+oxmut`
-from `tools/ci/local-opam` (see its README). Otherwise, put oxcov's `bin`
-first on the `PATH`. Then configure with
+It needs oxcov, OCaml 5.4.0 with coverage support (including the
+exclusion of `assert false`), as the boot compiler, on x86_64 Linux. With
+Nix, the dev shell `nix develop .#oxmut` (`default.nix` with `oxmut = true`)
+boots with it, and its `configurePhase` passes `--with-oxmut`. With opam,
+install `ocaml-base-compiler.5.4.0+oxcaml+oxmut` from `tools/ci/local-opam`
+(see its README). Otherwise, put oxcov's `bin` first on the `PATH`. Then
+configure with
 
     $ ./configure --with-oxmut ...
 
@@ -111,8 +120,9 @@ Then
     $ make oxmut-coverage DIR=typing-modes
 
 builds the boot compilers with the compiler libraries instrumented, runs
-the tests of `testsuite/tests/typing-modes` (one test with `TEST=`, all of
-them without `DIR` or `TEST`) and the unit tests of `OXMUT_UNIT_TESTS`
+the tests of `testsuite/tests/coverage/typing/typing-modes` (`DIR` and
+`TEST`, one test, are relative to `testsuite/tests/coverage/typing`; all
+the coverage tests without either) and the unit tests of `OXMUT_UNIT_TESTS`
 (`oxcaml/tests/typing` by default), each of which writes `<test>.hits`, and
 prints the report, `_build/default/oxmut-report.txt`: the total, the
 coverage of each file, the points no test hit and the tests that recorded
@@ -129,6 +139,31 @@ compiler (e.g. `typing/`) rebuilds the boot compilers and reruns every test.
 When a test fails, it prints the failure, which can be promoted as usual,
 instead of the total, and the reports in `_build/default` are those of the
 last build in which every test passed.
+
+To see exactly what is covered, as annotated source:
+
+    $ make oxmut-coverage-unhit DIR=typing-modes
+    $ make oxmut-coverage-html DIR=typing-modes
+
+The first prints each point that no test hit with a few lines around it,
+as a compiler prints errors (or just the total if every point is hit), from
+`_build/default/oxmut-unhit.txt`. The second writes
+`_build/default/oxmut-coverage/index.html`, with the coverage of each file,
+worst first, and a page per file. In both, the code of a point that a test
+hit is green and that of an unhit point red: each character takes the colour
+of the innermost point that contains it. `[@untested]` code, bare
+`assert false`, attributes, comments and code outside any point are not
+coloured, and the implicit else of an `if` without one is marked `else`
+after it. In the HTML, hovering over
+a point shows how many tests hit it and some of those that hit fewest points.
+`make coverage-watch OXMUT_WATCH="html unhit"` keeps both up to date, and
+prints the unhit points after each build.
+
+The dune aliases behind these targets, `@oxmut-report`, `@oxmut-unhit` (which
+prints the unhit points every time) and `@oxmut-html`, can also be built on
+their own, for all the tests: each reruns the tests whose inputs changed.
+`oxcaml/testsuite/tools/oxmut_check_rebuild.sh` checks that, by editing a
+test and building each alias.
 
 Only native compilers are instrumented: steps that run `ocamlc.byte` record
 nothing.

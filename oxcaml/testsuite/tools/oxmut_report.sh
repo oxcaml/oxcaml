@@ -1,11 +1,18 @@
 #!/bin/sh
 # Usage: oxmut_report.sh MAKEFILE_CONFIG EXE... -- HITS...
+#        oxmut_report.sh -list MAKEFILE_CONFIG EXE... --
 # Writes the coverage report (see "Coverage" in HACKING.ox.adoc) of the
 # instrumented executables EXE by the tests whose coverage records are HITS:
 # the total, the report of the oxmut tool that MAKEFILE_CONFIG names
 # (configure --with-oxmut), with the flags OXMUT_REPORT_FLAGS (e.g. -tests),
-# and the tests that recorded no coverage.
+# and the tests that recorded no coverage. With -list, writes the points of
+# EXE instead (oxmut list), for oxmut_annotate.
 set -u
+list=false
+if [ "$1" = -list ]; then
+  list=true
+  shift
+fi
 oxmut=$(sed -n 's/^oxmut = *//p' "$1")
 shift
 if [ -z "$oxmut" ]; then
@@ -19,6 +26,8 @@ while [ "$1" != -- ]; do
   shift
 done
 shift
+# shellcheck disable=SC2086
+if $list; then exec "$oxmut" list $exes; fi
 report=$(mktemp) || exit
 trap 'rm -f "$report"' EXIT
 # shellcheck disable=SC2086
