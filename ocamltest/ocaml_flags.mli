@@ -26,6 +26,8 @@ val target_flags : Ocaml_backends.t -> string
 val runtime_flags :
   Environments.t -> Ocaml_backends.t -> bool -> string
 
+val toplevel_default_alerts : string
+
 val toplevel_default_flags : string
 
 val ocamlobjinfo_default_flags : string
