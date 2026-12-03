@@ -1,0 +1,50 @@
+== paths
+s1: t -> u, u -> u, M.x -> N.x, N.x -> N.x, S -> S1, S1 -> S1, k -> k1, k1 -> k1
+s2: t -> t, u -> v, M.x -> M.x, N.x -> O.x, S -> S, S1 -> S2, k -> k, k1 -> k2
+compose s1 s2: t -> v, u -> v, M.x -> O.x, N.x -> O.x, S -> S2, S1 -> S2, k -> k2, k1 -> k2
+compose s2 s1: t -> u, u -> v, M.x -> N.x, N.x -> O.x, S -> S1, S1 -> S2, k -> k1, k1 -> k2
+compose s1 identity: t -> u, u -> u, M.x -> N.x, N.x -> N.x, S -> S1, S1 -> S1, k -> k1, k1 -> k1
+compose identity s2: t -> t, u -> v, M.x -> M.x, N.x -> O.x, S -> S, S1 -> S2, k -> k, k1 -> k2
+compose s1 s2 again: t -> v, u -> v, M.x -> O.x, N.x -> O.x, S -> S2, S1 -> S2, k -> k2, k1 -> k2
+compose s1' s2: t -> w, u -> v, M.x -> M.x, N.x -> O.x, S -> S, S1 -> S2, k -> k, k1 -> k2
+compose s1 s2 after: t -> v, u -> v, M.x -> O.x, N.x -> O.x, S -> S2, S1 -> S2, k -> k2, k1 -> k2
+compose s1 s2, twice: the same true
+compose s1 identity: s1 true, compose identity s2: s2 true
+c: t -> u, u -> w, M.x -> M.x, N.x -> N.x, S -> S, S1 -> S1, k -> k, k1 -> k1
+compose c d: t -> u, u -> w, M.x -> N.x, N.x -> N.x, S -> S, S1 -> S1, k -> k, k1 -> k1
+compose c (compose c d): t -> w, u -> w, M.x -> N.x, N.x -> N.x, S -> S, S1 -> S1, k -> k, k1 -> k1
+compose d c: t -> u, u -> w, M.x -> N.x, N.x -> N.x, S -> S, S1 -> S1, k -> k, k1 -> k1
+compose c c: t -> w, u -> w, M.x -> M.x, N.x -> N.x, S -> S, S1 -> S1, k -> k, k1 -> k1
+compose d d: t -> t, u -> u, M.x -> N.x, N.x -> N.x, S -> S, S1 -> S1, k -> k, k1 -> k1
+== locations
+both moved: two.ml
+first moved: one.ml
+second moved: two.ml
+duplicating, then not: _none_
+not, then duplicating: _none_
+== loading and saving
+saving then loading: fatal error
+loading then saving: fatal error
+== type functions
+int t, with t a type function then its kind substituted: int list
+int t t, with t a type function: int list list
+t#, with t replaced by u#: Not_path
+== unboxed versions replaced on their own
+t#, replaced by u#: u#
+t#, replaced by u#, then v by w: t#
+== type functions with polymorphic variants
+int t: [ `A of int ] * [ `A of int ]
+one copy: true, row variable shared with the body: false
+== kinds
+k, replaced by k1, then k1 by k2: k2
+M.k, with a module M.k replaced: M.k
+M.k, with the module M replaced by N: N.k
+a type of kind M.k, with the module M replaced by N: N.k
+== kinds replaced by constant kinds
+kind: any separable non_null addressable mod global many stateless immutable
+kind of a type: any separable non_null addressable
+                  mod global many stateless immutable
+== unsafe mode crossing
+r: with w
+v: with w
+b: with w

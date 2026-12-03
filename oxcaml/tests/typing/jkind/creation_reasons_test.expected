@@ -1,0 +1,153 @@
+Record_functional_update:
+  The kind of x is value
+    because it's the record type used in a functional update.
+
+Idx_element:
+  The kind of x is value
+    because it's the element type (the second type parameter) for a
+    block index (idx_imm or idx_mut).
+
+Typing_recovery:
+  The kind of x is value
+    because it's a fake kind created during error recovery.
+
+legacy Wildcard:
+  The kind of x is value
+    because it's a _ in the type,
+    chosen to have kind value.
+
+legacy Unification_var:
+  The kind of x is value
+    because it's a fresh unification variable,
+    chosen to have kind value.
+
+Jkind_declaration:
+  The kind of x is value
+    because of the annotation on the declaration of the kind t.
+
+Initial_typedecl_env:
+  The kind of x is value
+    because a dummy kind of any is used to check mutually recursive datatypes. Please notify the Jane Street compilers group if you see this output.
+
+any Wildcard:
+  The kind of x is value
+    because there's a _ in the type. Please notify the Jane Street compilers group if you see this output.
+
+any Unification_var:
+  The kind of x is value
+    because it's a fresh unification variable. Please notify the Jane Street compilers group if you see this output.
+
+any Dummy_jkind:
+  The kind of x is value
+    because it's assigned a dummy kind that should have been overwritten. Please notify the Jane Street compilers group if you see this output.
+
+Type_expression_call:
+  The kind of x is value
+    because there's a call to [type_expression] via the ocaml API. Please notify the Jane Street compilers group if you see this output.
+
+Inside_of_Tarrow:
+  The kind of x is value
+    because argument or result of a function type.
+
+any Type_argument 1/3:
+  The kind of x is value
+    because the 1st type argument of t has kind any.
+
+Inside_quote:
+  The kind of x is value
+    because it's the type of an expression inside of a quote.
+
+Evaluated_quote:
+  The kind of x is value
+    because it's the result of evaluating a quote.
+
+Old_style_unboxed_type:
+  The kind of x is value
+    because it's an [@@unboxed] type.
+
+immediate Primitive:
+  The kind of x is value
+    because it is the primitive immediate type imm.
+
+immediate_or_null Primitive:
+  The kind of x is value
+    because it is the primitive immediate_or_null type imm_or_null.
+
+scannable Dummy_jkind:
+  The kind of x is value
+    because it's assigned a dummy kind that should have been overwritten. Please notify the Jane Street compilers group if you see this output.
+
+value_or_null Primitive:
+  The kind of x is value
+    because it is the primitive value_or_null type von.
+
+Separability_check:
+  The kind of x is value
+    because the check that a type is definitely not `float`.
+
+V1_safety_check:
+  The kind of x is value
+    because it has to be value for the V1 safety check.
+
+Probe:
+  The kind of x is value
+    because it's a probe. Please notify the Jane Street compilers group if you see this output.
+
+Recmod_fun_arg:
+  The kind of x is value
+    because it's the type of the first argument to a function in a recursive module.
+
+Idx_base:
+  The kind of x is value
+    because it's the base type (the first type parameter) for a
+    block index (idx or mut_idx).
+
+value_or_null Type_argument 2/3:
+  The kind of x is value
+    because the 2nd type argument of t has kind value_or_null.
+
+value Type_argument 11/12:
+  The kind of x is value
+    because the 11th type argument of t has kind value.
+
+Imported_type_argument 3/4:
+  The kind of x is value
+    because the 3rd type argument of t has this kind.
+
+Class_let_binding:
+  The kind of x is value
+    because it's the type of a let-bound variable in a class expression.
+
+Row_variable:
+  The kind of x is value
+    because it's a row variable. Please notify the Jane Street compilers group if you see this output.
+
+Tfield:
+  The kind of x is value
+    because it's an internal Tfield type (you shouldn't see this). Please notify the Jane Street compilers group if you see this output.
+
+Tnil:
+  The kind of x is value
+    because it's an internal Tnil type (you shouldn't see this). Please notify the Jane Street compilers group if you see this output.
+
+Debug_printer_argument:
+  The kind of x is value
+    because it's the type of an argument to a debugger printer function. Please notify the Jane Street compilers group if you see this output.
+
+Unknown:
+  The kind of x is value
+    because unknown (please alert the Jane Street compilers team with this message: some explanation).
+
+Array_type_kind:
+  The kind of x is value
+    because it's the element type for an array operation with an opaque
+    array type.
+
+Missing_cmi:
+  The kind of x is value
+    because the .cmi file for Foo.t is missing.
+
+Abbreviation:
+  The kind of x is value
+    because it is the expansion of a type abbreviation.
+

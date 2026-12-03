@@ -1,0 +1,38 @@
+int: 42
+int8, int16: [1s; 2S]
+int32, int64, nativeint: (1l, 2L, 3n)
+char: 'c'
+stuff: <abstr>
+floats: [1.; 0.1; 123456789012345.; 0.333333333333333315; 1e+100; 2.5e-10;
+         nan; infinity; neg_infinity]
+float32: 1.5s
+floatarray: [|1.; 2.5|]
+arrays: [[|1; 2|]; [:3:]]
+records: [{a = 1; b = 'x'}; #{c = 2}]
+labelled tuple: (~x:1, 2)
+string: "a\"b\\c\n\t\r\b\001\127"
+plain string: "abc"
+truncated string: "abcdefgh"... (* string length 12; truncated *)
+bytes: Bytes.of_string "ab\n"
+OCAMLTOP_UTF_8=false: "\195\169\n"
+OCAMLTOP_UTF_8=true: "é\n"
+OCAMLTOP_UTF_8=maybe: "é\n"
+constant constructor: None
+true, false and M.true: [true; false; M.(true)]
+(::) and a qualified constructor: [(::) (1, 2); M.C 1]
+nested constructor: Some (Some 1)
+negative arguments: [C (-1); C (-1s); C (-1S); C (-1l); C (-1L); C (-1n);
+                     C (-1.); C (-0.); C (-1.s)]
+positive arguments: [C 1; C 1s; C 1S; C 1l; C 1L; C 1n; C 1.; C 1.s]
+bytes argument: C (Bytes.of_string "ab")
+variants: [`A; `B 1; `C (`D 2)]
+lazy: lazy (lazy 1)
+constructors in a tuple: (Some 1, 2)
+out of memory:
+Out of memory during evaluation.
+stack overflow:
+Stack overflow during evaluation (looping recursion?).
+an exception:
+Exception: Exit.
+an exception with a printer:
+Exception: printed by its printer

@@ -1,0 +1,20 @@
+declaring loaded interfaces as parameters:
+  (loading P)
+  (loading N)
+P, compiled as a parameter: fine
+N, not compiled as a parameter: The module N is a parameter but is not declared as such for the current unit.
+Hint: Compile the current unit with -parameter N.
+the predefined exceptions:
+  not found
+M, in a unit X taking P:
+  (loading M)
+  a runtime parameter
+M, in the instance M[P:A]:
+  (loading M)
+  the unit M
+existence of a parameter compiled as a normal interface:
+  (loading N)
+CRC of an interface only checked for existence:
+  (loading Foo)
+  imported with a CRC: false
+  the one in Foo's interface: true

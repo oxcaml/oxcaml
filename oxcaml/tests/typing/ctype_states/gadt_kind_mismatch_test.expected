@@ -1,0 +1,3 @@
+immediate variable, int missing: exception Not_found
+immediate variable, string: unified, pattern type $0
+under a splice: immediate variable, string: unified, pattern type $($0/2)

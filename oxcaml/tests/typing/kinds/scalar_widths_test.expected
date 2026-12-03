@@ -1,0 +1,3 @@
+width of int8 (tagged): int8
+width of int16# (untagged): int16
+int with its locality ignored: int

@@ -1,0 +1,35 @@
+== mark_persistent_in_quotations
+t before: false
+t after: true
+== with_local_level_iter_if_principal
+principal false: result, post applied to []
+principal true: result, post applied to [1; 2]
+== remove_object_name
+named before: true
+named after: false
+constructor: t
+== new_local_jkind
+default location is none: true
+== apply
+('a list) [int]: int list
+('a list) []: Cannot_apply
+(fun 'a 'a -> 'a * 'a) [int; string]: Cannot_apply
+== expand_head_once
+t u expands once to t list
+== mk_jkind_context
+t: found
+unbound: not found
+== occur_in
+'a in 'a list: true
+'b in 'a list: false
+== equal
+[int] = []: not equal (another exception)
+== arity
+int: 0
+int -> int -> int: 2
+== unalias
+private row: < m : int; .. >
+universal row kept: true
+== cross_right
+int: changed
+'a: unchanged

@@ -1,0 +1,90 @@
+(tests
+ (names
+  functor_alias_result_ast_test
+  hand_built_ast_test
+  inclusion_interface_test
+  layout_poly_ast_test
+  unit_environment_test)
+ (libraries ocamlfrontend)
+ (deps functor_alias_result_ast_test.exe hand_built_ast_test.exe inclusion_interface_test.exe layout_poly_ast_test.exe unit_environment_test.exe)
+ (action
+  (run sh %{dep:../quiet.sh} %{test})))
+
+; Coverage (make oxmut-coverage, see HACKING.ox.adoc): a run of each test
+; with the instrumented compiler libraries records its coverage in
+; <test>.hits. Written by oxcaml/tests/typing/coverage_dune.py.
+
+(rule
+ (alias oxmut-coverage)
+ (targets functor_alias_result_ast_test.hits functor_alias_result_ast_test.cov-output)
+ (deps functor_alias_result_ast_test.exe functor_alias_result_ast_test.expected)
+ (action
+  (progn
+   (write-file functor_alias_result_ast_test.hits "#test\toxcaml/tests/typing/declarations/functor_alias_result_ast_test.ml\n")
+   (with-stdout-to
+    functor_alias_result_ast_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     functor_alias_result_ast_test.hits
+     (run sh %{dep:../quiet.sh} functor_alias_result_ast_test.exe)))
+   (diff functor_alias_result_ast_test.expected functor_alias_result_ast_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets hand_built_ast_test.hits hand_built_ast_test.cov-output)
+ (deps hand_built_ast_test.exe hand_built_ast_test.expected)
+ (action
+  (progn
+   (write-file hand_built_ast_test.hits "#test\toxcaml/tests/typing/declarations/hand_built_ast_test.ml\n")
+   (with-stdout-to
+    hand_built_ast_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     hand_built_ast_test.hits
+     (run sh %{dep:../quiet.sh} hand_built_ast_test.exe)))
+   (diff hand_built_ast_test.expected hand_built_ast_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets inclusion_interface_test.hits inclusion_interface_test.cov-output)
+ (deps inclusion_interface_test.exe inclusion_interface_test.expected)
+ (action
+  (progn
+   (write-file inclusion_interface_test.hits "#test\toxcaml/tests/typing/declarations/inclusion_interface_test.ml\n")
+   (with-stdout-to
+    inclusion_interface_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     inclusion_interface_test.hits
+     (run sh %{dep:../quiet.sh} inclusion_interface_test.exe)))
+   (diff inclusion_interface_test.expected inclusion_interface_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets layout_poly_ast_test.hits layout_poly_ast_test.cov-output)
+ (deps layout_poly_ast_test.exe layout_poly_ast_test.expected)
+ (action
+  (progn
+   (write-file layout_poly_ast_test.hits "#test\toxcaml/tests/typing/declarations/layout_poly_ast_test.ml\n")
+   (with-stdout-to
+    layout_poly_ast_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     layout_poly_ast_test.hits
+     (run sh %{dep:../quiet.sh} layout_poly_ast_test.exe)))
+   (diff layout_poly_ast_test.expected layout_poly_ast_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets unit_environment_test.hits unit_environment_test.cov-output)
+ (deps unit_environment_test.exe unit_environment_test.expected)
+ (action
+  (progn
+   (write-file unit_environment_test.hits "#test\toxcaml/tests/typing/declarations/unit_environment_test.ml\n")
+   (with-stdout-to
+    unit_environment_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     unit_environment_test.hits
+     (run sh %{dep:../quiet.sh} unit_environment_test.exe)))
+   (diff unit_environment_test.expected unit_environment_test.cov-output))))

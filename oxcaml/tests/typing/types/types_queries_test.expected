@@ -1,0 +1,25 @@
+== sort_of_signature_item
+instance variable: value
+self: value
+ancestor: value
+mutable variable: fatal error
+== signature items
+bound value identifiers: c
+kind k exported: true
+== mixed_block_element_of_const_sort
+float64 addressable: float64 addressable
+universal variable: fatal error
+generic variable: fatal error
+== mixed_block_element_to_lowercase_string
+product: product [Float64, Bits8]
+== With_bounds_types
+of_list: t1 true, t2 false
+of_seq: t1 true, t2 false
+lists of depth 3: same key true
+lists of depth 60: same key false
+polymorphic types: same key true
+layout-polymorphic types: same key true
+with different numbers of sort variables: same key false
+and a type constructor: same key false
+== Lpoly
+get_exn on a pending value: fatal error

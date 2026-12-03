@@ -1,0 +1,74 @@
+(tests
+ (names
+  type_expansion_test
+  primitive_yielding_test
+  decl_kind_constraint_test
+  constructor_shadowing_test)
+ (libraries ocamlfrontend)
+ (deps type_expansion_test.exe primitive_yielding_test.exe decl_kind_constraint_test.exe constructor_shadowing_test.exe)
+ (action
+  (run sh %{dep:../quiet.sh} %{test})))
+
+; Coverage (make oxmut-coverage, see HACKING.ox.adoc): a run of each test
+; with the instrumented compiler libraries records its coverage in
+; <test>.hits. Written by oxcaml/tests/typing/coverage_dune.py.
+
+(rule
+ (alias oxmut-coverage)
+ (targets type_expansion_test.hits type_expansion_test.cov-output)
+ (deps type_expansion_test.exe type_expansion_test.expected)
+ (action
+  (progn
+   (write-file type_expansion_test.hits "#test\toxcaml/tests/typing/ctype_kinds/type_expansion_test.ml\n")
+   (with-stdout-to
+    type_expansion_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     type_expansion_test.hits
+     (run sh %{dep:../quiet.sh} type_expansion_test.exe)))
+   (diff type_expansion_test.expected type_expansion_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets primitive_yielding_test.hits primitive_yielding_test.cov-output)
+ (deps primitive_yielding_test.exe primitive_yielding_test.expected)
+ (action
+  (progn
+   (write-file primitive_yielding_test.hits "#test\toxcaml/tests/typing/ctype_kinds/primitive_yielding_test.ml\n")
+   (with-stdout-to
+    primitive_yielding_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     primitive_yielding_test.hits
+     (run sh %{dep:../quiet.sh} primitive_yielding_test.exe)))
+   (diff primitive_yielding_test.expected primitive_yielding_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets decl_kind_constraint_test.hits decl_kind_constraint_test.cov-output)
+ (deps decl_kind_constraint_test.exe decl_kind_constraint_test.expected)
+ (action
+  (progn
+   (write-file decl_kind_constraint_test.hits "#test\toxcaml/tests/typing/ctype_kinds/decl_kind_constraint_test.ml\n")
+   (with-stdout-to
+    decl_kind_constraint_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     decl_kind_constraint_test.hits
+     (run sh %{dep:../quiet.sh} decl_kind_constraint_test.exe)))
+   (diff decl_kind_constraint_test.expected decl_kind_constraint_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets constructor_shadowing_test.hits constructor_shadowing_test.cov-output)
+ (deps constructor_shadowing_test.exe constructor_shadowing_test.expected)
+ (action
+  (progn
+   (write-file constructor_shadowing_test.hits "#test\toxcaml/tests/typing/ctype_kinds/constructor_shadowing_test.ml\n")
+   (with-stdout-to
+    constructor_shadowing_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     constructor_shadowing_test.hits
+     (run sh %{dep:../quiet.sh} constructor_shadowing_test.exe)))
+   (diff constructor_shadowing_test.expected constructor_shadowing_test.cov-output))))

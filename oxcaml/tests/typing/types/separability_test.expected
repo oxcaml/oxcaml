@@ -1,0 +1,3 @@
+== cyclic abbreviation
+('x, int) ub: Ind
+('x, 'n) ub as 'n: Deepsep

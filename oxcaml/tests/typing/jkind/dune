@@ -1,0 +1,74 @@
+(tests
+ (names
+  creation_reasons_test
+  layout_states_test
+  unused_kind_queries_test
+  violation_reports_test)
+ (libraries ocamlfrontend)
+ (deps creation_reasons_test.exe layout_states_test.exe unused_kind_queries_test.exe violation_reports_test.exe)
+ (action
+  (run sh %{dep:../quiet.sh} %{test})))
+
+; Coverage (make oxmut-coverage, see HACKING.ox.adoc): a run of each test
+; with the instrumented compiler libraries records its coverage in
+; <test>.hits. Written by oxcaml/tests/typing/coverage_dune.py.
+
+(rule
+ (alias oxmut-coverage)
+ (targets creation_reasons_test.hits creation_reasons_test.cov-output)
+ (deps creation_reasons_test.exe creation_reasons_test.expected)
+ (action
+  (progn
+   (write-file creation_reasons_test.hits "#test\toxcaml/tests/typing/jkind/creation_reasons_test.ml\n")
+   (with-stdout-to
+    creation_reasons_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     creation_reasons_test.hits
+     (run sh %{dep:../quiet.sh} creation_reasons_test.exe)))
+   (diff creation_reasons_test.expected creation_reasons_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets layout_states_test.hits layout_states_test.cov-output)
+ (deps layout_states_test.exe layout_states_test.expected)
+ (action
+  (progn
+   (write-file layout_states_test.hits "#test\toxcaml/tests/typing/jkind/layout_states_test.ml\n")
+   (with-stdout-to
+    layout_states_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     layout_states_test.hits
+     (run sh %{dep:../quiet.sh} layout_states_test.exe)))
+   (diff layout_states_test.expected layout_states_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets unused_kind_queries_test.hits unused_kind_queries_test.cov-output)
+ (deps unused_kind_queries_test.exe unused_kind_queries_test.expected)
+ (action
+  (progn
+   (write-file unused_kind_queries_test.hits "#test\toxcaml/tests/typing/jkind/unused_kind_queries_test.ml\n")
+   (with-stdout-to
+    unused_kind_queries_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     unused_kind_queries_test.hits
+     (run sh %{dep:../quiet.sh} unused_kind_queries_test.exe)))
+   (diff unused_kind_queries_test.expected unused_kind_queries_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets violation_reports_test.hits violation_reports_test.cov-output)
+ (deps violation_reports_test.exe violation_reports_test.expected)
+ (action
+  (progn
+   (write-file violation_reports_test.hits "#test\toxcaml/tests/typing/jkind/violation_reports_test.ml\n")
+   (with-stdout-to
+    violation_reports_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     violation_reports_test.hits
+     (run sh %{dep:../quiet.sh} violation_reports_test.exe)))
+   (diff violation_reports_test.expected violation_reports_test.cov-output))))

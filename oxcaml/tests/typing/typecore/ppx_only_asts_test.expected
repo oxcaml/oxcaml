@@ -1,0 +1,30 @@
+== empty polymorphic variant pattern
+File "_none_", line 1, characters 18-19:
+Error: The type t is not a variant type
+== function without cases
+val f : 'a -> 'b
+== recursive function without cases
+val f : 'a -> 'b
+== value binding with locally abstract types
+val f : 'a -> 'a
+== polymorphic expression outside of a method
+val x : int
+== polymorphic expression with a monomorphic expected type
+Assertion failure
+== class let without bindings
+Assertion failure
+== binding operator named as an instance variable
+Fatal error
+== default value of a non-optional parameter
+Fatal error
+== error in generated code
+
+File "_none_", line 1, characters 11-12:
+Error: The constant 1 has type int but an expression was expected of type
+         bool
+== error in generated code, with an error message attribute
+
+File "_none_", line 1, characters 13-14:
+Error: The constant 1 has type int but an expression was expected of type
+         bool
+       custom

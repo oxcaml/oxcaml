@@ -1,0 +1,75 @@
+regionality: zap_to_floor of a variable in [lo, hi] is Some lo (global): Some global
+regionality: zap_to_ceil of a variable in [lo, hi] is Some hi (local): Some local
+regionality: zap_to_floor_exn of a variable in [lo, hi] is lo (global): global
+regionality: zap_to_ceil_exn of a variable in [lo, hi] is hi (local): local
+regionality: zapping fixes the variable: hi is no longer above it: hi is not below
+regionality: zap_to_floor of a generic variable is None: None
+regionality: zap_to_ceil of a generic variable is None: None
+regionality: zap_to_floor_exn of a generic variable raises: raises
+regionality: zap_to_ceil_exn of a generic variable raises: raises
+regionality: check_generic of a generic variable is true: true
+regionality: check_const_or_level_0 of a constant, and of variables at levels 0 and 1 are true, true, false: true, true, false
+regionality: equate_exn of a variable in [lo, hi] and lo succeeds, fixing it to lo: global
+regionality: equate_exn of lo and hi raises: raises
+regionality: equate_err of lo and hi reports lo is not hi: File "_none_", line 1: Error: The expression is local but is expected to be global.
+regionality: print of a constant prints it: local
+contention: zap_to_floor of a variable in [lo, hi] is Some lo (uncontended): Some uncontended
+contention: zap_to_ceil of a variable in [lo, hi] is Some hi (contended): Some contended
+contention: zap_to_floor_exn of a variable in [lo, hi] is lo (uncontended): uncontended
+contention: zap_to_ceil_exn of a variable in [lo, hi] is hi (contended): contended
+contention: zapping fixes the variable: hi is no longer above it: hi is not below
+contention: zap_to_floor of a generic variable is None: None
+contention: zap_to_ceil of a generic variable is None: None
+contention: zap_to_floor_exn of a generic variable raises: raises
+contention: zap_to_ceil_exn of a generic variable raises: raises
+contention: check_generic of a generic variable is true: true
+contention: check_const_or_level_0 of a constant, and of variables at levels 0 and 1 are true, true, false: true, true, false
+contention: equate_exn of a variable in [lo, hi] and lo succeeds, fixing it to lo: uncontended
+contention: equate_exn of lo and hi raises: raises
+contention: equate_err of lo and hi reports lo is not hi: File "_none_", line 1: Error: The expression is contended but is expected to be uncontended.
+contention: print of a constant prints it: contended
+comonadic product: zap_to_floor of a variable in [lo, hi] is Some lo (global,many,portable,forkable,unyielding,stateless): Some global,many,portable,forkable,unyielding,stateless
+comonadic product: zap_to_ceil of a variable in [lo, hi] is Some hi (local,once,nonportable,unforkable,yielding,stateful): Some local,once,nonportable,unforkable,yielding,stateful
+comonadic product: zap_to_floor_exn of a variable in [lo, hi] is lo (global,many,portable,forkable,unyielding,stateless): global,many,portable,forkable,unyielding,stateless
+comonadic product: zap_to_ceil_exn of a variable in [lo, hi] is hi (local,once,nonportable,unforkable,yielding,stateful): local,once,nonportable,unforkable,yielding,stateful
+comonadic product: zapping fixes the variable: hi is no longer above it: hi is not below
+comonadic product: zap_to_floor of a generic variable is None: None
+comonadic product: zap_to_ceil of a generic variable is None: None
+comonadic product: zap_to_floor_exn of a generic variable raises: raises
+comonadic product: zap_to_ceil_exn of a generic variable raises: raises
+comonadic product: check_generic of a generic variable is true: true
+comonadic product: check_const_or_level_0 of a constant, and of variables at levels 0 and 1 are true, true, false: true, true, false
+comonadic product: equate_exn of a variable in [lo, hi] and lo succeeds, fixing it to lo: global,many,portable,forkable,unyielding,stateless
+comonadic product: equate_exn of lo and hi raises: raises
+comonadic product: equate_err of lo and hi reports lo is not hi: File "_none_", line 1: Error: The expression is local but is expected to be global.
+comonadic product: print of a constant prints it: local,once,nonportable,unforkable,yielding,stateful
+monadic product: zap_to_floor of a variable in [lo, hi] is Some lo (unique,uncontended,read_write,static): Some unique,uncontended,read_write,static
+monadic product: zap_to_ceil of a variable in [lo, hi] is Some hi (aliased,contended,immutable,dynamic): Some aliased,contended,immutable,dynamic
+monadic product: zap_to_floor_exn of a variable in [lo, hi] is lo (unique,uncontended,read_write,static): unique,uncontended,read_write,static
+monadic product: zap_to_ceil_exn of a variable in [lo, hi] is hi (aliased,contended,immutable,dynamic): aliased,contended,immutable,dynamic
+monadic product: zapping fixes the variable: hi is no longer above it: hi is not below
+monadic product: zap_to_floor of a generic variable is None: None
+monadic product: zap_to_ceil of a generic variable is None: None
+monadic product: zap_to_floor_exn of a generic variable raises: raises
+monadic product: zap_to_ceil_exn of a generic variable raises: raises
+monadic product: check_generic of a generic variable is true: true
+monadic product: check_const_or_level_0 of a constant, and of variables at levels 0 and 1 are true, true, false: true, true, false
+monadic product: equate_exn of a variable in [lo, hi] and lo succeeds, fixing it to lo: unique,uncontended,read_write,static
+monadic product: equate_exn of lo and hi raises: raises
+monadic product: equate_err of lo and hi reports lo is not hi: File "_none_", line 1: Error: The expression is aliased but is expected to be unique.
+monadic product: print of a constant prints it: aliased,contended,immutable,dynamic
+product: zap_to_floor of a variable in [lo, hi] is Some lo (global,many,portable,forkable,unyielding,stateless,unique,uncontended,read_write,static): Some global,many,portable,forkable,unyielding,stateless,unique,uncontended,read_write,static
+product: zap_to_ceil of a variable in [lo, hi] is Some hi (local,once,nonportable,unforkable,yielding,stateful,aliased,contended,immutable,dynamic): Some local,once,nonportable,unforkable,yielding,stateful,aliased,contended,immutable,dynamic
+product: zap_to_floor_exn of a variable in [lo, hi] is lo (global,many,portable,forkable,unyielding,stateless,unique,uncontended,read_write,static): global,many,portable,forkable,unyielding,stateless,unique,uncontended,read_write,static
+product: zap_to_ceil_exn of a variable in [lo, hi] is hi (local,once,nonportable,unforkable,yielding,stateful,aliased,contended,immutable,dynamic): local,once,nonportable,unforkable,yielding,stateful,aliased,contended,immutable,dynamic
+product: zapping fixes the variable: hi is no longer above it: hi is not below
+product: zap_to_floor of a generic variable is None: None
+product: zap_to_ceil of a generic variable is None: None
+product: zap_to_floor_exn of a generic variable raises: raises
+product: zap_to_ceil_exn of a generic variable raises: raises
+product: check_generic of a generic variable is true: true
+product: check_const_or_level_0 of a constant, and of variables at levels 0 and 1 are true, true, false: true, true, false
+product: equate_exn of a variable in [lo, hi] and lo succeeds, fixing it to lo: global,many,portable,forkable,unyielding,stateless,unique,uncontended,read_write,static
+product: equate_exn of lo and hi raises: raises
+product: equate_err of lo and hi reports lo is not hi: File "_none_", line 1: Error: The expression is local but is expected to be global.
+product: print of a constant prints it: local,once,nonportable,unforkable,yielding,stateful;aliased,contended,immutable,dynamic

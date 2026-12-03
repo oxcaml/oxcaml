@@ -1,0 +1,21 @@
+== the module type
+module type S = sig module F : functor (X : sig end) -> (module Missing) end
+== including the result of the functor
+File "test.ml", line 1, characters 91-107:
+Error: This is an alias for module Missing, which is missing
+
+== opening the result of the functor
+
+File "test.ml", line 1, characters 88-104:
+Error: This is an alias for module Missing, which is missing
+
+== applying the result of the functor
+
+File "test.ml", line 1, characters 94-110:
+Error: This is an alias for module Missing, which is missing
+
+== including the result of the functor as a functor
+
+File "test.ml", line 1, characters 99-115:
+Error: This is an alias for module Missing, which is missing
+

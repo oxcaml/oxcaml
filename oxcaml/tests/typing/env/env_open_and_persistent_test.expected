@@ -1,0 +1,10 @@
+Foo: not found
+Foo, once the persistent one is forgotten: the local module
+Bar, x bound after forgetting Foo: true, true
+modules: Arg M
+undo the open of M: undone
+undo the open of M, after adding Foo and more definitions: undone
+undo the open of Foo: not the last open
+undo the open of M in an environment without opens: not the last open
+undo the open of M under a region lock: assertion failure
+undo the open of M after copying the types: assertion failure

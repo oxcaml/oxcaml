@@ -1,0 +1,2 @@
+abstract t : value: ok
+abstract t : float64: error

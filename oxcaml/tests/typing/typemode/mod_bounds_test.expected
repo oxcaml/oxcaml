@@ -1,0 +1,6 @@
+no modifiers: []
+no modifiers is max: true, no nullability: true, no separability: true
+global: [global unforkable yielding unique]
+closed global: [global]
+regional: [regional]
+closed regional: [regional]

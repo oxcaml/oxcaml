@@ -1,0 +1,25 @@
+definitions, use 0: same names bound
+functor argument, use 0: same names bound
+GADT match, use 0: same names bound
+instance variable, use 0: same names bound
+reducing twice gives the same environment: true
+A unbound by recursion:
+File "_none_", line 1:
+Error: This module type is recursive. This use of the recursive module A
+       within its own definition makes the module type of A depend on itself.
+       Such recursive definitions of module types are not allowed.
+
+persistent A:
+
+File "_none_", line 1:
+Error: Unbound module A
+
+functor argument that isn't a module: assertion failure
+not allowing missing modules:
+
+File "_none_", line 1:
+Error: Cannot find module Missing.
+
+
+allowing missing modules: rebuilt
+not allowing missing modules, after allowing them: rebuilt

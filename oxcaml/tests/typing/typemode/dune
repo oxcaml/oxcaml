@@ -1,0 +1,26 @@
+(tests
+ (names
+  mod_bounds_test)
+ (libraries ocamlfrontend)
+ (deps mod_bounds_test.exe)
+ (action
+  (run sh %{dep:../quiet.sh} %{test})))
+
+; Coverage (make oxmut-coverage, see HACKING.ox.adoc): a run of each test
+; with the instrumented compiler libraries records its coverage in
+; <test>.hits. Written by oxcaml/tests/typing/coverage_dune.py.
+
+(rule
+ (alias oxmut-coverage)
+ (targets mod_bounds_test.hits mod_bounds_test.cov-output)
+ (deps mod_bounds_test.exe mod_bounds_test.expected)
+ (action
+  (progn
+   (write-file mod_bounds_test.hits "#test\toxcaml/tests/typing/typemode/mod_bounds_test.ml\n")
+   (with-stdout-to
+    mod_bounds_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     mod_bounds_test.hits
+     (run sh %{dep:../quiet.sh} mod_bounds_test.exe)))
+   (diff mod_bounds_test.expected mod_bounds_test.cov-output))))

@@ -1,0 +1,12 @@
+name of ext: t.E
+print of ext: t.E
+last of app: X
+last of ext: E
+heads of app: F X
+flatten app: contains apply
+flatten ext: t.E
+scrape_extra_ty ext is t.E: true
+scrape_extra_ty of app is app: true
+head of app: assertion failure
+name of unboxed app: fatal error
+print of unboxed app: fatal error

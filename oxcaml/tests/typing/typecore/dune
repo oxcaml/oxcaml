@@ -1,0 +1,74 @@
+(tests
+ (names
+  ppx_only_asts_test
+  type_expression_test
+  coercion_generic_modes_test
+  typed_tree_dump_test)
+ (libraries ocamlfrontend)
+ (deps ppx_only_asts_test.exe type_expression_test.exe coercion_generic_modes_test.exe typed_tree_dump_test.exe)
+ (action
+  (run sh %{dep:../quiet.sh} %{test})))
+
+; Coverage (make oxmut-coverage, see HACKING.ox.adoc): a run of each test
+; with the instrumented compiler libraries records its coverage in
+; <test>.hits. Written by oxcaml/tests/typing/coverage_dune.py.
+
+(rule
+ (alias oxmut-coverage)
+ (targets ppx_only_asts_test.hits ppx_only_asts_test.cov-output)
+ (deps ppx_only_asts_test.exe ppx_only_asts_test.expected)
+ (action
+  (progn
+   (write-file ppx_only_asts_test.hits "#test\toxcaml/tests/typing/typecore/ppx_only_asts_test.ml\n")
+   (with-stdout-to
+    ppx_only_asts_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     ppx_only_asts_test.hits
+     (run sh %{dep:../quiet.sh} ppx_only_asts_test.exe)))
+   (diff ppx_only_asts_test.expected ppx_only_asts_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets type_expression_test.hits type_expression_test.cov-output)
+ (deps type_expression_test.exe type_expression_test.expected)
+ (action
+  (progn
+   (write-file type_expression_test.hits "#test\toxcaml/tests/typing/typecore/type_expression_test.ml\n")
+   (with-stdout-to
+    type_expression_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     type_expression_test.hits
+     (run sh %{dep:../quiet.sh} type_expression_test.exe)))
+   (diff type_expression_test.expected type_expression_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets coercion_generic_modes_test.hits coercion_generic_modes_test.cov-output)
+ (deps coercion_generic_modes_test.exe coercion_generic_modes_test.expected)
+ (action
+  (progn
+   (write-file coercion_generic_modes_test.hits "#test\toxcaml/tests/typing/typecore/coercion_generic_modes_test.ml\n")
+   (with-stdout-to
+    coercion_generic_modes_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     coercion_generic_modes_test.hits
+     (run sh %{dep:../quiet.sh} coercion_generic_modes_test.exe)))
+   (diff coercion_generic_modes_test.expected coercion_generic_modes_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets typed_tree_dump_test.hits typed_tree_dump_test.cov-output)
+ (deps typed_tree_dump_test.exe typed_tree_dump_test.expected)
+ (action
+  (progn
+   (write-file typed_tree_dump_test.hits "#test\toxcaml/tests/typing/typecore/typed_tree_dump_test.ml\n")
+   (with-stdout-to
+    typed_tree_dump_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     typed_tree_dump_test.hits
+     (run sh %{dep:../quiet.sh} typed_tree_dump_test.exe)))
+   (diff typed_tree_dump_test.expected typed_tree_dump_test.cov-output))))

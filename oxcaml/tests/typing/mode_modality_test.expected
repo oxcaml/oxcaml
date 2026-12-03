@@ -1,0 +1,8 @@
+is_constant of meet with portable on portability: expected true, got true
+is_constant of meet with nonportable on portability: expected false, got false
+is_constant of join with contended on contention: expected true, got true
+is_constant of join with uncontended on contention: expected false, got false
+sub of the modality inferred for a contended value and the identity: expected contended is not below uncontended (the identity), got contended is not below uncontended
+sub of the modality inferred for a nonportable value and portable: expected nonportable is not below portable, got nonportable is not below portable
+equate of the identity and portable: expected nonportable is not below portable, got nonportable is not below portable
+equate of portable and portable: expected ok, got ok

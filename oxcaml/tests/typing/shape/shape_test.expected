@@ -1,0 +1,108 @@
+== uids
+A: for_actual_declaration=false
+B: for_actual_declaration=false
+.0: for_actual_declaration=true
+M.1: for_actual_declaration=true
+[intf]M.2: for_actual_declaration=true
+<internal>: for_actual_declaration=false
+<predef:int>: for_actual_declaration=false
+<predef:int>#: for_actual_declaration=false
+same id: X/Y true, impl/intf true, X = X true
+unboxed versions: -1
+of_predef_id of a local ident: fatal error
+output: ""
+== recursive variables
+rv0 rv1 rvM.0
+equal a a true, a b false, a c false
+env equal: same true, equal true, different false
+env hash of equal envs equal: true
+== items
+"x"[value]: name=x kind=value in types=false constructor=false label=false unboxed_label=false
+"x"[type]: name=x kind=type in types=true constructor=false label=false unboxed_label=false
+"x"[constructor]: name=x kind=constructor in types=true constructor=true label=false unboxed_label=false
+"x"[label]: name=x kind=label in types=true constructor=false label=true unboxed_label=false
+"x"[unboxed label]: name=x kind=unboxed label in types=true constructor=false label=false unboxed_label=true
+"x"[module]: name=x kind=module in types=true constructor=false label=false unboxed_label=false
+"x"[module type]: name=x kind=module type in types=true constructor=false label=false unboxed_label=false
+"x"[extension constructor]: name=x kind=extension constructor in types=false constructor=false label=false unboxed_label=false
+"x"[class]: name=x kind=class in types=true constructor=false label=false unboxed_label=false
+"x"[class type]: name=x kind=class type in types=true constructor=false label=false unboxed_label=false
+"x"[kind]: name=x kind=kind in types=true constructor=false label=false unboxed_label=false
+"x"[value]
+"x"[type]
+"x"[constructor]
+"x"[label]
+"x"[unboxed label]
+"x"[module]
+"x"[module type]
+"x"[extension constructor]
+"x"[class]
+"x"[class type]
+"x"[kind]
+== predefined types
+float#: float64 float64
+float32#: float32 float32
+nativeint#: word word
+int64#: bits64 bits64
+int32#: bits32 bits32
+int16#: bits16 bits16
+int8#: bits8 bits8
+mask#: mask mask
+unit#: void void
+int: value
+exn
+== equality
+== printing
+nested abstractions: Abs(x, y, x<U1>)
+abstraction with a uid: Abs<U1>(x, y, x<U1>)
+leaf: <U1>
+leaf without uid: <>
+mu: Mu rv1.(int  * #rv1  )
+rec var with a uid: #rv1<U1>
+proj: x<U1> . "y"[value]
+proj with a uid: (x<U1> . "y"[value])<U2>
+comp unit: CU A
+empty struct: {}
+struct: {<U1>  "x"[value] -> int;  }
+alias: Alias(<U1>       int)
+error: Error message
+predef with arguments: array(int ,@ string )
+poly variant: Poly_variant (A (int , string ), B ())
+unboxed variant: Variant_unboxed C<U1> of { f: int <U2> }
+unboxed variant without a field name: Variant_unboxed C of int
+proj decl: (Mutrec t := int; ).t
+proj decl with a uid: (int .t)<U1>
+approximated: (approx) <U1>
+unknown: ?<U1>
+at layout: ((? ) : float64)
+record Record [@@unboxed] { f<U1>: int  }
+record Record_unboxed_product { f<U1>: int  }
+record Record_boxed { f<U1>: int  }
+record Record_mixed { f<U1>: int  }
+record Record_floats { f<U1>: int  }
+== constructors
+set_uid_if_none on a shape without uid: int<U1>
+strip_head_aliases: int  * string
+strip_head_aliases without alias: (Alias(        int) ) * string
+set_approximated: true false
+missing item: (approx) {<U1>}
+== shapes of paths
+M.t.C: CU module M . "t"[type] . "C"[constructor]
+M.t.lbl: CU module M . "t"[type] . "lbl"[label]
+M.t.C.lbl: CU module M . "t"[type] . "C"[constructor] . "lbl"[label]
+t#.lbl: CU type t . "lbl"[label]
+t.lbl#: CU type t . "lbl"[unboxed label]
+extension constructor E: CU extension constructor t
+t#: CU type t
+F(M): CU module t(CU module M)
+== equality of shapes with the same hash
+projections of different items: equal = false
+projections of different declarations: equal = false
+different kinds: equal = false
+== printing types
+constr: t int (int  * string  )
+unboxed tuple: Unboxed_tuple (int , string )
+arrow: Arrow
+variant: Variant<U1> A<U2> | B of int <U2> * f<U1>=(int  * string  )
+app_list: x<U1>(int)(string)
+abs_list: Abs(x, y, int)

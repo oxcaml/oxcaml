@@ -1,0 +1,19 @@
+type_declaration: type t = A | B of int
+string_of_path: t
+type_declaration: type ext = ..
+string_of_path: ext
+extension_constructor: type ext += C of t
+value_description: external f : int -> int = "f"
+modtype_declaration: module type S = sig type u end
+signature: type t = A | B of int
+           type ext = ..
+           type ext += C of t
+           external f : int -> int = "f"
+           module type S = sig type u end
+string_of_label: ""
+string_of_label: "l"
+string_of_label: "?o"
+string_of_label: "p"
+modality, portable: [portable]
+modality, identity: []
+modality, identity with id: [id]

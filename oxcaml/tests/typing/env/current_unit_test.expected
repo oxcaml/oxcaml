@@ -1,0 +1,5 @@
+get_cu_exn without a unit: fatal error
+Foo is current without a unit: false
+Foo, Bar are current in Foo: true, false
+Foo, Foo.x are the current unit in Foo: true, false
+symbol of x in Foo is Foo's x_<stamp>: true

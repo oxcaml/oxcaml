@@ -1,0 +1,4 @@
+'a t is more general than int t: true
+int t is more general than bool t: false
+int t is more general than 'a t: false
+'a t is more general than (int, bool) t: false

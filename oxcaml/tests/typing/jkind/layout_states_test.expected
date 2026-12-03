@@ -1,0 +1,41 @@
+== constant layouts
+float64 addressable from a sort: float64 addressable
+anonymous univar: _
+has_genvar genvar & float64: true
+has_genvar genvar box: true
+has_genvar value & float64: false
+== addressable
+float64 addressable addressable <= float64 addressable: equal
+bits8 box addressable = bits8 box: true
+surely addressable float64 addressable: true
+surely addressable bits8 box: true
+surely addressable any: false
+== sort variables
+value & value = 's: true, and then 's is value_or_null & value_or_null
+value & value = float64: false
+'s box <= 's box: true
+format 's addressable: 's addressable
+format 's box addressable: 's box
+format 's box non_null: 's box non_null
+== decompose_product
+'s: none
+float64: none
+(float64 & bits8) addressable as a sort: float64 addressable, bits8 addressable
+bits8 box: none
+== or_null
+value_or_null or_null: error
+any non_null or_null: any
+float64 or_null: error
+value & value or_null: error
+k or_null: error
+payload of float64: error
+payload of value_or_null addressable: value_maybe_separable
+payload of k: error
+or_null variant of a value_or_null payload: error
+== printing
+The layout of t is (value & float64) & bits8
+  because it's a boxed type.
+But the layout of t must be a value layout
+  because of the annotation on the type variable a.
+== abstract kinds
+k addressable and any addressable may intersect: true

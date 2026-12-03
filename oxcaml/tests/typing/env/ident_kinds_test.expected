@@ -1,0 +1,16 @@
+local: name x, unique x_N, toplevel x/N, printed x, global false, instance false, to_global none
+scoped: name y, unique y_N, toplevel y/N, printed y, global false, instance false, to_global none
+global: name G, unique G_0, toplevel G, printed G!, global true, instance false, to_global G
+predef: name int, unique int, toplevel int, printed int!, global false, instance false, to_global none
+instance: name G[P:A], unique G[P:A], toplevel G[P:A], printed G[P:A]!, global true, instance true, to_global G[P:A]
+output of global: G_0
+canonical name of local: x_N
+canonical name of local with -dcanonical-ids: x
+rename global: fatal error
+to_global_exn local: fatal error
+key for global: fatal error
+instance equal/same to equal instance: true true
+instance equal/same to other instance: false false
+predef equal to itself: true
+global equal to instance: false
+compare: ok

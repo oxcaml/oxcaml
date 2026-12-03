@@ -1,0 +1,19 @@
+module F(M): F(M)
+value F(M): fatal error
+type F(M): assertion failure
+module type F(M): assertion failure
+class F(M): assertion failure
+class type F(M): assertion failure
+kind F(M): assertion failure
+constructor F(M): assertion failure
+label F(M): assertion failure
+module type M.S: M.S
+class type M.ct: M.ct
+label M.f: f
+legacy labels of r: 1
+unboxed labels of r: 0
+legacy labels of u: 0
+unboxed labels of u: 1
+legacy labels of t: 0
+legacy labels of missing: 0
+constructors of missing: 0

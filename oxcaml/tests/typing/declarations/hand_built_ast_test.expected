@@ -1,0 +1,24 @@
+== [@@unboxed] on a constructor with an empty inline record
+File "test.ml", line 1, characters 0-37:
+Error: This type cannot be unboxed because its constructor has no fields.
+
+== type constraint without a manifest
+Fatal error
+== kind constraint without a manifest
+Fatal error
+== empty group of recursive modules
+
+== empty group of types
+
+== empty group of classes
+Exception Failure("hd")
+== empty type extension
+type e = ..
+== empty groups in a signature
+module type S = sig end
+== empty group of types in the signature of a recursive module
+module rec M : sig end
+== method body without a polymorphic type annotation
+class c : object method m : int end
+== default value for a labelled argument of a class
+Fatal error

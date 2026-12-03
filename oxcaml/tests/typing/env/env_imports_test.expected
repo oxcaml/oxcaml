@@ -1,0 +1,5 @@
+CRC of Foo is the imported one: true
+importing Foo with another CRC: inconsistent with a
+CRC of Missing: not found
+CRC of Missing after resetting the toplevel cache: not found
+P is an imported parameter: false

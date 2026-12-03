@@ -1,0 +1,58 @@
+(tests
+ (names
+  untype_roundtrip_test
+  tast_mapper_laws_test
+  external_value_shapes_test)
+ (libraries ocamlfrontend)
+ (deps untype_roundtrip_test.exe tast_mapper_laws_test.exe external_value_shapes_test.exe)
+ (action
+  (run sh %{dep:../quiet.sh} %{test})))
+
+; Coverage (make oxmut-coverage, see HACKING.ox.adoc): a run of each test
+; with the instrumented compiler libraries records its coverage in
+; <test>.hits. Written by oxcaml/tests/typing/coverage_dune.py.
+
+(rule
+ (alias oxmut-coverage)
+ (targets untype_roundtrip_test.hits untype_roundtrip_test.cov-output)
+ (deps untype_roundtrip_test.exe untype_roundtrip_test.expected)
+ (action
+  (progn
+   (write-file untype_roundtrip_test.hits "#test\toxcaml/tests/typing/typedtree/untype_roundtrip_test.ml\n")
+   (with-stdout-to
+    untype_roundtrip_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     untype_roundtrip_test.hits
+     (run sh %{dep:../quiet.sh} untype_roundtrip_test.exe)))
+   (diff untype_roundtrip_test.expected untype_roundtrip_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets tast_mapper_laws_test.hits tast_mapper_laws_test.cov-output)
+ (deps tast_mapper_laws_test.exe tast_mapper_laws_test.expected)
+ (action
+  (progn
+   (write-file tast_mapper_laws_test.hits "#test\toxcaml/tests/typing/typedtree/tast_mapper_laws_test.ml\n")
+   (with-stdout-to
+    tast_mapper_laws_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     tast_mapper_laws_test.hits
+     (run sh %{dep:../quiet.sh} tast_mapper_laws_test.exe)))
+   (diff tast_mapper_laws_test.expected tast_mapper_laws_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets external_value_shapes_test.hits external_value_shapes_test.cov-output)
+ (deps external_value_shapes_test.exe external_value_shapes_test.expected)
+ (action
+  (progn
+   (write-file external_value_shapes_test.hits "#test\toxcaml/tests/typing/typedtree/external_value_shapes_test.ml\n")
+   (with-stdout-to
+    external_value_shapes_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     external_value_shapes_test.hits
+     (run sh %{dep:../quiet.sh} external_value_shapes_test.exe)))
+   (diff external_value_shapes_test.expected external_value_shapes_test.cov-output))))

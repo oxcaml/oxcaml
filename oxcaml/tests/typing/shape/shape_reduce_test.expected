@@ -1,0 +1,69 @@
+== results
+Resolved: U1
+Alias: U1 -> Resolved: U2
+Unresolved: CU A . "x"[value]
+Approximated: U1
+Approximated: No uid
+Missing uid
+== reduction
+beta reduction: <U2>
+application with a uid: <U3>
+argument without uid: int<U1>
+stuck application: x<U1>(int)
+projection: <U1>
+projection with a uid: (x<U1> . "a"[value])<U2>
+projection of a missing item: (approx) {<U1>}
+free variable: x<U1>
+alias: Alias(<U1>       <U2>)
+error: Error message
+mu: Mu rv1.int
+rec var: #rv0
+mutrec: (Mutrec x := int; ).x
+constr: x int
+unboxed tuple: Unboxed_tuple (int )
+poly variant: Poly_variant (A (int ))
+unknown: ?<U1>
+at layout: ((? ) : value)
+== projections for Merlin
+constructor with a tuple: <A>int  * string<U2>
+constructor with an inline record: Record_boxed<B> { b<b>: int<b>  }
+missing constructor: Variant<U1> A<A> of int  * string <U2> | B<B> of b<b>=int  | C<C> . "D"[constructor]
+constructor of an unboxed variant: Unboxed_tuple<U> (int<f> )
+constructor of an unboxed record variant: Record_boxed<U> { f<f>: int<f>  }
+missing constructor of an unboxed variant: Variant_unboxed U<U> of int  . "D"[constructor]
+label: int<x>
+label with a type with a uid: string<U2>
+unboxed label: int<x>
+missing label: Record_boxed<U1> { x<x>: int ; y: string<U2>  } . "z"[label]
+== uids
+leaf: Resolved: U1
+alias: Alias: U1 -> Alias: U2 -> Resolved: U3
+stuck on a compilation unit: Unresolved: CU A(int) . "x"[value]
+free variable: Missing uid
+abstraction: Resolved: U1
+structure: Resolved: U1
+compilation unit: Unresolved: CU A
+error: Approximated: U1
+approximated: Approximated: U1
+approximated without uid: Approximated: No uid
+mu: Resolved: U1
+rec var: Resolved: U1
+type: Resolved: U1
+missing uid: Missing uid
+== variables of the environment
+m12 (bound to itself): m12<U1>
+m0 (12 lookups): Error NoFuelLeft
+m3 (9 lookups): Error NoFuelLeft
+unbound: z<U2>
+== compilation units and limits
+A.x: <U1>
+missing unit: CU Missing . "x"[value]
+B.x, through A: CU A2 . "x"[value] . "x"[value]
+A.x, without fuel for units: CU A3 . "x"[value]
+A.x, at most 1 step: ? . "x"[value]
+A.x, without fuel: <U1>
+projection rules disabled: Variant<U1> A<A> of int  * string <U2> | B<B> of b<b>=int  | C<C> . "A"[constructor]
+diagnostics: steps=6 unit lookups=2 loaded=1 missing=Missing.cms
+cached=1 unreadable=u.cms,v.cms
+no diagnostics: 0 0 0 0 [] []
+== memoization

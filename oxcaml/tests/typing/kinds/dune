@@ -1,0 +1,106 @@
+(tests
+ (names
+  ikind_inputs_test
+  kind_axes_test
+  ldd_variables_test
+  scalar_comparisons_test
+  scalar_widths_test
+  sort_operations_test)
+ (libraries ocamlfrontend)
+ (deps ikind_inputs_test.exe kind_axes_test.exe ldd_variables_test.exe scalar_comparisons_test.exe scalar_widths_test.exe sort_operations_test.exe)
+ (action
+  (run sh %{dep:../quiet.sh} %{test})))
+
+; Coverage (make oxmut-coverage, see HACKING.ox.adoc): a run of each test
+; with the instrumented compiler libraries records its coverage in
+; <test>.hits. Written by oxcaml/tests/typing/coverage_dune.py.
+
+(rule
+ (alias oxmut-coverage)
+ (targets ikind_inputs_test.hits ikind_inputs_test.cov-output)
+ (deps ikind_inputs_test.exe ikind_inputs_test.expected)
+ (action
+  (progn
+   (write-file ikind_inputs_test.hits "#test\toxcaml/tests/typing/kinds/ikind_inputs_test.ml\n")
+   (with-stdout-to
+    ikind_inputs_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     ikind_inputs_test.hits
+     (run sh %{dep:../quiet.sh} ikind_inputs_test.exe)))
+   (diff ikind_inputs_test.expected ikind_inputs_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets kind_axes_test.hits kind_axes_test.cov-output)
+ (deps kind_axes_test.exe kind_axes_test.expected)
+ (action
+  (progn
+   (write-file kind_axes_test.hits "#test\toxcaml/tests/typing/kinds/kind_axes_test.ml\n")
+   (with-stdout-to
+    kind_axes_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     kind_axes_test.hits
+     (run sh %{dep:../quiet.sh} kind_axes_test.exe)))
+   (diff kind_axes_test.expected kind_axes_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets ldd_variables_test.hits ldd_variables_test.cov-output)
+ (deps ldd_variables_test.exe ldd_variables_test.expected)
+ (action
+  (progn
+   (write-file ldd_variables_test.hits "#test\toxcaml/tests/typing/kinds/ldd_variables_test.ml\n")
+   (with-stdout-to
+    ldd_variables_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     ldd_variables_test.hits
+     (run sh %{dep:../quiet.sh} ldd_variables_test.exe)))
+   (diff ldd_variables_test.expected ldd_variables_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets scalar_comparisons_test.hits scalar_comparisons_test.cov-output)
+ (deps scalar_comparisons_test.exe scalar_comparisons_test.expected)
+ (action
+  (progn
+   (write-file scalar_comparisons_test.hits "#test\toxcaml/tests/typing/kinds/scalar_comparisons_test.ml\n")
+   (with-stdout-to
+    scalar_comparisons_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     scalar_comparisons_test.hits
+     (run sh %{dep:../quiet.sh} scalar_comparisons_test.exe)))
+   (diff scalar_comparisons_test.expected scalar_comparisons_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets scalar_widths_test.hits scalar_widths_test.cov-output)
+ (deps scalar_widths_test.exe scalar_widths_test.expected)
+ (action
+  (progn
+   (write-file scalar_widths_test.hits "#test\toxcaml/tests/typing/kinds/scalar_widths_test.ml\n")
+   (with-stdout-to
+    scalar_widths_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     scalar_widths_test.hits
+     (run sh %{dep:../quiet.sh} scalar_widths_test.exe)))
+   (diff scalar_widths_test.expected scalar_widths_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets sort_operations_test.hits sort_operations_test.cov-output)
+ (deps sort_operations_test.exe sort_operations_test.expected)
+ (action
+  (progn
+   (write-file sort_operations_test.hits "#test\toxcaml/tests/typing/kinds/sort_operations_test.ml\n")
+   (with-stdout-to
+    sort_operations_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     sort_operations_test.hits
+     (run sh %{dep:../quiet.sh} sort_operations_test.exe)))
+   (diff sort_operations_test.expected sort_operations_test.cov-output))))

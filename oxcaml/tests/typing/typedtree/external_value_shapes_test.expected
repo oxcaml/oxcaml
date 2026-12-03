@@ -1,0 +1,49 @@
+Version test
+immediates: args(imm; imm; imm; imm) -> imm
+boxed_numbers: args(double; int32; int64; native) -> double
+strings: args(string; string) -> string
+exceptions: args(imm ∨ block) -> imm
+float_arrays: args(float_array; float_array; float_array) -> imm
+arrays: args(array(imm); array(string); array(*)) -> imm
+poly_array: args(float_array ∨ array(*)) -> *
+nested_arrays: args(array(array(array(imm)))) -> imm
+abstract_array: args(float_array ∨ array(*); array(block[0](imm; string))) -> imm
+variants: args(imm ∨ block[1](double; string) ∨ block[0](imm); imm) -> imm
+boxed_record: args(block[0](imm; string)) -> imm
+float_record: args(float_array) -> imm
+ufloat_record: args(float_array) -> imm
+unboxed_products: args(string) -> imm
+inline_records: args(imm ∨ block[0](imm; string)) -> imm
+params: args(block[0](imm)) -> imm
+extensible: args(imm ∨ block) -> imm
+tuples: args(block[0](imm; string)) -> imm
+poly_variants: args(imm; imm ∨ block) -> imm
+others: args(closure; object; block; *) -> *
+optional: args(imm ∨ block[0](imm); imm) -> imm
+call_pos: args(block[0](string; imm; imm; imm); imm) -> imm
+polymorphic: args(*) -> *
+noalloc: args(imm) -> imm
+byte_and_native: args(imm) -> imm
+old_noalloc: args(imm) -> imm
+old_noalloc_native: args(imm) -> imm
+old_float: args(double) -> double
+old_noalloc_float: args(double) -> double
+poly_field: args(block[0](closure)) -> imm
+closure_array: args(array(closure)) -> imm
+deep_arrays: args(array(array(array(array(*))))) -> imm
+deep_params: args(block[0](block[0](block[0](*)))) -> imm
+deep_tuples: args(block[0](*; block[0](*; block[0](*; block)))) -> imm
+deep_unboxed_product_array: args(block[0](imm; block[0](imm; float_array ∨ array(*)))) -> imm
+in_submodule: args(imm) -> imm
+unsupported: mixed
+unsupported: unboxed_product_byte
+unsupported: or_null
+unsupported: unboxed_tuple_byte
+unsupported: of_kind
+unsupported: quote
+unsupported: eval
+unsupported: box
+unsupported: repr
+unsupported: any_record
+Version missing cmi
+missing: args(*; float_array ∨ array(*)) -> imm

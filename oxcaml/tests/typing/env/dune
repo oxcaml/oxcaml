@@ -1,0 +1,346 @@
+(tests
+ (names
+  current_unit_test
+  env_entering_test
+  env_find_by_path_test
+  env_from_summary_test
+  env_imports_test
+  env_instance_names_test
+  env_lookup_by_name_test
+  env_names_test
+  env_open_and_persistent_test
+  env_queries_test
+  env_summary_filters_test
+  env_unused_and_shadowing_test
+  global_module_precision_test
+  ident_kinds_test
+  ident_tables_test
+  mtype_nondep_test
+  mtype_reduce_test
+  path_compare_laws_test
+  path_projections_test
+  persistent_env_state_test
+  env_misc_queries_test)
+ (libraries ocamlfrontend)
+ (deps current_unit_test.exe env_entering_test.exe env_find_by_path_test.exe env_from_summary_test.exe env_imports_test.exe env_instance_names_test.exe env_lookup_by_name_test.exe env_names_test.exe env_open_and_persistent_test.exe env_queries_test.exe env_summary_filters_test.exe env_unused_and_shadowing_test.exe global_module_precision_test.exe ident_kinds_test.exe ident_tables_test.exe mtype_nondep_test.exe mtype_reduce_test.exe path_compare_laws_test.exe path_projections_test.exe persistent_env_state_test.exe env_misc_queries_test.exe)
+ (action
+  (run sh %{dep:../quiet.sh} %{test})))
+
+; Coverage (make oxmut-coverage, see HACKING.ox.adoc): a run of each test
+; with the instrumented compiler libraries records its coverage in
+; <test>.hits. Written by oxcaml/tests/typing/coverage_dune.py.
+
+(rule
+ (alias oxmut-coverage)
+ (targets current_unit_test.hits current_unit_test.cov-output)
+ (deps current_unit_test.exe current_unit_test.expected)
+ (action
+  (progn
+   (write-file current_unit_test.hits "#test\toxcaml/tests/typing/env/current_unit_test.ml\n")
+   (with-stdout-to
+    current_unit_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     current_unit_test.hits
+     (run sh %{dep:../quiet.sh} current_unit_test.exe)))
+   (diff current_unit_test.expected current_unit_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets env_entering_test.hits env_entering_test.cov-output)
+ (deps env_entering_test.exe env_entering_test.expected)
+ (action
+  (progn
+   (write-file env_entering_test.hits "#test\toxcaml/tests/typing/env/env_entering_test.ml\n")
+   (with-stdout-to
+    env_entering_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     env_entering_test.hits
+     (run sh %{dep:../quiet.sh} env_entering_test.exe)))
+   (diff env_entering_test.expected env_entering_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets env_find_by_path_test.hits env_find_by_path_test.cov-output)
+ (deps env_find_by_path_test.exe env_find_by_path_test.expected)
+ (action
+  (progn
+   (write-file env_find_by_path_test.hits "#test\toxcaml/tests/typing/env/env_find_by_path_test.ml\n")
+   (with-stdout-to
+    env_find_by_path_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     env_find_by_path_test.hits
+     (run sh %{dep:../quiet.sh} env_find_by_path_test.exe)))
+   (diff env_find_by_path_test.expected env_find_by_path_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets env_from_summary_test.hits env_from_summary_test.cov-output)
+ (deps env_from_summary_test.exe env_from_summary_test.expected)
+ (action
+  (progn
+   (write-file env_from_summary_test.hits "#test\toxcaml/tests/typing/env/env_from_summary_test.ml\n")
+   (with-stdout-to
+    env_from_summary_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     env_from_summary_test.hits
+     (run sh %{dep:../quiet.sh} env_from_summary_test.exe)))
+   (diff env_from_summary_test.expected env_from_summary_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets env_imports_test.hits env_imports_test.cov-output)
+ (deps env_imports_test.exe env_imports_test.expected)
+ (action
+  (progn
+   (write-file env_imports_test.hits "#test\toxcaml/tests/typing/env/env_imports_test.ml\n")
+   (with-stdout-to
+    env_imports_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     env_imports_test.hits
+     (run sh %{dep:../quiet.sh} env_imports_test.exe)))
+   (diff env_imports_test.expected env_imports_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets env_instance_names_test.hits env_instance_names_test.cov-output)
+ (deps env_instance_names_test.exe env_instance_names_test.expected)
+ (action
+  (progn
+   (write-file env_instance_names_test.hits "#test\toxcaml/tests/typing/env/env_instance_names_test.ml\n")
+   (with-stdout-to
+    env_instance_names_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     env_instance_names_test.hits
+     (run sh %{dep:../quiet.sh} env_instance_names_test.exe)))
+   (diff env_instance_names_test.expected env_instance_names_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets env_lookup_by_name_test.hits env_lookup_by_name_test.cov-output)
+ (deps env_lookup_by_name_test.exe env_lookup_by_name_test.expected)
+ (action
+  (progn
+   (write-file env_lookup_by_name_test.hits "#test\toxcaml/tests/typing/env/env_lookup_by_name_test.ml\n")
+   (with-stdout-to
+    env_lookup_by_name_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     env_lookup_by_name_test.hits
+     (run sh %{dep:../quiet.sh} env_lookup_by_name_test.exe)))
+   (diff env_lookup_by_name_test.expected env_lookup_by_name_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets env_names_test.hits env_names_test.cov-output)
+ (deps env_names_test.exe env_names_test.expected)
+ (action
+  (progn
+   (write-file env_names_test.hits "#test\toxcaml/tests/typing/env/env_names_test.ml\n")
+   (with-stdout-to
+    env_names_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     env_names_test.hits
+     (run sh %{dep:../quiet.sh} env_names_test.exe)))
+   (diff env_names_test.expected env_names_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets env_open_and_persistent_test.hits env_open_and_persistent_test.cov-output)
+ (deps env_open_and_persistent_test.exe env_open_and_persistent_test.expected)
+ (action
+  (progn
+   (write-file env_open_and_persistent_test.hits "#test\toxcaml/tests/typing/env/env_open_and_persistent_test.ml\n")
+   (with-stdout-to
+    env_open_and_persistent_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     env_open_and_persistent_test.hits
+     (run sh %{dep:../quiet.sh} env_open_and_persistent_test.exe)))
+   (diff env_open_and_persistent_test.expected env_open_and_persistent_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets env_queries_test.hits env_queries_test.cov-output)
+ (deps env_queries_test.exe env_queries_test.expected)
+ (action
+  (progn
+   (write-file env_queries_test.hits "#test\toxcaml/tests/typing/env/env_queries_test.ml\n")
+   (with-stdout-to
+    env_queries_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     env_queries_test.hits
+     (run sh %{dep:../quiet.sh} env_queries_test.exe)))
+   (diff env_queries_test.expected env_queries_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets env_summary_filters_test.hits env_summary_filters_test.cov-output)
+ (deps env_summary_filters_test.exe env_summary_filters_test.expected)
+ (action
+  (progn
+   (write-file env_summary_filters_test.hits "#test\toxcaml/tests/typing/env/env_summary_filters_test.ml\n")
+   (with-stdout-to
+    env_summary_filters_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     env_summary_filters_test.hits
+     (run sh %{dep:../quiet.sh} env_summary_filters_test.exe)))
+   (diff env_summary_filters_test.expected env_summary_filters_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets env_unused_and_shadowing_test.hits env_unused_and_shadowing_test.cov-output)
+ (deps env_unused_and_shadowing_test.exe env_unused_and_shadowing_test.expected)
+ (action
+  (progn
+   (write-file env_unused_and_shadowing_test.hits "#test\toxcaml/tests/typing/env/env_unused_and_shadowing_test.ml\n")
+   (with-stdout-to
+    env_unused_and_shadowing_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     env_unused_and_shadowing_test.hits
+     (run sh %{dep:../quiet.sh} env_unused_and_shadowing_test.exe)))
+   (diff env_unused_and_shadowing_test.expected env_unused_and_shadowing_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets global_module_precision_test.hits global_module_precision_test.cov-output)
+ (deps global_module_precision_test.exe global_module_precision_test.expected)
+ (action
+  (progn
+   (write-file global_module_precision_test.hits "#test\toxcaml/tests/typing/env/global_module_precision_test.ml\n")
+   (with-stdout-to
+    global_module_precision_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     global_module_precision_test.hits
+     (run sh %{dep:../quiet.sh} global_module_precision_test.exe)))
+   (diff global_module_precision_test.expected global_module_precision_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets ident_kinds_test.hits ident_kinds_test.cov-output)
+ (deps ident_kinds_test.exe ident_kinds_test.expected)
+ (action
+  (progn
+   (write-file ident_kinds_test.hits "#test\toxcaml/tests/typing/env/ident_kinds_test.ml\n")
+   (with-stdout-to
+    ident_kinds_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     ident_kinds_test.hits
+     (run sh %{dep:../quiet.sh} ident_kinds_test.exe)))
+   (diff ident_kinds_test.expected ident_kinds_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets ident_tables_test.hits ident_tables_test.cov-output)
+ (deps ident_tables_test.exe ident_tables_test.expected)
+ (action
+  (progn
+   (write-file ident_tables_test.hits "#test\toxcaml/tests/typing/env/ident_tables_test.ml\n")
+   (with-stdout-to
+    ident_tables_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     ident_tables_test.hits
+     (run sh %{dep:../quiet.sh} ident_tables_test.exe)))
+   (diff ident_tables_test.expected ident_tables_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets mtype_nondep_test.hits mtype_nondep_test.cov-output)
+ (deps mtype_nondep_test.exe mtype_nondep_test.expected)
+ (action
+  (progn
+   (write-file mtype_nondep_test.hits "#test\toxcaml/tests/typing/env/mtype_nondep_test.ml\n")
+   (with-stdout-to
+    mtype_nondep_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     mtype_nondep_test.hits
+     (run sh %{dep:../quiet.sh} mtype_nondep_test.exe)))
+   (diff mtype_nondep_test.expected mtype_nondep_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets mtype_reduce_test.hits mtype_reduce_test.cov-output)
+ (deps mtype_reduce_test.exe mtype_reduce_test.expected)
+ (action
+  (progn
+   (write-file mtype_reduce_test.hits "#test\toxcaml/tests/typing/env/mtype_reduce_test.ml\n")
+   (with-stdout-to
+    mtype_reduce_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     mtype_reduce_test.hits
+     (run sh %{dep:../quiet.sh} mtype_reduce_test.exe)))
+   (diff mtype_reduce_test.expected mtype_reduce_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets path_compare_laws_test.hits path_compare_laws_test.cov-output)
+ (deps path_compare_laws_test.exe path_compare_laws_test.expected)
+ (action
+  (progn
+   (write-file path_compare_laws_test.hits "#test\toxcaml/tests/typing/env/path_compare_laws_test.ml\n")
+   (with-stdout-to
+    path_compare_laws_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     path_compare_laws_test.hits
+     (run sh %{dep:../quiet.sh} path_compare_laws_test.exe)))
+   (diff path_compare_laws_test.expected path_compare_laws_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets path_projections_test.hits path_projections_test.cov-output)
+ (deps path_projections_test.exe path_projections_test.expected)
+ (action
+  (progn
+   (write-file path_projections_test.hits "#test\toxcaml/tests/typing/env/path_projections_test.ml\n")
+   (with-stdout-to
+    path_projections_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     path_projections_test.hits
+     (run sh %{dep:../quiet.sh} path_projections_test.exe)))
+   (diff path_projections_test.expected path_projections_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets persistent_env_state_test.hits persistent_env_state_test.cov-output)
+ (deps persistent_env_state_test.exe persistent_env_state_test.expected)
+ (action
+  (progn
+   (write-file persistent_env_state_test.hits "#test\toxcaml/tests/typing/env/persistent_env_state_test.ml\n")
+   (with-stdout-to
+    persistent_env_state_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     persistent_env_state_test.hits
+     (run sh %{dep:../quiet.sh} persistent_env_state_test.exe)))
+   (diff persistent_env_state_test.expected persistent_env_state_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets env_misc_queries_test.hits env_misc_queries_test.cov-output)
+ (deps env_misc_queries_test.exe env_misc_queries_test.expected)
+ (action
+  (progn
+   (write-file env_misc_queries_test.hits "#test\toxcaml/tests/typing/env/env_misc_queries_test.ml\n")
+   (with-stdout-to
+    env_misc_queries_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     env_misc_queries_test.hits
+     (run sh %{dep:../quiet.sh} env_misc_queries_test.exe)))
+   (diff env_misc_queries_test.expected env_misc_queries_test.cov-output))))

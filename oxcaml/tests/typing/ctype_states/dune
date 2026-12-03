@@ -1,0 +1,122 @@
+(tests
+ (names
+  gadt_kind_mismatch_test
+  instance_poly_nongeneric_row_test
+  mcomp_unbound_univars_test
+  nested_or_null_test
+  package_scope_escape_test
+  stale_expansion_test
+  violated_constraint_test)
+ (libraries ocamlfrontend)
+ (deps gadt_kind_mismatch_test.exe instance_poly_nongeneric_row_test.exe mcomp_unbound_univars_test.exe nested_or_null_test.exe package_scope_escape_test.exe stale_expansion_test.exe violated_constraint_test.exe)
+ (action
+  (run sh %{dep:../quiet.sh} %{test})))
+
+; Coverage (make oxmut-coverage, see HACKING.ox.adoc): a run of each test
+; with the instrumented compiler libraries records its coverage in
+; <test>.hits. Written by oxcaml/tests/typing/coverage_dune.py.
+
+(rule
+ (alias oxmut-coverage)
+ (targets gadt_kind_mismatch_test.hits gadt_kind_mismatch_test.cov-output)
+ (deps gadt_kind_mismatch_test.exe gadt_kind_mismatch_test.expected)
+ (action
+  (progn
+   (write-file gadt_kind_mismatch_test.hits "#test\toxcaml/tests/typing/ctype_states/gadt_kind_mismatch_test.ml\n")
+   (with-stdout-to
+    gadt_kind_mismatch_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     gadt_kind_mismatch_test.hits
+     (run sh %{dep:../quiet.sh} gadt_kind_mismatch_test.exe)))
+   (diff gadt_kind_mismatch_test.expected gadt_kind_mismatch_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets instance_poly_nongeneric_row_test.hits instance_poly_nongeneric_row_test.cov-output)
+ (deps instance_poly_nongeneric_row_test.exe instance_poly_nongeneric_row_test.expected)
+ (action
+  (progn
+   (write-file instance_poly_nongeneric_row_test.hits "#test\toxcaml/tests/typing/ctype_states/instance_poly_nongeneric_row_test.ml\n")
+   (with-stdout-to
+    instance_poly_nongeneric_row_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     instance_poly_nongeneric_row_test.hits
+     (run sh %{dep:../quiet.sh} instance_poly_nongeneric_row_test.exe)))
+   (diff instance_poly_nongeneric_row_test.expected instance_poly_nongeneric_row_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets mcomp_unbound_univars_test.hits mcomp_unbound_univars_test.cov-output)
+ (deps mcomp_unbound_univars_test.exe mcomp_unbound_univars_test.expected)
+ (action
+  (progn
+   (write-file mcomp_unbound_univars_test.hits "#test\toxcaml/tests/typing/ctype_states/mcomp_unbound_univars_test.ml\n")
+   (with-stdout-to
+    mcomp_unbound_univars_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     mcomp_unbound_univars_test.hits
+     (run sh %{dep:../quiet.sh} mcomp_unbound_univars_test.exe)))
+   (diff mcomp_unbound_univars_test.expected mcomp_unbound_univars_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets nested_or_null_test.hits nested_or_null_test.cov-output)
+ (deps nested_or_null_test.exe nested_or_null_test.expected)
+ (action
+  (progn
+   (write-file nested_or_null_test.hits "#test\toxcaml/tests/typing/ctype_states/nested_or_null_test.ml\n")
+   (with-stdout-to
+    nested_or_null_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     nested_or_null_test.hits
+     (run sh %{dep:../quiet.sh} nested_or_null_test.exe)))
+   (diff nested_or_null_test.expected nested_or_null_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets package_scope_escape_test.hits package_scope_escape_test.cov-output)
+ (deps package_scope_escape_test.exe package_scope_escape_test.expected)
+ (action
+  (progn
+   (write-file package_scope_escape_test.hits "#test\toxcaml/tests/typing/ctype_states/package_scope_escape_test.ml\n")
+   (with-stdout-to
+    package_scope_escape_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     package_scope_escape_test.hits
+     (run sh %{dep:../quiet.sh} package_scope_escape_test.exe)))
+   (diff package_scope_escape_test.expected package_scope_escape_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets stale_expansion_test.hits stale_expansion_test.cov-output)
+ (deps stale_expansion_test.exe stale_expansion_test.expected)
+ (action
+  (progn
+   (write-file stale_expansion_test.hits "#test\toxcaml/tests/typing/ctype_states/stale_expansion_test.ml\n")
+   (with-stdout-to
+    stale_expansion_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     stale_expansion_test.hits
+     (run sh %{dep:../quiet.sh} stale_expansion_test.exe)))
+   (diff stale_expansion_test.expected stale_expansion_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets violated_constraint_test.hits violated_constraint_test.cov-output)
+ (deps violated_constraint_test.exe violated_constraint_test.expected)
+ (action
+  (progn
+   (write-file violated_constraint_test.hits "#test\toxcaml/tests/typing/ctype_states/violated_constraint_test.ml\n")
+   (with-stdout-to
+    violated_constraint_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     violated_constraint_test.hits
+     (run sh %{dep:../quiet.sh} violated_constraint_test.exe)))
+   (diff violated_constraint_test.expected violated_constraint_test.cov-output))))
