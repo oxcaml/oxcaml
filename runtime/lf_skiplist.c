@@ -21,13 +21,12 @@
     implementation is based on the sequential skip list implementation in
     the runtime by Xavier Leroy but extends it to be safe under concurrent
     modification. It has the property that insert/remove are lock-free and
-    contains is further wait-free. It is literally a textbook implementation
-    and can be found in Herlihy et al's "The Art of Multiprocessor
-    Programming" 2nd Edition, section 14.4. It only differs from the
-    textbook implementation to fix errors in the pseudocode in [contains],
-    to add a [search_level] optimisation to the data structure, replacing Java's
-    volatile with atomics and to keep a list of removed nodes in order to do a
-    deferred free.
+    contains is further wait-free. It is based on a textbook implementation
+    that can be found in Herlihy et al's "The Art of Multiprocessor
+    Programming" 2nd Edition, section 14.4. It differs from the textbook
+    implementation to fix errors, to add a [search_level] optimisation to
+    the data structure, replacing Java's volatile with atomics and to keep
+    a list of removed nodes in order to do a deferred free.
 
     You _must_ call [caml_lf_skiplist_free_garbage] "every so often" in order
     for the data structure to free removed nodes. This must be done by only
