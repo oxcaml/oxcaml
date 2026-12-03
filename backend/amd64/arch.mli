@@ -200,6 +200,8 @@ val operation_is_pure : specific_operation -> bool
 
 val operation_allocates : specific_operation -> bool
 
+val operation_dbg_in_frame_descr : specific_operation -> bool
+
 val float_cond_and_need_swap
   :  Scalar.Float_comparison.t -> X86_ast.float_condition * bool
 
