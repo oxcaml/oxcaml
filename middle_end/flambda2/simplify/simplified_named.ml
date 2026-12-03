@@ -99,12 +99,19 @@ type binding_to_place =
       }
   | Delete_binding of { original_defining_expr : Named.t option }
 
-let print_binding_to_place ppf = function
+let print_binding_to_place ppf binding =
+  let pp = print in
+  match binding with
   | Keep_binding
       { let_bound; simplified_defining_expr; original_defining_expr = _ } ->
-    Format.fprintf ppf "(keep_binding %a = %a)" Bound_pattern.print let_bound
-      print simplified_defining_expr
-  | Delete_binding _ -> Format.fprintf ppf "(delete_binding)"
+    let open! Misc.Sexp in
+    print ppf
+      [ fmt "keep_binding";
+        a "let_bound" let_bound Bound_pattern.print;
+        a "defining_expr" simplified_defining_expr pp ]
+  | Delete_binding _ ->
+    let open! Misc.Sexp in
+    print ppf [fmt "delete_binding"]
 
 let binding_to_place_bound_names = function
   | Keep_binding { let_bound; _ } -> Bound_pattern.free_names let_bound

@@ -149,7 +149,7 @@ let extract_accumulators_from_function outer_dacc ~dacc_after_body
   in
   let lifted_consts_this_function =
     LCS.diff
-      (DA.get_lifted_constants outer_dacc)
+      ~ancestor:(DA.get_lifted_constants outer_dacc)
       lifted_consts_after_this_function
   in
   let code_ids_to_remember = DA.code_ids_to_remember dacc_after_body in

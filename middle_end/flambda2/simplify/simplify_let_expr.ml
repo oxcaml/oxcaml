@@ -355,7 +355,7 @@ let simplify_let0 ~simplify_expr ~simplify_function_body dacc let_expr
          [Set_of_closures] binding, since "let symbol" is disallowed under a
          lambda.) *)
       let lifted_constants_from_defining_expr =
-        LCS.diff prior_lifted_constants (DA.get_lifted_constants dacc)
+        LCS.diff ~ancestor:prior_lifted_constants (DA.get_lifted_constants dacc)
       in
       let rewrite_id = Named_rewrite_id.create () in
       let dacc =

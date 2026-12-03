@@ -183,7 +183,9 @@ let fast_forward_lifted_constant_accumulator ?also_add_to_env t lcs =
   in
   let denv =
     if also_add_to_env
-    then DE.add_lifted_constant_state t.denv (LCS.diff t.lifted_constants lcs)
+    then
+      DE.add_lifted_constant_state t.denv
+        (LCS.diff ~ancestor:t.lifted_constants lcs)
     else t.denv
   in
   { t with lifted_constants = lcs; denv }

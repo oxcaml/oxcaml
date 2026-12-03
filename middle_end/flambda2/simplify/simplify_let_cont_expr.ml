@@ -1011,7 +1011,8 @@ let rec compute_specialized_continuation ~replay ~simplify_expr ~original_cont
     in
     let consts_lifted_after_fork =
       LCS.diff
-        data.after_downwards_traversal_of_body.lifted_constants_before_body
+        ~ancestor:
+          data.after_downwards_traversal_of_body.lifted_constants_before_body
         (DA.get_lifted_constants dacc)
     in
     let dacc, unbox_decisions, is_exn_handler, extra_params_and_args =
@@ -1365,7 +1366,8 @@ and simplify_single_recursive_handler ~simplify_expr
   let is_cold = DE.is_cold handler_env in
   let handler_env =
     DE.add_lifted_constant_state handler_env
-      (LCS.diff lifted_constants_before_body (DA.get_lifted_constants dacc))
+      (LCS.diff ~ancestor:lifted_constants_before_body
+         (DA.get_lifted_constants dacc))
   in
   let code_age_relation = TE.code_age_relation (DA.typing_env dacc) in
   let handler_env = DE.with_code_age_relation code_age_relation handler_env in
@@ -1529,7 +1531,7 @@ and simplify_handlers ~simplify_expr ~down_to_up ~denv_for_join ~simplified_body
       let dacc, unbox_decisions, is_exn_handler, extra_params_and_args =
         prepare_dacc_for_handlers dacc ~env_at_fork:denv ~params ~lifted_params
           ~consts_lifted_after_fork:
-            (LCS.diff data.lifted_constants_before_body
+            (LCS.diff ~ancestor:data.lifted_constants_before_body
                (DA.get_lifted_constants dacc))
           ~is_recursive:false ~replay:None (Continuation.sort cont)
           (if is_exn_handler then Some cont else None)
@@ -1618,7 +1620,7 @@ and simplify_handlers ~simplify_expr ~down_to_up ~denv_for_join ~simplified_body
       prepare_dacc_for_handlers dacc ~env_at_fork:denv ~params:invariant_params
         ~lifted_params ~is_recursive:true ~replay:None
         ~consts_lifted_after_fork:
-          (LCS.diff data.lifted_constants_before_body
+          (LCS.diff ~ancestor:data.lifted_constants_before_body
              (DA.get_lifted_constants dacc))
         (Normal_or_exn : Continuation.Sort.t)
         None uses ~arg_types_by_use_id
