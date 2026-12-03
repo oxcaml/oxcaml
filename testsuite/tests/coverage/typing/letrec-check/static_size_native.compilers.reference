@@ -1,0 +1,2 @@
+>> Fatal error: letrec: alias coercion on a module
+Fatal error: exception Misc.Fatal_error

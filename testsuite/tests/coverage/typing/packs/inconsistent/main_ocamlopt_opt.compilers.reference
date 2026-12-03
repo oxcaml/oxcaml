@@ -1,0 +1,5 @@
+File "main_ocamlopt_opt.ml", line 34, characters 11-30:
+34 | module _ = Use_member_directly
+                ^^^^^^^^^^^^^^^^^^^
+Error: The file subdir/use_member_directly.cmi
+       is imported both as Pack.Member and as Member.

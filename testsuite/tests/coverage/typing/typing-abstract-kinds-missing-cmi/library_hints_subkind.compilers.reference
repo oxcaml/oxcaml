@@ -1,0 +1,8 @@
+File "hints_sub.ml", line 1, characters 0-34:
+1 | type s : immediate = Hints_kinds.t
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type Hints_kinds.t is Location.k.
+       But the kind of type Hints_kinds.t must be a subkind of immediate
+         because of the definition of s at file "hints_sub.ml", line 1, characters 0-34.
+       No .cmi file found containing Location.k.
+       Hint: Adding "ocamlcommon" to your dependencies might help.

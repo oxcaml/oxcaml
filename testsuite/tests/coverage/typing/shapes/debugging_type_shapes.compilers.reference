@@ -1,0 +1,31 @@
+{<Debugging_type_shapes>
+ "r"[type] ->
+   Record_boxed<Debugging_type_shapes.0> { a<Debugging_type_shapes.1>: 
+   int
+   ; b<Debugging_type_shapes.2>: string
+    };
+ "s"[type] ->
+   Variant<Debugging_type_shapes.3> R<Debugging_type_shapes.4> of (Record_boxed<Debugging_type_shapes.0> { a<Debugging_type_shapes.1>: 
+                                                                   int
+                                                                   ; b<Debugging_type_shapes.2>: 
+                                                                   string  } )
+   | U<Debugging_type_shapes.5> of (Record_unboxed_product<Debugging_type_shapes.0#> { a<Debugging_type_shapes.1#>: 
+                                    int ; b<Debugging_type_shapes.2#>: 
+                                    string  } );
+ "t"[type] ->
+   Record_boxed<Debugging_type_shapes.6> { x<Debugging_type_shapes.7>: 
+   int
+   ; next<Debugging_type_shapes.8>: Variant None<<predef:None>>
+                                    | Some<<predef:Some>> of (? )
+    };
+ "w"[type] ->
+   Variant<Debugging_type_shapes.9> W<Debugging_type_shapes.10> of (Record_unboxed_product<Debugging_type_shapes.6#> { x<Debugging_type_shapes.7#>: 
+                                                                    int
+                                                                    ; next<Debugging_type_shapes.8#>: 
+                                                                    Variant None<<predef:None>>
+                                                                    | 
+                                                                    Some<<predef:Some>> of 
+                                                                    (
+                                                                    ? )  } );
+ }
+

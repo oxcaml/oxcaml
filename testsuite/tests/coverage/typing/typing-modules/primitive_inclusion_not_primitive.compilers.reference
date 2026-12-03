@@ -1,0 +1,14 @@
+File "primitive_inclusion_not_primitive.ml", line 1:
+Error: Modules do not match:
+         sig val f : 'a -> 'a end
+       is not included in
+         sig external f : int -> int = "%identity" end
+       Values do not match:
+         val f : 'a -> 'a
+       is not included in
+         external f : int -> int = "%identity"
+       The implementation is not a primitive.
+       File "primitive_inclusion_not_primitive.ml", line 15, characters 19-56:
+         Expected declaration
+       File "primitive_inclusion_not_primitive.ml", line 16, characters 6-7:
+         Actual declaration

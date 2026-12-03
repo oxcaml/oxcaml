@@ -63,7 +63,13 @@ let kind fn =
 (* some test directories contain files that intentionally violate the
    expectations of ast-invariants *)
 let is_ok_dir dir =
-  not (String.ends_with ~suffix:"tests/parse-errors" dir)
+  not (String.ends_with ~suffix:"tests/parse-errors" dir
+       || String.ends_with ~suffix:"tests/coverage/typing/parse-errors" dir)
+
+(* and so do tests of the type checker's errors on such files *)
+let is_ok_file fn =
+  not (String.ends_with
+         ~suffix:"tests/coverage/typing/typing-local/let_mutable_basics.ml" fn)
 
 let rec walk dir =
   if is_ok_dir dir then
@@ -80,6 +86,7 @@ let rec walk dir =
          match kind fn with
          | Other -> ()
          | Directory -> walk fn
+         | Regular_file when not (is_ok_file fn) -> ()
          | Regular_file ->
            if Filename.check_suffix fn ".mli" then
              check_file Interf fn

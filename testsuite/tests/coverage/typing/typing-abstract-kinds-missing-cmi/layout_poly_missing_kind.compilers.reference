@@ -1,0 +1,9 @@
+File "layout_poly_missing_kind.ml", line 24, characters 31-32:
+24 | let f x = Missing_kind_uses.id x
+                                    ^
+Error: Function arguments and returns must be representable.
+       The layout of 'a is the abstract kind Missing_kind_defs.k_any.
+       But the layout of 'a must be representable
+         because we must know concretely how to pass a function argument.
+       No .cmi file found containing Missing_kind_defs.k_any.
+       Hint: Adding "missing_kind_defs" to your dependencies might help.

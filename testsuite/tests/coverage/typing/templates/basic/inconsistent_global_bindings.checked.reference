@@ -1,0 +1,5 @@
+File "ig_user.ml", line 2, characters 11-15:
+2 | module A = Ig_a
+               ^^^^
+Error: The files ig_m.cmi and ig_a.cmi make inconsistent assumptions
+       over interface Ig_m

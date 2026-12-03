@@ -1,0 +1,6 @@
+File "unavailable_declarations_module.ml", line 25, characters 21-39:
+25 | module N : sig end = Uses_unavailable.M
+                          ^^^^^^^^^^^^^^^^^^
+Error: Signature mismatch:
+       Modules do not match: (module Unavailable) is not included in sig end
+       Unbound module Unavailable

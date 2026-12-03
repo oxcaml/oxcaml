@@ -1,0 +1,3 @@
+>> Fatal error: The name Ig_m was bound to Ig_m by this compilation unit
+                but it is instead bound to Ig_m{Ig_p} by Ig_a.
+Fatal error: exception Misc.Fatal_error

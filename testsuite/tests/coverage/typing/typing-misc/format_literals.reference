@@ -1,0 +1,20 @@
+int flags: "1|+2| 3|4|+5| 6"
+int conversions: "ff|0xff|FF|0XFF|10|010|7|1_000|1_000|1_000"
+padding: "   1|2   |3.1|    a|b    |00042|007"
+other conversions: "a|'b'|\"c\"|true|1|2|3"
+float conversions: "1.500000|+1.500000| 1.500000|1.500000e+00|1.500000E+00|1.5|1.5|0x1.8p+0|0X1.8P+0|1.5|0x1.8p+0"
+user printers: "x|y||%|@|."
+formatting: "a b cdef\ng@%\n"
+format argument: "%c%s%i%li%ni%Li%f%B%a%t%r%_r%{%i%}%(%i%)"
+format substitution: "<x>"
+scan: 'b' "xy" 9
+counters: 'x' 1 1 1 'y'
+scan indication: "ab" "c"
+ignored numbers: 28
+ignored strings: 10
+reader: "abc"
+ignored reader: 3
+scanned format argument: "%d" 3
+ignored format argument: 3
+scanned format substitution: "%d" 3
+ignored format substitution: 3
