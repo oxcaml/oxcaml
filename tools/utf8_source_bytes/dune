@@ -1,0 +1,3 @@
+(executable
+ (name copy)
+ (modules sink copy))
