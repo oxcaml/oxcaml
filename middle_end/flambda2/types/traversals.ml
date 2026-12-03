@@ -1427,7 +1427,7 @@ struct
             ~f:(fun (var, (name, abs)) ty (sbs, base_env, new_types, acc) ->
               (* CR bclement: use existing name if [ty] is an alias *)
               let var' = Variable.create name (TG.kind ty) in
-              let ty', acc = rewrite_arbitrary_type env acc abs ty in
+              let ty', acc = rewrite_arbitrary_type_or_unknown env acc abs ty in
               let bound_name =
                 Bound_name.create_var
                   (Bound_var.create var' Flambda_debug_uid.none Name_mode.normal)
