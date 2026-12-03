@@ -1,0 +1,2 @@
+>> Fatal error: File "source_jane_street_native.ml", line 18, characters 22-24: mode variables and mode bounds are not yet supported
+Fatal error: exception Misc.Fatal_error
