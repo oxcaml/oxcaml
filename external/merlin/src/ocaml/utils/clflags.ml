@@ -29,7 +29,7 @@ let legacy_mode_syntax  = ref Config.legacy_mode_syntax
 type scope_arg =
   | Open of string
   | Open_cmi of { path : string; cmx_guaranteed : bool }
-  | Open_h of string
+  | Open_global of string
   | Bind of string * string
 
 let scope_args           = ref ([] : scope_arg list)

@@ -68,7 +68,7 @@ let dump_ocaml x =
               `Assoc [ ("open-cmi", `String path) ]
             | Open_cmi { path; cmx_guaranteed = true } ->
               `Assoc [ ("open-cmi-x", `String path) ]
-            | Open_h intf -> `Assoc [ ("open-h", `String intf) ]
+            | Open_global intf -> `Assoc [ ("open-global", `String intf) ]
             | Bind (name, intf) ->
               `Assoc [ ("bind", `List [ `String name; `String intf ]) ])
           x.scope_args );
@@ -1111,9 +1111,11 @@ let ocaml_flags =
           }),
       "<file>  Same as -open-cmi, but indicates that the cmx file for the \
        module is always available (like -Ix)" );
-    ( "-open-h",
+    ( "-open-global",
       Marg.param "unit" (fun intf ocaml ->
-          { ocaml with scope_args = Clflags.Open_h intf :: ocaml.scope_args }),
+          { ocaml with
+            scope_args = Clflags.Open_global intf :: ocaml.scope_args
+          }),
       "<unit>  Opens the compilation unit <unit> before typing" );
     ( "-bind",
       (fun args ocaml ->
