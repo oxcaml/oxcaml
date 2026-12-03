@@ -1,0 +1,29 @@
+"annot_after_signature_item_error.ml" 20 631 667 "annot_after_signature_item_error.ml" 20 631 668
+type(
+  int
+)
+ident(
+  def x "annot_after_signature_item_error.ml" 20 631 672 "annot_after_signature_item_error.ml" 0 0 -1
+)
+type(
+  int
+)
+ident(
+  def x "annot_after_signature_item_error.ml" 20 631 672 "annot_after_signature_item_error.ml" 20 631 676
+)
+type(
+  int
+)
+ident(
+  def x "annot_after_signature_item_error.ml" 20 631 672 "annot_after_signature_item_error.ml" 20 631 676
+)
+"annot_after_signature_item_error.ml" 20 631 671 "annot_after_signature_item_error.ml" 20 631 672
+type(
+  int
+)
+type(
+  int
+)
+type(
+  int
+)

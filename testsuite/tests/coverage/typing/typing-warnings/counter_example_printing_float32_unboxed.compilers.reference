@@ -1,0 +1,8 @@
+File "counter_example_printing_float32_unboxed.ml", line 15, characters 8-35:
+15 | let f = function (#1.0s, true) -> 1
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Warning 8 [partial-match]: this pattern-matching is not exhaustive.
+  Here is an example of a case that is not matched: (#1.0s, false)
+
+File "counter_example_printing_float32_unboxed.ml", line 1:
+Error: float32 literal patterns are not supported.

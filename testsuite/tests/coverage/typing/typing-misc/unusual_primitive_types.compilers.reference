@@ -1,0 +1,15 @@
+File "unusual_primitive_types.ml", line 20, characters 28-29:
+20 | let _ = apply2 (fun x -> x) 1
+                                 ^
+Warning 20 [ignored-extra-argument]: this argument will not be used by the function.
+
+File "unusual_primitive_types.ml", line 23, characters 28-29:
+23 | let _ = apply3 (fun x -> x) 1
+                                 ^
+Warning 20 [ignored-extra-argument]: this argument will not be used by the function.
+
+File "unusual_primitive_types.ml", line 23, characters 8-29:
+23 | let _ = apply3 (fun x -> x) 1
+             ^^^^^^^^^^^^^^^^^^^^^
+Warning 5 [ignored-partial-application]: this function application is partial,
+  maybe some arguments are missing.

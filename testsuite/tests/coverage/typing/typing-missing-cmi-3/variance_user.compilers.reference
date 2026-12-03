@@ -1,0 +1,7 @@
+File "variance_user.ml", line 23, characters 21-39:
+23 | let f (o : [`A] c) = (o :> [`A | `B] c)
+                          ^^^^^^^^^^^^^^^^^^
+Error: Type [ `A ] c = < m : unit -> [ `A ] Variance_original.t >
+       is not a subtype of
+         [ `A | `B ] c = < m : unit -> [ `A | `B ] Variance_original.t >
+       The first variant type does not allow tag(s) `B

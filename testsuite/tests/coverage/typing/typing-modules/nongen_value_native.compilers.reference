@@ -1,0 +1,6 @@
+File "nongen_value_native.ml", line 14, characters 4-5:
+14 | let r = ref ([], [])
+         ^
+Error: The type of this expression, ('_weak1 list * '_weak2 list) ref,
+       contains the non-generalizable type variable(s): '_weak1, '_weak2.
+       (see manual section 6.1.2)

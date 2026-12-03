@@ -1,0 +1,5 @@
+File "missing_native_external.ml", line 16, characters 13-58:
+16 | external f : int -> int -> int -> int -> int -> int -> int = "f"
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: An external function with more than 5 arguments requires a second stub function
+                for native-code compilation

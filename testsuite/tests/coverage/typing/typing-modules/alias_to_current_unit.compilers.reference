@@ -1,0 +1,4 @@
+File "cu_self_alias.ml", line 1, characters 11-24:
+1 | module M = Cu_self_alias
+               ^^^^^^^^^^^^^
+Error: Unbound module Cu_self_alias

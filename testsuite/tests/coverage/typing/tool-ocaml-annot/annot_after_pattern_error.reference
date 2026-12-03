@@ -1,0 +1,18 @@
+"annot_after_pattern_error.ml" 17 509 527 "annot_after_pattern_error.ml" 17 509 528
+type(
+  '_weak1
+)
+type(
+  '_weak1
+)
+"annot_after_pattern_error.ml" 17 509 530 "annot_after_pattern_error.ml" 17 509 531
+type(
+  '_weak2
+)
+type(
+  '_weak2
+)
+"annot_after_pattern_error.ml" 17 509 526 "annot_after_pattern_error.ml" 17 509 532
+type(
+  '_weak1 * '_weak2
+)

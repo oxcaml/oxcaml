@@ -1,0 +1,14 @@
+File "primitive_inclusion_names.ml", line 1:
+Error: Modules do not match:
+         sig external f : int -> int = "b" end
+       is not included in
+         sig external f : int -> int = "a" end
+       Values do not match:
+         external f : int -> int = "b"
+       is not included in
+         external f : int -> int = "a"
+       The names of the primitives are not the same
+       File "primitive_inclusion_names.ml", line 15, characters 19-48:
+         Expected declaration
+       File "primitive_inclusion_names.ml", line 16, characters 2-31:
+         Actual declaration

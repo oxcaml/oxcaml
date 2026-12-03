@@ -1,0 +1,5 @@
+File "bci_inconsistent_user.ml", line 2, characters 9-17:
+2 | type t = Bci_user.t
+             ^^^^^^^^
+Error: The files bci_dep.cmi and bci_user.cmi make inconsistent assumptions
+       over interface Bci_dep

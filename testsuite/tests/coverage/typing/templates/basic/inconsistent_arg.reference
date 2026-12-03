@@ -1,0 +1,4 @@
+File "inconsistent_arg.ml", line 1:
+Error: Inconsistent usage of -as-argument-for. Interface inconsistent_arg.mli
+       was compiled without -as-argument-for
+       but this module is being compiled with -as-argument-for Monoid.

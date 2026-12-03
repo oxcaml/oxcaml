@@ -1,0 +1,14 @@
+File "extension_constructors_native.ml", line 1:
+Error: Multiple errors were encountered
+File "extension_constructors_native.ml", line 18, characters 21-28:
+18 | type e += A of int * unknown
+                          ^^^^^^^
+  Unbound type constructor unknown
+File "extension_constructors_native.ml", line 20, characters 15-22:
+20 | exception E of unknown
+                    ^^^^^^^
+  Unbound type constructor unknown
+File "extension_constructors_native.ml", line 22, characters 17-18:
+22 | let x : string = 1
+                      ^
+  The constant 1 has type int but an expression was expected of type string

@@ -1,0 +1,9 @@
+File "intf_mismatch_native.ml", line 1:
+Error: The implementation intf_mismatch_native.ml
+       does not match the interface intf_mismatch_native.cmi: 
+       Values do not match: val x : int is not included in val x : string
+       The type int is not compatible with the type string
+       File "intf_mismatch_native.mli", line 1, characters 0-14:
+         Expected declaration
+       File "intf_mismatch_native.ml", line 14, characters 4-5:
+         Actual declaration

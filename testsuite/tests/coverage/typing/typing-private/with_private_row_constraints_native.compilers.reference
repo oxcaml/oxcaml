@@ -1,0 +1,22 @@
+File "with_private_row_constraints_native.ml", line 1:
+Error: The implementation with_private_row_constraints_native.ml
+       does not match the interface (inferred signature): 
+       Module type declarations do not match:
+         module type T = sig type 'a t = private [> `A | `B ] end
+       does not match
+         module type T = sig type 'a t = private [> `A | `B ] end
+       At position module type T = <here>
+       Module types do not match:
+         sig type 'a t = private [> `A | `B ] end
+       is not equal to
+         sig type 'a t = private [> `A | `B ] end
+       At position module type T = <here>
+       Type declarations do not match:
+         type 'a t = private [> `A | `B ]
+       is not included in
+         type ('a [@rec]) t
+       Their variances do not agree.
+       File "with_private_row_constraints_native.ml", line 20, characters 23-55:
+         Expected declaration
+       File "with_private_row_constraints_native.ml", line 20, characters 23-55:
+         Actual declaration

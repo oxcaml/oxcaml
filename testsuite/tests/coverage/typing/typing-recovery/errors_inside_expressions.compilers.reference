@@ -1,0 +1,58 @@
+File "errors_inside_expressions.ml", line 1:
+Error: Multiple errors were encountered
+File "errors_inside_expressions.ml", line 18, characters 25-26:
+18 | let _ = fun (g : int) -> g (1 + "a")
+                              ^
+  This expression has type int
+  This is not a function; it cannot be applied.
+File "errors_inside_expressions.ml", line 18, characters 32-35:
+18 | let _ = fun (g : int) -> g (1 + "a")
+                                     ^^^
+  This constant has type string but an expression was expected of type int
+File "errors_inside_expressions.ml", line 21, characters 14-24:
+21 | let _ : int = fun x -> x
+                   ^^^^^^^^^^
+  This expression should not be a function, the expected type is int
+File "errors_inside_expressions.ml", line 22, characters 14-29:
+22 | let _ : int = function x -> x
+                   ^^^^^^^^^^^^^^^
+  This expression should not be a function, the expected type is int
+File "errors_inside_expressions.ml", line 23, characters 14-39:
+23 | let _ : int = fun (type a) (x : a) -> x
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^
+  This expression has type 'a -> 'a but an expression was expected of type
+    int
+File "errors_inside_expressions.ml", line 26, characters 33-34:
+26 | let _ = fun (o : < m : int >) -> o#n + "a"
+                                      ^
+  This expression has type < m : int >
+  It has no method n
+File "errors_inside_expressions.ml", line 26, characters 39-42:
+26 | let _ = fun (o : < m : int >) -> o#n + "a"
+                                            ^^^
+  This constant has type string but an expression was expected of type int
+File "errors_inside_expressions.ml", line 29, characters 10-23:
+29 | let _ = { unbound_field = 1 } + "a"
+               ^^^^^^^^^^^^^
+  Unbound record field unbound_field
+File "errors_inside_expressions.ml", line 29, characters 32-35:
+29 | let _ = { unbound_field = 1 } + "a"
+                                     ^^^
+  This constant has type string but an expression was expected of type int
+File "errors_inside_expressions.ml", line 33, characters 42-45:
+33 | let _ = fun (r : t) -> match r with { a = "x" } -> 1 + "a"
+                                               ^^^
+  This pattern matches values of type string
+  but a pattern was expected which matches values of type int
+File "errors_inside_expressions.ml", line 33, characters 55-58:
+33 | let _ = fun (r : t) -> match r with { a = "x" } -> 1 + "a"
+                                                            ^^^
+  This constant has type string but an expression was expected of type int
+File "errors_inside_expressions.ml", line 37, characters 17-24:
+37 | let _ = let open Unbound in 1 + "a"
+                      ^^^^^^^
+  Unbound module Unbound
+File "errors_inside_expressions.ml", line 38, characters 8-15:
+38 | let _ = Unbound.(1 + "a")
+             ^^^^^^^
+  Unbound module Unbound

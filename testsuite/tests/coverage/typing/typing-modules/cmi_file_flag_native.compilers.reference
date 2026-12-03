@@ -1,0 +1,9 @@
+File "cmi_file_flag_native.ml", line 1:
+Error: The implementation cmi_file_flag_native.ml
+       does not match the interface cmi_file_flag_native.cmi: 
+       Values do not match: val x : string is not included in val x : int
+       The type string is not compatible with the type int
+       File "cmi_file_flag_native.mli", line 1, characters 0-11:
+         Expected declaration
+       File "cmi_file_flag_native.ml", line 19, characters 4-5:
+         Actual declaration

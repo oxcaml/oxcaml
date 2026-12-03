@@ -1,0 +1,8 @@
+{<Debugging_shapes>
+ "C"[extension constructor] -> <Debugging_shapes.4>;
+ "e"[type] -> ((? ) : value)<Debugging_shapes.3>;
+ "t"[type] ->
+   Variant<Debugging_shapes.0> A<Debugging_shapes.1> of int 
+   | B<Debugging_shapes.2>;
+ }
+

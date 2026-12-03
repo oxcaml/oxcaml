@@ -1,0 +1,4 @@
+File "extra_argument_to_unbound_function.ml", line 16, characters 9-16:
+16 | let _ = (unbound 1) 2
+              ^^^^^^^
+Error: Unbound value unbound
