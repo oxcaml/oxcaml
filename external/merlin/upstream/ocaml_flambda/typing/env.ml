@@ -2303,13 +2303,18 @@ let iter_env wrap proj1 proj2 f env () =
            iter_components (Pident id) path data.mda_components
        | Mod_persistent { bound_to = Some _ as bound_to } -> begin
            (* As for persistent modules below, only a module bound by [-bind]
-              that is already loaded is visited. *)
+              that is already loaded is visited. One bound to its own name is
+              only visited below. *)
+           (* CR-someday zqian: this is a dirty hack, so that [Out_type] does
+              not see two identifiers of that name. The whole mess of
+              [Out_type] will be overhauled. *)
            let unit_id = persistent_ident id bound_to in
            let name = Ident.to_global_exn unit_id in
            match Persistent_env.find_in_cache !persistent_env name with
-           | Some data ->
+           | Some data
+             when not (String.equal (Ident.name id) (Ident.name unit_id)) ->
                iter_components (Pident id) (Pident unit_id) data.mda_components
-           | None -> ()
+           | Some _ | None -> ()
          end
        | Mod_persistent { bound_to = None } -> ())
     env.modules;
