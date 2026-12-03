@@ -75,6 +75,7 @@ type error =
       { vars : type_expr list; item : value_description; mty : module_type }
   | Implementation_is_required of string
   | Interface_not_compiled of string
+  | Pack_interface_is_static of string
   | Not_allowed_in_functor_body of Mtype.Contains_type_or_jkind.t
   | Not_includable_in_functor_body of Mtype.Contains_type_or_jkind.t
   | Not_a_packed_module of type_expr
@@ -5422,11 +5423,12 @@ let package_units initial_env objfiles target_cmi modulename =
           (Interface_not_compiled mli);
     let name = Compilation_unit.to_global_name_without_prefix modulename in
     let dclsig, staticity = Env.read_signature name target_cmi in
-    (* [-pack] is a corner case feature that doesn't support staticity, so the
-       packed [.mli] should not carry a file-level [@@ static]/[@@ dynamic]. *)
-    Staticity.submode_err (Location.in_file mli, Module)
-      (Staticity.of_const staticity)
-      (Staticity.of_const Staticity.Dynamic);
+    begin match staticity with
+    | Dynamic -> ()
+    | Static ->
+        Error.log_or_raise (Location.in_file mli) Env.empty
+          (Pack_interface_is_static mli)
+    end;
     let cc, _shape =
       let modes =
         let mode = Persistent_env.mode_pers_mod Dynamic in
@@ -5653,6 +5655,13 @@ let report_error ~loc env = function
       Location.errorf ~loc
         "@[Could not find the .cmi file for interface@ %a.@]"
         Location.Doc.quoted_filename intf_name
+  | Pack_interface_is_static intf_name ->
+      Location.errorf ~loc
+        "@[The interface %a@ starts with %a or %a,@ \
+           which -pack does not support.@]"
+        Location.Doc.quoted_filename intf_name
+        Style.inline_code "@@ static"
+        Style.inline_code "@@ dynamic"
   | Not_allowed_in_functor_body tj ->
       Location.errorf ~loc
         "@[This expression creates fresh %s.@ %s@]"
