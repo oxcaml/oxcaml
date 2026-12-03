@@ -527,15 +527,14 @@ let is_lifted_constant_used uacc body lifted_constant =
          (Name.set_of_symbol_set (Bound_static.symbols_being_defined bound))
          (UA.required_names uacc))
   in
-  (* test *)
-  if Flambda_features.check_light_invariants ()
-  then
-    (* During speculation at toplevel, we cannot check coherence between free
+  (* Invariant check
+
+     Note: During speculation at toplevel, we cannot check coherence between free
        names and data flow result, since data flow did not perform any
        meaningful analysis. *)
-    if
-      is_in_free_names
-      && (not (symbols_live || keep_code_id))
+  if Flambda_features.check_light_invariants ()
+      && is_in_free_names
+      && (not (symbols_live || keep_code_id || code_ids_live))
       && not speculative_toplevel
     then
       Misc.fatal_errorf
