@@ -323,10 +323,13 @@ let include_functor_input_repr env sig_acc input_coercion =
          | Ok None ->
            Misc.fatal_error
              "include_functor_input_repr: item absent at runtime"
+               [@untested]
+               (* Unreachable: functor inputs are present at runtime *)
          | Error _ ->
            (* unreachable: structure items must be representable *)
            Misc.fatal_error
-             "include_functor_input_repr: unrepresentable item")
+             "include_functor_input_repr: unrepresentable item"
+               [@untested] (* Unreachable: structure items are representable *))
     input_coercion
   |> Array.of_list
 

@@ -88,10 +88,12 @@ module Sub_result = struct
     | Not_le of Sub_failure_reason.t Nonempty_list.t
 
   let[@inline] of_le_result ~failure_reason (le_result : Misc.Le_result.t) =
-    match le_result with
+    (match le_result with
     | Less -> Less
     | Equal -> Equal
-    | Not_le -> Not_le (failure_reason ())
+    | Not_le -> Not_le (failure_reason ()))
+    [@untested]
+  (* Unused: Sub_result.of_le_result has no callers *)
 
   let[@inline] combine sr1 sr2 =
     match sr1, sr2 with
@@ -3686,7 +3688,10 @@ module Format_history = struct
          (idx_imm or idx_mut) is being created"
     | Structure_item ->
       fprintf ppf "it's the type of something stored in a module"
-    | Signature_item -> fprintf ppf "it's the type of something in a signature"
+      [@untested] (* Not reached: needs a kind error about a structure item *)
+    | Signature_item ->
+      fprintf ppf "it's the type of something in a signature"
+      [@untested] (* Not reached: needs a kind error about a signature item *)
     | Layout_poly -> fprintf ppf "it's the layout polymorphic type"
     | Typing_recovery ->
       fprintf ppf "it's a fake kind created during error recovery"
@@ -3831,6 +3836,9 @@ module Format_history = struct
          comprehension"
     | List_comprehension_element ->
       fprintf ppf "it's the element type of a list comprehension"
+      [@untested]
+      (* Not reached: needs a kind error about the elements of a list
+           comprehension *)
     | Idx_base ->
       fprintf ppf
         "it's the base type (the first type parameter) for a@ block index (idx \
@@ -4577,6 +4585,8 @@ module Unboxed_field_transformation = struct
       | Mutable { atomic = Atomic; _ } ->
         Misc.fatal_error
           "Jkind.Unboxed_field_transformation.of_field: atomic field"
+        [@untested]
+      (* Unreachable: unboxed records have no atomic fields *)
     in
     { modality; mutability_transformation }
 
@@ -4651,7 +4661,8 @@ module Unboxed_field_transformation = struct
       Some
         (Violation.of_ ~context ?missing_cmi env
            (Not_a_subjkind (sub, jk, reasons)))
-    | No_intersection _ -> None
+    | No_intersection _ -> None [@untested]
+  (* Not reached: needs a kind violation without an intersection here *)
 end
 
 let product_of_fields ~why fields layouts =
@@ -5065,7 +5076,11 @@ let is_obviously_sub (type r l) (sub : (allowed * r) jkind)
       Path.same p1 p2
       && Kind_operator.equal op1 op2
       && Scannable_axes.le sa1 sa2
-    | Kconstr (_, sa1, _), Layout (Any sa2) -> Scannable_axes.le sa1 sa2
+    | Kconstr (_, sa1, _), Layout (Any sa2) ->
+      Scannable_axes.le sa1 sa2
+      [@untested]
+      (* Not reached: needs two applications of the same kind operator to a
+         kind constructor *)
     | Kconstr _, Layout _ | Layout _, Kconstr _ -> false
   in
   base_le
@@ -5079,7 +5094,9 @@ let is_obviously_sub (type r l) (sub : (allowed * r) jkind)
       (Mod_bounds.less_or_equal sub.jkind.mod_bounds super_bounds)
   | With_bounds _ ->
     (* With-bounds can only matter if [super]'s mod bounds aren't max *)
-    Mod_bounds.is_max super_bounds
+    Mod_bounds.is_max super_bounds [@untested]
+(* Not reached: needs with-bounds on a kind compared with an abstract
+         kind *)
 
 let fully_expand_aliases env ({ jkind; _ } as jk) =
   { jk with jkind = Base_and_axes.fully_expand_aliases env jkind }

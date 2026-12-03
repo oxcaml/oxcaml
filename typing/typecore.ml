@@ -1031,7 +1031,8 @@ let mode_argument ~funct ~index ~lbl ~position_and_mode ~partial_app marg =
       | (_, Native_repr _) :: rest ->
         if i = index then Some non_elided
         else loop rest (non_elided + 1) (i + 1)
-      | [] -> (* This is an argument in an overapplication *) None
+      | [] -> (* This is an argument in an overapplication *) None [@untested]
+        (* Not reached: needs an overapplied primitive with elided arguments *)
     in
     loop args 0 0
   in
@@ -1775,7 +1776,9 @@ let check_block_path ~loc ~env kind ~mutability ba uas =
       | Record_float -> bad_type Float_record
       | Record_ufloat -> bad_type Float_array_record
       | Record_unboxed -> bad_type Unboxed_record
-      | Record_inlined _ -> bad_type Inlined_record
+      | Record_inlined _ -> bad_type Inlined_record [@untested]
+        (* Not reached: the fields of inlined records cannot be named in a
+           block index *)
       | Record_dummy _ ->
         Misc.fatal_error
           "Typecore.check_block_path: dummy representation"
@@ -5939,7 +5942,9 @@ and is_nonexpansive_prim (prim : Primitive.description) args =
         (* Full application with only one unelided arg *)
         begin match unelided_arg with
         | Some e -> is_nonexpansive e
-        | None -> false
+        | None -> false [@untested]
+          (* Not reached: needs an elided-argument primitive applied to no
+             unelided argument *)
         end
       | (_, Elided_void) :: prim_args,
         ((Nolabel | Labelled _), Arg _) :: args ->
@@ -5947,13 +5952,16 @@ and is_nonexpansive_prim (prim : Primitive.description) args =
       | (_, Native_repr _) :: prim_args,
         ((Nolabel | Labelled _), Arg (e, _)) :: args ->
         begin match unelided_arg with
-        | Some _ -> (* Overapplied primitive *) false
+        | Some _ -> (* Overapplied primitive *) false [@untested]
+          (* Not reached: needs an overapplied elided-argument primitive *)
         | None -> loop (Some e) prim_args args
         end
       | _, (((Optional _ | Position _), _) | (_, Omitted _)) :: _ ->
         (* Optional and positional arguments aren't supported with these
            primitives. *)
-        false
+        false [@untested]
+          (* Not reached: needs optional arguments to an elided-argument
+             primitive *)
       | [], _ | _, [] ->
         (* E.g. a partial application, shouldn't get special typing. *)
         false
@@ -14686,7 +14694,9 @@ let report_error ~loc env =
       | Float_record -> "float records"
       | Float_array_record -> "[@@represent_as_float_array] records"
       | Unboxed_record -> "[@@unboxed] records"
-      | Inlined_record -> "inlined records"
+      | Inlined_record -> "inlined records" [@untested]
+        (* Not reached: the fields of inlined records cannot be named in a
+           block index *)
       | Private_declaration -> "private types in mutable positions"
     in
     Location.errorf ~loc

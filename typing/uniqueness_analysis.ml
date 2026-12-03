@@ -585,7 +585,11 @@ end = struct
 
     let () =
       Typing_recovery.register_recoverable (function
-        | In_context _ -> true
+        | In_context _ ->
+          true
+          [@untested]
+          (* Not reached: needs a recoverable borrowing error under -typing-
+             recovery *)
         | _ -> false)
   end
 
@@ -1205,7 +1209,11 @@ end = struct
 
   let () =
     Typing_recovery.register_recoverable (function
-      | In_context _ -> true
+      | In_context _ ->
+        true
+        [@untested]
+        (* Not reached: needs a recoverable uniqueness error under -typing-
+           recovery *)
       | _ -> false)
 end
 
@@ -1764,7 +1772,8 @@ end = struct
 
   let address_load mut t =
     let modality = Typemode.address_modalities mut in
-    if tracked_under modality then t else untracked
+    if tracked_under modality then t else untracked [@untested]
+  (* Not reached: needs a load of an untracked address *)
 
   let memory_address t = child Projection.Memory_address t
 

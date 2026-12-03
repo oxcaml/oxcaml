@@ -93,7 +93,11 @@ end = struct
 
   let () =
     Typing_recovery.register_recoverable (function
-      | In_context _ -> true
+      | In_context _ ->
+        true
+        [@untested]
+        (* Not reached: needs a recoverable Typemode error under -typing-
+           recovery *)
       | _ -> false)
 end
 

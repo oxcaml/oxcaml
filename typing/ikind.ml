@@ -1168,6 +1168,8 @@ let label_mutability_contribution (type rep)
   | Unboxed_product, Mutable { atomic = Atomic; _ } ->
     Misc.fatal_error
       "Ikind.label_mutability_contribution: atomic label in an unboxed record"
+    [@untested]
+(* Unreachable: unboxed records have no atomic fields *)
 
 let sum_record_label_contributions (type rep)
     ~(record_form : rep Data_types.record_form) ~(ctx : Solver.ctx)
@@ -2017,7 +2019,10 @@ let type_var_requirements ~type_equal ~context ~allow_mutation env ty
     (sub : (Allowance.allowed * 'r1) Types.jkind)
     (super : ('l2 * Allowance.allowed) Types.jkind) =
   match sub_or_intersect ~type_equal ~context env sub super with
-  | Sub -> Ok []
+  | Sub ->
+    Ok []
+    [@untested]
+    (* Not reached: needs a type variable requirement that already holds *)
   | Disjoint reasons | May_have_intersection reasons -> (
     let error () =
       Error

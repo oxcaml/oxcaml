@@ -134,13 +134,15 @@ end = struct
     | Bindings _ | Lazy_bindings _ | Composed _ ->
       Composed { first; modules; second }
 
-  let rec path ~modules vals p =
+  (* No callers yet: see [@@warning "-32"] on [path] above. *)
+  let[@untested] rec path ~modules vals p =
     match p with
     | Pident id -> Option.value (find id vals) ~default:p
     | Pdot (q, n) -> Pdot (module_path modules q, n)
     | Papply _ | Pextra_ty _ -> fatal_error "Subst.Values.path"
+      [@untested] (* Unreachable: no applications in value paths *)
 
-  and find id = function
+  and[@untested] find id = function
     | Empty -> None
     | Bindings { bindings; rest } -> find_binding id bindings rest
     | Lazy_bindings { bindings; rest } ->
@@ -150,7 +152,7 @@ end = struct
       | Some p -> Some (path ~modules second p)
       | None -> find id second
 
-  and find_binding id bindings rest =
+  and[@untested] find_binding id bindings rest =
     match List.find (fun (id', _) -> Ident.same id id') bindings with
     | _, p -> Some p
     | exception Not_found -> find id rest

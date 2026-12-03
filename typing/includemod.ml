@@ -511,7 +511,9 @@ let build_output_repr ~env input_repr pos_cc_list =
             | Ok sort -> sort
             | Error _ ->
               Misc.fatal_error
-                "build_output_repr: expected representable primitive")
+                "build_output_repr: expected representable primitive"
+                  [@untested]
+                  (* Unreachable: primitives have representable types *))
          (* We only ever encounter [Tcoerce_invalid] as part of the recursive
             module consistency check. This coercion never gets translated, and
             it doesn't exist at runtime, so we just assign it sort [void].
@@ -521,7 +523,8 @@ let build_output_repr ~env input_repr pos_cc_list =
          | Tcoerce_invalid -> Jkind.Sort.(of_const Const.void)
          | Tcoerce_none | Tcoerce_structure _ | Tcoerce_functor _
          | Tcoerce_kindtemplate _ ->
-           Misc.fatal_error "build_output_repr: unexpected coercion")
+           Misc.fatal_error "build_output_repr: unexpected coercion"
+             [@untested] (* Unreachable: not coercions of signature items *))
     pos_cc_list
   |> Array.of_list
 

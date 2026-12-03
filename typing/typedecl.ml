@@ -4542,7 +4542,8 @@ let type_sort_external ~is_layout_poly ~why env loc typ =
 
 let rec strip_addressable_sort (s : Jkind_types.Sort.Const.t) =
   match s with
-  | Addressable s -> strip_addressable_sort s
+  | Addressable s -> strip_addressable_sort s [@untested]
+    (* Not reached: needs a nested addressable sort *)
   | (Base _ | Product _ | Univar _ | Genvar _) as s -> s
 
 (* A fat pointer: an unboxed pair of a [value] base and a [bits64] byte
@@ -4703,6 +4704,7 @@ let make_native_repr
     Misc.fatal_error "typedecl: Univar/Genvar in concrete type"
   | Native_repr_attr_present Fat_ptr, Sort (Univar _ | Genvar _) ->
     Misc.fatal_error "typedecl: Univar/Genvar in concrete type"
+      [@untested] (* Unreachable: externals have concrete sorts *)
   | Native_repr_attr_present Fat_ptr, Sort sort
     when sort_is_fat_pointer sort ->
     Raw_pointer
@@ -4819,7 +4821,8 @@ let has_ty_var_containing_layout_any env ty =
   let rec needs_to_represent_any : _ Jkind.Layout.t -> bool = function
     | Any _ -> true
     | Addressable l -> needs_to_represent_any l
-    | Product ls -> List.exists needs_to_represent_any ls
+    | Product ls -> List.exists needs_to_represent_any ls [@untested]
+      (* Not reached: needs a product layout containing any *)
     | Sort _ | Box _ -> false
   in
   Ctype.exists_free_variable
@@ -6113,7 +6116,9 @@ let report_error ~loc = function
          | Untagged -> "@untagged"
          | Unpacked -> "@unpacked"
          | Unsafe_unextended -> "@unsafe_unextended"
-         | Fat_ptr -> "@fat_ptr")
+         | Fat_ptr -> "@fat_ptr" [@untested]
+           (* Not reached: needs a [@fat_ptr] attribute error *)
+           )
   | Jkind_mismatch_of_path (env, dpath, v) ->
     (* the type is always printed just above, so print out just the head of the
        path instead of something like [t/3] *)

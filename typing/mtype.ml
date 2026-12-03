@@ -948,9 +948,13 @@ let lower_nongen nglev mty =
             set_level ty nglev;
             match Jkind.update_level Env.empty nglev jkind with
             | Ok None -> ()
-            | Ok (Some jkind) -> set_var_jkind ty jkind
+            | Ok (Some jkind) -> set_var_jkind ty jkind [@untested]
+              (* Not reached: leaving the scope of a local kind alias expands
+                 it first *)
             | Error Rigid ->
               Misc.fatal_error "Ctype.lower_nongen: rigid sort variable"
+                [@untested]
+                (* Not reached: needs a rigid sort variable to lower *)
             | Error (Escape kind) ->
               raise (Escape { var = ty; kind }))
       | _ ->

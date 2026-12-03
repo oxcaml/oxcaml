@@ -123,7 +123,8 @@ let rec layout_is_representable : Jkind.Layout.Const.t -> bool = function
   | Product sorts ->
     List.for_all layout_is_representable sorts
   | Addressable layout -> layout_is_representable layout
-  | Box _ -> true
+  | Box _ -> true [@untested]
+    (* Not reached: needs a representable box layout here *)
 
 (* CR layouts-scannable: calling [type_jkind] here in [typeopt] is not ideal.
    Removing this function requires more careful tracking of representable
@@ -260,7 +261,8 @@ let rec classify ~classify_product env ty layout : _ classification =
           | Type_record _ | Type_variant _ | Type_open ->
               Addr
           | Type_record_unboxed_product _ ->
-              Any
+              Any [@untested]
+                (* Not reached: needs an array of an abstract unboxed record *)
         with Not_found ->
           (* This can happen due to e.g. missing -I options,
              causing some .cmi files to be unavailable.
@@ -300,10 +302,14 @@ let rec classify ~classify_product env ty layout : _ classification =
                     [ Punboxedvector_ignorable Unboxed_vec128;
                       Punboxedvector_ignorable Unboxed_vec128;
                       Punboxedvector_ignorable Unboxed_vec128;
-                      Punboxedvector_ignorable Unboxed_vec128 ])
+                      Punboxedvector_ignorable Unboxed_vec128 ]) [@untested]
+                        (* Not reached: needs a vec512 array element with
+                           split vectors *)
     else Unboxed_vector Unboxed_vec512
   | Base (Mask, _) ->
-    if split_vectors then Unboxed_int Unboxed_int64 else Unboxed_mask
+    if split_vectors then Unboxed_int Unboxed_int64 [@untested]
+      (* Not reached: needs a mask array element with split vectors *)
+      else Unboxed_mask
   | Base (Word, _) -> Unboxed_int Unboxed_nativeint
   | Base (Untagged_immediate, _) -> Unboxed_int Untagged_int
   | Base (Void, _) -> Void
@@ -1298,7 +1304,8 @@ let value_kind env loc ty =
     value_kind
   with
   | Missing_cmi_fallback ->
-    raise (Error (loc, Non_value_layout (env, ty, None)))
+    raise (Error (loc, Non_value_layout (env, ty, None))) [@untested]
+      (* Not reached: needs a value kind of a type whose cmi is missing *)
 
 let assert_mixed_product_support_for_lambda_shape loc kind shape =
   let counts = Mixed_product_bytes.count (Product shape) in
@@ -1506,7 +1513,8 @@ let classify_lazy_argument : Typedtree.expression ->
     | Texp_constant(Const_float _) ->
        if Config.flat_float_array
        then `Float_that_cannot_be_shortcut
-       else `Constant_or_function [@untested] (* Only without flat float arrays. *)
+       else `Constant_or_function
+         [@untested] (* Only without flat float arrays. *)
     | Texp_ident _ when lazy_val_requires_forward e.exp_env e.exp_loc e.exp_type ->
        `Identifier `Forward_value
     | Texp_ident _ ->
@@ -1578,6 +1586,8 @@ let report_error ppf = function
         | true, false -> " simd", "is", "this flag"
         | false, false -> "s layouts and simd", "are", "these flags"
         | true, true -> assert false
+          (* Unreachable: the error is only reported when layouts or simd is
+             missing *)
       in
       fprintf ppf
         ",@ but this requires the extension%s, which %s not enabled.@ \

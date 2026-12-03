@@ -69,6 +69,7 @@ let unboxed_constructor_sort cd_args =
   | Cstr_record [{ ld_sort; _ }] -> ld_sort
   | Cstr_tuple ([] | _ :: _ :: _) | Cstr_record ([] | _ :: _ :: _) ->
     Misc.fatal_error "Multiple arguments in [@@unboxed] variant"
+      [@untested] (* Unreachable: [@@unboxed] variants have one argument *)
 
 let constructor_args ~current_unit priv cd_args cd_res path tag shape vrep
       ~variant_jkind =

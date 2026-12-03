@@ -704,6 +704,7 @@ let set_args q r = match q with
       arg::rest ->
         make_pat (Tpat_addr (mut, arg_sort, arg)) q.pat_type q.pat_env::rest
     | _ -> fatal_error "Parmatch.do_set_args (addr)"
+      [@untested] (* Unreachable: an address pattern has one argument *)
     end
 | {pat_desc = Tpat_lazy _omega} ->
     begin match r with
@@ -2102,9 +2103,13 @@ let rec lub p q = match p.pat_desc,q.pat_desc with
 | Tpat_unboxed_tuple ps, Tpat_unboxed_tuple qs ->
     let rs = tuple_lubs ps qs in
     make_pat (Tpat_unboxed_tuple rs) p.pat_type p.pat_env
-| Tpat_addr (mut1, arg_sort, p1), Tpat_addr (mut2, _, q1) when mut1 = mut2 ->
-    let r = lub p1 q1 in
-    make_pat (Tpat_addr (mut1, arg_sort, r)) p.pat_type p.pat_env
+| Tpat_addr (mut1, arg_sort, p1), Tpat_addr (mut2, _, q1) when (mut1 = mut2)
+  [@untested]
+  (* Not reached: needs the least upper bound of two address patterns *)
+  ->
+    (let r = lub p1 q1 in
+    make_pat (Tpat_addr (mut1, arg_sort, r)) p.pat_type p.pat_env) [@untested]
+      (* Not reached: needs the least upper bound of two address patterns *)
 | Tpat_lazy p, Tpat_lazy q ->
     let r = lub p q in
     make_pat (Tpat_lazy r) p.pat_type p.pat_env

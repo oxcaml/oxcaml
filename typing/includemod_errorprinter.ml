@@ -1213,7 +1213,7 @@ and sigitem ~expansion_token ~env ~before ~ctx (name,s) = match s with
       in
       dwith_context ctx printer :: before
   | Mentionability { got; expected; _ } ->
-      let describe : Types.mentionability -> string = function
+      (let describe : Types.mentionability -> string = function
         | Mentionable -> "mentionable"
         | Unmentionable -> "unmentionable"
       in
@@ -1226,7 +1226,9 @@ and sigitem ~expansion_token ~env ~before ~ctx (name,s) = match s with
            compilers team.@]@}@]"
           Style.inline_code (Ident.name name) (describe got) (describe expected)
       in
-      dwith_context ctx printer :: before
+      dwith_context ctx printer :: before) [@untested]
+        (* Unreachable: Includemod only reports an unmentionable
+           implementation of a mentionable item *)
 and module_type_decl ~expansion_token ~env ~before ~ctx id diff =
   let next =
     dwith_context_and_elision ctx (module_type_declarations id diff) in

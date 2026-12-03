@@ -2505,7 +2505,7 @@ module Jkind0 = struct
       | Cstr_tuple  [ { ca_type; _ } ] -> ca_type
       | Cstr_record [ { ld_type; _ } ] -> ld_type
       | (Cstr_tuple ([] | _ :: _ :: _) | Cstr_record ([] | _ :: _ :: _)) ->
-        assert false
+        assert false (* Unreachable: [@@unboxed] variants have one argument *)
     in
     let inner_jkind_base = get_ty_base inner_ty in
     let jkind_of_base =

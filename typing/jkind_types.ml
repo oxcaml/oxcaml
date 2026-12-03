@@ -510,7 +510,7 @@ module Sort = struct
      and not [Jkind_types] (which corresponds to [Types]) where they are now.
      It is better to avoid using this reference when possible. *)
   let add_to_pool : (level:int -> t -> unit) ref =
-    ref (fun ~level:_ _ -> assert false)
+    ref (fun ~level:_ _ -> assert false (* Unreachable: Btype fills this in *))
 
   let set_add_to_pool f = add_to_pool := f
 

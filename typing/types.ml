@@ -853,7 +853,8 @@ module Make_wrapped(Wrap : Wrap) = struct
          match sort_of_signature_item item with
          | Fixed sort -> Some sort
          | Absent_at_runtime -> None
-         | Unknown _ -> Misc.fatal_error "unrepresentable signature item")
+         | Unknown _ -> Misc.fatal_error "unrepresentable signature item"
+           [@untested] (* Unreachable: callers pass representable items *))
       items
     |> Array.of_list
 end
@@ -1189,9 +1190,11 @@ let item_visibility = function
   | Sig_jkind (_, _, vis) -> vis
 
 let item_mentionability = function
-  | Sig_module (_, _, _, _, _, ment) -> ment
+  | Sig_module (_, _, _, _, _, ment) -> ment [@untested]
+    (* Not reached: needs the mentionability of a module item here *)
   | Sig_value _ | Sig_type _ | Sig_typext _ | Sig_modtype _ | Sig_class _
-  | Sig_class_type _ | Sig_jkind _ -> Mentionable
+  | Sig_class_type _ | Sig_jkind _ -> Mentionable [@untested]
+    (* Not reached: needs the mentionability of a non-module item here *)
 
 let rec bound_value_identifiers = function
     [] -> []
@@ -1432,8 +1435,10 @@ module Transient_expr = struct
     | Tunivar { name; _ } ->
       set_desc ty (Tunivar { name; jkind = jkind' })
     | Tof_kind _ ->
-      set_desc ty (Tof_kind jkind')
+      set_desc ty (Tof_kind jkind') [@untested]
+        (* Not reached: needs set_jkind on a Tof_kind *)
     | _ -> Misc.fatal_error "set_jkind called on non-Tvar/Tunivar/Tof_kind"
+      [@untested] (* Unreachable: called on variables and kinds only *)
   let get_scope ty = ty.scope land scope_mask
   let get_marks ty = ty.scope lsr 27
   let set_scope ty sc =
