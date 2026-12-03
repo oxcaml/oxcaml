@@ -44,7 +44,7 @@ let simplified_expr_header dacc =
 
 let print_simplified_expr ppf (lifted_constants_before, expr, dacc) =
   let lifted_constants =
-    LCS.diff lifted_constants_before (DA.get_lifted_constants dacc)
+    LCS.diff ~ancestor:lifted_constants_before (DA.get_lifted_constants dacc)
   in
   Format.fprintf ppf "%a@\n%a" LCS.print lifted_constants Simplified_expr.print
     expr

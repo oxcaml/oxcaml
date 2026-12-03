@@ -48,13 +48,14 @@ val lifted_constants : t -> lifted_constants
 val fold_lifted_constants :
   lifted_constants -> init:'a -> f:('a -> Lifted_constant.t -> 'a) -> 'a
 
-(** Return the sorted lifted constants for placement. Only valid when at
-    toplevel; raises if inside a closure. *)
+(** Return the sorted lifted constants for placement. *)
 val pop_lifted_constants_for_placement :
   bound_names:Name_occurrences.t ->
   t ->
   (t * Lifted_constant.t list, unit) At_toplevel_or_in_a_closure.t
 
+(** Return all lifted constants from the accumulator, as well as a new
+    accumulator without these constants. *)
 val pop_all_remaining_lifted_constants_to_place :
   t -> (t * Lifted_constant.t list, unit) At_toplevel_or_in_a_closure.t
 
