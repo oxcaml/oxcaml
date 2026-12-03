@@ -1305,11 +1305,16 @@ def Expr.substituteAll (replacements : List ValueInLayout) : Expr → Expr :=
       acc.substitute value layoutCanRepresentValue)
 
 @[simp]
-def LawClause.mapExprs {Ty : Type u} (f : Expr → Expr)
+def LawClause.mapSides {Ty : Type u} (onLhs onRhs : Expr → Expr)
     : LawClause Ty → LawClause Ty
-  | .evaluatesToTrue condition => .evaluatesToTrue (f condition)
+  | .evaluatesToTrue condition => .evaluatesToTrue (onLhs condition)
   | .comparesEqual typeOfLhsAndRhs lhs rhs =>
-    .comparesEqual typeOfLhsAndRhs (f lhs) (f rhs)
+    .comparesEqual typeOfLhsAndRhs (onLhs lhs) (onRhs rhs)
+
+@[simp]
+abbrev LawClause.mapExprs {Ty : Type u} (f : Expr → Expr)
+    : LawClause Ty → LawClause Ty :=
+  mapSides f f
 
 mutual
   @[simp]

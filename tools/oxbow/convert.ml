@@ -1286,15 +1286,22 @@ and law
     |> bind_variables law_param_ids
   in
   let type_context = law_param_types |> Ctype.free_variables_list in
-  let clause : Types.law_clause -> Model.law_clause = function
-    | Evaluates_to_true e -> Evaluates_to_true (spec_expr ~env context e)
+  let rec clause : Types.law_clause -> Model.law_clause = function
+    | Evaluates_to_true condition ->
+      clause
+        (Compares_equal
+           { type_of_lhs_and_rhs = Predef.type_bool
+           ; lhs = condition
+           ; rhs =
+               Sexp_construct
+                 ({ type_path = Predef.path_bool; name = "true" }, [])
+           })
     | Compares_equal { type_of_lhs_and_rhs; lhs; rhs } ->
-      Compares_equal
-        { type_of_lhs_and_rhs =
-            val_type ~env ~module_context ~type_context type_of_lhs_and_rhs
-        ; lhs = spec_expr ~env context lhs
-        ; rhs = spec_expr ~env context rhs
-        }
+      { type_of_lhs_and_rhs =
+          val_type ~env ~module_context ~type_context type_of_lhs_and_rhs
+      ; lhs = spec_expr ~env context lhs
+      ; rhs = spec_expr ~env context rhs
+      }
   in
   { flag = law_flag
   ; type_parameter_layouts = List.map (layout_of_type_parameter ~env) type_context

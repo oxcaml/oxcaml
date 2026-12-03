@@ -421,8 +421,8 @@ theorem lengthMap.holds {Step} [S : StepRelation Step]
 
 theorem _root_.Oxbow.Model.ModuleType.structuralRelationInScope!.fieldsRelated
     {Step : Expr → Expr → Prop} [S : StepRelation Step]
-    {context : List SemanticModuleInContext}
-    {dependencies : List (String × SemanticModuleInContext)}
+    {context : List (ModuleType SemanticTypeConstructor)}
+    {dependencies : List (String × ModuleType SemanticTypeConstructor)}
     {absent : List (ModuleItemAbsentAtRuntime SemanticTypeConstructor)}
     {present : List (ModuleItemPresentAtRuntime SemanticTypeConstructor)}
     {v₁ v₂ : Value}
@@ -438,14 +438,12 @@ theorem _root_.Oxbow.Model.ModuleType.structuralRelationInScope!.fieldsRelated
           (fun item =>
             PER.cons
               (@item.structuralRelationInScope! Step S
-                ((ModuleType.signature absent present).semanticModuleInContext! ::
-                  context)
+                (ModuleType.signature absent present :: context)
                 dependencies))
           PER.emptyList).eq fields₁ fields₂ := by
   rw [ModuleType.structuralRelationInScope!] at related
   generalize
-    (ModuleType.signature absent present).semanticModuleInContext! :: context =
-      innerContext at related ⊢
+    ModuleType.signature absent present :: context = innerContext at related ⊢
   induction absent with
   | nil =>
     cases related with

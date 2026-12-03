@@ -58,7 +58,7 @@ example
 abbrev expectedRelation : PER Value :=
   Oxbow.Extracted.Downstream.dependencies.enforceModularityAndPartialEquivalence
     fun refinedSignatures =>
-      let context := refinedSignatures.toContext!
+      let context := refinedSignatures.reverse
       let even := context.getDependencyCompilationUnit! "Even"
       let { constructor := even_t, .. } := even.getTypeConstructor! 0
       PER.moduleRuntimeBlock
@@ -69,7 +69,7 @@ abbrev expectedRelation : PER Value :=
 abbrev actualRelation {Step} [S : StepRelation Step] : PER Value :=
   Oxbow.Extracted.Downstream.dependencies.enforceModularityAndPartialEquivalence
     (fun refinedSignatures =>
-      @refinedInterface.structuralRelation! Step S refinedSignatures.toContext!)
+      @refinedInterface.structuralRelation! Step S refinedSignatures.reverse)
 
 example {Step} [S : StepRelation Step]
     : @actualRelation Step S = @expectedRelation := by simp

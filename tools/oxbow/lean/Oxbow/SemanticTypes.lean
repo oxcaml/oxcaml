@@ -88,6 +88,14 @@ namespace PER
     transitive xy yz a pre :=
       parameterized a |>.transitive (xy a pre) (yz a pre)
 
+  abbrev RelatesExpressionsAfterReduction
+      (Step : Expr → Expr → Prop) (relation : PER Value) (lhs rhs : Expr)
+      : Prop :=
+    ∃ lhsValue rhsValue,
+      Reduce Step lhs lhsValue ∧
+      Reduce Step rhs rhsValue ∧
+      relation.eq lhsValue rhsValue
+
   inductive Extensionality {Step}
       (layout : Layout) (domain codomain : PER Value)
       : Expr → Expr → Prop where
@@ -101,10 +109,9 @@ namespace PER
               inDomain |> domainRespectsLayout
             let a₂Representable : layout.CanRepresent a₂ :=
               inDomain |> domain.symmetric |> domainRespectsLayout
-            ∃ b₁ b₂,
-              Reduce Step (body₁.substitute a₁ a₁Representable) b₁ ∧
-              Reduce Step (body₂.substitute a₂ a₂Representable) b₂ ∧
-              codomain.eq b₁ b₂)
+            codomain.RelatesExpressionsAfterReduction Step
+              (body₁.substitute a₁ a₁Representable)
+              (body₂.substitute a₂ a₂Representable))
         : Extensionality layout domain codomain body₁ body₂
 
   @[pp_nodot]
@@ -515,20 +522,24 @@ def _root_.Oxbow.Model.PredefinedType.structuralRelation!
       fun element => ⟨PER.list element.val, PER.list.respectsLayout⟩⟩
   | _ => panic! "predefined type not yet implemented"
 
-structure SemanticModuleInContext : Type 0 where
-  absent : List (Option AnySemanticTypeConstructor)
-  present : List (Option SemanticModuleInContext)
-deriving Inhabited
+instance : Inhabited (ModuleType SemanticTypeConstructor) where
+  default := .signature [] []
 
 @[simp]
-def SemanticModuleInContext.getTypeConstructor!
+def _root_.Oxbow.Model.ModuleType.getTypeConstructor!
     (index : Nat)
-    (semanticModule : SemanticModuleInContext)
-    : AnySemanticTypeConstructor :=
-  match semanticModule.absent[index]? with
-  | .some (.some typeConstructor) => typeConstructor
-  | .some .none => panic! s!"type constructor index not populated: #{index} of {semanticModule.absent.length}"
-  | .none => panic! s!"type constructor index out of bounds: #{index} of {semanticModule.absent.length}"
+    : ModuleType SemanticTypeConstructor → AnySemanticTypeConstructor
+  | .signature absent _ =>
+    match absent[index]? with
+    | .some (.typeDecl { params, manifest := .abstract result constructor }) =>
+      ⟨params, result, constructor⟩
+    | .some (.typeDecl { manifest := .manifest _, .. }) =>
+      panic! "types with manifests not yet implemented"
+    | .some (.law _) | .some .erased =>
+      panic! s!"type constructor index not populated: #{index} of {absent.length}"
+    | .none =>
+      panic! s!"type constructor index out of bounds: #{index} of {absent.length}"
+  | .functor _ _ => panic! "functors not yet implemented"
 
 @[simp]
 def SemanticTypeConstructor.instantiatedWithArguments!
@@ -546,101 +557,60 @@ def SemanticTypeConstructor.instantiatedWithArguments!
       |>.instantiatedWithArguments! arguments
     else panic! "type argument's layout does not fit its parameter's layout"
 
-mutual
-  @[simp]
-  def _root_.Oxbow.Model.ModuleType.semanticModuleInContext!
-      (moduleType : ModuleType SemanticTypeConstructor)
-      : SemanticModuleInContext :=
-    match moduleType with
-    | .signature absent present =>
-      { absent := absent.map ModuleItemAbsentAtRuntime.semanticModuleInContext!,
-        present :=
-          present.map ModuleItemPresentAtRuntime.semanticModuleInContext! }
-    | .functor _ _ => panic! "functors not yet implemented"
-
-  @[simp]
-  def _root_.Oxbow.Model.TypeDecl.semanticModuleInContext!
-      (typeDecl : TypeDecl SemanticTypeConstructor)
-      : AnySemanticTypeConstructor :=
-    match typeDecl.manifest with
-    | .abstract result constructor => ⟨typeDecl.params, result, constructor⟩
-    | .manifest _ => panic! "types with manifests not yet implemented"
-
-  @[simp]
-  def _root_.Oxbow.Model.ModuleItemAbsentAtRuntime.semanticModuleInContext!
-      : ModuleItemAbsentAtRuntime SemanticTypeConstructor →
-        Option AnySemanticTypeConstructor
-    | .typeDecl decl => .some decl.semanticModuleInContext!
-    | .law _ | .erased => .none
-
-  @[simp]
-  def _root_.Oxbow.Model.ModuleItemPresentAtRuntime.semanticModuleInContext!
-      : ModuleItemPresentAtRuntime SemanticTypeConstructor →
-        Option SemanticModuleInContext
-    | .typeExtension => .none
-    | .mod m => .some m.semanticModuleInContext!
-    | .val _ => .none
-end
-
-@[simp]
-def _root_.List.toContext!
-    : List (String × ModuleType SemanticTypeConstructor) →
-      List (String × SemanticModuleInContext) :=
-  List.map (fun ⟨name, modType⟩ => (name, modType.semanticModuleInContext!))
 attribute [simp] _root_.List.lookup List.getElem?_cons_zero
 
 @[simp]
 def _root_.List.getDependencyCompilationUnit!
     (fullyQualifiedName : String)
-    (dependencies : List (String × SemanticModuleInContext))
-    : SemanticModuleInContext :=
+    (dependencies : List (String × ModuleType SemanticTypeConstructor))
+    : ModuleType SemanticTypeConstructor :=
   match dependencies.lookup fullyQualifiedName with
   | .none => panic s!"dependency compilation not found: #{fullyQualifiedName}"
-  | .some dependency => dependency
+  | .some refinedSignature => refinedSignature
 
 @[simp]
 def _root_.Oxbow.Model.ModulePath.resolve!
-    (context : List SemanticModuleInContext)
-    (dependencies : List (String × SemanticModuleInContext))
+    (context : List (ModuleType SemanticTypeConstructor))
+    (dependencies : List (String × ModuleType SemanticTypeConstructor))
     (modulePath : ModulePath)
-    : SemanticModuleInContext :=
+    : ModuleType SemanticTypeConstructor :=
   match modulePath with
   | .apply _ _ => panic! "functor applications not yet implemented"
   | .inContext deBruijn =>
     match context[deBruijn]? with
     | .none => panic s!"module de Bruijn index out of bounds: #{deBruijn} of {context.length}"
-    | .some semanticModule => semanticModule
+    | .some moduleType => moduleType
   | .submodule within index =>
-    let semanticModule := within.resolve! context dependencies
-    match semanticModule.present[index]? with
-    | .none => panic s!"submodule index out of bounds: #{index} of {semanticModule.present.length}"
-    | .some .none => panic s!"submodule index not populated: #{index} of {semanticModule.present.length}"
-    | .some (.some submodule) => submodule
+    match within.resolve! context dependencies with
+    | .signature _ present =>
+      match present[index]? with
+      | .some (.mod submodule) => submodule
+      | .some (.val _) | .some .typeExtension =>
+        panic s!"submodule index not populated: #{index} of {present.length}"
+      | .none => panic s!"submodule index out of bounds: #{index} of {present.length}"
+    | .functor _ _ => panic! "functors not yet implemented"
   | .compilationUnit fullyQualifiedName =>
     dependencies.getDependencyCompilationUnit! fullyQualifiedName
 
 @[simp]
 def _root_.Oxbow.Model.LawClause.toProp (Step : Expr → Expr → Prop)
     : LawClause (PER Value) → Prop
-  | .evaluatesToTrue condition => Reduce Step condition (.immediate ⟨1⟩)
+  | .evaluatesToTrue condition =>
+    PER.boolean.RelatesExpressionsAfterReduction Step condition (.imm 1)
   | .comparesEqual relation lhs rhs =>
-    ∃ lhsValue rhsValue,
-      Reduce Step lhs lhsValue ∧
-      Reduce Step rhs rhsValue ∧
-      relation.eq lhsValue rhsValue
+    relation.RelatesExpressionsAfterReduction Step lhs rhs
 
 mutual
   @[simp]
   def _root_.Oxbow.Model.ModuleType.structuralRelationInScope!
       {Step} [S : StepRelation Step]
-      (context : List SemanticModuleInContext)
-      (dependencies : List (String × SemanticModuleInContext))
+      (context : List (ModuleType SemanticTypeConstructor))
+      (dependencies : List (String × ModuleType SemanticTypeConstructor))
       (userSuppliedRefinedSignature : ModuleType SemanticTypeConstructor)
       : PER Value :=
     match userSuppliedRefinedSignature with
     | .signature absent present =>
-      let context :=
-        userSuppliedRefinedSignature.semanticModuleInContext! :: context
+      let context := userSuppliedRefinedSignature :: context
       PER.emptyList
       |> present.foldr
            (@·.structuralRelationInScope! Step S context dependencies
@@ -654,12 +624,13 @@ mutual
               | .some head => PER.refine head tail
               | .none => tail)
     | .functor _ _ => panic! "functors not yet implemented"
+  termination_by (dependencies.length, sizeOf userSuppliedRefinedSignature, 0)
 
   @[simp]
   def _root_.Oxbow.Model.ModuleItemAbsentAtRuntime.structuralRelationInScope!
       {Step} [S : StepRelation Step]
-      (context : List SemanticModuleInContext)
-      (dependencies : List (String × SemanticModuleInContext))
+      (context : List (ModuleType SemanticTypeConstructor))
+      (dependencies : List (String × ModuleType SemanticTypeConstructor))
       : ModuleItemAbsentAtRuntime SemanticTypeConstructor →
         Option (Value → Prop)
     | .law decl =>
@@ -668,12 +639,13 @@ mutual
         .some (@decl.structuralRelationInScope! Step S context dependencies)
       | .testable => .none
     | .erased | .typeDecl _ => .none
+  termination_by item => (dependencies.length, sizeOf item, 0)
 
   @[simp]
   def _root_.Oxbow.Model.ModuleItemPresentAtRuntime.structuralRelationInScope!
       {Step} [S : StepRelation Step]
-      (context : List SemanticModuleInContext)
-      (dependencies : List (String × SemanticModuleInContext))
+      (context : List (ModuleType SemanticTypeConstructor))
+      (dependencies : List (String × ModuleType SemanticTypeConstructor))
       : ModuleItemPresentAtRuntime SemanticTypeConstructor → PER Value
     | .typeExtension => panic! "type extensions not yet implemented"
     | .mod m => @m.structuralRelationInScope! Step S context dependencies
@@ -682,12 +654,13 @@ mutual
         panic! s!"free type variable in a value declaration: #{deBruijn}"
       (@v.structuralRelationInScope! Step S context dependencies
         panicOnFreeTypeVariables).relation
+  termination_by item => (dependencies.length, sizeOf item, 0)
 
   @[simp]
   def _root_.Oxbow.Model.ValType.structuralRelationInScope!
       {Step} [S : StepRelation Step]
-      (context : List SemanticModuleInContext)
-      (dependencies : List (String × SemanticModuleInContext))
+      (context : List (ModuleType SemanticTypeConstructor))
+      (dependencies : List (String × ModuleType SemanticTypeConstructor))
       (typeVariables : Nat → PER.WithLayout)
       : ValType SemanticTypeConstructor → PER.WithLayout
     | .arrow domain codomain =>
@@ -728,12 +701,13 @@ mutual
           instantiatedWithNever.respectsLayout⟩
     | .product _ => panic! "products not yet implemented"
     | .var deBruijn => typeVariables deBruijn
+  termination_by valType => (dependencies.length, sizeOf valType, 0)
 
   @[simp]
   def _root_.Oxbow.Model.LawDecl.structuralRelationInScope!
       {Step} [S : StepRelation Step]
-      (context : List SemanticModuleInContext)
-      (dependencies : List (String × SemanticModuleInContext))
+      (context : List (ModuleType SemanticTypeConstructor))
+      (dependencies : List (String × ModuleType SemanticTypeConstructor))
       (law : LawDecl SemanticTypeConstructor)
       : Value → Prop :=
     Value.predicateOnValuesInBlock
@@ -746,12 +720,13 @@ mutual
           (fun deBruijn =>
             ⟨_, (typeVariables deBruijn).val, (typeVariables deBruijn).property⟩)
           moduleBlockValues)
+  termination_by (dependencies.length, sizeOf law, 1)
 
   @[simp]
   def _root_.Oxbow.Model.LawDecl.toProp!
       {Step} [S : StepRelation Step]
-      (context : List SemanticModuleInContext)
-      (dependencies : List (String × SemanticModuleInContext))
+      (context : List (ModuleType SemanticTypeConstructor))
+      (dependencies : List (String × ModuleType SemanticTypeConstructor))
       (typeVariables : Nat → PER.WithLayout)
       (moduleBlockValues : List Value)
       : LawDecl SemanticTypeConstructor → Prop
@@ -763,12 +738,13 @@ mutual
             typeVariables))
         (@conclusion.structuralRelationInScope! Step S context dependencies
           typeVariables)
+  termination_by law => (dependencies.length, sizeOf law, 0)
 
   @[simp]
   def _root_.Oxbow.Model.LawClause.structuralRelationInScope!
       {Step} [S : StepRelation Step]
-      (context : List SemanticModuleInContext)
-      (dependencies : List (String × SemanticModuleInContext))
+      (context : List (ModuleType SemanticTypeConstructor))
+      (dependencies : List (String × ModuleType SemanticTypeConstructor))
       (typeVariables : Nat → PER.WithLayout)
       : LawClause (ValType SemanticTypeConstructor) → LawClause (PER Value)
     | .evaluatesToTrue condition => .evaluatesToTrue condition
@@ -782,8 +758,8 @@ mutual
   def _root_.List.toProp!
       {Step} [S : StepRelation Step]
       (params : List (ValType SemanticTypeConstructor))
-      (context : List SemanticModuleInContext)
-      (dependencies : List (String × SemanticModuleInContext))
+      (context : List (ModuleType SemanticTypeConstructor))
+      (dependencies : List (String × ModuleType SemanticTypeConstructor))
       (typeVariables : Nat → PER.WithLayout)
       (moduleBlockValues : List Value)
       (assumptions : List (LawClause (PER Value)))
@@ -807,12 +783,35 @@ mutual
         moduleBlockValues.map
           (fun value =>
             { value, layout := .top, layoutCanRepresentValue := .top })
+      let withinModule := Expr.substituteAll moduleBlockValuesWithAnyLayout
+      ∀ dependencyValues₁ dependencyValues₂ : List (String × Value),
+      (dependencyValuesRelated :
+        @dependencies.DependencyValuesRelated Step S dependencyValues₁
+          dependencyValues₂) →
       let holds (clause : LawClause (PER Value)) : Prop :=
-        clause.mapExprs (Expr.substituteAll moduleBlockValuesWithAnyLayout)
+        clause.mapSides
+          (fun e => (withinModule e).substituteCompilationUnits! dependencyValues₁)
+          (fun e => (withinModule e).substituteCompilationUnits! dependencyValues₂)
         |>.toProp Step
       assumptions.foldr
         (fun assumption conclusion => (holds assumption → conclusion))
         (holds conclusion)
+  termination_by (dependencies.length, sizeOf params, 0)
+
+  @[simp]
+  def _root_.List.DependencyValuesRelated
+      {Step} [S : StepRelation Step]
+      : (dependencies : List (String × ModuleType SemanticTypeConstructor)) →
+        (dependencyValues₁ dependencyValues₂ : List (String × Value)) → Prop
+    | [], [], [] => True
+    | (name₀, refinedSignature) :: earlier,
+      (name₁, v₁) :: dependencyValues₁,
+      (name₂, v₂) :: dependencyValues₂ =>
+      name₀ = name₁ ∧ name₁ = name₂ ∧
+      (@refinedSignature.structuralRelationInScope! Step S [] earlier).eq v₁ v₂ ∧
+      @earlier.DependencyValuesRelated Step S dependencyValues₁ dependencyValues₂
+    | _, _, _ => False
+  termination_by dependencies _ _ => (dependencies.length, 0, 0)
 end
 
 theorem Oxbow.SemanticTypes.PER.cons.lengths
@@ -831,8 +830,8 @@ theorem Oxbow.SemanticTypes.PER.cons.lengths
 
 theorem _root_.Oxbow.Model.ModuleType.structuralRelationInScope!.moduleBlock
     {Step : Expr → Expr → Prop} [S : StepRelation Step]
-    {context : List SemanticModuleInContext}
-    {dependencies : List (String × SemanticModuleInContext)}
+    {context : List (ModuleType SemanticTypeConstructor)}
+    {dependencies : List (String × ModuleType SemanticTypeConstructor)}
     {absent : List (ModuleItemAbsentAtRuntime SemanticTypeConstructor)}
     {present : List (ModuleItemPresentAtRuntime SemanticTypeConstructor)}
     {v₁ v₂ : Value}
@@ -848,8 +847,7 @@ theorem _root_.Oxbow.Model.ModuleType.structuralRelationInScope!.moduleBlock
         fields₂.length = present.length := by
   rw [ModuleType.structuralRelationInScope!] at related
   generalize
-    (ModuleType.signature absent present).semanticModuleInContext! :: context =
-      innerContext at related
+    ModuleType.signature absent present :: context = innerContext at related
   induction absent with
   | nil =>
     cases related with
@@ -861,21 +859,13 @@ theorem _root_.Oxbow.Model.ModuleType.structuralRelationInScope!.moduleBlock
     · exact stripped related.1
     · exact stripped related
 
-def SemanticModuleInContext.refines
-    (dependencySignature : ModuleType Parametric)
-    (semanticModuleInContext : SemanticModuleInContext)
-    : Prop :=
-  ∃ refinedSignature : ModuleType SemanticTypeConstructor,
-  refinedSignature.validWrtExtraction dependencySignature ∧
-  refinedSignature.semanticModuleInContext! = semanticModuleInContext
-
 @[simp]
 def _root_.Oxbow.Model.ModuleType.structuralRelation!
     {Step} [S : StepRelation Step]
-    (context : List (String × SemanticModuleInContext))
+    (dependencies : List (String × ModuleType SemanticTypeConstructor))
     (userSuppliedRefinedSignature : ModuleType SemanticTypeConstructor)
     : PER Value :=
-  @userSuppliedRefinedSignature.structuralRelationInScope! Step S [] context
+  @userSuppliedRefinedSignature.structuralRelationInScope! Step S [] dependencies
 
 @[simp]
 def _root_.List.enforceModularity
@@ -920,14 +910,10 @@ def _root_.List.forAllDependencyValues
     (withDependencies : (dependencies : List (String × Value)) → Prop)
     : Prop :=
   dependencySignatures.enforceModularity fun refinedSignatures =>
-  let context := refinedSignatures.toContext!
+  let context := refinedSignatures.reverse
   {dependencies : List (String × Value)} →
   (dependenciesInhabitTheirSignatures
-      : refinedSignatures.ForAllPairs
-          (fun ⟨name₁, sig⟩ ⟨name₂, v⟩ =>
-            name₁ = name₂ ∧
-            (@sig.structuralRelation! Step S context).eq v v)
-          dependencies) →
+      : @context.DependencyValuesRelated Step S dependencies dependencies) →
   withDependencies dependencies
 
 @[simp]
@@ -935,21 +921,15 @@ def _root_.List.enforceRepresentationInvariance
     {Step : Expr → Expr → Prop} [S : StepRelation Step]
     (dependencySignatures : List (String × ModuleType Parametric))
     (withDependencies
-      : (context : List (String × SemanticModuleInContext)) →
+      : (context : List (String × ModuleType SemanticTypeConstructor)) →
         (dependencies₁ dependencies₂ : List (String × Value)) →
         Prop)
     : Prop :=
   dependencySignatures.enforceModularity fun refinedSignatures =>
-  let context := refinedSignatures.toContext!
+  let context := refinedSignatures.reverse
   {dependencies₁ dependencies₂ : List (String × Value)} →
   (dependenciesInhabitTheirSignatures
-      : refinedSignatures.ForAllTriples
-          (fun ⟨name₀, sig⟩ ⟨name₁, v₁⟩ ⟨name₂, v₂⟩ =>
-            name₀ = name₁ ∧
-            name₁ = name₂ ∧
-            (@sig.structuralRelation! Step S context).eq v₁ v₂)
-          dependencies₁
-          dependencies₂) →
+      : @context.DependencyValuesRelated Step S dependencies₁ dependencies₂) →
   withDependencies context dependencies₁ dependencies₂
 
 @[simp]

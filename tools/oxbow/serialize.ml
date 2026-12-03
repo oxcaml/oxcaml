@@ -730,16 +730,14 @@ and law
     ; "conclusion", law_clause conclusion
     ]
 
-and law_clause : Model.law_clause -> Json.t = function
-  | Evaluates_to_true condition ->
-    Json.Object [ "condition", expr condition ] |> tag "evaluatesToTrue"
-  | Compares_equal { type_of_lhs_and_rhs; lhs; rhs } ->
-    Json.Object
-      [ "typeOfLhsAndRhs", val_type type_of_lhs_and_rhs
-      ; "lhs", expr lhs
-      ; "rhs", expr rhs
-      ]
-    |> tag "comparesEqual"
+and law_clause ({ type_of_lhs_and_rhs; lhs; rhs } : Model.law_clause)
+    : Json.t =
+  Json.Object
+    [ "typeOfLhsAndRhs", val_type type_of_lhs_and_rhs
+    ; "lhs", expr lhs
+    ; "rhs", expr rhs
+    ]
+  |> tag "comparesEqual"
 
 and module_item_absent_at_runtime
     : Model.module_item_absent_at_runtime -> Json.t = function
