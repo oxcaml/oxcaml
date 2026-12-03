@@ -1,0 +1,205 @@
+(* TEST
+ oxpect;
+*)
+
+(* From testsuite/tests/typing-misc/includeclass_errors.ml (expect test): the items of it that reach code
+   that no other test in stage 1 reaches, converted to oxpect. *)
+
+class type foo_t =
+  object
+    method foo: string
+  end
+[%%expect.type {|
+class type foo_t = object method foo : string end
+|}]
+
+module M: sig
+  class type ct = object val m: string end
+end = struct
+  class type ct = object end
+end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
+Error: Signature mismatch:
+       Modules do not match:
+         sig class type ct = object  end end
+       is not included in
+         sig class type ct = object val m : string end end
+       Class type declarations do not match:
+         class type ct = object  end
+       does not match
+         class type ct = object val m : string end
+       The first class type has no instance variable m
+|}]
+
+
+
+module M: sig
+  class c : object
+    method a: string
+  end
+end = struct
+  class virtual c = object
+    method virtual a: string
+  end
+end
+[%%expect.error {|
+File "_", lines 4-8, characters 6-3:
+Error: Signature mismatch:
+       Modules do not match:
+         sig class virtual c : object method virtual a : string end end
+       is not included in
+         sig class c : object method a : string end end
+       Class declarations do not match:
+         class virtual c : object method virtual a : string end
+       does not match
+         class c : object method a : string end
+       A class cannot be changed from virtual to concrete
+|}]
+;;
+
+
+class type ['a] ct = object val x: 'a end
+[%%expect.type {|
+class type ['a] ct = object val x : 'a end
+|}]
+
+module M: sig
+  class type ['a] c = object end
+end = struct
+  class type c = object end
+end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
+Error: Signature mismatch:
+       Modules do not match:
+         sig class type c = object  end end
+       is not included in
+         sig class type ['a] c = object  end end
+       Class type declarations do not match:
+         class type c = object  end
+       does not match
+         class type ['a] c = object  end
+       The classes do not have the same number of type parameters
+|}]
+;;
+
+
+
+module Confusing: sig
+  class ['x, 'y] c: object end
+end = struct
+  class ['y, 'x] c  = object method private id (x : 'y) = x + 1 end
+end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
+Error: Signature mismatch:
+       Modules do not match:
+         sig
+           class ['a, 'x] c :
+             object constraint 'a = int method private id : 'a -> int end
+         end
+       is not included in
+         sig class ['x, 'y] c : object  end end
+       Class declarations do not match:
+         class ['a, 'x] c :
+           object constraint 'a = int method private id : 'a -> int end
+       does not match
+         class ['x, 'y] c : object  end
+       The 1st type parameter has type int but is expected to have type 'x
+|}]
+;;
+
+
+module M: sig
+  class c : int -> object end
+end = struct
+  class c (x : float) = object end
+end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
+Error: Signature mismatch:
+       Modules do not match:
+         sig class c : float -> object  end end
+       is not included in
+         sig class c : int -> object  end end
+       Class declarations do not match:
+         class c : float -> object  end
+       does not match
+         class c : int -> object  end
+       The 1st parameter has type float but is expected to have type int
+|}]
+;;
+
+
+class virtual foo: foo_t =
+    object
+        method foo = "foo"
+        method private virtual cast: int
+    end
+[%%expect.error {|
+File "_", lines 1-4, characters 4-7:
+Error: The class type
+         object method private virtual cast : int method foo : string end
+       is not matched by the class type foo_t
+       The virtual method cast cannot be hidden
+|}]
+;;
+
+
+
+class virtual foo: foo_t =
+    object
+        method virtual foo: string
+    end
+[%%expect.error {|
+File "_", lines 1-3, characters 4-7:
+Error: The class type object method virtual foo : string end
+       is not matched by the class type foo_t
+       The virtual method foo cannot become concrete
+|}]
+;;
+
+
+class type foo_t3 =
+    object
+        val mutable x : int
+    end
+[%%expect.type {|
+class type foo_t3 = object val mutable x : int end
+|}]
+
+class foo: foo_t3 =
+    object
+        val x = 1
+    end
+[%%expect.error {|
+File "_", lines 1-3, characters 4-7:
+Error: The class type object val x : int end is not matched by the class type
+         foo_t3
+       The non-mutable instance variable x cannot become mutable
+|}]
+;;
+
+
+class type foo_t4 =
+    object
+        val x : int
+    end
+[%%expect.type {|
+class type foo_t4 = object val x : int end
+|}]
+
+class virtual foo: foo_t4 =
+    object
+        val virtual x : int
+    end
+[%%expect.error {|
+File "_", lines 1-3, characters 4-7:
+Error: The class type object val virtual x : int end
+       is not matched by the class type foo_t4
+       The virtual instance variable x cannot become concrete
+|}]
+;;
+
+

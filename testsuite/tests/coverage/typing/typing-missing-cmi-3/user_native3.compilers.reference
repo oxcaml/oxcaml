@@ -1,0 +1,6 @@
+File "user_native3.ml", line 25, characters 12-45:
+25 | let foo x = (x : Middle.pack1 :> (module T1))
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Type Middle.pack1 = (module Original.T with type t = int)
+       is not a subtype of (module T1)
+       The module alias Original.T could not be expanded

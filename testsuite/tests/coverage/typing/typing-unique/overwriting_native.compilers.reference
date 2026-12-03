@@ -1,0 +1,6 @@
+File "overwriting_native.ml", line 19, characters 10-59:
+19 |   let x = overwrite_ r with ({ x = "foo" } : record_update) in
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Alert Translcore: Overwrite not implemented.
+>> Fatal error: Location.todo_overwrite_not_implemented
+Fatal error: exception Misc.Fatal_error

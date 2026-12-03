@@ -1,0 +1,11 @@
+File "inconsistent_types_native.ml", line 1:
+Error: Modules do not match:
+         sig type t end
+       is not included in
+         sig type +'a t end
+       Type declarations do not match: type t is not included in type +'a t
+       They have different arities.
+       File "inconsistent_types_native.ml", line 22, characters 2-12:
+         Expected declaration
+       File "inconsistent_types_native.ml", line 24, characters 2-8:
+         Actual declaration
