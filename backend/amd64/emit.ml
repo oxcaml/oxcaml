@@ -3066,8 +3066,10 @@ let fundecl fundecl =
   D.comment ("LLVM-MCA-END " ^ !function_name);
   D.cfi_endproc ();
   emit_function_type_and_size fundecl_sym;
-  Emitted_counters.record (fun () ->
-      emitted_counters ~fun_start ~fun_body_end ~fun_end)
+  Emitted_counters.record (fun ~counters_enabled ->
+      if counters_enabled
+      then emitted_counters ~fun_start ~fun_body_end ~fun_end
+      else Emitted_counters.create ())
 
 (* Emission of data *)
 
