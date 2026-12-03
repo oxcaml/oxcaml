@@ -2,6 +2,56 @@ let code h_1 deleted in
 let code g_2 deleted in
 let code f_0 deleted in
 let $immstring_0 = "FOO" in
+let $h_2 =
+  closure h_1_1 @h &toplevel
+and code rec loopify(never) size(26) newer_version_of(h_1)
+      h_1_1 (z : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : [ 0 of val |1 of val ] =
+  let prim = %int_comp.lt (z, 0) in
+  switch prim
+    | 0 -> k
+    | 1 -> k1
+    where k1 =
+      let Pmakeblock =
+        %block.[`0`].my_alloc_region ($h_2 ~ depth my_depth -> succ my_depth)
+      in
+      goto ret (Pmakeblock)
+    where k =
+      let Pmakeblock =
+        %block.[`1`].my_alloc_region ($h_2 ~ depth my_depth -> succ my_depth)
+      in
+      goto ret (Pmakeblock)
+in
+let $g_3 =
+  closure g_2_1 @g &toplevel
+and code rec loopify(never) size(26) newer_version_of(g_2)
+      g_2_1 (y : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : [ 0 of val |1 of val ] =
+  let prim = %int_comp.lt (y, 0) in
+  switch prim
+    | 0 -> k
+    | 1 -> k1
+    where k1 =
+      let Pmakeblock =
+        %block.[`0`].my_alloc_region ($g_3 ~ depth my_depth -> succ my_depth)
+      in
+      goto ret (Pmakeblock)
+    where k =
+      let Pmakeblock =
+        %block.[`1`].my_alloc_region ($g_3 ~ depth my_depth -> succ my_depth)
+      in
+      goto ret (Pmakeblock)
+in
+let code loopify(never) size(11) newer_version_of(f_0)
+      f_0_1 (b : imm tagged) my_closure &my_alloc_region my_depth : val =
+  let untagged = %untag_imm (b) in
+  switch untagged
+    | 0 -> ret ($h_2)
+    | 1 -> ret ($g_3)
+in
+let $f_1 = closure f_0_1 @f &toplevel in
 (let try_region = %begin_try_region () in
  let try_ghost_region = %begin_try_ghost_region () in
  goto k2 push(k1)
@@ -17,59 +67,5 @@ let $immstring_0 = "FOO" in
      let unit_1 = %end_try_ghost_region (try_ghost_region) in
      goto k (0))
   where k (foo : imm tagged) =
-    let $g_3 =
-      closure g_2_1 @g &toplevel
-    and code rec loopify(never) size(26) newer_version_of(g_2)
-          g_2_1 (y : imm tagged)
-            my_closure &my_alloc_region my_depth
-            : [ 0 of val |1 of val ] =
-      let prim = %int_comp.lt (y, 0) in
-      switch prim
-        | 0 -> k
-        | 1 -> k1
-        where k1 =
-          let Pmakeblock =
-            %block.[`0`].my_alloc_region
-              ($g_3 ~ depth my_depth -> succ my_depth)
-          in
-          goto ret (Pmakeblock)
-        where k =
-          let Pmakeblock =
-            %block.[`1`].my_alloc_region
-              ($g_3 ~ depth my_depth -> succ my_depth)
-          in
-          goto ret (Pmakeblock)
-    in
-    let $h_2 =
-      closure h_1_1 @h &toplevel
-    and code rec loopify(never) size(26) newer_version_of(h_1)
-          h_1_1 (z : imm tagged)
-            my_closure &my_alloc_region my_depth
-            : [ 0 of val |1 of val ] =
-      let prim = %int_comp.lt (z, 0) in
-      switch prim
-        | 0 -> k
-        | 1 -> k1
-        where k1 =
-          let Pmakeblock =
-            %block.[`0`].my_alloc_region
-              ($h_2 ~ depth my_depth -> succ my_depth)
-          in
-          goto ret (Pmakeblock)
-        where k =
-          let Pmakeblock =
-            %block.[`1`].my_alloc_region
-              ($h_2 ~ depth my_depth -> succ my_depth)
-          in
-          goto ret (Pmakeblock)
-    in
-    let code loopify(never) size(11) newer_version_of(f_0)
-          f_0_1 (b : imm tagged) my_closure &my_alloc_region my_depth : val =
-      let untagged = %untag_imm (b) in
-      switch untagged
-        | 0 -> ret ($h_2)
-        | 1 -> ret ($g_3)
-    in
-    let $f_1 = closure f_0_1 @f &toplevel in
     let $. = Block 0 (foo, $f_1) in
     goto ret ($.)
