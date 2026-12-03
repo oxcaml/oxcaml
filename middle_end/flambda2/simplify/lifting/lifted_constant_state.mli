@@ -36,7 +36,7 @@ val fold : t -> init:'a -> f:('a -> LC.t -> 'a) -> 'a
     of another).
 
     CR gbury: that's actually more like [sub] than [diff] in practice *)
-val diff : t -> t -> t
+val diff : ancestor:t -> t -> t
 
 val all_defined_symbols : t -> Symbol.Set.t
 

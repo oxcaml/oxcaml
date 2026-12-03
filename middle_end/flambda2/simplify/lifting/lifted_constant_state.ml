@@ -19,6 +19,9 @@ module LC = Lifted_constant
 type t =
   { constants : LC.t list;
     n : int
+        (* [n] is used to optimize computing of the diff between two states.
+           Consumers of the state should only see the first [n] elements of the
+           [constants] list. *)
   }
 
 let empty = { constants = []; n = 0 }
@@ -32,11 +35,14 @@ let add t const = { constants = const :: t.constants; n = t.n + 1 }
 let add_list t l =
   { constants = List.rev_append l t.constants; n = t.n + List.length l }
 
-let diff t t' =
-  (* make sure [t] is the "smaller" one *)
-  let t, t' = if t.n > t'.n then t', t else t, t' in
+let diff ~ancestor:t t' =
+  if t.n > t'.n
+  then
+    Misc.fatal_errorf
+      "[Lifted_constant_state]: The ancestor in a diff\n\
+      \        should never be smaller than its descendant";
   (* Ensure that [t] is indeed an ancestor of [t'] *)
-  if false && Flambda_features.check_invariants ()
+  if Flambda_features.check_invariants ()
   then begin
     let rec drop k = function
       | l when k <= 0 -> l
@@ -61,9 +67,10 @@ let print ppf t =
     | [] -> List.rev acc
     | x :: r -> if n <= 0 then List.rev acc else take (x :: acc) (n - 1) r
   in
-  Format.fprintf ppf "@[<hov 1>(%a)@]"
-    (Format.pp_print_list ~pp_sep:Format.pp_print_space LC.print)
-    (take [] t.n t.constants)
+  let open! Misc.Sexp in
+  print ppf
+    [ a "lifted_constants" (take [] t.n t.constants)
+        (Format.pp_print_list ~pp_sep:Format.pp_print_space LC.print) ]
 
 let fold t ~init ~f =
   let rec loop acc n = function
@@ -232,42 +239,25 @@ module Sorted = struct
   let fold_in_any_order t ~init ~f =
     LC.Set.fold (fun lc acc -> f acc lc) t.all init
 
-  let names_and_code_ids_in_defining_expr lc =
-    let name_occurrences = LC.free_names lc in
-    let free_names =
-      Name_occurrences.fold_names name_occurrences ~init:[] ~f:(fun l name ->
-          name :: l)
-    in
-    let free_code_ids =
-      Name_occurrences.fold_code_ids name_occurrences ~init:[]
-        ~f:(fun l code_id -> code_id :: l)
-    in
-    free_names, free_code_ids
-
   let add ~find_code_metadata ~used_value_slots t lc =
     let lc =
       LC.remove_unused_value_slots ~find_code_metadata ~used_value_slots lc
     in
-    match names_and_code_ids_in_defining_expr lc with
-    | [], [] -> { t with all = LC.Set.add lc t.all }
-    | free_names, free_code_ids ->
-      let by_name =
-        List.fold_left
-          (fun acc name ->
-            Name.Map.update name
-              (function None -> Some [lc] | Some l -> Some (lc :: l))
-              acc)
-          t.by_name free_names
-      in
-      let by_code =
-        List.fold_left
-          (fun acc name ->
-            Code_id.Map.update name
-              (function None -> Some [lc] | Some l -> Some (lc :: l))
-              acc)
-          t.by_code free_code_ids
-      in
-      { by_name; by_code; all = LC.Set.add lc t.all }
+    let free_names = LC.free_names lc in
+    let by_name =
+      Name_occurrences.fold_names free_names ~init:t.by_name ~f:(fun acc name ->
+          Name.Map.update name
+            (function None -> Some [lc] | Some l -> Some (lc :: l))
+            acc)
+    in
+    let by_code =
+      Name_occurrences.fold_code_ids free_names ~init:t.by_code
+        ~f:(fun acc name ->
+          Code_id.Map.update name
+            (function None -> Some [lc] | Some l -> Some (lc :: l))
+            acc)
+    in
+    { by_name; by_code; all = LC.Set.add lc t.all }
 
   let pop t bound_names =
     let pop_into_queue queue = function

@@ -64,9 +64,8 @@ let add_required_lifted_constant (t : T.Flow_result.t) lc =
        code";
   let bound_symbols = Bound_static.symbols_being_defined bound in
   let required_names =
-    Symbol.Set.fold
-      (fun sym required_names -> Name.Set.add (Name.symbol sym) required_names)
-      bound_symbols t.data_flow_result.required_names
+    Name.Set.union t.data_flow_result.required_names
+      (Name.set_of_symbol_set bound_symbols)
   in
   { t with data_flow_result = { t.data_flow_result with required_names } }
 
