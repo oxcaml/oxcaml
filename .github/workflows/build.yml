@@ -43,9 +43,13 @@ permissions: {}
 #   platform and ships the build: the installed compiler, the test tree,
 #   and the build tree. It does nothing else, so that the jobs below start
 #   as soon as there is a build;
-# - `variants-test` runs the whole upstream testsuite on a shipped build once
-#   for every variant and runtime, on a machine each, selecting the variant
-#   when the tests run;
+# - `variants-test` has a job for every variant and runtime. It unpacks the
+#   installed compiler, the test tree and the build tree of its codegen
+#   variant, in which dune finds the compiler up to date, and runs what an
+#   entry of the `build` matrix runs after its build: the dune tests and
+#   the minimizer in the build context of the variant, and the whole
+#   upstream testsuite with the variant as the default of every native
+#   compilation;
 # - `variants-install` checks the installation of a shipped build: what
 #   configure decides about codegen variants, a staged install, and
 #   findlib and dune projects built against the installed compiler for
@@ -939,11 +943,12 @@ jobs:
           path: /cores
 
   variants-test:
-    name: variant ${{ matrix.variant }}${{ matrix.suffix }} (${{ matrix.platform }})
+    name: variant ${{ matrix.codegen_variant }}${{ matrix.suffix }} (${{ matrix.platform }})
     needs: variants-build
     # Also when a build failed: see the top of this file.
     if: ${{ !cancelled() }}
-    runs-on: ${{ matrix.os }}
+    # The runner of every job of the matrix, for either platform.
+    runs-on: ${{ matrix.platform == 'aarch64-linux' && 'warp-ubuntu-latest-arm64-8x' || 'warp-ubuntu-latest-x64-8x' }}
     timeout-minutes: 60
     permissions:
       contents: read
@@ -953,35 +958,24 @@ jobs:
       fail-fast: false
       matrix:
         platform: [x86_64-linux, aarch64-linux]
-        variant: [base, fp, fp-poll, fp-poll-sc, fp-sc, poll, poll-sc, sc, asan-fp, asan-fp-poll]
+        codegen_variant: [base, fp, fp-poll, fp-poll-sc, fp-sc, poll, poll-sc, sc, asan-fp, asan-fp-poll]
         runtime: [release, debug]
         exclude:
           # arm64 has no frame pointers and no AddressSanitizer: what is
           # left is base, poll, poll-sc and sc.
           - platform: aarch64-linux
-            variant: asan-fp
+            codegen_variant: asan-fp
           - platform: aarch64-linux
-            variant: asan-fp-poll
+            codegen_variant: asan-fp-poll
           - platform: aarch64-linux
-            variant: fp
+            codegen_variant: fp
           - platform: aarch64-linux
-            variant: fp-poll
+            codegen_variant: fp-poll
           - platform: aarch64-linux
-            variant: fp-poll-sc
+            codegen_variant: fp-poll-sc
           - platform: aarch64-linux
-            variant: fp-sc
+            codegen_variant: fp-sc
         include:
-          # Added to every combination that has the `platform`.
-          - platform: x86_64-linux
-            os: warp-ubuntu-latest-x64-32x
-          - platform: aarch64-linux
-            os: warp-ubuntu-latest-arm64-32x
-          # Added to every combination that has the `platform`: the digest
-          # of the build, from the job that shipped it.
-          - platform: x86_64-linux
-            digest: ${{ needs.variants-build.outputs.x86_64-linux }}
-          - platform: aarch64-linux
-            digest: ${{ needs.variants-build.outputs.aarch64-linux }}
           # Added to every combination that has `runtime: debug`.
           - runtime: debug
             suffix: ' debug'
@@ -990,7 +984,7 @@ jobs:
 
     env:
       # This job's `name`, for artifact names.
-      JOB_NAME: variant ${{ matrix.variant }}${{ matrix.suffix }} (${{ matrix.platform }})
+      JOB_NAME: variant ${{ matrix.codegen_variant }}${{ matrix.suffix }} (${{ matrix.platform }})
       # The job that builds what this job uses.
       BUILD_NAME: codegen variants build (${{ matrix.platform }})
       VARIANTS_CC: clang
@@ -1000,12 +994,12 @@ jobs:
       # The file that carries the build to the jobs that use it. It is
       # uploaded as it is, so it gives the artifact its name.
       TEST_BUILD: oxcaml-test-build-${{ matrix.platform }}.tar.zst
-      # Empty if the build job shipped none in this attempt of the run.
-      TEST_BUILD_DIGEST: ${{ matrix.digest }}
-      # What `make test-no-rebuild` reads, for every step that runs tests.
-      CODEGEN_VARIANT: ${{ matrix.variant }}
-      USE_RUNTIME: ${{ matrix.use_runtime }}
-      OCAMLRUNPARAM: ${{ matrix.ocamlrunparam }}
+      # The digest of the platform's build, from the job that shipped it:
+      # empty if that job shipped none in this attempt of the run.
+      TEST_BUILD_DIGEST: ${{ matrix.platform == 'aarch64-linux' && needs.variants-build.outputs.aarch64-linux || matrix.platform == 'x86_64-linux' && needs.variants-build.outputs.x86_64-linux || '' }}
+      # For every step that runs make. The other variables differ between
+      # the parts of the job: each step has its own.
+      CODEGEN_VARIANT: ${{ matrix.codegen_variant }}
 
     steps:
       - name: Checkout the OxCaml repo
@@ -1024,6 +1018,28 @@ jobs:
             sudo apt-get update -y
             sudo apt-get install -y zstd "${packages[@]}"
           fi
+
+      - name: Pretend we're running in a container (makes setup-ocaml go faster)
+        run: sudo touch /.dockerenv
+        # makes setup-ocaml skip apt-get, which is slow on first invocation
+
+      # The switch of the build job: its dune and menhir run the dune tests,
+      # and dune asks its OCaml what the boot context is.
+      - name: Set up Opam
+        uses: ocaml/setup-ocaml@93303b622b2522e4411e295f9e77411a24912ac7 # v3.9.0
+        with:
+          ocaml-compiler: oxcaml-ci-deps.5.4.0-with-ocaml.5.4.0-with-ocamlformat.0.29.0
+          opam-repositories: |
+            local: file://${{ github.workspace }}/tools/ci/local-opam
+            default: https://github.com/ocaml/opam-repository.git
+          opam-disable-sandboxing: true
+          opam-pin: false
+
+      - name: Set up Opam environment
+        # this command adds the opam environment to the PATH.
+        run: |
+          set -euo pipefail
+          opam env --set-root --set-switch --shell=cmd | sed -n 's/^set //p' | tee -a "$GITHUB_ENV"
 
       - name: Setup for saving core files
         run: |
@@ -1058,15 +1074,75 @@ jobs:
           name: ${{ env.TEST_BUILD }}
           path: ${{ runner.temp }}/test-build
 
-      # What the tests of this job's variant read, of the whole build.
+      # Of the whole build: the installed compiler, the test tree, and the
+      # build tree of this job's codegen variant.
       - name: Unpack the test build
+        id: unpack
         run: >
           bash tools/ci/actions/test-build.sh unpack
-          "$RUNNER_TEMP/test-build" "$TEST_BUILD_DIGEST" "$CODEGEN_VARIANT"
+          "$RUNNER_TEMP/test-build" "$TEST_BUILD_DIGEST"
+          "${CODEGEN_VARIANT:-base}"
+
+      # The three parts of the job, which an entry of the `build` matrix
+      # runs after its build. Each runs whatever the others did, once the
+      # build is unpacked, and the job fails if one of them failed. The
+      # first two run dune in the build tree, where it finds the compiler
+      # and the libraries up to date and builds the tests alone; their
+      # output is kept for the summary of a failure.
+      - name: Run OxCaml testsuite
+        id: dune
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          bash tools/ci/actions/run-make-target.sh runtest-no-rebuild 2>&1 |
+            tee "$RUNNER_TEMP/runtest.log"
+        env:
+          OCAMLRUNPARAM: ${{ matrix.ocamlrunparam }}
+
+      - name: Run minimizer
+        id: minimizer
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          bash tools/ci/actions/run-make-target.sh minimizer-no-rebuild 2>&1 |
+            tee "$RUNNER_TEMP/minimizer.log"
+
+      # dune rebuilds what it does not find up to date, without a word: the
+      # tests would then pass on libraries that this job compiled, minutes
+      # later. The script fails if a file of the shipped build tree was
+      # written again.
+      - name: Check that dune did not rebuild the shipped build
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        run: bash tools/ci/actions/test-build.sh rebuilt
 
       - name: Run upstream testsuite
         id: test
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
         run: bash tools/ci/actions/run-make-target.sh test-no-rebuild
+        env:
+          OCAMLRUNPARAM: ${{ matrix.ocamlrunparam }}
+          USE_RUNTIME: ${{ matrix.use_runtime }}
+
+      # The job summary says, for each part that failed, how to run it
+      # again locally and what failed in it.
+      - name: Summarize the failed dune tests
+        if: ${{ failure() && steps.dune.outcome == 'failure' }}
+        continue-on-error: true
+        run: >
+          bash tools/ci/actions/summarize-dune.sh runtest
+          "$RUNNER_TEMP/runtest.log"
+        env:
+          MATRIX_CC: ${{ env.VARIANTS_CC }}
+          OCAMLRUNPARAM: ${{ matrix.ocamlrunparam }}
+
+      - name: Summarize the failed build of the minimizer
+        if: ${{ failure() && steps.minimizer.outcome == 'failure' }}
+        continue-on-error: true
+        run: >
+          bash tools/ci/actions/summarize-dune.sh minimizer
+          "$RUNNER_TEMP/minimizer.log"
+        env:
+          MATRIX_CC: ${{ env.VARIANTS_CC }}
 
       - name: Summarize the failed upstream tests
         if: ${{ failure() && steps.test.outcome == 'failure' }}
@@ -1074,11 +1150,16 @@ jobs:
         run: bash tools/ci/actions/summarize-ocamltest.sh
         env:
           MATRIX_CC: ${{ env.VARIANTS_CC }}
+          OCAMLRUNPARAM: ${{ matrix.ocamlrunparam }}
+          USE_RUNTIME: ${{ matrix.use_runtime }}
 
       - name: Promote failed tests and capture diffs
         if: ${{ failure() && steps.test.outcome == 'failure' }}
         continue-on-error: true
         run: bash tools/ci/actions/promote-and-capture-diff.sh promote-failed
+        env:
+          OCAMLRUNPARAM: ${{ matrix.ocamlrunparam }}
+          USE_RUNTIME: ${{ matrix.use_runtime }}
 
       - name: Upload test diffs
         if: ${{ failure() && env.DIFF_CREATED == 'true' }}
@@ -1098,12 +1179,12 @@ jobs:
           "test-diffs-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$JOB_NAME"
 
       - name: Kernel diagnostics
-        if: ${{ failure() && steps.test.outcome == 'failure' }}
+        if: ${{ failure() && steps.unpack.outcome == 'success' }}
         run: bash tools/ci/actions/kernel-diagnostics.sh
 
       - name: Upload core dumps
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        if: ${{ failure() && steps.test.outcome == 'failure' }}
+        if: ${{ failure() && steps.unpack.outcome == 'success' }}
         with:
           name: cores-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.JOB_NAME }}
           path: /cores
