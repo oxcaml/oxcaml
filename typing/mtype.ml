@@ -185,24 +185,50 @@ let strengthen_decl ~aliasable md p =
   let md = strengthen_lazy_decl ~aliasable (Subst.Lazy.of_module_decl md) p in
   Subst.Lazy.force_module_decl md
 
-(* Perform one reduction on a module type, returning None is it couldn't be
-  reduced. Possible reductions are unfolding type abbreviations, pushing
-  strengthening inwards and, if aliases is true, resolving module aliases. *)
-let rec reduce_lazy ~aliases env mty =
+(* An alias to a persistent module carries no modality and is not tied to the
+   structure it is in. *)
+(* CR-someday zqian: this is incoherent for the other aliases: they are absent
+   at runtime, and yet they carry a modality and are tied to the structure
+   they are in. We should either make them present, or keep them absent and
+   improve the mode checking so that their mode is that of their target. We
+   prefer the former. *)
+let is_persistent_alias = function
+  | Mty_alias (Pident id) -> Ident.is_global id
+  | Mty_alias (Pdot _ | Papply _ | Pextra_ty _) | Mty_ident _
+  | Mty_signature _ | Mty_functor _ | Mty_strengthen _ -> false
+
+(* The declaration of the module at [path] and its mode: that of a persistent
+   module if it is one, [mode] otherwise. *)
+let find_module_lazy_with_mode env path mode =
+  let global =
+    match path with
+    | Pident id -> Ident.to_global id
+    | Pdot _ | Papply _ | Pextra_ty _ -> None
+  in
+  match global with
+  | Some name -> Env.find_persistent_module_lazy name env
+  | None -> Env.find_module_lazy path env, mode
+
+(* Perform one reduction on the type of a module, returning None is it
+  couldn't be reduced. Possible reductions are unfolding type abbreviations,
+  pushing strengthening inwards and, if aliases is true, resolving module
+  aliases. [mode] is the mode of the module; resolving an alias to a
+  persistent module yields the mode of that module. *)
+let rec reduce_with_mode_lazy ~aliases env mty mode =
   let open Subst.Lazy in
   match mty with
     Mty_ident p ->
       begin try
-        Some (Env.find_modtype_expansion_lazy p env)
+        Some (Env.find_modtype_expansion_lazy p env, mode)
       with Not_found ->
         None
       end
   | Mty_alias path when aliases ->
         begin try
-          let mty = (Env.find_module_lazy path env).md_type in
+          let md, mode = find_module_lazy_with_mode env path mode in
           let normal_path = Env.normalize_instance_names_in_module_path path in
-          let mty = strengthen_lazy ~aliasable:true mty normal_path in
-          Some mty
+          let mty = strengthen_lazy ~aliasable:true md.md_type normal_path in
+          Some (mty, mode)
         with Not_found ->
           (*Location.prerr_warning Location.none
             (Warnings.No_cmi_file (Path.name path));*)
@@ -211,14 +237,19 @@ let rec reduce_lazy ~aliases env mty =
   | Mty_strengthen (mty,p,a) ->
       let aliasable = Aliasability.is_aliasable a in
       begin match reduce_strengthen_lazy ~aliasable mty p with
-      | Some mty -> Some mty
+      | Some mty -> Some (mty, mode)
       | None ->
-        begin match reduce_lazy ~aliases env mty with
-        | Some mty -> Some (strengthen_lazy ~aliasable mty p)
+        begin match reduce_with_mode_lazy ~aliases env mty mode with
+        | Some (mty, mode) -> Some (strengthen_lazy ~aliasable mty p, mode)
         | None -> None
         end
       end
   | Mty_signature _ | Mty_functor _ | Mty_alias _ -> None
+
+let reduce_lazy ~aliases env mty =
+  reduce_with_mode_lazy ~aliases env mty
+    Mode.With_regionality.(max |> disallow_right)
+  |> Option.map fst
 
 let rec scrape_lazy ~aliases env mty =
   match reduce_lazy ~aliases env mty with
@@ -228,6 +259,11 @@ let rec scrape_lazy ~aliases env mty =
 let reduce_alias_lazy env mty = reduce_lazy ~aliases:true env mty
 
 let reduce_lazy env mty = reduce_lazy ~aliases:false env mty
+
+let rec scrape_alias_with_mode_lazy env mty mode =
+  match reduce_with_mode_lazy ~aliases:true env mty mode with
+  | None -> mty, mode
+  | Some (mty, mode) -> scrape_alias_with_mode_lazy env mty mode
 
 let reduce env mty =
   Subst.Lazy.of_modtype mty
@@ -463,7 +499,7 @@ let scrape env mty =
 
 let () =
   Out_type.expand_module_type := expand ;
-  Env.scrape_alias := scrape_alias_lazy
+  Env.scrape_alias := scrape_alias_with_mode_lazy
 
 let find_type_of_module ~strengthen ~aliasable env path =
   if strengthen then
@@ -874,15 +910,24 @@ let rec remove_aliases_mty env args pres mty =
 and remove_aliases_sig env args sg =
   match sg with
     [] -> []
-  | Sig_module(id, pres, md, rs, priv) :: rem  ->
+  | Sig_module(id, pres0, md, rs, priv) :: rem  ->
       let pres, mty =
         match md.md_type with
           Mty_alias p when args.exclude (Alias id) p ->
-            pres, md.md_type
+            pres0, md.md_type
         | mty ->
-            remove_aliases_mty env args pres mty
+            remove_aliases_mty env args pres0 mty
       in
-      Sig_module(id, pres, {md with md_type = mty} , rs, priv) ::
+      let md_modalities =
+        match pres0, pres with
+        | Mp_absent, Mp_present
+          when Mode.Modality.is_undefined md.md_modalities ->
+            (* An alias to a persistent module carries no modality; it becomes
+               a real module. *)
+            Mode.Modality.(Const.id |> of_const)
+        | _ -> md.md_modalities
+      in
+      Sig_module(id, pres, {md with md_type = mty; md_modalities}, rs, priv) ::
       remove_aliases_sig (Env.add_module id pres mty env) args rem
   | Sig_modtype(id, mtd, priv) :: rem ->
       Sig_modtype(id, mtd, priv) ::

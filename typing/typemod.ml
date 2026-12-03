@@ -220,6 +220,8 @@ let rebase_modalities_sg ~loc ~loc_md ~md_mode ~mode sg =
         in
         let vd = {vd with val_modalities} in
         Sig_value (id, vd, vis)
+    | Sig_module (_, _, md, _, _) as item
+      when Modality.is_undefined md.md_modalities -> item
     | Sig_module (id, pres, md, rec_, vis) ->
         let md_modalities =
           md.md_modalities
@@ -773,6 +775,8 @@ let rec remove_modality_and_zero_alloc_variables_sg env ~zap_modality sg =
         in
         let desc = {desc with val_modalities; val_zero_alloc} in
         Sig_value (id, desc, vis)
+    | Sig_module (_, _, md, _, _) as item
+      when Mode.Modality.is_undefined md.md_modalities -> item
     | Sig_module (id, pres, md, re, vis) ->
         let md_type =
           remove_modality_and_zero_alloc_variables_mty env ~zap_modality
@@ -964,7 +968,16 @@ module Merge = struct
               return_payload ~ghosts
                 ~replace_by:(Some current_item) path ~late_typedtree
           | _, _ ->
-              let new_md = {md with md_type = Mty_signature newsg} in
+              let md_modalities =
+                if Modality.is_undefined md.md_modalities then
+                  (* An alias to a persistent module carries no modality; it
+                     becomes a real module here. *)
+                  Modality.(Const.id |> of_const)
+                else md.md_modalities
+              in
+              let new_md =
+                {md with md_type = Mty_signature newsg; md_modalities}
+              in
               let new_item = Sig_module(id, Mp_present, new_md, rs, priv) in
               return_payload ~ghosts ~replace_by:(Some new_item)
                 path ~paths ~late_typedtree
@@ -1409,6 +1422,8 @@ let rec apply_modalities_signature ~recursive env modalities sg =
       let val_modalities = concat_modalities vd.val_modalities in
       let vd = {vd with val_modalities = of_const val_modalities} in
       Sig_value (id, vd, vis)
+  | Sig_module (_, _, md, _, _) as item when is_undefined md.md_modalities ->
+      item
   | Sig_module (id, pres, md, rec_, vis) when recursive ->
       let md_modalities = concat_modalities md.md_modalities in
       let md_type, md_modalities =
@@ -1558,9 +1573,14 @@ let rec approx_modtype env smty =
       Mty_strengthen (mty, path, Aliasability.aliasable aliasable)
 
 and approx_module_declaration env pmd =
+  let md_type = approx_modtype env pmd.pmd_type in
+  let md_modalities =
+    if Mtype.is_persistent_alias md_type then Mode.Modality.undefined
+    else Mode.Modality.(Const.id |> of_const)
+  in
   {
-    Types.md_type = approx_modtype env pmd.pmd_type;
-    md_modalities = Mode.Modality.(Const.id |> of_const);
+    Types.md_type;
+    md_modalities;
     md_attributes = pmd.pmd_attributes;
     md_loc = pmd.pmd_loc;
     md_uid = Uid.internal_not_actually_unique;
@@ -2403,9 +2423,13 @@ and transl_signature ?(interface_toplevel = false) env
               Mp_absent
           | _ -> Mp_present
         in
+        let modalities =
+          if Mtype.is_persistent_alias tmty.mty_type then Modality.undefined
+          else Modality.of_const md_modalities.moda_modalities
+        in
         let md = {
           md_type=tmty.mty_type;
-          md_modalities = Modality.of_const md_modalities.moda_modalities;
+          md_modalities = modalities;
           md_attributes=pmd.pmd_attributes;
           md_loc=pmd.pmd_loc;
           md_uid = Uid.mk ~current_unit:(Env.get_current_unit ());
@@ -3456,8 +3480,19 @@ and type_module_aux ~alias ~hold_locks ~strengthen ~funct_body anchor env
 
 and type_module_path_aux ~alias ~hold_locks ~strengthen env path
   (mode, locks) (lid : _ loc) smod =
+  let aliasable = not (Env.is_functor_arg path env) in
+  let is_alias = alias && aliasable in
+  (* An alias to a persistent module is opaque: it has no mode of its own and
+     doesn't close over its target, so there are no locks to walk. The target
+     is not looked up, so that the alias needs no cmi. *)
+  let opaque =
+    match path with
+    | Pident id -> is_alias && Ident.is_global id
+    | Pdot _ | Papply _ | Pextra_ty _ -> false
+  in
   let mod_mode =
     if hold_locks then mode, Some (locks, lid.txt, lid.loc)
+    else if opaque then mode, None
     else
       let vmode =
         Env.walk_locks ~env ~loc:lid.loc lid.txt ~item:Module None (mode, locks)
@@ -3470,13 +3505,12 @@ and type_module_path_aux ~alias ~hold_locks ~strengthen env path
              mod_env = env;
              mod_attributes = smod.pmod_attributes;
              mod_loc = smod.pmod_loc } in
-  let aliasable = not (Env.is_functor_arg path env) in
   let shape =
     Env.shape_of_path ~namespace:Shape.Sig_component_kind.Module env path
   in
-  let shape = if alias && aliasable then Shape.alias shape else shape in
+  let shape = if is_alias then Shape.alias shape else shape in
   let md =
-    if alias && aliasable then
+    if is_alias then
       (Env.add_required_global path env; md)
     else begin
       let mty = Mtype.find_type_of_module
@@ -3485,13 +3519,21 @@ and type_module_path_aux ~alias ~hold_locks ~strengthen env path
       match mty with
       | Mty_alias p1 when not alias ->
           let p1 = Env.normalize_module_path (Some smod.pmod_loc) env p1 in
-          let mty = Includemod.expand_module_alias
-              ~strengthen env p1 in
+          let mty, target_mode =
+            Includemod.expand_module_alias ~strengthen env p1
+          in
+          let mod_mode =
+            (* Expanding an alias to a persistent module yields its mode. *)
+            match target_mode with
+            | Some mode -> mode, snd md.mod_mode
+            | None -> md.mod_mode
+          in
           { md with
             mod_desc =
               Tmod_constraint (md, mty, Tmodtype_implicit,
                                Tcoerce_alias (env, path, Tcoerce_none));
-            mod_type = mty }
+            mod_type = mty;
+            mod_mode }
       | mty ->
           { md with mod_type = mty }
     end
@@ -4037,9 +4079,12 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
               ~scope ~shape:md_shape name pres md ~mode env
             in
             Signature_names.check_module names pmb_loc id;
-            let pp : Mode.Hint.pinpoint = (modl.mod_loc, Module) in
             let md_modalities =
-              infer_modalities pp ~loc_md (Module, id) ~md_mode ~mode
+              if Mtype.is_persistent_alias modl.mod_type then
+                Modality.undefined
+              else
+                let pp : Mode.Hint.pinpoint = (modl.mod_loc, Module) in
+                infer_modalities pp ~loc_md (Module, id) ~md_mode ~mode
             in
             Some id, e,
             [Sig_module(id, pres,

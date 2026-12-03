@@ -28,6 +28,9 @@ val scrape_alias: Env.t -> module_type -> module_type
 val scrape_alias_lazy:
   Env.t -> Subst.Lazy.module_type -> Subst.Lazy.module_type
         (* Preserves physical identity if no reduction is possible. *)
+val is_persistent_alias: module_type -> bool
+        (* An alias to a persistent module carries no modality and is not
+           tied to the structure it is in. *)
 val reduce_lazy:
   Env.t -> Subst.Lazy.module_type -> Subst.Lazy.module_type option
 val reduce_alias_lazy:

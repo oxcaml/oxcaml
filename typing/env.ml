@@ -1063,9 +1063,10 @@ let check_functor_application =
        t -> unit)
 
 let scrape_alias =
-  (* to be filled with Mtype.scrape_alias *)
-  ref ((fun _env _mty -> assert false) :
-        t -> Subst.Lazy.module_type -> Subst.Lazy.module_type)
+  (* to be filled with Mtype.scrape_alias_with_mode_lazy *)
+  ref ((fun _env _mty _mode -> assert false) :
+        t -> Subst.Lazy.module_type -> Mode.With_regionality.l ->
+        Subst.Lazy.module_type * Mode.With_regionality.l)
 
 let md md_type =
   {md_type; md_modalities = Mode.Modality.undefined; md_attributes=[];
@@ -1432,6 +1433,10 @@ let find_module_lazy ~alias path env =
       in
       Subst.Lazy.of_module_decl md
   | Pextra_ty _ -> raise Not_found
+
+let find_persistent_module_lazy name env =
+  let data = find_ident_module (Ident.create_global name) env in
+  data.mda_declaration, data.mda_mode
 
 let find_value_full path env =
   match path with
@@ -2343,7 +2348,8 @@ let rec components_of_module_maker
           {cm_env; cm_prefixing_subst;
            cm_path; cm_addr; cm_mty; cm_mode; cm_shape} : _ result =
   let cm_env = !cm_env in
-  match !scrape_alias cm_env cm_mty with
+  let mty, cm_mode = !scrape_alias cm_env cm_mty cm_mode in
+  match mty with
     Mty_signature sg ->
       let c =
         { comp_values = NameMap.empty;
@@ -2472,7 +2478,26 @@ let rec components_of_module_maker
             in
             c.comp_constrs <- add_to_tbl (Ident.name id) cda c.comp_constrs
         | Sig_module(id, pres, md, _, _) ->
-            let md, mode = Normalize_mode.md Normalize_exn md cm_mode in
+            let md, mode =
+              match pres with
+              | Mp_absent ->
+                  (* An alias to a persistent module carries no modality, and
+                     a substitution can turn it into an alias to another
+                     module, or the converse. *)
+                  let md, mode = Normalize_mode.md Normalize md cm_mode in
+                  let mode =
+                    match md.md_type with
+                    | Mty_alias (Pident id) when Ident.is_global id ->
+                        (* The mode of a persistent module whose cmi is not
+                           loaded, which is sound; see
+                           [lookup_ident_module]. *)
+                        Mode.With_regionality.disallow_right
+                          (Persistent_env.mode_pers_mod Dynamic)
+                    | _ -> mode
+                  in
+                  md, mode
+              | Mp_present -> Normalize_mode.md Normalize_exn md cm_mode
+            in
             let md' =
               (* The prefixed items get the same scope as [cm_path], which is
                  the prefix. *)
@@ -3578,13 +3603,27 @@ let assert_does_not_cross_quotation ~loc_use ~loc_def env path locks =
         (Location.Doc.loc ~capitalize_first:false) loc_def
         (Location.Doc.loc ~capitalize_first:false) loc_use
 
-let locks_for_pers_mod ~loc_use ~loc_def env path =
+let locks_for_pers_mod ~loc_use ~loc_def env name =
   let stage_locks, locks =
     partition_locks (IdTbl.get_all_locks env.modules)
   in
+  let path = Pident (Ident.create_global name) in
   (* This should never fire -- [path] points to a persistent module. *)
   assert_does_not_cross_quotation env ~loc_use ~loc_def path stage_locks;
   locks
+
+let locks_through_persistent_alias ~loc env mda locks =
+  let global =
+    match mda.mda_declaration.md_type with
+    | Mty_alias (Pident id) -> Ident.to_global id
+    | _ -> None
+  in
+  match global with
+  | Some name ->
+      (* An alias to a persistent module is a mere name for its target,
+         which sits below all locks. *)
+      locks_for_pers_mod ~loc_use:loc ~loc_def:Location.none env name
+  | None -> locks
 
 let report_module_unbound ~errors ~loc env reason =
   match reason with
@@ -3736,7 +3775,9 @@ let lookup_ident_module (type a) (load : a load) ~errors ~use ~loc s env =
   | Mod_local (mda, alias_locks) -> begin
       use_module ~use ~loc path mda;
       let _, mode = Normalize_mode.mda Assert_normalized mda in
-      let locks = alias_locks @ locks in
+      let locks =
+        locks_through_persistent_alias ~loc env mda (alias_locks @ locks)
+      in
       match load with
       (* CR-soon zqian: duplication of information. Should move modes out of
          [value_data] and [module_data] *)
@@ -4190,7 +4231,7 @@ and lookup_dot_module ~errors ~use ~loc l s env =
   | mda ->
       let path = Pdot(p, s.txt) in
       use_module ~use ~loc path mda;
-      (path, locks, mda)
+      (path, locks_through_persistent_alias ~loc env mda locks, mda)
   | exception Not_found ->
       may_lookup_error errors loc env (Unbound_module (Ldot(l, s)))
 
@@ -4436,7 +4477,7 @@ let open_pers_signature_cmi filename env =
   let comps = find_structure_components path env in
   let locks =
     locks_for_pers_mod ~loc_use:Location.none
-      ~loc_def:Location.none env path
+      ~loc_def:Location.none env global_name
   in
   let env = add_components None path env comps locks in
   path, env
@@ -4534,7 +4575,7 @@ let lookup_module_instance_path ~errors ~use ~loc ~load name env =
       path, mda.mda_declaration.md_loc, mda.mda_mode
   in
   let locks =
-    locks_for_pers_mod ~loc_use:loc ~loc_def env path
+    locks_for_pers_mod ~loc_use:loc ~loc_def env name
   in
   path, (mode, locks)
 

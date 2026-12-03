@@ -1,0 +1,7 @@
+File "persistent_alias_bad.ml", line 6, characters 2-7:
+6 |   N.L.f ()
+      ^^^^^
+Error: The value N.L.f is nonportable
+       but is expected to be portable
+         because it is used inside the function at file "persistent_alias_bad.ml", lines 4-6, characters 21-10
+         which is expected to be portable.

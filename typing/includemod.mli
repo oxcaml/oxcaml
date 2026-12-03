@@ -263,7 +263,11 @@ exception Apply_error of {
       Typedtree.mode_with_locks)  list ;
   }
 
-val expand_module_alias: strengthen:bool -> Env.t -> Path.t -> Types.module_type
+(** The type of the module at the given path, and its mode if it is a
+    persistent module. *)
+val expand_module_alias:
+  strengthen:bool -> Env.t -> Path.t ->
+  Types.module_type * Mode.With_regionality.l option
 
 module Functor_inclusion_diff: sig
   module Defs: sig

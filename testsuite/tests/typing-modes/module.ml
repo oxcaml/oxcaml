@@ -767,3 +767,28 @@ Error: Signature mismatch:
        The first is "nonportable"
        but the second is "portable".
 |}]
+
+(* Aliases to modules from other compilation units carry no modality: neither
+   the default modality of the signature nor explicit modalities apply to
+   them. *)
+module type Persistent_alias_default = sig @@ portable
+  module L = Stdlib__List
+end
+[%%expect{|
+module type Persistent_alias_default = sig module L = List end
+|}]
+
+module type Persistent_alias_explicit = sig
+  module L = Stdlib__List @@ portable
+end
+[%%expect{|
+module type Persistent_alias_explicit = sig module L = List end
+|}]
+
+(* Such an alias has no mode of its own and doesn't close over its target. *)
+let (persistent_alias_in_closure @ portable) () =
+  let module N = struct module L = Stdlib__List end in
+  N.L.length [1]
+[%%expect{|
+val persistent_alias_in_closure : unit -> int = <fun>
+|}]

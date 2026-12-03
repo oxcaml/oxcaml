@@ -113,6 +113,10 @@ val find_value: Path.t -> t -> Subst.Lazy.value_description
 val find_type: Path.t -> t -> type_declaration
 val find_type_descrs: Path.t -> t -> type_descriptions
 val find_module_lazy: Path.t -> t -> Subst.Lazy.module_declaration
+(* The declaration and the mode of a persistent module. *)
+val find_persistent_module_lazy:
+  Global_module.Name.t -> t ->
+  Subst.Lazy.module_declaration * Mode.With_regionality.l
 val find_module: Path.t -> t -> module_declaration
 val find_modtype_lazy: Path.t -> t -> Subst.Lazy.modtype_declaration
 val find_modtype: Path.t -> t -> modtype_declaration
@@ -314,6 +318,12 @@ val lookup_error: Location.t -> t -> lookup_error -> 'a
 val walk_locks : env:t -> loc:Location.t -> Longident.t ->
   item:Mode.Hint.lock_item ->
   type_expr option -> mode_with_locks -> Mode.With_regionality.l
+
+(** The locks between a persistent module and the environment: all of
+    them. *)
+val locks_for_pers_mod :
+  loc_use:Location.t -> loc_def:Location.t -> t -> Global_module.Name.t ->
+  locks
 
 (** Registers a use of a construct that is at legacy comonadic modes,
     constraining every enclosing closure lock as if a legacy value defined at
@@ -786,7 +796,8 @@ val check_well_formed_module:
 val add_delayed_check_forward: ((unit -> unit) -> unit) ref
 (* Forward declaration to break mutual recursion with Mtype. *)
 val scrape_alias:
-    (t -> Subst.Lazy.module_type -> Subst.Lazy.module_type) ref
+    (t -> Subst.Lazy.module_type -> Mode.With_regionality.l ->
+     Subst.Lazy.module_type * Mode.With_regionality.l) ref
 (* Forward declaration to break mutual recursion with Ctype. *)
 val same_constr: (t -> type_expr -> type_expr -> bool) ref
 (* Forward declaration to break mutual recursion with Ctype. *)
