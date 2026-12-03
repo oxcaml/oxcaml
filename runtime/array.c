@@ -551,7 +551,9 @@ static inline void array_scannable_unboxed_product_init(
 
   mlsize_t delta = 0;
 
-  while (delta < 16 && delta < size) {
+  enum { MIN_DESIRED_DELTA_FOR_TWO_FINGER_COPY = 16 };
+
+  while (delta < MIN_DESIRED_DELTA_FOR_TWO_FINGER_COPY && delta < size) {
     for (mlsize_t i = 0; i < num_initializers; ++i) {
       Field(res, i + delta) = Field(init, i);
     }
