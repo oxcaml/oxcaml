@@ -398,7 +398,17 @@ let run filename =
 
   
 
+(* The native compiler's options (e.g. -nostdlib -I, -extension, -O3), which
+   ocamltest passes, apply to the test. *)
+module Options = Oxcaml_args.Make_optcomp_options (Oxcaml_args.Default.Optmain)
+
 let () =
-  match Sys.argv with
-  | [| _; filename |] -> run filename
-  | _ -> failwith "FIXME arg parsing"
+  let usage = "Usage: oxpect <options> <file>\nOptions are:" in
+  let files = ref [] in
+  Clflags.Opt_flag_handler.set Oxcaml_flags.opt_flag_handler;
+  Arg.parse (Arg.align Options.list) (fun f -> files := f :: !files) usage;
+  match !files with
+  | [ filename ] -> run filename
+  | _ ->
+    Arg.usage (Arg.align Options.list) usage;
+    exit 2

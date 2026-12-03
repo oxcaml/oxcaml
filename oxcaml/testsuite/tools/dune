@@ -21,7 +21,8 @@
 (executable
  (name oxpect)
  (modes native)
- (libraries ocamlcommon flambda2 flambda2_ui flambda2_to_cmm ocamloptcomp unix)
+ (libraries ocamlcommon flambda2 flambda2_ui flambda2_to_cmm ocamloptcomp
+  oxcaml_common unix)
  (modules oxpect))
 
 (ocamllex
