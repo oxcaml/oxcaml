@@ -9,7 +9,7 @@
  }
 *)
 
-[@@@ocaml.alert "-unsafe_multidomain-unsafe_parallelism-do_not_spawn_domains"]
+[@@@ocaml.alert "-unsafe_multidomain-use_multicore"]
 
 (* Test for output_value / input_value *)
 

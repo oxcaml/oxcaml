@@ -12,6 +12,8 @@
  }
 *)
 
+[@@@alert "-use_multicore"]
+
 (* The C stub pins the process to one CPU before the runtime starts, so
    [Domain.recommended_domain_count] is 1.  The gc tweak must still provide
    13 domains that genuinely run concurrently: each worker joins a
@@ -19,7 +21,7 @@
    simultaneously live. *)
 let () =
   Printf.printf "recommended: %d\n" (Domain.recommended_domain_count ());
-  let n = Multicore.max_domains () in
+  let n = Multicore.max_domains in
   (* The override must beat the CPU-derived default: strictly more domains
      than the pinned single CPU would recommend. *)
   assert (Domain.recommended_domain_count () < n);

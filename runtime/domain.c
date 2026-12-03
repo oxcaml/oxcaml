@@ -2995,7 +2995,7 @@ CAMLprim value caml_domain_tls_get(value unused)
   return Caml_state->tls_state;
 }
 
-CAMLprim value caml_recommended_domain_count(value unused)
+static intnat available_cores(void)
 {
   intnat n = -1;
 
@@ -3022,7 +3022,15 @@ CAMLprim value caml_recommended_domain_count(value unused)
   /* At least one, even if system says zero */
   if (n <= 0)
     n = 1;
-  else if (n > caml_params->max_domains)
+
+  return n;
+}
+
+CAMLprim value caml_recommended_domain_count(value unused)
+{
+  intnat n = available_cores();
+
+  if (n > caml_params->max_domains)
     n = caml_params->max_domains;
 
   return (Val_long(n));
@@ -3031,4 +3039,58 @@ CAMLprim value caml_recommended_domain_count(value unused)
 CAMLprim value caml_max_domain_count(value unused)
 {
   return Val_long(caml_params->max_domains);
+}
+
+/* Test-only override for [Multicore.max_domains].
+   Xoverride_max_domains_test_only_not_for_prod= */
+uintnat caml_override_max_domains = 0;
+
+/* Read a core count from the environment variable [name].
+   Returns [def] if the variable is unset or is not a number. */
+static intnat cores_of_env(const char_os *name, intnat def)
+{
+  const char_os *s = caml_secure_getenv(name);
+  int n;
+
+  if (s == NULL || sscanf_os(s, T("%d"), &n) != 1)
+    return def;
+
+  return n < 1 ? 1 : n;
+}
+
+static intnat multicore_max_domains(void)
+{
+  intnat n = caml_override_max_domains;
+
+  if (n == 0) {
+    n = available_cores();
+    intnat max_cores = cores_of_env(T("OXCAML_MAX_CORES"), n);
+    if (n > max_cores)
+      n = max_cores;
+  }
+
+  /* [Multicore] spawns one domain per index, so even the override cannot
+     exceed the number of domains the runtime supports. */
+  if (n > caml_params->max_domains)
+    n = caml_params->max_domains;
+
+  return n;
+}
+
+/* See [Multicore.max_domains] in otherlibs/systhreads/multicore.mli. */
+CAMLprim value caml_multicore_max_domains(value unused)
+{
+  return Val_long(multicore_max_domains());
+}
+
+/* See [Multicore.default_domains] in otherlibs/systhreads/multicore.mli. */
+CAMLprim value caml_multicore_default_domains(value unused)
+{
+  intnat n = cores_of_env(T("OXCAML_DEFAULT_CORES"), 1);
+  intnat max = multicore_max_domains();
+
+  if (n > max)
+    n = max;
+
+  return Val_long(n);
 }
