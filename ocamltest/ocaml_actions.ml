@@ -989,11 +989,22 @@ let run_expectnat =
    the tree's stdlib (OCAMLLIB). *)
 let run_oxpect log env =
   let input_file = Actions_helpers.testfile env in
-  let output_file = Filename.make_filename input_file "corrected" in
+  (* The test itself (in the source directory) is the reference, and the
+     corrected test is written in the build directory, as for other outputs:
+     with -no-diff (dune) the output is then copied back next to the test. *)
+  let output_file =
+    Filename.make_path
+      [ Actions_helpers.test_build_directory env;
+        Filename.make_filename input_file "corrected" ]
+  in
+  let reference =
+    Filename.make_path
+      [ Actions_helpers.test_source_directory env; input_file ]
+  in
   let env =
     Environments.add_bindings
       [ Builtin_variables.stdout, output_file;
-        Builtin_variables.reference, input_file;
+        Builtin_variables.reference, reference;
         Builtin_variables.output, output_file ] env
   in
   Actions_helpers.run_cmd

@@ -1,0 +1,14 @@
+; oxpect built by the boot build, for the dune test rules (make testing).
+; Not [unix] in [libraries]: otherlibs/unix is only enabled in the main
+; context, so unix comes from the system compiler, as for boot_ocamlopt.
+
+(copy_files# ../oxpect.ml)
+
+(executable
+ (name oxpect)
+ (modes native)
+ (enabled_if (<> %{context_name} main))
+ (libraries ocamlcommon flambda2 flambda2_ui flambda2_to_cmm ocamloptcomp
+  oxcaml_common)
+ (ocamlopt_flags (:standard -I +unix unix.cmxa))
+ (modules oxpect))
