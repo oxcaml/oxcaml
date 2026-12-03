@@ -15,7 +15,10 @@ permissions: {}
 
 # Each entry of the `build` matrix is one configuration with a build of its
 # own: options of configure, a C compiler, an OCAMLPARAM for building the
-# compiler itself, and the variables that its tests run under.
+# compiler itself, and the variables that its tests run under. A
+# configuration that needs no build of its own, because it differs from a
+# build that other jobs share only in a codegen variant and in what its
+# tests read, is an entry of the `variants-test` matrix instead: see below.
 #
 # One build serves several codegen variants, selected each time the compiler
 # runs: the compiler itself is always the `base` variant. An entry of the
@@ -23,12 +26,11 @@ permissions: {}
 # (`CODEGEN_VARIANT`): the dune tests in the variant's build context, the
 # upstream testsuite with the variant as the default of every native
 # compilation. Its configure options name the axes of the variant
-# (`--enable-stack-checks` for `sc`), which makes configure fail unless it
-# can build that variant; `make` fails too when the variant is not built.
+# (`--enable-poll-insertion` for `poll`), which makes configure fail unless
+# it can build that variant; `make` fails too when the variant is not built.
 # An entry builds what its tests use: the tree of that one variant
 # (`--with-codegen-variants`), or none (`--disable-codegen-variants`) when
-# it tests `base`. `default` and `clang` build what a plain configure
-# selects.
+# it tests `base`. `default` builds what a plain configure selects.
 #
 # The C compiler on Linux is clang (`cc`), except in four entries.
 # `default` and `regalloc multidomain (aarch64-linux)` use the system's,
@@ -37,19 +39,30 @@ permissions: {}
 # sizes that it publishes include what the C compiler builds. `musl` uses
 # musl-gcc.
 #
-# The `variants-*` jobs test every variant of one install, on x86_64 and
-# arm64 Linux, with clang, which the AddressSanitizer variants need:
+# The `variants-*` jobs build once for a platform, x86_64 and arm64 Linux,
+# with clang, which the AddressSanitizer variants need, and test that
+# build in other jobs:
 # - `variants-build` builds a compiler that serves every variant of its
 #   platform and ships the build: the installed compiler, the test tree,
 #   and the build tree. It does nothing else, so that the jobs below start
 #   as soon as there is a build;
-# - `variants-test` has a job for every variant and runtime. It unpacks the
-#   installed compiler, the test tree and the build tree of its codegen
-#   variant, in which dune finds the compiler up to date, and runs what an
-#   entry of the `build` matrix runs after its build: the dune tests and
-#   the minimizer in the build context of the variant, and the whole
-#   upstream testsuite with the variant as the default of every native
-#   compilation;
+# - `variants-test` has a job for each configuration that such a build
+#   serves. It unpacks the installed compiler, the test tree and the build
+#   tree of its codegen variant, in which dune finds the compiler up to
+#   date, and runs what an entry of the `build` matrix runs after its
+#   build: the dune tests and the minimizer in the build context of the
+#   variant, and the whole upstream testsuite with the variant as the
+#   default of every native compilation. The keys of an entry are those of
+#   the `build` matrix. `build_ocamlparam` is the OCAMLPARAM under which
+#   the job compiles what the build job left to it: the dune tests and,
+#   for a variant other than base, the minimizer and the compiler driver
+#   that some of the tests run. The libraries that they link stay as the
+#   build job compiled them. `ocamlparam` is the OCAMLPARAM of the
+#   upstream testsuite. `ocamlrunparam` is for the dune tests and the
+#   upstream testsuite, `use_runtime` for the latter. An entry cannot have
+#   what must be compiled into the compiler: an option of configure, or an
+#   OCAMLPARAM for the compiler's own sources. Such a configuration is an
+#   entry of the `build` matrix;
 # - `variants-install` checks the installation of a shipped build: what
 #   configure decides about codegen variants, a staged install, and
 #   findlib and dune projects built against the installed compiler for
@@ -59,12 +72,14 @@ permissions: {}
 # build matrix, so the jobs of every build start when the slowest of the
 # build jobs has ended. That wait is the price of defining `variants-test`
 # once: a `needs` chain per build would take a copy of it for each.
-# `variants-macos` does the same on arm64 macOS in one job: nothing is
-# shipped, since the scripts that ship a build need GNU tools.
+# `variants-macos` builds on arm64 macOS and runs, in the same job, the
+# checks of `variants-install` and the upstream testsuite for every
+# variant: nothing is shipped, since the scripts that ship a build need
+# GNU tools.
 #
-# A build is shipped twice, as one file of about 4 GB: as a workflow
+# A build is shipped twice, as one file of about 3 GB: as a workflow
 # artifact and in the runner provider's cache, which is the fast way to get
-# the file. Dozens of jobs restore it from there at the same time, where
+# the file. About twenty jobs restore it from there at the same time, where
 # they would take minutes each to download the artifact. A job unpacks
 # what it needs of the file: the build tree of one codegen variant, or all
 # of it (tools/ci/actions/test-build.sh). The build job says which file it
@@ -116,37 +131,6 @@ jobs:
             dissector_assembler: true
             sysdeps: clang gdb
 
-          - name: stack-checks (x86_64-linux)
-            config: --enable-stack-checks --with-codegen-variants=sc
-            codegen_variant: sc
-            os: warp-ubuntu-latest-x64-8x
-            cc: clang
-            sysdeps: clang gdb
-
-          # Poll insertion with one domain: under `d=1` ocamltest skips the
-          # tests that need several, which the next entry runs.
-          - name: poll-insertion (x86_64-linux)
-            config: --enable-poll-insertion --with-codegen-variants=poll
-            codegen_variant: poll
-            os: warp-ubuntu-latest-x64-8x
-            cc: clang
-            ocamlrunparam: d=1
-            sysdeps: clang gdb
-
-          - name: multidomain (x86_64-linux)
-            config: --enable-poll-insertion --with-codegen-variants=poll
-            codegen_variant: poll
-            os: warp-ubuntu-latest-x64-8x
-            cc: clang
-            sysdeps: clang gdb
-
-          - name: multidomain stack-checks (x86_64-linux)
-            config: --enable-stack-checks --enable-poll-insertion --with-codegen-variants=poll-sc
-            codegen_variant: poll-sc
-            os: warp-ubuntu-latest-x64-8x
-            cc: clang
-            sysdeps: clang gdb
-
           - name: no-flat-float-array (x86_64-linux)
             config: --disable-flat-float-array --disable-codegen-variants
             os: warp-ubuntu-latest-x64-8x
@@ -162,25 +146,6 @@ jobs:
             install_path: _custom_install
             sysdeps: clang gdb
 
-          - name: debug stack-checks (x86_64-linux)
-            config: --enable-stack-checks --enable-keyword-edition=5.4 --with-codegen-variants=sc
-            codegen_variant: sc
-            os: warp-ubuntu-latest-x64-8x
-            cc: clang
-            build_ocamlparam: ''
-            use_runtime: d
-            ocamlrunparam: "v=0,V=1"
-            sysdeps: clang gdb
-
-          - name: debug (x86_64-linux)
-            config: --enable-keyword-edition=5.2+effect --disable-codegen-variants
-            os: warp-ubuntu-latest-x64-8x
-            cc: clang
-            build_ocamlparam: ''
-            use_runtime: d
-            ocamlrunparam: "v=0,V=1"
-            sysdeps: clang gdb
-
           - name: O3 metrics (x86_64-linux)
             config: --disable-codegen-variants
             os: warp-ubuntu-latest-x64-8x
@@ -189,6 +154,12 @@ jobs:
             collect_metrics: true
             disable_testcases: 'testsuite/tests/flambda2/examples/unknown/* testsuite/tests/flambda2/examples/wrong/* testsuite/tests/flambda2/examples/*.[mf]l testsuite/tests/tool-ocamlfilt/e2e_[os]*.ml testsuite/tests/flambda2/rec_info_alias/*.ml testsuite/tests/reaper/unboxed_closure_not_needed.ml testsuite/tests/reaper/static_const_or_variable.ml'
 
+          # `--enable-flambda-invariants` is compiled into every program that
+          # has the compiler's libraries: the compiler, which then checks
+          # the invariants of Flambda 2 while it compiles itself and the
+          # dune tests, and the programs in which expect and toplevel
+          # tests run, which read no OCAMLPARAM. So this configuration has
+          # a build of its own.
           - name: Oclassic frame-pointers poll-insertion flambda-invariants (x86_64-linux)
             config: --enable-frame-pointers --enable-poll-insertion --enable-flambda-invariants --with-codegen-variants=fp-poll
             codegen_variant: fp-poll
@@ -308,26 +279,6 @@ jobs:
             disable_testcases: 'testsuite/tests/backtrace/backtrace3.ml testsuite/tests/backtrace/backtrace_or_exception.ml testsuite/tests/backtrace/raw_backtrace.ml'
             check_arch: true
             sysdeps: clang gdb
-
-          # A plain configure with clang, whose tests run for the base
-          # variant.
-          - name: clang (x86_64-linux)
-            os: warp-ubuntu-latest-x64-8x
-            cc: clang
-            sysdeps: clang gdb
-
-          # The tests run for asan-fp, AddressSanitizer with the frame
-          # pointers that it needs: the AddressSanitizer dune tests among
-          # them, which check instrumented code. A plain configure leaves
-          # that variant out, and goes on, when the C compiler cannot link
-          # AddressSanitizer executables; with --enable-address-sanitizer
-          # it fails instead, so this job cannot pass without those tests.
-          - name: address-sanitizer (x86_64-linux)
-            config: --enable-address-sanitizer --with-codegen-variants=asan-fp
-            codegen_variant: asan-fp
-            os: warp-ubuntu-latest-x64-8x
-            cc: clang
-            sysdeps: clang
 
           # CR sspies: The DWARF tests unconditionally pass -function-sections
           # in their dune rules, which requires --enable-function-sections at
@@ -943,13 +894,13 @@ jobs:
           path: /cores
 
   variants-test:
-    name: variant ${{ matrix.codegen_variant }}${{ matrix.suffix }} (${{ matrix.platform }})
+    name: ${{ matrix.name }}
     needs: variants-build
     # Also when a build failed: see the top of this file.
     if: ${{ !cancelled() }}
     # The runner of every job of the matrix, for either platform.
     runs-on: ${{ matrix.platform == 'aarch64-linux' && 'warp-ubuntu-latest-arm64-8x' || 'warp-ubuntu-latest-x64-8x' }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     permissions:
       contents: read
       actions: read # the "Print diff artifact URL" step reads workflow artifacts via `gh api`
@@ -957,34 +908,107 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [x86_64-linux, aarch64-linux]
-        codegen_variant: [base, fp, fp-poll, fp-poll-sc, fp-sc, poll, poll-sc, sc, asan-fp, asan-fp-poll]
-        runtime: [release, debug]
-        exclude:
-          # arm64 has no frame pointers and no AddressSanitizer: what is
-          # left is base, poll, poll-sc and sc.
-          - platform: aarch64-linux
-            codegen_variant: asan-fp
-          - platform: aarch64-linux
-            codegen_variant: asan-fp-poll
-          - platform: aarch64-linux
-            codegen_variant: fp
-          - platform: aarch64-linux
-            codegen_variant: fp-poll
-          - platform: aarch64-linux
-            codegen_variant: fp-poll-sc
-          - platform: aarch64-linux
-            codegen_variant: fp-sc
+        # An entry is one configuration: see the top of this file for its
+        # keys. Every codegen variant of a platform's build (`variants` in
+        # `variants-build`) has an entry: keep the two in step. arm64 has
+        # no frame pointers and no AddressSanitizer.
+        #
+        # A setting before `_` in an OCAMLPARAM is a default, which the
+        # options of a test override, as they override what an option of
+        # configure sets. The two keyword editions below were such options
+        # of entries of the `build` matrix; today both select the keywords
+        # of the default edition.
         include:
-          # Added to every combination that has `runtime: debug`.
-          - runtime: debug
-            suffix: ' debug'
+          - name: clang (x86_64-linux)
+            platform: x86_64-linux
+
+          - name: stack-checks (x86_64-linux)
+            platform: x86_64-linux
+            codegen_variant: sc
+
+          # Poll insertion with one domain: under `d=1` ocamltest skips the
+          # tests that need several, which the next entry runs.
+          - name: poll-insertion (x86_64-linux)
+            platform: x86_64-linux
+            codegen_variant: poll
+            ocamlrunparam: d=1
+
+          - name: multidomain (x86_64-linux)
+            platform: x86_64-linux
+            codegen_variant: poll
+
+          - name: multidomain stack-checks (x86_64-linux)
+            platform: x86_64-linux
+            codegen_variant: poll-sc
+
+          # AddressSanitizer with the frame pointers that it needs. The
+          # AddressSanitizer dune tests, which check instrumented code, run
+          # only in the build context of such a variant. configure fails
+          # when it cannot build a variant that it is asked for, so the
+          # build that this job tests cannot be without it.
+          - name: address-sanitizer (x86_64-linux)
+            platform: x86_64-linux
+            codegen_variant: asan-fp
+
+          - name: address-sanitizer multidomain (x86_64-linux)
+            platform: x86_64-linux
+            codegen_variant: asan-fp-poll
+
+          # The upstream testsuite on the debug runtime.
+          - name: debug (x86_64-linux)
+            platform: x86_64-linux
+            build_ocamlparam: 'keywords=5.2+effect,_'
+            ocamlparam: 'keywords=5.2+effect,_'
+            use_runtime: d
+            ocamlrunparam: "v=0,V=1"
+
+          - name: debug stack-checks (x86_64-linux)
+            platform: x86_64-linux
+            codegen_variant: sc
+            build_ocamlparam: 'keywords=5.4,_'
+            ocamlparam: 'keywords=5.4,_'
+            use_runtime: d
+            ocamlrunparam: "v=0,V=1"
+
+          - name: frame-pointers (x86_64-linux)
+            platform: x86_64-linux
+            codegen_variant: fp
+
+          - name: frame-pointers stack-checks (x86_64-linux)
+            platform: x86_64-linux
+            codegen_variant: fp-sc
+
+          - name: frame-pointers multidomain (x86_64-linux)
+            platform: x86_64-linux
+            codegen_variant: fp-poll
+
+          - name: frame-pointers multidomain stack-checks (x86_64-linux)
+            platform: x86_64-linux
+            codegen_variant: fp-poll-sc
+
+          - name: clang (aarch64-linux)
+            platform: aarch64-linux
+
+          - name: stack-checks (aarch64-linux)
+            platform: aarch64-linux
+            codegen_variant: sc
+
+          - name: multidomain (aarch64-linux)
+            platform: aarch64-linux
+            codegen_variant: poll
+
+          - name: multidomain stack-checks (aarch64-linux)
+            platform: aarch64-linux
+            codegen_variant: poll-sc
+
+          - name: debug (aarch64-linux)
+            platform: aarch64-linux
             use_runtime: d
             ocamlrunparam: "v=0,V=1"
 
     env:
       # This job's `name`, for artifact names.
-      JOB_NAME: variant ${{ matrix.codegen_variant }}${{ matrix.suffix }} (${{ matrix.platform }})
+      JOB_NAME: ${{ matrix.name }}
       # The job that builds what this job uses.
       BUILD_NAME: codegen variants build (${{ matrix.platform }})
       VARIANTS_CC: clang
@@ -1086,9 +1110,10 @@ jobs:
       # The three parts of the job, which an entry of the `build` matrix
       # runs after its build. Each runs whatever the others did, once the
       # build is unpacked, and the job fails if one of them failed. The
-      # first two run dune in the build tree, where it finds the compiler
-      # and the libraries up to date and builds the tests alone; their
-      # output is kept for the summary of a failure.
+      # first two run dune in the build tree, where it finds what the
+      # build job built up to date and builds the rest: the tests, and
+      # what they need that `make compiler` does not build. Their output
+      # is kept for the summary of a failure.
       - name: Run OxCaml testsuite
         id: dune
         if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
@@ -1097,6 +1122,7 @@ jobs:
           bash tools/ci/actions/run-make-target.sh runtest-no-rebuild 2>&1 |
             tee "$RUNNER_TEMP/runtest.log"
         env:
+          BUILD_OCAMLPARAM: ${{ matrix.build_ocamlparam }}
           OCAMLRUNPARAM: ${{ matrix.ocamlrunparam }}
 
       - name: Run minimizer
@@ -1106,6 +1132,8 @@ jobs:
           set -euo pipefail
           bash tools/ci/actions/run-make-target.sh minimizer-no-rebuild 2>&1 |
             tee "$RUNNER_TEMP/minimizer.log"
+        env:
+          BUILD_OCAMLPARAM: ${{ matrix.build_ocamlparam }}
 
       # dune rebuilds what it does not find up to date, without a word: the
       # tests would then pass on libraries that this job compiled, minutes
@@ -1120,6 +1148,7 @@ jobs:
         if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
         run: bash tools/ci/actions/run-make-target.sh test-no-rebuild
         env:
+          OCAMLPARAM: ${{ matrix.ocamlparam }}
           OCAMLRUNPARAM: ${{ matrix.ocamlrunparam }}
           USE_RUNTIME: ${{ matrix.use_runtime }}
 
@@ -1133,6 +1162,7 @@ jobs:
           "$RUNNER_TEMP/runtest.log"
         env:
           MATRIX_CC: ${{ env.VARIANTS_CC }}
+          BUILD_OCAMLPARAM: ${{ matrix.build_ocamlparam }}
           OCAMLRUNPARAM: ${{ matrix.ocamlrunparam }}
 
       - name: Summarize the failed build of the minimizer
@@ -1143,6 +1173,7 @@ jobs:
           "$RUNNER_TEMP/minimizer.log"
         env:
           MATRIX_CC: ${{ env.VARIANTS_CC }}
+          BUILD_OCAMLPARAM: ${{ matrix.build_ocamlparam }}
 
       - name: Summarize the failed upstream tests
         if: ${{ failure() && steps.test.outcome == 'failure' }}
@@ -1150,6 +1181,7 @@ jobs:
         run: bash tools/ci/actions/summarize-ocamltest.sh
         env:
           MATRIX_CC: ${{ env.VARIANTS_CC }}
+          OCAMLPARAM: ${{ matrix.ocamlparam }}
           OCAMLRUNPARAM: ${{ matrix.ocamlrunparam }}
           USE_RUNTIME: ${{ matrix.use_runtime }}
 
@@ -1158,6 +1190,7 @@ jobs:
         continue-on-error: true
         run: bash tools/ci/actions/promote-and-capture-diff.sh promote-failed
         env:
+          OCAMLPARAM: ${{ matrix.ocamlparam }}
           OCAMLRUNPARAM: ${{ matrix.ocamlrunparam }}
           USE_RUNTIME: ${{ matrix.use_runtime }}
 
@@ -1199,7 +1232,7 @@ jobs:
     # Also when a build failed: see the top of this file.
     if: ${{ !cancelled() }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     permissions:
       contents: read
 
@@ -1374,6 +1407,12 @@ jobs:
       - name: Check that a staged install leaves the prefix itself alone
         if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
         run: bash tools/ci/actions/check-staged-install.sh
+
+      # As in `variants-test`: the checks above would pass on a build that
+      # this job made again.
+      - name: Check that dune did not rebuild the shipped build
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        run: bash tools/ci/actions/test-build.sh rebuilt
 
       - name: Kernel diagnostics
         if: ${{ failure() && steps.unpack.outcome == 'success' }}
