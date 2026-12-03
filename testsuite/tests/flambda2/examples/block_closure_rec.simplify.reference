@@ -1,45 +1,13 @@
 let code foo_0 deleted in
-<<<<<<< HEAD
-<<<<<<< HEAD
 let $foo_1 =
   closure foo_0_1 @foo &toplevel
 and code rec loopify(never) size(8) newer_version_of(foo_0)
       foo_0_1 (x) my_closure &my_alloc_region my_depth : val =
-||||||| parent of e9ea169fd4 (rework lifted constants)
-let $camlBlock_closure_rec__foo_1 =
-  closure foo_0_1 @foo &toplevel
-and code rec loopify(never) size(8) newer_version_of(foo_0)
-      foo_0_1 (x) my_closure &my_alloc_region my_depth -> k * k1 : val =
-=======
-let code rec loopify(never) size(8) newer_version_of(foo_0)
-||||||| parent of eeedf095 (update tests)
-let code rec loopify(never) size(8) newer_version_of(foo_0)
-=======
-let $camlBlock_closure_rec__foo_1 =
-  closure foo_0_1 @foo &toplevel
-and code rec loopify(never) size(8) newer_version_of(foo_0)
->>>>>>> eeedf095 (update tests)
-      foo_0_1 (x) my_closure &my_alloc_region my_depth -> k * k1 : val =
->>>>>>> e9ea169fd4 (rework lifted constants)
   let Pmakeblock =
     %block.[`0`].my_alloc_region
       (3505894, $foo_1 ~ depth my_depth -> succ my_depth)
   in
-<<<<<<< HEAD
   goto ret (Pmakeblock)
-||||||| parent of e9ea169fd4 (rework lifted constants)
-  cont k (Pmakeblock)
-=======
-  cont k (Pmakeblock)
-<<<<<<< HEAD
-and $camlBlock_closure_rec__foo_1 =
-  closure foo_0_1 @foo &toplevel
->>>>>>> e9ea169fd4 (rework lifted constants)
-||||||| parent of eeedf095 (update tests)
-and $camlBlock_closure_rec__foo_1 =
-  closure foo_0_1 @foo &toplevel
-=======
->>>>>>> eeedf095 (update tests)
 in
 let $. = Block 0 ($foo_1) in
 goto ret ($.)

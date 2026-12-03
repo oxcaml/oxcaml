@@ -31,70 +31,16 @@ let code loopify(never) size(1) newer_version_of(g_1_1)
         : imm tagged =
   goto ret (0)
 in
-<<<<<<< HEAD
-<<<<<<< HEAD
 let $g_2 =
   closure g_1_2 @g &toplevel
 and $h_3 =
   closure h_2_2 @h &toplevel
 and code rec loopify(never) size(5) newer_version_of(h_2_1)
       h_2_2 (param : imm tagged) my_closure &my_alloc_region my_depth =
-||||||| parent of e9ea169fd4 (rework lifted constants)
-let $camlUseless_function_simplification_in_recursive_set__g_2 =
-  closure g_1_2 @g &toplevel
-and $camlUseless_function_simplification_in_recursive_set__h_3 =
-  closure h_2_2 @h &toplevel
-and code rec loopify(never) size(5) newer_version_of(h_2_1)
-      h_2_2 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        -> k * k1 =
-=======
-let code rec loopify(never) size(5) newer_version_of(h_2_1)
-||||||| parent of eeedf095 (update tests)
-let code rec loopify(never) size(5) newer_version_of(h_2_1)
-=======
-let $camlUseless_function_simplification_in_recursive_set__g_2 =
-  closure g_1_2 @g &toplevel
-and $camlUseless_function_simplification_in_recursive_set__h_3 =
-  closure h_2_2 @h &toplevel
-and code rec loopify(never) size(5) newer_version_of(h_2_1)
->>>>>>> eeedf095 (update tests)
-      h_2_2 (param : imm tagged)
-        my_closure &my_alloc_region my_depth
-        -> k * k1 =
->>>>>>> e9ea169fd4 (rework lifted constants)
   apply direct(g_1_2 &my_alloc_region) inlining_state(depth(1))
-<<<<<<< HEAD
     ($g_2 ~ depth my_depth -> succ my_depth : _ -> imm tagged) (0) -> k
     where k (param_1 : imm tagged) =
       goto ret (0)
-||||||| parent of e9ea169fd4 (rework lifted constants)
-    ($camlUseless_function_simplification_in_recursive_set__g_2 ~ depth my_depth -> succ my_depth
-     : _ -> imm tagged)
-      (0)
-      -> k2 * k1
-    where k2 (param_1 : imm tagged) =
-      cont k (0)
-=======
-    ($camlUseless_function_simplification_in_recursive_set__g_2 ~ depth my_depth -> succ my_depth
-     : _ -> imm tagged)
-      (0)
-      -> k2 * k1
-    where k2 (param_1 : imm tagged) =
-      cont k (0)
-<<<<<<< HEAD
-and $camlUseless_function_simplification_in_recursive_set__g_2 =
-  closure g_1_2 @g &toplevel
-and $camlUseless_function_simplification_in_recursive_set__h_3 =
-  closure h_2_2 @h &toplevel
->>>>>>> e9ea169fd4 (rework lifted constants)
-||||||| parent of eeedf095 (update tests)
-and $camlUseless_function_simplification_in_recursive_set__g_2 =
-  closure g_1_2 @g &toplevel
-and $camlUseless_function_simplification_in_recursive_set__h_3 =
-  closure h_2_2 @h &toplevel
-=======
->>>>>>> eeedf095 (update tests)
   with { x = 0 }
 in
 let $. = Block 0 ($make_1, $h_3) in

@@ -2,8 +2,6 @@ let code f_2 deleted in
 let code g_3 deleted in
 let code h_4 deleted in
 let code inline_0 deleted in
-<<<<<<< HEAD
-<<<<<<< HEAD
 let code loopify(never) size(16) newer_version_of(f_2)
       f_2_1 (x : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -18,42 +16,6 @@ let code loopify(never) size(16) newer_version_of(f_2)
       let int_add = %int_barith.add (r, x) in
       goto ret (int_add)
 in
-||||||| parent of e9ea169fd4 (rework lifted constants)
-let code loopify(never) size(16) newer_version_of(f_2)
-      f_2_1 (x : imm tagged)
-        my_closure &my_alloc_region my_depth
-        -> k * k1
-        : imm tagged =
-  let a = %project_value_slot.[f].[a] (my_closure) in
-  let r = %project_value_slot.[f].[r] (my_closure) in
-  (let untagged = %untag_imm (a) in
-   switch untagged
-     | 0 -> k (0)
-     | 1 -> k2)
-    where k2 =
-      let int_add = %int_barith.add (r, x) in
-      cont k (int_add)
-in
-=======
->>>>>>> e9ea169fd4 (rework lifted constants)
-||||||| parent of eeedf095 (update tests)
-=======
-let code loopify(never) size(16) newer_version_of(f_2)
-      f_2_1 (x : imm tagged)
-        my_closure &my_alloc_region my_depth
-        -> k * k1
-        : imm tagged =
-  let a = %project_value_slot.[f].[a] (my_closure) in
-  let r = %project_value_slot.[f].[r] (my_closure) in
-  (let untagged = %untag_imm (a) in
-   switch untagged
-     | 0 -> k (0)
-     | 1 -> k2)
-    where k2 =
-      let int_add = %int_barith.add (r, x) in
-      cont k (int_add)
-in
->>>>>>> eeedf095 (update tests)
 let code loopify(never) size(20) newer_version_of(g_3)
       g_3_1 (x : imm tagged, y : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -126,41 +88,31 @@ let code inline(always) loopify(never) size(103) newer_version_of(inline_0)
            in
            goto ret (h))
 in
-<<<<<<< HEAD
 let $inline_1 = closure inline_0_1 @`inline` &toplevel in
-||||||| parent of e9ea169fd4 (rework lifted constants)
-let $camlOffset__inline_1 = closure inline_0_1 @`inline` &toplevel in
-=======
-let $camlOffset__inline_1 = closure inline_0_1 @`inline` &toplevel in
 let code loopify(never) size(1) newer_version_of(g_3_1)
       g_3_2 (x : imm tagged, y : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
-  cont k (0)
+  goto ret (0)
 in
 let code loopify(never) size(1) newer_version_of(f_2_1)
       f_2_2 (x : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
-  cont k (0)
+  goto ret (0)
 in
 let code loopify(never) size(1) newer_version_of(g_3_1)
       g_3_3 (x : imm tagged, y : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
-  cont k (0)
+  goto ret (0)
 in
 let code loopify(never) size(1) newer_version_of(h_4_1)
       h_4_2 (x : imm tagged, y : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
-  cont k (0)
+  goto ret (0)
 in
->>>>>>> e9ea169fd4 (rework lifted constants)
 apply direct(partial_apply1_44 &toplevel) inlined(never)
        inlining_state(depth(11))
   ($Stdlib__Random.camlStdlib__Random__partial_apply1_44_73 : _ -> imm tagged
@@ -175,125 +127,28 @@ apply direct(partial_apply1_44 &toplevel) inlined(never)
          (10)
          -> k
        where k (s : imm tagged) =
-<<<<<<< HEAD
-<<<<<<< HEAD
-         let code loopify(never) size(1) newer_version_of(g_3_1)
-               g_3_2 (x : imm tagged, y : imm tagged)
-                 my_closure &my_alloc_region my_depth
-                 : imm tagged =
-           goto ret (0)
-         in
          let $f_3 =
-           closure f_2_2 @f &toplevel
+           closure f_2_3 @f &toplevel
          and $g_4 =
            closure g_3_2 @g &toplevel
          and $h_5 =
-           closure h_4_2 @h &toplevel
+           closure h_4_3 @h &toplevel
          and code rec loopify(never) size(6) newer_version_of(h_4_1)
-               h_4_2 (x : imm tagged, y : imm tagged)
+               h_4_3 (x : imm tagged, y : imm tagged)
                  my_closure &my_alloc_region my_depth
                  : imm tagged =
            let int_add = %int_barith.add (x, y) in
-           apply direct(f_2_2 &my_alloc_region) inlining_state(depth(1))
+           apply direct(f_2_3 &my_alloc_region) inlining_state(depth(1))
              ($f_3 ~ depth my_depth -> succ my_depth : _ -> imm tagged)
                (int_add)
                -> ret
          and code loopify(never) size(4) newer_version_of(f_2_1)
-               f_2_2 (x : imm tagged)
-||||||| parent of e9ea169fd4 (rework lifted constants)
-         let code loopify(never) size(1) newer_version_of(g_3_1)
-               g_3_2 (x : imm tagged, y : imm tagged)
-                 my_closure &my_alloc_region my_depth
-                 -> k * k1
-                 : imm tagged =
-           cont k (0)
-         in
-         let $camlOffset__f_3 =
-           closure f_2_2 @f &toplevel
-         and $camlOffset__g_4 =
-           closure g_3_2 @g &toplevel
-         and $camlOffset__h_5 =
-           closure h_4_2 @h &toplevel
-         and code rec loopify(never) size(6) newer_version_of(h_4_1)
-               h_4_2 (x : imm tagged, y : imm tagged)
-                 my_closure &my_alloc_region my_depth
-                 -> k * k1
-                 : imm tagged =
-           let int_add = %int_barith.add (x, y) in
-           apply direct(f_2_2 &my_alloc_region) inlining_state(depth(1))
-             ($camlOffset__f_3 ~ depth my_depth -> succ my_depth
-              : _ -> imm tagged)
-               (int_add)
-               -> k * k1
-         and code loopify(never) size(4) newer_version_of(f_2_1)
-               f_2_2 (x : imm tagged)
-=======
-         let code loopify(never) size(4) newer_version_of(f_2_1)
                f_2_3 (x : imm tagged)
->>>>>>> e9ea169fd4 (rework lifted constants)
                  my_closure &my_alloc_region my_depth
                  : imm tagged =
            let r_1 = %project_value_slot.[f].[r] ($f_3) in
            let int_add = %int_barith.add (r_1, x) in
-<<<<<<< HEAD
            goto ret (int_add)
-||||||| parent of e9ea169fd4 (rework lifted constants)
-           cont k (int_add)
-=======
-           cont k (int_add)
-||||||| parent of eeedf095 (update tests)
-         let code loopify(never) size(4) newer_version_of(f_2_1)
-               f_2_3 (x : imm tagged)
-                 my_closure &my_alloc_region my_depth
-                 -> k * k1
-                 : imm tagged =
-           let r_1 = %project_value_slot.[f].[r] ($camlOffset__f_3) in
-           let int_add = %int_barith.add (r_1, x) in
-           cont k (int_add)
-=======
-         let $camlOffset__f_3 =
-           closure f_2_3 @f &toplevel
-         and $camlOffset__g_4 =
-           closure g_3_2 @g &toplevel
-         and $camlOffset__h_5 =
-           closure h_4_3 @h &toplevel
->>>>>>> eeedf095 (update tests)
-         and code rec loopify(never) size(6) newer_version_of(h_4_1)
-               h_4_3 (x : imm tagged, y : imm tagged)
-                 my_closure &my_alloc_region my_depth
-                 -> k * k1
-                 : imm tagged =
-           let int_add = %int_barith.add (x, y) in
-           apply direct(f_2_3 &my_alloc_region) inlining_state(depth(1))
-             ($camlOffset__f_3 ~ depth my_depth -> succ my_depth
-              : _ -> imm tagged)
-               (int_add)
-               -> k * k1
-<<<<<<< HEAD
-         and $camlOffset__f_3 =
-           closure f_2_3 @f &toplevel
-         and $camlOffset__g_4 =
-           closure g_3_2 @g &toplevel
-         and $camlOffset__h_5 =
-           closure h_4_3 @h &toplevel
->>>>>>> e9ea169fd4 (rework lifted constants)
-||||||| parent of eeedf095 (update tests)
-         and $camlOffset__f_3 =
-           closure f_2_3 @f &toplevel
-         and $camlOffset__g_4 =
-           closure g_3_2 @g &toplevel
-         and $camlOffset__h_5 =
-           closure h_4_3 @h &toplevel
-=======
-         and code loopify(never) size(4) newer_version_of(f_2_1)
-               f_2_3 (x : imm tagged)
-                 my_closure &my_alloc_region my_depth
-                 -> k * k1
-                 : imm tagged =
-           let r_1 = %project_value_slot.[f].[r] ($camlOffset__f_3) in
-           let int_add = %int_barith.add (r_1, x) in
-           cont k (int_add)
->>>>>>> eeedf095 (update tests)
            with { a = 1; b = 0; r = r; s = s }
          in
          (apply direct(partial_apply1_44 &toplevel) inlined(never)
@@ -310,69 +165,12 @@ apply direct(partial_apply1_44 &toplevel) inlined(never)
                    (10)
                    -> k
                  where k (s_1 : imm tagged) =
-<<<<<<< HEAD
-                   let code loopify(never) size(1) newer_version_of(f_2_1)
-                         f_2_3 (x : imm tagged)
-                           my_closure &my_alloc_region my_depth
-                           : imm tagged =
-                     goto ret (0)
-                   in
-                   let code loopify(never) size(1) newer_version_of(g_3_1)
-                         g_3_3 (x : imm tagged, y : imm tagged)
-                           my_closure &my_alloc_region my_depth
-                           : imm tagged =
-                     goto ret (0)
-                   in
-                   let code loopify(never) size(1) newer_version_of(h_4_1)
-                         h_4_3 (x : imm tagged, y : imm tagged)
-                           my_closure &my_alloc_region my_depth
-                           : imm tagged =
-                     goto ret (0)
-                   in
                    let $f_6 =
-                     closure f_2_3 @f &toplevel
-                   and $g_7 =
-||||||| parent of e9ea169fd4 (rework lifted constants)
-                   let code loopify(never) size(1) newer_version_of(f_2_1)
-                         f_2_3 (x : imm tagged)
-                           my_closure &my_alloc_region my_depth
-                           -> k * k1
-                           : imm tagged =
-                     cont k (0)
-                   in
-                   let code loopify(never) size(1) newer_version_of(g_3_1)
-                         g_3_3 (x : imm tagged, y : imm tagged)
-                           my_closure &my_alloc_region my_depth
-                           -> k * k1
-                           : imm tagged =
-                     cont k (0)
-                   in
-                   let code loopify(never) size(1) newer_version_of(h_4_1)
-                         h_4_3 (x : imm tagged, y : imm tagged)
-                           my_closure &my_alloc_region my_depth
-                           -> k * k1
-                           : imm tagged =
-                     cont k (0)
-                   in
-                   let $camlOffset__f_6 =
-                     closure f_2_3 @f &toplevel
-                   and $camlOffset__g_7 =
-=======
-                   let $camlOffset__f_6 =
                      closure f_2_2 @f &toplevel
-                   and $camlOffset__g_7 =
->>>>>>> e9ea169fd4 (rework lifted constants)
+                   and $g_7 =
                      closure g_3_3 @g &toplevel
-<<<<<<< HEAD
                    and $h_8 =
-                     closure h_4_3 @h &toplevel
-||||||| parent of e9ea169fd4 (rework lifted constants)
-                   and $camlOffset__h_8 =
-                     closure h_4_3 @h &toplevel
-=======
-                   and $camlOffset__h_8 =
                      closure h_4_2 @h &toplevel
->>>>>>> e9ea169fd4 (rework lifted constants)
                      with { a = 0; b = 0; r = r_1; s = s_1 }
                    in
                    let $. = Block 0 ($inline_1, $h_5, $h_8) in

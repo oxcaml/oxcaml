@@ -17,22 +17,10 @@ let code loopify(done) size(22) newer_version_of(iter_0)
          | 1 -> ret (0)
          where k =
            ((let Pfield = %block_load.[`0`] (param_1) in
-<<<<<<< HEAD
-             apply &my_alloc_region f_1 (Pfield) -> k1
+             apply &my_alloc_region f_2 (Pfield) -> k1
                where k1 (param_2) =
                  goto k)
               where k =
-||||||| parent of e9ea169fd4 (rework lifted constants)
-             apply &my_alloc_region f_1 (Pfield) -> k3 * k1
-               where k3 (param_2) =
-                 cont k2)
-              where k2 =
-=======
-             apply &my_alloc_region f_2 (Pfield) -> k3 * k1
-               where k3 (param_2) =
-                 cont k2)
-              where k2 =
->>>>>>> e9ea169fd4 (rework lifted constants)
                 let Pfield = %block_load.[`1`] (param_1) in
                 goto `self` (Pfield)))
 in
@@ -71,136 +59,36 @@ in
 let code loopify(never) size(1) newer_version_of(`fn[protect_refs.ml:41,26--40]_5`)
       `fn[protect_refs.ml:41,26--40]_5_1` (param : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
-  cont k (0)
+  goto ret (0)
 in
-let $`camlProtect_refs__fn[protect_refs.ml:41,26--40]_8` =
+let $`fn[protect_refs.ml:41,26--40]_8` =
   closure `fn[protect_refs.ml:41,26--40]_5_1`
     @`fn[protect_refs.ml:41,26--40]` &toplevel
 in
 let umode = %block.mut.[`0`].`toplevel` (0) in
 let umode_1 = umode in
-<<<<<<< HEAD
-<<<<<<< HEAD
 let $set_mode_pattern_5 =
   closure set_mode_pattern_4_1 @set_mode_pattern &toplevel
-||||||| parent of e9ea169fd4 (rework lifted constants)
-let $camlProtect_refs__set_mode_pattern_5 =
-  closure set_mode_pattern_4_1 @set_mode_pattern &toplevel
-=======
-let $camlProtect_refs__Pmakeblock_7 =
-  Block 0 ($camlProtect_refs__Pmakeblock_6, 0)
-and $camlProtect_refs__Pmakeblock_6 =
-  Block 0 (umode_1, 1)
->>>>>>> e9ea169fd4 (rework lifted constants)
-||||||| parent of eeedf095 (update tests)
-let $camlProtect_refs__Pmakeblock_7 =
-  Block 0 ($camlProtect_refs__Pmakeblock_6, 0)
-and $camlProtect_refs__Pmakeblock_6 =
-  Block 0 (umode_1, 1)
-=======
-let $camlProtect_refs__set_mode_pattern_5 =
-  closure set_mode_pattern_4_1 @set_mode_pattern &toplevel
->>>>>>> eeedf095 (update tests)
 and code inline(never) loopify(never) size(4) newer_version_of(set_mode_pattern_4)
       set_mode_pattern_4_1 (f : val) my_closure &my_alloc_region my_depth =
   apply direct(`fn[protect_refs.ml:29,2--43]_3_1` &my_alloc_region)
-<<<<<<< HEAD
     $`fn[protect_refs.ml:29,2--43]_4` ($Pmakeblock_7, f) -> ret
-and $Pmakeblock_6 =
-  Block 0 (umode_1, 1)
 and $Pmakeblock_7 =
   Block 0 ($Pmakeblock_6, 0)
-||||||| parent of e9ea169fd4 (rework lifted constants)
-    $`camlProtect_refs__fn[protect_refs.ml:29,2--43]_4`
-      ($camlProtect_refs__Pmakeblock_7, f)
-      -> k * k1
-and $camlProtect_refs__Pmakeblock_6 =
+and $Pmakeblock_6 =
   Block 0 (umode_1, 1)
-and $camlProtect_refs__Pmakeblock_7 =
-  Block 0 ($camlProtect_refs__Pmakeblock_6, 0)
-=======
-    $`camlProtect_refs__fn[protect_refs.ml:29,2--43]_4`
-      ($camlProtect_refs__Pmakeblock_7, f)
-      -> k * k1
-<<<<<<< HEAD
-and $camlProtect_refs__set_mode_pattern_5 =
-  closure set_mode_pattern_4_1 @set_mode_pattern &toplevel
->>>>>>> e9ea169fd4 (rework lifted constants)
-||||||| parent of eeedf095 (update tests)
-and $camlProtect_refs__set_mode_pattern_5 =
-  closure set_mode_pattern_4_1 @set_mode_pattern &toplevel
-=======
-and $camlProtect_refs__Pmakeblock_7 =
-  Block 0 ($camlProtect_refs__Pmakeblock_6, 0)
-and $camlProtect_refs__Pmakeblock_6 =
-  Block 0 (umode_1, 1)
->>>>>>> eeedf095 (update tests)
   with { umode = umode }
 in
-<<<<<<< HEAD
-(let code loopify(never) size(1) newer_version_of(`fn[protect_refs.ml:41,26--40]_5`)
-       `fn[protect_refs.ml:41,26--40]_5_1` (param : imm tagged)
-         my_closure &my_alloc_region my_depth
-         : imm tagged =
-   goto ret (0)
- in
- let $`fn[protect_refs.ml:41,26--40]_8` =
-   closure `fn[protect_refs.ml:41,26--40]_5_1`
-     @`fn[protect_refs.ml:41,26--40]` &toplevel
- in
- apply direct(set_mode_pattern_4_1 &toplevel)
-   ($set_mode_pattern_5 : _ -> imm tagged)
-     ($`fn[protect_refs.ml:41,26--40]_8`)
-     -> k1
-   where k1 (param) =
-     goto k)
-  where k =
-    let $. =
-      Block 0 ($iter_1,
-               $`fn[protect_refs.ml:29,2--43]_4`,
-               umode,
-               $set_mode_pattern_5)
-    in
-    goto ret ($.)
-||||||| parent of e9ea169fd4 (rework lifted constants)
-(let code loopify(never) size(1) newer_version_of(`fn[protect_refs.ml:41,26--40]_5`)
-       `fn[protect_refs.ml:41,26--40]_5_1` (param : imm tagged)
-         my_closure &my_alloc_region my_depth
-         -> k1 * k2
-         : imm tagged =
-   cont k1 (0)
- in
- let $`camlProtect_refs__fn[protect_refs.ml:41,26--40]_8` =
-   closure `fn[protect_refs.ml:41,26--40]_5_1`
-     @`fn[protect_refs.ml:41,26--40]` &toplevel
- in
- apply direct(set_mode_pattern_4_1 &toplevel)
-   ($camlProtect_refs__set_mode_pattern_5 : _ -> imm tagged)
-     ($`camlProtect_refs__fn[protect_refs.ml:41,26--40]_8`)
-     -> k1 * error
-   where k1 (param) =
-     cont k)
-  where k =
-    let $camlProtect_refs =
-      Block 0 ($camlProtect_refs__iter_1,
-               $`camlProtect_refs__fn[protect_refs.ml:29,2--43]_4`,
-               umode,
-               $camlProtect_refs__set_mode_pattern_5)
-    in
-    cont done ($camlProtect_refs)
-=======
-let $camlProtect_refs =
-  Block 0 ($camlProtect_refs__iter_1,
-           $`camlProtect_refs__fn[protect_refs.ml:29,2--43]_4`,
+let $. =
+  Block 0 ($iter_1,
+           $`fn[protect_refs.ml:29,2--43]_4`,
            umode,
-           $camlProtect_refs__set_mode_pattern_5)
+           $set_mode_pattern_5)
 in
 apply direct(set_mode_pattern_4_1 &toplevel)
-  ($camlProtect_refs__set_mode_pattern_5 : _ -> imm tagged)
-    ($`camlProtect_refs__fn[protect_refs.ml:41,26--40]_8`)
-    -> k * error
+  ($set_mode_pattern_5 : _ -> imm tagged)
+    ($`fn[protect_refs.ml:41,26--40]_8`)
+    -> k
   where k (param) =
-    cont done ($camlProtect_refs)
->>>>>>> e9ea169fd4 (rework lifted constants)
+    goto ret ($.)

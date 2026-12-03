@@ -1,33 +1,13 @@
-<<<<<<< HEAD
 let $const_block_10 = Block 0 (2, 0) in
 let $const_block_11 = Block 0 (1, $const_block_10) in
 let $const_block_12 = Block 0 (0, $const_block_11) in
+let $. = Block 0 () in
 goto `self` ($const_block_12)
-||||||| parent of e9ea169fd4 (rework lifted constants)
-let $camlCode_id_join_b__const_block_10 = Block 0 (2, 0) in
-let $camlCode_id_join_b__const_block_11 =
-  Block 0 (1, $camlCode_id_join_b__const_block_10)
-in
-let $camlCode_id_join_b__const_block_12 =
-  Block 0 (0, $camlCode_id_join_b__const_block_11)
-in
-cont `self` ($camlCode_id_join_b__const_block_12)
-=======
-let $camlCode_id_join_b__const_block_10 = Block 0 (2, 0) in
-let $camlCode_id_join_b__const_block_11 =
-  Block 0 (1, $camlCode_id_join_b__const_block_10)
-in
-let $camlCode_id_join_b__const_block_12 =
-  Block 0 (0, $camlCode_id_join_b__const_block_11)
-in
-let $camlCode_id_join_b = Block 0 () in
-cont `self` ($camlCode_id_join_b__const_block_12)
->>>>>>> e9ea169fd4 (rework lifted constants)
   where rec `self` (param : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
     let prim = %is_int (param) in
     (switch prim
        | 0 -> k
-       | 1 -> done ($camlCode_id_join_b)
+       | 1 -> ret ($.)
        where k =
          let Pfield = %block_load.[`0`] (param) in
          ((let prim_1 = %int_comp.ne (Pfield, 0) in
@@ -47,33 +27,9 @@ cont `self` ($camlCode_id_join_b__const_block_12)
                      ($Code_id_join_a.`camlCode_id_join_a__fn[code_id_join_a.ml:9,24--35]_8`))
             where k (full_apply) =
               (apply &toplevel inlining_state(depth(20))
-<<<<<<< HEAD
-                 full_apply (42) -> k2
-                 where k2 (param_1 : imm tagged) =
-                   goto k1
-                 where k1 =
-||||||| parent of e9ea169fd4 (rework lifted constants)
-                 full_apply (42) -> k2 * error
-                 where k2 (param_1 : imm tagged) =
-                   cont k1
-                 where k1 =
-=======
-                 full_apply (42) -> k1 * error
+                 full_apply (42) -> k1
                  where k1 (param_1 : imm tagged) =
-                   cont k
+                   goto k
                  where k =
->>>>>>> e9ea169fd4 (rework lifted constants)
                    let Pfield_1 = %block_load.[`1`] (param) in
-<<<<<<< HEAD
                    goto `self` (Pfield_1))))
-  where k =
-    let $. = Block 0 () in
-    goto ret ($.)
-||||||| parent of e9ea169fd4 (rework lifted constants)
-                   cont `self` (Pfield_1))))
-  where k =
-    let $camlCode_id_join_b = Block 0 () in
-    cont done ($camlCode_id_join_b)
-=======
-                   cont `self` (Pfield_1))))
->>>>>>> e9ea169fd4 (rework lifted constants)
