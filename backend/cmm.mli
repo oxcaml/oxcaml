@@ -669,7 +669,7 @@ type data_item =
   | Cint16 of int
   | Cint32 of nativeint
   | Cint of nativeint
-  | Csingle of float
+  | Csingle of int32
   | Cdouble of float
   | Cvec128 of vec128_bits
   | Cvec256 of vec256_bits

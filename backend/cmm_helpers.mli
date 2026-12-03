@@ -805,7 +805,7 @@ val cdefine_symbol : symbol -> data_item list
 val emit_block : symbol -> nativeint -> data_item list -> data_item list
 
 (** Emit specific kinds of constant blocks as data items *)
-val emit_float32_constant : symbol -> float -> data_item list -> data_item list
+val emit_float32_constant : symbol -> int32 -> data_item list -> data_item list
 
 val emit_float_constant : symbol -> float -> data_item list -> data_item list
 
@@ -1170,7 +1170,7 @@ val cint : nativeint -> data_item
 val cint32 : int32 -> data_item
 
 (** Static float32. *)
-val cfloat32 : float -> data_item
+val cfloat32 : int32 -> data_item
 
 (** Static float. *)
 val cfloat : float -> data_item
