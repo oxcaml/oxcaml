@@ -107,7 +107,6 @@ type t =
     get_imported_code : unit -> Exported_code.t;
     all_code : Code.t Code_id.Map.t;
     inlining_history_tracker : Inlining_history.Tracker.t;
-    loopify_state : Loopify_state.t;
     specialization_cost : Specialization_cost.t;
     (* Accumulator to record whether the handler of the current continuation can
        be specialized, or whether there are reasons why it could not (or rather
@@ -151,7 +150,6 @@ let print ppf
       all_code;
       get_imported_code = _;
       inlining_history_tracker = _;
-      loopify_state;
       specialization_cost;
       lifting_analysis = { num_variables_defined; cost_of_lifting };
       lifted_continuations = _;
@@ -188,7 +186,6 @@ let print ppf
       a "are_rebuilding_terms" are_rebuilding_terms Are_rebuilding_terms.print;
       a "closure_info" closure_info Closure_info.print;
       a "all_code" all_code (Code_id.Map.print Code.print);
-      a "loopify_state" loopify_state Loopify_state.print;
       a "specialization_cost" specialization_cost Specialization_cost.print;
       a "join_analysis" join_analysis
         (Format.pp_print_option Join_analysis.print ~none:(fun ppf () ->
@@ -252,7 +249,6 @@ let create ~ppf_dump ~round ~machine_width ~(resolver : resolver)
     get_imported_code;
     inlining_history_tracker =
       Inlining_history.Tracker.empty (Current_unit.get_cu_exn ());
-    loopify_state = Loopify_state.do_not_loopify;
     specialization_cost = Specialization_cost.cannot_specialize At_toplevel;
     lifting_analysis = empty_lifting_analysis;
     lifted_continuations = no_lifted_continuations;
@@ -345,7 +341,6 @@ let enter_set_of_closures
       get_imported_code;
       all_code;
       inlining_history_tracker;
-      loopify_state = _;
       specialization_cost = _;
       lifting_analysis = _;
       lifted_continuations = _;
@@ -374,7 +369,6 @@ let enter_set_of_closures
     get_imported_code;
     all_code;
     inlining_history_tracker;
-    loopify_state = Loopify_state.do_not_loopify;
     specialization_cost = Specialization_cost.cannot_specialize At_toplevel;
     join_analysis = None;
     lifting_analysis = empty_lifting_analysis;
@@ -629,11 +623,11 @@ let set_rebuild_terms t =
 let are_rebuilding_terms t = t.are_rebuilding_terms
 
 let enter_closure code_id ~return_continuation ~exn_continuation ~my_closure
-    ~my_alloc_region t =
+    ~my_alloc_region ~loopify_state t =
   { t with
     closure_info =
       Closure_info.in_a_closure code_id ~return_continuation ~exn_continuation
-        ~my_closure ~my_alloc_region
+        ~my_closure ~my_alloc_region ~loopify_state
   }
 
 let closure_info t = t.closure_info
@@ -741,10 +735,6 @@ let generate_phantom_lets t =
   (* It would be a waste of time generating phantom lets when not rebuilding
      terms, since they have no effect on cost metrics. *)
   && Are_rebuilding_terms.do_rebuild_terms (are_rebuilding_terms t)
-
-let loopify_state t = t.loopify_state
-
-let set_loopify_state loopify_state t = { t with loopify_state }
 
 let with_code_age_relation code_age_relation t =
   { t with
@@ -1003,7 +993,6 @@ let denv_for_lifted_continuation ~denv_for_join ~denv =
     are_rebuilding_terms = denv.are_rebuilding_terms;
     closure_info = denv.closure_info;
     get_imported_code = denv.get_imported_code;
-    loopify_state = denv.loopify_state;
     lifted_continuations = denv.lifted_continuations;
     ppf_dump = denv.ppf_dump
   }
