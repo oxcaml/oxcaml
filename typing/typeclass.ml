@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 open Parsetree
 open Asttypes
 open Path
@@ -139,7 +141,7 @@ open Typedtree
 let type_open_descr :
   (?used_slot:bool ref -> Env.t -> Parsetree.open_description
    -> open_description * Env.t) ref =
-  ref (fun ?used_slot:_ _ -> assert false)
+  ref (fun ?used_slot:_ _ -> assert false) (* set by [Typemod] *)
 
 let ctyp desc typ env loc =
   { ctyp_desc = desc; ctyp_type = typ; ctyp_loc = loc; ctyp_env = env;
@@ -245,7 +247,13 @@ let raise_add_instance_variable_failure loc env label failure =
 
 let raise_inherit_class_signature_failure loc env sign = function
   | Ctype.Self_type_mismatch trace ->
-      Error.log_and_raise loc env (Self_clash trace)
+      Error.log_and_raise loc env (Self_clash trace) [@untested]
+      (* Both self types are object types whose rows end in a variable at the
+         current level: the dummy method of class signatures keeps them from
+         being closed (a closed self type annotation fails to unify with it,
+         [Pattern_type_clash]). Unifying them can then only fail on the type
+         of a method they share, which [Ctype.unify_self_types] reports as a
+         [Method] failure. *)
   | Ctype.Method(label, failure) ->
       raise_add_method_failure loc env label sign failure
   | Ctype.Instance_variable(label, failure) ->
@@ -892,7 +900,7 @@ let rec class_field_first_pass self_loc cl_num sign self_scope acc cf =
            let sbody, sty =
              match expr.pexp_desc with
              | Pexp_poly (sbody, sty) -> sbody, sty
-             | _ -> assert false
+             | _ -> assert false (* made a [Pexp_poly] above *)
            in
            let ty =
              match sty with
@@ -922,10 +930,18 @@ let rec class_field_first_pass self_loc cl_num sign self_scope acc cf =
                | Tpoly (ty1, tl) ->
                    let ty1' = Ctype.instance_poly tl ty1 in
                    Typecore.type_approx val_env sbody ty1'
-               | _ -> assert false
+               | _ ->
+                   assert false
+                   (* [ty] is a variable or a [Tpoly] *)
              with Ctype.Unify err ->
                Error.log_and_raise loc val_env
                  (Field_type_mismatch ("method", label.txt, err))
+               [@untested]
+               (* unifying the variable [ty] with a fresh monomorphic
+                  variable can't fail (its jkind is any value jkind, as for
+                  all object fields), [instance_poly] doesn't unify, and
+                  [Typecore.type_approx] reports its own unification
+                  errors *)
            end;
            let sdefinition = make_method self_loc cl_num expr in
            let warning_state = Warnings.backup () in
@@ -2149,11 +2165,20 @@ let check_coercions env { id; id_loc; clty; ty_id; cltydef; obj_id; obj_abbr;
             in
             List.iter2 (Ctype.unify env) cl_params obj_params;
             cl_ty, obj_ty
-        | _ -> assert false
+        | _ -> assert false (* both are abbreviations *)
       in
       begin try Ctype.subtype env cl_ty obj_ty ()
       with Ctype.Subtype err ->
         Typecore.Error.log_and_raise loc env (Typecore.Not_subtype err)
+        [@untested]
+        (* [cl_ty] and [obj_ty] are the expansions of the [#]-abbreviation
+           and of the object abbreviation of the same class, with the same
+           parameters: they have the same methods, whose types differ only
+           in using [cl_ty] or [obj_ty] as the self type. [Ctype.subtype]
+           then only has to relate [cl_ty] and [obj_ty] again, which is
+           either the subtyping being checked or the unification of an open
+           object type with the closed one with the same methods, which
+           succeeds. *)
       end;
       if not (Ctype.opened_object cl_ty) then
         Error.log_and_raise loc env (Cannot_coerce_self obj_ty)
@@ -2476,6 +2501,7 @@ let report_error_doc env ppf =
       Includeclass.report_error_doc Type ppf error
   | Unbound_val lab ->
       fprintf ppf "Unbound instance variable %a" Style.inline_code lab
+        [@untested] (* never raised *)
   | Unbound_type_var (msg, reason) ->
       let print_reason ppf { Ctype.free_variable; meth; meth_ty; } =
         let (ty0, kind) = free_variable in
@@ -2529,10 +2555,11 @@ let report_error_doc env ppf =
             (msg "is not compatible with type")
         )
   | Self_clash err ->
-      let msg = Format_doc.Doc.msg in
+      (let msg = Format_doc.Doc.msg in
       Errortrace_report.unification ppf env err
         (msg "This object is expected to have type")
-        (msg "but actually has type")
+        (msg "but actually has type"))
+      [@untested] (* never raised, see [raise_inherit_class_signature_failure] *)
   | Mutability_mismatch (_lab, mut) ->
       let mut1, mut2 =
         match mut with

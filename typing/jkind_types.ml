@@ -12,6 +12,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 module Sort = struct
   type base =
     | Void
@@ -286,6 +288,9 @@ module Sort = struct
     let mask = Base Mask
 
     module Debug_printers = struct
+      (* Only for debugging. *)
+      [@@@untested]
+
       let t ppf c =
         let rec pp_element ~nested ppf = function
           | Base b ->
@@ -454,6 +459,9 @@ module Sort = struct
 
   (*** debug printing **)
   module Debug_printers = struct
+    (* Only for debugging. *)
+    [@@@untested]
+
     open Format
 
     let base ppf b =
@@ -1224,7 +1232,7 @@ module Layout = struct
         Scannable_axes.max
       (* Impossible: consts have no redundant [Addressable] *)
       | Addressable (Addressable _) | Addressable (Box _) ->
-        Misc.fatal_error "implied_box_axes"
+        Misc.fatal_error "implied_box_axes" [@untested]
 
     let box c sa = Box (c, Scannable_axes.meet (implied_box_axes c) sa)
 

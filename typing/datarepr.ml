@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (* Compute constructor and label descriptions from type declarations,
    determining their representation. *)
 
@@ -167,6 +169,8 @@ let constructor_descrs ~current_unit ty_path decl cstrs rep =
   let ty_res = newgenconstr ty_path decl.type_params in
   let cstr_layouts =
     match rep, cstrs with
+    (* Unreachable: only extension constructors have this
+       representation. *)
     | Variant_extensible, _ -> assert false
     | Variant_boxed x, _ -> x
     | Variant_unboxed, [{ cd_args }] ->
@@ -186,7 +190,9 @@ let constructor_descrs ~current_unit ty_path decl cstrs rep =
       | None -> [| Cstr_layout_undetermined |]
       end
     | Variant_unboxed, ([] | _ :: _) ->
+      (* Unreachable, as above *)
       Misc.fatal_error "Multiple or 0 constructors in [@@unboxed] variant"
+        [@untested]
     | Variant_with_null, _ ->
       let layout cstr =
         match classify_variant_with_null_constructor cstr with
@@ -365,7 +371,9 @@ let find_constr ~constant tag cstrs =
           tag' = tag && cstr_constant = constant
         | (({cstr_tag=Null; cstr_constant}, _),_) ->
           tag = -1 && cstr_constant = constant
-        | (({cstr_tag=Extension _},_),_) -> false)
+        (* Unreachable: the compiler only looks up the constructors of
+           variant types by tag. *)
+        | (({cstr_tag=Extension _},_),_) -> false [@untested])
       cstrs
   with
   | Not_found -> raise Constr_not_found

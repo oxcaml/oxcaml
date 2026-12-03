@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (* Description of primitive functions *)
 
 open Misc
@@ -171,7 +173,8 @@ let parse_declaration valdecl ~native_repr_args ~native_repr_res ~is_layout_poly
     | name :: name2 :: _ -> (name, name2, false, false)
     | name :: _ -> (name, "", false, false)
     | [] ->
-        fatal_error "Primitive.parse_declaration"
+        (* The parser doesn't produce externals without a name. *)
+        fatal_error "Primitive.parse_declaration" [@untested]
   in
   let noalloc_attribute =
     Attr_helper.has_no_payload_attribute "noalloc" valdecl.pval_attributes
@@ -622,8 +625,10 @@ module Repr_check = struct
     | Base (Bits8 | Bits16) -> true
     | Base _ -> false
     | Addressable sort -> sort_contains_bits8_or_bits16 sort
-    | Univar _ -> Misc.fatal_error "sort_contains_bits8_or_bits16: univar"
-    | Genvar _ -> Misc.fatal_error "sort_contains_bits8_or_bits16: genvar"
+    | Univar _ ->
+      Misc.fatal_error "sort_contains_bits8_or_bits16: univar" [@untested]
+    | Genvar _ ->
+      Misc.fatal_error "sort_contains_bits8_or_bits16: genvar" [@untested]
 
   let rec sort_is_bits8_or_bits16 : Jkind_types.Sort.Const.t -> bool =
     function
@@ -659,9 +664,9 @@ module Repr_check = struct
     | Same_as_ocaml_repr (Addressable s) ->
       c_stub_return_errors (Same_as_ocaml_repr s)
     | Same_as_ocaml_repr (Univar _) ->
-      Misc.fatal_error "c_stub_return_errors: univar"
+      Misc.fatal_error "c_stub_return_errors: univar" [@untested]
     | Same_as_ocaml_repr (Genvar _) ->
-      Misc.fatal_error "c_stub_return_errors: genvar"
+      Misc.fatal_error "c_stub_return_errors: genvar" [@untested]
     | Unpacked_product _ -> [Unpacked_product_return]
     | Unextended_bits8 | Unextended_bits16 -> [Unextended_return]
     | Raw_pointer -> [Raw_pointer_return]

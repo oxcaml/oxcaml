@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 open Format_doc
 open Outcometree
 
@@ -242,7 +244,10 @@ let print_out_value ppf tree =
               "... (* string length %d; truncated *)" len
          )
           with
-          Invalid_argument _ (* "String.create" *)-> fprintf ppf "<huge string>"
+          (* Only on 32-bit platforms: escaping a string can only exceed
+             [Sys.max_string_length] there. *)
+          Invalid_argument _ (* "String.create" *)->
+            fprintf ppf "<huge string>" [@untested]
         end
     | Oval_list tl ->
         fprintf ppf "@[<1>[%a]@]" (print_tree_list print_tree_1 ";") tl
@@ -412,7 +417,7 @@ and print_out_ret ppf =
       print_out_modes ppf rm
     end
   | Otyp_ret (Orm_any rm, ty) -> print_out_type_mode ~arg:false rm ppf ty
-  | _ -> assert false
+  | _ -> assert false (* See the invariant of [Otyp_arrow]. *)
 
 and print_out_type_2 ~arg ppf =
   function
@@ -502,7 +507,9 @@ and print_simple_out_type ppf =
       print_out_jkind jk
   | Otyp_of_kind jk ->
     fprintf ppf "(type@ :@ %a)" print_out_jkind jk
-  | Otyp_ret _ -> assert false
+  | Otyp_ret _ ->
+    (* [Otyp_ret] is only the result of an [Otyp_arrow]. *)
+    assert false
   | Otyp_quote t -> fprintf ppf "@[<1><[@,%a@,]>@]" print_out_type_0 t
   | Otyp_splice t -> fprintf ppf "@[<1>$@,(%a)@]" print_out_type_0 t
 and print_out_type ppf typ =
@@ -641,7 +648,8 @@ and print_out_jkind_const ppf ojkind =
     | Ojkind_const_product ts ->
       let pp_sep ppf () = fprintf ppf "@ & " in
       pp_nested_list ~nested ~pp_element ~pp_sep ppf ts
-    | Ojkind_const_with _ -> failwith "XXX unreachable (stripped off earlier)"
+    | Ojkind_const_with _ ->
+      failwith "XXX unreachable (stripped off earlier)" [@untested]
     | Ojkind_const_kind_of _ ->
       failwith "XXX unimplemented jkind syntax");
     let withs = List.sort (List.compare String.compare) withs in
@@ -796,10 +804,14 @@ let out_class_type = ref print_out_class_type
 
 (* Signature *)
 
-let out_module_type = ref (fun _ -> failwith "Oprint.out_module_type")
-let out_sig_item = ref (fun _ -> failwith "Oprint.out_sig_item")
-let out_signature = ref (fun _ -> failwith "Oprint.out_signature")
-let out_type_extension = ref (fun _ -> failwith "Oprint.out_type_extension")
+(* These placeholders are replaced below, before anything can use them. *)
+let out_module_type =
+  ref (fun _ -> failwith "Oprint.out_module_type" [@untested])
+let out_sig_item = ref (fun _ -> failwith "Oprint.out_sig_item" [@untested])
+let out_signature =
+  ref (fun _ -> failwith "Oprint.out_signature" [@untested])
+let out_type_extension =
+  ref (fun _ -> failwith "Oprint.out_type_extension" [@untested])
 
 (* For anonymous functor arguments, the logic to choose between
    the long-form
@@ -1188,7 +1200,7 @@ let print_out_exception ppf exn outv =
 
 let rec print_items ppf =
   function
-    [] -> ()
+    [] -> () [@untested] (* Only called on non-empty lists. *)
   | (Osig_typext(ext, Oext_first), None) :: items ->
       (* Gather together extension constructors *)
       let rec gather_extensions acc items =

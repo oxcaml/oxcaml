@@ -16,6 +16,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (** Static checking of recursive declarations, as described in
 
       A practical mode system for recursive definitions
@@ -202,7 +204,9 @@ let classify_expression : Typedtree.expression -> sd =
         Static
 
     | Texp_unreachable ->
-        Static
+        (* Unreachable: [.] is only the right-hand side of a case, which
+           this function doesn't look into. *)
+        Static [@untested]
 
     | Texp_record_unboxed_product { representation = Record_unboxed_product;
                                     fields = [| _, _, Overridden (_,e) |] } ->
@@ -367,14 +371,19 @@ let classify_expression : Typedtree.expression -> sd =
         | Tcoerce_functor (_, _, _, Static) ->
             (* As above, only non-template functors can be pre-allocated *)
             Dynamic
+        (* Unreachable: primitive and kind template coercions only occur
+           inside a [Tcoerce_structure], and [Tcoerce_invalid] never leaves
+           the recursive module check. *)
         | Tcoerce_primitive _ ->
             Misc.fatal_error "letrec: primitive coercion on a module"
+            [@untested]
         | Tcoerce_alias _ ->
             Misc.fatal_error "letrec: alias coercion on a module"
         | Tcoerce_kindtemplate _ ->
             Misc.fatal_error "letrec: kind-instantiating coercion on a module"
+            [@untested]
         | Tcoerce_invalid ->
-            Misc.fatal_error "letrec: invalid coercion on a module"
+            Misc.fatal_error "letrec: invalid coercion on a module" [@untested]
         end
     | Tmod_unpack (e, _) ->
         classify_expression env e
@@ -651,7 +660,9 @@ let array_mode exp =
   | Lambda.Pgcscannableproductarray _ | Lambda.Pgcignorableproductarray _ ->
     Dereference
   | Lambda.Punspecializedarray ->
+    (* Unreachable: [Typeopt.array_kind] never returns it. *)
     Misc.fatal_error "Value_rec_check.array_mode: Punspecializedarray"
+    [@untested]
 
 (* Expression judgment:
      G |- e : m
@@ -781,7 +792,10 @@ let rec expression : Typedtree.expression -> term_judg =
       in
       (* All unboxed accesses are nonrecursive, but we include the below match
          in case we add new unboxed access types *)
-      let _unboxed_access = function Uaccess_unboxed_field _ -> empty in
+      let _unboxed_access =
+        (* Never called: only here to be updated with new access types. *)
+        (function Uaccess_unboxed_field _ -> empty) [@untested]
+      in
       block_access ba
     | Texp_list_comprehension { comp_body; comp_clauses } ->
       join ((expression comp_body << Guard) ::
@@ -807,8 +821,11 @@ let rec expression : Typedtree.expression -> term_judg =
             | Constructor_immediate_all_void ->
               Guard
             | Constructor_undetermined ->
+                (* Unreachable: typing a use of a constructor determines its
+                   representation. *)
                 Misc.fatal_error
-                  "value_rec_check: unexpected undetermined representation")
+                  "value_rec_check: unexpected undetermined representation"
+                [@untested])
       in
       let arg (_sort, e) = expression e << arg_mode in
       join [
@@ -833,15 +850,22 @@ let rec expression : Typedtree.expression -> term_judg =
               (_, (Constructor_uniform_value | Constructor_mixed _
                   | Constructor_variable _), _) ->
               Guard
+          (* Unreachable: dummy representations are replaced once the
+             declarations are typed, constructors with all-void
+             representations have no arguments, and typing a use of a record
+             determines its representation. *)
           | Record_dummy _ ->
             Misc.fatal_error "value_rec_check: unexpected dummy representation"
+            [@untested]
           | Record_inlined (_, Constructor_immediate_all_void, _) ->
             Misc.fatal_error
               "value_rec_check: unexpected immediate representation"
+            [@untested]
           | Record_inlined (_, Constructor_undetermined, _)
           | Record_undetermined ->
             Misc.fatal_error
               "value_rec_check: unexpected undetermined representation"
+            [@untested]
         in
         let field (_, _, field_def) =
           let env =
@@ -1224,17 +1248,21 @@ and modexp : Typedtree.module_expr -> term_judg =
         | Tcoerce_kindtemplate _ ->
           (* This corresponds to kind template instantiation,
              which uses its argument. *)
-           k Dereference
+          (* Unreachable: only occurs inside a [Tcoerce_structure]. *)
+           k Dereference [@untested]
         | Tcoerce_primitive _ ->
           (* This corresponds to 'external' declarations,
              and the coercion ignores its argument *)
-          k Ignore
+          (* Unreachable: only occurs inside a [Tcoerce_structure]. *)
+          k Ignore [@untested]
         | Tcoerce_alias (_, pth, coe) ->
           (* Alias coercions ignore their arguments, but they evaluate
              their alias module 'pth' under another coercion. *)
           coercion coe (fun m -> path pth << m)
         | Tcoerce_invalid ->
+          (* Unreachable: never leaves the recursive module check. *)
           Misc.fatal_error "Value_rec_check.modexp: invalid coercion"
+          [@untested]
       in
       coercion coe (fun m -> modexp mexp << m)
     | Tmod_unpack (e, _) ->
@@ -1261,13 +1289,15 @@ and path : Path.t -> term_judg =
         single x
     | Path.Pdot (t, _) ->
         path t << Dereference
+    (* Unreachable: the paths of values, modules, classes and extension
+       constructors are never applications or [Pextra_ty]. *)
     | Path.Papply (f, p) ->
         join [
           path f << Dereference;
           path p << Dereference;
-        ]
+        ] [@untested]
     | Path.Pextra_ty (p, _extra) ->
-        path p
+        path p [@untested]
 
 (* G |- struct ... end : m *)
 and structure : Typedtree.structure -> term_judg =

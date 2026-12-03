@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (** Fold on a signature by syntactic group of items *)
 
 (** Classes and class types generate ghosts signature items, we group them

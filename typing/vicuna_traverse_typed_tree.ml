@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 open! Types
 open! Vicuna_value_shapes
 open! Typedtree
@@ -36,7 +38,7 @@ type unsupported_feature =
 exception Vicuna_unsupported of unsupported_feature
 
 (* Helper utility for debugging. *)
-let _pp_type ppf ty =
+let[@untested] _pp_type ppf ty =
   match get_desc ty with
   | Tconstr (p, _, _) -> Format_doc.fprintf ppf "constr(%a)" Path.print p
   | Tvariant _ -> Format_doc.fprintf ppf "variant"
@@ -85,7 +87,11 @@ let scrape_ty env ty =
 
 let scrape_poly env ty =
   let ty = scrape_ty env ty in
-  match get_desc ty with Tpoly (ty, _) -> get_desc ty | d -> d
+  match get_desc ty with
+  | Tpoly (ty, _) ->
+    (* Unreachable: [scrape_ty] has removed the [Tpoly]. *)
+    get_desc ty [@untested]
+  | d -> d
 
 type classification =
   | Int (* any immediate type *)
@@ -103,10 +109,14 @@ let classify env ty : classification =
   if Ctype.is_always_gc_ignorable env ty
   then Int
   else
+    (* [classify] is only called on the elements of arrays, whose shape
+       [value_kind] has computed first: the cases where [value_kind] raises are
+       unreachable. *)
     match get_desc ty with
     | Tvar _ | Tunivar _ -> Any
     | Tmod _ ->
       Misc.fatal_error "Vicuna_traverse_typed_tree.classify: unexpected Tmod"
+      [@untested]
     | Tconstr (p, _args, _abbrev) -> (
       if Path.same p Predef.path_float
       then Float
@@ -135,26 +145,37 @@ let classify env ty : classification =
     | Tarrow _ | Ttuple _ | Tpackage _ | Tobject _ | Tnil | Tvariant _ -> Addr
     | Tlink _ ->
       raise (Vicuna_unsupported (Other "Unexpected type constructor Tlink"))
+      [@untested]
     | Tsubst _ ->
       raise (Vicuna_unsupported (Other "Unexpected type constructor Tsubst"))
+      [@untested]
     | Tpoly _ ->
       raise (Vicuna_unsupported (Other "Unexpected type constructor Tpoly"))
+      [@untested]
     | Tfield _ ->
       raise (Vicuna_unsupported (Other "Unexpected type constructor Tfield"))
-    | Tunboxed_tuple _ -> raise (Vicuna_unsupported Unboxed_products)
+      [@untested]
+    | Tunboxed_tuple _ ->
+      raise (Vicuna_unsupported Unboxed_products) [@untested]
     | Tof_kind _ ->
       raise (Vicuna_unsupported (Other "Unexpected type constructor Tof_kind"))
+      [@untested]
     | Tquote _ ->
       raise (Vicuna_unsupported (Other "Unexpected type constructor Tquote"))
+      [@untested]
     | Tsplice _ ->
       raise (Vicuna_unsupported (Other "Unexpected type constructor Tsplice"))
+      [@untested]
     | Tquote_eval _ ->
       raise
         (Vicuna_unsupported (Other "Unexpected type constructor Tquote_eval"))
+      [@untested]
     | Trepr _ ->
       raise (Vicuna_unsupported (Other "Unexpected type constructor Trepr"))
+      [@untested]
     | Tbox _ ->
       raise (Vicuna_unsupported (Other "Unexpected type constructor Tbox"))
+      [@untested]
 
 type can_be_float_array =
   | YesFloatArray
@@ -166,14 +187,23 @@ let array_type_kind env ty =
   | Tconstr (p, [elt_ty], _)
     when Path.same p Predef.path_array || Path.same p Predef.path_iarray -> (
     match classify env elt_ty with
-    | Any -> if Config.flat_float_array then MaybeFloatArray else NoFloatArray
-    | Float -> if Config.flat_float_array then YesFloatArray else NoFloatArray
+    (* The [else] branches only run in builds without flat float arrays. *)
+    | Any ->
+      if Config.flat_float_array then MaybeFloatArray
+      else NoFloatArray [@untested]
+    | Float ->
+      if Config.flat_float_array then YesFloatArray
+      else NoFloatArray [@untested]
     | Addr | Lazy -> NoFloatArray
     | Int -> NoFloatArray)
-  | Tconstr (p, [], _) when Path.same p Predef.path_floatarray -> YesFloatArray
+  (* Unreachable: [array_type_kind] is only called on [array] and [iarray]
+     types. *)
+  | Tconstr (p, [], _) when Path.same p Predef.path_floatarray [@untested] ->
+    YesFloatArray [@untested]
   | _ ->
     (* This can happen with e.g. Obj.field *)
     MaybeFloatArray
+    [@untested]
 
 let rec value_kind env (subst : value_shape Subst.t) ~visited ~depth ty :
     value_shape =
@@ -183,7 +213,9 @@ let rec value_kind env (subst : value_shape Subst.t) ~visited ~depth ty :
   let scty = scrape_ty env ty in
   match get_desc scty with
   | Tmod _ ->
+    (* Unreachable: [Tmod] is not the type of values (see [Types]). *)
     Misc.fatal_error "Vicuna_traverse_typed_tree.value_kind: unexpected Tmod"
+    [@untested]
   | Tconstr (p, _, _) when Path.same p Predef.path_int -> Imm
   | Tconstr (p, _, _) when Path.same p Predef.path_char -> Imm
   | Tconstr (p, _, _) when Path.same p Predef.path_unit -> Imm
@@ -232,8 +264,10 @@ let rec value_kind env (subst : value_shape Subst.t) ~visited ~depth ty :
           let depth = depth + 1 in
           value_kind_record env subst ~visited ~depth labels rep
         | Type_record_unboxed_product ([{ ld_type; _ }], _, _) ->
-          let depth = depth + 1 in
-          value_kind env subst ~visited ~depth ld_type
+          (* Unreachable: [scrape_ty] has unboxed it. *)
+          (let depth = depth + 1 in
+           value_kind env subst ~visited ~depth ld_type)
+          [@untested]
         | Type_record_unboxed_product (([] | _ :: _ :: _), _, _) ->
           raise (Vicuna_unsupported Unboxed_product_records)
         | Type_abstract _ -> Value
@@ -264,27 +298,36 @@ let rec value_kind env (subst : value_shape Subst.t) ~visited ~depth ty :
     then Value
     else
       match lookup_subst (get_id ty) subst with None -> Value | Some sh -> sh)
+  (* Unreachable: [scrape_ty] removes [Tpoly], [get_desc] follows [Tlink]s,
+     [Tsubst] only exists while copying types, and [Tfield] and [Tnil] are
+     only parts of object types. *)
   | Tpoly _ ->
     raise
       (Vicuna_unsupported
          (Other
             "Unexpected type constructor Tpoly; should have been handled by \
-             [scrape_ty]"))
+             [scrape_ty]")) [@untested]
   | Tfield _ ->
     raise (Vicuna_unsupported (Other "Unexpected type constructor Tfield"))
+    [@untested]
   | Tnil ->
     raise (Vicuna_unsupported (Other "Unexpected type constructor Tnil"))
+    [@untested]
   | Tlink _ ->
     raise (Vicuna_unsupported (Other "Unexpected type constructor Tlink"))
+    [@untested]
   | Tsubst _ ->
     raise (Vicuna_unsupported (Other "Unexpected type constructor Tsubst"))
+    [@untested]
   | Tof_kind _ ->
     raise (Vicuna_unsupported (Other "Unexpected type constructor Tof_kind"))
   | Tunboxed_tuple _ -> raise (Vicuna_unsupported Unboxed_products)
   | Tquote _ ->
     raise (Vicuna_unsupported (Other "Unexpected type constructor Tquote"))
   | Tsplice _ ->
+    (* Unreachable: splices only occur inside quotes, which raise above. *)
     raise (Vicuna_unsupported (Other "Unexpected type constructor Tsplice"))
+    [@untested]
   | Tquote_eval _ ->
     raise (Vicuna_unsupported (Other "Unexpected type constructor Tquote_eval"))
   | Trepr _ ->
@@ -296,10 +339,13 @@ let rec value_kind env (subst : value_shape Subst.t) ~visited ~depth ty :
 and value_kind_variant env subst ~visited ~depth
     (cstrs : Types.constructor_declaration list) rep =
   match rep with
-  | Variant_extensible -> raise (Vicuna_unsupported Extensible_variants)
+  | Variant_extensible ->
+    (* Unreachable: extensible types are [Type_open]. *)
+    raise (Vicuna_unsupported Extensible_variants) [@untested]
   | Variant_with_null -> raise (Vicuna_unsupported With_null_variants)
+  (* Unreachable: [scrape_ty] has unboxed it. *)
   | Variant_unboxed -> (
-    match cstrs with
+    match[@untested] cstrs with
     | [{ cd_args = Cstr_tuple [{ ca_type = ty; _ }]; _ }]
     | [{ cd_args = Cstr_record [{ ld_type = ty; _ }]; _ }] ->
       value_kind env subst ~visited ~depth ty
@@ -351,6 +397,7 @@ and value_kind_variant env subst ~visited ~depth
           raise
             (Vicuna_unsupported
                (Other "Expected at least one non-constant constructor"))
+          [@untested]
           (* See [Array.for_all Types.cstr_layout_is_constant], above *)
         | sh :: shs ->
           let shapes = List.fold_left (fun a b -> Or (a, b)) sh shs in
@@ -360,18 +407,24 @@ and value_kind_variant env subst ~visited ~depth
 
 and value_kind_record env subst ~visited ~depth
     (labels : Types.label_declaration list) rep =
+  (* The type of an inline record ([Record_inlined]) can't be written, so
+     it is never the type of an argument or result of an external, and
+     [scrape_ty] has unboxed [Record_unboxed] records: the cases for them are
+     unreachable, and so is [Record_dummy], which only exists while
+     [Typedecl] checks declarations. *)
   match rep with
   | Record_mixed _ ->
     raise (Vicuna_unsupported Mixed_records)
     (* TODO: To support these, we'll need to stop calling
        [value_kind] on all fields. *)
-  | Record_inlined (Null, _, _) -> raise (Vicuna_unsupported With_null_variants)
+  | Record_inlined (Null, _, _) ->
+    raise (Vicuna_unsupported With_null_variants) [@untested]
   | Record_undetermined | Record_variable _
   | Record_inlined (_, (Constructor_undetermined | Constructor_variable _), _)
     ->
     raise (Vicuna_unsupported Field_of_kind_any)
   | Record_unboxed | Record_inlined (_, _, Variant_unboxed) -> (
-    match labels with
+    match[@untested] labels with
     | [{ ld_type; _ }] -> value_kind env subst ~visited ~depth ld_type
     | [] | _ :: _ :: _ ->
       raise
@@ -388,21 +441,25 @@ and value_kind_record env subst ~visited ~depth
     let non_consts =
       match rep with
       | Record_inlined (Ordinary { runtime_tag; _ }, _, _) ->
-        Block (Some (runtime_tag, fields))
+        Block (Some (runtime_tag, fields)) [@untested]
       | Record_float -> FloatArray
       | Record_boxed -> Block (Some (0, fields))
-      | Record_inlined (Extension _, _, _) -> Block (Some (0, fields))
+      | Record_inlined (Extension _, _, _) ->
+        Block (Some (0, fields)) [@untested]
+      (* Unreachable: handled above. *)
       | Record_inlined (Null, _, _) ->
-        raise (Vicuna_unsupported With_null_variants)
+        raise (Vicuna_unsupported With_null_variants) [@untested]
       | Record_unboxed ->
         raise
           (Vicuna_unsupported
              (Other "Record_unboxed should have been handled above"))
-      | Record_mixed _ -> raise (Vicuna_unsupported Mixed_records)
+        [@untested]
+      | Record_mixed _ -> raise (Vicuna_unsupported Mixed_records) [@untested]
       | Record_ufloat -> FloatArray
-      | Record_dummy _ -> Misc.fatal_error "unexpected dummy representation"
+      | Record_dummy _ ->
+        Misc.fatal_error "unexpected dummy representation" [@untested]
       | Record_undetermined | Record_variable _ ->
-        Misc.fatal_error "unexpected variable representation"
+        Misc.fatal_error "unexpected variable representation" [@untested]
     in
     non_consts
 
@@ -452,7 +509,7 @@ let extract_external_declaration outp (v : value_description) =
       (* The compiler does not allow it. *)
       Misc.fatal_errorf "Missing name at %s:%d, found %s"
         v.val_loc.loc_start.pos_fname v.val_loc.loc_start.pos_lnum
-        v.val_name.txt
+        v.val_name.txt [@untested]
     | name :: "noalloc" :: name2 :: "float" :: _ -> name, name2
     | name :: "noalloc" :: name2 :: _ -> name, name2
     | name :: name2 :: "float" :: _ -> name, name2
