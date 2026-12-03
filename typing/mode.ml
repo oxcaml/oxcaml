@@ -4501,6 +4501,19 @@ module For_testing = struct
   [@@untested]
   (* Run by testsuite/tests/typing-modes/test_morph_compose.ml, a native test
      whose coverage isn't recorded. *)
+
+  (* For the unit tests in oxcaml/tests/typing *)
+  module Hint_morph = Hint_for_solver.Morph
+
+  module Lattices_mono = struct
+    include Lattices_mono
+
+    (* Boxed, as [morph] is abstract in the interface *)
+    type 'b to_ = To : ('a, 'b, neither) morph -> 'b to_
+
+    let morphs_to ~full obj =
+      List.map (fun (Lattices_mono.To f) -> To f) (morphs_to ~full obj)
+  end
 end
 
 module C = Lattices_mono
