@@ -469,6 +469,9 @@ let with_call_kind t call_kind =
 
 let with_args t args ~args_arity = { t with args; args_arity }
 
+let with_return_arity t return_arity =
+  if t.return_arity == return_arity then t else { t with return_arity }
+
 let inlining_arguments t = inlining_state t |> Inlining_state.arguments
 
 let probe t = t.probe
