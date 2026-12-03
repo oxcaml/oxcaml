@@ -27,10 +27,6 @@ concurrency:
 #  - Build merlin using OCaml 5.4, and then run the tests while pointing merlin at
 #    OxCaml's stdlib and ocamlc.
 #
-# The second step's result is not cached. It belongs to one commit, so only a
-# re-run of that commit could use it, and saving 1.4 GB for every commit
-# pushed the entries that other jobs share out of the repository's cache.
-#
 # The check can be skipped by adding the merlin-emergency-skip label to the PR.
 
 jobs:
