@@ -1709,7 +1709,19 @@ and cps_function env ~fid ~fuid ~let_bound ~(recursive : Recursive.t)
 
 and cps_switch acc env ccenv (switch : L.lambda_switch) ~condition_dbg
     ~scrutinee (k : Continuation.t) (k_exn : Continuation.t) : Expr_with_acc.t =
-  let fdo = Env.fdo_switch_counters env switch in
+  let branch_counters =
+    Env.fdo_branch_counters env
+      ~reserve:
+        (2 (* is_imm branch *)
+        + (1 + switch.sw_numconsts) (* const scrutinees, default first *)
+        + (1 + switch.sw_numblocks) (* block scrutinees, default first *))
+  in
+  let branch_annotations index =
+    Branch_annotations.with_fdo_annotation Branch_annotations.default
+      branch_counters.(index)
+  in
+  let first_const_edge = 2 in
+  let first_block_edge = first_const_edge + 1 + switch.sw_numconsts in
   let block_nums, sw_blocks = List.split switch.sw_blocks in
   List.iter
     (fun sw_tag ->
@@ -1734,9 +1746,10 @@ and cps_switch acc env ccenv (switch : L.lambda_switch) ~condition_dbg
        blocks that are not treated like variants; [Lswitch] can only be used \
        for variant matching"
       switch.sw_numblocks;
-  let convert_arms_rev env cases wrappers =
+  let convert_arms_rev env cases ~first_edge wrappers =
     List.fold_left
       (fun (consts_rev, wrappers) (arm, (action : L.lambda)) ->
+        let annotations = branch_annotations (first_edge + 1 + arm) in
         match action with
         | Lvar var ->
           assert (not (Env.is_mutable env var));
@@ -1748,10 +1761,12 @@ and cps_switch acc env ccenv (switch : L.lambda_switch) ~condition_dbg
           in
           let consts_rev =
             ( arm,
-              k,
-              Debuginfo.none,
-              None,
-              get_unarized_vars var env @ extra_args )
+              { IR.cont = k;
+                dbg = Debuginfo.none;
+                trap_action = None;
+                args = get_unarized_vars var env @ extra_args;
+                annotations
+              } )
             :: consts_rev
           in
           consts_rev, wrappers
@@ -1763,7 +1778,13 @@ and cps_switch acc env ccenv (switch : L.lambda_switch) ~condition_dbg
               (Env.extra_args_for_continuation env k)
           in
           let consts_rev =
-            (arm, k, Debuginfo.none, None, IR.Const cst :: extra_args)
+            ( arm,
+              { IR.cont = k;
+                dbg = Debuginfo.none;
+                trap_action = None;
+                args = IR.Const cst :: extra_args;
+                annotations
+              } )
             :: consts_rev
           in
           consts_rev, wrappers
@@ -1779,7 +1800,10 @@ and cps_switch acc env ccenv (switch : L.lambda_switch) ~condition_dbg
           let cont = Continuation.create () in
           let dbg = L.try_to_find_debuginfo action in
           let action acc ccenv = cps_tail acc env ccenv action k k_exn in
-          let consts_rev = (arm, cont, dbg, None, []) :: consts_rev in
+          let consts_rev =
+            (arm, { IR.cont; dbg; trap_action = None; args = []; annotations })
+            :: consts_rev
+          in
           let wrappers = (cont, action) :: wrappers in
           consts_rev, wrappers
         | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _ | Linstantiate _ ->
@@ -1790,9 +1814,13 @@ and cps_switch acc env ccenv (switch : L.lambda_switch) ~condition_dbg
     Flambda_kind.With_subkind.any_value
     (fun acc env ccenv scrutinee _arity ->
       let ccenv = CCenv.set_not_at_toplevel ccenv in
-      let consts_rev, wrappers = convert_arms_rev env switch.sw_consts [] in
+      let consts_rev, wrappers =
+        convert_arms_rev env switch.sw_consts ~first_edge:first_const_edge []
+      in
       let blocks_rev, wrappers =
-        convert_arms_rev env (List.combine block_nums sw_blocks) wrappers
+        convert_arms_rev env
+          (List.combine block_nums sw_blocks)
+          ~first_edge:first_block_edge wrappers
       in
       let consts = List.rev consts_rev in
       let blocks = List.rev blocks_rev in
@@ -1804,22 +1832,30 @@ and cps_switch acc env ccenv (switch : L.lambda_switch) ~condition_dbg
           let dbg = L.try_to_find_debuginfo action in
           let action acc ccenv = cps_tail acc env ccenv action k k_exn in
           let wrappers = (cont, action) :: wrappers in
-          Some (cont, dbg, None, []), wrappers
+          Some (cont, dbg), wrappers
+      in
+      (* The default arm of each side has its own counter. *)
+      let failaction_arm ~first_edge : IR.switch_arm option =
+        Option.map
+          (fun (cont, dbg) : IR.switch_arm ->
+            { cont;
+              dbg;
+              trap_action = None;
+              args = [];
+              annotations = branch_annotations first_edge
+            })
+          failaction
       in
       let const_switch : IR.switch =
         { numconsts = switch.sw_numconsts;
           consts;
-          failaction;
-          counters =
-            Option.map Fdo_instrumentation.Lambda_switch_counters.consts fdo
+          failaction = failaction_arm ~first_edge:first_const_edge
         }
       in
       let block_switch : IR.switch =
         { numconsts = switch.sw_numblocks;
           consts = blocks;
-          failaction;
-          counters =
-            Option.map Fdo_instrumentation.Lambda_switch_counters.blocks fdo
+          failaction = failaction_arm ~first_edge:first_block_edge
         }
       in
       let build_switch scrutinee wrappers =
@@ -1870,13 +1906,18 @@ and cps_switch acc env ccenv (switch : L.lambda_switch) ~condition_dbg
           let const_cont = Continuation.create () in
           let block_cont = Continuation.create () in
           let isint_switch : IR.switch =
+            let arm discriminant cont : int * IR.switch_arm =
+              ( discriminant,
+                { cont;
+                  dbg = condition_dbg;
+                  trap_action = None;
+                  args = [];
+                  annotations = branch_annotations discriminant
+                } )
+            in
             { numconsts = 2;
-              consts =
-                [ 0, block_cont, condition_dbg, None, [];
-                  1, const_cont, condition_dbg, None, [] ];
-              failaction = None;
-              counters =
-                Option.map Fdo_instrumentation.Lambda_switch_counters.is_int fdo
+              consts = [arm 0 block_cont; arm 1 const_cont];
+              failaction = None
             }
           in
           let is_scrutinee_int = Ident.create_local "is_scrutinee_int" in

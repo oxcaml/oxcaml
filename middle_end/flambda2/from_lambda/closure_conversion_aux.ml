@@ -83,14 +83,18 @@ module IR = struct
       callsite_counter : Fdo_counter.t option
     }
 
+  type switch_arm =
+    { cont : Continuation.t;
+      dbg : Debuginfo.t;
+      trap_action : trap_action option;
+      args : simple list;
+      annotations : Branch_annotations.t
+    }
+
   type switch =
     { numconsts : int;
-      consts :
-        (int * Continuation.t * Debuginfo.t * trap_action option * simple list)
-        list;
-      failaction :
-        (Continuation.t * Debuginfo.t * trap_action option * simple list) option;
-      counters : Fdo_instrumentation.Switch_counters.t option
+      consts : (int * switch_arm) list;
+      failaction : switch_arm option
     }
 
   let fprintf = Format.fprintf

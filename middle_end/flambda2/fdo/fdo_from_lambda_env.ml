@@ -53,5 +53,5 @@ let entry_annotation t = Fdo_instrumentation.entry_annotation t.instrumentation
 
 let call_counter t loc = Fdo_instrumentation.call t.instrumentation loc
 
-let switch_counters t switch =
-  Fdo_instrumentation.switch t.instrumentation switch
+let branch_counters t ~reserve =
+  Fdo_instrumentation.branches t.instrumentation ~reserve

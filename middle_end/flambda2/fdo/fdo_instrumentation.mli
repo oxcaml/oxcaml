@@ -43,33 +43,6 @@ val entry_annotation : t -> Fdo_annotation.With_body_hash.t
     given location. *)
 val call : t -> Lambda.scoped_location -> Fdo_counter.t
 
-(** The counters of the arms of a switch the translation emits. *)
-module Switch_counters : sig
-  type t
-
-  (** The counters of the arm of the given discriminant. A discriminant without
-      an arm of its own goes to the default arm, and gets its counters. *)
-  val case : t -> int -> Fdo_annotation.t
-
-  (** The counters of the default arm. *)
-  val failaction : t -> Fdo_annotation.t
-end
-
-(** The counters of the switches a [Lambda] switch translates to. *)
-module Lambda_switch_counters : sig
-  type t
-
-  (** Constants *)
-  val consts : t -> Switch_counters.t
-
-  (** Tags of the blocks *)
-  val blocks : t -> Switch_counters.t
-
-  (** Dispatch between [blocks] and [consts] on whether the scrutinee is an
-      immediate. Normally doesn't have counters, but if [blocks] or [consts]
-      collapse into a single arm, their counters are attached here instead. *)
-  val is_int : t -> Switch_counters.t
-end
-
-(** Counters on the arms of a given Lambda switch. *)
-val switch : t -> Lambda.lambda_switch -> Lambda_switch_counters.t
+(** Reserve [reserve] many indices upfront for the counters of a branching
+    construct. *)
+val branches : t -> reserve:int -> Fdo_annotation.t array

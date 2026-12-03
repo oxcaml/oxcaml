@@ -129,8 +129,10 @@ let fdo t = t.fdo
 let fdo_call_counter t loc =
   Option.map (fun fdo -> Fdo_from_lambda_env.call_counter fdo loc) t.fdo
 
-let fdo_switch_counters t switch =
-  Option.map (fun fdo -> Fdo_from_lambda_env.switch_counters fdo switch) t.fdo
+let fdo_branch_counters t ~reserve =
+  match t.fdo with
+  | None -> Array.make reserve Fdo_annotation.empty
+  | Some fdo -> Fdo_from_lambda_env.branch_counters fdo ~reserve
 
 let machine_width t = t.machine_width
 

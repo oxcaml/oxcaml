@@ -110,10 +110,11 @@ module Position : sig
   (** The entry of the given function, independent of its body. *)
   val create_function_entry : Function.t -> t
 
-  (** The edge to arm [arm] of the [index]th construct numbered in the given
-      function's Lambda body. *)
+  (** The branch edge numbered [index] in the given function's Lambda body. A
+      construct with several edges, such as a switch, takes a separate index for
+      each. *)
   val create_branch :
-    function_:Function.t -> body_hash:Body_hash.t -> index:int -> arm:int -> t
+    function_:Function.t -> body_hash:Body_hash.t -> index:int -> t
 
   (** The call that is the [index]th construct numbered in the given function's
       Lambda body. *)

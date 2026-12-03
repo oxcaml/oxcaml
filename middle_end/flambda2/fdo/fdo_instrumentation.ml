@@ -30,10 +30,11 @@ module FC = Fdo_counter
 module String = Misc.Stdlib.String
 
 (* Note: calls and switches that the translation introduces when going to
-   Flambda (e.g. bounds checks, or the dispatch on whether a variant is an
-   immediate) get no counters of their own, while those it first creates in
-   Lambda (e.g. the tests of a string switch, or the loops of [Array.blit]) are
-   numbered like the source's (see [Fdo_body_hash]). *)
+   Flambda (e.g. bounds checks) get no counters of their own, apart from the
+   dispatch on whether a variant is an immediate, which gets some of its
+   [Lambda] switch's (see [Lambda_to_flambda.cps_switch]). Those it first
+   creates in Lambda (e.g. the tests of a string switch, or the loops of
+   [Array.blit]) are numbered like the source's (see [Fdo_body_hash]). *)
 
 type t =
   { function_ : FC.Function.t;
@@ -125,119 +126,10 @@ let call t loc =
   in
   FC.of_position position
 
-module Switch_counters = struct
-  type t =
-    { case : int -> Fdo_annotation.t;
-      failaction : Fdo_annotation.t
-    }
-
-  let empty =
-    { case = (fun _ -> Fdo_annotation.empty);
-      failaction = Fdo_annotation.empty
-    }
-
-  let case t n = t.case n
-
-  let failaction t = t.failaction
-end
-
-module Lambda_switch_counters = struct
-  type t =
-    { consts : Switch_counters.t;
-      blocks : Switch_counters.t;
-      is_int : Switch_counters.t
-    }
-
-  let consts t = t.consts
-
-  let blocks t = t.blocks
-
-  let is_int t = t.is_int
-end
-
-(* CR yusumez: [Side] predicts the shape of the translated switch, as described
-   below. This can drift from what the actual translation does. Consider hooks
-   that [cps_switch] calls for the shape it chooses. *)
-
-(* CR yusumez: Simplify drops the counters of arms it merges into a single jump
-   (the [Mergeable] arms of [Simplify_switch_expr], e.g. when all the cases of a
-   side share an action), and [Side] doesn't predict this, so they don't go on
-   the dispatch either. *)
-
-(* The constant or the block side of a [Lambda] switch. A switch with both
-   translates to a switch per side behind the dispatch on whether the scrutinee
-   is an immediate. A side whose discriminants all go to one arm becomes a jump
-   (in [Closure_conversion.close_switch] or later), which has no counters, so
-   that arm's counters go on the dispatch instead. *)
-module Side = struct
-  type t =
-    { counters : Switch_counters.t;
-      single_arm : Fdo_annotation.t option
-          (** The counters of the only arm the side reaches, if there is one *)
-    }
-
-  let create ~cases ~num ~has_default ~counter ~failaction =
-    let case_set = List.map fst cases |> Numeric_types.Int.Set.of_list in
-    let counters : Switch_counters.t =
-      { case =
-          (fun n ->
-            if Numeric_types.Int.Set.mem n case_set
-            then counter n
-            else failaction);
-        failaction
-      }
-    in
-    (* Whether a discriminant has no case of its own. The keys of [cases] are
-       distinct and below [num]. *)
-    let reaches_default =
-      has_default && List.compare_length_with cases num < 0
-    in
-    let single_arm =
-      match cases, reaches_default with
-      | [], true -> Some failaction
-      | [(key, _)], false -> Some (counter key)
-      | [], false | _ :: _, true | _ :: _ :: _, false -> None
-    in
-    { counters; single_arm }
-
-  let switch_counters t =
-    match t.single_arm with
-    | None -> t.counters
-    | Some _ -> Switch_counters.empty
-
-  let dispatch_counters t =
-    Option.value t.single_arm ~default:Fdo_annotation.empty
-end
-
-(* Arm 0 of a [Lambda] switch is its default arm, followed by its constants and
-   then its tags. *)
-let switch t
-    ({ sw_numconsts; sw_consts; sw_numblocks; sw_blocks; sw_failaction } :
-      Lambda.lambda_switch) : Lambda_switch_counters.t =
-  let index = fresh_index t in
-  let counter arm =
-    FC.Position.create_branch ~function_:t.function_ ~body_hash:t.body_hash
-      ~index ~arm
-    |> FC.of_position |> Fdo_annotation.singleton
-  in
-  let has_default = Option.is_some sw_failaction in
-  (* We number the default arm as 0 followed by the consts and blocks. *)
-  let failaction = if has_default then counter 0 else Fdo_annotation.empty in
-  let side cases ~num ~first_arm =
-    Side.create ~cases ~num ~has_default
-      ~counter:(fun n -> counter (first_arm + n))
-      ~failaction
-  in
-  let consts = side sw_consts ~num:sw_numconsts ~first_arm:1 in
-  let blocks = side sw_blocks ~num:sw_numblocks ~first_arm:(1 + sw_numconsts) in
-  { consts = Side.switch_counters consts;
-    blocks = Side.switch_counters blocks;
-    is_int =
-      { case =
-          (function
-          | 0 -> Side.dispatch_counters blocks
-          | 1 -> Side.dispatch_counters consts
-          | _ -> Fdo_annotation.empty);
-        failaction = Fdo_annotation.empty
-      }
-  }
+let branches t ~reserve =
+  let first_index = t.next_index in
+  t.next_index <- first_index + reserve;
+  Array.init reserve (fun i ->
+      FC.Position.create_branch ~function_:t.function_ ~body_hash:t.body_hash
+        ~index:(first_index + i)
+      |> FC.of_position |> Fdo_annotation.singleton)
