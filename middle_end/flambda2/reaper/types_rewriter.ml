@@ -1410,14 +1410,16 @@ let rewrite_result_types context ~old_typing_env ~my_closure:func_my_closure
             ~var:(fun v field_source field_use ->
               let metadata =
                 match field_source, field_use with
-                | No_source, _ -> No_source
-                | One source, _ -> Single_source source
-                | Many, Unknown -> Many_sources_any_usage
+                | No_source, _ -> Or_unknown.Unknown
+                | One source, _ ->
+                  Or_unknown.Known (context, Single_source source)
+                | Many, Unknown ->
+                  Or_unknown.Known (context, Many_sources_any_usage)
                 | Many, Known flow_to ->
                   let usages = PTA.get_direct_usages db flow_to in
-                  Many_sources_usages usages
+                  Or_unknown.Known (context, Many_sources_usages usages)
               in
-              Variable.name v, (context, metadata))
+              Variable.name v, metadata)
             fields unboxed_fields allocation_point
         in
         let all_vars =
@@ -1437,8 +1439,23 @@ let rewrite_result_types context ~old_typing_env ~my_closure:func_my_closure
       match to_keep with
       | PTA.Delete -> (Flambda2_types.Rewriter.Pattern.any, kind), []
       | PTA.Keep ->
-        let metadata = context, metadata_for_name context var in
+        let metadata = metadata_for_name context var in
         let v = Flambda2_types.Rewriter.Var.create () in
+        let metadata =
+          let[@local] forget_type () = Or_unknown.Unknown in
+          match metadata with
+          | _ when Lazy.force forget_all_types -> forget_type ()
+          | At_least_one_source_no_usages -> forget_type ()
+          | Many_sources_usages (Usages m) when Code_id_or_name.Map.is_empty m
+            ->
+            forget_type ()
+          | No_source ->
+            (* No source, just forget the type to be safe. *)
+            forget_type ()
+          | Many_sources_usages (Usages _)
+          | Many_sources_any_usage | Single_source _ ->
+            Or_unknown.Known (context, metadata)
+        in
         let pat = Flambda2_types.Rewriter.Pattern.var v (name, metadata) in
         (pat, kind), [v]
   in
