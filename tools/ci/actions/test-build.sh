@@ -17,52 +17,99 @@
 # Ship a build to the build.yml jobs that test it on other machines.
 #
 #   test-build.sh pack ARCHIVE
-#     Pack what `make test-no-rebuild` reads: the install tree, the test
-#     tree, and the two configure outputs that the top-level Makefile
-#     includes. Run it where `make install_for_test` has succeeded.
+#     Pack the whole build as one file: what configure and make generated
+#     in the source tree, the install tree, the test tree and the build
+#     tree. Run it where `make install_for_test` has succeeded.
 #
-#   test-build.sh unpack ARCHIVE [SHA256]
+#   test-build.sh unpack ARCHIVE [SHA256] [VARIANT | --all]
 #     Unpack in a fresh checkout of the same commit, after checking that
 #     ARCHIVE has the digest SHA256, if given. ARCHIVE may also be a
 #     directory that holds the archive and nothing else.
+#     Without VARIANT, unpack what `make test-no-rebuild` reads: the
+#     install tree, the test tree, and the two configure outputs that the
+#     top-level Makefile includes.
+#     With a codegen variant (`base`, `sc`, ...), also unpack the generated
+#     files and the part of the build tree that the dune tests and the
+#     minimizer of that variant need: what the boot compiler is made of,
+#     and the build context of the variant. `make runtest-no-rebuild` and
+#     `make minimizer-no-rebuild` then run for that variant without
+#     building the compiler again; the other contexts are not there.
+#     With --all, unpack everything: the targets that need a build tree
+#     (`make install`, say) run as where the build was made.
+#
+#   test-build.sh rebuilt
+#     After tests ran in a tree that `unpack` made for a variant or with
+#     --all: fail if a file of the build tree has been written again since.
+#     Dune then executed rules of the build instead of using what was
+#     shipped, as it does when its cache setting (DUNE_CACHE), a tool of
+#     the opam switch or the C compiler differs from the builder's: the
+#     tests ran, but not on the build that the other jobs test.
 #
 # The trees contain absolute paths (shebangs, ld.conf, the compiler's
-# default library directory) and code compiled against the builder's C
-# library. They only work on a machine like the builder, in a checkout at
-# the same path. `pack` describes the builder in _runtest/BUILD_INFO, and
-# `unpack` reads that first: when this machine differs it fails and unpacks
-# nothing. An `unpack` that fails later leaves nothing either.
+# default library directory, the dune workspace files) and code compiled
+# against the builder's C library. They only work on a machine like the
+# builder, in a checkout at the same path. `pack` describes the builder in
+# _runtest/BUILD_INFO, and `unpack` reads that first: when this machine
+# differs it fails and unpacks nothing. An `unpack` that fails later leaves
+# nothing either. The build tree also needs what dune runs from outside
+# the tree where the builder had it: dune itself and the tools of the opam
+# switch.
+#
+# tar, find and grep are GNU's.
 
 set -euo pipefail
 usage() {
-  echo "Usage: $0 pack ARCHIVE | unpack ARCHIVE [SHA256]" >&2
+  echo "Usage: $0 pack ARCHIVE" >&2
+  echo "       $0 unpack ARCHIVE [SHA256] [VARIANT | --all]" >&2
+  echo "       $0 rebuilt" >&2
   exit 2
 }
 case ${1:-}/$# in
-  pack/2 | unpack/2 | unpack/3) ;;
+  pack/2 | unpack/2 | unpack/3 | unpack/4 | rebuilt/1) ;;
   *) usage ;;
 esac
 action=$1
-archive=$2
+archive=${2:-}
 
-# In the order of the archive: the makefiles before the trees, so that
-# `unpack` reads Makefile.config without them.
+# What `make test-no-rebuild` reads.
 packed=(Makefile.config Makefile.build_config _install _runtest)
 info=_runtest/BUILD_INFO
+# The build tree without what dune makes again by itself (its log and
+# traces, its lock, the sandboxes): its record of the rules that it ran,
+# what the boot compiler is made of, the links of dune's installations;
+# and the build contexts, _build/main and _build/main-<variant>.
+build_members=(_build/.db _build/.digest-db _build/_bootinstall
+  _build/default _build/install)
+# The files of the build tree as `unpack` left them, each with the time of
+# its last change, for `rebuilt`.
+record=_runtest/BUILD_FILES
 # What an `unpack` that does not finish leaves nothing of: the directory in
 # which it reads the description of the build, and what it has unpacked.
 staged=''
 unpacking=false
+unpacking_build=false
 cleanup() {
-  [ -z "$staged" ] || rm -rf -- "$staged"
+  local path
+  local trees=("${packed[@]}")
   if $unpacking; then
+    ! $unpacking_build || trees+=(_build)
     # The entries of a directory that the archive made without a
     # permission of its owner would stay: each directory gets them before
     # find looks inside it. find does not follow links.
-    find "${packed[@]}" -type d ! -perm -700 -exec chmod u+rwx {} \; \
+    find "${trees[@]}" -type d ! -perm -700 -exec chmod u+rwx {} \; \
       2>/dev/null || :
-    rm -rf -- "${packed[@]}"
+    rm -rf -- "${trees[@]}"
+    # The generated files, from the list that tar wrote of what it
+    # unpacked.
+    if [ -f "$staged/unpacked" ]; then
+      grep -v -e '^_build/' -e '^_install/' -e '^_runtest/' \
+        "$staged/unpacked" |
+        while IFS= read -r path; do
+          [ -d "$path" ] || rm -f -- "$path"
+        done
+    fi
   fi
+  [ -z "$staged" ] || rm -rf -- "$staged"
 }
 trap cleanup EXIT
 # The trees repeat a lot of code far apart: each codegen variant's native
@@ -115,9 +162,9 @@ describe_machine() {
   echo "libc=$version"
 }
 
-# Succeeds if every symbolic link of the packed trees resolves to a file
-# inside them. The trees hold tens of thousands of links, so this resolves
-# them all with a few processes.
+# Succeeds if every symbolic link of the install and test trees resolves to
+# a file inside them. The trees hold tens of thousands of links, so this
+# resolves them all with a few processes.
 links_stay_inside() {
   local root=$1
   find _install _runtest -type l -print0 |
@@ -138,11 +185,77 @@ need_gnu_tar() {
   esac
 }
 
+# Print the build contexts that are here, one per line.
+build_contexts() {
+  local context
+  for context in _build/main _build/main-*; do
+    [ ! -d "$context" ] || echo "$context"
+  done
+}
+
+# Print the members of the archive that are in the three trees, each
+# terminated by a NUL, in the order that makes the archive small.
+#
+# The build contexts of the codegen variants hold the same files, compiled
+# for another variant: bytecode and interfaces that are equal, native code
+# that is close. A context is gigabytes, so zstd finds none of that when
+# the contexts are packed one after the other. Here the same file of every
+# context is next to its copies, and so are the library trees that the
+# boot compiler builds for each variant.
+#
+# The install tree is made of hard links to files of the build tree, and
+# the test tree has hard links to both. tar packs every name as a file of
+# its own (--hard-dereference), so that any part of the archive can be
+# unpacked without the rest; such a file goes next to the file of the
+# build tree that it is a link to, where zstd finds all of it again.
+tree_members() {
+  local contexts
+  mapfile -t contexts < <(build_contexts)
+  [ ${#contexts[@]} -gt 0 ] ||
+    die "_build has no build context: run \`make install_for_test\` first"
+  find "${build_members[@]}" "${contexts[@]}" _install _runtest \
+    -printf '%y\t%i\t%n\t%p\n' |
+    awk -F '\t' '
+      # Where a file goes: with the files of the same path in the other
+      # contexts, for the files that every context has.
+      function place(path) {
+        if (match(path, "^_build/main(-[^/]+)?/"))
+          return "2/" substr(path, RLENGTH + 1)
+        if (match(path, "^_build/default/stdlib/build(_[^/]+)?/"))
+          return "1/stdlib/" substr(path, RLENGTH + 1)
+        if (index(path, "_build/") == 1) return "1/" path
+        return "3/" path
+      }
+      {
+        count++
+        path[count] = $4
+        own[count] = place($4)
+        if ($1 == "f" && $3 > 1) {
+          # A file with several names goes where its name in the build
+          # tree goes: the first one in this order, if it has several.
+          inode[count] = $2
+          rank = (index($4, "_build/") == 1) ? 0 : 1
+          if (!($2 in best) || rank < best_rank[$2] ||
+              (rank == best_rank[$2] && own[count] < best[$2])) {
+            best[$2] = own[count]
+            best_rank[$2] = rank
+          }
+        }
+      }
+      END {
+        for (i = 1; i <= count; i++)
+          print ((i in inode) ? best[inode[i]] : own[i]) "\t" path[i]
+      }' |
+    LC_ALL=C sort -t "$(printf '\t')" -k 1,1 -k 2,2 |
+    cut -f 2- |
+    tr '\n' '\0'
+}
+
 pack() {
-  local path prefix link target root
+  local path prefix link target root name
   need_gnu_tar
   root=$(pwd -P)
-  for path in "${packed[@]}"; do
+  for path in "${packed[@]}" "${build_members[@]}"; do
     [ -e "$path" ] ||
       die "$path is missing: run \`make install_for_test\` first"
   done
@@ -167,18 +280,52 @@ pack() {
     done < <(find _install _runtest -type l -print0)
     die "a link of the packed trees could not be resolved"
   fi
+  # The list of the members is sorted by lines of two fields.
+  name=$(find _build _install _runtest -name $'*[\t\n]*' -print -quit)
+  [ -z "$name" ] ||
+    die "the name of '$name' has a tab or a newline, which this script" \
+      "does not pack"
+  # A tree that `unpack` made has the record of that.
+  rm -f -- "$record"
   describe_machine Makefile.config > "$info"
-  # The description comes first, so that `unpack` reads it without the
-  # trees; it is then packed again where it is, in _runtest.
-  tar -cf - "$info" "${packed[@]}" |
+  # The description comes first, with the makefile that `unpack` describes
+  # the other machine with, so that it reads both without the rest; they
+  # are then packed again where they are. After them, what configure and
+  # make generated in the source tree, the dune workspace files and the
+  # files that dune rules read among it: the files that git ignores. A
+  # directory that git ignores as a whole is one of the three trees, or
+  # none of the build's.
+  {
+    printf '%s\0' "$info" Makefile.config
+    git ls-files -z --others --ignored --exclude-standard --directory |
+      grep -z -v -e '/$'
+    tree_members
+  } |
+    tar --null --no-recursion --hard-dereference -T - -cf - |
     zstd -q -T0 -3 "$zstd_window" -f -o "$archive"
   cat "$info"
-  echo "Packed ${packed[*]} into $archive:" \
+  echo "Packed the build into $archive:" \
     "$(du -h "$archive" | cut -f1) in $SECONDS s"
 }
 
+# Print the files of the build tree that are here, apart from dune's own
+# records, each after the time of its last change, sorted.
+build_files() {
+  local roots
+  mapfile -t roots < <(build_contexts)
+  [ ! -d _build/default ] || roots+=(_build/default)
+  [ ${#roots[@]} -gt 0 ] || die "there is no build tree here"
+  find "${roots[@]}" -type f -printf '%T@\t%p\n' | LC_ALL=C sort
+}
+
+# $1 is the digest of the archive or empty, $2 what to unpack of the build
+# tree: nothing if empty, the part of a codegen variant, or --all.
 unpack() {
-  local files path field actual expected differing=''
+  local digest=$1 what=$2
+  local files path field actual expected differing='' variants variant
+  local context
+  local absent=("${packed[@]}")
+  local selection=()
   need_gnu_tar
   if [ -d "$archive" ]; then
     # actions/download-artifact names the file after a header of the
@@ -190,15 +337,15 @@ unpack() {
     archive=${files[0]}
   fi
   [ -f "$archive" ] || die "$archive does not exist"
-  if [ $# -eq 1 ]; then
-    [[ $1 =~ ^[0-9a-f]{64}$ ]] || die "'$1' is not a SHA-256"
+  if [ -n "$digest" ]; then
     actual=$(sha256sum < "$archive")
     actual=${actual%% *}
-    [ "$actual" = "$1" ] ||
-      die "the SHA-256 of $archive is $actual, not $1: it is not the build" \
-        "to use"
+    [ "$actual" = "$digest" ] ||
+      die "the SHA-256 of $archive is $actual, not $digest: it is not the" \
+        "build to use"
   fi
-  for path in "${packed[@]}"; do
+  [ -z "$what" ] || absent+=(_build)
+  for path in "${absent[@]}"; do
     # -e is false for a link that points nowhere.
     [ ! -e "$path" ] && [ ! -L "$path" ] ||
       die "$path already exists: unpack in a fresh checkout"
@@ -229,16 +376,105 @@ unpack() {
       "(${differing# }: see the log of this step), so they cannot run" \
       "here and nothing was unpacked. Re-run all the jobs of the run, not" \
       "only the failed ones, so that the build is made again."
+  # What tar takes from the archive: the members named or, of the build
+  # tree, every member but those excluded.
+  read -ra variants <<< "$(sed -n 's/^CODEGEN_VARIANTS=//p' \
+    "$staged/Makefile.config")"
+  case $what in
+    '') selection=("${packed[@]}") ;;
+    --all) context=_build/main ;;
+    *)
+      case " base ${variants[*]} " in
+        *" $what "*) ;;
+        *) die "$archive has no build for the codegen variant '$what':" \
+             "it has base ${variants[*]}" ;;
+      esac
+      # Without the contexts of the other variants, nor the library trees
+      # that the boot compiler built for them.
+      selection=(--anchored)
+      for variant in base ${variants[@]+"${variants[@]}"}; do
+        if [ "$variant" = "$what" ]; then
+          continue
+        elif [ "$variant" = base ]; then
+          selection+=(--exclude=_build/main
+            --exclude=_build/default/stdlib/build)
+        else
+          selection+=("--exclude=_build/main-$variant"
+            "--exclude=_build/default/stdlib/build_$variant")
+        fi
+      done
+      if [ "$what" = base ]; then
+        context=_build/main
+      else
+        context=_build/main-$what
+      fi ;;
+  esac
   unpacking=true
-  zstd -q -d "$zstd_window" -c "$archive" | tar -xf -
+  [ -z "$what" ] || unpacking_build=true
+  zstd -q -d "$zstd_window" -c "$archive" |
+    tar -xf - -v --quoting-style=literal --delay-directory-restore \
+      ${selection[@]+"${selection[@]}"} > "$staged/unpacked"
   for path in "${packed[@]}" "$info"; do
     [ -e "$path" ] || die "$archive has no $path"
   done
+  if [ -n "$what" ]; then
+    for path in "${build_members[@]}" "$context"; do
+      [ -e "$path" ] || die "$archive has no $path"
+    done
+    build_files > "$record"
+  fi
   unpacking=false
-  echo "Unpacked $archive in $SECONDS s."
+  echo "Unpacked $archive in $SECONDS s:" \
+    "$(wc -l < "$staged/unpacked") files and directories."
+}
+
+rebuilt() {
+  local path count
+  [ -f "$record" ] ||
+    die "$record is missing: \`rebuilt\` is for a tree that \`unpack\`" \
+      "made for a codegen variant or with --all"
+  staged=$(mktemp -d)
+  build_files > "$staged/now"
+  # The files of the record that are still there, with another time.
+  LC_ALL=C comm -23 "$record" "$staged/now" | cut -f 2- |
+    while IFS= read -r path; do
+      [ ! -e "$path" ] || printf '%s\n' "$path"
+    done > "$staged/rewritten"
+  count=$(wc -l < "$staged/rewritten")
+  [ "$count" -gt 0 ] || return 0
+  echo "Files of the build tree that were written again after \`unpack\`" \
+    "($count, of which the first are):" >&2
+  head -n 10 "$staged/rewritten" >&2
+  die "dune executed rules of the build instead of using what was" \
+    "shipped: $count files of the build tree were written again here (the" \
+    "log of this step names the first). The tests ran, but not on the" \
+    "build that the other jobs test. Dune does that when its cache" \
+    "setting (DUNE_CACHE), a tool of the opam switch or the C compiler" \
+    "differs from the builder's."
 }
 
 case $action in
   pack) pack ;;
-  unpack) unpack "${@:3}" ;;
+  unpack)
+    digest=''
+    what=''
+    case $# in
+      3)
+        # A digest, or what to unpack of the build tree. Only hexadecimal
+        # digits are a digest that is not one.
+        if [[ $3 =~ ^[0-9a-f]{64}$ ]]; then
+          digest=$3
+        elif [[ $3 =~ ^[0-9a-fA-F]*$ ]]; then
+          die "'$3' is not a SHA-256"
+        else
+          what=$3
+        fi ;;
+      4)
+        [[ $3 =~ ^[0-9a-f]{64}$ ]] || die "'$3' is not a SHA-256"
+        [ -n "$4" ] || usage
+        digest=$3
+        what=$4 ;;
+    esac
+    unpack "$digest" "$what" ;;
+  rebuilt) rebuilt ;;
 esac
