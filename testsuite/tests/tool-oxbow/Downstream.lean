@@ -133,17 +133,10 @@ example
     obtain ⟨⟨⟩, -⟩ := valid
   cases signaturesRefineDependencies with | @cons evenSig _ evenValid _ _ signaturesRefineDependencies =>
   obtain ⟨⟩ := signaturesRefineDependencies
-  iterate 12
-    cases dependenciesInhabitTheirSignatures
-    rename_i dependency₁ dependency₂ _ _ wellTyped dependenciesInhabitTheirSignatures
-    obtain ⟨_, dependency₁⟩ := dependency₁
-    obtain ⟨_, dependency₂⟩ := dependency₂
-    obtain ⟨⟨⟩, ⟨⟩, -⟩ := wellTyped
-  cases dependenciesInhabitTheirSignatures with | @cons _ even₁ even₂ evenWellTyped _ _ _ dependenciesInhabitTheirSignatures =>
-  obtain ⟨⟩ := dependenciesInhabitTheirSignatures
   obtain ⟨evenSigName, evenSig⟩ := evenSig
-  obtain ⟨evenName₁, even₁⟩ := even₁; obtain ⟨evenName₂, even₂⟩ := even₂
   simp at evenValid; obtain ⟨⟨⟩, evenValid⟩ := evenValid
+  obtain ⟨even₁, tail₁, even₂, tail₂, rfl, rfl, evenWellTyped, -⟩ :=
+    dependenciesInhabitTheirSignatures.cons
   cases evenSig with simp at evenValid | signature evenAbsent evenPresent =>
   obtain ⟨evenAbsentValid, evenPresentValid⟩ := evenValid
   cases evenAbsent with simp at evenAbsentValid | cons evenT evenAbsent =>
@@ -189,7 +182,7 @@ example
   cases evenCreateCodomainArgArgs with simp at evenCreateValid | nil =>
   cases evenCreateCodomainArg with simp at evenCreateValid | inModule within index =>
   obtain ⟨⟨⟩, ⟨⟩⟩ := evenCreateValid
-  simp at evenWellTyped; obtain ⟨⟨⟩, ⟨⟨⟩, evenWellTyped⟩⟩ := evenWellTyped
+  simp at evenWellTyped
   obtain ⟨⟨⟨evenWellTyped, -, -⟩, -, -⟩, -, -⟩ := evenWellTyped
   cases evenWellTyped with | moduleRuntimeBlock evenWellTyped =>
   cases evenWellTyped with | cons createRelated _ =>
@@ -222,16 +215,10 @@ theorem implementationReducesToNone
     obtain ⟨⟨⟩, -⟩ := valid
   cases signaturesRefineDependencies with | @cons evenSig _ evenValid tailSig tailParametric signaturesRefineDependencies =>
   obtain ⟨⟩ := signaturesRefineDependencies
-  iterate 12
-    cases dependenciesInhabitTheirSignatures
-    rename_i dependency _ wellTyped dependenciesInhabitTheirSignatures
-    obtain ⟨_, dependency⟩ := dependency
-    obtain ⟨⟨⟩, -⟩ := wellTyped
-  cases dependenciesInhabitTheirSignatures with | @cons evenRelation even evenWellTyped tailRelations tailValues dependenciesInhabitTheirSignatures =>
-  obtain ⟨⟩ := dependenciesInhabitTheirSignatures
   obtain ⟨evenSigName, evenSig⟩ := evenSig
-  obtain ⟨evenName, even⟩ := even
   simp at evenValid; obtain ⟨⟨⟩, evenValid⟩ := evenValid
+  obtain ⟨even, tail, _, _, rfl, ⟨⟩, evenWellTyped, tailsRelated⟩ :=
+    dependenciesInhabitTheirSignatures.cons
   cases evenSig with simp at evenValid | signature evenAbsent evenPresent =>
   obtain ⟨evenAbsentValid, evenPresentValid⟩ := evenValid
   cases evenAbsent with simp at evenAbsentValid | cons evenT evenAbsent =>
@@ -280,15 +267,15 @@ theorem implementationReducesToNone
   cases createOddConclusionTypeArg with (try simp at createOddConclusionTypeValid) | object _ _ rest => (cases rest <;> simp at createOddConclusionTypeValid) | constr createOddConclusionTypeArg createOddConclusionTypeArgArgs =>
   cases createOddConclusionTypeArg with simp at createOddConclusionTypeValid | inModule within index =>
   obtain ⟨⟨⟨⟩, ⟨⟩⟩, ⟨⟩⟩ := createOddConclusionTypeValid
-  simp at evenWellTyped; obtain ⟨⟨⟩, evenWellTyped⟩ := evenWellTyped
+  simp at evenWellTyped
   obtain ⟨⟨⟨evenWellTyped, createOdd, -⟩, -, -⟩, -, -⟩ := evenWellTyped
   cases evenWellTyped with | @moduleRuntimeBlock even _ evenWellTyped =>
   cases evenWellTyped with | @cons evenCreate _ _ even _ evenWellTyped =>
   cases evenWellTyped with | @cons evenGet _ _ even _ evenWellTyped =>
   cases evenWellTyped with | emptyList =>
   simp at createOdd
-  obtain ⟨createThree, createThreeReduces, none, noneReduces, createThreeIsNone⟩ :=
-    createOdd (.immediate ⟨3⟩) .imm .top .top
+  obtain ⟨createThree, none, createThreeReduces, noneReduces, createThreeIsNone⟩ :=
+    createOdd (.immediate ⟨3⟩) .imm .top .top tail tail tailsRelated
       (.immediate ⟨1⟩) (Expr.reduceToValueWithFuel?.refinesReduction (fuel := 10) rfl)
       (.immediate ⟨1⟩) .alreadyReduced .imm
   cases S.deterministic noneReduces .alreadyReduced

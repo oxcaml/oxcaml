@@ -503,21 +503,14 @@ example
     obtain ⟨_, sig⟩ := sig
     obtain ⟨⟨⟩, -⟩ := valid
   obtain ⟨⟩ := signaturesRefineDependencies
-  cases dependenciesInhabitTheirSignatures with | @cons _ camlinternalFormatBasics₁ camlinternalFormatBasics₂ camlinternalFormatBasicsRelated _ _ _ dependenciesInhabitTheirSignatures =>
-  obtain ⟨_, camlinternalFormatBasics₁⟩ := camlinternalFormatBasics₁
-  obtain ⟨_, camlinternalFormatBasics₂⟩ := camlinternalFormatBasics₂
-  obtain ⟨⟨⟩, ⟨⟩, -⟩ := camlinternalFormatBasicsRelated
-  cases dependenciesInhabitTheirSignatures with | @cons _ stdlib₁ stdlib₂ stdlibRelated _ _ _ dependenciesInhabitTheirSignatures =>
-  obtain ⟨_, stdlib₁⟩ := stdlib₁
-  obtain ⟨_, stdlib₂⟩ := stdlib₂
-  obtain ⟨⟨⟩, ⟨⟩, stdlibRelated⟩ := stdlibRelated
   iterate 9
-    cases dependenciesInhabitTheirSignatures
-    rename_i dependency₁ dependency₂ _ _ related dependenciesInhabitTheirSignatures
-    obtain ⟨_, dependency₁⟩ := dependency₁
-    obtain ⟨_, dependency₂⟩ := dependency₂
-    obtain ⟨⟨⟩, ⟨⟩, -⟩ := related
-  obtain ⟨⟩ := dependenciesInhabitTheirSignatures
+    obtain ⟨_, _, _, _, rfl, rfl, -, dependenciesInhabitTheirSignatures⟩ :=
+      dependenciesInhabitTheirSignatures.cons
+  obtain ⟨stdlib₁, _, stdlib₂, _, rfl, rfl, stdlibRelated, dependenciesInhabitTheirSignatures⟩ :=
+    dependenciesInhabitTheirSignatures.cons
+  obtain ⟨_, _, _, _, rfl, rfl, -, dependenciesInhabitTheirSignatures⟩ :=
+    dependenciesInhabitTheirSignatures.cons
+  obtain ⟨rfl, rfl⟩ := dependenciesInhabitTheirSignatures.nil
   cases stdlibSig with simp at stdlibValid | signature stdlibAbsent stdlibPresent =>
   obtain ⟨-, stdlibPresentValid⟩ := stdlibValid
   have stdlibLength := congrArg List.length stdlibPresentValid
@@ -570,16 +563,28 @@ example
       kernel_rfl
     split
     next fields computedFields =>
-      intro typeVariables list listRelated _ _ f fRelated _ _
+      intro typeVariables list listRelated _ _ f fRelated _ _ dependencyValues₁ _ _
       rw [computedFields] at computed
-      exact
-        (congrArg (Reduce Step · (.immediate ⟨1⟩))
-          (congrFun (congrFun (Option.some.inj computed) f) list)).mpr
-          (lengthMap.holds
+      have substituted := congrFun (congrFun (Option.some.inj computed) f) list
+      simp only [Expr.substituteAll, Expr.substitute, lengthMapWithIndices, equality]
+        at substituted
+      have trueSubstituted (values : List ValueInLayout)
+          : values.foldr (fun x (acc : Expr) => acc.substituteExpr (.val x.value))
+              (.val (.immediate ⟨1#63⟩)) =
+            .val (.immediate ⟨1#63⟩) := by
+        induction values with
+        | nil => rfl
+        | cons _ _ tailSubstituted => simp only [List.foldr, tailSubstituted, Expr.substituteExpr]
+      refine ⟨.immediate ⟨1⟩, .immediate ⟨1⟩, ?_, ?_, .true⟩
+      · rw [substituted]
+        exact
+          lengthMap.holds
             (typeVariables 1).property
             (typeVariables 0).property
             fRelated
-            listRelated)
+            listRelated
+      · rw [trueSubstituted]
+        exact .alreadyReduced
     next computedNothing =>
       rw [computedNothing] at computed
       cases computed
@@ -595,16 +600,28 @@ example
       kernel_rfl
     split
     next fields computedFields =>
-      intro typeVariables list listRelated _ _ f fRelated _ _
+      intro typeVariables list listRelated _ _ f fRelated _ _ dependencyValues₁ _ _
       rw [computedFields] at computed
-      exact
-        (congrArg (Reduce Step · (.immediate ⟨1⟩))
-          (congrFun (congrFun (Option.some.inj computed) f) list)).mpr
-          (lengthMap.holds
+      have substituted := congrFun (congrFun (Option.some.inj computed) f) list
+      simp only [Expr.substituteAll, Expr.substitute, lengthMapWithIndices, equality]
+        at substituted
+      have trueSubstituted (values : List ValueInLayout)
+          : values.foldr (fun x (acc : Expr) => acc.substituteExpr (.val x.value))
+              (.val (.immediate ⟨1#63⟩)) =
+            .val (.immediate ⟨1#63⟩) := by
+        induction values with
+        | nil => rfl
+        | cons _ _ tailSubstituted => simp only [List.foldr, tailSubstituted, Expr.substituteExpr]
+      refine ⟨.immediate ⟨1⟩, .immediate ⟨1⟩, ?_, ?_, .true⟩
+      · rw [substituted]
+        exact
+          lengthMap.holds
             (typeVariables 1).property
             (typeVariables 0).property
             fRelated
-            listRelated)
+            listRelated
+      · rw [trueSubstituted]
+        exact .alreadyReduced
     next computedNothing =>
       rw [computedNothing] at computed
       cases computed
