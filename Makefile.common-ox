@@ -89,19 +89,22 @@ boot-compiler: _build/_bootinstall
 boot-runtest: boot-compiler
 	$(dune) build $(coverage_dune_flags) --force $(runtest_targets)
 
-# Coverage of the boot compilers by the tests that run under the dune test
-# rules and the unit tests of OXMUT_UNIT_TESTS (configure --with-oxmut, with
-# oxcov as the boot compiler; see HACKING.ox.adoc). As for make testing,
-# TEST= restricts the tests to one test of testsuite/tests and DIR= (or
-# OXMUT_DIR=) to one directory. The targets build the reports in
+# Coverage of the boot compilers by the coverage tests,
+# testsuite/tests/coverage, which run under the dune test rules, and the unit
+# tests of OXMUT_UNIT_TESTS (configure --with-oxmut, with oxcov as the boot
+# compiler; see HACKING.ox.adoc). Main's other tests don't take part: they
+# run under make test and make testing. TEST= restricts the tests to one test
+# of testsuite/tests/coverage/typing and DIR= (or OXMUT_DIR=) to one of its
+# directories (both relative to it). The targets build the reports in
 # _build/default on those tests (see the root dune file), which the
 # environment variables OXMUT_REPORT_TESTS and OXMUT_REPORT_UNIT_TESTS
 # restrict to them. The reports are only made when all those tests pass.
 OXMUT_DIR ?=
 OXMUT_UNIT_TESTS ?= oxcaml/tests/typing
 oxmut_dir = $(patsubst %/,%,$(or $(DIR),$(OXMUT_DIR)))
-oxmut_subdir = $(or $(TEST:testsuite/tests/%=%),$(oxmut_dir:testsuite/tests/%=%))
-oxmut_tests = testsuite/run$(if $(oxmut_subdir),/$(oxmut_subdir))
+oxmut_subdir = $(patsubst coverage/typing/%,%,\
+  $(or $(TEST:testsuite/tests/%=%),$(oxmut_dir:testsuite/tests/%=%)))
+oxmut_tests = testsuite/run/coverage$(if $(oxmut_subdir),/typing/$(oxmut_subdir))
 oxmut_test_targets = $(if $(TEST),@@$(oxmut_tests),@$(oxmut_tests)/test) \
   @$(OXMUT_UNIT_TESTS)/oxmut-coverage
 oxmut_targets = $(oxmut_test_targets) @oxmut-report
@@ -134,18 +137,37 @@ oxmut-coverage: boot-compiler
 	ulimit -c 0; $(oxmut_env) $(dune) build $(oxmut_targets)
 	cat _build/default/oxmut-report.txt
 
+# The coverage as annotated source (see oxmut_annotate.ml): HTML, and the
+# unhit points
+.PHONY: oxmut-coverage-html
+oxmut-coverage-html: export DUNE_CACHE = disabled
+oxmut-coverage-html: boot-compiler
+	$(oxmut_check)
+	ulimit -c 0; $(oxmut_env) $(dune) build $(oxmut_test_targets) @oxmut-html
+	@echo See _build/default/oxmut-coverage/index.html
+
+.PHONY: oxmut-coverage-unhit
+oxmut-coverage-unhit: export DUNE_CACHE = disabled
+oxmut-coverage-unhit: boot-compiler
+	$(oxmut_check)
+	ulimit -c 0; $(oxmut_env) $(dune) build $(oxmut_test_targets) \
+	  oxmut-unhit.txt
+	@cat _build/default/oxmut-unhit.txt
+
 # A polling version of oxmut-coverage, which keeps the report up to date as
 # the tests and the compilers change. It uses the build cache: the coverage
 # records it restores are those that running the tests would write, but for
 # the sandbox paths in the command lines that they record. After each build in
 # which the tests pass, it prints the total (@oxmut-summary); when one fails,
 # it prints the failure instead, and the reports in _build/default are left
-# from the last build in which they all passed.
+# from the last build in which they all passed. OXMUT_WATCH="html unhit" also
+# keeps the HTML up to date and prints the unhit points.
+OXMUT_WATCH ?=
 .PHONY: coverage-watch
 coverage-watch: _build/_bootinstall
 	$(oxmut_check)
 	ulimit -c 0; $(oxmut_env) $(dune) build -w @testsuite/gen/test_dirs \
-	  $(oxmut_test_targets) @oxmut-summary
+	  $(oxmut_test_targets) @oxmut-summary $(addprefix @oxmut-,$(OXMUT_WATCH))
 
 compiler: boot-compiler
 	SYSTEM=$(SYSTEM) MODEL=$(MODEL) \

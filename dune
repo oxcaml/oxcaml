@@ -1292,7 +1292,8 @@
 ; The coverage report (configure --with-oxmut, see "Coverage" in
 ; HACKING.ox.adoc) of the boot compilers by the tests whose coverage records
 ; (<test>.hits) the globs OXMUT_REPORT_TESTS and OXMUT_REPORT_UNIT_TESTS
-; match, with .hits appended; make oxmut-coverage and make coverage-watch set
+; match, with .hits appended, by default the coverage tests and the unit tests
+; of oxcaml/tests/typing; make oxmut-coverage and make coverage-watch set
 ; them. Building it runs those tests; a test that fails writes no record, so
 ; the report is only made when they all pass.
 
@@ -1307,7 +1308,7 @@
   (:exes boot_ocamlopt.exe main_native.exe
    oxcaml/testsuite/tools/boot/oxpect.exe)
   (:hits
-   (glob_files_rec %{env:OXMUT_REPORT_TESTS=testsuite/run/*}.hits)
+   (glob_files_rec %{env:OXMUT_REPORT_TESTS=testsuite/run/coverage/*}.hits)
    (glob_files_rec %{env:OXMUT_REPORT_UNIT_TESTS=oxcaml/tests/typing/*}.hits)))
  (action
   (with-stdout-to
@@ -1326,3 +1327,68 @@
   (universe))
  (action
   (run head -n 2 %{dep:oxmut-report.txt})))
+
+; The coverage report as annotated source (oxmut_annotate.ml), on the same
+; tests as oxmut-report: oxmut-coverage/index.html and a page per file
+; (@oxmut-html), and the unhit points, as a compiler prints errors
+; (oxmut-unhit.txt, printed by @oxmut-unhit). The points are in the files of
+; typing/.
+
+(rule
+ (target oxmut-points.txt)
+ (enabled_if
+  (= %{context_name} "default"))
+ (deps
+  Makefile.config
+  (:exes boot_ocamlopt.exe main_native.exe
+   oxcaml/testsuite/tools/boot/oxpect.exe))
+ (action
+  (with-stdout-to
+   %{target}
+   (run sh %{dep:oxcaml/testsuite/tools/oxmut_report.sh} -list
+    Makefile.config %{exes} --))))
+
+(rule
+ (alias oxmut-html)
+ (targets
+  (dir oxmut-coverage))
+ (enabled_if
+  (= %{context_name} "default"))
+ (deps
+  oxmut-points.txt
+  (glob_files typing/*.ml)
+  (:hits
+   (glob_files_rec %{env:OXMUT_REPORT_TESTS=testsuite/run/coverage/*}.hits)
+   (glob_files_rec %{env:OXMUT_REPORT_UNIT_TESTS=oxcaml/tests/typing/*}.hits)))
+ (action
+  (run %{dep:oxcaml/testsuite/tools/boot/oxmut_annotate.exe} -html
+   oxmut-coverage oxmut-points.txt %{hits})))
+
+(rule
+ (target oxmut-unhit.txt)
+ (enabled_if
+  (= %{context_name} "default"))
+ (deps
+  oxmut-points.txt
+  (glob_files typing/*.ml)
+  (:hits
+   (glob_files_rec %{env:OXMUT_REPORT_TESTS=testsuite/run/coverage/*}.hits)
+   (glob_files_rec %{env:OXMUT_REPORT_UNIT_TESTS=oxcaml/tests/typing/*}.hits)))
+ (action
+  (with-stdout-to
+   %{target}
+   (run %{dep:oxcaml/testsuite/tools/boot/oxmut_annotate.exe} -unhit
+    oxmut-points.txt %{hits}))))
+
+; Printed on every build, even if it hasn't changed, so that building the
+; alias always shows the current result.
+
+(rule
+ (alias oxmut-unhit)
+ (enabled_if
+  (= %{context_name} "default"))
+ (deps
+  (universe)
+  oxmut-unhit.txt)
+ (action
+  (cat oxmut-unhit.txt)))

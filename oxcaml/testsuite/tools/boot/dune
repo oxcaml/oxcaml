@@ -12,3 +12,13 @@
   oxcaml_common)
  (ocamlopt_flags (:standard -I +unix unix.cmxa))
  (modules oxpect))
+
+; The coverage report as annotated source (configure --with-oxmut, see
+; "Coverage" in HACKING.ox.adoc and the root dune file).
+
+(executable
+ (name oxmut_annotate)
+ (modes native)
+ (enabled_if (<> %{context_name} main))
+ (libraries ocamlcommon)
+ (modules oxmut_annotate))
