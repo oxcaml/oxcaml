@@ -4640,7 +4640,7 @@ let bind_unit name intf env =
       IdTbl.add id (Mod_persistent { bound_to = Some intf }) env.modules;
     summary = Env_bind (env.summary, name, intf) }
 
-let open_hidden_module ~loc intf env =
+let open_global ~loc intf env =
   let name = Compilation_unit.Name.to_string intf in
   if in_current_unit_and_stage ~name ~stage:env.stage then
     lookup_error loc env (Unbound_module (Lident name, None))
