@@ -74,33 +74,10 @@ abbrev actualRelation {Step} [S : StepRelation Step] : PER Value :=
 example {Step} [S : StepRelation Step]
     : @actualRelation Step S = @expectedRelation := by simp
 
-def expectedValue (threeOpt : Value) : Value :=
-  .tagZeroImmutableBlock [threeOpt]
-
-theorem implementationReducesToValueIfEvenCreateDoes
-    {Step : Expr → Expr → Prop} {evenCreateLayout : Layout} {evenCreateBody : Expr}
-    (threeRepresentable : evenCreateLayout.CanRepresent (.immediate { bitsAboveLsb := 3 }))
-    {restOfEven value}
-    (evenCreateReduction
-      : let evenCreate : Value := .closure evenCreateLayout evenCreateBody
-        let even : Value := .tagZeroImmutableBlock (evenCreate :: restOfEven)
-        Reduce Step
-          (Oxbow.Extracted.Downstream.implementation.substituteCompilationUnits!
-            [("Even", even)])
-          value)
-    : ∃ threeOpt,
-        Reduce Step
-          (evenCreateBody.substitute (.immediate { bitsAboveLsb := 3 }) threeRepresentable)
-          threeOpt ∧
-        value = .tagZeroImmutableBlock [threeOpt] := by
-  sorry
-
-theorem implementationReducesToValue
-    : ∃ threeOpt,
-      Oxbow.Extracted.Downstream.implementation.mustReduceTo
-        (expectedValue threeOpt)
+theorem implementationReducesToNone
+    : Oxbow.Extracted.Downstream.implementation.mustReduceTo
+        (.tagZeroImmutableBlock [.immediate ⟨0⟩])
         Oxbow.Extracted.Downstream.dependencies := by
-  refine ⟨sorry, ?_⟩ /- CR wsturgeon: replace with `constructor` -/
   intro
     Step S refinedSignatures signaturesRefineDependencies context dependencies
     dependenciesInhabitTheirSignatures implementation
@@ -138,41 +115,57 @@ theorem implementationReducesToValue
   obtain ⟨evenTArity, evenT⟩ := evenT
   cases evenTArity with simp at evenTValid | zero =>
   cases evenT with simp at evenTValid | abstract evenT =>
-  obtain ⟨⟩ := evenTValid
   cases evenPresent with simp at evenPresentValid | cons evenCreate evenPresent =>
   cases evenPresent with simp at evenPresentValid | cons evenGet evenPresent =>
   cases evenPresent with simp at evenPresentValid | nil =>
-  obtain ⟨evenCreateValid, evenGetValid⟩ := evenPresentValid
-  cases evenCreate with simp at evenCreateValid | val evenCreate =>
-  cases evenCreate with (try simp at evenCreateValid) | object _ _ rest => (cases rest <;> simp at evenCreateValid) | arrow evenCreateDomain evenCreateCodomain =>
-  cases evenCreateDomain with (try simp at evenCreateValid) | object _ _ rest => (cases rest <;> simp at evenCreateValid) | constr evenCreateDomain evenCreateDomainArgs =>
-  cases evenCreateDomain with simp at evenCreateValid | predef evenCreateDomain =>
-  cases evenCreateDomain with simp at evenCreateValid | int =>
-  cases evenCreateDomainArgs with simp at evenCreateValid | nil =>
-  cases evenCreateCodomain with (try simp at evenCreateValid) | object _ _ rest => (cases rest <;> simp at evenCreateValid) | constr evenCreateCodomain evenCreateCodomainArgs =>
-  cases evenCreateCodomain with simp at evenCreateValid | predef evenCreateCodomain =>
-  cases evenCreateCodomain with simp at evenCreateValid | option =>
-  cases evenCreateCodomainArgs with simp at evenCreateValid | cons evenCreateCodomainArg evenCreateCodomainArgs =>
-  cases evenCreateCodomainArgs with simp at evenCreateValid | nil =>
-  cases evenCreateCodomainArg with (try simp at evenCreateValid) | object _ _ rest => (cases rest <;> simp at evenCreateValid) | constr evenCreateCodomainArg evenCreateCodomainArgArgs =>
-  cases evenCreateCodomainArg with simp at evenCreateValid | inModule within index =>
-  obtain ⟨⟨⟨⟩, ⟨⟩⟩, ⟨⟩⟩ := evenCreateValid
+  obtain ⟨getIsEvenFlag⟩ := getIsEvenLaw
+  obtain ⟨createEvenFlag⟩ := createEvenLaw
+  obtain ⟨createOddFlag, createOddLayouts, createOddParams, createOddAssumptions, createOddConclusion⟩ := createOddLaw
+  simp at getIsEvenLawValid createEvenLawValid createOddLawValid
+  obtain ⟨⟨⟩, -⟩ := getIsEvenLawValid
+  obtain ⟨⟨⟩, -⟩ := createEvenLawValid
+  obtain ⟨⟨⟩, ⟨⟩, createOddParamsValid, createOddAssumptionsValid, createOddConclusionValid⟩ := createOddLawValid
+  obtain ⟨createOddParam, rfl, createOddParamValid⟩ := createOddParamsValid
+  obtain ⟨createOddAssumption, rfl, createOddAssumptionValid⟩ := createOddAssumptionsValid
+  cases createOddParam with (try simp at createOddParamValid) | object _ _ rest => (cases rest <;> simp at createOddParamValid) | constr createOddParam createOddParamArgs =>
+  cases createOddParam with simp at createOddParamValid | predef createOddParam =>
+  cases createOddParam with simp at createOddParamValid | int =>
+  cases createOddParamArgs with simp at createOddParamValid | nil =>
+  cases createOddAssumption with simp at createOddAssumptionValid | comparesEqual createOddAssumptionType lhs rhs =>
+  obtain ⟨createOddAssumptionTypeValid, rfl, rfl⟩ := createOddAssumptionValid
+  cases createOddAssumptionType with (try simp at createOddAssumptionTypeValid) | object _ _ rest => (cases rest <;> simp at createOddAssumptionTypeValid) | constr createOddAssumptionType createOddAssumptionTypeArgs =>
+  cases createOddAssumptionType with simp at createOddAssumptionTypeValid | predef createOddAssumptionType =>
+  cases createOddAssumptionType with simp at createOddAssumptionTypeValid | int =>
+  cases createOddAssumptionTypeArgs with simp at createOddAssumptionTypeValid | nil =>
+  cases createOddConclusion with simp at createOddConclusionValid | comparesEqual createOddConclusionType lhs rhs =>
+  obtain ⟨createOddConclusionTypeValid, rfl, rfl⟩ := createOddConclusionValid
+  cases createOddConclusionType with (try simp at createOddConclusionTypeValid) | object _ _ rest => (cases rest <;> simp at createOddConclusionTypeValid) | constr createOddConclusionType createOddConclusionTypeArgs =>
+  cases createOddConclusionType with simp at createOddConclusionTypeValid | predef createOddConclusionType =>
+  cases createOddConclusionType with simp at createOddConclusionTypeValid | option =>
+  cases createOddConclusionTypeArgs with simp at createOddConclusionTypeValid | cons createOddConclusionTypeArg createOddConclusionTypeArgs =>
+  cases createOddConclusionTypeArgs with simp at createOddConclusionTypeValid | nil =>
+  cases createOddConclusionTypeArg with (try simp at createOddConclusionTypeValid) | object _ _ rest => (cases rest <;> simp at createOddConclusionTypeValid) | constr createOddConclusionTypeArg createOddConclusionTypeArgArgs =>
+  cases createOddConclusionTypeArg with simp at createOddConclusionTypeValid | inModule within index =>
+  obtain ⟨⟨⟨⟩, ⟨⟩⟩, ⟨⟩⟩ := createOddConclusionTypeValid
   simp at evenWellTyped; obtain ⟨⟨⟩, evenWellTyped⟩ := evenWellTyped
-  iterate 3 obtain ⟨evenWellTyped, -, -⟩ := evenWellTyped
+  obtain ⟨⟨⟨evenWellTyped, createOdd, -⟩, -, -⟩, -, -⟩ := evenWellTyped
   cases evenWellTyped with | @moduleRuntimeBlock even _ evenWellTyped =>
-  cases evenWellTyped with | @cons evenCreate _ evenCreateWellTyped even _ evenWellTyped =>
-  cases evenWellTyped with | @cons evenGet _ evenGetWellTyped even _ evenWellTyped =>
+  cases evenWellTyped with | @cons evenCreate _ _ even _ evenWellTyped =>
+  cases evenWellTyped with | @cons evenGet _ _ even _ evenWellTyped =>
   cases evenWellTyped with | emptyList =>
-  cases evenCreateWellTyped with | @closure _ evenCreate _ evenCreateWellTyped =>
-  cases evenCreateWellTyped with | extensionality evenCreateRespectsLayout evenCreateWellTyped₁ =>
-  simp at evenCreateWellTyped₁
+  simp at createOdd
+  obtain ⟨createThree, createThreeReduces, none, noneReduces, createThreeIsNone⟩ :=
+    createOdd (.immediate ⟨3⟩) .imm .top .top
+      (.immediate ⟨1⟩) (Expr.reduceToValueWithFuel?.refinesReduction (fuel := 10) rfl)
+      (.immediate ⟨1⟩) .alreadyReduced .imm
+  cases S.deterministic noneReduces .alreadyReduced
+  cases createThreeIsNone
   simp
   apply Reduce.step; apply S.letBinding; apply S.applyFunc; apply S.fieldValues; rfl
-  apply Reduce.step; apply S.letBinding; apply S.applyValues
-  exact evenCreateRespectsLayout .imm
-  specialize @evenCreateWellTyped₁ (.immediate ⟨3#63⟩) (.immediate ⟨3#63⟩) (by constructor)
-  apply Reduce.step; apply S.letBinding
-  all_goals sorry /- CR-soon wsturgeon: use extensionality -/
+  apply Reduce.afterSteps (Steps.letBinding (Reduce.toSteps createThreeReduces) _)
+  apply Reduce.step; apply S.letBindingValue (.value (.nonNull (.variantImmediate (by simp))))
+  apply Reduce.step; apply S.makeBlock; rfl
+  exact .alreadyReduced
 
 example
     : Oxbow.Extracted.Downstream.implementation.wellTyped
@@ -183,69 +176,38 @@ example
     dependencies₂ dependenciesInhabitTheirSignatures implementation₁
     implementation₂ v₁ reduction₁ v₂ reduction₂
   subst context implementation₁ implementation₂
+  obtain ⟨⟩ :=
+    S.deterministic reduction₁
+      (implementationReducesToNone signaturesRefineDependencies
+        (dependenciesInhabitTheirSignatures.ForAllPairs fun {a b c} related => by
+          obtain ⟨_, _⟩ := a; obtain ⟨_, _⟩ := b; obtain ⟨_, _⟩ := c
+          obtain ⟨namesAgree, -, related⟩ := related
+          exact ⟨namesAgree, PER.transitive _ related (PER.symmetric _ related)⟩))
+  obtain ⟨⟩ :=
+    S.deterministic reduction₂
+      (implementationReducesToNone signaturesRefineDependencies
+        (dependenciesInhabitTheirSignatures.flip.ForAllPairs
+          fun {a c b} related => by
+            obtain ⟨_, _⟩ := a; obtain ⟨_, _⟩ := b; obtain ⟨_, _⟩ := c
+            obtain ⟨namesAgree₀₁, namesAgree₁₂, related⟩ := related
+            exact
+              ⟨namesAgree₀₁.trans namesAgree₁₂,
+                PER.transitive _ (PER.symmetric _ related) related⟩))
   iterate 12
     cases signaturesRefineDependencies
     rename_i sig _ valid signaturesRefineDependencies
     obtain ⟨_, sig⟩ := sig
     obtain ⟨⟨⟩, -⟩ := valid
-  cases signaturesRefineDependencies with | @cons evenSig _ evenValid tailSig tailParametric signaturesRefineDependencies =>
+  cases signaturesRefineDependencies with | @cons evenSig _ evenValid _ _ signaturesRefineDependencies =>
   obtain ⟨⟩ := signaturesRefineDependencies
-  iterate 12
-    cases dependenciesInhabitTheirSignatures
-    rename_i dependency₁ dependency₂ _ _ wellTyped dependenciesInhabitTheirSignatures
-    obtain ⟨_, dependency₁⟩ := dependency₁
-    obtain ⟨_, dependency₂⟩ := dependency₂
-    obtain ⟨⟨⟩, ⟨⟩, -⟩ := wellTyped
-  cases dependenciesInhabitTheirSignatures with | @cons evenRelation even₁ even₂ evenWellTyped tailRelations tailValues₁ tailValues₂ dependenciesInhabitTheirSignatures =>
-  obtain ⟨⟩ := dependenciesInhabitTheirSignatures
   obtain ⟨evenSigName, evenSig⟩ := evenSig
-  obtain ⟨evenName₁, even₁⟩ := even₁; obtain ⟨evenName₂, even₂⟩ := even₂
   simp at evenValid; obtain ⟨⟨⟩, evenValid⟩ := evenValid
   cases evenSig with simp at evenValid | signature evenAbsent evenPresent =>
-  obtain ⟨evenAbsentValid, evenPresentValid⟩ := evenValid
-  cases evenAbsent with simp at evenAbsentValid | cons evenT evenAbsent =>
-  cases evenAbsent with simp at evenAbsentValid | cons getIsEvenLaw evenAbsent =>
-  cases evenAbsent with simp at evenAbsentValid | cons createEvenLaw evenAbsent =>
-  cases evenAbsent with simp at evenAbsentValid | cons createOddLaw evenAbsent =>
-  cases evenAbsent with simp at evenAbsentValid | nil =>
-  obtain ⟨evenTValid, getIsEvenLawValid, createEvenLawValid, createOddLawValid⟩ :=
-    evenAbsentValid
+  cases evenAbsent with simp at evenValid | cons evenT evenAbsent =>
+  obtain ⟨⟨evenTValid, -⟩, -⟩ := evenValid
   cases evenT with simp at evenTValid | typeDecl evenT =>
-  cases getIsEvenLaw with simp at getIsEvenLawValid | law getIsEvenLaw =>
-  cases createEvenLaw with simp at createEvenLawValid | law createEvenLaw =>
-  cases createOddLaw with simp at createOddLawValid | law createOddLaw =>
   obtain ⟨evenTArity, evenT⟩ := evenT
   cases evenTArity with simp at evenTValid | zero =>
   cases evenT with simp at evenTValid | abstract evenT =>
-  obtain ⟨⟩ := evenTValid
-  cases evenPresent with simp at evenPresentValid | cons evenCreate evenPresent =>
-  cases evenPresent with simp at evenPresentValid | cons evenGet evenPresent =>
-  cases evenPresent with simp at evenPresentValid | nil =>
-  obtain ⟨evenCreateValid, evenGetValid⟩ := evenPresentValid
-  cases evenCreate with simp at evenCreateValid | val evenCreate =>
-  cases evenCreate with (try simp at evenCreateValid) | object _ _ rest => (cases rest <;> simp at evenCreateValid) | arrow evenCreateDomain evenCreateCodomain =>
-  cases evenCreateDomain with (try simp at evenCreateValid) | object _ _ rest => (cases rest <;> simp at evenCreateValid) | constr evenCreateDomain evenCreateDomainArgs =>
-  cases evenCreateDomain with simp at evenCreateValid | predef evenCreateDomain =>
-  cases evenCreateDomain with simp at evenCreateValid | int =>
-  cases evenCreateDomainArgs with simp at evenCreateValid | nil =>
-  cases evenCreateCodomain with (try simp at evenCreateValid) | object _ _ rest => (cases rest <;> simp at evenCreateValid) | constr evenCreateCodomain evenCreateCodomainArgs =>
-  cases evenCreateCodomain with simp at evenCreateValid | predef evenCreateCodomain =>
-  cases evenCreateCodomain with simp at evenCreateValid | option =>
-  cases evenCreateCodomainArgs with simp at evenCreateValid | cons evenCreateCodomainArg evenCreateCodomainArgs =>
-  cases evenCreateCodomainArgs with simp at evenCreateValid | nil =>
-  cases evenCreateCodomainArg with (try simp at evenCreateValid) | object _ _ rest => (cases rest <;> simp at evenCreateValid) | constr evenCreateCodomainArg evenCreateCodomainArgArgs =>
-  cases evenCreateCodomainArgArgs with simp at evenCreateValid | nil =>
-  cases evenCreateCodomainArg with simp at evenCreateValid | inModule within index =>
-  obtain ⟨⟨⟩, ⟨⟩⟩ := evenCreateValid
-  simp at evenWellTyped; obtain ⟨⟨⟩, ⟨⟨⟩, evenWellTyped⟩⟩ := evenWellTyped
   simp
-  iterate 3 obtain ⟨evenWellTyped, -, -⟩ := evenWellTyped
-  cases evenWellTyped with | moduleRuntimeBlock evenWellTyped =>
-  cases evenWellTyped with | cons evenCreateWellTyped evenGetWellTyped =>
-  cases evenCreateWellTyped with | closure evenCreateWellTyped =>
-  cases evenCreateWellTyped with | extensionality _ evenCreateWellTyped =>
-  cases evenGetWellTyped with | cons evenGetWellTyped empty =>
-  cases empty with | emptyList =>
-  simp at reduction₁
-  cases reduction₁ with | step step₁ reduction₁ =>
-  sorry /- CR-soon wsturgeon: after the above proof for reduction is finished -/
+  exact .moduleRuntimeBlock (.cons PER.OxCamlOption.none .emptyList)
