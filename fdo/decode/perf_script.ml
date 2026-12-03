@@ -26,26 +26,18 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(* Each sample is printed as the period, the ip and the branch stack entries on
-   one line, or, when the profile has call chains (perf record --call-graph), as
-   the period alone on a line, then one tab-indented line per call chain frame,
-   then the branch stack entries on a line. The ip and the frames are
-   hexadecimal without prefix; an entry is <from>/<to>/<flags...> (the flags
-   vary with the perf version and are ignored), most recent first.
+(* The output of perf script -F pid,period,brstack --show-mmap-events
+   --show-task-events has a line per sample or event:
 
-   The ip is not used: only Intel's LBR (and the tests' emulator) freezes the
-   branch stack at the sampled instruction.
+   sample: <pid> <period> <entry>... most recent entry first entry:
+   0x<from>/0x<to>/<flag>... the flags vary with the perf version and are
+   ignored event: <pid> PERF_RECORD_<kind> ... see [Event]
 
-   A position-independent executable is loaded at an address chosen at run time,
-   separately in every process, so the sampled addresses differ from the
-   link-time ones of the metadata. With the executable, the profile is read with
-   its mmap and task events, which say where each process mapped which part of
-   the file, and every address is translated to the link-time address of the
-   same byte of the executable. Addresses in other code (the C library, the
-   kernel) become [foreign].
+   Without the ip field, perf prints no call chains. *)
 
-   Samples are delivered as they are, without aggregating or reordering their
-   branches: the decoder needs the execution order to track calls. *)
+exception Malformed of string
+
+let fail fmt = Printf.ksprintf (fun message -> raise (Malformed message)) fmt
 
 module Branch = struct
   type t =
@@ -93,7 +85,13 @@ module Mapping = struct
     else None
 end
 
-(* The mappings of the executable in every process seen so far. *)
+(* The mappings of the executable in every process seen so far. A
+   position-independent executable is loaded at an address chosen at run time,
+   separately in every process, so the sampled addresses differ from the
+   link-time ones of the metadata. The mmap and task events say where each
+   process mapped which part of the file, and every address is translated to the
+   link-time address of the same byte of the executable. Addresses in other code
+   (the C library, the kernel) become [foreign]. *)
 module Processes = struct
   module Pid_tbl = Hashtbl.Make (Int)
 
@@ -140,13 +138,6 @@ let drop_prefix ~prefix s =
          (String.length s - String.length prefix))
   else None
 
-(* The suffix of [s] starting at the first occurrence of [sub], if any. *)
-let suffix_from ~sub s =
-  let n = String.length sub in
-  Seq.init (String.length s - n + 1) Fun.id
-  |> Seq.find (fun i -> String.equal (String.sub s i n) sub)
-  |> Option.map (fun i -> String.sub s i (String.length s - i))
-
 (* The parts of an event line (perf script --show-mmap-events
    --show-task-events), without its leading pid:
 
@@ -156,7 +147,7 @@ let suffix_from ~sub s =
 
    The others (COMM without exec, EXIT, ...) carry nothing needed here. *)
 module Event = struct
-  let fail line = failwith (Printf.sprintf "cannot parse perf event %S" line)
+  let fail line = fail "cannot parse perf event %S" line
 
   let int64 ~line s =
     match Int64.of_string_opt s with Some n -> n | None -> fail line
@@ -231,95 +222,47 @@ module Event = struct
     |> Option.value ~default:()
 end
 
-(* The state of the reader between lines: the mappings, and the pid and period
-   of a sample whose branch stack is still to come (after its call chain). *)
-type state =
-  { executable : Executable.t option;
-    paths : string list;
-    processes : Processes.t;
-    mutable pending : (int * int64) option
-  }
+(* The line without its first token, the pid. *)
+let after_pid line =
+  let line = String.trim line in
+  match String.index_opt line ' ' with
+  | Some i -> String.trim (String.sub line i (String.length line - i))
+  | None -> ""
 
-let is_entry token = String.contains token '/'
-
-let handle_line state line ~f =
-  let fail () = failwith (Printf.sprintf "cannot parse sample %S" line) in
+let handle_line ~executable ~paths processes line ~f =
+  let fail () = fail "cannot parse sample %S" line in
   let int64 s =
     match Int64.of_string_opt s with Some n -> n | None -> fail ()
   in
-  let hex s = ignore (int64 ("0x" ^ s) : int64) in
-  let tokens = split_nonempty ' ' (String.trim line) in
-  match tokens with
-  | [frame] when (not (is_entry frame)) && String.starts_with ~prefix:"\t" line
-    ->
-    (* A call chain frame. *)
-    if Option.is_none state.pending then fail ();
-    hex frame
-  | _ -> (
-    (* With the executable, every other line starts with the pid. *)
-    let pid, tokens =
-      match state.executable, tokens with
-      | None, tokens -> 0, tokens
-      | Some _, pid :: tokens when not (is_entry pid) -> (
-        match int_of_string_opt pid with
-        | Some pid -> pid, tokens
-        | None -> fail ())
-      | Some _, ([] | _ :: _) -> fail ()
+  match split_nonempty ' ' line with
+  | [] -> ()
+  | _ :: event :: _ when String.starts_with ~prefix:"PERF_RECORD_" event ->
+    Event.handle ~paths processes (after_pid line)
+  | pid :: period :: entries ->
+    let pid =
+      match int_of_string_opt pid with Some pid -> pid | None -> fail ()
     in
-    let translate address =
-      match state.executable with
-      | None -> address
-      | Some executable ->
-        Processes.translate state.processes executable ~pid address
-    in
-    let branch token : Branch.t =
-      match String.split_on_char '/' token with
+    let address s = Processes.translate processes executable ~pid (int64 s) in
+    let branch entry : Branch.t =
+      match String.split_on_char '/' entry with
       | source :: target :: _ ->
-        { source = translate (int64 source); target = translate (int64 target) }
+        { source = address source; target = address target }
       | [_] | [] -> fail ()
     in
-    let sample ~count entries =
-      state.pending <- None;
-      f { Sample.count; branches = List.map branch entries }
-    in
-    match tokens with
-    | [] -> ()
-    | event :: _ when String.starts_with ~prefix:"PERF_RECORD_" event -> (
-      match suffix_from ~sub:"PERF_RECORD_" line with
-      | Some event -> Event.handle ~paths:state.paths state.processes event
-      | None -> fail ())
-    | [period] when not (is_entry period) ->
-      (* A sample with a call chain, whose frames and branch stack follow. *)
-      state.pending <- Some (pid, int64 period)
-    | first :: rest when not (is_entry first) -> (
-      match rest with
-      | ip :: entries when not (is_entry ip) ->
-        hex ip;
-        sample ~count:(int64 first) entries
-      | entries -> sample ~count:(int64 first) entries)
-    | entries ->
-      let count =
-        match state.pending with Some (_, period) -> period | None -> 1L
-      in
-      sample ~count entries)
+    f { Sample.count = int64 period; branches = List.map branch entries }
+  | [_] -> fail ()
 
-let iter_channel ?executable ic ~f =
-  let state =
-    { executable;
-      paths = Option.fold ~none:[] ~some:Executable.paths executable;
-      processes = Processes.create ();
-      pending = None
-    }
-  in
-  In_channel.fold_lines (fun () line -> handle_line state line ~f) () ic;
-  match executable with
-  | Some (executable : Executable.t) when Processes.is_empty state.processes ->
-    failwith
-      (Printf.sprintf
-         "the perf data has no mapping of %s; was it recorded running this \
-          executable?"
-         executable.path)
-  | Some _ | None -> ()
+let iter_channel ~(executable : Executable.t) ic ~f =
+  let paths = Executable.paths executable and processes = Processes.create () in
+  In_channel.fold_lines
+    (fun () line -> handle_line ~executable ~paths processes line ~f)
+    () ic;
+  if Processes.is_empty processes
+  then
+    fail
+      "the perf data has no mapping of %s; was it recorded running this \
+       executable?"
+      executable.path
 
 let collect ~executable ~perf_data ~f =
   let args =
@@ -331,7 +274,7 @@ let collect ~executable ~perf_data ~f =
        "--show-mmap-events";
        "--show-task-events";
        "-F";
-       "pid,period,ip,brstack"
+       "pid,period,brstack"
     |]
   in
   let ic = Unix.open_process_args_in "perf" args in
@@ -348,9 +291,7 @@ let collect ~executable ~perf_data ~f =
   (match Unix.close_process_in ic with
   | WEXITED 0 -> ()
   | WEXITED _ | WSIGNALED _ | WSTOPPED _ ->
-    failwith (Printf.sprintf "perf script -i %s failed" perf_data));
+    fail "perf script -i %s failed" perf_data);
   if not !saw_branches
   then
-    failwith
-      (Printf.sprintf
-         "%s has no branch stacks; record with perf record -j any,u" perf_data)
+    fail "%s has no branch stacks; record with perf record -j any,u" perf_data

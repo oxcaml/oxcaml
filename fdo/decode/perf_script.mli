@@ -57,16 +57,20 @@ end
 (** The address of code outside the executable, which no metadata describes. *)
 val foreign : int64
 
-(** Reads the output of [perf script]. With [executable], it is the output of
-    [perf script -F pid,period,ip,brstack --show-mmap-events --show-task-events],
-    whose addresses are translated with the mmap and task events. Otherwise, it
-    is [perf script -F period,ip,brstack] in link-time addresses, as the tests'
-    emulator writes it. Call chains are accepted but not used. Raises [Failure]
-    on malformed input, and if the profile never maps [executable]. *)
-val iter_channel :
-  ?executable:Executable.t -> In_channel.t -> f:(Sample.t -> unit) -> unit
+(** Raised, with a message, on malformed input. *)
+exception Malformed of string
 
-(** Runs [perf script] on [perf_data] and reads its output. Raises [Failure] if
-    the profile has no branch stacks. *)
+(** Reads the output of
+    [perf script -F pid,period,brstack --show-mmap-events --show-task-events],
+    translating its addresses to link-time addresses of [executable] with the
+    mmap and task events. Samples are delivered in order, as they are: the
+    decoder needs the execution order of their branches to track calls. Raises
+    [Malformed] on malformed input, and if the profile never maps [executable].
+*)
+val iter_channel :
+  executable:Executable.t -> In_channel.t -> f:(Sample.t -> unit) -> unit
+
+(** Runs [perf script] on [perf_data] and reads its output. Raises [Malformed]
+    if perf fails, or if the profile has no branch stacks. *)
 val collect :
   executable:Executable.t -> perf_data:string -> f:(Sample.t -> unit) -> unit
