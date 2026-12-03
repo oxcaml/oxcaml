@@ -196,9 +196,10 @@ every variant of the platform, and `x86_64-linux-early` with the few
 variants of the six such jobs that are required checks, which is ready
 sooner. Each entry of the matrices of the `variants-test` jobs names one of
 them as `build`, and is a job that unpacks the installed compiler, the test
-tree and the build tree of its codegen variant, and runs the tests that the
-jobs above run, with the values of its entry. To do the same in a tree of
-your own, with the `variants` of that build:
+tree and the build tree of its codegen variant (no build tree for an entry
+with `variant_tests_only`, see below), and runs the tests that the jobs
+above run, with the values of its entry. To do the same in a tree of your
+own, with the `variants` of that build:
 
 ```
 $ autoconf
@@ -223,7 +224,14 @@ first four commands itself, with its own variant alone as `<variants>`
 (`--disable-codegen-variants` for base), and says so in a warning of the
 run: the tests of the upstream testsuite that select another variant are
 then skipped. The `-no-rebuild` targets run the tests without building the
-compiler first.
+compiler first. An entry with `variant_tests_only`, named `... with every
+variant`, runs the last command alone, and of the upstream testsuite only
+the directories that have a file which mentions `codegen_variant`: it
+repeats, with every variant installed, the tests that choose a variant
+themselves, which the job of the same name without those words runs with
+the few variants of `x86_64-linux-early`. Locally the last command runs
+them with the rest of the testsuite. Such a job fails when it cannot use
+the build, where another builds its own.
 `build_ocamlparam` is the `OCAMLPARAM` under which `runtest-no-rebuild` and
 `minimizer-no-rebuild` compile what `make compiler` left to them: the dune
 tests and, for a variant other than base, the minimizer and the compiler
@@ -249,7 +257,8 @@ the repository variable `OPTION_ENTRIES_AS_TESTERS_ON_PULL_REQUESTS` to
 It is not set by default, and then the builds run for every event. As such
 a job, `frame-pointers irc` waits for the x86_64 build with every variant,
 which has its variant, and the other x86_64 entries for
-`x86_64-linux-early`.
+`x86_64-linux-early`; each of those six has a third entry, `... with every
+variant`, as above.
 
 A `codegen variants install checks ...` job unpacks all of the build and
 checks its installation; it fails if it cannot restore or use the build,

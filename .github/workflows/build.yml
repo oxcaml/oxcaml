@@ -68,7 +68,10 @@ permissions: {}
 #   tests and the upstream testsuite, `use_runtime` for the latter. An
 #   entry cannot have what must be compiled into the compiler: an option
 #   of configure, or an OCAMLPARAM for the compiler's own sources. Such a
-#   configuration is an entry of the `build` matrix;
+#   configuration is an entry of the `build` matrix. An entry with
+#   `variant_tests_only` runs, of all this, the directories of the
+#   upstream testsuite whose tests choose a codegen variant themselves,
+#   and unpacks no build tree;
 # - `variants-install` checks the installation of each shipped build, when
 #   the last of the builds has ended: a staged install, and findlib and
 #   dune projects built against the installed compiler for every variant
@@ -124,10 +127,12 @@ permissions: {}
 #   the job summary that it did so;
 # - a job of `variants-install` needs the build of every variant, which is
 #   the work of the build job and its runner: it fails, and says what to
-#   run again.
+#   run again. So does a tester with `variant_tests_only`, which is for
+#   the build with every variant.
 # The build job passes whatever the save does: the action warns when it
 # cannot save, and the step may fail. The jobs that use the build are what
-# tells: every tester has the warning above, and the install checks fail.
+# tells: the testers have the warning above, and the install checks and
+# the `with every variant` jobs fail.
 #
 # A job that is re-run on its own gets the outputs of the earlier attempt
 # of the build job, and with them the digest: it restores the entry if the
@@ -716,10 +721,11 @@ jobs:
   # and the testers never do. As a tester, `frame-pointers irc` waits for
   # `variants-build`, the larger of the two x86_64 builds and the one
   # that has its variant; the six other x86_64 entries wait for
-  # `variants-build-early`. `option-entries` reads the variable once for
-  # the run, so that these jobs go by the same answer, also when one of
-  # them is re-run later: a run has one job of each of these names.
-  # Without an answer the builds run.
+  # `variants-build-early`, and their `with every variant` entries for
+  # `variants-build`. `option-entries` reads the variable once for the
+  # run, so that these jobs go by the same answer, also when one of them
+  # is re-run later: a run has one job of each of these names. Without an
+  # answer the builds run.
   option-entries:
     name: entries with a build-time option
     runs-on: ubuntu-latest
@@ -1006,6 +1012,10 @@ jobs:
   # neither wait for `variants-build` nor fail with it: what only that
   # build has, the other six variants and all ten in one installation,
   # is tested by its own testers and install checks.
+  #
+  # `variants-test` and `variants-test-options` have an entry for each
+  # tester of this build, named `... with every variant`, which runs the
+  # directories of these tests once more, with every variant installed.
   variants-build-early:
     name: *variants_build_name
     runs-on: *variants_build_runner
@@ -1087,6 +1097,52 @@ jobs:
           - name: frame-pointers multidomain stack-checks (x86_64-linux)
             build: x86_64-linux
             codegen_variant: fp-poll-sc
+
+          # The testers of `variants-test-early` have four variants, and
+          # the tests of the upstream testsuite that choose a codegen
+          # variant themselves choose among those there. Each of the
+          # entries below is one of these testers again, for the
+          # directories of these tests alone (`variant_tests_only`) and on
+          # the build with every variant: the same default variant,
+          # OCAMLPARAM, OCAMLRUNPARAM and runtime, so that each such test
+          # also runs with what it chooses when everything is installed.
+          # Keep them in step with the entries of `variants-test-early`.
+          # Such a job is for this build: without it, it fails.
+          - name: stack-checks with every variant (x86_64-linux)
+            build: x86_64-linux
+            codegen_variant: sc
+            variant_tests_only: true
+
+          - name: poll-insertion with every variant (x86_64-linux)
+            build: x86_64-linux
+            codegen_variant: poll
+            ocamlrunparam: d=1
+            variant_tests_only: true
+
+          - name: multidomain with every variant (x86_64-linux)
+            build: x86_64-linux
+            codegen_variant: poll
+            variant_tests_only: true
+
+          - name: address-sanitizer with every variant (x86_64-linux)
+            build: x86_64-linux
+            codegen_variant: asan-fp
+            variant_tests_only: true
+
+          - name: debug with every variant (x86_64-linux)
+            build: x86_64-linux
+            ocamlparam: 'keywords=5.2+effect,_'
+            use_runtime: d
+            ocamlrunparam: "v=0,V=1"
+            variant_tests_only: true
+
+          - name: debug stack-checks with every variant (x86_64-linux)
+            build: x86_64-linux
+            codegen_variant: sc
+            ocamlparam: 'keywords=5.4,_'
+            use_runtime: d
+            ocamlrunparam: "v=0,V=1"
+            variant_tests_only: true
 
     env: &test_env
       # This job's `name`, for artifact names.
@@ -1186,8 +1242,8 @@ jobs:
 
       # The restore can say that it has the entry and leave no file, or a
       # part of it: only a file with the digest of the build, alone in its
-      # directory, is used. Whatever else is there goes: the job then
-      # builds the compiler itself, and says why.
+      # directory, is used. Whatever else is there goes: the job then does
+      # without the file, as the next step says.
       - name: Check the restored test build
         id: restored
         env:
@@ -1218,7 +1274,8 @@ jobs:
       #
       # With the file of the build job, what the job needs of it: the
       # installed compiler, the test tree, and the build tree of this job's
-      # codegen variant.
+      # codegen variant. An entry with `variant_tests_only` runs no dune,
+      # and takes no build tree.
       #
       # Without the file, or with a file that the script refuses because
       # this runner or its tools differ from the builder's (it unpacks
@@ -1240,20 +1297,29 @@ jobs:
       # besides base runs in no job that builds its own.
       #
       # The step's output `build` says which of the two it was: `shipped`
-      # or `own`.
+      # or `own`. An entry with `variant_tests_only` is for the build with
+      # every variant, and fails where another would build its own.
       - name: Unpack the test build, or build the compiler here
         id: unpack
         env:
           USABLE: ${{ steps.restored.outputs.usable }}
           PROBLEM: ${{ steps.restored.outputs.problem }}
+          VARIANT_TESTS_ONLY: ${{ matrix.variant_tests_only }}
         run: |
           set -euo pipefail
           variant=${CODEGEN_VARIANT:-base}
+          # The part of the build tree to unpack: none for the upstream
+          # testsuite alone.
+          if [ "$VARIANT_TESTS_ONLY" = true ]; then
+            part=()
+          else
+            part=("$variant")
+          fi
           if [ "$USABLE" = true ]; then
             status=0
             bash tools/ci/actions/test-build.sh unpack \
               "$RUNNER_TEMP/test-build/$TEST_BUILD" "$TEST_BUILD_DIGEST" \
-              "$variant" || status=$?
+              ${part[@]+"${part[@]}"} || status=$?
             case $status in
               0)
                 echo "build=shipped" >> "$GITHUB_OUTPUT"
@@ -1261,12 +1327,22 @@ jobs:
               3)
                 reason="this runner or its tools differ from those of the"
                 reason+=" job that made it (the log of this step says how)"
+                again="Re-run all jobs, so that the build is made again."
                 rm -rf -- "$RUNNER_TEMP/test-build" ;;
               *) exit "$status" ;;
             esac
           else
             reason="the runner provider's cache did not give its file"
             reason+=" ($PROBLEM)"
+            again="Re-run this job: the cache may give the file now. If it"
+            again+=" does not, re-run all jobs, so that the build is made and"
+            again+=" saved again."
+          fi
+          if [ "$VARIANT_TESTS_ONLY" = true ]; then
+            echo "::error::This job does not have the build of" \
+              "\`$BUILD_NAME\`: $reason. It runs tests with every variant" \
+              "of that build installed, and does not make it again. $again"
+            exit 1
           fi
           echo "build=own" >> "$GITHUB_OUTPUT"
           message="This job does not use the build of \`$BUILD_NAME\`:"
@@ -1313,16 +1389,59 @@ jobs:
             mv flambda2-test-list.new flambda2-test-list
           fi
 
+      # An entry with `variant_tests_only` runs the upstream testsuite
+      # alone, and of it the directories that have a file which mentions
+      # `codegen_variant`, the variable by which a test chooses a codegen
+      # variant itself: only they are left in the list of directories that
+      # the testsuite runs.
+      - name: Keep the tests that choose a codegen variant
+        id: keep
+        if: ${{ matrix.variant_tests_only && steps.unpack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          cd _runtest
+          # grep, whose status 1 says that no line was selected: that is
+          # no failure here.
+          lines() {
+            local status=0
+            grep "$@" || status=$?
+            [ "$status" -le 1 ]
+          }
+          lines -rl -e codegen_variant testsuite/tests > variant-test-files
+          # A line of the list is a directory directly under `tests`, as
+          # `  tests/<directory>`: the testsuite runs the tests in it and
+          # below it.
+          sed -n -e 's|^testsuite/\(tests/[^/]*\)/.*$|  \1|p' \
+            variant-test-files | LC_ALL=C sort -u > variant-test-directories
+          lines -Fx -f variant-test-directories flambda2-test-list \
+            > flambda2-test-list.new
+          # What this job's list does not have, it does not run: a
+          # directory that is not one of the testsuite's, or whose tests
+          # the entry deleted, and a file that is in no directory.
+          lines -vFx -f flambda2-test-list.new variant-test-directories |
+            sed -e 's/^ */Not in the list of this job: /'
+          lines -v -e '^testsuite/tests/[^/]*/' variant-test-files |
+            sed -e 's/^/In no directory of the testsuite: /'
+          if [ ! -s flambda2-test-list.new ]; then
+            echo "::error::The testsuite runs no directory with a file" \
+              "that mentions codegen_variant."
+            exit 1
+          fi
+          mv flambda2-test-list.new flambda2-test-list
+          rm variant-test-files variant-test-directories
+          cat flambda2-test-list
+
       # The three parts of the job, which an entry of the `build` matrix
       # runs after its build. Each runs whatever the others did, once the
       # job has a build, and the job fails if one of them failed. The
       # first two run dune in the build tree, where it finds the compiler
       # up to date and builds the rest: the tests, and what they need that
       # `make compiler` does not build. Their output is kept for the
-      # summary of a failure.
+      # summary of a failure. An entry with `variant_tests_only` runs the
+      # third part alone.
       - name: Run OxCaml testsuite
         id: dune
-        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' && !matrix.variant_tests_only }}
         run: |
           set -euo pipefail
           bash tools/ci/actions/run-make-target.sh runtest-no-rebuild 2>&1 |
@@ -1333,7 +1452,7 @@ jobs:
 
       - name: Run minimizer
         id: minimizer
-        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' && !matrix.variant_tests_only }}
         run: |
           set -euo pipefail
           bash tools/ci/actions/run-make-target.sh minimizer-no-rebuild 2>&1 |
@@ -1347,15 +1466,16 @@ jobs:
       # written again, and names the first of them: the outputs of the
       # first rules that dune ran again. It is for a build that was
       # unpacked: a job that built its own said so, and has no record of
-      # another build to compare with.
+      # another build to compare with. An entry with `variant_tests_only`
+      # has no build tree.
       - name: Check that dune did not rebuild the shipped build
         id: rebuilt
-        if: ${{ !cancelled() && steps.unpack.outcome == 'success' && steps.unpack.outputs.build == 'shipped' }}
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' && steps.unpack.outputs.build == 'shipped' && !matrix.variant_tests_only }}
         run: bash tools/ci/actions/test-build.sh rebuilt
 
       - name: Run upstream testsuite
         id: test
-        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' && (!matrix.variant_tests_only || steps.keep.outcome == 'success') }}
         run: bash tools/ci/actions/run-make-target.sh test-no-rebuild
         env:
           OCAMLPARAM: ${{ matrix.ocamlparam }}
@@ -1568,6 +1688,50 @@ jobs:
             build_ocamlparam: *irc
             ocamlparam: *irc
             check_arch: true
+
+          # The entries of `variants-test-options-early` again, as in
+          # `variants-test`: the directories of the tests that choose a
+          # codegen variant, under the entry's OCAMLPARAM and without the
+          # tests that it deletes, with every variant installed. Keep them in
+          # step with those entries.
+          - name: cfg-invariants with every variant (x86_64-linux)
+            build: x86_64-linux
+            codegen_variant: poll
+            ocamlparam: *cfg_invariants
+            variant_tests_only: true
+
+          - name: vectorizer with every variant (x86_64-linux)
+            build: x86_64-linux
+            codegen_variant: poll
+            ocamlparam: *vectorizer
+            variant_tests_only: true
+
+          - name: x86-peephole with every variant (x86_64-linux)
+            build: x86_64-linux
+            codegen_variant: poll
+            ocamlparam: *x86_peephole
+            variant_tests_only: true
+
+          - name: experimental-optimizations with every variant (x86_64-linux)
+            build: x86_64-linux
+            codegen_variant: poll
+            ocamlparam: *experimental_optimizations
+            disable_testcases: *experimental_optimizations_disabled
+            variant_tests_only: true
+
+          - name: reaper with every variant
+            build: x86_64-linux
+            codegen_variant: poll
+            ocamlparam: *reaper
+            disable_testcases: *reaper_disabled
+            variant_tests_only: true
+
+          - name: reaper with local value slots with every variant
+            build: x86_64-linux
+            codegen_variant: poll
+            ocamlparam: *reaper_local
+            disable_testcases: *reaper_local_disabled
+            variant_tests_only: true
 
     env: *test_env
     steps: *test_steps
