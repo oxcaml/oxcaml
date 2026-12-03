@@ -15,6 +15,7 @@ let code loopify(never) size(15) stub
       let Pmakeblock = %block.[`0`].my_alloc_region (Pfield) in
       cont k (Pmakeblock)
 in
+let $Pmakeblock_0 = Block 0 (0) in
 let code loopify(never) size(9) newer_version_of(Make_0)
       Make_0_1 (X : val) my_closure &my_alloc_region my_depth -> k * k1 : val =
   let x = %block_load.[`0`] (X) in
@@ -30,6 +31,5 @@ in
 let $Pmakeblock_3 =
   Block 0 ($`fn[inlined_attribute_on_functors.ml:19,6--272]_2`)
 in
-let $Pmakeblock_5 = Block 0 (0) in
-let $. = Block 0 ($Pmakeblock_3, $Pmakeblock_5) in
+let $. = Block 0 ($Pmakeblock_3, $Pmakeblock_0) in
 cont done ($.)
