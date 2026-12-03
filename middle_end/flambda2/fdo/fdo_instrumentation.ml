@@ -126,10 +126,10 @@ let call t loc =
   in
   FC.of_position position
 
-let branches t ~reserve =
+let branches t n =
   let first_index = t.next_index in
-  t.next_index <- first_index + reserve;
-  Array.init reserve (fun i ->
+  t.next_index <- first_index + n;
+  Array.init n (fun i ->
       FC.Position.create_branch ~function_:t.function_ ~body_hash:t.body_hash
         ~index:(first_index + i)
       |> FC.of_position |> Fdo_annotation.singleton)

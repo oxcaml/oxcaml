@@ -45,14 +45,12 @@ val current_unit : t -> Compilation_unit.t
 val fdo : t -> Fdo_from_lambda_env.t option
 
 (** The FDO counter of a call of the source program at the given location (see
-    [Fdo_instrumentation.call]). To be called once per call, on reaching it. *)
+    [Fdo_instrumentation.call]). *)
 val fdo_call_counter : t -> Lambda.scoped_location -> Fdo_counter.t option
 
-(** [fdo_branch_counters t ~reserve] reserves [reserve] many FDO branch counters
-    of a construct and returns them (see [Fdo_instrumentation.branches]), or
-    empty annotations if [-fdo-counters] is off. To be called once per
-    construct, on reaching it. *)
-val fdo_branch_counters : t -> reserve:int -> Fdo_annotation.t array
+(** The FDO counters of the given number of branch edges (see
+    [Fdo_instrumentation.branches]). *)
+val fdo_branch_counters : t -> int -> Fdo_annotation.t array
 
 val machine_width : t -> Target_system.Machine_width.t
 
