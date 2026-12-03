@@ -146,6 +146,10 @@ module SpillCosts : sig
 
   val add_to_reg : t -> Reg.t -> int -> unit
 
+  (* The cost of an occurrence in the passed block, which is part of
+     [loop_depth] nested loops. *)
+  val block_cost : Cfg.basic_block -> loop_depth:int -> int
+
   (* The spill cost is currently the number of occurrences of the register. If
      [flat] is true, the same weight is given to all uses; if [flat] is false,
      the information about loops is computed and used to give more weight to
