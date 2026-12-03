@@ -85,6 +85,11 @@
    flags = "-nostdlib -nopervasives -H lib -bind Lib__bar Lib__bar";
    module = "old_name.ml";
    ocamlc.byte;
+   (* [-i] then prints a single [Lib__bar]. *)
+   flags = "-nostdlib -nopervasives -H lib -bind Lib__bar Lib__bar -i";
+   ocamlc.byte;
+   compiler_reference = "${test_source_directory}/own_name.ocamlc.reference";
+   check-ocamlc.byte-output;
  }{
    (* The module may also be visible, in which case it stays visible under
       its own name. *)
