@@ -605,7 +605,9 @@ testing:
 # it catches libraries those packages leave out.
 .PHONY: check-hacking-testing
 check-hacking-testing: _build/_bootinstall
-	$(dune) build --auto-promote @testsuite/gen/test_dirs || true # exits nonzero on promote
+	$(dune) build @testsuite/gen/test_dirs || { \
+	  echo "To update testsuite/gen/test_dirs.dune, run:"; \
+	  echo "  dune build --auto-promote @testsuite/gen/test_dirs"; exit 1; }
 	$(dune) build --only-packages $(merlin_index_packages) $(hacking_targets) \
 	  @testsuite/run/test
 
