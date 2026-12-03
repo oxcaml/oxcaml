@@ -22,16 +22,10 @@
 #include "caml/platform.h"
 #include "caml/roots.h"
 #include "caml/globroots.h"
-#include "caml/skiplist.h"
+#include "caml/lf_skiplist.h"
 #include "caml/stack.h"
 #include "caml/callback.h"
 #include "caml/fail.h"
-
-/* This mutex must be locked with [caml_plat_lock_blocking] from the
-   mutator, because caml_{register,remove}_{generational_}roots can be
-   called in places where the domain lock is not safe to be
-   released. */
-static caml_plat_mutex roots_mutex = CAML_PLAT_MUTEX_INITIALIZER;
 
 /* Greater than zero when the current thread is scanning the roots */
 static CAMLthread_local int iterating_roots = 0;
@@ -45,11 +39,11 @@ enum { ROOT_PRESENT = 0, ROOT_DELETED = 1 };
    ROOT_DELETED if a root is deleted while iteration in progress.
    Such entries are removed during the current or next iteration */
 
-struct skiplist caml_global_roots = SKIPLIST_STATIC_INITIALIZER;
+struct lf_skiplist caml_global_roots = LF_SKIPLIST_STATIC_INITIALIZER;
                   /* mutable roots, don't know whether old or young */
-struct skiplist caml_global_roots_young = SKIPLIST_STATIC_INITIALIZER;
+struct lf_skiplist caml_global_roots_young = LF_SKIPLIST_STATIC_INITIALIZER;
                   /* generational roots pointing to minor or major heap */
-struct skiplist caml_global_roots_old = SKIPLIST_STATIC_INITIALIZER;
+struct lf_skiplist caml_global_roots_old = LF_SKIPLIST_STATIC_INITIALIZER;
                   /* generational roots pointing to major heap */
 
 /* The invariant of the generational roots is the following:
@@ -63,25 +57,21 @@ struct skiplist caml_global_roots_old = SKIPLIST_STATIC_INITIALIZER;
 
 /* Insertion and deletion */
 
-Caml_inline void caml_insert_global_root(struct skiplist * list, value * r)
+Caml_inline void caml_insert_global_root(struct lf_skiplist * list, value * r)
 {
-  caml_plat_lock_blocking(&roots_mutex);
-  caml_skiplist_insert(list, (uintnat) r, ROOT_PRESENT);
-  caml_plat_unlock(&roots_mutex);
+  caml_lf_skiplist_insert(list, (uintnat) r, ROOT_PRESENT);
 }
 
-Caml_inline void caml_delete_global_root(struct skiplist * list, value * r)
+Caml_inline void caml_delete_global_root(struct lf_skiplist * list, value * r)
 {
   if (iterating_roots > 0) {
     /* We hold the roots_mutex because we are iterating */
-    uintnat* p = caml_skiplist_find_ptr(list, (uintnat) r);
+    uintnat* p = caml_lf_skiplist_find_ptr(list, (uintnat) r);
     if (p != NULL) {
       *p = ROOT_DELETED;
     }
   } else {
-    caml_plat_lock_blocking(&roots_mutex);
-    caml_skiplist_remove(list, (uintnat) r);
-    caml_plat_unlock(&roots_mutex);
+    caml_lf_skiplist_remove(list, (uintnat) r);
   }
 }
 
@@ -183,28 +173,25 @@ CAMLexport void caml_modify_generational_global_root(value *r, value newval)
 #ifdef NATIVE_CODE
 
 /* protected by roots_mutex */
-static struct skiplist caml_dyn_globals = SKIPLIST_STATIC_INITIALIZER;
+static struct lf_skiplist caml_dyn_globals = LF_SKIPLIST_STATIC_INITIALIZER;
 
 static void caml_register_dyn_global(void *v) {
-  if (caml_skiplist_find_ptr(&caml_dyn_globals, (uintnat) v) != NULL) {
+  if (caml_lf_skiplist_find_ptr(&caml_dyn_globals, (uintnat) v) != NULL) {
     const value *exn = caml_named_value("Register_dyn_global_duplicate");
     if (exn == NULL) {
       fprintf(stderr,
         "[ocaml] attempt to add duplicate in caml_dyn_globals: %p\n", v);
       abort();
     }
-    caml_plat_unlock(&roots_mutex);
     caml_raise(*exn);
   }
 
-  caml_skiplist_insert(&caml_dyn_globals, (uintnat) v, 0);
+  caml_lf_skiplist_insert(&caml_dyn_globals, (uintnat) v, 0);
 }
 
 void caml_register_dyn_globals(void **globals, int nglobals) {
-  caml_plat_lock_blocking(&roots_mutex);
   for (int i = 0; i < nglobals; i++)
     caml_register_dyn_global(globals[i]);
-  caml_plat_unlock(&roots_mutex);
 }
 
 /* Logic to determine at which index within a global root to start and stop
@@ -250,9 +237,8 @@ static void scan_native_globals(scanning_action f, void* fdata)
   }
 
   /* Dynamic global roots (natdynlink and manual module init) */
-  caml_plat_lock_blocking(&roots_mutex);
   int start, stop;
-  FOREACH_SKIPLIST_ELEMENT(e, &caml_dyn_globals, {
+  FOREACH_LF_SKIPLIST_ELEMENT(e, &caml_dyn_globals, {
     for(value *glob = (value *) (e->key); *glob != 0; glob++) {
       value glob_block = *glob;
       compute_index_for_global_root_scan(&glob_block, &start, &stop);
@@ -261,36 +247,34 @@ static void scan_native_globals(scanning_action f, void* fdata)
       }
     }
   })
-  caml_plat_unlock(&roots_mutex);
 }
 
 #endif
 
 /* Iterate a GC scanning action over a global root list */
 Caml_inline void caml_iterate_global_roots(scanning_action f,
-                                           struct skiplist * rootlist,
+                                           struct lf_skiplist * rootlist,
                                            void* fdata)
 {
   CAMLassert(iterating_roots > 0);
-  FOREACH_SKIPLIST_ELEMENT(e, rootlist, {
+  FOREACH_LF_SKIPLIST_ELEMENT(e, rootlist, {
       if (e->data == ROOT_DELETED) {
-        caml_skiplist_remove(rootlist, e->key);
+        caml_lf_skiplist_remove(rootlist, e->key);
       } else {
         value * r = (value *) (e->key);
         f(fdata, *r, r);
       }
     })
+  caml_lf_skiplist_free_garbage(rootlist);
 }
 
 /* Scan all global roots */
 void caml_scan_global_roots(scanning_action f, void* fdata) {
-  caml_plat_lock_blocking(&roots_mutex);
   iterating_roots ++;
   caml_iterate_global_roots(f, &caml_global_roots, fdata);
   caml_iterate_global_roots(f, &caml_global_roots_young, fdata);
   caml_iterate_global_roots(f, &caml_global_roots_old, fdata);
   iterating_roots --;
-  caml_plat_unlock(&roots_mutex);
 
   #ifdef NATIVE_CODE
   scan_native_globals(f, fdata);
@@ -300,19 +284,17 @@ void caml_scan_global_roots(scanning_action f, void* fdata) {
 /* Scan global roots for a minor collection */
 void caml_scan_global_young_roots(scanning_action f, void* fdata)
 {
-  caml_plat_lock_blocking(&roots_mutex);
   iterating_roots ++;
 
   caml_iterate_global_roots(f, &caml_global_roots, fdata);
   caml_iterate_global_roots(f, &caml_global_roots_young, fdata);
 
   /* Move young roots to old roots */
-  FOREACH_SKIPLIST_ELEMENT(e, &caml_global_roots_young, {
+  FOREACH_LF_SKIPLIST_ELEMENT(e, &caml_global_roots_young, {
       value * r = (value *) (e->key);
-      caml_skiplist_insert(&caml_global_roots_old, (uintnat) r, 0);
+      caml_lf_skiplist_insert(&caml_global_roots_old, (uintnat) r, 0);
     });
-  caml_skiplist_empty(&caml_global_roots_young);
+  caml_lf_skiplist_empty(&caml_global_roots_young);
 
   iterating_roots --;
-  caml_plat_unlock(&roots_mutex);
 }
