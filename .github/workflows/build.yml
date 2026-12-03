@@ -67,6 +67,10 @@ permissions: {}
 #   configure decides about codegen variants, a staged install, and
 #   findlib and dune projects built against the installed compiler for
 #   every variant.
+# `build-options` and `variants-test-options` have the entries that differ
+# from the shared build in an OCAMLPARAM alone, the first with a build of
+# their own and the second as testers: see `build-options` for which of
+# the two runs.
 # A job whose build was not shipped fails, so that every check reports a
 # result; the jobs of the other builds still run. `needs` names the whole
 # build matrix, so the jobs of every build start when the slowest of the
@@ -225,71 +229,6 @@ jobs:
             regalloc_options: -enable-poll-insertion
             sysdeps: gdb parallel
 
-          - name: frame-pointers irc (x86_64-linux)
-            config: --enable-frame-pointers --enable-poll-insertion --with-codegen-variants=fp-poll
-            codegen_variant: fp-poll
-            os: warp-ubuntu-latest-x64-8x
-            cc: clang
-            build_ocamlparam: '_,regalloc=irc'
-            ocamlparam: '_,regalloc=irc'
-            check_arch: true
-            sysdeps: clang gdb
-
-          - name: cfg-invariants (x86_64-linux)
-            config: --enable-poll-insertion --with-codegen-variants=poll
-            codegen_variant: poll
-            os: warp-ubuntu-latest-x64-8x
-            cc: clang
-            build_ocamlparam: '_,regalloc=cfg,cfg-invariants=1'
-            ocamlparam: '_,regalloc=cfg,cfg-invariants=1'
-            check_arch: true
-            sysdeps: clang gdb
-
-          - name: cfg-invariants (aarch64-linux)
-            config: --enable-poll-insertion --with-codegen-variants=poll
-            codegen_variant: poll
-            os: warp-ubuntu-latest-arm64-8x
-            cc: clang
-            build_ocamlparam: "_,regalloc=cfg,cfg-invariants=1"
-            ocamlparam: "_,regalloc=cfg,cfg-invariants=1"
-            check_arch: true
-            sysdeps: clang gdb
-
-          - name: vectorizer (x86_64-linux)
-            config: --enable-poll-insertion --with-codegen-variants=poll
-            codegen_variant: poll
-            os: warp-ubuntu-latest-x64-8x
-            cc: clang
-            build_ocamlparam: '_,regalloc=cfg,vectorize=1'
-            ocamlparam: '_,regalloc=cfg,vectorize=1'
-            check_arch: true
-            sysdeps: clang gdb
-
-          - name: x86-peephole (x86_64-linux)
-            config: --enable-poll-insertion --with-codegen-variants=poll
-            codegen_variant: poll
-            os: warp-ubuntu-latest-x64-8x
-            cc: clang
-            build_ocamlparam: '_,x86-peephole-optimize=1'
-            ocamlparam: '_,x86-peephole-optimize=1'
-            check_arch: true
-            sysdeps: clang gdb
-
-          # Under the bundle, -cfg-merge-blocks merges blocks that differ only
-          # in debug info, so in the native backtraces of the tests below the
-          # entry of a raise names another raise or is missing (for
-          # backtrace_or_exception.ml, only together with -use-ssa).
-          - name: experimental-optimizations (x86_64-linux)
-            config: --enable-poll-insertion --with-codegen-variants=poll
-            codegen_variant: poll
-            os: warp-ubuntu-latest-x64-8x
-            cc: clang
-            build_ocamlparam: "_,experimental-optimizations=1"
-            ocamlparam: "_,experimental-optimizations=1"
-            disable_testcases: 'testsuite/tests/backtrace/backtrace3.ml testsuite/tests/backtrace/backtrace_or_exception.ml testsuite/tests/backtrace/raw_backtrace.ml'
-            check_arch: true
-            sysdeps: clang gdb
-
           # CR sspies: The DWARF tests unconditionally pass -function-sections
           # in their dune rules, which requires --enable-function-sections at
           # configure time. The tests should be made parametric over function
@@ -324,29 +263,6 @@ jobs:
             cc: musl-gcc
             sysdeps: musl musl-tools
 
-          # Here and below, we put 'reaper=1,_' instead of '_,reaper=1', as
-          # some tests rely on explicitely controlling whether the reaper is
-          # enabled.
-          - name: reaper
-            config: --enable-poll-insertion --with-codegen-variants=poll
-            codegen_variant: poll
-            os: warp-ubuntu-latest-x64-8x
-            cc: clang
-            build_ocamlparam: 'reaper=1,_'
-            ocamlparam: 'reaper=1,_'
-            disable_testcases: 'testsuite/tests/tool-ocamlobjinfo/question.ml testsuite/tests/flambda2/examples/array_kind.ml testsuite/tests/flambda2/examples/code_id_join_b.ml testsuite/tests/flambda2/examples/cross_function_cse_b.ml testsuite/tests/flambda2/examples/functor_call.ml testsuite/tests/flambda2/examples/invalid.ml testsuite/tests/flambda2/examples/value_slot_c.ml testsuite/tests/flambda2/examples/value_slot_use_b.ml testsuite/tests/flambda2/examples/unknown/bigarrays.ml testsuite/tests/tool-ocamlfilt/e2e_ocaml.ml testsuite/tests/flambda2/simplify/* testsuite/tests/flambda2/rec_info_alias/*.ml'
-            sysdeps: clang gdb
-
-          - name: reaper with local value slots
-            config: --enable-poll-insertion --with-codegen-variants=poll
-            codegen_variant: poll
-            os: warp-ubuntu-latest-x64-8x
-            cc: clang
-            build_ocamlparam: 'reaper=1,reaper-local-fields=1,_'
-            ocamlparam: 'reaper=1,reaper-local-fields=1,_'
-            disable_testcases: 'testsuite/tests/tool-ocamlobjinfo/question.ml testsuite/tests/flambda2/examples/array_kind.ml testsuite/tests/flambda2/examples/code_id_join_b.ml testsuite/tests/flambda2/examples/cross_function_cse_b.ml testsuite/tests/flambda2/examples/functor_call.ml testsuite/tests/flambda2/examples/invalid.ml testsuite/tests/flambda2/examples/value_slot_c.ml testsuite/tests/flambda2/examples/value_slot_use_b.ml testsuite/tests/flambda2/examples/unknown/bigarrays.ml testsuite/tests/flambda2/examples/unknown/test_cmx_offsets2.ml testsuite/tests/tool-ocamlfilt/e2e_[os]*.ml testsuite/tests/flambda2/simplify/* testsuite/tests/flambda2/rec_info_alias/*.ml'
-            sysdeps: clang gdb
-
           # Same as for the reaper, some tests rely on being able to enable or disable
           # lifting and specialization, also it's pointless to test match-in-match without O3 (or more)
           # because it requires join points.
@@ -360,7 +276,7 @@ jobs:
             disable_testcases: 'testsuite/tests/flambda2/n_way_join_preserves_null.ml testsuite/tests/basic-modules/recursive_module_init.ml testsuite/tests/flambda2/examples/unknown/* testsuite/tests/flambda2/examples/wrong/* testsuite/tests/flambda2/examples/*.[mf]l testsuite/tests/flambda2/simplify/variant_unboxing.ml testsuite/tests/backtrace/lazy.ml testsuite/tests/tool-ocamlfilt/e2e_[os]*.ml testsuite/tests/native-debugger/linux-gdb-amd64.ml'
             sysdeps: clang gdb
 
-    steps:
+    steps: &build_steps
       - name: Checkout the OxCaml repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -751,6 +667,150 @@ jobs:
           name: DiagnosticReports-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.name }}
           path: /Users/runner/Library/Logs/DiagnosticReports
 
+  # The entries with a build of their own that differ from the build of
+  # `variants-build` in an OCAMLPARAM alone: `build_ocamlparam` for the
+  # compiler's own sources and the dune tests, `ocamlparam` for the
+  # upstream testsuite. They are the entries of `build` in every other
+  # respect, and run its steps.
+  #
+  # `variants-test-options` has the same entries as testers of the shared
+  # build. A tester compiles the dune tests, the minimizer and the
+  # upstream testsuite under the option, on what the build job built
+  # without it: only the build of its own compiles the compiler, its
+  # libraries and the programs that host tests under the option. The
+  # shared build also has the frame-pointer variants, so the C files of
+  # the tests are compiled with a frame pointer there. So these builds run
+  # in the merge queue and for pushes, whatever the setting below.
+  #
+  # On pull requests the testers run in place of the builds when the
+  # repository variable OPTION_ENTRIES_AS_TESTERS_ON_PULL_REQUESTS is
+  # `true` (in any case). An administrator sets it under the Actions
+  # variables of the repository; it is not set by default, and then
+  # `build-options` runs for every event, as these entries always did,
+  # and the testers never do. `option-entries` reads the
+  # variable once for the run, so that the two jobs go by the same answer,
+  # also when one of them is re-run later: a run has one job of each of
+  # these names. Without an answer the builds run.
+  option-entries:
+    name: entries with a build-time option
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      testers: ${{ steps.choose.outputs.testers }}
+    steps:
+      - name: Choose between builds and testers
+        id: choose
+        env:
+          TESTERS: ${{ vars.OPTION_ENTRIES_AS_TESTERS_ON_PULL_REQUESTS == 'true' && github.event_name == 'pull_request' }}
+        run: echo "testers=$TESTERS" >> "$GITHUB_OUTPUT"
+
+  build-options:
+    name: ${{ matrix.name }}
+    needs: option-entries
+    if: ${{ !cancelled() && needs.option-entries.outputs.testers != 'true' }}
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      actions: read # the "Print diff artifact URL" step reads workflow artifacts via `gh api`
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # Warning 46 stays on in build_ocamlparam and ocamlparam, as in
+        # `build`. The values with an anchor are also those of the entry's
+        # tester.
+        include:
+          - name: frame-pointers irc (x86_64-linux)
+            config: --enable-frame-pointers --enable-poll-insertion --with-codegen-variants=fp-poll
+            codegen_variant: fp-poll
+            os: warp-ubuntu-latest-x64-8x
+            cc: clang
+            build_ocamlparam: &irc '_,regalloc=irc'
+            ocamlparam: '_,regalloc=irc'
+            check_arch: true
+            sysdeps: clang gdb
+
+          - name: cfg-invariants (x86_64-linux)
+            config: --enable-poll-insertion --with-codegen-variants=poll
+            codegen_variant: poll
+            os: warp-ubuntu-latest-x64-8x
+            cc: clang
+            build_ocamlparam: &cfg_invariants '_,regalloc=cfg,cfg-invariants=1'
+            ocamlparam: '_,regalloc=cfg,cfg-invariants=1'
+            check_arch: true
+            sysdeps: clang gdb
+
+          - name: cfg-invariants (aarch64-linux)
+            config: --enable-poll-insertion --with-codegen-variants=poll
+            codegen_variant: poll
+            os: warp-ubuntu-latest-arm64-8x
+            cc: clang
+            build_ocamlparam: "_,regalloc=cfg,cfg-invariants=1"
+            ocamlparam: "_,regalloc=cfg,cfg-invariants=1"
+            check_arch: true
+            sysdeps: clang gdb
+
+          - name: vectorizer (x86_64-linux)
+            config: --enable-poll-insertion --with-codegen-variants=poll
+            codegen_variant: poll
+            os: warp-ubuntu-latest-x64-8x
+            cc: clang
+            build_ocamlparam: &vectorizer '_,regalloc=cfg,vectorize=1'
+            ocamlparam: '_,regalloc=cfg,vectorize=1'
+            check_arch: true
+            sysdeps: clang gdb
+
+          - name: x86-peephole (x86_64-linux)
+            config: --enable-poll-insertion --with-codegen-variants=poll
+            codegen_variant: poll
+            os: warp-ubuntu-latest-x64-8x
+            cc: clang
+            build_ocamlparam: &x86_peephole '_,x86-peephole-optimize=1'
+            ocamlparam: '_,x86-peephole-optimize=1'
+            check_arch: true
+            sysdeps: clang gdb
+
+          # Under the bundle, -cfg-merge-blocks merges blocks that differ only
+          # in debug info, so in the native backtraces of the tests below the
+          # entry of a raise names another raise or is missing (for
+          # backtrace_or_exception.ml, only together with -use-ssa).
+          - name: experimental-optimizations (x86_64-linux)
+            config: --enable-poll-insertion --with-codegen-variants=poll
+            codegen_variant: poll
+            os: warp-ubuntu-latest-x64-8x
+            cc: clang
+            build_ocamlparam: &experimental_optimizations "_,experimental-optimizations=1"
+            ocamlparam: "_,experimental-optimizations=1"
+            disable_testcases: &experimental_optimizations_disabled 'testsuite/tests/backtrace/backtrace3.ml testsuite/tests/backtrace/backtrace_or_exception.ml testsuite/tests/backtrace/raw_backtrace.ml'
+            check_arch: true
+            sysdeps: clang gdb
+
+          # Here and below, we put 'reaper=1,_' instead of '_,reaper=1', as
+          # some tests rely on explicitely controlling whether the reaper is
+          # enabled.
+          - name: reaper
+            config: --enable-poll-insertion --with-codegen-variants=poll
+            codegen_variant: poll
+            os: warp-ubuntu-latest-x64-8x
+            cc: clang
+            build_ocamlparam: &reaper 'reaper=1,_'
+            ocamlparam: 'reaper=1,_'
+            disable_testcases: &reaper_disabled 'testsuite/tests/tool-ocamlobjinfo/question.ml testsuite/tests/flambda2/examples/array_kind.ml testsuite/tests/flambda2/examples/code_id_join_b.ml testsuite/tests/flambda2/examples/cross_function_cse_b.ml testsuite/tests/flambda2/examples/functor_call.ml testsuite/tests/flambda2/examples/invalid.ml testsuite/tests/flambda2/examples/value_slot_c.ml testsuite/tests/flambda2/examples/value_slot_use_b.ml testsuite/tests/flambda2/examples/unknown/bigarrays.ml testsuite/tests/tool-ocamlfilt/e2e_ocaml.ml testsuite/tests/flambda2/simplify/* testsuite/tests/flambda2/rec_info_alias/*.ml'
+            sysdeps: clang gdb
+
+          - name: reaper with local value slots
+            config: --enable-poll-insertion --with-codegen-variants=poll
+            codegen_variant: poll
+            os: warp-ubuntu-latest-x64-8x
+            cc: clang
+            build_ocamlparam: &reaper_local 'reaper=1,reaper-local-fields=1,_'
+            ocamlparam: 'reaper=1,reaper-local-fields=1,_'
+            disable_testcases: &reaper_local_disabled 'testsuite/tests/tool-ocamlobjinfo/question.ml testsuite/tests/flambda2/examples/array_kind.ml testsuite/tests/flambda2/examples/code_id_join_b.ml testsuite/tests/flambda2/examples/cross_function_cse_b.ml testsuite/tests/flambda2/examples/functor_call.ml testsuite/tests/flambda2/examples/invalid.ml testsuite/tests/flambda2/examples/value_slot_c.ml testsuite/tests/flambda2/examples/value_slot_use_b.ml testsuite/tests/flambda2/examples/unknown/bigarrays.ml testsuite/tests/flambda2/examples/unknown/test_cmx_offsets2.ml testsuite/tests/tool-ocamlfilt/e2e_[os]*.ml testsuite/tests/flambda2/simplify/* testsuite/tests/flambda2/rec_info_alias/*.ml'
+            sysdeps: clang gdb
+
+    steps: *build_steps
+
   variants-build:
     name: codegen variants build (${{ matrix.platform }})
     runs-on: ${{ matrix.os }}
@@ -915,10 +975,10 @@ jobs:
     needs: variants-build
     # Also when a build failed: see the top of this file.
     if: ${{ !cancelled() }}
-    # The runner of every job of the matrix, for either platform, unless
-    # the entry names another as `os`: the two on the debug runtime, where
-    # the tests take twice as long, have 16 cores.
-    runs-on: ${{ matrix.os || (matrix.platform == 'aarch64-linux' && 'warp-ubuntu-latest-arm64-8x' || 'warp-ubuntu-latest-x64-8x') }}
+    # The runner of every tester, for either platform, unless the entry
+    # names another as `os`: the two on the debug runtime, where the tests
+    # take twice as long, have 16 cores.
+    runs-on: &test_runner ${{ matrix.os || (matrix.platform == 'aarch64-linux' && 'warp-ubuntu-latest-arm64-8x' || 'warp-ubuntu-latest-x64-8x') }}
     timeout-minutes: 90
     permissions:
       contents: read
@@ -1027,7 +1087,7 @@ jobs:
             use_runtime: d
             ocamlrunparam: "v=0,V=1"
 
-    env:
+    env: &test_env
       # This job's `name`, for artifact names.
       JOB_NAME: ${{ matrix.name }}
       # The job that builds what this job uses.
@@ -1046,7 +1106,7 @@ jobs:
       # the parts of the job: each step has its own.
       CODEGEN_VARIANT: ${{ matrix.codegen_variant }}
 
-    steps:
+    steps: &test_steps
       - name: Checkout the OxCaml repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1151,6 +1211,31 @@ jobs:
           "$RUNNER_TEMP/test-build" "$TEST_BUILD_DIGEST"
           "${CODEGEN_VARIANT:-base}"
 
+      # The tests that an entry leaves out, in the test tree that the
+      # upstream testsuite runs in. A directory that this leaves without a
+      # test goes off the list of the directories to run, which must not
+      # name one.
+      - name: Disable any testcases
+        if: ${{ matrix.disable_testcases != '' }}
+        env:
+          DISABLE_TESTCASES: ${{ matrix.disable_testcases }}
+        run: |
+          set -euo pipefail
+          cd _runtest
+          # $DISABLE_TESTCASES is deliberately unquoted: it is a list of
+          # paths and patterns.
+          # shellcheck disable=SC2086
+          rm -rfv $DISABLE_TESTCASES
+          if [ -f flambda2-test-list ]; then
+            # As `make install_for_test` asks for the directories that
+            # have tests.
+            dirs=$(env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL \
+              make -s --no-print-directory -C testsuite test-dirs DIR=tests)
+            awk 'NR == FNR { has_tests[$1] = 1; next } $1 in has_tests' \
+              <(printf '%s\n' "$dirs") flambda2-test-list > flambda2-test-list.new
+            mv flambda2-test-list.new flambda2-test-list
+          fi
+
       # The three parts of the job, which an entry of the `build` matrix
       # runs after its build. Each runs whatever the others did, once the
       # build is unpacked, and the job fails if one of them failed. The
@@ -1197,6 +1282,13 @@ jobs:
           OCAMLPARAM: ${{ matrix.ocamlparam }}
           OCAMLRUNPARAM: ${{ matrix.ocamlrunparam }}
           USE_RUNTIME: ${{ matrix.use_runtime }}
+
+      # As in an entry of the `build` matrix. It comes after the check of
+      # the build tree: it builds in the boot context for another
+      # architecture.
+      - name: Check other architectures
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' && matrix.check_arch == true }}
+        run: make check_all_arches
 
       # The job summary says, for each part that failed, how to run it
       # again locally and what failed in it.
@@ -1267,6 +1359,87 @@ jobs:
         with:
           name: cores-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.JOB_NAME }}
           path: /cores
+
+  # The entries of `build-options` as testers of the shared build, on pull
+  # requests when the repository variable says so: see that job for what a
+  # tester covers and what only the build covers. A tester has the
+  # OCAMLPARAM of its entry for the dune tests, the minimizer and the
+  # upstream testsuite, its deleted tests and its check of the other
+  # architectures.
+  variants-test-options:
+    name: ${{ matrix.name }}
+    needs: [option-entries, variants-build]
+    if: ${{ !cancelled() && needs.option-entries.outputs.testers == 'true' }}
+    runs-on: *test_runner
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read # the "Print diff artifact URL" step reads workflow artifacts via `gh api`
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: frame-pointers irc (x86_64-linux)
+            platform: x86_64-linux
+            codegen_variant: fp-poll
+            build_ocamlparam: *irc
+            ocamlparam: *irc
+            check_arch: true
+
+          - name: cfg-invariants (x86_64-linux)
+            platform: x86_64-linux
+            codegen_variant: poll
+            build_ocamlparam: *cfg_invariants
+            ocamlparam: *cfg_invariants
+            check_arch: true
+
+          - name: cfg-invariants (aarch64-linux)
+            platform: aarch64-linux
+            codegen_variant: poll
+            build_ocamlparam: *cfg_invariants
+            ocamlparam: *cfg_invariants
+            check_arch: true
+
+          - name: vectorizer (x86_64-linux)
+            platform: x86_64-linux
+            codegen_variant: poll
+            build_ocamlparam: *vectorizer
+            ocamlparam: *vectorizer
+            check_arch: true
+
+          - name: x86-peephole (x86_64-linux)
+            platform: x86_64-linux
+            codegen_variant: poll
+            build_ocamlparam: *x86_peephole
+            ocamlparam: *x86_peephole
+            check_arch: true
+
+          - name: experimental-optimizations (x86_64-linux)
+            platform: x86_64-linux
+            codegen_variant: poll
+            build_ocamlparam: *experimental_optimizations
+            ocamlparam: *experimental_optimizations
+            disable_testcases: *experimental_optimizations_disabled
+            check_arch: true
+
+          - name: reaper
+            platform: x86_64-linux
+            codegen_variant: poll
+            build_ocamlparam: *reaper
+            ocamlparam: *reaper
+            disable_testcases: *reaper_disabled
+
+          - name: reaper with local value slots
+            platform: x86_64-linux
+            codegen_variant: poll
+            build_ocamlparam: *reaper_local
+            ocamlparam: *reaper_local
+            disable_testcases: *reaper_local_disabled
+
+    env: *test_env
+
+    steps: *test_steps
 
   # The checks of the installation that a shipped build makes. They need
   # the whole build tree and the switch that built it, and nothing waits for

@@ -141,7 +141,8 @@ root).
 ## Reproducing a CI job locally
 
 Each job of the `build` workflow, apart from those of the next section, is
-an entry of the matrix of the `build` job in `.github/workflows/build.yml`.
+an entry of the matrix of the `build` job in `.github/workflows/build.yml`,
+or of `build-options`, which runs the same steps.
 Apart from setup steps, a job runs, with the values of its entry:
 
 ```
@@ -219,6 +220,22 @@ driver that some of the tests run. The libraries that they link were built
 without it. It only reaches what the tree has not compiled yet: give it to
 the first run of these targets in a tree.
 
+Eight entries that differ from the shared build in an `OCAMLPARAM` for
+the build and the tests (`frame-pointers irc`, both `cfg-invariants`, `vectorizer`,
+`x86-peephole`, `experimental-optimizations`, `reaper` and `reaper with
+local value slots`) are in two matrices: in that of `build-options` with a
+build of their own, and in that of `variants-test-options` as jobs of this
+kind, with the option in `build_ocamlparam` and `ocamlparam`. Such a job
+also deletes the tests of `disable_testcases` from `_runtest` before the
+upstream testsuite, and runs `make check_all_arches` where the entry has
+`check_arch`. It does not compile the compiler, its libraries or the
+programs that host tests under the option, so the builds always run in the
+merge queue and for pushes. On pull requests the jobs of
+`variants-test-options` run in their place when an administrator has set
+the repository variable `OPTION_ENTRIES_AS_TESTERS_ON_PULL_REQUESTS` to
+`true` (in the settings of the repository, under the variables of Actions).
+It is not set by default, and then the builds run for every event.
+
 A `codegen variants install checks ...` job unpacks all of the build and
 checks its installation. In the tree above, after `make compiler`:
 
@@ -239,8 +256,8 @@ every variant, and for base with `USE_RUNTIME=d OCAMLRUNPARAM=v=0,V=1`.
 When a part of such a job fails, the job summary says which. For the
 upstream testsuite it is as above, with the variables of the entry or of
 the pass that failed. For the dune tests and the minimizer it shows the
-commands above down to `make runtest` or `make minimizer`, and the places
-where dune reported an error.
+commands above down to `make runtest-no-rebuild` or
+`make minimizer-no-rebuild`, and the places where dune reported an error.
 
 ## Running tests with coverage analysis
 
