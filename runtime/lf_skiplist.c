@@ -241,6 +241,11 @@ static struct lf_skipcell *lf_skiplist_lookup(struct lf_skiplist *sk,
 
 /* Search a skip list */
 
+uintnat* caml_lf_skiplist_find_ptr(struct lf_skiplist *sk, uintnat key) {
+  struct lf_skipcell *found_cell = lf_skiplist_lookup(sk, key, NULL);
+  return found_cell->key == key ? &found_cell->data : NULL;
+}
+
 int caml_lf_skiplist_find(struct lf_skiplist *sk, uintnat key, uintnat *data) {
   const struct lf_skipcell *found_cell = lf_skiplist_lookup(sk, key, NULL);
 
