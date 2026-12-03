@@ -1192,6 +1192,36 @@
  (dynamic_include ../../../../gen/coverage/typing/layout_poly/rules.dune))
 
 (subdir
+ gen/coverage/typing/layout_poly/static_attribute
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../../tests/coverage/typing/layout_poly/static_attribute))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../tests/coverage/typing/layout_poly/static_attribute))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/layout_poly/static_attribute
+ (copy_files
+  (only_sources true)
+  (files
+   "../../../../../tests/coverage/typing/layout_poly/static_attribute/*"))
+ (dynamic_include
+  ../../../../../gen/coverage/typing/layout_poly/static_attribute/rules.dune))
+
+(subdir
  gen/coverage/typing/lazy
  (rule
   (target rules.dune)
@@ -2428,6 +2458,36 @@
    "../../../../../../tests/coverage/typing/templates/functorize/shared_dep/*"))
  (dynamic_include
   ../../../../../../gen/coverage/typing/templates/functorize/shared_dep/rules.dune))
+
+(subdir
+ gen/coverage/typing/templates/functorize/unmentionable
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../../../tests/coverage/typing/templates/functorize/unmentionable))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../../tests/coverage/typing/templates/functorize/unmentionable))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/templates/functorize/unmentionable
+ (copy_files
+  (only_sources true)
+  (files
+   "../../../../../../tests/coverage/typing/templates/functorize/unmentionable/*"))
+ (dynamic_include
+  ../../../../../../gen/coverage/typing/templates/functorize/unmentionable/rules.dune))
 
 (subdir
  gen/coverage/typing/templates/functorize/uses_plain
