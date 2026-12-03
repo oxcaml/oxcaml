@@ -542,9 +542,8 @@ example
     PER.cons.field stdlibFieldsRelated appendLookup
   simp only
     [ ModuleItemPresentAtRuntime.structuralRelationInScope!
-    , ValType.structuralRelationInScope!
-    , PER.forAllWhere ] at appendRelated
-  have appendIsAClosure := appendRelated PER.never nofun
+    , ValType.structuralRelationInScope! ] at appendRelated
+  have appendIsAClosure := appendRelated .never
   cases appendIsAClosure
   rw [stdlibLength] at stdlibLength₁ stdlibLength₂
   clear stdlibRelated stdlibPresentValid stdlibLength stdlibFieldsRelated appendRelated appendLookup appendValid
@@ -573,14 +572,14 @@ example
       kernel_rfl
     split
     next fields computedFields =>
-      intro typeVariables typeVariablesRespectLayouts list listRelated _ _ f fRelated _ _
+      intro typeVariables list listRelated _ _ f fRelated _ _
       rw [computedFields] at computed
       exact
         (congrArg (Reduce Step · (.immediate ⟨1⟩))
           (congrFun (congrFun (Option.some.inj computed) f) list)).mpr
           (lengthMap.holds
-            (typeVariablesRespectLayouts 1 _ rfl)
-            (typeVariablesRespectLayouts 0 _ rfl)
+            (typeVariables 1).property
+            (typeVariables 0).property
             fRelated
             listRelated)
     next computedNothing =>
@@ -598,14 +597,14 @@ example
       kernel_rfl
     split
     next fields computedFields =>
-      intro typeVariables typeVariablesRespectLayouts list listRelated _ _ f fRelated _ _
+      intro typeVariables list listRelated _ _ f fRelated _ _
       rw [computedFields] at computed
       exact
         (congrArg (Reduce Step · (.immediate ⟨1⟩))
           (congrFun (congrFun (Option.some.inj computed) f) list)).mpr
           (lengthMap.holds
-            (typeVariablesRespectLayouts 1 _ rfl)
-            (typeVariablesRespectLayouts 0 _ rfl)
+            (typeVariables 1).property
+            (typeVariables 0).property
             fRelated
             listRelated)
     next computedNothing =>

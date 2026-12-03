@@ -14,7 +14,9 @@ abbrev nullableGeneralValueLayout : Layout :=
   .value { nonNull := .generalValue, nullability := .nullable }
 
 @[simp]
-abbrev getIsEvenConclusion {AbstractTypeConstructor : Nat → Type}
+abbrev getIsEvenConclusion
+    {AbstractTypeConstructor
+      : List TypeParameterLayout → TypeParameterLayout → Type}
     : LawClause (ValType AbstractTypeConstructor) :=
   .comparesEqual (.constr (.predef .int) [])
     (.apply
@@ -32,7 +34,9 @@ abbrev getIsEvenConclusion {AbstractTypeConstructor : Nat → Type}
     (.imm 0)
 
 @[simp]
-abbrev createEvenAssumption {AbstractTypeConstructor : Nat → Type}
+abbrev createEvenAssumption
+    {AbstractTypeConstructor
+      : List TypeParameterLayout → TypeParameterLayout → Type}
     : LawClause (ValType AbstractTypeConstructor) :=
   .comparesEqual (.constr (.predef .int) [])
     (.apply
@@ -50,7 +54,9 @@ abbrev createEvenAssumption {AbstractTypeConstructor : Nat → Type}
     (.imm 0)
 
 @[simp]
-abbrev createEvenConclusion {AbstractTypeConstructor : Nat → Type}
+abbrev createEvenConclusion
+    {AbstractTypeConstructor
+      : List TypeParameterLayout → TypeParameterLayout → Type}
     : LawClause (ValType AbstractTypeConstructor) :=
   .comparesEqual (.constr (.predef .int) [])
     (.apply
@@ -61,7 +67,9 @@ abbrev createEvenConclusion {AbstractTypeConstructor : Nat → Type}
     (.var 0)
 
 @[simp]
-abbrev createOddAssumption {AbstractTypeConstructor : Nat → Type}
+abbrev createOddAssumption
+    {AbstractTypeConstructor
+      : List TypeParameterLayout → TypeParameterLayout → Type}
     : LawClause (ValType AbstractTypeConstructor) :=
   .comparesEqual (.constr (.predef .int) [])
     (.apply
@@ -79,7 +87,9 @@ abbrev createOddAssumption {AbstractTypeConstructor : Nat → Type}
     (.imm 1)
 
 @[simp]
-abbrev createOddConclusion {AbstractTypeConstructor : Nat → Type}
+abbrev createOddConclusion
+    {AbstractTypeConstructor
+      : List TypeParameterLayout → TypeParameterLayout → Type}
     : LawClause (ValType AbstractTypeConstructor) :=
   .comparesEqual
     (.constr (.predef .option) [.constr (.inModule (.inContext 0) 0) []])
@@ -96,7 +106,7 @@ abbrev expectedInterface : ModuleType Parametric :=
 
   .signature
     (absent :=
-      [ .typeDecl { manifest := .abstract .parametric, arity := 0 }
+      [ .typeDecl { params := [], manifest := .abstract .generalValue .parametric }
       , .law
           { flag := .provable
           , typeParameterLayouts := []
@@ -169,6 +179,10 @@ example : Oxbow.Extracted.Even.implementation = expectedImplementation := by rfl
 def evenImmediates : PER Value :=
   PER.refinedImmediate (fun bits : BitVec 63 => bits[0] = false)
 
+theorem evenImmediates.respectsLayout
+    : evenImmediates.RespectsParameterLayout .generalValue := by
+  rintro _ _ ⟨⟩; exact .value (.nonNull .generalValueImmediate)
+
 abbrev refinedInterface : ModuleType SemanticTypeConstructor :=
   let int : ValType _ := .constr (.predef .int) []
   let t : ValType _ := .constr (.inModule (.inContext 0) 0) []
@@ -178,7 +192,12 @@ abbrev refinedInterface : ModuleType SemanticTypeConstructor :=
 
   .signature
     (absent :=
-      [ .typeDecl { manifest := .abstract evenImmediates, arity := 0 }
+      [ .typeDecl
+          { params := []
+          , manifest :=
+              .abstract .generalValue
+                ⟨evenImmediates, evenImmediates.respectsLayout⟩
+          }
       , .law
           { flag := .provable
           , typeParameterLayouts := []

@@ -4,7 +4,29 @@
       {
         "kind": "Type",
         "name": "t",
-        "item": {"typeDecl": {"decl": {"manifest": null, "arity": 0}}}
+        "item": {
+          "typeDecl": {
+            "decl": {
+              "manifest": {
+                "abstract": {
+                  "layout": {
+                    "fixedLayout": {
+                      "layout": {
+                        "value": {
+                          "valueKind": {
+                            "nullability": "nonNull",
+                            "nonNull": "generalValue"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "params": []
+            }
+          }
+        }
       },
       {
         "kind": "Law",
