@@ -20,7 +20,7 @@ module DE = Downwards_env
 module FT = Flambda2_types.Function_type
 module VB = Bound_var
 
-let make_inlined_body ~callee ~called_code_id ~unroll_to ~params ~args
+let make_inlined_body ~callee ~called_code_id ~unroll_to ~params ~args ~dbg
     ~my_closure ~my_alloc_mode ~my_depth ~rec_info ~body ~exn_continuation
     ~return_continuation ~apply_exn_continuation ~apply_return_continuation =
   let callee, rec_info =
@@ -64,7 +64,8 @@ let make_inlined_body ~callee ~called_code_id ~unroll_to ~params ~args
         let var = Bound_var.create param_var param_uid Name_mode.normal in
         Let.create
           (Bound_pattern.singleton var)
-          (Named.create_simple arg) ~body:expr ~free_names_of_body:Unknown
+          (Inlining_helpers.inlined_argument param arg ~dbg)
+          ~body:expr ~free_names_of_body:Unknown
         |> Expr.create_let)
   in
   let bind_depth ~my_depth ~rec_info ~body =
@@ -161,7 +162,7 @@ let inline dacc ~apply ~unroll_to ~was_inline_always function_decl =
         ->
         let make_inlined_body () =
           make_inlined_body ~callee ~called_code_id:(Code.code_id code)
-            ~region_inlined_into ~unroll_to
+            ~region_inlined_into ~unroll_to ~dbg:(Apply.dbg apply)
             ~params:(Bound_parameters.to_list params)
             ~args ~my_closure ~my_alloc_mode ~my_depth ~rec_info ~body
             ~exn_continuation ~return_continuation

@@ -435,11 +435,13 @@ module Inlining = struct
     let bind_params ~params ~args ~body:(acc, body) =
       let acc = Acc.with_free_names free_names_of_body acc in
       List.fold_left2
-        (fun (acc, body) (param, param_duid) arg ->
+        (fun (acc, body) param arg ->
+          let var, param_duid = BP.var_and_uid param in
           Let_with_acc.create acc
             (Bound_pattern.singleton
-               (VB.create param param_duid Name_mode.normal))
-            (Named.create_simple arg) ~body)
+               (VB.create var param_duid Name_mode.normal))
+            (Inlining_helpers.inlined_argument param arg ~dbg:apply_dbg)
+            ~body)
         (acc, body) params args
     in
     let bind_depth ~my_depth ~rec_info ~body:(acc, body) =
@@ -460,7 +462,8 @@ module Inlining = struct
     let acc, body =
       Inlining_helpers.make_inlined_body ~callee ~called_code_id
         ~region_inlined_into ~params ~args
-        ~my_closure:(my_closure, my_closure_duid)
+        ~my_closure:
+          (BP.create my_closure K.With_subkind.any_value my_closure_duid)
         ~my_alloc_mode ~my_depth ~rec_info ~body:(acc, body) ~exn_continuation
         ~return_continuation ~apply_exn_continuation ~apply_return_continuation
         ~bind_params ~bind_depth ~apply_renaming
@@ -537,7 +540,7 @@ module Inlining = struct
         let make_inlined_body =
           make_inlined_body ~callee ~called_code_id:(Code.code_id code)
             ~region_inlined_into ~inlined_attribute
-            ~params:(Bound_parameters.vars_and_uids params)
+            ~params:(Bound_parameters.to_list params)
             ~args ~my_closure ~my_alloc_mode ~my_depth ~body ~free_names_of_body
             ~exn_continuation ~return_continuation ~apply_depth ~apply_dbg
         in

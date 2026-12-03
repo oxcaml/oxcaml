@@ -795,6 +795,11 @@ let reinterpret_boxed_vector =
     unary "%reinterpret_boxed_vector" ~params:param0 (fun _ () ->
         P.Reinterpret_boxed_vector))
 
+let refine_subkind =
+  D.(
+    unary "%refine_subkind" ~params:kind_with_subkind (fun _ kind ->
+        P.Refine_subkind kind))
+
 let peek =
   D.(
     unary "%peek" ~params:(positional standard_int_or_float)
@@ -1413,6 +1418,7 @@ module OfFlambda = struct
     | Obj_dup { alloc_region } -> obj_dup env alloc_region
     | Get_header -> get_header env ()
     | Reinterpret_boxed_vector -> reinterpret_boxed_vector env ()
+    | Refine_subkind kind -> refine_subkind env kind
     | Peek standard_int_or_float -> peek env standard_int_or_float
     | Duplicate_block { kind; alloc_region } ->
       duplicate_block env (kind, alloc_region)

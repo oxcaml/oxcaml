@@ -14,6 +14,9 @@
 (*                                                                        *)
 (**************************************************************************)
 
+val inlined_argument :
+  Bound_parameter.t -> Simple.t -> dbg:Debuginfo.t -> Flambda.Named.t
+
 val make_inlined_body :
   callee:Simple.t option ->
   called_code_id:Code_id.t ->

@@ -1216,6 +1216,10 @@ let unary_primitive env res dbg f (_arg_simple : Simple.t option)
   | String_length _ -> None, res, C.string_length arg dbg
   | Int_as_pointer _ -> None, res, C.int_as_pointer arg dbg
   | Opaque_identity { middle_end_only = true; kind = _ } -> None, res, arg
+  | Refine_subkind kind ->
+    ( None,
+      res,
+      if KS.is_immediate_or_null kind then C.value_as_int ~dbg arg else arg )
   | Opaque_identity { middle_end_only = false; kind } ->
     let ty = C.machtype_of_kind (KS.anything kind) in
     None, res, C.opaque ~ty arg dbg

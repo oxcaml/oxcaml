@@ -37,7 +37,7 @@ val create :
 
 val dominator_analysis : t -> alias_map
 
-val aliases_kind : t -> alias_map -> Flambda_kind.t Variable.Map.t
+val aliases_kind : t -> alias_map -> Flambda_kind.With_subkind.t Variable.Map.t
 
 module Dot : sig
   (** Printing function *)

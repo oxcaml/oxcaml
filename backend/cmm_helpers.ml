@@ -5381,7 +5381,13 @@ let unary op ~dbg x = Cop (op, [x], dbg)
 
 let binary op ~dbg x y = Cop (op, [x; y], dbg)
 
-let value_as_int = unary (Creinterpret_cast Int_of_value)
+let value_as_int ~dbg arg =
+  match arg with
+  | Cconst_int _ | Cconst_natint _ -> arg
+  | Cop (op, _, _)
+    when equal_machtype (Select_utils.oper_result_type op) typ_int ->
+    arg
+  | _ -> unary (Creinterpret_cast Int_of_value) ~dbg arg
 
 let int64_as_float = unary (Creinterpret_cast Float_of_int64)
 

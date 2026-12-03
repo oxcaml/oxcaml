@@ -302,7 +302,7 @@ end
 
 module Alias_result = struct
   type t =
-    { aliases_kind : Flambda_kind.t Variable.Map.t;
+    { aliases_kind : Flambda_kind.With_subkind.t Variable.Map.t;
       continuation_parameters : Continuation_param_aliases.t Continuation.Map.t
     }
 
@@ -313,7 +313,7 @@ module Alias_result = struct
          @[<hov 1>(aliases_kind@ %a)@]@ \
          @[<hov 1>(continuation_parameters@ %a)@]\
        )@]"
-      (Variable.Map.print Flambda_kind.print) aliases_kind
+      (Variable.Map.print Flambda_kind.With_subkind.print) aliases_kind
       (Continuation.Map.print Continuation_param_aliases.print) continuation_parameters
 end
 
