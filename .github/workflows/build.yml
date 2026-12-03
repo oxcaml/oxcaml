@@ -72,11 +72,12 @@ permissions: {}
 #   `variant_tests_only` runs, of all this, the directories of the
 #   upstream testsuite whose tests choose a codegen variant themselves,
 #   and unpacks no build tree;
-# - `variants-install` checks the installation of each shipped build, when
-#   the last of the builds has ended: a staged install, and findlib and
-#   dune projects built against the installed compiler for every variant
-#   of the build; and once, in the job of `variants-build`, what configure
-#   decides about codegen variants.
+# - `variants-install`, `variants-install-early` and
+#   `variants-install-arm64` check the installation of the build of the
+#   same suffix, once its build job has ended: a staged install, and
+#   findlib and dune projects built against the installed compiler for
+#   every variant of the build; and once, in `variants-install`, what
+#   configure decides about codegen variants.
 # `build-options` and the `variants-test-options` jobs have the entries
 # that differ from a shared build in an OCAMLPARAM alone, the first with a
 # build of their own and the others as testers: see `build-options` for
@@ -125,7 +126,7 @@ permissions: {}
 #   reports 10 to 15 minutes later, without the tests that need the
 #   libraries of another variant, and says in a warning of the run and in
 #   the job summary that it did so;
-# - a job of `variants-install` needs the build of every variant, which is
+# - an install-check job needs every variant of its build, which is
 #   the work of the build job and its runner: it fails, and says what to
 #   run again. So does a tester with `variant_tests_only`, which is for
 #   the build with every variant.
@@ -1816,23 +1817,23 @@ jobs:
     env: *test_env
     steps: *test_steps
 
-  # The checks of the installation that a shipped build makes, for each of
-  # the three builds. They need the whole build tree and the switch that
-  # built it, and nothing waits for them: they start when the last of the
-  # builds has ended. Each check runs whatever the others did, once the
-  # build is unpacked.
+  # The checks of the installation that a shipped build makes. They need
+  # the whole build tree and the switch that built it, and nothing waits for
+  # them. Each check runs whatever the others did, once the build is
+  # unpacked. This job is for `variants-build`; `variants-install-early`
+  # and `variants-install-arm64` are the same job for the other two
+  # builds, so that none waits for another build than its own.
   variants-install:
-    name: codegen variants install checks (${{ matrix.build }})
-    needs: [variants-build, variants-build-early, variants-build-arm64]
-    # Also when a build failed: see the top of this file.
+    name: &install_name codegen variants install checks (${{ matrix.build }})
+    needs: variants-build
+    # Also when the build failed: see the top of this file.
     if: ${{ !cancelled() }}
-    runs-on: ${{ matrix.os }}
+    runs-on: &install_runner ${{ matrix.os }}
     timeout-minutes: 90
-    permissions:
+    permissions: &install_permissions
       contents: read
 
     strategy:
-      fail-fast: false
       matrix:
         include:
           # `digest` is the digest of the build, from the job that made
@@ -1840,14 +1841,8 @@ jobs:
           - build: x86_64-linux
             os: warp-ubuntu-latest-x64-8x
             digest: ${{ needs.variants-build.outputs.digest }}
-          - build: x86_64-linux-early
-            os: warp-ubuntu-latest-x64-8x
-            digest: ${{ needs.variants-build-early.outputs.digest }}
-          - build: aarch64-linux
-            os: warp-ubuntu-latest-arm64-8x
-            digest: ${{ needs.variants-build-arm64.outputs.digest }}
 
-    env:
+    env: &install_env
       # This job's `name`, for artifact names.
       JOB_NAME: codegen variants install checks (${{ matrix.build }})
       # The job that builds what this job uses.
@@ -1861,7 +1856,7 @@ jobs:
       # Empty if the build job packed none in this attempt of the run.
       TEST_BUILD_DIGEST: ${{ matrix.digest }}
 
-    steps:
+    steps: &install_steps
       - name: Checkout the OxCaml repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -2058,6 +2053,38 @@ jobs:
         with:
           name: cores-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.JOB_NAME }}
           path: /cores
+
+  variants-install-early:
+    name: *install_name
+    needs: variants-build-early
+    if: ${{ !cancelled() }}
+    runs-on: *install_runner
+    timeout-minutes: 90
+    permissions: *install_permissions
+    strategy:
+      matrix:
+        include:
+          - build: x86_64-linux-early
+            os: warp-ubuntu-latest-x64-8x
+            digest: ${{ needs.variants-build-early.outputs.digest }}
+    env: *install_env
+    steps: *install_steps
+
+  variants-install-arm64:
+    name: *install_name
+    needs: variants-build-arm64
+    if: ${{ !cancelled() }}
+    runs-on: *install_runner
+    timeout-minutes: 90
+    permissions: *install_permissions
+    strategy:
+      matrix:
+        include:
+          - build: aarch64-linux
+            os: warp-ubuntu-latest-arm64-8x
+            digest: ${{ needs.variants-build-arm64.outputs.digest }}
+    env: *install_env
+    steps: *install_steps
 
   # The checks of `variants-build`, `variants-install` and `variants-test`
   # on arm64 macOS, in one job and with the system's own tools: the build,
