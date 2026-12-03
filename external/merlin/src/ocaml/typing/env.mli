@@ -612,12 +612,10 @@ val open_pers_signature_cmi:
 
 (* [bind_unit name intf env] makes the module name [name] refer to the
    compilation unit [intf], which may be a hidden dependency, shadowing the
-   earlier bindings of [name] in [env] like an open. Used to implement
-   [-bind]. *)
+   earlier bindings of [name] in [env] like an open. *)
 val bind_unit: string -> Compilation_unit.Name.t -> t -> t
 
-(* Opens the given compilation unit, which may be a hidden dependency. Used to
-   implement [-open-global]. *)
+(* Opens the given compilation unit, which may be a hidden dependency. *)
 val open_global: loc:Location.t -> Compilation_unit.Name.t -> t -> t
 
 val remove_last_open: Path.t -> t -> t option

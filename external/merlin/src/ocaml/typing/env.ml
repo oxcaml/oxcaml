@@ -1291,7 +1291,8 @@ let add_persistent_structure id env =
   else begin
     let material =
       (* This addition only observably changes the environment if it shadows a
-         non-persistent module already in the environment.
+         non-persistent module, or a name bound by [-bind], already in the
+         environment.
          (See PR#9345) *)
       match
         IdTbl.find_name_and_locks wrap_module ~mark:false (Ident.name id) env.modules
@@ -4062,6 +4063,7 @@ let lookup_ident_module (type a) (load : a load) ~errors ~use ~loc s env =
         | None -> s, false, None
         | Some intf ->
             let unit_name = Compilation_unit.Name.to_string intf in
+            (* [-bind] does not let a compilation unit refer to itself. *)
             if in_current_unit_and_stage ~name:unit_name ~stage:env.stage then
               may_lookup_error errors loc env
                 (Unbound_module (Lident unit_name, Some s));
