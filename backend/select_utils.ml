@@ -234,7 +234,9 @@ let oper_result_type = function
   | Cprefetch _ -> typ_void
   | Catomic { op = Exchange | Compare_exchange; size = Word_val } -> typ_val
   | Catomic
-      { op = Exchange | Compare_exchange; size = Thirtytwo | Sixtyfour | Word }
+      { op = Exchange | Compare_exchange;
+        size = Thirtytwo | Sixtyfour | Word_int
+      }
   | Catomic { op = Fetch_and_add | Compare_set; size = _ } ->
     typ_int
   | Catomic { op = Add | Sub | Land | Lor | Lxor; _ } -> typ_void

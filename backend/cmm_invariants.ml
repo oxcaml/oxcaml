@@ -207,7 +207,7 @@ let machtype_of_vec512_scalar : Cmm.vec512_type -> Cmm.machtype = function
   | Int8x64 | Int16x32 | Int32x16 | Int64x8 -> Cmm.typ_int
 
 let machtype_of_atomic_bitwidth : Cmm.atomic_bitwidth -> Cmm.machtype = function
-  | Thirtytwo | Sixtyfour | Word -> Cmm.typ_int
+  | Thirtytwo | Sixtyfour | Word_int -> Cmm.typ_int
   | Word_val -> Cmm.typ_val
 
 let reinterpret_cast_arg_type : Cmm.reinterpret_cast -> Cmm.machtype = function

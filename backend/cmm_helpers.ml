@@ -6475,7 +6475,7 @@ let atomic_exchange ~dbg (imm_or_ptr : Lambda.immediate_or_pointer) ~mode block
     offset ~new_value =
   match imm_or_ptr with
   | Immediate ->
-    let op = Catomic { op = Exchange; size = Word } in
+    let op = Catomic { op = Exchange; size = Word_int } in
     if Proc.operation_supported op
     then Cop (op, [new_value; atomic_address block offset dbg], dbg)
     else atomic_exchange_extcall ~dbg ~mode block offset ~new_value
@@ -6483,7 +6483,7 @@ let atomic_exchange ~dbg (imm_or_ptr : Lambda.immediate_or_pointer) ~mode block
 
 let atomic_arith ~dbg ~op ~untag ~ext_name block offset i =
   let i = if untag then decr_int i dbg else i in
-  let op = Catomic { op; size = Word } in
+  let op = Catomic { op; size = Word_int } in
   if Proc.operation_supported op
   then
     (* input is a tagged integer *)
@@ -6552,7 +6552,7 @@ let atomic_compare_and_set ~dbg (imm_or_ptr : Lambda.immediate_or_pointer) ~mode
     block offset ~old_value ~new_value =
   match imm_or_ptr with
   | Immediate ->
-    let op = Catomic { op = Compare_set; size = Word } in
+    let op = Catomic { op = Compare_set; size = Word_int } in
     if Proc.operation_supported op
     then
       (* Use a bind to ensure [tag_int] gets optimised. *)
@@ -6589,7 +6589,7 @@ let atomic_compare_exchange ~dbg ~(atomic_kind : Lambda.immediate_or_pointer)
     (* No write barrier is needed, but a failed comparison returns the contents
        of the atomic, which need not be immediate. *)
     let size : atomic_bitwidth =
-      match atomic_kind with Immediate -> Word | Pointer -> Word_val
+      match atomic_kind with Immediate -> Word_int | Pointer -> Word_val
     in
     let op = Catomic { op = Compare_exchange; size } in
     if Proc.operation_supported op
