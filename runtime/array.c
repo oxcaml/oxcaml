@@ -514,7 +514,11 @@ CAMLprim value caml_makearray_dynamic_non_scannable_unboxed_product(
   // custom block, and is packed.
   int reserved = Reserved_mixed_block_scannable_wosize_native(0);
 
-  size = non_unarized_length * num_components;
+  if (caml_umul_overflow(non_unarized_length, num_components, &size)
+      || size > Max_array_wosize) {
+    caml_invalid_argument(
+      "%makearray_dynamic: array size too large (> Max_array_wosize)");
+  }
   if (size == 0) {
     res = Atom(0);
   } else if (num_components < 1) {
@@ -523,9 +527,6 @@ CAMLprim value caml_makearray_dynamic_non_scannable_unboxed_product(
     caml_invalid_argument(
       "%makearray_dynamic: the only array that can be initialized with "
       "nothing is a zero-length array");
-  } else if (size > Max_array_wosize) {
-    caml_invalid_argument(
-      "%makearray_dynamic: array size too large (> Max_array_wosize)");
   } else if (is_local) {
     res = caml_alloc_local_reserved(size, tag, reserved);
   } else if (size <= Max_young_wosize) {
@@ -601,7 +602,12 @@ CAMLprim value caml_makearray_dynamic_scannable_unboxed_product(
 
   int tag = 0;
 
-  mlsize_t size = non_unarized_length * num_initializers;
+  mlsize_t size;
+  if (caml_umul_overflow(non_unarized_length, num_initializers, &size)
+      || size > Max_array_wosize) {
+    caml_invalid_argument(
+      "%makearray_dynamic: array size too large (> Max_array_wosize)");
+  }
   bool init_on_minor = false;
   if (size == 0) {
     res = Atom(0);
@@ -611,9 +617,6 @@ CAMLprim value caml_makearray_dynamic_scannable_unboxed_product(
     caml_invalid_argument(
       "%makearray_dynamic: the only array that can be initialized with "
       "nothing is a zero-length array");
-  } else if (size > Max_array_wosize) {
-    caml_invalid_argument(
-      "%makearray_dynamic: array size too large (> Max_array_wosize)");
   } else if (is_local) { /* local array */
     res = caml_alloc_local(size, tag);
   } else if (size <= Max_young_wosize) { /* array on minor heap */
