@@ -369,7 +369,7 @@ let rec iter_exn_names f pat =
       iter_exn_names f p
   | _ -> ()
 
-let transl_ident loc env ty path desc kind =
+let transl_ident ~layout loc env ty path desc kind =
   match desc.val_kind, kind with
   | Val_prim p, Id_prim (poly_mode, poly_sort, yielding) ->
       Translprim.transl_primitive loc p env ty ~poly_mode ~poly_sort ~yielding
@@ -377,7 +377,13 @@ let transl_ident loc env ty path desc kind =
   | Val_anc _, Id_value ->
       raise(Error(to_location loc, Free_super_var))
   | (Val_reg _ | Val_self _), Id_value ->
-      transl_value_path loc env path
+      let field_kind =
+        match layout with
+        | Pvalue { raw_kind = (Pintval | Pvariant { non_consts = []; _ });
+                   nullable = Non_nullable } -> Immediate
+        | _ -> Pointer
+      in
+      transl_value_path_with_kind ~field_kind loc env path
   |  _ -> fatal_error "Translcore.transl_exp: bad Texp_ident"
 
 let is_omitted = function
@@ -457,7 +463,7 @@ and transl_exp1 ~scopes ~in_new_scope layout e =
 and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
   match e.exp_desc with
   | Texp_ident { path; desc; kind; _ } ->
-      transl_ident (of_location ~scopes e.exp_loc)
+      transl_ident ~layout (of_location ~scopes e.exp_loc)
         e.exp_env e.exp_type path desc kind
   | Texp_apply_layout (func, args) ->
       Lkindinstantiate {
@@ -3225,7 +3231,8 @@ and transl_letop ~scopes loc env let_ ands param param_debug_uid param_sort case
         let right_id = Ident.create_local "right" in
         let right_id_duid = Lambda.debug_uid_none in
         let op =
-          transl_ident (of_location ~scopes and_.bop_op_name.loc) env
+          transl_ident ~layout:layout_function
+            (of_location ~scopes and_.bop_op_name.loc) env
             and_.bop_op_type and_.bop_op_path and_.bop_op_val Id_value
         in
         let and_bop_exp_sort =
@@ -3262,7 +3269,8 @@ and transl_letop ~scopes loc env let_ ands param param_debug_uid param_sort case
             (loop result_layout lam rest)
   in
   let op =
-    transl_ident (of_location ~scopes let_.bop_op_name.loc) env
+    transl_ident ~layout:layout_function
+      (of_location ~scopes let_.bop_op_name.loc) env
       let_.bop_op_type let_.bop_op_path let_.bop_op_val Id_value
   in
   let let_bop_exp_sort =
