@@ -995,6 +995,8 @@ let[@inline always] check_float32_bits bits x =
   assert (Int32.equal bits (int32_bits_roundtrip unknown_bits));
   assert (Int32.equal bits (runtime_bits (float32_bits_roundtrip unknown_x)))
 
+external int32_u_equal : int32_u -> int32_u -> bool = "%int32#_equal"
+
 let () =
   check_float32_bits 0x00000000l 0.0s;
   check_float32_bits 0x80000000l (-0.0s);
@@ -1003,4 +1005,8 @@ let () =
   check_float32_bits 0x3e000000l 0x1p-3s;
   check_float32_bits 0x41f80000l 0x1.fp4s;
   check_float32_bits 0x1e000000l 0x1p-67s;
-  check_float32_bits 0xde800000l (-0x1p62s)
+  check_float32_bits 0xde800000l (-0x1p62s);
+  check_float32_bits 0x7f800001l (Float32.of_bits 0x7f800001l);
+  assert (int32_u_equal #0x7f800001l
+            (Float32_u.to_bits
+               (Sys.opaque_identity (Float32_u.of_bits #0x7f800001l))));
