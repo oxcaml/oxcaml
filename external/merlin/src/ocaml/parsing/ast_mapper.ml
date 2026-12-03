@@ -1184,7 +1184,7 @@ module PpxContext = struct
         Exp.construct (lid "Open_cmi") (Some (make_string path))
     | Open_cmi { path; cmx_guaranteed = true } ->
         Exp.construct (lid "Open_cmi_x") (Some (make_string path))
-    | Open_h s -> Exp.construct (lid "Open_h") (Some (make_string s))
+    | Open_global s -> Exp.construct (lid "Open_global") (Some (make_string s))
     | Bind (name, intf) ->
         Exp.construct (lid "Bind")
           (Some (make_pair make_string make_string (name, intf)))
@@ -1306,8 +1306,8 @@ module PpxContext = struct
             Clflags.Open_cmi { path = get_string exp; cmx_guaranteed = true }
         | { pexp_desc =
               Pexp_construct
-                ({ txt = Longident.Lident "Open_h" }, Some exp) } ->
-            Clflags.Open_h (get_string exp)
+                ({ txt = Longident.Lident "Open_global" }, Some exp) } ->
+            Clflags.Open_global (get_string exp)
         | { pexp_desc =
               Pexp_construct
                 ({ txt = Longident.Lident "Bind" },

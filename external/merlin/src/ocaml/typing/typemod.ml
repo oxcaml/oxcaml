@@ -456,8 +456,8 @@ let initial_env ~loc ~initially_opened_module ~scope_args =
     | Open_cmi { path; cmx_guaranteed } ->
         let _, env = Env.open_pers_signature_cmi ~cmx_guaranteed path env in
         env
-    | Open_h intf ->
-        Env.open_hidden_module ~loc (Compilation_unit.Name.of_string intf) env
+    | Open_global intf ->
+        Env.open_global ~loc (Compilation_unit.Name.of_string intf) env
     | Bind (name, intf) ->
         Env.bind_unit name (Compilation_unit.Name.of_string intf) env
   in
@@ -507,7 +507,7 @@ let initial_env ~loc ~initially_opened_module ~scope_args =
   (* Process [-open] and [-open-cmi] in command-line order, so an [-open]
      can refer to a module brought into scope by an earlier [-open-cmi]
      (and vice-versa: a later [-open-cmi] shadows an earlier [-open]).
-     Likewise for [-open-h] and [-bind]. *)
+     Likewise for [-open-global] and [-bind]. *)
   List.fold_left process_open_arg env scope_args
 
 let type_open_descr ?used_slot ?toplevel env sod =

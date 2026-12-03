@@ -617,8 +617,8 @@ val open_pers_signature_cmi:
 val bind_unit: string -> Compilation_unit.Name.t -> t -> t
 
 (* Opens the given compilation unit, which may be a hidden dependency. Used to
-   implement [-open-h]. *)
-val open_hidden_module: loc:Location.t -> Compilation_unit.Name.t -> t -> t
+   implement [-open-global]. *)
+val open_global: loc:Location.t -> Compilation_unit.Name.t -> t -> t
 
 val remove_last_open: Path.t -> t -> t option
 
