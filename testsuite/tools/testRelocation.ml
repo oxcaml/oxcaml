@@ -38,8 +38,7 @@ let effective_toolchain config =
   ~c_compiler_debug_paths_are_absolute, ~assembler_embeds_build_path
 
 (* The reproducible ruleset is the simplest: nothing is allowed to contain the
-   build path and only Makefile.config may contain the installation prefix or
-   use the relative prefix. *)
+   build path, the installation prefix, or the relative prefix. *)
 let reproducible_rules = Fun.const LocationSet.empty
 
 (* The ruleset for files in bindir *)
@@ -192,10 +191,7 @@ let libdir_rules config file =
          ~ocaml_debug:_,
          ~c_debug:has_c_debug_info,
          ~s:contains_assembled_objects) =
-      if basename = "Makefile.config" then
-        (* Embeds the Standard Library location *)
-        (~stdlib:false, ~ocaml_debug:false, ~c_debug:false, ~s:false)
-      else if List.mem ext [".cma"; ".cmo"; ".cmt"; ".cmti";
+      if List.mem ext [".cma"; ".cmo"; ".cmt"; ".cmti";
                             ".cma-js"; ".cma-jsir-js"; ".cma-jsir-wasm"] then
         let stdlib = (* via Config.standard_library *)
           config.has_relative_libdir = None

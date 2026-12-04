@@ -47,8 +47,6 @@ exec_prefix=@exec_prefix@
 ### Where to install the binaries
 BINDIR=@bindir@
 
-datarootdir=@datarootdir@
-
 ### Where to install the standard library on host
 LIBDIR=@libdir@
 
