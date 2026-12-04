@@ -16,4 +16,7 @@
    The variables given on its command line do not reach the makes that
    tests start as variables of their own command lines, and a test that
    starts the makefile itself does not write into the log of the run that
-   it is part of. *)
+   it is part of.  The test-variants-no-rebuild target of the tree refuses
+   to test no variant, or one that the tree does not build; it runs
+   test-no-rebuild for each variant and reports every pass, taking one that
+   fails or has no summary for a failure; a dry run of it runs no pass. *)

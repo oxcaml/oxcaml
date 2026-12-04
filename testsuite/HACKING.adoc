@@ -21,7 +21,8 @@ Two variables given to `make` are for codegen variants:
   promotes the failures of a whole run with that label.
 
 From the root directory, `make test`, `make test-no-rebuild`, `make
-test-one` and the `promote` targets take the same variables; see
+test-one` and the `promote` targets take the same variables, and `make
+test-variants` runs the tests once for every variant of the build; see
 `HACKING.ox.adoc` there.
 
 == Writing new tests

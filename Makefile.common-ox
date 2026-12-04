@@ -994,6 +994,75 @@ test-no-rebuild: check-test-tree
                fi \
              fi)
 
+# The whole suite once for every codegen variant that this tree builds, or
+# for those of TEST_VARIANTS, one pass after the other:
+#   make test-variants
+#   make -j16 test-variants TEST_VARIANTS="base fp"
+# A pass is test-no-rebuild with CODEGEN_VARIANT, TEST_ID and TESTLOG set
+# for its variant, and with the options of this make: its -j is for the
+# tests of the pass. It writes its output to
+# _runtest/test-variants.<variant>.out, and the failures and the summary of
+# every pass are printed together at the end. test-variants rebuilds first,
+# once; test-variants-no-rebuild does not.
+TEST_VARIANTS ?= $(built_codegen_variants)
+test_variants = $(sort $(TEST_VARIANTS))
+
+# Where the passes write their output: a variable, for the test of these
+# targets (testsuite/tests/tool-ocamltest/test_lists.ml), which runs them
+# on passes of its own.
+test_variants_out = _runtest
+
+# The end of a pass's output: its failures, if any, and its summary. A
+# pass that stopped before its summary has an error to show instead: the
+# last lines of its output. The command fails for such a pass, whatever
+# the pass itself returned: without a summary nothing says that tests ran.
+test_variants_summary = awk \
+  '/^(List of (failed tests|unexpected errors)|Summary):$$/ { show = 1 } \
+   /^Summary:$$/ { summary = 1 } \
+   show { print; next } \
+   { last[NR % 20] = $$0 } \
+   END { if (!show) for (i = NR - 19; i <= NR; i++) \
+           if (i > 0) print last[i % 20]; \
+         exit !summary }'
+
+.PHONY: check-test-variants
+check-test-variants:
+	$(if $(test_variants),,$(error TEST_VARIANTS names no codegen variant))
+	$(call check_codegen_variants,$(test_variants))
+
+# CODEGEN_VARIANT is for one pass: each pass of these targets has its own.
+test-variants test-variants-no-rebuild: override CODEGEN_VARIANT :=
+
+.PHONY: test-variants
+test-variants: check-test-variants
+	$(install_for_test_serially)
+	$(MAKE) test-variants-no-rebuild
+
+# The recipe starts makes, so make runs it under -n, -t and -q as well: it
+# stops then, before a pass writes its output. Those options are letters of
+# a word of MFLAGS that is neither a long option nor one with an argument.
+.PHONY: test-variants-no-rebuild
+test-variants-no-rebuild: check-test-variants check-test-tree
+	@for flag in $$MFLAGS; do \
+	  case "$$flag" in --*|-[IOlj]*) ;; -*[ntq]*) exit 0;; esac; \
+	done; \
+	result=0; \
+	for variant in $(test_variants); do \
+	  out="$(test_variants_out)/test-variants.$$variant.out"; \
+	  echo "Running the testsuite for codegen variant $$variant ($$out)"; \
+	  $(MAKE) --no-print-directory test-no-rebuild CODEGEN_VARIANT=$$variant \
+	    TEST_ID=$$variant TESTLOG=_log.$$variant > "$$out" 2>&1 \
+	    || result=1; \
+	done; \
+	for variant in $(test_variants); do \
+	  out="$(test_variants_out)/test-variants.$$variant.out"; \
+	  echo; \
+	  echo "==== Codegen variant $$variant ($$out)"; \
+	  $(test_variants_summary) "$$out" \
+	    || { echo "The pass has no summary."; result=1; }; \
+	done; \
+	exit $$result
+
 .PHONY: test-typing
 test-typing: install_for_test
 	(export OCAMLSRCDIR=$$(pwd)/_runtest; \

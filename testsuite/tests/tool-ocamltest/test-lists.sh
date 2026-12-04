@@ -10,7 +10,7 @@ id="test-lists-$$"
 
 # The options and the variables of the make that runs this test are not
 # for the ones started here.
-unset MAKEFLAGS MFLAGS MAKELEVEL DIR TEST LIST FILE PROMOTE
+unset MAKEFLAGS MFLAGS MAKELEVEL DIR TEST LIST FILE PROMOTE TEST_VARIANTS
 
 run_make () {
   ${MAKE:-make} -C "$testsuite" --no-print-directory \
@@ -220,3 +220,102 @@ must_pass one TEST="$tests/starts_make.ml" \
 # Here it is ocamltest that fails, on the directory that it is asked to
 # search.
 must_fail "Unexpected error in the test infrastructure" all-no-such-directory
+
+# The rest is for a test tree inside a tree that has the test-variants
+# targets. test-variants-no-rebuild is run on variants of its own, with
+# pass.sh for the make of the passes: a pass writes a summary that names
+# the arguments of that make, but the pass of "silent" ends with a line
+# that only starts like a summary, and the passes of "failing" and
+# "erroring" list a test and fail.
+root="$testsuite/../.."
+[ -f "$root/Makefile.common-ox" ] || exit 0
+cat > pass.sh <<'SCRIPT'
+variant=${3#CODEGEN_VARIANT=}
+echo "Running tests for $variant"
+case "$variant" in
+  silent) echo "Summary: none"; exit 0;;
+  failing) printf 'List of failed tests:\n    tests/failing.ml\n\n';;
+  erroring) printf 'List of unexpected errors:\n    tests/erroring.ml\n\n';;
+esac
+printf 'Summary:\n     1 tests passed\n'
+echo "pass: $*"
+case "$variant" in failing|erroring) exit 1;; esac
+SCRIPT
+mkdir "pass outputs"
+# The makefile of the tree has "/usr/bin/env bash" for its shell. A build
+# of a tree where that does not exist names another one on the command
+# line of its make, which the makes that a test starts do not see: they
+# are given the shell here. It is given -e, as such a shell may be: the
+# target must report every pass all the same.
+shell=$(command -v bash) || shell=/bin/sh
+# variants <status> <make argument>...: runs the target; it must succeed
+# (<status> is 0) or fail (1)
+variants () {
+  expected="$1"
+  shift
+  status=0
+  ${MAKE:-make} -C "$root" -s --no-print-directory SHELL="$shell -e" \
+    test-variants-no-rebuild MAKE="sh $here/pass.sh" \
+    built_codegen_variants="a b failing erroring silent z" \
+    test_variants_out="$here/pass outputs" "$@" > output 2>&1 || status=1
+  if [ "$status" != "$expected" ]; then
+    echo "make test-variants-no-rebuild $*: exit status $status," \
+      "not $expected:"
+    cat output
+    exit 1
+  fi
+}
+# says <count> <line>...: the output of the target has each of these lines
+# <count> times
+says () {
+  count="$1"
+  shift
+  for line do
+    if [ "$(grep -c -x -e "$line" output)" != "$count" ]; then
+      echo "make test-variants-no-rebuild does not say '$line'" \
+        "$count times:"
+      cat output
+      exit 1
+    fi
+  done
+}
+# pass <variant>: the line that the pass of <variant> ends its summary with
+pass () {
+  echo "pass: --no-print-directory test-no-rebuild CODEGEN_VARIANT=$1" \
+    "TEST_ID=$1 TESTLOG=_log.$1"
+}
+# No variant to test is not a success, and a variant that the tree does
+# not build is refused before any pass.
+variants 1 TEST_VARIANTS=
+says 1 ".*TEST_VARIANTS names no codegen variant.*"
+variants 1 TEST_VARIANTS="a no-such-variant"
+says 1 ".*does not build the codegen variant(s): no-such-variant"
+says 0 "Running the testsuite.*"
+# Each pass is test-no-rebuild for its variant, whatever CODEGEN_VARIANT
+# the target is given, and once for a variant that is named twice. What it
+# writes from its summary on is shown under the name of its output.
+variants 0 TEST_VARIANTS="b a b" CODEGEN_VARIANT=no-such-variant
+says 1 "==== Codegen variant a (.*/pass outputs/test-variants\.a\.out)" \
+  "$(pass a)" "$(pass b)"
+says 2 "Summary:"
+says 0 "Running tests for a"
+# A dry run runs no pass and leaves the outputs of the passes alone.
+echo kept > "pass outputs/test-variants.a.out"
+variants 0 -n TEST_VARIANTS="b a b"
+says 0 "Running the testsuite.*"
+if [ "$(cat "pass outputs/test-variants.a.out")" != kept ]; then
+  echo "make -n test-variants-no-rebuild wrote the output of a pass"
+  exit 1
+fi
+# By default the variants are the ones that the tree builds.
+variants 0 built_codegen_variants="a b"
+says 1 "$(pass a)" "$(pass b)"
+# A pass that fails is shown with the tests that it lists, and the passes
+# after it are run and shown too; the last one succeeds.
+variants 1 TEST_VARIANTS="failing erroring z"
+says 1 "    tests/failing.ml" "    tests/erroring.ml" "$(pass z)"
+# A pass without a summary is a failure, whatever it returned; the end of
+# its output is shown.
+variants 1 TEST_VARIANTS="silent z"
+says 1 "Running tests for silent" "Summary: none" \
+  "The pass has no summary\." "$(pass z)"
