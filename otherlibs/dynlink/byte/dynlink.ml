@@ -68,6 +68,8 @@ module Bytecode = struct
     let unsafe_module (t : t) = t.cu_primitives <> []
 
     let codegen_fingerprint (_t : t) = []
+
+    let max_domains (_t : t) = None
   end
 
   (* Bytecode is codegen-variant-independent. *)
@@ -285,6 +287,11 @@ type error = DT.error =
         unit_name : string;
         unit_fingerprint : string;
         host_fingerprint : string; }
+  | Inconsistent_max_domains of
+      { filename : string;
+        unit_name : string;
+        unit_max_domains : int;
+        host_max_domains : int; }
 
 exception Error = DT.Error
 let error_message = DT.error_message

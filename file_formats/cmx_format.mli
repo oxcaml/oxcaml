@@ -87,6 +87,8 @@ type unit_infos =
     ui_codegen_fingerprint: (string * string) list;
                                   (* Codegen variant the unit was compiled
                                      for (see [Codegen_variant]) *)
+    ui_max_domains: int option;   (* Most domains that a program with the
+                                     unit may have ([-max-domains]) *)
     ui_file_sections: File_sections.t;
   }
 
@@ -112,6 +114,7 @@ type unit_infos_raw =
     uir_lto_info:
       Flambda2_reaper.Lto_info.t File_sections.Idx.t option;
     uir_codegen_fingerprint: (string * string) list;
+    uir_max_domains: int option;
     uir_sections_length: int;      (* Byte length of all sections *)
   }
 
@@ -129,6 +132,7 @@ type lib_unit_info =
     li_quoted_cmx : Bitmap.t;   (* subset of lib_quoted_cmx *)
     li_external_symbols: string array;
     li_codegen_fingerprint: (string * string) list;
+    li_max_domains: int option;
   }
 
 type library_infos =

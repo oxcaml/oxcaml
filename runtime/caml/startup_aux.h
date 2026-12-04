@@ -62,6 +62,15 @@ struct caml_params {
      always 1 for bytecode (the interpreter polls on loop back edges and
      applications).  Decides the default of [max_domains]. */
   uintnat poll_insertion;
+  /* The most domains that the program may have, or 0 for no limit: the
+     word caml_startup_max_domains of the startup object for native code
+     (ocamlopt -max-domains), always 0 for bytecode.  [max_domains] never
+     exceeds it. */
+  uintnat max_domains_limit;
+  /* The [max_domains] that d= asked for, in OCAMLRUNPARAM or in the
+     parameters given at link time (at most Max_domains_max), when that
+     was more than [max_domains_limit], else 0. */
+  uintnat max_domains_refused;
   uintnat use_hugetlb_pages;
 };
 

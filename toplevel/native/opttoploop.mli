@@ -214,7 +214,8 @@ val host_variant : Codegen_variant.t
 (** Fails (with a [Failure]) unless the current variant-selecting flags
     select [host_variant]: code compiled in-process executes in this
     executable's image and must use the frame-pointer, stack-check,
-    AddressSanitizer and poll-insertion settings it was built for.  Fails
+    AddressSanitizer and poll-insertion settings it was built for, and
+    must allow as many domains as it may have ([-max-domains]).  Fails
     also unless the target is the native one, which the executable has to
     set ([Clflags.set_target]): phrases are compiled to native code
     whatever the target, and the middle end only prepares them for that

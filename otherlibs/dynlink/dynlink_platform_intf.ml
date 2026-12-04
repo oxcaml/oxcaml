@@ -36,6 +36,10 @@ module type S = sig
     (** Codegen variant the unit was compiled for; compared against
         [host_codegen_fingerprint] (unused when the latter is [None]). *)
     val codegen_fingerprint : t -> (string * string) list
+
+    (** The most domains that a program with the unit may have
+        ([ocamlopt -max-domains]), if the unit has such a limit. *)
+    val max_domains : t -> int option
   end
 
   val init : unit -> unit

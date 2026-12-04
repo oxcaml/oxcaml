@@ -37,9 +37,17 @@ type unit_link_info =
     crc : Digest.t;
     imports_cmx : Import_info.t list;
     codegen_fingerprint : Codegen_variant.fingerprint;
+    max_domains : int option;
     (* for shared libs *)
     dynunit : Cmxs_format.dynunit option
   }
+
+(** The lower of two limits on the number of domains of a program
+    ([-max-domains]), where [None] is no limit. What an invocation writes has
+    the lowest limit of what it is made of and of the invocation itself: a pack
+    and the startup file of a program for all their units, each unit of an
+    archive or of a plugin for itself. *)
+val min_max_domains : int option -> int option -> int option
 
 (** An object file or archive to pass to the linker, together with the
     compilation units it contributes to the link (for an archive, only the units

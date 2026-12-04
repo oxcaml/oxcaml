@@ -1,0 +1,10 @@
+no limit: 1 (failed to allocate domain: this program was compiled without poll insertion, so it is limited to one domain. Compile and link it with -enable-poll-insertion, or override the limit with OCAMLRUNPARAM=d=<domains>)
+a unit with the limit 4: 1 (failed to allocate domain: this program was compiled without poll insertion, so it is limited to one domain. Compile and link it with -enable-poll-insertion, or override the limit with OCAMLRUNPARAM=d=<domains>)
+  and d=2: [ocaml] Warning: max_domains (OCAMLRUNPARAM d) is 2 but this program was compiled without poll insertion: a domain running a non-allocating loop can block the other domains' garbage collection indefinitely.
+2 (a domain was spawned)
+  and d=8: [ocaml] Warning: max_domains (OCAMLRUNPARAM d) is 8 but this program was compiled with -max-domains 4: max_domains is 4.
+[ocaml] Warning: max_domains (OCAMLRUNPARAM d) is 4 but this program was compiled without poll insertion: a domain running a non-allocating loop can block the other domains' garbage collection indefinitely.
+4 (a domain was spawned)
+a unit with the limit 1: 1 (failed to allocate domain: this program was compiled with -max-domains 1, so it is limited to one domain)
+  and d=2: [ocaml] Warning: max_domains (OCAMLRUNPARAM d) is 2 but this program was compiled with -max-domains 1: max_domains is 1.
+1 (failed to allocate domain: this program was compiled with -max-domains 1, so it is limited to one domain)

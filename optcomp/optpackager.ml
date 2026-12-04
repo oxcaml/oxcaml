@@ -248,6 +248,11 @@ end) : S = struct
         ui_static_data;
         ui_lto_info = None;
         ui_codegen_fingerprint = ui.ui_codegen_fingerprint;
+        ui_max_domains =
+          List.fold_left
+            (fun limit info ->
+              Linkenv.min_max_domains limit info.ui_max_domains)
+            ui.ui_max_domains units;
         ui_file_sections = File_sections.Builder.build file_sections
       }
     in

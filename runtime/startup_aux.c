@@ -68,6 +68,10 @@ static size_t get_pthreads_stack_size_in_bytes(void)
    startup object defines this word; see asmcomp/asmgen.ml
    (emit_poll_insertion_of_startup). */
 extern const uintnat caml_startup_poll_insertion;
+/* The most domains that the program may have, or 0 for no limit: the
+   lowest -max-domains of the units linked into it and of the link.  The
+   startup object defines this word too (emit_max_domains_of_startup). */
+extern const uintnat caml_startup_max_domains;
 #endif
 
 static void init_startup_params(void)
@@ -106,11 +110,13 @@ static void init_startup_params(void)
   params.init_max_stack_wsz = Max_stack_def;
 #ifdef NATIVE_CODE
   params.poll_insertion = caml_startup_poll_insertion;
+  params.max_domains_limit = caml_startup_max_domains;
 #else
   /* Bytecode always polls: bytegen emits Kcheck_signals on while/for back
      edges (bytecomp/bytegen.ml) and function application reaches
      CHECK_SIGNALS in the interpreter (runtime/interp.c). */
   params.poll_insertion = 1;
+  params.max_domains_limit = 0;
 #endif
   /* A program compiled without poll insertion may contain non-allocating
      loops that never reach a safepoint; a domain spinning in one would
@@ -118,6 +124,13 @@ static void init_startup_params(void)
      such programs to a single domain; OCAMLRUNPARAM d= overrides (with a
      warning, in caml_init_domains). */
   params.max_domains = params.poll_insertion ? Max_domains_def : 1;
+  /* The limit that the program was compiled with lowers the default, and
+     what OCAMLRUNPARAM d= may ask for (caml_parse_ocamlrunparam); it
+     raises neither. */
+  if (params.max_domains_limit != 0
+      && params.max_domains > params.max_domains_limit)
+    params.max_domains = params.max_domains_limit;
+  params.max_domains_refused = 0;
   params.runtime_events_log_wsize = Default_runtime_events_log_wsize;
   params.use_hugetlb_pages = 0;
 
@@ -297,6 +310,14 @@ void caml_parse_ocamlrunparam(void)
 #endif
 
   parse_ocamlrunparam(opt);
+
+  /* The warning for this is left to caml_init_domains, like the other one
+     about max_domains and for the same reason. */
+  if (params.max_domains_limit != 0
+      && params.max_domains > params.max_domains_limit) {
+    params.max_domains_refused = params.max_domains;
+    params.max_domains = params.max_domains_limit;
+  }
 }
 
 /* Has the runtime been shut down already? */

@@ -128,6 +128,11 @@ val emit_codegen_variant_guard_definition : unit -> unit
     not vouch for an object file in another. *)
 val emit_poll_insertion_of_startup : unit -> unit
 
+(** For the startup file of a program: defines the word
+    [caml_startup_max_domains], which tells the runtime the most domains that
+    the program may have ([-max-domains]), or 0 when it has no such limit. *)
+val emit_max_domains_of_startup : int option -> unit
+
 type error =
   | Assembler_error of string
   | Binary_emitter_mismatch of string

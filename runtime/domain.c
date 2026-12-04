@@ -1079,6 +1079,13 @@ void caml_init_domains(uintnat max_domains, uintnat minor_heap_wsz)
      supported repeated-caml_startup embedding re-runs the parse (whose
      result is then ignored) on every call.  Shared by the bytecode and
      native runtimes. */
+  if (caml_params->max_domains_refused != 0)
+    fprintf(stderr,
+            "[ocaml] Warning: max_domains (OCAMLRUNPARAM d) is %lu but this "
+            "program was compiled with -max-domains %lu: max_domains is "
+            "%lu.\n",
+            (unsigned long) caml_params->max_domains_refused,
+            (unsigned long) max_domains, (unsigned long) max_domains);
   if (!caml_params->poll_insertion && max_domains > 1)
     fprintf(stderr,
             "[ocaml] Warning: max_domains (OCAMLRUNPARAM d) is %lu but this "
@@ -1531,7 +1538,11 @@ CAMLprim value caml_domain_spawn(value callback, value term_sync)
     /* failed */
     pthread_join(th, 0);
     free_domain_ml_values(p.ml_values);
-    if (caml_max_domains == 1 && !caml_params->poll_insertion)
+    if (caml_max_domains == 1 && caml_params->max_domains_limit == 1)
+      /* As below, and no OCAMLRUNPARAM raises this cap. */
+      caml_failwith("failed to allocate domain: this program was compiled "
+                    "with -max-domains 1, so it is limited to one domain");
+    else if (caml_max_domains == 1 && !caml_params->poll_insertion)
       /* The only domain slot is held by the running domain, so the spawn
          necessarily failed at the cap, and the cap is 1 because the
          program was compiled without poll insertion. */

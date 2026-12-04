@@ -25,9 +25,15 @@ type unit_link_info =
     crc : Digest.t;
     imports_cmx : Import_info.t list;
     codegen_fingerprint : Codegen_variant.fingerprint;
+    max_domains : int option;
     (* for shared libs *)
     dynunit : Cmxs_format.dynunit option
   }
+
+let min_max_domains limit1 limit2 =
+  match limit1, limit2 with
+  | None, limit | limit, None -> limit
+  | Some n1, Some n2 -> Some (Int.min n1 n2)
 
 type objfile_to_link =
   { path : string;

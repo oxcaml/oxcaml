@@ -91,6 +91,18 @@ let host_variant = runtime_codegen_variant ()
    every axis must be the host's. *)
 let variant_matches_host variant = Codegen_variant.equal variant host_variant
 
+(* The executable got its number of domains when it started: code that is
+   compiled for fewer ([-max-domains]) must not be loaded into it. *)
+let max_domains_refusal () =
+  match !Clflags.max_domains with
+  | Some limit when limit < Domain.max_domain_count ->
+    Some
+      (Printf.sprintf
+         "this executable allows %d domains and cannot compile and load \
+          phrases with -max-domains %d into its own image"
+         Domain.max_domain_count limit)
+  | Some _ | None -> None
+
 let check_codegen_variant_for_in_process_load () =
   (* The flags themselves, which are what the backend reads: for
      [Codegen_variant.current] a JSIR target hides them. *)
@@ -104,6 +116,7 @@ let check_codegen_variant_for_in_process_load () =
           executable was built for"
          (Codegen_variant.to_string host_variant)
          (Codegen_variant.to_string current_variant));
+  Option.iter failwith (max_domains_refusal ());
   (* Phrases are compiled to native code whatever the target is, but the
      middle end prepares them for the target: as it does for JSIR under a
      JSIR target, and not at all under the bytecode one, which is the
@@ -1033,6 +1046,7 @@ let prepare ppf ?input:_ () =
           match the variant ocamlnat was built for"
          (Codegen_variant.to_string host_variant)
          (Codegen_variant.to_string current_variant));
+  Option.iter Compenv.fatal (max_domains_refusal ());
   set_paths ();
   begin try
     initialize_toplevel_env ()

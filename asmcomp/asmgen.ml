@@ -267,6 +267,15 @@ let emit_poll_insertion_of_startup () =
   emit_data
     [Cmm.Cdefine_symbol word; Cmm.Cint (if poll_insertion then 1n else 0n)]
 
+(* Read by the runtime in the same place. *)
+let emit_max_domains_of_startup max_domains =
+  let word =
+    Cmm.global_symbol ~ty:Cmm.typ_out_of_heap_data_pointer
+      "caml_startup_max_domains"
+  in
+  let max_domains = Option.value max_domains ~default:0 in
+  emit_data [Cmm.Cdefine_symbol word; Cmm.Cint (Nativeint.of_int max_domains)]
+
 let emit_begin_assembly ~sourcefile unix =
   if !Clflags.llvm_backend
   then Llvmize.begin_assembly ~is_startup:false ~sourcefile
