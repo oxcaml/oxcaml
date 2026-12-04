@@ -43,5 +43,5 @@ val entry_annotation : t -> Fdo_annotation.With_body_hash.t
     given location. *)
 val call : t -> Lambda.scoped_location -> Fdo_counter.t
 
-(** The counters of [n] new branch edges of a construct. *)
+(** The counters of the given number of new branch edges of a construct. *)
 val branches : t -> int -> Fdo_annotation.t array
