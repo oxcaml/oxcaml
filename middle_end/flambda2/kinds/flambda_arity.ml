@@ -138,6 +138,7 @@ module Component_for_creation = struct
     | Punboxed_product layouts ->
       Unboxed_product
         (Misc.Stdlib.Iarray.to_list_map (from_lambda ~machine_width) layouts)
+    | Paddressable layout -> from_lambda layout ~machine_width
     | Ptop | Pbottom ->
       Misc.fatal_errorf
         "Cannot convert %a to Flambda_arity.Component_for_creation"

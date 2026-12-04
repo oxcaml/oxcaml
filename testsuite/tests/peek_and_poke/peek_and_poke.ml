@@ -86,3 +86,12 @@ let () =
   assert (i16_equal i16 (read (buf + #48n)));
   assert (i8_equal i8 (read (buf + #50n)))
 ;;
+
+(* The field of a single-field unboxed record is addressable. *)
+type r = #{ x : int64_u }
+
+let () =
+  let buf = calloc ~count:1 ~size:8 in
+  write buf #{ x = #42L };
+  assert (i64_equal #42L (read buf : r).#x)
+;;
