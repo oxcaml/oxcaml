@@ -851,10 +851,10 @@ and module_alias_locks = locks
 and module_entry =
   | Mod_local of module_data * module_alias_locks
   | Mod_persistent of { bound_to : Compilation_unit.Name.t option }
-      (* If [bound_to] is [Some unit], the name was bound by [-bind] to
-         [unit], which is then allowed to be hidden. Such a name is entered
-         under an identifier of its own, which no path mentions. Otherwise
-         the name refers to the visible unit of that name. *)
+      (** Say this entry is found by some [name].
+          - If [bound_to] is [None], represents the persistent module [name].
+          - If [bound_to] is [Some unit], represents the persistent module
+            [unit]. *)
   | Mod_unbound of module_unbound_reason
 
 and modtype_data =
@@ -1291,8 +1291,8 @@ let add_persistent_structure id env =
   else begin
     let material =
       (* This addition only observably changes the environment if it shadows a
-         non-persistent module, or a name bound by [-bind], already in the
-         environment.
+         non-persistent module, or a visible name given by [-bind], already in
+         the environment.
          (See PR#9345) *)
       match
         IdTbl.find_name_and_locks wrap_module ~mark:false (Ident.name id) env.modules
@@ -2376,9 +2376,10 @@ let iter_env wrap proj1 proj2 f env () =
        | Mod_local (data, _) ->
            iter_components (Pident id) path data.mda_components
        | Mod_persistent { bound_to = Some _ as bound_to } -> begin
-           (* As for persistent modules below, only a module bound by [-bind]
-              that is already loaded is visited. One bound to its own name is
-              only visited below. *)
+           (* Visit the components of a loaded compilation unit under the
+              visible name given by [-bind]; the loop below visits them under
+              the unit's own name, which may be hidden. Nothing to do if the
+              two names are the same. *)
            (* CR-someday zqian: this is a dirty hack, so that [Out_type] does
               not see two identifiers of that name. The whole mess of
               [Out_type] will be overhauled. *)
@@ -4056,8 +4057,6 @@ let lookup_ident_module (type a) (load : a load) ~errors ~use ~loc s env =
   | Mod_unbound reason ->
       report_module_unbound ~errors ~loc env reason
   | Mod_persistent { bound_to } -> begin
-      (* A name bound by [-bind] is looked up as the compilation unit it is
-         bound to, which may be hidden. *)
       let unit_name, allow_hidden, bound_as =
         match bound_to with
         | None -> s, false, None
