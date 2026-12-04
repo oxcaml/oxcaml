@@ -651,7 +651,8 @@ let run_main argv =
              Clflags.scope_args :=
                Clflags.Bind (name, intf) :: !Clflags.scope_args);
          ]),
-        "<name> <unit>  Refer to the compilation unit <unit> as <name>";
+        "<name> <unit>  Refer to the (possibly hidden) compilation unit\n\
+        \      <unit> as <name>";
       "-debug-map", Arg.Set debug,
         " Dump the delayed dependency map for each map file";
       "-I", Arg.String (fun path ->
@@ -711,7 +712,7 @@ let run_main argv =
            let intf = Compenv.unit_arg ~flag:"-open-global" s in
            Clflags.scope_args :=
              Clflags.Open_global intf :: !Clflags.scope_args),
-        "<unit>  Same as -open, for a compilation unit <unit>";
+        "<unit>  Open the (possibly hidden) compilation unit <unit>";
       "-plugin", Arg.String(fun _p -> Clflags.plugin := true),
         "<plugin>  (no longer supported)";
       "-pp", Arg.String(fun s -> Clflags.preprocessor := Some s),
