@@ -159,6 +159,20 @@ a point shows how many tests hit it and some of those that hit fewest points.
 `make coverage-watch OXMUT_WATCH="html unhit"` keeps both up to date, and
 prints the unhit points after each build.
 
+For CI,
+
+    $ make oxmut-coverage-check
+
+runs the coverage tests, prints the unhit points as
+`make oxmut-coverage-unhit` does, also writes the HTML, and fails if a test
+fails or a point is unhit. The workflow
+`.github/workflows/typing-coverage.yml` runs it on pull requests and on
+`main`, on x86_64 Linux, with oxcov from the opam package
+`oxcaml-ci-deps.5.4.0-with-ocaml.5.4.0+oxcaml+oxmut` (in
+`tools/ci/local-opam`). When it fails, the HTML and
+`_build/default/oxmut-unhit.txt` are uploaded as an artifact. It is not a
+required check.
+
 The dune aliases behind these targets, `@oxmut-report`, `@oxmut-unhit` (which
 prints the unhit points every time) and `@oxmut-html`, can also be built on
 their own, for all the tests: each reruns the tests whose inputs changed.

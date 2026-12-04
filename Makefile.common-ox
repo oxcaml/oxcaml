@@ -154,6 +154,19 @@ oxmut-coverage-unhit: boot-compiler
 	  oxmut-unhit.txt
 	@cat _build/default/oxmut-unhit.txt
 
+# For CI: fails unless every test passes and every point is hit, printing the
+# unhit points. It also writes the HTML (_build/default/oxmut-coverage), to
+# look at when some are unhit.
+.PHONY: oxmut-coverage-check
+oxmut-coverage-check: export DUNE_CACHE = disabled
+oxmut-coverage-check: boot-compiler
+	$(oxmut_check)
+	ulimit -c 0; $(oxmut_env) $(dune) build $(oxmut_test_targets) \
+	  oxmut-unhit.txt @oxmut-html
+	@cat _build/default/oxmut-unhit.txt
+	@grep -q '^Coverage: all [0-9]* points hit$$' \
+	  _build/default/oxmut-unhit.txt
+
 # A polling version of oxmut-coverage, which keeps the report up to date as
 # the tests and the compilers change. It uses the build cache: the coverage
 # records it restores are those that running the tests would write, but for
