@@ -221,10 +221,11 @@
     ""
     (with-stderr-to
      simplify.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan -fdo-counters
-      -fexpr-print-fdo-counters -fexpr-print-branch-annotations
-      -dflambda-heavy-invariants -dfexpr-annot-after simplify
-      -dfdo-dropped-counters -stop-after middle_end -color never simplify.ml)))
+     (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
+      -no-cfg-stack-checks -fdo-counters -fexpr-print-fdo-counters
+      -fexpr-print-branch-annotations -dflambda-heavy-invariants
+      -dfexpr-annot-after simplify -dfdo-dropped-counters -stop-after middle_end
+      -color never simplify.ml)))
    (with-stdout-to
     simplify.output.corrected
     (progn
@@ -249,9 +250,9 @@
     ""
     (with-stderr-to
      reaper.simplify.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan -O3
-      -flambda2-reaper -no-reaper-local-fields -fdo-counters
-      -fexpr-print-fdo-counters -fexpr-print-branch-annotations
+     (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
+      -no-cfg-stack-checks -O3 -flambda2-reaper -no-reaper-local-fields
+      -fdo-counters -fexpr-print-fdo-counters -fexpr-print-branch-annotations
       -dflambda-heavy-invariants -dfexpr-annot-after simplify
       -dfexpr-annot-after reaper -dcmm -color never -o reaper/simplify.cmx
       simplify.ml)))
@@ -281,20 +282,20 @@
     ""
     (with-stderr-to
      to_cmm.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan -fdo-counters
-      -fexpr-print-fdo-counters -fexpr-print-branch-annotations
-      -dflambda-heavy-invariants -dfexpr-annot-after simplify -dcmm -color never
-      -o to_cmm.cmx to_cmm.ml)))
+     (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
+      -no-cfg-stack-checks -fdo-counters -fexpr-print-fdo-counters
+      -fexpr-print-branch-annotations -dflambda-heavy-invariants
+      -dfexpr-annot-after simplify -dcmm -color never -o to_cmm.cmx to_cmm.ml)))
    (setenv
     OCAMLPARAM
     ""
     (with-stderr-to
      to_cmm_fast_path.to_cmm.cmx.dump
      (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
-      -caml-apply-inline-fast-path -fdo-counters -fexpr-print-fdo-counters
-      -fexpr-print-branch-annotations -dflambda-heavy-invariants
-      -dfexpr-annot-after simplify -dcmm -color never -o
-      to_cmm_fast_path/to_cmm.cmx to_cmm.ml)))
+      -no-cfg-stack-checks -caml-apply-inline-fast-path -fdo-counters
+      -fexpr-print-fdo-counters -fexpr-print-branch-annotations
+      -dflambda-heavy-invariants -dfexpr-annot-after simplify -dcmm -color never
+      -o to_cmm_fast_path/to_cmm.cmx to_cmm.ml)))
    (with-stdout-to
     to_cmm.output.corrected
     (progn
@@ -323,11 +324,11 @@
     ""
     (with-stderr-to
      to_cmm_reaper.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan -O3
-      -flambda2-reaper -fdo-counters -fexpr-print-fdo-counters
-      -fexpr-print-branch-annotations -dflambda-heavy-invariants
-      -dfexpr-annot-after reaper -dcmm -dfdo-dropped-counters -color never
-      to_cmm_reaper.ml)))
+     (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
+      -no-cfg-stack-checks -O3 -flambda2-reaper -fdo-counters
+      -fexpr-print-fdo-counters -fexpr-print-branch-annotations
+      -dflambda-heavy-invariants -dfexpr-annot-after reaper -dcmm
+      -dfdo-dropped-counters -color never to_cmm_reaper.ml)))
    (with-stdout-to
     to_cmm_reaper.output.corrected
     (progn
@@ -357,8 +358,9 @@
     ""
     (with-stderr-to
      to_cmm_probe.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan -fdo-counters
-      -dcmm -dfdo-dropped-counters -color never to_cmm_probe.ml)))
+     (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
+      -no-cfg-stack-checks -fdo-counters -dcmm -dfdo-dropped-counters -color
+      never to_cmm_probe.ml)))
    (with-stdout-to
     to_cmm_probe.output.corrected
     (progn
