@@ -20,7 +20,7 @@ let counter arm =
   Fdo_counter.of_position
     (Fdo_counter.Position.create_branch ~function_
        ~body_hash:(Fdo_counter.Body_hash.of_int32 1l)
-       ~index:0 ~arm)
+       ~index:arm)
 
 (* A successor to [target], with the counter of [arm]. *)
 let successor target arm =
