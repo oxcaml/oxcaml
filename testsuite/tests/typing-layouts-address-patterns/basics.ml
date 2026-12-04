@@ -150,6 +150,37 @@ type 'a addr_imm_upper = 'a addr_imm
 type 'a addr_imm_lower = 'a addr_imm_kind
 |}]
 
+(*************************)
+(* Coercions to pointers *)
+
+(* Addresses are pointers... *)
+let to_ptr (x : int addr) = (x :> int ptr);;
+[%%expect{|
+val to_ptr : int addr -> int ptr = <fun>
+|}]
+
+let to_ptr_imm (x : int addr_imm) = (x :> int ptr_imm);;
+[%%expect{|
+val to_ptr_imm : int addr_imm -> int ptr_imm = <fun>
+|}]
+
+(* ...but pointers are not addresses *)
+let of_ptr (x : int ptr) = (x :> int addr);;
+[%%expect{|
+Line 1, characters 27-42:
+1 | let of_ptr (x : int ptr) = (x :> int addr);;
+                               ^^^^^^^^^^^^^^^
+Error: Type "int ptr" is not a subtype of "int addr"
+|}]
+
+let of_ptr_imm (x : int ptr_imm) = (x :> int addr_imm);;
+[%%expect{|
+Line 1, characters 35-54:
+1 | let of_ptr_imm (x : int ptr_imm) = (x :> int addr_imm);;
+                                       ^^^^^^^^^^^^^^^^^^^
+Error: Type "int ptr_imm" is not a subtype of "int addr_imm"
+|}]
+
 (******************************************)
 (* Basic typechecking of address patterns *)
 
