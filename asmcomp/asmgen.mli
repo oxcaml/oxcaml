@@ -79,11 +79,11 @@ val compile_phrase : ppf_dump:Format.formatter -> Cmm.phrase -> unit
     ([Codegen_variant.poll_insertion_guard_symbol]), which changes nothing in
     the runtime: the startup file of a program or of a plugin linked with that
     setting defines it, for the object files of that link alone
-    ([emit_poll_insertion_of_startup], [emit_codegen_variant_guard_definition]).
-    Only that second reference is emitted for the LLVM backend, whose object
-    files never have polls: the startup file of the program that takes them
-    refers to the guard of the runtime
-    ([emit_codegen_variant_guard_reference_of_startup]).
+    ([emit_poll_insertion_of_startup], [emit_codegen_variant_guard_definition],
+    [emit_poll_insertion_guard_definition]). Only that second reference is
+    emitted for the LLVM backend, whose object files never have polls: the
+    startup file of the program that takes them refers to the guard of the
+    runtime ([emit_codegen_variant_guard_reference_of_startup]).
 
     Each reference is one word of data that refers to a symbol that exists to
     make a link fail: the system linker, or the loader of a shared object,
@@ -119,6 +119,23 @@ val emit_codegen_variant_guard_reference_of_startup : unit -> unit
     [Dynlink]), which has to open the plugin before it can read them. The guard
     of the poll-insertion setting is defined with it, in the same way. *)
 val emit_codegen_variant_guard_definition : unit -> unit
+
+(** The definition of the guard of the poll-insertion setting alone, for the
+    startup file of a plugin that contains no unit. Such a plugin has nothing
+    for the loader to compare, and must not vouch for the object files in it:
+    without a definition of the guard of the runtime, those that refer to it
+    (not the ones of the LLVM backend) need the one of the program that loads
+    the plugin. No program exports the guard of its poll-insertion setting, so
+    the plugin still defines that one. *)
+val emit_poll_insertion_guard_definition : unit -> unit
+
+(** For the startup file of a program: defines
+    [caml_startup_codegen_variant_guard], the name of the guard of the runtime
+    that the program is linked for. The runtime that starts the program checks
+    that it is the name of its own guard: the linker cannot refuse a program
+    linked with the runtimes of two variants when one of them is a shared
+    library, which defines the guard or starts the program. *)
+val emit_codegen_variant_guard_name_of_startup : unit -> unit
 
 (** For the startup file of a program: defines the guard of the poll-insertion
     setting that the program is linked for, and the word

@@ -42,6 +42,11 @@
 #   sh link_guard.sh shared-runtime <library tree> <copy>
 #     Like "runtime", for the runtime as a shared library.
 #
+#   sh link_guard.sh refuse-start <program> <argument>...
+#     Runs a program that the runtime must refuse to start, because the
+#     program was linked for the runtime of another variant, and says
+#     whether it did.
+#
 #   sh link_guard.sh exports <plugin>...
 #     Says whether each plugin exports a guard to the programs that load it,
 #     or that it cannot tell.
@@ -209,6 +214,23 @@ case $mode in
     ;;
   shared-runtime)
     cp "$1"/libasmrun_shared*.so "$2"
+    ;;
+  refuse-start)
+    # The runtime aborts: the shell that waits for the program, and says
+    # so, must be one whose output goes to the log. It need not leave a
+    # core file for that.
+    ( ulimit -c 0 2>/dev/null; "$@"; echo "exit status: $?" ) > start.log 2>&1
+    if grep '^exit status: 0$' start.log > /dev/null; then
+      echo "not refused"
+      cat start.log
+    elif grep 'linked for the runtime of another codegen variant' start.log \
+           > /dev/null
+    then
+      echo "refused: the runtime that starts is not the one of the code"
+    else
+      echo "failed for another reason:"
+      cat start.log
+    fi
     ;;
   exports)
     for plugin; do

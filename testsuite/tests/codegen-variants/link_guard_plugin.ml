@@ -3,7 +3,8 @@
  guard = "sh ${test_source_directory}/link_guard.sh";
  undefined = "${test_source_directory}/link_guard.undefined.reference";
  unit = "link_guard_unit";
- readonly_files = "${unit}.ml link_guard_printf_unit.ml";
+ raw = "${ocamlrun} ${ocamlopt_byte} -shared";
+ readonly_files = "${unit}.ml link_guard_printf_unit.ml link_guard_stub.c";
  shared-libraries;
  native-dynlink;
  split [
@@ -20,6 +21,8 @@
  all_modules = "${unit}.ml";
  program = "same.cmxs";
  ocamlopt.byte;
+ script = "${raw} ${unit}.${objext} -o raw_same.cmxs";
+ script;
  codegen_variant = "${other}";
  program = "other.cmxs";
  ocamlopt.byte;
@@ -55,7 +58,7 @@
  all_modules = "link_guard_plugin.ml";
  program = "${test_build_directory}/host.exe";
  ocamlopt.byte;
- arguments = "same.cmxs other.cmxs other_printf.cmxs";
+ arguments = "same.cmxs raw_same.cmxs other.cmxs other_printf.cmxs";
  output = "host.output";
  run;
  reference = "${test_source_directory}/link_guard_plugin.reference";
@@ -106,6 +109,35 @@
    reference =
      "${test_source_directory}/link_guard_plugin.internal-exports.reference";
    check-program-output;
+ }{
+   split [
+   | no-frame_pointers; codegen_variant = "+fp -asan";
+   | no-stack-checks; codegen_variant = "+sc -asan";
+   ]
+   variant_available;
+   flags = "-a";
+   libraries = "";
+   all_modules = "${unit}.ml";
+   program = "raw.cmxa";
+   ocamlopt.byte;
+   program = "${test_build_directory}/host.exe";
+   output = "raw-refusal.output";
+   script = "${raw} ${unit}.${objext} -o raw_other.cmxs";
+   script;
+   script = "${guard} refuse ${unit}.${objext} ${program} raw_other.cmxs";
+   script;
+   check-program-output;
+   output = "raw-host.output";
+   script = "${raw} raw.cmxa -o raw_empty.cmxs";
+   script;
+   script = "${ocamlrun} ${ocamlopt_byte} -c link_guard_stub.c";
+   script;
+   script = "${raw} link_guard_stub.${objext} -o raw_c.cmxs";
+   script;
+   arguments = "raw_empty.cmxs raw_c.cmxs";
+   run;
+   reference = "${test_source_directory}/link_guard_plugin.raw.reference";
+   check-program-output;
  }
 *)
 
@@ -145,6 +177,20 @@
    The program does not export the guard of its poll-insertion setting
    either: an object file in a plugin, or in another image of the process,
    must not find it there.
+
+   A plugin made from an object file alone has no unit information for
+   Dynlink to compare with the program. Such a plugin does not define the
+   guard of the runtime: the object file in it needs the one of the
+   program. "raw_same" is loaded (and not run, for want of that
+   information). "raw_other" is not opened: it is compiled and linked for a
+   variant with frame pointers, or with stack checks, where the program
+   has none, so that their runtimes differ. Plugins linked for that variant
+   without an object file of generated code are opened: "raw_empty", made
+   from an archive of which the link takes no unit, as build systems make
+   for a library without modules, and "raw_c", made from a C object file.
+   Such a plugin still defines the guard of its poll-insertion setting,
+   which no program exports: one that differs from the program by poll
+   insertion alone is opened (not tried here).
 
    All of this is done for two pairs of variants without AddressSanitizer:
    instrumented code needs the AddressSanitizer runtime, so that a plugin

@@ -309,6 +309,16 @@ every unit that it registers: that keeps them under a linker that discards
 unreferenced sections, and is why an object file that the linker gets
 without its `.cmx` file can lose its reference there.
 
+A plugin without units is the exception: `Dynlink` has nothing to compare
+there, so its startup object defines the guard of poll insertion alone,
+and the object files in it need the guard of the program's runtime (those
+of the LLVM backend do not refer to it). And since the linker accepts the
+runtimes of two variants in one program when one of them is a shared
+library, the startup object of a program also holds the name of the guard
+of the runtime that it is linked for (`caml_startup_codegen_variant_guard`),
+which the runtime that starts the program compares with its own
+(`runtime/startup_nat.c`).
+
 ### How the build makes the variants
 
 For each variant `<name>` of `CODEGEN_VARIANTS`, `make compiler` builds
