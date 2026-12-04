@@ -163,6 +163,11 @@ typedef enum {
     EV_C_STACK_FREED,
     EV_C_STACK_IDLED,
     EV_C_STACK_WOKEN,
+
+    /* Local allocation arenas */
+    EV_C_LOCAL_ARENA_CREATED,
+    EV_C_LOCAL_ARENA_FREED,
+    EV_C_LOCAL_ARENA_TRIMMED,
 } ev_runtime_counter;
 
 typedef enum {
