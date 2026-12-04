@@ -445,8 +445,6 @@ let pattern : type k . _ -> k T.general_pattern -> _ = fun sub pat ->
     | Tpat_exception p -> Ppat_exception (sub.pat sub p)
     | Tpat_value p -> (sub.pat sub (p :> pattern)).ppat_desc
     | Tpat_or (p1, p2, _) -> Ppat_or (sub.pat sub p1, sub.pat sub p2)
-    | Tpat_fun_layout { id; name; _ } ->
-        Ppat_var { name with txt = Ident.name id }
   in
   Pat.mk ~loc ~attrs desc
 
@@ -497,7 +495,13 @@ let value_binding sub vb =
       pat, Some constr, modes
     | _ -> pat, None, []
   in
-  Vb.mk ~loc ~attrs ?value_constraint ~modes pat (sub.expr sub vb.vb_expr)
+  let poly =
+    match vb.vb_expr.exp_desc with
+    | Texp_fun_layout _ -> true
+    | _ -> false
+  in
+  Vb.mk ~loc ~attrs ?value_constraint ~poly ~modes pat
+    (sub.expr sub vb.vb_expr)
 
 let block_access sub : block_access -> Parsetree.block_access = function
   | Baccess_field (lid, _, _) ->
@@ -554,6 +558,7 @@ let expression sub exp =
     match exp.exp_desc with
       Texp_ident { lid; _ } -> Pexp_ident (map_loc sub lid)
     | Texp_apply_layout (exp, _) -> (sub.expr sub exp).pexp_desc
+    | Texp_fun_layout { body; _ } -> (sub.expr sub body).pexp_desc
     | Texp_constant cst -> Pexp_constant (constant cst)
     | Texp_let (rec_flag, list, exp) ->
         Pexp_let (Immutable, rec_flag,

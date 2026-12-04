@@ -375,9 +375,9 @@ Error: Signature mismatch:
          val id : layout_ l. ('a : value & l). 'a -> 'a @@ stateless
        The type "'a -> 'a" is not compatible with the type "'b -> 'b"
        The layout of 'a is value & value_or_null
-         because of the definition at line 4, characters 15-42.
+         because of the definition of id at line 4, characters 15-42.
        But the layout of 'a must be a sublayout of value_or_null & value
-         because of the definition at line 2, characters 15-42.
+         because of the definition of id at line 2, characters 15-42.
 |}];;
 
 (module struct
