@@ -281,8 +281,8 @@ let can_keep_args_live args ~def_block ~(cond_op : finished Instruction.op_data)
 
 (** A Branch condition of [block] that can be folded into its CFG test
     terminator. *)
-let fuse_comparison env (block : block) (cond : value) ~ifso ~ifnot
-    : (Cfg.terminator * value array) option =
+let fuse_comparison env (block : block) (cond : value) ~ifso ~ifnot :
+    (Cfg.terminator * value array) option =
   if Block.Tbl.mem env.fused_branches block
   then comparison_test cond ~ifso ~ifnot
   else None
