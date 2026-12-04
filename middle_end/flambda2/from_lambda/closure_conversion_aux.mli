@@ -446,8 +446,8 @@ module Function_decls : sig
 
     val loc : t -> Lambda.scoped_location
 
-    (** The counters of the entry edge of the function's code and its body hash
-        (see [Fdo_from_lambda_env]), empty if it has no FDO identity. *)
+    (** The counters of the entry edge of the function's code and its body hash.
+    *)
     val fdo_entry_annotation : t -> Fdo_annotation.With_body_hash.t
 
     val recursive : t -> Recursive.t
