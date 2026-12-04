@@ -27,6 +27,15 @@ type error =
   | Dsymutil_error of int
   | Objcopy_error of int
   | Cm_bundle_error of Cm_bundle.error
+  | Cached_generic_functions_not_found of
+      { filename : string;
+        variant : string;
+        in_tree : bool
+      }
+  | Cached_generic_functions_file_not_found of
+      { filename : string;
+        also_looked_up : string option
+      }
 
 exception Error of error
 
@@ -61,6 +70,46 @@ let cached_generic_functions_archive () =
     Filename.concat
       (Codegen_variant.effective_standard_library ())
       ("cached-generic-functions" ^ Config.ext_lib)
+
+(* [cached_generic_functions_archive ()], which has to exist: a missing archive
+   is reported here rather than by the linker.
+
+   For a file that -cached-generic-functions-path names, the error also names
+   its counterpart in the tree of the selected variant, where a path inside the
+   library root is looked up first. For the archive of the library tree of the
+   selected variant ([in_tree]), the error gives the command that generates the
+   archive there; the root is taken to hold base, as it does in an installation.
+
+   The error gives no command where the installation has no tree for the variant
+   and the archive is the root's. The root may itself be a tree of that variant,
+   as when OCAMLLIB names one, or the tree of base, in whose place a command
+   would put the archive of this variant: nothing here tells which. *)
+let existing_cached_generic_functions_archive () =
+  let path = cached_generic_functions_archive () in
+  if Sys.file_exists path
+  then path
+  else
+    match !Oxcaml_flags.cached_generic_functions_path with
+    | Some _ ->
+      let directory = Filename.dirname path in
+      let counterpart = Codegen_variant.in_selected_root directory in
+      let also_looked_up =
+        if String.equal counterpart directory
+        then None
+        else Some (Filename.concat counterpart (Filename.basename path))
+      in
+      raise
+        (Error
+           (Cached_generic_functions_file_not_found
+              { filename = path; also_looked_up }))
+    | None ->
+      let variant = Codegen_variant.to_string (Codegen_variant.current ()) in
+      (* There is no hint when the installation has a tree for the variant. *)
+      let in_tree = Option.is_none (Codegen_variant.missing_root_hint ()) in
+      raise
+        (Error
+           (Cached_generic_functions_not_found
+              { filename = path; variant; in_tree }))
 
 let runtime_lib () =
   let variant =
@@ -332,7 +381,8 @@ let link_shared unix ml_objfiles output_name ~genfns ~units_tolink ~ppf_dump =
       link_shared_actual unix ml_objfiles output_name ~genfns ~units_tolink
         ~ppf_dump)
 
-let call_linker ?dissector_args file_list_rev startup_file output_name =
+let call_linker ?dissector_args ~cached_genfns file_list_rev startup_file
+    output_name =
   let main_dll =
     !Clflags.output_c_object && Filename.check_suffix output_name Config.ext_dll
   and main_obj_runtime = !Clflags.output_complete_object in
@@ -365,11 +415,7 @@ let call_linker ?dissector_args file_list_rev startup_file output_name =
     | None ->
       (* Normal mode: combine startup + ml_objfiles + ccobjs + runtime_lib *)
       let file_list_rev = List.map (fun f -> f.Linkenv.path) file_list_rev in
-      let file_list_rev =
-        if !Oxcaml_flags.use_cached_generic_functions
-        then cached_generic_functions_archive () :: file_list_rev
-        else file_list_rev
-      in
+      let file_list_rev = Option.to_list cached_genfns @ file_list_rev in
       let files = startup_file :: List.rev file_list_rev in
       let files, c_lib =
         if (not !Clflags.output_c_object) || main_dll || main_obj_runtime
@@ -489,6 +535,12 @@ let link_actual unix linkenv ml_objfiles output_name ~cached_genfns_imports
     ~genfns ~units_tolink ~uses_eval ~quoted_cmi ~quoted_cmx ~ppf_dump : unit =
   if !Oxcaml_flags.internal_assembler
   then Emitaux.binary_backend_available := true;
+  (* A missing archive is reported before the startup code is generated. *)
+  let cached_genfns =
+    if !Oxcaml_flags.use_cached_generic_functions
+    then Some (existing_cached_generic_functions_archive ())
+    else None
+  in
   let named_startup_file = named_startup_file () in
   let startup =
     if named_startup_file
@@ -527,11 +579,6 @@ let link_actual unix linkenv ml_objfiles output_name ~cached_genfns_imports
   let dissector_args, dissector_temp_dir =
     if !Clflags.dissector
     then (
-      let cached_genfns =
-        if !Oxcaml_flags.use_cached_generic_functions
-        then Some (cached_generic_functions_archive ())
-        else None
-      in
       let temp_dir = mk_temp_dir "camldissector" "" in
       let ml_objfiles_with_symbols =
         List.map
@@ -571,7 +618,9 @@ let link_actual unix linkenv ml_objfiles output_name ~cached_genfns_imports
       else Misc.remove_dir_contents dir
   in
   Misc.try_finally
-    (fun () -> call_linker ?dissector_args ml_objfiles startup_obj output_name)
+    (fun () ->
+      call_linker ?dissector_args ~cached_genfns ml_objfiles startup_obj
+        output_name)
     ~always:(fun () ->
       remove_file startup_obj;
       Option.iter remove_file bundled_cm_obj;
@@ -606,6 +655,35 @@ let report_error_doc ppf = function
     fprintf ppf
       "Missing implementation for module %a which is required by quote"
       CU.print_as_inline_code impl
+  | Cached_generic_functions_not_found { filename; variant; in_tree } ->
+    fprintf ppf
+      "@[<hov>Cannot find %a,@ the cached-generic-functions archive for \
+       codegen variant '%s'%t@ or drop -use-cached-generic-functions@]"
+      Location.Doc.quoted_filename filename variant (fun ppf ->
+        if in_tree
+        then
+          fprintf ppf
+            ";@ generate it with@ @[<h>generate_cached_generic_functions.exe \
+             -codegen-variant %s %s@]@ (make install puts that program next to \
+             ocamlopt)"
+            variant (Filename.quote filename)
+        else
+          fprintf ppf
+            ":@ the standard library directory has no variants/%s directory,@ \
+             and its own archive is used;@ name another with \
+             -cached-generic-functions-path"
+            variant)
+  | Cached_generic_functions_file_not_found { filename; also_looked_up } ->
+    fprintf ppf
+      "@[<hov>Cannot find %a,@ the cached-generic-functions archive that@ \
+       -cached-generic-functions-path names%t@]"
+      Location.Doc.quoted_filename filename (fun ppf ->
+        Option.iter
+          (fprintf ppf
+             ",@ nor %a,@ where a path inside the standard library directory@ \
+              is looked up first for the selected codegen variant"
+             Location.Doc.quoted_filename)
+          also_looked_up)
 
 let report_error = Format_doc.compat report_error_doc
 
