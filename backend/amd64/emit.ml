@@ -637,6 +637,12 @@ let record_frame_label live dbg =
     ~live_offset:(compute_live_offset live) dbg;
   label_to_asm_label ~section:Text lbl
 
+(* The instructions whose [dbg] is passed to this function (as [Dbg_other] or
+   [Dbg_raise]) must be the ones for which the [*_dbg_in_frame_descr] functions
+   of [Cfg_merge_blocks] return [true] (they defer to
+   [Arch.operation_dbg_in_frame_descr] for specific operations): blocks
+   differing only in debug info would otherwise be merged, making backtraces
+   wrong. *)
 let record_frame live dbg =
   let lbl = record_frame_label live dbg in
   D.define_label lbl
