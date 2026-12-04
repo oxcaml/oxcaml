@@ -605,14 +605,15 @@
    (setenv
     OCAMLPARAM
     ""
-    (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan -O3 -color
-     never -o decode_trace/decode_trace_fold.cmx decode_trace_fold.ml))
+    (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
+     -no-cfg-stack-checks -O3 -color never -o decode_trace/decode_trace_fold.cmx
+     decode_trace_fold.ml))
    (setenv
     OCAMLPARAM
     ""
-    (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan -O3
-     -fdo-metadata -fdo-metadata-names -I decode_trace -color never -o
-     decode_trace/decode_trace.cmx decode_trace.ml))
+    (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
+     -no-cfg-stack-checks -O3 -fdo-metadata -fdo-metadata-names -I decode_trace
+     -color never -o decode_trace/decode_trace.cmx decode_trace.ml))
    (with-stdout-to
     decode_trace.output.corrected
     (progn
