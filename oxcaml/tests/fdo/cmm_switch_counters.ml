@@ -18,7 +18,7 @@ let counter arm =
   Fdo_counter.of_position
     (Fdo_counter.Position.create_branch ~function_
        ~body_hash:(Fdo_counter.Body_hash.of_int32 1l)
-       ~index:0 ~arm)
+       ~index:arm)
 
 let annots arm =
   Branch_annotations.create ~likelihood:Likelihood.default
