@@ -291,20 +291,21 @@ let aliases_kind { params_kind; required_names; _ } (aliases : alias_map) =
       then acc
       else
         let alias = Variable.Map.find param aliases in
-        (* CR: Not sure this is absolutely necessary, but it's simpler. The
-           alternative would be to do a join of all kinds with subkinds for all
-           the members of the alias class. *)
-        let kind = Flambda_kind.With_subkind.kind kind in
         Simple.pattern_match' alias
           ~symbol:(fun _ ~coercion:_ -> acc)
           ~const:(fun _ -> acc)
-          ~var:(fun v ~coercion:_ ->
-            (match Variable.Map.find_or_null v acc with
-            | Null -> ()
-            | This alias_kind ->
-              if not (Flambda_kind.equal kind alias_kind)
-              then Misc.fatal_errorf "Incoherent kinds for aliases !");
-            Variable.Map.add v kind acc))
+          ~var:(fun var ~coercion:_ ->
+            let alias_kind =
+              match Variable.Map.find_or_null var params_kind with
+              | This kind -> kind
+              | Null -> Flambda_kind.With_subkind.anything (Variable.kind var)
+            in
+            if
+              not
+                (Flambda_kind.With_subkind.equal_ignoring_subkind kind
+                   alias_kind)
+            then Misc.fatal_errorf "Incoherent kinds for aliases !";
+            Variable.Map.add var alias_kind acc))
     params_kind Variable.Map.empty
 
 module Dot = struct

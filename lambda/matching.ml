@@ -2183,13 +2183,22 @@ let get_expr_args_constr ~scopes head { arg; mut; sort; layout; _ } rem =
     | Constructor_mixed _ ->
       fatal_error "Matching.get_exr_args_constr: not constant"
   in
-  let make_field_access binding_kind sort ~field:_ ~pos =
+  let make_field_access ?field_kinds binding_kind sort ~pos =
     if cstr.cstr_constant then
       make_void_access binding_kind sort
     else
+      let layout =
+        match field_kinds with
+        | Some kinds -> Pvalue kinds.(pos)
+        | None -> Typeopt.layout_of_sort head.pat_loc sort
+      in
       let prim =
         match cstr_shape with
-        | Constructor_uniform_value -> Pfield (pos, Pointer, sem)
+        | Constructor_uniform_value ->
+          let ptr =
+            if equal_layout layout layout_int then Immediate else Pointer
+          in
+          Pfield (pos, ptr, sem)
         | Constructor_mixed shape ->
             let shape =
               Lambda.mixed_product_shape_for_read
@@ -2204,7 +2213,6 @@ let get_expr_args_constr ~scopes head { arg; mut; sort; layout; _ } rem =
         | Constructor_immediate_all_void ->
             fatal_error "Matching.get_exr_args_constr: non-constant immediate"
       in
-      let layout = Typeopt.layout_of_sort head.pat_loc sort in
       {
         arg = Lprim (prim, [ arg ], loc);
         binding_kind;
@@ -2219,17 +2227,24 @@ let get_expr_args_constr ~scopes head { arg; mut; sort; layout; _ } rem =
   else
     match cstr.cstr_repr with
     | Variant_boxed _ ->
+      let field_kinds =
+        match cstr_shape, cstr.cstr_tag, layout with
+        | Constructor_uniform_value, Ordinary { runtime_tag },
+          Pvalue { raw_kind = Pvariant { non_consts; _ }; _ }
+          when not cstr.cstr_constant ->
+          begin match List.assoc_opt runtime_tag non_consts with
+          | Some (Constructor_shape_uniform kinds) -> Some (Array.of_list kinds)
+          | _ -> None
+          end
+        | _ -> None
+      in
       List.mapi
-      (fun i ca_sort ->
-         make_field_access binding_kind ca_sort ~field:i ~pos:i)
-      arg_sorts
+        (fun pos sort -> make_field_access ?field_kinds binding_kind sort ~pos)
+        arg_sorts
         @ rem
     | Variant_unboxed | Variant_with_null ->
       if cstr.cstr_constant then
-        List.mapi
-          (fun i ca_sort ->
-             make_field_access binding_kind ca_sort ~field:i ~pos:i)
-          arg_sorts
+        List.map (make_void_access binding_kind) arg_sorts
         @ rem
       else
         { arg; binding_kind; mut; sort; layout } :: rem
@@ -2246,7 +2261,7 @@ let get_expr_args_constr ~scopes head { arg; mut; sort; layout; _ } rem =
                      "unexpected variable sort in extensible constructor %s"
                      cstr.cstr_name
              in
-             make_field_access binding_kind ca_sort ~field:i ~pos:(i+1))
+             make_field_access binding_kind ca_sort ~pos:(i+1))
           cstr.cstr_args
         @ rem
 
@@ -2262,14 +2277,14 @@ let divide_constructor ~scopes ctx pm =
 
 let get_expr_args_variant_constant = drop_expr_arg
 
-let nonconstant_variant_field ubr index =
+let nonconstant_variant_field ubr index kind =
   let sem = add_barrier_to_read ubr Reads_agree in
-  Lambda.Pfield(index, Pointer, sem)
+  Lambda.Pfield(index, kind, sem)
 
 let get_expr_args_variant_nonconst ~scopes head { arg; mut; _ } rem =
   let loc = head_loc ~scopes head in
   let ubr = Translmode.transl_unique_barrier (head.pat_unique_barrier) in
-  let field_prim = nonconstant_variant_field ubr 1 in
+  let field_prim = nonconstant_variant_field ubr 1 Pointer in
   let binding_kind = add_barrier_to_let_kind ubr Alias in
   {
     arg = Lprim (field_prim, [ arg ], loc);
@@ -2340,7 +2355,8 @@ let get_pat_args_lazy p rem =
 *)
 
 let prim_obj_tag =
-  Lambda.simple_prim_on_values ~name:"caml_obj_tag" ~arity:1 ~alloc:false
+  Lambda.simple_prim_on_values_returning_int ~name:"caml_obj_tag" ~arity:1
+    ~alloc:false
 
 let code_force_lazy_block =
   lazy (transl_prim "CamlinternalLazy" "force_lazy_block")
@@ -2549,19 +2565,30 @@ let get_pat_args_tuple arity p rem =
     (List.map (fun (_, p, _) -> p) args) @ rem
   | _ -> assert false
 
-let get_expr_args_tuple ~is_unboxed ~scopes shape head { arg; mut; _ } rem =
+let get_expr_args_tuple ~is_unboxed ~scopes shape head
+    { arg; mut; layout; _ } rem =
   let loc = head_loc ~scopes head in
-  let shape =
-    List.map (fun (_, sort) ->
-      let sort = Jkind.Sort.default_for_transl_and_get sort in
-      sort,
-      (* CR layouts v7.1: consider whether more accurate [Lambda.layout]s here
-         would make a difference for later optimizations. *)
-      Typeopt.layout_of_sort (Scoped_location.to_location loc) sort
-    ) shape
+  let sorts =
+    List.map (fun (_, sort) -> Jkind.Sort.default_for_transl_and_get sort) shape
+  in
+  let layouts_of_sorts () =
+    List.map (Typeopt.layout_of_sort head.pat_loc) sorts
+  in
+  let layouts =
+    match layout with
+    | Pvalue { raw_kind = Pvariant { consts = []; non_consts = [0, shape] };
+               _ } ->
+      begin match shape with
+      | Constructor_shape_uniform kinds ->
+        List.map (fun kind -> Pvalue kind) kinds
+      | Constructor_shape_mixed fields ->
+        Array.to_list (Array.map Lambda.layout_of_mixed_block_element fields)
+      | Constructor_shape_undetermined -> layouts_of_sorts ()
+      end
+    | Punboxed_product layouts -> layouts
+    | _ -> layouts_of_sorts ()
   in
   let read, binding_kind =
-    let layouts = List.map (fun (_, layout) -> layout) shape in
     if is_unboxed
     then (fun pos -> Punboxed_product_field (pos, layouts)), Alias
     else begin
@@ -2583,7 +2610,7 @@ let get_expr_args_tuple ~is_unboxed ~scopes shape head { arg; mut; _ } rem =
       mut = compose_mut mut Immutable;
       sort;
       layout;
-    }) shape
+    }) (List.combine sorts layouts)
   @ rem
 
 let divide_tuple ~is_unboxed ~scopes head shape ctx pm =
@@ -2635,7 +2662,6 @@ let get_expr_args_record ~scopes head { arg; mut; sort; layout; _ } rem =
       rem
     else
       let lbl = all_labels.(pos) in
-      let ptr, _ = Typeopt.maybe_pointer_type head.pat_env lbl.lbl_arg in
       let lbl_sort =
         Translrepr.label_sort_for_representation lbl lbl_repres
           ~record_sort:sort ~variable_sorts
@@ -2646,12 +2672,22 @@ let get_expr_args_record ~scopes head { arg; mut; sort; layout; _ } rem =
       in
       let ubr = Translmode.transl_unique_barrier head.pat_unique_barrier in
       let sem = add_barrier_to_read ubr sem in
+      let boxed_field pos =
+        let ptr, nullable =
+          Typeopt.maybe_pointer_type head.pat_env lbl.lbl_arg
+        in
+        let layout =
+          match ptr with
+          | Immediate -> Pvalue { raw_kind = Pintval; nullable }
+          | Pointer -> lbl_layout
+        in
+        Lprim (Pfield (pos, ptr, sem), [ arg ], loc), lbl_sort, layout
+      in
       let access, sort, layout =
         match lbl_repres with
         | Record_boxed
         | Record_inlined (_, Constructor_uniform_value, Variant_boxed) ->
-            Lprim (Pfield (lbl.lbl_pos, ptr, sem), [ arg ], loc),
-            lbl_sort, lbl_layout
+            boxed_field lbl.lbl_pos
         | Record_unboxed
         | Record_inlined (_, _, Variant_unboxed) -> arg, sort, layout
         | Record_float ->
@@ -2664,8 +2700,7 @@ let get_expr_args_record ~scopes head { arg; mut; sort; layout; _ } rem =
            (* Here we are projecting an unboxed float from a float record. *)
            lbl_sort, lbl_layout
         | Record_inlined (_, Constructor_uniform_value, Variant_extensible) ->
-            Lprim (Pfield (lbl.lbl_pos + 1, ptr, sem), [ arg ], loc),
-            lbl_sort, lbl_layout
+            boxed_field (lbl.lbl_pos + 1)
         | Record_inlined (_, Constructor_mixed _, Variant_extensible) ->
             (* CR layouts v5.9: support this *)
             fatal_error
@@ -2837,12 +2872,12 @@ let divide_array ~scopes kind ctx pm =
 let strings_test_threshold = 8
 
 let prim_string_notequal =
-  Pccall (Lambda.simple_prim_on_values ~name:"caml_string_notequal" ~arity:2
-            ~alloc:false)
+  Pccall (Lambda.simple_prim_on_values_returning_int
+            ~name:"caml_string_notequal" ~arity:2 ~alloc:false)
 
 let prim_string_compare =
-  Pccall (Lambda.simple_prim_on_values ~name:"caml_string_compare" ~arity:2
-            ~alloc:false)
+  Pccall (Lambda.simple_prim_on_values_returning_int
+            ~name:"caml_string_compare" ~arity:2 ~alloc:false)
 
 let bind_sw arg layout k =
   match arg with
@@ -3914,7 +3949,7 @@ let call_switcher_variant_constr value_kind loc fail arg pat_barrier int_lambda_
       Lambda.layout_int,
       v,
       v_duid,
-      Lprim (nonconstant_variant_field ubr 0, [ arg ], loc),
+      Lprim (nonconstant_variant_field ubr 0 Immediate, [ arg ], loc),
       call_switcher value_kind loc fail (Lvar v) int_lambda_list )
 
 let combine_variant value_kind loc row arg pat_barrier partial ctx def
@@ -5103,6 +5138,9 @@ let for_optional_arg_default
        representation, which we could expose in [Predef] as a function of the
        argument sort. *)
     match default_arg_layout with
+    | Pvalue { raw_kind = (Pintval | Pvariant { non_consts = []; _ });
+               nullable = Non_nullable } ->
+      Pfield (0, Immediate, Reads_agree)
     | Pvalue _ -> Pfield (0, Pointer, Reads_agree)
     | _ ->
       let shape = [| mixed_block_element_of_layout default_arg_layout |] in

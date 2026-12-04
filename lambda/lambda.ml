@@ -507,6 +507,7 @@ type primitive =
 
 and extern_repr =
   | Same_as_ocaml_repr of Jkind.Sort.Const.t
+  | Tagged_immediate
   | Unpacked_product of Jkind.Sort.Const.t
   | Unboxed_float of boxed_float
   | Unboxed_vector of boxed_vector
@@ -2403,11 +2404,22 @@ let rec mixed_block_element_for_read ~get_value_kind ~get_mode i
 and mixed_product_shape_for_read ~get_value_kind ~get_mode shape =
   Array.mapi (mixed_block_element_for_read ~get_value_kind ~get_mode) shape
 
-let mod_field ?(read_semantics=Reads_agree) pos = function
+let mod_field_with_kind ~field_kind ~read_semantics pos = function
   | Module_value_only _ ->
-    Pfield(pos, Pointer, read_semantics)
+    Pfield(pos, field_kind, read_semantics)
   | Module_mixed (_, shape_for_read) ->
+    let shape_for_read =
+      match field_kind, shape_for_read.(pos) with
+      | Immediate, Value _ ->
+        let shape = Array.copy shape_for_read in
+        shape.(pos) <- Value { raw_kind = Pintval; nullable = Non_nullable };
+        shape
+      | _ -> shape_for_read
+    in
     Pmixedfield([pos], shape_for_read, read_semantics)
+
+let mod_field ?(read_semantics=Reads_agree) pos repr =
+  mod_field_with_kind ~field_kind:Pointer ~read_semantics pos repr
 
 let rec transl_layout (layout : Jkind_types.Layout.Const.t)
     : unit mixed_block_element =
@@ -2451,7 +2463,7 @@ let transl_module_representation repr =
 
 (* Translate an access path *)
 
-let rec transl_address loc = function
+let rec transl_address_with_kind ~field_kind loc = function
   | Env.Aunit (cu, mode) ->
     let staticity = Mode.With_regionality.proj_monadic Staticity mode in
     let staticity =
@@ -2466,29 +2478,37 @@ let rec transl_address loc = function
       else Lvar id
   | Env.Adot(addr, module_repr, pos) ->
       let module_repr = transl_module_representation module_repr in
-      Lprim(mod_field pos module_repr, [transl_address loc addr], loc)
+      Lprim(mod_field_with_kind ~field_kind ~read_semantics:Reads_agree
+              pos module_repr,
+            [transl_address loc addr], loc)
 
-let transl_path find loc env path =
+and transl_address loc addr =
+  transl_address_with_kind ~field_kind:Pointer loc addr
+
+let transl_path ~field_kind find loc env path =
   match
     find ~loc:(Debuginfo.Scoped_location.to_location loc) path env
   with
   | exception Not_found ->
       fatal_error ("Cannot find address for: " ^ (Path.name path))
-  | addr -> transl_address loc addr
+  | addr -> transl_address_with_kind ~field_kind loc addr
 
 (* Translation of identifiers *)
 
 let transl_module_path loc env path =
-  transl_path Env.find_module_address loc env path
+  transl_path ~field_kind:Pointer Env.find_module_address loc env path
+
+let transl_value_path_with_kind ~field_kind loc env path =
+  transl_path ~field_kind Env.find_value_address loc env path
 
 let transl_value_path loc env path =
-  transl_path Env.find_value_address loc env path
+  transl_value_path_with_kind ~field_kind:Pointer loc env path
 
 let transl_extension_path loc env path =
-  transl_path Env.find_constructor_address loc env path
+  transl_path ~field_kind:Pointer Env.find_constructor_address loc env path
 
 let transl_class_path loc env path =
-  transl_path Env.find_class_address loc env path
+  transl_path ~field_kind:Pointer Env.find_class_address loc env path
 
 let transl_prim modname field =
   let mod_ident = Ident.create_persistent modname in
@@ -3547,6 +3567,7 @@ let rec layout_of_const_sort (c : Jkind.Sort.Const.t) : layout =
   | Genvar var -> Psplicevar (Layout_ident.of_sort_var var)
 
 let layout_of_extern_repr : extern_repr -> _ = function
+  | Tagged_immediate -> layout_int
   | Unboxed_vector v -> layout_boxed_vector v
   | Unboxed_mask -> layout_boxed_mask
   | Unboxed_float bf -> layout_boxed_float bf
@@ -3569,6 +3590,7 @@ let extern_repr_involves_unboxed_products extern_repr =
   | Unpacked_product _ ->
     true
   | Same_as_ocaml_repr (Base _)
+  | Tagged_immediate
   | Same_as_ocaml_repr (Addressable _)
   | Unboxed_vector _ | Unboxed_mask | Unboxed_float _
   | Unboxed_or_untagged_integer _ | Raw_pointer ->
@@ -4140,7 +4162,7 @@ let may_allocate_in_region lam =
     | exception Exit -> true
   end
 
-let simple_prim_on_values ~name ~arity ~alloc =
+let prim_on_values ~result ~name ~arity ~alloc =
   Primitive.make
     ~name
     ~alloc
@@ -4151,9 +4173,14 @@ let simple_prim_on_values ~name ~arity ~alloc =
     ~native_repr_args:
       (Primitive.make_prim_repr_args arity
         (Primitive.Prim_global,Same_as_ocaml_repr Jkind.Sort.Const.scannable))
-    ~native_repr_res:
-      (Prim_global, Same_as_ocaml_repr Jkind.Sort.Const.scannable)
+    ~native_repr_res:(Prim_global, result)
     ~is_layout_poly:false
+
+let simple_prim_on_values =
+  prim_on_values ~result:(Same_as_ocaml_repr Jkind.Sort.Const.scannable)
+
+let simple_prim_on_values_returning_int =
+  prim_on_values ~result:Tagged_immediate
 
 (* The "count_initializers_*" functions count the number of individual
    components in an initializer for the corresponding array kind _after_

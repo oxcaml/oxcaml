@@ -577,6 +577,7 @@ let rec expr env res e :
 
 and let_prim env res ~num_occurrences_of_bound_vars v p dbg body =
   let dbg = Env.add_inlined_debuginfo env dbg in
+  let env = Env.record_is_int_test env ~result:(Bound_var.var v) p in
   let effects_and_coeffects_of_prim =
     Flambda_primitive.effects_and_coeffects p
   in
@@ -1182,6 +1183,10 @@ and switch env res switch =
       (if must_tag then C.tag_targetint targetint_d else targetint_d)
   in
   let make_arm ~must_tag_discriminant env res (d, arm) =
+    let env =
+      Env.refine_switch_arm env ~scrutinee:(Switch.scrutinee switch)
+        ~discriminant:d ~dbg
+    in
     let d = prepare_discriminant ~must_tag:must_tag_discriminant d in
     let action = Switch_arm.action arm in
     let cmm_action, action_free_vars, action_symbol_inits, res =

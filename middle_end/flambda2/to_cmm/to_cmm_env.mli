@@ -341,6 +341,15 @@ val place_symbol_inits :
     [Simple]. *)
 val extra_info : t -> Simple.t -> extra_info option
 
+val record_is_int_test : t -> result:Variable.t -> Flambda_primitive.t -> t
+
+val refine_switch_arm :
+  t ->
+  scrutinee:Simple.t ->
+  discriminant:Target_ocaml_int.t ->
+  dbg:Debuginfo.t ->
+  t
+
 (** {2 Continuation bindings} *)
 
 (** Param types: some parameters might be skipped: for instance parameters of

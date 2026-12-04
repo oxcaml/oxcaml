@@ -56,8 +56,8 @@ let speculative_inlining dacc ~apply ~function_type ~simplify_expr ~rebuild_expr
        inside of [speculative_inlining] we will always have [unroll_to] = None.
        We are not disabling unrolling when speculating, it just happens that no
        unrolling can happen while speculating right now. *)
-    Inlining_transforms.inline dacc ~apply ~unroll_to:None
-      ~was_inline_always:false function_type
+    Inlining_transforms.inline dacc ~apply ~result_arity:return_arity
+      ~unroll_to:None ~was_inline_always:false function_type
   in
   let dummy_toplevel_cont =
     Continuation.create ~name:"speculative_inlining_toplevel_continuation" ()

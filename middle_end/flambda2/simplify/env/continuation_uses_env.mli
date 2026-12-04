@@ -24,6 +24,8 @@ include Continuation_uses_env_intf.S with type t := t
 
 val record_continuation_arity : t -> Original_handlers.t -> t
 
+val continuation_arity : t -> Continuation.t -> [`Unarized] Flambda_arity.t
+
 val get_continuation_uses : t -> Continuation.t -> Continuation_uses.t option
 
 val remove : t -> Continuation.t -> t

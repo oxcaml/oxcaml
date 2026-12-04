@@ -505,6 +505,13 @@ module Block_access_field_kind = struct
   let from_kind kind =
     match K.With_subkind.non_null_value_subkind kind with
     | Tagged_immediate -> Immediate
+    | Variant { non_consts; _ }
+      when Tag.Scannable.Map.is_empty non_consts
+           &&
+           match K.With_subkind.nullable kind with
+           | Non_nullable -> true
+           | Nullable -> false ->
+      Immediate
     | Anything | Boxed_float32 | Boxed_float | Boxed_int32 | Boxed_int64
     | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512 | Variant _
     | Float_block _ | Float_array | Immediate_array | Value_array
@@ -610,9 +617,9 @@ module Block_access_kind = struct
   let from_block_shape (block_shape : K.Block_shape.t)
       ~(index : Target_ocaml_int.t) ~(result_kind : K.With_subkind.t) : t =
     let field_kind_of_value_subkind () : Block_access_field_kind.t =
-      if K.With_subkind.equal result_kind K.With_subkind.tagged_immediate
-      then Immediate
-      else Any_value
+      match K.With_subkind.nullable result_kind with
+      | Nullable -> Any_value
+      | Non_nullable -> Block_access_field_kind.from_kind result_kind
     in
     match block_shape with
     | Scannable Value_only ->
@@ -1241,6 +1248,7 @@ type unary_primitive =
       { lazy_tag : Lazy_block_tag.t;
         alloc_region : Variable.t
       }
+  | Refine_subkind of K.With_subkind.t
 
 (* Here and below, operations that are genuine projections shouldn't be eligible
    for CSE, since we deal with projections through types. *)
@@ -1260,7 +1268,7 @@ let unary_primitive_eligible_for_cse p ~arg =
     (* See comment in effects_and_coeffects *)
     Flambda_features.float_const_prop ()
   | Num_conv _ | Boolean_not _ | Reinterpret_64_bit_word _
-  | Reinterpret_boxed_vector ->
+  | Reinterpret_boxed_vector | Refine_subkind _ ->
     true
   | Unbox_number _ | Untag_immediate -> false
   | Box_number (_, Local _) ->
@@ -1310,6 +1318,7 @@ let compare_unary_primitive p1 p2 =
     | Peek _ -> 28
     | Make_lazy _ -> 29
     | Reinterpret_boxed_vector -> 30
+    | Refine_subkind _ -> 31
   in
   match p1, p2 with
   | ( Block_load { kind = kind1; mut = mut1; field = field1 },
@@ -1370,6 +1379,8 @@ let compare_unary_primitive p1 p2 =
     ->
     Reinterpret_64_bit_word.compare reinterpret1 reinterpret2
   | Reinterpret_boxed_vector, Reinterpret_boxed_vector -> 0
+  | Refine_subkind kind1, Refine_subkind kind2 ->
+    K.With_subkind.compare kind1 kind2
   | Unbox_number kind1, Unbox_number kind2 ->
     K.Boxable_number.compare kind1 kind2
   | Box_number (kind1, alloc_mode1), Box_number (kind2, alloc_mode2) ->
@@ -1417,7 +1428,7 @@ let compare_unary_primitive p1 p2 =
       | Untag_immediate | Tag_immediate | Project_function_slot _
       | Project_value_slot _ | Is_boxed_float | Is_flat_float_array
       | End_region _ | End_try_region _ | Obj_dup _ | Get_header | Peek _
-      | Make_lazy _ ),
+      | Make_lazy _ | Refine_subkind _ ),
       _ ) ->
     Stdlib.compare (unary_primitive_numbering p1) (unary_primitive_numbering p2)
 
@@ -1459,6 +1470,8 @@ let print_unary_primitive ppf p =
     fprintf ppf "@[<hov 1>(Reinterpret_64_bit_word@ %a)@]"
       Reinterpret_64_bit_word.print reinterpret
   | Reinterpret_boxed_vector -> fprintf ppf "Reinterpret_boxed_vector"
+  | Refine_subkind kind ->
+    fprintf ppf "@[<hov 1>(Refine_subkind@ %a)@]" K.With_subkind.print kind
   | Float_arith (width, op) -> print_unary_float_arith_op ppf width op
   | Array_length ak ->
     fprintf ppf "(Array_length %a)" Array_kind_for_length.print ak
@@ -1508,6 +1521,7 @@ let arg_kind_of_unary_primitive p =
   | Boolean_not Tagged_bool -> K.value
   | Boolean_not Naked_bool -> K.naked_immediate
   | Reinterpret_boxed_vector -> K.value
+  | Refine_subkind kind -> K.With_subkind.kind kind
   | Reinterpret_64_bit_word reinterpret -> (
     match reinterpret with
     | Tagged_int63_as_unboxed_int64 -> K.value
@@ -1547,6 +1561,7 @@ let result_kind_of_unary_primitive p : result_kind =
   | Boolean_not Tagged_bool -> Singleton K.value
   | Boolean_not Naked_bool -> Singleton K.naked_immediate
   | Reinterpret_boxed_vector -> Singleton K.value
+  | Refine_subkind kind -> Singleton (K.With_subkind.kind kind)
   | Reinterpret_64_bit_word reinterpret -> (
     match reinterpret with
     | Tagged_int63_as_unboxed_int64 -> Singleton K.naked_int64
@@ -1621,7 +1636,7 @@ let effects_and_coeffects_of_unary_primitive p : Effects_and_coeffects.t =
     Arbitrary_effects, Has_coeffects, Strict, Can't_move_before_any_branch
   | Int_arith (_, (Swap_byte_endianness | Not))
   | Num_conv _ | Boolean_not _ | Reinterpret_64_bit_word _
-  | Reinterpret_boxed_vector ->
+  | Reinterpret_boxed_vector | Refine_subkind _ ->
     No_effects, No_coeffects, Strict, Can't_move_before_any_branch
   | Float_arith (_width, (Abs | Neg)) ->
     (* Float operations are not really pure since they actually access the
@@ -1700,7 +1715,7 @@ let unary_classify_for_printing p =
   | String_length _ | Get_tag -> Destructive
   | Is_int _ | Is_null | Opaque_identity _ | Int_arith _ | Num_conv _
   | Boolean_not _ | Reinterpret_64_bit_word _ | Reinterpret_boxed_vector
-  | Float_arith _ ->
+  | Float_arith _ | Refine_subkind _ ->
     Neither
   | Array_length _ | Bigarray_length _ | Unbox_number _ | Untag_immediate ->
     Destructive
@@ -1736,7 +1751,7 @@ let free_names_unary_primitive p =
   | Reinterpret_64_bit_word _ | Reinterpret_boxed_vector | Float_arith _
   | Array_length _ | Bigarray_length _ | Unbox_number _ | Untag_immediate
   | Tag_immediate | Is_boxed_float | Is_flat_float_array | End_region _
-  | End_try_region _ | Get_header
+  | End_try_region _ | Get_header | Refine_subkind _
   | Peek (_ : Flambda_kind.Standard_int_or_float.t) ->
     Name_occurrences.empty
 
@@ -1785,7 +1800,7 @@ let apply_renaming_unary_primitive p renaming =
   | Array_length _ | Bigarray_length _ | Unbox_number _ | Untag_immediate
   | Tag_immediate | Is_boxed_float | Is_flat_float_array | End_region _
   | End_try_region _ | Project_function_slot _ | Project_value_slot _
-  | Get_header
+  | Get_header | Refine_subkind _
   | Peek (_ : Flambda_kind.Standard_int_or_float.t) ->
     p
 
@@ -1804,7 +1819,7 @@ let ids_for_export_unary_primitive p =
   | Array_length _ | Bigarray_length _ | Unbox_number _ | Untag_immediate
   | Tag_immediate | Is_boxed_float | Is_flat_float_array | End_region _
   | End_try_region _ | Project_function_slot _ | Project_value_slot _
-  | Get_header
+  | Get_header | Refine_subkind _
   | Peek (_ : Flambda_kind.Standard_int_or_float.t) ->
     Ids_for_export.empty
 

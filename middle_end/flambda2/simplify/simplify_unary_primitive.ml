@@ -709,6 +709,22 @@ let simplify_opaque_identity dacc ~kind ~original_term ~arg:_ ~arg_ty:_
     ~result_var =
   SPR.create_unknown dacc ~result_var kind ~original_term
 
+let simplify_refine_subkind kind dacc ~original_term ~arg:_ ~arg_ty ~result_var
+    =
+  let denv = DA.denv dacc in
+  let typing_env = DE.typing_env denv in
+  let refined =
+    T.unknown_with_subkind kind ~machine_width:(DE.machine_width denv)
+  in
+  match
+    T.meet typing_env (T.remove_outermost_alias typing_env arg_ty) refined
+  with
+  | Bottom -> SPR.create_invalid dacc
+  | Ok (ty, typing_env) ->
+    let dacc = DA.with_denv dacc (DE.with_typing_env denv typing_env) in
+    let dacc = DA.add_variable dacc result_var ty in
+    SPR.create original_term ~try_reify:true dacc
+
 let simplify_reinterpret_boxed_vector dacc ~original_term ~arg:_ ~arg_ty:_
     ~result_var =
   SPR.create_unknown dacc ~result_var Flambda_kind.value ~original_term
@@ -1031,6 +1047,7 @@ let simplify_unary_primitive dacc original_prim (prim : P.unary_primitive) ~arg
     | Box_number (boxable_number_kind, alloc_mode) ->
       simplify_box_number boxable_number_kind alloc_mode
     | Tag_immediate -> simplify_tag_immediate
+    | Refine_subkind kind -> simplify_refine_subkind kind
     | Untag_immediate -> simplify_untag_immediate
     | Is_int { variant_only } -> simplify_is_int ~variant_only
     | Is_null -> simplify_is_null

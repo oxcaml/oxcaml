@@ -173,7 +173,7 @@ end
 
 module Alias_result : sig
   type t =
-    { aliases_kind : Flambda_kind.t Variable.Map.t;
+    { aliases_kind : Flambda_kind.With_subkind.t Variable.Map.t;
       continuation_parameters : Continuation_param_aliases.t Continuation.Map.t
     }
 
