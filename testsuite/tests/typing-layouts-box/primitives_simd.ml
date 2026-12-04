@@ -5,22 +5,43 @@
  native;
 *)
 
-external box : ('a : any). ('a[@local_opt]) -> ('a box[@local_opt]) = "%box" [@@layout_poly]
-external unbox : ('a : any). ('a box[@local_opt]) -> ('a[@local_opt]) = "%unbox" [@@layout_poly]
+(* [%box] and [%unbox] on SIMD vectors. A vector type [t] has an unboxed
+   version, and [t# box = t]. So, as in [generated_box_unbox_test.ml], we build
+   an unboxed [u] and a boxed [b] with the same contents, [b] without using
+   [box], and check that:
 
-(* TESTING INVARIANT: boxing a value of type [t] produces a block with the same
-   layout as a record with a single field of type [t], and unboxing gives back
-   the original value. See [box_primitive.ml] and [unbox_primitive.ml]. *)
+   - boxing [u] gives [b], down to the header of the block;
+   - unboxing [b] gives [u];
+   - boxing then unboxing, and unboxing then boxing, are the identity.
 
-(* Only the header is compared; contents are read back through the record
-   type, as in [box_primitive.ml]. *)
+   The vector builtins have no bytecode implementation, so these are not part
+   of the generated test, which also runs in bytecode. *)
+
+external box : ('a : any). ('a[@local_opt]) -> ('a box[@local_opt]) = "%box"
+[@@layout_poly]
+
+external unbox : ('a : any). ('a box[@local_opt]) -> ('a[@local_opt])
+  = "%unbox"
+[@@layout_poly]
+
+let check what ok = if not ok then failwith ("failed: " ^ what)
+
+(* Prevents the optimizer from simplifying [unbox (box x)]. *)
+external hide : ('a[@local_opt]) -> ('a[@local_opt]) = "%opaque"
+
+(* Whether two blocks have the same header. Polymorphic comparison cannot be
+   used for this, as it raises on mixed blocks. *)
 let same_shape (a : Obj.t) (b : Obj.t) =
   Obj.tag a = Obj.tag b
   && Obj.size a = Obj.size b
   && Obj.Uniform_or_mixed.(repr (of_block a) = repr (of_block b))
 
-(* Vector construction via compiler builtins, as in
-   [typing-layouts-arrays/vector_elem.ml]. *)
+external globalize : 'a @ local -> 'a = "%obj_dup"
+
+(* Vectors. They are built with compiler builtins, as in
+   [typing-layouts-arrays/vector_elem.ml], and boxed without [box] with the
+   dedicated primitives. *)
+
 external int64x2_of_int64 : int64 -> int64x2#
   = "caml_vec128_unreachable" "caml_int64x2_low_of_int64"
   [@@noalloc] [@@unboxed] [@@builtin]
@@ -36,62 +57,88 @@ external interleave_high_64 : int64x2# -> int64x2# -> int64x2#
 external join_vec256 : int64x2# -> int64x2# -> int64x4# = "%join_vec256"
 external split_vec256 : int64x4# -> #(int64x2# * int64x2#) = "%split_vec256"
 
-let int64x2 lo hi = interleave_low_64 (int64x2_of_int64 lo) (int64x2_of_int64 hi)
-let low (v : int64x2#) = int64_of_int64x2 v
-let high (v : int64x2#) = int64_of_int64x2 (interleave_high_64 v v)
+external box_int64x2 : int64x2# -> int64x2 = "%box_vec128"
+external unbox_int64x2 : (int64x2[@local_opt]) -> int64x2# = "%unbox_vec128"
+external box_int64x4 : int64x4# -> int64x4 = "%box_vec256"
+external unbox_int64x4 : (int64x4[@local_opt]) -> int64x4# = "%unbox_vec256"
 
-type v128rec = { v128 : int64x2# }
-type v256rec = { v256 : int64x4# }
+let int64x2 lo hi =
+  interleave_low_64 (int64x2_of_int64 lo) (int64x2_of_int64 hi)
+let low v = int64_of_int64x2 v
+let high v = int64_of_int64x2 (interleave_high_64 v v)
 
+let int64x4 a b c d = join_vec256 (int64x2 a b) (int64x2 c d)
+
+let eq_int64x2_u x y =
+  Int64.equal (low x) (low y) && Int64.equal (high x) (high y)
+let eq_int64x2 (x : int64x2 @ local) (y : int64x2 @ local) =
+  eq_int64x2_u (unbox_int64x2 x) (unbox_int64x2 y)
+
+let eq_int64x4_u x y =
+  let #(x_low, x_high) = split_vec256 x in
+  let #(y_low, y_high) = split_vec256 y in
+  eq_int64x2_u x_low y_low && eq_int64x2_u x_high y_high
+let eq_int64x4 (x : int64x4 @ local) (y : int64x4 @ local) =
+  eq_int64x4_u (unbox_int64x4 x) (unbox_int64x4 y)
+
+(* [int64x2# box = int64x2] *)
 let () =
-  let v = int64x2 43L 45L in
-  assert (same_shape (Obj.repr (box v)) (Obj.repr { v128 = v }));
-  let r : v128rec = Obj.obj (Obj.repr (box v)) in
-  assert (Int64.equal (low r.v128) 43L);
-  assert (Int64.equal (high r.v128) 45L);
-  let u = unbox (box v) in
-  assert (Int64.equal (low u) 43L && Int64.equal (high u) 45L);
-  let u = unbox (Sys.opaque_identity (box v)) in
-  assert (Int64.equal (low u) 43L && Int64.equal (high u) 45L);
-  print_endline "vec128: ok"
+  let u = int64x2 1L 2L in
+  let b = box_int64x2 (int64x2 1L 2L) in
+  let boxed = hide (box u) in
+  Gc.compact ();
+  check "int64x2#: box u = b" (eq_int64x2 boxed b);
+  check "int64x2#: box u has the shape of b"
+    (same_shape (Obj.repr boxed) (Obj.repr b));
+  check "int64x2#: unbox b = u" (eq_int64x2_u (unbox (hide b)) u);
+  check "int64x2#: unbox (box u) = u" (eq_int64x2_u (unbox boxed) u);
+  check "int64x2#: box (unbox b) = b"
+    (eq_int64x2 (box (unbox (hide b) : int64x2#)) b);
+  let boxed @ local = hide (box u) in
+  check "int64x2#: local: box u = b" (eq_int64x2 boxed b);
+  check "int64x2#: local: box u has the shape of b"
+    (same_shape (Obj.repr (globalize boxed)) (Obj.repr b))
 
+(* [int64x4# box = int64x4] *)
 let () =
-  let v = join_vec256 (int64x2 1L 2L) (int64x2 3L 4L) in
-  assert (same_shape (Obj.repr (box v)) (Obj.repr { v256 = v }));
-  let r : v256rec = Obj.obj (Obj.repr (box v)) in
-  let #(l, h) = split_vec256 r.v256 in
-  assert (Int64.equal (low l) 1L && Int64.equal (high l) 2L);
-  assert (Int64.equal (low h) 3L && Int64.equal (high h) 4L);
-  let #(l, h) = split_vec256 (unbox (Sys.opaque_identity (box v))) in
-  assert (Int64.equal (low l) 1L && Int64.equal (high l) 2L);
-  assert (Int64.equal (low h) 3L && Int64.equal (high h) 4L);
-  print_endline "vec256: ok"
+  let u = int64x4 1L 2L 3L 4L in
+  let b = box_int64x4 (int64x4 1L 2L 3L 4L) in
+  let boxed = hide (box u) in
+  Gc.compact ();
+  check "int64x4#: box u = b" (eq_int64x4 boxed b);
+  check "int64x4#: box u has the shape of b"
+    (same_shape (Obj.repr boxed) (Obj.repr b));
+  check "int64x4#: unbox b = u" (eq_int64x4_u (unbox (hide b)) u);
+  check "int64x4#: unbox (box u) = u" (eq_int64x4_u (unbox boxed) u);
+  check "int64x4#: box (unbox b) = b"
+    (eq_int64x4 (box (unbox (hide b) : int64x4#)) b)
 
-(* Local allocation of a boxed vector. *)
-
-external globalize : 'a @ local -> 'a = "%obj_dup"
-
-let () =
-  let vec @ local = box (int64x2 43L 45L) in
-  assert (same_shape (Obj.repr (globalize vec)) (Obj.repr { v128 = int64x2 43L 45L }));
-  let r : v128rec = Obj.obj (Obj.repr (globalize vec)) in
-  assert (Int64.equal (low r.v128) 43L && Int64.equal (high r.v128) 45L);
-  print_endline "local vec128: ok"
-
-(* Aliasing. Two heap-allocated boxes of the same vector must be distinct
-   blocks.*)
+(* A record with a vector field, so a mixed block with the vector in its flat
+   part. [vrec# box = vrec]. *)
 
 type vrec = { mutable v : int64x2#; tag : int }
 
+let eq_vrec (x : vrec) (y : vrec) = eq_int64x2_u x.v y.v && x.tag = y.tag
+let eq_vrec_u (x : vrec#) (y : vrec#) =
+  eq_int64x2_u x.#v y.#v && x.#tag = y.#tag
+
 let () =
-  let x = int64x2 (Sys.opaque_identity 1L) 2L in
-  let r1 = (box #{ v = x; tag = 7 } : vrec @ global) in
-  let r2 = (box #{ v = x; tag = 7 } : vrec @ global) in
-  assert (r1 != r2);
-  r1.v <- int64x2 20L 30L;
-  assert (Int64.equal (low r2.v) 1L);
-  assert (Int64.equal (low r1.v) 20L);
-  (* Unboxing reads the mutated vector. *)
-  let #{ v; tag } = unbox r1 in
-  assert (Int64.equal (low v) 20L && Int64.equal (high v) 30L && tag = 7);
-  print_endline "aliasing: ok"
+  let u = #{ v = int64x2 1L 2L; tag = 7 } in
+  let b = { v = int64x2 1L 2L; tag = 7 } in
+  let boxed = hide (box u) in
+  Gc.compact ();
+  check "vrec#: box u = b" (eq_vrec boxed b);
+  check "vrec#: box u has the shape of b"
+    (same_shape (Obj.repr boxed) (Obj.repr b));
+  check "vrec#: unbox b = u" (eq_vrec_u (unbox (hide b)) u);
+  check "vrec#: unbox (box u) = u" (eq_vrec_u (unbox boxed) u);
+  check "vrec#: box (unbox b) = b" (eq_vrec (box (unbox (hide b) : vrec#)) b);
+  (* Each box is a fresh mutable block: a write to one box is seen by [unbox],
+     but not by another box of the same value. *)
+  let box1 = hide (box u) in
+  let box2 = hide (box u) in
+  check "vrec#: each box is a fresh block" (box1 != box2);
+  box1.v <- int64x2 20L 30L;
+  check "vrec#: unbox sees writes"
+    (eq_vrec_u (unbox (hide box1)) #{ v = int64x2 20L 30L; tag = 7 });
+  check "vrec#: writes to one box are not seen by another" (eq_vrec box2 b)
