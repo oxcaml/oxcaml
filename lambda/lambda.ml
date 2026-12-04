@@ -4104,13 +4104,30 @@ let primitive_result_layout (p : primitive) =
   | Pset_ptr _ -> layout_unit
   | Pget_ext_ptr (layout, _) -> layout
   | Pset_ext_ptr _ -> layout_unit
-  | Pbox (_layout, _) ->
-    (* CR box: Once we box some things as tagged immediates, we should compute
-       a more precise layout here. For instance, a [bits8 box] could get
-       [layout_int]. If we add mutability tracking (depending on when
-       specialization happens), we could compute more precise layouts too,
-       like that of a tuple. *)
-    layout_block
+  | Pbox (layout, _) -> (
+    match layout with
+    | Pvoid -> layout_unit
+    | Punboxed_or_untagged_integer
+        (Untagged_int | Untagged_int8 | Untagged_int16) ->
+      layout_int
+    | Punboxed_float Unboxed_float64 -> layout_boxed_float Boxed_float64
+    | Punboxed_vector Unboxed_vec128 -> layout_boxed_vector Boxed_vec128
+    | Punboxed_vector Unboxed_vec256 -> layout_boxed_vector Boxed_vec256
+    | Punboxed_vector Unboxed_vec512 -> layout_boxed_vector Boxed_vec512
+    (* CR box: If we add mutability tracking (depending on when specialization
+       happens), we could compute more precise layouts for blocks, like that
+       of a tuple. *)
+    | Pvalue _
+    | Punboxed_or_untagged_integer (Unboxed_int64 | Unboxed_nativeint)
+    | Punboxed_mask | Punboxed_product _ | Paddressable _ ->
+      layout_block
+    (* Unknown how we will box: either an immediate or a block, depending on
+       the target platform. *)
+    | Punboxed_or_untagged_integer Unboxed_int32
+    | Punboxed_float Unboxed_float32 ->
+      non_null_value Pgenval
+    | Ptop | Pbottom -> Misc.fatal_error "cannot box top/bottom layout"
+    | Psplicevar id -> fatal_error_unevaluated_splice_var id)
   | Punbox layout -> layout
 
 let array_ref_kind mode = function
