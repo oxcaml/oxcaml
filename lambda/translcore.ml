@@ -844,7 +844,8 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
             (l, e, Jkind.Sort.default_for_transl_and_get s)) el
       in
       let shape =
-        Misc.Stdlib.Iarray.of_list_map (fun (_, e, s) -> layout_exp s e) el
+        Misc.Stdlib.Iarray.of_list_map (fun (_, e, s) ->
+            unboxed_tuple_component_layout (layout_exp s e)) el
       in
       let ll = List.map (fun (_, e, s) ->
         let layout = layout_exp s e in
@@ -1173,7 +1174,11 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
              is good enough *)
           layout_of_sort l.lbl_loc sort
       in
-      let layouts = Misc.Stdlib.Iarray.of_array_map lbl_layout lbl.lbl_all in
+      let layouts =
+        Misc.Stdlib.Iarray.of_array_map
+          (fun l -> record_field_layout l.lbl_inherit (lbl_layout l))
+          lbl.lbl_all
+      in
       let arg_sort = Jkind.Sort.default_for_transl_and_get arg_sort in
       let arg_layout = layout_exp arg_sort arg in
       let targ = transl_exp ~scopes arg_layout arg in
@@ -3051,9 +3056,12 @@ and transl_record_unboxed_product ~scopes loc env fields repres opt_init_expr =
       Misc.Stdlib.Iarray.of_array_map
         (fun (lbl, lbl_sort, definition) ->
             let lbl_sort = Jkind.Sort.default_for_transl_and_get lbl_sort in
-            match definition with
-            | Kept (typ, _mut, _) -> layout env lbl.lbl_loc lbl_sort typ
-            | Overridden (_lid, expr) -> layout_exp lbl_sort expr)
+            let field_layout =
+              match definition with
+              | Kept (typ, _mut, _) -> layout env lbl.lbl_loc lbl_sort typ
+              | Overridden (_lid, expr) -> layout_exp lbl_sort expr
+            in
+            record_field_layout lbl.lbl_inherit field_layout)
         fields
     in
     let ll =
