@@ -864,24 +864,6 @@ let mk_no_flambda2_expert_fallback_inlining_heuristic f =
       (format_not_default Flambda2.Expert.Default.fallback_inlining_heuristic)
   )
 
-let mk_flambda2_expert_inline_effects_in_cmm f =
-  ( "-flambda2-expert-inline-effects-in-cmm",
-    Arg.Unit f,
-    Printf.sprintf
-      " Allow inlining of effectful\n\
-      \     expressions in the produced Cmm code\n\
-      \     into any context%s (Flambda 2 only)"
-      (format_default Flambda2.Expert.Default.inline_effects_in_cmm) )
-
-let mk_no_flambda2_expert_inline_effects_in_cmm f =
-  ( "-no-flambda2-expert-inline-effects-in-cmm",
-    Arg.Unit f,
-    Printf.sprintf
-      " Only allow inlining of effectful\n\
-      \     expressions in the produced Cmm code into\n\
-      \     the arguments of allocation primitives%s (Flambda 2 only)"
-      (format_not_default Flambda2.Expert.Default.inline_effects_in_cmm) )
-
 let mk_flambda2_expert_cmm_safe_subst f =
   ( "-flambda2-expert-cmm-safe-subst",
     Arg.Unit f,
@@ -1631,8 +1613,6 @@ module type Oxcaml_options = sig
   val no_stubs_forward_inlining : unit -> unit
   val flambda2_expert_fallback_inlining_heuristic : unit -> unit
   val no_flambda2_expert_fallback_inlining_heuristic : unit -> unit
-  val flambda2_expert_inline_effects_in_cmm : unit -> unit
-  val no_flambda2_expert_inline_effects_in_cmm : unit -> unit
   val flambda2_expert_cmm_safe_subst : unit -> unit
   val no_flambda2_expert_cmm_safe_subst : unit -> unit
   val flambda2_expert_phantom_lets : unit -> unit
@@ -1869,10 +1849,6 @@ module Make_oxcaml_options (F : Oxcaml_options) = struct
         F.flambda2_expert_fallback_inlining_heuristic;
       mk_no_flambda2_expert_fallback_inlining_heuristic
         F.no_flambda2_expert_fallback_inlining_heuristic;
-      mk_flambda2_expert_inline_effects_in_cmm
-        F.flambda2_expert_inline_effects_in_cmm;
-      mk_no_flambda2_expert_inline_effects_in_cmm
-        F.no_flambda2_expert_inline_effects_in_cmm;
       mk_flambda2_expert_cmm_safe_subst F.flambda2_expert_cmm_safe_subst;
       mk_no_flambda2_expert_cmm_safe_subst F.no_flambda2_expert_cmm_safe_subst;
       mk_flambda2_expert_phantom_lets F.flambda2_expert_phantom_lets;
@@ -2365,12 +2341,6 @@ module Oxcaml_options_impl = struct
 
   let no_flambda2_expert_fallback_inlining_heuristic =
     clear Flambda2.Expert.fallback_inlining_heuristic
-
-  let flambda2_expert_inline_effects_in_cmm =
-    set Flambda2.Expert.inline_effects_in_cmm
-
-  let no_flambda2_expert_inline_effects_in_cmm =
-    clear Flambda2.Expert.inline_effects_in_cmm
 
   let flambda2_expert_cmm_safe_subst = set Flambda2.Expert.cmm_safe_subst
   let no_flambda2_expert_cmm_safe_subst = clear Flambda2.Expert.cmm_safe_subst
@@ -2913,8 +2883,6 @@ module Extra_params = struct
     | "flambda2-backend-cse-at-toplevel" -> set Flambda2.backend_cse_at_toplevel
     | "flambda2-cse-depth" -> set_int Flambda2.cse_depth
     | "flambda2-join-depth" -> set_int Flambda2.join_depth
-    | "flambda2-expert-inline-effects-in-cmm" ->
-        set Flambda2.Expert.inline_effects_in_cmm
     | "flambda2-expert-cmm-safe-subst" -> set Flambda2.Expert.cmm_safe_subst
     | "flambda2-expert-phantom-lets" -> set Flambda2.Expert.phantom_lets
     | "flambda2-expert-max-unboxing-depth" ->

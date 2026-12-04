@@ -180,8 +180,6 @@ end
 module Expert : sig
   val fallback_inlining_heuristic : unit -> bool
 
-  val inline_effects_in_cmm : unit -> bool
-
   val cmm_safe_subst : unit -> bool
 
   val max_block_size_for_projections : unit -> int option
