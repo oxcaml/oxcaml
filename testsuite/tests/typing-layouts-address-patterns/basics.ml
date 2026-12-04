@@ -60,7 +60,7 @@ Line 1, characters 0-59:
 Error: The kind of type "'a addr" is
            value_or_null mod forkable unyielding many stateless with 'a
            & bits64 mod forkable unyielding many stateless with 'a
-         because it is the primitive type addr.
+         because it is the primitive type ptr.
        But the kind of type "'a addr" must be a subkind of
            value_or_null mod everything & bits64 mod everything
          because of the definition of t at line 1, characters 0-59.
@@ -76,7 +76,7 @@ Error: The kind of type "'a addr_imm" is
              mod forkable unyielding many stateless immutable
              with 'a
            & bits64 mod forkable unyielding many stateless immutable with 'a
-         because it is the primitive type addr_imm.
+         because it is the primitive type ptr_imm.
        But the kind of type "'a addr_imm" must be a subkind of
            value_or_null mod everything & bits64 mod everything
          because of the definition of t at line 1, characters 0-63.
