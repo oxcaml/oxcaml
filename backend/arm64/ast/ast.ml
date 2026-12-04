@@ -3040,9 +3040,19 @@ module DSL = struct
 
     let clear_emit_instruction () = emit_instruction := None
 
+    let observe_instruction : (Instruction.t -> unit) option ref = ref None
+
+    let set_observe_instruction ~observe_instruction:observe =
+      observe_instruction := Some observe
+
+    let clear_observe_instruction () = observe_instruction := None
+
     let ins (type num a) (name : (num, a) Instruction_name.t)
         (operands : (num, a) many) =
       let instr = Instruction.create name ~operands in
+      (match !observe_instruction with
+      | Some observe -> observe instr
+      | None -> ());
       (* Emit to binary emitter if configured *)
       (match !emit_instruction with Some emit -> emit instr | None -> ());
       (* Emit to text if configured *)
@@ -3057,9 +3067,11 @@ module DSL = struct
     let with_measuring ~f =
       let saved_emit_string = !emit_string in
       let saved_emit_instruction = !emit_instruction in
+      let saved_observe_instruction = !observe_instruction in
       let count = ref 0 in
       let min_disp = ref None in
       emit_string := None;
+      observe_instruction := None;
       let emit_instruction_callback instr =
         incr count;
         match Instruction.max_displacement instr with
@@ -3074,6 +3086,7 @@ module DSL = struct
       f ();
       emit_string := saved_emit_string;
       emit_instruction := saved_emit_instruction;
+      observe_instruction := saved_observe_instruction;
       { count = !count; min_max_displacement = !min_disp }
 
     let ins1 name a = ins name (Singleton a)

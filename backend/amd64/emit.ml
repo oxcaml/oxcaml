@@ -2936,6 +2936,49 @@ let emit_function_type_and_size fun_sym =
   D.type_symbol ~ty:Function fun_sym;
   D.size fun_sym
 
+(* Counters on the machine instructions of a function *)
+
+let is_direct_target (target : X86_ast.arg) =
+  match target with
+  | Sym _ -> true
+  | Imm _ | Reg8L _ | Reg8H _ | Reg16 _ | Reg32 _ | Reg64 _ | Regf _ | Regmask _
+  | Mem _ | Mem64_RIP _ ->
+    false
+
+let emitted_instruction_kind (instr : X86_ast.instruction) :
+    Emitted_counters.instruction_kind =
+  match instr with
+  | J _ -> Cond_jump
+  | JMP target -> if is_direct_target target then Jump else Indirect_jump
+  | CALL target -> if is_direct_target target then Call else Indirect_call
+  | CMOV _ -> Cmov
+  | ADD _ | ADC _ | AND _ | BSF _ | BSR _ | BSWAP _ | CDQ | CLDEMOTE _ | CMP _
+  | CQO | DEC _ | HLT | IDIV _ | DIV _ | IMUL _ | MUL _ | INC _ | LEA _
+  | LOCK_CMPXCHG _ | LOCK_XADD _ | LOCK_ADD _ | LOCK_SUB _ | LOCK_AND _
+  | LOCK_OR _ | LOCK_XOR _ | LEAVE | MOV _ | MOVSX _ | MOVSXD _ | MOVZX _
+  | NEG _ | NOP | NOT _ | OR _ | PAUSE | POP _ | PREFETCH _ | PUSH _ | RDTSC
+  | RDPMC | LFENCE | SFENCE | MFENCE | RET | SAL _ | SAR _ | SET _ | SHR _
+  | SUB _ | SBB _ | TEST _ | UD2 | XCHG _ | XOR _ | SIMD _ ->
+    Other
+
+(* The out-of-line code is the code emitted after the body of the function: GC
+   calls, local and stack reallocations, safety errors. *)
+let emitted_counters ~fun_start ~fun_body_end ~fun_end =
+  let counters = Emitted_counters.create () in
+  let count_range ~from_pos ~to_pos =
+    List.iter
+      (fun (line : X86_ast.asm_line) ->
+        match line with
+        | Directive _ -> ()
+        | Ins instr ->
+          Emitted_counters.count counters (emitted_instruction_kind instr))
+      (X86_proc.output_range ~from_pos ~to_pos)
+  in
+  count_range ~from_pos:fun_start ~to_pos:fun_body_end;
+  Emitted_counters.start_out_of_line counters;
+  count_range ~from_pos:fun_body_end ~to_pos:fun_end;
+  counters
+
 (* Emission of a function declaration *)
 
 let fundecl fundecl =
@@ -2959,6 +3002,7 @@ let fundecl fundecl =
   prologue_required := fundecl.fun_prologue_required;
   frame_required := fundecl.fun_frame_required;
   all_functions := fundecl :: !all_functions;
+  let fun_start = current_output_pos () in
   emit_named_text_section fundecl.fun_name;
   D.align ~fill:Nop ~bytes:16;
   add_def_symbol fundecl.fun_name;
@@ -2998,16 +3042,14 @@ let fundecl fundecl =
   let gc_jump_pads_end = current_output_pos () in
   emit_call_safety_errors ();
   emit_stack_realloc ();
+  let fun_end = current_output_pos () in
   (* [record_for_expect_asm] runs after the trailing out-of-line code so the
      [%%expect_asm_full] variant can include it (e.g. the stack-realloc
      handler). For the plain variant the body still stops at [fun_body_end] and
      the gc-pad range is unchanged, so its output is identical. *)
   record_for_expect_asm ~name:fundecl.fun_name ~debug_info:fundecl.fun_dbg
     ~fun_body_start
-    ~fun_body_end:
-      (if !expect_asm_whole_function
-       then current_output_pos ()
-       else fun_body_end)
+    ~fun_body_end:(if !expect_asm_whole_function then fun_end else fun_body_end)
     ~gc_jump_pads_start:fun_body_end ~gc_jump_pads_end;
   (if !frame_required
    then
@@ -3023,7 +3065,11 @@ let fundecl fundecl =
   | None -> ());
   D.comment ("LLVM-MCA-END " ^ !function_name);
   D.cfi_endproc ();
-  emit_function_type_and_size fundecl_sym
+  emit_function_type_and_size fundecl_sym;
+  Emitted_counters.record (fun ~counters_enabled ->
+      if counters_enabled
+      then emitted_counters ~fun_start ~fun_body_end ~fun_end
+      else Emitted_counters.create ())
 
 (* Emission of data *)
 

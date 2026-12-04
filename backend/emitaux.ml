@@ -994,3 +994,72 @@ let reset () =
   reset_debug_info ();
   frame_descriptors := [];
   stapsdt_base_emitted := false
+
+module Emitted_counters = struct
+  type t =
+    { mutable instructions : int;
+      mutable out_of_line_instructions : int;
+      mutable out_of_line : bool;
+      mutable cond_jumps : int;
+      mutable jumps : int;
+      mutable indirect_jumps : int;
+      mutable calls : int;
+      mutable indirect_calls : int;
+      mutable cmovs : int
+    }
+
+  type instruction_kind =
+    | Cond_jump
+    | Jump
+    | Indirect_jump
+    | Call
+    | Indirect_call
+    | Cmov
+    | Other
+
+  let create () =
+    { instructions = 0;
+      out_of_line_instructions = 0;
+      out_of_line = false;
+      cond_jumps = 0;
+      jumps = 0;
+      indirect_jumps = 0;
+      calls = 0;
+      indirect_calls = 0;
+      cmovs = 0
+    }
+
+  let count t kind =
+    t.instructions <- t.instructions + 1;
+    if t.out_of_line
+    then t.out_of_line_instructions <- t.out_of_line_instructions + 1;
+    match kind with
+    | Cond_jump -> t.cond_jumps <- t.cond_jumps + 1
+    | Jump -> t.jumps <- t.jumps + 1
+    | Indirect_jump -> t.indirect_jumps <- t.indirect_jumps + 1
+    | Call -> t.calls <- t.calls + 1
+    | Indirect_call -> t.indirect_calls <- t.indirect_calls + 1
+    | Cmov -> t.cmovs <- t.cmovs + 1
+    | Other -> ()
+
+  let start_out_of_line t = t.out_of_line <- true
+
+  let to_profile_counters t =
+    Profile.Counters.create ()
+    |> Profile.Counters.set "emitted_instruction" t.instructions
+    |> Profile.Counters.set "emitted_instruction_out_of_line"
+         t.out_of_line_instructions
+    |> Profile.Counters.set "emitted_cond_jump" t.cond_jumps
+    |> Profile.Counters.set "emitted_jump" t.jumps
+    |> Profile.Counters.set "emitted_indirect_jump" t.indirect_jumps
+    |> Profile.Counters.set "emitted_call" t.calls
+    |> Profile.Counters.set "emitted_indirect_call" t.indirect_calls
+    |> Profile.Counters.set "emitted_cmov" t.cmovs
+
+  let record f =
+    let (_ : t) =
+      Profile.record_call_with_gated_counters ~accumulate:true
+        ~counter_f:to_profile_counters "emit_final" f
+    in
+    ()
+end
