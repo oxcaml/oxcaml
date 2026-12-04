@@ -148,7 +148,7 @@
    ocamlc.byte;
  }{
    (* [-bind] and [-open] are processed in command-line order: an [-open]
-      can refer to a name bound before it... *)
+      can refer to a visible name given by an earlier [-bind]... *)
    setup-ocamlc.byte-build-env;
    flags = "-nostdlib -nopervasives -I lib";
    module = "lib/lib__bar.ml";
@@ -206,8 +206,8 @@
      ocamlc.byte;
    }
  }{
-   (* A bound name shadows a module of the same name opened before it, and
-      is shadowed by one opened after it. *)
+   (* A visible name given by [-bind] shadows a module of the same name
+      opened before it, and is shadowed by one opened after it. *)
    setup-ocamlc.byte-build-env;
    flags = "-nostdlib -nopervasives -I lib";
    module = "lib/lib__bar.ml";
@@ -237,7 +237,7 @@
    module = "mention_only_consumer.ml";
    ocamlc.byte;
  }{
-   (* Bound names are offered as spelling suggestions. *)
+   (* Visible names given by [-bind] are offered as spelling suggestions. *)
    setup-ocamlc.byte-build-env;
    flags = "-nostdlib -nopervasives -I lib";
    module = "lib/lib__bar.ml";
@@ -271,7 +271,8 @@
      "${test_source_directory}/open_global_missing.ocamlc.reference";
    check-ocamlc.byte-output;
  }{
-   (* A name bound to a unit that does not exist is reported when used. *)
+   (* A visible name given to a unit that does not exist is reported when
+      used. *)
    setup-ocamlc.byte-build-env;
    flags = "-nostdlib -nopervasives -H lib -bind Foo Missing";
    module = "use_foo.ml";
@@ -311,7 +312,7 @@
      "${test_source_directory}/open_global_not_unit.ocamlc.reference";
    check-ocamlc.byte-output;
  }{
-   (* The bound name must be a module name... *)
+   (* The visible name must be a module name... *)
    setup-ocamlc.byte-build-env;
    compiler_output = "lowercase.raw";
    flags = "-nostdlib -nopervasives -H lib -bind foo Lib__bar";
@@ -356,8 +357,8 @@
      "${test_source_directory}/bind_lowercase_unit.ocamlc.reference";
    check-ocamlc.byte-output;
  }{
-   (* The unit being compiled can be neither used through a bound name nor
-      opened, even when a .cmi for it exists. *)
+   (* The unit being compiled can be neither used through a visible name
+      given by [-bind] nor opened, even when a .cmi for it exists. *)
    setup-ocamlc.byte-build-env;
    flags = "-nostdlib -nopervasives -I lib";
    module = "lib/lib__bar.ml";
