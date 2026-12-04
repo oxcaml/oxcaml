@@ -164,19 +164,31 @@ permissions: {}
 # new file, and the jobs that run after it use what that attempt names.
 #
 # The minutes after which a restore of the file of a build is given up:
-# the steps take the two numbers from here, by alias. They rest on the
-# 440 restores of 48 entries that sixteen runs made. The 43 entries that
-# were read normally took 87 seconds at most, 23 at the median. Two
-# entries took 90 to 149 seconds in each of their jobs. And 35 of the 36
-# restores of the other three gave no file, and ended after 198 seconds
-# or more. The limit of a step is a whole number of minutes.
+# the jobs take the numbers from here, by alias. The limit of a step is a
+# whole number of minutes.
+#
+# The jobs that use a build made 440 restores of 48 entries in sixteen
+# runs. The 43 entries that were read normally took 87 seconds at most,
+# 23 at the median. Two entries took 90 to 149 seconds in each of their
+# jobs. And 35 of the 36 restores of the other three gave no file, and
+# ended after 198 seconds or more, at about 10 megabytes a second or less. A
+# build job reads its entry right after the save, and in three runs was
+# slower at it than the jobs that read the entry later: the seven
+# read-backs that gave the file took 26 to 59 seconds for the files of
+# 2 GB and 51 to 89 for that of 3 GB, the slowest at 34 megabytes a
+# second.
 env:
-  # In a build job, which reads its own entry back: the least that leaves
-  # the normal restores alone. An entry that needs longer is treated as
-  # one that does not come back.
-  TEST_BUILD_READ_BACK_MINUTES: &read_back_minutes 2
-  # In a job that uses the build, for an entry that the build job got back
-  # within its own limit: a minute more than that.
+  # In a build job, which reads its own entry back, by the size of its
+  # file: two minutes for 2 GB and three for 3 GB, which both are 17
+  # megabytes a second. That is half the rate of the slowest read-back so
+  # far, and above the rate of every restore that gave no file. An entry
+  # that needs longer is treated as one that does not come back. A build
+  # names its limit as `read_back_minutes` in its matrix entry.
+  TEST_BUILD_READ_BACK_MINUTES_2_GB: &read_back_minutes_2_gb 2
+  TEST_BUILD_READ_BACK_MINUTES_3_GB: &read_back_minutes_3_gb 3
+  # In a job that uses the build: the longer of the two. The build job
+  # had the file within its limit before any of these jobs asked for it,
+  # and the 69 restores that followed a read-back took 6 to 48 seconds.
   TEST_BUILD_RESTORE_MINUTES: &restore_minutes 3
 jobs:
   build:
@@ -906,9 +918,12 @@ jobs:
     strategy:
       matrix:
         include:
+          # `read_back_minutes` is the limit of the build's read-back, for
+          # the size of its file: see the `env` of the workflow.
           - build: x86_64-linux
             os: warp-ubuntu-latest-x64-32x
             variants: base,fp,fp-poll,fp-poll-sc,fp-sc,poll,poll-sc,sc,asan-fp,asan-fp-poll
+            read_back_minutes: *read_back_minutes_3_gb
 
     # The digest of the build that the job packed, and where to get the
     # file: the key that the job asked for when the cache gave the file
@@ -1049,12 +1064,12 @@ jobs:
           rm -f -- "$RUNNER_TEMP/test-build/$TEST_BUILD"
           echo "start=$(date +%s)" >> "$GITHUB_OUTPUT"
 
-      # Given up at the limit that the `env` of the workflow sets and
-      # explains (TEST_BUILD_READ_BACK_MINUTES).
+      # Given up at the limit of this build (`read_back_minutes`), which
+      # the `env` of the workflow sets and explains.
       - name: Read the cache entry back
         id: read-back
         continue-on-error: true
-        timeout-minutes: *read_back_minutes
+        timeout-minutes: ${{ matrix.read_back_minutes }}
         uses: WarpBuilds/cache/restore@dad44e2487e9dc889ad6e6bd198e77bb2d828eee # v2.0.0
         with:
           path: ${{ runner.temp }}/test-build/${{ env.TEST_BUILD }}
@@ -1074,6 +1089,7 @@ jobs:
           PACKED: ${{ steps.shipped.outputs.digest }}
           READ_BACK: ${{ steps.read-back.outcome }}
           START: ${{ steps.unlink.outputs.start }}
+          LIMIT: ${{ matrix.read_back_minutes }}
         run: &check_read_back |
           set -euo pipefail
           seconds=$(( $(date +%s) - START ))
@@ -1092,7 +1108,8 @@ jobs:
             if [ "$digest" = "$PACKED" ]; then
               echo "The cache gave the $ENTRY entry back in $seconds s."
               echo "key=$KEY" >> "$GITHUB_OUTPUT"
-              if [ "$seconds" -ge 60 ]; then
+              # Worth a warning from two thirds of the restore's limit.
+              if [ "$seconds" -ge $(( LIMIT * 40 )) ]; then
                 message="$cache took $seconds s to give this build back."
                 echo "::warning::$message"
                 printf '%s\n\n' "$message" >> "$GITHUB_STEP_SUMMARY" || :
@@ -1138,7 +1155,7 @@ jobs:
         id: read-back-again
         if: ${{ steps.entry.outputs.key == '' }}
         continue-on-error: true
-        timeout-minutes: *read_back_minutes
+        timeout-minutes: ${{ matrix.read_back_minutes }}
         uses: WarpBuilds/cache/restore@dad44e2487e9dc889ad6e6bd198e77bb2d828eee # v2.0.0
         with:
           path: ${{ runner.temp }}/test-build/${{ env.TEST_BUILD }}
@@ -1153,6 +1170,7 @@ jobs:
           PACKED: ${{ steps.shipped.outputs.digest }}
           READ_BACK: ${{ steps.read-back-again.outcome }}
           START: ${{ steps.unlink-again.outputs.start }}
+          LIMIT: ${{ matrix.read_back_minutes }}
         run: *check_read_back
 
       # The artifacts of a run are in another service than the cache: the
@@ -1235,6 +1253,7 @@ jobs:
           - build: x86_64-linux-early
             os: warp-ubuntu-latest-x64-32x
             variants: base,poll,sc,asan-fp
+            read_back_minutes: *read_back_minutes_2_gb
     outputs: *variants_build_outputs
     env: *variants_build_env
     steps: *variants_build_steps
@@ -1251,6 +1270,7 @@ jobs:
           - build: aarch64-linux
             os: warp-ubuntu-latest-arm64-32x
             variants: base,poll,poll-sc,sc
+            read_back_minutes: *read_back_minutes_2_gb
     outputs: *variants_build_outputs
     env: *variants_build_env
     steps: *variants_build_steps
