@@ -2568,7 +2568,11 @@ let get_expr_args_tuple ~is_unboxed ~scopes shape head { arg; mut; _ } rem =
   let read, binding_kind =
     let layouts = List.map (fun (_, layout) -> layout) shape in
     if is_unboxed
-    then (fun pos -> Punboxed_product_field (pos, layouts)), Alias
+    then
+      let layouts =
+        List.map Lambda.unboxed_tuple_component_layout layouts
+      in
+      (fun pos -> Punboxed_product_field (pos, layouts)), Alias
     else begin
       let ubr = Translmode.transl_unique_barrier (head.pat_unique_barrier) in
       let sem = add_barrier_to_read ubr Reads_agree in
@@ -2721,9 +2725,10 @@ let get_expr_args_record_unboxed_product ~scopes head { arg; mut; _ } rem =
   in
   let lbl_layouts =
     Array.map (fun lbl ->
-      Typeopt.layout_of_sort lbl.lbl_loc
-        (Jkind.Sort.default_for_transl_and_get
-           (unboxed_label_sort lbl lbl_repres))
+      Lambda.record_field_layout lbl.lbl_inherit
+        (Typeopt.layout_of_sort lbl.lbl_loc
+           (Jkind.Sort.default_for_transl_and_get
+              (unboxed_label_sort lbl lbl_repres)))
     ) all_labels
     |> Array.to_list
   in
