@@ -594,9 +594,12 @@ module Block_access_kind = struct
 
   let element_subkind_for_load t =
     match t with
-    | Values { field_kind = Any_value | Gc_ignorable_value; _ }
-    | Mixed { field_kind = Value_prefix (Any_value | Gc_ignorable_value); _ } ->
+    | Values { field_kind = Any_value; _ }
+    | Mixed { field_kind = Value_prefix Any_value; _ } ->
       K.With_subkind.any_value
+    | Values { field_kind = Gc_ignorable_value; _ }
+    | Mixed { field_kind = Value_prefix Gc_ignorable_value; _ } ->
+      K.With_subkind.create K.value Gc_ignorable Nullable
     | Values { field_kind = Immediate; _ }
     | Mixed { field_kind = Value_prefix Immediate; _ } ->
       K.With_subkind.tagged_immediate

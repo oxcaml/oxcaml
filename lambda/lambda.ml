@@ -885,6 +885,7 @@ let rec join_value_kind_non_null x y =
         let non_consts = join_non_consts non_consts1 non_consts2 in
         let consts = List.sort_uniq Int.compare (consts1 @ consts2) in
         Pvariant { consts; non_consts }
+    | Pintval, Pgcignorableval | Pgcignorableval, Pintval -> Pgcignorableval
     | _, _ -> Pgenval
 
 and join_constructor_shape shape1 shape2 =
