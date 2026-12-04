@@ -97,12 +97,15 @@ let diff ~platform name =
 
 (* CI jobs set flags in OCAMLPARAM, which override those of the command line,
    and configure the compiler with other defaults (poll insertion,
-   AddressSanitizer). The tests whose expected output depends on the flags clear
-   OCAMLPARAM and turn these defaults off; the others ([ci_flags]) run with
-   them, so that each CI configuration checks them. *)
+   AddressSanitizer, stack checks inserted on the Cfg). The tests whose expected
+   output depends on the flags clear OCAMLPARAM and turn these defaults off; the
+   others ([ci_flags]) run with them, so that each CI configuration checks
+   them. *)
 let compile_action ~ci_flags { flags; output; source; dump } =
   let defaults =
-    if ci_flags then [] else ["-disable-poll-insertion"; "-fno-asan"]
+    if ci_flags
+    then []
+    else ["-disable-poll-insertion"; "-fno-asan"; "-no-cfg-stack-checks"]
   in
   let run =
     field "run"
