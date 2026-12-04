@@ -95,15 +95,20 @@ let diff ~platform name =
       field "deps" (atoms [output; corrected]);
       field "action" [field "diff" (atoms [output; corrected])] ]
 
-(* CI jobs set flags in OCAMLPARAM, which override those of the command line.
-   The tests whose expected output depends on the flags clear it; the others
-   ([ci_flags]) run with them, so that each CI configuration checks them. *)
+(* CI jobs set flags in OCAMLPARAM, which override those of the command line,
+   and configure the compiler with other defaults (poll insertion,
+   AddressSanitizer). The tests whose expected output depends on the flags clear
+   OCAMLPARAM and turn these defaults off; the others ([ci_flags]) run with
+   them, so that each CI configuration checks them. *)
 let compile_action ~ci_flags { flags; output; source; dump } =
+  let defaults =
+    if ci_flags then [] else ["-disable-poll-insertion"; "-fno-asan"]
+  in
   let run =
     field "run"
       (atoms
          (["%{bin:ocamlopt.opt}"; "-c"]
-         @ flags @ ["-color"; "never"]
+         @ defaults @ flags @ ["-color"; "never"]
          @ (match output with None -> [] | Some output -> ["-o"; output])
          @ [source]))
   in
