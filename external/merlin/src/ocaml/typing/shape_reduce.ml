@@ -747,17 +747,9 @@ end) = struct
 
   (* Sharing the memo tables is safe at the level of a compilation unit since
     idents should be unique *)
-<<<<<<< Merlin:shape-reduce-recmodule-cycle
   let reduce_memo_table = ReduceMemoTable.create 42
   let read_back_memo_table = ReadBackMemoTable.create 42
-||||||| Compiler:last-imported
-  let reduce_memo_table = Local_store.s_table ReduceMemoTable.create 42
-  let read_back_memo_table = Local_store.s_table ReadBackMemoTable.create 42
-=======
-  let reduce_memo_table = Local_store.s_table ReduceMemoTable.create 42
-  let read_back_memo_table = Local_store.s_table ReadBackMemoTable.create 42
-  let global_expansions = Local_store.s_table NfPhysTable.create 42
->>>>>>> Compiler:HEAD
+  let global_expansions = NfPhysTable.create 42
 
   let reduce ?(diagnostics = Diagnostics.no_diagnostics) global_env t =
     let fuel = Params.fuel () in
@@ -778,18 +770,10 @@ end) = struct
       max_steps_per_variable;
       global_env;
       diagnostics;
-<<<<<<< Merlin:shape-reduce-recmodule-cycle
       reduce_memo_table = reduce_memo_table;
       read_back_memo_table = read_back_memo_table;
-||||||| Compiler:last-imported
-      reduce_memo_table = !reduce_memo_table;
-      read_back_memo_table = !read_back_memo_table;
-=======
-      reduce_memo_table = !reduce_memo_table;
-      read_back_memo_table = !read_back_memo_table;
-      global_expansions = !global_expansions;
+      global_expansions = global_expansions;
       read_back_in_progress = NfPhysTable.create 16;
->>>>>>> Compiler:HEAD
       local_env;
     } in
     reduce_ env t |> read_back env
@@ -836,18 +820,10 @@ end) = struct
       max_steps_per_variable = Params.max_shape_reduce_steps_per_variable ();
       global_env;
       diagnostics = Diagnostics.no_diagnostics;
-<<<<<<< Merlin:shape-reduce-recmodule-cycle
       reduce_memo_table = reduce_memo_table;
       read_back_memo_table = read_back_memo_table;
-||||||| Compiler:last-imported
-      reduce_memo_table = !reduce_memo_table;
-      read_back_memo_table = !read_back_memo_table;
-=======
-      reduce_memo_table = !reduce_memo_table;
-      read_back_memo_table = !read_back_memo_table;
-      global_expansions = !global_expansions;
+      global_expansions = global_expansions;
       read_back_in_progress = NfPhysTable.create 16;
->>>>>>> Compiler:HEAD
       local_env;
     } in
     let nf = reduce_ env t in
