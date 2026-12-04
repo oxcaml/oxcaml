@@ -593,7 +593,7 @@
 
 (rule
  (targets decode_trace.output.corrected)
- (deps decode_trace.ml)
+ (deps decode_trace_fold.ml decode_trace.ml)
  (enabled_if
   (and
    (= %{context_name} "main")
@@ -605,14 +605,20 @@
    (setenv
     OCAMLPARAM
     ""
+    (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan -O3 -color
+     never -o decode_trace/decode_trace_fold.cmx decode_trace_fold.ml))
+   (setenv
+    OCAMLPARAM
+    ""
     (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan -O3
-     -fdo-metadata -fdo-metadata-names -color never -o
+     -fdo-metadata -fdo-metadata-names -I decode_trace -color never -o
      decode_trace/decode_trace.cmx decode_trace.ml))
    (with-stdout-to
     decode_trace.output.corrected
     (progn
      (run %{bin:ocamlopt.opt} -ccopt -no-pie -o decode_trace/decode_trace.exe
-      %{dep:tools/singlestep_profiler.o} decode_trace/decode_trace.cmx)
+      %{dep:tools/singlestep_profiler.o} decode_trace/decode_trace_fold.cmx
+      decode_trace/decode_trace.cmx)
      (system "./decode_trace/decode_trace.exe decode_trace/decode_trace.lbr")
      (run %{bin:oxcaml-fdo-decode} -dump-trace -perf-script-output
       decode_trace/decode_trace.lbr -binary decode_trace/decode_trace.exe))))))
