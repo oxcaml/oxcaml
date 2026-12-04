@@ -69,6 +69,7 @@ let rec count (layout : Lambda.layout) : t =
   | Pvoid -> zero
   | Punboxed_product layouts ->
     Iarray.fold_left (fun cts l -> add cts (count l)) zero layouts
+  | Paddressable layout -> count layout
   | Psplicevar _ ->
     Misc.fatal_error "Mixed_product_bytes_count: layout poly not supported"
   | Ptop | Pbottom ->
@@ -124,6 +125,7 @@ module Wrt_path = struct
     | i :: path_rest -> (
       match layout with
       | Punboxed_product shape -> count_shape_wrt_path shape i path_rest
+      | Paddressable layout -> count_wrt_path layout path
       | Ptop | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
       | Punboxed_vector _ | Punboxed_mask | Pvoid | Pbottom ->
         Misc.fatal_error "Mixed_product_bytes_wrt_path: bad mixed block path"

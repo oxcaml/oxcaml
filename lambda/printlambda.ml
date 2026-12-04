@@ -235,6 +235,7 @@ and layout ppf lay_ =
     fprintf ppf "@[<hov 1>#(%a)@]"
       (pp_print_iarray ~pp_sep:(fun ppf () -> fprintf ppf ",@,") layout)
       layouts
+  | Paddressable l -> fprintf ppf "addressable %a" layout l
   | Psplicevar id -> fprintf ppf "$%a" Layout_ident.print id
 
 and mixed_block_shape ppf shape =
@@ -290,7 +291,7 @@ let return_kind ppf (mode, kind) =
   | Punboxed_or_untagged_integer bi -> fprintf ppf ": %s@ " (unboxed_integer bi)
   | Punboxed_vector bv -> fprintf ppf ": %s@ " (unboxed_vector bv)
   | Punboxed_mask -> fprintf ppf ": unboxed_mask@ "
-  | Punboxed_product _ -> fprintf ppf ": %a@ " layout kind
+  | Punboxed_product _ | Paddressable _ -> fprintf ppf ": %a@ " layout kind
   | Ptop -> fprintf ppf ": top@ "
   | Pbottom -> fprintf ppf ": bottom@ "
   | Pvoid -> fprintf ppf ": void@ "

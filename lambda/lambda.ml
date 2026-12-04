@@ -552,6 +552,7 @@ and layout =
   | Punboxed_mask
   | Pvoid
   | Punboxed_product of layout iarray
+  | Paddressable of layout
   | Pbottom
   | Psplicevar of Layout_ident.t
 
@@ -774,10 +775,13 @@ and equal_layout ~equal_value_kind l1 l2 =
   | Pvoid, Pvoid -> true
   | Punboxed_product ls1, Punboxed_product ls2 ->
     Iarray.equal (equal_layout ~equal_value_kind) ls1 ls2
+  | Paddressable l1, Paddressable l2 ->
+    (* Correctness relies on non-redundancy invariant *)
+    equal_layout ~equal_value_kind l1 l2
   | Psplicevar id1, Psplicevar id2 -> Layout_ident.equal id1 id2
   | (Ptop | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
      | Punboxed_vector _ | Punboxed_mask | Pvoid | Punboxed_product _
-     | Pbottom | Psplicevar _), _ -> false
+     | Paddressable _ | Pbottom | Psplicevar _), _ -> false
 
 and equal_mixed_block_shape shape1 shape2 =
   Iarray.equal (equal_layout ~equal_value_kind) shape1 shape2
@@ -875,11 +879,13 @@ and join_layout l1 l2 =
   | Punboxed_product ls1, Punboxed_product ls2 ->
       Option.map (fun ls -> Punboxed_product ls)
         (join_mixed_block_shape ls1 ls2)
+  | Paddressable l1, Paddressable l2 ->
+      Option.map (fun l -> Paddressable l) (join_layout l1 l2)
   | ( ( Punboxed_float _ | Punboxed_or_untagged_integer _
       | Punboxed_vector _ | Punboxed_mask | Pvoid | Psplicevar _ ),
       _ ) ->
       if equal_layout ~equal_value_kind l1 l2 then Some l1 else None
-  | (Pvalue _ | Punboxed_product _), _ -> None
+  | (Pvalue _ | Punboxed_product _ | Paddressable _), _ -> None
 
 and join_non_consts non_consts1 non_consts2 =
   let sorted = List.sort (fun (tag1, _) (tag2, _) -> Int.compare tag1 tag2) in
@@ -913,6 +919,7 @@ let rec is_value_or_void_layout : layout -> bool = function
   | Pvalue _ -> true
   | Pvoid -> true
   | Punboxed_product elts -> Iarray.for_all is_value_or_void_layout elts
+  | Paddressable layout -> is_value_or_void_layout layout
   | Psplicevar var -> fatal_error_unevaluated_splice_var var
   | Punboxed_float _ | Punboxed_or_untagged_integer _ | Punboxed_vector _
   | Punboxed_mask ->
@@ -936,8 +943,24 @@ let is_uniform_block_shape (shape : block_shape) : bool =
 
 let singleton_product_shape_for_bytecode (shape : mixed_block_shape) =
   match shape with
-  | [| Punboxed_product elements |] -> Some elements
+  | [| (Punboxed_product elements | Paddressable (Punboxed_product elements)) |]
+    ->
+    Some elements
   | _ -> None
+
+let rec is_addressable = function
+  | Pvalue _ | Punboxed_mask | Punboxed_vector _ | Pbottom -> true
+  | Punboxed_or_untagged_integer i -> (
+    match i with
+    | Unboxed_int64 | Unboxed_nativeint -> true
+    | Unboxed_int32 | Untagged_int16 | Untagged_int8 | Untagged_int -> false)
+  | Punboxed_float (Unboxed_float64 | Unboxed_float32) -> false
+  | Pvoid | Ptop | Psplicevar _ -> false
+  | Punboxed_product layouts -> Iarray.for_all is_addressable layouts
+  | Paddressable _ -> true
+
+let addressable layout =
+  if is_addressable layout then layout else Paddressable layout
 
 let rec equal_ignorable_product_element_kind k1 k2 =
   match k1, k2 with
@@ -2001,6 +2024,7 @@ let sort_vars_of_list f xs =
 let rec sort_vars_of_layout = function
   | Psplicevar var -> Layout_ident.Set.singleton var
   | Punboxed_product layouts -> sort_vars_of_mixed_block_shape layouts
+  | Paddressable l -> sort_vars_of_layout l
   | Pvalue value_kind -> sort_vars_of_value_kind value_kind
   | Ptop | Punboxed_float _ | Punboxed_or_untagged_integer _
   | Punboxed_vector _ | Punboxed_mask | Pvoid | Pbottom ->
@@ -2273,10 +2297,7 @@ let rec transl_mixed_product_element (element : Types.mixed_block_element)
   | Untagged_immediate -> Punboxed_or_untagged_integer Untagged_int
   | Void -> Pvoid
   | Product shape -> Punboxed_product (transl_mixed_product_shape shape)
-  | Addressable elt ->
-    (* CR box: Addressability should be preserved here once it affects boxed
-       representations *)
-    transl_mixed_product_element elt
+  | Addressable elt -> addressable (transl_mixed_product_element elt)
 
 and transl_mixed_product_shape shape =
   Misc.Stdlib.Iarray.of_array_map transl_mixed_product_element shape
@@ -2285,6 +2306,7 @@ let mixed_block_shape_has_splices shape =
   let rec has_splices : layout -> bool = function
     | Psplicevar _ -> true
     | Punboxed_product layouts -> Iarray.exists has_splices layouts
+    | Paddressable layout -> has_splices layout
     | Ptop | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
     | Punboxed_vector _ | Punboxed_mask | Pvoid | Pbottom -> false
   in
@@ -2301,7 +2323,7 @@ let rec transl_layout (layout : Jkind_types.Layout.Const.t) : layout =
   | Genvar (var, _axes) -> Psplicevar (Layout_ident.of_sort_var var)
   | Product layouts ->
     Punboxed_product (Misc.Stdlib.Iarray.of_list_map transl_layout layouts)
-  | Addressable layout -> transl_layout layout
+  | Addressable layout -> addressable (transl_layout layout)
   | Base (base, axes) ->
       Types.mixed_block_element_of_base base axes
       |> transl_mixed_product_element
@@ -2952,6 +2974,8 @@ let project_from_mixed_block_shape shape ~path =
                for (nested) shape of %d elements"
               field (Iarray.length shape);
           project_from_mixed_block_field_by_path (Iarray.get shape field) path
+        | Paddressable layout ->
+          project_from_mixed_block_field_by_path layout (field :: path)
         | Ptop | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
         | Punboxed_vector _ | Punboxed_mask | Pvoid | Pbottom | Psplicevar _ ->
           Misc.fatal_error "project_from_mixed_block_field: path too long \
@@ -3399,9 +3423,7 @@ let rec layout_of_const_sort (c : Jkind.Sort.Const.t) : layout =
   | Product sorts ->
     layout_unboxed_product
       (Misc.Stdlib.Iarray.of_list_map layout_of_const_sort sorts)
-  | Addressable sort ->
-    (* Addressability does not affect the non-boxed representation *)
-    layout_of_const_sort sort
+  | Addressable sort -> addressable (layout_of_const_sort sort)
   | Univar _ ->
     Misc.fatal_error "layout_of_const_sort: unexpected univar"
   | Genvar var -> Psplicevar (Layout_ident.of_sort_var var)
@@ -3517,6 +3539,7 @@ let rec layout_for_idx_set ext (layout : layout) : layout =
   | Punboxed_product layouts ->
     (* Propagate known externality to components *)
     Punboxed_product (Iarray.map (layout_for_idx_set ext) layouts)
+  | Paddressable layout -> addressable (layout_for_idx_set ext layout)
   | Pvalue ({ raw_kind = Pgenval; _ } as value_kind) ->
     let raw_kind =
       value_kind_of_pointerness (pointerness_of_scannable_with_externality ext)
@@ -3532,6 +3555,7 @@ let rec layout_leaves (layout : layout) : layout list =
   | Punboxed_product layouts ->
     Iarray.fold_right (fun layout leaves -> layout_leaves layout @ leaves)
       layouts []
+  | Paddressable layout -> layout_leaves layout
   | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
   | Punboxed_vector _ | Punboxed_mask | Psplicevar _ ->
     [layout]
@@ -3543,7 +3567,8 @@ let will_be_reordered (layout : layout) =
     List.fold_left
       (fun acc (leaf : layout) ->
         match leaf with
-        | Pvoid | Punboxed_product _ | Ptop | Pbottom -> assert false
+        | Pvoid | Punboxed_product _ | Paddressable _ | Ptop | Pbottom ->
+          assert false
         | Psplicevar _ ->
           (* CR layout poly: Treat variables as potentially both, that causes
              this function to be maximally pessimistic. *)
