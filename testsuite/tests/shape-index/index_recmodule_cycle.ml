@@ -9,6 +9,12 @@ all_modules = "index_recmodule_cycle.ml";
 ocamlc_byte_exit_status = "2";
 ocamlc.byte;
 check-ocamlc.byte-output;
+
+program = "-quiet -index index_recmodule_cycle.cmt";
+output = "out_objinfo";
+ocamlobjinfo;
+
+check-program-output;
 *)
 
 (* The type error prevents the reduction of the whole structure's shape, which
