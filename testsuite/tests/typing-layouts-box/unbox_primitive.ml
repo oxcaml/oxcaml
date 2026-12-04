@@ -102,14 +102,7 @@ val check_value : hide -> 'a -> unit = <fun>
 
 (* Unboxed numbers, both whole-word and narrower than a word *)
 
-(* CR box: these tests all (knowingly) fail because [box num# = num] yet
-   they are not laid out like [num], and instead are laid out like [{i : num}].
-   Once we have addressasbility properly, we can box these numbers by tagging,
-   which should allow these tests to pass.
-   Specifically, these will hit [Invalid] cases in
-   [simplify_immutable_block_load0], since the [num] type throws us down such
-   a branch. we could alternatively make it  *)
-(*= let () = both_ways (fun { hide } ->
+let () = both_ways (fun { hide } ->
   assert (eq_f64 (unbox (hide (box #3.25))) #3.25);
   assert (eq_i64 (unbox (hide (box #42L))) #42L);
   assert (eq_n (unbox (hide (box #42n))) #42n);
@@ -119,7 +112,83 @@ val check_value : hide -> 'a -> unit = <fun>
   assert (eq_i8 (unbox (hide (box #42s))) #42s);
   assert (eq_i16 (unbox (hide (box #42S))) #42S))
 [%%expect{|
-|}] *)
+|}]
+
+(* Bare numbers that fit in an immediate are boxed by tagging, and a
+   [float32_u] by tagging its bits. Check that this round-trips at the extremes
+   and for special floats, comparing floats by their bits. *)
+
+external untag_int8 : int8 -> int8# = "%untag_int8"
+external untag_int16 : int16 -> int16# = "%untag_int16"
+external unbox_int32 : int32 -> int32_u = "%unbox_int32"
+external unbox_float32 : float32 -> float32_u = "%unbox_float32"
+external unbox_float : float -> float# = "%unbox_float"
+
+let f32_bits_equal x y =
+  Int32.equal
+    (Stdlib_stable.Float32.to_bits (box_float32 x))
+    (Stdlib_stable.Float32.to_bits (box_float32 y))
+let f64_bits_equal x y =
+  Int64.equal (Int64.bits_of_float (box_float x))
+    (Int64.bits_of_float (box_float y))
+[%%expect{|
+external untag_int8 : int8 -> int8# = "%untag_int8"
+external untag_int16 : int16 -> int16# = "%untag_int16"
+external unbox_int32 : int32 -> int32_u = "%unbox_int32"
+external unbox_float32 : float32 -> float32_u = "%unbox_float32"
+external unbox_float : float -> float# = "%unbox_float"
+val f32_bits_equal : float32_u -> float32_u -> bool = <fun>
+val f64_bits_equal : float# -> float# -> bool = <fun>
+|}]
+
+let () = both_ways (fun { hide } ->
+  List.iter (fun i ->
+      let i = untag_int i in
+      assert (eq_int (unbox (hide (box i))) i))
+    [0; -1; max_int; min_int];
+  List.iter (fun i ->
+      let i = untag_int8 (Stdlib_stable.Int8.of_int i) in
+      assert (eq_i8 (unbox (hide (box i))) i))
+    [0; -1; 127; -128];
+  List.iter (fun i ->
+      let i = untag_int16 (Stdlib_stable.Int16.of_int i) in
+      assert (eq_i16 (unbox (hide (box i))) i))
+    [0; -1; 32767; -32768];
+  List.iter (fun i ->
+      let i = unbox_int32 i in
+      assert (eq_i32 (unbox (hide (box i))) i))
+    [0l; -1l; Int32.max_int; Int32.min_int];
+  List.iter (fun f ->
+      let f = unbox_float32 f in
+      assert (f32_bits_equal (unbox (hide (box f))) f))
+    Stdlib_stable.Float32.
+      [0.0s; -0.0s; -3.25s; infinity; neg_infinity; quiet_nan; signaling_nan;
+       max_float; min_float];
+  List.iter (fun f ->
+      let f = unbox_float f in
+      assert (f64_bits_equal (unbox (hide (box f))) f))
+    [0.0; -0.0; -3.25; infinity; neg_infinity; nan; max_float; min_float])
+[%%expect{|
+|}]
+
+(* [float# box = float], [int# box = int], [int8# box = int8],
+   [int16# box = int16] and [unit# box = unit], so we can also unbox values of
+   those types that were not made with [box], and box an unboxed number to get a
+   genuine value of the boxed type. *)
+
+let () = both_ways (fun { hide } ->
+  assert (eq_f64 (unbox (hide (Sys.opaque_identity 3.25))) #3.25);
+  assert (eq_int (unbox (hide 42)) (untag_int 42));
+  assert (eq_i8 (unbox (hide (Stdlib_stable.Int8.of_int (-42))))
+            (untag_int8 (Stdlib_stable.Int8.of_int (-42))));
+  assert (eq_i16 (unbox (hide (Stdlib_stable.Int16.of_int (-42))))
+            (untag_int16 (Stdlib_stable.Int16.of_int (-42))));
+  let #() = unbox (hide ()) in
+  assert (Float.equal (hide (box #3.25)) 3.25);
+  assert (hide (box (untag_int 42)) = 42);
+  assert (hide (box #()) = ()))
+[%%expect{|
+|}]
 
 (* Local allocation. Unboxing a local box yields a local value. *)
 
@@ -134,7 +203,11 @@ let () =
   let i @ local = box #42L in
   assert (eq_i64 (unbox i) #42L);
   let n @ local = box #42s in
-  assert (eq_i8 (unbox n) #42s)
+  assert (eq_i8 (unbox n) #42s);
+  let n @ local = box #42l in
+  assert (eq_i32 (unbox n) #42l);
+  let n @ local = box #3.25s in
+  assert (eq_f32 (unbox n) #3.25s)
 [%%expect{|
 |}]
 
@@ -350,6 +423,138 @@ type all_void = { x : unit#; kept : unit#; }
 type void_mixed = { v1 : #(unit# * int64_u); v2 : string; v3 : unit#; }
 |}]
 
+(* Singleton records whose field is not addressable. The field is made
+   addressable, so the box is laid out like the boxed record. We can also unbox
+   a directly constructed record. *)
+
+type ai = { ai : int# }
+type ai8 = { ai8 : int8# }
+type ai16 = { ai16 : int16# }
+type ai32 = { ai32 : int32_u }
+type af32 = { af32 : float32_u }
+type af64 = { af64 : float# }
+
+let () = both_ways (fun { hide } ->
+  let #{ ai } = unbox (hide (box #{ ai = untag_int 42 })) in
+  assert (eq_int ai (untag_int 42));
+  let #{ ai8 } = unbox (hide (box #{ ai8 = #42s })) in
+  assert (eq_i8 ai8 #42s);
+  let #{ ai16 } = unbox (hide (box #{ ai16 = #42S })) in
+  assert (eq_i16 ai16 #42S);
+  let #{ ai32 } = unbox (hide (box #{ ai32 = #42l })) in
+  assert (eq_i32 ai32 #42l);
+  let #{ af32 } = unbox (hide (box #{ af32 = #3.25s })) in
+  assert (eq_f32 af32 #3.25s);
+  let #{ af64 } = unbox (hide (box #{ af64 = #3.25 })) in
+  assert (eq_f64 af64 #3.25);
+  let #{ ai } = unbox (hide { ai = untag_int 7 }) in
+  assert (eq_int ai (untag_int 7));
+  let #{ ai8 } = unbox (hide { ai8 = #7s }) in
+  assert (eq_i8 ai8 #7s);
+  let #{ ai32 } = unbox (hide { ai32 = #7l }) in
+  assert (eq_i32 ai32 #7l);
+  let #{ af32 } = unbox (hide { af32 = #0.5s }) in
+  assert (eq_f32 af32 #0.5s);
+  let #{ af64 } = unbox (hide { af64 = #0.5 }) in
+  assert (eq_f64 af64 #0.5))
+[%%expect{|
+type ai = { ai : int#; }
+type ai8 = { ai8 : int8#; }
+type ai16 = { ai16 : int16#; }
+type ai32 = { ai32 : int32_u; }
+type af32 = { af32 : float32_u; }
+type af64 = { af64 : float#; }
+|}]
+
+(* Such records may be mutable, so unboxing must read the current contents. *)
+
+type mut_i32 = { mutable mi32 : int32_u }
+type mut_f32 = { mutable mf32 : float32_u }
+
+let read_write_read_i32 (r : mut_i32) =
+  let #{ mi32 = before } = unbox r in
+  r.mi32 <- #2l;
+  let #{ mi32 = after } = unbox r in
+  assert (eq_i32 before #1l && eq_i32 after #2l)
+
+let read_write_read_f32 (r : mut_f32) =
+  let #{ mf32 = before } = unbox r in
+  r.mf32 <- #2.5s;
+  let #{ mf32 = after } = unbox r in
+  assert (eq_f32 before #1.5s && eq_f32 after #2.5s)
+
+let () =
+  read_write_read_i32 (Sys.opaque_identity { mi32 = #1l });
+  read_write_read_i32 (box #{ mi32 = #1l });
+  read_write_read_f32 (Sys.opaque_identity { mf32 = #1.5s });
+  read_write_read_f32 (box #{ mf32 = #1.5s })
+[%%expect{|
+type mut_i32 = { mutable mi32 : int32_u; }
+type mut_f32 = { mutable mf32 : float32_u; }
+val read_write_read_i32 : mut_i32 -> unit = <fun>
+val read_write_read_f32 : mut_f32 -> unit = <fun>
+|}]
+
+(* Nested singleton unboxed records *)
+
+type in8 = #{ in8 : int8# }
+type out8 = { out8 : in8 }
+type in_f32 = #{ in_f32 : float32_u }
+type out_f32 = { out_f32 : #(in_f32 * unit#) }
+
+let () = both_ways (fun { hide } ->
+  let #{ out8 = #{ in8 } } = unbox (hide (box #{ out8 = #{ in8 = #42s } })) in
+  assert (eq_i8 in8 #42s);
+  let #{ out8 = #{ in8 } } = unbox (hide { out8 = #{ in8 = #7s } }) in
+  assert (eq_i8 in8 #7s);
+  let #{ out_f32 = #(#{ in_f32 }, _) } =
+    unbox (hide (box #{ out_f32 = #(#{ in_f32 = #3.25s }, #()) }))
+  in
+  assert (eq_f32 in_f32 #3.25s))
+[%%expect{|
+type in8 = #{ in8 : int8#; }
+type out8 = { out8 : in8; }
+type in_f32 = #{ in_f32 : float32_u; }
+type out_f32 = { out_f32 : #(in_f32 * unit#); }
+|}]
+
+(* [inherit] fields are not made addressable, so these are boxed like their
+   fields. *)
+
+type ii8 = #{ inherit ii8 : int8# }
+type ii32 = #{ inherit ii32 : int32_u }
+type if32 = #{ inherit if32 : float32_u }
+type if64 = #{ inherit if64 : float# }
+type ivoid = #{ inherit ivoid : unit# }
+type ii64 = #{ inherit ii64 : int64_u }
+type iprod = #{ inherit iprod : #(int8# * string) }
+
+let () = both_ways (fun { hide } ->
+  let #{ ii8 } = unbox (hide (box #{ ii8 = #42s })) in
+  assert (eq_i8 ii8 #42s);
+  let #{ ii32 } = unbox (hide (box #{ ii32 = unbox_int32 Int32.min_int })) in
+  assert (eq_i32 ii32 (unbox_int32 Int32.min_int));
+  let #{ if32 } =
+    unbox (hide (box #{ if32 = unbox_float32 Stdlib_stable.Float32.quiet_nan }))
+  in
+  assert (f32_bits_equal if32 (unbox_float32 Stdlib_stable.Float32.quiet_nan));
+  let #{ if64 } = unbox (hide (box #{ if64 = #3.25 })) in
+  assert (eq_f64 if64 #3.25);
+  let #{ ivoid = _ } = unbox (hide (box #{ ivoid = #() })) in
+  let #{ ii64 } = unbox (hide (box #{ ii64 = #42L })) in
+  assert (eq_i64 ii64 #42L);
+  let #{ iprod = #(a, b) } = unbox (hide (box #{ iprod = #(#42s, s) })) in
+  assert (eq_i8 a #42s && b == s))
+[%%expect{|
+type ii8 = #{ inherit ii8 : int8#; }
+type ii32 = #{ inherit ii32 : int32_u; }
+type if32 = #{ inherit if32 : float32_u; }
+type if64 = #{ inherit if64 : float#; }
+type ivoid = #{ inherit ivoid : unit#; }
+type ii64 = #{ inherit ii64 : int64_u; }
+type iprod = #{ inherit iprod : #(int8# * string); }
+|}]
+
 (* Local allocation. Unboxing a local box yields local components. *)
 
 let () =
@@ -364,7 +569,13 @@ let () =
   assert (eq_i64 a #1L && c == s);
   let n @ local = box #(s, #(#2L, #(3, #4.5s))) in
   let #(a, #(c, #(d, e))) = unbox n in
-  assert (a == s && eq_i64 c #2L && d = 3 && eq_f32 e #4.5s)
+  assert (a == s && eq_i64 c #2L && d = 3 && eq_f32 e #4.5s);
+  let r @ local = box #{ af64 = #3.25 } in
+  let #{ af64 } = unbox r in
+  assert (eq_f64 af64 #3.25);
+  let r @ local = box #{ ai32 = #42l } in
+  let #{ ai32 } = unbox r in
+  assert (eq_i32 ai32 #42l)
 [%%expect{|
 |}]
 

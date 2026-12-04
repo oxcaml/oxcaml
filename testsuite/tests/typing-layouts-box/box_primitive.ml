@@ -11,9 +11,14 @@ external box : ('a : any). ('a [@local_opt]) -> ('a box [@local_opt])
   = "%box" [@@layout_poly]
 |}]
 
-(* TESTING INVARIANT: boxing a value of type [t] produces a block with the same
-   layout as a record with a single field of type [t]. When [t] is an unboxed
-   record, the block has the same layout as the boxed record. *)
+(* TESTING INVARIANT: boxing a value of an addressable layout produces a block
+   with the same layout as a record with a single field of that type. When [t]
+   is an unboxed record, the block has the same layout as the boxed record.
+
+   Bare non-addressable layouts (which arise from the numbers themselves and
+   from [inherit] fields) are instead boxed without a record wrapper: [float#]
+   like [float], and [int#], [int8#], [int16#], [int32_u], [float32_u] (by its
+   bits) and [unit#] as tagged immediates. *)
 
 (* comparison using [Obj] to as polymorphic compare raises for mixed blocks *)
 
@@ -112,56 +117,80 @@ type variant = A of int64_u * string | B | C of #(float# * int)
 val check_value : 'a -> unit = <fun>
 |}]
 
-(* Unboxed numbers stored in a whole word *)
+(* Unboxed numbers. [int64_u] and [nativeint_u] are addressable, so they are
+   boxed like a record with a single field. [float# box = float], so [float#] is
+   boxed like [float]. *)
 
-(* for now, we box [float#] as if they were not addressable. *)
-type f64rec = { f64 : float# }
 type i64rec = { i64 : int64_u }
 type nrec = { n : nativeint_u }
-type irec = { i : int# }
 [%%expect{|
-type f64rec = { f64 : float#; }
 type i64rec = { i64 : int64_u; }
 type nrec = { n : nativeint_u; }
-type irec = { i : int#; }
 |}]
 
 let () =
-  check_shape (box #3.25) { f64 = #3.25 };
+  let f : float = box #3.25 in
+  check_shape f (Sys.opaque_identity 3.25);
+  assert (Obj.tag (Obj.repr f) = Obj.double_tag && f = 3.25);
   check_shape (box #42L) { i64 = #42L };
   check_shape (box #42n) { n = #42n };
-  check_shape (box (untag_int 42)) { i = untag_int 42 };
-  assert (eq_f64 (Obj.magic (box #3.25) : f64rec).f64 #3.25);
   assert (eq_i64 (Obj.magic (box #42L) : i64rec).i64 #42L);
-  assert (eq_n (Obj.magic (box #42n) : nrec).n #42n);
-  assert (eq_int (Obj.magic (box (untag_int 42)) : irec).i (untag_int 42))
+  assert (eq_n (Obj.magic (box #42n) : nrec).n #42n)
 [%%expect{|
 |}]
 
-(* Unboxed numbers narrower than a word. for now, these are treated as
-   addressable and boxed as tag-0 blocks, NOT as tagged immediates. eventually,
-   addressable kinds will allow expression of both behaviors. *)
+(* Bare numbers that fit in an immediate are boxed as tagged immediates.
+   [int# box = int], [int8# box = int8] and [int16# box = int16]. [int32_u box]
+   and [float32_u box] are not [int32] and [float32], so they can be tagged too.
+   A [float32_u] is tagged by its bits. *)
 
-type f32rec = { f32 : float32_u }
-type i32rec = { i32 : int32_u }
-type i8rec = { i8 : int8# }
-type i16rec = { i16 : int16# }
+external untag_int8 : int8 -> int8# = "%untag_int8"
+external untag_int16 : int16 -> int16# = "%untag_int16"
+external unbox_int32 : int32 -> int32_u = "%unbox_int32"
+external unbox_float32 : float32 -> float32_u = "%unbox_float32"
+
+let check_tagged boxed expected =
+  assert (Obj.is_int (Obj.repr boxed));
+  assert ((Obj.magic boxed : int) = expected)
+
+let float32_bits f = Int32.to_int (Stdlib_stable.Float32.to_bits f)
 [%%expect{|
-type f32rec = { f32 : float32_u; }
-type i32rec = { i32 : int32_u; }
-type i8rec = { i8 : int8#; }
-type i16rec = { i16 : int16#; }
+external untag_int8 : int8 -> int8# = "%untag_int8"
+external untag_int16 : int16 -> int16# = "%untag_int16"
+external unbox_int32 : int32 -> int32_u = "%unbox_int32"
+external unbox_float32 : float32 -> float32_u = "%unbox_float32"
+val check_tagged : 'a -> int -> unit = <fun>
+val float32_bits : Stdlib_stable.Float32.t -> int = <fun>
 |}]
 
 let () =
-  check_shape (box #3.25s) { f32 = #3.25s };
-  check_shape (box #42l) { i32 = #42l };
-  check_shape (box #42s) { i8 = #42s };
-  check_shape (box #42S) { i16 = #42S };
-  assert (eq_f32 (Obj.magic (box #3.25s) : f32rec).f32 #3.25s);
-  assert (eq_i32 (Obj.magic (box #42l) : i32rec).i32 #42l);
-  assert (eq_i8 (Obj.magic (box #42s) : i8rec).i8 #42s);
-  assert (eq_i16 (Obj.magic (box #42S) : i16rec).i16 #42S)
+  List.iter
+    (fun i ->
+      let boxed : int = box (untag_int i) in
+      check_tagged boxed i)
+    [42; -42; 0; max_int; min_int];
+  List.iter
+    (fun i ->
+      let i = Stdlib_stable.Int8.of_int i in
+      let boxed : int8 = box (untag_int8 i) in
+      assert (boxed = i);
+      check_tagged boxed (Stdlib_stable.Int8.to_int i))
+    [42; -42; 0; 127; -128];
+  List.iter
+    (fun i ->
+      let i = Stdlib_stable.Int16.of_int i in
+      let boxed : int16 = box (untag_int16 i) in
+      assert (boxed = i);
+      check_tagged boxed (Stdlib_stable.Int16.to_int i))
+    [42; -42; 0; 32767; -32768];
+  List.iter
+    (fun i -> check_tagged (box (unbox_int32 i)) (Int32.to_int i))
+    [42l; -42l; 0l; Int32.max_int; Int32.min_int];
+  List.iter
+    (fun f -> check_tagged (box (unbox_float32 f)) (float32_bits f))
+    Stdlib_stable.Float32.
+      [3.25s; -3.25s; 0.0s; -0.0s; infinity; neg_infinity; quiet_nan;
+       signaling_nan; max_float; min_float]
 [%%expect{|
 |}]
 
@@ -271,6 +300,148 @@ let () =
 type all_void = { x : unit#; kept : unit#; }
 |}]
 
+(* A bare void is not addressable, so it is boxed as an immediate.
+   [unit# box = unit]. *)
+
+let () =
+  let boxed : unit = box #() in
+  check_tagged boxed 0
+[%%expect{|
+|}]
+
+(* Singleton records with a non-addressable field. The field is made
+   addressable, so boxing the unboxed record gives a block laid out like the
+   boxed record, not a tagged immediate or a boxed float. *)
+
+type ai = { ai : int# }
+type ai8 = { ai8 : int8# }
+type ai16 = { ai16 : int16# }
+type ai32 = { ai32 : int32_u }
+type af32 = { af32 : float32_u }
+type af64 = { af64 : float# }
+[%%expect{|
+type ai = { ai : int#; }
+type ai8 = { ai8 : int8#; }
+type ai16 = { ai16 : int16#; }
+type ai32 = { ai32 : int32_u; }
+type af32 = { af32 : float32_u; }
+type af64 = { af64 : float#; }
+|}]
+
+let () =
+  let boxed : ai = box #{ ai = untag_int 42 } in
+  check_shape boxed { ai = untag_int 42 };
+  assert (eq_int boxed.ai (untag_int 42));
+  let boxed : ai8 = box #{ ai8 = #42s } in
+  check_shape boxed { ai8 = #42s };
+  assert (eq_i8 boxed.ai8 #42s);
+  let boxed : ai16 = box #{ ai16 = #42S } in
+  check_shape boxed { ai16 = #42S };
+  assert (eq_i16 boxed.ai16 #42S);
+  let boxed : ai32 = box #{ ai32 = #42l } in
+  check_shape boxed { ai32 = #42l };
+  assert (eq_i32 boxed.ai32 #42l);
+  let boxed : af32 = box #{ af32 = #3.25s } in
+  check_shape boxed { af32 = #3.25s };
+  assert (eq_f32 boxed.af32 #3.25s);
+  let boxed : af64 = box #{ af64 = #3.25 } in
+  check_shape boxed { af64 = #3.25 };
+  assert (eq_f64 boxed.af64 #3.25)
+[%%expect{|
+|}]
+
+(* Such a block may be mutable, so each box is a fresh allocation and writes
+   are observed. *)
+
+type mut_i8 = { mutable mi8 : int8# }
+type mut_f64 = { mutable mf64 : float# }
+
+let () =
+  let un = #{ mi8 = #1s } in
+  let r1 = (box un : mut_i8 @ global) in
+  let r2 = (box un : mut_i8 @ global) in
+  assert (r1 != r2);
+  r1.mi8 <- #2s;
+  assert (eq_i8 r1.mi8 #2s && eq_i8 r2.mi8 #1s);
+  let un = #{ mf64 = #1.5 } in
+  let r1 = (box un : mut_f64 @ global) in
+  let r2 = (box un : mut_f64 @ global) in
+  assert (r1 != r2);
+  r1.mf64 <- #2.5;
+  assert (eq_f64 r1.mf64 #2.5 && eq_f64 r2.mf64 #1.5)
+[%%expect{|
+type mut_i8 = { mutable mi8 : int8#; }
+type mut_f64 = { mutable mf64 : float#; }
+|}]
+
+(* Nesting singleton unboxed records does not change anything: the field is
+   still addressable, and the box is laid out like the outermost record. *)
+
+type in8 = #{ in8 : int8# }
+type out8 = { out8 : in8 }
+type in_f32 = #{ in_f32 : float32_u }
+type out_f32 = { out_f32 : #(in_f32 * unit#) }
+
+let () =
+  let boxed : out8 = box #{ out8 = #{ in8 = #42s } } in
+  check_shape boxed { out8 = #{ in8 = #42s } };
+  assert (eq_i8 boxed.out8.#in8 #42s);
+  let boxed : out_f32 = box #{ out_f32 = #(#{ in_f32 = #3.25s }, #()) } in
+  check_shape boxed { out_f32 = #(#{ in_f32 = #3.25s }, #()) };
+  let #(#{ in_f32 }, _) = boxed.out_f32 in
+  assert (eq_f32 in_f32 #3.25s)
+[%%expect{|
+type in8 = #{ in8 : int8#; }
+type out8 = { out8 : in8; }
+type in_f32 = #{ in_f32 : float32_u; }
+type out_f32 = { out_f32 : #(in_f32 * unit#); }
+|}]
+
+(* [inherit] fields are not made addressable, so an unboxed record with an
+   [inherit] field is boxed like the field itself. There is no boxed record, so
+   [t box] is abstract. *)
+
+type ii8 = #{ inherit ii8 : int8# }
+type ii32 = #{ inherit ii32 : int32_u }
+type if32 = #{ inherit if32 : float32_u }
+type if64 = #{ inherit if64 : float# }
+type ivoid = #{ inherit ivoid : unit# }
+type ii64 = #{ inherit ii64 : int64_u }
+type iprod = #{ inherit iprod : #(int8# * string) }
+type iprod_rec = { ipr1 : int8#; ipr2 : string }
+[%%expect{|
+type ii8 = #{ inherit ii8 : int8#; }
+type ii32 = #{ inherit ii32 : int32_u; }
+type if32 = #{ inherit if32 : float32_u; }
+type if64 = #{ inherit if64 : float#; }
+type ivoid = #{ inherit ivoid : unit#; }
+type ii64 = #{ inherit ii64 : int64_u; }
+type iprod = #{ inherit iprod : #(int8# * string); }
+type iprod_rec = { ipr1 : int8#; ipr2 : string; }
+|}]
+
+let () =
+  check_tagged (box #{ ii8 = untag_int8 (Stdlib_stable.Int8.of_int (-42)) })
+    (-42);
+  check_tagged (box #{ ii32 = unbox_int32 (-42l) }) (-42);
+  check_tagged (box #{ if32 = unbox_float32 (-3.25s) })
+    (float32_bits (-3.25s));
+  check_tagged (box #{ ivoid = #() }) 0;
+  let boxed = box #{ if64 = #3.25 } in
+  check_shape boxed (Sys.opaque_identity 3.25);
+  assert ((Obj.magic boxed : float) = 3.25);
+  (* [inherit] on an addressable field changes nothing *)
+  let boxed = box #{ ii64 = #42L } in
+  check_shape boxed { i64 = #42L };
+  assert (eq_i64 (Obj.magic boxed : i64rec).i64 #42L);
+  (* A product is boxed as a block with one field per component *)
+  let boxed = box #{ iprod = #(#42s, s) } in
+  check_shape boxed { ipr1 = #42s; ipr2 = s };
+  let r : iprod_rec = Obj.magic boxed in
+  assert (eq_i8 r.ipr1 #42s && r.ipr2 == s)
+[%%expect{|
+|}]
+
 (* Local allocation. We have to globalize before passing to [Obj] helpers *)
 
 external globalize : 'a @ local -> 'a = "%obj_dup"
@@ -282,8 +453,11 @@ let () =
   let value @ local = box s in
   check_shape (globalize value) { v = s };
   let f @ local = box #3.25 in
-  check_shape (globalize f) { f64 = #3.25 };
-  assert (eq_f64 (Obj.magic (globalize f) : f64rec).f64 #3.25);
+  check_shape (globalize f) (Sys.opaque_identity 3.25);
+  assert (globalize f = 3.25);
+  let r @ local = box #{ af64 = #3.25 } in
+  check_shape (globalize r) { af64 = #3.25 };
+  assert (eq_f64 r.af64 #3.25);
   let record : p_many @ local = box #{ g = #1L; h = #2.5; k = s; l = 3; m = #4L } in
   check_shape (globalize record) { g = #1L; h = #2.5; k = s; l = 3; m = #4L };
   assert (eq_i64 record.g #1L && record.k == s && record.l = 3);
