@@ -1040,7 +1040,10 @@ let () =
          part of a cycle (although still defined only once). *)
       let add = templ.&(add_label) in
       add.terminator.desc
-        <- Parity_test { ifso = move_param_label; ifnot = return_label };
+        <- Parity_test
+             { ifso = Cfg.successor move_param_label;
+               ifnot = Cfg.successor return_label
+             };
       add.terminator.arg <- [| use.res.(0) |];
       let cfg1 = Cfg_desc.make_pre_regalloc templ in
       let c_after = Reg.For_testing.with_loc int.(5) remat_loc in
@@ -1090,7 +1093,10 @@ let guarded_load_templ () =
             terminator =
               { id = make_id ();
                 desc =
-                  Truth_test { ifso = move_param_label; ifnot = call_label };
+                  Truth_test
+                    { ifso = Cfg.successor move_param_label;
+                      ifnot = Cfg.successor call_label
+                    };
                 arg = [| p |];
                 res = [||]
               }
@@ -1497,7 +1503,11 @@ module Calls_cfg () = struct
   let call label_after =
     instruction
       (Call
-         { op = Direct (Cmm.global_symbol ~ty:Cmm.typ_code_pointer "consume");
+         { op =
+             Direct
+               { sym = Cmm.global_symbol ~ty:Cmm.typ_code_pointer "consume";
+                 callsite_counter = None
+               };
            label_after
          })
       ~arg:[| arg0; arg1 |] ~res:[| arg0 |]
@@ -1511,6 +1521,7 @@ module Calls_cfg () = struct
         ~fun_poll:Lambda.Default_poll ~next_instruction_id:ids
         ~fun_ret_type:Cmm.typ_int ~fun_phantom_lets:Backend_var.Map.empty
         ~allowed_to_be_irreducible:false
+        ~fun_fdo_entry_annotation:Fdo_annotation.With_body_hash.empty
     in
     List.iter (Cfg.add_block_exn cfg) blocks;
     Cfg.register_predecessors_for_all_blocks cfg;
@@ -1702,7 +1713,10 @@ let test_rematerialization_in_loop ~address_used_in_loop =
       [ (if address_used_in_loop then load p condition 8 else copy arg0 condition)
       ]
       (instruction
-         (Truth_test { ifso = loop_label; ifnot = last_label })
+         (Truth_test
+            { ifso = Cfg.successor loop_label;
+              ifnot = Cfg.successor last_label
+            })
          ~arg:[| condition |])
   in
   let last =
