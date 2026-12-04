@@ -254,8 +254,11 @@ module Sort = struct
       | Genvar _ -> Misc.fatal_error "Sort.Const.all_void: Genvar"
       | Product ts -> List.for_all all_void ts
       | Addressable t ->
-        (* CR box: This may have to be updated once addressability affects boxed
-           representations *)
+        (* CR box: This may have to be updated in preparation for unboxed
+           variants (and sums making their contents addressable). Without more
+           [inherit] capabilities, disallowing addressable would prevent
+           products of voids from being [[@immediate_all_void_constructor]]s.
+           Eventually, this should be disallowed, requiring [inherit]. *)
         all_void t
 
     let rec is_concrete = function
