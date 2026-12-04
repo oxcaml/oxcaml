@@ -660,7 +660,7 @@ let register_primary_file ~file_emitter ~sourcefile =
     file_pos_nums := (sourcefile, 0) :: !file_pos_nums)
 
 let debug_line_info_enabled () =
-  is_cfi_enabled () && (!Clflags.debug || Config.with_frame_pointers)
+  is_cfi_enabled () && (!Clflags.debug || !Clflags.frame_pointers)
 
 let has_source_line dbg =
   match List.rev (Debuginfo.Dbg.to_list (Debuginfo.get_dbg dbg)) with
@@ -859,7 +859,7 @@ let add_stack_checks_if_needed (fundecl : Linear.fundecl) ~stack_offset
     preproc_stack_check ~fun_body:fundecl.fun_body ~frame_size ~trap_size
   in
   let insert_stack_check =
-    if Config.no_stack_checks
+    if not !Clflags.stack_checks
     then
       Domainstate.stack_guard_stride > 0
       && max_frame_size >= Domainstate.stack_guard_stride

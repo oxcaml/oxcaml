@@ -317,6 +317,17 @@ val std_include_dir : unit -> string list
 val shared : bool ref
 val dlcode : bool ref
 val pic_code : bool ref
+
+(* Code-generation settings that are chosen when the compiler is configured.
+   The compiler reads them through these references rather than from
+   [Config]. Nothing sets them: [-fno-asan], [-enable-poll-insertion] and
+   [-disable-poll-insertion] set references of their own
+   ([Arch.is_asan_enabled], [Oxcaml_flags.disable_poll_insertion]). *)
+val frame_pointers : bool ref
+val stack_checks : bool ref
+val address_sanitizer : bool ref
+val poll_insertion : bool ref
+
 val runtime_variant : string ref
 val ocamlrunparam : string ref
 val with_runtime : bool ref

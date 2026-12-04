@@ -1248,7 +1248,7 @@ let assembly_code_for_stack_check0 ~far ~max_frame_size_bytes =
   (* This must not use [env], as it is called from [emit_relaxed_instruction] *)
   (* Reached only with stack checks enabled; [emit_stack_probes] handles the
      disabled case and never needs the far/realloc machinery. *)
-  assert (not Config.no_stack_checks);
+  assert !Clflags.stack_checks;
   let sc_label = L.create Text and sc_return = L.create Text in
   let threshold_offset =
     (Domainstate.stack_ctx_words * 8) + Stack_check.stack_threshold_size
@@ -1301,7 +1301,7 @@ let emit_stack_probes ~max_frame_size_bytes =
   if max_frame_size_bytes mod stride <> 0 then probe_at max_frame_size_bytes
 
 let assembly_code_for_stack_check env ~far ~max_frame_size_bytes =
-  if Config.no_stack_checks
+  if not !Clflags.stack_checks
   then emit_stack_probes ~max_frame_size_bytes
   else
     let sc_label, sc_return =
@@ -2214,7 +2214,7 @@ let emit_relaxed_instruction (relaxed : relaxed_instruction) =
     in
     ()
   | Far_stackcheck { max_frame_size_bytes } ->
-    if Config.no_stack_checks
+    if not !Clflags.stack_checks
     then emit_stack_probes ~max_frame_size_bytes
     else
       let _sc_label, _sc_return =

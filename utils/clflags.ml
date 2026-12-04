@@ -418,6 +418,11 @@ let pic_code = ref (match Config.architecture with (* -fPIC *)
                      | "amd64" | "s390x" -> true
                      | _                 -> false)
 
+let frame_pointers = ref Config.with_frame_pointers
+let stack_checks = ref (not Config.no_stack_checks)
+let address_sanitizer = ref Config.with_address_sanitizer
+let poll_insertion = ref Config.poll_insertion
+
 let runtime_variant = ref ""
 let ocamlrunparam = ref ""
 
