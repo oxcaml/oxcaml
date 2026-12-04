@@ -58,6 +58,12 @@ val check_int : Format.formatter -> string -> string -> int option
 val check_relative_path :
   on_error:(string -> unit) -> string -> string -> string option
 
+(* [unit_arg ~flag s] and [module_name_arg ~flag s] are [s] if it is a module
+   name, as the parser accepts in [module <name> = ...]. Both raise [Arg.Bad]
+   otherwise, naming what [flag] expects. *)
+val unit_arg : flag:string -> string -> string
+val module_name_arg : flag:string -> string -> string
+
 (* Deferred actions of the compiler, while parsing arguments *)
 
 type deferred_action =
