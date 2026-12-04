@@ -5255,10 +5255,7 @@ let type_implementation target modulename initial_env ast =
       annots initial_env shape decl_deps;
   in
   Cmt_format.clear ();
-<<<<<<< Merlin:intf-extension
   Cms_format.clear ();
-||||||| Compiler:last-imported
-=======
   (* Reset here rather than on exit: errors are printed after we return. *)
   Env.intf_omitted_value := (fun _ -> None);
   self_intf :=
@@ -5270,7 +5267,6 @@ let type_implementation target modulename initial_env ast =
                 (compiled_intf_file ~sourcefile target modulename))),
          source_intf)
      else No_interface source_intf);
->>>>>>> Compiler:HEAD
   Misc.try_finally (fun () ->
       Typecore.reset_delayed_checks ();
       Typecore.reset_allocations ();
