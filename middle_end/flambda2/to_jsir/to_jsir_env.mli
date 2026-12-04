@@ -54,6 +54,8 @@ val enter_function_body :
   exn_continuation:Continuation.t ->
   t
 
+val at_unit_toplevel : t -> bool
+
 (** Symbol corresponding to the module currently compiling. *)
 val module_symbol : t -> Symbol.t
 

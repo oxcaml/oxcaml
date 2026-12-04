@@ -296,7 +296,8 @@ and apply_expr ~env ~res e =
   in
   let continuation =
     match Apply_expr.continuation e with
-    | Never_returns -> `Return
+    | Never_returns ->
+      if To_jsir_env.at_unit_toplevel env then `Raise else `Return
     | Return cont ->
       if Continuation.equal (To_jsir_env.return_continuation env) cont
       then `Return
@@ -305,12 +306,17 @@ and apply_expr ~env ~res e =
   let return_var, res =
     To_jsir_result.with_debuginfo_exn res (Apply_expr.dbg e)
       ~event_after:
-        (match continuation with `Return -> false | `Branch _ -> true)
+        (match continuation with
+        | `Return | `Raise -> false
+        | `Branch _ -> true)
       ~f:(fun res -> apply_expr0 ~env ~res e)
   in
   match continuation with
   | `Return ->
     env, To_jsir_result.end_block_with_last_exn res (Return return_var)
+  | `Raise ->
+    ( env,
+      To_jsir_result.end_block_with_last_exn res (Raise (return_var, `Normal)) )
   | `Branch cont ->
     let addr = To_jsir_env.get_continuation_exn env cont in
     let arity = Apply_expr.return_arity e |> Flambda_arity.cardinal_unarized in
