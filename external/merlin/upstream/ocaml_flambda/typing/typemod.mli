@@ -178,6 +178,10 @@ type error =
       { vars : type_expr list; item : value_description; mty : module_type }
   | Implementation_is_required of string
   | Interface_not_compiled of string
+  | Intf_extension_outside_implementation
+  | Intf_extension_without_interface of string
+  | Intf_extension_with_payload
+  | Intf_extension_with_signature_payload
   | Pack_interface_is_static of string
   | Not_allowed_in_functor_body of Mtype.Contains_type_or_jkind.t
   | Not_includable_in_functor_body of Mtype.Contains_type_or_jkind.t

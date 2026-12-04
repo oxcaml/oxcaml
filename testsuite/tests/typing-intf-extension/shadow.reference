@@ -1,0 +1,5 @@
+File "shadow.ml", line 1, characters 28-40:
+1 | include [%intf type t = int type t = int]
+                                ^^^^^^^^^^^^
+Error: Multiple definition of the type name t.
+       Names must be unique in a given structure or signature.

@@ -75,6 +75,10 @@ type error =
       { vars : type_expr list; item : value_description; mty : module_type }
   | Implementation_is_required of string
   | Interface_not_compiled of string
+  | Intf_extension_outside_implementation
+  | Intf_extension_without_interface of string
+  | Intf_extension_with_payload
+  | Intf_extension_with_signature_payload
   | Pack_interface_is_static of string
   | Not_allowed_in_functor_body of Mtype.Contains_type_or_jkind.t
   | Not_includable_in_functor_body of Mtype.Contains_type_or_jkind.t
@@ -3391,6 +3395,137 @@ let check_package_closed ~loc ~env ~typ fl =
 
 let not_principal msg = Warnings.Not_principal (Format_doc.Doc.msg msg)
 
+(* The type-level part of an interface, which [%intf] denotes in its own
+   implementation: module types with a definition, public type abbreviations,
+   module aliases, and submodules made only of those, dropping (to a fixed
+   point) any that mention another item of the interface, such as a value,
+   another module, or a nominal or abstract type. Only the submodules have a
+   runtime component: a block of their own submodules. *)
+let rec type_level sg =
+  List.for_all (function
+    | Sig_type
+        (_, { type_manifest = Some _; type_private = Public; _ }, _, _)
+    | Sig_modtype (_, { mtd_type = Some _; _ }, _)
+    | Sig_module (_, Mp_absent, { md_type = Mty_alias _; _ }, _, _, _) -> true
+    | Sig_module (_, Mp_present, { md_type = Mty_signature sg; _ }, _, _, _) ->
+        type_level sg
+    | _ -> false)
+    sg
+
+let intf_view ?(paired = fun _ -> false) sg =
+  let bound =
+    List.fold_left (fun acc item -> Ident.Set.add (signature_item_id item) acc)
+      Ident.Set.empty sg
+  in
+  let refs item =
+    let acc = ref Ident.Set.empty in
+    with_type_mark (fun mark ->
+      let it = Btype.type_iterators mark in
+      let it_path p =
+        List.iter (fun id ->
+          if Ident.Set.mem id bound then acc := Ident.Set.add id !acc)
+          (Path.heads p)
+      in
+      let it = { it with it_path } in
+      it.it_signature_item it item);
+    !acc
+  in
+  (* Items that the [%intf] payload defines: available, but provided by it. *)
+  let paired_ids =
+    List.fold_left (fun acc item ->
+      if paired item then Ident.Set.add (signature_item_id item) acc else acc)
+      Ident.Set.empty sg
+  in
+  let deps =
+    List.filter_map (fun item ->
+      if paired item then None else
+      match item with
+      | Sig_type
+          (id, { type_manifest = Some _; type_private = Public; _ }, _, _)
+      | Sig_modtype (id, { mtd_type = Some _; _ }, _)
+      | Sig_module (id, Mp_absent, { md_type = Mty_alias _; _ }, _, _, _) ->
+          Some (id, refs item)
+      | Sig_module (id, Mp_present, { md_type = Mty_signature sub; _ }, _, _, _)
+        when type_level sub ->
+          Some (id, refs item)
+      | _ -> None)
+      sg
+  in
+  let rec fix kept =
+    let kept' =
+      List.fold_left (fun acc (id, r) ->
+        if Ident.Set.mem id kept
+           && Ident.Set.subset r (Ident.Set.union kept paired_ids)
+        then Ident.Set.add id acc else acc)
+        Ident.Set.empty deps
+    in
+    if Ident.Set.equal kept kept' then kept else fix kept'
+  in
+  let kept = fix (Ident.Set.of_list (List.map fst deps)) in
+  (* Kept items that depend, transitively, on the payload's: they come after
+     it. *)
+  let rec close dep =
+    let dep' =
+      List.fold_left (fun acc (id, r) ->
+        if Ident.Set.mem id kept
+           && not (Ident.Set.disjoint r (Ident.Set.union paired_ids acc))
+        then Ident.Set.add id acc else acc)
+        dep deps
+    in
+    if Ident.Set.equal dep dep' then dep else close dep'
+  in
+  let dep = close Ident.Set.empty in
+  (* Dropping part of a recursive group may leave a [Trec_next] first. *)
+  let rec fix_rec prev_is_type = function
+    | [] -> []
+    | Sig_type (id, decl, Trec_next, vis) :: rest when not prev_is_type ->
+        Sig_type (id, decl, Trec_first, vis) :: fix_rec true rest
+    | (Sig_type _ as item) :: rest -> item :: fix_rec true rest
+    | item :: rest -> item :: fix_rec false rest
+  in
+  let pick after =
+    fix_rec false
+      (List.filter (fun item ->
+         let id = signature_item_id item in
+         Ident.Set.mem id kept && Bool.equal after (Ident.Set.mem id dep))
+         sg)
+  in
+  pick false, pick true
+
+(* The names the [%intf] payload defines, by kind, to pair with the
+   interface's. *)
+let intf_payload_names (items : Parsetree.structure) =
+  List.concat_map (fun (item : Parsetree.structure_item) ->
+    match item.pstr_desc with
+    | Pstr_type (_, decls) ->
+        List.map
+          (fun (d : Parsetree.type_declaration) -> `Type, d.ptype_name.txt)
+          decls
+    | Pstr_modtype { pmtd_name; _ } -> [`Modtype, pmtd_name.txt]
+    | Pstr_module { pmb_name = { txt = Some name; _ }; _ } -> [`Module, name]
+    | Pstr_recmodule mbs ->
+        List.filter_map (fun (mb : Parsetree.module_binding) ->
+          Option.map (fun name -> `Module, name) mb.pmb_name.txt) mbs
+    | _ -> [])
+    items
+
+(* [%intf] in [foo.ml] is a module expression for the type-level part of the
+   unit's own compiled interface [foo.cmi]: its module types, type
+   abbreviations and module aliases (see [intf_view]). [type_implementation]
+   and [type_interface] set this. *)
+type self_intf =
+  | Not_in_unit
+  | In_interface
+  | No_interface of string  (* the missing .mli *)
+  | Interface of Types.signature Lazy.t * string  (* and the .mli *)
+
+let self_intf = ref Not_in_unit
+
+(* Translation needs to know that the module has no runtime part. *)
+let intf_attribute loc =
+  Ast_helper.Attr.mk ~loc:{ loc with Location.loc_ghost = true }
+    (Location.mknoloc "ocaml.intf") (Parsetree.PStr [])
+
 let rec type_module ?alias ~strengthen ~funct_body anchor env smod =
   let md, shape =
     type_module_maybe_hold_locks ?alias ~hold_locks:false ~strengthen
@@ -3618,6 +3753,159 @@ and type_module_aux ~alias ~hold_locks ~strengthen ~funct_body anchor env
         mod_attributes = smod.pmod_attributes;
         mod_loc = smod.pmod_loc },
       Shape.leaf_for_unpack
+  | Pmod_extension ({ txt = ("intf" | "ocaml.intf"); _ }, payload) ->
+      let loc = smod.pmod_loc in
+      let items =
+        match payload with
+        | PStr items -> items
+        | PSig _ ->
+            Error.log_and_raise loc env Intf_extension_with_signature_payload
+        | PTyp _ | PPat _ ->
+            Error.log_and_raise loc env Intf_extension_with_payload
+      in
+      let full =
+        match !self_intf with
+        | Interface (sg, mli) ->
+            let full = Lazy.force sg in
+            Env.intf_omitted_value := (fun name ->
+              if List.exists (function
+                  | Sig_value (id, _, _) -> Ident.name id = name
+                  | _ -> false) full
+              then Some mli else None);
+            full
+        | No_interface mli ->
+            Error.log_and_raise loc env (Intf_extension_without_interface mli)
+        | Not_in_unit | In_interface ->
+            Error.log_and_raise loc env Intf_extension_outside_implementation
+      in
+      let rec shape_of sg = Shape.str (shape_map sg)
+      and shape_map sg =
+          (List.fold_left (fun map item ->
+             match item with
+             | Sig_type (id, decl, _, _) ->
+                 Shape.Map.add_type map id (Shape.leaf decl.type_uid)
+             | Sig_modtype (id, decl, _) ->
+                 Shape.Map.add_module_type map id decl.mtd_uid
+             | Sig_module
+                 (id, Mp_present, { md_type = Mty_signature sg; _ }, _, _, _)
+               ->
+                 Shape.Map.add_module map id (shape_of sg)
+             | _ -> map)
+             Shape.Map.empty sg)
+      in
+      (* A structure with the interface's types as its type, and a binding for
+         each (type-only) submodule, the only runtime components. *)
+      let empty, _ =
+        type_module_aux ~alias ~hold_locks ~strengthen ~funct_body anchor env
+          { smod with pmod_desc = Pmod_structure [] }
+      in
+      let rec submodule_bindings sg =
+          List.filter_map (function
+            | Sig_module
+                (id, Mp_present, ({ md_type = Mty_signature sub; _ } as md),
+                 _, _, _) ->
+                let mb =
+                  { mb_id = Some id;
+                    mb_name = Location.mkloc (Some (Ident.name id)) loc;
+                    mb_uid = md.md_uid;
+                    mb_presence = Mp_present;
+                    mb_expr = structure_of sub;
+                    mb_attributes = [];
+                    mb_loc = loc }
+                in
+                Some { str_desc = Tstr_module mb; str_loc = loc; str_env = env }
+            | _ -> None)
+            sg
+      and structure_of sg =
+        let str_items = submodule_bindings sg in
+        { empty with
+          mod_desc =
+            Tmod_structure { str_items; str_type = sg; str_final_env = env };
+          mod_type = Mty_signature sg;
+          mod_attributes = intf_attribute loc :: empty.mod_attributes }
+      in
+      if items = [] then begin
+        let sg =
+          Subst.signature Make_local Subst.identity (fst (intf_view full))
+        in
+        structure_of sg, shape_of sg
+      end else begin
+        (* [%intf <structure>]: the structure, plus the interface's
+           type-level items, where the interface's items that the structure
+           defines (by name and kind) are paired with the structure's
+           definitions. Items that don't depend on those are in scope in the
+           structure; the others follow it. *)
+        let names = intf_payload_names items in
+        let paired = function
+          | Sig_type (id, _, _, _) -> List.mem (`Type, Ident.name id) names
+          | Sig_modtype (id, _, _) -> List.mem (`Modtype, Ident.name id) names
+          | Sig_module (id, _, _, _, _, _) ->
+              List.mem (`Module, Ident.name id) names
+          | _ -> false
+        in
+        let before, after = intf_view ~paired full in
+        let both = Subst.signature Make_local Subst.identity (before @ after) in
+        let n = List.length before in
+        let before = List.filteri (fun i _ -> i < n) both in
+        let after = List.filteri (fun i _ -> i >= n) both in
+        let md, payload_shape =
+          type_module_aux ~alias ~hold_locks ~strengthen ~funct_body anchor
+            (Env.add_signature_legacy before env)
+            { smod with pmod_desc = Pmod_structure items }
+        in
+        let str =
+          match md.mod_desc with
+          | Tmod_structure str -> str
+          | _ ->
+              Error.log_and_raise loc env Intf_extension_with_payload
+        in
+        let defined kind name =
+          List.find_map (fun item ->
+            match kind, item with
+            | `Type, Sig_type (id, _, _, _)
+            | `Modtype, Sig_modtype (id, _, _)
+            | `Module, Sig_module (id, _, _, _, _, _)
+              when Ident.name id = name -> Some (Path.Pident id)
+            | _ -> None)
+            (List.rev str.str_type)
+        in
+        let subst =
+          List.fold_left (fun s item ->
+            if not (paired item) then s else
+            match item with
+            | Sig_type (id, _, _, _) ->
+                Option.fold ~none:s ~some:(fun p -> Subst.add_type id p s)
+                  (defined `Type (Ident.name id))
+            | Sig_modtype (id, _, _) ->
+                Option.fold ~none:s ~some:(fun p -> Subst.add_modtype id p s)
+                  (defined `Modtype (Ident.name id))
+            | Sig_module (id, _, _, _, _, _) ->
+                Option.fold ~none:s ~some:(fun p -> Subst.add_module id p s)
+                  (defined `Module (Ident.name id))
+            | _ -> s)
+            Subst.identity full
+        in
+        let after = Subst.signature Keep subst after in
+        let sg = before @ str.str_type @ after in
+        let str_items =
+          submodule_bindings before @ str.str_items @ submodule_bindings after
+        in
+        let payload_map =
+          match payload_shape.Shape.desc with
+          | Struct map -> map
+          | _ -> Shape.Map.empty
+        in
+        let union = Shape.Item.Map.union (fun _ a _ -> Some a) in
+        { md with
+          mod_desc =
+            Tmod_structure
+              { str_items; str_type = sg;
+                str_final_env = Env.add_signature after str.str_final_env };
+          mod_type = Mty_signature sg;
+          mod_attributes = intf_attribute loc :: md.mod_attributes },
+        Shape.str
+          (union (shape_map before) (union payload_map (shape_map after)))
+      end
   | Pmod_extension ext ->
       raise (Error_forward (Builtin_attributes.error_of_extension ext))
   | Pmod_hole ->
@@ -4846,6 +5134,27 @@ let collect_recovery_errors unit exn_list =
     (Errors (Location.in_file
                (Unit_info.raw_source_file unit), error_list))
 
+(* The compiled interface of an implementation, as found for the final check. *)
+let compiled_intf_file ~sourcefile target modulename =
+  let for_pack_prefix = Compilation_unit.for_pack_prefix modulename in
+  match !Clflags.cmi_file with
+  | Some cmi_file ->
+    Unit_info.Artifact.from_filename ~for_pack_prefix cmi_file
+  | None ->
+    let basename =
+      Compilation_unit.name modulename |> Compilation_unit.Name.to_string
+    in
+    let cmi_file =
+      try
+        Load_path.find_normalized (basename ^ ".cmi")
+      with Not_found ->
+        Error.log_and_raise
+          (Location.in_file sourcefile)
+          Env.empty
+          (Interface_not_compiled (Unit_info.mli_from_source target))
+    in
+    Unit_info.Artifact.from_filename ~for_pack_prefix cmi_file
+
 let type_implementation target modulename initial_env ast =
   let sourcefile = Unit_info.original_source_file target in
   let error e =
@@ -4864,6 +5173,17 @@ let type_implementation target modulename initial_env ast =
     gen_annot target annots;
   in
   Cmt_format.clear ();
+  (* Reset here rather than on exit: errors are printed after we return. *)
+  Env.intf_omitted_value := (fun _ -> None);
+  self_intf :=
+    (let source_intf = Unit_info.mli_from_source target in
+     if !Clflags.cmi_file <> None || Sys.file_exists source_intf then
+       Interface (lazy (
+         fst (Env.read_signature
+                (Compilation_unit.to_global_name_without_prefix modulename)
+                (compiled_intf_file ~sourcefile target modulename))),
+         source_intf)
+     else No_interface source_intf);
   Misc.try_finally (fun () ->
       Typecore.reset_delayed_checks ();
       Typecore.reset_allocations ();
@@ -4925,29 +5245,14 @@ let type_implementation target modulename initial_env ast =
           |> Option.map Global_module.Parameter_name.of_string
         in
         let cu_name = Compilation_unit.name modulename in
-        let basename = cu_name |> Compilation_unit.Name.to_string in
         let source_intf = Unit_info.mli_from_source target in
         let static_attribute =
           Builtin_attributes.static_attribute_of_str ast
         in
         if !Clflags.cmi_file <> None
         || Sys.file_exists source_intf then begin
-          let for_pack_prefix = Compilation_unit.for_pack_prefix modulename in
           let compiled_intf_file =
-            match !Clflags.cmi_file with
-            | Some cmi_file ->
-              Unit_info.Artifact.from_filename ~for_pack_prefix cmi_file
-            | None ->
-              let cmi_file =
-                try
-                  Load_path.find_normalized (basename ^ ".cmi")
-                with Not_found ->
-                  Error.log_and_raise
-                    (Location.in_file sourcefile)
-                    Env.empty
-                    (Interface_not_compiled source_intf)
-              in
-              Unit_info.Artifact.from_filename ~for_pack_prefix cmi_file
+            compiled_intf_file ~sourcefile target modulename
           in
           (* We use pre-5.2 behaviour as regards which interface-related file
              is reported in error messages. *)
@@ -5100,6 +5405,7 @@ let type_implementation target modulename initial_env ast =
         end
       end
     )
+    ~always:(fun () -> self_intf := Not_in_unit)
     ~exceptionally:(fun () ->
         Profile.record_call "save_cmt" (fun () ->
           let annots =
@@ -5126,6 +5432,7 @@ let cms_register_toplevel_signature_attributes ~sourcefile ~uid ast =
         | _ -> None)
 
 let type_interface target modulename env ast =
+  Misc.protect_refs [Misc.R (self_intf, In_interface)] @@ fun () ->
   let sourcefile = Unit_info.original_source_file target in
   let error e =
     Error.log_and_raise Location.none Env.empty e
@@ -5662,6 +5969,28 @@ let report_error ~loc env = function
         Location.Doc.quoted_filename intf_name
         Style.inline_code "@@ static"
         Style.inline_code "@@ dynamic"
+  | Intf_extension_outside_implementation ->
+      Location.errorf ~loc
+        "@[%a denotes the interface of the implementation being compiled.@ \
+           It can only be used in a .ml file.@]"
+        Style.inline_code "[%intf]"
+  | Intf_extension_without_interface intf_name ->
+      Location.errorf ~loc
+        "@[%a denotes the interface of this implementation,@ but there is no \
+           interface file@ %a.@]"
+        Style.inline_code "[%intf]"
+        Location.Doc.quoted_filename intf_name
+  | Intf_extension_with_payload ->
+      Location.errorf ~loc
+        "@[The payload of %a must be a structure:@ definitions to use in \
+           place of the interface's.@]"
+        Style.inline_code "[%intf]"
+  | Intf_extension_with_signature_payload ->
+      Location.errorf ~loc
+        "@[%a takes a structure, not a signature:@ its definitions replace the \
+           interface's.@ Write %a.@]"
+        Style.inline_code "[%intf: ...]"
+        Style.inline_code "[%intf type t = ...]"
   | Not_allowed_in_functor_body tj ->
       Location.errorf ~loc
         "@[This expression creates fresh %s.@ %s@]"
