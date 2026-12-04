@@ -21,7 +21,7 @@ let body_hash = Fdo_counter.Body_hash.of_int32 1l
 
 let counter arm =
   Fdo_counter.of_position
-    (Fdo_counter.Position.create_branch ~function_ ~body_hash ~index:0 ~arm)
+    (Fdo_counter.Position.create_branch ~function_ ~body_hash ~index:arm)
 
 let call_counter =
   Fdo_counter.of_position
