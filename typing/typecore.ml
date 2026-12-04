@@ -2403,7 +2403,7 @@ and build_as_type_aux (env : Env.t) p ~mode =
           ty, mode
       end
   | Tpat_constant _ | Tpat_unboxed_unit | Tpat_unboxed_bool _
-  | Tpat_any | Tpat_var _ | Tpat_fun_layout _
+  | Tpat_any | Tpat_var _
   | Tpat_array _ | Tpat_addr _ | Tpat_lazy _ ->
       p.pat_type, mode
 
@@ -4000,14 +4000,8 @@ and type_pat_aux
         enter_variable ~lpoly tps loc name var_mode ~kind ty sp.ppat_attributes
           sort
       in
-      let pat_desc =
-        if (penv : Pattern_env.t).is_lpoly
-        then Tpat_fun_layout
-            { id; name; uid; sort; mode; lpoly }
-        else Tpat_var { id; name; uid; sort; mode }
-      in
       rvp {
-        pat_desc;
+        pat_desc = Tpat_var { id; name; uid; sort; mode };
         pat_loc = loc; pat_extra=[];
         pat_type = ty;
         pat_attributes = sp.ppat_attributes;
@@ -4926,7 +4920,7 @@ let rec check_counter_example_pat
            mkp k (Tpat_tuple pl) ~pat_type:(newty (Ttuple elem_tys)))
   in
   match tp.pat_desc with
-    Tpat_any | Tpat_var _ | Tpat_fun_layout _ ->
+    Tpat_any | Tpat_var _ ->
       let k' () = mkp k tp.pat_desc in
       if info.explosion_fuel <= 0 then k' () else
       let decrease n = {info with explosion_fuel = info.explosion_fuel - n} in
@@ -5739,6 +5733,7 @@ let type_omitted_parameters_and_build_result_type expected_mode env loc ty_ret
 let rec is_nonexpansive exp =
   match exp.exp_desc with
   | Texp_apply_layout (e, _) -> is_nonexpansive e
+  | Texp_fun_layout { body; _ } -> is_nonexpansive body
   | Texp_ident _
   | Texp_constant _
   | Texp_unboxed_unit
@@ -6058,6 +6053,7 @@ let rec maybe_computation exp =
   | Texp_overwrite _
   | Texp_splice _
   | Texp_apply_layout _
+  | Texp_fun_layout _
     -> true
 
 let annotate_recursive_bindings env valbinds =
@@ -6479,7 +6475,8 @@ let check_partial_application ~statement exp =
                 List.iter (fun {c_rhs; _} -> check c_rhs) eff_cases
             | Texp_ifthenelse (_, e1, Some e2) ->
                 check e1; check e2
-            | Texp_apply_layout (e, _) -> check e
+            | Texp_apply_layout (e, _) | Texp_fun_layout { body = e; _ } ->
+                check e
             | Texp_let (_, _, e) | Texp_letmutable(_, e)
             | Texp_sequence (_, _, e) | Texp_open (_, e)
             | Texp_letexception (_, e) | Texp_letmodule (_, _, _, _, e)
@@ -12744,6 +12741,24 @@ and type_let ?check ?check_strict ?(force_toplevel = false)
       ?name:pat_name ~loc:exp.exp_loc exp.exp_type
   in
   List.iter2 update_exp_jkind pat_list exp_list;
+  (* A [let poly_] binding of a variable with generalized sort variables is a
+     compile-time function over those sort variables. *)
+  let wrap_fun_layout pat body =
+    match pat.pat_desc with
+    | Tpat_var { id; _ } ->
+      let { pv_lpoly = lpoly; _ } =
+        List.find (fun pv -> Ident.same pv.pv_id id) pvs
+      in
+      if Lpoly.is_empty_exn lpoly
+      then body
+      else
+        { body with
+          exp_desc = Texp_fun_layout { lpoly; body };
+          exp_extra = [];
+          exp_attributes = []
+        }
+    | _ -> body
+  in
   let l = List.combine pat_list exp_list in
   let l = List.combine sorts l in
   let l =
@@ -12752,6 +12767,7 @@ and type_let ?check ?check_strict ?(force_toplevel = false)
         (* We check for [zero_alloc] attributes written on the [let] and move
            them to the function. *)
         let e = add_zero_alloc_attribute e pvb.pvb_attributes in
+        let e = if is_lpoly then wrap_fun_layout p e else e in
         (* vb_rec_kind will be computed later for recursive bindings *)
         {vb_pat=p; vb_expr=e; vb_sort = s; vb_attributes=pvb.pvb_attributes;
          vb_loc=pvb.pvb_loc; vb_rec_kind = Dynamic;
@@ -12761,7 +12777,7 @@ and type_let ?check ?check_strict ?(force_toplevel = false)
   if is_recursive then
     List.iter
       (fun {vb_pat=pat} -> match pat.pat_desc with
-           Tpat_var _ | Tpat_fun_layout _ -> ()
+           Tpat_var _ -> ()
          | _ -> Error.log_or_raise pat.pat_loc env Illegal_letrec_pat)
       l;
   List.iter (fun vb ->

@@ -262,22 +262,6 @@ and 'k pattern_desc =
       type_expr: Types.type_expr;
     } -> value pattern_desc
         (** P as a *)
-  | Tpat_fun_layout : {
-      id: Ident.t;
-      name: string loc;
-      uid: Uid.t;
-      sort: Jkind_types.Sort.t;
-      (** the sort of the layout function body *)
-      mode: Mode.With_regionality.l;
-      (** the mode of the layout function body *)
-      lpoly: Types.Lpoly.t;
-      (** The sort variables abstracted over by this compile-time function.
-      [pending] during type-checking; guaranteed [determined] of a non-empty
-      list of generic sort variables after [type_let] returns. *)
-    } -> value pattern_desc
-        (** [let poly_ f = exp] creates a compile-time function [f] abstracted
-        over the layouts in [lpoly], and returns [exp] at [sort] and [mode].
-        Note that [exp] is necessarily a function. *)
   | Tpat_constant : constant -> value pattern_desc
         (** 1, 'a', "true", 1.0, 1l, 1L, 1n *)
   | Tpat_unboxed_unit : value pattern_desc
@@ -480,7 +464,17 @@ and expression_desc =
             It contains [Sort.var] instead of [Sort.t] because they are always
             inferred by the type checker. The consumer of the typedtree can
             assume it has been set to some concrete layout or some generic sort
-            variable quantified by an outer [Tpat_fun_layout]. *)
+            variable quantified by an outer [Texp_fun_layout]. *)
+  | Texp_fun_layout of
+      { lpoly : Types.Lpoly.t;
+        (** The sort variables abstracted over by this compile-time function.
+            Always [determined] of a non-empty list of generic sort
+            variables. *)
+        body : expression;
+        (** Always a [Texp_function]. *)
+      }
+        (** [let poly_ f = body] binds [f] (a [Tpat_var]) to a compile-time
+            function abstracted over the layouts in [lpoly]. *)
   | Texp_constant of constant
         (** 1, 'a', "true", 1.0, 1l, 1L, 1n *)
   | Texp_let of rec_flag * value_binding list * expression
