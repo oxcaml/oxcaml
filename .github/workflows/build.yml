@@ -30,7 +30,6 @@ jobs:
         include:
           - name: default (x86_64-linux)
             os: warp-ubuntu-latest-x64-8x
-            config: --with-relative-libdir --enable-runtime-search --enable-runtime-search-target=fallback
             build_debug: true
             build_ast_dependent_libs: true
             check_installed: true
