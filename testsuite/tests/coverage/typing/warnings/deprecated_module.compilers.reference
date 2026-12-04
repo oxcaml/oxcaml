@@ -1,0 +1,7 @@
+File "deprecated_module.ml", line 20, characters 8-9:
+20 | let _ = M.x
+             ^
+Alert deprecated: module M
+
+File "deprecated_module.ml", line 1:
+Warning 70 [missing-mli]: Cannot find interface file.
