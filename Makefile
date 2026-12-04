@@ -127,8 +127,14 @@ distclean: clean
 	  rm -rf -- $$dirs; \
 	  rm -f -- $(DISTCLEAN_FILES)
 
-$(ocamldir)/duneconf/ox-extra.inc:
-	echo > $@
+# With a relative libdir, the boot compiler's target bindir is its own
+# directory, so the bytecode executables it links in the main context (e.g. the
+# tests of js_of_ocaml) expect the runtime alongside it. On Linux, that is
+# _build/default, as the symlinks of _build/_bootinstall are resolved.
+$(ocamldir)/duneconf/ox-extra.inc: Makefile Makefile.build_config
+	echo '(rule (alias runtime_all)' \
+	     '(enabled_if (= %{context_name} "default"))' \
+	     '(action (copy runtime/ocamlrun $(RUNTIME_NAME))))' > $@
 
 # Whether make test also runs the testsuite under JSIR (ocamlopt -target
 # js_of_ocaml and -target wasm_of_ocaml), which needs js_of_ocaml and

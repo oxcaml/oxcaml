@@ -230,6 +230,8 @@ _build/_bootinstall: Makefile.config Makefile.common-ox $(dune_config_targets)
 	mkdir -p _build/_bootinstall/{bin,lib/ocaml}
 	cp $^ _build/_bootinstall/lib/ocaml
 	ln -sf ../../default/runtime/ocamlrun _build/_bootinstall/bin/ocamlrun
+	ln -sf ../../default/runtime/ocamlrun \
+	  _build/_bootinstall/bin/$(RUNTIME_NAME)
 	ln -sf ../../default/$(boot_ocamlopt) _build/_bootinstall/bin/ocamlopt.opt
 	ln -sf ../../default/$(boot_ocamlc) _build/_bootinstall/bin/ocamlc.opt
 	ln -sf ../../default/$(boot_ocamlmklib) _build/_bootinstall/bin/ocamlmklib.opt
