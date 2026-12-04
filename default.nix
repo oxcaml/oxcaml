@@ -908,12 +908,16 @@ stdenv.mkDerivation {
   # sys_lib_search_path in the checked-in build-aux/ltmain.sh.
   dontFixLibtool = true;
 
+  # CC: configure with the store path of the C compiler, so that the installed
+  # compiler runs it rather than whatever has its name in PATH.
   preConfigure = ''
     rm -rf _build _install _runtest
 
     # We don't use autoreconfHook because libtoolize and autoheader are
     # incompatible with ocaml-flambda
     autoconf --force
+
+    export CC="${lib.getExe stdenv.cc}"
   '';
 
   # SHELL: the Makefile's /usr/bin/env bash does not exist in the sandbox.
