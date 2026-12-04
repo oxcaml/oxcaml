@@ -1,0 +1,22 @@
+Indexed shapes:
+Unresolved:
+CU Stdlib . "Set"[module] . "Make"[module](
+{
+ "S"[module] ->
+   CU Stdlib . "Set"[module] . "Make"[module](
+   T<Index_recmodule_cycle.0>)<Index_recmodule_cycle.3>;
+ "compare"[value] -> <Index_recmodule_cycle.2>;
+ "t"[type] -> <Index_recmodule_cycle.1>;
+ })<Index_recmodule_cycle.4>
+: M (File "index_recmodule_cycle.ml", line 32, characters 9-10)
+Unresolved:
+CU Stdlib . "Set"[module] . "Make"[module](
+{
+ "S"[module] ->
+   CU Stdlib . "Set"[module] . "Make"[module](
+   T<Index_recmodule_cycle.0>)<Index_recmodule_cycle.3>;
+ "compare"[value] -> <Index_recmodule_cycle.2>;
+ "t"[type] -> <Index_recmodule_cycle.1>;
+ })<Index_recmodule_cycle.4>
+. "empty"[value] :
+  M.empty (File "index_recmodule_cycle.ml", line 32, characters 9-16)
