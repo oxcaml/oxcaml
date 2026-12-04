@@ -77,8 +77,6 @@ module General : sig
     | Half_simple.view
     | `Var of
         Ident.t * string loc * Uid.t * Jkind.Sort.t * Mode.With_regionality.l
-    | `Fun_layout of Ident.t * string loc * Uid.t
-                   * Jkind.Sort.t * Mode.With_regionality.l * Types.Lpoly.t
     | `Alias of
         pattern
         * Ident.t
