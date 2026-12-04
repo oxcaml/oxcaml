@@ -64,6 +64,7 @@ let rec count (el : _ Lambda.mixed_block_element) : t =
   | Void -> zero
   | Product layouts ->
     Array.fold_left (fun cts l -> add cts (count l)) zero layouts
+  | Addressable elem -> count elem
   | Splice_variable _ ->
     Misc.fatal_error "Mixed_product_bytes_count: layout poly not supported"
 
@@ -117,6 +118,7 @@ module Wrt_path = struct
     | i :: path_rest -> (
       match el with
       | Product shape -> count_shape_wrt_path shape i path_rest
+      | Addressable elem -> count_wrt_path elem path
       | Value _ | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32
       | Bits64 | Word | Vec128 | Vec256 | Vec512 | Mask | Untagged_immediate
       | Void ->

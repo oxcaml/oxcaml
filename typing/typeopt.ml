@@ -902,6 +902,12 @@ and value_kind_mixed_block_field
       ) (0, num_nodes_visited) fs
     in
     num_nodes_visited, Product kinds
+  | Addressable elem ->
+    let num_nodes_visited, elem =
+      value_kind_mixed_block_field env ~loc ~visited ~depth ~num_nodes_visited
+        elem ty
+    in
+    num_nodes_visited, Lambda.addressable_element elem
   | ( Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64
     | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate
     | Splice_variable _ ) as field ->
@@ -1312,9 +1318,8 @@ let[@inline always] rec layout_of_const_sort_generic ~value_kind ~error
                    ~value_kind:(lazy Lambda.generic_value) ~error)
          consts)
   | Addressable const ->
-    (* CR box: This may have to be updated once addressability affects boxed
-       representations *)
-    layout_of_const_sort_generic ~value_kind ~error const
+    Lambda.addressable
+      (layout_of_const_sort_generic ~value_kind ~error const)
   | ((  Base (Void | Float32 | Float64 | Word | Bits8 |
              Bits16 | Bits32 | Bits64 | Vec128 | Vec256 | Vec512 | Mask)
       | Product _) as const) ->

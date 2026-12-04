@@ -203,9 +203,9 @@ let err_exn f =
 let force_runtime_shape_exn cs =
   match runtime_shape cs with Some s -> s | None -> raise Layout_missing
 
-(* CR box: This function should be deleted once addressability affects boxed
-   representations, as addressability will be preserved in shapes and we'll be
-   able to check actual equality *)
+(* CR box: This function should be deleted once addressability is preserved in
+   shapes, which will be necessary once it impacts the representation of
+   non-[box]ed things, like inherit records. *)
 let rec erase_addressable (ly : Layout.t) : Layout.t =
   match ly with
   | Base _ | Univar _ | Genvar _ -> ly
@@ -244,10 +244,7 @@ let rec layout_to_types_layout (ly : Layout.t) : Types.mixed_block_element =
   | Univar _ -> Misc.fatal_error "layout_to_types_layout: Univar"
   | Genvar _ -> Misc.fatal_error "layout_to_types_layout: Genvar"
   | Product lys -> Product (Array.of_list (List.map layout_to_types_layout lys))
-  | Addressable ly ->
-    (* CR box: Addressability should be preserved here once it affects boxed
-       representations *)
-    Addressable (layout_to_types_layout ly)
+  | Addressable ly -> Addressable (layout_to_types_layout ly)
 
 let to_runtime_layout (e : _ Mixed_block_shape.Singleton_mixed_block_element.t)
     : RS.Runtime_layout.t =
@@ -650,8 +647,10 @@ let rec type_shape_to_complex_shape_exn ~cache ~rec_env (type_shape : Shape.t)
   | Rec_var rv, use_layout -> (
     match Rec_binder_env.lookup rec_env rv ~use_layout with
     | Bound (i, Some bound_layout) -> (
-      (* CR box: Addressability should be preserved here once it affects boxed
-         representations *)
+      (* CR box: Dwarf shapes do not know about [box], and addressability only
+         currently matters under a [box]. Addressability should be preserved
+         here once it affects more boxed representations, like singleton boxed
+         inherit records. *)
       match erase_addressable bound_layout with
       | Layout.Base base -> (
         match RS.Runtime_layout.of_base_layout base with

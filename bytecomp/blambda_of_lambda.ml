@@ -244,6 +244,7 @@ and copy_if_product (elt : _ Lambda.mixed_block_element) (expr : blambda) :
     Some
       (copy_product_fields elements expr ~make_block:(fun fields ->
            Prim (Makeblock { tag = 0 }, fields)))
+  | Addressable elt -> copy_if_product elt expr
   | Value _ | Void | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32
   | Bits64 | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate ->
     None
@@ -1312,6 +1313,9 @@ let rec comp_expr (exp : Lambda.lambda) : Blambda.blambda =
         in
         copy_product_fields shape arg ~make_block
       | Punboxed_vector _ | Punboxed_mask -> simd_is_not_supported ()
+      | Paddressable _ ->
+        (* CR zeisbach: handle boxing of addressable layouts *)
+        Misc.fatal_error "Blambda_of_lambda: Pbox: Paddressable layout"
       | Ptop -> Misc.fatal_error "Blambda_of_lambda: Pbox: Ptop layout"
       | Pbottom -> Misc.fatal_error "Blambda_of_lambda: Pbox: Pbottom layout"
       | Psplicevar ident -> Lambda.fatal_error_unevaluated_splice_var ident)
@@ -1334,6 +1338,9 @@ let rec comp_expr (exp : Lambda.lambda) : Blambda.blambda =
                aliasing bugs. *)
             pseudo_event (Prim (Makeblock { tag = 0 }, fields)))
       | Punboxed_vector _ | Punboxed_mask -> simd_is_not_supported ()
+      | Paddressable _ ->
+        (* CR zeisbach: handle unboxing of addressable layouts *)
+        Misc.fatal_error "Blambda_of_lambda: Punbox: Paddressable layout"
       | Ptop -> Misc.fatal_error "Blambda_of_lambda: Punbox: Ptop layout"
       | Pbottom -> Misc.fatal_error "Blambda_of_lambda: Punbox: Pbottom layout"
       | Psplicevar ident -> Lambda.fatal_error_unevaluated_splice_var ident))
