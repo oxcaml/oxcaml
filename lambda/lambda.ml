@@ -991,6 +991,13 @@ let rec is_addressable = function
 let addressable layout =
   if is_addressable layout then layout else Paddressable layout
 
+let unboxed_tuple_component_layout layout = addressable layout
+
+let record_field_layout (inherit_ : inherit_flag) layout =
+  match inherit_ with
+  | Not_inherited -> addressable layout
+  | Inherited -> layout
+
 let rec equal_ignorable_product_element_kind k1 k2 =
   match k1, k2 with
   | Pint_ignorable, Pint_ignorable -> true
