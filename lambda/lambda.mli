@@ -767,6 +767,12 @@ val join_layout : layout -> layout -> layout option
     [Paddressable] when it is already known to be addressable. *)
 val addressable : layout -> layout
 
+(** Makes the layout of an unboxed tuple component addressable *)
+val unboxed_tuple_component_layout : layout -> layout
+
+(** Makes the layout of a record field addressable, unless it is [inherit]. *)
+val record_field_layout : inherit_flag -> layout -> layout
+
 val print_boxed_vector : Format.formatter -> boxed_vector -> unit
 
 val equal_ignorable_product_element_kind :
