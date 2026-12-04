@@ -92,34 +92,52 @@ permissions: {}
 # variant: nothing is shipped, since the scripts that ship a build need
 # GNU tools.
 #
-# A build is shipped once, as one file of 2 to 3 GB, in the runner
-# provider's cache: the jobs that use it restore it from there at the same
-# time, in 10 to 20 seconds each. It is not a workflow artifact as well:
-# the upload of one kept the build job, which all these jobs wait for, one
-# to five minutes longer. A job unpacks what it needs of the file: the
-# build tree of one codegen variant, or all of it
+# A build is packed once, as one file of 2 to 3 GB, and saved in the
+# runner provider's cache: the jobs that use it restore it from there in
+# parallel, most of them in under half a minute. It is not a workflow
+# artifact as well: the upload of one has kept the build job, which all
+# these jobs wait for, some five minutes longer. A job unpacks what it
+# needs of the file: the build tree of one codegen variant, or all of it
 # (tools/ci/actions/test-build.sh). The build job says which file it packed
 # in this attempt of the run: its output `digest` is the digest (SHA-256)
 # of the file, which it computes before it saves the file, so that the
-# output does not depend on the save. A job that uses the
-# build restores the cache entry whose key has that digest, and checks the
-# file that it gets against the digest before unpacking it. A build job
-# that fails before it has packed a build has no such output: so a job
+# output does not depend on the save. A job that uses the build checks the
+# file that it restores against the digest before unpacking it. A build
+# job that fails before it has packed a build has no such output: so a job
 # only ever uses the build that its build job last made.
 #
-# What a job restores from the cache is therefore the build of its own
-# run, whoever saved the entry: the key has the digest that this run's
-# build job gives as its output, and the job checks the file against that
-# digest before it unpacks anything. No job uses another file that a run,
-# a branch or a pull request put in the cache, whatever the cache holds.
+# The cache is a service, and the only place where the file is. Now and
+# then one of its entries is of no use to the jobs that restore it: it
+# is not there although the save step passed, or it comes at a few
+# megabytes a second, also half an hour later, or all but a few megabytes
+# of it comes. The result of the save step does not tell such an entry
+# from the others, and other entries saved in the same minutes are read
+# at full speed. So the build job restores its own entry before another
+# job depends on it, under a time limit, and checks what it gets against
+# the digest. Without its file back, it saves the file again under a
+# second key and restores that, and says so in a warning of the run and
+# in its summary. Its output `key` is the key that it asked for when it
+# got the file back: the one that the jobs which use the build ask for.
+# That is no promise that each of them gets the file, only that the
+# entry was whole for one job. A build job that gets the file back under
+# neither key fails, and has no `key`. The limit, and that of the
+# restores in the other jobs, are set below, in the `env` of the
+# workflow, with what they rest on.
 #
-# The cache is a service, and the only place where the file is: the save
-# can fail, and so can the restore, in one job or in all of them. A job
-# that has the digest of a build and does not get the file with that digest
-# within five minutes does without the file, and so does a job whose
-# runner differs from the builder's in what the build depends on (the C
-# compiler, the C library, dune and the tools of the opam switch:
-# test-build.sh compares them before it unpacks anything):
+# What a job takes for the build is therefore the build of its own run,
+# whoever saved the entry: the key has the digest that this run's build
+# job gives as its output, and the job checks the file against that
+# digest before it unpacks the build. A file that another run, a branch
+# or a pull request put in the cache is not taken for it. That is about
+# the file: what the cache action itself extracts from an entry is
+# trusted as in any other use of the cache.
+#
+# A job that has the digest of a build can still be without the file: its
+# build job has no `key`, or its own restore does not give the file within
+# its limit, or its runner differs from the builder's in what the
+# build depends on (the C compiler, the C library, dune and the tools of
+# the opam switch: test-build.sh compares them before it unpacks the
+# build). Then:
 # - a tester (a job of `variants-test` and the like) builds the compiler
 #   itself, for its own codegen variant alone, as an entry of the `build`
 #   matrix with that variant does, and runs its tests on that build. It
@@ -130,16 +148,30 @@ permissions: {}
 #   the work of the build job and its runner: it fails, and says what to
 #   run again. So does a tester with `variant_tests_only`, which is for
 #   the build with every variant.
-# The build job passes whatever the save does: the action warns when it
-# cannot save, and the step may fail. The jobs that use the build are what
-# tells: the testers have the warning above, and the install checks and
-# the `with every variant` jobs fail.
+# A job that got the file after a minute and a half or more says so in the
+# same two places.
 #
 # A job that is re-run on its own gets the outputs of the earlier attempt
-# of the build job, and with them the digest: it restores the entry if the
-# cache still has it, and does as above if not. Nothing else of a build is
-# kept: when the build job runs again, it saves a new file under the new
-# digest.
+# of the build job, and with them the digest and the key: it restores the
+# entry if the cache still has it, and does as above if not. When the
+# build job runs again, it packs and saves a new file, and the jobs that
+# run after it use what that attempt names.
+#
+# The minutes after which a restore of the file of a build is given up:
+# the steps take the two numbers from here, by alias. They rest on the
+# 440 restores of 48 entries that sixteen runs made. The 43 entries that
+# were read normally took 87 seconds at most, 23 at the median. Two
+# entries took 90 to 149 seconds in each of their jobs. And 35 of the 36
+# restores of the other three gave no file, and ended after 198 seconds
+# or more. The limit of a step is a whole number of minutes.
+env:
+  # In a build job, which reads its own entry back: the least that leaves
+  # the normal restores alone. An entry that needs longer is treated as
+  # one that does not come back.
+  TEST_BUILD_READ_BACK_MINUTES: &read_back_minutes 2
+  # In a job that uses the build, for an entry that the build job got back
+  # within its own limit: a minute more than that.
+  TEST_BUILD_RESTORE_MINUTES: &restore_minutes 3
 jobs:
   build:
     name: ${{ matrix.name }}
@@ -872,9 +904,12 @@ jobs:
             os: warp-ubuntu-latest-x64-32x
             variants: base,fp,fp-poll,fp-poll-sc,fp-sc,poll,poll-sc,sc,asan-fp,asan-fp-poll
 
-    # The digest of the build that the job packed.
+    # The digest of the build that the job packed, and the key that the
+    # job asked for when the cache gave the file with that digest back to
+    # it: no `key` if it did under neither of the two.
     outputs: &variants_build_outputs
       digest: ${{ steps.shipped.outputs.digest }}
+      key: ${{ steps.entry.outputs.key || steps.entry-again.outputs.key }}
 
     env: &variants_build_env
       # This job's `name`, for artifact names.
@@ -953,34 +988,168 @@ jobs:
         run: bash tools/ci/actions/run-make-target.sh install_for_test
 
       # The whole build in one file: see tools/ci/actions/test-build.sh.
+      # The file stays in this directory, which no other step writes to:
+      # a save takes it through a link.
       - name: Pack the test build
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/test-build"
-          bash tools/ci/actions/test-build.sh pack "$RUNNER_TEMP/test-build/$TEST_BUILD"
+          mkdir -p "$RUNNER_TEMP/test-build-packed"
+          bash tools/ci/actions/test-build.sh pack \
+            "$RUNNER_TEMP/test-build-packed/$TEST_BUILD"
 
       # See the top of this file for how a build is shipped. The digest of
-      # the file is an output of the job from here on, whatever the save
-      # below does: a job that uses the build and cannot restore the file
+      # the file is an output of the job from here on, also when a step
+      # below fails: a job that uses the build and cannot restore the file
       # must know that there was a build.
       - name: Tell the jobs that use the build which file it is
         id: shipped
         run: |
           set -euo pipefail
-          digest=$(sha256sum < "$RUNNER_TEMP/test-build/$TEST_BUILD")
+          packed=$RUNNER_TEMP/test-build-packed/$TEST_BUILD
+          digest=$(sha256sum < "$packed")
           digest=${digest%% *}
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          # Where the save takes the file from: a link to the packed file.
+          mkdir -p "$RUNNER_TEMP/test-build"
+          ln "$packed" "$RUNNER_TEMP/test-build/$TEST_BUILD"
 
-      # The only copy of the file that the other jobs can get. The action
-      # warns when it cannot save, and the step passes; a step that fails
-      # otherwise does not fail the job either. The jobs that use the
-      # build then do without the file, as the top of this file says.
+      # That the step passes proves little: it does when the action could
+      # not save, with a warning or without one, and an entry that was
+      # saved may not be readable. The steps below find out what the
+      # cache gives back. Given up after five minutes: the saves so far
+      # took under one.
       - name: Save the test build to the runner provider's cache
         continue-on-error: true
+        timeout-minutes: 5
         uses: WarpBuilds/cache/save@dad44e2487e9dc889ad6e6bd198e77bb2d828eee # v2.0.0
         with:
           path: ${{ runner.temp }}/test-build/${{ env.TEST_BUILD }}
           key: ${{ env.TEST_BUILD }}-${{ steps.shipped.outputs.digest }}
+
+      # The job restores its entry before another job depends on it: see
+      # the top of this file. A restore puts the file where it was saved
+      # from, and one that fails or is given up may leave that place as it
+      # was: the link goes first, so that a file found there is one that
+      # the restore wrote, and the step after the restore checks it. The
+      # restore needs room for the file twice more: the log has what is
+      # free.
+      - name: Remove the link to the packed file
+        id: unlink
+        run: &remove_link |
+          set -euo pipefail
+          df -h "$RUNNER_TEMP" || :
+          rm -f -- "$RUNNER_TEMP/test-build/$TEST_BUILD"
+          echo "start=$(date +%s)" >> "$GITHUB_OUTPUT"
+
+      # Given up at the limit that the `env` of the workflow sets and
+      # explains (TEST_BUILD_READ_BACK_MINUTES).
+      - name: Read the cache entry back
+        id: read-back
+        continue-on-error: true
+        timeout-minutes: *read_back_minutes
+        uses: WarpBuilds/cache/restore@dad44e2487e9dc889ad6e6bd198e77bb2d828eee # v2.0.0
+        with:
+          path: ${{ runner.temp }}/test-build/${{ env.TEST_BUILD }}
+          key: ${{ env.TEST_BUILD }}-${{ steps.shipped.outputs.digest }}
+
+      # What the jobs that use the build require: a regular file with the
+      # digest of the build, alone in its directory. With that, the key is
+      # the step's output `key`. Without it, what the restore left goes,
+      # and the step says what happens next: after the first entry a
+      # second save, through a new link to the packed file; after the
+      # second the job fails.
+      - name: Check what the cache gave back
+        id: entry
+        env:
+          ENTRY: first
+          KEY: ${{ env.TEST_BUILD }}-${{ steps.shipped.outputs.digest }}
+          PACKED: ${{ steps.shipped.outputs.digest }}
+          READ_BACK: ${{ steps.read-back.outcome }}
+          START: ${{ steps.unlink.outputs.start }}
+        run: &check_read_back |
+          set -euo pipefail
+          seconds=$(( $(date +%s) - START ))
+          directory=$RUNNER_TEMP/test-build
+          file=$directory/$TEST_BUILD
+          cache="The runner provider's cache"
+          if [ ! -f "$file" ] || [ -L "$file" ]; then
+            problem="the restore step, whose outcome was $READ_BACK, left no"
+            problem+=" file"
+          elif [ "$(ls -A "$directory")" != "$TEST_BUILD" ]; then
+            problem="the restore step left other files with the file"
+          elif ! digest=$(sha256sum < "$file"); then
+            problem="the restored file cannot be read"
+          else
+            digest=${digest%% *}
+            if [ "$digest" = "$PACKED" ]; then
+              echo "The cache gave the $ENTRY entry back in $seconds s."
+              echo "key=$KEY" >> "$GITHUB_OUTPUT"
+              if [ "$seconds" -ge 60 ]; then
+                message="$cache took $seconds s to give this build back."
+                echo "::warning::$message"
+                printf '%s\n\n' "$message" >> "$GITHUB_STEP_SUMMARY" || :
+              fi
+              exit 0
+            fi
+            problem="the restored file has the SHA-256 $digest"
+          fi
+          rm -rf -- "$directory"
+          message="$cache did not give back the $ENTRY entry of this build"
+          message+=" ($problem, after $seconds s)."
+          if [ "$ENTRY" = second ]; then
+            message+=" This job got the build back under neither key, and"
+            message+=" names none to the jobs that use the build: its"
+            message+=" testers build the compiler themselves, and the jobs"
+            message+=" that need the whole build fail. Re-run this job: it"
+            message+=" makes the build and saves it again, and the jobs that"
+            message+=" use the build run again after it."
+            echo "::error::$message"
+            printf '%s\n\n' "$message" >> "$GITHUB_STEP_SUMMARY" || :
+            exit 1
+          fi
+          message+=" The build is saved again, under a second key."
+          echo "::warning::$message"
+          printf '%s\n\n' "$message" >> "$GITHUB_STEP_SUMMARY" || :
+          # Where a save takes the file from: a link to the packed file.
+          mkdir "$directory"
+          ln "$RUNNER_TEMP/test-build-packed/$TEST_BUILD" "$file"
+
+      # The same again for a second entry, when the first did not come
+      # back. Its key is not one that starts with the first key.
+      - name: Save the test build again, under a second key
+        if: ${{ steps.entry.outputs.key == '' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: WarpBuilds/cache/save@dad44e2487e9dc889ad6e6bd198e77bb2d828eee # v2.0.0
+        with:
+          path: ${{ runner.temp }}/test-build/${{ env.TEST_BUILD }}
+          key: ${{ env.TEST_BUILD }}-again-${{ steps.shipped.outputs.digest }}
+
+      - name: Remove the link to the packed file again
+        id: unlink-again
+        if: ${{ steps.entry.outputs.key == '' }}
+        run: *remove_link
+
+      - name: Read the second cache entry back
+        id: read-back-again
+        if: ${{ steps.entry.outputs.key == '' }}
+        continue-on-error: true
+        timeout-minutes: *read_back_minutes
+        uses: WarpBuilds/cache/restore@dad44e2487e9dc889ad6e6bd198e77bb2d828eee # v2.0.0
+        with:
+          path: ${{ runner.temp }}/test-build/${{ env.TEST_BUILD }}
+          key: ${{ env.TEST_BUILD }}-again-${{ steps.shipped.outputs.digest }}
+
+      - name: Check what the cache gave back of the second entry
+        id: entry-again
+        if: ${{ steps.entry.outputs.key == '' }}
+        env:
+          ENTRY: second
+          KEY: ${{ env.TEST_BUILD }}-again-${{ steps.shipped.outputs.digest }}
+          PACKED: ${{ steps.shipped.outputs.digest }}
+          READ_BACK: ${{ steps.read-back-again.outcome }}
+          START: ${{ steps.unlink-again.outputs.start }}
+        run: *check_read_back
 
       # Nothing else follows, except what reports a failure: the jobs that
       # use the build start when this job has ended.
@@ -1163,6 +1332,9 @@ jobs:
       # build jobs, `needs` has the one that the job needs; what it has
       # not is empty.
       TEST_BUILD_DIGEST: ${{ matrix.build == 'x86_64-linux' && needs.variants-build.outputs.digest || matrix.build == 'x86_64-linux-early' && needs.variants-build-early.outputs.digest || matrix.build == 'aarch64-linux' && needs.variants-build-arm64.outputs.digest || '' }}
+      # The key under which the cache gave that file back to the same
+      # job: empty if it did under none, and where the digest is.
+      TEST_BUILD_KEY: ${{ matrix.build == 'x86_64-linux' && needs.variants-build.outputs.key || matrix.build == 'x86_64-linux-early' && needs.variants-build-early.outputs.key || matrix.build == 'aarch64-linux' && needs.variants-build-arm64.outputs.key || '' }}
       # For every step that runs make. The other variables differ between
       # the parts of the job: each step has its own.
       CODEGEN_VARIANT: ${{ matrix.codegen_variant }}
@@ -1230,46 +1402,81 @@ jobs:
             "run. Look at it first."
           exit 1
 
-      # Given up after five minutes: the slowest restore seen took under
-      # two. The next step then finds no file, or a part of one.
+      # For the step that checks the file, which says how long the job
+      # waited for it.
+      - name: Note when the wait for the test build starts
+        id: fetch
+        run: echo "start=$(date +%s)" >> "$GITHUB_OUTPUT"
+
+      # The key under which the build job got the file back, if it has
+      # one. Given up at the limit that the `env` of the workflow sets
+      # and explains (TEST_BUILD_RESTORE_MINUTES). The step that checks
+      # the file sees what is there then.
       - name: Restore the test build from the runner provider's cache
         id: restore
+        if: ${{ env.TEST_BUILD_KEY != '' }}
         continue-on-error: true
-        timeout-minutes: 5
+        timeout-minutes: *restore_minutes
         uses: WarpBuilds/cache/restore@dad44e2487e9dc889ad6e6bd198e77bb2d828eee # v2.0.0
         with:
           path: ${{ runner.temp }}/test-build/${{ env.TEST_BUILD }}
-          key: ${{ env.TEST_BUILD }}-${{ env.TEST_BUILD_DIGEST }}
+          key: ${{ env.TEST_BUILD_KEY }}
 
       # The restore can say that it has the entry and leave no file, or a
-      # part of it: only a file with the digest of the build, alone in its
-      # directory, is used. Whatever else is there goes: the job then does
-      # without the file, as the next step says.
+      # part of it: only a regular file with the digest of the build,
+      # alone in its directory, is used. Whatever else is there goes: the
+      # job then does without the file, as the next step says. So it does
+      # when the build job named no key to restore.
       - name: Check the restored test build
         id: restored
         env:
           RESTORE: ${{ steps.restore.outcome }}
+          START: ${{ steps.fetch.outputs.start }}
         run: |
           set -euo pipefail
+          seconds=$(( $(date +%s) - START ))
           directory=$RUNNER_TEMP/test-build
           file=$directory/$TEST_BUILD
-          if [ ! -f "$file" ]; then
-            problem="the restore step, whose outcome was $RESTORE, left no file"
+          from="the runner provider's cache"
+          how="the restore step, whose outcome was $RESTORE after $seconds s,"
+          again="Re-run this job: it may get the file now. If it does not,"
+          again+=" re-run \`$BUILD_NAME\`, which makes the build and ships"
+          again+=" it again: this job runs again after it."
+          if [ -z "$TEST_BUILD_KEY" ]; then
+            problem="its job got it back from $from under no key, and"
+            problem+=" named none to restore"
+            again="Re-run \`$BUILD_NAME\`, not this job alone: it makes"
+            again+=" the build again, and this job runs again after it."
+          elif [ ! -f "$file" ] || [ -L "$file" ]; then
+            problem="$from did not give its file ($how left no file)"
           elif [ "$(ls -A "$directory")" != "$TEST_BUILD" ]; then
-            problem="the restore step left other files with the file"
+            problem="$from did not give its file alone ($how left other"
+            problem+=" files with it)"
           elif ! digest=$(sha256sum < "$file"); then
-            problem="the restored file cannot be read"
+            problem="$from did not give its file ($how left a file that"
+            problem+=" cannot be read)"
           else
             digest=${digest%% *}
             if [ "$digest" = "$TEST_BUILD_DIGEST" ]; then
+              echo "The build came from $from in $seconds s."
               echo "usable=true" >> "$GITHUB_OUTPUT"
+              if [ "$seconds" -ge 90 ]; then
+                message="This job waited $seconds s for the build of"
+                message+=" \`$BUILD_NAME\` from $from."
+                echo "::warning::$message"
+                printf '%s\n\n' "$message" >> "$GITHUB_STEP_SUMMARY" || :
+              fi
               exit 0
             fi
-            problem="the restored file has the SHA-256 $digest"
+            problem="$from did not give its file ($how left a file with"
+            problem+=" the SHA-256 $digest)"
           fi
           echo "No file with the digest of the build: $problem."
-          echo "problem=$problem" >> "$GITHUB_OUTPUT"
-          rm -rf -- "$directory"
+          {
+            echo "problem=$problem"
+            echo "again=$again"
+          } >> "$GITHUB_OUTPUT"
+          rm -rf -- "$directory" || :
 
       # The build that this job tests, one way or the other.
       #
@@ -1305,6 +1512,7 @@ jobs:
         env:
           USABLE: ${{ steps.restored.outputs.usable }}
           PROBLEM: ${{ steps.restored.outputs.problem }}
+          RERUN: ${{ steps.restored.outputs.again }}
           VARIANT_TESTS_ONLY: ${{ matrix.variant_tests_only }}
         run: |
           set -euo pipefail
@@ -1333,11 +1541,8 @@ jobs:
               *) exit "$status" ;;
             esac
           else
-            reason="the runner provider's cache did not give its file"
-            reason+=" ($PROBLEM)"
-            again="Re-run this job: the cache may give the file now. If it"
-            again+=" does not, re-run all jobs, so that the build is made and"
-            again+=" saved again."
+            reason=$PROBLEM
+            again=$RERUN
           fi
           if [ "$VARIANT_TESTS_ONLY" = true ]; then
             echo "::error::This job does not have the build of" \
@@ -1353,7 +1558,7 @@ jobs:
           message+=" upstream testsuite that need the libraries of another"
           message+=" codegen variant are skipped."
           echo "::warning::$message"
-          printf '%s\n\n' "$message" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n\n' "$message" >> "$GITHUB_STEP_SUMMARY" || :
           if [ "$variant" = base ]; then
             variants=--disable-codegen-variants
           else
@@ -1836,11 +2041,12 @@ jobs:
     strategy:
       matrix:
         include:
-          # `digest` is the digest of the build, from the job that made
-          # it.
+          # `digest` is the digest of the build and `key` the key of its
+          # cache entry, from the job that made it.
           - build: x86_64-linux
             os: warp-ubuntu-latest-x64-8x
             digest: ${{ needs.variants-build.outputs.digest }}
+            key: ${{ needs.variants-build.outputs.key }}
 
     env: &install_env
       # This job's `name`, for artifact names.
@@ -1855,6 +2061,8 @@ jobs:
       TEST_BUILD: oxcaml-test-build-${{ matrix.build }}.tar.zst
       # Empty if the build job packed none in this attempt of the run.
       TEST_BUILD_DIGEST: ${{ matrix.digest }}
+      # Empty if the cache gave the build job its file back under no key.
+      TEST_BUILD_KEY: ${{ matrix.key }}
 
     steps: &install_steps
       - name: Checkout the OxCaml repo
@@ -1920,53 +2128,83 @@ jobs:
             "run. Look at it first."
           exit 1
 
-      # Given up after five minutes: the slowest restore seen took under
-      # two. The next step then finds no file, or a part of one.
+      # For the step that checks the file, which says how long the job
+      # waited for it.
+      - name: Note when the wait for the test build starts
+        id: fetch
+        run: echo "start=$(date +%s)" >> "$GITHUB_OUTPUT"
+
+      # The key under which the build job got the file back, if it has
+      # one. Given up at the limit that the `env` of the workflow sets
+      # and explains (TEST_BUILD_RESTORE_MINUTES). The step that checks
+      # the file sees what is there then.
       - name: Restore the test build from the runner provider's cache
         id: restore
+        if: ${{ env.TEST_BUILD_KEY != '' }}
         continue-on-error: true
-        timeout-minutes: 5
+        timeout-minutes: *restore_minutes
         uses: WarpBuilds/cache/restore@dad44e2487e9dc889ad6e6bd198e77bb2d828eee # v2.0.0
         with:
           path: ${{ runner.temp }}/test-build/${{ env.TEST_BUILD }}
-          key: ${{ env.TEST_BUILD }}-${{ env.TEST_BUILD_DIGEST }}
+          key: ${{ env.TEST_BUILD_KEY }}
 
       # The restore can say that it has the entry and leave no file, or a
-      # part of it: only a file with the digest of the build, alone in its
-      # directory, is used. Without one this job fails: it checks the
+      # part of it: only a regular file with the digest of the build,
+      # alone in its directory, is used. Without one this job fails, as
+      # it does when the build job named no key to restore: it checks the
       # build of every variant, which only the build job makes.
       - name: Check the restored test build
         id: restored
         env:
           RESTORE: ${{ steps.restore.outcome }}
+          START: ${{ steps.fetch.outputs.start }}
         run: |
           set -euo pipefail
+          seconds=$(( $(date +%s) - START ))
           directory=$RUNNER_TEMP/test-build
           file=$directory/$TEST_BUILD
-          if [ ! -f "$file" ]; then
-            problem="the restore step, whose outcome was $RESTORE, left no file"
+          from="the runner provider's cache"
+          how="the restore step, whose outcome was $RESTORE after $seconds s,"
+          again="Re-run this job: it may get the file now. If it does not,"
+          again+=" re-run \`$BUILD_NAME\`, which makes the build and ships"
+          again+=" it again: this job runs again after it."
+          if [ -z "$TEST_BUILD_KEY" ]; then
+            problem="its job got it back from $from under no key, and"
+            problem+=" named none to restore"
+            again="Re-run \`$BUILD_NAME\`, not this job alone: it makes"
+            again+=" the build again, and this job runs again after it."
+          elif [ ! -f "$file" ] || [ -L "$file" ]; then
+            problem="$from did not give its file ($how left no file)"
           elif [ "$(ls -A "$directory")" != "$TEST_BUILD" ]; then
-            problem="the restore step left other files with the file"
+            problem="$from did not give its file alone ($how left other"
+            problem+=" files with it)"
           elif ! digest=$(sha256sum < "$file"); then
-            problem="the restored file cannot be read"
+            problem="$from did not give its file ($how left a file that"
+            problem+=" cannot be read)"
           else
             digest=${digest%% *}
             if [ "$digest" = "$TEST_BUILD_DIGEST" ]; then
+              echo "The build came from $from in $seconds s."
               echo "usable=true" >> "$GITHUB_OUTPUT"
+              if [ "$seconds" -ge 90 ]; then
+                message="This job waited $seconds s for the build of"
+                message+=" \`$BUILD_NAME\` from $from."
+                echo "::warning::$message"
+                printf '%s\n\n' "$message" >> "$GITHUB_STEP_SUMMARY" || :
+              fi
               exit 0
             fi
-            problem="the restored file has the SHA-256 $digest"
+            problem="$from did not give its file ($how left a file with"
+            problem+=" the SHA-256 $digest)"
           fi
-          echo "::error::The build of \`$BUILD_NAME\` could not be fetched" \
-            "from the runner provider's cache ($problem), and this job" \
-            "checks the whole of that build: it does not make it again." \
-            "Re-run this job: the cache may give the file now. If it does" \
-            "not, re-run all jobs, so that the build is made and saved again."
+          echo "::error::This job does not have the build of" \
+            "\`$BUILD_NAME\`: $problem. It checks the whole of that build," \
+            "and does not make it again. $again"
           exit 1
 
       # All of it: `make install` copies from the build tree of every
       # variant. A file that the script refuses for this runner fails the
-      # job, as a file that the cache did not give does.
+      # job, as a missing file does.
       - name: Unpack the whole test build
         id: unpack
         run: >
@@ -2067,6 +2305,7 @@ jobs:
           - build: x86_64-linux-early
             os: warp-ubuntu-latest-x64-8x
             digest: ${{ needs.variants-build-early.outputs.digest }}
+            key: ${{ needs.variants-build-early.outputs.key }}
     env: *install_env
     steps: *install_steps
 
@@ -2083,6 +2322,7 @@ jobs:
           - build: aarch64-linux
             os: warp-ubuntu-latest-arm64-8x
             digest: ${{ needs.variants-build-arm64.outputs.digest }}
+            key: ${{ needs.variants-build-arm64.outputs.key }}
     env: *install_env
     steps: *install_steps
 

@@ -217,8 +217,10 @@ $ OCAMLPARAM=<ocamlparam> OCAMLRUNPARAM=<ocamlrunparam> \
 
 The last three commands are those of the job, which gets the first four
 from the build job (`tools/ci/actions/test-build.sh`): the build job saves
-its build in the cache of the runner provider, and nowhere else. A job that
-cannot restore it from there, or whose runner differs from the build job's
+its build in the cache of the runner provider, and nowhere else. It restores
+the entry before it ends, since now and then an entry of that cache cannot
+be read, and saves a second one if the first does not come back. A job
+that cannot restore the build, or whose runner differs from the build job's
 in the C compiler, the C library or the tools of the opam switch, runs the
 first four commands itself, with its own variant alone as `<variants>`
 (`--disable-codegen-variants` for base), and says so in a warning of the
