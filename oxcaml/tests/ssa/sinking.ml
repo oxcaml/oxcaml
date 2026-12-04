@@ -15,6 +15,7 @@ let create ?(parameters = []) name =
 
 let block graph params =
   Block.create graph ~params ~cold:false ~handler_dbg:Debuginfo.none
+    ~entry_dbg:Debuginfo.none
 
 let emit graph cursor op typ args =
   Cursor.emit_op graph cursor op Debuginfo.none typ args
@@ -148,7 +149,7 @@ let () =
   let continuation = block graph [||] in
   finish graph entry
     (Call
-       { op = Direct (Cmm.global_symbol "mutate");
+       { op = Direct (Cmm.global_symbol ~ty:Cmm.typ_code_pointer "mutate");
          args = [||];
          continuation = Goto continuation;
          may_raise = true;
@@ -445,7 +446,7 @@ let () =
   return graph (Cursor.start yes) pointer;
   finish graph (Cursor.start no)
     (Call
-       { op = Direct (Cmm.global_symbol "tail_call");
+       { op = Direct (Cmm.global_symbol ~ty:Cmm.typ_code_pointer "tail_call");
          args = [||];
          continuation = Return;
          may_raise = true;
@@ -497,7 +498,7 @@ let () =
   let fallback = Backend_var.create_local "fallback" in
   let dbg = Debuginfo.none in
   let fd : Cmm.fundecl =
-    { fun_name = Cmm.global_symbol "large_construction";
+    { fun_name = Cmm.global_symbol ~ty:Cmm.typ_code_pointer "large_construction";
       fun_args =
         [ Backend_var.With_provenance.create condition, Cmm.typ_int;
           Backend_var.With_provenance.create fallback, Cmm.typ_val ];
@@ -510,7 +511,14 @@ let () =
                 :: List.init 600 (fun i -> Cmm.Cconst_int (i, dbg)),
                 dbg ),
             Cifthenelse
-              (Cvar condition, dbg, Cvar pointer, dbg, Cvar fallback, dbg) );
+              ( Cvar condition,
+                dbg,
+                Branch_annotations.default,
+                Cvar pointer,
+                dbg,
+                Branch_annotations.default,
+                Cvar fallback,
+                dbg ) );
       fun_codegen_options = [];
       fun_poll = Lambda.Default_poll;
       fun_dbg = dbg;

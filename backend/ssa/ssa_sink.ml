@@ -198,7 +198,8 @@ let is_allocation_barrier allocations (op : finished Instruction.op_data) =
       | Float32_of_int32 | Float_of_float32 | Float_of_int64 | Int64_of_float
       | Int32_of_float32 | Mask_of_int64 | Int64_of_mask )
   | Static_cast _ | Probe_is_enabled _ | Opaque | Specific _
-  | Name_for_debugger _ | Dls_get | Tls_get | Domain_index | Poll | Pause ->
+  | Name_for_debugger _ | Dls_get | Tls_get | Domain_index | Thread_self_id
+  | Poll | Pause | Trace_pc_guard_gate | Trace_pc_guard _ ->
     false
 
 (* Inserting a heap allocation must not make an existing derived pointer live
