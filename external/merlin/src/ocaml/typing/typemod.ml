@@ -5238,6 +5238,26 @@ let compiled_intf_file ~sourcefile target modulename =
     in
     Unit_info.Artifact.from_filename ~for_pack_prefix cmi_file
 
+(* Merlin: what [%intf] denotes in the file being typed, as in
+   [type_implementation] and [type_interface]. *)
+let merlin_set_self_intf ~impl =
+  Env.intf_omitted_value := (fun _ -> None);
+  self_intf :=
+    match Env.get_current_unit () with
+    | None -> Not_in_unit
+    | Some _ when not impl -> In_interface
+    | Some target ->
+      let sourcefile = Unit_info.original_source_file target in
+      let modulename = Unit_info.modname target in
+      let source_intf = Unit_info.mli_from_source target in
+      if !Clflags.cmi_file <> None || Sys.file_exists source_intf then
+        Interface (lazy (
+          fst (Env.read_signature
+                 (Compilation_unit.to_global_name_without_prefix modulename)
+                 (compiled_intf_file ~sourcefile target modulename))),
+          source_intf)
+      else No_interface source_intf
+
 let type_implementation target modulename initial_env ast =
   let sourcefile = Unit_info.original_source_file target in
   let error e =

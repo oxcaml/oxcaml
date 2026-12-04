@@ -241,6 +241,10 @@ val merlin_type_structure:
   Env.t -> Types.signature -> Parsetree.structure ->
   Typedtree.structure * Types.signature * (* Signature_names.t * *) Env.t
 
+(* Set what [%intf] denotes, for an implementation ([~impl:true]) or an
+   interface, from [Env.get_current_unit ()]. *)
+val merlin_set_self_intf : impl:bool -> unit
+
 val merlin_transl_signature:
   ?interface_toplevel:bool -> md_mode:Mode.With_regionality.Const.t ->
   Env.t -> Types.signature -> Parsetree.signature -> Typedtree.signature
