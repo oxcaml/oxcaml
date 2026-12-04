@@ -32,8 +32,9 @@ let initializing_store_size ~base ~addressing ~is_header
       -> (
       match Value.typ value with
       | Valx2 -> None
-      | (Val | Addr | Int | Float | Float32 | Vec128 | Vec256 | Vec512 | Mask)
-        as typ ->
+      | ( Val | Addr | Int | Static_block | Code_pointer
+        | Out_of_heap_data_pointer | Float | Float32 | Vec128 | Vec256 | Vec512
+        | Mask ) as typ ->
         if
           ((not is_header) || Cmm.equal_machtype_component typ Int)
           && Cmm.equal_memory_chunk chunk
@@ -50,7 +51,8 @@ let initializing_store_size ~base ~addressing ~is_header
         | Intop_imm _ | Intop_atomic _ | Floatop _ | Csel _ | Reinterpret_cast _
         | Static_cast _ | Probe_is_enabled _ | Opaque | Begin_region
         | End_region | Specific _ | Name_for_debugger _ | Dls_get | Tls_get
-        | Domain_index | Poll | Pause | Alloc _ ),
+        | Domain_index | Thread_self_id | Poll | Pause | Trace_pc_guard_gate
+        | Trace_pc_guard _ | Alloc _ ),
         _ ) ->
       None
 
