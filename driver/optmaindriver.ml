@@ -175,7 +175,8 @@ let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
         match Compenv.get_objfiles ~with_ocamlparam:false with
         | [] | [_] ->
           Printf.ksprintf Compenv.fatal
-            "Must specify at least two %s files with -instantiate"
+            "Must specify a %s file and at least one argument unit name \
+             with -instantiate"
             Compiler.ext_flambda_obj
         | src :: args ->
           src, args

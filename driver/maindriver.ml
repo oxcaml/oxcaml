@@ -99,7 +99,8 @@ let main argv ppf =
         match Compenv.get_objfiles ~with_ocamlparam:false with
         | [] | [_] ->
             Printf.ksprintf Compenv.fatal
-              "Must specify at least two .cmo files with -instantiate"
+              "Must specify a .cmo file and at least one argument unit name \
+               with -instantiate"
         | src :: args ->
             src, args
       in

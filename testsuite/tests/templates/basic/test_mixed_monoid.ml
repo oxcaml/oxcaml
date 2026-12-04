@@ -39,25 +39,25 @@
  module = "mixed_with_monoid.mli mixed_with_monoid.ml";
  ocamlopt.byte;
 
- flags = "-instantiate";
+ flags = "-instantiate unboxed_product_monoid_utils.cmx Mixed_monoid";
  module = "";
  program = "unboxed_product_monoid_utils-Mixed_monoid.cmx";
   (* Value-only module that takes a mixed module as a parameter. *)
- all_modules = "unboxed_product_monoid_utils.cmx mixed_monoid.cmx";
+ all_modules = "";
  ocamlopt.byte;
 
- flags = "-instantiate";
+ flags = "-instantiate unboxed_product_monoid_utils_mixed.cmx Mixed_monoid";
  module = "";
  program = "unboxed_product_monoid_utils_mixed-Mixed_monoid.cmx";
   (* Mixed module that takes a mixed module as a parameter. *)
- all_modules = "unboxed_product_monoid_utils_mixed.cmx mixed_monoid.cmx";
+ all_modules = "";
  ocamlopt.byte;
 
- flags = "-instantiate";
+ flags = "-instantiate mixed_with_monoid.cmx String_monoid";
  module = "";
  program = "mixed_with_monoid-String_monoid.cmx";
   (* Mixed module that takes a value-only module as a parameter. *)
- all_modules = "mixed_with_monoid.cmx string_monoid.cmx";
+ all_modules = "";
  ocamlopt.byte;
 
  flags = "-w -misplaced-attribute";
