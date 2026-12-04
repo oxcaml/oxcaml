@@ -38,15 +38,7 @@ CAMLprim value test_skiplist_serial(value val) {
   CAMLreturn(Val_unit);
 }
 
-static struct lf_skiplist the_list;
-
-CAMLprim value init_skiplist(value val) {
-  CAMLparam0();
-
-  caml_lf_skiplist_init(&the_list);
-
-  CAMLreturn(Val_unit);
-}
+static struct lf_skiplist the_list = LF_SKIPLIST_STATIC_INITIALIZER;
 
 CAMLprim value cardinal_skiplist(value val) {
   CAMLparam0();
@@ -63,13 +55,13 @@ static int get_len(struct  lf_skipcell *p) {
 
 static bool has_marked_node(struct lf_skiplist *sk) {
   for (int level = NUM_LEVELS - 1; level >= 0; level--) {
-    struct lf_skipcell *curr = sk->head;
+    struct lf_skipcell *curr = &sk->head.cell;
 
-    while (curr != sk->tail) {
+    while (curr != &caml_lf_skiplist_tail.cell) {
       int is_marked;
       struct lf_skipcell *succ;
 
-      LF_SK_EXTRACT(curr->forward[level], is_marked, succ);
+      LF_SK_EXTRACT(caml_lf_skiplist_fwd(curr, level), is_marked, succ);
 
       if (is_marked)
         return true;
