@@ -61,6 +61,10 @@ type t =
   | Trace_pc_guard_gate
   | Trace_pc_guard_constructor
   | Trace_pc_guard_init_array
+  | Frametable_piece of
+      { unit_symbol : string;
+        link_symbol : string
+      }
   | Custom of
       { names : string list;
         flags : string option;
@@ -94,7 +98,8 @@ let is_delayed = function
   | Thirtytwo_byte_literals | Sixtyfour_byte_literals | Jump_tables | Text
   | Function_text _ | Stapsdt_base | Stapsdt_note | Probes | Note_ocaml_eh
   | Note_gnu_stack | Debuginfo_strings | Trace_pc_guards | Trace_pc_guard_gate
-  | Trace_pc_guard_constructor | Trace_pc_guard_init_array ->
+  | Trace_pc_guard_constructor | Trace_pc_guard_init_array | Frametable_piece _
+    ->
     false
   | Custom { is_delayed; _ } -> is_delayed
 
@@ -130,6 +135,8 @@ let print ppf t =
     | Trace_pc_guard_constructor -> "Trace_pc_guard_constructor"
     | Trace_pc_guard_init_array -> "Trace_pc_guard_init_array"
     | Trace_pc_guard_gate -> "Trace_pc_guard_gate"
+    | Frametable_piece { unit_symbol; link_symbol } ->
+      Printf.sprintf "(Frametable_piece %s -> %s)" unit_symbol link_symbol
     | Custom { names; _ } ->
       Printf.sprintf "(Custom %s)" (String.concat " " names)
   in
@@ -155,7 +162,7 @@ let section_is_text = function
   | Thirtytwo_byte_literals | Sixtyfour_byte_literals | Jump_tables | DWARF _
   | Stapsdt_base | Stapsdt_note | Probes | Note_ocaml_eh | Note_gnu_stack
   | Debuginfo_strings | Trace_pc_guards | Trace_pc_guard_gate
-  | Trace_pc_guard_init_array ->
+  | Trace_pc_guard_init_array | Frametable_piece _ ->
     false
   | Custom { flags; _ } -> (
     (* Check if the section is executable based on flags *)
@@ -323,6 +330,17 @@ let details t first_occurrence =
         [ elf_section_type arch "init_array";
           trace_pc_guard_constructor;
           "comdat" ] )
+    | ( Frametable_piece _,
+        _,
+        (MacOS_like | Win32 | Win64 | MinGW_32 | MinGW_64 | Cygwin) ) ->
+      Misc.fatal_error "Frametable sections are only supported on ELF targets"
+    (* "ao" = SHF_ALLOC | SHF_LINK_ORDER; the linker drops the section together
+       with the section defining [link_symbol]. The name is a C identifier, so
+       that the unit's pieces have start and stop symbols. *)
+    | Frametable_piece { unit_symbol; link_symbol }, arch, _ ->
+      ( ["caml_frametable_pieces" ^ unit_symbol],
+        Some "ao",
+        [progbits arch; link_symbol] )
     | Custom { names; flags; args; _ }, _, _ -> names, flags, args
   in
   let is_delayed = is_delayed t in
@@ -385,3 +403,27 @@ let to_string t =
     details t `First_occurrence
   in
   String.concat " " names
+
+let is_c_identifier name =
+  let is_letter = function
+    | 'A' .. 'Z' | 'a' .. 'z' | '_' -> true
+    | _ -> false
+  in
+  let is_digit = function '0' .. '9' -> true | _ -> false in
+  String.length name > 0
+  && is_letter name.[0]
+  && String.for_all (fun c -> is_letter c || is_digit c) name
+
+let bound_symbol prefix t =
+  let name = to_string t in
+  (* The linker defines the symbol only if C code could refer to it. *)
+  if not (is_c_identifier name)
+  then
+    Misc.fatal_errorf
+      "Section %s has no start and stop symbols: its name is not a C identifier"
+      name;
+  Asm_symbol.create_without_encoding ~visibility:Global (prefix ^ name)
+
+let start_symbol t = bound_symbol "__start_" t
+
+let stop_symbol t = bound_symbol "__stop_" t

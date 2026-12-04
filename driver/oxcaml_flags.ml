@@ -71,6 +71,7 @@ let align_loops = ref false             (* -[no-]align-loops *)
 (* -module-entry-functions-section *)
 let module_entry_functions_section = ref false
 let jump_table_sections = ref false     (* -jump-table-sections *)
+let frametable_sections = ref false     (* -frametable-sections *)
 
 let dasm_comments = ref false (* -dasm-comments *)
 
