@@ -1,0 +1,126 @@
+let code id1_1 deleted in
+let code id2_2 deleted in
+let code run_0 deleted in
+let code inline(never) loopify(never) size(1) newer_version_of(id2_2)
+      id2_2_1 (x) my_closure &my_alloc_region my_depth -> k * k1 =
+  cont k (x)
+in
+let $camlFunction_slot_of_block__id2_3 = closure id2_2_1 @id2 &toplevel in
+let code inline(never) loopify(never) size(1) newer_version_of(id1_1)
+      id1_1_1 (x) my_closure &my_alloc_region my_depth -> k * k1 =
+  cont k (x)
+in
+let $camlFunction_slot_of_block__id1_2 = closure id1_1_1 @id1 &toplevel in
+let code inline(never) loopify(never) size(113) newer_version_of(run_0)
+      run_0_1 (z : imm tagged)
+        my_closure &my_alloc_region my_depth
+        -> k * k1
+        : imm tagged =
+  let Pmakeblock = %block.[`0`].my_alloc_region (z) in
+  let Pmakeblock_1 = %block.[`0`].my_alloc_region (Pmakeblock) in
+  let jb = %block.[`1`].my_alloc_region (Pmakeblock_1) in
+  let Popaque = %opaque (1) in
+  let w = %opaque (0) in
+  (let untagged = %untag_imm (Popaque) in
+   switch untagged
+     | 0 -> k3
+     | 1 -> k4)
+    where k4 =
+      (apply direct(id1_1_1 &my_alloc_region) inlining_state(depth(1))
+         ($camlFunction_slot_of_block__id1_2
+          : _ -> [ 0 of val |1 of [ 0 of val ] ])
+           (jb)
+           -> k4 * k1
+         where k4 (k : [ 0 of val |1 of [ 0 of val ] ]) =
+           let prim = %get_tag (k) in
+           switch prim
+             | 0 -> k1 pop(reraise k1) ($Stdlib.camlStdlib__Exit1460_42)
+             | 1 -> k2 (k))
+    where k3 =
+      (apply direct(id2_2_1 &my_alloc_region) inlining_state(depth(1))
+         ($camlFunction_slot_of_block__id2_3
+          : _ -> [ 0 of val |1 of [ 0 of val ] ])
+           (jb)
+           -> k3 * k1
+         where k3 (k : [ 0 of val |1 of [ 0 of val ] ]) =
+           let prim = %get_tag (k) in
+           switch prim
+             | 0 -> k1 pop(reraise k1) ($Stdlib.camlStdlib__Exit1460_42)
+             | 1 -> k2 (k))
+    where k2 (i : [ 0 of val |1 of [ 0 of val ] ]) =
+      ((let prim = %get_tag (i) in
+        switch prim
+          | 0 -> k2
+          | 1 -> k3)
+         where k3 =
+           let Pfield = %block_load.[`0`] (i) in
+           let Pfield_1 = %block_load.[`0`] (Pfield) in
+           let Pfield_2 = %block_load.[`0`] (Pfield_1) in
+           cont k (Pfield_2)
+         where k2 =
+           let Pfield = %block_load.[`0`] (i) in
+           let g = %project_function_slot.[f].[g] (Pfield) in
+           ((let untagged = %untag_imm (w) in
+             switch untagged
+               | 0 -> k3 (g ~ depth 0 -> 1)
+               | 1 ->
+                 k3
+                   ($Function_slot_of_block_lib.camlFunction_slot_of_block_lib__const_block_1))
+              where k3 (v : val) =
+                ((let untagged = %untag_imm (w) in
+                  switch untagged
+                    | 0 -> k3
+                    | 1 -> k4)
+                   where k4 =
+                     let Pfield_1 = %block_load.[`0`] (v) in
+                     let Pfield_2 = %block_load.[`0`] (Pfield_1) in
+                     cont k2 (Pfield_2)
+                   where k3 =
+                     apply &my_alloc_region inlining_state(depth(3))
+                       v (3) -> k2 * k1)
+              where k2 (apply_result : imm tagged) =
+                let int_add = %int_barith.add (apply_result, 3) in
+                cont k (int_add)))
+in
+let $camlFunction_slot_of_block__run_1 = closure run_0_1 @run &toplevel in
+apply direct(run_0_1 &toplevel)
+  ($camlFunction_slot_of_block__run_1 : _ -> imm tagged) (4) -> k2 * error
+  where k2 (apply_result : imm tagged) =
+    let stdout =
+      %project_value_slot.[print_int].[stdout_1]
+        ($Stdlib.camlStdlib__print_int_45_96)
+    in
+    (apply ccall &toplevel inlining_state(depth(20))
+       ($`*extern*`.caml_format_int : val * val -> val)
+         ($Stdlib.camlStdlib__immstring_19, apply_result)
+         -> k2 * error
+       where k2 (apply_result_1 : val) =
+         let prim = %string_length (apply_result_1) in
+         let Pstringlength = %tag_imm (prim) in
+         (apply ccall &toplevel inlining_state(depth(20))
+            ($`*extern*`.caml_ml_output : val * val * val * val -> val)
+              (stdout, apply_result_1, 0, Pstringlength)
+              -> k2 * error
+            where k2 (param) =
+              cont k1))
+  where k1 =
+    let stdout =
+      %project_value_slot.[print_newline].[stdout]
+        ($Stdlib.camlStdlib__print_newline_48_99)
+    in
+    (apply ccall &toplevel inlining_state(depth(10))
+       ($`*extern*`.caml_ml_output_char : val * val -> val)
+         (stdout, 10)
+         -> k2 * error
+       where k2 (param) =
+         cont k1
+       where k1 =
+         (apply ccall &toplevel inlining_state(depth(10))
+            ($`*extern*`.caml_ml_flush : val -> val) (stdout) -> k1 * error
+            where k1 (param) =
+              cont k))
+  where k =
+    let $camlFunction_slot_of_block =
+      Block 0 ($camlFunction_slot_of_block__run_1)
+    in
+    cont done ($camlFunction_slot_of_block)
