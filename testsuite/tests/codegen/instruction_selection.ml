@@ -355,7 +355,7 @@ pause:
   subq  $8, %rsp
   pause
   cmpq  (%r14), %r15
-  jbe   <hidden GC jump pad>
+  jb    <hidden GC jump pad>
 .L0:
   movl  $1, %eax
   addq  $8, %rsp

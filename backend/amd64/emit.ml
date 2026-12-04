@@ -2499,11 +2499,12 @@ let emit_instr ~first ~last ~fallthrough i =
          }
          :: !local_realloc_sites
   | Lop Poll ->
+    (* same comparison as [Alloc] *)
     I.cmp (domain_field Domainstate.Domain_young_limit) r15;
     let gc_call_label = L.create Text in
     let lbl_after_poll = L.create Text in
     let lbl_frame = Cmm.new_label () in
-    I.jbe (emit_asm_label_arg gc_call_label);
+    I.jb (emit_asm_label_arg gc_call_label);
     call_gc_sites
       := { gc_lbl = gc_call_label;
            gc_return_lbl = lbl_after_poll;

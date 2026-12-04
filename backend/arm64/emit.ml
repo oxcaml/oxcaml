@@ -1203,26 +1203,27 @@ let assembly_code_for_poll0 ~far ~return_label =
   let gc_return_lbl =
     match return_label with None -> L.create Text | Some lbl -> lbl
   in
+  (* same comparison as a heap allocation *)
   A.ins2 LDR reg_x_tmp1 (H.domainstate_field Domain_young_limit);
   A.ins_cmp_reg reg_x_alloc_ptr reg_x_tmp1 O.optional_none;
   (if not far
    then (
      match return_label with
      | None ->
-       A.ins1 (B_cond (Branch_cond.Int LS)) (local_label gc_lbl);
+       A.ins1 (B_cond (Branch_cond.Int CC)) (local_label gc_lbl);
        D.define_label gc_return_lbl
      | Some return_label ->
-       A.ins1 (B_cond (Branch_cond.Int HI)) (local_label return_label);
+       A.ins1 (B_cond (Branch_cond.Int CS)) (local_label return_label);
        A.ins1 B (local_label gc_lbl))
    else
      match return_label with
      | None ->
-       A.ins1 (B_cond (Branch_cond.Int HI)) (local_label gc_return_lbl);
+       A.ins1 (B_cond (Branch_cond.Int CS)) (local_label gc_return_lbl);
        A.ins1 B (local_label gc_lbl);
        D.define_label gc_return_lbl
      | Some return_label ->
        let lbl = L.create Text in
-       A.ins1 (B_cond (Branch_cond.Int LS)) (local_label lbl);
+       A.ins1 (B_cond (Branch_cond.Int CC)) (local_label lbl);
        A.ins1 B (local_label return_label);
        labelled_ins1 lbl B (local_label gc_lbl));
   gc_lbl, gc_return_lbl
