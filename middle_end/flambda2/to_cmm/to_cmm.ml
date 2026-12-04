@@ -78,6 +78,7 @@ let unit0 ~(machine_width : Target_system.Machine_width.t) ~offsets ~all_code
     Env.create offsets all_code ~return_continuation:dummy_k
       ~return_continuation_arity:[] ~trans_prim:To_cmm_primitive.trans_prim
       ~exn_continuation:(Flambda_unit.exn_continuation flambda_unit)
+      ~params:Bound_parameters.empty
   in
   let ret_var = Variable.create "*ret*" Flambda_kind.value in
   let ret_var_duid = Flambda_debug_uid.none in
