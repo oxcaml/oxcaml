@@ -68,9 +68,16 @@
         # the shellHook behaves exactly like the nix build. withMerlin only
         # extends its inputs with what `make merlin-build` / `make merlin-test`
         # need.
-        devShells.default = oxcaml.override {
-          withMerlin = true;
-          withJsooTestSources = true;
+        devShells = {
+          default = oxcaml.override {
+            withMerlin = true;
+            withJsooTestSources = true;
+          };
+        }
+        # The same, booting with oxcov, for coverage (see "Coverage" in
+        # HACKING.ox.adoc)
+        // lib.optionalAttrs (system == "x86_64-linux") {
+          oxmut = self.devShells.${system}.default.override { oxmut = true; };
         };
       }
     )
