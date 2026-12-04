@@ -92,8 +92,6 @@ module General = struct
     | Half_simple.view
     | `Var of
         Ident.t * string loc * Uid.t * Jkind.Sort.t * Mode.With_regionality.l
-    | `Fun_layout of Ident.t * string loc * Uid.t
-                   * Jkind.Sort.t * Mode.With_regionality.l * Types.Lpoly.t
     | `Alias of
         pattern
         * Ident.t
@@ -118,8 +116,6 @@ module General = struct
        `Any
     | Tpat_var { id; name = str; uid; sort; mode } ->
        `Var (id, str, uid, sort, mode)
-    | Tpat_fun_layout { id; name = str; uid; sort; mode; lpoly } ->
-       `Fun_layout (id, str, uid, sort, mode, lpoly)
     | Tpat_alias { pattern = p; id; name = str; uid; sort; mode;
                    type_expr = ty } ->
        `Alias (p, id, str, uid, sort, mode, ty)
@@ -156,8 +152,6 @@ module General = struct
     | `Any -> Tpat_any
     | `Var (id, str, uid, sort, mode) ->
        Tpat_var { id; name = str; uid; sort; mode }
-    | `Fun_layout (id, str, uid, sort, mode, lpoly) ->
-       Tpat_fun_layout { id; name = str; uid; sort; mode; lpoly }
     | `Alias (p, id, str, uid, sort, mode, ty) ->
        Tpat_alias { pattern = p; id; name = str; uid; sort; mode;
                     type_expr = ty }
@@ -189,7 +183,7 @@ module General = struct
     match p.pat_desc with
     | `Alias (p, _, _, _, _, _, _) | `Deref (Some p, _, _, _, _, _, _) ->
         strip_vars (view p)
-    | `Var _ | `Fun_layout _ | `Deref (None, _, _, _, _, _, _) ->
+    | `Var _ | `Deref (None, _, _, _, _, _, _) ->
         { p with pat_desc = `Any }
     | #Half_simple.view as view -> { p with pat_desc = view }
 end
