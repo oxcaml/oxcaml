@@ -5712,7 +5712,7 @@ and unify3 uenv t1 t1' t2 t2' =
   | (_, Tbox t2) when is_unboxable_ty (get_env uenv) t1' ->
       unify uenv (unbox_ty_exn (get_env uenv) t1') t2
   | (Tbox t1, _) when is_unboxable_ty (get_env uenv) t2' ->
-      unify uenv t1 (unbox_ty_exn (get_env uenv) t2)
+      unify uenv t1 (unbox_ty_exn (get_env uenv) t2')
   | (Tfield _, Tfield _) -> (* special case for GADTs *)
       unify_fields uenv t1' t2'
   | _ ->
