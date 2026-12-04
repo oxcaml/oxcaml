@@ -72,7 +72,9 @@ let loopify_decision_for_call dacc apply =
     | Not_in_a_closure | In_a_set_of_closures_but_not_yet_in_a_specific_closure
       ->
       Loopify_state.do_not_loopify
-    | Closure { return_continuation; exn_continuation; my_closure; _ } -> (
+    | Closure
+        { return_continuation; exn_continuation; my_closure; loopify_state; _ }
+      -> (
       let tenv = DE.typing_env denv in
       let[@inline always] canon simple =
         Simple.without_coercion (TE.get_canonical_simple_exn tenv simple)
@@ -92,7 +94,7 @@ let loopify_decision_for_call dacc apply =
                (Apply.exn_continuation apply)
                (Exn_continuation.create ~exn_handler:exn_continuation
                   ~extra_args:[])
-        then DE.loopify_state denv
+        then loopify_state
         else Loopify_state.do_not_loopify)
 
 let simplify_self_tail_call dacc apply self_cont ~down_to_up =

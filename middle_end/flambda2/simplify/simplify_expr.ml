@@ -38,7 +38,8 @@ let simplified_expr_header dacc =
         return_continuation = _;
         exn_continuation = _;
         my_closure = _;
-        my_alloc_region = _
+        my_alloc_region = _;
+        loopify_state = _
       } ->
     Format.asprintf "During Simplify of %a" Code_id.print code_id
 

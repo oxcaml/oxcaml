@@ -21,7 +21,8 @@ type t = private
         return_continuation : Continuation.t;
         exn_continuation : Continuation.t;
         my_closure : Variable.t;
-        my_alloc_region : Variable.t
+        my_alloc_region : Variable.t;
+        loopify_state : Loopify_state.t
       }
 
 val print : Format.formatter -> t -> unit
@@ -36,6 +37,7 @@ val in_a_closure :
   exn_continuation:Continuation.t ->
   my_closure:Variable.t ->
   my_alloc_region:Variable.t ->
+  loopify_state:Loopify_state.t ->
   t
 
 type in_or_out_of_closure =
