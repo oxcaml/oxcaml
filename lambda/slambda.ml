@@ -221,9 +221,11 @@ module rec Types : sig
   type template =
     | Kind of lkindtemplate
     | Value of lfunction
+        (** The parameter and return layouts have already been evaluated. *)
 
   type closure =
-    { clo_template : template;
+    { clo_id : Template_id.t;
+      clo_template : template;
       clo_runtime_env : (Ident.t * layout) list;
       (* This value duplicates information in [clo_env], but it defines the
          order of the closure block. *)
@@ -240,10 +242,16 @@ module rec Types : sig
       values : value Or_missing.t array
     }
 
+  and partial =
+    { papp_template : Template_id.t;
+      papp_args : value Or_missing.t list
+    }
+
   and value =
     | Vlayout of layout
     | Vrecord of record
     | Vclosure of Template_id.t
+    | Vpartial of partial
 
   val print_closure : Fmt.formatter -> closure -> unit
 
@@ -256,7 +264,8 @@ end = struct
     | Value of lfunction
 
   type closure =
-    { clo_template : template;
+    { clo_id : Template_id.t;
+      clo_template : template;
       clo_runtime_env : (Ident.t * layout) list;
       clo_env : Env.t
     }
@@ -271,12 +280,18 @@ end = struct
       values : value Or_missing.t array
     }
 
+  and partial =
+    { papp_template : Template_id.t;
+      papp_args : value Or_missing.t list
+    }
+
   and value =
     | Vlayout of layout
     | Vrecord of record
     | Vclosure of Template_id.t
+    | Vpartial of partial
 
-  let print_closure ppf { clo_template; clo_runtime_env; clo_env } =
+  let print_closure ppf { clo_id = _; clo_template; clo_runtime_env; clo_env } =
     let body =
       match clo_template with
       | Kind template -> Lkindtemplate template
@@ -312,6 +327,10 @@ end = struct
       in
       Fmt.fprintf ppf "@[<hv 2>%s[%t@;<1 -2>]@]" id print_fields
     | Vclosure id -> Template_id.print ppf id
+    | Vpartial { papp_template; papp_args } ->
+      Fmt.fprintf ppf "@[<hov 2>(%a@ %a)@]" Template_id.print papp_template
+        (Fmt.pp_print_list ~pp_sep:Fmt.pp_print_space print_value_or_missing)
+        papp_args
 
   and print_value_or_missing ppf = function
     | Or_missing.Missing -> Fmt.fprintf ppf "(missing)"
@@ -428,10 +447,8 @@ module Template_store = struct
 
   let empty () = Template_id.Tbl.create 10
 
-  let add t ~cu ~name closure =
-    let id = Template_id.create ~owner:cu ~name in
-    Template_id.Tbl.add t id closure;
-    id
+  let add t (closure : Types.closure) =
+    Template_id.Tbl.add t closure.clo_id closure
 
   let find_template t id = Template_id.Tbl.find_opt t id
 
@@ -496,7 +513,7 @@ end = struct
     | Ptop | Pbottom | Psplicevar _ ->
       Misc.fatal_error "Slambda.symbol_arg_of_layout: unexpected layout"
 
-  let symbol_arg_of_value (v : Types.value Or_missing.t) =
+  let rec symbol_arg_of_value (v : Types.value Or_missing.t) =
     match v with
     | Missing ->
       (* [Missing] means the value has no static part, see [make_record] for
@@ -505,6 +522,9 @@ end = struct
     | Present (Vlayout l) -> symbol_arg_of_layout l
     | Present (Vrecord { id; values = _ }) -> id
     | Present (Vclosure id) -> Fmt.asprintf "%a" Template_id.print id
+    | Present (Vpartial { papp_template; papp_args }) ->
+      Fmt.asprintf "(%a_%s)" Template_id.print papp_template
+        (String.concat "_" (List.map symbol_arg_of_value papp_args))
 end
 
 module CU_data = struct
@@ -529,7 +549,7 @@ end
 (** Freshen all the idents in the given closure. This is used by instantiation
     to prevent identifiers between different instantiations or from other
     compilation units clashing with local ones. *)
-let freshen_closure { Types.clo_template; clo_runtime_env; clo_env } =
+let freshen_closure { Types.clo_id; clo_template; clo_runtime_env; clo_env } =
   (* This doesn't freshen the layout idents because they won't appear in the
      evaluated lambda and the closure carries its own environment so they can't
      clash with ones from outside this context. *)
@@ -548,7 +568,7 @@ let freshen_closure { Types.clo_template; clo_runtime_env; clo_env } =
       (fun (id, layout) -> Ident.Map.find id rename, layout)
       clo_runtime_env
   in
-  { Types.clo_template; clo_runtime_env; clo_env }
+  { Types.clo_id; clo_template; clo_runtime_env; clo_env }
 
 module Ctx : sig
   type t
@@ -564,15 +584,27 @@ module Ctx : sig
   (** A template store, used to store the templates for the current unit. *)
   val store : t -> Template_store.t
 
+  (** A template's closure, which is abstract because it hasn't been freshened:
+      [instantiate] freshens it before evaluating it. *)
+  type template
+
+  (** Look up a template in this unit or the unit that owns it. *)
+  val find_template : t -> loc:scoped_location -> Template_id.t -> template
+
+  (** The layouts of a value template's parameters. *)
+  val param_layouts : template -> layout list
+
+  (** The function kind of a value template. *)
+  val function_kind : template -> function_kind
+
   (** Instantiate a template. This is memoized so if this template has already
       been instantiated with these arguments it just returns the previously
       computed results, otherwise it uses [eval_apply] to evaluate the closure.
       The returned runtime half is a reference to the instantiated function. *)
   val instantiate :
     t ->
-    loc:scoped_location ->
     eval_apply:(Types.closure -> Types.value Or_missing.t list -> Types.halves) ->
-    Template_id.t ->
+    template ->
     Types.value Or_missing.t list ->
     Types.halves
 
@@ -612,21 +644,37 @@ end = struct
 
   let store t = t.store
 
-  let instantiate t ~loc ~eval_apply (id : Template_id.t) args =
-    let closure =
-      match Template_store.find_template t.store id with
+  type template = Types.closure
+
+  let find_template t ~loc (id : Template_id.t) =
+    match Template_store.find_template t.store id with
+    | Some closure -> closure
+    | None -> (
+      let cu_data = Option.map (get_cu_data t ~loc) id.owner in
+      let closure =
+        Option.bind cu_data (fun { CU_data.templates; _ } ->
+            Template_store.find_template templates id)
+      in
+      match closure with
       | Some closure -> closure
-      | None -> (
-        let cu_data = Option.map (get_cu_data t ~loc) id.owner in
-        let closure =
-          Option.bind cu_data (fun { CU_data.templates; _ } ->
-              Template_store.find_template templates id)
-        in
-        match closure with
-        | Some closure -> closure
-        | None ->
-          Misc.fatal_errorf_doc "Template not found: %a" Template_id.print id)
-    in
+      | None ->
+        Misc.fatal_errorf_doc "Template not found: %a" Template_id.print id)
+
+  let value_template ({ clo_id; clo_template; _ } : template) =
+    match clo_template with
+    | Value func -> func
+    | Kind _ ->
+      Misc.fatal_errorf_doc "Slambda: kind template %a applied to values"
+        Template_id.print clo_id
+
+  let param_layouts template =
+    List.map
+      (fun ({ layout; _ } : lparam) -> layout)
+      (value_template template).params
+
+  let function_kind template = (value_template template).kind
+
+  let instantiate t ~eval_apply (closure : template) args =
     (* Freshen the closure so the idents don't overlap with existing ones, it
        evaluates a closed function so we don't need to worry about free
        variables.
@@ -635,7 +683,7 @@ end = struct
     let closure = freshen_closure closure in
     let arg_names = List.map Mangling.symbol_arg_of_value args in
     let name =
-      Fmt.asprintf "%a_%a" Template_id.print id
+      Fmt.asprintf "%a_%a" Template_id.print closure.clo_id
         (Fmt.pp_print_list
            ~pp_sep:(fun ppf () -> Fmt.pp_print_string ppf "_")
            Fmt.pp_print_string)
@@ -675,11 +723,13 @@ type _ value_type =
   | Tlayout : layout value_type
   | Trecord : record value_type
   | Tclosure : Template_id.t value_type
+  | Tpartial : partial value_type
 
 let describe_value_type (type a) : a value_type -> string = function
   | Tlayout -> "layout value"
   | Trecord -> "record"
   | Tclosure -> "template"
+  | Tpartial -> "partially applied template"
 
 type value_type_packed = TP : _ value_type -> value_type_packed
 
@@ -687,6 +737,7 @@ let typeof = function
   | Vlayout _ -> TP Tlayout
   | Vrecord _ -> TP Trecord
   | Vclosure _ -> TP Tclosure
+  | Vpartial _ -> TP Tpartial
 
 let expect_err ~expected ~actual =
   errf "expected %s but found %s"
@@ -698,6 +749,7 @@ let expect (type a) (vty : a value_type) (v : value) : a =
   | Tlayout, Vlayout layout -> layout
   | Trecord, Vrecord record -> record
   | Tclosure, Vclosure closure -> closure
+  | Tpartial, Vpartial partial -> partial
   | _, _ ->
     let (TP actual_vty) = typeof v in
     expect_err ~expected:vty ~actual:actual_vty
@@ -1231,13 +1283,14 @@ let rec eval_lam ?name ctx env old_lambda : halves =
     let { slv_comptime = func_c; slv_runtime = new_func } =
       eval_lam ctx env old_func
     in
-    let closure =
+    let id =
       func_c
       |> expect_not_missing ~loc:kinst_loc
            ~reason:"it's a kind template being instantiated"
       |> expect Tclosure
     in
-    let instantiated = instantiate ctx ~loc:kinst_loc closure new_args in
+    let template = Ctx.find_template ctx ~loc:kinst_loc id in
+    let instantiated = instantiate ctx template new_args in
     { slv_comptime = instantiated.slv_comptime;
       slv_runtime =
         Lapply
@@ -1254,40 +1307,7 @@ let rec eval_lam ?name ctx env old_lambda : halves =
             ap_probe = None
           }
     }
-  | Linstantiate
-      ({ ap_func = old_func;
-         ap_args = old_args;
-         ap_result_layout = old_layout;
-         ap_loc;
-         _
-       } as old_apply) ->
-    (* instantiate func arg1 ... argn ~>
-         let { c = argn_c; r = argn_r } = eval_lam env argn in
-         ...
-         let { c = arg1_c; r = arg1_r } = eval_lam env arg1 in
-         let { c = func_c; r = func_r } = eval_lam env func in
-         let { c = inst_c; r = inst_r } = func_c [arg1_c; ...; argn_c] in
-         { c = inst_c; r = << inst_r func_r arg1_r ... argn_r >> } *)
-    let args_c, new_args = eval_list_reverse ctx env old_args in
-    let { slv_comptime = func_c; slv_runtime = new_func } =
-      eval_lam ctx env old_func
-    in
-    let closure =
-      func_c
-      |> expect_not_missing ~loc:ap_loc
-           ~reason:"it's a template being instantiated"
-      |> expect Tclosure
-    in
-    let instantiated = instantiate ctx ~loc:old_apply.ap_loc closure args_c in
-    { slv_comptime = instantiated.slv_comptime;
-      slv_runtime =
-        Lapply
-          { old_apply with
-            ap_func = instantiated.slv_runtime;
-            ap_args = new_func :: new_args;
-            ap_result_layout = eval_layout env old_layout
-          }
-    }
+  | Linstantiate old_apply -> eval_instantiate ctx env old_apply
 
 and eval_lfunction ctx env
     ({ kind;
@@ -1664,12 +1684,27 @@ and eval_template ?name ctx env template =
   Typeopt.assert_mixed_product_support_for_lambda_shape
     (Debuginfo.Scoped_location.to_location func.loc)
     Block new_shape;
-  let closure = { clo_template = template; clo_runtime_env; clo_env } in
-  let id =
-    Template_store.add (Ctx.store ctx) ~cu:(Current_unit.get_cu ()) ~name
-      closure
+  let template : template =
+    match template with
+    | Kind _ -> template
+    | Value { kind; params; return; body; attr; loc; mode; ret_mode; yielding }
+      ->
+      let new_params =
+        Misc.Stdlib.List.map_sharing (eval_lparam clo_env) params
+      in
+      let new_return = eval_layout clo_env return in
+      if new_params == params && new_return == return
+      then template
+      else
+        Value
+          (lfunction' ~kind ~params:new_params ~return:new_return ~body ~attr
+             ~loc ~mode ~ret_mode
+          |> lfunction_with_yielding yielding)
   in
-  { slv_comptime = Present (Vclosure id);
+  let clo_id = Template_id.create ~owner:(Current_unit.get_cu ()) ~name in
+  Template_store.add (Ctx.store ctx)
+    { clo_id; clo_template = template; clo_runtime_env; clo_env };
+  { slv_comptime = Present (Vclosure clo_id);
     slv_runtime =
       Lprim
         ( Pmakeblock (0, Immutable, Shape new_shape, func.mode),
@@ -1677,13 +1712,189 @@ and eval_template ?name ctx env template =
           func.loc )
   }
 
-and instantiate ctx ~loc closure args =
-  Ctx.instantiate ctx ~loc closure args ~eval_apply:(eval_apply ctx)
+and instantiate ctx template args =
+  Ctx.instantiate ctx template args ~eval_apply:(eval_apply ctx)
+
+(** Evaluate a template application, which may be a partial or over-application.
+    Applying a partial application extends its arguments rather than nesting it.
+
+    {[
+    instantiate func arg1 ... argk ~>
+      let { c = argk_c; r = argk_r } = eval_lam env argk in
+      ...
+      let { c = arg1_c; r = arg1_r } = eval_lam env arg1 in
+      let { c = func_c; r = func_r } = eval_lam env func in
+      (* where func_c = template p1 ... pn -> body *)
+      (* k < n *)
+      { c = partial func_c [arg1_c; ...; argk_c];
+        r = << makeblock func_r arg1_r ... argk_r >> }
+      (* k >= n *)
+      let { c = inst_c; r = inst_r } = func_c [arg1_c; ...; argn_c] in
+      (* k = n *)
+      { c = inst_c; r = << inst_r func_r arg1_r ... argn_r >> }
+      (* k > n *)
+      instantiate inst_c << inst_r func_r arg1_r ... argn_r >> argn+1 ... argk
+    ]}
+
+    If [func_c] is a partial application then its arguments come first, and the
+    fields of [func_r] are used for [func_r; arg1_r; arg2_r; ...].
+
+    All non-trivial runtime halves are let-bound up front, the arguments
+    right-to-left and then [func_r], to preserve evaluation order: [func_r] may
+    be projected more than once, and over-application calls [inst_r] before the
+    remaining arguments are used. *)
+and eval_instantiate ctx env
+    ({ ap_func = old_func;
+       ap_args = old_args;
+       ap_result_layout = old_layout;
+       ap_loc = loc;
+       _
+     } as old_apply) =
+  (* The runtime half of a partial application is a flat block of the
+     template's runtime half followed by the arguments' runtime halves. *)
+  let partial_shape applied_layouts =
+    Misc.Stdlib.Array.of_list_map mixed_block_element_of_layout
+      (layout_template_env :: applied_layouts)
+  in
+  (* Returns the static and runtime halves of the result, and the layouts of
+     the arguments. *)
+  let rec apply_template func_c func_r args_c args_r =
+    let id, applied_c =
+      match
+        expect_not_missing ~loc ~reason:"it's a template being instantiated"
+          func_c
+      with
+      | Vclosure id -> id, []
+      | Vpartial { papp_template; papp_args } -> papp_template, papp_args
+      | (Vlayout _ | Vrecord _) as value ->
+        let (TP actual) = typeof value in
+        expect_err ~expected:Tclosure ~actual
+    in
+    let template = Ctx.find_template ctx ~loc id in
+    let param_layouts = Ctx.param_layouts template in
+    let n_applied = List.length applied_c in
+    let applied_layouts, missing_layouts =
+      Misc.Stdlib.List.split_at n_applied param_layouts
+    in
+    (* The template's runtime half followed by the applied arguments'. *)
+    let applied_r =
+      match applied_c with
+      | [] -> [func_r]
+      | _ :: _ ->
+        let shape = partial_shape applied_layouts in
+        List.init (Array.length shape) (fun i ->
+            Lprim (Pmixedfield ([i], shape, Reads_agree), [func_r], loc))
+    in
+    let n_args = List.length args_c in
+    let n_missing = List.length missing_layouts in
+    if n_args < n_missing
+    then (
+      let arg_layouts = List.take n_args missing_layouts in
+      let shape = partial_shape (applied_layouts @ arg_layouts) in
+      Typeopt.assert_mixed_product_support_for_lambda_shape
+        (Debuginfo.Scoped_location.to_location loc)
+        Block shape;
+      (* Partial applications past the first [n - nlocal] arguments must be
+         local, see [curried_function_kind] and [lfunction']. *)
+      let mode =
+        match Ctx.function_kind template with
+        | Curried { nlocal } ->
+          if n_applied + n_args > List.length param_layouts - nlocal
+          then alloc_local
+          else alloc_heap
+        | Tupled ->
+          Misc.fatal_error "Tupled static functions are not currently supported"
+      in
+      ( { slv_comptime =
+            Present
+              (Vpartial { papp_template = id; papp_args = applied_c @ args_c });
+          slv_runtime =
+            Lprim
+              ( Pmakeblock (0, Immutable, Shape shape, mode),
+                applied_r @ args_r,
+                loc )
+        },
+        arg_layouts ))
+    else
+      let args_c, later_args_c = Misc.Stdlib.List.split_at n_missing args_c in
+      let args_r, later_args_r = Misc.Stdlib.List.split_at n_missing args_r in
+      let instantiated = instantiate ctx template (applied_c @ args_c) in
+      let ap_args = applied_r @ args_r in
+      match later_args_c with
+      | [] ->
+        ( { slv_comptime = instantiated.slv_comptime;
+            slv_runtime =
+              Lapply
+                { old_apply with
+                  ap_func = instantiated.slv_runtime;
+                  ap_args;
+                  ap_result_layout = eval_layout env old_layout
+                }
+          },
+          missing_layouts )
+      | _ :: _ ->
+        let result = Ident.create_local "result" in
+        let { slv_comptime; slv_runtime }, later_layouts =
+          apply_template instantiated.slv_comptime (Lvar result) later_args_c
+            later_args_r
+        in
+        ( { slv_comptime;
+            slv_runtime =
+              Llet
+                ( Strict,
+                  layout_template_env,
+                  result,
+                  debug_uid_none,
+                  Lapply
+                    { old_apply with
+                      ap_func = instantiated.slv_runtime;
+                      ap_args;
+                      ap_result_layout = layout_template_env;
+                      ap_region_close = Rc_normal;
+                      ap_tailcall = Default_tailcall;
+                      ap_probe = None
+                    },
+                  slv_runtime )
+          },
+          missing_layouts @ later_layouts )
+  in
+  let args_c, new_args = eval_list_reverse ctx env old_args in
+  let { slv_comptime = func_c; slv_runtime = new_func } =
+    eval_lam ctx env old_func
+  in
+  (* Name the non-trivial runtime halves now so they can be used freely below.
+     They're bound at the end, once the arguments' layouts are known. *)
+  let name name lam =
+    match lam with
+    | Lvar _ | Lconst _ -> lam, None
+    | _ ->
+      let id = Ident.create_local name in
+      Lvar id, Some (id, lam)
+  in
+  let func_r, func_binding = name "func" new_func in
+  let args_r, arg_bindings = List.split (List.map (name "arg") new_args) in
+  let { slv_comptime; slv_runtime }, arg_layouts =
+    apply_template func_c func_r args_c args_r
+  in
+  let bind binding layout body =
+    match binding with
+    | None -> body
+    | Some (id, def) -> Llet (Strict, layout, id, debug_uid_none, def, body)
+  in
+  (* The last argument's binding is outermost, so it's evaluated first. *)
+  let slv_runtime =
+    List.fold_left2
+      (fun body binding layout -> bind binding layout body)
+      (bind func_binding layout_template_env slv_runtime)
+      arg_bindings arg_layouts
+  in
+  { slv_comptime; slv_runtime }
 
 (** Evaluate the compile-time application of a closure to its arguments.
 
-    Note that the arguments must have already been evaluated. This function
-    currently does not support partial- or over-application.
+    Note that the arguments must have already been evaluated, and that there
+    must be exactly one per parameter: partial and over-application are handled
+    by [eval_instantiate].
 
     {[
     (kindtemplate k1 ... kn -> fun p1 ... pm -> body) arg1 ... argn ~>
@@ -1711,7 +1922,7 @@ and instantiate ctx ~loc closure args =
 
     where [fv1 ... fvk] are the variables captured by the closure, in the order
     of [clo_runtime_env]. *)
-and eval_apply ctx { clo_template; clo_runtime_env; clo_env } args =
+and eval_apply ctx { clo_id = _; clo_template; clo_runtime_env; clo_env } args =
   let shape =
     Misc.Stdlib.Array.of_list_map
       (fun (_, layout) -> mixed_block_element_of_layout layout)
@@ -1781,8 +1992,8 @@ and eval_apply ctx { clo_template; clo_runtime_env; clo_env } args =
     dynamic (build_function new_func)
   | Value
       { kind;
-        params = old_params;
-        return = old_return;
+        params;
+        return;
         body = old_body;
         attr;
         loc;
@@ -1790,27 +2001,21 @@ and eval_apply ctx { clo_template; clo_runtime_env; clo_env } args =
         ret_mode;
         yielding
       } ->
-    let new_params =
-      Misc.Stdlib.List.map_sharing (eval_lparam clo_env) old_params
-    in
-    let new_return = eval_layout clo_env old_return in
     let body_env =
       try
         List.fold_left2
           (fun env { name; layout; _ } arg ->
             Env.bind_value env name layout arg)
-          clo_env new_params args
+          clo_env params args
       with Invalid_argument _ ->
         Misc.fatal_error
-          "Slambda eval doesn't support partial or over application of \
-           functors."
+          "Slambda: template applied to the wrong number of arguments"
     in
     let { slv_comptime = body_c; slv_runtime = new_body } =
       eval_lam ctx body_env old_body
     in
     let new_func =
-      lfunction' ~kind ~params:new_params ~return:new_return ~body:new_body
-        ~attr ~loc ~mode ~ret_mode
+      lfunction' ~kind ~params ~return ~body:new_body ~attr ~loc ~mode ~ret_mode
       |> lfunction_with_yielding yielding
     in
     { slv_comptime = body_c; slv_runtime = build_function new_func }

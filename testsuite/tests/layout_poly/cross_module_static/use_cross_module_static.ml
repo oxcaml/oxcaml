@@ -104,3 +104,24 @@ let () =
   Printf.printf "B initial: %d\nB stamps: %d@%d %.1f@%d\n"
     B_stamper.initial j sj (to_float g) sg;
   Printf.printf "calls: %d\n" !Lib.calls
+
+(* An imported partial application, completed directly and when passed as a
+   static argument. *)
+module Sum_two = Lib.Sum_one (struct
+  let poly_ id x = x
+  let y = 2
+end)
+
+module type Sum_partial =
+  functor (N : Lib.Id_y @ static) -> Lib.Sum_result @ static
+
+module Apply_three (H : Sum_partial @ static) = H (struct
+  let poly_ id x = x
+  let y = 3
+end)
+
+module Sum_three = Apply_three (Lib.Sum_one)
+
+let () =
+  Printf.printf "sum: %d %d %.1f\n" Sum_two.i Sum_three.i
+    (to_float (Sum_three.f #4.0))
