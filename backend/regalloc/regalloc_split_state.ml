@@ -729,12 +729,29 @@ end = struct
                          || block_cost
                             <= SpillCosts.for_reg spill_costs rematerialized))
               in
+              (* A rematerialization is inserted at the beginning of the block,
+                 where physical registers can be live (e.g. the results of the
+                 call ending the predecessor): it must not destroy any of
+                 them. *)
+              let physical_live_at_beginning =
+                lazy
+                  (Reg.Set.filter Reg.is_reg
+                     (live_before_block cfg_with_infos label))
+              in
+              let destroys_live_register (source : Instruction.t) =
+                let destroyed = Proc.destroyed_at_basic source.desc in
+                Array.length destroyed > 0
+                && Reg.Set.exists
+                     (fun live -> Array.exists destroyed ~f:(Reg.same_loc live))
+                     (Lazy.force physical_live_at_beginning)
+              in
               Reg.Set.fold
                 (fun reg acc ->
                   let is_arg_ok = is_arg_ok ~rematerialized:reg in
                   match try_rematerialize uses ~is_arg_ok ~is_available reg with
-                  | None -> acc
-                  | Some source -> Reg.Map.add reg source acc)
+                  | Some source when not (destroys_live_register source) ->
+                    Reg.Map.add reg source acc
+                  | Some _ | None -> acc)
                 regs Reg.Map.empty
           in
           if debug
