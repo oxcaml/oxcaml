@@ -26,7 +26,7 @@ let entry = C.function_entry g
 
 let branch =
   C.of_position
-    (C.Position.create_branch ~function_:g ~body_hash:g_body ~index:0 ~arm:1)
+    (C.Position.create_branch ~function_:g ~body_hash:g_body ~index:1)
 
 let call function_ body_hash index =
   C.of_position (C.Position.create_call ~function_ ~body_hash ~index)
@@ -69,13 +69,12 @@ let () =
   print_bound "other arm of the branch"
     (P.count p
        (C.of_position
-          (C.Position.create_branch ~function_:g ~body_hash:g_body ~index:0
-             ~arm:2)));
+          (C.Position.create_branch ~function_:g ~body_hash:g_body ~index:2)));
   print_bound "branch of another body of g"
     (P.count p
        (C.of_position
           (C.Position.create_branch ~function_:g ~body_hash:(body_hash 0xed)
-             ~index:0 ~arm:1)));
+             ~index:1)));
   Printf.printf "recorded count of the copy at c1: %Ld\n"
     (P.recorded_count p (C.inline branch ~at:c1));
   Printf.printf "call targets of c2: %d, of c1: %d\n"
