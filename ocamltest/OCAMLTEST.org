@@ -658,6 +658,17 @@ the variant:
   those commands and in the flags that a test gives a native compiler, and
   =stdlib= is the variant's library tree unless the test assigns it.
 
+The =OCAMLPARAM= that ocamltest itself inherits must not set an axis
+(=asan=, =frame-pointers=, =poll-insertion=, =stack-checks=), before or
+after its =_=: the compilers that the tests start would read the setting,
+while the library tree, the host programs and the predicates follow the
+selection. ocamltest names the setting and does not start; give it
+=-codegen-variant= instead (see below). What ocamltest itself puts in
+front of =OCAMLPARAM= for the commands of a block is not such a setting:
+it is in =OCAMLTEST_OCAMLPARAM_PREFIX= as well, and an ocamltest that one
+of these commands starts takes it off again. A test that assigns
+=OCAMLPARAM= does so for its own commands.
+
 Bytecode and JSIR have no codegen variants. Bytecode and JSIR compilations,
 the bytecode toplevel and bytecode expect tests ignore the selection, and
 so does the C code of a block that is set up for one of them

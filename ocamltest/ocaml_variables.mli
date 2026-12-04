@@ -136,6 +136,8 @@ val ocamlopt_jsir_wasm_exit_status : Variables.t
 
 val ocamlparam : Variables.t
 
+val ocamlparam_variant_prefix : Variables.t
+
 val ocamlrunparam : Variables.t
 
 val ocamlsrcdir : Variables.t

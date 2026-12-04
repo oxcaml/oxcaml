@@ -105,10 +105,16 @@ fails "sc-fp" "$misspelled" 'no-frame_pointers; no-stack-checks; bytecode;'
 fails "+asan +sc -fp -poll" 'has no codegen variant asan-sc ('
 fails " -poll +sc -fp +asan" 'has no codegen variant asan-sc ('
 
-# These start with a sign, and are not requirements.
-for value in "+fpp" "+base" "+fp +fp" "+fp -fp" "+fp sc" "+fp -"; do
-  fails "$value" 'is neither the name of a codegen variant'
-done
+# These start with a sign, and are not requirements: the error says what
+# is wrong with them, after what it says of every such value. "+fp-sc" is
+# a sign before the name of a variant.
+fails "+fpp" 'off): "fpp" is not an axis (the axes are asan, fp, poll, sc)'
+fails "+base" '"base" is the name of a variant, not an axis'
+fails "+fp-sc" '"fp-sc" is the name of a variant, not an axis'
+fails "+fp +fp" 'the axis fp is given twice'
+fails "+fp -fp" 'the axis fp is given twice'
+fails "+fp sc" '"sc" has no sign in front'
+fails "+fp -" 'a sign has no axis after it'
 
 # These do not start with a sign, and are not names.
 for value in "fp -sc" "fp+sc" "fp sc"; do

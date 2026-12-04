@@ -138,6 +138,22 @@ val variant_include_flags :
 val variant_stdlib_reference : string
 val with_variant_stdlib : Environments.t -> Environments.t
 
+(* The OCAMLPARAM that ocamltest inherited, without what an ocamltest
+   that started the command that started this one put in front of it for
+   that command (see [command_environment]). *)
+val inherited_ocamlparam : string
+
+(* Makes [inherited_ocamlparam] the value in the environment of
+   ocamltest, which its commands inherit, and empties the variable that
+   said what to take off.  To call once, before any test runs. *)
+val take_off_inherited_variant_prefix : unit -> unit
+
+(* The axis settings of [inherited_ocamlparam], as they are written there
+   and with where they are ("frame-pointers=1 before its '_'").  The
+   compilers that the tests start would read them whatever variant
+   ocamltest selects: ocamltest does not run with one. *)
+val inherited_axis_settings : string list
+
 (* Records the backend of the compiler or of the toplevel that a build
    environment is set up for.  The C code that a test builds itself (the
    [cc] action, [cflags] and [mkexe] in a script) is built for the

@@ -248,6 +248,10 @@ let ocamlopt_jsir_wasm_exit_status = make ("ocamlopt_jsir_wasm_exit_status",
 let ocamlparam = make ("OCAMLPARAM",
   "The OCAMLPARAM of the compilers and scripts that the test starts")
 
+let ocamlparam_variant_prefix = make ("OCAMLTEST_OCAMLPARAM_PREFIX",
+  "What ocamltest put in front of OCAMLPARAM for the codegen variant of the \
+   block")
+
 let ocamlrunparam =
   make_with_exporter
     ("OCAMLRUNPARAM", Fun.id)
@@ -368,6 +372,7 @@ let init () =
     ocamlopt_jsir_js_exit_status;
     ocamlopt_jsir_wasm_exit_status;
     ocamlparam;
+    ocamlparam_variant_prefix;
     ocamlrunparam;
     ocamllex_flags;
     ocamlobjinfo_codegen_fingerprint;

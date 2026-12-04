@@ -15,6 +15,7 @@
 (* Unix.gettimeofday and Unix.has_symlink never raise *)
 let has_symlink = Unix.has_symlink
 let gettimeofday = Unix.gettimeofday
+let putenv name value = Unix.putenv name value
 
 (* Convert Unix_error to Sys_error *)
 let wrap f x =

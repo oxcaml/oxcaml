@@ -491,7 +491,23 @@ let check_suite_codegen_variant () =
     Printf.eprintf "ocamltest: -codegen-variant: '%s' %s\n%!" name problem;
     exit 2
 
+let check_inherited_axis_settings () =
+  match Ocaml_flags.inherited_axis_settings with
+  | [] -> ()
+  | settings ->
+    Printf.eprintf
+      "ocamltest: OCAMLPARAM=%s in the environment has a setting for an \
+       axis of the codegen variant (%s). ocamltest selects the variant of \
+       every test itself: take the setting out, and to run the tests under \
+       a variant give -codegen-variant <name> (CODEGEN_VARIANT=<name> to \
+       the make targets).\n%!"
+      Ocaml_flags.inherited_ocamlparam
+      (String.concat ", " settings);
+    exit 2
+
 let () =
+  check_inherited_axis_settings ();
+  Ocaml_flags.take_off_inherited_variant_prefix ();
   check_suite_codegen_variant ();
   let failed = ref false in
   let work_done = ref false in
