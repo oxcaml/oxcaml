@@ -146,6 +146,46 @@ Line 2, characters 0-11:
 Error: All bindings in a "let" must be either all "poly_" or all non-"poly_"
 |}]
 
+let poly_ (f | f) = fun x -> x
+[%%expect{|
+Line 1, characters 10-17:
+1 | let poly_ (f | f) = fun x -> x
+              ^^^^^^^
+Error: This pattern is not allowed in a "let poly_" definition;
+       it must be a variable.
+|}]
+
+let poly_ _ = fun x -> x
+[%%expect{|
+Line 1, characters 10-11:
+1 | let poly_ _ = fun x -> x
+              ^
+Error: This pattern is not allowed in a "let poly_" definition;
+       it must be a variable.
+|}]
+
+let () =
+  let poly_ (f | f) = fun x -> x in
+  ()
+[%%expect{|
+Line 2, characters 12-19:
+2 |   let poly_ (f | f) = fun x -> x in
+                ^^^^^^^
+Error: This pattern is not allowed in a "let poly_" definition;
+       it must be a variable.
+|}]
+
+(* [let mutable] bindings cannot be [poly_] *)
+let () =
+  let mutable poly_ f = fun x -> x in
+  ignore (f 42)
+[%%expect{|
+Line 2, characters 20-21:
+2 |   let mutable poly_ f = fun x -> x in
+                        ^
+Error: Mutable let bindings are not allowed to have layout-polymorphic types
+|}]
+
 (* Error when poly_ binding generalizes no layout variables *)
 let poly_ f = 42
 [%%expect{|
@@ -496,6 +536,27 @@ Line 2, characters 0-13:
 2 | and g x = f x
     ^^^^^^^^^^^^^
 Error: All bindings in a "let" must be either all "poly_" or all non-"poly_"
+|}]
+
+let rec x = let poly_ f = fun y -> y in f
+[%%expect{|
+val x : 'a -> 'a = <fun>
+|}]
+
+let one =
+  let rec x = let poly_ f = fun y -> y in f
+  and z = fun () -> x 1 in
+  z ()
+[%%expect{|
+val one : int = 1
+|}]
+
+let rec x = let poly_ f = fun y -> let _ = x in y in f
+[%%expect{|
+Line 1, characters 12-54:
+1 | let rec x = let poly_ f = fun y -> let _ = x in y in f
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}]
 
 (* The following fails, because [f] contains a captured environment containing x which is

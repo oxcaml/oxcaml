@@ -388,8 +388,6 @@ let pat
         Tpat_alias { pattern = sub.pat sub pattern; id;
                      name = map_loc sub name; uid;
                      sort; mode; type_expr }
-    | Tpat_fun_layout { id; name; uid; sort; mode; lpoly } ->
-        Tpat_fun_layout { id; name = map_loc sub name; uid; sort; mode; lpoly }
     | Tpat_addr (mut, arg_sort, p) -> Tpat_addr (mut, arg_sort, sub.pat sub p)
     | Tpat_deref d ->
         Tpat_deref { d with pattern = Option.map (sub.pat sub) d.pattern;
@@ -548,6 +546,8 @@ let expr sub x =
         Texp_ident { r with lid = map_loc_lid sub r.lid }
     | Texp_apply_layout (exp, args) ->
         Texp_apply_layout (sub.expr sub exp, args)
+    | Texp_fun_layout { lpoly; body } ->
+        Texp_fun_layout { lpoly; body = sub.expr sub body }
     | Texp_constant _ as d -> d
     | Texp_let (rec_flag, list, exp) ->
         let (rec_flag, list) = sub.value_bindings sub (rec_flag, list) in
