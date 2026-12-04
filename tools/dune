@@ -34,6 +34,8 @@
  (name ocamllaws)
  (modes byte native)
  (modules ocamllaws)
+ (ocamlc_flags
+  (:standard (:include %{project_root}/bytecode_launcher_flags.sexp)))
  (libraries ocamlfrontend ocamlbytecomp ocamloptcomp))
 
 (install
