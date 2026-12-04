@@ -36,6 +36,10 @@ val product_edge_case : ('a : any separable). #('a * 'a) array -> int = <fun>
 (* This is not sound whenever 'a is not a value, but this is the kind of
    unsoundness that is generally permitted with [external] declarations.
 
+   The [value_maybe_null] printing below is an artifact of the toplevel; in a
+   compilation unit, it gets type checked against [any] before any of it is
+   translated.
+
    [%floatarray_length] is specialized based on ['a], so it must be
    [@layout_poly] to be declared over ['a : any]. See [Note regarding jkind
    checks on external declarations] in [typedecl.ml]. *)
