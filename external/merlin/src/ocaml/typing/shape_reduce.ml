@@ -332,6 +332,19 @@ end) = struct
         ReadBackMemoTable.replace memo_table memo_key res;
         res
 
+  (* Normal forms compared by physical identity, used to detect cycles in
+     the graph of normal forms. Such cycles arise from recursive modules: in
+     [module rec T : S = struct module U = F (T) end], the normal form of [T]
+     contains a thunk for [U] whose argument [T] is a memoization hit that
+     returns the normal form of [T] itself. *)
+  module NfPhysTable = Hashtbl.Make(struct
+      type t = nf
+
+      let hash t = Hashtbl.hash t
+
+      let equal a b = a == b
+  end)
+
   type env = {
     fuel: MB.t;
     fuel_for_compilation_units: MB.t;
@@ -341,6 +354,11 @@ end) = struct
     local_env: local_env;
     reduce_memo_table: nf ReduceMemoTable.t;
     read_back_memo_table: t ReadBackMemoTable.t;
+    global_expansions: (Uid.t option * Ident.t) NfPhysTable.t;
+    (* The normal forms obtained by expanding a variable bound in
+       [global_env], with that variable and the uid of its occurrence. *)
+    read_back_in_progress: unit NfPhysTable.t;
+    (* The normal forms that [read_back] is currently reading back. *)
   }
 
   let bind env var shape =
@@ -565,7 +583,9 @@ end) = struct
           | res when res = t -> return (NVar id)
           | res ->
               MB.decr fuel;
-              reduce env res
+              let nf = reduce env res in
+              NfPhysTable.replace env.global_expansions nf (t.uid, id);
+              nf
           end
       | Leaf -> return NLeaf
       | Mu (rv, t_body) -> return (NMu (rv, reduce env t_body))
@@ -625,11 +645,29 @@ end) = struct
     )
 
   and read_back env (nf : nf) : t =
-  in_read_back_memo_table env.read_back_memo_table nf (read_back_ env) nf
+  in_read_back_memo_table env.read_back_memo_table nf
+    (read_back_tracking env) nf
   (* The [nf] normal form we receive may contain a lot of internal
      sharing due to the use of memoization in the evaluator. We have
      to memoize here again, otherwise the sharing is lost by mapping
      over the term as a tree. *)
+
+  and read_back_tracking env (nf : nf) : t =
+    if NfPhysTable.mem env.read_back_in_progress nf then
+      (* [nf] is reachable from itself, so reading it back as a tree would
+         not terminate. The cycle goes through the expansion of a variable
+         bound in the global environment (a recursive module), so we read
+         back that variable instead, as when it cannot be expanded. *)
+      begin match NfPhysTable.find_opt env.global_expansions nf with
+      | Some (uid, id) -> var' uid id
+      | None -> error ?uid:nf.uid "Cycle"
+      end
+    else begin
+      NfPhysTable.add env.read_back_in_progress nf ();
+      let res = read_back_ env nf in
+      NfPhysTable.remove env.read_back_in_progress nf;
+      res
+    end
 
   and read_back_ env (nf : nf) : t =
     read_back_desc ~uid:nf.uid env nf.desc
@@ -709,8 +747,17 @@ end) = struct
 
   (* Sharing the memo tables is safe at the level of a compilation unit since
     idents should be unique *)
+<<<<<<< Merlin:shape-reduce-recmodule-cycle
   let reduce_memo_table = ReduceMemoTable.create 42
   let read_back_memo_table = ReadBackMemoTable.create 42
+||||||| Compiler:last-imported
+  let reduce_memo_table = Local_store.s_table ReduceMemoTable.create 42
+  let read_back_memo_table = Local_store.s_table ReadBackMemoTable.create 42
+=======
+  let reduce_memo_table = Local_store.s_table ReduceMemoTable.create 42
+  let read_back_memo_table = Local_store.s_table ReadBackMemoTable.create 42
+  let global_expansions = Local_store.s_table NfPhysTable.create 42
+>>>>>>> Compiler:HEAD
 
   let reduce ?(diagnostics = Diagnostics.no_diagnostics) global_env t =
     let fuel = Params.fuel () in
@@ -731,8 +778,18 @@ end) = struct
       max_steps_per_variable;
       global_env;
       diagnostics;
+<<<<<<< Merlin:shape-reduce-recmodule-cycle
       reduce_memo_table = reduce_memo_table;
       read_back_memo_table = read_back_memo_table;
+||||||| Compiler:last-imported
+      reduce_memo_table = !reduce_memo_table;
+      read_back_memo_table = !read_back_memo_table;
+=======
+      reduce_memo_table = !reduce_memo_table;
+      read_back_memo_table = !read_back_memo_table;
+      global_expansions = !global_expansions;
+      read_back_in_progress = NfPhysTable.create 16;
+>>>>>>> Compiler:HEAD
       local_env;
     } in
     reduce_ env t |> read_back env
@@ -779,8 +836,18 @@ end) = struct
       max_steps_per_variable = Params.max_shape_reduce_steps_per_variable ();
       global_env;
       diagnostics = Diagnostics.no_diagnostics;
+<<<<<<< Merlin:shape-reduce-recmodule-cycle
       reduce_memo_table = reduce_memo_table;
       read_back_memo_table = read_back_memo_table;
+||||||| Compiler:last-imported
+      reduce_memo_table = !reduce_memo_table;
+      read_back_memo_table = !read_back_memo_table;
+=======
+      reduce_memo_table = !reduce_memo_table;
+      read_back_memo_table = !read_back_memo_table;
+      global_expansions = !global_expansions;
+      read_back_in_progress = NfPhysTable.create 16;
+>>>>>>> Compiler:HEAD
       local_env;
     } in
     let nf = reduce_ env t in
