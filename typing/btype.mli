@@ -66,9 +66,9 @@ val subject_level: int
 val lowest_level: int
         (* lowest level for type nodes; = Ident.lowest_scope *)
 
-(** A pool holds the nodes, sorts and [Tivar]s to process when leaving a
-    generalization point (see [Ctype.with_local_level_gen]). Pools form a tree,
-    whose current path is the stack of pools. *)
+(** A pool holds the type, sort and mode variables and [Tivar]s to process when
+    leaving a generalization point (see [Ctype.with_local_level_gen]). Pools
+    form a tree, whose current path is the stack of pools. *)
 type pool
 
 (** [with_new_pool ~level ~exit f] runs [f] in a new pool at [level], a child
@@ -85,11 +85,12 @@ val pool_level : pool -> int
 type pool_contents =
   { types : transient_expr list;
     sorts : Jkind_types.Sort.t list;
-    tivars : transient_expr list
+    tivars : transient_expr list;
+    modes : Mode.packed_var list
   }
 
 (** Empties a pool, returning its contents since it was created or last left:
-    the types and sorts at its level and above, and the [Tivar]s added by
+    the types, sorts and modes at its level and above, and the [Tivar]s added by
     {!add_to_ivar_pool}. *)
 val take_pool_contents : pool -> pool_contents
 
@@ -99,6 +100,10 @@ val add_to_pool: level:int -> transient_expr -> unit
            Do nothing if [level = generic_level] or [level = lowest_level]. *)
 val add_to_sort_pool: level:int -> Jkind_types.Sort.t -> unit
         (* Like [add_to_pool], but adds a sort to the pool. *)
+
+(** Add a mode variable at [level] to the pool for [level]. Do nothing if
+    [level = generic_level] or [level = lowest_level]. *)
+val add_to_mode_pool : level:int -> Mode.packed_var -> unit
 
 (** Add a [Tivar] waited on at [level] to the pool for [level]. *)
 val add_to_ivar_pool : level:int -> transient_expr -> unit

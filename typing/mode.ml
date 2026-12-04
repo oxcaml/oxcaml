@@ -4445,6 +4445,17 @@ module S = Solver_mono (Hint_for_solver) (C)
 
 let erase_hints () = S.erase_hints ()
 
+type packed_var = S.packed_var
+
+let add_to_pool_later = S.add_to_pool_later
+
+let var_level = S.var_level
+
+let update_level_var ~level v = S.update_level_var ~log:None ~level v
+
+let generalize_var ~current_level v =
+  S.generalize_var ~log:None ~current_level v
+
 let reset_persistent_id () = S.reset_persistent_id ()
 
 type monadic = C.monadic =

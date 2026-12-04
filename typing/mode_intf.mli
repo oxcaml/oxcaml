@@ -385,6 +385,20 @@ module type S = sig
 
   val with_copy_scope : (copy_scope -> 'a) -> 'a
 
+  (** A mode variable, of any axis *)
+  type packed_var
+
+  (** See [Solver_intf.add_to_pool_later] *)
+  val add_to_pool_later : (packed_var -> level:int -> unit) Defined_later.Fun.t
+
+  val var_level : packed_var -> int
+
+  (** [update_level_var ~level v] lowers the level of [v] to [level]. *)
+  val update_level_var : level:int -> packed_var -> unit
+
+  (** [generalize_var ~current_level v] generalizes [v] *)
+  val generalize_var : current_level:int -> packed_var -> unit
+
   type nonrec allowed = allowed
 
   type nonrec disallowed = disallowed
