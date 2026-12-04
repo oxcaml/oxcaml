@@ -208,7 +208,7 @@ type ('a, 'b) singleton_or_product =
   | Singleton of 'a
   | Product of 'b
 
-let singleton_or_product_of_mixed_block_element
+let rec singleton_or_product_of_mixed_block_element
     (elt : _ Lambda.mixed_block_element) :
     (_ Singleton_mixed_block_element.t, _) singleton_or_product =
   match elt with
@@ -234,6 +234,7 @@ let singleton_or_product_of_mixed_block_element
   | Untagged_immediate -> Singleton Untagged_immediate
   | Void -> Product [||]
   | Product sub_elements -> Product sub_elements
+  | Addressable elem -> singleton_or_product_of_mixed_block_element elem
   | Splice_variable _ ->
     Misc.fatal_error
       "singleton_or_product_of_mixed_block_element: Splice_variable"

@@ -134,6 +134,7 @@ let convert_block_shape ~machine_width (shape : L.block_shape) ~num_fields =
         K.With_subkind.from_lambda_value_kind ~machine_width vk :: acc
       | Void -> acc
       | Product elts -> Array.fold_left collect_value_fields acc elts
+      | Addressable elem -> collect_value_fields acc elem
       | Float_boxed ()
       | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64 | Vec128 | Vec256
       | Vec512 | Mask | Word | Untagged_immediate | Splice_variable _ ->
@@ -1783,13 +1784,14 @@ let block_index_access_offsets_and_kinds ~machine_width layout idx =
       in
       H.Binary (Int_shift (Naked_int64, Lsr), idx, shift)
     in
-    let f (to_left : MPB.t) (mbe : unit L.mixed_block_element) =
+    let f (to_left : MPB.t) (leaf_element : unit L.mixed_block_element) =
       let add x y = H.Binary (Int_arith (Naked_int64, Add), Prim x, y) in
       let offset_from_offset : H.simple_or_prim =
-        match mbe with
-        | Void | Product _ ->
-          (* Products not produced by [L.mixed_block_element_leaves] *)
-          Misc.fatal_errorf "Unexpected void/product in block index access: %a"
+        match leaf_element with
+        | Void | Product _ | Addressable _ ->
+          (* Not produced by [L.mixed_block_element_leaves] *)
+          Misc.fatal_errorf
+            "Unexpected void/product/addressable in block index access: %a"
             Printlambda.layout layout
         (* Values are (values to left) beyond the offset *)
         | Value _ ->
@@ -1807,7 +1809,7 @@ let block_index_access_offsets_and_kinds ~machine_width layout idx =
           Lambda.fatal_error_unevaluated_splice_var ident
       in
       let prim = add offset offset_from_offset in
-      MPB.add to_left (MPB.count mbe), prim
+      MPB.add to_left (MPB.count leaf_element), prim
     in
     let offsets =
       snd (List.fold_left_map f MPB.zero (L.mixed_block_element_leaves mbe))
@@ -1930,7 +1932,7 @@ let block_shape_for_boxing ~prim_name (layout : L.layout) : L.mixed_block_shape
      unboxed record whose boxed version is mutable. This can unsoundly expose
      the immutable optimizations. *)
   | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
-  | Punboxed_vector _ | Punboxed_mask ->
+  | Punboxed_vector _ | Punboxed_mask | Paddressable _ ->
     [| L.mixed_block_element_of_layout layout |]
   | Ptop ->
     Misc.fatal_errorf "block_shape_for_boxing: %s: Ptop layout" prim_name
