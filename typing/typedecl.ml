@@ -2417,9 +2417,7 @@ let compute_repr_summary env lbls =
             | Void ->
                 repr_summary.voids <- true
             | Addressable repr ->
-              (* CR box: This may have to be updated once addressability affects
-                 boxed representations *)
-              summarize repr
+                summarize repr
           in
           summarize repr
           end)
