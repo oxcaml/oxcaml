@@ -78,9 +78,10 @@ end)
 
 let () =
   (* Low: 5 even, 5 odd, 10 near, 80 far. High: 15 even, 15 odd, 30 near, 20
-     far. *)
-  let a = Array.init 100 (fun i -> i) in
-  let b = Array.init 80 (fun i -> i) in
+     far. Not inlined, as the blocks of [Array.init] depend on whether arrays of
+     floats are flat. *)
+  let a = (Array.init [@inlined never]) 100 (fun i -> i) in
+  let b = (Array.init [@inlined never]) 80 (fun i -> i) in
   let low, high =
     trace ~append:false Sys.argv.(1) (fun () -> Low.run a, High.run b)
   in
