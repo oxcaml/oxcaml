@@ -106,16 +106,14 @@ and strengthen_lazy_sig' ~aliasable sg p =
                 type_manifest = manif;
                 type_ikind =
                   Types.ikinds_todo
-                    (Format_doc.asprintf "strengthen abstract path=%a"
-                       Path.print path)
+                    ("strengthen abstract path=" ^ Path.name path)
               }
             end else begin
               { decl with
                 type_manifest = manif;
                 type_ikind =
                   Types.ikinds_todo
-                    (Format_doc.asprintf "strengthen manifest path=%a"
-                       Path.print path)
+                    ("strengthen manifest path=" ^ Path.name path)
               }
             end
       in
@@ -623,8 +621,8 @@ let enrich_typedecl env p id decl =
                       type_manifest = Some orig_ty_unboxed;
                       type_ikind =
                         Types.ikinds_todo
-                          (Format_doc.asprintf "enrich unboxed path=%a"
-                             Path.print (Path.unboxed_version p))
+                          ("enrich unboxed path="
+                           ^ Path.name (Path.unboxed_version p))
                     })
                   decl.type_unboxed_version
               in
@@ -633,7 +631,7 @@ let enrich_typedecl env p id decl =
                 type_unboxed_version;
                 type_ikind =
                   Types.ikinds_todo
-                    (Format_doc.asprintf "enrich manifest path=%a" Path.print p)
+                    ("enrich manifest path=" ^ Path.name p)
               }
         end
 

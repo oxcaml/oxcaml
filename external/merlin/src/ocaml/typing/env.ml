@@ -1701,8 +1701,7 @@ and find_type_unboxed_version path env seen =
       type_jkind = Jkind.Builtin.any ~why:Dummy_jkind;
       type_ikind =
         Types.ikinds_todo
-          (Format_doc.asprintf
-             "env unboxed Tbox manifest path=%a" Path.print path);
+          ("env unboxed Tbox manifest path=" ^ Path.name path);
       type_private = decl.type_private;
       type_manifest = Some inner;
       type_variance = decl.type_variance;
@@ -1750,7 +1749,7 @@ and find_type_unboxed_version path env seen =
       type_jkind = jkind;
       type_ikind =
         Types.ikinds_todo
-          (Format_doc.asprintf "env unboxed alias path=%a" Path.print path);
+          ("env unboxed alias path=" ^ Path.name path);
       type_private = decl.type_private;
       type_manifest = Some man;
       type_variance = decl.type_variance;
