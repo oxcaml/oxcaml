@@ -42,12 +42,12 @@ let full_gc () =
 let non_preemptible f =
   match_with f ()
     { retc = Fun.id; exnc = raise;
-      effc = (fun (type a) (_ : a Effect.t) -> None) }
+      effc = (fun (type a) (_ : a Effect.t) -> Null) }
 
 let preemptible f =
   Preemptible.match_with f ()
     { retc = Fun.id; exnc = raise;
-      effc = (fun (type a) (_ : a Effect.t) -> None);
+      effc = (fun (type a) (_ : a Effect.t) -> Null);
       tickc = This (fun () -> Continue) }
 
 (* A monotonic phase counter for sequencing two threads. *)

@@ -40,5 +40,5 @@ let _ =
     printf "[Caml] Return from caml_to_c\n%!") ()
   { effc = fun (type a) (e : a t) ->
       match e with
-      | E -> Some (fun k -> printf "[Caml] Caught effect\n%!")
-      | _ -> None }
+      | E -> This (fun k -> printf "[Caml] Caught effect\n%!")
+      | _ -> Null }

@@ -16,17 +16,17 @@ let twice () =
   Effect.Deep.match_with (fun () -> Effect.perform Y) ()
     { retc = Fun.id; exnc = raise;
       effc = (fun (type a) (e : a Effect.t) -> match e with
-        | Y -> Some (fun (k : (a, _) Effect.Deep.continuation) ->
-            Effect.Deep.continue k ();
-            (try Effect.Deep.continue k ()
+        | Y -> This (fun (k : (a, _) Effect.Deep.continuation) ->
+            Effect.Deep.continue (Obj.magic_unique k) ();
+            (try Effect.Deep.continue (Obj.magic_unique k) ()
              with Effect.Continuation_already_resumed -> ());
-            (try Effect.Deep.discontinue k Exit
+            (try Effect.Deep.discontinue (Obj.magic_unique k) Exit
              with Effect.Continuation_already_resumed -> ());
             (try
-               Effect.Deep.discontinue_with_backtrace k Exit
+               Effect.Deep.discontinue_with_backtrace (Obj.magic_unique k) Exit
                  (Printexc.get_raw_backtrace ())
              with Effect.Continuation_already_resumed -> ()))
-        | _ -> None) }
+        | _ -> Null) }
 
 let () =
   let d =

@@ -48,8 +48,8 @@ let incr () = set (get () + 1)
 let run_state (f : unit -> 'a) : int -> 'a * int =
   match f () with
   | v -> (fun s -> (v, s))
-  | effect Get, k -> (fun s -> continue k s s)
-  | effect Set n, k -> (fun _ -> continue k () n)
+  | effect Get, k -> (fun s -> (continue (Obj.magic_unique k) s) s)
+  | effect Set n, k -> (fun _ -> (continue (Obj.magic_unique k) ()) n)
 
 let _ =
   run_state
@@ -64,8 +64,8 @@ exception Abort
 let transaction (f : unit -> unit) : unit =
   begin match f () with
   | () -> (fun s -> set s)
-  | effect Get, k -> (fun s -> continue k s s)
-  | effect Set n, k -> (fun _ -> continue k () n)
+  | effect Get, k -> (fun s -> (continue (Obj.magic_unique k) s) s)
+  | effect Set n, k -> (fun _ -> (continue (Obj.magic_unique k) ()) n)
   | exception Abort -> (fun _ -> ())
   end (get ())
 

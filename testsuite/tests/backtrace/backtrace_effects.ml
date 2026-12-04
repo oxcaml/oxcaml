@@ -33,12 +33,12 @@ let baz () =
     exnc = (fun e -> raise e);
     effc = fun (type a) (e : a t) ->
       match e with
-      | E -> Some (fun (k : (a, _) continuation) ->
+      | E -> This (fun (k : (a, _) continuation) ->
           print_endline "(** get_continuation_callstack **)";
-          let bt = Deep.get_callstack k 100 in
+          let bt = Deep.get_callstack (borrow_ k) 100 in
           print_string @@ Printexc.raw_backtrace_to_string bt;
           continue k ())
-      | _ -> None }
+      | _ -> Null }
 
 let _ = baz ()
 

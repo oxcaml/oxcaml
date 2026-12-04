@@ -1,5 +1,6 @@
 (* TEST
- toplevel;
+ reason = "Double-resumption is now rejected statically by uniqueness";
+ skip;
 *)
 
 (* https://github.com/ocaml-multicore/ocaml-multicore/issues/479 *)
@@ -33,7 +34,7 @@ let iter2gen : _ iter2gen = fun iter c ->
       exnc = (fun e -> raise e);
       effc = fun (type a) (e : a t) ->
         match e with
-        | Hold -> Some (fun (k : (a,_) continuation) ->
+        | Hold -> This (fun (k : (a,_) continuation) ->
             fun () ->
               let x = !r in
               Printf.printf "Hold %s\n%!" (
@@ -42,7 +43,7 @@ let iter2gen : _ iter2gen = fun iter c ->
                 | Some x->string_of_int x);
               continue k ();
               x)
-        | e -> None }
+        | e -> Null }
    in
    fun () -> next();;
 

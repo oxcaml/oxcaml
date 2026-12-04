@@ -42,7 +42,7 @@ let[@inline never] f1 () =
         42
       )
       ()
-      { effc = (fun (type a) (_eff: a t) -> None) }
+      { effc = (fun (type a) (_eff: a t) -> Null) }
   in
   assert (result = 42)
 
@@ -60,7 +60,7 @@ let[@inline never] f2 () =
         42
       )
       ()
-      { effc = (fun (type a) (_eff: a t) -> None) }
+      { effc = (fun (type a) (_eff: a t) -> Null) }
   in
   (* The allocation of the triple should not have affected the local stack
      offset here. *)
@@ -90,7 +90,7 @@ let[@inline never] f3 () =
           | Eff_f3 () ->
             (* This is like the check on the penultimate line of [f3] below *)
             expect_local_stack_offset 3;
-            Some (fun (k: (a, _) continuation) ->
+            This (fun (k: (a, _) continuation) ->
               (* Ditto *)
               expect_local_stack_offset 3;
               continue k ())
@@ -123,7 +123,7 @@ let[@inline never] f4 () =
           match eff with
           | Eff_f4 () ->
             expect_local_stack_offset 3;
-            Some (fun (k: (a, _) continuation) ->
+            This (fun (k: (a, _) continuation) ->
               (* Ditto *)
               expect_local_stack_offset 3;
               raise Exn_f4)
@@ -159,7 +159,7 @@ let[@inline never] f5 () =
           match eff with
           | Eff_f5 () ->
             expect_local_stack_offset 3;
-            Some (fun (k: (a, _) continuation) ->
+            This (fun (k: (a, _) continuation) ->
               (* Ditto *)
               expect_local_stack_offset 3;
               continue k ())
@@ -194,11 +194,11 @@ let[@inline never] g1' () =
     { effc = fun (type a) (eff: a t) ->
         Gc.compact ();
         match eff with
-        | Xchg n -> Some (fun (k: (a, _) continuation) ->
+        | Xchg n -> This (fun (k: (a, _) continuation) ->
             Gc.compact ();
             let q = opaque (stack_ (opaque 10, opaque 20)) in
             continue k (n + fst q))
-        | _ -> None
+        | _ -> Null
     }
 
 let g1 () = assert (g1' () = 123)

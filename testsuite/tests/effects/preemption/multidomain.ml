@@ -28,16 +28,16 @@ let () =
                 ignore (Sys.opaque_identity n)
               done)
             () { effc = (fun (type a) (e : a t) -> match e with
-              | Bump n -> Some (fun (k : (a,_) continuation) ->
+              | Bump n -> This (fun (k : (a,_) continuation) ->
                 let _ = Sys.opaque_identity (ref (n+1)) in
                 continue k (n + 1))
-              | _ -> None) })
+              | _ -> Null) })
           ()
           { effc = (fun (type a) (e : a t) -> match e with
-            | Preemption -> Some (fun (k : (a,_) continuation) ->
+            | Preemption -> This (fun (k : (a,_) continuation) ->
               Gc.full_major ();
               continue k ())
-            | _ -> None) };
+            | _ -> Null) };
         ());
       ())) in
   Unix.sleepf 10.0;

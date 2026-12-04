@@ -11,7 +11,7 @@ let make_dead_cont () =
   Effect.Deep.match_with callback_minor () {
     retc = ignore;
     exnc = raise;
-    effc = fun _ -> None
+    effc = fun _ -> Null
   }
 
 let () =

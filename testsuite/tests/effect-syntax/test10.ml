@@ -26,7 +26,7 @@ let rec e i =
   begin match d i with
   | v -> v
   | effect Peek, k ->
-          ignore (Deep.get_callstack k 100);
+          ignore (Deep.get_callstack (borrow_ k) 100);
           continue k 42
   end
 

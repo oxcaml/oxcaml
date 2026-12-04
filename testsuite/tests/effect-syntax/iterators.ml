@@ -40,7 +40,7 @@ type _ eff += Next_prime : int -> unit eff
 let gen_primes : int Seq.t =
   match iter_primes (fun n -> perform (Next_prime n)) with
   | () -> Seq.empty
-  | effect Next_prime n, k -> fun () -> Seq.Cons(n, continue k ())
+  | effect Next_prime n, k -> fun () -> Seq.Cons(n, continue (Obj.magic_unique k) ())
 
 let same_sequences (s1: 'a Seq.t) (s2: 'a Seq.t) =
   Seq.for_all2 (=) s1 s2
@@ -58,7 +58,7 @@ let iterator_to_sequence
     let gen coll =
       match iter (fun elt -> perform (Next elt)) coll with
       | () -> Seq.empty
-      | effect Next elt, k -> fun () -> Seq.Cons(elt, continue k ())
+      | effect Next elt, k -> fun () -> Seq.Cons(elt, continue (Obj.magic_unique k) ())
   end in I2S.gen
 
 (** Application: the "same fringe" problem. *)

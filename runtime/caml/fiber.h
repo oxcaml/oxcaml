@@ -50,6 +50,11 @@ struct stack_handler {
 struct cached_stack;
 
 struct stack_info {
+  header_t cont_header;
+  value cont_fiber;
+  value cont_last_fiber;
+  value cont_gc_regs;
+
   union {
     /* While the stack is in use. */
     struct {
@@ -102,6 +107,10 @@ struct stack_info {
   /* Whether the fiber was allocated by [caml_alloc_stack_preemptible]. */
   bool is_preemptible;
 
+
+  /* Set when unmapping is deferred until [caml_sweep_stacks_from_stw]. */
+  atomic_bool pending_free;
+
   /* NULL for a stack whose data is in ordinary stack memory. For an
      "idle" stack -- one whose data has been copied into a malloced
      buffer while its continuation sits on the major heap (see the
@@ -110,13 +119,30 @@ struct stack_info {
      stack-internal pointers when the stack is woken. Last, so that the
      assembly code's field offsets are unaffected. */
   void* idled_from_high;
+
+  atomic_uintnat mark_cycle;
+  atomic_uintnat compact_cycle;
+  atomic_uintnat dirty_minor_cycle;
+  atomic_uintnat minor_scan_cycle;
+  struct stack_info* all_prev;
+  struct stack_info* all_next;
+
+  /* Prevents concurrent [caml_scan_stack] during minor GC and major marking. */
+  atomic_uintnat scan_lock;
+
+#ifdef STACK_GUARD_PAGES
+  /* The base address of ordinary stack region for a non-idled stack or malloced
+     buffer for an idled stack. */
+  void* base;
+#endif
 };
 
 #ifdef STACK_GUARD_PAGES
-// The OCaml stack starts after the stack_info and guard pages
-#define Stack_base(stk) ((value*)(((char*) (stk)) + 2 * caml_plat_pagesize))
+// The OCaml stack starts after the guard page
+#define Stack_base(stk) \
+  ((value*)(((char*) (stk)->base) + caml_plat_pagesize))
 // We can assume that mmap returns page-aligned addresses.
-#define Protected_stack_page(block) (((char*) (block)) + caml_plat_pagesize)
+#define Protected_stack_page(block) ((char*) (block)->base)
 #else
 #define Stack_base(stk) ((value*)(stk + 1))
 #endif
@@ -448,6 +474,28 @@ caml_rewrite_exception_stack(struct stack_info *old_stack,
 #define Cont_fiber(cont)      Field(cont, 0)
 #define Cont_last_fiber(cont) Field(cont, 1)
 #define Cont_gc_regs(cont)    Field(cont, 2)
+
+#define Embedded_cont_hd \
+  Caml_out_of_heap_header_with_reserved(3, Cont_tag, 1)
+#define Is_embedded_cont(v) (Hd_val(v) == Embedded_cont_hd)
+#define Stack_of_embedded_cont(cont) \
+  ((struct stack_info *)((char *)(cont) - offsetof(struct stack_info, cont_fiber)))
+#define Embedded_cont_of_stack(stk) ((value)&(stk)->cont_fiber)
+
+void caml_sweep_stacks_from_stw(void);
+
+Caml_inline void caml_stack_scan_lock(struct stack_info* stk)
+{
+  while (atomic_exchange_explicit(&stk->scan_lock, 1,
+                                  memory_order_acquire)) {
+    cpu_relax();
+  }
+}
+
+Caml_inline void caml_stack_scan_unlock(struct stack_info* stk)
+{
+  atomic_store_explicit(&stk->scan_lock, 0, memory_order_release);
+}
 
 /* Consume a continuation, returning Val_ptr(stack)
 

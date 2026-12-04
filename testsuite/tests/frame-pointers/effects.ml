@@ -23,7 +23,7 @@ let[@inline never] f () =
   fp_backtrace Sys.argv.(0);
   v + 1
 
-let h (type a) (eff : a t) : ((a, 'b) continuation -> 'b) option =
+let h (type a) (eff : a t) : ((a, 'b) continuation @ unique -> 'b) or_null =
   let[@inline never] h_effect_e v k =
     printf "# caught effect (E %d). continuing...\n%!" v;
     fp_backtrace Sys.argv.(0);
@@ -33,8 +33,8 @@ let h (type a) (eff : a t) : ((a, 'b) continuation -> 'b) option =
     v + 1
   in
   match eff with
-  | E v -> Some (h_effect_e v)
-  | e -> None
+  | E v -> This (h_effect_e v)
+  | e -> Null
 
 
 let v =

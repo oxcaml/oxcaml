@@ -20,7 +20,7 @@ let run main =
   let enqueue k = Queue.push k run_q in
   let rec dequeue () =
     if Queue.is_empty run_q then `Finished
-    else continue (Queue.pop run_q) ()
+    else continue (Obj.magic_unique (Queue.pop run_q)) ()
   in
   let rec spawn (f : Handler.t @ local -> string) =
     match_with (fun h () -> f h) ()
@@ -32,13 +32,13 @@ let run main =
         | e -> raise e);
       effc = fun (type a) (e : a t) ->
         match e with
-        | Yield -> Some (fun (k : (a, _) continuation) ->
+        | Yield -> This (fun (k : (a, _) continuation) ->
             say ","; enqueue k; dequeue ())
-        | Fork f -> Some (fun (k : (a, _) continuation) ->
+        | Fork f -> This (fun (k : (a, _) continuation) ->
             say "+"; enqueue k; spawn f)
-        | Ping -> Some (fun (k : (a, _) continuation) ->
+        | Ping -> This (fun (k : (a, _) continuation) ->
             say "["; discontinue k Pong)
-        | _ -> None }
+        | _ -> Null }
   in
   spawn main
 
@@ -54,8 +54,8 @@ let test h =
           | e -> raise e);
         effc = fun (type a) (e : a t) ->
           match e with
-          | Yield -> Some (fun (k : (a,_) continuation) -> failwith "what?")
-          | _ -> None }
+          | Yield -> This (fun (k : (a,_) continuation) -> failwith "what?")
+          | _ -> Null }
      end;
      raise E));
   Effect.Safe.perform h (Fork (fun _h -> say "B"; "ok"));

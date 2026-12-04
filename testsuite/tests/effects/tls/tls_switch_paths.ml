@@ -31,7 +31,7 @@ let forward_all ~expect =
     effc = (fun (type a) (_ : a Effect.t) ->
       (* The handler of a fiber runs on the fiber's parent. *)
       assert (get () = expect);
-      None) }
+      Null) }
 
 (* thread -> F0 (non-owner, handles [Outer]) -> P (owner, forwards)
    -> N (non-owner, handles [Inner], forwards the rest). *)
@@ -55,29 +55,29 @@ let multi_hop () =
                 (* Runs on P. *)
                 assert (get () = "P" || get () = "P-inner");
                 match e with
-                | Inner -> Some (fun (k' : (a, _) continuation) ->
+                | Inner -> This (fun (k' : (a, _) continuation) ->
                     set "P-inner";
                     continue k' ())
-                | _ -> None) };
+                | _ -> Null) };
           assert (get () = "P-inner"))
         ()
         { retc = Fun.id; exnc = raise;
           effc = (fun (type a) (_ : a Effect.t) ->
             (* Runs on F0, which shares the thread's state. *)
             assert (get () = "thread");
-            None);
+            Null);
           tickc = This (fun () -> Continue) };
       assert (get () = "outer-handler"))
     ()
     { retc = Fun.id; exnc = raise;
       effc = (fun (type a) (e : a Effect.t) ->
         match e with
-        | Outer -> Some (fun (k' : (a, _) continuation) ->
+        | Outer -> This (fun (k' : (a, _) continuation) ->
             (* Runs on the thread. *)
             assert (get () = "thread");
             set "outer-handler";
             continue k' ())
-        | _ -> None) };
+        | _ -> Null) };
   assert (get () = "outer-handler")
 
 (* An unhandled effect is raised as [Effect.Unhandled] in the performer,
@@ -103,7 +103,7 @@ let unhandled () =
     { retc = Fun.id; exnc = raise;
       effc = (fun (type a) (_ : a Effect.t) ->
         assert (get () = "thread");
-        None);
+        Null);
       tickc = This (fun () -> Continue) };
   assert (get () = "thread")
 
@@ -113,7 +113,7 @@ let suspend_then resume =
   { Preemptible.retc = Fun.id; exnc = raise;
     effc = (fun (type a) (e : a Effect.t) ->
       match e with
-      | Suspend -> Some (fun (k' : (a, _) continuation) ->
+      | Suspend -> This (fun (k' : (a, _) continuation) ->
           assert (get () = "thread");
           set "handler";
           match resume with
@@ -121,7 +121,7 @@ let suspend_then resume =
           | Discontinue -> discontinue k' Exit
           | Discontinue_with_backtrace ->
             discontinue_with_backtrace k' Exit (Printexc.get_callstack 1))
-      | _ -> None);
+      | _ -> Null);
     tickc = This (fun () -> Continue) }
 
 let discontinue_paths () =
@@ -156,7 +156,7 @@ let exception_paths () =
           assert (e = Exit);
           assert (get () = "thread");
           "raised");
-        effc = (fun (type a) (_ : a Effect.t) -> None);
+        effc = (fun (type a) (_ : a Effect.t) -> Null);
         tickc = This (fun () -> Continue) }
   in
   assert (r = "raised");
@@ -167,7 +167,7 @@ let exception_paths () =
       ()
       { retc = (fun () -> assert (get () = "thread"); "returned");
         exnc = raise;
-        effc = (fun (type a) (_ : a Effect.t) -> None);
+        effc = (fun (type a) (_ : a Effect.t) -> Null);
         tickc = This (fun () -> Continue) }
   in
   assert (r = "returned");
@@ -178,7 +178,7 @@ let exception_paths () =
          match_with (fun () -> set "N"; raise Exit) ()
            { retc = Fun.id;
              exnc = (fun e -> assert (get () = "N"); raise e);
-             effc = (fun (type a) (_ : a Effect.t) -> None) }
+             effc = (fun (type a) (_ : a Effect.t) -> Null) }
        with
        | () -> assert false
        | exception Exit -> assert (get () = "N"));

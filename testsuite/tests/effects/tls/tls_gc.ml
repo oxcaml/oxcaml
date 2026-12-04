@@ -42,7 +42,7 @@ let full_gc () =
 let non_preemptible f =
   match_with f ()
     { retc = Fun.id; exnc = raise;
-      effc = (fun (type a) (_ : a Effect.t) -> None) }
+      effc = (fun (type a) (_ : a Effect.t) -> Null) }
 
 (* Runs [f] in a preemptible fiber whose [Suspend]s run [on_suspend] on the
    parent before resuming. *)
@@ -51,10 +51,10 @@ let preemptible ~on_suspend f =
     { retc = Fun.id; exnc = raise;
       effc = (fun (type a) (e : a Effect.t) ->
         match e with
-        | Suspend -> Some (fun (k' : (a, _) continuation) ->
+        | Suspend -> This (fun (k' : (a, _) continuation) ->
             on_suspend ();
             continue k' ())
-        | _ -> None);
+        | _ -> Null);
       tickc = This (fun () -> Continue) }
 
 (* The suspended fiber's stack holds the only reference to its state. *)
@@ -77,10 +77,10 @@ let stashed_owner () =
       { retc = Fun.id; exnc = raise;
         effc = (fun (type a) (e : a Effect.t) ->
           match e with
-          | Suspend -> Some (fun (k' : (a, _) continuation) ->
+          | Suspend -> This (fun (k' : (a, _) continuation) ->
               stash := Some k';
               "suspended")
-          | _ -> None);
+          | _ -> Null);
         tickc = This (fun () -> Continue) }
   in
   assert (r = "suspended");
@@ -89,7 +89,7 @@ let stashed_owner () =
   match !stash with
   | None -> assert false
   | Some k' ->
-    assert (continue k' () = payload "stashed");
+    assert (continue (Obj.magic_unique k') () = payload "stashed");
     assert (TLS.get k = payload "thread")
 
 (* GC while a non-owner fiber runs inside an owner: the cache and the
@@ -126,16 +126,16 @@ let many_suspended () =
         { retc = Fun.id; exnc = raise;
           effc = (fun (type a) (e : a Effect.t) ->
             match e with
-            | Suspend -> Some (fun (k' : (a, _) continuation) ->
+            | Suspend -> This (fun (k' : (a, _) continuation) ->
                 stash := k' :: !stash;
                 "suspended")
-            | _ -> None);
+            | _ -> Null);
           tickc = This (fun () -> Continue) }
     in
     assert (r = "suspended")
   done;
   full_gc ();
-  List.iter (fun k' -> assert (continue k' () = "done")) !stash
+  List.iter (fun k' -> assert (continue (Obj.magic_unique k') () = "done")) !stash
 
 (* The thread's own state: GC with it cached, then switch to a fiber and
    back (which recomputes the cache from the main stack). *)

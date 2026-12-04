@@ -45,13 +45,13 @@ let () =
           (fun (type a) (e : a Effect.t) ->
             match e with
             | Pause ->
-              Some
+              This
                 (fun (k : (a, _) continuation) -> pending := k :: !pending)
-            | _ -> None) }
+            | _ -> Null) }
   done;
   churn 100_000;
   Gc.full_major ();
-  List.iter (fun k -> continue k ()) !pending;
+  List.iter (fun k -> continue (Obj.magic_unique k) ()) !pending;
   Gc.compact ();
   ignore (read_poll cursor callbacks None);
   let received ev = Hashtbl.find_opt counters_tbl ev |> Option.is_some in

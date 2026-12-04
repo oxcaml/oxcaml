@@ -14,8 +14,8 @@ let handle comp =
   try_with comp ()
   { effc = fun (type a) (e : a t) ->
       match e with
-      | E -> Some (fun (k : (a,_) continuation) -> continue k 10)
-      | _ -> None }
+      | E -> This (fun (k : (a,_) continuation) -> continue k 10)
+      | _ -> Null }
 
 let () =
   handle (fun () ->

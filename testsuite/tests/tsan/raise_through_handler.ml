@@ -33,7 +33,7 @@ let [@inline never] f () =
   print_endline "Computation, leaving f";
   v + 1
 
-let effh : type a. a t -> ((a, 'b) continuation -> 'b) option = fun _ -> None
+let effh : type a. a t -> ((a, 'b) continuation @ unique -> 'b) or_null = fun _ -> Null
 
 let[@inline never] main () =
   print_endline "Let's work!";

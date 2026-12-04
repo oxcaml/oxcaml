@@ -12,13 +12,13 @@ let f () =
   printf "perform returns %d\n%!" v;
   v + 1
 
-let h : type a. a t -> ((a, 'b) continuation -> 'b) option = function
-  | E v -> Some (fun k ->
+let h : type a. a t -> ((a, 'b) continuation @ unique -> 'b) or_null = function
+  | E v -> This (fun k ->
       printf "caught effect (E %d). continuing..\n%!" v;
       let v = continue k (v + 1) in
       printf "continue returns %d\n%!" v;
       v + 1)
-  | e -> None
+  | e -> Null
 
 let v =
   match_with f ()

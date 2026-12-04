@@ -1943,26 +1943,11 @@ void caml_interrupt_self(void)
 */
 #ifdef NATIVE_CODE
 void caml_domain_setup_preemption(void) {
-  CAMLparam0();
-  CAMLlocal1(cont);
   /* Check if there is a pending preemption */
   if (Caml_state->preemption != Val_long(1)) {
-    CAMLreturn0;
+    return;
   }
-  cont = caml_alloc_3(Cont_tag, Val_ptr(NULL), Val_ptr(NULL), Val_ptr(NULL));
-  /* Check if there is still a pending preemption. This might not be true if the
-     caml_alloc_3 also called the GC, which itself called
-  `  caml_domain_setup_preemption`. */
-  if (Caml_state->preemption != Val_long(1)) {
-    CAMLreturn0;
-  }
-#ifdef DEBUG
-  Field(cont, 0) = Debug_free_minor;
-  Field(cont, 1) = Debug_free_minor;
-  Field(cont, 2) = Debug_free_minor;
-#endif
-  Caml_state->preemption = cont;
-  CAMLreturn0;
+  Caml_state->preemption = Embedded_cont_of_stack(Caml_state->current_stack);
 }
 #endif
 

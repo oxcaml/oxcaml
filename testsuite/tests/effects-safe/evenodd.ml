@@ -14,8 +14,8 @@ let rec even n =
   else try_with (fun _h n -> odd n) (n-1)
        { effc = fun (type a) (e : a t) ->
            match e with
-           | E -> Some (fun k -> assert false)
-           | _ -> None }
+           | E -> This (fun k -> assert false)
+           | _ -> Null }
 and odd n =
   if n = 0 then false
   else even (n-1)

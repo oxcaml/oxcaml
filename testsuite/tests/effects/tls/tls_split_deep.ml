@@ -21,7 +21,7 @@ let plain_key = TLS.new_key (fun () -> "init")
 
 let handler () =
   { Preemptible.retc = Fun.id; exnc = raise;
-    effc = (fun (type a) (_ : a Effect.t) -> None);
+    effc = (fun (type a) (_ : a Effect.t) -> Null);
     tickc = This (fun () -> Continue) }
 
 let () =
@@ -49,6 +49,6 @@ let () =
       assert (TLS.get plain_key = "parent"))
     ()
     { retc = Fun.id; exnc = raise;
-      effc = (fun (type a) (_ : a Effect.t) -> None) };
+      effc = (fun (type a) (_ : a Effect.t) -> Null) };
 
   print_endline "OK"

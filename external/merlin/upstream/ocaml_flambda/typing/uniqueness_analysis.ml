@@ -1511,6 +1511,8 @@ module Usage_forest : sig
   (** Update the usage at a specific path by applying a function *)
   val update : f:(Usage.t -> Usage.t) -> Path.t -> t -> t
 
+  val remove_root : Path.t -> t -> t
+
   val print : Format.formatter -> t -> unit
 end = struct
   module Root_id = struct
@@ -1624,6 +1626,9 @@ end = struct
         | Some tree -> Some (Usage_tree.update ~f tree_path tree))
       forest
 
+  let remove_root ((root_id, _tree_path) : Path.t) (forest : t) : t =
+    Root_id.Map.remove root_id forest
+
   let print ppf t =
     let open Format in
     let module M = Print_utils.Map (Root_id.Map) in
@@ -1683,6 +1688,8 @@ module Paths : sig
   val mark : Usage.t -> Learned_tags.t -> Overwrites.t -> t -> UF.t
 
   val fresh : unit -> t
+
+  val of_path : UF.Path.t -> t
 
   val choose : t -> t -> t
 
@@ -1749,6 +1756,8 @@ end = struct
     UF.chooses (List.map (UF.singleton usage learned overwrites) t)
 
   let fresh () = [UF.Path.fresh_root ()]
+
+  let of_path p = [p]
 
   let mark_implicit_borrow_memory_address occ access paths =
     mark
@@ -2924,8 +2933,21 @@ and check_uniqueness_cases_gen :
   let uf_cases =
     List.map2
       (fun ext case ->
-        check_uniqueness_exp ~borrows ~overwrite:None (Ienv.extend ienv ext)
-          case.c_rhs)
+        match case.c_cont with
+        | None ->
+          check_uniqueness_exp ~borrows ~overwrite:None (Ienv.extend ienv ext)
+            case.c_rhs
+        | Some id ->
+          let root = UF.Path.fresh_root () in
+          let ext =
+            Ienv.Extension.conjuncts
+              [ext; Ienv.Extension.singleton id (Paths.of_path root)]
+          in
+          let uf =
+            check_uniqueness_exp ~borrows ~overwrite:None (Ienv.extend ienv ext)
+              case.c_rhs
+          in
+          UF.remove_root root uf)
       exts cases
   in
   let uf_lhss, uf_guards = List.split uf_pats in

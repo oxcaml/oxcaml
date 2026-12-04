@@ -584,6 +584,6 @@ let[@inline never] [@local never] f_fiber_inner (x : int) = x + 1
 let[@inline never] [@local never] f_fiber () =
   Sys.opaque_identity
     (Effect.Deep.match_with f_fiber_inner 41
-       { retc = Fun.id; exnc = raise; effc = (fun _ -> None) })
+       { retc = Fun.id; exnc = raise; effc = (fun _ -> Null) })
 
 let _ = f_fiber ()

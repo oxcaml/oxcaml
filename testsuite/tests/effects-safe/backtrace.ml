@@ -50,9 +50,9 @@ let main () =
       print_raw_backtrace stdout (get_raw_backtrace ()));
     effc = fun (type a) (e : a t) ->
       match e with
-      | Wait -> Some (fun (k : (a, _) continuation) ->
+      | Wait -> This (fun (k : (a, _) continuation) ->
           discontinue_with_backtrace k x bt)
-      | _ -> None }
+      | _ -> Null }
 
 let _ = main ()
 

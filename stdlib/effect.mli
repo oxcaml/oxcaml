@@ -78,14 +78,14 @@ module Deep : sig
   (** [('a,'b) continuation] is a delimited continuation that expects a ['a]
       value and returns a ['b] value. *)
 
-  val continue: ('a, 'b) continuation -> 'a -> 'b
+  val continue: ('a, 'b) continuation @ unique -> 'a -> 'b
   (** [continue k x] resumes the continuation [k] by passing [x] to [k].
 
       @raise Continuation_already_resumed if the continuation has already been
       resumed.
       @raise Out_of_fibers if insufficient stacks are available. *)
 
-  val discontinue: ('a, 'b) continuation -> exn -> 'b
+  val discontinue: ('a, 'b) continuation @ unique -> exn -> 'b
   (** [discontinue k e] resumes the continuation [k] by raising the
       exception [e] in [k].
 
@@ -94,7 +94,7 @@ module Deep : sig
       @raise Out_of_fibers if insufficient stacks are available. *)
 
   val discontinue_with_backtrace:
-    ('a, 'b) continuation -> exn -> Printexc.raw_backtrace -> 'b
+    ('a, 'b) continuation @ unique -> exn -> Printexc.raw_backtrace -> 'b
   (** [discontinue_with_backtrace k e bt] resumes the continuation [k] by
       raising the exception [e] in [k] using [bt] as the origin for the
       exception.
@@ -106,7 +106,7 @@ module Deep : sig
   type ('a,'b) handler =
     { retc: 'a -> 'b;
       exnc: exn -> 'b;
-      effc: 'c.'c t -> (('c,'b) continuation -> 'b) option }
+      effc: 'c.'c t -> (('c,'b) continuation @ unique -> 'b) or_null }
   (** [('a,'b) handler] is a handler record with three fields -- [retc]
       is the value handler, [exnc] handles exceptions, and [effc] handles the
       effects performed by the computation enclosed by the handler. *)
@@ -117,7 +117,7 @@ module Deep : sig
       @raise Out_of_fibers if unable to allocate a fiber. *)
 
   type 'a effect_handler =
-    { effc: 'b. 'b t -> (('b, 'a) continuation -> 'a) option }
+    { effc: 'b. 'b t -> (('b, 'a) continuation @ unique -> 'a) or_null }
   (** ['a effect_handler] is a deep handler with an identity value handler
       [fun x -> x] and an exception handler that raises any exception
       [fun e -> raise e]. *)
@@ -150,13 +150,13 @@ module Deep : sig
         { retc: Handler.t @ local -> 'a -> 'b;
           exnc: Handler.t @ local -> exn -> 'b;
           effc: 'c. Handler.t @ local -> 'c t
-                -> (('c,'b) continuation -> 'b) option @ local }
+                -> (('c,'b) continuation @ unique -> 'b) or_null }
       (** Like {!Deep.handler}, but each callback receives a {!Handler.t} token,
           allowing them to perform effects. *)
 
       type 'a effect_handler =
         { effc: 'b. Handler.t @ local -> 'b t
-                -> (('b,'a) continuation -> 'a) option @ local }
+                -> (('b,'a) continuation @ unique -> 'a) or_null }
       (** Like {!Deep.effect_handler}, but [effc] receives a {!Handler.t} token,
           allowing it to perform effects. *)
 
@@ -194,7 +194,7 @@ module Deep : sig
     type ('a,'b) handler =
         { retc: 'a -> 'b;
           exnc: exn -> 'b;
-          effc: 'c.'c t -> (('c,'b) continuation -> 'b) option;
+          effc: 'c.'c t -> (('c,'b) continuation @ unique -> 'b) or_null;
           tickc: (unit -> tick_outcome) or_null }
     (** [('a,'b) handler] is a handler record with four fields -- [retc]
         is the value handler, [exnc] handles exceptions, [effc] handles the
@@ -242,7 +242,7 @@ module Deep : sig
             { retc: Handler.t @ local -> 'a -> 'b;
               exnc: Handler.t @ local -> exn -> 'b;
               effc: 'c. Handler.t @ local -> 'c t
-                    -> (('c,'b) continuation -> 'b) option @ local;
+                    -> (('c,'b) continuation @ unique -> 'b) or_null;
               tickc: (unit -> tick_outcome) or_null }
         (** Like {!Deep.Preemptible.handler}, but [retc], [exnc] and [effc] each
             receive a {!Handler.t} token, allowing them to perform effects.
@@ -267,7 +267,7 @@ module Deep : sig
   end
 
   external get_callstack :
-    ('a,'b) continuation -> int -> Printexc.raw_backtrace =
+    ('a,'b) continuation @ local -> int -> Printexc.raw_backtrace =
     "caml_get_continuation_callstack"
   (** [get_callstack c n] returns a description of the top of the call stack on
       the continuation [c], with at most [n] entries. *)
@@ -280,7 +280,7 @@ module Shallow : sig
   (** [('a,'b) continuation] is a delimited continuation that expects a ['a]
       value and returns a ['b] value. *)
 
-  val fiber : ('a -> 'b) -> ('a, 'b) continuation
+  val fiber : ('a -> 'b) -> ('a, 'b) continuation @ unique
   (** [fiber f] constructs a continuation that runs the computation [f].
 
       @raise Out_of_fibers if unable to allocate a fiber. *)
@@ -288,12 +288,13 @@ module Shallow : sig
   type ('a,'b) handler =
     { retc: 'a -> 'b;
       exnc: exn -> 'b;
-      effc: 'c.'c t -> (('c,'a) continuation -> 'b) option }
+      effc: 'c.'c t -> (('c,'a) continuation @ unique -> 'b) or_null }
   (** [('a,'b) handler] is a handler record with three fields -- [retc]
       is the value handler, [exnc] handles exceptions, and [effc] handles the
       effects performed by the computation enclosed by the handler. *)
 
-  val continue_with : ('c,'a) continuation -> 'c -> ('a,'b) handler -> 'b
+  val continue_with :
+    ('c,'a) continuation @ unique -> 'c -> ('a,'b) handler -> 'b
   (** [continue_with k v h] resumes the continuation [k] with value [v] with
       the handler [h].
 
@@ -302,7 +303,8 @@ module Shallow : sig
       @raise Out_of_fibers if insufficient stacks are available.
    *)
 
-  val discontinue_with : ('c,'a) continuation -> exn -> ('a,'b) handler -> 'b
+  val discontinue_with :
+    ('c,'a) continuation @ unique -> exn -> ('a,'b) handler -> 'b
   (** [discontinue_with k e h] resumes the continuation [k] by raising the
       exception [e] with the handler [h].
 
@@ -312,7 +314,7 @@ module Shallow : sig
    *)
 
   val discontinue_with_backtrace :
-    ('a,'b) continuation -> exn -> Printexc.raw_backtrace ->
+    ('a,'b) continuation @ unique -> exn -> Printexc.raw_backtrace ->
     ('b,'c) handler -> 'c
   (** [discontinue_with k e bt h] resumes the continuation [k] by raising the
       exception [e] with the handler [h] using the raw backtrace [bt] as the
@@ -326,8 +328,9 @@ module Shallow : sig
   module Safe : sig
     (** OxCaml version of [fiber], which provides a [Handler.t @ local] to an
         [unyielding] computation. *)
-    val fiber
-      : (Handler.t @ local -> 'a -> 'b) @ unyielding -> ('a, 'b) continuation
+    val fiber :
+      (Handler.t @ local -> 'a -> 'b) @ unyielding ->
+      ('a, 'b) continuation @ unique
 
     (** Like {!Shallow}, but allow threading [Handler.t @ local]
         for the parent stack to the handler callbacks *)
@@ -336,23 +339,23 @@ module Shallow : sig
         { retc: Handler.t @ local -> 'a -> 'b;
           exnc: Handler.t @ local -> exn -> 'b;
           effc: 'c. Handler.t @ local -> 'c t
-                -> (('c,'a) continuation -> 'b) option @ local }
+                -> (('c,'a) continuation @ unique -> 'b) or_null }
       (** Like {!Shallow.handler}, but each callback receives a {!Handler.t}
           token, allowing them to perform effects. *)
 
       val continue_with
         :  Handler.t @ local
-        -> ('c,'a) continuation -> 'c -> ('a,'b) handler -> 'b
+        -> ('c,'a) continuation @ unique -> 'c -> ('a,'b) handler -> 'b
       (** @raise Out_of_fibers if insufficient stacks are available. *)
 
       val discontinue_with
         :  Handler.t @ local
-        -> ('c,'a) continuation -> exn -> ('a,'b) handler -> 'b
+        -> ('c,'a) continuation @ unique -> exn -> ('a,'b) handler -> 'b
       (** @raise Out_of_fibers if insufficient stacks are available. *)
 
       val discontinue_with_backtrace
         :  Handler.t @ local
-        -> ('a,'b) continuation -> exn -> Printexc.raw_backtrace
+        -> ('a,'b) continuation @ unique -> exn -> Printexc.raw_backtrace
         -> ('b,'c) handler -> 'c
       (** @raise Out_of_fibers if insufficient stacks are available. *)
     end
@@ -376,7 +379,7 @@ module Shallow : sig
     (** [('a,'b) continuation] is a delimited continuation of a preemptible
         fiber that expects a ['a] value and returns a ['b] value. *)
 
-    val fiber : ('a -> 'b) -> ('a, 'b) continuation
+    val fiber : ('a -> 'b) -> ('a, 'b) continuation @ unique
     (** [fiber f] constructs a continuation of a preemptible fiber that runs
         the computation [f].
 
@@ -385,7 +388,7 @@ module Shallow : sig
     type ('a,'b) handler =
         { retc: 'a -> 'b;
           exnc: exn -> 'b;
-          effc: 'c.'c t -> (('c,'a) continuation -> 'b) option;
+          effc: 'c.'c t -> (('c,'a) continuation @ unique -> 'b) or_null;
           tickc: (unit -> tick_outcome) or_null }
     (** [('a,'b) handler] is a handler record with four fields -- [retc]
         is the value handler, [exnc] handles exceptions, [effc] handles the
@@ -395,7 +398,8 @@ module Shallow : sig
         [Preempt], a [Preemption] effect is performed. [tickc] should be
         signal-safe. *)
 
-    val continue_with : ('c,'a) continuation -> 'c -> ('a,'b) handler -> 'b
+    val continue_with :
+      ('c,'a) continuation @ unique -> 'c -> ('a,'b) handler -> 'b
     (** [continue_with k v h] resumes the continuation [k] with value [v] within
         the handler [h].
 
@@ -404,7 +408,8 @@ module Shallow : sig
         @raise Out_of_fibers if insufficient stacks are available.
     *)
 
-    val discontinue_with : ('c,'a) continuation -> exn -> ('a,'b) handler -> 'b
+    val discontinue_with :
+      ('c,'a) continuation @ unique -> exn -> ('a,'b) handler -> 'b
     (** [discontinue_with k e h] resumes the continuation [k] by raising the
         exception [e] within the handler [h].
 
@@ -413,7 +418,7 @@ module Shallow : sig
         @raise Out_of_fibers if insufficient stacks are available.
     *)
 
-    val discontinue_with_backtrace : ('a,'b) continuation -> exn ->
+    val discontinue_with_backtrace : ('a,'b) continuation @ unique -> exn ->
         Printexc.raw_backtrace -> ('b,'c) handler -> 'c
     (** [discontinue_with k e bt h] resumes the continuation [k] by raising the
         exception [e] with the handler [h] using the raw backtrace [bt] as the
@@ -427,8 +432,9 @@ module Shallow : sig
     module Safe : sig
       (** OxCaml version of [fiber], which provides a [Handler.t @ local] to an
           [unyielding] computation. *)
-      val fiber
-        : (Handler.t @ local -> 'a -> 'b) @ unyielding -> ('a, 'b) continuation
+      val fiber :
+        (Handler.t @ local -> 'a -> 'b) @ unyielding ->
+        ('a, 'b) continuation @ unique
 
       (** Like {!Shallow.Preemptible}, but allow threading [Handler.t @ local]
           for the parent stack to the handler callbacks *)
@@ -437,7 +443,7 @@ module Shallow : sig
             { retc: Handler.t @ local -> 'a -> 'b;
               exnc: Handler.t @ local -> exn -> 'b;
               effc: 'c. Handler.t @ local -> 'c t
-                    -> (('c,'a) continuation -> 'b) option @ local;
+                    -> (('c,'a) continuation @ unique -> 'b) or_null;
               tickc: (unit -> tick_outcome) or_null }
         (** Like {!Shallow.Preemptible.handler}, but [retc], [exnc] and [effc]
             each receive a {!Handler.t} token, allowing them to perform effects.
@@ -445,7 +451,7 @@ module Shallow : sig
 
         val continue_with
           :  Handler.t @ local
-          -> ('c,'a) continuation -> 'c -> ('a,'b) handler -> 'b
+          -> ('c,'a) continuation @ unique -> 'c -> ('a,'b) handler -> 'b
         (** [continue_with h k v handler] resumes the continuation [k] with
             value [v] within the handler [handler].
 
@@ -456,7 +462,7 @@ module Shallow : sig
 
         val discontinue_with
           :  Handler.t @ local
-          -> ('c,'a) continuation -> exn -> ('a,'b) handler -> 'b
+          -> ('c,'a) continuation @ unique -> exn -> ('a,'b) handler -> 'b
         (** [discontinue_with h k e handler] resumes the continuation [k] by
             raising the exception [e] within the handler [handler].
 
@@ -467,7 +473,7 @@ module Shallow : sig
 
         val discontinue_with_backtrace
           :  Handler.t @ local
-          -> ('a,'b) continuation -> exn -> Printexc.raw_backtrace
+          -> ('a,'b) continuation @ unique -> exn -> Printexc.raw_backtrace
           -> ('b,'c) handler -> 'c
         (** [discontinue_with_backtrace h k e bt handler] resumes the
             continuation [k] by raising the exception [e] within the handler
@@ -482,15 +488,16 @@ module Shallow : sig
     end
 
     external get_callstack :
-      ('a,'b) continuation -> int -> Printexc.raw_backtrace =
+      ('a,'b) continuation @ local -> int -> Printexc.raw_backtrace =
       "caml_get_continuation_callstack"
     (** [get_callstack c n] returns a description of the top of the call
         stack on the continuation [c], with at most [n] entries. *)
   end
 
   external get_callstack :
-    ('a,'b) continuation -> int -> Printexc.raw_backtrace =
+    ('a,'b) continuation @ local -> int -> Printexc.raw_backtrace =
     "caml_get_continuation_callstack"
   (** [get_callstack c n] returns a description of the top of the call stack on
       the continuation [c], with at most [n] entries. *)
 end
+

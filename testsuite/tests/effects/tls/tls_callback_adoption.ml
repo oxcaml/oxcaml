@@ -47,10 +47,10 @@ let () =
               { retc = Fun.id; exnc = raise;
                 effc = (fun (type a) (e : a Effect.t) ->
                   match e with
-                  | Suspend -> Some (fun (k : (a, _) continuation) ->
+                  | Suspend -> This (fun (k : (a, _) continuation) ->
                       assert (TLS.get k0 = "set-in-callback");
                       continue k ())
-                  | _ -> None);
+                  | _ -> Null);
                 tickc = This (fun () -> Continue) }
           in
           assert (r = "fiber-in-callback"));
@@ -59,7 +59,7 @@ let () =
       Array.iteri (fun i k -> assert (i = TLS.get k)) more_keys)
     ()
     { retc = Fun.id; exnc = raise;
-      effc = (fun (type a) (_ : a Effect.t) -> None) };
+      effc = (fun (type a) (_ : a Effect.t) -> Null) };
 
   (* And at the thread level too. *)
   assert (TLS.get k0 = "set-in-callback");

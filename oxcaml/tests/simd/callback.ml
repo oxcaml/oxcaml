@@ -125,14 +125,14 @@ let eff0 () =
     Effect.Deep.try_with
       (fun () -> Effect.perform E)
       ()
-      { effc = (fun (type a) (_ : a Effect.t) -> None) }
+      { effc = (fun (type a) (_ : a Effect.t) -> Null) }
   with Effect.Unhandled E -> callback ()
 
 let eff1 () =
   Effect.Deep.try_with
     (fun () -> callback ())
     ()
-    { effc = (fun (type a) (_ : a Effect.t) -> None) };
+    { effc = (fun (type a) (_ : a Effect.t) -> Null) };
   callback ()
 
 let eff2 () =
@@ -144,8 +144,8 @@ let eff2 () =
           match e with
           | E ->
             callback ();
-            Some (fun (_ : (a, unit) Effect.Deep.continuation) -> callback ())
-          | _ -> None)
+            This (fun (_ : (a, unit) Effect.Deep.continuation) -> callback ())
+          | _ -> Null)
     };
   callback ()
 
@@ -160,11 +160,11 @@ let eff3 () =
         (fun (type a) (e : a Effect.t) ->
           match e with
           | E ->
-            Some
+            This
               (fun (k : (a, unit) Effect.Deep.continuation) ->
                 callback ();
                 Effect.Deep.continue k ())
-          | _ -> None)
+          | _ -> Null)
     };
   callback ()
 
@@ -174,7 +174,7 @@ let eff4 () =
     ()
     { retc = (fun () -> callback ());
       exnc = (fun _ -> ());
-      effc = (fun (type a) (_ : a Effect.t) -> None)
+      effc = (fun (type a) (_ : a Effect.t) -> Null)
     };
   callback ()
 
@@ -184,7 +184,7 @@ let eff5 () =
     ()
     { retc = (fun () -> assert false);
       exnc = (fun _ -> callback ());
-      effc = (fun (type a) (_ : a Effect.t) -> None)
+      effc = (fun (type a) (_ : a Effect.t) -> Null)
     };
   callback ()
 
@@ -206,7 +206,7 @@ let eff6 () =
                 callback ();
                 Effect.perform E;
                 callback ();
-                None)
+                Null)
           })
       ()
       { retc = (fun () -> assert false);
@@ -220,11 +220,11 @@ let eff6 () =
           (fun (type a) (e : a Effect.t) ->
             match e with
             | E ->
-              Some
+              This
                 (fun (k : (a, unit) Effect.Deep.continuation) ->
                   callback ();
                   Effect.Deep.continue k ())
-            | _ -> None)
+            | _ -> Null)
       }
   with Effect.Unhandled E ->
     callback ();

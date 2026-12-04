@@ -188,6 +188,7 @@ G(name):
 
 /* Stack switching operations */
 
+#define Stack_cont_fiber(reg)   [reg, #Stack_cont_fiber_offset]
 #define Stack_sp(reg)           [reg, #Stack_sp_offset]
 #define Stack_exception(reg)    [reg, #Stack_exception_offset]
 #define Stack_handler(reg)      [reg, #Stack_handler_offset]
@@ -199,6 +200,8 @@ G(name):
 #define Stack_tls_state(reg)    [reg, #Stack_tls_state_offset]
 #define Stack_idled_from_high(reg) \
                                 [reg, #Stack_idled_from_high_offset]
+#define Stack_dirty_minor_cycle(reg) \
+                                [reg, #Stack_dirty_minor_cycle_offset]
 #define Handler_value(reg)      [reg, #Handler_value_offset]
 #define Handler_exception(reg)  [reg, #Handler_exception_offset]
 #define Handler_effect(reg)     [reg, #Handler_effect_offset]
@@ -645,17 +648,11 @@ FUNCTION(caml_preempt)
        handler */
         SWITCH_OCAML_TO_C
         bl      G(caml_ensure_gc_regs)
+        ldr     C_ARG_1, Caml_state(current_stack)
+        bl      G(caml_record_dirty_suspended_stack)
         bl      G(caml_get_preemption_effect) /* x0 := Effect.Preemption */
         SWITCH_C_TO_OCAML
         ldr     x1, Caml_state(preemption)    /* x1 := continuation */
-#ifdef DEBUG
-    /* Verify that the preemption continuation is freshly allocated */
-        sub     TMP, x1, #8
-        cmp     TMP, ALLOC_PTR
-        b.eq    1f
-        brk     #0
-1:
-#endif
     /* Reset Caml_state->preemption back to Val_unit, indicating no
        preemption is scheduled */
         mov     TMP, #1
@@ -1239,11 +1236,28 @@ END_FUNCTION(caml_callback3_asm)
 
 FUNCTION(caml_perform)
         CFI_STARTPROC
-    /*  x0: effect to perform
-        x1: freshly allocated continuation */
+    /*  x0: effect to perform */
         ldr     x2, Caml_state(current_stack) /* x2 := old stack */
-        add     x3, x2, 1                     /* x3 := Val_ptr(old stack) */
+        ADDRGLOBAL(TMP, caml_minor_dirty_epoch)
+        ldr     TMP, [TMP]
+        ldr     TMP2, Stack_dirty_minor_cycle(x2)
+        cmp     TMP, TMP2
+        b.eq    1f
+        mov     x19, x0
+        mov     x21, x30
+        mov     C_ARG_1, x2
+        SWITCH_OCAML_TO_C
+        bl      G(caml_record_dirty_suspended_stack)
+        SWITCH_C_TO_OCAML
+        mov     x30, x21
+        mov     x0, x19
+        ldr     x2, Caml_state(current_stack) /* x2 := old stack */
+1:      mov     TMP, sp
+        str     TMP, Stack_sp(x2)             /* Publish valid sp before Cont_fiber */
+        add     x1, x2, #Stack_cont_fiber_offset /* x1 := &old_stack->cont_fiber */
+        add     x3, x2, #1                    /* x3 := Val_ptr(old stack) */
         str     x3, Cont_fiber(x1)            /* Initialize continuation */
+        str     xzr, Cont_gc_regs(x1)
 L(do_perform):
     /*  x0: effect to perform
         x1: continuation
@@ -1325,9 +1339,8 @@ L(do_perform):
     /*  No parent stack. If this is a preemption effect (wosize of the
         continuation is 3, meaning we have a gc_regs present) then just
         continue execution. Otherwise, raise Effect.Unhandled. */
-        WOSIZE_BLOCK_VAL TMP, x1
-        cmp     TMP, #3
-        b.eq    L(preemption_unhandled)
+        ldr     TMP, Cont_gc_regs(x1)
+        cbnz    TMP, L(preemption_unhandled)
         CFI_REMEMBER_STATE
 #if defined(WITH_THREAD_SANITIZER)
         /* We must let the TSan runtime know that we switched back to the
@@ -1351,6 +1364,7 @@ L(preemption_unhandled):
        gc_regs from the continuation into callee-saved x25 before the C call,
        since x1 will not survive it. */
         ldr     x25, Cont_gc_regs(x1)         /* x25 := gc_regs */
+        str     xzr, Cont_gc_regs(x1)
         mov     C_ARG_1, x1                   /* C_ARG_1 = continuation */
         stp     x29, x30, [sp, -16]!
         CFI_ADJUST(16)
@@ -1381,7 +1395,7 @@ FUNCTION(caml_reperform)
         unhandled path to report. */
         ldr     TMP, Cont_fiber(x1)
         sub     TMP, TMP, 1                   /* TMP := Ptr_val(fiber) */
-        cbz     TMP, 1f
+        cbz     TMP, 2f
 
      /* If a minor collection idled the continuation's stacks during this
         perform (moving them), x2 is stale: wake the stacks in place
@@ -1407,8 +1421,28 @@ FUNCTION(caml_reperform)
         mov     x1, x20
         cbz     TMP2, L(raise_resume_failure) /* could not wake: raise */
         ldr     x2, Cont_last_fiber(x1)       /* the woken last fiber */
-1:
-        ldr     TMP, Stack_handler_from_cont(x2)
+        ldr     TMP, Cont_fiber(x1)
+        sub     TMP, TMP, #1                  /* TMP := Ptr_val(fiber) */
+    /* If this is an embedded continuation, record the continuation head in
+       dirty_suspended_stacks if not already recorded this minor cycle. */
+1:      ADDRGLOBAL(TMP2, caml_minor_dirty_epoch)
+        ldr     TMP2, [TMP2]
+        ldr     x9, Stack_dirty_minor_cycle(TMP)
+        cmp     TMP2, x9
+        b.eq    2f
+        mov     x19, x0
+        mov     x20, x1
+        mov     x21, x30
+        mov     x22, x2
+        mov     C_ARG_1, TMP
+        SWITCH_OCAML_TO_C
+        bl      G(caml_record_dirty_suspended_stack)
+        SWITCH_C_TO_OCAML
+        mov     x30, x21
+        mov     x0, x19
+        mov     x1, x20
+        mov     x2, x22
+2:      ldr     TMP, Stack_handler_from_cont(x2)
         ldr     x2, Caml_state(current_stack) /* x2 := old stack */
         str     x2, Handler_parent(TMP) /* Append to last_fiber */
         add     x3, x2, 1 /* x3 (last_fiber) := Val_ptr(old stack) */
@@ -1432,16 +1466,24 @@ END_FUNCTION(caml_reperform)
         CFI_ADJUST(16)
         add     x29, sp, #0
         mov     x24, x0                       /* x24 := the continuation */
-    /* Check if this is a preemption continuation (wosize == 3) */
-        WOSIZE_BLOCK_VAL TMP, x0
-        cmp     TMP, #3
-        b.ne    2f
-    /* This is a preemption; load the gc regs to be restored later */
-        ldr     x25, Cont_gc_regs(x0)         /* x25 := gc_regs */
-        b       3f
-    /* This is not a preemption, so set gc_regs = null */
-2:      mov     x25, xzr                       /* x25 := NULL */
-3:
+    /* Fast path for embedded unique continuations: when not marking and not
+       idled, take Cont_fiber directly without a C call or atomic CAS. */
+        ADDRGLOBAL(TMP, caml_gc_phase)
+        ldr     w9, [TMP]
+        cbnz    w9, 1f
+        ldr     TMP, Cont_fiber(x0)
+        sub     TMP, TMP, #1                  /* TMP := Ptr_val(fiber) */
+        cbz     TMP, 1f
+        ldr     TMP2, Stack_idled_from_high(TMP)
+        cbnz    TMP2, 1f
+        mov     x9, #1                        /* Val_ptr(NULL) */
+        str     x9, Cont_fiber(x0)
+        ldr     x25, Cont_gc_regs(x0)
+        str     xzr, Cont_gc_regs(x0)
+        ldr     x23, Cont_last_fiber(x0)      /* x23 := last_fiber */
+        mov     x0, TMP
+        b       2f
+1:      ldr     x25, Cont_gc_regs(x0)
     /* Consume the continuation on the C stack: this may scan its stacks
        (see [caml_darken_cont]), and with stack checks the OCaml stack
        only has the red zone to spare. */
@@ -1451,9 +1493,11 @@ END_FUNCTION(caml_reperform)
         sub     x0, x0, 1 /* x0 (new stack) = Ptr_val(x0) */
     /* Check if stack null, then already used */
         cbz     x0, L(continuation_already_resumed)
+        str     xzr, Cont_gc_regs(x24)
     /* Waking may have moved the stacks and updated the last-fiber
        field: it can only be read now. */
         ldr     x23, Cont_last_fiber(x24)     /* x23 := last_fiber */
+2:
 #if defined(WITH_THREAD_SANITIZER)
     /* Save non-callee-saved registers x0, x1, x2, x3 and x4 */
         stp     x0, x1, [sp, -16]!

@@ -134,14 +134,14 @@ let () =
         effc = (fun (type a) (e : a Effect.t) ->
           match e with
           | Preemption ->
-            Some (fun (c : (a, _) continuation) ->
+            This (fun (c : (a, _) continuation) ->
               (* Runs on the thread. *)
               if Atomic.get entered && not (Atomic.get released) then begin
                 assert (bump k = 4);
                 Atomic.set released true
               end;
               continue c ())
-          | _ -> None);
+          | _ -> Null);
         tickc = This (fun () -> Preempt) });
   assert (read k = 4);
 

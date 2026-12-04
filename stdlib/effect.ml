@@ -66,7 +66,7 @@ type (-'a, 'x, +'b) cont : value mod non_float
    the final fiber in the linked list formed by [cont.fiber->parent]. *)
 type last_fiber [@@immediate]
 
-type ('a,'x,'b) effc = 'a t -> ('a, 'x, 'b) cont -> last_fiber -> 'b
+type ('a,'x,'b) effc = 'a t -> ('a, 'x, 'b) cont @ unique -> last_fiber -> 'b
 
 type tick_outcome =
   | Preempt
@@ -76,17 +76,14 @@ module Prim = struct
   external register_named_value : string -> 'a -> unit
     = "caml_register_named_value"
 
-  external cont_set_last_fiber :
-    _ cont -> last_fiber -> unit = "%setfield1"
-
-  external continue : ('a, _, 'b) cont -> 'a -> 'b = "%continue"
-  external discontinue : ('a, _, 'b) cont -> exn -> 'b = "%discontinue"
+  external continue : ('a, _, 'b) cont @ unique -> 'a -> 'b = "%continue"
+  external discontinue : ('a, _, 'b) cont @ unique -> exn -> 'b = "%discontinue"
   external discontinue_with_backtrace :
-    ('a, _, 'b) cont -> exn -> Printexc.raw_backtrace -> 'b
+    ('a, _, 'b) cont @ unique -> exn -> Printexc.raw_backtrace -> 'b
     = "%discontinue_with_backtrace"
 
   external reperform :
-    'a t -> ('a, 'x, 'b) cont -> last_fiber -> 'c = "%reperform"
+    'a t -> ('a, 'x, 'b) cont @ unique -> last_fiber -> 'c = "%reperform"
 
   external with_stack :
     ('x -> 'b) ->
@@ -106,12 +103,12 @@ module Prim = struct
     'b = "%with_stack_preemptible"
 
   external update_cont_handler_noexc :
-    ('a, 'x, _) cont ->
+    ('a, 'x, _) cont @ unique ->
     ('x -> 'b) ->
     (exn -> 'b) ->
     ('a2 . ('a2, 'x, 'b) effc) ->
     (unit -> tick_outcome) or_null ->
-    ('a, 'x, 'b) cont = "caml_continuation_update_handler_noexc"
+    ('a, 'x, 'b) cont @ unique = "caml_continuation_update_handler_noexc"
 end
 
 type _ t += Preemption : unit t
@@ -124,12 +121,14 @@ let () = Prim.register_named_value "Effect.Preemption" Preemption
    computation in the continuation itself might perform effects). This is
    depended on by the JSOO compiler to ensure that this doesn't direct-call as
    opposed to being CPSed *)
-let[@inline] continue (_h : Handler.t @ yielding) cont v = Prim.continue cont v
+let[@inline] continue (_h : Handler.t @ yielding) (cont @ unique) v =
+  Prim.continue cont v
 
-let[@inline] discontinue (_h : Handler.t @ yielding) cont e =
+let[@inline] discontinue (_h : Handler.t @ yielding) (cont @ unique) e =
   Prim.discontinue cont e
 
-let[@inline] discontinue_with_backtrace (_h : Handler.t @ yielding) cont e bt =
+let[@inline] discontinue_with_backtrace (_h : Handler.t @ yielding)
+    (cont @ unique) e bt =
   Prim.discontinue_with_backtrace cont e bt
 
 (* Retrieve the stack from a [cont]inuation, update its handlers, and resume it.
@@ -144,18 +143,21 @@ let[@inline] discontinue_with_backtrace (_h : Handler.t @ yielding) cont e bt =
    on the same continuation at once with handlers that return different types,
    they could be interleaved, causing a segfault rather than an exception. *)
 
-let[@inline never] continue_with_handler (_h : Handler.t @ yielding) cont valuec
+let[@inline never] continue_with_handler (_h : Handler.t @ yielding)
+    (cont @ unique) valuec
     exnc (effc : 'a. ('a, _, _) effc) tickc v =
   Prim.continue (Prim.update_cont_handler_noexc cont valuec exnc effc tickc) v
 
-let[@inline never] discontinue_with_handler (_h : Handler.t @ yielding) cont
+let[@inline never] discontinue_with_handler (_h : Handler.t @ yielding)
+    (cont @ unique)
     valuec exnc (effc : 'a. ('a, _, _) effc) tickc e =
   Prim.discontinue
     (Prim.update_cont_handler_noexc cont valuec exnc effc tickc)
     e
 
 let[@inline never] discontinue_with_handler_with_backtrace
-    (_h : Handler.t @ yielding) cont valuec exnc (effc : 'a. ('a, _, _) effc)
+    (_h : Handler.t @ yielding) (cont @ unique) valuec exnc
+    (effc : 'a. ('a, _, _) effc)
     tickc e bt =
   Prim.discontinue_with_backtrace
     (Prim.update_cont_handler_noexc cont valuec exnc effc tickc)
@@ -172,55 +174,61 @@ module Deep = struct
   type ('a,'b) continuation_ =
     | Cont : ('a,'x,'b) cont -> ('a, 'b) continuation_ [@@unboxed]
 
-  let[@inline] continue (Cont k) v = continue (Handler.unsafe_make ()) k v
+  let[@inline] continue (Cont k @ unique) v =
+    continue (Handler.unsafe_make ()) k v
 
-  let[@inline] discontinue (Cont k) e =
+  let[@inline] discontinue (Cont k @ unique) e =
     discontinue (Handler.unsafe_make ()) k e
 
-  let[@inline] discontinue_with_backtrace (Cont k) e bt =
+  let[@inline] discontinue_with_backtrace (Cont k @ unique) e bt =
     discontinue_with_backtrace (Handler.unsafe_make ()) k e bt
 
   type ('a,'b) handler =
     { retc: 'a -> 'b;
       exnc: exn -> 'b;
-      effc: 'c.'c t -> (('c,'b) continuation -> 'b) option }
+      effc: 'c.'c t -> (('c,'b) continuation @ unique -> 'b) or_null }
 
   (* FIXME Upstream the 3-parameter version of continuation and use it to
            maintain type safety here. *)
   let[@inline]
     to_continuation
-      (f : (_ continuation -> 'a) @ local)
-      (k : _ continuation_)
+      (f : _ continuation @ unique -> 'a)
+      (k : _ continuation_ @ unique)
     =
-    f (Obj.magic k)
+    f (Obj.magic_at_unique k)
 
-  let[@inline] of_continuation (f : _ continuation_ -> 'a) (k : _ continuation)
-      =
-    f (Obj.magic k)
+  let[@inline]
+    of_continuation
+      (f : _ continuation_ @ unique -> 'a)
+      (k : _ continuation @ unique)
+    =
+    f (Obj.magic_at_unique k)
 
   let match_with comp arg handler =
-    let effc eff k last_fiber =
+    let effc eff (k @ unique) last_fiber =
       match handler.effc eff with
-      | Some f -> to_continuation f (Cont k) [@nontail]
-      | None -> Prim.reperform eff k last_fiber
+      | This f -> to_continuation f (Cont k)
+      | Null -> Prim.reperform eff k last_fiber
     in
     Prim.with_stack handler.retc handler.exnc effc comp arg
 
   type 'a effect_handler =
-    { effc: 'b. 'b t -> (('b,'a) continuation -> 'a) option }
+    { effc: 'b. 'b t -> (('b,'a) continuation @ unique -> 'a) or_null }
 
   let try_with comp arg handler =
-    let effc' eff k last_fiber =
+    let effc' eff (k @ unique) last_fiber =
       match handler.effc eff with
-      | Some f -> to_continuation f (Cont k) [@nontail]
-      | None -> Prim.reperform eff k last_fiber
+      | This f -> to_continuation f (Cont k)
+      | Null -> Prim.reperform eff k last_fiber
     in
     Prim.with_stack (fun x -> x) (fun e -> raise e) effc' comp arg
 
-  let[@inline] continue k = of_continuation continue k
-  let[@inline] discontinue k = of_continuation discontinue k
-  let[@inline] discontinue_with_backtrace k =
-    of_continuation discontinue_with_backtrace k
+  let[@inline] continue (k @ unique) v =
+    of_continuation (fun k -> continue k v) k
+  let[@inline] discontinue (k @ unique) e =
+    of_continuation (fun k -> discontinue k e) k
+  let[@inline] discontinue_with_backtrace (k @ unique) e bt =
+    of_continuation (fun k -> discontinue_with_backtrace k e bt) k
 
   module Safe = struct
     let match_with comp arg handler =
@@ -236,18 +244,18 @@ module Deep = struct
         { retc: Handler.t @ local -> 'a -> 'b;
           exnc: Handler.t @ local -> exn -> 'b;
           effc: 'c. Handler.t @ local -> 'c t
-                -> (('c,'b) continuation -> 'b) option @ local }
+                -> (('c,'b) continuation @ unique -> 'b) or_null }
 
       type 'a effect_handler =
         { effc: 'b. Handler.t @ local -> 'b t
-                -> (('b,'a) continuation -> 'a) option @ local }
+                -> (('b,'a) continuation @ unique -> 'a) or_null }
 
       let match_with (_h : Handler.t @ yielding) comp arg
             (handler : (_, _) handler) =
-        let effc eff k last_fiber =
+        let effc eff (k @ unique) last_fiber =
           match handler.effc (Handler.unsafe_make ()) eff with
-          | Some f -> to_continuation f (Cont k) [@nontail]
-          | None -> Prim.reperform eff k last_fiber
+          | This f -> to_continuation f (Cont k)
+          | Null -> Prim.reperform eff k last_fiber
         in
         Prim.with_stack
           (fun x -> handler.retc (Handler.unsafe_make ()) x)
@@ -258,10 +266,10 @@ module Deep = struct
 
       let try_with (_h : Handler.t @ local) comp arg
             (handler : _ effect_handler) =
-        let effc' eff k last_fiber =
+        let effc' eff (k @ unique) last_fiber =
           match handler.effc (Handler.unsafe_make ()) eff with
-          | Some f -> to_continuation f (Cont k) [@nontail]
-          | None -> Prim.reperform eff k last_fiber
+          | This f -> to_continuation f (Cont k)
+          | Null -> Prim.reperform eff k last_fiber
         in
         Prim.with_stack (fun x -> x) (fun e -> raise e) effc'
           (fun arg -> comp (Handler.unsafe_make ()) arg)
@@ -273,16 +281,14 @@ module Deep = struct
     type ('a,'b) handler =
       { retc: 'a -> 'b;
         exnc: exn -> 'b;
-        effc: 'c.'c t -> (('c,'b) continuation -> 'b) option;
+        effc: 'c.'c t -> (('c,'b) continuation @ unique -> 'b) or_null;
         tickc: (unit -> tick_outcome) or_null }
 
     let match_with comp arg handler =
-      let effc eff k last_fiber =
+      let effc eff (k @ unique) last_fiber =
         match handler.effc eff with
-        | Some f ->
-          Prim.cont_set_last_fiber k last_fiber;
-          to_continuation f (Cont k) [@nontail]
-        | None -> Prim.reperform eff k last_fiber
+        | This f -> to_continuation f (Cont k)
+        | Null -> Prim.reperform eff k last_fiber
       in
       Prim.with_stack_preemptible
         handler.retc handler.exnc effc handler.tickc
@@ -312,17 +318,15 @@ module Deep = struct
           { retc: Handler.t @ local -> 'a -> 'b;
             exnc: Handler.t @ local -> exn -> 'b;
             effc: 'c. Handler.t @ local -> 'c t
-                  -> (('c,'b) continuation -> 'b) option @ local;
+                  -> (('c,'b) continuation @ unique -> 'b) or_null;
             tickc: (unit -> tick_outcome) or_null }
 
         let match_with (_h : Handler.t @ local) comp arg
             (handler : (_, _) handler) =
-          let effc eff k last_fiber =
+          let effc eff (k @ unique) last_fiber =
             match handler.effc (Handler.unsafe_make ()) eff with
-            | Some f ->
-              Prim.cont_set_last_fiber k last_fiber;
-              to_continuation f (Cont k) [@nontail]
-            | None -> Prim.reperform eff k last_fiber
+            | This f -> to_continuation f (Cont k)
+            | Null -> Prim.reperform eff k last_fiber
           in
           Prim.with_stack_preemptible
             (fun x -> handler.retc (Handler.unsafe_make ()) x)
@@ -337,14 +341,14 @@ module Deep = struct
             { retc = (fun _ x -> x);
               exnc = (fun _ e -> raise e);
               effc = (fun (type c) hh (eff : c t) ->
-                exclave_ handler.effc hh eff);
+                handler.effc hh eff);
               tickc = or_null_of_opt on_tick }
       end
     end
   end
 
   external get_callstack :
-    ('a,'b) continuation -> int -> Printexc.raw_backtrace =
+    ('a,'b) continuation @ local -> int -> Printexc.raw_backtrace =
     "caml_get_continuation_callstack"
 end
 
@@ -354,13 +358,13 @@ module Shallow = struct
     | Cont : ('a,'b,'x) cont -> ('a,'b) continuation [@@unboxed]
 
   let make_fiber : type a b.
-      preemptible:bool -> (a -> b) -> (a, b) continuation =
+      preemptible:bool -> (a -> b) -> (a, b) continuation @ unique =
     fun ~preemptible f ->
     let module M = struct type _ t += Initial_setup__ : a t end in
     let exception E of (a,b) continuation in
     let f' () = f (Safe.perform (Handler.unsafe_make ()) M.Initial_setup__) in
     let error _ = failwith "impossible" in
-    let effc (type a2) (eff : a2 t) (k : (a2,b,_) cont) _last_fiber =
+    let effc (type a2) (eff : a2 t) (k : (a2,b,_) cont @ unique) _last_fiber =
       match eff with
       | M.Initial_setup__ -> raise_notrace (E (Cont k))
       (* We need to handle [Preemption] here since it's triggered automatically
@@ -374,7 +378,7 @@ module Shallow = struct
       then Prim.with_stack_preemptible error error effc Null f' ()
       else Prim.with_stack error error effc f' ()
     with
-    | exception E k -> k
+    | exception E k -> Obj.magic_unique k
     | _ -> error ()
 
   let fiber f = make_fiber ~preemptible:false f
@@ -382,31 +386,31 @@ module Shallow = struct
   type ('a,'b) handler =
     { retc: 'a -> 'b;
       exnc: exn -> 'b;
-      effc: 'c.'c t -> (('c,'a) continuation -> 'b) option }
+      effc: 'c.'c t -> (('c,'a) continuation @ unique -> 'b) or_null }
 
-  let continue_with (Cont k) v handler =
-    let effc eff k last_fiber =
+  let continue_with (Cont k @ unique) v handler =
+    let effc eff (k @ unique) last_fiber =
       match handler.effc eff with
-      | Some f -> f (Cont k)
-      | None -> Prim.reperform eff k last_fiber
+      | This f -> f (Cont k)
+      | Null -> Prim.reperform eff k last_fiber
     in
     continue_with_handler (Handler.unsafe_make ())
       k handler.retc handler.exnc effc Null v
 
-  let discontinue_with (Cont k) e handler =
-    let effc eff k last_fiber =
+  let discontinue_with (Cont k @ unique) e handler =
+    let effc eff (k @ unique) last_fiber =
       match handler.effc eff with
-      | Some f -> f (Cont k)
-      | None -> Prim.reperform eff k last_fiber
+      | This f -> f (Cont k)
+      | Null -> Prim.reperform eff k last_fiber
     in
     discontinue_with_handler (Handler.unsafe_make ())
       k handler.retc handler.exnc effc Null e
 
-  let discontinue_with_backtrace (Cont k) e bt handler =
-    let effc eff k last_fiber =
+  let discontinue_with_backtrace (Cont k @ unique) e bt handler =
+    let effc eff (k @ unique) last_fiber =
       match handler.effc eff with
-      | Some f -> f (Cont k)
-      | None -> Prim.reperform eff k last_fiber
+      | This f -> f (Cont k)
+      | Null -> Prim.reperform eff k last_fiber
     in
     discontinue_with_handler_with_backtrace (Handler.unsafe_make ())
       k handler.retc handler.exnc effc Null e bt
@@ -420,38 +424,38 @@ module Shallow = struct
         { retc: Handler.t @ local -> 'a -> 'b;
           exnc: Handler.t @ local -> exn -> 'b;
           effc: 'c. Handler.t @ local -> 'c t
-                -> (('c,'a) continuation -> 'b) option @ local }
+                -> (('c,'a) continuation @ unique -> 'b) or_null }
 
-      let continue_with (h : Handler.t @ yielding) (Cont k) v
+      let continue_with (h : Handler.t @ yielding) (Cont k @ unique) v
             (handler : (_, _) handler) =
-        let effc eff k last_fiber =
+        let effc eff (k @ unique) last_fiber =
           match handler.effc (Handler.unsafe_make ()) eff with
-          | Some f -> f (Cont k) [@nontail]
-          | None -> Prim.reperform eff k last_fiber
+          | This f -> f (Cont k)
+          | Null -> Prim.reperform eff k last_fiber
         in
         continue_with_handler h k
           (fun x -> handler.retc (Handler.unsafe_make ()) x)
           (fun e -> handler.exnc (Handler.unsafe_make ()) e)
           effc Null v
 
-      let discontinue_with (h : Handler.t @ yielding) (Cont k) e
+      let discontinue_with (h : Handler.t @ yielding) (Cont k @ unique) e
             (handler : (_, _) handler) =
-        let effc eff k last_fiber =
+        let effc eff (k @ unique) last_fiber =
           match handler.effc (Handler.unsafe_make ()) eff with
-          | Some f -> f (Cont k) [@nontail]
-          | None -> Prim.reperform eff k last_fiber
+          | This f -> f (Cont k)
+          | Null -> Prim.reperform eff k last_fiber
         in
         discontinue_with_handler h k
           (fun x -> handler.retc (Handler.unsafe_make ()) x)
           (fun e -> handler.exnc (Handler.unsafe_make ()) e)
           effc Null e
 
-      let discontinue_with_backtrace (h : Handler.t @ yielding) (Cont k) e bt
-            (handler : (_, _) handler) =
-        let effc eff k last_fiber =
+      let discontinue_with_backtrace (h : Handler.t @ yielding)
+            (Cont k @ unique) e bt (handler : (_, _) handler) =
+        let effc eff (k @ unique) last_fiber =
           match handler.effc (Handler.unsafe_make ()) eff with
-          | Some f -> f (Cont k) [@nontail]
-          | None -> Prim.reperform eff k last_fiber
+          | This f -> f (Cont k)
+          | Null -> Prim.reperform eff k last_fiber
         in
         discontinue_with_handler_with_backtrace h k
           (fun x -> handler.retc (Handler.unsafe_make ()) x)
@@ -468,38 +472,32 @@ module Shallow = struct
     type ('a,'b) handler =
         { retc: 'a -> 'b;
           exnc: exn -> 'b;
-          effc: 'c.'c t -> (('c,'a) continuation -> 'b) option;
+          effc: 'c.'c t -> (('c,'a) continuation @ unique -> 'b) or_null;
           tickc: (unit -> tick_outcome) or_null }
 
-    let continue_with (Cont k) v handler =
-      let effc eff k last_fiber =
+    let continue_with (Cont k @ unique) v handler =
+      let effc eff (k @ unique) last_fiber =
         match handler.effc eff with
-        | Some f ->
-          Prim.cont_set_last_fiber k last_fiber;
-          f (Cont k)
-        | None -> Prim.reperform eff k last_fiber
+        | This f -> f (Cont k)
+        | Null -> Prim.reperform eff k last_fiber
       in
       continue_with_handler (Handler.unsafe_make ())
         k handler.retc handler.exnc effc handler.tickc v
 
-    let discontinue_with (Cont k) e handler =
-      let effc eff k last_fiber =
+    let discontinue_with (Cont k @ unique) e handler =
+      let effc eff (k @ unique) last_fiber =
         match handler.effc eff with
-        | Some f ->
-          Prim.cont_set_last_fiber k last_fiber;
-          f (Cont k)
-        | None -> Prim.reperform eff k last_fiber
+        | This f -> f (Cont k)
+        | Null -> Prim.reperform eff k last_fiber
       in
       discontinue_with_handler (Handler.unsafe_make ())
         k handler.retc handler.exnc effc handler.tickc e
 
-    let discontinue_with_backtrace (Cont k) e bt handler =
-      let effc eff k last_fiber =
+    let discontinue_with_backtrace (Cont k @ unique) e bt handler =
+      let effc eff (k @ unique) last_fiber =
         match handler.effc eff with
-        | Some f ->
-          Prim.cont_set_last_fiber k last_fiber;
-          f (Cont k)
-        | None -> Prim.reperform eff k last_fiber
+        | This f -> f (Cont k)
+        | Null -> Prim.reperform eff k last_fiber
       in
       discontinue_with_handler_with_backtrace (Handler.unsafe_make ())
         k handler.retc handler.exnc effc handler.tickc e bt
@@ -513,45 +511,39 @@ module Shallow = struct
             { retc: Handler.t @ local -> 'a -> 'b;
               exnc: Handler.t @ local -> exn -> 'b;
               effc: 'c. Handler.t @ local -> 'c t
-                    -> (('c,'a) continuation -> 'b) option @ local;
+                    -> (('c,'a) continuation @ unique -> 'b) or_null;
               tickc: (unit -> tick_outcome) or_null }
 
-        let continue_with (h : Handler.t @ yielding) (Cont k) v
+        let continue_with (h : Handler.t @ yielding) (Cont k @ unique) v
               (handler : (_, _) handler) =
-          let effc eff k last_fiber =
+          let effc eff (k @ unique) last_fiber =
             match handler.effc (Handler.unsafe_make ()) eff with
-            | Some f ->
-              Prim.cont_set_last_fiber k last_fiber;
-              f (Cont k) [@nontail]
-            | None -> Prim.reperform eff k last_fiber
+            | This f -> f (Cont k)
+            | Null -> Prim.reperform eff k last_fiber
           in
           continue_with_handler h k
             (fun x -> handler.retc (Handler.unsafe_make ()) x)
             (fun e -> handler.exnc (Handler.unsafe_make ()) e)
             effc handler.tickc v
 
-        let discontinue_with (h : Handler.t @ yielding) (Cont k) e
+        let discontinue_with (h : Handler.t @ yielding) (Cont k @ unique) e
               (handler : (_, _) handler) =
-          let effc eff k last_fiber =
+          let effc eff (k @ unique) last_fiber =
             match handler.effc (Handler.unsafe_make ()) eff with
-            | Some f ->
-              Prim.cont_set_last_fiber k last_fiber;
-              f (Cont k) [@nontail]
-            | None -> Prim.reperform eff k last_fiber
+            | This f -> f (Cont k)
+            | Null -> Prim.reperform eff k last_fiber
           in
           discontinue_with_handler h k
             (fun x -> handler.retc (Handler.unsafe_make ()) x)
             (fun e -> handler.exnc (Handler.unsafe_make ()) e)
             effc handler.tickc e
 
-        let discontinue_with_backtrace (h : Handler.t @ yielding) (Cont k) e bt
-              (handler : (_, _) handler) =
-          let effc eff k last_fiber =
+        let discontinue_with_backtrace (h : Handler.t @ yielding)
+              (Cont k @ unique) e bt (handler : (_, _) handler) =
+          let effc eff (k @ unique) last_fiber =
             match handler.effc (Handler.unsafe_make ()) eff with
-            | Some f ->
-              Prim.cont_set_last_fiber k last_fiber;
-              f (Cont k) [@nontail]
-            | None -> Prim.reperform eff k last_fiber
+            | This f -> f (Cont k)
+            | Null -> Prim.reperform eff k last_fiber
           in
           discontinue_with_handler_with_backtrace h k
             (fun x -> handler.retc (Handler.unsafe_make ()) x)
@@ -561,11 +553,12 @@ module Shallow = struct
     end
 
     external get_callstack :
-      ('a,'b) continuation -> int -> Printexc.raw_backtrace =
+      ('a,'b) continuation @ local -> int -> Printexc.raw_backtrace =
       "caml_get_continuation_callstack"
   end
 
   external get_callstack :
-    ('a,'b) continuation -> int -> Printexc.raw_backtrace =
+    ('a,'b) continuation @ local -> int -> Printexc.raw_backtrace =
     "caml_get_continuation_callstack"
 end
+

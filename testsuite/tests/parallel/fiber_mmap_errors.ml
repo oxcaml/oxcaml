@@ -37,10 +37,10 @@ let () =
   let effc (type a) (e : a Effect.t) =
     match e with
     | Leak ->
-      Some (fun (k : (a, unit) Effect.Deep.continuation) ->
+      This (fun (k : (a, unit) Effect.Deep.continuation) ->
         leaked_stacks := (k : (unit, unit) Effect.Deep.continuation) :: !leaked_stacks)
     | _ ->
-      None
+      Null
   in
   let handler = { Effect.Deep.retc = Fun.id; exnc = raise; effc } in
   let baseline = count_maps () in
@@ -54,5 +54,5 @@ let () =
     Printf.printf "mapping count grew by %d\n" (peak - baseline)
   | _ -> print_endline "mappings bounded");
   (* And they can all still be woken and run to completion. *)
-  List.iter (fun k -> Effect.Deep.continue k ()) !leaked_stacks;
+  List.iter (fun k -> Effect.Deep.continue (Obj.magic_unique k) ()) !leaked_stacks;
   print_endline "ok"

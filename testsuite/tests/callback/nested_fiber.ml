@@ -37,8 +37,8 @@ let f () =
     exnc = (fun e -> raise e);
     effc = fun (type a) (e : a t) ->
           match e with
-          | E -> Some (fun (k : (a, _) continuation) -> assert false)
-          | _ -> None };
+          | E -> This (fun (k : (a, _) continuation) -> assert false)
+          | _ -> Null };
   Printf.printf "f() check: %d\n%!" (check x)
 
 let () =
@@ -49,6 +49,6 @@ let () =
     exnc = (fun e -> raise e);
     effc = fun (type a) (e : a t) ->
       match e with
-      | E -> Some (fun k -> assert false)
-      | _ -> None };
+      | E -> This (fun k -> assert false)
+      | _ -> Null };
   Printf.printf "() check: %d\n%!" (check x)

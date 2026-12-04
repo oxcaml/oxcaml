@@ -42,10 +42,10 @@ let main () =
     let effc (type a) (e : a Effect.t) =
       match e with
       | Migrate ->
-        Some (fun (k : (a, unit) Effect.Deep.continuation) ->
-          push fibers_in (Effect.Deep.continue k))
+        This (fun (k : (a, unit) Effect.Deep.continuation) ->
+          push fibers_in (fun () -> Effect.Deep.continue (Obj.magic_unique k) ()))
       | _ ->
-        None
+        Null
     in
     let handler = { Effect.Deep.retc = Fun.id; exnc = raise; effc } in
     (* Bound the number of in-flight fibers, to prevent running out of

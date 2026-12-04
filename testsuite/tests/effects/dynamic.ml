@@ -32,7 +32,7 @@ module type Dynamic_S = sig
       ()
       { retc = (fun v -> v);
         exnc = (fun e -> raise e);
-        effc = (fun (type a) (_ : a Effect.t) -> None) }
+        effc = (fun (type a) (_ : a Effect.t) -> Null) }
  end
 
  module Dynamic_outside_fiber : Dynamic_S = struct
@@ -43,7 +43,7 @@ module type Dynamic_S = sig
         Effect.Deep.match_with f ()
           { retc = (fun v -> v);
             exnc = (fun e -> raise e);
-            effc = (fun (type a) (_ : a Effect.t) -> None) })
+            effc = (fun (type a) (_ : a Effect.t) -> Null) })
 end
 
 type _ Effect.t += E : unit -> unit Effect.t
@@ -146,15 +146,15 @@ module Test_with_temp (Dynamic : Dynamic_S) = struct
         Effect.perform (E ());
         Printf.printf "In continuation [expect %d]: %s\n" (n+1) (print_dyn d))) in
 
-    let h : type a. a Effect.t -> ((a, 'b) Effect.Deep.continuation -> 'b) option = function
-      | E () -> Some (fun k ->
+    let h : type a. a Effect.t -> ((a, 'b) Effect.Deep.continuation @ unique -> 'b) or_null = function
+      | E () -> This (fun k ->
         Printf.printf "in handler [expect %d]: %s\n" n (print_dyn d);
         test_with_temp d (This n) (n+2);
         check_other_thread();
         Dynamic.with_temporarily d (n+3) ~f:(fun () ->
-          Effect.Deep.continue k ();
+          Effect.Deep.continue (Obj.magic_unique k) ();
           Printf.printf "after continuation [expect %d]: %s\n" (n+3) (print_dyn d)))
-      | e -> None in
+      | e -> Null in
 
     (Dynamic.with_temporarily d n ~f:(fun () ->
     Effect.Deep.match_with f ()
@@ -185,13 +185,13 @@ module Test_with_temp (Dynamic : Dynamic_S) = struct
                       Printf.printf "continuing in with_temporarily [expect %d]: %s\n" (n+1) (print_dyn d)));
       Printf.printf "still in continuation, after with_temporarily [expect %d]: %s\n" (n+3) (print_dyn d)) in
 
-    let h : type a. a Effect.t -> ((a, 'b) Effect.Deep.continuation -> 'b) option = function
-      | E () -> Some (fun k ->
+    let h : type a. a Effect.t -> ((a, 'b) Effect.Deep.continuation @ unique -> 'b) or_null = function
+      | E () -> This (fun k ->
         Printf.printf "in handler [expect %d]: %s\n" n (print_dyn d);
         Dynamic.with_temporarily d (n+3) ~f:(fun () ->
-          Effect.Deep.continue k ();
+          Effect.Deep.continue (Obj.magic_unique k) ();
           Printf.printf "after continuation returns [expect %d]: %s\n" (n+3) (print_dyn d)))
-      | e -> None in
+      | e -> Null in
 
     (Dynamic.with_temporarily d n ~f:(fun () ->
     Effect.Deep.match_with f ()

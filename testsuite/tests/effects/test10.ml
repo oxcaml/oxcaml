@@ -18,18 +18,18 @@ let rec d i =
   try_with c i
   { effc = fun (type a) (e : a t) ->
       match e with
-      | Poke -> Some (fun (k : (a,_) continuation) -> continue k ())
-      | _ -> None }
+      | Poke -> This (fun (k : (a,_) continuation) -> continue k ())
+      | _ -> Null }
 
 let rec e i =
   Random.int i +
   try_with d i
   { effc = fun (type a) (e : a t) ->
       match e with
-      | Peek -> Some (fun (k : (a,_) continuation) ->
-          ignore (Deep.get_callstack k 100);
+      | Peek -> This (fun (k : (a,_) continuation) ->
+          ignore (Deep.get_callstack (borrow_ k) 100);
           continue k 42)
-      | _ -> None }
+      | _ -> Null }
 
 let _ =
   ignore (e 1);

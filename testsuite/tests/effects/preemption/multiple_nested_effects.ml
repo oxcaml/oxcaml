@@ -24,9 +24,9 @@ let () =
         ()
         { effc = (fun (type a) (e : a t) ->
             match e with
-            | Nested n -> Some (fun (k : (a, _) continuation) ->
+            | Nested n -> This (fun (k : (a, _) continuation) ->
               continue k (n * 2))
-            | _ -> None) }
+            | _ -> Null) }
   in
 
   let result = run_with_tick_handler

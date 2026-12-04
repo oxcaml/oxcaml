@@ -31,8 +31,8 @@ let handler =
     effc =
       (fun (type a) (e : a Effect.t) ->
         match e with
-        | E -> Some (fun (_ : (a, _) Effect.Deep.continuation) -> 0)
-        | _ -> None) }
+        | E -> This (fun (_ : (a, _) Effect.Deep.continuation) -> 0)
+        | _ -> Null) }
 
 let rec nest n =
   if n = 0
@@ -62,10 +62,10 @@ let test_wake () =
           (fun (type a) (e : a Effect.t) ->
             match e with
             | E ->
-              Some
+              This
                 (fun (k : (a, unit) Effect.Deep.continuation) ->
                   saved := k :: !saved)
-            | _ -> None) }
+            | _ -> Null) }
   done;
   Gc.minor ();    (* promote the continuations, so their stacks are idled *)
   Gc.compact ();  (* and give the stacks they released back to the OS *)
@@ -74,7 +74,7 @@ let test_wake () =
   else begin
     (match !saved with
      | k :: _ ->
-       (match Effect.Deep.continue k () with
+       (match Effect.Deep.continue (Obj.magic_unique k) () with
         | () -> print_endline "woke despite the cap"
         | exception Effect.Out_of_fibers -> print_endline "wake: Out_of_fibers")
      | [] -> assert false);
@@ -83,7 +83,7 @@ let test_wake () =
     else
       match !saved with
       | _ :: k :: _ ->
-        Effect.Deep.continue k ();
+        Effect.Deep.continue (Obj.magic_unique k) ();
         print_endline "wake: ok"
       | _ -> assert false
   end

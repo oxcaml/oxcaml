@@ -54,7 +54,7 @@ let reuse_freed_stacks () =
     { retc = (fun () -> ());
       exnc = raise;
       tickc = This wrong_tickc;
-      effc = (fun (type a) (_ : a t) -> None) }
+      effc = (fun (type a) (_ : a t) -> Null) }
 
 let parent_tickc () =
   incr parent_ticks;
@@ -87,11 +87,11 @@ let parent () =
     { retc = (fun () -> ());
       exnc = raise;
       tickc = This child_tickc;
-      effc = (fun (type a) (_ : a t) -> None) }
+      effc = (fun (type a) (_ : a t) -> Null) }
 
 let () =
   Preemptible.match_with parent ()
     { retc = (fun () -> ());
       exnc = raise;
       tickc = This parent_tickc;
-      effc = (fun (type a) (_ : a t) -> None) }
+      effc = (fun (type a) (_ : a t) -> Null) }

@@ -38,11 +38,11 @@ let () =
           { retc = Fun.id; exnc = raise;
             effc = (fun (type a) (e : a Effect.t) ->
               match e with
-              | Suspend -> Some (fun (k' : (a, _) continuation) ->
+              | Suspend -> This (fun (k' : (a, _) continuation) ->
                   observed_in_handler := TLS.get k;
                   Atomic.set stash (Cont k');
                   "suspended")
-              | _ -> None);
+              | _ -> Null);
             tickc = This (fun () -> Continue) }
       in
       assert (r = "suspended")) ()
@@ -56,7 +56,7 @@ let () =
       | Empty -> assert false
       | Cont k' ->
         (* Resuming on this thread: the fiber sees its own state. *)
-        let r = continue k' () in
+        let r = continue (Obj.magic_unique k') () in
         assert (r = "fiber result: fiber");
         (* This thread's state is untouched by the fiber. *)
         assert (TLS.get k = "thread-b")) ()

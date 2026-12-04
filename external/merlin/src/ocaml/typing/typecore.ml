@@ -2068,7 +2068,10 @@ let continuation_variable = function
   | None -> []
   | Some (id, (desc:Types.value_description)) ->
     [{pv_id = id;
-     pv_mode = With_regionality.disallow_right With_regionality.legacy;
+     pv_mode =
+       { With_regionality.Const.legacy with uniqueness = Unique }
+       |> With_regionality.of_const
+       |> With_regionality.disallow_right;
      pv_value_kind = desc.val_kind;
      pv_type = desc.val_type;
      pv_loc = desc.val_loc;
