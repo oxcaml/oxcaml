@@ -20,7 +20,7 @@ let body_hash = Fdo_counter.Body_hash.of_int32 1l
 
 let counter arm =
   Fdo_counter.of_position
-    (Fdo_counter.Position.create_branch ~function_ ~body_hash ~index:0 ~arm)
+    (Fdo_counter.Position.create_branch ~function_ ~body_hash ~index:arm)
 
 let annotation arm = Fdo_annotation.singleton (counter arm)
 
@@ -93,10 +93,11 @@ let code =
          taken = successor near 5;
          fallthrough_annotation = annotation 6
        };
-     Llabel_for_jump_target near ]
+     Llabel_for_jump_target { label = near; is_loop_header = false } ]
     : Linear.instruction_desc list)
   @ List.init padding (fun _ : Linear.instruction_desc -> Lop Pause)
-  @ [Linear.Llabel_for_jump_target far; Linear.Lreturn]
+  @ [ Linear.Llabel_for_jump_target { label = far; is_loop_header = false };
+      Linear.Lreturn ]
 
 let size (desc : Linear.instruction_desc) :
     Branch_relaxation_intf.instruction_size =
