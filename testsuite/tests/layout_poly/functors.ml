@@ -225,9 +225,31 @@ let c2 =
   let module R = H (struct let y = 1 end) (struct let y = 2 end) in
   R.i
 [%%expect{|
->> Fatal error: Slambda eval doesn't support partial or over application of functors.
-Uncaught exception: Misc.Fatal_error
+val c2 : int = 2
+|}]
 
+module type T2 = functor (Y : S @ static) -> T @ static
+module type T3 = functor (X : S @ static) -> T2 @ static
+[%%expect{|
+module type T2 = functor (Y : S @ static) -> T @ static
+module type T3 = functor (X : S @ static) -> T2 @ static
+|}]
+
+(* Over-application whose intermediate result is a partial application: the
+   coercion stub applies [F] to three arguments. *)
+let c3 =
+  let module G (X : S @ static) (Y : S @ static) (Z : S @ static) = struct
+    let i = 100 * X.y + 10 * Y.y + Z.y
+    let extra = 0
+  end in
+  let module F (X : S @ static) = G (X) in
+  let module H = (F : T3 @ static) in
+  let module R =
+    H (struct let y = 1 end) (struct let y = 2 end) (struct let y = 3 end)
+  in
+  R.i
+[%%expect{|
+val c3 : int = 123
 |}]
 
 (* The functor is aliased before being applied. *)
@@ -626,9 +648,73 @@ let g1 =
   let module R = Half (struct let poly_ id x = x end) in
   R.i
 [%%expect{|
->> Fatal error: Slambda eval doesn't support partial or over application of functors.
-Uncaught exception: Misc.Fatal_error
+val g1 : int = 6
+|}]
 
+module type IdY = sig
+  val id : layout_ l. ('a : l). 'a -> 'a
+  val y : int
+end
+[%%expect{|
+module type IdY = sig val poly_ id : 'a -> 'a val y : int end
+|}]
+
+(* Partially applying a partial application. *)
+let (g2i, g2f) =
+  let module G (M : IdY @ static) (N : IdY @ static) (O : IdY @ static) =
+  struct
+    let i = M.id (N.id (O.id (100 * M.y + 10 * N.y + O.y)))
+    let f = to_float (O.id (N.id (M.id #3.0)))
+  end in
+  let module P1 = G (struct let poly_ id x = x let y = 1 end) in
+  let module P2 = P1 (struct let poly_ id x = x let y = 2 end) in
+  let module R = P2 (struct let poly_ id x = x let y = 3 end) in
+  (R.i, R.f)
+[%%expect{|
+val g2i : int = 123
+val g2f : float = 3.
+|}]
+
+(* A partial application passed as a static argument. *)
+let p1 =
+  let module G (M : Id @ static) (N : Id @ static) = struct
+    let poly_ id x = M.id (N.id x)
+  end in
+  let module Apply (H : IdF @ static) = H (struct let poly_ id x = x end) in
+  let module R = Apply (G (struct let poly_ id x = x end)) in
+  to_float (R.id #5.0)
+[%%expect{|
+val p1 : float = 5.
+|}]
+
+(* Arguments to partial applications are evaluated in the same order as for a
+   dynamic functor. *)
+let order_static =
+  let log = ref [] in
+  let module G (X : S @ static) (Y : S @ static) (Z : S @ static) = struct
+    let () = log := "G" :: !log
+  end in
+  let module P = G (struct let () = log := "X" :: !log let y = 1 end) in
+  let module _ =
+    P (struct let () = log := "Y" :: !log let y = 2 end)
+      (struct let () = log := "Z" :: !log let y = 3 end)
+  in
+  List.rev !log
+
+let order_dynamic =
+  let log = ref [] in
+  let module G (X : S) (Y : S) (Z : S) = struct
+    let () = log := "G" :: !log
+  end in
+  let module P = G (struct let () = log := "X" :: !log let y = 1 end) in
+  let module _ =
+    P (struct let () = log := "Y" :: !log let y = 2 end)
+      (struct let () = log := "Z" :: !log let y = 3 end)
+  in
+  List.rev !log
+[%%expect{|
+val order_static : string list = ["X"; "Z"; "Y"; "G"]
+val order_dynamic : string list = ["X"; "Z"; "Y"; "G"]
 |}]
 
 (* Recursive functor. Recursive modules compile to calls to CamlinternalMod,
