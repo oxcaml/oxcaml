@@ -96,6 +96,10 @@ val check_consistency :
 
 type error =
   | File_not_found of filepath
+    (* A runtime library that only the selected codegen variant has (e.g.
+       libasmrun_fp.a): reported like [File_not_found], with a note when the
+       installation has no library tree for the variant. *)
+  | Runtime_library_not_found of filepath
     (* The link input [requested_filename] (a [.cmx] or [.cmxa]) was resolved
        through a manifest entry (see [-I-manifest]), but its accompanying object
        file [object_filename] has no manifest entry and was not found in the

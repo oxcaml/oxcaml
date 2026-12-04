@@ -127,3 +127,11 @@ exception Error of error
 
 val report_error: error Format_doc.format_printer
 val report_error_doc: error Format_doc.printer
+
+(** [Codegen_variant.missing_root_hint], except where the library root is
+    itself a tree of the selected variant, such as one that OCAMLLIB names:
+    where the unit info of the standard library there has the fingerprint
+    of the variant. This is the note for an error about a file of the
+    installation: a file compiled for another variant that is imported or
+    linked, and a runtime library that is not found. *)
+val missing_root_hint : unit -> string option

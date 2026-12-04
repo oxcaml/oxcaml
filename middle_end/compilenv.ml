@@ -413,9 +413,29 @@ let require_global global_ident =
       (get_global_export_info global_ident
        : Flambda2_cmx.Flambda_cmx_format.t option)
 
+(* Whether [Config.standard_library] is itself a library root that serves
+   [variant] (OCAMLLIB naming the tree of a variant, say), judged by the
+   codegen fingerprint in the unit info of the standard library there. *)
+let standard_library_is_built_for (variant : Codegen_variant.t) =
+  let std_exit = Filename.concat Config.standard_library "std_exit.cmx" in
+  match read_unit_info std_exit with
+  | exception (Error _ | Sys_error _) -> false
+  | info, _crc ->
+    Codegen_variant.equal_fingerprint info.ui_codegen_fingerprint
+      (Codegen_variant.fingerprint variant)
+
 (* Error report *)
 
 open Format_doc
+
+(* [Codegen_variant.missing_root_hint], except where the library root is itself
+   a tree that serves the selected variant: no tree is missing then, and the
+   file that a message is about was compiled for another variant. *)
+let missing_root_hint () =
+  match Codegen_variant.missing_root_hint () with
+  | Some _ when standard_library_is_built_for (Codegen_variant.current ()) ->
+    None
+  | (Some _ | None) as hint -> hint
 
 let report_error_doc ppf = function
   | Not_a_unit_info filename ->
@@ -439,7 +459,7 @@ let report_error_doc ppf = function
         CU.print_as_inline_code unit_name
         (Codegen_variant.string_of_fingerprint saved)
         (Codegen_variant.string_of_fingerprint current);
-      Option.iter (fprintf ppf "@ (%s)") (Codegen_variant.missing_root_hint ())
+      Option.iter (fprintf ppf "@ (%s)") (missing_root_hint ())
 
 let () =
   Location.register_error_of_exn

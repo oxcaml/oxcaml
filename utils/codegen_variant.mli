@@ -170,10 +170,14 @@ val in_selected_root : string -> string
 val selected_root_mapping : unit -> string -> string
 
 (** [Misc.expand_directory] against [effective_standard_library] when [s]
-    starts with '+', and [in_selected_root s] otherwise. *)
+    starts with '+', or against [Config.standard_library] when the tree of
+    the selected variant has no such directory, as [in_selected_root] keeps
+    an absolute path that has no counterpart in the tree;
+    [in_selected_root s] when [s] does not start with '+'. *)
 val expand_directory : string -> string
 
 (** When the installation has no tree that serves the selected variant, a
     note to append to variant-related errors pointing at the probable cause;
-    [None] otherwise. *)
+    [None] otherwise. Errors append [Compilenv.missing_root_hint], which
+    leaves the note out where the library root is itself such a tree. *)
 val missing_root_hint : unit -> string option
