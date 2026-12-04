@@ -1087,27 +1087,27 @@ type expected_pat_mode =
 let simple_pat_mode mode =
   { mode = With_regionality.disallow_right mode; tuple_modes = None }
 
-(* Block paths are ways to point into a block, such as by block indices or
-   dereference patterns. Used by [check_block_path]. *)
-type block_path_boxed =
-  | Bpath_boxed_field of Longident.t loc * label_description
-      (* A field of a boxed record *)
-  | Bpath_boxed_tuple_element
-      (* An element of a boxed tuple *)
-  | Bpath_boxed_offset of Types.mutability
-      (* Contents of an index or address of this mutability *)
+(* These types record the steps of a block index or dereference pattern through
+   boxed and unboxed accesses for checking in [check_block_path]. *)
+type block_access_check =
+  | Boxed_record_field of Longident.t loc * label_description
+  | Boxed_tuple_projection
+  | Block_idx_deepen of Types.mutability
+      (* Deepening a block index of this mutability *)
+  | Addr_contents of Types.mutability
+      (* The contents of an address of this mutability *)
 
-let block_path_boxed_mutability = function
-  | Bpath_boxed_field (_, label) -> label.lbl_mut
-  | Bpath_boxed_tuple_element -> Immutable
-  | Bpath_boxed_offset mutability -> mutability
+let block_access_check_mutability = function
+  | Boxed_record_field (_, label) -> label.lbl_mut
+  | Boxed_tuple_projection -> Immutable
+  | Block_idx_deepen mutability | Addr_contents mutability -> mutability
 
-type block_path_unboxed =
-  | Bpath_unboxed_field :
-      Longident.t loc * _ gen_label_description -> block_path_unboxed
-      (* A field of an unboxed record *)
-  | Bpath_unboxed_tuple_element
-      (* An element of an unboxed tuple *)
+type unboxed_access_check =
+  | Unboxed_product_field of Longident.t loc * unboxed_label_description
+      (* #{ ... } *)
+  | Legacy_unboxed_field of Longident.t loc * label_description
+      (* [@@unboxed] records *)
+  | Unboxed_tuple_projection
 
 (* While type checking patterns, we track some information about the boxed value
    a deref pattern [deref_ x] would refer to in the current pattern. *)
@@ -1118,10 +1118,10 @@ type deref_position =
     container_loc : Location.t;
     (* location of the pattern matching the boxed value *)
 
-    base : block_path_boxed;
+    base : block_access_check;
     (* the access into the boxed value *)
 
-    rev_unboxed : block_path_unboxed list;
+    rev_unboxed : unboxed_access_check list;
     (* the unboxed accesses from the boxed value to here, in reverse order *)
   }
 
@@ -1782,7 +1782,7 @@ let check_atomic_loc ~loc ~env label lid =
 
 (* Checks that a block path of kind [kind] is valid to create *)
 let check_block_path ~loc ~env kind ba uas =
-  let mutability = block_path_boxed_mutability ba in
+  let mutability = block_access_check_mutability ba in
   let error (lid : Longident.t loc) err =
     Error.log_and_raise lid.loc env err
   in
@@ -1800,7 +1800,7 @@ let check_block_path ~loc ~env kind ba uas =
       error lid (Block_path_polymorphic_field (kind, lid.txt))
   in
   let check_boxed_access = function
-    | Bpath_boxed_field (lid, label) ->
+    | Boxed_record_field (lid, label) ->
       let bad_type reason =
         error lid (Block_path_bad_type (kind, reason))
       in
@@ -1835,21 +1835,23 @@ let check_block_path ~loc ~env kind ba uas =
       | Deref_pattern | Block_index -> ()
       end;
       check_label_access lid label
-    | Bpath_boxed_tuple_element | Bpath_boxed_offset _ -> ()
+    | Boxed_tuple_projection | Block_idx_deepen _ | Addr_contents _ -> ()
   in
   let check_unboxed_access = function
-    | Bpath_unboxed_field (lid, label) -> check_label_access lid label
-    | Bpath_unboxed_tuple_element -> ()
+    | Unboxed_product_field (lid, label) -> check_label_access lid label
+    | Legacy_unboxed_field (lid, label) -> check_label_access lid label
+    | Unboxed_tuple_projection -> ()
   in
   let boxed_modality = function
-    | Bpath_boxed_field (_, label) -> label.lbl_modalities
-    | Bpath_boxed_tuple_element -> Modality.Const.id
-    | Bpath_boxed_offset mutability ->
+    | Boxed_record_field (_, label) -> label.lbl_modalities
+    | Boxed_tuple_projection -> Modality.Const.id
+    | Block_idx_deepen mutability | Addr_contents mutability ->
       Typemode.block_path_expected_modalities mutability
   in
   let unboxed_modality = function
-    | Bpath_unboxed_field (_, label) -> label.lbl_modalities
-    | Bpath_unboxed_tuple_element -> Modality.Const.id
+    | Unboxed_product_field (_, label) -> label.lbl_modalities
+    | Legacy_unboxed_field (_, label) -> label.lbl_modalities
+    | Unboxed_tuple_projection -> Modality.Const.id
   in
   check_boxed_access ba;
   List.iter check_unboxed_access uas;
@@ -3953,12 +3955,12 @@ and type_pat_aux
         let deref_position =
           if is_unboxed then
             Option.map
-              (deref_position_push_unboxed_access Bpath_unboxed_tuple_element)
+              (deref_position_push_unboxed_access Unboxed_tuple_projection)
               deref_position
           else
             Some { container_mode;
                    container_loc = loc;
-                   base = Bpath_boxed_tuple_element;
+                   base = Boxed_tuple_projection;
                    rev_unboxed = [] }
         in
         lbl, type_pat tps Value ~pat_mode ?deref_position p t sort, sort)
@@ -4007,15 +4009,19 @@ and type_pat_aux
         match pos, record_form, rep with
         | None, Unboxed_product, _ -> None
         | None, Legacy, Record_unboxed -> None
-        | Some pos, Unboxed_product, _ | Some pos, Legacy, Record_unboxed ->
+        | Some pos, Unboxed_product, _ ->
           Some
             (deref_position_push_unboxed_access
-               (Bpath_unboxed_field (lid, label)) pos)
+               (Unboxed_product_field (lid, label)) pos)
+        | Some pos, Legacy, Record_unboxed ->
+          Some
+            (deref_position_push_unboxed_access
+               (Legacy_unboxed_field (lid, label)) pos)
         | _, Legacy,
           ( Record_inlined _ | Record_boxed | Record_float | Record_ufloat
           | Record_mixed _ | Record_undetermined | Record_variable _ ) ->
           Some { container_mode; container_loc = loc;
-                 base = Bpath_boxed_field (lid, label); rev_unboxed = [] }
+                 base = Boxed_record_field (lid, label); rev_unboxed = [] }
         | _, Legacy, Record_dummy _ ->
           Misc.fatal_error
             "Typecore.type_pat_aux: dummy record representation"
@@ -4107,7 +4113,7 @@ and type_pat_aux
     check_block_path ~loc ~env:!!penv Deref_pattern base
       (List.rev rev_unboxed);
     let ty_addr, addr_sort =
-      solve_Ppat_deref !!penv (block_path_boxed_mutability base) expected_ty
+      solve_Ppat_deref !!penv (block_access_check_mutability base) expected_ty
     in
     let is_contained_by : Mode.Hint.is_contained_by =
       { containing = Derived_address; container = (container_loc, Pattern) }
@@ -4641,7 +4647,7 @@ and type_pat_aux
       let pat_mode = simple_pat_mode mode in
       let deref_position =
         { container_mode; container_loc = loc;
-          base = Bpath_boxed_offset mutability; rev_unboxed = [] }
+          base = Addr_contents mutability; rev_unboxed = [] }
       in
       let p1 = type_pat ~pat_mode ~deref_position tps Value sp1 ty_arg arg_sort
       in
@@ -8857,13 +8863,13 @@ and type_expect_
     in
     let path_ba =
       match ba with
-      | Baccess_field (lid, label, _) -> Bpath_boxed_field (lid, label)
-      | Baccess_block _ -> Bpath_boxed_offset mut
+      | Baccess_field (lid, label, _) -> Boxed_record_field (lid, label)
+      | Baccess_block _ -> Block_idx_deepen mut
     in
     let path_uas =
       List.map
         (fun (Uaccess_unboxed_field (lid, label, _)) ->
-           Bpath_unboxed_field (lid, label))
+           Unboxed_product_field (lid, label))
         uas
     in
     check_block_path ~loc ~env Block_index path_ba path_uas;
