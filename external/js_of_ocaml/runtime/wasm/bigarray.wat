@@ -796,8 +796,12 @@
             (local.set $x
                (i64.or
                   (i64.add (local.get $x) (i64.const 0x3f00000000000000))
-                  (select (i64.const 0x0008000000000000) (i64.const 0)
-                     (i32.and (local.get $d) (i32.const 0x3ff)))))))
+                  ;; quiet bit (1 << 51) iff the mantissa is non-zero
+                  (i64.shl
+                     (i64.extend_i32_u
+                        (i32.ne (i32.and (local.get $d) (i32.const 0x3ff))
+                           (i32.const 0)))
+                     (i64.const 51))))))
       (f64.reinterpret_i64
          (i64.or (local.get $x)
             ;; sign bit
