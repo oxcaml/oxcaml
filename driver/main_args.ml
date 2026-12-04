@@ -547,8 +547,7 @@ let mk_open_cmi_x f =
 
 let mk_open_global f =
   "-open-global", Arg.String f,
-  "<unit>  Same as -open, for a compilation unit <unit>, which stays hidden\n\
-  \    if it is a hidden dependency"
+  "<unit>  Open the (possibly hidden) compilation unit <unit>"
 
 let mk_bind f =
   let name = ref "" in

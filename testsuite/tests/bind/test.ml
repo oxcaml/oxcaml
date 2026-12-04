@@ -7,8 +7,7 @@
    Under [-short-paths], which every compilation below uses, printed types may
    use [<name>] in place of the unit's own name.
 
-   [-open-global <module>] opens the compilation unit [<module>], which stays
-   hidden if it is a hidden dependency.
+   [-open-global <module>] opens the compilation unit [<module>].
 
    Module [Lib__bar] (in subdirectory [lib]) is a hidden dependency, via
    [-H lib]; the source refers to a module [Foo] that only exists via
@@ -250,8 +249,7 @@
    compiler_reference = "${test_source_directory}/misspelt.ocamlc.reference";
    check-ocamlc.byte-output;
  }{
-   (* [-open-global Lib__bar]: the contents of [Lib__bar] are in scope, but
-      [Lib__bar] itself stays hidden. *)
+   (* [-open-global] of a hidden dependency. *)
    setup-ocamlc.byte-build-env;
    flags = "-nostdlib -nopervasives -I lib";
    module = "lib/lib__bar.ml";
