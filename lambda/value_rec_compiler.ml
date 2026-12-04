@@ -427,6 +427,8 @@ let compute_static_size lam =
         | Pgcscannableproductarray _
         | Pgcignorableproductarray _ ->
             Misc.fatal_error "size_of_primitive"
+        | Ptemplatearray _ ->
+            Misc.fatal_error "size_of_primitive: Ptemplatearray"
         | Punspecializedarray ->
             Misc.fatal_error "size_of_primitive: Punspecializedarray"
         end

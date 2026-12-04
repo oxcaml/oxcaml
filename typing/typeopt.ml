@@ -116,8 +116,8 @@ let maybe_pointer_type env ty =
 let maybe_pointer exp = maybe_pointer_type exp.exp_env exp.exp_type
 
 let rec layout_is_representable : Jkind.Layout.Const.t -> bool = function
-  | Any _ | Univar _ | Genvar _ -> false
-  | Base _ -> true
+  | Any _ | Univar _ -> false
+  | Base _ | Genvar _ -> true
   | Product sorts ->
     List.for_all layout_is_representable sorts
   | Addressable layout -> layout_is_representable layout
@@ -182,6 +182,7 @@ type 'a classification =
   | Addr  (* any value except a float or a lazy *)
   | Any
   | Product of 'a
+  | Genvar of Layout_ident.t
 
 (* Classify a ty into a [classification]. Looks through synonyms, using
    [scrape_ty].  Returning [Any] is safe, though may skip some optimizations.
@@ -295,8 +296,8 @@ let rec classify ~classify_product env ty layout : _ classification =
   | Base (Untagged_immediate, _) -> Unboxed_int Untagged_int
   | Base (Void, _) -> Void
   | Product c -> Product (classify_product ty c)
+  | Genvar (var, _sa) -> Genvar (Layout_ident.of_sort_var var)
   | Univar _ -> Misc.fatal_error "classify: Univar"
-  | Genvar _ -> Misc.fatal_error "classify: Genvar"
 
 let rec scannable_product_array_kind elt_ty_for_error loc layouts =
   List.map (sort_to_scannable_product_element_kind elt_ty_for_error loc) layouts
@@ -394,6 +395,7 @@ let array_kind_of_representable_elt env loc elt_ty elt_layout =
   | Unboxed_vector v -> Punboxedvectorarray v
   | Unboxed_mask -> Punboxedmaskarray
   | Product c -> c
+  | Genvar l -> Ptemplatearray l
   | Void ->
     raise (Error (loc, Unsupported_void_in_array))
 
@@ -1421,6 +1423,8 @@ let lazy_val_requires_forward env loc ty =
      type has layout [value] which is different from these unboxed layouts. *)
   | Unboxed_float _ | Unboxed_int _ | Unboxed_vector _ | Unboxed_mask | Void ->
     Misc.fatal_error "Unboxed value encountered inside lazy expression"
+  | Genvar _ ->
+    Misc.fatal_error "lazy_val_requires_forward: Genvar"
   | Float -> Config.flat_float_array
   | Addr | Immediate | Immediate_or_null -> false
   | Product _ -> assert false (* because [classify_product] raises *)

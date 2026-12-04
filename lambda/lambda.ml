@@ -615,6 +615,7 @@ and array_kind =
   | Punboxedmaskarray
   | Pgcscannableproductarray of scannable_product_element_kind list
   | Pgcignorableproductarray of ignorable_product_element_kind list
+  | Ptemplatearray of Layout_ident.t
   | Punspecializedarray
 
 and array_ref_kind =
@@ -629,6 +630,7 @@ and array_ref_kind =
   | Punboxedmaskarray_ref
   | Pgcscannableproductarray_ref of scannable_product_element_kind list
   | Pgcignorableproductarray_ref of ignorable_product_element_kind list
+  | Ptemplatearray_ref of Layout_ident.t * locality_mode
   | Punspecializedarray_ref of locality_mode
 
 and array_set_kind =
@@ -644,6 +646,7 @@ and array_set_kind =
   | Pgcscannableproductarray_set of
       modify_mode * scannable_product_element_kind list
   | Pgcignorableproductarray_set of ignorable_product_element_kind list
+  | Ptemplatearray_set of Layout_ident.t * modify_mode
   | Punspecializedarray_set of modify_mode
 
 and ignorable_product_element_kind =
@@ -1714,6 +1717,7 @@ let layout_predef_value = nullable_value Pgenval
 
 let layout_lazy = nullable_value Pgenval
 let layout_lazy_contents = nullable_value Pgenval
+let layout_variable li = Psplicevar li
 let layout_any_value = nullable_value Pgenval
 let layout_letrec = layout_any_value
 let layout_instance_var = nullable_value Pgenval
@@ -3171,8 +3175,10 @@ let primitive_may_allocate : primitive -> locality_mode option = function
       | Punboxedvectorarray_ref _ | Punboxedmaskarray_ref
       | Pgcscannableproductarray_ref _
       | Pgcignorableproductarray_ref _), _, _) -> None
-  | Parrayrefu ((Pgenarray_ref m | Pfloatarray_ref m), _, _)
-  | Parrayrefs ((Pgenarray_ref m | Pfloatarray_ref m), _, _) -> Some m
+  | Parrayrefu ((Pgenarray_ref m | Pfloatarray_ref m
+      | Ptemplatearray_ref (_, m)), _, _)
+  | Parrayrefs ((Pgenarray_ref m | Pfloatarray_ref m
+      | Ptemplatearray_ref (_, m)), _, _) -> Some m
   | Parrayrefu (Punspecializedarray_ref _, _, _)
   | Parrayrefs (Punspecializedarray_ref _, _, _) ->
     Misc.fatal_error "Lambda.primitive_may_allocate: Punspecializedarray_ref"
@@ -3647,6 +3653,7 @@ let element_layout_of_array_kind = function
   | Punboxedmaskarray -> layout_unboxed_mask
   | Pgcscannableproductarray kinds -> layout_of_scannable_kinds kinds
   | Pgcignorableproductarray kinds -> layout_of_ignorable_kinds kinds
+  | Ptemplatearray li -> layout_variable li
   | Punspecializedarray ->
     Misc.fatal_error
       "Lambda.element_layout_of_array_kind: Punspecializedarray_ref"
@@ -3663,6 +3670,7 @@ let array_kind_of_array_ref_kind : array_ref_kind -> array_kind = function
   | Punboxedmaskarray_ref -> Punboxedmaskarray
   | Pgcscannableproductarray_ref kinds -> Pgcscannableproductarray kinds
   | Pgcignorableproductarray_ref kinds -> Pgcignorableproductarray kinds
+  | Ptemplatearray_ref (li, _) -> Ptemplatearray li
   | Punspecializedarray_ref _ -> Punspecializedarray
 
 let array_kind_of_array_set_kind : array_set_kind -> array_kind = function
@@ -3677,6 +3685,7 @@ let array_kind_of_array_set_kind : array_set_kind -> array_kind = function
   | Punboxedmaskarray_set -> Punboxedmaskarray
   | Pgcscannableproductarray_set (_, kinds) -> Pgcscannableproductarray kinds
   | Pgcignorableproductarray_set kinds -> Pgcignorableproductarray kinds
+  | Ptemplatearray_set (li, _) -> Ptemplatearray li
   | Punspecializedarray_set _ -> Punspecializedarray
 
 let rec layout_of_mixed_block_element element =
@@ -4079,6 +4088,7 @@ let array_ref_kind mode = function
   | Punboxedmaskarray -> Punboxedmaskarray_ref
   | Pgcscannableproductarray kinds -> Pgcscannableproductarray_ref kinds
   | Pgcignorableproductarray kinds -> Pgcignorableproductarray_ref kinds
+  | Ptemplatearray li -> Ptemplatearray_ref (li, mode)
   | Punspecializedarray -> Punspecializedarray_ref mode
 
 let array_set_kind mode = function
@@ -4094,6 +4104,7 @@ let array_set_kind mode = function
   | Punboxedmaskarray -> Punboxedmaskarray_set
   | Pgcscannableproductarray kinds -> Pgcscannableproductarray_set (mode, kinds)
   | Pgcignorableproductarray kinds -> Pgcignorableproductarray_set kinds
+  | Ptemplatearray li -> Ptemplatearray_set (li, mode)
   | Punspecializedarray -> Punspecializedarray_set mode
 
 let array_ref_kind_of_array_set_kind (kind : array_set_kind) mode
@@ -4112,6 +4123,7 @@ let array_ref_kind_of_array_set_kind (kind : array_set_kind) mode
   | Paddrarray_set _ -> Paddrarray_ref
   | Pgcignorableaddrarray_set -> Pgcignorableaddrarray_ref
   | Pfloatarray_set -> Pfloatarray_ref mode
+  | Ptemplatearray_set (li, _) -> Ptemplatearray_ref (li, mode)
   | Punspecializedarray_set _ -> Punspecializedarray_ref mode
 
 let may_allocate_in_region lam =
@@ -4224,6 +4236,9 @@ let count_initializers_array_kind (lambda_array_kind : array_kind) =
     List.fold_left
       (fun acc ignorable -> acc + count_initializers_ignorable ignorable)
       0 ignorables
+  | Ptemplatearray _ ->
+    Misc.fatal_error
+      "Lambda.count_initializers_array_kind: Ptemplatearray"
   | Punspecializedarray ->
     Misc.fatal_error
       "Lambda.count_initializers_array_kind: Punspecializedarray"
@@ -4261,6 +4276,9 @@ let array_element_size_in_bytes (array_kind : array_kind) =
   | Pgcscannableproductarray _ | Pgcignorableproductarray _ ->
     (* All elements of unboxed product arrays are currently 8 bytes wide. *)
     count_initializers_array_kind array_kind * 8
+  | Ptemplatearray _ ->
+    Misc.fatal_error
+      "Lambda.array_element_size_in_bytes: Ptemplatearray"
   | Punspecializedarray ->
     Misc.fatal_error
       "Lambda.array_element_size_in_bytes: Punspecializedarray"

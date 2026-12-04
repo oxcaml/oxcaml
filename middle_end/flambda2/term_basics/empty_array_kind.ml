@@ -83,5 +83,7 @@ let of_lambda array_kind =
   | Punboxedvectorarray Unboxed_vec512 -> Naked_vec512s
   | Punboxedmaskarray -> Naked_masks
   | Pgcscannableproductarray _ | Pgcignorableproductarray _ -> Unboxed_products
+  | Ptemplatearray _ ->
+    Misc.fatal_error "Empty_array_kind.of_lambda: Ptemplatearray"
   | Punspecializedarray ->
     Misc.fatal_error "Empty_array_kind.of_lambda: Punspecializedarray"

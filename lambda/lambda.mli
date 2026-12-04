@@ -533,6 +533,7 @@ and array_kind =
   | Pgcscannableproductarray of scannable_product_element_kind list
   | Pgcignorableproductarray of ignorable_product_element_kind list
   (* Invariant: the product element kind lists have length >= 2 *)
+  | Ptemplatearray of Layout_ident.t
   | Punspecializedarray
   (* Used only in the definition of primitives, to represent primitives that
      have not yet been specialized. Note that [Punspecializedarray] and
@@ -562,6 +563,7 @@ and array_ref_kind =
   | Pgcscannableproductarray_ref of scannable_product_element_kind list
   | Pgcignorableproductarray_ref of ignorable_product_element_kind list
   (* Invariant: the product element kind lists have length >= 2 *)
+  | Ptemplatearray_ref of Layout_ident.t * locality_mode
   | Punspecializedarray_ref of locality_mode
     (* See [Punspecializedarray]. *)
 
@@ -581,6 +583,7 @@ and array_set_kind =
       modify_mode * scannable_product_element_kind list
   | Pgcignorableproductarray_set of ignorable_product_element_kind list
   (* Invariant: the product element kind lists have length >= 2 *)
+  | Ptemplatearray_set of Layout_ident.t * modify_mode
   | Punspecializedarray_set of modify_mode
     (* See [Punspecializedarray]. *)
 
@@ -1300,6 +1303,7 @@ val layout_lazy : layout
 val layout_lazy_contents : layout
 (* A layout that is Pgenval because we are missing layout polymorphism *)
 val layout_any_value : layout
+val layout_variable : Layout_ident.t -> layout
 (* A layout that is Pgenval because it is bound by a letrec *)
 val layout_letrec : layout
 val layout_instance_var : layout
