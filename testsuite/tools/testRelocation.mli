@@ -17,5 +17,5 @@
 
 val run : reproducible:bool -> Harness.Import.config -> Environment.t -> unit
 (** If [~reproducible:true] then an additional check is added to the base rule
-    set. Only {v Makefile.config v} is permitted to contain the prefix and
-    no file is allowed to contain the build path. *)
+    set: no file is then permitted to contain the prefix, the relative prefix,
+    or the build path. *)
