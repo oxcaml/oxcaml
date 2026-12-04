@@ -8750,11 +8750,11 @@ and type_expect_
         exp_env = env }
   | Pexp_for(param, slow, shigh, dir, sbody) ->
       let for_from =
-        type_expect env (mode_region With_regionality.max) slow
+        type_expect env mode_max slow
           (mk_expected ~explanation:For_loop_start_index Predef.type_int)
       in
       let for_to =
-        type_expect env (mode_region With_regionality.max) shigh
+        type_expect env mode_max shigh
           (mk_expected ~explanation:For_loop_stop_index Predef.type_int)
       in
       let env =
