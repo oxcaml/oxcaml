@@ -838,8 +838,8 @@ let mk_as_argument_for f =
 let mk_instantiate0 f ~ext =
   "-instantiate", Arg.Unit f,
   Printf.sprintf
-  "  Instantiates the first .%s file, with the remaining ones used as the\n\
-  \  arguments for its parameters." ext
+  "  Instantiates the given .%s file, with the remaining arguments naming\n\
+  \  the compilation units used as the arguments for its parameters." ext
 
 let mk_instantiate_byt = mk_instantiate0 ~ext:"cmo"
 
