@@ -617,6 +617,46 @@ let convert_field_read_semantics (sem : L.field_read_semantics) : Mutability.t =
 let bigarray_dim_bound b dimension =
   H.Prim (Unary (Bigarray_length { dimension }, b))
 
+let tag_naked ~prim_name (kind : I_or_f.t) (arg : H.simple_or_prim) :
+    H.expr_primitive =
+  let to_naked_immediate (src : I_or_f.t) arg : H.simple_or_prim =
+    Prim (Unary (Num_conv { src; dst = Naked_immediate }, arg))
+  in
+  let naked_immediate : H.simple_or_prim =
+    match kind with
+    | Naked_immediate -> arg
+    | Naked_int8 | Naked_int16 | Naked_int32 -> to_naked_immediate kind arg
+    | Naked_float32 ->
+      to_naked_immediate Naked_int32
+        (Prim
+           (Unary (Reinterpret_32_bit_word Unboxed_float32_as_unboxed_int32, arg)))
+    | Tagged_immediate | Naked_float | Naked_int64 | Naked_nativeint ->
+      Misc.fatal_errorf "%s: values of kind %a cannot be tagged immediates"
+        prim_name I_or_f.print kind
+  in
+  Unary (Tag_immediate, naked_immediate)
+
+let untag_naked ~prim_name (kind : I_or_f.t) (arg : H.simple_or_prim) :
+    H.expr_primitive =
+  let naked_immediate : H.expr_primitive = Unary (Untag_immediate, arg) in
+  let of_naked_immediate (dst : I_or_f.t) : H.expr_primitive =
+    Unary (Num_conv { src = Naked_immediate; dst }, Prim naked_immediate)
+  in
+  match kind with
+  | Naked_immediate -> naked_immediate
+  | Naked_int8 | Naked_int16 | Naked_int32 -> of_naked_immediate kind
+  | Naked_float32 ->
+    Unary
+      ( Reinterpret_32_bit_word Unboxed_int32_as_unboxed_float32,
+        Prim (of_naked_immediate Naked_int32) )
+  | Tagged_immediate | Naked_float | Naked_int64 | Naked_nativeint ->
+    Misc.fatal_errorf "%s: values of kind %a cannot be tagged immediates"
+      prim_name I_or_f.print kind
+
+(* CR box: We should unify the [(un)tag_foo] functions below with the helpers
+   above. We do not do so yet, as it changes code generation by way of adding
+   [Naked_immediate] + [(Un)tag_immediate]s. *)
+
 let tag_int (arg : H.expr_primitive) : H.expr_primitive =
   Unary (Tag_immediate, Prim arg)
 
@@ -1633,16 +1673,17 @@ let rec static_cast0 ~(src : L.any_locality_mode Scalar.t)
     (* First, untag/unbox the value if necessary, then do the conversion. *)
     let arg : H.expr_primitive =
       match (src : L.any_locality_mode Scalar.Width.t) with
-      | Integral (Taggable width) -> (
+      | Integral (Taggable width) ->
         (* CR-someday jvanburen: Untagging int8/16 is not the sleekest. we
            should be able to untag without a Num_conv primitive, maybe by making
            subkinds of Tagged_immediate *)
-        let arg : H.expr_primitive = Unary (Untag_immediate, arg) in
-        let src = I_or_f.Naked_immediate in
-        match width with
-        | Int8 -> Unary (Num_conv { src; dst = Naked_int8 }, Prim arg)
-        | Int16 -> Unary (Num_conv { src; dst = Naked_int16 }, Prim arg)
-        | Int -> arg)
+        let kind : I_or_f.t =
+          match width with
+          | Int8 -> Naked_int8
+          | Int16 -> Naked_int16
+          | Int -> Naked_immediate
+        in
+        untag_naked ~prim_name:"static_cast" kind arg
       | Integral (Boxable (Int32 Any_locality_mode)) ->
         Unary (Unbox_number Naked_int32, arg)
       | Integral (Boxable (Int64 Any_locality_mode)) ->
@@ -1672,14 +1713,13 @@ let rec static_cast0 ~(src : L.any_locality_mode Scalar.t)
     in
     match dst with
     | Integral (Taggable width) ->
-      let arg : H.simple_or_prim =
-        let dst = I_or_f.Naked_immediate in
+      let kind : I_or_f.t =
         match width with
-        | Int8 -> Prim (Unary (Num_conv { src = Naked_int8; dst }, arg))
-        | Int16 -> Prim (Unary (Num_conv { src = Naked_int16; dst }, arg))
-        | Int -> arg
+        | Int8 -> Naked_int8
+        | Int16 -> Naked_int16
+        | Int -> Naked_immediate
       in
-      Prim (Unary (Tag_immediate, arg))
+      Prim (tag_naked ~prim_name:"static_cast" kind arg)
     | Integral (Boxable (Int32 mode)) -> box_number Naked_int32 mode
     | Integral (Boxable (Int64 mode)) -> box_number Naked_int64 mode
     | Integral (Boxable (Nativeint mode)) -> box_number Naked_nativeint mode
