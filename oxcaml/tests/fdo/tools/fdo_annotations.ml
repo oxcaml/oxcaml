@@ -313,8 +313,8 @@ let check a b =
    [<count> <name> <discriminator> <body hash> <position>], for the position of
    a function given by its name and discriminator and the body hash of its
    interior positions (in hexadecimal, as -dfdo prints it), where the position
-   is [entry], [<index> call] or [<index> <arm>]. Every function named by a line
-   is recorded as compiled with that body hash. *)
+   is [entry], [<index> call] or [<index> branch]. Every function named by a
+   line is recorded as compiled with that body hash. *)
 module Hand_written_profile = struct
   let counter ~function_ ~body_hash words =
     let position : Fdo_counter.Position.t =
@@ -323,9 +323,9 @@ module Hand_written_profile = struct
       | [index; "call"] ->
         Fdo_counter.Position.create_call ~function_ ~body_hash
           ~index:(int_of_string index)
-      | [index; arm] ->
+      | [index; "branch"] ->
         Fdo_counter.Position.create_branch ~function_ ~body_hash
-          ~index:(int_of_string index) ~arm:(int_of_string arm)
+          ~index:(int_of_string index)
       | _ -> failwith ("bad position: " ^ String.concat " " words)
     in
     Fdo_counter.of_position position
