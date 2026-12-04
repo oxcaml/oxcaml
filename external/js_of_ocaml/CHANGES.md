@@ -110,6 +110,8 @@
 * Compiler: with `--effects=double-translation`, only generate a CPS version
   of the functions that may run below an effect handler (#2441)
 * Runtime: faster conversion of float16 values to doubles (#2634)
+* Compiler/Wasm: store more long-lived toplevel variables in globals; fix a
+  crash when one of them is assigned in a `try` body (#2516)
 
 ## Bug fixes
 * Runtime: round doubles to float16 only once (#2634)
