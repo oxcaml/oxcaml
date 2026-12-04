@@ -1829,7 +1829,8 @@ val atomic_compare_and_set :
 
 val atomic_compare_exchange :
   dbg:Debuginfo.t ->
-  Lambda.immediate_or_pointer ->
+  atomic_kind:Lambda.immediate_or_pointer ->
+  args_kind:Lambda.immediate_or_pointer ->
   mode:Lambda.modify_mode ->
   expression ->
   atomic_offset ->

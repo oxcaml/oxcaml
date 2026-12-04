@@ -246,8 +246,12 @@ let oper_result_type = function
   | Cdomain_index -> typ_int
   | Cthread_self_id -> typ_int
   | Cprefetch _ -> typ_void
+  | Catomic { op = Exchange | Compare_exchange; size = Word_val } -> typ_val
   | Catomic
-      { op = Fetch_and_add | Compare_set | Exchange | Compare_exchange; _ } ->
+      { op = Exchange | Compare_exchange;
+        size = Thirtytwo | Sixtyfour | Word_int
+      }
+  | Catomic { op = Fetch_and_add | Compare_set; size = _ } ->
     typ_int
   | Catomic { op = Add | Sub | Land | Lor | Lxor; _ } -> typ_void
   | Caddi | Csubi | Cmuli | Cmulhi _ | Cdivi _ | Cmodi _ | Cand | Cor | Cxor
