@@ -9,24 +9,29 @@
   (:standard -w -49))
  (libraries compiler-libs.common))
 
+; With an installed compiler, in a context named default: that of the
+; standalone build of these libraries (and the boot context of the
+; compiler's build, which does not build them).
 (rule
  (targets ocaml_shadow.ml)
  (enabled_if
-  (<> %{context_name} main))
+  (= %{context_name} default))
  (action
   (run %{exe:gen/gen.exe} -o %{targets} %{ocaml_where}/compiler-libs)))
 
-; In the main context of the OxCaml compiler's own build, from the
-; compiler-libs directory of its installation.
+; In the contexts of the OxCaml compiler's own build, main and one per
+; codegen variant, from the compiler-libs directory of the context's
+; installation.
 (rule
  (targets ocaml_shadow.ml)
  (enabled_if
-  (= %{context_name} main))
+  (<> %{context_name} default))
  (deps
-  (glob_files %{workspace_root}/../install/main/lib/ocaml/compiler-libs/*.cmi))
+  (glob_files
+   %{workspace_root}/../install/%{context_name}/lib/ocaml/compiler-libs/*.cmi))
  (action
   (run
    %{exe:gen/gen.exe}
    -o
    %{targets}
-   %{workspace_root}/../install/main/lib/ocaml/compiler-libs)))
+   %{workspace_root}/../install/%{context_name}/lib/ocaml/compiler-libs)))

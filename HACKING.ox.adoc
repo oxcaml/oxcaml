@@ -207,9 +207,10 @@ one with the axes that are true (`poll` by default; `multidomain` is only
 the default of `pollInsertion`): the package requires it of `configure`,
 tests it in its check phase (`make ci CODEGEN_VARIANT=<name>`), and has the
 `OCAMLPARAM` that selects it as `passthru.ocamlparam` (`poll-insertion=1,_`
-by default). The libraries that the package ships beside the compiler
-(ppxlib, its dependencies, js_of_ocaml) are built for `base` only, like any
-library outside the library root.
+by default). The libraries that the package ships with the compiler
+(ppxlib, its dependencies, js_of_ocaml) are in the library root, with a
+build for every variant of the installation (see "What an installation
+holds").
 
 One thing outside the trees of the variants depends on the list. When it
 has a variant with frame pointers, as it has by default on x86-64, the C
@@ -260,15 +261,37 @@ link, which have no fingerprint to refuse them by, and the directives of
 `ocamlnat`. The manual says which paths are not redirected; the directory
 of a script that `ocamlnat` runs, which it searches first, is another.
 
+A library beside the root is not redirected, and is refused under every
+variant but the one it was compiled for. So ppxlib, js_of_ocaml and what
+they need, which `make jsoo-install-shipped` installs and the nix package
+has, are in the root as well, `lib/ocaml/ppxlib` and so on, where findlib
+and dune find them as they find `unix`, and each tree has the variant's
+build of their native files: a ppx driver that dune links under a variant
+is a program of that variant. In a tree with `asan` they are not
+instrumented, like the compiler's own libraries. Their executables
+(`js_of_ocaml`, `wasm_of_ocaml` and the others in `bin`, and each
+`ppx.exe`) are installed once, as the main context built them, for `base`.
+dune takes a package of the root before one of the same name on findlib's
+path; only `OCAMLPATH` comes first. `ocamlfind` goes by the order of its
+path, so the two can differ. `make jsoo-install-shipped` removes
+`lib/<package>` beside the root for each of these packages, where they
+used to be, and their shared stubs from `lib/stublibs`, whoever installed
+them there.
+
 The compiler offers every variant whose directory it finds under
 `variants`. So `make install` into a prefix that holds an earlier
 installation deletes what it does not install under `variants`, and the
 `cached-generic-functions.a` of the root if it installs none; the other
-files of the prefix stay. (The prefix of a development build, `_install`
-in the source directory, is deleted and assembled again as a whole.) `make
+files of the prefix stay. The files of ppxlib and js_of_ocaml in the trees
+are among what it deletes: `make jsoo-install-shipped` has to follow it
+again. (The prefix of a development build, `_install` in the source
+directory, is deleted and assembled again as a whole.) `make
 check-installed` checks the trees of an installation, and builds and runs
 a findlib and a dune consumer of its libraries under every variant, with
-the `ocamlfind` and the `dune` of the path.
+the `ocamlfind` and the `dune` of the path; a ppx is consumed through the
+driver that dune links for the variant, and the consumers of a few
+libraries are only linked. `make check-installed-bundled` also requires
+every library with native archives to be in the root and in each tree.
 
 ### What ties a program to one variant
 
@@ -328,6 +351,14 @@ For each variant `<name>` of `CODEGEN_VARIANTS`, `make compiler` builds
 `make install` assembles `variants/<name>` from the two, and fails when a
 file that should be the root's differs from it. What it installs in `bin`,
 `ocamlnat` included, and the bytecode runtime are built once, for `base`.
+
+The packages of ppxlib and js_of_ocaml are another matter: `make compiler`
+builds them when it is given `WITH_JSOO=1`, for `base` alone, and `make
+test` installs their executables and none of their libraries. `make
+jsoo-install-shipped` builds them in the context of each variant as well
+(`@jsoo-packages` in `external/ast-dependent-libs`: all that they install,
+of which a tree takes the native files of the libraries) and installs the
+libraries, into a prefix where `make install` has put the compiler.
 
 `-use-cached-generic-functions` links the `cached-generic-functions.a` of
 the tree of the selected variant: the root's for `base`, and

@@ -160,7 +160,8 @@ ci-coverage: boot-runtest coverage
 # Both check compiler location, META paths/dependencies, native archive ownership,
 # Dune availability, native toplevel/JIT/eval consumers and findlib and Dune
 # consumers under each codegen variant. The bundled target also checks
-# inventories and native consumers for the complete Nix library set.
+# inventories and native consumers for the complete Nix library set, which
+# it requires under each codegen variant.
 .PHONY: check-installed
 check-installed:
 	bash tools/ci/actions/check-installed.sh "$(prefix)"
@@ -291,7 +292,8 @@ merlin-promote:
 #
 # They can also be built by the compiler build itself, against the compiler
 # being built: `make compiler WITH_JSOO=1` builds them along with it, in its
-# main context, and jsoo-install-shipped installs from that build.
+# main context, and jsoo-install-shipped installs from that build, after
+# building the packages in the context of each codegen variant as well.
 
 ast_dependent_libs_root = external/ast-dependent-libs
 ast_dependent_libs_deps = $(ast_dependent_libs_root)/deps
@@ -441,21 +443,101 @@ compiler_jsoo_env = $(build_stdlib_jsir)
 compiler: $(PPXLIB_DEPS) $(JSOO_DEPS)
 endif
 
+shipped_dune_install = $(build_stdlib_jsir) $(dune) install $(ws_main) \
+  --prefix="$(AST_DEPENDENT_LIBS_PREFIX)"
+
+# The executables, and the standard library for ocamlopt -target
+# js_of_ocaml and -target wasm_of_ocaml.
+define install_shipped_jsir
+	$(shipped_dune_install) --sections=bin $(SHIPPED_BIN_PACKAGES)
+	$(shipped_dune_install) --sections=lib_root stdlib-jsir stdlib-wasm
+endef
+
+# What `make test` uses of them (see install_for_test): no library.
 # From the compiler build (see above): the build is a no-op after
 # `make compiler WITH_JSOO=1`.
-.PHONY: jsoo-install-shipped
-jsoo-install-shipped: boot-compiler $(PPXLIB_DEPS) $(JSOO_DEPS)
+.PHONY: jsoo-install-jsir
+jsoo-install-jsir: boot-compiler $(PPXLIB_DEPS) $(JSOO_DEPS)
 	$(build_stdlib_jsir) $(dune) build $(ws_main) \
 	  --promote-install-files=false @$(ast_dependent_libs_root)/jsoo-libs
-	$(build_stdlib_jsir) $(dune) install $(ws_main) \
-	  --prefix="$(AST_DEPENDENT_LIBS_PREFIX)" \
-	  --sections=bin $(SHIPPED_BIN_PACKAGES)
-	$(build_stdlib_jsir) $(dune) install $(ws_main) \
-	  --prefix="$(AST_DEPENDENT_LIBS_PREFIX)" \
-	  --sections=$(SHIPPED_LIB_SECTIONS) $(SHIPPED_LIB_PACKAGES)
-	$(build_stdlib_jsir) $(dune) install $(ws_main) \
-	  --prefix="$(AST_DEPENDENT_LIBS_PREFIX)" \
-	  --sections=lib_root stdlib-jsir stdlib-wasm
+	$(install_shipped_jsir)
+
+# That and the libraries, for every codegen variant: this is where the
+# packages are built in the context of each variant, which `make compiler`
+# does not do (the rest of the build is a no-op after
+# `make compiler WITH_JSOO=1`).
+# The packages go into the library root of an installed compiler,
+# lib/ocaml/<package>, where findlib and dune find them as they find unix:
+# ocamlopt replaces a path into the root by its counterpart in the tree of
+# the selected codegen variant, and no other path. So each variant's tree
+# gets the native files of these packages as the variant's context built
+# them and, like the rest of the tree (see _install in Makefile.common-ox),
+# a link to the root's file for everything else but META, executables
+# included. The interfaces that a variant's context compiled must be the
+# main context's, which is checked before anything is installed.
+# What an earlier installation has of these packages is removed first, from
+# the root and from the trees, and at the end from beside the root, where
+# they used to be, with their shared stubs in lib/stublibs: findlib would
+# find each package twice, and ocamlrun the old stubs where
+# CAML_LD_LIBRARY_PATH names that directory.
+.PHONY: jsoo-install-shipped
+jsoo-install-shipped: boot-compiler $(PPXLIB_DEPS) $(JSOO_DEPS)
+	@for name in $(codegen_variant_names); do \
+	  [ -d "$(AST_DEPENDENT_LIBS_PREFIX)/lib/ocaml/variants/$$name" ] || { \
+	    echo "error: $(AST_DEPENDENT_LIBS_PREFIX) has no library tree of" \
+	      "codegen variant $$name: install the compiler there first" >&2; \
+	    exit 1; }; \
+	done
+	$(dune) build $(coverage_dune_flags) $(variant_boot_aliases)
+	$(build_stdlib_jsir) $(dune) build $(ws_compiler) \
+	  --promote-install-files=false \
+	  @_build/main/$(ast_dependent_libs_root)/jsoo-libs \
+	  $(foreach n,$(codegen_variant_names),\
+	    @_build/main-$(n)/$(ast_dependent_libs_root)/jsoo-packages)
+	@set -e; \
+	cd _build/install; \
+	for name in $(codegen_variant_names); do \
+	  (cd main/lib && find $(SHIPPED_LIB_PACKAGES) -name '*.cmi') \
+	    | while read -r file; do \
+	        cmp -s main/lib/$$file main-$$name/lib/$$file || { \
+	          echo "error: codegen variant $$name: its build of $$file" \
+	            "is not the main context's" >&2; \
+	          exit 1; }; \
+	      done; \
+	done
+	$(install_shipped_jsir)
+	set -e; \
+	mkdir -p "$(AST_DEPENDENT_LIBS_PREFIX)/lib/ocaml"; \
+	cd "$(AST_DEPENDENT_LIBS_PREFIX)/lib/ocaml"; \
+	root=`pwd`; \
+	rm -rf $(SHIPPED_LIB_PACKAGES) \
+	  $(foreach p,$(SHIPPED_LIB_PACKAGES),variants/*/$(p)); \
+	cd "$(CURDIR)"; \
+	$(shipped_dune_install) --libdir="$$root" \
+	  --sections=$(SHIPPED_LIB_SECTIONS) $(SHIPPED_LIB_PACKAGES); \
+	built=$(CURDIR)/_build/install; \
+	cd "$$root"; \
+	for name in $(codegen_variant_names); do \
+	  v=variants/$$name; \
+	  find $(SHIPPED_LIB_PACKAGES) -type d | sed "s|^|$$v/|" \
+	    | xargs mkdir -p; \
+	  find $(SHIPPED_LIB_PACKAGES) ! -type d \( $(variant_native_files) \) \
+	    | sed "s|.*|$$built/main-$$name/lib/& $$v/&|" \
+	    | $(group_by_directory) \
+	    | while read -r files; do cp -fL $$files; done; \
+	  find $(SHIPPED_LIB_PACKAGES) stublibs ! -type d \
+	      ! \( $(variant_native_files) \) ! \( $(variant_absent_files) \) \
+	    | awk -v v=$$v '{ up = $$0; sub(/[^\/]*$$/, "", up); \
+	        gsub(/[^\/]+/, "..", up); \
+	        print "../../" up $$0, v "/" $$0 }' \
+	    | $(group_by_directory) \
+	    | while read -r files; do ln -sf $$files; done; \
+	done; \
+	cd ..; \
+	rm -rf $(SHIPPED_LIB_PACKAGES); \
+	for file in $$built/main/lib/stublibs/*; do \
+	  rm -f "stublibs/$${file##*/}"; \
+	done
 
 # The tests run in the compiler build too, against the js_of_ocaml it ships
 # (the main context sets up what js_of_ocaml's dune-workspace does). The nix
@@ -474,11 +556,12 @@ jsoo-test: install $(PPXLIB_DEPS) $(JSOO_DEPS) $(JSOO_TEST_DEPS)
 	  $(dune) build $(ws_main) --promote-install-files=false \
 	  @@$(ast_dependent_libs_root)/jsoo-test
 
-# install and jsoo-install-shipped each run dune, which refuses to run twice
+# install and jsoo-install-jsir each run dune, which refuses to run twice
 # at once in one build directory, and the second installs into what the
 # first assembles: one after the other, in this order, whatever the -j.
+# The tests use none of the libraries, which jsoo-install-shipped installs.
 ifeq ($(with_jsir),true)
-install_for_test: jsoo-install-shipped
+install_for_test: jsoo-install-jsir
 .NOTPARALLEL: install_for_test
 endif
 

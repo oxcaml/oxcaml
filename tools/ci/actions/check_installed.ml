@@ -14,8 +14,9 @@
 
 (* Check compiler location, META paths/dependencies, native archive ownership,
    Dune availability, native toplevel/JIT/eval consumers and findlib and Dune
-   consumers under each codegen variant. --bundled adds Nix library
-   inventories/consumers and checks that private dependencies stay wrapped.
+   consumers under each codegen variant. --bundled requires every library
+   under every variant, adds Nix library inventories/consumers and checks
+   that private dependencies stay wrapped.
    The wrapper supplies a disposable cwd, bootstrap tools and an environment
    without inherited OCaml configuration. *)
 
@@ -438,7 +439,8 @@ let check_names tool files actual =
     | names -> [label ^ ": " ^ String.concat ", " names]
   in
   let problems =
-    report "listed, not installed"
+    report "listed, not installed (make jsoo-install-shipped installs the \
+            libraries that Nix bundles)"
       (List.filter (fun name -> not (List.mem name actual)) expected) @
     report "installed, not listed"
       (List.filter (fun name -> not (List.mem name expected)) actual) @
@@ -493,6 +495,14 @@ let consumer_source =
   \  | domain -> Domain.join domain; print_string \"two domains\"\n\
   \  | exception Failure message -> print_string message\n"
 
+(* The packages whose consumers are linked and not run. These libraries of
+   js_of_ocaml only run in a JavaScript or WebAssembly program, and what
+   js_of_ocaml-ppx preprocesses is linked with one of them; a program that
+   links a runner of ppxlib is a ppx driver. *)
+let link_only_packages =
+  [ "js_of_ocaml"; "js_of_ocaml-compiler.dynlink"; "js_of_ocaml-ppx";
+    "ppxlib.runner"; "ppxlib.runner_as_ppx"; "wasm_of_ocaml-compiler.dynlink" ]
+
 (* Build systems select a codegen variant with OCAMLPARAM alone and go on
    naming the libraries by their paths in the library root, the one that
    ocamlc -where reports; the compiler resolves those paths in the variant's
@@ -500,8 +510,12 @@ let consumer_source =
    an empty OCAMLPARAM) and each of the others, every package
    whose native archives that variant's tree provides has to link, through
    findlib and through Dune, into a program of that variant, which has to
-   run. *)
-let check_variant_consumers t packages =
+   run. A ppx is used as Dune uses it, through a driver that Dune links
+   for the variant: each variant has a build directory, as Dune links a
+   driver once in each. With [bundled], the root and every tree have to
+   provide every package that has native archives: the libraries that Nix
+   bundles are in the library root too. *)
+let check_variant_consumers t ~bundled packages =
   let stdlib = installed t "lib/ocaml" in
   let config variable =
     capture (installed t "bin/ocamlopt") ["-config-var"; variable]
@@ -517,21 +531,37 @@ let check_variant_consumers t packages =
         codegen_axes))
       (config "codegen_variants" |> words)
   in
+  let packages =
+    List.map (fun package ->
+      package,
+      findlib_query t ["-format"; "%(library_kind)"] package
+      |> library_kind_of_string package) packages
+  in
   Unix.mkdir "variants" 0o700;
   write "variants/main.ml" consumer_source;
   List.iter (fun (variant, tokens, root, ocamlparam) ->
     let enabled token = List.mem token tokens in
     Unix.putenv "OCAMLPARAM" ocamlparam;
-    let provided package =
-      let archives = findlib_query t
-        ["-predicates"; "native"; "-format"; "%+A"] package |> words
-      in
-      archives <> [] && List.for_all (fun archive ->
-        String.starts_with ~prefix:(stdlib ^ "/") archive &&
+    let provided (package, kind) =
+      let in_root = String.starts_with ~prefix:(stdlib ^ "/") in
+      let in_tree archive =
+        in_root archive &&
         let length = String.length stdlib + 1 in
         Sys.file_exists (Filename.concat root
-          (String.sub archive length (String.length archive - length))))
-        archives
+          (String.sub archive length (String.length archive - length)))
+      in
+      match
+        findlib_query t
+          ["-predicates"; predicates kind; "-format"; "%+A"] package
+        |> words |> List.partition in_tree
+      with
+      | [], [] -> false
+      | _, [] -> true
+      (* [check_variant_trees] has failed if a tree lacks a file of the
+         root. *)
+      | _, archive :: _ ->
+          bundled && not (in_root archive) &&
+          fail "%s: %s is not in the library root, %s" package archive stdlib
     in
     let packages = List.filter provided packages in
     if packages = [] then fail "No package has native archives in %s" root;
@@ -572,26 +602,35 @@ let check_variant_consumers t packages =
     in
     let dir = Filename.concat "variants" variant in
     Unix.mkdir dir 0o700;
-    let targets = List.map (fun package ->
-      checking "findlib native consumer %s for codegen variant %s"
-        package variant;
-      run t.findlib (["ocamlopt"; "-package"; package; "-linkpkg"; "-linkall"] @
-        findlib_flags package @
-        ["-o"; "variants/main.exe"; "variants/main.ml"]);
-      check_unit "variants/main.cmx"
-        (capture (installed t "bin/ocamlobjinfo") ["variants/main.cmx"]);
-      check_program "variants/main.exe";
-      create_dune_target ~dir ~source:consumer_source package Library) packages
+    let runs package = not (List.mem package link_only_packages) in
+    let targets = List.map (fun (package, kind) ->
+      if kind = Library then begin
+        checking "findlib native consumer %s for codegen variant %s"
+          package variant;
+        run t.findlib
+          (["ocamlopt"; "-package"; package; "-linkpkg"; "-linkall"] @
+           findlib_flags package @
+           ["-o"; "variants/main.exe"; "variants/main.ml"]);
+        check_unit "variants/main.cmx"
+          (capture (installed t "bin/ocamlobjinfo") ["variants/main.cmx"]);
+        if runs package then check_program "variants/main.exe"
+      end;
+      create_dune_target ~dir ~source:consumer_source package kind) packages
     in
     checking "Dune native consumers for codegen variant %s" variant;
-    run t.dune ("build" :: "--root" :: "." :: "--display=short" ::
+    let build_dir = "_build-" ^ variant in
+    run t.dune ("build" :: "--root" :: "." :: "--build-dir" :: build_dir ::
+      "--display=short" ::
       List.concat_map (fun target ->
         [target ^ "/main.exe"; target ^ "/main.objinfo"]) targets);
     List.iter (fun target ->
-      let built = Filename.concat (Filename.concat "_build/default" target) in
+      let built =
+        Filename.concat (Filename.concat (build_dir ^ "/default") target)
+      in
       check_unit ("The unit that Dune compiled in " ^ target)
         (read (built "main.objinfo"));
-      check_program (built "main.exe")) targets) variants;
+      if runs (Filename.basename target) then
+        check_program (built "main.exe")) targets) variants;
   Unix.putenv "OCAMLPARAM" ""
 
 let contains_double_underscore s =
@@ -625,7 +664,12 @@ let check_private_units t =
                    wrap its library" path unit
       end)
   in
-  check_dir (installed t "lib")
+  check_dir (installed t "lib");
+  (* The bundled packages are in the library root: they are the directories
+     there that Dune installed. *)
+  Sys.readdir stdlib |> Array.to_list |> sorted |> List.iter (fun package ->
+    let dir = Filename.concat stdlib package in
+    if Sys.file_exists (Filename.concat dir "dune-package") then check_dir dir)
 
 let archive_less_packages =
   [ "compiler-libs"; (* Umbrella root. *)
@@ -728,7 +772,7 @@ let main () =
   in
   if unavailable <> "" then fail "Unavailable Dune libraries:\n%s" unavailable;
   check_native_smoke_programs t;
-  check_variant_consumers t packages;
+  check_variant_consumers t ~bundled packages;
   if bundled then begin
     check_bundled_libraries t;
     check_private_units t

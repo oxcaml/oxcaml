@@ -47,7 +47,16 @@ packages are built this way.
 `make compiler WITH_JSOO=1` builds the same packages as part of the compiler
 build instead, in its main context, against the compiler being built and its
 libraries (see `dune-project`). `make jsoo-install-shipped` installs from
-that build.
+that build, into the compiler's library root (`lib/ocaml/js_of_ocaml` and so
+on); it first builds the packages once more in the context of each codegen
+variant, and puts each variant's build of the native files in the variant's
+tree: see "Codegen variants" in `HACKING.ox.adoc`. `make test` installs
+the executables and the standard library for JSIR alone (`make
+jsoo-install-jsir`). `make jsoo-install` and `make jsoo-install-shipped`
+are not for one prefix: the second removes the copies that the first puts
+under `lib/`, and in an installation that make does not refresh (an
+`OXCAML_INSTALL` of one's own) a `make jsoo-install` after it leaves each
+package twice.
 
 The Nix `oxcaml` compiler package ships most of it, installed by
 `make jsoo-install-shipped`: the `js_of_ocaml`, `jsoo_minify`,
