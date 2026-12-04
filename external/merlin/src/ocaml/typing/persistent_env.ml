@@ -480,16 +480,8 @@ let acknowledge_import penv ~check modname pers_sig =
 
 let read_import penv ~check modname cmi =
   let filename = Unit_info.Artifact.filename cmi in
-<<<<<<< Merlin:direct-import-tables
-  add_import penv modname;
-  let cmi = Cmi_cache.read filename in
-||||||| Compiler:last-imported
-  add_import penv modname;
-  let cmi = read_cmi_lazy filename in
-=======
   add_read_import penv modname;
-  let cmi = read_cmi_lazy filename in
->>>>>>> Compiler:HEAD
+  let cmi = Cmi_cache.read filename in
   let pers_sig =
     { Persistent_signature.filename; cmi;
       include_flags =
