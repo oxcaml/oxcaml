@@ -21,6 +21,7 @@ type task_item =
   | Check_file_exists of { filename: string; reason: string }
   | Check_file_absent of { filename: string }
   | Copy_file of { src: string; dst: string }
+  | Remove_lines of { filename: string; prefix: string }
   | Setup_build_env of
       { source_dir: string;
         build_dir: string;

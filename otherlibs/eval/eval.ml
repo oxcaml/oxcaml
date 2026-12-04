@@ -91,6 +91,7 @@ let read_bundles ~marshalled_cmi_bundle ~marshalled_cmx_bundle =
             ui_external_symbols = uir.uir_external_symbols |> Array.to_list;
             ui_static_data = uir.uir_static_data;
             ui_lto_info = uir.uir_lto_info;
+            ui_codegen_fingerprint = uir.uir_codegen_fingerprint;
             ui_file_sections = sections
           }
         in
@@ -141,6 +142,15 @@ let eval (expr : 'a expr) =
   Clflags.no_std_include := false;
   (* TODO: Set a bunch of flags to match the initial compile; nopervasives is
      false to ensure Stdlib is available *)
+  (* Refuse before compiling anything.  Evaluation loads through the JIT
+     directly rather than through [Opttoploop.load_tlambda], so it repeats
+     that function's admission checks: the evaluated code is compiled with
+     the current variant-selecting flags and runs in this executable's
+     image, so those flags must select the codegen variant the executable
+     was built for. *)
+  Opttoploop.check_codegen_variant_for_in_process_load ();
+  (* The JIT cannot load the code of the LLVM backend at all. *)
+  Opttoploop.check_backend_for_jit_load ();
   Location.reset ();
   Env.reset_cache ~preserve_persistent_env:true;
   (* TODO: set commandline flags *)

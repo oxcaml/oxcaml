@@ -865,6 +865,12 @@ let process_action
       | Some target -> warn_jsir_ignore target ("C source file " ^ name)
       | None ->
         Location.input_name := name;
+        (* The file is compiled for the selected codegen variant, with its
+           macros and flags (see [Ccomp.compile_file]), so the selection
+           has to be one that a unit could be compiled for. *)
+        if Clflags.target_is_native () then
+          Result.iter_error fatal
+            (Codegen_variant.check_supported (Codegen_variant.current ()));
         let obj_name = match !output_name with
           | None -> c_object_of_filename name
           | Some n -> n

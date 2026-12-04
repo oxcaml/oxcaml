@@ -191,6 +191,39 @@ val register_jit : Jit.t -> unit
 
 val default_lookup : string -> Obj.t option
 
+(** Fails (with a [Failure]) when the current flags select the LLVM
+    backend: for the loaders that go through the JIT, which takes the code
+    from the native backend as it emits it.  Called by
+    [Jit.jit_load_program], by otherlibs/eval, and by the phrase loader
+    when a JIT is registered. *)
+val check_backend_for_jit_load : unit -> unit
+
+(** The codegen variant that this executable compiles phrases for: the
+    one that it was linked for, which its runtime reports.  It is not
+    always [Codegen_variant.base].
+    This module [Codegen_variant.apply]s it when it is initialized, so
+    that the initial load path resolves against the host variant's
+    library root.  Executables that compile and load phrases into their
+    own image should make sure it is still applied before parsing their
+    command line, so that the variant flags default to values the
+    executable can actually load (explicit flags still override, and a
+    remaining mismatch is rejected by the admission check on the phrase
+    load path). *)
+val host_variant : Codegen_variant.t
+
+(** Fails (with a [Failure]) unless the current variant-selecting flags
+    select [host_variant]: code compiled in-process executes in this
+    executable's image and must use the frame-pointer, stack-check,
+    AddressSanitizer and poll-insertion settings it was built for.  Fails
+    also unless the target is the native one, which the executable has to
+    set ([Clflags.set_target]): phrases are compiled to native code
+    whatever the target, and the middle end only prepares them for that
+    under the native target.
+    Called by the phrase loader and by [Jit.jit_load_program]; exposed for
+    other in-process loaders (otherlibs/eval, which does not go through the
+    phrase loader and checks before it types the code). *)
+val check_codegen_variant_for_in_process_load : unit -> unit
+
 (* Internals required by the JIT *)
 
 val need_symbol : string -> bool

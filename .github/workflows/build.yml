@@ -12,6 +12,184 @@ on:
   pull_request:
   merge_group:
 permissions: {}
+
+# Each entry of the `build` matrix is one configuration with a build of its
+# own: options of configure, a C compiler, an OCAMLPARAM for building the
+# compiler itself, and the variables that its tests run under. A
+# configuration that needs no build of its own, because it differs from a
+# build that other jobs share only in a codegen variant and in what its
+# tests read, is an entry of a `variants-test` matrix instead: see below.
+#
+# One build serves several codegen variants, selected each time the compiler
+# runs: the compiler itself is always the `base` variant. An entry of the
+# `build` matrix with `codegen_variant` runs its tests for that variant
+# (`CODEGEN_VARIANT`): the dune tests in the variant's build context, the
+# upstream testsuite with the variant as the default of every native
+# compilation. Its configure options name the axes of the variant
+# (`--enable-poll-insertion` for `poll`), which makes configure fail unless
+# it can build that variant; `make` fails too when the variant is not built.
+# An entry builds what its tests use: the tree of that one variant
+# (`--with-codegen-variants`), or none (`--disable-codegen-variants`) when
+# it tests `base`. `default` builds what a plain configure selects.
+#
+# The C compiler on Linux is clang (`cc`), except in four entries.
+# `default` and `regalloc multidomain (aarch64-linux)` use the system's,
+# gcc, so that gcc still builds the compiler and the library tree of a
+# codegen variant on each architecture; so does `O3 metrics`, since the
+# sizes that it publishes include what the C compiler builds. `musl` uses
+# musl-gcc.
+#
+# The `variants-*` jobs build a compiler that serves several codegen
+# variants, with clang, which the AddressSanitizer variants need, and test
+# that build in other jobs. There are three such builds, each with its own
+# jobs: one for x86_64 Linux and one for arm64 Linux with every variant of
+# the platform, and one for x86_64 Linux with a few of them, which is
+# ready sooner (see `variants-build-early`).
+# - `variants-build`, `variants-build-early` and `variants-build-arm64`
+#   each build a compiler that serves the variants of their list and ship
+#   the build: the installed compiler, the test tree, and the build tree.
+#   They do nothing else, so that the jobs below start as soon as there is
+#   a build;
+# - `variants-test`, `variants-test-early` and `variants-test-arm64` have
+#   a job for each configuration that the build of the same suffix serves,
+#   and start when that build is shipped. Such a job unpacks the installed
+#   compiler, the test tree and the build tree of its codegen variant, in
+#   which dune finds the compiler up to date, and runs what an entry of
+#   the `build` matrix runs after its build: the dune tests and the
+#   minimizer in the build context of the variant, and the whole upstream
+#   testsuite with the variant as the default of every native
+#   compilation. The keys of an entry are those of the `build` matrix,
+#   and `build`, the build that it tests. `build_ocamlparam` is the
+#   OCAMLPARAM under which the job compiles what the build job left to
+#   it: the dune tests and, for a variant other than base, the minimizer
+#   and the compiler driver that some of the tests run. The libraries that
+#   they link stay as the build job compiled them. `ocamlparam` is the
+#   OCAMLPARAM of the upstream testsuite. `ocamlrunparam` is for the dune
+#   tests and the upstream testsuite, `use_runtime` for the latter. An
+#   entry cannot have what must be compiled into the compiler: an option
+#   of configure, or an OCAMLPARAM for the compiler's own sources. Such a
+#   configuration is an entry of the `build` matrix. An entry with
+#   `variant_tests_only` runs, of all this, the directories of the
+#   upstream testsuite whose tests choose a codegen variant themselves,
+#   and unpacks no build tree;
+# - `variants-install`, `variants-install-early` and
+#   `variants-install-arm64` check the installation of the build of the
+#   same suffix, once its build job has ended: a staged install, and
+#   findlib and dune projects built against the installed compiler for
+#   every variant of the build; and once, in `variants-install`, what
+#   configure decides about codegen variants.
+# `build-options` and the `variants-test-options` jobs have the entries
+# that differ from a shared build in an OCAMLPARAM alone, the first with a
+# build of their own and the others as testers: see `build-options` for
+# which of the two runs.
+# A job whose build job made no build fails, so that every check reports a
+# result; the jobs of the other builds still run. The jobs of one kind
+# share their definition through YAML anchors, and differ in the build
+# that they need and in their matrix: a job that needed one matrix of all
+# the builds would start when the slowest of them has ended.
+# `variants-macos` builds on arm64 macOS and runs, in the same job, the
+# checks of `variants-install` and the upstream testsuite for every
+# variant: nothing is shipped, since the scripts that ship a build need
+# GNU tools.
+#
+# A build is packed once, as one file of 2 to 3 GB, and saved in the
+# runner provider's cache: the jobs that use it restore it from there in
+# parallel, most of them in under half a minute. A job unpacks what
+# it needs of the file: the build tree of one codegen variant, or all of
+# it (tools/ci/actions/test-build.sh). The build job says which file it
+# packed in this attempt of the run: its output `digest` is the digest
+# (SHA-256) of the file, which it computes before it saves the file, so
+# that the output does not depend on the save. A job that uses the build
+# checks the file that it gets against the digest before unpacking it. A
+# build job that fails before it has packed a build has no such output:
+# so a job only ever uses the build that its build job last made.
+#
+# The cache is a service. Now and then one of its entries is of no use to
+# the jobs that restore it: it is not there although the save step
+# passed, or it comes at a few megabytes a second, also half an hour
+# later, or all but a few megabytes of it comes. The result of the save
+# step does not tell such an entry from the others, and other entries
+# saved in the same minutes are read at full speed. So the build job
+# restores its own entry before another job depends on it, under a time
+# limit, and checks what it gets against the digest. Without its file
+# back, it saves the file again under a second key and restores that.
+# Without the file after that either, it uploads the file as an artifact
+# of the workflow run, which another service keeps. It says in a warning
+# of the run and in its summary when an entry did not come back. The
+# artifact is only for a build job that has no key to give: an upload has
+# taken from a few seconds to some five minutes, for which every job that
+# uses the build waits. The outputs of the build job say where to get the
+# file: `key` is the key that it asked for when it got the file back from
+# the cache, the one that the jobs which use the build ask for, and
+# `artifact` is `true` when its upload passed. Neither is a promise that
+# each of those jobs gets the file. A build job that has neither to give
+# fails. The limit of its restores, and that of the restores in the other
+# jobs, are set below, in the `env` of the workflow, with what they rest
+# on.
+#
+# What a job takes for the build is therefore the build of its own run,
+# whoever saved the cache entry: the key has the digest that this run's
+# build job gives as its output, an artifact is one of this run, and the
+# job checks the file against that digest before it unpacks the build. A
+# file that another run, a branch or a pull request put in the cache is
+# not taken for it. That is about the file: what the cache action itself
+# extracts from an entry is trusted as in any other use of the cache.
+#
+# A job that has the digest of a build can still be without the file: its
+# build job named no place, or the job itself does not get the file (it
+# gives up a restore at its limit, and a download after five minutes, or
+# after thirty if it cannot build the compiler itself: now and then one
+# job waits eight minutes or more for an artifact that most have within a
+# minute), or its runner differs from the builder's in what the build
+# depends on (the C compiler, the C library, dune and the tools of the
+# opam switch: test-build.sh compares them before it unpacks the build).
+# Then:
+# - a tester (a job of `variants-test` and the like) builds the compiler
+#   itself, for its own codegen variant alone, as an entry of the `build`
+#   matrix with that variant does, and runs its tests on that build. It
+#   reports 10 to 15 minutes later, without the tests that need the
+#   libraries of another variant, and says in a warning of the run and in
+#   the job summary that it did so;
+# - an install-check job needs every variant of its build, which is
+#   the work of the build job and its runner: it fails, and says what to
+#   run again. So does a tester with `variant_tests_only`, which is for
+#   the build with every variant.
+# A job that got the file after a minute and a half or more (three
+# minutes for an artifact) says so in the same two places.
+#
+# A job that is re-run on its own gets the outputs of the earlier attempt
+# of the build job: it gets the file from the place that the attempt
+# named, if it is still there (an artifact is kept for one day), and does
+# as above if not. When the build job runs again, it packs and ships a
+# new file, and the jobs that run after it use what that attempt names.
+#
+# The minutes after which a restore of the file of a build is given up:
+# the jobs take the numbers from here, by alias. The limit of a step is a
+# whole number of minutes.
+#
+# The jobs that use a build made 440 restores of 48 entries in sixteen
+# runs. The 43 entries that were read normally took 87 seconds at most,
+# 23 at the median. Two entries took 90 to 149 seconds in each of their
+# jobs. And 35 of the 36 restores of the other three gave no file, and
+# ended after 198 seconds or more, at about 10 megabytes a second or less. A
+# build job reads its entry right after the save, and in three runs was
+# slower at it than the jobs that read the entry later: the seven
+# read-backs that gave the file took 26 to 59 seconds for the files of
+# 2 GB and 51 to 89 for that of 3 GB, the slowest at 34 megabytes a
+# second.
+env:
+  # In a build job, which reads its own entry back, by the size of its
+  # file: two minutes for 2 GB and three for 3 GB, which both are 17
+  # megabytes a second. That is half the rate of the slowest read-back so
+  # far, and above the rate of every restore that gave no file. An entry
+  # that needs longer is treated as one that does not come back. A build
+  # names its limit as `read_back_minutes` in its matrix entry.
+  TEST_BUILD_READ_BACK_MINUTES_2_GB: &read_back_minutes_2_gb 2
+  TEST_BUILD_READ_BACK_MINUTES_3_GB: &read_back_minutes_3_gb 3
+  # In a job that uses the build: the longer of the two. The build job
+  # had the file within its limit before any of these jobs asked for it,
+  # and the 69 restores that followed a read-back took 6 to 48 seconds.
+  TEST_BUILD_RESTORE_MINUTES: &restore_minutes 3
 jobs:
   build:
     name: ${{ matrix.name }}
@@ -28,8 +206,11 @@ jobs:
         # Such a key after "_" then fails the compiler build, and the warning
         # fails the native upstream tests that expect no compiler output.
         include:
+          # 16 cores: a plain configure selects four codegen variants, so
+          # this entry builds five build contexts where the others build
+          # one or two.
           - name: default (x86_64-linux)
-            os: warp-ubuntu-latest-x64-8x
+            os: warp-ubuntu-latest-x64-16x
             build_debug: true
             build_ast_dependent_libs: true
             check_installed: true
@@ -37,71 +218,49 @@ jobs:
             sysdeps: gdb
 
           - name: dissector-assembler (x86_64-linux)
+            config: --disable-codegen-variants
             os: warp-ubuntu-latest-x64-8x
+            cc: clang
             oxcaml_llvm_tag: oxcaml-llvmize-16.0.6-minus3
             oxcaml_llvm_source_branch: llvmize-oxcaml
             dissector_assembler: true
-            sysdeps: gdb
-
-          - name: stack-checks (x86_64-linux)
-            config: --enable-stack-checks
-            os: warp-ubuntu-latest-x64-8x
-            sysdeps: gdb
-
-          - name: poll-insertion (x86_64-linux)
-            config: --enable-poll-insertion
-            os: warp-ubuntu-latest-x64-8x
-            sysdeps: gdb
-
-          - name: multidomain (x86_64-linux)
-            config: --enable-poll-insertion --enable-multidomain
-            os: warp-ubuntu-latest-x64-8x
-            sysdeps: gdb
-
-          - name: multidomain stack-checks (x86_64-linux)
-            config: --enable-stack-checks --enable-poll-insertion --enable-multidomain
-            os: warp-ubuntu-latest-x64-8x
-            sysdeps: gdb
+            sysdeps: clang gdb
 
           - name: no-flat-float-array (x86_64-linux)
-            config: --disable-flat-float-array
+            config: --disable-flat-float-array --disable-codegen-variants
             os: warp-ubuntu-latest-x64-8x
-            sysdeps: gdb
+            cc: clang
+            sysdeps: clang gdb
 
           # We use a custom install prefix for this workflow.
           # Consider renaming it to indicate as such when convenient.
           - name: dev (x86_64-linux)
-            config: --enable-dev --enable-keyword-edition=5.2
+            config: --enable-dev --enable-keyword-edition=5.2 --disable-codegen-variants
             os: warp-ubuntu-latest-x64-8x
+            cc: clang
             install_path: _custom_install
-            sysdeps: gdb
-
-          - name: debug stack-checks (x86_64-linux)
-            config: --enable-stack-checks --enable-keyword-edition=5.4
-            os: warp-ubuntu-latest-x64-8x
-            build_ocamlparam: ''
-            use_runtime: d
-            ocamlrunparam: "v=0,V=1"
-            sysdeps: gdb
-
-          - name: debug (x86_64-linux)
-            config: --enable-keyword-edition=5.2+effect
-            os: warp-ubuntu-latest-x64-8x
-            build_ocamlparam: ''
-            use_runtime: d
-            ocamlrunparam: "v=0,V=1"
-            sysdeps: gdb
+            sysdeps: clang gdb
 
           - name: O3 metrics (x86_64-linux)
+            config: --disable-codegen-variants
             os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: '_'
             ocamlparam: '_,O3=1'
             collect_metrics: true
             disable_testcases: 'testsuite/tests/flambda2/examples/unknown/* testsuite/tests/flambda2/examples/wrong/* testsuite/tests/flambda2/examples/*.[mf]l testsuite/tests/tool-ocamlfilt/e2e_[os]*.ml testsuite/tests/flambda2/rec_info_alias/*.ml testsuite/tests/reaper/unboxed_closure_not_needed.ml testsuite/tests/reaper/static_const_or_variable.ml'
 
+          # `--enable-flambda-invariants` is compiled into every program that
+          # has the compiler's libraries: the compiler, which then checks
+          # the invariants of Flambda 2 while it compiles itself and the
+          # dune tests, and the programs in which expect and toplevel
+          # tests run, which read no OCAMLPARAM. So this configuration has
+          # a build of its own.
           - name: Oclassic frame-pointers poll-insertion flambda-invariants (x86_64-linux)
-            config: --enable-frame-pointers --enable-poll-insertion --enable-multidomain --enable-flambda-invariants
+            config: --enable-frame-pointers --enable-poll-insertion --enable-flambda-invariants --with-codegen-variants=fp-poll
+            codegen_variant: fp-poll
             os: warp-ubuntu-latest-x64-8x
+            cc: clang
+            sysdeps: clang
             build_ocamlparam: ''
             ocamlparam: '_,Oclassic=1'
             # CR-someday dallsopp: various failures, descending from this
@@ -114,14 +273,14 @@ jobs:
             disable_testcases: 'testsuite/tests/typing-local/regression_cmm_unboxing.ml testsuite/tests/backtrace/backtrace_effects_nested.ml testsuite/tests/backtrace/print_location.ml testsuite/tests/effects/preemptible_fibers.ml testsuite/tests/effects/preemption/basic.ml testsuite/tests/effects/preemption/basic2.ml testsuite/tests/effects/preemption/gc_in_handler.ml testsuite/tests/effects/preemption/lazy_values.ml testsuite/tests/effects/preemption/live_across_preemption1.ml testsuite/tests/effects/preemption/live_across_preemption2.ml testsuite/tests/effects/preemption/multiple_live_continuations.ml testsuite/tests/effects/preemption/resume_after_alloc.ml testsuite/tests/effects/preemption/shallow_handlers.ml testsuite/tests/effects/preemption/stored_continuation.ml testsuite/tests/effects/preemption/weak_references.ml testsuite/tests/int64-unboxing/test.ml testsuite/tests/flambda2/inlining_cost_of_primitive_on_parameters.ml testsuite/tests/flambda2/code_size_of_single_arg_switch.ml testsuite/tests/flambda2/code_size_of_boolean_not_switch.ml testsuite/tests/flambda2/removed_operations_of_switch.ml testsuite/tests/reaper/* testsuite/tests/lto/* testsuite/tests/flambda2/n_way_join_null.ml testsuite/tests/flambda2/n_way_join_preserves_null.ml testsuite/tests/flambda2/issue5721.ml testsuite/tests/flambda2/stdlib_functor_inlining.ml testsuite/tests/flambda2/examples/unknown/* testsuite/tests/flambda2/examples/wrong/* testsuite/tests/flambda2/examples/*.[mf]l testsuite/tests/flambda2/gadt_simplified_switch.ml testsuite/tests/flambda2/simplify/* testsuite/tests/frame-pointers/c_call.ml testsuite/tests/frame-pointers/effects.ml testsuite/tests/frame-pointers/exceptions.ml testsuite/tests/frame-pointers/reperform.ml testsuite/tests/frame-pointers/stack_realloc.ml testsuite/tests/frame-pointers/stack_realloc2.ml testsuite/tests/quotation/eval/current_unit/eval_before_init_ok.ml testsuite/tests/tool-ocamlobjinfo/question.ml testsuite/tests/flambda2/array_element_kind_meet.ml testsuite/tests/tool-ocamlfilt/e2e_[ios]*.ml testsuite/tests/flambda2/rec_info_alias/*.ml'
 
           - name: regalloc (aarch64-darwin)
-            config: --disable-warn-error
+            config: --disable-warn-error --disable-codegen-variants
             os: warp-macos-15-arm64-6x
             build_ocamlparam: '_,save-ir-before=register_allocation,verify-binary-emitter=1'
             ocamlparam: '_,save-ir-before=register_allocation,verify-binary-emitter=1'
             run_regalloc_tool: true
 
           - name: debug regalloc (aarch64-darwin)
-            config: --disable-warn-error
+            config: --disable-warn-error --disable-codegen-variants
             os: warp-macos-15-arm64-6x
             build_ocamlparam: '_,save-ir-before=register_allocation'
             ocamlparam: '_,save-ir-before=register_allocation'
@@ -130,79 +289,26 @@ jobs:
             run_regalloc_tool: true
 
           - name: regalloc (aarch64-linux)
-            config: --disable-warn-error
+            config: --disable-warn-error --disable-codegen-variants
             os: warp-ubuntu-latest-arm64-8x
+            cc: clang
             build_ocamlparam: '_,save-ir-before=register_allocation,verify-binary-emitter=1'
             ocamlparam: '_,save-ir-before=register_allocation,verify-binary-emitter=1'
             run_regalloc_tool: true
-            sysdeps: gdb
+            # GNU parallel for "Run register allocation on artifacts".
+            sysdeps: clang gdb parallel
 
+          # `regalloc_options` is what selects the IR of `codegen_variant`
+          # for the register allocation tool: keep the two in step.
           - name: regalloc multidomain (aarch64-linux)
-            config: --enable-poll-insertion --enable-multidomain --disable-warn-error
+            config: --enable-poll-insertion --disable-warn-error --with-codegen-variants=poll
+            codegen_variant: poll
             os: warp-ubuntu-latest-arm64-8x
             build_ocamlparam: '_,save-ir-before=register_allocation'
             ocamlparam: '_,save-ir-before=register_allocation'
             run_regalloc_tool: true
-            sysdeps: gdb
-
-          - name: frame-pointers irc (x86_64-linux)
-            config: --enable-frame-pointers --enable-poll-insertion --enable-multidomain
-            os: warp-ubuntu-latest-x64-8x
-            build_ocamlparam: '_,regalloc=irc'
-            ocamlparam: '_,regalloc=irc'
-            check_arch: true
-            sysdeps: gdb
-
-          - name: cfg-invariants (x86_64-linux)
-            config: --enable-poll-insertion --enable-multidomain
-            os: warp-ubuntu-latest-x64-8x
-            build_ocamlparam: '_,regalloc=cfg,cfg-invariants=1'
-            ocamlparam: '_,regalloc=cfg,cfg-invariants=1'
-            check_arch: true
-            sysdeps: gdb
-
-          - name: cfg-invariants (aarch64-linux)
-            config: --enable-poll-insertion --enable-multidomain
-            os: warp-ubuntu-latest-arm64-8x
-            build_ocamlparam: "_,regalloc=cfg,cfg-invariants=1"
-            ocamlparam: "_,regalloc=cfg,cfg-invariants=1"
-            check_arch: true
-            sysdeps: gdb
-
-          - name: vectorizer (x86_64-linux)
-            config: --enable-poll-insertion --enable-multidomain
-            os: warp-ubuntu-latest-x64-8x
-            build_ocamlparam: '_,regalloc=cfg,vectorize=1'
-            ocamlparam: '_,regalloc=cfg,vectorize=1'
-            check_arch: true
-            sysdeps: gdb
-
-          - name: x86-peephole (x86_64-linux)
-            config: --enable-poll-insertion --enable-multidomain
-            os: warp-ubuntu-latest-x64-8x
-            build_ocamlparam: '_,x86-peephole-optimize=1'
-            ocamlparam: '_,x86-peephole-optimize=1'
-            check_arch: true
-            sysdeps: gdb
-
-          # Under the bundle, -cfg-merge-blocks merges blocks that differ only
-          # in debug info, so in the native backtraces of the tests below the
-          # entry of a raise names another raise or is missing (for
-          # backtrace_or_exception.ml, only together with -use-ssa).
-          - name: experimental-optimizations (x86_64-linux)
-            config: --enable-poll-insertion --enable-multidomain
-            os: warp-ubuntu-latest-x64-8x
-            build_ocamlparam: "_,experimental-optimizations=1"
-            ocamlparam: "_,experimental-optimizations=1"
-            disable_testcases: 'testsuite/tests/backtrace/backtrace3.ml testsuite/tests/backtrace/backtrace_or_exception.ml testsuite/tests/backtrace/raw_backtrace.ml'
-            check_arch: true
-            sysdeps: gdb
-
-          - name: address-sanitizer (x86_64-linux)
-            config: --enable-address-sanitizer
-            os: warp-ubuntu-latest-x64-8x
-            cc: clang
-            sysdeps: clang
+            regalloc_options: -enable-poll-insertion
+            sysdeps: gdb parallel
 
           # CR sspies: The DWARF tests unconditionally pass -function-sections
           # in their dune rules, which requires --enable-function-sections at
@@ -212,57 +318,46 @@ jobs:
           # at least one CI build to test that the compiler itself can be built
           # with DWARF enabled under function sections.
           - name: dwarf-tests (x86_64-linux)
-            config: --enable-function-sections
+            config: --enable-function-sections --disable-codegen-variants
             os: warp-ubuntu-latest-x64-8x
+            cc: clang
             dwarf_tests_only: true
             oxcaml_llvm_tag: oxcaml-lldb-21.1.0+oxcaml1
             oxcaml_llvm_source_branch: oxcaml-llvm-plugin
-            sysdeps: gdb
+            sysdeps: clang gdb
 
+          # `make runtest-llvmize` runs in the build context of the fp
+          # variant, whatever `codegen_variant` is: the LLVM backend needs
+          # frame pointers.
           - name: frame-pointers llvmize-tests (x86_64-linux)
-            config: --enable-frame-pointers
+            config: --enable-frame-pointers --with-codegen-variants=fp
             os: warp-ubuntu-latest-x64-8x
+            cc: clang
             llvmize_tests_only: true
             oxcaml_llvm_tag: oxcaml-llvmize-16.0.6-minus4
             oxcaml_llvm_source_branch: llvmize-oxcaml
-            sysdeps: gdb
+            sysdeps: clang gdb
 
           - name: musl (x86_64-linux)
+            config: --disable-codegen-variants
             os: warp-ubuntu-latest-x64-8x
             cc: musl-gcc
             sysdeps: musl musl-tools
-
-          # Here and below, we put 'reaper=1,_' instead of '_,reaper=1', as
-          # some tests rely on explicitely controlling whether the reaper is
-          # enabled.
-          - name: reaper
-            config: --enable-poll-insertion --enable-multidomain
-            os: warp-ubuntu-latest-x64-8x
-            build_ocamlparam: 'reaper=1,_'
-            ocamlparam: 'reaper=1,_'
-            disable_testcases: 'testsuite/tests/tool-ocamlobjinfo/question.ml testsuite/tests/flambda2/examples/array_kind.ml testsuite/tests/flambda2/examples/code_id_join_b.ml testsuite/tests/flambda2/examples/cross_function_cse_b.ml testsuite/tests/flambda2/examples/functor_call.ml testsuite/tests/flambda2/examples/invalid.ml testsuite/tests/flambda2/examples/value_slot_c.ml testsuite/tests/flambda2/examples/value_slot_use_b.ml testsuite/tests/flambda2/examples/unknown/bigarrays.ml testsuite/tests/tool-ocamlfilt/e2e_ocaml.ml testsuite/tests/flambda2/simplify/* testsuite/tests/flambda2/rec_info_alias/*.ml'
-            sysdeps: gdb
-
-          - name: reaper with local value slots
-            config: --enable-poll-insertion --enable-multidomain
-            os: warp-ubuntu-latest-x64-8x
-            build_ocamlparam: 'reaper=1,reaper-local-fields=1,_'
-            ocamlparam: 'reaper=1,reaper-local-fields=1,_'
-            disable_testcases: 'testsuite/tests/tool-ocamlobjinfo/question.ml testsuite/tests/flambda2/examples/array_kind.ml testsuite/tests/flambda2/examples/code_id_join_b.ml testsuite/tests/flambda2/examples/cross_function_cse_b.ml testsuite/tests/flambda2/examples/functor_call.ml testsuite/tests/flambda2/examples/invalid.ml testsuite/tests/flambda2/examples/value_slot_c.ml testsuite/tests/flambda2/examples/value_slot_use_b.ml testsuite/tests/flambda2/examples/unknown/bigarrays.ml testsuite/tests/flambda2/examples/unknown/test_cmx_offsets2.ml testsuite/tests/tool-ocamlfilt/e2e_[os]*.ml testsuite/tests/flambda2/simplify/* testsuite/tests/flambda2/rec_info_alias/*.ml'
-            sysdeps: gdb
 
           # Same as for the reaper, some tests rely on being able to enable or disable
           # lifting and specialization, also it's pointless to test match-in-match without O3 (or more)
           # because it requires join points.
           - name: match-in-match
-            config: --enable-poll-insertion --enable-multidomain
+            config: --enable-poll-insertion --with-codegen-variants=poll
+            codegen_variant: poll
             os: warp-ubuntu-latest-x64-8x
+            cc: clang
             build_ocamlparam: 'O3=1,flambda2-match-in-match=1,_'
             ocamlparam: 'O3=1,flambda2-match-in-match=1,_'
             disable_testcases: 'testsuite/tests/flambda2/n_way_join_preserves_null.ml testsuite/tests/basic-modules/recursive_module_init.ml testsuite/tests/flambda2/examples/unknown/* testsuite/tests/flambda2/examples/wrong/* testsuite/tests/flambda2/examples/*.[mf]l testsuite/tests/flambda2/simplify/variant_unboxing.ml testsuite/tests/backtrace/lazy.ml testsuite/tests/tool-ocamlfilt/e2e_[os]*.ml testsuite/tests/native-debugger/linux-gdb-amd64.ml'
-            sysdeps: gdb
+            sysdeps: clang gdb
 
-    steps:
+    steps: &build_steps
       - name: Checkout the OxCaml repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -427,17 +522,61 @@ jobs:
         if: matrix.dwarf_tests_only != true && matrix.llvmize_tests_only != true && steps.build.conclusion == 'success' && always()
         run: bash tools/ci/actions/run-make-target.sh runtest
         env:
+          CODEGEN_VARIANT: ${{ matrix.codegen_variant }}
           COLLECT_METRICS: ${{ matrix.collect_metrics }}
           BUILD_OCAMLPARAM: ${{ matrix.build_ocamlparam }}
           OCAMLPARAM: ${{ matrix.ocamlparam }}
           OCAMLRUNPARAM: ${{ matrix.ocamlrunparam }}
           USE_RUNTIME: ${{ matrix.use_runtime }}
 
+      # What is left in _build of the IR that the compilations saved. Dune
+      # removes from a build directory the files that none of its rules
+      # produces, saved IR among them, when it next reads the rules of that
+      # directory: this step finds what the step above compiled last, the
+      # test programs. It comes before the steps that run `make compiler`
+      # again, which reads every directory of a variant's build context
+      # and so removes the IR that the link of each test program saved.
+      - name: Run register allocation on artifacts
+        if: matrix.run_regalloc_tool == true
+        env:
+          CODEGEN_VARIANT: ${{ matrix.codegen_variant }}
+          REGALLOC_OPTIONS: ${{ matrix.regalloc_options }}
+        run: |
+          # A run of the tool processes the IR of one configuration, which
+          # its options select (the base variant's without any), reports
+          # what it skips of the others, and fails when it finds none of
+          # its own. For a job with a codegen variant, that is the IR in
+          # the build context of the variant.
+          ir=_build${CODEGEN_VARIANT:+/main-$CODEGEN_VARIANT}
+          # The commands do not change the IR under _build and do not depend
+          # on one another, so GNU parallel runs them at once, one per
+          # processor. It prints the output of a command in one piece, each
+          # line prefixed with the command. When a command fails, it starts
+          # no more, lets the running ones end, and names each that failed.
+          regalloc="./_build/main/tools/regalloc/regalloc.exe $ir -validate $REGALLOC_OPTIONS"
+          {
+            for options in "-summary" "-insert-prologue" \
+                "-param SPLIT_AROUND_LOOPS:on" "-param AFFINITY:on" \
+                "-param SPLIT_REMATERIALIZE:on"; do
+              for allocator in irc ls gi; do
+                echo "$regalloc $options -regalloc $allocator"
+              done
+            done
+            echo "$regalloc -summary -regalloc irc -param BIT_MATRIX_THRESHOLD:8192"
+            for options in "-copy-propagation" \
+                "-copy-propagation -param SPLIT_REMATERIALIZE:on"; do
+              for allocator in ls gi; do
+                echo "$regalloc $options -regalloc $allocator"
+              done
+            done
+          } | parallel --tag --halt soon,fail=1 2>&1
+
       - name: Run upstream testsuite
         id: test
         if: matrix.dwarf_tests_only != true && matrix.llvmize_tests_only != true && steps.build.conclusion == 'success' && always()
         run: bash tools/ci/actions/run-make-target.sh runtest-upstream
         env:
+          CODEGEN_VARIANT: ${{ matrix.codegen_variant }}
           COLLECT_METRICS: ${{ matrix.collect_metrics }}
           BUILD_OCAMLPARAM: ${{ matrix.build_ocamlparam }}
           OCAMLPARAM: ${{ matrix.ocamlparam }}
@@ -450,6 +589,7 @@ jobs:
         run: bash tools/ci/actions/summarize-ocamltest.sh
         env:
           MATRIX_CC: ${{ matrix.cc }}
+          CODEGEN_VARIANT: ${{ matrix.codegen_variant }}
           BUILD_OCAMLPARAM: ${{ matrix.build_ocamlparam }}
           OCAMLPARAM: ${{ matrix.ocamlparam }}
           OCAMLRUNPARAM: ${{ matrix.ocamlrunparam }}
@@ -461,10 +601,12 @@ jobs:
           make install
           make check-installed
 
+      # Builds the minimizer; for the job's codegen variant, if it has one.
       - name: Run minimizer
         if: matrix.dwarf_tests_only != true && matrix.llvmize_tests_only != true && steps.build.conclusion == 'success' && always()
         run: bash tools/ci/actions/run-make-target.sh minimizer
         env:
+          CODEGEN_VARIANT: ${{ matrix.codegen_variant }}
           COLLECT_METRICS: ${{ matrix.collect_metrics }}
           BUILD_OCAMLPARAM: ${{ matrix.build_ocamlparam }}
           OCAMLPARAM: ${{ matrix.ocamlparam }}
@@ -532,19 +674,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           MATRIX_NAME: ${{ matrix.name }}
-        run: |
-          ARTIFACT_NAME="test-diffs-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$MATRIX_NAME"
-          # Wait a moment for artifact to be registered
-          sleep 5
-          # Get artifact URL from GitHub API
-          ARTIFACT_URL=$(gh api repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts \
-            --jq ".artifacts[] | select(.name == \"$ARTIFACT_NAME\") | .archive_download_url")
-          if [ -n "$ARTIFACT_URL" ]; then
-            COMMAND="./tools/apply-diff.sh $ARTIFACT_URL"
-            echo "$COMMAND"
-          else
-            echo "Artifact uploaded but URL not yet available. Check: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          fi
+        run: >
+          bash tools/ci/actions/print-diff-artifact-url.sh
+          "test-diffs-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$MATRIX_NAME"
 
       - name: Check other architectures
         if: matrix.check_arch == true
@@ -558,41 +690,6 @@ jobs:
           install_path="${INSTALL_PATH:-_install}"
           make debug || exit 1
           $install_path/bin/ocamldebug $install_path/bin/ocamlc <<< ""
-
-      - name: Run register allocation on artifacts
-        if: matrix.run_regalloc_tool == true
-        run: |
-          for allocator in irc ls gi; do \
-            ./_build/main/tools/regalloc/regalloc.exe _build \
-              -validate -summary -regalloc $allocator || exit 1; \
-          done
-          ./_build/main/tools/regalloc/regalloc.exe _build \
-            -validate -summary -regalloc irc -param BIT_MATRIX_THRESHOLD:8192
-          for allocator in irc ls gi; do \
-            ./_build/main/tools/regalloc/regalloc.exe _build \
-              -validate -insert-prologue -regalloc $allocator || exit 1; \
-          done
-          for allocator in irc ls gi; do \
-            ./_build/main/tools/regalloc/regalloc.exe _build \
-              -validate -param SPLIT_AROUND_LOOPS:on -regalloc $allocator || exit 1; \
-          done
-          for allocator in irc ls gi; do \
-            ./_build/main/tools/regalloc/regalloc.exe _build \
-              -validate -param AFFINITY:on -regalloc $allocator || exit 1; \
-          done
-          for allocator in ls gi; do \
-            ./_build/main/tools/regalloc/regalloc.exe _build \
-              -validate -copy-propagation -regalloc $allocator || exit 1; \
-          done
-          for allocator in irc ls gi; do \
-            ./_build/main/tools/regalloc/regalloc.exe _build \
-              -validate -param SPLIT_REMATERIALIZE:on -regalloc $allocator || exit 1; \
-          done
-          for allocator in ls gi; do \
-            ./_build/main/tools/regalloc/regalloc.exe _build \
-              -validate -copy-propagation -param SPLIT_REMATERIALIZE:on \
-              -regalloc $allocator || exit 1; \
-          done
 
       - name: Collect and push metrics
         if: matrix.collect_metrics == true && github.ref == 'refs/heads/main' && github.event_name == 'push'
@@ -634,40 +731,1903 @@ jobs:
           git push || (git pull --rebase && git push)
 
       - name: Kernel diagnostics (Linux)
-        # Distinguish real crashes from runner-level problems: the kernel's
-        # segfault records include the fault address and instruction pointer,
-        # and MCE/EDAC records indicate hardware memory errors.
         if: failure() && runner.os == 'Linux'
-        run: |
-          echo '::group::rlimits'
-          ulimit -a
-          echo '::endgroup::'
-          echo '::group::Kernel segfault / trap records'
-          sudo dmesg -T | grep -iE 'segfault|traps:|general protection' \
-            | tail -n 100 || echo 'none found'
-          echo '::endgroup::'
-          echo '::group::Hardware error records (MCE / EDAC)'
-          sudo dmesg -T | grep -iE 'mce:|edac|hardware error|machine check' \
-            || echo 'none found'
-          echo '::endgroup::'
-          echo '::group::Last 100 kernel log lines'
-          sudo dmesg -T | tail -n 100
-          echo '::endgroup::'
+        run: bash tools/ci/actions/kernel-diagnostics.sh
 
       - name: Upload core dumps
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: failure()
         with:
-          name: cores-${{ github.sha }}-${{ github.run_id }}-${{ matrix.name }}
+          name: cores-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.name }}
           path: /cores
 
       - name: Upload DiagnosticReports (macOS)
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: failure() && runner.os == 'macOS'
         with:
-          name: DiagnosticReports-${{ github.sha }}-${{ github.run_id }}-${{ matrix.name }}
+          name: DiagnosticReports-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.name }}
           path: /Users/runner/Library/Logs/DiagnosticReports
 
+  # The entries with a build of their own that differ from a shared build
+  # (`variants-build` and the like) in an OCAMLPARAM alone:
+  # `build_ocamlparam` for the compiler's own sources and the dune tests,
+  # `ocamlparam` for the upstream testsuite. They are the entries of
+  # `build` in every other respect, and run its steps.
+  #
+  # The `variants-test-options` jobs have the same entries as testers of
+  # the shared builds. A tester compiles the dune tests, the minimizer and
+  # the upstream testsuite under the option, on what the build job built
+  # without it: only the build of its own compiles the compiler, its
+  # libraries and the programs that host tests under the option. The
+  # shared builds of x86_64 also have variants with frame pointers, so
+  # the C files of the tests are compiled with a frame pointer there. So
+  # these builds run in the merge queue and for pushes, whatever the
+  # setting below.
+  #
+  # On pull requests the testers run in place of the builds when the
+  # repository variable OPTION_ENTRIES_AS_TESTERS_ON_PULL_REQUESTS is
+  # `true` (in any case). An administrator sets it under the Actions
+  # variables of the repository; it is not set by default, and then
+  # `build-options` runs for every event, as these entries always did,
+  # and the testers never do. As a tester, `frame-pointers irc` waits for
+  # `variants-build`, the larger of the two x86_64 builds and the one
+  # that has its variant; the six other x86_64 entries wait for
+  # `variants-build-early`, and their `with every variant` entries for
+  # `variants-build`. `option-entries` reads the variable once for the
+  # run, so that these jobs go by the same answer, also when one of them
+  # is re-run later: a run has one job of each of these names. Without an
+  # answer the builds run.
+  option-entries:
+    name: entries with a build-time option
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      testers: ${{ steps.choose.outputs.testers }}
+    steps:
+      - name: Choose between builds and testers
+        id: choose
+        env:
+          TESTERS: ${{ vars.OPTION_ENTRIES_AS_TESTERS_ON_PULL_REQUESTS == 'true' && github.event_name == 'pull_request' }}
+        run: echo "testers=$TESTERS" >> "$GITHUB_OUTPUT"
+
+  build-options:
+    name: ${{ matrix.name }}
+    needs: option-entries
+    if: ${{ !cancelled() && needs.option-entries.outputs.testers != 'true' }}
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      actions: read # the "Print diff artifact URL" step reads workflow artifacts via `gh api`
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # Warning 46 stays on in build_ocamlparam and ocamlparam, as in
+        # `build`. The values with an anchor are also those of the entry's
+        # tester.
+        include:
+          - name: frame-pointers irc (x86_64-linux)
+            config: --enable-frame-pointers --enable-poll-insertion --with-codegen-variants=fp-poll
+            codegen_variant: fp-poll
+            os: warp-ubuntu-latest-x64-8x
+            cc: clang
+            build_ocamlparam: &irc '_,regalloc=irc'
+            ocamlparam: '_,regalloc=irc'
+            check_arch: true
+            sysdeps: clang gdb
+
+          - name: cfg-invariants (x86_64-linux)
+            config: --enable-poll-insertion --with-codegen-variants=poll
+            codegen_variant: poll
+            os: warp-ubuntu-latest-x64-8x
+            cc: clang
+            build_ocamlparam: &cfg_invariants '_,regalloc=cfg,cfg-invariants=1'
+            ocamlparam: '_,regalloc=cfg,cfg-invariants=1'
+            check_arch: true
+            sysdeps: clang gdb
+
+          - name: cfg-invariants (aarch64-linux)
+            config: --enable-poll-insertion --with-codegen-variants=poll
+            codegen_variant: poll
+            os: warp-ubuntu-latest-arm64-8x
+            cc: clang
+            build_ocamlparam: "_,regalloc=cfg,cfg-invariants=1"
+            ocamlparam: "_,regalloc=cfg,cfg-invariants=1"
+            check_arch: true
+            sysdeps: clang gdb
+
+          - name: vectorizer (x86_64-linux)
+            config: --enable-poll-insertion --with-codegen-variants=poll
+            codegen_variant: poll
+            os: warp-ubuntu-latest-x64-8x
+            cc: clang
+            build_ocamlparam: &vectorizer '_,regalloc=cfg,vectorize=1'
+            ocamlparam: '_,regalloc=cfg,vectorize=1'
+            check_arch: true
+            sysdeps: clang gdb
+
+          - name: x86-peephole (x86_64-linux)
+            config: --enable-poll-insertion --with-codegen-variants=poll
+            codegen_variant: poll
+            os: warp-ubuntu-latest-x64-8x
+            cc: clang
+            build_ocamlparam: &x86_peephole '_,x86-peephole-optimize=1'
+            ocamlparam: '_,x86-peephole-optimize=1'
+            check_arch: true
+            sysdeps: clang gdb
+
+          # Under the bundle, -cfg-merge-blocks merges blocks that differ only
+          # in debug info, so in the native backtraces of the tests below the
+          # entry of a raise names another raise or is missing (for
+          # backtrace_or_exception.ml, only together with -use-ssa).
+          - name: experimental-optimizations (x86_64-linux)
+            config: --enable-poll-insertion --with-codegen-variants=poll
+            codegen_variant: poll
+            os: warp-ubuntu-latest-x64-8x
+            cc: clang
+            build_ocamlparam: &experimental_optimizations "_,experimental-optimizations=1"
+            ocamlparam: "_,experimental-optimizations=1"
+            disable_testcases: &experimental_optimizations_disabled 'testsuite/tests/backtrace/backtrace3.ml testsuite/tests/backtrace/backtrace_or_exception.ml testsuite/tests/backtrace/raw_backtrace.ml'
+            check_arch: true
+            sysdeps: clang gdb
+
+          # Here and below, we put 'reaper=1,_' instead of '_,reaper=1', as
+          # some tests rely on explicitely controlling whether the reaper is
+          # enabled.
+          - name: reaper
+            config: --enable-poll-insertion --with-codegen-variants=poll
+            codegen_variant: poll
+            os: warp-ubuntu-latest-x64-8x
+            cc: clang
+            build_ocamlparam: &reaper 'reaper=1,_'
+            ocamlparam: 'reaper=1,_'
+            disable_testcases: &reaper_disabled 'testsuite/tests/tool-ocamlobjinfo/question.ml testsuite/tests/flambda2/examples/array_kind.ml testsuite/tests/flambda2/examples/code_id_join_b.ml testsuite/tests/flambda2/examples/cross_function_cse_b.ml testsuite/tests/flambda2/examples/functor_call.ml testsuite/tests/flambda2/examples/invalid.ml testsuite/tests/flambda2/examples/value_slot_c.ml testsuite/tests/flambda2/examples/value_slot_use_b.ml testsuite/tests/flambda2/examples/unknown/bigarrays.ml testsuite/tests/tool-ocamlfilt/e2e_ocaml.ml testsuite/tests/flambda2/simplify/* testsuite/tests/flambda2/rec_info_alias/*.ml'
+            sysdeps: clang gdb
+
+          - name: reaper with local value slots
+            config: --enable-poll-insertion --with-codegen-variants=poll
+            codegen_variant: poll
+            os: warp-ubuntu-latest-x64-8x
+            cc: clang
+            build_ocamlparam: &reaper_local 'reaper=1,reaper-local-fields=1,_'
+            ocamlparam: 'reaper=1,reaper-local-fields=1,_'
+            disable_testcases: &reaper_local_disabled 'testsuite/tests/tool-ocamlobjinfo/question.ml testsuite/tests/flambda2/examples/array_kind.ml testsuite/tests/flambda2/examples/code_id_join_b.ml testsuite/tests/flambda2/examples/cross_function_cse_b.ml testsuite/tests/flambda2/examples/functor_call.ml testsuite/tests/flambda2/examples/invalid.ml testsuite/tests/flambda2/examples/value_slot_c.ml testsuite/tests/flambda2/examples/value_slot_use_b.ml testsuite/tests/flambda2/examples/unknown/bigarrays.ml testsuite/tests/flambda2/examples/unknown/test_cmx_offsets2.ml testsuite/tests/tool-ocamlfilt/e2e_[os]*.ml testsuite/tests/flambda2/simplify/* testsuite/tests/flambda2/rec_info_alias/*.ml'
+            sysdeps: clang gdb
+
+    steps: *build_steps
+
+  # The three builds that other jobs test: `variants-build` and
+  # `variants-build-early` for x86_64 Linux, `variants-build-arm64`. Each
+  # is a job of its own, so that the jobs that test a build start when
+  # that build is shipped: a job that needs a matrix waits for every job
+  # of the matrix. Each is a matrix of one entry, so that the three jobs
+  # differ in that entry alone. `build` names the build for the jobs that
+  # use it. `variants` is what the build serves. `base` is the variant of
+  # the compiler's default library root: every build has it, and configure
+  # ignores it in this list.
+  #
+  # This one has every variant of x86_64, in one installation.
+  variants-build:
+    name: &variants_build_name codegen variants build (${{ matrix.build }})
+    runs-on: &variants_build_runner ${{ matrix.os }}
+    timeout-minutes: 60
+    permissions: &variants_build_permissions
+      contents: read
+
+    strategy:
+      matrix:
+        include:
+          # `read_back_minutes` is the limit of the build's read-back, for
+          # the size of its file: see the `env` of the workflow.
+          - build: x86_64-linux
+            os: warp-ubuntu-latest-x64-32x
+            variants: base,fp,fp-poll,fp-poll-sc,fp-sc,poll,poll-sc,sc,asan-fp,asan-fp-poll
+            read_back_minutes: *read_back_minutes_3_gb
+
+    # The digest of the build that the job packed, and where to get the
+    # file: the key that the job asked for when the cache gave the file
+    # with that digest back to it (no `key` if it did under neither of
+    # the two), and whether its upload of the file as an artifact passed.
+    outputs: &variants_build_outputs
+      digest: ${{ steps.shipped.outputs.digest }}
+      key: ${{ steps.entry.outputs.key || steps.entry-again.outputs.key }}
+      artifact: ${{ steps.upload.outcome == 'success' }}
+
+    env: &variants_build_env
+      # This job's `name`, for artifact names.
+      JOB_NAME: codegen variants build (${{ matrix.build }})
+      VARIANTS_CC: clang
+      # The packages of the jobs that use the build: gdb for the tests, and
+      # the C compiler.
+      SYSDEPS: gdb clang
+      VARIANTS: ${{ matrix.variants }}
+      # The file that carries the build to the jobs that use it: its name
+      # starts the key of its cache entry.
+      TEST_BUILD: oxcaml-test-build-${{ matrix.build }}.tar.zst
+
+    steps: &variants_build_steps
+      - name: Checkout the OxCaml repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The processor too: the time of these jobs depends on which one the
+      # runner has.
+      - name: Runner information
+        run: |
+          cat /etc/apt/apt-mirrors.txt
+          lscpu | grep -E '^(Model name|CPU\(s\)|Thread|Core|Socket|CPU max MHz)' || :
+
+      - name: Install system dependencies
+        run: |
+          set -euo pipefail
+          read -ra packages <<< "$SYSDEPS"
+          if ! sudo apt-get install -y zstd "${packages[@]}"; then
+            sudo apt-get update -y
+            sudo apt-get install -y zstd "${packages[@]}"
+          fi
+
+      - name: Pretend we're running in a container (makes setup-ocaml go faster)
+        run: sudo touch /.dockerenv
+        # makes setup-ocaml skip apt-get, which is slow on first invocation
+
+      - name: Set up Opam
+        uses: ocaml/setup-ocaml@93303b622b2522e4411e295f9e77411a24912ac7 # v3.9.0
+        with:
+          ocaml-compiler: oxcaml-ci-deps.5.4.0-with-ocaml.5.4.0-with-ocamlformat.0.29.0
+          opam-repositories: |
+            local: file://${{ github.workspace }}/tools/ci/local-opam
+            default: https://github.com/ocaml/opam-repository.git
+          opam-disable-sandboxing: true
+          opam-pin: false
+
+      - name: Set up Opam environment
+        # this command adds the opam environment to the PATH.
+        run: |
+          set -euo pipefail
+          opam env --set-root --set-switch --shell=cmd | sed -n 's/^set //p' | tee -a "$GITHUB_ENV"
+
+      - name: Configure OxCaml
+        run: |
+          set -euo pipefail
+          autoconf
+          CC="$VARIANTS_CC" ./configure \
+            --prefix="$GITHUB_WORKSPACE/_install" \
+            --with-codegen-variants="$VARIANTS"
+
+      - name: Setup for saving core files
+        run: |
+          set -euo pipefail
+          sudo mkdir /cores
+          sudo chmod 777 /cores
+          # Core filenames will be of the form executable.pid.timestamp:
+          sudo bash -c 'echo "/cores/%e.%p.%t" > /proc/sys/kernel/core_pattern'
+
+      - name: Build OxCaml
+        run: bash tools/ci/actions/run-make-target.sh compiler
+
+      - name: Assemble the install and test trees
+        run: bash tools/ci/actions/run-make-target.sh install_for_test
+
+      # The whole build in one file: see tools/ci/actions/test-build.sh.
+      # The file stays in this directory, which no other step writes to:
+      # a save takes it through a link.
+      - name: Pack the test build
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/test-build-packed"
+          bash tools/ci/actions/test-build.sh pack \
+            "$RUNNER_TEMP/test-build-packed/$TEST_BUILD"
+
+      # See the top of this file for how a build is shipped. The digest of
+      # the file is an output of the job from here on, also when a step
+      # below fails: a job that uses the build and cannot restore the file
+      # must know that there was a build.
+      - name: Tell the jobs that use the build which file it is
+        id: shipped
+        run: |
+          set -euo pipefail
+          packed=$RUNNER_TEMP/test-build-packed/$TEST_BUILD
+          digest=$(sha256sum < "$packed")
+          digest=${digest%% *}
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          # Where the save takes the file from: a link to the packed file.
+          mkdir -p "$RUNNER_TEMP/test-build"
+          ln "$packed" "$RUNNER_TEMP/test-build/$TEST_BUILD"
+
+      # That the step passes proves little: it does when the action could
+      # not save, with a warning or without one, and an entry that was
+      # saved may not be readable. The steps below find out what the
+      # cache gives back. Given up after five minutes: the saves so far
+      # took under one.
+      - name: Save the test build to the runner provider's cache
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: WarpBuilds/cache/save@dad44e2487e9dc889ad6e6bd198e77bb2d828eee # v2.0.0
+        with:
+          path: ${{ runner.temp }}/test-build/${{ env.TEST_BUILD }}
+          key: ${{ env.TEST_BUILD }}-${{ steps.shipped.outputs.digest }}
+
+      # The job restores its entry before another job depends on it: see
+      # the top of this file. A restore puts the file where it was saved
+      # from, and one that fails or is given up may leave that place as it
+      # was: the link goes first, so that a file found there is one that
+      # the restore wrote, and the step after the restore checks it. The
+      # restore needs room for the file twice more: the log has what is
+      # free.
+      - name: Remove the link to the packed file
+        id: unlink
+        run: &remove_link |
+          set -euo pipefail
+          df -h "$RUNNER_TEMP" || :
+          rm -f -- "$RUNNER_TEMP/test-build/$TEST_BUILD"
+          echo "start=$(date +%s)" >> "$GITHUB_OUTPUT"
+
+      # Given up at the limit of this build (`read_back_minutes`), which
+      # the `env` of the workflow sets and explains.
+      - name: Read the cache entry back
+        id: read-back
+        continue-on-error: true
+        timeout-minutes: ${{ matrix.read_back_minutes }}
+        uses: WarpBuilds/cache/restore@dad44e2487e9dc889ad6e6bd198e77bb2d828eee # v2.0.0
+        with:
+          path: ${{ runner.temp }}/test-build/${{ env.TEST_BUILD }}
+          key: ${{ env.TEST_BUILD }}-${{ steps.shipped.outputs.digest }}
+
+      # What the jobs that use the build require: a regular file with the
+      # digest of the build, alone in its directory. With that, the key is
+      # the step's output `key`. Without it, what the restore left goes,
+      # and the step says what happens next: after the first entry a
+      # second save, through a new link to the packed file; after the
+      # second the upload of the packed file as an artifact.
+      - name: Check what the cache gave back
+        id: entry
+        env:
+          ENTRY: first
+          KEY: ${{ env.TEST_BUILD }}-${{ steps.shipped.outputs.digest }}
+          PACKED: ${{ steps.shipped.outputs.digest }}
+          READ_BACK: ${{ steps.read-back.outcome }}
+          START: ${{ steps.unlink.outputs.start }}
+          LIMIT: ${{ matrix.read_back_minutes }}
+        run: &check_read_back |
+          set -euo pipefail
+          seconds=$(( $(date +%s) - START ))
+          directory=$RUNNER_TEMP/test-build
+          file=$directory/$TEST_BUILD
+          cache="The runner provider's cache"
+          if [ ! -f "$file" ] || [ -L "$file" ]; then
+            problem="the restore step, whose outcome was $READ_BACK, left no"
+            problem+=" file"
+          elif [ "$(ls -A "$directory")" != "$TEST_BUILD" ]; then
+            problem="the restore step left other files with the file"
+          elif ! digest=$(sha256sum < "$file"); then
+            problem="the restored file cannot be read"
+          else
+            digest=${digest%% *}
+            if [ "$digest" = "$PACKED" ]; then
+              echo "The cache gave the $ENTRY entry back in $seconds s."
+              echo "key=$KEY" >> "$GITHUB_OUTPUT"
+              # Worth a warning from two thirds of the restore's limit.
+              if [ "$seconds" -ge $(( LIMIT * 40 )) ]; then
+                message="$cache took $seconds s to give this build back."
+                echo "::warning::$message"
+                printf '%s\n\n' "$message" >> "$GITHUB_STEP_SUMMARY" || :
+              fi
+              exit 0
+            fi
+            problem="the restored file has the SHA-256 $digest"
+          fi
+          rm -rf -- "$directory"
+          message="$cache did not give back the $ENTRY entry of this build"
+          message+=" ($problem, after $seconds s)."
+          if [ "$ENTRY" = second ]; then
+            message+=" The job now uploads the build as an artifact of the"
+            message+=" run, for the jobs that use it to download."
+            echo "::warning::$message"
+            printf '%s\n\n' "$message" >> "$GITHUB_STEP_SUMMARY" || :
+            exit 0
+          fi
+          message+=" The build is saved again, under a second key."
+          echo "::warning::$message"
+          printf '%s\n\n' "$message" >> "$GITHUB_STEP_SUMMARY" || :
+          # Where a save takes the file from: a link to the packed file.
+          mkdir "$directory"
+          ln "$RUNNER_TEMP/test-build-packed/$TEST_BUILD" "$file"
+
+      # The same again for a second entry, when the first did not come
+      # back. Its key is not one that starts with the first key.
+      - name: Save the test build again, under a second key
+        if: ${{ steps.entry.outputs.key == '' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: WarpBuilds/cache/save@dad44e2487e9dc889ad6e6bd198e77bb2d828eee # v2.0.0
+        with:
+          path: ${{ runner.temp }}/test-build/${{ env.TEST_BUILD }}
+          key: ${{ env.TEST_BUILD }}-again-${{ steps.shipped.outputs.digest }}
+
+      - name: Remove the link to the packed file again
+        id: unlink-again
+        if: ${{ steps.entry.outputs.key == '' }}
+        run: *remove_link
+
+      - name: Read the second cache entry back
+        id: read-back-again
+        if: ${{ steps.entry.outputs.key == '' }}
+        continue-on-error: true
+        timeout-minutes: ${{ matrix.read_back_minutes }}
+        uses: WarpBuilds/cache/restore@dad44e2487e9dc889ad6e6bd198e77bb2d828eee # v2.0.0
+        with:
+          path: ${{ runner.temp }}/test-build/${{ env.TEST_BUILD }}
+          key: ${{ env.TEST_BUILD }}-again-${{ steps.shipped.outputs.digest }}
+
+      - name: Check what the cache gave back of the second entry
+        id: entry-again
+        if: ${{ steps.entry.outputs.key == '' }}
+        env:
+          ENTRY: second
+          KEY: ${{ env.TEST_BUILD }}-again-${{ steps.shipped.outputs.digest }}
+          PACKED: ${{ steps.shipped.outputs.digest }}
+          READ_BACK: ${{ steps.read-back-again.outcome }}
+          START: ${{ steps.unlink-again.outputs.start }}
+          LIMIT: ${{ matrix.read_back_minutes }}
+        run: *check_read_back
+
+      # The artifacts of a run are in another service than the cache: the
+      # packed file goes there when the cache gave it back under neither
+      # key, also when a step above failed over its own files. It is
+      # uploaded as it is, so the jobs download one file, under its own
+      # name. If an earlier attempt of this job uploaded one, `overwrite`
+      # deletes that. It is kept one day, for a job that is re-run on its
+      # own. Given up after fifteen minutes: an upload has taken from a
+      # few seconds to some five minutes.
+      - name: Upload the test build as a workflow artifact
+        id: upload
+        if: ${{ !cancelled() && steps.shipped.outputs.digest != '' && steps.entry.outputs.key == '' && steps.entry-again.outputs.key == '' }}
+        timeout-minutes: 15
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ env.TEST_BUILD }}
+          path: ${{ runner.temp }}/test-build-packed/${{ env.TEST_BUILD }}
+          archive: false
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+      - name: Explain a build that this job could not ship
+        if: ${{ failure() && steps.upload.outcome == 'failure' }}
+        run: |
+          message="This job read no cache entry of this build back, and"
+          message+=" its upload of the build as an artifact failed: it names"
+          message+=" no place to the jobs that use the build. Its testers"
+          message+=" build the compiler themselves, and the jobs that need"
+          message+=" the whole build fail. Re-run this job: it makes the"
+          message+=" build and ships it again, and the jobs that use the"
+          message+=" build run again after it."
+          echo "::error::$message"
+          printf '%s\n\n' "$message" >> "$GITHUB_STEP_SUMMARY" || :
+
+      # Nothing else follows, except what reports a failure: the jobs that
+      # use the build start when this job has ended.
+      - name: Kernel diagnostics
+        if: ${{ failure() }}
+        run: bash tools/ci/actions/kernel-diagnostics.sh
+
+      - name: Upload core dumps
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ failure() }}
+        with:
+          name: cores-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.JOB_NAME }}
+          path: /cores
+
+  # x86_64 Linux again, with the variants of the six testers that are
+  # required checks of the repository (the entries of
+  # `variants-test-early`), which a pull request waits for, and no others:
+  # the time of a build grows with the number of its variants, and its
+  # testers start when it is shipped. Each of these variants is built
+  # twice, here and in `variants-build`.
+  #
+  # A tester of this build has the libraries of these variants only. A
+  # test of the upstream testsuite that chooses a codegen variant itself
+  # takes what is installed, as it does in an entry of the `build` matrix:
+  # one that names a variant which is not here is skipped, by the
+  # `variant_available` that follows the choice, and one that asks for a
+  # property gets the nearest variant that has it, so `+fp` is `asan-fp`
+  # here, where a tester on a build with every variant gets its own
+  # variant with frame pointers (`fp-sc` for `sc`). And these testers
+  # neither wait for `variants-build` nor fail with it: what only that
+  # build has, the other six variants and all ten in one installation,
+  # is tested by its own testers and install checks.
+  #
+  # `variants-test` and `variants-test-options` have an entry for each
+  # tester of this build, named `... with every variant`, which runs the
+  # directories of these tests once more, with every variant installed.
+  variants-build-early:
+    name: *variants_build_name
+    runs-on: *variants_build_runner
+    timeout-minutes: 60
+    permissions: *variants_build_permissions
+    strategy:
+      matrix:
+        include:
+          - build: x86_64-linux-early
+            os: warp-ubuntu-latest-x64-32x
+            variants: base,poll,sc,asan-fp
+            read_back_minutes: *read_back_minutes_2_gb
+    outputs: *variants_build_outputs
+    env: *variants_build_env
+    steps: *variants_build_steps
+
+  # arm64 has no frame pointers and no AddressSanitizer.
+  variants-build-arm64:
+    name: *variants_build_name
+    runs-on: *variants_build_runner
+    timeout-minutes: 60
+    permissions: *variants_build_permissions
+    strategy:
+      matrix:
+        include:
+          - build: aarch64-linux
+            os: warp-ubuntu-latest-arm64-32x
+            variants: base,poll,poll-sc,sc
+            read_back_minutes: *read_back_minutes_2_gb
+    outputs: *variants_build_outputs
+    env: *variants_build_env
+    steps: *variants_build_steps
+
+  # The testers of `variants-build`. `variants-test-early` and
+  # `variants-test-arm64` are this job for the other two builds.
+  variants-test:
+    name: ${{ matrix.name }}
+    needs: variants-build
+    # Also when the build failed: see the top of this file.
+    if: ${{ !cancelled() }}
+    # The runner of every tester, of any build, unless the entry names
+    # another as `os`: see `variants-test-early`.
+    runs-on: &test_runner ${{ matrix.os || (matrix.build == 'aarch64-linux' && 'warp-ubuntu-latest-arm64-8x' || 'warp-ubuntu-latest-x64-8x') }}
+    timeout-minutes: 90
+    permissions: &test_permissions
+      contents: read
+      actions: read # the "Print diff artifact URL" step reads workflow artifacts via `gh api`
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # An entry is one configuration: see the top of this file for its
+        # keys, and `build` is the build that it tests, the one that this
+        # job needs. Every codegen variant of x86_64 has an entry here or
+        # in `variants-test-early`, whose build has the variant of each of
+        # its entries: keep them in step with the two lists of `variants`.
+        include:
+          - name: clang (x86_64-linux)
+            build: x86_64-linux
+
+          - name: multidomain stack-checks (x86_64-linux)
+            build: x86_64-linux
+            codegen_variant: poll-sc
+
+          - name: address-sanitizer multidomain (x86_64-linux)
+            build: x86_64-linux
+            codegen_variant: asan-fp-poll
+
+          - name: frame-pointers (x86_64-linux)
+            build: x86_64-linux
+            codegen_variant: fp
+
+          - name: frame-pointers stack-checks (x86_64-linux)
+            build: x86_64-linux
+            codegen_variant: fp-sc
+
+          - name: frame-pointers multidomain (x86_64-linux)
+            build: x86_64-linux
+            codegen_variant: fp-poll
+
+          - name: frame-pointers multidomain stack-checks (x86_64-linux)
+            build: x86_64-linux
+            codegen_variant: fp-poll-sc
+
+          # The testers of `variants-test-early` have four variants, and
+          # the tests of the upstream testsuite that choose a codegen
+          # variant themselves choose among those there. Each of the
+          # entries below is one of these testers again, for the
+          # directories of these tests alone (`variant_tests_only`) and on
+          # the build with every variant: the same default variant,
+          # OCAMLPARAM, OCAMLRUNPARAM and runtime, so that each such test
+          # also runs with what it chooses when everything is installed.
+          # Keep them in step with the entries of `variants-test-early`.
+          # Such a job is for this build: without it, it fails.
+          - name: stack-checks with every variant (x86_64-linux)
+            build: x86_64-linux
+            codegen_variant: sc
+            variant_tests_only: true
+
+          - name: poll-insertion with every variant (x86_64-linux)
+            build: x86_64-linux
+            codegen_variant: poll
+            ocamlrunparam: d=1
+            variant_tests_only: true
+
+          - name: multidomain with every variant (x86_64-linux)
+            build: x86_64-linux
+            codegen_variant: poll
+            variant_tests_only: true
+
+          - name: address-sanitizer with every variant (x86_64-linux)
+            build: x86_64-linux
+            codegen_variant: asan-fp
+            variant_tests_only: true
+
+          - name: debug with every variant (x86_64-linux)
+            build: x86_64-linux
+            ocamlparam: 'keywords=5.2+effect,_'
+            use_runtime: d
+            ocamlrunparam: "v=0,V=1"
+            variant_tests_only: true
+
+          - name: debug stack-checks with every variant (x86_64-linux)
+            build: x86_64-linux
+            codegen_variant: sc
+            ocamlparam: 'keywords=5.4,_'
+            use_runtime: d
+            ocamlrunparam: "v=0,V=1"
+            variant_tests_only: true
+
+    env: &test_env
+      # This job's `name`, for artifact names.
+      JOB_NAME: ${{ matrix.name }}
+      # The job that builds what this job uses.
+      BUILD_NAME: codegen variants build (${{ matrix.build }})
+      VARIANTS_CC: clang
+      # gdb for the tests, GNU parallel to run them at once, and the C
+      # compiler.
+      SYSDEPS: gdb parallel clang
+      # The file that carries the build to the jobs that use it: its name
+      # starts the key of its cache entry.
+      TEST_BUILD: oxcaml-test-build-${{ matrix.build }}.tar.zst
+      # The digest of the entry's build, from the job that made it: empty
+      # if that job packed none in this attempt of the run, and if this
+      # job does not need the build that the entry names. Of the three
+      # build jobs, `needs` has the one that the job needs; what it has
+      # not is empty.
+      TEST_BUILD_DIGEST: ${{ matrix.build == 'x86_64-linux' && needs.variants-build.outputs.digest || matrix.build == 'x86_64-linux-early' && needs.variants-build-early.outputs.digest || matrix.build == 'aarch64-linux' && needs.variants-build-arm64.outputs.digest || '' }}
+      # Where the file is, from the same job. The key under which the
+      # cache gave that file back to it: empty if it did under none, and
+      # where the digest is.
+      TEST_BUILD_KEY: ${{ matrix.build == 'x86_64-linux' && needs.variants-build.outputs.key || matrix.build == 'x86_64-linux-early' && needs.variants-build-early.outputs.key || matrix.build == 'aarch64-linux' && needs.variants-build-arm64.outputs.key || '' }}
+      # `true` if it uploaded the file as an artifact of the run.
+      TEST_BUILD_ARTIFACT: ${{ matrix.build == 'x86_64-linux' && needs.variants-build.outputs.artifact || matrix.build == 'x86_64-linux-early' && needs.variants-build-early.outputs.artifact || matrix.build == 'aarch64-linux' && needs.variants-build-arm64.outputs.artifact || '' }}
+      # For every step that runs make. The other variables differ between
+      # the parts of the job: each step has its own.
+      CODEGEN_VARIANT: ${{ matrix.codegen_variant }}
+
+    steps: &test_steps
+      - name: Checkout the OxCaml repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The processor too: the time of these jobs depends on which one the
+      # runner has.
+      - name: Runner information
+        run: |
+          cat /etc/apt/apt-mirrors.txt
+          lscpu | grep -E '^(Model name|CPU\(s\)|Thread|Core|Socket|CPU max MHz)' || :
+
+      - name: Install system dependencies
+        run: |
+          set -euo pipefail
+          read -ra packages <<< "$SYSDEPS"
+          if ! sudo apt-get install -y zstd "${packages[@]}"; then
+            sudo apt-get update -y
+            sudo apt-get install -y zstd "${packages[@]}"
+          fi
+
+      - name: Pretend we're running in a container (makes setup-ocaml go faster)
+        run: sudo touch /.dockerenv
+        # makes setup-ocaml skip apt-get, which is slow on first invocation
+
+      # The switch of the build job: its dune and menhir run the dune tests,
+      # and dune asks its OCaml what the boot context is.
+      - name: Set up Opam
+        uses: ocaml/setup-ocaml@93303b622b2522e4411e295f9e77411a24912ac7 # v3.9.0
+        with:
+          ocaml-compiler: oxcaml-ci-deps.5.4.0-with-ocaml.5.4.0-with-ocamlformat.0.29.0
+          opam-repositories: |
+            local: file://${{ github.workspace }}/tools/ci/local-opam
+            default: https://github.com/ocaml/opam-repository.git
+          opam-disable-sandboxing: true
+          opam-pin: false
+
+      - name: Set up Opam environment
+        # this command adds the opam environment to the PATH.
+        run: |
+          set -euo pipefail
+          opam env --set-root --set-switch --shell=cmd | sed -n 's/^set //p' | tee -a "$GITHUB_ENV"
+
+      - name: Setup for saving core files
+        run: |
+          set -euo pipefail
+          sudo mkdir /cores
+          sudo chmod 777 /cores
+          # Core filenames will be of the form executable.pid.timestamp:
+          sudo bash -c 'echo "/cores/%e.%p.%t" > /proc/sys/kernel/core_pattern'
+
+      # See the top of this file for how a build is shipped. Without a
+      # digest the build job failed before it had a build: what did not
+      # build there is not built again here.
+      - name: Explain a missing test build
+        if: ${{ env.TEST_BUILD_DIGEST == '' }}
+        run: |
+          echo "::error::There is no build from \`$BUILD_NAME\` to use:" \
+            "that job failed before it had one, in this attempt of the" \
+            "run. Look at it first."
+          exit 1
+
+      # For the step that checks the file, which says how long the job
+      # waited for it. The file comes from where the build job says, in
+      # one of the two steps between this one and that one: both are
+      # skipped when it named no place.
+      - name: Note when the wait for the test build starts
+        id: fetch
+        run: echo "start=$(date +%s)" >> "$GITHUB_OUTPUT"
+
+      # The key under which the build job got the file back, if it has
+      # one. Given up at the limit that the `env` of the workflow sets
+      # and explains (TEST_BUILD_RESTORE_MINUTES). The step that checks
+      # the file sees what is there then.
+      - name: Restore the test build from the runner provider's cache
+        id: restore
+        if: ${{ env.TEST_BUILD_KEY != '' }}
+        continue-on-error: true
+        timeout-minutes: *restore_minutes
+        uses: WarpBuilds/cache/restore@dad44e2487e9dc889ad6e6bd198e77bb2d828eee # v2.0.0
+        with:
+          path: ${{ runner.temp }}/test-build/${{ env.TEST_BUILD }}
+          key: ${{ env.TEST_BUILD_KEY }}
+
+      # The artifact that the build job uploaded when the cache gave it
+      # the file back under neither key: the file as it is, under its own
+      # name. Now and then one job waits eight minutes or more for an
+      # artifact that most have within a minute: a job that can
+      # build the compiler itself gives the download up after five
+      # minutes and does that, one that cannot (`variant_tests_only`)
+      # after thirty: the longest download so far took 27.
+      - name: Download the test build from the artifacts of the run
+        id: download
+        if: ${{ env.TEST_BUILD_ARTIFACT == 'true' }}
+        continue-on-error: true
+        timeout-minutes: ${{ matrix.variant_tests_only && 30 || 5 }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ env.TEST_BUILD }}
+          path: ${{ runner.temp }}/test-build
+
+      # A step can say that it has the file and leave none, or a part of
+      # it: only a regular file with the digest of the build, alone in its
+      # directory, is used. Whatever else is there goes: the job then does
+      # without the file, as the next step says. So it does when the build
+      # job named no place.
+      - name: Check the file of the test build
+        id: restored
+        env:
+          RESTORE: ${{ steps.restore.outcome }}
+          DOWNLOAD: ${{ steps.download.outcome }}
+          START: ${{ steps.fetch.outputs.start }}
+        run: |
+          set -euo pipefail
+          seconds=$(( $(date +%s) - START ))
+          directory=$RUNNER_TEMP/test-build
+          file=$directory/$TEST_BUILD
+          # Where the file comes from, the step that gets it, and the
+          # seconds from which the wait for it is worth a warning.
+          if [ -n "$TEST_BUILD_KEY" ]; then
+            from="the runner provider's cache"
+            how="the restore step, whose outcome was $RESTORE"
+            long=90
+          elif [ "$TEST_BUILD_ARTIFACT" = true ]; then
+            from="the artifacts of the run"
+            how="the download step, whose outcome was $DOWNLOAD"
+            long=180
+          else
+            from=
+            how=
+            long=0
+          fi
+          how+=" after $seconds s,"
+          again="Re-run this job: it may get the file now. If it does not,"
+          again+=" re-run \`$BUILD_NAME\`, which makes the build and ships"
+          again+=" it again: this job runs again after it."
+          if [ -z "$from" ]; then
+            problem="its job named no place to get it from"
+            again="Re-run \`$BUILD_NAME\`, not this job alone: it makes"
+            again+=" the build again, and this job runs again after it."
+          elif [ ! -f "$file" ] || [ -L "$file" ]; then
+            problem="$from did not give its file ($how left no file)"
+          elif [ "$(ls -A "$directory")" != "$TEST_BUILD" ]; then
+            problem="$from did not give its file alone ($how left other"
+            problem+=" files with it)"
+          elif ! digest=$(sha256sum < "$file"); then
+            problem="$from did not give its file ($how left a file that"
+            problem+=" cannot be read)"
+          else
+            digest=${digest%% *}
+            if [ "$digest" = "$TEST_BUILD_DIGEST" ]; then
+              echo "The build came from $from in $seconds s."
+              echo "usable=true" >> "$GITHUB_OUTPUT"
+              if [ "$seconds" -ge "$long" ]; then
+                message="This job waited $seconds s for the build of"
+                message+=" \`$BUILD_NAME\` from $from."
+                echo "::warning::$message"
+                printf '%s\n\n' "$message" >> "$GITHUB_STEP_SUMMARY" || :
+              fi
+              exit 0
+            fi
+            problem="$from did not give its file ($how left a file with"
+            problem+=" the SHA-256 $digest)"
+          fi
+          echo "No file with the digest of the build: $problem."
+          {
+            echo "problem=$problem"
+            echo "again=$again"
+          } >> "$GITHUB_OUTPUT"
+          rm -rf -- "$directory" || :
+
+      # The build that this job tests, one way or the other.
+      #
+      # With the file of the build job, what the job needs of it: the
+      # installed compiler, the test tree, and the build tree of this job's
+      # codegen variant. An entry with `variant_tests_only` runs no dune,
+      # and takes no build tree.
+      #
+      # Without the file, or with a file that the script refuses because
+      # this runner or its tools differ from the builder's (it unpacks
+      # nothing then, and its exit status is 3), the job makes the build
+      # itself, as the build job does but for its own codegen variant
+      # alone: what an entry of the `build` matrix with that variant
+      # builds, and what "Reproducing a CI job locally" in HACKING.md says
+      # to build. The steps below then run as they do on the shipped
+      # build, with the same commands. Two things differ. The compiler is
+      # one that this job compiled, not the one that the other jobs test:
+      # from the same commit, and configured as the build job's but for
+      # this variant alone, so what configure derives from the list of
+      # variants (the flags for C stubs, which keep frame pointers when a
+      # variant of the list has them) is as in such an entry. And the tree
+      # has the libraries of base and of this variant only: of the tests
+      # of the upstream testsuite that choose a codegen variant
+      # themselves, twenty to forty are skipped and some run for another
+      # variant, as in such an entry. A test that needs two variants
+      # besides base runs in no job that builds its own.
+      #
+      # The step's output `build` says which of the two it was: `shipped`
+      # or `own`. An entry with `variant_tests_only` is for the build with
+      # every variant, and fails where another would build its own.
+      - name: Unpack the test build, or build the compiler here
+        id: unpack
+        env:
+          USABLE: ${{ steps.restored.outputs.usable }}
+          PROBLEM: ${{ steps.restored.outputs.problem }}
+          RERUN: ${{ steps.restored.outputs.again }}
+          VARIANT_TESTS_ONLY: ${{ matrix.variant_tests_only }}
+        run: |
+          set -euo pipefail
+          variant=${CODEGEN_VARIANT:-base}
+          # The part of the build tree to unpack: none for the upstream
+          # testsuite alone.
+          if [ "$VARIANT_TESTS_ONLY" = true ]; then
+            part=()
+          else
+            part=("$variant")
+          fi
+          if [ "$USABLE" = true ]; then
+            status=0
+            bash tools/ci/actions/test-build.sh unpack \
+              "$RUNNER_TEMP/test-build/$TEST_BUILD" "$TEST_BUILD_DIGEST" \
+              ${part[@]+"${part[@]}"} || status=$?
+            case $status in
+              0)
+                echo "build=shipped" >> "$GITHUB_OUTPUT"
+                exit 0 ;;
+              3)
+                reason="this runner or its tools differ from those of the"
+                reason+=" job that made it (the log of this step says how)"
+                again="Re-run all jobs, so that the build is made again."
+                rm -rf -- "$RUNNER_TEMP/test-build" ;;
+              *) exit "$status" ;;
+            esac
+          else
+            reason=$PROBLEM
+            again=$RERUN
+          fi
+          if [ "$VARIANT_TESTS_ONLY" = true ]; then
+            echo "::error::This job does not have the build of" \
+              "\`$BUILD_NAME\`: $reason. It runs tests with every variant" \
+              "of that build installed, and does not make it again. $again"
+            exit 1
+          fi
+          echo "build=own" >> "$GITHUB_OUTPUT"
+          message="This job does not use the build of \`$BUILD_NAME\`:"
+          message+=" $reason. It builds the compiler itself, for its codegen"
+          message+=" variant alone ($variant), which takes 10 to 15 minutes"
+          message+=" more, and runs its tests on that: the tests of the"
+          message+=" upstream testsuite that need the libraries of another"
+          message+=" codegen variant are skipped."
+          echo "::warning::$message"
+          printf '%s\n\n' "$message" >> "$GITHUB_STEP_SUMMARY" || :
+          if [ "$variant" = base ]; then
+            variants=--disable-codegen-variants
+          else
+            variants=--with-codegen-variants=$variant
+          fi
+          autoconf
+          CC="$VARIANTS_CC" ./configure \
+            --prefix="$GITHUB_WORKSPACE/_install" "$variants"
+          bash tools/ci/actions/run-make-target.sh compiler
+          bash tools/ci/actions/run-make-target.sh install_for_test
+
+      # The tests that an entry leaves out, in the test tree that the
+      # upstream testsuite runs in. A directory that this leaves without a
+      # test goes off the list of the directories to run, which must not
+      # name one.
+      - name: Disable any testcases
+        if: ${{ matrix.disable_testcases != '' }}
+        env:
+          DISABLE_TESTCASES: ${{ matrix.disable_testcases }}
+        run: |
+          set -euo pipefail
+          cd _runtest
+          # $DISABLE_TESTCASES is deliberately unquoted: it is a list of
+          # paths and patterns.
+          # shellcheck disable=SC2086
+          rm -rfv $DISABLE_TESTCASES
+          if [ -f flambda2-test-list ]; then
+            # As `make install_for_test` asks for the directories that
+            # have tests.
+            dirs=$(env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL \
+              make -s --no-print-directory -C testsuite test-dirs DIR=tests)
+            awk 'NR == FNR { has_tests[$1] = 1; next } $1 in has_tests' \
+              <(printf '%s\n' "$dirs") flambda2-test-list > flambda2-test-list.new
+            mv flambda2-test-list.new flambda2-test-list
+          fi
+
+      # An entry with `variant_tests_only` runs the upstream testsuite
+      # alone, and of it the directories that have a file which mentions
+      # `codegen_variant`, the variable by which a test chooses a codegen
+      # variant itself: only they are left in the list of directories that
+      # the testsuite runs.
+      - name: Keep the tests that choose a codegen variant
+        id: keep
+        if: ${{ matrix.variant_tests_only && steps.unpack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          cd _runtest
+          # grep, whose status 1 says that no line was selected: that is
+          # no failure here.
+          lines() {
+            local status=0
+            grep "$@" || status=$?
+            [ "$status" -le 1 ]
+          }
+          lines -rl -e codegen_variant testsuite/tests > variant-test-files
+          # A line of the list is a directory directly under `tests`, as
+          # `  tests/<directory>`: the testsuite runs the tests in it and
+          # below it.
+          sed -n -e 's|^testsuite/\(tests/[^/]*\)/.*$|  \1|p' \
+            variant-test-files | LC_ALL=C sort -u > variant-test-directories
+          lines -Fx -f variant-test-directories flambda2-test-list \
+            > flambda2-test-list.new
+          # What this job's list does not have, it does not run: a
+          # directory that is not one of the testsuite's, or whose tests
+          # the entry deleted, and a file that is in no directory.
+          lines -vFx -f flambda2-test-list.new variant-test-directories |
+            sed -e 's/^ */Not in the list of this job: /'
+          lines -v -e '^testsuite/tests/[^/]*/' variant-test-files |
+            sed -e 's/^/In no directory of the testsuite: /'
+          if [ ! -s flambda2-test-list.new ]; then
+            echo "::error::The testsuite runs no directory with a file" \
+              "that mentions codegen_variant."
+            exit 1
+          fi
+          mv flambda2-test-list.new flambda2-test-list
+          rm variant-test-files variant-test-directories
+          cat flambda2-test-list
+
+      # The three parts of the job, which an entry of the `build` matrix
+      # runs after its build. Each runs whatever the others did, once the
+      # job has a build, and the job fails if one of them failed. The
+      # first two run dune in the build tree, where it finds the compiler
+      # up to date and builds the rest: the tests, and what they need that
+      # `make compiler` does not build. Their output is kept for the
+      # summary of a failure. An entry with `variant_tests_only` runs the
+      # third part alone.
+      - name: Run OxCaml testsuite
+        id: dune
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' && !matrix.variant_tests_only }}
+        run: |
+          set -euo pipefail
+          bash tools/ci/actions/run-make-target.sh runtest-no-rebuild 2>&1 |
+            tee "$RUNNER_TEMP/runtest.log"
+        env:
+          BUILD_OCAMLPARAM: ${{ matrix.build_ocamlparam }}
+          OCAMLRUNPARAM: ${{ matrix.ocamlrunparam }}
+
+      - name: Run minimizer
+        id: minimizer
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' && !matrix.variant_tests_only }}
+        run: |
+          set -euo pipefail
+          bash tools/ci/actions/run-make-target.sh minimizer-no-rebuild 2>&1 |
+            tee "$RUNNER_TEMP/minimizer.log"
+        env:
+          BUILD_OCAMLPARAM: ${{ matrix.build_ocamlparam }}
+
+      # dune rebuilds what it does not find up to date, without a word: the
+      # tests would then pass on libraries that this job compiled, minutes
+      # later. The script fails if a file of the shipped build tree was
+      # written again, and names the first of them: the outputs of the
+      # first rules that dune ran again. It is for a build that was
+      # unpacked: a job that built its own said so, and has no record of
+      # another build to compare with. An entry with `variant_tests_only`
+      # has no build tree.
+      - name: Check that dune did not rebuild the shipped build
+        id: rebuilt
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' && steps.unpack.outputs.build == 'shipped' && !matrix.variant_tests_only }}
+        run: bash tools/ci/actions/test-build.sh rebuilt
+
+      - name: Run upstream testsuite
+        id: test
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' && (!matrix.variant_tests_only || steps.keep.outcome == 'success') }}
+        run: bash tools/ci/actions/run-make-target.sh test-no-rebuild
+        env:
+          OCAMLPARAM: ${{ matrix.ocamlparam }}
+          OCAMLRUNPARAM: ${{ matrix.ocamlrunparam }}
+          USE_RUNTIME: ${{ matrix.use_runtime }}
+
+      # As in an entry of the `build` matrix. It comes after the check of
+      # the build tree: it builds in the boot context for another
+      # architecture.
+      - name: Check other architectures
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' && matrix.check_arch == true }}
+        run: make check_all_arches
+
+      # The job summary says, for each part that failed, how to run it
+      # again locally and what failed in it.
+      - name: Summarize the failed dune tests
+        if: ${{ failure() && steps.dune.outcome == 'failure' }}
+        continue-on-error: true
+        run: >
+          bash tools/ci/actions/summarize-dune.sh runtest
+          "$RUNNER_TEMP/runtest.log"
+        env:
+          MATRIX_CC: ${{ env.VARIANTS_CC }}
+          BUILD_OCAMLPARAM: ${{ matrix.build_ocamlparam }}
+          OCAMLRUNPARAM: ${{ matrix.ocamlrunparam }}
+
+      - name: Summarize the failed build of the minimizer
+        if: ${{ failure() && steps.minimizer.outcome == 'failure' }}
+        continue-on-error: true
+        run: >
+          bash tools/ci/actions/summarize-dune.sh minimizer
+          "$RUNNER_TEMP/minimizer.log"
+        env:
+          MATRIX_CC: ${{ env.VARIANTS_CC }}
+          BUILD_OCAMLPARAM: ${{ matrix.build_ocamlparam }}
+
+      - name: Summarize the failed upstream tests
+        if: ${{ failure() && steps.test.outcome == 'failure' }}
+        continue-on-error: true
+        run: bash tools/ci/actions/summarize-ocamltest.sh
+        env:
+          MATRIX_CC: ${{ env.VARIANTS_CC }}
+          OCAMLPARAM: ${{ matrix.ocamlparam }}
+          OCAMLRUNPARAM: ${{ matrix.ocamlrunparam }}
+          USE_RUNTIME: ${{ matrix.use_runtime }}
+
+      - name: Promote failed tests and capture diffs
+        if: ${{ failure() && steps.test.outcome == 'failure' }}
+        continue-on-error: true
+        run: bash tools/ci/actions/promote-and-capture-diff.sh promote-failed
+        env:
+          OCAMLPARAM: ${{ matrix.ocamlparam }}
+          OCAMLRUNPARAM: ${{ matrix.ocamlrunparam }}
+          USE_RUNTIME: ${{ matrix.use_runtime }}
+
+      - name: Upload test diffs
+        if: ${{ failure() && env.DIFF_CREATED == 'true' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        continue-on-error: true
+        with:
+          name: test-diffs-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.JOB_NAME }}
+          path: ${{ github.workspace }}/test-diffs.patch
+
+      - name: Print diff artifact URL
+        if: ${{ failure() && env.DIFF_CREATED == 'true' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          bash tools/ci/actions/print-diff-artifact-url.sh
+          "test-diffs-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$JOB_NAME"
+
+      # Also when the job's own build of the compiler failed.
+      - name: Kernel diagnostics
+        if: ${{ failure() && (steps.unpack.outcome == 'success' || steps.unpack.outputs.build == 'own') }}
+        run: bash tools/ci/actions/kernel-diagnostics.sh
+
+      - name: Upload core dumps
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ failure() && (steps.unpack.outcome == 'success' || steps.unpack.outputs.build == 'own') }}
+        with:
+          name: cores-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.JOB_NAME }}
+          path: /cores
+
+  # The testers of `variants-build-early`: those that are required checks
+  # of the repository.
+  #
+  # All six have 16 cores, with which `debug` went from 15.0 minutes to
+  # 10.5. On 8 cores, `stack-checks` and `multidomain` have each been the
+  # last required check of a run to end, after the entries that have a
+  # build of their own.
+  variants-test-early:
+    name: ${{ matrix.name }}
+    needs: variants-build-early
+    if: ${{ !cancelled() }}
+    runs-on: *test_runner
+    timeout-minutes: 90
+    permissions: *test_permissions
+    strategy:
+      fail-fast: false
+      matrix:
+        # A setting before `_` in an OCAMLPARAM is a default, which the
+        # options of a test override, as they override what an option of
+        # configure sets. The two keyword editions below were such options
+        # of entries of the `build` matrix; today both select the keywords
+        # of the default edition.
+        include:
+          - name: stack-checks (x86_64-linux)
+            build: x86_64-linux-early
+            os: warp-ubuntu-latest-x64-16x
+            codegen_variant: sc
+
+          # Poll insertion with one domain: under `d=1` ocamltest skips the
+          # tests that need several, which the next entry runs.
+          - name: poll-insertion (x86_64-linux)
+            build: x86_64-linux-early
+            os: warp-ubuntu-latest-x64-16x
+            codegen_variant: poll
+            ocamlrunparam: d=1
+
+          - name: multidomain (x86_64-linux)
+            build: x86_64-linux-early
+            os: warp-ubuntu-latest-x64-16x
+            codegen_variant: poll
+
+          # AddressSanitizer with the frame pointers that it needs. The
+          # AddressSanitizer dune tests, which check instrumented code, run
+          # only in the build context of such a variant. configure fails
+          # when it cannot build a variant that it is asked for, so the
+          # build that this job tests cannot be without it.
+          - name: address-sanitizer (x86_64-linux)
+            build: x86_64-linux-early
+            os: warp-ubuntu-latest-x64-16x
+            codegen_variant: asan-fp
+
+          # The upstream testsuite on the debug runtime.
+          - name: debug (x86_64-linux)
+            build: x86_64-linux-early
+            os: warp-ubuntu-latest-x64-16x
+            build_ocamlparam: 'keywords=5.2+effect,_'
+            ocamlparam: 'keywords=5.2+effect,_'
+            use_runtime: d
+            ocamlrunparam: "v=0,V=1"
+
+          - name: debug stack-checks (x86_64-linux)
+            build: x86_64-linux-early
+            os: warp-ubuntu-latest-x64-16x
+            codegen_variant: sc
+            build_ocamlparam: 'keywords=5.4,_'
+            ocamlparam: 'keywords=5.4,_'
+            use_runtime: d
+            ocamlrunparam: "v=0,V=1"
+
+    env: *test_env
+    steps: *test_steps
+
+  # The testers of `variants-build-arm64`.
+  variants-test-arm64:
+    name: ${{ matrix.name }}
+    needs: variants-build-arm64
+    if: ${{ !cancelled() }}
+    runs-on: *test_runner
+    timeout-minutes: 90
+    permissions: *test_permissions
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: clang (aarch64-linux)
+            build: aarch64-linux
+
+          - name: stack-checks (aarch64-linux)
+            build: aarch64-linux
+            codegen_variant: sc
+
+          - name: multidomain (aarch64-linux)
+            build: aarch64-linux
+            codegen_variant: poll
+
+          - name: multidomain stack-checks (aarch64-linux)
+            build: aarch64-linux
+            codegen_variant: poll-sc
+
+          - name: debug (aarch64-linux)
+            build: aarch64-linux
+            use_runtime: d
+            ocamlrunparam: "v=0,V=1"
+
+    env: *test_env
+    steps: *test_steps
+
+  # The entries of `build-options` as testers of the shared builds, on pull
+  # requests when the repository variable says so: see that job for what a
+  # tester covers and what only the build covers. A tester has the
+  # OCAMLPARAM of its entry for the dune tests, the minimizer and the
+  # upstream testsuite, its deleted tests and its check of the other
+  # architectures. Each of the three jobs has the entries of one build.
+  variants-test-options:
+    name: ${{ matrix.name }}
+    needs: [option-entries, variants-build]
+    if: ${{ !cancelled() && needs.option-entries.outputs.testers == 'true' }}
+    runs-on: *test_runner
+    timeout-minutes: 90
+    permissions: *test_permissions
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: frame-pointers irc (x86_64-linux)
+            build: x86_64-linux
+            codegen_variant: fp-poll
+            build_ocamlparam: *irc
+            ocamlparam: *irc
+            check_arch: true
+
+          # The entries of `variants-test-options-early` again, as in
+          # `variants-test`: the directories of the tests that choose a
+          # codegen variant, under the entry's OCAMLPARAM and without the
+          # tests that it deletes, with every variant installed. Keep them in
+          # step with those entries.
+          - name: cfg-invariants with every variant (x86_64-linux)
+            build: x86_64-linux
+            codegen_variant: poll
+            ocamlparam: *cfg_invariants
+            variant_tests_only: true
+
+          - name: vectorizer with every variant (x86_64-linux)
+            build: x86_64-linux
+            codegen_variant: poll
+            ocamlparam: *vectorizer
+            variant_tests_only: true
+
+          - name: x86-peephole with every variant (x86_64-linux)
+            build: x86_64-linux
+            codegen_variant: poll
+            ocamlparam: *x86_peephole
+            variant_tests_only: true
+
+          - name: experimental-optimizations with every variant (x86_64-linux)
+            build: x86_64-linux
+            codegen_variant: poll
+            ocamlparam: *experimental_optimizations
+            disable_testcases: *experimental_optimizations_disabled
+            variant_tests_only: true
+
+          - name: reaper with every variant
+            build: x86_64-linux
+            codegen_variant: poll
+            ocamlparam: *reaper
+            disable_testcases: *reaper_disabled
+            variant_tests_only: true
+
+          - name: reaper with local value slots with every variant
+            build: x86_64-linux
+            codegen_variant: poll
+            ocamlparam: *reaper_local
+            disable_testcases: *reaper_local_disabled
+            variant_tests_only: true
+
+    env: *test_env
+    steps: *test_steps
+
+  variants-test-options-early:
+    name: ${{ matrix.name }}
+    needs: [option-entries, variants-build-early]
+    if: ${{ !cancelled() && needs.option-entries.outputs.testers == 'true' }}
+    runs-on: *test_runner
+    timeout-minutes: 90
+    permissions: *test_permissions
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: cfg-invariants (x86_64-linux)
+            build: x86_64-linux-early
+            codegen_variant: poll
+            build_ocamlparam: *cfg_invariants
+            ocamlparam: *cfg_invariants
+            check_arch: true
+
+          - name: vectorizer (x86_64-linux)
+            build: x86_64-linux-early
+            codegen_variant: poll
+            build_ocamlparam: *vectorizer
+            ocamlparam: *vectorizer
+            check_arch: true
+
+          - name: x86-peephole (x86_64-linux)
+            build: x86_64-linux-early
+            codegen_variant: poll
+            build_ocamlparam: *x86_peephole
+            ocamlparam: *x86_peephole
+            check_arch: true
+
+          - name: experimental-optimizations (x86_64-linux)
+            build: x86_64-linux-early
+            codegen_variant: poll
+            build_ocamlparam: *experimental_optimizations
+            ocamlparam: *experimental_optimizations
+            disable_testcases: *experimental_optimizations_disabled
+            check_arch: true
+
+          - name: reaper
+            build: x86_64-linux-early
+            codegen_variant: poll
+            build_ocamlparam: *reaper
+            ocamlparam: *reaper
+            disable_testcases: *reaper_disabled
+
+          - name: reaper with local value slots
+            build: x86_64-linux-early
+            codegen_variant: poll
+            build_ocamlparam: *reaper_local
+            ocamlparam: *reaper_local
+            disable_testcases: *reaper_local_disabled
+
+    env: *test_env
+    steps: *test_steps
+
+  variants-test-options-arm64:
+    name: ${{ matrix.name }}
+    needs: [option-entries, variants-build-arm64]
+    if: ${{ !cancelled() && needs.option-entries.outputs.testers == 'true' }}
+    runs-on: *test_runner
+    timeout-minutes: 90
+    permissions: *test_permissions
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: cfg-invariants (aarch64-linux)
+            build: aarch64-linux
+            codegen_variant: poll
+            build_ocamlparam: *cfg_invariants
+            ocamlparam: *cfg_invariants
+            check_arch: true
+
+    env: *test_env
+    steps: *test_steps
+
+  # The checks of the installation that a shipped build makes. They need
+  # the whole build tree and the switch that built it, and nothing waits for
+  # them. Each check runs whatever the others did, once the build is
+  # unpacked. This job is for `variants-build`; `variants-install-early`
+  # and `variants-install-arm64` are the same job for the other two
+  # builds, so that none waits for another build than its own.
+  variants-install:
+    name: &install_name codegen variants install checks (${{ matrix.build }})
+    needs: variants-build
+    # Also when the build failed: see the top of this file.
+    if: ${{ !cancelled() }}
+    runs-on: &install_runner ${{ matrix.os }}
+    timeout-minutes: 90
+    permissions: &install_permissions
+      contents: read
+
+    strategy:
+      matrix:
+        include:
+          # The outputs of the job that made the build: its digest, the
+          # key of its cache entry, whether it is an artifact.
+          - build: x86_64-linux
+            os: warp-ubuntu-latest-x64-8x
+            digest: ${{ needs.variants-build.outputs.digest }}
+            key: ${{ needs.variants-build.outputs.key }}
+            artifact: ${{ needs.variants-build.outputs.artifact }}
+
+    env: &install_env
+      # This job's `name`, for artifact names.
+      JOB_NAME: codegen variants install checks (${{ matrix.build }})
+      # The job that builds what this job uses.
+      BUILD_NAME: codegen variants build (${{ matrix.build }})
+      VARIANTS_CC: clang
+      # The C compiler of the build.
+      SYSDEPS: clang
+      # The file that carries the build to the jobs that use it: its name
+      # starts the key of its cache entry.
+      TEST_BUILD: oxcaml-test-build-${{ matrix.build }}.tar.zst
+      # Empty if the build job packed none in this attempt of the run.
+      TEST_BUILD_DIGEST: ${{ matrix.digest }}
+      # Empty if the cache gave the build job its file back under no key.
+      TEST_BUILD_KEY: ${{ matrix.key }}
+      # `true` if the build job uploaded the file as an artifact.
+      TEST_BUILD_ARTIFACT: ${{ matrix.artifact }}
+
+    steps: &install_steps
+      - name: Checkout the OxCaml repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The processor too: the time of these jobs depends on which one the
+      # runner has.
+      - name: Runner information
+        run: |
+          cat /etc/apt/apt-mirrors.txt
+          lscpu | grep -E '^(Model name|CPU\(s\)|Thread|Core|Socket|CPU max MHz)' || :
+
+      - name: Install system dependencies
+        run: |
+          set -euo pipefail
+          read -ra packages <<< "$SYSDEPS"
+          if ! sudo apt-get install -y zstd "${packages[@]}"; then
+            sudo apt-get update -y
+            sudo apt-get install -y zstd "${packages[@]}"
+          fi
+
+      - name: Pretend we're running in a container (makes setup-ocaml go faster)
+        run: sudo touch /.dockerenv
+        # makes setup-ocaml skip apt-get, which is slow on first invocation
+
+      # The switch of the build job: `make install` runs dune, which must
+      # find the build up to date, and the last check builds its projects
+      # with the ocamlfind and dune of the switch.
+      - name: Set up Opam
+        uses: ocaml/setup-ocaml@93303b622b2522e4411e295f9e77411a24912ac7 # v3.9.0
+        with:
+          ocaml-compiler: oxcaml-ci-deps.5.4.0-with-ocaml.5.4.0-with-ocamlformat.0.29.0
+          opam-repositories: |
+            local: file://${{ github.workspace }}/tools/ci/local-opam
+            default: https://github.com/ocaml/opam-repository.git
+          opam-disable-sandboxing: true
+          opam-pin: false
+
+      - name: Set up Opam environment
+        # this command adds the opam environment to the PATH.
+        run: |
+          set -euo pipefail
+          opam env --set-root --set-switch --shell=cmd | sed -n 's/^set //p' | tee -a "$GITHUB_ENV"
+
+      - name: Setup for saving core files
+        run: |
+          set -euo pipefail
+          sudo mkdir /cores
+          sudo chmod 777 /cores
+          # Core filenames will be of the form executable.pid.timestamp:
+          sudo bash -c 'echo "/cores/%e.%p.%t" > /proc/sys/kernel/core_pattern'
+
+      # See the top of this file for how a build is shipped. Without a
+      # digest the build job failed before it had a build: what did not
+      # build there is not built again here.
+      - name: Explain a missing test build
+        if: ${{ env.TEST_BUILD_DIGEST == '' }}
+        run: |
+          echo "::error::There is no build from \`$BUILD_NAME\` to use:" \
+            "that job failed before it had one, in this attempt of the" \
+            "run. Look at it first."
+          exit 1
+
+      # For the step that checks the file, which says how long the job
+      # waited for it. The file comes from where the build job says, in
+      # one of the two steps between this one and that one: both are
+      # skipped when it named no place.
+      - name: Note when the wait for the test build starts
+        id: fetch
+        run: echo "start=$(date +%s)" >> "$GITHUB_OUTPUT"
+
+      # The key under which the build job got the file back, if it has
+      # one. Given up at the limit that the `env` of the workflow sets
+      # and explains (TEST_BUILD_RESTORE_MINUTES). The step that checks
+      # the file sees what is there then.
+      - name: Restore the test build from the runner provider's cache
+        id: restore
+        if: ${{ env.TEST_BUILD_KEY != '' }}
+        continue-on-error: true
+        timeout-minutes: *restore_minutes
+        uses: WarpBuilds/cache/restore@dad44e2487e9dc889ad6e6bd198e77bb2d828eee # v2.0.0
+        with:
+          path: ${{ runner.temp }}/test-build/${{ env.TEST_BUILD }}
+          key: ${{ env.TEST_BUILD_KEY }}
+
+      # The artifact that the build job uploaded when the cache gave it
+      # the file back under neither key: the file as it is, under its own
+      # name. Now and then one job waits eight minutes or more for an
+      # artifact that most have within a minute: this job, which
+      # cannot do without the file, gives the download up after thirty
+      # minutes: the longest so far took 27.
+      - name: Download the test build from the artifacts of the run
+        id: download
+        if: ${{ env.TEST_BUILD_ARTIFACT == 'true' }}
+        continue-on-error: true
+        timeout-minutes: 30
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ env.TEST_BUILD }}
+          path: ${{ runner.temp }}/test-build
+
+      # A step can say that it has the file and leave none, or a part of
+      # it: only a regular file with the digest of the build, alone in its
+      # directory, is used. Without one this job fails, as it does when
+      # the build job named no place: it checks the build of every
+      # variant, which only the build job makes.
+      - name: Check the file of the test build
+        id: restored
+        env:
+          RESTORE: ${{ steps.restore.outcome }}
+          DOWNLOAD: ${{ steps.download.outcome }}
+          START: ${{ steps.fetch.outputs.start }}
+        run: |
+          set -euo pipefail
+          seconds=$(( $(date +%s) - START ))
+          directory=$RUNNER_TEMP/test-build
+          file=$directory/$TEST_BUILD
+          # Where the file comes from, the step that gets it, and the
+          # seconds from which the wait for it is worth a warning.
+          if [ -n "$TEST_BUILD_KEY" ]; then
+            from="the runner provider's cache"
+            how="the restore step, whose outcome was $RESTORE"
+            long=90
+          elif [ "$TEST_BUILD_ARTIFACT" = true ]; then
+            from="the artifacts of the run"
+            how="the download step, whose outcome was $DOWNLOAD"
+            long=180
+          else
+            from=
+            how=
+            long=0
+          fi
+          how+=" after $seconds s,"
+          again="Re-run this job: it may get the file now. If it does not,"
+          again+=" re-run \`$BUILD_NAME\`, which makes the build and ships"
+          again+=" it again: this job runs again after it."
+          if [ -z "$from" ]; then
+            problem="its job named no place to get it from"
+            again="Re-run \`$BUILD_NAME\`, not this job alone: it makes"
+            again+=" the build again, and this job runs again after it."
+          elif [ ! -f "$file" ] || [ -L "$file" ]; then
+            problem="$from did not give its file ($how left no file)"
+          elif [ "$(ls -A "$directory")" != "$TEST_BUILD" ]; then
+            problem="$from did not give its file alone ($how left other"
+            problem+=" files with it)"
+          elif ! digest=$(sha256sum < "$file"); then
+            problem="$from did not give its file ($how left a file that"
+            problem+=" cannot be read)"
+          else
+            digest=${digest%% *}
+            if [ "$digest" = "$TEST_BUILD_DIGEST" ]; then
+              echo "The build came from $from in $seconds s."
+              echo "usable=true" >> "$GITHUB_OUTPUT"
+              if [ "$seconds" -ge "$long" ]; then
+                message="This job waited $seconds s for the build of"
+                message+=" \`$BUILD_NAME\` from $from."
+                echo "::warning::$message"
+                printf '%s\n\n' "$message" >> "$GITHUB_STEP_SUMMARY" || :
+              fi
+              exit 0
+            fi
+            problem="$from did not give its file ($how left a file with"
+            problem+=" the SHA-256 $digest)"
+          fi
+          echo "::error::This job does not have the build of" \
+            "\`$BUILD_NAME\`: $problem. It checks the whole of that build," \
+            "and does not make it again. $again"
+          exit 1
+
+      # All of it: `make install` copies from the build tree of every
+      # variant. A file that the script refuses for this runner fails the
+      # job, as a missing file does.
+      - name: Unpack the whole test build
+        id: unpack
+        run: >
+          bash tools/ci/actions/test-build.sh unpack
+          "$RUNNER_TEMP/test-build/$TEST_BUILD" "$TEST_BUILD_DIGEST" --all
+
+      # The script runs configure in directories of its own, in situations
+      # that no job of this workflow is in. With a compiler that cannot link
+      # AddressSanitizer executables, for one, configure must leave the
+      # AddressSanitizer variants out of what it builds by default and fail
+      # when it is asked for them, as it would be in the build job. It takes
+      # a clang for x86_64 Linux, and the configure script, which the
+      # build has: once, in the job of the build with every variant.
+      - name: Check what configure decides about codegen variants
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' && matrix.build == 'x86_64-linux' }}
+        run: |
+          set -euo pipefail
+          [ -x configure ] || autoconf
+          bash tools/ci/actions/check-configure-variants.sh "$VARIANTS_CC"
+
+      # The check builds its projects with the ocamlfind and dune of the
+      # switch, and the compiler that the build installed. The build
+      # directory is out of the way meanwhile, as on a machine that has the
+      # installation alone: nothing installed may need a file of it. It
+      # comes before the next check, which assembles _install anew.
+      - name: Check the installed compiler with findlib and dune projects
+        id: check
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          mv _build _build.away
+          status=0
+          bash tools/ci/actions/run-make-target.sh check-installed || status=$?
+          mv _build.away _build
+          exit "$status"
+
+      - name: Say how to run the check locally
+        if: ${{ failure() && steps.check.outcome == 'failure' }}
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          arguments=$(sed -n 's/^CONFIGURE_ARGS=//p' Makefile.config)
+          # shellcheck disable=SC2016 # the reader's shell expands $PWD
+          pwd_variable='$PWD'
+          {
+            echo "### $JOB_NAME"
+            echo
+            echo "\`make check-installed\` failed. To run it locally (see" \
+              '"Reproducing a CI job locally" in HACKING.md):'
+            echo
+            echo '```'
+            echo autoconf
+            echo "CC=$VARIANTS_CC ./configure" \
+              "${arguments//"$PWD"/$pwd_variable}"
+            echo 'make install'
+            echo 'make check-installed'
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # The script runs `make install DESTDIR=...` for a prefix outside the
+      # build tree, both temporary directories: outside the build tree, it
+      # must write and delete under the staging directory only, with or
+      # without an earlier installation there. Its `make install` runs dune
+      # on every build context, which finds them up to date, and assembles
+      # _install anew.
+      - name: Check that a staged install leaves the prefix itself alone
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        run: bash tools/ci/actions/check-staged-install.sh
+
+      # As in `variants-test`: the checks above would pass on a build that
+      # this job made again.
+      - name: Check that dune did not rebuild the shipped build
+        id: rebuilt
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        run: bash tools/ci/actions/test-build.sh rebuilt
+
+      - name: Kernel diagnostics
+        if: ${{ failure() && steps.unpack.outcome == 'success' }}
+        run: bash tools/ci/actions/kernel-diagnostics.sh
+
+      - name: Upload core dumps
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ failure() && steps.unpack.outcome == 'success' }}
+        with:
+          name: cores-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.JOB_NAME }}
+          path: /cores
+
+  variants-install-early:
+    name: *install_name
+    needs: variants-build-early
+    if: ${{ !cancelled() }}
+    runs-on: *install_runner
+    timeout-minutes: 90
+    permissions: *install_permissions
+    strategy:
+      matrix:
+        include:
+          - build: x86_64-linux-early
+            os: warp-ubuntu-latest-x64-8x
+            digest: ${{ needs.variants-build-early.outputs.digest }}
+            key: ${{ needs.variants-build-early.outputs.key }}
+            artifact: ${{ needs.variants-build-early.outputs.artifact }}
+    env: *install_env
+    steps: *install_steps
+
+  variants-install-arm64:
+    name: *install_name
+    needs: variants-build-arm64
+    if: ${{ !cancelled() }}
+    runs-on: *install_runner
+    timeout-minutes: 90
+    permissions: *install_permissions
+    strategy:
+      matrix:
+        include:
+          - build: aarch64-linux
+            os: warp-ubuntu-latest-arm64-8x
+            digest: ${{ needs.variants-build-arm64.outputs.digest }}
+            key: ${{ needs.variants-build-arm64.outputs.key }}
+            artifact: ${{ needs.variants-build-arm64.outputs.artifact }}
+    env: *install_env
+    steps: *install_steps
+
+  # The checks of `variants-build`, `variants-install` and `variants-test`
+  # on arm64 macOS, in one job and with the system's own tools: the build,
+  # the check of a staged install, the installed consumers, and the
+  # upstream testsuite for every variant, and for base on the debug
+  # runtime. A step runs whenever the steps that make what it needs have
+  # succeeded, whatever the other steps did: one failure does not hide the
+  # next.
+  variants-macos:
+    name: codegen variants (aarch64-darwin)
+    runs-on: warp-macos-15-arm64-12x
+    timeout-minutes: 180
+    permissions:
+      contents: read
+
+    env:
+      # This job's `name`, for artifact names.
+      JOB_NAME: codegen variants (aarch64-darwin)
+      # Every variant that arm64 has.
+      VARIANTS: base,poll,poll-sc,sc
+
+    steps:
+      - name: Checkout the OxCaml repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install autoconf and bash and parallel
+        run: HOMEBREW_NO_INSTALL_CLEANUP=TRUE brew install autoconf bash parallel
+        # bash >=4 is needed for tools/gen_ocamlj_rules.sh
+
+      - name: Set up Opam
+        uses: ocaml/setup-ocaml@93303b622b2522e4411e295f9e77411a24912ac7 # v3.9.0
+        with:
+          ocaml-compiler: oxcaml-ci-deps.5.4.0-with-ocaml.5.4.0-with-ocamlformat.0.29.0
+          opam-repositories: |
+            local: file://${{ github.workspace }}/tools/ci/local-opam
+            default: https://github.com/ocaml/opam-repository.git
+          opam-disable-sandboxing: true
+          opam-pin: false
+
+      - name: Set up Opam environment
+        # this command adds the opam environment to the PATH.
+        run: |
+          set -euo pipefail
+          opam env --set-root --set-switch --shell=cmd | sed -n 's/^set //p' | tee -a "$GITHUB_ENV"
+
+      # What the steps below run with: their first failures are likely to
+      # come from a tool that differs from its GNU namesake.
+      - name: Show the tools of the system
+        run: |
+          sw_vers
+          for tool in bash make diff rsync tar awk cc; do
+            echo "== $tool: $(command -v "$tool")"
+            "$tool" --version 2>&1 | head -n 2 || true
+          done
+          # The find, xargs and sed of BSD have no option that prints a
+          # version: asking for one only prints an error.
+          for tool in find xargs sed; do
+            echo "== $tool: $(command -v "$tool")"
+          done
+
+      - name: Configure OxCaml
+        id: configure
+        run: |
+          set -euo pipefail
+          autoconf
+          ./configure \
+            --prefix="$GITHUB_WORKSPACE/_install" \
+            --with-codegen-variants="$VARIANTS"
+          grep '^CODEGEN_VARIANTS=' Makefile.config
+
+      - name: Setup for saving core files
+        run: |
+          sudo chmod 1777 /cores
+          sudo sysctl kern.coredump=1
+          /usr/libexec/PlistBuddy -c "Add :com.apple.security.get-task-allow bool true" /tmp/core.entitlements
+          # Find opam's OCaml installation
+          OCAML_BIN=$(opam var bin)
+          codesign -s - -f --entitlements /tmp/core.entitlements $OCAML_BIN/ocamlc.opt
+          codesign -s - -f --entitlements /tmp/core.entitlements $OCAML_BIN/ocamlopt.opt
+
+      - name: Build OxCaml
+        id: build
+        run: bash tools/ci/actions/run-make-target.sh compiler
+
+      # See the step of the same name in `variants-install`. Every `make
+      # install` assembles _install anew, and so does the next step.
+      - name: Check that a staged install leaves the prefix itself alone
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: bash tools/ci/actions/check-staged-install.sh
+
+      - name: Assemble the install and test trees
+        id: trees
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: bash tools/ci/actions/run-make-target.sh install_for_test
+
+      - name: Check the installed compiler with findlib and dune projects
+        if: ${{ !cancelled() && steps.trees.outcome == 'success' }}
+        run: bash tools/ci/actions/run-make-target.sh check-installed
+
+      # One pass of the suite for every variant, then one for base on the
+      # debug runtime. A pass runs whatever the passes before it did, and
+      # the step fails if one of them did. The passes share the test tree;
+      # each has its own log.
+      - name: Run upstream testsuite
+        id: test
+        if: ${{ !cancelled() && steps.trees.outcome == 'success' }}
+        run: |
+          status=0
+          for runtime in '' -debug; do
+            for variant in ${VARIANTS//,/ }; do
+              if [ -n "$runtime" ] && [ "$variant" != base ]; then
+                continue
+              fi
+              echo "::group::Upstream testsuite for $variant$runtime"
+              if (
+                export CODEGEN_VARIANT="$variant" TESTLOG="_log.$variant$runtime"
+                if [ -n "$runtime" ]; then
+                  export USE_RUNTIME=d OCAMLRUNPARAM=v=0,V=1
+                fi
+                bash tools/ci/actions/run-make-target.sh test-no-rebuild
+              ); then
+                outcomes+=" $variant$runtime=success"
+              else
+                outcomes+=" $variant$runtime=failure"
+                status=1
+              fi
+              echo "::endgroup::"
+            done
+          done
+          echo "outcomes=$outcomes" >> "$GITHUB_OUTPUT"
+          exit "$status"
+
+      # The summary of each pass that failed, under the name of the pass.
+      - name: Summarize the failed upstream tests
+        if: ${{ failure() && steps.test.outcome == 'failure' }}
+        continue-on-error: true
+        env:
+          OUTCOMES: ${{ steps.test.outputs.outcomes }}
+        run: |
+          set -euo pipefail
+          for pass in $OUTCOMES; do
+            id=${pass%%=*}
+            if [ "${pass#*=}" != failure ]; then
+              continue
+            fi
+            export CODEGEN_VARIANT=${id%-debug}
+            if [ "$id" = "$CODEGEN_VARIANT" ]; then
+              unset USE_RUNTIME OCAMLRUNPARAM
+            else
+              export USE_RUNTIME=d OCAMLRUNPARAM=v=0,V=1
+            fi
+            printf '### Upstream testsuite for %s\n\n' "$id" |
+              tee -a "$GITHUB_STEP_SUMMARY"
+            bash tools/ci/actions/summarize-ocamltest.sh \
+              "_runtest/testsuite/_log.$id" || true
+          done
+
+      - name: Upload core dumps
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ failure() }}
+        with:
+          name: cores-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.JOB_NAME }}
+          path: /cores
+
+      - name: Upload DiagnosticReports
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ failure() }}
+        with:
+          name: DiagnosticReports-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.JOB_NAME }}
+          path: /Users/runner/Library/Logs/DiagnosticReports
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}

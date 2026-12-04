@@ -2,6 +2,12 @@
 
 See HACKING.md.
 
+`make compiler` also builds the library tree of each codegen variant that
+`configure` selected (see "Codegen variants" below), so a change to the
+compiler is compiled once more per variant. `--disable-codegen-variants`
+builds none: the tests that select a variant are then skipped, and `make
+runtest-llvmize`, which needs `fp`, fails.
+
 ## Testing
 
 You can
@@ -36,11 +42,82 @@ from all failed tests in that run, use `promote-failed`:
 
 To run just one test without running a full dune build, you can use
 `*-no-rebuild` versions of `test-one` and `promote-one`. Note that these
-targets won't pick up changes you've made to compiler code, though they will
-faithfully pick up changes you've made to test files.
+targets won't pick up changes you've made to compiler code. They run in the
+test tree `_runtest`, which hard-links the test files: they see a change to
+an existing test file when your editor rewrites the file in place, but not a
+new file, nor a file that your editor replaced. `make install_for_test`
+rebuilds the compiler and the test tree without running anything.
 
     $ make test-one-no-rebuild TEST=typing-local/local.ml
     $ make promote-one-no-rebuild DIR=typing-local
+
+Likewise, `test-no-rebuild` runs the whole testsuite against the compiler in
+`_install` and the test tree in `_runtest`: `make test` is `make
+install_for_test` followed by `make test-no-rebuild`. CI runs it on other
+machines than the one that built the two trees:
+`tools/ci/actions/test-build.sh` ships them, and says what such a machine
+must have.
+
+`runtest-no-rebuild` and `minimizer-no-rebuild` are `runtest` and
+`minimizer` without `make compiler` first. They are for a tree that got its
+build tree from another machine too, with the same script: dune finds what
+`make compiler` built for the tested variant up to date there, builds what
+is left for the tests, runs them, and never looks at the other contexts,
+which need not be there. In a tree that you built, use `runtest` and
+`minimizer`.
+
+### Testing other codegen variants and runtimes
+
+The tests target `base` unless `CODEGEN_VARIANT` names another variant that
+this tree builds (any other name is an error before anything runs):
+
+    $ make test CODEGEN_VARIANT=fp
+    $ make test-one DIR=effects CODEGEN_VARIANT=sc
+    $ make runtest CODEGEN_VARIANT=fp
+
+- The upstream testsuite (`test`, `test-no-rebuild`, `test-one`, the
+  `promote` targets and their `-no-rebuild` versions) gives the name to
+  ocamltest as its `-codegen-variant` option: see "Testing a codegen
+  variant" in `ocamltest/OCAMLTEST.org`. With `USE_RUNTIME=d` as well, the
+  test programs link the debug runtime of the variant. With `TEST_ID` (see
+  `testsuite/HACKING.adoc`), the runs for several variants can go on at
+  once in one tree, as long as none of them rebuilds it, which `test`,
+  `test-one` and `promote-one` do.
+- The dune tests (`runtest`) and the minimizer (`minimizer`) build in the
+  dune context of the variant, `main-<name>`, instead of `main`. There the
+  boot compiler compiles the programs of the tests for the variant, and a
+  test that runs a compiler runs the `ocamlopt.opt` of that context, which
+  is itself compiled for the variant and compiles for it: the `OCAMLPARAM`
+  of the context says so. The AddressSanitizer tests check instrumented
+  code only in the context of a variant with AddressSanitizer
+  (`CODEGEN_VARIANT=asan-fp`). `make runtest-llvmize` always runs in the
+  context of `fp`, which the tree has to build: the LLVM backend requires
+  frame pointers.
+
+This is how the tests that need poll insertion or stack checks run at all:
+no build has another default than `base`. Do not select a variant through
+`OCAMLPARAM` here: ocamltest names the library trees itself, and its
+predicates do not read the variable. No run covers an installed compiler
+or a bytecode runtime that is built for another variant: there is none
+(see "How the build makes the variants" below).
+
+`BUILD_OCAMLPARAM` is the `OCAMLPARAM` of the build contexts. A tree reads
+it when it is first built: dune does not compile a file again because the
+variable changed, so `make runtest` in a tree that is built compiles the
+tests under what the tree was built with. `runtest-no-rebuild` and
+`minimizer-no-rebuild` take the variable as it is when they run, for what
+they compile themselves:
+
+    $ BUILD_OCAMLPARAM=_,regalloc=irc make runtest-no-rebuild CODEGEN_VARIANT=poll
+
+compiles the dune tests of `poll` under `regalloc=irc`, in a tree that got
+its build tree from a build without the option, and links them with the
+libraries of that build as they are. So such a run covers what the option
+does to the tests. It does not cover what the option does to the
+compiler's own sources, and no variable gives a default that `configure`
+compiles in (`--enable-flambda-invariants`, `--enable-keyword-edition`) to
+the programs that do not read `OCAMLPARAM`: a build of its own covers
+those.
 
 ## Debugging
 
@@ -70,6 +147,227 @@ To add a new printer, simply add a line of the form
 
 to `tools/debug_printers.ml`, and then run `make debug_printers` in the `tools`
 directory to regenerate the printing script.
+
+## Codegen variants
+
+Frame pointers, stack checks, poll insertion and AddressSanitizer are four
+axes that each invocation of `ocamlopt` chooses, and a codegen variant is a
+choice of the four. The manual says how they are used and what a user is
+refused (`manual/src/cmds/native.etex`, "Codegen variants", and
+`intf-c.etex` for a link made by hand). This section is for work on the
+compiler and for packaging it.
+
+`utils/codegen_variant_name.ml` has the names of the variants and the flags
+of the axes. It depends on nothing: ocamltest, `stdlib/dune_rules` and
+`otherlibs/dynlink` compile copies of it. `utils/codegen_variant.ml` has
+the variant that the flags of `Clflags` select, its fingerprint and the
+library tree that serves it. `Oxcaml_flags.validate_codegen_variant`
+refuses what the target or the backend cannot do.
+
+### `configure`
+
+No option of `configure` changes what `ocamlopt` compiles for when it is
+given no flag: that is `base`, on every installation. The options decide
+which other variants are built (`CODEGEN_VARIANTS` in `Makefile.config`):
+
+* With no option: `fp`, `fp-sc`, `poll` and `sc` on x86-64, `poll` and `sc`
+  on arm64, and `asan-fp` on x86-64 Linux when the C compiler is a Clang
+  that can link AddressSanitizer executables (which takes the runtime
+  library of compiler-rt, `libclang_rt.asan`) and the runtime is not built
+  with ThreadSanitizer. Variants need the x86-64 or the arm64 backend,
+  Linux or macOS, and gcc or Clang: any other build has `base` alone.
+* `--enable-frame-pointers`, `--enable-stack-checks`,
+  `--enable-poll-insertion` and `--enable-address-sanitizer` are
+  requirements: `configure` fails when an enabled axis cannot be built
+  here, and it builds the variant that has exactly the enabled axes
+  (`--enable-frame-pointers --enable-poll-insertion` adds `fp-poll`).
+  AddressSanitizer brings frame pointers with it, and is refused together
+  with stack checks. On the other architectures the runtime always has
+  stack checks, and `--enable-stack-checks` changes nothing.
+* `--disable-<axis>` builds no variant with that axis.
+* `--with-codegen-variants=NAME,NAME` gives the list itself, under the same
+  two rules: the required variant has to be in it, and a variant that
+  cannot be built or has a disabled axis is an error.
+* `--disable-codegen-variants` builds `base` alone, and so conflicts with
+  `--enable-<axis>`.
+
+The `--enable-<axis>` options used to make their settings the default of
+the compiler. A build that relied on such a default now selects the
+variant where it compiles, for example with `OCAMLPARAM=frame-pointers=1,_`
+in its environment: `configure` says so at its end when it is given an
+`--enable-<axis>` or `--disable-<axis>` option. `--enable-multidomain` and
+`--disable-multidomain` are accepted and have no effect, which `configure`
+also says at its end: every runtime supports several domains (`caml/m.h`
+still defines `MULTIDOMAIN`), and a program gets them with poll insertion.
+
+The nix package (`default.nix`) is no exception: its `ocamlopt` compiles
+for `base` when it is given no flag. Its parameters `addressSanitizer`,
+`framePointers`, `pollInsertion` and `stackChecks` name one variant, the
+one with the axes that are true (`poll` by default; `multidomain` is only
+the default of `pollInsertion`): the package requires it of `configure`,
+tests it in its check phase (`make ci CODEGEN_VARIANT=<name>`), and has the
+`OCAMLPARAM` that selects it as `passthru.ocamlparam` (`poll-insertion=1,_`
+by default). The libraries that the package ships beside the compiler
+(ppxlib, its dependencies, js_of_ocaml) are built for `base` only, like any
+library outside the library root.
+
+One thing outside the trees of the variants depends on the list. When it
+has a variant with frame pointers, as it has by default on x86-64, the C
+flags that `ocamlc` and `ocamlopt` compile C files with, and that `-config`
+reports to build systems, have `-fno-omit-frame-pointer -g`, so that a
+stub that is compiled once can be linked into a program of any variant. A
+stub without a frame pointer does not change what a program computes; it
+breaks the chain of frame pointers. Under `fp-sc` and `fp-poll-sc` the
+chain is wrong after a stack reallocation: `caml_try_realloc_stack`
+(`runtime/fiber.c`) takes the word below each `c_stack_link` of the stack
+for the frame pointer that a stub saved, which the debug runtime asserts.
+Under the other variants with frame pointers a backtrace through the stub
+lacks a frame. The runtime and the stubs of the root do not get these
+flags: they are compiled as in a build without variants. Nothing checks
+which variant C code was compiled for (see the manual, `intf-c.etex`).
+
+### What an installation holds
+
+`lib/ocaml`, the library root, holds `base`. `lib/ocaml/variants/<name>` is
+a complete library root for the variant `<name>`:
+
+* its own build of every native file of the root (`.cmx`, `.cmxa`, `.cmxs`,
+  `.o`, and `.a` but for the archives that only bytecode links use): the
+  stdlib, the otherlibs with their C stubs, compiler-libs, eval and the
+  JIT. In a tree with `asan` the stdlib, the otherlibs and the stubs are
+  instrumented, and the compiler's own libraries are not;
+* its runtime libraries, under the names that the manual gives
+  (`intf-c.etex`): a variant with `poll` has those of the variant without
+  it, `variants/fp-poll/libasmrun_fp.a`;
+* its `caml/m.h`, which starts by defining the macros of the variant
+  (`WITH_FRAME_POINTERS`, `STACK_CHECKS_ENABLED`, `WITH_ADDRESS_SANITIZER`)
+  unless the command line defines `CAML_CODEGEN_VARIANT_EXPLICIT`, as
+  `ocamlopt` does for the C files that it compiles. Where there are
+  variants, the `m.h` of the root defines none of them;
+* a relative symbolic link to the file of the root for everything else:
+  interfaces, bytecode files, sources, the other headers.
+
+A tree has no `META` and no JSIR files: build systems find the libraries
+in the root, which is all that the compiler tells them of, and name them
+by absolute path. `Codegen_variant.in_selected_root` replaces such a path
+by its counterpart in the tree of the selected variant, when there is one,
+and `expand_directory` does the same for `+dir`. Everything that
+`ocamlopt` reads goes through them: include directories, the files that
+manifests name (`-I-manifest`, `-H-manifest`), the files of a link, an
+archive or a pack (`Compmisc.find_input`: a name is searched for as before,
+and the file that is found is mapped), the C objects and archives of a
+link, which have no fingerprint to refuse them by, and the directives of
+`ocamlnat`. The manual says which paths are not redirected; the directory
+of a script that `ocamlnat` runs, which it searches first, is another.
+
+The compiler offers every variant whose directory it finds under
+`variants`. So `make install` into a prefix that holds an earlier
+installation deletes what it does not install under `variants`, and the
+`cached-generic-functions.a` of the root if it installs none; the other
+files of the prefix stay. (The prefix of a development build, `_install`
+in the source directory, is deleted and assembled again as a whole.) `make
+check-installed` checks the trees of an installation, and builds and runs
+a findlib and a dune consumer of its libraries under every variant, with
+the `ocamlfind` and the `dune` of the path.
+
+### What ties a program to one variant
+
+* The fingerprint (`Codegen_variant.fingerprint`: the four axes) is
+  recorded for every unit in `.cmx`, `.cmxa` and `.cmxs` files and in the
+  bundles of eval; `ocamlobjinfo` prints it. It is compared with the
+  invocation's when a `.cmx` file is imported (`Compilenv`) and when a unit
+  is linked, archived or packed (`Linkenv`), and with the running
+  program's by `Dynlink`, for the units of a plugin, and by the native
+  toplevel, `Jit.jit_load_program` and eval, for the code that they compile
+  into the program (`Opttoploop.check_codegen_variant_for_in_process_load`;
+  `Jit.jit_load`, which loads what its caller compiled, checks nothing). The
+  program's variant is what its runtime reports
+  (`caml_natdynlink_codegen_variant`). A unit that a link leaves in its
+  archive is not compared, and a JSIR compilation counts as `base`.
+* The link-time guards are for what the compiler cannot read: a runtime
+  library, an object file given by itself, an archive of cached generic
+  functions. The manual describes the symbols (`intf-c.etex`). Those of the
+  runtime are defined in `runtime/codegen_variant_guard.c`, and every
+  object file of the runtime refers to its own (`runtime/caml/config.h`).
+  Those of poll insertion are not the runtime's to define, since the
+  runtime is the same with and without polls: the startup object of a
+  program defines the one of the link, with the word
+  `caml_startup_poll_insertion`, from which the runtime takes the default
+  number of domains (`runtime/startup_aux.c`). The references of generated
+  code, and these definitions, are emitted by `asmcomp/asmgen.ml`. The
+  object files of the LLVM backend refer to the guard of poll insertion
+  and not to the one of the runtime, to which the startup object of a
+  program refers under both backends.
+
+The startup object of a plugin defines both guards, and no image exports
+its guard of poll insertion or what a plugin defines: the object files of
+a plugin are tied to the variant that it was linked for, `Dynlink` can
+still open it to compare its units with the program, and the definition of
+one image does not vouch for an object file in another. The references are
+in the data of an object file, which the startup object refers to for
+every unit that it registers: that keeps them under a linker that discards
+unreferenced sections, and is why an object file that the linker gets
+without its `.cmx` file can lose its reference there.
+
+### How the build makes the variants
+
+For each variant `<name>` of `CODEGEN_VARIANTS`, `make compiler` builds
+
+* in the boot context, the runtime libraries (`@runtime_variants`) and the
+  stdlib tree `stdlib/build_<name>` (`@stdlib_<name>`), from the rules that
+  `stdlib/dune_rules/gen.ml` writes;
+* in a dune context of its own, `main-<name>`, the otherlibs, the
+  compiler's own libraries and the programs that native tests run in (the
+  native expect-test runner, `ocamlnat`, the `codegen` tool). It compiles
+  with the boot compiler, as `main` does, with the stdlib tree of the
+  variant as `OCAMLLIB`, the axes in `OCAMLPARAM` (before the `_`, so a
+  flag of a command still overrides them) and the C flags of the variant
+  for its stubs. `duneconf/compiler.ws` has `main` and these contexts;
+  `duneconf/main.ws` has `main` alone.
+
+`make install` assembles `variants/<name>` from the two, and fails when a
+file that should be the root's differs from it. What it installs in `bin`,
+`ocamlnat` included, and the bytecode runtime are built once, for `base`.
+
+`-use-cached-generic-functions` links the `cached-generic-functions.a` of
+the tree of the selected variant: the root's for `base`, and
+`variants/<name>/cached-generic-functions.a`
+(`Asmlink.cached_generic_functions_archive`). `make install` installs none
+of these archives: `generate_cached_generic_functions.exe -codegen-variant
+<name> <file>` writes one. The nix package (`default.nix`) has the archive
+of the root and of every variant's tree, and not the generator.
+
+### Adding an axis
+
+An axis has to be added in each of these places:
+
+* its name, options, `OCAMLPARAM` key and C flags, and whether it changes
+  the runtime: `utils/codegen_variant_name.ml`, and
+  `Makefile.codegen-variants`, which repeats the key and the C flags for
+  the makefiles;
+* its flag and what depends on it: `Clflags`, `driver/oxcaml_args.ml`,
+  `utils/codegen_variant.ml` (the field of `t` and of the fingerprint,
+  `check_supported`), `driver/oxcaml_flags.ml` (what the LLVM backend
+  accepts), `utils/config.common.ml.in` (the field of `-config`),
+  `file_formats/ir_config_fingerprint.ml` and `tools/regalloc/regalloc.ml`
+  (saved IR), and `caml_natdynlink_codegen_variant` in
+  `runtime/dynlink_nat.c`, which builds a `Codegen_variant.t` field by
+  field;
+* what is built: in `configure.ac`, the `--enable-<axis>` option,
+  `codegen_no_<token>`, the variant names that `--with-codegen-variants`
+  accepts and the notice at the end; in `stdlib/dune` and
+  `stdlib/dune_rules/dune`, the same list of names, which dune needs
+  written out;
+* for an axis that changes the runtime: its macro and the names of the
+  guard in `runtime/caml/m.h.in`, the lines that `make install` puts at the
+  start of a tree's `m.h`, and the check of the C flags of the stubs
+  (`stub_macros_expected` in `Makefile.common-ox`,
+  `otherlibs/unix/codegen_variant_stub_macros.c`);
+* tests and CI: the predicates of ocamltest (`ocamltest/builtin_actions.ml`,
+  `ocamltest/ocaml_actions.ml`), `tools/ci/actions/check_installed.ml` and
+  `check-configure-variants.sh`, and the variants of the `variants-*` jobs
+  in `.github/workflows/build.yml`;
+* the manual.
 
 ## Benchmarking
 

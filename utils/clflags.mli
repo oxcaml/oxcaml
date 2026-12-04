@@ -312,17 +312,24 @@ val inline_lifting_benefit : Int_arg_helper.parsed ref
 val default_inline_branch_factor : float
 val inline_branch_factor : Float_arg_helper.parsed ref
 val dont_write_files : bool ref
+
+(** The standard-library root serving the selected codegen variant.  Set by
+    [Codegen_variant] (which this module cannot depend on); defaults to
+    [Config.standard_library].  Read the ref at use time, never at
+    module-initialization time. *)
+val effective_standard_library : (unit -> string) ref
+
 val std_include_flag : string -> string
 val std_include_dir : unit -> string list
 val shared : bool ref
 val dlcode : bool ref
 val pic_code : bool ref
 
-(* Code-generation settings that are chosen when the compiler is configured.
-   The compiler reads them through these references rather than from
-   [Config]. Nothing sets them: [-fno-asan], [-enable-poll-insertion] and
-   [-disable-poll-insertion] set references of their own
-   ([Arch.is_asan_enabled], [Oxcaml_flags.disable_poll_insertion]). *)
+(* The axes of the codegen variant that the invocation compiles for (see
+   [Codegen_variant]). All are off unless a flag sets them:
+   [-frame-pointers], [-stack-checks], [-asan], [-enable-poll-insertion] and
+   their negations. [-fno-asan] sets a reference of its own: code is
+   instrumented when [Arch.is_asan_enabled] says so. *)
 val frame_pointers : bool ref
 val stack_checks : bool ref
 val address_sanitizer : bool ref

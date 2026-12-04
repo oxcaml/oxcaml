@@ -35,7 +35,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
-      pull-requests: read
+      pull-requests: read # the merge-queue step reads the PR's labels via `gh pr view`
 
     strategy:
       fail-fast: false
@@ -125,9 +125,11 @@ jobs:
       run: |
         eval $(opam env)
         autoconf
+        # No Merlin test uses a codegen-variant library tree.
         ./configure \
           --prefix=$GITHUB_WORKSPACE/oxcaml-compiler/_install \
-          --with-dune=$(which dune)
+          --with-dune=$(which dune) \
+          --disable-codegen-variants
         make install
         opam pin remove oxcaml-dev
 

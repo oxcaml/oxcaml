@@ -32,6 +32,10 @@
         packages = {
           inherit oxcaml;
           inherit (merlinPackages) merlin-lib dot-merlin-reader merlin;
+          # The compiler with other parameters, which name another codegen
+          # variant than the poll of oxcaml (see default.nix): fp-poll,
+          # asan-fp-poll and base. With no flag, the ocamlopt of each
+          # compiles for base, like that of oxcaml.
           oxcaml-fp = oxcaml.override { framePointers = true; };
           oxcaml-asan = oxcaml.override { addressSanitizer = true; };
           oxcaml-no-parallelism = oxcaml.override { multidomain = false; };
@@ -91,13 +95,13 @@
       # What .github/workflows/oxfuzzer.yml fuzzes.
       oxfuzzerGithubActions =
         let
-          # The part of githubActions' matrix for these compiler variants, so
-          # every row is a check the trusted Nix workflow built (and pushed to
-          # the cache) for the commit being fuzzed: a variant that is broken on
+          # The part of githubActions' matrix for these compilers, so every
+          # row is a check the trusted Nix workflow built (and pushed to the
+          # cache) for the commit being fuzzed: a compiler that is broken on
           # a system is missing from self.checks and drops out of both. Each
           # row is the very derivation the trusted workflow built, so fuzzing
           # only downloads it.
-          all = nix-github-actions.lib.mkGithubMatrix {
+          compilers = nix-github-actions.lib.mkGithubMatrix {
             checks = builtins.mapAttrs (
               _system:
               nixpkgs.lib.filterAttrs (
@@ -114,6 +118,19 @@
               "x86_64-linux" = "warp-ubuntu-latest-x64-32x";
               "aarch64-linux" = "warp-ubuntu-latest-arm64-32x";
               "aarch64-darwin" = "warp-macos-15-arm64-12x";
+            };
+          };
+
+          # With no flag each of these compilers compiles for the base
+          # codegen variant. A row fuzzes the variant that its package
+          # requires and tests (poll for oxcaml, fp-poll for oxcaml-fp,
+          # asan-fp-poll for oxcaml-asan): the workflow sets OCAMLPARAM to
+          # the package's `ocamlparam` for the compilers of the fuzzed cases.
+          all = compilers // {
+            matrix = compilers.matrix // {
+              include = map (
+                row: row // { inherit (self.checks.${row.system}.${row.name}) ocamlparam; }
+              ) compilers.matrix.include;
             };
           };
 

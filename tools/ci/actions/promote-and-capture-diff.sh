@@ -29,6 +29,14 @@ target=$1
 # output, and so reports those tests as failed once more.
 status=0
 make "$target" || status=$?
+# ocamltest promotes into _runtest/testsuite. `make install_for_test`
+# hard-links that tree to the sources, but a tree unpacked from another
+# machine's archive (test-build.sh) is a copy: bring its changes back.
+# Where the two are linked, this finds nothing to copy.
+if [ -d _runtest/testsuite/tests ]; then
+  rsync -rc --existing --exclude='_ocamltest*' \
+    _runtest/testsuite/tests/ testsuite/tests/
+fi
 if ! git diff --quiet; then
   git diff > "$GITHUB_WORKSPACE/test-diffs.patch"
   echo "Test output differences detected and saved to artifact"

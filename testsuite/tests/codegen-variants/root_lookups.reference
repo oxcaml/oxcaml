@@ -1,0 +1,6 @@
+A .cmx file named by its path: the variant's tree
+A .cmx file in a directory given to -I: the variant's tree
+An archive named by its path: the variant's tree
+A C object named by its path: the variant's tree
+An interface given to -open-cmi-x: the variant's tree
+A manifest inside the root: the variant's tree

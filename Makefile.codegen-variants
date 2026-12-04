@@ -1,0 +1,80 @@
+#**************************************************************************
+#*                                                                        *
+#*                                 OxCaml                                 *
+#*                                                                        *
+#*                     Jacob Van Buren, Jane Street                       *
+#*                                                                        *
+#*   Copyright 2025 Jane Street Group LLC                                 *
+#*                                                                        *
+#*   All rights reserved.  This file is distributed under the terms of    *
+#*   the GNU Lesser General Public License version 2.1, with the          *
+#*   special exception on linking described in the file LICENSE.          *
+#*                                                                        *
+#**************************************************************************
+
+# Codegen-variant name/flag tables of Makefile.common-ox (the OCAMLPARAM
+# fragments of the workspace files, the C-flag sexps of the stubs).
+#
+# This is the Makefile-side encoding of the per-token tables in
+# utils/codegen_variant_name.ml, which is the authoritative source of the
+# naming scheme and the one that the rules of the runtime archives and of
+# the stdlib trees are generated from (stdlib/dune_rules/gen.ml); keep the
+# two in sync.  What catches drift: the consistency test
+# (testsuite/tests/frame-pointers/codegen_variant_names.ml) keeps the NAMES
+# honest; drift of OCAMLPARAM shows up as fingerprint mismatches when the
+# variant trees are built; and the check of the stubs' C flags in
+# otherlibs/unix/dune fails on a cc column that selects other axes than the
+# name.
+#
+# Variant names are the '-'-joined, sorted names of the enabled axis tokens
+# ("base" when all are off); $(CODEGEN_VARIANTS) (from Makefile.config) is
+# the space-separated list of the variants to build besides base, which
+# every build has.
+
+codegen_variant_names := $(strip $(CODEGEN_VARIANTS))
+
+# Every supported axis token, in canonical (sorted-name) order.
+codegen_tokens := asan fp poll sc
+
+# Passed by every C or assembler compilation that states its codegen
+# variant on the command line; the headers of a variant's tree then leave
+# the axis macros to the command line.
+codegen_variant_explicit := -DCAML_CODEGEN_VARIANT_EXPLICIT
+
+# Per-token tables.
+# The cc column turns an axis on: it defines its macro (-D<macro>=1) and
+# makes the C compiler generate code for it. An axis is off when nothing is
+# said: with $(codegen_variant_explicit) on the command line no header
+# defines an axis macro, and the configured C flags turn no axis on.
+codegen_token_asan_param := asan
+codegen_token_asan_cc := -DWITH_ADDRESS_SANITIZER=1 -fsanitize=address -fsanitize-recover=address
+
+codegen_token_fp_param := frame-pointers
+codegen_token_fp_cc := -DWITH_FRAME_POINTERS=1 -fno-omit-frame-pointer -g
+
+# Poll insertion changes only OCaml code generation (not the runtime), so
+# its cc column is empty.
+codegen_token_poll_param := poll-insertion
+codegen_token_poll_cc :=
+
+codegen_token_sc_param := stack-checks
+codegen_token_sc_cc := -DSTACK_CHECKS_ENABLED=1
+
+# $(call codegen_variant_has,<name>,<token>): <token> if enabled in <name>,
+# empty otherwise ("base" has no tokens).
+codegen_variant_has = $(filter $(2),$(subst -, ,$(1)))
+
+# The C flags of variant <name>: $(codegen_variant_explicit) and the flags
+# of the tokens of the name.
+codegen_variant_cc_flags = $(strip $(codegen_variant_explicit) \
+  $(foreach t,$(codegen_tokens),\
+  $(if $(call codegen_variant_has,$(1),$(t)),$(codegen_token_$(t)_cc))))
+
+# $(call codegen_variant_ocamlparam,<name>): the comma-joined OCAMLPARAM
+# fragment setting every axis, e.g. "frame-pointers=1".
+codegen_variants_empty :=
+codegen_variants_space := $(codegen_variants_empty) $(codegen_variants_empty)
+codegen_variants_comma := ,
+codegen_variant_ocamlparam = $(subst $(codegen_variants_space),$(codegen_variants_comma),$(strip \
+  $(foreach t,$(codegen_tokens),\
+    $(codegen_token_$(t)_param)=$(if $(call codegen_variant_has,$(1),$(t)),1,0))))

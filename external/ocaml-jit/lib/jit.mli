@@ -26,13 +26,29 @@ val jit_load :
   outcome_ref:evaluation_outcome option ref ->
   'a String.Map.t ->
   unit
-(** Load and run assembled binary sections. This is the main generic JIT entry
-    point that works with any architecture. *)
+(** Load and run assembled binary sections. This is the generic primitive
+    under [jit_load_program], for any architecture, and it checks nothing
+    about how the sections were compiled: they carry no record of it. Code
+    compiled with other frame-pointer, stack-check or AddressSanitizer
+    settings than the calling program fails here all the same, on the symbol
+    that ties generated code to its runtime ("Symbol not found:
+    caml_runtime_codegen_variant_is_..."), but code compiled with another
+    poll-insertion setting is loaded. Callers that compile the sections
+    themselves must make the checks of [jit_load_program]. *)
 
 val jit_load_program :
   phrase_name:string -> Format.formatter -> Lambda.program -> evaluation_outcome
 (** Load and run a Lambda program. Automatically selects backend based on
-    architecture (x86 or arm64). *)
+    architecture (x86 or arm64).
+
+    The program is compiled with the current flags and runs in the image of
+    the calling program: this function fails (with [Failure]) when the flags
+    select another codegen variant than the calling program was built for, or
+    when the target is not the native one, which the caller has to set
+    ([Opttoploop.check_codegen_variant_for_in_process_load]). It also fails
+    whenever the flags select the LLVM backend, whose output it cannot load:
+    the native target is not enough, the code must come from the native
+    backend. *)
 
 val jit_lookup_symbol : string -> Obj.t option
 

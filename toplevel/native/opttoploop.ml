@@ -67,6 +67,53 @@ let register_jit j = jit := Some j
 external ndl_run_toplevel: string -> string -> res
   = "caml_natdynlink_run_toplevel"
 
+(* The JIT takes the code from the native backend as it emits it. The LLVM
+   backend writes an object file instead, which no setting of the program
+   makes loadable that way: a loader that goes through the JIT refuses it.
+   (The native toplevel without the JIT loads the object files of either
+   backend.) *)
+let check_backend_for_jit_load () =
+  if !Clflags.llvm_backend
+  then
+    failwith
+      "the JIT cannot load code compiled by the LLVM backend; compile the \
+       code to load with the native backend"
+
+(* The codegen variant that this executable compiles phrases for: the one
+   of the runtime that it runs on, which is not always
+   [Codegen_variant.base]. *)
+external runtime_codegen_variant : unit -> Codegen_variant.t
+  = "caml_natdynlink_codegen_variant"
+
+let host_variant = runtime_codegen_variant ()
+
+(* Whether code compiled for [variant] can be loaded into this executable:
+   every axis must be the host's. *)
+let variant_matches_host variant = Codegen_variant.equal variant host_variant
+
+let check_codegen_variant_for_in_process_load () =
+  (* The flags themselves, which are what the backend reads: for
+     [Codegen_variant.current] a JSIR target hides them. *)
+  let current_variant = Codegen_variant.flags_variant () in
+  if not (variant_matches_host current_variant) then
+    failwith
+      (Printf.sprintf
+         "this executable was built for codegen variant '%s' and cannot \
+          compile and load phrases for variant '%s' into its own image; \
+          adjust the variant-selecting flags to match the variant the \
+          executable was built for"
+         (Codegen_variant.to_string host_variant)
+         (Codegen_variant.to_string current_variant));
+  (* Phrases are compiled to native code whatever the target is, but the
+     middle end prepares them for the target: as it does for JSIR under a
+     JSIR target, and not at all under the bytecode one, which is the
+     target until a program sets another. *)
+  if not (Clflags.target_is_native ()) then
+    failwith
+      "this executable compiles phrases to native code and loads them into \
+       its own image, which it can only do for the native target; set that \
+       target (Clflags.set_target) before compiling a phrase"
+
 let default_lookup sym =
   Dynlink.unsafe_get_global_value ~bytecode_or_asm_symbol:sym
 
@@ -358,6 +405,15 @@ let default_load ppf (program : Lambda.program) =
   res
 
 let load_tlambda ppf ~compilation_unit ~required_globals tlam repr =
+  (* [prepare] pins ocamlnat's startup to [host_variant], but phrase
+     loading is also reached by embedders that never call [prepare]
+     (expect.opt supplies [initialize_toplevel_env]/[execute_phrase]
+     directly), so the admission check must sit on the shared load path
+     itself: compiled phrases execute in this executable's image and must
+     use the variant it was built for. *)
+  check_codegen_variant_for_in_process_load ();
+  (* A registered JIT loads the phrase: see [check_backend_for_jit_load]. *)
+  if Option.is_some !jit then check_backend_for_jit_load ();
   if !Clflags.dump_debug_uid_tables then Type_shape.print_debug_uid_tables ppf;
   if !Clflags.dump_tlambda then fprintf ppf "%a@." Printlambda.lambda tlam;
   let (static_data, rawlam) = Slambda.eval ~cu_static_data tlam in
@@ -764,6 +820,14 @@ let refill_lexbuf buffer len =
 
 let _ =
   Sys.interactive := true;
+  (* Phrases are compiled into this executable's own image, so the variant
+     flag defaults must describe the variant it was built for rather than
+     the installation default from [Config].  They are set before the load
+     path is first computed because [set_paths] keeps that path's implicit
+     standard-library entry, against which command-line objects such as
+     "str/str.cmxs" are then found: it has to be a root that serves the host
+     variant. *)
+  Codegen_variant.apply host_variant;
   Compmisc.init_path ();
   Clflags.dlcode := true;
   ()
@@ -810,7 +874,10 @@ let set_paths () =
   (* Add whatever -I options have been specified on the command line,
      but keep the directories that user code linked in with ocamlmktop
      may have added to load_path. *)
-  let expand = Misc.expand_directory Config.standard_library in
+  (* ocamlnat's variant is pinned to the binary's own build variant (see
+     [host_variant] and [prepare]), so this resolves against that
+     variant's library root. *)
+  let expand = Codegen_variant.expand_directory in
   let expand_entry (e : Clflags.include_dir) : Clflags.include_dir =
     { path = expand e.path; cmx_guaranteed = e.cmx_guaranteed }
   in
@@ -908,7 +975,7 @@ let linkenv = Linkenv.create ()
 
 let load_file ppf name0 =
   let name =
-    try Some (Load_path.find name0)
+    try Some (Compmisc.find_input name0)
     with Not_found -> None
   in
   match name with
@@ -919,7 +986,14 @@ let load_file ppf name0 =
          || Filename.check_suffix name Compiler.ext_flambda_lib
       then
         let cmxs = Filename.temp_file "caml" ".cmxs" in
-        Compiler.link_shared ~ppf_dump:ppf linkenv [name] cmxs;
+        (* The file has been found: the linker must not search for it
+           again, as it would for a name without a directory. *)
+        let file =
+          if Filename.is_implicit name
+          then Filename.concat Filename.current_dir_name name
+          else name
+        in
+        Compiler.link_shared ~ppf_dump:ppf linkenv [file] cmxs;
         cmxs,true
       else
         name,false
@@ -944,6 +1018,21 @@ let load_file ppf name0 =
 let preload_objects = ref []
 
 let prepare ppf ?input:_ () =
+  (* Compiled phrases are loaded into the toplevel's own image, so they must
+     be compiled for the codegen variant the toplevel itself was built for
+     (not necessarily base; see [host_variant] above).  Once this pin
+     passes, the current flags select [host_variant], so [set_paths]'s
+     [Codegen_variant.expand_directory] resolves the load path against its
+     library tree too. *)
+  let current_variant = Codegen_variant.flags_variant () in
+  if not (variant_matches_host current_variant) then
+    Compenv.fatal
+      (Printf.sprintf
+         "ocamlnat was built for codegen variant '%s' and cannot compile \
+          phrases for variant '%s'; adjust the variant-selecting flags to \
+          match the variant ocamlnat was built for"
+         (Codegen_variant.to_string host_variant)
+         (Codegen_variant.to_string current_variant));
   set_paths ();
   begin try
     initialize_toplevel_env ()

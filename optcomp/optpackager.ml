@@ -247,6 +247,7 @@ end) : S = struct
           union (List.map (fun info -> info.ui_external_symbols) units);
         ui_static_data;
         ui_lto_info = None;
+        ui_codegen_fingerprint = ui.ui_codegen_fingerprint;
         ui_file_sections = File_sections.Builder.build file_sections
       }
     in
@@ -268,7 +269,7 @@ end) : S = struct
     let files =
       List.map
         (fun f ->
-          try Load_path.find f
+          try Compmisc.find_input f
           with Not_found -> raise (Error (File_not_found f)))
         files
     in

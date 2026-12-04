@@ -203,10 +203,75 @@ let should_use_linscan fd =
 
 let if_emit_do f x = if should_emit () then f x else ()
 
+let emit_data dl =
+  if !Clflags.llvm_backend then Llvmize.data dl else if_emit_do Emit.data dl
+
+(* One word of data that refers to [symbol]. It is emitted directly rather than
+   compiled as a phrase: it is not part of the IR that [-save-ir-after] saves,
+   and emitting from saved IR adds its own. *)
+let emit_link_time_reference symbol =
+  if not !Clflags.llvm_backend
+  then if_emit_do Emit.data [Cmm.Csymbol_address symbol]
+
+(* One byte of data named [symbol], for the references of
+   [emit_link_time_reference]. The definition is not exported from the image
+   being linked, whatever assembles the file (the system assembler, the internal
+   one or the LLVM backend): it only serves the object files of that image. *)
+let emit_link_time_definition symbol =
+  if !Clflags.llvm_backend
+  then Llvmize.hidden_data_symbol symbol
+  else if_emit_do Emitaux.emit_hidden_data_symbol symbol
+
+let codegen_variant_guard () =
+  Cmm.global_symbol ~ty:Cmm.typ_out_of_heap_data_pointer
+    (Codegen_variant.runtime_guard_symbol (Codegen_variant.flags_variant ()))
+
+let poll_insertion_guard () =
+  Cmm.global_symbol ~ty:Cmm.typ_out_of_heap_data_pointer
+    (Codegen_variant.poll_insertion_guard_symbol
+       (Codegen_variant.flags_variant ()))
+
+(* The guard of the poll-insertion setting is referred to under both backends:
+   nothing else ties an object file of the LLVM backend, which never has polls,
+   to the setting of the link that takes it. The code of a phrase that a program
+   compiles and loads into itself does not refer to it: no image exports its
+   definition, the program checks the flags that it compiles the phrase with,
+   and there is no object file to mistake for another. *)
+let emit_poll_insertion_guard_reference () =
+  emit_data [Cmm.Csymbol_address (poll_insertion_guard ())]
+
+let emit_codegen_variant_guard_reference () =
+  emit_link_time_reference (codegen_variant_guard ());
+  emit_poll_insertion_guard_reference ()
+
+(* The startup file of a program refers to the guard of the runtime under both
+   backends: when every unit of the program comes from the LLVM backend, no
+   other object file of the link does. *)
+let emit_codegen_variant_guard_reference_of_startup () =
+  emit_data [Cmm.Csymbol_address (codegen_variant_guard ())];
+  emit_poll_insertion_guard_reference ()
+
+let emit_codegen_variant_guard_definition () =
+  emit_link_time_definition (codegen_variant_guard ());
+  emit_link_time_definition (poll_insertion_guard ())
+
+(* For both backends: the runtime reads this word when it sets its parameters
+   (runtime/startup_aux.c). *)
+let emit_poll_insertion_of_startup () =
+  let word =
+    Cmm.global_symbol ~ty:Cmm.typ_out_of_heap_data_pointer
+      "caml_startup_poll_insertion"
+  in
+  let poll_insertion = (Codegen_variant.flags_variant ()).poll_insertion in
+  emit_link_time_definition (poll_insertion_guard ());
+  emit_data
+    [Cmm.Cdefine_symbol word; Cmm.Cint (if poll_insertion then 1n else 0n)]
+
 let emit_begin_assembly ~sourcefile unix =
   if !Clflags.llvm_backend
   then Llvmize.begin_assembly ~is_startup:false ~sourcefile
-  else if_emit_do (fun () -> Emit.begin_assembly unix) ()
+  else if_emit_do (fun () -> Emit.begin_assembly unix) ();
+  emit_link_time_reference (codegen_variant_guard ())
 
 let emit_end_assembly ~sourcefile () =
   if !Clflags.llvm_backend
@@ -219,9 +284,6 @@ let emit_end_assembly ~sourcefile () =
           let sourcefile = Option.value ~default:"*none*" sourcefile in
           raise (Error (Asm_generation (sourcefile, e))))
       ()
-
-let emit_data dl =
-  if !Clflags.llvm_backend then Llvmize.data dl else if_emit_do Emit.data dl
 
 let emit_fundecl f =
   if !Clflags.llvm_backend
@@ -711,6 +773,7 @@ let compile_genfuns ~ppf_dump f =
 
 let compile_unit unix ~output_prefix ~asm_filename ~keep_asm ~obj_filename
     ~may_reduce_heap ~ppf_dump gen =
+  Oxcaml_flags.validate_codegen_variant ();
   reset ();
   Emitaux.output_prefix := output_prefix;
   let create_asm =
@@ -812,6 +875,7 @@ let end_gen_implementation unix ?toplevel ~ppf_dump ~sourcefile make_cmm =
       && (!Emitaux.binary_backend_available || Jit_backend.is_registered ()))
     ~sourcefile;
   emit_begin_assembly ~sourcefile unix;
+  if Option.is_none toplevel then emit_poll_insertion_guard_reference ();
   ( make_cmm ()
   ++ Compiler_hooks.execute_and_pipe Compiler_hooks.Cmm
   ++ Profile.record "compile_phrases" (compile_phrases ~ppf_dump)
@@ -881,6 +945,7 @@ let linear_gen_implementation ~ppf_dump unix filename =
   let sourcefile = Some filename in
   Emitaux.Dwarf_helpers.init ~ppf_dump ~disable_dwarf:false ~sourcefile;
   emit_begin_assembly ~sourcefile unix;
+  emit_poll_insertion_guard_reference ();
   Profile.record "Emit" (List.iter emit_item) linear_unit_info.items;
   emit_end_assembly ~sourcefile ()
 

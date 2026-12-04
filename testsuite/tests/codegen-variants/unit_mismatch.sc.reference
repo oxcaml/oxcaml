@@ -1,0 +1,24 @@
+File "unit_mismatch.ml", line 1:
+Error: File sc_unit.cmx, which contains unit Sc_unit,
+       was compiled with codegen configuration
+       [frame_pointers=false, stack_checks=true, address_sanitizer=false, poll_insertion=false],
+       which is incompatible with this invocation's
+       [frame_pointers=false, stack_checks=false, address_sanitizer=false, poll_insertion=false]
+File "pack.cmx", line 1:
+Error: File sc_unit.cmx, which contains unit Pack.Sc_unit,
+       was compiled with codegen configuration
+       [frame_pointers=false, stack_checks=true, address_sanitizer=false, poll_insertion=false],
+       which is incompatible with this invocation's
+       [frame_pointers=false, stack_checks=false, address_sanitizer=false, poll_insertion=false]
+File "_none_", line 1:
+Error: File sc_unit.cmx, which contains unit Pack.Sc_unit,
+       was compiled with codegen configuration
+       [frame_pointers=false, stack_checks=true, address_sanitizer=false, poll_insertion=false],
+       which is incompatible with this invocation's
+       [frame_pointers=false, stack_checks=false, address_sanitizer=false, poll_insertion=false]
+File "_none_", line 1:
+Error: File sc_unit.cmx, which contains unit Pack.Sc_unit,
+       was compiled with codegen configuration
+       [frame_pointers=false, stack_checks=true, address_sanitizer=false, poll_insertion=false],
+       which is incompatible with this invocation's
+       [frame_pointers=false, stack_checks=false, address_sanitizer=false, poll_insertion=false]

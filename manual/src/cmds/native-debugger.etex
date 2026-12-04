@@ -48,7 +48,7 @@ where \texttt{NNN} is a unique generated number.
 \subsection{ss:native-debugger-frame-pointers}{Frame Pointers}
 
 Frame pointers provide an alternative method for debuggers to walk the
-call stack. OCaml supports frame pointers on AMD64 and ARM64 platforms.
+call stack.
 
 With frame pointers, each function maintains a \emph{frame pointer} that points to
 the base of its stack frame (the memory region allocated for that function’s
@@ -57,8 +57,9 @@ activation record). By chaining these pointers together with return addresses,
 debuggers can reconstruct the complete call stack.
 
 Frame pointers are optional (not necessary for debugging),
-and must be explicitly enabled during compiler configuration
-(see Profiling section \ref{s:ocamlprof-compiling-perf} for details).
+and are enabled with the \texttt{-frame-pointers} option of
+\texttt{ocamlopt} (see section~\ref{s:native-codegen-variants}, and
+Profiling section \ref{s:ocamlprof-compiling-perf} for details).
 
 \section{s:native-debugger-compilation}{Compiling for Debugging}
 

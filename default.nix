@@ -39,8 +39,53 @@ let
   # js_of_ocaml is built on top of ppxlib.
   needsPpxlibSources = withAstDependentLibs || withJsoo;
 
-  # Select stdenv based on whether asan is enabled
-  stdenv = if addressSanitizer then pkgs.clangStdenv else pkgs.stdenv;
+  # The codegen variant that the parameters name: the axes that are true, in
+  # the order of the variants' names. configure is told to require it (an
+  # --enable-<axis> option for each parameter that is true, which adds the
+  # variant to those that every build has), the check phase tests it, and
+  # `ocamlparam` selects it. The parameters do not change what the
+  # package's ocamlopt compiles with no flag, which is base as for every
+  # installation: a build gets the variant by setting OCAMLPARAM to
+  # `ocamlparam` (keys before the "_", so that a flag on a command line
+  # still overrides them). A parameter that is false passes nothing to
+  # configure: --disable-<axis> would leave out every variant with the
+  # axis. AddressSanitizer brings frame pointers with it, as for configure.
+  # Only the libraries of the compiler distribution are built for every
+  # variant: ppxlib, its dependencies and the js_of_ocaml libraries that the
+  # package ships, like the flake's ppxlib and jsoo packages, are built for
+  # base and do not link into a program of another variant.
+  codegenAxes =
+    lib.optional addressSanitizer {
+      token = "asan";
+      key = "asan";
+    }
+    ++ lib.optional (framePointers || addressSanitizer) {
+      token = "fp";
+      key = "frame-pointers";
+    }
+    ++ lib.optional pollInsertion {
+      token = "poll";
+      key = "poll-insertion";
+    }
+    ++ lib.optional stackChecks {
+      token = "sc";
+      key = "stack-checks";
+    };
+  codegenVariant =
+    if codegenAxes == [ ] then
+      "base"
+    else
+      lib.concatMapStringsSep "-" (axis: axis.token) codegenAxes;
+  ocamlparam = lib.concatMapStrings (axis: "${axis.key}=1,") codegenAxes + "_";
+
+  # Build with clang whatever the parameters are, and not for
+  # addressSanitizer alone: on x86-64 Linux the variant with
+  # AddressSanitizer (asan-fp) is among those that configure builds by
+  # itself for every package, and it leaves that variant out unless the C
+  # compiler is a Clang that links AddressSanitizer executables (the
+  # runtime of the variant relies on attributes that only Clang has). The
+  # other systems, where no variant needs it, are built with it as well.
+  stdenv = pkgs.clangStdenv;
 
   # Build configure flags based on features
   configureFlags =
@@ -56,16 +101,25 @@ let
         else
           "--enable-assembler-suitable-for-dissector=${pkgs.llvm}/bin/llvm-mc"
       )
-      (mkFlag addressSanitizer "address-sanitizer")
       (mkFlag dev "dev")
       (mkFlag flambdaInvariants "flambda-invariants")
-      (mkFlag framePointers "frame-pointers")
-      (mkFlag multidomain "multidomain")
-      (mkFlag pollInsertion "poll-insertion")
-      (mkFlag stackChecks "stack-checks")
       (mkFlag warnError "warn-error")
       (mkFlag ocamltest "ocamltest")
       (mkFlag syntaxQuotations "syntax-quotations")
+    ]
+    ++ lib.optional addressSanitizer "--enable-address-sanitizer"
+    ++ lib.optional framePointers "--enable-frame-pointers"
+    ++ lib.optional pollInsertion "--enable-poll-insertion"
+    ++ lib.optional stackChecks "--enable-stack-checks"
+    ++ [
+      # Record an absolute C (and C++) compiler rather than the bare `clang`
+      # this derivation's stdenv puts on its own build PATH: consumers of the
+      # installed compiler (ocamlopt's Config.c_compiler, the -config output,
+      # and the assembler commands derived from $CC) do not have that stdenv
+      # on PATH. The store path also keeps the toolchain in the package's
+      # runtime closure.
+      "CC=${stdenv.cc}/bin/${stdenv.cc.targetPrefix}cc"
+      "CXX=${stdenv.cc}/bin/${stdenv.cc.targetPrefix}c++"
     ];
 
   # Boot compilers
@@ -189,12 +243,10 @@ let
 
   # nixpkgs does not yet provide an OCaml 5.4 package set at the pinned
   # revision, so construct one around the compiler used to bootstrap OxCaml.
-  # Pin the plain pkgs.stdenv for this compiler rather than the variant
+  # Pin the plain pkgs.stdenv for this compiler rather than oxcaml's clang
   # stdenv: a clangStdenv-built compiler records `clang` as its C compiler,
   # which isn't on PATH when the scope's packages build under the default gcc
-  # stdenv (e.g. findlib's `ocamlc -custom` link of ocamlfind). Pinning also
-  # keeps the dev-tool closure identical across oxcaml variants, so they share
-  # cached builds.
+  # stdenv (e.g. findlib's `ocamlc -custom` link of ocamlfind).
   bootOcamlPackages =
     let
       ocaml = mkBootOcaml_5_4_0 pkgs.stdenv;
@@ -743,9 +795,13 @@ let
     };
 
   # Check metadata and native consumers of the full bundled compiler install.
+  # Built with pkgs.stdenv rather than oxcaml's clang stdenv: the bootstrap
+  # compiler that links the checker records the C compiler of pkgs.stdenv by
+  # name (see bootOcamlPackages), so that compiler has to be on PATH. The
+  # compiler under test records an absolute C compiler (see configureFlags).
   mkInstalledLibrariesCheck =
     oxcaml:
-    stdenv.mkDerivation {
+    pkgs.stdenv.mkDerivation {
       pname = "oxcaml-installed-libraries-check";
       inherit (oxcaml) version meta;
       inherit src;
@@ -758,7 +814,7 @@ let
 
       dontConfigure = true;
       makeFlags = [
-        "SHELL=${stdenv.shell}"
+        "SHELL=${pkgs.stdenv.shell}"
         "REQUIRES_CONFIGURATION="
         "prefix=${oxcaml}"
       ];
@@ -857,6 +913,21 @@ let
     };
   };
 in
+# `multidomain` is the default of `pollInsertion` and nothing else: every
+# runtime supports several domains, and a program may run them when it is
+# compiled with poll insertion. So polls without several domains cannot be
+# had.
+assert lib.assertMsg (pollInsertion -> multidomain) (
+  "oxcaml: pollInsertion = true with multidomain = false is not supported: "
+  + "nothing limits a program compiled with poll insertion to one domain "
+  + "when it is built (OCAMLRUNPARAM=d=1 limits a run)"
+);
+# No codegen variant has AddressSanitizer together with stack checks:
+# configure refuses the two options together.
+assert lib.assertMsg (!(addressSanitizer && stackChecks)) (
+  "oxcaml: addressSanitizer = true with stackChecks = true is not supported: "
+  + "no codegen variant has AddressSanitizer together with stack checks"
+);
 stdenv.mkDerivation {
   pname = "oxcaml";
   version = "5.4.0+ox";
@@ -926,8 +997,10 @@ stdenv.mkDerivation {
       # See https://github.com/NixOS/nixpkgs/issues/419771.
       # The filenames in testsuite/tests/unicode get mangled by the cc and ld
       # wrappers used by nix with clang: the magic shell variables disable them.
+      # The dune tests, the upstream testsuite and the minimizer, for the
+      # codegen variant that the parameters name.
       NIX_CC_USE_RESPONSE_FILE=0 NIX_LD_USE_RESPONSE_FILE=0 \
-        make SHELL="$SHELL" ci
+        make SHELL="$SHELL" ci CODEGEN_VARIANT=${codegenVariant}
     ''
     + lib.optionalString withJsoo ''
       # The tests of the js_of_ocaml that the package ships, as built with it.
@@ -939,7 +1012,22 @@ stdenv.mkDerivation {
 
   postInstall =
     ''
-      $out/bin/generate_cached_generic_functions.exe $out/lib/ocaml/cached-generic-functions
+      # -codegen-variant alone chooses the variant that an archive is
+      # generated for: the generator does not read OCAMLPARAM, so clearing
+      # the variable here changes nothing.
+      # The library root holds base, named like the other variants below.
+      env -u OCAMLPARAM $out/bin/generate_cached_generic_functions.exe \
+        -codegen-variant base $out/lib/ocaml/cached-generic-functions
+      # Each installed codegen-variant library tree gets its own archive,
+      # generated for the variant the directory is named after. No variants
+      # directory exists when codegen variants are disabled or unsupported
+      # on this platform.
+      for variant_dir in $out/lib/ocaml/variants/*/; do
+        [ -d "$variant_dir" ] || continue
+        variant=$(basename "$variant_dir")
+        env -u OCAMLPARAM $out/bin/generate_cached_generic_functions.exe \
+          -codegen-variant "$variant" "$variant_dir/cached-generic-functions"
+      done
     ''
     + lib.optionalString withJsoo ''
       make SHELL="$SHELL" jsoo-install-shipped AST_DEPENDENT_LIBS_PREFIX="$out"
@@ -957,6 +1045,8 @@ stdenv.mkDerivation {
       rm -f $out/bin/ocamlopt.byte
       rm -f $out/bin/ocamlprof
       rm -f $out/lib/ocaml/expunge
+      # The links to it in the codegen-variant library trees.
+      rm -f $out/lib/ocaml/variants/*/expunge
     '';
 
   postFixup = ''
@@ -965,6 +1055,13 @@ stdenv.mkDerivation {
 
   shellHook =
     let
+      # The test targets are for base unless they are given a variant. The
+      # package's check phase runs this one, for the variant that the
+      # parameters name.
+      variantCommands = lib.optionalString (codegenVariant != "base") (
+        "  make ci CODEGEN_VARIANT=${codegenVariant}\n"
+        + "                           - Run the tests of the package's check phase\n"
+      );
       astDependentLibsCommands =
         if needsPpxlibSources then
           "  make ppxlib-build        - Build ppxlib and its dependencies\n"
@@ -1011,13 +1108,18 @@ stdenv.mkDerivation {
         make install             - Install
         make test                - Run all tests
         make test-one TEST=...   - Run a single test
-      ${astDependentLibsCommands}${jsooCommands}${merlinCommands}EOF
+      ${variantCommands}${astDependentLibsCommands}${jsooCommands}${merlinCommands}EOF
     '';
 
+  # configure refuses to require a variant with frame pointers where they
+  # are not supported.
   meta =
     { } // (if framePointers && !pkgs.stdenv.hostPlatform.isx86_64 then { broken = true; } else { });
 
   passthru = {
+    # The OCAMLPARAM that selects the codegen variant that the parameters
+    # name (see codegenAxes above): "poll-insertion=1,_" by default.
+    inherit ocamlparam;
     inherit
       ocaml_4_14_2
       ocaml_5_4_0

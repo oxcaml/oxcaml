@@ -158,6 +158,119 @@ A mapping of file names to lists of arguments that
 will be added to the command line (and "OCAMLPARAM") arguments.
 \end{options}
 
+\section{s:native-codegen-variants}{Codegen variants}
+
+Four settings of the code that "ocamlopt" generates are chosen each time it
+runs. All four are off unless the invocation turns them on, on every
+installation.
+
+\begin{options}
+\item["-frame-pointers"]
+Maintain frame pointers, for profilers and debuggers
+(section~\ref{ss:native-debugger-frame-pointers}). On x86-64 only.
+\item["-stack-checks"]
+Check the stack limit explicitly instead of relying on guard pages.
+\item["-enable-poll-insertion"]
+Insert poll points. A program has several domains by default only when it
+is compiled with this option: see "d" in section~\ref{s:ocamlrun-options}.
+\item["-asan"]
+Expose the memory operations of OCaml code to AddressSanitizer. On x86-64
+Linux only, with Clang as the C compiler and a compiler that was not
+configured with ThreadSanitizer; requires "-frame-pointers" and excludes
+"-stack-checks".
+\end{options}
+
+The options that turn them off are "-no-frame-pointers", "-no-stack-checks",
+"-disable-poll-insertion" and "-no-asan". The keys of "OCAMLPARAM" are
+"frame-pointers", "stack-checks", "poll-insertion" and "asan", with the
+value "1" or "0": before the "_" a key is a default that the command line
+overrides, after it the key overrides the command line. A combination of
+the four is a \emph{codegen variant}, named after the settings that are on:
+"fp", "sc", "poll", "fp-sc", "asan-fp" and so on, and "base" for none.
+
+The settings are properties of a whole program: its units, its libraries,
+the plugins that it loads and the runtime system must all be compiled for
+one variant. So every compilation and the link get the same settings. A
+build system gets them through "OCAMLPARAM", which reaches every invocation:
+\begin{verbatim}
+        OCAMLPARAM=_,frame-pointers=1 dune build --build-dir _build-fp
+\end{verbatim}
+Options in the files of the build system do not: dune, for one, compiles
+the alias module of a wrapped library without the flags of its stanza. And
+dune does not rebuild when only "OCAMLPARAM" changes, so each variant needs
+a build directory or a build context of its own.
+
+A line of the file "ocaml_compiler_internal_params" that names one source
+file sets these keys from that file on in the invocation, the link
+included, like the other settings of such a line. The files before it on
+the command line keep the earlier settings: a unit that ends up with other
+settings than the rest of the program is refused, a C file is not.
+
+An installation has the libraries of the compiler distribution and the
+runtime system once per variant: for "base" in the standard library
+directory, and for another variant \var{name} in the directory
+"variants/"\var{name} below it, if the compiler was built with that
+variant. "ocamlopt -config-var codegen_variants" lists the variants that an
+installation has besides "base". "ocamlopt" takes the files of the selected
+variant by itself, also when a file or a directory of the standard library
+directory is named by its absolute path, as build systems do. A directory
+named with "+" is the variant's: one that only the standard library
+directory has is not searched. Other paths into that directory are not
+redirected and name the file of "base": a relative path, any path when
+"OCAMLLIB" gives the directory by a relative path, a path through a
+symbolic link or "..", the current directory, which is searched first, and
+what "-ccopt" passes on to the C compiler or the linker. A compiled OCaml
+file that is found in this way is refused; a C object file or library is
+linked as it is. Any other library is compiled for one variant, and needs
+a build for each variant that it is used with.
+
+Mixing variants is an error, wherever "ocamlopt" or the program can tell:
+\begin{itemize}
+\item "ocamlopt" refuses a ".cmx" file, or a unit of a ".cmxa" file, that
+was compiled for another variant than the one it is invoked for, whether
+it compiles against the unit, links it or puts it in an archive or a pack.
+The message gives the four settings of each side:
+\begin{verbatim}
+Error: a.cmx, which contains unit A, was compiled with codegen configuration
+       [frame_pointers=false, ...],
+       which is incompatible with this invocation's
+       [frame_pointers=true, ...]
+\end{verbatim}
+When it names a file of the installation and ends with a note that the
+standard library directory ``does not contain codegen variant'' followed
+by a name, the installation does not have the selected variant.
+\item "Dynlink" refuses a plugin with a unit that was compiled for another
+variant than the program ("Dynlink.Inconsistent_codegen_variant"). As after
+any refusal by "Dynlink", the file stays mapped in the process: a program
+that catches the error and goes on loading plugins can run its code.
+\item The system linker refuses an object file or a runtime library of
+another variant: it reports a symbol whose name starts with
+"caml_runtime_codegen_variant_" or "caml_poll_insertion_is_" as undefined
+or as defined twice. See section~\ref{ss:c-embedded-code}, which also says
+what is not detected.
+\item A setting that the target does not support is refused. The LLVM
+backend ("-llvm-backend") requires frame pointers and supports neither
+stack checks, nor poll insertion, nor the instrumentation of "-asan".
+\end{itemize}
+
+What does not follow the selection:
+\begin{itemize}
+\item Bytecode has no variants: "ocamlc" does not have these options and
+ignores the keys.
+\item The executables of an installation are compiled for "base".
+"ocamlnat" compiles its phrases for "base" whatever "OCAMLPARAM" says,
+refuses the options of another variant, and loads only what was compiled
+for "base".
+\item "ocamlopt -config" and "ocamlopt -where" print the same under every
+selection: "with_frame_pointers", "with_address_sanitizer" and
+"poll_insertion" are "false", "no_stack_checks" is "true", and
+"standard_library" is the standard library directory.
+\item A C file given to "ocamlopt" is compiled for the selected variant; C
+code that is compiled by other means is not, and nothing checks which
+variant C code was compiled for. Section~\ref{ss:c-prim-impl} says what
+that asks of the authors of C code.
+\end{itemize}
+
 \section{s:native-common-errors}{Common errors}
 
 The error messages are almost identical to those of "ocamlc".

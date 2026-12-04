@@ -189,3 +189,8 @@ type emit_data_item_actions =
   }
 
 val emit_data_item : emit_data_item_actions -> Cmm.data_item -> unit
+
+(** Defines the symbol as one byte of data that the other object files of the
+    executable or shared object being linked can refer to, and that is not
+    exported from it (where the assembler can say so). *)
+val emit_hidden_data_symbol : Cmm.symbol -> unit

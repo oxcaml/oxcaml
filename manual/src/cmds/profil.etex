@@ -180,13 +180,7 @@ Of these options, frame pointers are recommended for profiling OCaml code. It ha
 
 The process for compiling an executable for time profiling depends on the OCaml version. For OCaml versions 4.14 and earlier, either frame pointers or DWARF can be used, while for OCaml 5.0 and later, enabling frame pointers is recommended.
 
-To enable frame pointers, configure the compiler with \texttt{--enable-frame-pointers}. Alternatively, you can install an opam switch with frame pointers enabled, as follows:
-
-\begin{verbatim}
-        opam switch create <YOUR-SWITCH-NAME-HERE> ocaml-option-fp
-\end{verbatim}
-
-Frame pointer support for OCaml is available on AMD64 architecture for Linux starting with OCaml 4.12 and on macOS from OCaml 5.3. ARM64 architecture is supported on Linux and macOS from OCaml 5.4, while other Tier-1 architectures (POWER, RISC-V, and s390x) are currently unsupported.
+To enable frame pointers, pass the \texttt{-frame-pointers} option to \texttt{ocamlopt} for every compilation and for the link, or set \texttt{OCAMLPARAM=\_,frame-pointers=1} in the environment of the build. Section~\ref{s:native-codegen-variants} says where frame pointers are supported and what an installation needs for them: no separate compiler or opam switch is involved.
 
 \subsection{s:ocamlprof-profiling-perf}{Profiling an Execution}
 

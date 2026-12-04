@@ -611,6 +611,104 @@ For instance, given the following blocks:
 
 - The definition of =baz= is visible only in =subtest1=.
 
+*** Testing a codegen variant
+
+The native compiler generates code for several /codegen variants/, named
+after the axes that are on: =base= for none, =fp=, =sc=, =poll=, =fp-sc=,
+=asan-fp= and so on (=ocamlopt -config-var codegen_variants= lists those
+that an installation has besides =base=). A block selects one by assigning
+the =codegen_variant= variable:
+
+#+begin_src
+(* TEST
+  {
+    codegen_variant = "fp";
+    variant_available;
+    native;
+  }
+*)
+#+end_src
+
+=variant_available= skips the block when the compiler under test does not
+have the variant. A block without that guard fails where it would compile,
+link or run something for a variant that the compiler lacks. Select a
+variant in this way, and not with the options of the compiler in =flags=:
+ocamltest would go on using the library tree, the host programs and the
+predicates of the other variant.
+
+Everything in the block that generates or loads native code does so for
+the variant:
+
+- Native compilations and links get its flags, its library tree and its
+  runtime. A test names the directories of =base= (with =include unix=,
+  =include ocamlcommon=, =include testing=, the =directories= variable, or
+  =-I= in =flags=), and the variant's copies are used instead. A directory
+  that is given to =-I= in quotes, and a library that is named by the path
+  of its file, are passed as they are written.
+- =expect.opt=, =toplevel.opt= and =asmgen= run the build of their host
+  program for the variant, from =testsuite/tools/variants/NAME=.
+- The =cc= action adds the variant's C flags and macros.
+- The commands that a test writes itself (=script=, =config_script=,
+  hooks, the program of =run=, a native compiler that is given its
+  =commandline=, =ocamlmklib=) run with =OCAMLPARAM= extended so that the
+  variant is the default of the compilers that they start. The options of
+  such a command, and the keys of an =OCAMLPARAM= that the test sets
+  itself, override it.
+- =cflags= and =mkexe= are followed by the variant's C flags and macros in
+  those commands and in the flags that a test gives a native compiler, and
+  =stdlib= is the variant's library tree unless the test assigns it.
+
+Bytecode and JSIR have no codegen variants. Bytecode and JSIR compilations,
+the bytecode toplevel and bytecode expect tests ignore the selection, and
+so does the C code of a block that is set up for one of them
+(=setup-ocamlc.byte-build-env= and the like): it is for the bytecode
+runtime.
+
+A test that is about an axis, and not about one variant, says what it needs
+instead: signed axes separated by blanks, =+AXIS= for on and =-AXIS= for
+off, where =AXIS= is =asan=, =fp=, =poll= or =sc=. With =split= (see
+below), one block serves several axes:
+
+#+begin_src
+(* TEST
+  split [
+  | axis = "fp";
+  | axis = "sc";
+  ]
+  codegen_variant = "+${axis} -asan";
+  variant_available;
+  native;
+*)
+#+end_src
+
+Such a block runs under the variant of the run (=base=, or the one of
+=-codegen-variant=) when that one meets the requirements, and otherwise
+under the variant of the compiler under test that meets them and differs
+from it on the fewest axes; =variant_available= skips the block when there
+is none. Name a variant only when the test is about that variant. A value
+of =codegen_variant= that is neither a name nor requirements fails the
+block.
+
+The predicates =frame_pointers=, =no-frame_pointers=, =stack-checks=,
+=no-stack-checks=, =poll-insertion= (also spelled =poll_insertion=),
+=no-poll-insertion=, =no-address-sanitizer= and =multicore= (which requires
+poll insertion) look at the variant in effect: the one that the block
+selects, else the one of the run. =only-default-codegen= and
+=only-stack-checks-codegen= pass only under =base= and =sc=. The
+=ocamlobjinfo= action removes the =Codegen fingerprint:= lines from its
+output file, those of earlier calls in the block included, so that one
+reference holds under every variant, unless the test sets
+~ocamlobjinfo_codegen_fingerprint = "true"~.
+
+The option =-codegen-variant NAME= selects a variant for the whole run (the
+testsuite's =make= targets pass it when =CODEGEN_VARIANT= is set): every
+block that does not select a variant itself behaves as if it had selected
+=NAME=. The option skips no test by itself: a run skips what the guards of
+the tests exclude for the variant. =NAME= must be a variant that the
+compiler under test has, and the test tree must have the host programs for
+it; anything else is an error at startup. Naming =base= is the same as not
+giving the option.
+
 *** Repeating similar tests with =split=
 
 You can concisely define several tests with differing initial setups with the

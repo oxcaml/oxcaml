@@ -1,12 +1,28 @@
 == Running the testsuite
 
-From the root directory of this repository, `make tests` will run all
+From the root directory of this repository, `make test` will run all
 the tests, which takes a few minutes.
 
 More control is available from the `testsuite/` subdirectory (here):
 `make all` runs all tests, `make parallel` runs the tests in parallel,
 and you can use `make one DIR=tests/foo` to run the tests of
 a specific sub-directory.
+
+Two variables given to `make` are for codegen variants:
+
+- `CODEGEN_VARIANT=<name>` runs the tests for the codegen variant `<name>`
+  of the compiler under test instead of `base`: it is the `-codegen-variant`
+  option of ocamltest (see "Testing a codegen variant" in
+  `ocamltest/OCAMLTEST.org`).
+- `TEST_ID=<label>` keeps a run apart from the other runs in the same tree,
+  so that the runs for several variants can go on at once: its build
+  directories are named `_ocamltest.<label>` and its log `_log.<label>`
+  (`_log.<label>.one` for `make one`). `promote-failed` with the same label
+  promotes the failures of a whole run with that label.
+
+From the root directory, `make test`, `make test-no-rebuild`, `make
+test-one` and the `promote` targets take the same variables; see
+`HACKING.ox.adoc` there.
 
 == Writing new tests
 
@@ -58,6 +74,11 @@ overwriting the `.reference` file or `expect` payload.
 Promoting a test is done using the `make promote DIR=tests/foo`
 target. In general `make promote` accepts the same arguments (`TEST`,
 `LIST`) as `make one` -- there is no analogue to `make all`.
+
+Reference files are shared by every codegen variant: a test whose output
+depends on the variant needs a guard or its own `codegen_variant` blocks,
+not a promotion. `make promote` accepts `CODEGEN_VARIANT`, for the tests
+that only run under a variant.
 
 Typical use-cases for promotion are changes to a compiler message that
 occurs in the reference results, or code modifications that change

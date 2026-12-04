@@ -54,6 +54,8 @@ module Native = struct
   external ndl_existssym : string -> bool
     = "caml_sys_exit" "caml_natdynlink_existssym"
     [@@noalloc]
+  external ndl_codegen_variant : unit -> Codegen_variant.t
+    = "caml_sys_exit" "caml_natdynlink_codegen_variant"
 
   module Unit_header = struct
     type t = dynunit
@@ -79,11 +81,18 @@ module Native = struct
         t.dynu_defines
 
     let unsafe_module _t = false
+
+    let codegen_fingerprint (t : t) = t.dynu_codegen_fingerprint
   end
 
   let init () = ()
 
   let is_native = true
+
+  (* The host program's codegen variant is the one of the runtime that it
+     runs on. *)
+  let host_codegen_fingerprint () =
+    Some (Codegen_variant.fingerprint (ndl_codegen_variant ()))
   let adapt_filename f = Filename.chop_extension f ^ ".cmxs"
 
   let num_globals_inited () = ndl_globals_inited ()
@@ -188,6 +197,11 @@ type error = DT.error =
   | Module_already_loaded of string
   | Private_library_cannot_implement_interface of string
   | Library_file_already_loaded_privately of { filename : string; }
+  | Inconsistent_codegen_variant of
+      { filename : string;
+        unit_name : string;
+        unit_fingerprint : string;
+        host_fingerprint : string; }
 
 exception Error = DT.Error
 let error_message = DT.error_message

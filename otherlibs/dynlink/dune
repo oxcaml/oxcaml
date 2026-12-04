@@ -18,10 +18,13 @@
  (action
   (copy %{deps} %{targets})))
 
+; \ -fno-asan, here and in the other libraries of this file: see
+; otherlibs/unix/dune.
 (library
  (name dynlink_internal_byte)
  (wrapped false)
  (modes byte native)
+ (ocamlopt_flags (:standard \ -fno-asan))
  (modules dynlink_internal_byte)
  (libraries dynlink_compilerlibs dynlink_internal_common))
 
@@ -35,6 +38,7 @@
  (name dynlink_internal_native)
  (wrapped false)
  (modes byte native)
+ (ocamlopt_flags (:standard \ -fno-asan))
  (modules dynlink_internal_native)
  (libraries dynlink_compilerlibs dynlink_internal_common))
 
@@ -72,7 +76,7 @@
    -safe-string
    -strict-formats))
  (ocamlopt_flags
-  (:standard (:include %{project_root}/ocamlopt_flags.sexp)))
+  (:standard (:include %{project_root}/ocamlopt_flags.sexp) \ -fno-asan))
  (modules
   binutils
   local_store
@@ -89,6 +93,8 @@
   arg_helper
   zero_alloc_annotations
   clflags
+  codegen_variant_name
+  codegen_variant
   debug
   language_extension_kernel
   language_extension
@@ -258,6 +264,10 @@
 (copy_files ../../utils/zero_alloc_annotations.ml)
 
 (copy_files ../../utils/clflags.ml)
+
+(copy_files ../../utils/codegen_variant_name.ml)
+
+(copy_files ../../utils/codegen_variant.ml)
 
 (copy_files ../../utils/debug.ml)
 
@@ -475,6 +485,10 @@
 (copy_files ../../utils/zero_alloc_annotations.mli)
 
 (copy_files ../../utils/clflags.mli)
+
+(copy_files ../../utils/codegen_variant_name.mli)
+
+(copy_files ../../utils/codegen_variant.mli)
 
 (copy_files ../../utils/debug.mli)
 
@@ -711,6 +725,7 @@
  (name dynlink_internal_common)
  (wrapped false)
  (modes byte native)
+ (ocamlopt_flags (:standard \ -fno-asan))
  (modules dynlink_common dynlink_types dynlink_platform_intf)
  (libraries dynlink_compilerlibs))
 
@@ -720,6 +735,7 @@
  (name dynlink_internal)
  (wrapped false)
  (modes byte native)
+ (ocamlopt_flags (:standard \ -fno-asan))
  (modules dynlink)
  (libraries
   dynlink_compilerlibs
@@ -766,6 +782,8 @@
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Numbers.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Targetint.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Clflags.cmo
+  .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Codegen_variant_name.cmo
+  .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Codegen_variant.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Warnings.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Json.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Action_trace.cmo
@@ -912,6 +930,8 @@
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Numbers.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Targetint.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Clflags.cmx
+  .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Codegen_variant_name.cmx
+  .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Codegen_variant.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Warnings.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Json.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Action_trace.cmx
@@ -1053,3 +1073,10 @@
   (META as dynlink/META))
  (section lib)
  (package ocaml))
+
+; Harvested into the codegen-variant trees; see otherlibs/unix/dune.
+(alias
+ (name codegen-variant-libs)
+ (enabled_if
+  (and (<> %{context_name} "default") (<> %{context_name} "main")))
+ (deps dynlink.cmxa dynlink.a))

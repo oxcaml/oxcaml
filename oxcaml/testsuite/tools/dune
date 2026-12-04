@@ -30,6 +30,21 @@
  (libraries ocamlfrontend ocamloptcomp unix)
  (modules codegen_main lexcmm parsecmm parsecmmaux))
 
+; What ocamltest runs for the native tests that compile inside a tool
+; (expect.opt and the asmgen tests), built for a codegen variant: the
+; install_for_test recipe in Makefile.common-ox puts them where ocamltest
+; looks for the tools of that variant. Only enabled in the codegen-variant
+; contexts; see otherlibs/unix/dune. The stanzas of the same name in
+; toplevel/native and testsuite/lib add the native toplevel and the
+; libraries of the tests.
+(alias
+ (name codegen-variant-test-hosts)
+ (enabled_if
+  (and
+   (<> %{context_name} "default")
+   (<> %{context_name} "main")))
+ (deps expectnat.exe codegen_main.exe))
+
 (rule
  (targets asmgen_arm64.o)
  (deps asmgen_arm64.S)

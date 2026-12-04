@@ -11,6 +11,7 @@ want to modify OxCaml.  Jump to:
   - [Running tests](#running-tests)
   - [Running only part of the upstream testsuite](#running-only-part-of-the-upstream-testsuite)
   - [Reproducing a CI job locally](#reproducing-a-ci-job-locally)
+    - [Jobs that test a build made by another job](#jobs-that-test-a-build-made-by-another-job)
   - [Running tests with coverage analysis](#running-tests-with-coverage-analysis)
   - [Running the compiler produced by "make hacking" on an example without the stdlib](#running-the-compiler-produced-by-make-hacking-on-an-example-without-the-stdlib)
   - [Using the OCaml debugger to debug the compiler](#using-the-ocaml-debugger-to-debug-the-compiler)
@@ -139,36 +140,153 @@ root).
 
 ## Reproducing a CI job locally
 
-Each job of the `build` workflow is an entry of the matrix in
-`.github/workflows/build.yml`. Apart from setup steps, a job runs, with the
-values of its entry:
+Each job of the `build` workflow, apart from those of the next section, is
+an entry of the matrix of the `build` job in `.github/workflows/build.yml`,
+or of `build-options`, which runs the same steps.
+Apart from setup steps, a job runs, with the values of its entry:
 
 ```
 $ autoconf
 $ [CC=<cc>] ./configure --prefix="$PWD/_install" <config>
 $ export BUILD_OCAMLPARAM=<build_ocamlparam> OCAMLPARAM=<ocamlparam> USE_RUNTIME=<use_runtime>
 $ make compiler
+$ export CODEGEN_VARIANT=<codegen_variant>
 $ OCAMLRUNPARAM=<ocamlrunparam> make runtest
 $ OCAMLRUNPARAM=<ocamlrunparam> make runtest-upstream
 $ make minimizer
 ```
 
 A key that the entry does not set contributes nothing, and its variable is
-empty in the job. `BUILD_OCAMLPARAM` is the `OCAMLPARAM` that the compiler
-itself is built with; it is read once, by the first build of a tree, so run
-`make clean` before changing it. Other keys of an entry change these
+empty in the job. `cc` is clang in most Linux entries; an entry without it
+uses the system's C compiler, gcc on Linux. `BUILD_OCAMLPARAM` is the
+`OCAMLPARAM` that the compiler itself is built with; it is read once, by the
+first build of a tree, so run `make clean` before changing it.
+`CODEGEN_VARIANT` is the codegen variant of the build that the tests and the
+minimizer run for, `base` when it is empty (see "Testing other codegen
+variants and runtimes" in `HACKING.ox.adoc`); an entry that sets it has
+`--enable-...` options in `config` with which `configure` fails if it cannot
+build that variant, and `--with-codegen-variants=<that variant>`, so that
+the build makes no other variant. An entry that does not set it has
+`--disable-codegen-variants`, except `default`, which builds the variants
+that a plain `configure` selects, and `frame-pointers llvmize-tests`, whose
+tests run in the build context of `fp`. Other keys of an entry change these
 commands: `sysdeps` and `oxcaml_llvm_tag` name packages and tools to install
 first, the `musl-gcc` job also puts kernel headers in `C_INCLUDE_PATH`,
 `disable_testcases` names tests to delete, `install_path` and
 `dissector_assembler` change the `configure` line, `collect_metrics` adds
-profiling flags to both `OCAMLPARAM` variables, and keys such as `check_arch`
-or `dwarf_tests_only` add or replace `make` commands. See the steps of the
+profiling flags to `OCAMLPARAM` and to the compilations of the main build
+context, `regalloc_options` makes the register allocation tool read the IR
+of the entry's codegen variant, and keys such as `check_arch` or
+`dwarf_tests_only` add or replace `make` commands. See the steps of the
 workflow that use them.
 
 When the upstream testsuite fails in a job, the job summary, on the summary
 page of the workflow run, shows these commands down to `make compiler`, with
 the values of the job's entry, and then `make test-one` commands for the
 failed tests that the report of the testsuite lists, up to 50.
+
+### Jobs that test a build made by another job
+
+A configuration that needs no build of its own is not an entry of that
+matrix: it differs from a build that other jobs share only in a codegen
+variant and in variables that its tests read. A `codegen variants build ...`
+job builds a compiler with clang and the `variants` of its matrix entry, and
+ships the whole build. There are three: for x86_64 and for arm64 Linux with
+every variant of the platform, and `x86_64-linux-early` with the few
+variants of the six such jobs that are required checks, which is ready
+sooner. Each entry of the matrices of the `variants-test` jobs names one of
+them as `build`, and is a job that unpacks the installed compiler, the test
+tree and the build tree of its codegen variant (no build tree for an entry
+with `variant_tests_only`, see below), and runs the tests that the jobs
+above run, with the values of its entry. To do the same in a tree of your
+own, with the `variants` of that build:
+
+```
+$ autoconf
+$ CC=clang ./configure --prefix="$PWD/_install" \
+    --with-codegen-variants=<variants>
+$ make compiler
+$ make install_for_test
+$ export CODEGEN_VARIANT=<codegen_variant>
+$ BUILD_OCAMLPARAM=<build_ocamlparam> OCAMLRUNPARAM=<ocamlrunparam> \
+    make runtest-no-rebuild
+$ BUILD_OCAMLPARAM=<build_ocamlparam> make minimizer-no-rebuild
+$ OCAMLPARAM=<ocamlparam> OCAMLRUNPARAM=<ocamlrunparam> \
+    USE_RUNTIME=<use_runtime> make test-no-rebuild
+```
+
+The last three commands are those of the job, which gets the first four
+from the build job (`tools/ci/actions/test-build.sh`): the build job saves
+its build in the cache of the runner provider. It restores the entry before
+it ends, since now and then an entry of that cache cannot be read, saves a
+second one if the first does not come back, and uploads the build as an
+artifact of the workflow run if neither does. A job that cannot get the
+build, or whose runner differs from the build job's in the C compiler, the
+C library or the tools of the opam switch, runs the
+first four commands itself, with its own variant alone as `<variants>`
+(`--disable-codegen-variants` for base), and says so in a warning of the
+run: the tests of the upstream testsuite that select another variant are
+then skipped. The `-no-rebuild` targets run the tests without building the
+compiler first. An entry with `variant_tests_only`, named `... with every
+variant`, runs the last command alone, and of the upstream testsuite only
+the directories that have a file which mentions `codegen_variant`: it
+repeats, with every variant installed, the tests that choose a variant
+themselves, which the job of the same name without those words runs with
+the few variants of `x86_64-linux-early`. Locally the last command runs
+them with the rest of the testsuite. Such a job fails when it cannot use
+the build, where another builds its own.
+`build_ocamlparam` is the `OCAMLPARAM` under which `runtest-no-rebuild` and
+`minimizer-no-rebuild` compile what `make compiler` left to them: the dune
+tests and, for a variant other than base, the minimizer and the compiler
+driver that some of the tests run. The libraries that they link were built
+without it. It only reaches what the tree has not compiled yet: give it to
+the first run of these targets in a tree.
+
+Eight entries that differ from a shared build in an `OCAMLPARAM` for
+the build and the tests (`frame-pointers irc`, both `cfg-invariants`, `vectorizer`,
+`x86-peephole`, `experimental-optimizations`, `reaper` and `reaper with
+local value slots`) are in two places: in the matrix of `build-options`
+with a build of their own, and in those of the `variants-test-options` jobs
+as jobs of this kind, with the option in `build_ocamlparam` and
+`ocamlparam`. Such a job
+also deletes the tests of `disable_testcases` from `_runtest` before the
+upstream testsuite, and runs `make check_all_arches` where the entry has
+`check_arch`. It does not compile the compiler, its libraries or the
+programs that host tests under the option, so the builds always run in the
+merge queue and for pushes. On pull requests the `variants-test-options`
+jobs run in their place when an administrator has set
+the repository variable `OPTION_ENTRIES_AS_TESTERS_ON_PULL_REQUESTS` to
+`true` (in the settings of the repository, under the variables of Actions).
+It is not set by default, and then the builds run for every event. As such
+a job, `frame-pointers irc` waits for the x86_64 build with every variant,
+which has its variant, and the other x86_64 entries for
+`x86_64-linux-early`; each of those six has a third entry, `... with every
+variant`, as above.
+
+A `codegen variants install checks ...` job unpacks all of the build and
+checks its installation; it fails if it cannot restore or use the build,
+and re-running it tries again. In the tree above, after `make compiler`:
+
+```
+$ bash tools/ci/actions/check-configure-variants.sh clang
+$ bash tools/ci/actions/check-staged-install.sh
+$ make install
+$ make check-installed
+```
+
+The first runs once, in the job of the x86_64 build with every variant.
+The job runs `make check-installed` on the installation that it received,
+before the check of a staged install, and
+with `_build` out of the way meanwhile (nothing installed may need a file
+of it). `codegen variants (aarch64-darwin)` builds with the system's C
+compiler and runs the last three and the upstream testsuite in one job: for
+every variant, and for base with `USE_RUNTIME=d OCAMLRUNPARAM=v=0,V=1`.
+
+When a part of such a job fails, the job summary says which. For the
+upstream testsuite it is as above, with the variables of the entry or of
+the pass that failed. For the dune tests and the minimizer it shows the
+commands above down to `make runtest-no-rebuild` or
+`make minimizer-no-rebuild`, and the places where dune reported an error.
 
 ## Running tests with coverage analysis
 
