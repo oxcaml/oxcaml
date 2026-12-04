@@ -8,7 +8,7 @@
        = "caml_singlestep_trace"
 
    runs a closure with the x86 trap flag set, single-stepping the thread and
-   recording every taken branch it executes. Every LBR_DEPTH branches, a sample
+   recording the taken branches it executes. Every LBR_DEPTH branches, a sample
    is written to the named file (truncated first unless [append]) in the format
    of "perf script -F pid,period,brstack --show-mmap-events --show-task-events":
    the pid, the period (always 1) and the branch stack, most recent branch
@@ -30,6 +30,12 @@
    just enough to detect control transfers: conditional jumps have fixed
    lengths, so their fallthrough address is known, and calls, returns and
    unconditional jumps always transfer.
+
+   Only the branches from or to OCaml code (the segments of
+   [caml_code_segments]) are recorded. Those within the C runtime, libc or the
+   vDSO depend on how the program was built and where it runs, and would shift
+   the boundaries of the samples. The decoder sees what runs between a call into
+   C and the return from it as a stretch of unannotated code.
 
    Only intended for testing: taking two signals per executed instruction is
    orders of magnitude slower than hardware sampling, and only the calling
@@ -70,6 +76,23 @@ static char pid_prefix[24];
 static size_t pid_prefix_length;
 
 enum transfer { SEQUENTIAL, TRANSFER };
+
+/* The bounds of the code of each OCaml module, as in runtime/startup_nat.c. */
+struct segment {
+  char *begin, *end;
+};
+
+extern struct segment caml_code_segments[];
+
+static int is_ocaml_code(uint64_t pc)
+{
+  int i;
+  for (i = 0; caml_code_segments[i].begin != NULL; i++)
+    if (pc >= (uint64_t)caml_code_segments[i].begin
+        && pc < (uint64_t)caml_code_segments[i].end)
+      return 1;
+  return 0;
+}
 
 /* How execution went from [prev] (the previously executed instruction) to
    [cur], by decoding just enough of the instruction at [prev]. Anything
@@ -196,7 +219,7 @@ static void trap_handler(int sig, siginfo_t *info, void *uctx)
     return;
   }
   enum transfer kind = prev_ip == 0 ? SEQUENTIAL : transfer_kind(prev_ip, ip);
-  if (kind != SEQUENTIAL) {
+  if (kind != SEQUENTIAL && (is_ocaml_code(prev_ip) || is_ocaml_code(ip))) {
     entries[num_entries].source = prev_ip;
     entries[num_entries].target = ip;
     num_entries++;
