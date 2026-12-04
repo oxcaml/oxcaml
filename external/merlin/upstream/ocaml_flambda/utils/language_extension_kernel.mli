@@ -35,6 +35,7 @@ type _ t =
   | Runtime_metaprogramming : unit t
   | Rec_type_parameters : unit t
   | Laws : unit t
+  | Type_directed_scalar_literal_disambiguation : unit t
 
 (** Print and parse language extensions; parsing is case-insensitive *)
 val to_string : _ t -> string
