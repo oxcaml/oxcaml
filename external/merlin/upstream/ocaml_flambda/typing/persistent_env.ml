@@ -794,9 +794,10 @@ let make_binding penv (global : Global_module.t) (impl : CU.t option) : binding 
       match global.visible_args with
       | [] ->
           (* Make sure the names are consistent up to the pack prefix *)
-          assert (String.equal
-                    (CU.name_as_string unit_from_cmi)
-                    name.head);
+          assert (CU.Name.equal
+                    (CU.name unit_from_cmi)
+                    (CU.Name.of_head_of_global_name name));
+          assert (not (CU.is_instance unit_from_cmi));
           unit_from_cmi
       | _ ->
           (* Make sure the unit isn't supposed to be packed *)

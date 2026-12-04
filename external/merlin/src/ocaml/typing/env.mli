@@ -716,9 +716,8 @@ val get_current_unit_name: unit -> string
 val read_signature:
   Compilation_unit.Name.t -> Unit_info.Artifact.t
   -> signature * Mode.Staticity.Const.t
-        (* Arguments: interface name, file name, [add_binding] flag.
-           Results: signature. If [add_binding] is true, creates an entry for
-           the module in the environment. *)
+        (* Arguments: interface name, file name.
+           Results: signature. *)
 val save_signature:
   alerts:alerts -> signature * Mode.Staticity.Const.t
   -> Compilation_unit.Name.t -> Cmi_format.kind
