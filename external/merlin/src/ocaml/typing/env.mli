@@ -290,7 +290,7 @@ type lookup_error =
   | Unbound_constructor of Longident.t
   | Unbound_label of Longident.t * record_form_packed * label_usage
   | Unbound_module of Longident.t * string option
-      (* The name that [-bind] binds to the module, if any. *)
+      (* The visible name that [-bind] gives to the module, if any. *)
   | Unmentionable_module of Longident.t
   | Unbound_class of Longident.t
   | Unbound_modtype of Longident.t

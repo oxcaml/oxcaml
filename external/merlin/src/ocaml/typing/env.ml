@@ -2384,12 +2384,14 @@ let iter_env wrap proj1 proj2 f env () =
               not see two identifiers of that name. The whole mess of
               [Out_type] will be overhauled. *)
            let unit_id = persistent_ident id bound_to in
-           let name = Ident.to_global_exn unit_id in
-           match Persistent_env.find_in_cache !persistent_env name with
-           | Some data
-             when not (String.equal (Ident.name id) (Ident.name unit_id)) ->
-               iter_components (Pident id) (Pident unit_id) data.mda_components
-           | Some _ | None -> ()
+           if not (String.equal (Ident.name id) (Ident.name unit_id)) then begin
+             let name = Ident.to_global_exn unit_id in
+             match Persistent_env.find_in_cache !persistent_env name with
+             | Some data ->
+                 iter_components (Pident id) (Pident unit_id)
+                   data.mda_components
+             | None -> ()
+           end
          end
        | Mod_persistent { bound_to = None } -> ())
     env.modules;
@@ -4062,7 +4064,7 @@ let lookup_ident_module (type a) (load : a load) ~errors ~use ~loc s env =
         | None -> s, false, None
         | Some intf ->
             let unit_name = Compilation_unit.Name.to_string intf in
-            (* [-bind] does not let a compilation unit refer to itself. *)
+            (* Prevent [-bind] from allowing a module to refer to itself *)
             if in_current_unit_and_stage ~name:unit_name ~stage:env.stage then
               may_lookup_error errors loc env
                 (Unbound_module (Lident unit_name, Some s));
