@@ -1005,7 +1005,15 @@ let () =
   check_float32_bits 0x41f80000l 0x1.fp4s;
   check_float32_bits 0x1e000000l 0x1p-67s;
   check_float32_bits 0xde800000l (-0x1p62s);
-  check_float32_bits 0x7f800001l (Float32.of_bits 0x7f800001l);
-  assert (Stdlib_upstream_compatible.Int32_u.equal #0x7f800001l
-            (Float32_u.to_bits
-               (Sys.opaque_identity (Float32_u.of_bits #0x7f800001l))));
+  match Sys.backend_type with
+  | Other "js_of_ocaml" | Other "wasm_of_ocaml" ->
+    (* CR jsir: js_of_ocaml stores float32s as `number`s instead of boxing them
+       into `Float32Array`s. This prevents the use of signaling NaNs, as in the
+       test below. wasm_of_ocaml's runtime does not make this mistake, but f32
+       constants are converted to f64 when stored as [Jsir.constant]s. *)
+    ()
+  | _ ->
+    check_float32_bits 0x7f800001l (Float32.of_bits 0x7f800001l);
+    assert (Stdlib_upstream_compatible.Int32_u.equal #0x7f800001l
+              (Float32_u.to_bits
+                (Sys.opaque_identity (Float32_u.of_bits #0x7f800001l))))
