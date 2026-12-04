@@ -54,6 +54,8 @@ val enter_function_body :
   exn_continuation:Continuation.t ->
   t
 
+(** Whether the code being translated is the topleel code of the compilation
+    unit. *)
 val at_unit_toplevel : t -> bool
 
 (** Symbol corresponding to the module currently compiling. *)

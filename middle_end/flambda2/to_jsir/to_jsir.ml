@@ -297,6 +297,10 @@ and apply_expr ~env ~res e =
   let continuation =
     match Apply_expr.continuation e with
     | Never_returns ->
+      (* The call never returns so the continuation is unreachable. In toplevel
+         code, we end with [Raise] because it allows the wasm_of_ocaml toplevel
+         splitting function to do its job properly. In function bodies, we keep
+         [Return] so that the call remains a tail call. *)
       if To_jsir_env.at_unit_toplevel env then `Raise else `Return
     | Return cont ->
       if Continuation.equal (To_jsir_env.return_continuation env) cont
