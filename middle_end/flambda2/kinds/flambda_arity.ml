@@ -214,8 +214,7 @@ let fresh_idents_unarized t ~id =
   List.mapi
     (fun n kind ->
       let ident =
-        Ident.create_local
-          (Printf.sprintf "%s_unboxed%d" (Ident.canonical_name id) n)
+        Ident.create_local (Printf.sprintf "%s_unboxed%d" (Ident.name id) n)
       in
       ident, kind)
     (unarize t)
