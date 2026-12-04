@@ -6,32 +6,41 @@ open Ssa.Export
 open Ssa_reducer
 
 (** An operation is moved from its block [D] to a block [T] that [D] strictly
-    dominates when:
+    dominates when the conditions below hold.
 
-    - it is pure, or a load from immutable memory, as classified by CSE: it can
-      then be computed later, on a subset of the paths that computed it;
-    - none of its arguments is an [Addr]: sinking extends the live ranges of the
-      arguments, and a derived pointer must not be live across a call, an
+    The first ones are required for the move to be correct:
+
+    - (C1) the operation is pure, or a load from immutable memory, as classified
+      by CSE: it can then be computed later, on a subset of the paths that
+      computed it;
+    - (C2) none of its arguments is an [Addr]: sinking extends the live ranges
+      of the arguments, and a derived pointer must not be live across a call, an
       allocation or a poll (including the ones [Cfg_polling] inserts later);
-    - if it is a load, or if it takes an OCaml value as an argument, no
+    - (C3) if it is a load, or if it takes an OCaml value as an argument, no
       [End_region] can execute between its original position and the start of
       [T]: the load's memory may be freed by the end of the region, and an OCaml
       value argument may point to a local allocation whose region is ending.
       Keeping it live as a GC root can corrupt reused storage. Any [End_region]
       counts, even of a region begun after the operation, which is conservative;
-    - [T] dominates all its uses, a use as a [Goto] argument being a use in the
-      block of the terminator (in SSA, this is all that legality requires);
-    - every loop containing [T] contains [D], so that the operation is never
-      moved into a loop;
-    - [T] does not post-dominate [D], ignoring exception edges, i.e. the
+    - (C4) [T] dominates all the uses of the operation, a use as a [Goto]
+      argument being a use in the block of the terminator: the result is then
+      still defined before each of its uses. The arguments need no such check:
+      an SSA value is never redefined, so the ones available at the original
+      position are still available, and unchanged, in [T].
+
+    The other ones are about the move being worthwhile:
+
+    - (P1) every loop containing [T] contains [D], so that the operation is
+      never moved into a loop, where it would be computed more often;
+    - (P2) [T] does not post-dominate [D], ignoring exception edges, i.e. the
       operation becomes partially dead; or [T] is cold while [D] is not.
 
     [T] is chosen as deep as possible on the dominator tree path from [D] to the
     common dominator of the uses. The uses of an operation are placed before the
     operation itself, so that chains of operations sink together.
 
-    In particular, sinking into the continuation of a call, which post-dominates
-    the block of the call, is not done: it only pays off if the arguments of the
+    By (P2), sinking into the continuation of a call, which post-dominates the
+    block of the call, is not done: it only pays off if the arguments of the
     operation are live across the call anyway. Functions with irreducible
     control flow are left untouched.
 
@@ -43,7 +52,8 @@ module Cse = Cfg_cse.Cse_generic (CSE)
 
 (* How an operation may be sunk, if at all: anywhere its arguments are
    available, or additionally not past an [End_region], which may free the
-   memory a load reads, or invalidate a local allocation that is an argument. *)
+   memory a load reads, or invalidate a local allocation that is an argument
+   (C3). *)
 type sinkable =
   | Can_cross_end_region
   | Blocked_by_end_region
@@ -63,6 +73,7 @@ let has_addr_arg (op : finished Instruction.op_data) : bool =
     (fun arg -> Cmm.equal_machtype_component (Value.typ arg) Addr)
     op.args
 
+(* Checks (C1) and (C2): [None] if either does not hold. *)
 let sinkable (instr : finished Instruction.op_data) : sinkable option =
   let op = instr.op in
   match op with
@@ -123,6 +134,9 @@ type decision =
   | Drop
 
 (* The state shared by the phases of the analysis. *)
+(* CR-soon xclerc: the block of each operation ([homes]) is also computed by
+   [Cfg_of_ssa.collect_fused_comparisons]: it should be made available by [Ssa]
+   for finished graphs, instead of being rebuilt by each pass that needs it. *)
 type t =
   { loops : Ssa_loops.t;
     post_dominators : Ssa_post_dominators.t;
@@ -217,12 +231,12 @@ let value_block t (value : finished Value.t) : finished Block.t =
   | Res (op, _) -> placement t op
   | Block_param (block, _) -> block
 
-(* Whether an [End_region] may execute on a path from the end of [def_block] to
-   the start of [target], which [def_block] strictly dominates: whether a block
-   other than [def_block] on such a path contains one. Every path to [target]
-   goes through [def_block], so these blocks are dominated by [def_block]: the
-   search over the predecessors of [target] stops at [def_block] and at the
-   blocks it does not dominate. *)
+(* For (C3): whether an [End_region] may execute on a path from the end of
+   [def_block] to the start of [target], which [def_block] strictly dominates:
+   whether a block other than [def_block] on such a path contains one. Every
+   path to [target] goes through [def_block], so these blocks are dominated by
+   [def_block]: the search over the predecessors of [target] stops at
+   [def_block] and at the blocks it does not dominate. *)
 let crosses_end_region t ~def_block ~target : bool =
   let visited = Block.Tbl.create 16 in
   let rec from block =
@@ -238,16 +252,19 @@ let crosses_end_region t ~def_block ~target : bool =
   List.exists from (Block.predecessors target)
 
 (* Whether an operation of [def_block] may be sunk to [candidate], a block that
-   [def_block] strictly dominates and that dominates all the uses. *)
+   [def_block] strictly dominates and that dominates all the uses (C4). *)
 let is_allowed t ~def_block ~sinkable candidate : bool =
+  (* (P1) *)
   (match Ssa_loops.innermost_loop t.loops candidate with
     | None -> true
     | Some loop -> Ssa_loops.Loop.contains loop def_block)
+  (* (P2) *)
   && ((Block.cold candidate && not (Block.cold def_block))
      || not
           (Ssa_post_dominators.post_dominates t.post_dominators candidate
              def_block))
   &&
+  (* (C3) *)
   match sinkable with
   | Can_cross_end_region -> true
   | Blocked_by_end_region ->
@@ -278,6 +295,7 @@ let sink_operation t ~block ~sinkable (op : finished Instruction.op_data) : unit
   match Instruction.Id.Tbl.find_opt t.uses op.id with
   | None | Some [] -> ()
   | Some (use :: other_uses) ->
+    (* (C4): the candidates are the blocks that dominate all the uses. *)
     let common_dominator =
       List.fold_left
         (fun acc use -> Block.common_dominator acc (use_block t use))
@@ -298,7 +316,7 @@ let sink_operations t (blocks : finished Block.t list) : unit =
     (fun block ->
       let body = Block.body block in
       (* Whether an [End_region] follows the current instruction in [block]: an
-         operation blocked by [End_region] cannot then leave the block. *)
+         operation blocked by [End_region] cannot then leave the block (C3). *)
       let end_region_below = ref false in
       for i = Array.length body - 1 downto 0 do
         match[@warning "-fragile-match"] body.(i) with
