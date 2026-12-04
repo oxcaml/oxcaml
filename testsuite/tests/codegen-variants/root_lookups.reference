@@ -4,3 +4,16 @@ An archive named by its path: the variant's tree
 A C object named by its path: the variant's tree
 An interface given to -open-cmi-x: the variant's tree
 A manifest inside the root: the variant's tree
+By relative paths:
+  a .cmx file: the variant's tree
+  a .cmx file in a directory given to -I: the variant's tree
+  a C object: the variant's tree
+  an interface given to -open-cmi-x: the variant's tree
+The same when OCAMLLIB is a relative path:
+  a .cmx file: the variant's tree
+  a .cmx file in a directory given to -I: the variant's tree
+  a C object: the variant's tree
+  an interface given to -open-cmi-x: the variant's tree
+  a .cmx file named by its absolute path: the variant's tree
+From inside the root, with OCAMLLIB as ".": the root's own file
+From inside the root, with OCAMLLIB as "..": the root's own file

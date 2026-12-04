@@ -249,16 +249,20 @@ a complete library root for the variant `<name>`:
 
 A tree has no `META` and no JSIR files: build systems find the libraries
 in the root, which is all that the compiler tells them of, and name them
-by absolute path. `Codegen_variant.in_selected_root` replaces such a path
-by its counterpart in the tree of the selected variant, when there is one,
-and `expand_directory` does the same for `+dir`. Everything that
-`ocamlopt` reads goes through them: include directories, the files that
-manifests name (`-I-manifest`, `-H-manifest`), the files of a link, an
+by absolute path. `Codegen_variant.in_selected_root` replaces such a path,
+and a relative one that leads down into the root from the current
+directory, by its counterpart in the tree of the selected variant, when
+there is one, and `expand_directory` does the same for `+dir`. Everything
+that `ocamlopt` reads goes through them: include directories, the files
+that manifests name (`-I-manifest`, `-H-manifest`), the files of a link, an
 archive or a pack (`Compmisc.find_input`: a name is searched for as before,
 and the file that is found is mapped), the C objects and archives of a
 link, which have no fingerprint to refuse them by, and the directives of
-`ocamlnat`. The manual says which paths are not redirected; the directory
-of a script that `ocamlnat` runs, which it searches first, is another.
+`ocamlnat`. A directive maps its argument when it runs, so
+`#remove_directory` finds what `#directory` added under a relative name
+into the root only from the same current directory. The manual says which
+paths are not redirected; the directory of a script that `ocamlnat` runs,
+which it searches first, is another.
 
 The compiler offers every variant whose directory it finds under
 `variants`. So `make install` into a prefix that holds an earlier

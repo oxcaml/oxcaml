@@ -239,23 +239,63 @@ let rec strip_prefix ~prefix components =
     strip_prefix ~prefix components
   | _ :: _, _ -> None
 
-(* Only an absolute path is looked at, and only when the library root is
-   one: what a relative path names depends on the current directory.  The
-   two are compared by their components.  Symbolic links are not resolved,
-   and ".." is a component like another: a path that goes through one is
-   not recognized as inside the directory that it comes back to. *)
+(* The components that a path inside the library root starts with: the
+   root's own for an absolute path and, for a relative one, those that lead
+   from the current directory down to the root.  Paths are compared by
+   their components.  Symbolic links are not resolved, and ".." is a
+   component like another: a path that goes through one is not recognized
+   as inside the directory that it comes back to.  So a relative path is
+   looked at only when the root is below the current directory, and a root
+   that is named by a relative path only when that path leads down from
+   the current directory.  From a current directory inside the root, which
+   is searched as it is, what is named relatively is left alone like it;
+   so it is when the current directory cannot be read (it was removed,
+   say).  That directory is read at most once: for a root that is named
+   relatively, or else at the first relative path. *)
+let root_prefixes library_root =
+  let current_directory () =
+    match Sys.getcwd () with
+    | cwd -> Some (path_components cwd)
+    | exception Sys_error _ -> None
+  in
+  let leads_down = function
+    | [] -> false
+    | _ :: _ as components ->
+      not (List.mem Filename.parent_dir_name components)
+  in
+  let root = path_components library_root in
+  if not (Filename.is_relative library_root)
+  then
+    let below =
+      lazy
+        (Option.bind (current_directory ()) (fun cwd ->
+             match strip_prefix ~prefix:cwd root with
+             | Some below when leads_down below -> Some below
+             | Some _ | None -> None))
+    in
+    Some (root, below)
+  else if leads_down root
+  then
+    Option.map
+      (fun cwd -> cwd @ root, Lazy.from_val (Some root))
+      (current_directory ())
+  else None
+
 let selected_root_mapping () =
   let library_root = Config.standard_library in
   let root = effective_standard_library () in
-  if String.equal root library_root || Filename.is_relative library_root
-  then Fun.id
-  else
-    let prefix = path_components library_root in
+  match
+    if String.equal root library_root then None else root_prefixes library_root
+  with
+  | None -> Fun.id
+  | Some (absolute, relative) -> (
     fun path ->
+      let prefix =
+        if Filename.is_relative path then Lazy.force relative else Some absolute
+      in
       match
-        if Filename.is_relative path
-        then None
-        else strip_prefix ~prefix (path_components path)
+        Option.bind prefix (fun prefix ->
+            strip_prefix ~prefix (path_components path))
       with
       | None -> path
       | Some rest ->
@@ -279,7 +319,7 @@ let selected_root_mapping () =
                 || Bool.equal (directory_exists path)
                      (directory_exists counterpart))
           then counterpart
-          else path
+          else path)
 
 let in_selected_root path = selected_root_mapping () path
 

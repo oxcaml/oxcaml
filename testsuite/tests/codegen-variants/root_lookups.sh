@@ -119,3 +119,36 @@ echo "manifest inner ${default#/}/manifests/inner.manifest" > outer.manifest
 echo 'let () = print_endline Which.message' > out/which_user.ml
 from_here "A manifest inside the root" -I-manifest "$here/outer.manifest" \
   which.cmx out/which_user.ml
+
+# The same by relative paths, from this directory, which is outside the
+# root, with the root named by an absolute path and by a relative one.
+relatively () {
+  from_here "  a .cmx file" root/pkg/marker.cmx
+  from_here "  a .cmx file in a directory given to -I" -I root/pkg marker.cmx
+  from_here "  a C object" ./root/probe.o out/probe_user.cmx
+  from_here "  an interface given to -open-cmi-x" -H root/order \
+    -open-cmi-x root/order/order.cmi out/first.ml
+}
+echo "By relative paths:"
+relatively
+echo "The same when OCAMLLIB is a relative path:"
+OCAMLLIB=root; relatively
+from_here "  a .cmx file named by its absolute path" "$default/pkg/marker.cmx"
+OCAMLLIB=$default
+
+# Inside the root nothing changes: a root that is named relatively is not
+# looked at from there, and a path into it names the root's own file.
+if [ "$selected" = "$default" ]; then own="the variant's tree"
+else own="the root"; fi
+inside () { # <directory> <OCAMLLIB from there> <path of pkg/marker.cmx>
+  rm -f program.exe
+  if (cd "$1" && OCAMLLIB=$2 && export OCAMLLIB \
+      && ocamlopt -nocwd "$3" -o "$here/program.exe") \
+     && [ "$(./program.exe 2>> "$log")" = "$own" ]; then
+    echo "From inside the root, with OCAMLLIB as \"$2\": the root's own file"
+  else
+    failed=true; echo "From inside the root, with OCAMLLIB as \"$2\": failed"
+  fi
+}
+inside "$default" . "$default/pkg/marker.cmx"
+inside "$default/pkg" .. ../pkg/marker.cmx

@@ -22,4 +22,6 @@ A variant with a tree:
   "unix.cmxa"
   ""
 Spelled like a file found in the variant's root: true
+A relative path from inside the root: "unix/unix.cmxa"
+A relative path from a removed current directory: "unix/unix.cmxa"
 The same variant, compiling to JavaScript: 0 of 20 paths change

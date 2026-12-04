@@ -213,16 +213,22 @@ directory, and for another variant \var{name} in the directory
 variant. "ocamlopt -config-var codegen_variants" lists the variants that an
 installation has besides "base". "ocamlopt" takes the files of the selected
 variant by itself, also when a file or a directory of the standard library
-directory is named by its absolute path, as build systems do. A directory
-named with "+" is the variant's: one that only the standard library
-directory has is not searched. Other paths into that directory are not
-redirected and name the file of "base": a relative path, any path when
-"OCAMLLIB" gives the directory by a relative path, a path through a
-symbolic link or "..", the current directory, which is searched first, and
-what "-ccopt" passes on to the C compiler or the linker. A compiled OCaml
-file that is found in this way is refused; a C object file or library is
-linked as it is. Any other library is compiled for one variant, and needs
-a build for each variant that it is used with.
+directory is named by its path, as build systems do: by an absolute path,
+or by a relative path that leads down into that directory from the current
+directory. "OCAMLLIB" may give the standard library directory by such a
+relative path too. A directory named with "+" is the variant's: one that
+only the standard library directory has is not searched. Other paths into
+that directory are not redirected and name the file of "base": a relative
+path from a current directory inside it; any path when "OCAMLLIB" gives it
+as "." or by a relative path with ".."; a relative path with ".."; a path
+that spells the directory otherwise than it is configured or than
+"OCAMLLIB" gives it, or that goes through ".." below it, since symbolic
+links and ".." are not resolved and a relative path is taken from the
+current directory as the system reports it; the current directory, which
+is searched first; and what "-ccopt" passes on to the C compiler or the
+linker. A compiled OCaml file that is found in this way is refused; a C
+object file or library is linked as it is. Any other library is compiled
+for one variant, and needs a build for each variant that it is used with.
 
 Mixing variants is an error, wherever "ocamlopt" or the program can tell:
 \begin{itemize}

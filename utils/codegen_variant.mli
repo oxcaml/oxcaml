@@ -150,23 +150,36 @@ val effective_standard_library : unit -> string
     library root, for the fingerprint and consistency checks to accept or
     reject.
 
-    Only an absolute path is compared with the root, and only when the
-    root is absolute too; repeated and trailing separators and "."
-    components are ignored.  Symbolic links are not resolved, so a root
-    reached under another name is not recognized, and neither is a path
-    that comes back to the root through a ".." component.  A path below
-    <root>/variants already names a variant's tree and is left alone, as is
-    one with a ".." component below the root.
+    Paths are compared by their components; repeated and trailing
+    separators and "." components are ignored.  An absolute path is inside
+    the root when it starts with the root's components, and a relative
+    path when it starts with those that lead from the current directory
+    down to the root.  A root that is named by a relative path is taken
+    from the current directory when that path leads down from it.  So what
+    is named relatively is not looked at from a current directory inside
+    the root, where that directory is searched as it is: a relative path
+    is left alone there, and so is every path when the root is named
+    relatively (by ".", or by a path with ".." components).  The same
+    holds when the current directory cannot be read.  Symbolic links are not
+    resolved, and ".." is a component like another: a root reached under
+    another name is not recognized (the current directory goes by the
+    path that the system reports, in which links are resolved), and
+    neither is a path that comes back to the root through a ".."
+    component.  A path below <root>/variants already names a variant's
+    tree and is left alone, as is one with a ".." component below the
+    root.
 
     The result is the path of a file or of a directory, to be used as it
     is: it is not a name to give to [Load_path.find], which would search
-    for it again when it is relative.  A name is looked for first, as it
-    is written, and what is found is mapped ([Compmisc.find_input]). *)
+    for it again when it is relative.  A counterpart is spelled like the
+    root, so it is relative when the root is named relatively, also for an
+    absolute [path].  A name is looked for first, as it is written, and
+    what is found is mapped ([Compmisc.find_input]). *)
 val in_selected_root : string -> string
 
 (** [in_selected_root], with the selected variant read once, when the
-    function is applied to [()]: for mapping many paths while the selection
-    cannot change. *)
+    function is applied to [()], and the current directory at most once,
+    then or later: for mapping many paths while neither can change. *)
 val selected_root_mapping : unit -> string -> string
 
 (** [Misc.expand_directory] against [effective_standard_library] when [s]

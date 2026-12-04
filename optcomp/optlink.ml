@@ -62,10 +62,12 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
 
   (* The C objects and archives of the link, those of the command line and those
      that the linked archives record, likewise taken from the selected variant's
-     tree when they are named by an absolute path inside the library root: they
-     carry no fingerprint, so nothing would refuse the root's copy. Everything
-     else stays as written: linker options, relative paths, files elsewhere, and
-     a file without a counterpart in the variant's tree, such as the root's
+     tree when they are named by a path inside the library root that
+     [Codegen_variant.in_selected_root] maps (an absolute one, or a relative one
+     that leads down into the root from the current directory): they carry no
+     fingerprint, so nothing would refuse the root's copy. Everything else stays
+     as written: linker options, other relative paths, files elsewhere, and a
+     file without a counterpart in the variant's tree, such as the root's
      runtime archive when the variant has a runtime of its own, under another
      name. These names are paths, relative to the current directory if they are
      relative, and are not searched for on the load path. *)
