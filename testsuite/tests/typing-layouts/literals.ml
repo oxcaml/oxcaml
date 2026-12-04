@@ -298,6 +298,120 @@ let () = test_char "untagged decimal char" #'\222'
 untagged decimal char: '\222'
 |}]
 
+let () = test_int32 "type_directed_int32" 0
+let () = test_int64 "type_directed_int64" 9223372036854775807
+let () = test_nativeint "type_directed_nativeint" (-42)
+let () = test_int "type_directed_int" 0xFF
+[%%expect{|
+type_directed_int32: 0
+type_directed_int64: 9223372036854775807
+type_directed_nativeint: -42
+type_directed_int: 255
+|}]
+
+(* disambiguation works with type aliases *)
+type i8 = int8#
+
+let f (x : i8) = x;;
+
+let _ = f 42;;
+[%%expect{|
+type i8 = int8#
+val f : i8 -> i8 = <fun>
+- : i8 = <abstr>
+|}]
+
+(* disambiguation doesn't work with suffixes *)
+let _ = f 42s;;
+[%%expect{|
+Line 1, characters 10-13:
+1 | let _ = f 42s;;
+              ^^^
+Error: The constant "42s" has type "int8" but an expression was expected of type
+         "i8" = "int8#"
+|}]
+
+let _ = f #42S;;
+[%%expect{|
+Line 1, characters 10-14:
+1 | let _ = f #42S;;
+              ^^^^
+Error: This constant has type "int16#" but an expression was expected of type
+         "i8" = "int8#"
+|}]
+
+(* overflow with disambiguated literals *)
+let _ : int8 = 129;;
+[%%expect{|
+Line 1, characters 15-18:
+1 | let _ : int8 = 129;;
+                   ^^^
+Error: Integer literal exceeds the range of representable integers of type "int8"
+|}]
+
+let _ : int8 = 0x7fff_ffff_ffff_ffff;;
+[%%expect{|
+Line 1, characters 15-36:
+1 | let _ : int8 = 0x7fff_ffff_ffff_ffff;;
+                   ^^^^^^^^^^^^^^^^^^^^^
+Error: Integer literal exceeds the range of representable integers of type "int8"
+|}]
+
+let _ : int8 = -0x7fff_ffff_ffff_ffff;;
+[%%expect{|
+Line 1, characters 15-37:
+1 | let _ : int8 = -0x7fff_ffff_ffff_ffff;;
+                   ^^^^^^^^^^^^^^^^^^^^^^
+Error: Integer literal exceeds the range of representable integers of type "int8"
+|}]
+
+let _ : int8 = 0xff;;
+let _ : int8 = -0xff;;
+[%%expect{|
+- : int8 = -1s
+- : int8 = 1s
+|}]
+
+let _ : int16 = 0x1_0000;;
+[%%expect{|
+Line 1, characters 16-24:
+1 | let _ : int16 = 0x1_0000;;
+                    ^^^^^^^^
+Error: Integer literal exceeds the range of representable integers of type "int16"
+|}]
+
+let _ : int32 = 0o1_0000_0000_0000;;
+[%%expect{|
+Line 1, characters 16-34:
+1 | let _ : int32 = 0o1_0000_0000_0000;;
+                    ^^^^^^^^^^^^^^^^^^
+Error: Integer literal exceeds the range of representable integers of type "int32"
+|}]
+
+let _ : int8# = 129;;
+[%%expect{|
+Line 1, characters 16-19:
+1 | let _ : int8# = 129;;
+                    ^^^
+Error: Integer literal exceeds the range of representable integers of type "int8#"
+|}]
+
+let _ : int16# = 0x1_0000;;
+[%%expect{|
+Line 1, characters 17-25:
+1 | let _ : int16# = 0x1_0000;;
+                     ^^^^^^^^
+Error: Integer literal exceeds the range of representable integers of type "int16#"
+|}]
+
+let _ : int32_u = 0o1_0000_0000_0000;;
+[%%expect{|
+Line 1, characters 18-36:
+1 | let _ : int32_u = 0o1_0000_0000_0000;;
+                      ^^^^^^^^^^^^^^^^^^
+Error: Integer literal exceeds the range of representable integers of type "int32_u"
+|}]
+
 (*****************************************)
 (* Patterns *)
 
@@ -313,6 +427,37 @@ f #4L;;
 val f : int64_u -> [> `Five | `Four | `Other ] = <fun>
 - : [> `Five | `Four | `Other ] = `Four
 |}];;
+
+let f_tydi (x : nativeint) =
+  match x with
+  | 4 -> `Four
+  | 5 -> `Five
+  | _ -> `Other
+;;
+
+f_tydi 5;;
+f_tydi 6;;
+[%%expect {|
+val f_tydi : nativeint -> [> `Five | `Four | `Other ] = <fun>
+- : [> `Five | `Four | `Other ] = `Five
+- : [> `Five | `Four | `Other ] = `Other
+|}];;
+
+let f_tydi (x : nativeint_u) =
+  match x with
+  | 4 -> `Four
+  | 5 -> `Five
+  | _ -> `Other
+;;
+
+f_tydi 5;;
+f_tydi 6;;
+[%%expect {|
+val f_tydi : nativeint_u -> [> `Five | `Four | `Other ] = <fun>
+- : [> `Five | `Four | `Other ] = `Five
+- : [> `Five | `Four | `Other ] = `Other
+|}];;
+
 
 let f x =
   match x with
