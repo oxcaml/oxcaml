@@ -2268,6 +2268,11 @@ let get_expr_args_constr ~scopes head { arg; mut; sort; layout; _ } rem =
         in
         Lprim (Pmake_unboxed_product layouts, ll, loc),
         Punboxed_product layouts
+      | Paddressable layout ->
+        (* CR box: consider changing this once addressable voids are no longer
+           allowed in [[@immediate_all_void_constructor]] arguments. *)
+        let e, layout = lambda_void_of_layout layout in
+        e, addressable layout
       | Ptop | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
       | Punboxed_vector _ | Punboxed_mask | Pbottom | Psplicevar _ ->
         fatal_error "Matching.get_exr_args_constr: non-void layout"

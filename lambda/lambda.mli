@@ -643,6 +643,9 @@ and layout =
   | Pvoid
   | Punboxed_product of layout list
     (** Invariant: the layout list has length >= 2 *)
+  | Paddressable of layout
+    (** Invariant: this constructor is never redundantly applied. I.e.,
+        given [Paddressable l], [not (is_addressable l)] *)
   | Pbottom
   | Psplicevar of Layout_ident.t
 
@@ -757,6 +760,10 @@ val join_value_kind : value_kind -> value_kind -> value_kind
 
 (** Join of two layouts, must be of the same kind. *)
 val join_layout : layout -> layout -> layout
+
+(** [addressable l] is [l] made addressable, without a redundant
+    [Paddressable] when it is already known to be addressable. *)
+val addressable : layout -> layout
 
 val equal_layout : layout -> layout -> bool
 

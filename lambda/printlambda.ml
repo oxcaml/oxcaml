@@ -169,7 +169,7 @@ let locality_mode ppf = function
   | Alloc_heap -> fprintf ppf "heap"
   | Alloc_local -> fprintf ppf "local"
 
-let mixed_block_field_with print_value_kind print_product ppf
+let rec mixed_block_field_with print_value_kind print_product ppf
     (layout : layout) =
   match layout with
   | Pvalue vk -> print_value_kind ppf vk
@@ -188,14 +188,22 @@ let mixed_block_field_with print_value_kind print_product ppf
   | Punboxed_mask -> fprintf ppf "mask"
   | Pvoid -> fprintf ppf "void"
   | Punboxed_product shape -> fprintf ppf "product %a" print_product shape
+  | Paddressable layout ->
+    fprintf ppf "addressable %a"
+      (mixed_block_field_with print_value_kind print_product) layout
   | Psplicevar id -> fprintf ppf "$%a" Layout_ident.print id
   | Ptop -> fprintf ppf "top"
   | Pbottom -> fprintf ppf "bottom"
 
 let rec constructor_mixed_field print_value_kind ppf layout =
+  (* Products are delimited, so that nested products and [addressable] are
+     unambiguous *)
   mixed_block_field_with print_value_kind
-    (Format.pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ",@ ")
-       (constructor_mixed_field print_value_kind))
+    (fun ppf shape ->
+       fprintf ppf "@[<hov 1>(%a)@]"
+         (Format.pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ",@ ")
+            (constructor_mixed_field print_value_kind))
+         shape)
     ppf layout
 
 let constructor_shape print_value_kind ppf shape =
@@ -264,6 +272,7 @@ let rec layout ppf lay_ =
     fprintf ppf "@[<hov 1>#(%a)@]"
       (pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ",@ ") layout)
       layouts
+  | Paddressable l -> fprintf ppf "addressable %a" layout l
   | Psplicevar id -> fprintf ppf "$%a" Layout_ident.print id
 
 let layout_annotation ppf lay_ =
@@ -308,7 +317,7 @@ let return_kind ppf (mode, kind) =
   | Punboxed_or_untagged_integer bi -> fprintf ppf ": %s@ " (unboxed_integer bi)
   | Punboxed_vector bv -> fprintf ppf ": %s@ " (unboxed_vector bv)
   | Punboxed_mask -> fprintf ppf ": unboxed_mask@ "
-  | Punboxed_product _ -> fprintf ppf ": %a@ " layout kind
+  | Punboxed_product _ | Paddressable _ -> fprintf ppf ": %a@ " layout kind
   | Ptop -> fprintf ppf ": top@ "
   | Pbottom -> fprintf ppf ": bottom@ "
   | Pvoid -> fprintf ppf ": void@ "

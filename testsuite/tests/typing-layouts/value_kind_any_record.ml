@@ -49,9 +49,9 @@ let products (r : #(int * float#) t) = r
      (function {nlocal = 0}
        r[value<
           (consts ())
-           (non_consts ([0: product value<int>, float64, value<int>]))>]
+           (non_consts ([0: product (value<int>, float64), value<int>]))>]
        : (consts ())
-          (non_consts ([0: product value<int>, float64, value<int>]))
+          (non_consts ([0: product (value<int>, float64), value<int>]))
        r))
   (apply (field_imm 1 (global Toploop!)) "products" products))
 val products : #(int * float#) t -> #(int * float#) t = <fun>

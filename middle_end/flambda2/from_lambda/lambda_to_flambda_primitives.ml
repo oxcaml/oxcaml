@@ -135,6 +135,7 @@ let convert_block_shape ~machine_width (shape : L.block_shape) ~num_fields =
       | Pvoid -> acc
       | Punboxed_product layouts ->
         List.fold_left collect_value_fields acc layouts
+      | Paddressable layout -> collect_value_fields acc layout
       | Ptop | Punboxed_float _ | Punboxed_or_untagged_integer _
       | Punboxed_vector _ | Punboxed_mask | Pbottom | Psplicevar _ ->
         Misc.fatal_error "convert_block_shape: non-uniform shape"
@@ -1786,9 +1787,10 @@ let block_index_access_offsets_and_kinds ~machine_width layout idx =
       let add x y = H.Binary (Int_arith (Naked_int64, Add), Prim x, y) in
       let offset_from_offset : H.simple_or_prim =
         match leaf with
-        | Pvoid | Punboxed_product _ | Ptop | Pbottom ->
-          (* Products not produced by [L.layout_leaves] *)
-          Misc.fatal_errorf "Unexpected void/product in block index access: %a"
+        | Pvoid | Punboxed_product _ | Paddressable _ | Ptop | Pbottom ->
+          (* Not produced by [L.layout_leaves] *)
+          Misc.fatal_errorf
+            "Unexpected void/product/addressable in block index access: %a"
             Printlambda.layout layout
         (* Values are (values to left) beyond the offset *)
         | Pvalue _ ->
@@ -1919,7 +1921,7 @@ let block_shape_for_boxing ~prim_name (layout : L.layout) : L.layout list =
      unboxed record whose boxed version is mutable. This can unsoundly expose
      the immutable optimizations. *)
   | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
-  | Punboxed_vector _ | Punboxed_mask ->
+  | Punboxed_vector _ | Punboxed_mask | Paddressable _ ->
     [layout]
   | Ptop ->
     Misc.fatal_errorf "block_shape_for_boxing: %s: Ptop layout" prim_name
