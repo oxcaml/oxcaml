@@ -285,6 +285,11 @@ type none_in_quotations_context =
   | Constructor
   | Label
 
+(* Set by [Typemod] once [%intf] has been used in an implementation: maps a
+   name to the interface file if it is one of the interface's values, for a
+   hint when it is unbound. *)
+val intf_omitted_value : (string -> string option) ref
+
 type lookup_error =
   | Unbound_value of Longident.t * unbound_value_hint
   | Unbound_type of Longident.t
@@ -581,6 +586,7 @@ val filter_non_loaded_persistent : (Ident.t -> bool) -> t -> t
 (* Insertion of all fields of a signature. *)
 
 val add_signature: signature -> t -> t
+val add_signature_legacy: signature -> t -> t
 val add_signature_lazy: Subst.Lazy.signature_item list -> t -> t
 
 (* Insertion of all fields of a signature, relative to the given path.

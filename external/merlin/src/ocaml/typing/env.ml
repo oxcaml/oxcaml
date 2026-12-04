@@ -3577,6 +3577,13 @@ let add_modtype_lazy = add_modtype_lazy ?shape:None
 let add_modtype = add_modtype ?shape:None
 let add_module_declaration_lazy ?(arg=false) =
   add_module_declaration_lazy ~arg ?shape:None ?full_env:None ~check:false
+(* Modules of a unit's own interface, as seen from its implementation: at the
+   mode of a compilation unit, not the maximum one. *)
+let add_signature_legacy sg env =
+  let _, env =
+    add_signature Shape.Map.empty None sg ~mode:Mode.With_regionality.legacy env
+  in
+  env
 let add_signature sg env =
   let _, env = add_signature Shape.Map.empty None sg env in
   env
@@ -5587,12 +5594,25 @@ let print_unbound_in_quotation ppf =
   | Label -> fprintf ppf "Label"
   | Constructor -> fprintf ppf "Constructor"
 
+(* Set by [Typemod] once [%intf] has been used: whether a name is a value of the
+   interface (which [%intf] leaves out), and the interface's file name. *)
+let intf_omitted_value : (string -> string option) ref = ref (fun _ -> None)
+
 let report_lookup_error_doc loc env = function
   | Unbound_value(lid, hint) ->
       Location.aligned_error_hint ~loc
         "@{<ralign>Unbound value @}%a" quoted_longident lid
         (spellcheck extract_values env lid)
         ~sub:(
+          (match !intf_omitted_value (Longident.last lid) with
+           | None -> []
+           | Some intf ->
+              [Location.msg
+                 "@[@{<hint>Hint@}: %a is declared in %a,@ but %a does not \
+                  include values:@ define it in this file.@]"
+                 Style.inline_code (Longident.last lid)
+                 Location.Doc.quoted_filename intf
+                 Style.inline_code "[%intf]"]) @
           match hint with
           | No_hint ->[]
           | Missing_rec def_loc ->
