@@ -191,6 +191,7 @@ module Solver = struct
     { env : Env.t option;
       lookup_of_env : Env.t -> Path.t -> constr_decl;
       mode : mode;
+      check_principality : bool;
       provenance : provenance_ctx option;
       on_type_var : Types.type_expr -> unit;
       ty_to_kind : Ldd.node TyTbl.t;
@@ -202,13 +203,15 @@ module Solver = struct
   let global_constr_to_coeffs : (Ldd.node * Ldd.node array) ConstrTbl.t =
     ConstrTbl.create 1
 
-  let create_ctx ~(mode : mode) ~(env : Env.t option)
-      ~(lookup_of_env : Env.t -> Path.t -> constr_decl) =
+  let create_ctx ?(check_principality = true) ~(mode : mode)
+      ~(env : Env.t option) ~(lookup_of_env : Env.t -> Path.t -> constr_decl) ()
+      =
     TyTbl.clear global_ty_to_kind;
     ConstrTbl.clear global_constr_to_coeffs;
     { env;
       lookup_of_env;
       mode;
+      check_principality;
       provenance = None;
       on_type_var = ignore;
       ty_to_kind = global_ty_to_kind;
@@ -567,6 +570,7 @@ module Solver = struct
   (** Compute the kind for [t]. *)
   and kind ?(check_principality = true) ~use_tables (ctx : ctx)
       (ty : Types.type_expr) : Ldd.node =
+    let check_principality = check_principality && ctx.check_principality in
     if check_principality && not (is_principal_type ty)
     then Ldd.const Axis_lattice.top
     else (
@@ -1412,17 +1416,19 @@ let lookup_of_env ~(env : Env.t) (path : Path.t) : Solver.constr_decl =
     ikind
 
 (* Package the above into a full evaluation context. *)
-let create_ctx ~(mode : Solver.mode) ~(env : Env.t option) =
-  Solver.create_ctx ~mode ~env ~lookup_of_env:(fun env path ->
-      lookup_of_env ~env path)
+let create_ctx ?check_principality ~(mode : Solver.mode) ~(env : Env.t option)
+    () =
+  Solver.create_ctx ?check_principality ~mode ~env
+    ~lookup_of_env:(fun env path -> lookup_of_env ~env path)
+    ()
 
 let normalize ~(env : Env.t option) (jkind : Types.jkind_l) : Ldd.node =
-  let ctx = create_ctx ~mode:Solver.Normal ~env in
+  let ctx = create_ctx ~mode:Solver.Normal ~env () in
   Solver.normalize (Solver.ckind_of_jkind ctx jkind)
 
 let type_declaration_ikind ~(env : Env.t option) ~(path : Path.t) :
     Types.constructor_ikind =
-  let ctx = create_ctx ~mode:Solver.Normal ~env in
+  let ctx = create_ctx ~mode:Solver.Normal ~env () in
   let base, coeffs = Solver.constr_kind_poly ctx path in
   constructor_ikind ~base ~coeffs
 
@@ -1491,7 +1497,7 @@ let compute_bound_polys env (super : ('l2 * 'r2) Types.jkind)
     ~(lhs_floor : (Solver.ctx -> Ldd.node option) option)
     ~(lhs : Solver.ctx -> Ldd.node) : subcheck_polys =
   Provenance.reset ();
-  let ctx = create_ctx ~mode:Solver.Normal ~env:(Some env) in
+  let ctx = create_ctx ~mode:Solver.Normal ~env:(Some env) () in
   let super_poly = Solver.ckind_of_jkind ctx super in
   let super_is_constant =
     Ldd.solve_pending ();
@@ -1744,16 +1750,20 @@ let crossing_of_jkind ~(context : Jkind.jkind_context) env
     | Types.Layout _ when with_bounds_is_empty jkind.jkind.with_bounds ->
       Jkind.get_mode_crossing ~context env jkind
     | _ ->
-      let ctx = create_ctx ~mode:Solver.Round_up ~env:(Some env) in
+      let ctx = create_ctx ~mode:Solver.Round_up ~env:(Some env) () in
       let lat = Solver.round_up (Solver.ckind_of_jkind ctx jkind) in
       Axis_lattice.to_mode_crossing lat
 
-let round_up_type env (ty : Types.type_expr) : Axis_lattice.t =
-  let ctx = create_ctx ~mode:Solver.Round_up ~env:(Some env) in
+let round_up_type ?(check_principality = true) env (ty : Types.type_expr) :
+    Axis_lattice.t =
+  let ctx =
+    create_ctx ~check_principality ~mode:Solver.Round_up ~env:(Some env) ()
+  in
   Solver.round_up (Solver.kind ~use_tables:false ctx ty)
 
-let crossing_of_type env (ty : Types.type_expr) : Mode.Crossing.t =
-  let lat = round_up_type env ty in
+let crossing_of_type ?check_principality env (ty : Types.type_expr) :
+    Mode.Crossing.t =
+  let lat = round_up_type ?check_principality env ty in
   Axis_lattice.to_mode_crossing lat
 
 type sub_or_intersect = Jkind.sub_or_intersect
@@ -1949,7 +1959,7 @@ let type_var_requirements ~type_equal ~context ~allow_mutation env ty
       match Jkind.sub_layout_or_error ~context env sub super with
       | Error _ as error -> error
       | Ok () -> (
-        let ctx = create_ctx ~mode:Solver.Normal ~env:(Some env) in
+        let ctx = create_ctx ~mode:Solver.Normal ~env:(Some env) () in
         let super_poly = Solver.normalize (Solver.ckind_of_jkind ctx super) in
         let sub_poly, tvars = Solver.kind_with_type_vars ctx ty in
         if not allow_mutation
@@ -1990,7 +2000,7 @@ let poly_of_type_function_in_identity_env ~(params : Types.type_expr list)
   (* Approximate type-function substitution by evaluating in an identity
      environment, i.e. every constructor contributes an independent rigid
      atom. *)
-  let ctx = create_ctx ~mode:Solver.Normal ~env:None in
+  let ctx = create_ctx ~mode:Solver.Normal ~env:None () in
   let poly = Solver.normalize (Solver.kind ~use_tables:true ctx body) in
   let rigid_vars =
     List.map (fun ty -> Ldd.rigid (Ldd.Name.param (Types.get_id ty))) params
@@ -2030,7 +2040,7 @@ let substitute_decl_ikind_with_lookup
           Ldd.node_of_var (Ldd.rigid (Ldd.Name.katom alias_path))
         | Subst.Ikind_substitution.Lookup_jkind_const jkind_const ->
           let raw =
-            let ctx = create_ctx ~mode:Solver.Normal ~env:None in
+            let ctx = create_ctx ~mode:Solver.Normal ~env:None () in
             Solver.normalize
               (Solver.ckind_of_jkind_desc
                  ~implied_externality:

@@ -66,3 +66,19 @@ let transl_unique_barrier barrier =
 let transl_staticity_mode = function
   | Staticity.Static -> Static
   | Staticity.Dynamic -> Dynamic
+
+let safe_boxing_locality_mode env ~ty ~val_mode =
+  match ty with
+  | None -> alloc_heap
+  | Some ty ->
+    (* Skip the principality check. It overapproximates the crossing of a
+       non-principal type as "crosses nothing", which would box locally here.
+       Type inference is over, so the type's actual crossing is known. *)
+    let crossing = Ctype.crossing_of_ty ~check_principality:false env ty in
+    let areality = Crossing.Axis.Comonadic Areality in
+    if
+      Crossing.Per_axis.le areality
+        (Crossing.proj areality Crossing.max)
+        (Crossing.proj areality crossing)
+    then val_mode
+    else alloc_heap

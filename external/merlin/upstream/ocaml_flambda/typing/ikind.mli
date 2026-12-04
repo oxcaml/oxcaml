@@ -76,7 +76,10 @@ val crossing_of_jkind :
   ('l * 'r) Types.jkind ->
   Mode.Crossing.t
 
-val crossing_of_type : Env.t -> Types.type_expr -> Mode.Crossing.t
+(** The mode crossing of a type. Non-principal types, including those nested in
+    the given type, get trivial crossing, unless [~check_principality:false]. *)
+val crossing_of_type :
+  ?check_principality:bool -> Env.t -> Types.type_expr -> Mode.Crossing.t
 
 val instance_poly_for_jkind' :
   (Types.type_expr list -> Types.type_expr -> Types.type_expr) ref

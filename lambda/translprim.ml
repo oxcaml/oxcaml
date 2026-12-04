@@ -1590,7 +1590,7 @@ let glb_array_type loc t1 t2 =
   | Pintarray, Pintarray -> Pintarray
   | Pfloatarray, Pfloatarray -> Pfloatarray
 
-let glb_array_ref_type loc t1 t2 =
+let glb_array_ref_kind loc t1 t2 =
   let unexpected ?(what="unexpected array kind") () =
     Misc.fatal_errorf "%a: %s in glb: %a, %s"
       Location.print_loc loc
@@ -1875,6 +1875,37 @@ let layout_of_ty_for_idx_set env loc ty =
   let ext = Jkind.get_externality_upper_bound ~context env jkind in
   layout_of_mixed_block_element_for_idx_set ext mbe
 
+(* Specialize the ref kind [rt] and mutability [mut] of a primitive that reads
+   an element of type [elt_ty] from an array of type [array_ty]. [None] if
+   neither changes. *)
+let specialize_array_ref env loc rt mut ~array_ty ~elt_ty =
+  let loc = to_location loc in
+  let array_ref_kind : array_ref_kind =
+    match
+      glb_array_ref_kind loc rt
+        (array_type_kind ~elt_ty:(Some elt_ty) env loc array_ty)
+    with
+    | Pfloatarray_ref mode ->
+      Pfloatarray_ref
+        (safe_boxing_locality_mode env ~ty:(Some elt_ty) ~val_mode:mode)
+    | Pgenarray_ref mode ->
+      Pgenarray_ref (safe_boxing_locality_mode env ~ty:None ~val_mode:mode)
+    | Punspecializedarray_ref _ ->
+      Misc.fatal_error
+        "Translprim.specialize_array_ref: Punspecializedarray_ref"
+    (* These reads don't box. *)
+    | ( Paddrarray_ref | Pgcignorableaddrarray_ref | Pintarray_ref
+      | Punboxedfloatarray_ref _ | Punboxedoruntaggedintarray_ref _
+      | Punboxedvectorarray_ref _ | Punboxedmaskarray_ref
+      | Pgcscannableproductarray_ref _ | Pgcignorableproductarray_ref _ )
+      as ref_kind ->
+      ref_kind
+  in
+  let array_mut = array_type_mut env array_ty in
+  if rt = array_ref_kind && mut = array_mut
+  then None
+  else Some (array_ref_kind, array_mut)
+
 (* Specialize a primitive from available type information. *)
 (* CR layouts v7: This function had a loc argument added just to support the void
    check error message.  Take it out when we remove that. *)
@@ -1927,16 +1958,10 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
       if t = array_type then None
       else Some (Primitive (Parraylength array_type, arity))
     end
-  | Primitive (Parrayrefu (rt, index_kind, mut), arity), p1 :: _ -> begin
-      let loc = to_location loc in
-      let array_ref_type =
-        glb_array_ref_type loc rt
-          (array_type_kind ~elt_ty:(Some res_ty) env loc p1)
-      in
-      let array_mut = array_type_mut env p1 in
-      if rt = array_ref_type && mut = array_mut then None
-      else Some (Primitive (Parrayrefu (array_ref_type, index_kind, array_mut), arity))
-    end
+  | Primitive (Parrayrefu (rt, index_kind, mut), arity), p1 :: _ ->
+      specialize_array_ref env loc rt mut ~array_ty:p1 ~elt_ty:res_ty
+      |> Option.map (fun (rt, mut) ->
+        Primitive (Parrayrefu (rt, index_kind, mut), arity))
   | Primitive (Parraysetu (st, index_kind), arity), p1 :: _ :: p3 :: _ -> begin
       let loc = to_location loc in
       let array_set_type =
@@ -1945,16 +1970,10 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
       if st = array_set_type then None
       else Some (Primitive (Parraysetu (array_set_type, index_kind), arity))
     end
-  | Primitive (Parrayrefs (rt, index_kind, mut), arity), p1 :: _ -> begin
-      let loc = to_location loc in
-      let array_ref_type =
-        glb_array_ref_type loc rt
-          (array_type_kind ~elt_ty:(Some res_ty) env loc p1)
-      in
-      let array_mut = array_type_mut env p1 in
-      if rt = array_ref_type && mut = array_mut then None
-      else Some (Primitive (Parrayrefs (array_ref_type, index_kind, array_mut), arity))
-    end
+  | Primitive (Parrayrefs (rt, index_kind, mut), arity), p1 :: _ ->
+      specialize_array_ref env loc rt mut ~array_ty:p1 ~elt_ty:res_ty
+      |> Option.map (fun (rt, mut) ->
+        Primitive (Parrayrefs (rt, index_kind, mut), arity))
   | Primitive (Parraysets (st, index_kind), arity), p1 :: _ :: p3 :: _ -> begin
       let loc = to_location loc in
       let array_set_type =

@@ -917,9 +917,11 @@ val print_global_state : Format.formatter -> global_state -> unit
 (** Get the crossing of a jkind  *)
 val crossing_of_jkind : Env.t -> 'd Types.jkind -> Mode.Crossing.t
 
-(** Get the crossing of a type wrapped in modalities. Non-principal types get
-    trivial crossing. *)
+(** Get the crossing of a type wrapped in modalities. Non-principal types,
+  including those nested in the given type, get trivial crossing, unless
+  [~check_principality:false]. *)
 val crossing_of_ty :
+  ?check_principality:bool ->
   Env.t ->
   ?modalities:Mode.Modality.Const.t ->
   Types.type_expr ->
