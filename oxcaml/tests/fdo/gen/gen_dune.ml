@@ -340,16 +340,26 @@ module Traced = struct
   (* The trace, in the format of perf script. *)
   let lbr t = path t ".lbr"
 
+  let cmx t source = t.dir ^ "/" ^ Filename.chop_extension source ^ ".cmx"
+
+  (* Another module of the program, without counters. *)
+  let compile_without_metadata t source =
+    compile ~output:(cmx t source) ["-O3"] source
+
   let compile t =
-    compile ~output:(path t ".cmx")
-      ["-O3"; "-fdo-metadata"; "-fdo-metadata-names"]
+    compile ~output:(cmx t t.source)
+      ["-O3"; "-fdo-metadata"; "-fdo-metadata-names"; "-I"; t.dir]
       t.source
 
-  (* Links the program and runs it, printing its result. *)
-  let run t =
+  (* Links the program, with the modules compiled without metadata first, and
+     runs it, printing its result. *)
+  let run ?(without_metadata = []) t =
     [ Link
         { flags = ["-ccopt"; "-no-pie"];
-          objects = ["%{dep:tools/singlestep_profiler.o}"; path t ".cmx"];
+          objects =
+            "%{dep:tools/singlestep_profiler.o}"
+            :: List.map (cmx t) without_metadata
+            @ [cmx t t.source];
           exe = exe t
         };
       Run [exe t; lbr t] ]
@@ -460,9 +470,11 @@ let tests =
       ~print:["actions.ml"];
     (* The decisions of the decoder for each sample of a trace. *)
     (let traced = { Traced.dir = "decode_trace"; source = "decode_trace.ml" } in
+     let fold = "decode_trace_fold.ml" in
      dumps "decode_trace" ~platform:Linux_amd64
-       [Traced.compile traced]
-       (Traced.run traced @ [Traced.decode traced ["-dump-trace"]]));
+       [Traced.compile_without_metadata traced fold; Traced.compile traced]
+       (Traced.run traced ~without_metadata:[fold]
+       @ [Traced.decode traced ["-dump-trace"]]));
     Codegen
       { sources =
           [ "body_hash.ml";

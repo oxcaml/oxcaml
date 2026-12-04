@@ -18,9 +18,10 @@ let[@inline never] fail x = if x > 0 then raise Exit else x
 
 let[@inline never] protected x = try fail x with Exit -> -1
 
-(* A callback through the stdlib, which has no counters. *)
+(* A callback through code without counters. Not the stdlib's, whose code
+   depends on how it was built (e.g. with AddressSanitizer). *)
 let[@inline never] callback l =
-  (List.fold_left [@inlined never]) (fun acc x -> acc + leaf x) 0 l
+  (Decode_trace_fold.fold_left [@inlined never]) (fun acc x -> acc + leaf x) 0 l
 
 (* Inlined: no call happens, so its counters carry the call site as static
    context. *)
