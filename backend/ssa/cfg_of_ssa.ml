@@ -187,6 +187,10 @@ let comparison_test (cond : value) ~true_label ~false_label :
     Some (Cfg.Parity_test { ifso = false_label; ifnot = true_label }, args)
   | _ -> None
 
+let fused_branch_args cond =
+  comparison_test cond ~true_label:Label.none ~false_label:Label.none
+  |> Option.map snd
+
 (* Fusing a comparison into a branch keeps the comparison's args live until the
    branch. Values may be local, and must not be GC roots once their region has
    ended. Derived pointers must not be live across a GC. *)
@@ -706,11 +710,8 @@ let collect_fused_comparisons env =
         (Block.body block))
     (Ssa.blocks env.ssa_graph);
   let can_fuse (block : block) (index : value) =
-    match
-      ( index,
-        comparison_test index ~true_label:Label.none ~false_label:Label.none )
-    with
-    | Res (cond_op, _), Some (_, args) ->
+    match index, fused_branch_args index with
+    | Res (cond_op, _), Some args ->
       can_keep_args_live args
         ~def_block:(Instruction.Id.Tbl.find op_blocks cond_op.id)
         ~cond_op ~branch_block:block
