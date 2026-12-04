@@ -229,6 +229,7 @@ let extern_repr_of_native_repr:
   | Raw_pointer, _ -> Raw_pointer
   | Unpacked_product sort, _ ->
     Unpacked_product sort
+  | Repr_never_returns, _ -> Repr_never_returns
 
 let sort_of_native_repr ~poly_sort repr =
   match extern_repr_of_native_repr ~poly_sort repr with
@@ -237,6 +238,8 @@ let sort_of_native_repr ~poly_sort repr =
      Unboxed_vector _ | Unboxed_mask) ->
     Jkind.Sort.Const.scannable
   | Raw_pointer -> Jkind.Sort.Const.(product [scannable; bits64])
+  | Repr_never_returns ->
+    Misc.fatal_error "A primitive that never returns has no result sort"
 
 let sort_of_native_repr_or_elided ~poly_sort = function
   | Elided_void -> Jkind.Sort.Const.void
@@ -2693,6 +2696,7 @@ let transl_primitive
   let error_loc = to_location loc in
   let rec make_params ty repr_args repr_res =
     match repr_args, repr_res with
+    | [], (_, Primitive.Repr_never_returns) -> [], Lambda.layout_bottom
     | [], (_, res_repr) ->
       let res_sort = sort_of_native_repr res_repr ~poly_sort in
       [], Typeopt.layout env error_loc res_sort ty

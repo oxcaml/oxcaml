@@ -1179,7 +1179,8 @@ let extern_repr_involves_split_vectors (repr : L.extern_repr) =
     sort_involves_split_vectors sort
   | Unboxed_vector (Boxed_vec256 | Boxed_vec512) | Unboxed_mask -> true
   | Unboxed_vector Boxed_vec128
-  | Unboxed_float _ | Unboxed_or_untagged_integer _ | Raw_pointer ->
+  | Unboxed_float _ | Unboxed_or_untagged_integer _ | Raw_pointer
+  | Repr_never_returns ->
     false
 
 let ccall_involves_split_vectors (desc : L.external_call_description) =
@@ -1265,7 +1266,8 @@ let split_vectors_in_ccall ~loc (desc : L.external_call_description) args =
     | Unboxed_mask ->
       [(mode, L.Same_as_ocaml_repr S.bits64), L.Lprim (Punbox_mask, [arg], loc)]
     | Unboxed_vector Boxed_vec128
-    | Unboxed_float _ | Unboxed_or_untagged_integer _ | Raw_pointer ->
+    | Unboxed_float _ | Unboxed_or_untagged_integer _ | Raw_pointer
+    | Repr_never_returns ->
       [(mode, repr), arg]
   in
   let native_repr_args, args =
@@ -1311,8 +1313,8 @@ let split_vectors_in_ccall ~loc (desc : L.external_call_description) args =
         loc )
   | ( _,
       ( Unboxed_vector Boxed_vec128
-      | Unboxed_float _ | Unboxed_or_untagged_integer _ | Raw_pointer ) ) as
-    native_repr_res ->
+      | Unboxed_float _ | Unboxed_or_untagged_integer _ | Raw_pointer
+      | Repr_never_returns ) ) as native_repr_res ->
     ccall native_repr_res
 
 let transform_primitive0 env (prim : L.primitive) args loc =

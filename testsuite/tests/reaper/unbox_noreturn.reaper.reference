@@ -4,8 +4,8 @@ let code run_0 deleted in
 let code loopify(never) size(3) newer_version_of(`fn[unbox_noreturn.ml:15,7--28]_2`)
       `fn[unbox_noreturn.ml:15,7--28]_2_1` (x : imm tagged)
         my_closure &my_alloc_region my_depth
-        : val =
-  goto exn pop(reraise exn) ($Stdlib.camlStdlib__Exit1460_42)
+        : any =
+  goto exn pop(reraise exn) ($Stdlib.camlStdlib__Exit1458_42)
 in
 let $`fn[unbox_noreturn.ml:15,7--28]_2` =
   closure `fn[unbox_noreturn.ml:15,7--28]_2_1`

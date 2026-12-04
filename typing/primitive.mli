@@ -54,6 +54,7 @@ type native_repr =
       [bits64] byte offset, passed to C as a single raw pointer
       (base + offset).  Written [[@fat_ptr]].  Only allowed on arguments
       of [@@noalloc] externals. *)
+  | Repr_never_returns
 (* CR mshinwell/ccasinghino: should we actually use
    "any_locality_mode Scalar.Integral.Width.t" here rather than defining an
    additional unboxed_or_untagged_integer type? *)
@@ -170,6 +171,10 @@ val prim_has_valid_reprs : loc:Location.t -> description -> unit
     a primitive here is unsound; see [Note regarding jkind checks on external
     declarations] in [typedecl.ml]. *)
 val prim_can_contain_layout_any : description -> bool
+
+(** Whether the named primitive is a raise variant, which never returns
+    normally. Such primitives may declare a result of layout [any]. *)
+val prim_name_never_returns : string -> bool
 
 type wrong_repr_error =
   | Expected_value_prim
