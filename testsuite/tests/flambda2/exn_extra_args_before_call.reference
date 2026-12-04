@@ -1,0 +1,7 @@
+field: 5
+reference: 6
+array element: 7
+let mutable: 8
+two variables: 19
+immutable field: 11
+gadt: 24
