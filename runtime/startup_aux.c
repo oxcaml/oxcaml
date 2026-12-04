@@ -31,6 +31,7 @@
 #endif
 #include "caml/gc_stats.h"
 #include "caml/osdeps.h"
+#include "caml/runtime_events.h"
 #include "caml/shared_heap.h"
 #include "caml/startup_aux.h"
 #include "caml/signals.h"
@@ -324,6 +325,10 @@ CAMLexport void caml_shutdown(void)
   call_registered_value("Thread.at_shutdown");
   if (!caml_domain_alone()) {
     caml_gc_log("Some domains have not been joined prior to shutdown");
+    /* Tear the runtime events ring down while this domain can still run a
+       STW section. [caml_stop_all_domains] releases the domain lock and
+       leaves the STW machinery unusable. */
+    CAML_RUNTIME_EVENTS_DESTROY();
     caml_stop_all_domains();
   } else {
     /* These calls are not safe to use if there are domains left running */
