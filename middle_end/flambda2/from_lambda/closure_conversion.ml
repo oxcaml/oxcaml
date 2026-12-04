@@ -345,6 +345,12 @@ let find_value_approximation_through_symbol acc env simple =
     Acc.find_symbol_approximation acc sym
   | approx -> approx
 
+let jsir_forbids_inlining ~free_names_of_body =
+  Clflags.target_is_jsir ()
+  && (Name_occurrences.contains_slots_in_normal_declarations free_names_of_body
+     || Name_occurrences.contains_slots_in_normal_projections free_names_of_body
+     )
+
 module Inlining = struct
   include Closure_conversion_aux.Inlining
 
@@ -361,7 +367,7 @@ module Inlining = struct
     | None | Some (Unknown _) ->
       Inlining_report.record_decision_at_call_site_for_unknown_function ~tracker
         ~apply ~pass:After_closure_conversion ();
-      Not_inlinable
+      Not_inlinable Unused_because_function_unknown
     | Some (Value_symbol _)
     | Some (Value_const _)
     | Some (Block_approximation _) ->
@@ -381,7 +387,7 @@ module Inlining = struct
           ~callee:(Inlining_history.Absolute.empty compilation_unit)
           ~are_rebuilding_terms ~inlined_forwarded_from:None
           Definition_says_not_to_inline;
-        Not_inlinable)
+        Not_inlinable Unused_because_function_unknown)
       else
         (* These calculations are all in terms of non-unarized parameters. *)
         let params_length_from_code_metadata =
@@ -404,7 +410,19 @@ module Inlining = struct
           match inlined_call with
           | Never_inlined ->
             ( Call_site_inlining_decision_type.Never_inlined_attribute,
-              Not_inlinable )
+              Not_inlinable Unused_because_function_unknown )
+          | Always_inlined _ | Hint_inlined | Default_inlined | Forward_inlined
+          | Unroll _
+            when jsir_forbids_inlining
+                   ~free_names_of_body:(Code.free_names_of_params_and_body code)
+            ->
+            (* Normally [close_one_function] gives [Jsir_inlining_disabled] to
+               such code, so it should not be present here. However for code
+               imported from other units [Acc.approximation_for_external_symbol]
+               recomputes the decision from [inline] and [cost_metrics] without
+               the JSIR restriction. *)
+            ( Call_site_inlining_decision_type.Jsir_inlining_disabled,
+              Not_inlinable Jsir_inlining_disabled )
           | Always_inlined _ | Hint_inlined ->
             Call_site_inlining_decision_type.Attribute_always, Inlinable code
           | Default_inlined | Forward_inlined | Unroll _ ->
@@ -2036,35 +2054,25 @@ let close_exact_or_unknown_apply acc env
         ~probe ~position ~yielding
         ~relative_history:(Env.relative_history_from_scoped ~loc env)
     in
-    if Flambda_features.classic_mode ()
-    then
-      if Clflags.target_is_jsir ()
-      then
+    if not (Flambda_features.classic_mode ())
+    then Expr_with_acc.create_apply acc apply
+    else
+      match Inlining.inlinable env apply callee_approx with
+      | Not_inlinable use_info ->
         let apply =
           Apply.with_inlined_attribute apply
-            (Inlined_attribute.with_use_info (Apply.inlined apply)
-               Jsir_inlining_disabled)
+            (Inlined_attribute.with_use_info (Apply.inlined apply) use_info)
         in
         Expr_with_acc.create_apply acc apply
-      else
-        match Inlining.inlinable env apply callee_approx with
-        | Not_inlinable ->
-          let apply =
-            Apply.with_inlined_attribute apply
-              (Inlined_attribute.with_use_info (Apply.inlined apply)
-                 Unused_because_function_unknown)
-          in
-          Expr_with_acc.create_apply acc apply
-        | Inlinable func_desc ->
-          let acc = Acc.mark_continuation_as_untrackable continuation acc in
-          let acc =
-            Acc.mark_continuation_as_untrackable
-              (Exn_continuation.exn_handler apply_exn_continuation)
-              acc
-          in
-          Inlining.inline acc ~apply ~apply_depth:(Env.current_depth env)
-            ~func_desc
-    else Expr_with_acc.create_apply acc apply
+      | Inlinable func_desc ->
+        let acc = Acc.mark_continuation_as_untrackable continuation acc in
+        let acc =
+          Acc.mark_continuation_as_untrackable
+            (Exn_continuation.exn_handler apply_exn_continuation)
+            acc
+        in
+        Inlining.inline acc ~apply ~apply_depth:(Env.current_depth env)
+          ~func_desc
 
 let close_apply_cont acc env ~dbg cont trap_action args : Expr_with_acc.t =
   let acc, args = find_simples acc env args in
@@ -3167,7 +3175,14 @@ let close_one_function acc ~code_id ~external_env ~by_function_slot
   in
   let inlining_decision =
     if Flambda_features.classic_mode ()
-    then Inlining.definition_inlining_decision inline cost_metrics
+    then
+      (* This is the only inlining decision that will ever be made for this
+         function, so it must take the JSIR restriction into account. In
+         simplify mode the restriction is instead applied at each call site (see
+         [Call_site_inlining_decision]). *)
+      if jsir_forbids_inlining ~free_names_of_body
+      then Function_decl_inlining_decision_type.Jsir_inlining_disabled
+      else Inlining.definition_inlining_decision inline cost_metrics
     else if stub
     then Function_decl_inlining_decision_type.Stub
     else Function_decl_inlining_decision_type.Not_yet_decided

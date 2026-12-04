@@ -458,9 +458,75 @@ let make_decision0 dacc ~simplify_expr ~rebuild_expr ~function_type ~apply
             else do_not_inline Unrolling_depth_exceeded
           | `Always -> inline_if_code_present Attribute_always)))
 
+(* When translating to JSIR, we currently require that: 1) each [Code_id.t] is
+   only used by a single [Set_of_closures.t], and 2) functions only project from
+   its own closure.
+
+   Thus, we ensure that: 1) code bodies that defines its own set of closures
+   must not be inlined, and 2) all the fields of the type of a closure must be
+   aliased to names that are in name mode normal for it to be inlined. *)
+let jsir_allows_inlining dacc ~apply code =
+  let free_names = Code.free_names_of_params_and_body code in
+  if Name_occurrences.contains_slots_in_normal_declarations free_names
+  then false
+  else
+    let function_slots =
+      Name_occurrences.function_slots_in_normal_projections free_names
+    in
+    let value_slots =
+      Name_occurrences.value_slots_in_normal_projections free_names
+    in
+    if
+      Function_slot.Set.is_empty function_slots
+      && Value_slot.Set.is_empty value_slots
+    then true
+    else
+      match Apply.callee apply with
+      | None -> false
+      | Some callee ->
+        let typing_env = DA.typing_env dacc in
+        let callee_ty = T.alias_type_of Flambda_kind.value callee in
+        let is_known (result : Simple.t T.meet_shortcut) =
+          match result with
+          | Known_result _ -> true
+          | Need_meet | Invalid -> false
+        in
+        Function_slot.Set.for_all
+          (fun function_slot ->
+            is_known
+              (T.meet_project_function_slot_simple
+                 ~min_name_mode:Name_mode.normal typing_env callee_ty
+                 function_slot))
+          function_slots
+        && Value_slot.Set.for_all
+             (fun value_slot ->
+               is_known
+                 (T.meet_project_value_slot_simple
+                    ~min_name_mode:Name_mode.normal typing_env callee_ty
+                    value_slot))
+             value_slots
+
 let make_decision dacc ~simplify_expr ~rebuild_expr ~function_type ~apply
     ~return_arity : Call_site_inlining_decision_type.t =
-  if Clflags.target_is_jsir ()
+  (* This check comes first so that it applies regardless of how
+     [make_decision0] decides to inline, including for [@inlined] and
+     [@unrolled] attributes and for stubs. *)
+  let jsir_forbids_inlining =
+    Clflags.target_is_jsir ()
+    && (match Apply.inlined apply with
+      | Never_inlined | Forward_inlined ->
+        (* Let [make_decision0] report the attribute as the reason. *)
+        false
+      | Default_inlined | Unroll _ | Always_inlined _ | Hint_inlined -> true)
+    &&
+    match DE.find_code_exn (DA.denv dacc) (FT.code_id function_type) with
+    | exception Not_found -> false (* [make_decision0] will handle this *)
+    | code_or_metadata -> (
+      match Code_or_metadata.view code_or_metadata with
+      | Metadata_only _ -> false
+      | Code_present code -> not (jsir_allows_inlining dacc ~apply code))
+  in
+  if jsir_forbids_inlining
   then Jsir_inlining_disabled
   else
     make_decision0 dacc ~simplify_expr ~rebuild_expr ~function_type ~apply

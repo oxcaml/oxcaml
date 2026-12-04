@@ -132,8 +132,9 @@ let report_decision ppf t =
       large_functor_size
   | Recursive -> Format.fprintf ppf "this@ function@ is@ recursive"
   | Jsir_inlining_disabled ->
-    Format.fprintf ppf
-      "function@ inlining@ is@ disabled@ for@ Js_of_ocaml@ translation"
+    Format.pp_print_text ppf
+      "the function's body defines closures or reads values from its closure, \
+       which prevents inlining in classic mode when compiling to Js_of_ocaml"
 
 type inlining_behaviour =
   | Cannot_be_inlined

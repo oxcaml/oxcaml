@@ -141,6 +141,27 @@ When the callee is unknown, the generic application of `js_of_ocaml` and `wasm_o
 For example, given `let[@inline never] g (v : void) (w : void) = print_string "g"; 1` and `let[@inline never] partial2 (k : void -> void -> int) = let p = k (void ()) in print_string "a"; p (void ())`, `print_int (partial2 g)` prints `ga1` instead of `ag1` (and fails at runtime with the JavaScript target).
 Functions with at least one non-void parameter are unaffected.
 
+## Inlining
+Each function slot and value slot is translated to a single JavaScript variable, which is bound where the
+corresponding set of closures is defined and read wherever the slot is projected. This restricts which calls Flambda
+can inline when compiling to JSIR (see `Call_site_inlining_decision`):
+
+- A function whose body defines a set of closures is never inlined, since the copy of the body would bind the same
+  JavaScript variables a second time.
+- The variable of a slot is only in scope where its set of closures is defined, which includes the bodies of the
+  functions of the set, but inlining moves the slot projections of the body to the call site. As such, a call is only
+  inlined if every slot projected in the function's body is known at the call site to be equal to a variable, symbol
+  or constant available there. Simplifying the inlined body then removes all of these projections. In particular,
+  functions whose bodies project no slots can be inlined anywhere, and local functions can be inlined where the
+  variables they capture are in scope.
+
+At call sites where this is not the case, `[@inline]`, `[@inlined]`, `[@inlined hint]` and `[@unrolled n]` are
+ignored. `[@inline never]` and `[@inlined never]` work as usual.
+
+Classic mode does not simplify the bodies that it inlines, and makes its decision once, during closure conversion.
+It is therefore more conservative: it only inlines functions whose bodies mention no slots at all. For example, a
+function that defines a constant local closure which is later lifted to a symbol is still never inlined.
+
 ## External stub behaviour
 For `external` declarations containing both bytecode and native names, the JSIR pass uses the **bytecode** name for most cases, and such JavaScript stubs are compatible with the existing `js_of_ocaml` stubs.
 However, when **unboxed products** are involved (as arguments or return type), we instead use the **native** name. In this case, we use a slightly different convention to that of both existing JS/bytecode stubs and native C stubs:

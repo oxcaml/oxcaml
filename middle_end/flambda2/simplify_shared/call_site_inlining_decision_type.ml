@@ -230,8 +230,10 @@ let rec report_reason fmt t =
       (if is_a_functor then "functor" else "function")
       Cost_metrics.print cost_metrics evaluated_to threshold
   | Jsir_inlining_disabled ->
-    Format.fprintf fmt
-      "function@ inlining@ is@ disabled@ for@ Js_of_ocaml@ translation"
+    Format.pp_print_text fmt
+      "the function's body defines closures, or reads values from its closure \
+       that are not known to be available at the call site, which prevents \
+       inlining when compiling to Js_of_ocaml"
 
 let report fmt t =
   Format.fprintf fmt

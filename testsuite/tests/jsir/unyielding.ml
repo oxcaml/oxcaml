@@ -38,7 +38,7 @@ let[@inline never] add a b = a + b
 
 let inc = add 1
 
-let[@inline never] partial_app () = inc 5
+let[@inline never] partial_app () = (inc [@inlined never]) 5
 
 let () =
   let _ = opaque (call_unyielding ()) in
