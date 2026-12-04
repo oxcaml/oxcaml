@@ -1400,13 +1400,6 @@ and cps_function env ~fid ~fuid ~let_bound ~(recursive : Recursive.t)
     ({ kind; params; return; body; attr; loc; mode; ret_mode; yielding = _ } as
      func :
       L.lfunction) : Function_decl.t =
-  let fdo =
-    Option.map
-      (fun fdo ->
-        let binder = if let_bound then Some fid else None in
-        Fdo_from_lambda_env.enter_function fdo ~binder func)
-      (Env.fdo env)
-  in
   let contains_no_escaping_local_allocs =
     match ret_mode with Not_alloc_stack -> true | Maybe_alloc_stack -> false
   in
@@ -1616,7 +1609,12 @@ and cps_function env ~fid ~fuid ~let_bound ~(recursive : Recursive.t)
     Env.create ~current_unit:(Env.current_unit env)
       ~machine_width:(Env.machine_width env) ~return_continuation:body_cont
       ~exn_continuation:body_exn_cont ~my_region:my_region_stack_elt
-      ~my_alloc_region ~fdo
+      ~my_alloc_region
+  in
+  let new_env =
+    Env.fdo_enter_function new_env ~parent:env
+      ~binder:(if let_bound then Some fid else None)
+      func
   in
   let exn_continuation : IR.exn_continuation =
     { exn_handler = body_exn_cont; extra_args = [] }
@@ -1696,10 +1694,7 @@ and cps_function env ~fid ~fuid ~let_bound ~(recursive : Recursive.t)
     let ccenv = CCenv.set_not_at_toplevel ccenv in
     cps_tail acc new_env ccenv body body_cont body_exn_cont
   in
-  let fdo_entry_annotation =
-    Option.fold ~none:Fdo_annotation.With_body_hash.empty
-      ~some:Fdo_from_lambda_env.entry_annotation fdo
-  in
+  let fdo_entry_annotation = Env.fdo_entry_annotation new_env in
   Function_decl.create ~let_rec_ident:(Some fid) ~let_rec_uid:fuid
     ~function_slot ~kind ~params ~params_arity ~removed_params ~return
     ~calling_convention ~return_continuation:body_cont ~exn_continuation
@@ -1969,16 +1964,12 @@ let lambda_to_flambda ~mode ~machine_width ~big_endian ~cmx_loader
   let toplevel_my_alloc_region =
     Ident.create_local "toplevel_my_alloc_region"
   in
-  let fdo =
-    if Flambda_features.fdo_counters ()
-    then Some (Fdo_from_lambda_env.toplevel compilation_unit lam)
-    else None
-  in
   let env =
     Env.create ~current_unit:compilation_unit ~machine_width
       ~return_continuation ~exn_continuation ~my_region:None
-      ~my_alloc_region:toplevel_my_alloc_region ~fdo
+      ~my_alloc_region:toplevel_my_alloc_region
   in
+  let env = Env.fdo_enter_toplevel env lam in
   let program acc ccenv =
     cps_tail acc env ccenv lam return_continuation exn_continuation
   in

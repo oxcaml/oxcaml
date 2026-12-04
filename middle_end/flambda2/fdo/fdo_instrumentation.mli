@@ -27,8 +27,7 @@
  ******************************************************************************)
 
 (** Handles inserting FDO counters for calls and switch arms of a function. The
-    functions provided are called (via [Fdo_from_lambda_env]) during the
-    translation from Lambda. *)
+    functions provided are called during the translation from Lambda. *)
 
 type t
 
