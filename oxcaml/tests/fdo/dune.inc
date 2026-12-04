@@ -836,9 +836,9 @@
    (setenv
     OCAMLPARAM
     ""
-    (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan -O3
-     -fdo-metadata -fdo-metadata-names -color never -o specialize/specialize.cmx
-     specialize.ml))
+    (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
+     -no-cfg-stack-checks -O3 -fdo-metadata -fdo-metadata-names -I specialize
+     -color never -o specialize/specialize.cmx specialize.ml))
    (with-stdout-to
     specialize.output.corrected
     (progn
@@ -875,9 +875,9 @@
    (setenv
     OCAMLPARAM
     ""
-    (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan -O3
-     -fdo-metadata -fdo-metadata-names -color never -o jump_table/jump_table.cmx
-     jump_table.ml))
+    (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
+     -no-cfg-stack-checks -O3 -fdo-metadata -fdo-metadata-names -I jump_table
+     -color never -o jump_table/jump_table.cmx jump_table.ml))
    (with-stdout-to
     jump_table.output.corrected
     (progn
