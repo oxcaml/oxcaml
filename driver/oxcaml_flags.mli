@@ -248,6 +248,7 @@ module Flambda2 : sig
     val simplified : bool ref
     val simplify : bool ref
     val reaper : bool ref
+    val code_sizes : bool ref
   end
 
   module Expert : sig

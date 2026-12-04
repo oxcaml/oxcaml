@@ -177,6 +177,8 @@ let fexpr_print_branch_annotations () =
 let fexpr_print_fdo_counters () =
   !Oxcaml_flags.Flambda2.Dump.fexpr_print_fdo_counters
 
+let dump_code_sizes () = !Oxcaml_flags.Flambda2.Dump.code_sizes
+
 type pass = Oxcaml_flags.Flambda2.Dump.pass =
   | Last_pass
   | This_pass of string
