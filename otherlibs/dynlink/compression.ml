@@ -2,7 +2,7 @@
 (*                                                                        *)
 (*                                 OCaml                                  *)
 (*                                                                        *)
-(*        Xavier Leroy, College de France and Inria project Cambium       *)
+(*        Xavier Leroy, Collège de France and Inria project Cambium       *)
 (*                                                                        *)
 (*   Copyright 2023 Institut National de Recherche en Informatique et     *)
 (*     en Automatique.                                                    *)
@@ -13,23 +13,13 @@
 (*                                                                        *)
 (**************************************************************************)
 
-val output_value : out_channel -> 'a -> unit
-(** [Compression.output_value chan v] writes the representation of [v] on
-    channel [chan].
+(* This is a copy of [utils/compression.ml] without the reference to the
+   primitive, so that dynlink.cmxa doesn't need to link with -lcomprmarsh.
+   This disappears when dynlink_compilerlibs is removed, which is a prereq
+   for having actual marshalled compression. *)
 
-    If compression is supported, the marshaled data representing value [v] is
-    compressed before being written to [chan].
+let compression_supported = false
 
-    If compression is not supported, this function behaves like
-    {!Stdlib.output_value}. *)
+let output_value oc v = Stdlib.output_value oc v
 
-val input_value : in_channel -> 'a
-(** [Compression.input_value chan] reads from [chan] the byte representation of
-    a structured value, as produced by [Compression.output_value], and
-    reconstructs and returns the corresponding value.
-
-    If compression is not supported, this function behaves like
-    {!Stdlib.input_value}. *)
-
-val compression_supported : bool
-(** Reports whether compression is supported. *)
+let input_value = Stdlib.input_value
