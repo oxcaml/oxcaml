@@ -1,0 +1,23 @@
+(lang dune 3.20)
+
+; Stand-ins for the private dependencies of js_of_ocaml, and for OxCaml's
+; ppxlib_ast, when building js_of_ocaml with upstream OCaml (see
+; jsoo-build-boot in the top-level Makefile).
+
+(package
+ (name ppxlib_ast))
+
+(package
+ (name oxcaml_private_cmdliner))
+
+(package
+ (name oxcaml_private_menhirlib))
+
+(package
+ (name oxcaml_private_sedlex))
+
+(package
+ (name oxcaml_private_sedlex_ppx))
+
+(package
+ (name oxcaml_private_yojson))

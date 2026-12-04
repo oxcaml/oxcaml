@@ -1,0 +1,4 @@
+(library
+ (name oxcaml_private_cmdliner)
+ (public_name oxcaml_private_cmdliner)
+ (libraries cmdliner))

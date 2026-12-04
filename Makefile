@@ -329,8 +329,30 @@ ppxlib-jane-build-boot:
 	  --build-dir="$(CURDIR)/_build/ppxlib-jane-boot" \
 	  @default
 
+JSOO_BOOT_PACKAGES = js_of_ocaml-compiler,js_of_ocaml-runtime,js_of_ocaml,js_of_ocaml-ppx,wasm_of_ocaml-compiler,js_of_ocaml-toplevel
+
+# Stand-ins for js_of_ocaml's private dependencies and for OxCaml's
+# ppxlib_ast, which re-export the upstream packages under the library names
+# that js_of_ocaml uses. jsoo-build-boot puts the findlib tree that building
+# them lays out (install/default/lib in their build directory) on OCAMLPATH.
+jsoo_boot_deps_root = external/patches/unprivatize-upstream-jsoo-deps
+jsoo_boot_deps_build = $(CURDIR)/_build/jsoo-boot-deps
+
+.PHONY: jsoo-build-boot
+jsoo-build-boot:
+	mkdir -p _build
+	$(dune) build \
+	  --root=$(jsoo_boot_deps_root) \
+	  --build-dir="$(jsoo_boot_deps_build)" \
+	  --promote-install-files=false @install
+	OCAMLPATH="$(jsoo_boot_deps_build)/install/default/lib$${OCAMLPATH:+:$$OCAMLPATH}" \
+	$(dune) build \
+	  --root=external/js_of_ocaml \
+	  --build-dir="$(CURDIR)/_build/jsoo-boot" \
+	  --only-packages="$(JSOO_BOOT_PACKAGES)" @install
+
 .PHONY: ast-dependent-libs-build-boot
-ast-dependent-libs-build-boot: ppxlib-jane-build-boot
+ast-dependent-libs-build-boot: ppxlib-jane-build-boot jsoo-build-boot
 
 $(ast_dependent_libs_deps)/ppx_derivers: src_var = PPXLIB_PPX_DERIVERS_SRC
 $(ast_dependent_libs_deps)/sexp_type: src_var = PPXLIB_SEXP_TYPE_SRC

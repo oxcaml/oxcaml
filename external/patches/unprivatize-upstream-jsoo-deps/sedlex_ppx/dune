@@ -1,0 +1,7 @@
+(library
+ (name oxcaml_private_sedlex_ppx)
+ (public_name oxcaml_private_sedlex_ppx)
+ (kind ppx_rewriter)
+ (modules)
+ (libraries sedlex.ppx)
+ (library_flags -linkall))
