@@ -88,6 +88,7 @@ type error =
     Repeated_parameter
   | Duplicate_constructor of string
   | Too_many_constructors
+  | Too_many_constructors_for_jsir
   | Duplicate_label of string
   | Unboxed_atomic_label
   | Recursive_abbrev of string * Env.t * reaching_type_path
@@ -985,6 +986,10 @@ let check_imprecise_type_param_annotation env (cty, _) annotated_jkind =
     end
   | _ -> ()
 
+(* The JSIR targets assume that the immediate of a constant constructor fits in
+   31 bits. *)
+let max_constructors_for_jsir = 1 lsl 30
+
 let transl_declaration env sdecl (id, uid) =
   (* Bind type parameters *)
   Ctype.with_local_level begin fun () ->
@@ -1141,6 +1146,10 @@ let transl_declaration env sdecl (id, uid) =
             (List.filter (fun cd -> cd.pcd_args <> Pcstr_tuple []) scstrs)
            > (Config.max_tag + 1) then
           Error.log_and_raise sdecl.ptype_loc Too_many_constructors;
+        if Clflags.target_is_jsir ()
+           && List.compare_length_with scstrs max_constructors_for_jsir > 0
+        then
+          Error.log_and_raise sdecl.ptype_loc Too_many_constructors_for_jsir;
         let make_cstr scstr =
           let name = Ident.create_local scstr.pcd_name.txt in
           let attributes = scstr.pcd_attributes in
@@ -5795,6 +5804,12 @@ let report_error ~loc = function
       "Too many non-constant constructors@ \
        -- maximum is %i non-constant constructors@]"
       (Config.max_tag + 1)
+  | Too_many_constructors_for_jsir ->
+      Location.errorf ~loc
+      "Too many constructors@ \
+       -- maximum is %i constructors@ \
+       for the js_of_ocaml and wasm_of_ocaml targets"
+      max_constructors_for_jsir
   | Duplicate_label s ->
       Location.errorf "Two labels are named %a" Style.inline_code s
   | Unboxed_atomic_label ->
