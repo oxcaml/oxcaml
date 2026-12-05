@@ -74,7 +74,8 @@ module File = struct
     phrase_list |> List.iter (fun (p : phrase) ->
       StrTbl.add phrase_table p.tag p);
     let misc =
-      { loc = Location.none; tag = ""; expectations = mk_expectations misc_exps }
+      { loc = Location.none; tag = "";
+        expectations = mk_expectations misc_exps }
     in
     let kinds_present =
       (misc :: phrase_list)
@@ -124,7 +125,8 @@ module File = struct
         exps
         |> List.map
           (fun (e : expectation) ->
-            e.loc |> Option.iter (fun (l : Location.t) -> pos := l.loc_end.pos_cnum);
+            e.loc |> Option.iter (fun (l : Location.t) ->
+              pos := l.loc_end.pos_cnum);
             match e.body_rev with
             | [] -> ""
             | body_rev ->
@@ -280,16 +282,21 @@ let run filename =
         super.pp_submsg_loc self report ppf (strip_loc loc)) }
   in
   Location.report_printer := (fun () -> Location.reset (); reporter);
-  Compiler_hooks.register Typed_tree_impl (fun (tt : Typedtree.implementation) ->
+  Compiler_hooks.register Typed_tree_impl
+    (fun (tt : Typedtree.implementation) ->
     if File.has_kind !file Type then begin
-      tt.structure.str_items |> List.iter (fun (si : Typedtree.structure_item) ->
+      tt.structure.str_items
+      |> List.iter (fun (si : Typedtree.structure_item) ->
         let loc = si.str_loc in
         match si.str_desc with
         | Tstr_include incl ->
-           File.add_ppf !file ~create:false ~tag:loc.loc_start.pos_fname ~kind:Type
+           File.add_ppf !file ~create:false ~tag:loc.loc_start.pos_fname
+             ~kind:Type
              (fun ppf ->
-               Printtyp.wrap_printing_env ~error:false incl.incl_mod.mod_env (fun () ->
-                 Format.fprintf ppf "%a@." (Printtyp.printed_signature "_") incl.incl_type))
+               Printtyp.wrap_printing_env ~error:false incl.incl_mod.mod_env
+                 (fun () ->
+                   Format.fprintf ppf "%a@."
+                     (Printtyp.printed_signature "_") incl.incl_type))
         | _ -> ())
       end);
   (* Disassemble module-block Lambda terms *)
@@ -343,12 +350,15 @@ let run filename =
       ~keep_symbol_tables:false;
     let exe_name = Filename.temp_file "oxpect_program" ".exe" in
     Compmisc.with_ppf_dump ~file_prefix:exe_name (fun ppf_dump ->
-      Compiler.link ~ppf_dump ["./program" ^ Compiler.ext_flambda_obj] exe_name);
+      Compiler.link ~ppf_dump ["./program" ^ Compiler.ext_flambda_obj]
+        exe_name);
     let open Unix in
     let input_rd, input_wr = pipe ~cloexec:true () in
     let output_rd, output_wr = pipe ~cloexec:true () in
     close input_wr;
-    let pid = create_process exe_name [| exe_name |] input_rd output_wr output_wr in
+    let pid =
+      create_process exe_name [| exe_name |] input_rd output_wr output_wr
+    in
     close input_rd;
     close output_wr;
     let ch = in_channel_of_descr output_rd in
