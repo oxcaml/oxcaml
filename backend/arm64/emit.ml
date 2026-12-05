@@ -1526,6 +1526,12 @@ let emit_instr env i =
   | Lend -> ()
   | Lprologue ->
     assert (Env.prologue_required env);
+    (* Shrink-wrap can place prologues in non-entry blocks. A Lepilogue_close on
+       an adjacent path may have left the CFA offset in a wrong state. Since any
+       prologue block is reachable only when stack_offset = 0 (guaranteed by
+       can_place_prologues), the CFA is always sp here; reset it explicitly
+       before the relative adjustments below. *)
+    D.cfi_def_cfa_offset ~bytes:0;
     let n = Env.frame_size env in
     if n > 0 then emit_stack_adjustment (-n);
     if Env.contains_calls env
