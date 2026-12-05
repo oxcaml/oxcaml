@@ -1,0 +1,26 @@
+counter sharing:
+  1: drop 0, push [1], decoded back
+  2 <- 1: drop 0, push [2], decoded back
+  3 <- 2 <- 1: drop 0, push [3], decoded back
+  4 <- 2 <- 1: drop 1, push [4], decoded back
+  4 <- 2 <- 1: drop 0, push [], decoded back
+  5: drop 3, push [5], decoded back
+  6 <- 7 <- 8: drop 1, push [6 <- 7 <- 8], decoded back
+  1: drop 3, push [1], decoded back
+  2: drop 1, push [2], decoded back
+  dropping more than the previous counter has: rejected
+actions:
+  flags 00, reads [counter]
+  flags 08, reads [shared counter]
+  flags 01, reads [counter]
+  flags 09, reads [shared counter]
+  flags 02, reads [counter]
+  flags 0a, reads [shared counter]
+  flags 03, reads [return address; counter]
+  flags 0b, reads [return address; shared counter]
+  flags 04, reads [counter]
+  flags 0c, reads [shared counter]
+  flags 05, reads [target; counter]
+  flags 0d, reads [target; shared counter]
+  flags 06, reads []
+  valid flags bytes: 13

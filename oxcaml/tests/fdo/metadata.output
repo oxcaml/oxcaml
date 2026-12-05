@@ -1,0 +1,70 @@
+only in metadata.actions.cmx.dump:
+only in metadata.actions.metadata:
+only in metadata.linear.cmx.dump:
+only in metadata.linear.metadata:
+only in metadata.cfg.cmx.dump:
+only in metadata.cfg.metadata:
+only in metadata.to_cmm.cmx.dump:
+only in metadata.to_cmm.metadata:
+only in metadata.simplify.cmx.dump:
+only in metadata.simplify.metadata:
+function "Actions.side":0
+  executed fdo_annotation("Actions.side":0)
+function "Actions.branch":0
+  executed fdo_annotation("Actions.branch":0)
+  taken fdo_annotation("Actions.branch":0:6fcbb642:3:branch)
+  fallthrough fdo_annotation("Actions.branch":0:6fcbb642:2:branch)
+  tail_call callsite_counter("Actions.branch":0:6fcbb642:6:call)
+function "Actions.calls":0
+  executed fdo_annotation("Actions.calls":0)
+  call callsite_counter("Actions.calls":0:063b8036:1:call)
+  tail_call callsite_counter("Actions.calls":0:063b8036:0:call)
+function "Actions.jump_table":0
+  executed fdo_annotation("Actions.jump_table":0)
+  indirect_jump fdo_annotation("Actions.jump_table":0:fd9e26a2:2:branch)
+  indirect_jump fdo_annotation("Actions.jump_table":0:fd9e26a2:3:branch)
+  indirect_jump fdo_annotation("Actions.jump_table":0:fd9e26a2:4:branch)
+  indirect_jump fdo_annotation("Actions.jump_table":0:fd9e26a2:5:branch)
+  indirect_jump fdo_annotation("Actions.jump_table":0:fd9e26a2:6:branch)
+  tail_call callsite_counter("Actions.jump_table":0:fd9e26a2:13:call)
+  tail_call callsite_counter("Actions.jump_table":0:fd9e26a2:12:call)
+  tail_call callsite_counter("Actions.jump_table":0:fd9e26a2:11:call)
+  tail_call callsite_counter("Actions.jump_table":0:fd9e26a2:10:call)
+  tail_call callsite_counter("Actions.jump_table":0:fd9e26a2:9:call)
+function "Actions.raise_exit":0
+  executed fdo_annotation("Actions.raise_exit":0)
+function "Actions.handler":0
+  executed fdo_annotation("Actions.handler":0)
+  unwind_to_handler
+  call callsite_counter("Actions.handler":0:7c52c00c:0:call)
+  taken fdo_annotation("Actions.handler":0:7c52c00c:3:branch)
+  fallthrough fdo_annotation("Actions.handler":0:7c52c00c:4:branch)
+function "Actions.inlined":0
+  executed fdo_annotation("Actions.inlined":0)
+  taken fdo_annotation("Actions.inlined":0:6fcbb642:3:branch)
+  fallthrough fdo_annotation("Actions.inlined":0:6fcbb642:2:branch)
+  tail_call callsite_counter("Actions.inlined":0:6fcbb642:6:call)
+function "Actions.inlines":0
+  executed fdo_annotation("Actions.inlines":0)
+  taken fdo_annotation("Actions.inlined":0:6fcbb642:3:branch <- "Actions.inlines":0:915a3e01:0:call)
+  fallthrough fdo_annotation("Actions.inlined":0:6fcbb642:2:branch <- "Actions.inlines":0:915a3e01:0:call)
+  call callsite_counter("Actions.inlined":0:6fcbb642:6:call <- "Actions.inlines":0:915a3e01:0:call)
+function "Actions.count_down":0
+  executed fdo_annotation("Actions.count_down":0)
+  taken fdo_annotation("Actions.count_down":0:fcdba42a:2:branch)
+  fallthrough fdo_annotation("Actions.count_down":0:fcdba42a:3:branch)
+  taken fdo_annotation("Actions.count_down":0:fcdba42a:2:branch)
+  fallthrough fdo_annotation("Actions.count_down":0:fcdba42a:3:branch)
+bodies:
+  "Actions.branch":0 6fcbb642
+  "Actions.calls":0 063b8036
+  "Actions.count_down":0 fcdba42a
+  "Actions.handler":0 7c52c00c
+  "Actions.inlined":0 6fcbb642
+  "Actions.inlines":0 915a3e01
+  "Actions.jump_table":0 fd9e26a2
+  "Actions.raise_exit":0 df8f4eeb
+  "Actions.side":0 00000000
+dropped:
+  self_tail_call_to_jump: "Actions.count_down":0:fcdba42a:6:call
+  inlined_call: "Actions.inlined":0 <- "Actions.inlines":0:915a3e01:0:call
