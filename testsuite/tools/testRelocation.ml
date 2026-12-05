@@ -21,19 +21,6 @@ module LocationSet = Set.Make(struct
   let compare = Stdlib.compare
 end)
 
-(* OxCaml is built with dune, which sets BUILD_PATH_PREFIX_MAP so that the
-   compiler rewrites each build-context directory to the sentinel
-   "/workspace_root". Consequently no compiled artefact embeds the real build
-   directory (it only ever appears as the sentinel): the real build path
-   survives solely in the standard-library load path baked into linked
-   executables compiled with -g (the Makefile-created
-   _build/runtime_stdlib_install OCAMLLIB, which is not a dune context directory
-   and so is not mapped). dune also links bytecode with -g and does not strip
-   it, unlike upstream. This all differs from upstream's in-tree make build,
-   which embeds the real build path, so the rulesets below are adjusted when
-   this is set. *)
-let dune_maps_build_paths = true
-
 (* Augment toolchain properties with information from the configuration (this
    essentially goes from "is foo capable of doing bar" to "foo does bar in this
    context". *)
@@ -42,8 +29,10 @@ let effective_toolchain _config =
     Toolchain.c_compiler_debug_paths_can_be_absolute
   in
   let assembler_embeds_build_path =
+    (* dune sets BUILD_PATH_PREFIX_MAP, but ocamlopt can only pass it on to the
+       assembler if the assembler has a debug prefix map flag. *)
     Toolchain.assembler_embeds_build_path
-    && not (dune_maps_build_paths && Config.as_debug_prefix_map_flag <> "")
+    && Config.as_debug_prefix_map_flag = ""
   in
   ~c_compiler_debug_paths_are_absolute, ~assembler_embeds_build_path
 
@@ -75,7 +64,7 @@ let bindir_rules config file =
        no bytecode trailer); a leading "#!" distinguishes a script from a real
        binary. *)
     let is_script_stub =
-      dune_maps_build_paths && classification = Vanilla
+      classification = Vanilla
       && In_channel.with_open_bin file (fun ic ->
            try really_input_string ic 2 = "#!" with End_of_file -> false)
     in
@@ -117,9 +106,23 @@ let bindir_rules config file =
          caml_start_program symbol) are available, but are a bit more complex to
          make portable, and we don't need them at the moment, since -output-obj,
          -output-complete-obj or -output-complete-exe are not used by the
-         compiler distribution. *)
-      if String.ends_with ~suffix:".opt" basename
-         || basename = "ocamlnat" then
+         compiler distribution. OxCaml breaks the naming "convention":
+         dumpobj.opt is bytecode linked by dune with -output-complete-exe and
+         other ocamlopt-produced tools don't have a .opt suffix. *)
+      let oxcaml_native_tools =
+        ["chamelon";
+         "generate_cached_generic_functions";
+         "ocamlfilt";
+         "oxfuzzer"]
+      in
+      let oxcaml_complete_exe_tools =
+        ["dumpobj.opt"]
+      in
+      if List.mem basename oxcaml_complete_exe_tools then
+        `Bytecode_ocaml, true
+      else if String.ends_with ~suffix:".opt" basename
+         || basename = "ocamlnat"
+         || List.mem basename oxcaml_native_tools then
         (* All native executable are linked with -g apart from flexlink.opt *)
         `Native_ocaml, (basename <> "flexlink.opt")
       else if classification <> Vanilla then
@@ -127,7 +130,7 @@ let bindir_rules config file =
            ocamlc.byte and ocamlopt.byte. OxCaml's dune links all bytecode with
            -g and does not strip it, so every bytecode executable retains debug
            information (which leaks the unmapped stdlib load path). *)
-        `Bytecode_ocaml, (dune_maps_build_paths || basename = "ocaml")
+        `Bytecode_ocaml, true
       else
         (* Bytecode runtimes and ocamlyacc of which only ocamlrund is linked
            with -g *)
@@ -146,15 +149,18 @@ let bindir_rules config file =
               && (c_compiler_debug_paths_are_absolute
                   || assembler_embeds_build_path))
       | `Bytecode_ocaml ->
-          (* Only ocamlc.byte, ocamlopt.byte and ocaml are linked with -g, but
-             the debugging information in ocamlc.byte and ocamlopt.byte is
-             stripped. However, since the C objects in libcamlrun are compiled
-             with -g, this will still result in debug information for -custom
-             runtime executables. *)
+          (* All bytecode executables are linked with -g and not stripped.
+             Additionally, since the C objects in libcamlrun are compiled with
+             -g, -custom and -output-complete-exe executables contain C debug
+             information, and are also subject to the linker's own
+             embedding. *)
+          let links_runtime =
+            classification = Custom || classification = Vanilla in
           linked_with_debug
-          || (classification = Custom
-              && Toolchain.linker_propagates_debug_information
-              && c_compiler_debug_paths_are_absolute)
+          || (links_runtime
+              && (Toolchain.linker_embeds_build_path
+                  || (Toolchain.linker_propagates_debug_information
+                      && c_compiler_debug_paths_are_absolute)))
       | `Other ->
           (* Only ocamlrund is linked with -g. However, since the C objects
              which make up the executables are all compiled with -g, this will
@@ -184,7 +190,7 @@ let libdir_rules config file =
        - contains C debug information
        - contains objects which have been created by the assembler *)
     let (~stdlib:embeds_stdlib_location,
-         ~ocaml_debug:has_ocaml_debug_info,
+         ~ocaml_debug:_,
          ~c_debug:has_c_debug_info,
          ~s:contains_assembled_objects) =
       if List.mem basename ["Makefile.config";
@@ -208,7 +214,7 @@ let libdir_rules config file =
              Config (so it embeds Config.bindir and Config.standard_library).
              Upstream replaced this with a lean Dynlink_config that drops those;
              OxCaml has not yet taken that change. *)
-          || dune_maps_build_paths && basename = "dynlink.cma" in
+          || basename = "dynlink.cma" in
         (~stdlib, ~ocaml_debug:true, ~c_debug:false, ~s:false)
       else if ext = ".cmxs" then
         (* A .cmxs statically links its library's C stubs (if any) and always
@@ -217,11 +223,10 @@ let libdir_rules config file =
            none, so their .cmxs are build-path clean. Detect C stubs by the
            lib<name>_stubs archive installed alongside. *)
         let has_c_stubs =
-          not dune_maps_build_paths
-          || Sys.file_exists
-               (Filename.concat (Filename.dirname file)
-                  ("lib" ^ Filename.remove_extension basename ^ "_stubs"
-                   ^ Config.ext_lib)) in
+          Sys.file_exists
+            (Filename.concat (Filename.dirname file)
+               ("lib" ^ Filename.remove_extension basename ^ "_stubs"
+                ^ Config.ext_lib)) in
         (~stdlib:false, ~ocaml_debug:false, ~c_debug:has_c_stubs, ~s:true)
       else if ext = Config.ext_obj then
         (* Any object produced by ocamlopt will have a .cmx file with it *)
@@ -254,8 +259,7 @@ let libdir_rules config file =
             || Filename.remove_extension basename = "ocamlcommon"
             (* See dynlink.cma above: OxCaml's dynlink bundles a full copy of
                Config and so embeds the stdlib location. *)
-            || dune_maps_build_paths
-               && Filename.remove_extension basename = "dynlink"
+            || Filename.remove_extension basename = "dynlink"
           in
           (~stdlib, ~ocaml_debug:false, ~c_debug:(not is_ocaml), ~s:is_ocaml)
         else
@@ -280,24 +284,21 @@ let libdir_rules config file =
         Toolchain.linker_embeds_build_path
       else
         let has_ocaml_debug_info =
-          if dune_maps_build_paths then
-            (* dune maps OCaml-compiled debug information to the /workspace_root
-               sentinel, so it no longer carries the real build directory.
-               .cmt/.cmti record the build directory directly, so those still
-               do. The standard library files are all compiled both with
-               -nostdlib (which removes one source of the path) and using a
-               manual Dune rule with a relative path, which removes the other
-               source. *)
-            let is_stdlib_file =
-              Filename.basename (Filename.dirname file) <> "compiler-libs"
-              && (String.starts_with ~prefix:"stdlib__" basename
-                  || String.starts_with ~prefix:"camlinternal" basename
-                  || Filename.remove_extension basename = "stdlib"
-                  || Filename.remove_extension basename = "std_exit")
-            in
-            (ext = ".cmt" || ext = ".cmti") && not is_stdlib_file
-          else
-            has_ocaml_debug_info
+          (* dune maps OCaml-compiled debug information to the /workspace_root
+             sentinel, so it no longer carries the real build directory.
+             .cmt/.cmti record the build directory directly, so those still
+             do. The standard library files are all compiled both with
+             -nostdlib (which removes one source of the path) and using a
+             manual Dune rule with a relative path, which removes the other
+             source. *)
+          let is_stdlib_file =
+            Filename.basename (Filename.dirname file) <> "compiler-libs"
+            && (String.starts_with ~prefix:"stdlib__" basename
+                || String.starts_with ~prefix:"camlinternal" basename
+                || Filename.remove_extension basename = "stdlib"
+                || Filename.remove_extension basename = "std_exit")
+          in
+          (ext = ".cmt" || ext = ".cmti") && not is_stdlib_file
         in
         has_ocaml_debug_info
         || has_c_debug_info && c_compiler_debug_paths_are_absolute
