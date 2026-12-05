@@ -1877,13 +1877,7 @@ let type_declarations ?(equality = false) ~loc env ~mark name
          "Unification failure in type inclusion rigidity check:@;\
           %s unified with %a."
          (match name with None -> "_" | Some n -> "'" ^ n)
-<<<<<<< Merlin:cov-typing
-         Printtyp.Doc.type_expr ty
-||||||| Compiler:last-imported
-         Printtyp.type_expr ty
-=======
-         Printtyp.type_expr ty [@untested]
->>>>>>> Compiler:HEAD
+         Printtyp.Doc.type_expr ty [@untested]
   | Jkind_mismatch { original_jkind; inferred_jkind; ty } ->
      let context = Ctype.mk_jkind_context_always_principal env in
      Some (Parameter_jkind

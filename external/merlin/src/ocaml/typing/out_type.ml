@@ -2599,22 +2599,6 @@ module Aliases = struct
       end
     | _ -> true
 
-<<<<<<< Merlin:cov-typing
-||||||| Compiler:last-imported
-  let should_visit_object ty =
-    match get_desc ty with
-    | Tvariant row -> not (static_row row)
-    | Tobject _ -> opened_object ty
-    | _ -> false
-
-=======
-  let should_visit_object ty =
-    match get_desc ty with
-    | Tvariant row -> not (static_row row)
-    | Tobject _ -> opened_object ty
-    | _ -> false [@untested] (* Only called on objects and variants. *)
-
->>>>>>> Compiler:HEAD
   let rec mark_loops_rec visited ty =
     let px = proxy ty in
     if List.memq px visited && aliasable ty then add_proxy px else
@@ -3240,22 +3224,10 @@ and tree_of_typobject mode fi nm =
       Otyp_object {fields; open_row}
   | Some (p, _ty :: tyl) ->
       let args = tree_of_typlist mode tyl in
-<<<<<<< Merlin:cov-typing
       let p' = best_type_path_simple p in
       Otyp_class (tree_of_best_type_path p p', args)
-  | _ -> fatal_error "Out_type.tree_of_typobject"
-||||||| Compiler:last-imported
-      let (p', s) = best_type_path p in
-      assert (s = Id);
-      Otyp_class (tree_of_path (Some Type) p', args)
-  | _ -> fatal_error "Out_type.tree_of_typobject"
-=======
-      let (p', s) = best_type_path p in
-      assert (s = Id);
-      Otyp_class (tree_of_path (Some Type) p', args)
   (* The arguments of an object abbreviation start with its row. *)
   | _ -> fatal_error "Out_type.tree_of_typobject" [@untested]
->>>>>>> Compiler:HEAD
 
 and tree_of_typfields rest = function
   | [] ->
@@ -4575,9 +4547,10 @@ let tree_of_class_type kind cty = tree_of_class_type kind [] cty
 let prepare_class_type cty = prepare_class_type [] cty
 
 let tree_of_type_path p =
-<<<<<<< Merlin:cov-typing
   let (p', s) = best_type_path_original p in
-  let p'' = if (s = Id) then p' else p in
+  (* Callers pass paths of variants and records, which are not
+     abbreviations. *)
+  let p'' = if (s = Id) then p' else p [@untested] in
   tree_of_best_type_path p p''
 
 module Compat = struct
@@ -4589,14 +4562,3 @@ module Compat = struct
     Format_doc.compat
       (type_scheme_for_merlin ~print_non_value_jkind_on_type_variables)
 end
-||||||| Compiler:last-imported
-  let (p', s) = best_type_path p in
-  let p'' = if (s = Id) then p' else p in
-  tree_of_path p''
-=======
-  let (p', s) = best_type_path p in
-  (* Callers pass paths of variants and records, which are not
-     abbreviations. *)
-  let p'' = if (s = Id) then p' else p [@untested] in
-  tree_of_path p''
->>>>>>> Compiler:HEAD

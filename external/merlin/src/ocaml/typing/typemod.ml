@@ -3313,21 +3313,13 @@ and package_constraints env loc mty constrs =
     | mty ->
       let rec ident = function
           Mty_ident p -> p
-<<<<<<< Merlin:cov-typing
-        | Mty_strengthen (mty,_,_) -> ident mty
-        | Mty_functor _ | Mty_alias _ | Mty_signature _ | Mty_for_hole -> assert false
-||||||| Compiler:last-imported
-        | Mty_strengthen (mty,_,_) -> ident mty
-        | Mty_functor _ | Mty_alias _ | Mty_signature _ -> assert false
-=======
         | Mty_strengthen (mty,_,_) -> ident mty [@untested]
           (* Package constraints are on abstract types
              ([With_package_manifest]), and strengthening gives a manifest to
              every abstract type of the module type it strengthens. *)
-        | Mty_functor _ | Mty_alias _ | Mty_signature _ ->
+        | Mty_functor _ | Mty_alias _ | Mty_signature _ | Mty_for_hole ->
             assert false
           (* constrained package types are signatures, see [Typetexp] *)
->>>>>>> Compiler:HEAD
       in
       Error.log_and_raise loc env
         (Cannot_scrape_package_type (ident mty))
@@ -4075,7 +4067,6 @@ and type_open_decl_aux ?used_slot ?toplevel ~funct_body names env od =
     } in
     open_descr, mode, sg, newenv
 
-<<<<<<< Merlin:cov-typing
 (* In the real compiler, the `toplevel` argument is a `signature option` because it serves
    two purposes: To tweak typing if we're in the toplevel, and to pass in the signature
    for what's been typed so far in that case (needed by include functor).  But in merlin
@@ -4083,14 +4074,8 @@ and type_open_decl_aux ?used_slot ?toplevel ~funct_body names env od =
    we're not in the toplevel (because it can incrementally type and cache parts of the
    module).  We don't want the typing tweaks that occur for the toplevel, so we need an
    extra argument (sig_acc), but leave `toplevel` alone to minimize the diff *)
-and type_structure ?(toplevel = None) ?(keep_warnings = false) ~funct_body
-    anchor env sig_acc sstr =
-||||||| Compiler:last-imported
-and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
-=======
-and type_structure
-  ?(toplevel = None) ?(continue_on_error = false) ~funct_body anchor env sstr =
->>>>>>> Compiler:HEAD
+and type_structure ?(toplevel = None) ?(keep_warnings = false)
+    ?(continue_on_error = false) ~funct_body anchor env sig_acc sstr =
   let names = Signature_names.create () in
   let loc_md = location_of_structure sstr in
   let _, md_mode = register_allocation loc_md in
@@ -4655,7 +4640,6 @@ let type_module =
   type_module ~strengthen:true ~funct_body:false None
 let type_module_maybe_hold_locks =
   type_module_maybe_hold_locks ~strengthen:true ~funct_body:false None
-<<<<<<< Merlin:cov-typing
 
 let merlin_type_structure env sig_acc str =
   let (str, sg, _mode, _sg_names, _shape, env) =
@@ -4667,14 +4651,6 @@ let merlin_transl_signature ?interface_toplevel ~md_mode env sig_acc sg =
   transl_signature ?interface_toplevel ~keep_warnings:true ~md_mode env sig_acc sg
 let transl_signature ?interface_toplevel ~md_mode env sg =
   transl_signature ?interface_toplevel ~md_mode env [] sg
-||||||| Compiler:last-imported
-let type_structure =
-  type_structure ~funct_body:false None
-=======
-let type_structure' = type_structure
-let type_structure =
-  type_structure ~funct_body:false None
->>>>>>> Compiler:HEAD
 
 (* Normalize types in a signature *)
 
@@ -5018,18 +4994,7 @@ let type_implementation target modulename initial_env ast =
         ignore @@ Warnings.parse_options false "-32-34-37-38-60-191";
       if !Clflags.as_parameter then
         error Cannot_compile_implementation_as_parameter;
-<<<<<<< Merlin:cov-typing
       let delayed () = type_structure initial_env ast
-||||||| Compiler:last-imported
-      let delayed () =
-        Profile.record_call "infer" (fun () -> type_structure initial_env ast)
-=======
-      let delayed () =
-        let continue_on_error = !Clflags.continue_on_type_error in
-        Profile.record_call "infer" (fun () ->
-          type_structure' ~continue_on_error ~funct_body:false None initial_env
-            ast)
->>>>>>> Compiler:HEAD
       in
       let (str, sg, mode, names, shape, finalenv) =
         (*

@@ -2939,17 +2939,11 @@ and store_value ?check ~mode id addr decl shape env =
       check_usage decl.val_loc id decl.val_uid f value_declarations;
       match decl.val_kind with
       | Val_mut _ ->
-<<<<<<< Merlin:cov-typing
-        check_usage decl.val_loc id decl.val_uid f mutated_mutable_values
-||||||| Compiler:last-imported
-        check_usage decl.val_loc id decl.val_uid f !mutated_mutable_values
-=======
         (* Unreachable: usage checks are only requested for the variables of
            match cases, for-loops and comprehensions, which can't be mutable;
            [let mutable] sets up its own checks. *)
-        check_usage decl.val_loc id decl.val_uid f !mutated_mutable_values
+        check_usage decl.val_loc id decl.val_uid f mutated_mutable_values
         [@untested]
->>>>>>> Compiler:HEAD
       | _ -> ())
     check;
   let vda =

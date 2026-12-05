@@ -1427,15 +1427,9 @@ let function2_return_layout env loc sort ty =
 let function_arg_layout env loc sort ty =
   (match is_function_type env ty with
   | Some (arg_type, _) -> layout env loc sort arg_type
-<<<<<<< Merlin:cov-typing
-  | None -> Misc.fatal_error "function_arg_layout called on non-function type"
-*)
-||||||| Compiler:last-imported
-  | None -> Misc.fatal_error "function_arg_layout called on non-function type"
-=======
   | None -> Misc.fatal_error "function_arg_layout called on non-function type")
     [@untested "unused"]
->>>>>>> Compiler:HEAD
+*)
 
 (** Whether a forward block is needed for a lazy thunk on a value, i.e.
     if the value can be represented as a float/forward/lazy *)
@@ -1484,20 +1478,10 @@ let classify_lazy_argument : Typedtree.expression ->
     | Texp_construct (_, {cstr_arity = 0}, _, _, _) ->
        `Constant_or_function
     | Texp_constant(Const_float _) ->
-<<<<<<< Merlin:cov-typing
       if Config.flat_float_array
       then `Float_that_cannot_be_shortcut
       else `Constant_or_function
-||||||| Compiler:last-imported
-       if Config.flat_float_array
-       then `Float_that_cannot_be_shortcut
-       else `Constant_or_function
-=======
-       if Config.flat_float_array
-       then `Float_that_cannot_be_shortcut
-       else `Constant_or_function
-         [@untested] (* Only without flat float arrays. *)
->>>>>>> Compiler:HEAD
+        [@untested] (* Only without flat float arrays. *)
     | Texp_ident _ when lazy_val_requires_forward e.exp_env e.exp_loc e.exp_type ->
        `Identifier `Forward_value
     | Texp_ident _ ->
