@@ -1237,6 +1237,13 @@ let unary_primitive env res dbg f (_arg_simple : Simple.t option)
       | Unboxed_float64_as_unboxed_int64 -> C.float_as_int64 ~dbg arg
     in
     None, res, cmm
+  | Reinterpret_32_bit_word reinterpret ->
+    let cmm =
+      match reinterpret with
+      | Unboxed_int32_as_unboxed_float32 -> C.int32_as_float32 ~dbg arg
+      | Unboxed_float32_as_unboxed_int32 -> C.float32_as_int32 ~dbg arg
+    in
+    None, res, cmm
   | Reinterpret_boxed_vector -> None, res, arg
   | Unbox_number kind -> None, res, unbox_number ~dbg kind arg
   | Untag_immediate -> Some (Env.Untag arg), res, C.untag_int arg dbg
