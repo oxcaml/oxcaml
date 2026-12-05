@@ -59,20 +59,24 @@ let disable_tail_mod_cons : Lambda.lambda -> Lambda.lambda =
       Lletrec (List.map binding bindings, body)
     | lambda -> lambda)
 
-let get_impl_from_cmt (intf : Typedtree.signature) (cmt : Cmt_format.cmt_infos)
+let get_impl_from_cmt (cmt : Cmt_format.cmt_infos)
+    : Typedtree.structure =
+  begin match cmt.cmt_annots with
+  | Implementation structure -> structure
+  | Functorize
+  | Interface _
+  | Packed _
+  | Partial_implementation _
+  | Partial_interface _
+    -> raise (Error.Message "input `.cmt` must come from a full `.ml` file")
+  end
+
+let get_lambda_implementation_from_typedtree_implementation
+    (intf : Typedtree.signature)
+    (cmt : Cmt_format.cmt_infos)
+    (structure : Typedtree.structure)
     : Lambda.lambda =
-  let structure : Typedtree.structure =
-    begin match cmt.cmt_annots with
-    | Implementation structure ->
-      rehydrate.structure rehydrate structure
-    | Functorize
-    | Interface _
-    | Packed _
-    | Partial_implementation _
-    | Partial_interface _
-      -> raise (Error.Message "input `.cmt` must come from a full `.ml` file")
-    end
-  in
+  let structure = rehydrate.structure rehydrate structure in
   List.iter
     (fun (item : Typedtree.structure_item) ->
        match item.str_desc with
@@ -133,6 +137,59 @@ let lean_file_contents ~(imports : string list) : string =
   ^ String.concat "" (List.map import imports)
   ^ "\n_do_not_use_this_outside_automatically_generated_files%\n"
 
+let map_implementations_to_interface_declarations
+    ~(cmt : Cmt_format.cmt_infos)
+    ~(cmti : Cmt_format.cmt_infos)
+    : Typedtree.item_declaration Shape.Uid.Map.t =
+  List.fold_left
+    (fun acc (kind, impl_uid, intf_uid) ->
+       begin match kind with
+      | Cmt_format.Definition_to_declaration ->
+        begin match Shape.Uid.Tbl.find_opt cmti.cmt_uid_to_decl intf_uid with
+        | Some intf_decl -> Shape.Uid.Map.add impl_uid intf_decl acc
+        | None -> acc
+        end
+      | _ -> acc
+       end)
+    Shape.Uid.Map.empty
+    cmt.cmt_declaration_dependencies
+
+let map_binder_uids_to_types
+    (structure : Typedtree.structure)
+    : Types.type_expr Shape.Uid.Tbl.t =
+  let map = Shape.Uid.Tbl.create 0 in
+  let pat
+      (type k)
+      (iterator : Tast_iterator.iterator)
+      (pattern : k Typedtree.general_pattern)
+      : unit =
+    Typedtree.pat_bound_idents_full pattern
+    |> List.iter (fun (_, _, ty, uid, _) -> Shape.Uid.Tbl.replace map uid ty);
+    Tast_iterator.default_iterator.pat iterator pattern
+  in
+  let expr
+      (iterator : Tast_iterator.iterator)
+      (expr : Typedtree.expression)
+      : unit =
+    begin match expr.exp_desc with
+    | Texp_function { params; _ } ->
+      List.iter
+        (fun ({ fp_param_debug_uid; fp_kind; _ } : Typedtree.function_param) ->
+           begin match fp_kind with
+           | Tparam_pat pat -> pat.pat_type
+           | Tparam_optional_default (pat, _, _) ->
+             Predef.type_option pat.pat_type
+           end
+           |> Shape.Uid.Tbl.replace map fp_param_debug_uid)
+        params
+    | _ -> ()
+    end;
+    Tast_iterator.default_iterator.expr iterator expr
+  in
+  let iterator = { Tast_iterator.default_iterator with pat; expr } in
+  iterator.structure iterator structure;
+  map
+
 (* Handle the user's supplied filenames. *)
 let run ~(cmti_filename : string) ~(cmt_filename : string) : unit =
   if Filename.extension cmti_filename <> ".cmti" then
@@ -144,8 +201,15 @@ let run ~(cmti_filename : string) ~(cmt_filename : string) : unit =
   check_from_same_compilation_unit cmti cmt;
   Load_path.init ~auto_include:Load_path.no_auto_include
     ~visible:cmt.cmt_loadpath.visible ~hidden:cmt.cmt_loadpath.hidden;
+  let _map_from_implementation_uids_to_interface_declarations =
+    map_implementations_to_interface_declarations ~cmt ~cmti
+  in
   let intf = get_intf_from_cmti cmti in
-  let impl = get_impl_from_cmt intf cmt in
+  let impl = get_impl_from_cmt cmt in
+  let _map_from_binder_uids_to_types = map_binder_uids_to_types impl in
+  let impl =
+    get_lambda_implementation_from_typedtree_implementation intf cmt impl
+  in
   let imports =
     all_imports cmti @ all_imports cmt
     |> List.sort_uniq String.compare
