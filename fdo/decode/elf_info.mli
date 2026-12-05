@@ -34,10 +34,8 @@ val read : string -> t
 
 val filename : t -> string
 
-(** Whether the executable is position-independent (ET_DYN): loaded at an
-    address chosen at run time, so that sampled addresses match its link-time
-    addresses only after translation (see [Perf_script]). *)
-val is_pie : t -> bool
+(** Raised, with a message, on a section this module cannot read. *)
+exception Malformed of string
 
 (** The contents of the named section, if present. *)
 val section_body : t -> string -> string option
