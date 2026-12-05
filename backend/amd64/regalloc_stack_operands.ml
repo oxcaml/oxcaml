@@ -278,7 +278,8 @@ let basic (map : spilled_map) (instr : Cfg.basic Cfg.instruction) =
       | Pause | Trace_pc_guard_gate | Trace_pc_guard _ | Alloc _ )
   | Op
       (Reinterpret_cast
-         (Int_of_value | Value_of_int | Mask_of_int64 | Int64_of_mask))
+         ( Int_of_value | Int_of_pointer | Value_of_int | Mask_of_int64
+         | Int64_of_mask ))
   | Op
       (Specific
          ( Isextend32 | Izextend32 | Ineg | Ilea _

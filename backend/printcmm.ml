@@ -62,6 +62,7 @@ let exttype ppf = function
   | XInt16 -> fprintf ppf "int16"
   | XInt32 -> fprintf ppf "int32"
   | XInt64 -> fprintf ppf "int64"
+  | XMask -> fprintf ppf "mask"
   | XFloat -> fprintf ppf "float"
   | XFloat32 -> fprintf ppf "float32"
   | XVec128 -> fprintf ppf "vec128"
@@ -243,6 +244,7 @@ let reinterpret_cast : Cmm.reinterpret_cast -> string = function
   | V512_of_vec w -> Printf.sprintf "%s as vec512" (vector_width w)
   | Value_of_int -> "int as value"
   | Int_of_value -> "value as int"
+  | Int_of_pointer -> "pointer as int"
   | Float32_of_float -> "float as float32"
   | Float_of_float32 -> "float32 as float"
   | Float_of_int64 -> "int64 as float"

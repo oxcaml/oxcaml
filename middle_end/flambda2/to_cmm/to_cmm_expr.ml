@@ -424,17 +424,24 @@ let translate_apply env res apply =
     let handler_cont = Lambda.next_raise_count () in
     let push_cont = Lambda.next_raise_count () in
     let pop_cont = Lambda.next_raise_count () in
-    let call_and_pop = C.cexit pop_cont [call] [Pop handler_cont] in
+    let call_and_pop =
+      if Apply.returns apply
+      then C.cexit pop_cont [call] [Pop handler_cont]
+      else call
+    in
     let body =
       C.create_ccatch ~rec_flag:false
         ~body:(C.cexit push_cont [] [Push handler_cont])
         ~handlers:[C.handler ~dbg push_cont [] call_and_pop false (* is_cold *)]
     in
     let body =
-      C.create_ccatch ~rec_flag:false ~body
-        ~handlers:
-          [ C.handler ~dbg pop_cont pop_handler_params (Cvar result_var)
-              false (* is_cold *) ]
+      if Apply.returns apply
+      then
+        C.create_ccatch ~rec_flag:false ~body
+          ~handlers:
+            [ C.handler ~dbg pop_cont pop_handler_params (Cvar result_var)
+                false (* is_cold *) ]
+      else body
     in
     let handler =
       (* This exception handler has no extra args, but reraises to the one which

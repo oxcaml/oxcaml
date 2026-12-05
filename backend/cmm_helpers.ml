@@ -2511,7 +2511,11 @@ let bigstring_get_alignment ba idx align dbg =
     (fun ba_data ->
       Cop
         ( Cand,
-          [Cconst_int (align - 1, dbg); Cop (Caddi, [ba_data; idx], dbg)],
+          [ Cconst_int (align - 1, dbg);
+            Cop
+              ( Creinterpret_cast Int_of_pointer,
+                [Cop (Cadd_pointer, [ba_data; idx], dbg)],
+                dbg ) ],
           dbg ))
 
 (* Message sending *)
