@@ -1,0 +1,11 @@
+File "closure_conversion_field_kind.ml", lines 19-20, characters 4-21:
+19 | ....let (B r) = A { x = #0l; y = #0.1 } in
+20 |     String.length r.b
+Warning 8 [partial-match]: this pattern-matching is not exhaustive.
+  Here is an example of a case that is not matched: A { _ }
+
+File "closure_conversion_field_kind.ml", lines 23-24, characters 4-21:
+23 | ....let (B r) = A { x = #0l; y } in
+24 |     String.length r.b
+Warning 8 [partial-match]: this pattern-matching is not exhaustive.
+  Here is an example of a case that is not matched: A { _ }

@@ -1,0 +1,6 @@
+File "occur_check_missing_type.ml", line 22, characters 31-32:
+22 | let f (x : 'a Occur_user.u) = (x : 'a)
+                                    ^
+Error: The value x has type 'a Occur_user.u = 'a Occur_hidden.t
+       but an expression was expected of type 'a
+       The type variable 'a occurs inside 'a Occur_user.u

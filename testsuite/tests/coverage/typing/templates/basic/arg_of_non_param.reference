@@ -1,0 +1,4 @@
+File "_none_", line 1:
+Error: Interface widget.cmi found for module Widget
+       is not flagged as a parameter.
+       It cannot be the parameter type for this argument module.

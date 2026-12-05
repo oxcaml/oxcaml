@@ -1,0 +1,4 @@
+"annot_after_class_error.ml" 16 422 450 "annot_after_class_error.ml" 16 422 451
+type(
+  int
+)

@@ -1,0 +1,11 @@
+the same mode on two arrows: ('a @ 'm -> 'a @ 'n) @ 'm -> int @ 'o
+the same mode on the argument and the return: 'a @ [< 'm] ->
+('a @ ([< uncontended read_write > aliased dynamic] as 'n) -> int @ 'n) @ [> 'm]
+a constant comonadic part: fatal error
+a constant comonadic part, monadic parts equal: 'a @ [< 'm & global many portable forkable unyielding stateless > 'n mod global many portable forkable unyielding stateless] ->
+int @ [< 'n > 'm]
+a constraint through a cycle: 'a @ [< 'm] -> int @ [> 'm]
+a curried return mode with a constant comonadic part: 'a @ [< uncontended read_write > aliased dynamic] ->
+('a @ [< uncontended read_write > aliased dynamic] ->
+ int @ [< uncontended read_write > aliased dynamic]) @ [> local once nonportable unforkable yielding stateful]
+unprepared: fatal error

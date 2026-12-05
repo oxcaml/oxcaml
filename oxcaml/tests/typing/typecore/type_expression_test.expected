@@ -1,0 +1,3 @@
+1 : int
+fun x -> x : 'a -> 'a
+(1, "a") : int * string

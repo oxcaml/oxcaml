@@ -1,0 +1,4 @@
+< m : int; n : bool > = < m : int; o >: true
+< m : int; n : int > = < m : int; o >: false
+[ `A of int | `B ] = [ `B | v ]: true
+[ `A of bool | `B ] = [ `B | v ]: false

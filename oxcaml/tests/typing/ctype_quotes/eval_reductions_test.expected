@@ -1,0 +1,3 @@
+<[int mod b]> eval: head is mod, same bounds: true
+<[int mod b]> eval: under mod, <[int]> eval = int: true
+<[(type : value)]> eval: unchanged: true

@@ -1,0 +1,7 @@
+meet with the comonadic maximum: expected 'm, got 'm
+meet with portable: expected 'm mod portable, got 'm mod portable
+monadic meet with contended: expected 'm mod contended, got 'm mod contended
+the comonadic fragment of the monadic dual of a variable: expected the closure of 'm, got monadic_op_to_comonadic_max('m)
+the monadic fragment of the comonadic dual of a variable: expected the monadic dual of 'm, got comonadic_to_monadic_op_max('m)
+the comonadic fragment of a mode with portability set to a variable: expected 'm on portability, got min_with_Portability('m)
+the monadic fragment of a mode with contention set to a variable: expected 'm on contention, got max_with_Contention_op('m)

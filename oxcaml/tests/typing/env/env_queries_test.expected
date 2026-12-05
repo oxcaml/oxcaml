@@ -1,0 +1,35 @@
+shape of x: some
+shape of an unbound value: none
+shape of E: some
+shape of None: some
+shape of S: some
+shape of c: some
+shape of ct: some
+shape of k: some
+address of E: found
+address of None: not found
+new in the extended environment: E2
+E2 is tagged with its own identifier: true
+types: A.t Al.t
+A is bound: true
+Env_queries_saved is bound: true
+Env_queries_current is bound: false
+Env_queries_missing is bound: false
+module path Fn(A): Fn(A), no locks
+module A, not used: A
+unbound f, neither ghost: missing rec
+unbound f, ghost use: no hint
+unbound f, ghost definition: no hint
+x in a quotation: from another stage
+x in a quotation, once marked persistent: visible
+x is bound to a runtime parameter: false
+assigning m, not used: m
+Env_queries_saved is an imported parameter: false
+The module Env_queries_saved
+is a parameter but is not declared as such for the current unit.
+Hint: Compile the current unit with -parameter Env_queries_saved.
+Env_queries_missing is bound, again: false
+Env_queries_saved is bound after resetting the cache: true
+Env_queries_param is bound: false
+Env_queries_param is bound once declared: false
+saving in a missing directory: system error

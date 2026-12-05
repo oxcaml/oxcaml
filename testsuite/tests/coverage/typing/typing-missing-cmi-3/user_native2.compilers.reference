@@ -1,0 +1,4 @@
+File "user_native2.ml", line 24, characters 17-24:
+24 |   let module M = (val x) in
+                      ^^^^^^^
+Error: The type of this packed module refers to Original.T, which is missing

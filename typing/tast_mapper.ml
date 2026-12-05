@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 open Asttypes
 open Typedtree
 
@@ -391,6 +393,8 @@ let pat
     | Tpat_fun_layout { id; name; uid; sort; mode; lpoly } ->
         Tpat_fun_layout { id; name = map_loc sub name; uid; sort; mode; lpoly }
     | Tpat_addr (mut, arg_sort, p) -> Tpat_addr (mut, arg_sort, sub.pat sub p)
+      [@untested]
+      (* Not reached: needs a mapper over an address pattern *)
     | Tpat_lazy p -> Tpat_lazy (sub.pat sub p)
     | Tpat_value p ->
        (as_computation_pattern (sub.pat sub (p :> pattern))).pat_desc

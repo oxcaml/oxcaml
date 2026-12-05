@@ -1,0 +1,2 @@
+module M : sig type t val v : t end
+module F : sig module M : sig val v : M.t end val v : M/2.t end

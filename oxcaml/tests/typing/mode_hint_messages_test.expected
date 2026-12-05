@@ -1,0 +1,171 @@
+--- a structure is the thing compared
+File "f.ml", line 1, characters 0-3:
+Error: The structure is local but is expected to be global.
+
+--- the thing compared is unknown, and the left mode has a hint
+
+File "f.ml", line 1, characters 0-3:
+Error: This is local because it is stack_-allocated.
+       However, the highlighted is expected to be global.
+
+--- legacy mode of a top-level clause
+
+File "f.ml", line 1, characters 0-3:
+Error: The expression is local
+         because it is a top-level clause and thus always at the legacy modes.
+       However, the expression highlighted is expected to be global.
+
+--- legacy mode of a compilation unit
+
+File "f.ml", line 1, characters 0-3:
+Error: The expression is local
+         because it is a compilation unit and thus always at the legacy modes.
+       However, the expression highlighted is expected to be global.
+
+--- legacy mode of a class
+
+File "f.ml", line 1, characters 0-3:
+Error: The expression is local
+         because it is a class and thus always at the legacy modes.
+       However, the expression highlighted is expected to be global.
+
+--- spliced
+
+File "f.ml", line 1, characters 0-3:
+Error: The expression is local because it is spliced.
+       However, the expression highlighted is expected to be global.
+
+--- contained in an array, on the left
+
+File "f.ml", line 1, characters 0-3:
+Error: The expression is local
+         because it is an array that contains the expression at file "f.ml", line 2, characters 0-3
+         which is local.
+       However, the expression highlighted is expected to be global.
+
+--- contained in a tuple, on the right
+
+File "f.ml", line 1, characters 0-3:
+Error: The expression is local
+       but is expected to be global
+         because it is a tuple that contains the expression at file "f.ml", line 2, characters 0-3
+         which is expected to be global.
+
+--- closing over something without a location
+
+File "f.ml", line 1, characters 0-3:
+Error: The expression is local because it closes over an expression
+         which is local.
+       However, the expression highlighted is expected to be global.
+
+--- used in something without a location
+
+File "f.ml", line 1, characters 0-3:
+Error: The expression is local
+       but is expected to be global because it is used in an expression.
+
+--- used in something unknown
+
+File "f.ml", line 1, characters 0-3:
+Error: The expression is local
+       but is expected to be global
+         because 
+         Note: mode error hint reporting went wrong, and the current mode error message might be inaccurate.
+           If you hit this case, report it to the Jane Street compilers team..
+
+--- a join of shareable and corruptible, on the left
+
+File "f.ml", line 1, characters 0-3:
+Error: The expression is weaker than shareable
+         because it is stack_-allocated.
+       However, the expression highlighted is expected to be portable.
+
+--- a join of shareable and corruptible, on the left, expected shareable
+
+File "f.ml", line 1, characters 0-3:
+Error: The expression is weaker than corruptible
+         because it is a top-level clause and thus always at the legacy modes.
+       However, the expression highlighted is expected to be shareable.
+
+--- a meet of shareable and corruptible, on the right
+
+File "f.ml", line 1, characters 0-3:
+Error: The expression is nonportable
+       but is expected to be stronger than shareable
+         because it is a function return value.
+         Hint: Use exclave_ to return a local value.
+
+--- a value from another compilation unit
+
+File "f.ml", line 1, characters 0-3:
+Error: The expression is dynamic
+         because Foo is neither a core library nor the current library, and only those can currently be static.
+       However, the expression highlighted is expected to be static.
+
+--- a value from a parameter compilation unit
+
+File "f.ml", line 1, characters 0-3:
+Error: The expression is dynamic
+         because parameter modules are always dynamic.
+       However, the expression highlighted is expected to be static.
+
+--- forcing a lazy value, which is the thing compared
+
+File "f.ml", line 1, characters 0-3:
+Error: The lazy expression is aliased
+       but is expected to be unique because it is being forced.
+
+--- forcing a lazy value, which is an expression
+
+File "f.ml", line 1, characters 0-3:
+Error: The expression is aliased
+       but is expected to be unique because it is a lazy value being forced.
+
+--- an optional argument wrapper, on the left
+
+File "f.ml", line 1, characters 0-3:
+Error: The expression is local
+         because it is an optional argument wrapper (and thus allocated) of the value at file "f.ml", line 2, characters 0-3
+         which is local to the parent region.
+       However, the expression highlighted is expected to be global.
+
+--- a partial application on omittable parameters, on the left
+
+File "f.ml", line 1, characters 0-3:
+Error: The expression is local
+         because it is a partial application of the function at file "f.ml", line 2, characters 0-3 on omittable parameters
+         which is local to the parent region.
+       However, the expression highlighted is expected to be global.
+
+--- a projection from a float record, on the left
+
+File "f.ml", line 1, characters 0-3:
+Error: The expression is local
+         because it is projected (at file "f.ml", line 2, characters 0-3) from a float record (and thus allocated)
+         which is local to the parent region.
+       However, the expression highlighted is expected to be global.
+
+--- a projection from a float record, on the right
+
+File "f.ml", line 1, characters 0-3:
+Error: The expression is local
+       but is expected to be global
+         because it is a float-record projection (and thus an allocation)
+         which is expected to be local to the parent region or global.
+
+--- a partial application capturing a value, on the left
+
+File "f.ml", line 1, characters 0-3:
+Error: The expression is local
+         because it has a partial application capturing a value
+         which is local to the parent region.
+       However, the expression highlighted is expected to be global.
+
+--- a partial application capturing a value, on the right
+
+File "f.ml", line 1, characters 0-3:
+Error: The expression is local
+       but is expected to be global
+         because it is captured by a partial application
+         which is expected to be local to the parent region or global.
+

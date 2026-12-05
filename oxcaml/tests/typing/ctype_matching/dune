@@ -1,0 +1,25 @@
+(tests
+ (names unbound_constructor_matching_test)
+ (libraries ocamlfrontend)
+ (deps unbound_constructor_matching_test.exe)
+ (action
+  (run sh %{dep:../quiet.sh} %{test})))
+
+; Coverage (make oxmut-coverage, see HACKING.ox.adoc): a run of each test
+; with the instrumented compiler libraries records its coverage in
+; <test>.hits. Written by oxcaml/tests/typing/coverage_dune.py.
+
+(rule
+ (alias oxmut-coverage)
+ (targets unbound_constructor_matching_test.hits unbound_constructor_matching_test.cov-output)
+ (deps unbound_constructor_matching_test.exe unbound_constructor_matching_test.expected)
+ (action
+  (progn
+   (write-file unbound_constructor_matching_test.hits "#test\toxcaml/tests/typing/ctype_matching/unbound_constructor_matching_test.ml\n")
+   (with-stdout-to
+    unbound_constructor_matching_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     unbound_constructor_matching_test.hits
+     (run sh %{dep:../quiet.sh} unbound_constructor_matching_test.exe)))
+   (diff unbound_constructor_matching_test.expected unbound_constructor_matching_test.cov-output))))

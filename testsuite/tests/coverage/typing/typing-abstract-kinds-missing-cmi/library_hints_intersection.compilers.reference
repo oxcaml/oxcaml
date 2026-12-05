@@ -1,0 +1,13 @@
+File "hints_inter.ml", line 2, characters 31-33:
+2 | type ('a : Hints_kinds.kf) s = 'a t
+                                   ^^
+Error: This type ('a : Hints_kinds.kf) should be an instance of type
+         ('b : Hints_kinds.kl)
+       The kind of 'a is Foo__.k
+         because of the annotation on 'a in the declaration of the type s.
+       But the kind of 'a must overlap with Location.k
+         because of the definition of t at file "hints_inter.ml", line 1, characters 0-28.
+       No .cmi file found containing Foo__.k.
+       No .cmi file found containing Location.k.
+       Hint: Adding "foo" to your dependencies might help.
+       Hint: Adding "ocamlcommon" to your dependencies might help.

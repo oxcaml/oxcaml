@@ -1,0 +1,21 @@
+File "saved_locations_keep_docs.ml", line 27, characters 36-50:
+27 | module M : sig val x : string end = Saved_docs_lib
+                                         ^^^^^^^^^^^^^^
+Error: Signature mismatch:
+       Modules do not match:
+         sig
+           type t = Saved_docs_lib.t = A | B
+           val x : int @@ stateless
+           val f : 'a @ local -> 'a @ local @@ stateless
+           type u = Saved_docs_lib.u = U
+         end
+       is not included in
+         sig val x : string end
+       Values do not match:
+         val x : int @@ stateless
+       is not included in
+         val x : string
+       The type int is not compatible with the type string
+       File "saved_locations_keep_docs.ml", line 27, characters 15-29:
+         Expected declaration
+       File "saved_docs_lib.ml", line 4, characters 4-5: Actual declaration

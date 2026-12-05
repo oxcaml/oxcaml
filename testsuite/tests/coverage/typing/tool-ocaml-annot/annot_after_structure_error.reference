@@ -1,0 +1,15 @@
+"annot_after_structure_error.ml" 16 428 435 "annot_after_structure_error.ml" 16 428 436
+ident(
+  def M "annot_after_structure_error.ml" 16 428 459 "annot_after_structure_error.ml" 0 0 -1
+)
+"annot_after_structure_error.ml" 16 428 450 "annot_after_structure_error.ml" 16 428 451
+type(
+  int
+)
+ident(
+  def x "annot_after_structure_error.ml" 16 428 455 "annot_after_structure_error.ml" 16 428 459
+)
+"annot_after_structure_error.ml" 16 428 454 "annot_after_structure_error.ml" 16 428 455
+type(
+  int
+)

@@ -1,0 +1,8 @@
+== type parameter that is not a variable
+Fatal error
+== class type path that is a functor application
+Assertion failure
+== class parameter that is not a variable
+Assertion failure
+== inheriting a variant type with an absent tag
+Assertion failure

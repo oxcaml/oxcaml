@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 [@@@ocaml.warning "-60"] module Str = Ast_helper.Str (* For ocamldep *)
 [@@@ocaml.warning "+60"]
 
@@ -232,6 +234,7 @@ let modalities_of_val_modal_info = function
         | { txt = Pmode mode; loc } -> { txt = Modality mode; loc }
         | { txt = Pmode_var _ | Pmode_bounded _; _ } ->
             Misc.fatal_error "Untypeast.modality_of_mode: non-constant mode"
+              [@untested] (* Unreachable: primitives have constant modes *)
       in
       List.map modality_of_mode (Typemode.untransl_mode modes)
 
@@ -356,11 +359,13 @@ let pattern : type k . _ -> k T.general_pattern -> _ = fun sub pat ->
   let attrs = sub.attributes sub pat.pat_attributes in
   let desc =
   match pat with
+    (* Unreachable: [Typecore] puts a [Tpat_inspected_type] after every
+       [Tpat_unpack]. *)
       { pat_extra=[Tpat_unpack, loc, _attrs]; pat_desc = Tpat_any; _ } ->
-        Ppat_unpack { txt = None; loc  }
+        Ppat_unpack { txt = None; loc  } [@untested]
     | { pat_extra=[Tpat_unpack, _, _attrs];
         pat_desc = Tpat_var { name; _ }; _ } ->
-        Ppat_unpack { name with txt = Some name.txt }
+        Ppat_unpack { name with txt = Some name.txt } [@untested]
     | { pat_extra=[Tpat_type (_path, lid), _, _attrs]; _ } ->
         Ppat_type (map_loc sub lid)
     | { pat_extra= (Tpat_constraint (ct, modes), _, _attrs) :: rem; _ } ->
@@ -385,11 +390,13 @@ let pattern : type k . _ -> k T.general_pattern -> _ = fun sub pat ->
        The compiler transforms (x:t) into (_ as x : t).
        This avoids transforming a warning 27 into a 26.
      *)
+    (* Unreachable: the type checker no longer does that transformation, and
+       only makes aliases from the aliases of the source program. *)
     | Tpat_alias
       { pattern = {pat_desc = Tpat_any; pat_loc};
         name; _ }
-         when pat_loc = pat.pat_loc ->
-       Ppat_var name
+         when (pat_loc = pat.pat_loc) [@untested] ->
+       Ppat_var name [@untested]
 
     | Tpat_alias { pattern = pat; name; _ } ->
         Ppat_alias (sub.pat sub pat, name)
@@ -440,6 +447,8 @@ let pattern : type k . _ -> k T.general_pattern -> _ = fun sub pat ->
     | Tpat_array (am, _, list) ->
         Ppat_array (mutable_ am, List.map (sub.pat sub) list)
     | Tpat_addr (mut, _, p) -> Ppat_addr (mutable_ mut, sub.pat sub p)
+      [@untested]
+      (* Not reached: needs untyping an address pattern *)
     | Tpat_lazy p -> Ppat_lazy (sub.pat sub p)
 
     | Tpat_exception p -> Ppat_exception (sub.pat sub p)
@@ -591,9 +600,12 @@ let expression sub exp =
                       | Texp_mode modes ->
                         let modes = Typemode.untransl_mode modes in
                         [], modes
+                      (* Unreachable: [Typecore] only puts constraints,
+                         coercions and modes in [fc_exp_extra]. *)
                       | Texp_poly _ | Texp_newtype _ | Texp_stack
-                      | Texp_inspected_type _ -> [], []
-                      | Texp_ghost_region | Texp_borrowed -> [], []
+                      | Texp_inspected_type _ -> ([], []) [@untested]
+                      | Texp_ghost_region | Texp_borrowed ->
+                        ([], []) [@untested]
                     in
                     new_type_constraints @ ret_type_constraints,
                     new_mode_annotations @ ret_mode_annotations)
@@ -1035,6 +1047,7 @@ let module_expr (sub : mapper) mexpr =
               Pmod_constraint (sub.module_expr sub mexpr,
                 Some (sub.module_type sub mtype), modes)
           | Tmod_constraint (_mexpr, _, Tmodtype_implicit, _) ->
+              (* Unreachable: handled by the enclosing match. *)
               assert false
           | Tmod_unpack (exp, _pack) ->
               Pmod_unpack (sub.expr sub exp)
@@ -1075,6 +1088,9 @@ let class_expr sub cexpr =
     | Tcl_open (od, e) ->
         Pcl_open (sub.open_description sub od, sub.class_expr sub e)
 
+    (* Unreachable: [Typeclass] always wraps a [Tcl_ident] in a
+       [Tcl_constraint] without a class type, and makes such constraints only
+       for [Tcl_ident]s. *)
     | Tcl_ident _ -> assert false
     | Tcl_constraint (_, None, _, _, _) -> assert false
   in
@@ -1140,7 +1156,10 @@ let core_type sub ct =
     | Ttyp_class (_path, lid, list) ->
         Ptyp_class (map_loc sub lid, List.map (sub.typ sub) list)
     | Ttyp_alias (_, None, None) ->
+        (* Unreachable: the parser and [Typetexp] only make aliases with a name
+           or a kind. *)
         Misc.fatal_error "anonymous alias without layout annotation in Untypeast"
+        [@untested]
     | Ttyp_alias (ct, s, jkind) ->
         Ptyp_alias (sub.typ sub ct, s, jkind)
     | Ttyp_variant (list, bool, labels) ->
@@ -1197,7 +1216,9 @@ let object_field sub {of_loc; of_desc; of_attributes;} =
 and is_self_pat = function
   | { pat_desc = Tpat_alias { id; _ } } ->
       String.starts_with ~prefix:"self-" (Ident.name id)
-  | _ -> false
+  (* Unreachable: [Typeclass.make_method] makes the self parameter of every
+     method and initializer an alias. *)
+  | _ -> false [@untested]
 
 (* [Typeclass] adds a [self] parameter to initializers and methods that isn't
    present in the source program.
@@ -1214,8 +1235,13 @@ let remove_fun_self exp =
     when is_self_pat pat ->
       (match params, body with
        | [], Tfunction_body body -> body
-       | _, _ -> { exp with exp_desc = Texp_function { fun_ with params } })
-  | e -> e
+       (* Unreachable: [Typeclass.make_method] makes functions with only the
+          self parameter and a body. *)
+       | _, _ ->
+         { exp with exp_desc = Texp_function { fun_ with params } } [@untested])
+  (* Unreachable: [Typeclass.make_method] makes every method and initializer a
+     function of self. *)
+  | e -> e [@untested]
 
 let class_field sub cf =
   let loc = sub.location sub cf.cf_loc in

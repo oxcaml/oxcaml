@@ -1,0 +1,42 @@
+(tests
+ (names
+  parmatch_interface_test
+  pattern_relations_test)
+ (libraries ocamlfrontend)
+ (deps parmatch_interface_test.exe pattern_relations_test.exe)
+ (action
+  (run sh %{dep:../quiet.sh} %{test})))
+
+; Coverage (make oxmut-coverage, see HACKING.ox.adoc): a run of each test
+; with the instrumented compiler libraries records its coverage in
+; <test>.hits. Written by oxcaml/tests/typing/coverage_dune.py.
+
+(rule
+ (alias oxmut-coverage)
+ (targets parmatch_interface_test.hits parmatch_interface_test.cov-output)
+ (deps parmatch_interface_test.exe parmatch_interface_test.expected)
+ (action
+  (progn
+   (write-file parmatch_interface_test.hits "#test\toxcaml/tests/typing/parmatch/parmatch_interface_test.ml\n")
+   (with-stdout-to
+    parmatch_interface_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     parmatch_interface_test.hits
+     (run sh %{dep:../quiet.sh} parmatch_interface_test.exe)))
+   (diff parmatch_interface_test.expected parmatch_interface_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets pattern_relations_test.hits pattern_relations_test.cov-output)
+ (deps pattern_relations_test.exe pattern_relations_test.expected)
+ (action
+  (progn
+   (write-file pattern_relations_test.hits "#test\toxcaml/tests/typing/parmatch/pattern_relations_test.ml\n")
+   (with-stdout-to
+    pattern_relations_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     pattern_relations_test.hits
+     (run sh %{dep:../quiet.sh} pattern_relations_test.exe)))
+   (diff pattern_relations_test.expected pattern_relations_test.cov-output))))

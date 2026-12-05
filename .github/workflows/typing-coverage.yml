@@ -1,0 +1,65 @@
+# CYBERSECURITY WARNING: DO NOT give workflows write permission to any source code repo.
+# If you want this functionality, ask for help from a subset of:
+# @jvanburen @glittershark @mshinwell
+#
+# Fails unless the coverage tests reach every point of typing/ (see
+# "Coverage" in HACKING.ox.adoc), printing the points they don't reach. Not a
+# required check.
+name: typing-coverage
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+permissions: {}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  coverage:
+    name: typing coverage (x86_64-linux)
+    runs-on: warp-ubuntu-latest-x64-8x
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout the OxCaml repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Pretend we're running in a container (makes setup-ocaml go faster)
+        run: sudo touch /.dockerenv
+
+      # The boot compiler is oxcov, OCaml 5.4.0 with coverage support
+      # (ocaml-base-compiler.5.4.0+oxcaml+oxmut).
+      - name: Set up Opam
+        uses: ocaml/setup-ocaml@93303b622b2522e4411e295f9e77411a24912ac7 # v3.9.0
+        with:
+          ocaml-compiler: oxcaml-ci-deps.5.4.0-with-ocaml.5.4.0+oxcaml+oxmut
+          opam-repositories: |
+            local: file://${{ github.workspace }}/tools/ci/local-opam
+            default: https://github.com/ocaml/opam-repository.git
+          opam-disable-sandboxing: true
+          opam-pin: false
+
+      - name: Configure OxCaml
+        run: |
+          autoconf
+          opam exec -- ./configure --prefix=$GITHUB_WORKSPACE/_install --with-oxmut
+
+      - name: Build the boot compilers
+        run: opam exec -- make boot-compiler
+
+      - name: Check the coverage of typing/
+        run: opam exec -- make oxmut-coverage-check
+
+      - name: Upload the coverage report
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: typing-coverage-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            _build/default/oxmut-coverage
+            _build/default/oxmut-unhit.txt
+          if-no-files-found: ignore

@@ -1,0 +1,4 @@
+File "probe_names_user.ml", line 5, characters 38-49:
+5 | let undefined () = [%probe_is_enabled "undefined"]
+                                          ^^^^^^^^^^^
+Error: Undefined probe name `undefined' used in %probe_is_enabled. Not found [%probe "undefined" ...] in the same compilation unit.

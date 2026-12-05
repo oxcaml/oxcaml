@@ -1,0 +1,5 @@
+File "wrong_package.ml", line 23, characters 11-17:
+23 | module _ = Member
+                ^^^^^^
+Error: Invalid reference to Pack.Member (in file member.cmi) from package Other.
+       Can only access members of this library's package or a containing package]

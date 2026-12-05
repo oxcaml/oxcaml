@@ -1,0 +1,22 @@
+skip: inverse
+crossing: inverse
+close over, comonadic: inverse
+close over, monadic: inverse
+parameter to argument, monadic: inverse
+argument to parameter, comonadic: inverse
+allocation, on the left: inverse
+allocation: inverse
+contains, comonadic: inverse
+contains, monadic: inverse
+is contained by, comonadic: inverse
+is contained by, monadic: inverse
+is closed by, comonadic: inverse
+is closed by, monadic: inverse
+parameter to argument, comonadic: inverse
+argument to parameter, monadic: inverse
+allocation, on the right: inverse
+allocation, from the right: inverse
+contains, comonadic, from the right: inverse
+contains, monadic, from the right: inverse
+is contained by, comonadic, from the right: inverse
+is contained by, monadic, from the right: inverse

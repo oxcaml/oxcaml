@@ -1,0 +1,12 @@
+File "errors_in_two_files.ml", line 1:
+Error: Multiple errors were encountered
+File "errors_in_two_files.ml", line 15, characters 17-18:
+15 | let a : string = 1
+                      ^
+  The constant 1 has type int but an expression was expected of type string
+File "errors_in_two_files.ml", line 16, characters 17-18:
+16 | let b : string = 2
+                      ^
+  The constant 2 has type int but an expression was expected of type string
+File "other_file.ml", line 1, characters 17-18:
+  The constant 3 has type int but an expression was expected of type string

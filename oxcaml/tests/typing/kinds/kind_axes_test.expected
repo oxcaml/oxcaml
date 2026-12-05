@@ -1,0 +1,34 @@
+== orders of the non-modal axes
+external_ <= internal: less
+external64 <= external64: equal
+internal <= external64: not below
+nullability prints as: non_null, maybe_null
+separability prints as: non_float, maybe_separable
+== per-axis operations on externality
+min: external_
+equal external external64: false
+equal internal internal: true
+meet external64 internal: external64
+join external64 internal: internal
+areality: equal min max: false
+areality: meet min max = min: true
+areality: join min max = max: true
+areality vs linearity: before, not equal
+areality vs externality: before, not equal
+externality vs areality: after, not equal
+externality vs externality: same, equal
+externality prints as: externality
+== axis sets
+empty: {}
+areality and linearity: {locality; linearity}
+without areality: {linearity}
+without externality: {locality; linearity}
+intersected with linearity and externality: {linearity}
+{linearity} is a subset of it: true
+it is a subset of {linearity}: false
+empty is empty: true
+{externality} is empty: false
+== packed lattice
+areality of a regional bound: regional
+global < regional < local: true
+axis numbers 0, 10, 11, -1: locality, externality, invalid, invalid

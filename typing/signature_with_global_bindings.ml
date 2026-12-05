@@ -1,3 +1,5 @@
+[@@@tested]
+
 [@@@ocaml.warning "+a-9-40-41-42"]
 
 type t =
@@ -50,7 +52,7 @@ let subst t (args : (Global_module.Parameter_name.t * Global_module.t) list) =
              was simply saying [subst, None] here since [add_arg] would handle
              adding to [subst] and we can drop the global from [bound_globals]
              if we're substituting for it. *)
-        Misc.fatal_error "Unexpected parameterised parameter"
+        Misc.fatal_error "Unexpected parameterised parameter" [@untested]
       else begin
         let value, changed = Global_module.subst bound_global arg_subst in
         let name_id = Ident.create_global name in

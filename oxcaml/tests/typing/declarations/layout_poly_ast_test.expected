@@ -1,0 +1,12 @@
+== a type whose layout is a layout variable
+Fatal error
+== a record field whose layout is a layout variable
+Fatal error
+== an inline record field whose layout is a layout variable
+Fatal error
+== an unboxed record field whose layout is a layout variable
+Fatal error
+== an extension constructor field whose layout is a layout variable
+Fatal error
+== an exception field whose layout is a layout variable
+Fatal error

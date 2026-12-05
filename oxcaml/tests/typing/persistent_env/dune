@@ -1,0 +1,26 @@
+(tests
+ (names
+  persistent_env_lookups_test)
+ (libraries ocamlfrontend)
+ (deps persistent_env_lookups_test.exe)
+ (action
+  (run sh %{dep:../quiet.sh} %{test})))
+
+; Coverage (make oxmut-coverage, see HACKING.ox.adoc): a run of each test
+; with the instrumented compiler libraries records its coverage in
+; <test>.hits. Written by oxcaml/tests/typing/coverage_dune.py.
+
+(rule
+ (alias oxmut-coverage)
+ (targets persistent_env_lookups_test.hits persistent_env_lookups_test.cov-output)
+ (deps persistent_env_lookups_test.exe persistent_env_lookups_test.expected)
+ (action
+  (progn
+   (write-file persistent_env_lookups_test.hits "#test\toxcaml/tests/typing/persistent_env/persistent_env_lookups_test.ml\n")
+   (with-stdout-to
+    persistent_env_lookups_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     persistent_env_lookups_test.hits
+     (run sh %{dep:../quiet.sh} persistent_env_lookups_test.exe)))
+   (diff persistent_env_lookups_test.expected persistent_env_lookups_test.cov-output))))

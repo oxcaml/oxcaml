@@ -1,0 +1,13 @@
+File "nongen_module_native.ml", lines 14-16, characters 0-3:
+14 | module M = struct
+15 |   let r = ref ([], [])
+16 | end
+Error: The type of this module,
+       sig val r : ('_weak1 list * '_weak2 list) ref end,
+       contains non-generalizable type variable(s).
+       (see manual section 6.1.2)
+File "nongen_module_native.ml", line 15, characters 6-7:
+15 |   let r = ref ([], [])
+           ^
+  The type of this value, ('_weak1 list * '_weak2 list) ref,
+  contains the non-generalizable type variable(s) '_weak1, '_weak2.

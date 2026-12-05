@@ -1,0 +1,45 @@
+== printing constant sorts
+vec256, vec512 and mask: vec256, vec512, mask
+a nested product: value & (float64 & bits8)
+universal variables: l, _
+an addressable product: (bits8 & float32) addressable
+a generic variable, named for printing: l prints as l
+an anonymous universal variable, as a sort: _
+== queries on constant sorts
+equal universal variables: true
+void, addressable: true
+all_void of a universal variable: internal error: Sort.Const.all_void: Univar
+all_void of a generic variable: internal error: Sort.Const.all_void: Genvar
+an addressable universal variable is surely addressable: true
+an addressable value is scannable: true
+Some of vec512 and of mask: vec512, mask
+substituting in a product: bits32 & word
+== sort variables
+a variable for a cmi is a cmi variable, a generic one isn't: true, false
+a universal variable and a generic variable, as sorts: a universal variable, the variable
+a variable under addressable, equated with one at a lower level: 0 variables generalized
+a variable under addressable, generalized: 1 variables generalized
+an instance of an addressable generic variable: fresh, addressable
+an instance of a generic variable outside of instance_with: internal error: Jkind_types.instance_var: free genvar
+== constants of sorts
+assert_const of a product and of a universal variable: value & l
+assert_const of a non-generic variable: internal error: Jkind_types.Sort.assert_const: unexpected non-generic variable
+the default of a variable equated with vec512: vec512
+the default of a variable equated with a universal variable: l
+the default of a rigid variable: internal error: Jkind_types.default_to_scannable_and_get: cannot default rigid variables
+the default of vec512: vec512
+== equating sorts
+a universal variable is not surely addressable: false
+two variables, without mutation: false
+products of different lengths: false
+== layouts
+equal universal variables: true
+equal generic variables: true
+the scannable axes of float64 and of a product, once set: None, None
+a universal and a generic variable, as layouts: a sort, a sort
+the product of no layouts: internal error: Layout.product: empty product
+== more operations
+a base sort and a product, a product and a variable: false, false
+a variable in a product, generalized: 1 variables generalized
+value addressable and bits8 addressable, as sorts: value, bits8 addressable
+addressable universal variables, different, as layouts: false

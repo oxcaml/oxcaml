@@ -1,0 +1,9 @@
+colliding names: same variable when named again: true
+colliding names: x <= y: false, y <= x: false
+colliding names: x meet y <= x: true, x <= x join y: true
+a meet b, after b := immutable_data: equal to a meet immutable_data
+least fixpoint of a rigid variable: Invalid_argument solve_lfp: rigid variable
+least fixpoint of a solved variable: Invalid_argument solve_lfp: solved variable
+greatest fixpoint of a rigid variable: Invalid_argument solve_gfp: rigid variable
+greatest fixpoint of a solved variable: Invalid_argument solve_gfp: solved variable
+map_rigid solving a variable of the term: Invalid_argument map_rigid: solved vars should not appear after inline_solved_vars

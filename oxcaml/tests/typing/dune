@@ -1,3 +1,328 @@
 (tests
- (names global_module_test axis_lattice_roundtrip_test ldd_imply_test)
- (libraries ocamlfrontend))
+ (names
+  global_module_test
+  axis_lattice_roundtrip_test
+  ldd_imply_test
+  mode_const_test
+  mode_crossing_test
+  mode_desc_print_test
+  mode_hint_messages_test
+  mode_modality_test
+  mode_product_var_test
+  mode_var_test
+  mode_zap_scope_test
+  mode_crossing_laws_test
+  mode_morph_compose_test
+  mode_morph_relations_test
+  mode_morph_relations_regionality_test
+  mode_compose_test
+  mode_hint_adjoint_test
+  mode_lattice_laws_test
+  mode_morph_order_test
+  mode_responsible_axis_test)
+ (libraries ocamlfrontend)
+ (deps global_module_test.exe axis_lattice_roundtrip_test.exe ldd_imply_test.exe mode_const_test.exe mode_crossing_test.exe mode_desc_print_test.exe mode_hint_messages_test.exe mode_modality_test.exe mode_product_var_test.exe mode_var_test.exe mode_zap_scope_test.exe mode_crossing_laws_test.exe mode_morph_compose_test.exe mode_morph_relations_test.exe mode_morph_relations_regionality_test.exe mode_compose_test.exe mode_hint_adjoint_test.exe mode_lattice_laws_test.exe mode_morph_order_test.exe mode_responsible_axis_test.exe)
+ (action
+  (run sh %{dep:quiet.sh} %{test})))
+
+; Coverage (make oxmut-coverage, see HACKING.ox.adoc): a run of each test
+; with the instrumented compiler libraries records its coverage in
+; <test>.hits. Written by oxcaml/tests/typing/coverage_dune.py.
+
+(rule
+ (alias oxmut-coverage)
+ (targets global_module_test.hits global_module_test.cov-output)
+ (deps global_module_test.exe global_module_test.expected)
+ (action
+  (progn
+   (write-file global_module_test.hits "#test\toxcaml/tests/typing/global_module_test.ml\n")
+   (with-stdout-to
+    global_module_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     global_module_test.hits
+     (run sh %{dep:quiet.sh} global_module_test.exe)))
+   (diff global_module_test.expected global_module_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets axis_lattice_roundtrip_test.hits axis_lattice_roundtrip_test.cov-output)
+ (deps axis_lattice_roundtrip_test.exe)
+ (action
+  (progn
+   (write-file axis_lattice_roundtrip_test.hits "#test\toxcaml/tests/typing/axis_lattice_roundtrip_test.ml\n")
+   (with-stdout-to
+    axis_lattice_roundtrip_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     axis_lattice_roundtrip_test.hits
+     (run sh %{dep:quiet.sh} axis_lattice_roundtrip_test.exe))))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets ldd_imply_test.hits ldd_imply_test.cov-output)
+ (deps ldd_imply_test.exe)
+ (action
+  (progn
+   (write-file ldd_imply_test.hits "#test\toxcaml/tests/typing/ldd_imply_test.ml\n")
+   (with-stdout-to
+    ldd_imply_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     ldd_imply_test.hits
+     (run sh %{dep:quiet.sh} ldd_imply_test.exe))))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets mode_const_test.hits mode_const_test.cov-output)
+ (deps mode_const_test.exe mode_const_test.expected)
+ (action
+  (progn
+   (write-file mode_const_test.hits "#test\toxcaml/tests/typing/mode_const_test.ml\n")
+   (with-stdout-to
+    mode_const_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     mode_const_test.hits
+     (run sh %{dep:quiet.sh} mode_const_test.exe)))
+   (diff mode_const_test.expected mode_const_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets mode_crossing_test.hits mode_crossing_test.cov-output)
+ (deps mode_crossing_test.exe mode_crossing_test.expected)
+ (action
+  (progn
+   (write-file mode_crossing_test.hits "#test\toxcaml/tests/typing/mode_crossing_test.ml\n")
+   (with-stdout-to
+    mode_crossing_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     mode_crossing_test.hits
+     (run sh %{dep:quiet.sh} mode_crossing_test.exe)))
+   (diff mode_crossing_test.expected mode_crossing_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets mode_desc_print_test.hits mode_desc_print_test.cov-output)
+ (deps mode_desc_print_test.exe mode_desc_print_test.expected)
+ (action
+  (progn
+   (write-file mode_desc_print_test.hits "#test\toxcaml/tests/typing/mode_desc_print_test.ml\n")
+   (with-stdout-to
+    mode_desc_print_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     mode_desc_print_test.hits
+     (run sh %{dep:quiet.sh} mode_desc_print_test.exe)))
+   (diff mode_desc_print_test.expected mode_desc_print_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets mode_hint_messages_test.hits mode_hint_messages_test.cov-output)
+ (deps mode_hint_messages_test.exe mode_hint_messages_test.expected)
+ (action
+  (progn
+   (write-file mode_hint_messages_test.hits "#test\toxcaml/tests/typing/mode_hint_messages_test.ml\n")
+   (with-stdout-to
+    mode_hint_messages_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     mode_hint_messages_test.hits
+     (run sh %{dep:quiet.sh} mode_hint_messages_test.exe)))
+   (diff mode_hint_messages_test.expected mode_hint_messages_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets mode_modality_test.hits mode_modality_test.cov-output)
+ (deps mode_modality_test.exe mode_modality_test.expected)
+ (action
+  (progn
+   (write-file mode_modality_test.hits "#test\toxcaml/tests/typing/mode_modality_test.ml\n")
+   (with-stdout-to
+    mode_modality_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     mode_modality_test.hits
+     (run sh %{dep:quiet.sh} mode_modality_test.exe)))
+   (diff mode_modality_test.expected mode_modality_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets mode_product_var_test.hits mode_product_var_test.cov-output)
+ (deps mode_product_var_test.exe mode_product_var_test.expected)
+ (action
+  (progn
+   (write-file mode_product_var_test.hits "#test\toxcaml/tests/typing/mode_product_var_test.ml\n")
+   (with-stdout-to
+    mode_product_var_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     mode_product_var_test.hits
+     (run sh %{dep:quiet.sh} mode_product_var_test.exe)))
+   (diff mode_product_var_test.expected mode_product_var_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets mode_var_test.hits mode_var_test.cov-output)
+ (deps mode_var_test.exe mode_var_test.expected)
+ (action
+  (progn
+   (write-file mode_var_test.hits "#test\toxcaml/tests/typing/mode_var_test.ml\n")
+   (with-stdout-to
+    mode_var_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     mode_var_test.hits
+     (run sh %{dep:quiet.sh} mode_var_test.exe)))
+   (diff mode_var_test.expected mode_var_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets mode_zap_scope_test.hits mode_zap_scope_test.cov-output)
+ (deps mode_zap_scope_test.exe mode_zap_scope_test.expected)
+ (action
+  (progn
+   (write-file mode_zap_scope_test.hits "#test\toxcaml/tests/typing/mode_zap_scope_test.ml\n")
+   (with-stdout-to
+    mode_zap_scope_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     mode_zap_scope_test.hits
+     (run sh %{dep:quiet.sh} mode_zap_scope_test.exe)))
+   (diff mode_zap_scope_test.expected mode_zap_scope_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets mode_crossing_laws_test.hits mode_crossing_laws_test.cov-output)
+ (deps mode_crossing_laws_test.exe mode_crossing_laws_test.expected)
+ (action
+  (progn
+   (write-file mode_crossing_laws_test.hits "#test\toxcaml/tests/typing/mode_crossing_laws_test.ml\n")
+   (with-stdout-to
+    mode_crossing_laws_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     mode_crossing_laws_test.hits
+     (run sh %{dep:quiet.sh} mode_crossing_laws_test.exe)))
+   (diff mode_crossing_laws_test.expected mode_crossing_laws_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets mode_morph_compose_test.hits mode_morph_compose_test.cov-output)
+ (deps mode_morph_compose_test.exe mode_morph_compose_test.expected)
+ (action
+  (progn
+   (write-file mode_morph_compose_test.hits "#test\toxcaml/tests/typing/mode_morph_compose_test.ml\n")
+   (with-stdout-to
+    mode_morph_compose_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     mode_morph_compose_test.hits
+     (run sh %{dep:quiet.sh} mode_morph_compose_test.exe)))
+   (diff mode_morph_compose_test.expected mode_morph_compose_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets mode_morph_relations_test.hits mode_morph_relations_test.cov-output)
+ (deps mode_morph_relations_test.exe mode_morph_relations_test.expected)
+ (action
+  (progn
+   (write-file mode_morph_relations_test.hits "#test\toxcaml/tests/typing/mode_morph_relations_test.ml\n")
+   (with-stdout-to
+    mode_morph_relations_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     mode_morph_relations_test.hits
+     (run sh %{dep:quiet.sh} mode_morph_relations_test.exe)))
+   (diff mode_morph_relations_test.expected mode_morph_relations_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets mode_morph_relations_regionality_test.hits mode_morph_relations_regionality_test.cov-output)
+ (deps mode_morph_relations_regionality_test.exe mode_morph_relations_regionality_test.expected)
+ (action
+  (progn
+   (write-file mode_morph_relations_regionality_test.hits "#test\toxcaml/tests/typing/mode_morph_relations_regionality_test.ml\n")
+   (with-stdout-to
+    mode_morph_relations_regionality_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     mode_morph_relations_regionality_test.hits
+     (run sh %{dep:quiet.sh} mode_morph_relations_regionality_test.exe)))
+   (diff mode_morph_relations_regionality_test.expected mode_morph_relations_regionality_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets mode_compose_test.hits mode_compose_test.cov-output)
+ (deps mode_compose_test.exe mode_compose_test.expected)
+ (action
+  (progn
+   (write-file mode_compose_test.hits "#test\toxcaml/tests/typing/mode_compose_test.ml\n")
+   (with-stdout-to
+    mode_compose_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     mode_compose_test.hits
+     (run sh %{dep:quiet.sh} mode_compose_test.exe)))
+   (diff mode_compose_test.expected mode_compose_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets mode_hint_adjoint_test.hits mode_hint_adjoint_test.cov-output)
+ (deps mode_hint_adjoint_test.exe mode_hint_adjoint_test.expected)
+ (action
+  (progn
+   (write-file mode_hint_adjoint_test.hits "#test\toxcaml/tests/typing/mode_hint_adjoint_test.ml\n")
+   (with-stdout-to
+    mode_hint_adjoint_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     mode_hint_adjoint_test.hits
+     (run sh %{dep:quiet.sh} mode_hint_adjoint_test.exe)))
+   (diff mode_hint_adjoint_test.expected mode_hint_adjoint_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets mode_lattice_laws_test.hits mode_lattice_laws_test.cov-output)
+ (deps mode_lattice_laws_test.exe mode_lattice_laws_test.expected)
+ (action
+  (progn
+   (write-file mode_lattice_laws_test.hits "#test\toxcaml/tests/typing/mode_lattice_laws_test.ml\n")
+   (with-stdout-to
+    mode_lattice_laws_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     mode_lattice_laws_test.hits
+     (run sh %{dep:quiet.sh} mode_lattice_laws_test.exe)))
+   (diff mode_lattice_laws_test.expected mode_lattice_laws_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets mode_morph_order_test.hits mode_morph_order_test.cov-output)
+ (deps mode_morph_order_test.exe mode_morph_order_test.expected)
+ (action
+  (progn
+   (write-file mode_morph_order_test.hits "#test\toxcaml/tests/typing/mode_morph_order_test.ml\n")
+   (with-stdout-to
+    mode_morph_order_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     mode_morph_order_test.hits
+     (run sh %{dep:quiet.sh} mode_morph_order_test.exe)))
+   (diff mode_morph_order_test.expected mode_morph_order_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets mode_responsible_axis_test.hits mode_responsible_axis_test.cov-output)
+ (deps mode_responsible_axis_test.exe mode_responsible_axis_test.expected)
+ (action
+  (progn
+   (write-file mode_responsible_axis_test.hits "#test\toxcaml/tests/typing/mode_responsible_axis_test.ml\n")
+   (with-stdout-to
+    mode_responsible_axis_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     mode_responsible_axis_test.hits
+     (run sh %{dep:quiet.sh} mode_responsible_axis_test.exe)))
+   (diff mode_responsible_axis_test.expected mode_responsible_axis_test.cov-output))))

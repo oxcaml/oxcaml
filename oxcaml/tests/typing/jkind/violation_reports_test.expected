@@ -1,0 +1,60 @@
+-- first kind ran out of fuel:
+The layout of t is value
+  because it's a boxed type.
+But the layout of t must be a sublayout of value non_pointer
+  because it's an enumeration variant type (all constructors are constant).
+Note: The layout of immediate is value non_pointer.
+Note: I gave up trying to find the simplest kind for the first,
+as it is very large or deeply recursive.
+-- second kind ran out of fuel:
+The layout of t is value
+  because it's a boxed type.
+But the layout of t must be a sublayout of value non_pointer
+  because it's an enumeration variant type (all constructors are constant).
+Note: The layout of immediate is value non_pointer.
+Note: I gave up trying to find the simplest kind for the second,
+as it is very large or deeply recursive.
+-- history: missing cmi:
+The layout of t is value
+  because the .cmi file for Foo.t is missing.
+But the layout of t must be a sublayout of value non_pointer
+  because it's an enumeration variant type (all constructors are constant).
+No .cmi file found containing Foo.t.
+Hint: Adding "foo" to your dependencies might help.
+Note: The layout of immediate is value non_pointer.
+-- history: any because of a missing cmi:
+The layout of t is value
+  because the .cmi file for Foo.t is missing.
+But the layout of t must be a sublayout of value non_pointer
+  because it's an enumeration variant type (all constructors are constant).
+No .cmi file found containing Foo.t.
+Hint: Adding "foo" to your dependencies might help.
+Note: The layout of immediate is value non_pointer.
+-- missing cmi for a local path:
+The layout of t is value
+  because it's a boxed type.
+But the layout of t must be a sublayout of value non_pointer
+  because it's an enumeration variant type (all constructors are constant).
+No .cmi file found containing local.
+Note: The layout of immediate is value non_pointer.
+-- is_missing_cmi, with a missing cmi: true
+-- is_missing_cmi, without: false
+-- alias of an alias:
+The layout of t is value non_pointer
+  because it's an enumeration variant type (all constructors are constant).
+But the layout of t must overlap with the abstract kind k0
+  because it's a boxed type.
+Note: The layout of immediate is value non_pointer.
+-- alias of a missing kind:
+The layout of t is value non_pointer
+  because it's an enumeration variant type (all constructors are constant).
+But the layout of t must overlap with the abstract kind missing
+  because it's a boxed type.
+No .cmi file found containing missing.
+Note: The layout of immediate is value non_pointer.
+-- with an offender, for a type that must be representable:
+The layout of the type t is any
+  because it's assigned a dummy kind that should have been overwritten.
+          Please notify the Jane Street compilers group if you see this output.
+But the layout of the type t must be a value layout
+  because it's a boxed type.

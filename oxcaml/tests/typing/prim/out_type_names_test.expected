@@ -1,0 +1,5 @@
+f : t/1 -> t/2 * t/1
+conflicts: true
+conflicts after reset: false
+module: module M : sig type t end
+module, with ellipsis: module M : sig ... end

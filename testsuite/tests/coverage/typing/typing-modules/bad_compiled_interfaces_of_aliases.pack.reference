@@ -1,0 +1,6 @@
+File "bci_member_user.ml", line 1, characters 11-21:
+1 | module A = Bci_member
+               ^^^^^^^^^^
+Warning 49 [no-cmi-file]: no valid cmi file was found
+  in path for module Bci_member.
+  Pack.Bci_member is inaccessible from outside of any package

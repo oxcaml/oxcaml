@@ -241,6 +241,11 @@ let ocaml_dependency_paths : (string * string * Sexp.t list option) list=
                  {*.{cmi,cmx,cmo},stdlib.{cma,cmxa,a},\
                   std_exit.{cmo,cmx,o},runtime-launch-info}"]]);
     "tools/ocamlfilt", "tools/ocamlfilt.exe", None;
+    (* oxpect links the test against the stdlib and the native runtime *)
+    "testsuite/tools/oxpect", "oxcaml/testsuite/tools/boot/oxpect.exe",
+    Some ([A "%{project_root}/oxcaml/testsuite/tools/boot/oxpect.exe";
+           S [A "glob_files";
+              A "%{project_root}/stdlib/build/libasmrun{,d}.a"]]);
   ]
 
 let ocaml_dependency_table =
@@ -250,6 +255,17 @@ let ocaml_dependency_table =
     let dep = Option.value ~default:[Sexp.A file] dep in
     Hashtbl.replace table k (file, dep));
   table
+
+(* oxmut: the path of a test in the source tree, which names it in its
+   coverage record. [dir] is the test's source directory relative to its
+   directory in testsuite/gen, e.g. [../../tests/typing-modes]. *)
+let oxmut_test_id ~dir test_file =
+  let rec strip d =
+    match String.remove_prefix ~prefix:"../" d with
+    | Some d -> strip d
+    | None -> d
+  in
+  Filename.concat (Filename.concat "testsuite" (strip dir)) test_file
 
 let generate_dune_dependencies ~dir:relative_dir env its =
   let add_trailing_sep s = Filename.concat s "" in
@@ -332,16 +348,31 @@ let generate_dune_dependencies ~dir:relative_dir env its =
        (dep_ocaml |> List.concat_map (fun (cmd,path,_) ->
          [A "-override"; A (cmd ^ "=" ^ path)]))
      in
-     let action =
-       S (A "progn" ::
-           S [A "setenv"; A "CAML_LD_LIBRARY_PATH"; A ldpath;
-              S (A "run" :: cmd)] ::
-          (!cmp |> List.map (fun (r, p) -> S [A "diff?"; A r; A p])))
+     let run =
+       S [A "setenv"; A "CAML_LD_LIBRARY_PATH"; A ldpath; S (A "run" :: cmd)]
      in
-     Ok (S [A "rule";
-            S [A "aliases"; A test_file; A "test"];
-            S (A "deps" :: deps);
-            S [A "action"; action]])
+     let diffs = !cmp |> List.map (fun (r, p) -> S [A "diff?"; A r; A p]) in
+     if Ocamltest_config.oxmut = "" then
+       Ok (S [A "rule";
+              S [A "aliases"; A test_file; A "test"];
+              S (A "deps" :: deps);
+              S [A "action"; S (A "progn" :: run :: diffs)]])
+     else
+       (* With oxmut, the instrumented compilers that the test runs append
+          their coverage records to <test>.hits, which starts by naming the
+          test. A test that fails writes none, so the coverage report, which
+          depends on the records, is only made when every test passes. *)
+       let hits = test_file ^ ".hits" in
+       let test_id = oxmut_test_id ~dir:relative_dir test_file in
+       Ok (S [A "rule";
+              S [A "targets"; A hits];
+              S [A "aliases"; A test_file; A "test"];
+              S (A "deps" :: deps);
+              S [A "action";
+                 S (A "progn" ::
+                    S [A "write-file"; A hits; A ("#test\t" ^ test_id ^ "\n")] ::
+                    S [A "setenv"; A "OXMUT_COVERAGE_FILE"; A hits; run] ::
+                    diffs)]])
   | missing ->
      Error missing
 

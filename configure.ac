@@ -63,6 +63,26 @@ AC_ARG_ENABLE([optional-checks],
   [AS_HELP_STRING([--disable-optional-checks],
     [Skip version checks for ocamlopt, dune, menhir, etc.])])
 
+# Coverage of the boot compilers (see HACKING.ox.adoc): the dune test rules
+# record the coverage of each test in <test>.hits, which the oxmut tool at
+# PATH (by default, the oxmut on the PATH) reports on. The boot compiler (the
+# first ocamlopt on the PATH) must be oxcov, a coverage build of OCaml 5.4.0:
+# this is checked below.
+AC_ARG_WITH([oxmut],
+  [AS_HELP_STRING([--with-oxmut@<:@=PATH@:>@],
+    [Record the tests' coverage of the boot compilers, reported by the oxmut tool at PATH (default: oxmut on the PATH)])],
+  [],
+  [with_oxmut=no])
+AS_CASE([$with_oxmut],
+  [no], [oxmut=''],
+  [yes], [AC_PATH_PROG([oxmut], [oxmut], [], [$tool_search_path])
+    AS_IF([test x"$oxmut" = 'x'],
+      [AC_MSG_ERROR([--with-oxmut requires oxmut, but oxmut not found on PATH])])],
+  [oxmut="$with_oxmut"
+    AS_IF([test -f "$oxmut" && test -x "$oxmut"], [],
+      [AC_MSG_ERROR([--with-oxmut: $oxmut is not an executable])])])
+AC_SUBST([oxmut])
+
 # Check for ocamlopt and its version (AC_CHECK_PROG rather than AC_PATH_PROG
 # since Dune invokes this via a PATH-search too)
 AC_CHECK_PROG([ocamlopt], [ocamlopt], [ocamlopt], [], [$tool_search_path])
@@ -97,6 +117,16 @@ AS_IF([test x"$enable_optional_checks" != 'xno'], [
 ])
 
 AC_MSG_NOTICE([Using OCaml $ocamlopt_version])
+
+AS_IF([test x"$oxmut" != 'x'], [
+  AC_MSG_CHECKING([whether $ocamlopt accepts -oxmut-coverage])
+  AS_IF([PATH="$tool_search_path" "$ocamlopt" -oxmut-coverage -version \
+           >/dev/null 2>&1],
+    [AC_MSG_RESULT([yes])],
+    [AC_MSG_RESULT([no])
+     AC_MSG_ERROR(m4_normalize([--with-oxmut requires oxcov as the boot
+                                compiler, but $ocamlopt does not accept
+                                -oxmut-coverage]))])])
 
 AC_PATH_PROG([dune], [dune], [], [$tool_search_path])
 

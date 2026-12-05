@@ -1,0 +1,14 @@
+unexpanded: unification failure
+  got 'a list (expanded 'a list)
+  expected t (expanded t)
+expanded: unification failure
+  got 'a list (expanded int list)
+  expected t (expanded int list)
+generic: all good
+all_distinct_vars [a; b]: true
+all_distinct_vars [a; a]: false
+all_distinct_vars [a; int]: false
+is_moregeneral false ('a list) (int list): true
+is_moregeneral false ('a list) ('_b list): true
+is_moregeneral false ('_b list) (int list): false
+is_moregeneral true ('_b list) (int list): true

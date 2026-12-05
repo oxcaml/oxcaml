@@ -1,0 +1,3613 @@
+# oxcov: coverage instrumentation for OxCaml's boot compilers, applied after
+# ocaml-base-compiler.5.4.0+oxcaml.patch. ocamlopt -oxmut-coverage puts a
+# coverage point in each region of the code marked [@@@tested] (amd64 Linux
+# only), and the oxmut tool (installed with the compiler) reports which points
+# the tests hit. See tools/oxmut/README.md, which this patch adds.
+diff --git a/.depend b/.depend
+index 682adc0..a434973 100644
+--- a/.depend
++++ b/.depend
+@@ -3618,6 +3618,7 @@ asmcomp/emit.cmo : \
+     asmcomp/x86_ast.cmi \
+     asmcomp/reg.cmi \
+     asmcomp/proc.cmi \
++    lambda/oxmut.cmi \
+     utils/numbers.cmi \
+     utils/misc.cmi \
+     asmcomp/mach.cmi \
+@@ -3641,6 +3642,7 @@ asmcomp/emit.cmx : \
+     asmcomp/x86_ast.cmi \
+     asmcomp/reg.cmx \
+     asmcomp/proc.cmx \
++    lambda/oxmut.cmx \
+     utils/numbers.cmx \
+     utils/misc.cmx \
+     asmcomp/mach.cmx \
+@@ -4526,6 +4528,35 @@ lambda/matching.cmi : \
+     lambda/lambda.cmi \
+     typing/ident.cmi \
+     lambda/debuginfo.cmi
++lambda/oxmut.cmo : \
++    parsing/parsetree.cmi \
++    parsing/location.cmi \
++    typing/env.cmi \
++    utils/config.cmi \
++    utils/clflags.cmi \
++    lambda/oxmut.cmi
++lambda/oxmut.cmx : \
++    parsing/parsetree.cmi \
++    parsing/location.cmx \
++    typing/env.cmx \
++    utils/config.cmx \
++    utils/clflags.cmx \
++    lambda/oxmut.cmi
++lambda/oxmut.cmi : \
++    parsing/parsetree.cmi \
++    parsing/location.cmi
++lambda/oxmut_lower.cmo : \
++    typing/primitive.cmi \
++    lambda/oxmut.cmi \
++    lambda/lambda.cmi \
++    lambda/oxmut_lower.cmi
++lambda/oxmut_lower.cmx : \
++    typing/primitive.cmx \
++    lambda/oxmut.cmx \
++    lambda/lambda.cmx \
++    lambda/oxmut_lower.cmi
++lambda/oxmut_lower.cmi : \
++    lambda/lambda.cmi
+ lambda/printlambda.cmo : \
+     typing/types.cmi \
+     typing/printtyp.cmi \
+@@ -4560,6 +4591,7 @@ lambda/simplif.cmo : \
+     utils/warnings.cmi \
+     lambda/tmc.cmi \
+     typing/primitive.cmi \
++    lambda/oxmut_lower.cmi \
+     parsing/location.cmi \
+     lambda/lambda.cmi \
+     typing/ident.cmi \
+@@ -4571,6 +4603,7 @@ lambda/simplif.cmx : \
+     utils/warnings.cmx \
+     lambda/tmc.cmx \
+     typing/primitive.cmx \
++    lambda/oxmut_lower.cmx \
+     parsing/location.cmx \
+     lambda/lambda.cmx \
+     typing/ident.cmx \
+@@ -4699,6 +4732,7 @@ lambda/translcore.cmo : \
+     typing/primitive.cmi \
+     typing/predef.cmi \
+     typing/path.cmi \
++    lambda/oxmut.cmi \
+     typing/out_type.cmi \
+     utils/misc.cmi \
+     lambda/matching.cmi \
+@@ -4727,6 +4761,7 @@ lambda/translcore.cmx : \
+     typing/primitive.cmx \
+     typing/predef.cmx \
+     typing/path.cmx \
++    lambda/oxmut.cmx \
+     typing/out_type.cmx \
+     utils/misc.cmx \
+     lambda/matching.cmx \
+@@ -4764,6 +4799,7 @@ lambda/translmod.cmo : \
+     typing/primitive.cmi \
+     typing/predef.cmi \
+     typing/path.cmi \
++    lambda/oxmut.cmi \
+     typing/mtype.cmi \
+     utils/misc.cmi \
+     parsing/location.cmi \
+@@ -4788,6 +4824,7 @@ lambda/translmod.cmx : \
+     typing/primitive.cmx \
+     typing/predef.cmx \
+     typing/path.cmx \
++    lambda/oxmut.cmx \
+     typing/mtype.cmx \
+     utils/misc.cmx \
+     parsing/location.cmx \
+@@ -8268,6 +8305,15 @@ tools/sync_dynlink.cmo : \
+ tools/sync_dynlink.cmx : \
+     tools/sync_dynlink.cmi
+ tools/sync_dynlink.cmi :
++tools/oxmut/oxmut_main.cmo : \
++    lambda/oxmut.cmi \
++    parsing/location.cmi \
++    tools/oxmut/oxmut_main.cmi
++tools/oxmut/oxmut_main.cmx : \
++    lambda/oxmut.cmx \
++    parsing/location.cmx \
++    tools/oxmut/oxmut_main.cmi
++tools/oxmut/oxmut_main.cmi :
+ debugger/breakpoints.cmo : \
+     debugger/symbols.cmi \
+     debugger/pos.cmi \
+diff --git a/.gitignore b/.gitignore
+index e72adc7..43a8cb0 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -278,6 +278,7 @@ META
+ /testsuite/tools/parsecmm.output
+ 
+ /tools/ocamldep
++/tools/oxmut/oxmut
+ /tools/ocamldep.opt
+ /tools/ocamlprof
+ /tools/ocamlprof.opt
+diff --git a/Makefile b/Makefile
+index 4ce5da6..83e2c1f 100644
+--- a/Makefile
++++ b/Makefile
+@@ -168,6 +168,7 @@ typing_SOURCES = \
+   typing/typemod.mli typing/typemod.ml
+ 
+ lambda_SOURCES = $(addprefix lambda/, \
++  oxmut.mli oxmut.ml \
+   debuginfo.mli debuginfo.ml \
+   lambda.mli lambda.ml \
+   printlambda.mli printlambda.ml \
+@@ -181,6 +182,7 @@ lambda_SOURCES = $(addprefix lambda/, \
+   translclass.mli translclass.ml \
+   translmod.mli translmod.ml \
+   tmc.mli tmc.ml \
++  oxmut_lower.mli oxmut_lower.ml \
+   simplif.mli simplif.ml \
+   runtimedef.mli runtimedef.ml)
+ 
+@@ -541,6 +543,14 @@ TOOLS_BYT_PROGRAMS = $(addprefix tools/,$(TOOLS_BYT))
+ 
+ TOOLS_MODULES = tools/profiling
+ 
++# The oxmut coverage tool, native only
++OXMUT_PROGRAM =
++ifeq "$(NATIVE_COMPILER)" "true"
++ifeq "$(UNIX_OR_WIN32)" "unix"
++OXMUT_PROGRAM = tools/oxmut/oxmut
++endif
++endif
++
+ # C programs
+ 
+ C_PROGRAMS = $(ocamlyacc_PROGRAM)
+@@ -573,7 +583,8 @@ $(foreach PROGRAM, $(OCAML_BYTECODE_PROGRAMS),\
+ # OCaml programs that are compiled only in native code
+ 
+ OCAML_NATIVE_PROGRAMS = \
+-  ocamlnat tools/lintapidiff.opt tools/sync_dynlink.opt $(OPTIONAL_NATIVE_TOOLS)
++  ocamlnat tools/lintapidiff.opt tools/sync_dynlink.opt \
++  $(OPTIONAL_NATIVE_TOOLS) $(OXMUT_PROGRAM)
+ 
+ $(foreach PROGRAM, $(OCAML_NATIVE_PROGRAMS),\
+   $(eval $(call OCAML_NATIVE_PROGRAM,$(PROGRAM))))
+@@ -785,7 +796,7 @@ endif
+ 	$(MAKE) otherlibrariesopt
+ 	$(MAKE) ocamllex.opt ocamltoolsopt ocamltoolsopt.opt \
+ 	  $(OCAMLDOC_OPT_TARGET) \
+-	  $(OCAMLTEST_OPT_TARGET) othertools ocamlnat
++	  $(OCAMLTEST_OPT_TARGET) othertools ocamlnat $(OXMUT_PROGRAM)
+ ifeq "$(build_libraries_manpages)" "true"
+ 	$(MAKE) manpages
+ endif
+@@ -1251,6 +1262,7 @@ runtime_NATIVE_ONLY_C_SOURCES = \
+   dynlink_nat \
+   fail_nat \
+   frame_descriptors \
++  oxmut \
+   startup_nat \
+   signals_nat
+ runtime_NATIVE_C_SOURCES = \
+@@ -2236,6 +2248,15 @@ lintapidiff: tools/lintapidiff.opt$(EXE)
+ 	    grep -Ev internal\|obj\|stdLabels\|moreLabels |\
+ 	    tools/lintapidiff.opt $(VERSIONS)
+ 
++# oxmut: reports the coverage of instrumented executables
++
++oxmut_LIBRARIES = compilerlibs/ocamlcommon
++oxmut_SOURCES = $(addprefix tools/oxmut/, oxmut_main.mli oxmut_main.ml)
++
++partialclean::
++	rm -f tools/oxmut/*.cm* tools/oxmut/*.o tools/oxmut/*.obj \
++	  tools/oxmut/oxmut tools/oxmut/oxmut.exe
++
+ # Regenerate otherlibs/dynlink/byte/dynlink_symtable from its bytecomp sources
+ 
+ sync_dynlink_SOURCES = tools/sync_dynlink.mli tools/sync_dynlink.ml
+@@ -2611,8 +2632,8 @@ $(foreach file, asmcomp/emit.ml $(ARCH_SPECIFIC),\
+ DEP_DIRS = \
+   utils parsing typing bytecomp asmcomp middle_end lambda file_formats \
+   middle_end/closure middle_end/flambda middle_end/flambda/base_types driver \
+-  toplevel toplevel/byte toplevel/native lex tools debugger ocamldoc ocamltest \
+-  testsuite/lib testsuite/tools otherlibs/dynlink
++  toplevel toplevel/byte toplevel/native lex tools tools/oxmut debugger \
++  ocamldoc ocamltest testsuite/lib testsuite/tools otherlibs/dynlink
+ 
+ DEP_FILES = $(addsuffix .depend, $(DEP_DIRS))
+ 
+@@ -2948,6 +2969,9 @@ endif
+ ifeq "$(INSTALL_OCAMLNAT)" "true"
+ 	  $(INSTALL_PROG) ocamlnat$(EXE) "$(INSTALL_BINDIR)"
+ endif
++ifneq "$(OXMUT_PROGRAM)" ""
++	$(INSTALL_PROG) $(OXMUT_PROGRAM)$(EXE) "$(INSTALL_BINDIR)"
++endif
+ 
+ # Installation of the *.ml sources of compiler-libs
+ .PHONY: install-compiler-sources
+diff --git a/asmcomp/amd64/CSE.ml b/asmcomp/amd64/CSE.ml
+index ef6d8f6..9784003 100644
+--- a/asmcomp/amd64/CSE.ml
++++ b/asmcomp/amd64/CSE.ml
+@@ -33,6 +33,9 @@ method! class_of_operation op =
+     | Ioffset_loc(_, _) -> Op_store true
+     | Ifloatarithmem _ | Ifloatsqrtf _ -> Op_load Mutable
+     | Ibswap _ | Isqrtf -> super#class_of_operation op
++    | Ioxmut_point _ ->
++        (* Never shared, never removed: points are patched at startup. *)
++        Op_other
+     end
+   | _ -> super#class_of_operation op
+ 
+diff --git a/asmcomp/amd64/arch.ml b/asmcomp/amd64/arch.ml
+index ecb5134..a69ce17 100644
+--- a/asmcomp/amd64/arch.ml
++++ b/asmcomp/amd64/arch.ml
+@@ -47,6 +47,7 @@ type specific_operation =
+                                           extension *)
+   | Izextend32                         (* 32 to 64 bit conversion with zero
+                                           extension *)
++  | Ioxmut_point of int                (* oxmut coverage point *)
+ 
+ and float_operation =
+     Ifloatadd | Ifloatsub | Ifloatmul | Ifloatdiv
+@@ -127,6 +128,8 @@ let print_specific_operation printreg op ppf arg =
+       fprintf ppf "sextend32 %a" printreg arg.(0)
+   | Izextend32 ->
+       fprintf ppf "zextend32 %a" printreg arg.(0)
++  | Ioxmut_point id ->
++      fprintf ppf "oxmut_point %x" id
+ 
+ (* Are we using the Windows 64-bit ABI? *)
+ 
+diff --git a/asmcomp/amd64/arch.mli b/asmcomp/amd64/arch.mli
+index dfcd432..f449378 100644
+--- a/asmcomp/amd64/arch.mli
++++ b/asmcomp/amd64/arch.mli
+@@ -41,6 +41,7 @@ type specific_operation =
+                                           extension *)
+   | Izextend32                         (* 32 to 64 bit conversion with zero
+                                           extension *)
++  | Ioxmut_point of int                (* oxmut coverage point *)
+ 
+ and float_operation =
+     Ifloatadd | Ifloatsub | Ifloatmul | Ifloatdiv
+diff --git a/asmcomp/amd64/emit.mlp b/asmcomp/amd64/emit.mlp
+index f57f3db..ffb17a1 100644
+--- a/asmcomp/amd64/emit.mlp
++++ b/asmcomp/amd64/emit.mlp
+@@ -446,6 +446,30 @@ let emit_named_text_section func_name =
+     end
+   else D.text ()
+ 
++(* oxmut coverage points *)
++
++let oxmut_points : (label * int) list ref = ref []
++
++let oxmut_byte b = D.byte (const b)
++
++(* The oxmut_points table: for each point, the absolute address of its nop
++   (8 bytes) and its id (8 bytes). *)
++let emit_oxmut_tables () =
++  if !oxmut_points <> [] then begin
++    D.section ["oxmut_points"] (Some "aw") ["@progbits"];
++    D.align 8;
++    List.iter
++      (fun (lbl, id) ->
++        D.qword (ConstLabel (emit_label lbl));
++        D.qword (const id))
++      (List.rev !oxmut_points)
++  end;
++  if not (Oxmut.is_empty ()) then begin
++    D.section [".oxmut_meta"] (Some "") ["@progbits"];
++    D.bytes (Oxmut.serialize ())
++  end;
++  oxmut_points := []
++
+ (* Output the assembly code for an instruction *)
+ 
+ (* Emit an instruction *)
+@@ -739,6 +763,12 @@ let emit_instr env fallthrough i =
+       I.movsxd (arg32 i 0) (res i 0)
+   | Lop(Ispecific(Izextend32)) ->
+       I.mov (arg32 i 0) (res32 i 0)
++  | Lop(Ispecific(Ioxmut_point id)) ->
++      let lbl = new_label () in
++      def_label lbl;
++      (* A 5-byte nop, patched at startup into a call to caml_oxmut_hit. *)
++      List.iter oxmut_byte [0x0f; 0x1f; 0x44; 0x00; 0x00];
++      oxmut_points := (lbl, id) :: !oxmut_points
+   | Lop (Idls_get) ->
+       I.mov (domain_field Domainstate.Domain_dls_root) (res i 0)
+   | Lop (Ireturn_addr) ->
+@@ -980,6 +1010,7 @@ let begin_assembly() =
+   reset_imp_table();
+   float_constants := [];
+   all_functions := [];
++  oxmut_points := [];
+   if system = S_win64 then begin
+     D.extrn "caml_call_gc" NEAR;
+     D.extrn "caml_c_call" NEAR;
+@@ -1034,6 +1065,8 @@ let end_assembly() =
+     List.iter (fun (cst,lbl) -> emit_float_constant cst lbl) !float_constants
+   end;
+ 
++  emit_oxmut_tables ();
++
+   emit_named_text_section (Compilenv.make_symbol (Some "code_end"));
+   if system = S_macosx then I.nop ();
+   (* suppress "ld warning: atom sorting error" *)
+diff --git a/asmcomp/amd64/selection.ml b/asmcomp/amd64/selection.ml
+index 839edf7..2acc521 100644
+--- a/asmcomp/amd64/selection.ml
++++ b/asmcomp/amd64/selection.ml
+@@ -138,6 +138,15 @@ let is_immediate n = n <= 0x7FFF_FFFF && n >= -0x8000_0000
+ 
+ let is_immediate_natint n = n <= 0x7FFF_FFFFn && n >= -0x8000_0000n
+ 
++(* The untagged constant argument of caml_oxmut_point. Untagging a constant
++   too large for a tagged [Cconst_int] leaves a shift. *)
++let oxmut_const = function
++  | Cconst_int (n, _) -> n
++  | Cconst_natint (n, _) -> Nativeint.to_int n
++  | Cop(Casr, [Cconst_natint (n, _); Cconst_int (1, _)], _) ->
++      Nativeint.to_int (Nativeint.shift_right n 1)
++  | _ -> Misc.fatal_error "caml_oxmut_point: the argument must be a constant"
++
+ (* The selector class *)
+ 
+ class selector = object (self)
+@@ -234,6 +243,12 @@ method! select_operation op args dbg =
+       | _ ->
+           super#select_operation op args dbg
+       end
++  (* oxmut: a coverage point, whose argument is a constant *)
++  | Cextcall("caml_oxmut_point", _, _, _) ->
++      begin match args with
++      | [id] -> (Ispecific (Ioxmut_point (oxmut_const id)), [])
++      | _ -> Misc.fatal_error "caml_oxmut_point: wrong number of arguments"
++      end
+   | Cextcall("caml_bswap16_direct", _, _, _) ->
+       (Ispecific (Ibswap 16), args)
+   | Cextcall("caml_int32_direct_bswap", _, _, _) ->
+@@ -260,6 +275,19 @@ method! select_operation op args dbg =
+     end
+   | _ -> super#select_operation op args dbg
+ 
++(* A coverage point defines no register: one whose unit result is used gets
++   it from a constant. *)
++method! emit_expr env exp =
++  match exp with
++  | Cop(Cextcall("caml_oxmut_point", ty_res, ty_args, alloc), args, dbg)
++    when Array.length ty_res > 0 ->
++      self#emit_expr env
++        (Csequence
++           (Cop(Cextcall("caml_oxmut_point", typ_void, ty_args, alloc),
++                args, dbg),
++            Cconst_int (1, dbg)))
++  | _ -> super#emit_expr env exp
++
+ (* Recognize float arithmetic with mem *)
+ 
+ method select_floatarith commutative regular_op mem_op args =
+diff --git a/bytecomp/bytegen.ml b/bytecomp/bytegen.ml
+index 86fc68d..23874ed 100644
+--- a/bytecomp/bytegen.ml
++++ b/bytecomp/bytegen.ml
+@@ -985,6 +985,8 @@ let rec comp_expr stack_info env exp sz cont =
+       end
+   | Lifused (_, exp) ->
+       comp_expr stack_info env exp sz cont
++  | Lcoverage _ | Luntested _ ->
++      fatal_error "Bytegen.comp_expr: oxmut construct not lowered"
+ 
+ (* Compile a list of arguments [e1; ...; eN] to a primitive operation.
+    The values of eN ... e2 are pushed on the stack, e2 at top of stack,
+diff --git a/driver/main_args.ml b/driver/main_args.ml
+index 393f9fe..75efcd1 100644
+--- a/driver/main_args.ml
++++ b/driver/main_args.ml
+@@ -394,6 +394,16 @@ let mk_output_complete_exe f =
+   "-output-complete-exe", Arg.Unit f,
+   " Output a self-contained executable, including runtime and C stubs"
+ 
++(* A flag rather than an environment variable, so that instrumented and
++   uninstrumented artifacts differ in the compiler's command line: build
++   caches (dune's shared cache, distributed build caches) key an action on
++   its command line and inputs, not on the environment, and could otherwise
++   serve one for the other. *)
++let mk_oxmut_coverage f =
++  "-oxmut-coverage", Arg.Unit f,
++  " Instrument [@tested] code with oxmut coverage points (native code on \
++   amd64 only; ignored otherwise)"
++
+ let mk_p f =
+   "-p", Arg.Unit f, " (no longer supported)"
+ 
+@@ -884,6 +894,7 @@ module type Compiler_options = sig
+   val _opaque :  unit -> unit
+   val _output_obj : unit -> unit
+   val _output_complete_obj : unit -> unit
++  val _oxmut_coverage : unit -> unit
+   val _pack : unit -> unit
+   val _plugin : string -> unit
+   val _pp : string -> unit
+@@ -1108,6 +1119,7 @@ struct
+     mk_output_obj F._output_obj;
+     mk_output_complete_obj F._output_complete_obj;
+     mk_output_complete_exe F._output_complete_exe;
++    mk_oxmut_coverage F._oxmut_coverage;
+     mk_pack_byt F._pack;
+     mk_pp F._pp;
+     mk_ppx F._ppx;
+@@ -1329,6 +1341,7 @@ struct
+     mk_open F._open;
+     mk_output_obj F._output_obj;
+     mk_output_complete_obj F._output_complete_obj;
++    mk_oxmut_coverage F._oxmut_coverage;
+     mk_p F._p;
+     mk_pack_opt F._pack;
+     mk_plugin F._plugin;
+@@ -1835,6 +1848,7 @@ module Default = struct
+     let _noautolink = set no_auto_link
+     let _o s = output_name := (Some s)
+     let _opaque = set opaque
++    let _oxmut_coverage = set oxmut_coverage
+     let _pack = set make_package
+     let _plugin _p = plugin := true
+     let _pp s = preprocessor := (Some s)
+diff --git a/driver/main_args.mli b/driver/main_args.mli
+index 96cce1c..806f69c 100644
+--- a/driver/main_args.mli
++++ b/driver/main_args.mli
+@@ -110,6 +110,7 @@ module type Compiler_options = sig
+   val _opaque :  unit -> unit
+   val _output_obj : unit -> unit
+   val _output_complete_obj : unit -> unit
++  val _oxmut_coverage : unit -> unit
+   val _pack : unit -> unit
+   val _plugin : string -> unit
+   val _pp : string -> unit
+diff --git a/lambda/lambda.ml b/lambda/lambda.ml
+index 45c16b0..4920496 100644
+--- a/lambda/lambda.ml
++++ b/lambda/lambda.ml
+@@ -322,6 +322,12 @@ type lambda =
+   | Lsend of meth_kind * lambda * lambda * lambda list * scoped_location
+   | Levent of lambda * lambda_event
+   | Lifused of Ident.t * lambda
++  | Lcoverage of lambda_coverage
++  | Luntested of lambda
++
++and lambda_coverage =
++  { cov_point : int;
++    cov_body : lambda }
+ 
+ and rec_binding = {
+   id : Ident.t;
+@@ -482,6 +488,7 @@ let make_key e =
+         Lsend (m,tr_rec env e1,tr_rec env e2,tr_recs env es,Loc_unknown)
+     | Lifused (id,e) -> Lifused (id,tr_rec env e)
+     | Lletrec _|Lfunction _
++    | Lcoverage _ | Luntested _
+     | Lfor _ | Lwhile _
+ (* Beware: (PR#6412) the event argument to Levent
+    may include cyclic structure of type Type.typexpr *)
+@@ -579,6 +586,8 @@ let shallow_iter ~tail ~non_tail:f = function
+       tail e
+   | Lifused (_v, e) ->
+       tail e
++  | Lcoverage { cov_body = e; _ } | Luntested e ->
++      tail e
+ 
+ let iter_head_constructor f l =
+   shallow_iter ~tail:f ~non_tail:f l
+@@ -666,6 +675,8 @@ let rec free_variables = function
+   | Lifused (_v, e) ->
+       (* Shouldn't v be considered a free variable ? *)
+       free_variables e
++  | Lcoverage { cov_body = e; _ } | Luntested e ->
++      free_variables e
+ 
+ and free_variables_list set exprs =
+   List.fold_left (fun set expr -> Ident.Set.union (free_variables expr) set)
+@@ -878,6 +889,10 @@ let build_substs update_env ?(freshen_bound_variables = false) s =
+     | Lifused (id, e) ->
+         let id = try Ident.Map.find id l with Not_found -> id in
+         Lifused (id, subst s l e)
++    | Lcoverage c ->
++        Lcoverage { c with cov_body = subst s l c.cov_body }
++    | Luntested e ->
++        Luntested (subst s l e)
+   and subst_list s l li = List.map (subst s l) li
+   and subst_decl s l decl = { decl with def = subst_lfun s l decl.def }
+   and subst_lfun s l lf =
+@@ -979,6 +994,10 @@ let shallow_map f = function
+       Levent (f l, ev)
+   | Lifused (v, e) ->
+       Lifused (v, f e)
++  | Lcoverage c ->
++      Lcoverage { c with cov_body = f c.cov_body }
++  | Luntested e ->
++      Luntested (f e)
+ 
+ let map f =
+   let rec g lam = f (shallow_map g lam) in
+diff --git a/lambda/lambda.mli b/lambda/lambda.mli
+index 0a17dee..2959d48 100644
+--- a/lambda/lambda.mli
++++ b/lambda/lambda.mli
+@@ -317,6 +317,16 @@ type lambda =
+   | Lsend of meth_kind * lambda * lambda * lambda list * scoped_location
+   | Levent of lambda * lambda_event
+   | Lifused of Ident.t * lambda
++  (* oxmut: a coverage region, lowered by [Oxmut_lower]. *)
++  | Lcoverage of lambda_coverage
++  (* oxmut: code excluded from its enclosing coverage region. *)
++  | Luntested of lambda
++
++(* Upstream's [Lifthenelse] and [Lswitch] carry no layout or value kind, so
++   unlike in OxCaml this has no [cov_layout]. *)
++and lambda_coverage =
++  { cov_point : int;
++    cov_body : lambda }
+ 
+ and rec_binding = {
+   id : Ident.t;
+diff --git a/lambda/matching.ml b/lambda/matching.ml
+index 4d36848..8e57476 100644
+--- a/lambda/matching.ml
++++ b/lambda/matching.ml
+@@ -4156,6 +4156,8 @@ let rec map_return f = function
+       Lifthenelse (lcond, map_return f lthen, map_return f lelse)
+   | Lsequence (l1, l2) -> Lsequence (l1, map_return f l2)
+   | Levent (l, ev) -> Levent (map_return f l, ev)
++  | Lcoverage c -> Lcoverage { c with cov_body = map_return f c.cov_body }
++  | Luntested l -> Luntested (map_return f l)
+   | Ltrywith (l1, id, l2) -> Ltrywith (map_return f l1, id, map_return f l2)
+   | Lstaticcatch (l1, b, l2) ->
+       Lstaticcatch (map_return f l1, b, map_return f l2)
+diff --git a/lambda/oxmut.ml b/lambda/oxmut.ml
+new file mode 100644
+index 0000000..7882238
+--- /dev/null
++++ b/lambda/oxmut.ml
+@@ -0,0 +1,234 @@
++(* Coverage points for the oxmut coverage tool. *)
++
++(* Shortcut: the compiler's copies of its own modules inside Dynlink (used
++   by the native toplevel) are not instrumented, so that each source location
++   is covered once. *)
++let excluded_unit () =
++  String.starts_with ~prefix:"Dynlink_compilerlibs"
++    (Env.get_current_unit_name ())
++
++(* Only native code on amd64 is instrumented: the points are emitted by the
++   amd64 back end. *)
++let instrumented_target () =
++  !Clflags.native_code && String.equal Config.architecture "amd64"
++
++let active () =
++  !Clflags.oxmut_coverage && instrumented_target () && not (excluded_unit ())
++
++(* Metadata *)
++
++type point_kind =
++  | Region
++  | Implicit_else
++
++type point =
++  { point_id : int;
++    point_loc : Location.t;
++    point_parent : int option;
++    point_kind : point_kind;
++    (* The functions (named bindings of functions, outermost first, joined by
++       dots) that the point is in. *)
++    point_context : string
++  }
++
++type unit_info =
++  { unit_name : string;
++    points : point list
++  }
++
++let magic = "OXCOV001"
++
++(* 2^31 - 1, computed: a literal this large would make bytecode compiled
++   with this module unusable on 32-bit platforms (-compat-32). *)
++let mask31 = (1 lsl 31) - 1
++
++let unit_hash = ref 0
++
++let unit_name = ref ""
++
++let points : point list ref = ref []
++
++let point_counts : (string, int) Hashtbl.t = Hashtbl.create 17
++
++(* The indices of the ids given in the unit. *)
++let used_indices : (int, unit) Hashtbl.t = Hashtbl.create 17
++
++(* The names of the functions being translated, innermost first. Not reset
++   with the unit: the first point of a unit may be in a function. *)
++let context_stack : string list ref = ref []
++
++let source_texts : (string, string option) Hashtbl.t = Hashtbl.create 3
++
++let reset ~unit_name:name =
++  unit_name := name;
++  unit_hash := Hashtbl.hash name land mask31;
++  points := [];
++  Hashtbl.reset point_counts;
++  Hashtbl.reset used_indices;
++  Hashtbl.reset source_texts
++
++let ensure_unit () =
++  let current = Env.get_current_unit_name () in
++  if not (String.equal current !unit_name) then reset ~unit_name:current
++
++(* An id derived from [key] (a fingerprint), so that it is the same in
++   every build where the key is: points keep their ids, and the coverage of
++   the tests stays valid, when code elsewhere changes. *)
++let stable_id key =
++  ensure_unit ();
++  let rec find salt =
++    let index = Hashtbl.hash (key, salt) land mask31 in
++    if Hashtbl.mem used_indices index then find (salt + 1)
++    else (
++      Hashtbl.replace used_indices index ();
++      index)
++  in
++  (!unit_hash lsl 31) lor find 0
++
++let context () = String.concat "." (List.rev !context_stack)
++
++(* Runs [f] translating the function named [name]. *)
++let with_context name f =
++  let old = !context_stack in
++  context_stack := name :: old;
++  Fun.protect ~finally:(fun () -> context_stack := old) f
++
++(* The source text at [loc], with its whitespace normalised. Read from the
++   file being compiled: [loc]'s file name may come from a line directive
++   (as in dune's copies of a library's modules, [# 1 "typing/mode.ml"]),
++   while its offsets are in the file being compiled. *)
++let source_text (loc : Location.t) =
++  let file =
++    match !Location.input_name with "" | "_none_" -> loc.loc_start.pos_fname | f -> f
++  in
++  let contents =
++    match Hashtbl.find_opt source_texts file with
++    | Some c -> c
++    | None ->
++      let c =
++        try Some (In_channel.with_open_bin file In_channel.input_all)
++        with Sys_error _ -> None
++      in
++      Hashtbl.replace source_texts file c;
++      c
++  in
++  match contents with
++  | None -> ""
++  | Some c ->
++    let a = loc.loc_start.pos_cnum and b = loc.loc_end.pos_cnum in
++    if a < 0 || b > String.length c || a > b
++    then ""
++    else
++      String.sub c a (b - a)
++      |> String.split_on_char '\n'
++      |> List.concat_map (String.split_on_char ' ')
++      |> List.filter (fun w -> w <> "")
++      |> String.concat " "
++
++let counted counts parts =
++  let d = Digest.to_hex (Digest.string (String.concat "\000" parts)) in
++  let n = Option.value ~default:0 (Hashtbl.find_opt counts d) in
++  Hashtbl.replace counts d (n + 1);
++  Printf.sprintf "%s.%d" (String.sub d 0 16) n
++
++let point_fingerprint ~(loc : Location.t) ~context ~kind =
++  counted point_counts
++    [ Filename.basename loc.loc_start.pos_fname;
++      context;
++      "point";
++      kind;
++      source_text loc ]
++
++let fresh_point ~loc ~parent ~kind =
++  ensure_unit ();
++  let point_context = context () in
++  let point_id =
++    stable_id
++      (point_fingerprint ~loc ~context:point_context
++         ~kind:(match kind with Region -> "region" | Implicit_else -> "else"))
++  in
++  points
++    := { point_id;
++         point_loc = loc;
++         point_parent = parent;
++         point_kind = kind;
++         point_context
++       }
++       :: !points;
++  point_id
++
++let current_unit_info () =
++  { unit_name = !unit_name;
++    points = List.rev !points
++  }
++
++let is_empty () = !points = []
++
++let serialize () =
++  let payload = Marshal.to_string (current_unit_info ()) [] in
++  let len = String.length payload in
++  let b = Buffer.create (len + 16) in
++  Buffer.add_string b magic;
++  Buffer.add_int64_le b (Int64.of_int len);
++  Buffer.add_string b payload;
++  Buffer.contents b
++
++let deserialize_all (s : string) : unit_info list =
++  let rec loop pos acc =
++    (* Skip padding. *)
++    let rec skip pos =
++      if pos < String.length s && s.[pos] = '\000' then skip (pos + 1) else pos
++    in
++    let pos = skip pos in
++    if pos + 16 > String.length s
++    then List.rev acc
++    else if String.sub s pos 8 <> magic
++    then failwith "oxmut: bad metadata"
++    else
++      let len = Int64.to_int (String.get_int64_le s (pos + 8)) in
++      let info : unit_info = Marshal.from_string s (pos + 16) in
++      loop (pos + 16 + len) (info :: acc)
++  in
++  loop 0 []
++
++(* Instrumentation state during translation, following ppx_tested. *)
++
++type state =
++  | Disabled
++  | Enabled of int option
++  | Covered_by of int
++
++let state = ref Disabled
++
++let with_state s f =
++  let old = !state in
++  state := s;
++  Fun.protect ~finally:(fun () -> state := old) f
++
++let nested f =
++  match !state with
++  | Covered_by p -> with_state (Enabled (Some p)) f
++  | Disabled | Enabled _ -> f ()
++
++let instrumenting () =
++  match !state with Disabled -> false | Enabled _ | Covered_by _ -> true
++
++let has_attribute name (attrs : Parsetree.attributes) =
++  List.exists
++    (fun (a : Parsetree.attribute) -> String.equal a.attr_name.txt name)
++    attrs
++
++let tested_attr attrs = has_attribute "tested" attrs
++
++let untested_attr attrs = has_attribute "untested" attrs
++
++let enter_tested () =
++  match !state with
++  | Disabled -> Enabled None
++  | (Enabled _ | Covered_by _) as s -> s
++
++(* Enter the scope of a [tested] attribute. *)
++let with_tested f = with_state (enter_tested ()) f
++
++let with_tested_attrs (attrs : Parsetree.attributes) f =
++  if tested_attr attrs then with_tested f else f ()
+diff --git a/lambda/oxmut.mli b/lambda/oxmut.mli
+new file mode 100644
+index 0000000..0c13405
+--- /dev/null
++++ b/lambda/oxmut.mli
+@@ -0,0 +1,64 @@
++(* oxmut: coverage points of the unit being compiled, and their metadata. *)
++
++(** Whether the unit being compiled is instrumented: [-oxmut-coverage] is
++    given, the target is native code on amd64, and the unit is not one of the
++    compiler's copies of its modules in Dynlink. *)
++val active : unit -> bool
++
++(** {2 Metadata} *)
++
++type point_kind = Region | Implicit_else
++
++type point = {
++  point_id : int;
++  point_loc : Location.t;
++  point_parent : int option;
++  point_kind : point_kind;
++  point_context : string;
++}
++
++type unit_info = {
++  unit_name : string;
++  points : point list;
++}
++
++(** Runs [f] translating the function named [name]: the points in it are
++    identified relative to it. *)
++val with_context : string -> (unit -> 'a) -> 'a
++
++(** A new point of the unit. *)
++val fresh_point :
++  loc:Location.t -> parent:int option -> kind:point_kind -> int
++
++val is_empty : unit -> bool
++
++(** The metadata of the unit, as read by [deserialize_all]. *)
++val serialize : unit -> string
++
++(** The metadata of the units of an executable, concatenated. *)
++val deserialize_all : string -> unit_info list
++
++(** {2 Coverage scopes}, following ppx_tested *)
++
++type state =
++  | Disabled  (** Not tested *)
++  | Enabled of int option
++      (** Tested: the next expression starts a region, with this parent *)
++  | Covered_by of int  (** In the region of this point *)
++
++val state : state ref
++val with_state : state -> (unit -> 'a) -> 'a
++
++(** Translate a construct whose body is a region of its own (a branch, a
++    function body, ...). *)
++val nested : (unit -> 'a) -> 'a
++
++val instrumenting : unit -> bool
++val tested_attr : Parsetree.attributes -> bool
++val untested_attr : Parsetree.attributes -> bool
++
++(** Enter the scope of a [@tested] attribute. *)
++val with_tested : (unit -> 'a) -> 'a
++
++(** [with_tested] if the list has a [@tested] attribute. *)
++val with_tested_attrs : Parsetree.attributes -> (unit -> 'a) -> 'a
+diff --git a/lambda/oxmut_lower.ml b/lambda/oxmut_lower.ml
+new file mode 100644
+index 0000000..0b12ba2
+--- /dev/null
++++ b/lambda/oxmut_lower.ml
+@@ -0,0 +1,30 @@
++(* oxmut: lowering of [Lcoverage] and [Luntested] to plain Lambda, as
++   OxCaml's [Lambda_to_flambda] does when converting to CPS:
++
++   - [Lcoverage { cov_point; cov_body }] records the point when the region is
++     entered: [caml_oxmut_point cov_point; cov_body];
++   - [Luntested e] is [e].
++
++   The external is recognised by the amd64 back end (by name, with a constant
++   argument), which emits a coverage point instead of the call. *)
++
++open Lambda
++
++let oxmut_point_prim =
++  Pccall
++    (Primitive.make ~name:"caml_oxmut_point" ~alloc:false
++       ~native_name:"caml_oxmut_point"
++       ~native_repr_args:[Primitive.Untagged_immediate]
++       ~native_repr_res:Primitive.Same_as_ocaml_repr)
++
++let lower = function
++  | Lcoverage { cov_point; cov_body } ->
++    Lsequence
++      (Lprim (oxmut_point_prim, [Lconst (Const_base (Const_int cov_point))],
++              Loc_unknown),
++       cov_body)
++  | Luntested body -> body
++  | lam -> lam
++
++let lower_lambda lam =
++  if Oxmut.active () then Lambda.map lower lam else lam
+diff --git a/lambda/oxmut_lower.mli b/lambda/oxmut_lower.mli
+new file mode 100644
+index 0000000..b1ff50f
+--- /dev/null
++++ b/lambda/oxmut_lower.mli
+@@ -0,0 +1,10 @@
++(* oxmut: lowering of the coverage constructs of Lambda ([Lcoverage],
++   [Luntested]) to calls to [caml_oxmut_point], before Closure, Flambda or
++   Bytegen see them. *)
++
++(** [caml_oxmut_point point]: records coverage point [point] (an untagged
++    constant); noalloc, with effects. *)
++val oxmut_point_prim : Lambda.primitive
++
++(** Lower the whole term. The identity when instrumentation is off. *)
++val lower_lambda : Lambda.lambda -> Lambda.lambda
+diff --git a/lambda/printlambda.ml b/lambda/printlambda.ml
+index 484c2ce..87b8326 100644
+--- a/lambda/printlambda.ml
++++ b/lambda/printlambda.ml
+@@ -673,6 +673,10 @@ let rec lam ppf = function
+       end
+   | Lifused(id, expr) ->
+       fprintf ppf "@[<2>(ifused@ %a@ %a)@]" Ident.print id lam expr
++  | Lcoverage { cov_point; cov_body } ->
++      fprintf ppf "@[<2>(coverage %x@ %a)@]" cov_point lam cov_body
++  | Luntested expr ->
++      fprintf ppf "@[<2>(untested@ %a)@]" lam expr
+ 
+ and sequence ppf = function
+   | Lsequence(l1, l2) ->
+diff --git a/lambda/simplif.ml b/lambda/simplif.ml
+index a43b396..8fc4ab4 100644
+--- a/lambda/simplif.ml
++++ b/lambda/simplif.ml
+@@ -98,6 +98,10 @@ let rec eliminate_ref id = function
+       Levent(eliminate_ref id l, ev)
+   | Lifused(v, e) ->
+       Lifused(v, eliminate_ref id e)
++  | Lcoverage c ->
++      Lcoverage { c with cov_body = eliminate_ref id c.cov_body }
++  | Luntested e ->
++      Luntested (eliminate_ref id e)
+ 
+ (* Simplification of exits *)
+ 
+@@ -185,6 +189,7 @@ let simplify_exits lam =
+   | Lsend(_k, m, o, ll, _) -> List.iter (count ~try_depth) (m::o::ll)
+   | Levent(l, _) -> count ~try_depth l
+   | Lifused(_v, l) -> count ~try_depth l
++  | Lcoverage { cov_body = l; _ } | Luntested l -> count ~try_depth l
+ 
+   and count_default ~try_depth sw = match sw.sw_failaction with
+   | None -> ()
+@@ -336,6 +341,9 @@ let simplify_exits lam =
+       List.map (simplif ~try_depth) ll, loc)
+   | Levent(l, ev) -> Levent(simplif ~try_depth l, ev)
+   | Lifused(v, l) -> Lifused (v,simplif ~try_depth l)
++  | Lcoverage c ->
++      Lcoverage { c with cov_body = simplif ~try_depth c.cov_body }
++  | Luntested l -> Luntested (simplif ~try_depth l)
+   in
+   simplif ~try_depth:0 lam
+ 
+@@ -467,6 +475,7 @@ let simplify_lets lam =
+   | Levent(l, _) -> count bv l
+   | Lifused(v, l) ->
+       if count_var v > 0 then count bv l
++  | Lcoverage { cov_body = l; _ } | Luntested l -> count bv l
+ 
+   and count_default bv sw = match sw.sw_failaction with
+   | None -> ()
+@@ -616,6 +625,8 @@ let simplify_lets lam =
+   | Levent(l, ev) -> Levent(simplif l, ev)
+   | Lifused(v, l) ->
+       if count_var v > 0 then simplif l else lambda_unit
++  | Lcoverage c -> Lcoverage { c with cov_body = simplif c.cov_body }
++  | Luntested l -> Luntested (simplif l)
+   in
+   simplif lam
+ 
+@@ -706,6 +717,8 @@ let rec emit_tail_infos is_tail lambda =
+       emit_tail_infos is_tail lam
+   | Lifused (_, lam) ->
+       emit_tail_infos is_tail lam
++  | Lcoverage { cov_body = lam; _ } | Luntested lam ->
++      emit_tail_infos is_tail lam
+ and list_emit_tail_infos_fun f is_tail =
+   List.iter (fun x -> emit_tail_infos is_tail (f x))
+ and list_emit_tail_infos is_tail =
+@@ -952,6 +965,7 @@ let simplify_lambda lam =
+     |> simplify_exits
+     |> simplify_lets
+     |> Tmc.rewrite
++    |> Oxmut_lower.lower_lambda
+   in
+   if !Clflags.annotations
+      || Warnings.is_active (Warnings.Wrong_tailcall_expectation true)
+diff --git a/lambda/tmc.ml b/lambda/tmc.ml
+index 8826eee..def40f0 100644
+--- a/lambda/tmc.ml
++++ b/lambda/tmc.ml
+@@ -658,6 +658,12 @@ let rec choice ctx t =
+     | Lifused (x, lam) ->
+         let+ lam = choice ctx ~tail lam in
+         Lifused (x, lam)
++    | Lcoverage c ->
++        let+ cov_body = choice ctx ~tail c.cov_body in
++        Lcoverage { c with cov_body }
++    | Luntested lam ->
++        let+ lam = choice ctx ~tail lam in
++        Luntested lam
+ 
+   and choice_apply ctx ~tail apply =
+     let exception No_tmc in
+diff --git a/lambda/translclass.ml b/lambda/translclass.ml
+index 59f2c4f..c5b63e2 100644
+--- a/lambda/translclass.ml
++++ b/lambda/translclass.ml
+@@ -983,7 +983,8 @@ let free_methods l =
+     | Lvar _ | Lmutvar _ | Lconst _ | Lapply _
+     | Lprim _ | Lswitch _ | Lstringswitch _ | Lstaticraise _
+     | Lifthenelse _ | Lsequence _ | Lwhile _
+-    | Levent _ | Lifused _ -> ()
++    | Levent _ | Lifused _
++    | Lcoverage _ | Luntested _ -> ()
+   in free l; !fv
+ 
+ let transl_class ~scopes ids cl_id pub_meths cl vflag =
+diff --git a/lambda/translcore.ml b/lambda/translcore.ml
+index 9695814..7fa43a0 100644
+--- a/lambda/translcore.ml
++++ b/lambda/translcore.ml
+@@ -178,6 +178,68 @@ let is_omitted = function
+   | Arg _ -> false
+   | Omitted () -> true
+ 
++(* oxmut: coverage regions, following ppx_tested. *)
++
++let oxmut_transparent e =
++  match e.exp_desc with
++  | Texp_function _ | Texp_lazy _ -> true
++  | _ -> false
++
++let oxmut_untested f =
++  if Oxmut.instrumenting () then
++    match Oxmut.with_state Oxmut.Disabled f with
++    | Lfunction _ as lam -> lam
++    | lam -> Luntested lam
++  else f ()
++
++(* [e] is excluded from coverage: it has [@untested], or it is exactly
++   [assert false] (possibly with a type constraint), which is untested by
++   design. *)
++let oxmut_untested_exp e =
++  Oxmut.untested_attr e.exp_attributes
++  ||
++  match e.exp_desc with
++  | Texp_assert ({exp_desc=Texp_construct(_, {cstr_name="false"}, _)}, _) ->
++      true
++  | _ -> false
++
++(* Translates [e] with [f]: in a region of its own if it starts one, and in
++   the scope of its [@tested] and [@untested] attributes. Other attributes,
++   such as [@tested_by] and those of mutation testing, are ignored. *)
++let oxmut_exp e f =
++  let attrs = e.exp_attributes in
++  let inner () =
++    if oxmut_untested_exp e then oxmut_untested f
++    else
++      match !Oxmut.state with
++      | Oxmut.Enabled parent
++        when not (oxmut_transparent e || e.exp_loc = Location.none) ->
++        let p =
++          Oxmut.fresh_point ~loc:e.exp_loc ~parent ~kind:Oxmut.Region
++        in
++        Lcoverage
++          { cov_point = p;
++            cov_body = Oxmut.with_state (Oxmut.Covered_by p) f }
++      | Oxmut.Disabled | Oxmut.Enabled _ | Oxmut.Covered_by _ -> f ()
++  in
++  Oxmut.with_tested_attrs attrs inner
++
++let oxmut_binding attrs f =
++  if not (Oxmut.active ()) then f () else
++  if Oxmut.tested_attr attrs then Oxmut.with_tested_attrs attrs f
++  else if Oxmut.untested_attr attrs then oxmut_untested f
++  else f ()
++
++(* The [else] branch of an [if] without one. *)
++let oxmut_implicit_else ~loc =
++  match !Oxmut.state with
++  | Oxmut.Covered_by p ->
++    let point =
++      Oxmut.fresh_point ~loc ~parent:(Some p) ~kind:Oxmut.Implicit_else
++    in
++    Lcoverage { cov_point = point; cov_body = lambda_unit }
++  | Oxmut.Disabled | Oxmut.Enabled _ -> lambda_unit
++
+ let rec transl_exp ~scopes e =
+   transl_exp1 ~scopes ~in_new_scope:false e
+ 
+@@ -189,6 +251,11 @@ let rec transl_exp ~scopes e =
+    We give it f's scope.
+ *)
+ and transl_exp1 ~scopes ~in_new_scope e =
++  if Oxmut.active () then
++    oxmut_exp e (fun () -> transl_exp2 ~scopes ~in_new_scope e)
++  else transl_exp2 ~scopes ~in_new_scope e
++
++and transl_exp2 ~scopes ~in_new_scope e =
+   let eval_once =
+     (* Whether classes for immediate objects must be cached *)
+     match e.exp_desc with
+@@ -213,7 +280,7 @@ and transl_exp0 ~in_new_scope ~scopes e =
+         if in_new_scope then scopes
+         else enter_anonymous_function ~scopes
+       in
+-      transl_function ~scopes e params body
++      Oxmut.nested (fun () -> transl_function ~scopes e params body)
+   | Texp_apply({ exp_desc = Texp_ident(path, _, {val_kind = Val_prim p});
+                 exp_type = prim_type } as funct, oargs)
+     when List.length oargs >= p.prim_arity
+@@ -433,23 +500,54 @@ and transl_exp0 ~in_new_scope ~scopes e =
+       with Not_constant ->
+         makearray amut
+       end
+-  | Texp_ifthenelse(cond, ifso, Some ifnot) ->
++  | Texp_ifthenelse(cond, ifso, Some ifnot) when not (Oxmut.active ()) ->
+       Lifthenelse(transl_exp ~scopes cond,
+                   event_before ~scopes ifso (transl_exp ~scopes ifso),
+                   event_before ~scopes ifnot (transl_exp ~scopes ifnot))
+-  | Texp_ifthenelse(cond, ifso, None) ->
++  | Texp_ifthenelse(cond, ifso, None) when not (Oxmut.active ()) ->
+       Lifthenelse(transl_exp ~scopes cond,
+                   event_before ~scopes ifso (transl_exp ~scopes ifso),
+                   lambda_unit)
+-  | Texp_sequence(expr1, expr2) ->
++  (* oxmut: the condition, then the branches, as OxCaml translates them (the
++     order in which points are numbered), each branch a region. *)
++  | Texp_ifthenelse(cond, ifso, Some ifnot) ->
++      let cond = transl_exp ~scopes cond in
++      let ifso =
++        Oxmut.nested (fun () ->
++          event_before ~scopes ifso (transl_exp ~scopes ifso))
++      in
++      let ifnot =
++        Oxmut.nested (fun () ->
++          event_before ~scopes ifnot (transl_exp ~scopes ifnot))
++      in
++      Lifthenelse(cond, ifso, ifnot)
++  | Texp_ifthenelse(cond, ifso, None) ->
++      let cond = transl_exp ~scopes cond in
++      let ifso =
++        Oxmut.nested (fun () ->
++          event_before ~scopes ifso (transl_exp ~scopes ifso))
++      in
++      Lifthenelse(cond, ifso, oxmut_implicit_else ~loc:e.exp_loc)
++  | Texp_sequence(expr1, expr2) when not (Oxmut.active ()) ->
+       Lsequence(transl_exp ~scopes expr1,
+                 event_before ~scopes expr2 (transl_exp ~scopes expr2))
+-  | Texp_while(cond, body) ->
++  | Texp_sequence(expr1, expr2) ->
++      let lam1 = transl_exp ~scopes expr1 in
++      Lsequence(lam1,
++                event_before ~scopes expr2 (transl_exp ~scopes expr2))
++  | Texp_while(cond, body) when not (Oxmut.active ()) ->
+       Lwhile(transl_exp ~scopes cond,
+              event_before ~scopes body (transl_exp ~scopes body))
++  | Texp_while(cond, body) ->
++      let cond = transl_exp ~scopes cond in
++      let body_lam = Oxmut.nested (fun () -> transl_exp ~scopes body) in
++      Lwhile(cond, event_before ~scopes body body_lam)
+   | Texp_for(param, _, low, high, dir, body) ->
+-      Lfor(param, transl_exp ~scopes low, transl_exp ~scopes high, dir,
+-           event_before ~scopes body (transl_exp ~scopes body))
++      (* The body (a region), then the bounds, as OxCaml translates them. *)
++      let body_lam = Oxmut.nested (fun () -> transl_exp ~scopes body) in
++      let high = transl_exp ~scopes high in
++      let low = transl_exp ~scopes low in
++      Lfor(param, low, high, dir, event_before ~scopes body body_lam)
+   | Texp_send(expr, met) ->
+       let lam =
+         let loc = of_location ~scopes e.exp_loc in
+@@ -539,6 +637,7 @@ and transl_exp0 ~in_new_scope ~scopes e =
+       else Lifthenelse (transl_exp ~scopes cond, lambda_unit,
+                         assert_failed loc ~scopes e)
+   | Texp_lazy e ->
++      Oxmut.nested @@ fun () ->
+       (* when e needs no computation (constants, identifiers, ...), we
+          optimize the translation just as Lazy.lazy_from_val would
+          do *)
+@@ -624,12 +723,42 @@ and transl_list_with_shape ~scopes expr_list =
+   List.split (List.map transl_with_shape expr_list)
+ 
+ and transl_guard ~scopes guard rhs =
+-  let expr = event_before ~scopes rhs (transl_exp ~scopes rhs) in
+-  match guard with
++  if not (Oxmut.active ()) then
++    let expr = event_before ~scopes rhs (transl_exp ~scopes rhs) in
++    match guard with
++    | None -> expr
++    | Some cond ->
++        event_before ~scopes cond
++          (Lifthenelse(transl_exp ~scopes cond, expr, staticfail))
++  else
++  (* oxmut: the guard (in a region of its own), then the right-hand side, as
++     OxCaml translates them. *)
++  Oxmut.nested @@ fun () ->
++  let guard_lam, rhs_state =
++    match guard, !Oxmut.state with
++    | Some cond, Oxmut.Enabled parent
++      when not (oxmut_untested_exp cond) ->
++        let p =
++          Oxmut.fresh_point ~loc:cond.exp_loc ~parent ~kind:Oxmut.Region
++        in
++        let lam =
++          Oxmut.with_state (Oxmut.Covered_by p) (fun () ->
++            transl_exp ~scopes cond)
++        in
++        Some (cond, Lcoverage { cov_point = p; cov_body = lam }),
++        Oxmut.Enabled (Some p)
++    | Some cond, state -> Some (cond, transl_exp ~scopes cond), state
++    | None, state -> None, state
++  in
++  let expr =
++    Oxmut.with_state rhs_state (fun () ->
++      event_before ~scopes rhs (transl_exp ~scopes rhs))
++  in
++  match guard_lam with
+   | None -> expr
+-  | Some cond ->
++  | Some (cond, cond_lam) ->
+       event_before ~scopes cond
+-        (Lifthenelse(transl_exp ~scopes cond, expr, staticfail))
++        (Lifthenelse(cond_lam, expr, staticfail))
+ 
+ and transl_cont cont c_cont body =
+   match cont, c_cont with
+@@ -947,15 +1076,19 @@ and transl_scoped_exp ~scopes expr =
+   transl_exp1 ~scopes ~in_new_scope:true expr
+ 
+ (* Decides whether a pattern binding should introduce a new scope. *)
+-and transl_bound_exp ~scopes ~in_structure pat expr =
++and transl_bound_exp ~scopes ~in_structure ~attrs pat expr =
+   let should_introduce_scope =
+     match expr.exp_desc with
+     | Texp_function _ -> true
+     | _ when in_structure -> true
+     | _ -> false in
++  oxmut_binding attrs @@ fun () ->
+   match pat_bound_idents pat with
+   | (id :: _) when should_introduce_scope ->
+-     transl_scoped_exp ~scopes:(enter_value_definition ~scopes id) expr
++     (* The coverage points of the function are identified relative to it
++        (see [Oxmut.with_context]). *)
++     Oxmut.with_context (Ident.name id) (fun () ->
++       transl_scoped_exp ~scopes:(enter_value_definition ~scopes id) expr)
+   | _ -> transl_exp ~scopes expr
+ 
+ (*
+@@ -972,7 +1105,9 @@ and transl_let ~scopes ?(in_structure=false) rec_flag pat_expr_list =
+           fun body -> body
+       | {vb_pat=pat; vb_expr=expr; vb_rec_kind=_; vb_attributes=attr; vb_loc}
+         :: rem ->
+-          let lam = transl_bound_exp ~scopes ~in_structure pat expr in
++          let lam =
++            transl_bound_exp ~scopes ~in_structure ~attrs:attr pat expr
++          in
+           let lam = Translattribute.add_function_attributes lam vb_loc attr in
+           let mk_body = transl rem in
+           fun body ->
+@@ -988,7 +1123,10 @@ and transl_let ~scopes ?(in_structure=false) rec_flag pat_expr_list =
+         pat_expr_list in
+       let transl_case {vb_expr=expr; vb_attributes; vb_rec_kind = rkind;
+                        vb_loc; vb_pat} id =
+-        let def = transl_bound_exp ~scopes ~in_structure vb_pat expr in
++        let def =
++          transl_bound_exp ~scopes ~in_structure ~attrs:vb_attributes vb_pat
++            expr
++        in
+         let def =
+           Translattribute.add_function_attributes def vb_loc vb_attributes
+         in
+diff --git a/lambda/translmod.ml b/lambda/translmod.ml
+index e551650..4a4cf37 100644
+--- a/lambda/translmod.ml
++++ b/lambda/translmod.ml
+@@ -739,6 +739,14 @@ and transl_structure ~scopes loc fields cc rootpath final_env = function
+               Llet(pure, Pgenval, mid,
+                    transl_module ~scopes Tcoerce_none None od.open_expr, body)
+           end
++      | Tstr_attribute attr
++        when Oxmut.active () && String.equal attr.attr_name.txt "tested" ->
++          Oxmut.with_tested (fun () ->
++            transl_structure ~scopes loc fields cc rootpath final_env rem)
++      | Tstr_attribute attr
++        when Oxmut.active () && String.equal attr.attr_name.txt "untested" ->
++          Oxmut.with_state Oxmut.Disabled (fun () ->
++            transl_structure ~scopes loc fields cc rootpath final_env rem)
+       | Tstr_modtype _
+       | Tstr_class_type _
+       | Tstr_attribute _ ->
+@@ -1253,6 +1261,14 @@ let transl_store_structure ~scopes glob map prims aliases str =
+                         (transl_module ~scopes Tcoerce_none None od.open_expr),
+                       store_idents 0 ids)
+           end
++        | Tstr_attribute attr
++          when Oxmut.active () && String.equal attr.attr_name.txt "tested" ->
++            Oxmut.with_tested (fun () ->
++              transl_store ~scopes rootpath subst cont rem)
++        | Tstr_attribute attr
++          when Oxmut.active () && String.equal attr.attr_name.txt "untested" ->
++            Oxmut.with_state Oxmut.Disabled (fun () ->
++              transl_store ~scopes rootpath subst cont rem)
+         | Tstr_modtype _
+         | Tstr_class_type _
+         | Tstr_attribute _ ->
+diff --git a/lambda/value_rec_compiler.ml b/lambda/value_rec_compiler.ml
+index a1ec545..1f6c943 100644
+--- a/lambda/value_rec_compiler.ml
++++ b/lambda/value_rec_compiler.ml
+@@ -220,6 +220,8 @@ let compute_static_size lam =
+     | Levent (e, _) ->
+       compute_expression_size env e
+     | Lifused _ -> Constant
++    | Lcoverage { cov_body = e; _ } | Luntested e ->
++      compute_expression_size env e
+   and compute_and_join_sizes env branches =
+     List.fold_left (fun size branch ->
+         join_sizes size (compute_expression_size env branch))
+@@ -620,6 +622,12 @@ let rec split_static_function block_var local_idents lam :
+   | Levent (lam, lev) ->
+     let+ lam = split_static_function block_var local_idents lam in
+     Levent (lam, lev)
++  | Lcoverage c ->
++    let+ cov_body = split_static_function block_var local_idents c.cov_body in
++    Lcoverage { c with cov_body }
++  | Luntested lam ->
++    let+ lam = split_static_function block_var local_idents lam in
++    Luntested lam
+   | Lmutvar _
+   | Lconst _
+   | Lapply _
+diff --git a/middle_end/closure/closure.ml b/middle_end/closure/closure.ml
+index 8b35606..127e8ff 100644
+--- a/middle_end/closure/closure.ml
++++ b/middle_end/closure/closure.ml
+@@ -1193,6 +1193,9 @@ let rec close ({ backend; fenv; cenv ; mutable_vars } as env) lam =
+       close env lam
+   | Lifused _ ->
+       assert false
++  | Lcoverage _ | Luntested _ ->
++      (* Lowered by [Oxmut_lower] at the end of [Simplif.simplify_lambda]. *)
++      fatal_error "Closure.close: oxmut construct not lowered"
+ 
+ and close_list env = function
+     [] -> []
+diff --git a/middle_end/flambda/closure_conversion.ml b/middle_end/flambda/closure_conversion.ml
+index 1e2fdd6..b5e8d51 100644
+--- a/middle_end/flambda/closure_conversion.ml
++++ b/middle_end/flambda/closure_conversion.ml
+@@ -528,6 +528,9 @@ let rec close t env (lam : Lambda.lambda) : Flambda.t =
+        or by completely removing it (replacing by unit). *)
+     Misc.fatal_error "[Lifused] should have been removed by \
+         [Simplif.simplify_lets]"
++  | Lcoverage _ | Luntested _ ->
++    Misc.fatal_error "oxmut constructs should have been lowered by \
++        [Simplif.simplify_lambda]"
+ 
+ (** Perform closure conversion on a set of function declarations, returning a
+     set of closures.  (The set will often only contain a single function;
+diff --git a/otherlibs/unix/execv.c b/otherlibs/unix/execv.c
+index 5996a9a..aa8ffd3 100644
+--- a/otherlibs/unix/execv.c
++++ b/otherlibs/unix/execv.c
+@@ -20,6 +20,17 @@
+ #include <caml/osdeps.h>
+ #include "caml/unixsupport.h"
+ 
++/* oxmut: the coverage recorded so far is written before exec, which skips
++   atexit handlers. Weak: absent from ocamlrun, which has no oxmut
++   instrumentation. */
++#if defined(__GNUC__) && defined(__ELF__)
++extern void caml_oxmut_flush(void) __attribute__((weak));
++#define CAML_OXMUT_FLUSH() do { if (caml_oxmut_flush) caml_oxmut_flush(); } \
++  while (0)
++#else
++#define CAML_OXMUT_FLUSH() do { } while (0)
++#endif
++
+ CAMLprim value caml_unix_execv(value path, value args)
+ {
+   char_os * wpath;
+@@ -27,6 +38,7 @@ CAMLprim value caml_unix_execv(value path, value args)
+   caml_unix_check_path(path, "execv");
+   argv = caml_unix_cstringvect(args, "execv");
+   wpath = caml_stat_strdup_to_os(String_val(path));
++  CAML_OXMUT_FLUSH();
+   (void) execv_os(wpath, EXECV_CAST argv);
+   caml_stat_free(wpath);
+   caml_unix_cstringvect_free(argv);
+diff --git a/otherlibs/unix/execve.c b/otherlibs/unix/execve.c
+index 29b4d33..dc17f21 100644
+--- a/otherlibs/unix/execve.c
++++ b/otherlibs/unix/execve.c
+@@ -20,6 +20,17 @@
+ #include <caml/osdeps.h>
+ #include "caml/unixsupport.h"
+ 
++/* oxmut: the coverage recorded so far is written before exec, which skips
++   atexit handlers. Weak: absent from ocamlrun, which has no oxmut
++   instrumentation. */
++#if defined(__GNUC__) && defined(__ELF__)
++extern void caml_oxmut_flush(void) __attribute__((weak));
++#define CAML_OXMUT_FLUSH() do { if (caml_oxmut_flush) caml_oxmut_flush(); } \
++  while (0)
++#else
++#define CAML_OXMUT_FLUSH() do { } while (0)
++#endif
++
+ CAMLprim value caml_unix_execve(value path, value args, value env)
+ {
+   char_os ** argv;
+@@ -29,6 +40,7 @@ CAMLprim value caml_unix_execve(value path, value args, value env)
+   argv = caml_unix_cstringvect(args, "execve");
+   envp = caml_unix_cstringvect(env, "execve");
+   wpath = caml_stat_strdup_to_os(String_val(path));
++  CAML_OXMUT_FLUSH();
+   (void) execve_os(wpath, EXECV_CAST argv, EXECV_CAST envp);
+   caml_stat_free(wpath);
+   caml_unix_cstringvect_free(argv);
+diff --git a/otherlibs/unix/execvp.c b/otherlibs/unix/execvp.c
+index 8fff5db..2f896f2 100644
+--- a/otherlibs/unix/execvp.c
++++ b/otherlibs/unix/execvp.c
+@@ -22,6 +22,17 @@
+ #include <caml/osdeps.h>
+ #include "caml/unixsupport.h"
+ 
++/* oxmut: the coverage recorded so far is written before exec, which skips
++   atexit handlers. Weak: absent from ocamlrun, which has no oxmut
++   instrumentation. */
++#if defined(__GNUC__) && defined(__ELF__)
++extern void caml_oxmut_flush(void) __attribute__((weak));
++#define CAML_OXMUT_FLUSH() do { if (caml_oxmut_flush) caml_oxmut_flush(); } \
++  while (0)
++#else
++#define CAML_OXMUT_FLUSH() do { } while (0)
++#endif
++
+ CAMLprim value caml_unix_execvp(value path, value args)
+ {
+   char_os ** argv;
+@@ -29,6 +40,7 @@ CAMLprim value caml_unix_execvp(value path, value args)
+   caml_unix_check_path(path, "execvp");
+   argv = caml_unix_cstringvect(args, "execvp");
+   wpath = caml_stat_strdup_to_os(String_val(path));
++  CAML_OXMUT_FLUSH();
+   (void) execvp_os((const char_os *)wpath, EXECV_CAST argv);
+   caml_stat_free(wpath);
+   caml_unix_cstringvect_free(argv);
+@@ -54,6 +66,7 @@ CAMLprim value caml_unix_execvpe(value path, value args, value env)
+   envp = caml_unix_cstringvect(env, "execvpe");
+   wpath = caml_stat_strdup_to_os(String_val(path));
+ #ifdef HAS_EXECVPE
++  CAML_OXMUT_FLUSH();
+   (void) execvpe_os((const char_os *)wpath, EXECV_CAST argv, EXECV_CAST envp);
+   err = errno;
+ #else
+diff --git a/runtime/oxmut.c b/runtime/oxmut.c
+new file mode 100644
+index 0000000..5b20447
+--- /dev/null
++++ b/runtime/oxmut.c
+@@ -0,0 +1,350 @@
++/**************************************************************************/
++/*                                                                        */
++/*                                 OCaml                                  */
++/*                                                                        */
++/*   Copyright 2026 Jane Street Group LLC                                 */
++/*                                                                        */
++/*   All rights reserved.  This file is distributed under the terms of    */
++/*   the GNU Lesser General Public License version 2.1, with the          */
++/*   special exception on linking described in the file LICENSE.          */
++/*                                                                        */
++/**************************************************************************/
++
++/* Runtime support for the oxmut coverage tool.
++
++   Instrumented code contains coverage points, listed in the [oxmut_points]
++   section of each object file: each is a 5-byte nop, patched at startup into
++   a call to [caml_oxmut_hit] when OXMUT_COVERAGE_FILE is set. The first hit
++   of a point records it and restores the nop.
++
++   This is a shortcut implementation: amd64 Linux only, single-threaded, and
++   text pages are left writable while coverage is being recorded. */
++
++#define CAML_INTERNALS
++
++#include <errno.h>
++#include <fcntl.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <unistd.h>
++
++#include "caml/misc.h"
++
++#if defined(__x86_64__) && defined(__linux__)
++
++#include <sys/file.h>
++#include <sys/mman.h>
++
++struct oxmut_table_entry {
++  unsigned char *addr;
++  int64_t id;
++};
++
++extern struct oxmut_table_entry __start_oxmut_points[] __attribute__((weak));
++extern struct oxmut_table_entry __stop_oxmut_points[] __attribute__((weak));
++
++static const unsigned char oxmut_nop[5] = { 0x0f, 0x1f, 0x44, 0x00, 0x00 };
++
++/* Sorted array of (return address of point, point id) for the hit stub. */
++struct oxmut_point_entry {
++  unsigned char *ret;
++  int64_t id;
++};
++
++static struct oxmut_point_entry *oxmut_points = NULL;
++static size_t oxmut_num_points = 0;
++static unsigned char *oxmut_hit_bits = NULL;
++
++static char *oxmut_coverage_file = NULL;
++static int oxmut_written = 0;
++static int oxmut_argc = 0;
++static char **oxmut_argv = NULL;
++static uint64_t oxmut_checksum = 0;
++
++static int oxmut_initialised = 0;
++
++/* The stack used by the hit stub. */
++#define OXMUT_STACK_SIZE (1 << 17)
++__attribute__((visibility("hidden"), aligned(64)))
++unsigned char caml_oxmut_stack[OXMUT_STACK_SIZE];
++__attribute__((visibility("hidden"))) void *caml_oxmut_saved_sp;
++
++__attribute__((visibility("hidden"))) void caml_oxmut_hit(void);
++__attribute__((visibility("hidden"))) void caml_oxmut_record_hit(unsigned char *ret);
++
++/* [caml_oxmut_hit] is called from a patched coverage point. It must preserve
++   every register and the flags, and must only use the OCaml stack for the
++   return address pushed by the call. */
++__asm__(
++  "  .text\n"
++  "  .globl caml_oxmut_hit\n"
++  "  .hidden caml_oxmut_hit\n"
++  "  .type caml_oxmut_hit, @function\n"
++  "caml_oxmut_hit:\n"
++  "  movq %rsp, caml_oxmut_saved_sp(%rip)\n"
++  "  leaq caml_oxmut_stack+" "131072" "(%rip), %rsp\n"
++  "  pushfq\n"
++  "  pushq %rax\n"
++  "  pushq %rbx\n"
++  "  pushq %rcx\n"
++  "  pushq %rdx\n"
++  "  pushq %rsi\n"
++  "  pushq %rdi\n"
++  "  pushq %rbp\n"
++  "  pushq %r8\n"
++  "  pushq %r9\n"
++  "  pushq %r10\n"
++  "  pushq %r11\n"
++  "  pushq %r12\n"
++  "  pushq %r13\n"
++  "  pushq %r14\n"
++  "  pushq %r15\n"
++  "  movq %rsp, %rbx\n"
++  "  andq $-64, %rsp\n"
++  "  subq $16384, %rsp\n"
++  "  movl $-1, %eax\n"
++  "  movl $-1, %edx\n"
++  "  xsave (%rsp)\n"
++  "  cld\n"
++  "  movq caml_oxmut_saved_sp(%rip), %rdi\n"
++  "  movq (%rdi), %rdi\n"
++  "  call caml_oxmut_record_hit\n"
++  "  movl $-1, %eax\n"
++  "  movl $-1, %edx\n"
++  "  xrstor (%rsp)\n"
++  "  movq %rbx, %rsp\n"
++  "  popq %r15\n"
++  "  popq %r14\n"
++  "  popq %r13\n"
++  "  popq %r12\n"
++  "  popq %r11\n"
++  "  popq %r10\n"
++  "  popq %r9\n"
++  "  popq %r8\n"
++  "  popq %rbp\n"
++  "  popq %rdi\n"
++  "  popq %rsi\n"
++  "  popq %rdx\n"
++  "  popq %rcx\n"
++  "  popq %rbx\n"
++  "  popq %rax\n"
++  "  popfq\n"
++  "  movq caml_oxmut_saved_sp(%rip), %rsp\n"
++  "  ret\n"
++  "  .size caml_oxmut_hit, .-caml_oxmut_hit\n"
++);
++
++static int compare_points(const void *a, const void *b)
++{
++  const struct oxmut_point_entry *pa = a, *pb = b;
++  if (pa->ret < pb->ret) return -1;
++  if (pa->ret > pb->ret) return 1;
++  return 0;
++}
++
++void caml_oxmut_record_hit(unsigned char *ret)
++{
++  size_t lo = 0, hi = oxmut_num_points;
++  while (lo < hi) {
++    size_t mid = lo + (hi - lo) / 2;
++    if (oxmut_points[mid].ret < ret) lo = mid + 1;
++    else hi = mid;
++  }
++  if (lo < oxmut_num_points && oxmut_points[lo].ret == ret) {
++    oxmut_hit_bits[lo] = 1;
++    memcpy(ret - 5, oxmut_nop, 5);
++  }
++}
++
++static void oxmut_fatal(const char *msg, int64_t id)
++{
++  fprintf(stderr, "oxmut: %s (point %llx)\n", msg, (unsigned long long) id);
++  abort();
++}
++
++static int oxmut_make_writable(unsigned char *addr, size_t len)
++{
++  long page = sysconf(_SC_PAGESIZE);
++  uintptr_t start = (uintptr_t) addr & ~((uintptr_t) page - 1);
++  uintptr_t end = ((uintptr_t) addr + len + page - 1) & ~((uintptr_t) page - 1);
++  return mprotect((void *) start, end - start,
++                  PROT_READ | PROT_WRITE | PROT_EXEC);
++}
++
++static void oxmut_escape(FILE *f, const char *s)
++{
++  for (; *s; s++) {
++    unsigned char c = (unsigned char) *s;
++    if (c <= ' ' || c == '%' || c == ',' || c >= 0x7f)
++      fprintf(f, "%%%02X", c);
++    else
++      fputc(c, f);
++  }
++}
++
++static void oxmut_write_record(void)
++{
++  char *buf = NULL;
++  size_t len = 0;
++  FILE *f;
++  int fd;
++  size_t i;
++
++  if (oxmut_written || oxmut_coverage_file == NULL) return;
++  oxmut_written = 1;
++  f = open_memstream(&buf, &len);
++  if (f == NULL) return;
++  fprintf(f, "oxmut2\t%016llx\t", (unsigned long long) oxmut_checksum);
++  for (i = 0; i < (size_t) oxmut_argc; i++) {
++    if (i > 0) fputc(',', f);
++    oxmut_escape(f, oxmut_argv[i]);
++  }
++  fputc('\t', f);
++  {
++    int first = 1;
++    for (i = 0; i < oxmut_num_points; i++) {
++      if (oxmut_hit_bits[i]) {
++        if (!first) fputc(',', f);
++        first = 0;
++        fprintf(f, "%llx", (unsigned long long) oxmut_points[i].id);
++      }
++    }
++  }
++  /* The mutants applied: none. */
++  fputs("\t\n", f);
++  fclose(f);
++  fd = open(oxmut_coverage_file, O_WRONLY | O_APPEND | O_CREAT | O_CLOEXEC,
++            0666);
++  if (fd >= 0) {
++    size_t off = 0;
++    flock(fd, LOCK_EX);
++    while (off < len) {
++      ssize_t n = write(fd, buf + off, len - off);
++      if (n < 0) {
++        if (errno == EINTR) continue;
++        break;
++      }
++      off += (size_t) n;
++    }
++    flock(fd, LOCK_UN);
++    close(fd);
++  }
++  free(buf);
++}
++
++/* Called before exec, which skips atexit handlers. */
++void caml_oxmut_flush(void)
++{
++  if (oxmut_initialised) oxmut_write_record();
++}
++
++static void oxmut_at_exit(void)
++{
++  oxmut_write_record();
++}
++
++static void oxmut_read_argv(void)
++{
++  /* Read our own argv, which is not otherwise available this early. */
++  FILE *f = fopen("/proc/self/cmdline", "r");
++  char *buf = NULL;
++  size_t cap = 0, len = 0;
++  int c;
++  if (f == NULL) return;
++  while ((c = fgetc(f)) != EOF) {
++    if (len + 1 >= cap) {
++      cap = cap ? 2 * cap : 256;
++      buf = realloc(buf, cap);
++      if (buf == NULL) { fclose(f); return; }
++    }
++    buf[len++] = (char) c;
++  }
++  fclose(f);
++  if (buf == NULL) return;
++  buf[len] = 0;
++  {
++    size_t i, n = 0;
++    for (i = 0; i < len; i++) if (buf[i] == 0) n++;
++    oxmut_argv = calloc(n + 1, sizeof(char *));
++    if (oxmut_argv == NULL) return;
++    oxmut_argc = 0;
++    for (i = 0; i < len; i += strlen(buf + i) + 1)
++      oxmut_argv[oxmut_argc++] = buf + i;
++  }
++}
++
++void caml_oxmut_init(void)
++{
++  struct oxmut_table_entry *start = __start_oxmut_points;
++  struct oxmut_table_entry *stop = __stop_oxmut_points;
++  struct oxmut_table_entry *s;
++  uint64_t h = 14695981039346656037ULL;
++
++  if (oxmut_initialised) return;
++  oxmut_initialised = 1;
++  if (start == NULL || stop == NULL || start >= stop) return;
++
++  /* The checksum of the build (FNV-1a of the point ids), in hits files. */
++  for (s = start; s < stop; s++) {
++    uint64_t id = (uint64_t) s->id;
++    const unsigned char *b = (const unsigned char *) &id;
++    size_t i;
++    for (i = 0; i < sizeof(id); i++) {
++      h ^= b[i];
++      h *= 1099511628211ULL;
++    }
++  }
++  oxmut_checksum = h;
++
++  oxmut_coverage_file = getenv("OXMUT_COVERAGE_FILE");
++  if (oxmut_coverage_file != NULL && *oxmut_coverage_file == 0)
++    oxmut_coverage_file = NULL;
++  if (oxmut_coverage_file == NULL) return;
++  oxmut_coverage_file = strdup(oxmut_coverage_file);
++  oxmut_read_argv();
++
++  {
++    size_t n = stop - start, i = 0;
++    unsigned char *lo = NULL, *hi = NULL;
++    oxmut_points = calloc(n ? n : 1, sizeof(struct oxmut_point_entry));
++    oxmut_hit_bits = calloc(n ? n : 1, 1);
++    if (oxmut_points == NULL || oxmut_hit_bits == NULL) abort();
++    /* The text spanning the points is made writable at once: one mprotect
++       per point is slow, and splits the mapping into as many areas. */
++    for (s = start; s < stop; s++) {
++      if (lo == NULL || s->addr < lo) lo = s->addr;
++      if (hi == NULL || s->addr + 5 > hi) hi = s->addr + 5;
++    }
++    if (lo != NULL && oxmut_make_writable(lo, hi - lo) != 0)
++      oxmut_fatal("mprotect failed", 0);
++    for (s = start; s < stop; s++) {
++      intptr_t rel;
++      if (memcmp(s->addr, oxmut_nop, 5) != 0)
++        oxmut_fatal("unexpected bytes at coverage point", s->id);
++      rel = (intptr_t) ((unsigned char *) caml_oxmut_hit - (s->addr + 5));
++      if (rel != (int32_t) rel) continue;
++      {
++        int32_t r = (int32_t) rel;
++        s->addr[0] = 0xe8;
++        memcpy(s->addr + 1, &r, 4);
++      }
++      oxmut_points[i].ret = s->addr + 5;
++      oxmut_points[i].id = s->id;
++      i++;
++    }
++    oxmut_num_points = i;
++    qsort(oxmut_points, oxmut_num_points, sizeof(struct oxmut_point_entry),
++          compare_points);
++  }
++  atexit(oxmut_at_exit);
++}
++
++#else
++
++void caml_oxmut_init(void) { }
++
++void caml_oxmut_flush(void) { }
++
++#endif
+diff --git a/runtime/startup_nat.c b/runtime/startup_nat.c
+index a789ec8..e27d22d 100644
+--- a/runtime/startup_nat.c
++++ b/runtime/startup_nat.c
+@@ -72,6 +72,7 @@ static void init_segments(void)
+ }
+ 
+ extern value caml_start_program (caml_domain_state*);
++extern void caml_oxmut_init(void);
+ #ifdef _WIN32
+ extern void caml_win32_overflow_detection (void);
+ #endif
+@@ -124,6 +125,7 @@ value caml_startup_common(char_os **argv, int pooling)
+     exe_name = caml_search_exe_in_path(exe_name);
+   caml_sys_init(exe_name, argv);
+   caml_maybe_expand_stack();
++  caml_oxmut_init();
+   res = caml_start_program(Caml_state);
+   caml_terminate_signals();
+   return res;
+diff --git a/tools/oxmut/README.md b/tools/oxmut/README.md
+new file mode 100644
+index 0000000..f0f3ae7
+--- /dev/null
++++ b/tools/oxmut/README.md
+@@ -0,0 +1,43 @@
++# oxmut: coverage of tested code
++
++Native code on amd64 Linux only.
++
++## Instrumenting
++
++Compile with `ocamlopt -oxmut-coverage`. It is a flag rather than an
++environment variable on purpose: build caches (dune's shared cache,
++distributed build caches) key an action on its command line and inputs, not
++on the environment, so with a variable an instrumented and an uninstrumented
++`.cmx`/`.o` of the same source would look identical, and a cache could serve
++one for the other. `ocamlc` accepts the flag and ignores it.
++
++Only code opted in with ppx_tested-style attributes is instrumented:
++`[@@@tested]` (or `[@tested]` on an expression or a binding) starts tested
++code, and `[@untested]` / `[@@@untested]` excludes code from it, as does
++being exactly `assert false` (possibly with a type constraint): a region
++that is just `assert false` gets no point, one that does anything first
++keeps its point. In tested
++code, each region gets a coverage point: function bodies, the branches of
++`if`, `match` and `try` (including the implicit `else` of an `if`), loop
++bodies, guards and `lazy` bodies. Other attributes, such as `[@tested_by]`
++and those of mutation testing (`[@equivalent]`, `[@equivalent_to e]`,
++`[@no_mutants]`, `[@mutants]`), are ignored.
++
++## Recording
++
++When `OXMUT_COVERAGE_FILE` is set, an instrumented executable appends a
++record of the points it hit to that file when it exits, or before
++`Unix.exec*`. A hits file may start with a line `#test<TAB><name>`, naming
++the test in reports (otherwise its base name is used). Every test's hits
++count for all tested code.
++
++## Reporting
++
++    oxmut report [-exe BIN]... [-tests] [-tests-at FILE:LINE:COL] HITS...
++    oxmut list [-exe BIN]...
++
++`report` gives the points hit per file, the unhit points, and with `-tests`
++the tests that hit each point (`-tests-at`: those of the innermost point at a
++position). `list` prints the points of the executables.
++
++Tests: `tools/oxmut/test/run.sh INSTALL_DIR [-promote]`.
+diff --git a/tools/oxmut/oxmut_main.ml b/tools/oxmut/oxmut_main.ml
+new file mode 100644
+index 0000000..5a49396
+--- /dev/null
++++ b/tools/oxmut/oxmut_main.ml
+@@ -0,0 +1,286 @@
++(* oxmut: reports coverage, using the metadata that the compiler embeds in
++   instrumented executables and the hits files written by the runtime. *)
++
++(* ELF reading *)
++
++module Elf = struct
++  let u16 s off = Char.code s.[off] lor (Char.code s.[off + 1] lsl 8)
++
++  let u32 s off = u16 s off lor (u16 s (off + 2) lsl 16)
++
++  let u64 s off = Int64.to_int (String.get_int64_le s off)
++
++  let read_file path = In_channel.with_open_bin path In_channel.input_all
++
++  (* Returns the contents of the named sections. *)
++  let sections path names =
++    let s = read_file path in
++    if String.length s < 64 || String.sub s 0 4 <> "\x7fELF"
++    then failwith (path ^ ": not an ELF file");
++    if s.[4] <> '\002' then failwith (path ^ ": not a 64-bit ELF file");
++    let shoff = u64 s 0x28 in
++    let shentsize = u16 s 0x3a in
++    let shnum = u16 s 0x3c in
++    let shstrndx = u16 s 0x3e in
++    let header i = shoff + (i * shentsize) in
++    let strtab_off = u64 s (header shstrndx + 0x18) in
++    let name_at off =
++      let e = String.index_from s (strtab_off + off) '\000' in
++      String.sub s (strtab_off + off) (e - strtab_off - off)
++    in
++    List.init shnum (fun i ->
++        let h = header i in
++        let name = name_at (u32 s h) in
++        let typ = u32 s (h + 4) in
++        let off = u64 s (h + 0x18) in
++        let size = u64 s (h + 0x20) in
++        name, typ, off, size)
++    |> List.filter_map (fun (name, typ, off, size) ->
++           if List.mem name names && typ <> 8 (* SHT_NOBITS *)
++           then Some (name, String.sub s off size)
++           else None)
++end
++
++(* Executables *)
++
++type exe =
++  { path : string;
++    checksum : string;
++    units : Oxmut.unit_info list
++  }
++
++(* Must match caml_oxmut_init in runtime/oxmut.c: FNV-1a of the point ids
++   in the oxmut_points table (16-byte entries: address, id). *)
++let checksum_of_points table =
++  let h = ref 0xcbf29ce484222325L in
++  for i = 0 to (String.length table / 16) - 1 do
++    let id = String.get_int64_le table ((i * 16) + 8) in
++    for b = 0 to 7 do
++      let byte =
++        Int64.to_int (Int64.logand (Int64.shift_right_logical id (8 * b)) 0xffL)
++      in
++      h := Int64.logxor !h (Int64.of_int byte);
++      h := Int64.mul !h 1099511628211L
++    done
++  done;
++  Printf.sprintf "%016Lx" !h
++
++let load_exe path =
++  let secs = Elf.sections path ["oxmut_points"; ".oxmut_meta"] in
++  let table = Option.value ~default:"" (List.assoc_opt "oxmut_points" secs) in
++  let meta = Option.value ~default:"" (List.assoc_opt ".oxmut_meta" secs) in
++  { path; checksum = checksum_of_points table;
++    units = Oxmut.deserialize_all meta }
++
++let loc_file (loc : Location.t) = loc.loc_start.pos_fname
++
++(* All points, deduplicated by id. *)
++let points_of_exes exes =
++  let points = Hashtbl.create 1024 in
++  List.iter
++    (fun exe ->
++      List.iter
++        (fun (u : Oxmut.unit_info) ->
++          List.iter
++            (fun (p : Oxmut.point) -> Hashtbl.replace points p.point_id p)
++            u.points)
++        exe.units)
++    exes;
++  points
++
++(* Hits files *)
++
++(* A record of a hits file, written by one run of an executable:
++   "oxmut2", the checksum of its build, its argv, the points hit and the
++   mutants applied (none here), separated by tabs. Only the points hit are
++   used. *)
++let parse_ids s =
++  if s = ""
++  then []
++  else List.map (fun x -> int_of_string ("0x" ^ x)) (String.split_on_char ',' s)
++
++(* The points hit of each record. *)
++let read_hits path =
++  In_channel.with_open_bin path In_channel.input_lines
++  |> List.filter_map (fun line ->
++         match String.split_on_char '\t' line with
++         | ["oxmut2"; _checksum; _argv; hits; _applied] ->
++           Some (parse_ids hits)
++         | _ -> None)
++
++(* A hits file starts with "#test\t<test>", naming the test (its path in the
++   source tree). *)
++let test_name path =
++  let header =
++    In_channel.with_open_bin path (fun ic ->
++        match In_channel.input_line ic with
++        | Some l -> String.split_on_char '\t' l
++        | None -> [])
++  in
++  match header with
++  | ["#test"; t] -> t
++  | _ ->
++    let base = Filename.basename path in
++    Option.value ~default:base (Filename.chop_suffix_opt ~suffix:".hits" base)
++
++(* Locations *)
++
++let loc_line (loc : Location.t) = loc.loc_start.pos_lnum
++
++let loc_col (loc : Location.t) = loc.loc_start.pos_cnum - loc.loc_start.pos_bol
++
++let string_of_loc (loc : Location.t) =
++  Printf.sprintf "%s:%d:%d-%d:%d" (loc_file loc) (loc_line loc) (loc_col loc)
++    loc.loc_end.pos_lnum
++    (loc.loc_end.pos_cnum - loc.loc_end.pos_bol)
++
++let compare_loc (a : Location.t) (b : Location.t) =
++  match String.compare (loc_file a) (loc_file b) with
++  | 0 -> Int.compare a.loc_start.pos_cnum b.loc_start.pos_cnum
++  | c -> c
++
++(* Points in source order, ties broken by contents (ids, derived from
++   fingerprints, are in no particular order). *)
++let compare_point (a : Oxmut.point) (b : Oxmut.point) =
++  match compare_loc a.point_loc b.point_loc with
++  | 0 -> compare (b.point_loc.loc_end.pos_cnum, a.point_id) (a.point_loc.loc_end.pos_cnum, b.point_id)
++  | c -> c
++
++let contains (loc : Location.t) ~file ~line ~col =
++  let before (p : Lexing.position) =
++    p.pos_lnum < line || (p.pos_lnum = line && p.pos_cnum - p.pos_bol <= col)
++  in
++  let after (p : Lexing.position) =
++    p.pos_lnum > line || (p.pos_lnum = line && p.pos_cnum - p.pos_bol >= col)
++  in
++  String.equal (loc_file loc) file && before loc.loc_start && after loc.loc_end
++
++let report ~exes ~hits ~show_tests ~tests_at =
++  let exes = List.map load_exe exes in
++  let points = points_of_exes exes in
++  let tests_by_point = Hashtbl.create 1024 in
++  List.iter
++    (fun path ->
++      let test = test_name path in
++      List.iter
++        (fun r_hits ->
++          List.iter
++            (fun id ->
++              (* Each file's records are read together, so a test can only
++                 be at the head of the list. *)
++              match Hashtbl.find_opt tests_by_point id with
++              | Some (t :: _) when t == test -> ()
++              | Some l -> Hashtbl.replace tests_by_point id (test :: l)
++              | None -> Hashtbl.replace tests_by_point id [test])
++            r_hits)
++        (read_hits path))
++    hits;
++  let points =
++    Hashtbl.fold (fun _ p acc -> p :: acc) points []
++    |> List.sort compare_point
++  in
++  match tests_at with
++  | Some (file, line, col) ->
++    (* The innermost point whose region contains the position. *)
++    let containing =
++      List.filter (fun (p : Oxmut.point) -> contains p.point_loc ~file ~line ~col)
++        points
++    in
++    (match
++       List.sort
++         (fun (a : Oxmut.point) (b : Oxmut.point) ->
++           Int.compare
++             (b.point_loc.loc_start.pos_cnum - a.point_loc.loc_start.pos_cnum)
++             0)
++         containing
++       |> List.rev
++     with
++     | [] -> print_endline "no coverage point at that position"
++     | p :: _ ->
++       let tests =
++         Option.value ~default:[] (Hashtbl.find_opt tests_by_point p.point_id)
++       in
++       Printf.printf "%s\n" (string_of_loc p.point_loc);
++       List.iter print_endline (List.sort String.compare tests))
++  | None ->
++    let per_file = Hashtbl.create 64 in
++    List.iter
++      (fun (p : Oxmut.point) ->
++        let f = loc_file p.point_loc in
++        let total, hit =
++          Option.value ~default:(0, 0) (Hashtbl.find_opt per_file f)
++        in
++        let is_hit = Hashtbl.mem tests_by_point p.point_id in
++        Hashtbl.replace per_file f (total + 1, if is_hit then hit + 1 else hit))
++      points;
++    Printf.printf "Coverage\n";
++    Hashtbl.fold (fun f v acc -> (f, v) :: acc) per_file []
++    |> List.sort compare
++    |> List.iter (fun (f, (total, hit)) ->
++           Printf.printf "  %s: %d/%d points hit\n" f hit total);
++    Printf.printf "Unhit points\n";
++    List.iter
++      (fun (p : Oxmut.point) ->
++        if not (Hashtbl.mem tests_by_point p.point_id)
++        then
++          Printf.printf "  %s%s\n" (string_of_loc p.point_loc)
++            (match p.point_kind with
++            | Implicit_else -> " (implicit else)"
++            | Region -> ""))
++      points;
++    if show_tests
++    then (
++      Printf.printf "Tests per point\n";
++      List.iter
++        (fun (p : Oxmut.point) ->
++          match Hashtbl.find_opt tests_by_point p.point_id with
++          | None -> ()
++          | Some tests ->
++            Printf.printf "  %s: %s\n" (string_of_loc p.point_loc)
++              (String.concat " " (List.sort String.compare tests)))
++        points)
++
++let list_points ~exes =
++  let exes = List.map load_exe exes in
++  List.iter (fun exe -> Printf.printf "%s: checksum %s\n" exe.path exe.checksum) exes;
++  Hashtbl.fold (fun _ p acc -> p :: acc) (points_of_exes exes) []
++  |> List.sort compare_point
++  |> List.iter (fun (p : Oxmut.point) ->
++         Printf.printf "point %x %s parent=%s%s\n" p.point_id
++           (string_of_loc p.point_loc)
++           (match p.point_parent with Some q -> Printf.sprintf "%x" q | None -> "-")
++           (match p.point_kind with Implicit_else -> " implicit-else" | Region -> ""))
++
++let usage =
++  "usage:\n\
++  \  oxmut report [-exe BIN]... [-tests] [-tests-at FILE:LINE:COL] HITS...\n\
++  \  oxmut list [-exe BIN]...\n\
++   Executables are instrumented by compiling with ocamlopt -oxmut-coverage (a\n\
++   flag, not an environment variable, so that build caches keep instrumented\n\
++   and uninstrumented artifacts apart), and record the points they hit in\n\
++   the file named by OXMUT_COVERAGE_FILE when it is set.\n"
++
++let () =
++  let args = List.tl (Array.to_list Sys.argv) in
++  let exes = ref [] and files = ref [] in
++  let show_tests = ref false and tests_at = ref None in
++  let rec parse = function
++    | "-exe" :: e :: rest -> exes := e :: !exes; parse rest
++    | "-tests" :: rest -> show_tests := true; parse rest
++    | "-tests-at" :: pos :: rest ->
++      (match String.split_on_char ':' pos with
++      | [f; l; c] -> tests_at := Some (f, int_of_string l, int_of_string c)
++      | _ -> prerr_string usage; exit 2);
++      parse rest
++    | x :: rest -> files := x :: !files; parse rest
++    | [] -> ()
++  in
++  match args with
++  | "report" :: rest ->
++    parse rest;
++    report ~exes:(List.rev !exes) ~hits:(List.rev !files)
++      ~show_tests:!show_tests ~tests_at:!tests_at
++  | "list" :: rest ->
++    parse rest;
++    list_points ~exes:(List.rev !exes)
++  | _ -> prerr_string usage; exit 2
+diff --git a/tools/oxmut/oxmut_main.mli b/tools/oxmut/oxmut_main.mli
+new file mode 100644
+index 0000000..eee8116
+--- /dev/null
++++ b/tools/oxmut/oxmut_main.mli
+@@ -0,0 +1,2 @@
++(* The oxmut command: coverage reports of executables compiled with
++   ocamlopt -oxmut-coverage (see README.md). *)
+diff --git a/tools/oxmut/test/annot.lambda.reference b/tools/oxmut/test/annot.lambda.reference
+new file mode 100644
+index 0000000..1c6b1db
+--- /dev/null
++++ b/tools/oxmut/test/annot.lambda.reference
+@@ -0,0 +1,149 @@
++(seq
++  (let
++    (choose =
++       (function b[int]
++         (seq (caml_oxmut_point 1230220204671722401)
++           (if b (seq (caml_oxmut_point 1230220204611934855) "a")
++             (seq (caml_oxmut_point 1230220205349641958) 42)))))
++    (setfield_ptr(root-init) 0 (global Annot!) choose))
++  (let
++    (f =
++       (function x[int]
++         (seq (caml_oxmut_point 1230220204730016159)
++           (makeblock 0 (int,int) (+ x 1) (- x 1)))))
++    (setfield_ptr(root-init) 1 (global Annot!) f))
++  (let
++    (g =
++       (function x[int] y[int] : int
++         (seq (caml_oxmut_point 1230220204884824855)
++           (if (> x y) (seq (caml_oxmut_point 1230220204459407224) (+ x 1))
++             (seq (caml_oxmut_point 1230220204700491816) (+ y 2))))))
++    (setfield_ptr(root-init) 2 (global Annot!) g))
++  (let
++    (h =
++       (function x[int] : int
++         (seq (caml_oxmut_point 1230220204986714978) (+ (* x 2) 3))))
++    (setfield_ptr(root-init) 3 (global Annot!) h))
++  (let
++    (i =
++       (function x[int] : int
++         (seq (caml_oxmut_point 1230220204476915009) (+ x 4))))
++    (setfield_ptr(root-init) 4 (global Annot!) i))
++  (let
++    (j =
++       (function x[int] : int
++         (seq (caml_oxmut_point 1230220204515267320) (+ x 5))))
++    (setfield_ptr(root-init) 5 (global Annot!) j))
++  (let
++    (is_zero =
++       (function x[int] : int
++         (seq (caml_oxmut_point 1230220204698616930) (== x 0))))
++    (setfield_ptr(root-init) 6 (global Annot!) is_zero))
++  (let
++    (k =
++       (function x[int] : int
++         (seq (caml_oxmut_point 1230220205056728742)
++           (if (apply (field_imm 6 (global Annot!)) x)
++             (seq (caml_oxmut_point 1230220204590729676) 0)
++             (seq (caml_oxmut_point 1230220204551839768) (* x x))))))
++    (setfield_ptr(root-init) 7 (global Annot!) k))
++  (let
++    (n =
++       (function x[int] : int
++         (seq (caml_oxmut_point 1230220204806106743)
++           (if (|| (apply (field_imm 6 (global Annot!)) x) (> x 3))
++             (seq (caml_oxmut_point 1230220205132949007)
++               (apply (field_imm 17 (global Stdlib!)) x))
++             (seq (caml_oxmut_point 1230220204475381256)
++               (apply (field_imm 17 (global Stdlib!)) (~ x)))))))
++    (setfield_ptr(root-init) 8 (global Annot!) n))
++  (let
++    (l =
++       (function x[int] : int
++         (seq (caml_oxmut_point 1230220204670377427)
++           (let (y =[int] (apply (field_imm 17 (global Stdlib!)) x))
++             (apply (field_imm 16 (global Stdlib!)) y 0)))))
++    (setfield_ptr(root-init) 9 (global Annot!) l))
++  (let
++    (o =
++       (function x[int] : int
++         (seq (caml_oxmut_point 1230220205223859587)
++           (let (y =[int] (apply (field_imm 17 (global Stdlib!)) x))
++             (apply (field_imm 16 (global Stdlib!)) y 0)))))
++    (setfield_ptr(root-init) 10 (global Annot!) o))
++  (let
++    (m =
++       (function x[int] : int
++         (seq (caml_oxmut_point 1230220205039214034) (- x 1))))
++    (setfield_ptr(root-init) 11 (global Annot!) m))
++  (let
++    (*match* =
++       (seq (caml_oxmut_point 1230220204368661223)
++         (apply (field_imm 41 (global Stdlib!))
++           (apply (field_imm 0 (global Annot!)) 1))
++         (let (*match* = (apply (field_imm 1 (global Annot!)) 1))
++           (apply (field_imm 1 (global Stdlib__Printf!))
++             [0:
++              [12:
++               ' '
++               [4:
++                0 0 0
++                [12:
++                 ' '
++                 [4:
++                  0 0 0
++                  [12:
++                   ' '
++                   [4:
++                    0 0 0
++                    [12:
++                     ' '
++                     [4:
++                      0 0 0
++                      [12:
++                       ' '
++                       [4:
++                        0 0 0
++                        [12:
++                         ' '
++                         [4:
++                          0 0 0
++                          [12:
++                           ' '
++                           [4:
++                            0 0 0
++                            [12:
++                             ' '
++                             [4:
++                              0 0 0
++                              [12:
++                               ' '
++                               [4:
++                                0 0 0
++                                [12:
++                                 ' '
++                                 [4:
++                                  0 0 0
++                                  [12:
++                                   ' '
++                                   [4:
++                                    0 0 0
++                                    [12:
++                                     ' '
++                                     [4:
++                                      0 0 0 [12: ' ' [4: 0 0 0 [12: '\n' 0]]]]]]]]]]]]]]]]]]]]]]]]]]]
++              " %d %d %d %d %d %d %d %d %d %d %d %d %d\n"]
++             (field_imm 0 *match*) (field_imm 1 *match*)
++             (apply (field_imm 2 (global Annot!)) 1 2)
++             (apply (field_imm 3 (global Annot!)) 3)
++             (apply (field_imm 4 (global Annot!)) 4)
++             (apply (field_imm 5 (global Annot!)) 5)
++             (apply (field_imm 7 (global Annot!)) 0)
++             (apply (field_imm 7 (global Annot!)) -6)
++             (apply (field_imm 8 (global Annot!)) 0)
++             (apply (field_imm 8 (global Annot!)) 5)
++             (apply (field_imm 9 (global Annot!)) -7)
++             (apply (field_imm 10 (global Annot!)) -9)
++             (apply (field_imm 11 (global Annot!)) 8)))))
++    0)
++  0)
+diff --git a/tools/oxmut/test/annot.ml b/tools/oxmut/test/annot.ml
+new file mode 100644
+index 0000000..4b51ad7
+--- /dev/null
++++ b/tools/oxmut/test/annot.ml
+@@ -0,0 +1,52 @@
++[@@@tested] [@@@tested_by "t"]
++
++(* A crash kills the mutant like any other failure. *)
++let choose b : string = if b then "a" else Obj.magic 42
++
++(* [@no_mutants] on an expression: no mutants in it. *)
++let f x = (x + 1, x - 1) [@no_mutants]
++
++(* On a smaller expression: only its mutants are turned off. *)
++let g x y = if (x > y) [@no_mutants] then x + 1 else y + 2
++
++(* On a binding. *)
++let h x = x * 2 + 3 [@@no_mutants]
++
++[@@@no_mutants]
++
++let i x = x + 4
++
++(* [@mutants] turns them back on. *)
++let j x = (x + 5) [@mutants]
++
++[@@@mutants]
++
++(* Claims of equivalence, checked by oxmut mutate -audit: right ones, and a
++   wrong one in [m]. *)
++let is_zero x = x = 0
++
++(* A fast path: where the [then] branch runs, the [else] branch would give
++   the same result, so forcing [is_zero x] to false is equivalent (but not to
++   true). *)
++let k x = if is_zero x then (0 [@equivalent]) else x * x
++
++(* The branches behave the same: every mutant of the condition is claimed. *)
++let n x = (if is_zero x || x > 3 then abs x else abs (-x)) [@equivalent]
++
++(* An expression equivalent to another. *)
++let l x =
++  let y = abs x in
++  (max y 0 [@equivalent_to y])
++
++(* The claim names the argument without its attributes. *)
++let o x =
++  let y = abs x in
++  (max (y [@no_mutants]) 0 [@equivalent_to y])
++
++let m x = (x - 1 [@equivalent_to x + 1])
++
++let () =
++  print_string (choose true);
++  let a, b = f 1 in
++  Printf.printf " %d %d %d %d %d %d %d %d %d %d %d %d %d\n" a b (g 1 2) (h 3)
++    (i 4) (j 5) (k 0) (k (-6)) (n 0) (n 5) (l (-7)) (o (-9)) (m 8)
+diff --git a/tools/oxmut/test/annot.points.reference b/tools/oxmut/test/annot.points.reference
+new file mode 100644
+index 0000000..233a4f4
+--- /dev/null
++++ b/tools/oxmut/test/annot.points.reference
+@@ -0,0 +1,21 @@
++point 11129ec216f763a1 annot.ml:4:24-4:55 parent=-
++point 11129ec213671a87 annot.ml:4:34-4:37 parent=11129ec216f763a1
++point 11129ec23f5f9ee6 annot.ml:4:43-4:55 parent=11129ec216f763a1
++point 11129ec21a70e19f annot.ml:7:10-7:24 parent=-
++point 11129ec223ab1317 annot.ml:10:12-10:58 parent=-
++point 11129ec20a4fb778 annot.ml:10:42-10:47 parent=11129ec223ab1317
++point 11129ec218ae6028 annot.ml:10:53-10:58 parent=11129ec223ab1317
++point 11129ec229bdcb62 annot.ml:13:10-13:19 parent=-
++point 11129ec20b5add41 annot.ml:17:10-17:15 parent=-
++point 11129ec20da412f8 annot.ml:20:10-20:17 parent=-
++point 11129ec21891c462 annot.ml:26:16-26:21 parent=-
++point 11129ec22dea1ea6 annot.ml:31:10-31:56 parent=-
++point 11129ec2122389cc annot.ml:31:28-31:45 parent=11129ec22dea1ea6
++point 11129ec20fd22018 annot.ml:31:51-31:56 parent=11129ec22dea1ea6
++point 11129ec21ef9ee77 annot.ml:34:10-34:58 parent=-
++point 11129ec23275260f annot.ml:34:38-34:43 parent=11129ec21ef9ee77
++point 11129ec20b437608 annot.ml:34:49-34:57 parent=11129ec21ef9ee77
++point 11129ec216e2ddd3 annot.ml:38:2-39:30 parent=-
++point 11129ec237e05583 annot.ml:43:2-44:46 parent=-
++point 11129ec22cdeddd2 annot.ml:46:10-46:40 parent=-
++point 11129ec204e70ae7 annot.ml:49:2-52:66 parent=-
+diff --git a/tools/oxmut/test/annot.report.reference b/tools/oxmut/test/annot.report.reference
+new file mode 100644
+index 0000000..8186037
+--- /dev/null
++++ b/tools/oxmut/test/annot.report.reference
+@@ -0,0 +1,6 @@
++Coverage
++  annot.ml: 18/21 points hit
++Unhit points
++  annot.ml:4:43-4:55
++  annot.ml:10:42-10:47
++  annot.ml:34:49-34:57
+diff --git a/tools/oxmut/test/assert_false.lambda.reference b/tools/oxmut/test/assert_false.lambda.reference
+new file mode 100644
+index 0000000..c8caa6e
+--- /dev/null
++++ b/tools/oxmut/test/assert_false.lambda.reference
+@@ -0,0 +1,70 @@
++(seq
++  (let
++    (f =
++       (function param[int] : int
++         (switch* param
++          case int 0: (seq (caml_oxmut_point 1323604840985118421) 1)
++          case int 1:
++           (raise
++             (makeblock 0 (global Assert_failure!)
++               [0: "assert_false.ml" 9 9]))
++          case int 2:
++           (raise
++             (makeblock 0 (global Assert_failure!)
++               [0: "assert_false.ml" 10 10])))))
++    (setfield_ptr(root-init) 0 (global Assert_false!) f))
++  (let
++    (h =
++       (function param[int] : int
++         (raise
++           (makeblock 0 (global Assert_failure!)
++             [0: "assert_false.ml" 12 17]))))
++    (setfield_ptr(root-init) 1 (global Assert_false!) h))
++  (let
++    (k =
++       (function param[int] : int
++         (catch
++           (if (!= param 0) (exit 4)
++             (if
++               (raise
++                 (makeblock 0 (global Assert_failure!)
++                   [0: "assert_false.ml" 16 11]))
++               (seq (caml_oxmut_point 1323604841670022368) 2) (exit 4)))
++          with (4) (seq (caml_oxmut_point 1323604841583401534) 3))))
++    (setfield_ptr(root-init) 2 (global Assert_false!) k))
++  (let
++    (g =
++       (function b[int] : int
++         (seq (caml_oxmut_point 1323604840911565563)
++           (if b (seq (caml_oxmut_point 1323604840811814043) 4)
++             (seq (caml_oxmut_point 1323604841272646612)
++               (apply (field_imm 41 (global Stdlib!)) "")
++               (raise
++                 (makeblock 0 (global Assert_failure!)
++                   [0: "assert_false.ml" 21 45])))))))
++    (setfield_ptr(root-init) 3 (global Assert_false!) g))
++  (let
++    (p =
++       (function b[int] : int
++         (seq (caml_oxmut_point 1323604841472347586)
++           (if b (seq (caml_oxmut_point 1323604840817846276) 0)
++             (seq (caml_oxmut_point 1323604841733530759)
++               (if b 0
++                 (raise
++                   (makeblock 0 (global Assert_failure!)
++                     [0: "assert_false.ml" 23 28]))))))))
++    (setfield_ptr(root-init) 4 (global Assert_false!) p))
++  (let
++    (*match* =
++       (seq (caml_oxmut_point 1323604841556058181)
++         (apply (field_imm 1 (global Stdlib__Printf!))
++           [0:
++            [4: 0 0 0 [12: ' ' [4: 0 0 0 [12: ' ' [4: 0 0 0 [12: '\n' 0]]]]]]
++            "%d %d %d\n"]
++           (apply (field_imm 0 (global Assert_false!)) 0)
++           (apply (field_imm 2 (global Assert_false!)) 1)
++           (apply (field_imm 3 (global Assert_false!)) 1))
++         (apply (field_imm 4 (global Assert_false!)) 1)
++         (ignore (field_imm 1 (global Assert_false!)))))
++    0)
++  0)
+diff --git a/tools/oxmut/test/assert_false.ml b/tools/oxmut/test/assert_false.ml
+new file mode 100644
+index 0000000..890fbb1
+--- /dev/null
++++ b/tools/oxmut/test/assert_false.ml
+@@ -0,0 +1,28 @@
++[@@@tested]
++
++type t = A | B | C
++
++(* A region that is exactly [assert false], with or without a type
++   constraint, has no point, as if it had [@untested]. *)
++let f = function
++  | A -> 1
++  | B -> assert false
++  | C -> (assert false : int)
++
++let h () : int = assert false
++
++(* So does a guard. *)
++let k = function
++  | A when assert false -> 2
++  | _ -> 3
++
++(* A region that does anything first keeps its point, and so does any other
++   assertion. *)
++let g b = if b then 4 else (print_string ""; assert false)
++
++let p b = if b then () else assert b
++
++let () =
++  Printf.printf "%d %d %d\n" (f A) (k B) (g true);
++  p true;
++  ignore h
+diff --git a/tools/oxmut/test/assert_false.points.reference b/tools/oxmut/test/assert_false.points.reference
+new file mode 100644
+index 0000000..cd667f0
+--- /dev/null
++++ b/tools/oxmut/test/assert_false.points.reference
+@@ -0,0 +1,10 @@
++point 125e639711e7c6d5 assert_false.ml:8:9-8:10 parent=-
++point 125e63973aba94e0 assert_false.ml:16:27-16:28 parent=-
++point 125e63973590da3e assert_false.ml:17:9-17:10 parent=-
++point 125e63970d8572fb assert_false.ml:21:10-21:58 parent=-
++point 125e639707935c9b assert_false.ml:21:20-21:21 parent=125e63970d8572fb
++point 125e6397230b1bd4 assert_false.ml:21:27-21:58 parent=125e63970d8572fb
++point 125e63972ef24dc2 assert_false.ml:23:10-23:36 parent=-
++point 125e639707ef6804 assert_false.ml:23:20-23:22 parent=125e63972ef24dc2
++point 125e63973e83a487 assert_false.ml:23:28-23:36 parent=125e63972ef24dc2
++point 125e639733efa045 assert_false.ml:26:2-28:10 parent=-
+diff --git a/tools/oxmut/test/assert_false.report.reference b/tools/oxmut/test/assert_false.report.reference
+new file mode 100644
+index 0000000..8d3c2ba
+--- /dev/null
++++ b/tools/oxmut/test/assert_false.report.reference
+@@ -0,0 +1,6 @@
++Coverage
++  assert_false.ml: 7/10 points hit
++Unhit points
++  assert_false.ml:16:27-16:28
++  assert_false.ml:21:27-21:58
++  assert_false.ml:23:28-23:36
+diff --git a/tools/oxmut/test/badclaim.lambda.reference b/tools/oxmut/test/badclaim.lambda.reference
+new file mode 100644
+index 0000000..91b9839
+--- /dev/null
++++ b/tools/oxmut/test/badclaim.lambda.reference
+@@ -0,0 +1,22 @@
++(seq
++  (let
++    (a =
++       (function x[int] : int
++         (seq (caml_oxmut_point 2007332628905377495) (+ x 1))))
++    (setfield_ptr(root-init) 0 (global Badclaim!) a))
++  (let
++    (b =
++       (function x[int] : int
++         (seq (caml_oxmut_point 2007332629198438254) (+ x 1))))
++    (setfield_ptr(root-init) 1 (global Badclaim!) b))
++  (let
++    (c =
++       (function x[int] : int
++         (seq (caml_oxmut_point 2007332628868873962) (* x 2))))
++    (setfield_ptr(root-init) 2 (global Badclaim!) c))
++  (let
++    (d =
++       (function x[int] : int
++         (seq (caml_oxmut_point 2007332629458468708) (+ x 1))))
++    (setfield_ptr(root-init) 3 (global Badclaim!) d))
++  0)
+diff --git a/tools/oxmut/test/badclaim.ml b/tools/oxmut/test/badclaim.ml
+new file mode 100644
+index 0000000..2688fa4
+--- /dev/null
++++ b/tools/oxmut/test/badclaim.ml
+@@ -0,0 +1,10 @@
++[@@@tested] [@@@tested_by "t"]
++
++(* Only the semantic forms of the claims are accepted. *)
++let a x = (x + 1 [@equivalent arithmetic])
++
++let b x = (x + 1 [@equivalent])
++
++let c x = (x * 2 [@equivalent_to])
++
++let d x = (x + 1 [@no_mutants arithmetic])
+diff --git a/tools/oxmut/test/badclaim.points.reference b/tools/oxmut/test/badclaim.points.reference
+new file mode 100644
+index 0000000..1618be8
+--- /dev/null
++++ b/tools/oxmut/test/badclaim.points.reference
+@@ -0,0 +1,4 @@
++point 1bdb7a6403f4bed7 badclaim.ml:4:10-4:42 parent=-
++point 1bdb7a64156c7f6e badclaim.ml:6:10-6:31 parent=-
++point 1bdb7a6401c7beea badclaim.ml:8:10-8:34 parent=-
++point 1bdb7a6424ec3f64 badclaim.ml:10:10-10:42 parent=-
+diff --git a/tools/oxmut/test/badclaim.report.reference b/tools/oxmut/test/badclaim.report.reference
+new file mode 100644
+index 0000000..bc741b3
+--- /dev/null
++++ b/tools/oxmut/test/badclaim.report.reference
+@@ -0,0 +1,7 @@
++Coverage
++  badclaim.ml: 0/4 points hit
++Unhit points
++  badclaim.ml:4:10-4:42
++  badclaim.ml:6:10-6:31
++  badclaim.ml:8:10-8:34
++  badclaim.ml:10:10-10:42
+diff --git a/tools/oxmut/test/coverage.lambda.reference b/tools/oxmut/test/coverage.lambda.reference
+new file mode 100644
+index 0000000..e078aa0
+--- /dev/null
++++ b/tools/oxmut/test/coverage.lambda.reference
+@@ -0,0 +1,43 @@
++(seq
++  (let
++    (f =
++       (function x[int]
++         (seq (caml_oxmut_point 443834428812786853)
++           (if (> x 0) (seq (caml_oxmut_point 443834428418030585) "pos")
++             (seq (caml_oxmut_point 443834427902129860)
++               (if (< x 0) (seq (caml_oxmut_point 443834428107915286) "neg")
++                 (seq (caml_oxmut_point 443834428563282953) "zero")))))))
++    (setfield_ptr(root-init) 0 (global Coverage!) f))
++  (let
++    (count =
++       (seq (caml_oxmut_point 443834428551365014) (makemutable 0 (int) 0)))
++    (setfield_ptr(root-init) 1 (global Coverage!) count))
++  (let
++    (bump =
++       (function param[int] : int
++         (seq (caml_oxmut_point 443834427999164051)
++           (+:=1 (field_imm 1 (global Coverage!))))))
++    (setfield_ptr(root-init) 2 (global Coverage!) bump))
++  (let
++    (g =
++       (function l : int
++         (seq (caml_oxmut_point 443834428134099172)
++           (apply (field_imm 18 (global Stdlib__List!))
++             (function x[int] : int
++               (seq (caml_oxmut_point 443834428799428391)
++                 (apply (field_imm 2 (global Coverage!)) 0)
++                 (apply (field_imm 45 (global Stdlib!))
++                   (apply (field_imm 0 (global Coverage!)) (+ x 1)))))
++             l))))
++    (setfield_ptr(root-init) 3 (global Coverage!) g))
++  (let
++    (*match* =
++       (seq (caml_oxmut_point 443834428261522462)
++         (apply (field_imm 3 (global Coverage!)) [0: 1 [0: 2 [0: -5 0]]])
++         (apply (field_imm 1 (global Stdlib__Printf!))
++           [0:
++            [4: 0 0 0 [12: ' ' [0: [12: ' ' [9: 0 [12: '\n' 0]]]]]]
++            "%d %c %b\n"]
++           (field_int 0 (field_imm 1 (global Coverage!))) 'a' 1)))
++    0)
++  0)
+diff --git a/tools/oxmut/test/coverage.ml b/tools/oxmut/test/coverage.ml
+new file mode 100644
+index 0000000..61b68f4
+--- /dev/null
++++ b/tools/oxmut/test/coverage.ml
+@@ -0,0 +1,6 @@
++[@@@tested] [@@@tested_by "t"]
++let f x = if x > 0 then "pos" else if x < 0 then "neg" else "zero"
++let count = ref 0
++let bump () = incr count
++let g l = List.iter (fun x -> bump (); print_endline (f (x + 1))) l
++let () = g [1; 2; -5]; Printf.printf "%d %c %b\n" !count 'a' true
+diff --git a/tools/oxmut/test/coverage.points.reference b/tools/oxmut/test/coverage.points.reference
+new file mode 100644
+index 0000000..f55b080
+--- /dev/null
++++ b/tools/oxmut/test/coverage.points.reference
+@@ -0,0 +1,10 @@
++point 628d10fbc797ca5 coverage.ml:2:10-2:66 parent=-
++point 628d10fa4f1fbf9 coverage.ml:2:24-2:29 parent=628d10fbc797ca5
++point 628d10f8631f6c4 coverage.ml:2:35-2:66 parent=628d10fbc797ca5
++point 628d10f92760016 coverage.ml:2:49-2:54 parent=628d10f8631f6c4
++point 628d10fad9a5c09 coverage.ml:2:60-2:66 parent=628d10f8631f6c4
++point 628d10face48196 coverage.ml:3:12-3:17 parent=-
++point 628d10f8bfa9693 coverage.ml:4:14-4:24 parent=-
++point 628d10f940588e4 coverage.ml:5:10-5:67 parent=-
++point 628d10fbbada727 coverage.ml:5:30-5:64 parent=628d10f940588e4
++point 628d10f9b9ddc1e coverage.ml:6:9-6:65 parent=-
+diff --git a/tools/oxmut/test/coverage.report.reference b/tools/oxmut/test/coverage.report.reference
+new file mode 100644
+index 0000000..9c0c639
+--- /dev/null
++++ b/tools/oxmut/test/coverage.report.reference
+@@ -0,0 +1,4 @@
++Coverage
++  coverage.ml: 9/10 points hit
++Unhit points
++  coverage.ml:2:60-2:66
+diff --git a/tools/oxmut/test/coverage.tests.reference b/tools/oxmut/test/coverage.tests.reference
+new file mode 100644
+index 0000000..b5671b0
+--- /dev/null
++++ b/tools/oxmut/test/coverage.tests.reference
+@@ -0,0 +1,14 @@
++Coverage
++  coverage.ml: 9/10 points hit
++Unhit points
++  coverage.ml:2:60-2:66
++Tests per point
++  coverage.ml:2:10-2:66: t
++  coverage.ml:2:24-2:29: t
++  coverage.ml:2:35-2:66: t
++  coverage.ml:2:49-2:54: t
++  coverage.ml:3:12-3:17: t
++  coverage.ml:4:14-4:24: t
++  coverage.ml:5:10-5:67: t
++  coverage.ml:5:30-5:64: t
++  coverage.ml:6:9-6:65: t
+diff --git a/tools/oxmut/test/directive.lambda.reference b/tools/oxmut/test/directive.lambda.reference
+new file mode 100644
+index 0000000..138e872
+--- /dev/null
++++ b/tools/oxmut/test/directive.lambda.reference
+@@ -0,0 +1,22 @@
++(seq
++  (let
++    (f =
++       (function x[int] : int
++         (seq (caml_oxmut_point 867502562818934404)
++           (let (y =[int] (apply (field_imm 17 (global Stdlib!)) x))
++             (+ (apply (field_imm 16 (global Stdlib!)) y 0) x)))))
++    (setfield_ptr(root-init) 0 (global Directive!) f))
++  (let
++    (g =
++       (function x[int] : int
++         (seq (caml_oxmut_point 867502562728686204) (> x 0))))
++    (setfield_ptr(root-init) 1 (global Directive!) g))
++  (let
++    (*match* =
++       (seq (caml_oxmut_point 867502563261873110)
++         (apply (field_imm 1 (global Stdlib__Printf!))
++           [0: [4: 0 0 0 [12: ' ' [9: 0 [12: '\n' 0]]]] "%d %b\n"]
++           (apply (field_imm 0 (global Directive!)) -3)
++           (apply (field_imm 1 (global Directive!)) 1))))
++    0)
++  0)
+diff --git a/tools/oxmut/test/directive.ml b/tools/oxmut/test/directive.ml
+new file mode 100644
+index 0000000..3700bcd
+--- /dev/null
++++ b/tools/oxmut/test/directive.ml
+@@ -0,0 +1,13 @@
++# 1 "directive_source.ml"
++[@@@tested] [@@@tested_by "t"]
++
++(* Behind a line directive, as in dune's copies of a library's modules: the
++   claims compare the text of the file being compiled. *)
++let f x =
++  let y = abs x in
++  (max y 0 [@equivalent_to y]) + x
++
++(* Misplaced: on [0], not on the comparison (a warning). *)
++let g x = x > 0 [@equivalent_to x >= 0]
++
++let () = Printf.printf "%d %b\n" (f (-3)) (g 1)
+diff --git a/tools/oxmut/test/directive.points.reference b/tools/oxmut/test/directive.points.reference
+new file mode 100644
+index 0000000..80c6220
+--- /dev/null
++++ b/tools/oxmut/test/directive.points.reference
+@@ -0,0 +1,3 @@
++point c09fcfc12904684 directive_source.ml:6:2-7:34 parent=-
++point c09fcfc0d2f327c directive_source.ml:10:10-10:39 parent=-
++point c09fcfc2cf6fbd6 directive_source.ml:12:9-12:47 parent=-
+diff --git a/tools/oxmut/test/directive.report.reference b/tools/oxmut/test/directive.report.reference
+new file mode 100644
+index 0000000..94e86f0
+--- /dev/null
++++ b/tools/oxmut/test/directive.report.reference
+@@ -0,0 +1,3 @@
++Coverage
++  directive_source.ml: 3/3 points hit
++Unhit points
+diff --git a/tools/oxmut/test/exec.lambda.reference b/tools/oxmut/test/exec.lambda.reference
+new file mode 100644
+index 0000000..32399da
+--- /dev/null
++++ b/tools/oxmut/test/exec.lambda.reference
+@@ -0,0 +1,17 @@
++(seq
++  (let
++    (f =
++       (function x[int]
++         (seq (caml_oxmut_point 30311130669170957)
++           (if (> x 0) (seq (caml_oxmut_point 30311131308117668) "pos")
++             (seq (caml_oxmut_point 30311131331627639) "neg")))))
++    (setfield_ptr(root-init) 0 (global Exec!) f))
++  (let
++    (*match* =
++       (seq (caml_oxmut_point 30311131322873960)
++         (apply (field_imm 45 (global Stdlib!))
++           (apply (field_imm 0 (global Exec!)) 1))
++         (apply (field_imm 8 (global Unix!)) "/bin/true"
++           (makearray[addr] "/bin/true"))))
++    0)
++  0)
+diff --git a/tools/oxmut/test/exec.ml b/tools/oxmut/test/exec.ml
+new file mode 100644
+index 0000000..8fd864a
+--- /dev/null
++++ b/tools/oxmut/test/exec.ml
+@@ -0,0 +1,6 @@
++[@@@tested] [@@@tested_by "t"]
++(* The points hit before Unix.execv are recorded: exec skips at_exit. *)
++let f x = if x > 0 then "pos" else "neg"
++let () =
++  print_endline (f 1);
++  Unix.execv "/bin/true" [| "/bin/true" |]
+diff --git a/tools/oxmut/test/exec.points.reference b/tools/oxmut/test/exec.points.reference
+new file mode 100644
+index 0000000..1223316
+--- /dev/null
++++ b/tools/oxmut/test/exec.points.reference
+@@ -0,0 +1,4 @@
++point 6bafd01046c10d exec.ml:3:10-3:40 parent=-
++point 6bafd0365c4ea4 exec.ml:3:24-3:29 parent=6bafd01046c10d
++point 6bafd037c30a77 exec.ml:3:35-3:40 parent=6bafd01046c10d
++point 6bafd0373d7868 exec.ml:5:2-6:42 parent=-
+diff --git a/tools/oxmut/test/exec.report.reference b/tools/oxmut/test/exec.report.reference
+new file mode 100644
+index 0000000..68c73ca
+--- /dev/null
++++ b/tools/oxmut/test/exec.report.reference
+@@ -0,0 +1,4 @@
++Coverage
++  exec.ml: 3/4 points hit
++Unhit points
++  exec.ml:3:35-3:40
+diff --git a/tools/oxmut/test/kinds.lambda.reference b/tools/oxmut/test/kinds.lambda.reference
+new file mode 100644
+index 0000000..2f18a76
+--- /dev/null
++++ b/tools/oxmut/test/kinds.lambda.reference
+@@ -0,0 +1,110 @@
++(seq
++  (let
++    (check_pos =
++       (function x[int] : int
++         (seq (caml_oxmut_point 1424384859246861252) (> x 0))))
++    (setfield_ptr(root-init) 0 (global Kinds!) check_pos))
++  (let
++    (ensure =
++       (function b[int] : int
++         (seq (caml_oxmut_point 1424384858871616213)
++           (if (not b)
++             (seq (caml_oxmut_point 1424384859284658987)
++               (apply (field_imm 1 (global Stdlib!)) "ensure"))
++             (seq (caml_oxmut_point 1424384859099362565) 0)))))
++    (setfield_ptr(root-init) 1 (global Kinds!) ensure))
++  (let
++    (validate =
++       (function x[int]
++         (seq (caml_oxmut_point 1424384859564640821)
++           (if (>= x 0) (seq (caml_oxmut_point 1424384859633575563) [0: 0])
++             (seq (caml_oxmut_point 1424384859286046132) [1: "neg"])))))
++    (setfield_ptr(root-init) 2 (global Kinds!) validate))
++  (let
++    (id_wrap =
++       (function x[int] : int (seq (caml_oxmut_point 1424384859617451740) x)))
++    (setfield_ptr(root-init) 3 (global Kinds!) id_wrap))
++  (let
++    (sub =
++       (function a[int] b[int] : int
++         (seq (caml_oxmut_point 1424384859446246040) (- a b))))
++    (setfield_ptr(root-init) 4 (global Kinds!) sub))
++  (let
++    (both =
++       (function a[int] b[int] : int
++         (seq (caml_oxmut_point 1424384859174773623) (&& (> a 0) (> b 0)))))
++    (setfield_ptr(root-init) 5 (global Kinds!) both))
++  (let
++    (either =
++       (function a[int] b[int] : int
++         (seq (caml_oxmut_point 1424384859110876292) (|| (> a 0) (> b 0)))))
++    (setfield_ptr(root-init) 6 (global Kinds!) either))
++  (let
++    (pick =
++       (function x[int] y[int] : int
++         (seq (caml_oxmut_point 1424384858878818579) (+ (* x 10) y))))
++    (setfield_ptr(root-init) 7 (global Kinds!) pick))
++  (let
++    (compute =
++       (function a[int] b[int] : int
++         (seq (caml_oxmut_point 1424384858960101595)
++           (let
++             (c =[int] (+ a b)
++              d =[int] (* a 2)
++              w =[int] (apply (field_imm 3 (global Kinds!)) c))
++             (seq
++               (apply (field_imm 1 (global Kinds!))
++                 (apply (field_imm 0 (global Kinds!)) (+ c 1)))
++               (let (*match* = (apply (field_imm 2 (global Kinds!)) a))
++                 (switch* *match*
++                  case tag 0: (seq (caml_oxmut_point 1424384859088837007) 0)
++                  case tag 1:
++                   (seq (caml_oxmut_point 1424384859526184793)
++                     (apply (field_imm 45 (global Stdlib!))
++                       (field_imm 0 *match*)))))
++               (apply (field_imm 1 (global Stdlib__Printf!))
++                 [0:
++                  [4:
++                   0 0 0
++                   [12:
++                    ' '
++                    [4:
++                     0 0 0
++                     [12:
++                      ' '
++                      [4:
++                       0 0 0
++                       [12:
++                        ' '
++                        [4:
++                         0 0 0
++                         [12:
++                          ' '
++                          [4:
++                           0 0 0
++                           [12:
++                            ' '
++                            [9:
++                             0
++                             [12:
++                              ' '
++                              [9:
++                               0
++                               [12:
++                                ' '
++                                [4: 0 0 0 [12: ' ' [4: 0 0 0 [12: '\n' 0]]]]]]]]]]]]]]]]]]
++                  "%d %d %d %d %d %b %b %d %d\n"]
++                 c d d w (apply (field_imm 4 (global Kinds!)) a b)
++                 (apply (field_imm 5 (global Kinds!)) a b)
++                 (apply (field_imm 6 (global Kinds!)) a b)
++                 (apply (field_imm 7 (global Kinds!)) d c)
++                 (if (> a 100) (seq (caml_oxmut_point 1424384859181289761) 1)
++                   (seq (caml_oxmut_point 1424384859800129138) 1))))))))
++    (setfield_ptr(root-init) 8 (global Kinds!) compute))
++  (let
++    (*match* =
++       (seq (caml_oxmut_point 1424384859627795533)
++         (apply (field_imm 8 (global Kinds!)) 3 4)
++         (apply (field_imm 8 (global Kinds!)) -1 5)))
++    0)
++  0)
+diff --git a/tools/oxmut/test/kinds.ml b/tools/oxmut/test/kinds.ml
+new file mode 100644
+index 0000000..8908843
+--- /dev/null
++++ b/tools/oxmut/test/kinds.ml
+@@ -0,0 +1,23 @@
++[@@@tested] [@@@tested_by "t"]
++let check_pos x = x > 0
++let ensure b = if not b then failwith "ensure"
++let validate x : (unit, string) result = if x >= 0 then Ok () else Error "neg"
++let id_wrap (x : int) = x
++let sub a b = a - b
++let both a b = a > 0 && b > 0
++let either a b = a > 0 || b > 0
++let pick ~x ~y = x * 10 + y
++
++let compute a b =
++  let c = a + b in
++  let d = a * 2 in
++  let alias = c in
++  let e = (d [@equivalent_to c]) in
++  let w = id_wrap c in
++  ensure (check_pos (alias + 1));
++  (match validate a with Ok () -> () | Error s -> print_endline s);
++  let x = d and y = c in
++  Printf.printf "%d %d %d %d %d %b %b %d %d\n" c d e w (sub a b) (both a b) (either a b)
++    (pick ~x ~y) ((if a > 100 then 1 else 1) [@equivalent])
++
++let () = compute 3 4; compute (-1) 5
+diff --git a/tools/oxmut/test/kinds.points.reference b/tools/oxmut/test/kinds.points.reference
+new file mode 100644
+index 0000000..e2aa36e
+--- /dev/null
++++ b/tools/oxmut/test/kinds.points.reference
+@@ -0,0 +1,18 @@
++point 13c46e7b96da9bc4 kinds.ml:2:18-2:23 parent=-
++point 13c46e7b807cd2d5 kinds.ml:3:15-3:46 parent=-
++point 13c46e7b8e0ff505 kinds.ml:3:15-3:46 parent=13c46e7b807cd2d5 implicit-else
++point 13c46e7b991b5b2b kinds.ml:3:29-3:46 parent=13c46e7b807cd2d5
++point 13c46e7ba9cb8a35 kinds.ml:4:41-4:78 parent=-
++point 13c46e7bade7668b kinds.ml:4:56-4:61 parent=13c46e7ba9cb8a35
++point 13c46e7b993085b4 kinds.ml:4:67-4:78 parent=13c46e7ba9cb8a35
++point 13c46e7bacf15edc kinds.ml:5:24-5:25 parent=-
++point 13c46e7ba2bcfa98 kinds.ml:6:14-6:19 parent=-
++point 13c46e7b928ea377 kinds.ml:7:15-7:29 parent=-
++point 13c46e7b8ebfa484 kinds.ml:8:17-8:31 parent=-
++point 13c46e7b80eab913 kinds.ml:9:17-9:27 parent=-
++point 13c46e7b85c300db kinds.ml:12:2-21:59 parent=-
++point 13c46e7b8d6f598f kinds.ml:18:34-18:36 parent=13c46e7b85c300db
++point 13c46e7ba780bf59 kinds.ml:18:50-18:65 parent=13c46e7b85c300db
++point 13c46e7b92f21121 kinds.ml:21:35-21:36 parent=13c46e7b85c300db
++point 13c46e7bb7d4ce72 kinds.ml:21:42-21:43 parent=13c46e7b85c300db
++point 13c46e7bad8f344d kinds.ml:23:9-23:36 parent=-
+diff --git a/tools/oxmut/test/kinds.report.reference b/tools/oxmut/test/kinds.report.reference
+new file mode 100644
+index 0000000..1ded263
+--- /dev/null
++++ b/tools/oxmut/test/kinds.report.reference
+@@ -0,0 +1,5 @@
++Coverage
++  kinds.ml: 16/18 points hit
++Unhit points
++  kinds.ml:3:29-3:46
++  kinds.ml:21:35-21:36
+diff --git a/tools/oxmut/test/rules.lambda.reference b/tools/oxmut/test/rules.lambda.reference
+new file mode 100644
+index 0000000..9d79564
+--- /dev/null
++++ b/tools/oxmut/test/rules.lambda.reference
+@@ -0,0 +1,124 @@
++(seq
++  (let
++    (join =
++       (function a[int] b[int] : int
++         (seq (caml_oxmut_point 2023430961618408361)
++           (apply (field_imm 16 (global Stdlib!)) a b))))
++    (setfield_ptr(root-init) 0 (global Rules!) join))
++  (let
++    (dup =
++       (function x[int] : int
++         (seq (caml_oxmut_point 2023430961198501717)
++           (+
++             (+ (apply (field_imm 0 (global Rules!)) (+ x 1) (* x 2))
++               (apply (field_imm 0 (global Rules!)) x (- x 3)))
++             (apply (field_imm 0 (global Rules!)) x x)))))
++    (setfield_ptr(root-init) 1 (global Rules!) dup))
++  (let
++    (pick =
++       (function base[int] k[int] : int
++         (seq (caml_oxmut_point 2023430961152962769)
++           (let
++             (other =[int] (* base 3)
++              r =[int] (apply (field_imm 0 (global Rules!)) k 4))
++             (seq (apply (field_imm 43 (global Stdlib!)) r) (+ r other))))))
++    (setfield_ptr(root-init) 2 (global Rules!) pick))
++  (let
++    (equal_int =
++       (function a[int] b[int]
++         (seq (caml_oxmut_point 2023430960906107093)
++           (if (== a b) (seq (caml_oxmut_point 2023430961870917727) [0: 0])
++             (seq (caml_oxmut_point 2023430961343763742) 0)))))
++    (setfield_ptr(root-init) 3 (global Rules!) equal_int))
++  (let
++    (witness =
++       (function x[int] y[int] : int
++         (seq (caml_oxmut_point 2023430961002413826)
++           (if (== x y)
++             (seq (caml_oxmut_point 2023430961813129125)
++               (let
++                 (*match* =
++                    (apply (field_imm 3 (global Stdlib__Option!))
++                      (apply (field_imm 3 (global Rules!)) x y)))
++                 (seq (caml_oxmut_point 2023430961378491490) (+ x 1))))
++             (seq (caml_oxmut_point 2023430960929054870) (+ y 2))))))
++    (setfield_ptr(root-init) 4 (global Rules!) witness))
++  (let
++    (same =
++       (function a[int] b[int] : int
++         (seq (caml_oxmut_point 2023430961889871191)
++           (if (== a b) (seq (caml_oxmut_point 2023430961357505866) 0)
++             (seq (caml_oxmut_point 2023430961468091577) 1)))))
++    (setfield_ptr(root-init) 5 (global Rules!) same))
++  (let
++    (both =
++       (function x[int] y[int] : int
++         (seq (caml_oxmut_point 2023430961455797436)
++           (let (*match* = (apply (field_imm 5 (global Rules!)) x y))
++             (if *match* (seq (caml_oxmut_point 2023430961322016994) (* y 4))
++               (seq (caml_oxmut_point 2023430960874406195) (* x 3)))))))
++    (setfield_ptr(root-init) 6 (global Rules!) both))
++  (let
++    (pair =
++       (function p[int] q[int] : int
++         (seq (caml_oxmut_point 2023430961393857317)
++           (if (!= p 0) (seq (caml_oxmut_point 2023430961110967702) (+ p 6))
++             (seq (caml_oxmut_point 2023430960986378878) (+ q 5))))))
++    (setfield_ptr(root-init) 7 (global Rules!) pair))
++  (let
++    (either =
++       (function p[int] q[int] : int
++         (seq (caml_oxmut_point 2023430961562978862)
++           (catch (if (!= p 0) (exit 21 p) (exit 21 q)) with (21 u[int])
++             (seq (caml_oxmut_point 2023430961463711659) (+ u 7))))))
++    (setfield_ptr(root-init) 8 (global Rules!) either))
++  (let
++    (*match* =
++       (seq (caml_oxmut_point 2023430961608858895)
++         (apply (field_imm 1 (global Stdlib__Printf!))
++           [0:
++            [4:
++             0 0 0
++             [12:
++              ' '
++              [4:
++               0 0 0
++               [12:
++                ' '
++                [4:
++                 0 0 0
++                 [12:
++                  ' '
++                  [4:
++                   0 0 0
++                   [12:
++                    ' '
++                    [4:
++                     0 0 0
++                     [12:
++                      ' '
++                      [4:
++                       0 0 0
++                       [12:
++                        ' '
++                        [4:
++                         0 0 0
++                         [12:
++                          ' '
++                          [4:
++                           0 0 0
++                           [12:
++                            ' ' [4: 0 0 0 [12: ' ' [4: 0 0 0 [12: '\n' 0]]]]]]]]]]]]]]]]]]]]
++            "%d %d %d %d %d %d %d %d %d %d\n"]
++           (apply (field_imm 1 (global Rules!)) 5)
++           (apply (field_imm 2 (global Rules!)) 2 9)
++           (apply (field_imm 4 (global Rules!)) 9 9)
++           (apply (field_imm 4 (global Rules!)) 9 10)
++           (apply (field_imm 6 (global Rules!)) 11 11)
++           (apply (field_imm 6 (global Rules!)) 11 12)
++           (apply (field_imm 7 (global Rules!)) 0 13)
++           (apply (field_imm 7 (global Rules!)) 14 15)
++           (apply (field_imm 8 (global Rules!)) 0 16)
++           (apply (field_imm 8 (global Rules!)) 17 18))))
++    0)
++  0)
+diff --git a/tools/oxmut/test/rules.ml b/tools/oxmut/test/rules.ml
+new file mode 100644
+index 0000000..5d67c22
+--- /dev/null
++++ b/tools/oxmut/test/rules.ml
+@@ -0,0 +1,51 @@
++[@@@tested] [@@@tested_by "t"]
++
++(* An argument is replaced by another argument of the same type, which is
++   left alone; not when both are variables, which the variable mutants
++   already replace. *)
++let join (a : int) (b : int) = max a b
++
++let dup x = join (x + 1) (x * 2) + join x (x - 3) + join x x
++
++(* A call is replaced by a variable in scope of its result's type (not one of
++   the arguments, which dropping the call already gives), but not a unit
++   call. *)
++let pick (base : int) (k : int) =
++  let other = base * 3 in
++  let r = join k 4 in
++  print_int r;
++  r + other
++
++(* In the [Refl] case of matching on an equality test, the two variables are
++   equal: they aren't swapped there, but are elsewhere. *)
++type (_, _) eq = Refl : ('a, 'a) eq
++
++let equal_int (a : int) (b : int) : (int, int) eq option =
++  if a = b then Some Refl else None
++
++let witness (x : int) (y : int) =
++  if x = y
++  then
++    let Refl = equal_int x y |> Option.get in
++    x + 1
++  else y + 2
++
++type is_eq = Is_eq | Is_not_eq
++
++let same (a : int) (b : int) = if a = b then Is_eq else Is_not_eq
++
++let both (x : int) (y : int) =
++  match same x y with Is_eq -> x * 3 | Is_not_eq -> y * 4
++
++(* Components of a matched tuple are aliases of its pattern variables... *)
++let pair (p : int) (q : int) =
++  match p, q with 0, (_ as r) -> r + 5 | s, _ -> s + 6
++
++(* ... but not in or-patterns, where [u] is [p] or [q]. *)
++let either (p : int) (q : int) =
++  match p, q with (0, u) | (u, _) -> u + 7
++
++let () =
++  Printf.printf "%d %d %d %d %d %d %d %d %d %d\n" (dup 5) (pick 2 9)
++    (witness 9 9) (witness 9 10) (both 11 11) (both 11 12) (pair 0 13)
++    (pair 14 15) (either 0 16) (either 17 18)
+diff --git a/tools/oxmut/test/rules.points.reference b/tools/oxmut/test/rules.points.reference
+new file mode 100644
+index 0000000..aa31467
+--- /dev/null
++++ b/tools/oxmut/test/rules.points.reference
+@@ -0,0 +1,22 @@
++point 1c14abbd2ecad3a9 rules.ml:6:31-6:38 parent=-
++point 1c14abbd15c38f55 rules.ml:8:12-8:60 parent=-
++point 1c14abbd130cb0d1 rules.ml:14:2-17:11 parent=-
++point 1c14abbd0455f8d5 rules.ml:24:2-24:35 parent=-
++point 1c14abbd3dd7d05f rules.ml:24:16-24:25 parent=1c14abbd0455f8d5
++point 1c14abbd1e6c151e rules.ml:24:31-24:35 parent=1c14abbd0455f8d5
++point 1c14abbd0a137f02 rules.ml:27:2-31:12 parent=-
++point 1c14abbd3a6607a5 rules.ml:29:4-30:9 parent=1c14abbd0a137f02
++point 1c14abbd207dfc62 rules.ml:30:4-30:9 parent=1c14abbd3a6607a5
++point 1c14abbd05b42096 rules.ml:31:7-31:12 parent=1c14abbd0a137f02
++point 1c14abbd3ef90557 rules.ml:35:31-35:65 parent=-
++point 1c14abbd1f3dc54a rules.ml:35:45-35:50 parent=1c14abbd3ef90557
++point 1c14abbd25d52cb9 rules.ml:35:56-35:65 parent=1c14abbd3ef90557
++point 1c14abbd251994bc rules.ml:38:2-38:57 parent=-
++point 1c14abbd02724133 rules.ml:38:31-38:36 parent=1c14abbd251994bc
++point 1c14abbd1d2040e2 rules.ml:38:52-38:57 parent=1c14abbd251994bc
++point 1c14abbd21687325 rules.ml:42:2-42:54 parent=-
++point 1c14abbd091ed27e rules.ml:42:33-42:38 parent=1c14abbd21687325
++point 1c14abbd108be596 rules.ml:42:49-42:54 parent=1c14abbd21687325
++point 1c14abbd2b7d0a2e rules.ml:46:2-46:42 parent=-
++point 1c14abbd259257ab rules.ml:46:37-46:42 parent=1c14abbd2b7d0a2e
++point 1c14abbd2e391d0f rules.ml:49:2-51:45 parent=-
+diff --git a/tools/oxmut/test/rules.report.reference b/tools/oxmut/test/rules.report.reference
+new file mode 100644
+index 0000000..8a3e851
+--- /dev/null
++++ b/tools/oxmut/test/rules.report.reference
+@@ -0,0 +1,4 @@
++Coverage
++  rules.ml: 21/22 points hit
++Unhit points
++  rules.ml:24:31-24:35
+diff --git a/tools/oxmut/test/run.sh b/tools/oxmut/test/run.sh
+new file mode 100755
+index 0000000..ec6dc8b
+--- /dev/null
++++ b/tools/oxmut/test/run.sh
+@@ -0,0 +1,57 @@
++#!/bin/bash
++# End-to-end tests for oxmut coverage. Usage: run.sh <install dir> [-promote]
++# For each program: compile it instrumented, check -dlambda and the point
++# list against the reference files, then run it for coverage as test "t" and
++# check the report. The programs carry [@tested_by] and some the annotations
++# of mutation testing ([@equivalent], [@equivalent_to], [@no_mutants],
++# [@mutants]), which are ignored. Pass -promote to update the references.
++set -e -o pipefail
++inst=$(cd "$1" && pwd); shift
++promote=${1:-}
++here=$(cd "$(dirname "$0")" && pwd)
++work=$(mktemp -d)
++trap 'rm -rf "$work"' EXIT
++cd "$work"
++status=0
++check () { # check <reference> <output>
++  if [ "$promote" = -promote ]; then cp "$2" "$here/$1"
++  elif ! diff -u "$here/$1" "$2"; then status=1; fi
++}
++compile () { # compile <test> <flags>...
++  local t=$1; shift
++  cp "$here/$t.ml" .
++  "$inst/bin/ocamlopt.opt" -oxmut-coverage -dlambda -dno-unique-ids \
++    "$@" "$t.ml" -o "$t" 2> "$t.lambda"
++  check "$t.lambda.reference" "$t.lambda"
++  "$inst/bin/oxmut" list -exe "$t" | sed 1d > "$t.points"
++  check "$t.points.reference" "$t.points"
++}
++report () { # report <test>: run it for coverage as test "t", and report
++  printf '#test\tt\n' > "$1.hits"
++  OXMUT_COVERAGE_FILE="$work/$1.hits" ./"$1" > /dev/null
++  "$inst/bin/oxmut" report -exe "$1" "$1.hits" > "$1.report"
++  check "$1.report.reference" "$1.report"
++}
++for t in coverage kinds tail annot tested_by rules directive badclaim assert_false; do
++  compile $t
++  report $t
++done
++# The tests that hit each point, named by the hits files' "#test" headers.
++"$inst/bin/oxmut" report -tests -exe coverage coverage.hits > coverage.tests
++check coverage.tests.reference coverage.tests
++# Unix.exec* write the coverage recorded so far first.
++compile exec -I +unix unix.cmxa
++report exec
++# Without -oxmut-coverage, nothing is instrumented, whatever the environment
++# (OXMUT_INSTRUMENT, which turned it on in the full oxmut, has no effect).
++OXMUT_INSTRUMENT=coverage "$inst/bin/ocamlopt.opt" coverage.ml -o plain
++if [ -n "$("$inst/bin/oxmut" list -exe plain | sed 1d)" ]; then
++  echo "plain: points without -oxmut-coverage"; status=1
++fi
++# ocamlc accepts -oxmut-coverage, and ignores it.
++"$inst/bin/ocamlc.opt" -oxmut-coverage -dlambda -dno-unique-ids coverage.ml \
++  -o coverage.byte 2> byte.lambda
++if grep -q caml_oxmut byte.lambda; then
++  echo "ocamlc -oxmut-coverage: instrumented"; status=1
++fi
++exit $status
+diff --git a/tools/oxmut/test/tail.lambda.reference b/tools/oxmut/test/tail.lambda.reference
+new file mode 100644
+index 0000000..9933e5d
+--- /dev/null
++++ b/tools/oxmut/test/tail.lambda.reference
+@@ -0,0 +1,70 @@
++(seq
++  (letrec
++    (loop
++       (function n[int] acc[int] : int
++         (seq (caml_oxmut_point 48282352526341928)
++           (if (== n 0) (seq (caml_oxmut_point 48282352274564575) acc)
++             (seq (caml_oxmut_point 48282352080246660)
++               (apply loop (- n 1) (+ acc n)))))))
++    (setfield_ptr(root-init) 0 (global Tail!) loop))
++  (let (Stop = (makeblock 248 "Tail.Stop" (caml_fresh_oo_id 0)))
++    (setfield_ptr(root-init) 1 (global Tail!) Stop))
++  (let
++    (f =
++       (function x[int] : int
++         (seq (caml_oxmut_point 48282352651997438)
++           (if (> x 3)
++             (seq (caml_oxmut_point 48282351808211857)
++               (raise (makeblock 0 (*,int) (field_imm 1 (global Tail!)) x)))
++             (seq (caml_oxmut_point 48282352492671683) (+ x 1))))))
++    (setfield_ptr(root-init) 2 (global Tail!) f))
++  (let
++    (g =
++       (function x[int] : int
++         (seq (caml_oxmut_point 48282352519244889)
++           (try (apply (field_imm 2 (global Tail!)) x) with exn
++             (if (== (field_imm 0 exn) (field_imm 1 (global Tail!)))
++               (seq (caml_oxmut_point 48282352265516440)
++                 (* (field_imm 1 exn) 2))
++               (reraise exn))))))
++    (setfield_ptr(root-init) 3 (global Tail!) g))
++  (let
++    (h =
++       (function n[int]
++         (if (!= n 0)
++           (if (seq (caml_oxmut_point 48282352322328458) (> n 0))
++             (seq (caml_oxmut_point 48282352483040597) "pos")
++             (seq (caml_oxmut_point 48282352059073783) "neg"))
++           (seq (caml_oxmut_point 48282351779716412) "zero"))))
++    (setfield_ptr(root-init) 4 (global Tail!) h))
++  (let
++    (never =
++       (function param[int] : int
++         (apply (field_imm 45 (global Stdlib!)) "never")))
++    (setfield_ptr(root-init) 5 (global Tail!) never))
++  (let
++    (*match* =
++       (seq (caml_oxmut_point 48282352410448231)
++         (apply (field_imm 1 (global Stdlib__Printf!))
++           [0:
++            [4:
++             0 0 0
++             [12:
++              ' '
++              [4:
++               0 0 0
++               [12:
++                ' '
++                [4:
++                 0 0 0
++                 [12:
++                  ' ' [2: 0 [12: ' ' [2: 0 [12: ' ' [2: 0 [12: '\n' 0]]]]]]]]]]]]
++            "%d %d %d %s %s %s\n"]
++           (apply (field_imm 0 (global Tail!)) 10 0)
++           (apply (field_imm 3 (global Tail!)) 1)
++           (apply (field_imm 3 (global Tail!)) 5)
++           (apply (field_imm 4 (global Tail!)) 0)
++           (apply (field_imm 4 (global Tail!)) 3)
++           (apply (field_imm 4 (global Tail!)) -3))))
++    0)
++  0)
+diff --git a/tools/oxmut/test/tail.ml b/tools/oxmut/test/tail.ml
+new file mode 100644
+index 0000000..6e7b29f
+--- /dev/null
++++ b/tools/oxmut/test/tail.ml
+@@ -0,0 +1,13 @@
++[@@@tested] [@@@tested_by "t"]
++(* Points before tail calls, raises and branches; mutants in tail position. *)
++let rec loop n acc = if n = 0 then acc else loop (n - 1) (acc + n)
++exception Stop of int
++let f x = if x > 3 then raise (Stop x) else x + 1
++let g x = try f x with Stop n -> n * 2
++let h = function
++  | 0 -> "zero"
++  | n when n > 0 -> "pos"
++  | _ -> "neg"
++let[@untested] never () = print_endline "never"
++let () =
++  Printf.printf "%d %d %d %s %s %s\n" (loop 10 0) (g 1) (g 5) (h 0) (h 3) (h (-3))
+diff --git a/tools/oxmut/test/tail.points.reference b/tools/oxmut/test/tail.points.reference
+new file mode 100644
+index 0000000..bf79f5b
+--- /dev/null
++++ b/tools/oxmut/test/tail.points.reference
+@@ -0,0 +1,13 @@
++point ab888b3740b728 tail.ml:3:21-3:66 parent=-
++point ab888b283ee5df tail.ml:3:35-3:38 parent=ab888b3740b728
++point ab888b1ca9d784 tail.ml:3:44-3:66 parent=ab888b3740b728
++point ab888b3ebe10fe tail.ml:5:10-5:49 parent=-
++point ab888b0c72eb91 tail.ml:5:24-5:38 parent=ab888b3ebe10fe
++point ab888b353ef2c3 tail.ml:5:44-5:49 parent=ab888b3ebe10fe
++point ab888b36d46c59 tail.ml:6:10-6:38 parent=-
++point ab888b27b4d598 tail.ml:6:33-6:38 parent=ab888b36d46c59
++point ab888b0ac01d3c tail.ml:8:9-8:15 parent=-
++point ab888b2b17b78a tail.ml:9:11-9:16 parent=-
++point ab888b34abfd55 tail.ml:9:20-9:25 parent=ab888b2b17b78a
++point ab888b1b66c4f7 tail.ml:10:9-10:14 parent=-
++point ab888b30585167 tail.ml:13:2-13:82 parent=-
+diff --git a/tools/oxmut/test/tail.report.reference b/tools/oxmut/test/tail.report.reference
+new file mode 100644
+index 0000000..348037b
+--- /dev/null
++++ b/tools/oxmut/test/tail.report.reference
+@@ -0,0 +1,3 @@
++Coverage
++  tail.ml: 13/13 points hit
++Unhit points
+diff --git a/tools/oxmut/test/tested_by.lambda.reference b/tools/oxmut/test/tested_by.lambda.reference
+new file mode 100644
+index 0000000..51d090c
+--- /dev/null
++++ b/tools/oxmut/test/tested_by.lambda.reference
+@@ -0,0 +1,37 @@
++(seq
++  (let
++    (f =
++       (function x[int]
++         (seq (caml_oxmut_point 767256924170327759)
++           (if (> x 0) (seq (caml_oxmut_point 767256924997028223) "pos")
++             (seq (caml_oxmut_point 767256925140274856) "neg")))))
++    (setfield_ptr(root-init) 0 (global Tested_by!) f))
++  (let
++    (g =
++       (function x[int]
++         (seq (caml_oxmut_point 767256924971590658)
++           (if (> x 1) (seq (caml_oxmut_point 767256924762173783) "big")
++             (seq (caml_oxmut_point 767256924304258599) "small")))))
++    (setfield_ptr(root-init) 3 (global Tested_by!) g))
++  0
++  (let (M = (makeblock 0 (field_imm 3 (global Tested_by!))))
++    (seq (setfield_ptr(root-init) 1 (global Tested_by!) M)
++      (let
++        (h =
++           (function x[int]
++             (seq (caml_oxmut_point 767256924525891905)
++               (if (== x 0)
++                 (seq (caml_oxmut_point 767256924407435981) "zero")
++                 (seq (caml_oxmut_point 767256924165666179) "nonzero")))))
++        (setfield_ptr(root-init) 2 (global Tested_by!) h))
++      (let
++        (*match* =
++           (seq (caml_oxmut_point 767256924683185862)
++             (apply (field_imm 45 (global Stdlib!))
++               (apply (field_imm 0 (global Tested_by!)) 1))
++             (apply (field_imm 45 (global Stdlib!))
++               (apply (field_imm 0 (field_imm 1 (global Tested_by!))) 2))
++             (apply (field_imm 45 (global Stdlib!))
++               (apply (field_imm 2 (global Tested_by!)) 0))))
++        0)
++      0)))
+diff --git a/tools/oxmut/test/tested_by.ml b/tools/oxmut/test/tested_by.ml
+new file mode 100644
+index 0000000..ac42245
+--- /dev/null
++++ b/tools/oxmut/test/tested_by.ml
+@@ -0,0 +1,14 @@
++[@@@tested] [@@@tested_by "t"]
++(* [@tested_by] is an ordinary attribute, ignored: the hits of every test
++   count for all tested code, here those of test "t" for M.g and h too. *)
++let f x = if x > 0 then "pos" else "neg"
++
++module M = struct
++  [@@@tested_by "other"]
++
++  let g x = if x > 1 then "big" else "small"
++end
++
++let h x = (if x = 0 then "zero" else "nonzero") [@tested_by "dir/*"]
++
++let () = print_endline (f 1); print_endline (M.g 2); print_endline (h 0)
+diff --git a/tools/oxmut/test/tested_by.points.reference b/tools/oxmut/test/tested_by.points.reference
+new file mode 100644
+index 0000000..5b5482d
+--- /dev/null
++++ b/tools/oxmut/test/tested_by.points.reference
+@@ -0,0 +1,10 @@
++point aa5d81b80a196cf tested_by.ml:4:10-4:40 parent=-
++point aa5d81bb1e8097f tested_by.ml:4:24-4:29 parent=aa5d81b80a196cf
++point aa5d81bba71cea8 tested_by.ml:4:35-4:40 parent=aa5d81b80a196cf
++point aa5d81bb063e402 tested_by.ml:9:12-9:44 parent=-
++point aa5d81ba3e87157 tested_by.ml:9:26-9:31 parent=aa5d81bb063e402
++point aa5d81b889d3627 tested_by.ml:9:37-9:44 parent=aa5d81bb063e402
++point aa5d81b95d31141 tested_by.ml:12:10-12:47 parent=-
++point aa5d81b8ec392cd tested_by.ml:12:25-12:31 parent=aa5d81b95d31141
++point aa5d81b805a7583 tested_by.ml:12:37-12:46 parent=aa5d81b95d31141
++point aa5d81b9f332ec6 tested_by.ml:14:9-14:72 parent=-
+diff --git a/tools/oxmut/test/tested_by.report.reference b/tools/oxmut/test/tested_by.report.reference
+new file mode 100644
+index 0000000..742f53c
+--- /dev/null
++++ b/tools/oxmut/test/tested_by.report.reference
+@@ -0,0 +1,6 @@
++Coverage
++  tested_by.ml: 7/10 points hit
++Unhit points
++  tested_by.ml:4:35-4:40
++  tested_by.ml:9:37-9:44
++  tested_by.ml:12:37-12:46
+diff --git a/utils/clflags.ml b/utils/clflags.ml
+index bf79b30..fa03677 100644
+--- a/utils/clflags.ml
++++ b/utils/clflags.ml
+@@ -181,6 +181,11 @@ let runtime_variant = ref ""
+ let with_runtime = ref true         (* -with-runtime *)
+ 
+ let keep_docs = ref false              (* -keep-docs *)
++
++(* -oxmut-coverage: a flag, not an environment variable, so that build
++   caches, which key actions on their command line, tell instrumented and
++   uninstrumented artifacts apart. *)
++let oxmut_coverage = ref false
+ let keep_locs = ref true               (* -keep-locs *)
+ 
+ let classic_inlining = ref false       (* -Oclassic *)
+diff --git a/utils/clflags.mli b/utils/clflags.mli
+index 3e54d98..2ccecd6 100644
+--- a/utils/clflags.mli
++++ b/utils/clflags.mli
+@@ -199,6 +199,7 @@ val runtime_variant : string ref
+ val with_runtime : bool ref
+ val force_slash : bool ref
+ val keep_docs : bool ref
++val oxmut_coverage : bool ref
+ val keep_locs : bool ref
+ val opaque : bool ref
+ val profile_columns : Profile.column list ref

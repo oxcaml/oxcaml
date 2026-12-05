@@ -1,0 +1,38 @@
+== TypeSet.exists
+exists a in {a, b}: true
+exists int in {a, b}: false
+== TypeHash.mem
+a in {a}: true
+b in {a}: false
+== prefixed_label_name
+""
+"~l"
+"?o"
+"~p"
+== mark_type_params
+node marked: false
+son marked: true
+== copy_type_desc
+default: (none)
+keep_names: a
+== forget_abbrev
+forget t2: t1 true, t2 false
+forget t1 through a link: t1 false
+== Mod_bounds.set_min_in_set
+all axes of max: min true
+no axes of max: max true
+externality of max: externality min true, crossing max true
+areality of max: externality max true, crossing max false
+== type_iterators_without_type_expr
+default type_expr iterators do nothing
+== With_bounds.is_empty
+No_with_bounds: true
+With_bounds {}: true
+With_bounds {int}: false
+== Jkind.Builtin
+scannable: value_or_null
+immediate_or_null: immediate_or_null
+== For_copy copies of modes
+generic copy, original: unconstrained
+copy for saving, original: unconstrained
+copy for restoring, original: unconstrained

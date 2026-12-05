@@ -1,0 +1,22 @@
+stuff: <hidden>
+repr with no variables: int
+type with no modalities: int list
+unboxed record as argument: #{ x : int; } list
+mutable with a mode: mutable(portable) x : int;
+default kind: _
+constant product kind: value & float64
+boxed kind: k box non_float
+empty unboxed tuple: #()
+kind_of: 
+kind_of: Failure "XXX unimplemented jkind syntax"
+printer: P
+record with an ellipsis: {a = 1; b = ...}
+unboxed tuple: #(~a:1, 2)
+interruption:
+Interrupted.
+empty signature:
+extension and value:
+type t += A | B
+val x : int = 1
+abstract module type: 
+abstract as argument:  list

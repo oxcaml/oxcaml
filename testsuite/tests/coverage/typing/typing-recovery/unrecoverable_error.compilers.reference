@@ -1,0 +1,4 @@
+File "unrecoverable_error.ml", line 21, characters 10-13:
+21 | let x = [%foo]
+               ^^^
+Error: Uninterpreted extension 'foo'.

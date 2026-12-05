@@ -1,0 +1,202 @@
+== eliminated position argument
+let p ~(pos : [%call_pos]) () = let _ = pos in 0
+let apply (k : unit -> int) = k ()
+let r = apply p
+[
+  structure_item (sample.ml[1,0+0]..sample.ml[1,0+48])
+    Tstr_value Nonrec
+    [
+      <def>
+        pattern (sample.ml[1,0+4]..sample.ml[1,0+5])
+          Tpat_var "p"
+          sort value
+          value_mode id(modevar#1<0>[global,many,portable,forkable,unyielding,stateless .. global,many,nonportable,unforkable,yielding,stateful]);id(modevar#2<0>[aliased,contended,immutable,dynamic .. unique,uncontended,read_write,static])
+        expression (sample.ml[1,0+6]..sample.ml[1,0+48]) ghost
+          Texp_function
+          alloc_mode global
+          yielding_mode unyielding
+          return_mode global
+          []
+          [
+            Position "pos"
+            Param_pat
+              pattern (sample.ml[1,0+8]..sample.ml[1,0+11])
+                Tpat_var "pos"
+                sort value
+                value_mode meet(local,many,portable,forkable,unyielding,stateless) . local_to_regional_full(modevar#3<5f5e100>[global,many,portable,forkable,unyielding,stateless .. local,once,nonportable,unforkable,yielding,stateful]);imply(unique,contended,immutable,static)(modevar#4<5f5e101>[aliased,contended,immutable,dynamic .. unique,uncontended,read_write,static])
+              id(modevar#5<0>[global .. local])
+              []
+            Nolabel
+            Param_pat
+              pattern (sample.ml[1,0+27]..sample.ml[1,0+29])
+                extra (sample.ml[1,0+27]..sample.ml[1,0+29])
+                  Tpat_inspected_type
+                    Label_disambiguation
+                      Unambiguous
+                Tpat_construct "()"
+                []
+                None
+              id(modevar#6<0>[global .. local])
+              []
+          ]
+          Tfunction_body
+            expression (sample.ml[1,0+32]..sample.ml[1,0+48])
+              Texp_let Nonrec
+              [
+                <def>
+                  pattern (sample.ml[1,0+36]..sample.ml[1,0+37])
+                    Tpat_any
+                  expression (sample.ml[1,0+40]..sample.ml[1,0+43])
+                    Texp_ident "pos"
+              ]
+              expression (sample.ml[1,0+47]..sample.ml[1,0+48])
+                Texp_constant Const_int 0
+    ]
+  structure_item (sample.ml[2,49+0]..sample.ml[2,49+34])
+    Tstr_value Nonrec
+    [
+      <def>
+        pattern (sample.ml[2,49+4]..sample.ml[2,49+9])
+          Tpat_var "apply"
+          sort value
+          value_mode id(modevar#7<0>[global,many,portable,forkable,unyielding,stateless .. global,many,nonportable,unforkable,yielding,stateful]);id(modevar#8<0>[aliased,contended,immutable,dynamic .. unique,uncontended,read_write,static])
+        expression (sample.ml[2,49+10]..sample.ml[2,49+34]) ghost
+          Texp_function
+          alloc_mode global
+          yielding_mode unyielding
+          return_mode global
+          []
+          [
+            Nolabel
+            Param_pat
+              pattern (sample.ml[2,49+11]..sample.ml[2,49+12])
+                extra (sample.ml[2,49+10]..sample.ml[2,49+27])
+                  Tpat_extra_constraint
+                  Some
+                    core_type (sample.ml[2,49+15]..sample.ml[2,49+26])
+                      Ttyp_arrow
+                      Nolabel
+                      core_type (sample.ml[2,49+15]..sample.ml[2,49+19])
+                        Ttyp_constr "unit!"
+                        []
+                      global,many,nonportable,forkable,unyielding,stateful;aliased,uncontended,read_write,dynamic
+                      []
+                      core_type (sample.ml[2,49+23]..sample.ml[2,49+26])
+                        Ttyp_constr "int!"
+                        []
+                      global,many,nonportable,forkable,unyielding,stateful;aliased,uncontended,read_write,dynamic
+                      []
+                  global,many,nonportable,forkable,unyielding,stateful,aliased,uncontended,read_write,dynamic
+                  []
+                Tpat_var "k"
+                sort value
+                value_mode local_to_regional_full(modevar#9<5f5e100>[global,many,portable,forkable,unyielding,stateless .. local,once,nonportable,unforkable,yielding,stateful]);imply(aliased,contended,immutable,static)(modevar#10<5f5e100>[aliased,contended,immutable,dynamic .. unique,uncontended,read_write,static])
+              id(modevar#11<0>[global .. local])
+              []
+          ]
+          Tfunction_body
+            expression (sample.ml[2,49+30]..sample.ml[2,49+34])
+              Texp_apply
+              apply_mode Tail
+              return_mode global
+              yielding_mode unyielding
+              expression (sample.ml[2,49+30]..sample.ml[2,49+31])
+                Texp_ident "k"
+              [
+                <arg>
+                  Nolabel
+                  expression (sample.ml[2,49+32]..sample.ml[2,49+34])
+                    extra (sample.ml[2,49+32]..sample.ml[2,49+34])
+                      Texp_inspected_type
+                        Label_disambiguation
+                          Unambiguous
+                    Texp_construct "()"
+                    Constructor_uniform_value
+                    []
+              ]
+    ]
+  structure_item (sample.ml[3,84+0]..sample.ml[3,84+15])
+    Tstr_value Nonrec
+    [
+      <def>
+        pattern (sample.ml[3,84+4]..sample.ml[3,84+5])
+          Tpat_var "r"
+          sort value
+          value_mode id(modevar#12<0>[global,many,portable,forkable,unyielding,stateless .. global,once,nonportable,unforkable,yielding,stateful]);id(modevar#13<0>[aliased,contended,immutable,dynamic .. unique,uncontended,read_write,dynamic])
+        expression (sample.ml[3,84+8]..sample.ml[3,84+15])
+          Texp_apply
+          apply_mode Default
+          return_mode id(modevar#14<0>[global .. local])
+          yielding_mode unyielding
+          expression (sample.ml[3,84+8]..sample.ml[3,84+13])
+            Texp_ident "apply"
+          [
+            <arg>
+              Nolabel
+              expression (sample.ml[3,84+14]..sample.ml[3,84+15])
+                Texp_let Nonrec
+                [
+                  <def>
+                    pattern (_none_[0,0+-1].._none_[0,0+-1]) ghost
+                      Tpat_var "arg"
+                      sort value
+                      value_mode id(modevar#15<5f5e101>[global,many,portable,forkable,unyielding,stateless .. local,once,nonportable,unforkable,yielding,stateful]);id(modevar#16<2>[aliased,contended,immutable,dynamic .. unique,uncontended,read_write,static])
+                    expression (sample.ml[3,84+14]..sample.ml[3,84+15])
+                      Texp_ident "p"
+                ]
+                expression (_none_[0,0+-1].._none_[0,0+-1]) ghost
+                  Texp_function
+                  alloc_mode id(modevar#17<0>[global .. local])
+                  yielding_mode yielding
+                  return_mode id(modevar#18<0>[global .. local])
+                  []
+                  []
+                  Tfunction_cases (_none_[0,0+-1].._none_[0,0+-1]) ghost
+                    locality_mode id(modevar#19<0>[global .. local])
+                    value
+                    [
+                      <case>
+                        pattern (_none_[0,0+-1].._none_[0,0+-1]) ghost
+                          Tpat_var "eta"
+                          sort value
+                          value_mode id(modevar#20<2>[global,many,portable,forkable,unyielding,stateless .. regional,once,nonportable,unforkable,yielding,stateful]);id(modevar#21<2>[aliased,contended,immutable,dynamic .. unique,uncontended,read_write,static])
+                        expression (_none_[0,0+-1].._none_[0,0+-1]) ghost
+                          Texp_exclave                          expression (_none_[0,0+-1].._none_[0,0+-1]) ghost
+                            Texp_apply
+                            apply_mode Nontail
+                            return_mode id(modevar#18<0>[global .. local])
+                            yielding_mode yielding
+                            expression (_none_[0,0+-1].._none_[0,0+-1]) ghost
+                              Texp_ident "arg"
+                            [
+                              <arg>
+                                Position "pos"
+                                expression (sample.ml[3,84+14]..sample.ml[3,84+15]) ghost
+                                  Texp_src_pos                              <arg>
+                                Nolabel
+                                expression (_none_[0,0+-1].._none_[0,0+-1]) ghost
+                                  Texp_ident "eta"
+                            ]
+                    ]
+          ]
+    ]
+]
+
+1:6-1:48 ghost: pos:[%call_pos] -> unit -> int
+1:32-1:48: int
+1:40-1:43: lexing_position
+1:47-1:48: int
+2:10-2:34 ghost: (unit -> int) -> int
+2:30-2:34: int
+2:30-2:31: unit -> int
+2:32-2:34: unit
+3:8-3:15: int
+3:8-3:13: (unit -> int) -> int
+3:14-3:15: unit -> int
+3:14-3:15: pos:[%call_pos] -> unit -> int
+0:-1-0:-1 ghost: unit -> int
+0:-1-0:-1 ghost: int
+0:-1-0:-1 ghost: int
+0:-1-0:-1 ghost: pos:[%call_pos] -> unit -> int
+3:14-3:15 ghost: lexing_position
+0:-1-0:-1 ghost: unit

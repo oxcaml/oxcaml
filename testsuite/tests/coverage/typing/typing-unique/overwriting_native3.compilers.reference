@@ -1,0 +1,6 @@
+File "overwriting_native3.ml", line 39, characters 16-49:
+39 |     let x = Con (overwrite_ c with { x = "foo" }) in
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Alert Translcore: Overwrite not implemented.
+>> Fatal error: Location.todo_overwrite_not_implemented
+Fatal error: exception Misc.Fatal_error

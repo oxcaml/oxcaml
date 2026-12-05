@@ -1,0 +1,90 @@
+(tests
+ (names
+  shared_row_fields_test
+  row_expansion_equality_test
+  conjunctive_tags_test
+  object_abbrev_unification_test
+  out_of_scope_abbrev_test)
+ (libraries ocamlfrontend)
+ (deps shared_row_fields_test.exe row_expansion_equality_test.exe conjunctive_tags_test.exe object_abbrev_unification_test.exe out_of_scope_abbrev_test.exe)
+ (action
+  (run sh %{dep:../quiet.sh} %{test})))
+
+; Coverage (make oxmut-coverage, see HACKING.ox.adoc): a run of each test
+; with the instrumented compiler libraries records its coverage in
+; <test>.hits. Written by oxcaml/tests/typing/coverage_dune.py.
+
+(rule
+ (alias oxmut-coverage)
+ (targets shared_row_fields_test.hits shared_row_fields_test.cov-output)
+ (deps shared_row_fields_test.exe shared_row_fields_test.expected)
+ (action
+  (progn
+   (write-file shared_row_fields_test.hits "#test\toxcaml/tests/typing/ctype_relation_corners/shared_row_fields_test.ml\n")
+   (with-stdout-to
+    shared_row_fields_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     shared_row_fields_test.hits
+     (run sh %{dep:../quiet.sh} shared_row_fields_test.exe)))
+   (diff shared_row_fields_test.expected shared_row_fields_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets row_expansion_equality_test.hits row_expansion_equality_test.cov-output)
+ (deps row_expansion_equality_test.exe row_expansion_equality_test.expected)
+ (action
+  (progn
+   (write-file row_expansion_equality_test.hits "#test\toxcaml/tests/typing/ctype_relation_corners/row_expansion_equality_test.ml\n")
+   (with-stdout-to
+    row_expansion_equality_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     row_expansion_equality_test.hits
+     (run sh %{dep:../quiet.sh} row_expansion_equality_test.exe)))
+   (diff row_expansion_equality_test.expected row_expansion_equality_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets conjunctive_tags_test.hits conjunctive_tags_test.cov-output)
+ (deps conjunctive_tags_test.exe conjunctive_tags_test.expected)
+ (action
+  (progn
+   (write-file conjunctive_tags_test.hits "#test\toxcaml/tests/typing/ctype_relation_corners/conjunctive_tags_test.ml\n")
+   (with-stdout-to
+    conjunctive_tags_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     conjunctive_tags_test.hits
+     (run sh %{dep:../quiet.sh} conjunctive_tags_test.exe)))
+   (diff conjunctive_tags_test.expected conjunctive_tags_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets object_abbrev_unification_test.hits object_abbrev_unification_test.cov-output)
+ (deps object_abbrev_unification_test.exe object_abbrev_unification_test.expected)
+ (action
+  (progn
+   (write-file object_abbrev_unification_test.hits "#test\toxcaml/tests/typing/ctype_relation_corners/object_abbrev_unification_test.ml\n")
+   (with-stdout-to
+    object_abbrev_unification_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     object_abbrev_unification_test.hits
+     (run sh %{dep:../quiet.sh} object_abbrev_unification_test.exe)))
+   (diff object_abbrev_unification_test.expected object_abbrev_unification_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets out_of_scope_abbrev_test.hits out_of_scope_abbrev_test.cov-output)
+ (deps out_of_scope_abbrev_test.exe out_of_scope_abbrev_test.expected)
+ (action
+  (progn
+   (write-file out_of_scope_abbrev_test.hits "#test\toxcaml/tests/typing/ctype_relation_corners/out_of_scope_abbrev_test.ml\n")
+   (with-stdout-to
+    out_of_scope_abbrev_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     out_of_scope_abbrev_test.hits
+     (run sh %{dep:../quiet.sh} out_of_scope_abbrev_test.exe)))
+   (diff out_of_scope_abbrev_test.expected out_of_scope_abbrev_test.cov-output))))

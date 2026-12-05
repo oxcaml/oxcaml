@@ -14,6 +14,13 @@
 (**************************************************************************)
 
 
+[@@@tested]
+
+[@@@untested]
+(* Used only for debugging output: [Printtyped] ([-dtypedtree]), the
+   [DUMP_COERCIONS] dump of [Includemod.print_coercion], and the debugger's
+   printers (tools/debug_printers.ml). *)
+
 (* Print a raw type expression, with sharing *)
 
 open Format

@@ -1,0 +1,5 @@
+File "warnings.ml", line 16, characters 2-8:
+16 |   open M
+       ^^^^^^
+Warning 44 [open-shadow-identifier]: this open statement shadows the
+  kind identifier k_shadowed (which is later used)
