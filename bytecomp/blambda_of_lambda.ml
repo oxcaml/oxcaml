@@ -730,7 +730,8 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
             let rec convert_ignorable
                 (ign : Lambda.ignorable_product_element_kind) : Lambda.lambda =
               match ign with
-              | Pint_ignorable -> Lconst (Const_base (Const_int 0))
+              | Pint_ignorable | Paddr_ignorable ->
+                Lconst (Const_base (Const_int 0))
               | Punboxedfloat_ignorable Unboxed_float32 ->
                 Lconst (Const_base (Const_float32 "0.0"))
               | Punboxedfloat_ignorable Unboxed_float64 ->

@@ -101,9 +101,9 @@ let maybe_pointer_type env ty =
   match scrape_ty env ty with
   | Some ty ->
     let immediate_or_pointer =
-      match Ctype.is_always_gc_ignorable env ty with
-      | true -> Immediate
-      | false -> Pointer
+      if not (Ctype.is_always_gc_ignorable env ty) then Pointer
+      else if Ctype.is_always_immediate env ty then Immediate
+      else Gc_ignorable
     in
     let nullable =
       match Ctype.check_type_nullability env ty Non_null with
@@ -172,6 +172,8 @@ let type_layout_and_make_representable ~why env loc ty =
 type 'a classification =
   | Immediate
   | Immediate_or_null
+  | Gc_ignorable
+  (* not scanned by the GC, but may be a pointer outside the OCaml heap *)
   | Float
   | Void
   | Unboxed_float of unboxed_float
@@ -198,7 +200,8 @@ let rec classify ~classify_product env ty layout : _ classification =
   | Some ty ->
   if Ctype.is_always_gc_ignorable env ty
   then
-    if Ctype.check_type_nullability env ty Non_null
+    if not (Ctype.is_always_immediate env ty) then Gc_ignorable
+    else if Ctype.check_type_nullability env ty Non_null
     then Immediate else Immediate_or_null
   else match get_desc ty with
   | Tvar _ | Tunivar _ | Tof_kind _ ->
@@ -340,8 +343,10 @@ and sort_to_ignorable_product_element_kind loc (layout : Jkind.Layout.Const.t) =
   match layout with
   | Any _ -> Misc.fatal_error "sort_to_ignorable_product_element_kind called \
                                with non-representable layout"
-  (* Scannable axes are irrelevant, since we already know we can ignore *)
-  | Base (Scannable, _) | Box _ -> Pint_ignorable
+  | Base (Scannable, { separability; _ }) | Box (_, { separability; _ }) ->
+      let open Jkind_axis.Separability in
+      if le separability (upper_bound_if_is_always_gc_ignorable ())
+        then Pint_ignorable else Paddr_ignorable
   | Base (Float64, _) -> Punboxedfloat_ignorable Unboxed_float64
   | Base (Float32, _) -> Punboxedfloat_ignorable Unboxed_float32
   | Base (Bits8, _) -> Punboxedoruntaggedint_ignorable Untagged_int8
@@ -382,7 +387,7 @@ let array_kind_of_representable_elt env loc elt_ty elt_layout =
   | Float -> if Config.flat_float_array then Pfloatarray else Paddrarray
   | Addr | Lazy -> Paddrarray
   | Immediate -> Pintarray
-  | Immediate_or_null -> Pgcignorableaddrarray
+  | Immediate_or_null | Gc_ignorable -> Pgcignorableaddrarray
   | Unboxed_float f -> Punboxedfloatarray f
   | Unboxed_int Untagged_int -> Punboxedoruntaggedintarray Untagged_int
   | Unboxed_int Unboxed_int64 -> Punboxedoruntaggedintarray Unboxed_int64
@@ -509,14 +514,19 @@ let value_kind_of_scannable_jkind env jkind =
     Jkind.get_externality_upper_bound ~context env jkind
   in
   let rec of_layout : Jkind.Layout.Const.t -> _ = function
-    | Base (Scannable, { separability; _ }) | Box (_, { separability; _ }) -> (
-      (* use the better of the two [immediate_or_pointer]s *)
-      match pointerness_of_separability separability,
-            pointerness_of_scannable_with_externality externality_upper_bound
-      with
-      | Immediate, Immediate | Immediate, Pointer | Pointer, Immediate ->
-        Pintval
-      | Pointer, Pointer -> Pgenval)
+    | Base (Scannable, { separability; _ }) | Box (_, { separability; _ }) ->
+      (* Only separability can show that a value is immediate: an external
+         value may be a pointer to a block outside the OCaml heap. *)
+      let pointerness : Lambda.immediate_or_pointer =
+        match
+          (pointerness_of_separability separability
+            : Lambda.immediate_or_pointer)
+        with
+        | Immediate -> Immediate
+        | Gc_ignorable | Pointer ->
+          pointerness_of_scannable_with_externality externality_upper_bound
+      in
+      value_kind_of_pointerness pointerness
     | Addressable layout -> of_layout layout
     | Any _
     | Product _
@@ -844,7 +854,8 @@ and value_kind_mixed_block_field
          constructors from [Pvariant _]) *)
       let kind =
         match original_kind.raw_kind, kind.raw_kind with
-        | Pintval, Pgenval -> { kind with raw_kind = Pintval }
+        | Pintval, (Pgenval | Pgcignorableval) ->
+          { kind with raw_kind = Pintval }
         | _ -> kind
       in
       num_nodes_visited, Value kind
@@ -1415,6 +1426,8 @@ let lazy_val_requires_forward env loc ty =
   in
   match classify ~classify_product env ty layout with
   | Any | Lazy -> true
+  (* A pointer outside the OCaml heap may point to a block with any tag. *)
+  | Gc_ignorable -> true
   (* CR layouts: Fix this when supporting lazy unboxed values.
      Blocks with forward_tag can get scanned by the gc thus can't
      store unboxed values. Not boxing is also incorrect since the lazy

@@ -39,6 +39,9 @@ type compile_time_constant =
 type immediate_or_pointer =
   | Immediate
   (* The value must be immediate. *)
+  | Gc_ignorable
+  (* The GC need not scan the value, but it is not known to be immediate: it
+     may be a pointer to a block outside the OCaml heap. *)
   | Pointer
   (* The value may be a pointer or an immediate. *)
 
@@ -586,6 +589,9 @@ and array_set_kind =
 
 and ignorable_product_element_kind =
   | Pint_ignorable
+  | Paddr_ignorable
+      (** A value that the GC need not scan, but that is not known to be
+          immediate. *)
   | Punboxedfloat_ignorable of unboxed_float
   | Punboxedvector_ignorable of unboxed_vector
   | Punboxedoruntaggedint_ignorable of unboxed_or_untagged_integer
@@ -617,6 +623,9 @@ and value_kind =
 and value_kind_non_null =
   | Pgenval
   | Pintval
+  | Pgcignorableval
+      (** A value that the GC need not scan, but that is not known to be
+          immediate: it may be a pointer to a block outside the OCaml heap. *)
   | Pboxedfloatval of boxed_float
   | Pboxedintval of boxed_integer
   | Pvariant of {
@@ -1584,8 +1593,10 @@ val layout_of_mixed_block_element : _ mixed_block_element -> layout
 val project_from_mixed_block_shape
   : 'a mixed_block_element array -> path:int list -> 'a mixed_block_element
 
-(** [Immediate] if a type of [scannable] jkind is GC-ignorable based on its
-    provided externality, and [Pointer] otherwise. *)
+(** [Gc_ignorable] if a type of [scannable] jkind is GC-ignorable based on its
+    provided externality, and [Pointer] otherwise. Externality never implies
+    [Immediate]: an external value may be a pointer to a block outside the
+    OCaml heap. *)
 val pointerness_of_scannable_with_externality
   : Jkind_axis.Externality.t -> immediate_or_pointer
 
@@ -1633,7 +1644,7 @@ val try_to_find_debuginfo : lambda -> Debuginfo.t
 val primitive_can_raise : primitive -> bool
 
 val count_initializers_array_kind : array_kind -> int
-val ignorable_product_element_kind_involves_int :
+val ignorable_product_element_kind_involves_value :
   ignorable_product_element_kind -> bool
 
 (** This function currently assumes a 64-bit target. When targeting JSIR,

@@ -34,6 +34,7 @@ type compile_time_constant =
 
 type immediate_or_pointer =
   | Immediate
+  | Gc_ignorable
   | Pointer
 
 type field_read_semantics =
@@ -532,6 +533,7 @@ and value_kind =
 and value_kind_non_null =
   | Pgenval
   | Pintval
+  | Pgcignorableval
   | Pboxedfloatval of boxed_float
   | Pboxedintval of boxed_integer
   | Pvariant of {
@@ -648,6 +650,7 @@ and array_set_kind =
 
 and ignorable_product_element_kind =
   | Pint_ignorable
+  | Paddr_ignorable
   | Punboxedfloat_ignorable of unboxed_float
   | Punboxedvector_ignorable of unboxed_vector
   | Punboxedoruntaggedint_ignorable of unboxed_or_untagged_integer
@@ -763,6 +766,7 @@ let rec equal_value_kind_non_null x y =
   | Pboxedvectorval v1, Pboxedvectorval v2 -> Primitive.equal_boxed_vector v1 v2
   | Pboxedmaskval, Pboxedmaskval -> true
   | Pintval, Pintval -> true
+  | Pgcignorableval, Pgcignorableval -> true
   | Parrayval elt_kind1, Parrayval elt_kind2 -> elt_kind1 = elt_kind2
   | Pvariant { consts = consts1; non_consts = non_consts1; },
     Pvariant { consts = consts2; non_consts = non_consts2; } ->
@@ -776,8 +780,9 @@ let rec equal_value_kind_non_null x y =
              Int.equal tag1 tag2
              && equal_constructor_shape cstr1 cstr2)
            non_consts1 non_consts2
-  | (Pgenval | Pboxedfloatval _ | Pboxedintval _ | Pintval | Pvariant _
-      | Parrayval _ | Pboxedvectorval _ | Pboxedmaskval), _ -> false
+  | (Pgenval | Pboxedfloatval _ | Pboxedintval _ | Pintval | Pgcignorableval
+      | Pvariant _ | Parrayval _ | Pboxedvectorval _ | Pboxedmaskval), _ ->
+    false
 
 and equal_value_kind x y =
   equal_value_kind_non_null x.raw_kind y.raw_kind
@@ -880,6 +885,7 @@ let rec join_value_kind_non_null x y =
         let non_consts = join_non_consts non_consts1 non_consts2 in
         let consts = List.sort_uniq Int.compare (consts1 @ consts2) in
         Pvariant { consts; non_consts }
+    | Pintval, Pgcignorableval | Pgcignorableval, Pintval -> Pgcignorableval
     | _, _ -> Pgenval
 
 and join_constructor_shape shape1 shape2 =
@@ -1022,6 +1028,7 @@ let rec join_layout x y =
 let rec equal_ignorable_product_element_kind k1 k2 =
   match k1, k2 with
   | Pint_ignorable, Pint_ignorable -> true
+  | Paddr_ignorable, Paddr_ignorable -> true
   | Punboxedfloat_ignorable f1, Punboxedfloat_ignorable f2 ->
     Primitive.equal_unboxed_float f1 f2
   | Punboxedvector_ignorable v1, Punboxedvector_ignorable v2 ->
@@ -1030,7 +1037,7 @@ let rec equal_ignorable_product_element_kind k1 k2 =
     Primitive.equal_unboxed_or_untagged_integer i1 i2
   | Pproduct_ignorable p1, Pproduct_ignorable p2 ->
     List.equal equal_ignorable_product_element_kind p1 p2
-  | ( Pint_ignorable | Punboxedfloat_ignorable _
+  | ( Pint_ignorable | Paddr_ignorable | Punboxedfloat_ignorable _
     | Punboxedoruntaggedint_ignorable _ | Pproduct_ignorable _
     | Punboxedvector_ignorable _), _ -> false
 
@@ -1627,6 +1634,7 @@ let layout_unboxed_unit = Pvoid
 let layout_void = Pvoid
 let layout_int = non_null_value Pintval
 let layout_int_or_null = nullable_value Pintval
+let layout_gc_ignorable_or_null = nullable_value Pgcignorableval
 let layout_array kind = non_null_value (Parrayval kind)
 let layout_block = non_null_value Pgenval
 let layout_list =
@@ -2109,8 +2117,8 @@ and sort_vars_of_value_kind { raw_kind; nullable = _ } =
       sort_vars_of_list
         (fun (_, shape) -> sort_vars_of_constructor_shape shape)
         non_consts
-  | Pgenval | Pintval | Pboxedfloatval _ | Pboxedintval _ | Parrayval _
-  | Pboxedvectorval _ | Pboxedmaskval ->
+  | Pgenval | Pintval | Pgcignorableval | Pboxedfloatval _ | Pboxedintval _
+  | Parrayval _ | Pboxedvectorval _ | Pboxedmaskval ->
       Layout_ident.Set.empty
 
 and sort_vars_of_constructor_shape = function
@@ -2336,6 +2344,7 @@ let rec patch_guarded patch = function
 
 let value_kind_of_pointerness = function
   | Immediate -> Pintval
+  | Gc_ignorable -> Pgcignorableval
   | Pointer -> Pgenval
 
 let pointerness_of_separability sep =
@@ -3632,6 +3641,7 @@ let rec layout_of_ignorable_kinds kinds =
 
 and layout_of_ignorable_kind = function
   | Pint_ignorable -> layout_int_or_null
+  | Paddr_ignorable -> layout_gc_ignorable_or_null
   | Punboxedfloat_ignorable f -> layout_unboxed_float f
   | Punboxedvector_ignorable v -> layout_unboxed_vector v
   | Punboxedoruntaggedint_ignorable i -> layout_unboxed_int i
@@ -3743,7 +3753,7 @@ let rec mixed_block_element_of_layout (layout : layout) :
 
 let pointerness_of_scannable_with_externality ext =
   if Jkind_axis.Externality.(le ext (upper_bound_if_is_always_gc_ignorable ()))
-  then Immediate else Pointer
+  then Gc_ignorable else Pointer
 
 let rec layout_of_mixed_block_element_for_idx_set
   ext (mbe : _ mixed_block_element)
@@ -3994,21 +4004,14 @@ let primitive_result_layout (p : primitive) =
   | Pcontinue | Pdiscontinue | Pdiscontinue_with_backtrace
   | Pperform | Preperform ->
     layout_any_value
-  | Patomic_load_field { immediate_or_pointer = Immediate } ->
-    layout_int_or_null
-  | Patomic_load_field { immediate_or_pointer = Pointer } ->
-    layout_any_value
+  | Patomic_load_field { immediate_or_pointer } ->
+    nullable_value (value_kind_of_pointerness immediate_or_pointer)
   | Patomic_load_mixed_field { index ; shape } ->
     layout_of_mixed_block_shape shape ~path:[index]
   | Patomic_set_field _ | Patomic_set_mixed_field _ -> layout_unit
-  | Patomic_exchange_field { immediate_or_pointer = Immediate; _ } ->
-    layout_int_or_null
-  | Patomic_exchange_field { immediate_or_pointer = Pointer; _ } ->
-    layout_any_value
-  | Patomic_compare_exchange_field { immediate_or_pointer = Immediate; _ } ->
-    layout_int_or_null
-  | Patomic_compare_exchange_field { immediate_or_pointer = Pointer; _ } ->
-    layout_any_value
+  | Patomic_exchange_field { immediate_or_pointer; _ }
+  | Patomic_compare_exchange_field { immediate_or_pointer; _ } ->
+    nullable_value (value_kind_of_pointerness immediate_or_pointer)
   | Patomic_compare_set_field _
   | Patomic_fetch_add_field -> layout_int
   | Patomic_load_idx { layout } -> layout
@@ -4197,6 +4200,7 @@ let rec count_initializers_ignorable
     (ignorable : ignorable_product_element_kind) =
   match ignorable with
   | Pint_ignorable
+  | Paddr_ignorable
   | Punboxedfloat_ignorable _
   | Punboxedoruntaggedint_ignorable _ -> 1
   | Punboxedvector_ignorable Unboxed_vec128 -> 2
@@ -4265,15 +4269,15 @@ let array_element_size_in_bytes (array_kind : array_kind) =
     Misc.fatal_error
       "Lambda.array_element_size_in_bytes: Punspecializedarray"
 
-let rec ignorable_product_element_kind_involves_int
+let rec ignorable_product_element_kind_involves_value
     (kind : ignorable_product_element_kind) =
   match kind with
-  | Pint_ignorable -> true
+  | Pint_ignorable | Paddr_ignorable -> true
   | Punboxedfloat_ignorable _
   | Punboxedvector_ignorable _
   | Punboxedoruntaggedint_ignorable _ -> false
   | Pproduct_ignorable kinds ->
-    List.exists ignorable_product_element_kind_involves_int kinds
+    List.exists ignorable_product_element_kind_involves_value kinds
 
 (* Construction helpers *)
 

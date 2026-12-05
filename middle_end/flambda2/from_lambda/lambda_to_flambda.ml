@@ -1452,8 +1452,8 @@ and cps_function env ~fid ~fuid ~let_bound ~(recursive : Recursive.t)
             match kind.raw_kind with
             | Pboxedfloatval Boxed_float64 -> true
             | Pboxedfloatval Boxed_float32
-            | Pgenval | Pintval | Pboxedintval _ | Pvariant _ | Parrayval _
-            | Pboxedvectorval _ | Pboxedmaskval ->
+            | Pgenval | Pintval | Pgcignorableval | Pboxedintval _ | Pvariant _
+            | Parrayval _ | Pboxedvectorval _ | Pboxedmaskval ->
               false)
           field_kinds);
       Some (Unboxed_float_record (List.length field_kinds))
@@ -1491,7 +1491,8 @@ and cps_function env ~fid ~fuid ~let_bound ~(recursive : Recursive.t)
       Some (Unboxed_number Naked_mask)
     | Pvalue
         { nullable = Non_nullable;
-          raw_kind = Pgenval | Pintval | Pvariant _ | Parrayval _
+          raw_kind =
+            Pgenval | Pintval | Pgcignorableval | Pvariant _ | Parrayval _
         }
     | Pvalue { nullable = Nullable; raw_kind = _ }
     | Ptop | Pbottom | Punboxed_float _ | Punboxed_or_untagged_integer _
