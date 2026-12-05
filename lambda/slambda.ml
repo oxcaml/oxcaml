@@ -53,6 +53,7 @@ let rec assert_mixed_block_element_contains_no_splices : type a.
     ()
   | Product elements ->
     Array.iter assert_mixed_block_element_contains_no_splices elements
+  | Addressable elem -> assert_mixed_block_element_contains_no_splices elem
 
 let assert_mixed_block_shape_contains_no_splices shape =
   Array.iter assert_mixed_block_element_contains_no_splices shape
@@ -65,6 +66,7 @@ let rec assert_layout_contains_no_splices : Lambda.layout -> unit = function
   | Pvalue value_kind -> assert_value_kind_contains_no_splices value_kind
   | Punboxed_product layouts ->
     List.iter assert_layout_contains_no_splices layouts
+  | Paddressable layout -> assert_layout_contains_no_splices layout
 
 and assert_value_kind_contains_no_splices { raw_kind; nullable = _ } =
   assert_raw_value_kind_contains_no_splices raw_kind
@@ -491,6 +493,7 @@ end = struct
       symbol_arg_of_unboxed_or_untagged_integer ui
     | Punboxed_vector uv -> symbol_arg_of_unboxed_vector uv
     | Punboxed_product layouts -> symbol_arg_of_unboxed_product layouts
+    | Paddressable layout -> symbol_arg_of_layout layout ^ "_addressable"
     | Punboxed_mask -> "mask"
     | Pvoid -> "void"
     | Ptop | Pbottom | Psplicevar _ ->
@@ -790,6 +793,11 @@ and eval_mixed_block_element :
       Misc.Stdlib.Array.map_sharing (eval_mixed_block_element env) old_elements
     in
     if new_elements == old_elements then old_element else Product new_elements
+  | Addressable old_inner ->
+    let new_inner = eval_mixed_block_element env old_inner in
+    if new_inner == old_inner
+    then old_element
+    else addressable_element new_inner
   | Value _ | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32
   | Bits64 | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate | Void
     ->
@@ -805,6 +813,9 @@ and eval_layout env old_layout =
     if new_layouts == old_layouts
     then old_layout
     else Punboxed_product new_layouts
+  | Paddressable old_inner ->
+    let new_inner = eval_layout env old_inner in
+    if new_inner == old_inner then old_layout else addressable new_inner
   | Pvalue old_value_kind ->
     let new_value_kind = eval_value_kind env old_value_kind in
     if new_value_kind == old_value_kind

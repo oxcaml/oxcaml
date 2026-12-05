@@ -859,7 +859,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
       Ok (insert_op_debug env sub_cfg (SU.make_const_int n) dbg [||] r)
     | Cconst_float32 (n, dbg) ->
       let r = Reg.createv Cmm.typ_float32 in
-      let op = SU.make_const_float32 (Int32.bits_of_float n) in
+      let op = SU.make_const_float32 n in
       Ok (insert_op_debug env sub_cfg op dbg [||] r)
     | Cconst_float (n, dbg) ->
       let r = Reg.createv Cmm.typ_float in

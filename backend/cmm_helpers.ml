@@ -1763,7 +1763,8 @@ let unbox_float32 dbg =
       c
     | Cconst_symbol (s, _dbg) as cmm -> (
       match Cmmgen_state.structured_constant_of_sym s.sym_name with
-      | Some (Const_float32 x) -> Cconst_float32 (x, dbg) (* or keep _dbg? *)
+      | Some (Const_float32 bits) ->
+        Cconst_float32 (bits, dbg) (* or keep _dbg? *)
       | _ ->
         Cop
           ( mk_load_immut (Single { reg = Float32 }),
@@ -2612,6 +2613,7 @@ module Extended_machtype = struct
     | Pvalue _ -> typ_val
     | Pvoid -> [||]
     | Punboxed_product fields -> Array.concat (List.map of_layout fields)
+    | Paddressable layout -> of_layout layout
 end
 
 let machtype_of_layout layout =
@@ -5363,6 +5365,11 @@ let binary op ~dbg x y = Cop (op, [x; y], dbg)
 let int64_as_float = unary (Creinterpret_cast Float_of_int64)
 
 let float_as_int64 = unary (Creinterpret_cast Int64_of_float)
+
+let int32_as_float32 = unary (Creinterpret_cast Float32_of_int32)
+
+let float32_as_int32 ~dbg x =
+  sign_extend ~bits:32 ~dbg (unary (Creinterpret_cast Int32_of_float32) ~dbg x)
 
 let int_of_float = unary (Cstatic_cast (Int_of_float Float64))
 

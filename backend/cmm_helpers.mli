@@ -805,7 +805,7 @@ val cdefine_symbol : symbol -> data_item list
 val emit_block : symbol -> nativeint -> data_item list -> data_item list
 
 (** Emit specific kinds of constant blocks as data items *)
-val emit_float32_constant : symbol -> float -> data_item list -> data_item list
+val emit_float32_constant : symbol -> int32 -> data_item list -> data_item list
 
 val emit_float_constant : symbol -> float -> data_item list -> data_item list
 
@@ -853,7 +853,7 @@ val symbol : dbg:Debuginfo.t -> Cmm.symbol -> Cmm.expression
 val float : dbg:Debuginfo.t -> float -> expression
 
 (** Create a constant float32 expression. *)
-val float32 : dbg:Debuginfo.t -> float -> expression
+val float32 : dbg:Debuginfo.t -> int32 -> expression
 
 (** Create a constant int expression. *)
 val int : dbg:Debuginfo.t -> int -> expression
@@ -961,6 +961,10 @@ val asr_int_caml_raw : dbg:Debuginfo.t -> expression -> expression -> expression
 val int64_as_float : dbg:Debuginfo.t -> expression -> expression
 
 val float_as_int64 : dbg:Debuginfo.t -> expression -> expression
+
+val int32_as_float32 : dbg:Debuginfo.t -> expression -> expression
+
+val float32_as_int32 : dbg:Debuginfo.t -> expression -> expression
 
 (** Conversions functions between integers and floats. *)
 
@@ -1166,7 +1170,7 @@ val cint : nativeint -> data_item
 val cint32 : int32 -> data_item
 
 (** Static float32. *)
-val cfloat32 : float -> data_item
+val cfloat32 : int32 -> data_item
 
 (** Static float. *)
 val cfloat : float -> data_item

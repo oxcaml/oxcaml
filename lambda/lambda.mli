@@ -640,6 +640,9 @@ and layout =
   | Pvoid
   | Punboxed_product of layout list
     (** Invariant: the layout list has length >= 2 *)
+  | Paddressable of layout
+    (** Invariant: this constructor is never redundantly applied. I.e.,
+        given [Paddressable l], [not (is_addressable l)] *)
   | Pbottom
   | Psplicevar of Layout_ident.t
 
@@ -668,6 +671,9 @@ and 'a mixed_block_element =
   | Void
   | Product of 'a mixed_block_element array
     (** Invariant: the mixed_block_element array has length >= 2 *)
+  | Addressable of 'a mixed_block_element
+    (** Invariant: this constructor is never redundantly applied. I.e.,
+        given [Addressable elem], [not (is_addressable_element elem)] *)
   | Splice_variable of Layout_ident.t
 
 and mixed_block_shape = unit mixed_block_element array
@@ -778,6 +784,20 @@ val join_value_kind : value_kind -> value_kind -> value_kind
 
 (** Join of two layouts, must be of the same kind. *)
 val join_layout : layout -> layout -> layout
+
+(** [addressable l] is [l] made addressable, without a redundant
+    [Paddressable] when it is already known to be addressable. *)
+val addressable : layout -> layout
+
+(** [addressable_element elem] is [elem] made addressable, without a redundant
+    [Addressable] when it is already known to be addressable. *)
+val addressable_element : 'a mixed_block_element -> 'a mixed_block_element
+
+(** Makes the layout of an unboxed tuple component addressable *)
+val unboxed_tuple_component_layout : layout -> layout
+
+(** Makes the layout of a record field addressable, unless it is [inherit]. *)
+val record_field_layout : inherit_flag -> layout -> layout
 
 val equal_layout : layout -> layout -> bool
 
