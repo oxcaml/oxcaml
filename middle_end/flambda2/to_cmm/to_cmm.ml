@@ -139,7 +139,9 @@ let unit0 ~(machine_width : Target_system.Machine_width.t) ~offsets ~all_code
       else Cmm.No_CSE :: fun_codegen
     in
     C.cfunction
-      (C.fundecl entry_sym [] body fun_codegen dbg Default_poll Cmm.typ_val)
+      (C.fundecl entry_sym [] body fun_codegen dbg
+         ~fdo_entry_annotation:Fdo_annotation.With_body_hash.empty Default_poll
+         Cmm.typ_val)
   in
   let { R.data_items; gc_roots; functions } = R.to_cmm res in
   let _res, cmm_helpers_data = flush_cmm_helpers_state res in
