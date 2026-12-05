@@ -213,6 +213,71 @@ val greatest_name_mode_var : t -> Variable.t -> Name_mode.Or_absent.t
 
 val downgrade_occurrences_at_strictly_greater_name_mode : t -> Name_mode.t -> t
 
+(** The occurrences of a single name, by name mode. *)
+module Occurrences_of_one_name : sig
+  type t
+
+  val none : t
+
+  val equal : t -> t -> bool
+
+  val one_normal_occurrence : t
+
+  val union : t -> t -> t
+
+  (** As for [increase_counts], below. *)
+  val increase_count : t -> t
+
+  val remove_one_normal_occurrence : t -> t
+
+  val by_name_mode : t -> Num_occurrences.By_name_mode.t
+
+  (** The total number of occurrences, whatever their name mode. *)
+  val num_occurrences : t -> Num_occurrences.t
+end
+
+val fold_variables_with_occurrences :
+  t -> init:'a -> f:('a -> Variable.t -> Occurrences_of_one_name.t -> 'a) -> 'a
+
+val add_occurrences_of_variable :
+  t -> Variable.t -> Occurrences_of_one_name.t -> t
+
+(** The ways in which a continuation can occur. An application with traps is
+    recorded both as [Applied] and as [Applied_with_traps]. *)
+type continuation_use =
+  | Applied
+  | Applied_with_traps
+  | In_trap_action
+
+val fold_continuations_with_occurrences :
+  t ->
+  init:'a ->
+  f:
+    ('a ->
+    Continuation.t ->
+    continuation_use ->
+    Occurrences_of_one_name.t ->
+    'a) ->
+  'a
+
+val add_occurrences_of_continuation :
+  t -> Continuation.t -> continuation_use -> Occurrences_of_one_name.t -> t
+
+(** The given free names without any variables, continuations or slots (symbols
+    are kept). *)
+val without_variables_continuations_or_slots : t -> t
+
+(** Whether any function slot or value slot occurs, in a projection or in a
+    declaration. *)
+val has_slots : t -> bool
+
+(** [union_slots t ~slots_of] adds to [t] the occurrences of slots, and only
+    those, in [slots_of]. *)
+val union_slots : t -> slots_of:t -> t
+
+(** Like [increase_counts], but only for the slots. *)
+val increase_counts_of_slots : t -> t
+
 val fold_names : t -> init:'a -> f:('a -> Name.t -> 'a) -> 'a
 
 val fold_variables : t -> init:'a -> f:('a -> Variable.t -> 'a) -> 'a

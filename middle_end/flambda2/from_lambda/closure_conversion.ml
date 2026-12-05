@@ -433,7 +433,7 @@ module Inlining = struct
       | Some depth -> Rec_info_expr.var depth
     in
     let bind_params ~params ~args ~body:(acc, body) =
-      let acc = Acc.with_free_names free_names_of_body acc in
+      let acc = Acc.with_free_names_of_inlined_body free_names_of_body acc in
       List.fold_left2
         (fun (acc, body) (param, param_duid) arg ->
           Let_with_acc.create acc
@@ -455,6 +455,28 @@ module Inlining = struct
           (Name_occurrences.apply_renaming (Acc.free_names acc) renaming)
           acc
       in
+      (* The only free variables and continuations of the body at this point are
+         the region variables and the return and exception continuations of the
+         function being inlined, which are renamed to those of the
+         application. *)
+      let rename_continuation cont =
+        let cont' = Renaming.apply_continuation renaming cont in
+        if not (Continuation.equal cont cont')
+        then Acc.rename_continuation_in_free_names acc ~from:cont ~to_:cont'
+      in
+      rename_continuation return_continuation;
+      rename_continuation exn_continuation;
+      let rename_region_variable var =
+        let var' = Renaming.apply_variable renaming var in
+        if not (Variable.equal var var')
+        then Acc.rename_variable_in_free_names acc ~from:var ~to_:var'
+      in
+      (match (my_alloc_mode : Alloc_mode.For_applications.t) with
+      | Not_alloc_stack { alloc_region } -> rename_region_variable alloc_region
+      | Maybe_alloc_stack { alloc_region; region; ghost_region } ->
+        rename_region_variable alloc_region;
+        rename_region_variable region;
+        rename_region_variable ghost_region);
       acc, Expr.apply_renaming body renaming
     in
     let acc, body =
@@ -1091,11 +1113,14 @@ let close_c_call0 acc env ~loc ~let_bound_ids_with_kinds
       wrap_c_call acc ~handler_params:let_bound_vars ~code_after_call:keep_body
         call
     else
-      (* Here the body is discarded. It might be useful to explicitly remove
-         anything that has been added to the acc while converting the body.
-         However, as we are hitting this code only when body is a goto
-         continuation where the only parameter is [let_bound_var] this operation
-         would be a noop and we can skip it. *)
+      (* Here the body is discarded. We are hitting this code only when the body
+         is a goto continuation whose only arguments are the [let_bound_vars],
+         so the occurrences in that goto are all that there is to remove from
+         the [acc]. *)
+      let () =
+        Acc.forget_goto acc return_continuation
+          ~args:(List.map fst let_bound_vars)
+      in
       call acc
   else
     let code_after_call, handler_params = box_unboxed_returns () in
@@ -2787,7 +2812,7 @@ let make_unboxed_function_wrapper acc function_slot ~unarized_params:params
       ~is_a_functor:(Function_decl.is_a_functor decl)
       ~cold:false ~is_opaque:false ~recursive ~newer_version_of:None
       ~cost_metrics
-      ~inlining_arguments:(Inlining_arguments.create ~round:0)
+      ~inlining_arguments:(Acc.inlining_arguments acc)
       ~dbg
       ~fdo_entry_annotation:Fdo_annotation.With_body_hash.empty
         (* The wrapper isn't in the source: the function's entry counter is on
@@ -2821,6 +2846,7 @@ let close_one_function acc ~code_id ~external_env ~by_function_slot
     ~function_code_ids decl ~has_lifted_closure ~value_slots_from_idents
     ~function_slots_from_idents ~approx_map function_declarations =
   let acc = Acc.with_free_names Name_occurrences.empty acc in
+  let function_scope = Acc.enter_function_scope acc in
   let body = Function_decl.body decl in
   let loc = Function_decl.loc decl in
   let dbg = Debuginfo.from_location loc in
@@ -3133,7 +3159,24 @@ let close_one_function acc ~code_id ~external_env ~by_function_slot
     then Never_inline
     else Inline_attribute.from_lambda (Function_decl.inline decl)
   in
-  let free_names_of_body = Acc.free_names acc in
+  (* These are the only variables and continuations that can be free in the
+     body. *)
+  let variables_bound_by_function =
+    List.map BP.var (Bound_parameters.to_list main_code_unarized_params)
+    @ [my_closure; alloc_region; my_depth]
+    @ Option.to_list my_region
+    @ Option.to_list my_ghost_region
+  in
+  let acc = Acc.leave_function_scope acc function_scope in
+  let free_names_of_body =
+    Acc.free_names_with_occurrences_of acc
+      ~variables:variables_bound_by_function
+      ~continuations:
+        [return_continuation; Exn_continuation.exn_handler exn_continuation]
+  in
+  List.iter
+    (fun var -> Acc.leave_scope_of_variable var acc)
+    variables_bound_by_function;
   let params_and_body =
     Function_params_and_body.create ~return_continuation
       ~exn_continuation:(Exn_continuation.exn_handler exn_continuation)
@@ -3148,18 +3191,12 @@ let close_one_function acc ~code_id ~external_env ~by_function_slot
   | Some _ -> assert (Lambda.is_maybe_alloc_stack result_mode)
   | None -> assert (Lambda.is_not_alloc_stack result_mode));
   let acc =
-    List.fold_left
-      (fun acc param -> Acc.remove_var_from_free_names (BP.var param) acc)
-      acc
-      (Bound_parameters.to_list main_code_unarized_params)
-    |> Acc.remove_var_from_free_names my_closure
-    |> Acc.remove_var_opt_from_free_names my_region
-    |> Acc.remove_var_opt_from_free_names my_ghost_region
-    |> Acc.remove_var_from_free_names alloc_region
-    |> Acc.remove_var_from_free_names my_depth
-    |> Acc.remove_continuation_from_free_names return_continuation
-    |> Acc.remove_continuation_from_free_names
+    acc
+    |> Acc.leave_scope_of_continuation return_continuation
+         ~keep_continuation_applications:false
+    |> Acc.leave_scope_of_continuation
          (Exn_continuation.exn_handler exn_continuation)
+         ~keep_continuation_applications:false
   in
   let closure_info, acc = Acc.pop_closure_info acc in
   let is_tupled =
@@ -3213,7 +3250,7 @@ let close_one_function acc ~code_id ~external_env ~by_function_slot
       ~cold:(Function_decl.cold decl)
       ~is_opaque:(Function_decl.is_opaque decl)
       ~recursive ~newer_version_of:None ~cost_metrics
-      ~inlining_arguments:(Inlining_arguments.create ~round:0)
+      ~inlining_arguments:(Acc.inlining_arguments acc)
       ~dbg ~fdo_entry_annotation ~is_tupled:main_code_is_tupled
       ~is_my_closure_used:
         (Function_params_and_body.is_my_closure_used params_and_body)
@@ -3385,7 +3422,7 @@ let close_functions acc external_env ~current_alloc_region ~current_region
             ~is_opaque:(Function_decl.is_opaque decl)
             ~recursive:(Function_decl.recursive decl)
             ~newer_version_of:None ~cost_metrics
-            ~inlining_arguments:(Inlining_arguments.create ~round:0)
+            ~inlining_arguments:(Acc.inlining_arguments acc)
             ~dbg ~fdo_entry_annotation ~is_tupled ~is_my_closure_used:true
             ~inlining_decision:Recursive
             ~absolute_history:(Inlining_history.Absolute.empty compilation_unit)
@@ -4434,9 +4471,11 @@ let wrap_final_module_block acc env ~program ~prog_return_cont
     let acc, body = program acc env in
     bind_static_consts_and_code acc body
   in
-  Let_cont_with_acc.build_non_recursive acc prog_return_cont
-    ~handler_params:load_fields_handler_param ~handler:load_fields_body ~body
-    ~is_exn_handler:false ~is_cold:false
+  (* The information about the applications of [prog_return_cont] is needed by
+     [close_program], after this [Let_cont] has been built. *)
+  Let_cont_with_acc.build_non_recursive ~keep_continuation_applications:true acc
+    prog_return_cont ~handler_params:load_fields_handler_param
+    ~handler:load_fields_body ~body ~is_exn_handler:false ~is_cold:false
 
 let close_program (type mode) ~(mode : mode Flambda_features.mode)
     ~machine_width ~big_endian ~cmx_loader ~compilation_unit ~module_repr
@@ -4531,6 +4570,6 @@ let close_program (type mode) ~(mode : mode Flambda_features.mode)
         Classic
           ( all_code,
             symbols_approximations,
-            Acc.free_names acc,
+            Acc.free_names_with_slots acc,
             Acc.slot_offsets acc )
     }

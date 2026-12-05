@@ -689,6 +689,10 @@ include Contains_ids.S with type t := t
 
 val args : t -> Simple.t list
 
+(** The free names of a primitive application apart from those of its arguments.
+*)
+val free_names_except_args : t -> Name_occurrences.t
+
 val map_args : (Simple.t -> Simple.t) -> t -> t
 
 (** Simpler version (e.g. for [Inlining_cost]), where only the actual primitive

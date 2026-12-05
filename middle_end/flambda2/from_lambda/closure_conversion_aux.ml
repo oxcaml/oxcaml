@@ -162,6 +162,11 @@ module Env = struct
       globals : Symbol.t Numeric_types.Int.Map.t;
       simples_to_substitute :
         (Simple.t * Flambda_kind.With_subkind.t) Ident.Map.t;
+      non_var_simples_to_substitute :
+        (Simple.t * Flambda_kind.With_subkind.t) Ident.Map.t;
+          (* The bindings of [simples_to_substitute] whose [Simple] is not a
+             variable, kept separately so that [clear_local_bindings] does not
+             have to traverse [simples_to_substitute]. *)
       current_unit : Compilation_unit.t;
       current_depth : Variable.t option;
       value_approximations : value_approximation Variable.Map.t;
@@ -182,6 +187,7 @@ module Env = struct
     { variables = Ident.Map.empty;
       globals = Numeric_types.Int.Map.empty;
       simples_to_substitute = Ident.Map.empty;
+      non_var_simples_to_substitute = Ident.Map.empty;
       current_unit;
       current_depth = None;
       value_approximations = Variable.Map.empty;
@@ -198,7 +204,8 @@ module Env = struct
   let clear_local_bindings
       { variables = _;
         globals;
-        simples_to_substitute;
+        simples_to_substitute = _;
+        non_var_simples_to_substitute;
         current_unit;
         current_depth;
         value_approximations;
@@ -207,14 +214,10 @@ module Env = struct
         inlining_history_tracker;
         at_toplevel
       } =
-    let simples_to_substitute =
-      Ident.Map.filter
-        (fun _ (simple, _kind) -> not (Simple.is_var simple))
-        simples_to_substitute
-    in
     { variables = Ident.Map.empty;
       globals;
-      simples_to_substitute;
+      simples_to_substitute = non_var_simples_to_substitute;
+      non_var_simples_to_substitute;
       current_unit;
       current_depth;
       value_approximations;
@@ -292,15 +295,27 @@ module Env = struct
     then
       Misc.fatal_errorf "Cannot redefine [Simple] associated with %a"
         Ident.print id;
-    { t with
-      simples_to_substitute =
-        Ident.Map.add id (simple, kind) t.simples_to_substitute
-    }
+    let simples_to_substitute =
+      Ident.Map.add id (simple, kind) t.simples_to_substitute
+    in
+    if Simple.is_var simple
+    then { t with simples_to_substitute }
+    else
+      { t with
+        simples_to_substitute;
+        non_var_simples_to_substitute =
+          Ident.Map.add id (simple, kind) t.non_var_simples_to_substitute
+      }
 
   let add_simple_to_substitute_map t map =
+    let non_var_map =
+      Ident.Map.filter (fun _ (simple, _kind) -> not (Simple.is_var simple)) map
+    in
     { t with
       simples_to_substitute =
-        Ident.Map.disjoint_union map t.simples_to_substitute
+        Ident.Map.disjoint_union map t.simples_to_substitute;
+      non_var_simples_to_substitute =
+        Ident.Map.disjoint_union non_var_map t.non_var_simples_to_substitute
     }
 
   let find_simple_to_substitute_exn t id =
@@ -362,8 +377,60 @@ module Acc = struct
              mainly stored here for efficiency reasons. *)
     }
 
-  type t =
+  module Variable_tbl = Hashtbl.Make (struct
+    type t = Variable.t
+
+    let equal = Variable.equal
+
+    let hash = Variable.hash
+  end)
+
+  module Continuation_tbl = Hashtbl.Make (struct
+    type t = Continuation.t
+
+    let equal = Continuation.equal
+
+    let hash = Continuation.hash
+  end)
+
+  module Occurrences = Name_occurrences.Occurrences_of_one_name
+
+  type continuation_occurrences =
+    { mutable applied : Occurrences.t;
+      mutable applied_with_traps : Occurrences.t;
+      mutable in_trap_actions : Occurrences.t
+    }
+
+  (* The occurrences of variables and continuations are not tracked in
+     [free_names], below, but in these mutable tables, which are shared between
+     all of the accumulators of a run. A variable or continuation is in its
+     table from its first use (terms being built from the leaves upwards) until
+     its binder is built, at which point the table gives its number of
+     occurrences. This relies on every variable and continuation having a single
+     binder, and on no term being discarded once it has been built. *)
+  type variable_occurrences =
+    { occurrences : Occurrences.t Variable_tbl.t;
+      continuation_occurrences : continuation_occurrences Continuation_tbl.t;
+      mutable num_enclosing_recursive_handlers : int;
+      mutable used_in_recursive_handlers : Variable.t list;
+      mutable continuations_used_in_recursive_handlers : Continuation.t list;
+          (* The variables and continuations used since the outermost enclosing
+             set of recursive handlers was entered, most recent first. *)
+      mutable collect_slots : bool;
+      mutable pending_slots : Name_occurrences.t list
+          (* The occurrences of slots are not tracked in [free_names] either.
+             Free names containing occurrences of slots in the function being
+             converted are kept here, most recent first, and only combined when
+             the free names of the whole function are needed. Nothing is kept
+             when [collect_slots] is false. *)
+    }
+
+  (* The fields that are rarely updated are kept in a separate record, so that
+     the frequent functional updates of the others copy a small record. *)
+  type rarely_updated =
     { machine_width : Target_system.Machine_width.t;
+      variable_occurrences : variable_occurrences;
+      inlining_arguments : Inlining_arguments.t;
       declared_symbols : (Symbol.t * Static_const.t) list;
       lifted_sets_of_closures :
         (Symbol.t Function_slot.Lmap.t * Flambda.Set_of_closures.t) list;
@@ -372,18 +439,24 @@ module Acc = struct
       approximation_for_external_symbol : Symbol.t -> Env.value_approximation;
       code_in_reverse_order : Code.t list;
       code_map : Code.t Code_id.Map.t;
-      free_names : Name_occurrences.t;
+      code_slot_offsets : Slot_offsets.t Code_id.Map.t
+    }
+
+  type t =
+    { free_names : Name_occurrences.t;
       continuation_applications : continuation_application Continuation.Map.t;
       cost_metrics : Cost_metrics.t;
       seen_a_function : bool;
       slot_offsets : Slot_offsets.t;
-      code_slot_offsets : Slot_offsets.t Code_id.Map.t;
-      closure_infos : closure_info list
+      closure_infos : closure_info list;
+      rarely_updated : rarely_updated
     }
 
   let cost_metrics t = t.cost_metrics
 
-  let machine_width t = t.machine_width
+  let machine_width t = t.rarely_updated.machine_width
+
+  let inlining_arguments t = t.rarely_updated.inlining_arguments
 
   let increment_metrics metrics t =
     { t with cost_metrics = Cost_metrics.( + ) t.cost_metrics metrics }
@@ -452,48 +525,61 @@ module Acc = struct
         approx
 
   let create ~cmx_loader ~machine_width =
-    { machine_width;
-      declared_symbols = [];
-      lifted_sets_of_closures = [];
-      shareable_constants = Static_const.Map.empty;
-      symbol_approximations = Symbol.Map.empty;
-      approximation_for_external_symbol =
-        (if Flambda_features.classic_mode ()
-         then approximation_loader cmx_loader
-         else fun _symbol -> Value_approximation.Unknown Flambda_kind.value);
-      code_in_reverse_order = [];
-      code_map = Code_id.Map.empty;
-      free_names = Name_occurrences.empty;
+    { free_names = Name_occurrences.empty;
       continuation_applications = Continuation.Map.empty;
       cost_metrics = Cost_metrics.zero;
       seen_a_function = false;
       slot_offsets = Slot_offsets.empty;
-      code_slot_offsets = Code_id.Map.empty;
-      closure_infos = []
+      closure_infos = [];
+      rarely_updated =
+        { machine_width;
+          variable_occurrences =
+            { occurrences = Variable_tbl.create 1024;
+              continuation_occurrences = Continuation_tbl.create 256;
+              num_enclosing_recursive_handlers = 0;
+              used_in_recursive_handlers = [];
+              continuations_used_in_recursive_handlers = [];
+              collect_slots = Flambda_features.classic_mode ();
+              pending_slots = []
+            };
+          inlining_arguments = Inlining_arguments.create ~round:0;
+          declared_symbols = [];
+          lifted_sets_of_closures = [];
+          shareable_constants = Static_const.Map.empty;
+          symbol_approximations = Symbol.Map.empty;
+          approximation_for_external_symbol =
+            (if Flambda_features.classic_mode ()
+             then approximation_loader cmx_loader
+             else fun _symbol -> Value_approximation.Unknown Flambda_kind.value);
+          code_in_reverse_order = [];
+          code_map = Code_id.Map.empty;
+          code_slot_offsets = Code_id.Map.empty
+        }
     }
 
-  let declared_symbols t = t.declared_symbols
+  let declared_symbols t = t.rarely_updated.declared_symbols
 
-  let lifted_sets_of_closures t = t.lifted_sets_of_closures
+  let lifted_sets_of_closures t = t.rarely_updated.lifted_sets_of_closures
 
-  let shareable_constants t = t.shareable_constants
+  let shareable_constants t = t.rarely_updated.shareable_constants
 
   let code t =
     (* This only gets called once *)
-    List.rev t.code_in_reverse_order
+    List.rev t.rarely_updated.code_in_reverse_order
     |> List.map (fun code -> Code.code_id code, code)
     |> Code_id.Lmap.of_list
 
-  let code_map t = t.code_map
+  let code_map t = t.rarely_updated.code_map
 
   let free_names t = t.free_names
 
   let slot_offsets t = t.slot_offsets
 
-  let code_slot_offsets t = t.code_slot_offsets
+  let code_slot_offsets t = t.rarely_updated.code_slot_offsets
 
   let add_declared_symbol ~symbol ~constant t =
-    let declared_symbols = (symbol, constant) :: t.declared_symbols in
+    let r = t.rarely_updated in
+    let declared_symbols = (symbol, constant) :: r.declared_symbols in
     let approx : _ Value_approximation.t =
       match (constant : Static_const.t) with
       | Block (tag, mut, shape, fields) ->
@@ -526,25 +612,33 @@ module Acc = struct
         Unknown Flambda_kind.value
     in
     let symbol_approximations =
-      Symbol.Map.add symbol approx t.symbol_approximations
+      Symbol.Map.add symbol approx r.symbol_approximations
     in
-    { t with declared_symbols; symbol_approximations }
+    { t with
+      rarely_updated = { r with declared_symbols; symbol_approximations }
+    }
 
   let add_lifted_set_of_closures ~symbols ~set_of_closures t =
+    let r = t.rarely_updated in
     { t with
-      lifted_sets_of_closures =
-        (symbols, set_of_closures) :: t.lifted_sets_of_closures
+      rarely_updated =
+        { r with
+          lifted_sets_of_closures =
+            (symbols, set_of_closures) :: r.lifted_sets_of_closures
+        }
     }
 
   let add_shareable_constant ~symbol ~constant t =
+    let r = t.rarely_updated in
     let shareable_constants =
-      Static_const.Map.add constant symbol t.shareable_constants
+      Static_const.Map.add constant symbol r.shareable_constants
     in
-    { t with shareable_constants }
+    { t with rarely_updated = { r with shareable_constants } }
 
   let find_symbol_approximation t symbol =
-    try Symbol.Map.find symbol t.symbol_approximations
-    with Not_found -> t.approximation_for_external_symbol symbol
+    let r = t.rarely_updated in
+    try Symbol.Map.find symbol r.symbol_approximations
+    with Not_found -> r.approximation_for_external_symbol symbol
 
   let add_symbol_approximation t symbol approx =
     match (approx : _ Value_approximation.t) with
@@ -557,25 +651,122 @@ module Acc = struct
     | Value_const _ ->
       (* We need all defined symbols to be present in [symbol_approximations],
          even when their approximation is [Value_unknown] *)
+      let r = t.rarely_updated in
       { t with
-        symbol_approximations =
-          Symbol.Map.add symbol approx t.symbol_approximations
+        rarely_updated =
+          { r with
+            symbol_approximations =
+              Symbol.Map.add symbol approx r.symbol_approximations
+          }
       }
 
-  let symbol_approximations t = t.symbol_approximations
+  let symbol_approximations t = t.rarely_updated.symbol_approximations
 
   let add_code ~code_id ~code ?slot_offsets t =
+    let r = t.rarely_updated in
     { t with
-      code_map = Code_id.Map.add code_id code t.code_map;
-      code_in_reverse_order = code :: t.code_in_reverse_order;
-      code_slot_offsets =
-        (match slot_offsets with
-        | None -> t.code_slot_offsets
-        | Some offsets -> Code_id.Map.add code_id offsets t.code_slot_offsets)
+      rarely_updated =
+        { r with
+          code_map = Code_id.Map.add code_id code r.code_map;
+          code_in_reverse_order = code :: r.code_in_reverse_order;
+          code_slot_offsets =
+            (match slot_offsets with
+            | None -> r.code_slot_offsets
+            | Some offsets ->
+              Code_id.Map.add code_id offsets r.code_slot_offsets)
+        }
     }
 
+  let add_occurrences_of_variable t var occurrences =
+    let vo = t.rarely_updated.variable_occurrences in
+    (match Variable_tbl.find vo.occurrences var with
+    | exception Not_found -> Variable_tbl.add vo.occurrences var occurrences
+    | existing ->
+      Variable_tbl.replace vo.occurrences var
+        (Occurrences.union existing occurrences));
+    if vo.num_enclosing_recursive_handlers > 0
+    then vo.used_in_recursive_handlers <- var :: vo.used_in_recursive_handlers
+
+  let variable_is_used t var =
+    Variable_tbl.mem t.rarely_updated.variable_occurrences.occurrences var
+
+  let num_occurrences_of_variable t var =
+    match
+      Variable_tbl.find t.rarely_updated.variable_occurrences.occurrences var
+    with
+    | exception Not_found -> Num_occurrences.By_name_mode.zero
+    | occurrences -> Occurrences.by_name_mode occurrences
+
+  let add_occurrences_of_continuation t cont
+      (use : Name_occurrences.continuation_use) occurrences =
+    let vo = t.rarely_updated.variable_occurrences in
+    let for_cont =
+      match Continuation_tbl.find vo.continuation_occurrences cont with
+      | exception Not_found ->
+        let for_cont =
+          { applied = Occurrences.none;
+            applied_with_traps = Occurrences.none;
+            in_trap_actions = Occurrences.none
+          }
+        in
+        Continuation_tbl.add vo.continuation_occurrences cont for_cont;
+        for_cont
+      | for_cont -> for_cont
+    in
+    (match use with
+    | Applied ->
+      for_cont.applied <- Occurrences.union for_cont.applied occurrences
+    | Applied_with_traps ->
+      for_cont.applied_with_traps
+        <- Occurrences.union for_cont.applied_with_traps occurrences
+    | In_trap_action ->
+      for_cont.in_trap_actions
+        <- Occurrences.union for_cont.in_trap_actions occurrences);
+    if vo.num_enclosing_recursive_handlers > 0
+    then
+      vo.continuations_used_in_recursive_handlers
+        <- cont :: vo.continuations_used_in_recursive_handlers
+
+  let num_occurrences_of_continuation t cont : Num_occurrences.t =
+    match
+      Continuation_tbl.find
+        t.rarely_updated.variable_occurrences.continuation_occurrences cont
+    with
+    | exception Not_found -> Zero
+    | for_cont -> Occurrences.num_occurrences for_cont.applied
+
+  let continuation_is_applied_with_traps t cont =
+    match
+      Continuation_tbl.find
+        t.rarely_updated.variable_occurrences.continuation_occurrences cont
+    with
+    | exception Not_found -> false
+    | for_cont ->
+      not (Occurrences.equal for_cont.applied_with_traps Occurrences.none)
+
+  let add_slots t free_names =
+    let vo = t.rarely_updated.variable_occurrences in
+    if vo.collect_slots && Name_occurrences.has_slots free_names
+    then vo.pending_slots <- free_names :: vo.pending_slots
+
   let add_free_names free_names t =
-    { t with free_names = Name_occurrences.union free_names t.free_names }
+    if Name_occurrences.is_empty free_names
+    then t
+    else (
+      Name_occurrences.fold_variables_with_occurrences free_names ~init:()
+        ~f:(fun () var occurrences ->
+          add_occurrences_of_variable t var occurrences);
+      Name_occurrences.fold_continuations_with_occurrences free_names ~init:()
+        ~f:(fun () cont use occurrences ->
+          add_occurrences_of_continuation t cont use occurrences);
+      add_slots t free_names;
+      let free_names =
+        Name_occurrences.without_variables_continuations_or_slots free_names
+      in
+      if Name_occurrences.is_empty free_names
+      then t
+      else
+        { t with free_names = Name_occurrences.union free_names t.free_names })
 
   let add_free_names_and_check_my_closure_use free_names t =
     let t =
@@ -606,10 +797,16 @@ module Acc = struct
         then { closure_info with is_purely_tailrec = false } :: closure_infos
         else t.closure_infos
     in
-    { t with
-      closure_infos;
-      free_names = Name_occurrences.add_name t.free_names name Name_mode.normal
-    }
+    Name.pattern_match name
+      ~var:(fun var ->
+        add_occurrences_of_variable t var Occurrences.one_normal_occurrence;
+        if closure_infos == t.closure_infos then t else { t with closure_infos })
+      ~symbol:(fun _ ->
+        { t with
+          closure_infos;
+          free_names =
+            Name_occurrences.add_name t.free_names name Name_mode.normal
+        })
 
   let add_simple_to_free_names_maybe_tail_call ~is_tail_call acc simple =
     Simple.pattern_match simple
@@ -620,6 +817,83 @@ module Acc = struct
 
   let add_simple_to_free_names acc simple =
     add_simple_to_free_names_maybe_tail_call ~is_tail_call:false acc simple
+
+  (* The following two functions are equivalent to calling
+     [add_free_names_and_check_my_closure_use] on the free names of the term,
+     but avoid building those. *)
+
+  let add_free_names_of_prim_and_check_my_closure_use
+      (prim : Flambda_primitive.t) t =
+    let t = add_free_names (Flambda_primitive.free_names_except_args prim) t in
+    match prim with
+    | Nullary _ -> t
+    | Unary (_, x0) -> add_simple_to_free_names t x0
+    | Binary (_, x0, x1) ->
+      add_simple_to_free_names (add_simple_to_free_names t x0) x1
+    | Ternary (_, x0, x1, x2) ->
+      let t = add_simple_to_free_names t x0 in
+      let t = add_simple_to_free_names t x1 in
+      add_simple_to_free_names t x2
+    | Quaternary (_, x0, x1, x2, x3) ->
+      let t = add_simple_to_free_names t x0 in
+      let t = add_simple_to_free_names t x1 in
+      let t = add_simple_to_free_names t x2 in
+      add_simple_to_free_names t x3
+    | Variadic (_, xs) -> List.fold_left add_simple_to_free_names t xs
+
+  let add_free_names_of_apply_cont_and_check_my_closure_use t cont ~args
+      ~(trap_action : Trap_action.t option) =
+    let t = List.fold_left add_simple_to_free_names t args in
+    add_occurrences_of_continuation t cont Applied
+      Occurrences.one_normal_occurrence;
+    match trap_action with
+    | None -> t
+    | Some trap_action ->
+      add_occurrences_of_continuation t cont Applied_with_traps
+        Occurrences.one_normal_occurrence;
+      add_free_names (Trap_action.free_names trap_action) t
+
+  let add_variable_to_free_names t var =
+    add_name_to_free_names ~is_tail_call:false ~name:(Name.var var) t
+
+  let add_free_names_of_apply_except_callee_and_check_my_closure_use t apply =
+    (match Apply_expr.continuation apply with
+    | Never_returns -> ()
+    | Return cont ->
+      add_occurrences_of_continuation t cont Applied
+        Occurrences.one_normal_occurrence);
+    let exn_continuation = Apply_expr.exn_continuation apply in
+    add_occurrences_of_continuation t
+      (Exn_continuation.exn_handler exn_continuation)
+      Applied Occurrences.one_normal_occurrence;
+    let t =
+      List.fold_left
+        (fun t (simple, _kind) -> add_simple_to_free_names t simple)
+        t
+        (Exn_continuation.extra_args exn_continuation)
+    in
+    let t = List.fold_left add_simple_to_free_names t (Apply_expr.args apply) in
+    let t =
+      match Apply_expr.call_kind apply with
+      | Function { function_call = Direct code_id; _ } ->
+        { t with
+          free_names =
+            Name_occurrences.add_code_id t.free_names code_id Name_mode.normal
+        }
+      | Function
+          { function_call = Indirect_unknown_arity | Indirect_known_arity _; _ }
+      | Method _ | C_call _ | Effect _ ->
+        add_free_names_and_check_my_closure_use
+          (Call_kind.free_names (Apply_expr.call_kind apply))
+          t
+    in
+    match Apply_expr.return_mode apply with
+    | Not_alloc_stack { alloc_region } ->
+      add_variable_to_free_names t alloc_region
+    | Maybe_alloc_stack { alloc_region; region; ghost_region } ->
+      let t = add_variable_to_free_names t region in
+      let t = add_variable_to_free_names t ghost_region in
+      add_variable_to_free_names t alloc_region
 
   let remove_code_id_or_symbol_from_free_names code_id_or_symbol t =
     { t with
@@ -633,41 +907,220 @@ module Acc = struct
       (Code_id_or_symbol.create_symbol symbol)
       t
 
-  let remove_var_from_free_names var t =
-    { t with free_names = Name_occurrences.remove_var t.free_names ~var }
+  let leave_scope_of_variable var t =
+    Variable_tbl.remove t.rarely_updated.variable_occurrences.occurrences var
 
-  let remove_var_opt_from_free_names var t =
-    { t with free_names = Name_occurrences.remove_var_opt t.free_names ~var }
+  let forget_goto t cont ~args =
+    let vo = t.rarely_updated.variable_occurrences in
+    List.iter (fun var -> Variable_tbl.remove vo.occurrences var) args;
+    match Continuation_tbl.find vo.continuation_occurrences cont with
+    | exception Not_found ->
+      Misc.fatal_errorf "No occurrence of continuation %a to forget"
+        Continuation.print cont
+    | for_cont ->
+      for_cont.applied
+        <- Occurrences.remove_one_normal_occurrence for_cont.applied
 
-  let add_continuation_application ~cont args_approx t =
-    let continuation_application =
-      match args_approx with
-      | None -> Untrackable
-      | Some args ->
-        if Continuation.Map.mem cont t.continuation_applications
-        then Untrackable
-        else Trackable_arguments args
+  let fold_occurrences_of_continuation for_cont ~init ~f =
+    let fold occurrences (use : Name_occurrences.continuation_use) acc =
+      if Occurrences.equal occurrences Occurrences.none
+      then acc
+      else f acc use occurrences
     in
-    { t with
-      continuation_applications =
-        Continuation.Map.add cont continuation_application
-          t.continuation_applications
-    }
+    init
+    |> fold for_cont.applied Applied
+    |> fold for_cont.applied_with_traps Applied_with_traps
+    |> fold for_cont.in_trap_actions In_trap_action
 
-  let mark_continuation_as_untrackable cont t =
-    { t with
-      continuation_applications =
-        Continuation.Map.add cont Untrackable t.continuation_applications
-    }
+  let free_names_with_occurrences_of t ~variables ~continuations =
+    let vo = t.rarely_updated.variable_occurrences in
+    let free_names =
+      List.fold_left
+        (fun free_names var ->
+          match Variable_tbl.find vo.occurrences var with
+          | exception Not_found -> free_names
+          | occurrences ->
+            Name_occurrences.add_occurrences_of_variable free_names var
+              occurrences)
+        t.free_names variables
+    in
+    List.fold_left
+      (fun free_names cont ->
+        match Continuation_tbl.find vo.continuation_occurrences cont with
+        | exception Not_found -> free_names
+        | for_cont ->
+          fold_occurrences_of_continuation for_cont ~init:free_names
+            ~f:(fun free_names use occurrences ->
+              Name_occurrences.add_occurrences_of_continuation free_names cont
+                use occurrences))
+      free_names continuations
 
-  let remove_continuation_from_free_names continuation t =
+  let with_free_names_of_inlined_body free_names t =
+    let vo = t.rarely_updated.variable_occurrences in
+    Name_occurrences.fold_variables_with_occurrences free_names ~init:()
+      ~f:(fun () var occurrences ->
+        Variable_tbl.replace vo.occurrences var occurrences);
+    Name_occurrences.fold_continuations_with_occurrences free_names ~init:()
+      ~f:(fun () cont _use _occurrences ->
+        Continuation_tbl.remove vo.continuation_occurrences cont);
+    Name_occurrences.fold_continuations_with_occurrences free_names ~init:()
+      ~f:(fun () cont use occurrences ->
+        add_occurrences_of_continuation t cont use occurrences);
+    add_slots t free_names;
     { t with
       free_names =
-        Name_occurrences.remove_continuation t.free_names ~continuation
-        (* We don't remove the continuation from [t.continuation_applications]
-           here because we need this information of the module block to escape
-           its scope to build the .cmx in [Closure_conversion.close_program]. *)
+        Name_occurrences.without_variables_continuations_or_slots free_names
     }
+
+  let rename_variable_in_free_names t ~from ~to_ =
+    let occurrences = t.rarely_updated.variable_occurrences.occurrences in
+    match Variable_tbl.find occurrences from with
+    | exception Not_found -> ()
+    | occurrences_of_var ->
+      Variable_tbl.remove occurrences from;
+      add_occurrences_of_variable t to_ occurrences_of_var
+
+  let rename_continuation_in_free_names t ~from ~to_ =
+    let vo = t.rarely_updated.variable_occurrences in
+    match Continuation_tbl.find vo.continuation_occurrences from with
+    | exception Not_found -> ()
+    | for_cont ->
+      Continuation_tbl.remove vo.continuation_occurrences from;
+      fold_occurrences_of_continuation for_cont ~init:()
+        ~f:(fun () use occurrences ->
+          add_occurrences_of_continuation t to_ use occurrences)
+
+  type recursive_handlers_mark =
+    Variable.t list * Continuation.t list * Name_occurrences.t list
+
+  let enter_recursive_handlers t : recursive_handlers_mark =
+    let vo = t.rarely_updated.variable_occurrences in
+    vo.num_enclosing_recursive_handlers
+      <- vo.num_enclosing_recursive_handlers + 1;
+    ( vo.used_in_recursive_handlers,
+      vo.continuations_used_in_recursive_handlers,
+      vo.pending_slots )
+
+  let leave_recursive_handlers t
+      ((vars_mark, conts_mark, slots_mark) : recursive_handlers_mark) =
+    let vo = t.rarely_updated.variable_occurrences in
+    let rec slots_since_mark pending slots =
+      if pending == slots_mark
+      then slots
+      else
+        match pending with
+        | [] -> slots
+        | free_names :: pending ->
+          slots_since_mark pending
+            (Name_occurrences.union_slots slots ~slots_of:free_names)
+    in
+    if vo.pending_slots != slots_mark
+    then
+      vo.pending_slots
+        <- Name_occurrences.increase_counts_of_slots
+             (slots_since_mark vo.pending_slots Name_occurrences.empty)
+           :: slots_mark;
+    let rec increase_counts_of_vars vars =
+      if vars == vars_mark
+      then ()
+      else
+        match vars with
+        | [] -> ()
+        | var :: vars ->
+          (match Variable_tbl.find vo.occurrences var with
+          | exception Not_found -> ()
+          | occurrences ->
+            Variable_tbl.replace vo.occurrences var
+              (Occurrences.increase_count occurrences));
+          increase_counts_of_vars vars
+    in
+    let rec increase_counts_of_conts conts =
+      if conts == conts_mark
+      then ()
+      else
+        match conts with
+        | [] -> ()
+        | cont :: conts ->
+          (match Continuation_tbl.find vo.continuation_occurrences cont with
+          | exception Not_found -> ()
+          | for_cont ->
+            for_cont.applied <- Occurrences.increase_count for_cont.applied;
+            for_cont.applied_with_traps
+              <- Occurrences.increase_count for_cont.applied_with_traps;
+            for_cont.in_trap_actions
+              <- Occurrences.increase_count for_cont.in_trap_actions);
+          increase_counts_of_conts conts
+    in
+    increase_counts_of_vars vo.used_in_recursive_handlers;
+    increase_counts_of_conts vo.continuations_used_in_recursive_handlers;
+    vo.num_enclosing_recursive_handlers
+      <- vo.num_enclosing_recursive_handlers - 1;
+    if vo.num_enclosing_recursive_handlers = 0
+    then (
+      vo.used_in_recursive_handlers <- [];
+      vo.continuations_used_in_recursive_handlers <- [])
+
+  type function_scope = bool * Name_occurrences.t list
+
+  let enter_function_scope t : function_scope =
+    let vo = t.rarely_updated.variable_occurrences in
+    let scope = vo.collect_slots, vo.pending_slots in
+    vo.collect_slots <- true;
+    vo.pending_slots <- [];
+    scope
+
+  let free_names_with_slots t =
+    List.fold_left
+      (fun free_names slots_of ->
+        Name_occurrences.union_slots free_names ~slots_of)
+      t.free_names t.rarely_updated.variable_occurrences.pending_slots
+
+  let leave_function_scope t ((collect_slots, pending_slots) : function_scope) =
+    let free_names = free_names_with_slots t in
+    let vo = t.rarely_updated.variable_occurrences in
+    vo.collect_slots <- collect_slots;
+    vo.pending_slots <- pending_slots;
+    { t with free_names }
+
+  let mark_continuation_as_untrackable cont t =
+    match Continuation.Map.find_opt cont t.continuation_applications with
+    | Some Untrackable -> t
+    | None | Some (Trackable_arguments _) ->
+      { t with
+        continuation_applications =
+          Continuation.Map.add cont Untrackable t.continuation_applications
+      }
+
+  let add_continuation_application ~cont args_approx t =
+    match args_approx with
+    | None -> mark_continuation_as_untrackable cont t
+    | Some args -> (
+      match Continuation.Map.find_opt cont t.continuation_applications with
+      | Some Untrackable -> t
+      | Some (Trackable_arguments _) ->
+        { t with
+          continuation_applications =
+            Continuation.Map.add cont Untrackable t.continuation_applications
+        }
+      | None ->
+        { t with
+          continuation_applications =
+            Continuation.Map.add cont (Trackable_arguments args)
+              t.continuation_applications
+        })
+
+  let leave_scope_of_continuation continuation ~keep_continuation_applications t
+      =
+    Continuation_tbl.remove
+      t.rarely_updated.variable_occurrences.continuation_occurrences
+      continuation;
+    if keep_continuation_applications
+    then t
+    else
+      { t with
+        continuation_applications =
+          Continuation.Map.remove continuation t.continuation_applications
+      }
 
   let remove_code_id_from_free_names code_id t =
     remove_code_id_or_symbol_from_free_names
@@ -694,7 +1147,7 @@ module Acc = struct
     cost_metrics, free_names, with_cost_metrics saved_cost_metrics acc, return
 
   let add_offsets_from_code t code_id =
-    match Code_id.Map.find code_id t.code_slot_offsets with
+    match Code_id.Map.find code_id t.rarely_updated.code_slot_offsets with
     | exception Not_found ->
       Misc.fatal_errorf "No slot offsets constraints found for code id %a"
         Code_id.print code_id
@@ -737,8 +1190,9 @@ module Acc = struct
       | [] -> Misc.fatal_error "pop_closure_info called on empty stack"
       | closure_info :: closure_infos -> closure_info, closure_infos
     in
+    let r = t.rarely_updated in
     let code_slot_offsets =
-      Code_id.Map.add closure_info.code_id t.slot_offsets t.code_slot_offsets
+      Code_id.Map.add closure_info.code_id t.slot_offsets r.code_slot_offsets
     in
     let closure_infos =
       match closure_infos with
@@ -753,7 +1207,7 @@ module Acc = struct
     ( closure_info,
       { t with
         closure_infos;
-        code_slot_offsets;
+        rarely_updated = { r with code_slot_offsets };
         slot_offsets = closure_info.slot_offsets_at_definition
       } )
 end
@@ -1035,9 +1489,8 @@ module Expr_with_acc = struct
         Acc.add_simple_to_free_names_maybe_tail_call ~is_tail_call acc callee
     in
     let acc =
-      Acc.add_free_names_and_check_my_closure_use
-        (Apply_expr.free_names_except_callee apply)
-        acc
+      Acc.add_free_names_of_apply_except_callee_and_check_my_closure_use acc
+        apply
     in
     let acc =
       match Apply_expr.continuation apply with
@@ -1072,9 +1525,8 @@ module Apply_cont_with_acc = struct
     let apply_cont = Apply_cont.create ?trap_action cont ~args ~dbg in
     let acc = Acc.add_continuation_application ~cont args_approx acc in
     let acc =
-      Acc.add_free_names_and_check_my_closure_use
-        (Apply_cont.free_names apply_cont)
-        acc
+      Acc.add_free_names_of_apply_cont_and_check_my_closure_use acc cont ~args
+        ~trap_action
     in
     acc, apply_cont
 
@@ -1086,8 +1538,7 @@ module Let_with_acc = struct
   let create acc let_bound named ~body =
     let is_unused_singleton =
       match Bound_pattern.must_be_singleton_opt let_bound with
-      | Some var ->
-        not (Name_occurrences.mem_var (Acc.free_names acc) (Bound_var.var var))
+      | Some var -> not (Acc.variable_is_used acc (Bound_var.var var))
       | None -> false
     in
     let has_no_effects =
@@ -1127,24 +1578,26 @@ module Let_with_acc = struct
              ~cost_metrics_of_defining_expr)
           acc
       in
-      let free_names_of_body = Or_unknown.Known (Acc.free_names acc) in
+      let let_expr =
+        Let.create_with_num_occurrences let_bound named ~body
+          ~num_occurrences_in_body:(Acc.num_occurrences_of_variable acc)
+      in
       let acc =
         Bound_pattern.fold_all_bound_names let_bound ~init:acc
           ~var:(fun acc var ->
-            Acc.remove_var_from_free_names (Bound_var.var var) acc)
+            Acc.leave_scope_of_variable (Bound_var.var var) acc;
+            acc)
           ~symbol:(fun acc s -> Acc.remove_symbol_from_free_names s acc)
           ~code_id:(fun acc cid -> Acc.remove_code_id_from_free_names cid acc)
       in
-      let let_expr = Let.create let_bound named ~body ~free_names_of_body in
-      let is_project_value_slot =
-        match[@ocaml.warning "-4"] (named : Named.t) with
-        | Prim (Unary (Project_value_slot _, _), _) -> true
-        | _ -> false
-      in
       let acc =
-        if is_project_value_slot
-        then Acc.add_free_names (Named.free_names named) acc
-        else
+        match[@ocaml.warning "-4"] (named : Named.t) with
+        | Prim (Unary (Project_value_slot _, _), _) ->
+          Acc.add_free_names (Named.free_names named) acc
+        | Prim (prim, _) ->
+          Acc.add_free_names_of_prim_and_check_my_closure_use prim acc
+        | Simple simple -> Acc.add_simple_to_free_names acc simple
+        | _ ->
           Acc.add_free_names_and_check_my_closure_use (Named.free_names named)
             acc
       in
@@ -1153,22 +1606,21 @@ end
 
 module Continuation_handler_with_acc = struct
   let create acc parameters ~handler ~is_exn_handler ~is_cold =
-    let free_names_of_handler = Or_unknown.Known (Acc.free_names acc) in
-    let acc =
-      List.fold_left
-        (fun acc param ->
-          Acc.remove_var_from_free_names (Bound_parameter.var param) acc)
-        acc
-        (Bound_parameters.to_list parameters)
+    let continuation_handler =
+      Continuation_handler.create_with_num_occurrences parameters ~handler
+        ~num_occurrences_in_handler:(Acc.num_occurrences_of_variable acc)
+        ~is_exn_handler ~is_cold
     in
-    ( acc,
-      Continuation_handler.create parameters ~handler ~free_names_of_handler
-        ~is_exn_handler ~is_cold )
+    List.iter
+      (fun param -> Acc.leave_scope_of_variable (Bound_parameter.var param) acc)
+      (Bound_parameters.to_list parameters);
+    acc, continuation_handler
 end
 
 module Let_cont_with_acc = struct
-  let create_non_recursive acc cont handler ~body ~free_names_of_body
-      ~cost_metrics_of_handler =
+  let create_non_recursive acc cont handler ~body
+      ~num_free_occurrences_of_cont_in_body ~is_applied_with_traps
+      ~cost_metrics_of_handler ~keep_continuation_applications =
     let acc =
       Acc.increment_metrics
         (Cost_metrics.increase_due_to_let_cont_non_recursive
@@ -1176,11 +1628,13 @@ module Let_cont_with_acc = struct
         acc
     in
     let expr =
-      (* This function only uses continuations of [free_names_of_body] *)
-      Let_cont.create_non_recursive cont handler ~body
-        ~free_names_of_body:(Known free_names_of_body)
+      Let_cont.create_non_recursive' ~cont handler ~body
+        ~num_free_occurrences_of_cont_in_body:
+          (Known num_free_occurrences_of_cont_in_body) ~is_applied_with_traps
     in
-    let acc = Acc.remove_continuation_from_free_names cont acc in
+    let acc =
+      Acc.leave_scope_of_continuation cont ~keep_continuation_applications acc
+    in
     acc, expr
 
   let create_recursive acc ~invariant_params handlers ~body
@@ -1197,12 +1651,15 @@ module Let_cont_with_acc = struct
     in
     let acc =
       Continuation.Lmap.fold
-        (fun cont _ acc -> Acc.remove_continuation_from_free_names cont acc)
+        (fun cont _ acc ->
+          Acc.leave_scope_of_continuation cont
+            ~keep_continuation_applications:false acc)
         handlers acc
     in
     acc, expr
 
   let build_recursive acc ~invariant_params ~handlers ~body =
+    let mark = Acc.enter_recursive_handlers acc in
     let handlers_free_names, cost_metrics_of_handlers, acc, handlers =
       Continuation.Map.fold
         (fun cont (handler, params, is_exn_handler, is_cold)
@@ -1220,6 +1677,10 @@ module Let_cont_with_acc = struct
         handlers
         (Name_occurrences.empty, Cost_metrics.zero, acc, Continuation.Lmap.empty)
     in
+    (* The variables used in the handlers that are bound outside of them have
+       their numbers of occurrences increased, as is done for the other free
+       names of the handlers below. *)
+    Acc.leave_recursive_handlers acc mark;
     let body_free_names, acc, body = Acc.eval_branch_free_names acc ~f:body in
     let acc =
       Acc.with_free_names
@@ -1230,29 +1691,37 @@ module Let_cont_with_acc = struct
     create_recursive acc ~invariant_params handlers ~body
       ~free_names_of_handlers:handlers_free_names ~cost_metrics_of_handlers
 
-  let build_non_recursive acc cont ~handler_params ~handler ~body
-      ~is_exn_handler ~is_cold =
+  let build_non_recursive ?(keep_continuation_applications = false) acc cont
+      ~handler_params ~handler ~body ~is_exn_handler ~is_cold =
     (* We need to evaluate the body before the handler to pass along information
        on the argument for inlining *)
     let free_names_of_body, acc, body =
       Acc.eval_branch_free_names acc ~f:body
     in
-    let body_acc = acc in
-    let cost_metrics_of_handler, handler_free_names, acc, handler =
-      Acc.measure_cost_metrics acc ~f:(fun acc ->
-          let acc, handler = handler acc in
-          Continuation_handler_with_acc.create acc handler_params ~handler
-            ~is_exn_handler ~is_cold)
+    let num_free_occurrences_of_cont_in_body =
+      Acc.num_occurrences_of_continuation acc cont
     in
-    match Name_occurrences.count_continuation free_names_of_body cont with
-    | Zero when not (Continuation_handler.is_exn_handler handler) ->
-      Acc.with_free_names free_names_of_body body_acc, body
+    let is_applied_with_traps =
+      Acc.continuation_is_applied_with_traps acc cont
+    in
+    match num_free_occurrences_of_cont_in_body with
+    | Zero when not is_exn_handler ->
+      (* The handler is unreachable, so there is no need to translate it. *)
+      Acc.with_free_names free_names_of_body acc, body
     | Zero | One | More_than_one ->
+      let cost_metrics_of_handler, handler_free_names, acc, handler =
+        Acc.measure_cost_metrics acc ~f:(fun acc ->
+            let acc, handler = handler acc in
+            Continuation_handler_with_acc.create acc handler_params ~handler
+              ~is_exn_handler ~is_cold)
+      in
       (* [create_non_recursive] assumes [acc] contains free names of the body *)
       let acc, expr =
         create_non_recursive
           (Acc.with_free_names free_names_of_body acc)
-          cont handler ~body ~free_names_of_body ~cost_metrics_of_handler
+          cont handler ~body ~num_free_occurrences_of_cont_in_body
+          ~is_applied_with_traps ~cost_metrics_of_handler
+          ~keep_continuation_applications
       in
       Acc.add_free_names handler_free_names acc, expr
 end

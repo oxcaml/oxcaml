@@ -14,6 +14,161 @@
 (*                                                                        *)
 (**************************************************************************)
 
+module For_one_name : sig
+  type t
+
+  val print : Format.formatter -> t -> unit
+
+  val equal : t -> t -> bool
+
+  val none : t
+
+  val one_occurrence : Name_mode.t -> t
+
+  val add : t -> Name_mode.t -> t
+
+  val num_occurrences : t -> int
+
+  val num_occurrences_normal : t -> int
+
+  val downgrade_occurrences_at_strictly_greater_name_mode :
+    t -> Name_mode.t -> t
+
+  val max_name_mode_opt : t -> Name_mode.t option
+
+  val union : t -> t -> t
+
+  val increase_count : t -> t
+
+  val by_name_mode : t -> Num_occurrences.By_name_mode.t
+
+  val remove_one_normal_occurrence : t -> t
+end = struct
+  (* CR mshinwell: Provide 32-bit implementation? Probably not worth it now I
+     suppose. *)
+
+  type t = int
+
+  let num_occurrences_normal t = t land 0xfffff
+
+  let num_occurrences_in_types t =
+    (* The constant is computed to avoid problems when the host system is 32
+       bit. *)
+    (t land (0xfffff lsl 20)) lsr 20
+
+  let num_occurrences_phantom t = (t land (0xfffff lsl 40)) lsr 40
+
+  let encode_normal_occurrences num =
+    assert (num >= 0 && num <= 0xfffff);
+    (* CR mshinwell: proper error *)
+    num
+
+  let encode_in_types_occurrences num =
+    assert (num >= 0 && num <= 0xfffff);
+    num lsl 20
+
+  let encode_phantom_occurrences num =
+    assert (num >= 0 && num <= 0xfffff);
+    num lsl 40
+
+  let without_normal_occurrences num = num land lnot 0xfffff
+
+  let without_in_types_occurrences num = num land lnot (0xfffff lsl 20)
+
+  let without_phantom_occurrences num = num land lnot (0xfffff lsl 40)
+
+  let to_map t =
+    Name_mode.Map.empty
+    |> Name_mode.Map.add Name_mode.normal (num_occurrences_normal t)
+    |> Name_mode.Map.add Name_mode.in_types (num_occurrences_in_types t)
+    |> Name_mode.Map.add Name_mode.phantom (num_occurrences_phantom t)
+
+  let [@ocamlformat "disable"] print ppf t =
+    Format.fprintf ppf "@[<hov 1>(\
+        @[<hov 1>(by_name_mode %a)@]\
+        )@]"
+      (Name_mode.Map.print Format.pp_print_int) (to_map t)
+
+  let equal t1 t2 = t1 == t2
+
+  let num_occurrences t =
+    num_occurrences_normal t + num_occurrences_in_types t
+    + num_occurrences_phantom t
+
+  let none = 0
+
+  let one_occurrence (name_mode : Name_mode.t) =
+    match name_mode with
+    | Normal -> encode_normal_occurrences 1
+    | In_types -> encode_in_types_occurrences 1
+    | Phantom -> encode_phantom_occurrences 1
+
+  let add t (name_mode : Name_mode.t) =
+    match name_mode with
+    | Normal ->
+      encode_normal_occurrences (1 + num_occurrences_normal t)
+      lor without_normal_occurrences t
+    | In_types ->
+      encode_in_types_occurrences (1 + num_occurrences_in_types t)
+      lor without_in_types_occurrences t
+    | Phantom ->
+      encode_phantom_occurrences (1 + num_occurrences_phantom t)
+      lor without_phantom_occurrences t
+
+  let downgrade_occurrences_at_strictly_greater_name_mode t
+      (max_name_mode : Name_mode.t) =
+    match max_name_mode with
+    | Normal -> t
+    | In_types ->
+      encode_in_types_occurrences
+        (num_occurrences_in_types t + num_occurrences_normal t)
+    | Phantom ->
+      encode_phantom_occurrences
+        (num_occurrences_phantom t + num_occurrences_normal t)
+
+  let max_name_mode_opt t =
+    let num_normal = num_occurrences_normal t in
+    if num_normal > 0
+    then Some Name_mode.normal
+    else
+      let num_in_types = num_occurrences_in_types t in
+      if num_in_types > 0
+      then Some Name_mode.in_types
+      else
+        let num_phantom = num_occurrences_phantom t in
+        if num_phantom > 0 then Some Name_mode.phantom else None
+
+  let union t1 t2 =
+    encode_normal_occurrences
+      (num_occurrences_normal t1 + num_occurrences_normal t2)
+    lor encode_in_types_occurrences
+          (num_occurrences_in_types t1 + num_occurrences_in_types t2)
+    lor encode_phantom_occurrences
+          (num_occurrences_phantom t1 + num_occurrences_phantom t2)
+
+  let increase_count t =
+    let increase_if_not_zero n = if n = 0 then n else succ n in
+    encode_normal_occurrences (increase_if_not_zero (num_occurrences_normal t))
+    lor encode_in_types_occurrences
+          (increase_if_not_zero (num_occurrences_in_types t))
+    lor encode_phantom_occurrences
+          (increase_if_not_zero (num_occurrences_phantom t))
+
+  let remove_one_normal_occurrence t =
+    let num_normal = num_occurrences_normal t in
+    if num_normal < 1 then Misc.fatal_error "No normal occurrence to remove";
+    encode_normal_occurrences (num_normal - 1) lor without_normal_occurrences t
+
+  let by_name_mode t : Num_occurrences.By_name_mode.t =
+    let num_occurrences n : Num_occurrences.t =
+      assert (n >= 0);
+      if n = 0 then Zero else if n = 1 then One else More_than_one
+    in
+    { normal = num_occurrences (num_occurrences_normal t);
+      phantom = num_occurrences (num_occurrences_phantom t)
+    }
+end
+
 module For_one_variety_of_names_not_renamable (N : Container_types.S) : sig
   type t
 
@@ -60,148 +215,17 @@ module For_one_variety_of_names_not_renamable (N : Container_types.S) : sig
 
   val fold_with_mode : t -> init:'a -> f:('a -> N.t -> Name_mode.t -> 'a) -> 'a
 
+  val fold_with_occurrences :
+    t -> init:'a -> f:('a -> N.t -> For_one_name.t -> 'a) -> 'a
+
+  val add_occurrences : t -> N.t -> For_one_name.t -> t
+
   val for_all : t -> f:(N.t -> bool) -> bool
 
   val filter : t -> f:(N.t -> bool) -> t
 
   val increase_counts : t -> t
 end = struct
-  module For_one_name : sig
-    type t
-
-    val print : Format.formatter -> t -> unit
-
-    val equal : t -> t -> bool
-
-    val one_occurrence : Name_mode.t -> t
-
-    val add : t -> Name_mode.t -> t
-
-    val num_occurrences : t -> int
-
-    val num_occurrences_normal : t -> int
-
-    val num_occurrences_phantom : t -> int
-
-    val downgrade_occurrences_at_strictly_greater_name_mode :
-      t -> Name_mode.t -> t
-
-    val max_name_mode_opt : t -> Name_mode.t option
-
-    val union : t -> t -> t
-
-    val increase_count : t -> t
-  end = struct
-    (* CR mshinwell: Provide 32-bit implementation? Probably not worth it now I
-       suppose. *)
-
-    type t = int
-
-    let num_occurrences_normal t = t land 0xfffff
-
-    let num_occurrences_in_types t =
-      (* The constant is computed to avoid problems when the host system is 32
-         bit. *)
-      (t land (0xfffff lsl 20)) lsr 20
-
-    let num_occurrences_phantom t = (t land (0xfffff lsl 40)) lsr 40
-
-    let encode_normal_occurrences num =
-      assert (num >= 0 && num <= 0xfffff);
-      (* CR mshinwell: proper error *)
-      num
-
-    let encode_in_types_occurrences num =
-      assert (num >= 0 && num <= 0xfffff);
-      num lsl 20
-
-    let encode_phantom_occurrences num =
-      assert (num >= 0 && num <= 0xfffff);
-      num lsl 40
-
-    let without_normal_occurrences num = num land lnot 0xfffff
-
-    let without_in_types_occurrences num = num land lnot (0xfffff lsl 20)
-
-    let without_phantom_occurrences num = num land lnot (0xfffff lsl 40)
-
-    let to_map t =
-      Name_mode.Map.empty
-      |> Name_mode.Map.add Name_mode.normal (num_occurrences_normal t)
-      |> Name_mode.Map.add Name_mode.in_types (num_occurrences_in_types t)
-      |> Name_mode.Map.add Name_mode.phantom (num_occurrences_phantom t)
-
-    let [@ocamlformat "disable"] print ppf t =
-      Format.fprintf ppf "@[<hov 1>(\
-          @[<hov 1>(by_name_mode %a)@]\
-          )@]"
-        (Name_mode.Map.print Format.pp_print_int) (to_map t)
-
-    let equal t1 t2 = t1 == t2
-
-    let num_occurrences t =
-      num_occurrences_normal t + num_occurrences_in_types t
-      + num_occurrences_phantom t
-
-    let one_occurrence (name_mode : Name_mode.t) =
-      match name_mode with
-      | Normal -> encode_normal_occurrences 1
-      | In_types -> encode_in_types_occurrences 1
-      | Phantom -> encode_phantom_occurrences 1
-
-    let add t (name_mode : Name_mode.t) =
-      match name_mode with
-      | Normal ->
-        encode_normal_occurrences (1 + num_occurrences_normal t)
-        lor without_normal_occurrences t
-      | In_types ->
-        encode_in_types_occurrences (1 + num_occurrences_in_types t)
-        lor without_in_types_occurrences t
-      | Phantom ->
-        encode_phantom_occurrences (1 + num_occurrences_phantom t)
-        lor without_phantom_occurrences t
-
-    let downgrade_occurrences_at_strictly_greater_name_mode t
-        (max_name_mode : Name_mode.t) =
-      match max_name_mode with
-      | Normal -> t
-      | In_types ->
-        encode_in_types_occurrences
-          (num_occurrences_in_types t + num_occurrences_normal t)
-      | Phantom ->
-        encode_phantom_occurrences
-          (num_occurrences_phantom t + num_occurrences_normal t)
-
-    let max_name_mode_opt t =
-      let num_normal = num_occurrences_normal t in
-      if num_normal > 0
-      then Some Name_mode.normal
-      else
-        let num_in_types = num_occurrences_in_types t in
-        if num_in_types > 0
-        then Some Name_mode.in_types
-        else
-          let num_phantom = num_occurrences_phantom t in
-          if num_phantom > 0 then Some Name_mode.phantom else None
-
-    let union t1 t2 =
-      encode_normal_occurrences
-        (num_occurrences_normal t1 + num_occurrences_normal t2)
-      lor encode_in_types_occurrences
-            (num_occurrences_in_types t1 + num_occurrences_in_types t2)
-      lor encode_phantom_occurrences
-            (num_occurrences_phantom t1 + num_occurrences_phantom t2)
-
-    let increase_count t =
-      let increase_if_not_zero n = if n = 0 then n else succ n in
-      encode_normal_occurrences
-        (increase_if_not_zero (num_occurrences_normal t))
-      lor encode_in_types_occurrences
-            (increase_if_not_zero (num_occurrences_in_types t))
-      lor encode_phantom_occurrences
-            (increase_if_not_zero (num_occurrences_phantom t))
-  end
-
   type t = For_one_name.t N.Map.t
 
   let [@ocamlformat "disable"] print ppf t =
@@ -273,16 +297,7 @@ end = struct
   let count_by_name_mode t name : Num_occurrences.By_name_mode.t =
     match N.Map.find name t with
     | exception Not_found -> Num_occurrences.By_name_mode.zero
-    | for_one_name ->
-      let num_occurrences n : Num_occurrences.t =
-        assert (n >= 0);
-        if n = 0 then Zero else if n = 1 then One else More_than_one
-      in
-      { normal =
-          num_occurrences (For_one_name.num_occurrences_normal for_one_name);
-        phantom =
-          num_occurrences (For_one_name.num_occurrences_phantom for_one_name)
-      }
+    | for_one_name -> For_one_name.by_name_mode for_one_name
 
   let greatest_name_mode t name : Name_mode.Or_absent.t =
     match N.Map.find name t with
@@ -294,6 +309,17 @@ end = struct
 
   let fold t ~init ~f =
     N.Map.fold (fun name _name_mode acc -> f acc name) t init
+
+  let fold_with_occurrences t ~init ~f =
+    N.Map.fold (fun name for_one_name acc -> f acc name for_one_name) t init
+
+  let add_occurrences t name occurrences =
+    N.Map.update name
+      (function
+        | None -> Some occurrences
+        | Some for_one_name ->
+          Some (For_one_name.union for_one_name occurrences))
+      t
 
   let fold_with_mode t ~init ~f =
     N.Map.fold
@@ -1078,6 +1104,142 @@ let fold_names t ~init ~f = For_names.fold t.names ~init ~f
 let fold_variables t ~init ~f =
   For_names.fold t.names ~init ~f:(fun acc name ->
       Name.pattern_match name ~var:(fun var -> f acc var) ~symbol:(fun _ -> acc))
+
+module Occurrences_of_one_name = struct
+  include For_one_name
+
+  let remove_one_normal_occurrence = remove_one_normal_occurrence
+
+  let one_normal_occurrence = one_occurrence Name_mode.normal
+
+  let num_occurrences t : Num_occurrences.t =
+    let num_occurrences = num_occurrences t in
+    assert (num_occurrences >= 0);
+    if num_occurrences = 0
+    then Zero
+    else if num_occurrences = 1
+    then One
+    else More_than_one
+end
+
+type continuation_use =
+  | Applied
+  | Applied_with_traps
+  | In_trap_action
+
+let fold_continuations_with_occurrences t ~init ~f =
+  let init =
+    if For_continuations.is_empty t.continuations
+    then init
+    else
+      For_continuations.fold_with_occurrences t.continuations ~init
+        ~f:(fun acc cont occurrences -> f acc cont Applied occurrences)
+  in
+  let init =
+    if For_continuations.is_empty t.continuations_with_traps
+    then init
+    else
+      For_continuations.fold_with_occurrences t.continuations_with_traps ~init
+        ~f:(fun acc cont occurrences ->
+          f acc cont Applied_with_traps occurrences)
+  in
+  if For_continuations.is_empty t.continuations_in_trap_actions
+  then init
+  else
+    For_continuations.fold_with_occurrences t.continuations_in_trap_actions
+      ~init ~f:(fun acc cont occurrences ->
+        f acc cont In_trap_action occurrences)
+
+let add_occurrences_of_continuation t cont use occurrences =
+  match use with
+  | Applied ->
+    { t with
+      continuations =
+        For_continuations.add_occurrences t.continuations cont occurrences
+    }
+  | Applied_with_traps ->
+    { t with
+      continuations_with_traps =
+        For_continuations.add_occurrences t.continuations_with_traps cont
+          occurrences
+    }
+  | In_trap_action ->
+    { t with
+      continuations_in_trap_actions =
+        For_continuations.add_occurrences t.continuations_in_trap_actions cont
+          occurrences
+    }
+
+let fold_variables_with_occurrences t ~init ~f =
+  if For_names.is_empty t.names
+  then init
+  else
+    For_names.fold_with_occurrences t.names ~init
+      ~f:(fun acc name occurrences ->
+        Name.pattern_match name
+          ~var:(fun var -> f acc var occurrences)
+          ~symbol:(fun _ -> acc))
+
+let add_occurrences_of_variable t var occurrences =
+  { t with
+    names = For_names.add_occurrences t.names (Name.var var) occurrences
+  }
+
+let has_slots t =
+  not
+    (For_function_slots.is_empty t.function_slots_in_projections
+    && For_value_slots.is_empty t.value_slots_in_projections
+    && For_function_slots.is_empty t.function_slots_in_declarations
+    && For_value_slots.is_empty t.value_slots_in_declarations)
+
+let union_slots t ~slots_of =
+  if not (has_slots slots_of)
+  then t
+  else
+    { t with
+      function_slots_in_projections =
+        For_function_slots.union t.function_slots_in_projections
+          slots_of.function_slots_in_projections;
+      value_slots_in_projections =
+        For_value_slots.union t.value_slots_in_projections
+          slots_of.value_slots_in_projections;
+      function_slots_in_declarations =
+        For_function_slots.union t.function_slots_in_declarations
+          slots_of.function_slots_in_declarations;
+      value_slots_in_declarations =
+        For_value_slots.union t.value_slots_in_declarations
+          slots_of.value_slots_in_declarations
+    }
+
+let increase_counts_of_slots t =
+  { t with
+    function_slots_in_projections =
+      For_function_slots.increase_counts t.function_slots_in_projections;
+    value_slots_in_projections =
+      For_value_slots.increase_counts t.value_slots_in_projections;
+    function_slots_in_declarations =
+      For_function_slots.increase_counts t.function_slots_in_declarations;
+    value_slots_in_declarations =
+      For_value_slots.increase_counts t.value_slots_in_declarations
+  }
+
+let without_variables_continuations_or_slots t =
+  let names =
+    if For_names.is_empty t.names
+    then t.names
+    else For_names.filter t.names ~f:Name.is_symbol
+  in
+  if
+    For_names.is_empty names
+    && For_code_ids.is_empty t.code_ids
+    && For_code_ids.is_empty t.newer_version_of_code_ids
+  then empty
+  else
+    { empty with
+      names;
+      code_ids = t.code_ids;
+      newer_version_of_code_ids = t.newer_version_of_code_ids
+    }
 
 let fold_continuations_including_in_trap_actions t ~init ~f =
   (* Note: continuations_with_traps is included in continuations *)
