@@ -77,6 +77,7 @@ call targets:
   edge 112 -> exit: 2 (derived)
   edge 106 -> 109 ["Jump_table.step":0:9b20b0ad:8:branch]: 1
   edge 109 -> exit: 1 (derived)
+  layout: 1 101 106 128 103 125 122 115 118 112 109
 *** FDO block frequencies for camlJump_table__run_1_5_code
   body: same
   entry: ["Jump_table.run":0]
@@ -98,6 +99,7 @@ call targets:
   edge 136 -> 160 ["Jump_table.run":0:29ad3917:2:branch]: 0
   edge 149 -> escape: 0 (derived)
   edge 160 -> exit: 0 (derived)
+  layout: 1 136 143 149 151 156 160
 *** FDO block frequencies for camlJump_table__fn[jump_table.ml:27,36--67]_2_6_code
   body: same
   entry: ["Jump_table.(fun)@k,caml_array_make,int_add,1":0]
@@ -109,6 +111,7 @@ call targets:
   edge 165 -> 167: 0 (derived)
   edge 165 -> escape: 0 (derived)
   edge 167 -> exit: 0 (derived)
+  layout: 1 165 167
 *** FDO block frequencies for camlJump_table__fn[jump_table.ml:28,48--65]_3_7_code
   body: same
   entry: ["Jump_table.(fun)@param,run,a":0]
@@ -117,4 +120,5 @@ call targets:
   edge entry -> 1: 1
   edge 1 -> 171: 1 (derived)
   edge 171 -> exit: 1 (derived)
+  layout: 1 171
 *** FDO block frequencies for camlJump_table__entry: not profiled
