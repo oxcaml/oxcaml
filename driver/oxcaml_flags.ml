@@ -196,6 +196,15 @@ let llvm_flags = ref "" (* -llvm-flags *)
 
 let fdo_counters = ref false (* -fdo-counters *)
 
+let fdo_metadata = ref false (* -fdo-metadata *)
+
+let fdo_counters_enabled () = !fdo_counters || !fdo_metadata
+
+let fdo_metadata_names = ref false (* -fdo-metadata-names *)
+
+(* -fdo-metadata-dropped-counters *)
+let fdo_metadata_dropped_counters = ref false
+
 let dump_fdo_dropped_counters = ref false (* -dfdo-dropped-counters *)
 
 module Flambda2 = struct

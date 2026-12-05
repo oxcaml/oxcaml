@@ -75,6 +75,24 @@ module With_body_hash = struct
 
   let body_hash { body_hash; _ } = body_hash
 
+  let function_ { annotation; _ } =
+    (* Look for an entry counter with no inlining stack. There can be at most
+       one. *)
+    List.find_map
+      (fun counter ->
+        let position = Fdo_counter.position counter in
+        if
+          Fdo_counter.Position.is_function_entry position
+          && List.is_empty (Fdo_counter.inlining_stack counter)
+        then Some (Fdo_counter.Position.function_ position)
+        else None)
+      (to_list annotation)
+
+  let function_body t =
+    match function_ t, t.body_hash with
+    | Some function_, Some body_hash -> Some (function_, body_hash)
+    | None, _ | _, None -> None
+
   let with_annotation t annotation = { t with annotation }
 
   let with_body_hash t body_hash = { t with body_hash = Some body_hash }

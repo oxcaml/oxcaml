@@ -692,6 +692,9 @@ let ocaml_ignored_flags =
     "-llvm-backend";
     "-no-llvm-backend";
     "-fdo-counters";
+    "-fdo-metadata";
+    "-fdo-metadata-names";
+    "-fdo-metadata-dropped-counters";
     "-dfdo-dropped-counters";
     "-ddwarf-types";
     "-ocamlcfg";
