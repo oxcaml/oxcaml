@@ -832,7 +832,7 @@
    (= %{architecture} "amd64")))
  (action
   (progn
-   (run mkdir -p specialize)
+   (run mkdir -p specialize specialize/with_profile)
    (setenv
     OCAMLPARAM
     ""
@@ -849,7 +849,16 @@
       -perf-script-output specialize/specialize.lbr -binary
       specialize/specialize.exe)
      (run %{bin:oxcaml-fdo-decode} -dump specialize/specialize.fdo -binary
-      specialize/specialize.exe))))))
+      specialize/specialize.exe)
+     (setenv
+      OCAMLPARAM
+      ""
+      (with-stderr-to
+       specialize.with_profile.specialize.cmx.dump
+       (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
+        -no-cfg-stack-checks -O3 -fdo-profile specialize/specialize.fdo -dfdo
+        -color never -o specialize/with_profile/specialize.cmx specialize.ml)))
+     (run cat specialize.with_profile.specialize.cmx.dump))))))
 
 (rule
  (alias runtest)
@@ -871,7 +880,7 @@
    (= %{architecture} "amd64")))
  (action
   (progn
-   (run mkdir -p jump_table)
+   (run mkdir -p jump_table jump_table/with_profile)
    (setenv
     OCAMLPARAM
     ""
@@ -888,7 +897,16 @@
       -perf-script-output jump_table/jump_table.lbr -binary
       jump_table/jump_table.exe)
      (run %{bin:oxcaml-fdo-decode} -dump jump_table/jump_table.fdo -binary
-      jump_table/jump_table.exe))))))
+      jump_table/jump_table.exe)
+     (setenv
+      OCAMLPARAM
+      ""
+      (with-stderr-to
+       jump_table.with_profile.jump_table.cmx.dump
+       (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
+        -no-cfg-stack-checks -O3 -fdo-profile jump_table/jump_table.fdo -dfdo
+        -color never -o jump_table/with_profile/jump_table.cmx jump_table.ml)))
+     (run cat jump_table.with_profile.jump_table.cmx.dump))))))
 
 (rule
  (alias runtest)
@@ -899,6 +917,41 @@
    (= %{architecture} "amd64")))
  (deps jump_table.output jump_table.output.corrected)
  (action (diff jump_table.output jump_table.output.corrected)))
+
+(rule
+ (targets hot_cold.output.corrected)
+ (deps hot_cold.ml)
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
+ (action
+  (progn
+   (with-stdout-to
+    hot_cold.output.corrected
+    (progn
+     (run %{exe:tools/fdo_annotations.exe} profile %{dep:hot_cold_profile.txt}
+      hot_cold.fdo)
+     (setenv
+      OCAMLPARAM
+      ""
+      (with-stderr-to
+       hot_cold.cmx.dump
+       (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
+        -no-cfg-stack-checks -O3 -fdo-profile hot_cold.fdo -dfdo -color never -o
+        hot_cold.cmx hot_cold.ml)))
+     (run cat hot_cold.cmx.dump))))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
+ (deps hot_cold.output hot_cold.output.corrected)
+ (action (diff hot_cold.output hot_cold.output.corrected)))
 
 (rule
  (targets body_hash.default.without.code body_hash.default.with.code)

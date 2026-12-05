@@ -1,0 +1,20 @@
+*** FDO block frequencies for camlHot_cold__hot_0_3_code: not profiled
+  body: unknown
+  entry: ["Hot_cold.hot":0]
+*** FDO block frequencies for camlHot_cold__cold_1_4_code: not profiled
+  body: unknown
+  entry: ["Hot_cold.cold":0]
+*** FDO block frequencies for camlHot_cold__f_2_5_code
+  body: same
+  entry: ["Hot_cold.f":0]
+  block 1: 100
+  block 113: 100
+  block 115: 0
+  block 118: 100
+  edge entry -> 1: 100
+  edge 1 -> 113: 100 (derived)
+  edge 113 -> 118 ["Hot_cold.f":0:16665463:3:branch]: 100
+  edge 118 -> exit: 100 (derived)
+  edge 113 -> 115 ["Hot_cold.f":0:16665463:2:branch]: 0
+  edge 115 -> exit: 0 (derived)
+*** FDO block frequencies for camlHot_cold__entry: not profiled
