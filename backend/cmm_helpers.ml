@@ -1763,7 +1763,8 @@ let unbox_float32 dbg =
       c
     | Cconst_symbol (s, _dbg) as cmm -> (
       match Cmmgen_state.structured_constant_of_sym s.sym_name with
-      | Some (Const_float32 x) -> Cconst_float32 (x, dbg) (* or keep _dbg? *)
+      | Some (Const_float32 bits) ->
+        Cconst_float32 (bits, dbg) (* or keep _dbg? *)
       | _ ->
         Cop
           ( mk_load_immut (Single { reg = Float32 }),
