@@ -133,6 +133,9 @@ module Allowlisted = struct
         "ocaml.represent_as_float_array";
         "ocaml.magic_staged_modes";
         "ocaml.immediate_all_void_constructor";
+        "ocaml.rec";
+        "ocaml.static";
+        "ocaml.elide_void";
       ]
 
   (* Allow list the following extensions.
