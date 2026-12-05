@@ -628,6 +628,7 @@
   emitaux
   fdo_info
   fdo_metadata_encode
+  fdo_call_graph
   generic_fns
   instructionId
   linear
@@ -686,6 +687,7 @@
   cfg_quick_hash
   cfg_reducibility
   cfg_to_linear
+  cfg_fdo_call_graph
   cfg_fdo_counts
   cfg_fdo_ext_tsp
   cfg_fdo_layout

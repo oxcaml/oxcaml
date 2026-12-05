@@ -2231,6 +2231,34 @@ let record_fdo_call ~tail callsite_counter =
       record_fdo_here (if tail then Tail_call counter else Call counter))
     callsite_counter
 
+(* With -fdo-reorder-functions, defines the alias of a function whose entry the
+   profile saw executed (calls to it may be edges of the call graphs of other
+   units): a weak hidden symbol at its entry, in its own section. *)
+let define_fdo_alias (fundecl : Linear.fundecl) =
+  if !Oxcaml_flags.fdo_reorder_functions
+  then
+    match
+      ( Oxcaml_flags.fdo_profile (),
+        Fdo_annotation.With_body_hash.function_ fundecl.fun_fdo_entry_annotation
+      )
+    with
+    | None, _ | _, None -> ()
+    | Some profile, Some function_ ->
+      if
+        Int64.compare
+          (Fdo_profile.recorded_count profile
+             (Fdo_counter.function_entry function_))
+          0L
+        > 0
+      then (
+        let alias =
+          Fdo_call_graph.alias_symbol
+            (Fdo_counter.Function.entry_position_hash function_)
+        in
+        D.weak alias;
+        D.hidden alias;
+        D.define_symbol_label ~section:Text alias)
+
 (* Returns the function's metadata, with -fdo-metadata. *)
 let begin_fdo_function (fundecl : Linear.fundecl) ~start =
   let entry = fundecl.fun_fdo_entry_annotation in
@@ -3177,6 +3205,7 @@ let fundecl fundecl =
          ...
   *)
   D.define_joint_label_and_symbol ~section:Text fundecl_sym;
+  define_fdo_alias fundecl;
   let fdo_function =
     begin_fdo_function fundecl
       ~start:(L.create_label_for_local_symbol Text fundecl_sym)
@@ -3244,6 +3273,7 @@ let reset_all () =
   X86_proc.reset_asm_code ();
   fdo_metadata
     := Fdo_metadata_encode.create ~record_names:!Oxcaml_flags.fdo_metadata_names;
+  Fdo_call_graph.reset ();
   Emitaux.reset ();
   reset_debug_info ();
   (* PR#5603 *)
@@ -3678,6 +3708,7 @@ let end_assembly () =
     Fdo_metadata_encode.set_dropped !fdo_metadata
       (Fdo_dropped_counters.registered ());
   Fdo_metadata_encode.emit_section !fdo_metadata;
+  Fdo_call_graph.emit_section ();
   emit_trap_notes ();
   D.mark_stack_non_executable ();
   (* Note that [mark_stack_non_executable] switches the section on Linux. *)

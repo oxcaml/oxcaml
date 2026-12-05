@@ -288,6 +288,7 @@ call targets:
   edge 278 -> exit: 1 (derived)
   edge 237 -> 256 ["Specialize.Make.count":0@("Specialize":0:module("Specialize.Low":0):0:call):6ae0ab8e:10:branch]: 0
   edge 267 -> escape: 0 (derived)
+  call from block 267 ["Specialize.Make.count":0@("Specialize":0:module("Specialize.Low":0):0:call):6ae0ab8e:21:call] to caml_fdo_2566689b: 10
   layout: 1 217 264 261 247 256 273 226 231 243 245 259 267 270 237 278
 *** FDO block frequencies for camlSpecialize__count_4_25_code
   body: same
@@ -332,6 +333,7 @@ call targets:
   edge 358 -> exit: 1 (derived)
   edge 317 -> 336 ["Specialize.Make.count":0@("Specialize":0:module("Specialize.High":0):0:call):6ae0ab8e:10:branch]: 0
   edge 347 -> escape: 0 (derived)
+  call from block 347 ["Specialize.Make.count":0@("Specialize":0:module("Specialize.High":0):0:call):6ae0ab8e:21:call] to caml_fdo_2566689b: 30
   layout: 1 297 341 344 317 339 347 350 353 306 311 323 325 327 336 358
 *** FDO block frequencies for camlSpecialize__Outer_5_20_code
   body: same
@@ -359,6 +361,7 @@ call targets:
   edge entry -> 1: 1
   edge 1 -> 393: 1 (derived)
   edge 393 -> exit: 1 (derived)
+  call from block 393 ["Specialize.Outer.run":0@("Specialize":0:module("Specialize.Low":0):0:call):3371523c:0:call] to caml_fdo_09fa26db: 1
   layout: 1 393
 *** FDO block frequencies for camlSpecialize__run_6_26_code
   body: same
@@ -368,6 +371,7 @@ call targets:
   edge entry -> 1: 1
   edge 1 -> 397: 1 (derived)
   edge 397 -> exit: 1 (derived)
+  call from block 397 ["Specialize.Outer.run":0@("Specialize":0:module("Specialize.High":0):0:call):3371523c:0:call] to caml_fdo_a07afc13: 1
   layout: 1 397
 *** FDO block frequencies for camlSpecialize__fn[specialize.ml:83,44--56]_7_27_code
   body: same
@@ -401,6 +405,8 @@ call targets:
   edge 411 -> exit: 1 (derived)
   edge 407 -> escape: 0 (estimated in 0..1)
   edge 409 -> escape: 0 (estimated in 0..1)
+  call from block 407 ["Specialize.(fun)@param,Pmakeblock,Pfield,Low,a":0:a71fe73d:0:call] to caml_fdo_e494c98d: 1
+  call from block 409 ["Specialize.(fun)@param,Pmakeblock,Pfield,Low,a":0:a71fe73d:1:call] to caml_fdo_c09a78db: 1
   layout: 1 407 409 411
 *** FDO block frequencies for camlSpecialize__fail_or_return_10_30_code
   body: same
@@ -424,6 +430,7 @@ call targets:
   edge entry -> 1: 2
   edge 1 -> 428: 2 (derived)
   edge 428 -> exit: 2 (derived)
+  call from block 428 ["Specialize.tail_fail":0:3371523c:0:call] to caml_fdo_50c58df7: 2
   layout: 1 428
 *** FDO block frequencies for camlSpecialize__protected_12_32_code
   body: same
@@ -448,6 +455,7 @@ call targets:
   edge 442 -> 464 ["Specialize.protected":0:69393e80:3:branch]: 0
   edge 464 -> 469 ["Specialize.protected":0:69393e80:9:branch]: 0
   edge 469 -> exit: 0 (derived)
+  call from block 432 ["Specialize.protected":0:69393e80:0:call] to caml_fdo_642c578f: 2
   layout: 1 432 450 442 455 464 467 469
 *** FDO block frequencies for camlSpecialize__after_protected_13_33_code
   body: same
@@ -460,6 +468,7 @@ call targets:
   edge 477 -> 479: 2 (estimated in 0..2)
   edge 479 -> exit: 2 (derived)
   edge 477 -> escape: 0 (estimated in 0..2)
+  call from block 477 ["Specialize.after_protected":0:915a3e01:0:call] to caml_fdo_80ed3a87: 2
   layout: 1 477 479
 *** FDO block frequencies for camlSpecialize__fn[specialize.ml:104,36--93]_14_34_code
   body: same
@@ -475,6 +484,8 @@ call targets:
   edge 486 -> exit: 1 (derived)
   edge 483 -> escape: 0 (estimated in 0..1)
   edge 485 -> escape: 0 (estimated in 0..1)
+  call from block 483 ["Specialize.(fun)@param,int_add,after_protected,0,3":0:a71fe73d:0:call] to caml_fdo_5ef4a443: 1
+  call from block 485 ["Specialize.(fun)@param,int_add,after_protected,0,3":0:a71fe73d:1:call] to caml_fdo_5ef4a443: 1
   layout: 1 483 485 486
 *** FDO block frequencies for camlSpecialize__entry: not profiled
   edge 521 -> 525 ["Specialize":0:d5181672:5:branch]
