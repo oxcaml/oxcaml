@@ -171,6 +171,7 @@ type mode_mismatch_kind = Parameter | Return
 
 type block_path_kind =
   | Block_index
+  | Deref_pattern
 
 type block_path_bad_type_reason =
   | Flatten_floats_record
@@ -178,6 +179,7 @@ type block_path_bad_type_reason =
   | Float_array_record
   | Unboxed_record
   | Inlined_record
+  | Atomic_field
   | Private_declaration
 
 type error =
@@ -265,6 +267,8 @@ type error =
   | Exception_pattern_disallowed
   | Mixed_value_and_exception_patterns_under_guard
   | Effect_pattern_below_toplevel
+  | Deref_pattern_bad_position
+  | Deref_pattern_bad_argument
   | Invalid_continuation_pattern
   | Inlined_record_escape
   | Inlined_record_expected
@@ -1091,6 +1095,47 @@ type expected_pat_mode =
 let simple_pat_mode mode =
   { mode = With_regionality.disallow_right mode; tuple_modes = None }
 
+(* These types record the steps of a block index or dereference pattern through
+   boxed and unboxed accesses for checking in [check_block_path]. *)
+type block_access_check =
+  | Boxed_record_field of Longident.t loc * label_description
+  | Boxed_tuple_projection
+  | Block_idx_deepen of Types.mutability
+      (* Deepening a block index of this mutability *)
+  | Addr_contents of Types.mutability
+      (* The contents of an address of this mutability *)
+
+let block_access_check_mutability = function
+  | Boxed_record_field (_, label) -> label.lbl_mut
+  | Boxed_tuple_projection -> Immutable
+  | Block_idx_deepen mutability | Addr_contents mutability -> mutability
+
+type unboxed_access_check =
+  | Unboxed_product_field of Longident.t loc * unboxed_label_description
+      (* #{ ... } *)
+  | Legacy_unboxed_field of Longident.t loc * label_description
+      (* [@@unboxed] records *)
+  | Unboxed_tuple_projection
+
+(* While type checking patterns, we track some information about the boxed value
+   a deref pattern [deref_ x] would refer to in the current pattern. *)
+type deref_position =
+  { container_mode : With_regionality.l;
+    (* mode of the boxed value *)
+
+    container_loc : Location.t;
+    (* location of the pattern matching the boxed value *)
+
+    base : block_access_check;
+    (* the access into the boxed value *)
+
+    rev_unboxed : unboxed_access_check list;
+    (* the unboxed accesses from the boxed value to here, in reverse order *)
+  }
+
+let deref_position_push_unboxed_access ua pos =
+  { pos with rev_unboxed = ua :: pos.rev_unboxed }
+
 let tuple_pat_mode mode tuple_modes =
   let mode = With_regionality.disallow_right mode in
   let tuple_modes = Some (With_regionality.List.disallow_right tuple_modes) in
@@ -1744,23 +1789,26 @@ let check_atomic_loc ~loc ~env label lid =
   | Error _ -> Error.log_and_raise loc env (Modalities_on_atomic_field lid)
 
 (* Checks that a block path of kind [kind] is valid to create *)
-let check_block_path ~loc ~env kind ~mutability ba uas =
+let check_block_path ~loc ~env kind ba uas =
+  let mutability = block_access_check_mutability ba in
   let error (lid : Longident.t loc) err =
     Error.log_and_raise lid.loc env err
   in
-  (* The expected modality of the overall access. The composition of the
-     modalities along the path must be exactly this modality. *)
-  let expected_modality =
-    Typemode.block_path_expected_modalities mutability
-  in
   let check_label_access lid (label : _ gen_label_description) =
     (* Mutable paths to polymorphic fields would allow writing
-       non-polymorphic values. *)
-    if Types.is_mutable mutability && is_poly_Tpoly label.lbl_arg then
+       non-polymorphic values. Dereference patterns are not supported on
+       polymorphic fields at all: we don't want polymorphic types to be the
+       type of the value at an address. *)
+    let supported =
+      match kind with
+      | Block_index -> not (Types.is_mutable mutability)
+      | Deref_pattern -> false
+    in
+    if (not supported) && is_poly_Tpoly label.lbl_arg then
       error lid (Block_path_polymorphic_field (kind, lid.txt))
   in
   let check_boxed_access = function
-    | Baccess_field (lid, label, _) ->
+    | Boxed_record_field (lid, label) ->
       let bad_type reason =
         error lid (Block_path_bad_type (kind, reason))
       in
@@ -1775,28 +1823,43 @@ let check_block_path ~loc ~env kind ~mutability ba uas =
       | Record_inlined _ -> bad_type Inlined_record
       | Record_dummy _ ->
         Misc.fatal_error
-          "Typecore.check_block_path: dummy representation"
+          "Typecore.check_block_path: dummy record representation"
       end;
       (* Mutable paths through private types would allow writing into them, but
          reading from them is fine. This check should eventually be applied to
          unboxed private accesses, too. *)
+      (* CR address-patterns: mutable [deref_] patterns through private types
+         should be allowed, too, by binding an address that is at most [read].
+      *)
       begin match label.lbl_private with
       | Private when Types.is_mutable mutability ->
         bad_type Private_declaration
       | Private | Public -> ()
       end;
+      (* CR address-patterns: add atomic addresses for atomic fields *)
+      begin match kind with
+      | Deref_pattern when Types.is_atomic label.lbl_mut ->
+        bad_type Atomic_field
+      | Deref_pattern | Block_index -> ()
+      end;
       check_label_access lid label
-    | Baccess_block _ -> ()
+    | Boxed_tuple_projection | Block_idx_deepen _ | Addr_contents _ -> ()
   in
-  let check_unboxed_access (Uaccess_unboxed_field (lid, label, _)) =
-    check_label_access lid label
+  let check_unboxed_access = function
+    | Unboxed_product_field (lid, label) -> check_label_access lid label
+    | Legacy_unboxed_field (lid, label) -> check_label_access lid label
+    | Unboxed_tuple_projection -> ()
   in
   let boxed_modality = function
-    | Baccess_field (_, label, _) -> label.lbl_modalities
-    | Baccess_block _ -> expected_modality
+    | Boxed_record_field (_, label) -> label.lbl_modalities
+    | Boxed_tuple_projection -> Modality.Const.id
+    | Block_idx_deepen mutability | Addr_contents mutability ->
+      Typemode.block_path_expected_modalities mutability
   in
-  let unboxed_modality (Uaccess_unboxed_field (_, label, _)) =
-    label.lbl_modalities
+  let unboxed_modality = function
+    | Unboxed_product_field (_, label) -> label.lbl_modalities
+    | Legacy_unboxed_field (_, label) -> label.lbl_modalities
+    | Unboxed_tuple_projection -> Modality.Const.id
   in
   check_boxed_access ba;
   List.iter check_unboxed_access uas;
@@ -1806,7 +1869,12 @@ let check_block_path ~loc ~env kind ~mutability ba uas =
          Modality.Const.concat modality ~then_:(unboxed_modality ua))
       (boxed_modality ba) uas
   in
-  match Modality.Const.equate modality expected_modality with
+  (* The composition of the modalities along the path must be exactly the
+     expected modality of the overall access. *)
+  match
+    Modality.Const.equate modality
+      (Typemode.block_path_expected_modalities mutability)
+  with
   | Ok () -> ()
   | Error err ->
     Error.log_and_raise loc env
@@ -2002,7 +2070,13 @@ let finalize_variants p =
 type pattern_variable_kind =
   | Std_var
   | As_var
+  | Deref_var
   | Continuation_var
+
+let unused_variable_warning pv_kind name : Warnings.t =
+  match pv_kind with
+  | As_var | Deref_var -> Unused_var { name; mutated = false }
+  | Std_var | Continuation_var -> Unused_var_strict { name; mutated = false }
 
 type pattern_variable =
   {
@@ -2129,11 +2203,11 @@ let iter_pattern_variables_type_mut ~f_immut ~f_mut pvs =
     | Val_mut _ -> f_mut pv_type
     | _ -> f_immut pv_lpoly pv_type) pvs
 
-let add_pattern_variables ?check ?check_as env pv =
+let add_pattern_variables ?check env pv =
   List.fold_right
     (fun {pv_id; pv_mode; pv_value_kind; pv_type; pv_loc; pv_kind;
           pv_attributes; pv_uid; pv_lpoly} env ->
-       let check = if pv_kind=As_var then check_as else check in
+       let check = Option.map (fun check -> check pv_kind) check in
        Env.add_value ?check ~mode:pv_mode pv_id
          {val_type = pv_type; val_kind = pv_value_kind; val_lpoly = pv_lpoly;
           Types.val_loc = pv_loc;
@@ -2184,7 +2258,7 @@ let add_module_variables env module_variables =
     end
   ) env module_variables_as_list
 
-let enter_variable ?(is_module=false) ?(is_as_variable=false) tps loc name mode
+let enter_variable ?(is_module=false) ~pv_kind tps loc name mode
     ?(lpoly=Lpoly.determined [])
     ~kind ty attrs sort =
   if List.exists (fun {pv_id; _} -> Ident.name pv_id = name.txt)
@@ -2223,7 +2297,7 @@ let enter_variable ?(is_module=false) ?(is_as_variable=false) tps loc name mode
      pv_value_kind = kind;
      pv_type = ty;
      pv_loc = loc;
-     pv_kind = if is_as_variable then As_var else Std_var;
+     pv_kind;
      pv_attributes = attrs;
      pv_uid;
      pv_sort = sort;
@@ -2336,7 +2410,7 @@ and build_as_type_aux (env : Env.t) p ~mode =
     ty, mode
   in
   match p.pat_desc with
-    Tpat_alias { pattern = p1; _ } ->
+    Tpat_alias { pattern = p1; _ } | Tpat_deref { pattern = Some p1; _ } ->
      build_as_type_and_mode env p1 ~mode
   | Tpat_tuple pl ->
       let labeled_tyl =
@@ -2413,6 +2487,7 @@ and build_as_type_aux (env : Env.t) p ~mode =
       end
   | Tpat_constant _ | Tpat_unboxed_unit | Tpat_unboxed_bool _
   | Tpat_any | Tpat_var _ | Tpat_fun_layout _
+  | Tpat_deref { pattern = None; _ }
   | Tpat_array _ | Tpat_addr _ | Tpat_lazy _ ->
       p.pat_type, mode
 
@@ -2844,6 +2919,14 @@ let solve_Ppat_addr loc env (mutability : mutable_flag) expected_ty =
     (generic_instance expected_ty);
   ty_arg, arg_sort
 
+let solve_Ppat_deref env (mutability : Types.mutability) expected_ty =
+  let addr_type =
+    if Types.is_mutable mutability
+    then Predef.type_addr (generic_instance expected_ty)
+    else Predef.type_addr_imm (generic_instance expected_ty)
+  in
+  addr_type, Jkind.sort_of_jkind env (Ctype.type_jkind env addr_type)
+
 let solve_Ppat_constraint tps loc env mode sty expected_ty =
   let cty, ty, force =
     with_local_level_generalize_structure
@@ -2973,7 +3056,7 @@ let type_for_loop_like_index ~error ~loc ~env ~param ~any ~var =
           ~pv_mode:min_except_staticity
           ~pv_type:(instance Predef.type_int)
           ~pv_loc:loc
-          ~pv_as_var:false
+          ~pv_kind:Std_var
           ~pv_attributes:[]
   | _ ->
       Error.log_and_raise param.ppat_loc env error
@@ -2991,10 +3074,10 @@ let type_for_loop_index ~loc ~env ~param =
               ~pv_mode
               ~pv_type
               ~pv_loc
-              ~pv_as_var
+              ~pv_kind
               ~pv_attributes
           ->
-            let check s = Warnings.Unused_for_index s in
+            let check _ s = Warnings.Unused_for_index s in
             let pv_id = Ident.create_local txt in
             let pv_uid = Uid.mk ~current_unit:(Env.get_current_unit ()) in
             let pv =
@@ -3004,13 +3087,13 @@ let type_for_loop_index ~loc ~env ~param =
                     (Representable
                        Jkind.Sort.(of_const Const.for_loop_index));
                 pv_type; pv_loc;
-                pv_kind = if pv_as_var then As_var else Std_var;
+                pv_kind;
                 pv_attributes;
                 pv_sort = Jkind.Sort.(of_const Const.for_loop_index);
                 pv_lpoly = Lpoly.determined [];
                 }
             in
-            (pv_id, pv_uid), add_pattern_variables ~check ~check_as:check env [pv])
+            (pv_id, pv_uid), add_pattern_variables ~check env [pv])
 
 let type_comprehension_for_range_iterator_index ~loc ~env ~param tps =
   type_for_loop_like_index
@@ -3022,9 +3105,9 @@ let type_comprehension_for_range_iterator_index ~loc ~env ~param tps =
        because it can't have been referenced later so we don't need to track it
        for duplicates or anything else. *)
     ~any:Fun.id
-    ~var:(fun ~name ~pv_mode ~pv_type ~pv_loc ~pv_as_var ~pv_attributes ->
+    ~var:(fun ~name ~pv_mode ~pv_type ~pv_loc ~pv_kind ~pv_attributes ->
           enter_variable
-            ~is_as_variable:pv_as_var
+            ~pv_kind
             ~kind:
               (Val_reg
                  (Representable Jkind.Sort.(of_const Const.for_loop_index)))
@@ -3691,6 +3774,8 @@ let rec has_literal_pattern p =
   | Ppat_constraint (p, _, _)
   | Ppat_alias (p, _)
   | Ppat_addr (_, p)
+  | Ppat_deref p
+  | Ppat_alias_deref (p, _)
   | Ppat_lazy p
   | Ppat_open (_, p) ->
      has_literal_pattern p
@@ -3783,15 +3868,16 @@ let rec type_pat
   : type k . type_pat_state -> k pattern_category ->
       no_existentials: existential_restriction option ->
       pat_mode:expected_pat_mode -> mutable_flag:_ ->
+      deref_position:deref_position option ->
       penv: Pattern_env.t -> Parsetree.pattern -> type_expr ->
       Jkind.Sort.t -> k general_pattern
-  = fun tps category ~no_existentials ~pat_mode ~mutable_flag ~penv sp
-    expected_ty sort ->
+  = fun tps category ~no_existentials ~pat_mode ~mutable_flag ~deref_position
+    ~penv sp expected_ty sort ->
     let delayed () =
       Builtin_attributes.warning_scope sp.ppat_attributes
         (fun () ->
            type_pat_aux tps category ~no_existentials
-             ~pat_mode ~mutable_flag ~penv sp expected_ty sort)
+             ~pat_mode ~mutable_flag ~deref_position ~penv sp expected_ty sort)
     in
     if !Clflags.typing_recovery then
       Typing_recovery_state.with_saved_types (fun () ->
@@ -3820,15 +3906,19 @@ let rec type_pat
             pure category pat)
     else delayed ()
 
+(* [deref_position] is [Some] if a [deref_] pattern is valid at the current
+   pattern's position *)
 and type_pat_aux
   : type k . type_pat_state -> k pattern_category -> no_existentials:_ ->
          pat_mode:expected_pat_mode -> mutable_flag:mutable_flag ->
+         deref_position:deref_position option ->
          penv:Pattern_env.t -> _ -> _ -> _ -> k general_pattern
-  = fun tps category ~no_existentials ~pat_mode ~mutable_flag ~penv sp
-        expected_ty sort ->
+  = fun tps category ~no_existentials ~pat_mode ~mutable_flag ~deref_position
+        ~penv sp expected_ty sort ->
   assert (penv.in_counterexample = false);
-  let type_pat tps category ?(pat_mode=pat_mode) ?(penv=penv) =
-    type_pat tps category ~no_existentials ~pat_mode ~mutable_flag ~penv
+  let type_pat tps category ?(pat_mode=pat_mode) ?(penv=penv) ?deref_position =
+    type_pat tps category ~no_existentials ~pat_mode ~mutable_flag
+      ~deref_position ~penv
   in
   let loc = sp.ppat_loc in
   let solve_expected (x : pattern) : pattern =
@@ -3869,9 +3959,21 @@ and type_pat_aux
     let expected_tys =
       solve_Ppat_tuple ~is_unboxed ~pat_mode loc penv args expected_ty
     in
+    let container_mode = pat_mode.mode in
     let pl =
       List.map2 (fun (lbl, t, pat_mode, sort) (_, p) ->
-        lbl, type_pat tps Value ~pat_mode p t sort, sort)
+        let deref_position =
+          if is_unboxed then
+            Option.map
+              (deref_position_push_unboxed_access Unboxed_tuple_projection)
+              deref_position
+          else
+            Some { container_mode;
+                   container_loc = loc;
+                   base = Boxed_tuple_projection;
+                   rev_unboxed = [] }
+        in
+        lbl, type_pat tps Value ~pat_mode ?deref_position p t sort, sort)
         expected_tys args
     in
     let elem_tys = List.map (fun (lbl, p, _) -> lbl, p.pat_type) pl in
@@ -3910,6 +4012,30 @@ and type_pat_aux
           let error = Wrong_expected_kind(wks, Pattern, expected_ty) in
           Error.log_and_raise loc !!penv error
       in
+      let deref_position_through_label ~container_mode (rep : rep) lid
+            (label : rep gen_label_description) pos =
+        (* Unboxed fields extend the current position, if there is one. Boxed
+           fields start a new position. *)
+        match pos, record_form, rep with
+        | None, Unboxed_product, _ -> None
+        | None, Legacy, Record_unboxed -> None
+        | Some pos, Unboxed_product, _ ->
+          Some
+            (deref_position_push_unboxed_access
+               (Unboxed_product_field (lid, label)) pos)
+        | Some pos, Legacy, Record_unboxed ->
+          Some
+            (deref_position_push_unboxed_access
+               (Legacy_unboxed_field (lid, label)) pos)
+        | _, Legacy,
+          ( Record_inlined _ | Record_boxed | Record_float | Record_ufloat
+          | Record_mixed _ | Record_undetermined | Record_variable _ ) ->
+          Some { container_mode; container_loc = loc;
+                 base = Boxed_record_field (lid, label); rev_unboxed = [] }
+        | _, Legacy, Record_dummy _ ->
+          Misc.fatal_error
+            "Typecore.type_pat_aux: dummy record representation"
+      in
       let type_label_pat rep (label_lid, (label : rep gen_label_description),
                               sarg) =
         let ty_arg =
@@ -3926,9 +4052,15 @@ and type_pat_aux
           apply_left_is_contained_by is_contained_by
             ~modalities:label.lbl_modalities pat_mode.mode
         in
+        let container_mode = pat_mode.mode in
         let pat_mode = simple_pat_mode mode in
         let ty_sort = label_sort record_form label rep ~record_sort in
-        (label_lid, label, type_pat tps Value ~pat_mode sarg ty_arg ty_sort)
+        let deref_position =
+          deref_position_through_label ~container_mode rep label_lid label
+            deref_position
+        in
+        (label_lid, label,
+         type_pat tps Value ~pat_mode ?deref_position sarg ty_arg ty_sort)
       in
       let make_record_pat
             (rep : rep)
@@ -3972,6 +4104,50 @@ and type_pat_aux
       let lbl_a_list = List.map (type_label_pat rep) lbl_a_list in
       rvp @@ solve_expected (make_record_pat rep lbl_a_list ambiguity)
   in
+  (* CR address-patterns: [deref_] should be allowed while deepening an
+     [addr_] at [write] and [immutable], too. Currently, this is only
+     accepted if the ['a addr] is at least read. Similarly, [deref_] on
+     a mutable field should be allowed in records at [write], [immutable]
+     or [contended]. *)
+  let type_deref ~attrs sp1 name =
+    let q =
+      Option.map
+        (fun sp1 -> type_pat tps Value ?deref_position sp1 expected_ty sort)
+        sp1
+    in
+    let { container_mode; container_loc; base; rev_unboxed } =
+      match deref_position with
+      | Some pos -> pos
+      | None -> Error.log_and_raise loc !!penv Deref_pattern_bad_position
+    in
+    check_block_path ~loc ~env:!!penv Deref_pattern base
+      (List.rev rev_unboxed);
+    let ty_addr, addr_sort =
+      solve_Ppat_deref !!penv (block_access_check_mutability base) expected_ty
+    in
+    let is_contained_by : Mode.Hint.is_contained_by =
+      { containing = Derived_address; container = (container_loc, Pattern) }
+    in
+    let mode = apply_left_is_contained_by is_contained_by container_mode in
+    let type_expr = instance ty_addr in
+    let mode = cross_left !!penv ty_addr mode in
+    let id, uid =
+      enter_variable ~pv_kind:Deref_var tps name.loc name mode
+        ~kind:(Val_reg (Representable addr_sort)) type_expr attrs addr_sort
+    in
+    let pat_type =
+      match q with
+      | None -> instance expected_ty
+      | Some q -> q.pat_type
+    in
+    rvp { pat_desc = Tpat_deref { pattern = q; id; name; uid;
+                                  sort = addr_sort; mode; type_expr };
+          pat_loc = loc; pat_extra=[];
+          pat_type;
+          pat_attributes = sp.ppat_attributes;
+          pat_env = !!penv;
+          pat_unique_barrier = Unique_barrier.not_computed () }
+  in
   match sp.ppat_desc with
     Ppat_any ->
       rvp {
@@ -4007,8 +4183,8 @@ and type_pat_aux
         else Lpoly.determined []
       in
       let id, uid =
-        enter_variable ~lpoly tps loc name var_mode ~kind ty sp.ppat_attributes
-          sort
+        enter_variable ~pv_kind:Std_var ~lpoly tps loc name var_mode ~kind ty
+          sp.ppat_attributes sort
       in
       let pat_desc =
         if (penv : Pattern_env.t).is_lpoly
@@ -4051,8 +4227,9 @@ and type_pat_aux
              the comment on [may_contain_modules]. *)
           let sort = Jkind.Sort.(of_const Const.for_module) in
           let id, uid =
-            enter_variable tps loc v pat_mode.mode t ~is_module:true
-              ~kind:(Val_reg (Representable sort)) sp.ppat_attributes sort
+            enter_variable ~pv_kind:Std_var tps loc v pat_mode.mode t
+              ~is_module:true ~kind:(Val_reg (Representable sort))
+              sp.ppat_attributes sort
           in
           rvp {
             pat_desc = Tpat_var { id; name = v; uid; sort;
@@ -4065,11 +4242,11 @@ and type_pat_aux
             pat_unique_barrier = Unique_barrier.not_computed () }
       end
   | Ppat_alias(sq, name) ->
-      let q = type_pat tps Value sq expected_ty sort in
+      let q = type_pat tps Value ?deref_position sq expected_ty sort in
       let ty_var, mode = solve_Ppat_alias ~mode:pat_mode.mode !!penv q in
       let mode = cross_left !!penv expected_ty mode in
       let id, uid =
-        enter_variable ~is_as_variable:true
+        enter_variable ~pv_kind:As_var
           ~kind:(Val_reg (Representable sort)) tps name.loc name mode
           ty_var sp.ppat_attributes sort
       in
@@ -4221,7 +4398,7 @@ and type_pat_aux
         | Ppat_or (p1, p2) ->
             check_non_escaping p1;
             check_non_escaping p2
-        | Ppat_alias (p, _) ->
+        | Ppat_alias (p, _) | Ppat_alias_deref (p, _) ->
             check_non_escaping p
         | Ppat_constraint _ ->
             Error.log_or_raise p.ppat_loc !!penv Inlined_record_escape
@@ -4272,6 +4449,8 @@ and type_pat_aux
                | Some s ->
                  Jkind.Sort.of_const s, None
              in
+             (* CR address-patterns: in principle, immutable addresses could
+                point into constructor arguments *)
              type_pat ~pat_mode tps Value p arg.ca_type sort, jkind_to_check)
           sargs args
         |> List.split
@@ -4312,6 +4491,8 @@ and type_pat_aux
             pat_env = !!penv;
             pat_unique_barrier = Unique_barrier.not_computed () }
   | Ppat_variant(tag, sarg) ->
+      (* CR address-patterns: in principle, immutable addresses could point into
+         variants *)
       assert (tag <> Parmatch.some_private_tag);
       let constant = (sarg = None) in
       let arg_type, row, pat_type =
@@ -4390,6 +4571,7 @@ and type_pat_aux
         with_local_level begin fun () ->
           let type_pat_rec tps penv sp =
             let pat_mode = dynamic_pat_mode pat_mode in
+            (* CR address-patterns: allow deref_ in or patterns *)
             type_pat ~pat_mode tps category sp expected_ty sort ~penv
           in
           let penv1 =
@@ -4471,8 +4653,14 @@ and type_pat_aux
       let mode =
         apply_left_is_contained_by is_contained_by ~modalities pat_mode.mode
       in
+      let container_mode = pat_mode.mode in
       let pat_mode = simple_pat_mode mode in
-      let p1 = type_pat ~pat_mode tps Value sp1 ty_arg arg_sort in
+      let deref_position =
+        { container_mode; container_loc = loc;
+          base = Addr_contents mutability; rev_unboxed = [] }
+      in
+      let p1 = type_pat ~pat_mode ~deref_position tps Value sp1 ty_arg arg_sort
+      in
       rvp {
         pat_desc = Tpat_addr (mutability, arg_sort, p1);
         pat_loc = loc; pat_extra=[];
@@ -4495,7 +4683,8 @@ and type_pat_aux
           None, None, expected_ty
       in
       let p =
-        type_pat ~pat_mode tps category sp_constrained expected_ty sort
+        type_pat ~pat_mode ?deref_position tps category sp_constrained
+          expected_ty sort
       in
       let pat_type = match ty with Some ty -> ty | None -> p.pat_type in
       let extra =
@@ -4513,7 +4702,7 @@ and type_pat_aux
       let path, new_env =
         !type_open Asttypes.Fresh !!penv sp.ppat_loc lid in
       Pattern_env.set_env penv new_env;
-      let p = type_pat tps category ~penv p expected_ty sort in
+      let p = type_pat tps category ~penv ?deref_position p expected_ty sort in
       let new_env = !!penv in
       begin match Env.remove_last_open path new_env with
       | None -> assert false
@@ -4538,11 +4727,22 @@ and type_pat_aux
       }
   | Ppat_effect _ ->
       Error.log_and_raise loc !!penv Effect_pattern_below_toplevel
+  | Ppat_deref sp1 ->
+      (* CR address-patterns: print a more informative error when the argument
+         is a pattern that [as deref_ x] would accept. *)
+      begin match sp1.ppat_desc with
+      | Ppat_var name -> type_deref ~attrs:sp1.ppat_attributes None name
+      | _ ->
+          Error.log_and_raise sp1.ppat_loc !!penv Deref_pattern_bad_argument
+      end
+  | Ppat_alias_deref (sp1, name) ->
+      type_deref ~attrs:sp.ppat_attributes (Some sp1) name
   | Ppat_extension ext ->
       raise (Error_forward (Builtin_attributes.error_of_extension ext))
 
 let type_pat tps category ?no_existentials ~mutable_flag penv =
-  type_pat tps category ~no_existentials ~mutable_flag ~penv
+  type_pat tps category ~no_existentials ~mutable_flag ~deref_position:None
+    ~penv
 
 let type_pattern
     category ~lev ~pat_mode env spat expected_ty ?cont sort allow_modules
@@ -4616,10 +4816,7 @@ let type_class_arg_pattern cl_num val_env met_env l spat =
     List.fold_right
       (fun {pv_id; pv_uid; pv_type; pv_loc; pv_kind; pv_attributes; pv_sort}
         (pv, val_env, met_env) ->
-         let check s =
-           if pv_kind = As_var
-           then Warnings.Unused_var { name = s; mutated = false }
-           else Warnings.Unused_var_strict { name = s; mutated = false } in
+         let check = unused_variable_warning pv_kind in
          let id' = Ident.rename pv_id in
          let val_env =
           Env.add_value ~mode:Mode.With_regionality.legacy pv_id
@@ -4696,12 +4893,13 @@ let rec pat_tuple_arity spat =
   | Ppat_constant _ | Ppat_unboxed_unit | Ppat_unboxed_bool _
   | Ppat_interval _ | Ppat_construct _ | Ppat_variant _
   | Ppat_record _ | Ppat_record_unboxed_product _ | Ppat_array _ | Ppat_type _
-  | Ppat_addr _ | Ppat_lazy _ | Ppat_unpack _ | Ppat_extension _
-  | Ppat_effect _ ->
+  | Ppat_addr _ | Ppat_deref _ | Ppat_lazy _ | Ppat_unpack _
+  | Ppat_extension _ | Ppat_effect _ ->
       Not_local_tuple
   | Ppat_or(sp1, sp2) ->
       combine_pat_tuple_arity (pat_tuple_arity sp1) (pat_tuple_arity sp2)
-  | Ppat_constraint(p, _, _) | Ppat_open(_, p) | Ppat_alias(p, _) -> pat_tuple_arity p
+  | Ppat_constraint(p, _, _) | Ppat_open(_, p) | Ppat_alias(p, _)
+  | Ppat_alias_deref (p, _) -> pat_tuple_arity p
 
 let rec cases_tuple_arity cases =
   match cases with
@@ -4955,7 +5153,10 @@ let rec check_counter_example_pat
           in
           check_rec ~info:(decrease 5) tp expected_ty k
       end
-  | Tpat_alias { pattern = p; _ } -> check_rec ~info p expected_ty k
+  | Tpat_alias { pattern = p; _ } | Tpat_deref { pattern = Some p; _ } ->
+      check_rec ~info p expected_ty k
+  | Tpat_deref { pattern = None; _ } ->
+      check_rec ~info { tp with pat_desc = Tpat_any } expected_ty k
   | Tpat_unboxed_unit ->
       Language_extension.assert_enabled ~loc Layouts Language_extension.Stable;
       k @@
@@ -6594,7 +6795,8 @@ let shallow_iter_ppat f p =
   | Ppat_exception p | Ppat_alias (p,_)
   | Ppat_open (_,p)
   | Ppat_constraint (p,_,_)
-  | Ppat_addr (_, p) | Ppat_lazy p -> f p
+  | Ppat_addr (_, p) | Ppat_deref p | Ppat_alias_deref (p, _) | Ppat_lazy p ->
+    f p
   | Ppat_record (args, _flag) | Ppat_record_unboxed_product (args, _flag) ->
     List.iter (fun (_,p) -> f p) args
 
@@ -8697,7 +8899,18 @@ and type_expect_
         el_ty
         uas
     in
-    check_block_path ~loc ~env Block_index ~mutability:mut ba uas;
+    let path_ba =
+      match ba with
+      | Baccess_field (lid, label, _) -> Boxed_record_field (lid, label)
+      | Baccess_block _ -> Block_idx_deepen mut
+    in
+    let path_uas =
+      List.map
+        (fun (Uaccess_unboxed_field (lid, label, _)) ->
+           Unboxed_product_field (lid, label))
+        uas
+    in
+    check_block_path ~loc ~env Block_index path_ba path_uas;
     let ty = match mut with
       | Immutable -> Predef.type_idx_imm base_ty el_ty
       | Mutable { atomic = Nonatomic; mode = _ } ->
@@ -12234,11 +12447,8 @@ and map_half_typed_cases
         *)
         let cont_vars, pvs =
           List.partition (fun pv -> pv.pv_kind = Continuation_var) pvs in
-        let add_pattern_vars = add_pattern_variables
-            ~check:(fun s ->
-              Warnings.Unused_var_strict { name = s; mutated = false })
-            ~check_as:(fun s ->
-              Warnings.Unused_var { name = s; mutated = false})
+        let add_pattern_vars =
+          add_pattern_variables ~check:unused_variable_warning
         in
         let when_env = add_pattern_vars ext_env pvs in
         let when_env = add_module_variables when_env mvs in
@@ -13423,9 +13633,9 @@ and type_comprehension_clause ~loc ~comprehension_type ~container_type env
           bindings
       in
       let env =
-        let check s = Warnings.Unused_var { name = s; mutated = false } in
+        let check _ s = Warnings.Unused_var { name = s; mutated = false } in
         let pvs = tps.tps_pattern_variables in
-        add_pattern_variables ~check ~check_as:check env pvs
+        add_pattern_variables ~check env pvs
       in
       env, Texp_comp_for tbindings
   | Pcomp_when cond ->
@@ -13954,6 +14164,7 @@ let msg = Fmt.doc_printf
 
 let block_path_kind_name = function
   | Block_index -> "Block indices"
+  | Deref_pattern -> "Dereference patterns"
 
 let report_error ~loc env =
   function
@@ -14394,6 +14605,14 @@ let report_error ~loc env =
   | Effect_pattern_below_toplevel ->
       Location.errorf ~loc
         "@[Effect patterns must be at the top level of a match case.@]"
+  | Deref_pattern_bad_position ->
+      Location.errorf ~loc
+        "@[Dereference patterns must match a value stored in a record,@ \
+         a tuple or at an address.@]"
+  | Deref_pattern_bad_argument ->
+      Location.errorf ~loc
+        "@[Dereference patterns must bind a variable,@ as in %a.@]"
+        Style.inline_code "deref_ x"
   | Invalid_continuation_pattern ->
       Location.errorf ~loc
         "@[Invalid continuation pattern: only variables and _ are allowed .@]"
@@ -14651,6 +14870,7 @@ let report_error ~loc env =
       | Float_array_record -> "[@@represent_as_float_array] records"
       | Unboxed_record -> "[@@unboxed] records"
       | Inlined_record -> "inlined records"
+      | Atomic_field -> "atomic fields"
       | Private_declaration -> "private types in mutable positions"
     in
     Location.errorf ~loc
@@ -14674,10 +14894,16 @@ let report_error ~loc env =
       (block_path_kind_name kind) elements what_elements_must_do
       (Modality.Per_axis.print ax) actual
   | Block_path_polymorphic_field (Block_index, lid) ->
+    (* Block indices only reject polymorphic fields in mutable positions, so
+       they keep their own message. *)
     Location.errorf ~loc
       "Mutable block indices to polymorphic record fields@ (here %a) are \
        forbidden."
       quoted_longident lid
+  | Block_path_polymorphic_field ((Deref_pattern as kind), lid) ->
+    Location.errorf ~loc
+      "%s do not support polymorphic record fields@ (here %a)."
+      (block_path_kind_name kind) quoted_longident lid
   | Submode_failed(e, submode_reason) ->
     let Mode.With_regionality.Error (ax, _) =
       Mode.With_regionality.to_simple_error

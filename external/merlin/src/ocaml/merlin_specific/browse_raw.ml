@@ -399,8 +399,10 @@ let of_pattern_desc (type k) (desc : k pattern_desc) =
   match desc with
   | Tpat_any | Tpat_var _ | Tpat_constant _
   | Tpat_variant (_, None, _)
-  | Tpat_unboxed_bool _ | Tpat_unboxed_unit | Tpat_fun_layout _ -> id_fold
+  | Tpat_unboxed_bool _ | Tpat_unboxed_unit | Tpat_fun_layout _
+  | Tpat_deref { pattern = None; _ } -> id_fold
   | Tpat_alias { pattern = p; _ }
+  | Tpat_deref { pattern = Some p; _ }
   | Tpat_variant (_, Some p, _)
   | Tpat_addr (_, _, p)
   | Tpat_lazy p
@@ -1032,7 +1034,7 @@ let pattern_paths (type k) { Typedtree.pat_desc; pat_extra; _ } =
       -> fake_path lid_loc cstr_res cstr_name
     | Tpat_var { id; name = { loc; txt }; _ } ->
       [ (mkloc (Path.Pident id) loc, Some (Longident.Lident txt)) ]
-    | Tpat_alias { id; name; _ } ->
+    | Tpat_alias { id; name; _ } | Tpat_deref { id; name; _ } ->
       [ (reloc (Path.Pident id) name, Some (Longident.Lident name.txt)) ]
     | _ -> []
   in
