@@ -669,6 +669,7 @@ type type_descr_kind =
 type type_descriptions = type_descr_kind
 
 let in_signature_flag = 0x01
+let in_lpoly_params_flag = 0x02
 
 type t = {
   values: (lock_or_stage, value_entry, value_data) IdTbl.t;
@@ -1051,6 +1052,15 @@ let in_signature b env =
   {env with flags}
 
 let is_in_signature env = env.flags land in_signature_flag <> 0
+
+let in_lpoly_params b env =
+  let flags =
+    if b then env.flags lor in_lpoly_params_flag
+    else env.flags land (lnot in_lpoly_params_flag)
+  in
+  {env with flags}
+
+let is_in_lpoly_params env = env.flags land in_lpoly_params_flag <> 0
 
 let has_local_constraints env =
   not (StagedPath.Map.is_empty env.local_constraints)
