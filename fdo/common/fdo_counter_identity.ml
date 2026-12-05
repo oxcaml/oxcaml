@@ -39,6 +39,8 @@ module Position_hash = struct
 
   let is_function_entry t = Int32.equal (Int32.logand t 1l) 1l
 
+  let to_string t = Printf.sprintf "%08lx" t
+
   (* The entry bit lets the decoder find the call targets of the profile (which
      call sites reached which functions, unknown statically for indirect calls)
      for function reordering. *)

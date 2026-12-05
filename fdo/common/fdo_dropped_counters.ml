@@ -127,6 +127,8 @@ let print ppf t =
         (Fdo_counter.to_string counter))
     t
 
+let dump_title = "*** FDO dropped counters"
+
 let registered_in_unit = ref empty
 
 let register ~reason annotation =
