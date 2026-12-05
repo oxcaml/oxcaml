@@ -955,3 +955,46 @@
    %{target}
    (with-accepted-exit-codes 1
     (run %{deps})))))
+
+(rule
+ (alias runtest)
+ (enabled_if (= %{context_name} "main"))
+ (action
+  (copy test1.ml test1_nodynlink.ml)))
+
+(rule
+ (alias runtest)
+ (enabled_if (= %{context_name} "main"))
+ (action
+  (copy test1.mli test1_nodynlink.mli)))
+
+(rule
+ (alias   runtest)
+ (enabled_if (= %{context_name} "main"))
+ (targets test1_nodynlink_runner.exe test1_nodynlink.cmx.dump)
+ (deps test1_nodynlink.mli test1_nodynlink.ml)
+ (action
+  (setenv
+   OCAMLPARAM
+   ""
+   (run %{bin:ocamlopt.opt} %{deps} -S -O3 -g -dump-into-file -dcfg -dvectorize -dlinear -regalloc cfg -extension simd -vectorize-max-block-size 1000 -nodynlink -vectorize -o test1_nodynlink_runner.exe))))
+
+(rule
+ (alias   runtest)
+ (enabled_if (= %{context_name} "main"))
+ (action
+  (with-outputs-to
+   test1_nodynlink.output
+   (run ./test1_nodynlink_runner.exe))))
+
+(rule
+ (alias runtest)
+ (enabled_if (= %{context_name} "main"))
+ (action
+  (copy test1.expected test1_nodynlink.expected)))
+
+(rule
+ (alias runtest)
+ (enabled_if (= %{context_name} "main"))
+ (action
+   (diff test1_nodynlink.expected test1_nodynlink.output)))
