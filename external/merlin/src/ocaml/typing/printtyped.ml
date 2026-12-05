@@ -13,6 +13,12 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
+[@@@untested]
+(* Used only for debugging output: [-dtypedtree] prints the typed tree with
+   it. *)
+
 open Asttypes
 open Format
 open Lexing

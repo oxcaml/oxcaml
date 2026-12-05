@@ -12,6 +12,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (* Lattice-valued decision diagrams (LDDs), represented as a ZDD-style
    (zero-suppressed decision diagram) DAG ordered by [var] id.
    LDD = lattice-valued decision diagram; ZDD = zero-suppressed decision
@@ -57,7 +59,11 @@ module Make (V : Ordered) = struct
   let compare_var_full (a : var) (b : var) : int =
     match a.state, b.state with
     | Rigid na, Rigid nb -> V.compare na nb
-    | _ -> invalid_arg "compare_var: unexpected id collision on non-rigid vars"
+    (* Unreachable: non-rigid ids are distinct and below [rigid_var_start],
+       and rigid ids are above it, so only rigid ids collide. *)
+    | _ ->
+      invalid_arg "compare_var: unexpected id collision on non-rigid vars"
+      [@untested]
 
   let[@inline] compare_var (a : var) (b : var) : int =
     if a == b
@@ -69,7 +75,8 @@ module Make (V : Ordered) = struct
   (* --------- node helpers --------- *)
   let[@inline] is_leaf (node : node) : bool = Obj.is_int node
 
-  let _assert_axis_lattice_is_int (x : Axis_lattice.t) = (x :> int)
+  (* A static check that [Axis_lattice.t] is an [int]; never called. *)
+  let[@untested] _assert_axis_lattice_is_int (x : Axis_lattice.t) = (x :> int)
 
   module Unsafe = struct
     let[@inline] leaf_value (node : node) : Axis_lattice.t = Obj.obj node
@@ -142,7 +149,9 @@ module Make (V : Ordered) = struct
     let make_var () =
       let next = !prev_non_rigid_id + 1 in
       if next >= rigid_var_start
-      then invalid_arg "Ldd: exhausted non-rigid id range";
+      then
+        (* Needs 2^29 variables: too many for a test. *)
+        invalid_arg "Ldd: exhausted non-rigid id range" [@untested];
       prev_non_rigid_id := next;
       let v = { id = next; state = Unsolved; var_node = bot } in
       (* [var_node] is the node representing the variable itself:
@@ -164,7 +173,9 @@ module Make (V : Ordered) = struct
             (fun (v : t) ->
               match v.state with
               | Rigid name' -> name == name' || V.compare name name' = 0
-              | Unsolved | Solved _ -> false)
+              (* Unreachable: [rigid_tbl] only holds rigid variables, which
+                 are never solved. *)
+              | Unsolved | Solved _ -> false [@untested])
             vars
         with
         | Some v -> v
@@ -202,7 +213,10 @@ module Make (V : Ordered) = struct
         let lo' = canonicalize ~hi:hi_block.lo ~lo:lo_block.lo in
         let hi1 =
           if lo_block.hi == bot
-          then hi_block.hi
+          then
+            (* Unreachable: [node_raw] never builds a node whose [hi] is
+               [bot]. *)
+            hi_block.hi [@untested]
           else canonicalize ~hi:hi_block.hi ~lo:lo_block.hi
         in
         let hi' =
@@ -236,7 +250,11 @@ module Make (V : Ordered) = struct
     in
     let leaf_val = Unsafe.leaf_value lo in
     if Axis_lattice.equal leaf_val Axis_lattice.bot
-    then hi
+    then
+      (* Unreachable: [canonicalize] handles a [bot] [lo] itself, and
+         [join_with_leaf] returns early for a [bot] leaf. *)
+      hi
+      [@untested]
     else if Axis_lattice.leq (up0 hi) leaf_val
     then bot
     else aux ~hi leaf_val
@@ -277,7 +295,12 @@ module Make (V : Ordered) = struct
         let lo' = aux leaf_value block.lo in
         let hi' = canonicalize_right_leaf ~hi:block.hi ~lo:(leaf leaf_value) in
         if lo' == block.lo && hi' == block.hi
-        then node
+        then
+          (* Unreachable: [aux] only runs when [leaf_value] is not below
+             [down0 node], the leaf at the end of the [lo] chain, so the [lo]
+             chain always changes. *)
+          node
+          [@untested]
         else node_raw block.v lo' hi'
     in
     if Axis_lattice.equal leaf_value Axis_lattice.top
@@ -358,7 +381,9 @@ module Make (V : Ordered) = struct
 
   let min_top_var (a : node) (b : node) : var =
     match top_var a, top_var b with
-    | None, None -> invalid_arg "Ldd.imply: expected a non-leaf node"
+    (* Unreachable: [imply_rec] handles two leaves itself. *)
+    | None, None ->
+      invalid_arg "Ldd.imply: expected a non-leaf node" [@untested]
     | Some v, None | None, Some v -> v
     | Some v1, Some v2 -> if compare_var v1 v2 <= 0 then v1 else v2
 
@@ -373,9 +398,12 @@ module Make (V : Ordered) = struct
       else if order = 0
       then block.lo, join block.lo block.hi
       else
-        let lo_bot, lo_top = split_on_var v block.lo in
-        let hi_bot, hi_top = split_on_var v block.hi in
-        node block.v ~lo:lo_bot ~hi:hi_bot, node block.v ~lo:lo_top ~hi:hi_top
+        (* Unreachable: [imply_rec] splits on the least top variable of its
+           arguments, and variables below a node are greater than its own. *)
+        (let lo_bot, lo_top = split_on_var v block.lo in
+         let hi_bot, hi_top = split_on_var v block.hi in
+         node block.v ~lo:lo_bot ~hi:hi_bot, node block.v ~lo:lo_top ~hi:hi_top)
+        [@untested]
 
   let rec imply_rec (a : node) (b : node) : node =
     if a == b || a == bot || b == top
@@ -473,7 +501,10 @@ module Make (V : Ordered) = struct
       [assign_bot ~var (inline_solved_vars w)]. *)
   let rec assign_bot_inline ~(var : var) (node : node) : node =
     if var.id > Var.rigid_var_start
-    then assign_bot ~var (inline_solved_vars node)
+    then
+      (* Unreachable: only [solve_lfp] calls this, with an unsolved (so
+         non-rigid) variable. *)
+      assign_bot ~var (inline_solved_vars node) [@untested]
     else if is_leaf node
     then node
     else
@@ -581,8 +612,9 @@ module Make (V : Ordered) = struct
     is_leaf node
 
   (* --------- polynomial-style pretty printer --------- *)
-  let to_named_terms_with (pp_unsolved : var -> string) (node : node) :
-      (Axis_lattice.t * string list) list =
+  (* The printers are only used for debugging output ([-ikinds-debug]). *)
+  let[@untested] to_named_terms_with (pp_unsolved : var -> string) (node : node)
+      : (Axis_lattice.t * string list) list =
     let rec aux (acc_vars : string list) (node : node)
         (acc_terms : (Axis_lattice.t * string list) list) =
       if is_leaf node
@@ -605,7 +637,8 @@ module Make (V : Ordered) = struct
     in
     aux [] (inline_solved_vars node) [] |> List.rev
 
-  let to_named_terms (node : node) : (Axis_lattice.t * string list) list =
+  let[@untested] to_named_terms (node : node) :
+      (Axis_lattice.t * string list) list =
     to_named_terms_with
       (fun v ->
         match v.state with
@@ -615,7 +648,7 @@ module Make (V : Ordered) = struct
           failwith "solved vars should not appear after inline_solved_vars")
       node
 
-  let pp (w : node) : string =
+  let[@untested] pp (w : node) : string =
     let pp_coeff = Axis_lattice.to_string in
     (* Aggregate duplicate rigid var-sets by join on coefficients. *)
     let tbl : (string list, Axis_lattice.t) Hashtbl.t = Hashtbl.create 16 in
@@ -703,7 +736,7 @@ module Make (V : Ordered) = struct
     map_rigid_rec f (inline_solved_vars node)
 
   (* --------- structural debug printer --------- *)
-  let pp_debug (node : node) : string =
+  let[@untested] pp_debug (node : node) : string =
     let pp_coeff = Axis_lattice.to_string in
     let b = Buffer.create 1024 in
     let[@inline] hash_node (n : node) : int =

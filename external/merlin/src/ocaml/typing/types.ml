@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (* Representation of types and declarations *)
 
 open Allowance
@@ -56,7 +58,8 @@ module Rigid_name = struct
       | _, Provenance _ -> 1
       | Unknown x, Unknown y -> Shape.Uid.compare x y
 
-  let to_string = function
+  (* Only used by the debug printers of [Ldd]. *)
+  let[@untested] to_string = function
     | Atom { constr; arg_index } ->
       let constr_s = Format_doc.asprintf "%a" Path.print constr in
       Printf.sprintf "%s.%d" constr_s arg_index
@@ -100,7 +103,8 @@ type type_ikind = constructor_ikind_entry
 
 let ikinds_todo (message : string) : type_ikind =
   if !Clflags.ikinds_debug then
-    Format.eprintf "[ikinds-todo] %s@." message;
+    (* Debugging output *)
+    (Format.eprintf "[ikinds-todo] %s@." message [@untested]);
   No_constructor_ikind message
 
 type atomic =
@@ -463,18 +467,23 @@ module Separability = struct
   let compare m1 m2 = compare (rank m1) (rank m2)
   let max m1 m2 = if rank m1 >= rank m2 then m1 else m2
 
-  let print ppf = function
+  (* Debugging printers, unused by the compiler *)
+  let[@untested] print ppf = function
     | Ind -> Format.fprintf ppf "Ind"
     | Sep -> Format.fprintf ppf "Sep"
     | Deepsep -> Format.fprintf ppf "Deepsep"
 
-  let print_signature ppf modes =
+  let[@untested] print_signature ppf modes =
     let pp_sep ppf () = Format.fprintf ppf ",@," in
     Format.fprintf ppf "@[(%a)@]"
       (Format.pp_print_list ~pp_sep print) modes
 
   let default_signature ~arity =
-    let default_mode = if Config.flat_float_array then Deepsep else Ind in
+    let default_mode =
+      if Config.flat_float_array then Deepsep
+      else (* Only in -no-flat-float-array configurations *)
+        (Ind [@untested])
+    in
     Misc.replicate_list default_mode arity
 end
 
@@ -844,7 +853,8 @@ module Make_wrapped(Wrap : Wrap) = struct
          match sort_of_signature_item item with
          | Fixed sort -> Some sort
          | Absent_at_runtime -> None
-         | Unknown _ -> Misc.fatal_error "unrepresentable signature item")
+         | Unknown _ -> Misc.fatal_error "unrepresentable signature item"
+           [@untested] (* Unreachable: callers pass representable items *))
       items
     |> Array.of_list
 end
@@ -1012,11 +1022,13 @@ let equal_mixed_product_shape_up_to_scannable_axes r1 r2 = r1 == r2 ||
 
 let equal_constructor_representation_up_to_scannable_axes r1 r2 = r1 == r2 ||
   match r1, r2 with
-  | Constructor_uniform_value, Constructor_uniform_value -> true
+  (* Unreachable: equal constant constructors are caught by [r1 == r2]. *)
+  | Constructor_uniform_value, Constructor_uniform_value -> true [@untested]
   | Constructor_mixed mx1, Constructor_mixed mx2 ->
       equal_mixed_product_shape_up_to_scannable_axes mx1 mx2
-  | Constructor_immediate_all_void, Constructor_immediate_all_void -> true
-  | Constructor_undetermined, Constructor_undetermined -> true
+  | Constructor_immediate_all_void, Constructor_immediate_all_void ->
+      true [@untested]
+  | Constructor_undetermined, Constructor_undetermined -> true [@untested]
   (* [Constructor_variable] only appears in the typedtree, never in a decl. *)
   | Constructor_variable _, _ | _, Constructor_variable _ ->
       Misc.fatal_error
@@ -1028,8 +1040,9 @@ let equal_constructor_representation_up_to_scannable_axes r1 r2 = r1 == r2 ||
 
 let equal_variant_representation_up_to_scannable_axes r1 r2 = r1 == r2 ||
   match r1, r2 with
+  (* Unreachable: equal constant constructors are caught by [r1 == r2]. *)
   | Variant_unboxed, Variant_unboxed ->
-      true
+      true [@untested]
   | Variant_boxed layouts1, Variant_boxed layouts2 ->
       Misc.Stdlib.Array.equal
         (fun l1 l2 -> match l1, l2 with
@@ -1042,8 +1055,8 @@ let equal_variant_representation_up_to_scannable_axes r1 r2 = r1 == r2 ||
         layouts1
         layouts2
   | Variant_extensible, Variant_extensible ->
-      true
-  | Variant_with_null, Variant_with_null -> true
+      true [@untested]
+  | Variant_with_null, Variant_with_null -> true [@untested]
   | (Variant_unboxed | Variant_boxed _ | Variant_extensible | Variant_with_null), _ ->
       false
 
@@ -1178,9 +1191,11 @@ let item_visibility = function
   | Sig_jkind (_, _, vis) -> vis
 
 let item_mentionability = function
-  | Sig_module (_, _, _, _, _, ment) -> ment
+  | Sig_module (_, _, _, _, _, ment) -> ment [@untested]
+    (* Not reached: needs the mentionability of a module item here *)
   | Sig_value _ | Sig_type _ | Sig_typext _ | Sig_modtype _ | Sig_class _
-  | Sig_class_type _ | Sig_jkind _ -> Mentionable
+  | Sig_class_type _ | Sig_jkind _ -> Mentionable [@untested]
+    (* Not reached: needs the mentionability of a non-module item here *)
 
 let rec bound_value_identifiers = function
     [] -> []
@@ -1208,7 +1223,8 @@ type arg_signature = {
   arg_block_idx : int;
 }
 
-let rec mixed_block_element_to_string = function
+(* Only used by [Printtyped] *)
+let[@untested] rec mixed_block_element_to_string = function
   | Scannable _ -> "Scannable"
   | Float_boxed -> "Float_boxed"
   | Float32 -> "Float32"
@@ -1381,7 +1397,8 @@ let with_type_mark f =
             List.iter
               (fun ty -> ty.scope <- ty.scope land ((-1) lxor mark))
               marked
-        | Hash _ -> ()
+        (* Unreachable: [mk] is a [Mark] *)
+        | Hash _ -> () [@untested]
       end
   | [] ->
       (* When marks are exhausted, fall back to using a hash table *)
@@ -1423,8 +1440,10 @@ module Transient_expr = struct
     | Tunivar { name; _ } ->
       set_desc ty (Tunivar { name; jkind = jkind' })
     | Tof_kind _ ->
-      set_desc ty (Tof_kind jkind')
+      set_desc ty (Tof_kind jkind') [@untested]
+        (* Not reached: needs set_jkind on a Tof_kind *)
     | _ -> Misc.fatal_error "set_jkind called on non-Tvar/Tunivar/Tof_kind"
+      [@untested] (* Unreachable: called on variables and kinds only *)
   let get_scope ty = ty.scope land scope_mask
   let get_marks ty = ty.scope lsr 27
   let set_scope ty sc =
@@ -1517,7 +1536,10 @@ let best_effort_compare_type_expr te1 te2 =
         | Tof_kind _ -> 8
         | Trepr (_, _) -> 9
         (* Types we should never see *)
-        | Tlink _ -> Misc.fatal_error "Tlink encountered in With_bounds_types"
+        (* Unreachable: [get_desc] follows links. *)
+        | Tlink _ ->
+          Misc.fatal_error "Tlink encountered in With_bounds_types"
+          [@untested]
       in
       match get_desc te1, get_desc te2 with
       | Ttuple elts1, Ttuple elts2
@@ -1895,6 +1917,8 @@ let snapshot () =
 
 let rec rev_log accu = function
     Unchanged -> accu
+  (* Unreachable: [rev_log] invalidates the cells it reads, and [backtrack]
+     only calls it on a valid chain, which ends with [Unchanged]. *)
   | Invalid -> assert false
   | Change (ch, next) ->
       let d = !next in

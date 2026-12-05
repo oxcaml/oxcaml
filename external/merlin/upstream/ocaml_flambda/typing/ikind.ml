@@ -12,6 +12,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (* Global feature toggles for ikinds. These are intended to be easy to flip
    while iterating on performance or correctness. *)
 (* CR jujacobs: remove toggles in the final version. *)
@@ -28,7 +30,9 @@ let reset_constructor_ikind_on_substitution = false
 module Ldd = Types.Ldd
 
 let instance_poly_for_jkind' =
-  ref (fun _univars _ty -> Misc.fatal_error "instance_poly_for_jkind")
+  (* Replaced by [Ctype] when it is initialised. *)
+  ref (fun _univars _ty ->
+      (Misc.fatal_error "instance_poly_for_jkind" [@untested]))
 
 let fresh_unknown_uid () : Types.Uid.t =
   let current_unit =
@@ -146,9 +150,13 @@ module Solver = struct
     | Normal
     | Round_up
 
+  (* Only called on the uids of declarations whose bound check failed, which
+     are those of definitions: internal uids belong to approximations, which are
+     not checked, and the bound of an unboxed version (a product of [any]s)
+     never fails. *)
   let rec uid_is_reliable_identity = function
-    | Types.Uid.Internal -> false
-    | Types.Uid.Unboxed_version uid -> uid_is_reliable_identity uid
+    | Types.Uid.Internal -> false [@untested]
+    | Types.Uid.Unboxed_version uid -> uid_is_reliable_identity uid [@untested]
     | Types.Uid.Compilation_unit _ | Types.Uid.Item _ | Types.Uid.Predef _ ->
       true
 
@@ -158,7 +166,8 @@ module Solver = struct
      repeated kind computations, as well as to make circular types work. *)
   module TyTbl = Btype.TypeHash
 
-  let constr_to_string (path : Path.t) : string =
+  (* Only used in an unreachable error message. *)
+  let[@untested] constr_to_string (path : Path.t) : string =
     Format_doc.asprintf "%a" Path.print path
 
   (* Hash table for caching constructor kinds. *)
@@ -261,7 +270,9 @@ module Solver = struct
         | Some decl_uid, Some env, Types.Tconstr (path, _, _)
           when uid_is_reliable_identity decl_uid -> (
           match Env.find_type path env with
-          | exception Not_found -> false
+          (* Unreachable: the types written in a declaration are bound in the
+             environment it's checked in. *)
+          | exception Not_found -> false [@untested]
           | decl -> Types.Uid.equal decl_uid decl.type_uid)
         | None, _, _ | Some _, None, _ | Some _, Some _, _ -> false
       in
@@ -369,7 +380,9 @@ module Solver = struct
           | Param _ | Provenance _ | Unknown _ -> rigid_name ctx name
           | KAtom kpath -> (
             match ctx.env with
-            | None -> rigid_name ctx name
+            (* Unreachable: without an environment, constructors have
+               identity polynomials, which only have atoms of themselves. *)
+            | None -> rigid_name ctx name [@untested]
             | Some env -> (
               match Env.find_jkind kpath env with
               | exception Not_found -> rigid_name ctx name
@@ -390,7 +403,10 @@ module Solver = struct
               then base_poly
               else if arg_index - 1 < Array.length coeffs_poly
               then coeffs_poly.(arg_index - 1)
-              else rigid_name ctx name
+              else
+                (* Unreachable: an atom names a parameter of its
+                   constructor. *)
+                rigid_name ctx name [@untested]
         in
         let rehydrate poly = Ldd.map_rigid instantiate poly in
         let base_rhs = rehydrate base in
@@ -430,9 +446,11 @@ module Solver = struct
               | Types.Tvar { jkind; _ } ->
                 Ldd.meet (Ldd.node_of_var var) (ckind_of_jkind ctx jkind)
               | Types.Tunivar _ ->
+                (* Unreachable: type parameters are never universal
+                   variables. *)
                 Misc.fatal_error
                   ("Ikind.type_declaration_ikind_of_jkind: "
-                 ^ "unexpected Tunivar in parameter list")
+                 ^ "unexpected Tunivar in parameter list") [@untested]
               | _ -> Ldd.node_of_var var
             in
             TyTbl.add ctx.ty_to_kind ty param_kind)
@@ -450,11 +468,13 @@ module Solver = struct
         let coeffs_rhs = Array.of_list coeffs_rhs_list in
         if Array.length coeff_vars <> Array.length coeffs_rhs
         then
+          (* Unreachable: [decompose_into_linear_terms] gives a coefficient
+             for each variable of the universe. *)
           failwith
             (Printf.sprintf
                "jkind_solver: coeffs mismatch for constr %s (length %d vs %d)"
                (constr_to_string path) (Array.length coeff_vars)
-               (Array.length coeffs_rhs));
+               (Array.length coeffs_rhs)) [@untested];
         if abstract
         then (
           (* For abstract types we solve the solver variables using
@@ -502,7 +522,9 @@ module Solver = struct
         | arg :: rest ->
           let arg_kind = kind ~use_tables:true arg_ctx arg in
           loop (Ldd.join acc (Ldd.meet arg_kind coeffs.(i))) rest (i + 1)
-        | [] -> failwith "Missing arg"
+        (* Unreachable: types are applied to as many arguments as their
+           constructor has coefficients. *)
+        | [] -> failwith "Missing arg" [@untested]
     in
     loop base args 0
 
@@ -643,8 +665,10 @@ module Solver = struct
     | Types.Tarrow (_lbl, _t1, _t2, _commu) ->
       (* Arrows use the dedicated per-axis bounds (no with-bounds). *)
       self_provenance (Ldd.const Axis_lattice.arrow)
-    | Types.Tlink _ -> failwith "Tlink shouldn't appear in kind"
-    | Types.Tsubst _ -> failwith "Tsubst shouldn't appear in kind"
+    (* Unreachable: [get_desc] follows links, substitutions only exist while
+       copying, and fields and [Tnil] only occur inside objects. *)
+    | Types.Tlink _ -> failwith "Tlink shouldn't appear in kind" [@untested]
+    | Types.Tsubst _ -> failwith "Tsubst shouldn't appear in kind" [@untested]
     | Types.Trepr (ty, _sort_vars) -> kind ~use_tables:true ctx ty
     | Types.Tpoly (ty, univars) ->
       (* CR ikinds: this is sound but not fully precise.
@@ -660,8 +684,8 @@ module Solver = struct
     | Types.Tbox t ->
       let base = self_provenance (Ldd.const Axis_lattice.mutable_data) in
       Ldd.join base (kind ~use_tables:true child_ctx t)
-    | Types.Tfield _ -> failwith "Tfield shouldn't appear in kind"
-    | Types.Tnil -> failwith "Tnil shouldn't appear in kind"
+    | Types.Tfield _ -> failwith "Tfield shouldn't appear in kind" [@untested]
+    | Types.Tnil -> failwith "Tnil shouldn't appear in kind" [@untested]
     | Types.Tquote _ | Types.Tsplice _ | Types.Tquote_eval _ ->
       (* Treat quoted/spliced/evaluated quoted types conservatively as
          boxed values. *)
@@ -731,7 +755,9 @@ let constructor_ikind ~base ~coeffs : Types.constructor_ikind =
   done;
   ({ Types.base; coeffs } : Types.constructor_ikind)
 
-let pp_coeffs (coeffs : Ldd.node array) : string =
+(* [pp_coeffs], [origin_suffix_of] and [pp_axes] are only used for the
+   debugging output of [-ikinds-debug]. *)
+let[@untested] pp_coeffs (coeffs : Ldd.node array) : string =
   coeffs |> Array.map Ldd.pp |> Array.to_list |> String.concat "; "
 
 let with_ikinds_enabled (f : unit -> Types.constructor_ikind) : Types.type_ikind
@@ -740,9 +766,11 @@ let with_ikinds_enabled (f : unit -> Types.constructor_ikind) : Types.type_ikind
   then Types.ikinds_todo "ikinds disabled"
   else Types.Constructor_ikind (f ())
 
-let origin_suffix_of = function None -> "" | Some o -> " origin=" ^ o
+let[@untested] origin_suffix_of = function
+  | None -> ""
+  | Some o -> " origin=" ^ o
 
-let pp_axes (axes : Jkind_axis.Axis.packed list) : string =
+let[@untested] pp_axes (axes : Jkind_axis.Axis.packed list) : string =
   axes
   |> List.map (fun (Jkind_axis.Axis.Pack ax) -> Jkind_axis.Axis.name ax)
   |> String.concat ", "
@@ -753,12 +781,16 @@ let pp_axis_name ppf axis = Format_doc.fprintf ppf "%s" (axis_name axis)
 
 let pp_axis_list_prose ppf (axes : Jkind_axis.Axis.packed list) =
   match axes with
-  | [] -> Format_doc.fprintf ppf "<none>"
+  (* Unreachable: only given the [violating_axes] of an error, which are not
+     empty. *)
+  | [] -> Format_doc.fprintf ppf "<none>" [@untested]
   | [axis] -> pp_axis_name ppf axis
   | [axis1; axis2] ->
     Format_doc.fprintf ppf "%a and %a" pp_axis_name axis1 pp_axis_name axis2
   | _ ->
     let rec split_last = function
+      (* Unreachable: [axes] has at least three elements, and [split_last]
+         stops at one. *)
       | [] -> assert false
       | [last] -> [], last
       | x :: xs ->
@@ -933,11 +965,17 @@ let provenance_residuals ~provenances ~violating_axes ~sub_poly ~super_poly =
                 |> List.map Axis_lattice.axis_number_to_axis_packed
                 |> axes_in_violation_order ~violating_axes
               in
-              (* [round_down] under-approximation can leave a residual
-                 non-top only on non-violating axes; such an entry has no
-                 axes left to report. *)
               match axes with
-              | [] -> None
+              (* Unreachable: [mode_bounds], the [round_down] of
+                 [Ldd.imply coeff super_poly], is the meet over the
+                 assignments of bot or top to the variables of the
+                 implication at each assignment (see [Ldd.imply_rec]). So
+                 it is non-top on an axis only if [coeff] exceeds
+                 [super_poly] on that axis at some assignment. [coeff] is
+                 [sub_poly] with the provenance variables assigned, so
+                 [sub_poly] exceeds [super_poly] on that axis too, and
+                 [Ldd.leq_with_reason] put it in [violating_axes]. *)
+              | [] -> None [@untested]
               | _ :: _ -> Some { provenance; mode_bounds; axes })
     in
     (* [raw_bounds_by_id] holds, per surviving raw entry, its requirement
@@ -958,7 +996,10 @@ let provenance_residuals ~provenances ~violating_axes ~sub_poly ~super_poly =
     let find_provenance id =
       match Hashtbl.find_opt provenances_by_id id with
       | Some provenance -> provenance
-      | None -> raise (Missing_provenance_parent id)
+      | None ->
+        (* Unreachable: the parents of provenances are registered with
+           them. *)
+        raise (Missing_provenance_parent id) [@untested]
     in
     (* An enclosing entry only explains a nested requirement it ENTAILS:
        same axis and an at-least-as-strong required value. Requirements
@@ -1127,6 +1168,8 @@ let label_mutability_contribution (type rep)
   | Unboxed_product, Mutable { atomic = Atomic; _ } ->
     Misc.fatal_error
       "Ikind.label_mutability_contribution: atomic label in an unboxed record"
+    [@untested]
+(* Unreachable: unboxed records have no atomic fields *)
 
 let sum_record_label_contributions (type rep)
     ~(record_form : rep Data_types.record_form) ~(ctx : Solver.ctx)
@@ -1171,7 +1214,8 @@ let local_var_bounds (ctx : Solver.ctx)
         match Types.get_desc ty with
         | Types.Tvar { jkind; _ } | Types.Tunivar { jkind; _ } ->
           Solver.ckind_of_jkind ctx jkind
-        | _ -> Ldd.const Axis_lattice.top
+        (* Unreachable: [collect_type_vars] only collects variables. *)
+        | _ -> Ldd.const Axis_lattice.top [@untested]
       in
       Hashtbl.replace bounds id bound)
     local_vars;
@@ -1250,8 +1294,14 @@ let make_gadt_payload_projector ~(decl_params : Types.type_expr list)
                 then
                   match Hashtbl.find_opt local_var_bounds id with
                   | Some bound -> bound
-                  | None -> Ldd.const Axis_lattice.top
-                else Solver.node_of_name ctx name)
+                  (* Unreachable: [local_var_bounds] has every local
+                     variable. *)
+                  | None -> Ldd.const Axis_lattice.top [@untested]
+                else
+                  (* Unreachable: the variables of payload types are local
+                     (the universal variables of polymorphic fields are
+                     instantiated with [Tof_kind]s, not variables). *)
+                  Solver.node_of_name ctx name [@untested])
             | Ldd.Name.Unknown _ | Ldd.Name.Provenance _ | Ldd.Name.Atom _
             | Ldd.Name.KAtom _ ->
               Solver.node_of_name ctx name
@@ -1260,8 +1310,11 @@ let make_gadt_payload_projector ~(decl_params : Types.type_expr list)
             let raw_kind = Solver.kind ~use_tables:true ctx ty in
             Ldd.map_rigid map_name raw_kind
       | _ ->
+        (* Unreachable: [Typedecl] checks the result types of
+           constructors. *)
         failwith
-          "ikind: expected GADT constructor result to be a type constructor")
+          "ikind: expected GADT constructor result to be a type constructor"
+        [@untested])
 
 let type_decl_allows_any_crossing (decl : Types.type_declaration) =
   match decl.type_kind with
@@ -1391,24 +1444,27 @@ let lookup_of_env ~(env : Env.t) (path : Path.t) : Solver.constr_decl =
       | Types.Constructor_ikind { base; coeffs } when !Clflags.ikinds ->
         Solver.Poly (base, coeffs)
       | Types.No_constructor_ikind reason ->
-        if !Clflags.ikinds_debug then Format.eprintf "[ikind-miss] %s@." reason;
+        if !Clflags.ikinds_debug
+        then Format.eprintf "[ikind-miss] %s@." reason [@untested];
         fallback ()
-      | Types.Constructor_ikind _ -> fallback ()
+      (* Unreachable: with [-no-ikinds] the solver doesn't run. *)
+      | Types.Constructor_ikind _ -> fallback () [@untested]
     in
     (if !Clflags.ikinds_debug
      then
-       let ikind_msg =
-         match ikind with
-         | Solver.Ty _ -> "Ty"
-         | Solver.Poly (base, coeffs) ->
-           let coeffs =
-             coeffs |> Array.map Ldd.pp |> Array.to_list |> String.concat "; "
-           in
-           Format.asprintf "Poly(base=%s; coeffs=[%s])" (Ldd.pp base) coeffs
-       in
-       Format.eprintf "[ikind] %a: %s@."
-         (Format_doc.compat Path.print)
-         path ikind_msg);
+       (let ikind_msg =
+          match ikind with
+          | Solver.Ty _ -> "Ty"
+          | Solver.Poly (base, coeffs) ->
+            let coeffs =
+              coeffs |> Array.map Ldd.pp |> Array.to_list |> String.concat "; "
+            in
+            Format.asprintf "Poly(base=%s; coeffs=[%s])" (Ldd.pp base) coeffs
+        in
+        Format.eprintf "[ikind] %a: %s@."
+          (Format_doc.compat Path.print)
+          path ikind_msg)
+       [@untested]);
     ikind
 
 (* Package the above into a full evaluation context. *)
@@ -1439,17 +1495,18 @@ let type_declaration_ikind_gated ~(env : Env.t option) ~(path : Path.t) :
       let ikind = type_declaration_ikind ~env ~path in
       (if !Clflags.ikinds_debug
        then
-         let stored_jkind =
-           match env with
-           | None -> "?"
-           | Some env -> (
-             match Env.find_type path env with
-             | exception Not_found -> "?"
-             | _decl -> "<stored-jkind>")
-         in
-         Format.eprintf "[ikind] %a: stored=%s, base=%s, coeffs=[%s]@."
-           (Format_doc.compat Path.print)
-           path stored_jkind (Ldd.pp ikind.base) (pp_coeffs ikind.coeffs));
+         (let stored_jkind =
+            match env with
+            | None -> "?"
+            | Some env -> (
+              match Env.find_type path env with
+              | exception Not_found -> "?"
+              | _decl -> "<stored-jkind>")
+          in
+          Format.eprintf "[ikind] %a: stored=%s, base=%s, coeffs=[%s]@."
+            (Format_doc.compat Path.print)
+            path stored_jkind (Ldd.pp ikind.base) (pp_coeffs ikind.coeffs))
+         [@untested]);
       ikind)
 
 let type_declaration_ikind_of_jkind ~(env : Env.t option)
@@ -1468,7 +1525,7 @@ let type_declaration_ikind_of_jkind ~(env : Env.t option)
       if !Clflags.ikinds_debug
       then
         Format.eprintf "[ikind] from jkind: base=%s; coeffs=[%s]@."
-          (Ldd.pp payload.base) (pp_coeffs payload.coeffs);
+          (Ldd.pp payload.base) (pp_coeffs payload.coeffs) [@untested];
       payload)
 
 let predef_ikind_of_jkind ~params type_jkind =
@@ -1577,7 +1634,8 @@ let check_mode_crossing_polys ~origin:_ ~sub_jkind:_ ~super_jkind ~printing_env
          })
 
 let subjkind_error_with_provenance_residuals = function
-  | Jkind_error _ -> None
+  (* Unreachable: only called on the result of [check_mode_crossing_polys]. *)
+  | Jkind_error _ -> None [@untested]
   | Mode_crossing_error
       ({ sub_poly; super_poly; provenances; violating_axes; _ } as error) -> (
     match
@@ -1602,13 +1660,15 @@ let subjkind_errors_have_same_violating_axes error1 error2 =
   | ( Mode_crossing_error { violating_axes = axes1; _ },
       Mode_crossing_error { violating_axes = axes2; _ } ) ->
     same_axis_set axes1 axes2
-  | Jkind_error _, _ | _, Jkind_error _ -> false
+  (* Unreachable: only called on results of [check_mode_crossing_polys]. *)
+  | Jkind_error _, _ | _, Jkind_error _ -> false [@untested]
 
 let best_effort_provenance_error ~fallback_error ~origin ~sub_jkind ~super_jkind
     ~printing_env actual_error make_polys =
   let fallback error =
     match fallback_error () with
-    | None -> Error error
+    (* Unreachable: [check_bound]'s [fallback_error] always gives an error. *)
+    | None -> Error error [@untested]
     | Some fallback_error -> Error fallback_error
   in
   let select_provenance_error () =
@@ -1625,11 +1685,13 @@ let best_effort_provenance_error ~fallback_error ~origin ~sub_jkind ~super_jkind
   let provenance_error =
     match select_provenance_error () with
     | provenance_error -> provenance_error
+    (* Unreachable: computing the provenance raises no exception (the
+       [failwith]s of this file are unreachable). *)
     | exception
         ((Misc.Fatal_error | Stack_overflow | Out_of_memory | Sys.Break) as exn)
       ->
-      raise exn
-    | exception _ -> None
+      raise exn [@untested]
+    | exception _ -> None [@untested]
   in
   match provenance_error with
   | None -> fallback actual_error
@@ -1652,11 +1714,15 @@ let sub_jkind_l ?(allow_any_crossing = false) ?origin
     in
     if allow_any_crossing
     then (
-      (if !Clflags.ikinds_debug
-       then
-         let origin_suffix = origin_suffix_of origin in
-         Format.eprintf "[ikind-subjkind] call%s allow_any=true@." origin_suffix);
-      Ok ())
+      ((* Unreachable: with ikinds, [check_bound] handles [allow_any_crossing]
+         itself, and no other caller passes it. *)
+       (if !Clflags.ikinds_debug
+        then
+          let origin_suffix = origin_suffix_of origin in
+          Format.eprintf "[ikind-subjkind] call%s allow_any=true@."
+            origin_suffix);
+       Ok ())
+      [@untested])
     else
       let subcheck_polys = compute_subcheck_polys ~context env sub super in
       match
@@ -1666,7 +1732,7 @@ let sub_jkind_l ?(allow_any_crossing = false) ?origin
       | Ok () -> Ok ()
       | Error ikind_error -> (
         if !Clflags.ikinds_debug
-        then Error ikind_error
+        then Error ikind_error [@untested]
         else
           match
             Jkind.sub_jkind_l ~allow_any_crossing ~type_equal ~context env sub
@@ -1705,7 +1771,9 @@ let check_bound ?(allow_any_crossing = false) ?origin ~decl_uid_under_check
             let violating_axes =
               match actual_error with
               | Mode_crossing_error { violating_axes; _ } -> violating_axes
-              | Jkind_error _ -> []
+              (* Unreachable: [actual_error] comes from
+                 [check_mode_crossing_polys]. *)
+              | Jkind_error _ -> [] [@untested]
             in
             let axis_reasons = axis_disagreement_reasons violating_axes in
             Some
@@ -1738,15 +1806,19 @@ let crossing_of_jkind ~(context : Jkind.jkind_context) env
     let with_bounds_is_empty : type l r. (l * r) Types.with_bounds -> bool =
       function
       | No_with_bounds -> true
-      | With_bounds _ -> false
+      | With_bounds _ -> false [@untested]
     in
+    (* With ikinds, [Ctype] only asks for the crossing of [Jkind.for_object]
+       (unless debugging with [OXCAML_IKIND_CROSSING_MISMATCH]), so only the
+       first case is reachable. *)
     match jkind.jkind.base with
     | Types.Layout _ when with_bounds_is_empty jkind.jkind.with_bounds ->
       Jkind.get_mode_crossing ~context env jkind
     | _ ->
-      let ctx = create_ctx ~mode:Solver.Round_up ~env:(Some env) in
-      let lat = Solver.round_up (Solver.ckind_of_jkind ctx jkind) in
-      Axis_lattice.to_mode_crossing lat
+      (let ctx = create_ctx ~mode:Solver.Round_up ~env:(Some env) in
+       let lat = Solver.round_up (Solver.ckind_of_jkind ctx jkind) in
+       Axis_lattice.to_mode_crossing lat)
+      [@untested]
 
 let round_up_type env (ty : Types.type_expr) : Axis_lattice.t =
   let ctx = create_ctx ~mode:Solver.Round_up ~env:(Some env) in
@@ -1847,17 +1919,19 @@ let sub_or_intersect ?origin
   let debug_polys ?polys ~outcome () =
     if !Clflags.ikinds_debug
     then
-      let sub_poly, super_poly =
-        match polys with
-        | Some polys -> polys
-        | None ->
-          let subcheck = compute_subcheck_polys ~context env t1 t2 in
-          subcheck.lhs_for_leq, subcheck.rhs_for_leq
-      in
-      let origin_suffix = origin_suffix_of origin in
-      Format.eprintf
-        "[ikind-sub-or-intersect] outcome=%s%s@;@;sub_poly=%s@;super_poly=%s@."
-        outcome origin_suffix (Ldd.pp sub_poly) (Ldd.pp super_poly)
+      (* Debugging output. *)
+      (let sub_poly, super_poly =
+         match polys with
+         | Some polys -> polys
+         | None ->
+           let subcheck = compute_subcheck_polys ~context env t1 t2 in
+           subcheck.lhs_for_leq, subcheck.rhs_for_leq
+       in
+       let origin_suffix = origin_suffix_of origin in
+       Format.eprintf
+         "[ikind-sub-or-intersect] outcome=%s%s@;@;sub_poly=%s@;super_poly=%s@."
+         outcome origin_suffix (Ldd.pp sub_poly) (Ldd.pp super_poly))
+      [@untested]
   in
   let generic_sub_or_intersect () =
     (* Old behavior adapted to abstract kinds:
@@ -1874,9 +1948,11 @@ let sub_or_intersect ?origin
       | Jkind.May_have_intersection _ as maybe ->
         debug_polys ~outcome:"May_have_intersection" ();
         maybe
+      (* Unreachable: [Jkind.sub_or_intersect] checks the layouts too. *)
       | Jkind.Sub ->
-        debug_polys ~outcome:"Sub" ();
-        Jkind.Sub)
+        (debug_polys ~outcome:"Sub" ();
+         Jkind.Sub)
+        [@untested])
     | Ok () -> (
       let subcheck = compute_subcheck_polys ~context env t1 t2 in
       let sub_poly = subcheck.lhs_for_leq in
@@ -1888,16 +1964,20 @@ let sub_or_intersect ?origin
       | violating_axes ->
         (if !Clflags.ikinds_debug
          then
-           let axes = pp_axes violating_axes in
-           Format.eprintf
-             "[ikind-sub-or-intersect] outcome=May_have_intersection \
-              axes=[%s]@."
-             axes);
+           (let axes = pp_axes violating_axes in
+            Format.eprintf
+              "[ikind-sub-or-intersect] outcome=May_have_intersection \
+               axes=[%s]@."
+              axes)
+           [@untested]);
         debug_polys ~polys:(sub_poly, super_poly)
           ~outcome:"May_have_intersection" ();
         let reasons : Jkind.Sub_failure_reason.t Misc.Nonempty_list.t =
           match axis_disagreement_reasons violating_axes with
-          | [] -> [Jkind.Sub_failure_reason.Layout_disagreement Incompatible]
+          (* Unreachable: [violating_axes] isn't empty here. *)
+          | [] ->
+            [Jkind.Sub_failure_reason.Layout_disagreement Incompatible]
+            [@untested]
           | hd :: tl -> hd :: tl
         in
         Jkind.May_have_intersection reasons)
@@ -1908,9 +1988,10 @@ let sub_or_intersect ?origin
   then (
     (if !Clflags.ikinds_debug
      then
-       let origin_suffix = origin_suffix_of origin in
-       Format.eprintf "[ikind-sub-or-intersect] outcome=Sub%s fast_sub=true@."
-         origin_suffix);
+       (let origin_suffix = origin_suffix_of origin in
+        Format.eprintf "[ikind-sub-or-intersect] outcome=Sub%s fast_sub=true@."
+          origin_suffix)
+       [@untested]);
     Jkind.Sub)
   else generic_sub_or_intersect ()
 
@@ -1923,20 +2004,25 @@ let sub_or_error ?origin:_origin
   if not (enable_sub_or_error && !Clflags.ikinds)
   then Jkind.sub_or_error ~type_equal ~context env t1 t2
   else
-    let { lhs_for_leq = sub_poly; rhs_for_leq = super_poly; _ } =
-      compute_subcheck_polys ~context env t1 t2
-    in
-    match Ldd.leq_with_reason sub_poly super_poly with
-    | [] -> Ok ()
-    | _ ->
-      (* Delegate to Jkind for detailed error reporting. *)
-      Jkind.sub_or_error ~type_equal ~context env t1 t2
+    (* Unreachable: [enable_sub_or_error] is [false]. *)
+    (let { lhs_for_leq = sub_poly; rhs_for_leq = super_poly; _ } =
+       compute_subcheck_polys ~context env t1 t2
+     in
+     match Ldd.leq_with_reason sub_poly super_poly with
+     | [] -> Ok ()
+     | _ ->
+       (* Delegate to Jkind for detailed error reporting. *)
+       Jkind.sub_or_error ~type_equal ~context env t1 t2)
+    [@untested]
 
 let type_var_requirements ~type_equal ~context ~allow_mutation env ty
     (sub : (Allowance.allowed * 'r1) Types.jkind)
     (super : ('l2 * Allowance.allowed) Types.jkind) =
   match sub_or_intersect ~type_equal ~context env sub super with
-  | Sub -> Ok []
+  | Sub ->
+    Ok []
+    [@untested]
+    (* Not reached: needs a type variable requirement that already holds *)
   | Disjoint reasons | May_have_intersection reasons -> (
     let error () =
       Error
@@ -2007,8 +2093,9 @@ let substitute_decl_ikind_with_lookup
   (* Inline type functions in an identity environment (no Env). *)
   match ikind_entry with
   | No_constructor_ikind _ -> ikind_entry
+  (* Unreachable: [reset_constructor_ikind_on_substitution] is [false]. *)
   | Constructor_ikind _ when reset_constructor_ikind_on_substitution ->
-    Types.ikinds_todo "ikind substitution reset"
+    Types.ikinds_todo "ikind substitution reset" [@untested]
   | Constructor_ikind packed ->
     let payload = packed in
     let memo : (Path.t, Ldd.node * Ldd.node array) Hashtbl.t =
@@ -2020,7 +2107,8 @@ let substitute_decl_ikind_with_lookup
     and map_name (expanding : Path.Set.t) (name : Ldd.Name.t) : Ldd.node =
       match name with
       | Param _ -> Ldd.node_of_var (Ldd.rigid name)
-      | Provenance _ -> Ldd.node_of_var (Ldd.rigid name)
+      (* Unreachable: stored ikinds have no provenance. *)
+      | Provenance _ -> Ldd.node_of_var (Ldd.rigid name) [@untested]
       | Unknown _ -> Ldd.node_of_var (Ldd.rigid name)
       | KAtom path -> (
         match lookup_jkind path with
@@ -2068,8 +2156,9 @@ let substitute_decl_ikind_with_lookup
             then coeffs.(arg_index - 1)
             else
               (* Fallback: if coefficient missing, keep original
-                 atom. *)
-              Ldd.node_of_var (Ldd.rigid name))
+                 atom. Unreachable: a type function has as many parameters as
+                 the type it replaces. *)
+              Ldd.node_of_var (Ldd.rigid name) [@untested])
     in
     let base_poly = map_poly Path.Set.empty payload.base in
     let coeffs_poly = Array.map (map_poly Path.Set.empty) payload.coeffs in

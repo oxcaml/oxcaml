@@ -1,3 +1,5 @@
+[@@@tested]
+
 module ZA = Zero_alloc_utils
 
 (* Support for zero_alloc *)
@@ -45,6 +47,7 @@ type t =
   | Const of const
   | Var of var
 
+(* Only used for debugging, by [tools/debug_printers]. *)
 let debug_printer ppf t =
   let head c =
     match c with
@@ -70,6 +73,7 @@ let debug_printer ppf t =
           strict opt pp_custom custom_error_msg partial
     in
     Format.fprintf ppf "Var { arity = %d; desc = %a }" v.arity print_desc v.desc
+[@@untested]
 
 (* For backtracking *)
 module Change = struct
@@ -184,26 +188,31 @@ let sub_const_const_exn za1 za2 =
   | (Check _ | Default_zero_alloc | Assume _ | Ignore_assert_all), _ -> ()
   end;
   (* arity check *)
+  (* [sub_exn] only calls this function when [za2] is a [Check], and the
+     abstract domain check above then rules out a [za1] that is
+     [Default_zero_alloc] or [Ignore_assert_all]: both have arities here, and
+     the [None] cases are unreachable. *)
   let get_arity = function
     | Check { arity; partial; _ } | Assume { arity; partial; _ } ->
       Some (arity, partial)
-    | Default_zero_alloc | Ignore_assert_all -> None
+    | Default_zero_alloc | Ignore_assert_all -> ( None [@untested])
   in
   match get_arity za1, get_arity za2 with
   | Some actual, Some required -> check_arity_exn ~actual ~required
-  | Some _, None -> () (* Forgetting zero_alloc info is fine *)
+  | Some _, None -> () (* Forgetting zero_alloc info is fine *) [@untested]
   | None, Some _ ->
     (* Fabricating it is not, but earlier cases should have ruled this out *)
-    Misc.fatal_error "Zero_alloc: sub_const_exn"
-  | None, None -> ()
+    Misc.fatal_error "Zero_alloc: sub_const_exn" [@untested]
+  | None, None -> () [@untested]
 
 let sub_var_const_exn v c =
   (* This can only fail due to an arity mismatch. We have a linear order and can
      always constrain the var lower to make the sub succeed. *)
+  (* [sub_exn] only calls this function when [c] is a [Check]. *)
   begin match c with
   | Check { arity; partial; _ } ->
     check_arity_exn ~actual:(v.arity, partial) ~required:(arity, partial)
-  | Default_zero_alloc | Ignore_assert_all | Assume _ -> ()
+  | Default_zero_alloc | Ignore_assert_all | Assume _ -> () [@untested]
   end;
   match v, c with
   | _, (Default_zero_alloc | Ignore_assert_all | Assume _) -> assert false

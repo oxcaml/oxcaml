@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (* Detection of partial matches and unused match cases. *)
 
 open Misc
@@ -423,10 +425,12 @@ module Compat
   | Tpat_lazy _, _ ->
       false
 
+  (* [compat] is only called on patterns of the same type: the same tag has
+     the same arity, and tuples the same length. *)
   and ocompat op oq = match op,oq with
   | None,None -> true
   | Some p,Some q -> compat p q
-  | (None,Some _)|(Some _,None) -> false
+  | (None,Some _)|(Some _,None) -> false [@untested]
 
   and compats ps qs = match ps,qs with
   | [], [] -> true
@@ -438,7 +442,7 @@ module Compat
   | (p_label, p, _)::labeled_ps, (q_label, q, _)::labeled_qs ->
       Option.equal String.equal p_label q_label
       && compat p q && tuple_compat labeled_ps labeled_qs
-  | _,_    -> false
+  | _,_    -> false [@untested]
 
 end
 
@@ -469,7 +473,7 @@ let get_constructor_type_path ty tenv =
   let ty = Ctype.expand_head tenv (clean_copy ty) in
   match get_desc ty with
   | Tconstr (path,_,_) -> path
-  | _ -> assert false
+  | _ -> assert false (* a constructor's type *)
 
 (****************************)
 (* Utilities for matching   *)
@@ -503,20 +507,23 @@ let simple_match d h =
 
 
 (* extract record fields as a whole *)
+(* Only called on the heads of a coherent column of records. *)
 let record_arg ph =
   let open Patterns.Head in
   match ph.pat_desc with
   | Any -> []
   | Record (args, _) -> args
-  | _ -> fatal_error "Parmatch.as_record"
+  | _ -> fatal_error "Parmatch.as_record" [@untested]
 
 (* extract unboxed record fields as a whole *)
+(* Only called on the heads of a coherent column of unboxed records. *)
 let record_unboxed_product_arg ph =
   let open Patterns.Head in
   match ph.pat_desc with
   | Any -> []
   | Record_unboxed_product (args, _) -> args
   | _ -> fatal_error "Parmatch.as_record_unboxed_product"
+    [@untested]
 
 
 let extract_fields lbls arg =
@@ -697,6 +704,7 @@ let set_args q r = match q with
       arg::rest ->
         make_pat (Tpat_addr (mut, arg_sort, arg)) q.pat_type q.pat_env::rest
     | _ -> fatal_error "Parmatch.do_set_args (addr)"
+      [@untested] (* Unreachable: an address pattern has one argument *)
     end
 | {pat_desc = Tpat_lazy _omega} ->
     begin match r with
@@ -874,7 +882,7 @@ let build_specialized_submatrices ~extend_row discr rows =
 
 let set_last a =
   let rec loop = function
-    | [] -> assert false
+    | [] -> assert false (* the row is non-empty *)
     | [_] -> [Patterns.General.erase a]
     | x::l -> x :: loop l
   in
@@ -930,7 +938,7 @@ let full_match closing env =  match env with
 | (discr, _) :: _ ->
   let open Patterns.Head in
   match discr.pat_desc with
-  | Any -> assert false
+  | Any -> assert false (* discriminating heads *)
   | Construct ({ cstr_tag = Extension _ ; _ }, _, _) -> false
   | Construct (c, _, _) -> List.length env = c.cstr_consts + c.cstr_nonconsts
   | Unboxed_unit -> List.length env = 1
@@ -980,18 +988,21 @@ let full_match closing env =  match env with
 let should_extend ext env = match ext with
 | None -> false
 | Some ext -> begin match env with
-  | [] -> assert false
+  | [] -> assert false (* [env] is non-empty *)
   | (p,_)::_ ->
       let open Patterns.Head in
       begin match p.pat_desc with
       | Construct ({cstr_tag=Ordinary _ | Null}, _, _) ->
           let path = get_constructor_type_path p.pat_type p.pat_env in
           Path.same path ext
-      | Construct ({cstr_tag=Extension _}, _, _) -> false
+      | Construct ({cstr_tag=Extension _}, _, _) ->
+          (* Unreachable: only called on full signatures, which extension
+             constructors never form. *)
+          false [@untested]
       | Constant _ | Unboxed_unit | Unboxed_bool _ | Tuple _ | Unboxed_tuple _
       | Variant _ | Record _ | Record_unboxed_product _
       | Array _ | Addr _ | Lazy -> false
-      | Any -> assert false
+      | Any -> assert false (* discriminating heads *)
       end
 end
 
@@ -1027,14 +1038,16 @@ let orify x y =
   make_pat (Tpat_or (x, y, None)) x.pat_type x.pat_env
 
 let rec orify_many = function
-| [] -> assert false
+| [] -> assert false (* non-empty lists only *)
 | [x] -> x
 | x :: xs -> orify x (orify_many xs)
 
 (* build an or-pattern from a constructor list *)
 let pat_of_constrs ex_pat cstrs =
   let ex_pat = Patterns.Head.to_omega_pattern ex_pat in
-  if cstrs = [] then raise Empty else
+  (* Only called on the constructors missing from a column that is not
+     full. *)
+  if cstrs = [] then raise Empty [@untested] else
   orify_many (List.map (pat_of_constr ex_pat) cstrs)
 
 let pats_of_type env ty =
@@ -1085,6 +1098,7 @@ let get_variant_constructors env ty =
       begin match Env.find_type_descrs path env with
       | Type_variant (cstrs,_,_) -> cstrs
       | _ -> fatal_error "Parmatch.get_variant_constructors"
+          [@untested] (* a variant type has variant descriptions *)
       end
   | _ -> fatal_error "Parmatch.get_variant_constructors"
 
@@ -1116,10 +1130,11 @@ let build_other_constrs env p =
       let get_constr q =
         match q.pat_desc with
         | Construct (c, _, _) -> c
-        | _ -> fatal_error "Parmatch.get_constr" in
+        | _ -> fatal_error "Parmatch.get_constr" [@untested] (* coherent *)
+      in
       let used_constrs =  List.map (fun (p,_) -> get_constr p) env in
       pat_of_constrs p (complete_constrs constr used_constrs)
-  | _ -> extra_pat
+  | _ -> extra_pat [@untested] (* only called on constructors *)
 
 (* Auxiliary for build_other *)
 
@@ -1151,9 +1166,10 @@ let build_exhaustable_constant ~to_int ~proj ~make ranges d env =
 
 let some_private_tag = "<some private tag>"
 
+(* The [assert false]s below are unreachable: the column is coherent. *)
 let build_other ext env =
   match env with
-  | [] -> omega
+  | [] -> omega [@untested] (* only called on non-empty columns *)
   | (d, _) :: _ ->
       let open Patterns.Head in
       match d.pat_desc with
@@ -1241,12 +1257,14 @@ let build_other ext env =
               0, 0x7f ; -0x80, -1 ] d env
       | Constant Const_int _ ->
           build_other_constant
-            (function Constant(Const_int i) -> i | _ -> assert false)
+            (function Constant(Const_int i) -> i
+                      | _ -> assert false)
             (function i -> Tpat_constant(Const_int i))
             0 succ d env
       | Constant Const_untagged_int _ ->
           build_other_constant
-            (function Constant(Const_untagged_int i) -> i | _ -> assert false)
+            (function Constant(Const_untagged_int i) -> i
+                      | _ -> assert false)
             (function i -> Tpat_constant(Const_untagged_int i))
             0 succ d env
       | Constant Const_int8 _ ->
@@ -1281,32 +1299,38 @@ let build_other ext env =
             [0, 0x7f_ff; -0x80_00, -1] d env
       | Constant Const_int32 _ ->
           build_other_constant
-            (function Constant(Const_int32 i) -> i | _ -> assert false)
+            (function Constant(Const_int32 i) -> i
+                      | _ -> assert false)
             (function i -> Tpat_constant(Const_int32 i))
             0l Int32.succ d env
       | Constant Const_int64 _ ->
           build_other_constant
-            (function Constant(Const_int64 i) -> i | _ -> assert false)
+            (function Constant(Const_int64 i) -> i
+                      | _ -> assert false)
             (function i -> Tpat_constant(Const_int64 i))
             0L Int64.succ d env
       | Constant Const_nativeint _ ->
           build_other_constant
-            (function Constant(Const_nativeint i) -> i | _ -> assert false)
+            (function Constant(Const_nativeint i) -> i
+                      | _ -> assert false)
             (function i -> Tpat_constant(Const_nativeint i))
             Targetint.zero Targetint.succ d env
       | Constant Const_unboxed_int32 _ ->
           build_other_constant
-            (function Constant(Const_unboxed_int32 i) -> i | _ -> assert false)
+            (function Constant(Const_unboxed_int32 i) -> i
+                      | _ -> assert false)
             (function i -> Tpat_constant(Const_unboxed_int32 i))
             0l Int32.succ d env
       | Constant Const_unboxed_int64 _ ->
           build_other_constant
-            (function Constant(Const_unboxed_int64 i) -> i | _ -> assert false)
+            (function Constant(Const_unboxed_int64 i) -> i
+                      | _ -> assert false)
             (function i -> Tpat_constant(Const_unboxed_int64 i))
             0L Int64.succ d env
       | Constant Const_unboxed_nativeint _ ->
           build_other_constant
-            (function Constant(Const_unboxed_nativeint i) -> i | _ -> assert false)
+            (function Constant(Const_unboxed_nativeint i) -> i
+                      | _ -> assert false)
             (function i -> Tpat_constant(Const_unboxed_nativeint i))
             Targetint.zero Targetint.succ d env
       | Constant Const_string _ ->
@@ -1344,7 +1368,9 @@ let build_other ext env =
               make_pat (Tpat_array (am, arg_sort, omegas l))
                 d.pat_type d.pat_env in
           try_arrays 0
-      | _ -> Patterns.omega
+      | _ ->
+          (* Unreachable: the other heads form full signatures. *)
+          Patterns.omega [@untested]
 
 let rec has_instance p = match p.pat_desc with
   | Tpat_variant (l,_,r) when is_absent l r -> false
@@ -1666,7 +1692,7 @@ and specialize_and_exhaust ext pss n =
             | exception Empty ->
                 (* cannot occur, since constructors don't make
                    a full signature *)
-                fatal_error "Parmatch.exhaust"
+                fatal_error "Parmatch.exhaust" [@untested]
             | p ->
                 Seq.map (fun tail -> p :: tail) sub_witnesses
         in
@@ -1686,7 +1712,7 @@ let exhaust ext pss n =
   exhaust ext pss n
   |> Seq.map (function
      | [x] -> x
-     | _ -> assert false)
+     | _ -> assert false) (* one column *)
 
 (*
    Another exhaustiveness check, enforcing variant typing.
@@ -1741,7 +1767,7 @@ let rec pressure_variants tdefs = function
               in
               begin match constrs, tdefs with
               | [], _
-              | _, None -> ()
+              | _, None -> () [@untested] (* [tdefs] is [Some _] here *)
               | (d, _) :: _, Some env ->
                 match d.pat_desc with
                 | Variant { type_row; _ } ->
@@ -1808,30 +1834,30 @@ let is_var_column rs =
   List.for_all
     (fun r -> match r.active with
     | p::_ -> is_var p
-    | []   -> assert false)
+    | []   -> assert false) (* rows are non-empty *)
     rs
 
 (* Standard or-args for left-to-right matching *)
 let rec or_args p = match p.pat_desc with
 | Tpat_or (p1,p2,_) -> p1,p2
 | Tpat_alias { pattern = p; _ }  -> or_args p
-| _                 -> assert false
+| _                 -> assert false (* or-patterns *)
 
 (* Just remove current column *)
 let remove r = match r.active with
 | _::rem -> {r with active=rem}
-| []     -> assert false
+| []     -> assert false (* rows are non-empty *)
 
 let remove_column rs = List.map remove rs
 
 (* Current column has been processed *)
 let push_no_or r = match r.active with
 | p::rem -> { r with no_ors = p::r.no_ors ; active=rem}
-| [] -> assert false
+| [] -> assert false (* rows are non-empty *)
 
 let push_or r = match r.active with
 | p::rem -> { r with ors = p::r.ors ; active=rem}
-| [] -> assert false
+| [] -> assert false (* rows are non-empty *)
 
 let push_or_column rs = List.map push_or rs
 and push_no_or_column rs = List.map push_no_or rs
@@ -1874,7 +1900,7 @@ let extract_elements qs =
 
 (* idem for matrices *)
 let transpose rs = match rs with
-| [] -> assert false
+| [] -> assert false (* non-empty matrix *)
 | r::rem ->
     let i = List.map (fun x -> [x]) r in
     List.fold_left
@@ -1911,7 +1937,7 @@ let rec every_satisfiables pss qs = match qs.active with
                   let q1,q2 = or_args q in
                   let r_loc = every_both pss qs q1 q2 in
                   union_res r r_loc
-              | _   -> assert false)
+              | _   -> assert false) (* one column *)
           (extract_columns pss qs) (extract_elements qs)
           Used
     end
@@ -2077,9 +2103,13 @@ let rec lub p q = match p.pat_desc,q.pat_desc with
 | Tpat_unboxed_tuple ps, Tpat_unboxed_tuple qs ->
     let rs = tuple_lubs ps qs in
     make_pat (Tpat_unboxed_tuple rs) p.pat_type p.pat_env
-| Tpat_addr (mut1, arg_sort, p1), Tpat_addr (mut2, _, q1) when mut1 = mut2 ->
-    let r = lub p1 q1 in
-    make_pat (Tpat_addr (mut1, arg_sort, r)) p.pat_type p.pat_env
+| Tpat_addr (mut1, arg_sort, p1), Tpat_addr (mut2, _, q1) when (mut1 = mut2)
+  [@untested]
+  (* Not reached: needs the least upper bound of two address patterns *)
+  ->
+    (let r = lub p1 q1 in
+    make_pat (Tpat_addr (mut1, arg_sort, r)) p.pat_type p.pat_env) [@untested]
+      (* Not reached: needs the least upper bound of two address patterns *)
 | Tpat_lazy p, Tpat_lazy q ->
     let r = lub p q in
     make_pat (Tpat_lazy r) p.pat_type p.pat_env
@@ -2150,7 +2180,7 @@ and tuple_lubs ps qs = match ps,qs with
 | (p_label, p, sort)::ps, (q_label, q, _)::qs
       when Option.equal String.equal p_label q_label ->
     (p_label, lub p q, sort) :: tuple_lubs ps qs
-| _,_ -> raise Empty
+| _,_ -> raise Empty [@untested] (* same types, same labels *)
 
 and arg_lubs ps qs = match ps,qs with
 | (sort, p)::ps, (_, q)::qs ->
@@ -2341,7 +2371,7 @@ let do_check_fragile loc casel pss =
   match exts with
   | [] -> ()
   | _ -> match pss with
-    | [] -> ()
+    | [] -> () [@untested] (* [Total] matches have rows *)
     | ps::_ ->
         List.iter
           (fun ext ->
@@ -2395,7 +2425,9 @@ let check_unused pred casel =
                 let sfs = list_satisfying_vectors pss qs in
                 if sfs = [] then Unused else
                 let sfs =
-                  List.map (function [u] -> u | _ -> assert false) sfs in
+                  List.map
+                      (function [u] -> u | _ -> assert false) sfs
+                  in
                 let u = orify_many sfs in
                 (*Format.eprintf "%a@." pretty_val u;*)
                 let pattern = {u with pat_loc = q.pat_loc} in
@@ -2631,7 +2663,8 @@ type ('a, 'b) signed = Positive of 'a | Negative of 'b
 
 let rec simplify_first_amb_col = function
   | [] -> []
-  | (Negative [] | Positive { row = []; _ }) :: _  -> assert false
+  | (Negative [] | Positive { row = []; _ }) :: _  ->
+      assert false (* checked by [matrix_stable_vars] *)
   | Negative (n :: ns) :: rem ->
       let add_column n ns k = (n, Negative ns) :: k in
       simplify_head_pat
@@ -2653,7 +2686,7 @@ let stable_inter sv1 sv2 = match sv1, sv2 with
   | Vars s1, Vars s2 -> Vars (Ident.Set.inter s1 s2)
 
 let reduce f = function
-| [] -> invalid_arg "reduce"
+| [] -> invalid_arg "reduce" [@untested] (* non-empty lists only *)
 | x::xs -> List.fold_left f x xs
 
 let rec matrix_stable_vars m = match m with

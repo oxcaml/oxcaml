@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (* Inclusion checks for the class language *)
 
 open Types
@@ -105,7 +107,7 @@ let include_err mode ppf =
       fprintf ppf "@[The private method %s cannot become public@]" lab
 
 let report_error_doc mode ppf = function
-  |  [] -> ()
+  |  [] -> () [@untested] (* errors are not empty *)
   | err :: errs ->
       let print_errs ppf errs =
         List.iter (fun err -> fprintf ppf "@ %a" (include_err mode) err) errs in

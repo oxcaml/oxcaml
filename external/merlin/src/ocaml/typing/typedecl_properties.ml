@@ -14,6 +14,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 type decl = Types.type_declaration
 
 type ('prop, 'req) property = {

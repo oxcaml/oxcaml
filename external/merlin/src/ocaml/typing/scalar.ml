@@ -12,6 +12,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 type any_locality_mode = Any_locality_mode
 
 let equal_any_locality_mode Any_locality_mode Any_locality_mode = true

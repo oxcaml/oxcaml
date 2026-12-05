@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (* Typechecking for the core language *)
 
 [@@@ocaml.warning "-60"] module Str = Ast_helper.Str (* For ocamldep *)
@@ -429,8 +431,10 @@ end = struct
     | Tquote t -> Tquote (copy t)
     | Tsplice t -> Tsplice (copy t)
     | Tquote_eval t -> Tquote_eval (copy t)
-    | Tmod (t, mod_bounds) -> Tmod (copy t, mod_bounds)
+    (* [Tmod] only occurs in with-bounds of kinds, which are not copied. *)
+    | Tmod (t, mod_bounds) -> Tmod (copy t, mod_bounds) [@untested]
     | Trepr (t, tl) -> Trepr (copy t, tl)
+    (* [get_desc] never returns [Tlink], nor [Tsubst] outside copying. *)
     | Tlink _ | Tsubst _ -> assert false
 
   (* Typing_recovery: deep copy types in errors, to keep them meaningful after
@@ -462,7 +466,8 @@ end = struct
         ({ trace } : Errortrace.unification_error) =
     Errortrace.unification_error ~trace:(trace_copy_raw ?copy trace)
 
-  let trace_subtype_copy ?(copy=deep_copy ())
+  let trace_subtype_copy ?(copy=(deep_copy ())
+    [@untested "unused"])
         (error_trace : Errortrace.Subtype.error_trace) =
     Errortrace.Subtype.map_types copy error_trace
 
@@ -550,12 +555,14 @@ let error_of_filter_arrow_failure ~explanation ~first ty_fun
       then Not_a_function(ty_fun, explanation)
       else Too_many_arguments(ty_fun, explanation)
     end
-  | Jkind_error (ty, err) -> Function_type_not_rep (ty, err)
+  (* [Ctype.filter_arrow] never raises [Jkind_error]. *)
+  | Jkind_error (ty, err) -> Function_type_not_rep (ty, err) [@untested]
 
 (* Forward declaration, to be filled in by Typemod.type_module *)
 
 let type_module =
-  ref ((fun _env _md -> assert false) :
+  (* Set by Typemod before use. *)
+  ref ((fun _env _md -> assert false) [@untested] :
        Env.t -> Parsetree.module_expr -> Typedtree.module_expr * Shape.t)
 
 (* Forward declaration, to be filled in by Typemod.type_open *)
@@ -564,22 +571,22 @@ let type_open :
   (?used_slot:bool ref -> override_flag -> Env.t -> Location.t ->
    Longident.t loc -> Path.t * Env.t)
     ref =
-  ref (fun ?used_slot:_ _ -> assert false)
+  ref ((fun ?used_slot:_ _ -> assert false) [@untested]) (* Set by Typemod *)
 
 let type_open_decl :
   (?used_slot:bool ref -> Env.t -> Parsetree.open_declaration
    -> open_declaration * Env.t)
     ref =
-  ref (fun ?used_slot:_ _ -> assert false)
+  ref ((fun ?used_slot:_ _ -> assert false) [@untested]) (* Set by Typemod *)
 
 (* Forward declaration, to be filled in by Typemod.type_package *)
 
 let type_package =
-  ref (fun _ -> assert false)
+  ref ((fun _ -> assert false) [@untested]) (* Set by Typemod *)
 
 (* Forward declaration, to be filled in by Typeclass.class_structure *)
 let type_object =
-  ref (fun _env _s -> assert false :
+  ref ((fun _env _s -> assert false) [@untested] : (* Set by Typeclass *)
        Env.t -> Location.t -> Parsetree.class_structure ->
          Typedtree.class_structure * string list)
 
@@ -780,7 +787,7 @@ let apply_contains_r ?contains mode =
   let monadic =
     let hint : _ Mode.Hint.morph =
       match contains with
-      | None -> Unknown
+      | None -> Unknown [@untested "unused"]
       | Some x -> Contains_r (Monadic, x)
     in
     Mode.With_regionality.Monadic.apply_hint hint monadic
@@ -788,7 +795,7 @@ let apply_contains_r ?contains mode =
   let comonadic =
     let hint : _ Mode.Hint.morph =
       match contains with
-      | None -> Unknown
+      | None -> Unknown [@untested "unused"]
       | Some x -> Contains_r (Comonadic, x)
     in
     Mode.With_regionality.Comonadic.apply_hint hint comonadic
@@ -891,7 +898,9 @@ let mode_strictly_local expected_mode =
 
 let mode_return_from_exclave (expected_mode : expected_mode) =
   match expected_mode.return_from_exclave with
-  | Some r -> r, expected_mode
+  (* The expected mode of a function body never has [return_from_exclave]
+     set. *)
+  | Some r -> (r, expected_mode) [@untested]
   | None ->
     let r = ref false in
     r, { expected_mode with return_from_exclave = Some r }
@@ -1030,7 +1039,8 @@ let mode_argument ~funct ~index ~lbl ~position_and_mode ~partial_app marg =
       | (_, Native_repr _) :: rest ->
         if i = index then Some non_elided
         else loop rest (non_elided + 1) (i + 1)
-      | [] -> (* This is an argument in an overapplication *) None
+      | [] -> (* This is an argument in an overapplication *) None [@untested]
+        (* Not reached: needs an overapplied primitive with elided arguments *)
     in
     loop args 0 0
   in
@@ -1462,6 +1472,7 @@ let type_option_none env ty loc =
 let extract_option_type env ty =
   match get_desc (expand_head env ty) with
     Tconstr(path, [ty], _) when Path.same path Predef.path_option -> ty
+  (* Only called on the types of optional parameters. *)
   | _ -> assert false
 
 let is_floatarray_type env ty =
@@ -1533,6 +1544,7 @@ let extract_label_names record_form env ty =
   match extract_concrete_record record_form env ty with
   | Record_type (_, _,fields, _) -> List.map (fun l -> l.Types.ld_id) fields
   | Record_type_of_other_form _ | Not_a_record_type | Maybe_a_record_type ->
+    (* Only called on record types. *)
     assert false
 
 let has_poly_constraint spat =
@@ -1772,10 +1784,13 @@ let check_block_path ~loc ~env kind ~mutability ba uas =
       | Record_float -> bad_type Float_record
       | Record_ufloat -> bad_type Float_array_record
       | Record_unboxed -> bad_type Unboxed_record
-      | Record_inlined _ -> bad_type Inlined_record
+      | Record_inlined _ -> bad_type Inlined_record [@untested]
+        (* Not reached: the fields of inlined records cannot be named in a
+           block index *)
       | Record_dummy _ ->
         Misc.fatal_error
           "Typecore.check_block_path: dummy representation"
+        [@untested]
       end;
       (* Mutable paths through private types would allow writing into them, but
          reading from them is fine. This check should eventually be applied to
@@ -1962,15 +1977,18 @@ let finalize_variant pat tag opat r =
   let row =
     match get_desc (expand_head pat.pat_env pat.pat_type) with
       Tvariant row -> r := row; row
+    (* Only called on polymorphic variant patterns. *)
     | _ -> assert false
   in
   let f = get_row_field tag row in
   begin match row_field_repr f with
-  | Rabsent -> () (* assert false *)
+  (* The pattern matched the tag, which therefore cannot be absent. *)
+  | Rabsent -> () [@untested]
   | Reither (true, [], _) when not (row_closed row) ->
       link_row_field_ext ~inside:f (rf_present None)
   | Reither (false, ty::tl, _) when not (row_closed row) ->
       link_row_field_ext ~inside:f (rf_present (Some ty));
+      (* A tag with arguments has an argument pattern. *)
       begin match opat with None -> assert false
       | Some pat -> List.iter (unify_pat pat.pat_env pat) (ty::tl)
       end
@@ -2169,7 +2187,8 @@ let add_module_variables env module_variables =
       in
       let pres =
         match modl.mod_type with
-        | Mty_alias _ -> Mp_absent
+        (* Unpacking a first-class module never gives an alias. *)
+        | Mty_alias _ -> Mp_absent [@untested]
         | _ -> Mp_present
       in
       let md =
@@ -2197,7 +2216,9 @@ let enter_variable ?(is_module=false) ?(is_as_variable=false) tps loc name mode
          module is via [tps_module_variables], and the variable is via
          [tps_pattern_variables].) *)
       match tps.tps_module_variables with
-      | Modvars_ignored -> Ident.create_local name.txt
+      (* Only counter-examples are typed with [Modules_ignored], and they have
+         no module patterns. *)
+      | Modvars_ignored -> Ident.create_local name.txt [@untested]
       | Modvars_rejected ->
           Error.log_or_raise loc Env.empty Modules_not_allowed;
           Ident.create_local name.txt
@@ -2598,6 +2619,7 @@ let solve_constructor_annotation
   let ty_args =
     let ty1 = instance ty and ty2 = instance ty in
     match ty_args with
+      (* Only called for constructors with arguments. *)
       [] -> assert false
     | [ty_arg] ->
         unify_pat_types cty.ctyp_loc !!penv ty1 ty_arg;
@@ -2607,6 +2629,7 @@ let solve_constructor_annotation
           (newty (Ttuple (List.map (fun t -> None, t) ty_args)));
         match get_desc (expand_head !!penv ty2) with
           Ttuple tyl -> List.map snd tyl
+        (* [ty2] was just unified with a tuple. *)
         | _ -> assert false
   in
   (* Check that the kind from the declaration is a subkind of the kind from
@@ -2615,6 +2638,7 @@ let solve_constructor_annotation
     match
       List.find_opt (fun (n, _, _, _) -> Ident.same n.txt id) existentials
     with
+    (* [id] is one of the [existentials]. *)
     | None -> assert false
     | Some (name, _, jkind_annot_opt, annotated_jkind) ->
         let type_equal = Ctype.type_equal !!penv in
@@ -3004,7 +3028,10 @@ let type_for_loop_index ~loc ~env ~param =
                     (Representable
                        Jkind.Sort.(of_const Const.for_loop_index));
                 pv_type; pv_loc;
-                pv_kind = if pv_as_var then As_var else Std_var;
+                pv_kind =
+                  (* [type_for_loop_like_index] passes
+                     [~pv_as_var:false]. *)
+                  if pv_as_var then (As_var [@untested]) else Std_var;
                 pv_attributes;
                 pv_sort = Jkind.Sort.(of_const Const.for_loop_index);
                 pv_lpoly = Lpoly.determined [];
@@ -3070,6 +3097,7 @@ let rec expand_path env p =
     Some {type_manifest = Some ty} ->
       begin match get_desc ty with
         Tconstr(p,_,_) -> expand_path env p
+      (* The manifest of a type with labels or constructors is a path. *)
       | _ -> assert false
       end
   | _ ->
@@ -3085,11 +3113,13 @@ exception Wrong_name_disambiguation of Env.t * wrong_name
 let get_constr_type_path ty =
   match get_desc ty with
   | Tconstr(p, _, _) -> p
+  (* The types of labels and constructors are paths. *)
   | _ -> assert false
 
 let get_constr_type_arity ty =
   match get_desc ty with
   | Tconstr(_, ts, _) -> List.length ts
+  (* The types of labels and constructors are paths. *)
   | _ -> assert false
 
 module NameChoice(Name : sig
@@ -3246,6 +3276,7 @@ end) = struct
     | None ->
         (* no expected type => no disambiguation *)
         begin match filter (force_error candidates_in_scope) with
+        (* Lookups return at least one candidate or fail. *)
         | Ok [] | Error [] -> assert false
         | Error((lbl, _use) :: _rest) -> lbl (* will fail later *)
         | Ok((lbl, use) :: rest) ->
@@ -3271,10 +3302,12 @@ end) = struct
           if not principal then begin
             (* Check if non-principal type is affecting result *)
             match (candidates_in_scope : _ result) with
-            | Error _ -> warn_non_principal warn lid
+            (* [disambiguate_by_type] fails without candidates in scope. *)
+            | Error _ -> warn_non_principal warn lid [@untested]
             | Ok lbls ->
             match filter lbls with
             | Error _ -> warn_non_principal warn lid
+            (* Lookups return at least one candidate or fail. *)
             | Ok [] -> assert false
             | Ok ((lbl', _use') :: rest) ->
             let lbl_tpath = get_type_path lbl' in
@@ -3537,7 +3570,7 @@ let map_fold_cont f xs k =
 
 let check_recordpat_labels loc lbl_pat_list closed record_form =
   match lbl_pat_list with
-  | [] -> ()                            (* should not happen *)
+  | [] -> () [@untested] (* Record patterns have at least one field. *)
   | (_, label1, _) :: _ ->
       let all = label1.lbl_all in
       let defined = Array.make (Array.length all) false in
@@ -3607,7 +3640,9 @@ let instance_constructor_representation env constr ~types ~why
           constr.cstr_args
       with
       | Some sorts -> Ok (shape, sorts)
-      | None -> Misc.fatal_error "representable constructor missing a sort"
+      | None ->
+          Misc.fatal_error "representable constructor missing a sort"
+          [@untested]
       end
   | Constructor_undetermined ->
       let sorts_result =
@@ -3631,9 +3666,10 @@ let instance_constructor_representation env constr ~types ~why
       | Error err -> Error err
       end
   | Constructor_variable _ ->
+      (* Constructor descriptions have no [Constructor_variable] shape. *)
       Misc.fatal_error
         "instance_constructor_representation: unexpected variable \
-         representation in a constructor description"
+         representation in a constructor description" [@untested]
 
 (* Typing of patterns *)
 
@@ -3961,6 +3997,7 @@ and type_pat_aux
       in
       let representative_label =
         match lbl_a_list with
+        (* [lid_sp_list] is not empty. *)
         | [] -> assert false
         | (_, label, _) :: _ -> label
       in
@@ -4298,8 +4335,10 @@ and type_pat_aux
         with
         | Ok (repr, sorts) -> repr, sorts
         | Error (Unrepresentable_arg (loc, ty, err)) ->
+            (* The arguments without a known sort were just checked to be
+               representable. *)
             Error.log_and_raise loc !!penv
-              (Constructor_arg_projection_not_rep(ty, err))
+              (Constructor_arg_projection_not_rep(ty, err)) [@untested]
       in
       let ctor_args = List.combine sorts ctor_args in
       rvp { pat_desc =
@@ -4516,6 +4555,7 @@ and type_pat_aux
       let p = type_pat tps category ~penv p expected_ty sort in
       let new_env = !!penv in
       begin match Env.remove_last_open path new_env with
+      (* [path] was just opened. *)
       | None -> assert false
       | Some closed_env -> Pattern_env.set_env penv closed_env
       end;
@@ -5045,7 +5085,8 @@ let rec check_counter_example_pat
       | Error _, Error Adds_constraints ->
           let inside_nonsplit_or =
             match info.splitting_mode with
-            | Backtrack_or -> false
+            (* In [Backtrack_or] mode, or-patterns are split above. *)
+            | Backtrack_or -> false [@untested]
             | Refine_or {inside_nonsplit_or} -> inside_nonsplit_or in
           if inside_nonsplit_or
           then raise Need_backtrack
@@ -5086,7 +5127,8 @@ let check_counter_example_pat ~counter_example_args penv tp expected_ty =
 
 (* this function is passed to Partial.parmatch
    to type check gadt nonexhaustiveness *)
-let partial_pred ~lev ~splitting_mode ?(explode=0) env expected_ty p =
+let partial_pred ~lev ~splitting_mode ?(explode=(0)
+  [@untested "unused"]) env expected_ty p =
   let penv = Pattern_env.make env
       ~equations_scope:lev ~in_counterexample:true in
   let state = save_state penv in
@@ -5122,7 +5164,8 @@ let check_partial
     loc cases
 
 let check_unused
-      ?(lev=get_current_level ()) env expected_ty cases
+      ?(lev=(get_current_level ())
+        [@untested "unused"]) env expected_ty cases
   =
   Parmatch.check_unused
     (fun refute pat ->
@@ -5404,7 +5447,9 @@ let get_arg_loc = function
   | (_, Arg ( Known_arg { sarg; _ }
             | Unknown_arg { sarg; _ })) -> Some sarg.pexp_loc
   | (_, Arg (Eliminated_optional_arg _))
-  | (_, Omitted _) -> None
+  (* Only used for [Apply_non_function], which is not raised when an
+     argument was omitted, as the remaining type is then a function. *)
+  | (_, Omitted _) -> None [@untested]
 
 let previous_arg_loc rev_args ~funct =
   (* [rev_args] is the arguments typed until now, in reverse
@@ -5484,8 +5529,10 @@ let collect_unknown_apply_args env funct ty_fun0 mode_fun rev_args sargs
                   with
                   | Ok sort -> sort
                   | Error err ->
+                      (* Arrows whose commutation is unknown are only built
+                         above, with a representable argument. *)
                       Error.log_and_raise funct.exp_loc env
-                        (Function_type_not_rep (ty_arg,err))
+                        (Function_type_not_rep (ty_arg,err)) [@untested]
                 in
                 (sort_arg, mode_arg, tpoly_get_mono ty_arg, mode_ret, ty_res)
             | td ->
@@ -5551,7 +5598,8 @@ let collect_apply_args env funct ignore_labels ty_fun ty_fun0 mode_fun sargs
     let first_arg_loc =
       match sargs with
       | (_, sarg) :: _ -> sarg.pexp_loc
-      | [] -> Location.none
+      (* [sargs] is not empty here. *)
+      | [] -> Location.none [@untested]
     in
     match lopt with
     | None ->
@@ -5568,6 +5616,7 @@ let collect_apply_args env funct ignore_labels ty_fun ty_fun0 mode_fun sargs
           if ignore_labels then begin
             (* No reordering is allowed, process arguments in order *)
             match sargs with
+            (* [sargs] is not empty here. *)
             | [] -> assert false
             | (l', sarg) :: remaining_sargs ->
                 if name = label_name l' || (not omittable && l' = Nolabel) then
@@ -5822,7 +5871,9 @@ let rec is_nonexpansive exp =
       in
       (* All unboxed accesses are nonexpansive, but we include the below match
          in case we add new unboxed access types *)
-      let _unboxed_access = function Uaccess_unboxed_field _ -> true in
+      let _unboxed_access =
+        (function Uaccess_unboxed_field _ -> true) [@untested] (* Unused *)
+      in
       block_access ba
   | Texp_ifthenelse(_cond, ifso, ifnot) ->
       is_nonexpansive ifso && is_nonexpansive_opt ifnot
@@ -5838,7 +5889,8 @@ let rec is_nonexpansive exp =
           | Tcf_val (_, _, _, Tcfk_concrete (_, e), _) ->
               incr count; is_nonexpansive e
           | Tcf_val (_, _, _, Tcfk_virtual _, _) ->
-              incr count; true
+              (* Typeclass rejects immediate objects with virtual variables. *)
+              (incr count; true) [@untested]
           | Tcf_initializer e -> is_nonexpansive e
           | Tcf_constraint _ -> true
           | Tcf_inherit _ -> false
@@ -5882,7 +5934,10 @@ let rec is_nonexpansive exp =
   | Texp_splice _
   | Texp_extension_constructor _ ->
     false
-  | Texp_exclave e -> is_nonexpansive e
+  | Texp_exclave e ->
+      (* Exclaves are in tail position of a region, so they are never part of
+         a let-bound expression. *)
+      is_nonexpansive e [@untested]
   (* The underlying mutation of exp1 can not be observed since we have the only reference
      to it. In fact, a completely valid model for Texp_overwrite would be to ignore exp1
      and just allocate a new cell for exp2: *)
@@ -5901,7 +5956,9 @@ and is_nonexpansive_prim (prim : Primitive.description) args =
         (* Full application with only one unelided arg *)
         begin match unelided_arg with
         | Some e -> is_nonexpansive e
-        | None -> false
+        | None -> false [@untested]
+          (* Not reached: needs an elided-argument primitive applied to no
+             unelided argument *)
         end
       | (_, Elided_void) :: prim_args,
         ((Nolabel | Labelled _), Arg _) :: args ->
@@ -5909,13 +5966,16 @@ and is_nonexpansive_prim (prim : Primitive.description) args =
       | (_, Native_repr _) :: prim_args,
         ((Nolabel | Labelled _), Arg (e, _)) :: args ->
         begin match unelided_arg with
-        | Some _ -> (* Overapplied primitive *) false
+        | Some _ -> (* Overapplied primitive *) false [@untested]
+          (* Not reached: needs an overapplied elided-argument primitive *)
         | None -> loop (Some e) prim_args args
         end
       | _, (((Optional _ | Position _), _) | (_, Omitted _)) :: _ ->
         (* Optional and positional arguments aren't supported with these
            primitives. *)
-        false
+        false [@untested]
+          (* Not reached: needs optional arguments to an elided-argument
+             primitive *)
       | [], _ | _, [] ->
         (* E.g. a partial application, shouldn't get special typing. *)
         false
@@ -6010,7 +6070,8 @@ let rec maybe_computation exp =
     Array.exists
       (function
       | (_, _, Overridden (_, exp)) -> maybe_computation exp
-      | (_, _, Kept _) -> false)
+      (* Fields are only kept by a functional update. *)
+      | (_, _, Kept _) -> false [@untested])
       fields
   | Texp_record { extended_expression = Some _; _ } ->
     true
@@ -6018,7 +6079,8 @@ let rec maybe_computation exp =
     Array.exists
       (function
       | (_, _, Overridden (_, exp)) -> maybe_computation exp
-      | (_, _, Kept _) -> false)
+      (* Fields are only kept by a functional update. *)
+      | (_, _, Kept _) -> false [@untested])
       fields
   | Texp_record_unboxed_product { extended_expression = Some _; _ } ->
     true
@@ -6029,7 +6091,8 @@ let rec maybe_computation exp =
   | Texp_array (_, _, exps, _) ->
     List.exists maybe_computation exps
   | Texp_hole _ ->
-    false
+    (* Holes only occur in [Texp_overwrite], which is not traversed. *)
+    false [@untested]
   | Texp_quote exp ->
     (* Approximate quote values as quotes of values.
        Note that splices are always considered computations. *)
@@ -6190,12 +6253,13 @@ let type_pattern_approx env spat ty_expected =
               arg_type_mode.mode_modes sty
           in
           inferred_ty.ctyp_type
-        | _ -> approx_type env sty
+        (* Only called on patterns with a polymorphic type constraint. *)
+        | _ -> approx_type env sty [@untested]
       in
       begin try unify env inferred_ty ty_expected with Unify trace ->
         Error.log_and_raise spat.ppat_loc env (Pattern_type_clash(trace, None))
       end;
-  | _ -> ()
+  | _ -> () [@untested]
 
 let type_approx_constraint ~loc env constraint_ ty_expected =
   match constraint_ with
@@ -6252,7 +6316,8 @@ let type_approx_fun_one_param
     mode_annots;
   if has_poly then begin
     match spato with
-    | None -> ()
+    (* [has_poly] is only set by a pattern. *)
+    | None -> () [@untested]
     | Some spat -> type_pattern_approx env spat ty_arg
   end;
   ty_ret
@@ -6397,6 +6462,8 @@ let check_univars env kind exp ty_expected vars =
             univars vars;
           unify_exp_types exp.exp_loc env exp_ty ty';
           (exp_ty, vars)
+      (* The expected type is the polytype of a method, field, parameter or
+         definition. *)
       | _ -> assert false
     end
   in
@@ -7310,7 +7377,7 @@ let add_zero_alloc_attribute expr attributes =
         (if strict then " strict" else "")
     | Ignore_assert_all ->
       "ignore_zero_alloc"
-    | Default_zero_alloc -> assert false
+    | Default_zero_alloc -> assert false (* Not called on it *)
   in
   match expr.exp_desc with
   | Texp_function fn ->
@@ -7374,7 +7441,8 @@ and type_expect ?recarg ?(overwrite=No_overwrite) env
     )
 
 and type_expect_
-    ?(recarg=Rejected) ?(overwrite=No_overwrite)
+    ?(recarg=Rejected) ?(overwrite=(No_overwrite)
+      [@untested "unused"])
     env (expected_mode : expected_mode) sexp ty_expected_explained =
   let { ty = ty_expected; explanation } = ty_expected_explained in
   let loc = sexp.pexp_loc in
@@ -7483,6 +7551,7 @@ and type_expect_
             -> true
           | Record_dummy _ ->
             Misc.fatal_error "type_expect: dummy record representation"
+            [@untested]
         end
         | Unboxed_product -> begin match rep with
           | Record_unboxed_product
@@ -7681,6 +7750,7 @@ and type_expect_
             Some ({exp with exp_type = ty_exp}, sort, ubr), label_definitions
       in
       let representative_label =
+        (* Ast_invariants rejects records without fields. *)
         match lbl_exp_list with [] -> assert false
         | (_, lbl, _) :: _ -> lbl
       in
@@ -7788,7 +7858,9 @@ and type_expect_
         match desc.val_kind with
         | Val_ivar (_, cl_num) ->
             if not (List.is_empty layout_args) then
-              Misc.fatal_error "type_expect_: Val_ivar with layout args";
+              (* Instance variables aren't layout polymorphic. *)
+              Misc.fatal_error "type_expect_: Val_ivar with layout args"
+              [@untested];
             let (self_path, _) =
               Env.find_value_by_name_lazy
                 (Longident.Lident ("self-" ^ cl_num)) env
@@ -7796,23 +7868,29 @@ and type_expect_
             Texp_instvar(self_path, path,
                          match lid.txt with
                              Longident.Lident txt -> { txt; loc = lid.loc }
+                           (* Instance variables are not in modules. *)
                            | _ -> assert false)
         | Val_mut (_m0, _) -> begin
             if not (List.is_empty layout_args) then
-              Misc.fatal_error "type_expect_: Val_mut with layout args";
+              (* Mutable variables aren't layout polymorphic. *)
+              Misc.fatal_error "type_expect_: Val_mut with layout args"
+              [@untested];
             match path with
             | Path.Pident id ->
               let modalities = Typemode.let_mutable_modalities in
               let mode = Modality.Const.apply_left modalities actual_mode in
               submode ~loc ~env mode expected_mode;
               Texp_mutvar {loc = lid.loc; txt = id}
+            (* Mutable variables are not in modules. *)
             | _ ->
               fatal_error "Typecore.type_expect_: \
-                bad mutable variable identifier"
+                bad mutable variable identifier" [@untested]
           end
         | Val_self (_, _, _, cl_num) ->
             if not (List.is_empty layout_args) then
-              Misc.fatal_error "type_expect_: Val_self with layout args";
+              (* Self variables aren't layout polymorphic. *)
+              Misc.fatal_error "type_expect_: Val_self with layout args"
+              [@untested];
             let (path, _) =
               Env.find_value_by_name_lazy
                 (Longident.Lident ("self-" ^ cl_num))
@@ -7993,7 +8071,7 @@ and type_expect_
         | Mutable, _ ->
           (* Unreachable: should be prevented by [check_let_mutable] *)
           fatal_error "Typecore.type_expect_: \
-            [let mutable] should have exactly one value binding"
+            [let mutable] should have exactly one value binding" [@untested]
       in
       re {
         exp_desc = exp;
@@ -8093,6 +8171,7 @@ and type_expect_
           match get_desc ty with
             Tarrow (_l, ty_arg, ty_fun, _com) ->
               (try Ctype.unify_var env (outer_level_var ()) ty_arg
+               (* A fresh variable at the current level. *)
                with Unify _ -> assert false);
               ret_tvar (TypeSet.add ty seen) ty_fun
           | Tvar _ ->
@@ -8925,6 +9004,8 @@ and type_expect_
                  Location.prerr_warning loc (Warnings.Unknown_method met); *)
               ty', None
           | _ ->
+              (* Method types are polymorphic, or variables for unknown
+                 methods. *)
               assert false
         in
         let obj =
@@ -9040,6 +9121,7 @@ and type_expect_
             exp_attributes = sexp.pexp_attributes;
             exp_env = env }
       | _ ->
+          (* Typeclass binds [selfpat-*] as a [Val_self]. *)
           assert false
       end
   | Pexp_letmodule(name, smodl, sbody) ->
@@ -9105,10 +9187,15 @@ and type_expect_
                         && Typing_recovery.is_recoverable exn ->
           (* We're dropping the let module node and keeping only its body.
              We also don't report any error in the body, as there's no way to
-             tell if it is due to the failed module. Like in Pexp_open. *)
-          Typing_recovery.catch_errors (ref [])
+             tell if it is due to the failed module. Like in Pexp_open.
+             With typing recovery, [type_module] and [type_expect] recover
+             from errors themselves, and the rest of [type_letmodule] raises
+             no recoverable error. *)
+          (Typing_recovery.catch_errors (ref [])
             (fun () ->
-               type_expect env expected_mode sbody ty_expected_explained)
+               (type_expect env expected_mode sbody ty_expected_explained
+                [@untested])))
+          [@untested]
       end
   | Pexp_letexception(cd, sbody) ->
       let (cd, newenv, _shape) =
@@ -9410,6 +9497,7 @@ and type_expect_
       let body =
         match cases with
         | [case] -> case
+        (* [type_cases] returns one case per case. *)
         | _ -> assert false
       in
       let param, param_debug_uid =
@@ -10120,7 +10208,9 @@ and type_ident env ?(recarg=Rejected) lid =
     match desc.val_kind with
     | Val_prim prim ->
        if not @@ Lpoly.is_empty_exn desc.val_lpoly then
-         Misc.fatal_error "type_ident: Val_prim with non-empty val_lpoly";
+         (* Primitives aren't layout polymorphic. *)
+         Misc.fatal_error "type_ident: Val_prim with non-empty val_lpoly"
+         [@untested];
        let ty, mode, _, sort = instance_prim env prim desc.val_type in
        let ty = instance ty in
        begin match prim.prim_native_repr_res, mode with
@@ -10464,13 +10554,19 @@ and type_function
          type for each new parameter. Now that functions are n-ary, we
          could possibly run this once.
       *)
+      (* [exp_type] is made of the parts of the function type that
+         [filter_arrow] found in an instance of [ty_expected], with the same
+         label (up to [-nolabels], which unification accepts too), so this
+         unification does not fail. If [filter_arrow] failed, [ty_expected]
+         was registered as erroneous. *)
       if not (Typing_recovery.erroneous_type_check ty_expected) then
         (try
            with_explanation ty_fun.explanation (fun () ->
                unify_exp_types loc env exp_type (instance ty_expected))
-         with exn when !Clflags.typing_recovery
-                    && Typing_recovery.is_recoverable exn ->
-             Typing_recovery.erroneous_type_register ty_expected);
+         with exn when (!Clflags.typing_recovery
+                        && Typing_recovery.is_recoverable exn) [@untested] ->
+             (Typing_recovery.erroneous_type_register ty_expected
+              [@untested]));
       (* This is quadratic, as it extracts all of the parameters from an arrow
          type for each parameter that's added. Now that functions are n-ary,
          there might be an opportunity to improve this.
@@ -10942,7 +11038,9 @@ and type_format loc str env =
         | Bool_ty rest      -> mk_constr "Bool_ty"      [ mk_fmtty rest ]
         | Alpha_ty rest     -> mk_constr "Alpha_ty"     [ mk_fmtty rest ]
         | Theta_ty rest     -> mk_constr "Theta_ty"     [ mk_fmtty rest ]
-        | Any_ty rest       -> mk_constr "Any_ty"       [ mk_fmtty rest ]
+        | Any_ty rest       ->
+          (* Only custom formatters have this type. *)
+          mk_constr "Any_ty" [ mk_fmtty rest ] [@untested]
         | Reader_ty rest    -> mk_constr "Reader_ty"    [ mk_fmtty rest ]
         | Ignored_reader_ty rest ->
           mk_constr "Ignored_reader_ty" [ mk_fmtty rest ]
@@ -11274,6 +11372,8 @@ and type_argument_ ?explanation ?recarg ~overwrite env
         match get_desc (expand_head env ty_expected) with
           Tarrow((Nolabel,marg,mret),ty_arg,ty_res,_) ->
            marg, ty_arg, mret, ty_res
+        (* [may_coerce] checked that [ty_expected'], of which [ty_expected]
+           is an instance, is such an arrow. *)
         | _ -> assert false
       in
       unify_exp ~sexp:sarg env {texp with exp_type = ty_fun} ty_expected;
@@ -11526,6 +11626,7 @@ and type_apply_arg env ~app_loc ~funct ~index ~position_and_mode ~partial_app
           let arg = src_pos (Location.ghostify funct.exp_loc) [] env in
           (lbl, Arg (arg, Mode.With_regionality.legacy, sort_arg), None,
            ~mode_fun:(Mode.with_locality_as_regionality mode_fun))
+      (* Only omitted optional and position arguments are eliminated. *)
       | Labelled _ | Nolabel -> assert false)
   | Omitted { mode_fun; _ } as arg ->
       (lbl, arg, None, ~mode_fun:(Mode.with_locality_as_regionality mode_fun))
@@ -11550,7 +11651,11 @@ and type_application env app_loc expected_mode position_and_mode
         match Ctype.type_sort ~why ~allow_mutation:true env ty with
         | Ok sort -> sort
         | Error err ->
+          (* The argument of a [%ignore] external is representable, or it is
+             layout-polymorphic and its instance was checked to be
+             representable. *)
           Error.log_and_raise app_loc env (Function_type_not_rep (ty, err))
+          [@untested]
       in
       let arg_sort = type_sort ~why:Function_argument ty_arg in
       let arg_mode, _ =
@@ -11876,7 +11981,7 @@ and type_construct ~overwrite ~sexp env (expected_mode : expected_mode) lid sarg
   let ty_args0, ty_res =
     match instance_list (ty_res :: (List.map (fun ca -> ca.Types.ca_type) ty_args)) with
       t :: tl -> tl, t
-    | _ -> assert false
+    | _ -> assert false (* [instance_list] keeps the length *)
   in
   let texp = {texp with exp_type = ty_res} in
   if not separate then unify_exp ~sexp env texp (instance ty_expected);
@@ -12036,6 +12141,7 @@ and type_statement ?explanation ?(position=RNontail) env sexp =
       in
       begin
         try unify_var env expected_ty disambiguated_unit_ty
+        (* [expected_ty] is a fresh variable. *)
         with Unify _ -> assert false
       end;
       with_explanation explanation (fun () ->
@@ -12882,6 +12988,7 @@ and type_let_def_wrap_warnings
       match spat_sexp_list with
       | {pvb_loc; _} :: _ ->
           maybe_add_pattern_variables_ghost pvb_loc exp_env pvs
+      (* A [let] has at least one binding. *)
       | _ -> assert false
     end
     else exp_env
@@ -13108,11 +13215,11 @@ and type_n_ary_function
       | None, _ ->
           Misc.fatal_error
             "[fun_alloc_mode] can't be None -- that indicates a function with \
-             no parameters."
+             no parameters." [@untested]
       | _, None ->
           Misc.fatal_error
             "[ret_info] can't be None -- that indicates a function with \
-             no parameters."
+             no parameters." [@untested]
     in
     let params = List.map (fun { param } -> param) result_params in
     let syntactic_arity = function_arity params body in
@@ -13163,10 +13270,12 @@ and type_n_ary_function
                     fatal_error
                       "Label_mismatch not expected as this point; this should \
                        have been caught when the function was typechecked."
+                    [@untested]
                 | Jkind_error _ ->
                     fatal_error
                       "Jkind_error not expected as this point; this should \
                        have been caught when the function was typechecked."
+                    [@untested]
               in
               let err =
                 Function_arity_type_clash
@@ -13601,7 +13710,8 @@ and type_send env loc explanation e met =
                             then meth::li else li
                           in
                           Some (List.fold_left collect_fields [] fields)
-                      | _ -> None
+                      (* [Not_a_method] is only raised for object types. *)
+                      | _ -> None [@untested]
                     in
                     (* We embed the entire object to avoid rebuilding it
                        in recovery-case. *)
@@ -13794,7 +13904,8 @@ let report_literal_type_constraint const = function
           report_literal_type_constraint typ const
       | _ -> []
       end
-  | None -> []
+  (* Traces from unification start with a [Diff]. *)
+  | None -> [] [@untested]
 
 let report_partial_application = function
   | Some tr -> begin
@@ -13805,7 +13916,8 @@ let report_partial_application = function
                maybe@ some@ arguments@ are missing.@]" ]
       | _ -> []
     end
-  | None -> []
+  (* Traces from unification start with a [Diff]. *)
+  | None -> [] [@untested]
 
 let report_expr_type_clash_hints exp diff =
   match exp with
@@ -14294,12 +14406,12 @@ let report_error ~loc env =
         (label ~long:second_long) expected
         maybe_positional_argument_hint
   | Scoping_let_module(id, ty) ->
-      Location.errorf ~loc
+      (Location.errorf ~loc
         "This %a expression has type@ %a@ \
          In this type, the locally bound module name %a escapes its scope"
         Style.inline_code "let module"
         (Style.as_inline_code Printtyp.type_expr) ty
-        Style.inline_code id
+        Style.inline_code id) [@untested "unused"]
   | Private_type ty ->
       Location.errorf ~loc "Cannot create values of the private type %a"
         (Style.as_inline_code Printtyp.type_expr) ty
@@ -14438,9 +14550,10 @@ let report_error ~loc env =
         "%%probe_is_enabled points must specify a single probe name as a \
          string literal"
   | Extension_not_enabled ext ->
-    let name = Language_extension.to_string ext in
+    (let name = Language_extension.to_string ext in
     Location.errorf ~loc
-        "Extension %s must be enabled to use this feature." name
+        "Extension %s must be enabled to use this feature." name)
+          [@untested "unused"]
   | Modalities_on_atomic_field lid ->
     Location.errorf ~loc
       "Modalities are not allowed on fields given to %a (here, %a)"
@@ -14650,7 +14763,9 @@ let report_error ~loc env =
       | Float_record -> "float records"
       | Float_array_record -> "[@@represent_as_float_array] records"
       | Unboxed_record -> "[@@unboxed] records"
-      | Inlined_record -> "inlined records"
+      | Inlined_record -> "inlined records" [@untested]
+        (* Not reached: the fields of inlined records cannot be named in a
+           block index *)
       | Private_declaration -> "private types in mutable positions"
     in
     Location.errorf ~loc
@@ -14766,11 +14881,11 @@ let report_error ~loc env =
                   (Comonadic ax)))
             right
     end
-  | Uncurried_function_escapes_locality -> begin
+  | Uncurried_function_escapes_locality -> (begin
       Location.errorf ~loc
         "This function or one of its parameters escape their region@ \
         when it is partially applied."
-    end
+    end) [@untested "unused"]
   | Bad_tail_annotation err ->
       Location.errorf ~loc
         "The tail-call annotation on this application %s."
@@ -14788,15 +14903,17 @@ let report_error ~loc env =
       Location.errorf ~loc
         "Optional parameters cannot be polymorphic"
   | Function_returns_local ->
-      Location.errorf ~loc
-        "This function is local-returning, but was expected otherwise."
+      (Location.errorf ~loc
+        "This function is local-returning, but was expected otherwise.")
+          [@untested "unused"]
   | Tail_call_local_returning ->
       Location.errorf ~loc
         "@[This local-returning application is in a tail position that is not@ \
           enclosed in an exclave_ expression.@]"
   | Unboxed_int_literals_not_supported ->
-      Location.errorf ~loc
-        "@[Unboxed int literals aren't supported yet.@]"
+      (Location.errorf ~loc
+        "@[Unboxed int literals aren't supported yet.@]")
+          [@untested "unused"]
   | Function_type_not_rep (ty,violation) ->
       Location.errorf ~loc
         "@[Function arguments and returns must be representable.@]@ %a"
@@ -14827,11 +14944,11 @@ let report_error ~loc env =
         (Location.Doc.loc ~capitalize_first:false) match_loc
         how what requirement
   | Record_projection_not_rep (ty,violation) ->
-      Location.errorf ~loc
+      (Location.errorf ~loc
         "@[Records being projected from must be representable.@]@ %a"
         (Jkind.Violation.report_with_offender
            ~offender:(fun ppf -> Printtyp.type_expr ppf ty)
-           env) violation
+           env) violation) [@untested "unused"]
   | Record_not_rep (ty,violation) ->
       Location.errorf ~loc
         "@[Record expressions must be representable.@]@ %a"
@@ -14839,11 +14956,11 @@ let report_error ~loc env =
            ~offender:(fun ppf -> Printtyp.type_expr ppf ty)
            env) violation
   | Mutable_var_not_rep (ty, violation) ->
-      Location.errorf ~loc
+      (Location.errorf ~loc
         "@[Mutable variables must be representable.@]@ %a"
         (Jkind.Violation.report_with_offender
            ~offender:(fun ppf -> Printtyp.type_expr ppf ty)
-           env) violation
+           env) violation) [@untested "unused"]
   | Field_value_not_rep (ty,violation) ->
       Location.errorf ~loc
         "@[Values of fields must be representable.@]@ %a"
@@ -14869,12 +14986,13 @@ let report_error ~loc env =
            ~offender:(fun ppf -> Printtyp.type_expr ppf ty)
            env) violation
   | Invalid_label_for_src_pos arg_label ->
-      Location.errorf ~loc
+      (Location.errorf ~loc
         "A position argument must not be %s."
         (match arg_label with
         | Nolabel -> "unlabelled"
         | Optional _ -> "optional"
-        | Labelled _ | Position _ -> assert false )
+        | Labelled _ | Position _ -> assert false ))
+          [@untested "unused"]
   | Nonoptional_call_pos_label label ->
     Location.errorf ~loc
       "@[the argument labeled %a is a %a argument, filled in @ \

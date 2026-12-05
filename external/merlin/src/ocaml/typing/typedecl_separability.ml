@@ -14,6 +14,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 open Types
 
 type type_definition = type_declaration
@@ -68,6 +70,8 @@ let structure : type_definition -> type_structure = fun def ->
         | Type_variant ([{cd_res = Some ret_type}], _, _) ->
             begin match get_desc ret_type with
             | Tconstr (_, tyl, _) -> tyl
+            (* Unreachable: the result type of a GADT constructor is a type
+               constructor. *)
             | _ -> assert false
             end
         | _ -> def.type_params
@@ -99,7 +103,8 @@ let compose
   match m1 with
   | Deepsep -> Deepsep
   | Sep -> m2
-  | Ind -> Ind
+  (* Unreachable: [check_type] returns before composing at mode [Ind]. *)
+  | Ind -> Ind [@untested]
 
 type type_var = {
   text: string option; (** the user name of the type variable, None for '_' *)
@@ -153,13 +158,16 @@ let rec immediate_subtypes : type_expr -> type_expr list = fun ty ->
          but "better safe than sorry" *)
       immediate_subtypes_object_row [] ty
   | Tquote ty | Tsplice ty | Tquote_eval ty | Tbox ty -> [ty]
-  | Tmod _ -> Misc.fatal_error "immediate_subtypes: Tmod"
-  | Tlink _ | Tsubst _ -> assert false (* impossible due to Ctype.repr *)
-  | Tvar _ | Tunivar _ -> []
-  | Tof_kind _ -> []
-  | Tpoly (pty, _) -> [pty]
-  | Trepr (_, _) -> Misc.fatal_error "immediate_subtypes: Trepr"
-  | Tconstr (_path, tys, _) -> tys
+  (* Unreachable: [check_type] doesn't call [immediate_subtypes] on the
+     cases below. *)
+  | Tmod _ -> Misc.fatal_error "immediate_subtypes: Tmod" [@untested]
+  | Tlink _ | Tsubst _ ->
+      assert false (* impossible due to Ctype.repr *)
+  | Tvar _ | Tunivar _ -> [] [@untested]
+  | Tof_kind _ -> [] [@untested]
+  | Tpoly (pty, _) -> [pty] [@untested]
+  | Trepr (_, _) -> Misc.fatal_error "immediate_subtypes: Trepr" [@untested]
+  | Tconstr (_path, tys, _) -> tys [@untested]
 
 and immediate_subtypes_object_row acc ty = match get_desc ty with
   | Tnil -> acc
@@ -176,7 +184,8 @@ and immediate_subtypes_variant_row acc desc =
   let add_row acc =
     let row = row_more desc in
     match get_desc row with
-    | Tvariant more -> immediate_subtypes_variant_row acc more
+    (* Unreachable: [row_more] follows variant links. *)
+    | Tvariant more -> immediate_subtypes_variant_row acc more [@untested]
     | _ -> row :: acc
   in
   add_row (add_subtypes acc)
@@ -478,8 +487,9 @@ let check_type
         assert false
     | (Tunivar(_)         , _      ) -> empty
     | (Tof_kind(_)         , _      ) -> empty
+    (* Unreachable: [Tmod] only appears in with-bounds. *)
     | (Tmod(_, _)          , _      ) ->
-        Misc.fatal_error "check_type: unexpected Tmod"
+        Misc.fatal_error "check_type: unexpected Tmod" [@untested]
     (* Type constructor case. *)
     | (Tconstr(path,tys,_), m      ) ->
         let msig = (Env.find_type path env).type_separability in
@@ -699,11 +709,12 @@ let compute_decl env decl =
        when trying to build a -no-flat-float-array system from
        a bootstrap compiler itself using -flat-float-array. See #9291.
        *)
-    try check_def env decl with
+    (* Only in -no-flat-float-array configurations *)
+    (try check_def env decl with
     | Error _ ->
        (* It could be nice to emit a warning here, so that users know
           that their definition would be rejected in -flat-float-array mode *)
-       best_msig decl
+       best_msig decl) [@untested]
 
 (** Separability as a generic property *)
 type prop = Types.Separability.signature

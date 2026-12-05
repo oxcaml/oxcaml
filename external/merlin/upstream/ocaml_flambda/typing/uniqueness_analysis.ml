@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (*
   OCaml has the contraction rule baked in its type checking, which makes the
   uniqueness/linearity modes inferred by the type system too permissive. This
@@ -90,6 +92,8 @@ module Linearity = Mode.Linearity
 (* CR uniqueness: currently printing does not work.
    The debugger just returns <abstr> for all types. *)
 module Print_utils = struct
+  [@@@untested] (* Debugging only, as the printers below. *)
+
   open Format
 
   let list elem ppf l =
@@ -113,7 +117,7 @@ module Occurrence = struct
 
   let mk loc = { loc }
 
-  let print ppf { loc } = Location.print_loc ppf loc
+  let[@untested] print ppf { loc } = Location.print_loc ppf loc
 end
 
 let rec iter_error f = function
@@ -190,11 +194,13 @@ end = struct
     in
     iter_error force_one l
 
-  let extract_occurrence = function [] -> assert false | (_, occ) :: _ -> occ
+  let extract_occurrence = function
+    | [] -> assert false (* built by [singleton] and [meet] *)
+    | (_, occ) :: _ -> occ
 
   let meet l0 l1 = l0 @ l1
 
-  let print ppf t =
+  let[@untested] print ppf t =
     let open Format in
     Print_utils.list
       (fun ppf (uu, occ) ->
@@ -256,10 +262,12 @@ end = struct
 
   let singleton occ access = [occ, access]
 
-  let extract_occurrence = function [] -> assert false | (occ, _) :: _ -> occ
+  let extract_occurrence = function
+    | [] -> assert false (* built by [singleton] and [meet] *)
+    | (occ, _) :: _ -> occ
 
   let extract_access = function
-    | [] -> assert false
+    | [] -> assert false (* built by [singleton] and [meet] *)
     | (_, access) :: _ -> access
 
   let add_barrier t uniq =
@@ -275,13 +283,13 @@ end = struct
         t
     else ()
 
-  let print_access ppf =
+  let[@untested] print_access ppf =
     let open Format in
     function
     | Read ub -> fprintf ppf "Read(%a)" Unique_barrier.print ub
     | Write -> fprintf ppf "Write"
 
-  let print ppf t =
+  let[@untested] print ppf t =
     let open Format in
     Print_utils.list
       (fun ppf (occ, access) ->
@@ -330,7 +338,7 @@ end = struct
 
   let reason (_, reason) = reason
 
-  let print ppf (occ, reason) =
+  let[@untested] print ppf (occ, reason) =
     let open Format in
     let print_reason ppf = function
       | Forced -> fprintf ppf "Forced"
@@ -524,13 +532,15 @@ end = struct
   let maybe_unique unique_use occ =
     Maybe_unique (Maybe_unique.singleton unique_use occ)
 
+  (* Only used on the other usage of a failed [seq] or [par], which is never
+     [Unused] or an [Antiquote] (those cases don't force anything). *)
   let rec extract_occurrence = function
-    | Unused -> None
+    | Unused -> None [@untested]
     | Borrowed occ -> Some occ
     | Maybe_aliased t -> Some (Maybe_aliased.extract_occurrence t)
     | Aliased t -> Some (Aliased.extract_occurrence t)
     | Maybe_unique t -> Some (Maybe_unique.extract_occurrence t)
-    | Antiquote t -> extract_occurrence t
+    | Antiquote t -> extract_occurrence t [@untested]
 
   let empty = Unused
 
@@ -575,7 +585,11 @@ end = struct
 
     let () =
       Typing_recovery.register_recoverable (function
-        | In_context _ -> true
+        | In_context _ ->
+          true
+          [@untested]
+          (* Not reached: needs a recoverable borrowing error under -typing-
+             recovery *)
         | _ -> false)
   end
 
@@ -726,7 +740,7 @@ end = struct
       Aliased (Aliased.singleton usage_occ In_borrowing)
     | Antiquote inner -> Antiquote (confine_borrow ~region_loc borrow_occ inner)
 
-  let rec print ppf =
+  let[@untested] rec print ppf =
     let open Format in
     function
     | Unused -> fprintf ppf "Unused"
@@ -772,7 +786,7 @@ end = struct
     let compare t1 t2 = Types.compare_tag t1.tag t2.tag
   end)
 
-  let print ppf { name_for_error; _ } =
+  let[@untested] print ppf { name_for_error; _ } =
     Pprintast.longident ppf name_for_error.txt
 end
 
@@ -842,7 +856,7 @@ end = struct
 
   let assert_empty t = assert (Tag.Set.is_empty t)
 
-  let print ppf t =
+  let[@untested] print ppf t =
     let open Format in
     fprintf ppf "%a" (Format.pp_print_list Tag.print) (Tag.Set.elements t)
 end
@@ -966,7 +980,11 @@ end = struct
     Tag.Map.union (fun _ t0 t1 -> Some (Tag.Set.inter t0 t1))
 
   let union_with_union_learned =
-    Tag.Map.union (fun _ t0 t1 -> Some (Tag.Set.union t0 t1))
+    Tag.Map.union
+      (* Unreachable: overwriting the same allocation twice in sequence or in
+         parallel is rejected as two unique uses of its memory address first,
+         and [union] only calls this on a tag overwritten by both. *)
+      ((fun _ t0 t1 -> Some (Tag.Set.union t0 t1)) [@untested])
 
   let choose t0 t1 =
     match t0, t1 with
@@ -992,9 +1010,11 @@ end = struct
       match Tag.Map.choose_opt overwritten with
       | None -> Tag_was_mutated
       | Some (t, _) ->
+        (* Unreachable for now: mutable fields are always aliased, so a value
+           whose tag might be changed by a mutation can't be overwritten. *)
         raise
           (Error (Changed_tag { old_tag = Old_tag_mutated order; new_tag = t }))
-      )
+        [@untested])
 
   let par t0 t1 = seq_or_par Par t0 t1
 
@@ -1041,9 +1061,11 @@ end = struct
     | Tags { overwritten; was_mutated } ->
       assert (not was_mutated);
       assert (Tag.Map.is_empty overwritten)
-    | _ -> assert false
+    | _ ->
+      (* Only called on the usages of patterns, which don't mutate. *)
+      assert false
 
-  let print ppf =
+  let[@untested] print ppf =
     let open Format in
     function
     | Tags tag ->
@@ -1109,27 +1131,30 @@ end = struct
           | Array_index _ | Memory_address ),
           Record_field _ ) ->
         1
+      (* Unreachable: all the projections of a value are of the same kind,
+         except for its memory address, but unboxed records and arrays have
+         no memory address. *)
       | ( Record_unboxed_product_field _,
           (Construct_field _ | Variant_field _ | Array_index _ | Memory_address)
         ) ->
-        -1
+        (-1 [@untested])
       | ( (Construct_field _ | Variant_field _ | Array_index _ | Memory_address),
           Record_unboxed_product_field _ ) ->
-        1
+        (1 [@untested])
       | Construct_field _, (Variant_field _ | Array_index _ | Memory_address) ->
         -1
       | (Variant_field _ | Array_index _ | Memory_address), Construct_field _ ->
         1
       | Variant_field _, (Array_index _ | Memory_address) -> -1
       | (Array_index _ | Memory_address), Variant_field _ -> 1
-      | Array_index _, Memory_address -> -1
-      | Memory_address, Array_index _ -> 1
+      | Array_index _, Memory_address -> (-1 [@untested])
+      | Memory_address, Array_index _ -> (1 [@untested])
   end
 
   include T
   module Map = Map.Make (T)
 
-  let print ppf =
+  let[@untested] print ppf =
     let open Format in
     function
     | Tuple_field n -> fprintf ppf "Tuple_field(%d)" n
@@ -1141,7 +1166,7 @@ end = struct
     | Array_index n -> fprintf ppf "Array_index(%d)" n
     | Memory_address -> fprintf ppf "Memory_address"
 
-  let print_map print_value ppf map =
+  let[@untested] print_map print_value ppf map =
     let module M = Print_utils.Map (Map) in
     M.print ~key:print ~value:print_value ppf map
 end
@@ -1184,7 +1209,11 @@ end = struct
 
   let () =
     Typing_recovery.register_recoverable (function
-      | In_context _ -> true
+      | In_context _ ->
+        true
+        [@untested]
+        (* Not reached: needs a recoverable uniqueness error under -typing-
+           recovery *)
       | _ -> false)
 end
 
@@ -1277,7 +1306,7 @@ end = struct
 
     let root : t = []
 
-    let print ppf t = Print_utils.list Projection.print ppf t
+    let[@untested] print ppf t = Print_utils.list Projection.print ppf t
   end
 
   let mapi_aux projs fu fl fo t =
@@ -1300,7 +1329,7 @@ end = struct
       Projection.Map.merge
         (fun proj c0 c1 ->
           match c0, c1 with
-          | None, None -> assert false
+          | None, None -> assert false (* [merge] never does *)
           | None, Some c1 ->
             Some
               (mapi_aux [proj]
@@ -1335,8 +1364,10 @@ end = struct
       (fun t0 t1 ->
         try fo t0 t1
         with Overwrites.Error error ->
-          Error.log_or_raise (Overwrite_changed_tag error);
-          t0)
+          (* Unreachable for now, see [Overwrites.seq_or_par]. *)
+          (Error.log_or_raise (Overwrite_changed_tag error);
+           t0)
+          [@untested])
       t0 t1
 
   let choose t0 t1 =
@@ -1395,7 +1426,7 @@ end = struct
       Projection.Map.merge
         (fun _ c0 c1 ->
           match c0, c1 with
-          | None, None -> assert false
+          | None, None -> assert false (* [merge] never does *)
           | None, Some c1 -> Some c1
           | Some _, None -> None
           | Some c0, Some c1 -> Some (match_with_learned_tags c0 c1))
@@ -1436,7 +1467,7 @@ end = struct
       in
       { tree with children }
 
-  let rec print ppf { children; usage; learned; overwrites } =
+  let[@untested] rec print ppf { children; usage; learned; overwrites } =
     let open Format in
     fprintf ppf
       "@[{ children = %a;@ usage = %a;@ learned = %a;@ overwrites = %a }@]"
@@ -1531,7 +1562,7 @@ end = struct
       stamp := id + 1;
       { id }
 
-    let print ppf { id } = Format.fprintf ppf "{%d}" id
+    let[@untested] print ppf { id } = Format.fprintf ppf "{%d}" id
   end
 
   type t = Usage_tree.t Root_id.Map.t
@@ -1544,7 +1575,7 @@ end = struct
 
     let fresh_root () : t = Root_id.fresh (), Usage_tree.Path.root
 
-    let print ppf (root_id, path) =
+    let[@untested] print ppf (root_id, path) =
       let open Format in
       fprintf ppf "@[(%a,@ %a)@]" Root_id.print root_id Usage_tree.Path.print
         path
@@ -1557,7 +1588,7 @@ end = struct
     Root_id.Map.merge
       (fun _rootid t0 t1 ->
         match t0, t1 with
-        | None, None -> assert false
+        | None, None -> assert false (* [merge] never does *)
         | None, Some t1 -> Some (f Usage_tree.empty t1)
         | Some t0, None -> Some (f t0 Usage_tree.empty)
         | Some t0, Some t1 -> Some (f t0 t1))
@@ -1609,7 +1640,7 @@ end = struct
     Root_id.Map.merge
       (fun _rootid t0 t1 ->
         match t0, t1 with
-        | None, None -> assert false
+        | None, None -> assert false (* [merge] never does *)
         | None, Some t1 -> Some t1
         | Some _, None -> None
         | Some t0, Some t1 -> Some (Usage_tree.match_with_learned_tags t0 t1))
@@ -1624,7 +1655,7 @@ end = struct
         | Some tree -> Some (Usage_tree.update ~f tree_path tree))
       forest
 
-  let print ppf t =
+  let[@untested] print ppf t =
     let open Format in
     let module M = Print_utils.Map (Root_id.Map) in
     M.print
@@ -1741,7 +1772,8 @@ end = struct
 
   let address_load mut t =
     let modality = Typemode.address_modalities mut in
-    if tracked_under modality then t else untracked
+    if tracked_under modality then t else untracked [@untested]
+  (* Not reached: needs a load of an untracked address *)
 
   let memory_address t = child Projection.Memory_address t
 
@@ -1773,7 +1805,7 @@ end = struct
   let learn_tag tag paths =
     mark Usage.empty (Learned_tags.learn_tag tag) Overwrites.empty paths
 
-  let print ppf t = Print_utils.list UF.Path.print ppf t
+  let[@untested] print ppf t = Print_utils.list UF.Path.print ppf t
 end
 
 let force_aliased_boundary unique_use occ ~reason =
@@ -1890,7 +1922,7 @@ end = struct
         (Paths.memory_address paths)
 
   let mark_aliased ~reason = function
-    | Fresh -> UF.unused
+    | Fresh -> UF.unused [@untested] (* only used on variables *)
     | Existing { paths; unique_use; occ } ->
       force_aliased_boundary unique_use occ ~reason;
       let aliased = Usage.aliased occ Aliased.Forced in
@@ -1911,7 +1943,7 @@ end = struct
     | Fresh -> UF.unused
     | Existing { paths; _ } -> Paths.overwrite_tag tag paths
 
-  let print ppf =
+  let[@untested] print ppf =
     let open Format in
     function
     | Fresh -> fprintf ppf "Fresh"
@@ -1966,7 +1998,7 @@ end = struct
       Ident.Map.merge
         (fun _id locs0 locs1 ->
           match locs0, locs1 with
-          | None, None -> None
+          | None, None -> None [@untested] (* [merge] never does *)
           | Some paths0, Some paths1 -> Some (Paths.choose paths0 paths1)
           (* cannot bind variable only in one of the OR-patterns *)
           | _, _ -> assert false)
@@ -1985,7 +2017,7 @@ end = struct
 
     let singleton id locs = Ident.Map.singleton id locs
 
-    let print ppf t =
+    let[@untested] print ppf t =
       let module M = Print_utils.Map (Ident.Map) in
       M.print ~key:Ident.print ~value:Paths.print ppf t
   end
@@ -1997,12 +2029,13 @@ end = struct
   let extend t ex =
     Ident.Map.union
       (* the extension shadows the original *)
-      (fun _id _paths0 paths1 -> Some paths1)
+      (* Unreachable: identifiers are unique, so are never bound twice. *)
+      ((fun _id _paths0 paths1 -> Some paths1) [@untested])
       t ex
 
   let find_opt = Ident.Map.find_opt
 
-  let print ppf t =
+  let[@untested] print ppf t =
     let module M = Print_utils.Map (Ident.Map) in
     M.print ~key:Ident.print ~value:Paths.print ppf t
 end
@@ -2263,7 +2296,9 @@ let value_of_ident ienv ?(force_missing = true) unique_use occ path =
   | Path.Pdot _ ->
     force_aliased_boundary ~reason:Paths_from_mod_class unique_use occ;
     None
-  | Path.Papply _ | Path.Pextra_ty _ -> assert false
+  | Path.Papply _ | Path.Pextra_ty _ ->
+    (* Unreachable: values are never accessed through such paths. *)
+    assert false
 
 (* Module and class boundary
 
@@ -2606,7 +2641,12 @@ let rec check_uniqueness_exp_desc ~borrows ~overwrite (ienv : Ienv.t) ~loc :
     in
     (* All unboxed accesses are unused, but we include the below match in case
        we add new unboxed access types *)
-    let _unboxed_access = function Uaccess_unboxed_field _ -> UF.unused in
+    let _unboxed_access =
+     (* Never called: only here to be updated with new access types. *)
+     (function
+     | Uaccess_unboxed_field _ -> UF.unused)
+     [@untested]
+    in
     block_access ba
   | Texp_ifthenelse (if_, then_, else_opt) ->
     (* if' is only borrowed, not used; but probably doesn't matter because of
@@ -2707,14 +2747,18 @@ let rec check_uniqueness_exp_desc ~borrows ~overwrite (ienv : Ienv.t) ~loc :
         Value.overwrite_tag { tag = cd.cstr_tag; name_for_error = lbl } value
       | Texp_record _ | Texp_tuple _ -> UF.unused
       | _ ->
+        (* Unreachable: [Typecore] only allows these terms. *)
         Misc.fatal_error "Uniqueness analysis: overwrite of unexpected term"
+        [@untested]
     in
     let uf_body = check_uniqueness_exp ~overwrite:(Value.paths value) ienv e2 in
     (* We first evaluate the body and then perform the overwrite: *)
     UF.seqs [uf; uf_tag; uf_body; Value.mark_consumed_memory_address value]
   | Texp_hole use -> (
     match overwrite with
-    | None -> assert false
+    | None ->
+      (* Unreachable: [Typecore] only allows holes in overwrites. *)
+      assert false
     | Some p ->
       let occ = Occurrence.mk loc in
       Paths.mark
@@ -3080,8 +3124,10 @@ let report_boundary cannot_force reason =
   let { Maybe_unique.occ; axis } = cannot_force in
   let reason =
     match reason with
-    | Paths_from_mod_class -> "another module or class"
-    | Free_var_of_mod_class -> "outside the current module or class"
+    (* These two reasons currently never trigger, see their definition. *)
+    | Paths_from_mod_class -> ("another module or class" [@untested])
+    | Free_var_of_mod_class ->
+      ("outside the current module or class" [@untested])
     | Out_of_mod_class -> "outside the current module or class"
   in
   let error =
@@ -3119,9 +3165,11 @@ let report_unique_use_during_borrowing
         "This value is used as %a here,@ but it is being borrowed."
         Misc.Style.inline_code "unique"
     | Linearity ->
+      (* Unreachable: a once value can't be borrowed, which is reported
+         first. *)
       Format_doc.dprintf
         "This value is used as %a here,@ but it is being borrowed."
-        Misc.Style.inline_code "once"
+        Misc.Style.inline_code "once" [@untested]
   in
   let sub =
     [ Location.msg ~loc:borrow_occ.loc "The value is being borrowed";
@@ -3141,10 +3189,12 @@ let report_tag_change (err : Overwrites.error) =
       | Old_tag_was l ->
         Format_doc.dprintf "is %a." Pprintast.Doc.longident l.name_for_error.txt
       | Old_tag_mutated order -> (
-        match order with
+        (* Unreachable for now, see [Overwrites.seq_or_par]. *)
+        (match order with
         | Par -> Format_doc.dprintf "is being changed through mutation."
         | Seq_before | Seq_after ->
           Format_doc.dprintf "was changed through mutation.")
+        [@untested])
     in
     Location.errorf ~loc:new_tag.name_for_error.loc
       "@[Overwrite may not change the tag to %t.\n\

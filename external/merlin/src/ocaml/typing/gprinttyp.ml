@@ -14,6 +14,12 @@
 (**************************************************************************)
 
 
+[@@@tested]
+
+[@@@untested]
+(* Used only for debugging: nothing in the compiler calls it; it prints
+   types as graphs in debugging sessions. *)
+
 (* Print a raw type expression, with sharing *)
 open Format
 

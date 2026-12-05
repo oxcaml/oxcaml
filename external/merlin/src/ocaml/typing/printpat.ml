@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (* Values as patterns pretty printer *)
 
 open Asttypes
@@ -58,7 +60,13 @@ let bool ppf = function
   | false -> fprintf ppf "false"
   | true -> fprintf ppf "true"
 
-let pretty_extra ppf (cstr, _loc, _attrs) pretty_rest rest =
+(* The patterns printed in messages are counter-examples, built by
+   [Parmatch]: they have no extras, existentials, aliases, layout-polymorphic
+   variables, exceptions or computation patterns. The other printers of this
+   file ([Compat]) are only used for debugging output ([-dmatchcomp]) and
+   fatal errors in [Matching]. *)
+
+let[@untested] pretty_extra ppf (cstr, _loc, _attrs) pretty_rest rest =
   match cstr with
   | Tpat_unpack ->
      fprintf ppf "@[(module %a)@]" pretty_rest rest
@@ -74,8 +82,8 @@ let pretty_extra ppf (cstr, _loc, _attrs) pretty_rest rest =
 let rec pretty_val : type k . _ -> k general_pattern -> _ = fun ppf v ->
   match v.pat_extra with
     | extra :: rem ->
-       pretty_extra ppf extra
-         pretty_val { v with pat_extra = rem }
+       (pretty_extra ppf extra
+         pretty_val { v with pat_extra = rem }) [@untested]
     | [] ->
   let pretty_record ~unboxed lvs =
     let filtered_lvs = List.filter
@@ -119,10 +127,11 @@ let rec pretty_val : type k . _ -> k general_pattern -> _ = fun ppf v ->
           fprintf ppf "@[<2>%s@ @[(%a)@]@]" name (pretty_vals ",") vs
       | (_, _, Some ([], _t)) ->
           fprintf ppf "@[<2>%s@ @[(%a : _)@]@]" name (pretty_vals ",") vs
+          [@untested]
       | (_, _, Some (vl, _t)) ->
-          let vars = List.map (fun (x, _) -> Ident.name x.txt) vl in
+          (let vars = List.map (fun (x, _) -> Ident.name x.txt) vl in
           fprintf ppf "@[<2>%s@ (type %s)@ @[(%a : _)@]@]"
-            name (String.concat " " vars) (pretty_vals ",") vs
+            name (String.concat " " vars) (pretty_vals ",") vs) [@untested]
       end
   | Tpat_variant (l, None, _) ->
       fprintf ppf "`%s" l
@@ -141,13 +150,15 @@ let rec pretty_val : type k . _ -> k general_pattern -> _ = fun ppf v ->
       fprintf ppf "@[<2>lazy@ %a@]" pretty_arg v
   | Tpat_alias { pattern = v; id = x; _ } ->
       fprintf ppf "@[(%a@ as %a)@]" pretty_val v Ident.doc_print x
+      [@untested]
   | Tpat_value v ->
-      fprintf ppf "%a" pretty_val (v :> pattern)
+      fprintf ppf "%a" pretty_val (v :> pattern) [@untested]
   | Tpat_exception v ->
-      fprintf ppf "@[<2>exception@ %a@]" pretty_arg v
+      fprintf ppf "@[<2>exception@ %a@]" pretty_arg v [@untested]
   | Tpat_or _ ->
       fprintf ppf "@[(%a)@]" pretty_or v
-  | Tpat_fun_layout { id; _ } -> fprintf ppf "%s" (Ident.name id)
+  | Tpat_fun_layout { id; _ } ->
+      fprintf ppf "%s" (Ident.name id) [@untested]
 
 and pretty_car ppf v = match v.pat_desc with
 | Tpat_construct (_,cstr, _,[_ ; _], None)
@@ -193,7 +204,7 @@ and pretty_labeled_val_sort ppf (l, p, _) =
 
 and pretty_lvals : 'a. _ -> (_ * 'a gen_label_description * _) list -> _ =
   fun ppf -> function
-  | [] -> ()
+  | [] -> () [@untested] (* [pretty_record] prints empty records itself *)
   | [_,lbl,v] ->
       fprintf ppf "%s=%a" lbl.lbl_name pretty_val v
   | (_, lbl,v)::rest ->
@@ -203,13 +214,13 @@ and pretty_lvals : 'a. _ -> (_ * 'a gen_label_description * _) list -> _ =
 let top_pretty ppf v =
   fprintf ppf "@[%a@]" pretty_val v
 
-let pretty_pat ppf p =
+let[@untested] pretty_pat ppf p =
   top_pretty ppf p ;
   pp_print_flush ppf ()
 
 type 'k matrix = 'k general_pattern list list
 
-let pretty_line ppf line =
+let[@untested] pretty_line ppf line =
   fprintf ppf "@[";
   List.iter (fun p ->
       fprintf ppf "<%a>@ "
@@ -217,12 +228,13 @@ let pretty_line ppf line =
     ) line;
   fprintf ppf "@]"
 
-let pretty_matrix ppf (pss : 'k matrix) =
+let[@untested] pretty_matrix ppf (pss : 'k matrix) =
   fprintf ppf "@[<v 2>  %a@]"
     (pp_print_list ~pp_sep:pp_print_cut pretty_line)
     pss
 
 module Compat = struct
+  [@@@untested]
   let pretty_pat ppf x = compat pretty_pat ppf x
   let pretty_line ppf x = compat pretty_line ppf x
   let pretty_matrix ppf x = compat pretty_matrix ppf x
