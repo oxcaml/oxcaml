@@ -216,6 +216,9 @@ end) : S = struct
         (Laws_data.serialize Laws_data.none)
     in
     let modname = Compilation_unit.name ui.ui_unit in
+    let ui_need_stdlib =
+      List.exists (function { ui_need_stdlib; _ } -> ui_need_stdlib) units
+    in
     let pkg_infos =
       { ui_unit = ui.ui_unit;
         ui_defines =
@@ -247,7 +250,8 @@ end) : S = struct
           union (List.map (fun info -> info.ui_external_symbols) units);
         ui_static_data;
         ui_lto_info = None;
-        ui_file_sections = File_sections.Builder.build file_sections
+        ui_file_sections = File_sections.Builder.build file_sections;
+        ui_need_stdlib
       }
     in
     Compilenv.write_unit_info pkg_infos cmxfile
