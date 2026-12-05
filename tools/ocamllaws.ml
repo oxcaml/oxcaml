@@ -112,9 +112,19 @@ let usage =
          commands)
   ^ "Run 'ocamllaws <command> -help' for the options of a command.\n"
 
+let print_version () =
+  Format.printf "ocamllaws, version %s@." Sys.ocaml_version;
+  exit 0
+
+let print_version_num () =
+  Format.printf "%s@." Sys.ocaml_version;
+  exit 0
+
 let main () =
   match Array.to_list Sys.argv with
   | _ :: ("-help" | "--help") :: _ -> raise (Arg.Help usage)
+  | _ :: "-version" :: _ -> print_version ()
+  | _ :: "-vnum" :: _ -> print_version_num ()
   | _ :: name :: _ -> (
     match List.assoc_opt name commands with
     | Some (run, _) ->
