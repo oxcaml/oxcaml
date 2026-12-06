@@ -96,6 +96,7 @@ let simplify_toplevel_common dacc simplify ~params ~implicit_params
         { code_id;
           return_continuation = _;
           exn_continuation = _;
+          result_arity = _;
           my_closure = _;
           my_alloc_region = _
         } ->

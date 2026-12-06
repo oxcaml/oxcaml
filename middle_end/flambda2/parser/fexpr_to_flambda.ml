@@ -747,9 +747,12 @@ let rec expr env acc (e : Fexpr.expr) : _ * RE.t =
         in
         let result_arity =
           match ret_arity with
-          | None ->
-            Flambda_arity.create_singletons [Flambda_kind.With_subkind.any_value]
-          | Some ar -> arity ar
+          | Code_returns None ->
+            Flambda_arity.with_unknown
+              (Flambda_arity.create_singletons
+                 [Flambda_kind.With_subkind.any_value])
+          | Code_returns (Some ar) -> Flambda_arity.with_unknown (arity ar)
+          | Code_unknown_arity -> Flambda_arity.unknown
         in
         let params_and_body, acc =
           let { Fexpr.params; closure_var; region_vars; depth_var; body } =
@@ -796,7 +799,10 @@ let rec expr env acc (e : Fexpr.expr) : _ * RE.t =
             fresh_var env depth_var Flambda_kind.rec_info
           in
           (* CR sspies: In the future, consider propagating these debug UIDs. *)
-          let return_arity = Flambda_arity.cardinal_unarized result_arity in
+          let return_arity =
+            Flambda_arity.cardinal_unarized
+              (Flambda_arity.receiving_arity result_arity)
+          in
           (* The continuations of the code are only referred to as [ret] and
              [exn] *)
           let return_continuation = Continuation.create ~sort:Return () in
