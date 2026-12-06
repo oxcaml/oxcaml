@@ -216,9 +216,11 @@ let to_return_mode ~poly = function
 let extern_repr_of_native_repr:
   poly_sort:Jkind.Sort.t option -> Primitive.native_repr -> Lambda.extern_repr
   = fun ~poly_sort r -> match r, poly_sort with
-  | Repr_poly, Some s ->
-    Same_as_ocaml_repr (Jkind.Sort.default_to_scannable_and_get s)
-  | Repr_poly, None -> Misc.fatal_error "Unexpected Repr_poly"
+  | Repr_poly operator, Some s ->
+    Same_as_ocaml_repr
+      (Jkind.Sort.Const.apply_operator
+         (Jkind.Sort.default_to_scannable_and_get s) operator)
+  | Repr_poly _, None -> Misc.fatal_error "Unexpected Repr_poly"
   | Same_as_ocaml_repr s, _ -> Same_as_ocaml_repr s
   | Unboxed_float f, _ -> Unboxed_float f
   | Unboxed_or_untagged_integer i, _ -> Unboxed_or_untagged_integer i
