@@ -14,6 +14,23 @@
 
 (* This module contains definitions that we do not otherwise need to repeat
    between the various Jkind modules. See comment in jkind_types.mli. *)
+
+module Kind_operator = struct
+  type t =
+    | Id
+    | Addressable
+
+  let equal t1 t2 =
+    match t1, t2 with
+    | Id, Id | Addressable, Addressable -> true
+    | (Id | Addressable), _ -> false
+
+  let compose t1 t2 =
+    match t1, t2 with
+    | Id, t | t, Id -> t
+    | Addressable, Addressable -> Addressable
+end
+
 module type Sort = sig
   (* CR layouts-scannable: The comment below is no longer entirely accurate,
      after the addition of scannable axes (which are needed when compiling to
@@ -132,6 +149,8 @@ module type Sort = sig
     val is_surely_addressable : t -> bool
 
     val addressable : t -> t
+
+    val apply_operator : t -> Kind_operator.t -> t
 
     val scannable : t
 
