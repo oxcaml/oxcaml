@@ -772,6 +772,21 @@ let join_alloc_mode (alloc_mode1 : Alloc_mode.For_types.t)
     Alloc_mode.For_types.unknown ()
   | Heap, Heap -> Alloc_mode.For_types.heap
 
+(* [%box] of a vector or mask layout produces a fresh mutable block, so we make
+   it so that layout is compatible with boxed vector/mask type. *)
+let meet_mutable_block_and_boxed_number env ~mutable_block_alloc_mode
+    ~boxed_number_alloc_mode ~create_boxed_number :
+    TG.head_of_kind_value_non_null meet_result =
+  match
+    meet_alloc_mode env mutable_block_alloc_mode boxed_number_alloc_mode
+  with
+  | Bottom _ -> Bottom (New_result ())
+  | Ok (alloc_mode, env) ->
+    let alloc_mode =
+      extract_value alloc_mode mutable_block_alloc_mode boxed_number_alloc_mode
+    in
+    Ok (New_result (create_boxed_number alloc_mode), env)
+
 let[@inline always] meet_unknown meet_contents ~contents_is_bottom env
     (or_unknown1 : _ Or_unknown.t) (or_unknown2 : _ Or_unknown.t) :
     _ Or_unknown.t meet_result =
@@ -1328,6 +1343,37 @@ and meet_head_of_kind_value_non_null env
     meet_array_type env
       (element_kind1, length1, contents1, alloc_mode1)
       (element_kind2, length2, contents2, alloc_mode2)
+  | ( Mutable_block { alloc_mode = mutable_block_alloc_mode },
+      Boxed_vec128 (n, boxed_number_alloc_mode) )
+  | ( Boxed_vec128 (n, boxed_number_alloc_mode),
+      Mutable_block { alloc_mode = mutable_block_alloc_mode } ) ->
+    meet_mutable_block_and_boxed_number env ~mutable_block_alloc_mode
+      ~boxed_number_alloc_mode
+      ~create_boxed_number:
+        (TG.Head_of_kind_value_non_null.create_boxed_vec128 n)
+  | ( Mutable_block { alloc_mode = mutable_block_alloc_mode },
+      Boxed_vec256 (n, boxed_number_alloc_mode) )
+  | ( Boxed_vec256 (n, boxed_number_alloc_mode),
+      Mutable_block { alloc_mode = mutable_block_alloc_mode } ) ->
+    meet_mutable_block_and_boxed_number env ~mutable_block_alloc_mode
+      ~boxed_number_alloc_mode
+      ~create_boxed_number:
+        (TG.Head_of_kind_value_non_null.create_boxed_vec256 n)
+  | ( Mutable_block { alloc_mode = mutable_block_alloc_mode },
+      Boxed_vec512 (n, boxed_number_alloc_mode) )
+  | ( Boxed_vec512 (n, boxed_number_alloc_mode),
+      Mutable_block { alloc_mode = mutable_block_alloc_mode } ) ->
+    meet_mutable_block_and_boxed_number env ~mutable_block_alloc_mode
+      ~boxed_number_alloc_mode
+      ~create_boxed_number:
+        (TG.Head_of_kind_value_non_null.create_boxed_vec512 n)
+  | ( Mutable_block { alloc_mode = mutable_block_alloc_mode },
+      Boxed_mask (n, boxed_number_alloc_mode) )
+  | ( Boxed_mask (n, boxed_number_alloc_mode),
+      Mutable_block { alloc_mode = mutable_block_alloc_mode } ) ->
+    meet_mutable_block_and_boxed_number env ~mutable_block_alloc_mode
+      ~boxed_number_alloc_mode
+      ~create_boxed_number:(TG.Head_of_kind_value_non_null.create_boxed_mask n)
   | ( ( Variant _ | Mutable_block _ | Boxed_float _ | Boxed_float32 _
       | Boxed_int32 _ | Boxed_vec128 _ | Boxed_vec256 _ | Boxed_vec512 _
       | Boxed_mask _ | Boxed_int64 _ | Boxed_nativeint _ | Closures _ | String _
