@@ -106,7 +106,7 @@ module Init_or_assign = struct
     | Assignment Heap -> fprintf ppf "Assign Heap"
     | Assignment Local -> fprintf ppf "Assign Local"
 
-  let compare = Stdlib.compare
+  let compare : t -> t -> int = Stdlib.compare
 
   let to_lambda t : Lambda.initialization_or_assignment =
     match t with
@@ -155,7 +155,7 @@ module Array_kind = struct
         (Format.pp_print_list ~pp_sep:Format.pp_print_space print)
         fields
 
-  let compare = Stdlib.compare
+  let compare : t -> t -> int = Stdlib.compare
 
   let rec element_kinds t =
     match t with
@@ -323,7 +323,7 @@ module Array_set_kind = struct
     | Naked_vec512s -> Format.pp_print_string ppf "Naked_vec512s"
     | Naked_masks -> Format.pp_print_string ppf "Naked_masks"
 
-  let compare = Stdlib.compare
+  let compare : t -> t -> int = Stdlib.compare
 
   let kind_of_new_value t =
     match t with
@@ -500,7 +500,7 @@ module Block_access_field_kind = struct
     | Any_value -> Format.pp_print_string ppf "Any_value"
     | Immediate -> Format.pp_print_string ppf "Immediate"
 
-  let compare = Stdlib.compare
+  let compare : t -> t -> int = Stdlib.compare
 
   let from_kind kind =
     match K.With_subkind.non_null_value_subkind kind with
@@ -1164,7 +1164,7 @@ module Reinterpret_64_bit_word = struct
     | Unboxed_int64_as_unboxed_float64
     | Unboxed_float64_as_unboxed_int64
 
-  let compare = Stdlib.compare
+  let compare : t -> t -> int = Stdlib.compare
 
   let print ppf t =
     match t with
@@ -1898,7 +1898,9 @@ type atomic_offset_units =
   | Field_index
   | Byte_offset
 
-let compare_atomic_offset_units = Stdlib.compare
+let compare_atomic_offset_units :
+    atomic_offset_units -> atomic_offset_units -> int =
+  Stdlib.compare
 
 let kind_of_atomic_offset = function
   | Field_index -> K.value
@@ -2241,7 +2243,7 @@ module Write_offset_kind = struct
     | Into_block
     | Into_block_or_off_heap
 
-  let compare = Stdlib.compare
+  let compare : t -> t -> int = Stdlib.compare
 
   let print ppf t =
     match t with
@@ -2346,13 +2348,13 @@ let compare_ternary_primitive p1 p2 =
           block_access_field_kind2
       in
       if c <> 0 then c else Alloc_mode.For_assignments.compare mode1 mode2
-  | ( Write_offset (write_offset_kind1, array_set_kind1, mode1),
-      Write_offset (write_offset_kind2, array_set_kind2, mode2) ) ->
+  | ( Write_offset (write_offset_kind1, kind1, mode1),
+      Write_offset (write_offset_kind2, kind2, mode2) ) ->
     let c = Write_offset_kind.compare write_offset_kind1 write_offset_kind2 in
     if c <> 0
     then c
     else
-      let c = Array_set_kind.compare array_set_kind1 array_set_kind2 in
+      let c = Flambda_kind.With_subkind.compare kind1 kind2 in
       if c <> 0 then c else Alloc_mode.For_assignments.compare mode1 mode2
   | ( ( Array_set _ | Bytes_or_bigstring_set _ | Bigarray_set _
       | Atomic_int_arith _ | Atomic_set _ | Atomic_exchange _ | Write_offset _
