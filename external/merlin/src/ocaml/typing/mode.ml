@@ -4418,6 +4418,8 @@ module S = Solver_mono (Hint_for_solver) (C)
 
 let erase_hints () = S.erase_hints ()
 
+let forget_vars () = S.forget_vars ()
+
 let reset_persistent_id () = S.reset_persistent_id ()
 
 type monadic = C.monadic =
