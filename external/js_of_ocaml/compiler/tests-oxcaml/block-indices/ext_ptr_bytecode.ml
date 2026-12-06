@@ -5,9 +5,11 @@
  bytecode;
 *)
 
-(* External pointer primitives cannot be implemented on bytecode (they
-   dereference raw addresses), so they fail at runtime with a clear message.
-   The same goes for pointers whose base is [Null]. *)
+(* Pointer primitives that dereference raw addresses cannot be implemented on
+   bytecode, so they fail at runtime. These include primitives for:
+   - External pointers
+   - Pointers to pinned internal memory (to heap extensions)
+   - Pointers with a NULL base *)
 
 external get_ext_ptr
   : ('a : any).
@@ -19,6 +21,12 @@ external set_ext_ptr
   : ('a : any).
   int64_u @ local -> 'a @ local -> unit
   = "%unsafe_set_ext_ptr"
+[@@layout_poly]
+
+external set_pinned_ptr
+  : ('a : any).
+  int64_u -> 'a -> unit
+  = "%unsafe_set_pinned_ptr"
 [@@layout_poly]
 
 type nothing = |
@@ -43,5 +51,6 @@ let test name f =
 let () =
   test "get_ext_ptr" (fun () -> ignore (get_ext_ptr #0L : int));
   test "set_ext_ptr" (fun () -> set_ext_ptr #0L 0);
+  test "set_pinned_ptr" (fun () -> set_pinned_ptr #0L 0);
   test "get_ptr (Null base)" (fun () -> ignore (get_ptr #(Null, #0L) : int));
   test "set_ptr (Null base)" (fun () -> set_ptr #(Null, #0L) 0)
