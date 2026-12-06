@@ -951,7 +951,7 @@ let emit_data_item actions (d : Cmm.data_item) =
   | Cint32 n -> D.int32 (Numbers.Int64.to_int32_exn (Int64.of_nativeint n))
   (* CR mshinwell: Add [Targetint.of_nativeint] *)
   | Cint n -> D.targetint (Targetint.of_int64 (Int64.of_nativeint n))
-  | Csingle f -> D.float32 f
+  | Csingle bits -> D.float32_from_bits bits
   | Cdouble f -> D.float64 f
   (* SIMD vectors respect little-endian byte order *)
   | Cvec128 { word0; word1 } ->

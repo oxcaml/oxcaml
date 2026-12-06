@@ -293,8 +293,7 @@ let int64_of_int32 i =
   then bad_immediate "Int32 constant not in range [0x0,0xffffffff]: 0x%x" i;
   Int64.of_int i |> Int64.logand 0xffffffffL
 
-let int64_of_float32 f =
-  Int32.bits_of_float f |> Int64.of_int32 |> Int64.logand 0xffffffffL
+let int64_of_float32 bits = Int64.of_int32 bits |> Int64.logand 0xffffffffL
 
 let pack_int32s i0 i1 = Int64.(logor (shift_left i1 32) i0)
 
