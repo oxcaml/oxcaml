@@ -1020,6 +1020,8 @@ let primitive ppf = function
       fprintf ppf "(set_ext_ptr%s@ %a)"
         (match mode with Modify_heap -> "" | Modify_maybe_stack -> "_local")
         layout l
+  | Pset_pinned_ptr l ->
+      fprintf ppf "(set_pinned_ptr@ %a)" layout l
   | Pbox (l, mode) ->
       fprintf ppf "(box%s@ %a)"
         (locality_kind mode)
@@ -1234,6 +1236,7 @@ let name_of_primitive = function
   | Pset_ptr _ -> "Pset_ptr"
   | Pget_ext_ptr _ -> "Pget_ext_ptr"
   | Pset_ext_ptr _ -> "Pset_ext_ptr"
+  | Pset_pinned_ptr _ -> "Pset_pinned_ptr"
   | Pbox _ -> "Pbox"
   | Punbox _ -> "Punbox"
 

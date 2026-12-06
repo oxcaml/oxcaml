@@ -1417,11 +1417,13 @@ let ternary_primitive _env dbg f (_x_simple : Simple.t option)
       if KS.must_be_gc_scannable kind
       then
         (* x = base, y = byte offset, z = new value *)
+        let write_into_heap x =
+          let addr = C.add_int_ptr ~ptr_out_of_heap:false x y dbg in
+          C.caml_modify ~dbg addr z
+        in
         let write_into_block x (mode : Alloc_mode.For_assignments.t) =
           match mode with
-          | Heap ->
-            let addr = C.add_int_ptr ~ptr_out_of_heap:false x y dbg in
-            C.caml_modify ~dbg addr z
+          | Heap -> write_into_heap x
           | Local ->
             (* divide to convert offset from bytes to field number *)
             C.caml_modify_local ~dbg x
@@ -1433,6 +1435,7 @@ let ternary_primitive _env dbg f (_x_simple : Simple.t option)
            See comment under [Write_offset] in [flambda_primitive.mli]. *)
         match write_offset_kind with
         | Into_block mode -> write_into_block x mode
+        | Into_heap -> write_into_heap x
         | Into_block_or_off_heap mode ->
           (* The base is used both in the test and in one of the arms, so it is
              bound. *)

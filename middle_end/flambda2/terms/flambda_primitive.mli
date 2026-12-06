@@ -613,6 +613,7 @@ module Write_offset_kind : sig
   type t =
     | Into_block of Alloc_mode.For_assignments.t
     | Into_block_or_off_heap of Alloc_mode.For_assignments.t
+    | Into_heap
 
   val compare : t -> t -> int
 end
@@ -642,7 +643,10 @@ type ternary_primitive =
           - If it is [Into_block_or_off_heap], then the base can also be NULL,
             in which case the byte_offset must be a pointer that does not point
             into the OCaml heap (as the payload will be written via a raw
-            store). *)
+            store).
+          - If it is [Into_heap], (base + byte_offset) must be the address of a
+            field of a block on the OCaml heap. The base can be NULL, but cannot
+            be on the stack. *)
 
 (** Primitives taking exactly four arguments. *)
 type quaternary_primitive =

@@ -2242,6 +2242,7 @@ module Write_offset_kind = struct
   type t =
     | Into_block of Alloc_mode.For_assignments.t
     | Into_block_or_off_heap of Alloc_mode.For_assignments.t
+    | Into_heap
 
   let compare : t -> t -> int = Stdlib.compare
 
@@ -2252,6 +2253,7 @@ module Write_offset_kind = struct
     | Into_block_or_off_heap mode ->
       Format.fprintf ppf "Into_block_or_off_heap %a"
         Alloc_mode.For_assignments.print mode
+    | Into_heap -> Format.pp_print_string ppf "Into_heap"
 end
 
 type ternary_primitive =

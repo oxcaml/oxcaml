@@ -3619,6 +3619,9 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
     convert_pset_indirect ~machine_width ~dbg prim
       (Into_block_or_off_heap (Alloc_mode.For_assignments.from_lambda mode))
       layout ~ptr:null_base ~idx ~new_values
+  | Pset_pinned_ptr layout, [[idx]; new_values] ->
+    convert_pset_indirect ~machine_width ~dbg prim Into_heap layout
+      ~ptr:null_base ~idx ~new_values
   | Pbox (layout, mode), [args] ->
     let mode =
       Alloc_mode.For_allocations.from_lambda mode ~current_alloc_region
@@ -3711,7 +3714,8 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
       | Patomic_load_field _ | Patomic_set_mixed_field _ | Ppoke _
       | Pphys_equal _
       | Pscalar (Binary _)
-      | Patomic_load_idx _ | Pget_idx _ | Pset_ptr _ | Pset_ext_ptr _ ),
+      | Patomic_load_idx _ | Pget_idx _ | Pset_ptr _ | Pset_ext_ptr _
+      | Pset_pinned_ptr _ ),
       ( []
       | [_]
       | _ :: _ :: _ :: _
