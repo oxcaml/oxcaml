@@ -964,7 +964,7 @@ AC_ARG_WITH([relative-libdir],
     [yes],
       [bindir_to_libdir="..${default_separator}lib${default_separator}ocaml"],
     [bindir_to_libdir="$withval"])],
-  [bindir_to_libdir=''])
+  [bindir_to_libdir="..${default_separator}lib${default_separator}ocaml"])
 
 AC_ARG_ENABLE([suffixing],
   [AS_HELP_STRING([--disable-suffixing],
@@ -982,7 +982,8 @@ AC_ARG_ENABLE([runtime-search],
     [yes],[runtime_search='enable'],
     [fallback],[runtime_search='fallback'],
     [AC_MSG_ERROR(m4_normalize([valid values are yes, no or fallback for
-       --enable-runtime-search]))])])
+       --enable-runtime-search]))])],
+  [runtime_search='enable'])
 
 AC_ARG_ENABLE([runtime-search-target],
   [AS_HELP_STRING([--enable-runtime-search-target],
@@ -992,7 +993,8 @@ AC_ARG_ENABLE([runtime-search-target],
     [yes],[runtime_search_target='enable'],
     [fallback],[runtime_search_target='fallback'],
     [AC_MSG_ERROR(m4_normalize([valid values are yes, no or fallback for
-       --enable-runtime-search-target]))])])
+       --enable-runtime-search-target]))])],
+  [runtime_search_target='fallback'])
 
 AS_CASE([$suffixing,$runtime_search,$runtime_search_target],
   [true,*,*|false,,],[],
@@ -3943,12 +3945,12 @@ AS_IF([test x"$libdir_given" = 'xno'],
       [AC_MSG_ERROR(m4_normalize([--with-relative-libdir requires an explicit
         relative path]))])])],
   [AS_IF([test x"$bindir_to_libdir" != 'x'],
-    [AC_MSG_ERROR(m4_normalize([--with-relative-libdir and --libdir cannot both
-      be specified]))])])
+    [AC_MSG_ERROR(m4_normalize([--without-relative-libdir must be used with
+      --libdir]))])])
 
 AS_IF([test x"$bindir_to_libdir" != 'x' && test x"$TARGET_LIBDIR" != 'x'],
-  [AC_MSG_ERROR(m4_normalize([--with-relative-libdir and TARGET_LIBDIR cannot
-    both be specified]))])
+  [AC_MSG_ERROR(m4_normalize([--without-relative-libdir must be used if
+     TARGET_LIBDIR is specified]))])
 
 # Define a few macros that were defined in config/m-nt.h
 # but whose value is not guessed properly by configure
