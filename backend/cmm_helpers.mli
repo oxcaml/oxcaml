@@ -962,6 +962,10 @@ val int64_as_float : dbg:Debuginfo.t -> expression -> expression
 
 val float_as_int64 : dbg:Debuginfo.t -> expression -> expression
 
+val int32_as_float32 : dbg:Debuginfo.t -> expression -> expression
+
+val float32_as_int32 : dbg:Debuginfo.t -> expression -> expression
+
 (** Conversions functions between integers and floats. *)
 
 val int_of_float : dbg:Debuginfo.t -> expression -> expression
