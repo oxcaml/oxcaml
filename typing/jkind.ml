@@ -3518,13 +3518,29 @@ let for_or_null_variant env ~payload_type ~modality ~payload_jkind =
 
 let get_annotation jk = jk.annotation
 
-let has_layout_any env jkind =
-  let rec is_any : _ Layout.t -> bool = function
-    | Any _ -> true
-    | Addressable l -> is_any l
-    | Sort _ | Product _ | Box _ -> false
+(* [Some (op, sa)] if the jkind's layout is [any sa op]. *)
+let any_layout env jkind =
+  let rec go :
+      _ Layout.t -> (Jkind_types.Kind_operator.t * Scannable_axes.t) option =
+    function
+    | Any sa -> Some (Id, sa)
+    | Addressable l ->
+      Option.map
+        (fun (_, sa) -> Jkind_types.Kind_operator.Addressable, sa)
+        (go l)
+    | Sort _ | Product _ | Box _ -> None
   in
-  match extract_layout env jkind with Ok l -> is_any l | Error _ -> false
+  match extract_layout env jkind with Ok l -> go l | Error _ -> None
+
+let any_layout_operator env jkind = Option.map fst (any_layout env jkind)
+
+let instantiate_any_layout env jkind ~sort =
+  Option.map
+    (fun (op, sa) ->
+      set_layout jkind (Layout.apply_operator (Sort (sort (), sa)) op))
+    (any_layout env jkind)
+
+let has_layout_any env jkind = Option.is_some (any_layout_operator env jkind)
 
 type 'd decomposed_product =
   { components : 'd jkind list;
