@@ -244,7 +244,6 @@ let () =
   check_shape (hide (box_addr s)) (hide (box s));
   check_shape (hide (box_singleton s)) (hide (box s))
 [%%expect{|
-Exception: Assert_failure ("", 10, 2).
 |}]
 
 let () =
@@ -252,7 +251,6 @@ let () =
   assert (eq_i8 (unbox_addr b).#a #42s);
   assert (eq_i8 (unbox_singleton b).#a #42s)
 [%%expect{|
-Exception: Assert_failure ("", 3, 2).
 |}]
 
 type inner = #{ ix : int; iy : int }
