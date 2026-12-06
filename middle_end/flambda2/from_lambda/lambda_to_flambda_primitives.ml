@@ -1975,13 +1975,10 @@ let boxing_of_layout ~machine_width ~prim_name (layout : L.layout) : boxing =
      boxed float32 could just be the float32 itself. *)
   | Punboxed_float Unboxed_float64 -> Boxed_number Naked_float
   | Punboxed_float Unboxed_float32 -> tagged_if_32_bits_fit Naked_float32
-  (* Boxed like by [%box_vec128] and friends, so that the middle end sees the
-     same boxed vector either way. *)
-  | Punboxed_vector Unboxed_vec128 -> Boxed_number Naked_vec128
-  | Punboxed_vector Unboxed_vec256 -> Boxed_number Naked_vec256
-  | Punboxed_vector Unboxed_vec512 -> Boxed_number Naked_vec512
+  (* Vectors and masks are boxed as blocks as they are addressable. *)
   | Pvalue _
   | Punboxed_or_untagged_integer (Unboxed_int64 | Unboxed_nativeint)
+  | Punboxed_vector (Unboxed_vec128 | Unboxed_vec256 | Unboxed_vec512)
   | Punboxed_mask | Punboxed_product _ | Paddressable _ ->
     (* Unarization will flatten products and erases voids. *)
     Block [| L.mixed_block_element_of_layout layout |]
