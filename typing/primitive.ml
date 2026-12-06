@@ -36,7 +36,7 @@ type boxed_float = Boxed_float64 | Boxed_float32
 type boxed_vector = Boxed_vec128 | Boxed_vec256 | Boxed_vec512
 
 type native_repr =
-  | Repr_poly
+  | Repr_poly of Jkind_types.Kind_operator.t
   | Same_as_ocaml_repr of Jkind_types.Sort.Const.t
   | Unboxed_float of boxed_float
   | Unboxed_vector of boxed_vector
@@ -112,7 +112,7 @@ type value_check = Bad_attribute | Bad_layout | Elided | Ok_value
 let check_ocaml_value = function
   | Native_repr (Same_as_ocaml_repr (Base Scannable)) -> Ok_value
   | Native_repr (Same_as_ocaml_repr _
-                | Repr_poly) -> Bad_layout
+                | Repr_poly _) -> Bad_layout
   | Native_repr (Unboxed_float _
                 | Unboxed_vector _
                 | Unboxed_mask
@@ -338,7 +338,7 @@ let print p osig_val_decl =
   in
   let needs_unboxed_attribute = function
     | Same_as_ocaml_repr (Base Scannable)
-    | Repr_poly
+    | Repr_poly _
     | Unpacked_product _
     | Raw_pointer
     | Unboxed_or_untagged_integer (Untagged_int | Untagged_int8
@@ -375,7 +375,7 @@ let print p osig_val_decl =
     | Unextended_bits8
     | Unextended_bits16
     | Raw_pointer
-    | Repr_poly -> false
+    | Repr_poly _ -> false
   in
   let all_unboxed = for_all needs_unboxed_attribute in
   let all_untagged = for_all is_untagged in
@@ -411,7 +411,7 @@ let print p osig_val_decl =
     @
     (match repr with
      | Native_repr (Same_as_ocaml_repr (Base Scannable))
-     | Native_repr Repr_poly -> []
+     | Native_repr (Repr_poly _) -> []
      | Native_repr (Unboxed_float _
                    | Unboxed_vector _
                    | Unboxed_mask
@@ -502,13 +502,13 @@ let equal_unboxed_vector_size v1 v2 =
 
 let equal_native_repr nr1 nr2 =
   match nr1, nr2 with
-  | Repr_poly, Repr_poly -> true
-  | Repr_poly, (Unboxed_float _ | Unboxed_or_untagged_integer _
+  | Repr_poly o1, Repr_poly o2 -> Jkind_types.Kind_operator.equal o1 o2
+  | Repr_poly _, (Unboxed_float _ | Unboxed_or_untagged_integer _
                | Unboxed_vector _ | Unboxed_mask | Same_as_ocaml_repr _
                | Unpacked_product _ | Raw_pointer)
   | (Unboxed_float _ | Unboxed_or_untagged_integer _
     | Unboxed_vector _ | Unboxed_mask | Same_as_ocaml_repr _
-    | Unpacked_product _ | Raw_pointer), Repr_poly
+    | Unpacked_product _ | Raw_pointer), Repr_poly _
     -> false
   | Same_as_ocaml_repr s1, Same_as_ocaml_repr s2 ->
     Jkind_types.Sort.Const.equal s1 s2
@@ -552,19 +552,19 @@ let equal_native_repr nr1 nr2 =
      Unpacked_product _) -> false
   | Unextended_bits8, Unextended_bits8 -> true
   | Unextended_bits8,
-    (Repr_poly | Same_as_ocaml_repr _ | Unboxed_float _ |
+    (Repr_poly _ | Same_as_ocaml_repr _ | Unboxed_float _ |
      Unboxed_vector _ | Unboxed_mask | Unboxed_or_untagged_integer _ |
      Unpacked_product _ | Raw_pointer)
-  | (Repr_poly | Same_as_ocaml_repr _ | Unboxed_float _ |
+  | (Repr_poly _ | Same_as_ocaml_repr _ | Unboxed_float _ |
      Unboxed_vector _ | Unboxed_mask | Unboxed_or_untagged_integer _ |
      Unpacked_product _ | Raw_pointer),
     Unextended_bits8 -> false
   | Unextended_bits16 , Unextended_bits16 -> true
   | Unextended_bits16,
-    (Repr_poly | Same_as_ocaml_repr _ | Unboxed_float _ |
+    (Repr_poly _ | Same_as_ocaml_repr _ | Unboxed_float _ |
      Unboxed_vector _ | Unboxed_mask | Unboxed_or_untagged_integer _ |
      Unextended_bits8 | Unpacked_product _ | Raw_pointer)
-  | (Repr_poly | Same_as_ocaml_repr _ | Unboxed_float _ |
+  | (Repr_poly _ | Same_as_ocaml_repr _ | Unboxed_float _ |
      Unboxed_vector _ | Unboxed_mask | Unboxed_or_untagged_integer _ |
      Unextended_bits8 | Unpacked_product _ | Raw_pointer),
     Unextended_bits16 -> false
@@ -604,11 +604,12 @@ module Repr_check = struct
 
   let is expected_repr repr : wrong_repr_error list =
     let equal =
+      (* Addressability is ignored for external checks as it only affects
+         boxed representations *)
       match expected_repr, repr with
       | Same_as_ocaml_repr s1, Same_as_ocaml_repr s2 ->
-        (* Addressability is ignored for external checks as it only affects
-           boxed representations *)
         Jkind_types.Sort.Const.equal_up_to_addressability s1 s2
+      | Repr_poly _, Repr_poly _ -> true
       | _, _ -> equal_native_repr expected_repr repr
     in
     if equal then [] else [Repr_mismatch]
@@ -619,7 +620,7 @@ module Repr_check = struct
     | Same_as_ocaml_repr (Base Scannable)
     | Unboxed_float _ | Unboxed_or_untagged_integer _ | Unboxed_vector _
     | Unboxed_mask -> true
-    | Same_as_ocaml_repr _ | Repr_poly | Unpacked_product _
+    | Same_as_ocaml_repr _ | Repr_poly _ | Unpacked_product _
     | Unextended_bits8 | Unextended_bits16 | Raw_pointer -> false
 
   let rec sort_contains_bits8_or_bits16 : Jkind_types.Sort.Const.t -> bool =
@@ -656,12 +657,12 @@ module Repr_check = struct
       else []
     | Unextended_bits8 | Unextended_bits16
     | Unboxed_float _ | Unboxed_or_untagged_integer _ | Unboxed_vector _
-    | Unboxed_mask | Raw_pointer | Repr_poly -> []
+    | Unboxed_mask | Raw_pointer | Repr_poly _ -> []
 
   let rec c_stub_return_errors = function
     | Same_as_ocaml_repr (Base _ | Product _)
     | Unboxed_float _ | Unboxed_or_untagged_integer _ | Unboxed_vector _
-    | Unboxed_mask | Repr_poly -> []
+    | Unboxed_mask | Repr_poly _ -> []
     | Same_as_ocaml_repr (Addressable s) ->
       c_stub_return_errors (Same_as_ocaml_repr s)
     | Same_as_ocaml_repr (Univar _) ->
