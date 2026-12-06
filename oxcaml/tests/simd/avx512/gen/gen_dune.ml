@@ -174,4 +174,9 @@ let () =
   List.iter (print_test ~extra_flag:"-internal-assembler") tests;
   (* The reaper rewrites the arities of external calls. *)
   print_test ~extra_flag:"-flambda2-reaper -reaper-local-fields"
-    ("extcall512_mask", Amd64)
+    ("extcall512_mask", Amd64);
+  (* [%box] and [%unbox] need the alpha layouts extension. *)
+  let name = "box512_mask" in
+  compile ~platforms:Amd64 ~extra_flags:"-extension layouts_alpha" name;
+  run ~platforms:Amd64 name;
+  diff_output ~platforms:Amd64 name

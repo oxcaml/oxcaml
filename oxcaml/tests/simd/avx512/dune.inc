@@ -1307,3 +1307,39 @@
     (<> %{system} macosx)))
  (action
   (diff empty.expected extcall512_mask_flambda2_reaper__reaper_local_fields.out)))
+
+(executable
+ (name box512_mask)
+ (modules box512_mask)
+ (enabled_if
+   (and
+    (= %{context_name} "main")
+    (= %{architecture} "amd64")
+    (<> %{system} macosx)))
+ (ocamlopt_flags
+  (:standard -extension simd_beta (:include ocamlopt_flags512.sexp) -extension layouts_alpha))
+ (libraries simd_test_builtins stdlib_stable stdlib_upstream_compatible)
+ (foreign_archives stubs512))
+
+(rule
+ (alias runtest)
+ (enabled_if
+   (and
+    (= %{context_name} "main")
+    (= %{architecture} "amd64")
+    (<> %{system} macosx)))
+ (deps avx512_available.exe box512_mask.exe)
+ (action
+  (with-outputs-to
+   box512_mask.out
+   (run bash -c "if ./avx512_available.exe; then ./box512_mask.exe; fi"))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+   (and
+    (= %{context_name} "main")
+    (= %{architecture} "amd64")
+    (<> %{system} macosx)))
+ (action
+  (diff empty.expected box512_mask.out)))
