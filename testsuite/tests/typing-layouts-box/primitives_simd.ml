@@ -158,3 +158,14 @@ let () =
   let #(before, after) = unbox_around_write b (int64x2 3L 4L) in
   check "vsingle#: unbox before a write" (eq_int64x2_u before (int64x2 1L 2L));
   check "vsingle#: unbox after a write" (eq_int64x2_u after (int64x2 3L 4L))
+
+(* Each box is a fresh mutable block, even when the boxes are not hidden from
+   the optimizer. *)
+let[@inline never] box_twice (u : vsingle#) = box u, box u
+
+let () =
+  let box1, box2 = box_twice #{ lane = int64x2 1L 2L } in
+  check "vsingle#: each box is a fresh block" (box1 != box2);
+  box1.lane <- int64x2 3L 4L;
+  check "vsingle#: writes to one box are not seen by another"
+    (eq_int64x2_u box2.lane (int64x2 1L 2L))
