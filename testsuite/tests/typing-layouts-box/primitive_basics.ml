@@ -214,6 +214,47 @@ let () =
 [%%expect{|
 |}]
 
+(* Regression tests for [@layout_poly] primitives called with kinds constrained
+   to addressable (where the sort variable isn't necessarily addressable). *)
+
+type ('a : any) singleton = #{ a : 'a }
+
+external box_addr : ('a : any addressable). 'a -> 'a box
+  = "%box" [@@layout_poly]
+external unbox_addr : ('a : any addressable). 'a box -> 'a
+  = "%unbox" [@@layout_poly]
+external box_singleton : ('a : any). 'a singleton -> 'a singleton box
+  = "%box" [@@layout_poly]
+external unbox_singleton : ('a : any). 'a singleton box -> 'a singleton
+  = "%unbox" [@@layout_poly]
+[%%expect{|
+type ('a : any) singleton = #{ a : 'a; }
+external box_addr : ('a : any addressable). 'a -> 'a box = "%box"
+  [@@layout_poly]
+external unbox_addr : ('a : any addressable). 'a box -> 'a = "%unbox"
+  [@@layout_poly]
+external box_singleton : ('a : any). 'a singleton -> 'a singleton box
+  = "%box" [@@layout_poly]
+external unbox_singleton : ('a : any). 'a singleton box -> 'a singleton
+  = "%unbox" [@@layout_poly]
+|}]
+
+let () =
+  let s = #{ a = #42s } in
+  check_shape (hide (box_addr s)) (hide (box s));
+  check_shape (hide (box_singleton s)) (hide (box s))
+[%%expect{|
+Exception: Assert_failure ("", 10, 2).
+|}]
+
+let () =
+  let b = hide (box #{ a = #42s }) in
+  assert (eq_i8 (unbox_addr b).#a #42s);
+  assert (eq_i8 (unbox_singleton b).#a #42s)
+[%%expect{|
+Exception: Assert_failure ("", 3, 2).
+|}]
+
 type inner = #{ ix : int; iy : int }
 type outer = { mutable u : inner; tag : int }
 
