@@ -666,6 +666,10 @@ let unarize_extern_repr ~machine_width alloc_mode
         arg_transformer = None;
         return_transformer = None
       } ]
+  | Repr_never_returns ->
+    Misc.fatal_error
+      "unarize_extern_repr: never-returning primitives are not lowered to \
+       external calls"
   | Unboxed_float Boxed_float64 ->
     [ { kind = K.naked_float;
         arg_transformer = Some (P.Unbox_number Naked_float);
@@ -777,7 +781,7 @@ let arity_components_of_extern_repr ~machine_width alloc_mode
       (unarize_extern_repr ~machine_width alloc_mode extern_repr)
   | Same_as_ocaml_repr (Base _ | Univar _ | Genvar _)
   | Unboxed_float _ | Unboxed_vector _ | Unboxed_mask
-  | Unboxed_or_untagged_integer _ -> (
+  | Unboxed_or_untagged_integer _ | Repr_never_returns -> (
     match unarize_extern_repr ~machine_width alloc_mode extern_repr with
     | [{ kind; _ }] ->
       [ Flambda_arity.Component_for_creation.Singleton
@@ -854,7 +858,8 @@ let close_c_call0 acc env ~loc ~let_bound_ids_with_kinds
     Misc.fatal_errorf "close_c_call: Raw_pointer in result position for %s"
       prim_name
   | Same_as_ocaml_repr _ | Unpacked_product _ | Unboxed_float _
-  | Unboxed_vector _ | Unboxed_mask | Unboxed_or_untagged_integer _ ->
+  | Unboxed_vector _ | Unboxed_mask | Unboxed_or_untagged_integer _
+  | Repr_never_returns ->
     ());
   let fat_ptr_arg_starts =
     let _, starts =
@@ -864,7 +869,8 @@ let close_c_call0 acc env ~loc ~let_bound_ids_with_kinds
             match (repr : Lambda.extern_repr) with
             | Raw_pointer -> index :: starts
             | Same_as_ocaml_repr _ | Unpacked_product _ | Unboxed_float _
-            | Unboxed_vector _ | Unboxed_mask | Unboxed_or_untagged_integer _ ->
+            | Unboxed_vector _ | Unboxed_mask | Unboxed_or_untagged_integer _
+            | Repr_never_returns ->
               starts
           in
           ( index

@@ -23,7 +23,7 @@ apply ccall &toplevel
     goto k
   where k =
     let code loopify(never) size(10) newer_version_of(failwith_0)
-          failwith_0_1 (s : val) my_closure &my_alloc_region my_depth : val =
+          failwith_0_1 (s : val) my_closure &my_alloc_region my_depth : any =
       let Pmakeblock =
         %block.[`0`].my_alloc_region ($`*predef*`.caml_exn_Failure, s)
       in
@@ -33,7 +33,7 @@ apply ccall &toplevel
     let code loopify(never) size(10) newer_version_of(invalid_arg_1)
           invalid_arg_1_1 (s : val)
             my_closure &my_alloc_region my_depth
-            : val =
+            : any =
       let Pmakeblock =
         %block.[`0`].my_alloc_region
           ($`*predef*`.caml_exn_Invalid_argument, s)

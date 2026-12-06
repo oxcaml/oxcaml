@@ -515,6 +515,7 @@ and extern_repr =
   | Unboxed_mask
   | Unboxed_or_untagged_integer of unboxed_or_untagged_integer
   | Raw_pointer
+  | Repr_never_returns
 
 and external_call_description =
   (extern_repr, extern_repr) Primitive.description_gen
@@ -3580,6 +3581,7 @@ let layout_of_extern_repr : extern_repr -> _ = function
   | Same_as_ocaml_repr s | Unpacked_product s -> layout_of_const_sort s
   | Raw_pointer ->
     layout_of_const_sort Jkind.Sort.Const.(product [scannable; bits64])
+  | Repr_never_returns -> layout_bottom
 
 let extern_repr_involves_unboxed_products extern_repr =
   match extern_repr with
@@ -3589,7 +3591,7 @@ let extern_repr_involves_unboxed_products extern_repr =
   | Same_as_ocaml_repr (Base _)
   | Same_as_ocaml_repr (Addressable _)
   | Unboxed_vector _ | Unboxed_mask | Unboxed_float _
-  | Unboxed_or_untagged_integer _ | Raw_pointer ->
+  | Unboxed_or_untagged_integer _ | Raw_pointer | Repr_never_returns ->
     false
   | Same_as_ocaml_repr (Univar _) ->
     Misc.fatal_error "extern_repr_involves_unboxed_products: unexpected univar"
