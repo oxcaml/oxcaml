@@ -190,6 +190,8 @@ val delayed_checks: delayed_check list ref
 val reset_delayed_checks: unit -> unit
 val force_delayed_checks: unit -> unit
 
+type allocation
+val allocations: allocation list ref
 val reset_allocations: unit -> unit
 val optimise_allocations: unit -> unit
 
