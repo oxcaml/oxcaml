@@ -142,3 +142,19 @@ let () =
   check "vrec#: unbox sees writes"
     (eq_vrec_u (unbox (hide box1)) #{ v = int64x2 20L 30L; tag = 7 });
   check "vrec#: writes to one box are not seen by another" (eq_vrec box2 b)
+
+(* [unbox] sees writes to a mutable singleton vector record. *)
+
+type vsingle = { mutable lane : int64x2# }
+
+let[@inline never] unbox_around_write (b : vsingle) lane =
+  let before = (unbox b : vsingle#).#lane in
+  b.lane <- lane;
+  let after = (unbox b : vsingle#).#lane in
+  #(before, after)
+
+let () =
+  let b = { lane = int64x2 1L 2L } in
+  let #(before, after) = unbox_around_write b (int64x2 3L 4L) in
+  check "vsingle#: unbox before a write" (eq_int64x2_u before (int64x2 1L 2L));
+  check "vsingle#: unbox after a write" (eq_int64x2_u after (int64x2 3L 4L))
