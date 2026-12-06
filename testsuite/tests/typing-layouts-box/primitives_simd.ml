@@ -2,7 +2,13 @@
  modules = "stubs.c";
  flags = "-extension layouts_alpha -extension simd_beta";
  flambda2;
- native;
+ {
+   native;
+ }
+ {
+   flags += " -O3";
+   native;
+ }
 *)
 
 (* [%box] and [%unbox] on SIMD vectors. A vector type [t] has an unboxed
@@ -169,3 +175,26 @@ let () =
   box1.lane <- int64x2 3L 4L;
   check "vsingle#: writes to one box are not seen by another"
     (eq_int64x2_u box2.lane (int64x2 1L 2L))
+
+(* A box of a vector is a boxed vector, so it can be passed to the vector
+   primitives and builtins even when the optimizer sees where it comes from. *)
+
+external low_of_boxed : int64x2 -> int64
+  = "caml_vec128_unreachable" "caml_int64x2_low_to_int64"
+  [@@noalloc] [@@unboxed] [@@builtin]
+
+let[@inline never] unbox_vec128_of_box (u : int64x2#) = unbox_int64x2 (box u)
+
+let[@inline never] unbox_vec256_of_box (u : int64x4#) = unbox_int64x4 (box u)
+
+let[@inline never] builtin_of_box (u : int64x2#) = low_of_boxed (box u)
+
+let () =
+  check "int64x2#: unbox_vec128 (box u) = u"
+    (eq_int64x2_u (unbox_vec128_of_box (int64x2 1L 2L)) (int64x2 1L 2L));
+  check "int64x4#: unbox_vec256 (box u) = u"
+    (eq_int64x4_u
+       (unbox_vec256_of_box (int64x4 1L 2L 3L 4L))
+       (int64x4 1L 2L 3L 4L));
+  check "int64x2#: builtin on box u"
+    (Int64.equal (builtin_of_box (int64x2 5L 6L)) 5L)
