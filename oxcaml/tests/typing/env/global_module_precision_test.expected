@@ -1,0 +1,24 @@
+approx M{X}{Y} meet approx M{Y}{Z}: M{Y} (approx)
+approx M[X:A] meet approx M[Y:A]: inconsistent
+approx M[X:A{Y}] meet approx M[X:A]: M[X:A] (approx)
+approx M meet approx N: inconsistent
+approx M meet approx M[X:A]: inconsistent
+exact M{Y} meet exact M{Y}: M{Y}
+exact M{Y} meet exact M{X}{Y}: inconsistent
+exact M{Y} meet approx M{X}{Y}: M{Y}
+approx M{X}{Y} meet exact M{Y}: M{Y}
+exact M{X}{Y} meet approx M{Y}: inconsistent
+equal: exact M{Y}, exact M{Y}: true; exact M{Y}, approx M{Y}: false
+precisions: exact, approx
+M[Y:B][X:A]{Z} is M[X:A][Y:B]{Z}
+M[X:A]{X} is a duplicate X
+create_exn M[X:A][X:B]: fatal error
+Name.create_exn M[X:A][X:B]: fatal error
+X, Y, X[P:A] found in map of X: true false false
+has arguments: A false, M{X} true, M[X:A] true
+M{X} unchanged by subst_inside of Y: true
+Global_module.compare: ok
+Name.compare: ok
+set: { A M{X} }
+names: { A }
+parameter names: { X }

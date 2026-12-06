@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (* The compilation unit currently being compiled. *)
 
 let current_unit : Unit_info.t option ref =

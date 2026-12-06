@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (* Basic operations on core types *)
 
 open Asttypes
@@ -23,7 +25,8 @@ open Local_store
 (**** Forward declarations ****)
 
 let print_raw =
-  ref (fun _ -> assert false : Format.formatter -> type_expr -> unit)
+  ref ((fun _ -> assert false) [@untested] (* set by [Printtyp] *)
+       : Format.formatter -> type_expr -> unit)
 
 (**** Sets, maps and hashtables of types ****)
 
@@ -39,7 +42,7 @@ module TypeSet = struct
   let exists p = TransientTypeSet.exists (wrap_type_expr p)
   let elements set =
     List.map Transient_expr.type_expr (TransientTypeSet.elements set)
-  let debug_print ppf t =
+  let[@untested] debug_print ppf t = (* Debugging only. *)
     Format.(
       fprintf ppf "{ %a }"
         (pp_print_seq
@@ -239,7 +242,7 @@ let fixed_explanation row =
       | Tunivar _ -> Some (Univar ty)
       | Tconstr (p,_,_) -> Some (Reified p)
       | Tof_kind _ -> Some Fixed_existential
-      | _ -> assert false
+      | _ -> assert false (* no other [row_more] *)
 
 let is_fixed row = match row_fixed row with
   | None -> false
@@ -286,7 +289,7 @@ let proxy ty =
           Tfield (_, _, _, ty) -> proxy_obj ty
         | Tvar _ | Tunivar _ | Tconstr _ -> ty
         | Tnil -> ty
-        | _ -> assert false
+        | _ -> assert false (* no other object row *)
       in proxy_obj ty
   | _ -> ty
 
@@ -360,7 +363,7 @@ let fold_row f init row =
     | None -> result
     | Some result -> result
     end
-  | _ -> assert false
+  | _ -> assert false (* no other [row_more] *)
 
 let iter_row f row =
   fold_row (fun () v -> f v) () row
@@ -392,7 +395,7 @@ let fold_type_expr f fm init ty =
       let result = f init ty1 in
       f result ty2
   | Tnil                -> init
-  | Tlink _             -> assert false
+  | Tlink _             -> assert false (* [get_desc] skips it *)
   | Tsubst (ty, _)      -> f init ty
   | Tunivar _           -> init
   | Tpoly (ty, tyl)     ->
@@ -634,8 +637,10 @@ let rec copy_type_desc ?(keep_names=false) f fm = function
       Tfield (p, field_kind_internal_repr k, f ty1, f ty2)
       (* the kind is kept shared, with indirections removed for performance *)
   | Tnil                -> Tnil
-  | Tlink ty            -> copy_type_desc f fm (get_desc ty)
-  | Tsubst _            -> assert false
+  | Tlink ty            ->
+      (* [get_desc] never returns [Tlink] *)
+      copy_type_desc f fm (get_desc ty) [@untested]
+  | Tsubst _            -> assert false (* only during copies *)
   | Tunivar _ as ty     -> ty (* always keep the name *)
   | Tpoly (ty, tyl)     ->
       let tyl = List.map f tyl in
@@ -927,12 +932,12 @@ let concrete_instance_vars sign =
 let method_type label sign =
   match Meths.find label sign.csig_meths with
   | (_, _, ty) -> ty
-  | exception Not_found -> assert false
+  | exception Not_found -> assert false (* callers check [label] *)
 
 let instance_variable_type label sign =
   match Vars.find label sign.csig_vars with
   | (_, _, ty) -> ty
-  | exception Not_found -> assert false
+  | exception Not_found -> assert false (* callers check [label] *)
 
                   (********************************)
                   (*  Utilities for poly types    *)
@@ -942,17 +947,17 @@ let tpoly_is_mono ty =
   match get_desc ty with
   | Tpoly(_, []) -> true
   | Tpoly(_, _ :: _) -> false
-  | _ -> assert false
+  | _ -> assert false (* callers pass a [Tpoly] *)
 
 let tpoly_get_poly ty =
   match get_desc ty with
   | Tpoly(ty, vars) -> (ty, vars)
-  | _ -> assert false
+  | _ -> assert false (* callers pass a [Tpoly] *)
 
 let tpoly_get_mono ty =
   match get_desc ty with
   | Tpoly(ty, []) -> ty
-  | _ -> assert false
+  | _ -> assert false (* callers pass a monomorphic [Tpoly] *)
 
                   (*******************************)
                   (*  Utilities for box types    *)
@@ -1058,7 +1063,7 @@ module Jkind0 = struct
       in
       create crossing ~externality:Externality.max
 
-    let debug_print ppf
+    let[@untested] debug_print ppf (* Debugging only. *)
           { crossing;
             externality } =
       Format.fprintf ppf "@[{ crossing = %a;@ externality = %a }@]"
@@ -1098,6 +1103,10 @@ module Jkind0 = struct
 
   module Quality = struct
     include Allowance.Magic_allow_disallow (struct
+      (* Magic_allow_disallow only uses these for type-checking: at runtime they
+         are replaced by [Obj.magic]. *)
+      [@@@untested]
+
       type (_, _, 'd) sided = 'd jkind_quality constraint 'd = 'l * 'r
 
       let disallow_left :
@@ -1135,6 +1144,10 @@ module Jkind0 = struct
     type 'd t = 'd with_bounds constraint 'd = 'l * 'r
 
     include Magic_allow_disallow (struct
+      (* Magic_allow_disallow only uses these for type-checking: at runtime they
+         are replaced by [Obj.magic]. *)
+      [@@@untested]
+
       type (_, _, 'd) sided = 'd t constraint 'd = 'l * 'r
 
       let disallow_left : type l r. (l * r) t -> (disallowed * r) t = function
@@ -1192,6 +1205,10 @@ module Jkind0 = struct
 
   module Base_and_axes = struct
     module Allow_disallow = Allowance.Magic_allow_disallow (struct
+      (* Magic_allow_disallow only uses these for type-checking: at runtime they
+         are replaced by [Obj.magic]. *)
+      [@@@untested]
+
       type (_, 'layout, 'd) sided = ('layout, 'd) base_and_axes
 
       let disallow_left t =
@@ -1245,7 +1262,7 @@ module Jkind0 = struct
         ('layout, Allowance.allowed * r) base_and_axes option =
      fun { base; mod_bounds; with_bounds } ->
       match With_bounds.try_allow_l with_bounds with
-      | None -> None
+      | None -> None [@untested] (* [With_bounds.try_allow_l] succeeds *)
       | Some with_bounds ->
         Some { base; mod_bounds = Obj.magic mod_bounds; with_bounds }
 
@@ -2003,6 +2020,10 @@ module Jkind0 = struct
 
   module Jkind = struct
     include Allowance.Magic_allow_disallow (struct
+      (* Magic_allow_disallow only uses these for type-checking: at runtime they
+         are replaced by [Obj.magic]. *)
+      [@@@untested]
+
       type (_, _, 'd) sided = 'd jkind
 
       let disallow_right t =
@@ -2131,7 +2152,7 @@ module Jkind0 = struct
           quality = Not_best
         }
 
-      let void ~why =
+      let[@untested] void ~why = (* [void_creation_reason] is empty *)
         fresh_jkind Jkind_desc.Builtin.void ~annotation:(mk_annot "void")
           ~why:(Void_creation why)
         |> mark_best
@@ -2394,7 +2415,8 @@ module Jkind0 = struct
       let res_args =
         match get_desc res with
         | Tconstr (_, args, _) -> args
-        | _ -> Misc.fatal_error "gadt_payload_subst: expected Tconstr"
+        | _ -> (* [cstr_res] is a GADT result type *)
+          Misc.fatal_error "gadt_payload_subst: expected Tconstr" [@untested]
       in
       (* STEP B1 from Note [With-bounds for GADTs]: *)
       let domain, range, seen =
@@ -2439,6 +2461,7 @@ module Jkind0 = struct
         | _ ->
           Misc.fatal_error
             "post-condition of [free_variable_set_of_list] violated"
+          [@untested]
       in
       let type_of_kind_list = List.map mk_type_of_kind orphaned_type_var_list in
       (* STEP B4 from Note [With-bounds for GADTs]: *)
@@ -2483,7 +2506,7 @@ module Jkind0 = struct
       | Cstr_tuple  [ { ca_type; _ } ] -> ca_type
       | Cstr_record [ { ld_type; _ } ] -> ld_type
       | (Cstr_tuple ([] | _ :: _ :: _) | Cstr_record ([] | _ :: _ :: _)) ->
-        assert false
+        assert false (* Unreachable: [@@unboxed] variants have one argument *)
     in
     let inner_jkind_base = get_ty_base inner_ty in
     let jkind_of_base =

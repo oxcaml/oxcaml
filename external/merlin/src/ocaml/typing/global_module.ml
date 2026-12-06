@@ -1,3 +1,5 @@
+[@@@tested]
+
 module Fmt = Format_doc
 
 module Parameter_name = struct

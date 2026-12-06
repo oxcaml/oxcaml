@@ -1,0 +1,58 @@
+"annot_contents.ml" 18 609 616 "annot_contents.ml" 18 609 617
+ident(
+  def M "annot_contents.ml" 20 639 642 "annot_contents.ml" 0 0 -1
+)
+"annot_contents.ml" 19 627 633 "annot_contents.ml" 19 627 634
+type(
+  int
+)
+ident(
+  def x "annot_contents.ml" 19 627 638 "annot_contents.ml" 20 639 642
+)
+"annot_contents.ml" 19 627 637 "annot_contents.ml" 19 627 638
+type(
+  int
+)
+"annot_contents.ml" 22 644 661 "annot_contents.ml" 22 644 667
+type(
+  #c
+)
+"annot_contents.ml" 22 644 679 "annot_contents.ml" 22 644 682
+type(
+  int
+)
+ident(
+  int_ref M.x "annot_contents.ml" 19 627 633 "annot_contents.ml" 19 627 634
+)
+"annot_contents.ml" 22 644 694 "annot_contents.ml" 22 644 698
+type(
+  #c as 'a
+)
+ident(
+  ext_ref self-1
+)
+"annot_contents.ml" 22 644 694 "annot_contents.ml" 22 644 700
+type(
+  int
+)
+"annot_contents.ml" 24 706 710 "annot_contents.ml" 24 706 712
+type(
+  'a -> 'a
+)
+ident(
+  def id "annot_contents.ml" 24 706 718 "annot_contents.ml" 0 0 -1
+)
+"annot_contents.ml" 24 706 713 "annot_contents.ml" 24 706 714
+type(
+  'a
+)
+ident(
+  def y "annot_contents.ml" 24 706 713 "annot_contents.ml" 24 706 718
+)
+"annot_contents.ml" 24 706 717 "annot_contents.ml" 24 706 718
+type(
+  'a
+)
+ident(
+  int_ref y "annot_contents.ml" 24 706 713 "annot_contents.ml" 24 706 714
+)

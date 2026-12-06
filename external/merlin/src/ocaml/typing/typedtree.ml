@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (* Abstract syntax tree after typing *)
 
 open Asttypes
@@ -110,6 +112,7 @@ module Unique_barrier = struct
          unique barriers will stay sound for future extensions. *)
       Uniqueness.Const.legacy
 
+  (* Only used for debugging, by [Uniqueness_analysis]'s printers. *)
   let print ppf t =
     let open Format in
     let print = function
@@ -122,15 +125,18 @@ module Unique_barrier = struct
       | Not_computed -> fprintf ppf "Not_computed"
     in
     print !t
+  [@@untested]
 end
 
 type unique_use = Mode.Uniqueness.r * Mode.Linearity.l
 
+(* Only used for debugging, by [Uniqueness_analysis]'s printers. *)
 let print_unique_use ppf (u,l) =
   let open Format in
   fprintf ppf "@[(%a,@ %a)@]"
     (Format_doc.compat (Mode.Uniqueness.print ())) u
     (Format_doc.compat (Mode.Linearity.print ())) l
+[@@untested]
 
 type locality_mode_r = Mode.Locality.r
 
@@ -143,8 +149,10 @@ let locality_mode_r_submode_err pp m t = Mode.Locality.submode_err pp m t
 
 let locality_mode_r_map f m = f m
 
+(* Only used for debugging, by [Printtyped] ([-dtypedtree]). *)
 let print_locality_mode_r ppf m =
   Format_doc.compat (Mode.Locality.print ()) ppf m
+[@@untested]
 
 type locality_mode_l = Mode.Locality.l
 
@@ -155,8 +163,10 @@ let locality_mode_l_zap_to_floor m = Mode.Locality.zap_to_floor_exn m
 
 let locality_mode_l_map f m = f m
 
+(* Only used for debugging, by [Printtyped] ([-dtypedtree]). *)
 let print_locality_mode_l ppf m =
   Format_doc.compat (Mode.Locality.print ()) ppf m
+[@@untested]
 
 type return_mode = Mode.Locality.l
 
@@ -165,8 +175,10 @@ let create_return_mode m =
 
 let return_mode_zap_to_floor_exn m = Mode.Locality.zap_to_floor_exn m
 
+(* Only used for debugging, by [Printtyped] ([-dtypedtree]). *)
 let print_return_mode ppf m =
   Format_doc.compat (Mode.Locality.print ()) ppf m
+[@@untested]
 
 type texp_field_boxing =
   | Boxing of locality_mode_r * unique_use
@@ -1292,7 +1304,8 @@ let iter_pattern (f : pattern -> unit) =
     { f = fun (type k) (p : k general_pattern) ->
           match classify_pattern p with
           | Value -> f p
-          | Computation -> () }
+          (* The subpatterns of a value pattern are value patterns. *)
+          | Computation -> () [@untested] }
 
 type pattern_predicate = { f : 'k . 'k general_pattern -> bool }
 let exists_general_pattern (f : pattern_predicate) p =
@@ -1310,7 +1323,8 @@ let exists_pattern (f : pattern -> bool) =
     { f = fun (type k) (p : k general_pattern) ->
           match classify_pattern p with
           | Value -> f p
-          | Computation -> false }
+          (* The subpatterns of a value pattern are value patterns. *)
+          | Computation -> false [@untested] }
 
 
 (* List the identifiers bound by a pattern or a let *)
@@ -1446,8 +1460,9 @@ let let_bound_idents_with_modes_sorts_and_checks bindings =
                 function - if it remains [Default_zero_alloc], translcore adds
                 the check. *)
              let arity = function_arity fn.params fn.body in
+             (* A [Texp_function] has a parameter or cases. *)
              if arity <= 0 then
-               fn.zero_alloc
+               fn.zero_alloc [@untested]
              else
                let create_const ~opt =
                  Zero_alloc.create_const

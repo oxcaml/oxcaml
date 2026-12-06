@@ -15,6 +15,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 open Types
 open Format_doc
 
@@ -149,7 +151,7 @@ let map_elt (type variety) f : ('a, variety) elt -> ('b, variety) elt = function
   | Incompatible_fields _
   | Rec_occur (_, _) | First_class_module _  as x -> x
   | Bad_jkind _ as x -> x
-  | Bad_jkind_sort _ as x -> x
+  | Bad_jkind_sort _ as x -> x [@untested] (* Nothing builds this. *)
   | Unequal_var_jkinds _ as x -> x
   | Unequal_tof_kind_jkinds _ as x -> x
   | Mode_mismatch _ as x -> x

@@ -1,0 +1,4 @@
+no axis responsible: the output is constant: holds
+an axis responsible: the output only depends on it: holds
+no axis responsible for an output axis: it is constant: holds
+an axis responsible for an output axis: it only depends on it: holds

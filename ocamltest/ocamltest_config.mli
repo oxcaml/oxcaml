@@ -169,3 +169,7 @@ val tsan : bool
 
 val address_sanitizer : bool
 (** Whether AddressSanitizer support has been enabled at configure time *)
+
+val oxmut : string
+(** Path to the oxmut tool, or [""] if the dune test rules should not record
+    the tests' coverage *)

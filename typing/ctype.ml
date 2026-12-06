@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (* Operations on core types *)
 
 open Misc
@@ -276,8 +278,10 @@ let with_local_level_gen ~begin_def ~structure ?before_generalize f =
       | Ok () -> ()
       | Error Rigid ->
         Misc.fatal_error "Ctype.with_local_level_gen: rigid sort variable"
+          [@untested] (* Not reached: needs a rigid sort variable to lower *)
       | Error (Escape _) ->
         Misc.fatal_error "Ctype.with_local_level_gen: kind escape"
+          [@untested] (* Not reached: needs a local kind to escape here *)
       end;
       add_to_sort_pool ~level:(get_level t) t)
   end sort_pool;
@@ -441,7 +445,8 @@ let get_env = function
 
 let set_env uenv env =
   match uenv with
-  | Expression _ -> invalid_arg "Ctype.set_env"
+  | Expression _ ->
+      invalid_arg "Ctype.set_env" [@untested] (* pattern mode only *)
   | Pattern {penv} -> Pattern_env.set_env penv env
 
 let in_pattern_mode = function
@@ -449,7 +454,7 @@ let in_pattern_mode = function
   | Pattern _ -> true
 
 let get_equations_scope = function
-  | Expression _ -> invalid_arg "Ctype.get_equations_scope"
+  | Expression _ -> (invalid_arg "Ctype.get_equations_scope" [@untested])
   | Pattern r -> r.penv.equations_scope
 
 let order_type_pair t1 t2 =
@@ -457,7 +462,7 @@ let order_type_pair t1 t2 =
 
 let add_type_equality uenv t1 t2 =
   match uenv with
-  | Expression _ -> invalid_arg "Ctype.add_type_equality"
+  | Expression _ -> (invalid_arg "Ctype.add_type_equality" [@untested])
   | Pattern r -> TypePairs.add r.unify_eq_set (order_type_pair t1 t2)
 
 let unify_eq uenv t1 t2 =
@@ -484,12 +489,12 @@ let can_generate_equations = function
 let record_equation uenv t1 t2 =
   match uenv with
   | Expression _ ->
-      invalid_arg "Ctype.record_equation"
+      invalid_arg "Ctype.record_equation" [@untested] (* pattern mode only *)
   | Pattern { equated_types } ->
       TypePairs.add equated_types (t1, t2)
 
 let can_assume_injective = function
-  | Expression _ -> false
+  | Expression _ -> false [@untested] (* if [can_generate_equations] *)
   | Pattern { assume_injective } -> assume_injective
 
 let in_counterexample uenv =
@@ -504,7 +509,7 @@ let allow_recursive_equations uenv =
    CPS clarifies the structure of the code better. *)
 let without_assume_injective uenv f =
   match uenv with
-  | Expression _ as uenv -> f uenv
+  | Expression _ as uenv -> f uenv [@untested] (* pattern mode only *)
   | Pattern r -> f (Pattern { r with assume_injective = false })
 
 (* In type checking, we only use [decr_stage] when we observe a spliced type.
@@ -518,7 +523,8 @@ let without_assume_injective uenv f =
    a local constraint (GADT equation) from the wrong stage. *)
 let decr_stage env =
   if Int.equal 0 (Env.stage env :> int) then
-    fatal_errorf "Ctype.decr_stage: Stage decreased below the meta stage";
+    (fatal_errorf "Ctype.decr_stage: Stage decreased below the meta stage"
+     [@untested]);
   Env.enter_splice ~loc:Location.none env
 
 let incr_stage env =
@@ -661,7 +667,7 @@ let is_datatype decl=
 let object_fields ty =
   match get_desc ty with
     Tobject (fields, _) -> fields
-  | _                   -> assert false
+  | _                   -> assert false (* callers pass an object *)
 
 let flatten_fields ty =
   let rec flatten l ty =
@@ -710,7 +716,7 @@ let opened_object ty =
 
 let concrete_object ty =
   match get_desc (object_row ty) with
-  | Tvar _             -> false
+  | Tvar _             -> false [@untested] (* [mcomp_fields] asserts *)
   | _                  -> true
 
 (**** Row variable of an object type ****)
@@ -719,7 +725,8 @@ let rec fields_row_variable ty =
   match get_desc ty with
   | Tfield (_, _, _, ty) -> fields_row_variable ty
   | Tvar _               -> ty
-  | _                    -> assert false
+  | _                    ->
+      assert false (* object rows end in a variable *)
 
 (**** Object name manipulation ****)
 (* +++ Bientot obsolete *)
@@ -730,13 +737,13 @@ let set_object_name id params ty =
       let rv = fields_row_variable fi in
       set_name nm (Some (Path.Pident id, rv::params))
   | Tconstr (_, _, _) -> ()
-  | _ -> fatal_error "Ctype.set_object_name"
+  | _ -> fatal_error "Ctype.set_object_name" [@untested]
 
 let remove_object_name ty =
   match get_desc ty with
     Tobject (_, nm)   -> set_name nm None
   | Tconstr (_, _, _) -> ()
-  | _                 -> fatal_error "Ctype.remove_object_name"
+  | _                 -> fatal_error "Ctype.remove_object_name" [@untested]
 
                   (*******************************************)
                   (*  Miscellaneous operations on row types  *)
@@ -879,7 +886,9 @@ let exists_free_variable f ty =
     match jkind with
     | Some jkind when f ty jkind -> raise Exists
     | Some _ -> ()
-    | None -> assert false (* this only happens passing ~env to [free_vars] *)
+    | None ->
+      assert false
+      (* this only happens passing ~env to [free_vars] *)
   in
   with_type_mark (fun mark ->
     try free_vars ~init:() ~add_one mark [ty]; false
@@ -1023,11 +1032,15 @@ let rec lower_all ty =
     | Tvar { jkind } -> (
       match Jkind.update_level Env.empty !current_level jkind with
       | Ok None -> ()
-      | Ok (Some jkind) -> set_var_jkind ty jkind
+      | Ok (Some jkind) -> set_var_jkind ty jkind [@untested]
+        (* Not reached: needs a variable of a local kind alias in an open
+           object type under a quote *)
       | Error Rigid ->
         Misc.fatal_error "Ctype.lower_all: rigid sort variable in generalize"
+          [@untested] (* Not reached: needs a rigid sort variable to lower *)
       | Error (Escape _) ->
-        Misc.fatal_error "Ctype.lower_all: kind escape in generalize")
+        Misc.fatal_error "Ctype.lower_all: kind escape in generalize"
+          [@untested] (* Not reached: needs a local kind to escape here *))
     | _ -> ()
     end;
     iter_type_expr lower_all (Mode.With_locality.update_level !current_level) ty
@@ -1070,7 +1083,10 @@ let rec generalize stage_offset ty =
         lower_all ty
     (* recur into abbrev for the speed *)
     | Tconstr (_, _, abbrev) ->
-        let mgen m = Mode.With_locality.generalize ~current_level m in
+        (* [iter_type_expr] only applies [mgen] to arrows *)
+        let[@untested] mgen m =
+          Mode.With_locality.generalize ~current_level m
+        in
         iter_abbrev (generalize stage_offset) !abbrev;
         iter_type_expr (generalize stage_offset) mgen ty
     | _ ->
@@ -1095,11 +1111,15 @@ let rec generalize_structure ty =
       set_level ty current_level;
       match Jkind.update_level Env.empty current_level jkind with
       | Ok None -> ()
-      | Ok (Some jkind) -> set_var_jkind ty jkind
+      | Ok (Some jkind) -> set_var_jkind ty jkind [@untested]
+        (* Not reached: leaving the scope of a local kind alias expands it
+           first *)
       | Error Rigid ->
         Misc.fatal_error "Ctype.generalize_structure: rigid sort variable"
+          [@untested] (* Not reached: needs a rigid sort variable to lower *)
       | Error (Escape _) ->
-        Misc.fatal_error "Ctype.generalize_structure: kind escape")
+        Misc.fatal_error "Ctype.generalize_structure: kind escape"
+          [@untested] (* Not reached: needs a local kind to escape here *))
     | _ ->
       begin match get_desc ty with
         Tconstr (_, _, abbrev) ->
@@ -1171,8 +1191,9 @@ let rec copy_spine copy_scope ty =
       | Tconstr (path, tyl, _) ->
           Tconstr (path, List.map copy_rec tyl, ref Mnil)
       | Tmod (ty, mod_bounds) ->
-          Tmod (copy_rec ty, mod_bounds)
-      | _ -> assert false
+          (* [Tmod] only occurs in with-bounds, never in method types *)
+          Tmod (copy_rec ty, mod_bounds) [@untested]
+      | _ -> assert false (* covers the spine *)
       in
       Transient_expr.set_stub_desc t desc';
       t
@@ -1181,7 +1202,7 @@ let copy_spine ty =
   For_copy.with_scope (fun copy_scope -> copy_spine copy_scope ty)
 
 let forward_try_expand_safe = (* Forward declaration *)
-  ref (fun _env _ty -> assert false)
+  ref ((fun _env _ty -> assert false) [@untested])
 
 (*
    Lower the levels of a type (assume [level] is not
@@ -1325,6 +1346,7 @@ let rec update_level env level expand ty =
       | Ok (Some jkind) -> set_jkind ty jkind
       | Error Rigid ->
         Misc.fatal_error "Ctype.update_level: rigid sort variable"
+          [@untested] (* Not reached: needs a rigid sort variable to lower *)
       | Error (Escape path) ->
         raise_escape_exn (Constructor (Kind, path)))
     | _ ->
@@ -1370,12 +1392,18 @@ let rec lower_contravariant env var_level visited contra ty =
           set_level ty var_level;
           match Jkind.update_level env var_level jkind with
           | Ok None -> ()
-          | Ok (Some jkind) -> set_var_jkind ty jkind
+          | Ok (Some jkind) -> set_var_jkind ty jkind [@untested]
+            (* Not reached: leaving the scope of a local kind alias expands
+               it first *)
           | Error Rigid ->
             Misc.fatal_error
               "Ctype.lower_contravariant: rigid sort variable"
+                [@untested]
+                (* Not reached: needs a rigid sort variable to lower *)
           | Error (Escape path) ->
-            raise_escape_exn (Constructor (Kind, path))
+            raise_escape_exn (Constructor (Kind, path)) [@untested]
+              (* Not reached: leaving the scope of a local abstract kind
+                 fails first *)
         end
     | Tconstr (_, [], _) -> ()
     | Tconstr (path, tyl, _abbrev) ->
@@ -1393,7 +1421,10 @@ let rec lower_contravariant env var_level visited contra ty =
           let not_expanded () =
             List.iter2
               (fun v t ->
-                if Variance.is_null v then () else
+                if Variance.is_null v then () [@untested]
+                  (* Not reached: needs a constructor with a parameter of
+                     null variance *)
+                  else
                   if Variance.(mem May_weak v)
                   then lower_rec true t
                   else lower_rec contra t)
@@ -1583,7 +1614,7 @@ let rec copy ?partial ?keep_names ?(instantiate_modes = true) copy_scope ty =
     let forget =
       if level = generic_level then generic_level else
       match partial with
-        None -> assert false
+        None -> assert false (* checked above *)
       | Some (free_univars, keep) ->
           if not (is_Tpoly ty) && TypeSet.is_empty (free_univars ty) then
             if keep then level else !current_level
@@ -1643,7 +1674,7 @@ let rec copy ?partial ?keep_names ?(instantiate_modes = true) copy_scope ty =
                     copy more
                 | Tvar _ | Tunivar _ ->
                     if keep then more else newty mored
-                |  _ -> assert false
+                |  _ -> assert false (* no other [row_more] *)
               in
               let row =
                 match get_desc more' with (* PR#6163 *)
@@ -1793,9 +1824,10 @@ let instance_constructor existential_treatment cstr =
     let declared_jkind_of existential =
       match get_desc existential with
       | Tvar { jkind } -> jkind
-      | Tvariant _ -> Jkind.Builtin.value ~why:Row_variable
-          (* Existential row variable *)
-      | _ -> Misc.fatal_error "Ctype.instance_constructor"
+      | Tvariant _ -> Jkind.Builtin.value ~why:Row_variable [@untested]
+          (* Existential row variable. Unused: [Datarepr] only takes the
+             [Tvar]s of the arguments as existentials. *)
+      | _ -> Misc.fatal_error "Ctype.instance_constructor" [@untested]
     in
     let copy_existential =
       match existential_treatment with
@@ -2072,7 +2104,9 @@ let instance_poly_for_jkind univars sch =
          whose jkind is (at the moment) independent of the types in the
          arrow. Internal ticket 5746. *)
       newgenty (Tof_kind jkind)
-    | _ -> Misc.fatal_error "Ctype.instance_poly_for_jkind: expected Tunivar"
+    | _ ->
+      Misc.fatal_error "Ctype.instance_poly_for_jkind: expected Tunivar"
+      [@untested]
   in
   For_copy.with_scope (fun copy_scope ->
     let _, ty =
@@ -2143,7 +2177,7 @@ let prim_mode' mvars = function
   | Primitive.Prim_poly, _ ->
     match mvars with
     | Some (mvar_l, (mvar_f, mvar_y)) -> mvar_l, Some (mvar_f, mvar_y)
-    | None -> assert false
+    | None -> assert false (* given for [Prim_poly] *)
 
 (* Exported version. *)
 let prim_mode mvar prim ~level =
@@ -2270,7 +2304,7 @@ let rec instance_prim_locals locals mvar_l mvar_y macc (loc, yld) ty =
      in
      let ret = instance_prim_locals locals mvar_l mvar_y macc (loc, yld) ret in
      newty2 ~level:(get_level ty) (Tarrow ((lbl,marg,mret),arg,ret, commu))
-  | _ :: _, _ -> assert false
+  | _ :: _, _ -> assert false (* one per argument *)
   | [], _ ->
      ty
 
@@ -2406,7 +2440,7 @@ let instance_prim env (desc : Primitive.description) ty =
 
 (* NB: since this is [unify_var], it raises [Unify], not [Unify_trace] *)
 let unify_var' = (* Forward declaration *)
-  ref (fun _env _ty1 _ty2 -> assert false)
+  ref ((fun _env _ty1 _ty2 -> assert false) [@untested])
 
 let subst env level priv abbrev oty params args body =
   if List.length params <> List.length args then raise Cannot_subst;
@@ -2443,7 +2477,8 @@ let jkind_subst env level params args jkind =
      substitution during the copy, avoiding copying the params and then unifying
      them. Though we should measure, this should be a nice little speedup.
      Internal ticket 5105. *)
-  if List.length params <> List.length args then raise Cannot_subst;
+  (* The arguments of a type constructor match its parameters. *)
+  if List.length params <> List.length args then raise Cannot_subst [@untested];
   let old_level = !current_level in
   current_level := level;
   let (params', jkind') = instance_parameterized_kind params jkind in
@@ -2601,8 +2636,9 @@ let safe_abbrev env ty =
   let snap = Btype.snapshot () in
   try ignore (expand_abbrev env ty); true with
     Cannot_expand ->
-      Btype.backtrack snap;
-      false
+      (* The only caller checks [generic_abbrev] first *)
+      (Btype.backtrack snap;
+       false) [@untested]
   | Escape _ ->
       Btype.backtrack snap;
       cleanup_abbrev ();
@@ -2638,7 +2674,7 @@ let is_unboxable_ty env ty = unbox_ty env ty |> Option.is_some
 let unbox_ty_exn env ty =
   match unbox_ty env ty with
   | Some ty -> ty
-  | None -> invalid_arg "not unboxable"
+  | None -> invalid_arg "not unboxable" [@untested] (* precondition *)
 
 (* Expand the head of a type once.
    Raise Cannot_expand if the type cannot be expanded.
@@ -2721,7 +2757,10 @@ and try_reduce_quote_eval env t =
     if not (Env.path_is_persistent_in_quotations env path) then
       raise_notrace Cannot_expand
   in
-  let try_reduce_poly env t = if is_Tpoly t then try_reduce_once env t else t in
+  (* Unreachable: [try_reduce_poly] is only applied to [Tquote_eval]s. *)
+  let try_reduce_poly env t =
+    if is_Tpoly t then (try_reduce_once env t [@untested]) else t
+  in
   match get_desc t with
   | Tvar _ | Tunivar _ -> raise_notrace Cannot_expand
   (* [<[t1 -> t2]> eval]  ==>  [<[t1]> eval -> <[t2]> eval] *)
@@ -2762,8 +2801,11 @@ and try_reduce_quote_eval env t =
       ref (
         Option.map
           (fun (p, tl) ->
-            path_must_be_persistent env p;
-            p, List.map new_quote_eval_ty tl)
+            (path_must_be_persistent env p;
+            p, List.map new_quote_eval_ty tl) [@untested]
+              (* Not reached: needs an object type with a class path under
+                 eval *)
+              )
           !ct))
   (* [<[ < a: t, .. > ]> eval] ==> [<a : <[t]> eval, <[..]> eval >] *)
   | Tfield (s, k, t_method, t_rest) ->
@@ -2803,7 +2845,10 @@ and try_reduce_quote_eval env t =
     in
     let tl' =
       List.map
-        (fun t -> match get_desc t with Tsplice uv -> uv | _ -> assert false)
+        (fun t ->
+           match get_desc t with
+           | Tsplice uv -> uv
+           | _ -> assert false)
         tl'
     in
     Tpoly (new_quote_eval_ty t', tl')
@@ -2936,6 +2981,7 @@ let rec extract_concrete_typedecl env ty =
   | Tpoly(ty, _) -> extract_concrete_typedecl env ty
   | Tmod _ ->
     Misc.fatal_error "Ctype.extract_concrete_typedecl: unexpected Tmod"
+    [@untested]
   | Trepr _ -> Has_no_typedecl
   | Tquote ty -> extract_concrete_typedecl (incr_stage env) ty
   | Tsplice ty -> extract_concrete_typedecl (decr_stage env) ty
@@ -3078,11 +3124,13 @@ let unbox_once env ty =
           | Type_variant ([{ cstr_generalized = false }], _, _) -> []
           | Type_variant (_not_one, _, _) ->
             Misc.fatal_error "Ctype.unbox_once: not just one constructor"
+            [@untested]
           | Type_abstract _ | Type_record _
           | Type_record_unboxed_product _ | Type_open -> []
           | exception Not_found ->
             (* but we found it earlier! *)
             Misc.fatal_error "Ctype.unbox_once: expected to find [p] in [env]"
+            [@untested]
         in
         Stepped
           { ty = apply ty2 ~extra_substs;
@@ -3092,7 +3140,7 @@ let unbox_once env ty =
       | None -> begin match decl.type_kind with
         | Type_record_unboxed_product ([_], _, _) ->
           (* [find_unboxed_type] would have returned [Some] *)
-          Misc.fatal_error "Ctype.unbox_once"
+          Misc.fatal_error "Ctype.unbox_once" [@untested]
         | Type_record_unboxed_product
             ((_::_::_ as lbls), _, _) ->
           Stepped_record_unboxed_product
@@ -3101,7 +3149,7 @@ let unbox_once env ty =
                    wrapping = Jkind.Unboxed_field_transformation.of_label ld;
                    or_null = None }) lbls)
         | Type_record_unboxed_product ([], _, _) ->
-          Misc.fatal_error "Ctype.unboxed_once: fieldless record"
+          Misc.fatal_error "Ctype.unboxed_once: fieldless record" [@untested]
         | Type_variant (cstrs, Variant_with_null, _) ->
           begin match Datarepr.find_variant_with_null_payload cstrs with
           | Some
@@ -3120,6 +3168,7 @@ let unbox_once env ty =
                 or_null = Some { decl; args; prev = ty } }
           | None ->
             Misc.fatal_error "Invalid constructor for Variant_with_null"
+            [@untested]
           end
         | Type_abstract _ | Type_record _ | Type_variant _ | Type_open ->
           Final_result
@@ -3162,7 +3211,10 @@ let contained_without_boxing env ty =
                (fun ty ->
                   apply env (extra_params @ type_params) ty (extra_args @ args))
                payload_tys
-           | Cstr_record _ -> [])
+           | Cstr_record _ ->
+             (* [Typedecl] rejects [@@or_null] constructors with record
+                arguments ("each constructor must be nullary or unary"). *)
+             [] [@untested])
         cstrs
     | _ | exception Not_found ->
       begin match unbox_once env (mk_unwrapped_type_expr ty) with
@@ -3176,7 +3228,11 @@ let contained_without_boxing env ty =
     List.map snd labeled_tys
   | Tpoly (ty, _) -> [ty]
   | Tmod (ty, _) -> [ty]
-  | Trepr (_, _) ->  Misc.fatal_error "Ctype.contained_without_boxing: repr"
+  | Trepr (_, _) ->
+    (* The callers pass components of type declarations, which can't be
+       [Trepr]: [repr_] is only accepted at the top of the type of a value or
+       a method, and [Typedecl] rejects it in fields. *)
+    (Misc.fatal_error "Ctype.contained_without_boxing: repr" [@untested])
   | Tvar _ | Tarrow _ | Ttuple _ | Tobject _ | Tfield _ | Tnil | Tlink _
   | Tsubst _ | Tvariant _ | Tunivar _ | Tpackage _ | Tof_kind _ | Tbox _
   | Tquote _ | Tsplice _ | Tquote_eval _ -> []
@@ -3233,9 +3289,10 @@ let unwrap_until_or_null env ty =
 
 
 (* forward declarations *)
-let type_equal' = ref (fun _ _ _ -> Misc.fatal_error "type_equal")
+let type_equal' = ref ((fun _ _ _ -> Misc.fatal_error "type_equal") [@untested])
 let type_jkind_purely_if_principal' =
-  ref (fun _ _ -> Misc.fatal_error "type_jkind_purely_if_principal")
+  ref ((fun _ _ -> Misc.fatal_error "type_jkind_purely_if_principal")
+       [@untested])
 
 (* Helper functions for creating jkind contexts *)
 let mk_is_abstract env p =
@@ -3322,7 +3379,10 @@ let apply_jkind_wrapping_r ~env ~unwrapped_ty:{ ty; wrapping; or_null } jkind =
          [assert false]. But we don't have a principled reason why (one likely
          exists by thinking sufficiently hard about the sole callsite in
          [constrain_type_jkind].) *)
-      Jkind.apply_or_null_r env jkind
+      (* Unreachable: the sole caller, [product] in [constrain_type_jkind],
+         passes the components of unboxed records and tuples, which are built
+         with [or_null = None]. *)
+      (Jkind.apply_or_null_r env jkind [@untested])
     else
       Ok jkind
   in
@@ -3336,7 +3396,7 @@ let maybe_expand_component env ty ~expand_components =
   | true -> get_unboxed_type_approximation env ty
 
 let unify' = (* Forward declaration *)
-  ref (fun _env _t1 _t2 -> assert false)
+  ref ((fun _env _t1 _t2 -> assert false) [@untested])
 
 (* We parameterize [estimate_type_jkind] by a function
    [expand_component] because some callers want expansion of types and others
@@ -3390,8 +3450,8 @@ and estimate_type_jkind ~expand_components ~ignore_mod_bounds env ty =
           | Unify_trace _ ->
             (* Shouldn't happen, since [record_params] should just be type
                variables *)
-            Misc.fatal_errorf "failed to unify %a"
-              (Format_doc.compat Path.print) p
+            (Misc.fatal_errorf "failed to unify %a"
+               (Format_doc.compat Path.print) p [@untested])
           end;
           let fields =
             List.map2
@@ -3653,7 +3713,7 @@ let constrain_type_jkind ~allow_mutation env ty jkind =
 
     | _ ->
        if !Clflags.ikinds_debug
-       then
+       then begin[@untested] (* -ikinds-debug output only *)
          Format.eprintf
            "@[<v>[ikind-ctype] constrain_type_jkind: sub_or_intersect call@,\
             [ikind-ctype]   lhs(ty_jkind)=%a@,\
@@ -3661,19 +3721,21 @@ let constrain_type_jkind ~allow_mutation env ty jkind =
            (Format_doc.compat (Jkind.format env))
            ty's_jkind
            (Format_doc.compat (Jkind.format env))
-           jkind;
+           jkind
+       end;
        let sub_result =
          Ikind.sub_or_intersect ~type_equal ~context env
            ty's_jkind jkind
        in
        if !Clflags.ikinds_debug
-       then
+       then begin[@untested] (* -ikinds-debug output only *)
          Format.eprintf
            "[ikind-ctype] constrain_type_jkind: sub_or_intersect=%s@."
            (match sub_result with
             | Sub -> "Sub"
             | Disjoint _ -> "Disjoint"
-            | May_have_intersection _ -> "May_have_intersection");
+            | May_have_intersection _ -> "May_have_intersection")
+       end;
        match sub_result with
        | Sub -> Ok ()
        | Disjoint sub_failure_reasons ->
@@ -3690,7 +3752,7 @@ let constrain_type_jkind ~allow_mutation env ty jkind =
                                     Nonempty_list.to_list sub_failure_reasons)))
         | May_have_intersection sub_failure_reasons ->
            if !Clflags.ikinds_debug
-           then begin
+           then begin[@untested] (* -ikinds-debug output only *)
              let verbosity =
                Jkind.Format_verbosity.Expanded_with_all_mod_bounds
              in
@@ -3745,7 +3807,10 @@ let constrain_type_jkind ~allow_mutation env ty jkind =
              | Ok () ->
                Error (Jkind.Violation.of_ ~context env
                         (Not_a_subjkind (ty's_jkind, jkind,
-                                         sub_failure_reasons)))
+                                         sub_failure_reasons))) [@untested]
+                                           (* Not reached: needs a best kind
+                                              that is a subkind when the kind
+                                              is not *)
            in
            let product ~fuel unwrapped_tys =
              let num_components = List.length unwrapped_tys in
@@ -3755,10 +3820,13 @@ let constrain_type_jkind ~allow_mutation env ty jkind =
                    (fun unwrapped_ty ty's_jkind jkind ->
                       match apply_jkind_wrapping_r ~env jkind ~unwrapped_ty with
                       | Error () ->
+                        (* Unreachable: [unwrapped_ty.or_null] is [None] (see
+                           [apply_jkind_wrapping_r]), and then it can't fail. *)
                         Error
                           (Jkind.Violation.of_ ~context env
                              (Not_a_subjkind
                                 (ty's_jkind, jkind, sub_failure_reasons)))
+                        [@untested]
                       | Ok (ty, jkind) ->
                       match Jkind.extract_layout env ty's_jkind with
                       | Ok (Any _) ->
@@ -3817,7 +3885,10 @@ let constrain_type_jkind ~allow_mutation env ty jkind =
                    | None ->
                      (* We failed to refine. This is just for error reporting
                         anyway. *)
-                     ty's_jkind
+                     (* Unreachable: [apply_layout_wrapping_l] only fails for
+                        an [or_null], and the components of a product have
+                        [or_null = None]. *)
+                     ty's_jkind [@untested]
                  in
                  report_best_jkind ty's_best_jkind
              in
@@ -4023,7 +4094,12 @@ let constrain_type_jkind_exn env texn ty jkind =
 *)
 let rec intersect_type_jkind ~reason env ty1 jkind2 =
   match get_desc ty1 with
-  | Tpoly (ty, _) -> intersect_type_jkind ~reason env ty jkind2
+  | Tpoly (ty, _) ->
+    (* Unreachable: the only caller is [add_jkind_equation], for an equation
+       between an abstract type and [ty1], and unification only meets a
+       [Tpoly] against another [Tpoly] (arrow arguments are always [Tpoly]s,
+       as are method types). *)
+    (intersect_type_jkind ~reason env ty jkind2 [@untested])
   | _ ->
     (* [intersect_type_jkind] is called rarely, so we don't bother with trying
        to avoid this call as in [constrain_type_jkind] *)
@@ -4129,7 +4205,8 @@ let is_contractive_with_rectypes_decl p decl =
 let is_contractive_with_rectypes env p =
   match Env.find_type p env with
   | decl -> is_contractive_with_rectypes_decl p decl
-  | exception Not_found -> false
+  | exception Not_found -> false [@untested]
+    (* Not reached: needs -rectypes and a missing cmi *)
 
 
                               (*****************)
@@ -4171,7 +4248,10 @@ let rec occur_precise env visited occurs allow_recursive ty0 ty =
                   (fun acc ty ->
                      occur_precise env visited occurs allow_recursive ty0 ty
                      && acc)
-                  (fun acc _ -> acc) true ty
+                  (fun acc _ -> acc [@untested]
+                    (* Not reached: needs an argument of a missing type that
+                       is safe *)
+                    ) true ty
             | decl ->
                 if allow_recursive && is_contractive_with_rectypes_decl p decl
                 then true
@@ -4225,7 +4305,9 @@ let rec occur_with_expansion
                 (Fun.const ()) ty
           | decl ->
               if allow_recursive && is_contractive_with_rectypes_decl p decl
-              then ()
+              then () [@untested]
+                (* Not reached: needs recursive types the precise check
+                   cannot decide *)
               else begin
                 match try_expand_head try_expand_safe env ty with
                 | ty' ->
@@ -4238,12 +4320,17 @@ let rec occur_with_expansion
                          if Variance.(mem May_noncontractive v) then
                            occur_with_expansion
                              env visited_with_expansion visited_precise
-                             occurs allow_recursive ty0 t)
+                             occurs allow_recursive ty0 t else () [@untested]
+                               (* Not reached: needs recursive types the
+                                  precise check cannot decide *)
+                               )
                       decl.type_variance tl
               end
           end
       | Tobject _ | Tvariant _ ->
-          ()
+          () [@untested]
+            (* Not reached: needs recursive types the precise check cannot
+               decide *)
       | _ ->
           if not allow_recursive then begin
             iter_type_expr_with_stages
@@ -4252,7 +4339,9 @@ let rec occur_with_expansion
                    env visited_with_expansion visited_precise
                    occurs allow_recursive ty0)
               env (Fun.const ()) ty
-          end
+          end else () [@untested]
+            (* Not reached: needs recursive types the precise check cannot
+               decide *)
       end
     end
   end
@@ -4288,9 +4377,14 @@ let occur uenv ty0 ty =
       type_changed := false;
       if not (eq_type ty0 ty) then begin
         occur_full env allow_recursive ty0 ty
-      end;
+      end else () [@untested]
+        (* Not reached: the occur check is never asked about a type and
+           itself *)
+        ;
       !type_changed
-    do () (* prerr_endline "changed" *) done;
+    do () [@untested]
+      (* Not reached: needs an occur check that changes the type it checks *)
+      (* prerr_endline "changed" *) done;
     merge type_changed old
   with exn ->
     merge type_changed old;
@@ -4420,7 +4514,8 @@ let unify_univar_for (type a) (tr_exn : a trace_exn) env t1 t2 jkind1 jkind2
          see Typedecl_variance (#13514) for instance *)
       match tr_exn with
       | Equality -> raise_unexplained_for tr_exn
-      | _ -> fatal_error "Ctype.unify_univar_for: univar not in scope"
+      | _ ->
+        fatal_error "Ctype.unify_univar_for: univar not in scope" [@untested]
 
 (* Test the occurrence of free univars in a type *)
 (* That's way too expensive. Must do some kind of caching *)
@@ -4494,7 +4589,7 @@ let add_univars =
   List.fold_left (fun s (t,_) -> TypeSet.add t s)
 
 let get_univar_family univar_pairs univars =
-  if univars = [] then TypeSet.empty else
+  if univars = [] then TypeSet.empty [@untested] (* never called on [] *) else
   let insert s = function
       cl1, (_::_ as cl2) ->
         if List.exists (fun (t1,_) -> TypeSet.mem t1 s) cl1 then
@@ -4932,7 +5027,12 @@ let rec mcomp type_pairs env t1 t2 =
                       may_have_jkind_intersection_tk env
                         other decl.type_jkind)
               then raise Incompatible
-            with Not_found -> ()
+            with Not_found ->
+              (* Unreachable: [is_aliasable_ty] above has already looked up
+                 [p] in [env], raising [Not_found] out of [mcomp] if it is
+                 missing (a bug: see the test
+                 typing-missing-cmi-3/gadt_equation_missing_type.ml). *)
+              () [@untested]
             end
         (* Rigid cases -- neither side is flexible nor aliasable *)
         | (Tarrow ((l1,_,_), t1, u1, _), Tarrow ((l2,_,_), t2, u2, _), _, _)
@@ -4951,7 +5051,7 @@ let rec mcomp type_pairs env t1 t2 =
         | (Tobject (fi1, _), Tobject (fi2, _), _, _) ->
             mcomp_fields type_pairs env fi1 fi2
         | (Tfield _, Tfield _, _, _) ->       (* Actually unused *)
-            mcomp_fields type_pairs env t1' t2'
+            mcomp_fields type_pairs env t1' t2' [@untested]
         | (Tnil, Tnil, _, _) ->
             ()
         | (Tquote t1, Tquote t2, _, _) ->
@@ -5006,7 +5106,8 @@ and mcomp_labeled_list type_pairs env labeled_tl1 labeled_tl2 =
     labeled_tl1 labeled_tl2
 
 and mcomp_fields type_pairs env ty1 ty2 =
-  if not (concrete_object ty1 && concrete_object ty2) then assert false;
+  if not (concrete_object ty1 && concrete_object ty2) then
+    assert false (* called on the fields of [Tobject]s *);
   let (fields2, rest2) = flatten_fields ty2 in
   let (fields1, rest1) = flatten_fields ty1 in
   let (pairs, miss1, miss2) = associate_fields fields1 fields2 in
@@ -5027,7 +5128,10 @@ and mcomp_kind k1 k2 =
   let k2 = field_kind_repr k2 in
   match k1, k2 with
     (Fpublic, Fabsent)
-  | (Fabsent, Fpublic) -> raise Incompatible
+  | (Fabsent, Fpublic) ->
+      (* Unreachable: the kinds are those of fields found by [flatten_fields],
+         and [get_desc] skips absent fields. *)
+      raise Incompatible [@untested]
   | _                  -> ()
 
 and mcomp_row type_pairs env row1 row2 =
@@ -5086,7 +5190,7 @@ and mcomp_type_decl type_pairs env p1 p2 tl1 tl2 =
     if compatible_paths p1 p2 then begin
       let inj =
         try List.map Variance.(mem Inj) (Env.find_type p1 env).type_variance
-        with Not_found -> List.map (fun _ -> false) tl1
+        with Not_found -> List.map (fun _ -> false) tl1 [@untested] (* found *)
       in
       List.iter2
         (fun i (t1,t2) -> if i then mcomp type_pairs env t1 t2)
@@ -5142,7 +5246,13 @@ and mcomp_variant_description type_pairs env xs ys =
       then iter xs ys
       else raise Incompatible
     | [],[] -> ()
-    | _ -> raise Incompatible
+    | _ ->
+      (* Unreachable: the caller checks that the representations are equal,
+         and a variant's representation determines its number of
+         constructors ([Variant_boxed] has one element per constructor,
+         [Variant_unboxed] is for one constructor, [Variant_with_null] for
+         two). *)
+      raise Incompatible [@untested]
   in
   iter xs ys
 
@@ -5243,7 +5353,9 @@ let add_jkind_equation ~reason uenv destination jkind1 =
                     refined_decl env)
             | _ -> ()
           with
-            Not_found -> ()
+            Not_found ->
+              (* Unreachable: [is_instantiable] found [p] in [env]. *)
+              () [@untested]
         end
       | _ -> ()
     end
@@ -5294,8 +5406,8 @@ let eq_package_path env p1 p2 =
   Path.same p1 p2 ||
   Path.same (normalize_package_path env p1) (normalize_package_path env p2)
 
-let nondep_type' = ref (fun _ _ _ -> assert false)
-let package_subtype = ref (fun _ _ _ -> assert false)
+let nondep_type' = ref ((fun _ _ _ -> assert false) [@untested])
+let package_subtype = ref ((fun _ _ _ -> assert false) [@untested])
 
 exception Nondep_cannot_erase of Ident.t
 
@@ -5380,7 +5492,10 @@ let rec instantiable_scope ty =
   | Tconstr (path, [], _) -> Path.scope path
   | Tquote ty' -> instantiable_scope ty'
   | Tsplice ty' -> instantiable_scope ty'
-  | _ -> -1
+  | _ ->
+    (* Unreachable: [unify3] only asks for the scope of types that
+       [is_instantiable_ty] accepts, which have the shape above. *)
+    -1 [@untested]
 
 (* raise Not_found rather than Unify if the module types are incompatible *)
 let compare_package env unify_list lv1 pack1 lv2 pack2 =
@@ -5830,7 +5945,10 @@ and unify3 uenv t1 t1' t2 t2' =
 
 and unify_list env tl1 tl2 =
   if List.length tl1 <> List.length tl2 then
-    raise_unexplained_for Unify;
+    (* Unreachable: a type constructor is always applied to as many arguments
+       as its arity, and [compare_package] completes both lists of
+       constraints to the same names. *)
+    (raise_unexplained_for Unify [@untested]);
   List.iter2 (unify env) tl1 tl2
 
 and unify_labeled_list env labeled_tl1 labeled_tl2 =
@@ -6194,8 +6312,11 @@ let unify_var uenv t1 t2 =
                         env
                         (Diff { got = t1; expected = t2 } :: trace)))
       | exn ->
-        reset_trace_gadt_instances reset_tracing;
-        raise exn
+        (* Exception safety: only runs if something other than a
+           unification failure escapes from the body, which no known input
+           does (environment lookups of missing types are handled inside) *)
+        (reset_trace_gadt_instances reset_tracing;
+         raise exn) [@untested]
       end
   | _ ->
       unify uenv t1 t2
@@ -6325,7 +6446,7 @@ let filter_mono ty =
   match get_desc ty with
   | Tpoly(ty, []) -> ty
   | Tpoly _ -> raise Filter_mono_failed
-  | _ -> assert false
+  | _ -> assert false (* callers pass a [Tpoly] *)
 
 exception Filter_arrow_mono_failed
 
@@ -6454,7 +6575,11 @@ let rec filter_method_row env name priv ty =
         priv, field, row
       end
   | Tnil ->
-      if name = Btype.dummy_method then raise Filter_method_row_failed
+      if name = Btype.dummy_method then
+        (* Unreachable: [add_dummy_method] is applied to the rows of class
+           signatures, which are never closed: only immediate objects are,
+           and they have no dummy method. *)
+        (raise Filter_method_row_failed [@untested])
       else begin
         match priv with
         | Public -> raise Filter_method_row_failed
@@ -6656,7 +6781,11 @@ let update_class_signature env sign =
                      in
                      let implicitly_declared = lab :: implicitly_declared in
                      meths, implicitly_declared
-                 | Fabsent -> meths, implicitly_declared
+                 | Fabsent ->
+                     (* Unreachable: [flatten_fields] reads the fields with
+                        [get_desc], and [Types.repr] skips the fields whose
+                        kind is absent *)
+                     (meths, implicitly_declared) [@untested]
                in
                meths, implicitly_public, implicitly_declared
          end)
@@ -6764,8 +6893,9 @@ let neg_variance = function
 
 let compose_variance variance v =
   match variance with
-  | Invariant -> Invariant
-  | Bivariant -> Bivariant
+  (* Only called on [Covariant] and [Contravariant]. *)
+  | Invariant -> Invariant [@untested]
+  | Bivariant -> Bivariant [@untested]
   | Covariant | Contravariant ->
     match Variance.get_upper v with
     | true, true -> Invariant
@@ -6839,7 +6969,8 @@ let crossing_of_ty env ?modalities ty =
       if !Clflags.ikinds
       then (
         let ikind_crossing = Ikind.crossing_of_type env ty in
-        if debug_ikind_crossing_mismatch then (
+        if debug_ikind_crossing_mismatch then begin[@untested]
+          (* Debugging output only, with OXCAML_IKIND_CROSSING_MISMATCH set *)
           let old_jkind_crossing = jkind_crossing () in
           if not (Crossing.equal ikind_crossing old_jkind_crossing)
           then
@@ -6851,7 +6982,7 @@ let crossing_of_ty env ?modalities ty =
               !Btype.print_raw ty
               (Format_doc.compat Crossing.print) ikind_crossing
               (Format_doc.compat Crossing.print) old_jkind_crossing
-        );
+        end;
         ikind_crossing)
       else
         jkind_crossing ()
@@ -6967,7 +7098,9 @@ let moregen_mode_fast v m1 m2 =
     | Invariant -> With_locality.Guts.(sub_loose m1 m2 && sub_loose m2 m1)
     | Covariant -> With_locality.Guts.sub_loose m1 m2
     | Contravariant -> With_locality.Guts.sub_loose m2 m1
-    | Bivariant -> true
+    | Bivariant -> true [@untested]
+      (* Unreachable: the fast path starts covariant and negation never gives
+         Bivariant *)
   in
   if not ok then raise_notrace Complicated_moregen
 
@@ -7017,7 +7150,9 @@ let rec mgen_fast env subst scope maxnodes variance t1 t2 =
   | Tconstr (p1, tl1, _), Tconstr (p2, tl2, _) ->
     let p2 =
       try Subst.type_path subst p2
-      with Subst.Not_path -> raise_notrace Complicated_moregen
+      with Subst.Not_path -> raise_notrace Complicated_moregen [@untested]
+        (* Not reached: needs a type function in the substitution of an
+           inclusion check *)
     in
     if Path.same p1 p2 then mgen_fast_list env subst scope maxnodes tl1 tl2
     else begin
@@ -7045,7 +7180,8 @@ and mgen_fast_list env subst scope maxnodes tl1 tl2 =
   | t1 :: tl1, t2 :: tl2 ->
     mgen_fast env subst scope maxnodes Invariant t1 t2;
     mgen_fast_list env subst scope maxnodes tl1 tl2
-  | _, _ -> raise_notrace Complicated_moregen
+  | _, _ -> raise_notrace Complicated_moregen [@untested]
+    (* Not reached: needs applications to different numbers of arguments *)
 
 and mgen_fast_labeled env subst scope maxnodes variance tl1 tl2 =
   match tl1, tl2 with
@@ -7057,7 +7193,8 @@ and mgen_fast_labeled env subst scope maxnodes variance tl1 tl2 =
       raise_notrace Complicated_moregen;
     mgen_fast env subst scope maxnodes variance t1 t2;
     mgen_fast_labeled env subst scope maxnodes variance tl1 tl2
-  | _, _ -> raise_notrace Complicated_moregen
+  | _, _ -> raise_notrace Complicated_moregen [@untested]
+    (* Not reached: needs tuples of different lengths *)
 
 let moregeneral_fast env patt subst subj =
   For_copy.with_scope (fun scope ->
@@ -7151,8 +7288,8 @@ let rec moregen inst_nongen variance type_pairs env t1 t2 =
           | (Tobject (fi1, _nm1), Tobject (fi2, _nm2)) ->
               moregen_fields inst_nongen variance type_pairs env fi1 fi2
           | (Tfield _, Tfield _) ->           (* Actually unused *)
-              moregen_fields inst_nongen variance type_pairs env
-                t1' t2'
+              (moregen_fields inst_nongen variance type_pairs env
+                t1' t2' [@untested]) (* actually unused *)
           | (Tnil, Tnil) ->
               ()
           | (Tpoly (t1, []), Tpoly (t2, [])) ->
@@ -7201,7 +7338,8 @@ let rec moregen inst_nongen variance type_pairs env t1 t2 =
 
 and moregen_list inst_nongen variance type_pairs env tl1 tl2 =
   if List.length tl1 <> List.length tl2 then
-    raise_unexplained_for Moregen;
+    (* Unreachable: see [unify_list] *)
+    (raise_unexplained_for Moregen [@untested]);
   List.iter2 (moregen inst_nongen variance type_pairs env) tl1 tl2
 
 and moregen_labeled_list inst_nongen variance type_pairs env labeled_tl1
@@ -7222,7 +7360,10 @@ and moregen_param_list inst_nongen variance type_pairs env vl tl1 tl2 =
     let param_variance = compose_variance variance v in
     moregen inst_nongen param_variance type_pairs env t1 t2;
     moregen_param_list inst_nongen variance type_pairs env vl tl1 tl2
-  | _, _, _ -> raise_unexplained_for Moregen
+  | _, _, _ ->
+      (* Unreachable: a type constructor has a variance for each of its
+         arguments *)
+      raise_unexplained_for Moregen [@untested]
 
 and moregen_package inst_nongen variance type_pairs env lvl1 pack1 lvl2 pack2 =
   match
@@ -7258,7 +7399,11 @@ and moregen_kind k1 k2 =
   match field_kind_repr k1, field_kind_repr k2 with
     (Fprivate, (Fprivate | Fpublic)) -> link_kind ~inside:k1 k2
   | (Fpublic, Fpublic)               -> ()
-  | (Fpublic, Fprivate)              -> raise Public_method_to_private_method
+  | (Fpublic, Fprivate)              ->
+      (* Unreachable: only the self types of classes and objects being typed
+         have private fields, and a subject (a type written in a signature or
+         a class type) can't refer to them. *)
+      raise Public_method_to_private_method [@untested]
   | (Fabsent, _) | (_, Fabsent)      -> assert false
 
 and moregen_row inst_nongen variance type_pairs env row1 row2 =
@@ -7335,6 +7480,7 @@ and moregen_row inst_nongen variance type_pairs env row1 row2 =
                        (fun t1 -> moregen inst_nongen variance type_pairs env t1 t2)
                        tl1
                    | [] -> if tl1 <> [] then raise_unexplained_for Moregen
+                     else () [@untested "unused"]
                end
              with Moregen_trace trace ->
                raise_trace_for Moregen
@@ -7734,7 +7880,8 @@ and eqtype_list_same_length
 
 and eqtype_list rename type_pairs subst env tl1 tl2 ~do_jkind_check =
   if List.length tl1 <> List.length tl2 then
-    raise_unexplained_for Equality;
+    (* Unreachable: see [unify_list] *)
+    (raise_unexplained_for Equality [@untested]);
   eqtype_list_same_length rename type_pairs subst env tl1 tl2 ~do_jkind_check
 
 and eqtype_labeled_list rename type_pairs subst env labeled_tl1 labeled_tl2 =
@@ -7793,7 +7940,7 @@ and eqtype_kind k1 k2 =
   match k1, k2 with
   | (Fprivate, Fprivate)
   | (Fpublic, Fpublic)   -> ()
-  | _                    -> raise_unexplained_for Unify
+  | _                    -> raise_unexplained_for Unify [@untested]
                             (* It's probably not possible to hit this case with
                                real OCaml code *)
 
@@ -8154,8 +8301,10 @@ let equal_clsig trace type_pairs subst env sign1 sign2 =
       sign2.csig_vars
   with
     Failure error when trace ->
+      (* Unreachable: [equal_clsig] is only called with [trace = false] *)
       raise (Failure (CM_Class_type_mismatch
                         (env, Cty_signature sign1, Cty_signature sign2)::error))
+      [@untested]
 
 let match_class_declarations env patt_params patt_type subj_params subj_type =
   let sign1 = signature_of_class_type patt_type in
@@ -8314,10 +8463,13 @@ let rec build_subtype env (visited : transient_expr list)
   | Tunboxed_tuple labeled_tlist ->
       build_subtype_tuple env visited loops posi level t labeled_tlist
         (fun x -> Tunboxed_tuple x)
-  | Tmod (ty, mod_bounds) ->
+  | Tmod (ty, mod_bounds) -> begin[@untested]
+      (* Unreachable: [Tmod] only occurs in with-bounds, not in the types of
+         values *)
       let ty', c = build_subtype env visited loops posi level ty in
       if c > Unchanged then (newty (Tmod (ty', mod_bounds)), c)
       else (t, Unchanged)
+    end
   | Tconstr(p, tl, abbrev)
     when level > 0 && generic_abbrev env p && safe_abbrev env t
     && not (has_constr_row' env t) ->
@@ -8340,7 +8492,13 @@ let rec build_subtype env (visited : transient_expr list)
           (* Fix PR#4505: do not set ty to Tvar when it appears in tl1,
              as this occurrence might break the occur check.
              XXX not clear whether this correct anyway... *)
-          if deep_occur_list ty tl1 then raise Not_found;
+          (* Unreachable: [ty] is an object type named [p] here, and it only
+             occurs in [tl1] if the parameters of the class type mention its
+             self type. [subst] then unifies that occurrence with the
+             corresponding part of [tl], which satisfies the constraints of
+             [p]: these put an instance of [p] (a [Tconstr]) there, so [ty]
+             would have been linked to it, and not matched above. *)
+          if deep_occur_list ty tl1 then (raise Not_found [@untested]);
           set_type_desc ty
             (Tvar { name = None;
                     jkind = Jkind.Builtin.value
@@ -8880,7 +9038,7 @@ let add_nongen_vars_in_schema =
           let (_, unexpanded_candidate) as unexpanded_candidate' =
             fold_type_expr
               (loop env)
-              (fun a _ -> a)
+              ((fun a _ -> a) [@untested]) (* modes of arrows only *)
               (visited, weak_set)
               ty
           in
@@ -9028,10 +9186,11 @@ let rec normalize_type_rec mark ty =
             | _    -> set_name nm None
             end
         | _ ->
-            fatal_error "Ctype.normalize_type_rec"
+            fatal_error "Ctype.normalize_type_rec" [@untested]
         end;
         let level = get_level fi in
-        if level < lowest_level then () else
+        if level < lowest_level then () [@untested] (* levels never are *)
+        else
         let fields, row = flatten_fields fi in
         let fi' = build_fields level fields row in
         set_type_desc fi (get_desc fi')
@@ -9282,7 +9441,11 @@ let nondep_extension_constructor env ids ext =
           let ty' = nondep_type_rec env ids ty in
             match get_desc ty' with
                 Tconstr(p, tl, _) -> p, tl
-              | _ -> raise (Nondep_cannot_erase id)
+              | _ ->
+                (* Unreachable: the type of an extension constructor is an
+                   extensible variant, which only expands to type
+                   constructors *)
+                raise (Nondep_cannot_erase id) [@untested]
         end
       | None ->
         let type_params =
@@ -9425,7 +9588,7 @@ let global_state : global_state =
     global_level;
   }
 
-let print_global_state fmt global_state =
+let[@untested] print_global_state fmt global_state = (* Debugging only. *)
   let print_field fmt s r = Format.fprintf fmt "%s = %d;@;" s !r in
   let print_fields fmt { current_level; nongen_level; global_level; } =
     print_field fmt "current_level" current_level;

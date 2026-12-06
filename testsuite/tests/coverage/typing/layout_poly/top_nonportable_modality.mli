@@ -1,0 +1,3 @@
+@@ nonportable
+
+val x : int

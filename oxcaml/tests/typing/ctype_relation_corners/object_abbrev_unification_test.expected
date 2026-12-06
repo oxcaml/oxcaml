@@ -1,0 +1,3 @@
+unify < m : b > and b = < m : c >: true
+  a: c
+  b: c

@@ -1,0 +1,10 @@
+== Rigid_name.compare
+rigid names: total order
+== compare_tag
+tags: total order
+== compare_mixed_block_element
+mixed block elements: total order
+incomparable axes: compare a b = 1, compare b a = 1
+== compare_type
+types: total order
+linked types compare equal: true

@@ -1,0 +1,202 @@
+(tests
+ (names
+  types_orders_test
+  types_mutation_test
+  types_queries_test
+  representations_test
+  subst_test
+  datarepr_test
+  predef_test
+  separability_test
+  data_types_test
+  subst_copy_test
+  types_corners_test
+  subst_compose_test)
+ (libraries ocamlfrontend)
+ (deps types_orders_test.exe types_mutation_test.exe types_queries_test.exe representations_test.exe subst_test.exe datarepr_test.exe predef_test.exe separability_test.exe data_types_test.exe subst_copy_test.exe types_corners_test.exe subst_compose_test.exe)
+ (action
+  (run sh %{dep:../quiet.sh} %{test})))
+
+; Coverage (make oxmut-coverage, see HACKING.ox.adoc): a run of each test
+; with the instrumented compiler libraries records its coverage in
+; <test>.hits. Written by oxcaml/tests/typing/coverage_dune.py.
+
+(rule
+ (alias oxmut-coverage)
+ (targets types_orders_test.hits types_orders_test.cov-output)
+ (deps types_orders_test.exe types_orders_test.expected)
+ (action
+  (progn
+   (write-file types_orders_test.hits "#test\toxcaml/tests/typing/types/types_orders_test.ml\n")
+   (with-stdout-to
+    types_orders_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     types_orders_test.hits
+     (run sh %{dep:../quiet.sh} types_orders_test.exe)))
+   (diff types_orders_test.expected types_orders_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets types_mutation_test.hits types_mutation_test.cov-output)
+ (deps types_mutation_test.exe types_mutation_test.expected)
+ (action
+  (progn
+   (write-file types_mutation_test.hits "#test\toxcaml/tests/typing/types/types_mutation_test.ml\n")
+   (with-stdout-to
+    types_mutation_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     types_mutation_test.hits
+     (run sh %{dep:../quiet.sh} types_mutation_test.exe)))
+   (diff types_mutation_test.expected types_mutation_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets types_queries_test.hits types_queries_test.cov-output)
+ (deps types_queries_test.exe types_queries_test.expected)
+ (action
+  (progn
+   (write-file types_queries_test.hits "#test\toxcaml/tests/typing/types/types_queries_test.ml\n")
+   (with-stdout-to
+    types_queries_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     types_queries_test.hits
+     (run sh %{dep:../quiet.sh} types_queries_test.exe)))
+   (diff types_queries_test.expected types_queries_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets representations_test.hits representations_test.cov-output)
+ (deps representations_test.exe representations_test.expected)
+ (action
+  (progn
+   (write-file representations_test.hits "#test\toxcaml/tests/typing/types/representations_test.ml\n")
+   (with-stdout-to
+    representations_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     representations_test.hits
+     (run sh %{dep:../quiet.sh} representations_test.exe)))
+   (diff representations_test.expected representations_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets subst_test.hits subst_test.cov-output)
+ (deps subst_test.exe subst_test.expected)
+ (action
+  (progn
+   (write-file subst_test.hits "#test\toxcaml/tests/typing/types/subst_test.ml\n")
+   (with-stdout-to
+    subst_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     subst_test.hits
+     (run sh %{dep:../quiet.sh} subst_test.exe)))
+   (diff subst_test.expected subst_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets datarepr_test.hits datarepr_test.cov-output)
+ (deps datarepr_test.exe datarepr_test.expected)
+ (action
+  (progn
+   (write-file datarepr_test.hits "#test\toxcaml/tests/typing/types/datarepr_test.ml\n")
+   (with-stdout-to
+    datarepr_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     datarepr_test.hits
+     (run sh %{dep:../quiet.sh} datarepr_test.exe)))
+   (diff datarepr_test.expected datarepr_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets predef_test.hits predef_test.cov-output)
+ (deps predef_test.exe predef_test.expected)
+ (action
+  (progn
+   (write-file predef_test.hits "#test\toxcaml/tests/typing/types/predef_test.ml\n")
+   (with-stdout-to
+    predef_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     predef_test.hits
+     (run sh %{dep:../quiet.sh} predef_test.exe)))
+   (diff predef_test.expected predef_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets separability_test.hits separability_test.cov-output)
+ (deps separability_test.exe separability_test.expected)
+ (action
+  (progn
+   (write-file separability_test.hits "#test\toxcaml/tests/typing/types/separability_test.ml\n")
+   (with-stdout-to
+    separability_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     separability_test.hits
+     (run sh %{dep:../quiet.sh} separability_test.exe)))
+   (diff separability_test.expected separability_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets data_types_test.hits data_types_test.cov-output)
+ (deps data_types_test.exe data_types_test.expected)
+ (action
+  (progn
+   (write-file data_types_test.hits "#test\toxcaml/tests/typing/types/data_types_test.ml\n")
+   (with-stdout-to
+    data_types_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     data_types_test.hits
+     (run sh %{dep:../quiet.sh} data_types_test.exe)))
+   (diff data_types_test.expected data_types_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets subst_copy_test.hits subst_copy_test.cov-output)
+ (deps subst_copy_test.exe subst_copy_test.expected)
+ (action
+  (progn
+   (write-file subst_copy_test.hits "#test\toxcaml/tests/typing/types/subst_copy_test.ml\n")
+   (with-stdout-to
+    subst_copy_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     subst_copy_test.hits
+     (run sh %{dep:../quiet.sh} subst_copy_test.exe)))
+   (diff subst_copy_test.expected subst_copy_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets types_corners_test.hits types_corners_test.cov-output)
+ (deps types_corners_test.exe types_corners_test.expected)
+ (action
+  (progn
+   (write-file types_corners_test.hits "#test\toxcaml/tests/typing/types/types_corners_test.ml\n")
+   (with-stdout-to
+    types_corners_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     types_corners_test.hits
+     (run sh %{dep:../quiet.sh} types_corners_test.exe)))
+   (diff types_corners_test.expected types_corners_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets subst_compose_test.hits subst_compose_test.cov-output)
+ (deps subst_compose_test.exe subst_compose_test.expected)
+ (action
+  (progn
+   (write-file subst_compose_test.hits "#test\toxcaml/tests/typing/types/subst_compose_test.ml\n")
+   (with-stdout-to
+    subst_compose_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     subst_compose_test.hits
+     (run sh %{dep:../quiet.sh} subst_compose_test.exe)))
+   (diff subst_compose_test.expected subst_compose_test.cov-output))))

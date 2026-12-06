@@ -1,0 +1,41 @@
+File "ignored_partial_application_branches.ml", line 17, characters 37-50:
+17 | let f l = ignore (match l with [] -> List.map succ | _ -> List.map pred)
+                                          ^^^^^^^^^^^^^
+Warning 5 [ignored-partial-application]: this function application is partial,
+  maybe some arguments are missing.
+
+File "ignored_partial_application_branches.ml", line 17, characters 58-71:
+17 | let f l = ignore (match l with [] -> List.map succ | _ -> List.map pred)
+                                                               ^^^^^^^^^^^^^
+Warning 5 [ignored-partial-application]: this function application is partial,
+  maybe some arguments are missing.
+
+File "ignored_partial_application_branches.ml", line 20, characters 32-45:
+20 |   ignore (match h () with () -> List.map succ | effect E, k -> List.map pred)
+                                     ^^^^^^^^^^^^^
+Warning 5 [ignored-partial-application]: this function application is partial,
+  maybe some arguments are missing.
+
+File "ignored_partial_application_branches.ml", line 20, characters 63-76:
+20 |   ignore (match h () with () -> List.map succ | effect E, k -> List.map pred)
+                                                                    ^^^^^^^^^^^^^
+Warning 5 [ignored-partial-application]: this function application is partial,
+  maybe some arguments are missing.
+
+File "ignored_partial_application_branches.ml", line 24, characters 15-28:
+24 |     (try h (); List.map succ with
+                    ^^^^^^^^^^^^^
+Warning 5 [ignored-partial-application]: this function application is partial,
+  maybe some arguments are missing.
+
+File "ignored_partial_application_branches.ml", line 25, characters 15-28:
+25 |      | Exit -> List.map pred
+                    ^^^^^^^^^^^^^
+Warning 5 [ignored-partial-application]: this function application is partial,
+  maybe some arguments are missing.
+
+File "ignored_partial_application_branches.ml", line 26, characters 22-35:
+26 |      | effect E, k -> List.map pred)
+                           ^^^^^^^^^^^^^
+Warning 5 [ignored-partial-application]: this function application is partial,
+  maybe some arguments are missing.

@@ -1,0 +1,3 @@
+t above h's scope expands to: h
+t below h's scope expands to: h
+expanded again: true

@@ -1,0 +1,74 @@
+(tests
+ (names
+  annot_test
+  shape_test
+  shape_reduce_test
+  typing_recovery_state_test)
+ (libraries ocamlfrontend)
+ (deps annot_test.exe shape_test.exe shape_reduce_test.exe typing_recovery_state_test.exe)
+ (action
+  (run sh %{dep:../quiet.sh} %{test})))
+
+; Coverage (make oxmut-coverage, see HACKING.ox.adoc): a run of each test
+; with the instrumented compiler libraries records its coverage in
+; <test>.hits. Written by oxcaml/tests/typing/coverage_dune.py.
+
+(rule
+ (alias oxmut-coverage)
+ (targets annot_test.hits annot_test.cov-output)
+ (deps annot_test.exe annot_test.expected)
+ (action
+  (progn
+   (write-file annot_test.hits "#test\toxcaml/tests/typing/shape/annot_test.ml\n")
+   (with-stdout-to
+    annot_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     annot_test.hits
+     (run sh %{dep:../quiet.sh} annot_test.exe)))
+   (diff annot_test.expected annot_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets shape_test.hits shape_test.cov-output)
+ (deps shape_test.exe shape_test.expected)
+ (action
+  (progn
+   (write-file shape_test.hits "#test\toxcaml/tests/typing/shape/shape_test.ml\n")
+   (with-stdout-to
+    shape_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     shape_test.hits
+     (run sh %{dep:../quiet.sh} shape_test.exe)))
+   (diff shape_test.expected shape_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets shape_reduce_test.hits shape_reduce_test.cov-output)
+ (deps shape_reduce_test.exe shape_reduce_test.expected)
+ (action
+  (progn
+   (write-file shape_reduce_test.hits "#test\toxcaml/tests/typing/shape/shape_reduce_test.ml\n")
+   (with-stdout-to
+    shape_reduce_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     shape_reduce_test.hits
+     (run sh %{dep:../quiet.sh} shape_reduce_test.exe)))
+   (diff shape_reduce_test.expected shape_reduce_test.cov-output))))
+
+(rule
+ (alias oxmut-coverage)
+ (targets typing_recovery_state_test.hits typing_recovery_state_test.cov-output)
+ (deps typing_recovery_state_test.exe typing_recovery_state_test.expected)
+ (action
+  (progn
+   (write-file typing_recovery_state_test.hits "#test\toxcaml/tests/typing/shape/typing_recovery_state_test.ml\n")
+   (with-stdout-to
+    typing_recovery_state_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     typing_recovery_state_test.hits
+     (run sh %{dep:../quiet.sh} typing_recovery_state_test.exe)))
+   (diff typing_recovery_state_test.expected typing_recovery_state_test.cov-output))))

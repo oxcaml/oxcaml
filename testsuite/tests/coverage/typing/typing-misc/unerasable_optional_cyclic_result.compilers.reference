@@ -1,0 +1,4 @@
+File "unerasable_optional_cyclic_result.ml", line 17, characters 7-8:
+17 | let g ?x = (assert false : int)
+            ^
+Warning 16 [unerasable-optional-argument]: this optional argument cannot be erased.

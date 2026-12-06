@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 module Layout = Jkind_types.Sort.Const
 type base_layout = Jkind_types.Sort.base
 
@@ -648,6 +650,9 @@ let equal_constructor eq
   Bool.equal is_constant1 is_constant2 &&
   List.equal (equal_constructor_arguments eq) args1 args2
 
+(* [equal_desc] checks physical equality first, so [equal_desc0] is never
+   called with two equal constant constructors: their cases are
+   unreachable. *)
 let rec equal_desc0 d1 d2 =
   match d1, d2 with
   | Var v1, Var v2 -> Ident.equal v1 v2
@@ -659,7 +664,7 @@ let rec equal_desc0 d1 d2 =
   | App (v1, t1), App (v2, t2) ->
     if not (equal t1 t2) then false
     else equal v1 v2
-  | Leaf, Leaf -> true
+  | Leaf, Leaf -> true [@untested]
   | Mu (rv1, t1_body), Mu (rv2, t2_body) ->
     Rec_var_ident.equal rv1 rv2 && equal t1_body t2_body
   | Rec_var rv1, Rec_var rv2 -> Rec_var_ident.equal rv1 rv2
@@ -683,7 +688,7 @@ let rec equal_desc0 d1 d2 =
     List.equal equal t1 t2
   | Predef (p1, ts1), Predef (p2, ts2) ->
     Predef.equal p1 p2 && List.equal equal ts1 ts2
-  | Arrow, Arrow -> true
+  | Arrow, Arrow -> true [@untested]
   | Poly_variant pvs1, Poly_variant pvs2 ->
     List.equal equal_poly_variant_constructor pvs1 pvs2
   | Variant c1, Variant c2 ->
@@ -699,7 +704,7 @@ let rec equal_desc0 d1 d2 =
   | Record r1, Record r2 ->
     equal_record_kind r1.kind r2.kind
     && List.equal equal_field r1.fields r2.fields
-  | Unknown_type, Unknown_type -> true
+  | Unknown_type, Unknown_type -> true [@untested]
   | At_layout (t1, layout1), At_layout (t2, layout2) ->
     equal t1 t2 && Layout.equal layout1 layout2
   | (Var _ | Abs _ | App _ | Struct _ | Leaf | Proj _ | Comp_unit _

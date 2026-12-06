@@ -1,0 +1,4 @@
+File "coerce_missing_abbrev.ml", line 23, characters 23-33:
+23 | let h (x : Reveal.t) = (x :> int)
+                            ^^^^^^^^^^
+Error: Type Reveal.t = Hidden.t is not a subtype of int

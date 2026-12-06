@@ -1,0 +1,15 @@
+== constructor representations
+constructor representations: equal on the sample's elements only
+mixed, up to scannable axes: true
+variable: fatal error
+== variant representations
+variant representations: equal on the sample's elements only
+== record representations
+record representations: equal on the sample's elements only
+variable: fatal error
+== unboxed record representations
+unboxed record representations: equal on the sample's elements only
+variable: fatal error
+== mixed block elements
+equal products: true, different products: false
+equal addressable: true, different addressable: false

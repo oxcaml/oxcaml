@@ -1,0 +1,4 @@
+File "failed_local_open_hides_body_errors.ml", line 15, characters 17-24:
+15 | let a = let open Unbound in x + 1
+                      ^^^^^^^
+Error: Unbound module Unbound

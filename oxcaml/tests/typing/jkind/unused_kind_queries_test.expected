@@ -1,0 +1,27 @@
+== get_nullability
+any: maybe_null
+value: non_null
+float64: none
+float64 & value: none
+any non_null addressable: non_null
+bits8 box: non_null
+k: maybe_null
+== sort_of_jkind
+value: value
+float64 & bits8: float64 & bits8
+bits8 box: value
+== of_new_non_float_sort_var
+value_or_null non_float
+== Mod_bounds.to_mode_crossing
+value: crosses nothing; agrees with get_mode_crossing: true
+immutable_data: crosses forkable unyielding many stateless immutable portable contended; agrees with get_mode_crossing: true
+immediate: crosses global forkable unyielding many aliased stateless immutable portable contended; agrees with get_mode_crossing: true
+== sub
+immediate <= value: true; agrees with sub_or_error: true
+value <= immediate: false; agrees with sub_or_error: true
+== sub_jkind_l
+immutable_data <= value: true
+value <= immutable_data: false
+== sub_jkind_l with with-bounds
+immutable_data with int <= immutable_data, knowing the types: true
+immutable_data with int <= immutable_data, knowing no types: false

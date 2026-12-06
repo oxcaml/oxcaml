@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (* Substitutions *)
 
 open Misc
@@ -132,13 +134,15 @@ end = struct
     | Bindings _ | Lazy_bindings _ | Composed _ ->
       Composed { first; modules; second }
 
-  let rec path ~modules vals p =
+  (* No callers yet: see [@@warning "-32"] on [path] above. *)
+  let[@untested] rec path ~modules vals p =
     match p with
     | Pident id -> Option.value (find id vals) ~default:p
     | Pdot (q, n) -> Pdot (module_path modules q, n)
     | Papply _ | Pextra_ty _ -> fatal_error "Subst.Values.path"
+      [@untested] (* Unreachable: no applications in value paths *)
 
-  and find id = function
+  and[@untested] find id = function
     | Empty -> None
     | Bindings { bindings; rest } -> find_binding id bindings rest
     | Lazy_bindings { bindings; rest } ->
@@ -148,7 +152,7 @@ end = struct
       | Some p -> Some (path ~modules second p)
       | None -> find id second
 
-  and find_binding id bindings rest =
+  and[@untested] find_binding id bindings rest =
     match List.find (fun (id', _) -> Ident.same id id') bindings with
     | _, p -> Some p
     | exception Not_found -> find id rest
@@ -189,7 +193,9 @@ module Ikind_substitution = struct
       (lookup_type:(Path.t -> type_lookup_result) ->
        lookup_jkind:(Path.t -> jkind_lookup_result) ->
        type_ikind -> type_ikind) ref =
-    ref (fun ~lookup_type:_ ~lookup_jkind:_ ikind_entry -> ikind_entry)
+    (* Replaced by [Ikind] when it is initialised *)
+    ref ((fun ~lookup_type:_ ~lookup_jkind:_ ikind_entry -> ikind_entry)
+         [@untested])
 end
 
 let identity =
@@ -215,7 +221,8 @@ let add_type_replacement types id replacement =
   | Path p ->
     let types = Path.Map.add id (Path p) types in
     if Path.is_unboxed_version p then
-      types
+      (* Unreachable: types are never replaced by unboxed types. *)
+      types [@untested]
     else
       Path.Map.add
         (Path.unboxed_version id) (Path (Path.unboxed_version p)) types
@@ -495,7 +502,9 @@ let jkind_path s path =
     | Pdot(p, n) ->
        Pdot(module_path s p, n)
     | Papply(_, _) | Pextra_ty _ ->
-       fatal_error "Subst.jkind_path"
+       (* Unreachable: kinds are never named by applications or type
+          paths. *)
+       fatal_error "Subst.jkind_path" [@untested]
 
 let extension_constructor_path s path =
   match path with
@@ -568,13 +577,19 @@ let apply_type_function params args body =
           let mored = get_desc more in
           (* We must substitute in a subtle way *)
           (* Tsubst takes a tuple containing the row var and the variant *)
+          (* The bodies of type functions are the manifests of declarations
+             without constraints (see [Typemod]), so the variants in them
+             don't share row variables, have no free row variables, and
+             aren't private rows (whose row variables are constructors).
+             The row variables of their polymorphic types are copied first,
+             with the variables they bind. *)
           let desc' =
             match mored with
             | Tsubst (_, Some ty2) ->
                 (* This variant type has been already copied *)
                 (* Change the stub to avoid Tlink in the new type *)
-                For_copy.redirect_desc copy_scope ty (Tsubst (ty2, None));
-                Tlink ty2
+                (For_copy.redirect_desc copy_scope ty (Tsubst (ty2, None));
+                Tlink ty2) [@untested]
             | _ ->
                 let more' =
                   match mored with
@@ -584,15 +599,17 @@ let apply_type_function params args body =
                   | Tconstr _ | Tnil | Tof_kind _ ->
                       copy more
                   | Tvar _ | Tunivar _ ->
-                      newgenty mored
+                      newgenty mored [@untested]
+                  (* Unreachable: no other type is the row variable of a
+                     variant. *)
                   |  _ -> assert false
                 in
                 let row =
                   match get_desc more' with (* PR#6163 *)
-                    Tconstr (x,_,_) when not (is_fixed row) ->
-                      let Row {fields; more; closed; name} = row_repr row in
+                    Tconstr (x,_,_) when (not (is_fixed row) [@untested]) ->
+                      (let Row {fields; more; closed; name} = row_repr row in
                       create_row ~fields ~more ~closed ~name
-                        ~fixed:(Some (Reified x))
+                        ~fixed:(Some (Reified x))) [@untested]
                   | _ -> row
                 in
                 (* Register new type first for recursion *)
@@ -745,6 +762,7 @@ let rec typexp copy_scope s ty =
               else Misc.fatal_error "Subst.typexp: weak variable copy"
             | Tunivar tv ->
               Tunivar { tv with jkind = jk' }
+            (* Unreachable: [desc] is one of the above. *)
             | _ -> assert false
           in
           desc, true
@@ -786,6 +804,7 @@ let rec typexp copy_scope s ty =
           Tconstr (Pdot(m,i), tl, _abbrev) ->
             let i' = String.sub i 0 (String.length i - 4) in
             Tconstr(type_path s (Pdot(m,i')), tl, ref Mnil)
+        (* Unreachable: [is_constr_row] only holds of such types. *)
         | _ -> assert false
       else match desc with
       | Tconstr (p, args, _abbrev) ->
@@ -838,6 +857,8 @@ let rec typexp copy_scope s ty =
                     if should_duplicate_vars then newpersty mored
                     else if dup && is_Tvar more then newgenty mored
                     else more
+                (* Unreachable: no other type is the row variable of a
+                   variant. *)
                 | _ -> assert false
               in
               (* Register new type first for recursion *)
@@ -857,8 +878,9 @@ let rec typexp copy_scope s ty =
               | None ->
                   Tvariant row
           end
+      (* Unreachable: [get_desc] skips absent fields. *)
       | Tfield(_label, kind, _t1, t2) when field_kind_repr kind = Fabsent ->
-          Tlink (typexp copy_scope s t2)
+          Tlink (typexp copy_scope s t2) [@untested]
       | Tarrow ((label, marg, mret), arg, ret, comm) ->
           let marg, mret =
             if get_id ty < 0 then
@@ -876,7 +898,9 @@ let rec typexp copy_scope s ty =
       | Tmod (ty, mod_bounds) ->
           Tmod (typexp copy_scope s ty, mod_bounds)
       | _ ->
-        copy_type_desc (typexp copy_scope s) (fun _ -> assert false) desc
+        (* The modes are only those of arrows, handled above. *)
+        copy_type_desc (typexp copy_scope s)
+          (fun _ -> assert false) desc
     in
     Transient_expr.set_stub_desc ty' desc;
     ty'
@@ -1320,7 +1344,9 @@ let to_lazy =
   let map_signature m sg =
     lazy (List.map (To_lazy.signature_item m) sg) |> Wrap.of_lazy
   in
-  let map_type_expr _ = Wrap.of_value in
+  (* Never called: [map_value_description] maps the only type expressions
+     that are wrapped. *)
+  let map_type_expr _ = (Wrap.of_value [@untested]) in
   let map_value_description _ (vd : Types.value_description) =
     Lazy_types.{
       val_type = Wrap.of_value vd.val_type;
@@ -1507,9 +1533,13 @@ and compose s1 s2 =
             | Duplicate_variables, (Prepare_for_saving _ as prepare)
                 -> prepare
 
+            (* Unreachable: substitutions that prepare for saving also have
+               [Saving] sort maps, whose composition below fails first (the
+               fields of the record are evaluated from right to left). *)
             | Prepare_for_saving _, Prepare_for_saving _ ->
               fatal_error
                 "compose: composing Prepare_for_saving and Prepare_for_saving"
+                [@untested]
           end;
           sort_var_mapping = begin
             match s1.sort_var_mapping, s2.sort_var_mapping with
@@ -1533,7 +1563,8 @@ and from_lazy =
     let items = force_signature_once sg in
     List.map (From_lazy.signature_item m) items
   in
-  let map_type_expr _ = force_type_expr in
+  (* Never called, as in [to_lazy] *)
+  let map_type_expr _ = (force_type_expr [@untested]) in
   let map_value_description _ (vd : Lazy_types.value_description) =
     Types.{
       val_type = force_type_expr vd.val_type;

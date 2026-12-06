@@ -1,0 +1,11 @@
+upper bound before enabling: fatal error
+enabling twice: fatal error
+mode with held locks: assertion failure
+boxed label without a sort: fatal error
+undetermined record: fatal error
+all-void constructor: fatal error
+dummy record: fatal error
+unboxed label without a sort: fatal error
+undetermined unboxed record: fatal error
+shallow map of an alias: alias
+alpha_pat without a new name: any

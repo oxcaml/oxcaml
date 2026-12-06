@@ -1,0 +1,6 @@
+File "ncp_user.ml", line 1, characters 9-22:
+1 | type t = Ncp_not_param.t
+             ^^^^^^^^^^^^^
+Error: The module Ncp_not_param
+       is a parameter but is not declared as such for the current unit.
+Hint: Compile the current unit with -parameter Ncp_not_param.

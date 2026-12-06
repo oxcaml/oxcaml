@@ -89,6 +89,99 @@ boot-compiler: _build/_bootinstall
 boot-runtest: boot-compiler
 	$(dune) build $(coverage_dune_flags) --force $(runtest_targets)
 
+# Coverage of the boot compilers by the coverage tests,
+# testsuite/tests/coverage, which run under the dune test rules, and the unit
+# tests of OXMUT_UNIT_TESTS (configure --with-oxmut, with oxcov as the boot
+# compiler; see HACKING.ox.adoc). Main's other tests don't take part: they
+# run under make test and make testing. TEST= restricts the tests to one test
+# of testsuite/tests/coverage/typing and DIR= (or OXMUT_DIR=) to one of its
+# directories (both relative to it). The targets build the reports in
+# _build/default on those tests (see the root dune file), which the
+# environment variables OXMUT_REPORT_TESTS and OXMUT_REPORT_UNIT_TESTS
+# restrict to them. The reports are only made when all those tests pass.
+OXMUT_DIR ?=
+OXMUT_UNIT_TESTS ?= oxcaml/tests/typing
+oxmut_dir = $(patsubst %/,%,$(or $(DIR),$(OXMUT_DIR)))
+oxmut_subdir = $(patsubst coverage/typing/%,%,\
+  $(or $(TEST:testsuite/tests/%=%),$(oxmut_dir:testsuite/tests/%=%)))
+oxmut_tests = testsuite/run/coverage$(if $(oxmut_subdir),/typing/$(oxmut_subdir))
+oxmut_test_targets = $(if $(TEST),@@$(oxmut_tests),@$(oxmut_tests)/test) \
+  @$(OXMUT_UNIT_TESTS)/oxmut-coverage
+oxmut_targets = $(oxmut_test_targets) @oxmut-report
+oxmut_env = OXMUT_REPORT_TESTS=$(oxmut_tests)$(if $(TEST),,/*) \
+  OXMUT_REPORT_UNIT_TESTS=$(OXMUT_UNIT_TESTS)/*
+# The coverage tests pass whatever the configure options, but they need
+# ocamltest, and without flat float arrays some code of typing/ can't be
+# reached.
+oxmut_check = \
+  $(if $(oxmut),,$(error $@ needs configure --with-oxmut, see HACKING.ox.adoc)) \
+  $(if $(filter true,$(FLAT_FLOAT_ARRAY)),,$(error $@ needs flat float \
+    arrays: configure without --disable-flat-float-array, see HACKING.ox.adoc)) \
+  $(if $(WITH_OCAMLTEST),,$(error $@ needs ocamltest: configure without \
+    --disable-ocamltest, see HACKING.ox.adoc)) \
+  $(if $(word 2,$(OXMUT_UNIT_TESTS)),$(error OXMUT_UNIT_TESTS: one directory))
+
+# With --with-oxmut, the boot context's compiler libraries are compiled with
+# -oxmut-coverage (see ocamlopt_upstream_flags.sexp below), which instruments
+# the code marked [@@@tested]. It is a flag rather than an environment
+# variable so that build caches, which key artifacts on command lines and
+# inputs, keep instrumented and uninstrumented artifacts apart.
+oxmut_ocamlopt_flags = $(if $(oxmut),-oxmut-coverage,)
+
+# oxmut-coverage runs the tests afresh, without the build cache, and prints
+# the report if they all pass.
+.PHONY: oxmut-coverage
+oxmut-coverage: export DUNE_CACHE = disabled
+oxmut-coverage: boot-compiler
+	$(oxmut_check)
+	ulimit -c 0; $(oxmut_env) $(dune) build $(oxmut_targets)
+	cat _build/default/oxmut-report.txt
+
+# The coverage as annotated source (see oxmut_annotate.ml): HTML, and the
+# unhit points
+.PHONY: oxmut-coverage-html
+oxmut-coverage-html: export DUNE_CACHE = disabled
+oxmut-coverage-html: boot-compiler
+	$(oxmut_check)
+	ulimit -c 0; $(oxmut_env) $(dune) build $(oxmut_test_targets) @oxmut-html
+	@echo See _build/default/oxmut-coverage/index.html
+
+.PHONY: oxmut-coverage-unhit
+oxmut-coverage-unhit: export DUNE_CACHE = disabled
+oxmut-coverage-unhit: boot-compiler
+	$(oxmut_check)
+	ulimit -c 0; $(oxmut_env) $(dune) build $(oxmut_test_targets) \
+	  oxmut-unhit.txt
+	@cat _build/default/oxmut-unhit.txt
+
+# For CI: fails unless every test passes and every point is hit, printing the
+# unhit points. It also writes the HTML (_build/default/oxmut-coverage), to
+# look at when some are unhit.
+.PHONY: oxmut-coverage-check
+oxmut-coverage-check: export DUNE_CACHE = disabled
+oxmut-coverage-check: boot-compiler
+	$(oxmut_check)
+	ulimit -c 0; $(oxmut_env) $(dune) build $(oxmut_test_targets) \
+	  oxmut-unhit.txt @oxmut-html
+	@cat _build/default/oxmut-unhit.txt
+	@grep -q '^Coverage: all [0-9]* points hit$$' \
+	  _build/default/oxmut-unhit.txt
+
+# A polling version of oxmut-coverage, which keeps the report up to date as
+# the tests and the compilers change. It uses the build cache: the coverage
+# records it restores are those that running the tests would write, but for
+# the sandbox paths in the command lines that they record. After each build in
+# which the tests pass, it prints the total (@oxmut-summary); when one fails,
+# it prints the failure instead, and the reports in _build/default are left
+# from the last build in which they all passed. OXMUT_WATCH="html unhit" also
+# keeps the HTML up to date and prints the unhit points.
+OXMUT_WATCH ?=
+.PHONY: coverage-watch
+coverage-watch: _build/_bootinstall
+	$(oxmut_check)
+	ulimit -c 0; $(oxmut_env) $(dune) build -w @testsuite/gen/test_dirs \
+	  $(oxmut_test_targets) @oxmut-summary $(addprefix @oxmut-,$(OXMUT_WATCH))
+
 compiler: boot-compiler
 	SYSTEM=$(SYSTEM) MODEL=$(MODEL) \
           ASPP="$(ASPP)" ASPPFLAGS="$(ASPPFLAGS)" $(compiler_jsoo_env) \
@@ -97,6 +190,7 @@ compiler: boot-compiler
           tools/regalloc/regalloc.exe \
           oxcaml/testsuite/tools/expect.exe \
           oxcaml/testsuite/tools/expectnat.exe \
+          oxcaml/testsuite/tools/oxpect.exe \
           oxcaml/testsuite/tools/codegen_main.exe \
           oxcaml/testsuite/tools/asmgen_$(ARCH).o \
           testsuite/lib/lib.cm{,x}a \
@@ -114,6 +208,7 @@ minimize-failure: boot-minimizer boot-compiler
           tools/regalloc/regalloc.exe \
           oxcaml/testsuite/tools/expect.exe \
           oxcaml/testsuite/tools/expectnat.exe \
+          oxcaml/testsuite/tools/oxpect.exe \
           oxcaml/testsuite/tools/codegen_main.exe \
           oxcaml/testsuite/tools/asmgen_$(ARCH).o \
           testsuite/lib/lib.cm{,x}a \
@@ -182,7 +277,7 @@ _build/_bootinstall: Makefile.config Makefile.common-ox $(dune_config_targets)
 # flags.sexp
 # Do not include :standard as it is ignored
 # See: https://github.com/ocaml/dune/issues/13225
-	echo '($(if $(filter true,$(FUNCTION_SECTIONS)),-function-sections,))' > ocamlopt_upstream_flags.sexp
+	echo '($(if $(filter true,$(FUNCTION_SECTIONS)),-function-sections,) $(oxmut_ocamlopt_flags))' > ocamlopt_upstream_flags.sexp
 	echo '($(OXCAML_DWARF_FLAGS_FOR_COMPILER) $(ASSEMBLY_FLAG_FOR_COMPILER) $(if $(filter true,$(FUNCTION_SECTIONS)),-function-sections,))' > ocamlopt_oxcaml_flags.sexp
 	{ for flag in $(OXCAML_DWARF_FLAGS_FOR_COMPILER) $(ASSEMBLY_FLAG_FOR_COMPILER) $(if $(filter true,$(FUNCTION_SECTIONS)),-function-sections,); do \
 	    echo "$$flag"; \
@@ -309,6 +404,8 @@ endif
 	chmod 755 _runtest/testsuite/tools/fexprformat
 	cp $(main_build)/oxcaml/testsuite/tools/expectnat.exe _runtest/testsuite/tools/expectnat
 	chmod 755 _runtest/testsuite/tools/expectnat
+	cp $(main_build)/oxcaml/testsuite/tools/oxpect.exe _runtest/testsuite/tools/oxpect
+	chmod 755 _runtest/testsuite/tools/oxpect
 	cp $(main_build)/oxcaml/testsuite/tools/codegen_main.exe \
           _runtest/testsuite/tools/codegen
 	chmod 755 _runtest/testsuite/tools/codegen

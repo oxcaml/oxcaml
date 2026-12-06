@@ -14,6 +14,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 open Asttypes
 open Types
 open Data_types
@@ -266,7 +268,7 @@ end = struct
           let type_row () =
             match get_desc (Ctype.expand_head q.pat_env q.pat_type) with
             | Tvariant type_row -> type_row
-            | _ -> assert false
+            | _ -> assert false (* a variant's type *)
           in
           Variant {tag; has_arg; cstr_row; type_row}, pats
       | `Array (am, arg_sort, args) ->

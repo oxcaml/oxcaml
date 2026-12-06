@@ -1,0 +1,8 @@
+File "or_null_missing_payload.ml", line 28, characters 0-54:
+28 | type u : float64 = #{ h : Or_null_wrapper.w; i : int }
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type u is value_or_null & value non_pointer
+         because it is an unboxed record.
+       But the layout of type u must be a sublayout of float64
+         because of the annotation on the declaration of the type u.
+       Note: The layout of immediate is value non_pointer.

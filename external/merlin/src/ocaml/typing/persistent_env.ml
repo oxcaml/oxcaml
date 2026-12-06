@@ -14,6 +14,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (* Persistent structure descriptions *)
 
 open Misc
@@ -24,7 +26,8 @@ module Consistbl_data = Import_info.Intf.Nonalias.Kind
 module Consistbl = Consistbl.Make (CU.Name) (Consistbl_data)
 module Style = Misc.Style
 
-let add_delayed_check_forward = ref (fun _ -> assert false)
+(* Replaced when [Env] is initialised. *)
+let add_delayed_check_forward = ref ((fun _ -> assert false) [@untested])
 
 type error =
   | Illegal_renaming of CU.Name.t * CU.Name.t * filepath
@@ -678,7 +681,11 @@ and compute_global penv modname ~params ~check ~allow_excess_args =
                   valid_parameters = params;
                   parameter = param;
                   value = value |> Global_module.to_name;
-                }))
+                })
+            else
+              (* Unreachable: with [allow_excess_args], the excess arguments
+                 have been dropped from [args] above. *)
+              () [@untested])
       ~both:
         (fun expected_type (_arg_name, arg_value_global) ->
             let arg_value = arg_value_global |> Global_module.to_name in
@@ -852,9 +859,11 @@ let make_binding penv (global : Global_module.t) (impl : CU.t option) : binding 
       match impl with
       | Some unit -> unit
       | None ->
+          (* Unreachable: only parameters have no implementation, and they
+             need a local identifier. *)
           Misc.fatal_errorf_doc
             "Can't bind a parameter statically:@ %a"
-            Global_module.print global
+            Global_module.print global [@untested]
     in
     let unit =
       match global.visible_args with
@@ -1038,19 +1047,23 @@ let check_pers_struct ~allow_hidden penv f1 f2 ~loc name =
               (Style.as_inline_code Global_module.Name.print) imported
               (Style.as_inline_code Global_module.Parameter_name.print)
               parameter
+        (* Unreachable, these three: [compute_global] only checks the
+           arguments of an instance when [check] is true, and
+           [find_pers_struct ~check:false] passes [check] on unchanged. *)
         | Imported_module_has_no_such_parameter { imported; parameter; _ } ->
             Format_doc.doc_printf "%a has no parameter %a"
               CU.Name.print_as_inline_code imported
               (Style.as_inline_code Global_module.Parameter_name.print)
-              parameter
+              parameter [@untested]
         | Not_compiled_as_argument { value; _ } ->
             Format_doc.doc_printf "%a is not compiled as an argument"
-              (Style.as_inline_code Global_module.Name.print) value
+              (Style.as_inline_code Global_module.Name.print) value [@untested]
         | Argument_type_mismatch { value; expected; actual; _ } ->
             Format_doc.doc_printf "%a implements %a, not %a"
               (Style.as_inline_code Global_module.Name.print) value
               (Style.as_inline_code Global_module.Parameter_name.print) actual
               (Style.as_inline_code Global_module.Parameter_name.print) expected
+            [@untested]
         | Unbound_module_as_argument_value { value; _ } ->
             Format_doc.doc_printf "Can't find argument %a"
               (Style.as_inline_code Global_module.Name.print) value
@@ -1118,6 +1131,7 @@ let crc_of_unit penv name =
   | Some (_impl, crc) -> crc
   | None ->
     let import = find_import ~allow_hidden:true penv ~check:true name in
+    (* Unreachable: an interface's CRCs include its own. *)
     match Array.find_opt (Import_info.Intf.has_name ~name) import.imp_crcs with
     | None -> assert false
     | Some import_info ->

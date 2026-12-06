@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (* Environment handling *)
 
 module StdlibMap = Map
@@ -30,7 +32,9 @@ open Local_store
 module Jkind = Btype.Jkind0
 module String = Misc.Stdlib.String
 
-let add_delayed_check_forward = ref (fun _ -> assert false)
+(* The initial values of the forward references are replaced when the
+   modules that define them are initialised. *)
+let add_delayed_check_forward = ref ((fun _ -> assert false) [@untested])
 
 type 'a usage_tbl = (Uid.t, ('a -> unit)) Stamped_hashtable.t
 (** This table is used to track usage of value declarations.
@@ -240,7 +244,10 @@ let map_summary f = function
   | Env_cltype (s, id, d) -> Env_cltype (f s, id, d)
   | Env_open (s, p) -> Env_open (f s, p)
   | Env_functor_arg (s, id) -> Env_functor_arg (f s, id)
-  | Env_constraints (s, m) -> Env_constraints (f s, m)
+  | Env_constraints (s, m) ->
+      (* Unreachable: [Env_constraints] is only added to the summaries that
+         [summary] returns, never to those of environments. *)
+      Env_constraints (f s, m) [@untested]
   | Env_copy_types s -> Env_copy_types (f s)
   | Env_persistent (s, id) -> Env_persistent (f s, id)
   | Env_value_unbound (s, u, r) -> Env_value_unbound (f s, u, r)
@@ -316,6 +323,9 @@ module TycompTbl =
           { next with current =
             Ident.fold_all Ident.add tbl.current next.current }
       | _ ->
+          (* Unreachable: [remove_last_open] below evaluates its record's
+             fields right to left, undoing the table of modules first, and
+             every lock added to these tables is added to that one too. *)
           assert false
 
     let rec find_same id tbl =
@@ -591,8 +601,11 @@ module IdTbl =
             find_all wrap name next
           end
       | Map {f; next} ->
-          List.map (fun (p, desc) -> (p, f desc))
-            (find_all wrap name next)
+          (* Unreachable: [find_all] is only used on the tables of types and
+             modules, and only the table of values has [Map] layers (from
+             [make_copy_of_types]). *)
+          (List.map (fun (p, desc) -> (p, f desc))
+             (find_all wrap name next)) [@untested]
       | Lock {lock=_;next} ->
           find_all wrap name next
 
@@ -657,7 +670,9 @@ module IdTbl =
             components;
           iter wrap f next
       | Map {f=g; next} ->
+          (* Unreachable, as in [find_all]. *)
           iter wrap (fun id (path, desc) -> f id (path, g desc)) next
+          [@untested]
       | Lock {lock=_; next} ->
           iter wrap f next
       | Nothing -> ()
@@ -1040,11 +1055,13 @@ let same_type_declarations e1 e2 =
   e1.modules == e2.modules &&
   e1.local_constraints == e2.local_constraints
 
-let same_constr = ref (fun _ _ _ -> assert false)
+(* The initial values of the forward references are replaced when the
+   modules that define them are initialised. *)
+let same_constr = ref ((fun _ _ _ -> assert false) [@untested])
 
-let constrain_type_jkind = ref (fun _ _ _ -> assert false)
+let constrain_type_jkind = ref ((fun _ _ _ -> assert false) [@untested])
 
-let check_well_formed_module = ref (fun _ -> assert false)
+let check_well_formed_module = ref ((fun _ -> assert false) [@untested])
 
 (* Helper to decide whether to report an identifier shadowing
    by some 'open'. For labels and constructors, we do not report
@@ -1122,7 +1139,10 @@ let is_local_ext cda =
   | {cstr_tag = Extension p} -> begin
       match p with
       | Pident _ -> true
-      | Pdot _ | Papply _ | Pextra_ty _ -> false
+      | Pdot _ | Papply _ | Pextra_ty _ ->
+          (* Unreachable: extension constructors are stored under their own
+             identifier, with which they are tagged. *)
+          false [@untested]
   end
   | _ -> false
 
@@ -1137,15 +1157,17 @@ let wrap_identity x = x
 let wrap_value vda = Val_bound vda
 let wrap_module mda = Mod_local (mda, locks_empty)
 
-(* Forward declarations *)
+(* Forward declarations. Their initial values are replaced when the modules
+   that define them are initialised. *)
 
 let components_of_module_maker' =
-  ref ((fun _ -> assert false) :
+  ref ((fun _ -> assert false) [@untested] :
           components_maker ->
             (module_components_repr, module_components_failure) result)
 
 let components_of_functor_appl' =
-  ref ((fun ~loc:_ ~f_path:_ ~f_comp:_ ~arg:_ _env -> assert false) :
+  ref ((fun ~loc:_ ~f_path:_ ~f_comp:_ ~arg:_ _env -> assert false)
+       [@untested] :
           loc:Location.t -> f_path:Path.t -> f_comp:functor_components ->
             arg:Path.t -> t -> module_components)
 let check_functor_application =
@@ -1154,7 +1176,7 @@ let check_functor_application =
          ~lid_whole_app:_  ~f0_path:_ ~args:_
          ~arg_path:_ ~arg_mty:_ ~param_mty:_
          _env
-         -> assert false) :
+         -> assert false) [@untested] :
          errors:bool -> loc:Location.t ->
        lid_whole_app:Longident.t ->
        f0_path:Path.t -> args:(Path.t * Types.module_type) list ->
@@ -1163,7 +1185,7 @@ let check_functor_application =
 
 let scrape_alias =
   (* to be filled with Mtype.scrape_alias *)
-  ref ((fun _env _mty -> assert false) :
+  ref ((fun _env _mty -> assert false) [@untested] :
         t -> Subst.Lazy.module_type -> Subst.Lazy.module_type)
 
 let shorten_module_path =
@@ -1175,6 +1197,7 @@ let type_sort =
   (* to be filled with Ctype.type_sort *)
   ref
     (fun ~why:_ ~allow_mutation:_ _env _ty -> assert false
+      (* Unreachable: Ctype fills this in *)
       : why:Jkind_intf.History.concrete_creation_reason ->
         allow_mutation:bool ->
         t ->
@@ -1205,14 +1228,18 @@ module Normalize_mode = struct
     match t, normalized with
     | Normalize, true -> modality, mode
     | Normalize_exn, true ->
+        (* Unreachable: callers check the modes they normalize. *)
         Misc.fatal_error "mode is already normalized but expected otherwise"
+        [@untested]
     | Assert_normalized, true -> modality, mode
     | (Normalize | Normalize_exn), false ->
         Mode.Modality.undefined,
         Mode.Modality.apply_left
           modality mode
     | Assert_normalized, false ->
+        (* Unreachable: callers check the modes they normalize. *)
         Misc.fatal_error "mode is not already normalized but expected otherwise"
+        [@untested]
 
   let vd t (vd : Subst.Lazy.value_description) mode =
     let val_modalities, mode = modality t vd.val_modalities mode in
@@ -1231,7 +1258,8 @@ end
 
 (* Print addresses *)
 
-let rec print_address ppf = function
+(* For debugging *)
+let[@untested] rec print_address ppf = function
   | Aunit (cu, _) ->
     Format.fprintf ppf "%s" (Compilation_unit.full_path_as_string cu)
   | Alocal id -> Format.fprintf ppf "%s" (Ident.name id)
@@ -1244,7 +1272,9 @@ type address_head =
 let rec address_head = function
   | Aunit (cu, _) -> AHunit cu
   | Alocal id -> AHlocal id
-  | Adot (a, _, _) -> address_head a
+  | Adot (a, _, _) -> address_head a [@untested]
+    (* Not reached: the head of a quoted global path has the address of its
+       unit *)
 
 let set_current_unit = Current_unit.set
 let get_current_unit = Current_unit.get
@@ -1448,7 +1478,10 @@ let get_components c =
 
 let modtype_of_functor_appl fcomp p1 p2 =
   match fcomp.fcomp_res with
-  | Mty_alias _ as mty -> mty
+  | Mty_alias _ as mty ->
+      (* Unreachable: the results of functors are never aliases, which are
+         only the types of module declarations. *)
+      mty [@untested]
   | mty ->
       try
         stamped_find fcomp.fcomp_subst_cache p2
@@ -1483,7 +1516,10 @@ let check_functor_appl
 let find_ident_module id env =
   match find_same_module id env.modules with
   | Mod_local (data, _) -> data
-  | Mod_unbound _ -> raise Not_found
+  | Mod_unbound _ ->
+      (* Unreachable: the identifiers of unbound modules and values are fresh
+         and never exposed, so they can't be looked up. *)
+      raise Not_found [@untested]
   | Mod_persistent ->
       match Ident.to_global id with
       | Some global_name ->
@@ -1504,7 +1540,10 @@ let find_ident_module id env =
             true
           in
           find_pers_mod ~allow_hidden:true ~allow_excess_args global_name
-      | None -> Misc.fatal_errorf "Not global: %a" Ident.print id
+      | None ->
+          (* Unreachable: only global identifiers name persistent
+             structures (see [add_persistent_structure]). *)
+          Misc.fatal_errorf "Not global: %a" Ident.print id [@untested]
 
 let rec find_module_components path env =
   match path with
@@ -1565,7 +1604,9 @@ let find_value_full path env =
   | Pident id -> begin
       match IdTbl.find_same_without_locks id env.values with
       | Val_bound data -> data
-      | Val_unbound _ -> raise Not_found
+      | Val_unbound _ ->
+          (* Unreachable, as in [find_ident_module]. *)
+          raise Not_found [@untested]
     end
   | Pdot(p, s) ->
       let sc = find_structure_components p env in
@@ -1599,7 +1640,9 @@ let type_of_cstr path = function
           tda_unboxed_version_descriptions = None;
           tda_hidden = false;
         }
-      | _ -> assert false
+      | _ ->
+          (* Unreachable: inline records are records. *)
+          assert false
       end
   | _ -> assert false
 
@@ -1806,7 +1849,9 @@ let find_value_no_locks_exn id env =
   match IdTbl.find_same_and_locks id env.values with
   | Val_bound _, _ :: _ -> Misc.fatal_error "locks encountered"
   | Val_bound data, [] -> Normalize_mode.vda Normalize data
-  | Val_unbound _, _ -> raise Not_found
+  | Val_unbound _, _ ->
+      (* Unreachable, as in [find_ident_module]. *)
+      raise Not_found [@untested]
 
 let find_class path env =
   (find_class_full path env).clda_declaration
@@ -1815,7 +1860,8 @@ let find_ident_constructor id env =
   (TycompTbl.find_same id env.constrs).cda_description
 
 let find_ident_label record_form id env =
-  TycompTbl.find_same id (env_labels record_form env)
+  (* Unused by the compiler, and the identifiers of labels aren't exposed. *)
+  TycompTbl.find_same id (env_labels record_form env) [@untested]
 
 let find_type p env =
   (find_type_data p env Path.Set.empty).tda_declaration
@@ -1966,7 +2012,11 @@ let global_of_instance_compilation_unit cu =
   let rec check (global : Global_module.t) =
     match global.hidden_args with
     | { param = name; _ } :: _ ->
+        (* Unreachable: no parameters are registered when instantiating, so
+           [global_of_global_name ~check:true] has already rejected the
+           hidden arguments as unset. *)
         (Error.log_and_raise (Incomplete_instantiation { unset_param = name }))
+        [@untested]
     | [] ->
         List.iter (fun Global_module.Argument.{ value; _ } -> check value)
           global.visible_args
@@ -1987,15 +2037,22 @@ let find_shape env (ns : Shape.Sig_component_kind.t) id =
   | Constructor ->
       Shape.leaf ((TycompTbl.find_same id env.constrs).cda_description.cstr_uid)
   | Label ->
-      Shape.leaf ((TycompTbl.find_same id env.labels).lbl_uid)
+      (* Unreachable: the shapes of labels are only requested through the
+         path of their type, as [Pextra_ty (_, Pcstr_ty _)], and the
+         identifiers of labels aren't exposed. *)
+      Shape.leaf ((TycompTbl.find_same id env.labels).lbl_uid) [@untested]
   | Unboxed_label ->
+      (* Unreachable, as for [Label]. *)
       Shape.leaf ((TycompTbl.find_same id env.unboxed_labels).lbl_uid)
+      [@untested]
   | Extension_constructor ->
       (TycompTbl.find_same id env.constrs).cda_shape
   | Value ->
       begin match IdTbl.find_same_without_locks id env.values with
       | Val_bound x -> x.vda_shape
-      | Val_unbound _ -> raise Not_found
+      | Val_unbound _ ->
+          (* Unreachable, as in [find_ident_module]. *)
+          raise Not_found [@untested]
       end
   | Module ->
       begin match IdTbl.find_same_without_locks id env.modules with
@@ -2113,7 +2170,10 @@ let normalize_module_path oloc env path =
   try normalize_module_path (oloc = None) env path
   with Not_found ->
   match oloc with
-  | None -> assert false
+  | None ->
+      (* Unreachable: without a location, the normalisation is lax, and
+         doesn't raise [Not_found]. *)
+      assert false
   | Some loc ->
       Error.log_and_raise
         (Missing_module(loc, path, normalize_module_path true env path))
@@ -2126,7 +2186,8 @@ let find_module_address_head loc path env =
 
 let add_required_global_for_quote loc path env =
   begin match Ident.to_global (Path.head path) with
-  | None -> ()
+  | None -> () [@untested]
+    (* Not reached: needs a quoted path whose head is not a global *)
   | Some global ->
     let name = Compilation_unit.Name.of_head_of_global_name global in
     if Current_unit.Name.is (Compilation_unit.Name.to_string name)
@@ -2137,9 +2198,11 @@ let add_required_global_for_quote loc path env =
       | Some cu ->
         Persistent_env.require_impl_for_quote !persistent_env cu
       | None ->
+        (* Unreachable: without a current unit, [Current_unit.Name.is]
+           is false. *)
         Misc.fatal_error
           "the current compilation unit was required for a quote \
-          but is unavailable"
+          but is unavailable" [@untested]
       end
     else begin
       (* Any other compilation unit *)
@@ -2197,11 +2260,14 @@ let rec normalize_instance_names_in_module_path path =
       let p2 = normalize_instance_names_in_module_path p in
       if p == p2 then path else Pdot (p2, s)
   | Pextra_ty (p, extra) ->
-      let p2 = normalize_instance_names_in_module_path p in
-      if p == p2 then path else Pextra_ty (p2, extra)
+      (* Unreachable: this is only used on the paths of module aliases,
+         which are neither applications nor extra types. *)
+      (let p2 = normalize_instance_names_in_module_path p in
+       if p == p2 then path else Pextra_ty (p2, extra)) [@untested]
   | Papply (p, a) ->
-      let p2 = normalize_instance_names_in_module_path p in
-      if p == p2 then path else Papply (p2, a)
+      (* Unreachable, as for [Pextra_ty]. *)
+      (let p2 = normalize_instance_names_in_module_path p in
+       if p == p2 then path else Papply (p2, a)) [@untested]
 
 let find_module_lazy path env =
   find_module_lazy ~alias:false path env
@@ -2505,11 +2571,13 @@ let prefix_idents root prefixing_sub sg =
      better than allocating a list of [Pdot] entries eagerly. See #7854. *)
   let values =
     lazy
-      (List.filter_map
+      ((List.filter_map
          (function
            | Sig_value (id, _, _) -> Some (id, Pdot (root, Ident.name id))
            | _ -> None)
          sg)
+       [@untested] (* Only forced by lookups of [Subst.Values], which have no
+                      callers yet *))
   in
   items_and_paths, Subst.add_lazy_values values prefixing_sub
 
@@ -2634,9 +2702,15 @@ let rec components_of_module_maker
               | Val_prim _ -> Lazy_backtrack.create_failed primitive_address_error
               | Val_reg _ -> next_address ()
               | Val_ivar _ | Val_self _ | Val_anc _ ->
-                next_address ()
+                (* Unreachable: instance variables, [self] and ancestors are
+                   only bound in the environments of classes, never in
+                   signatures. *)
+                next_address () [@untested]
               | Val_mut _ ->
+                (* Unreachable, as for instance variables: mutable variables
+                   are only bound by [let mutable]. *)
                 Lazy_backtrack.create_failed mutable_variable_address_error
+                [@untested]
             in
             let vda_shape = Shape.proj cm_shape (Shape.Item.value id) in
             let vda =
@@ -2734,7 +2808,9 @@ let rec components_of_module_maker
                   | Mty_alias path ->
                       Lazy_backtrack.create
                         (ModAlias {env = inner_full_env; path})
-                  | _ -> assert false
+                  | _ ->
+                      (* Unreachable: only aliases can be absent. *)
+                      assert false
                 end
               | Mp_present -> next_address ()
             in
@@ -2863,7 +2939,11 @@ and store_value ?check ~mode id addr decl shape env =
       check_usage decl.val_loc id decl.val_uid f value_declarations;
       match decl.val_kind with
       | Val_mut _ ->
+        (* Unreachable: usage checks are only requested for the variables of
+           match cases, for-loops and comprehensions, which can't be mutable;
+           [let mutable] sets up its own checks. *)
         check_usage decl.val_loc id decl.val_uid f mutated_mutable_values
+        [@untested]
       | _ -> ())
     check;
   let vda =
@@ -2936,7 +3016,9 @@ and store_label
       | Some boxed_usages ->
         stamped_uid_add used_labels k boxed_usages
       | None ->
-        ()
+        (* Unreachable: the labels of the boxed version of a record are
+           stored first, with the same checks, which record their usages. *)
+        () [@untested]
       end
     | _ ->
     if not (stamped_mem used_labels k) then
@@ -3085,7 +3167,9 @@ and store_extension ~check ~rebind id addr ext shape env =
     constrs = TycompTbl.add id cda env.constrs;
     summary = Env_extension(env.summary, id, ext) }
 
-and store_module ?(update_summary=true) ~full_env ~ment ~check
+and store_module ?(update_summary=true [@untested]
+  (* Unreachable: every caller passes ~update_summary *)
+  ) ~full_env ~ment ~check
                  id addr presence md mode shape alias_locks env =
   let open Subst.Lazy in
   let loc = md.md_loc in
@@ -3781,7 +3865,9 @@ let mark_label_description_used usage env lbl =
   let ty_path =
     match get_desc lbl.lbl_res with
     | Tconstr(path, _, _) -> path
-    | _ -> assert false
+    | _ ->
+        (* Unreachable: the type of a record is a type constructor. *)
+        assert false
   in
   mark_type_path_used env ty_path;
   match stamped_find used_labels lbl.lbl_uid with
@@ -3817,6 +3903,10 @@ let set_type_used_callback td callback =
     in
     Stamped_hashtable.replace type_declarations td.type_uid
       (fun () -> callback old)
+  else
+    (* Unreachable: callbacks are only set on the types being declared,
+       whose uids are those of actual declarations. *)
+    () [@untested]
 
 (* Lookup by name *)
 
@@ -3847,11 +3937,13 @@ let assert_does_not_cross_quotation ~loc_use ~loc_def env path locks =
   match does_not_cross_quotation env path locks with
   | Ok () -> ()
   | Error _ ->
+      (* Unreachable: this is only used for persistent modules, which never
+         cross quotations. *)
       Misc.fatal_errorf_doc
         "Identifier %a defined at %a crosses quotation at %a."
         Path.print path
         (Location.Doc.loc ~capitalize_first:false) loc_def
-        (Location.Doc.loc ~capitalize_first:false) loc_use
+        (Location.Doc.loc ~capitalize_first:false) loc_use [@untested]
 
 let locks_for_pers_mod ~loc_use ~loc_def env path =
   let stage_locks, locks =
@@ -4421,7 +4513,10 @@ and lookup_apply ~errors ~use ~loc lid0 env =
     arg_path, f_comp
   in
   let rec check_apply ~path:f_path ~comp:f_comp = function
-    | [] -> invalid_arg "Env.lookup_apply: empty argument list"
+    | [] ->
+        (* Unreachable: [lookup_all_args] finds at least one argument in an
+           application. *)
+        invalid_arg "Env.lookup_apply: empty argument list" [@untested]
     | [ f_lid, arg_path, arg_mty ] ->
         let arg_path, comps =
           check_one_apply ~errors ~loc ~f_lid ~f_comp
@@ -4859,7 +4954,9 @@ let lookup_value_lazy ~errors ~use ~loc lid env =
     match lid with
     | Lident s -> lookup_ident_value ~errors ~use ~loc s env
     | Ldot(l, s) -> lookup_dot_value ~errors ~use ~loc l s env
-    | Lapply _ -> assert false
+    | Lapply _ ->
+        (* Unreachable: [Longident.last] fails on applications. *)
+        assert false
   in
   let vd, mode = Normalize_mode.vda Normalize vda in
   path, vd, (mode, locks)
@@ -4966,7 +5063,10 @@ let lookup_all_labels ~errors ~use ~record_form ~loc usage lid env =
 
 let lookup_label ~errors ~use ~record_form ~loc usage lid env =
   match lookup_all_labels ~errors ~use ~record_form ~loc usage lid env with
-  | [] -> assert false
+  | [] ->
+      (* Unreachable: [lookup_all_labels] raises rather than return no
+         labels. *)
+      assert false
   | (desc, use) :: _ -> use (); desc
 
 let lookup_all_labels_from_type (type rep) ~use ~(record_form : rep record_form)
@@ -4998,7 +5098,10 @@ let lookup_all_constructors ~errors ~use ~loc usage lid env =
 
 let lookup_constructor ~errors ~use ~loc usage lid env =
   match lookup_all_constructors ~errors ~use ~loc usage lid env with
-  | [] -> assert false
+  | [] ->
+      (* Unreachable: [lookup_all_constructors] raises rather than return no
+         constructors. *)
+      assert false
   | ((desc, locks), use) :: _ -> use (); desc, locks
 
 let lookup_all_constructors_from_type ~use ~loc usage ty_path env =
@@ -5285,7 +5388,10 @@ let find_all_simple_list proj1 proj2 f lid env acc =
           NameMap.fold
             (fun _s comps acc ->
                match comps with
-               | [] -> acc
+               | [] ->
+                   (* Unreachable: names are only bound to non-empty lists of
+                      constructors or labels. *)
+                   acc [@untested]
                | data :: _ -> f data acc)
             (proj2 c) acc
       | Functor_comps _ ->
@@ -5384,7 +5490,9 @@ let filter_non_loaded_persistent f env =
                 for the moment *)
              let modname = Global_module.Name.create_no_args name in
              match Persistent_env.find_in_cache !persistent_env modname with
-             | Some _ -> acc
+             | Some _ -> acc [@untested]
+               (* Not reached: needs a loaded persistent module when
+                  filtering the unloaded ones *)
              | None ->
                  if f (Ident.create_persistent name) then
                    acc
@@ -5466,7 +5574,7 @@ let env_of_only_summary env_from_summary env =
 
 (* Forward declartions that must refer to type t *)
 let report_jkind_violation_with_offender =
-  ref ((fun ~offender:_ _ _ _ -> assert false)
+  ref ((fun ~offender:_ _ _ _ -> assert false) [@untested]
        : offender:(Format_doc.formatter -> unit) -> t ->
          Format_doc.formatter -> Jkind.Violation.t -> unit)
 
@@ -5479,13 +5587,13 @@ open struct
   type t = env
 end
 
-(* Forward declarations *)
+(* Forward declarations, replaced when [Printtyp] is initialised *)
 
-let print_path: Path.t printer ref = ref (fun _ _ -> assert false)
+let print_path: Path.t printer ref = ref (fun _ _ -> assert false) [@untested]
 let pp_path ppf l = !print_path ppf l
 
 let print_type_expr : Types.type_expr printer ref =
-  ref (fun _ _ -> assert false)
+  ref (fun _ _ -> assert false) [@untested]
 
 module Style = Misc.Style
 
@@ -5495,7 +5603,10 @@ let quoted_constr = Style.as_inline_code Pprintast.Doc.constr
 let spellcheck extract env lid =
   let choices ~path name = Misc.spellcheck (extract path env) name in
     match lid with
-    | Longident.Lapply _ -> None
+    | Longident.Lapply _ ->
+        (* Unreachable: the names that can be unbound are never bare
+           applications of functors. *)
+        None [@untested]
     | Longident.Lident s ->
        Misc.did_you_mean (choices ~path:None s)
     | Longident.Ldot (r, s) ->
@@ -5541,7 +5652,7 @@ let print_stage ppf stage =
   else if stage = 1 then fprintf ppf "inside a quotation (<[ ... ]>)"
   else if stage > 1 then
     fprintf ppf "inside %d layers of quotation (<[ ... ]>)" stage
-  else assert false
+  else (* Unreachable: stages aren't negative. *) assert false
 
 let print_with_quote_promote ppf (name, intro_stage, usage_stage) =
   let stage_diff = intro_stage - usage_stage in
@@ -5552,7 +5663,10 @@ let print_with_quote_promote ppf (name, intro_stage, usage_stage) =
       Format.fprintf fmt "<[%a]>" loop (stage_diff - 1)
     else if stage_diff < -1 then
       Format.fprintf fmt "$(%a)" loop (stage_diff + 1)
-    else assert false
+    else
+      (* Unreachable: the stages differ, and the recursive calls stop at a
+         difference of 1 or -1. *)
+      assert false
   in
   loop Format.str_formatter stage_diff;
   fprintf ppf "%a" Style.inline_code (Format.flush_str_formatter ())
@@ -5927,9 +6041,12 @@ let report_error_doc = function
         fprintf ppf "Internal path@ %a@ is dangling."
           Style.inline_code (Path.name path1)
       else
+        (* Unreachable: [Missing_module] is only raised for the identifier of
+           a compilation unit, whose type is a signature rather than an
+           alias, so normalizing it gives it back. *)
         fprintf ppf "Internal path@ %a@ expands to@ %a@ which is dangling."
           Style.inline_code (Path.name path1)
-          Style.inline_code (Path.name path2);
+          Style.inline_code (Path.name path2) [@untested];
      in
      Location.errorf ~loc
        "%t@ @[The compiled interface for module@ %a@ was not found.@]"
@@ -5940,10 +6057,11 @@ let report_error_doc = function
        Style.inline_code name
   | Lookup_error(loc, t, err) -> report_lookup_error_doc loc t err
   | Incomplete_instantiation { unset_param } ->
+      (* Unreachable, as in [global_of_instance_compilation_unit]. *)
       Location.errorf ~loc:Location.none
         "@[<hov>Not enough instance arguments: \
            the parameter@ %a@ is required.@]"
-        Global_module.Parameter_name.print unset_param
+        Global_module.Parameter_name.print unset_param [@untested]
   | Initial_stage_splice loc ->
       Location.errorf ~loc
         "@[<hov>Splices ($) are not allowed in the initial stage,@ \

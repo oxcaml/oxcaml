@@ -1,0 +1,20 @@
+File "env_errors_main.ml", line 1:
+Error: Multiple errors were encountered
+File "env_errors_main.ml", line 1, characters 8-21:
+1 | let a = unbound_value
+            ^^^^^^^^^^^^^
+  Unbound value unbound_value
+File "env_errors_main.ml", line 3, characters 8-22:
+3 | let b = Unbound_module.x
+            ^^^^^^^^^^^^^^
+  Unbound module Unbound_module
+File "env_errors_main.ml", line 5, characters 8-26:
+5 | let c = Env_errors_renamed.x
+            ^^^^^^^^^^^^^^^^^^
+  Wrong file naming: env_errors_renamed.cmi
+  contains the compiled interface for
+  Env_errors_source when Env_errors_renamed was expected
+File "env_errors_main.ml", line 7, characters 8-20:
+7 | let d = also_unbound
+            ^^^^^^^^^^^^
+  Unbound value also_unbound

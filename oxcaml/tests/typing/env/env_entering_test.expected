@@ -1,0 +1,3 @@
+class d bound: true, class type dt bound: true
+implicit kind of 'a: true, after clearing: false
+marked a value that isn't a mutable variable as mutated

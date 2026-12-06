@@ -1,0 +1,13 @@
+File "erroneous_abbreviation_separability.ml", line 1:
+Error: Multiple errors were encountered
+File "erroneous_abbreviation_separability.ml", line 16, characters 15-19:
+16 | type 'a t = 'a toto
+                    ^^^^
+  Unbound type constructor toto
+File "erroneous_abbreviation_separability.ml", line 17, characters 0-34:
+17 | type e = E : 'a t -> e [@@unboxed]
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  This type cannot be unboxed because
+  it might contain both float and non-float values,
+  depending on the instantiation of the existential variable 'a.
+  You should annotate it with [@@ocaml.boxed].

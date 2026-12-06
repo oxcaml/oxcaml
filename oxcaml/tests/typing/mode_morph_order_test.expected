@@ -1,0 +1,9 @@
+compare_morph is reflexive: holds
+compare_morph is antisymmetric: holds
+compare_morph is transitive: holds
+compare_morph is 0 exactly on equal_morph: holds
+equal morphisms are equal functions: holds
+morphisms printed the same are equal functions: holds
+compare_obj is antisymmetric, and 0 exactly on equal_obj: holds
+print_obj tells apart unequal objects: holds
+compare_total is antisymmetric, and 0 exactly on equal: holds

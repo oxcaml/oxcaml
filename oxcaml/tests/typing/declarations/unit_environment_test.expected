@@ -1,0 +1,14 @@
+== initially opened module not in the load path
+File "command line", line 1:
+Error: Unbound module Initial_module
+
+== toplevel phrase
+ok
+== toplevel phrase with a mismatch
+
+File "_none_", line 1:
+Error: Values do not match: val x : string is not included in val x : int
+       The type string is not compatible with the type int
+       File "test.ml", line 1, characters 4-5: Expected declaration
+       File "test.ml", line 1, characters 4-5: Actual declaration
+

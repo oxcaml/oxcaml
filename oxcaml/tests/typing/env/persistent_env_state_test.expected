@@ -1,0 +1,4 @@
+initially: can load cmis
+after forbidding it: cannot load cmis
+after allowing it again: can load cmis
+dependencies of an interface that isn't loaded: 0

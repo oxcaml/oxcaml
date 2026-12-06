@@ -1,0 +1,67 @@
+== lub
+lub (1 as _x) 1 = 1
+lub 1 (1 as _x) = 1
+lub 1 1 = 1
+lub 1 2 = Empty
+lub (1 | 2) 1 = 1
+lub (1 | 2) (2 | 3) = 2
+lub (1, _) (_, 2) = (1, 2)
+lub (~a:1, ~b:_) (~a:_, ~b:2) = (~a:1, ~b:2)
+lub #(1, _) #(_, 2) = #(1, 2)
+lub lazy 1 lazy _ = lazy 1
+lub Some 1 Some _ = Some 1
+lub Some _ None = Empty
+lub `A 1 `A _ = `A 1
+lub `A 1 `B _ = Empty
+lub `A `A = `A
+lub `A `B = Empty
+lub [| 1; _ |] [| _; 2 |] = [| 1 ; 2 |]
+lub [| 1; _ |] [| _ |] = Empty
+lub { a = 1 } { b = 2 } = {a=1; b=2; _ }
+lub { b = 2 } { a = 1 } = {a=1; b=2; _ }
+lub { a = 1; c = 3 } { a = _; b = 2 } = {a=1; b=2; c=3}
+== lubs
+lubs [1; 2] [1|2; 1|2] = [1; 2]
+== compats
+compats [1] [_] = true
+compats [1] [] = false
+compats [] [_] = false
+== set_args
+set_args (Some _) [] raises Fatal_error
+set_args (`A _) [] raises Assert_failure
+set_args (lazy _) [] raises Fatal_error
+set_args (x) [x] raises Fatal_error
+== complete_constrs
+complete_constrs E [] raises Fatal_error
+== irrefutable and inactive
+_: irrefutable true, inactive (total) true, inactive false
+x: irrefutable true, inactive (total) true, inactive false
+1: irrefutable false, inactive (total) true, inactive false
+"s": irrefutable false, inactive (total) true, inactive false
+(_, _): irrefutable true, inactive (total) true, inactive false
+#(_, 1): irrefutable false, inactive (total) true, inactive false
+#(): irrefutable true, inactive (total) true, inactive false
+#true: irrefutable false, inactive (total) true, inactive false
+Some _: irrefutable false, inactive (total) true, inactive false
+None: irrefutable false, inactive (total) true, inactive false
+lazy _: irrefutable true, inactive (total) false, inactive false
+[| _ |]: irrefutable false, inactive (total) false, inactive false
+[: _ :]: irrefutable false, inactive (total) true, inactive false
+`A: irrefutable true, inactive (total) true, inactive false
+`B _: irrefutable true, inactive (total) true, inactive false
+{ i = _ }: irrefutable true, inactive (total) true, inactive false
+{ m = _ }: irrefutable true, inactive (total) false, inactive false
+#{ ui = _; uj = _ }: irrefutable true, inactive (total) true, inactive false
+(1 | 2): irrefutable false, inactive (total) true, inactive false
+(Some _ | None): irrefutable true, inactive (total) true, inactive false
+(_ as x): irrefutable true, inactive (total) true, inactive false
+== check_partial
+no cases: Partial
+== General.view and erase
+variable: same
+alias: same
+layout-polymorphic variable: same
+== Non_empty_row
+of_initial [] raises Assert_failure
+== Head.arity
+#(): arity 0, 0 arguments

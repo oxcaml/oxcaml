@@ -1,3 +1,5 @@
+[@@@tested]
+
 open Location
 open Mode
 open Jkind_axis
@@ -29,8 +31,10 @@ let print_annot_axis (type a) (annot_type : a annot_type) ppf (ax : a) =
   | Modifier -> Format_doc.fprintf ppf "%s" (Axis.name ax)
   | Mode -> With_locality.Axis.print ppf ax
   | Modality ->
-    let (P ax) = Modality.Axis.to_value (P ax) in
-    With_regionality.Axis.print ppf ax
+    (* No [Duplicated_axis] error is about modalities. *)
+    (let (P ax) = Modality.Axis.to_value (P ax) in
+     With_regionality.Axis.print ppf ax)
+    [@untested]
 
 type forbidden_modality_kind =
   | Global_and_unique
@@ -89,7 +93,11 @@ end = struct
 
   let () =
     Typing_recovery.register_recoverable (function
-      | In_context _ -> true
+      | In_context _ ->
+        true
+        [@untested]
+        (* Not reached: needs a recoverable Typemode error under -typing-
+           recovery *)
       | _ -> false)
 end
 
@@ -398,9 +406,10 @@ let block_path_expected_modalities mutability =
   match Mode.Modality.Const.equate expected1 expected2 with
   | Ok () -> expected1
   | Error _ ->
+    (* The two ways of computing the modalities agree. *)
     Misc.fatal_error
       "Typemode.block_path_expected_modalities: mismatch with mutable implied \
-       modalities"
+       modalities" [@untested]
 
 let least_modalities ~include_implied ~mut (t : Modality.Const.t) =
   let baseline =
@@ -613,7 +622,8 @@ let everything_modality =
         | Modality value -> Modality.Const.set (Monadic axis) value acc))
     Modality.Const.id With_regionality.Axis.all
 
-let transl_mod_bounds ?(warn = true) annots =
+(* The only caller passes [~warn]. *)
+let transl_mod_bounds ?(warn = (true [@untested])) annots =
   let bounds_loc =
     match List.map (fun { loc; _ } -> loc) annots with
     | [] -> Location.none

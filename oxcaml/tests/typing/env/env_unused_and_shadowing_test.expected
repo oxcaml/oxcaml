@@ -1,0 +1,9 @@
+A bound:
+File "test.ml", line 1, characters 0-0:
+Warning 44 [open-shadow-identifier]: this open statement shadows the
+  module identifier A (which is later used)
+A unbound:
+B added twice:
+
+File "test.ml", line 1, characters 10-11:
+Warning 38 [unused-extension]: unused extension constructor B

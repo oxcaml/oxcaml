@@ -1,0 +1,4 @@
+File "unbound_unboxed_field.ml", line 17, characters 13-26:
+17 | let f r = r.#unbound_field
+                  ^^^^^^^^^^^^^
+Error: Unbound unboxed record field unbound_field

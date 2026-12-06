@@ -27,6 +27,10 @@
   oxcamlClang ? false,
   oxcamlLldb ? false,
   syntaxQuotations ? false,
+  # Boot with oxcov, OCaml 5.4.0 with coverage support and the oxmut tool, for
+  # configure --with-oxmut (see "Coverage" in HACKING.ox.adoc). x86_64-linux
+  # only.
+  oxmut ? false,
   withMerlin ? true,
   withAstDependentLibs ? true,
   withJsoo ? true,
@@ -66,7 +70,9 @@ let
       (mkFlag warnError "warn-error")
       (mkFlag ocamltest "ocamltest")
       (mkFlag syntaxQuotations "syntax-quotations")
-    ];
+    ]
+    # Coverage of the boot compilers, by oxcov's oxmut
+    ++ lib.optional oxmut "--with-oxmut=${ocaml_5_4_0}/bin/oxmut";
 
   # Boot compilers
   ocaml_4_14_2 = (pkgs.ocaml-ng.ocamlPackages_4_14.ocaml.override { inherit stdenv; }).overrideAttrs {
@@ -77,7 +83,7 @@ let
     ];
   };
 
-  mkBootOcaml_5_4_0 = bootStdenv: (pkgs.callPackage (
+  mkBootOcaml_5_4_0 = { oxmut ? false }: bootStdenv: (pkgs.callPackage (
     import (pkgs.path + "/pkgs/development/compilers/ocaml/generic.nix") {
       major_version = "5";
       minor_version = "4";
@@ -90,13 +96,20 @@ let
       # bootstrap ourselves on ARM64
       patches = [
         ./tools/ci/local-opam/packages/ocaml-base-compiler/ocaml-base-compiler.5.4.0+oxcaml/files/ocaml-base-compiler.5.4.0+oxcaml.patch
-      ];
+      ]
+      # oxcov: ocamlopt -oxmut-coverage and the oxmut tool, which only
+      # instruments code on amd64 Linux
+      ++ lib.optional oxmut ./tools/ci/local-opam/packages/ocaml-base-compiler/ocaml-base-compiler.5.4.0+oxcaml+oxmut/files/ocaml-base-compiler.5.4.0+oxmut.patch;
 
       # This compiler only exists to bootstrap OxCaml.
       doCheck = false;
     };
 
-  ocaml_5_4_0 = mkBootOcaml_5_4_0 stdenv;
+  ocaml_5_4_0 =
+    assert lib.assertMsg (
+      !oxmut || (stdenv.hostPlatform.isx86_64 && stdenv.hostPlatform.isLinux)
+    ) "oxmut = true needs x86_64-linux: oxcov only instruments amd64 code, on Linux";
+    mkBootOcaml_5_4_0 { inherit oxmut; } stdenv;
 
   # CR sspies: For the time being, we use dune built with the vanilla 4.14.2 compiler.
   # Over time, we should probably define something like a "boot environment" and build
@@ -197,7 +210,7 @@ let
   # cached builds.
   bootOcamlPackages =
     let
-      ocaml = mkBootOcaml_5_4_0 pkgs.stdenv;
+      ocaml = mkBootOcaml_5_4_0 { } pkgs.stdenv;
     in
     (pkgs.ocaml-ng.mkOcamlPackages ocaml).overrideScope (
       _: osuper: {

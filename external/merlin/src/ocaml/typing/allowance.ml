@@ -12,6 +12,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 type allowed = private Allowed
 
 type disallowed = private Disallowed

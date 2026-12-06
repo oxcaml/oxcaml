@@ -1,0 +1,156 @@
+value kind of float#:
+File "_none_", line 1:
+Error: Non-value detected in [value_kind].
+       Please report this error to the Jane Street compilers team.
+       The layout of float# is float64
+         because it is the unboxed version of the primitive type float.
+       But the layout of float# must be a value layout
+         because it has to be value for the V1 safety check.
+
+value kind of a missing type:
+
+File "_none_", line 1:
+Error: Non-value detected in [value_kind].
+       Please report this error to the Jane Street compilers team.
+       The layout of (type : any) is any
+         because the .cmi file for Missing.t is missing.
+       But the layout of (type : any) must be a value layout
+         because it has to be value for the V1 safety check.
+       No .cmi file found containing Missing.t.
+       Hint: Adding "missing" to your dependencies might help.
+
+value field of a missing type:
+
+File "_none_", line 1:
+Error: Non-value detected in [value_kind].
+       Please report this error to the Jane Street compilers team.
+       The layout of (type : any) is any
+         because the .cmi file for Missing.t is missing.
+       But the layout of (type : any) must be a value layout
+         because it has to be value for the V1 safety check.
+       No .cmi file found containing Missing.t.
+       Hint: Adding "missing" to your dependencies might help.
+
+array of an abstract kind:
+
+File "_none_", line 1:
+Error: A representable layout is required here.
+       The kind of abstract_kind is k
+         because of the definition of abstract_kind at file "test.ml", line 1, characters 8-30.
+       But the kind of abstract_kind must be representable
+         because it's the type of an array element.
+
+array of any:
+
+File "_none_", line 1:
+Error: A representable layout is required here.
+       The layout of any_layout is any
+         because of the definition of any_layout at file "test.ml", line 1, characters 31-52.
+       But the layout of any_layout must be representable
+         because it's the type of an array element.
+
+array of an addressable bits8 and a string:
+
+File "_none_", line 1:
+Error: An unboxed product array element must be formed from all
+       external types (which are ignored by the gc) or all gc-scannable types.
+       But this array operation is peformed for an array whose
+       element type is #(a8 * string), which is an unboxed product
+       that is not external and contains a type with the non-scannable
+       layout bits8.
+       Hint: if the array contents should not be scanned, annotating
+       contained abstract types as [mod external] may resolve this error.
+
+array of an addressable bits8 and an int: ok
+mutability of a doubly quantified immutable array: immutable
+known bigarray kind and layout kept: true
+genvar: ok
+genvar in a product: ok
+genvar in an ignorable product: ok
+univar: fatal error
+univar in a product: fatal error
+univar in an ignorable product: fatal error
+--- without extensions
+void:
+
+File "_none_", line 1:
+Error: Non-value layout void detected,
+       but this requires extension layouts_alpha, which is not enabled.
+       If you intended to use this layout, please add this flag to your build file.
+       Otherwise, please report this error to the Jane Street compilers team.
+
+float32:
+
+File "_none_", line 1:
+Error: Non-value layout float32 detected,
+       but this requires the extensions layouts and small_numbers, which are not enabled.
+       If you intended to use this layout, please add these flags to your build file.
+       Otherwise, please report this error to the Jane Street compilers team.
+
+vec128:
+
+File "_none_", line 1:
+Error: Non-value layout vec128 detected,
+       but this requires the extensions layouts and simd, which are not enabled.
+       If you intended to use this layout, please add these flags to your build file.
+       Otherwise, please report this error to the Jane Street compilers team.
+
+float64:
+
+File "_none_", line 1:
+Error: Non-value layout float64 detected,
+       but this requires extension layouts, which is not enabled.
+       If you intended to use this layout, please add this flag to your build file.
+       Otherwise, please report this error to the Jane Street compilers team.
+
+untagged_immediate:
+
+File "_none_", line 1:
+Error: Non-value layout untagged_immediate detected,
+       but this requires extension layouts, which is not enabled.
+       If you intended to use this layout, please add this flag to your build file.
+       Otherwise, please report this error to the Jane Street compilers team.
+
+product:
+
+File "_none_", line 1:
+Error: Non-value layout value & value detected,
+       but this requires extension layouts, which is not enabled.
+       If you intended to use this layout, please add this flag to your build file.
+       Otherwise, please report this error to the Jane Street compilers team.
+
+void, with a type:
+
+File "_none_", line 1:
+Error: Non-value layout void detected as sort for type t,
+       but this requires extension layouts_alpha, which is not enabled.
+       If you intended to use this layout, please add this flag to your build file.
+       Otherwise, please report this error to the Jane Street compilers team.
+
+float64, not void: fatal error
+--- with layouts only
+void: ok
+float32: ok
+vec128:
+
+File "_none_", line 1:
+Error: Non-value layout vec128 detected,
+       but this requires the extension simd, which is not enabled.
+       If you intended to use this layout, please add this flag to your build file.
+       Otherwise, please report this error to the Jane Street compilers team.
+
+float64: ok
+untagged_immediate:
+
+File "_none_", line 1:
+Error: Non-value layout untagged_immediate detected,
+       but this requires extension layouts, which is not enabled.
+       If you intended to use this layout, please add this flag to your build file.
+       Otherwise, please report this error to the Jane Street compilers team.
+
+product: ok
+--- with layouts and stable SIMD
+vec512: ok
+univar: fatal error
+return of a non-function: fatal error
+second return of a non-function: fatal error

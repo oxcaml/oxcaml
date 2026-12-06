@@ -1,0 +1,33 @@
+type F.t: not found
+type of the inline record of M.A: found
+type of the inline record of M.B: assertion failure
+type of the inline record of M.r.f: not found
+type of the inline record of extension M.A: not found
+type of the inline record of extension F(M): not found
+type F(M): not found
+module F(M): found
+lazy module F(M): found
+module M(M): not found
+module M.t#: not found
+lazy module M.t#: not found
+type M.t#.u: not found
+value F(M): not found
+module type F(M): not found
+class F(M): not found
+class type M.ct: found
+class type F(M): not found
+kind F(M): not found
+hash type M.ct: found
+hash type F(M): not found
+address of module F(M): not found
+address of constructor M.A: not found
+address of constructor M.Ex: found
+address of constructor F(M): not found
+normalizing module M.t#: assertion failure
+normalizing type F(M): assertion failure
+persistent structure x: invalid argument: Env.add_persistent_structure
+v without locks: found
+v under an open: found
+v in a copy: found
+v under a region lock: fatal error
+unbound w: not found

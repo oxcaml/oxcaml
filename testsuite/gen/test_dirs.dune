@@ -751,6 +751,3717 @@
  (dynamic_include ../../gen/comprehensions/rules.dune))
 
 (subdir
+ gen/coverage/typing/atomic-locs
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/atomic-locs))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/atomic-locs))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/atomic-locs
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/atomic-locs/*"))
+ (dynamic_include ../../../../gen/coverage/typing/atomic-locs/rules.dune))
+
+(subdir
+ gen/coverage/typing/basic
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/basic))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/basic))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/basic
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/basic/*"))
+ (dynamic_include ../../../../gen/coverage/typing/basic/rules.dune))
+
+(subdir
+ gen/coverage/typing/basic-modules
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/basic-modules))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/basic-modules))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/basic-modules
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/basic-modules/*"))
+ (dynamic_include ../../../../gen/coverage/typing/basic-modules/rules.dune))
+
+(subdir
+ gen/coverage/typing/basic-more
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/basic-more))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/basic-more))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/basic-more
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/basic-more/*"))
+ (dynamic_include ../../../../gen/coverage/typing/basic-more/rules.dune))
+
+(subdir
+ gen/coverage/typing/callback
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/callback))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/callback))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/callback
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/callback/*"))
+ (dynamic_include ../../../../gen/coverage/typing/callback/rules.dune))
+
+(subdir
+ gen/coverage/typing/codegen
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/codegen))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/codegen))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/codegen
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/codegen/*"))
+ (dynamic_include ../../../../gen/coverage/typing/codegen/rules.dune))
+
+(subdir
+ gen/coverage/typing/comprehensions
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/comprehensions))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/comprehensions))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/comprehensions
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/comprehensions/*"))
+ (dynamic_include ../../../../gen/coverage/typing/comprehensions/rules.dune))
+
+(subdir
+ gen/coverage/typing/effect-syntax
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/effect-syntax))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/effect-syntax))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/effect-syntax
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/effect-syntax/*"))
+ (dynamic_include ../../../../gen/coverage/typing/effect-syntax/rules.dune))
+
+(subdir
+ gen/coverage/typing/effects
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/effects))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/effects))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/effects
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/effects/*"))
+ (dynamic_include ../../../../gen/coverage/typing/effects/rules.dune))
+
+(subdir
+ gen/coverage/typing/exotic-syntax
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/exotic-syntax))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/exotic-syntax))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/exotic-syntax
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/exotic-syntax/*"))
+ (dynamic_include ../../../../gen/coverage/typing/exotic-syntax/rules.dune))
+
+(subdir
+ gen/coverage/typing/flambda2
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/flambda2))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/flambda2))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/flambda2
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/flambda2/*"))
+ (dynamic_include ../../../../gen/coverage/typing/flambda2/rules.dune))
+
+(subdir
+ gen/coverage/typing/flambda2/symbol_projections
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../../tests/coverage/typing/flambda2/symbol_projections))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../tests/coverage/typing/flambda2/symbol_projections))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/flambda2/symbol_projections
+ (copy_files
+  (only_sources true)
+  (files
+   "../../../../../tests/coverage/typing/flambda2/symbol_projections/*"))
+ (dynamic_include
+  ../../../../../gen/coverage/typing/flambda2/symbol_projections/rules.dune))
+
+(subdir
+ gen/coverage/typing/generalized-open
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/generalized-open))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/generalized-open))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/generalized-open
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/generalized-open/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/generalized-open/rules.dune))
+
+(subdir
+ gen/coverage/typing/hidden_includes
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/hidden_includes))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/hidden_includes))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/hidden_includes
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/hidden_includes/*"))
+ (dynamic_include ../../../../gen/coverage/typing/hidden_includes/rules.dune)
+ (subdir
+  liba
+  (copy_files
+   (only_sources true)
+   (files "../../../../../tests/coverage/typing/hidden_includes/liba/*")))
+ (subdir
+  liba_alt
+  (copy_files
+   (only_sources true)
+   (files "../../../../../tests/coverage/typing/hidden_includes/liba_alt/*")))
+ (subdir
+  libb
+  (copy_files
+   (only_sources true)
+   (files "../../../../../tests/coverage/typing/hidden_includes/libb/*")))
+ (subdir
+  libc
+  (copy_files
+   (only_sources true)
+   (files "../../../../../tests/coverage/typing/hidden_includes/libc/*"))))
+
+(subdir
+ gen/coverage/typing/implicit-types
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/implicit-types))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/implicit-types))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/implicit-types
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/implicit-types/*"))
+ (dynamic_include ../../../../gen/coverage/typing/implicit-types/rules.dune))
+
+(subdir
+ gen/coverage/typing/layout_poly
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/layout_poly))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/layout_poly))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/layout_poly
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/layout_poly/*"))
+ (dynamic_include ../../../../gen/coverage/typing/layout_poly/rules.dune))
+
+(subdir
+ gen/coverage/typing/layout_poly/static_attribute
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../../tests/coverage/typing/layout_poly/static_attribute))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../tests/coverage/typing/layout_poly/static_attribute))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/layout_poly/static_attribute
+ (copy_files
+  (only_sources true)
+  (files
+   "../../../../../tests/coverage/typing/layout_poly/static_attribute/*"))
+ (dynamic_include
+  ../../../../../gen/coverage/typing/layout_poly/static_attribute/rules.dune))
+
+(subdir
+ gen/coverage/typing/lazy
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/lazy))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/lazy))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/lazy
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/lazy/*"))
+ (dynamic_include ../../../../gen/coverage/typing/lazy/rules.dune))
+
+(subdir
+ gen/coverage/typing/let-syntax
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/let-syntax))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/let-syntax))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/let-syntax
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/let-syntax/*"))
+ (dynamic_include ../../../../gen/coverage/typing/let-syntax/rules.dune))
+
+(subdir
+ gen/coverage/typing/letrec-check
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/letrec-check))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/letrec-check))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/letrec-check
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/letrec-check/*"))
+ (dynamic_include ../../../../gen/coverage/typing/letrec-check/rules.dune))
+
+(subdir
+ gen/coverage/typing/letrec-compilation
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/letrec-compilation))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/letrec-compilation))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/letrec-compilation
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/letrec-compilation/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/letrec-compilation/rules.dune))
+
+(subdir
+ gen/coverage/typing/lib-bigarray
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/lib-bigarray))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/lib-bigarray))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/lib-bigarray
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/lib-bigarray/*"))
+ (dynamic_include ../../../../gen/coverage/typing/lib-bigarray/rules.dune))
+
+(subdir
+ gen/coverage/typing/lib-digest
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/lib-digest))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/lib-digest))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/lib-digest
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/lib-digest/*"))
+ (dynamic_include ../../../../gen/coverage/typing/lib-digest/rules.dune))
+
+(subdir
+ gen/coverage/typing/lib-floatarray
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/lib-floatarray))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/lib-floatarray))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/lib-floatarray
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/lib-floatarray/*"))
+ (dynamic_include ../../../../gen/coverage/typing/lib-floatarray/rules.dune))
+
+(subdir
+ gen/coverage/typing/lib-marshal
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/lib-marshal))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/lib-marshal))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/lib-marshal
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/lib-marshal/*"))
+ (dynamic_include ../../../../gen/coverage/typing/lib-marshal/rules.dune))
+
+(subdir
+ gen/coverage/typing/lib-stdlabels
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/lib-stdlabels))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/lib-stdlabels))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/lib-stdlabels
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/lib-stdlabels/*"))
+ (dynamic_include ../../../../gen/coverage/typing/lib-stdlabels/rules.dune))
+
+(subdir
+ gen/coverage/typing/lib-sys
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/lib-sys))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/lib-sys))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/lib-sys
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/lib-sys/*"))
+ (dynamic_include ../../../../gen/coverage/typing/lib-sys/rules.dune))
+
+(subdir
+ gen/coverage/typing/match-exception
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/match-exception))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/match-exception))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/match-exception
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/match-exception/*"))
+ (dynamic_include ../../../../gen/coverage/typing/match-exception/rules.dune))
+
+(subdir
+ gen/coverage/typing/match-exception-warnings
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree ../../../../tests/coverage/typing/match-exception-warnings))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/match-exception-warnings))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/match-exception-warnings
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/match-exception-warnings/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/match-exception-warnings/rules.dune))
+
+(subdir
+ gen/coverage/typing/messages
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/messages))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/messages))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/messages
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/messages/*"))
+ (dynamic_include ../../../../gen/coverage/typing/messages/rules.dune))
+
+(subdir
+ gen/coverage/typing/misc
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/misc))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/misc))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/misc
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/misc/*"))
+ (dynamic_include ../../../../gen/coverage/typing/misc/rules.dune))
+
+(subdir
+ gen/coverage/typing/mixed-blocks
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/mixed-blocks))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/mixed-blocks))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/mixed-blocks
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/mixed-blocks/*"))
+ (dynamic_include ../../../../gen/coverage/typing/mixed-blocks/rules.dune))
+
+(subdir
+ gen/coverage/typing/mixed-modules
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/mixed-modules))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/mixed-modules))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/mixed-modules
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/mixed-modules/*"))
+ (dynamic_include ../../../../gen/coverage/typing/mixed-modules/rules.dune))
+
+(subdir
+ gen/coverage/typing/no-alias-deps
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/no-alias-deps))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/no-alias-deps))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/no-alias-deps
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/no-alias-deps/*"))
+ (dynamic_include ../../../../gen/coverage/typing/no-alias-deps/rules.dune))
+
+(subdir
+ gen/coverage/typing/oxpect
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/oxpect))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/oxpect))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/oxpect
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/oxpect/*"))
+ (dynamic_include ../../../../gen/coverage/typing/oxpect/rules.dune))
+
+(subdir
+ gen/coverage/typing/packs/basic
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../../tests/coverage/typing/packs/basic))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../tests/coverage/typing/packs/basic))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/packs/basic
+ (copy_files
+  (only_sources true)
+  (files "../../../../../tests/coverage/typing/packs/basic/*"))
+ (dynamic_include ../../../../../gen/coverage/typing/packs/basic/rules.dune))
+
+(subdir
+ gen/coverage/typing/packs/inconsistent
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree ../../../../../tests/coverage/typing/packs/inconsistent))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../tests/coverage/typing/packs/inconsistent))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/packs/inconsistent
+ (copy_files
+  (only_sources true)
+  (files "../../../../../tests/coverage/typing/packs/inconsistent/*"))
+ (dynamic_include
+  ../../../../../gen/coverage/typing/packs/inconsistent/rules.dune))
+
+(subdir
+ gen/coverage/typing/parse-errors
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/parse-errors))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/parse-errors))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/parse-errors
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/parse-errors/*"))
+ (dynamic_include ../../../../gen/coverage/typing/parse-errors/rules.dune))
+
+(subdir
+ gen/coverage/typing/parsetree
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/parsetree))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/parsetree))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/parsetree
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/parsetree/*"))
+ (dynamic_include ../../../../gen/coverage/typing/parsetree/rules.dune))
+
+(subdir
+ gen/coverage/typing/parsing
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/parsing))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/parsing))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/parsing
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/parsing/*"))
+ (dynamic_include ../../../../gen/coverage/typing/parsing/rules.dune))
+
+(subdir
+ gen/coverage/typing/peek_and_poke
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/peek_and_poke))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/peek_and_poke))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/peek_and_poke
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/peek_and_poke/*"))
+ (dynamic_include ../../../../gen/coverage/typing/peek_and_poke/rules.dune))
+
+(subdir
+ gen/coverage/typing/printing-types
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/printing-types))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/printing-types))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/printing-types
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/printing-types/*"))
+ (dynamic_include ../../../../gen/coverage/typing/printing-types/rules.dune))
+
+(subdir
+ gen/coverage/typing/quotation
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/quotation))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/quotation))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/quotation
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/quotation/*"))
+ (dynamic_include ../../../../gen/coverage/typing/quotation/rules.dune))
+
+(subdir
+ gen/coverage/typing/quotation/typing
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../../tests/coverage/typing/quotation/typing))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../tests/coverage/typing/quotation/typing))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/quotation/typing
+ (copy_files
+  (only_sources true)
+  (files "../../../../../tests/coverage/typing/quotation/typing/*"))
+ (dynamic_include
+  ../../../../../gen/coverage/typing/quotation/typing/rules.dune))
+
+(subdir
+ gen/coverage/typing/quotation/typing/eval
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../../../tests/coverage/typing/quotation/typing/eval))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../../tests/coverage/typing/quotation/typing/eval))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/quotation/typing/eval
+ (copy_files
+  (only_sources true)
+  (files "../../../../../../tests/coverage/typing/quotation/typing/eval/*"))
+ (dynamic_include
+  ../../../../../../gen/coverage/typing/quotation/typing/eval/rules.dune))
+
+(subdir
+ gen/coverage/typing/quotation/typing/quotes_splices
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../../../tests/coverage/typing/quotation/typing/quotes_splices))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../../tests/coverage/typing/quotation/typing/quotes_splices))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/quotation/typing/quotes_splices
+ (copy_files
+  (only_sources true)
+  (files
+   "../../../../../../tests/coverage/typing/quotation/typing/quotes_splices/*"))
+ (dynamic_include
+  ../../../../../../gen/coverage/typing/quotation/typing/quotes_splices/rules.dune))
+
+(subdir
+ gen/coverage/typing/regression/pr11887
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree ../../../../../tests/coverage/typing/regression/pr11887))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../tests/coverage/typing/regression/pr11887))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/regression/pr11887
+ (copy_files
+  (only_sources true)
+  (files "../../../../../tests/coverage/typing/regression/pr11887/*"))
+ (dynamic_include
+  ../../../../../gen/coverage/typing/regression/pr11887/rules.dune))
+
+(subdir
+ gen/coverage/typing/shapes
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/shapes))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/shapes))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/shapes
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/shapes/*"))
+ (dynamic_include ../../../../gen/coverage/typing/shapes/rules.dune))
+
+(subdir
+ gen/coverage/typing/templates/basic
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../../tests/coverage/typing/templates/basic))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../tests/coverage/typing/templates/basic))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/templates/basic
+ (copy_files
+  (only_sources true)
+  (files "../../../../../tests/coverage/typing/templates/basic/*"))
+ (dynamic_include
+  ../../../../../gen/coverage/typing/templates/basic/rules.dune))
+
+(subdir
+ gen/coverage/typing/templates/functorize/archive_deps
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../../../tests/coverage/typing/templates/functorize/archive_deps))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../../tests/coverage/typing/templates/functorize/archive_deps))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/templates/functorize/archive_deps
+ (copy_files
+  (only_sources true)
+  (files
+   "../../../../../../tests/coverage/typing/templates/functorize/archive_deps/*"))
+ (dynamic_include
+  ../../../../../../gen/coverage/typing/templates/functorize/archive_deps/rules.dune))
+
+(subdir
+ gen/coverage/typing/templates/functorize/bad_deps
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../../../tests/coverage/typing/templates/functorize/bad_deps))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../../tests/coverage/typing/templates/functorize/bad_deps))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/templates/functorize/bad_deps
+ (copy_files
+  (only_sources true)
+  (files
+   "../../../../../../tests/coverage/typing/templates/functorize/bad_deps/*"))
+ (dynamic_include
+  ../../../../../../gen/coverage/typing/templates/functorize/bad_deps/rules.dune))
+
+(subdir
+ gen/coverage/typing/templates/functorize/bad_input
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../../../tests/coverage/typing/templates/functorize/bad_input))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../../tests/coverage/typing/templates/functorize/bad_input))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/templates/functorize/bad_input
+ (copy_files
+  (only_sources true)
+  (files
+   "../../../../../../tests/coverage/typing/templates/functorize/bad_input/*"))
+ (dynamic_include
+  ../../../../../../gen/coverage/typing/templates/functorize/bad_input/rules.dune))
+
+(subdir
+ gen/coverage/typing/templates/functorize/complete_arg
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../../../tests/coverage/typing/templates/functorize/complete_arg))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../../tests/coverage/typing/templates/functorize/complete_arg))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/templates/functorize/complete_arg
+ (copy_files
+  (only_sources true)
+  (files
+   "../../../../../../tests/coverage/typing/templates/functorize/complete_arg/*"))
+ (dynamic_include
+  ../../../../../../gen/coverage/typing/templates/functorize/complete_arg/rules.dune))
+
+(subdir
+ gen/coverage/typing/templates/functorize/crc_mismatch
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../../../tests/coverage/typing/templates/functorize/crc_mismatch))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../../tests/coverage/typing/templates/functorize/crc_mismatch))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/templates/functorize/crc_mismatch
+ (copy_files
+  (only_sources true)
+  (files
+   "../../../../../../tests/coverage/typing/templates/functorize/crc_mismatch/*"))
+ (dynamic_include
+  ../../../../../../gen/coverage/typing/templates/functorize/crc_mismatch/rules.dune))
+
+(subdir
+ gen/coverage/typing/templates/functorize/dunelike
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../../../tests/coverage/typing/templates/functorize/dunelike))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../../tests/coverage/typing/templates/functorize/dunelike))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/templates/functorize/dunelike
+ (copy_files
+  (only_sources true)
+  (files
+   "../../../../../../tests/coverage/typing/templates/functorize/dunelike/*"))
+ (dynamic_include
+  ../../../../../../gen/coverage/typing/templates/functorize/dunelike/rules.dune))
+
+(subdir
+ gen/coverage/typing/templates/functorize/instance_arg
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../../../tests/coverage/typing/templates/functorize/instance_arg))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../../tests/coverage/typing/templates/functorize/instance_arg))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/templates/functorize/instance_arg
+ (copy_files
+  (only_sources true)
+  (files
+   "../../../../../../tests/coverage/typing/templates/functorize/instance_arg/*"))
+ (dynamic_include
+  ../../../../../../gen/coverage/typing/templates/functorize/instance_arg/rules.dune))
+
+(subdir
+ gen/coverage/typing/templates/functorize/missing_impl
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../../../tests/coverage/typing/templates/functorize/missing_impl))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../../tests/coverage/typing/templates/functorize/missing_impl))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/templates/functorize/missing_impl
+ (copy_files
+  (only_sources true)
+  (files
+   "../../../../../../tests/coverage/typing/templates/functorize/missing_impl/*"))
+ (dynamic_include
+  ../../../../../../gen/coverage/typing/templates/functorize/missing_impl/rules.dune))
+
+(subdir
+ gen/coverage/typing/templates/functorize/module_alias
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../../../tests/coverage/typing/templates/functorize/module_alias))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../../tests/coverage/typing/templates/functorize/module_alias))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/templates/functorize/module_alias
+ (copy_files
+  (only_sources true)
+  (files
+   "../../../../../../tests/coverage/typing/templates/functorize/module_alias/*"))
+ (dynamic_include
+  ../../../../../../gen/coverage/typing/templates/functorize/module_alias/rules.dune))
+
+(subdir
+ gen/coverage/typing/templates/functorize/multi_instances
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../../../tests/coverage/typing/templates/functorize/multi_instances))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../../tests/coverage/typing/templates/functorize/multi_instances))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/templates/functorize/multi_instances
+ (copy_files
+  (only_sources true)
+  (files
+   "../../../../../../tests/coverage/typing/templates/functorize/multi_instances/*"))
+ (dynamic_include
+  ../../../../../../gen/coverage/typing/templates/functorize/multi_instances/rules.dune))
+
+(subdir
+ gen/coverage/typing/templates/functorize/nested_static
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../../../tests/coverage/typing/templates/functorize/nested_static))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../../tests/coverage/typing/templates/functorize/nested_static))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/templates/functorize/nested_static
+ (copy_files
+  (only_sources true)
+  (files
+   "../../../../../../tests/coverage/typing/templates/functorize/nested_static/*"))
+ (dynamic_include
+  ../../../../../../gen/coverage/typing/templates/functorize/nested_static/rules.dune))
+
+(subdir
+ gen/coverage/typing/templates/functorize/partial_deps
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../../../tests/coverage/typing/templates/functorize/partial_deps))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../../tests/coverage/typing/templates/functorize/partial_deps))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/templates/functorize/partial_deps
+ (copy_files
+  (only_sources true)
+  (files
+   "../../../../../../tests/coverage/typing/templates/functorize/partial_deps/*"))
+ (dynamic_include
+  ../../../../../../gen/coverage/typing/templates/functorize/partial_deps/rules.dune))
+
+(subdir
+ gen/coverage/typing/templates/functorize/shared_dep
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../../../tests/coverage/typing/templates/functorize/shared_dep))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../../tests/coverage/typing/templates/functorize/shared_dep))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/templates/functorize/shared_dep
+ (copy_files
+  (only_sources true)
+  (files
+   "../../../../../../tests/coverage/typing/templates/functorize/shared_dep/*"))
+ (dynamic_include
+  ../../../../../../gen/coverage/typing/templates/functorize/shared_dep/rules.dune))
+
+(subdir
+ gen/coverage/typing/templates/functorize/unmentionable
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../../../tests/coverage/typing/templates/functorize/unmentionable))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../../tests/coverage/typing/templates/functorize/unmentionable))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/templates/functorize/unmentionable
+ (copy_files
+  (only_sources true)
+  (files
+   "../../../../../../tests/coverage/typing/templates/functorize/unmentionable/*"))
+ (dynamic_include
+  ../../../../../../gen/coverage/typing/templates/functorize/unmentionable/rules.dune))
+
+(subdir
+ gen/coverage/typing/templates/functorize/uses_plain
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../../../tests/coverage/typing/templates/functorize/uses_plain))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../../tests/coverage/typing/templates/functorize/uses_plain))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/templates/functorize/uses_plain
+ (copy_files
+  (only_sources true)
+  (files
+   "../../../../../../tests/coverage/typing/templates/functorize/uses_plain/*"))
+ (dynamic_include
+  ../../../../../../gen/coverage/typing/templates/functorize/uses_plain/rules.dune))
+
+(subdir
+ gen/coverage/typing/templates/phantom_arg_reveal
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../../tests/coverage/typing/templates/phantom_arg_reveal))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../tests/coverage/typing/templates/phantom_arg_reveal))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/templates/phantom_arg_reveal
+ (copy_files
+  (only_sources true)
+  (files
+   "../../../../../tests/coverage/typing/templates/phantom_arg_reveal/*"))
+ (dynamic_include
+  ../../../../../gen/coverage/typing/templates/phantom_arg_reveal/rules.dune))
+
+(subdir
+ gen/coverage/typing/tool-ocaml-annot
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/tool-ocaml-annot))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/tool-ocaml-annot))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/tool-ocaml-annot
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/tool-ocaml-annot/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/tool-ocaml-annot/rules.dune))
+
+(subdir
+ gen/coverage/typing/tool-ocamlc-open
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/tool-ocamlc-open))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/tool-ocamlc-open))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/tool-ocamlc-open
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/tool-ocamlc-open/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/tool-ocamlc-open/rules.dune))
+
+(subdir
+ gen/coverage/typing/tool-toplevel
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/tool-toplevel))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/tool-toplevel))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/tool-toplevel
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/tool-toplevel/*"))
+ (dynamic_include ../../../../gen/coverage/typing/tool-toplevel/rules.dune))
+
+(subdir
+ gen/coverage/typing/tool-toplevel/known-bugs
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../../tests/coverage/typing/tool-toplevel/known-bugs))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../tests/coverage/typing/tool-toplevel/known-bugs))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/tool-toplevel/known-bugs
+ (copy_files
+  (only_sources true)
+  (files "../../../../../tests/coverage/typing/tool-toplevel/known-bugs/*"))
+ (dynamic_include
+  ../../../../../gen/coverage/typing/tool-toplevel/known-bugs/rules.dune))
+
+(subdir
+ gen/coverage/typing/translprim
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/translprim))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/translprim))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/translprim
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/translprim/*"))
+ (dynamic_include ../../../../gen/coverage/typing/translprim/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-abstract-kinds
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree ../../../../tests/coverage/typing/typing-abstract-kinds))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-abstract-kinds))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-abstract-kinds
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-abstract-kinds/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-abstract-kinds/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-abstract-kinds-missing-cmi
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../tests/coverage/typing/typing-abstract-kinds-missing-cmi))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-abstract-kinds-missing-cmi))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-abstract-kinds-missing-cmi
+ (copy_files
+  (only_sources true)
+  (files
+   "../../../../tests/coverage/typing/typing-abstract-kinds-missing-cmi/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-abstract-kinds-missing-cmi/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-core-bugs
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-core-bugs))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-core-bugs))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-core-bugs
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-core-bugs/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-core-bugs/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-extensions
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-extensions))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-extensions))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-extensions
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-extensions/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-extensions/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-external
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-external))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-external))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-external
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-external/*"))
+ (dynamic_include ../../../../gen/coverage/typing/typing-external/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-fstclassmod
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-fstclassmod))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-fstclassmod))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-fstclassmod
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-fstclassmod/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-fstclassmod/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-gadts
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-gadts))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-gadts))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-gadts
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-gadts/*"))
+ (dynamic_include ../../../../gen/coverage/typing/typing-gadts/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-hidden-predef
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-hidden-predef))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-hidden-predef))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-hidden-predef
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-hidden-predef/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-hidden-predef/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-implicit-source-positions
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../tests/coverage/typing/typing-implicit-source-positions))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-implicit-source-positions))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-implicit-source-positions
+ (copy_files
+  (only_sources true)
+  (files
+   "../../../../tests/coverage/typing/typing-implicit-source-positions/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-implicit-source-positions/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-implicit_unpack
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree ../../../../tests/coverage/typing/typing-implicit_unpack))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-implicit_unpack))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-implicit_unpack
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-implicit_unpack/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-implicit_unpack/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-jkind-bounds
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-jkind-bounds))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-jkind-bounds))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-jkind-bounds
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-jkind-bounds/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-jkind-bounds/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-jkind-bounds/regression-tests
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../../tests/coverage/typing/typing-jkind-bounds/regression-tests))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../tests/coverage/typing/typing-jkind-bounds/regression-tests))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-jkind-bounds/regression-tests
+ (copy_files
+  (only_sources true)
+  (files
+   "../../../../../tests/coverage/typing/typing-jkind-bounds/regression-tests/*"))
+ (dynamic_include
+  ../../../../../gen/coverage/typing/typing-jkind-bounds/regression-tests/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-jkind-bounds/subsumption
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../../tests/coverage/typing/typing-jkind-bounds/subsumption))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../tests/coverage/typing/typing-jkind-bounds/subsumption))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-jkind-bounds/subsumption
+ (copy_files
+  (only_sources true)
+  (files
+   "../../../../../tests/coverage/typing/typing-jkind-bounds/subsumption/*"))
+ (dynamic_include
+  ../../../../../gen/coverage/typing/typing-jkind-bounds/subsumption/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-jkind-bounds/verbosity
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../../tests/coverage/typing/typing-jkind-bounds/verbosity))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../../tests/coverage/typing/typing-jkind-bounds/verbosity))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-jkind-bounds/verbosity
+ (copy_files
+  (only_sources true)
+  (files
+   "../../../../../tests/coverage/typing/typing-jkind-bounds/verbosity/*"))
+ (dynamic_include
+  ../../../../../gen/coverage/typing/typing-jkind-bounds/verbosity/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-labeled-tuples
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree ../../../../tests/coverage/typing/typing-labeled-tuples))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-labeled-tuples))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-labeled-tuples
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-labeled-tuples/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-labeled-tuples/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-labels
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-labels))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-labels))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-labels
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-labels/*"))
+ (dynamic_include ../../../../gen/coverage/typing/typing-labels/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-layouts
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-layouts))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-layouts))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-layouts
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-layouts/*"))
+ (dynamic_include ../../../../gen/coverage/typing/typing-layouts/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-layouts-address-patterns
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../tests/coverage/typing/typing-layouts-address-patterns))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-layouts-address-patterns))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-layouts-address-patterns
+ (copy_files
+  (only_sources true)
+  (files
+   "../../../../tests/coverage/typing/typing-layouts-address-patterns/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-layouts-address-patterns/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-layouts-addressable
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree ../../../../tests/coverage/typing/typing-layouts-addressable))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-layouts-addressable))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-layouts-addressable
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-layouts-addressable/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-layouts-addressable/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-layouts-arrays
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree ../../../../tests/coverage/typing/typing-layouts-arrays))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-layouts-arrays))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-layouts-arrays
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-layouts-arrays/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-layouts-arrays/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-layouts-bits16
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree ../../../../tests/coverage/typing/typing-layouts-bits16))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-layouts-bits16))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-layouts-bits16
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-layouts-bits16/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-layouts-bits16/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-layouts-bits32
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree ../../../../tests/coverage/typing/typing-layouts-bits32))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-layouts-bits32))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-layouts-bits32
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-layouts-bits32/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-layouts-bits32/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-layouts-bits8
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-layouts-bits8))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-layouts-bits8))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-layouts-bits8
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-layouts-bits8/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-layouts-bits8/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-layouts-block-indices
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../tests/coverage/typing/typing-layouts-block-indices))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-layouts-block-indices))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-layouts-block-indices
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-layouts-block-indices/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-layouts-block-indices/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-layouts-box
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-layouts-box))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-layouts-box))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-layouts-box
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-layouts-box/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-layouts-box/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-layouts-caml-modify
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree ../../../../tests/coverage/typing/typing-layouts-caml-modify))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-layouts-caml-modify))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-layouts-caml-modify
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-layouts-caml-modify/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-layouts-caml-modify/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-layouts-err-msg
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree ../../../../tests/coverage/typing/typing-layouts-err-msg))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-layouts-err-msg))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-layouts-err-msg
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-layouts-err-msg/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-layouts-err-msg/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-layouts-float32
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree ../../../../tests/coverage/typing/typing-layouts-float32))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-layouts-float32))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-layouts-float32
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-layouts-float32/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-layouts-float32/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-layouts-float64
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree ../../../../tests/coverage/typing/typing-layouts-float64))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-layouts-float64))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-layouts-float64
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-layouts-float64/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-layouts-float64/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-layouts-gadt-sort-var
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../tests/coverage/typing/typing-layouts-gadt-sort-var))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-layouts-gadt-sort-var))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-layouts-gadt-sort-var
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-layouts-gadt-sort-var/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-layouts-gadt-sort-var/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-layouts-missing-cmi
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree ../../../../tests/coverage/typing/typing-layouts-missing-cmi))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-layouts-missing-cmi))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-layouts-missing-cmi
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-layouts-missing-cmi/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-layouts-missing-cmi/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-layouts-or-null
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree ../../../../tests/coverage/typing/typing-layouts-or-null))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-layouts-or-null))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-layouts-or-null
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-layouts-or-null/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-layouts-or-null/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-layouts-products
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree ../../../../tests/coverage/typing/typing-layouts-products))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-layouts-products))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-layouts-products
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-layouts-products/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-layouts-products/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-layouts-scannable
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree ../../../../tests/coverage/typing/typing-layouts-scannable))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-layouts-scannable))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-layouts-scannable
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-layouts-scannable/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-layouts-scannable/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-layouts-untagged-immediate
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree
+    ../../../../tests/coverage/typing/typing-layouts-untagged-immediate))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-layouts-untagged-immediate))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-layouts-untagged-immediate
+ (copy_files
+  (only_sources true)
+  (files
+   "../../../../tests/coverage/typing/typing-layouts-untagged-immediate/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-layouts-untagged-immediate/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-layouts-vec128
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree ../../../../tests/coverage/typing/typing-layouts-vec128))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-layouts-vec128))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-layouts-vec128
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-layouts-vec128/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-layouts-vec128/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-layouts-void
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-layouts-void))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-layouts-void))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-layouts-void
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-layouts-void/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-layouts-void/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-local
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-local))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-local))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-local
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-local/*"))
+ (dynamic_include ../../../../gen/coverage/typing/typing-local/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-misc
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-misc))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-misc))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-misc
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-misc/*"))
+ (dynamic_include ../../../../gen/coverage/typing/typing-misc/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-missing-cmi
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-missing-cmi))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-missing-cmi))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-missing-cmi
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-missing-cmi/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-missing-cmi/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-missing-cmi-3
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-missing-cmi-3))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-missing-cmi-3))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-missing-cmi-3
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-missing-cmi-3/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-missing-cmi-3/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-modal-kinds
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-modal-kinds))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-modal-kinds))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-modal-kinds
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-modal-kinds/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-modal-kinds/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-mode-polymorphism
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree ../../../../tests/coverage/typing/typing-mode-polymorphism))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-mode-polymorphism))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-mode-polymorphism
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-mode-polymorphism/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-mode-polymorphism/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-modes
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-modes))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-modes))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-modes
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-modes/*"))
+ (dynamic_include ../../../../gen/coverage/typing/typing-modes/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-modules
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-modules))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-modules))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-modules
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-modules/*"))
+ (dynamic_include ../../../../gen/coverage/typing/typing-modules/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-objects
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-objects))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-objects))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-objects
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-objects/*"))
+ (dynamic_include ../../../../gen/coverage/typing/typing-objects/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-ocamlc-i
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-ocamlc-i))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-ocamlc-i))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-ocamlc-i
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-ocamlc-i/*"))
+ (dynamic_include ../../../../gen/coverage/typing/typing-ocamlc-i/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-poly
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-poly))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-poly))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-poly
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-poly/*"))
+ (dynamic_include ../../../../gen/coverage/typing/typing-poly/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-polyvariants-bugs
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps
+   (source_tree ../../../../tests/coverage/typing/typing-polyvariants-bugs))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-polyvariants-bugs))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-polyvariants-bugs
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-polyvariants-bugs/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-polyvariants-bugs/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-private
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-private))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-private))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-private
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-private/*"))
+ (dynamic_include ../../../../gen/coverage/typing/typing-private/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-recmod
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-recmod))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-recmod))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-recmod
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-recmod/*"))
+ (dynamic_include ../../../../gen/coverage/typing/typing-recmod/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-recordarg
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-recordarg))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-recordarg))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-recordarg
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-recordarg/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-recordarg/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-recovery
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-recovery))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-recovery))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-recovery
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-recovery/*"))
+ (dynamic_include ../../../../gen/coverage/typing/typing-recovery/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-separability
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-separability))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-separability))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-separability
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-separability/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-separability/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-short-paths
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-short-paths))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-short-paths))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-short-paths
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-short-paths/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-short-paths/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-sigsubst
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-sigsubst))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-sigsubst))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-sigsubst
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-sigsubst/*"))
+ (dynamic_include ../../../../gen/coverage/typing/typing-sigsubst/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-simd
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-simd))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-simd))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-simd
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-simd/*"))
+ (dynamic_include ../../../../gen/coverage/typing/typing-simd/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-small-numbers
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-small-numbers))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-small-numbers))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-small-numbers
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-small-numbers/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-small-numbers/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-unboxed
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-unboxed))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-unboxed))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-unboxed
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-unboxed/*"))
+ (dynamic_include ../../../../gen/coverage/typing/typing-unboxed/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-unboxed-types
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-unboxed-types))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-unboxed-types))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-unboxed-types
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-unboxed-types/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-unboxed-types/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-unicode
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-unicode))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-unicode))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-unicode
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-unicode/*"))
+ (dynamic_include ../../../../gen/coverage/typing/typing-unicode/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-unique
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-unique))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-unique))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-unique
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-unique/*"))
+ (dynamic_include ../../../../gen/coverage/typing/typing-unique/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-warnings
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-warnings))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-warnings))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-warnings
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-warnings/*"))
+ (dynamic_include ../../../../gen/coverage/typing/typing-warnings/rules.dune))
+
+(subdir
+ gen/coverage/typing/typing-zero-alloc
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/typing-zero-alloc))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/typing-zero-alloc))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/typing-zero-alloc
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/typing-zero-alloc/*"))
+ (dynamic_include
+  ../../../../gen/coverage/typing/typing-zero-alloc/rules.dune))
+
+(subdir
+ gen/coverage/typing/warnings
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/coverage/typing/warnings))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/coverage/typing/warnings))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/coverage/typing/warnings
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/coverage/typing/warnings/*"))
+ (dynamic_include ../../../../gen/coverage/typing/warnings/rules.dune))
+
+(subdir
  gen/cxx-api
  (rule
   (target rules.dune)
@@ -1860,6 +5571,32 @@
   (only_sources true)
   (files "../../../tests/layout_poly/module_dynamic/*"))
  (dynamic_include ../../../gen/layout_poly/module_dynamic/rules.dune))
+
+(subdir
+ gen/layout_poly/static_attribute
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../tests/layout_poly/static_attribute))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../tests/layout_poly/static_attribute))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/layout_poly/static_attribute
+ (copy_files
+  (only_sources true)
+  (files "../../../tests/layout_poly/static_attribute/*"))
+ (dynamic_include ../../../gen/layout_poly/static_attribute/rules.dune))
 
 (subdir
  gen/layout_poly/transitive_deps
@@ -4702,6 +8439,30 @@
  (dynamic_include ../../gen/output-complete-obj/rules.dune))
 
 (subdir
+ gen/oxpect
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../tests/oxpect))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../tests/oxpect))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/oxpect
+ (copy_files (only_sources true) (files "../../tests/oxpect/*"))
+ (dynamic_include ../../gen/oxpect/rules.dune))
+
+(subdir
  gen/packs/basic
  (rule
   (target rules.dune)
@@ -6950,6 +10711,33 @@
  (dynamic_include ../../../../gen/templates/functorize/shared_dep/rules.dune))
 
 (subdir
+ gen/templates/functorize/unmentionable
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/templates/functorize/unmentionable))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/templates/functorize/unmentionable))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/templates/functorize/unmentionable
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/templates/functorize/unmentionable/*"))
+ (dynamic_include
+  ../../../../gen/templates/functorize/unmentionable/rules.dune))
+
+(subdir
  gen/templates/functorize/uses_plain
  (rule
   (target rules.dune)
@@ -7746,6 +11534,30 @@
  run/tool-ocamlfilt
  (copy_files (only_sources true) (files "../../tests/tool-ocamlfilt/*"))
  (dynamic_include ../../gen/tool-ocamlfilt/rules.dune))
+
+(subdir
+ gen/tool-ocamllaws
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../tests/tool-ocamllaws))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../tests/tool-ocamllaws))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/tool-ocamllaws
+ (copy_files (only_sources true) (files "../../tests/tool-ocamllaws/*"))
+ (dynamic_include ../../gen/tool-ocamllaws/rules.dune))
 
 (subdir
  gen/tool-ocamlobjinfo

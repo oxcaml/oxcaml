@@ -1,0 +1,3 @@
+unify [< `A of 'a ] with its copy [< `A of 'b ]: true
+  'a and 'b unified: false
+is_moregeneral [ `A ] [ `A ] (`B absent from both): true

@@ -1,0 +1,12 @@
+S: true false
+c: true false
+ct: true false
+after a lookup of f with use true: ""
+after a lookup of f with use false: "File \"test.ml\", line 5, characters 11-18:\nWarning 69 [unused-field]: unused record field \"f\".\n"
+
+File "_none_", line 1:
+Error: Cannot find the compiled interface for "Env_queries_missing",
+       referenced from "Loader", referenced from "First"
+persistent in the summary: Bar Foo; after forgetting them: 
+keeping Foo: Foo
+opaque: before false, after true

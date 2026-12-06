@@ -1,0 +1,1 @@
+external f : Uses_unavailable.s -> unit = "f"

@@ -1,0 +1,26 @@
+constructors: 10 patterns, 0 failures
+variants: 8 patterns, 0 failures
+constants: 6 patterns, 0 failures
+floats: 5 patterns, 0 failures
+strings: 4 patterns, 0 failures
+lazy: lub lazy _ lazy _ has type bool
+lazy: 5 patterns, 11 failures
+tuples: 6 patterns, 0 failures
+labeled tuples: 4 patterns, 0 failures
+unboxed tuples: 4 patterns, 0 failures
+records: 11 patterns, 0 failures
+unboxed records: 4 patterns, 0 failures
+unboxed booleans: 3 patterns, 0 failures
+arrays: 7 patterns, 0 failures
+immutable arrays: 4 patterns, 0 failures
+le_pat ((true, Some `A) | (true, Some `A)) (false, Some `C) = true
+le_pat ((true, [| `A |]) | (true, [| `A |])) (false, [| `C |]) = true
+le_pat ((true, (`A, `A)) | (true, (`A, `A))) (false, (`A, `C)) = true
+le_pat ((true, (`A, `A)) | (true, (`A, `A))) (false, (`C, `A)) = true
+le_pat ((true, { f = `A }) | (true, { f = `A })) (false, { f = `C }) = true
+le_pat ((true, #{ g = `A; h = _ }) | (true, #{ g = `A; h = _ })) (false, #{ g = `C; h = _ }) = true
+le_pat ((true, lazy `A) | (true, lazy `A)) (false, lazy `C) = true
+le_pat ((true, `A) | (true, `A)) (false, (`C as _x)) = true
+le_pat ((true, `A) | (true, `A)) (false, (`C | `C)) = true
+le_pat ((`A, true) | (`A, true)) (`C, false) = true
+le_pat ((`A, _) | (`C, true)) (_, false) = true

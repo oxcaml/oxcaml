@@ -1,0 +1,26 @@
+(tests
+ (names
+  type_scheme_queries_test)
+ (libraries ocamlfrontend)
+ (deps type_scheme_queries_test.exe)
+ (action
+  (run sh %{dep:../quiet.sh} %{test})))
+
+; Coverage (make oxmut-coverage, see HACKING.ox.adoc): a run of each test
+; with the instrumented compiler libraries records its coverage in
+; <test>.hits. Written by oxcaml/tests/typing/coverage_dune.py.
+
+(rule
+ (alias oxmut-coverage)
+ (targets type_scheme_queries_test.hits type_scheme_queries_test.cov-output)
+ (deps type_scheme_queries_test.exe type_scheme_queries_test.expected)
+ (action
+  (progn
+   (write-file type_scheme_queries_test.hits "#test\toxcaml/tests/typing/ctype_relations/type_scheme_queries_test.ml\n")
+   (with-stdout-to
+    type_scheme_queries_test.cov-output
+    (setenv
+     OXMUT_COVERAGE_FILE
+     type_scheme_queries_test.hits
+     (run sh %{dep:../quiet.sh} type_scheme_queries_test.exe)))
+   (diff type_scheme_queries_test.expected type_scheme_queries_test.cov-output))))

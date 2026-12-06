@@ -1,0 +1,4 @@
+reduce S: a signature
+reduce sig end: none
+reduce alias to M: a signature
+no code needed: M true, V false

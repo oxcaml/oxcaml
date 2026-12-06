@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 open Asttypes
 open Typedtree
 
@@ -649,7 +651,8 @@ let module_coercion sub = function
       sub.location sub pc_loc;
       sub.env sub pc_env
   | Tcoerce_kindtemplate _ -> ()
-  | Tcoerce_invalid -> ()
+  (* Only consistency checks build [Tcoerce_invalid], and they discard it. *)
+  | Tcoerce_invalid -> () [@untested]
 
 let module_expr sub {mod_loc; mod_desc; mod_mode; mod_env; mod_attributes; _} =
   sub.location sub mod_loc;

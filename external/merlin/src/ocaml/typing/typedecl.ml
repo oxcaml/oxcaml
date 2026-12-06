@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (**** Typing of type definitions ****)
 
 open Misc
@@ -179,6 +181,7 @@ end = struct
 
   let log_or_raise loc err =
     Typing_recovery.log_or_raise (In_context (loc, err))
+      [@untested "unused"]
 
   let () =
     Typing_recovery.register_recoverable (function
@@ -487,12 +490,13 @@ let update_type temp_env env id loc =
       in
       delayed_jkind_checks
     | None -> Misc.fatal_error "Typedecl.update_type"
+        [@untested] (* [enter_type] gives every temporary decl a manifest *)
   in
   let path = Path.Pident id in
   let decl = Env.find_type path temp_env in
   let checks = unify_manifest env decl.type_manifest path decl.type_params in
   match decl.type_unboxed_version with
-  | None -> checks
+  | None -> checks [@untested] (* and an unboxed version *)
   | Some { type_manifest; type_params; _ } ->
     let checks_from_unboxed_version =
       unify_manifest env type_manifest (Path.unboxed_version path) type_params
@@ -544,7 +548,7 @@ let is_fixed_type sd =
 let set_private_row env loc p decl =
   let tm =
     match decl.type_manifest with
-      None -> assert false
+      None -> assert false (* [is_fixed_type decl] *)
     | Some t -> Ctype.expand_head env t
   in
   let rv =
@@ -566,7 +570,7 @@ let set_private_row env loc p decl =
           (* a syntactically open object was closed by a constraint *)
           Error.log_and_raise loc (Invalid_private_row_declaration tm);
         r
-    | _ -> assert false
+    | _ -> assert false (* [is_fixed_type decl] *)
   in
   set_type_desc rv (Tconstr (p, decl.type_params, ref Mnil))
 
@@ -789,7 +793,8 @@ let verify_unboxed_attr unboxed_attr sdecl =
     | Ptype_abstract    -> bad "it is abstract"
     | Ptype_open        -> bad "extensible variant types cannot be unboxed"
     | Ptype_record fields -> begin match fields with
-        | [] -> bad "it has no fields"
+        | [] -> bad "it has no fields" [@untested]
+          (* records are not empty, see [Ast_invariants] *)
         | _::_::_ -> bad "it has more than one field"
         | [{pld_mutable = Mutable}] -> bad "it is mutable"
         | [{pld_mutable = Immutable; _}] -> ()
@@ -976,7 +981,9 @@ let check_imprecise_type_param_annotation env (cty, _) annotated_jkind =
       let name =
         match name_opt with
         | Some name -> Pprintast.tyvar_of_name name
-        | None -> "anonymous type parameter"
+        | None -> "anonymous type parameter" [@untested]
+          (* an anonymous parameter can't be constrained, so its kind is the
+             annotated one *)
       in
       Location.prerr_warning cty.ctyp_loc
         (Warnings.Imprecise_kind_annotation {
@@ -1199,7 +1206,8 @@ let transl_declaration env sdecl (id, uid) =
                    | Cstr_tuple [arg] -> Some arg
                    | Cstr_tuple (_ :: _ :: _) | Cstr_record _ ->
                      Misc.fatal_error
-                       "Invalid constructor for Variant_with_null")
+                       "Invalid constructor for Variant_with_null" [@untested])
+                       (* checked by [check_or_null_variant_shape] *)
                 cstrs
             in
             begin match unary_args with
@@ -1320,6 +1328,7 @@ let transl_declaration env sdecl (id, uid) =
             | Error _ ->
               Misc.fatal_error
                 "Typedecl.transl_declaration: abstract jkind_default"
+              [@untested] (* [jkind_default] is a product of [any]s *)
           in
           Jkind.set_layout jkind default_layout
         | _ -> jkind
@@ -1364,7 +1373,7 @@ let transl_declaration env sdecl (id, uid) =
       let p, _ =
         try Env.find_type_by_name
               (Longident.Lident(Ident.name id ^ "#row")) env
-        with Not_found -> assert false
+        with Not_found -> assert false (* added for fixed types *)
       in
       set_private_row env sdecl.ptype_loc p decl
     end;
@@ -1428,8 +1437,10 @@ let record_has_float_boxed = function
   | Record_float | Record_ufloat -> false
   | Record_dummy _ ->
     fatal_error "record_has_float_boxed: unexpected dummy representation"
+    [@untested] (* only called on results of [compute_record_repr] *)
   | Record_undetermined | Record_variable _ ->
     fatal_error "record_has_float_boxed: unexpected variable representation"
+    [@untested] (* likewise *)
 
 let record_has_atomic_field lbls =
   List.exists
@@ -1448,6 +1459,7 @@ let record_gets_unboxed_version lbls repr =
   | Record_variable _ ->
     fatal_error
       "record_gets_unboxed_version: unexpected variable representation"
+    [@untested] (* [Record_variable] is never in a declaration *)
 
 let gets_unboxed_version decl =
   (* This must be kept in sync with the match in [derive_unboxed_version] *)
@@ -1505,6 +1517,7 @@ let derive_unboxed_version env path_in_group_has_unboxed_version decl =
         | None ->
           try Option.is_some (Env.find_type path env).type_unboxed_version with
           | Not_found -> Misc.fatal_error "Typedecl.derive_unboxed_versions"
+            [@untested] (* the manifest's path was found in [env] *)
       in
       match decl.type_manifest with
       | None -> None
@@ -1574,7 +1587,10 @@ let remove_unboxed_versions decls =
       | true, false ->
         Path.Set.add (Pident id) removed,
         (id, { d with type_unboxed_version = None })
-      | false, true -> Misc.fatal_error "Typedecl.remove_unboxed_versions")
+      | false, true -> Misc.fatal_error "Typedecl.remove_unboxed_versions"
+        [@untested])
+        (* the representations of records that were not given an unboxed
+           version are float records: see [compute_record_kind] *)
     Path.Set.empty decls
 
 (* Generalize a type declaration *)
@@ -1637,7 +1653,7 @@ let rec check_constraints_rec env loc visited ty =
 
 let check_constraints_labels env visited l pl =
   let rec get_loc name = function
-      [] -> assert false
+      [] -> assert false (* the labels of [sdecl] *)
     | pld :: tl ->
         if name = pld.pld_name.txt then pld.pld_type.ptyp_loc
         else get_loc name tl
@@ -1664,7 +1680,7 @@ let check_constraints env sdecl (_, decl) =
           Ptype_variant pl -> pl
       | Ptype_record _ | Ptype_record_unboxed_product _ | Ptype_abstract
       | Ptype_open ->
-          assert false
+          assert false (* [decl] is a variant, as [sdecl] *)
       in
       let pl = find_pl sdecl.ptype_kind in
       let pl_index =
@@ -1688,7 +1704,7 @@ let check_constraints env sdecl (_, decl) =
                 styl tyl
           | Cstr_record tyl, Pcstr_record styl ->
               check_constraints_labels env visited tyl styl
-          | _ -> assert false
+          | _ -> assert false (* the arguments of [sdecl] *)
           end;
           match pcd_res, cd_res with
           | Some sr, Some r ->
@@ -1701,7 +1717,7 @@ let check_constraints env sdecl (_, decl) =
         | Ptype_record pl -> pl
         | Ptype_record_unboxed_product _ | Ptype_variant _ | Ptype_abstract
         | Ptype_open ->
-          assert false
+          assert false (* [decl] is a record, as [sdecl] *)
       in
       let pl = find_pl sdecl.ptype_kind in
       check_constraints_labels env visited l pl
@@ -1709,7 +1725,7 @@ let check_constraints env sdecl (_, decl) =
       let find_pl = function
         | Ptype_record_unboxed_product pl -> pl
         | Ptype_record _ | Ptype_variant _ | Ptype_abstract | Ptype_open ->
-          assert false
+          assert false (* likewise *)
       in
       let pl = find_pl sdecl.ptype_kind in
       check_constraints_labels env visited l pl
@@ -1719,7 +1735,9 @@ let check_constraints env sdecl (_, decl) =
   | None -> ()
   | Some ty ->
       let sty =
-        match sdecl.ptype_manifest with Some sty -> sty | _ -> assert false
+        match sdecl.ptype_manifest with
+        | Some sty -> sty
+        | _ -> assert false
       in
       check_constraints_rec env sty.ptyp_loc visited ty
   end
@@ -1792,7 +1810,8 @@ let narrow_to_manifest_jkind env loc path decl =
         if !Clflags.ikinds_debug then
           Format.eprintf
             "[ikind-narrow] path=%a branch=ikind_sub_jkind_l@."
-            (Format_doc.compat Path.print) path;
+            (Format_doc.compat Path.print) path [@untested];
+            (* debugging output *)
         (* When ikinds are enabled, we keep [decl.type_jkind] in left/Best
            form, so [try_allow_r] returns [None] and we route through Ikind.
            We also fall back here when [decl.type_jkind] cannot allow-right
@@ -1816,13 +1835,13 @@ let narrow_to_manifest_jkind env loc path decl =
              if !Clflags.ikinds_debug then
                Format.eprintf
                  "[ikind-narrow] path=%a branch=ikind_sub_jkind_l error@."
-                 (Format_doc.compat Path.print) path;
+                 (Format_doc.compat Path.print) path [@untested];
              Error.log_and_raise loc (Jkind_mismatch_of_type (env, ty, v)))
     | Some type_jkind ->
         if !Clflags.ikinds_debug then
           Format.eprintf
             "[ikind-narrow] path=%a branch=constrain_type_jkind@."
-            (Format_doc.compat Path.print) path;
+            (Format_doc.compat Path.print) path [@untested];
         (* Legacy path: refine via [constrain_type_jkind] when ikinds disabled
            and we can allow-right. *)
         (match Ctype.constrain_type_jkind env ty type_jkind with
@@ -1831,7 +1850,7 @@ let narrow_to_manifest_jkind env loc path decl =
              if !Clflags.ikinds_debug then
                Format.eprintf
                  "[ikind-narrow] path=%a branch=constrain_type_jkind error@."
-                 (Format_doc.compat Path.print) path;
+                 (Format_doc.compat Path.print) path [@untested];
              Error.log_and_raise loc
                (Jkind_mismatch_of_type (env, ty, Jkind_error v)))
     end;
@@ -1883,6 +1902,11 @@ let check_kind_coherence env loc dpath decl =
           Error.log_and_raise loc (Definition_mismatch (ty, env, err))
       with Not_found ->
         Error.log_and_raise loc (Unavailable_type_constructor path)
+        [@untested]
+        (* The manifest of a declaration or a [with] constraint being
+           translated was found in [env]. Otherwise, the declaration is in a
+           recursive module, whose check first fails on a missing manifest in
+           [check_unboxed_recursion]. *)
       end
     | _ -> Error.log_and_raise loc (Definition_mismatch (ty, env, None))
     end
@@ -1976,9 +2000,12 @@ let assert_mixed_product_support =
            (Insufficient_level
               { required_layouts_level; mixed_product_kind }));
     if Config.reserved_header_bits < required_reserved_header_bits then
+      (* Only in runtimes configured with fewer reserved header bits *)
+      begin[@untested]
       Error.log_and_raise loc
         (Illegal_mixed_product
-           (Runtime_support_not_enabled mixed_product_kind));
+           (Runtime_support_not_enabled mixed_product_kind))
+      end;
     if value_prefix_len > max_value_prefix_len then
       Error.log_and_raise loc
         (Illegal_mixed_product
@@ -2259,6 +2286,8 @@ let compute_record_repr
       match shape with
       | Ok (`Mixed x) -> x
       | Ok `Not_mixed | Error _ -> Misc.fatal_error "expected mixed block"
+        [@untested]
+        (* the callers have an unboxed or void field and no [first_any] *)
     in
     Ok (Record_mixed shape)
   in
@@ -2285,14 +2314,17 @@ let compute_record_repr
                           | Vec128 | Vec256 | Vec512 | Mask | Word
                           | Untagged_immediate | Product _)
         | Value_element _ ->
-            Misc.fatal_error "Expected only floats and float64s"
+            Misc.fatal_error "Expected only floats and float64s" [@untested]
+            (* excluded by the summary *)
       in
       let shape =
         List.map
           (fun (repr : Element_repr.t option) ->
             match repr with
             | Some repr -> of_repr repr
-            | None -> Misc.fatal_error "Expected only floats and float64s")
+            | None ->
+              Misc.fatal_error "Expected only floats and float64s" [@untested])
+              (* [~first_any:None] *)
           reprs
         |> Array.of_list
       in
@@ -2331,12 +2363,15 @@ let compute_record_repr
   (* Records with atomic float fields cannot use flat representation *)
   | ~atomic_floats:true, ~first_any:None, .. ->
     if warn && floats && not values
-    then Location.prerr_warning loc Warnings.Atomic_float_record_boxed;
+    then Location.prerr_warning loc Warnings.Atomic_float_record_boxed
+    else () [@untested];
+    (* [warn] is always true, and the records with values are matched above *)
     Ok Record_boxed
   | ~values:false, ~floats:false, ~atomic_floats:false,
       ~float64s:false, ~non_float64_unboxed_fields:false,
       ~voids:false, ~atomic_fields:_, ~first_any:None ->
-    Misc.fatal_error "Typedecl.compute_record_repr: empty record"
+    Misc.fatal_error "Typedecl.compute_record_repr: empty record" [@untested]
+    (* records are not empty, see [Ast_invariants] *)
 
 (* For tracking what types appear in record blocks. All product layouts
    count only as a [non_float64_unboxed_field], even if it's a
@@ -2511,6 +2546,7 @@ let compute_record_kind (type rep) env loc (form : rep record_form)
        these cases can have an [any], we don't need to do anything further. *)
     Misc.fatal_error
       "Typedecl.compute_record_kind: unexpected record representation"
+    [@untested]
 
 let instance_record_representation
       (type rep) ~why ~(old_repres : rep)
@@ -2553,7 +2589,7 @@ let instance_record_representation
             [Variant_with_null] cannot have an inlined record argument. *)
          Misc.fatal_error
            "Typedecl.instance_record_representation: unexpected variant \
-            representation")
+            representation" [@untested])
     | Unboxed_product, Record_unboxed_product_undetermined ->
       Record_unboxed_product_variable (Array.of_list sorts)
     | Legacy,
@@ -2564,7 +2600,8 @@ let instance_record_representation
       (Record_unboxed_product | Record_unboxed_product_variable _) ->
         Misc.fatal_error
           "Typedecl.instance_record_representation: representation already \
-           determined"
+           determined" [@untested]
+          (* only called on undetermined representations *)
   in
   rep
 
@@ -2648,7 +2685,8 @@ let rec update_decl_jkind env dpath decl =
                in
                { cstr with cd_args = Cstr_tuple [{ arg with ca_sort }] }
              | Cstr_tuple (_ :: _ :: _) | Cstr_record _ ->
-               Misc.fatal_error "Invalid constructor for Variant_with_null")
+               Misc.fatal_error "Invalid constructor for Variant_with_null"
+                 [@untested]) (* checked by [check_or_null_variant_shape] *)
           cstrs
       in
       begin match !payload with
@@ -2675,7 +2713,8 @@ let rec update_decl_jkind env dpath decl =
         | Error () ->
           Misc.fatal_error
             "Typedecl.update_variant_kind: Variant_with_null payload is \
-             already maybe-null"
+             already maybe-null" [@untested]
+            (* [constrain_or_null_payload] made it non-null *)
         end
       | None -> bad_or_null_payload_count loc
       end
@@ -2701,7 +2740,7 @@ let rec update_decl_jkind env dpath decl =
         | Cstr_record [ lbl] ->
           { cstr with cd_args = Cstr_record [ { lbl with ld_sort = sort } ] }
         | (Cstr_tuple ([] | _ :: _ :: _) | Cstr_record ([] | _ :: _ :: _)) ->
-          assert false
+          assert false (* checked by [verify_unboxed_attr] *)
       in
       [ cstr ], Variant_unboxed, jkind
     | cstrs, Variant_boxed cstr_layouts ->
@@ -2733,6 +2772,7 @@ let rec update_decl_jkind env dpath decl =
                 cstr_layouts.(idx) <- Cstr_layout_known { shape; sorts }
             | Ok _, None ->
                 Misc.fatal_error "Representation but no arg sorts?"
+                [@untested] (* the arguments have a representation, so sorts *)
             | _, _ ->
                 assert_any_args_support loc;
                 cstr_layouts.(idx) <- Cstr_layout_undetermined
@@ -2752,7 +2792,7 @@ let rec update_decl_jkind env dpath decl =
       in
       cstrs, Variant_boxed cstr_layouts, jkind
     | (([] | (_ :: _)), Variant_unboxed | _, Variant_extensible) ->
-      assert false
+      assert false (* [decl] is a variant *)
   in
 
   let new_decl =
@@ -2782,6 +2822,7 @@ let rec update_decl_jkind env dpath decl =
         match rep with
         | Record_dummy _ | Record_unboxed as rep -> rep
         | _ -> Misc.fatal_error "not created by transl_declaration"
+          [@untested]
       in
       let lbls, rep, type_jkind =
         compute_record_kind env decl.type_loc Legacy lbls rep ~warn:true
@@ -3105,9 +3146,11 @@ let check_well_founded ~abs_env env loc path to_check visited ty0 =
           (* The reaching trace is accumulated in reverse order, we
              reverse it to get a reaching path. *)
           match trace with
-          | [] -> assert false
+          | [] -> assert false (* a cycle has a step *)
           | Expands_to (ty1, _) :: trace when (match get_desc ty1 with
-              Tconstr (p,_,_) -> Path.same p path | _ -> false) ->
+              Tconstr (p,_,_) -> Path.same p path
+            | _ -> false [@untested]) ->
+              (* [Expands_to] starts from a [Tconstr] *)
                 List.rev trace, true
           | trace -> List.rev trace, false
         in
@@ -3248,6 +3291,7 @@ let check_well_founded_jkind_decl env loc recmod_ids path decl =
            | Kconstr (base_path, _, _) ->
              [Contains (manifest, base_path); expand]
            | Layout _ -> assert false)
+             (* the manifests in a cycle are [Kconstr]s *)
       in
       let rec follow current acc visited =
         if Path.same current path then
@@ -3332,8 +3376,13 @@ let check_unboxed_recursion ~abs_env env loc path0 ty0 to_check =
       | Product l -> List.for_all is_representable l
       | Addressable layout -> is_representable layout
       | Box _ -> true
-      | Univar _ -> Misc.fatal_error "Unboxed_recursion: univar"
-      | Genvar _ -> Misc.fatal_error "Unboxed_recursion: genvar"
+      | Univar _ -> Misc.fatal_error "Unboxed_recursion: univar" [@untested]
+        (* Only a type whose manifest is a [repr_] type has a univar layout,
+           and the check of its declaration fails first, in
+           [Ctype.contained_without_boxing]. *)
+      | Genvar _ -> Misc.fatal_error "Unboxed_recursion: genvar" [@untested]
+        (* The sort variables in the kinds of declarations are defaulted by
+           [Ctype.closed_type_decl] when they are translated. *)
     in
     if is_representable layout then [] else tyl
   in
@@ -3362,8 +3411,8 @@ let check_unboxed_recursion ~abs_env env loc path0 ty0 to_check =
           in
           Contained (contained_parameters tyl layout), parents
         with Not_found ->
-          (* Because [to_check path] is false, this decl has already been
-            typechecked, so it's already in [env]. *)
+          (* CR-someday: reached when the decl is in a missing .cmi file, see
+             [typing-abstract-kinds-missing-cmi/recursive_modules.ml]. *)
           Misc.fatal_error "Typedecl.check_unboxed_recursion"
         end
     | _ -> Contained (Ctype.contained_without_boxing env ty), parents
@@ -3403,6 +3452,7 @@ let decl_jkind_affects_representations env path =
   | exception Not_found ->
     (* We only call this on paths in the recursive group *)
     Misc.fatal_error "Typedecl.decl_jkind_affects_representations"
+    [@untested]
 
 (* See Note [order of updating decl jkinds]. Returns the declarations'
    [Ident.t]s in an order where each declaration comes after every declaration
@@ -3696,7 +3746,8 @@ let normalize_decl_jkinds env decls =
           let umc = Some (Jkind.to_unsafe_mode_crossing type_jkind) in
           let type_kind =
             match decl.type_kind with
-            | Type_abstract _ | Type_open -> assert false (* Checked above *)
+            | Type_abstract _ | Type_open ->
+              assert false (* Checked above *)
             | Type_record (lbls, rep, _) ->
               Type_record (lbls, rep, umc)
             | Type_record_unboxed_product (lbls, rep, _) ->
@@ -3716,7 +3767,7 @@ let normalize_decl_jkinds env decls =
         Error.log_and_raise decl.type_loc
           (Jkind_mismatch_of_path (env, path, err))
     end
-    else decl
+    else decl [@untested] (* [Jkind.normalize] returns a new jkind *)
   in
   (* Add the types, with non-normalized kinds, to the environment to start, so that eg
      types can look up their own (potentially non-normalized) kinds *)
@@ -4008,6 +4059,9 @@ let transl_extension_constructor_decl
     | Ok shape -> shape
     | Error _ ->
         fatal_error "unexpected indeterminate shape of extension constructor"
+        [@untested]
+        (* the arguments of extension constructors are checked to be
+           representable when they are translated *)
   in
   args, constructor_shape, constant, ret_type,
   Text_decl(tvars, targs, tret_type)
@@ -4100,6 +4154,7 @@ let transl_extension_constructor ~scope env type_path type_params
           match cdescr.cstr_tag with
             Extension path -> path
           | _ -> assert false
+          (* the constructors of extensible types are extension constructors *)
         in
         let args =
           match cdescr.cstr_inlined with
@@ -4109,7 +4164,7 @@ let transl_extension_constructor ~scope env type_path type_params
               let tl =
                 match List.map (fun {Types.ca_type=ty; _} -> get_desc ty) args with
                 | [ Tconstr(_, tl, _) ] -> tl
-                | _ -> assert false
+                | _ -> assert false (* likewise *)
               in
               let decl = Ctype.instance_declaration decl in
               assert (List.length decl.type_params = List.length tl);
@@ -4117,7 +4172,7 @@ let transl_extension_constructor ~scope env type_path type_params
               let lbls =
                 match decl.type_kind with
                 | Type_record (lbls, Record_inlined _, _) -> lbls
-                | _ -> assert false
+                | _ -> assert false (* an inlined record *)
               in
               Types.Cstr_record lbls
         in
@@ -4491,7 +4546,8 @@ let type_sort_external ~is_layout_poly ~why env loc typ =
 
 let rec strip_addressable_sort (s : Jkind_types.Sort.Const.t) =
   match s with
-  | Addressable s -> strip_addressable_sort s
+  | Addressable s -> strip_addressable_sort s [@untested]
+    (* Not reached: needs a nested addressable sort *)
   | (Base _ | Product _ | Univar _ | Genvar _) as s -> s
 
 (* A fat pointer: an unboxed pair of a [value] base and a [bits64] byte
@@ -4538,7 +4594,15 @@ let make_native_repr
   | Native_repr_attr_absent, Sort (Univar _) ->
     Misc.fatal_error "typedecl: Univar in concrete type"
   | Native_repr_attr_absent, Sort (Genvar _) ->
-    Misc.fatal_error "typedecl: Genvar in concrete type"
+    Misc.fatal_error "typedecl: Genvar in concrete type" [@untested]
+    (* The layout of a type in an external is a generic sort variable only
+       for a variable of a [layout_] type, which can only be the whole type
+       of the external ([Ptyp_newlayout] is rejected elsewhere), whose sort
+       variable [Ctype.type_sort ~allow_mutation:true] in [transl_value_decl]
+       already set to a fresh variable (of a lower level). Other generic sort
+       variables, made by [Jkind_types.Sort.decompose_into_product] and
+       [Jkind_types.Sort.constrain_addressable], are under a product or
+       [Addressable]. *)
   | Native_repr_attr_absent, (Sort (Base sort as c)) ->
     (if Language_extension.erasable_extensions_only ()
     then
@@ -4579,7 +4643,8 @@ let make_native_repr
   | Native_repr_attr_present Unboxed, Sort (Univar _) ->
     Misc.fatal_error "typedecl: Univar in concrete type"
   | Native_repr_attr_present Unboxed, Sort (Genvar _) ->
-    Misc.fatal_error "typedecl: Genvar in concrete type"
+    Misc.fatal_error "typedecl: Genvar in concrete type" [@untested]
+    (* As in the case without an attribute above *)
   | Native_repr_attr_present Unboxed,
     (Sort (Product _ | Base Void | Addressable _)) ->
     Error.log_and_raise core_type.ptyp_loc
@@ -4643,6 +4708,7 @@ let make_native_repr
     Misc.fatal_error "typedecl: Univar/Genvar in concrete type"
   | Native_repr_attr_present Fat_ptr, Sort (Univar _ | Genvar _) ->
     Misc.fatal_error "typedecl: Univar/Genvar in concrete type"
+      [@untested] (* Unreachable: externals have concrete sorts *)
   | Native_repr_attr_present Fat_ptr, Sort sort
     when sort_is_fat_pointer sort ->
     Raw_pointer
@@ -4653,7 +4719,7 @@ let prim_const_mode m =
   match Mode.Locality.Guts.check_const m with
   | Some Global -> Prim_global
   | Some Local -> Prim_local
-  | None -> assert false
+  | None -> assert false (* modes of externals are constants *)
 
 let rec parse_native_repr_attributes env core_type ty rmode
         ~global_repr ~is_layout_poly =
@@ -4760,7 +4826,8 @@ let has_ty_var_containing_layout_any env ty =
   let rec needs_to_represent_any : _ Jkind.Layout.t -> bool = function
     | Any _ -> true
     | Addressable l -> needs_to_represent_any l
-    | Product ls -> List.exists needs_to_represent_any ls
+    | Product ls -> List.exists needs_to_represent_any ls [@untested]
+      (* Not reached: needs a product layout containing any *)
     | Sort _ | Box _ -> false
   in
   Ctype.exists_free_variable
@@ -4859,7 +4926,7 @@ let check_for_hidden_arrow env loc ty =
           match !Clflags.zero_alloc_assert with
           | Assert_all -> "all"
           | Assert_all_opt -> "all_opt"
-          | Assert_default -> assert false
+          | Assert_default -> assert false (* checked above *)
         in
         Location.prerr_warning loc (Warnings.Zero_alloc_all_hidden_arrow attr)
       | _ -> ()
@@ -5200,7 +5267,7 @@ let transl_with_constraint id ?fixed_row_path ~sig_env ~sig_decl ~outer_env
         None
       | exception Not_found ->
         (* If [man] was translated already, this should be unreachable *)
-        Misc.fatal_error "Typedecl.transl_with_constraint"
+        Misc.fatal_error "Typedecl.transl_with_constraint" [@untested]
       end
     | _ -> None
   in
@@ -5291,13 +5358,19 @@ let transl_with_constraint id ?fixed_row_path ~sig_env ~sig_decl ~outer_env
               Typedecl_variance.compute_decl env ~check:(Some (id, true))
                 d required
             with Typedecl_variance.Error (loc, err) ->
-              Error.log_and_raise loc (Variance err)
+              Error.log_and_raise loc (Variance err) [@untested]
+              (* The boxed version is checked first against the same
+                 variances, and the unboxed version has the same fields, all
+                 immutable, and the unboxed version of its manifest. *)
           in
           let type_separability =
             try
               Typedecl_separability.compute_decl env d
             with Typedecl_separability.Error (loc, err) ->
-              Error.log_and_raise loc (Separability err)
+              Error.log_and_raise loc (Separability err) [@untested]
+              (* An unboxed record has no existential variables, and
+                 [Typedecl_separability.msig_of_context] fails only on
+                 those. *)
           in
           {
             d with
@@ -5611,7 +5684,9 @@ module Reaching_path = struct
         ({ base; mod_bounds; with_bounds = No_with_bounds}
          : jkind_const_desc_lr ) =
     let pp_base ppf = function
-      | Types.Layout l -> Fmt.fprintf ppf "%s" (Jkind.Layout.Const.to_string l)
+      | Types.Layout l ->
+        Fmt.fprintf ppf "%s" (Jkind.Layout.Const.to_string l) [@untested]
+        (* the manifests in a cycle are [Kconstr]s *)
       | Kconstr (p, sa, op) ->
         let op_strs : string list =
           match (op : Jkind_types.Kind_operator.t) with
@@ -5681,7 +5756,8 @@ let explain_unbounded ty decl ppf =
         "unboxed record field" (fun l -> Ident.name l.Types.ld_id ^ ": ")
   | Type_abstract _, Some ty' ->
       explain_unbound_single ppf ty ty'
-  | _ -> ()
+  | _ -> () [@untested]
+  (* abstract types without a manifest and open types have no free variables *)
 
 (* Describe a variance, mentioning only the properties that differ between
    the expected variance [v2] and the actual variance [v1]. *)
@@ -5723,8 +5799,9 @@ let variance_context =
         if unboxed_version then
           (* Unexpected; errors in the unboxed version should have also
             been present and reported first for the boxed version. *)
-          "In the unboxed version of the definition",
-        "@ Please report this error to the Jane Street compilers team."
+          ("In the unboxed version of the definition",
+           "@ Please report this error to the Jane Street compilers team.")
+          [@untested]
         else
           "In the definition", ""
       in
@@ -6046,14 +6123,21 @@ let report_error ~loc = function
          | Untagged -> "@untagged"
          | Unpacked -> "@unpacked"
          | Unsafe_unextended -> "@unsafe_unextended"
-         | Fat_ptr -> "@fat_ptr")
+         | Fat_ptr -> "@fat_ptr" [@untested]
+           (* Not reached: needs a [@fat_ptr] attribute error *)
+           )
   | Jkind_mismatch_of_path (env, dpath, v) ->
     (* the type is always printed just above, so print out just the head of the
        path instead of something like [t/3] *)
     let offender ppf =
       let head_name = Ident.name (Path.head dpath) in
       let path_end =
-        if Path.is_unboxed_version dpath then head_name ^ "#" else head_name
+        if Path.is_unboxed_version dpath
+        then (head_name ^ "#") [@untested]
+          (* The kind of an unboxed version is not annotated, so it starts as
+             [Jkind.Builtin.product_of_any], which every kind computed for it
+             satisfies. *)
+        else head_name
       in
       fprintf ppf "type %a" Style.inline_code path_end
     in
@@ -6079,12 +6163,14 @@ let report_error ~loc = function
   | Jkind_sort {env; kloc; typ; err} ->
     let s =
       match kloc with
-      | Mixed_product -> "Structures with non-value elements"
+      | Mixed_product -> "Structures with non-value elements" [@untested]
+        (* [Mixed_product] is never the [kloc] of a [Jkind_sort] error *)
       | Cstr_tuple _ -> "Constructor argument types"
       | Inlined_record { unboxed = false }
       | Record { unboxed = false } -> "Record element types"
       | Inlined_record { unboxed = true }
       | Record { unboxed = true } -> "[@@unboxed] record element types"
+        [@untested] (* only extension constructors check their labels *)
       | Record_unboxed_product -> "Unboxed record element types"
       | External -> "Types in an external"
       | External_with_layout_poly -> "Types in an external"
@@ -6104,6 +6190,8 @@ let report_error ~loc = function
          ~offender:(fun ppf -> Printtyp.type_expr ppf typ)
          env) err
   | Invalid_jkind_in_block (typ, sort_const, lloc) ->
+    (* Never raised *)
+    begin[@untested]
     let struct_desc =
       match lloc with
       | Mixed_product -> "Structures with non-value elements"
@@ -6121,12 +6209,14 @@ let report_error ~loc = function
       (Style.as_inline_code Printtyp.type_expr) typ
       (Style.as_inline_code Jkind.Sort.Const.format) sort_const
       struct_desc
+    end
   | Illegal_mixed_product error -> begin
       match error with
       | Runtime_support_not_enabled mixed_product_kind ->
           Location.errorf ~loc
             "This OCaml runtime doesn't support mixed %s."
             (Mixed_product_kind.to_plural_string mixed_product_kind)
+          [@untested] (* likewise *)
       | Extension_constructor ->
           Location.errorf ~loc
             "Extensible types can't have fields of unboxed type.@ Consider \
@@ -6154,13 +6244,14 @@ let report_error ~loc = function
           Location.errorf ~loc
             "@[<v>The enabled layouts extension does not allow for mixed %s.@]"
             (Mixed_product_kind.to_plural_string mixed_product_kind)
-            ~sub:hint)
+            ~sub:hint [@untested])
+          (* an enabled layouts extension is at least [Stable] *)
     end
   | Bad_unboxed_attribute msg ->
       Location.errorf ~loc "This type cannot be unboxed because@ %s." msg
   | Poly_not_yet_implemented ->
       Location.errorf ~loc "The %a annotation is not yet implemented."
-        Style.inline_code "val poly_"
+        Style.inline_code "val poly_" [@untested] (* never raised *)
   | Separability (Typedecl_separability.Non_separable_evar evar) ->
       let pp_evar ppf = function
         | None ->
@@ -6201,6 +6292,7 @@ let report_error ~loc = function
       Location.errorf ~loc
         "The local extension is disabled@ \
          To enable it, pass the '-extension local' flag"
+      [@untested] (* never raised *)
   | Unexpected_layout_any_in_primitive name ->
       Location.errorf ~loc
         "The primitive %a doesn't work well with type variables of@ \
@@ -6219,7 +6311,8 @@ let report_error ~loc = function
       let variety = match ca with
         | Default_zero_alloc  | Check _ -> assert false
         | Assume _ -> "assume"
-        | Ignore_assert_all -> "ignore"
+        | Ignore_assert_all -> "ignore" [@untested]
+        (* only [Assume] is raised *)
       in
       Location.errorf ~loc
         "zero_alloc %a attributes are not supported in signatures"
@@ -6253,6 +6346,7 @@ let report_error ~loc = function
     Location.errorf ~loc
       "Illegal %a in kind annotation of an abbreviation:@ %a"
       Style.inline_code "with" (Jkind.format env) jkind
+      [@untested] (* never raised *)
   | No_unboxed_version p ->
       Location.errorf ~loc "The type %a@ has no unboxed version."
         (Style.as_inline_code Printtyp.path) p

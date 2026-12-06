@@ -1,0 +1,12 @@
+== equal_constr and may_equal_constr
+A, A: equal true, may be equal true
+A, B: equal false, may be equal false
+C, D: equal false, may be equal false
+A, C: equal false, may be equal false
+E, E: equal true, may be equal true
+E, F: equal false, may be equal true
+G, E: equal false, may be equal false
+E, G: equal false, may be equal false
+G, H: equal false, may be equal false
+== lbl_res_type_path
+x: r, M.y: M.s

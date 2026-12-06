@@ -1,0 +1,5 @@
+File "ncp_instance.ml", line 1, characters 11-75:
+1 | module I = Ncp_not_param(Ncp_param)(Ncp_arg) [@jane.non_erasable.instances]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The module Ncp_not_param has no parameter Ncp_param.
+Hint: Compile Ncp_not_param with -parameter Ncp_param to make it a parameter.

@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 external reraise : exn -> 'a = "%reraise"
 
 let with_saved_types ?save_part f =

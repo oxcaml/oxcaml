@@ -1,0 +1,28 @@
+"annot_with_typing_recovery.ml" 17 524 528 "annot_with_typing_recovery.ml" 17 524 529
+type(
+  string
+)
+ident(
+  def x "annot_with_typing_recovery.ml" 18 543 543 "annot_with_typing_recovery.ml" 0 0 -1
+)
+"annot_with_typing_recovery.ml" 17 524 541 "annot_with_typing_recovery.ml" 17 524 542
+type(
+  string
+)
+ident(
+  ext_ref *type-error*
+)
+"annot_with_typing_recovery.ml" 18 543 547 "annot_with_typing_recovery.ml" 18 543 548
+type(
+  string
+)
+ident(
+  def y "annot_with_typing_recovery.ml" 18 543 552 "annot_with_typing_recovery.ml" 0 0 -1
+)
+"annot_with_typing_recovery.ml" 18 543 551 "annot_with_typing_recovery.ml" 18 543 552
+type(
+  string
+)
+ident(
+  int_ref x "annot_with_typing_recovery.ml" 17 524 528 "annot_with_typing_recovery.ml" 17 524 529
+)

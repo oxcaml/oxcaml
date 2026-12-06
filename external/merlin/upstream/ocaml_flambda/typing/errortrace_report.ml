@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (* Trace-specific printing *)
 
 (* A configuration type that controls which trace we print.  This could be
@@ -186,8 +188,9 @@ let explain_fixed_row pos expl = match expl with
            Internal_names.add p;
            print_path p ppf))
       p
-  | Types.Rigid -> Format_doc.Doc.empty
-  | Types.Fixed_existential -> Format_doc.Doc.empty
+  (* [explain_variant] doesn't call this function on these. *)
+  | Types.Rigid -> Format_doc.Doc.empty [@untested]
+  | Types.Fixed_existential -> Format_doc.Doc.empty [@untested]
 
 let explain_variant (type variety) : variety Errortrace.variant -> _ = function
   (* Common *)
@@ -212,8 +215,10 @@ let explain_variant (type variety) : variety Errortrace.variant -> _ = function
           pp_doc (explain_fixed_row_case k)
       )
   | Errortrace.Fixed_row (_,_, (Rigid | Fixed_existential)) ->
-      (* this case never happens *)
-      None
+      (* this case never happens: rows are only made [Rigid] by
+         [Ctype.Rigidify], whose unification failures are not explained, and
+         row variables are never unified with [Tof_kind]s. *)
+      None [@untested]
   (* Equality & Moregen *)
   | Errortrace.Presence_not_guaranteed_for (pos, s) -> Some(
       doc_printf
@@ -399,12 +404,13 @@ let explanation (type variety) intro prev env
                    prepared_type_expr ppf t)
                env) e)
   | Errortrace.Bad_jkind_sort (t,e) ->
+    (* Nothing builds [Bad_jkind_sort]. *)
     Some (doc_printf "@ @[<hov>%a@]"
             (Jkind.Violation.report_with_offender_sort
                ~offender:(fun ppf ->
                    prepare_for_printing [t];
                    prepared_type_expr ppf t)
-               env) e)
+               env) e) [@untested]
   | Errortrace.Unequal_var_jkinds (t1,k1,t2,k2) ->
     let fmt_history t k ppf =
       Jkind.(format_history env ~intro:(
@@ -422,7 +428,9 @@ let explanation (type variety) intro prev env
     Some (doc_printf "@ because their kinds are different.\
                       @ @[<v>%t@;%t@]"
             (fmt_history "the first" k1) (fmt_history "the second" k2))
-  | Errortrace.Mode_mismatch _ -> None
+  (* A mode mismatch is the last element of a trace, which
+     [split_mode_mismatch] removes before looking for explanations. *)
+  | Errortrace.Mode_mismatch _ -> None [@untested]
   | Errortrace.Weaken_sort { pat; subj } ->
     add_type_to_preparation pat;
     add_type_to_preparation subj;
@@ -514,7 +522,7 @@ let error trace_format mode subst env tr txt1 ppf txt2 ty_expect_explanation =
         false
   in
   match tr with
-  | [] -> assert false
+  | [] -> assert false (* Error traces are never empty. *)
   | (elt :: tr) as full_trace ->
       with_labels (not !Clflags.classic) (fun () ->
       let tr, last = filter_trace tr in
@@ -610,7 +618,7 @@ module Subtype = struct
           | _, _ -> tr
         in
         trace fst txt ppf tr
-      | _ -> ()
+      | _ -> () [@untested] (* Subtyping traces are never empty. *)
     )
 
   let rec filter_subtype_trace = function
@@ -682,7 +690,7 @@ let ambiguous_type ppf env tp0 tpl txt1 txt2 txt3 =
     reset ();
     let tp0 = trees_of_type_path_expansion tp0 in
       match tpl with
-      [] -> assert false
+      [] -> assert false (* There are other candidate types. *)
     | [tp] ->
         fprintf ppf
           "@[%a@;<1 2>%a@ \

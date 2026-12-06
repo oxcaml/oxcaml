@@ -1,0 +1,11 @@
+File "recovered_constructs.ml", line 1:
+Error: Multiple errors were encountered
+File "recovered_constructs.ml", line 17, characters 17-21:
+17 | let f x = ignore ($x)
+                      ^^^^
+  The runtime_metaprogramming extension is disabled
+  To enable it, pass the '-extension runtime_metaprogramming' flag
+File "recovered_constructs.ml", line 21, characters 13-16:
+21 | let s = (1 + "a"); ()
+                  ^^^
+  This constant has type string but an expression was expected of type int

@@ -1,0 +1,21 @@
+equal of no crossing and max: expected true, got true
+equal of no crossing and min: expected false, got false
+equal of the monadic and comonadic fragments with themselves: expected true, true, got true, true
+print of crossing portability and contention: expected portable contended, got portable
+contended
+join of portable and contended+portable: expected portable, got portable
+meet of no crossing and contended+portable: expected portable contended, got portable contended
+per-axis equal of full and no portability crossing: expected false, got false
+per-axis equal of full and full contention crossing: expected true, got true
+per-axis join of full and no portability crossing is no crossing: expected nonportable, got nonportable
+per-axis meet of full and no portability crossing is full crossing: expected portable, got portable
+per-axis join of full and no contention crossing is no crossing: expected uncontended, got uncontended
+per-axis meet of full and no contention crossing is full crossing: expected contended, got contended
+compare_obj and equal_obj of an axis with itself: expected 0, true, got 0, true
+compare_obj of a monadic and a comonadic axis, both ways, have opposite signs: expected true, got true
+compare_obj of two monadic axes, both ways, have opposite signs: expected true, got true
+equal_obj of a monadic and a comonadic axis, two monadic axes: expected false, false, got false, false
+equal_obj of a monadic axis with itself, two comonadic axes: expected true, false, got true, false
+print_obj of portability and contention: expected portability, contention, got portability, contention
+portability of the crossed comonadic part: expected portable, got portable
+contention of the crossed monadic part: expected contended, got contended

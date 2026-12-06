@@ -344,6 +344,120 @@ module type S = sig
         [false]). *)
     val check_composition_jobs :
       full:bool -> unit -> (unit -> (unit, error) result) list
+
+    (** For the unit tests in oxcaml/tests/typing: the adjoints of morphism
+        hints, used by the solver to explain the bounds that a constraint gives
+        the other side. *)
+    module Hint_morph : sig
+      val left_adjoint :
+        Mode_hint.pinpoint ->
+        ('l * allowed) Mode_hint.morph ->
+        Mode_hint.pinpoint * (allowed * disallowed) Mode_hint.morph
+
+      val right_adjoint :
+        Mode_hint.pinpoint ->
+        (allowed * 'r) Mode_hint.morph ->
+        Mode_hint.pinpoint * (disallowed * allowed) Mode_hint.morph
+    end
+
+    (** For the unit tests in oxcaml/tests/typing: the lattices and morphisms
+        underlying the modes, and their generators used by
+        [check_composition_jobs], so that the tests can check their laws. *)
+    module Lattices_mono : sig
+      type 'a obj
+
+      type packed_obj = Obj : 'a obj -> packed_obj
+
+      val all_objs : packed_obj list
+
+      val print_obj : Fmt.formatter -> 'a obj -> unit
+
+      val compare_obj : 'a obj -> 'b obj -> int
+
+      val equal_obj : 'a obj -> 'b obj -> ('a, 'b) Misc.is_eq
+
+      (** All the elements of an object if [full], a spanning subset otherwise.
+      *)
+      val get_elements : full:bool -> 'a obj -> 'a list
+
+      val print : 'a obj -> Fmt.formatter -> 'a -> unit
+
+      val le : 'a obj -> 'a -> 'a -> bool
+
+      val equal : 'a obj -> 'a -> 'a -> bool
+
+      val compare_total : 'a obj -> 'a -> 'a -> int
+
+      val min : 'a obj -> 'a
+
+      val max : 'a obj -> 'a
+
+      val join : 'a obj -> 'a -> 'a -> 'a
+
+      val meet : 'a obj -> 'a -> 'a -> 'a
+
+      val imply : 'a obj -> 'a -> 'a -> 'a
+
+      type ('a, 'b, 'd) morph
+
+      type 'b to_ = To : ('a, 'b, neither) morph -> 'b to_
+
+      (** Morphisms into an object, from the generators of
+          [check_composition_jobs]. *)
+      val morphs_to : full:bool -> 'b obj -> 'b to_ list
+
+      val src : 'b obj -> ('a, 'b, 'd) morph -> 'a obj
+
+      val apply : 'b obj -> ('a, 'b, 'd) morph -> 'a -> 'b
+
+      val compose :
+        'c obj -> ('b, 'c, 'd) morph -> ('a, 'b, 'd) morph -> ('a, 'c, 'd) morph
+
+      val compare_morph :
+        'b obj ->
+        ('a0, 'b, 'l0 * 'r0) morph ->
+        ('a1, 'b, 'l1 * 'r1) morph ->
+        int
+
+      val equal_morph :
+        'b obj ->
+        ('a0, 'b, 'l0 * 'r0) morph ->
+        ('a1, 'b, 'l1 * 'r1) morph ->
+        ('a0, 'a1) Misc.is_eq
+
+      val print_morph : 'b obj -> Fmt.formatter -> ('a, 'b, 'd) morph -> unit
+
+      module Axis : sig
+        type ('p, 'r) t
+
+        type 'p from = From : ('p, 'r) t -> 'p from
+
+        val from : 'p obj -> 'p from list
+
+        val proj : ('p, 'r) t -> 'p -> 'r
+
+        val set : ('p, 'r) t -> 'r -> 'p -> 'p
+
+        val equal : ('p, 'r0) t -> ('p, 'r1) t -> ('r0, 'r1) Misc.is_eq
+
+        val print : Fmt.formatter -> ('p, 'r) t -> unit
+      end
+
+      val proj_obj : ('p, 'r) Axis.t -> 'p obj -> 'r obj
+
+      module For_hint : sig
+        type 'a responsible_axis =
+          | None_responsible : 'a responsible_axis
+          | All_responsible : 'a responsible_axis
+          | Axis : ('a, 'a_x) Axis.t -> 'a responsible_axis
+
+        val find_responsible_axis_all :
+          ('a, 'b, 'l * 'r) morph -> 'a responsible_axis
+
+        val find_responsible_axis_proj :
+          ('a, 'b, 'l * 'r) morph -> ('b, 'b_ax) Axis.t -> 'a responsible_axis
+      end
+    end
   end
 
   val print_longident : (Fmt.formatter -> Longident.t -> unit) ref

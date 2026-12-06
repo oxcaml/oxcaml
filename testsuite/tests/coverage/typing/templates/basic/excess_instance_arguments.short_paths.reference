@@ -1,0 +1,5 @@
+File "xa_short_paths.ml", line 3, characters 14-19:
+3 | let b : int = M.C.t
+                  ^^^^^
+Error: The value M.C.t has type Xa_clk.t
+       but an expression was expected of type int

@@ -1,0 +1,31 @@
+le min max: expected true, got true
+le max min: expected false, got false
+equal legacy legacy: expected true, got true
+equal min legacy: expected false, got false
+join of local (rest min) and once (rest min): expected local,once,portable,forkable,unyielding,stateless,unique,uncontended,read_write,static, got local,once,portable,forkable,unyielding,stateless,unique,uncontended,read_write,static
+meet of global (rest max) and many (rest max): expected global,many,nonportable,unforkable,yielding,stateful,aliased,contended,immutable,dynamic, got global,many,nonportable,unforkable,yielding,stateful,aliased,contended,immutable,dynamic
+is_max of nonportable on portability: expected true, got true
+is_max of shareable on portability: expected false, got false
+is_min of unique on uniqueness: expected true, got true
+is_min of aliased on uniqueness: expected false, got false
+is_min of global on areality: expected true, got true
+is_max of contended on contention: expected true, got true
+with_locality_as_regionality of the locality and linearity axes: expected locality, linearity, got locality, linearity
+number of elements of all: expected 24576, got 24576
+all are distinct: expected true, got true
+print of an option with areality and visibility: expected Some local,None,None,None,None,None,None,None,Some read,None, got Some local,None,None,None,None,None,None,None,Some read,None
+min_with of the comonadic fragment sets one axis of its min: expected local,many,portable,forkable,unyielding,stateless, got local,many,portable,forkable,unyielding,stateless
+max_with of the monadic fragment sets one axis of its max: expected aliased,contended,read,dynamic, got aliased,contended,read,dynamic
+per-axis join of many and once: expected once, got once
+per-axis meet of many and once: expected many, got many
+per-axis min and max of linearity: expected many, once, got many, once
+per-axis equal of once and once: expected true, got true
+per-axis join of read and write: expected immutable, got immutable
+per-axis meet of read and write: expected read_write, got read_write
+per-axis min and max of visibility: expected read_write, immutable, got read_write, immutable
+per-axis le of read_write and read: expected true, got true
+per-axis equal of read and write: expected false, got false
+compare_obj and equal_obj of linearity and linearity: expected 0, true, got 0, true
+compare_obj and equal_obj of linearity and portability, nonzero: expected true, false, got true, false
+print_obj tells apart linearity and portability, visibility and contention: expected true, true, got true, true
+compare_obj and equal_obj of visibility and contention, nonzero: expected true, false, got true, false

@@ -1,0 +1,11 @@
+File "signature_items_native.mli", line 1:
+Error: Multiple errors were encountered
+File "signature_items_native.mli", line 12, characters 11-30:
+12 | module M : Unbound_module_type
+                ^^^^^^^^^^^^^^^^^^^
+  Unbound module type Unbound_module_type
+File "signature_items_native.mli", line 14, characters 0-13:
+14 | type t = bool
+     ^^^^^^^^^^^^^
+  Multiple definition of the type name t.
+  Names must be unique in a given structure or signature.

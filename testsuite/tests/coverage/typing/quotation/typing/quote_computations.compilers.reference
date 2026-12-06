@@ -1,0 +1,17 @@
+File "quote_computations.ml", line 1:
+Error: Multiple errors were encountered
+File "quote_computations.ml", line 34, characters 17-40:
+34 | let f () = twice <[ print_endline "a" ]>
+                      ^^^^^^^^^^^^^^^^^^^^^^^
+  This value is once because it is the quote of a computation.
+  However, the highlighted expression is expected to be many.
+File "quote_computations.ml", line 35, characters 17-61:
+35 | let f () = twice <[ { Lexing.dummy_pos with pos_lnum = 1 } ]>
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  This value is once because it is the quote of a computation.
+  However, the highlighted expression is expected to be many.
+File "quote_computations.ml", line 36, characters 17-59:
+36 | let f () = twice <[ #{ #{ ua = 1; ub = 2 } with ua = 3 } ]>
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  This value is once because it is the quote of a computation.
+  However, the highlighted expression is expected to be many.

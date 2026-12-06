@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (* Description of primitive functions *)
 
 open Misc
@@ -156,6 +158,7 @@ let map_args_eliding f args prim =
       let arg = f arg mode repr in
       arg :: loop args reprs
     | [], _ :: _ | _ :: _, [] -> invalid_arg "Primitive.map_args_eliding"
+      [@untested] (* Unreachable: as many arguments as representations *)
   in
   loop args prim.prim_native_repr_args
 
@@ -171,7 +174,8 @@ let parse_declaration valdecl ~native_repr_args ~native_repr_res ~is_layout_poly
     | name :: name2 :: _ -> (name, name2, false, false)
     | name :: _ -> (name, "", false, false)
     | [] ->
-        fatal_error "Primitive.parse_declaration"
+        (* The parser doesn't produce externals without a name. *)
+        fatal_error "Primitive.parse_declaration" [@untested]
   in
   let noalloc_attribute =
     Attr_helper.has_no_payload_attribute "noalloc" valdecl.pval_attributes
@@ -549,7 +553,9 @@ let equal_native_repr nr1 nr2 =
   | Raw_pointer,
     (Same_as_ocaml_repr _ | Unboxed_float _ |
      Unboxed_vector _ | Unboxed_mask | Unboxed_or_untagged_integer _ |
-     Unpacked_product _) -> false
+     Unpacked_product _) -> false [@untested]
+       (* Not reached: needs a raw pointer compared with another
+          representation *)
   | Unextended_bits8, Unextended_bits8 -> true
   | Unextended_bits8,
     (Repr_poly | Same_as_ocaml_repr _ | Unboxed_float _ |
@@ -573,7 +579,8 @@ let equal_native_repr_or_elided nr1 nr2 =
   match nr1, nr2 with
   | Native_repr nr1, Native_repr nr2 -> equal_native_repr nr1 nr2
   | Elided_void, Elided_void -> true
-  | Native_repr _, Elided_void | Elided_void, Native_repr _ -> false
+  | Native_repr _, Elided_void | Elided_void, Native_repr _ -> false [@untested]
+    (* Not reached: needs an elided argument compared with a native one *)
 
 let equal_effects ef1 ef2 =
   match ef1, ef2 with
@@ -622,8 +629,10 @@ module Repr_check = struct
     | Base (Bits8 | Bits16) -> true
     | Base _ -> false
     | Addressable sort -> sort_contains_bits8_or_bits16 sort
-    | Univar _ -> Misc.fatal_error "sort_contains_bits8_or_bits16: univar"
-    | Genvar _ -> Misc.fatal_error "sort_contains_bits8_or_bits16: genvar"
+    | Univar _ ->
+      Misc.fatal_error "sort_contains_bits8_or_bits16: univar" [@untested]
+    | Genvar _ ->
+      Misc.fatal_error "sort_contains_bits8_or_bits16: genvar" [@untested]
 
   let rec sort_is_bits8_or_bits16 : Jkind_types.Sort.Const.t -> bool =
     function
@@ -631,7 +640,9 @@ module Repr_check = struct
     | Base _ | Product _ -> false
     | Addressable sort -> sort_is_bits8_or_bits16 sort
     | Univar _ -> Misc.fatal_error "sort_is_bits8_or_bits16: univar"
+      [@untested] (* Unreachable: externals have concrete sorts *)
     | Genvar _ -> Misc.fatal_error "sort_is_bits8_or_bits16: genvar"
+      [@untested] (* Unreachable: externals have concrete sorts *)
 
   (* Arguments of layout bits8 or bits16 are passed to C in registers whose
      upper bits are unspecified, so they are rejected unless the stub is a
@@ -659,9 +670,9 @@ module Repr_check = struct
     | Same_as_ocaml_repr (Addressable s) ->
       c_stub_return_errors (Same_as_ocaml_repr s)
     | Same_as_ocaml_repr (Univar _) ->
-      Misc.fatal_error "c_stub_return_errors: univar"
+      Misc.fatal_error "c_stub_return_errors: univar" [@untested]
     | Same_as_ocaml_repr (Genvar _) ->
-      Misc.fatal_error "c_stub_return_errors: genvar"
+      Misc.fatal_error "c_stub_return_errors: genvar" [@untested]
     | Unpacked_product _ -> [Unpacked_product_return]
     | Unextended_bits8 | Unextended_bits16 -> [Unextended_return]
     | Raw_pointer -> [Raw_pointer_return]
@@ -674,7 +685,8 @@ module Repr_check = struct
      scannable value. *)
   let check checks prim =
     match List.rev checks with
-    | [] -> Wrong_arity
+    | [] -> Wrong_arity [@untested]
+      (* Not reached: every primitive checked has a result *)
     | res_check :: rev_arg_checks ->
       let arg_checks = List.rev rev_arg_checks in
       if prim.prim_apply_arity <> List.length arg_checks
@@ -1337,18 +1349,22 @@ let prim_has_valid_reprs ~loc prim =
     | "%reinterpret_unboxed_int64_as_tagged_int63" ->
       exactly [Same_as_ocaml_repr C.bits64; Same_as_ocaml_repr C.scannable]
     | "%makeblock" ->
-      check [any; (is (Same_as_ocaml_repr C.scannable))]
+      check [any; (is (Same_as_ocaml_repr C.scannable))] [@untested]
+        (* Not reached: needs a declaration of %makeblock with a bad layout *)
     | "%makemutable" ->
       check [any; (is (Same_as_ocaml_repr C.scannable))]
     | "%field0_singleton"
     | "%field0_singleton_immut" ->
-      check [is (Same_as_ocaml_repr C.scannable); any]
+      check [is (Same_as_ocaml_repr C.scannable); any] [@untested]
+        (* Not reached: needs a declaration of %makemutable with a bad layout *)
     | "%setfield0_singleton" ->
       check [
         is (Same_as_ocaml_repr C.scannable);
         any;
         is (Same_as_ocaml_repr C.scannable)
-      ]
+      ] [@untested]
+        (* Not reached: needs a declaration of %field0_singleton with a bad
+           layout *)
     | "%box" ->
       check [
         any;

@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 module RawTypeHash = Types.TransientTypeHash
 
 let ref_recoverable_handlers : (exn -> bool) list ref = ref []

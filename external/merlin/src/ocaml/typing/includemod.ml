@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (* Inclusion checks for the module language *)
 
 open Misc
@@ -431,16 +433,16 @@ let item_mentionability =
   | Sig_class_type _ | Sig_jkind _ -> Mentionable
 
 
-(* Print a coercion *)
+(* Print a coercion, for debugging: the compiler does not use it *)
 
-let rec print_list pr ppf = function
+let[@untested] rec print_list pr ppf = function
     [] -> ()
   | [a] -> pr ppf a
   | a :: l -> pr ppf a; Format.fprintf ppf ";@ "; print_list pr ppf l
-let print_list pr ppf l =
+let[@untested] print_list pr ppf l =
   Format.fprintf ppf "[@[%a@]]" (print_list pr) l
 
-let rec print_coercion ppf c =
+let[@untested] rec print_coercion ppf c =
   let pr fmt = Format.fprintf ppf fmt in
   match c with
     Tcoerce_none -> pr "id"
@@ -466,9 +468,9 @@ let rec print_coercion ppf c =
         (print_list Jkind.Sort.Const.Debug_printers.t) tc_args
   | Tcoerce_invalid ->
       pr "invalid_coercion"
-and print_coercion2 ppf (n, c) =
+and[@untested] print_coercion2 ppf (n, c) =
   Format.fprintf ppf "@[%d,@ %a@]" n print_coercion c
-and print_coercion3 ppf (i, n, c) =
+and[@untested] print_coercion3 ppf (i, n, c) =
   Format.fprintf ppf "@[%s, %d,@ %a@]"
     (Ident.unique_name i) n print_coercion c
 
@@ -509,7 +511,9 @@ let build_output_repr ~env input_repr pos_cc_list =
             | Ok sort -> sort
             | Error _ ->
               Misc.fatal_error
-                "build_output_repr: expected representable primitive")
+                "build_output_repr: expected representable primitive"
+                  [@untested]
+                  (* Unreachable: primitives have representable types *))
          (* We only ever encounter [Tcoerce_invalid] as part of the recursive
             module consistency check. This coercion never gets translated, and
             it doesn't exist at runtime, so we just assign it sort [void].
@@ -519,7 +523,8 @@ let build_output_repr ~env input_repr pos_cc_list =
          | Tcoerce_invalid -> Jkind.Sort.(of_const Const.void)
          | Tcoerce_none | Tcoerce_structure _ | Tcoerce_functor _
          | Tcoerce_kindtemplate _ ->
-           Misc.fatal_error "build_output_repr: unexpected coercion")
+           Misc.fatal_error "build_output_repr: unexpected coercion"
+             [@untested] (* Unreachable: not coercions of signature items *))
     pos_cc_list
   |> Array.of_list
 
@@ -910,7 +915,9 @@ and try_modtypes ~core ~direction ~loc env subst ~modes
         | Mty_for_hole, _ | _, Mty_for_hole ->
             Ok (Tcoerce_none, Shape.dummy_mod)
         | (Mty_alias _ | Mty_signature _), _ ->
-            Error (Error.Mt_core Abstract_module_type)
+            Error (Error.Mt_core Abstract_module_type) [@untested]
+            (* [mty2] is a signature here, and the cases of an alias and of
+               two signatures are handled above *)
 
 (* Functor parameters *)
 
@@ -1118,6 +1125,7 @@ and signature_components :
                     let materialize_alias cc = Tcoerce_alias (env, p1, cc) in
                     true, Result.map materialize_alias item
                 | Mp_absent, Mp_present, _ -> assert false
+                    (* only aliases are absent *)
               in
               let item = mark_error_as_unrecoverable item in
               let paired_uids = (mty1.md_uid, mty2.md_uid) in
@@ -1161,7 +1169,7 @@ and signature_components :
            let shape_map = Shape.Map.add_jkind_proj shape_map id1 orig_shape in
            id1, item, (jd1.jkind_uid, jd2.jkind_uid), shape_map, false
         | _ ->
-            assert false
+            assert false (* the items are paired by kind *)
       in
       let item =
         match item with
@@ -1773,7 +1781,7 @@ let type_declarations ~loc env ~mark id decl1 decl2 =
   | Ok _ -> ()
   | Error (Error.Core reason) ->
       raise (Error(env,Error.(In_Type_declaration(id,reason))))
-  | Error _ -> assert false
+  | Error _ -> assert false (* only [Core] errors *)
 
 let jkind_declarations ~loc env ~mark id decl1 decl2 =
   let direction = Directionality.unknown ~mark in
@@ -1784,7 +1792,7 @@ let jkind_declarations ~loc env ~mark id decl1 decl2 =
   | Ok _ -> ()
   | Error (Error.Core reason) ->
       raise (Error(env,Error.(In_Jkind_declaration(id,reason))))
-  | Error _ -> assert false
+  | Error _ -> assert false (* likewise *)
 
 let strengthened_module_decl ~loc ~aliasable env ~mark ~mmodes md1 path1 md2 =
   let direction = Directionality.unknown ~mark in

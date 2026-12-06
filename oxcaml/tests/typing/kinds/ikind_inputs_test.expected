@@ -1,0 +1,7 @@
+== check_type_decl_bound with an [actual] above the right-hand side
+The kind of t is mutable_data
+  because it's a boxed type.
+But the kind of t must be a subkind of immutable_data
+  because it's a boxed type.
+== substitute_decl_ikind_with_lookup with a recursive type function
+base unchanged: true, coeffs: 0

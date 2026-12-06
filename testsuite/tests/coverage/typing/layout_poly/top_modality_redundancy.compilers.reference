@@ -1,0 +1,8 @@
+File "top_static_modality.mli", line 6, characters 5-11:
+6 |   @@ static
+         ^^^^^^
+Warning 220 [redundant-modality]: This modality is redundant.
+File "top_nonportable_modality.mli", line 1, characters 3-14:
+1 | @@ nonportable
+       ^^^^^^^^^^^
+Warning 220 [redundant-modality]: This modality is redundant.

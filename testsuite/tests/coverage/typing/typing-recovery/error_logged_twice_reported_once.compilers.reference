@@ -1,0 +1,4 @@
+File "error_logged_twice_reported_once.ml", line 15, characters 18-28:
+15 | let rec f : int = fun x -> x
+                       ^^^^^^^^^^
+Error: This expression should not be a function, the expected type is int

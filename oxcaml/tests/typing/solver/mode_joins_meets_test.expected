@@ -1,0 +1,24 @@
+a join of variables at level 0: at level 0: expected true, got true
+a join of variables at levels 0 and 1: at level 0: expected false, got false
+a join of variables at level 2, lowered to level 0: at level 0: expected true, got true
+a meet of variables at level 2, lowered to level 0: at level 0: expected true, got true
+a join of variables at level 1, generalized at level 0: expected monadic generic, comonadic generic, got monadic generic, comonadic generic
+a meet of variables at level 1, generalized at level 0: expected monadic generic, comonadic generic, got monadic generic, comonadic generic
+a join of variables at level 2, generalized at level 2 after generalize_topology at level 0: expected monadic generic, comonadic generic, got monadic generic, comonadic generic
+a meet of variables at level 2, generalized at level 2 after generalize_topology at level 0: expected monadic generic, comonadic generic, got monadic generic, comonadic generic
+a join of unconstrained variables, generalized structurally: expected monadic not generic, comonadic not generic, got monadic not generic, comonadic not generic
+a meet of variables bounded by legacy, generalized structurally: expected monadic generic, comonadic generic, got monadic not generic, comonadic not generic
+an instance of a join of generic variables: expected not generic, got not generic
+an instance of a meet of generic variables: expected not generic, got not generic
+the floor of a join of a variable above local and one above global: expected local, got local
+the ceiling of a meet of a variable below global and an unconstrained one: expected global, got global
+check_const_conservative of a meet of two unconstrained variables: expected None, got None
+check_const_conservative of a join of two unconstrained variables: expected None, got None
+to_const_exn of a variable between global and local: expected Fatal_error with floor global and ceiling local, got Fatal_error with floor global and ceiling local
+the description of a constant: expected a constant, got a constant
+the description of a meet of two variables: expected a meet of 2, got a meet of 2
+descriptions of equal constants are equal: expected true, got true
+descriptions of different constants are equal: expected false, got false
+descriptions of a variable and of a join of it are equal: expected false, got false
+descriptions of two joins of the same variables are equal: expected true, got true
+descriptions of two meets of the same variables are equal: expected true, got true

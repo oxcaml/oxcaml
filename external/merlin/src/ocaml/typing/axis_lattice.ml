@@ -12,6 +12,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (* Axis lattice: efficient bitfield encoding of jkind axes.
 
    This module packs 11 axes into an OCaml immediate-sized integer. The axes
@@ -144,7 +146,8 @@ let set_axis (v : t) ~axis:i ~level:lev : t =
     cleared lor (lo lsl off) lor (hi lsl (off + 1))
   | Diamond4 -> cleared lor (lev lsl off)
 
-let decode (v : t) : int array =
+(* [decode] and [pp] are only used for debugging output. *)
+let[@untested] decode (v : t) : int array =
   Array.init num_axes (fun i -> get_axis v ~axis:i)
 
 let non_bot_axes (v : t) : int list =
@@ -157,7 +160,7 @@ let non_bot_axes (v : t) : int list =
   in
   loop 0 []
 
-let pp (v : t) : string =
+let[@untested] pp (v : t) : string =
   let lv = decode v |> Array.to_list |> List.map string_of_int in
   "[" ^ String.concat "," lv ^ "]"
 
@@ -206,7 +209,9 @@ let of_axis_set (set : Jkind_axis.Axis_set.t) : t =
   in
   lo lor ((lo land 0x49451) lsl 1)
 
-(* Helpers to translate between axis enumerations and packed levels. *)
+(* Helpers to translate between axis enumerations and packed levels. The
+   [invalid_arg] cases of the [*_of_level] functions are unreachable:
+   [get_axis] only returns levels of the axis's shape. *)
 module Levels = struct
   let level_of_areality (a : Mode.Regionality.Const.t) : int =
     match a with
@@ -272,66 +277,66 @@ module Levels = struct
     | 0 -> Mode.Regionality.Const.Global
     | 1 -> Mode.Regionality.Const.Regional
     | 2 -> Mode.Regionality.Const.Local
-    | _ -> invalid_arg "Axis_lattice.areality_of_level"
+    | _ -> invalid_arg "Axis_lattice.areality_of_level" [@untested]
 
   let linearity_of_level = function
     | 0 -> Mode.Linearity.Const.Many
     | 1 -> Mode.Linearity.Const.Once
-    | _ -> invalid_arg "Axis_lattice.linearity_of_level"
+    | _ -> invalid_arg "Axis_lattice.linearity_of_level" [@untested]
 
   let uniqueness_of_level_monadic = function
     | 0 -> Mode.Uniqueness.Const.Aliased
     | 1 -> Mode.Uniqueness.Const.Unique
-    | _ -> invalid_arg "Axis_lattice.uniqueness_of_level_monadic"
+    | _ -> invalid_arg "Axis_lattice.uniqueness_of_level_monadic" [@untested]
 
   let portability_of_level = function
     | 0 -> Mode.Portability.Const.Portable
     | 1 -> Mode.Portability.Const.Shareable
     | 2 -> Mode.Portability.Const.Corruptible
     | 3 -> Mode.Portability.Const.Nonportable
-    | _ -> invalid_arg "Axis_lattice.portability_of_level"
+    | _ -> invalid_arg "Axis_lattice.portability_of_level" [@untested]
 
   let contention_of_level_monadic = function
     | 0 -> Mode.Contention.Const.Contended
     | 1 -> Mode.Contention.Const.Corrupted
     | 2 -> Mode.Contention.Const.Shared
     | 3 -> Mode.Contention.Const.Uncontended
-    | _ -> invalid_arg "Axis_lattice.contention_of_level_monadic"
+    | _ -> invalid_arg "Axis_lattice.contention_of_level_monadic" [@untested]
 
   let forkable_of_level = function
     | 0 -> Mode.Forkable.Const.Forkable
     | 1 -> Mode.Forkable.Const.Unforkable
-    | _ -> invalid_arg "Axis_lattice.forkable_of_level"
+    | _ -> invalid_arg "Axis_lattice.forkable_of_level" [@untested]
 
   let yielding_of_level = function
     | 0 -> Mode.Yielding.Const.Unyielding
     | 1 -> Mode.Yielding.Const.Yielding
-    | _ -> invalid_arg "Axis_lattice.yielding_of_level"
+    | _ -> invalid_arg "Axis_lattice.yielding_of_level" [@untested]
 
   let statefulness_of_level = function
     | 0 -> Mode.Statefulness.Const.Stateless
     | 1 -> Mode.Statefulness.Const.Writing
     | 2 -> Mode.Statefulness.Const.Reading
     | 3 -> Mode.Statefulness.Const.Stateful
-    | _ -> invalid_arg "Axis_lattice.statefulness_of_level"
+    | _ -> invalid_arg "Axis_lattice.statefulness_of_level" [@untested]
 
   let visibility_of_level_monadic = function
     | 0 -> Mode.Visibility.Const.Immutable
     | 1 -> Mode.Visibility.Const.Read
     | 2 -> Mode.Visibility.Const.Write
     | 3 -> Mode.Visibility.Const.Read_write
-    | _ -> invalid_arg "Axis_lattice.visibility_of_level_monadic"
+    | _ -> invalid_arg "Axis_lattice.visibility_of_level_monadic" [@untested]
 
   let staticity_of_level_monadic = function
     | 0 -> Mode.Staticity.Dynamic
     | 1 -> Mode.Staticity.Static
-    | _ -> invalid_arg "Axis_lattice.staticity_of_level_monadic"
+    | _ -> invalid_arg "Axis_lattice.staticity_of_level_monadic" [@untested]
 
   let externality_of_level = function
     | 0 -> Jkind_axis.Externality.External
     | 1 -> Jkind_axis.Externality.External64
     | 2 -> Jkind_axis.Externality.Internal
-    | _ -> invalid_arg "Axis_lattice.externality_of_level"
+    | _ -> invalid_arg "Axis_lattice.externality_of_level" [@untested]
 end
 
 let areality (x : t) : Mode.Regionality.Const.t =

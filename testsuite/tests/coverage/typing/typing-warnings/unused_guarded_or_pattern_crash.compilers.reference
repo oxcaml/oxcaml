@@ -1,0 +1,6 @@
+File "unused_guarded_or_pattern_crash.ml", line 19, characters 4-37:
+19 |   | ((Some y, None) | (None, Some y)) when y > 0 -> y
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Warning 11 [redundant-case]: this match case is unused.
+>> Fatal error: Matching: impossible empty matrix in a Total match
+Fatal error: exception Misc.Fatal_error

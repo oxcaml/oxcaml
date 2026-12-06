@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 (** Fold on a signature by syntactic group of items *)
 
 (** Classes and class types generate ghosts signature items, we group them
@@ -103,6 +105,7 @@ let next x =
 let seq l = Seq.unfold next l
 let iter f l = Seq.iter f (seq l)
 let fold f acc l = Seq.fold_left f acc (seq l)
+  [@untested "unused"]
 
 let update_rec_next rs rem =
   match rs with

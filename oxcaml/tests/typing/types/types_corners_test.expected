@@ -1,0 +1,33 @@
+== variances
+may_pos+inj: pos false, neg false, inj true
+covariant+may_neg: pos true, neg false, inj true
+strengthen may_weak is null: true
+unknown variance, injective false: inj false
+unknown variance, injective true: inj true
+== default separability
+arity 2: (Deepsep,Deepsep) with flat float arrays, (Ind,Ind) without
+== layout polymorphism
+determined
+to generalize
+then empty: true
+== changes through links
+relinking a link: target still a variable true
+linking to a link to the same type: target still a variable true
+set_level 5 through a link of level 5: 5
+== backtracking
+set_var_jkind: restored true
+set_var_jkind through a link: restored true
+set_level of the last type: restored true
+set_level through a new link: restored true
+set_name: restored true
+set_univar: restored true
+link_kind: restored true
+submode: restored true
+== loops of field kinds
+k1 linked to k2: false
+== row names
+t#row: true
+#row: false
+row: false
+== iterators on declarations
+types visited: 4

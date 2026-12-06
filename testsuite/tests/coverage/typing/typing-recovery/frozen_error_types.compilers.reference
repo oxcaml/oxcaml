@@ -1,0 +1,126 @@
+File "frozen_error_types.ml", line 43, characters 8-15:
+43 | let _ = g ~y:10
+             ^^^^^^^
+Warning 5 [ignored-partial-application]: this function application is partial,
+  maybe some arguments are missing.
+
+File "frozen_error_types.ml", line 79, characters 8-36:
+79 | let _ = function Some x, Some x -> x
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Warning 8 [partial-match]: this pattern-matching is not exhaustive.
+  Here is an example of a case that is not matched: (Some x, None)
+
+File "frozen_error_types.ml", line 1:
+Error: Multiple errors were encountered
+File "frozen_error_types.ml", line 27, characters 17-18:
+27 | let _ = { x = 1; y = 2; z = "oops" }
+                      ^
+  The record field y belongs to the type a
+  but is mixed here with fields of type b
+File "frozen_error_types.ml", line 30, characters 31-34:
+30 | let f (x : int) = match x with "a" -> ()
+                                    ^^^
+  This pattern matches values of type string
+  but a pattern was expected which matches values of type int
+File "frozen_error_types.ml", line 33, characters 32-47:
+33 | let _ = match (1, "hello") with (x, _) | (_, x) -> x
+                                     ^^^^^^^^^^^^^^^
+  The variable x on the left-hand side of this or-pattern has type int
+  but on the right-hand side it has type string
+File "frozen_error_types.ml", line 33, characters 51-52:
+33 | let _ = match (1, "hello") with (x, _) | (_, x) -> x
+                                                        ^
+  Unbound value x
+File "frozen_error_types.ml", line 36, characters 14-21:
+36 | let _ : int = "hello"
+                   ^^^^^^^
+  This constant has type string but an expression was expected of type int
+File "frozen_error_types.ml", line 39, characters 8-9:
+39 | let _ = 1 2
+             ^
+  This expression has type int
+  This is not a function; it cannot be applied.
+File "frozen_error_types.ml", line 43, characters 13-15:
+43 | let _ = g ~y:10
+                  ^^
+  The function applied to this argument has type x:int -> int
+This argument cannot be applied with label ~y
+File "frozen_error_types.ml", line 46, characters 25-31:
+46 | let _ = fun (r : a) -> r.height
+                              ^^^^^^
+  This expression has type a
+  There is no field height within type a
+File "frozen_error_types.ml", line 49, characters 33-34:
+49 | let _ = fun (o : < m : int >) -> o#n
+                                      ^
+  This expression has type < m : int >
+  It has no method nFile "frozen_error_types.ml", line 53, characters 8-9:
+53 | let _ = A
+             ^
+  Cannot create values of the private type p
+File "frozen_error_types.ml", line 57, characters 25-28:
+57 | let _ = fun (r : q) -> r.foo <- 1
+                              ^^^
+  Cannot assign field foo of the private type q
+File "frozen_error_types.ml", line 60, characters 17-58:
+60 | let _ = fun x -> (x : < m : int > :> < m : int; n : int >)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Type < m : int > is not a subtype of < m : int; n : int >
+The first object type has no method n
+File "frozen_error_types.ml", line 63, characters 9-13:
+63 | let _ = ([`B] :> [`A] list)
+              ^^^^
+  This expression cannot be coerced to type [ `A ] list; it has type
+    [> `B ] list
+  but is here used with type [< `A ] list
+  The second variant type does not allow tag(s) `B
+File "frozen_error_types.ml", line 66, characters 19-31:
+66 | let _ : _ -> int = fun x y -> 0
+                        ^^^^^^^^^^^^
+  This function expects too many arguments, it should have type 'a -> int
+File "frozen_error_types.ml", line 69, characters 25-35:
+69 | let (_ : x:int -> int) = fun y -> y
+                              ^^^^^^^^^^
+  This function should have type x:int -> int
+  but its first argument is unlabeled instead of being labeled ~x
+File "frozen_error_types.ml", line 73, characters 13-29:
+73 | let _ = poly (fun x -> x + 1)
+                  ^^^^^^^^^^^^^^^^
+  This argument has type int -> int which is less general than 'a. 'a -> 'a
+File "frozen_error_types.ml", line 76, characters 12-31:
+76 | let _ = 1 + (module struct end)
+                 ^^^^^^^^^^^^^^^^^^^
+  This expression is packed module, but the expected type is int
+File "frozen_error_types.ml", line 79, characters 30-31:
+79 | let _ = function Some x, Some x -> x
+                                   ^
+  Variable x is bound several times in this matching
+File "frozen_error_types.ml", line 85, characters 41-42:
+85 |         * (module S with type t = int) = 1
+                                              ^
+  The constant 1 has type int but an expression was expected of type
+    (int * int) * (#(int * int) -> unit) * < m : 'a. 'a -> 'a > *
+    (module S with type t = int)
+File "frozen_error_types.ml", line 86, characters 25-26:
+86 | let _ = fun (o : #c) -> (o : int)
+                              ^
+  The value o has type #c but an expression was expected of type int
+File "frozen_error_types.ml", line 87, characters 18-19:
+87 | let _ : int box = 1
+                       ^
+  The constant 1 has type int but an expression was expected of type int box
+  Type int# is not compatible with type int
+File "frozen_error_types.ml", line 88, characters 23-24:
+88 | let _ : <[int]> expr = 1
+                            ^
+  The constant 1 has type int but an expression was expected of type
+    <[int]> exprFile "frozen_error_types.ml", line 89, characters 27-28:
+89 | let f (x : 'a eval) : 'a = x
+                                ^
+  The value x has type 'a eval but an expression was expected of type 'a
+  The type variable 'a0 occurs inside 'a0 eval
+File "frozen_error_types.ml", line 90, characters 32-33:
+90 | let h : (repr_ 'a). 'a -> int = 1
+                                     ^
+  The constant 1 has type int but an expression was expected of type
+    (repr_ 'a). 'a -> int

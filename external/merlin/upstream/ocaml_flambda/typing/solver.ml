@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 open Allowance
 open Solver_intf
 module Fmt = Format_doc
@@ -67,6 +69,10 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
         match m1, m2 with Id, m -> m | m, Id -> m | _, _ -> Compose (m1, m2)
 
       include Magic_allow_disallow (struct
+        (* Magic_allow_disallow only uses these for type-checking: at runtime
+           they are replaced by [Obj.magic]. *)
+        [@@@untested]
+
         type ('a, 'b, 'd) sided = ('a, 'b, 'd) t constraint 'd = 'l * 'r
 
         let rec allow_left : type l a b r.
@@ -201,6 +207,10 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
     [@@ocaml.warning "-62"]
 
     include Magic_allow_disallow (struct
+      (* Magic_allow_disallow only uses these for type-checking: at runtime they
+         are replaced by [Obj.magic]. *)
+      [@@@untested]
+
       type ('a, _, 'd) sided = ('a, 'd) t constraint 'd = 'l * 'r
 
       let rec allow_left : type a l r. (a, allowed * r) t -> (a, l * r) t =
@@ -251,8 +261,13 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
         [assert false] as it is just for a straightforward transformation *)
     let rec populate : type a l r. a C.obj -> (a, l * r) t -> (a, l * r) ahint =
      fun obj_a -> function
-      | Min -> C.min obj_a, Const H.Const.min
-      | Max -> C.max obj_a, Const H.Const.max
+      (* Unreachable: only the hints of errors are populated, and they are never
+         [Min] (resp. [Max]), even under morphisms: the left (resp. right) side
+         of a failed constraint is not the minimum (resp. maximum), and the
+         morphisms allowed there, being left (resp. right) adjoints, preserve
+         it. *)
+      | Min -> (C.min obj_a, Const H.Const.min) [@untested]
+      | Max -> (C.max obj_a, Const H.Const.max) [@untested]
       | Unknown c -> c, Const H.Const.unknown
       | Const (const_hint, const) -> const, Const const_hint
       | Apply (morph_hint, hint) ->
@@ -286,8 +301,10 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
         match C.equal_obj obj1 obj2 with
         | Misc.Is_eq -> C.compare_morph obj1 m1 m2
         | Misc.Is_not_eq ->
+          (* Unreachable: the keys of a map have the same destination. *)
           Misc.fatal_error
             "Solver.VarMap.compare: inconsistent destination objects"
+          [@untested]
   end)
 
   (** Map the function to the list, and returns the first [Error] found; Returns
@@ -398,7 +415,12 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
     | Cvlower (v, vlower) -> v.vlower <- vlower
     | Cvupper (v, vupper) -> v.vupper <- vupper
     | Clevel (v, level) -> v.level <- level
-    | Cgencopy (v, copy) -> v.gencopy <- copy
+    (* Unreachable: see [set_gencopy]. *)
+    | Cgencopy (v, copy) ->
+      begin
+        v.gencopy <- copy
+      end
+      [@untested]
 
   let empty_changes = []
 
@@ -450,8 +472,13 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
   let fatal_if_rigid mutation v =
     if v.level = rigid_level
     then
+      (* Unreachable: the solver checks for rigid variables before mutating
+         them. *)
       Misc.fatal_errorf "Solver: attempted to %s rigid mode variable %x"
-        mutation v.id
+        mutation v.id [@untested]
+
+  (* [print_var], [print_morphvar] and [print_raw] print modes that are not
+     constants, which only debugging output (such as [-dtypedtree]) does. *)
 
   (** Prints a mode variable, including the set of variables related to it
       (recursively). To handle cycles, [traversed] is the set of variables that
@@ -470,8 +497,8 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
       submode. Say we create a unconstrained variable [x], and invoke submode:
       [f x <= x] this would result in adding (f, x) into the [vlower] of [x].
       That is, there will be a self-loop on [x]. *)
-  let rec print_var : type a. ?traversed:VarSet.t -> a C.obj -> _ -> a var -> _
-      =
+  let[@untested] rec print_var : type a.
+      ?traversed:VarSet.t -> a C.obj -> _ -> a var -> _ =
    fun ?traversed obj ppf v ->
     Fmt.fprintf ppf "modevar#%x<%x>[%a .. %a]" v.id v.level (C.print obj)
       v.lower (C.print obj) v.upper;
@@ -490,13 +517,13 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
           (var_map_to_list v.vupper)
       end
 
-  and print_morphvar : type a l r.
+  and[@untested] print_morphvar : type a l r.
       ?traversed:VarSet.t -> a C.obj -> _ -> (a, l * r) morphvar -> _ =
    fun ?traversed dst ppf (Amorphvar (v, f, _)) ->
     let src = C.src dst f in
     Fmt.fprintf ppf "%a(%a)" (C.print_morph dst) f (print_var ?traversed src) v
 
-  let print_raw : type a l r.
+  let[@untested] print_raw : type a l r.
       ?verbose:bool -> a C.obj -> Fmt.formatter -> (a, l * r) mode -> unit =
    fun ?(verbose = false) (obj : a C.obj) ppf m ->
     let traversed = if verbose then Some VarSet.empty else None in
@@ -517,6 +544,10 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
         (var_map_to_list mvs)
 
   module Morphvar = Magic_allow_disallow (struct
+    (* Magic_allow_disallow only uses these for type-checking: at runtime they
+       are replaced by [Obj.magic]. *)
+    [@@@untested]
+
     type ('a, _, 'd) sided = ('a, 'd) morphvar constraint 'd = 'l * 'r
 
     let allow_left : type a l r.
@@ -541,6 +572,10 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
   end)
 
   include Magic_allow_disallow (struct
+    (* Magic_allow_disallow only uses these for type-checking: at runtime they
+       are replaced by [Obj.magic]. *)
+    [@@@untested]
+
     type ('a, _, 'd) sided = ('a, 'd) mode constraint 'd = 'l * 'r
 
     let allow_left : type a l r. (a, allowed * r) mode -> (a, l * r) mode =
@@ -650,8 +685,10 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
       iter src (Amodevar (Amorphvar (v, C.id, Id)))
     in
     match m with
+    (* [Mode] only iterates over joins of a constant and a variable, which are
+       never a single variable. *)
     | Amode _ -> ()
-    | Amodevar mv -> iter_morphvar mv
+    | Amodevar mv -> iter_morphvar mv [@untested]
     | Amodejoin (_, _, mvs) -> VarMap.iter (fun _ mv -> iter_morphvar mv) mvs
     | Amodemeet (_, _, mvs) -> VarMap.iter (fun _ mv -> iter_morphvar mv) mvs
 
@@ -703,8 +740,13 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
       let visited = Hashtbl.create 17 in
       iter_covariant_morphvar ~visited dst iter mv
     | Amodejoin (_, _, mvs) ->
-      let visited = Hashtbl.create 17 in
-      VarMap.iter (fun _ mv -> iter_covariant_morphvar ~visited dst iter mv) mvs
+      (* Unreachable: [Mode] only iterates over left-right modes, which are
+         never joins. *)
+      (let visited = Hashtbl.create 17 in
+       VarMap.iter
+         (fun _ mv -> iter_covariant_morphvar ~visited dst iter mv)
+         mvs)
+      [@untested]
 
   let rec iter_contravariant_morphvar : type a l.
       visited:(int, unit) Hashtbl.t ->
@@ -751,10 +793,13 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
       let visited = Hashtbl.create 17 in
       iter_contravariant_morphvar ~visited dst iter mv
     | Amodemeet (_, _, mvs) ->
-      let visited = Hashtbl.create 17 in
-      VarMap.iter
-        (fun _ mv -> iter_contravariant_morphvar ~visited dst iter mv)
-        mvs
+      (* Unreachable: [Mode] only iterates over left-right modes, which are
+         never meets. *)
+      (let visited = Hashtbl.create 17 in
+       VarMap.iter
+         (fun _ mv -> iter_contravariant_morphvar ~visited dst iter mv)
+         mvs)
+      [@untested]
 
   let apply_morphvar dst morph morph_hint (Amorphvar (var, morph', morph'_hint))
       =
@@ -881,12 +926,18 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
     fatal_if_rigid "update generic copy cache of" v;
     (match log with
     | None -> ()
-    | Some log -> log := Cgencopy (v, v.gencopy) :: !log);
+    (* Unreachable: [Mode] generalizes without logging. *)
+    | Some log ->
+      begin
+        log := Cgencopy (v, v.gencopy) :: !log
+      end
+      [@untested]);
     v.gencopy <- copy
 
   (** When called, graph must be fixed so maintain INVARIANT *)
   let set_level ~allow_rigid ~log v level =
-    if not allow_rigid then fatal_if_rigid "update the level of" v;
+    (* Every caller passes [~allow_rigid:true]. *)
+    if not allow_rigid then fatal_if_rigid "update the level of" v [@untested];
     (match log with
     | None -> ()
     | Some log -> log := Clevel (v, v.level) :: !log);
@@ -988,10 +1039,13 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
       a var ->
       (unit, a * (a, right_only) Comp_hint.t) Result.t =
    fun (type a) ~allow_rigid ~log pp (obj : a C.obj) a' a'_hint v ->
+    (* [submode_cmv], the only caller, has checked that [a <= f v.upper] and
+       not [a <= f v.lower], where [a'] is [f' a] for the left adjoint [f'] of
+       [f]; so [a' <= v.upper] and not [a' <= v.lower]. *)
     if C.le obj a' v.lower
-    then Ok ()
+    then Ok () [@untested]
     else if not (C.le obj a' v.upper)
-    then Error (v.upper, v.upper_hint)
+    then Error (v.upper, v.upper_hint) [@untested]
     else if (not allow_rigid) && v.level = rigid_level
     then rigid_submode_cv obj a' v
     else (
@@ -1058,10 +1112,11 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
       (a, right_only) Comp_hint.t ->
       (unit, a * (a, left_only) Comp_hint.t) Result.t =
    fun (type a) ~allow_rigid ~log pp (obj : a C.obj) v a' a'_hint ->
+    (* Dually, see [submode_cv]. *)
     if C.le obj v.upper a'
-    then Ok ()
+    then Ok () [@untested]
     else if not (C.le obj v.lower a')
-    then Error (v.lower, v.lower_hint)
+    then Error (v.lower, v.lower_hint) [@untested]
     else if (not allow_rigid) && v.level = rigid_level
     then rigid_submode_vc obj v a'
     else (
@@ -1744,6 +1799,7 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
     let upper, upper_hint =
       match upper, upper_hint with
       | None, None -> C.max obj, Comp_hint.Max
+      (* The callers only give a hint with its bound. *)
       | None, Some _ -> assert false
       | Some upper, None -> upper, Comp_hint.Unknown upper
       | Some upper, Some upper_hint -> upper, upper_hint
@@ -1843,6 +1899,10 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
       set_gencopy ~log copy u.gencopy;
       set_gencopy ~log u (Some copy)
     end
+    else
+      (* Unreachable: [generalize_structure_v], the only caller, has checked
+         both. *)
+      () [@untested]
 
   let generalize_v : type a.
       log:_ -> a C.obj -> current_level:int -> a var -> unit =
@@ -2434,7 +2494,7 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
     let floor = get_loose_floor obj m in
     if C.le obj ceil floor
     then C.print obj ppf ceil
-    else print_raw ?verbose obj ppf m
+    else print_raw ?verbose obj ppf m [@untested]
 
   let newvar obj level =
     let u = fresh ~level obj in
@@ -2630,19 +2690,22 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
         C.equal obj a1 a2 && List.for_all2 (equal_morphvar obj) mv1 mv2
       | _, _ -> false
 
-    let print_var : type a. a C.obj -> Fmt.formatter -> a Var.Head.t -> unit =
+    (* The printers of descriptions are only for debugging. *)
+    let[@untested] print_var : type a.
+        a C.obj -> Fmt.formatter -> a Var.Head.t -> unit =
      fun obj ppf { desc_id; desc_upper; desc_lower; desc_level } ->
       Fmt.fprintf ppf "%x<%d>[%a--%a]" desc_id desc_level (C.print obj)
         desc_lower (C.print obj) desc_upper
 
-    let print_morphvar : type a l r.
+    let[@untested] print_morphvar : type a l r.
         a C.obj -> Fmt.formatter -> (a, l * r) morphvar -> unit =
      fun dst ppf mv ->
       let (Amorphvar (v, f)) = mv in
       let src = C.src dst f in
       Fmt.fprintf ppf "%a(%a)" (C.print_morph dst) f (print_var src) v
 
-    let print : type a l r. a C.obj -> Fmt.formatter -> (a, l * r) t -> unit =
+    let[@untested] print : type a l r.
+        a C.obj -> Fmt.formatter -> (a, l * r) t -> unit =
      fun obj ppf m ->
       match m with
       | Amode a -> C.print obj ppf a

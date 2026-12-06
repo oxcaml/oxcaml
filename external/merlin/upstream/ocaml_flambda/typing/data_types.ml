@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 open Asttypes
 open Types
 
@@ -58,6 +60,7 @@ let may_equal_constr c1 c2 =
 let cstr_res_type_path cstr =
   match get_desc cstr.cstr_res with
   | Tconstr (p, _, _) -> p
+  (* Unreachable: constructors build values of type constructors. *)
   | _ -> assert false
 
 type 'a gen_label_description =
@@ -113,6 +116,7 @@ let record_form_to_string (type rep) (record_form : rep record_form) =
 let gen_lbl_res_type_path lbl =
   match get_desc lbl.lbl_res with
   | Tconstr (p, _, _) -> p
+  (* Unreachable: labels are those of type constructors. *)
   | _ -> assert false
 
 let lbl_res_type_path lbl = gen_lbl_res_type_path lbl

@@ -12,6 +12,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 open Mode
 open Jkind_types
 open Types
@@ -21,14 +23,17 @@ module Fmt = Format_doc
 
 [@@@warning "+9"]
 
-let print_type_expr : type_expr Fmt.printer ref = ref (fun _ _ -> assert false)
+(* The initial values of these references are replaced when the printing
+   modules are initialised. *)
+let print_type_expr : type_expr Fmt.printer ref =
+  ref ((fun _ _ -> assert false) [@untested])
 
 let set_print_type_expr p = print_type_expr := p
 
 let format_type_expr ppf ty = !print_type_expr ppf ty
 
 let raw_type_expr : (Format.formatter -> type_expr -> unit) ref =
-  ref (fun _ _ -> assert false)
+  ref ((fun _ _ -> assert false) [@untested])
 
 let set_raw_type_expr p = raw_type_expr := p
 
@@ -57,7 +62,9 @@ module Bounds_mask = struct
 
   let is_empty t = Axis_lattice.equal t Axis_lattice.bot
 
-  let print ppf t = Format.pp_print_string ppf (Axis_lattice.to_string t)
+  (* Only used by the debug printers. *)
+  let[@untested] print ppf t =
+    Format.pp_print_string ppf (Axis_lattice.to_string t)
 end
 
 (* A *sort* is the information the middle/back ends need to be able to
@@ -81,10 +88,12 @@ module Sub_result = struct
     | Not_le of Sub_failure_reason.t Nonempty_list.t
 
   let[@inline] of_le_result ~failure_reason (le_result : Misc.Le_result.t) =
-    match le_result with
+    (match le_result with
     | Less -> Less
     | Equal -> Equal
-    | Not_le -> Not_le (failure_reason ())
+    | Not_le -> Not_le (failure_reason ()))
+    [@untested]
+  (* Unused: Sub_result.of_le_result has no callers *)
 
   let[@inline] combine sr1 sr2 =
     match sr1, sr2 with
@@ -130,7 +139,8 @@ module Scannable_axes = struct
   let to_string_list sa =
     Option.value (to_string_list_diff ~base:max sa) ~default:[]
 
-  let debug_print ppf { nullability; separability } =
+  (* Debugging only. *)
+  let[@untested] debug_print ppf { nullability; separability } =
     Fmt.fprintf ppf "@[{ nullability = %a;@ separability = %a }@]"
       Nullability.print nullability Separability.print separability
 end
@@ -231,6 +241,7 @@ module Layout = struct
       | [] ->
         (* [value_or_null] is max on every axis, so at least it should work *)
         Misc.fatal_error "Jkind.Layout.Const.format_scannable_layout"
+        [@untested]
 
     let to_string t ~include_redundant_scannable_axes =
       let rec to_string nested (t : t) =
@@ -285,6 +296,8 @@ module Layout = struct
       | Box (t, _) -> has_genvar t
 
     module Debug_printers = struct
+      [@@@untested] (* Debugging only. *)
+
       open Format
 
       let t ppf t = fprintf ppf "%s" (to_string t)
@@ -292,6 +305,8 @@ module Layout = struct
   end
 
   module Debug_printers = struct
+    [@@@untested] (* Debugging only. *)
+
     open Format
 
     let rec t format_sort ppf = function
@@ -868,7 +883,10 @@ module Mod_bounds = struct
     if Bounds_mask.equal mask Axis_lattice.top
     then t
     else if Bounds_mask.equal mask Axis_lattice.bot
-    then max
+    then
+      (* Unreachable: the masks of modalities don't restrict externality. *)
+      max
+      [@untested]
     else Axis_lattice.imply mask (to_axis_lattice t) |> of_axis_lattice
 
   let is_max_within_mask t mask =
@@ -887,7 +905,8 @@ module With_bounds = struct
   module Type_info = struct
     include With_bounds_type_info
 
-    let print ppf { bounds_mask } =
+    (* Only used by the debug printers. *)
+    let[@untested] print ppf { bounds_mask } =
       let open Format in
       fprintf ppf "@[{ bounds_mask = %a }@]" Bounds_mask.print bounds_mask
 
@@ -920,7 +939,8 @@ module With_bounds = struct
     | No_with_bounds -> No_with_bounds
     | With_bounds tys -> With_bounds (With_bounds_types.map f tys)
 
-  let debug_print_types ppf tys =
+  (* Debugging only. *)
+  let[@untested] debug_print_types ppf tys =
     let open Format in
     pp_print_seq
       ~pp_sep:(fun ppf () -> fprintf ppf ";@ ")
@@ -929,7 +949,8 @@ module With_bounds = struct
       ppf
       (With_bounds_types.to_seq tys)
 
-  let debug_print (type l r) ppf : (l * r) t -> _ =
+  (* Debugging only. *)
+  let[@untested] debug_print (type l r) ppf : (l * r) t -> _ =
     let open Format in
     function
     | No_with_bounds -> fprintf ppf "No_with_bounds"
@@ -939,7 +960,7 @@ module With_bounds = struct
   let join_bounds =
     With_bounds_types.merge (fun _ ti1 ti2 ->
         match ti1, ti2 with
-        | None, None -> None
+        | None, None -> None [@untested] (* [merge] never calls this *)
         | Some ti, None -> Some ti
         | None, Some ti -> Some ti
         | Some ti1, Some ti2 -> Some (Type_info.join ti1 ti2))
@@ -1069,11 +1090,13 @@ module Base = struct
     | Layout l1, Layout l2 -> Result.is_ok (Layout.intersection l1 l2)
     | Kconstr _, Kconstr _ -> true
     | Kconstr _, Layout (Layout.Any _) -> true
-    | Layout (Layout.Any _), Kconstr _ -> true
+    (* [expand_until_comparable] doesn't return the following case or the
+       last one. *)
+    | Layout (Layout.Any _), Kconstr _ -> true [@untested]
     | Kconstr (_, _, Addressable), Layout (Layout.Addressable (Layout.Any _))
     | Layout (Layout.Addressable (Layout.Any _)), Kconstr (_, _, Addressable) ->
       true
-    | Kconstr _, Layout _ | Layout _, Kconstr _ -> false
+    | Kconstr _, Layout _ | Layout _, Kconstr _ -> false [@untested]
 
   let map_layout ~f b =
     match b with
@@ -1082,7 +1105,8 @@ module Base = struct
 
   let of_const = map_layout ~f:Layout.of_const
 
-  let format format_layout ppf base =
+  (* Only used by the debug printers. *)
+  let[@untested] format format_layout ppf base =
     match base with
     | Layout l -> format_layout ppf l
     | Kconstr (p, sa, op) ->
@@ -1150,7 +1174,9 @@ module Base_and_axes = struct
 
   let jkind_desc_of_const const = { const with base = Base.of_const const.base }
 
-  let debug_print format_layout ppf { base; mod_bounds; with_bounds } =
+  (* Debugging only. *)
+  let[@untested] debug_print format_layout ppf { base; mod_bounds; with_bounds }
+      =
     Format.fprintf ppf "{ base = %a;@ mod_bounds = %a;@ with_bounds = %a }"
       (Base.format format_layout)
       base Mod_bounds.debug_print mod_bounds With_bounds.debug_print with_bounds
@@ -1178,24 +1204,28 @@ module Base_and_axes = struct
         } ->
         let base = apply_operator jkind.base op in
         let mod_bounds = Mod_bounds.meet t.mod_bounds jkind.mod_bounds in
+        (* [apply_operator] always allocates, so [base == jkind.base] never
+           holds and the rest of this fast path is unreachable. *)
         if
           base == jkind.base
-          && With_bounds.is_empty t.with_bounds
-          && Mod_bounds.equal mod_bounds jkind.mod_bounds
-          &&
-          let sa_won't_strengthen_jkind =
-            match jkind.base with
-            | Kconstr (_, sa', _) -> Scannable_axes.le sa' sa
-            | Layout l -> (
-              match Layout.Const.get_root_scannable_axes l with
-              | None -> true
-              | Some sa' -> Scannable_axes.le sa' sa)
-          in
-          sa_won't_strengthen_jkind
+          && (With_bounds.is_empty t.with_bounds
+             && Mod_bounds.equal mod_bounds jkind.mod_bounds
+             &&
+             let sa_won't_strengthen_jkind =
+               match jkind.base with
+               | Kconstr (_, sa', _) -> Scannable_axes.le sa' sa
+               | Layout l -> (
+                 match Layout.Const.get_root_scannable_axes l with
+                 | None -> true
+                 | Some sa' -> Scannable_axes.le sa' sa)
+             in
+             sa_won't_strengthen_jkind)
+             [@untested]
         then
           (* If the expanded base is equal to the original jkind, don't allocate
              a new one. *)
           Expanded jkind
+          [@untested]
         else
           Expanded
             { base = meet_scannable_axes base sa;
@@ -1478,7 +1508,11 @@ module Base_and_axes = struct
             ({ tuple_fuel; seen_constrs; seen_row_vars; fuel_status = _ } as t)
             ty =
           match Types.get_desc ty with
-          | Tmod (ty, _) -> check ~bounds_mask t ty
+          | Tmod (ty, _) ->
+            (* [loop] strips [Tmod]s before calling [check], so this needs a
+               [Tmod] directly under a [Tpoly] or [Trepr], which we found no
+               program to produce. *)
+            check ~bounds_mask t ty [@untested]
           | Tpoly (ty, _) | Trepr (ty, _) -> check ~bounds_mask t ty
           | Ttuple _ ->
             if tuple_fuel > 0
@@ -1579,7 +1613,7 @@ module Base_and_axes = struct
                should double-check before we're done that they haven't. *)
             Continue { ctl = t; skippable_bounds = Bounds_mask.bot }
           | Tlink _ | Tsubst _ ->
-            Misc.fatal_error "Tlink or Tsubst in normalize"
+            Misc.fatal_error "Tlink or Tsubst in normalize" [@untested]
       end in
       let rec loop (ctl : Loop_control.t) bounds_so_far bounds_mask :
           (type_expr * With_bounds_type_info.t) list ->
@@ -1717,7 +1751,9 @@ module Base_and_axes = struct
       let mod_bounds, with_bounds, ctl =
         match t.with_bounds with
         | No_with_bounds ->
-          mod_bounds_with_ambient, No_with_bounds, Loop_control.starting
+          (* Handled by the first case of the [match] above. *)
+          (mod_bounds_with_ambient, No_with_bounds, Loop_control.starting)
+          [@untested]
         | With_bounds _ ->
           (loop Loop_control.starting mod_bounds_with_ambient Axis_lattice.top
              (With_bounds.to_list t.with_bounds)
@@ -1878,7 +1914,10 @@ module Jkind_desc = struct
       | Layout (Any sa)
         when Mod_bounds.is_max bounds2
              && Scannable_axes.equal sa Scannable_axes.max ->
+        (* Unreachable: a max right-hand side makes [normalize] drop the
+           with-bounds, as [exact] is only used without them. *)
         Sub_result.Less
+        [@untested]
       | _ -> Sub_result.combine bases (Sub_result.Not_le [With_bounds_on_left]))
 
   (* When [exact], the ambient-bounds optimization is skipped so that the
@@ -1980,7 +2019,7 @@ module Jkind_desc = struct
         | Not_le -> Sub_result.Not_le [Layout_disagreement Incompatible])
       | Kconstr _, Layout _ | Layout _, Kconstr _ ->
         Misc.fatal_error
-          "Jkind.sub_layout: [expand_until_comparable] spec wrong")
+          "Jkind.sub_layout: [expand_until_comparable] spec wrong" [@untested])
 
   let of_new_sort_var ~level sa =
     let layout, sort = Layout.of_new_sort_var ~level sa in
@@ -2002,6 +2041,8 @@ module Jkind_desc = struct
   let get t = Base_and_axes.map_layout Layout.get t
 
   module Debug_printers = struct
+    [@@@untested] (* Debugging only. *)
+
     let t ppf t =
       Base_and_axes.debug_print
         (Layout.Debug_printers.t Sort.Debug_printers.t)
@@ -2036,7 +2077,7 @@ module Context_with_transl = struct
 end
 
 let estimate_type_jkind : (Env.t -> type_expr -> jkind_l) ref =
-  ref (fun _ _ -> assert false)
+  ref ((fun _ _ -> assert false) [@untested] (* set by [Ctype] *))
 
 let set_estimate_type_jkind f = estimate_type_jkind := f
 
@@ -2048,11 +2089,13 @@ let layout_implied_externality env ty =
 (* CR layouts v2.8: This should sometimes be for type schemes, not types
    (which print weak variables like ['_a] correctly), but this works better
    for the common case. When we re-do printing, fix. Internal ticket 4435. *)
-let outcometrees_of_types = ref (fun _ -> assert false)
+let outcometrees_of_types =
+  ref ((fun _ -> assert false) [@untested] (* set by [Printtyp] *))
 
 let set_outcometrees_of_types p = outcometrees_of_types := p
 
-let outcometree_of_modalities = ref (fun _ _ -> assert false)
+let outcometree_of_modalities =
+  ref ((fun _ _ -> assert false) [@untested] (* set by [Printtyp] *))
 
 let set_outcometree_of_modalities p = outcometree_of_modalities := p
 
@@ -2080,7 +2123,9 @@ module Const = struct
      tighter manifest. *)
   let get_scannable_axes_of_fully_expanded jk =
     match jk.base with
-    | Layout l -> Layout.Const.get_root_scannable_axes l
+    | Layout l ->
+      (* Only used on abstract kinds. *)
+      Layout.Const.get_root_scannable_axes l [@untested]
     | Kconstr (_, sa, _) -> Some sa
 
   (* Precondition: [jk] is fully expanded (e.g. via
@@ -2254,7 +2299,10 @@ module Const = struct
        than [base], and thus can't be printed in terms of [base] *)
     let get_scannable_axes_diff ~base actual =
       match base, actual with
-      | None, _ | _, None -> Some []
+      | None, _ | _, None ->
+        (* Unreachable: [actual] is [Some], and [base] has the same shape. *)
+        Some []
+        [@untested]
       | Some base, Some actual ->
         Scannable_axes.to_string_list_diff ~base actual
 
@@ -2333,7 +2381,11 @@ module Const = struct
             scannable_axes base
               ~base_axes:(get_scannable_axes_of_fully_expanded base_jkind)
               ~target_axes:(get_scannable_axes_of_fully_expanded target_layout)
-          else None
+          else
+            (* The built-in kinds aren't abstract, so this only compares a
+               kind with its own base. *)
+            None
+            [@untested]
         | Layout base_layout, Layout target_layout ->
           synthesize_layout ~base ~base_layout ~target_layout
         | (Kconstr _ | Layout _), _ -> None
@@ -2350,6 +2402,7 @@ module Const = struct
             | Layout l -> Layout (Layout.Const.box l Scannable_axes.max)
             | Kconstr _ ->
               Misc.fatal_error "Kind_abbrev_and_ops.denoted: box of a Kconstr"
+              [@untested]
           in
           { kind with base; mod_bounds = box_mod_bounds kind.mod_bounds }
         | Addressable t -> denoted t
@@ -2509,33 +2562,38 @@ module Const = struct
           match out_jkind_verbose with
           | Some out_jkind -> out_jkind
           | None ->
+            (* Unreachable: [jkind] can always be written in terms of its own
+               base with max mod bounds, as both expand to the same layout. *)
             (* If we fail, try again with nullable/maybe-separable
                jkinds. *)
-            let expanded = Base_and_axes.fully_expand_aliases_const env jkind in
-            let layout_str =
-              match (expanded.base : Layout.Const.t jkind_base) with
-              | Layout (Base (Scannable, _)) ->
-                (* As a special case, we'd still like to print in terms
+            (let expanded =
+               Base_and_axes.fully_expand_aliases_const env jkind
+             in
+             let layout_str =
+               match (expanded.base : Layout.Const.t jkind_base) with
+               | Layout (Base (Scannable, _)) ->
+                 (* As a special case, we'd still like to print in terms
                    of the value_or_null alias, even if we're printing an
                    expanded jkind. *)
-                "value_or_null"
-              | _ -> Base.to_string layout_to_string expanded.base
-            in
-            let out_jkind_verbose =
-              convert_with_base ~verbosity env
-                ~base:
-                  { jkind =
-                      { base = jkind.base;
-                        mod_bounds = Mod_bounds.max;
-                        with_bounds = No_with_bounds
-                      };
-                    name = layout_str
-                  }
-                jkind
-            in
-            (* convert_with_base is guaranteed to succeed since the
+                 "value_or_null"
+               | _ -> Base.to_string layout_to_string expanded.base
+             in
+             let out_jkind_verbose =
+               convert_with_base ~verbosity env
+                 ~base:
+                   { jkind =
+                       { base = jkind.base;
+                         mod_bounds = Mod_bounds.max;
+                         with_bounds = No_with_bounds
+                       };
+                     name = layout_str
+                   }
+                 jkind
+             in
+             (* convert_with_base is guaranteed to succeed since the
                layout matches and the modal bounds are all max *)
-            Option.get out_jkind_verbose)
+             Option.get out_jkind_verbose)
+            [@untested])
       in
       let ~base, ~operators = Kind_abbrev_and_ops.print kind_abbrev_and_ops in
       let base = Outcometree.Ojkind_const_abbreviation (base, operators) in
@@ -2593,7 +2651,10 @@ module Const = struct
         Path.same p p'
         && Scannable_axes.equal sa sa'
         && Jkind_types.Kind_operator.equal op op'
-      | (Layout _ | Kconstr _), _ -> false)
+      | (Layout _ | Kconstr _), _ ->
+        (* Kind operators don't change whether the base is abstract. *)
+        false
+        [@untested])
     && Mod_bounds.equal mod_bounds mod_bounds'
 
   let jkind_of_product_annotations (type l r) ~loc env (jkinds : (l * r) t list)
@@ -2794,8 +2855,9 @@ module Const = struct
             _ )
       | Any _ ->
         Stable
-      | Univar _ -> Alpha
-      | Genvar _ -> Alpha
+      (* Annotations only contain the layouts of built-in kinds. *)
+      | Univar _ -> Alpha [@untested]
+      | Genvar _ -> Alpha [@untested]
       | Product layouts ->
         List.fold_left
           (fun m l -> Language_extension.Maturity.max m (scan_layout l))
@@ -3252,7 +3314,7 @@ let sort_option_of_jkind env (t : jkind_l) : sort option =
 let sort_of_jkind env (t : jkind_l) : sort =
   match sort_option_of_jkind env t with
   | Some sort -> sort
-  | None -> Misc.fatal_error "Jkind.sort_of_jkind: layout is any"
+  | None -> Misc.fatal_error "Jkind.sort_of_jkind: layout is any" [@untested]
 
 let get_mod_bounds (type l r) ~context ~ambient_bounds env (jk : (l * r) jkind)
     =
@@ -3273,6 +3335,7 @@ let get_mod_bounds (type l r) ~context ~ambient_bounds env (jk : (l * r) jkind)
   | { base = Layout _; with_bounds = With_bounds _; _ } ->
     Misc.fatal_error
       "Jkind.get_mod_bounds: violated Ignore_best normalize invariant."
+    [@untested]
 
 let all_nonmodal_axes = Axis_lattice.of_axis_set Axis_set.all_nonmodal_axes
 
@@ -3445,7 +3508,8 @@ let decompose_product env jk =
          When [jk = _ addressable], the only way for [k_0 & k_1 & ...] to equal
          [jk] is for each component to be addressable. *)
       Option.map (List.map (fun l -> Layout.Addressable l)) (deal_with_sort s)
-    | Univar _ -> Misc.fatal_error "Jkind.decompose_product: Univar in product"
+    | Univar _ ->
+      Misc.fatal_error "Jkind.decompose_product: Univar in product" [@untested]
   in
   match extract_layout env jk with
   | Error _ -> None
@@ -3484,7 +3548,7 @@ let format env ppf jkind =
   format_verbose ~verbosity:(Format_verbosity.default ()) env ppf jkind
 
 let printtyp_path : (Fmt.formatter -> Path.t -> unit) ref =
-  ref (fun _ _ -> assert false)
+  ref ((fun _ _ -> assert false) [@untested] (* set by [Printtyp] *))
 
 let set_printtyp_path f = printtyp_path := f
 
@@ -3624,7 +3688,10 @@ module Format_history = struct
          (idx_imm or idx_mut) is being created"
     | Structure_item ->
       fprintf ppf "it's the type of something stored in a module"
-    | Signature_item -> fprintf ppf "it's the type of something in a signature"
+      [@untested] (* Not reached: needs a kind error about a structure item *)
+    | Signature_item ->
+      fprintf ppf "it's the type of something in a signature"
+      [@untested] (* Not reached: needs a kind error about a signature item *)
     | Layout_poly -> fprintf ppf "it's the layout polymorphic type"
     | Typing_recovery ->
       fprintf ppf "it's a fake kind created during error recovery"
@@ -3769,6 +3836,9 @@ module Format_history = struct
          comprehension"
     | List_comprehension_element ->
       fprintf ppf "it's the element type of a list comprehension"
+      [@untested]
+      (* Not reached: needs a kind error about the elements of a list
+           comprehension *)
     | Idx_base ->
       fprintf ppf
         "it's the base type (the first type parameter) for a@ block index (idx \
@@ -3874,8 +3944,10 @@ module Format_history = struct
       fprintf ppf "it is the unboxed version of the primitive type %s"
         (Ident.name id)
     | Imported ->
+      (* Imported histories are not informative, so only
+         [format_history_tree] prints them. *)
       fprintf ppf "of %s requirements from an imported definition"
-        layout_or_kind
+        layout_or_kind [@untested]
     | Imported_type_argument { parent_path; position; arity } ->
       fprintf ppf "the %stype argument of %a has this %s"
         (format_position ~arity position)
@@ -3890,7 +3962,9 @@ module Format_history = struct
         loc
     | Abbreviation -> fprintf ppf "it is the expansion of a type abbreviation"
 
-  let format_interact_reason ppf : History.interact_reason -> _ = function
+  (* Only used by [format_history_tree]. *)
+  let[@untested] format_interact_reason ppf : History.interact_reason -> _ =
+    function
     | Gadt_equation name ->
       fprintf ppf "a GADT match refining the type %a" !printtyp_path name
     | Tyvar_refinement_intersection -> fprintf ppf "updating a type variable"
@@ -3917,7 +3991,9 @@ module Format_history = struct
           fprintf ppf ",@ chosen to have %s %a" layout_or_kind (format env) t
         | _ -> ())
     | Interact _ ->
-      Misc.fatal_error "Non-flat history in format_flattened_history");
+      (* Histories are flat, see [flattened_histories]. *)
+      Misc.fatal_error "Non-flat history in format_flattened_history"
+      [@untested]);
     fprintf ppf ".";
     (match t.history with
     | Creation (Annotated (With_error_message (message, _), _)) ->
@@ -3926,7 +4002,8 @@ module Format_history = struct
     fprintf ppf "@]"
 
   (* this isn't really formatted for user consumption *)
-  let format_history_tree ~intro ~layout_or_kind ppf t =
+  (* Unused, as [flattened_histories] is [true]. *)
+  let[@untested] format_history_tree ~intro ~layout_or_kind ppf t =
     let rec in_order ppf = function
       | Interact { reason; history1; history2; jkind1 = _; jkind2 = _ } ->
         fprintf ppf "@[<v 2>  %a@]@;%a@ @[<v 2>  %a@]" in_order history1
@@ -3941,7 +4018,9 @@ module Format_history = struct
     then
       if flattened_histories
       then format_flattened_history ~intro ~layout_or_kind env ppf t
-      else format_history_tree ~intro ~layout_or_kind ppf t
+      else format_history_tree ~intro ~layout_or_kind ppf t [@untested]
+    else (* Unused, as [display_histories] is [true]. *)
+      () [@untested]
 end
 
 let format_history ~intro env ppf t =
@@ -4448,7 +4527,7 @@ module Violation = struct
         k2
     else
       fprintf ppf "@[<hov 2>%s%a has %t,@ which %t.@]" preamble pp_former former
-        fmt_k1 fmt_k2;
+        fmt_k1 fmt_k2 [@untested];
     report_missing_cmis ppf missing_cmis;
     report_reason env ppf t.violation;
     (* otherwise, we get notes for layout abbreviations that get omitted. *)
@@ -4506,6 +4585,8 @@ module Unboxed_field_transformation = struct
       | Mutable { atomic = Atomic; _ } ->
         Misc.fatal_error
           "Jkind.Unboxed_field_transformation.of_field: atomic field"
+        [@untested]
+      (* Unreachable: unboxed records have no atomic fields *)
     in
     { modality; mutability_transformation }
 
@@ -4580,7 +4661,8 @@ module Unboxed_field_transformation = struct
       Some
         (Violation.of_ ~context ?missing_cmi env
            (Not_a_subjkind (sub, jk, reasons)))
-    | No_intersection _ -> None
+    | No_intersection _ -> None [@untested]
+  (* Not reached: needs a kind violation without an intersection here *)
 end
 
 let product_of_fields ~why fields layouts =
@@ -4691,12 +4773,16 @@ let combine_histories ~type_equal ~context env reason (Pack_jkind k1)
       choose_subjkind_history k1_l k1.history
         k1.ran_out_of_fuel_during_normalize k2_r k2.history
     | _ -> (
-      match Base_and_axes.(try_allow_r k1.jkind, try_allow_l k2.jkind) with
+      (* Unreachable: [intersection], the only caller, passes r-jkinds, which
+         have no with-bounds, so [try_allow_r] succeeds above. *)
+      (match Base_and_axes.(try_allow_r k1.jkind, try_allow_l k2.jkind) with
       | Some k1_r, Some k2_l ->
         choose_subjkind_history k2_l k2.history
           k2.ran_out_of_fuel_during_normalize k1_r k1.history
       | _ -> choose_higher_scored_history k1.history k2.history)
+      [@untested])
   else
+    (* Unused, as [flattened_histories] is [true]. *)
     Interact
       { reason;
         jkind1 = Pack_jkind_desc k1.jkind;
@@ -4704,6 +4790,7 @@ let combine_histories ~type_equal ~context env reason (Pack_jkind k1)
         jkind2 = Pack_jkind_desc k2.jkind;
         history2 = k2.history
       }
+    [@untested]
 
 let may_have_intersection env t1 t2 =
   (* Need to check only the bases: all the axes have bottom elements.
@@ -4948,7 +5035,8 @@ let sub_jkind_l ~type_equal ~context ?(allow_any_crossing = false) env sub super
       require_le (Not_le [With_bounds_on_left])
     | { base = Layout _; with_bounds = With_bounds _; _ } ->
       Misc.fatal_error
-        "Jkind.sub_jkind_l: Ignore_best normalize invariant violation.")
+        "Jkind.sub_jkind_l: Ignore_best normalize invariant violation."
+      [@untested])
 
 let is_obviously_max (t : (_ * allowed) jkind) =
   match t with
@@ -4969,7 +5057,10 @@ let mod_bounds_are_obviously_max (type l r) (t : (l * r) jkind) =
   | { jkind = { base = _; mod_bounds; with_bounds = No_with_bounds }; _ } ->
     Mod_bounds.is_max mod_bounds
   | { jkind = { base = _; mod_bounds = _; with_bounds = With_bounds _ }; _ } ->
+    (* Unreachable: the only caller, in [Ctype], passes r-kinds, which have no
+       with-bounds. *)
     false
+    [@untested]
 
 let is_obviously_sub (type r l) (sub : (allowed * r) jkind)
     (super : (l * allowed) jkind) =
@@ -4985,7 +5076,11 @@ let is_obviously_sub (type r l) (sub : (allowed * r) jkind)
       Path.same p1 p2
       && Kind_operator.equal op1 op2
       && Scannable_axes.le sa1 sa2
-    | Kconstr (_, sa1, _), Layout (Any sa2) -> Scannable_axes.le sa1 sa2
+    | Kconstr (_, sa1, _), Layout (Any sa2) ->
+      Scannable_axes.le sa1 sa2
+      [@untested]
+      (* Not reached: needs two applications of the same kind operator to a
+         kind constructor *)
     | Kconstr _, Layout _ | Layout _, Kconstr _ -> false
   in
   base_le
@@ -4999,7 +5094,9 @@ let is_obviously_sub (type r l) (sub : (allowed * r) jkind)
       (Mod_bounds.less_or_equal sub.jkind.mod_bounds super_bounds)
   | With_bounds _ ->
     (* With-bounds can only matter if [super]'s mod bounds aren't max *)
-    Mod_bounds.is_max super_bounds
+    Mod_bounds.is_max super_bounds [@untested]
+(* Not reached: needs with-bounds on a kind compared with an abstract
+         kind *)
 
 let fully_expand_aliases env ({ jkind; _ } as jk) =
   { jk with jkind = Base_and_axes.fully_expand_aliases env jkind }
@@ -5043,6 +5140,10 @@ let is_value_for_printing ~ignore_null env { jkind; _ } =
 (* debugging *)
 
 module Debug_printers = struct
+  (* Only used for debugging: by [Rawprinttyp], [tools/debug_printers] and the
+     [-ikinds-debug] output of [Ctype]. *)
+  [@@@untested]
+
   open Format
 
   let concrete_creation_reason ppf : History.concrete_creation_reason -> unit =
@@ -5338,6 +5439,8 @@ let report_error ~loc : error -> _ = function
       Location.errorf ~loc
         "@[<v>The appropriate layouts extension is not enabled.@;%t@]" hint
     | true ->
+      (* Unreachable: all the layouts that annotations can denote are
+         stable, see [get_required_layouts_level]. *)
       Location.errorf ~loc
         (* CR layouts errors: use the context to produce a better error message.
            When RAE tried this, some types got printed like [t/2], but the
@@ -5345,7 +5448,7 @@ let report_error ~loc : error -> _ = function
         "@[<v>Layout %a is more experimental than allowed by the enabled \
          layouts extension.@;\
          %t@]"
-        Pprintast.Doc.jkind_annotation jkind hint)
+        Pprintast.Doc.jkind_annotation jkind hint [@untested])
   | Unknown_kind_modifier saxis ->
     Location.errorf ~loc "@[<v>Unknown kind modifier %s@]" saxis
   | Unimplemented_syntax ->

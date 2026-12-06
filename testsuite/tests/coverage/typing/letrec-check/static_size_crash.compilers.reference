@@ -1,0 +1,4 @@
+File "static_size_crash.ml", line 15, characters 50-51:
+15 | let rec x = let _ = fun () -> x in let module M = N in (module M : T)
+                                                       ^
+Error: Unbound module N

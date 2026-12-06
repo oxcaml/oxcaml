@@ -1,0 +1,8 @@
+assume <= check: ok
+assume <= strict check: The former provides a weaker "zero_alloc" guarantee than the latter.
+strict assume <= check of other arity: zero_alloc arity mismatch:
+                                       When using "zero_alloc" in a signature, the syntactic arity of
+                                       the implementation must match the function type in the interface.
+                                       Here the former is 1 and the latter is 2.
+check <= assume: fatal error
+var <= other var: fatal error

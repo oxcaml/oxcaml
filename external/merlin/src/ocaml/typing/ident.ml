@@ -13,6 +13,8 @@
 (*                                                                        *)
 (**************************************************************************)
 
+[@@@tested]
+
 open Local_store
 
 let lowest_scope  = 0
@@ -278,7 +280,11 @@ let balance l d r =
         mknode ll ld (mknode lr d r)
     | Node (ll, ld, Node(lrl, lrd, lrr, _), _) ->
         mknode (mknode ll ld lrl) lrd (mknode lrr d r)
-    | _ -> assert false
+    | _ ->
+        (* Unreachable: [l] is at least 2 higher than [r], so it is a [Node],
+           and if the guard fails, [lr] is higher than [ll], so it is a
+           [Node] too. *)
+        assert false
   else if hr > hl + 1 then
     match r with
     | Node (rl, rd, rr, _)
@@ -287,7 +293,9 @@ let balance l d r =
         mknode (mknode l d rl) rd rr
     | Node (Node (rll, rld, rlr, _), rd, rr, _) ->
         mknode (mknode l d rll) rld (mknode rlr rd rr)
-    | _ -> assert false
+    | _ ->
+        (* Unreachable, symmetrically. *)
+        assert false
   else
     mknode l d r
 
@@ -303,13 +311,15 @@ let rec add id data = function
       else
         balance l k (add id data r)
 
+(* [min_binding] and [remove_min_binding] are only called by [merge], on a
+   non-empty table, so they never reach an [Empty] one. *)
 let rec min_binding = function
-    Empty -> raise Not_found
+    Empty -> raise Not_found [@untested]
   | Node (Empty, d, _, _) -> d
   | Node (l, _, _, _) -> min_binding l
 
 let rec remove_min_binding = function
-    Empty -> invalid_arg "Map.remove_min_elt"
+    Empty -> invalid_arg "Map.remove_min_elt" [@untested]
   | Node (Empty, _, r, _) -> r
   | Node (l, d, r, _) -> balance (remove_min_binding l) d r
 

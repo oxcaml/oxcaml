@@ -211,6 +211,20 @@ let expect =
   ]
 }
 
+let oxpect =
+{
+  test_name = "oxpect";
+  test_run_by_default = false;
+  test_description =
+    "Compile and run the test with oxpect and check its expectations";
+  test_actions =
+  [
+    setup_simple_build_env;
+    run_oxpect;
+    check_program_output
+  ]
+}
+
 let natexpect =
 {
   test_name = "expect.opt";
@@ -300,6 +314,7 @@ let init () =
     nattoplevel;
     expect;
     natexpect;
+    oxpect;
     ocamldoc;
     asmgen;
     fexpr;

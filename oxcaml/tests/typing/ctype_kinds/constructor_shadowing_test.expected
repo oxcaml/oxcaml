@@ -1,0 +1,3 @@
+same_constr int t: true
+same_constr int f: false
+same_constr f f: false
