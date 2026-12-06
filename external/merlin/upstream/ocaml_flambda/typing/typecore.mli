@@ -192,6 +192,8 @@ val lower_nongen: Location.t -> Env.t -> int -> module_type -> unit
 val reset_delayed_checks: unit -> unit
 val force_delayed_checks: unit -> unit
 
+type allocation
+val allocations: allocation list ref
 val reset_allocations: unit -> unit
 val optimise_allocations: unit -> unit
 
