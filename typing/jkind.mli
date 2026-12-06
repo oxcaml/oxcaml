@@ -1107,6 +1107,16 @@ val is_obviously_sub :
     the bound implied by the layout. *)
 val fully_expand_aliases : Env.t -> 'd Types.jkind -> 'd Types.jkind
 
+(** [Some op] if the jkind's layout is [any sa op]. *)
+val any_layout_operator :
+  Env.t -> 'd Types.jkind -> Jkind_types.Kind_operator.t option
+
+(** If the jkind's layout is [any sa op], replaces it with [(sort ()) sa op],
+    allowing for sorts to be shared across calls with the provided thunk.
+    Otherwise returns [None] without calling [sort]. *)
+val instantiate_any_layout :
+  Env.t -> 'd Types.jkind -> sort:(unit -> Sort.t) -> 'd Types.jkind option
+
 (** Checks to see whether a jkind has layout any. Never does any mutation. *)
 val has_layout_any : Env.t -> 'd Types.jkind -> bool
 
