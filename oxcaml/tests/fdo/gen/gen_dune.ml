@@ -393,12 +393,13 @@ module Traced = struct
     [decode t ["-o"; profile t]; Decode ["-dump"; profile t; "-binary"; exe t]]
 end
 
-(* Compiles [source] at -O3 with [profile], printing the -dfdo dump. *)
+(* Compiles [source] at -O3 with [profile], printing the -dfdo dump with each
+   function's labels renumbered. *)
 let with_profile ~profile ~output source =
   let compile =
     compile ~output ~dump:true ["-O3"; "-fdo-profile"; profile; "-dfdo"] source
   in
-  [Compile compile; Cat (dump_file output)]
+  [Compile compile; Annotations ["renumber-blocks"; dump_file output]]
 
 (* Runs a traced program, prints the profile decoded from its trace, and
    recompiles the program with it. *)
