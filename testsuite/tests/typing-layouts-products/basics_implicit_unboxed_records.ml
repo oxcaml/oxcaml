@@ -43,7 +43,7 @@ Error: This match case could not be refuted.
 let unboxed_product = #{ i = 1; j = 2 }
 
 ;;
-#{ i = 1; j = 2 }
+#{ i = 1; j = 2 };;
 
 type m_record = { i1 : int }
 module M = struct
@@ -79,7 +79,7 @@ type ('a : any) only_any = { v : 'a }
 let oa = #{ v = 42 }
 
 ;;
-#{ i1 = 1 }
+#{ i1 = 1 };;
 
 (* Accessing inner products *)
 
@@ -204,7 +204,7 @@ let f (x : < m: 'a. ([< `Foo of int & float] as 'a) -> unit>)
          : < m: 'a. ([< `Foo of int & float] as 'a) -> unit> = x;;
 
 type t = { x : 'a. ([< `Foo of int & float ] as 'a) -> unit };;
-let f t = #{ x = t.#x }
+let f t = #{ x = t.#x };;
 
 module Bad : sig
   type t = { i : int ; a: (<x:'a> as 'a) }
@@ -400,7 +400,7 @@ module Bad : sig
 end = struct
   type t = private { x : int; y : bool }
   type u = t# = private #{ x : int; y : bool }
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-5, characters 6-3:
 Error: Signature mismatch:
@@ -425,7 +425,7 @@ module Bad : sig
 end = struct
   type t = private { x : int }
   type u = t# = private #{ x : int }
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-5, characters 6-3:
 Error: Signature mismatch:

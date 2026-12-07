@@ -22,7 +22,7 @@ let _ =
         inherit child1 self
         inherit child2
       end
-  end
+  end;;
 [%%expect.type {|
 
 |}]
@@ -36,7 +36,7 @@ let _ =
         inherit child1 self
         inherit child2
       end
-  end
+  end;;
 [%%expect.type {|
 
 |}]
@@ -50,7 +50,7 @@ let _ =
         inherit child1 self
         inherit child2
       end
-  end
+  end;;
 [%%expect.type {|
 
 |}]
@@ -66,7 +66,7 @@ let _ =
         inherit child2
       end
       in o
-  end
+  end;;
 [%%expect.type {|
 
 |}]
@@ -83,7 +83,7 @@ let _ =
         inherit child1 self
         inherit child2
       end
-  end
+  end;;
 [%%expect.type {|
 
 |}]

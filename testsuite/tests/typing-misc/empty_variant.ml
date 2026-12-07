@@ -3,7 +3,7 @@
 *)
 
 (* empty variant *)
-type t = |;;
+type t = |;;;;
 
 let f (x:t) = match x with _ -> .;;
 

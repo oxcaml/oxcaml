@@ -9,12 +9,12 @@ let f : < .. > t -> unit = fun _ -> ();;
 
 let g : [< `b] t -> unit = fun _ -> ();;
 
-let h : [> `b] t -> unit = fun _ -> ()
+let h : [> `b] t -> unit = fun _ -> ();;
 [%%expect.type {|
 val h : [> `b ] t -> unit
 |}];;
 
-let _ = fun (x : a t) -> f x
+let _ = fun (x : a t) -> f x;;
 [%%expect.error {|
 File "_", line 1, characters 27-28:
 Error: The value x has type a t but an expression was expected of type
@@ -22,7 +22,7 @@ Error: The value x has type a t but an expression was expected of type
        Type a is not compatible with type < .. >
 |}];;
 
-let _ = fun (x : a t) -> g x
+let _ = fun (x : a t) -> g x;;
 [%%expect.error {|
 File "_", line 1, characters 27-28:
 Error: The value x has type a t but an expression was expected of type
@@ -30,7 +30,7 @@ Error: The value x has type a t but an expression was expected of type
        Type a is not compatible with type [< `b ]
 |}];;
 
-let _ = fun (x : a t) -> h x
+let _ = fun (x : a t) -> h x;;
 [%%expect.error {|
 File "_", line 1, characters 27-28:
 Error: The value x has type a t but an expression was expected of type

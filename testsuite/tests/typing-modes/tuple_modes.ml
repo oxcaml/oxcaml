@@ -17,6 +17,7 @@ let f x =
       42, stack_ (Some x)
     in
     x
+  ;;
 [%%expect.error {|
 File "_", line 4, characters 4-5:
 Error: This value is local
@@ -34,6 +35,7 @@ let f x =
       #(42, stack_ (Some x))
     in
     x
+  ;;
 [%%expect.error {|
 File "_", line 4, characters 4-5:
 Error: This value is local

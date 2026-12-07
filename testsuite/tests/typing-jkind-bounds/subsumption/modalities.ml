@@ -344,11 +344,11 @@ module Xm : X = struct
 end
 
 
-let fork (f : (unit -> unit) @ portable) = failwith "not implemented"
+let fork (f : (unit -> unit) @ portable) = failwith "not implemented";;
 
 (* Data race previously allowed by the compiler! *)
 let r = Xm.create 0;;
-fork (fun () -> Xm.set r 1)
+fork (fun () -> Xm.set r 1);;
 [%%expect.error {|
 File "_", line 1, characters 23-24:
 Error: The value r is nonportable
@@ -356,12 +356,12 @@ Error: The value r is nonportable
          because it is used inside the function at file "<phrase_42>", line 1, characters 5-27
          which is expected to be portable.
 |}];;
-Xm.get r
+Xm.get r;;
 
 
 (* Also data race, but this was already a type error: r' is contended *)
 let r' = ref 0;;
-fork (fun () -> r' := 1)
+fork (fun () -> r' := 1);;
 [%%expect.error {|
 File "_", line 1, characters 16-18:
 Error: This value is contended

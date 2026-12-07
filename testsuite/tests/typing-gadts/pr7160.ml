@@ -6,7 +6,7 @@ type _ t =
   Int : int -> int t | String : string -> string t | Same : 'l t -> 'l t;;
 let rec f = function Int x -> x | Same s -> f s;;
 type 'a tt = 'a t =
-  Int : int -> int tt | String : string -> string tt | Same : 'l1 t -> 'l2 tt
+  Int : int -> int tt | String : string -> string tt | Same : 'l1 t -> 'l2 tt;;
 [%%expect.error {|
 File "_", line 1, characters 0-77:
 Error: This variant or record definition does not match that of type 'a t

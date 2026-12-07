@@ -55,6 +55,7 @@ let () =
   assert (xs.(0) = xs.(3));
   assert (xs.(1) = xs.(2));
   assert (not (xs.(0) = xs.(1)))
+;;
 [%%expect.type {|
 
 |}]

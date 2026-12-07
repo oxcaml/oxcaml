@@ -8,7 +8,7 @@ module M1 : sig
 end = struct
   type t =
     | Foo of float * int
-end
+end;;
 [%%expect.error {|
 File "_", lines 3-6, characters 6-3:
 Error: Signature mismatch:
@@ -35,7 +35,7 @@ module M2 : sig
 end = struct
   type t =
     | Foo of float
-end
+end;;
 [%%expect.error {|
 File "_", lines 3-6, characters 6-3:
 Error: Signature mismatch:
@@ -62,7 +62,7 @@ module M3 : sig
 end = struct
   type t =
     | Foo of {x : float; y : int}
-end
+end;;
 [%%expect.error {|
 File "_", lines 3-6, characters 6-3:
 Error: Signature mismatch:
@@ -93,7 +93,7 @@ module M4 : sig
 end = struct
   type t =
     | Foo of float
-end
+end;;
 [%%expect.error {|
 File "_", lines 3-6, characters 6-3:
 Error: Signature mismatch:
@@ -120,7 +120,7 @@ module M5 : sig
 end = struct
   type 'a t =
     | Foo of 'a
-end
+end;;
 [%%expect.error {|
 File "_", lines 3-6, characters 6-3:
 Error: Signature mismatch:
@@ -145,7 +145,7 @@ module M : sig
   type ('a, 'b) t = A of 'a
 end = struct
   type ('a, 'b) t = A of 'b
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -170,7 +170,9 @@ module M : sig
   type ('a, 'b) t = A of 'a
 end = struct
   type ('b, 'a) t = A of 'a
-end
+end;;
+(* CR reisenberg: This error message change is unfortunate. But so
+   is the original error message! Not quite sure what to do here. *)
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:

@@ -128,6 +128,8 @@ type 'a t : value & value mod portable =
 
 type 'a t : value & value mod portable =
   #{ x : 'a contended; y : 'a @@ portable }
+
+(* CR layouts: The formatting on this error message should be fixed. *)
 [%%expect.error {|
 File "_", line 1, characters 0-43:
 Error: This type definition does not satisfy its kind annotation

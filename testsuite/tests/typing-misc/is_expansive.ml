@@ -2,12 +2,12 @@
  oxpect;
 *)
 
-match [] with x -> (fun x -> x)
+match [] with x -> (fun x -> x);;
 [%%expect.type {|
 
 |}];;
 
-match [] with x -> (fun x -> x) | _ -> .
+match [] with x -> (fun x -> x) | _ -> .;;
 [%%expect.type {|
 
 |}];;

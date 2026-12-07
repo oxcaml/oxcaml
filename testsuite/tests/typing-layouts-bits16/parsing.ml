@@ -9,17 +9,17 @@
 
 (* Basic syntax: int16# is an unboxed int16. *)
 type t = int16#;;
-let f (_ : int16#) = ()
+let f (_ : int16#) = ();;
 [%%expect.type {|
 val f : int16# -> unit
 |}];;
 
-type t = C of int16#
+type t = C of int16#;;
 [%%expect.type {|
 type t = C of int16#
 |}];;
 
-type t = C : int16# -> t
+type t = C : int16# -> t;;
 [%%expect.type {|
 type t = C : int16# -> t
 |}];;
@@ -28,22 +28,22 @@ type t = C : int16# -> t
    classes, even though many of the rest of the tests in this file are concerned
    with classes.
 *)
-type t = int16# list
+type t = int16# list;;
 [%%expect.type {|
 type t = int16# list
 |}];;
 
-let f (_ : int16# list) = ()
+let f (_ : int16# list) = ();;
 [%%expect.type {|
 val f : int16# list -> unit
 |}];;
 
-type t = C of int16# list
+type t = C of int16# list;;
 [%%expect.type {|
 type t = C of int16# list
 |}];;
 
-type t = C : int16# list -> t
+type t = C : int16# list -> t;;
 [%%expect.type {|
 type t = C : int16# list -> t
 |}];;
@@ -53,12 +53,12 @@ type t = C : int16# list -> t
 *)
 class ['a] c = object(self)
   method x :'a = assert false
-end
+end;;
 [%%expect.type {|
 class ['a] c : object method x : 'a end
 |}];;
 
-type t = int16#c
+type t = int16#c;;
 [%%expect.error {|
 File "_", line 1, characters 9-15:
 Error: This type int16# should be an instance of type ('a : value)
@@ -68,7 +68,7 @@ Error: This type int16# should be an instance of type ('a : value)
          because it's a type argument to a class constructor.
 |}];;
 
-let f (_ : int16#c) = ()
+let f (_ : int16#c) = ();;
 [%%expect.error {|
 File "_", line 1, characters 11-17:
 Error: This type int16# should be an instance of type ('a : value)
@@ -78,7 +78,7 @@ Error: This type int16# should be an instance of type ('a : value)
          because it's a type argument to a class constructor.
 |}];;
 
-type t = C of int16#c
+type t = C of int16#c;;
 [%%expect.error {|
 File "_", line 1, characters 14-20:
 Error: This type int16# should be an instance of type ('a : value)
@@ -88,7 +88,7 @@ Error: This type int16# should be an instance of type ('a : value)
          because it's a type argument to a class constructor.
 |}];;
 
-type t = C : int16#c -> t
+type t = C : int16#c -> t;;
 [%%expect.error {|
 File "_", line 1, characters 13-19:
 Error: This type int16# should be an instance of type ('a : value)
@@ -101,7 +101,7 @@ Error: This type int16# should be an instance of type ('a : value)
 (* Syntax: int16# c
    Interpreted as type application of [c] to [int16#].
 *)
-type t = int16# c
+type t = int16# c;;
 [%%expect.error {|
 File "_", line 1, characters 9-15:
 Error: This type int16# should be an instance of type ('a : value)
@@ -111,7 +111,7 @@ Error: This type int16# should be an instance of type ('a : value)
          because it's a type argument to a class constructor.
 |}];;
 
-let f (_ : int16# c) = ()
+let f (_ : int16# c) = ();;
 [%%expect.error {|
 File "_", line 1, characters 11-17:
 Error: This type int16# should be an instance of type ('a : value)
@@ -121,7 +121,7 @@ Error: This type int16# should be an instance of type ('a : value)
          because it's a type argument to a class constructor.
 |}];;
 
-type t = C of int16# c
+type t = C of int16# c;;
 [%%expect.error {|
 File "_", line 1, characters 14-20:
 Error: This type int16# should be an instance of type ('a : value)
@@ -131,7 +131,7 @@ Error: This type int16# should be an instance of type ('a : value)
          because it's a type argument to a class constructor.
 |}];;
 
-type t = C : int16# c -> t
+type t = C : int16# c -> t;;
 [%%expect.error {|
 File "_", line 1, characters 13-19:
 Error: This type int16# should be an instance of type ('a : value)
@@ -148,13 +148,13 @@ Error: This type int16# should be an instance of type ('a : value)
    so we need to name it with [as] to get some examples to
    typecheck.
 *)
-type t = int16 #c
+type t = int16 #c;;
 [%%expect.error {|
 File "_", line 1, characters 0-17:
 Error: A type variable is unbound in this type declaration.
        In type int16 #c as 'a the variable 'a is unbound
 |}];;
-type t = C of int16 #c
+type t = C of int16 #c;;
 [%%expect.error {|
 File "_", line 1, characters 0-22:
 Error: A type variable is unbound in this type declaration.
@@ -163,7 +163,7 @@ Error: A type variable is unbound in this type declaration.
 type 'a t = (int16 #c as 'a);;
 let f (_ : int16 #c) = ();;
 type 'a t = C of (int16 #c as 'a);;
-type t = C : int16 #c -> t
+type t = C : int16 #c -> t;;
 [%%expect.type {|
 type t = C : int16 #c -> t
 |}];;
@@ -176,13 +176,13 @@ type t = C : int16 #c -> t
    typecheck.
 *)
 
-type t = int16 # c
+type t = int16 # c;;
 [%%expect.error {|
 File "_", line 1, characters 0-18:
 Error: A type variable is unbound in this type declaration.
        In type int16 #c as 'a the variable 'a is unbound
 |}];;
-type t = C of int16 # c
+type t = C of int16 # c;;
 [%%expect.error {|
 File "_", line 1, characters 0-23:
 Error: A type variable is unbound in this type declaration.
@@ -192,7 +192,7 @@ Error: A type variable is unbound in this type declaration.
 type 'a t = (int16 # c as 'a);;
 let f (_ : int16 # c) = ();;
 type 'a t = C of (int16 # c as 'a);;
-type t = C : int16 # c -> t
+type t = C : int16 # c -> t;;
 [%%expect.type {|
 type t = C : int16 #c -> t
 |}];;
@@ -200,14 +200,14 @@ type t = C : int16 #c -> t
 (***************************)
 (* Type application: it's a type error, not a parse error. *)
 
-type t = int int16#
+type t = int int16#;;
 [%%expect.error {|
 File "_", line 1, characters 9-19:
 Error: The type constructor int16# expects 0 argument(s),
        but is here applied to 1 argument(s)
 |}];;
 
-type t = (int, int) int16#
+type t = (int, int) int16#;;
 [%%expect.error {|
 File "_", line 1, characters 9-26:
 Error: The type constructor int16# expects 0 argument(s),

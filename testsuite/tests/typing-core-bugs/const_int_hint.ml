@@ -2,7 +2,7 @@
  oxpect;
 *)
 
-let _ = Int32.(add 1 2l)
+let _ = Int32.(add 1 2l);;
 [%%expect.error {|
 File "_", line 1, characters 19-20:
 Error: The constant 1 has type int but an expression was expected of type
@@ -10,7 +10,7 @@ Error: The constant 1 has type int but an expression was expected of type
 Hint: Did you mean 1l?
 |}]
 
-let _ : int32 * int32 = 42l, 43
+let _ : int32 * int32 = 42l, 43;;
 [%%expect.error {|
 File "_", line 1, characters 29-31:
 Error: The constant 43 has type int but an expression was expected of type
@@ -18,7 +18,7 @@ Error: The constant 43 has type int but an expression was expected of type
 Hint: Did you mean 43l?
 |}]
 
-let _ : int32 * nativeint = 42l, 43
+let _ : int32 * nativeint = 42l, 43;;
 [%%expect.error {|
 File "_", line 1, characters 33-35:
 Error: The constant 43 has type int but an expression was expected of type
@@ -26,7 +26,7 @@ Error: The constant 43 has type int but an expression was expected of type
 Hint: Did you mean 43n?
 |}]
 
-let _ = min 6L 7
+let _ = min 6L 7;;
 [%%expect.error {|
 File "_", line 1, characters 15-16:
 Error: The constant 7 has type int but an expression was expected of type
@@ -34,7 +34,7 @@ Error: The constant 7 has type int but an expression was expected of type
 Hint: Did you mean 7L?
 |}]
 
-let _ : float = 123
+let _ : float = 123;;
 [%%expect.error {|
 File "_", line 1, characters 16-19:
 Error: The constant 123 has type int but an expression was expected of type
@@ -44,7 +44,7 @@ Hint: Did you mean 123.?
 
 (* no hint *)
 let x = 0
-let _ = Int32.(add x 2l)
+let _ = Int32.(add x 2l);;
 [%%expect.error {|
 File "_", line 1, characters 19-20:
 Error: The value x has type int but an expression was expected of type int32
@@ -63,7 +63,7 @@ Hint: Did you mean 0l?
 
 let _ : int64 -> int64 = function
   | 1L | 2 -> 3L
-  | x -> x
+  | x -> x;;
 [%%expect.error {|
 File "_", line 1, characters 9-10:
 Error: This pattern matches values of type int
@@ -72,28 +72,28 @@ Hint: Did you mean 2L?
 |}]
 
 (* symmetric *)
-let _ : int32 = 1L
+let _ : int32 = 1L;;
 [%%expect.error {|
 File "_", line 1, characters 16-18:
 Error: The constant 1L has type int64 but an expression was expected of type
          int32
 Hint: Did you mean 1l?
 |}]
-let _ : float = 1L
+let _ : float = 1L;;
 [%%expect.error {|
 File "_", line 1, characters 16-18:
 Error: The constant 1L has type int64 but an expression was expected of type
          float
 Hint: Did you mean 1.?
 |}]
-let _ : int64 = 1n
+let _ : int64 = 1n;;
 [%%expect.error {|
 File "_", line 1, characters 16-18:
 Error: The constant 1n has type nativeint
        but an expression was expected of type int64
 Hint: Did you mean 1L?
 |}]
-let _ : nativeint = 1l
+let _ : nativeint = 1l;;
 [%%expect.error {|
 File "_", line 1, characters 20-22:
 Error: The constant 1l has type int32 but an expression was expected of type
@@ -102,13 +102,13 @@ Hint: Did you mean 1n?
 |}]
 
 (* not implemented *)
-let _ : int64 = 0.
+let _ : int64 = 0.;;
 [%%expect.error {|
 File "_", line 1, characters 16-18:
 Error: The constant 0. has type float but an expression was expected of type
          int64
 |}]
-let _ : int = 1L
+let _ : int = 1L;;
 [%%expect.error {|
 File "_", line 1, characters 14-16:
 Error: The constant 1L has type int64 but an expression was expected of type
@@ -117,14 +117,14 @@ Error: The constant 1L has type int64 but an expression was expected of type
 
 (* Check that the hint preserves formatting of int, int32, int64 and nativeint
    literals in decimal, hexadecimal, octal and binary notation *)
-let _ : int64 = min 0L 1_000
+let _ : int64 = min 0L 1_000;;
 [%%expect.error {|
 File "_", line 1, characters 23-28:
 Error: The constant 1_000 has type int but an expression was expected of type
          int64
 Hint: Did you mean 1_000L?
 |}]
-let _ : nativeint * nativeint = 0n, 0xAA_BBL
+let _ : nativeint * nativeint = 0n, 0xAA_BBL;;
 [%%expect.error {|
 File "_", line 1, characters 36-44:
 Error: The constant 0xAA_BBL has type int64
@@ -133,7 +133,7 @@ Hint: Did you mean 0xAA_BBn?
 |}]
 let _ : int32 -> int32 = function
   | 1l | 0o2_345 -> 3l
-  | x -> x
+  | x -> x;;
 [%%expect.error {|
 File "_", line 1, characters 9-16:
 Error: This pattern matches values of type int
@@ -142,14 +142,14 @@ Hint: Did you mean 0o2_345l?
 |}]
 let _ : int32 -> int32 = fun x -> match x with
   | 1l | 0b1000_1101 -> 3l
-  | x -> x
+  | x -> x;;
 [%%expect.error {|
 File "_", line 1, characters 9-20:
 Error: This pattern matches values of type int
        but a pattern was expected which matches values of type int32
 Hint: Did you mean 0b1000_1101l?
 |}]
-type t1 = {mutable f1: int32};; let _ = fun x -> x.f1 <- 1_000n
+type t1 = {mutable f1: int32};; let _ = fun x -> x.f1 <- 1_000n;;
 [%%expect.error {|
 File "_", line 1, characters 57-63:
 Error: The constant 1_000n has type nativeint

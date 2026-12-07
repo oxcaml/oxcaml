@@ -26,7 +26,7 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 |}]
 ;;
 
-let () = print_endline (f M.eq)
+let () = print_endline (f M.eq) ;;
 [%%expect.output {|
 Fatal error: exception Match_failure("<phrase_2>", 0, 39)
 [Process exit 2]
@@ -48,6 +48,7 @@ end
 
 let f : (N.s, <a : int; b : bool>) t -> string = function
   | Any -> "Any"
+;;
 [%%expect.warn {|
 File "_", line 1, characters 49-16:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.

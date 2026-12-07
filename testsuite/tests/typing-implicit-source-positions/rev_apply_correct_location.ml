@@ -8,6 +8,8 @@ val f : here:[%call_pos] -> 'a -> lexing_position * 'a
 |}]
 
 let result = () |> f |> f
+
+(* Importantly, these locations are different. *)
 [%%expect.type {|
 val result : lexing_position * (lexing_position * unit)
 |}]

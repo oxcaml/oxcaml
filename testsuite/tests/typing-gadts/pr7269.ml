@@ -5,13 +5,13 @@
 type s = [`A | `B] and sub = [`B];;
 type +'a t = T : [< `Conj of 'a & sub | `Other of string] -> 'a t;; (* ok *)
 
-let f (T (`Other msg) : s t) = print_string msg
+let f (T (`Other msg) : s t) = print_string msg;;
 [%%expect.warn {|
 File "_", line 1, characters 6-28:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: T (`Conj _)
 |}];;
-let _ = f (T (`Conj `B) :> s t)
+let _ = f (T (`Conj `B) :> s t);; (* warn *)
 [%%expect.output {|
 Fatal error: exception Match_failure("<phrase_2>", 0, 6)
 [Process exit 2]
@@ -30,7 +30,7 @@ end = struct
   let x = T (`Conj 42)
 end;;
 
-let () = M.(match x with T (`Other msg) -> print_string msg)
+let () = M.(match x with T (`Other msg) -> print_string msg);; (* warn *)
 [%%expect.warn {|
 File "_", line 1, characters 12-59:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -53,7 +53,7 @@ end = struct
   let e { ex } = ex (`Conj 42 : [`Conj of int])
 end;;
 
-let () = M.(e { ex = fun (`Other msg) -> print_string msg })
+let () = M.(e { ex = fun (`Other msg) -> print_string msg });; (* warn *)
 [%%expect.warn {|
 File "_", line 1, characters 25-37:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.

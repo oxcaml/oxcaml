@@ -34,6 +34,7 @@ module Struct : sig module L = List end
 
 module App = Id(List) (* this should have the App uid *)
 module Proj = Struct.L
+  (* this should have the Proj uid and be an alias to Struct.L *)
 [%%expect.type {|
 module Proj = Struct.L
 |}]

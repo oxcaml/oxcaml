@@ -110,6 +110,8 @@ type 'a t_with_bound = 'a option
 let id x = x
 let f (a : _ t_no_bound) (b : _ t_with_bound) (g : int -> int) =
   require_portable (id (a, b, g))
+(* CR layouts: in the non-principal case, the jkind should be [with 'b] rather
+   than [with 'a]. Internal ticket 6133. *)
 [%%expect.error {|
 File "_", line 1, characters 30-31:
 Error: The value g has type int -> int but an expression was expected of type

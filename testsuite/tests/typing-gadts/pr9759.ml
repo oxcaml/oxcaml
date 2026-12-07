@@ -6,7 +6,7 @@
 
 type 'a general = { indir: 'a desc; unit: unit }
 and 'a desc =
-  | C : unit general -> unit desc
+  | C : unit general -> unit desc ;;
 [%%expect.type {|
 type 'a general = { indir : 'a desc; unit : unit; }
 and 'a desc = C : unit general -> unit desc
@@ -21,7 +21,7 @@ let rec foo : type k . k general -> k general = fun g ->
       else
           new_g'
   | indir ->
-     {g with indir}
+     {g with indir} ;;
 [%%expect.warn {|
 File "_", line 8, characters 4-9:
 Warning 11 [redundant-case]: this match case is unused.

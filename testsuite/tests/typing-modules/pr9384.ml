@@ -7,7 +7,7 @@ module M : sig
   val f : 'a -> 'a t
 end = struct
   let f x = x
-end
+end;;
 [%%expect.error {|
 File "_", line 1, characters 2-28:
 Error: Destructive substitutions are not supported for constrained 
@@ -19,7 +19,7 @@ type foo = { foo : 'a. ([< `A] as 'a) -> 'a }
 
 module Foo (X : sig type 'a t := [< `A ] as 'a type foo2 = foo = { foo : 'a. 'a t -> 'a t } end) = struct
     let f { X.foo } = foo
-end
+end;;
 [%%expect.error {|
 File "_", line 1, characters 20-46:
 Error: Destructive substitutions are not supported for constrained 
@@ -31,7 +31,7 @@ type bar = { bar : 'a. ([< `A] as 'a) -> 'a }
 
 module Bar (X : sig type 'a t := 'a type bar2 = bar = { bar : 'a. ([< `A] as 'a) t -> 'a t } end) = struct
   let f { X.bar } = bar
-end
+end;;
 [%%expect.type {|
 module Bar :
   functor

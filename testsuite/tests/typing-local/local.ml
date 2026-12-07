@@ -352,23 +352,23 @@ val etajoin :
 
 (* Default arguments *)
 
-let foo ?(x @ local) () = x
+let foo ?(x @ local) () = x;;
 [%%expect.type {|
 val foo : ('a : any). ?x:'a @ local -> unit -> 'a option @ local
 |}]
 
-let foo ?(x @ local = "hello") () = x
+let foo ?(x @ local = "hello") () = x;;
 [%%expect.type {|
 val foo : ?x:string @ local -> unit -> string @ local
 |}]
 
-let foo ?(x @ local = ("hello" : @ local)) () = x
+let foo ?(x @ local = ("hello" : @ local)) () = x;;
 [%%expect.error {|
 File "_", line 1, characters 22-41:
 Error: This value is local but is expected to be global.
 |}]
 
-let foo ?(x @ local = ("hello" : @ local)) () = (x : @ local)
+let foo ?(x @ local = ("hello" : @ local)) () = (x : @ local);;
 [%%expect.error {|
 File "_", line 1, characters 22-41:
 Error: This value is local but is expected to be global.
@@ -1588,7 +1588,7 @@ let foo (x @ local) y =
   match x, y with
   | Some _, Some b -> escape b
   | None, _ -> ()
-  | pr  -> let _, _ = pr in ()
+  | pr  -> let _, _ = pr in ();;
 [%%expect.type {|
 val foo : 'a option @ local -> 'b option -> unit
 |}]
@@ -1598,7 +1598,7 @@ let foo (x @ local) y =
   match pr with
   | Some _, Some b -> escape b
   | None, _ -> ()
-  | _  -> ()
+  | _  -> ();;
 [%%expect.error {|
 File "_", line 3, characters 29-30:
 Error: This value is local
@@ -1618,7 +1618,7 @@ let foo (x @ local) y =
   | pr ->
     let _, b = pr in
     escape b
-  | _  -> ()
+  | _  -> ();;
 [%%expect.error {|
 File "_", line 4, characters 11-12:
 Error: This value is local
@@ -1636,7 +1636,7 @@ let foo p (x @ local) y z =
     if p then x, y else z
   in
   let _, _ = pr in
-  escape b
+  escape b;;
 [%%expect.type {|
 val foo : bool -> ('a @ local -> 'b -> 'a * 'b -> unit) @ local
 |}]
@@ -1645,7 +1645,7 @@ let foo p (x @ local) y (z @ local) =
   let _, b =
     if p then x, y else z
   in
-  escape b
+  escape b;;
 [%%expect.error {|
 File "_", line 4, characters 9-10:
 Error: This value is local to the parent region
@@ -1658,7 +1658,7 @@ let foo p (x @ local) y z =
   let a, _ =
     if p then x, y else z
   in
-  escape a
+  escape a;;
 [%%expect.error {|
 File "_", line 4, characters 9-10:
 Error: This value is local to the parent region but is expected to be global.
@@ -1669,7 +1669,7 @@ let foo p (x @ local) y z =
     if p then x, y else z
   in
   let _, b = pr in
-  escape b
+  escape b;;
 [%%expect.error {|
 File "_", line 5, characters 9-10:
 Error: This value is local
@@ -2114,7 +2114,7 @@ Error: The value local_to_global_to_global has type
 
 module F (X : sig val foo : float @ local -> string end) : sig
   val foo : float -> string
-end = X
+end = X;;
 [%%expect.type {|
 module F :
   functor (X : sig val foo : float @ local -> string end) ->
@@ -2123,7 +2123,7 @@ module F :
 
 module F (X : sig val foo : float -> string end) : sig
   val foo : float -> string @ local
-end = X
+end = X;;
 [%%expect.type {|
 module F :
   functor (X : sig val foo : float -> string end) ->
@@ -2132,7 +2132,7 @@ module F :
 
 module F (X : sig val foo : float -> string end) : sig
   val foo : float @ local -> string
-end = X
+end = X;;
 [%%expect.error {|
 File "_", line 2, characters 6-7:
 Error: Signature mismatch:
@@ -2153,7 +2153,7 @@ Error: Signature mismatch:
 
 module F (X : sig val foo : float -> string @ local end) : sig
   val foo : float -> string
-end = X
+end = X;;
 [%%expect.error {|
 File "_", line 2, characters 6-7:
 Error: Signature mismatch:
@@ -2174,7 +2174,7 @@ Error: Signature mismatch:
 
 module F (X : sig val foo : float @ local -> float -> string end) : sig
   val foo : float -> float -> string
-end = X
+end = X;;
 [%%expect.error {|
 File "_", line 2, characters 6-7:
 Error: Signature mismatch:
@@ -2195,7 +2195,7 @@ Error: Signature mismatch:
 
 module F (X : sig val foo : float @ local -> float -> string end) : sig
   val foo : float -> (float -> string) @ local
-end = X
+end = X;;
 [%%expect.type {|
 module F :
   functor (X : sig val foo : float @ local -> float -> string end) ->
@@ -2204,7 +2204,7 @@ module F :
 
 module F (X : sig val foo : float -> float -> string end) : sig
   val foo : float -> (float -> string) @ local
-end = X
+end = X;;
 [%%expect.type {|
 module F :
   functor (X : sig val foo : float -> float -> string end) ->
@@ -2218,7 +2218,7 @@ type 'a bi = Bi
 
 module F (X : sig val foo : (float -> string) inv end) : sig
   val foo : (float -> string @ local) inv
-end = X
+end = X;;
 [%%expect.error {|
 File "_", line 2, characters 6-7:
 Error: Signature mismatch:
@@ -2241,7 +2241,7 @@ Error: Signature mismatch:
 
 module F (X : sig val foo : (float -> string) co end) : sig
   val foo : (float -> string @ local) co
-end = X
+end = X;;
 [%%expect.type {|
 module F :
   functor (X : sig val foo : (float -> string) co end) ->
@@ -2250,7 +2250,7 @@ module F :
 
 module F (X : sig val foo : (float -> string) contra end) : sig
   val foo : (float -> string @ local) contra
-end = X
+end = X;;
 [%%expect.error {|
 File "_", line 2, characters 6-7:
 Error: Signature mismatch:
@@ -2273,7 +2273,7 @@ Error: Signature mismatch:
 
 module F (X : sig val foo : (float -> string) bi end) : sig
   val foo : (float -> string @ local) bi
-end = X
+end = X;;
 [%%expect.type {|
 module F :
   functor (X : sig val foo : (float -> string) bi end) ->
@@ -2282,7 +2282,7 @@ module F :
 
 module F (X : sig val foo : (float -> string @ local) inv end) : sig
   val foo : (float -> string) inv
-end = X
+end = X;;
 [%%expect.error {|
 File "_", line 2, characters 6-7:
 Error: Signature mismatch:
@@ -2305,7 +2305,7 @@ Error: Signature mismatch:
 
 module F (X : sig val foo : (float -> string @ local) co end) : sig
   val foo : (float -> string) co
-end = X
+end = X;;
 [%%expect.error {|
 File "_", line 2, characters 6-7:
 Error: Signature mismatch:
@@ -2328,7 +2328,7 @@ Error: Signature mismatch:
 
 module F (X : sig val foo : (float -> string @ local) contra end) : sig
   val foo : (float -> string) contra
-end = X
+end = X;;
 [%%expect.type {|
 module F :
   functor (X : sig val foo : (float -> string @ local) contra end) ->
@@ -2337,7 +2337,7 @@ module F :
 
 module F (X : sig val foo : (float -> string @ local) bi end) : sig
   val foo : (float -> string) bi
-end = X
+end = X;;
 [%%expect.type {|
 module F :
   functor (X : sig val foo : (float -> string @ local) bi end) ->
@@ -2618,7 +2618,7 @@ module M : sig
 end = struct
   let g x y = exclave_ "foo"
   let f x = exclave_ g x
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-5, characters 6-3:
 Error: Signature mismatch:
@@ -2644,20 +2644,20 @@ Error: Signature mismatch:
 (* Escaping uncurried functions *)
 
 (* Valid; [local_ string -> string -> string] is [local_ string -> local_ (string -> string)] *)
-let f () = ((fun x y -> "") : (string @ local -> string -> string))
+let f () = ((fun x y -> "") : (string @ local -> string -> string));;
 [%%expect.type {|
 val f : unit -> string @ local -> string -> string
 |}];;
 
 (* Illegal: the return mode on (string -> string) is global. *)
-let f () = ((fun x y -> "") : (string @ local -> (string -> string)))
+let f () = ((fun x y -> "") : (string @ local -> (string -> string)));;
 [%%expect.error {|
 File "_", line 1, characters 12-27:
 Error: This function or one of its parameters escape their region
        when it is partially applied.
 |}];;
 
-let f () = ((fun x -> function | y -> "") : (string @ local -> (string -> string)))
+let f () = ((fun x -> function | y -> "") : (string @ local -> (string -> string)));;
 [%%expect.error {|
 File "_", line 1, characters 12-41:
 Error: This function or one of its parameters escape their region
@@ -2666,27 +2666,27 @@ Error: This function or one of its parameters escape their region
 
 (* ok if curried *)
 let f () = ((fun x -> (fun y -> "") [@extension.curry])
-            : (string @ local -> (string -> string)))
+            : (string @ local -> (string -> string)));;
 [%%expect.type {|
 val f : unit -> string @ local -> (string -> string)
 |}];;
 
 (* mode crossing - the inner closure is [global] despite closing over [local_
 int] *)
-let f () = ((fun x y -> x + y) : (int @ local -> (int -> int)))
+let f () = ((fun x y -> x + y) : (int @ local -> (int -> int)));;
 [%%expect.type {|
 val f : unit -> int @ local -> (int -> int)
 |}];;
 
 (* Illegal: the expected mode is global *)
-let f () = exclave_ ((fun x y -> x + y) : (_ -> _))
+let f () = exclave_ ((fun x y -> x + y) : (_ -> _));;
 [%%expect.error {|
 File "_", line 1, characters 21-39:
 Error: This function or one of its parameters escape their region
        when it is partially applied.
 |}];;
 
-let f () = exclave_ ((fun x -> function | 0 -> x | y -> x + y) : (_ -> _))
+let f () = exclave_ ((fun x -> function | 0 -> x | y -> x + y) : (_ -> _));;
 [%%expect.error {|
 File "_", line 1, characters 21-62:
 Error: This function or one of its parameters escape their region
@@ -2694,18 +2694,18 @@ Error: This function or one of its parameters escape their region
 |}];;
 
 (* For nested functions, inner functions are not constrained *)
-let f () = ((fun x -> fun y -> "") : (string @ local -> (string -> string)))
+let f () = ((fun x -> fun y -> "") : (string @ local -> (string -> string)));;
 [%%expect.type {|
 val f : unit -> string @ local -> (string -> string)
 |}];;
 
-let f () = exclave_ ((fun x -> fun y -> x + y) : (_ -> _))
+let f () = exclave_ ((fun x -> fun y -> x + y) : (_ -> _));;
 [%%expect.type {|
 val f : unit -> (int -> (int -> int)) @ local
 |}];;
 
 (* ok if curried *)
-let f () = exclave_ ((fun x -> (fun y -> x + y) [@extension.curry]) : (_ -> _))
+let f () = exclave_ ((fun x -> (fun y -> x + y) [@extension.curry]) : (_ -> _));;
 [%%expect.type {|
 val f : unit -> (int -> (int -> int)) @ local
 |}];;
@@ -2759,7 +2759,7 @@ module M = struct
 end
 
 let foo (_ : M.t @ local) = ();;
-let foo_f (_ : (M.t -> unit) @ local) = ()
+let foo_f (_ : (M.t -> unit) @ local) = ();;
 [%%expect.type {|
 val foo_f : (M.t -> unit) @ local -> unit
 |}]

@@ -3,7 +3,7 @@
 *)
 
 let pos_a : lexing_position = {Lexing.dummy_pos with pos_fname = "a"};;
-let pos_b : lexing_position = {Lexing.dummy_pos with pos_fname = "b"}
+let pos_b : lexing_position = {Lexing.dummy_pos with pos_fname = "b"};;
 [%%expect.type {|
 val pos_b : lexing_position
 |}]
@@ -14,7 +14,7 @@ val f :
   a:[%call_pos] -> b:[%call_pos] -> unit -> lexing_position * lexing_position
 |}]
 
-let _ = f ~b:pos_b ~a:pos_a ()
+let _ = f ~b:pos_b ~a:pos_a () ;;
 [%%expect.type {|
 
 |}]
@@ -22,7 +22,7 @@ let _ = f ~b:pos_b ~a:pos_a ()
 (* Partial application *)
 let x = f ~b:pos_b ;;
 let y = x ~a:pos_a ;;
-let z = y ()
+let z = y () ;;
 [%%expect.type {|
 val z : lexing_position * lexing_position
 |}]
@@ -34,7 +34,7 @@ val g :
   ?c:int -> b:[%call_pos] -> unit -> lexing_position * lexing_position * int
 |}]
 
-let _ = g ~b:pos_b ~a:pos_a ()
+let _ = g ~b:pos_b ~a:pos_a () ;;
 [%%expect.type {|
 
 |}]
@@ -44,7 +44,7 @@ let h = fun ~(a:[%call_pos]) ~(b:int) () -> a, b
 val h : a:[%call_pos] -> b:int -> unit -> lexing_position * int
 |}]
 
-let _ = h ~b:0 ~a:pos_a ()
+let _ = h ~b:0 ~a:pos_a ();;
 [%%expect.type {|
 
 |}]
@@ -54,14 +54,14 @@ let k = fun ~(a:int) ~(a:[%call_pos])() -> a
 val k : a:int -> a:[%call_pos] -> unit -> lexing_position
 |}]
 
-let _ = k ~a:Lexing.dummy_pos ~a:0 ()
+let _ = k ~a:Lexing.dummy_pos ~a:0 ();;
 [%%expect.error {|
 File "_", line 1, characters 13-29:
 Error: The value Lexing.dummy_pos has type Lexing.position = lexing_position
        but an expression was expected of type int
 |}]
 
-let _ = k ~a:0 ~a:Lexing.dummy_pos ()
+let _ = k ~a:0 ~a:Lexing.dummy_pos ();;
 [%%expect.type {|
 
 |}]
@@ -91,7 +91,7 @@ class c :
 (* Object system partial application *)
 let x = new c ~b:pos_b ;;
 let y = x ~a:pos_a ;;
-let a, b = (y ())#x
+let a, b = (y ())#x ;;
 [%%expect.type {|
 val a : lexing_position
 val b : lexing_position

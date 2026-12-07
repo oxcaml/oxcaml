@@ -2,7 +2,7 @@
  oxpect;
 *)
 
-type _ t = Int : int t
+type _ t = Int : int t;;
 [%%expect.type {|
 type _ t = Int : int t
 |}]
@@ -11,7 +11,7 @@ let o =
   object (self)
     method private x = 3
     method m : type a. a t -> a = fun Int -> (self#x : int)
-  end
+  end;;
 [%%expect.type {|
 val o : < m : 'a. 'a t -> 'a >
 |}]
@@ -20,14 +20,14 @@ let o' =
   object (self : 's)
     method private x = 3
     method m : type a. a t -> 's -> a = fun Int other -> (other#x : int)
-  end
+  end;;
 [%%expect.warn {|
 File "_", lines 1-4, characters 2-5:
 Warning 15 [implicit-public-methods]: the following private methods were made
   public implicitly: x.
 |}];;
 
-let aargh = assert (o'#m Int o' = 3)
+let aargh = assert (o'#m Int o' = 3);;
 [%%expect.type {|
 val aargh : unit
 |}]
@@ -36,7 +36,7 @@ let o2 =
   object (self : 's)
     method private x = 3
     method m : 's -> int = fun other -> (other#x : int)
-  end
+  end;;
 [%%expect.warn {|
 File "_", lines 1-4, characters 2-5:
 Warning 15 [implicit-public-methods]: the following private methods were made
@@ -51,14 +51,14 @@ let o3 =
     method private x = 3
     method m : 's -> int = fun other ->
       let module M = struct let other = other end in (M.other#x : int)
-  end
+  end;;
 [%%expect.warn {|
 File "_", lines 1-5, characters 2-5:
 Warning 15 [implicit-public-methods]: the following private methods were made
   public implicitly: x.
 |}];;
 
-let aargh = assert (o3#m o3 = 3)
+let aargh = assert (o3#m o3 = 3);;
 [%%expect.type {|
 val aargh : unit
 |}]

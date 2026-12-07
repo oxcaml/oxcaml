@@ -1,7 +1,7 @@
 (* TEST
  oxpect;
 *)
-type t = { x : int; self : t }
+type t = { x : int; self : t };;
 [%%expect.type {|
 type t = { x : int; self : t; }
 |}];;

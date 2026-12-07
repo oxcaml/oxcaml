@@ -4,7 +4,7 @@
 
 (* PR#5835 *)
 let f ~x = x + 1;;
-f ?x:0
+f ?x:0;;
 [%%expect.warn {|
 File "_", line 1, characters 5-6:
 Warning 43 [nonoptional-label]: the label x is not optional.
@@ -16,13 +16,13 @@ Warning 43 [nonoptional-label]: the label x is not optional.
 (* PR#6352 *)
 let foo (f : unit -> unit) = ();;
 let g ?x () = ();;
-foo ((); g)
+foo ((); g);;
 [%%expect.type {|
 
 |}];;
 
 (* PR#5748 *)
-foo (fun ?opt () -> ())
+foo (fun ?opt () -> ()) ;; (* fails *)
 [%%expect.error {|
 File "_", line 1, characters 4-23:
 Error: This function should have type unit -> unit
@@ -54,7 +54,7 @@ Error: This function should have type x:int -> int
 
 (* More examples *)
 
-let f g = ignore (g ?x:(Some 2) ()); g ~x:3 ()
+let f g = ignore (g ?x:(Some 2) ()); g ~x:3 () ;;
 [%%expect.error {|
 File "_", line 1, characters 37-38:
 Error: This function is applied to arguments
@@ -62,7 +62,7 @@ Error: This function is applied to arguments
        This is only allowed when the real type is known.
 |}];;
 
-let f g = let _ = g ?x:(Some 2) () in g ~x:3 ()
+let f g = let _ = g ?x:(Some 2) () in g ~x:3 () ;;
 [%%expect.error {|
 File "_", line 1, characters 38-39:
 Error: This function is applied to arguments
@@ -71,17 +71,17 @@ Error: This function is applied to arguments
 |}];;
 
 (* principality warning *)
-let f g = ignore (g : ?x:int -> unit -> int); g ~x:3 ()
+let f g = ignore (g : ?x:int -> unit -> int); g ~x:3 () ;;
 [%%expect.type {|
 val f : (?x:int -> unit -> int) -> int
 |}];;
 
-let f g = ignore (g : ?x:int -> unit -> int); g ()
+let f g = ignore (g : ?x:int -> unit -> int); g ();;
 [%%expect.type {|
 val f : (?x:int -> unit -> int) -> int
 |}];;
 
-let f g = ignore (g : x:int -> unit -> int); g ()
+let f g = ignore (g : x:int -> unit -> int); g ();;
 [%%expect.type {|
 val f : (x:int -> unit -> int) -> x:int -> int
 |}];;
@@ -114,7 +114,7 @@ let labeled ~x = ()
 let unlabeled x = ()
 let wrong_label ~y = ()
 let expect_unlabeled g = if true then g ()
-let expect_labeled g x = if true then g ~x
+let expect_labeled g x = if true then g ~x;;
 [%%expect.type {|
 val expect_labeled : (x:'a -> unit) -> 'a -> unit
 |}]

@@ -3,26 +3,31 @@
 *)
 
 let x = [|1.;2.|]
+;;
 [%%expect.type {|
 val x : float array
 |}]
 
 let x : floatarray = [|1.; 2.|]
+;;
 [%%expect.type {|
 val x : floatarray
 |}]
 
 let x = ([|1.; 2.|] : floatarray)
+;;
 [%%expect.type {|
 val x : floatarray
 |}]
 
 let f (a : floatarray) = match a with [|x|] -> x | _ -> assert false
+;;
 [%%expect.type {|
 val f : floatarray @ local -> float
 |}]
 
 let _ = f [|1.|]
+;;
 [%%expect.type {|
 
 |}]
@@ -30,6 +35,7 @@ let _ = f [|1.|]
 (* Does not work without the annotation *)
 
 let f a = match a with [|_|] -> Float.Array.length a | _ -> assert false
+;;
 [%%expect.error {|
 File "_", line 1, characters 51-52:
 Error: The value a has type 'a array but an expression was expected of type
@@ -39,6 +45,7 @@ Error: The value a has type 'a array but an expression was expected of type
 type s = floatarray
 type t = s
 let x : t = [||]
+;;
 [%%expect.type {|
 val x : t
 |}]
@@ -48,6 +55,7 @@ let f a =
   match a with
   | [||] -> ()
   | _ -> ()
+;;
 [%%expect.type {|
 val f : Float.Array.t -> unit
 |}]

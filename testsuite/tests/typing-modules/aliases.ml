@@ -9,23 +9,23 @@ module C' : module type of Char = C;;
 C'.chr 66;;
 
 module C3 = struct include Char end;;
-C3.chr 66;;
+C3.chr 66;;;;
 
 let f x = let module M = struct module L = List end in M.L.length x;;
-let g x = let module L = List in L.length (L.map succ x);;
+let g x = let module L = List in L.length (L.map succ x);;;;
 
 module F(X:sig end) = Char;;
 module C4 = F(struct end);;
-C4.chr 66;;
+C4.chr 66;;;;
 
 module G(X:sig end) = struct module M = X end;; (* does not alias X *)
-module M = G(struct end);;
+module M = G(struct end);;;;
 
 module M' = struct
   module N = struct let x = 1 end
   module N' = N
 end;;
-M'.N'.x;;
+M'.N'.x;;;;
 
 module M'' : sig module N' : sig val x : int end end = M';;
 M''.N'.x;;
@@ -33,13 +33,13 @@ module M2 = struct include M' end;;
 module M3 : sig module N' : sig val x : int end end = struct include M' end;;
 M3.N'.x;;
 module M3' : sig module N' : sig val x : int end end = M2;;
-M3'.N'.x;;
+M3'.N'.x;;;;
 
 module M4 : sig module N' : sig val x : int end end = struct
   module N = struct let x = 1 end
   module N' = N
 end;;
-M4.N'.x;;
+M4.N'.x;;;;
 
 module F(X:sig end) = struct
   module N = struct let x = 1 end
@@ -47,7 +47,7 @@ module F(X:sig end) = struct
 end;;
 module G : functor(X:sig end) -> sig module N' : sig val x : int end end = F;;
 module M5 = G(struct end);;
-M5.N'.x;;
+M5.N'.x;;;;
 
 module M = struct
   module D = struct let y = 3 end
@@ -62,7 +62,7 @@ module M2 : sig module N' : sig val x : int end end =
 M2.N'.x;;
 
 open M;;
-N'.x
+N'.x;;
 [%%expect.error {|
 File "_", line 1, characters 0-2:
 Error: Unbound module N'
@@ -78,28 +78,28 @@ module M1
 M1.C'.escaped 'A';;
 module M2 : sig module C' : sig val chr : int -> char end end =
   (M : sig module C : sig val chr : int -> char end module C' = C end);;
-M2.C'.chr 66;;
+M2.C'.chr 66;;;;
 
-StdLabels.List.map;;
+StdLabels.List.map;;;;
 
 module Q = Queue;;
 exception QE = Q.Empty;;
-try Q.pop (Q.create ()) with QE -> "Ok";;
+try Q.pop (Q.create ()) with QE -> "Ok";;;;
 
 module type Complex = module type of Complex with type t = Complex.t;;
 module M : sig module C : Complex end = struct module C = Complex end;;
 
 module C = Complex;;
 C.one.Complex.re;;
-include C;;
+include C;;;;
 
-module F(X:sig module C = Char end) = struct module C = X.C end;;
+module F(X:sig module C = Char end) = struct module C = X.C end;;;;
 
 (* Applicative functors *)
 module S = String
 module StringSet = Set.Make(String)
 module SSet = Set.Make(S);;
-let f (x : StringSet.t) = (x : SSet.t);;
+let f (x : StringSet.t) = (x : SSet.t);;;;
 
 (* Also using include (cf. Leo's mail 2013-11-16) *)
 module F (M : sig end) : sig type t end = struct type t = int end
@@ -108,7 +108,7 @@ module T = struct
   include F(M)
 end;;
 include T;;
-let f (x : t) : T.t = x;;
+let f (x : t) : T.t = x ;;;;
 
 (* PR#4049 *)
 (* This works thanks to abbreviations *)
@@ -118,7 +118,7 @@ module A = struct
   let empty = S.empty
 end
 module A1 = A;;
-A1.empty = A.empty;;
+A1.empty = A.empty;;;;
 
 (* PR#3476: *)
 module FF(X : sig end) = struct type t end
@@ -131,7 +131,7 @@ module F (Y : sig type t end) (M : sig type t = Y.t end) = struct end;;
 
 module G = F (M.Y);;
 module N = G (M);;
-module N = F (M.Y) (M);;
+module N = F (M.Y) (M);;;;
 
 (* PR#5058 *)
 module F (M : sig end) : sig type t end = struct type t = int end
@@ -160,7 +160,7 @@ module L2 = struct module X = A2 end;;
 module F (L : (module type of L1 [@remove_aliases])) = struct end;;
 
 module F1 = F(L1);; (* ok *)
-module F2 = F(L2);;
+module F2 = F(L2);; (* should succeed too *);;
 
 (* Counter example: why we need to be careful with PR#6307 *)
 module Int = struct type t = int let compare = compare end
@@ -178,7 +178,7 @@ module Int2 = struct type t = int let compare x y = compare y x end;;
 module type S' = sig
   module I = Int2
   include S with module I := I
-end
+end;; (* fail *)
 [%%expect.error {|
 File "_", line 2, characters 10-30:
 Error: In this with constraint, the new definition of I
@@ -207,7 +207,7 @@ module M = struct
     type wrap' = wrap = W of (Set.Make(Int).t, Set.Make(P.I).t) eq
   end
 end;;
-module type S = module type of M [@remove_aliases];;
+module type S = module type of M [@remove_aliases];;;;
 
 module M = struct
   module N = struct module I = Int end
@@ -216,19 +216,19 @@ module M = struct
     type wrap' = wrap = W of (Set.Make(Int).t, Set.Make(N.I).t) eq
   end
 end;;
-module type S = module type of M [@remove_aliases];;
+module type S = module type of M [@remove_aliases];;;;
 
 (* PR#6365 *)
 module type S = sig module M : sig type t val x : t end end;;
 module H = struct type t = A let x = A end;;
 module H' = H;;
-module type S' = S with module M = H';;
+module type S' = S with module M = H';; (* shouldn't introduce an alias *);;
 
 (* PR#6376 *)
 module type Alias = sig module N : sig end module M = N end;;
 module F (X : sig end) = struct type t end;;
 module type A = Alias with module N := F(List);;
-module rec Bad : A = Bad;;
+module rec Bad : A = Bad;;;;
 
 (* Shinwell 2014-04-23 *)
 module B = struct
@@ -244,18 +244,18 @@ module K = struct
  module N = E.O
 end;;
 
-let x : K.N.t = "foo";;
+let x : K.N.t = "foo";;;;
 
 (* PR#6465 *)
 
 module M = struct type t = A module B = struct type u = B end end;;
 module P : sig type t = M.t = A module B = M.B end = M;;
-module P : sig type t = M.t = A module B = M.B end = struct include M end;;
+module P : sig type t = M.t = A module B = M.B end = struct include M end;;;;
 
 module type S = sig
   module M : sig module P : sig end end
   module Q = M
-end;;
+end;;;;
 module type S = sig
   module M : sig module N : sig end module P : sig end end
   module Q : sig module N = M.N module P = M.P end
@@ -264,7 +264,7 @@ module R = struct
   module M = struct module N = struct end module P = struct end end
   module Q = M
 end;;
-module R' : S = R;;
+module R' : S = R;;;;
 
 module F (X : sig end) = struct type t end;;
 module M : sig
@@ -279,20 +279,20 @@ end = struct
     type b = F(Bar).t
   end
   type a = Foo.b
-end;;
+end;;;;
 
 (* PR#6578 *)
 
 module M = struct let f x = x end
 module rec R : sig module M : sig val f : 'a -> 'a end end =
   struct module M = M end;;
-R.M.f 3;;
+R.M.f 3;;;;
 module rec R : sig module M = M end = struct module M = M end;;
-R.M.f 3;;
+R.M.f 3;;;;
 
 module M = struct type t end
 module type S = sig module N = M val x : N.t end
-module type T = S with module N := M;;
+module type T = S with module N := M;;;;
 
 (* CR zqian: the following should pass with module mode crossing *)
 module X = struct module N = struct end end
@@ -300,7 +300,7 @@ module Y : sig
   module type S = sig module N = X.N end
 end = struct
   module type S = module type of struct include X end
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:

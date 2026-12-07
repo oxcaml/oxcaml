@@ -17,22 +17,22 @@ let g ~(call_pos:[%call_pos]) () = ()
 val g : call_pos:[%call_pos] -> unit -> unit
 |}]
 
-let apply (f : t) = f ~call_pos:Lexing.dummy_pos ()
+let apply (f : t) = f ~call_pos:Lexing.dummy_pos () ;;
 [%%expect.type {|
 val apply : t -> unit
 |}]
 
-let _ = apply f
+let _ = apply f ;;
 [%%expect.type {|
 
 |}]
 
-let _ = apply g
+let _ = apply g ;;
 [%%expect.type {|
 
 |}]
 
-let _ = g ~call_pos:Lexing.dummy_pos ()
+let _ = g ~call_pos:Lexing.dummy_pos () ;;
 [%%expect.type {|
 
 |}]

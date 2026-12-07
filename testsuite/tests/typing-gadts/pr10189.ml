@@ -4,10 +4,10 @@
 
 type i = <m : 'c. 'c -> 'c >
 type ('a, 'b) j = <m : 'c. 'a -> 'b >
-type _ t = A : i t
+type _ t = A : i t;;
 
 let f (type a b) (y : (a, b) j t) : a -> b =
-  let A = y in fun x -> x
+  let A = y in fun x -> x;;
 [%%expect.error {|
 File "_", line 1, characters 6-7:
 Error: This pattern matches values of type i t
@@ -20,21 +20,21 @@ Error: This pattern matches values of type i t
 |}]
 
 let g (type a b) (y : (a,b) j t option) =
-  let None = y in ()
+  let None = y in () ;;
 
 module M = struct
   type 'a d = D
   type j = <m : 'c. 'c -> 'c d >
 end ;;
 let g (y : M.j t option) =
-  let None = y in ()
+  let None = y in () ;;
 
 module M = struct
   type 'a d
   type j = <m : 'c. 'c -> 'c d >
 end ;;
 let g (y : M.j t option) =
-  let None = y in ()
+  let None = y in () ;;
 [%%expect.warn {|
 File "_", line 1, characters 2-20:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -49,7 +49,7 @@ module M = struct
 end ;;
 type _ t = A : M.i t
 let g (y : M.j t option) =
-  let None = y in ()
+  let None = y in () ;;
 [%%expect.warn {|
 File "_", line 1, characters 2-20:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -64,7 +64,7 @@ end ;;
 type _ t = A : M.i t
 (* Should warn *)
 let g (y : 'a M.j t option) =
-  let None = y in ()
+  let None = y in () ;;
 [%%expect.warn {|
 File "_", line 1, characters 2-20:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -77,7 +77,7 @@ module M = struct
   type i = C of <m : 'c. 'c -> 'c >
   type j = C of <m : 'c. 'c -> a >
 end
-type _ t = A : M.i t
+type _ t = A : M.i t;;
 [%%expect.error {|
 File "_", line 1, characters 0-20:
 Error: Illegal shadowing of included type t/2 by t/3.
@@ -86,7 +86,7 @@ File "_", line 1, characters 0-20:
 File "_", line 1, characters 4-5:
   The value g has no valid type if t/2 is shadowed.
 |}];;
-let f (y : M.j t) = match y with _ -> .
+let f (y : M.j t) = match y with _ -> .;;
 
 module M = struct
   type a
@@ -94,7 +94,7 @@ module M = struct
   type j = C of <m : 'c. 'c -> a >
 end
 type _ t = A : M.i t;;
-let f (y : M.j t) = match y with _ -> .
+let f (y : M.j t) = match y with _ -> .;;
 
 module M = struct
   type 'a a
@@ -102,7 +102,7 @@ module M = struct
   type j = C of <m : 'c. 'c -> 'c a >
 end
 type _ t = A : M.i t;;
-let f (y : M.j t) = match y with _ -> .
+let f (y : M.j t) = match y with _ -> .;;
 [%%expect.error {|
 File "_", line 1, characters 33-34:
 Error: This match case could not be refuted.

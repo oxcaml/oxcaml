@@ -360,6 +360,7 @@ let foo (t : ('a : immutable_data) t @ nonportable contended once) =
   use_portable t;
   use_uncontended t;
   use_many t
+(* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
 
 let foo (t : ('a : immutable_data) t @ local) = use_global t [@nontail]
 [%%expect.error {|
@@ -378,6 +379,7 @@ let foo (t : _ t @ nonportable contended once) =
   use_portable t;
   use_uncontended t;
   use_many t
+(* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
 
 let foo (t : _ t @ local) = use_global t [@nontail]
 [%%expect.error {|
@@ -440,6 +442,7 @@ let () =
 let () =
   cross_contended func;
   cross_nonnull func
+(* CR layouts v2.8: fix in principal case. Internal ticket 5111 *)
 
 let () = cross_aliased int
 [%%expect.error {|
@@ -483,6 +486,7 @@ type t_test = int t require_contended
 type t_test = (unit -> unit) t require_contended
 type ('a : value mod contended) t_test = 'a t require_contended
 type 'a t_test = 'a t require_nonnull
+(* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
 
 type t_test = int t require_global
 [%%expect.error {|

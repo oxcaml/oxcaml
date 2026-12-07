@@ -12,6 +12,12 @@ let with_ppf_to_string =
        Buffer.clear buf;
        raise e
 
+let drop_trailing_white s =
+  let rec len n =
+    if n > 0 && Char.Ascii.is_white s.[n - 1] then len (n - 1) else n
+  in
+  String.sub s 0 (len (String.length s))
+
 module Expect_kind = struct
   type t =
     | Error
@@ -123,21 +129,86 @@ module File = struct
   let misc_failed = ref false
 
   let reassemble t original oc =
-    let output_exps pos exps =
+    (* If the rest of the line after [pos] is just [;] or [;;] and/or a
+       comment, which belong with the item before [pos]: the end of the line,
+       and the [;]s. *)
+    let rest_of_line pos =
+      let eol =
+        String.index_from_opt original pos '\n'
+        |> Option.value ~default:(String.length original)
+      in
+      let rest = String.trim (String.sub original pos (eol - pos)) in
+      let semis =
+        List.find_opt
+          (fun prefix -> String.starts_with ~prefix rest)
+          [";;"; ";"]
+        |> Option.value ~default:""
+      in
+      let n = String.length semis in
+      let comment = String.trim (String.sub rest n (String.length rest - n)) in
+      let is_comment =
+        String.starts_with ~prefix:"(*" comment
+        && String.ends_with ~suffix:"*)" comment
+      in
+      if rest <> "" && (comment = "" || is_comment) then Some (eol, semis)
+      else None
+    in
+    let output_exps ?(semi = "") pos exps =
       let pos = ref pos in
+      (* What precedes an expectation in the file, such as [;;] or a
+         comment, stays (but not its trailing blanks). *)
+      let before (e : expectation) =
+        match e.loc with
+        | None -> ""
+        | Some (l : Location.t) ->
+           let s = String.sub original !pos (l.loc_start.pos_cnum - !pos) in
+           pos := l.loc_end.pos_cnum;
+           drop_trailing_white s
+      in
+      (* An expectation that is now empty goes. If nothing replaces it, a
+         [;;] after it goes too when one precedes it (it isn't doubled). *)
+      let drop_semis ~before ~txt =
+        if txt = "" && String.ends_with ~suffix:";;" before
+           && String.length original >= !pos + 2
+           && String.sub original !pos 2 = ";;"
+        then pos := !pos + 2
+      in
+      let block ?(semi = "") (e : expectation) =
+        match e.body_rev with
+        | [] -> ""
+        | body_rev ->
+           Printf.sprintf "\n[%%%%%s {|\n%s|}]%s"
+             (Expect_kind.to_string e.kind)
+             (String.concat "" (List.rev body_rev))
+             semi
+      in
+      (* New expectations go where the existing ones start (after what
+         precedes them), or else at the end, followed by [semi]. *)
+      let created, existing =
+        List.partition (fun (e : expectation) -> e.loc = None) exps
+      in
       let txt =
-        exps
-        |> List.map
-          (fun (e : expectation) ->
-            e.loc |> Option.iter (fun (l : Location.t) ->
-              pos := l.loc_end.pos_cnum);
-            match e.body_rev with
-            | [] -> ""
-            | body_rev ->
-               Printf.sprintf "\n[%%%%%s {|\n%s|}]"
-                 (Expect_kind.to_string e.kind)
-                 (String.concat "" (List.rev body_rev)))
-        |> String.concat ""
+        match existing with
+        | [] ->
+           let last = List.length created - 1 in
+           created
+           |> List.mapi (fun i e ->
+             block ~semi:(if i = last then semi else "") e)
+           |> String.concat ""
+        | first :: rest ->
+           let first_before = before first in
+           let first_txt =
+             String.concat "" (List.map block created @ [block first])
+           in
+           drop_semis ~before:first_before ~txt:first_txt;
+           let rest =
+             List.map (fun e ->
+               let b = before e in
+               let txt = block e in
+               drop_semis ~before:b ~txt;
+               b ^ txt) rest
+           in
+           String.concat "" (first_before :: first_txt :: rest)
       in
       !pos, txt
     in
@@ -160,9 +231,17 @@ module File = struct
       | [] ->
          output_orig pos (String.length original)
       | p :: ps ->
-         let pos' = p.loc.loc_end.pos_cnum in
+         (* A [;;] or comment after the item on its line stays there: new
+            expectations go after it (and end with [;;] too if there was one,
+            in case an expression follows). *)
+         let pos', semi =
+           match rest_of_line p.loc.loc_end.pos_cnum with
+           | Some (eol, ";;") -> eol, ";;"
+           | Some (eol, _) -> eol, ""
+           | None -> p.loc.loc_end.pos_cnum, ""
+         in
          output_orig pos pos';
-         let pos', txt = output_exps pos' p.expectations in
+         let pos', txt = output_exps ~semi pos' p.expectations in
          output_string oc txt;
          go pos' ps
     in

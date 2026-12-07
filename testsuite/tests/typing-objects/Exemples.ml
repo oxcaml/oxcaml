@@ -6,37 +6,37 @@ class point x_init = object
   val mutable x = x_init
   method get_x = x
   method move d = x <- x + d
-end
+end;;
 [%%expect.type {|
 class point :
   int ->
   object val mutable x : int method get_x : int method move : int -> unit end
 |}];;
 
-let p = new point 7
+let p = new point 7;;
 [%%expect.type {|
 val p : point
 |}];;
 
-p#get_x
+p#get_x;;
 [%%expect.type {|
 
 |}];;
-p#move 3
+p#move 3;;
 [%%expect.type {|
 
 |}];;
-p#get_x
+p#get_x;;
 [%%expect.type {|
 
 |}];;
 
-let q = Oo.copy p
+let q = Oo.copy p;;
 [%%expect.type {|
 val q : point
 |}];;
 
-q#move 7; p#get_x, q#get_x
+q#move 7; p#get_x, q#get_x;;
 [%%expect.type {|
 
 |}];;
@@ -45,7 +45,7 @@ class color_point x (c : string) = object
   inherit point x
   val c = c
   method color = c
-end
+end;;
 [%%expect.type {|
 class color_point :
   int ->
@@ -59,30 +59,30 @@ class color_point :
   end
 |}];;
 
-let p' = new color_point 5 "red"
+let p' = new color_point 5 "red";;
 [%%expect.type {|
 val p' : color_point
 |}];;
 
-p'#get_x, p'#color
+p'#get_x, p'#color;;
 [%%expect.type {|
 
 |}];;
 
-let l = [p; (p' :> point)]
+let l = [p; (p' :> point)];;
 [%%expect.type {|
 val l : point list
 |}];;
 
-let get_x p = p#get_x
+let get_x p = p#get_x;;
 [%%expect.type {|
 val get_x : < get_x : 'a; .. > -> 'a
 |}];;
-let set_x p = p#set_x
+let set_x p = p#set_x;;
 [%%expect.type {|
 val set_x : < set_x : 'a; .. > -> 'a
 |}];;
-List.map get_x l
+List.map get_x l;;
 [%%expect.type {|
 
 |}];;
@@ -91,7 +91,7 @@ class ref x_init = object
   val mutable x = x_init
   method get = x
   method set y = x <- y
-end
+end;;
 [%%expect.error {|
 File "_", lines 1-4, characters 0-3:
 Error: Some type variables are unbound in this type:
@@ -109,7 +109,7 @@ class ref (x_init:int) = object
   val mutable x = x_init
   method get = x
   method set y = x <- y
-end
+end;;
 [%%expect.type {|
 class ref :
   int ->
@@ -120,13 +120,13 @@ class ['a] ref x_init = object
   val mutable x = (x_init : 'a)
   method get = x
   method set y = x <- y
-end
+end;;
 [%%expect.type {|
 class ['a] ref :
   'a -> object val mutable x : 'a method get : 'a method set : 'a -> unit end
 |}];;
 
-let r = new ref 1 in r#set 2; (r#get)
+let r = new ref 1 in r#set 2; (r#get);;
 [%%expect.type {|
 
 |}];;
@@ -136,7 +136,7 @@ class ['a] circle (c : 'a) = object
   method center = center
   method set_center c = center <- c
   method move = (center#move : int -> unit)
-end
+end;;
 [%%expect.type {|
 class ['a] circle :
   'a ->
@@ -155,7 +155,7 @@ class ['a] circle (c : 'a) = object
   method center = center
   method set_center c = center <- c
   method move = center#move
-end
+end;;
 [%%expect.type {|
 class ['a] circle :
   'a ->
@@ -168,7 +168,7 @@ class ['a] circle :
   end
 |}];;
 
-let (c, c') = (new circle p, new circle p')
+let (c, c') = (new circle p, new circle p');;
 [%%expect.type {|
 val c : point circle
 val c' : color_point circle
@@ -178,7 +178,7 @@ class ['a] color_circle c = object
   constraint 'a = #color_point
   inherit ['a] circle c
   method color = center#color
-end
+end;;
 [%%expect.type {|
 class ['a] color_circle :
   'a ->
@@ -192,23 +192,23 @@ class ['a] color_circle :
   end
 |}];;
 
-let c'' = new color_circle p
+let c'' = new color_circle p;;
 [%%expect.error {|
 File "_", line 1, characters 27-28:
 Error: The value p has type point but an expression was expected of type
          #color_point
        The first object type has no method color
 |}];;
-let c'' = new color_circle p'
+let c'' = new color_circle p';;
 [%%expect.type {|
 val c'' : color_point color_circle
 |}];;
 
-(c'' :> color_point circle)
+(c'' :> color_point circle);;
 [%%expect.type {|
 
 |}];;
-(c'' :> point circle)
+(c'' :> point circle);;
 [%%expect.error {|
 File "_", line 1, characters 0-21:
 Error: Type
@@ -221,7 +221,7 @@ Error: Type
        Type point is not a subtype of color_point
        The first object type has no method color
 |}];;                 (* Fail *)
-fun x -> (x : color_point color_circle :> point circle)
+fun x -> (x : color_point color_circle :> point circle);;
 [%%expect.error {|
 File "_", line 1, characters 9-55:
 Error: Type
@@ -238,7 +238,7 @@ Error: Type
 class printable_point y = object (s)
   inherit point y
   method print = Format.print_int s#get_x
-end
+end;;
 [%%expect.type {|
 class printable_point :
   int ->
@@ -250,11 +250,11 @@ class printable_point :
   end
 |}];;
 
-let p = new printable_point 7
+let p = new printable_point 7;;
 [%%expect.type {|
 val p : printable_point
 |}];;
-p#print; Format.print_newline ()
+p#print; Format.print_newline ();;
 [%%expect.output {|
 7
 |}]
@@ -271,7 +271,7 @@ class printable_color_point y c = object (self)
     Format.print_string ", ";
     Format.print_string (self#color);
     Format.print_string ")"
-end
+end;;
 [%%expect.warn {|
 File "_", line 2, characters 2-36:
 Warning 13 [instance-variable-override]: the following instance variables
@@ -291,11 +291,11 @@ class printable_color_point :
   end
 |}];;
 
-let p' = new printable_color_point 7 "red"
+let p' = new printable_color_point 7 "red";;
 [%%expect.type {|
 val p' : printable_color_point
 |}];;
-p'#print; Format.print_newline ()
+p'#print; Format.print_newline ();;
 [%%expect.output {|
 (7, red)
 |}]
@@ -307,32 +307,32 @@ class functional_point y = object
   val x = y
   method get_x = x
   method move d = {< x = x + d >}
-end
+end;;
 [%%expect.type {|
 class functional_point :
   int ->
   object ('a) val x : int method get_x : int method move : int -> 'a end
 |}];;
 
-let p = new functional_point 7
+let p = new functional_point 7;;
 [%%expect.type {|
 val p : functional_point
 |}];;
 
-p#get_x
+p#get_x;;
 [%%expect.type {|
 
 |}];;
-(p#move 3)#get_x
+(p#move 3)#get_x;;
 [%%expect.type {|
 
 |}];;
-p#get_x
+p#get_x;;
 [%%expect.type {|
 
 |}];;
 
-fun x -> (x :> functional_point)
+fun x -> (x :> functional_point);;
 [%%expect.type {|
 
 |}];;
@@ -371,7 +371,7 @@ end and ['a] cons h t = object
   method null = false
   method hd   = h
   method tl   = t
-end
+end;;
 [%%expect.type {|
 class virtual ['a] lst :
   unit ->
@@ -408,12 +408,12 @@ and ['a] cons :
   end
 |}];;
 
-let l1 = new cons 3 (new cons 10 (new nil ()))
+let l1 = new cons 3 (new cons 10 (new nil ()));;
 [%%expect.type {|
 val l1 : int lst
 |}];;
 
-l1#print Format.print_int; Format.print_newline ()
+l1#print Format.print_int; Format.print_newline ();;
 [%%expect.output {|
 (3::10::[])
 |}]
@@ -421,11 +421,11 @@ l1#print Format.print_int; Format.print_newline ()
 
 |}];;
 
-let l2 = l1#map (fun x -> x + 1)
+let l2 = l1#map (fun x -> x + 1);;
 [%%expect.type {|
 val l2 : int lst
 |}];;
-l2#print Format.print_int; Format.print_newline ()
+l2#print Format.print_int; Format.print_newline ();;
 [%%expect.output {|
 (4::11::[])
 |}]
@@ -435,16 +435,16 @@ l2#print Format.print_int; Format.print_newline ()
 
 let rec map_list f (x:'a lst) =
   if x#null then new nil()
-  else new cons (f x#hd) (map_list f x#tl)
+  else new cons (f x#hd) (map_list f x#tl);;
 [%%expect.type {|
 val map_list : ('a -> 'b) -> 'a lst -> 'b lst
 |}];;
 
-let p1 = (map_list (fun x -> new printable_color_point x "red") l1)
+let p1 = (map_list (fun x -> new printable_color_point x "red") l1);;
 [%%expect.type {|
 val p1 : printable_color_point lst
 |}];;
-p1#print (fun x -> x#print); Format.print_newline ()
+p1#print (fun x -> x#print); Format.print_newline () ;;
 [%%expect.output {|
 ((3, red)::(10, red)::[])
 |}]
@@ -456,7 +456,7 @@ p1#print (fun x -> x#print); Format.print_newline ()
 
 class virtual comparable () = object (self : 'a)
   method virtual cmp : 'a -> int
-  end
+  end;;
 [%%expect.type {|
 class virtual comparable :
   unit -> object ('a) method virtual cmp : 'a -> int end
@@ -467,7 +467,7 @@ class int_comparable (x : int) = object
   val x = x
   method x = x
   method cmp p = compare x p#x
-end
+end;;
 [%%expect.type {|
 class int_comparable :
   int -> object ('a) val x : int method cmp : 'a -> int method x : int end
@@ -477,7 +477,7 @@ class int_comparable2 xi = object
   inherit int_comparable xi
   val mutable x' = xi
   method set_x y = x' <- y
-end
+end;;
 [%%expect.type {|
 class int_comparable2 :
   int ->
@@ -501,7 +501,7 @@ class ['a] sorted_list () = object
     in
       l <- insert l
   method hd = List.hd l
-end
+end;;
 [%%expect.type {|
 class ['a] sorted_list :
   unit ->
@@ -513,24 +513,24 @@ class ['a] sorted_list :
   end
 |}];;
 
-let l = new sorted_list ()
+let l = new sorted_list ();;
 [%%expect.type {|
 val l : (< cmp : 'a -> int; x : int > as 'a) sorted_list
 |}];;
-let c = new int_comparable 10
+let c = new int_comparable 10;;
 [%%expect.type {|
 val c : int_comparable
 |}];;
-l#add c
+l#add c;;
 [%%expect.type {|
 
 |}];;
 
-let c2 = new int_comparable2 15
+let c2 = new int_comparable2 15;;
 [%%expect.type {|
 val c2 : int_comparable2
 |}];;
-l#add (c2 :> int_comparable)
+l#add (c2 :> int_comparable);;
 [%%expect.error {|
 File "_", line 1, characters 6-28:
 Error: Type
@@ -541,7 +541,7 @@ Error: Type
        Type int_comparable is not a subtype of int_comparable2
        The first object type has no method set_x
 |}];;      (* Fail : 'a comp2 is not a subtype *)
-(new sorted_list ())#add c2
+(new sorted_list ())#add c2;;
 [%%expect.type {|
 
 |}];;
@@ -551,7 +551,7 @@ class int_comparable3 (x : int) = object
   method cmp (y : int_comparable) = compare x y#x
   method x = x
   method setx y = x <- y
-end
+end;;
 [%%expect.type {|
 class int_comparable3 :
   int ->
@@ -563,15 +563,15 @@ class int_comparable3 :
   end
 |}];;
 
-let c3 = new int_comparable3 15
+let c3 = new int_comparable3 15;;
 [%%expect.type {|
 val c3 : int_comparable3
 |}];;
-l#add (c3 :> int_comparable)
+l#add (c3 :> int_comparable);;
 [%%expect.type {|
 
 |}];;
-(new sorted_list ())#add c3
+(new sorted_list ())#add c3;;
 [%%expect.error {|
 File "_", line 1, characters 25-27:
 Error: The value c3 has type
@@ -585,13 +585,13 @@ Error: The value c3 has type
        The first object type has no method setx
 |}];;   (* Error; strange message with -principal *)
 
-let sort (l : #comparable list) = List.sort (fun x -> x#cmp) l
+let sort (l : #comparable list) = List.sort (fun x -> x#cmp) l;;
 [%%expect.type {|
 val sort : (#comparable as 'a) list -> 'a list
 |}];;
 let pr l =
   List.map (fun c -> Format.print_int c#x; Format.print_string " ") l;
-  Format.print_newline ()
+  Format.print_newline ();;
 [%%expect.warn {|
 File "_", line 1, characters 2-69:
 Warning 10 [non-unit-statement]: this expression should have type unit.
@@ -600,36 +600,36 @@ Warning 10 [non-unit-statement]: this expression should have type unit.
 val pr : < x : int; .. > list -> unit
 |}];;
 let l = [new int_comparable 5; (new int_comparable3 2 :> int_comparable);
-         new int_comparable 4]
+         new int_comparable 4];;
 [%%expect.type {|
 val l : int_comparable list
 |}];;
-pr l
+pr l;;
 [%%expect.output {|
 5 2 4 
 |}]
 [%%expect.type {|
 
 |}];;
-pr (sort l)
+pr (sort l);;
 [%%expect.output {|
 2 4 5 
 |}]
 [%%expect.type {|
 
 |}];;
-let l = [new int_comparable2 2; new int_comparable2 0]
+let l = [new int_comparable2 2; new int_comparable2 0];;
 [%%expect.type {|
 val l : int_comparable2 list
 |}];;
-pr l
+pr l;;
 [%%expect.output {|
 2 0 
 |}]
 [%%expect.type {|
 
 |}];;
-pr (sort l)
+pr (sort l);;
 [%%expect.output {|
 0 2 
 |}]
@@ -638,16 +638,16 @@ pr (sort l)
 |}];;
 
 let min (x : #comparable) y =
-  if x#cmp y <= 0 then x else y
+  if x#cmp y <= 0 then x else y;;
 [%%expect.type {|
 val min : (#comparable as 'a) -> 'a -> 'a
 |}];;
 
-(min (new int_comparable  7) (new int_comparable 11))#x
+(min (new int_comparable  7) (new int_comparable 11))#x;;
 [%%expect.type {|
 
 |}];;
-(min (new int_comparable2 5) (new int_comparable2 3))#x
+(min (new int_comparable2 5) (new int_comparable2 3))#x;;
 [%%expect.type {|
 
 |}];;
@@ -667,7 +667,7 @@ class ['a] link (x : 'a) = object (self : 'b)
         self#set_next l
     | Some l' ->
         l'#append l
-end
+end;;
 [%%expect.type {|
 class ['a] link :
   'a ->
@@ -690,7 +690,7 @@ class ['a] double_link x = object (self)
          next <- l;
          match l with Some l -> l#set_prev (Some self) | None -> ()
   method  set_prev l = prev <- l
-end
+end;;
 [%%expect.type {|
 class ['a] double_link :
   'a ->
@@ -712,7 +712,7 @@ let rec fold_right f (l : 'a #link option) accu =
   match l with
     None -> accu
   | Some l ->
-      f l#x (fold_right f l#next accu)
+      f l#x (fold_right f l#next accu);;
 [%%expect.type {|
 val fold_right : ('a -> 'b -> 'b) -> 'a #link option -> 'b -> 'b
 |}];;
@@ -735,7 +735,7 @@ class calculator () = object (self)
     equals <- (function s -> s#acc -. s#arg);
     self
   method equals = equals self
-end
+end;;
 [%%expect.type {|
 class calculator :
   unit ->
@@ -752,15 +752,15 @@ class calculator :
   end
 |}];;
 
-((new calculator ())#enter 5.)#equals
+((new calculator ())#enter 5.)#equals;;
 [%%expect.type {|
 
 |}];;
-(((new calculator ())#enter 5.)#sub#enter 3.5)#equals
+(((new calculator ())#enter 5.)#sub#enter 3.5)#equals;;
 [%%expect.type {|
 
 |}];;
-((new calculator ())#enter 5.)#add#add#equals
+((new calculator ())#enter 5.)#add#add#equals;;
 [%%expect.type {|
 
 |}];;
@@ -775,7 +775,7 @@ class calculator () = object (self)
   method add = {< acc = equals self; equals = function s -> s#acc +. s#arg >}
   method sub = {< acc = equals self; equals = function s -> s#acc -. s#arg >}
   method equals = equals self
-end
+end;;
 [%%expect.type {|
 class calculator :
   unit ->
@@ -792,15 +792,15 @@ class calculator :
   end
 |}];;
 
-((new calculator ())#enter 5.)#equals
+((new calculator ())#enter 5.)#equals;;
 [%%expect.type {|
 
 |}];;
-(((new calculator ())#enter 5.)#sub#enter 3.5)#equals
+(((new calculator ())#enter 5.)#sub#enter 3.5)#equals;;
 [%%expect.type {|
 
 |}];;
-((new calculator ())#enter 5.)#add#add#equals
+((new calculator ())#enter 5.)#add#add#equals;;
 [%%expect.type {|
 
 |}];;
@@ -820,7 +820,7 @@ end and calculator_sub arg acc = object
   inherit calculator arg acc
   method enter n = new calculator_sub n acc
   method equals = acc -. arg
-end
+end;;
 [%%expect.type {|
 class calculator :
   float ->
@@ -857,20 +857,20 @@ and calculator_sub :
   end
 |}];;
 
-let calculator = new calculator 0. 0.
+let calculator = new calculator 0. 0.;;
 [%%expect.type {|
 val calculator : calculator
 |}];;
 
-(calculator#enter 5.)#equals
+(calculator#enter 5.)#equals;;
 [%%expect.type {|
 
 |}];;
-((calculator#enter 5.)#sub#enter 3.5)#equals
+((calculator#enter 5.)#sub#enter 3.5)#equals;;
 [%%expect.type {|
 
 |}];;
-(calculator#enter 5.)#add#add#equals
+(calculator#enter 5.)#add#add#equals;;
 [%%expect.type {|
 
 |}];;

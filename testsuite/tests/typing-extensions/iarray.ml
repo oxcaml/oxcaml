@@ -8,7 +8,7 @@ let iarray  : int   iarray = [|1;2;3;4;5|];;
 let ifarray : float iarray = [|1.5;2.5;3.5;4.5;5.5|];;
 
 let marray  : int   array = [|1;2;3;4;5|];;
-let mfarray : float array = [|1.5;2.5;3.5;4.5;5.5|]
+let mfarray : float array = [|1.5;2.5;3.5;4.5;5.5|];;
 [%%expect.type {|
 val mfarray : float array
 |}];;
@@ -20,6 +20,7 @@ match iarray with
 | [||]          -> "empty"
 | [|1;2;3;4;5|] -> "1--5"
 | _             -> "who knows?"
+;;
 [%%expect.type {|
 
 |}];;
@@ -28,6 +29,7 @@ match ifarray with
 | [||]                    -> "empty"
 | [|1.5;2.5;3.5;4.5;5.5|] -> "1.5--5.5"
 | _                       -> "who knows?"
+;;
 [%%expect.type {|
 
 |}];;
@@ -36,6 +38,7 @@ match iarray with
 | [||]          -> "empty"
 | [|1;2;3;4;6|] -> "1--5"
 | _             -> "who knows?"
+;;
 [%%expect.type {|
 
 |}];;
@@ -44,6 +47,7 @@ match ifarray with
 | [||]          -> "empty"
 | [|1;2;3;4;5|] -> "1--5"
 | _             -> "who knows?"
+;;
 [%%expect.error {|
 File "_", line 2, characters 4-5:
 Error: This pattern matches values of type int
@@ -55,6 +59,7 @@ match marray with
 | ([||] : _ iarray) -> "empty"
 | [|1;2;3;4;5|]     -> "1--5"
 | _                 -> "who knows?"
+;;
 [%%expect.error {|
 File "_", line 1, characters 2-19:
 Error: This pattern matches values of type 'a iarray
@@ -65,6 +70,7 @@ match iarray with
 | ([||] : _ array) -> "empty"
 | [|1;2;3;4;5|]    -> "1--5"
 | _                -> "who knows?"
+;;
 [%%expect.error {|
 File "_", line 1, characters 2-18:
 Error: This pattern matches values of type 'a array

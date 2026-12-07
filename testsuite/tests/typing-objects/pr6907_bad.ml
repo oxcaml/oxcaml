@@ -4,14 +4,14 @@
 
 class type ['e] t = object('s)
   method update : 'e -> 's
-end
+end;;
 [%%expect.type {|
 class type ['e] t = object ('a) method update : 'e -> 'a end
 |}];;
 
 module type S = sig
   class base : 'e -> ['e] t
-end
+end;;
 [%%expect.error {|
 File "_", line 1, characters 2-27:
 Error: Some type variables are unbound in this type:

@@ -117,6 +117,7 @@ module Module_type_of_error = struct
     let x = fun x -> ignore !y; x
   end
 end
+(* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
 [%%expect.error {|
 File "_", lines 7-11, characters 33-5:
 Error: Signature mismatch:
@@ -173,6 +174,11 @@ module Module_type_nested = struct
         end
     end
 end
+(* CR zqian: Need to add mode crossing at binding to remove the principality
+issue. See
+https://github.com/oxcaml/oxcaml/pull/3922#discussion_r2059000469
+*)
+(* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
 [%%expect.type {|
 module Module_type_nested :
   sig
@@ -224,6 +230,8 @@ module Inclusion_fail = struct
         let x @ contended = ref "hello"
     end
 end
+(* For this to type check, M has to be at [contended] *)
+(* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
 [%%expect.type {|
 module Inclusion_fail : sig module M : sig val x : string ref end end @@
   contended
@@ -236,6 +244,7 @@ module Inclusion_fail = struct
       let x @ contended = ref "hello"
   end
 end
+(* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
 [%%expect.error {|
 File "_", lines 3-5, characters 22-5:
 Error: Signature mismatch:
@@ -274,6 +283,7 @@ module Inclusion_weakens_comonadic = struct
   end
   let _ = portable_use M.x
 end
+(* [M] is inferred to be [portable] in order to type check *)
 [%%expect.type {|
 module Inclusion_weakens_comonadic :
   sig module M : sig val x : 'a -> 'a end end
@@ -300,6 +310,7 @@ module Inclusion_match = struct
     end
     let () = uncontended_use M.x
 end
+(* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
 [%%expect.type {|
 module Inclusion_match : sig module M : sig val x : int ref end end
 |}]
@@ -1211,6 +1222,9 @@ val bar : unit -> (module F) @@ stateless
 let (bar @ portable) () =
   let k = (module M : Class) in
   k
+(* CR-someday zqian: This test should say that [M.cla] is nonportable because [M] is
+nonportable because [M] contains a class [cla] that is nonportable becaues classes are
+always legacy. *)
 [%%expect.warn {|
 File "_", line 1, characters 6-7:
 Warning 26 [unused-var]: unused variable k.

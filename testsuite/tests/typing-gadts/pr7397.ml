@@ -13,14 +13,14 @@ and b = object
 end
 
 type _ response =
- | C : #a t response
+ | C : #a t response;;
 [%%expect.type {|
 type _ response = C : #a t response
 |}]
 
 let f (type a) (a : a response) =
  match a with
- | C -> 0
+ | C -> 0;;
 [%%expect.type {|
 val f : 'a response -> int
 |}]

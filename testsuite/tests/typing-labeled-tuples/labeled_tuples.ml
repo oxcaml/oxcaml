@@ -193,17 +193,17 @@ val boxed : (string * x:int) box
 let x = 42
 let y = "hi"
 
-let z = ~x, ~(y:string)
+let z = ~x, ~(y:string);;
 [%%expect.type {|
 val z : x:int * y:string
 |}];;
 
-let z = ~(x:int), ~y:"baz"
+let z = ~(x:int), ~y:"baz";;
 [%%expect.type {|
 val z : x:int * y:string
 |}];;
 
-let z = ~(x:string), ~y:"baz"
+let z = ~(x:string), ~y:"baz";;
 [%%expect.error {|
 File "_", line 1, characters 10-11:
 Error: The value x has type int but an expression was expected of type string

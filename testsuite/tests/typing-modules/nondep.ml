@@ -4,12 +4,12 @@
 
 module F(X : sig type t end) = struct
   let f (_ : X.t) = ()
-end
+end;;
 [%%expect.type {|
 module F : functor (X : sig type t end) -> sig val f : X.t -> unit end
 |}]
 
-module M = F(struct type t = T end)
+module M = F(struct type t = T end);;
 [%%expect.error {|
 File "_", line 1, characters 11-35:
 Error: This functor has type

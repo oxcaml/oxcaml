@@ -2,12 +2,12 @@
  oxpect;
 *)
 
-module type S = sig module M : sig end module N = M end
+module type S = sig module M : sig end module N = M end;;
 [%%expect.type {|
 module type S = sig module M : sig end module N = M end
 |}];;
 
-module rec M : S with module M := M = M
+module rec M : S with module M := M = M;;
 [%%expect.error {|
 File "_", line 1, characters 34-35:
 Error: This module type is recursive. This use of the recursive module M
@@ -15,7 +15,7 @@ Error: This module type is recursive. This use of the recursive module M
        Such recursive definitions of module types are not allowed.
 |}];;
 
-module rec M : S = M and P : S with module M := M = P
+module rec M : S = M and P : S with module M := M = P;;
 [%%expect.error {|
 File "_", line 1, characters 48-49:
 Error: This module type is recursive. This use of the recursive module M

@@ -110,7 +110,7 @@ type 'a rep = Float : float rep
 let f (type a) (x : a rep) =
     match x with
     | Float ->
-      let module M = struct type t = a# end in 0
+      let module M = struct type t = a# end in 0;;
 
 (***********************************)
 (* Implicit unboxed records basics *)

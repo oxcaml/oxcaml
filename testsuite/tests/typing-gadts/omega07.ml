@@ -27,7 +27,7 @@ type (_,_) seq =
   | Scons : 'a * ('a,'n) seq -> ('a, 'n succ) seq
 ;;
 
-let l1 = Scons (3, Scons (5, Snil));;
+let l1 = Scons (3, Scons (5, Snil)) ;;;;
 
 (* We do not have type level functions, so we need to use witnesses. *)
 (* We copy here the definitions from section 3.9 *)
@@ -40,7 +40,8 @@ type (_,_,_) plus =
 
 let rec length : type a n. (a,n) seq -> n nat = function
   | Snil -> NZ
-  | Scons (_, s) -> NS (length s);;
+  | Scons (_, s) -> NS (length s)
+;;
 
 (* app returns the catenated lists with a witness proving that
    the size is the sum of its two inputs *)
@@ -52,7 +53,8 @@ let rec app : type a n m. (a,n) seq -> (a,m) seq -> (a,n,m) app =
   | Snil -> App (ys, PlusZ (length ys))
   | Scons (x, xs') ->
       let App (xs'', pl) = app xs' ys in
-      App (Scons (x, xs''), PlusS pl);;
+      App (Scons (x, xs''), PlusS pl)
+;;
 
 (* 3.1 Feature: kinds *)
 
@@ -86,7 +88,8 @@ type (_,_) tree =
   | Tnode : 'a -> (nd,'a) tree
   | Tfork : ('x,'a) tree * ('y,'a) tree -> (('x,'y)fk, 'a) tree
 ;;
-let tree1 = Tfork (Tfork (Ttip, Tnode 4), Tfork (Tnode 4, Tnode 3));;
+let tree1 = Tfork (Tfork (Ttip, Tnode 4), Tfork (Tnode 4, Tnode 3))
+;;
 let rec find : type sh.
     ('a -> 'a -> bool) -> 'a -> (sh,'a) tree -> (sh,'a) path list
   = fun eq n t ->
@@ -96,13 +99,15 @@ let rec find : type sh.
         if eq n m then [Phere] else []
     | Tfork (x, y) ->
         List.map (fun x -> Pleft x) (find eq n x) @
-        List.map (fun x -> Pright x) (find eq n y);;
+        List.map (fun x -> Pright x) (find eq n y)
+;;
 let rec extract : type sh. (sh,'a) path -> (sh,'a) tree -> 'a = fun p t ->
   match (p, t) with
   | Pnone x, Ttip -> x
   | Phere, Tnode y -> y
   | Pleft p, Tfork(l,_) -> extract p l
-  | Pright p, Tfork(_,r) -> extract p r;;
+  | Pright p, Tfork(_,r) -> extract p r
+;;
 
 (* 3.4 Pattern : Witness *)
 
@@ -123,11 +128,13 @@ let even0 : zero even = EvenZ
 let even2 : two even = EvenSS EvenZ
 let even4 : four even = EvenSS (EvenSS EvenZ)
 ;;
-let p1 : (two, one, three) plus = PlusS (PlusS (PlusZ (NS NZ)));;
+let p1 : (two, one, three) plus = PlusS (PlusS (PlusZ (NS NZ)))
+;;
 let rec summandLessThanSum : type a b c. (a,b,c) plus -> (a,c) le = fun p ->
   match p with
   | PlusZ n -> LeZ n
-  | PlusS p' -> LeS (summandLessThanSum p');;
+  | PlusS p' -> LeS (summandLessThanSum p')
+;;
 
 (* 3.8 Pattern: Leibniz Equality *)
 
@@ -143,7 +150,8 @@ let rec sameNat : type a b. a nat -> b nat -> (a,b) equal option = fun a b ->
       | Some Eq -> Some Eq
       | None -> None
       end
-  | _ -> None;;
+  | _ -> None
+;;
 
 (* Extra: associativity of addition *)
 
@@ -153,7 +161,8 @@ let rec plus_func : type a b m n.
   match p1, p2 with
   | PlusZ _, PlusZ _ -> Eq
   | PlusS p1', PlusS p2' ->
-      let Eq = plus_func p1' p2' in Eq;;
+      let Eq = plus_func p1' p2' in Eq
+;;
 
 let rec plus_assoc : type a b c ab bc m n.
   (a,b,ab) plus -> (ab,c,m) plus ->
@@ -163,14 +172,15 @@ let rec plus_assoc : type a b c ab bc m n.
       let Eq = plus_func p2 p3 in Eq
   | PlusS p1', PlusS p4' ->
       let PlusS p2' = p2 in
-      let Eq = plus_assoc p1' p2' p3 p4' in Eq;;
+      let Eq = plus_assoc p1' p2' p3 p4' in Eq
+;;
 
 (* 3.9 Computing Programs and Properties Simultaneously *)
 
 (* Plus and app1 are moved to section 2 *)
 
 let smaller : type a b. (a succ, b succ) le -> (a,b) le =
-  function LeS x -> x;;
+  function LeS x -> x ;;;;
 
 type (_,_) diff = Diff : 'c nat * ('a,'c,'b) plus -> ('a,'b) diff ;;
 
@@ -190,7 +200,8 @@ let rec diff : type a b. (a,b) le -> a nat -> b nat -> (a,b) diff =
   match le, a, b with
   | LeZ _, _, m -> Diff (m, PlusZ m)
   | LeS q, NS x, NS y ->
-      match diff q x y with Diff (m, p) -> Diff (m, PlusS p);;
+      match diff q x y with Diff (m, p) -> Diff (m, PlusS p)
+;;
 
 let rec diff : type a b. (a,b) le -> a nat -> b nat -> (a,b) diff =
   fun le a b ->
@@ -198,20 +209,23 @@ let rec diff : type a b. (a,b) le -> a nat -> b nat -> (a,b) diff =
   | NZ, m, LeZ _ -> Diff (m, PlusZ m)
   | NS x, NS y, LeS q ->
       (match diff q x y with Diff (m, p) -> Diff (m, PlusS p))
-  | _ -> .;;
+  | _ -> .
+;;
 
 let rec diff : type a b. (a,b) le -> b nat -> (a,b) diff =
   fun le b ->
   match b,le with
   | m, LeZ _ -> Diff (m, PlusZ m)
   | NS y, LeS q ->
-      match diff q y with Diff (m, p) -> Diff (m, PlusS p);;
+      match diff q y with Diff (m, p) -> Diff (m, PlusS p)
+;;
 
 type (_,_) filter = Filter : ('m,'n) le * ('a,'m) seq -> ('a,'n) filter
 
 let rec leS' : type m n. (m,n) le -> (m,n succ) le = function
   | LeZ n -> LeZ (NS n)
-  | LeS le -> LeS (leS' le);;
+  | LeS le -> LeS (leS' le)
+;;
 
 let rec filter : type a n. (a -> bool) -> (a,n) seq -> (a,n) filter =
   fun f s ->
@@ -220,7 +234,8 @@ let rec filter : type a n. (a -> bool) -> (a,n) seq -> (a,n) filter =
   | Scons (a,l) ->
       match filter f l with Filter (le, l') ->
         if f a then Filter (LeS le, Scons (a, l'))
-        else Filter (leS' le, l');;
+        else Filter (leS' le, l')
+;;
 
 (* 4.1 AVL trees *)
 
@@ -237,13 +252,14 @@ type _ avl =
 type avl' = Avl : 'h avl -> avl'
 ;;
 
-let empty = Avl Leaf;;
+let empty = Avl Leaf;;;;
 
 let rec elem : type h. int -> h avl -> bool = fun x t ->
   match t with
   | Leaf -> false
   | Node (_, l, y, r) ->
-      x = y || if x < y then elem x l else elem x r;;
+      x = y || if x < y then elem x l else elem x r
+;;
 
 let rec rotr : type n. (n succ succ) avl -> int -> n avl ->
   ((n succ succ) avl, (n succ succ succ) avl) sum =
@@ -256,7 +272,8 @@ let rec rotr : type n. (n succ succ) avl -> int -> n avl ->
   | Node (Less, a, x, Node (Less, b, z, c)) ->
       Inl (Node (Same, Node (More, a, x, b), z, Node (Same, c, y, tR)))
   | Node (Less, a, x, Node (More, b, z, c)) ->
-      Inl (Node (Same, Node (Same, a, x, b), z, Node (Less, c, y, tR)));;
+      Inl (Node (Same, Node (Same, a, x, b), z, Node (Less, c, y, tR)))
+;;
 let rec rotl : type n. n avl -> int -> (n succ succ) avl ->
   ((n succ succ) avl, (n succ succ succ) avl) sum =
   fun tL u tR ->
@@ -268,7 +285,8 @@ let rec rotl : type n. n avl -> int -> (n succ succ) avl ->
   | Node (More, Node (Less, a, x, b), y, c) ->
       Inl (Node (Same, Node (More, tL, u, a), x, Node (Same, b, y, c)))
   | Node (More, Node (More, a, x, b), y, c) ->
-      Inl (Node (Same, Node (Same, tL, u, a), x, Node (Less, b, y, c)));;
+      Inl (Node (Same, Node (Same, tL, u, a), x, Node (Less, b, y, c)))
+;;
 let rec ins : type n. int -> n avl -> (n avl, (n succ) avl) sum =
   fun x t ->
   match t with
@@ -291,12 +309,14 @@ let rec ins : type n. int -> n avl -> (n avl, (n succ) avl) sum =
             | More -> Inl (Node (Same, a, y, b) : n avl)
             | Same -> Inr (Node (Less, a, y, b) : n succ avl)
             | Less -> rotl a y b
-      end;;
+      end
+;;
 
 let insert x (Avl t) =
   match ins x t with
   | Inl t -> Avl t
-  | Inr t -> Avl t;;
+  | Inr t -> Avl t
+;;
 
 let rec del_min : type n. (n succ) avl -> int * (n avl, (n succ) avl) sum =
   function
@@ -309,7 +329,8 @@ let rec del_min : type n. (n succ) avl -> int * (n avl, (n succ) avl) sum =
           (y, match bal with
           | Same -> Inr (Node (Less, l, x, r))
           | More -> Inl (Node (Same, l, x, r))
-          | Less -> rotl l x r);;
+          | Less -> rotl l x r)
+;;
 
 type _ avl_del =
   | Dsame : 'n avl -> 'n avl_del
@@ -360,12 +381,14 @@ let rec del : type n. int -> n avl -> n avl_del = fun y t ->
                 | Inl t -> Ddecr (Eq, t)
                 | Inr t -> Dsame t
             end
-      end;;
+      end
+;;
 
 let delete x (Avl t) =
   match del x t with
   | Dsame t -> Avl t
-  | Ddecr (_, t) -> Avl t;;
+  | Ddecr (_, t) -> Avl t
+;;
 
 
 (* Exercise 22: Red-black trees *)
@@ -391,7 +414,8 @@ type (_,_) ctxt =
 ;;
 
 let blacken = function
-    Rnode (l, e, r) -> Bnode (l, e, r);;
+    Rnode (l, e, r) -> Bnode (l, e, r)
+;;
 
 type _ crep =
   | Red : red crep
@@ -400,7 +424,8 @@ type _ crep =
 let color : type c n. (c,n) sub_tree -> c crep = function
   | Bleaf -> Black
   | Rnode _ -> Red
-  | Bnode _ -> Black;;
+  | Bnode _ -> Black
+;;
 
 let rec fill : type c n. (c,n) ctxt -> (c,n) sub_tree -> rb_tree =
   fun ct t ->
@@ -409,19 +434,22 @@ let rec fill : type c n. (c,n) ctxt -> (c,n) sub_tree -> rb_tree =
   | CRed (e, LeftD, uncle, c) -> fill c (Rnode (uncle, e, t))
   | CRed (e, RightD, uncle, c) -> fill c (Rnode (t, e, uncle))
   | CBlk (e, LeftD, uncle, c) -> fill c (Bnode (uncle, e, t))
-  | CBlk (e, RightD, uncle, c) -> fill c (Bnode (t, e, uncle));;
+  | CBlk (e, RightD, uncle, c) -> fill c (Bnode (t, e, uncle))
+;;
 let recolor d1 pE sib d2 gE uncle t =
   match d1, d2 with
   | LeftD, RightD -> Rnode (Bnode (sib, pE, t), gE, uncle)
   | RightD, RightD -> Rnode (Bnode (t, pE, sib), gE, uncle)
   | LeftD, LeftD -> Rnode (uncle, gE, Bnode (sib, pE, t))
-  | RightD, LeftD -> Rnode (uncle, gE, Bnode (t, pE, sib));;
+  | RightD, LeftD -> Rnode (uncle, gE, Bnode (t, pE, sib))
+;;
 let rotate d1 pE sib d2 gE uncle (Rnode (x, e, y)) =
   match d1, d2 with
   | RightD, RightD -> Bnode (Rnode (x,e,y), pE, Rnode (sib, gE, uncle))
   | LeftD,  RightD -> Bnode (Rnode (sib, pE, x), e, Rnode (y, gE, uncle))
   | LeftD,  LeftD  -> Bnode (Rnode (uncle, gE, sib), pE, Rnode (x,e,y))
-  | RightD, LeftD  -> Bnode (Rnode (uncle, gE, x), e, Rnode (y, pE, sib));;
+  | RightD, LeftD  -> Bnode (Rnode (uncle, gE, x), e, Rnode (y, pE, sib))
+;;
 let rec repair : type c n. (red,n) sub_tree -> (c,n) ctxt -> rb_tree =
   fun t ct ->
   match ct with
@@ -431,7 +459,8 @@ let rec repair : type c n. (red,n) sub_tree -> (c,n) ctxt -> rb_tree =
   | CRed (e, dir, sib, CBlk (e', dir', uncle, ct)) ->
       match color uncle with
       | Red -> repair (recolor dir e sib dir' e' (blacken uncle) t) ct
-      | Black -> fill ct (rotate dir e sib dir' e' uncle t);;
+      | Black -> fill ct (rotate dir e sib dir' e' uncle t)
+;;
 let rec ins : type c n. int -> (c,n) sub_tree -> (c,n) ctxt -> rb_tree =
   fun e t ct ->
   match t with
@@ -441,8 +470,10 @@ let rec ins : type c n. int -> (c,n) sub_tree -> (c,n) ctxt -> rb_tree =
   | Bnode (l, e', r) ->
       if e < e' then ins e l (CBlk (e', RightD, r, ct))
                 else ins e r (CBlk (e', LeftD, l, ct))
-  | Bleaf -> repair (Rnode (Bleaf, e, Bleaf)) ct;;
-let insert e (Root t) = ins e t CNil;;
+  | Bleaf -> repair (Rnode (Bleaf, e, Bleaf)) ct
+;;
+let insert e (Root t) = ins e t CNil
+;;
 
 (* 5.7 typed object languages using GADTs *)
 
@@ -454,14 +485,16 @@ type _ term =
   | Pair  : 'a term * 'b term -> ('a * 'b) term
 
 let ex1 = Ap (Add, Pair (Const 3, Const 5))
-let ex2 = Pair (ex1, Const 1);;
+let ex2 = Pair (ex1, Const 1)
+;;
 
 let rec eval_term : type a. a term -> a = function
   | Const x -> x
   | Add -> fun (x,y) -> x+y
   | LT  -> fun (x,y) -> x<y
   | Ap(f,x) -> eval_term f (eval_term x)
-  | Pair(x,y) -> (eval_term x, eval_term y);;
+  | Pair(x,y) -> (eval_term x, eval_term y)
+;;
 
 type _ rep =
   | Rint  : int rep
@@ -498,7 +531,8 @@ let rec rep_equal : type a b. a rep -> b rep -> (a, b) equal option =
         | None -> None
         | Some Eq -> Some Eq
       end
-  | _ -> None;;
+  | _ -> None
+;;
 
 type assoc = Assoc : string * 'a rep * 'a -> assoc
 
@@ -510,7 +544,8 @@ let rec assoc : type a. string -> a rep -> assoc list -> a =
         match rep_equal r r' with
         | None -> failwith ("Wrong type for " ^ x)
         | Some Eq -> v
-      else assoc x r env;;
+      else assoc x r env
+;;
 
 type _ term =
   | Var   : string * 'a rep -> 'a term
@@ -529,12 +564,14 @@ let rec eval_term : type a. assoc list -> a term -> a =
   | Add -> fun (x,y) -> x+y
   | LT  -> fun (x,y) -> x<y
   | Ap(f,x) -> eval_term env f (eval_term env x)
-  | Pair(x,y) -> (eval_term env x, eval_term env y);;
+  | Pair(x,y) -> (eval_term env x, eval_term env y)
+;;
 
 let ex3 = Abs ("x", Rint, Ap (Add, Pair (Var("x",Rint), Var("x",Rint))))
 let ex4 = Ap (ex3, Const 3)
 
-let v4 = eval_term [] ex4;;
+let v4 = eval_term [] ex4
+;;
 
 (* 5.9/5.10 Language with binding *)
 
@@ -556,7 +593,8 @@ type x = X
 type y = Y
 
 let ex1 = App (Var X, Shift (Var Y))
-let ex2 = Abs (X, Abs (Y, App (Shift (Var X), Var Y)));;
+let ex2 = Abs (X, Abs (Y, App (Shift (Var X), Var Y)))
+;;
 
 type _ env =
   | Enil : rnil env
@@ -569,7 +607,8 @@ let rec eval_lam : type e t. e env -> (e, t) lam -> t =
   | Econs (_, v, r), Var _ -> v
   | Econs (_, _, r), Shift e -> eval_lam r e
   | _, Abs (n, body) -> fun x -> eval_lam (Econs (n, x, env)) body
-  | _, App (f, x)    -> eval_lam env f (eval_lam env x);;
+  | _, App (f, x)    -> eval_lam env f (eval_lam env x)
+;;
 
 type add = Add
 type suc = Suc
@@ -584,9 +623,11 @@ let _3 = suc _2
 let add = Shift (Shift (Var Add : (_, int -> int -> int) lam))
 
 let double = Abs (X, App (App (Shift add, Var X), Var X))
-let ex3 = App (double, _3);;
+let ex3 = App (double, _3)
+;;
 
-let v3 = eval_lam env0 ex3;;
+let v3 = eval_lam env0 ex3
+;;
 
 (* 5.13: Constructing typing derivations at runtime *)
 
@@ -609,7 +650,8 @@ let rec compare : type a b. a rep -> b rep -> (string, (a,b) equal) sum =
         | Inr Eq as e -> e
       end
   | I, Ar _ -> Inl "I <> Ar _"
-  | Ar _, I -> Inl "Ar _ <> I";;
+  | Ar _, I -> Inl "Ar _ <> I"
+;;
 
 type term =
   | C of int
@@ -634,7 +676,8 @@ let rec lookup : type e. string -> e ctx -> e checked =
       if s = name then Cok (Var l,t) else
       match lookup name rs with
       | Cerror m -> Cerror m
-      | Cok (v, t) -> Cok (Shift v, t);;
+      | Cok (v, t) -> Cok (Shift v, t)
+;;
 
 let rec tc : type n e. n nat -> e ctx -> term -> e checked =
   fun n ctx t ->
@@ -659,7 +702,8 @@ let rec tc : type n e. n nat -> e ctx -> term -> e checked =
       | Cerror _ as e -> e
       | Cok (body', et) -> Cok (Abs (n, body'), Ar (t, et))
       end
-  | C m -> Cok (Const m, I);;
+  | C m -> Cok (Const m, I)
+;;
 
 let ctx0 =
   Ccons (Zero, "0", I,
@@ -669,14 +713,15 @@ let ctx0 =
 let ex1 = Ab ("x", I, Ap(Ap(V"+",V"x"),V"x"));;
 let c1 = tc NZ ctx0 ex1;;
 let ex2 = Ap (ex1, C 3);;
-let c2 = tc NZ ctx0 ex2;;
+let c2 = tc NZ ctx0 ex2;;;;
 
 let eval_checked env = function
   | Cerror s -> failwith s
   | Cok (e, I) -> (eval_lam env e : int)
-  | Cok _ -> failwith "Can only evaluate expressions of type I";;
+  | Cok _ -> failwith "Can only evaluate expressions of type I"
+;;
 
-let v2 = eval_checked env0 c2;;
+let v2 = eval_checked env0 c2 ;;;;
 
 (* 5.12 Soundness *)
 
@@ -708,7 +753,8 @@ let rec mode : type m e t. (m,e,t) lam -> m mode = function
   | Var v -> Pval
   | Const (r, v) -> Pval
   | Shift e -> mode e
-  | App _ -> Pexp;;
+  | App _ -> Pexp
+;;
 
 type (_,_) sub =
   | Id : ('r,'r) sub
@@ -731,7 +777,8 @@ let rec subst : type m1 r t s. (m1,r,t) lam -> (r,s) sub -> (s,t) lam' =
   | App(f,x), sub ->
       (match subst f sub, subst x sub with Ex g, Ex y -> Ex (App (g,y)))
   | Lam(v,x), sub ->
-      (match subst x (Push sub) with Ex body -> Ex (Lam (v, body)));;
+      (match subst x (Push sub) with Ex body -> Ex (Lam (v, body)))
+;;
 
 type closed = rnil
 
@@ -749,7 +796,8 @@ let rec rule : type a b.
         | Pval -> Inr term
       end
   | Const (IntTo b, f), Const (IntR, x) ->
-      Inr (Const (b, f x));;
+      Inr (Const (b, f x))
+;;
 
 let rec onestep : type m t. (m,closed,t) lam -> t rlam = function
   | Lam (v, body) -> Inr (Lam (v, body))
@@ -766,4 +814,5 @@ let rec onestep : type m t. (m,closed,t) lam -> t rlam = function
           | Inl e -> Inl(App(e1,e))
           | Inr v -> Inl(App(e1,v))
           end
-      | Pval, Pval -> rule e1 e2;;
+      | Pval, Pval -> rule e1 e2
+;;

@@ -527,6 +527,7 @@ val foo : 'a @ portable corrupted -> (unit -> unit) @ portable
 |}]
 
 let foo : ('a @ contended portable -> (string -> string) @ portable) @ nonportable contended = fun a b -> best_bytes ()
+(* CR layouts v2.8: arrows should cross contention. Internal ticket 5121. *)
 [%%expect.error {|
 File "_", line 1, characters 106-119:
 Error: This expression has type bytes but an expression was expected of type

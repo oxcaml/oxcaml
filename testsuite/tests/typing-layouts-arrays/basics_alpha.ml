@@ -203,7 +203,7 @@ Error: The value arr has type 'a array but an expression was expected of type
 
 let _ =
   let[@warning "-10"] rec x = [| x |]; #42.0 in
-  ()
+  ();;
 [%%expect.warn {|
 File "_", line 1, characters 26-27:
 Warning 26 [unused-var]: unused variable x.
@@ -220,7 +220,7 @@ Error: This constant has type float# but an expression was expected of type
 
 let _ =
   let[@warning "-10"] rec x = [| x |]; #42l in
-  ()
+  ();;
 [%%expect.warn {|
 File "_", line 1, characters 26-27:
 Warning 26 [unused-var]: unused variable x.
@@ -237,7 +237,7 @@ Error: This constant has type int32_u but an expression was expected of type
 
 let _ =
   let[@warning "-10"] rec x = [| x |]; #42L in
-  ()
+  ();;
 [%%expect.warn {|
 File "_", line 1, characters 26-27:
 Warning 26 [unused-var]: unused variable x.
@@ -254,7 +254,7 @@ Error: This constant has type int64_u but an expression was expected of type
 
 let _ =
   let[@warning "-10"] rec x = [| x |]; #42n in
-  ()
+  ();;
 [%%expect.warn {|
 File "_", line 1, characters 26-27:
 Warning 26 [unused-var]: unused variable x.
@@ -271,7 +271,7 @@ Error: This constant has type nativeint_u
 
 let _ =
   let[@warning "-10"] rec x = [| x |]; #42.0s in
-  ()
+  ();;
 [%%expect.warn {|
 File "_", line 1, characters 26-27:
 Warning 26 [unused-var]: unused variable x.

@@ -29,7 +29,8 @@ module Exp =
       | Pair _ -> 3
       | App _ -> 4
       | Abs _ -> 5
-  end;;
+  end
+;;
 
 module List =
   struct
@@ -47,7 +48,8 @@ module List =
       function
         | Nil -> 0
         | Cons (a,b) -> length b
-  end;;
+  end
+;;
 
 module Nonexhaustive =
   struct
@@ -76,6 +78,7 @@ module Nonexhaustive =
         | Foo _ , Foo _ -> true
         | Bar _, Bar _ -> true
   end
+;;
 [%%expect.warn {|
 File "_", lines 10-11, characters 6-19:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -97,13 +100,14 @@ module Exhaustive =
       function
         | Foo _ , Foo _ -> true
         | Bar _, Bar _ -> true
-  end;;
+  end
+;;
 
 module PR6862 = struct
   class c (Some x) = object method x : int = x end
   type _ opt = Just : 'a -> 'a opt | Nothing : 'a opt
   class d (Just x) = object method x : int = x end
-end
+end;;
 [%%expect.warn {|
 File "_", line 1, characters 10-18:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -116,13 +120,13 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 module Exhaustive2 = struct
   type _ t = Int : int t
   let f (x : bool t option) = match x with None -> ()
-end;;
+end;;;;
 
 module PR6220 = struct
   type 'a t = I : int t | F : float t
   let f : int t -> int = function I -> 1
   let g : int t -> int = function I -> 1 | _ -> 2 (* warn *)
-end
+end;;
 [%%expect.warn {|
 File "_", line 3, characters 43-44:
 Warning 56 [unreachable-case]: this match case is unreachable.
@@ -136,7 +140,7 @@ module PR6403 = struct
 
   let notequal : ((int, bool) eq, empty) sum -> empty = function
     | Right empty -> empty
-end;;
+end;;;;
 
 module PR6437 = struct
   type ('a, 'b) ctx =
@@ -152,7 +156,7 @@ module PR6437 = struct
     | Cons g, S n -> S (f (g, n))
     | _ -> .
   (*| Nil, _ -> (assert false) *)  (* warns, but shouldn't *)
-end;;
+end;;;;
 
 module PR6801 = struct
   type _ value =
@@ -163,7 +167,7 @@ module PR6801 = struct
   let print_string_value (x : string value) =
     match x with
     | String s -> print_endline s (* warn : Any *)
-end
+end;;
 [%%expect.warn {|
 File "_", lines 7-8, characters 4-33:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -176,6 +180,7 @@ module Existential_escape =
     type u = D : 'a t -> u
     let eval (D x) = x
   end
+;;
 [%%expect.error {|
 File "_", line 4, characters 21-22:
 Error: The value x has type $a t but an expression was expected of type 'a
@@ -188,7 +193,8 @@ module Rectype =
     type (_,_) t = C : ('a,'a) t
     let f : type s. (s, s*s) t -> unit =
       fun C -> () (* here s = s*s! *)
-  end;;
+  end
+;;
 
 module Or_patterns =
   struct
@@ -200,7 +206,8 @@ module Or_patterns =
       function
         | (IntLit _ | BoolLit _) -> ()
 
-end;;
+end
+;;
 
 module Polymorphic_variants =
   struct
@@ -212,7 +219,8 @@ module Polymorphic_variants =
       function
         | `A, IntLit _ -> ()
         | `A, BoolLit _ -> ()
-  end;;
+  end
+;;
 
 module Propagation = struct
   type _ t =
@@ -228,14 +236,15 @@ module Propagation = struct
     | IntLit n -> (n : s )
     | BoolLit b -> b
     in r
-end;;
+end
+;;
 
 module Normal_constrs = struct
   type a = A
   type b = B
 
   let f = function A -> 1 | B -> 2
-end
+end;;
 [%%expect.error {|
 File "_", line 4, characters 28-29:
 Error: This variant pattern is expected to have type a
@@ -247,7 +256,7 @@ module PR6849 = struct
 
   let f : int -> int = function
       Foo -> 5
-end
+end;;
 [%%expect.error {|
 File "_", line 4, characters 6-9:
 Error: This pattern matches values of type 'a t
@@ -259,16 +268,20 @@ type _ t = Int : int t ;;
 let ky x y = ignore (x = y); x ;;
 
 let test : type a. a t -> a =
-  function Int -> ky (1 : a) 1;;
+  function Int -> ky (1 : a) 1
+;;
 
 let rec test : type a. a t -> a =
-  function Int -> (1 : a);;
+  function Int -> (1 : a)
+;;
 
 let test : type a. a t -> _ =
-  function Int -> 1;;
+  function Int -> 1       (* ok *)
+;;
 
 let test : type a. a t -> _ =
-  function Int -> ky (1 : a) 1
+  function Int -> ky (1 : a) 1  (* fails *)
+;;
 [%%expect.error {|
 File "_", line 1, characters 29-30:
 Error: The constant 1 has type int but an expression was expected of type
@@ -280,6 +293,7 @@ Error: The constant 1 has type int but an expression was expected of type
 let test : type a. a t -> a = fun x ->
   let r = match x with Int -> ky (1 : a) 1  (* fails *)
   in r
+;;
 [%%expect.error {|
 File "_", line 1, characters 41-42:
 Error: The constant 1 has type int but an expression was expected of type
@@ -291,6 +305,7 @@ Error: The constant 1 has type int but an expression was expected of type
 let test : type a. a t -> a = fun x ->
   let r = match x with Int -> ky 1 (1 : a)  (* fails *)
   in r
+;;
 [%%expect.error {|
 File "_", line 1, characters 35-42:
 Error: This expression has type a = int
@@ -301,41 +316,49 @@ Error: This expression has type a = int
 
 let test (type a) x =
   let r = match (x : a t) with Int -> ky 1 1
-  in r;;
+  in r
+;;
 
 let test : type a. a t -> a = fun x ->
   let r = match x with Int -> (1 : a)       (* ok! *)
-  in r;;
+  in r
+;;
 
 let test : type a. a t -> _ = fun x ->
   let r = match x with Int -> 1       (* ok! *)
-  in r;;
+  in r
+;;
 
 let test : type a. a t -> a = fun x ->
   let r : a = match x with Int -> 1
-  in r;;
+  in r (* ok *)
+;;
 
 let test2 : type a. a t -> a option = fun x ->
   let r = ref None in
   begin match x with Int -> r := Some (1 : a) end;
-  !r;;
+  !r (* ok *)
+;;
 
 let test2 : type a. a t -> a option = fun x ->
   let r : a option ref = ref None in
   begin match x with Int -> r := Some 1 end;
-  !r;;
+  !r (* ok *)
+;;
 
 let test2 : type a. a t -> a option = fun x ->
   let r : a option ref = ref None in
   let u = ref None in
   begin match x with Int -> r := Some 1; u := !r end;
-  !u;;
+  !u
+;; (* ok (u non-ambiguous) *);;
 
 let test2 : type a. a t -> a option = fun x ->
   let r : a option ref = ref None in
   let u = ref None in
   begin match x with Int -> u := Some 1; r := !u end;
   !u
+;; (* fails because u : (int | a) option ref *)
 [%%expect.error {|
 File "_", line 3, characters 47-48:
 Error: The value u has type int option ref
@@ -349,7 +372,8 @@ let test2 : type a. a t -> a option = fun x ->
   let u = ref None in
   let r : a option ref = ref None in
   begin match x with Int -> r := Some 1; u := !r end;
-  !u;;
+  !u
+;; (* ok *);;
 
 let test2 : type a. a t -> a option = fun x ->
   let u = ref None in
@@ -357,11 +381,13 @@ let test2 : type a. a t -> a option = fun x ->
     let r : a option ref = ref None in
     begin match x with Int -> r := Some 1; u := !r end;
     !u
-  in a;;
+  in a
+;; (* ok *);;
 
 let either = ky
 let we_y1x (type a) (x : a) (v : a t) =
   match v with Int -> let y = either 1 x in y
+;; (* fail *)
 [%%expect.error {|
 File "_", line 1, characters 44-45:
 Error: The value y has type int but an expression was expected of type 'a
@@ -373,37 +399,44 @@ Error: The value y has type int but an expression was expected of type 'a
 let f (type a) (x : a t) y =
   ignore (y : a);
   let r = match x with Int -> (y : a) in (* ok *)
-  r;;
+  r
+;;
 
 let f (type a) (x : a t) y =
   let r = match x with Int -> (y : a) in
   ignore (y : a); (* ok *)
-  r;;
+  r
+;;
 
 let f (type a) (x : a t) y =
   ignore (y : a);
   let r = match x with Int -> y in (* ok *)
-  r;;
+  r
+;;
 
 let f (type a) (x : a t) y =
   let r = match x with Int -> y in
   ignore (y : a); (* ok *)
-  r;;
+  r
+;;
 
 let f (type a) (x : a t) (y : a) =
-  match x with Int -> y;;
+  match x with Int -> y (* returns 'a *)
+;;
 
 (* Combination with local modules *)
 
 let f (type a) (x : a t) y =
   match x with Int ->
     let module M = struct type b = a let z = (y : b) end
-    in M.z;;
+    in M.z
+;;
 
 let f (type a) (x : a t) y =
   match x with Int ->
     let module M = struct type b = int let z = (y : b) end
-    in M.z;;
+    in M.z
+;; (* ok *);;
 
 (* Objects and variants *)
 
@@ -413,7 +446,8 @@ type _ h =
 
 let f : type a. a h -> a = function
   | Has_m -> object method m = 1 end
-  | Has_b -> object method b = true end;;
+  | Has_b -> object method b = true end
+;;
 
 type _ j =
   | Has_A : [`A of int] j
@@ -421,12 +455,14 @@ type _ j =
 
 let f : type a. a j -> a = function
   | Has_A -> `A 1
-  | Has_B -> `B true;;
+  | Has_B -> `B true
+;;
 
 type (_,_) eq = Eq : ('a,'a) eq ;;
 
 let f : type a b. (a,b) eq -> (<m : a; ..> as 'c) -> (<m : b; ..> as 'c) =
   fun Eq o -> o
+;; (* fail *)
 [%%expect.error {|
 File "_", line 1, characters 18-72:
 Error: The universal type variable 'b cannot be generalized:
@@ -435,6 +471,7 @@ Error: The universal type variable 'b cannot be generalized:
 
 let f : type a b. (a,b) eq -> <m : a; ..> -> <m : b; ..> =
   fun Eq o -> o
+;; (* fail *)
 [%%expect.error {|
 File "_", line 1, characters 14-15:
 Error: The value o has type < m : a; .. >
@@ -445,7 +482,7 @@ Error: The value o has type < m : a; .. >
 |}];;
 
 let f (type a) (type b) (eq : (a,b) eq) (o : <m : a; ..>) : <m : b; ..> =
-  match eq with Eq -> o
+  match eq with Eq -> o ;; (* should fail *)
 [%%expect.error {|
 File "_", line 1, characters 22-23:
 Error: The value o has type < m : a; .. >
@@ -456,7 +493,8 @@ Error: The value o has type < m : a; .. >
 |}];;
 
 let f : type a b. (a,b) eq -> <m : a> -> <m : b> =
-  fun Eq o -> o;;
+  fun Eq o -> o
+;; (* ok *);;
 
 let int_of_bool : (bool,int) eq = Obj.magic Eq;;
 
@@ -464,19 +502,20 @@ let x = object method m = true end;;
 let y = (x, f int_of_bool x);;
 
 let f : type a. (a, int) eq -> <m : a> -> bool =
-  fun Eq o -> ignore (o : <m : int; ..>); o#m = 3;;
+  fun Eq o -> ignore (o : <m : int; ..>); o#m = 3
+;; (* should be ok *);;
 
 let f : type a b. (a,b) eq -> < m : a; .. > -> < m : b > =
   fun eq o ->
     ignore (o : < m : a >);
     let r : < m : b > = match eq with Eq -> o in (* fail with principal *)
-    r;;
+    r;;;;
 
 let f : type a b. (a,b) eq -> < m : a; .. > -> < m : b > =
   fun eq o ->
     let r : < m : b > = match eq with Eq -> o in (* fail *)
     ignore (o : < m : a >);
-    r
+    r;;
 [%%expect.error {|
 File "_", line 2, characters 44-45:
 Error: The value o has type < m : a; .. >
@@ -487,7 +526,7 @@ Error: The value o has type < m : a; .. >
 |}];;
 
 let f : type a b. (a,b) eq -> [> `A of a] -> [> `A of b] =
-  fun Eq o -> o
+  fun Eq o -> o ;; (* fail *)
 [%%expect.error {|
 File "_", line 1, characters 14-15:
 Error: The value o has type [> `A of a ]
@@ -498,7 +537,7 @@ Error: The value o has type [> `A of a ]
 |}];;
 
 let f (type a b) (eq : (a,b) eq) (v : [> `A of a]) : [> `A of b] =
-  match eq with Eq -> v
+  match eq with Eq -> v ;; (* should fail *)
 [%%expect.error {|
 File "_", line 1, characters 22-23:
 Error: The value v has type [> `A of a ]
@@ -509,7 +548,7 @@ Error: The value v has type [> `A of a ]
 |}];;
 
 let f : type a b. (a,b) eq -> [< `A of a | `B] -> [< `A of b | `B] =
-  fun Eq o -> o
+  fun Eq o -> o ;; (* fail *)
 [%%expect.error {|
 File "_", line 1, characters 4-15:
 Error: This definition has type
@@ -521,16 +560,17 @@ Error: This definition has type
 |}];;
 
 let f : type a b. (a,b) eq -> [`A of a | `B] -> [`A of b | `B] =
-  fun Eq o -> o;;
+  fun Eq o -> o ;; (* ok *);;
 
 let f : type a. (a, int) eq -> [`A of a] -> bool =
-  fun Eq v -> match v with `A 1 -> true | _ -> false;;
+  fun Eq v -> match v with `A 1 -> true | _ -> false
+;; (* ok *);;
 
 let f : type a b. (a,b) eq -> [> `A of a | `B] -> [`A of b | `B] =
   fun eq o ->
     ignore (o : [< `A of a | `B]);
     let r : [`A of b | `B] = match eq with Eq -> o in (* fail with principal *)
-    r
+    r;;
 [%%expect.error {|
 File "_", lines 1-4, characters 4-5:
 Error: This expression has type
@@ -545,7 +585,7 @@ let f : type a b. (a,b) eq -> [> `A of a | `B] -> [`A of b | `B] =
   fun eq o ->
     let r : [`A of b | `B] = match eq with Eq -> o in (* fail *)
     ignore (o : [< `A of a | `B]);
-    r
+    r;;
 [%%expect.error {|
 File "_", line 2, characters 49-50:
 Error: The value o has type [> `A of a | `B ]
@@ -587,7 +627,8 @@ let f : type a. a ty -> a t -> int = fun x y ->
   | TD "hello", D true -> 12
  (* | TB, D z -> if z then 1 else 2 *)
   | TC, D z -> truncate z
-  | _, D _ -> 0;;
+  | _, D _ -> 0
+;;
 
 let f : type a. a ty -> a t -> int = fun x y ->
   match x, y with
@@ -597,6 +638,7 @@ let f : type a. a ty -> a t -> int = fun x y ->
   | TE TC, D [|1.0|] -> 14
   | TA, D 0 -> -1
   | TA, D z -> z
+;; (* warn *)
 [%%expect.warn {|
 File "_", lines 1-7, characters 2-16:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -611,6 +653,7 @@ let f : type a. a ty -> a t -> int = fun x y ->
   | D [|1.0|], TE TC -> 14
   | D 0, TA -> -1
   | D z, TA -> z
+;; (* fail *)
 [%%expect.error {|
 File "_", line 5, characters 6-13:
 Error: This pattern matches values of type 'a array
@@ -627,6 +670,7 @@ let f : type a. a ty -> a t -> int = fun x y ->
   | {left=TE TC; right=D [|1.0|]} -> 14
   | {left=TA; right=D 0} -> -1
   | {left=TA; right=D z} -> z
+;; (* fail *)
 [%%expect.error {|
 File "_", line 5, characters 25-32:
 Error: This pattern matches values of type 'a array
@@ -643,6 +687,7 @@ let f : type a. a ty -> a t -> int = fun x y ->
   | {left=TE TC; right=D [|1.0|]} -> 14
   | {left=TA; right=D 0} -> -1
   | {left=TA; right=D z} -> z
+;; (* ok *)
 [%%expect.warn {|
 File "_", lines 1-7, characters 2-29:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -657,7 +702,8 @@ module M : sig type 'a t val eq : ('a t, 'b t) eq end =
 ;;
 
 let f : type a b. (a M.t, b M.t) eq -> (a, b) eq =
-  function Eq -> Eq
+  function Eq -> Eq (* fail *)
+;;
 [%%expect.error {|
 File "_", line 1, characters 17-19:
 Error: The constructor Eq has type (a, a) eq
@@ -666,10 +712,12 @@ Error: The constructor Eq has type (a, a) eq
 |}];;
 
 let f : type a b. (a M.t * a, b M.t * b) eq -> (a, b) eq =
-  function Eq -> Eq;;
+  function Eq -> Eq (* ok *)
+;;
 
 let f : type a b. (a * a M.t, b * b M.t) eq -> (a, b) eq =
-  function Eq -> Eq;;
+  function Eq -> Eq (* ok *)
+;;
 
 (* Applications of polymorphic variants *)
 
@@ -682,7 +730,7 @@ let f : type a. a t -> a = function
   | V2 -> `C
 ;;
 
-f V1;;
+f V1;;;;
 
 (* PR#5425 and PR#5427 *)
 
@@ -696,6 +744,7 @@ type _ int_bar =
 let g (type t) (x:t) (e : t int_foo) (e' : t int_bar) =
   let IF_constr, IB_constr = e, e' in
   (x:<foo:int>)
+;;
 [%%expect.error {|
 File "_", line 2, characters 3-4:
 Error: The value x has type t = < foo : int; .. >
@@ -707,6 +756,7 @@ Error: The value x has type t = < foo : int; .. >
 let g (type t) (x:t) (e : t int_foo) (e' : t int_bar) =
   let IF_constr, IB_constr = e, e' in
   (x:<foo:int;bar:int>)
+;;
 [%%expect.error {|
 File "_", line 2, characters 3-4:
 Error: The value x has type t = < foo : int; .. >
@@ -718,6 +768,7 @@ Error: The value x has type t = < foo : int; .. >
 let g (type t) (x:t) (e : t int_foo) (e' : t int_bar) =
   let IF_constr, IB_constr = e, e' in
   (x:<foo:int;bar:int;..>)
+;;
 [%%expect.error {|
 File "_", line 2, characters 2-26:
 Error: This expression has type < bar : int; foo : int; .. >
@@ -727,11 +778,13 @@ Error: This expression has type < bar : int; foo : int; .. >
 
 let g (type t) (x:t) (e : t int_foo) (e' : t int_bar) : t =
   let IF_constr, IB_constr = e, e' in
-  (x:<foo:int;bar:int;..>);;
+  (x:<foo:int;bar:int;..>)
+;;
 
 let g (type t) (x:t) (e : t int_foo) (e' : t int_bar) =
   let IF_constr, IB_constr = e, e' in
-  x, x#foo, x#bar;;
+  x, x#foo, x#bar
+;;
 
 (* PR#5554 *)
 
@@ -742,13 +795,13 @@ let f : type a. a ty -> a =
 
 let g : type a. a ty -> a =
   let () = () in
-  fun x -> match x with Int y -> y;;
+  fun x -> match x with Int y -> y;;;;
 
 (* Printing of anonymous variables *)
 
 module M = struct type _ t = int end;;
 module M = struct type _ t = T : int t end;;
-module N = M;;
+module N = M;;;;
 
 (* Principality *)
 
@@ -758,14 +811,16 @@ let f : type a b. (a,b) eq -> (a,int) eq -> a -> b -> _ = fun ab aint a b ->
   let x =
     let Eq = aint in
     if true then a else b
-  in ignore x;;
+  in ignore x
+;; (* ok *);;
 
 let f : type a b. (a,b) eq -> (b,int) eq -> a -> b -> _ = fun ab bint a b ->
   let Eq = ab in
   let x =
     let Eq = bint in
     if true then a else b
-  in ignore x;;
+  in ignore x
+;; (* ok *);;
 
 let f : type a b. (a,b) eq -> (a,int) eq -> a -> b -> _ = fun ab aint a b ->
   let Eq = aint in
@@ -773,6 +828,7 @@ let f : type a b. (a,b) eq -> (a,int) eq -> a -> b -> _ = fun ab aint a b ->
     let Eq = ab in
     if true then a else b
   in ignore x
+;; (* ok *)
 [%%expect.error {|
 File "_", line 4, characters 24-25:
 Error: The value b has type b = int but an expression was expected of type
@@ -787,6 +843,7 @@ let f : type a b. (a,b) eq -> (b,int) eq -> a -> b -> _ = fun ab bint a b ->
     let Eq = ab in
     if true then a else b
   in ignore x
+;; (* ok *)
 [%%expect.error {|
 File "_", line 4, characters 24-25:
 Error: The value b has type b = int but an expression was expected of type
@@ -799,6 +856,7 @@ let f (type a b c) (b : bool) (w1 : (a,b) eq) (w2 : (a,int) eq) (x : a) (y : b) 
   let Eq = w1 in
   let Eq = w2 in
   if b then x else y
+;;
 [%%expect.error {|
 File "_", line 3, characters 19-20:
 Error: The value y has type b = int but an expression was expected of type

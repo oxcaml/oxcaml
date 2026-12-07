@@ -7,24 +7,24 @@
 module type S1 = sig
   type t_immediate : immediate
   type t_immediate64 : immediate64
-end;;
+end;;;;
 
 (* immediate *)
 module type S = sig
   val f_immediate : ('a : immediate). 'a -> 'a -> 'a
-end;;
+end;;;;
 
 module type S = sig
   val f_immediate : ('a : immediate) -> 'a -> 'a
-end;;
+end;;;;
 
 module type S = sig
   type ('a : immediate) t
-end;;
+end;;;;
 
 module type S = sig
   type _ g = | MkG : ('a : immediate). 'a g
-end;;
+end;;;;
 
 let f (type a : immediate): a -> a = fun x -> x;;
 
@@ -35,19 +35,19 @@ let f v: ((_ : immediate)[@error_message "Custom message"]) = v;;
 (* immediate64 *)
 module type S = sig
   val f_immediate64 : ('a : immediate64). 'a -> 'a -> 'a
-end;;
+end;;;;
 
 module type S = sig
   val f_immediate64 : ('a : immediate64) -> 'a -> 'a
-end;;
+end;;;;
 
 module type S = sig
   type ('a : immediate64) t
-end;;
+end;;;;
 
 module type S = sig
   type _ g = | MkG : ('a : immediate64). 'a g
-end;;
+end;;;;
 
 let f (type a : immediate64): a -> a = fun x -> x;;
 
@@ -89,6 +89,7 @@ module type S = sig
 end
 
 let f (module _ : S with type t = 'a) (x : 'a) = x
+;;
 
 module type S = sig
   type t [@@immediate]
@@ -97,6 +98,7 @@ end
 let x =
   ignore (fun (module _ : S with type t = 'a) (_ : 'a) -> 10);
   15
+;;
 
 let y =
   ignore (fun (type a : immediate) (x : a) ->
@@ -105,6 +107,7 @@ let y =
     end in
     ());
   4
+;;
 
 (* Other annotations are not effected by this flag *)
 module type S = sig
@@ -135,7 +138,7 @@ end;;
 
 (* Externals *)
 
-external f_1 : int -> bool -> int64_u = "foo" "bar"
+external f_1 : int -> bool -> int64_u = "foo" "bar";;
 [%%expect.warn {|
 File "_", line 1, characters 30-37:
 Warning 187 [incompatible-with-upstream]: [@unboxed] attribute must be added
@@ -143,7 +146,7 @@ Warning 187 [incompatible-with-upstream]: [@unboxed] attribute must be added
   argument type with layout bits64 for upstream compatibility.
 |}];;
 
-external f_2 : int32_u -> bool -> int = "foo" "bar"
+external f_2 : int32_u -> bool -> int = "foo" "bar";;
 [%%expect.warn {|
 File "_", line 1, characters 15-22:
 Warning 187 [incompatible-with-upstream]: [@unboxed] attribute must be added
@@ -151,20 +154,20 @@ Warning 187 [incompatible-with-upstream]: [@unboxed] attribute must be added
   argument type with layout bits32 for upstream compatibility.
 |}];;
 
-external f_3 : (float#[@unboxed]) -> bool -> string  = "foo" "bar";;
+external f_3 : (float#[@unboxed]) -> bool -> string  = "foo" "bar";;;;
 
-external f_4 : string -> (nativeint_u[@unboxed])  = "foo" "bar";;
+external f_4 : string -> (nativeint_u[@unboxed])  = "foo" "bar";;;;
 
-external f_5 : int64 -> int64_u  = "foo" "bar" [@@unboxed];;
+external f_5 : int64 -> int64_u  = "foo" "bar" [@@unboxed];;;;
 
-external f_6 : (int32_u[@untagged]) -> bool -> string  = "foo" "bar"
+external f_6 : (int32_u[@untagged]) -> bool -> string  = "foo" "bar";;
 [%%expect.error {|
 File "_", line 1, characters 16-23:
 Error: Don't know how to untag this type. Only int, and
        other immediate types can be untagged.
 |}];;
 
-external f_7 : string -> (int64_u[@untagged])  = "foo" "bar"
+external f_7 : string -> (int64_u[@untagged])  = "foo" "bar";;
 [%%expect.error {|
 File "_", line 1, characters 26-33:
 Error: Don't know how to untag this type. Only int, and
@@ -179,7 +182,7 @@ type float' = float
 type 'a nativeint' = nativeint_u
 type nativeint'' = int nativeint'
 
-external f_1 : int -> bool -> int int64' = "foo" "bar"
+external f_1 : int -> bool -> int int64' = "foo" "bar";;
 [%%expect.warn {|
 File "_", line 1, characters 30-40:
 Warning 187 [incompatible-with-upstream]: [@unboxed] attribute must be added
@@ -187,7 +190,7 @@ Warning 187 [incompatible-with-upstream]: [@unboxed] attribute must be added
   argument type with layout bits64 for upstream compatibility.
 |}];;
 
-external f_2 : int32' -> bool -> int = "foo" "bar"
+external f_2 : int32' -> bool -> int = "foo" "bar";;
 [%%expect.warn {|
 File "_", line 1, characters 15-21:
 Warning 187 [incompatible-with-upstream]: [@unboxed] attribute must be added
@@ -195,24 +198,24 @@ Warning 187 [incompatible-with-upstream]: [@unboxed] attribute must be added
   argument type with layout bits32 for upstream compatibility.
 |}];;
 
-external f_3 : (float'#[@unboxed]) -> bool -> string  = "foo" "bar";;
+external f_3 : (float'#[@unboxed]) -> bool -> string  = "foo" "bar";;;;
 
-external f_4 : string -> (nativeint''[@unboxed])  = "foo" "bar";;
+external f_4 : string -> (nativeint''[@unboxed])  = "foo" "bar";;;;
 
-external f_4b : string -> (int nativeint'[@unboxed])  = "foo" "bar";;
+external f_4b : string -> (int nativeint'[@unboxed])  = "foo" "bar";;;;
 
-external f_5 : int64 -> string int64'  = "foo" "bar" [@@unboxed];;
+external f_5 : int64 -> string int64'  = "foo" "bar" [@@unboxed];;;;
 
-external f_5b : int64 -> (string int64' [@unboxed])  = "foo" "bar";;
+external f_5b : int64 -> (string int64' [@unboxed])  = "foo" "bar";;;;
 
-external f_6 : (int32'[@untagged]) -> bool -> string  = "foo" "bar"
+external f_6 : (int32'[@untagged]) -> bool -> string  = "foo" "bar";;
 [%%expect.error {|
 File "_", line 1, characters 16-22:
 Error: Don't know how to untag this type. Only int, and
        other immediate types can be untagged.
 |}];;
 
-external f_7 : string -> (int64_u int64'[@untagged])  = "foo" "bar"
+external f_7 : string -> (int64_u int64'[@untagged])  = "foo" "bar";;
 [%%expect.error {|
 File "_", line 1, characters 26-40:
 Error: Don't know how to untag this type. Only int, and
@@ -248,7 +251,7 @@ end = struct
   type t = float#
 end
 
-external f_1 : M.t -> M.t = "%identity"
+external f_1 : M.t -> M.t = "%identity";;
 [%%expect.warn {|
 File "_", line 1, characters 15-18:
 Warning 187 [incompatible-with-upstream]: [@unboxed] attribute must be added
@@ -260,7 +263,7 @@ Warning 187 [incompatible-with-upstream]: [@unboxed] attribute must be added
   argument type with layout float64 for upstream compatibility.
 |}];;
 
-external f_2 : M.t -> M.t = "%identity" [@@unboxed]
+external f_2 : M.t -> M.t = "%identity" [@@unboxed];;
 [%%expect.warn {|
 File "_", line 1, characters 15-18:
 Warning 187 [incompatible-with-upstream]: External declaration here is not upstream compatible.
@@ -280,7 +283,7 @@ end = struct
   type t = float#
 end
 
-external f_3 : M2.t -> M2.t = "%identity" [@@unboxed];;
+external f_3 : M2.t -> M2.t = "%identity" [@@unboxed];;;;
 
 (* should also work with private types *)
 module M3 : sig
@@ -292,12 +295,12 @@ end
 external f_4 : M3.t -> M3.t = "%identity" [@@unboxed];;
 
 (* Disabled warnings. *)
-external[@warning "-187"] f_ok : int -> bool -> int64_u = "foo" "bar"
+external[@warning "-187"] f_ok : int -> bool -> int64_u = "foo" "bar";;
 
-external f_2_ok : M.t -> M.t = "%identity" [@@unboxed] [@@warning "-187"]
+external f_2_ok : M.t -> M.t = "%identity" [@@unboxed] [@@warning "-187"];;
 
 (* [@unpacked] is not upstream compatible *)
-external f_unpacked : (#(int * bool) [@unpacked]) -> int = "foo" "bar"
+external f_unpacked : (#(int * bool) [@unpacked]) -> int = "foo" "bar";;
 [%%expect.warn {|
 File "_", line 1, characters 23-36:
 Warning 187 [incompatible-with-upstream]: [@unpacked] is not supported by upstream OCaml.

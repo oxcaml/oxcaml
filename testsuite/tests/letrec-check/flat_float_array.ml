@@ -22,7 +22,7 @@
 (* In these tests, `z` is known to be a non-float,
    so no unboxing or dynamic check happens, the definition is valid. *)
 let f (z: int) = let rec x = [| y; z |] and y = z in x;;
-let f (z: bytes) = let rec x = [| y; z |] and y = z in x
+let f (z: bytes) = let rec x = [| y; z |] and y = z in x;;
 [%%expect.type {|
 val f : bytes -> bytes array
 |}];;
@@ -30,7 +30,7 @@ val f : bytes -> bytes array
 (* In this test, `z` has a generic/polymorphic type,
    so it could be instantiated with either float or non-float.
    A dynamic check will occur, so the definition must be rejected. *)
-let f z = let rec x = [| y; z |] and y = z in x
+let f z = let rec x = [| y; z |] and y = z in x;;
 [%%expect.error {|
 File "_", line 1, characters 22-32:
 Error: This kind of expression is not allowed as right-hand side of let rec
@@ -40,7 +40,7 @@ Error: This kind of expression is not allowed as right-hand side of let rec
    created. When the flat-float-array optimization is active, the
    array elements will be unboxed, thus evaluated. This definition
    must be rejected. *)
-let f (z: float) = let rec x = [| y; z |] and y = z in x
+let f (z: float) = let rec x = [| y; z |] and y = z in x;;
 [%%expect.error {|
 File "_", line 1, characters 31-41:
 Error: This kind of expression is not allowed as right-hand side of let rec

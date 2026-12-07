@@ -18,6 +18,7 @@ let uppercase seq =
        | Link lnk       -> Link lnk
        | Mref (lnk, xs) -> Mref (lnk, List.map process xs)
    in List.map process seq
+;;
 [%%expect.type {|
 val uppercase : 'a inline_t list -> 'a inline_t list
 |}];;
@@ -40,6 +41,7 @@ let inlineseq_from_astseq seq =
        | Ast_Link lnk       -> Link lnk
        | Ast_Mref (lnk, xs) -> Mref (lnk, List.map process_nonlink xs)
    in List.map process_any seq
+;;
 [%%expect.type {|
 val inlineseq_from_astseq : ast_t list -> inkind inline_t list
 |}];;
@@ -62,6 +64,7 @@ let inlineseq_from_astseq seq =
          Mref (lnk, List.map (process Nonlink) xs)
      | (Nonlink, Ast_Mref _)      -> assert false
    in List.map (process Maylink) seq
+;;
 [%%expect.type {|
 val inlineseq_from_astseq : ast_t list -> inkind inline_t list
 |}];;
@@ -81,6 +84,7 @@ let rec process : type a. a linkp2 -> ast_t -> a inline_t =
         Mref (lnk, List.map (process (Kind Nonlink)) xs)
     | (Kind Nonlink, Ast_Mref _)      -> assert false
   in List.map (process (Kind Maylink)) seq
+;;
 [%%expect.warn {|
 File "_", line 1, characters 8-15:
 Warning 26 [unused-var]: unused variable process.

@@ -8,7 +8,7 @@ module M1 : sig
 end = struct
   type t = {f0 : unit * unit * unit * float* unit * unit * unit;
             f1 : unit * unit * unit * string * unit * unit * unit}
-end
+end;;
 [%%expect.error {|
 File "_", lines 3-6, characters 6-3:
 Error: Signature mismatch:
@@ -48,7 +48,7 @@ module M2 : sig
 end = struct
   type t = {f0 : unit * unit * unit * float* unit * unit * unit;
             f1 : unit * unit * unit * string * unit * unit * unit}
-end
+end;;
 [%%expect.error {|
 File "_", lines 3-6, characters 6-3:
 Error: Signature mismatch:
@@ -83,7 +83,7 @@ module M3 : sig
   type t = {f0 : unit}
 end = struct
   type t = {f1 : unit}
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -104,7 +104,7 @@ module M4 : sig
   type t = {f0 : unit; f1 : unit}
 end = struct
   type t = {f0 : unit}
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:

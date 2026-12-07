@@ -9,7 +9,7 @@ let f (type a) (x : a t) =
     let (I : a t) = x     (* fail because of toplevel let *)
     let x = (I : a t)
   end in
-  ()
+  () ;;
 [%%expect.error {|
 File "_", line 2, characters 9-10:
 Error: This pattern matches values of type int t
@@ -30,6 +30,7 @@ let bad (type a) =
      let e : (int, a) eq = Refl
    end
  end in N.M.e
+;;
 [%%expect.error {|
 File "_", line 5, characters 10-14:
 Error: This pattern matches values of type (int, int) eq

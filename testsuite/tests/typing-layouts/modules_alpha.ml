@@ -18,14 +18,14 @@ end;;
 
 type ('a : void) t1;;
 
-module type S1' = S1 with type 'a t = t_void t1 and type s = t_void t1
+module type S1' = S1 with type 'a t = t_void t1 and type s = t_void t1;;
 [%%expect.type {|
 module type S1' = sig type ('a : void) t = t_void t1 type s = t_void t1 end
 |}];;
 
 type ('a : value_or_null) value_list = 'a list
 
-module type S1'' = S1 with type 'a t = 'a value_list
+module type S1'' = S1 with type 'a t = 'a value_list;;
 [%%expect.error {|
 File "_", line 1, characters 32-34:
 Error: The type constraints are not consistent.
@@ -37,7 +37,7 @@ Error: The type constraints are not consistent.
          chosen to have layout value.
 |}];;
 
-module type S1'' = S1 with type s = t_void
+module type S1'' = S1 with type s = t_void;;
 [%%expect.error {|
 File "_", line 1, characters 19-42:
 Error: In this with constraint, the new definition of s
@@ -62,14 +62,14 @@ module type S1_2' = S1_2 with type 'a t = 'a list
 
 module M1_2' : S1_2' = struct
   type ('a : immediate) t = 'a list
-end
+end;;
 [%%expect.type {|
 module M1_2' : S1_2'
 |}]
 
 module M1_2'': S1_2' = struct
   type 'a t = 'a list
-end
+end;;
 [%%expect.type {|
 module M1_2'' : S1_2'
 |}]
@@ -88,7 +88,7 @@ module type T2 = S2 with type 'a t = 'a s2
 
 module F2 (X : T2) = struct
   let f () : 'a X.t = `A R
-end
+end;;
 [%%expect.type {|
 module F2 :
   functor (X : T2) -> sig val f : ('a : immediate). unit -> 'a X.t end
@@ -125,7 +125,7 @@ and Bar3 : sig
   type t
 end = struct
   type t = unit
-end
+end;;
 [%%expect.type {|
 module rec Foo3 : sig val create : Bar3.t -> unit end
 and Bar3 : sig type t end
@@ -141,7 +141,7 @@ and Bar3 : sig
   type t : void
 end = struct
   type t : void
-end
+end;;
 [%%expect.type {|
 module rec Foo3 : sig val create : Bar3.t -> unit end
 and Bar3 : sig type t : void end
@@ -157,7 +157,7 @@ and Bar3 : sig
   type t : value
 end = struct
   type t = A
-end
+end;;
 [%%expect.error {|
 File "_", line 1, characters 2-29:
 Error: The layout of type Bar3.t is value
@@ -177,7 +177,7 @@ and Bar3 : sig
   type t : immediate
 end = struct
   type t = A
-end
+end;;
 [%%expect.type {|
 module rec Foo3 : sig type t = Bar3.t end
 and Bar3 : sig type t : immediate end
@@ -193,7 +193,7 @@ and Bar3 : sig
   type ('a : void) t
 end = struct
   type 'a t
-end
+end;;
 [%%expect.error {|
 File "_", line 1, characters 26-28:
 Error: This type ('a : void) should be an instance of type
@@ -222,7 +222,7 @@ and Bar3 : sig
 end = struct
   type ('a : void) t
   type s = Foo3.t t
-end
+end;;
 [%%expect.error {|
 File "_", line 9, characters 11-17:
 Error: This type Foo3.t should be an instance of type ('a : void)
@@ -246,7 +246,7 @@ and Bar3 : sig
 end = struct
   type ('a : void) t
   type s = Foo3.t t
-end
+end;;
 [%%expect.type {|
 module rec Foo3 : sig type t = t3 end
 and Bar3 : sig type ('a : void) t type s = Foo3.t t end
@@ -264,12 +264,12 @@ module M4 = F4(struct type t = T end)
 type ('a : value) t4_val
 type ('a : void) t4_void
 
-type t4 = M4.s t4_val
+type t4 = M4.s t4_val;;
 [%%expect.type {|
 type t4 = M4.s t4_val
 |}]
 
-type t4' = M4.s t4_void
+type t4' = M4.s t4_void;;
 [%%expect.error {|
 File "_", line 1, characters 11-15:
 Error: This type M4.s should be an instance of type ('a : void)
@@ -289,12 +289,12 @@ module M4' = F4'(struct type t = T end)
 
 type ('a : immediate) t4_imm
 
-type t4 = M4'.s t4_imm
+type t4 = M4'.s t4_imm;;
 [%%expect.type {|
 type t4 = M4'.s t4_imm
 |}];;
 
-type t4 = M4'.s t4_void
+type t4 = M4'.s t4_void;;
 [%%expect.error {|
 File "_", line 1, characters 10-15:
 Error: This type M4'.s should be an instance of type ('a : void)
@@ -320,7 +320,7 @@ end
 
 let x3 = M3_1.f 42
 
-let x3' = M3_1.f "test"
+let x3' = M3_1.f "test";;
 [%%expect.error {|
 File "_", line 1, characters 17-23:
 Error: This constant has type string but an expression was expected of type
@@ -338,7 +338,7 @@ module type S3_2 = sig
   type t : immediate
 end
 
-module type S3_2' = S3_2 with type t := string
+module type S3_2' = S3_2 with type t := string;;
 [%%expect.error {|
 File "_", line 1, characters 20-46:
 Error: In this with constraint, the new definition of t
@@ -366,7 +366,7 @@ end
 
 module type S6_2 = sig
   val m : (module S6_1 with type t = int)
-end
+end;;
 [%%expect.error {|
 File "_", line 1, characters 18-40:
 Error: In this with constraint, the new definition of t
@@ -390,7 +390,7 @@ end
 
 module type S6_4 = sig
   val m : (module S6_3 with type t = t_void)
-end
+end;;
 [%%expect.error {|
 File "_", line 1, characters 18-43:
 Error: In this with constraint, the new definition of t
@@ -457,7 +457,7 @@ Error: In this with constraint, the new definition of t
 module type S6_6'' = sig
   type s = int
   val m : (module S6_5 with type t = int)
-end
+end;;
 [%%expect.type {|
 module type S6_6'' =
   sig type s = int val m : (module S6_5 with type t = int) end
@@ -467,7 +467,7 @@ module type S6_6'' =
 (* Test 7: "any" is allowed in Tstr_eval *)
 module F (_ : sig end) = struct
   assert false
-end
+end;;
 [%%expect.type {|
 module F : sig end -> sig end
 |}];;

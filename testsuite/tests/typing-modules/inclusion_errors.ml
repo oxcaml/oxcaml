@@ -8,7 +8,7 @@ module M : sig
   type ('a, 'b) t = 'a * 'b
 end = struct
   type ('a, 'b) t = 'a * 'a
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -30,7 +30,7 @@ module M : sig
   type ('a, 'b) t = 'a * 'a
 end = struct
   type ('a, 'b) t = 'a * 'b
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -54,6 +54,8 @@ module M: sig
 end = struct
   type ('b,'c,'a) t = ('b * 'c * 'a * 'c * 'a) x
 end
+(* CR reisenberg: The change here is like a change in variants_errors_test.
+   Comment over there. *)
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -76,7 +78,7 @@ module M : sig
   type t = <m : 'b. 'b * ('b * <m:'c. 'c * 'bar> as 'bar)>
 end = struct
   type t = <m : 'a. 'a * ('a * 'foo)> as 'foo
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -97,13 +99,13 @@ Error: Signature mismatch:
        File "<phrase_4>", line 3, characters 2-45: Actual declaration
 |}];;
 
-type s = private < m : int; .. >;;
+type s = private < m : int; .. >;;;;
 
 module M : sig
   type t = s
 end = struct
   type t = <m : int>
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -125,7 +127,7 @@ module M : sig
   type t = <m : int>
 end = struct
   type t = s
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -149,7 +151,7 @@ module M : sig
 end = struct
   type t =
     | Foo of (int*int)*float
-end
+end;;
 [%%expect.error {|
 File "_", lines 3-6, characters 6-3:
 Error: Signature mismatch:
@@ -174,7 +176,7 @@ module M : sig
   type t = (int * float)
 end = struct
   type t = (int * float * int)
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -195,7 +197,7 @@ module M : sig
   type t = <n : int; m : float>
 end = struct
   type t = <n : int; f : float>
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -218,7 +220,7 @@ module M : sig
   type t = <n : int; m : float>
 end = struct
   type t = <n : int>
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -240,7 +242,7 @@ module M4 : sig
   type t = <n : int; m : float * int>
 end = struct
   type t = <n : int; m : int>
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -266,7 +268,7 @@ module M4 : sig
 end = struct
   type t =
     | Foo of [`Bar of string]
-end
+end;;
 [%%expect.error {|
 File "_", lines 3-6, characters 6-3:
 Error: Signature mismatch:
@@ -293,7 +295,7 @@ module M : sig
   type t = private [`C of int]
 end = struct
   type t = private [`C]
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -315,7 +317,7 @@ module M : sig
   type t = private [`C]
 end = struct
   type t = private [`C of int]
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -337,13 +339,13 @@ module M : sig
   type t = [`C of [< `A] | `C of [`A]]
 end = struct
   type t = [`C of [< `A | `B] | `C of [`A]]
-end;;
+end;;;;
 
 module M : sig
   type t = private [> `A of int]
 end = struct
   type t = private [`A of int]
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -365,7 +367,7 @@ module M : sig
   type t = private [`A of int]
 end = struct
   type t = private [> `A of int]
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -387,7 +389,7 @@ module M : sig
   type 'a t =  [> `A of int | `B of int] as 'a
 end = struct
   type 'a t =  [> `A of int] as 'a
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -411,7 +413,7 @@ module M : sig
   type 'a t =  [> `A of int] as 'a
 end = struct
   type 'a t =  [> `A of int | `C of float] as 'a
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -435,13 +437,13 @@ module M : sig
   type t = [`C of [< `A | `B] | `C of [`A]]
 end = struct
   type t = [`C of [< `A] | `C of [`A]]
-end;;
+end;;;;
 
 module M : sig
   type t = private [< `C]
 end = struct
   type t = private [< `C of int&float]
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -515,7 +517,7 @@ module O = struct
     module type s
     let f (module X:s) = ()
   end
-end
+end;;
 [%%expect.error {|
 File "_", lines 4-7, characters 8-5:
 Error: Signature mismatch:
@@ -542,7 +544,7 @@ module M : sig
   val f : (<m : 'b. ('b * <m: 'c. 'c * 'bar> as 'bar)>) -> unit
 end = struct
   let f (x : <m : 'a. ('a * 'foo)> as 'foo) = ()
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -570,7 +572,7 @@ module M : sig
   val f : s -> s
 end = struct
   let f (x : <m : int>) = x
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -594,7 +596,7 @@ module M : sig
   val f : 'a -> float
 end = struct
   let f : 'b -> int = fun _ -> 0
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -616,7 +618,7 @@ module M : sig
   val x : 'a list ref
 end = struct
   let x = ref []
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -636,7 +638,7 @@ Error: Signature mismatch:
 
 module M = struct let r = ref [] end;;
 type t;;
-module N : sig val r : t list ref end = M
+module N : sig val r : t list ref end = M;;
 [%%expect.error {|
 File "_", line 1, characters 40-41:
 Error: Signature mismatch:
@@ -676,7 +678,7 @@ let foo p (e : (T.t, T.s) eq) (x : T.t) (y : T.s) =
       module type S = module type of struct let r = ref [z] end
     end in
     let module O : N.S = M in
-    ()
+    ();;
 [%%expect.error {|
 File "_", line 7, characters 25-26:
 Error: Signature mismatch:
@@ -699,7 +701,7 @@ module M: sig
   val f : int -> float
 end = struct
   let f (x : 'a) = x
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -721,7 +723,7 @@ module M: sig
   val f : (int * float * int) -> (int -> int)
 end = struct
   let f (x : (int * int)) = x
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -744,7 +746,7 @@ module M: sig
   val f : <m : int; n : float> -> <m : int; n : float>
 end = struct
   let f (x : <m : int; f : float>) = x
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -768,7 +770,7 @@ module M : sig
   val f : [`Foo] -> unit
 end = struct
   let f (x : [ `Foo | `Bar]) = ()
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -791,7 +793,7 @@ module M : sig
   val f : [>`Foo] -> unit
 end = struct
   let f (x : [< `Foo]) = ()
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -814,7 +816,7 @@ module M : sig
   val f : [< `Foo | `Bar] -> unit
 end = struct
   let f (x : [< `Foo]) = ()
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -837,7 +839,7 @@ module M : sig
   val f : < m : [< `Foo] > -> unit
 end = struct
   let f (x : < m : 'a. [< `Foo] as 'a >) = ()
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -861,7 +863,7 @@ module M : sig
   val f : < m : 'a. [< `Foo] as 'a > -> unit
 end = struct
   let f (x : < m : [`Foo] >) = ()
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -885,7 +887,7 @@ module M : sig
   val f : [< `C] -> unit
 end = struct
   let f (x : [< `C of int&float]) = ()
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -908,7 +910,7 @@ module M : sig
   val f : [`Foo] -> unit
 end = struct
   let f (x : [`Foo of int]) = ()
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -931,7 +933,7 @@ module M : sig
   val f : [`Foo of int] -> unit
 end = struct
   let f (x : [`Foo]) = ()
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -954,13 +956,13 @@ module M : sig
   val f : [< `Foo | `Bar | `Baz] -> unit
 end = struct
   let f (x : [< `Foo | `Bar | `Baz]) = ()
-end;;
+end;;;;
 
 module M : sig
   val f : [< `Foo | `Bar | `Baz] -> unit
 end = struct
   let f (x : [> `Foo | `Bar]) = ()
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -986,7 +988,7 @@ module M : sig
   type t = private [< `A | `B]
 end = struct
   type t = [`C]
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1007,7 +1009,7 @@ module M : sig
   type t = private [< `A | `B]
 end = struct
   type t = private [> `A]
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1028,7 +1030,7 @@ module M : sig
   type t = private [< `A | `B > `A]
 end = struct
   type t = [`B]
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1049,7 +1051,7 @@ module M : sig
   type t = private [> `A of int]
 end = struct
   type t = [`A]
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1070,7 +1072,7 @@ module M : sig
    type t = private [< `A of int]
 end = struct
    type t = private [< `A of & int]
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1092,7 +1094,7 @@ module M : sig
   type t = private [< `A of int]
 end = struct
   type t = private [< `A]
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1114,7 +1116,7 @@ module M : sig
   type t = private [< `A of int & float]
 end = struct
   type t = private [< `A]
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1135,7 +1137,7 @@ module M : sig
   type t = private [> `A of int]
 end = struct
   type t = [`A of float]
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1156,7 +1158,7 @@ module M : sig
   type t = private [< `A | `B]
 end = struct
   type t = private [`A | `B]
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1179,7 +1181,7 @@ module M : sig
   type t = [`A | `B]
 end = struct
   type t = private [`A | `B]
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1200,7 +1202,7 @@ module M : sig
   type t = private [< `A | `B > `B]
 end = struct
   type t = private [< `A | `B]
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1222,7 +1224,7 @@ module M : sig
   type t = private <a : int; ..>
 end = struct
   type t = <b : int>
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1243,7 +1245,7 @@ module M : sig
   type t = private <a : float; ..>
 end = struct
   type t = <a : int>
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1268,7 +1270,7 @@ module M : sig (* Confusing error message :( *)
   type t = private (int * (int * int))
 end = struct
   type t = private u
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1293,7 +1295,7 @@ module M : sig
   type t = private (int * (int * int))
 end = struct
   type t = private u
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1318,7 +1320,7 @@ module M : sig
   type t = private float
 end = struct
   type t = private s
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1339,7 +1341,7 @@ module M : sig
   type t = A
 end = struct
   type t = private A
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1360,7 +1362,7 @@ module M : sig
   type t = A | B
 end = struct
   type t = private A | B
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1381,7 +1383,7 @@ module M : sig
   type t = A of { x : int; y : bool }
 end = struct
   type t = private A of { x : int; y : bool }
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1402,7 +1404,7 @@ module M : sig
   type t = { x : int; y : bool }
 end = struct
   type t = private { x : int; y : bool }
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1423,7 +1425,7 @@ module M : sig
   type t = A
 end = struct
   type t = private A | B
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1444,7 +1446,7 @@ module M : sig
   type t = A | B
 end = struct
   type t = private A
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1465,7 +1467,7 @@ module M : sig
   type t = { x : int }
 end = struct
   type t = private { x : int; y : bool }
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1486,7 +1488,7 @@ module M : sig
   type t = { x : int; y : bool }
 end = struct
   type t = private { x : int }
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1507,7 +1509,7 @@ module M : sig
   type t = A | B
 end = struct
   type t = private { x : int; y : bool }
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1528,7 +1530,7 @@ module M : sig
   type t = { x : int; y : bool }
 end = struct
   type t = private A | B
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1549,7 +1551,7 @@ module M : sig
   type t = [`A]
 end = struct
   type t = private [> `A | `B]
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1570,7 +1572,7 @@ module M : sig
   type t = [`A]
 end = struct
   type t = private [< `A | `B]
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1591,7 +1593,7 @@ module M : sig
   type t = [`A]
 end = struct
   type t = private [< `A | `B > `A]
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1612,7 +1614,7 @@ module M : sig
   type t = < m : int >
 end = struct
   type t = private < m : int; .. >
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:

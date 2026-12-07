@@ -332,6 +332,8 @@ Error: This value is aliased but is expected to be unique.
 
 (***********************************************************************)
 type ('a : immutable_data) t = Flat | Nested of 'a t t
+(* CR layouts v2.8: fix this. Internal ticket 6480 *)
+(* This fails in principal mode due to the ('a : immutable_data) constraint *)
 
 type ('a : immutable_data) t : immutable_data = Flat | Nested of 'a t t
 

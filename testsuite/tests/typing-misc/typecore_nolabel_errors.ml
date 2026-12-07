@@ -12,7 +12,7 @@
 let check f = f ()
 
 let f ~x = ()
-let () = check f
+let () = check f;;
 [%%expect.type {|
 
 |}]
@@ -46,6 +46,7 @@ Since OCaml 4.11, optional arguments do not commute when -nolabels is given
 
 let f i ?(a=0) ?(b=0) ?(c=0) ~x j =
   i + a + b + c + x + j
+;;
 [%%expect.type {|
 val f : int -> (?a:int -> ?b:int -> ?c:int -> x:int -> int -> int) @ local
 |}]
@@ -53,7 +54,7 @@ val f : int -> (?a:int -> ?b:int -> ?c:int -> x:int -> int -> int) @ local
 
 (* [a], [b] and [c] can be commuted without issues *)
 
-f 3 ~c:2 ~a:1 ~b:0 ~x:4 5
+f 3 ~c:2 ~a:1 ~b:0 ~x:4 5;;
 [%%expect.error {|
 File "_", line 1, characters 7-8:
 Error: The function applied to this argument has type
@@ -66,7 +67,7 @@ Since OCaml 4.11, optional arguments do not commute when -nolabels is given
 (* Now, for all of the following, the error appears on the first non optional
    argument, but compare the reported function types: *)
 
-f 3 ~a:1 ~b:2 5 ~c:0 ~x:4
+f 3 ~a:1 ~b:2 5 ~c:0 ~x:4;;
 [%%expect.error {|
 File "_", line 1, characters 14-15:
 Error: The function applied to this argument has type
@@ -76,7 +77,7 @@ Since OCaml 4.11, optional arguments do not commute when -nolabels is given
 |}]
 ;;
 
-f 3 ~a:1 ~c:2 5 ~b:0 ~x:4
+f 3 ~a:1 ~c:2 5 ~b:0 ~x:4;;
 [%%expect.error {|
 File "_", line 1, characters 12-13:
 Error: The function applied to this argument has type
@@ -86,7 +87,7 @@ Since OCaml 4.11, optional arguments do not commute when -nolabels is given
 |}]
 ;;
 
-f 3 ~b:1 ~c:2 5 ~a:0 ~x:4
+f 3 ~b:1 ~c:2 5 ~a:0 ~x:4;;
 [%%expect.error {|
 File "_", line 1, characters 7-8:
 Error: The function applied to this argument has type
@@ -99,13 +100,13 @@ Since OCaml 4.11, optional arguments do not commute when -nolabels is given
 (* Example given by Jacques when reviewing
    https://github.com/ocaml/ocaml/pull/9411 *)
 
-let f ?x ?y () = ()
+let f ?x ?y () = ();;
 [%%expect.type {|
 val f : ('a : any) ('b : any). ?x:'a -> ?y:'b -> unit -> unit
 |}]
 ;;
 
-f ~y:3
+f ~y:3;;
 [%%expect.error {|
 File "_", line 1, characters 5-6:
 Error: The function applied to this argument has type

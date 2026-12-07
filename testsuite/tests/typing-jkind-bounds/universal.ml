@@ -28,6 +28,7 @@ type 'a t = { f : 'b. 'b t }
 
 let rec v : 'a. 'a t = { f = v }
 let () = require_immutable_data v
+(* CR layouts v2.8: This should be accepted. *)
 [%%expect.error {|
 File "_", line 1, characters 32-33:
 Error: The value v has type 'a t but an expression was expected of type
@@ -41,6 +42,7 @@ Error: The value v has type 'a t but an expression was expected of type
 |}]
 
 type 'a t : immutable_data = { f : 'b. 'b t }
+(* CR layouts v2.8: This should be accepted. Internal ticket 5746. *)
 [%%expect.error {|
 File "_", line 1, characters 0-45:
 Error: The kind of type t is immutable_data with 'b. 'b t/2
@@ -75,11 +77,13 @@ let f (t : t) =
   match Abs.eq with
   | Eq ->
     require_immutable_data t
+(* CR layouts v2.8: This should be accepted in principal mode. *)
 
 (******************************************)
 
 type 'a u
 type t : immutable_data with (type : value) u = { foo : 'a. 'a u }
+(* CR layouts v2.8: This should be accepted. Internal ticket 5770. *)
 [%%expect.error {|
 File "_", line 1, characters 0-66:
 Error: The kind of type t is immutable_data with 'a. 'a u

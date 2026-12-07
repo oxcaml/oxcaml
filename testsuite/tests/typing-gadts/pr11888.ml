@@ -8,6 +8,7 @@ type _ nat =
   | Nz : z -> z nat
   | Nss : 'd nat -> 'd s s nat
   | Ns : 'a nat -> 'a s nat
+;;
 [%%expect.error {|
 File "_", lines 1-3, characters 0-27:
 Error: In the GADT constructor
@@ -20,6 +21,7 @@ type 'a s
 type _ nat = ..
 type _ nat += Nz : z -> z nat
 type _ nat += Nss : 'd nat -> 'd s s nat
+;;
 [%%expect.error {|
 File "_", line 1, characters 0-40:
 Error: In the extension constructor

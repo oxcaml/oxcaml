@@ -55,7 +55,7 @@ end = struct
   let ab = AB
   let a = A
   let b = B
-end
+end;;
 [%%expect.type {|
 module M :
   sig
@@ -75,14 +75,14 @@ let f (type x) (t1 : x t) (t2 : x t) (x : x) =
   | AB,  AB, A -> 1
   | _, AB, A -> 2
   | _, AB, B -> 3
-  | _, MAB, _ -> 4
+  | _, MAB, _ -> 4;;
 [%%expect.error {|
 File "_", line 1, characters 23-24:
 Error: Unbound type constructor t
 |}]
 
 (* the answer shouldn't be 3 *)
-let x = f MAB M.ab M.a
+let x = f MAB M.ab M.a;;
 [%%expect.error {|
 File "_", line 1, characters 8-9:
 Error: Unbound value f
@@ -106,7 +106,7 @@ end = struct
 
   let a = { a = 42 }
   let ab = AB
-end
+end;;
 [%%expect.type {|
 module M :
   sig
@@ -124,13 +124,13 @@ let f (type x) (t1 : x t) (t2 : x t) (x : x) =
   | AB,  AB, { a = _ } -> 1
   | MAB, _,  { a = _ } -> 2
   | _,  AB,  { a = _ } -> 3
-  | _, MAB,  { a = _ } -> 4
+  | _, MAB,  { a = _ } -> 4;;
 [%%expect.error {|
 File "_", line 1, characters 23-24:
 Error: Unbound type constructor t
 |}]
 
-let p = f M.ab MAB { a = 42 }
+let p = f M.ab MAB { a = 42 };;
 [%%expect.error {|
 File "_", line 1, characters 8-9:
 Error: Unbound value f
@@ -199,7 +199,7 @@ val segfault : unit
 (* More polymorphic variants *)
 
 type 'a a = private [< `A of 'a];;
-let f (x : _ a) = match x with `A None -> ()
+let f (x : _ a) = match x with `A None -> ();;
 [%%expect.warn {|
 File "_", line 1, characters 18-44:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -209,7 +209,7 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 val f : ('a : any). 'a option a -> unit
 |}]
 
-let f (x : [> `A] a) = match x with `A `B -> ()
+let f (x : [> `A] a) = match x with `A `B -> ();;
 [%%expect.warn {|
 File "_", line 1, characters 23-47:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.

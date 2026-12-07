@@ -16,21 +16,24 @@
 
 (* Use a module pattern *)
 let sort (type s) (module Set : Set.S with type elt = s) l =
-  Set.elements (List.fold_right Set.add l Set.empty);;
+  Set.elements (List.fold_right Set.add l Set.empty)
+;;
 
 (* No real improvement here? *)
 let make_set (type s) cmp : (module Set.S with type elt = s) =
-  (module Set.Make (struct type t = s let compare = cmp end));;
+  (module Set.Make (struct type t = s let compare = cmp end))
+;;
 
 (* No type annotation here *)
 let sort_cmp (type s) cmp =
-  sort (module Set.Make (struct type t = s let compare = cmp end));;
+  sort (module Set.Make (struct type t = s let compare = cmp end))
+;;
 
-module type S = sig type t val x : t end;;
+module type S = sig type t val x : t end;;;;
 
-let f (module M : S with type t = int) = M.x;;
+let f (module M : S with type t = int) = M.x;;;;
 
-let f (module M : S with type t = 'a) = M.x
+let f (module M : S with type t = 'a) = M.x;; (* Error *)
 [%%expect.error {|
 File "_", line 1, characters 14-15:
 Error: The type of this packed module contains variables:
@@ -38,70 +41,70 @@ Error: The type of this packed module contains variables:
 |}];;
 
 let f (type a) (module M : S with type t = a) = M.x;;
-f (module struct type t = int let x = 1 end);;
+f (module struct type t = int let x = 1 end);;;;
 
 (***)
 
-type 'a s = {s: (module S with type t = 'a)};;
+type 'a s = {s: (module S with type t = 'a)};;;;
 
-{s=(module struct type t = int let x = 1 end)};;
+{s=(module struct type t = int let x = 1 end)};;;;
 
-let f {s=(module M)} = M.x
+let f {s=(module M)} = M.x;; (* Error *)
 [%%expect.error {|
 File "_", line 1, characters 9-19:
 Error: The type of this packed module contains variables:
        (module S with type t = 'a)
 |}];;
 
-let f (type a) ({s=(module M)} : a s) = M.x;;
+let f (type a) ({s=(module M)} : a s) = M.x;;;;
 
 type s = {s: (module S with type t = int)};;
 let f {s=(module M)} = M.x;;
-let f {s=(module M)} {s=(module N)} = M.x + N.x;;
+let f {s=(module M)} {s=(module N)} = M.x + N.x;;;;
 
 (***)
 
-module type S = sig val x : int end;;
+module type S = sig val x : int end;;;;
 
-let f (module M : S) y (module N : S) = M.x + y + N.x;;
+let f (module M : S) y (module N : S) = M.x + y + N.x;;;;
 
-let m = (module struct let x = 3 end)
+let m = (module struct let x = 3 end);; (* Error *)
 [%%expect.error {|
 File "_", line 1, characters 8-37:
 Error: The signature for this packaged module couldn't be inferred.
 |}];;
 
-let m = (module struct let x = 3 end : S);;
+let m = (module struct let x = 3 end : S);;;;
 
-f m 1 m;;
-f m 1 (module struct let x = 2 end);;
+f m 1 m;;;;
+f m 1 (module struct let x = 2 end);;;;
 
 (***)
 
-let (module M) = m in M.x;;
+let (module M) = m in M.x;;;;
 
-let (module M) = m
+let (module M) = m;; (* Error: only allowed in [let .. in] *)
 [%%expect.error {|
 File "_", line 1, characters 4-14:
 Error: Modules are not allowed in this pattern.
 |}];;
 
-class c = let (module M) = m in object end
+class c = let (module M) = m in object end;; (* Error again *)
 [%%expect.error {|
 File "_", line 1, characters 14-24:
 Error: Modules are not allowed in this pattern.
 |}];;
 
-module M = (val m);;
+module M = (val m);;;;
 
 (***)
 
-module type S' = sig val f : int -> int end;;
+module type S' = sig val f : int -> int end;;;;
 
 (* Even works with recursion, but must be fully explicit *)
 let rec (module M : S') =
   (module struct let f n = if n <= 0 then 1 else n * M.f (n-1) end : S')
-in M.f 3;;
+in M.f 3;;;;
 
 (* Subtyping *)
 
@@ -116,7 +119,8 @@ File "_", line 1, characters 4-5:
 |}]
 
 let f (l : (module S with type t = int and type u = bool) list) =
-  (l :> (module S with type u = bool) list);;
+  (l :> (module S with type u = bool) list)
+;;
 
 (* GADTs from the manual *)
 (* the only modification is in to_string *)
@@ -171,6 +175,7 @@ let rec to_string: 'a. 'a Typ.typ -> 'a -> string =
     | Pair (module P) ->
         let (x1, x2) = TypEq.apply P.eq x in
         Printf.sprintf "(%s,%s)" (to_string P.t1 x1) (to_string P.t2 x2)
+;;
 [%%expect.error {|
 File "_", line 2, characters 17-20:
 Error: Unbound type constructor typ
@@ -199,27 +204,32 @@ module SSMap = struct
   type map = data t
   let of_t x = x
   let to_t x = x
-end;;
+end
+;;
 
 let ssmap =
   (module SSMap:
-   MapT with type key = string and type data = string and type map = SSMap.map);;
+   MapT with type key = string and type data = string and type map = SSMap.map)
+;;
 
 let ssmap =
   (module struct include SSMap end :
-   MapT with type key = string and type data = string and type map = SSMap.map);;
+   MapT with type key = string and type data = string and type map = SSMap.map)
+;;
 
 let ssmap =
   (let module S = struct include SSMap end in (module S) :
   (module
-   MapT with type key = string and type data = string and type map = SSMap.map));;
+   MapT with type key = string and type data = string and type map = SSMap.map))
+;;
 
 let ssmap =
-  (module SSMap: MapT with type key = _ and type data = _ and type map = _);;
+  (module SSMap: MapT with type key = _ and type data = _ and type map = _)
+;;
 
-let ssmap : (_,_,_) map = (module SSMap);;
+let ssmap : (_,_,_) map = (module SSMap);;;;
 
-add ssmap;;
+add ssmap;;;;
 
 (*****)
 
@@ -227,24 +237,25 @@ module type S = sig type t end
 
 let x =
   (module struct type elt = A type t = elt list end : S with type t = _ list)
+;;
 [%%expect.error {|
 File "_", line 1, characters 10-51:
 Error: The type t in this module cannot be exported.
        Its type contains local dependencies: elt list
 |}];;
 
-type 'a s = (module S with type t = 'a);;
+type 'a s = (module S with type t = 'a);;;;
 
-let x : 'a s = (module struct type t = int end);;
+let x : 'a s = (module struct type t = int end);;;;
 
-let x : 'a s = (module struct type t = A end)
+let x : 'a s = (module struct type t = A end);;
 [%%expect.error {|
 File "_", line 1, characters 23-44:
 Error: The type t in this module cannot be exported.
        Its type contains local dependencies: t
 |}];;
 
-let x : 'a s = (module struct end)
+let x : 'a s = (module struct end);;
 [%%expect.error {|
 File "_", line 1, characters 23-33:
 Error: Signature mismatch:

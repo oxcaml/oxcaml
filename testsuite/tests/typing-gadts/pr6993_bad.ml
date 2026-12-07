@@ -3,7 +3,7 @@
 *)
 
 type (_, _) eqp = Y : ('a, 'a) eqp | N : string -> ('a, 'b) eqp
-let f : ('a list, 'a) eqp -> unit = function N s -> print_string s
+let f : ('a list, 'a) eqp -> unit = function N s -> print_string s;;
 [%%expect.warn {|
 File "_", line 1, characters 36-66:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -18,7 +18,7 @@ and B : sig  type t val eq : (B.t list, t) eqp end =
     let eq = Y
   end;;
 
-f B.eq
+f B.eq;;
 [%%expect.output {|
 Fatal error: exception Match_failure("<phrase_1>", 0, 36)
 [Process exit 2]

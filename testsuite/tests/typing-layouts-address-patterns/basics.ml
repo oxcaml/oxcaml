@@ -5,21 +5,21 @@
 (* Variance *)
 
 type ab = [ `A | `B ]
-type a  = [ `A ]
+type a  = [ `A ];;
 [%%expect.type {|
 type a = [ `A ]
 |}]
 
 (* [addr] is invariant *)
 
-let widen_addr (x : a addr) : ab addr = (x :> ab addr)
+let widen_addr (x : a addr) : ab addr = (x :> ab addr);;
 [%%expect.error {|
 File "_", line 1, characters 40-54:
 Error: Type a addr is not a subtype of ab addr
        The first variant type does not allow tag(s) `B
 |}]
 
-let narrow_addr (x : ab addr) : a addr = (x :> a addr)
+let narrow_addr (x : ab addr) : a addr = (x :> a addr);;
 [%%expect.error {|
 File "_", line 1, characters 41-54:
 Error: Type ab addr is not a subtype of a addr
@@ -28,12 +28,12 @@ Error: Type ab addr is not a subtype of a addr
 
 (* [addr_imm] is covariant *)
 
-let widen_addr_imm (x : a addr_imm) : ab addr_imm = (x :> ab addr_imm)
+let widen_addr_imm (x : a addr_imm) : ab addr_imm = (x :> ab addr_imm);;
 [%%expect.type {|
 val widen_addr_imm : a addr_imm -> ab addr_imm
 |}]
 
-let narrow_addr_imm (x : ab addr_imm) : a addr_imm = (x :> a addr_imm)
+let narrow_addr_imm (x : ab addr_imm) : a addr_imm = (x :> a addr_imm);;
 [%%expect.error {|
 File "_", line 1, characters 53-70:
 Error: Type ab addr_imm is not a subtype of a addr_imm

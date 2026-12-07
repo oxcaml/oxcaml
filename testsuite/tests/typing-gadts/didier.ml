@@ -9,6 +9,7 @@ type 'a ty =
 let fbool (type t) (x : t) (tag : t ty) =
   match tag with
   | Bool -> x
+;;
 [%%expect.warn {|
 File "_", lines 1-2, characters 2-13:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -23,6 +24,7 @@ val fbool : 't -> 't ty -> 't
 let fint (type t) (x : t) (tag : t ty) =
   match tag with
   | Int -> x > 0
+;;
 [%%expect.warn {|
 File "_", lines 1-2, characters 2-16:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -40,6 +42,7 @@ let f (type t) (x : t) (tag : t ty) =
   match tag with
   | Int -> x > 0
   | Bool -> x
+;;
 [%%expect.type {|
 val f : 't -> 't ty -> bool
 |}];;
@@ -50,6 +53,7 @@ let g (type t) (x : t) (tag : t ty) =
   match tag with
   | Bool -> x
   | Int -> x > 0
+;;
 [%%expect.error {|
 File "_", line 3, characters 11-16:
 Error: This expression has type bool but an expression was expected of type
@@ -63,6 +67,7 @@ let g (type t) (x : t) (tag : t ty) : bool =
   match tag with
   | Bool -> x
   | Int -> x > 0
+;;
 [%%expect.type {|
 val g : 't -> ('t ty -> bool) @ local
 |}];;
@@ -76,6 +81,7 @@ let g (type t) (x : t) (tag : t ty) =
   match tag with
   | Bool -> idb3 x
   | Int -> x > 0
+;;
 [%%expect.type {|
 val g : 't -> ('t ty -> bool) @ local
 |}];;
@@ -84,6 +90,7 @@ let g (type t) (x : t) (tag : t ty) =
   match tag with
   | Bool -> idb2 x
   | Int -> x > 0
+;;
 [%%expect.type {|
 val g : 't -> 't ty -> bool
 |}];;

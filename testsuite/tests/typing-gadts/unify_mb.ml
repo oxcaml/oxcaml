@@ -31,7 +31,8 @@ type _ is_succ = IS : 'a succ is_succ
 
 let fin_succ : type n. n fin -> n is_succ = function
   | FZ -> IS
-  | FS _ -> IS;;
+  | FS _ -> IS
+;;
 
 (* 3 First-Order Terms, Renaming and Substitution *)
 
@@ -49,7 +50,10 @@ let rec pre_subst f = function
   | Leaf -> Leaf
   | Fork (t1, t2) -> Fork (pre_subst f t1, pre_subst f t2)
 
-let comp_subst f g (x : 'a fin) = pre_subst f (g x);;
+let comp_subst f g (x : 'a fin) = pre_subst f (g x)
+(*  val comp_subst :
+    ('b fin -> 'c term) -> ('a fin -> 'b term) -> 'a fin -> 'c term *)
+;;
 
 (* 4 The Occur-Check, through thick and thin *)
 
@@ -62,7 +66,8 @@ let rec thin : type n. n succ fin -> n fin -> n succ fin =
 let bind t f =
   match t with
   | None   -> None
-  | Some x -> f x;;
+  | Some x -> f x
+(* val bind : 'a option -> ('a -> 'b option) -> 'b option *);;
 
 let rec thick : type n. n succ fin -> n succ fin -> n fin option =
   fun x y -> match x, y with
@@ -83,9 +88,12 @@ let rec check : type n. n succ fin -> n succ term -> n term option =
 let subst_var x t' y =
   match thick x y with
   | None -> t'
-  | Some y' -> Var y';;
+  | Some y' -> Var y'
+(* val subst_var : 'a succ fin -> 'a term -> 'a succ fin -> 'a term *);;
 
-let subst x t' = pre_subst (subst_var x t');;
+let subst x t' = pre_subst (subst_var x t')
+(* val subst : 'a succ fin -> 'a term -> 'a succ term -> 'a term *)
+;;
 
 (* 5 A Refinement of Substitution *)
 
@@ -124,7 +132,9 @@ let rec sub' : type m. m ealist -> m fin -> m term = function
       comp_subst (sub' (EAlist (weaken_alist s)))
         (fun t' -> weaken_term (subst_var x t t'))
 
-let subst' d = pre_subst (sub' d);;
+let subst' d = pre_subst (sub' d)
+(*  val subst' : 'a ealist -> 'a term -> 'a term *)
+;;
 
 (* 6 First-Order Unification *)
 
@@ -152,7 +162,9 @@ let rec amgu : type m. m term -> m term -> m ealist -> m ealist option =
       bind (amgu (subst z r s) (subst z r t) (EAlist d))
            (fun (EAlist d) -> Some (asnoc d r z))
 
-let mgu s t = amgu s t (EAlist Anil);;
+let mgu s t = amgu s t (EAlist Anil)
+(* val mgu : 'a term -> 'a term -> 'a ealist option *)
+;;
 
 let s = Fork (Var FZ, Fork (Var (FS (FS FZ)), Leaf))
 let t = Fork (Var (FS FZ), Var (FS FZ))
@@ -164,4 +176,5 @@ Error: The type of this expression, '_weak1 succ succ succ ealist,
        (see manual section 6.1.2)
 |}]
 let s' = subst' d s
-let t' = subst' d t;;
+let t' = subst' d t
+;;

@@ -317,7 +317,7 @@ module Print_list(P: Print): Print with type t = P.t list = struct
 end
 let print_list_of_int = let open Print_list(Print_int) in print
 
-let f () = let open functor(X: sig end) -> struct end in ()
+let f () = let open functor(X: sig end) -> struct end in ();;
 [%%expect.error {|
 File "_", line 1, characters 27-53:
 Error: This module is not a structure; it has type

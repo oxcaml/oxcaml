@@ -33,7 +33,7 @@ type 'a u = 'b constraint 'a = 'b M.t
 
 (* Without the injectivity annotation, the cannot be defined *)
 module N : sig type +'a t end = struct type 'a t = 'a list end
-type _ t = N : 'a -> 'a N.t t
+type _ t = N : 'a -> 'a N.t t (* KO *)
 [%%expect.error {|
 File "_", line 1, characters 0-29:
 Error: In the GADT constructor
@@ -49,7 +49,7 @@ Error: In the definition
 |}]
 
 (* Of course, the internal type should be injective in this parameter *)
-module M : sig type +!'a t end = struct type 'a t = int end
+module M : sig type +!'a t end = struct type 'a t = int end (* KO *)
 [%%expect.error {|
 File "_", line 1, characters 33-59:
 Error: Signature mismatch:
@@ -124,15 +124,15 @@ type !_ t = X
 
 (* Beware of constrained parameters *)
 type (_,_) eq = Refl : ('a,'a) eq
-type !'a t = private 'b constraint 'a = < b : 'b >
+type !'a t = private 'b constraint 'a = < b : 'b > (* OK *)
 
-type !'a t = private 'b constraint 'a = < b : 'b; c : 'c >
+type !'a t = private 'b constraint 'a = < b : 'b; c : 'c > (* KO *)
 [%%expect.error {|
 File "_", line 1, characters 0-58:
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be injective,
        but it is noninjective.
-|}] (* KO *)
+|}]
 module M : sig type !'a t constraint 'a = < b : 'b; c : 'c > end =
   struct type nonrec 'a t = 'a t end
 [%%expect.error {|
@@ -169,7 +169,7 @@ Error: This pattern matches values of type
 type +-!'a u;;
 module M : sig type +-!'a t end = struct type 'a t = 'a u end;;
 module M : sig type +-!'a t end = struct type 'a t = A end;;
-module M : sig type +-!'a t end = struct type 'a t = int end
+module M : sig type +-!'a t end = struct type 'a t = int end;;
 [%%expect.error {|
 File "_", line 1, characters 34-60:
 Error: Signature mismatch:
@@ -319,11 +319,11 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 type 'a t = 'b constraint 'a = <b : 'b>
 class type ['a] ct = object method m : 'b constraint 'a = < b : 'b > end
 
-type _ u = M : 'a -> 'a t u
-type _ v = M : 'a -> 'a ct v
+type _ u = M : 'a -> 'a t u (* OK *)
+type _ v = M : 'a -> 'a ct v (* OK *)
 
 type 'a t = 'b constraint 'a = <b : 'b; c : 'c>
-type _ u = M : 'a -> 'a t u
+type _ u = M : 'a -> 'a t u (* KO *)
 [%%expect.error {|
 File "_", line 1, characters 0-27:
 Error: In the GADT constructor
@@ -342,7 +342,7 @@ module Uninj(X: sig type !'a t end) :
 sig val uninj : ('a X.t, 'b X.t) eql -> ('a, 'b) eql end =
 struct let uninj : type a b. (a X.t, b X.t) eql -> (a, b) eql = fun Refl -> Refl end
 
-let coerce : type a b. (a, b) eql -> a -> b = fun Refl x -> x
+let coerce : type a b. (a, b) eql -> a -> b = fun Refl x -> x;;
 
 (* Now the questionable part, defining two "injective" type definitions in
    a pair of mutually-recursive modules. These definitions are correctly
@@ -351,7 +351,7 @@ let coerce : type a b. (a, b) eql -> a -> b = fun Refl x -> x
 *)
 
 module rec R : sig type !'a t = [ `A of 'a S.t] end = R
-       and S : sig type !'a t = 'a R.t end = S
+       and S : sig type !'a t = 'a R.t end = S ;;
 [%%expect.error {|
 File "_", line 1, characters 19-47:
 Error: In this definition, expected parameter variances are not satisfied.
@@ -368,6 +368,7 @@ File "_", line 1, characters 18-19:
 Error: Unbound module R
 |}]
 let boom = let module U = Uninj(R) in print_endline (coerce (U.uninj x_eq_y) 0)
+;;
 [%%expect.error {|
 File "_", line 1, characters 32-33:
 Error: Unbound module R
@@ -380,6 +381,7 @@ module rec A : sig
   type 'a s = T of 'a
 end =
   A
+;;
 
 (* #12878 *)
 module Priv1 :
@@ -399,6 +401,7 @@ Error: In this definition, expected parameter variances are not satisfied.
 |}]
 
 let boom_1 = let module U = Uninj (Priv1) in print_endline (coerce (U.uninj Priv1.eql) 0)
+;;
 [%%expect.error {|
 File "_", line 1, characters 35-40:
 Error: Unbound module Priv1
@@ -421,6 +424,7 @@ Error: In this definition, expected parameter variances are not satisfied.
 |}]
 
 let boom_2 = let module U = Uninj (Priv2) in print_endline (coerce (U.uninj Priv2.eql) 0)
+;;
 [%%expect.error {|
 File "_", line 1, characters 35-40:
 Error: Unbound module Priv2

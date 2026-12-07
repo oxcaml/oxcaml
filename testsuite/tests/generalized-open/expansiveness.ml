@@ -5,11 +5,14 @@
 module Fn = struct
   let id x = x
 end
+;;
 
 let f = fun x -> Fn.id x
+;;
 
 let g = Fn.(fun x -> id x)
 let h = let open Fn in fun x -> id x
+;;
 
 let i =
   let open struct
@@ -22,6 +25,7 @@ let iM =
     let id x = x
   end in
   fun x -> M.id x
+;;
 
 let j =
   let open struct
@@ -42,10 +46,12 @@ let jM =
     let id x = x
   end in
   fun x -> M.id x
+;;
 
 module Square(X : sig val x : int end) = struct
   let result = X.x * X.x
 end
+;;
 
 let k =
   let open Square(struct let x = 3 end) in
@@ -54,6 +60,7 @@ let k =
 let kM =
   let module M = Square(struct let x = 3 end) in
   fun x -> x
+;;
 
 let op =
   let module M = struct
@@ -61,3 +68,4 @@ let op =
       let s = r
   end in
   M.s
+;;

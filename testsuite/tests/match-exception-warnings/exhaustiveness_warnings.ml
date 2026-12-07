@@ -13,6 +13,7 @@ let test_match_exhaustiveness () =
     | exception e -> ()
     | Some false -> ()
     | None -> ()
+;;
 [%%expect.warn {|
 File "_", lines 1-4, characters 4-16:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -27,6 +28,7 @@ let test_match_exhaustiveness_nest1 () =
     match None with
     | Some false -> ()
     | None | exception _ -> ()
+;;
 [%%expect.warn {|
 File "_", lines 1-3, characters 4-30:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -41,6 +43,7 @@ let test_match_exhaustiveness_nest2 () =
     match None with
     | Some false | exception _ -> ()
     | None -> ()
+;;
 [%%expect.warn {|
 File "_", lines 1-3, characters 4-16:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -56,6 +59,7 @@ let test_match_exhaustiveness_full () =
     | exception e -> ()
     | Some false | exception _ -> ()
     | None | exception _ -> ()
+;;
 [%%expect.warn {|
 File "_", lines 1-4, characters 4-30:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.

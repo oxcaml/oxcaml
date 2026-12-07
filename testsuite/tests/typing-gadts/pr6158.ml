@@ -7,7 +7,7 @@ type 'a s = S of 'a
 
 type (_, _) eq = Refl : ('a, 'a) eq;;
 
-let f : (int s, int t) eq -> unit = function Refl -> ()
+let f : (int s, int t) eq -> unit = function Refl -> ();;
 [%%expect.error {|
 File "_", line 1, characters 45-49:
 Error: This pattern matches values of type (int s, int s) eq
@@ -17,7 +17,7 @@ Error: This pattern matches values of type (int s, int s) eq
 |}];;
 
 module M (S : sig type 'a t = T of 'a type 'a s = T of 'a end) =
-struct let f : ('a S.s, 'a S.t) eq -> unit = function Refl -> () end
+struct let f : ('a S.s, 'a S.t) eq -> unit = function Refl -> () end;;
 [%%expect.error {|
 File "_", line 1, characters 54-58:
 Error: This pattern matches values of type ($'a S.s, $'a S.s) eq

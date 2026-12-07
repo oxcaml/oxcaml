@@ -10,7 +10,7 @@ module M = struct
     type t = B
     let f B = ()
   end
-end
+end;;
 [%%expect.error {|
 File "_", lines 4-7, characters 8-5:
 Error: Signature mismatch:
@@ -36,7 +36,7 @@ module N = struct
   type t= A
   module M: sig type u = A of t end =
   struct type t = B type u = A of t end
-end
+end;;
 [%%expect.error {|
 File "_", line 3, characters 2-39:
 Error: Signature mismatch:
@@ -68,7 +68,7 @@ module K = struct
       module type s
       module A(X:s) =struct end
     end
-end
+end;;
 [%%expect.error {|
 File "_", lines 3-6, characters 4-7:
 Error: Signature mismatch:
@@ -95,7 +95,7 @@ module L = struct
       module T = struct type t end
       type t = A of T.t
     end
-end
+end;;
 [%%expect.error {|
 File "_", lines 3-6, characters 4-7:
 Error: Signature mismatch:
@@ -125,7 +125,7 @@ module O = struct
   type t = A
   module M: sig val f: (module s) -> t -> t end =
   struct module type s type t = B let f (module X:s) A = B end
-end
+end;;
 [%%expect.error {|
 File "_", line 4, characters 2-62:
 Error: Signature mismatch:
@@ -157,7 +157,7 @@ module P = struct
   type a = A
    module M : sig val f: a -> (module a) -> a  end
    = struct type a = B let f A _  = B end
-end
+end;;
 [%%expect.error {|
 File "_", line 4, characters 5-41:
 Error: Signature mismatch:
@@ -187,7 +187,7 @@ module Q = struct
     class a = object method c = let module X = struct type t end in () end
     class b = a
   end
-end
+end;;
 [%%expect.error {|
 File "_", lines 3-6, characters 2-5:
 Error: Signature mismatch:
@@ -214,7 +214,7 @@ module R = struct
     class type a = object end
     class type b = a
   end
-end
+end;;
 [%%expect.error {|
 File "_", lines 3-6, characters 2-5:
 Error: Signature mismatch:
@@ -236,7 +236,7 @@ File "<phrase_7>", line 1, characters 2-42:
 module S = struct
   class a= object end
   class b = a
-end
+end;;
 [%%expect.type {|
 module S : sig class a : object  end class b : a end
 |}]
@@ -255,7 +255,7 @@ end = struct
     type t
     class type c = object inherit a end
   end
-end
+end;;
 [%%expect.error {|
 File "_", lines 7-14, characters 6-3:
 Error: Signature mismatch:
@@ -280,7 +280,7 @@ Error: Signature mismatch:
 ;;
 
 module rec M: sig type t type a = M.t end  =
-struct type t module M = struct type t end type a = M.t end
+struct type t module M = struct type t end type a = M.t end;;
 [%%expect.error {|
 File "_", line 1, characters 0-59:
 Error: Signature mismatch:
@@ -309,7 +309,7 @@ type t = C;;
 type t = D;;
 module M: sig val f: t -> t -> t -> t end = struct
   let f A B C = D
-end
+end;;
 [%%expect.error {|
 File "_", lines 1-2, characters 44-3:
 Error: Signature mismatch:

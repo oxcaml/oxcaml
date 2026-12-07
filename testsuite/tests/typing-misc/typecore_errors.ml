@@ -75,7 +75,7 @@ Error: This expression has type 'a * 'b
 
 (** No value clause *)
 
-let f x = match x with exception Not_found -> ()
+let f x = match x with exception Not_found -> ();;
 [%%expect.error {|
 File "_", line 1, characters 10-48:
 Error: None of the patterns in this match expression match values.
@@ -113,7 +113,7 @@ class c = object(self)
   inherit v as super
   method m = 0
   method x: int = super#m
-end
+end;;
 [%%expect.error {|
 File "_", line 3, characters 18-23:
 Error: This expression has no method m

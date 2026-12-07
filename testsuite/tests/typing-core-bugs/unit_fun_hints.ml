@@ -4,7 +4,7 @@
 *)
 
 let g f = f ()
-let _ = g 3
+let _ = g 3;;       (* missing `fun () ->' *)
 [%%expect.error {|
 File "_", line 1, characters 10-11:
 Error: The constant 3 has type int but an expression was expected of type
@@ -16,7 +16,10 @@ Error: The constant 3 has type int but an expression was expected of type
 let _ =
    print_int 3;
    print_newline;    (* missing unit argument *)
-   print_int 5
+   print_int 5;;
+
+(* We use -strict-sequence for this test: otherwise only a warning is produced
+   about print_newline not being of type unit *)
 [%%expect.error {|
 File "_", line 2, characters 3-16:
 Error: The value print_newline has type unit -> unit
@@ -26,7 +29,7 @@ Error: The value print_newline has type unit -> unit
 |}];;
 
 let x = read_int in   (* missing unit argument *)
-print_int x
+print_int x;;
 [%%expect.error {|
 File "_", line 1, characters 10-11:
 Error: The value x has type unit -> int
@@ -36,7 +39,7 @@ Error: The value x has type unit -> int
 
 let g f =
   let _ = f () in
-  f = 3
+  f = 3;;
 [%%expect.error {|
 File "_", line 2, characters 6-7:
 Error: The constant 3 has type int but an expression was expected of type
@@ -46,7 +49,7 @@ Error: The constant 3 has type int but an expression was expected of type
 
 let g f =
   let _ = f () in
-  3 = f
+  3 = f;;
 [%%expect.error {|
 File "_", line 2, characters 6-7:
 Error: The value f has type unit -> 'a but an expression was expected of type

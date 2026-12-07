@@ -5,79 +5,79 @@
 
 #syntax quotations on
 
-type t_int = <[int]>;;
+type t_int = <[int]>;;;;
 
-type t_char = <[char]>;;
+type t_char = <[char]>;;;;
 
-type t_string = <[string]>;;
+type t_string = <[string]>;;;;
 
-type t_bytes = <[bytes]>;;
+type t_bytes = <[bytes]>;;;;
 
-type t_float = <[float]>;;
+type t_float = <[float]>;;;;
 
-type t_float32 = <[float32]>;;
+type t_float32 = <[float32]>;;;;
 
-type t_bool = <[bool]>;;
+type t_bool = <[bool]>;;;;
 
-type t_unit = <[unit]>;;
+type t_unit = <[unit]>;;;;
 
-type t_exn = <[exn]>;;
+type t_exn = <[exn]>;;;;
 
-type t_array = <[int array]>;;
+type t_array = <[int array]>;;;;
 
-type t_iarray = <[int iarray]>;;
+type t_iarray = <[int iarray]>;;;;
 
-type t_list = <[int list]>;;
+type t_list = <[int list]>;;;;
 
-type t_option = <[int option]>;;
+type t_option = <[int option]>;;;;
 
-type t_nativeint = <[nativeint]>;;
+type t_nativeint = <[nativeint]>;;;;
 
-type t_int32 = <[int32]>;;
+type t_int32 = <[int32]>;;;;
 
-type t_int64 = <[int64]>;;
+type t_int64 = <[int64]>;;;;
 
-type t_lazy_t = <[int lazy_t]>;;
+type t_lazy_t = <[int lazy_t]>;;;;
 
-type t_extension_constructor = <[extension_constructor]>;;
+type t_extension_constructor = <[extension_constructor]>;;;;
 
-type t_floatarray = <[floatarray]>;;
+type t_floatarray = <[floatarray]>;;;;
 
-type t_lexing_position = <[lexing_position]>;;
+type t_lexing_position = <[lexing_position]>;;;;
 
-type t_expr = <[<[int]> expr]>;;
+type t_expr = <[<[int]> expr]>;;;;
 
-type t_unboxed_float = <[float#]>;;
+type t_unboxed_float = <[float#]>;;;;
 
-type t_unboxed_nativeint = <[nativeint_u]>;;
+type t_unboxed_nativeint = <[nativeint_u]>;;;;
 
-type t_unboxed_int32 = <[int32_u]>;;
+type t_unboxed_int32 = <[int32_u]>;;;;
 
-type t_unboxed_int64 = <[int64_u]>;;
+type t_unboxed_int64 = <[int64_u]>;;;;
 
-type t_int8x16 = <[int8x16]>;;
+type t_int8x16 = <[int8x16]>;;;;
 
-type t_int16x8 = <[int16x8]>;;
+type t_int16x8 = <[int16x8]>;;;;
 
-type t_int32x4 = <[int32x4]>;;
+type t_int32x4 = <[int32x4]>;;;;
 
-type t_int64x2 = <[int64x2]>;;
+type t_int64x2 = <[int64x2]>;;;;
 
-type t_float32x4 = <[float32x4]>;;
+type t_float32x4 = <[float32x4]>;;;;
 
-type t_float64x2 = <[float64x2]>;;
+type t_float64x2 = <[float64x2]>;;;;
 
-type s0 = <[int]>;;
+type s0 = <[int]>;;;;
 
-type s1 = <[string]>;;
+type s1 = <[string]>;;;;
 
-type 'a s2 = <[$'a -> int]> expr;;
+type 'a s2 = <[$'a -> int]> expr;;;;
 
-type ('a, 'b) s3 = <[$'a -> $'b -> $'a * $'b]> expr;;
+type ('a, 'b) s3 = <[$'a -> $'b -> $'a * $'b]> expr;;;;
 
-type ('a, 'b, 'c) s4 = <[$'a list -> $'b option -> $'c]> expr;;
+type ('a, 'b, 'c) s4 = <[$'a list -> $'b option -> $'c]> expr;;;;
 
-type ('a, 'b) s5 = <[$'a -> [`A of 'b]]> expr
+type ('a, 'b) s5 = <[$'a -> [`A of 'b]]> expr;;
 [%%expect.error {|
 File "_", line 1, characters 35-37:
 Error: Type variable 'b is used inside a quotation (<[ ... ]>),
@@ -85,9 +85,9 @@ Error: Type variable 'b is used inside a quotation (<[ ... ]>),
        Hint: Consider using $'b.
 |}];;
 
-type s6 = <[string -> bool -> [`A | `B of string]]> expr;;
+type s6 = <[string -> bool -> [`A | `B of string]]> expr;;;;
 
-type s7 = $(int -> int)
+type s7 = $(int -> int);;
 [%%expect.error {|
 File "_", line 1, characters 10-23:
 Error: Splices ($) are not allowed in the initial stage,
@@ -95,9 +95,9 @@ Error: Splices ($) are not allowed in the initial stage,
        Did you forget to insert a quotation?
 |}];;
 
-type 'a t1 = 'a expr;;
+type 'a t1 = 'a expr;;;;
 
-type 'a t2 = <['a]> expr
+type 'a t2 = <['a]> expr;;
 [%%expect.error {|
 File "_", line 1, characters 15-17:
 Error: Type variable 'a is used inside a quotation (<[ ... ]>),
@@ -105,7 +105,7 @@ Error: Type variable 'a is used inside a quotation (<[ ... ]>),
        Hint: Consider using $'a.
 |}];;
 
-type 'a t3 = $'a -> $'a -> 'a expr
+type 'a t3 = $'a -> $'a -> 'a expr;;
 [%%expect.error {|
 File "_", line 1, characters 13-16:
 Error: Splices ($) are not allowed in the initial stage,
@@ -113,7 +113,7 @@ Error: Splices ($) are not allowed in the initial stage,
        Did you forget to insert a quotation?
 |}];;
 
-type 'a t4 = $'a -> $'a
+type 'a t4 = $'a -> $'a;;
 [%%expect.error {|
 File "_", line 1, characters 13-16:
 Error: Splices ($) are not allowed in the initial stage,
@@ -121,7 +121,7 @@ Error: Splices ($) are not allowed in the initial stage,
        Did you forget to insert a quotation?
 |}];;
 
-let p x = <[x]>
+let p x = <[x]>;;
 [%%expect.error {|
 File "_", line 1, characters 12-13:
 Error: Identifier x is used at file "<phrase_43>", line 1, characters 12-13,
@@ -138,9 +138,9 @@ Error: Splices ($) are not allowed in the initial stage,
        Did you forget to insert a quotation?
 |}];;
 
-let foo1 (x: 'a) = <[fun (y : $'a) -> 1]>;;
+let foo1 (x: 'a) = <[fun (y : $'a) -> 1]>;;;;
 
-let foo2 (x: 'a) = <[fun (y : 'a) -> 1]>
+let foo2 (x: 'a) = <[fun (y : 'a) -> 1]>;;
 [%%expect.error {|
 File "_", line 1, characters 30-32:
 Error: Type variable 'a is used inside a quotation (<[ ... ]>),
@@ -148,7 +148,7 @@ Error: Type variable 'a is used inside a quotation (<[ ... ]>),
        Hint: Consider using $'a.
 |}];;
 
-let foo3 (x: 'a) = <[fun (y : <['a]>) -> 1]>
+let foo3 (x: 'a) = <[fun (y : <['a]>) -> 1]>;;
 [%%expect.error {|
 File "_", line 1, characters 32-34:
 Error: Type variable 'a is used inside 2 layers of quotation (<[ ... ]>),
@@ -156,11 +156,11 @@ Error: Type variable 'a is used inside 2 layers of quotation (<[ ... ]>),
        Hint: Consider using $($'a).
 |}];;
 
-let foo4 (x: <['a]> expr) = <[fun (y : 'b) -> ($x, y)]>;;
+let foo4 (x: <['a]> expr) = <[fun (y : 'b) -> ($x, y)]>;;;;
 
-let foo5 (x: <['a]> expr) = <[fun (y : 'a) -> ($x, y)]>;;
+let foo5 (x: <['a]> expr) = <[fun (y : 'a) -> ($x, y)]>;;;;
 
-let foo6 (type a) (type b) x = <[fun (y : a) -> y]>
+let foo6 (type a) (type b) x = <[fun (y : a) -> y]>;;
 [%%expect.error {|
 File "_", line 1, characters 42-43:
 Error: Identifier a is used at file "<phrase_50>", line 1, characters 42-43,
@@ -169,9 +169,9 @@ Error: Identifier a is used at file "<phrase_50>", line 1, characters 42-43,
        outside any quotations.
 |}];;
 
-let foo7 (type a) (type b) x = <[fun (y : $a) -> y]>;;
+let foo7 (type a) (type b) x = <[fun (y : $a) -> y]>;;;;
 
-let foo7' = (fun (type a) (type b) x -> <[fun (y : $a) -> y]>) 42
+let foo7' = (fun (type a) (type b) x -> <[fun (y : $a) -> y]>) 42;;
 [%%expect.error {|
 File "_", line 1, characters 4-9:
 Error: The type of this expression, <[$('_a) -> $('_a)]> expr,
@@ -179,9 +179,9 @@ Error: The type of this expression, <[$('_a) -> $('_a)]> expr,
        (see manual section 6.1.2)
 |}];;
 
-let foo7'' () = (fun (type a) (type b) x -> <[fun (y : $a) -> y]>) 42;;
+let foo7'' () = (fun (type a) (type b) x -> <[fun (y : $a) -> y]>) 42;;;;
 
-let foo8 (type a) (type b) x = <[fun ((p, q) : $a * $b) -> ($x, (p, q))]> <["foo"]>
+let foo8 (type a) (type b) x = <[fun ((p, q) : $a * $b) -> ($x, (p, q))]> <["foo"]>;;
 [%%expect.error {|
 File "_", line 1, characters 31-73:
 Error: This expression has type <[$(a) * $(b) -> 'a * ($(a) * $(b))]> expr
@@ -196,11 +196,11 @@ Error: Type variable 'a is used outside any quotations,
        Hint: Consider using <['a]>.
 |}];;
 
-<[fun (type a) (type b) (x : a) (y : b) -> (x, y)]>;;
+<[fun (type a) (type b) (x : a) (y : b) -> (x, y)]>;;;;
 
 type t4 = A | B;;
 
-<[A]>
+<[A]>;;
 [%%expect.error {|
 File "_", line 1, characters 2-3:
 Error: Constructor A used at file "<phrase_58>", line 1, characters 2-3
@@ -211,7 +211,7 @@ Hint: Constructor A is defined outside any quotations.
 
 type t5 = int;;
 
-type s = <[t5#]>
+type s = <[t5#]>;;
 [%%expect.error {|
 File "_", line 1, characters 11-14:
 Error: Identifier t5 is used at file "<phrase_60>", line 1, characters 11-14,
@@ -236,17 +236,17 @@ type _ t_param_well_staged_gadt =
 type _ t_param_re_staged_gadt =
   | B : <['b]> expr -> <['b * 'b]> t_param_re_staged_gadt;;
 
-<[fun (x : 'a) (y : 'b) -> (x, y)]>;;
+<[fun (x : 'a) (y : 'b) -> (x, y)]>;;;;
 
-<[fun (f : 'a. 'a -> 'a) (x : 'b) -> f x]>;;
+<[fun (f : 'a. 'a -> 'a) (x : 'b) -> f x]>;;;;
 
-<[fun (f : 'a. 'a -> 'a) (x : 'a) -> f x]>;;
+<[fun (f : 'a. 'a -> 'a) (x : 'a) -> f x]>;;;;
 
-<[fun (x : 'a) (f : 'a. 'a -> 'a) -> f x]>;;
+<[fun (x : 'a) (f : 'a. 'a -> 'a) -> f x]>;;;;
 
-<[fun (f : 'a. 'a -> 'a) (g: 'b 'c. 'b list -> ('b -> 'c) -> 'c list) -> f g]>;;
+<[fun (f : 'a. 'a -> 'a) (g: 'b 'c. 'b list -> ('b -> 'c) -> 'c list) -> f g]>;;;;
 
-let bar (f : <[int -> int]>) = f 42
+let bar (f : <[int -> int]>) = f 42;;
 [%%expect.error {|
 File "_", line 1, characters 31-32:
 Error: This expression has type <[int -> int]>
@@ -256,27 +256,27 @@ Error: This expression has type <[int -> int]>
 (* The mk_pair examples exist to test whether unification behaves well when
    splices and quotations are present. *)
 
-let mk_pair x = <[$x, $x]>;;
+let mk_pair x = <[$x, $x]>;;;;
 
-mk_pair <[123]>;;
+mk_pair <[123]>;;;;
 
-mk_pair <[[]]>;;
+mk_pair <[[]]>;;;;
 
-mk_pair <[None]>;;
+mk_pair <[None]>;;;;
 
-mk_pair <[Some 123]>;;
+mk_pair <[Some 123]>;;;;
 
-mk_pair <[fun () -> 42]>;;
+mk_pair <[fun () -> 42]>;;;;
 
-mk_pair <[fun x -> x]>;;
+mk_pair <[fun x -> x]>;;;;
 
 (* Type algebra checks. *)
 
-fun (x: 'a) -> (x: <[<[<[$($($'a))]>]>]>);;
+fun (x: 'a) -> (x: <[<[<[$($($'a))]>]>]>);;;;
 
-fun (x: <[<[<[$($($'a))]>]>]>) -> (x: 'a);;
+fun (x: <[<[<[$($($'a))]>]>]>) -> (x: 'a);;;;
 
-fun (x: <[<[<[$($'a)]>]>]>) -> (x: 'a)
+fun (x: <[<[<[$($'a)]>]>]>) -> (x: 'a);;
 [%%expect.error {|
 File "_", line 1, characters 35-37:
 Error: Type variable 'a is used outside any quotations,

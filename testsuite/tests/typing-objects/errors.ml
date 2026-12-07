@@ -29,13 +29,13 @@ Error: The class type object method x : 'a * float end
        Type 'a * float is not compatible with type int
 |}]
 
-let foo = 42#m
+let foo = 42#m;;
 [%%expect.error {|
 File "_", line 1, characters 10-12:
 Error: This expression is not an object; it has type int
 |}]
 
-let foo = object (self) method foo = self#bar end
+let foo = object (self) method foo = self#bar end;;
 [%%expect.error {|
 File "_", line 1, characters 37-41:
 Error: This expression has no method bar

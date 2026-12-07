@@ -64,7 +64,7 @@ type t : value & float64 = <[#(bytes * float#)]>
 type t = <[#(bytes * float#)]>
 |}]
 
-type t : value = <[int64_u]>
+type t : value = <[int64_u]> (* should error! *)
 [%%expect.error {|
 File "_", line 1, characters 0-28:
 Error: The layout of type <[int64_u]> is bits64
@@ -85,7 +85,7 @@ type ('a : float64) t : value & float64 = <[#(bytes * $('a))]>
 type ('a : float64) t = <[#(bytes * $('a))]>
 |}]
 
-type t : value = <[$(int64_u)]>
+type t : value = <[$(int64_u)]> (* should error! *)
 [%%expect.error {|
 File "_", line 1, characters 0-31:
 Error: The layout of type int64_u is bits64
@@ -113,7 +113,7 @@ type ('a : value & float64) t : value & float64 = 'a eval
 type ('a : value & float64) t = 'a eval
 |}]
 
-type t : value = i64 eval
+type t : value = i64 eval (* should error! *)
 [%%expect.error {|
 File "_", line 1, characters 0-25:
 Error: The layout of type i64 eval is bits64

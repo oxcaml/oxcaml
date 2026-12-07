@@ -7,7 +7,7 @@
 
 module type Id = sig
   val poly_ id : 'a -> 'a
-end
+end;;
 [%%expect.type {|
 module type Id = sig val poly_ id : 'a -> 'a end
 |}];;
@@ -214,7 +214,7 @@ Error: Signature mismatch:
    [l & _] for [l] introduced by [layout_ l]. *)
 module type Id = module type of struct
   let poly_ id (x : (_ : any & any)) = x
-end
+end;;
 [%%expect.type {|
 module type Id =
   sig val id : layout_ l l0. ('a : l & l0). 'a -> 'a @@ stateless end
@@ -309,7 +309,7 @@ Error: Signature mismatch:
 
 module type Id = module type of struct
   let poly_ id (x : (_ : value & any)) = x
-end
+end;;
 [%%expect.type {|
 module type Id =
   sig val id : layout_ l. ('a : value & l). 'a -> 'a @@ stateless end

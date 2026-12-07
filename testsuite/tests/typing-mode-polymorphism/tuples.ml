@@ -72,7 +72,7 @@ Error: This value is local to the parent region but is expected to be global.
 (* They can be local using exclave_ *)
 let foo (x @ local) (y @ local) =
   let p = prod_local x y in
-  use_global (fst p)
+  use_global (fst p) (* but the elements of the product are local *)
 [%%expect.error {|
 File "_", line 2, characters 13-20:
 Error: This value is local but is expected to be global.

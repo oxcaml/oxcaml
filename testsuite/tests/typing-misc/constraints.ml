@@ -3,13 +3,13 @@
    oxpect;
 *)
 
-type 'a t = [`A of 'a t t] as 'a
+type 'a t = [`A of 'a t t] as 'a;; (* fails *)
 [%%expect.error {|
 File "_", line 1, characters 0-32:
 Error: The type abbreviation t is cyclic:
          ('a t as 'b) t as 'a contains 'b
 |}];;
-type 'a t = [`A of 'a t t]
+type 'a t = [`A of 'a t t];; (* fails *)
 [%%expect.error {|
 File "_", line 1, characters 0-26:
 Error: This recursive type is not regular.
@@ -19,23 +19,23 @@ Error: This recursive type is not regular.
          'a t t.
        All uses need to match the definition for the recursive type to be regular.
 |}];;
-type 'a t = [`A of 'a t t] constraint 'a = 'a t
+type 'a t = [`A of 'a t t] constraint 'a = 'a t;; (* fails since 4.04 *)
 [%%expect.error {|
 File "_", line 1, characters 0-47:
 Error: The definition of t contains a cycle:
          'a t as 'a contains 'a
 |}];;
-type 'a t = [`A of 'a t] constraint 'a = 'a t
+type 'a t = [`A of 'a t] constraint 'a = 'a t;; (* fails since 4.04 *)
 [%%expect.error {|
 File "_", line 1, characters 0-45:
 Error: The definition of t contains a cycle:
          'a t as 'a contains 'a
 |}];;
-type 'a t = [`A of 'a] as 'a
+type 'a t = [`A of 'a] as 'a;;
 [%%expect.type {|
 type !'a t = 'a constraint 'a = [ `A of 'a ]
 |}];;
-type 'a v = [`A of u v] constraint 'a = t and t = u and u = t
+type 'a v = [`A of u v] constraint 'a = t and t = u and u = t;; (* fails *)
 [%%expect.error {|
 File "_", line 1, characters 42-51:
 Error: The type abbreviation t is cyclic:
@@ -44,12 +44,12 @@ Error: The type abbreviation t is cyclic:
 |}];;
 
 type 'a t = 'a;;
-let f (x : 'a t as 'a) = ()
+let f (x : 'a t as 'a) = ();; (* ok *)
 [%%expect.type {|
 val f : 'a -> unit
 |}];;
 
-let f (x : 'a t) (y : 'a) = x = y
+let f (x : 'a t) (y : 'a) = x = y;;
 [%%expect.type {|
 val f : 'a t -> 'a -> bool
 |}];;
@@ -61,6 +61,7 @@ module type PR6505 = sig
   val abs : 'o is_an_object -> 'o abs
   val unabs : 'o abs -> 'o
 end
+;; (* fails *)
 [%%expect.error {|
 File "_", line 2, characters 2-44:
 Error: The definition of abs contains a cycle:
@@ -71,7 +72,7 @@ module PR6505a_old = struct
   type 'o is_an_object = < .. > as 'o
   and ('k,'l) abs = 'l constraint 'k = 'l is_an_object
   let y : ('o, 'o) abs = object end
-end
+end;;
 [%%expect.error {|
 File "_", line 2, characters 7-9:
 Error: Constraints are not satisfied in this type.
@@ -83,7 +84,7 @@ module PR6505a = struct
   type ('k,'l) abs = 'l constraint 'k = 'l is_an_object
   let y : ('o, 'o) abs = object end
 end;;
-let _ = PR6505a.y#bang
+let _ = PR6505a.y#bang;; (* fails *)
 [%%expect.error {|
 File "_", line 1, characters 8-17:
 Error: This expression has type
@@ -96,7 +97,7 @@ module PR6505b = struct
   type ('k,'l) abs = 'l constraint 'k = 'l is_an_object
   let x : ('a, 'a) abs = `Foo 6
 end;;
-let () = print_endline (match PR6505b.x with `Bar s -> s)
+let () = print_endline (match PR6505b.x with `Bar s -> s);; (* fails *)
 [%%expect.output {|
 Fatal error: exception Match_failure("<phrase_14>", 0, 23)
 [Process exit 2]
@@ -112,7 +113,7 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 
 (* #9866, #9873 *)
 
-type 'a t = 'b  constraint 'a = 'b t
+type 'a t = 'b  constraint 'a = 'b t;;
 [%%expect.error {|
 File "_", line 1, characters 0-36:
 Error: This recursive type is not regular.
@@ -123,7 +124,7 @@ Error: This recursive type is not regular.
        All uses need to match the definition for the recursive type to be regular.
 |}]
 
-type 'a t = 'b constraint 'a = ('b * 'b) t
+type 'a t = 'b constraint 'a = ('b * 'b) t;;
 [%%expect.error {|
 File "_", line 1, characters 0-42:
 Error: This recursive type is not regular.
@@ -134,13 +135,13 @@ Error: This recursive type is not regular.
        All uses need to match the definition for the recursive type to be regular.
 |}]
 
-type 'a t = 'a * 'b constraint _ * 'a = 'b t
+type 'a t = 'a * 'b constraint _ * 'a = 'b t;;
 [%%expect.error {|
 File "_", line 1, characters 0-44:
 Error: A type variable is unbound in this type declaration.
        In type 'a * 'b the variable 'b is unbound
 |}]
-type 'a t = 'a * 'b constraint 'a = 'b t
+type 'a t = 'a * 'b constraint 'a = 'b t;;
 [%%expect.error {|
 File "_", line 1, characters 0-40:
 Error: The type abbreviation t is cyclic:
@@ -148,7 +149,7 @@ Error: The type abbreviation t is cyclic:
          'a t * 'a contains 'a t
 |}]
 
-type 'a t = <a : 'a; b : 'b> constraint 'a = 'b t
+type 'a t = <a : 'a; b : 'b> constraint 'a = 'b t;;
 [%%expect.error {|
 File "_", line 1, characters 0-49:
 Error: This recursive type is not regular.
@@ -159,14 +160,14 @@ Error: This recursive type is not regular.
        All uses need to match the definition for the recursive type to be regular.
 |}]
 
-type 'a t = <a : 'a; b : 'b> constraint <a : 'a; ..> = 'b t
+type 'a t = <a : 'a; b : 'b> constraint <a : 'a; ..> = 'b t;;
 [%%expect.error {|
 File "_", line 1, characters 0-59:
 Error: A type variable is unbound in this type declaration.
        In method b: 'b the variable 'b is unbound
 |}]
 
-module rec M : sig type 'a t = 'b constraint 'a = 'b t end = M
+module rec M : sig type 'a t = 'b constraint 'a = 'b t end = M;;
 [%%expect.error {|
 File "_", line 1, characters 19-54:
 Error: This recursive type is not regular.
@@ -176,7 +177,7 @@ Error: This recursive type is not regular.
          'b t.
        All uses need to match the definition for the recursive type to be regular.
 |}]
-module rec M : sig type 'a t = 'b constraint 'a = ('b * 'b) t end = M
+module rec M : sig type 'a t = 'b constraint 'a = ('b * 'b) t end = M;;
 [%%expect.error {|
 File "_", line 1, characters 19-61:
 Error: This recursive type is not regular.
@@ -229,7 +230,7 @@ class type ['a, 'b] a = object
   constraint 'a = 'b
   constraint 'a = int * int
   constraint 'b = float * float
-end
+end;;
 [%%expect.error {|
 File "_", line 3, characters 2-31:
 Error: The class constraints are not consistent.
@@ -239,7 +240,7 @@ Error: The class constraints are not consistent.
 
 (* #11101 *)
 type ('node,'self) extension = < node: 'node; self: 'self > as 'self
-type 'ext node = < > constraint 'ext = ('ext node, 'self) extension
+type 'ext node = < > constraint 'ext = ('ext node, 'self) extension;;
 [%%expect.type {|
 type !'a node = <  >
   constraint 'a = ('a node, < node : 'a node; self : 'b > as 'b) extension
@@ -251,14 +252,14 @@ class type ['node] extension =
     method node : 'node
   end
 type 'ext node = < >
-  constraint 'ext = 'ext node #extension
+  constraint 'ext = 'ext node #extension ;;
 [%%expect.type {|
 type 'a node = <  > constraint 'a = < clone : 'a; node : 'a node; .. >
 |}]
 
 module Raise: sig val default_extension: 'a node extension as 'a end = struct
   let default_extension = failwith "Default_extension failure"
-end
+end;;
 [%%expect.type {|
 module Raise : sig val default_extension : 'a node extension as 'a end
 |}]

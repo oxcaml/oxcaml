@@ -5,10 +5,10 @@
 (* with module *)
 
 module type S = sig type t and s = t end;;
-module type S' = S with type t := int;;
+module type S' = S with type t := int;;;;
 
 module type S = sig module rec M : sig end and N : sig end end;;
-module type S' = S with module M := String;;
+module type S' = S with module M := String;;;;
 
 (* with module type *)
 (*
@@ -33,20 +33,21 @@ end;;
 type -'a t
 class type c = object method m : [ `A ] t end;;
 module M : sig val v : (#c as 'a) -> 'a end =
-  struct let v x = ignore (x :> c); x end;;
+  struct let v x = ignore (x :> c); x end;;;;
 
 (* PR#4838 *)
 
-let id = let module M = struct end in fun x -> x;;
+let id = let module M = struct end in fun x -> x;;;;
 
 (* PR#4511 *)
 
-let ko = let module M = struct end in fun _ -> ();;
+let ko = let module M = struct end in fun _ -> ();;;;
 
 (* PR#5993 *)
 
 module M : sig type -'a t = private int end =
   struct type +'a t = private int end
+;;
 [%%expect.error {|
 File "_", line 1, characters 2-37:
 Error: Signature mismatch:
@@ -67,7 +68,7 @@ Error: Signature mismatch:
 
 module type A = sig type t = X of int end;;
 type u = X of bool;;
-module type B = A with type t = u
+module type B = A with type t = u;; (* fail *)
 [%%expect.error {|
 File "_", line 1, characters 23-33:
 Error: This variant or record definition does not match that of type u
@@ -81,7 +82,7 @@ Error: This variant or record definition does not match that of type u
 (* PR#5815 *)
 (* ---> duplicated exception name is now an error *)
 
-module type S = sig exception Foo of int  exception Foo of bool end
+module type S = sig exception Foo of int  exception Foo of bool end;;
 [%%expect.error {|
 File "_", line 1, characters 42-63:
 Error: Multiple definition of the extension constructor name Foo.
@@ -91,13 +92,13 @@ Error: Multiple definition of the extension constructor name Foo.
 (* PR#6410 *)
 
 module F(X : sig end) = struct let x = 3 end;;
-F.x
+F.x;; (* fail *)
 [%%expect.error {|
 File "_", line 1, characters 0-1:
 Error: The module F is a functor, it cannot have any components
 |}];;
 
-type t = ..
+type t = ..;;
 [%%expect.error {|
 File "_", line 1, characters 0-11:
 Error: Illegal shadowing of included type t/2 by t/1.
@@ -107,7 +108,7 @@ File "_", line 1, characters 0-45:
   The class type c has no valid type if t/2 is shadowed.
 |}];;
 
-module M : sig type t += E end = struct type t += E of int end
+module M : sig type t += E end = struct type t += E of int end;;
 [%%expect.error {|
 File "_", line 1, characters 33-62:
 Error: Signature mismatch:
@@ -128,7 +129,7 @@ Error: Signature mismatch:
        File "<phrase_17>", line 1, characters 50-58: Actual declaration
 |}];;
 
-module M : sig type t += E of char end = struct type t += E of int end
+module M : sig type t += E of char end = struct type t += E of int end;;
 [%%expect.error {|
 File "_", line 1, characters 41-70:
 Error: Signature mismatch:
@@ -149,7 +150,7 @@ Error: Signature mismatch:
        File "<phrase_18>", line 1, characters 58-66: Actual declaration
 |}];;
 
-module M : sig type t += C of int end = struct type t += E of int end
+module M : sig type t += C of int end = struct type t += E of int end;;
 [%%expect.error {|
 File "_", line 1, characters 40-69:
 Error: Signature mismatch:
@@ -165,7 +166,7 @@ module M : sig
   type t += E of { x : int }
 end = struct
   type t += E of int
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:

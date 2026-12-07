@@ -6,7 +6,7 @@ type ('a, 'b) eq = Refl : ('a, 'a) eq
 
 module type S = sig
   type 'a t constraint 'a = [`Rec of 'b]
-end
+end;;
 [%%expect.type {|
 module type S = sig type 'a t constraint 'a = [ `Rec of 'b ] end
 |}]
@@ -18,7 +18,7 @@ end = struct
   type t = [`Rec of 'a] X.t as 'a
   let uniq : type a . (a, [`Rec of a] X.t) eq -> (a, t) eq =
     fun Refl -> Refl
-end
+end;; (* should fail *)
 [%%expect.error {|
 File "_", line 6, characters 16-20:
 Error: The constructor Refl has type (a, a) eq
@@ -49,7 +49,7 @@ module F (X : sig type 'a t end) = struct
   open X
   let f : type a b. (a, b t) eq -> (b, a t) eq -> (a, a t t) eq =
     fun Refl Refl -> Refl;;
-end
+end;; (* should fail *)
 [%%expect.error {|
 File "_", line 3, characters 21-25:
 Error: The constructor Refl has type (a, a) eq

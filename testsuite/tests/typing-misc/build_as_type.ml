@@ -4,7 +4,7 @@
 
 let f = function
   | ([] : int list) as x -> x
-  | _ :: _ -> assert false
+  | _ :: _ -> assert false;;
 [%%expect.type {|
 val f : int list -> int list
 |}]
@@ -14,7 +14,7 @@ let f =
     | ([] : 'a list) as x -> x
     | _ :: _ -> assert false
   in
-  f', f'
+  f', f';;
 [%%expect.type {|
 val f : ('a list -> 'a list) * ('a list -> 'a list)
 |}]
@@ -24,7 +24,7 @@ let f =
     | ([] : _ list) as x -> x
     | _ :: _ -> assert false
   in
-  f', f'
+  f', f';;
 [%%expect.type {|
 val f :
   'a ('b : any) 'c ('d : any). ('a list -> 'b list) * ('c list -> 'd list)
@@ -35,27 +35,27 @@ let f =
     | ([] : a list) as x -> x
     | _ :: _ -> assert false
   in
-  f', f'
+  f', f';;
 [%%expect.type {|
 val f : ('a list -> 'a list) * ('b list -> 'b list)
 |}]
 
-type t = [ `A | `B ]
+type t = [ `A | `B ];;
 [%%expect.type {|
 type t = [ `A | `B ]
 |}]
 
-let f = function `A as x -> x | `B -> `A
+let f = function `A as x -> x | `B -> `A;;
 [%%expect.type {|
 val f : [< `A | `B ] -> [> `A ]
 |}]
 
-let f = function (`A : t) as x -> x | `B -> `A
+let f = function (`A : t) as x -> x | `B -> `A;;
 [%%expect.type {|
 val f : t -> t
 |}]
 
-let f : t -> _ = function `A as x -> x | `B -> `A
+let f : t -> _ = function `A as x -> x | `B -> `A;;
 [%%expect.type {|
 val f : t -> [> `A ]
 |}]
@@ -67,7 +67,7 @@ let f = function
     begin match x with
     | `A -> ()
     end
-  | `B -> ()
+  | `B -> ();;
 [%%expect.warn {|
 File "_", lines 4-6, characters 4-7:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -84,7 +84,7 @@ let f = function
     | `A -> ()
     | `B -> ()
     end
-  | `B -> ()
+  | `B -> ();;
 [%%expect.type {|
 val f : t -> unit
 |}]
@@ -97,7 +97,7 @@ let f = function
     | `B -> ()
     | `C -> ()
     end
-  | `B -> ()
+  | `B -> ();;
 [%%expect.error {|
 File "_", line 5, characters 6-8:
 Error: This pattern matches values of type [? `C ]
@@ -105,7 +105,7 @@ Error: This pattern matches values of type [? `C ]
        The second variant type does not allow tag(s) `C
 |}]
 
-let f = function (`A, _ : _ * int) as x -> x
+let f = function (`A, _ : _ * int) as x -> x;;
 [%%expect.type {|
 val f : [< `A ] * int -> [> `A ] * int
 |}]
@@ -119,7 +119,7 @@ let f = function
     begin match x with
     | `A -> ()
     end
-  | `B -> ()
+  | `B -> ();;
 [%%expect.warn {|
 File "_", lines 4-6, characters 4-7:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -136,7 +136,7 @@ let f = function
     begin match x with
     | `A -> ()
     end
-  | `B -> ()
+  | `B -> ();;
 [%%expect.warn {|
 File "_", lines 4-6, characters 4-7:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.

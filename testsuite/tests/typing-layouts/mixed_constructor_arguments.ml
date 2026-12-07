@@ -281,7 +281,7 @@ type ('a : float64, 'b : immediate) t_cstr_param_record2 =
 |}];;
 
 type ('a : float64, 'b : immediate) t_cstr_param_ext2 = ..
-type ('a, 'b) t_cstr_param_ext2 += A of string * 'a * 'b
+type ('a, 'b) t_cstr_param_ext2 += A of string * 'a * 'b;;
 [%%expect.error {|
 File "_", line 1, characters 35-56:
 Error: Extensible types can't have fields of unboxed type.

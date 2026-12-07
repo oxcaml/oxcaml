@@ -13,19 +13,19 @@ type 'a ref_u = { contents : 'a }
 
 (* undefined labels *)
 type t = {x:int;y:int};;
-#{x=3;z=2}
+#{x=3;z=2};;
 [%%expect.error {|
 File "_", line 1, characters 6-7:
 Error: Unbound unboxed record field z
 |}];;
-fun #{x=3;z=2} -> ()
+fun #{x=3;z=2} -> ();;
 [%%expect.error {|
 File "_", line 1, characters 10-11:
 Error: Unbound unboxed record field z
 |}];;
 
 (* mixed labels *)
-#{x=3; contents=2}
+#{x=3; contents=2};;
 [%%expect.error {|
 File "_", line 1, characters 7-15:
 Error: The unboxed record field contents belongs to the type 'a ref_u#
@@ -34,7 +34,7 @@ Error: The unboxed record field contents belongs to the type 'a ref_u#
 
 (* private types *)
 type u = private {u:int};;
-#{u=3}
+#{u=3};;
 [%%expect.error {|
 File "_", line 1, characters 0-6:
 Error: Cannot create values of the private type u#
@@ -43,11 +43,11 @@ Error: Cannot create values of the private type u#
 (* Punning and abbreviations *)
 module M = struct
   type t = {x: int; y: int}
-end;;
+end;;;;
 
 let f #{M.x; y} = x+y;;
 let r () = #{M.x=1; y=2};;
-let z () = f (r ());;
+let z () = f (r ());;;;
 
 (* messages *)
 
@@ -73,20 +73,20 @@ Error: This unboxed record expression should be boxed instead,
 |}];;
 
 type foo = { x: int };;
-let r : foo# = #{ ZZZ.x = 2 }
+let r : foo# = #{ ZZZ.x = 2 };;
 [%%expect.error {|
 File "_", line 1, characters 18-21:
 Error: Unbound module ZZZ
 |}];;
 
-(ZZZ.X : int option)
+(ZZZ.X : int option);;
 [%%expect.error {|
 File "_", line 1, characters 1-4:
 Error: Unbound module ZZZ
 |}];;
 
 (* PR#6608 *)
-#{ true with contents = 0 }
+#{ true with contents = 0 };;
 [%%expect.error {|
 File "_", line 1, characters 0-27:
 Error: This expression has type bool which is not a unboxed record type.
@@ -94,10 +94,10 @@ Error: This expression has type bool which is not a unboxed record type.
 
 type ('a, 'b) t = { fst : 'a; snd : 'b };;
 let with_fst r fst = #{ r with fst };;
-let #{ fst;  snd} = with_fst #{ fst=""; snd="" } 2;;
+let #{ fst;  snd} = with_fst #{ fst=""; snd="" } 2;;;;
 
 (* PR#7695 *)
-type 'a t = { f : 'a; g : 'a }
+type 'a t = { f : 'a; g : 'a };;
 [%%expect.error {|
 File "_", line 1, characters 0-30:
 Error: Illegal shadowing of included type t/2 by t/3.
@@ -107,7 +107,7 @@ File "_", line 1, characters 4-12:
   The value with_fst has no valid type if t/2 is shadowed.
 |}];;
 let x () = #{ f = 12; g = 43 };;
-let foo () = let x = x () in #{x with f = "hola"}
+let foo () = let x = x () in #{x with f = "hola"};;
 [%%expect.error {|
 File "_", line 1, characters 29-49:
 Error: This expression has type string t#
@@ -116,7 +116,7 @@ Error: This expression has type string t#
 |}]
 
 (* PR#7696 *)
-let r = #{ (assert false) with contents = 1 }
+let r = #{ (assert false) with contents = 1 } ;;
 [%%expect.warn {|
 File "_", line 1, characters 8-45:
 Warning 23 [useless-record-with]: all the fields are explicitly listed in this unboxed record:

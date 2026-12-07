@@ -197,6 +197,7 @@ end = struct
   type a = [`a of string | `b]
   type t
 end
+(* CR layouts v2.8: this is fine to accept. Internal ticket 6481. *)
 [%%expect.error {|
 File "_", lines 3-6, characters 6-3:
 Error: Signature mismatch:
@@ -302,6 +303,7 @@ end = struct
   type a = < value : string >
   type t
 end
+(* CR layouts v2.8: this is fine to accept. Internal ticket 5125. *)
 [%%expect.error {|
 File "_", lines 3-6, characters 6-3:
 Error: Signature mismatch:
@@ -436,6 +438,8 @@ module M : sig
 end = struct
   type t
 end
+(* CR layouts v2.8: this should be accepted because module types should be best
+   (once we start giving them proper kinds). Internal ticket 5126 *)
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:

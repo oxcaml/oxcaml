@@ -173,6 +173,8 @@ let foo (t : ('a : value mod contended portable) option @ contended nonportable)
   use_uncontended t;
   use_portable t
 
+(* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
+
 let foo (type a : value mod contended portable) (t : a option @ once) =
   use_many t
 [%%expect.error {|
@@ -833,10 +835,12 @@ Error: This value is nonportable but is expected to be portable.
 type ('a : immutable_data) t : value mod contended with 'a
 
 type 'a t_test = 'a t require_contended
+(* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
 
 let foo (t : int t @ contended) = use_uncontended t
 
 let foo (t : _ t @ contended) = use_uncontended t
+(* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
 
 let foo (t : int t @ nonportable) = use_portable t
 [%%expect.error {|
@@ -848,6 +852,7 @@ Error: This value is nonportable but is expected to be portable.
 type ('a, 'b) t : value mod contended with 'a with 'b
 
 type t_test = (int, int) t require_contended
+(* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
 
 type ('a, 'b) t_test = ('a, 'b) t require_contended
 [%%expect.error {|
@@ -940,6 +945,7 @@ type 'a t = 'a u
 let foo (t : int t @ nonportable) = use_portable t
 
 let foo (t : _ t @ nonportable) = use_portable t
+(* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
 
 let foo (t : int t @ aliased) = use_unique t
 [%%expect.error {|

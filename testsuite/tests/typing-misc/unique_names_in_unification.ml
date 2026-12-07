@@ -6,7 +6,7 @@ let x = A
 module M = struct
   type t = B
   let f: t -> t = fun B -> x
-end
+end;;
 [%%expect.error {|
 File "_", line 2, characters 27-28:
 Error: The value x has type t/2 but an expression was expected of type t/1
@@ -23,7 +23,7 @@ module N = struct
      type t = C
   end
   let f : M.t -> M.t = fun M.C -> y
-end
+end;;
 [%%expect.error {|
 File "_", line 4, characters 34-35:
 Error: The value y has type M/2.t but an expression was expected of type
@@ -43,7 +43,7 @@ File "_", line 1, characters 0-10:
 File "_", line 1, characters 4-5:
   The value x has no valid type if t/2 is shadowed.
 |}]
-let f: t -> t = fun D -> x
+let f: t -> t = fun D -> x;;
 [%%expect.error {|
 File "_", line 1, characters 25-26:
 Error: The value x has type t/2 but an expression was expected of type t/1
@@ -55,10 +55,10 @@ Error: The value x has type t/2 but an expression was expected of type t/1
 
 type ttt
 type ttt = A of ttt | B of uuu
-and uuu  = C of uuu | D of ttt
+and uuu  = C of uuu | D of ttt;;
 
 type nonrec ttt = X of ttt
-let x: ttt = let rec y = A y in y
+let x: ttt = let rec y = A y in y;;
 [%%expect.error {|
 File "_", line 1, characters 32-33:
 Error: The value y has type ttt/2 but an expression was expected of type

@@ -6,6 +6,7 @@ type _ t = I : int t;;
 let f (type a) (x : a t) (y : int) =
   match x, y with
   | I, (_:a) -> ()
+;;
 [%%expect.type {|
 val f : 'a t -> int -> unit
 |}]
@@ -14,6 +15,7 @@ type ('a, 'b) eq = Refl : ('a, 'a) eq;;
 let ok (type a b) (x : (a, b) eq) =
   match x, [] with
   | Refl, [(_ : a) | (_ : b)] -> []
+;;
 [%%expect.error {|
 File "_", line 2, characters 4-29:
 Error: This pattern matches values of type (a, b) eq * a list
@@ -24,6 +26,7 @@ let fails (type a b) (x : (a, b) eq) =
   match x, [] with
   | Refl, [(_ : a) | (_ : b)] -> []
   | Refl, [(_ : b) | (_ : a)] -> []
+;;
 [%%expect.error {|
 File "_", line 2, characters 4-29:
 Error: This pattern matches values of type (a, b) eq * a list
@@ -32,7 +35,7 @@ Error: This pattern matches values of type (a, b) eq * a list
 |}]
 
 (* branches must be unified! *)
-let x = match [] with ["1"] -> 1 | [1.0] -> 2 | [1] -> 3 | _ -> 4
+let x = match [] with ["1"] -> 1 | [1.0] -> 2 | [1] -> 3 | _ -> 4;;
 [%%expect.error {|
 File "_", line 1, characters 35-40:
 Error: This pattern matches values of type float list

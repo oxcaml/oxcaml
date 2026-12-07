@@ -383,7 +383,7 @@ let capture_in_object utup = object
   val f = fun () ->
     let #(x,y) = utup in
     x + y
-end
+end;;
 [%%expect.error {|
 File "_", line 2, characters 17-21:
 Error: The value utup has type ('a : value_or_null)
@@ -501,7 +501,7 @@ let capture_in_object utup = object
   val f = fun () ->
     let #{ x; y } = utup in
     x + y
-end
+end;;
 [%%expect.error {|
 File "_", line 2, characters 20-24:
 Error: The value utup has type ('a : value_or_null)
@@ -1137,7 +1137,7 @@ class product_instance_variable x =
   let sum = let #(a,b) = x in a + b in
   object
     method y = sum
-  end
+  end;;
 [%%expect.error {|
 File "_", line 1, characters 25-26:
 Error: The value x has type ('a : value)
@@ -1154,7 +1154,7 @@ class product_instance_variable x =
   let sum = let #{ a; b } = x in a + b in
   object
     method y = sum
-  end
+  end;;
 [%%expect.error {|
 File "_", line 1, characters 28-29:
 Error: The value x has type ('a : value)
@@ -1173,7 +1173,7 @@ class product_instance_variable x =
   let s = let #{ a } = x in a in
   object
     method y = s
-  end
+  end;;
 
 (*****************************************)
 (* Test 14: No lazy unboxed products yet *)

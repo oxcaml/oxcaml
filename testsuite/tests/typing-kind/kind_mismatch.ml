@@ -5,7 +5,7 @@
 (** Error messages for kind mismatches. *)
 
 module T0 : sig type t end = struct type t = unit end
-type t0 = T0.t = { a0 : int }
+type t0 = T0.t = { a0 : int };;
 [%%expect.error {|
 File "_", line 1, characters 0-29:
 Error: This variant or record definition does not match that of type T0.t
@@ -13,7 +13,7 @@ Error: This variant or record definition does not match that of type T0.t
 |}]
 
 type t2a = ..
-type t2b = t2a = A2 | B2
+type t2b = t2a = A2 | B2;;
 [%%expect.error {|
 File "_", line 1, characters 0-24:
 Error: This variant or record definition does not match that of type t2a

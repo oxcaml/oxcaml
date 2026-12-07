@@ -56,7 +56,7 @@ let combine_ts #{ f = _f1; i = i1 } #{ f = f2; i = _i2 } =
 let unboxed_product = #{ f = #3.14; i = 0 }
 
 ;;
-#{ f = #3.14; i = 0}
+#{ f = #3.14; i = 0};;
 
 type m_record = #{ i1 : int }
 module M = struct
@@ -92,7 +92,7 @@ type ('a : any) only_any = #{ v : 'a }
 let oa = #{ v = 42 }
 
 ;;
-#{ i1 = 1 }
+#{ i1 = 1 };;
 
 (* Accessing inner products *)
 
@@ -290,7 +290,7 @@ let f (x : < m: 'a. ([< `Foo of int & float] as 'a) -> unit>)
          : < m: 'a. ([< `Foo of int & float] as 'a) -> unit> = x;;
 
 type t = #{ x : 'a. ([< `Foo of int & float ] as 'a) -> unit };;
-let f t = #{ x = t.#x }
+let f t = #{ x = t.#x };;
 
 module Bad : sig
   type t = #{ i : int ; a: (<x:'a> as 'a) }
@@ -450,13 +450,13 @@ module M : sig
   type t = private #{ x : int; y : bool }
 end = struct
   type t = #{ x : int; y : bool }
-end
+end;;
 
 module M : sig
   type t = #{ x : int; y : bool }
 end = struct
   type t = private #{ x : int; y : bool }
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -478,7 +478,7 @@ module M : sig
   type t = #{ x : int }
 end = struct
   type t = private #{ x : int; y : bool }
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -499,7 +499,7 @@ module M : sig
   type t = #{ x : int; y : bool }
 end = struct
   type t = private #{ x : int }
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:

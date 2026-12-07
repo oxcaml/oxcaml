@@ -15,6 +15,7 @@ let partition_map f xs =
 
 let f xs : (int list * int list) = partition_map (fun x -> if x then `Left ()
 else `Right ()) xs
+;;
 [%%expect.error {|
 File "_", line 1, characters 69-77:
 Error: This constructor has type [> `Left of unit ]
@@ -50,6 +51,7 @@ let a b =
       | _ -> assert false)
 
 end
+;;
 [%%expect.error {|
 File "_", lines 7-26, characters 6-3:
 Error: Signature mismatch:
