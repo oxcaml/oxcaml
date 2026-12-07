@@ -342,6 +342,10 @@
          module = "string_semigroup.ml";
          ocamlc.byte;
 
+         (* CR-someday zqian: The arguments of [-instantiate] belong in
+            [all_modules], not [flags], but ocamltest takes every word of
+            [all_modules] to be a file name. Applies to all [-instantiate]
+            steps under [templates]. *)
          module = "";
          flags = "-instantiate monoid_of_semigroup.cmo String_semigroup";
          program = "monoid_of_semigroup-String_semigroup.cmo";
