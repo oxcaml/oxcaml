@@ -7317,6 +7317,24 @@ let add_zero_alloc_attribute expr attributes =
     end
   | _ -> expr
 
+(* Runs [type_sexp], which types [sexp], in the scope of [sexp]'s warning
+   attributes, recovering from typing errors when that is enabled. *)
+let with_type_expect_recovery env sexp ty_expected_explained type_sexp =
+  let save_part =
+    if !Clflags.typing_recovery then None
+    else Some (fun e -> Cmt_format.Partial_expression e)
+  in
+  Typing_recovery_state.with_saved_types ?save_part (fun () ->
+      try Builtin_attributes.warning_scope sexp.pexp_attributes type_sexp
+      with exn when !Clflags.typing_recovery
+                 && Typing_recovery.is_recoverable exn ->
+        Typing_recovery.erroneous_type_register ty_expected_explained.ty;
+        let loc = sexp.pexp_loc in
+        create_typing_recovery_error_node loc env ty_expected_explained.ty
+          ~attributes:(Typing_recovery_state.recovery_attributes
+                         sexp.pexp_attributes)
+    )
+
 let rec type_exp ?recarg ?(overwrite=No_overwrite) ?is_lpoly env
     expected_mode sexp =
   (* We now delegate everything to type_expect *)
@@ -7336,24 +7354,9 @@ and check_layout_args_empty ~loc ~env layout_args ctx =
 
 and type_expect ?recarg ?(overwrite=No_overwrite) ?is_lpoly env
       (expected_mode : expected_mode) sexp ty_expected_explained =
-  let save_part =
-    if !Clflags.typing_recovery then None
-    else Some (fun e -> Cmt_format.Partial_expression e)
-  in
-  Typing_recovery_state.with_saved_types ?save_part (fun () ->
-      try
-        Builtin_attributes.warning_scope sexp.pexp_attributes
-          (fun () ->
-             type_expect_ ?recarg ~overwrite ?is_lpoly env expected_mode
-               sexp ty_expected_explained)
-      with exn when !Clflags.typing_recovery
-                 && Typing_recovery.is_recoverable exn ->
-        Typing_recovery.erroneous_type_register ty_expected_explained.ty;
-        let loc = sexp.pexp_loc in
-        create_typing_recovery_error_node loc env ty_expected_explained.ty
-          ~attributes:(Typing_recovery_state.recovery_attributes
-                         sexp.pexp_attributes)
-    )
+  with_type_expect_recovery env sexp ty_expected_explained (fun () ->
+    type_expect_ ?recarg ~overwrite ?is_lpoly env expected_mode sexp
+      ty_expected_explained)
 
 (* Locally abstract types bound by a [let poly_] are given layout variables;
    [is_lpoly] tracks whether that applies. *)
