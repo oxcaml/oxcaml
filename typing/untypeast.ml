@@ -22,6 +22,15 @@ open Ast_helper
 
 module T = Typedtree
 
+type ident_namespace =
+  | Value
+  | Type
+  | Module
+  | Module_type
+  | Class
+  | Class_type
+  | Extension_constructor
+
 type mapper = {
   attribute: mapper -> T.attribute -> attribute;
   attributes: mapper -> T.attribute list -> attribute list;
@@ -42,6 +51,9 @@ type mapper = {
   expr: mapper -> T.expression -> expression;
   extension_constructor: mapper -> T.extension_constructor
                          -> extension_constructor;
+  ident:
+    mapper -> ident_namespace -> Path.t -> Longident.t Location.loc
+    -> Longident.t Location.loc;
   include_declaration: mapper -> T.include_declaration -> include_declaration;
   include_description: mapper -> T.include_description -> include_description;
   jkind_declaration: mapper -> T.jkind_declaration -> jkind_declaration;
@@ -100,6 +112,11 @@ let rec lident_of_path =
   | Path.Pextra_ty (p, _) -> lident_of_path p
 
 let map_loc sub {loc; txt} = {loc = sub.location sub loc; txt}
+
+let constructor_lid sub lid (cstr : Data_types.constructor_description) =
+  match cstr.cstr_tag with
+  | Extension path -> sub.ident sub Extension_constructor path lid
+  | Ordinary _ | Null -> lid
 
 (** Extract the [n] patterns from the case of a letop *)
 let rec extract_letop_patterns n pat =
@@ -174,7 +191,7 @@ let open_description sub od =
   let attrs = sub.attributes sub od.open_attributes in
   Opn.mk ~loc ~attrs
     ~override:od.open_override
-    (snd od.open_expr)
+    (let path, lid = od.open_expr in sub.ident sub Module path lid)
 
 let open_declaration sub od =
   let loc = sub.location sub od.open_loc in
@@ -323,7 +340,7 @@ let type_extension sub tyext =
   Te.mk ~attrs
     ~params:(List.map (type_parameter sub) tyext.tyext_params)
     ~priv:tyext.tyext_private
-    (map_loc sub tyext.tyext_txt)
+    (map_loc sub (sub.ident sub Type tyext.tyext_path tyext.tyext_txt))
     (List.map (sub.extension_constructor sub) tyext.tyext_constructors)
 
 let type_exception sub tyexn =
@@ -341,8 +358,9 @@ let extension_constructor sub ext =
     let args = constructor_arguments sub args in
     let ret = Option.map (sub.typ sub) ret in
     Te.constructor ~loc ~attrs name (Pext_decl (vs, args, ret))
-  | Text_rebind (_p, lid) ->
-    Te.constructor ~loc ~attrs name (Pext_rebind (map_loc sub lid))
+  | Text_rebind (p, lid) ->
+    Te.constructor ~loc ~attrs name
+      (Pext_rebind (map_loc sub (sub.ident sub Extension_constructor p lid)))
 
 let jkind_declaration _sub decl =
   { pjkind_name = decl.jkind_name;
@@ -361,14 +379,15 @@ let pattern : type k . _ -> k T.general_pattern -> _ = fun sub pat ->
     | { pat_extra=[Tpat_unpack, _, _attrs];
         pat_desc = Tpat_var { name; _ }; _ } ->
         Ppat_unpack { name with txt = Some name.txt }
-    | { pat_extra=[Tpat_type (_path, lid), _, _attrs]; _ } ->
-        Ppat_type (map_loc sub lid)
+    | { pat_extra=[Tpat_type (path, lid), _, _attrs]; _ } ->
+        Ppat_type (map_loc sub (sub.ident sub Type path lid))
     | { pat_extra= (Tpat_constraint (ct, modes), _, _attrs) :: rem; _ } ->
         let modes = Typemode.untransl_mode modes in
         Ppat_constraint (sub.pat sub { pat with pat_extra=rem },
                          Option.map (sub.typ sub) ct, modes)
-    | { pat_extra = (Tpat_open (_path, lid, _env), _, _attrs) :: rem; _ } ->
-        Ppat_open (lid, sub.pat sub { pat with pat_extra=rem })
+    | { pat_extra = (Tpat_open (path, lid, _env), _, _attrs) :: rem; _ } ->
+        Ppat_open (sub.ident sub Module path lid,
+                   sub.pat sub { pat with pat_extra=rem })
     | _ ->
     match pat.pat_desc with
       Tpat_any -> Ppat_any
@@ -403,7 +422,8 @@ let pattern : type k . _ -> k T.general_pattern -> _ = fun sub pat ->
         Ppat_unboxed_tuple
           (List.map (fun (label, p, _) -> label, sub.pat sub p) list,
            Closed)
-    | Tpat_construct (lid, _, _, args, vto) ->
+    | Tpat_construct (lid, cstr, _, args, vto) ->
+        let lid = constructor_lid sub lid cstr in
         let tyo =
           match vto with
             None -> None
@@ -556,7 +576,8 @@ let expression sub exp =
   let attrs = sub.attributes sub exp.exp_attributes in
   let desc =
     match exp.exp_desc with
-      Texp_ident { lid; _ } -> Pexp_ident (map_loc sub lid)
+      Texp_ident { path; lid; _ } ->
+        Pexp_ident (map_loc sub (sub.ident sub Value path lid))
     | Texp_apply_layout (exp, _) -> (sub.expr sub exp).pexp_desc
     | Texp_constant cst -> Pexp_constant (constant cst)
     | Texp_let (rec_flag, list, exp) ->
@@ -687,8 +708,8 @@ let expression sub exp =
     | Texp_unboxed_tuple list ->
         Pexp_unboxed_tuple
           (List.map (fun (lbl, e, _) -> lbl, sub.expr sub e) list)
-    | Texp_construct (lid, _, _, args, _) ->
-        Pexp_construct (map_loc sub lid,
+    | Texp_construct (lid, cstr, _, args, _) ->
+        Pexp_construct (map_loc sub (constructor_lid sub lid cstr),
           (match args with
               [] -> None
           | [ (_, arg) ] -> Some (sub.expr sub arg)
@@ -757,7 +778,8 @@ let expression sub exp =
             Tmeth_name name -> mkloc name loc
           | Tmeth_val id -> mkloc (Ident.name id) loc
           | Tmeth_ancestor(id, _) -> mkloc (Ident.name id) loc)
-    | Texp_new (_path, lid, _, _) -> Pexp_new (map_loc sub lid)
+    | Texp_new (path, lid, _, _) ->
+        Pexp_new (map_loc sub (sub.ident sub Class path lid))
     | Texp_instvar (_, path, name) ->
       Pexp_ident ({loc = sub.location sub name.loc ; txt = lident_of_path path})
     | Texp_mutvar id ->
@@ -795,7 +817,8 @@ let expression sub exp =
         Pexp_letop {let_; ands; body }
     | Texp_unreachable ->
         Pexp_unreachable
-    | Texp_extension_constructor (lid, _) ->
+    | Texp_extension_constructor (lid, path) ->
+        let lid = sub.ident sub Extension_constructor path lid in
         Pexp_extension ({ txt = "ocaml.extension_constructor"; loc },
                         PStr [ Str.eval ~loc
                                  (Exp.construct ~loc (map_loc sub lid) None)
@@ -866,7 +889,8 @@ let binding_op sub bop pat =
   {pbop_op; pbop_pat; pbop_exp; pbop_loc}
 
 let package_type sub pack =
-  { ppt_path = map_loc sub pack.tpt_txt;
+  { ppt_path =
+      map_loc sub (sub.ident sub Module_type pack.tpt_path pack.tpt_txt);
     ppt_cstrs = List.map (fun (s, ct) -> (s, sub.typ sub ct)) pack.tpt_cstrs;
     ppt_attrs = [];
     ppt_loc = sub.location sub pack.tpt_txt.loc }
@@ -936,7 +960,7 @@ let module_substitution sub ms =
   let attrs = sub.attributes sub ms.ms_attributes in
   Ms.mk ~loc ~attrs
     (map_loc sub ms.ms_name)
-    (map_loc sub ms.ms_txt)
+    (map_loc sub (sub.ident sub Module ms.ms_manifest ms.ms_txt))
 
 let include_infos f sub incl =
   let loc = sub.location sub incl.incl_loc in
@@ -974,10 +998,12 @@ let module_type (sub : mapper) mty =
   let loc = sub.location sub mty.mty_loc in
   let attrs = sub.attributes sub mty.mty_attributes in
   match mty.mty_desc with
-    Tmty_ident (_path, lid) ->
-      Mty.mk ~loc ~attrs (Pmty_ident (map_loc sub lid))
-  | Tmty_alias (_path, lid) ->
-      Mty.mk ~loc ~attrs (Pmty_alias (map_loc sub lid))
+    Tmty_ident (path, lid) ->
+      Mty.mk ~loc ~attrs
+        (Pmty_ident (map_loc sub (sub.ident sub Module_type path lid)))
+  | Tmty_alias (path, lid) ->
+      Mty.mk ~loc ~attrs
+        (Pmty_alias (map_loc sub (sub.ident sub Module path lid)))
   | Tmty_signature sg ->
       Mty.mk ~loc ~attrs (Pmty_signature (sub.signature sub sg))
   | Tmty_functor (arg, mtype2, mmode2) ->
@@ -991,16 +1017,19 @@ let module_type (sub : mapper) mty =
           List.map (sub.with_constraint sub) list))
   | Tmty_typeof mexpr ->
     Mty.mk ~loc ~attrs (Pmty_typeof (sub.module_expr sub mexpr))
-  | Tmty_strengthen (mtype, _path, lid) ->
+  | Tmty_strengthen (mtype, path, lid) ->
       Mty.mk ~loc ~attrs
-        (Pmty_strengthen (sub.module_type sub mtype, map_loc sub lid))
+        (Pmty_strengthen
+           (sub.module_type sub mtype,
+            map_loc sub (sub.ident sub Module path lid)))
 
 let with_constraint sub (_path, lid, cstr) =
   match cstr with
   | Twith_type decl ->
       Pwith_type (map_loc sub lid, sub.type_declaration sub decl)
-  | Twith_module (_path, lid2) ->
-      Pwith_module (map_loc sub lid, map_loc sub lid2)
+  | Twith_module (path, lid2) ->
+      Pwith_module
+        (map_loc sub lid, map_loc sub (sub.ident sub Module path lid2))
   | Twith_modtype mty ->
       let mty = sub.module_type sub mty in
       Pwith_modtype (map_loc sub lid,mty)
@@ -1008,8 +1037,9 @@ let with_constraint sub (_path, lid, cstr) =
       Pwith_jkind (map_loc sub lid, sub.jkind_declaration sub jd)
   | Twith_typesubst decl ->
      Pwith_typesubst (map_loc sub lid, sub.type_declaration sub decl)
-  | Twith_modsubst (_path, lid2) ->
-      Pwith_modsubst (map_loc sub lid, map_loc sub lid2)
+  | Twith_modsubst (path, lid2) ->
+      Pwith_modsubst
+        (map_loc sub lid, map_loc sub (sub.ident sub Module path lid2))
   | Twith_modtypesubst mty ->
       let mty = sub.module_type sub mty in
       Pwith_modtypesubst (map_loc sub lid, mty)
@@ -1024,7 +1054,8 @@ let module_expr (sub : mapper) mexpr =
         sub.module_expr sub m
     | _ ->
         let desc = match mexpr.mod_desc with
-            Tmod_ident (_p, lid) -> Pmod_ident (map_loc sub lid)
+            Tmod_ident (p, lid) ->
+              Pmod_ident (map_loc sub (sub.ident sub Module p lid))
           | Tmod_structure st -> Pmod_structure (sub.structure sub st)
           | Tmod_functor (arg, mexpr, _) ->
               Pmod_functor
@@ -1050,9 +1081,9 @@ let class_expr sub cexpr =
   let loc = sub.location sub cexpr.cl_loc in
   let attrs = sub.attributes sub cexpr.cl_attributes in
   let desc = match cexpr.cl_desc with
-    | Tcl_constraint ( { cl_desc = Tcl_ident (_path, lid, tyl); _ },
+    | Tcl_constraint ( { cl_desc = Tcl_ident (path, lid, tyl); _ },
                        None, _, _, _ ) ->
-        Pcl_constr (map_loc sub lid,
+        Pcl_constr (map_loc sub (sub.ident sub Class path lid),
           List.map (sub.typ sub) tyl)
     | Tcl_structure clstr -> Pcl_structure (sub.class_structure sub clstr)
 
@@ -1089,8 +1120,9 @@ let class_type sub ct =
   let attrs = sub.attributes sub ct.cltyp_attributes in
   let desc = match ct.cltyp_desc with
       Tcty_signature csg -> Pcty_signature (sub.class_signature sub csg)
-    | Tcty_constr (_path, lid, list) ->
-        Pcty_constr (map_loc sub lid, List.map (sub.typ sub) list)
+    | Tcty_constr (path, lid, list) ->
+        Pcty_constr (map_loc sub (sub.ident sub Class_type path lid),
+                     List.map (sub.typ sub) list)
     | Tcty_arrow (arg_label, ct, cl) ->
         Pcty_arrow (label arg_label, sub.typ sub ct, sub.class_type sub cl)
     | Tcty_open (od, e) ->
@@ -1135,14 +1167,15 @@ let core_type sub ct =
     | Ttyp_unboxed_tuple list ->
         Ptyp_unboxed_tuple
           (List.map (fun (l, typ) -> l, sub.typ sub typ) list)
-    | Ttyp_constr (_path, lid, list) ->
-        Ptyp_constr (map_loc sub lid,
+    | Ttyp_constr (path, lid, list) ->
+        Ptyp_constr (map_loc sub (sub.ident sub Type path lid),
           List.map (sub.typ sub) list)
     | Ttyp_object (list, o) ->
         Ptyp_object
           (List.map (sub.object_field sub) list, o)
-    | Ttyp_class (_path, lid, list) ->
-        Ptyp_class (map_loc sub lid, List.map (sub.typ sub) list)
+    | Ttyp_class (path, lid, list) ->
+        Ptyp_class (map_loc sub (sub.ident sub Class_type path lid),
+                    List.map (sub.typ sub) list)
     | Ttyp_alias (_, None, None) ->
         Misc.fatal_error "anonymous alias without layout annotation in Untypeast"
     | Ttyp_alias (ct, s, jkind) ->
@@ -1153,7 +1186,8 @@ let core_type sub ct =
         let bound_vars = List.map (var_jkind ~loc) list in
         Ptyp_poly (bound_vars, sub.typ sub ct)
     | Ttyp_package pack -> Ptyp_package (sub.package_type sub pack)
-    | Ttyp_open (_path, mod_ident, t) -> Ptyp_open (mod_ident, sub.typ sub t)
+    | Ttyp_open (path, mod_ident, t) ->
+        Ptyp_open (sub.ident sub Module path mod_ident, sub.typ sub t)
     | Ttyp_quote t -> Ptyp_quote (sub.typ sub t)
     | Ttyp_splice t -> Ptyp_splice (sub.typ sub t)
     | Ttyp_repr (list, ct) ->
@@ -1248,6 +1282,8 @@ let class_field sub cf =
 
 let location _sub l = l
 
+let ident _sub _ns _path lid = lid
+
 let default_mapper =
   {
     attribute = attribute;
@@ -1275,6 +1311,7 @@ let default_mapper =
     type_extension = type_extension;
     type_exception = type_exception;
     extension_constructor = extension_constructor;
+    ident = ident;
     value_description = value_description;
     pat = pattern;
     expr = expression;
