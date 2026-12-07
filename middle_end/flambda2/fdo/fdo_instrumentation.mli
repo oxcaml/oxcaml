@@ -26,29 +26,21 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-module FC = Fdo_counter
+(** Handles inserting FDO counters for calls and switch arms of a function. The
+    functions provided are called during the translation from Lambda. *)
 
-type t =
-  { naming_context : Fdo_function_naming.Context.t;
-    function_ : FC.Function.t;
-    body_hash : FC.Body_hash.t
-  }
+type t
 
-let toplevel compilation_unit module_initializer =
-  { naming_context = Fdo_function_naming.Context.toplevel compilation_unit;
-    function_ = Fdo_function_naming.toplevel_function compilation_unit;
-    body_hash = Fdo_body_hash.of_toplevel module_initializer
-  }
+(** Create the instrumentation context for the given function. *)
+val create :
+  function_:Fdo_counter.Function.t -> body_hash:Fdo_counter.Body_hash.t -> t
 
-let enter_function t ~binder fn =
-  let function_, naming_context =
-    Fdo_function_naming.of_function t.naming_context ~binder fn
-  in
-  { naming_context; function_; body_hash = Fdo_body_hash.of_function fn }
+(** The counters of the entry edge of the function, with its body hash. *)
+val entry_annotation : t -> Fdo_annotation.With_body_hash.t
 
-let entry_annotation t =
-  let annotation =
-    Fdo_annotation.of_list
-      [t.function_ |> FC.Position.create_function_entry |> FC.of_position]
-  in
-  Fdo_annotation.With_body_hash.create ~annotation ~body_hash:(Some t.body_hash)
+(** The counter of a call of the source program ([Lapply] or [Lsend]) at the
+    given location. *)
+val call : t -> Lambda.scoped_location -> Fdo_counter.t
+
+(** The counters of the given number of new branch edges of a construct. *)
+val branches : t -> int -> Fdo_annotation.t array
