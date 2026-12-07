@@ -119,6 +119,44 @@ val register_symbol : t -> ?loc:Parse_info.t -> Symbol.t -> Jsir.Var.t -> t
     compilation unit of the symbol is recorded as an import. *)
 val external_symbol_var : t -> Symbol.t -> t * Jsir.Var.t
 
+(** Whether [code_id] is in [reachable_names] (its metadata is in [.cmx] and
+    other units may refer to it). *)
+val is_code_reachable : t -> Code_id.t -> bool
+
+(** Mark [code_id] so [to_program_exn] exports its [Jsir.Code] under its linkage
+    name (matching [Jsir.External_code]). No-op for external code or code not in
+    [reachable_names]. *)
+val export_code : t -> Code_id.t -> t
+
+type code =
+  { code_var : Jsir.Var.t;
+        (** Bound to [Jsir.Code] for this unit, or [Jsir.External_code] for
+            another unit. *)
+    arity : int;  (** Number of parameters, excluding the closure. *)
+    loc : Parse_info.t option
+        (** Source location for the closures of this code. *)
+  }
+
+val find_code : t -> Code_id.t -> code option
+
+(** Declare a fresh code variable for an undeclared code ID (raises if already
+    declared). Current-unit code may be declared before its [Jsir.Code] is bound
+    and confirmed with [define_code_exn]. External code binds a
+    [Jsir.External_code] in the entry prelude and records the unit as an import.
+*)
+val declare_code :
+  t -> Code_id.t -> arity:int -> loc:Parse_info.t option -> t * code
+
+(** Mark a declared current-unit code ID as bound to its [Jsir.Code]. Raises if
+    undeclared, external, or already defined. *)
+val define_code_exn : t -> Code_id.t -> t
+
+(** A wasm_of_ocaml code variable of [arity] parameters (excluding the closure)
+    that raises when called, bound once per arity in the entry prelude. Used for
+    closures never called indirectly (deleted code, or code whose arity differs
+    from its function slot). *)
+val invalid_code_var : t -> arity:int -> t * Jsir.Var.t
+
 (** Record that [bound_var], a variable created ahead of its definition, refers
     to [defining_var]. All instances of [bound_var] will later be substituted
     with [defining_var] (or following the chain of aliases if [defining_var] is
@@ -147,6 +185,7 @@ type program =
   }
 
 (** Create a [program] with the blocks in the result, including the current
-    block. This function raises if there are still blocks being worked on, or
-    there is a reserved address that has not been used yet. *)
+    block. This function raises if there are still blocks being worked on, if
+    there is a reserved address that has not been used yet, or if a code ID was
+    declared but not defined. *)
 val to_program_exn : t -> program
