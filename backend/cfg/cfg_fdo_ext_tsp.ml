@@ -68,7 +68,6 @@ let backward_distance = 640
 (* The maximum size of a chain for splitting it at every position. *)
 let chain_split_threshold = 128
 
-(* The maximum size of a chain. *)
 let max_chain_size = 4096
 
 let eps = 1e-8
@@ -265,7 +264,6 @@ let layout ~(blocks : (Label.t * int * int64) array)
         add_edge (chain a) b edge;
         add_edge (chain b) a edge)
     jumps;
-  (* The jumps within a chain. *)
   let internal_jumps (c : chain) =
     Array.fold_left
       (fun acc node ->

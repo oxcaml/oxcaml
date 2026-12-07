@@ -424,8 +424,6 @@ let reorder_blocks_random ppf_dump cl =
     pass_dump_cfg_if ppf_dump Oxcaml_flags.dump_cfg
       "After reorder_blocks_random" cl
 
-(* With -fdo-profile, the execution counts of the function's blocks: printed
-   with -dfdo, and laying out the blocks with -fdo-reorder-blocks. *)
 let fdo_layout ppf_dump cl =
   match Oxcaml_flags.fdo_profile () with
   | None -> cl
