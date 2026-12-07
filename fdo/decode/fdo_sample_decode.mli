@@ -62,22 +62,11 @@ type t
 
 val create : Fdo_metadata_decode.t -> t
 
-(** Interprets one sample, starting with an unknown dynamic context. Branches
-    are most recent first. The code from the target of a branch to the source of
-    the next executed sequentially: its fallthrough actions apply. The source of
-    a taken branch applies its taken actions; the edges of an indirect jump
-    count only when it lands at their target.
-
-    The oldest branch only sets up the state: its actions change the dynamic
-    context but count nothing, and its target starts the first sequential range.
-    Samples that overlap by one branch, as the tests' emulator writes them, then
-    count everything once.
-
-    A call pushes a frame of dynamic context only when its source and target
-    code are available ([code_byte] reads the executable's code at link-time
-    addresses). An x86 RET at the source of a branch unwinds to the frame of the
-    matching return address. Leaving the executable's annotated code other than
-    by an instrumented call discards the dynamic context. *)
+(** Interprets one sample ([branches], most recent first), calling [f] on each
+    counted stack. It starts with an unknown dynamic context, and its oldest
+    branch only sets up the state, counting nothing: consecutive samples that
+    overlap by one branch count each branch once. [code_byte] reads the
+    executable's code at link-time addresses. *)
 val process_sample :
   ?trace:(Trace_event.t -> unit) ->
   t ->

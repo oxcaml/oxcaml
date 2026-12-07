@@ -26,17 +26,13 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(*= Decodes a Linux perf profile of an OxCaml executable compiled with
-    -fdo-metadata, sampled with LBR branch stacks:
+(*= Decodes an LBR perf profile of an executable compiled with -fdo-metadata:
 
       perf record -e cycles:u -j any,u -- ./prog
       oxcaml-fdo-decode -dump-trace -perf-data perf.data -binary ./prog
 
-    The samples can also be read from the captured output of perf script
-    (-perf-script-output), as the tests' emulator writes it. -dump-trace prints the decisions the decoder takes for each
-    sample (see [Fdo_sample_decode]); -dump-metadata prints the metadata
-    itself. Positions are stored as hashes, so the dumps print hashes unless
-    the executable was compiled with -fdo-metadata-names. *)
+    Dumps print position hashes unless the executable was compiled with
+    -fdo-metadata-names. *)
 
 module Elf_info = Fdo_decode.Elf_info
 module Fdo_metadata_decode = Fdo_decode.Fdo_metadata_decode

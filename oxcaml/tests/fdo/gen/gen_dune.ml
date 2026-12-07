@@ -103,12 +103,12 @@ let diff ~platform name =
       field "deps" (atoms [output; corrected]);
       field "action" [field "diff" (atoms [output; corrected])] ]
 
-(* CI jobs set flags in OCAMLPARAM, which override those of the command line,
-   and configure the compiler with other defaults (poll insertion,
-   AddressSanitizer, stack checks inserted on the Cfg). The tests whose expected
-   output depends on the flags clear OCAMLPARAM and turn these defaults off,
-   when compiling and when linking (which compiles the startup code); the others
-   ([ci_flags]) run with them, so that each CI configuration checks them. *)
+(* CI jobs set flags in OCAMLPARAM, which override the command line, and build
+   the compiler with other defaults (poll insertion, AddressSanitizer, Cfg stack
+   checks). The tests whose output depends on them clear OCAMLPARAM and turn the
+   defaults off, when compiling and when linking (which compiles the startup
+   code). The others ([ci_flags]) keep them, so that each CI configuration
+   checks them. *)
 let fixed_flags ~ci_flags =
   if ci_flags
   then []
