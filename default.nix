@@ -39,8 +39,7 @@ let
   # js_of_ocaml is built on top of ppxlib.
   needsPpxlibSources = withAstDependentLibs || withJsoo;
 
-  # Select stdenv based on whether asan is enabled
-  stdenv = if addressSanitizer then pkgs.clangStdenv else pkgs.stdenv;
+  stdenv = pkgs.clangStdenv;
 
   # Build configure flags based on features
   configureFlags =
@@ -189,12 +188,10 @@ let
 
   # nixpkgs does not yet provide an OCaml 5.4 package set at the pinned
   # revision, so construct one around the compiler used to bootstrap OxCaml.
-  # Pin the plain pkgs.stdenv for this compiler rather than the variant
-  # stdenv: a clangStdenv-built compiler records `clang` as its C compiler,
-  # which isn't on PATH when the scope's packages build under the default gcc
-  # stdenv (e.g. findlib's `ocamlc -custom` link of ocamlfind). Pinning also
-  # keeps the dev-tool closure identical across oxcaml variants, so they share
-  # cached builds.
+  # Build this compiler with the plain pkgs.stdenv rather than clangStdenv: a
+  # clangStdenv-built compiler records `clang` as its C compiler, which isn't
+  # on PATH when the scope's packages build under nixpkgs' default stdenv, gcc
+  # on Linux (e.g. findlib's `ocamlc -custom` link of ocamlfind).
   bootOcamlPackages =
     let
       ocaml = mkBootOcaml_5_4_0 pkgs.stdenv;
@@ -752,6 +749,8 @@ let
 
       nativeBuildInputs = [
         bootOcamlPackages.ocaml
+        # The bootstrap compiler runs the C compiler that built it, by name.
+        bootOcamlPackages.ocaml.stdenv.cc
         bootOcamlPackages.findlib
         dune
       ];
