@@ -61,5 +61,6 @@
   (alias_rec js_of_ocaml/compiler/tests-oxcaml/runtest)
   (alias_rec js_of_ocaml/compiler/tests-oxcaml/runtest-js)
   (alias_rec js_of_ocaml/compiler/tests-oxcaml/runtest-wasm)
+  (alias js_of_ocaml/compiler/tests-flambda-closures/check-flambda-closures)
   (alias_rec js_of_ocaml/lib/tests/runtest-js)
   (alias_rec js_of_ocaml/lib/tests/runtest-wasm)))
