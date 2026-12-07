@@ -2245,10 +2245,9 @@ let define_fdo_alias (fundecl : Linear.fundecl) =
     | None, _ | _, None -> ()
     | Some profile, Some function_ ->
       if
-        Int64.compare
-          (Fdo_profile.recorded_count profile
-             (Fdo_counter.function_entry function_))
-          0L
+        Float.compare
+          (Fdo_profile.count profile (Fdo_counter.function_entry function_))
+            .lower 0.
         > 0
       then (
         let alias =
