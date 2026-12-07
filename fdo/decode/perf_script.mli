@@ -60,13 +60,11 @@ val foreign : int64
 (** Raised, with a message, on malformed input. *)
 exception Malformed of string
 
-(** Reads the output of
-    [perf script -F pid,period,brstack --show-mmap-events --show-task-events],
-    translating its addresses to link-time addresses of [executable] with the
-    mmap and task events. Samples are delivered in order, as they are: the
-    decoder needs the execution order of their branches to track calls. Raises
-    [Malformed] on malformed input, and if the profile never maps [executable].
-*)
+(** Reads
+    [perf script -F pid,period,brstack --show-mmap-events --show-task-events]
+    output, delivering samples in order with addresses translated to link-time
+    addresses of [executable]. Raises [Malformed] on bad input or if
+    [executable] is never mapped. *)
 val iter_channel :
   executable:Executable.t -> In_channel.t -> f:(Sample.t -> unit) -> unit
 

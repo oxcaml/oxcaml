@@ -1,45 +1,24 @@
-/* A minimal in-process emulator of Linux perf sampling with LBR branch stacks,
-   for testing FDO profile decoding in a hardware-independent and deterministic
-   way (x86-64 Linux only).
-
-   The primitive
+/* An in-process emulator of Linux perf sampling with LBR branch stacks, for
+   testing FDO profile decoding deterministically (x86-64 Linux only).
 
      external trace : append:bool -> string -> (unit -> 'a) -> 'a
        = "caml_singlestep_trace"
 
-   runs a closure with the x86 trap flag set, single-stepping the thread and
-   recording the taken branches it executes. Every LBR_DEPTH branches, a sample
-   is written to the named file (truncated first unless [append]) in the format
-   of "perf script -F pid,period,brstack --show-mmap-events --show-task-events":
-   the pid, the period (always 1) and the branch stack, most recent branch
-   first. The file starts with the mmap events of the executable's code, as
-   perf records them, so that the decoder translates the addresses as it does
-   those of perf:
+   runs a closure single-stepped with the x86 trap flag, recording the branches
+   that decoding the previous instruction shows to be taken. Every LBR_DEPTH
+   branches, it writes a sample to the named file (truncated first unless
+   [append]), after the mmap events of the executable, in the format of
+   "perf script -F pid,period,brstack --show-mmap-events --show-task-events",
+   which oxcaml-fdo-decode reads with -perf-script-output.
 
-     <pid> PERF_RECORD_MMAP2 <pid>/<pid>: [0x<start>(0x<size>) @ 0x<offset> 00:00 0 0]: r-xp <path>
-     <pid> 1 0x<from>/0x<to>/P/-/-/0//NON_SPEC_CORRECT_PATH 0x<from>/0x<to>/...
+   Consecutive samples overlap by one branch, as the decoder only sets up its
+   state from the oldest branch of a sample, so every branch counts once. Only
+   the branches from or to OCaml code ([caml_code_segments]) are recorded: those
+   in the C runtime, libc or the vDSO depend on how the program was built and
+   where it runs.
 
-   oxcaml-fdo-decode consumes this via -perf-script-output. Consecutive samples
-   overlap by one branch: the decoder only uses the oldest branch of a sample
-   to set up its state (the code from its target to the next branch executed
-   sequentially), so every branch and every straight-line stretch between two
-   branches is counted exactly once. The branches left over at the end of the
-   trace form a last, shorter sample.
-
-   Taken branches are recognized by decoding the previously executed instruction
-   just enough to detect control transfers: conditional jumps have fixed
-   lengths, so their fallthrough address is known, and calls, returns and
-   unconditional jumps always transfer.
-
-   Only the branches from or to OCaml code (the segments of
-   [caml_code_segments]) are recorded. Those within the C runtime, libc or the
-   vDSO depend on how the program was built and where it runs, and would shift
-   the boundaries of the samples. The decoder sees what runs between a call into
-   C and the return from it as a stretch of unannotated code.
-
-   Only intended for testing: taking two signals per executed instruction is
-   orders of magnitude slower than hardware sampling, and only the calling
-   thread is traced. */
+   Taking two signals per instruction, this is orders of magnitude slower than
+   hardware sampling, and it only traces the calling thread. */
 
 #define _GNU_SOURCE
 #include <fcntl.h>

@@ -26,14 +26,12 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(* The output of perf script -F pid,period,brstack --show-mmap-events
-   --show-task-events has a line per sample or event:
+(*= Output of [perf script -F pid,period,brstack --show-mmap-events
+    --show-task-events] (omitting [ip] suppresses call chains):
 
-   sample: <pid> <period> <entry>... most recent entry first entry:
-   0x<from>/0x<to>/<flag>... the flags vary with the perf version and are
-   ignored event: <pid> PERF_RECORD_<kind> ... see [Event]
-
-   Without the ip field, perf prints no call chains. *)
+      sample: <pid> <period> <entry>...     (most recent first)
+      entry:  0x<from>/0x<to>/<flag>...     (flags ignored)
+      event:  <pid> PERF_RECORD_<kind> ...  (see [Event]) *)
 
 exception Malformed of string
 
@@ -85,13 +83,10 @@ module Mapping = struct
     else None
 end
 
-(* The mappings of the executable in every process seen so far. A
-   position-independent executable is loaded at an address chosen at run time,
-   separately in every process, so the sampled addresses differ from the
-   link-time ones of the metadata. The mmap and task events say where each
-   process mapped which part of the file, and every address is translated to the
-   link-time address of the same byte of the executable. Addresses in other code
-   (the C library, the kernel) become [foreign]. *)
+(* The executable's mappings in each process, from the mmap and task events.
+   They translate the runtime addresses of samples, which differ per process for
+   a position-independent executable, to link-time addresses; addresses outside
+   the executable become [foreign]. *)
 module Processes = struct
   module Pid_tbl = Hashtbl.Make (Int)
 
@@ -138,14 +133,14 @@ let drop_prefix ~prefix s =
          (String.length s - String.length prefix))
   else None
 
-(* The parts of an event line (perf script --show-mmap-events
-   --show-task-events), without its leading pid:
+(*= Event lines (after the leading pid):
 
-   PERF_RECORD_MMAP2 pid/tid: [0xstart(0xsize) @ 0xpgoff ...]: perms path
-   PERF_RECORD_MMAP pid/tid: [0xstart(0xsize) @ 0xpgoff]: perms path
-   PERF_RECORD_FORK(pid:tid):(ppid:ptid) PERF_RECORD_COMM exec: name:pid/tid
+      PERF_RECORD_MMAP2 pid/tid: [0xstart(0xsize) @ 0xpgoff ...]: perms path
+      PERF_RECORD_MMAP pid/tid: [0xstart(0xsize) @ 0xpgoff]: perms path
+      PERF_RECORD_FORK(pid:tid):(ppid:ptid)
+      PERF_RECORD_COMM exec: name:pid/tid
 
-   The others (COMM without exec, EXIT, ...) carry nothing needed here. *)
+    Other events (non-exec COMM, EXIT, ...) are ignored. *)
 module Event = struct
   let fail line = fail "cannot parse perf event %S" line
 
@@ -222,7 +217,6 @@ module Event = struct
     |> Option.value ~default:()
 end
 
-(* The line without its first token, the pid. *)
 let after_pid line =
   let line = String.trim line in
   match String.index_opt line ' ' with
