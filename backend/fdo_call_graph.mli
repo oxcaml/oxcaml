@@ -26,18 +26,11 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** The call graph profile handed to the linker for function reordering: the
-    SHT_LLVM_CALL_GRAPH_PROFILE section (".llvm.call_graph_profile"), by which
-    lld sorts the functions of the executable without needing any flag (the
-    algorithm is chosen by --call-graph-profile-sort, cdsort by default). Its
-    entries are (caller, callee, weight), with the caller and callee named by
-    relocations against symbols, so that the linker skips unknown symbols and
-    the section never reaches the output.
-
-    The edges come from the build that uses the profile ([Cfg_fdo_call_graph]).
-    Callees that the profile names by entry position are referenced by an alias
-    symbol ([alias_symbol]), which the callee's compilation unit defines at its
-    entry when the profile knows the function. *)
+(** The call graph profile for linker-driven function reordering: the
+    [".llvm.call_graph_profile"] section, by whose (caller, callee, weight)
+    entries lld sorts the functions. Callees named by entry position are
+    referenced by {!alias_symbol}, which the callee's compilation unit defines
+    when the profile knows the function. *)
 
 module Callee : sig
   type t =
