@@ -276,7 +276,7 @@ let reserve_symbols ~env symbols =
       To_jsir_env.add_symbol_without_registering env symbol (Jsir.Var.fresh ()))
     symbols env
 
-let translate ~env ~res ~translate_body bound_static consts =
+let translate_for_js ~env ~res ~translate_body bound_static consts =
   let symbols = Bound_static.symbols_being_defined bound_static in
   let env = reserve_symbols ~env symbols in
   let env, res =
@@ -331,3 +331,207 @@ let translate ~env ~res ~translate_body bound_static consts =
       symbols res
   in
   env, res
+
+(* For wasm_of_ocaml, [Jsir.Code] is closed, so intra-group dependencies arise
+   only through block fields and live value slots of sets of closures. *)
+module Explicit_closures = struct
+  type definition =
+    | Closure of Symbol.t Function_slot.Lmap.t * Set_of_closures.t
+    | Block of Symbol.t * Static_const.t
+
+  let definitions consts bound_static =
+    Static_const_group.match_against_bound_static consts bound_static ~init:[]
+      ~code:(fun acc _ _ -> acc)
+      ~deleted_code:(fun acc _ -> acc)
+      ~set_of_closures:(fun acc ~closure_symbols soc ->
+        Closure (closure_symbols, soc) :: acc)
+      ~block_like:(fun acc symbol const -> Block (symbol, const) :: acc)
+    |> List.rev |> Array.of_list
+
+  let symbols_defined_by definition =
+    match definition with
+    | Block (symbol, _) -> [symbol]
+    | Closure (closure_symbols, _) -> Function_slot.Lmap.data closure_symbols
+
+  let symbols_defined_by_all definitions indices =
+    List.concat_map
+      (fun index -> symbols_defined_by definitions.(index))
+      indices
+
+  let build_indices definitions =
+    let indices = ref Symbol.Map.empty in
+    Array.iteri
+      (fun index definition ->
+        List.iter
+          (fun symbol -> indices := Symbol.Map.add symbol index !indices)
+          (symbols_defined_by definition))
+      definitions;
+    !indices
+
+  let add_dependencies ~indices free_names deps =
+    Symbol.Set.fold
+      (fun symbol deps ->
+        match Symbol.Map.find_opt symbol indices with
+        | None -> deps
+        | Some index -> Numbers.Int.Set.add index deps)
+      (Name_occurrences.symbols free_names)
+      deps
+
+  let dependencies ~env ~indices definition =
+    match definition with
+    | Block (_, const) ->
+      add_dependencies ~indices
+        (Static_const.free_names const)
+        Numbers.Int.Set.empty
+    | Closure (_, soc) ->
+      Value_slot.Map.fold
+        (fun slot simple deps ->
+          match To_jsir_env.value_slot_offset env slot with
+          | None -> deps (* dead value slot, not stored *)
+          | Some _ -> add_dependencies ~indices (Simple.free_names simple) deps)
+        (Set_of_closures.value_slots soc)
+        Numbers.Int.Set.empty
+
+  let emit_closure ~env ~res definition =
+    match definition with
+    | Block _ -> res
+    | Closure (closure_symbols, soc) ->
+      To_jsir_set_of_closures.static_explicit_set_of_closures ~env ~res
+        ~closure_symbols soc
+
+  let is_ready ~graph ~in_cycle ~emitted definitions index =
+    Numbers.Int.Set.for_all
+      (fun dep ->
+        (not (Numbers.Int.Set.mem dep in_cycle))
+        || Numbers.Int.Set.mem dep emitted
+        || match definitions.(dep) with Block _ -> true | Closure _ -> false)
+      (Numbers.Int.Map.find index graph)
+
+  let rec emit_closures_of_cycle ~env ~res ~graph ~in_cycle ~emitted definitions
+      closures =
+    match
+      List.partition (is_ready ~graph ~in_cycle ~emitted definitions) closures
+    with
+    | [], [] -> res
+    | [], _ :: _ ->
+      Misc.fatal_errorf
+        "Flambda invariant violated (see [Bound_static.create]): a cycle \
+         between the names bound by a group of static constants must go \
+         through at least one code ID, but these sets of closures depend on \
+         each other through their value slots only:@ %a"
+        (Format.pp_print_list ~pp_sep:Format.pp_print_space Symbol.print)
+        (symbols_defined_by_all definitions closures)
+    | (_ :: _ as ready), not_ready ->
+      let res, emitted =
+        List.fold_left
+          (fun (res, emitted) index ->
+            ( emit_closure ~env ~res definitions.(index),
+              Numbers.Int.Set.add index emitted ))
+          (res, emitted) ready
+      in
+      emit_closures_of_cycle ~env ~res ~graph ~in_cycle ~emitted definitions
+        not_ready
+
+  let emit_cycle ~env ~res ~graph definitions indices =
+    let symbols_in_cycle =
+      symbols_defined_by_all definitions indices |> Symbol.Set.of_list
+    in
+    let blocks, closures =
+      List.partition_map
+        (fun index : (_, _) Either.t ->
+          match definitions.(index) with
+          | Block (symbol, const) -> Left (symbol, const)
+          | Closure _ -> Right index)
+        indices
+    in
+    let res =
+      List.fold_left
+        (fun res (symbol, const) ->
+          To_jsir_static_const.preallocate_block_like ~env ~res
+            ~symbols_in_cycle symbol const)
+        res blocks
+    in
+    let res =
+      emit_closures_of_cycle ~env ~res ~graph
+        ~in_cycle:(Numbers.Int.Set.of_list indices)
+        ~emitted:Numbers.Int.Set.empty definitions closures
+    in
+    List.fold_left
+      (fun res (symbol, const) ->
+        To_jsir_static_const.initialise_block_like ~env ~res ~symbols_in_cycle
+          symbol const)
+      res blocks
+
+  let emit_component ~env ~res ~graph definitions (component : SCC.component) =
+    match component with
+    | No_loop index -> (
+      match definitions.(index) with
+      | Block (symbol, const) ->
+        To_jsir_static_const.block_like ~env ~res symbol const
+      | Closure _ as definition -> emit_closure ~env ~res definition)
+    | Has_loop indices ->
+      emit_cycle ~env ~res ~graph definitions (List.sort Int.compare indices)
+
+  let bind_code ~env ~res ~translate_body bound_static consts =
+    Static_const_group.match_against_bound_static consts bound_static ~init:res
+      ~code:(fun res code_id code ->
+        To_jsir_static_const.explicit_code ~env ~res ~translate_body ~code_id
+          code)
+      ~deleted_code:(fun res _ -> res)
+      ~set_of_closures:(fun res ~closure_symbols:_ _ -> res)
+      ~block_like:(fun res _ _ -> res)
+
+  let emit_definitions ~env ~res bound_static consts =
+    let definitions = definitions consts bound_static in
+    let indices = build_indices definitions in
+    let graph =
+      Array.to_list definitions
+      |> List.mapi (fun index definition ->
+          index, dependencies ~env ~indices definition)
+    in
+    let components =
+      SCC.stable_connected_components_sorted_from_roots_to_leaf graph
+    in
+    let graph = Numbers.Int.Map.of_list graph in
+    (* Edges point to dependencies, so visit leaves first. *)
+    Array.fold_right
+      (fun component res ->
+        emit_component ~env ~res ~graph definitions component)
+      components res
+
+  let closure_symbol_locs ~env ~res bound_static consts =
+    Static_const_group.match_against_bound_static consts bound_static
+      ~init:(Symbol.Map.empty, res)
+      ~code:(fun acc _ _ -> acc)
+      ~deleted_code:(fun acc _ -> acc)
+      ~set_of_closures:(fun (locs, res) ~closure_symbols soc ->
+        let closure_locs, res =
+          To_jsir_set_of_closures.explicit_closure_symbol_locs ~env ~res
+            ~closure_symbols soc
+        in
+        Symbol.Map.disjoint_union locs closure_locs, res)
+      ~block_like:(fun acc _ _ -> acc)
+
+  let translate ~env ~res ~translate_body bound_static consts =
+    let symbols = Bound_static.symbols_being_defined bound_static in
+    let env = reserve_symbols ~env symbols in
+    (* Bind all code first; code refers only to symbols and other code, which
+       are static names. *)
+    let res = bind_code ~env ~res ~translate_body bound_static consts in
+    let res = emit_definitions ~env ~res bound_static consts in
+    let closure_locs, res = closure_symbol_locs ~env ~res bound_static consts in
+    let res =
+      Symbol.Set.fold
+        (fun symbol res ->
+          let loc = Symbol.Map.find_opt symbol closure_locs in
+          To_jsir_env.register_symbol_exn env ~res ?loc symbol)
+        symbols res
+    in
+    env, res
+end
+
+let translate ~env ~res ~translate_body bound_static consts =
+  match Clflags.jsir_target_exn () with
+  | Js -> translate_for_js ~env ~res ~translate_body bound_static consts
+  | Wasm ->
+    Explicit_closures.translate ~env ~res ~translate_body bound_static consts

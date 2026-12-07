@@ -436,3 +436,106 @@ let code ~env ~res ~translate_body ~code_id code =
           ~res body
       in
       env, res)
+
+(* Mirror [To_jsir_set_of_closures.name_closure] for code variables under
+   [-g]. *)
+let name_code code_id code_var =
+  if Flambda_features.debug ()
+  then
+    let name = Code_id.name code_id in
+    if not (String.equal name "fn" || String.starts_with ~prefix:"fn[" name)
+    then Jsir.Var.set_name code_var name
+
+let define_explicit_code ~res code_id code =
+  let res, (jsir_code : To_jsir_result.code) =
+    match To_jsir_result.find_code res code_id with
+    | Some jsir_code -> res, jsir_code
+    | None -> To_jsir_env.declare_code ~res code_id (Code0.code_metadata code)
+  in
+  let res = To_jsir_result.define_code_exn res code_id in
+  name_code code_id jsir_code.code_var;
+  (* Other units must call this code via [Apply_code] (see
+     [To_jsir.is_called_as_code]), so export it. *)
+  let res =
+    if To_jsir_env.closures_cannot_be_applied (Code0.code_metadata code)
+    then To_jsir_result.export_code res code_id
+    else res
+  in
+  res, jsir_code
+
+let explicit_code_params ~env ~code_id ~arity bound_params ~my_closure
+    ~is_my_closure_used =
+  let params, env_with_params =
+    To_jsir_shared.bound_parameters ~env bound_params
+  in
+  if List.compare_length_with params arity <> 0
+  then
+    Misc.fatal_errorf "The code %a has %d parameters, but its arity is %d"
+      Code_id.print code_id (List.length params) arity;
+  let closure = Jsir.Var.fresh () in
+  (* Leave [my_closure] unbound when unused so any accidental reference fails
+     during translation; direct calls omit the closure in that case (see
+     [To_jsir.closure_of_direct_call]). *)
+  let env_with_params =
+    if is_my_closure_used
+    then To_jsir_env.set_my_closure env_with_params my_closure closure
+    else env_with_params
+  in
+  params, closure, env_with_params
+
+let start_explicit_code_body ~res code ~code_var ~loc ~params ~closure =
+  let hint = To_jsir_shared.closure_hint (Code0.code_metadata code) ~params in
+  let res, addr = To_jsir_result.reserve_address res in
+  let expr : Jsir.expr =
+    Code
+      { params = params @ [closure];
+        cont = addr, [];
+        hint;
+        loc;
+        (* Patched by [To_jsir_result.to_program_exn] once all exports are
+           known. *)
+        export = None
+      }
+  in
+  let res = To_jsir_result.add_instr_exn res (Let (code_var, expr)) in
+  let res = To_jsir_result.new_block_with_addr_exn res ~addr ~params:[] in
+  To_jsir_result.add_event_exn res (Code0.dbg code) ~pos:`Start
+
+let explicit_code ~env ~res ~translate_body ~code_id code =
+  let params_and_body = Code0.params_and_body code in
+  Flambda.Function_params_and_body.pattern_match params_and_body
+    ~f:(fun
+        ~return_continuation
+        ~exn_continuation
+        bound_params
+        ~body
+        ~my_closure
+        ~is_my_closure_used:_
+        ~my_alloc_mode:_
+        ~my_depth:_
+        ~free_names_of_body:_
+      ->
+      let res, ({ code_var; arity; loc } : To_jsir_result.code) =
+        define_explicit_code ~res code_id code
+      in
+      let params, closure, env_with_params =
+        explicit_code_params ~env ~code_id ~arity bound_params ~my_closure
+          ~is_my_closure_used:(Code0.is_my_closure_used code)
+      in
+      let res =
+        start_explicit_code_body ~res code ~code_var ~loc ~params ~closure
+      in
+      let env_with_params =
+        To_jsir_env.enter_function_body env_with_params ~return_continuation
+          ~exn_continuation
+      in
+      let env_with_params =
+        if To_jsir_env.is_code_body_exported env ~res code_id
+        then To_jsir_env.enter_exported_code env_with_params
+        else env_with_params
+      in
+      let _env_with_params, res =
+        (* Throw away the environment after translating the body *)
+        translate_body ~env:env_with_params ~res body
+      in
+      res)
