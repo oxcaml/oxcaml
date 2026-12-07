@@ -156,7 +156,8 @@ let memory_chunk_of_non_scannable_kind kind : Cmm.memory_chunk =
   match memory_chunk_of_kind kind with
   | Word_val -> Word_int
   | ( Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
-    | Thirtytwo_unsigned | Thirtytwo_signed | Word_int | Single _ | Double
+    | Thirtytwo_unsigned | Thirtytwo_signed | Word_int | Word_static_block
+    | Word_code_pointer | Word_out_of_heap_data_pointer | Single _ | Double
     | Onetwentyeight_unaligned | Onetwentyeight_aligned | Twofiftysix_unaligned
     | Twofiftysix_aligned | Fivetwelve_unaligned | Fivetwelve_aligned
     | Word_mask ) as mem ->
@@ -211,7 +212,7 @@ let rec const ~dbg cst =
   | Tagged_immediate i ->
     targetint ~dbg (tag_targetint (Target_ocaml_int.to_targetint Sixty_four i))
   | Naked_float32 f ->
-    float32 ~dbg (Numeric_types.Float32_by_bit_pattern.to_float f)
+    float32 ~dbg (Numeric_types.Float32_by_bit_pattern.to_bits f)
   | Naked_float f -> float ~dbg (Numeric_types.Float_by_bit_pattern.to_float f)
   | Naked_int8 i -> int32 ~dbg (Int32.of_int (Numeric_types.Int8.to_int i))
   | Naked_int16 i -> int32 ~dbg (Int32.of_int (Numeric_types.Int16.to_int i))
@@ -286,7 +287,7 @@ let rec const_static cst : Cmm.data_item list =
        add the padding otherwise subsequent values will be misaligned. If this
        code is ever used on big-endian systems (which seems unlikely), this
        needs checking. (It should be fine so long as a 32-bit load is used.) *)
-    [cfloat32 (Numeric_types.Float32_by_bit_pattern.to_float f); cint32 0l]
+    [cfloat32 (Numeric_types.Float32_by_bit_pattern.to_bits f); cint32 0l]
   | Naked_int32 i ->
     (* Just in case of future big endian support, this is also written
        explicitly in two halves. *)
@@ -356,19 +357,39 @@ let simple_list ?consider_inlining_effectful_expressions ~dbg env res l =
   in
   List.rev args, free_vars, env, res, effs
 
-let bound_parameters_aux ~f env l =
-  let flambda_vars = Bound_parameters.vars_and_uids l in
+let bound_parameters_aux ~f ~needed_by_phantom_let env l =
+  let flambda_vars =
+    List.map
+      (fun bp ->
+        let var, debug_uid = Bound_parameter.var_and_uid bp in
+        var, debug_uid, ~needed_by_phantom_let:(needed_by_phantom_let var))
+      (Bound_parameters.to_list l)
+  in
   let env, cmm_vars = To_cmm_env.create_bound_parameters env flambda_vars in
   let vars =
     List.map2 (fun v v' -> v, f v') cmm_vars (Bound_parameters.to_list l)
   in
   env, vars
 
-let continuation_bound_parameters env l =
-  bound_parameters_aux ~f:param_machtype_of_kinded_parameter env l
+let continuation_bound_parameters env l ~num_occurrences_of_params =
+  let needed_by_phantom_let var =
+    Num_occurrences.By_name_mode.needed_by_phantom_let
+      (Option.value ~default:Num_occurrences.By_name_mode.zero
+         (Variable.Map.find_opt var num_occurrences_of_params))
+      var
+  in
+  bound_parameters_aux ~f:param_machtype_of_kinded_parameter
+    ~needed_by_phantom_let env l
 
-let function_bound_parameters env l =
-  bound_parameters_aux ~f:machtype_of_kinded_parameter env l
+let function_bound_parameters env l ~free_names_of_body =
+  let needed_by_phantom_let var =
+    match (free_names_of_body : _ Or_unknown.t) with
+    | Unknown -> false
+    | Known free_names ->
+      Name_occurrences.variable_needed_by_phantom_let free_names var
+  in
+  bound_parameters_aux ~f:machtype_of_kinded_parameter ~needed_by_phantom_let
+    env l
 
 let invalid res ~message =
   let message_sym, res =

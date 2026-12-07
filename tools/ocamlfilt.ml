@@ -48,9 +48,9 @@ module Structured = struct
       (string, int) Either.t =
     match item with
     | Compilation_unit s | Module s | Class s | Function s -> Left s
-    | Anonymous_function (l, c, f) ->
-      Left (format_anonymous_location "fn" l c f)
-    | Anonymous_module (l, c, f) -> Left (format_anonymous_location "mod" l c f)
+    | Anonymous_function n -> Left (Printf.sprintf "fn_{%d}" n)
+    | Anonymous_module n -> Left (Printf.sprintf "mod_{%d}" n)
+    | Lazy n -> Left (Printf.sprintf "lazy_{%d}" n)
     | Partial_function (l, c, f) ->
       Left (format_anonymous_location "partial" l c f)
     (* Inline_marker: the function body was specialized (copied) into the
@@ -335,6 +335,14 @@ let symbols_ref = ref []
 
 let codecops_ref = ref []
 
+let print_version () =
+  Format.printf "ocamlfilt, version %s@." Sys.ocaml_version;
+  exit 0
+
+let print_version_num () =
+  Format.printf "%s@." Sys.ocaml_version;
+  exit 0
+
 let specs =
   [ ( "--format",
       Arg.String
@@ -360,7 +368,9 @@ let specs =
     ( "--decode",
       Arg.Unit (fun () -> codecops_ref := Decode :: !codecops_ref),
       " Decode input as an identifier, instead of demangling; can be pipelined \
-       with --encode to round-trip" ) ]
+       with --encode to round-trip" );
+    ("-version", Arg.Unit print_version, " Print version and exit");
+    ("-vnum", Arg.Unit print_version_num, " Print version number and exit") ]
 
 let () =
   Arg.parse specs (fun s -> symbols_ref := !symbols_ref @ [s]) usage_msg;

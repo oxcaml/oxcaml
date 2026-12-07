@@ -363,12 +363,13 @@ and method_privacy =
      0 <= may_pos <= pos
      0 <= may_weak <= may_neg <= neg
      0 <= inj
+     0 <= may_noncontractive
    may_pos/may_neg mean possible positive/negative occurrences;
      thus, may_pos + may_neg = invariant
    Additionally, the following implications are valid
      pos => inj
      neg => inj
-   Examples:
+   Examples (all of which are also may_noncontractive):
      type 'a t        : may_pos + may_neg
      type +'a t       : may_pos
      type -'a t       : may_neg
@@ -387,32 +388,46 @@ and method_privacy =
 
 module Variance = struct
   type t = int
-  type f = May_pos | May_neg | May_weak | Inj | Pos | Neg | Inv
+  type f =
+    | May_pos | May_neg | May_weak | May_noncontractive
+    | Inj | Pos | Neg | Inv
   let single = function
     | May_pos -> 1
     | May_neg -> 2 + 4
     | May_weak -> 4
-    | Inj -> 8
-    | Pos -> 16 + 8 + 1
-    | Neg -> 32 + 8 + 4 + 2
-    | Inv -> 63
+    | May_noncontractive -> 8
+    | Inj -> 16
+    | Pos -> 32 + 16 + 1
+    | Neg -> 64 + 16 + 4 + 2
+    | Inv -> 127
   let union v1 v2 = v1 lor v2
   let inter v1 v2 = v1 land v2
+  let subtract v1 v2 = v1 land (lnot v2)
   let subset v1 v2 = (v1 land v2 = v1)
   let eq (v1 : t) v2 = (v1 = v2)
   let set x v = union v (single x)
+  let unset x v = subtract v (single x)
   let set_if b x v = if b then set x v else v
   let mem x = subset (single x)
   let null = 0
-  let unknown = 7
+  let unknown = 15
   let full = single Inv
-  let covariant = single Pos
-  let contravariant = single Neg
+  let covariant = union (single Pos) (single May_noncontractive)
+  let contravariant = union (single Neg) (single May_noncontractive)
   let swap f1 f2 v v' =
     set_if (mem f2 v) f1 (set_if (mem f1 v) f2 v')
   let conjugate v =
-    let v' = inter v (union (single Inj) (single May_weak)) in
+    let v' =
+      inter v
+        (union (single Inj)
+           (union (single May_weak) (single May_noncontractive)))
+    in
     swap Pos Neg v (swap May_pos May_neg v v')
+  let contractive v = unset May_noncontractive v
+
+  let contractive_if_rectypes_enabled vari =
+    if !Clflags.recursive_types then contractive vari else vari
+
   let compose v1 v2 =
     if mem Inv v1 && mem Inj v2 then full else
     let mp =
@@ -420,15 +435,18 @@ module Variance = struct
     and mn =
       mem May_pos v1 && mem May_neg v2 || mem May_neg v1 && mem May_pos v2
     and mw = mem May_weak v1 && v2 <> null || v1 <> null && mem May_weak v2
+    and mnc = mem May_noncontractive v1 && mem May_noncontractive v2
     and inj = mem Inj v1 && mem Inj v2
     and pos = mem Pos v1 && mem Pos v2 || mem Neg v1 && mem Neg v2
     and neg = mem Pos v1 && mem Neg v2 || mem Neg v1 && mem Pos v2 in
     List.fold_left (fun v (b,f) -> set_if b f v) null
-      [mp, May_pos; mn, May_neg; mw, May_weak; inj, Inj; pos, Pos; neg, Neg]
+      [mp, May_pos; mn, May_neg; mw, May_weak; mnc, May_noncontractive;
+       inj, Inj; pos, Pos; neg, Neg]
   let strengthen v =
-    if mem May_neg v then v else v land (full - single May_weak)
+    if mem May_neg v then v else v land (unset May_weak full)
   let get_upper v = (mem May_pos v, mem May_neg v)
   let get_lower v = (mem Pos v, mem Neg v, mem Inj v)
+  let is_null v = (v = null)
   let unknown_signature ~injective ~arity =
     let v = if injective then set Inj unknown else unknown in
     Misc.replicate_list v arity
@@ -661,6 +679,10 @@ type visibility =
   | Exported
   | Hidden
 
+type mentionability =
+  | Mentionable
+  | Unmentionable
+
 type rec_status =
   Trec_not                   (* first in a nonrecursive group *)
 | Trec_first                 (* first in a recursive group *)
@@ -729,6 +751,8 @@ module type Wrapped = sig
     Mty_ident of Path.t
   | Mty_signature of signature
   | Mty_functor of functor_parameter * module_type * Mode.With_locality.lr
+                   * Mode.Staticity.Const.t
+      (* [Mode.Staticity.Const.t] is [Static] for template functors. *)
   | Mty_alias of Path.t
   | Mty_strengthen of module_type * Path.t * Aliasability.t
       (* See comments about the aliasability of strengthening in mtype.ml *)
@@ -748,6 +772,7 @@ module type Wrapped = sig
   | Sig_typext of Ident.t * extension_constructor * ext_status * visibility
   | Sig_module of
       Ident.t * module_presence * module_declaration * rec_status * visibility
+      * mentionability
   | Sig_modtype of Ident.t * modtype_declaration * visibility
   | Sig_class of Ident.t * class_declaration * rec_status * visibility
   | Sig_class_type of Ident.t * class_type_declaration * rec_status * visibility
@@ -802,7 +827,7 @@ module Make_wrapped(Wrap : Wrap) = struct
       end
     | Sig_typext _ ->
       Fixed Jkind_types.Sort.(of_const Const.for_type_extension)
-    | Sig_module(_, pres, _, _, _) ->
+    | Sig_module(_, pres, _, _, _, _) ->
       begin match pres with
       | Mp_present ->
         Fixed Jkind_types.Sort.(of_const Const.for_module)
@@ -839,8 +864,8 @@ module Map_wrapped(From : Wrapped)(To : Wrapped) = struct
   let rec module_type m = function
     | Mty_ident p -> To.Mty_ident p
     | Mty_alias p -> To.Mty_alias p
-    | Mty_functor (parm,mty,mm) ->
-        To.Mty_functor (functor_parameter m parm, module_type m mty, mm)
+    | Mty_functor (parm,mty,mm,st) ->
+        To.Mty_functor (functor_parameter m parm, module_type m mty, mm, st)
     | Mty_signature sg -> To.Mty_signature (signature m sg)
     | Mty_for_hole -> To.Mty_for_hole
     | Mty_strengthen (mty,p,aliasable) ->
@@ -848,7 +873,7 @@ module Map_wrapped(From : Wrapped)(To : Wrapped) = struct
 
   and functor_parameter m = function
       | Unit -> To.Unit
-      | Named (id,mty,mm) -> To.Named (id, module_type m mty,mm)
+      | Named (id, mty, mm) -> To.Named (id, module_type m mty, mm)
 
   let value_description m vd = m.map_value_description m vd
 
@@ -875,8 +900,8 @@ module Map_wrapped(From : Wrapped)(To : Wrapped) = struct
         To.Sig_value (id, value_description m vd, vis)
     | Sig_type (id,td,rs,vis) ->
         To.Sig_type (id,td,rs,vis)
-    | Sig_module (id,pres,md,rs,vis) ->
-        To.Sig_module (id, pres, module_declaration m md, rs, vis)
+    | Sig_module (id,pres,md,rs,vis,ment) ->
+        To.Sig_module (id, pres, module_declaration m md, rs, vis, ment)
     | Sig_modtype (id,mtd,vis) ->
         To.Sig_modtype (id, modtype_declaration m mtd, vis)
     | Sig_typext (id,ec,es,vis) ->
@@ -1146,18 +1171,23 @@ let item_visibility = function
   | Sig_value (_, _, vis)
   | Sig_type (_, _, _, vis)
   | Sig_typext (_, _, _, vis)
-  | Sig_module (_, _, _, _, vis)
+  | Sig_module (_, _, _, _, vis, _)
   | Sig_modtype (_, _, vis)
   | Sig_class (_, _, _, vis)
   | Sig_class_type (_, _, _, vis)
   | Sig_jkind (_, _, vis) -> vis
+
+let item_mentionability = function
+  | Sig_module (_, _, _, _, _, ment) -> ment
+  | Sig_value _ | Sig_type _ | Sig_typext _ | Sig_modtype _ | Sig_class _
+  | Sig_class_type _ | Sig_jkind _ -> Mentionable
 
 let rec bound_value_identifiers = function
     [] -> []
   | Sig_value(id, {val_kind = Val_reg _}, _) :: rem ->
       id :: bound_value_identifiers rem
   | Sig_typext(id, _, _, _) :: rem -> id :: bound_value_identifiers rem
-  | Sig_module(id, Mp_present, _, _, _) :: rem ->
+  | Sig_module(id, Mp_present, _, _, _, _) :: rem ->
       id :: bound_value_identifiers rem
   | Sig_class(id, _, _, _) :: rem -> id :: bound_value_identifiers rem
   | _ :: rem -> bound_value_identifiers rem
@@ -1166,7 +1196,7 @@ let signature_item_id = function
   | Sig_value (id, _, _)
   | Sig_type (id, _, _, _)
   | Sig_typext (id, _, _, _)
-  | Sig_module (id, _, _, _, _)
+  | Sig_module (id, _, _, _, _, _)
   | Sig_modtype (id, _, _)
   | Sig_class (id, _, _, _)
   | Sig_class_type (id, _, _, _)
@@ -1368,6 +1398,8 @@ let not_marked_node mark t =
   | Mark {mark} -> (repr t).scope land mark = 0
   | Hash {visited} -> not (TransientTypeHash.mem visited (repr t))
 
+let marked_node mark t = not (not_marked_node mark t)
+
 (* transient type_expr *)
 
 module Transient_expr = struct
@@ -1414,6 +1446,7 @@ end
 
 (* setting marks *)
 let try_mark_node mark t = Transient_expr.try_mark_node mark (repr t)
+let mark_node mark t = ignore (try_mark_node mark t)
 
 (* Comparison for [type_expr]; cannot be used for functors *)
 
@@ -1914,6 +1947,12 @@ let class_mode =
     ~hint_monadic:hint
     ~hint_comonadic:hint
     Const.legacy)
+
+(* In modules, we take classes as implicitly under a [@@ dynamic] modality. *)
+let class_modality =
+  Mode.(Modality.(
+    Const.set (Monadic Staticity)
+      (Monadic.Atom.Join_const Staticity.Dynamic) Const.id))
 
 let toplevel_mode =
   let hint : _ Mode.Hint.const = Legacy Toplevel in

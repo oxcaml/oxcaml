@@ -29,11 +29,14 @@ m4_define([OCAML__DEVELOPMENT_VERSION], [false])
 
 # The three following components (major, minor and patch level) MUST be
 # integers. They MUST NOT be left-padded with zeros and all of them,
-# including the patchlevel, are mandatory.
+# including the patchlevel, are mandatory. OCAML__RELEASE_NUMBER must be
+# incremented with each minor release, and likewise must be an unpadded integer.
 
 m4_define([OCAML__VERSION_MAJOR], [5])
 m4_define([OCAML__VERSION_MINOR], [4])
+m4_define([OCAML__RELEASE_NUMBER], [20])
 m4_define([OCAML__VERSION_PATCHLEVEL], [0])
+
 # Note that the OCAML__VERSION_EXTRA string defined below is always empty
 # for officially-released versions of OCaml.
 m4_define([OCAML__VERSION_EXTRA], [ox])
@@ -97,7 +100,7 @@ m4_define([OCAML__RELEASE_EXTRA],
 # - A 3-bytes version number
 
 m4_define([MAGIC_NUMBER__PREFIX], [Caml1999])
-m4_define([MAGIC_NUMBER__VERSION], [593])
+m4_define([MAGIC_NUMBER__VERSION], [595])
 
 # The following macro is used to define all our magic numbers
 # Its first argument is the name of the file type described by that

@@ -419,6 +419,20 @@ module Reinterpret_64_bit_word : sig
     | Unboxed_float64_as_unboxed_int64
 end
 
+(** Reinterpretation operations for 32-bit words. *)
+module Reinterpret_32_bit_word : sig
+  type t =
+    | Unboxed_int32_as_unboxed_float32
+    | Unboxed_float32_as_unboxed_int32
+end
+
+(** How a boolean is represented: as a tagged immediate, like values of the
+    OCaml type [bool], or as a naked immediate. Either way it is 0 or 1 once
+    untagged. *)
+type boolean_representation =
+  | Tagged_bool
+  | Naked_bool
+
 (** Primitives taking exactly one argument. *)
 type unary_primitive =
   | Block_load of
@@ -472,10 +486,11 @@ type unary_primitive =
      needs to introduce a sign-extension, and simplifying it away would remove
      that sign_extension, leading to incorrect overflow behavior *)
   (* CR gbury: add test for this as soon as we can write tests in flambda *)
-  | Boolean_not
+  | Boolean_not of boolean_representation
   (* CR-someday mshinwell: We should maybe change int32.ml and friends to use a
      %-primitive instead of directly calling C stubs for conversions *)
   | Reinterpret_64_bit_word of Reinterpret_64_bit_word.t
+  | Reinterpret_32_bit_word of Reinterpret_32_bit_word.t
   | Reinterpret_boxed_vector
   | Unbox_number of Flambda_kind.Boxable_number.t
   | Box_number of Flambda_kind.Boxable_number.t * Alloc_mode.For_allocations.t

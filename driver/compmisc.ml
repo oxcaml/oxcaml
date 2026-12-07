@@ -28,7 +28,8 @@ let auto_include find_in_dir fn =
    then the directories specified with the -H option (in command line order).
  *)
 
-let init_path ?(auto_include=auto_include) ?(dir="") () =
+let init_path ?(standard_library=Config.standard_library)
+              ?(auto_include=auto_include) ?(dir="") () =
   let visible =
     if !Clflags.use_threads then
       { Clflags.path = "+threads"; cmx_guaranteed = true }
@@ -41,7 +42,7 @@ let init_path ?(auto_include=auto_include) ?(dir="") () =
       [!Compenv.last_include_dirs;
        visible;
        List.map
-         (fun path : Clflags.visible_include ->
+         (fun path : Clflags.include_dir ->
             { path; cmx_guaranteed = false })
          (* Config.flexdll_dirs is either [] or ["+flexdll"]: don't include a
             reference to the Standard Library when -nostdlib was specified. *)
@@ -49,21 +50,25 @@ let init_path ?(auto_include=auto_include) ?(dir="") () =
        !Compenv.first_include_dirs]
   in
   let visible =
-    List.map (fun (e : Clflags.visible_include) : Clflags.visible_include ->
-      { path = Misc.expand_directory Config.standard_library e.path;
+    List.map (fun (e : Clflags.include_dir) : Clflags.include_dir ->
+      { path = Misc.expand_directory standard_library e.path;
         cmx_guaranteed = e.cmx_guaranteed })
       visible
   in
   let visible =
+    let std_include =
+      if !Clflags.no_std_include then [] else [standard_library]
+    in
     (if !Clflags.no_cwd then []
      else [{ Clflags.path = dir; cmx_guaranteed = false }])
     @ List.rev_append visible
         (List.map
-           (fun path -> { Clflags.path; cmx_guaranteed = true })
-           (Clflags.std_include_dir ()))
+           (fun path -> { Clflags.path; cmx_guaranteed = true }) std_include)
   in
   let hidden =
-    List.rev_map (Misc.expand_directory Config.standard_library)
+    List.rev_map (fun (e : Clflags.include_dir) : Clflags.include_dir ->
+      { path = Misc.expand_directory standard_library e.path;
+        cmx_guaranteed = e.cmx_guaranteed })
       !Clflags.hidden_include_dirs
   in
   Load_path.init ~auto_include ~visible ~hidden;

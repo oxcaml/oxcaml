@@ -63,8 +63,8 @@ let speclist =
     ("--debug", Arg.Set debug, "Output debugging information");
     ( "-o",
       Arg.Set_string output_file,
-      "Set output file name. Note that sub-indexes paths remains relative to \
-       the current directory." );
+      "Set output file name. Pointers to sub-indexes are stored relative to \
+       the output file's directory." );
     ( "--root",
       Arg.Set_string root,
       "Set the root path for all relative locations" );
@@ -104,10 +104,22 @@ let speclist =
        cmx files for modules in <dir> are always available)" );
     ( "-H",
       Arg.String
-        (fun arg ->
+        (fun path ->
           build_path_rev :=
-            { !build_path_rev with hidden = arg :: !build_path_rev.hidden }),
+            { !build_path_rev with
+              hidden =
+                { path; cmx_guaranteed = false } :: !build_path_rev.hidden
+            }),
       "An extra hidden directory to add to the load path" );
+    ( "-Hx",
+      Arg.String
+        (fun path ->
+          build_path_rev :=
+            { !build_path_rev with
+              hidden = { path; cmx_guaranteed = true } :: !build_path_rev.hidden
+            }),
+      "An extra hidden directory to add to the load path (Like -H, but \
+       indicates that cmx files for modules in <dir> are always available)" );
     ( "--no-cmt-load-path",
       Arg.Set do_not_use_cmt_loadpath,
       "Do not initialize the load path with the paths found in the first input \

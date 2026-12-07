@@ -1,5 +1,5 @@
 (* TEST
-   set BUILD_PATH_PREFIX_MAP = "";
+   unset BUILD_PATH_PREFIX_MAP;
    file = "${test_source_directory}/sanitize.awk";
    file-exists;
    native-compiler;
@@ -7,7 +7,7 @@
    linux;
    arch_arm64;
    script = "sh ${test_source_directory}/has_lldb.sh linux";
-   script;
+   config_script;
    readonly_files = "meander.ml meander_c.c lldb_test.py";
    setup-ocamlopt.byte-build-env;
    program = "${test_build_directory}/meander";

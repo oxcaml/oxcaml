@@ -95,7 +95,7 @@ val package_units:
 val functorize_interface:
   Env.t ->
   params:(Global_module.Parameter_name.t * Ident.t) list ->
-  module_sigs:(Ident.t * Types.signature) list ->
+  module_sigs:(Ident.t * Types.mentionability * Types.signature) list ->
   Unit_info.t -> Compilation_unit.t -> unit
 
 (** Type-check a [-functorize] bundle implementation: build the bundle's
@@ -106,7 +106,7 @@ val functorize_implementation:
   Env.t ->
   params:(Global_module.Parameter_name.t * Ident.t) list ->
   modules:Global_module.t list ->
-  module_sigs:(Ident.t * Types.signature) list ->
+  module_sigs:(Ident.t * Types.mentionability * Types.signature) list ->
   Unit_info.t -> Compilation_unit.t -> Typedtree.module_coercion
 
 (* Should be in Envaux, but it breaks the build of the debugger *)
@@ -178,6 +178,7 @@ type error =
       { vars : type_expr list; item : value_description; mty : module_type }
   | Implementation_is_required of string
   | Interface_not_compiled of string
+  | Pack_interface_is_static of string
   | Not_allowed_in_functor_body of Mtype.Contains_type_or_jkind.t
   | Not_includable_in_functor_body of Mtype.Contains_type_or_jkind.t
   | Not_a_packed_module of type_expr
@@ -206,6 +207,7 @@ type error =
       old_source_file: Misc.filepath;
     }
   | Duplicate_parameter_name of Global_module.Parameter_name.t
+  | Laws_not_supported
   | Unrepresentable_include of Env.unrepresentable_item
   | Unrepresentable_open of Env.unrepresentable_item
   | Unrepresentable_argument of

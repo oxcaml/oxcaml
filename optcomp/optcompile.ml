@@ -85,37 +85,42 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
     tlambda
     |> Profile.(record generate) (fun (program : Lambda.program) ->
         Builtin_attributes.warn_unused ();
-        program.code
-        |> print_if i.ppf_dump Clflags.dump_tlambda Printlambda.lambda
-        |> Slambda.eval ~cu_static_data:Compilenv.get_static_data
-        |> fun (static_data, lambda) ->
-        { program with Lambda.code = lambda }
-        |> print_if i.ppf_dump Clflags.dump_debug_uid_tables (fun ppf _ ->
-            Type_shape.print_debug_uid_tables ppf)
-        |> print_if i.ppf_dump Clflags.dump_rawlambda Printlambda.program
-        |> Compiler_hooks.execute_and_pipe Compiler_hooks.Raw_lambda
-        |> fun program ->
-        let code =
-          Simplif.simplify_lambda program.Lambda.code
-            ~restrict_to_upstream_dwarf:!Clflags.restrict_to_upstream_dwarf
-            ~gdwarf_may_alter_codegen:!Dwarf_flags.gdwarf_may_alter_codegen
+        let tlambda =
+          print_if i.ppf_dump Clflags.dump_tlambda Printlambda.lambda
+            program.code
         in
-        { program with Lambda.code }
-        |> print_if i.ppf_dump Clflags.dump_lambda Printlambda.program
-        |> Compiler_hooks.execute_and_pipe Compiler_hooks.Lambda
-        |> fun (program : Lambda.program) ->
-        if Clflags.(should_stop_after Compiler_pass.Lambda)
+        if Clflags.(should_stop_after Compiler_pass.Transl)
         then ()
-        else (
-          Backend.compile_implementation ~keep_symbol_tables
-            ~sourcefile:(Some (Unit_info.original_source_file i.target))
-            ~prefixname:(Unit_info.prefix i.target)
-            ~ppf_dump:i.ppf_dump program;
-          Compilenv.save_unit_info
-            (Unit_info.Artifact.filename
-               (Unit_info.artifact i.target ~extension:Backend.ext_flambda_obj))
-            ~main_module_block_format:program.main_module_block_format
-            ~static_data))
+        else
+          tlambda |> Slambda.eval ~cu_static_data:Compilenv.get_static_data
+          |> fun (static_data, lambda) ->
+          { program with Lambda.code = lambda }
+          |> print_if i.ppf_dump Clflags.dump_debug_uid_tables (fun ppf _ ->
+              Type_shape.print_debug_uid_tables ppf)
+          |> print_if i.ppf_dump Clflags.dump_rawlambda Printlambda.program
+          |> Compiler_hooks.execute_and_pipe Compiler_hooks.Raw_lambda
+          |> fun program ->
+          let code =
+            Simplif.simplify_lambda program.Lambda.code
+              ~restrict_to_upstream_dwarf:!Clflags.restrict_to_upstream_dwarf
+              ~gdwarf_may_alter_codegen:!Dwarf_flags.gdwarf_may_alter_codegen
+          in
+          { program with Lambda.code }
+          |> print_if i.ppf_dump Clflags.dump_lambda Printlambda.program
+          |> Compiler_hooks.execute_and_pipe Compiler_hooks.Lambda
+          |> fun (program : Lambda.program) ->
+          if Clflags.(should_stop_after Compiler_pass.Lambda)
+          then ()
+          else (
+            Backend.compile_implementation ~keep_symbol_tables
+              ~sourcefile:(Some (Unit_info.original_source_file i.target))
+              ~prefixname:(Unit_info.prefix i.target)
+              ~ppf_dump:i.ppf_dump program;
+            Compilenv.save_unit_info
+              (Unit_info.Artifact.filename
+                 (Unit_info.artifact i.target ~extension:Backend.ext_flambda_obj))
+              ~main_module_block_format:program.main_module_block_format
+              ~static_data))
 
   let compile_from_typed i typed ~keep_symbol_tables =
     let loc = Location.in_file (Unit_info.original_source_file i.target) in
@@ -154,7 +159,7 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
     match start_from with
     | Parsing ->
       let backend info
-          ({ structure; coercion; argument_interface; _ } :
+          ({ structure; coercion; argument_interface; _ } as impl :
             Typedtree.implementation) =
         let argument_coercion =
           match argument_interface with
@@ -162,6 +167,7 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
             Some ai_coercion_from_primary
           | None -> None
         in
+        Compilenv.set_laws (Laws_gen.generate ~unit:info.module_name impl);
         let typed = structure, coercion, argument_coercion in
         if not (Config.flambda || Config.flambda2) then Clflags.set_oclassic ();
         compile_from_typed info typed ~keep_symbol_tables
@@ -294,8 +300,6 @@ let native unix
           (Direct_to_cmm (lambda_to_cmm ~machine_width ~keep_symbol_tables))
         ~sourcefile ~prefixname ~ppf_dump program
 
-    let extra_load_paths_for_eval = ["unix"; "compiler-libs"; "ocaml-jit"]
-
     (* These are the dependencies of otherlibs/eval. *)
     let extra_libraries_for_eval =
       [ "unix/unix";
@@ -309,11 +313,19 @@ let native unix
     let support_files_for_eval () =
       List.map (fun lib -> lib ^ ext_flambda_lib) extra_libraries_for_eval
 
+    (* Add the directories in which the support libraries are found, so that
+       their C stubs, and the .cmi and .cmx files needed for quotes, come from
+       the same place as the libraries themselves. A library which cannot be
+       found is reported when the linker reads it. *)
     let set_load_path_for_eval () =
-      List.iter
-        (fun lib ->
-          Load_path.add_dir
-            (Visible { cmx_guaranteed = true })
-            (Misc.expand_directory Config.standard_library ("+" ^ lib)))
-        extra_load_paths_for_eval
+      support_files_for_eval ()
+      |> List.filter_map (fun file ->
+          match Load_path.find file with
+          | path -> Some (Filename.dirname path)
+          | exception Not_found -> None)
+      |> List.fold_left
+           (fun dirs dir -> if List.mem dir dirs then dirs else dirs @ [dir])
+           []
+      |> List.iter
+           (Load_path.add_dir { visibility = Visible; cmx_guaranteed = true })
   end) : S)

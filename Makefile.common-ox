@@ -29,6 +29,25 @@ else
 main_ocamlopt_optimization_flags := -O3
 endif
 
+# Makefile.common upstream; but used in Makefile.build_config
+QUOTE_SINGLE = '$(subst ','\'',$(1))'
+
+# cf. similar setup in Makefile.common
+ifeq "$(TARGET_LIBDIR_IS_RELATIVE)" "true"
+  HASH := \#
+  bppm = $(subst =,%+,$(subst :,%.,$(subst %,%$(HASH),$(1))))
+  BUILD_PATH_PREFIX_MAP ?=
+  export BUILD_PATH_PREFIX_MAP := \
+    $(BUILD_PATH_PREFIX_MAP)$\
+      :/boot=$(call bppm,$(CURDIR)/_build/_bootinstall)$\
+      :/stdlib=$(call bppm,$(CURDIR)/_build/default/stdlib/build)
+endif
+
+# BUILD_MAP_CFLAGS, as dune strings rather than shell-quoted words
+build_map_dune_cflags = $(foreach flag,$(BUILD_MAP_FLAGS), \
+  "$(flag)$(BUILD_PATH_LOGICAL)=+build" \
+  $(if $(BUILD_PATH_PHYSICAL),"$(flag)$(BUILD_PATH_PHYSICAL)=+build"))
+
 define dune_main_context
 (lang dune 3.23)
 (using oxcaml 0.1)
@@ -64,12 +83,22 @@ define dune_main_context
     (flags (:standard -directory compiler-distro -alert -unsafe_multidomain -alert -unsafe_effects))
     ; We never want to build the compiler itself with AddressSanitizer enabled.
     (ocamlopt_flags (:standard $(main_ocamlopt_optimization_flags) -fno-asan))
-    (env-vars ("OCAMLPARAM" "$(main_ocamlparam)"))))))
+    ; C stubs built in this context (including those of the libraries of
+    ; external/ast-dependent-libs, which ship in bindir) must not embed the
+    ; build directory either (cf. BUILD_MAP_CFLAGS in Makefile.build_config).
+    (c_flags (:standard $(build_map_dune_cflags)))
+    (link_flags (:standard -set-runtime-default
+                           "standard_library_default=$(TARGET_LIBDIR)"))
+    ; STDLIB_JSIR_OCAMLOPT_FLAGS: for the JSIR builds of the compiler's
+    ; libraries (see external/ast-dependent-libs/stdlib-jsir/dune).
+    (env-vars
+      ("OCAMLPARAM" "$(main_ocamlparam)")
+      ("STDLIB_JSIR_OCAMLOPT_FLAGS" "$(main_ocamlopt_optimization_flags)"))))))
 endef
 
 
 .DEFAULT_GOAL := compiler
-.PHONY: boot-compiler boot-runtest compiler runtest runtest-llvmize runtest-dwarf
+.PHONY: boot-compiler boot-runtest compiler runtest runtest-llvmize runtest-dwarf runtest-sancov
 
 boot_targets = \
   $(boot_ocamlc) \
@@ -137,6 +166,9 @@ runtest-llvmize: compiler
 runtest-dwarf: compiler
 	OXCAML_NAME_MANGLING=$(NAME_MANGLING_SCHEME) $(dune) build @runtest-dwarf $(ws_main)
 
+runtest-sancov: compiler
+	$(dune) build @runtest-sancov $(ws_main)
+
 # This Makefile supports old versions that don't have $(file), so we're using
 # environment var trickery to get a multiline string into a file
 duneconf/main.ws: export contents = $(dune_main_context)
@@ -184,6 +216,13 @@ _build/_bootinstall: Makefile.config Makefile.common-ox $(dune_config_targets)
 	echo '( $(OC_CFLAGS) )' > oc_cflags.sexp
 	echo '( $(subst -I $(ROOTDIR)/,-I $(CURDIR)/,$(OC_CPPFLAGS)) )' > oc_cppflags.sexp
 	echo '( $(SHAREDLIB_CFLAGS) )' > sharedlib_cflags.sexp
+	echo '( $(BUILD_MAP_CFLAGS) )' > build_map_cflags.sexp
+	echo '( $(foreach f,$(BUILD_MAP_CFLAGS),-ccopt $(f)) )' > build_map_ccopt.sexp
+# Bytecode launcher flags (cf. BYTECODE_LAUNCHER_FLAGS in Makefile.common) for
+# linking the compiler's own bytecode executables. Only the OxCaml compiler
+# understands them, so the boot (system-compiler) context uses an empty sexp
+# instead (see the per-context rules in the root dune).
+	echo '( -launch-method "$(LAUNCH_METHOD) $(BINDIR)" -runtime-search $(if $(RUNTIME_SEARCH),$(RUNTIME_SEARCH),disable) )' > bytecode_launcher_flags_oxcaml.sexp
 
 # _build/_bootinstall: a minimal install directory for the boot compiler,
 # which is placed on PATH for subsequent builds
@@ -191,6 +230,8 @@ _build/_bootinstall: Makefile.config Makefile.common-ox $(dune_config_targets)
 	mkdir -p _build/_bootinstall/{bin,lib/ocaml}
 	cp $^ _build/_bootinstall/lib/ocaml
 	ln -sf ../../default/runtime/ocamlrun _build/_bootinstall/bin/ocamlrun
+	ln -sf ../../default/runtime/ocamlrun \
+	  _build/_bootinstall/bin/$(RUNTIME_NAME)
 	ln -sf ../../default/$(boot_ocamlopt) _build/_bootinstall/bin/ocamlopt.opt
 	ln -sf ../../default/$(boot_ocamlc) _build/_bootinstall/bin/ocamlc.opt
 	ln -sf ../../default/$(boot_ocamlmklib) _build/_bootinstall/bin/ocamlmklib.opt
@@ -216,12 +257,33 @@ _install: compiler
 	rm -rf _install
 	mkdir -p _install/{bin,lib/ocaml}
 	$(cpl) _build/default/runtime/ocamlrun{,d} _install/bin/
+# Mangle the runtime names and create the symlinks the bytecode launcher
+# expects (cf. INSTALL_RUNTIME in Makefile.upstream).
+ifeq "$(SUFFIXING)" "true"
+	cd _install/bin && for r in ocamlrun ocamlrund; do \
+	  m="$(TARGET)-$$r-$(BYTECODE_RUNTIME_ID)$(EXE)"; \
+	  mv "$$r$(EXE)" "$$m"; \
+	  ln -s "$$m" "$$r$(EXE)"; \
+	  ln -s "$$m" "$$r-$(ZINC_RUNTIME_ID)$(EXE)"; \
+	done
+endif
 # Only the executables of the ocaml package, as listed in ocaml.install: the
 # main build can also build those of js_of_ocaml (see WITH_JSOO in Makefile).
 	$(cpl) `grep -o '"_build/install/main/bin/[^"]*"' _build/main/ocaml.install \
 	  | tr -d '"'` _install/bin/
 	( cd _install/bin; for i in *.opt; do ln -s $$i $${i%.opt}; done )
 	$(cpl) -R _build/default/stdlib/build/* _install/lib/ocaml/
+# Mangle the shared runtime libraries (cf. INSTALL_RUNTIME_LIB in
+# Makefile.upstream): -runtime-variant _shared links against the mangled name.
+ifeq "$(SUFFIXING)" "true"
+	cd _install/lib/ocaml && \
+	  m="libcamlrun-$(TARGET)-$(BYTECODE_RUNTIME_ID)$(EXT_DLL)" && \
+	  mv "libcamlrun_shared$(EXT_DLL)" "$$m" && \
+	  ln -s "$$m" "libcamlrun_shared$(EXT_DLL)" && \
+	  m="libasmrun-$(TARGET)-$(NATIVE_RUNTIME_ID)$(EXT_DLL)" && \
+	  mv "libasmrun_shared$(EXT_DLL)" "$$m" && \
+	  ln -s "$$m" "libasmrun_shared$(EXT_DLL)"
+endif
 	rm -f _install/lib/ocaml/{META,dune-package,dynlink.cmxa,dynlink/dynlink.cmxa}
 	rm -f _install/lib/ocaml/{stdlib,camlinternal}*.{o,cmo}
 	$(cpl) -R _build/install/main/lib/ocaml/* _install/lib/ocaml/
@@ -240,6 +302,15 @@ _install: compiler
 	done
 	mkdir _install/lib/stublibs
 	cp _build/main/parser.cmly _install/lib/ocaml/compiler-libs/
+# Dune cannot yet build the C stub libraries suffixed (cf. MKLIB -suffixed in
+# otherlibs/Makefile.otherlibs.common), so the installed ones are renamed and
+# the bytecode libraries and executables changed to match.
+	_build/main/$(ocamldir)/tools/merge_archives.exe -suffixed \
+	  `find _install -name '*.cma' -o -name '*.byte'` \
+	  _install/bin/ocaml _install/bin/ocamldebug _install/lib/ocaml/expunge
+	cd _install/lib/ocaml/stublibs && for f in *$(EXT_DLL); do \
+	  mv $$f $${f%$(EXT_DLL)}-$(TARGET)-$(BYTECODE_RUNTIME_ID)$(EXT_DLL); \
+	done
 
 
 # Copy _install to the final install directory (no-op if they are the same)
@@ -260,6 +331,32 @@ boot_build = _build/default
 # run on an installed tree (led by David Allsopp) is completed.
 .PHONY: runtest-upstream test install_for_test
 install_for_test: install
+ifeq ($(with_jsir),true)
+	@for program in js_of_ocaml wasm_of_ocaml; do \
+	  test -x _install/bin/$$program || { \
+	    echo "error: with_jsir=true but _install/bin/$$program is missing;" \
+	      "make test needs jsoo-install-shipped to install into" \
+	      "$(CURDIR)/_install (OXCAML_INSTALL and AST_DEPENDENT_LIBS_PREFIX)," \
+	      "or use make test-without-jsir" >&2; \
+	    exit 1; }; \
+	done
+	@for package in stdlib-jsir:cmxa-js stdlib-wasm:cmxa-wasm; do \
+	  test -f _install/lib/ocaml/stdlib.$${package#*:} || { \
+	    echo "error: with_jsir=true but _install/lib/ocaml/stdlib.$${package#*:}" \
+	      "is missing (the $${package%:*} package was not installed)" >&2; \
+	    exit 1; }; \
+	done
+	@for program in wasm-opt wasm-merge; do \
+	  command -v $$program > /dev/null || { \
+	    echo "error: with_jsir=true but $$program is not in PATH;" \
+	      "wasm_of_ocaml runs the Binaryen tools" >&2; \
+	    exit 1; }; \
+	done
+	@command -v "$${NODE:-node}" > /dev/null || { \
+	  echo "error: with_jsir=true but $${NODE:-node} is not in PATH;" \
+	    "ocamltest runs JSIR programs with \$$NODE (default: node)" >&2; \
+	  exit 1; }
+endif
 	rm -rf _runtest
 	mkdir _runtest
 	ln -s ../_install _runtest/_install
@@ -272,6 +369,8 @@ install_for_test: install
 	chmod 755 _runtest/testsuite/tools/expect
 	cp $(main_build)/middle_end/flambda2/tests/tools/fexprc.exe _runtest/testsuite/tools/fexprc
 	chmod 755 _runtest/testsuite/tools/fexprc
+	cp $(main_build)/middle_end/flambda2/tests/tools/fexprformat.exe _runtest/testsuite/tools/fexprformat
+	chmod 755 _runtest/testsuite/tools/fexprformat
 	cp $(main_build)/oxcaml/testsuite/tools/expectnat.exe _runtest/testsuite/tools/expectnat
 	chmod 755 _runtest/testsuite/tools/expectnat
 	cp $(main_build)/oxcaml/testsuite/tools/codegen_main.exe \
@@ -340,9 +439,9 @@ install_for_test: install
 	# Suppress linker errors about -I directories not existing.
 	for dir in asmcomp bytecomp driver file_formats lambda middle_end \
 	  parsing typing; do ln -s utils _runtest/$$dir; done
-	# stublibs
+	# stublibs (only suffixed in _install)
 	mkdir -p _runtest/lib/ocaml/stublibs/
-	cp $(main_prefix)/lib/ocaml/stublibs/*.so _runtest/lib/ocaml/stublibs
+	cp _install/lib/ocaml/stublibs/*.so _runtest/lib/ocaml/stublibs
 	# ocamldebug
 	mkdir _runtest/debugger
 	ln -s ../ocamldebug _runtest/debugger
@@ -358,6 +457,7 @@ install_for_test: install
 	mkdir _runtest/tools
 	ln -s ../_install/bin/ocamlmklib.byte _runtest/tools/ocamlmklib
 	ln -s ../_install/bin/ocamlobjinfo.byte _runtest/tools/ocamlobjinfo
+	ln -s ../_install/bin/ocamllaws.byte _runtest/tools/ocamllaws
 	ln -s ../_install/bin/dumpobj.byte _runtest/tools/dumpobj
 	ln -s ../_install/bin/ocamlfilt _runtest/tools/ocamlfilt
         # ocamldoc
@@ -368,6 +468,26 @@ install_for_test: install
 	# ocamltest itself
 	mkdir _runtest/ocamltest
 	cp $(boot_build)/ocamltest/ocamltest.native _runtest/ocamltest/ocamltest
+ifeq ($(with_jsir),true)
+	cd _runtest/testsuite/lib && \
+	  export OXCAML_JS_OF_OCAML=$(CURDIR)/_install/bin/js_of_ocaml && \
+	  export OXCAML_WASM_OF_OCAML=$(CURDIR)/_install/bin/wasm_of_ocaml && \
+	  for target in js_of_ocaml:js wasm_of_ocaml:wasm; do \
+	    ocamlopt_jsir="../../ocamlopt.opt -target $${target%:*} -nostdlib \
+	      -I ../../stdlib" && \
+	    $$ocamlopt_jsir -S -c lib.ml && \
+	    $$ocamlopt_jsir -S -linkall -a -o testing.cmxa-$${target#*:} testing.ml && \
+	    $$ocamlopt_jsir -link-jsir -linkall -a \
+	      -o testing.cmxa-$${target#*:} testing.cmx-$${target#*:} \
+	      || exit 1; \
+	  done
+	cp _install/lib/ocaml/compiler-libs/*.cmx-js \
+	  _install/lib/ocaml/compiler-libs/*.cmx-wasm _runtest/utils
+	cp $(stdlib_jsir_build)/compiler-libs/*.cmo-js \
+	  $(stdlib_jsir_build)/compiler-libs/*.cmo-wasm \
+	  $(stdlib_jsir_build)/compiler-libs/*.cm-jsir-js \
+	  $(stdlib_jsir_build)/compiler-libs/*.cm-jsir-wasm _runtest/utils
+endif
 test: install_for_test
 	if [ "$(middle_end)" = "flambda2" ]; then \
 	  for path in `cd testsuite; ls -1 -d tests/*`; do \
@@ -386,16 +506,16 @@ test: install_for_test
              then \
 	       echo "Running testsuite in parallel (nproc=$$(nproc))"; \
                if [ "$(middle_end)" = "flambda2" ]; then \
-                 make --no-print-directory list-parallel FILE=$$(pwd)/../flambda2-test-list; \
+                 $(MAKE) --no-print-directory list-parallel FILE=$$(pwd)/../flambda2-test-list; \
 	       else \
-                 make --no-print-directory parallel; \
+                 $(MAKE) --no-print-directory parallel; \
                fi \
              else \
 	       echo "Running testsuite sequentially"; \
                if [ "$(middle_end)" = "flambda2" ]; then \
-                 make --no-print-directory list FILE=$$(pwd)/../flambda2-test-list; \
+                 $(MAKE) --no-print-directory list FILE=$$(pwd)/../flambda2-test-list; \
 	       else \
-                 make --no-print-directory all; \
+                 $(MAKE) --no-print-directory all; \
                fi \
              fi)
 
@@ -410,10 +530,10 @@ test-typing: install_for_test
       && if $$(which parallel > /dev/null 2>&1); \
          then \
               echo "Running typing testsuite in parallel (nproc=$$(nproc))"; \
-              make --no-print-directory parallel-typing; \
+              $(MAKE) --no-print-directory parallel-typing; \
 	       else \
               echo "Running typing testsuite sequentially"; \
-              make --no-print-directory all-typing; \
+              $(MAKE) --no-print-directory all-typing; \
          fi)
 
 promote-failed:
@@ -422,9 +542,68 @@ promote-failed:
 	 if $$(which gfortran > /dev/null 2>&1); then \
 	   export LIBRARY_PATH=$$(dirname $$(gfortran -print-file-name=libgfortran.a)); \
 	 fi; \
-	 cd _runtest/testsuite && make promote-failed)
+	 cd _runtest/testsuite && $(MAKE) promote-failed)
 
 runtest-upstream: test
+
+# Generates --without-X if the second argument is "false", else --with-X
+bool_to_with = --with$(if $(filter false,$(2)),out)-$(strip $(1))
+
+.PHONY: test-in-prefix
+test-in-prefix: install
+	$(MAKE) test-in-prefix-no-rebuild
+
+# TODO eval is filtered out of $(OTHERLIBRARIES) because it's completely broken
+#      w.r.t. dynamic loading, but it's not clear whether that should even be
+#      possible!
+# Tell the harness whether runtime search is enabled (cf. the upstream
+# testsuite/in_prefix/Makefile.test).
+RUNTIME_SEARCH_FLAG = \
+  $(if $(RUNTIME_SEARCH),--with-runtime-search=$(RUNTIME_SEARCH),\
+                         --without-runtime-search)
+
+# The name the bytecode launcher searches for (cf. RUNTIME_NAME in
+# testsuite/in_prefix/Makefile.test).
+ifeq "$(SUFFIXING)" "true"
+RUNTIME_NAME = ocamlrun-$(ZINC_RUNTIME_ID)$(EXE)
+else
+RUNTIME_NAME = ocamlrun$(EXE)
+endif
+
+in_prefix_dir = $(boot_build)/testsuite/in_prefix
+
+.PHONY: test-in-prefix-no-rebuild
+test-in-prefix-no-rebuild:
+	RUNTIME_DIR=$(RUNTIME_DIR) \
+	  $(dune) build $(ws_boot) \
+	    testsuite/tools/test_in_prefix.exe testsuite/tools/main_in_c.o \
+	    testsuite/tools/poisonedruntime.exe
+	# The harness runs from this scratch directory, but dune does not create it
+	# because nothing is built there, so ensure it exists in a fresh tree.
+	mkdir -p $(in_prefix_dir)
+	# The harness renames test-$(RUNTIME_NAME) to $(RUNTIME_NAME) to check that
+	# the launcher searches the program's own directory first, and expects a
+	# poisoned runtime of the same name earlier on PATH not to be used (cf.
+	# testsuite/in_prefix/Makefile.test).
+	rm -f $(in_prefix_dir)/ocamlrun* $(in_prefix_dir)/test-ocamlrun*
+	ln -s $(SRCDIR_ABS)/_build/default/runtime/ocamlrun$(EXE) \
+	  $(in_prefix_dir)/test-$(RUNTIME_NAME)
+	mkdir -p $(in_prefix_dir)/poisoned-runtime
+	ln -sf ../../tools/poisonedruntime.exe \
+	  $(in_prefix_dir)/poisoned-runtime/$(RUNTIME_NAME)
+	cd $(in_prefix_dir) && \
+	  PATH="$(SRCDIR_ABS)/$(in_prefix_dir)/poisoned-runtime:$$PATH" \
+	  ../tools/test_in_prefix.exe \
+	    --bindir "$(BINDIR)" --libdir "$(TARGET_LIBDIR)" \
+	    $(call bool_to_with, ocamlnat, $(INSTALL_OCAMLNAT)) \
+	    $(call bool_to_with, ocamlopt, $(NATIVE_COMPILER)) \
+	    $(call bool_to_with, cross-module-inlining, \
+	           $(if $(filter dev,$(main_build_profile)),false,true)) \
+	    $(RUNTIME_SEARCH_FLAG) \
+	    $(filter-out eval, $(OTHERLIBRARIES)) \
+	    --pwd "$(SRCDIR_ABS)/$(in_prefix_dir)"
+	rm -rf $(in_prefix_dir)/poisoned-runtime
+	rm -f $(in_prefix_dir)/test-ocamlrun*
 
 test-one: install_for_test
 	$(MAKE) test-one-no-rebuild
@@ -444,7 +623,7 @@ test-one-no-rebuild:
 	 if $$(which gfortran > /dev/null 2>&1); then \
 	   export LIBRARY_PATH=$$(dirname $$(gfortran -print-file-name=libgfortran.a)); \
 	 fi; \
-	 cd _runtest/testsuite && make one $(if $(TEST),TEST=$(call locate_test,$(TEST))) $(if $(DIR),DIR=$(call locate_test,$(DIR))))
+	 cd _runtest/testsuite && $(MAKE) one $(if $(TEST),TEST=$(call locate_test,$(TEST))) $(if $(DIR),DIR=$(call locate_test,$(DIR))))
 
 promote-one: install_for_test
 	$(MAKE) promote-one-no-rebuild
@@ -455,7 +634,66 @@ promote-one-no-rebuild:
 	 if $$(which gfortran > /dev/null 2>&1); then \
 	   export LIBRARY_PATH=$$(dirname $$(gfortran -print-file-name=libgfortran.a)); \
 	 fi; \
-	 cd _runtest/testsuite && make promote $(if $(TEST),TEST=$(call locate_test,$(TEST))) $(if $(DIR),DIR=$(call locate_test,$(DIR))))
+	 cd _runtest/testsuite && $(MAKE) promote $(if $(TEST),TEST=$(call locate_test,$(TEST))) $(if $(DIR),DIR=$(call locate_test,$(DIR))))
+
+.PHONY: install_for_test_boot test-one-boot promote-one-boot
+boot_test_universes = upstream_compatible stable beta alpha
+
+# This sets up _runtest for running (some) tests with the boot compiler. Many
+# things are not available in this mode (e.g. dynlink, expectnat, ...), but
+# this is useful for faster iterative development with the tests that don't
+# need these (in particular, most of the flambda tests don't).
+install_for_test_boot: boot-compiler
+	$(dune) build $(ws_main) \
+	  $(foreach u,$(boot_test_universes),otherlibs/stdlib_$(u)/stdlib_$(u).cm{,x}a)
+	$(dune) build middle_end/flambda2/tests/tools/fexprc.exe
+	$(dune) build middle_end/flambda2/tests/tools/fexprformat.exe
+	rm -rf _runtest
+	mkdir -p _runtest/{runtime,tools,ocamltest,stdlib}
+	cp $(boot_build)/$(boot_ocamlc) _runtest/ocamlc.opt
+	cp $(boot_build)/$(boot_ocamlopt) _runtest/ocamlopt.opt
+	cp $(boot_build)/$(boot_ocamlobjinfo) _runtest/tools/ocamlobjinfo
+	cp $(boot_build)/runtime/ocamlrun _runtest/runtime/
+	cp -R $(boot_build)/stdlib/build/* _runtest/stdlib/
+	chmod -R u+w _runtest
+	for u in $(boot_test_universes); do \
+	  dir=$(main_build)/otherlibs/stdlib_$$u; \
+	  mkdir -p _runtest/otherlibs/$$u; \
+	  $(cpl) $$dir/stdlib_$$u.{cma,cmxa,a} \
+	    $$dir/.stdlib_$$u.objs/byte/*.cmi \
+	    $$dir/.stdlib_$$u.objs/native/*.cmx \
+	    _runtest/otherlibs/$$u/ || exit 1; \
+	  ln -s $$u _runtest/otherlibs/stdlib_$$u; \
+	done
+	(cd _runtest && \
+	 ln -s ocamlc.opt ocamlc && \
+	 ln -s ocamlopt.opt ocamlopt && \
+	 ln -s runtime/ocamlrun ocamlrun && \
+	 ln -s ../stdlib/caml runtime/caml)
+	rsync --link-dest=../../$(ocamldir)/testsuite/ -a $(ocamldir)/testsuite/ \
+	  _runtest/testsuite/
+	rm -f _runtest/testsuite/tools/*
+	cp -a oxcaml/testsuite/tools/* _runtest/testsuite/tools/
+	cp $(boot_build)/middle_end/flambda2/tests/tools/fexprc.exe \
+	  _runtest/testsuite/tools/fexprc
+	chmod 755 _runtest/testsuite/tools/fexprc
+	cp $(boot_build)/middle_end/flambda2/tests/tools/fexprformat.exe \
+	  _runtest/testsuite/tools/fexprformat
+	chmod 755 _runtest/testsuite/tools/fexprformat
+	cp $(ocamldir)/Makefile.* _runtest/
+	cp $(boot_build)/ocamltest/ocamltest.native _runtest/ocamltest/
+	# ocamltest runs ".byte" tools using "$ocamlrun_sys tool", but in our
+	# case those are actually native binaries: setting ocamlrun_sys to the
+	# empty string makes ocamltest run these native binaries.
+	printf '#!/bin/sh\nexec "$${0%%/*}/ocamltest.native" -override ocamlrun_sys= "$$@"\n' \
+	  > _runtest/ocamltest/ocamltest
+	chmod 755 _runtest/ocamltest/ocamltest
+
+test-one-boot: install_for_test_boot
+	$(MAKE) test-one-no-rebuild
+
+promote-one-boot: install_for_test_boot
+	$(MAKE) promote-one-no-rebuild
 
 # Also build the indexes for Merlin's find-all-references (merlin-index) when
 # an ocaml-index is on PATH; it must come from the same Merlin as the editor's
@@ -475,12 +713,24 @@ hacking_targets = @@merlin-support $(merlin_index_target) $(boot_targets)
 hacking: _build/_bootinstall
 	$(dune) build -w $(merlin_index_flags) $(hacking_targets)
 
+# This target runs tests with the boot compiler under a polling build
+.PHONY: testing
+testing:
+	$(dune) build -w $(merlin_index_flags) @@merlin-support $(merlin_index_target) \
+	  @testsuite/gen/test_dirs \
+	  $(if $(TEST),@@testsuite/run/$(TEST:testsuite/tests/%=%), \
+	  $(if $(DIR), @testsuite/run/$(DIR:testsuite/tests/%=%)/test, \
+	    @testsuite/run/test))
+
+
 # A one-shot build of what `make hacking` builds, for CI. It always restricts
 # dune to $(merlin_index_packages), even without ocaml-index on PATH, so that
 # it catches libraries those packages leave out.
-.PHONY: check-hacking
-check-hacking: _build/_bootinstall
-	$(dune) build --only-packages $(merlin_index_packages) $(hacking_targets)
+.PHONY: check-hacking-testing
+check-hacking-testing: _build/_bootinstall
+	$(dune) build --auto-promote @testsuite/gen/test_dirs || true # exits nonzero on promote
+	$(dune) build --only-packages $(merlin_index_packages) $(hacking_targets) \
+	  @testsuite/run/test
 
 # The `hacking-emacs-poller` and `hacking-emacs-builder` targets make it
 # possible to run the polling build with Emacs's `M-x compile`.  You should run

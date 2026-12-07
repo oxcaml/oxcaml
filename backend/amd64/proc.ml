@@ -79,7 +79,10 @@ let win64 = Arch.win64
 
 let types_are_compatible (left : Reg.t)  (right : Reg.t) =
   match left.typ, right.typ with
-  | (Int | Val | Addr), (Int | Val | Addr)
+  | ( (Int | Val | Addr | Static_block | Code_pointer
+       | Out_of_heap_data_pointer),
+      (Int | Val | Addr | Static_block | Code_pointer
+       | Out_of_heap_data_pointer) )
   | Float, Float
   | Float32, Float32
   | (Valx2 | Vec128), (Valx2 | Vec128) ->
@@ -90,8 +93,8 @@ let types_are_compatible (left : Reg.t)  (right : Reg.t) =
     true
   | Mask, Mask ->
     true
-  | (Int | Val | Addr | Float | Float32 |
-     Vec128 | Vec256 | Vec512 | Mask | Valx2), _ -> false
+  | ( (Int | Val | Addr | Static_block | Code_pointer | Out_of_heap_data_pointer
+      | Float | Float32 | Vec128 | Vec256 | Vec512 | Mask | Valx2), _ ) -> false
 
 (* Representation of hard registers by pseudo-registers *)
 
@@ -141,7 +144,7 @@ let all_phys_regs = lazy ((* To be forced after flags are parsed. *)
 let phys_reg ty (phys_reg : Regs.Phys_reg.t) =
   let index_in_class = Regs.index_in_class phys_reg in
   match (ty : machtype_component) with
-  | Int | Addr | Val ->
+  | Int | Addr | Val | Static_block | Code_pointer | Out_of_heap_data_pointer ->
     (* CR yusumez: We need physical registers to have the appropriate machtype
        for the LLVM backend. However, this breaks an invariant the IRC register
        allocator relies on. It is safe to guard it with this flag since the LLVM
@@ -167,14 +170,14 @@ let rbp = phys_reg Int (P RBP)
 
 (* CSE needs to know that all versions of xmm15 are destroyed. *)
 let destroy_xmm =
-  let types =
+  let types = lazy ((* To be forced after flags are parsed. *)
     ([ Float; Float32; Vec128 ] : machtype_component list)
     |> add_hard_vec256_regs ~f:(fun _ : machtype_component -> Vec256)
     |> add_hard_vec512_regs ~f:(fun _ : machtype_component -> Vec512)
-    |> Array.of_list
+    |> Array.of_list)
   in
   fun (mm_reg : [`SIMD] Regs.phys_reg_classed) ->
-    Array.map (fun t -> phys_reg t (P mm_reg)) types
+    Array.map (fun t -> phys_reg t (P mm_reg)) (Lazy.force types)
 
 let destroyed_by_plt_stub =
   if not X86_proc.use_plt then [| |] else [| r10; r11 |]
@@ -186,6 +189,30 @@ let stack_slot slot ty = Reg.create_at_location ty (Stack slot)
 (* Calling conventions *)
 
 let size_domainstate_args = 64 * size_int
+
+(* The register allocators only know about the physical registers of enabled
+   extensions, so wide registers must be rejected before they get that far. *)
+let require_extension (ty : machtype_component) =
+  let require enabled ~kind ~ext =
+    if not enabled
+    then
+      raise
+        (Arch.Extension.Disabled
+           (Printf.sprintf
+              "found %s in a function argument or result, but %s is not \
+               enabled."
+              kind ext))
+  in
+  match ty with
+  | Vec256 ->
+    require (Arch.Extension.enabled_vec256 ()) ~kind:"256-bit vector" ~ext:"AVX"
+  | Vec512 ->
+    require (Arch.Extension.enabled_vec512 ()) ~kind:"512-bit vector"
+      ~ext:"AVX512F"
+  | Mask ->
+    require (Arch.Extension.enabled_vec512 ()) ~kind:"mask" ~ext:"AVX512F"
+  | Val | Int | Addr | Static_block | Code_pointer | Out_of_heap_data_pointer
+  | Float | Float32 | Vec128 | Valx2 -> ()
 
 let calling_conventions
       ~int_registers
@@ -209,9 +236,11 @@ let calling_conventions
   in
   for i = 0 to Array.length arg - 1 do
     let ty : machtype_component = arg.(i) in
+    require_extension ty;
     let registers, size, ty =
       match ty with
-      | Val | Int | Addr -> int_registers, size_int, ty
+      | Val | Int | Addr | Static_block | Code_pointer
+      | Out_of_heap_data_pointer -> int_registers, size_int, ty
       | Float | Float32 -> float_registers, size_float, ty
       | Vec128 -> float_registers, size_vec128, ty
       | Vec256 -> float_registers, size_vec256, ty
@@ -356,7 +385,9 @@ let win64_loc_external_arguments arg =
     let ty : machtype_component = arg.(i) in
     let arguments, size =
       match ty with
-      | Val | Int | Addr -> win64_int_external_arguments, size_int
+      | Val | Int | Addr | Static_block | Code_pointer
+      | Out_of_heap_data_pointer ->
+        win64_int_external_arguments, size_int
       | Float | Float32 -> win64_float_external_arguments, size_float
       | Vec128 | Vec256 | Vec512 | Mask ->
         (* CR mslater: (SIMD) win64 calling convention requires pass by reference *)
@@ -398,7 +429,8 @@ let unix_loc_external_arguments_fat ty_args =
     Array.fold_left
       (fun k (c : machtype_component) ->
         match c with
-        | Val | Int | Addr -> k + 1
+        | Val | Int | Addr | Static_block | Code_pointer
+        | Out_of_heap_data_pointer -> k + 1
         | Float | Float32 | Vec128 | Vec256 | Vec512 | Mask | Valx2 -> k)
       0 reals
   in
@@ -529,10 +561,9 @@ let destroyed_at_large_memory_op =
     (* We need a scratch register [r11] to preform the address sanitizer check,
        and [rdi] might be destroyed in the event we need to call the ASAN error
        reporting function, since it's a C function accepting a single argument.
-       No other registers are destroyed because the ASAN report wrappers use a
-       special calling convention via the C attribute [__attribute__((preserve_all))]
-       such that all registers except for [r11] are callee-saved, in order to minimize
-       the amount of spilling we need to do. *)
+       No other registers are destroyed because the ASAN report wrappers
+       (in the runtime's amd64.S) preserve all registers except for [r11], in
+       order to minimize the amount of spilling we need to do. *)
     [| rdi; r11 |]
   else
     [||]
@@ -543,40 +574,42 @@ let destroyed_at_small_memory_op =
     (* Everything stated above in the comment for [destroyed_at_large_memory_op]
        applies here too, but in addition we need one more scratch register [r10]
        in order to compute the additional [SlowPathCheck] for memory accesses that
-       are smaller than one word. *)
+       are smaller than one word. This also applies to potentially-unaligned
+       SIMD memory operations. *)
     [| rdi; r10; r11 |]
   else
     [||]
 ;;
 
 let destroyed_at_single_float64_store =
-  if Config.with_address_sanitizer then
-    Array.append destroyed_at_small_memory_op (destroy_xmm MM15)
-  else
-    (destroy_xmm MM15)
-;;
+  lazy ((* To be forced after flags are parsed. *)
+    if Config.with_address_sanitizer then
+      Array.append destroyed_at_small_memory_op (destroy_xmm MM15)
+    else
+      (destroy_xmm MM15))
 
-let all_256bit_regs = []
+let all_256bit_regs = lazy ((* To be forced after flags are parsed. *)
+  []
   |> add_hard_vec256_regs ~f:(fun regs -> regs)
   |> add_hard_vec512_regs ~f:(fun regs -> regs)
-  |> Array.concat
+  |> Array.concat)
 
-let all_simd_regs =
+let all_simd_regs = lazy ((* To be forced after flags are parsed. *)
   [hard_float32_reg; hard_float_reg; hard_vec128_reg]
   |> add_hard_vec256_regs ~f:(fun regs -> regs)
   |> add_hard_vec512_regs ~f:(fun regs -> regs)
-  |> Array.concat
+  |> Array.concat)
 
 let destroyed_by_simd_instr (instr : Simd.instr) =
   (* CR mslater: (SIMD) these don't effect regs 16-31 *)
   match[@warning "-4"] instr.id with
-  | Vzeroupper -> all_256bit_regs
-  | Vzeroall -> all_simd_regs
+  | Vzeroupper -> Lazy.force all_256bit_regs
+  | Vzeroall -> Lazy.force all_simd_regs
   | _ ->
     match instr.res with
     | Res_none | Arg _ -> [||]
     | Res rr ->
-      Array.fold_left (fun acc ({loc; _} : Simd.arg) ->
+      Iarray.fold_left (fun acc ({loc; _} : Simd.arg) ->
         match Simd.loc_is_pinned loc with
         | Some RAX -> rax :: acc
         | Some RDI -> rdi :: acc
@@ -604,7 +637,8 @@ let destroyed_by_simd_op (op : Simd.operation) =
 
 let destroyed_by_simd_mem_op (instr : Simd.Mem.operation) =
   match instr with
-  | Load op | Store op -> destroyed_by_simd_op op
+  | Load op | Store op ->
+    Array.append destroyed_at_small_memory_op (destroyed_by_simd_op op)
 
 let destroyed_at_raise () = Lazy.force all_phys_regs
 
@@ -615,6 +649,22 @@ let destroyed_rax_rdx = [| rax; rdx |]
 let destroyed_rbp = [| rbp |]
 let destroyed_r10 = [| r10 |]
 
+let destroyed_at_atomic_compare_set =
+  (* CMPXCHG overwrites rax on failure, independently of the boolean result. *)
+  Array.append destroyed_at_small_memory_op destroyed_rax
+
+let may_be_destroyed_by_c_function (r : Reg.t) =
+  match r.loc with
+  | Reg (P (RAX | RDI | RSI | RDX | RCX | R8 | R9 | R10 | R11)) -> true
+  | Reg (P (RBX | RBP | R12 | R13)) -> false
+  | Reg
+      (P
+        ( MM0 | MM1 | MM2 | MM3 | MM4 | MM5 | MM6 | MM7 | MM8 | MM9 | MM10
+        | MM11 | MM12 | MM13 | MM14 | MM15 )) ->
+    true
+  | Reg (P (K1 | K2 | K3 | K4 | K5 | K6 | K7)) -> true
+  | Stack _ | Unknown -> false
+
 let destroyed_at_basic (basic : Cfg_intf.S.basic) =
   match basic with
   | Reloadretaddr ->
@@ -624,26 +674,34 @@ let destroyed_at_basic (basic : Cfg_intf.S.basic) =
   | Op (Intop (Idiv _ | Imod _)) | Op (Intop_imm ((Idiv _ | Imod _), _)) ->
     destroyed_rax_rdx
   | Op(Store(Single { reg = Float64 }, _, _)) ->
-    destroyed_at_single_float64_store
+    Lazy.force destroyed_at_single_float64_store
   | Op (Store ((Byte_unsigned | Byte_signed | Sixteen_unsigned |
                 Sixteen_signed | Thirtytwo_unsigned | Thirtytwo_signed |
-                Single { reg = Float32 } ), _, _))
+                Single { reg = Float32 } |
+                Onetwentyeight_unaligned |
+                Twofiftysix_aligned | Twofiftysix_unaligned |
+                Fivetwelve_aligned | Fivetwelve_unaligned), _, _))
   | Op (Load { memory_chunk =
                (Byte_unsigned | Byte_signed | Sixteen_unsigned |
                 Sixteen_signed | Thirtytwo_unsigned | Thirtytwo_signed |
-                Single _); _ })
+                Single _ |
+                Onetwentyeight_unaligned |
+                Twofiftysix_aligned | Twofiftysix_unaligned |
+                Fivetwelve_aligned | Fivetwelve_unaligned); _ })
   | Op(Specific (Ifloatarithmem (Float32, _, _)))
-  | Op(Intop_atomic _) ->
+  | Op(Intop_atomic
+         { op = Fetch_and_add | Add | Sub | Land | Lor | Lxor | Exchange
+              | Compare_exchange; _ }) ->
     destroyed_at_small_memory_op
-  | Op(Store( (Word_int | Word_mask | Word_val | Double |
-               Onetwentyeight_aligned | Onetwentyeight_unaligned |
-               Twofiftysix_aligned | Twofiftysix_unaligned |
-               Fivetwelve_aligned | Fivetwelve_unaligned), _, _))
+  | Op(Intop_atomic { op = Compare_set; _ }) ->
+    destroyed_at_atomic_compare_set
+  | Op(Store( (Word_int | Word_static_block | Word_code_pointer |
+               Word_out_of_heap_data_pointer | Word_mask | Word_val | Double |
+               Onetwentyeight_aligned), _, _))
   | Op(Load { memory_chunk =
-                (Word_int | Word_mask | Word_val | Double |
-                 Onetwentyeight_aligned | Onetwentyeight_unaligned |
-                 Twofiftysix_aligned | Twofiftysix_unaligned |
-                 Fivetwelve_aligned | Fivetwelve_unaligned); _})
+                (Word_int | Word_static_block | Word_code_pointer |
+                 Word_out_of_heap_data_pointer | Word_mask | Word_val | Double |
+                 Onetwentyeight_aligned); _})
   | Op(Specific (Istore_int _))
   | Op(Specific (Ifloatarithmem (Float64, _, _)))
   | Op(Specific (Iprefetch _ | Icldemote _)) ->
@@ -656,8 +714,13 @@ let destroyed_at_basic (basic : Cfg_intf.S.basic) =
   | Op (Alloc _) ->
     destroyed_at_alloc_or_poll
   | Op (Specific Ipackf32) -> [||]
+  | Op (Trace_pc_guard_gate | Trace_pc_guard _) ->
+    (* The call to the coverage callback preserves all registers. *)
+    [||]
   | Op (Specific (Isimd op)) ->
-    destroyed_by_simd_op op
+    if Simd.is_memory_operation op
+    then Array.append destroyed_at_small_memory_op (destroyed_by_simd_op op)
+    else destroyed_by_simd_op op
   | Op (Specific (Isimd_mem (op,_))) ->
     destroyed_by_simd_mem_op op
   | Op (Specific (Illvm_intrinsic intr)) ->
@@ -708,8 +771,8 @@ let destroyed_at_terminator (terminator : Cfg_intf.S.terminator) =
     if fp then [| rbp |] else [||]
   | Switch _ ->
     destroyed_rax_rdx
-  | Call_no_return { func_symbol = _; alloc; ty_res = _; ty_args = _;
-                     stack_ofs; stack_align = _; effects = _; }
+  | External_call_no_return { func_symbol = _; alloc; ty_res = _; ty_args = _;
+                              stack_ofs; stack_align = _; effects = _; }
   | Prim {op = External { func_symbol = _; alloc; ty_res = _; ty_args = _;
                           stack_ofs; stack_align = _; effects = _; }; _} ->
     assert (stack_ofs >= 0);
@@ -721,6 +784,7 @@ let destroyed_at_terminator (terminator : Cfg_intf.S.terminator) =
     if stack_ofs > 0
     then Lazy.force all_phys_regs
     else Lazy.force destroyed_at_c_call
+  | Call_no_return _
   | Call {op = Indirect _ | Direct _; _} -> Lazy.force all_phys_regs
 
 (* CR-soon xclerc for xclerc: consider having more destruction points.
@@ -740,8 +804,8 @@ let is_destruction_point ~(more_destruction_points : bool) (terminator : Cfg_int
     false
   | Switch _ ->
     false
-  | Call_no_return { func_symbol = _; alloc; ty_res = _; ty_args = _;
-                     stack_ofs; stack_align = _; effects = _; }
+  | External_call_no_return { func_symbol = _; alloc; ty_res = _; ty_args = _;
+                              stack_ofs; stack_align = _; effects = _; }
   | Prim {op = External { func_symbol = _; alloc; ty_res = _; ty_args = _;
                           stack_ofs; stack_align = _; effects = _; }; _} ->
     if more_destruction_points then
@@ -749,6 +813,7 @@ let is_destruction_point ~(more_destruction_points : bool) (terminator : Cfg_int
     else
       if alloc || stack_ofs > 0 then true else false
   | Invalid _ -> more_destruction_points
+  | Call_no_return _
   | Call {op = Indirect _ | Direct _; _} ->
     true
 

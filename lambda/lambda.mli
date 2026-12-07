@@ -33,6 +33,7 @@ type compile_time_constant =
   | Ostype_win32
   | Ostype_cygwin
   | Backend_type
+  | Standard_library_default
   | Arch_amd64
   | Arch_arm64
 
@@ -126,9 +127,10 @@ type region_close =
 (** Whether an application might perform a free effect (i.e. an effect
     handled in the parent stack). [Unyielding] means the applied
     function and all of its arguments were at mode [unyielding], so the
-    call can never perform a free effect. Only meaningful for bytecode
-    (it is recorded in debug events for consumers such as js_of_ocaml);
-    native backends ignore it. *)
+    call can never perform a free effect. Only meaningful for js_of_ocaml:
+    bytecode records it in debug events, and Flambda 2 carries it through
+    to JSIR (see [Apply_expr.Yielding]), whereas the native backend ignores
+    it. *)
 type yielding_kind =
   | May_yield
   | Unyielding
@@ -455,6 +457,8 @@ type primitive =
   | Psplit_vec256
   | Preinterpret_boxed_vector_as_tuple of boxed_vector
   | Preinterpret_tuple_as_boxed_vector of boxed_vector
+  | Preinterpret_boxed_mask_as_tuple
+  | Preinterpret_tuple_as_boxed_mask
   | Preinterpret_unboxed_int64_as_tagged_int63
   | Preinterpret_tagged_int63_as_unboxed_int64
     (** At present [Preinterpret_unboxed_int64_as_tagged_int63] and
@@ -1257,7 +1261,8 @@ val lambda_unit: lambda
 
 val of_bool : bool -> lambda
 
-(* Whether to translate the vec256 layout to #(vec128 * vec128). *)
+(* Whether to translate the vec256 and vec512 layouts to unboxed products of
+   vec128s, and the mask layout to bits64. *)
 val split_vectors : bool
 
 val layout_unit : layout
@@ -1284,6 +1289,7 @@ val layout_boxed_int : boxed_integer -> layout
 val layout_boxed_vector : boxed_vector -> layout
 val layout_boxed_mask : layout
 val layout_tupled_vector : boxed_vector -> layout
+val layout_tupled_mask : layout
 val layout_unboxed_mask : layout
 val layout_unboxed_vector : unboxed_vector -> layout
 val layout_unboxed_tupled_vector : unboxed_vector -> layout
@@ -1385,6 +1391,10 @@ val is_evaluated : lambda -> bool
 
 val free_variables: lambda -> Ident.Set.t
 
+val free_sort_vars: lambda -> Layout_ident.Set.t
+(** The sort variables in the layouts of a term, other than those bound by a
+    kind template within it. *)
+
 val transl_module_path: scoped_location -> Env.t -> Path.t -> lambda
 val transl_value_path: scoped_location -> Env.t -> Path.t -> lambda
 val transl_extension_path: scoped_location -> Env.t -> Path.t -> lambda
@@ -1466,11 +1476,9 @@ val rename : Ident.t Ident.Map.t -> lambda -> lambda
 (** A version of [subst] specialized for the case where we're just renaming
     idents. *)
 
-val rename_lfun : Ident.t Ident.Map.t -> lfunction -> lfunction
-(** Identical to [rename] but operates on [lfunction] rather than [lambda]. *)
-
-val duplicate_function : lfunction -> lfunction
-(** Duplicate a term, freshening all locally-bound identifiers. *)
+val duplicate_function : ?rename:Ident.t Ident.Map.t -> lfunction -> lfunction
+(** Duplicate a term, freshening all locally-bound identifiers and renaming
+    free identifiers according to [rename]. *)
 
 val map : (lambda -> lambda) -> lambda -> lambda
   (** Bottom-up rewriting, applying the function on

@@ -880,7 +880,7 @@ module Analyser =
         let f = match ele with
           Element_module m ->
             (function
-                Types.Sig_module (ident,_,md,_,_) ->
+                Types.Sig_module (ident,_,md,_,_,_) ->
                   let n1 = Name.simple m.m_name
                   and n2 = Ident.name ident in
                   (
@@ -1026,7 +1026,8 @@ module Analyser =
           (* don't care *)
           (0, env, [])
       | Parsetree.Pstr_attribute _
-      | Parsetree.Pstr_extension _ ->
+      | Parsetree.Pstr_extension _
+      | Parsetree.Pstr_law _ ->
           (0, env, [])
       | Parsetree.Pstr_value (rec_flag, pat_exp_list) ->
           (* of rec_flag * (pattern * expression) list *)

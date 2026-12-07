@@ -107,6 +107,11 @@ let mk_custom f =
 let mk_dllib f =
   "-dllib", Arg.String f, "<lib>  Use the dynamically-loaded library <lib>"
 
+let mk_dllib_suffixed f =
+  "-dllib-suffixed", Arg.String f,
+  "<lib>  Use the dynamically-loaded library <lib>, with the runtime suffix \
+          appended to the name"
+
 let mk_dllpath f =
   "-dllpath", Arg.String f,
   "<dir>  Add <dir> to the run-time search path for shared libraries"
@@ -201,26 +206,33 @@ let mk_H f =
   "<dir>  Add <dir> to the list of \"hidden\" include directories\n\
  \     (Like -I, but the program can not directly reference these dependencies)"
 
+let mk_Hx f =
+  "-Hx", Arg.String f,
+  "<dir>  Add <dir> to the list of \"hidden\" include directories\n\
+ \     (Like -H, but indicates that cmx files for modules in <dir> are\n\
+ \     always available, like -Ix)"
+
 let mk_I_manifest f =
   "-I-manifest", Arg.String f, "<file>  Get paths that the compiler can\n\
   \    reference from a given manifest file. This option is an alternative\n\
   \    to the -I flag, but specifies available files directly instead of\n\
   \    adding whole directories to the search path. Each line of the\n\
   \    manifest file should be in the format\n\
-  \    'file|manifest <basename> <actual_path>', where 'file' means\n\
-  \    that the line describes a file that the compiler can reference,\n\
-  \    'manifest' means that the compiler should read the specified\n\
-  \    manifest file recursively, <basename> is the name under which the\n\
-  \    compiler looks the file up (used as-is, so it must not contain a\n\
-  \    directory component), <actual_path> is where this file is in the\n\
-  \    filesystem (relative to [$MANIFEST_FILES_ROOT]). The manifest file\n\
-  \    passed to the [-I-manifest] flag should itself be relative to\n\
-  \    [$MANIFEST_FILES_ROOT]. When linking, files given on the command\n\
-  \    line by their bare names (e.g. 'foo.cmx' or 'lib.cmxa') are also\n\
-  \    resolved through manifest entries; if the entry's <actual_path> does\n\
-  \    not retain the extension, the companion object files ('foo.o',\n\
-  \    'lib.a') are resolved the same way and must therefore be listed as\n\
-  \    separate manifest entries."
+  \    'f|m <basename> <actual_path> [x]', where 'f' means that the line\n\
+  \    describes a file that the compiler can reference, 'm' means that\n\
+  \    the compiler should read the specified manifest file recursively,\n\
+  \    <basename> is the name under which the compiler looks the file up\n\
+  \    (used as-is, so it must not contain a directory component),\n\
+  \    <actual_path> is where this file is in the filesystem (relative to\n\
+  \    [$MANIFEST_FILES_ROOT]), and 'x' is an optional flag that\n\
+  \    indicates a cmi file's corresponding cmx file is guaranteed to be\n\
+  \    present. The manifest file passed to the [-I-manifest] flag should\n\
+  \    itself be relative to [$MANIFEST_FILES_ROOT]. When linking, files\n\
+  \    given on the command line by their bare names (e.g. 'foo.cmx' or\n\
+  \    'lib.cmxa') are also resolved through manifest entries; if the\n\
+  \    entry's <actual_path> does not retain the extension, the companion\n\
+  \    object files ('foo.o', 'lib.a') are resolved the same way and must\n\
+  \    therefore be listed as separate manifest entries."
 
 let mk_H_manifest f =
   "-H-manifest", Arg.String f, "<file>  Same as -I-manifest, but adds given\n\
@@ -234,6 +246,10 @@ let mk_Hx_file f =
   "-Hx-file", Arg.String f, "<basename>:<actual_path>  Same as -H-file,\n\
   \    but indicates that the cmx file for the module is always available\n\
   \    (like -Ix)"
+
+let mk_set_runtime_default f =
+  "-set-runtime-default", Arg.String f, "<param>=<value>  Set the default for \
+      runtime parameter <param> to <value> (see the manual for further details)"
 
 let mk_impl f =
   "-impl", Arg.String f, "<file>  Compile <file> as a .ml file"
@@ -524,6 +540,11 @@ let mk_open_cmi f =
   "<file.cmi>  Same as -open, but reads the signature from <file.cmi>\n\
   \    rather than looking up a module on the include path"
 
+let mk_open_cmi_x f =
+  "-open-cmi-x", Arg.String f,
+  "<file.cmi>  Same as -open-cmi, but indicates that the cmx file for\n\
+  \    the module is always available (like -Ix)"
+
 let mk_output_obj f =
   "-output-obj", Arg.Unit f, " Output an object file instead of an executable"
 
@@ -651,6 +672,13 @@ let mk_dcounters f =
 let mk_dprofile f =
   "-dprofile", Arg.Unit f, Profile.options_doc
 
+let mk_dprofile_level f =
+  "-dprofile-level", Arg.Int f,
+  "<n>  Set the level of detail of -dprofile, -dtimings and -dcounters: \
+   0 disables them, 1 records the main passes, 2 also records the passes \
+   run for each function or continuation. By default, all passes are \
+   recorded"
+
 let mk_dgranularity f =
   "-dgranularity",
   Arg.Symbol (Clflags.all_profile_granularity_levels, f),
@@ -695,6 +723,25 @@ let mk_dump_debug_uid_tables f =
 let mk_unsafe f =
   "-unsafe", Arg.Unit f,
   " Do not compile bounds checking on array and string access"
+
+let mk_launch_method f =
+  "-launch-method", Arg.String f,
+  "<method>  Specify the mechanism for the bytecode launcher:\n\
+  \          exe - use the executable launcher in runtime-launch-info\n\
+  \          sh - use a #!, using sh if the interpreter path cannot be used\n\
+  \          /path/interpreter - use #!, or the given sh-compatible \n\
+  \            interpreter if the interpreter path cannot be used"
+
+let mk_search_method f =
+  "-runtime-search", Arg.Symbol (["disable"; "fallback"; "enable"], f),
+  Printf.sprintf
+    "  Control the way the bytecode header searches for the interpreter\n\
+    \    The following settings are supported:\n\
+    \      disable  use a fixed absolute path to the interpreter\n\
+    \      fallback search for interpreter only if not found at the absolute \
+                    path\n\
+    \      enable   always search for the interpreter\n\
+    \    The default setting is 'disable'."
 
 let mk_use_runtime f =
   "-use-runtime", Arg.String f,
@@ -849,6 +896,14 @@ let mk_dump_into_file f =
 
 let mk_dump_into_csv f =
   "-dump-into-csv", Arg.Unit f, " Dump profile information to profile.csv"
+
+let mk_enable_action_trace f =
+  "-enable-action-trace", Arg.Unit f,
+  " Write action traces to the directory in DUNE_ACTION_TRACE_DIR"
+
+let mk_debug_action_trace f =
+  "-debug-action-trace", Arg.Unit f,
+  " Raise errors from writing action traces instead of ignoring them"
 
 let mk_no_ikinds f =
   "-no-ikinds", Arg.Unit f, " Disable ikinds-based kind checker"
@@ -1156,6 +1211,18 @@ let mk_no_syntax_quotations f =
     \     #syntax quotations directive%s"
     (if Config.syntax_quotations then "" else " (default)")
 
+let mk_legacy_mode_syntax f =
+  "-legacy-mode-syntax", Arg.Unit f,
+  Printf.sprintf
+    " Accept the legacy local_ and global_ mode syntax%s"
+    (if Config.legacy_mode_syntax then " (default)" else "")
+
+let mk_no_legacy_mode_syntax f =
+  "-no-legacy-mode-syntax", Arg.Unit f,
+  Printf.sprintf
+    " Reject the legacy local_ and global_ mode syntax%s"
+    (if Config.legacy_mode_syntax then "" else " (default)")
+
 let mk_args f =
   "-args", Arg.Expand f,
   "<file> Read additional newline-terminated command line arguments\n\
@@ -1174,6 +1241,23 @@ let mk_afl_inst_ratio f =
   "Configure percentage of branches instrumented\n\
   \     (advanced, see afl-fuzz docs for AFL_INST_RATIO)"
 
+let mk_gated_trace_pc_guard f =
+  "-gated-trace-pc-guard", Arg.Unit f,
+  "Enable coverage instrumentation compatible with\n\
+  \     LLVM's -fsanitize-coverage=trace-pc-guard with\n\
+  \     gated callbacks: probes only call the callback when\n\
+  \     __sancov_should_track is non-zero (the\n\
+  \     __sanitizer_cov_trace_pc_guard callbacks must be\n\
+  \     provided at link time). Implies\n\
+  \     -gdwarf-inlined-frames unless\n\
+  \     -gno-dwarf-inlined-frames is given"
+
+let mk_gated_trace_pc_guard_define_gate f =
+  "-gated-trace-pc-guard-define-gate", Arg.Unit f,
+  "When linking, define __sancov_should_track (the
+  \     gate of -gated-trace-pc-guard) in the startup file,
+  \     as a zero-initialised symbol that is not weak"
+
 let mk__ f =
   "-", Arg.String f,
   "<file>  Treat <file> as a file name (even if it starts with `-')"
@@ -1190,6 +1274,7 @@ module type Common_options = sig
   val _I : string -> unit
   val _Ix : string -> unit
   val _H : string -> unit
+  val _Hx : string -> unit
   val _I_manifest : string -> unit
   val _H_manifest : string -> unit
   val _H_file : string -> unit
@@ -1212,6 +1297,7 @@ module type Common_options = sig
   val _nocwd : unit -> unit
   val _open : string -> unit
   val _open_cmi : string -> unit
+  val _open_cmi_x : string -> unit
   val _ppx : string -> unit
   val _keywords: string -> unit
   val _principal : unit -> unit
@@ -1226,6 +1312,8 @@ module type Common_options = sig
   val _no_strict_formats : unit -> unit
   val _syntax_quotations : unit -> unit
   val _no_syntax_quotations : unit -> unit
+  val _legacy_mode_syntax : unit -> unit
+  val _no_legacy_mode_syntax : unit -> unit
   val _unboxed_types : unit -> unit
   val _no_unboxed_types : unit -> unit
   val _dump_debug_uids : unit -> unit
@@ -1322,6 +1410,7 @@ module type Compiler_options = sig
   val _ocamlrunparam : string -> unit
   val _with_runtime : unit -> unit
   val _without_runtime : unit -> unit
+  val _set_runtime_default : string -> unit
   val _short_paths : unit -> unit
   val _typing_recovery : unit -> unit
   val _thread : unit -> unit
@@ -1335,11 +1424,14 @@ module type Compiler_options = sig
   val _dtimings_precision : int -> unit
   val _dcounters : unit -> unit
   val _dprofile : unit -> unit
+  val _dprofile_level : int -> unit
   val _dgranularity : string -> unit
   val _dprofile_output : string -> unit
   val _dump_into_file : unit -> unit
   val _dump_into_csv : unit -> unit
   val _dump_dir : string -> unit
+  val _enable_action_trace : unit -> unit
+  val _debug_action_trace : unit -> unit
 
   val _args: string -> string array
   val _args0: string -> string array
@@ -1370,10 +1462,13 @@ module type Bytecomp_options = sig
   val _custom : unit -> unit
   val _no_check_prims : unit -> unit
   val _dllib : string -> unit
+  val _dllib_suffixed : string -> unit
   val _dllpath : string -> unit
   val _make_runtime : unit -> unit
   val _vmthread : unit -> unit
   val _use_runtime : string -> unit
+  val _launch_method : string -> unit
+  val _search_method : string -> unit
   val _output_complete_exe : unit -> unit
 
   val _dinstr : unit -> unit
@@ -1448,6 +1543,8 @@ module type Optcomp_options = sig
   val _shared : unit -> unit
   val _afl_instrument : unit -> unit
   val _afl_inst_ratio : int -> unit
+  val _gated_trace_pc_guard : unit -> unit
+  val _gated_trace_pc_guard_define_gate : unit -> unit
   val _function_sections : unit -> unit
   val _save_ir_after : string -> unit
   val _save_ir_before : string -> unit
@@ -1520,6 +1617,7 @@ struct
     mk_ikinds_debug F._ikinds_debug;
     mk_only_erasable_extensions F._only_erasable_extensions;
     mk_dllib F._dllib;
+    mk_dllib_suffixed F._dllib_suffixed;
     mk_dllpath F._dllpath;
     mk_dtypes F._annot;
     mk_extension F._extension;
@@ -1535,6 +1633,7 @@ struct
     mk_I F._I;
     mk_Ix F._Ix;
     mk_H F._H;
+    mk_Hx F._Hx;
     mk_I_manifest F._I_manifest;
     mk_H_manifest F._H_manifest;
     mk_H_file F._H_file;
@@ -1575,6 +1674,7 @@ struct
     mk_opaque F._opaque;
     mk_open F._open;
     mk_open_cmi F._open_cmi;
+    mk_open_cmi_x F._open_cmi_x;
     mk_output_obj F._output_obj;
     mk_output_complete_obj F._output_complete_obj;
     mk_output_complete_exe F._output_complete_exe;
@@ -1592,6 +1692,7 @@ struct
     mk_without_runtime F._without_runtime;
     mk_safe_string;
     mk_safer_matching F._safer_matching;
+    mk_set_runtime_default F._set_runtime_default;
     mk_short_paths F._short_paths;
     mk_typing_recovery F._typing_recovery;
     mk_strict_sequence F._strict_sequence;
@@ -1600,6 +1701,8 @@ struct
     mk_no_strict_formats F._no_strict_formats;
     mk_syntax_quotations F._syntax_quotations;
     mk_no_syntax_quotations F._no_syntax_quotations;
+    mk_legacy_mode_syntax F._legacy_mode_syntax;
+    mk_no_legacy_mode_syntax F._no_legacy_mode_syntax;
     mk_thread F._thread;
     mk_unboxed_types F._unboxed_types;
     mk_no_unboxed_types F._no_unboxed_types;
@@ -1608,6 +1711,8 @@ struct
     mk_unsafe F._unsafe;
     mk_use_runtime F._use_runtime;
     mk_use_runtime_2 F._use_runtime;
+    mk_launch_method F._launch_method;
+    mk_search_method F._search_method;
     mk_v F._v;
     mk_verbose F._verbose;
     mk_verbose_types F._verbose_types;
@@ -1650,10 +1755,13 @@ struct
     mk_dtimings_precision F._dtimings_precision;
     mk_dcounters F._dcounters;
     mk_dprofile F._dprofile;
+    mk_dprofile_level F._dprofile_level;
     mk_dgranularity F._dgranularity;
     mk_dprofile_output F._dprofile_output;
     mk_dump_into_file F._dump_into_file;
     mk_dump_into_csv F._dump_into_csv;
+    mk_enable_action_trace F._enable_action_trace;
+    mk_debug_action_trace F._debug_action_trace;
     mk_dump_dir F._dump_dir;
     mk_debug_ocaml F._debug_ocaml;
 
@@ -1674,6 +1782,7 @@ struct
     mk_I F._I;
     mk_Ix F._Ix;
     mk_H F._H;
+    mk_Hx F._Hx;
     mk_I_manifest F._I_manifest;
     mk_H_manifest F._H_manifest;
     mk_H_file F._H_file;
@@ -1704,6 +1813,7 @@ struct
     mk_nopervasives F._nopervasives;
     mk_open F._open;
     mk_open_cmi F._open_cmi;
+    mk_open_cmi_x F._open_cmi_x;
     mk_ppx F._ppx;
     mk_keywords F._keywords;
     mk_principal F._principal;
@@ -1720,6 +1830,8 @@ struct
     mk_no_strict_formats F._no_strict_formats;
     mk_syntax_quotations F._syntax_quotations;
     mk_no_syntax_quotations F._no_syntax_quotations;
+    mk_legacy_mode_syntax F._legacy_mode_syntax;
+    mk_no_legacy_mode_syntax F._no_legacy_mode_syntax;
     mk_unboxed_types F._unboxed_types;
     mk_no_unboxed_types F._no_unboxed_types;
     mk_dump_debug_uids F._dump_debug_uids;
@@ -1776,6 +1888,8 @@ struct
     mk_no_locs F._no_locs;
     mk_afl_instrument F._afl_instrument;
     mk_afl_inst_ratio F._afl_inst_ratio;
+    mk_gated_trace_pc_guard F._gated_trace_pc_guard;
+    mk_gated_trace_pc_guard_define_gate F._gated_trace_pc_guard_define_gate;
     mk_annot F._annot;
     mk_as_argument_for F._as_argument_for;
     mk_as_parameter F._as_parameter;
@@ -1819,6 +1933,7 @@ struct
     mk_I F._I;
     mk_Ix F._Ix;
     mk_H F._H;
+    mk_Hx F._Hx;
     mk_I_manifest F._I_manifest;
     mk_H_manifest F._H_manifest;
     mk_H_file F._H_file;
@@ -1874,6 +1989,7 @@ struct
     mk_opaque F._opaque;
     mk_open F._open;
     mk_open_cmi F._open_cmi;
+    mk_open_cmi_x F._open_cmi_x;
     mk_output_obj F._output_obj;
     mk_output_complete_obj F._output_complete_obj;
     mk_p F._p;
@@ -1895,6 +2011,7 @@ struct
     mk_S F._S;
     mk_safe_string;
     mk_safer_matching F._safer_matching;
+    mk_set_runtime_default F._set_runtime_default;
     mk_shared F._shared;
     mk_short_paths F._short_paths;
     mk_typing_recovery F._typing_recovery;
@@ -1904,6 +2021,8 @@ struct
     mk_no_strict_formats F._no_strict_formats;
     mk_syntax_quotations F._syntax_quotations;
     mk_no_syntax_quotations F._no_syntax_quotations;
+    mk_legacy_mode_syntax F._legacy_mode_syntax;
+    mk_no_legacy_mode_syntax F._no_legacy_mode_syntax;
     mk_thread F._thread;
     mk_unbox_closures F._unbox_closures;
     mk_unbox_closures_factor F._unbox_closures_factor;
@@ -1964,10 +2083,13 @@ struct
     mk_dtimings_precision F._dtimings_precision;
     mk_dcounters F._dcounters;
     mk_dprofile F._dprofile;
+    mk_dprofile_level F._dprofile_level;
     mk_dgranularity F._dgranularity;
     mk_dprofile_output F._dprofile_output;
     mk_dump_into_file F._dump_into_file;
     mk_dump_into_csv F._dump_into_csv;
+    mk_enable_action_trace F._enable_action_trace;
+    mk_debug_action_trace F._debug_action_trace;
     mk_dump_dir F._dump_dir;
     mk_dump_pass F._dump_pass;
     mk_debug_ocaml F._debug_ocaml;
@@ -2007,6 +2129,7 @@ module Make_opttop_options (F : Opttop_options) = struct
     mk_I F._I;
     mk_Ix F._Ix;
     mk_H F._H;
+    mk_Hx F._Hx;
     mk_I_manifest F._I_manifest;
     mk_H_manifest F._H_manifest;
     mk_H_file F._H_file;
@@ -2058,6 +2181,7 @@ module Make_opttop_options (F : Opttop_options) = struct
     mk_o4 F._o4;
     mk_open F._open;
     mk_open_cmi F._open_cmi;
+    mk_open_cmi_x F._open_cmi_x;
     mk_ppx F._ppx;
     mk_principal F._principal;
     mk_no_principal F._no_principal;
@@ -2075,6 +2199,8 @@ module Make_opttop_options (F : Opttop_options) = struct
     mk_no_strict_formats F._no_strict_formats;
     mk_syntax_quotations F._syntax_quotations;
     mk_no_syntax_quotations F._no_syntax_quotations;
+    mk_legacy_mode_syntax F._legacy_mode_syntax;
+    mk_no_legacy_mode_syntax F._no_legacy_mode_syntax;
     mk_unbox_closures F._unbox_closures;
     mk_unbox_closures_factor F._unbox_closures_factor;
     mk_unboxed_types F._unboxed_types;
@@ -2144,6 +2270,7 @@ struct
     mk_I F._I;
     mk_Ix F._Ix;
     mk_H F._H;
+    mk_Hx F._Hx;
     mk_I_manifest F._I_manifest;
     mk_H_manifest F._H_manifest;
     mk_H_file F._H_file;
@@ -2171,6 +2298,7 @@ struct
     mk_nocwd F._nocwd;
     mk_open F._open;
     mk_open_cmi F._open_cmi;
+    mk_open_cmi_x F._open_cmi_x;
     mk_pp F._pp;
     mk_ppx F._ppx;
     mk_principal F._principal;
@@ -2185,6 +2313,8 @@ struct
     mk_no_strict_formats F._no_strict_formats;
     mk_syntax_quotations F._syntax_quotations;
     mk_no_syntax_quotations F._no_syntax_quotations;
+    mk_legacy_mode_syntax F._legacy_mode_syntax;
+    mk_no_legacy_mode_syntax F._no_legacy_mode_syntax;
     mk_thread F._thread;
     mk_unboxed_types F._unboxed_types;
     mk_no_unboxed_types F._no_unboxed_types;
@@ -2275,6 +2405,7 @@ module Default = struct
     let _no_strict_formats = clear strict_formats
     let _no_strict_sequence = clear strict_sequence
     let _no_syntax_quotations = clear syntax_quotations
+    let _no_legacy_mode_syntax = clear legacy_mode_syntax
     let _no_unboxed_types = clear unboxed_types
     let _no_verbose_types = clear verbose_types
     let _disable_all_extensions =
@@ -2293,7 +2424,10 @@ module Default = struct
     let _no_auto_include_otherlibs = set no_auto_include_otherlibs
     let _nocwd = set no_cwd
     let _open s = open_args := Open s :: !open_args
-    let _open_cmi s = open_args := Open_cmi s :: !open_args
+    let _open_cmi path =
+      open_args := Open_cmi { path; cmx_guaranteed = false } :: !open_args
+    let _open_cmi_x path =
+      open_args := Open_cmi { path; cmx_guaranteed = true } :: !open_args
     let _principal = set principal
     let _rectypes = set recursive_types
     let _safer_matching = set safer_matching
@@ -2301,6 +2435,7 @@ module Default = struct
     let _strict_formats = set strict_formats
     let _strict_sequence = set strict_sequence
     let _syntax_quotations = set syntax_quotations
+    let _legacy_mode_syntax = set legacy_mode_syntax
     let _unboxed_types = set unboxed_types
     let _dump_debug_uids = set dump_debug_uids
     let _dump_debug_uid_tables = set dump_debug_uid_tables
@@ -2320,7 +2455,12 @@ module Default = struct
       include_dirs := { Clflags.path; cmx_guaranteed = false } :: !include_dirs
     let _Ix path =
       include_dirs := { Clflags.path; cmx_guaranteed = true } :: !include_dirs
-    let _H dir = hidden_include_dirs := dir :: (!hidden_include_dirs)
+    let _H path =
+      hidden_include_dirs :=
+        { Clflags.path; cmx_guaranteed = false } :: !hidden_include_dirs
+    let _Hx path =
+      hidden_include_dirs :=
+        { Clflags.path; cmx_guaranteed = true } :: !hidden_include_dirs
     let _I_manifest file = include_manifests := file :: !include_manifests
     let _H_manifest file =
       hidden_include_manifests := file :: !hidden_include_manifests
@@ -2477,10 +2617,13 @@ module Default = struct
     let _cmi_file s = cmi_file := Some s
     let _config = Misc.show_config_and_exit
     let _config_var = Misc.show_config_variable_and_exit
-    let _dprofile () = profile_columns := Profile.all_columns
-    let _dtimings () = profile_columns := [`Time]
+    let _dprofile () = set_profile_columns Profile.all_columns
+    let _dprofile_level n =
+      if n < 0 then raise (Arg.Bad "-dprofile-level: must not be negative");
+      set_profile_level n
+    let _dtimings () = set_profile_columns [`Time]
     let _dtimings_precision n = timings_precision := n
-    let _dcounters () = profile_columns := [`Counters]
+    let _dcounters () = set_profile_columns [`Counters]
     let _dgranularity = Clflags.set_profile_granularity
     let _dprofile_output s =
       Compenv.check_relative_path
@@ -2490,6 +2633,8 @@ module Default = struct
     let _dump_into_file = set dump_into_file
     let _dump_into_csv = set dump_into_csv
     let _dump_dir s = dump_dir := Some s
+    let _enable_action_trace = set enable_action_trace
+    let _debug_action_trace = set debug_action_trace
     let _for_pack s = for_package := (Some (String.capitalize_ascii s))
     let _g = set debug
     let _no_g = clear debug
@@ -2517,6 +2662,7 @@ module Default = struct
     let _pp s = preprocessor := (Some s)
     let _runtime_variant s = runtime_variant := s
     let _ocamlrunparam s = ocamlrunparam := s
+    let _set_runtime_default s = Compenv.parse_runtime_parameter s
     let _stop_after pass =
       let module P = Compiler_pass in
         match P.of_string pass with
@@ -2595,6 +2741,9 @@ module Default = struct
     include Compiler
     let _afl_inst_ratio n = afl_inst_ratio := n
     let _afl_instrument = set afl_instrument
+    let _gated_trace_pc_guard = set gated_trace_pc_guard
+    let _gated_trace_pc_guard_define_gate =
+      set gated_trace_pc_guard_define_gate
     let _function_sections () =
       assert Config.function_sections;
       Compenv.first_ccopts := ("-ffunction-sections" ::(!Compenv.first_ccopts));
@@ -2656,6 +2805,8 @@ module Default = struct
          Odoc_global.hidden_include_dirs :=
            (s :: (!Odoc_global.hidden_include_dirs))
       *) ()
+    let _Hx(_:string) =
+      (* placeholder: same as _H for now *) ()
     let _I_manifest(_:string) = ()
     let _H_manifest(_:string) = ()
     let _H_file(_:string) = ()
@@ -2695,7 +2846,9 @@ third-party libraries such as Lwt, but with a different API."
     let _custom = set custom_runtime
     let _dcamlprimc = set keep_camlprimc_file
     let _dinstr = set dump_instr
-    let _dllib s = Compenv.defer (ProcessDLLs (Misc.rev_split_words s))
+    let _dllib s = Compenv.defer (ProcessDLLs (false, Misc.rev_split_words s))
+    let _dllib_suffixed s =
+      Compenv.defer (ProcessDLLs (true, Misc.rev_split_words s))
     let _dllpath s = dllpaths := ((!dllpaths) @ [s])
     let _make_runtime () =
       custom_runtime := true; make_runtime := true; link_everything := true
@@ -2709,6 +2862,34 @@ third-party libraries such as Lwt, but with a different API."
     let _output_obj () = output_c_object := true; custom_runtime := true
     let _use_prims s = use_prims := s
     let _use_runtime s = use_runtime := s
+    let _launch_method s =
+      let setting =
+        try
+          let s, bindir = Misc.cut_at s ' ' in
+          target_bindir := bindir;
+          s
+        with Not_found ->
+          s
+      in
+      match setting with
+      | "exe" ->
+          launch_method := Config.Executable;
+      | "sh" ->
+          launch_method := Config.Shebang None
+      | s when s <> "" && s.[0] = '/' ->
+          launch_method := Config.Shebang (Some s)
+      | _ ->
+          Compenv.fatal
+            "-launch-method: expect sh, exe or an absolute path for <method>"
+    let _search_method = function
+    | "disable" ->
+        search_method := Config.Disable
+    | "fallback" ->
+        search_method := Config.Fallback
+    | "enable" ->
+        search_method := Config.Enable
+    | _ ->
+        assert false
     let _v () = Compenv.print_version_and_library "compiler"
     let _vmthread () = Compenv.fatal vmthread_removed_message
   end

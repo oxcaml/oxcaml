@@ -33,6 +33,7 @@
 #define STACK_ARG_BEGIN x20
 #define STACK_ARG_END x21
 #define TMP x16
+#define TMPW w16
 #define TMP2 x17
 
 #define C_ARG_1 x0
@@ -53,6 +54,12 @@
 #define DW_REG_x21                21
 #define DW_REG_x29                29
 #define DW_REG_sp                 31
+
+/* The operand of DW_OP_breg is a signed LEB128, so a single byte can only
+   encode -64..63: larger non-negative offsets silently decode as negative.
+   SLEB128_2 always uses two bytes, which is valid for 0..8191; each use must
+   be guarded by an assembly-time range check. */
+#define SLEB128_2(x) (((x) & 0x7f) | 0x80), (((x) >> 7) & 0x7f)
 
 
         .set    domain_curr_field, 0
@@ -1021,7 +1028,8 @@ L(trap_handler):
 FUNCTION(caml_raise_exn)
         CFI_STARTPROC
     /* Test if backtrace is active */
-        ldr     TMP, Caml_state(backtrace_active)
+        ADDRGLOBAL(TMP, caml_backtrace_active)
+        ldrb    TMPW, [TMP]
         cbnz    TMP, 2f
 1:
         JUMP_TO_TRAP_PTR
@@ -1047,7 +1055,8 @@ END_FUNCTION(caml_raise_exn)
 
 FUNCTION(caml_reraise_exn)
         CFI_STARTPROC
-        ldr     TMP, Caml_state(backtrace_active)
+        ADDRGLOBAL(TMP, caml_backtrace_active)
+        ldrb    TMPW, [TMP]
         cbnz    TMP, L(caml_reraise_exn_stash)
         JUMP_TO_TRAP_PTR
         CFI_ENDPROC
@@ -1346,7 +1355,9 @@ L(preemption_unhandled):
         stp     x29, x30, [sp, -16]!
         CFI_ADJUST(16)
         add     x29, sp, #0
+        SWITCH_OCAML_TO_C
         bl      G(caml_continuation_use_noexc)
+        SWITCH_C_TO_OCAML
         ldp     x29, x30, [sp], 16
         CFI_ADJUST(-16)
     /* Jump into the preemption-resume path (in caml_continue), which handles
@@ -1430,7 +1441,13 @@ END_FUNCTION(caml_reperform)
         b       3f
     /* This is not a preemption, so set gc_regs = null */
 2:      mov     x25, xzr                       /* x25 := NULL */
-3:      bl      G(caml_continuation_use_noexc) /* x0 := stack */
+3:
+    /* Consume the continuation on the C stack: this may scan its stacks
+       (see [caml_darken_cont]), and with stack checks the OCaml stack
+       only has the red zone to spare. */
+        SWITCH_OCAML_TO_C
+        bl      G(caml_continuation_use_noexc) /* x0 := stack */
+        SWITCH_C_TO_OCAML
         sub     x0, x0, 1 /* x0 (new stack) = Ptr_val(x0) */
     /* Check if stack null, then already used */
         cbz     x0, L(continuation_already_resumed)
@@ -1625,14 +1642,21 @@ FUNCTION(caml_runstack)
 6:
 #ifdef ASM_CFI_SUPPORTED
         CFI_REMEMBER_STATE
-        .cfi_escape DW_CFA_def_cfa_expression, 3+3+2,       \
+    /* Offset from sp to the parent field of this fiber's handler */
+#define RUNSTACK_PARENT_OFFSET                  \
+  (16 /* exn */ +                               \
+   8 /* gc_regs slot (unused) */ +              \
+   8 /* C_STACK_SP for DWARF (unused) */ +      \
+   Handler_parent_offset)
+        .ifge RUNSTACK_PARENT_OFFSET - 8192
+        .error "RUNSTACK_PARENT_OFFSET out of range for 2-byte SLEB128"
+        .endif
+        .cfi_escape DW_CFA_def_cfa_expression, 4+3+2,       \
           DW_OP_breg + DW_REG_sp,                           \
-            16 /* exn */ +                                  \
-            8 /* gc_regs slot (unused) */ +                 \
-            8 /* C_STACK_SP for DWARF (unused) */           \
-            + Handler_parent_offset, DW_OP_deref,           \
+            SLEB128_2(RUNSTACK_PARENT_OFFSET), DW_OP_deref, \
           DW_OP_plus_uconst, Stack_sp_offset, DW_OP_deref,  \
           DW_OP_plus_uconst, 16 /* fp + ret addr */
+#undef RUNSTACK_PARENT_OFFSET
 #endif
     /* Call the function on the new stack */
         mov     x0, x2

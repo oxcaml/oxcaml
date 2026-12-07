@@ -200,12 +200,25 @@ end) : S = struct
         (Compilenv.get_export_info ui
         :: List.map Compilenv.get_export_info units)
     in
+    let ui_static_data =
+      (* [ui.ui_static_data] is an index into [ui.ui_file_sections]. *)
+      Slambda.CU_data.write ~sections:file_sections
+        (Slambda.CU_data.read ui.ui_static_data ~sections:ui.ui_file_sections)
+    in
     let ui_zero_alloc_info = Zero_alloc_info.create () in
     List.iter
       (fun info ->
         Zero_alloc_info.merge info.ui_zero_alloc_info ~into:ui_zero_alloc_info)
       units;
+    let ui_laws =
+      Option.map
+        (File_sections.Builder.add file_sections)
+        (Laws_data.serialize Laws_data.none)
+    in
     let modname = Compilation_unit.name ui.ui_unit in
+    let ui_need_stdlib =
+      List.exists (function { ui_need_stdlib; _ } -> ui_need_stdlib) units
+    in
     let pkg_infos =
       { ui_unit = ui.ui_unit;
         ui_defines =
@@ -228,15 +241,17 @@ end) : S = struct
               union (List.map (fun info -> info.ui_generic_fns.send_fun) units)
           };
         ui_force_link = List.exists (fun info -> info.ui_force_link) units;
+        ui_laws;
         ui_requires_metaprogramming =
           List.exists (fun info -> info.ui_requires_metaprogramming) units;
         ui_export_info;
         ui_zero_alloc_info;
         ui_external_symbols =
           union (List.map (fun info -> info.ui_external_symbols) units);
-        ui_static_data = ui.ui_static_data;
+        ui_static_data;
         ui_lto_info = None;
-        ui_file_sections = File_sections.Builder.build file_sections
+        ui_file_sections = File_sections.Builder.build file_sections;
+        ui_need_stdlib
       }
     in
     Compilenv.write_unit_info pkg_infos cmxfile

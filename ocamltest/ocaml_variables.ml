@@ -63,6 +63,8 @@ let ccomp_type = make ("ccomp_type",
 
 let caml_ld_library_path_name = "CAML_LD_LIBRARY_PATH"
 
+let startup_cwd = Sys.getcwd ()
+
 let export_caml_ld_library_path value =
   let current_value = Sys.safe_getenv caml_ld_library_path_name in
   let local_value =
@@ -71,6 +73,16 @@ let export_caml_ld_library_path value =
     if local_value="" then current_value else
     if current_value="" then local_value else
     String.concat Filename.path_sep [local_value; current_value] in
+  let new_value =
+    (* Under dune, CAML_LD_LIBRARY_PATH may contain relative paths.
+       They are relative to the startup directory, but we may have
+       chdir'd since. *)
+    let paths = String.split_on_char Filename.path_sep.[0] new_value in
+    let paths = paths |> List.map (fun p ->
+      if Filename.is_relative p then Filename.concat startup_cwd p else p)
+    in
+    String.concat Filename.path_sep paths
+  in
   new_value
 
 let caml_ld_library_path =
@@ -158,6 +170,9 @@ let ocamlopt_byte = make ("ocamlopt_byte",
 let ocamlrun = make ("ocamlrun",
   "Path of the ocamlrun executable")
 
+let ocamlrun_sys = make ("ocamlrun_sys",
+  "Path of the system ocamlrun executable")
+
 let stdlib = make ("stdlib",
   "Path of the stdlib")
 
@@ -204,6 +219,12 @@ let ocamlc_opt_exit_status = make ("ocamlc_opt_exit_status",
 
 let ocamlopt_opt_exit_status = make ("ocamlopt_opt_exit_status",
   "Expected exit status of ocamlopt.opt")
+
+let ocamlopt_jsir_js_exit_status = make ("ocamlopt_jsir_js_exit_status",
+  "Expected exit status of ocamlopt.opt -target js_of_ocaml")
+
+let ocamlopt_jsir_wasm_exit_status = make ("ocamlopt_jsir_wasm_exit_status",
+  "Expected exit status of ocamlopt.opt -target wasm_of_ocaml")
 
 let ocamlrunparam =
   make_with_exporter
@@ -318,6 +339,8 @@ let init () =
     ocamlnat_exit_status;
     ocamlc_opt_exit_status;
     ocamlopt_opt_exit_status;
+    ocamlopt_jsir_js_exit_status;
+    ocamlopt_jsir_wasm_exit_status;
     ocamlrunparam;
     ocamllex_flags;
     ocamlyacc_flags;
