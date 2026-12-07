@@ -518,6 +518,7 @@ let simplify_direct_partial_application ~simplify_expr dacc apply
         (Function_slot.size_from_arity
            ~num_complex_params:(num_non_unarized_params - num_non_unarized_args)
            ~is_tupled:false)
+      ~arity:(Flambda_arity.unarize_t remaining_param_arity)
   in
   (* The allocation mode of the closure is directly determined by
      [first_complex_local_param]. We check that it is consistent with the
