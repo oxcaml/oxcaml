@@ -489,6 +489,11 @@ type yielding_kind =
   | May_yield
   | Unknown
 
+type function_slot =
+  { offset : int
+  ; arity : int
+  }
+
 type expr =
   | Apply of
       { f : Var.t
@@ -503,6 +508,69 @@ type expr =
   | Constant of constant
   | Prim of prim * prim_arg list
   | Special of special
+  | Code of
+      { params : Var.t list
+      ; cont : cont
+      ; hint : Optimization_hint.closure_hint option
+      ; loc : Parse_info.t option
+      ; export : string option
+      }
+  | External_code of
+      { name : string
+      ; arity : int
+      }
+  | Set_of_closures of
+      { function_slots : (function_slot * Var.t) list
+      ; value_slots : (int * Var.t) list
+      }
+  | Project_function_slot of
+      { closure : Var.t
+      ; move_from : function_slot
+      ; move_to : function_slot
+      }
+  | Project_value_slot of
+      { closure : Var.t
+      ; project_from : function_slot
+      ; value_slot : int
+      }
+  | Apply_code of
+      { code : Var.t
+      ; closure : Var.t option
+      ; args : Var.t list
+      }
+
+let function_of_expr e =
+  match e with
+  | Closure (params, cont, (_, loc)) -> Some (params, cont, loc)
+  | Code { params; cont; loc; hint = _; export = _ } -> Some (params, cont, loc)
+  | Apply _
+  | Block _
+  | Field _
+  | Constant _
+  | Prim _
+  | Special _
+  | External_code _
+  | Set_of_closures _
+  | Project_function_slot _
+  | Project_value_slot _
+  | Apply_code _ -> None
+
+let is_flambda_closure_expr e =
+  match e with
+  | Code _
+  | External_code _
+  | Set_of_closures _
+  | Project_function_slot _
+  | Project_value_slot _
+  | Apply_code _ -> true
+  | Apply _ | Block _ | Field _ | Closure _ | Constant _ | Prim _ | Special _ -> false
+
+let flambda_closures_not_supported ~by =
+  failwith
+    (Printf.sprintf
+       "%s does not support the explicit closure representation of the OxCaml JSIR \
+        backend (Code, Set_of_closures, ...)."
+       by)
 
 type instr =
   | Let of Var.t * expr
@@ -722,6 +790,17 @@ module Print = struct
     match s with
     | Alias_prim s -> Format.fprintf f "alias %s" s
 
+  let function_slot f { offset; arity } = Format.fprintf f "fun@%d/%d" offset arity
+
+  let set_of_closures f function_slots value_slots =
+    Format.fprintf f "set_of_closures{";
+    List.iteri function_slots ~f:(fun i (slot, code) ->
+        if i > 0 then Format.fprintf f "; ";
+        Format.fprintf f "%a = %a" function_slot slot Var.print code);
+    List.iter value_slots ~f:(fun (offset, x) ->
+        Format.fprintf f "; %d = %a" offset Var.print x);
+    Format.fprintf f "}"
+
   let expr f e =
     match e with
     | Apply { f = g; args; exact; yielding } ->
@@ -758,6 +837,38 @@ module Print = struct
     | Constant c -> Format.fprintf f "CONST{%a}" constant c
     | Prim (p, l) -> prim f p l
     | Special s -> special f s
+    | Code { params; cont = c; hint; loc = _; export } ->
+        Format.fprintf f "code(%a){%a}" var_list params cont c;
+        Option.iter export ~f:(fun name -> Format.fprintf f " [export:%s]" name);
+        Option.iter hint ~f:(fun h ->
+            Format.fprintf f " [hint:%a]" Optimization_hint.print_closure_hint h)
+    | External_code { name; arity } ->
+        Format.fprintf f "external_code(%s, arity=%d)" name arity
+    | Set_of_closures { function_slots; value_slots } ->
+        set_of_closures f function_slots value_slots
+    | Project_function_slot { closure; move_from; move_to } ->
+        Format.fprintf
+          f
+          "project_function_slot(%a, %a -> %a)"
+          Var.print
+          closure
+          function_slot
+          move_from
+          function_slot
+          move_to
+    | Project_value_slot { closure; project_from; value_slot } ->
+        Format.fprintf
+          f
+          "project_value_slot(%a, %a -> %d)"
+          Var.print
+          closure
+          function_slot
+          project_from
+          value_slot
+    | Apply_code { code; closure; args } ->
+        Format.fprintf f "%a!!(%a)" Var.print code var_list args;
+        Option.iter closure ~f:(fun closure ->
+            Format.fprintf f " [closure:%a]" Var.print closure)
 
   let instr f i =
     match i with
@@ -813,7 +924,10 @@ let fold_closures p f accu =
     (fun _ block accu ->
       List.fold_left block.body ~init:accu ~f:(fun accu i ->
           match i with
-          | Let (x, Closure (params, cont, (_, cloc))) -> f (Some x) params cont cloc accu
+          | Let (x, e) -> (
+              match function_of_expr e with
+              | Some (params, cont, cloc) -> f (Some x) params cont cloc accu
+              | None -> accu)
           | _ -> accu))
     p.blocks
     (f None [] (p.start, []) None accu)
@@ -974,9 +1088,12 @@ let fold_closures_innermost_first { start; blocks; _ } f accu =
         let block = Addr.Map.find pc blocks in
         List.fold_left block.body ~init:accu ~f:(fun accu i ->
             match i with
-            | Let (x, Closure (params, cont, (_, cloc))) ->
-                let accu = visit blocks (fst cont) f accu in
-                f (Some x) params cont cloc accu
+            | Let (x, e) -> (
+                match function_of_expr e with
+                | Some (params, cont, cloc) ->
+                    let accu = visit blocks (fst cont) f accu in
+                    f (Some x) params cont cloc accu
+                | None -> accu)
             | _ -> accu))
       pc
       blocks
@@ -993,9 +1110,12 @@ let fold_closures_outermost_first { start; blocks; _ } f accu =
         let block = Addr.Map.find pc blocks in
         List.fold_left block.body ~init:accu ~f:(fun accu i ->
             match i with
-            | Let (x, Closure (params, cont, (_, cloc))) ->
-                let accu = f (Some x) params cont cloc accu in
-                visit blocks (fst cont) f accu
+            | Let (x, e) -> (
+                match function_of_expr e with
+                | Some (params, cont, cloc) ->
+                    let accu = f (Some x) params cont cloc accu in
+                    visit blocks (fst cont) f accu
+                | None -> accu)
             | _ -> accu))
       pc
       blocks
@@ -1033,6 +1153,18 @@ let return_values p =
           in
           Var.Map.add name s rets)
     Var.Map.empty
+
+let uses_flambda_closures p =
+  (* [Int_trie] provides no [exists]. *)
+  Addr.Map.fold
+    (fun _ block found ->
+      found
+      || List.exists block.body ~f:(fun i ->
+          match i with
+          | Let (_, e) -> is_flambda_closure_expr e
+          | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Event _ -> false))
+    p.blocks
+    false
 
 let equal p1 p2 =
   p1.start = p2.start
@@ -1104,6 +1236,8 @@ let do_compact { blocks; start; free_pc = _ } =
       List.map block.body ~f:(function
         | Let (x, Closure (params, cont, loc)) ->
             Let (x, Closure (params, rewrite_cont remap cont, loc))
+        | Let (x, Code ({ cont; _ } as code)) ->
+            Let (x, Code { code with cont = rewrite_cont remap cont })
         | i -> i)
     in
     let branch =
@@ -1153,7 +1287,10 @@ let used_blocks p =
       List.iter
         ~f:(fun i ->
           match i with
-          | Let (_, Closure (_, (pc', _), _)) -> mark_used pc'
+          | Let (_, e) -> (
+              match function_of_expr e with
+              | Some (_, (pc', _), _) -> mark_used pc'
+              | None -> ())
           | _ -> ())
         block.body;
       fold_children p.blocks pc (fun pc' () -> mark_used pc') ())
@@ -1182,12 +1319,18 @@ let invariant ({ blocks; start; _ } as p) =
       | Apply _ -> ()
       | Block (_, _, _, _) -> ()
       | Field (_, _, _) -> ()
-      | Closure (l, cont, _) ->
+      | Closure (l, cont, _) | Code { params = l; cont; _ } ->
           List.iter l ~f:define;
           check_cont cont
       | Constant _ -> ()
       | Prim (_, _) -> ()
       | Special _ -> ()
+      | External_code _ | Project_function_slot _ | Project_value_slot _ | Apply_code _ ->
+          ()
+      | Set_of_closures { function_slots; value_slots } ->
+          assert (not (List.is_empty function_slots));
+          List.iter function_slots ~f:(fun (slot, _) -> assert (slot.offset >= 0));
+          List.iter value_slots ~f:(fun (offset, _) -> assert (offset >= 0))
     in
     let check_instr i =
       match i with

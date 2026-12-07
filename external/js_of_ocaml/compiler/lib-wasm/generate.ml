@@ -2857,6 +2857,12 @@ module Generate (Target : Target_sig.S) = struct
             | Number (_, Unboxed) -> true
             | _ -> false)
           c
+    | Code _
+    | External_code _
+    | Set_of_closures _
+    | Project_function_slot _
+    | Project_value_slot _
+    | Apply_code _ -> Code.flambda_closures_not_supported ~by:"The WebAssembly backend"
     | Special (Alias_prim _) -> assert false
     | Prim (Extern ("caml_alloc_dummy_function", _), [ _; Pc (Int arity) ]) ->
         (* Removed in OCaml 5.2 *)
