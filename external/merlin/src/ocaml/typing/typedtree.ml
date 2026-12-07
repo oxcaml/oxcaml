@@ -40,6 +40,11 @@ type constant =
   | Const_unboxed_int32 of int32
   | Const_unboxed_int64 of int64
   | Const_unboxed_nativeint of Targetint.t
+  | Const_untagged_uint8 of Numbers.Int8.t
+  | Const_untagged_uint16 of Numbers.Int16.t
+  | Const_unboxed_uint32 of int32
+  | Const_unboxed_uint64 of int64
+  | Const_unboxed_unativeint of Targetint.t
 
 module Uid = Shape.Uid
 

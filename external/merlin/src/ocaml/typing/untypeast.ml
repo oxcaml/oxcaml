@@ -153,6 +153,20 @@ let constant = function
     Const.mk (Pconst_unboxed_integer (Int64.to_string i, 'L'))
   | Const_unboxed_nativeint i ->
     Const.mk (Pconst_unboxed_integer (Targetint.to_string i, 'n'))
+  | Const_untagged_uint8 i ->
+    Const.integer
+      (Int.to_string (Numbers.Uint8.to_int (Numbers.Uint8.of_int8_wrapping i)))
+  | Const_untagged_uint16 i ->
+    Const.integer
+      (Int.to_string
+         (Numbers.Uint16.to_int (Numbers.Uint16.of_int16_wrapping i)))
+  | Const_unboxed_uint32 i ->
+    Const.integer (Printf.sprintf "%lu" i)
+  | Const_unboxed_uint64 i ->
+    Const.integer (Printf.sprintf "%Lu" i)
+  | Const_unboxed_unativeint i ->
+    Const.integer (Printf.sprintf "%Lu" (Targetint.unsigned_to_int64 i))
+
 
 let attribute sub a = {
     attr_name = map_loc sub a.attr_name;

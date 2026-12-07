@@ -180,6 +180,11 @@ let all_coherent column =
         | Const_unboxed_int32 _, Const_unboxed_int32 _
         | Const_unboxed_int64 _, Const_unboxed_int64 _
         | Const_unboxed_nativeint _, Const_unboxed_nativeint _
+        | Const_untagged_uint8 _, Const_untagged_uint8 _
+        | Const_untagged_uint16 _, Const_untagged_uint16 _
+        | Const_unboxed_uint32 _, Const_unboxed_uint32 _
+        | Const_unboxed_uint64 _, Const_unboxed_uint64 _
+        | Const_unboxed_unativeint _, Const_unboxed_unativeint _
         | Const_float _, Const_float _
         | Const_float32 _, Const_float32 _
         | Const_unboxed_float _, Const_unboxed_float _
@@ -199,6 +204,11 @@ let all_coherent column =
           | Const_unboxed_int32 _
           | Const_unboxed_int64 _
           | Const_unboxed_nativeint _
+          | Const_untagged_uint8 _
+          | Const_untagged_uint16 _
+          | Const_unboxed_uint32 _
+          | Const_unboxed_uint64 _
+          | Const_unboxed_unativeint _
           | Const_float _
           | Const_float32 _
           | Const_unboxed_float _
@@ -341,6 +351,11 @@ let const_compare x y =
     |Const_unboxed_int32 _
     |Const_unboxed_int64 _
     |Const_unboxed_nativeint _
+    |Const_untagged_uint8 _
+    |Const_untagged_uint16 _
+    |Const_unboxed_uint32 _
+    |Const_unboxed_uint64 _
+    |Const_unboxed_unativeint _
     ), _ -> Stdlib.compare x y
 
 let records_args l1 l2 =
@@ -962,9 +977,10 @@ let full_match closing env =  match env with
             row_field_repr f = Rabsent || List.mem tag fields)
           (row_fields row)
   | Constant (Const_char _ | Const_untagged_char _
-            | Const_int8 _ | Const_untagged_int8 _) ->
+            | Const_int8 _ | Const_untagged_int8 _ | Const_untagged_uint8 _) ->
       List.length env = 0x1_00
-  | Constant (Const_int16 _ | Const_untagged_int16 _) ->
+  | Constant (Const_int16 _ | Const_untagged_int16 _
+            | Const_untagged_uint16 _) ->
       List.length env = 0x1_00_00
   | Constant _
   | Array _ -> false
@@ -1264,6 +1280,14 @@ let build_other ext env =
                           | _ -> assert false)
             ~make:(fun i -> Const_untagged_int8 (Numbers.Int8.of_int_exn i))
             [0, 0x7f; -0x80, -1] d env
+      | Constant Const_untagged_uint8 _ ->
+          build_exhaustable_constant
+            ~to_int:Fun.id
+            ~proj:(function Constant(Const_untagged_uint8 i) ->
+                            Numbers.Int8.to_int i
+                          | _ -> assert false)
+            ~make:(fun i -> Const_untagged_uint8 (Numbers.Int8.of_int_exn i))
+            [0, 0x7f; -0x80, -1] d env
       | Constant Const_int16 _ ->
           build_exhaustable_constant
             ~to_int:Fun.id
@@ -1278,6 +1302,14 @@ let build_other ext env =
                             Numbers.Int16.to_int i
                           | _ -> assert false)
             ~make:(fun i -> Const_untagged_int16 (Numbers.Int16.of_int_exn i))
+            [0, 0x7f_ff; -0x80_00, -1] d env
+      | Constant Const_untagged_uint16 _ ->
+          build_exhaustable_constant
+            ~to_int:Fun.id
+            ~proj:(function Constant(Const_untagged_uint16 i) ->
+                            Numbers.Int16.to_int i
+                          | _ -> assert false)
+            ~make:(fun i -> Const_untagged_uint16 (Numbers.Int16.of_int_exn i))
             [0, 0x7f_ff; -0x80_00, -1] d env
       | Constant Const_int32 _ ->
           build_other_constant
@@ -1299,15 +1331,31 @@ let build_other ext env =
             (function Constant(Const_unboxed_int32 i) -> i | _ -> assert false)
             (function i -> Tpat_constant(Const_unboxed_int32 i))
             0l Int32.succ d env
+      | Constant Const_unboxed_uint32 _ ->
+          build_other_constant
+            (function Constant(Const_unboxed_uint32 i) -> i | _ -> assert false)
+            (fun i -> Tpat_constant(Const_unboxed_uint32 i))
+            0l Int32.succ d env
       | Constant Const_unboxed_int64 _ ->
           build_other_constant
             (function Constant(Const_unboxed_int64 i) -> i | _ -> assert false)
             (function i -> Tpat_constant(Const_unboxed_int64 i))
             0L Int64.succ d env
+      | Constant Const_unboxed_uint64 _ ->
+          build_other_constant
+            (function Constant(Const_unboxed_uint64 i) -> i | _ -> assert false)
+            (fun i -> Tpat_constant(Const_unboxed_uint64 i))
+            0L Int64.succ d env
       | Constant Const_unboxed_nativeint _ ->
           build_other_constant
             (function Constant(Const_unboxed_nativeint i) -> i | _ -> assert false)
             (function i -> Tpat_constant(Const_unboxed_nativeint i))
+            Targetint.zero Targetint.succ d env
+      | Constant Const_unboxed_unativeint _ ->
+          build_other_constant
+            (function Constant(Const_unboxed_unativeint i) -> i
+                    | _ -> assert false)
+            (fun i -> Tpat_constant(Const_unboxed_unativeint i))
             Targetint.zero Targetint.succ d env
       | Constant Const_string _ ->
           build_other_constant
@@ -2455,6 +2503,9 @@ let inactive ~partial pat =
             | Const_untagged_int8 _ | Const_untagged_int16 _
             | Const_unboxed_int32 _ | Const_unboxed_int64 _
             | Const_untagged_int _ | Const_unboxed_nativeint _
+            | Const_untagged_uint8 _ | Const_untagged_uint16 _
+            | Const_unboxed_uint32 _ | Const_unboxed_uint64 _
+            | Const_unboxed_unativeint _
             -> true
           end
         | Tpat_tuple ps
