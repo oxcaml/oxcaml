@@ -24,26 +24,34 @@ module F (M : S) = struct
     let () = use_portable M.f
 end
 [%%expect.error {|
-File "_", line 1, characters 26-29:
-Error: This value is nonportable but is expected to be portable.
+Line 2, characters 26-29:
+2 |     let () = use_portable M.f
+                              ^^^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 
 module F (M : S) @ portable = struct
     let g = M.f
 end
 [%%expect.error {|
-File "_", lines 1-2, characters 30-3:
-Error: The module is nonportable
-         because it contains the value g defined as the expression at file "<phrase_4>", line 1, characters 8-9
-         which is nonportable.
-       However, the module highlighted is expected to be portable.
+Lines 1-3, characters 30-3:
+1 | ..............................struct
+2 |     let g = M.f
+3 | end
+Error: The module is "nonportable"
+         because it contains the value "g" defined as the expression at line 2, characters 8-9
+         which is "nonportable".
+       However, the module highlighted is expected to be "portable".
 |}]
 
 module F (M : S) : T @ portable = struct
     let g = M.f
 end
 [%%expect.error {|
-File "_", lines 1-2, characters 34-3:
+Lines 1-3, characters 34-3:
+1 | ..................................struct
+2 |     let g = M.f
+3 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val g : unit -> unit end @ nonportable
@@ -53,10 +61,8 @@ Error: Signature mismatch:
          val g : unit -> unit (* in a structure at nonportable *)
        is not included in
          val g : unit -> unit (* in a structure at portable *)
-       The first is nonportable
-       but the second is portable.
-       File "<phrase_2>", line 1, characters 4-24: Expected declaration
-       File "<phrase_5>", line 1, characters 8-9: Actual declaration
+       The first is "nonportable"
+       but the second is "portable".
 |}]
 
 module F : S -> T = functor (M : S) -> struct
@@ -180,19 +186,19 @@ let () =
     let module M' = F (M) in
     ()
 [%%expect.error {|
-File "_", line 1, characters 20-25:
+Line 2, characters 20-25:
+2 |     let module M' = F (M) in
+                        ^^^^^
 Error: Modules do not match: sig val f : unit -> unit end @ nonportable
      is not included in S @ portable
      Values do not match:
        val f : unit -> unit (* in a structure at nonportable *)
      is not included in
        val f : unit -> unit (* in a structure at portable *)
-     The first is nonportable
-       because it contains a usage (of the value r at file "<phrase_19>", line 1, characters 40-41)
-       which is expected to be uncontended.
-     However, the second is portable.
-     File "<phrase_1>", line 1, characters 4-24: Expected declaration
-     File "<phrase_19>", line 1, characters 8-9: Actual declaration
+     The first is "nonportable"
+       because it contains a usage (of the value "r" at line 2, characters 40-41)
+       which is expected to be "uncontended".
+     However, the second is "portable".
 |}]
 
 (* testing generative functor *)
@@ -216,16 +222,16 @@ module type U = sig
     include functor FT
 end
 [%%expect.error {|
-File "_", line 2, characters 20-22:
+Line 3, characters 20-22:
+3 |     include functor FT
+                        ^^
 Error: Signature mismatch in included functor's parameter:
        Values do not match:
          val f : unit -> unit (* in a structure at nonportable *)
        is not included in
          val f : unit -> unit (* in a structure at portable *)
-       The first is nonportable
-       but the second is portable.
-       File "<phrase_1>", line 1, characters 4-24: Expected declaration
-       File "<phrase_23>", line 1, characters 4-24: Actual declaration
+       The first is "nonportable"
+       but the second is "portable".
 |}]
 
 module type U = sig
@@ -243,32 +249,32 @@ module type U =
 module F (M : sig val f : unit -> unit include functor FT end @ portable) = struct
 end
 [%%expect.error {|
-File "_", line 1, characters 55-57:
+Line 1, characters 55-57:
+1 | module F (M : sig val f : unit -> unit include functor FT end @ portable) = struct
+                                                           ^^
 Error: Signature mismatch in included functor's parameter:
        Values do not match:
          val f : unit -> unit (* in a structure at nonportable *)
        is not included in
          val f : unit -> unit (* in a structure at portable *)
-       The first is nonportable
-       but the second is portable.
-       File "<phrase_1>", line 1, characters 4-24: Expected declaration
-       File "<phrase_25>", line 1, characters 18-38: Actual declaration
+       The first is "nonportable"
+       but the second is "portable".
 |}]
 
 (* CR-soon zqian: the following should be allowed *)
 module Foo : sig val f : unit -> unit include functor FT end @ portable = struct
 end
 [%%expect.error {|
-File "_", line 1, characters 54-56:
+Line 1, characters 54-56:
+1 | module Foo : sig val f : unit -> unit include functor FT end @ portable = struct
+                                                          ^^
 Error: Signature mismatch in included functor's parameter:
        Values do not match:
          val f : unit -> unit (* in a structure at nonportable *)
        is not included in
          val f : unit -> unit (* in a structure at portable *)
-       The first is nonportable
-       but the second is portable.
-       File "<phrase_1>", line 1, characters 4-24: Expected declaration
-       File "<phrase_26>", line 1, characters 17-37: Actual declaration
+       The first is "nonportable"
+       but the second is "portable".
 |}]
 
 
@@ -278,18 +284,18 @@ module M = struct
     include functor F
 end
 [%%expect.error {|
-File "_", line 2, characters 20-21:
+Line 3, characters 20-21:
+3 |     include functor F
+                        ^
 Error: Signature mismatch in included functor's parameter:
        Values do not match:
          val f : unit -> unit (* in a structure at nonportable *)
        is not included in
          val f : unit -> unit (* in a structure at portable *)
-       The first is nonportable
-         because it contains a usage (of the value r at file "<phrase_27>", line 1, characters 40-41)
-         which is expected to be uncontended.
-       However, the second is portable.
-       File "<phrase_1>", line 1, characters 4-24: Expected declaration
-       File "<phrase_27>", line 1, characters 8-9: Actual declaration
+       The first is "nonportable"
+         because it contains a usage (of the value "r" at line 2, characters 40-41)
+         which is expected to be "uncontended".
+       However, the second is "portable".
 |}]
 
 module M = struct
@@ -318,14 +324,18 @@ let f (k : (unit -> unit -> unit) @ local ) =
   let (k' @ global) = k () in
   k' ()
 [%%expect.error {|
-File "_", line 1, characters 22-26:
-Error: This value is local but is expected to be global.
+Line 2, characters 22-26:
+2 |   let (k' @ global) = k () in
+                          ^^^^
+Error: This value is "local" but is expected to be "global".
 Hint: This is a partial application
       Adding 1 more argument will make the value non-local
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 7-9:
-Warning 26 [unused-var]: unused variable k'.
+Line 2, characters 7-9:
+2 |   let (k' @ global) = k () in
+           ^^
+Warning 26 [unused-var]: unused variable "k'".
 |}]
 
 (* However, for [f : (A -> (B -> C) @ mode1) @ mode2], we presume that [f]
@@ -349,8 +359,10 @@ module F (K : (functor () () -> sig end) @ local) = struct
   module (K' @ global) = K ()
 end
 [%%expect.error {|
-File "_", line 1, characters 25-29:
-Error: The module is local but is expected to be global.
+Line 2, characters 25-29:
+2 |   module (K' @ global) = K ()
+                             ^^^^
+Error: The module is "local" but is expected to be "global".
 |}]
 
 (* For functions we can infer the more permissive choice. *)
@@ -368,8 +380,10 @@ let () =
   let (_f @ stateless) = f () in
   ()
 [%%expect.error {|
-File "_", line 2, characters 25-29:
-Error: This value is stateful but is expected to be stateless.
+Line 3, characters 25-29:
+3 |   let (_f @ stateless) = f () in
+                             ^^^^
+Error: This value is "stateful" but is expected to be "stateless".
 |}]
 
 (* Functor behavior here is stricter. *)
@@ -382,8 +396,10 @@ let () =
   let module (M' @ stateless) = F () in
   ()
 [%%expect.error {|
-File "_", line 5, characters 32-36:
-Error: The module is stateful but is expected to be stateless.
+Line 6, characters 32-36:
+6 |   let module (M' @ stateless) = F () in
+                                    ^^^^
+Error: The module is "stateful" but is expected to be "stateless".
 |}]
 
 (* Closing over arguments: given [f : A -> B -> C] and [a : A @ mode], [f a] must close
@@ -417,33 +433,41 @@ let f_stateful_app (x @ stateful) =
   let (f_app @ stateless) = f_stateful x in
   f_app ()
 [%%expect.error {|
-File "_", line 1, characters 28-40:
-Error: This value is stateful but is expected to be stateless.
+Line 2, characters 28-40:
+2 |   let (f_app @ stateless) = f_stateful x in
+                                ^^^^^^^^^^^^
+Error: This value is "stateful" but is expected to be "stateless".
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 7-12:
-Warning 26 [unused-var]: unused variable f_app.
+Line 2, characters 7-12:
+2 |   let (f_app @ stateless) = f_stateful x in
+           ^^^^^
+Warning 26 [unused-var]: unused variable "f_app".
 |}]
 
 module F_stateful_app (M : S @ stateful) = struct
   module (F_app @ stateless) = F (M)
 end
 [%%expect.error {|
-File "_", line 1, characters 31-36:
-Error: The module is stateful but is expected to be stateless.
+Line 2, characters 31-36:
+2 |   module (F_app @ stateless) = F (M)
+                                   ^^^^^
+Error: The module is "stateful" but is expected to be "stateless".
 |}]
 
 module F : functor (M : S @ stateful) -> (functor () -> sig end) @ stateless =
   functor (M : S @ stateful) () -> struct end
 [%%expect.error {|
-File "_", line 1, characters 10-45:
+Line 2, characters 10-45:
+2 |   functor (M : S @ stateful) () -> struct end
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match:
          functor (M : S) () -> sig end
        is not included in
          functor (M : S) -> (functor () -> sig end) @ stateless
-       Got stateful
-       but expected stateless.
+       Got "stateful"
+       but expected "stateless".
 |}]
 
 let f_stateful_app2 (x @ stateful) =
@@ -451,12 +475,16 @@ let f_stateful_app2 (x @ stateful) =
   let (f_app' @ stateless) = f_app in
   f_app' ()
 [%%expect.error {|
-File "_", line 2, characters 29-34:
-Error: This value is stateful but is expected to be stateless.
+Line 3, characters 29-34:
+3 |   let (f_app' @ stateless) = f_app in
+                                 ^^^^^
+Error: This value is "stateful" but is expected to be "stateless".
 |}]
 [%%expect.warn {|
-File "_", line 2, characters 7-13:
-Warning 26 [unused-var]: unused variable f_app'.
+Line 3, characters 7-13:
+3 |   let (f_app' @ stateless) = f_app in
+           ^^^^^^
+Warning 26 [unused-var]: unused variable "f_app'".
 |}]
 
 module F_stateful_app2 (M : S @ stateful) = struct
@@ -464,21 +492,25 @@ module F_stateful_app2 (M : S @ stateful) = struct
   module (F_app' @ stateless) = F_app
 end
 [%%expect.error {|
-File "_", line 2, characters 32-37:
-Error: The module is stateful but is expected to be stateless.
+Line 3, characters 32-37:
+3 |   module (F_app' @ stateless) = F_app
+                                    ^^^^^
+Error: The module is "stateful" but is expected to be "stateless".
 |}]
 
 module F : functor (M : S @ stateful) -> (functor () -> sig end) @ stateless =
   functor (M : S @ stateful) () -> struct end
 [%%expect.error {|
-File "_", line 1, characters 10-45:
+Line 2, characters 10-45:
+2 |   functor (M : S @ stateful) () -> struct end
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match:
          functor (M : S) () -> sig end
        is not included in
          functor (M : S) -> (functor () -> sig end) @ stateless
-       Got stateful
-       but expected stateless.
+       Got "stateful"
+       but expected "stateless".
 |}]
 
 let f_read_write (x @ read_write) () = ()
@@ -502,21 +534,25 @@ module F_read_write_app (M : S @ read_write) = struct
   module (F_app @ stateless) = F (M)
 end
 [%%expect.error {|
-File "_", line 1, characters 31-36:
-Error: The module is stateful but is expected to be stateless.
+Line 2, characters 31-36:
+2 |   module (F_app @ stateless) = F (M)
+                                   ^^^^^
+Error: The module is "stateful" but is expected to be "stateless".
 |}]
 
 module F : functor (M : S @ read_write) -> (functor () -> sig end) @ stateless =
   functor (M : S @ read_write) () -> struct end
 [%%expect.error {|
-File "_", line 1, characters 10-47:
+Line 2, characters 10-47:
+2 |   functor (M : S @ read_write) () -> struct end
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match:
          functor (M : S) () -> sig end
        is not included in
          functor (M : S) -> (functor () -> sig end) @ stateless
-       Got stateful
-       but expected stateless.
+       Got "stateful"
+       but expected "stateless".
 |}]
 
 let f_read_write_app2 (x @ read_write) =
@@ -532,21 +568,25 @@ module F_read_write_app2 (M : S @ read_write) = struct
   module (F_app' @ stateless) = F_app
 end
 [%%expect.error {|
-File "_", line 2, characters 32-37:
-Error: The module is stateful but is expected to be stateless.
+Line 3, characters 32-37:
+3 |   module (F_app' @ stateless) = F_app
+                                    ^^^^^
+Error: The module is "stateful" but is expected to be "stateless".
 |}]
 
 module F : functor (_ : S @ read_write) -> (functor () -> sig end) @ stateless =
   functor (_ : S @ read_write) () -> struct end
 [%%expect.error {|
-File "_", line 1, characters 10-47:
+Line 2, characters 10-47:
+2 |   functor (_ : S @ read_write) () -> struct end
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match:
          S -> functor () -> sig end
        is not included in
          S -> (functor () -> sig end) @ stateless
-       Got stateful
-       but expected stateless.
+       Got "stateful"
+       but expected "stateless".
 |}]
 
 let f_read_write_ret (_x @ read_write) =
@@ -601,12 +641,16 @@ let a (x1 @ stateful) (x2 @ stateless) (x3 @ stateless) =
   let (f1_app_2 @ stateless) = f1_app x2 in
   f1_app_2 x3
 [%%expect.error {|
-File "_", line 2, characters 31-40:
-Error: This value is stateful but is expected to be stateless.
+Line 3, characters 31-40:
+3 |   let (f1_app_2 @ stateless) = f1_app x2 in
+                                   ^^^^^^^^^
+Error: This value is "stateful" but is expected to be "stateless".
 |}]
 [%%expect.warn {|
-File "_", line 2, characters 7-15:
-Warning 26 [unused-var]: unused variable f1_app_2.
+Line 3, characters 7-15:
+3 |   let (f1_app_2 @ stateless) = f1_app x2 in
+           ^^^^^^^^
+Warning 26 [unused-var]: unused variable "f1_app_2".
 |}]
 
 module A (M1 : S @ read_write) (M2 : S @ stateless) (M3 : S @ stateless) = struct
@@ -614,8 +658,10 @@ module A (M1 : S @ read_write) (M2 : S @ stateless) (M3 : S @ stateless) = struc
   module (F1_applied_2 @ stateless) = F1_applied (M2)
 end
 [%%expect.error {|
-File "_", line 2, characters 38-53:
-Error: The module is stateful but is expected to be stateless.
+Line 3, characters 38-53:
+3 |   module (F1_applied_2 @ stateless) = F1_applied (M2)
+                                          ^^^^^^^^^^^^^^^
+Error: The module is "stateful" but is expected to be "stateless".
 |}]
 
 let f2 (x1 @ stateless) (x2 @ stateful) (x3 @ stateless) =
@@ -666,22 +712,26 @@ module F1 : functor (M1 : S) () -> sig end
 let test2 (x @ stateful) : (unit -> unit) @ stateless =
   fun () -> let _x = x in ()
 [%%expect.error {|
-File "_", line 1, characters 21-22:
-Error: The value x is stateful
-       but is expected to be stateless
-         because it is used inside the function at file "<phrase_67>", line 1, characters 2-28
-         which is expected to be stateless.
+Line 2, characters 21-22:
+2 |   fun () -> let _x = x in ()
+                         ^
+Error: The value "x" is "stateful"
+       but is expected to be "stateless"
+         because it is used inside the function at line 2, characters 2-28
+         which is expected to be "stateless".
 |}]
 
 module F2 (M1 : S @ stateful) : (functor () -> sig end) @ stateless =
   functor () -> struct module M2 = M1 end
 [%%expect.error {|
-File "_", line 1, characters 10-41:
+Line 2, characters 10-41:
+2 |   functor () -> struct module M2 = M1 end
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
-       Got stateful
-         because it closes over the module M1 at file "<phrase_68>", line 1, characters 35-37
-         which is stateful.
-       However, expected stateless.
+       Got "stateful"
+         because it closes over the module "M1" at line 2, characters 35-37
+         which is "stateful".
+       However, expected "stateless".
 |}]
 
 (* testing functor type inclusion *)
@@ -709,7 +759,9 @@ module F : functor (M : Nonportable_Portable) -> Portable_Portable @@
 
 module F (M : Portable_Portable) = (M : Nonportable_Portable)
 [%%expect.error {|
-File "_", line 1, characters 36-37:
+Line 1, characters 36-37:
+1 | module F (M : Portable_Portable) = (M : Nonportable_Portable)
+                                        ^
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -719,7 +771,7 @@ Error: Signature mismatch:
          end
        is not included in
          Nonportable_Portable
-       In module F:
+       In module "F":
        Modules do not match:
          (M : S @ portable) -> ...
        is not included in
@@ -732,15 +784,15 @@ Error: Signature mismatch:
          val f : unit -> unit (* in a structure at nonportable *)
        is not included in
          val f : unit -> unit (* in a structure at portable *)
-       The first is nonportable
-       but the second is portable.
-       File "<phrase_1>", line 1, characters 4-24: Expected declaration
-       File "<phrase_1>", line 1, characters 4-24: Actual declaration
+       The first is "nonportable"
+       but the second is "portable".
 |}]
 
 module F (M : Portable_Nonportable) = (M : Portable_Portable)
 [%%expect.error {|
-File "_", line 1, characters 39-40:
+Line 1, characters 39-40:
+1 | module F (M : Portable_Nonportable) = (M : Portable_Portable)
+                                           ^
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -749,25 +801,23 @@ Error: Signature mismatch:
          end
        is not included in
          Portable_Portable
-       In module F:
+       In module "F":
        Modules do not match:
          functor (M : S @ portable) -> sig val g : unit -> unit end
        is not included in
          functor (M : S @ portable) -> T @ portable
-       In module F:
+       In module "F":
        Modules do not match:
          sig val g : unit -> unit end @ nonportable
        is not included in
          T @ portable
-       In module F:
+       In module "F":
        Values do not match:
          val g : unit -> unit (* in a structure at nonportable *)
        is not included in
          val g : unit -> unit (* in a structure at portable *)
-       The first is nonportable
-       but the second is portable.
-       File "<phrase_2>", line 1, characters 4-24: Expected declaration
-       File "<phrase_2>", line 1, characters 4-24: Actual declaration
+       The first is "nonportable"
+       but the second is "portable".
 |}]
 
 module F (M : Portable_Portable) = (M : Portable_Nonportable)
@@ -778,7 +828,9 @@ module F : functor (M : Portable_Portable) -> Portable_Nonportable @@
 
 module F (M : S @ shareable -> S) = (M : S -> S)
 [%%expect.error {|
-File "_", line 1, characters 37-38:
+Line 1, characters 37-38:
+1 | module F (M : S @ shareable -> S) = (M : S -> S)
+                                         ^
 Error: Signature mismatch:
        Modules do not match:
          (Arg : S @ shareable) -> ...
@@ -792,10 +844,8 @@ Error: Signature mismatch:
          val f : unit -> unit (* in a structure at nonportable *)
        is not included in
          val f : unit -> unit (* in a structure at shareable *)
-       The first is nonportable
-       but the second is shareable.
-       File "<phrase_1>", line 1, characters 4-24: Expected declaration
-       File "<phrase_1>", line 1, characters 4-24: Actual declaration
+       The first is "nonportable"
+       but the second is "shareable".
 |}]
 
 module F (M : S -> S) = (M : S @ shareable -> S)
@@ -810,7 +860,9 @@ module F : functor (M : S -> S @ shareable) -> S -> S @@ stateless
 
 module F (M : S -> S) = (M : S -> S @ shareable)
 [%%expect.error {|
-File "_", line 1, characters 25-26:
+Line 1, characters 25-26:
+1 | module F (M : S -> S) = (M : S -> S @ shareable)
+                             ^
 Error: Signature mismatch:
        Modules do not match:
          functor (Arg : S) -> sig val f : unit -> unit end
@@ -824,17 +876,17 @@ Error: Signature mismatch:
          val f : unit -> unit (* in a structure at nonportable *)
        is not included in
          val f : unit -> unit (* in a structure at shareable *)
-       The first is nonportable
-       but the second is shareable.
-       File "<phrase_1>", line 1, characters 4-24: Expected declaration
-       File "<phrase_1>", line 1, characters 4-24: Actual declaration
+       The first is "nonportable"
+       but the second is "shareable".
 |}]
 
 module type T = sig val t : int * int ref end
 
 module F (M : T -> S) = (M : T @ immutable -> S)
 [%%expect.error {|
-File "_", line 1, characters 25-26:
+Line 1, characters 25-26:
+1 | module F (M : T -> S) = (M : T @ immutable -> S)
+                             ^
 Error: Signature mismatch:
        Modules do not match:
          (Arg : T @ read_write) -> ...
@@ -848,10 +900,8 @@ Error: Signature mismatch:
          val t : int * int ref (* in a structure at immutable *)
        is not included in
          val t : int * int ref (* in a structure at read_write *)
-       The first is immutable
-       but the second is read_write.
-       File "<phrase_81>", line 1, characters 20-41: Expected declaration
-       File "<phrase_81>", line 1, characters 20-41: Actual declaration
+       The first is "immutable"
+       but the second is "read_write".
 |}]
 
 module F (M : T @ immutable -> S) = (M : T -> S)
@@ -866,7 +916,9 @@ module F : functor (M : S -> T) -> S -> T @ immutable @@ stateless
 
 module F (M : S -> T @ immutable) = (M : S -> T)
 [%%expect.error {|
-File "_", line 1, characters 37-38:
+Line 1, characters 37-38:
+1 | module F (M : S -> T @ immutable) = (M : S -> T)
+                                         ^
 Error: Signature mismatch:
        Modules do not match:
          functor (Arg : S) -> sig val t : int * int ref end @ immutable
@@ -880,10 +932,8 @@ Error: Signature mismatch:
          val t : int * int ref (* in a structure at immutable *)
        is not included in
          val t : int * int ref (* in a structure at read_write *)
-       The first is immutable
-       but the second is read_write.
-       File "<phrase_81>", line 1, characters 20-41: Expected declaration
-       File "<phrase_81>", line 1, characters 20-41: Actual declaration
+       The first is "immutable"
+       but the second is "read_write".
 |}]
 
 (* refering to [F(M).t] is allowed even if [M] is weaker than what [F] wants *)
@@ -912,13 +962,15 @@ val foo : unit -> unit
 (* CR-someday zqian: this should be allowed *)
 module F (M : S @ local) : S @ global = struct include M end
 [%%expect.error {|
-File "_", line 1, characters 55-56:
-Error: The value f in the structure is local
-         because it is the value f in the structure at file "<phrase_92>", line 1, characters 55-56
-         which is local.
-       However, the value f in the structure highlighted is expected to be global
-         because it is the value f in the structure at file "<phrase_92>", line 1, characters 47-56
-         which is expected to be global
+Line 1, characters 55-56:
+1 | module F (M : S @ local) : S @ global = struct include M end
+                                                           ^
+Error: The value "f" in the structure is "local"
+         because it is the value "f" in the structure at line 1, characters 55-56
+         which is "local".
+       However, the value "f" in the structure highlighted is expected to be "global"
+         because it is the value "f" in the structure at line 1, characters 47-56
+         which is expected to be "global"
          because modules always need to be allocated on the heap.
 |}]
 
@@ -938,7 +990,9 @@ module F(G : S -> S) = struct
     = functor (X : S) -> struct include G(X) end
 end
 [%%expect.error {|
-File "_", line 2, characters 14-48:
+Line 3, characters 14-48:
+3 |     = functor (X : S) -> struct include G(X) end
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match:
          functor (X : S) -> sig val f : unit -> unit end
@@ -952,12 +1006,10 @@ Error: Signature mismatch:
          val f : unit -> unit (* in a structure at nonportable *)
        is not included in
          val f : unit -> unit (* in a structure at portable *)
-       The first is nonportable
-         because it is the value f in the structure at file "<phrase_94>", line 2, characters 40-44
-         which is nonportable.
-       However, the second is portable.
-       File "<phrase_1>", line 1, characters 4-24: Expected declaration
-       File "<phrase_1>", line 1, characters 4-24: Actual declaration
+       The first is "nonportable"
+         because it is the value "f" in the structure at line 3, characters 40-44
+         which is "nonportable".
+       However, the second is "portable".
 |}]
 
 module F(G : S @ portable-> S) = struct
@@ -965,17 +1017,17 @@ module F(G : S @ portable-> S) = struct
     = functor (X : S) -> struct include G(X) end
 end
 [%%expect.error {|
-File "_", line 2, characters 40-44:
+Line 3, characters 40-44:
+3 |     = functor (X : S) -> struct include G(X) end
+                                            ^^^^
 Error: Modules do not match: sig val f : unit -> unit end @ nonportable
      is not included in S @ portable
      Values do not match:
        val f : unit -> unit (* in a structure at nonportable *)
      is not included in
        val f : unit -> unit (* in a structure at portable *)
-     The first is nonportable
-     but the second is portable.
-     File "<phrase_1>", line 1, characters 4-24: Expected declaration
-     File "<phrase_1>", line 1, characters 4-24: Actual declaration
+     The first is "nonportable"
+     but the second is "portable".
 |}]
 
 module F(G : S -> S) = struct
@@ -995,7 +1047,9 @@ module F : functor (M : (S @ portable -> S) -> S) -> (S -> S) -> S @@
 
 module F (M : (S -> S) -> S) = (M : (S @ portable -> S) -> S)
 [%%expect.error {|
-File "_", line 1, characters 32-33:
+Line 1, characters 32-33:
+1 | module F (M : (S -> S) -> S) = (M : (S @ portable -> S) -> S)
+                                    ^
 Error: Signature mismatch:
        Modules do not match: (Arg : $S1) -> ... is not included in $T1 -> ...
        Module types do not match:
@@ -1014,15 +1068,15 @@ Error: Signature mismatch:
          val f : unit -> unit (* in a structure at nonportable *)
        is not included in
          val f : unit -> unit (* in a structure at portable *)
-       The first is nonportable
-       but the second is portable.
-       File "<phrase_1>", line 1, characters 4-24: Expected declaration
-       File "<phrase_1>", line 1, characters 4-24: Actual declaration
+       The first is "nonportable"
+       but the second is "portable".
 |}]
 
 module F (M : (S -> S @ portable) -> S) = (M : (S -> S) -> S)
 [%%expect.error {|
-File "_", line 1, characters 43-44:
+Line 1, characters 43-44:
+1 | module F (M : (S -> S @ portable) -> S) = (M : (S -> S) -> S)
+                                               ^
 Error: Signature mismatch:
        Modules do not match: (Arg : $S1) -> ... is not included in $T1 -> ...
        Module types do not match:
@@ -1034,10 +1088,8 @@ Error: Signature mismatch:
          val f : unit -> unit (* in a structure at nonportable *)
        is not included in
          val f : unit -> unit (* in a structure at portable *)
-       The first is nonportable
-       but the second is portable.
-       File "<phrase_1>", line 1, characters 4-24: Expected declaration
-       File "<phrase_1>", line 1, characters 4-24: Actual declaration
+       The first is "nonportable"
+       but the second is "portable".
 |}]
 
 module F (M : (S -> S) -> S) = (M : (S -> S @ portable) -> S)
@@ -1106,8 +1158,10 @@ let use_functor_without_modality
     ((module M) : (module SigWithFunctorNoModality) @ nonportable) =
   let module _ @ portable = M.F in ()
 [%%expect.error {|
-File "_", line 2, characters 28-31:
-Error: The module is nonportable but is expected to be portable.
+Line 3, characters 28-31:
+3 |   let module _ @ portable = M.F in ()
+                                ^^^
+Error: The module is "nonportable" but is expected to be "portable".
 |}]
 
 (* Test 4: Compare type inclusion with and without modalities on functors.
@@ -1127,7 +1181,9 @@ module F : functor (M : SigWithModalFunctor3) -> SigWithFunctorNoModal
 
 module F (M : SigWithFunctorNoModal) = (M : SigWithModalFunctor3)
 [%%expect.error {|
-File "_", line 1, characters 40-41:
+Line 1, characters 40-41:
+1 | module F (M : SigWithFunctorNoModal) = (M : SigWithModalFunctor3)
+                                            ^
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -1137,9 +1193,9 @@ Error: Signature mismatch:
          end @ nonportable
        is not included in
          SigWithModalFunctor3 @ nonportable
-       In module F:
-       Got nonportable
-       but expected portable.
+       In module "F":
+       Got "nonportable"
+       but expected "portable".
 |}]
 
 (* Test 5: Default modalities like `sig @@ portable` apply to the functor. *)
@@ -1173,6 +1229,8 @@ let test_overridden_modality
   let module _ @ portable = M.F in
   ()
 [%%expect.error {|
-File "_", line 2, characters 28-31:
-Error: The module is nonportable but is expected to be portable.
+Line 3, characters 28-31:
+3 |   let module _ @ portable = M.F in
+                                ^^^
+Error: The module is "nonportable" but is expected to be "portable".
 |}]

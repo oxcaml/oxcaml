@@ -15,9 +15,11 @@ type 'a abstract
 
 type packed = P : 'a abstract -> packed [@@unboxed]
 [%%expect.error {|
-File "_", line 1, characters 0-51:
+Line 1, characters 0-51:
+1 | type packed = P : 'a abstract -> packed [@@unboxed]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because
        it might contain both float and non-float values,
-       depending on the instantiation of the existential variable 'a.
-       You should annotate it with [@@ocaml.boxed].
+       depending on the instantiation of the existential variable "'a".
+       You should annotate it with "[@@ocaml.boxed]".
 |}]

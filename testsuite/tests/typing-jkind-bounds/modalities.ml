@@ -29,10 +29,12 @@ val foo : int ref t @ contended -> unit
 
 let foo (t : int ref t @ contended) = use_uncontended t.contended
 [%%expect.error {|
-File "_", line 1, characters 54-65:
-Error: This value is contended
-         because it is the field contended (with some modality) of the record at file "<phrase_9>", line 1, characters 54-55.
-       However, the highlighted expression is expected to be uncontended.
+Line 1, characters 54-65:
+1 | let foo (t : int ref t @ contended) = use_uncontended t.contended
+                                                          ^^^^^^^^^^^
+Error: This value is "contended"
+         because it is the field "contended" (with some modality) of the record at line 1, characters 54-55.
+       However, the highlighted expression is expected to be "uncontended".
 |}]
 
 let foo (t : int ref t @ contended) = cross_contended t
@@ -47,8 +49,10 @@ val foo : int t -> unit
 
 let foo (t : _ t @ nonportable) = use_portable t
 [%%expect.error {|
-File "_", line 1, characters 47-48:
-Error: This value is nonportable but is expected to be portable.
+Line 1, characters 47-48:
+1 | let foo (t : _ t @ nonportable) = use_portable t
+                                                   ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 
 type 'a t : immutable_data with 'a @@ many = { x : 'a @@ many }
@@ -106,6 +110,8 @@ val foo : string t -> unit
 
 let foo (t : (string -> string) t @ nonportable) = use_portable t
 [%%expect.error {|
-File "_", line 1, characters 64-65:
-Error: This value is nonportable but is expected to be portable.
+Line 1, characters 64-65:
+1 | let foo (t : (string -> string) t @ nonportable) = use_portable t
+                                                                    ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]

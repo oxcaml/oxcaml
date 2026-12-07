@@ -14,10 +14,12 @@ let texp_object () =
   val bar = (x : @ unique)
   end;
 [%%expect.error {|
-File "_", line 3, characters 13-14:
-Error: This value is aliased
-         because it is used in an object (at file "<phrase_1>", lines 2-4, characters 2-5).
-       However, the highlighted expression is expected to be unique.
+Line 4, characters 13-14:
+4 |   val bar = (x : @ unique)
+                 ^
+Error: This value is "aliased"
+         because it is used in an object (at lines 3-5, characters 2-5).
+       However, the highlighted expression is expected to be "unique".
 |}]
 
 (* you can use env vars as aliased and many, but they might collide with the external uses *)
@@ -28,10 +30,14 @@ let texp_object () =
   val bar = x
   end;
 [%%expect.error {|
-File "_", line 4, characters 12-13:
+Line 5, characters 12-13:
+5 |   val bar = x
+                ^
 Error: This value is used here, but it has already been used as unique at:
-File "_", line 2, characters 12-13:
-  
+Line 3, characters 12-13:
+3 |   unique_id x;
+                ^
+
 |}]
 
 (* you are not allowed to use x uniquely inside the module *)
@@ -43,7 +49,9 @@ let texp_letmodule () =
   in
   ()
 [%%expect.error {|
-File "_", line 3, characters 12-26:
+Line 4, characters 12-26:
+4 |     let y = (x : @ unique)
+                ^^^^^^^^^^^^^^
 Error: This value is aliased but used as unique.
 Hint: This value comes from outside the current module or class.
 |}]
@@ -58,10 +66,14 @@ let texp_letmodule () =
   in
   ()
 [%%expect.error {|
-File "_", line 4, characters 12-13:
+Line 5, characters 12-13:
+5 |     let y = x
+                ^
 Error: This value is used here, but it has already been used as unique at:
-File "_", line 2, characters 12-13:
-  
+Line 3, characters 12-13:
+3 |   unique_id x;
+                ^
+
 |}]
 
 let texp_open () =
@@ -69,7 +81,9 @@ let texp_open () =
   let open (struct let y = (x : @ unique) end) in
   ()
 [%%expect.error {|
-File "_", line 2, characters 27-41:
+Line 3, characters 27-41:
+3 |   let open (struct let y = (x : @ unique) end) in
+                               ^^^^^^^^^^^^^^
 Error: This value is aliased but used as unique.
 Hint: This value comes from outside the current module or class.
 |}]
@@ -80,10 +94,14 @@ let texp_open () =
   let open (struct let y = x end) in
   ()
 [%%expect.error {|
-File "_", line 3, characters 27-28:
+Line 4, characters 27-28:
+4 |   let open (struct let y = x end) in
+                               ^
 Error: This value is used here, but it has already been used as unique at:
-File "_", line 2, characters 12-13:
-  
+Line 3, characters 12-13:
+3 |   unique_id x;
+                ^
+
 |}]
 
 module type bar = sig val y : string end
@@ -93,13 +111,17 @@ let texp_pack () =
   let z = (module struct let y = (x : @ unique) end : bar) in
   ()
 [%%expect.error {|
-File "_", line 2, characters 33-47:
+Line 3, characters 33-47:
+3 |   let z = (module struct let y = (x : @ unique) end : bar) in
+                                     ^^^^^^^^^^^^^^
 Error: This value is aliased but used as unique.
 Hint: This value comes from outside the current module or class.
 |}]
 [%%expect.warn {|
-File "_", line 2, characters 6-7:
-Warning 26 [unused-var]: unused variable z.
+Line 3, characters 6-7:
+3 |   let z = (module struct let y = (x : @ unique) end : bar) in
+          ^
+Warning 26 [unused-var]: unused variable "z".
 |}]
 
 let texp_pack () =
@@ -108,14 +130,20 @@ let texp_pack () =
   let z = (module struct let y = x end : bar) in
   ()
 [%%expect.error {|
-File "_", line 3, characters 33-34:
+Line 4, characters 33-34:
+4 |   let z = (module struct let y = x end : bar) in
+                                     ^
 Error: This value is used here, but it has already been used as unique at:
-File "_", line 2, characters 12-13:
-  
+Line 3, characters 12-13:
+3 |   unique_id x;
+                ^
+
 |}]
 [%%expect.warn {|
-File "_", line 3, characters 6-7:
-Warning 26 [unused-var]: unused variable z.
+Line 4, characters 6-7:
+4 |   let z = (module struct let y = x end : bar) in
+          ^
+Warning 26 [unused-var]: unused variable "z".
 |}]
 
 module M = struct
@@ -126,7 +154,9 @@ end
 let value_from_module () =
   unique_id M.foo
 [%%expect.error {|
-File "_", line 1, characters 12-17:
+Line 2, characters 12-17:
+2 |   unique_id M.foo
+                ^^^^^
 Error: This value is aliased but used as unique.
 Hint: This value comes from another module or class.
 |}]

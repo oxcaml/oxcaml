@@ -24,19 +24,27 @@ let is_a x =
 type foo
 ;;
 [%%expect.error {|
-File "_", line 1, characters 0-8:
-Error: Illegal shadowing of included type foo/2 by foo/3.
-File "_", line 1, characters 0-13:
-  Type foo/2 came from this include.
-File "_", line 1, characters 4-8:
-  The value is_a has no valid type if foo/2 is shadowed.
+Line 1, characters 0-8:
+1 | type foo
+    ^^^^^^^^
+Error: Illegal shadowing of included type "foo/2" by "foo/3".
+Line 1, characters 0-13:
+1 | type foo = ..
+    ^^^^^^^^^^^^^
+  Type "foo/2" came from this include.
+Line 1, characters 4-8:
+1 | let is_a x =
+        ^^^^
+  The value "is_a" has no valid type if "foo/2" is shadowed.
 |}]
 
 type foo += A of int
 ;;
 [%%expect.error {|
-File "_", line 1, characters 0-20:
-Error: Type definition foo is not extensible
+Line 1, characters 0-20:
+1 | type foo += A of int
+    ^^^^^^^^^^^^^^^^^^^^
+Error: Type definition "foo" is not extensible
 |}]
 
 (* The type must be public to create extension *)
@@ -47,7 +55,9 @@ type foo = private ..
 type foo += A of int
 ;;
 [%%expect.error {|
-File "_", line 1, characters 12-20:
+Line 1, characters 12-20:
+1 | type foo += A of int
+                ^^^^^^^^
 Error: Cannot extend private type definition foo
 |}]
 
@@ -59,8 +69,10 @@ type 'a foo = ..
 type ('a, 'b) foo += A of int
 ;;
 [%%expect.error {|
-File "_", line 1, characters 0-29:
-Error: This extension does not match the definition of type foo
+Line 1, characters 0-29:
+1 | type ('a, 'b) foo += A of int
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This extension does not match the definition of type "foo"
        They have different arities.
 |}]
 
@@ -82,8 +94,10 @@ sig
 end
 ;;
 [%%expect.error {|
-File "_", line 3, characters 2-24:
-Error: Type definition foo is not extensible
+Line 4, characters 2-24:
+4 |   type foo += B of float
+      ^^^^^^^^^^^^^^^^^^^^^^
+Error: Type definition "foo" is not extensible
 |}]
 
 (* Signatures can change the grouping of extensions *)
@@ -154,16 +168,20 @@ type 'a foo += A of 'a
 let a = A 9
 ;;
 [%%expect.error {|
-File "_", line 1, characters 10-11:
-Error: The constant 9 has type int but an expression was expected of type
-         [> `Var ]
+Line 1, characters 10-11:
+1 | let a = A 9
+              ^
+Error: The constant "9" has type "int" but an expression was expected of type
+         "[> `Var ]"
 |}]
 
 type 'a foo += B : int foo
 ;;
 [%%expect.error {|
-File "_", line 1, characters 19-22:
-Error: This type int should be an instance of type [> `Var ]
+Line 1, characters 19-22:
+1 | type 'a foo += B : int foo
+                       ^^^
+Error: This type "int" should be an instance of type "[> `Var ]"
 |}]
 
 (* Signatures can make an extension private *)
@@ -192,8 +210,10 @@ let is_s x =
 let a2 = M_S.A 20
 ;;
 [%%expect.error {|
-File "_", line 1, characters 9-17:
-Error: Cannot use private constructor A to create values of type foo
+Line 1, characters 9-17:
+1 | let a2 = M_S.A 20
+             ^^^^^^^^
+Error: Cannot use private constructor "A" to create values of type "foo"
 |}]
 
 (* Signatures must respect the type of the constructor *)
@@ -206,7 +226,10 @@ end = struct
   type ('a, 'b) bar += A of float
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type ('a, 'b) bar += A of float
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type ('a, 'b) bar += A of float end
@@ -217,12 +240,10 @@ Error: Signature mismatch:
        is not included in
          type ('a, 'b) bar += A of int
        Constructors do not match:
-         A of float
+         "A of float"
        is not the same as:
-         A of int
-       The type float is not equal to the type int
-       File "<phrase_36>", line 1, characters 23-31: Expected declaration
-       File "<phrase_36>", line 3, characters 23-33: Actual declaration
+         "A of int"
+       The type "float" is not equal to the type "int"
 |}]
 
 module M : sig
@@ -231,7 +252,10 @@ end = struct
   type ('a, 'b) bar += A of 'b
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type ('a, 'b) bar += A of 'b
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type ('a, 'b) bar += A of 'b end
@@ -242,12 +266,10 @@ Error: Signature mismatch:
        is not included in
          type ('a, 'b) bar += A of 'a
        Constructors do not match:
-         A of 'b
+         "A of 'b"
        is not the same as:
-         A of 'a
-       The type 'b is not equal to the type 'a
-       File "<phrase_37>", line 1, characters 23-30: Expected declaration
-       File "<phrase_37>", line 3, characters 23-30: Actual declaration
+         "A of 'a"
+       The type "'b" is not equal to the type "'a"
 |}]
 
 module M : sig
@@ -257,7 +279,10 @@ end = struct
 end;;
 (* CR reisenberg: Similar to an unfortunate change in variants_errors_test.ml. *)
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type ('b, 'a) bar = A of 'a
+5 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type ('b, 'a) bar = A of 'a end
@@ -268,12 +293,10 @@ Error: Signature mismatch:
        is not included in
          type ('a, 'b) bar = A of 'a
        Constructors do not match:
-         A of 'b
+         "A of 'b"
        is not the same as:
-         A of 'a
-       The type 'b is not equal to the type 'a
-       File "<phrase_38>", line 1, characters 2-29: Expected declaration
-       File "<phrase_38>", line 3, characters 2-29: Actual declaration
+         "A of 'a"
+       The type "'b" is not equal to the type "'a"
 |}];;
 
 
@@ -283,7 +306,10 @@ end = struct
   type ('a, 'b) bar += A : 'd -> ('c, 'd) bar
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type ('a, 'b) bar += A : 'd -> ('c, 'd) bar
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type ('a, 'b) bar += A : 'd -> ('c, 'd) bar end
@@ -294,12 +320,10 @@ Error: Signature mismatch:
        is not included in
          type ('a, 'b) bar += A : 'c -> ('c, 'd) bar
        Constructors do not match:
-         A : 'd -> ('c, 'd) bar
+         "A : 'd -> ('c, 'd) bar"
        is not the same as:
-         A : 'c -> ('c, 'd) bar
-       The type 'd is not equal to the type 'c
-       File "<phrase_39>", line 1, characters 23-45: Expected declaration
-       File "<phrase_39>", line 3, characters 23-45: Actual declaration
+         "A : 'c -> ('c, 'd) bar"
+       The type "'d" is not equal to the type "'c"
 |}]
 
 (* Extensions can be rebound *)
@@ -319,8 +343,10 @@ type bar = ..
 type bar += A3 = M.A1
 ;;
 [%%expect.error {|
-File "_", line 1, characters 17-21:
-Error: The constructor M.A1 has type foo but was expected to be of type bar
+Line 1, characters 17-21:
+1 | type bar += A3 = M.A1
+                     ^^^^
+Error: The constructor "M.A1" has type "foo" but was expected to be of type "bar"
 |}]
 
 module M = struct type foo += private B1 of int end
@@ -332,15 +358,19 @@ type foo += private B2 = M.B1
 type foo += B3 = M.B1
 ;;
 [%%expect.error {|
-File "_", line 1, characters 17-21:
-Error: The constructor M.B1 is private
+Line 1, characters 17-21:
+1 | type foo += B3 = M.B1
+                     ^^^^
+Error: The constructor "M.B1" is private
 |}]
 
 type foo += C = Unknown
 ;;
 [%%expect.error {|
-File "_", line 1, characters 16-23:
-Error: Unbound constructor Unknown
+Line 1, characters 16-23:
+1 | type foo += C = Unknown
+                    ^^^^^^^
+Error: Unbound constructor "Unknown"
 |}]
 
 (* Extensions can be rebound even if type is private *)
@@ -384,7 +414,9 @@ type 'a foo += A of (int -> 'a)
 type 'a foo += B of ('a -> int)
 ;;
 [%%expect.error {|
-File "_", line 1, characters 0-31:
+Line 1, characters 0-31:
+1 | type 'a foo += B of ('a -> int)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be covariant,
        but it is contravariant.
@@ -393,7 +425,9 @@ Error: In this definition, expected parameter variances are not satisfied.
 type _ foo += C : ('a -> int) -> 'a foo
 ;;
 [%%expect.error {|
-File "_", line 1, characters 0-39:
+Line 1, characters 0-39:
+1 | type _ foo += C : ('a -> int) -> 'a foo
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be covariant,
        but it is contravariant.
@@ -405,18 +439,22 @@ type 'a bar = ..
 type +'a bar += D of (int -> 'a)
 ;;
 [%%expect.error {|
-File "_", line 1, characters 0-32:
-Error: This extension does not match the definition of type bar
+Line 1, characters 0-32:
+1 | type +'a bar += D of (int -> 'a)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This extension does not match the definition of type "bar"
        Their variances do not agree.
 |}]
 
 type -'a poly_and_contravariant = .. constraint <x: 'a. 'a -> 'a; ..> = 'a
 type 'a poly_and_contravariant += A | X of 'a
 [%%expect.error {|
-File "_", line 1, characters 0-45:
+Line 1, characters 0-45:
+1 | type 'a poly_and_contravariant += A | X of 'a
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In the extension constructor
          type 'a poly_and_contravariant += X of 'a
-       the type variable 'a has a variance that
+       the type variable "'a" has a variance that
        is not reflected by its occurrence in type parameters.
        It was expected to be contravariant, but it is covariant.
 |}]

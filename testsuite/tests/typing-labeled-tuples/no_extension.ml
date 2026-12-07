@@ -14,7 +14,7 @@ let f (~x:_, ~y:_) = ()
 let f (~(x:int), ~(y:string)) = x, y
 let (_ : x : int * y : string) = assert false
 [%%expect.output {|
-Fatal error: exception Assert_failure("<phrase_7>", 0, 33)
+Fatal error: exception Assert_failure("", 1, 33)
 [Process exit 2]
 |}]
 [%%expect.type {|
@@ -37,54 +37,72 @@ val f : int * string * float -> int * string
 
 type t = x:int * x:string
 [%%expect.error {|
-File "_", line 1, characters 9-25:
-Error: This tuple type has two labels named x
+Line 1, characters 9-25:
+1 | type t = x:int * x:string
+             ^^^^^^^^^^^^^^^^
+Error: This tuple type has two labels named "x"
 |}]
 
 let f x y = ~x, ~x:y
 [%%expect.error {|
-File "_", line 1, characters 12-20:
-Error: This tuple expression has two labels named x
+Line 1, characters 12-20:
+1 | let f x y = ~x, ~x:y
+                ^^^^^^^^
+Error: This tuple expression has two labels named "x"
 |}]
 
 let x = ~x:5, ~x:"hi"
 [%%expect.error {|
-File "_", line 1, characters 8-21:
-Error: This tuple expression has two labels named x
+Line 1, characters 8-21:
+1 | let x = ~x:5, ~x:"hi"
+            ^^^^^^^^^^^^^
+Error: This tuple expression has two labels named "x"
 |}]
 
 let f x y = ~(x : int), ~x:(y : string)
 [%%expect.error {|
-File "_", line 1, characters 12-39:
-Error: This tuple expression has two labels named x
+Line 1, characters 12-39:
+1 | let f x y = ~(x : int), ~x:(y : string)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This tuple expression has two labels named "x"
 |}]
 
 let f (~x, ~x:y) = x, y
 [%%expect.error {|
-File "_", line 1, characters 6-16:
-Error: This tuple pattern has two labels named x
+Line 1, characters 6-16:
+1 | let f (~x, ~x:y) = x, y
+          ^^^^^^^^^^
+Error: This tuple pattern has two labels named "x"
 |}]
 
 let f (~x:_, ~x:_) = ()
 [%%expect.error {|
-File "_", line 1, characters 6-18:
-Error: This tuple pattern has two labels named x
+Line 1, characters 6-18:
+1 | let f (~x:_, ~x:_) = ()
+          ^^^^^^^^^^^^
+Error: This tuple pattern has two labels named "x"
 |}]
 
 let f (~(x:int), ~x:(y:string)) = x, y
 [%%expect.error {|
-File "_", line 1, characters 6-31:
-Error: This tuple pattern has two labels named x
+Line 1, characters 6-31:
+1 | let f (~(x:int), ~x:(y:string)) = x, y
+          ^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This tuple pattern has two labels named "x"
 |}]
 
 let (_ : x : int * x : string) = assert false
 [%%expect.error {|
-File "_", line 1, characters 9-29:
-Error: This tuple type has two labels named x
+Line 1, characters 9-29:
+1 | let (_ : x : int * x : string) = assert false
+             ^^^^^^^^^^^^^^^^^^^^
+Error: This tuple type has two labels named "x"
 |}]
 
 let (_ : ('a -> x : int * x : string) -> 'b) = assert false
 [%%expect.error {|
-File "_", line 1, characters 16-36:
-Error: This tuple type has two labels named x
+Line 1, characters 16-36:
+1 | let (_ : ('a -> x : int * x : string) -> 'b) = assert false
+                    ^^^^^^^^^^^^^^^^^^^^
+Error: This tuple type has two labels named "x"
 |}]

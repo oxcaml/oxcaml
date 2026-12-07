@@ -59,8 +59,10 @@ let () =
   let y = fst ~label1:x ~label2:() in
   use_global y
 [%%expect.error {|
-File "_", line 3, characters 13-14:
-Error: This value is local but is expected to be global.
+Line 4, characters 13-14:
+4 |   use_global y
+                 ^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 let () =
@@ -76,8 +78,10 @@ let () =
   let y = fst ~label2:() ~label2:x in
   use_global y
 [%%expect.error {|
-File "_", line 3, characters 13-14:
-Error: This value is local but is expected to be global.
+Line 4, characters 13-14:
+4 |   use_global y
+                 ^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 let snd ~label1 ~label2 = label2
@@ -106,8 +110,10 @@ let () =
   let foo = fst ~label2 in
   use_global foo
 [%%expect.error {|
-File "_", line 3, characters 13-16:
-Error: This value is local but is expected to be global.
+Line 4, characters 13-16:
+4 |   use_global foo
+                 ^^^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 let () =
@@ -120,9 +126,11 @@ let () =
 
 let foo = fun x -> fst ~label1:x
 [%%expect.error {|
-File "_", line 1, characters 19-32:
-Error: This value is local
-       but is expected to be local to the parent region or global
+Line 1, characters 19-32:
+1 | let foo = fun x -> fst ~label1:x
+                       ^^^^^^^^^^^^^
+Error: This value is "local"
+       but is expected to be "local" to the parent region or "global"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 Hint: This is a partial application
@@ -147,8 +155,10 @@ let () =
   let y = foo x in
   use_global y
 [%%expect.error {|
-File "_", line 3, characters 13-14:
-Error: This value is local but is expected to be global.
+Line 4, characters 13-14:
+4 |   use_global y
+                 ^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 let foo x ?label1 = x
@@ -170,20 +180,26 @@ let () =
   let y = foo x in
   use_global y
 [%%expect.error {|
-File "_", line 2, characters 14-15:
-Error: This value is local but is expected to be global.
+Line 3, characters 14-15:
+3 |   let y = foo x in
+                  ^
+Error: This value is "local" but is expected to be "global".
 |}]
 [%%expect.warn {|
-File "_", line 2, characters 6-7:
-Warning 26 [unused-var]: unused variable y.
+Line 3, characters 6-7:
+3 |   let y = foo x in
+          ^
+Warning 26 [unused-var]: unused variable "y".
 |}]
 
 let bar (x @ nonportable) =
   let f = foo x in
   use_portable f
 [%%expect.error {|
-File "_", line 2, characters 15-16:
-Error: This value is nonportable but is expected to be portable.
+Line 3, characters 15-16:
+3 |   use_portable f
+                   ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 
 let bar (x @ uncontended) =

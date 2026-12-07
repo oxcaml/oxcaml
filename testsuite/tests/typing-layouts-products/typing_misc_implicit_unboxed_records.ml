@@ -15,29 +15,37 @@ type 'a ref_u = { contents : 'a }
 type t = {x:int;y:int};;
 #{x=3;z=2};;
 [%%expect.error {|
-File "_", line 1, characters 6-7:
-Error: Unbound unboxed record field z
+Line 1, characters 6-7:
+1 | #{x=3;z=2};;
+          ^
+Error: Unbound unboxed record field "z"
 |}];;
 fun #{x=3;z=2} -> ();;
 [%%expect.error {|
-File "_", line 1, characters 10-11:
-Error: Unbound unboxed record field z
+Line 1, characters 10-11:
+1 | fun #{x=3;z=2} -> ();;
+              ^
+Error: Unbound unboxed record field "z"
 |}];;
 
 (* mixed labels *)
 #{x=3; contents=2};;
 [%%expect.error {|
-File "_", line 1, characters 7-15:
-Error: The unboxed record field contents belongs to the type 'a ref_u#
-       but is mixed here with fields of type t#
+Line 1, characters 7-15:
+1 | #{x=3; contents=2};;
+           ^^^^^^^^
+Error: The unboxed record field "contents" belongs to the type "'a ref_u#"
+       but is mixed here with fields of type "t#"
 |}];;
 
 (* private types *)
 type u = private {u:int};;
 #{u=3};;
 [%%expect.error {|
-File "_", line 1, characters 0-6:
-Error: Cannot create values of the private type u#
+Line 1, characters 0-6:
+1 | #{u=3};;
+    ^^^^^^
+Error: Cannot create values of the private type "u#"
 |}];;
 
 (* Punning and abbreviations *)
@@ -55,9 +63,11 @@ let f (r: int) =
   match r with
   | #{ contents = 3 } -> ()
 [%%expect.error {|
-File "_", line 2, characters 4-21:
-Error: This pattern matches values of type int ref_u#
-       but a pattern was expected which matches values of type int
+Line 3, characters 4-21:
+3 |   | #{ contents = 3 } -> ()
+        ^^^^^^^^^^^^^^^^^
+Error: This pattern matches values of type "int ref_u#"
+       but a pattern was expected which matches values of type "int"
 |}];;
 
 
@@ -67,29 +77,37 @@ type foo = { y: int; z: int };;
 type bar = { x: int };;
 let f (r: bar#) = (#{ r with z = 3 } : foo)
 [%%expect.error {|
-File "_", line 1, characters 19-36:
+Line 1, characters 19-36:
+1 | let f (r: bar#) = (#{ r with z = 3 } : foo)
+                       ^^^^^^^^^^^^^^^^^
 Error: This unboxed record expression should be boxed instead,
-       the expected type is foo
+       the expected type is "foo"
 |}];;
 
 type foo = { x: int };;
 let r : foo# = #{ ZZZ.x = 2 };;
 [%%expect.error {|
-File "_", line 1, characters 18-21:
-Error: Unbound module ZZZ
+Line 1, characters 18-21:
+1 | let r : foo# = #{ ZZZ.x = 2 };;
+                      ^^^
+Error: Unbound module "ZZZ"
 |}];;
 
 (ZZZ.X : int option);;
 [%%expect.error {|
-File "_", line 1, characters 1-4:
-Error: Unbound module ZZZ
+Line 1, characters 1-4:
+1 | (ZZZ.X : int option);;
+     ^^^
+Error: Unbound module "ZZZ"
 |}];;
 
 (* PR#6608 *)
 #{ true with contents = 0 };;
 [%%expect.error {|
-File "_", line 1, characters 0-27:
-Error: This expression has type bool which is not a unboxed record type.
+Line 1, characters 0-27:
+1 | #{ true with contents = 0 };;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This expression has type "bool" which is not a unboxed record type.
 |}];;
 
 type ('a, 'b) t = { fst : 'a; snd : 'b };;
@@ -99,28 +117,38 @@ let #{ fst;  snd} = with_fst #{ fst=""; snd="" } 2;;;;
 (* PR#7695 *)
 type 'a t = { f : 'a; g : 'a };;
 [%%expect.error {|
-File "_", line 1, characters 0-30:
-Error: Illegal shadowing of included type t/2 by t/3.
-File "_", line 1, characters 0-40:
-  Type t/2 came from this include.
-File "_", line 1, characters 4-12:
-  The value with_fst has no valid type if t/2 is shadowed.
+Line 1, characters 0-30:
+1 | type 'a t = { f : 'a; g : 'a };;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Illegal shadowing of included type "t/2" by "t/3".
+Line 1, characters 0-40:
+1 | type ('a, 'b) t = { fst : 'a; snd : 'b };;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Type "t/2" came from this include.
+Line 1, characters 4-12:
+1 | let with_fst r fst = #{ r with fst };;
+        ^^^^^^^^
+  The value "with_fst" has no valid type if "t/2" is shadowed.
 |}];;
 let x () = #{ f = 12; g = 43 };;
 let foo () = let x = x () in #{x with f = "hola"};;
 [%%expect.error {|
-File "_", line 1, characters 29-49:
-Error: This expression has type string t#
-       but an expression was expected of type int t#
-       Type string is not compatible with type int
+Line 1, characters 29-49:
+1 | let foo () = let x = x () in #{x with f = "hola"};;
+                                 ^^^^^^^^^^^^^^^^^^^^
+Error: This expression has type "string t#"
+       but an expression was expected of type "int t#"
+       Type "string" is not compatible with type "int"
 |}]
 
 (* PR#7696 *)
 let r = #{ (assert false) with contents = 1 } ;;
 [%%expect.warn {|
-File "_", line 1, characters 8-45:
+Line 1, characters 8-45:
+1 | let r = #{ (assert false) with contents = 1 } ;;
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 23 [useless-record-with]: all the fields are explicitly listed in this unboxed record:
-  the with clause is useless.
+  the "with" clause is useless.
 |}]
 
 type t = { f1 : int ; f2 : int }
@@ -128,8 +156,10 @@ type t = { f1 : int ; f2 : int }
 let f () = #{ f1 = 0
         ; Coq__10.f2 = 0 }
 [%%expect.error {|
-File "_", line 1, characters 10-17:
-Error: Unbound module Coq__10
+Line 2, characters 10-17:
+2 |         ; Coq__10.f2 = 0 }
+              ^^^^^^^
+Error: Unbound module "Coq__10"
 |}]
 
 module Coq__11 = struct
@@ -140,7 +170,9 @@ let f () = #{ f1 = 0
            ; Coq__10.f2 = 0
            ; Coq__11.f3 = 0 }
 [%%expect.error {|
-File "_", line 1, characters 13-20:
-Error: Unbound module Coq__10
-Hint:    Did you mean Coq__11?
+Line 2, characters 13-20:
+2 |            ; Coq__10.f2 = 0
+                 ^^^^^^^
+Error: Unbound module "Coq__10"
+Hint:    Did you mean "Coq__11"?
 |}]

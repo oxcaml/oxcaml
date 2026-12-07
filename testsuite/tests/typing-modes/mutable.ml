@@ -9,10 +9,12 @@
 type r = {mutable s : string}
 let foo (s @ local) = exclave_ {s}
 [%%expect.error {|
-File "_", line 1, characters 32-33:
-Error: This value is local
-       but is expected to be global
-         because it is the field s (with some modality) of the record at file "<phrase_1>", line 1, characters 31-34.
+Line 1, characters 32-33:
+1 | let foo (s @ local) = exclave_ {s}
+                                    ^
+Error: This value is "local"
+       but is expected to be "global"
+         because it is the field "s" (with some modality) of the record at line 1, characters 31-34.
 |}]
 
 (* you can override those implied modalities *)
@@ -44,17 +46,21 @@ let foo (s @ local) = exclave_ {s}
 let foo (r @ local) =
   r.s <- ("hello" : @ local)
 [%%expect.error {|
-File "_", line 1, characters 9-28:
-Error: This value is local but is expected to be global.
+Line 2, characters 9-28:
+2 |   r.s <- ("hello" : @ local)
+             ^^^^^^^^^^^^^^^^^^^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 let foo (r @ local) = ref r.s
 [%%expect.error {|
-File "_", line 1, characters 26-29:
-Error: This value is local to the parent region
-         because it is the field s of the record at file "<phrase_15>", line 1, characters 26-27
-         which is local to the parent region.
-       However, the highlighted expression is expected to be global.
+Line 1, characters 26-29:
+1 | let foo (r @ local) = ref r.s
+                              ^^^
+Error: This value is "local" to the parent region
+         because it is the field "s" of the record at line 1, characters 26-27
+         which is "local" to the parent region.
+       However, the highlighted expression is expected to be "global".
 |}]
 
 let foo (r @ local) =
@@ -66,18 +72,22 @@ type r' = {mutable s' : string @@ global}
 
 let foo (s' @ local) = exclave_ {s'}
 [%%expect.error {|
-File "_", line 1, characters 33-35:
-Error: This value is local
-       but is expected to be global
-         because it is the field s' (with some modality) of the record at file "<phrase_18>", line 1, characters 32-36.
+Line 1, characters 33-35:
+1 | let foo (s' @ local) = exclave_ {s'}
+                                     ^^
+Error: This value is "local"
+       but is expected to be "global"
+         because it is the field "s'" (with some modality) of the record at line 1, characters 32-36.
 |}]
 
 (* mutable defaults to mutable(legacy = nonportable), so currently we can't construct a
    portable record (ignoring mode-crossing). *)
 let foo (s @ portable) = ({s} : _ @ portable)
 [%%expect.error {|
-File "_", line 1, characters 26-29:
-Error: This value is nonportable but is expected to be portable.
+Line 1, characters 26-29:
+1 | let foo (s @ portable) = ({s} : _ @ portable)
+                              ^^^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 
 (* This attribute doesn't disable implied modalities on monadic axes. For
@@ -90,10 +100,12 @@ let foo (s @ aliased) = ({s} : _ @ unique)
 
 let foo (r @ unique) = (r.s : _ @ unique)
 [%%expect.error {|
-File "_", line 1, characters 24-27:
-Error: This value is aliased
-         because it is the field s (with some modality) of the record at file "<phrase_22>", line 1, characters 24-25.
-       However, the highlighted expression is expected to be unique.
+Line 1, characters 24-27:
+1 | let foo (r @ unique) = (r.s : _ @ unique)
+                            ^^^
+Error: This value is "aliased"
+         because it is the field "s" (with some modality) of the record at line 1, characters 24-25.
+       However, the highlighted expression is expected to be "unique".
 |}]
 
 module M : sig
@@ -102,7 +114,10 @@ end = struct
   type t = { mutable s : string }
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type t = { mutable s : string }
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t = { mutable s : string; } end
@@ -113,12 +128,10 @@ Error: Signature mismatch:
        is not included in
          type t = { mutable s : string @@ local; }
        Fields do not match:
-         mutable s : string;
+         "mutable s : string;"
        is not the same as:
-         mutable s : string @@ local;
+         "mutable s : string @@ local;"
        The first is global and the second is not.
-       File "<phrase_23>", line 1, characters 2-42: Expected declaration
-       File "<phrase_23>", line 3, characters 2-33: Actual declaration
 |}]
 
 module M : sig
@@ -127,7 +140,10 @@ end = struct
   type t = { mutable s : string @@ local}
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type t = { mutable s : string @@ local}
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t = { mutable s : string @@ local; } end
@@ -138,24 +154,29 @@ Error: Signature mismatch:
        is not included in
          type t = { mutable s : string; }
        Fields do not match:
-         mutable s : string @@ local;
+         "mutable s : string @@ local;"
        is not the same as:
-         mutable s : string;
+         "mutable s : string;"
        The second is global and the first is not.
-       File "<phrase_24>", line 1, characters 2-33: Expected declaration
-       File "<phrase_24>", line 3, characters 2-41: Actual declaration
 |}]
 
 type r =
   { f : string -> string;
     mutable a : int }
 [%%expect.error {|
-File "_", lines 1-2, characters 0-21:
-Error: Illegal shadowing of included type r/2 by r/3.
-File "_", line 1, characters 0-37:
-  Type r/2 came from this include.
-File "_", line 1, characters 4-7:
-  The value foo has no valid type if r/2 is shadowed.
+Lines 1-3, characters 0-21:
+1 | type r =
+2 |   { f : string -> string;
+3 |     mutable a : int }
+Error: Illegal shadowing of included type "r/2" by "r/3".
+Line 1, characters 0-37:
+1 | type 'a r = {mutable s : 'a @@ local}
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Type "r/2" came from this include.
+Line 1, characters 4-7:
+1 | let foo (s @ aliased) = ({s} : _ @ unique)
+        ^^^
+  The value "foo" has no valid type if "r/2" is shadowed.
 |}]
 let r @ portable =
   { f = (fun x -> x);
@@ -192,6 +213,8 @@ let r : int r @ portable =
   { f = (fun x -> x);
     a = 42 }
 [%%expect.error {|
-File "_", lines 1-2, characters 2-12:
-Error: This value is nonportable but is expected to be portable.
+Lines 2-3, characters 2-12:
+2 | ..{ f = (fun x -> x);
+3 |     a = 42 }
+Error: This value is "nonportable" but is expected to be "portable".
 |}]

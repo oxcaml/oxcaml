@@ -49,10 +49,12 @@ type t2_any3 = T2_any3 of t_any * t_value
 type 'a t1_constraint = T1_con of 'a constraint 'a = 'b t1_constraint'
 and 'b t1_constraint' = t_any
 [%%expect.error {|
-File "_", line 1, characters 0-29:
-Error: 
+Line 2, characters 0-29:
+2 | and 'b t1_constraint' = t_any
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error:
        The layout of 'b t1_constraint' is any
-         because of the definition of t_any at file "<phrase_2>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of 'b t1_constraint' must be representable
          because it instantiates an unannotated type parameter of t1_constraint.
 |}]
@@ -147,30 +149,36 @@ type t5 += T5_6 of t_value * t_immediate
 
 type t5 += T5_7 of t_any
 [%%expect.error {|
-File "_", line 1, characters 11-24:
+Line 1, characters 11-24:
+1 | type t5 += T5_7 of t_any
+               ^^^^^^^^^^^^^
 Error: Constructor argument types must have a representable layout.
        The layout of t_any is any
-         because of the definition of t_any at file "<phrase_2>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be representable
          because it's the type of an argument to an extension constructor.
 |}];;
 
 type t5 += T5_8 of t_immediate * t_any
 [%%expect.error {|
-File "_", line 1, characters 11-38:
+Line 1, characters 11-38:
+1 | type t5 += T5_8 of t_immediate * t_any
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Constructor argument types must have a representable layout.
        The layout of t_any is any
-         because of the definition of t_any at file "<phrase_2>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be representable
          because it's the type of an argument to an extension constructor.
 |}];;
 
 type t5 += T5_9 of t_any * t_value
 [%%expect.error {|
-File "_", line 1, characters 11-34:
+Line 1, characters 11-34:
+1 | type t5 += T5_9 of t_any * t_value
+               ^^^^^^^^^^^^^^^^^^^^^^^
 Error: Constructor argument types must have a representable layout.
        The layout of t_any is any
-         because of the definition of t_any at file "<phrase_2>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be representable
          because it's the type of an argument to an extension constructor.
 |}];;
@@ -185,10 +193,12 @@ type t5 += T5_15 of { x : t_value; y : t_immediate; }
 
 type t5 += T5_17 of { x : t_immediate; y : t_any }
 [%%expect.error {|
-File "_", line 1, characters 39-48:
+Line 1, characters 39-48:
+1 | type t5 += T5_17 of { x : t_immediate; y : t_any }
+                                           ^^^^^^^^^
 Error: Record element types must have a representable layout.
        The layout of t_any is any
-         because of the definition of t_any at file "<phrase_2>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be representable
          because it is the type of field y of an extension constructor.
 |}];;
@@ -205,13 +215,15 @@ let f6 x =
 let f6' x =
   let { fld6 = fld6 } = x in S6 fld6;;
 [%%expect.error {|
-File "_", line 1, characters 32-36:
-Error: The value fld6 has type float but an expression was expected of type
-         ('a : immediate)
+Line 2, characters 32-36:
+2 |   let { fld6 = fld6 } = x in S6 fld6;;
+                                    ^^^^
+Error: The value "fld6" has type "float" but an expression was expected of type
+         "('a : immediate)"
        The layout of float is value
          because it is the primitive type float.
        But the layout of float must be a sublayout of value non_pointer
-         because of the definition of s6 at file "<phrase_32>", line 1, characters 0-35.
+         because of the definition of s6 at line 1, characters 0-35.
        Note: The layout of immediate is value non_pointer.
 |}];;
 
@@ -249,14 +261,16 @@ and t2 = Mk1 of t_float64 t | Mk2
 type 'a t8_5 = { x : 'a t8_6; y : string}
 and 'a t8_6 = 'a float64_t;;
 [%%expect.error {|
-File "_", line 1, characters 21-28:
+Line 1, characters 21-28:
+1 | type 'a t8_5 = { x : 'a t8_6; y : string}
+                         ^^^^^^^
 Error: Layout mismatch in final type declaration consistency check.
        This is most often caused by the fact that type inference is not
        clever enough to propagate layouts through variables in different
        declarations. It is also not clever enough to produce a good error
        message, so we'll say this instead:
          The layout of 'a is float64
-           because of the definition of float64_t at file "<phrase_36>", line 1, characters 0-29.
+           because of the definition of float64_t at line 1, characters 0-29.
          But the layout of 'a must be a value layout
            because it instantiates an unannotated type parameter of t8_5,
            chosen to have layout value.
@@ -309,12 +323,14 @@ end
 type t3 = t_any M.t2
 type t4 = t_any M.t2 M.t1
 [%%expect.error {|
-File "_", line 1, characters 10-20:
-Error: This type t_any M.t2 should be an instance of type 'a M.t2
+Line 1, characters 10-20:
+1 | type t4 = t_any M.t2 M.t1
+              ^^^^^^^^^^
+Error: This type "t_any M.t2" should be an instance of type "'a M.t2"
        The layout of t_any is any
-         because of the definition of t_any at file "<phrase_2>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be a value layout
-         because of the definition of t1 at file "<phrase_43>", line 1, characters 2-42.
+         because of the definition of t1 at line 2, characters 2-42.
 |}]
 
 module M : sig
@@ -328,12 +344,14 @@ end
 type t3 = t_any M.t2
 type t4 = t_any M.t2 M.t1
 [%%expect.error {|
-File "_", line 1, characters 10-20:
-Error: This type t_any M.t2 should be an instance of type 'a M.t2
+Line 1, characters 10-20:
+1 | type t4 = t_any M.t2 M.t1
+              ^^^^^^^^^^
+Error: This type "t_any M.t2" should be an instance of type "'a M.t2"
        The layout of t_any is any
-         because of the definition of t_any at file "<phrase_2>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be a value layout
-         because of the definition of t1 at file "<phrase_46>", line 2, characters 2-41.
+         because of the definition of t1 at line 3, characters 2-41.
 |}]
 
 module M : sig
@@ -347,12 +365,14 @@ end
 type t3 = t_any M.t2
 type t4 = t_any M.t2 M.t1
 [%%expect.error {|
-File "_", line 1, characters 10-20:
-Error: This type t_any M.t2 should be an instance of type 'a M.t2
+Line 1, characters 10-20:
+1 | type t4 = t_any M.t2 M.t1
+              ^^^^^^^^^^
+Error: This type "t_any M.t2" should be an instance of type "'a M.t2"
        The layout of t_any is any
-         because of the definition of t_any at file "<phrase_2>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be a value layout
-         because of the definition of t1 at file "<phrase_49>", line 2, characters 2-42.
+         because of the definition of t1 at line 3, characters 2-42.
 |}]
 
 

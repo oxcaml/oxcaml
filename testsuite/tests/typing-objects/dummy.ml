@@ -40,9 +40,11 @@ and foo = object(self)
     end
 end;;
 [%%expect.error {|
-File "_", line 15, characters 22-26:
-Error: The value self has type < child : 'a; previous : 'b option; .. >
-       but an expression was expected of type 'c
+Line 16, characters 22-26:
+16 |       inherit child1' self
+                           ^^^^
+Error: The value "self" has type "< child : 'a; previous : 'b option; .. >"
+       but an expression was expected of type "'c"
        Self type cannot escape its class
 |}]
 
@@ -134,9 +136,13 @@ class leading_up_to = object(self : 'a)
     end
 end;;
 [%%expect.error {|
-File "_", lines 3-6, characters 4-7:
+Lines 4-7, characters 4-7:
+4 | ....object
+5 |       inherit child1 self
+6 |       inherit child2
+7 |     end
 Error: This object has undeclared virtual methods.
-       The following methods were not declared : previous child
+       The following methods were not declared : "previous" "child"
 |}]
 
 class assertion_failure = object(self : 'a)
@@ -151,9 +157,16 @@ class assertion_failure = object(self : 'a)
     end
 end;;
 [%%expect.error {|
-File "_", lines 3-9, characters 4-7:
+Lines 4-10, characters 4-7:
+ 4 | ....object
+ 5 |       inherit child1 self
+ 6 |       inherit child2
+ 7 |
+ 8 |       method previous = None
+ 9 |       method child = assert false
+10 |     end
 Error: Cannot close type of object literal:
-       < child : '_weak2; previous : '_weak1 option; .. > as '_weak1
+       "< child : '_weak2; previous : '_weak1 option; .. > as '_weak1"
        it has been unified with the self type of a class that is not yet
        completely defined.
 |}]
@@ -174,13 +187,15 @@ class closes_via_inheritance param =
     inherit parameter_contains_self param
   end;;
 [%%expect.error {|
-File "_", line 2, characters 36-41:
-Error: The value param has type
-         < redrawWidget : parameter_contains_self -> unit; .. >
+Line 3, characters 36-41:
+3 |     inherit parameter_contains_self param
+                                        ^^^^^
+Error: The value "param" has type
+         "< redrawWidget : parameter_contains_self -> unit; .. >"
        but an expression was expected of type
-         < redrawWidget : < invalidate : unit; .. > -> unit; .. >
-       Type parameter_contains_self = < invalidate : unit >
-       is not compatible with type < invalidate : unit; .. >
+         "< redrawWidget : < invalidate : unit; .. > -> unit; .. >"
+       Type "parameter_contains_self" = "< invalidate : unit >"
+       is not compatible with type "< invalidate : unit; .. >"
        Self type cannot be unified with a closed object type
 |}]
 
@@ -188,13 +203,15 @@ class closes_via_application param =
   let _ = new parameter_contains_self param in
   parameter_contains_self param;;
 [%%expect.error {|
-File "_", line 2, characters 26-31:
-Error: The value param has type
-         < redrawWidget : parameter_contains_self -> unit; .. >
+Line 3, characters 26-31:
+3 |   parameter_contains_self param;;
+                              ^^^^^
+Error: The value "param" has type
+         "< redrawWidget : parameter_contains_self -> unit; .. >"
        but an expression was expected of type
-         < redrawWidget : < invalidate : unit; .. > -> unit; .. >
-       Type parameter_contains_self = < invalidate : unit >
-       is not compatible with type < invalidate : unit; .. >
+         "< redrawWidget : < invalidate : unit; .. > -> unit; .. >"
+       Type "parameter_contains_self" = "< invalidate : unit >"
+       is not compatible with type "< invalidate : unit; .. >"
        Self type cannot be unified with a closed object type
 |}]
 
@@ -206,9 +223,11 @@ let escapes_via_inheritance param =
   end in
   ();;
 [%%expect.error {|
-File "_", line 3, characters 38-43:
-Error: The value param has type 'a but an expression was expected of type
-         < redrawWidget : < invalidate : unit; .. > -> unit; .. >
+Line 4, characters 38-43:
+4 |       inherit parameter_contains_self param
+                                          ^^^^^
+Error: The value "param" has type "'a" but an expression was expected of type
+         "< redrawWidget : < invalidate : unit; .. > -> unit; .. >"
        Self type cannot escape its class
 |}]
 
@@ -218,9 +237,11 @@ let escapes_via_application param =
   end in
   ();;
 [%%expect.error {|
-File "_", line 2, characters 38-43:
-Error: The value param has type 'a but an expression was expected of type
-         < redrawWidget : < invalidate : unit; .. > -> unit; .. >
+Line 3, characters 38-43:
+3 |     class c = parameter_contains_self param
+                                          ^^^^^
+Error: The value "param" has type "'a" but an expression was expected of type
+         "< redrawWidget : < invalidate : unit; .. > -> unit; .. >"
        Self type cannot escape its class
 |}]
 
@@ -229,13 +250,15 @@ let can_close_object_via_inheritance param =
     inherit parameter_contains_self param
   end;;
 [%%expect.error {|
-File "_", line 2, characters 36-41:
-Error: The value param has type
-         < redrawWidget : parameter_contains_self -> unit; .. >
+Line 3, characters 36-41:
+3 |     inherit parameter_contains_self param
+                                        ^^^^^
+Error: The value "param" has type
+         "< redrawWidget : parameter_contains_self -> unit; .. >"
        but an expression was expected of type
-         < redrawWidget : < invalidate : unit; .. > -> unit; .. >
-       Type parameter_contains_self = < invalidate : unit >
-       is not compatible with type < invalidate : unit; .. >
+         "< redrawWidget : < invalidate : unit; .. > -> unit; .. >"
+       Type "parameter_contains_self" = "< invalidate : unit >"
+       is not compatible with type "< invalidate : unit; .. >"
        Self type cannot be unified with a closed object type
 |}]
 
@@ -261,25 +284,31 @@ let cannot_close_object_explicitly_with_inheritance = object
   end
 end;;
 [%%expect.error {|
-File "_", line 1, characters 17-34:
+Line 2, characters 17-34:
+2 |   inherit object (_ : < i : int >)
+                     ^^^^^^^^^^^^^^^^^
 Error: This pattern cannot match self: it only matches values of type
-       < i : int >
+       "< i : int >"
 |}]
 
 class closes_after_constraint =
   ((fun (x : 'a) -> object (_:'a) end) : 'a -> object('a) end) (object end);;
 [%%expect.error {|
-File "_", line 1, characters 63-75:
-Error: This expression has type <  > but an expression was expected of type
-         < .. >
+Line 2, characters 63-75:
+2 |   ((fun (x : 'a) -> object (_:'a) end) : 'a -> object('a) end) (object end);;
+                                                                   ^^^^^^^^^^^^
+Error: This expression has type "<  >" but an expression was expected of type
+         "< .. >"
        Self type cannot be unified with a closed object type
 |}];;
 
 class type ['a] ct = object ('a) end
 class type closes_via_application = [ <m : int> ] ct;;
 [%%expect.error {|
-File "_", line 1, characters 38-47:
-Error: The type parameter < m : int >
-       does not meet its constraint: it should be < .. >
+Line 1, characters 38-47:
+1 | class type closes_via_application = [ <m : int> ] ct;;
+                                          ^^^^^^^^^
+Error: The type parameter "< m : int >"
+       does not meet its constraint: it should be "< .. >"
        Self type cannot be unified with a closed object type
 |}];;

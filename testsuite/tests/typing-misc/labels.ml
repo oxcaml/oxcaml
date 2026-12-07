@@ -6,8 +6,10 @@
 let f ~x = x + 1;;
 f ?x:0;;
 [%%expect.warn {|
-File "_", line 1, characters 5-6:
-Warning 43 [nonoptional-label]: the label x is not optional.
+Line 1, characters 5-6:
+1 | f ?x:0;;
+         ^
+Warning 43 [nonoptional-label]: the label "x" is not optional.
 |}]
 [%%expect.type {|
 
@@ -24,39 +26,49 @@ foo ((); g);;
 (* PR#5748 *)
 foo (fun ?opt () -> ()) ;; (* fails *)
 [%%expect.error {|
-File "_", line 1, characters 4-23:
-Error: This function should have type unit -> unit
-       but its first argument is labeled ?opt instead of being unlabeled
+Line 1, characters 4-23:
+1 | foo (fun ?opt () -> ()) ;; (* fails *)
+        ^^^^^^^^^^^^^^^^^^^
+Error: This function should have type "unit -> unit"
+       but its first argument is labeled "?opt" instead of being unlabeled
 |}];;
 
 (* filter_arrow *)
 
 let (f : x:int -> int) = fun y -> y
 [%%expect.error {|
-File "_", line 1, characters 25-35:
-Error: This function should have type x:int -> int
-       but its first argument is unlabeled instead of being labeled ~x
+Line 1, characters 25-35:
+1 | let (f : x:int -> int) = fun y -> y
+                             ^^^^^^^^^^
+Error: This function should have type "x:int -> int"
+       but its first argument is unlabeled instead of being labeled "~x"
 |}];;
 
 let (f : int -> int) = fun ~y -> y
 [%%expect.error {|
-File "_", line 1, characters 23-34:
-Error: This function should have type int -> int
-       but its first argument is labeled ~y instead of being unlabeled
+Line 1, characters 23-34:
+1 | let (f : int -> int) = fun ~y -> y
+                           ^^^^^^^^^^^
+Error: This function should have type "int -> int"
+       but its first argument is labeled "~y" instead of being unlabeled
 |}];;
 
 let (f : x:int -> int) = fun ~y -> y
 [%%expect.error {|
-File "_", line 1, characters 25-36:
-Error: This function should have type x:int -> int
-       but its first argument is labeled ~y instead of ~x
+Line 1, characters 25-36:
+1 | let (f : x:int -> int) = fun ~y -> y
+                             ^^^^^^^^^^^
+Error: This function should have type "x:int -> int"
+       but its first argument is labeled "~y" instead of "~x"
 |}];;
 
 (* More examples *)
 
 let f g = ignore (g ?x:(Some 2) ()); g ~x:3 () ;;
 [%%expect.error {|
-File "_", line 1, characters 37-38:
+Line 1, characters 37-38:
+1 | let f g = ignore (g ?x:(Some 2) ()); g ~x:3 () ;;
+                                         ^
 Error: This function is applied to arguments
        in an order different from other calls.
        This is only allowed when the real type is known.
@@ -64,7 +76,9 @@ Error: This function is applied to arguments
 
 let f g = let _ = g ?x:(Some 2) () in g ~x:3 () ;;
 [%%expect.error {|
-File "_", line 1, characters 38-39:
+Line 1, characters 38-39:
+1 | let f g = let _ = g ?x:(Some 2) () in g ~x:3 () ;;
+                                          ^
 Error: This function is applied to arguments
        in an order different from other calls.
        This is only allowed when the real type is known.
@@ -121,25 +135,31 @@ val expect_labeled : (x:'a -> unit) -> 'a -> unit
 
 let () = expect_unlabeled labeled
 [%%expect.error {|
-File "_", line 1, characters 26-33:
-Error: The value labeled has type x:'a -> unit
-       but an expression was expected of type unit -> unit
-       The first argument is labeled x,
+Line 1, characters 26-33:
+1 | let () = expect_unlabeled labeled
+                              ^^^^^^^
+Error: The value "labeled" has type "x:'a -> unit"
+       but an expression was expected of type "unit -> unit"
+       The first argument is labeled "x",
        but an unlabeled argument was expected
 |}]
 
 let () = expect_labeled unlabeled
 [%%expect.error {|
-File "_", line 1, characters 24-33:
-Error: The value unlabeled has type 'a -> unit
-       but an expression was expected of type x:'b -> unit
-       A label x was expected
+Line 1, characters 24-33:
+1 | let () = expect_labeled unlabeled
+                            ^^^^^^^^^
+Error: The value "unlabeled" has type "'a -> unit"
+       but an expression was expected of type "x:'b -> unit"
+       A label "x" was expected
 |}]
 
 let () = expect_labeled wrong_label
 [%%expect.error {|
-File "_", line 1, characters 24-35:
-Error: The value wrong_label has type y:'a -> unit
-       but an expression was expected of type x:'b -> unit
-       Labels y and x do not match
+Line 1, characters 24-35:
+1 | let () = expect_labeled wrong_label
+                            ^^^^^^^^^^^
+Error: The value "wrong_label" has type "y:'a -> unit"
+       but an expression was expected of type "x:'b -> unit"
+       Labels "y" and "x" do not match
 |}]

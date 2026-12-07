@@ -14,14 +14,18 @@ type ('a : any) t = V : 'a t | B : ('a : bits64). 'a t
    call before a match error can be raised. *)
 let f : type (a : any). a t -> a -> unit -> a = fun V x () -> x
 [%%expect.warn {|
-File "_", line 1, characters 52-53:
+Line 1, characters 52-53:
+1 | let f : type (a : any). a t -> a -> unit -> a = fun V x () -> x
+                                                        ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: B
+  Here is an example of a case that is not matched: "B"
 |}]
 [%%expect.error {|
-File "_", line 1, characters 54-55:
+Line 1, characters 54-55:
+1 | let f : type (a : any). a t -> a -> unit -> a = fun V x () -> x
+                                                          ^
 Error: This function's argument has type a,
-       whose layout is known only from the GADT pattern match at file "<phrase_1>", line 1, characters 52-53.
+       whose layout is known only from the GADT pattern match at line 1, characters 52-53.
        That match is not exhaustive, so a caller could reach this argument at a different layout.
        Function arguments and results must be representable independently of any non-exhaustive match.
 |}]
@@ -34,14 +38,18 @@ type ('a : any) isf = Yes : (int -> int) isf | No : ('a : bits64) isf
 let g : type (a : any). a isf -> a -> unit -> (int -> int) =
   fun Yes x () -> x
 [%%expect.warn {|
-File "_", line 1, characters 6-9:
+Line 2, characters 6-9:
+2 |   fun Yes x () -> x
+          ^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: No
+  Here is an example of a case that is not matched: "No"
 |}]
 [%%expect.error {|
-File "_", line 1, characters 10-11:
+Line 2, characters 10-11:
+2 |   fun Yes x () -> x
+              ^
 Error: This function's argument has type a,
-       whose layout is known only from the GADT pattern match at file "<phrase_3>", line 1, characters 6-9.
+       whose layout is known only from the GADT pattern match at line 2, characters 6-9.
        That match is not exhaustive, so a caller could reach this argument at a different layout.
        Function arguments and results must be representable independently of any non-exhaustive match.
 |}]
@@ -49,14 +57,18 @@ Error: This function's argument has type a,
 (* The result sort is part of the calling convention for the same reason. *)
 let f_ret : type (a : any). a t -> unit -> a = fun V () -> assert false
 [%%expect.warn {|
-File "_", line 1, characters 51-52:
+Line 1, characters 51-52:
+1 | let f_ret : type (a : any). a t -> unit -> a = fun V () -> assert false
+                                                       ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: B
+  Here is an example of a case that is not matched: "B"
 |}]
 [%%expect.error {|
-File "_", line 1, characters 53-71:
+Line 1, characters 53-71:
+1 | let f_ret : type (a : any). a t -> unit -> a = fun V () -> assert false
+                                                         ^^^^^^^^^^^^^^^^^^
 Error: This function's result has type a,
-       whose layout is known only from the GADT pattern match at file "<phrase_4>", line 1, characters 51-52.
+       whose layout is known only from the GADT pattern match at line 1, characters 51-52.
        That match is not exhaustive, so a caller could reach this result at a different layout.
        Function arguments and results must be representable independently of any non-exhaustive match.
 |}]
@@ -66,14 +78,18 @@ Error: This function's result has type a,
    too. *)
 let f_cases : type (a : any). a t -> a -> a = fun V -> function x -> x
 [%%expect.warn {|
-File "_", line 1, characters 50-51:
+Line 1, characters 50-51:
+1 | let f_cases : type (a : any). a t -> a -> a = fun V -> function x -> x
+                                                      ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: B
+  Here is an example of a case that is not matched: "B"
 |}]
 [%%expect.error {|
-File "_", line 1, characters 55-70:
+Line 1, characters 55-70:
+1 | let f_cases : type (a : any). a t -> a -> a = fun V -> function x -> x
+                                                           ^^^^^^^^^^^^^^^
 Error: This function's argument has type a,
-       whose layout is known only from the GADT pattern match at file "<phrase_5>", line 1, characters 50-51.
+       whose layout is known only from the GADT pattern match at line 1, characters 50-51.
        That match is not exhaustive, so a caller could reach this argument at a different layout.
        Function arguments and results must be representable independently of any non-exhaustive match.
 |}]
@@ -85,9 +101,11 @@ type ('a : any) opt = YesO : (int -> int) opt
 let g_opt : type (a : any). ?x:(a opt) -> a -> unit -> (int -> int) =
   fun ?x:(YesO = assert false) y () -> y
 [%%expect.error {|
-File "_", line 1, characters 31-32:
+Line 2, characters 31-32:
+2 |   fun ?x:(YesO = assert false) y () -> y
+                                   ^
 Error: This function's argument has type a,
-       whose layout is known only from the GADT pattern match at file "<phrase_7>", line 1, characters 10-14.
+       whose layout is known only from the GADT pattern match at line 2, characters 10-14.
        That pattern matches an optional argument that a caller could omit, so a caller could reach this argument at a different layout.
        Function arguments and results must be representable independently of the patterns of optional arguments.
 |}]
@@ -106,9 +124,11 @@ val opt_value : ?x:'a w -> 'a -> unit
    the match on [V] succeeds, so its sorts may rely on the narrowing. *)
 let nested : type (a : any). a t -> (a -> a) = fun V -> fun x -> x
 [%%expect.warn {|
-File "_", line 1, characters 51-52:
+Line 1, characters 51-52:
+1 | let nested : type (a : any). a t -> (a -> a) = fun V -> fun x -> x
+                                                       ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: B
+  Here is an example of a case that is not matched: "B"
 |}]
 [%%expect.type {|
 val nested : ('a : any). 'a t -> 'a -> 'a
@@ -137,9 +157,11 @@ val total : ('a : any). 'a s -> 'a -> 'a
 type _ v = A : int v | C : string v
 let partial_value : type a. a v -> a -> unit = fun A _x -> ()
 [%%expect.warn {|
-File "_", line 1, characters 51-52:
+Line 1, characters 51-52:
+1 | let partial_value : type a. a v -> a -> unit = fun A _x -> ()
+                                                       ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: C
+  Here is an example of a case that is not matched: "C"
 |}]
 [%%expect.type {|
 val partial_value : 'a v -> 'a -> unit
@@ -148,9 +170,11 @@ val partial_value : 'a v -> 'a -> unit
 (* It's sound for the body to still see the partial match's narrowing *)
 let body_uses_narrowing : type a. a v -> a -> int = fun A x -> x
 [%%expect.warn {|
-File "_", line 1, characters 56-57:
+Line 1, characters 56-57:
+1 | let body_uses_narrowing : type a. a v -> a -> int = fun A x -> x
+                                                            ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: C
+  Here is an example of a case that is not matched: "C"
 |}]
 [%%expect.type {|
 val body_uses_narrowing : 'a v -> 'a -> int
@@ -163,14 +187,18 @@ type ('x : any, 'y : any) eq = Refl : ('z : any). ('z, 'z) eq
 let f_eq : type (a : any) (b : any). a tv -> (a, b) eq -> b -> unit -> unit =
   fun Val Refl x () -> ()
 [%%expect.warn {|
-File "_", line 1, characters 6-9:
+Line 2, characters 6-9:
+2 |   fun Val Refl x () -> ()
+          ^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: B64
+  Here is an example of a case that is not matched: "B64"
 |}]
 [%%expect.error {|
-File "_", line 1, characters 15-16:
+Line 2, characters 15-16:
+2 |   fun Val Refl x () -> ()
+                   ^
 Error: This function's argument has type b,
-       whose layout is known only from the GADT pattern match at file "<phrase_19>", line 1, characters 6-9.
+       whose layout is known only from the GADT pattern match at line 2, characters 6-9.
        That match is not exhaustive, so a caller could reach this argument at a different layout.
        Function arguments and results must be representable independently of any non-exhaustive match.
 |}]
@@ -181,14 +209,18 @@ Error: This function's argument has type b,
 let partial_then_total : type a (b : any). a v -> b s -> b -> unit =
   fun A I _x -> ()
 [%%expect.warn {|
-File "_", line 1, characters 6-7:
+Line 2, characters 6-7:
+2 |   fun A I _x -> ()
+          ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: C
+  Here is an example of a case that is not matched: "C"
 |}]
 [%%expect.error {|
-File "_", line 1, characters 10-12:
+Line 2, characters 10-12:
+2 |   fun A I _x -> ()
+              ^^
 Error: This function's argument has type b,
-       whose layout is known only from the GADT pattern match at file "<phrase_20>", line 1, characters 6-7.
+       whose layout is known only from the GADT pattern match at line 2, characters 6-7.
        That match is not exhaustive, so a caller could reach this argument at a different layout.
        Function arguments and results must be representable independently of any non-exhaustive match.
 |}]

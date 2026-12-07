@@ -6,8 +6,10 @@
 
 open Stdlib_stable
 [%%expect.error {|
-File "_", line 1, characters 5-18:
-Error: Unbound module Stdlib_stable
+Line 1, characters 5-18:
+1 | open Stdlib_stable
+         ^^^^^^^^^^^^^
+Error: Unbound module "Stdlib_stable"
 |}]
 
 type ('a : any) t = { fst : 'a; mutable snd : 'a }
@@ -16,7 +18,9 @@ let fst t = t.fst
 
 let fst (type a : any) (t : a t) = t.fst
 [%%expect.error {|
-File "_", line 1, characters 35-40:
+Line 1, characters 35-40:
+1 | let fst (type a : any) (t : a t) = t.fst
+                                       ^^^^^
 Error: Record element types must have a representable layout.
        The layout of a is any
          because of the annotation on the abstract type declaration for a.
@@ -81,8 +85,10 @@ let test_via_index =
   let idx = ((.snd) : (('a : bits64) t, 'a) idx_mut) |> Sys.opaque_identity in
   Idx_mut.get test_block idx |> box_int64
 [%%expect.error {|
-File "_", line 3, characters 2-9:
-Error: Unbound module Idx_mut
+Line 4, characters 2-9:
+4 |   Idx_mut.get test_block idx |> box_int64
+      ^^^^^^^
+Error: Unbound module "Idx_mut"
 |}]
 
 let test_set_direct =
@@ -96,8 +102,10 @@ let test_set_via_index =
   Idx_mut.set t idx #42L;
   Idx_mut.get t idx |> box_int64
 [%%expect.error {|
-File "_", line 3, characters 2-9:
-Error: Unbound module Idx_mut
+Line 4, characters 2-9:
+4 |   Idx_mut.set t idx #42L;
+      ^^^^^^^
+Error: Unbound module "Idx_mut"
 |}]
 
 let test_unboxed_pair_block : #(int64_u * int64_u) t =
@@ -121,8 +129,10 @@ let test_nested_via_index =
   in
   Idx_mut.get test_nested_block idx |> box_int64
 [%%expect.error {|
-File "_", line 5, characters 2-9:
-Error: Unbound module Idx_mut
+Line 6, characters 2-9:
+6 |   Idx_mut.get test_nested_block idx |> box_int64
+      ^^^^^^^
+Error: Unbound module "Idx_mut"
 |}]
 
 (* Test that a record with [any] is never a flat float block *)
@@ -151,20 +161,28 @@ let test_secret_float =
 type a : any
 type t = { t : a } [@@unboxed]
 [%%expect.error {|
-File "_", line 1, characters 0-30:
-Error: Illegal shadowing of included type t/2 by t/3.
-File "_", line 1, characters 0-50:
-  Type t/2 came from this include.
-File "_", line 1, characters 4-7:
-  The value fst has no valid type if t/2 is shadowed.
+Line 1, characters 0-30:
+1 | type t = { t : a } [@@unboxed]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Illegal shadowing of included type "t/2" by "t/3".
+Line 1, characters 0-50:
+1 | type ('a : any) t = { fst : 'a; mutable snd : 'a }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Type "t/2" came from this include.
+Line 1, characters 4-7:
+1 | let fst (type a : bits64) (t : a t) =
+        ^^^
+  The value "fst" has no valid type if "t/2" is shadowed.
 |}]
 let f { t } = t
 [%%expect.error {|
-File "_", line 1, characters 6-11:
-Error: This expression has type ('a : '_representable_layout_1)
-       but an expression was expected of type t
+Line 1, characters 6-11:
+1 | let f { t } = t
+          ^^^^^
+Error: This expression has type "('a : '_representable_layout_1)"
+       but an expression was expected of type "t"
        The layout of t is any
-         because of the definition of t at file "<phrase_38>", line 1, characters 0-30.
+         because of the definition of t at line 1, characters 0-30.
        But the layout of t must be representable
          because it's the record type used in a projection.
 |}]
@@ -194,20 +212,24 @@ type t = { a : a }
 
 let f { a } = ()
 [%%expect.error {|
-File "_", line 1, characters 6-11:
+Line 1, characters 6-11:
+1 | let f { a } = ()
+          ^^^^^
 Error: Record element types must have a representable layout.
        The layout of a is any
-         because of the definition of a at file "<phrase_48>", line 1, characters 0-12.
+         because of the definition of a at line 1, characters 0-12.
        But the layout of a must be representable
          because it's the type of a field in a record being projected from.
 |}]
 
 let i = (.a)
 [%%expect.error {|
-File "_", line 1, characters 10-11:
+Line 1, characters 10-11:
+1 | let i = (.a)
+              ^
 Error: Record element types must have a representable layout.
        The layout of a is any
-         because of the definition of a at file "<phrase_48>", line 1, characters 0-12.
+         because of the definition of a at line 1, characters 0-12.
        But the layout of a must be representable
          because it's the type of a field in a record type into which a
          block index (idx_imm or idx_mut) is being created.
@@ -215,20 +237,24 @@ Error: Record element types must have a representable layout.
 
 let f t = { t with a = assert false }
 [%%expect.error {|
-File "_", line 1, characters 23-35:
+Line 1, characters 23-35:
+1 | let f t = { t with a = assert false }
+                           ^^^^^^^^^^^^
 Error: Values of fields must be representable.
        The layout of a is any
-         because of the definition of a at file "<phrase_48>", line 1, characters 0-12.
+         because of the definition of a at line 1, characters 0-12.
        But the layout of a must be representable
          because it's the type of a field involved in a functional update.
 |}]
 
 let f = { a = assert false }
 [%%expect.error {|
-File "_", line 1, characters 14-26:
+Line 1, characters 14-26:
+1 | let f = { a = assert false }
+                  ^^^^^^^^^^^^
 Error: Values of fields must be representable.
        The layout of a is any
-         because of the definition of a at file "<phrase_48>", line 1, characters 0-12.
+         because of the definition of a at line 1, characters 0-12.
        But the layout of a must be representable
          because it's the type of a field being assigned a value.
 |}]
@@ -241,20 +267,24 @@ type t = { a : a }
 
 let f { a } = ()
 [%%expect.error {|
-File "_", line 1, characters 6-11:
+Line 1, characters 6-11:
+1 | let f { a } = ()
+          ^^^^^
 Error: Record element types must have a representable layout.
        The kind of a/2 is k
-         because of the definition of a at file "<phrase_55>", line 1, characters 0-10.
+         because of the definition of a at line 1, characters 0-10.
        But the kind of a/2 must be representable
          because it's the type of a field in a record being projected from.
 |}]
 
 let i = (.a)
 [%%expect.error {|
-File "_", line 1, characters 10-11:
+Line 1, characters 10-11:
+1 | let i = (.a)
+              ^
 Error: Record element types must have a representable layout.
        The kind of a/2 is k
-         because of the definition of a at file "<phrase_55>", line 1, characters 0-10.
+         because of the definition of a at line 1, characters 0-10.
        But the kind of a/2 must be representable
          because it's the type of a field in a record type into which a
          block index (idx_imm or idx_mut) is being created.
@@ -262,20 +292,24 @@ Error: Record element types must have a representable layout.
 
 let f t = { t with a = assert false }
 [%%expect.error {|
-File "_", line 1, characters 23-35:
+Line 1, characters 23-35:
+1 | let f t = { t with a = assert false }
+                           ^^^^^^^^^^^^
 Error: Values of fields must be representable.
        The kind of a is k
-         because of the definition of a at file "<phrase_55>", line 1, characters 0-10.
+         because of the definition of a at line 1, characters 0-10.
        But the kind of a must be representable
          because it's the type of a field involved in a functional update.
 |}]
 
 let f = { a = assert false }
 [%%expect.error {|
-File "_", line 1, characters 14-26:
+Line 1, characters 14-26:
+1 | let f = { a = assert false }
+                  ^^^^^^^^^^^^
 Error: Values of fields must be representable.
        The kind of a is k
-         because of the definition of a at file "<phrase_55>", line 1, characters 0-10.
+         because of the definition of a at line 1, characters 0-10.
        But the kind of a must be representable
          because it's the type of a field being assigned a value.
 |}]
@@ -288,7 +322,10 @@ end with type a := float# = struct
   type t = { a : float# }
 end
 [%%expect.error {|
-File "_", lines 3-5, characters 28-3:
+Lines 4-6, characters 28-3:
+4 | ............................struct
+5 |   type t = { a : float# }
+6 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t = { a : float#; } end
@@ -300,8 +337,6 @@ Error: Signature mismatch:
          type t = { a : float#; }
        Their internal representations differ:
        the first declaration has a fixed representation while the other varies.
-       File "<phrase_61>", lines 1-3, characters 31-25: Expected declaration
-       File "<phrase_61>", line 4, characters 2-25: Actual declaration
 |}]
 
 module Substitution_mismatch_with_abstract_kinds : sig
@@ -312,7 +347,10 @@ end with kind_ k := float64 and type a := float# = struct
   type t = { a : float# }
 end
 [%%expect.error {|
-File "_", lines 4-6, characters 51-3:
+Lines 5-7, characters 51-3:
+5 | ...................................................struct
+6 |   type t = { a : float# }
+7 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t = { a : float#; } end
@@ -324,13 +362,13 @@ Error: Signature mismatch:
          type t = { a : float#; }
        Their internal representations differ:
        the first declaration has a fixed representation while the other varies.
-       File "<phrase_62>", lines 1-4, characters 51-48: Expected declaration
-       File "<phrase_62>", line 5, characters 2-25: Actual declaration
 |}]
 let f c { M.a = a } = if c then a else #0.
 [%%expect.error {|
-File "_", line 1, characters 10-11:
-Error: Unbound module M
+Line 1, characters 10-11:
+1 | let f c { M.a = a } = if c then a else #0.
+              ^
+Error: Unbound module "M"
 |}]
 
 module M : sig
@@ -341,7 +379,10 @@ end with kind_ k := void and type t := unit# = struct
   type a = A of unit# [@immediate_all_void_constructor]
 end
 [%%expect.error {|
-File "_", lines 4-6, characters 47-3:
+Lines 5-7, characters 47-3:
+5 | ...............................................struct
+6 |   type a = A of unit# [@immediate_all_void_constructor]
+7 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type a = A of unit# [@immediate_all_void_constructor] end
@@ -352,14 +393,12 @@ Error: Signature mismatch:
        is not included in
          type a = A of unit#
        Constructors do not match:
-         A of unit#
+         "A of unit#"
        is not the same as:
-         A of unit#
+         "A of unit#"
        The first has a fixed representation and the second doesn't.
        Hint: Is there a type that has a representable layout in the first
          but has layout any in the second?
-       File "<phrase_64>", lines 1-4, characters 11-44: Expected declaration
-       File "<phrase_64>", line 5, characters 2-55: Actual declaration
 |}]
 
 (* [@@flatten_floats] *)
@@ -367,27 +406,33 @@ Error: Signature mismatch:
 type ('a : any) t = { a : 'a }
 [@@flatten_floats]
 [%%expect.error {|
-File "_", line 1, characters 0-18:
-Error: The [@@flatten_floats] attribute is only allowed on records with one or more
-       non-atomic float fields, one or more float# fields, and all other fields
+Lines 1-2, characters 0-18:
+1 | type ('a : any) t = { a : 'a }
+2 | [@@flatten_floats]
+Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
+       non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
 |}]
 
 type ('a : any) t = { a : 'a; f : float }
 [@@flatten_floats]
 [%%expect.error {|
-File "_", line 1, characters 0-18:
-Error: The [@@flatten_floats] attribute is only allowed on records with one or more
-       non-atomic float fields, one or more float# fields, and all other fields
+Lines 1-2, characters 0-18:
+1 | type ('a : any) t = { a : 'a; f : float }
+2 | [@@flatten_floats]
+Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
+       non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
 |}]
 
 type ('a : any) t = { a : 'a; f : float# }
 [@@flatten_floats]
 [%%expect.error {|
-File "_", line 1, characters 0-18:
-Error: The [@@flatten_floats] attribute is only allowed on records with one or more
-       non-atomic float fields, one or more float# fields, and all other fields
+Lines 1-2, characters 0-18:
+1 | type ('a : any) t = { a : 'a; f : float# }
+2 | [@@flatten_floats]
+Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
+       non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
 |}]
 
@@ -408,8 +453,10 @@ let project_int_via_index (t : _ t2) =
   let idx = ((.i) : (('a : any) t2, int) idx_imm) in
   Idx_imm.get t idx
 [%%expect.error {|
-File "_", line 2, characters 2-9:
-Error: Unbound module Idx_imm
+Line 3, characters 2-9:
+3 |   Idx_imm.get t idx
+      ^^^^^^^
+Error: Unbound module "Idx_imm"
 |}]
 
 (* A record field abstracted as [any] is printed as <abstr> as we can't tell its
@@ -440,7 +487,9 @@ let f (r : 'a fu) = { r with a = "hi" }
 (* The original record isn't representable *)
 let bad (type a : any) (r : a fu) = { r with a = "hi" }
 [%%expect.error {|
-File "_", line 1, characters 38-39:
+Line 1, characters 38-39:
+1 | let bad (type a : any) (r : a fu) = { r with a = "hi" }
+                                          ^
 Error: Record element types must have a representable layout.
        The layout of a is any
          because of the annotation on the abstract type declaration for a.

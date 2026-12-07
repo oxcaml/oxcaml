@@ -113,7 +113,10 @@ end = struct
   type s = t
 end;;
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type s = t
+5 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type s = t end
@@ -123,11 +126,9 @@ Error: Signature mismatch:
          type s = t
        is not included in
          type s = private [ `Bar of int | `Foo of 'a -> int ] as 'a
-       The type [ `Bar of int | `Foo of t -> int ] is not equal to the type
-         [ `Bar of int | `Foo of 'a -> int ] as 'a
-       Types for tag `Foo are incompatible
-       File "<phrase_15>", line 1, characters 2-60: Expected declaration
-       File "<phrase_15>", line 3, characters 2-12: Actual declaration
+       The type "[ `Bar of int | `Foo of t -> int ]" is not equal to the type
+         "[ `Bar of int | `Foo of 'a -> int ] as 'a"
+       Types for tag "`Foo" are incompatible
 |}]
 
 (* nondep_type_decl + nondep_type_rec *)

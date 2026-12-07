@@ -24,12 +24,16 @@ val x : unit
 
 let rec x = let y = () in x;;
 [%%expect.error {|
-File "_", line 1, characters 12-27:
-Error: This kind of expression is not allowed as right-hand side of let rec
+Line 1, characters 12-27:
+1 | let rec x = let y = () in x;;
+                ^^^^^^^^^^^^^^^
+Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 16-17:
-Warning 26 [unused-var]: unused variable y.
+Line 1, characters 16-17:
+1 | let rec x = let y = () in x;;
+                    ^
+Warning 26 [unused-var]: unused variable "y".
 |}];;
 
 let rec x = [y]
@@ -80,20 +84,26 @@ val y : unit -> unit
 
 let rec x = ignore x;;
 [%%expect.error {|
-File "_", line 1, characters 12-20:
-Error: This kind of expression is not allowed as right-hand side of let rec
+Line 1, characters 12-20:
+1 | let rec x = ignore x;;
+                ^^^^^^^^
+Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}];;
 
 let rec x = y 0 and y _ = ();;
 [%%expect.error {|
-File "_", line 1, characters 12-15:
-Error: This kind of expression is not allowed as right-hand side of let rec
+Line 1, characters 12-15:
+1 | let rec x = y 0 and y _ = ();;
+                ^^^
+Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}];;
 
 let rec b = if b then true else false;;
 [%%expect.error {|
-File "_", line 1, characters 12-37:
-Error: This kind of expression is not allowed as right-hand side of let rec
+Line 1, characters 12-37:
+1 | let rec b = if b then true else false;;
+                ^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}];;
 
 let rec x = function
@@ -111,16 +121,20 @@ val y : 'a list -> unit
 (* used to be accepted, see PR#7696 *)
 let rec x = { x with contents = 3 }  [@ocaml.warning "-23"];;
 [%%expect.error {|
-File "_", line 1, characters 12-35:
-Error: This kind of expression is not allowed as right-hand side of let rec
+Line 1, characters 12-35:
+1 | let rec x = { x with contents = 3 }  [@ocaml.warning "-23"];;
+                ^^^^^^^^^^^^^^^^^^^^^^^
+Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}];;
 
 (* this is rejected as `c` will be dereferenced during the copy,
    and is not yet fully defined *)
 let rec c = { c with Complex.re = 1.0 };;
 [%%expect.error {|
-File "_", line 1, characters 12-39:
-Error: This kind of expression is not allowed as right-hand side of let rec
+Line 1, characters 12-39:
+1 | let rec c = { c with Complex.re = 1.0 };;
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}];;
 
 let rec x = `A y
@@ -153,8 +167,10 @@ val y : int ref
 let r = ref ()
 let rec x = r := x;;
 [%%expect.error {|
-File "_", line 1, characters 12-18:
-Error: This kind of expression is not allowed as right-hand side of let rec
+Line 1, characters 12-18:
+1 | let rec x = r := x;;
+                ^^^^^^
+Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}];;
 
 let rec x =
@@ -163,8 +179,11 @@ let rec x =
   done
 and y = x; ();;
 [%%expect.error {|
-File "_", lines 1-3, characters 2-6:
-Error: This kind of expression is not allowed as right-hand side of let rec
+Lines 2-4, characters 2-6:
+2 | ..for i = 0 to 1 do
+3 |     let z = y in ignore z
+4 |   done
+Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}];;
 
 let rec x =
@@ -173,8 +192,11 @@ let rec x =
   done
 and y = 10;;
 [%%expect.error {|
-File "_", lines 1-3, characters 2-6:
-Error: This kind of expression is not allowed as right-hand side of let rec
+Lines 2-4, characters 2-6:
+2 | ..for i = 0 to y do
+3 |     ()
+4 |   done
+Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}];;
 
 let rec x =
@@ -183,8 +205,11 @@ let rec x =
   done
 and y = 0;;
 [%%expect.error {|
-File "_", lines 1-3, characters 2-6:
-Error: This kind of expression is not allowed as right-hand side of let rec
+Lines 2-4, characters 2-6:
+2 | ..for i = y to 10 do
+3 |     ()
+4 |   done
+Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}];;
 
 let rec x =
@@ -193,8 +218,11 @@ let rec x =
   done
 and y = x; ();;
 [%%expect.error {|
-File "_", lines 1-3, characters 2-6:
-Error: This kind of expression is not allowed as right-hand side of let rec
+Lines 2-4, characters 2-6:
+2 | ..while false do
+3 |     let y = x in ignore y
+4 |   done
+Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}];;
 
 let rec x =
@@ -203,8 +231,11 @@ let rec x =
   done
 and y = false;;
 [%%expect.error {|
-File "_", lines 1-3, characters 2-6:
-Error: This kind of expression is not allowed as right-hand side of let rec
+Lines 2-4, characters 2-6:
+2 | ..while y do
+3 |     ()
+4 |   done
+Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}];;
 
 let rec x =
@@ -213,22 +244,29 @@ let rec x =
   done
 and y = false;;
 [%%expect.error {|
-File "_", lines 1-3, characters 2-6:
-Error: This kind of expression is not allowed as right-hand side of let rec
+Lines 2-4, characters 2-6:
+2 | ..while y do
+3 |     let y = x in ignore y
+4 |   done
+Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}];;
 
 
 
 let rec x = y.contents and y = { contents = 3 };;
 [%%expect.error {|
-File "_", line 1, characters 12-22:
-Error: This kind of expression is not allowed as right-hand side of let rec
+Line 1, characters 12-22:
+1 | let rec x = y.contents and y = { contents = 3 };;
+                ^^^^^^^^^^
+Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}];;
 
 let rec x = assert y and y = true;;
 [%%expect.error {|
-File "_", line 1, characters 12-20:
-Error: This kind of expression is not allowed as right-hand side of let rec
+Line 1, characters 12-20:
+1 | let rec x = assert y and y = true;;
+                ^^^^^^^^
+Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}];;
 
 (* Recursively constructing arrays of known non-float type is permitted *)
@@ -258,8 +296,10 @@ let _ =
   in (x, y)
 ;;
 [%%expect.error {|
-File "_", line 5, characters 14-26:
-Error: This kind of expression is not allowed as right-hand side of let rec
+Line 6, characters 14-26:
+6 |   let rec x = Stdlib.ref y
+                  ^^^^^^^^^^^^
+Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}];;
 
 (* An example, from Leo White, of let rec bindings that allocate
@@ -273,8 +313,10 @@ let foo p x =
   (f, g)
 ;;
 [%%expect.error {|
-File "_", line 2, characters 4-52:
-Error: This kind of expression is not allowed as right-hand side of let rec
+Line 3, characters 4-52:
+3 |     if p then (fun y -> x + g y) else (fun y -> g y)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}];;
 
 let rec x =
@@ -284,8 +326,11 @@ let rec x =
 and y = match x with
   z -> ("y", z);;
 [%%expect.error {|
-File "_", lines 1-3, characters 2-30:
-Error: This kind of expression is not allowed as right-hand side of let rec
+Lines 2-4, characters 2-30:
+2 | ..match let _ = y in raise Not_found with
+3 |     _ -> "x"
+4 |   | exception Not_found -> "z"
+Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}];;
 
 
@@ -307,8 +352,11 @@ let rec wrong =
   and y = ref wrong
   in ref ("foo" ^ ! ! !x);;
 [%%expect.error {|
-File "_", lines 9-11, characters 2-25:
-Error: This kind of expression is not allowed as right-hand side of let rec
+Lines 10-12, characters 2-25:
+10 | ..let rec x = ref y
+11 |   and y = ref wrong
+12 |   in ref ("foo" ^ ! ! !x)..
+Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}]
 
 (* in this case, x does not depend on y, so everything is fine *)

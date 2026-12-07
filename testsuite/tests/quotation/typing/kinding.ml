@@ -66,11 +66,13 @@ type t = <[#(bytes * float#)]>
 
 type t : value = <[int64_u]> (* should error! *)
 [%%expect.error {|
-File "_", line 1, characters 0-28:
-Error: The layout of type <[int64_u]> is bits64
+Line 1, characters 0-28:
+1 | type t : value = <[int64_u]> (* should error! *)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "<[int64_u]>" is bits64
          because it is the primitive type int64_u.
-       But the layout of type <[int64_u]> must be a value layout
-         because of the definition of t at file "<phrase_12>", line 1, characters 0-28.
+       But the layout of type "<[int64_u]>" must be a value layout
+         because of the definition of t at line 1, characters 0-28.
 |}]
 
 (** Splice kinding **)
@@ -87,11 +89,13 @@ type ('a : float64) t = <[#(bytes * $('a))]>
 
 type t : value = <[$(int64_u)]> (* should error! *)
 [%%expect.error {|
-File "_", line 1, characters 0-31:
-Error: The layout of type int64_u is bits64
+Line 1, characters 0-31:
+1 | type t : value = <[$(int64_u)]> (* should error! *)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "int64_u" is bits64
          because it is the primitive type int64_u.
-       But the layout of type int64_u must be a value layout
-         because of the definition of t at file "<phrase_16>", line 1, characters 0-31.
+       But the layout of type "int64_u" must be a value layout
+         because of the definition of t at line 1, characters 0-31.
 |}]
 
 (** Eval kinding **)
@@ -115,9 +119,11 @@ type ('a : value & float64) t = 'a eval
 
 type t : value = i64 eval (* should error! *)
 [%%expect.error {|
-File "_", line 1, characters 0-25:
-Error: The layout of type i64 eval is bits64
-         because of the definition of i64 at file "<phrase_18>", line 1, characters 0-17.
-       But the layout of type i64 eval must be a value layout
-         because of the definition of t at file "<phrase_22>", line 1, characters 0-25.
+Line 1, characters 0-25:
+1 | type t : value = i64 eval (* should error! *)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "i64 eval" is bits64
+         because of the definition of i64 at line 1, characters 0-17.
+       But the layout of type "i64 eval" must be a value layout
+         because of the definition of t at line 1, characters 0-25.
 |}]

@@ -3,7 +3,9 @@
 *)
 let foo ?x = ()
 [%%expect.warn {|
-File "_", line 1, characters 9-10:
+Line 1, characters 9-10:
+1 | let foo ?x = ()
+             ^
 Warning 16 [unerasable-optional-argument]: this optional argument cannot be erased.
 |}]
 [%%expect.type {|
@@ -12,7 +14,9 @@ val foo : ('a : any). ?x:'a -> unit
 
 let foo ?x ~y = ()
 [%%expect.warn {|
-File "_", line 1, characters 9-10:
+Line 1, characters 9-10:
+1 | let foo ?x ~y = ()
+             ^
 Warning 16 [unerasable-optional-argument]: this optional argument cannot be erased.
 |}]
 [%%expect.type {|
@@ -31,7 +35,9 @@ val foo : ('a : any) 'b. ?x:'a -> y:'b -> unit -> unit
 
 class bar ?x = object end
 [%%expect.warn {|
-File "_", line 1, characters 11-12:
+Line 1, characters 11-12:
+1 | class bar ?x = object end
+               ^
 Warning 16 [unerasable-optional-argument]: this optional argument cannot be erased.
 |}]
 [%%expect.type {|
@@ -40,7 +46,9 @@ class bar : ?x:'a -> object  end
 
 class bar ?x ~y = object end
 [%%expect.warn {|
-File "_", line 1, characters 11-12:
+Line 1, characters 11-12:
+1 | class bar ?x ~y = object end
+               ^
 Warning 16 [unerasable-optional-argument]: this optional argument cannot be erased.
 |}]
 [%%expect.type {|

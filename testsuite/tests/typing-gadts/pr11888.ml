@@ -10,10 +10,14 @@ type _ nat =
   | Ns : 'a nat -> 'a s nat
 ;;
 [%%expect.error {|
-File "_", lines 1-3, characters 0-27:
+Lines 1-4, characters 0-27:
+1 | type _ nat =
+2 |   | Nz : z -> z nat
+3 |   | Nss : 'd nat -> 'd s s nat
+4 |   | Ns : 'a nat -> 'a s nat
 Error: In the GADT constructor
-         Nss : 'd nat -> 'd s s nat
-       the type variable 'd cannot be deduced from the type parameters.
+         "Nss : 'd nat -> 'd s s nat"
+       the type variable "'d" cannot be deduced from the type parameters.
 |}];;
 
 type z
@@ -23,18 +27,22 @@ type _ nat += Nz : z -> z nat
 type _ nat += Nss : 'd nat -> 'd s s nat
 ;;
 [%%expect.error {|
-File "_", line 1, characters 0-40:
+Line 1, characters 0-40:
+1 | type _ nat += Nss : 'd nat -> 'd s s nat
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In the extension constructor
          type _ nat += Nss : 'd nat -> 'd s s nat
-       the type variable 'd cannot be deduced from the type parameters.
+       the type variable "'d" cannot be deduced from the type parameters.
 |}];;
 
 type 'any any = int
 type _ t = ..
 type 'b t += A: 'b -> 'b any t
 [%%expect.error {|
-File "_", line 1, characters 0-30:
+Line 1, characters 0-30:
+1 | type 'b t += A: 'b -> 'b any t
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In the extension constructor
          type 'b t += A : 'b -> 'b any t
-       the type variable 'b cannot be deduced from the type parameters.
+       the type variable "'b" cannot be deduced from the type parameters.
 |}]

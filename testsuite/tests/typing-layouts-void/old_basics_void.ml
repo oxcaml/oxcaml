@@ -310,7 +310,9 @@ exception Ex3 of bool
 |}]
 exception Ex4 of t_void;;
 [%%expect.error {|
-File "_", line 1, characters 0-23:
+Line 1, characters 0-23:
+1 | exception Ex4 of t_void;;
+    ^^^^^^^^^^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}];;
@@ -402,17 +404,21 @@ let [@warning "-10-21"] exnmatch5 (V v) =
   | {v} -> V (cons_r 98; v)
   | exception Ex4 v -> V (cons_r 3; v)
 [%%expect.error {|
-File "_", line 4, characters 21-24:
-Error: This variant expression is expected to have type exn
-       There is no constructor Ex4 within type exn
-Hint:             Did you mean Ex1, Ex2 or Ex3?
+Line 5, characters 21-24:
+5 |      | V v -> raise (Ex4 (cons_r 2; v)));
+                         ^^^
+Error: This variant expression is expected to have type "exn"
+       There is no constructor "Ex4" within type "exn"
+Hint:             Did you mean "Ex1", "Ex2" or "Ex3"?
 |}]
 
 let _ = exnmatch5 vh
 [%%expect.error {|
-File "_", line 1, characters 8-17:
-Error: Unbound value exnmatch5
-Hint:   Did you mean exnmatch1, exnmatch2, exnmatch3 or exnmatch4?
+Line 1, characters 8-17:
+1 | let _ = exnmatch5 vh
+            ^^^^^^^^^
+Error: Unbound value "exnmatch5"
+Hint:   Did you mean "exnmatch1", "exnmatch2", "exnmatch3" or "exnmatch4"?
 |}]
 let l = !r
 let _ = assert (List.for_all2 (=) l [3;2;1]);;
@@ -512,25 +518,34 @@ let let_rec_of_void_1 vh x =
   in
   (y, V v')
 [%%expect.error {|
-File "_", line 6, characters 22-23:
-Error: The value v has type t_void but an expression was expected of type
-         ('a : value_or_null)
+Line 7, characters 22-23:
+7 |   and v' = (cons_r 2; v)
+                          ^
+Error: The value "v" has type "t_void" but an expression was expected of type
+         "('a : value_or_null)"
        The layout of t_void is void
-         because of the definition of t_void at file "<phrase_0>", line 1, characters 0-33.
+         because of the definition of t_void at line 1, characters 0-33.
        But the layout of t_void must be a value layout
          because it's the type of the recursive variable v'.
 |}]
 [%%expect.warn {|
-File "_", line 5, characters 10-11:
-Warning 26 [unused-var]: unused variable y.
-File "_", line 6, characters 6-8:
-Warning 26 [unused-var]: unused variable v'.
+Line 6, characters 10-11:
+6 |   let rec y = (cons_r 1; x)
+              ^
+Warning 26 [unused-var]: unused variable "y".
+
+Line 7, characters 6-8:
+7 |   and v' = (cons_r 2; v)
+          ^^
+Warning 26 [unused-var]: unused variable "v'".
 |}]
 
 let (x, _) = let_rec_of_void_1 vh 42
 [%%expect.error {|
-File "_", line 1, characters 13-30:
-Error: Unbound value let_rec_of_void_1
+Line 1, characters 13-30:
+1 | let (x, _) = let_rec_of_void_1 vh 42
+                 ^^^^^^^^^^^^^^^^^
+Error: Unbound value "let_rec_of_void_1"
 |}]
 
 let () = assert (x = 42);;
@@ -559,27 +574,39 @@ let let_rec_of_void_2 vh x =
   in
   (x, V v1, V v2, V v3)
 [%%expect.error {|
-File "_", line 5, characters 25-26:
-Error: The value v has type t_void but an expression was expected of type
-         ('a : value_or_null)
+Line 6, characters 25-26:
+6 |   let rec v1 = cons_r 1; v
+                             ^
+Error: The value "v" has type "t_void" but an expression was expected of type
+         "('a : value_or_null)"
        The layout of t_void is void
-         because of the definition of t_void at file "<phrase_0>", line 1, characters 0-33.
+         because of the definition of t_void at line 1, characters 0-33.
        But the layout of t_void must be a value layout
          because it's the type of the recursive variable v1.
 |}]
 [%%expect.warn {|
-File "_", line 5, characters 10-12:
-Warning 26 [unused-var]: unused variable v1.
-File "_", line 6, characters 6-8:
-Warning 26 [unused-var]: unused variable v2.
-File "_", line 7, characters 6-8:
-Warning 26 [unused-var]: unused variable v3.
+Line 6, characters 10-12:
+6 |   let rec v1 = cons_r 1; v
+              ^^
+Warning 26 [unused-var]: unused variable "v1".
+
+Line 7, characters 6-8:
+7 |   and v2 = cons_r 2; v
+          ^^
+Warning 26 [unused-var]: unused variable "v2".
+
+Line 8, characters 6-8:
+8 |   and v3 = cons_r 3; v
+          ^^
+Warning 26 [unused-var]: unused variable "v3".
 |}]
 
 let (x, _, _, _) = let_rec_of_void_2 vh 42
 [%%expect.error {|
-File "_", line 1, characters 19-36:
-Error: Unbound value let_rec_of_void_2
+Line 1, characters 19-36:
+1 | let (x, _, _, _) = let_rec_of_void_2 vh 42
+                       ^^^^^^^^^^^^^^^^^
+Error: Unbound value "let_rec_of_void_2"
 |}]
 
 let () = assert (x = 42);;

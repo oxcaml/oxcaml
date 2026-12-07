@@ -64,11 +64,13 @@ type float_u_record = { x : float#; y : float#; }
 
 let string_escape : _ @ local -> string * string = fun x -> x, x
 [%%expect.error {|
-File "_", line 1, characters 60-61:
-Error: This value is local to the parent region
-       but is expected to be global
-         because it is an element of the tuple at file "<phrase_6>", line 1, characters 60-64
-         which is expected to be global.
+Line 1, characters 60-61:
+1 | let string_escape : _ @ local -> string * string = fun x -> x, x
+                                                                ^
+Error: This value is "local" to the parent region
+       but is expected to be "global"
+         because it is an element of the tuple at line 1, characters 60-64
+         which is expected to be "global".
 |}]
 
 let int_escape : _ @ local -> int * int = fun x -> x, x
@@ -78,30 +80,36 @@ val int_escape : int @ local -> int * int
 
 let string_list_escape : _ @ local -> string list * string list = fun x -> x, x
 [%%expect.error {|
-File "_", line 1, characters 75-76:
-Error: This value is local to the parent region
-       but is expected to be global
-         because it is an element of the tuple at file "<phrase_8>", line 1, characters 75-79
-         which is expected to be global.
+Line 1, characters 75-76:
+1 | let string_list_escape : _ @ local -> string list * string list = fun x -> x, x
+                                                                               ^
+Error: This value is "local" to the parent region
+       but is expected to be "global"
+         because it is an element of the tuple at line 1, characters 75-79
+         which is expected to be "global".
 |}]
 
 let int_list_escape : _ @ local -> int list * int list = fun x -> x, x
 [%%expect.error {|
-File "_", line 1, characters 66-67:
-Error: This value is local to the parent region
-       but is expected to be global
-         because it is an element of the tuple at file "<phrase_9>", line 1, characters 66-70
-         which is expected to be global.
+Line 1, characters 66-67:
+1 | let int_list_escape : _ @ local -> int list * int list = fun x -> x, x
+                                                                      ^
+Error: This value is "local" to the parent region
+       but is expected to be "global"
+         because it is an element of the tuple at line 1, characters 66-70
+         which is expected to be "global".
 |}]
 
 let hidden_string_escape : _ @ local -> Hidden_string.t * Hidden_string.t =
   fun x -> x, x
 [%%expect.error {|
-File "_", line 1, characters 11-12:
-Error: This value is local to the parent region
-       but is expected to be global
-         because it is an element of the tuple at file "<phrase_10>", line 1, characters 11-15
-         which is expected to be global.
+Line 2, characters 11-12:
+2 |   fun x -> x, x
+               ^
+Error: This value is "local" to the parent region
+       but is expected to be "global"
+         because it is an element of the tuple at line 2, characters 11-15
+         which is expected to be "global".
 |}]
 
 let hidden_int_escape : _ @ local -> Hidden_int.t * Hidden_int.t =
@@ -112,11 +120,13 @@ val hidden_int_escape : Hidden_int.t @ local -> Hidden_int.t * Hidden_int.t
 
 let float_escape : _ @ local -> float * float = fun x -> x, x
 [%%expect.error {|
-File "_", line 1, characters 57-58:
-Error: This value is local to the parent region
-       but is expected to be global
-         because it is an element of the tuple at file "<phrase_12>", line 1, characters 57-61
-         which is expected to be global.
+Line 1, characters 57-58:
+1 | let float_escape : _ @ local -> float * float = fun x -> x, x
+                                                             ^
+Error: This value is "local" to the parent region
+       but is expected to be "global"
+         because it is an element of the tuple at line 1, characters 57-61
+         which is expected to be "global".
 |}]
 
 (* CR layouts v2.8: The following should pass, even in principal mode. Internal ticket 5111 *)
@@ -138,48 +148,58 @@ val hidden_float_u_escape :
 let float_u_record_escape : _ @ local -> float_u_record * float_u_record =
   fun x -> x, x
 [%%expect.error {|
-File "_", line 1, characters 11-12:
-Error: This value is local to the parent region
-       but is expected to be global
-         because it is an element of the tuple at file "<phrase_15>", line 1, characters 11-15
-         which is expected to be global.
+Line 2, characters 11-12:
+2 |   fun x -> x, x
+               ^
+Error: This value is "local" to the parent region
+       but is expected to be "global"
+         because it is an element of the tuple at line 2, characters 11-15
+         which is expected to be "global".
 |}]
 
 let float_u_record_list_escape :
   _ @ local -> float_u_record list * float_u_record list =
   fun x -> x, x
 [%%expect.error {|
-File "_", line 2, characters 11-12:
-Error: This value is local to the parent region
-       but is expected to be global
-         because it is an element of the tuple at file "<phrase_16>", line 2, characters 11-15
-         which is expected to be global.
+Line 3, characters 11-12:
+3 |   fun x -> x, x
+               ^
+Error: This value is "local" to the parent region
+       but is expected to be "global"
+         because it is an element of the tuple at line 3, characters 11-15
+         which is expected to be "global".
 |}]
 
 let function_escape : _ @ local -> (int -> int) * (int -> int) = fun x -> x, x
 [%%expect.error {|
-File "_", line 1, characters 74-75:
-Error: This value is local to the parent region
-       but is expected to be global
-         because it is an element of the tuple at file "<phrase_17>", line 1, characters 74-78
-         which is expected to be global.
+Line 1, characters 74-75:
+1 | let function_escape : _ @ local -> (int -> int) * (int -> int) = fun x -> x, x
+                                                                              ^
+Error: This value is "local" to the parent region
+       but is expected to be "global"
+         because it is an element of the tuple at line 1, characters 74-78
+         which is expected to be "global".
 |}]
 
 let function_list_escape : _ @ local -> (int -> int) list * (int -> int) list =
   fun x -> x, x
 [%%expect.error {|
-File "_", line 1, characters 11-12:
-Error: This value is local to the parent region
-       but is expected to be global
-         because it is an element of the tuple at file "<phrase_18>", line 1, characters 11-15
-         which is expected to be global.
+Line 2, characters 11-12:
+2 |   fun x -> x, x
+               ^
+Error: This value is "local" to the parent region
+       but is expected to be "global"
+         because it is an element of the tuple at line 2, characters 11-15
+         which is expected to be "global".
 |}]
 
 type t_value
 let value_duplicate : _ @ once -> t_value = fun x -> x
 [%%expect.error {|
-File "_", line 1, characters 53-54:
-Error: This value is once but is expected to be many.
+Line 1, characters 53-54:
+1 | let value_duplicate : _ @ once -> t_value = fun x -> x
+                                                         ^
+Error: This value is "once" but is expected to be "many".
 |}]
 
 let int_duplicate : _ @ once -> int = fun x -> x
@@ -189,8 +209,10 @@ val int_duplicate : int @ once -> int
 
 let value_list_duplicate : _ @ once -> t_value list = fun x -> x
 [%%expect.error {|
-File "_", line 1, characters 63-64:
-Error: This value is once but is expected to be many.
+Line 1, characters 63-64:
+1 | let value_list_duplicate : _ @ once -> t_value list = fun x -> x
+                                                                   ^
+Error: This value is "once" but is expected to be "many".
 |}]
 
 let int_list_duplicate : _ @ once -> int list = fun x -> x
@@ -201,8 +223,10 @@ val int_list_duplicate : int list @ once -> int list
 let hidden_string_duplicate : _ @ once -> Hidden_string.t =
   fun x -> x
 [%%expect.error {|
-File "_", line 1, characters 11-12:
-Error: This value is once but is expected to be many.
+Line 2, characters 11-12:
+2 |   fun x -> x
+               ^
+Error: This value is "once" but is expected to be "many".
 |}]
 
 let hidden_int_duplicate : _ @ once -> Hidden_int.t =
@@ -242,21 +266,27 @@ val float_u_record_list_duplicate :
 
 let function_duplicate : _ @ once -> (int -> int) = fun x -> x
 [%%expect.error {|
-File "_", line 1, characters 61-62:
-Error: This value is once but is expected to be many.
+Line 1, characters 61-62:
+1 | let function_duplicate : _ @ once -> (int -> int) = fun x -> x
+                                                                 ^
+Error: This value is "once" but is expected to be "many".
 |}]
 
 let function_list_duplicate : _ @ once -> (int -> int) list =
   fun x -> x
 [%%expect.error {|
-File "_", line 1, characters 11-12:
-Error: This value is once but is expected to be many.
+Line 2, characters 11-12:
+2 |   fun x -> x
+               ^
+Error: This value is "once" but is expected to be "many".
 |}]
 
 let string_unshare : _ -> string @ unique = fun x -> x
 [%%expect.error {|
-File "_", line 1, characters 53-54:
-Error: This value is aliased but is expected to be unique.
+Line 1, characters 53-54:
+1 | let string_unshare : _ -> string @ unique = fun x -> x
+                                                         ^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 
 let int_unshare : _ -> int @ unique = fun x -> x
@@ -266,14 +296,18 @@ val int_unshare : int -> int @ unique
 
 let string_list_unshare : _ -> string list @ unique = fun x -> x
 [%%expect.error {|
-File "_", line 1, characters 63-64:
-Error: This value is aliased but is expected to be unique.
+Line 1, characters 63-64:
+1 | let string_list_unshare : _ -> string list @ unique = fun x -> x
+                                                                   ^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 
 let int_list_unshare : _ -> int list @ unique = fun x -> x
 [%%expect.error {|
-File "_", line 1, characters 57-58:
-Error: This value is aliased but is expected to be unique.
+Line 1, characters 57-58:
+1 | let int_list_unshare : _ -> int list @ unique = fun x -> x
+                                                             ^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 
 let function_unshare : _ -> (int -> int) @ unique = fun x -> x
@@ -284,8 +318,10 @@ val function_unshare : (int -> int) -> (int -> int) @ unique
 let hidden_string_unshare : _ -> Hidden_string.t @ unique =
   fun x -> x
 [%%expect.error {|
-File "_", line 1, characters 11-12:
-Error: This value is aliased but is expected to be unique.
+Line 2, characters 11-12:
+2 |   fun x -> x
+               ^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 
 let hidden_int_unshare : _ -> Hidden_int.t @ unique =
@@ -296,8 +332,10 @@ val hidden_int_unshare : Hidden_int.t -> Hidden_int.t @ unique
 
 let float_unshare : _ -> float @ unique = fun x -> x
 [%%expect.error {|
-File "_", line 1, characters 51-52:
-Error: This value is aliased but is expected to be unique.
+Line 1, characters 51-52:
+1 | let float_unshare : _ -> float @ unique = fun x -> x
+                                                       ^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 
 let float_u_unshare : _ -> float# @ unique = fun x -> x
@@ -313,27 +351,35 @@ val hidden_float_u_unshare : Hidden_float_u.t -> Hidden_float_u.t @ unique
 let float_u_record_unshare : _ -> float_u_record @ unique =
   fun x -> x
 [%%expect.error {|
-File "_", line 1, characters 11-12:
-Error: This value is aliased but is expected to be unique.
+Line 2, characters 11-12:
+2 |   fun x -> x
+               ^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 
 let float_u_record_list_unshare :
   _ -> float_u_record list @ unique =
   fun x -> x
 [%%expect.error {|
-File "_", line 2, characters 11-12:
-Error: This value is aliased but is expected to be unique.
+Line 3, characters 11-12:
+3 |   fun x -> x
+               ^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 
 let hidden_function_unshare : _ -> (int, int) Hidden_function.t @ unique = fun x -> x
 [%%expect.error {|
-File "_", line 1, characters 84-85:
-Error: This value is aliased but is expected to be unique.
+Line 1, characters 84-85:
+1 | let hidden_function_unshare : _ -> (int, int) Hidden_function.t @ unique = fun x -> x
+                                                                                        ^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 
 let function_list_unshare : _ -> (int -> int) list @ unique =
   fun x -> x
 [%%expect.error {|
-File "_", line 1, characters 11-12:
-Error: This value is aliased but is expected to be unique.
+Line 2, characters 11-12:
+2 |   fun x -> x
+               ^
+Error: This value is "aliased" but is expected to be "unique".
 |}]

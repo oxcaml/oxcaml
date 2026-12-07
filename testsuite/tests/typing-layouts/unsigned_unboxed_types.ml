@@ -19,37 +19,47 @@ type tw = unativeint_u
 
 let f (x : int8#) : uint8_u = x
 [%%expect.error {|
-File "_", line 1, characters 30-31:
-Error: The value x has type int8# but an expression was expected of type
-         uint8_u
+Line 1, characters 30-31:
+1 | let f (x : int8#) : uint8_u = x
+                                  ^
+Error: The value "x" has type "int8#" but an expression was expected of type
+         "uint8_u"
 |}]
 
 let f (x : int16#) : uint16_u = x
 [%%expect.error {|
-File "_", line 1, characters 32-33:
-Error: The value x has type int16# but an expression was expected of type
-         uint16_u
+Line 1, characters 32-33:
+1 | let f (x : int16#) : uint16_u = x
+                                    ^
+Error: The value "x" has type "int16#" but an expression was expected of type
+         "uint16_u"
 |}]
 
 let f (x : int32_u) : uint32_u = x
 [%%expect.error {|
-File "_", line 1, characters 33-34:
-Error: The value x has type int32_u but an expression was expected of type
-         uint32_u
+Line 1, characters 33-34:
+1 | let f (x : int32_u) : uint32_u = x
+                                     ^
+Error: The value "x" has type "int32_u" but an expression was expected of type
+         "uint32_u"
 |}]
 
 let f (x : int64_u) : uint64_u = x
 [%%expect.error {|
-File "_", line 1, characters 33-34:
-Error: The value x has type int64_u but an expression was expected of type
-         uint64_u
+Line 1, characters 33-34:
+1 | let f (x : int64_u) : uint64_u = x
+                                     ^
+Error: The value "x" has type "int64_u" but an expression was expected of type
+         "uint64_u"
 |}]
 
 let f (x : nativeint_u) : unativeint_u = x
 [%%expect.error {|
-File "_", line 1, characters 41-42:
-Error: The value x has type nativeint_u
-       but an expression was expected of type unativeint_u
+Line 1, characters 41-42:
+1 | let f (x : nativeint_u) : unativeint_u = x
+                                             ^
+Error: The value "x" has type "nativeint_u"
+       but an expression was expected of type "unativeint_u"
 |}]
 
 (* They can be used as GADT indices and distinguished from the signed
@@ -113,27 +123,33 @@ val unsignedw : unativeint_u width -> unit
 let bad (x : uint8_u width) = match x with
   | I8 -> ()
 [%%expect.error {|
-File "_", line 1, characters 4-6:
-Error: This pattern matches values of type int8# width
-       but a pattern was expected which matches values of type uint8_u width
-       Type int8# is not compatible with type uint8_u
+Line 2, characters 4-6:
+2 |   | I8 -> ()
+        ^^
+Error: This pattern matches values of type "int8# width"
+       but a pattern was expected which matches values of type "uint8_u width"
+       Type "int8#" is not compatible with type "uint8_u"
 |}]
 
 let bad (x : int16# width) = match x with
   | U16 -> ()
 [%%expect.error {|
-File "_", line 1, characters 4-7:
-Error: This pattern matches values of type uint16_u width
-       but a pattern was expected which matches values of type int16# width
-       Type uint16_u is not compatible with type int16#
+Line 2, characters 4-7:
+2 |   | U16 -> ()
+        ^^^
+Error: This pattern matches values of type "uint16_u width"
+       but a pattern was expected which matches values of type "int16# width"
+       Type "uint16_u" is not compatible with type "int16#"
 |}]
 
 let bad (x : unativeint_u width) = match x with
   | IW -> ()
 [%%expect.error {|
-File "_", line 1, characters 4-6:
-Error: This pattern matches values of type nativeint_u width
+Line 2, characters 4-6:
+2 |   | IW -> ()
+        ^^
+Error: This pattern matches values of type "nativeint_u width"
        but a pattern was expected which matches values of type
-         unativeint_u width
-       Type nativeint_u is not compatible with type unativeint_u
+         "unativeint_u width"
+       Type "nativeint_u" is not compatible with type "unativeint_u"
 |}]

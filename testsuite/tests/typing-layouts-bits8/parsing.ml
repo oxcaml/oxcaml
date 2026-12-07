@@ -60,8 +60,10 @@ class ['a] c : object method x : 'a end
 
 type t = int8#c;;
 [%%expect.error {|
-File "_", line 1, characters 9-14:
-Error: This type int8# should be an instance of type ('a : value)
+Line 1, characters 9-14:
+1 | type t = int8#c;;
+             ^^^^^
+Error: This type "int8#" should be an instance of type "('a : value)"
        The layout of int8# is bits8
          because it is the unboxed version of the primitive type int8.
        But the layout of int8# must be a value layout
@@ -70,8 +72,10 @@ Error: This type int8# should be an instance of type ('a : value)
 
 let f (_ : int8#c) = ();;
 [%%expect.error {|
-File "_", line 1, characters 11-16:
-Error: This type int8# should be an instance of type ('a : value)
+Line 1, characters 11-16:
+1 | let f (_ : int8#c) = ();;
+               ^^^^^
+Error: This type "int8#" should be an instance of type "('a : value)"
        The layout of int8# is bits8
          because it is the unboxed version of the primitive type int8.
        But the layout of int8# must be a value layout
@@ -80,8 +84,10 @@ Error: This type int8# should be an instance of type ('a : value)
 
 type t = C of int8#c;;
 [%%expect.error {|
-File "_", line 1, characters 14-19:
-Error: This type int8# should be an instance of type ('a : value)
+Line 1, characters 14-19:
+1 | type t = C of int8#c;;
+                  ^^^^^
+Error: This type "int8#" should be an instance of type "('a : value)"
        The layout of int8# is bits8
          because it is the unboxed version of the primitive type int8.
        But the layout of int8# must be a value layout
@@ -90,8 +96,10 @@ Error: This type int8# should be an instance of type ('a : value)
 
 type t = C : int8#c -> t;;
 [%%expect.error {|
-File "_", line 1, characters 13-18:
-Error: This type int8# should be an instance of type ('a : value)
+Line 1, characters 13-18:
+1 | type t = C : int8#c -> t;;
+                 ^^^^^
+Error: This type "int8#" should be an instance of type "('a : value)"
        The layout of int8# is bits8
          because it is the unboxed version of the primitive type int8.
        But the layout of int8# must be a value layout
@@ -103,8 +111,10 @@ Error: This type int8# should be an instance of type ('a : value)
 *)
 type t = int8# c;;
 [%%expect.error {|
-File "_", line 1, characters 9-14:
-Error: This type int8# should be an instance of type ('a : value)
+Line 1, characters 9-14:
+1 | type t = int8# c;;
+             ^^^^^
+Error: This type "int8#" should be an instance of type "('a : value)"
        The layout of int8# is bits8
          because it is the unboxed version of the primitive type int8.
        But the layout of int8# must be a value layout
@@ -113,8 +123,10 @@ Error: This type int8# should be an instance of type ('a : value)
 
 let f (_ : int8# c) = ();;
 [%%expect.error {|
-File "_", line 1, characters 11-16:
-Error: This type int8# should be an instance of type ('a : value)
+Line 1, characters 11-16:
+1 | let f (_ : int8# c) = ();;
+               ^^^^^
+Error: This type "int8#" should be an instance of type "('a : value)"
        The layout of int8# is bits8
          because it is the unboxed version of the primitive type int8.
        But the layout of int8# must be a value layout
@@ -123,8 +135,10 @@ Error: This type int8# should be an instance of type ('a : value)
 
 type t = C of int8# c;;
 [%%expect.error {|
-File "_", line 1, characters 14-19:
-Error: This type int8# should be an instance of type ('a : value)
+Line 1, characters 14-19:
+1 | type t = C of int8# c;;
+                  ^^^^^
+Error: This type "int8#" should be an instance of type "('a : value)"
        The layout of int8# is bits8
          because it is the unboxed version of the primitive type int8.
        But the layout of int8# must be a value layout
@@ -133,8 +147,10 @@ Error: This type int8# should be an instance of type ('a : value)
 
 type t = C : int8# c -> t;;
 [%%expect.error {|
-File "_", line 1, characters 13-18:
-Error: This type int8# should be an instance of type ('a : value)
+Line 1, characters 13-18:
+1 | type t = C : int8# c -> t;;
+                 ^^^^^
+Error: This type "int8#" should be an instance of type "('a : value)"
        The layout of int8# is bits8
          because it is the unboxed version of the primitive type int8.
        But the layout of int8# must be a value layout
@@ -150,15 +166,19 @@ Error: This type int8# should be an instance of type ('a : value)
 *)
 type t = int8 #c;;
 [%%expect.error {|
-File "_", line 1, characters 0-16:
+Line 1, characters 0-16:
+1 | type t = int8 #c;;
+    ^^^^^^^^^^^^^^^^
 Error: A type variable is unbound in this type declaration.
-       In type int8 #c as 'a the variable 'a is unbound
+       In type "int8 #c as 'a" the variable "'a" is unbound
 |}];;
 type t = C of int8 #c;;
 [%%expect.error {|
-File "_", line 1, characters 0-21:
+Line 1, characters 0-21:
+1 | type t = C of int8 #c;;
+    ^^^^^^^^^^^^^^^^^^^^^
 Error: A type variable is unbound in this type declaration.
-       In case C of (int8 #c as 'a) the variable 'a is unbound
+       In case "C of (int8 #c as 'a)" the variable "'a" is unbound
 |}];;
 type 'a t = (int8 #c as 'a);;
 let f (_ : int8 #c) = ();;
@@ -178,15 +198,19 @@ type t = C : int8 #c -> t
 
 type t = int8 # c;;
 [%%expect.error {|
-File "_", line 1, characters 0-17:
+Line 1, characters 0-17:
+1 | type t = int8 # c;;
+    ^^^^^^^^^^^^^^^^^
 Error: A type variable is unbound in this type declaration.
-       In type int8 #c as 'a the variable 'a is unbound
+       In type "int8 #c as 'a" the variable "'a" is unbound
 |}];;
 type t = C of int8 # c;;
 [%%expect.error {|
-File "_", line 1, characters 0-22:
+Line 1, characters 0-22:
+1 | type t = C of int8 # c;;
+    ^^^^^^^^^^^^^^^^^^^^^^
 Error: A type variable is unbound in this type declaration.
-       In case C of (int8 #c as 'a) the variable 'a is unbound
+       In case "C of (int8 #c as 'a)" the variable "'a" is unbound
 |}];;
 
 type 'a t = (int8 # c as 'a);;
@@ -202,14 +226,18 @@ type t = C : int8 #c -> t
 
 type t = int int8#;;
 [%%expect.error {|
-File "_", line 1, characters 9-18:
-Error: The type constructor int8# expects 0 argument(s),
+Line 1, characters 9-18:
+1 | type t = int int8#;;
+             ^^^^^^^^^
+Error: The type constructor "int8#" expects 0 argument(s),
        but is here applied to 1 argument(s)
 |}];;
 
 type t = (int, int) int8#;;
 [%%expect.error {|
-File "_", line 1, characters 9-25:
-Error: The type constructor int8# expects 0 argument(s),
+Line 1, characters 9-25:
+1 | type t = (int, int) int8#;;
+             ^^^^^^^^^^^^^^^^
+Error: The type constructor "int8#" expects 0 argument(s),
        but is here applied to 2 argument(s)
 |}];;

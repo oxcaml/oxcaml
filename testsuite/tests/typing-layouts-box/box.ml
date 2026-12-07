@@ -40,18 +40,22 @@ let r_id (rub : r# box) : r = rub;;
 type u = #{ x : int }
 let bad (ub : u box) : r = ub;;
 [%%expect.error {|
-File "_", line 1, characters 27-29:
-Error: The value ub has type u box but an expression was expected of type r
-       Type u is not compatible with type r#
+Line 1, characters 27-29:
+1 | let bad (ub : u box) : r = ub;;
+                               ^^
+Error: The value "ub" has type "u box" but an expression was expected of type "r"
+       Type "u" is not compatible with type "r#"
 |}]
 
 (* and float records don't get unboxed versions *)
 type r_float = { x : float }
 let r_id (rub : _ box) : r_float = rub;;
 [%%expect.error {|
-File "_", line 1, characters 35-38:
-Error: The value rub has type 'a box but an expression was expected of type
-         r_float
+Line 1, characters 35-38:
+1 | let r_id (rub : _ box) : r_float = rub;;
+                                       ^^^
+Error: The value "rub" has type "'a box" but an expression was expected of type
+         "r_float"
 |}]
 
 (* Test 5: box types unify with themselves in function types *)
@@ -154,9 +158,11 @@ let test_bits64 (u : r64#) (b : r64) = check_bits64 u b;;
 (* [int64] is not the boxed version of [int64_u] *)
 let bad_bits64 (u : int64_u) (b : int64) = check_bits64 u b;;
 [%%expect.error {|
-File "_", line 1, characters 58-59:
-Error: The value b has type int64 but an expression was expected of type
-         int64_u box
+Line 1, characters 58-59:
+1 | let bad_bits64 (u : int64_u) (b : int64) = check_bits64 u b;;
+                                                              ^
+Error: The value "b" has type "int64" but an expression was expected of type
+         "int64_u box"
 |}]
 
 let check_word : type (a : word). a -> a box -> unit =
@@ -183,10 +189,12 @@ type nested = float# box box;;
 (* nested = float# box box = float box, which does NOT equal float *)
 let nested_to_float (x : nested) : float = x;;
 [%%expect.error {|
-File "_", line 1, characters 43-44:
-Error: The value x has type nested = float box
-       but an expression was expected of type float
-       Type float is not compatible with type float#
+Line 1, characters 43-44:
+1 | let nested_to_float (x : nested) : float = x;;
+                                               ^
+Error: The value "x" has type "nested" = "float box"
+       but an expression was expected of type "float"
+       Type "float" is not compatible with type "float#"
 |}]
 
 (* But nested types still unify with each other *)
@@ -196,25 +204,31 @@ let nested_eq (x : nested) (y : float# box box) = x = y;;
 
 let mismatch1 (x : float# box) : int = x;;
 [%%expect.error {|
-File "_", line 1, characters 39-40:
-Error: The value x has type float# box = float
-       but an expression was expected of type int
+Line 1, characters 39-40:
+1 | let mismatch1 (x : float# box) : int = x;;
+                                           ^
+Error: The value "x" has type "float# box" = "float"
+       but an expression was expected of type "int"
 |}]
 
 let mismatch2 (x : int# box) : int64 = x;;
 [%%expect.error {|
-File "_", line 1, characters 39-40:
-Error: The value x has type int# box = int
-       but an expression was expected of type int64
+Line 1, characters 39-40:
+1 | let mismatch2 (x : int# box) : int64 = x;;
+                                           ^
+Error: The value "x" has type "int# box" = "int"
+       but an expression was expected of type "int64"
 |}]
 
 type uf1 = float#
 type uf2 = int#
 let mismatch3 (x : uf1 box) : uf2 box = x;;
 [%%expect.error {|
-File "_", line 1, characters 40-41:
-Error: The value x has type uf1 box = float
-       but an expression was expected of type uf2 box = int
+Line 1, characters 40-41:
+1 | let mismatch3 (x : uf1 box) : uf2 box = x;;
+                                            ^
+Error: The value "x" has type "uf1 box" = "float"
+       but an expression was expected of type "uf2 box" = "int"
 |}]
 
 (* Test 18: Type inference *)
@@ -235,9 +249,11 @@ type t_int_box = int# box;;
 
 let distinct1 (x : t_float_box) (y : t_int_box) = x = y;;
 [%%expect.error {|
-File "_", line 1, characters 54-55:
-Error: The value y has type t_int_box = int
-       but an expression was expected of type t_float_box = float
+Line 1, characters 54-55:
+1 | let distinct1 (x : t_float_box) (y : t_int_box) = x = y;;
+                                                          ^
+Error: The value "y" has type "t_int_box" = "int"
+       but an expression was expected of type "t_float_box" = "float"
 |}]
 
 type ua = float#
@@ -316,18 +332,22 @@ type boxed_int = int box;;
 (* int box is not equal to int *)
 let int_box_is_int (x : int box) : int = x;;
 [%%expect.error {|
-File "_", line 1, characters 41-42:
-Error: The value x has type int box but an expression was expected of type
-         int
-       Type int is not compatible with type int#
+Line 1, characters 41-42:
+1 | let int_box_is_int (x : int box) : int = x;;
+                                             ^
+Error: The value "x" has type "int box" but an expression was expected of type
+         "int"
+       Type "int" is not compatible with type "int#"
 |}]
 
 let int_is_int_box (x : int) : int box = x;;
 [%%expect.error {|
-File "_", line 1, characters 41-42:
-Error: The value x has type int but an expression was expected of type
-         int box
-       Type int# is not compatible with type int
+Line 1, characters 41-42:
+1 | let int_is_int_box (x : int) : int box = x;;
+                                             ^
+Error: The value "x" has type "int" but an expression was expected of type
+         "int box"
+       Type "int#" is not compatible with type "int"
 |}]
 
 type boxed_string = string box;;
@@ -335,9 +355,11 @@ type boxed_string = string box;;
 (* string box is NOT equal to string *)
 let string_box_roundtrip (x : string) : string box = x;;
 [%%expect.error {|
-File "_", line 1, characters 53-54:
-Error: The value x has type string but an expression was expected of type
-         string box
+Line 1, characters 53-54:
+1 | let string_box_roundtrip (x : string) : string box = x;;
+                                                         ^
+Error: The value "x" has type "string" but an expression was expected of type
+         "string box"
 |}]
 
 (* But box types still unify with themselves *)
@@ -374,17 +396,21 @@ let _ = f_box 42;;
 (* Test that this does NOT work for types without unboxed versions *)
 let _ = f_box "hello";;
 [%%expect.error {|
-File "_", line 1, characters 14-21:
-Error: This constant has type string but an expression was expected of type
-         'a box
+Line 1, characters 14-21:
+1 | let _ = f_box "hello";;
+                  ^^^^^^^
+Error: This constant has type "string" but an expression was expected of type
+         "'a box"
 |}]
 
 (* ... including int32, whose unboxed version was removed *)
 let _ = f_box 42l;;
 [%%expect.error {|
-File "_", line 1, characters 14-17:
-Error: The constant 42l has type int32 but an expression was expected of type
-         'a box
+Line 1, characters 14-17:
+1 | let _ = f_box 42l;;
+                  ^^^
+Error: The constant "42l" has type "int32" but an expression was expected of type
+         "'a box"
 |}]
 
 (* Test 26: Subtyping with polymorphic variants and box *)
@@ -397,10 +423,12 @@ let coerce_box (x : a box) : ab box = (x :> ab box);;
 (* Also test the other direction fails *)
 let coerce_box_fail (x : ab box) : a box = (x :> a box);;
 [%%expect.error {|
-File "_", line 1, characters 43-55:
-Error: Type ab box = [ `A | `B ] box is not a subtype of a box = [ `A ] box
-       Type ab = [ `A | `B ] is not a subtype of a = [ `A ]
-       The second variant type does not allow tag(s) `B
+Line 1, characters 43-55:
+1 | let coerce_box_fail (x : ab box) : a box = (x :> a box);;
+                                               ^^^^^^^^^^^^
+Error: Type "ab box" = "[ `A | `B ] box" is not a subtype of "a box" = "[ `A ] box"
+       Type "ab" = "[ `A | `B ]" is not a subtype of "a" = "[ `A ]"
+       The second variant type does not allow tag(s) "`B"
 |}]
 
 (* [float# box] unifies with [float] across a subtype coercion *)
@@ -450,9 +478,11 @@ let bad_st (type a) (a : a) (x : a st) =
   match x with
   | T -> require_boxed a
 [%%expect.error {|
-File "_", line 2, characters 23-24:
-Error: The value a has type a = string but an expression was expected of type
-         'a box
+Line 3, characters 23-24:
+3 |   | T -> require_boxed a
+                           ^
+Error: The value "a" has type "a" = "string" but an expression was expected of type
+         "'a box"
 |}]
 
 (* We can't discover something is boxed, then lower the GADT type (this would be
@@ -464,11 +494,13 @@ let bad (x : 'a st) (a : 'a) =
   | T ->
     ()
 [%%expect.error {|
-File "_", line 3, characters 4-5:
-Error: This pattern matches values of type string st
-       but a pattern was expected which matches values of type $0 box st
-       Type string is not compatible with type $0 box
-       The type constructor $0 would escape its scope
+Line 4, characters 4-5:
+4 |   | T ->
+        ^
+Error: This pattern matches values of type "string st"
+       but a pattern was expected which matches values of type "$0 box st"
+       Type "string" is not compatible with type "$0 box"
+       The type constructor "$0" would escape its scope
 |}]
 
 (* Test 30: [(T box)#] = [T] -- the unboxed version of a [_ box] alias is
@@ -547,25 +579,33 @@ let check : int_b_b_u -> int_b = fun x -> x
 (* CR box rtjoa: Unboxing is approximate. This should typecheck *)
 type int_b_b_u_u = int_b_b_u#
 [%%expect.error {|
-File "_", line 1, characters 19-29:
-Error: The type int_b_b_u has no unboxed version.
+Line 1, characters 19-29:
+1 | type int_b_b_u_u = int_b_b_u#
+                       ^^^^^^^^^^
+Error: The type "int_b_b_u" has no unboxed version.
 |}]
 let check : int_b_b_u_u -> int = fun x -> x
 [%%expect.error {|
-File "_", line 1, characters 12-23:
-Error: Unbound type constructor int_b_b_u_u
-Hint:              Did you mean int_b_b_u?
+Line 1, characters 12-23:
+1 | let check : int_b_b_u_u -> int = fun x -> x
+                ^^^^^^^^^^^
+Error: Unbound type constructor "int_b_b_u_u"
+Hint:              Did you mean "int_b_b_u"?
 |}]
 type int_b_b_u_u_u = int_b_b_u_u#
 [%%expect.error {|
-File "_", line 1, characters 21-33:
-Error: Unbound type constructor int_b_b_u_u
-Hint:              Did you mean int_b_b_u or int_b_b_u_u_u?
+Line 1, characters 21-33:
+1 | type int_b_b_u_u_u = int_b_b_u_u#
+                         ^^^^^^^^^^^^
+Error: Unbound type constructor "int_b_b_u_u"
+Hint:              Did you mean "int_b_b_u" or "int_b_b_u_u_u"?
 |}]
 let check : int_b_b_u_u_u -> int# = fun x -> x
 [%%expect.error {|
-File "_", line 1, characters 12-25:
-Error: Unbound type constructor int_b_b_u_u_u
+Line 1, characters 12-25:
+1 | let check : int_b_b_u_u_u -> int# = fun x -> x
+                ^^^^^^^^^^^^^
+Error: Unbound type constructor "int_b_b_u_u_u"
 |}]
 
 module M : sig
@@ -643,9 +683,11 @@ end
 let f (eq : (Inst_untagged_immediate.t box, int) Type.eq) : unit =
   match eq with _ -> .
 [%%expect.error {|
-File "_", line 1, characters 16-17:
+Line 2, characters 16-17:
+2 |   match eq with _ -> .
+                    ^
 Error: This match case could not be refuted.
-       Here is an example of a value that would reach it: Equal
+       Here is an example of a value that would reach it: "Equal"
 |}]
 
 (* as well as *aliasable* type that could be hiding an unboxed version.
@@ -654,9 +696,11 @@ Error: This match case could not be refuted.
 let f (eq : (Inst_value.t box, Inst_value.t) Type.eq) : unit =
   match eq with _ -> .
 [%%expect.error {|
-File "_", line 1, characters 16-17:
+Line 2, characters 16-17:
+2 |   match eq with _ -> .
+                    ^
 Error: This match case could not be refuted.
-       Here is an example of a value that would reach it: Equal
+       Here is an example of a value that would reach it: "Equal"
 |}]
 
 (* We can refute the below, as we can see that the unboxed version of [int]
@@ -674,9 +718,11 @@ let f (eq : (Inst_value.t box, string) Type.eq) : unit =
 let f (eq : (Inst_value.t box, Inst_value2.t box) Type.eq) : unit =
   match eq with _ -> .
 [%%expect.error {|
-File "_", line 1, characters 16-17:
+Line 2, characters 16-17:
+2 |   match eq with _ -> .
+                    ^
 Error: This match case could not be refuted.
-       Here is an example of a value that would reach it: Equal
+       Here is an example of a value that would reach it: "Equal"
 |}]
 
 let f (eq : (int box, string box) Type.eq) : unit =
@@ -691,23 +737,29 @@ let f (eq : (Inst_value.t box, Inst_bits64.t box) Type.eq) : unit =
 let f (eq : (Inst_value_value.t box, int * int) Type.eq) : unit =
   match eq with _ -> .
 [%%expect.error {|
-File "_", line 1, characters 16-17:
+Line 2, characters 16-17:
+2 |   match eq with _ -> .
+                    ^
 Error: This match case could not be refuted.
-       Here is an example of a value that would reach it: Equal
+       Here is an example of a value that would reach it: "Equal"
 |}]
 let f (eq : (_ NonInst_value_value.t box, int * int) Type.eq) : unit =
   match eq with _ -> .
 [%%expect.error {|
-File "_", line 1, characters 16-17:
+Line 2, characters 16-17:
+2 |   match eq with _ -> .
+                    ^
 Error: This match case could not be refuted.
-       Here is an example of a value that would reach it: Equal
+       Here is an example of a value that would reach it: "Equal"
 |}]
 let f (eq : (_ NonInst_value_value.t box Comp.t, (int * int) Comp.t') Type.eq) : unit =
   match eq with _ -> .
 [%%expect.error {|
-File "_", line 1, characters 16-17:
+Line 2, characters 16-17:
+2 |   match eq with _ -> .
+                    ^
 Error: This match case could not be refuted.
-       Here is an example of a value that would reach it: Equal
+       Here is an example of a value that would reach it: "Equal"
 |}]
 
 (* We refute this one because #(int * int) is not [value] *)
@@ -735,25 +787,33 @@ end)
 
 let box_float : float# -> float = box
 [%%expect.error {|
-File "_", line 1, characters 34-37:
-Error: Unbound value box
+Line 1, characters 34-37:
+1 | let box_float : float# -> float = box
+                                      ^^^
+Error: Unbound value "box"
 |}]
 let unbox_float : float -> float# = unbox
 [%%expect.error {|
-File "_", line 1, characters 36-41:
-Error: Unbound value unbox
-Hint:   Did you mean f_box?
+Line 1, characters 36-41:
+1 | let unbox_float : float -> float# = unbox
+                                        ^^^^^
+Error: Unbound value "unbox"
+Hint:   Did you mean "f_box"?
 |}]
 let float_0_via_box = box #0.
 [%%expect.error {|
-File "_", line 1, characters 22-25:
-Error: Unbound value box
+Line 1, characters 22-25:
+1 | let float_0_via_box = box #0.
+                          ^^^
+Error: Unbound value "box"
 |}]
 let float_0_unbox = unbox 0.
 [%%expect.error {|
-File "_", line 1, characters 20-25:
-Error: Unbound value unbox
-Hint:   Did you mean f_box?
+Line 1, characters 20-25:
+1 | let float_0_unbox = unbox 0.
+                        ^^^^^
+Error: Unbound value "unbox"
+Hint:   Did you mean "f_box"?
 |}]
 
 (* ref *)
@@ -769,25 +829,33 @@ end)
 
 let box_ref : 'a ref# -> 'a ref = box
 [%%expect.error {|
-File "_", line 1, characters 34-37:
-Error: Unbound value box
+Line 1, characters 34-37:
+1 | let box_ref : 'a ref# -> 'a ref = box
+                                      ^^^
+Error: Unbound value "box"
 |}]
 let unbox_ref : 'a ref -> 'a ref# = unbox
 [%%expect.error {|
-File "_", line 1, characters 36-41:
-Error: Unbound value unbox
-Hint:   Did you mean f_box?
+Line 1, characters 36-41:
+1 | let unbox_ref : 'a ref -> 'a ref# = unbox
+                                        ^^^^^
+Error: Unbound value "unbox"
+Hint:   Did you mean "f_box"?
 |}]
 let ref_0_via_box = box #{ contents = 0 }
 [%%expect.error {|
-File "_", line 1, characters 20-23:
-Error: Unbound value box
+Line 1, characters 20-23:
+1 | let ref_0_via_box = box #{ contents = 0 }
+                        ^^^
+Error: Unbound value "box"
 |}]
 let ref_0_unbox = unbox { contents = 0 }
 [%%expect.error {|
-File "_", line 1, characters 18-23:
-Error: Unbound value unbox
-Hint:   Did you mean f_box?
+Line 1, characters 18-23:
+1 | let ref_0_unbox = unbox { contents = 0 }
+                      ^^^^^
+Error: Unbound value "unbox"
+Hint:   Did you mean "f_box"?
 |}]
 
 (* Test 37: Private type abbreviations *)
@@ -798,8 +866,10 @@ type t = private int box
 (* hence [t# =/= int] *)
 let id (x : t#) = (x : int)
 [%%expect.error {|
-File "_", line 1, characters 19-20:
-Error: The value x has type t# but an expression was expected of type int
+Line 1, characters 19-20:
+1 | let id (x : t#) = (x : int)
+                       ^
+Error: The value "x" has type "t#" but an expression was expected of type "int"
 |}]
 
 (* but [t#] is coercible to [int] *)
@@ -814,8 +884,10 @@ type a = (dummy, (dummy, int) box') box'
 type b = a#
 type c = b#
 [%%expect.error {|
-File "_", line 1, characters 9-11:
-Error: The type b has no unboxed version.
+Line 1, characters 9-11:
+1 | type c = b#
+             ^^
+Error: The type "b" has no unboxed version.
 |}]
 
 (* ... *)
@@ -832,37 +904,47 @@ let id (x : (int, string) t') : int * string = x
 
 type ('a, 'b) t'' = ('a, 'b) t'#
 [%%expect.error {|
-File "_", line 1, characters 29-32:
-Error: The type t' has no unboxed version.
+Line 1, characters 29-32:
+1 | type ('a, 'b) t'' = ('a, 'b) t'#
+                                 ^^^
+Error: The type "t'" has no unboxed version.
 |}]
 
 type ('a, 'b) t = ('a * 'b) s2
 type ('a, 'b) t' = ('a, 'b) t#
 type ('a, 'b) t'' = ('a, 'b) t'#
 [%%expect.error {|
-File "_", line 1, characters 29-32:
-Error: The type t' has no unboxed version.
+Line 1, characters 29-32:
+1 | type ('a, 'b) t'' = ('a, 'b) t'#
+                                 ^^^
+Error: The type "t'" has no unboxed version.
 |}]
 
 (* CR box rtjoa: this should typecheck, but unboxing is approximate *)
 let id (x : (int, string) t'') : int * string = x
 [%%expect.error {|
-File "_", line 1, characters 26-29:
-Error: Unbound type constructor t''
-Hint:              Did you mean t' or t1'?
+Line 1, characters 26-29:
+1 | let id (x : (int, string) t'') : int * string = x
+                              ^^^
+Error: Unbound type constructor "t''"
+Hint:              Did you mean "t'" or "t1'"?
 |}]
 
 (* CR box rtjoa: this should typecheck, but unboxing is approximate *)
 type ('a, 'b) t'' = ('a, 'b) t'#
 [%%expect.error {|
-File "_", line 1, characters 29-32:
-Error: The type t' has no unboxed version.
+Line 1, characters 29-32:
+1 | type ('a, 'b) t'' = ('a, 'b) t'#
+                                 ^^^
+Error: The type "t'" has no unboxed version.
 |}]
 
 type ('a, 'b) t'' = ('a, 'b) t''#
 [%%expect.error {|
-File "_", line 1, characters 0-33:
-Error: The type t'' has no unboxed version.
+Line 1, characters 0-33:
+1 | type ('a, 'b) t'' = ('a, 'b) t''#
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The type "t''" has no unboxed version.
 |}]
 
 (* Test 38: Unboxing through tuple type abbreviation *)
@@ -877,15 +959,17 @@ let id (x : int t') : #(int * int) = x
 type s = t box
 and t = s#
 [%%expect.error {|
-File "_", line 1, characters 0-14:
-Error: The definition of s contains a cycle:
-         s = t box,
-         t box = t box,
-         t box contains t,
-         t = s#,
-         s# = t box#,
-         t box# = t,
-         t = s#
+Line 1, characters 0-14:
+1 | type s = t box
+    ^^^^^^^^^^^^^^
+Error: The definition of "s" contains a cycle:
+         "s" = "t box",
+         "t box" = "t box",
+         "t box" contains "t",
+         "t" = "s#",
+         "s#" = "t box#",
+         "t box#" = "t",
+         "t" = "s#"
 |}]
 
 (* CR box jbachurski: This should probably complain about the cycle instead
@@ -895,8 +979,10 @@ and s2 = s1 box
 and t1 = s2#
 and t2 = t1#
 [%%expect.error {|
-File "_", line 3, characters 0-12:
-Error: The type t1 has no unboxed version.
+Line 4, characters 0-12:
+4 | and t2 = t1#
+    ^^^^^^^^^^^^
+Error: The type "t1" has no unboxed version.
 |}]
 
 (* Test 40: GADT equations commute *)
@@ -971,20 +1057,26 @@ let f (Equal : (M.r_box, r box) Type.eq) (x : r) = (x : M.r_box#)
 
 let f (Equal : (M.t#, float#) Type.eq) (x : float#) = (x : M.t#)
 [%%expect.error {|
-File "_", line 1, characters 16-20:
-Error: The type M.t has no unboxed version.
+Line 1, characters 16-20:
+1 | let f (Equal : (M.t#, float#) Type.eq) (x : float#) = (x : M.t#)
+                    ^^^^
+Error: The type "M.t" has no unboxed version.
 |}]
 
 let f (Equal : (M.t#, float#) Type.eq) (x : float) = (x : M.t)
 [%%expect.error {|
-File "_", line 1, characters 16-20:
-Error: The type M.t has no unboxed version.
+Line 1, characters 16-20:
+1 | let f (Equal : (M.t#, float#) Type.eq) (x : float) = (x : M.t)
+                    ^^^^
+Error: The type "M.t" has no unboxed version.
 |}]
 
 let f (Equal : (M.t#, string) Type.eq) (x : string box) = (x : M.t)
 [%%expect.error {|
-File "_", line 1, characters 16-20:
-Error: The type M.t has no unboxed version.
+Line 1, characters 16-20:
+1 | let f (Equal : (M.t#, string) Type.eq) (x : string box) = (x : M.t)
+                    ^^^^
+Error: The type "M.t" has no unboxed version.
 |}]
 
 (* Test 42: Subsumption checks with [box] *)
@@ -996,12 +1088,28 @@ end = struct
   let f (x : 'b) : 'c = Obj.magic x
 end
 [%%expect.error {|
-File "_", lines 1-4, characters 0-3:
-Error: Illegal shadowing of included module M/2 by M/3.
-File "_", lines 1-8, characters 0-3:
-  Module M/2 came from this include.
-File "_", line 1, characters 4-5:
-  The value f has no valid type if M/2 is shadowed.
+Lines 1-5, characters 0-3:
+1 | module M : sig
+2 |   val f : 'a box -> 'c
+3 | end = struct
+4 |   let f (x : 'b) : 'c = Obj.magic x
+5 | end
+Error: Illegal shadowing of included module "M/2" by "M/3".
+Lines 1-9, characters 0-3:
+1 | module M : sig
+2 |   type t
+3 |   type r
+4 |   type r_box
+5 | end = struct
+6 |   type nonrec t = float
+7 |   type nonrec r = r
+8 |   type r_box = r box
+9 | end
+  Module "M/2" came from this include.
+Line 1, characters 4-5:
+1 | let f (Equal : (M.r_box, r box) Type.eq) (x : r) = (x : M.r_box#)
+        ^
+  The value "f" has no valid type if "M/2" is shadowed.
 |}]
 
 (* [box] is not surjective *)
@@ -1011,7 +1119,10 @@ end = struct
   let f (x : 'a box) : 'c = Obj.magic x
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   let f (x : 'a box) : 'c = Obj.magic x
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val f : ('a : any) 'c. 'a box -> 'c end
@@ -1021,10 +1132,8 @@ Error: Signature mismatch:
          val f : ('a : any) 'c. 'a box -> 'c
        is not included in
          val f : 'b -> 'c
-       The type 'a box -> 'b is not compatible with the type 'c -> 'd
-       Type 'a box is not compatible with type 'c
-       File "<phrase_235>", line 1, characters 2-18: Expected declaration
-       File "<phrase_235>", line 3, characters 6-7: Actual declaration
+       The type "'a box -> 'b" is not compatible with the type "'c -> 'd"
+       Type "'a box" is not compatible with type "'c"
 |}]
 
 (* [box] is covariant *)
@@ -1086,8 +1195,11 @@ module M = F(struct
   type t
 end)
 [%%expect.error {|
-File "_", lines 1-2, characters 11-4:
-Error: In the signature of this functor application: The type y
+Lines 1-3, characters 11-4:
+1 | ...........F(struct
+2 |   type t
+3 | end)
+Error: In the signature of this functor application: The type "y"
        has no unboxed version.
 |}]
 
@@ -1097,7 +1209,9 @@ Error: In the signature of this functor application: The type y
 type 'a t = { mutable a : 'a }
 type +'a bad = 'a t# box;;
 [%%expect.error {|
-File "_", line 1, characters 0-24:
+Line 1, characters 0-24:
+1 | type +'a bad = 'a t# box;;
+    ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be covariant,
        but it is invariant.
@@ -1107,10 +1221,12 @@ type base = < m : int >
 type derived = < m : int; n : int >
 let leak_must_be_rejected (x : derived t# box) = (x :> base t# box);;
 [%%expect.error {|
-File "_", line 1, characters 49-67:
-Error: Type derived t# box = derived t is not a subtype of
-         base t# box = base t
-       The second object type has no method n
+Line 1, characters 49-67:
+1 | let leak_must_be_rejected (x : derived t# box) = (x :> base t# box);;
+                                                     ^^^^^^^^^^^^^^^^^^
+Error: Type "derived t# box" = "derived t" is not a subtype of
+         "base t# box" = "base t"
+       The second object type has no method "n"
 |}]
 
 (* Immutable records are covariant when boxed. *)

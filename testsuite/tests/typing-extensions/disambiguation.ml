@@ -17,24 +17,30 @@ module X = struct end;;
 
 let x: t = Alph;;
 [%%expect.error {|
-File "_", line 1, characters 11-15:
-Error: This variant expression is expected to have type t
-       There is no constructor Alph within type t
-Hint:             Did you mean Aleph or Alpha?
+Line 1, characters 11-15:
+1 | let x: t = Alph;;
+               ^^^^
+Error: This variant expression is expected to have type "t"
+       There is no constructor "Alph" within type "t"
+Hint:             Did you mean "Aleph" or "Alpha"?
 |}]
 
 open M;;
 let y : w = Alha;;
 [%%expect.error {|
-File "_", line 1, characters 8-9:
-Error: Unbound type constructor w
+Line 1, characters 8-9:
+1 | let y : w = Alha;;
+            ^
+Error: Unbound type constructor "w"
 |}]
 
 let z: t = Bet;;
 [%%expect.error {|
-File "_", line 1, characters 11-14:
-Error: This variant expression is expected to have type t
-       There is no constructor Bet within type t
+Line 1, characters 11-14:
+1 | let z: t = Bet;;
+               ^^^
+Error: This variant expression is expected to have type "t"
+       There is no constructor "Bet" within type "t"
 |}]
 
 
@@ -42,17 +48,21 @@ module N = F(X);;
 open N
 let g = (Gamm:t);;
 [%%expect.error {|
-File "_", line 1, characters 9-13:
-Error: This variant expression is expected to have type t
-       There is no constructor Gamm within type t
+Line 1, characters 9-13:
+1 | let g = (Gamm:t);;
+             ^^^^
+Error: This variant expression is expected to have type "t"
+       There is no constructor "Gamm" within type "t"
 |}];;
 
 raise Not_Found;;
 [%%expect.error {|
-File "_", line 1, characters 6-15:
-Error: This variant expression is expected to have type exn
-       There is no constructor Not_Found within type exn
-Hint:             Did you mean Not_found?
+Line 1, characters 6-15:
+1 | raise Not_Found;;
+          ^^^^^^^^^
+Error: This variant expression is expected to have type "exn"
+       There is no constructor "Not_Found" within type "exn"
+Hint:             Did you mean "Not_found"?
 |}]
 
 (** Aliasing *)
@@ -71,9 +81,11 @@ type exn += Foo;;
 
 let x : r = Foo;;
 [%%expect.error {|
-File "_", line 1, characters 12-15:
-Error: This variant expression is expected to have type r
-       There is no constructor Foo within type r
+Line 1, characters 12-15:
+1 | let x : r = Foo;;
+                ^^^
+Error: This variant expression is expected to have type "r"
+       There is no constructor "Foo" within type "r"
 |}]
 
 (** Closed open extensible type support *)
@@ -97,9 +109,11 @@ module FX = F(X) open FX
 type exn += Beth;;
 let x : X.t = Beth;;
 [%%expect.error {|
-File "_", line 1, characters 14-18:
-Error: This variant expression is expected to have type X.t
-       There is no constructor Beth within type X.t
+Line 1, characters 14-18:
+1 | let x : X.t = Beth;;
+                  ^^^^
+Error: This variant expression is expected to have type "X.t"
+       There is no constructor "Beth" within type "X.t"
 |}]
 
 (** Aliasing *)
@@ -110,30 +124,40 @@ module P = struct type p = x end
 
 let x: P.p = Alha;;
 [%%expect.error {|
-File "_", line 1, characters 13-17:
-Error: This variant expression is expected to have type P.p
-       There is no constructor Alha within type x
-Hint:             Did you mean Alpha?
+Line 1, characters 13-17:
+1 | let x: P.p = Alha;;
+                 ^^^^
+Error: This variant expression is expected to have type "P.p"
+       There is no constructor "Alha" within type "x"
+Hint:             Did you mean "Alpha"?
 |}]
 
 module M = struct type t = .. type t += T end
 module N = struct type s = M.t end
 let y: N.s = T ;;
 [%%expect.error {|
-File "_", line 1, characters 13-14:
-Error: This variant expression is expected to have type N.s
-       There is no constructor T within type M.t
+Line 1, characters 13-14:
+1 | let y: N.s = T ;;
+                 ^
+Error: This variant expression is expected to have type "N.s"
+       There is no constructor "T" within type "M.t"
 |}]
 
 (** Pattern matching *)
 type x = ..
 [%%expect.error {|
-File "_", line 1, characters 0-11:
-Error: Illegal shadowing of included type x/2 by x/1.
-File "_", line 1, characters 0-11:
-  Type x/2 came from this include.
-File "_", line 1, characters 10-15:
-  The extension constructor Alpha has no valid type if x/2 is shadowed.
+Line 1, characters 0-11:
+1 | type x = ..
+    ^^^^^^^^^^^
+Error: Illegal shadowing of included type "x/2" by "x/1".
+Line 1, characters 0-11:
+1 | type x = ..
+    ^^^^^^^^^^^
+  Type "x/2" came from this include.
+Line 1, characters 10-15:
+1 | type x += Alpha
+              ^^^^^
+  The extension constructor "Alpha" has no valid type if "x/2" is shadowed.
 |}]
 type x += A | B
 type u = A | B
@@ -146,10 +170,12 @@ let x =
   let exception Local in
   raise Locl;;
 [%%expect.error {|
-File "_", line 2, characters 8-12:
-Error: This variant expression is expected to have type exn
-       There is no constructor Locl within type exn
-Hint:             Did you mean Local?
+Line 3, characters 8-12:
+3 |   raise Locl;;
+            ^^^^
+Error: This variant expression is expected to have type "exn"
+       There is no constructor "Locl" within type "exn"
+Hint:             Did you mean "Local"?
 |}]
 
 let x =
@@ -166,9 +192,11 @@ module M = struct type t = .. type t += S end
 open M
 let y = f T ;;
 [%%expect.error {|
-File "_", line 1, characters 10-11:
-Error: This variant expression is expected to have type M/2.t
-       There is no constructor T within type M/2.t
+Line 1, characters 10-11:
+1 | let y = f T ;;
+              ^
+Error: This variant expression is expected to have type "M/2.t"
+       There is no constructor "T" within type "M/2.t"
 |}]
 
 (** Amniguity warning *)

@@ -11,9 +11,11 @@ module M : sig val f : unit -> int end
 
 let g f = f (); M.(f ());;
 [%%expect.warn {|
-File "_", line 1, characters 16-17:
+Line 1, characters 16-17:
+1 | let g f = f (); M.(f ());;
+                    ^
 Warning 44 [open-shadow-identifier]: this open statement shadows the
-  value identifier f (which is later used)
+  value identifier "f" (which is later used)
 |}]
 [%%expect.type {|
 val g : (unit -> 'a) -> int
@@ -46,13 +48,19 @@ class c = object
   val y = x + 1
 end;;
 [%%expect.error {|
-File "_", line 2, characters 10-11:
-Error: The instance variable x cannot be accessed from the definition of
+Line 3, characters 10-11:
+3 |   val y = x + 1
+              ^
+Error: The instance variable "x" cannot be accessed from the definition of
        another instance variable
 |}]
 [%%expect.warn {|
-File "_", lines 1-3, characters 0-3:
-Warning 34 [unused-type-declaration]: unused type c.
+Lines 1-4, characters 0-3:
+1 | class c = object
+2 |   val x = 0
+3 |   val y = x + 1
+4 | end..
+Warning 34 [unused-type-declaration]: unused type "c".
 |}]
 
 module M = struct let x = 0 end

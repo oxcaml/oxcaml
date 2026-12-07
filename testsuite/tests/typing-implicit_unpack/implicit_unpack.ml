@@ -35,9 +35,11 @@ let f (module M : S with type t = int) = M.x;;;;
 
 let f (module M : S with type t = 'a) = M.x;; (* Error *)
 [%%expect.error {|
-File "_", line 1, characters 14-15:
+Line 1, characters 14-15:
+1 | let f (module M : S with type t = 'a) = M.x;; (* Error *)
+                  ^
 Error: The type of this packed module contains variables:
-       (module S with type t = 'a)
+       "(module S with type t = 'a)"
 |}];;
 
 let f (type a) (module M : S with type t = a) = M.x;;
@@ -51,9 +53,11 @@ type 'a s = {s: (module S with type t = 'a)};;;;
 
 let f {s=(module M)} = M.x;; (* Error *)
 [%%expect.error {|
-File "_", line 1, characters 9-19:
+Line 1, characters 9-19:
+1 | let f {s=(module M)} = M.x;; (* Error *)
+             ^^^^^^^^^^
 Error: The type of this packed module contains variables:
-       (module S with type t = 'a)
+       "(module S with type t = 'a)"
 |}];;
 
 let f (type a) ({s=(module M)} : a s) = M.x;;;;
@@ -70,7 +74,9 @@ let f (module M : S) y (module N : S) = M.x + y + N.x;;;;
 
 let m = (module struct let x = 3 end);; (* Error *)
 [%%expect.error {|
-File "_", line 1, characters 8-37:
+Line 1, characters 8-37:
+1 | let m = (module struct let x = 3 end);; (* Error *)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The signature for this packaged module couldn't be inferred.
 |}];;
 
@@ -85,13 +91,17 @@ let (module M) = m in M.x;;;;
 
 let (module M) = m;; (* Error: only allowed in [let .. in] *)
 [%%expect.error {|
-File "_", line 1, characters 4-14:
+Line 1, characters 4-14:
+1 | let (module M) = m;; (* Error: only allowed in [let .. in] *)
+        ^^^^^^^^^^
 Error: Modules are not allowed in this pattern.
 |}];;
 
 class c = let (module M) = m in object end;; (* Error again *)
 [%%expect.error {|
-File "_", line 1, characters 14-24:
+Line 1, characters 14-24:
+1 | class c = let (module M) = m in object end;; (* Error again *)
+                  ^^^^^^^^^^
 Error: Modules are not allowed in this pattern.
 |}];;
 
@@ -110,12 +120,18 @@ in M.f 3;;;;
 
 module type S = sig type t type u val x : t * u end
 [%%expect.error {|
-File "_", line 1, characters 0-51:
-Error: Illegal shadowing of included module type S/2 by S/3.
-File "_", line 1, characters 0-35:
-  Module type S/2 came from this include.
-File "_", line 1, characters 4-5:
-  The value m has no valid type if S/2 is shadowed.
+Line 1, characters 0-51:
+1 | module type S = sig type t type u val x : t * u end
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Illegal shadowing of included module type "S/2" by "S/3".
+Line 1, characters 0-35:
+1 | module type S = sig val x : int end;;;;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Module type "S/2" came from this include.
+Line 1, characters 4-5:
+1 | let m = (module struct let x = 3 end : S);;;;
+        ^
+  The value "m" has no valid type if "S/2" is shadowed.
 |}]
 
 let f (l : (module S with type t = int and type u = bool) list) =
@@ -177,8 +193,10 @@ let rec to_string: 'a. 'a Typ.typ -> 'a -> string =
         Printf.sprintf "(%s,%s)" (to_string P.t1 x1) (to_string P.t2 x2)
 ;;
 [%%expect.error {|
-File "_", line 2, characters 17-20:
-Error: Unbound type constructor typ
+Line 3, characters 17-20:
+3 |     match (t : s typ) with
+                     ^^^
+Error: Unbound type constructor "typ"
 |}];;
 
 (* Wrapping maps *)
@@ -239,9 +257,11 @@ let x =
   (module struct type elt = A type t = elt list end : S with type t = _ list)
 ;;
 [%%expect.error {|
-File "_", line 1, characters 10-51:
-Error: The type t in this module cannot be exported.
-       Its type contains local dependencies: elt list
+Line 2, characters 10-51:
+2 |   (module struct type elt = A type t = elt list end : S with type t = _ list)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The type "t" in this module cannot be exported.
+       Its type contains local dependencies: "elt list"
 |}];;
 
 type 'a s = (module S with type t = 'a);;;;
@@ -250,16 +270,19 @@ let x : 'a s = (module struct type t = int end);;;;
 
 let x : 'a s = (module struct type t = A end);;
 [%%expect.error {|
-File "_", line 1, characters 23-44:
-Error: The type t in this module cannot be exported.
-       Its type contains local dependencies: t
+Line 1, characters 23-44:
+1 | let x : 'a s = (module struct type t = A end);;
+                           ^^^^^^^^^^^^^^^^^^^^^
+Error: The type "t" in this module cannot be exported.
+       Its type contains local dependencies: "t"
 |}];;
 
 let x : 'a s = (module struct end);;
 [%%expect.error {|
-File "_", line 1, characters 23-33:
+Line 1, characters 23-33:
+1 | let x : 'a s = (module struct end);;
+                           ^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match: sig end is not included in S
-       The type t is required but not provided
-       File "<phrase_46>", line 1, characters 20-26: Expected declaration
+       The type "t" is required but not provided
 |}];;

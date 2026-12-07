@@ -27,11 +27,13 @@ type ('a : value_or_null) value_list = 'a list
 
 module type S1'' = S1 with type 'a t = 'a value_list;;
 [%%expect.error {|
-File "_", line 1, characters 32-34:
+Line 1, characters 32-34:
+1 | module type S1'' = S1 with type 'a t = 'a value_list;;
+                                    ^^
 Error: The type constraints are not consistent.
-       Type ('a : value) is not compatible with type ('a0 : void)
+       Type "('a : value)" is not compatible with type "('a0 : void)"
        The layout of 'a is void
-         because of the definition of t at file "<phrase_5>", line 1, characters 2-20.
+         because of the definition of t at line 2, characters 2-20.
        But the layout of 'a must be a value layout
          because it instantiates an unannotated type parameter of t,
          chosen to have layout value.
@@ -39,19 +41,19 @@ Error: The type constraints are not consistent.
 
 module type S1'' = S1 with type s = t_void;;
 [%%expect.error {|
-File "_", line 1, characters 19-42:
-Error: In this with constraint, the new definition of s
+Line 1, characters 19-42:
+1 | module type S1'' = S1 with type s = t_void;;
+                       ^^^^^^^^^^^^^^^^^^^^^^^
+Error: In this "with" constraint, the new definition of "s"
        does not match its original definition in the constrained signature:
        Type declarations do not match:
          type s = t_void
        is not included in
          type s
        The layout of the first is void
-         because of the definition of t_void at file "<phrase_4>", line 1, characters 0-19.
+         because of the definition of t_void at line 1, characters 0-19.
        But the layout of the first must be a value layout
-         because of the definition of s at file "<phrase_5>", line 2, characters 2-8.
-       File "<phrase_5>", line 2, characters 2-8: Expected declaration
-       File "<phrase_10>", line 1, characters 27-42: Actual declaration
+         because of the definition of s at line 3, characters 2-8.
 |}]
 
 module type S1_2 = sig
@@ -101,13 +103,15 @@ module F2' (X : T2') = struct
   let f () : 'a X.t = `B "bad"
 end
 [%%expect.error {|
-File "_", line 1, characters 25-30:
-Error: This constant has type string but an expression was expected of type
-         ('a : immediate)
+Line 2, characters 25-30:
+2 |   let f () : 'a X.t = `B "bad"
+                             ^^^^^
+Error: This constant has type "string" but an expression was expected of type
+         "('a : immediate)"
        The layout of string is value non_float
          because it is the primitive type string.
        But the layout of string must be a sublayout of value non_pointer
-         because of the definition of t at file "<phrase_15>", line 1, characters 2-25.
+         because of the definition of t at line 2, characters 2-25.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
@@ -159,11 +163,13 @@ end = struct
   type t = A
 end;;
 [%%expect.error {|
-File "_", line 1, characters 2-29:
-Error: The layout of type Bar3.t is value
+Line 2, characters 2-29:
+2 |   type t : immediate = Bar3.t
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "Bar3.t" is value
          because of the annotation on the declaration of the type t.
-       But the layout of type Bar3.t must be a sublayout of value non_pointer
-         because of the definition of t at file "<phrase_25>", line 1, characters 2-29.
+       But the layout of type "Bar3.t" must be a sublayout of value non_pointer
+         because of the definition of t at line 2, characters 2-29.
        Note: The layout of immediate is value non_pointer.
 |}];;
 
@@ -195,13 +201,15 @@ end = struct
   type 'a t
 end;;
 [%%expect.error {|
-File "_", line 1, characters 26-28:
-Error: This type ('a : void) should be an instance of type
-         ('b : value_or_null)
+Line 2, characters 26-28:
+2 |   type 'a t = 'a Bar3.t * 'a value_list
+                              ^^
+Error: This type "('a : void)" should be an instance of type
+         "('b : value_or_null)"
        The layout of 'a is void
          because of the annotation on 'a in the declaration of the type t.
        But the layout of 'a must be a value layout
-         because of the definition of value_list at file "<phrase_8>", line 1, characters 0-46.
+         because of the definition of value_list at line 1, characters 0-46.
 |}];;
 
 (* One downside of the current approach - this could be allowed, but isn't.  You
@@ -224,12 +232,14 @@ end = struct
   type s = Foo3.t t
 end;;
 [%%expect.error {|
-File "_", line 9, characters 11-17:
-Error: This type Foo3.t should be an instance of type ('a : void)
+Line 10, characters 11-17:
+10 |   type s = Foo3.t t
+                ^^^^^^
+Error: This type "Foo3.t" should be an instance of type "('a : void)"
        The layout of Foo3.t is value
          because an abstract type has the value layout by default.
        But the layout of Foo3.t must be a sublayout of void
-         because of the definition of t at file "<phrase_29>", line 7, characters 2-20.
+         because of the definition of t at line 8, characters 2-20.
 |}];;
 
 (* Previous example works with annotation *)
@@ -271,12 +281,14 @@ type t4 = M4.s t4_val
 
 type t4' = M4.s t4_void;;
 [%%expect.error {|
-File "_", line 1, characters 11-15:
-Error: This type M4.s should be an instance of type ('a : void)
+Line 1, characters 11-15:
+1 | type t4' = M4.s t4_void;;
+               ^^^^
+Error: This type "M4.s" should be an instance of type "('a : void)"
        The layout of M4.s is value non_float
-         because of the definition of s at file "<phrase_31>", line 1, characters 2-21.
+         because of the definition of s at line 2, characters 2-21.
        But the layout of M4.s must be a sublayout of void
-         because of the definition of t4_void at file "<phrase_34>", line 1, characters 0-24.
+         because of the definition of t4_void at line 1, characters 0-24.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
@@ -296,12 +308,14 @@ type t4 = M4'.s t4_imm
 
 type t4 = M4'.s t4_void;;
 [%%expect.error {|
-File "_", line 1, characters 10-15:
-Error: This type M4'.s should be an instance of type ('a : void)
+Line 1, characters 10-15:
+1 | type t4 = M4'.s t4_void;;
+              ^^^^^
+Error: This type "M4'.s" should be an instance of type "('a : void)"
        The layout of M4'.s is value non_pointer
-         because of the definition of s at file "<phrase_37>", line 1, characters 2-45.
+         because of the definition of s at line 2, characters 2-45.
        But the layout of M4'.s must be a sublayout of void
-         because of the definition of t4_void at file "<phrase_34>", line 1, characters 0-24.
+         because of the definition of t4_void at line 1, characters 0-24.
        Note: The layout of immediate is value non_pointer.
 |}];;
 
@@ -322,13 +336,15 @@ let x3 = M3_1.f 42
 
 let x3' = M3_1.f "test";;
 [%%expect.error {|
-File "_", line 1, characters 17-23:
-Error: This constant has type string but an expression was expected of type
-         ('a : immediate)
+Line 1, characters 17-23:
+1 | let x3' = M3_1.f "test";;
+                     ^^^^^^
+Error: This constant has type "string" but an expression was expected of type
+         "('a : immediate)"
        The layout of string is value non_float
          because it is the primitive type string.
        But the layout of string must be a sublayout of value non_pointer
-         because of the definition of f at file "<phrase_42>", line 2, characters 2-20.
+         because of the definition of f at line 3, characters 2-20.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
@@ -340,8 +356,10 @@ end
 
 module type S3_2' = S3_2 with type t := string;;
 [%%expect.error {|
-File "_", line 1, characters 20-46:
-Error: In this with constraint, the new definition of t
+Line 1, characters 20-46:
+1 | module type S3_2' = S3_2 with type t := string;;
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: In this "with" constraint, the new definition of "t"
        does not match its original definition in the constrained signature:
        Type declarations do not match:
          type t = string
@@ -350,12 +368,10 @@ Error: In this with constraint, the new definition of t
        The layout of the first is value non_float
          because it is the primitive type string.
        But the layout of the first must be a sublayout of value non_pointer
-         because of the definition of t at file "<phrase_47>", line 1, characters 2-20.
+         because of the definition of t at line 2, characters 2-20.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-       File "<phrase_47>", line 1, characters 2-20: Expected declaration
-       File "<phrase_48>", line 1, characters 30-46: Actual declaration
 |}]
 
 (*****************************************)
@@ -368,8 +384,10 @@ module type S6_2 = sig
   val m : (module S6_1 with type t = int)
 end;;
 [%%expect.error {|
-File "_", line 1, characters 18-40:
-Error: In this with constraint, the new definition of t
+Line 2, characters 18-40:
+2 |   val m : (module S6_1 with type t = int)
+                      ^^^^^^^^^^^^^^^^^^^^^^
+Error: In this "with" constraint, the new definition of "t"
        does not match its original definition in the constrained signature:
        Type declarations do not match:
          type t = int
@@ -378,10 +396,8 @@ Error: In this with constraint, the new definition of t
        The layout of the first is value non_pointer
          because it is the primitive type int.
        But the layout of the first must be a sublayout of void
-         because of the definition of t at file "<phrase_49>", line 1, characters 2-15.
+         because of the definition of t at line 2, characters 2-15.
        Note: The layout of immediate is value non_pointer.
-       File "<phrase_49>", line 1, characters 2-15: Expected declaration
-       File "<phrase_50>", line 1, characters 18-40: Actual declaration
 |}];;
 
 module type S6_3 = sig
@@ -392,19 +408,19 @@ module type S6_4 = sig
   val m : (module S6_3 with type t = t_void)
 end;;
 [%%expect.error {|
-File "_", line 1, characters 18-43:
-Error: In this with constraint, the new definition of t
+Line 2, characters 18-43:
+2 |   val m : (module S6_3 with type t = t_void)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: In this "with" constraint, the new definition of "t"
        does not match its original definition in the constrained signature:
        Type declarations do not match:
          type t = t_void
        is not included in
          type t
        The layout of the first is void
-         because of the definition of t_void at file "<phrase_4>", line 1, characters 0-19.
+         because of the definition of t_void at line 1, characters 0-19.
        But the layout of the first must be a value layout
-         because of the definition of t at file "<phrase_51>", line 1, characters 2-16.
-       File "<phrase_51>", line 1, characters 2-16: Expected declaration
-       File "<phrase_52>", line 1, characters 18-43: Actual declaration
+         because of the definition of t at line 2, characters 2-16.
 |}];;
 
 module type S6_5 = sig
@@ -415,8 +431,10 @@ module type S6_6 = sig
   val m : (module S6_5 with type t = string)
 end
 [%%expect.error {|
-File "_", line 1, characters 18-43:
-Error: In this with constraint, the new definition of t
+Line 2, characters 18-43:
+2 |   val m : (module S6_5 with type t = string)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: In this "with" constraint, the new definition of "t"
        does not match its original definition in the constrained signature:
        Type declarations do not match:
          type t = string
@@ -425,12 +443,10 @@ Error: In this with constraint, the new definition of t
        The layout of the first is value non_float
          because it is the primitive type string.
        But the layout of the first must be a sublayout of value non_pointer
-         because of the definition of t at file "<phrase_53>", line 1, characters 2-20.
+         because of the definition of t at line 2, characters 2-20.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-       File "<phrase_53>", line 1, characters 2-20: Expected declaration
-       File "<phrase_54>", line 1, characters 18-43: Actual declaration
 |}];;
 
 module type S6_6' = sig
@@ -438,20 +454,20 @@ module type S6_6' = sig
   val m : (module S6_5 with type t = s)
 end
 [%%expect.error {|
-File "_", line 2, characters 18-38:
-Error: In this with constraint, the new definition of t
+Line 3, characters 18-38:
+3 |   val m : (module S6_5 with type t = s)
+                      ^^^^^^^^^^^^^^^^^^^^
+Error: In this "with" constraint, the new definition of "t"
        does not match its original definition in the constrained signature:
        Type declarations do not match:
          type t = s
        is not included in
          type t : immediate
        The layout of the first is value
-         because of the definition of s at file "<phrase_55>", line 1, characters 2-8.
+         because of the definition of s at line 2, characters 2-8.
        But the layout of the first must be a sublayout of value non_pointer
-         because of the definition of t at file "<phrase_53>", line 1, characters 2-20.
+         because of the definition of t at line 2, characters 2-20.
        Note: The layout of immediate is value non_pointer.
-       File "<phrase_53>", line 1, characters 2-20: Expected declaration
-       File "<phrase_55>", line 2, characters 18-38: Actual declaration
 |}];;
 
 module type S6_6'' = sig
@@ -488,12 +504,16 @@ end
 
 module rec M : S = M
 [%%expect.error {|
-File "_", line 1, characters 19-20:
+Line 1, characters 19-20:
+1 | module rec M : S = M
+                       ^
 Error: Cannot safely evaluate the definition of the following cycle
        of recursively-defined modules: M -> M.
        There are no safe modules in this cycle (see manual section 12.2).
-File "_", line 1, characters 2-34:
-  Module M defines a function whose first argument is not a value, f .
+Line 2, characters 2-34:
+2 |   val f : ('a : float64). 'a -> 'a
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Module "M" defines a function whose first argument is not a value, "f" .
 |}]
 [%%expect.type {|
 module rec M : S

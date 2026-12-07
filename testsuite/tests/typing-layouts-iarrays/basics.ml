@@ -70,8 +70,10 @@ val v5 : float32_u iarray
 
 let f (x : float# iarray) = x.:(0)
 [%%expect.error {|
-File "_", line 1, characters 28-34:
-Error: Unbound value (.:())
+Line 1, characters 28-34:
+1 | let f (x : float# iarray) = x.:(0)
+                                ^^^^^^
+Error: Unbound value "(.:())"
 |}];;
 
 (****************************************************)
@@ -128,7 +130,9 @@ val d : nativeint_u iarray -> float
 external get : float32_u iarray -> int -> float = "%floatarray_safe_get"
 let d (x : float32_u iarray) = get x 0
 [%%expect.error {|
-File "_", line 1, characters 31-38:
+Line 1, characters 31-38:
+1 | let d (x : float32_u iarray) = get x 0
+                                   ^^^^^^^
 Error: Floatarray primitives can't be used on arrays containing
        unboxed types.
 |}]
@@ -168,8 +172,10 @@ module M6_1 = struct
                     #42L (get_third [: #0L; #1L; #42L :]))
 end
 [%%expect.error {|
-File "_", line 8, characters 18-44:
-Error: Unbound module Stdlib_upstream_compatible
+Line 9, characters 18-44:
+9 |   let _ = assert (Stdlib_upstream_compatible.Int32_u.equal
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Unbound module "Stdlib_upstream_compatible"
 |}]
 
 module M6_2 = struct
@@ -184,13 +190,15 @@ module M6_2 = struct
   let f2 idx : int32_u = get arr idx
 end
 [%%expect.error {|
-File "_", line 9, characters 29-32:
-Error: The value arr has type 'a iarray
-       but an expression was expected of type int32_u iarray
+Line 10, characters 29-32:
+10 |   let f2 idx : int32_u = get arr idx
+                                  ^^^
+Error: The value "arr" has type "'a iarray"
+       but an expression was expected of type "int32_u iarray"
        The layout of int32_u is bits32
          because it is the primitive type int32_u.
        But the layout of int32_u must be a sublayout of float64
-         because of the definition of arr at file "<phrase_41>", line 6, characters 12-16.
+         because of the definition of arr at line 7, characters 12-16.
 |}]
 
 (**********************)
@@ -202,85 +210,105 @@ let _ =
   let[@warning "-10"] rec x = [: x :]; #42.0 in
   ();;
 [%%expect.error {|
-File "_", line 1, characters 39-44:
-Error: This constant has type float# but an expression was expected of type
-         ('a : value_maybe_null)
+Line 2, characters 39-44:
+2 |   let[@warning "-10"] rec x = [: x :]; #42.0 in
+                                           ^^^^^
+Error: This constant has type "float#" but an expression was expected of type
+         "('a : value_maybe_null)"
        The layout of float# is float64
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout
          because it's the type of an array element.
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 26-27:
-Warning 26 [unused-var]: unused variable x.
+Line 2, characters 26-27:
+2 |   let[@warning "-10"] rec x = [: x :]; #42.0 in
+                              ^
+Warning 26 [unused-var]: unused variable "x".
 |}]
 
 let _ =
   let[@warning "-10"] rec x = [: x :]; #42l in
   ();;
 [%%expect.error {|
-File "_", line 1, characters 39-43:
-Error: This constant has type int32_u but an expression was expected of type
-         ('a : value_maybe_null)
+Line 2, characters 39-43:
+2 |   let[@warning "-10"] rec x = [: x :]; #42l in
+                                           ^^^^
+Error: This constant has type "int32_u" but an expression was expected of type
+         "('a : value_maybe_null)"
        The layout of int32_u is bits32
          because it is the primitive type int32_u.
        But the layout of int32_u must be a value layout
          because it's the type of an array element.
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 26-27:
-Warning 26 [unused-var]: unused variable x.
+Line 2, characters 26-27:
+2 |   let[@warning "-10"] rec x = [: x :]; #42l in
+                              ^
+Warning 26 [unused-var]: unused variable "x".
 |}]
 
 let _ =
   let[@warning "-10"] rec x = [: x :]; #42L in
   ();;
 [%%expect.error {|
-File "_", line 1, characters 39-43:
-Error: This constant has type int64_u but an expression was expected of type
-         ('a : value_maybe_null)
+Line 2, characters 39-43:
+2 |   let[@warning "-10"] rec x = [: x :]; #42L in
+                                           ^^^^
+Error: This constant has type "int64_u" but an expression was expected of type
+         "('a : value_maybe_null)"
        The layout of int64_u is bits64
          because it is the primitive type int64_u.
        But the layout of int64_u must be a value layout
          because it's the type of an array element.
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 26-27:
-Warning 26 [unused-var]: unused variable x.
+Line 2, characters 26-27:
+2 |   let[@warning "-10"] rec x = [: x :]; #42L in
+                              ^
+Warning 26 [unused-var]: unused variable "x".
 |}]
 
 let _ =
   let[@warning "-10"] rec x = [: x :]; #42n in
   ();;
 [%%expect.error {|
-File "_", line 1, characters 39-43:
-Error: This constant has type nativeint_u
-       but an expression was expected of type ('a : value_maybe_null)
+Line 2, characters 39-43:
+2 |   let[@warning "-10"] rec x = [: x :]; #42n in
+                                           ^^^^
+Error: This constant has type "nativeint_u"
+       but an expression was expected of type "('a : value_maybe_null)"
        The layout of nativeint_u is word
          because it is the primitive type nativeint_u.
        But the layout of nativeint_u must be a value layout
          because it's the type of an array element.
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 26-27:
-Warning 26 [unused-var]: unused variable x.
+Line 2, characters 26-27:
+2 |   let[@warning "-10"] rec x = [: x :]; #42n in
+                              ^
+Warning 26 [unused-var]: unused variable "x".
 |}]
 
 let _ =
   let[@warning "-10"] rec x = [: x :]; #42.0s in
   ();;
 [%%expect.error {|
-File "_", line 1, characters 39-45:
-Error: This constant has type float32_u
-       but an expression was expected of type ('a : value_maybe_null)
+Line 2, characters 39-45:
+2 |   let[@warning "-10"] rec x = [: x :]; #42.0s in
+                                           ^^^^^^
+Error: This constant has type "float32_u"
+       but an expression was expected of type "('a : value_maybe_null)"
        The layout of float32_u is float32
          because it is the primitive type float32_u.
        But the layout of float32_u must be a value layout
          because it's the type of an array element.
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 26-27:
-Warning 26 [unused-var]: unused variable x.
+Line 2, characters 26-27:
+2 |   let[@warning "-10"] rec x = [: x :]; #42.0s in
+                              ^
+Warning 26 [unused-var]: unused variable "x".
 |}]
 
 (*******************************************************************)
@@ -306,12 +334,14 @@ let f () =
   let _ : #(string * int) array = [| #(x, 42) |] in
   ()
 [%%expect.error {|
-File "_", line 2, characters 39-40:
-Error: This value is local
-       but is expected to be global
-         because it is an element of the tuple at file "<phrase_49>", line 2, characters 37-45
-         which is expected to be global
-         because it is an element (with some modality) of the array at file "<phrase_49>", line 2, characters 34-48.
+Line 3, characters 39-40:
+3 |   let _ : #(string * int) array = [| #(x, 42) |] in
+                                           ^
+Error: This value is "local"
+       but is expected to be "global"
+         because it is an element of the tuple at line 3, characters 37-45
+         which is expected to be "global"
+         because it is an element (with some modality) of the array at line 3, characters 34-48.
 |}]
 
 (* Extracting local values from iarrays via pattern matching:
@@ -329,9 +359,11 @@ let f (arr : #(string * int) iarray @ local) =
   let [: #(s, _) :] = arr in
   use_global s
 [%%expect.warn {|
-File "_", line 1, characters 6-19:
+Line 2, characters 6-19:
+2 |   let [: #(s, _) :] = arr in
+          ^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: [:  :]
+  Here is an example of a case that is not matched: "[:  :]"
 |}]
 [%%expect.type {|
 val f : #(string * int) iarray @ local -> unit

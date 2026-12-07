@@ -35,23 +35,29 @@ type 'a u = 'b constraint 'a = 'b M.t
 module N : sig type +'a t end = struct type 'a t = 'a list end
 type _ t = N : 'a -> 'a N.t t (* KO *)
 [%%expect.error {|
-File "_", line 1, characters 0-29:
+Line 1, characters 0-29:
+1 | type _ t = N : 'a -> 'a N.t t (* KO *)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In the GADT constructor
-         N : 'a -> 'a N.t t
-       the type variable 'a cannot be deduced from the type parameters.
+         "N : 'a -> 'a N.t t"
+       the type variable "'a" cannot be deduced from the type parameters.
 |}]
 type 'a u = 'b constraint 'a = 'b N.t
 [%%expect.error {|
-File "_", line 1, characters 0-37:
+Line 1, characters 0-37:
+1 | type 'a u = 'b constraint 'a = 'b N.t
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In the definition
-         type !'a u = 'b constraint 'a = 'b N.t
-       the type variable 'b cannot be deduced from the type parameters.
+         "type !'a u = 'b constraint 'a = 'b N.t"
+       the type variable "'b" cannot be deduced from the type parameters.
 |}]
 
 (* Of course, the internal type should be injective in this parameter *)
 module M : sig type +!'a t end = struct type 'a t = int end (* KO *)
 [%%expect.error {|
-File "_", line 1, characters 33-59:
+Line 1, characters 33-59:
+1 | module M : sig type +!'a t end = struct type 'a t = int end (* KO *)
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match:
          sig type +-'a t = int end
@@ -62,15 +68,15 @@ Error: Signature mismatch:
        is not included in
          type +!'a t
        Their variances do not agree.
-       File "<phrase_19>", line 1, characters 15-26: Expected declaration
-       File "<phrase_19>", line 1, characters 40-55: Actual declaration
 |}]
 
 (* Annotations in type abbreviations allow to check injectivity *)
 type !'a t = 'a list
 type !'a u = int
 [%%expect.error {|
-File "_", line 1, characters 0-16:
+Line 1, characters 0-16:
+1 | type !'a u = int
+    ^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be injective,
        but it is noninjective.
@@ -78,7 +84,9 @@ Error: In this definition, expected parameter variances are not satisfied.
 type !'a t = private 'a list
 type !'a t = private int
 [%%expect.error {|
-File "_", line 1, characters 0-24:
+Line 1, characters 0-24:
+1 | type !'a t = private int
+    ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be injective,
        but it is noninjective.
@@ -92,15 +100,19 @@ module M : sig type 'a t = private < m : int ; .. > end =
   struct type 'a t = < m : int ; n : 'a > end
 type 'a u = M : 'a -> 'a M.t u
 [%%expect.error {|
-File "_", line 1, characters 0-30:
+Line 1, characters 0-30:
+1 | type 'a u = M : 'a -> 'a M.t u
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In the GADT constructor
-         M : 'a -> 'a M.t u
-       the type variable 'a cannot be deduced from the type parameters.
+         "M : 'a -> 'a M.t u"
+       the type variable "'a" cannot be deduced from the type parameters.
 |}]
 module M : sig type !'a t = private < m : int ; .. > end =
   struct type 'a t = < m : int > end
 [%%expect.error {|
-File "_", line 1, characters 2-36:
+Line 2, characters 2-36:
+2 |   struct type 'a t = < m : int > end
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match:
          sig type +-'a t = < m : int > end
@@ -111,8 +123,6 @@ Error: Signature mismatch:
        is not included in
          type !'a t
        Their variances do not agree.
-       File "<phrase_28>", line 1, characters 15-52: Expected declaration
-       File "<phrase_28>", line 1, characters 9-32: Actual declaration
 |}]
 
 (* Injectivity annotations are inferred correctly for constrained parameters *)
@@ -128,7 +138,9 @@ type !'a t = private 'b constraint 'a = < b : 'b > (* OK *)
 
 type !'a t = private 'b constraint 'a = < b : 'b; c : 'c > (* KO *)
 [%%expect.error {|
-File "_", line 1, characters 0-58:
+Line 1, characters 0-58:
+1 | type !'a t = private 'b constraint 'a = < b : 'b; c : 'c > (* KO *)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be injective,
        but it is noninjective.
@@ -136,7 +148,9 @@ Error: In this definition, expected parameter variances are not satisfied.
 module M : sig type !'a t constraint 'a = < b : 'b; c : 'c > end =
   struct type nonrec 'a t = 'a t end
 [%%expect.error {|
-File "_", line 1, characters 2-36:
+Line 2, characters 2-36:
+2 |   struct type nonrec 'a t = 'a t end
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match:
          sig type nonrec !'a t = 'a t constraint 'a = < b : 'b > end
@@ -147,22 +161,22 @@ Error: Signature mismatch:
        is not included in
          type !'a t constraint 'a = < b : 'b; c : 'c >
        Their parameters differ:
-       The type < b : 'a > is not equal to the type < b : 'b; c : 'c >
-       The first object type has no method c
-       File "<phrase_35>", line 1, characters 15-60: Expected declaration
-       File "<phrase_35>", line 1, characters 9-32: Actual declaration
+       The type "< b : 'a >" is not equal to the type "< b : 'b; c : 'c >"
+       The first object type has no method "c"
 |}]
 let inj_t : type a b. (<b:_; c:a> M.t, <b:_; c:b> M.t) eq -> (a, b) eq =
   fun Refl -> Refl
 [%%expect.error {|
-File "_", line 1, characters 6-10:
+Line 2, characters 6-10:
+2 |   fun Refl -> Refl
+          ^^^^
 Error: This pattern matches values of type
-         (< b : $0; c : a > M.t, < b : $0; c : a > M.t) eq
+         "(< b : $0; c : a > M.t, < b : $0; c : a > M.t) eq"
        but a pattern was expected which matches values of type
-         (< b : $0; c : a > M.t, < b : 'a; c : b > M.t) eq
-       Type < b : $0; c : a > M.t is not compatible with type
-         < b : 'a; c : b > M.t
-       The type constructor $0 would escape its scope
+         "(< b : $0; c : a > M.t, < b : 'a; c : b > M.t) eq"
+       Type "< b : $0; c : a > M.t" is not compatible with type
+         "< b : 'a; c : b > M.t"
+       The type constructor "$0" would escape its scope
 |}]
 
 (* Injective bivariance in a signature is respected in its structures *)
@@ -171,7 +185,9 @@ module M : sig type +-!'a t end = struct type 'a t = 'a u end;;
 module M : sig type +-!'a t end = struct type 'a t = A end;;
 module M : sig type +-!'a t end = struct type 'a t = int end;;
 [%%expect.error {|
-File "_", line 1, characters 34-60:
+Line 1, characters 34-60:
+1 | module M : sig type +-!'a t end = struct type 'a t = int end;;
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match:
          sig type +-'a t = int end
@@ -182,8 +198,6 @@ Error: Signature mismatch:
        is not included in
          type +-!'a t
        Their variances do not agree.
-       File "<phrase_40>", line 1, characters 15-27: Expected declaration
-       File "<phrase_40>", line 1, characters 41-56: Actual declaration
 |}]
 
 (* One cannot assume that abstract types are not injective *)
@@ -192,20 +206,26 @@ module F(X : sig type 'a t end) = struct
   type _ x = G : 'a -> 'a u x
 end
 [%%expect.error {|
-File "_", line 2, characters 2-29:
+Line 3, characters 2-29:
+3 |   type _ x = G : 'a -> 'a u x
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In the GADT constructor
-         G : 'a X.t -> 'a X.t u x
-       the type variable 'a cannot be deduced from the type parameters.
+         "G : 'a X.t -> 'a X.t u x"
+       the type variable "'a" cannot be deduced from the type parameters.
 |}]
 module M = F(struct type 'a t = 'a end)
 [%%expect.error {|
-File "_", line 1, characters 11-12:
-Error: Unbound module F
+Line 1, characters 11-12:
+1 | module M = F(struct type 'a t = 'a end)
+               ^
+Error: Unbound module "F"
 |}]
 let M.G (x : bool) = M.G 3
 [%%expect.error {|
-File "_", line 1, characters 4-7:
-Error: Unbound constructor M.G
+Line 1, characters 4-7:
+1 | let M.G (x : bool) = M.G 3
+        ^^^
+Error: Unbound constructor "M.G"
 |}]
 
 (* Try to be clever *)
@@ -219,7 +239,9 @@ module F(X : sig type 'a t end) = struct
   type !'a u = 'b X.t constraint 'a = <b : 'b X.t>
 end
 [%%expect.error {|
-File "_", line 1, characters 2-50:
+Line 2, characters 2-50:
+2 |   type !'a u = 'b X.t constraint 'a = <b : 'b X.t>
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be injective,
        but it is noninjective.
@@ -278,9 +300,11 @@ let d = Dyn (int_vec_vec, v)
 
 let Some v' = undyn int_vec_vec d
 [%%expect.warn {|
-File "_", line 1, characters 4-11:
+Line 1, characters 4-11:
+1 | let Some v' = undyn int_vec_vec d
+        ^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: None
+  Here is an example of a case that is not matched: "None"
 |}]
 
 (* Break it (using magic) *)
@@ -296,12 +320,21 @@ type _ ty =
   | Int : int ty
   | Vec : 'a ty -> 'a Vec.t ty
 [%%expect.error {|
-File "_", lines 1-2, characters 0-30:
-Error: Illegal shadowing of included type ty/2 by ty/1.
-File "_", lines 1-3, characters 0-30:
-  Type ty/2 came from this include.
-File "_", line 1, characters 8-13:
-  The value eq_ty has no valid type if ty/2 is shadowed.
+Lines 1-3, characters 0-30:
+1 | type _ ty =
+2 |   | Int : int ty
+3 |   | Vec : 'a ty -> 'a Vec.t ty
+Error: Illegal shadowing of included type "ty/2" by "ty/1".
+Lines 1-4, characters 0-30:
+1 | type _ ty =
+2 |   | Int : int ty
+3 |   | Fun : 'a ty * 'b ty -> ('a -> 'b) ty
+4 |   | Vec : 'a ty -> 'a Vec.t ty
+  Type "ty/2" came from this include.
+Line 1, characters 8-13:
+1 | let rec eq_ty : type a b. a ty -> b ty -> (a,b) eq option =
+            ^^^^^
+  The value "eq_ty" has no valid type if "ty/2" is shadowed.
 |}]
 
 let coe : type a b. (a,b) eq -> a ty -> b ty =
@@ -310,9 +343,11 @@ let eq_int_any : type a.  unit -> (int, a) eq = fun () ->
   let vec_ty : a Vec.t ty = coe Vec.eqt (Vec Int) in
   let Vec Int = vec_ty in Refl
 [%%expect.warn {|
-File "_", line 2, characters 2-30:
+Line 3, characters 2-30:
+3 |   let Vec Int = vec_ty in Refl
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: Vec (Vec Int)
+  Here is an example of a case that is not matched: "Vec (Vec Int)"
 |}]
 
 (* Not directly related: injectivity and constraints *)
@@ -325,10 +360,12 @@ type _ v = M : 'a -> 'a ct v (* OK *)
 type 'a t = 'b constraint 'a = <b : 'b; c : 'c>
 type _ u = M : 'a -> 'a t u (* KO *)
 [%%expect.error {|
-File "_", line 1, characters 0-27:
+Line 1, characters 0-27:
+1 | type _ u = M : 'a -> 'a t u (* KO *)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In the GADT constructor
-         M : < b : 'a; c : 'b > -> < b : 'a; c : 'b > t u
-       the type variable 'b cannot be deduced from the type parameters.
+         "M : < b : 'a; c : 'b > -> < b : 'a; c : 'b > t u"
+       the type variable "'b" cannot be deduced from the type parameters.
 |}]
 
 
@@ -353,7 +390,9 @@ let coerce : type a b. (a, b) eql -> a -> b = fun Refl x -> x;;
 module rec R : sig type !'a t = [ `A of 'a S.t] end = R
        and S : sig type !'a t = 'a R.t end = S ;;
 [%%expect.error {|
-File "_", line 1, characters 19-47:
+Line 1, characters 19-47:
+1 | module rec R : sig type !'a t = [ `A of 'a S.t] end = R
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be injective,
        but it is noninjective.
@@ -364,14 +403,18 @@ Error: In this definition, expected parameter variances are not satisfied.
 
 let x_eq_y : (int R.t, string R.t) eql = Refl
 [%%expect.error {|
-File "_", line 1, characters 18-19:
-Error: Unbound module R
+Line 1, characters 18-19:
+1 | let x_eq_y : (int R.t, string R.t) eql = Refl
+                      ^
+Error: Unbound module "R"
 |}]
 let boom = let module U = Uninj(R) in print_endline (coerce (U.uninj x_eq_y) 0)
 ;;
 [%%expect.error {|
-File "_", line 1, characters 32-33:
-Error: Unbound module R
+Line 1, characters 32-33:
+1 | let boom = let module U = Uninj(R) in print_endline (coerce (U.uninj x_eq_y) 0)
+                                    ^
+Error: Unbound module "R"
 |}]
 
 (* #10028 by Stephen Dolan *)
@@ -394,7 +437,9 @@ struct
   let eql = Refl
 end
 [%%expect.error {|
-File "_", line 2, characters 2-35:
+Line 3, characters 2-35:
+3 |   type !'a t = private [`T of 'a t]
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be injective,
        but it is noninjective.
@@ -403,8 +448,10 @@ Error: In this definition, expected parameter variances are not satisfied.
 let boom_1 = let module U = Uninj (Priv1) in print_endline (coerce (U.uninj Priv1.eql) 0)
 ;;
 [%%expect.error {|
-File "_", line 1, characters 35-40:
-Error: Unbound module Priv1
+Line 1, characters 35-40:
+1 | let boom_1 = let module U = Uninj (Priv1) in print_endline (coerce (U.uninj Priv1.eql) 0)
+                                       ^^^^^
+Error: Unbound module "Priv1"
 |}]
 
 module Priv2 :
@@ -417,7 +464,9 @@ struct
   let eql = Refl
 end
 [%%expect.error {|
-File "_", line 2, characters 2-31:
+Line 3, characters 2-31:
+3 |   type !'a t = private <m:'a t>
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be injective,
        but it is noninjective.
@@ -426,6 +475,8 @@ Error: In this definition, expected parameter variances are not satisfied.
 let boom_2 = let module U = Uninj (Priv2) in print_endline (coerce (U.uninj Priv2.eql) 0)
 ;;
 [%%expect.error {|
-File "_", line 1, characters 35-40:
-Error: Unbound module Priv2
+Line 1, characters 35-40:
+1 | let boom_2 = let module U = Uninj (Priv2) in print_endline (coerce (U.uninj Priv2.eql) 0)
+                                       ^^^^^
+Error: Unbound module "Priv2"
 |}]

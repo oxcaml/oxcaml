@@ -18,8 +18,10 @@ module M : sig val id : 'a @ [< 'm] -> 'a @ [> 'm] end
 let a (x @ portable) = use_portable    (M.id x)
 let b (x @ nonportable) = use_portable (M.id x)
 [%%expect.error {|
-File "_", line 1, characters 39-47:
-Error: This value is nonportable but is expected to be portable.
+Line 1, characters 39-47:
+1 | let b (x @ nonportable) = use_portable (M.id x)
+                                           ^^^^^^^^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 
 module type S = sig
@@ -62,6 +64,8 @@ let unpack_annotated_witness () =
   let _ = M.v l in
   ()
 [%%expect.error {|
-File "_", line 6, characters 14-15:
-Error: This value is local but is expected to be global.
+Line 7, characters 14-15:
+7 |   let _ = M.v l in
+                  ^
+Error: This value is "local" but is expected to be "global".
 |}]

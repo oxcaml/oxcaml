@@ -9,7 +9,9 @@ let use_uncontended : 'a @ uncontended -> 'a = fun x -> x
 (* Baseline: if the jkind doesn't match, we should get an error. *)
 type t : value mod contended = { mutable contents : string }
 [%%expect.error {|
-File "_", line 1, characters 0-60:
+Line 1, characters 0-60:
+1 | type t : value mod contended = { mutable contents : string }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod contended,
        because mutable fields are not mod contended.
@@ -27,7 +29,9 @@ val f : t @ contended -> t
 type t : value mod many portable = string
 [@@unsafe_allow_any_mode_crossing]
 [%%expect.error {|
-File "_", line 1, characters 0-34:
+Lines 1-2, characters 0-34:
+1 | type t : value mod many portable = string
+2 | [@@unsafe_allow_any_mode_crossing]
 Error: [@@unsafe_allow_any_mode_crossing] is not allowed on this kind of type declaration.
        Only records, unboxed products, and variants are supported.
 |}]
@@ -36,10 +40,12 @@ Error: [@@unsafe_allow_any_mode_crossing] is not allowed on this kind of type de
 type t : float64 mod contended = { mutable contents : string }
 [@@unsafe_allow_any_mode_crossing]
 [%%expect.error {|
-File "_", line 1, characters 0-34:
-Error: The layout of type t is value non_float
+Lines 1-2, characters 0-34:
+1 | type t : float64 mod contended = { mutable contents : string }
+2 | [@@unsafe_allow_any_mode_crossing]
+Error: The layout of type "t" is value non_float
          because it's a boxed record type.
-       But the layout of type t must be a sublayout of float64
+       But the layout of type "t" must be a sublayout of float64
          because of the annotation on the declaration of the type t.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
@@ -89,14 +95,18 @@ module type S = sig
   type abstract [@@unsafe_allow_any_mode_crossing]
 end
 [%%expect.error {|
-File "_", line 1, characters 2-50:
+Line 2, characters 2-50:
+2 |   type abstract [@@unsafe_allow_any_mode_crossing]
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: [@@unsafe_allow_any_mode_crossing] is not allowed on this kind of type declaration.
        Only records, unboxed products, and variants are supported.
 |}]
 
 type open_ = .. [@@unsafe_allow_any_mode_crossing]
 [%%expect.error {|
-File "_", line 1, characters 0-50:
+Line 1, characters 0-50:
+1 | type open_ = .. [@@unsafe_allow_any_mode_crossing]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: [@@unsafe_allow_any_mode_crossing] is not allowed on this kind of type declaration.
        Only records, unboxed products, and variants are supported.
 |}]
@@ -207,7 +217,10 @@ end = struct
   type t = { mutable x : int }
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type t = { mutable x : int }
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t = { mutable x : int; } end
@@ -223,8 +236,6 @@ Error: Signature mismatch:
        [@@unsafe_allow_any_mode_crossing]
        They have different unsafe mode crossing behavior:
        the second has [@@unsafe_allow_any_mode_crossing], but the first does not
-       File "<phrase_17>", line 1, characters 2-87: Expected declaration
-       File "<phrase_17>", line 3, characters 2-30: Actual declaration
 |}]
 
 
@@ -238,7 +249,9 @@ end
 
 module _ = (M : S)
 [%%expect.error {|
-File "_", line 1, characters 12-13:
+Line 1, characters 12-13:
+1 | module _ = (M : S)
+                ^
 Error: Signature mismatch:
        Modules do not match:
          sig type t = M.t = { mutable x : int; } end
@@ -251,14 +264,14 @@ Error: Signature mismatch:
        [@@unsafe_allow_any_mode_crossing]
        They have different unsafe mode crossing behavior:
        the second has [@@unsafe_allow_any_mode_crossing], but the first does not
-       File "<phrase_18>", line 1, characters 2-87: Expected declaration
-       File "<phrase_19>", line 1, characters 4-32: Actual declaration
 |}]
 
 module type S2 = S with type t = M.t
 [%%expect.error {|
-File "_", line 1, characters 24-36:
-Error: This variant or record definition does not match that of type M.t
+Line 1, characters 24-36:
+1 | module type S2 = S with type t = M.t
+                            ^^^^^^^^^^^^
+Error: This variant or record definition does not match that of type "M.t"
        They have different unsafe mode crossing behavior:
        this has [@@unsafe_allow_any_mode_crossing], but the original does not
 |}]
@@ -273,7 +286,11 @@ end = struct
   [@@unsafe_allow_any_mode_crossing]
 end
 [%%expect.error {|
-File "_", lines 3-6, characters 6-3:
+Lines 4-7, characters 6-3:
+4 | ......struct
+5 |   type t : value mod portable contended = { mutable x : int }
+6 |   [@@unsafe_allow_any_mode_crossing]
+7 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -299,10 +316,8 @@ Error: Signature mismatch:
        [@@unsafe_allow_any_mode_crossing]
        They have different unsafe mode crossing behavior:
        Both specify [@@unsafe_allow_any_mode_crossing], but their bounds are not equal
-         the first has: mod portable contended 
-         but the second has: mod contended 
-       File "<phrase_22>", lines 1-2, characters 2-36: Expected declaration
-       File "<phrase_22>", lines 4-5, characters 2-36: Actual declaration
+         the first has: mod portable contended
+         but the second has: mod contended
 |}]
 
 module A : sig
@@ -343,8 +358,10 @@ val f : int t @ contended -> int t
 
 let bad (x : int ref t @ contended) = use_uncontended x
 [%%expect.error {|
-File "_", line 1, characters 54-55:
-Error: This value is contended but is expected to be uncontended.
+Line 1, characters 54-55:
+1 | let bad (x : int ref t @ contended) = use_uncontended x
+                                                          ^
+Error: This value is "contended" but is expected to be "uncontended".
 |}]
 
 (* Reexporting after adding with-bounds *)
@@ -370,21 +387,25 @@ val f : int B.t_reexported @ contended -> int B.t_reexported
 
 let bad (x : int ref B.t_reexported @ contended) = use_uncontended x
 [%%expect.error {|
-File "_", line 1, characters 67-68:
-Error: This value is contended but is expected to be uncontended.
+Line 1, characters 67-68:
+1 | let bad (x : int ref B.t_reexported @ contended) = use_uncontended x
+                                                                       ^
+Error: This value is "contended" but is expected to be "uncontended".
 |}]
 
 type 'a bad_reexport : immutable_data = 'a t = P : ('a, 'k) imm -> 'a bad_reexport
 [@@unsafe_allow_any_mode_crossing]
 [%%expect.error {|
-File "_", line 1, characters 0-34:
-Error: This variant or record definition does not match that of type 'a t
+Lines 1-2, characters 0-34:
+1 | type 'a bad_reexport : immutable_data = 'a t = P : ('a, 'k) imm -> 'a bad_reexport
+2 | [@@unsafe_allow_any_mode_crossing]
+Error: This variant or record definition does not match that of type "'a t"
        They have different unsafe mode crossing behavior:
        Both specify [@@unsafe_allow_any_mode_crossing], but their bounds are not equal
          the original has: mod forkable unyielding many stateless immutable
          portable contended with 'a
          but this has: mod forkable unyielding many stateless immutable
-         portable contended 
+         portable contended
 |}]
 
 type ('a, 'b) arity_2 : immutable_data with 'b = { x : 'a }
@@ -393,9 +414,11 @@ type ('a, 'b) arity_2 : immutable_data with 'b = { x : 'a }
 type ('a, 'b) bad_reexport_2 : immutable_data with 'a = ('a, 'b) arity_2 = { x : 'a }
 [@@unsafe_allow_any_mode_crossing]
 [%%expect.error {|
-File "_", line 1, characters 0-34:
+Lines 1-2, characters 0-34:
+1 | type ('a, 'b) bad_reexport_2 : immutable_data with 'a = ('a, 'b) arity_2 = { x : 'a }
+2 | [@@unsafe_allow_any_mode_crossing]
 Error: This variant or record definition does not match that of type
-         ('a, 'b) arity_2
+         "('a, 'b) arity_2"
        They have different unsafe mode crossing behavior:
        Both specify [@@unsafe_allow_any_mode_crossing], but their bounds are not equal
          the original has: mod forkable unyielding many stateless immutable
@@ -465,9 +488,12 @@ type 'a unsafe_corrupted
   : immutable_data with 'a @@ corrupted = 'a unsafe_shared = { x : 'a }
 [@@unsafe_allow_any_mode_crossing]
 [%%expect.error {|
-File "_", lines 1-2, characters 0-34:
+Lines 1-3, characters 0-34:
+1 | type 'a unsafe_corrupted
+2 |   : immutable_data with 'a @@ corrupted = 'a unsafe_shared = { x : 'a }
+3 | [@@unsafe_allow_any_mode_crossing]
 Error: This variant or record definition does not match that of type
-         'a unsafe_shared
+         "'a unsafe_shared"
        They have different unsafe mode crossing behavior:
        Both specify [@@unsafe_allow_any_mode_crossing], but their bounds are not equal
          the original has: mod forkable unyielding many stateless immutable

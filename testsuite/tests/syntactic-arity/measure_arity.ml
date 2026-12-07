@@ -31,13 +31,21 @@ let measure_arity f =
   | Arity d -> d
 ;;
 [%%expect.warn {|
-File "_", line 5, characters 4-13:
+Line 6, characters 4-13:
+6 |     f (ret 1);
+        ^^^^^^^^^
 Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
-File "_", line 6, characters 4-17:
+
+Line 7, characters 4-17:
+7 |     f (ret 2) bot;
+        ^^^^^^^^^^^^^
 Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
-File "_", line 7, characters 4-21:
+
+Line 8, characters 4-21:
+8 |     f (ret 3) bot bot;
+        ^^^^^^^^^^^^^^^^^
 Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
 |}]
@@ -164,13 +172,21 @@ let measure_arity f =
   | Arity arity -> arity
 ;;
 [%%expect.warn {|
-File "_", line 6, characters 4-24:
+Line 7, characters 4-24:
+7 |     go 1 (fun () -> f B);
+        ^^^^^^^^^^^^^^^^^^^^
 Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
-File "_", line 7, characters 4-26:
+
+Line 8, characters 4-26:
+8 |     go 2 (fun () -> f B B);
+        ^^^^^^^^^^^^^^^^^^^^^^
 Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
-File "_", line 8, characters 4-28:
+
+Line 9, characters 4-28:
+9 |     go 3 (fun () -> f B B B);
+        ^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
 |}]
@@ -180,9 +196,11 @@ val measure_arity : (t -> t -> t -> t -> 'a) -> int
 
 let unary A = assert false;;
 [%%expect.warn {|
-File "_", line 1, characters 10-11:
+Line 1, characters 10-11:
+1 | let unary A = assert false;;
+              ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
+  Here is an example of a case that is not matched: "(B|C)"
 |}];;
 let arity = measure_arity unary;;
 [%%expect.type {|
@@ -191,12 +209,17 @@ val arity : int
 
 let fun_lambda = fun A A -> assert false;;
 [%%expect.warn {|
-File "_", line 1, characters 23-24:
+Line 1, characters 23-24:
+1 | let fun_lambda = fun A A -> assert false;;
+                           ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
-File "_", line 1, characters 21-22:
+  Here is an example of a case that is not matched: "(B|C)"
+
+Line 1, characters 21-22:
+1 | let fun_lambda = fun A A -> assert false;;
+                         ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
+  Here is an example of a case that is not matched: "(B|C)"
 |}];;
 let arity = measure_arity fun_lambda;;
 [%%expect.type {|
@@ -205,12 +228,17 @@ val arity : int
 
 let nested_arity = fun A -> fun A -> assert false;;
 [%%expect.warn {|
-File "_", line 1, characters 32-33:
+Line 1, characters 32-33:
+1 | let nested_arity = fun A -> fun A -> assert false;;
+                                    ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
-File "_", line 1, characters 23-24:
+  Here is an example of a case that is not matched: "(B|C)"
+
+Line 1, characters 23-24:
+1 | let nested_arity = fun A -> fun A -> assert false;;
+                           ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
+  Here is an example of a case that is not matched: "(B|C)"
 |}];;
 let arity1 = measure_arity nested_arity;;
 let arity2 = measure_arity (nested_arity A);;
@@ -221,15 +249,23 @@ val arity2 : int
 let fun_lambda_with_function_body =
   fun A A -> function A -> assert false;;
 [%%expect.warn {|
-File "_", line 1, characters 13-39:
+Line 2, characters 13-39:
+2 |   fun A A -> function A -> assert false;;
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
-File "_", line 1, characters 8-9:
+  Here is an example of a case that is not matched: "(B|C)"
+
+Line 2, characters 8-9:
+2 |   fun A A -> function A -> assert false;;
+            ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
-File "_", line 1, characters 6-7:
+  Here is an example of a case that is not matched: "(B|C)"
+
+Line 2, characters 6-7:
+2 |   fun A A -> function A -> assert false;;
+          ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
+  Here is an example of a case that is not matched: "(B|C)"
 |}];;
 let arity = measure_arity fun_lambda_with_function_body;;
 [%%expect.type {|
@@ -239,15 +275,23 @@ val arity : int
 let function_body_single_case A A = function
   | A -> assert false;;
 [%%expect.warn {|
-File "_", line 1, characters 36-21:
+Lines 1-2, characters 36-21:
+1 | ....................................function
+2 |   | A -> assert false..
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
-File "_", line 1, characters 32-33:
+  Here is an example of a case that is not matched: "(B|C)"
+
+Line 1, characters 32-33:
+1 | let function_body_single_case A A = function
+                                    ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
-File "_", line 1, characters 30-31:
+  Here is an example of a case that is not matched: "(B|C)"
+
+Line 1, characters 30-31:
+1 | let function_body_single_case A A = function
+                                  ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
+  Here is an example of a case that is not matched: "(B|C)"
 |}];;
 let arity = measure_arity function_body_single_case;;
 [%%expect.type {|
@@ -257,15 +301,23 @@ val arity : int
 let function_body_constraint A A : _ = function
   | A -> assert false;;
 [%%expect.warn {|
-File "_", line 1, characters 39-21:
+Lines 1-2, characters 39-21:
+1 | .......................................function
+2 |   | A -> assert false..
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
-File "_", line 1, characters 31-32:
+  Here is an example of a case that is not matched: "(B|C)"
+
+Line 1, characters 31-32:
+1 | let function_body_constraint A A : _ = function
+                                   ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
-File "_", line 1, characters 29-30:
+  Here is an example of a case that is not matched: "(B|C)"
+
+Line 1, characters 29-30:
+1 | let function_body_constraint A A : _ = function
+                                 ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
+  Here is an example of a case that is not matched: "(B|C)"
 |}];;
 let arity = measure_arity function_body_constraint;;
 [%%expect.type {|
@@ -276,21 +328,36 @@ let function_body_multiple_cases A A = function
   | C -> (fun A -> assert false)
   | A -> (fun A -> assert false);;
 [%%expect.warn {|
-File "_", line 1, characters 14-15:
+Line 2, characters 14-15:
+2 |   | C -> (fun A -> assert false)
+                  ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
-File "_", line 2, characters 14-15:
+  Here is an example of a case that is not matched: "(B|C)"
+
+Line 3, characters 14-15:
+3 |   | A -> (fun A -> assert false);;
+                  ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
-File "_", lines 1-2, characters 39-32:
+  Here is an example of a case that is not matched: "(B|C)"
+
+Lines 1-3, characters 39-32:
+1 | .......................................function
+2 |   | C -> (fun A -> assert false)
+3 |   | A -> (fun A -> assert false)..
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: B
-File "_", line 1, characters 35-36:
+  Here is an example of a case that is not matched: "B"
+
+Line 1, characters 35-36:
+1 | let function_body_multiple_cases A A = function
+                                       ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
-File "_", line 1, characters 33-34:
+  Here is an example of a case that is not matched: "(B|C)"
+
+Line 1, characters 33-34:
+1 | let function_body_multiple_cases A A = function
+                                     ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
+  Here is an example of a case that is not matched: "(B|C)"
 |}];;
 let arity = measure_arity function_body_multiple_cases;;
 [%%expect.type {|
@@ -301,21 +368,36 @@ let function_body_constraint_multiple_cases A A : _ = function
   | C -> (fun A -> assert false)
   | A -> (fun A -> assert false)
 [%%expect.warn {|
-File "_", line 1, characters 14-15:
+Line 2, characters 14-15:
+2 |   | C -> (fun A -> assert false)
+                  ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
-File "_", line 2, characters 14-15:
+  Here is an example of a case that is not matched: "(B|C)"
+
+Line 3, characters 14-15:
+3 |   | A -> (fun A -> assert false)
+                  ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
-File "_", lines 1-2, characters 54-32:
+  Here is an example of a case that is not matched: "(B|C)"
+
+Lines 1-3, characters 54-32:
+1 | ......................................................function
+2 |   | C -> (fun A -> assert false)
+3 |   | A -> (fun A -> assert false)
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: B
-File "_", line 1, characters 46-47:
+  Here is an example of a case that is not matched: "B"
+
+Line 1, characters 46-47:
+1 | let function_body_constraint_multiple_cases A A : _ = function
+                                                  ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
-File "_", line 1, characters 44-45:
+  Here is an example of a case that is not matched: "(B|C)"
+
+Line 1, characters 44-45:
+1 | let function_body_constraint_multiple_cases A A : _ = function
+                                                ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
+  Here is an example of a case that is not matched: "(B|C)"
 |}]
 let arity = measure_arity function_body_constraint_multiple_cases
 [%%expect.type {|
@@ -326,21 +408,36 @@ let function_body_coercion A A :> _ = function
   | C -> (fun A -> assert false)
   | A -> (fun A -> assert false)
 [%%expect.warn {|
-File "_", line 1, characters 14-15:
+Line 2, characters 14-15:
+2 |   | C -> (fun A -> assert false)
+                  ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
-File "_", line 2, characters 14-15:
+  Here is an example of a case that is not matched: "(B|C)"
+
+Line 3, characters 14-15:
+3 |   | A -> (fun A -> assert false)
+                  ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
-File "_", lines 1-2, characters 38-32:
+  Here is an example of a case that is not matched: "(B|C)"
+
+Lines 1-3, characters 38-32:
+1 | ......................................function
+2 |   | C -> (fun A -> assert false)
+3 |   | A -> (fun A -> assert false)
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: B
-File "_", line 1, characters 29-30:
+  Here is an example of a case that is not matched: "B"
+
+Line 1, characters 29-30:
+1 | let function_body_coercion A A :> _ = function
+                                 ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
-File "_", line 1, characters 27-28:
+  Here is an example of a case that is not matched: "(B|C)"
+
+Line 1, characters 27-28:
+1 | let function_body_coercion A A :> _ = function
+                               ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
+  Here is an example of a case that is not matched: "(B|C)"
 |}]
 let arity = measure_arity function_body_coercion
 [%%expect.type {|
@@ -351,21 +448,36 @@ let function_body_coercion_constraint A A : _ :> _ = function
   | C -> (fun A -> assert false)
   | A -> (fun A -> assert false)
 [%%expect.warn {|
-File "_", line 1, characters 14-15:
+Line 2, characters 14-15:
+2 |   | C -> (fun A -> assert false)
+                  ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
-File "_", line 2, characters 14-15:
+  Here is an example of a case that is not matched: "(B|C)"
+
+Line 3, characters 14-15:
+3 |   | A -> (fun A -> assert false)
+                  ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
-File "_", lines 1-2, characters 53-32:
+  Here is an example of a case that is not matched: "(B|C)"
+
+Lines 1-3, characters 53-32:
+1 | .....................................................function
+2 |   | C -> (fun A -> assert false)
+3 |   | A -> (fun A -> assert false)
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: B
-File "_", line 1, characters 40-41:
+  Here is an example of a case that is not matched: "B"
+
+Line 1, characters 40-41:
+1 | let function_body_coercion_constraint A A : _ :> _ = function
+                                            ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
-File "_", line 1, characters 38-39:
+  Here is an example of a case that is not matched: "(B|C)"
+
+Line 1, characters 38-39:
+1 | let function_body_coercion_constraint A A : _ :> _ = function
+                                          ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
+  Here is an example of a case that is not matched: "(B|C)"
 |}]
 let arity = measure_arity function_body_coercion_constraint
 [%%expect.type {|
@@ -378,21 +490,36 @@ let partial_application A A = function
   | C -> (fun A -> assert false)
   | A -> (fun A -> assert false)
 [%%expect.warn {|
-File "_", line 1, characters 14-15:
+Line 2, characters 14-15:
+2 |   | C -> (fun A -> assert false)
+                  ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
-File "_", line 2, characters 14-15:
+  Here is an example of a case that is not matched: "(B|C)"
+
+Line 3, characters 14-15:
+3 |   | A -> (fun A -> assert false)
+                  ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
-File "_", lines 1-2, characters 30-32:
+  Here is an example of a case that is not matched: "(B|C)"
+
+Lines 1-3, characters 30-32:
+1 | ..............................function
+2 |   | C -> (fun A -> assert false)
+3 |   | A -> (fun A -> assert false)
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: B
-File "_", line 1, characters 26-27:
+  Here is an example of a case that is not matched: "B"
+
+Line 1, characters 26-27:
+1 | let partial_application A A = function
+                              ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
-File "_", line 1, characters 24-25:
+  Here is an example of a case that is not matched: "(B|C)"
+
+Line 1, characters 24-25:
+1 | let partial_application A A = function
+                            ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
+  Here is an example of a case that is not matched: "(B|C)"
 |}]
 let arity1 = measure_arity partial_application
 let arity2 = measure_arity (partial_application A)
@@ -403,39 +530,59 @@ val arity2 : int
 (* newtype doesn't interrupt arity *)
 let f1 (type a) A A = (assert false : a)
 [%%expect.warn {|
-File "_", line 1, characters 18-19:
+Line 1, characters 18-19:
+1 | let f1 (type a) A A = (assert false : a)
+                      ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
-File "_", line 1, characters 16-17:
+  Here is an example of a case that is not matched: "(B|C)"
+
+Line 1, characters 16-17:
+1 | let f1 (type a) A A = (assert false : a)
+                    ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
+  Here is an example of a case that is not matched: "(B|C)"
 |}]
 let f2 A (type a) A = (assert false : a)
 [%%expect.warn {|
-File "_", line 1, characters 18-19:
+Line 1, characters 18-19:
+1 | let f2 A (type a) A = (assert false : a)
+                      ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
-File "_", line 1, characters 7-8:
+  Here is an example of a case that is not matched: "(B|C)"
+
+Line 1, characters 7-8:
+1 | let f2 A (type a) A = (assert false : a)
+           ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
+  Here is an example of a case that is not matched: "(B|C)"
 |}]
 let f3 A A (type a) = (assert false : a)
 [%%expect.warn {|
-File "_", line 1, characters 9-10:
+Line 1, characters 9-10:
+1 | let f3 A A (type a) = (assert false : a)
+             ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
-File "_", line 1, characters 7-8:
+  Here is an example of a case that is not matched: "(B|C)"
+
+Line 1, characters 7-8:
+1 | let f3 A A (type a) = (assert false : a)
+           ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
+  Here is an example of a case that is not matched: "(B|C)"
 |}]
 let f4  (type a a) A (type a a) A (type a a) = assert false
 [%%expect.warn {|
-File "_", line 1, characters 32-33:
+Line 1, characters 32-33:
+1 | let f4  (type a a) A (type a a) A (type a a) = assert false
+                                    ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
-File "_", line 1, characters 19-20:
+  Here is an example of a case that is not matched: "(B|C)"
+
+Line 1, characters 19-20:
+1 | let f4  (type a a) A (type a a) A (type a a) = assert false
+                       ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (B|C)
+  Here is an example of a case that is not matched: "(B|C)"
 |}]
 let arity1 = measure_arity f1
 let arity2 = measure_arity f2

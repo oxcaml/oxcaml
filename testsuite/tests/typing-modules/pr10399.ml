@@ -18,7 +18,14 @@ end = struct
   let o = new c
 end
 [%%expect.error {|
-File "_", lines 6-12, characters 6-3:
+Lines 7-13, characters 6-3:
+ 7 | ......struct
+ 8 |   type t = < x : int >
+ 9 |
+10 |   class c = object method x = 3 method y = true end
+11 |
+12 |   let o = new c
+13 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -33,8 +40,6 @@ Error: Signature mismatch:
            val o : t
          end
        Values do not match: val o : c is not included in val o : t
-       The type c is not compatible with the type t
-       The second object type has no method y
-       File "<phrase_0>", line 5, characters 2-11: Expected declaration
-       File "<phrase_0>", line 11, characters 6-7: Actual declaration
+       The type "c" is not compatible with the type "t"
+       The second object type has no method "y"
 |}]

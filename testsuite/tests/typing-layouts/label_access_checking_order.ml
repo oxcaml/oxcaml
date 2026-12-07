@@ -21,7 +21,9 @@ val set_int : int t -> int -> unit
    field must be representable *)
 let set (type a : any) (r : a t) = r.v <- assert false
 [%%expect.error {|
-File "_", line 1, characters 35-54:
+Line 1, characters 35-54:
+1 | let set (type a : any) (r : a t) = r.v <- assert false
+                                       ^^^^^^^^^^^^^^^^^^^
 Error: Record element types must have a representable layout.
        The layout of a is any
          because of the annotation on the abstract type declaration for a.
@@ -33,8 +35,10 @@ Error: Record element types must have a representable layout.
    undetermined-representation error *)
 let set_bad (type a : any) (r : a t) = r.v <- "hello"
 [%%expect.error {|
-File "_", line 1, characters 46-53:
-Error: This constant has type string but an expression was expected of type a
+Line 1, characters 46-53:
+1 | let set_bad (type a : any) (r : a t) = r.v <- "hello"
+                                                  ^^^^^^^
+Error: This constant has type "string" but an expression was expected of type "a"
 |}]
 
 (* Atomic fields may be declared in a record whose representation is
@@ -47,7 +51,9 @@ type ('a : any) u = { mutable n : int [@atomic]; y : 'a; }
 (* [%atomic.loc] requires a determined layout *)
 let atomic_loc_bad (type a : any) (r : a u) = [%atomic.loc r.n]
 [%%expect.error {|
-File "_", line 1, characters 46-63:
+Line 1, characters 46-63:
+1 | let atomic_loc_bad (type a : any) (r : a u) = [%atomic.loc r.n]
+                                                  ^^^^^^^^^^^^^^^^^
 Error: Record element types must have a representable layout.
        The layout of a/2 is any
          because of the annotation on the abstract type declaration for a.

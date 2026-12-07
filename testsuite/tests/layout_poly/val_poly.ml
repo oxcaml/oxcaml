@@ -38,12 +38,14 @@ module type T = sig
   val bar : layout_ x y. ('a : x) ('b : y). 'a t * 'b t -> unit
 end
 [%%expect.error {|
-File "_", line 2, characters 44-46:
-Error: This type ('a : x) should be an instance of type ('b : value)
+Line 3, characters 44-46:
+3 |   val bar : layout_ x y. ('a : x) ('b : y). 'a t * 'b t -> unit
+                                                ^^
+Error: This type "('a : x)" should be an instance of type "('b : value)"
        The layout of 'a is the abstract kind x
          because of the annotation on the universal variable 'a.
        But the layout of 'a must overlap with value
-         because of the definition of t at file "<phrase_3>", line 1, characters 2-21.
+         because of the definition of t at line 2, characters 2-21.
 |}]
 
 (* implementation has more variables than the interface *)
@@ -123,7 +125,9 @@ end @ static) : sig
   val f : layout_ x. ('a : x). 'a -> 'a
 end = M
 [%%expect.error {|
-File "_", line 4, characters 6-7:
+Line 5, characters 6-7:
+5 | end = M
+          ^
 Error: Signature mismatch:
        Modules do not match:
          sig val f : 'a -> 'a end
@@ -133,13 +137,11 @@ Error: Signature mismatch:
          val f : 'a -> 'a
        is not included in
          val poly_ f : 'a -> 'a
-       The type 'a -> 'a is not compatible with the type 'b -> 'b
+       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
        The layout of 'a is value_or_null
-         because of the definition of f at file "<phrase_10>", line 3, characters 2-39.
+         because of the definition of f at line 4, characters 2-39.
        But the layout of 'a must be a sublayout of value
-         because of the definition of f at file "<phrase_10>", line 1, characters 2-18.
-       File "<phrase_10>", line 3, characters 2-39: Expected declaration
-       File "<phrase_10>", line 1, characters 2-18: Actual declaration
+         because of the definition of f at line 2, characters 2-18.
 |}]
 
 module F_value_inst (M : sig
@@ -159,7 +161,9 @@ end @ static) : sig
   val f : layout_ x. ('a : x separable non_null). 'a -> 'a
 end = M
 [%%expect.error {|
-File "_", line 4, characters 6-7:
+Line 5, characters 6-7:
+5 | end = M
+          ^
 Error: Signature mismatch:
        Modules do not match:
          sig val f : 'a -> 'a end
@@ -169,13 +173,11 @@ Error: Signature mismatch:
          val f : 'a -> 'a
        is not included in
          val poly_ f : 'a -> 'a
-       The type 'a -> 'a is not compatible with the type 'b -> 'b
+       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
        The kind of 'a is value
-         because of the definition of f at file "<phrase_12>", line 3, characters 2-58.
+         because of the definition of f at line 4, characters 2-58.
        But the kind of 'a must be a subkind of value
-         because of the definition of f at file "<phrase_12>", line 1, characters 2-18.
-       File "<phrase_12>", line 3, characters 2-58: Expected declaration
-       File "<phrase_12>", line 1, characters 2-18: Actual declaration
+         because of the definition of f at line 2, characters 2-18.
 |}]
 
 module F_bits64_inst (M : sig
@@ -195,7 +197,9 @@ end @ static) : sig
   val f : layout_ x. ('a : x). 'a -> 'a
 end = M
 [%%expect.error {|
-File "_", line 4, characters 6-7:
+Line 5, characters 6-7:
+5 | end = M
+          ^
 Error: Signature mismatch:
        Modules do not match:
          sig val f : ('a : bits64). 'a -> 'a end
@@ -205,13 +209,11 @@ Error: Signature mismatch:
          val f : ('a : bits64). 'a -> 'a
        is not included in
          val poly_ f : 'a -> 'a
-       The type 'a -> 'a is not compatible with the type 'b -> 'b
+       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
        The kind of 'a is bits64
-         because of the definition of f at file "<phrase_14>", line 3, characters 2-39.
+         because of the definition of f at line 4, characters 2-39.
        But the kind of 'a must be a subkind of bits64
-         because of the definition of f at file "<phrase_14>", line 1, characters 2-33.
-       File "<phrase_14>", line 3, characters 2-39: Expected declaration
-       File "<phrase_14>", line 1, characters 2-33: Actual declaration
+         because of the definition of f at line 2, characters 2-33.
 |}]
 
 (* sort variables cannot instantiate to [any] *)
@@ -221,7 +223,9 @@ end @ static) : sig
   val f : ('a : any). 'a -> 'a
 end = M
 [%%expect.error {|
-File "_", line 4, characters 6-7:
+Line 5, characters 6-7:
+5 | end = M
+          ^
 Error: Signature mismatch:
        Modules do not match:
          sig val poly_ f : 'a -> 'a end
@@ -231,13 +235,11 @@ Error: Signature mismatch:
          val poly_ f : 'a -> 'a
        is not included in
          val f : ('a : any). 'a -> 'a
-       The type 'a -> 'a is not compatible with the type 'b -> 'b
+       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
        The layout of 'a is any
-         because of the definition of f at file "<phrase_15>", line 3, characters 2-30.
+         because of the definition of f at line 4, characters 2-30.
        But the layout of 'a must be a value layout
-         because of the definition of f at file "<phrase_15>", line 1, characters 2-39.
-       File "<phrase_15>", line 3, characters 2-30: Expected declaration
-       File "<phrase_15>", line 1, characters 2-39: Actual declaration
+         because of the definition of f at line 2, characters 2-39.
 |}]
 
 (* [any]-bounded variables can be used to generalize over all layouts *)
@@ -295,7 +297,9 @@ end @ static) :  sig
   val f : layout_ p q. ('a : q) ('b : p). 'a -> 'b
 end = M
 [%%expect.error {|
-File "_", line 4, characters 6-7:
+Line 5, characters 6-7:
+5 | end = M
+          ^
 Error: Coercing this module constructs a new layout-polymorphic value,
        which is not supported yet.
 |}]
@@ -308,20 +312,26 @@ module FO3 :
 (* layout_ in a general type annotation is not yet supported *)
 let _ = (fun (x : layout_ a. ('t : a). 't) -> x)
 [%%expect.error {|
-File "_", line 1, characters 18-41:
+Line 1, characters 18-41:
+1 | let _ = (fun (x : layout_ a. ('t : a). 't) -> x)
+                      ^^^^^^^^^^^^^^^^^^^^^^^
 Error: Layout polymorphism is not supported in term-level type annotations
 |}]
 
 let f : layout_ a. ('t : a). 't -> 't = fun x -> x
 [%%expect.error {|
-File "_", line 1, characters 8-37:
+Line 1, characters 8-37:
+1 | let f : layout_ a. ('t : a). 't -> 't = fun x -> x
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Layout polymorphism is not supported in term-level type annotations
 |}]
 
 (* layout_ in a record field type is not yet supported *)
 type t = { id : layout_ k. ('a : k). 'a -> 'a }
 [%%expect.error {|
-File "_", line 1, characters 16-45:
+Line 1, characters 16-45:
+1 | type t = { id : layout_ k. ('a : k). 'a -> 'a }
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Layout polymorphism is not supported in term-level type annotations
 |}]
 
@@ -369,7 +379,9 @@ end) : sig
   val bar : layout_ x. ('a : x) ('b : x). 'a -> 'b
 end = M
 [%%expect.error {|
-File "_", line 4, characters 6-7:
+Line 5, characters 6-7:
+5 | end = M
+          ^
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -381,13 +393,11 @@ Error: Signature mismatch:
          val bar : layout_ l. ('a : l mod contended) ('b : l). 'a -> 'b
        is not included in
          val bar : layout_ l. ('a : l) ('b : l). 'a -> 'b
-       The type 'a -> 'b is not compatible with the type 'c -> 'd
+       The type "'a -> 'b" is not compatible with the type "'c -> 'd"
        The kind of 'a is <genvar>
-         because of the definition of bar at file "<phrase_27>", line 3, characters 2-50.
+         because of the definition of bar at line 4, characters 2-50.
        But the kind of 'a must be a subkind of <genvar> mod contended
-         because of the definition of bar at file "<phrase_27>", line 1, characters 2-64.
-       File "<phrase_27>", line 3, characters 2-50: Expected declaration
-       File "<phrase_27>", line 1, characters 2-64: Actual declaration
+         because of the definition of bar at line 2, characters 2-64.
 |}]
 
 
@@ -408,7 +418,9 @@ end) : sig
   val bar : layout_ x. ('a : x mod contended) ('b : x). 'a -> 'b
 end = M
 [%%expect.error {|
-File "_", line 4, characters 6-7:
+Line 5, characters 6-7:
+5 | end = M
+          ^
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -425,13 +437,11 @@ Error: Signature mismatch:
            layout_ l. ('a : l mod contended) ('b : l mod contended). 'a -> 'b
        is not included in
          val bar : layout_ l. ('a : l mod contended) ('b : l). 'a -> 'b
-       The type 'a -> 'b is not compatible with the type 'a -> 'c
+       The type "'a -> 'b" is not compatible with the type "'a -> 'c"
        The kind of 'a is <genvar>
-         because of the definition of bar at file "<phrase_29>", line 3, characters 2-64.
+         because of the definition of bar at line 4, characters 2-64.
        But the kind of 'a must be a subkind of <genvar> mod contended
-         because of the definition of bar at file "<phrase_29>", line 1, characters 2-78.
-       File "<phrase_29>", line 3, characters 2-64: Expected declaration
-       File "<phrase_29>", line 1, characters 2-78: Actual declaration
+         because of the definition of bar at line 2, characters 2-78.
 |}]
 
 module F (M : sig
@@ -467,7 +477,9 @@ module type S = sig
   val poly_ foo2 : 'a 'b. 'a -> 'b -> #('a * 'b)
 end
 [%%expect.warn {|
-File "_", line 1, characters 19-48:
+Line 2, characters 19-48:
+2 |   val poly_ foo2 : 'a 'b. 'a -> 'b -> #('a * 'b)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 219: This value description has no layout-polymorphic type variables,
   so "poly_" has no effect. Consider using a regular "val" instead.
 |}]
@@ -500,9 +512,11 @@ module type S = sig
   val poly_ bar : layout_ x. ('b : x). 'a -> 'b -> #('a * 'b)
 end
 [%%expect.error {|
-File "_", line 1, characters 18-61:
-Error: The layout_ keyword is not supported inside layout-polymorphic
-       value descriptions introduced using val poly_.
+Line 2, characters 18-61:
+2 |   val poly_ bar : layout_ x. ('b : x). 'a -> 'b -> #('a * 'b)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The "layout_" keyword is not supported inside layout-polymorphic
+       value descriptions introduced using "val poly_".
 |}]
 
 (* Interaction with type variables that are explicitly constrained. *)
@@ -540,7 +554,9 @@ module type S = sig
   val poly_ baz4 : ('a : immediate) 'b 'c. 'b -> #('a * 'c) -> #('b * 'a * 'c)
 end
 [%%expect.warn {|
-File "_", line 1, characters 19-78:
+Line 2, characters 19-78:
+2 |   val poly_ baz4 : ('a : immediate) 'b 'c. 'b -> #('a * 'c) -> #('b * 'a * 'c)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 219: This value description has no layout-polymorphic type variables,
   so "poly_" has no effect. Consider using a regular "val" instead.
 |}]
@@ -628,7 +644,9 @@ module type S = sig
   val f : layout_ l. ('a : value & l). 'a -> 'a
 end
 [%%expect.error {|
-File "_", line 1, characters 27-36:
+Line 2, characters 27-36:
+2 |   val f : layout_ l. ('a : value & l). 'a -> 'a
+                               ^^^^^^^^^
 Error: Abstract kinds are not yet supported in products.
 |}]
 
@@ -663,6 +681,8 @@ module type Class = module type of struct
   class c = let poly_ id x = x in object end
 end
 [%%expect.error {|
-File "_", line 1, characters 12-30:
+Line 2, characters 12-30:
+2 |   class c = let poly_ id x = x in object end
+                ^^^^^^^^^^^^^^^^^^
 Error: Defining layout-polymorphic values is not yet supported in classes.
 |}]

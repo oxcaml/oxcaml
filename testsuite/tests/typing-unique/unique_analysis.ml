@@ -52,10 +52,14 @@ val branching : bool -> box
 
 let sequence (x @ unique) = (let y = x in (x, y) : @ unique)
 [%%expect.error {|
-File "_", line 1, characters 46-47:
+Line 1, characters 46-47:
+1 | let sequence (x @ unique) = (let y = x in (x, y) : @ unique)
+                                                  ^
 Error: This value is used here, but it is also being used as unique at:
-File "_", line 1, characters 43-44:
-  
+Line 1, characters 43-44:
+1 | let sequence (x @ unique) = (let y = x in (x, y) : @ unique)
+                                               ^
+
 |}]
 
 let sequence =
@@ -73,10 +77,14 @@ let sequence =
   let t = update r in
   t
 [%%expect.error {|
-File "_", line 3, characters 17-18:
+Line 4, characters 17-18:
+4 |   let t = update r in
+                     ^
 Error: This value is used here, but it has already been used as unique at:
-File "_", line 2, characters 18-19:
-  
+Line 3, characters 18-19:
+3 |   let _s = update r in
+                      ^
+
 |}]
 
 let children_unique (xs : float list @ unique) =
@@ -108,11 +116,15 @@ let dup_child (fs : 'a list @ unique) =
   | [] -> ([], [])
   | x :: xs as gs -> ((gs : @ unique)), xs
 [%%expect.error {|
-File "_", line 3, characters 40-42:
+Line 4, characters 40-42:
+4 |   | x :: xs as gs -> ((gs : @ unique)), xs
+                                            ^^
 Error: This value is used here,
        but it is part of a value that is also being used as unique at:
-File "_", line 3, characters 21-38:
-  
+Line 4, characters 21-38:
+4 |   | x :: xs as gs -> ((gs : @ unique)), xs
+                         ^^^^^^^^^^^^^^^^^
+
 |}]
 
 let dup_child (fs : 'a list @ unique) =
@@ -120,33 +132,45 @@ let dup_child (fs : 'a list @ unique) =
   | [] -> ([], [])
   | x :: xs as gs -> gs, (xs : @ unique)
 [%%expect.error {|
-File "_", line 3, characters 25-40:
+Line 4, characters 25-40:
+4 |   | x :: xs as gs -> gs, (xs : @ unique)
+                             ^^^^^^^^^^^^^^^
 Error: This value is used here as unique,
        but it is part of a value that is also being used at:
-File "_", line 3, characters 21-23:
-  
+Line 4, characters 21-23:
+4 |   | x :: xs as gs -> gs, (xs : @ unique)
+                         ^^
+
 |}]
 let dup_child (fs : 'a list @ unique) =
   match fs with
   | [] -> ([], [])
   | x :: xs as gs -> ((xs : @ unique)), gs
 [%%expect.error {|
-File "_", line 3, characters 40-42:
+Line 4, characters 40-42:
+4 |   | x :: xs as gs -> ((xs : @ unique)), gs
+                                            ^^
 Error: This value is used here,
        but part of it is also being used as unique at:
-File "_", line 3, characters 21-38:
-  
+Line 4, characters 21-38:
+4 |   | x :: xs as gs -> ((xs : @ unique)), gs
+                         ^^^^^^^^^^^^^^^^^
+
 |}]
 let dup_child (fs : 'a list @ unique) =
   match fs with
   | [] -> ([], [])
   | x :: xs as gs -> xs, (gs : @ unique)
 [%%expect.error {|
-File "_", line 3, characters 25-40:
+Line 4, characters 25-40:
+4 |   | x :: xs as gs -> xs, (gs : @ unique)
+                             ^^^^^^^^^^^^^^^
 Error: This value is used here as unique,
        but part of it is also being used at:
-File "_", line 3, characters 21-23:
-  
+Line 4, characters 21-23:
+4 |   | x :: xs as gs -> xs, (gs : @ unique)
+                         ^^
+
 |}]
 
 
@@ -156,11 +180,13 @@ let or_patterns1 : float list @ unique -> float list -> float =
   | z :: _, _ | _, z :: _ -> (z : @ unique)
   | _, _ -> 42.0
 [%%expect.error {|
-File "_", line 2, characters 30-31:
-Error: This value is aliased
-         because it is contained (via constructor ::) in the value at file "<phrase_18>", line 2, characters 19-25
-         which is aliased.
-       However, the highlighted expression is expected to be unique.
+Line 3, characters 30-31:
+3 |   | z :: _, _ | _, z :: _ -> (z : @ unique)
+                                  ^
+Error: This value is "aliased"
+         because it is contained (via constructor "::") in the value at line 3, characters 19-25
+         which is "aliased".
+       However, the highlighted expression is expected to be "unique".
 |}]
 
 let or_patterns2 : float list -> float list @ unique -> float =
@@ -168,11 +194,13 @@ let or_patterns2 : float list -> float list @ unique -> float =
   | z :: _, _ | _, z :: _ -> (z : @ unique)
   | _, _ -> 42.0
 [%%expect.error {|
-File "_", line 2, characters 30-31:
-Error: This value is aliased
-         because it is contained (via constructor ::) in the value at file "<phrase_19>", line 2, characters 4-10
-         which is aliased.
-       However, the highlighted expression is expected to be unique.
+Line 3, characters 30-31:
+3 |   | z :: _, _ | _, z :: _ -> (z : @ unique)
+                                  ^
+Error: This value is "aliased"
+         because it is contained (via constructor "::") in the value at line 3, characters 4-10
+         which is "aliased".
+       However, the highlighted expression is expected to be "unique".
 |}]
 
 let or_patterns3 p =
@@ -180,10 +208,14 @@ let or_patterns3 p =
   match p, x, y with
   | true, z, _ | false, _, z -> let _ = unique_id z in unique_id y
 [%%expect.error {|
-File "_", line 3, characters 65-66:
+Line 4, characters 65-66:
+4 |   | true, z, _ | false, _, z -> let _ = unique_id z in unique_id y
+                                                                     ^
 Error: This value is used here, but it has already been used as unique at:
-File "_", line 3, characters 50-51:
-  
+Line 4, characters 50-51:
+4 |   | true, z, _ | false, _, z -> let _ = unique_id z in unique_id y
+                                                      ^
+
 |}]
 
 let or_patterns4 p =
@@ -199,10 +231,14 @@ let or_patterns5 p =
   match p, x, y with
   | true, z, _ | false, _, z -> let _ = unique_id z in unique_id x
 [%%expect.error {|
-File "_", line 3, characters 65-66:
+Line 4, characters 65-66:
+4 |   | true, z, _ | false, _, z -> let _ = unique_id z in unique_id x
+                                                                     ^
 Error: This value is used here, but it has already been used as unique at:
-File "_", line 3, characters 50-51:
-  
+Line 4, characters 50-51:
+4 |   | true, z, _ | false, _, z -> let _ = unique_id z in unique_id x
+                                                      ^
+
 |}]
 
 let mark_top_aliased =
@@ -213,11 +249,15 @@ let mark_top_aliased =
       (xx : @ unique)
   | [] -> []
 [%%expect.error {|
-File "_", line 5, characters 6-21:
+Line 6, characters 6-21:
+6 |       (xx : @ unique)
+          ^^^^^^^^^^^^^^^
 Error: This value is used here,
        but it is part of a value that has already been used as unique at:
-File "_", line 4, characters 24-26:
-  
+Line 5, characters 24-26:
+5 |       let _ = unique_id xs in
+                            ^^
+
 |}]
 
 let mark_top_aliased =
@@ -227,11 +267,15 @@ let mark_top_aliased =
   | x :: xx -> (xx : @ unique)
   | [] -> []
 [%%expect.error {|
-File "_", line 4, characters 4-11:
+Line 5, characters 4-11:
+5 |   | x :: xx -> (xx : @ unique)
+        ^^^^^^^
 Error: This value is read from here,
        but it has already been used as unique at:
-File "_", line 2, characters 20-22:
-  
+Line 3, characters 20-22:
+3 |   let _ = unique_id xs in
+                        ^^
+
 |}]
 
 let mark_aliased_in_one_branch b x =
@@ -269,11 +313,15 @@ let expr_tuple_match f x y =
   match f x, y with
   | (a, b) as t, c -> let d = unique_id t in ((a, d) : @ unique)
 [%%expect.error {|
-File "_", line 2, characters 47-48:
+Line 3, characters 47-48:
+3 |   | (a, b) as t, c -> let d = unique_id t in ((a, d) : @ unique)
+                                                   ^
 Error: This value is used here,
        but it is part of a value that has already been used as unique at:
-File "_", line 2, characters 40-41:
-  
+Line 3, characters 40-41:
+3 |   | (a, b) as t, c -> let d = unique_id t in ((a, d) : @ unique)
+                                            ^
+
 |}]
 
 let tuple_parent_marked a b =
@@ -292,10 +340,14 @@ let tuple_parent_marked a b =
   | (true, b') -> unique_id b'
   | (false, b') as _t -> aliased_id b'
 [%%expect.error {|
-File "_", line 2, characters 28-30:
+Line 3, characters 28-30:
+3 |   | (true, b') -> unique_id b'
+                                ^^
 Error: This value is used here, but it has already been used as unique at:
-File "_", line 1, characters 12-13:
-  
+Line 2, characters 12-13:
+2 |   match (a, b) with
+                ^
+
 |}]
 
 let tuple_parent_marked a b =
@@ -303,10 +355,14 @@ let tuple_parent_marked a b =
   | (false, b) as _t -> aliased_id b
   | (true, b) -> unique_id b
 [%%expect.error {|
-File "_", line 3, characters 27-28:
+Line 4, characters 27-28:
+4 |   | (true, b) -> unique_id b
+                               ^
 Error: This value is used here, but it has already been used as unique at:
-File "_", line 1, characters 12-13:
-  
+Line 2, characters 12-13:
+2 |   match (a, b) with
+                ^
+
 |}]
 
 let unique_match_on a b =
@@ -324,22 +380,30 @@ let match_function : ('a * 'b) @ unique -> 'a * ('a * 'b) =
   function
   | (a, b) as t -> ((a, t) : @ unique)
 [%%expect.error {|
-File "_", line 2, characters 24-25:
+Line 3, characters 24-25:
+3 |   | (a, b) as t -> ((a, t) : @ unique)
+                            ^
 Error: This value is used here,
        but part of it is also being used as unique at:
-File "_", line 2, characters 21-22:
-  
+Line 3, characters 21-22:
+3 |   | (a, b) as t -> ((a, t) : @ unique)
+                         ^
+
 |}]
 
 let tuple_parent_marked a b =
   match (a, b) with
   | ((_, a), b) as t -> ((a, t) : @ unique)
 [%%expect.error {|
-File "_", line 2, characters 29-30:
+Line 3, characters 29-30:
+3 |   | ((_, a), b) as t -> ((a, t) : @ unique)
+                                 ^
 Error: This value is used here,
        but part of it is also being used as unique at:
-File "_", line 2, characters 26-27:
-  
+Line 3, characters 26-27:
+3 |   | ((_, a), b) as t -> ((a, t) : @ unique)
+                              ^
+
 |}]
 
 (* CR-someday anlorenzen: This one shouldn't fail in a more clever analysis. *)
@@ -347,10 +411,14 @@ let or_patterns6 flag f x y =
   match flag, f x, y with
   | true, a, (_, b) | false, b, (_, a) -> (unique_id a, unique_id b)
 [%%expect.error {|
-File "_", line 2, characters 66-67:
+Line 3, characters 66-67:
+3 |   | true, a, (_, b) | false, b, (_, a) -> (unique_id a, unique_id b)
+                                                                      ^
 Error: This value is used here, but it is also being used as unique at:
-File "_", line 2, characters 53-54:
-  
+Line 3, characters 53-54:
+3 |   | true, a, (_, b) | false, b, (_, a) -> (unique_id a, unique_id b)
+                                                         ^
+
 |}]
 
 
@@ -372,10 +440,14 @@ let record_mode_vars (p : point) =
   let y = (p.x, p.y) in
   (x, y, (p.z : @ unique))
 [%%expect.error {|
-File "_", line 2, characters 11-14:
+Line 3, characters 11-14:
+3 |   let y = (p.x, p.y) in
+               ^^^
 Error: This value is used here, but it has already been used as unique at:
-File "_", line 1, characters 20-23:
-  
+Line 2, characters 20-23:
+2 |   let x = unique_id p.x in
+                        ^^^
+
 |}]
 
 let record_mode_vars (p : point) =
@@ -383,10 +455,14 @@ let record_mode_vars (p : point) =
   let x = unique_id p.x in
   (x, y, (p.z : @ unique))
 [%%expect.error {|
-File "_", line 2, characters 20-23:
+Line 3, characters 20-23:
+3 |   let x = unique_id p.x in
+                        ^^^
 Error: This value is used here as unique, but it has already been used at:
-File "_", line 1, characters 11-14:
-  
+Line 2, characters 11-14:
+2 |   let y = (p.x, p.y) in
+               ^^^
+
 |}]
 
 (* testing Texp_function; closure over implicit borrowing *)
@@ -397,11 +473,15 @@ let foo () =
    in
   unique_id r
 [%%expect.error {|
-File "_", line 5, characters 12-13:
+Line 6, characters 12-13:
+6 |   unique_id r
+                ^
 Error: This value is used here as unique,
        but it has already been read from in a closure that might be called later at:
-File "_", line 3, characters 6-20:
-  
+Line 4, characters 6-20:
+4 |     | {dim; x; y; z} -> ()
+          ^^^^^^^^^^^^^^
+
 |}]
 
 (* not closing over is fine *)
@@ -420,11 +500,15 @@ let foo () =
   let _l = lazy (r.z) in
   unique_id r
 [%%expect.error {|
-File "_", line 3, characters 12-13:
+Line 4, characters 12-13:
+4 |   unique_id r
+                ^
 Error: This value is used here as unique,
        but it has already been read from in a closure that might be called later at:
-File "_", line 2, characters 17-18:
-  
+Line 3, characters 17-18:
+3 |   let _l = lazy (r.z) in
+                     ^
+
 |}]
 
 
@@ -441,11 +525,15 @@ let foo () =
   ignore (unique_id x);
   x.a <- "olleh"
 [%%expect.error {|
-File "_", line 3, characters 2-3:
+Line 4, characters 2-3:
+4 |   x.a <- "olleh"
+      ^
 Error: This value is written to here,
        but it has already been used as unique at:
-File "_", line 2, characters 20-21:
-  
+Line 3, characters 20-21:
+3 |   ignore (unique_id x);
+                        ^
+
 |}]
 
 let foo () =
@@ -509,11 +597,15 @@ let foo () =
   ignore_once r.x;
   ignore_once r;
 [%%expect.error {|
-File "_", line 3, characters 14-15:
+Line 4, characters 14-15:
+4 |   ignore_once r;
+                  ^
 Error: This value is used here,
        but part of it is defined as once and has already been used at:
-File "_", line 2, characters 14-17:
-  
+Line 3, characters 14-17:
+3 |   ignore_once r.x;
+                  ^^^
+
 |}]
 (* CR aspsmith: This should not be accepted *)
 
@@ -523,11 +615,15 @@ let foo () =
   (* doesn't work for normal fields *)
   ignore (unique_id r)
 [%%expect.error {|
-File "_", line 4, characters 20-21:
+Line 5, characters 20-21:
+5 |   ignore (unique_id r)
+                        ^
 Error: This value is used here as unique,
        but part of it has already been used at:
-File "_", line 2, characters 21-24:
-  
+Line 3, characters 21-24:
+3 |   ignore (aliased_id r.x);
+                         ^^^
+
 |}]
 
 (* testing record update in the presense of modalities *)
@@ -546,11 +642,15 @@ let foo () =
   (* r.x has been used unique; in the following we will use r as unique *)
   ignore (unique_id r)
 [%%expect.error {|
-File "_", line 4, characters 20-21:
+Line 5, characters 20-21:
+5 |   ignore (unique_id r)
+                        ^
 Error: This value is used here,
        but part of it has already been used as unique at:
-File "_", line 2, characters 12-13:
-  
+Line 3, characters 12-13:
+3 |   ignore (({r with y = Value.mk ()} : @ unique));
+                ^
+
 |}]
 
 (* testing modalities in constructors *)
@@ -586,11 +686,15 @@ let foo () =
   ignore_once x;
   ignore_once r;
 [%%expect.error {|
-File "_", line 4, characters 14-15:
+Line 5, characters 14-15:
+5 |   ignore_once r;
+                  ^
 Error: This value is used here,
        but part of it is defined as once and has already been used at:
-File "_", line 3, characters 14-15:
-  
+Line 4, characters 14-15:
+4 |   ignore_once x;
+                  ^
+
 |}]
 (* CR aspsmith: This should not be accepted *)
 
@@ -601,11 +705,15 @@ let foo () =
   (* doesn't work for normal fields *)
   ignore (unique_id r)
 [%%expect.error {|
-File "_", line 5, characters 20-21:
+Line 6, characters 20-21:
+6 |   ignore (unique_id r)
+                        ^
 Error: This value is used here as unique,
        but part of it has already been used at:
-File "_", line 3, characters 21-22:
-  
+Line 4, characters 21-22:
+4 |   ignore (aliased_id x);
+                         ^
+
 |}]
 
 (* updating record at least reads the memory_address of the record *)
@@ -615,16 +723,22 @@ let foo () =
   ignore (unique_id r);
   ignore ({r with x = "hello again"; y = "world again"})
 [%%expect.warn {|
-File "_", line 3, characters 9-56:
+Line 4, characters 9-56:
+4 |   ignore ({r with x = "hello again"; y = "world again"})
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 23 [useless-record-with]: all the fields are explicitly listed in this record:
-  the with clause is useless.
+  the "with" clause is useless.
 |}]
 [%%expect.error {|
-File "_", line 3, characters 11-12:
+Line 4, characters 11-12:
+4 |   ignore ({r with x = "hello again"; y = "world again"})
+               ^
 Error: This value is read from here,
        but it has already been used as unique at:
-File "_", line 2, characters 20-21:
-  
+Line 3, characters 20-21:
+3 |   ignore (unique_id r);
+                        ^
+
 |}]
 
 type r = {x : float; y : float}
@@ -643,11 +757,15 @@ let foo () =
   (* [x] is allocated fresh, unrelated to [r]. *)
   ignore (unique_id x)
 [%%expect.error {|
-File "_", line 3, characters 20-21:
+Line 4, characters 20-21:
+4 |   ignore (unique_id r);
+                        ^
 Error: This value is used here,
        but part of it has already been used as unique at:
-File "_", line 2, characters 10-13:
-  
+Line 3, characters 10-13:
+3 |   let x = r.x in
+              ^^^
+
 |}]
 
 let foo () =
@@ -657,11 +775,15 @@ let foo () =
   let x = r.x in
   ignore (unique_id x)
 [%%expect.error {|
-File "_", line 4, characters 10-11:
+Line 5, characters 10-11:
+5 |   let x = r.x in
+              ^
 Error: This value is read from here,
        but it has already been used as unique at:
-File "_", line 2, characters 20-21:
-  
+Line 3, characters 20-21:
+3 |   ignore (unique_id r);
+                        ^
+
 |}]
 
 let foo () =
@@ -680,11 +802,15 @@ let foo () =
   let (_, _) = t in
   ()
 [%%expect.error {|
-File "_", line 3, characters 6-12:
+Line 4, characters 6-12:
+4 |   let (_, _) = t in
+          ^^^^^^
 Error: This value is read from here,
        but it has already been used as unique at:
-File "_", line 2, characters 20-21:
-  
+Line 3, characters 20-21:
+3 |   ignore (unique_id t);
+                        ^
+
 |}]
 
 type 'a r = {mutable x : 'a [@atomic]; y : 'a}
@@ -695,11 +821,15 @@ let foo (r : 'a r) =
   let _ = r.y in
   ()
 [%%expect.error {|
-File "_", line 3, characters 10-11:
+Line 4, characters 10-11:
+4 |   let _ = r.y in
+              ^
 Error: This value is read from here,
        but it has already been used as unique at:
-File "_", line 1, characters 23-24:
-  
+Line 2, characters 23-24:
+2 |   let x = [%atomic.loc r.x] in
+                           ^
+
 |}]
 
 let foo (r : 'a r) =
@@ -728,11 +858,15 @@ let foo (r : 'a r) =
   let _ = unique_id x in
   ()
 [%%expect.error {|
-File "_", line 2, characters 10-11:
+Line 3, characters 10-11:
+3 |   let _ = r.y in
+              ^
 Error: This value is read from here,
        but it has already been used as unique at:
-File "_", line 1, characters 23-24:
-  
+Line 2, characters 23-24:
+2 |   let x = [%atomic.loc r.x] in
+                           ^
+
 |}]
 
 let foo (r : 'a r) =
@@ -750,11 +884,15 @@ let x = [%atomic.loc r.x] in
   let _ = r.y in
   ()
 [%%expect.error {|
-File "_", line 3, characters 10-11:
+Line 4, characters 10-11:
+4 |   let _ = r.y in
+              ^
 Error: This value is read from here,
        but it is defined as once and has already been used at:
-File "_", line 1, characters 21-22:
-  
+Line 2, characters 21-22:
+2 | let x = [%atomic.loc r.x] in
+                         ^
+
 |}]
 
 let foo (r : 'a r @ once) =
@@ -763,11 +901,15 @@ let foo (r : 'a r @ once) =
   let _ = r.y in
   ()
 [%%expect.error {|
-File "_", line 3, characters 10-11:
+Line 4, characters 10-11:
+4 |   let _ = r.y in
+              ^
 Error: This value is read from here,
        but it is defined as once and has already been used at:
-File "_", line 1, characters 23-24:
-  
+Line 2, characters 23-24:
+2 |   let x = [%atomic.loc r.x] in
+                           ^
+
 |}]
 
 
@@ -787,11 +929,15 @@ let foo (r : 'a r @ once) =
   let _ = ignore_once x in
   ()
 [%%expect.error {|
-File "_", line 2, characters 10-11:
+Line 3, characters 10-11:
+3 |   let _ = r.y in
+              ^
 Error: This value is read from here,
        but it is defined as once and has already been used at:
-File "_", line 1, characters 23-24:
-  
+Line 2, characters 23-24:
+2 |   let x = [%atomic.loc r.x] in
+                           ^
+
 |}]
 
 let foo (r : 'a r @ once) =
@@ -800,9 +946,13 @@ let foo (r : 'a r @ once) =
   let _ = ignore_once x in
   ()
 [%%expect.error {|
-File "_", line 2, characters 10-11:
+Line 3, characters 10-11:
+3 |   let _ = r.y in
+              ^
 Error: This value is read from here,
        but it is defined as once and has already been used at:
-File "_", line 1, characters 23-24:
-  
+Line 2, characters 23-24:
+2 |   let x = [%atomic.loc r.x] in
+                           ^
+
 |}]

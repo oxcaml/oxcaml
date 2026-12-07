@@ -23,7 +23,9 @@ module F : functor () -> S
 |}];;
 module G (X : sig end) : S = F ();; (* fail *)
 [%%expect.error {|
-File "_", line 1, characters 29-33:
+Line 1, characters 29-33:
+1 | module G (X : sig end) : S = F ();; (* fail *)
+                                 ^^^^
 Error: This expression creates fresh types.
        It is not allowed inside applicative functors.
 |}];;
@@ -37,24 +39,30 @@ module U = struct end;;
 module M1 = F();; (* ok *)
 module M2 = F(struct end);; (* accepted with a warning *)
 [%%expect.warn {|
-File "_", line 1, characters 14-24:
+Line 1, characters 14-24:
+1 | module M2 = F(struct end);; (* accepted with a warning *)
+                  ^^^^^^^^^^
 Warning 73 [generative-application-expects-unit]: A generative functor
-  should be applied to (); using (struct end) is deprecated.
+  should be applied to "()"; using "(struct end)" is deprecated.
 |}]
 [%%expect.type {|
 module M2 : S
 |}];;
 module M = F(U);; (* fail *)
 [%%expect.error {|
-File "_", line 1, characters 11-12:
-Error: This is a generative functor. It can only be applied to ()
+Line 1, characters 11-12:
+1 | module M = F(U);; (* fail *)
+               ^
+Error: This is a generative functor. It can only be applied to "()"
 |}];;
 
 (* Cannot coerce between applicative and generative *)
 module F1 (X : sig end) = struct end;;
 module F2 : () -> sig end = F1;; (* fail *)
 [%%expect.error {|
-File "_", line 1, characters 28-30:
+Line 1, characters 28-30:
+1 | module F2 : () -> sig end = F1;; (* fail *)
+                                ^^
 Error: Signature mismatch:
        Modules do not match:
          (X : sig end) -> ...
@@ -65,7 +73,9 @@ Error: Signature mismatch:
 module F3 () = struct end;;
 module F4 : functor (X : sig end) -> sig end = F3;; (* fail *)
 [%%expect.error {|
-File "_", line 1, characters 47-49:
+Line 1, characters 47-49:
+1 | module F4 : functor (X : sig end) -> sig end = F3;; (* fail *)
+                                                   ^^
 Error: Signature mismatch:
        Modules do not match:
          () -> ...

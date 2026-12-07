@@ -12,11 +12,13 @@ type t_void : void
 (* Match *)
 let () = match (assert false : t_any) with _ -> ()
 [%%expect.error {|
-File "_", line 1, characters 15-37:
-Error: This expression has type t_any but an expression was expected of type
-         ('a : '_representable_layout_1)
+Line 1, characters 15-37:
+1 | let () = match (assert false : t_any) with _ -> ()
+                   ^^^^^^^^^^^^^^^^^^^^^^
+Error: This expression has type "t_any" but an expression was expected of type
+         "('a : '_representable_layout_1)"
        The layout of t_any is any
-         because of the definition of t_any at file "<phrase_0>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be representable
          because a value of this type is matched against a pattern.
 |}]
@@ -25,10 +27,12 @@ Error: This expression has type t_any but an expression was expected of type
 type t = A of t_any
 let f (A _) = ()
 [%%expect.error {|
-File "_", line 1, characters 9-10:
+Line 1, characters 9-10:
+1 | let f (A _) = ()
+             ^
 Error: Constructor arguments being projected must be representable.
        The layout of t_any is any
-         because of the definition of t_any at file "<phrase_0>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be representable
          because it's the type of a constructor argument being projected.
 |}]
@@ -36,10 +40,12 @@ Error: Constructor arguments being projected must be representable.
 (* Constructor_arg_assignment *)
 let _ = A (assert false)
 [%%expect.error {|
-File "_", line 1, characters 10-24:
+Line 1, characters 10-24:
+1 | let _ = A (assert false)
+              ^^^^^^^^^^^^^^
 Error: Constructor arguments must be representable.
        The layout of t_any is any
-         because of the definition of t_any at file "<phrase_0>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be representable
          because it's the type of a constructor argument being assigned a value.
 |}]
@@ -48,11 +54,13 @@ Error: Constructor arguments must be representable.
 type 'a t = 'a
 and t2 = t_any t
 [%%expect.error {|
-File "_", line 1, characters 9-14:
-Error: This type t_any should be an instance of type
-         ('a : '_representable_layout_2 separable non_null)
+Line 2, characters 9-14:
+2 | and t2 = t_any t
+             ^^^^^
+Error: This type "t_any" should be an instance of type
+         "('a : '_representable_layout_2 separable non_null)"
        The layout of t_any is any
-         because of the definition of t_any at file "<phrase_0>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be representable
          because it instantiates an unannotated type parameter of t.
 |}]
@@ -61,10 +69,12 @@ Error: This type t_any should be an instance of type
 type t = {a: t_any}
 let f (t: t) = t.a
 [%%expect.error {|
-File "_", line 1, characters 15-18:
+Line 1, characters 15-18:
+1 | let f (t: t) = t.a
+                   ^^^
 Error: Record element types must have a representable layout.
        The layout of t_any is any
-         because of the definition of t_any at file "<phrase_0>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be representable
          because it's the type of a field in a record being projected from.
 |}]
@@ -72,10 +82,12 @@ Error: Record element types must have a representable layout.
 (* Record_assignment *)
 let _ = { a = assert false }
 [%%expect.error {|
-File "_", line 1, characters 14-26:
+Line 1, characters 14-26:
+1 | let _ = { a = assert false }
+                  ^^^^^^^^^^^^
 Error: Values of fields must be representable.
        The layout of t_any is any
-         because of the definition of t_any at file "<phrase_0>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be representable
          because it's the type of a field being assigned a value.
 |}]
@@ -83,12 +95,14 @@ Error: Values of fields must be representable.
 (* Let_binding *)
 let x: t_any = assert false
 [%%expect.error {|
-File "_", line 1, characters 4-5:
-Error: This pattern matches values of type t_any
+Line 1, characters 4-5:
+1 | let x: t_any = assert false
+        ^
+Error: This pattern matches values of type "t_any"
        but a pattern was expected which matches values of type
-         ('a : '_representable_layout_3)
+         "('a : '_representable_layout_3)"
        The layout of t_any is any
-         because of the definition of t_any at file "<phrase_0>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be representable
          because it's the type of a variable bound by a `let`.
 |}]
@@ -96,12 +110,14 @@ Error: This pattern matches values of type t_any
 (* Function_argument *)
 let f (x: t_any) = ()
 [%%expect.error {|
-File "_", line 1, characters 6-16:
-Error: This pattern matches values of type t_any
+Line 1, characters 6-16:
+1 | let f (x: t_any) = ()
+          ^^^^^^^^^^
+Error: This pattern matches values of type "t_any"
        but a pattern was expected which matches values of type
-         ('a : '_representable_layout_4)
+         "('a : '_representable_layout_4)"
        The layout of t_any is any
-         because of the definition of t_any at file "<phrase_0>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be representable
          because we must know concretely how to pass a function argument.
 |}]
@@ -109,11 +125,13 @@ Error: This pattern matches values of type t_any
 (* Function_result *)
 let f (): t_any = assert false
 [%%expect.error {|
-File "_", line 1, characters 18-30:
-Error: This expression has type t_any but an expression was expected of type
-         ('a : '_representable_layout_5)
+Line 1, characters 18-30:
+1 | let f (): t_any = assert false
+                      ^^^^^^^^^^^^
+Error: This expression has type "t_any" but an expression was expected of type
+         "('a : '_representable_layout_5)"
        The layout of t_any is any
-         because of the definition of t_any at file "<phrase_0>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be representable
          because we must know concretely how to return a function result.
 |}]
@@ -127,10 +145,12 @@ Error: This expression has type t_any but an expression was expected of type
 (* External_argument *)
 external eq : t_any -> 'a -> bool = "%equal"
 [%%expect.error {|
-File "_", line 1, characters 14-19:
+Line 1, characters 14-19:
+1 | external eq : t_any -> 'a -> bool = "%equal"
+                  ^^^^^
 Error: Types in an external must have a representable layout.
        The layout of t_any is any
-         because of the definition of t_any at file "<phrase_0>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be representable
          because it's the type of an argument in an external declaration.
 |}]
@@ -139,10 +159,12 @@ Error: Types in an external must have a representable layout.
 (* External_result *)
 external eq : 'a -> 'a -> t_any = "%equal"
 [%%expect.error {|
-File "_", line 1, characters 26-31:
+Line 1, characters 26-31:
+1 | external eq : 'a -> 'a -> t_any = "%equal"
+                              ^^^^^
 Error: Types in an external must have a representable layout.
        The layout of t_any is any
-         because of the definition of t_any at file "<phrase_0>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be representable
          because it's the type of the result of an external declaration.
 |}]
@@ -151,16 +173,20 @@ Error: Types in an external must have a representable layout.
 (* Statement *)
 let _ = (assert false : t_any); ()
 [%%expect.warn {|
-File "_", line 1, characters 8-30:
+Line 1, characters 8-30:
+1 | let _ = (assert false : t_any); ()
+            ^^^^^^^^^^^^^^^^^^^^^^
 Warning 10 [non-unit-statement]: this expression should have type unit.
 |}]
 [%%expect.error {|
-File "_", line 1, characters 9-21:
-Error: This expression has type t_any but an expression was expected of type
-         ('a : '_representable_layout_6)
+Line 1, characters 9-21:
+1 | let _ = (assert false : t_any); ()
+             ^^^^^^^^^^^^
+Error: This expression has type "t_any" but an expression was expected of type
+         "('a : '_representable_layout_6)"
        because it is in the left-hand side of a sequence
        The layout of t_any is any
-         because of the definition of t_any at file "<phrase_0>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be representable
          because it's the type of a statement.
 |}]
@@ -175,12 +201,16 @@ module F(M : sig val x : t_any val y : int end) = struct
   let y = M.y
 end
 [%%expect.error {|
-File "_", line 1, characters 10-13:
+Line 2, characters 10-13:
+2 |   let y = M.y
+              ^^^
 Error: This path projects from a module that contains unrepresentable items.
-File "_", line 1, characters 17-30:
-  x is not representable.
+Line 1, characters 17-30:
+1 | module F(M : sig val x : t_any val y : int end) = struct
+                     ^^^^^^^^^^^^^
+  "x" is not representable.
   The layout of t_any is any
-    because of the definition of t_any at file "<phrase_16>", line 1, characters 0-16.
+    because of the definition of t_any at line 1, characters 0-16.
   But the layout of t_any must be representable
     because it's the type of an item in a module being projected from.
 |}]
@@ -209,14 +239,16 @@ module F (M : S) = struct
   type v = G(M).u
 end
 [%%expect.error {|
-File "_", line 2, characters 11-15:
+Line 3, characters 11-15:
+3 |   type v = G(M).u
+               ^^^^
 Error: Modules do not match: sig val x : t_any val y : int end
      is not included in U
      Signatures containing unrepresentable items cannot be
      coerced to other module types.
-     x is not representable.
+     "x" is not representable.
      The layout of t_any is any
-       because of the definition of t_any at file "<phrase_16>", line 1, characters 0-16.
+       because of the definition of t_any at line 1, characters 0-16.
      But the layout of t_any must be representable
        because it's the type of an item in a module being coerced.
 |}]
@@ -226,12 +258,16 @@ module F(M : sig val x : t_any end) = struct
   include M
 end
 [%%expect.error {|
-File "_", line 1, characters 2-11:
+Line 2, characters 2-11:
+2 |   include M
+      ^^^^^^^^^
 Error: This module contains unrepresentable items, so it cannot be included.
-File "_", line 1, characters 17-30:
-  x is not representable.
+Line 1, characters 17-30:
+1 | module F(M : sig val x : t_any end) = struct
+                     ^^^^^^^^^^^^^
+  "x" is not representable.
   The layout of t_any is any
-    because of the definition of t_any at file "<phrase_16>", line 1, characters 0-16.
+    because of the definition of t_any at line 1, characters 0-16.
   But the layout of t_any must be representable
     because it's the type of an item in a module being included.
 |}]
@@ -241,12 +277,16 @@ module F(M : sig val x : t_any end) = struct
   open (M : sig val x : t_any end)
 end
 [%%expect.error {|
-File "_", line 1, characters 2-34:
+Line 2, characters 2-34:
+2 |   open (M : sig val x : t_any end)
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This module contains unrepresentable items, so it cannot be opened.
-File "_", line 1, characters 16-29:
-  x is not representable.
+Line 2, characters 16-29:
+2 |   open (M : sig val x : t_any end)
+                    ^^^^^^^^^^^^^
+  "x" is not representable.
   The layout of t_any is any
-    because of the definition of t_any at file "<phrase_16>", line 1, characters 0-16.
+    because of the definition of t_any at line 1, characters 0-16.
   But the layout of t_any must be representable
     because it's the type of an item in a module being opened.
 |}]

@@ -19,20 +19,26 @@
 
 module Float_u = Stdlib_upstream_compatible.Float_u
 [%%expect.error {|
-File "_", line 1, characters 17-43:
-Error: Unbound module Stdlib_upstream_compatible
+Line 1, characters 17-43:
+1 | module Float_u = Stdlib_upstream_compatible.Float_u
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Unbound module "Stdlib_upstream_compatible"
 |}]
 let of_int = Float_u.of_int
 [%%expect.error {|
-File "_", line 1, characters 13-20:
-Error: Unbound module Float_u
-Hint:    Did you mean Float?
+Line 1, characters 13-20:
+1 | let of_int = Float_u.of_int
+                 ^^^^^^^
+Error: Unbound module "Float_u"
+Hint:    Did you mean "Float"?
 |}]
 let (=) = Float_u.equal
 [%%expect.error {|
-File "_", line 1, characters 10-17:
-Error: Unbound module Float_u
-Hint:    Did you mean Float?
+Line 1, characters 10-17:
+1 | let (=) = Float_u.equal
+              ^^^^^^^
+Error: Unbound module "Float_u"
+Hint:    Did you mean "Float"?
 |}]
 
 (* array comprehension *)
@@ -57,11 +63,15 @@ Hint:    Did you mean Float?
 
 let f () = [|Float_u.of_int e for e = 0 to 9|]
 [%%expect.error {|
-File "_", line 1, characters 13-20:
-Error: Unbound module Float_u
-Hint:    Did you mean Float?
+Line 1, characters 13-20:
+1 | let f () = [|Float_u.of_int e for e = 0 to 9|]
+                 ^^^^^^^
+Error: Unbound module "Float_u"
+Hint:    Did you mean "Float"?
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 11-46:
-Warning 26 [unused-var]: unused variable e.
+Line 1, characters 11-46:
+1 | let f () = [|Float_u.of_int e for e = 0 to 9|]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Warning 26 [unused-var]: unused variable "e".
 |}];;

@@ -182,7 +182,17 @@ let set_red = set_color Red
   let insert k v t = set_black (ins k v t)
 end
 [%%expect.error {|
-File "_", lines 1-71, characters 0-3:
+Lines 1-72, characters 0-3:
+ 1 | module Make_Unique_Okasaki(Ord : Map.OrderedType) = struct
+ 2 |   type 'a t = (Ord.t, 'a) tree
+ 3 |
+ 4 |   let fold = fold
+ 5 |
+...
+69 |         | _ (* k == key *) -> overwrite_ t with Node { value = v }
+70 |
+71 |   let insert k v t = set_black (ins k v t)
+72 | end
 Error: The type of this module,
        functor (Ord : Map.OrderedType) ->
          sig
@@ -214,10 +224,12 @@ Error: The type of this module,
          end,
        contains non-generalizable type variable(s).
        (see manual section 6.1.2)
-File "_", line 10, characters 4-13:
+Line 11, characters 4-13:
+11 | let set_black = set_color Black
+         ^^^^^^^^^
   The type of this value,
-  (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree,
-  contains the non-generalizable type variable(s) '_weak1.
+  "(Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree",
+  contains the non-generalizable type variable(s) "'_weak1".
 |}]
 
 (*************************************************************************
@@ -349,8 +361,10 @@ module Make_Tagged_Okasaki(Ord : Map.OrderedType) = struct
   let insert k v t = set_black (ins k v t)
 end
 [%%expect.error {|
-File "_", line 9, characters 20-21:
-Error: This expression has type ('a, 'b, tree_tag) tagged_tree
+Line 10, characters 20-21:
+10 |         begin match t.left with
+                         ^
+Error: This expression has type "('a, 'b, tree_tag) tagged_tree"
        which is not a record type.
 |}]
 
@@ -466,8 +480,10 @@ module Make_Tagged_Bottom_Up(Ord : Map.OrderedType) = struct
   let insert k v t = set_black (ins k v Leaf t)
 end
 [%%expect.error {|
-File "_", line 9, characters 31-32:
-Error: This value is aliased but is expected to be unique.
+Line 10, characters 31-32:
+10 |         move_up z' (overwrite_ z with Node { color = Red; left = t })
+                                    ^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 
 module IntOrder = struct
@@ -510,6 +526,8 @@ let () =
   Printf.printf "%d\n%d %d\n%d %d\n%d %d\n"
     r1 r2 delta_r2 r3 delta_r3 r4 delta_r4
 [%%expect.error {|
-File "_", line 4, characters 18-37:
-Error: Unbound module Make_Tagged_Okasaki
+Line 5, characters 18-37:
+5 |   let module M3 = Make_Tagged_Okasaki(Ord) in
+                      ^^^^^^^^^^^^^^^^^^^
+Error: Unbound module "Make_Tagged_Okasaki"
 |}]

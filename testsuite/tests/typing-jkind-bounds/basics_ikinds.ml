@@ -16,13 +16,17 @@ type ('a, 'b) either : immutable_data with 'a * 'b
 
 type 'a gel : kind_of_ 'a mod global
 [%%expect.error {|
-File "_", line 1, characters 14-25:
+Line 1, characters 14-25:
+1 | type 'a gel : kind_of_ 'a mod global
+                  ^^^^^^^^^^^
 Error: Unimplemented kind syntax
 |}]
 
 type 'a t : _
 [%%expect.error {|
-File "_", line 1, characters 12-13:
+Line 1, characters 12-13:
+1 | type 'a t : _
+                ^
 Error: Unimplemented kind syntax
 |}]
 
@@ -32,28 +36,37 @@ kind_ immutable_data =
   value mod many contended portable forkable unyielding immutable stateless
             non_float
 [%%expect.warn {|
-File "_", line 1, characters 27-35:
+Line 2, characters 27-35:
+2 |   value mod many contended portable forkable unyielding immutable stateless
+                               ^^^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because it is implied by stateless.
-File "_", line 1, characters 17-26:
+  because it is implied by "stateless".
+
+Line 2, characters 17-26:
+2 |   value mod many contended portable forkable unyielding immutable stateless
+                     ^^^^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because it is implied by immutable.
+  because it is implied by "immutable".
 |}]
 
 kind_ sync_data = value mod many contended portable forkable unyielding
                             stateless non_float
 [%%expect.warn {|
-File "_", line 1, characters 43-51:
+Line 1, characters 43-51:
+1 | kind_ sync_data = value mod many contended portable forkable unyielding
+                                               ^^^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because it is implied by stateless.
+  because it is implied by "stateless".
 |}]
 
 kind_ mutable_data = value mod many portable forkable unyielding stateless
                                non_float
 [%%expect.warn {|
-File "_", line 1, characters 36-44:
+Line 1, characters 36-44:
+1 | kind_ mutable_data = value mod many portable forkable unyielding stateless
+                                        ^^^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because it is implied by stateless.
+  because it is implied by "stateless".
 |}]
 
 module type S = sig
@@ -67,7 +80,9 @@ module type S = sig
   kind_ data = value mod sync many
 end
 [%%expect.error {|
-File "_", line 3, characters 16-27:
+Line 4, characters 16-27:
+4 |   type 'a gel : kind_of_ 'a mod global
+                    ^^^^^^^^^^^
 Error: Unimplemented kind syntax
 |}]
 
@@ -88,11 +103,13 @@ type b : any = a
 type a : any
 type b : value = a
 [%%expect.error {|
-File "_", line 1, characters 0-18:
-Error: The layout of type a is any
-         because of the definition of a at file "<phrase_15>", line 1, characters 0-12.
-       But the layout of type a must be a value layout
-         because of the definition of b at file "<phrase_16>", line 1, characters 0-18.
+Line 1, characters 0-18:
+1 | type b : value = a
+    ^^^^^^^^^^^^^^^^^^
+Error: The layout of type "a" is any
+         because of the definition of a at line 1, characters 0-12.
+       But the layout of type "a" must be a value layout
+         because of the definition of b at line 1, characters 0-18.
 |}]
 
 type a : float32
@@ -104,21 +121,25 @@ type b : any = a
 type a : any
 type b : float32 = a
 [%%expect.error {|
-File "_", line 1, characters 0-20:
-Error: The layout of type a/2 is any
-         because of the definition of a at file "<phrase_21>", line 1, characters 0-12.
-       But the layout of type a/2 must be a sublayout of float32
-         because of the definition of b at file "<phrase_22>", line 1, characters 0-20.
+Line 1, characters 0-20:
+1 | type b : float32 = a
+    ^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "a/2" is any
+         because of the definition of a at line 1, characters 0-12.
+       But the layout of type "a/2" must be a sublayout of float32
+         because of the definition of b at line 1, characters 0-20.
 |}]
 
 type a : float32
 type b : word = a
 [%%expect.error {|
-File "_", line 1, characters 0-17:
-Error: The layout of type a/3 is float32
-         because of the definition of a at file "<phrase_23>", line 1, characters 0-16.
-       But the layout of type a/3 must be a sublayout of word
-         because of the definition of b at file "<phrase_24>", line 1, characters 0-17.
+Line 1, characters 0-17:
+1 | type b : word = a
+    ^^^^^^^^^^^^^^^^^
+Error: The layout of type "a/3" is float32
+         because of the definition of a at line 1, characters 0-16.
+       But the layout of type "a/3" must be a sublayout of word
+         because of the definition of b at line 1, characters 0-17.
 |}]
 
 type a : value
@@ -133,11 +154,13 @@ type b : value mod global = a
 type a : value
 type b : value mod global = a
 [%%expect.error {|
-File "_", line 1, characters 0-29:
-Error: The kind of type a/4 is value
-         because of the definition of a at file "<phrase_31>", line 1, characters 0-14.
-       But the kind of type a/4 must be a subkind of value mod global
-         because of the definition of b at file "<phrase_32>", line 1, characters 0-29.
+Line 1, characters 0-29:
+1 | type b : value mod global = a
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "a/4" is value
+         because of the definition of a at line 1, characters 0-14.
+       But the kind of type "a/4" must be a subkind of value mod global
+         because of the definition of b at line 1, characters 0-29.
 |}]
 
 type a : value mod global
@@ -146,11 +169,13 @@ type b : any = a
 type a : value mod global
 type b : float32 = a
 [%%expect.error {|
-File "_", line 1, characters 0-20:
-Error: The layout of type a/5 is value
-         because of the definition of a at file "<phrase_35>", line 1, characters 0-25.
-       But the layout of type a/5 must be a sublayout of float32
-         because of the definition of b at file "<phrase_36>", line 1, characters 0-20.
+Line 1, characters 0-20:
+1 | type b : float32 = a
+    ^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "a/5" is value
+         because of the definition of a at line 1, characters 0-25.
+       But the layout of type "a/5" must be a sublayout of float32
+         because of the definition of b at line 1, characters 0-20.
 |}]
 
 type a : value non_pointer mod global many immutable stateless external_
@@ -159,11 +184,13 @@ type b : value mod contended = a
 type a : value mod global contended portable external_
 type b : value mod many contended = a
 [%%expect.error {|
-File "_", line 1, characters 0-37:
-Error: The kind of type a/6 is value mod global portable contended external_
-         because of the definition of a at file "<phrase_39>", line 1, characters 0-54.
-       But the kind of type a/6 must be a subkind of value mod many contended
-         because of the definition of b at file "<phrase_40>", line 1, characters 0-37.
+Line 1, characters 0-37:
+1 | type b : value mod many contended = a
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "a/6" is value mod global portable contended external_
+         because of the definition of a at line 1, characters 0-54.
+       But the kind of type "a/6" must be a subkind of value mod many contended
+         because of the definition of b at line 1, characters 0-37.
 |}]
 
 (********************************************************)
@@ -260,68 +287,82 @@ type t_value : value
 
 type t : any mod global = t_value
 [%%expect.error {|
-File "_", line 1, characters 0-33:
-Error: The kind of type t_value is value
-         because of the definition of t_value at file "<phrase_97>", line 1, characters 0-20.
-       But the kind of type t_value must be a subkind of any mod global
-         because of the definition of t at file "<phrase_98>", line 1, characters 0-33.
+Line 1, characters 0-33:
+1 | type t : any mod global = t_value
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t_value" is value
+         because of the definition of t_value at line 1, characters 0-20.
+       But the kind of type "t_value" must be a subkind of any mod global
+         because of the definition of t at line 1, characters 0-33.
 |}]
 
 type t : any mod aliased = t_value
 [%%expect.error {|
-File "_", line 1, characters 0-34:
-Error: The kind of type t_value is value
-         because of the definition of t_value at file "<phrase_97>", line 1, characters 0-20.
-       But the kind of type t_value must be a subkind of any mod aliased
-         because of the definition of t at file "<phrase_99>", line 1, characters 0-34.
+Line 1, characters 0-34:
+1 | type t : any mod aliased = t_value
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t_value" is value
+         because of the definition of t_value at line 1, characters 0-20.
+       But the kind of type "t_value" must be a subkind of any mod aliased
+         because of the definition of t at line 1, characters 0-34.
 |}]
 
 type t : any mod many = t_value
 [%%expect.error {|
-File "_", line 1, characters 0-31:
-Error: The kind of type t_value is value
-         because of the definition of t_value at file "<phrase_97>", line 1, characters 0-20.
-       But the kind of type t_value must be a subkind of any mod many
-         because of the definition of t at file "<phrase_100>", line 1, characters 0-31.
+Line 1, characters 0-31:
+1 | type t : any mod many = t_value
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t_value" is value
+         because of the definition of t_value at line 1, characters 0-20.
+       But the kind of type "t_value" must be a subkind of any mod many
+         because of the definition of t at line 1, characters 0-31.
 |}]
 
 type t : any mod contended = t_value
 [%%expect.error {|
-File "_", line 1, characters 0-36:
-Error: The kind of type t_value is value
-         because of the definition of t_value at file "<phrase_97>", line 1, characters 0-20.
-       But the kind of type t_value must be a subkind of any mod contended
-         because of the definition of t at file "<phrase_101>", line 1, characters 0-36.
+Line 1, characters 0-36:
+1 | type t : any mod contended = t_value
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t_value" is value
+         because of the definition of t_value at line 1, characters 0-20.
+       But the kind of type "t_value" must be a subkind of any mod contended
+         because of the definition of t at line 1, characters 0-36.
 |}]
 
 type t : any mod portable = t_value
 [%%expect.error {|
-File "_", line 1, characters 0-35:
-Error: The kind of type t_value is value
-         because of the definition of t_value at file "<phrase_97>", line 1, characters 0-20.
-       But the kind of type t_value must be a subkind of any mod portable
-         because of the definition of t at file "<phrase_102>", line 1, characters 0-35.
+Line 1, characters 0-35:
+1 | type t : any mod portable = t_value
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t_value" is value
+         because of the definition of t_value at line 1, characters 0-20.
+       But the kind of type "t_value" must be a subkind of any mod portable
+         because of the definition of t at line 1, characters 0-35.
 |}]
 
 type t : any mod external_ = t_value
 [%%expect.error {|
-File "_", line 1, characters 0-36:
-Error: The kind of type t_value is value
-         because of the definition of t_value at file "<phrase_97>", line 1, characters 0-20.
-       But the kind of type t_value must be a subkind of any mod external_
-         because of the definition of t at file "<phrase_103>", line 1, characters 0-36.
+Line 1, characters 0-36:
+1 | type t : any mod external_ = t_value
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t_value" is value
+         because of the definition of t_value at line 1, characters 0-20.
+       But the kind of type "t_value" must be a subkind of any mod external_
+         because of the definition of t at line 1, characters 0-36.
 |}]
 
 type ('a : value mod aliased) t = { aliased_field : 'a }
 let x = { aliased_field = "string" }
 [%%expect.error {|
-File "_", line 1, characters 26-34:
-Error: This constant has type string but an expression was expected of type
-         ('a : value mod aliased)
+Line 1, characters 26-34:
+1 | let x = { aliased_field = "string" }
+                              ^^^^^^^^
+Error: This constant has type "string" but an expression was expected of type
+         "('a : value mod aliased)"
        The kind of string is immutable_data
          because it is the primitive type string.
        But the kind of string must be a subkind of value mod aliased
-         because of the definition of t at file "<phrase_104>", line 1, characters 0-56.
+         because of the definition of t at line 1, characters 0-56.
 |}]
 
 type t : value mod global
@@ -330,11 +371,13 @@ let g (x : t) : ('a : value mod global) = x
 type t : value mod many
 let g (x : t) : ('a : value mod global) = x
 [%%expect.error {|
-File "_", line 1, characters 42-43:
-Error: The value x has type t but an expression was expected of type
-         ('a : value mod global)
+Line 1, characters 42-43:
+1 | let g (x : t) : ('a : value mod global) = x
+                                              ^
+Error: The value "x" has type "t" but an expression was expected of type
+         "('a : value mod global)"
        The kind of t is value mod many
-         because of the definition of t at file "<phrase_108>", line 1, characters 0-23.
+         because of the definition of t at line 1, characters 0-23.
        But the kind of t must be a subkind of value mod global
          because of the annotation on the type variable 'a.
 |}]
@@ -345,23 +388,31 @@ let g (x : t) = f x
 
 type t : value mod external64
 [%%expect.error {|
-File "_", line 1, characters 0-29:
-Error: Illegal shadowing of included type t/2 by t/3.
-File "_", line 1, characters 0-26:
-  Type t/2 came from this include.
-File "_", line 1, characters 4-5:
-  The value g has no valid type if t/2 is shadowed.
+Line 1, characters 0-29:
+1 | type t : value mod external64
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Illegal shadowing of included type "t/2" by "t/3".
+Line 1, characters 0-26:
+1 | type t : value mod aliased
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Type "t/2" came from this include.
+Line 1, characters 4-5:
+1 | let g (x : t) = f x
+        ^
+  The value "g" has no valid type if "t/2" is shadowed.
 |}]
 let f (x : _ as (_ : value mod aliased)) = ()
 let g (x : t) = f x
 [%%expect.error {|
-File "_", line 1, characters 18-19:
-Error: The value x has type t but an expression was expected of type
-         ('a : value mod aliased)
+Line 1, characters 18-19:
+1 | let g (x : t) = f x
+                      ^
+Error: The value "x" has type "t" but an expression was expected of type
+         "('a : value mod aliased)"
        The kind of t is value mod external64
-         because of the definition of t at file "<phrase_113>", line 1, characters 0-29.
+         because of the definition of t at line 1, characters 0-29.
        But the kind of t must be a subkind of value mod aliased
-         because of the definition of f at file "<phrase_114>", line 1, characters 6-45.
+         because of the definition of f at line 1, characters 6-45.
 |}]
 
 module A : sig
@@ -380,11 +431,13 @@ end
 
 type t : immediate = A.t
 [%%expect.error {|
-File "_", line 1, characters 0-24:
-Error: The layout of type A.t is value
-         because of the definition of t at file "<phrase_118>", line 1, characters 2-16.
-       But the layout of type A.t must be a sublayout of value non_pointer
-         because of the definition of t at file "<phrase_119>", line 1, characters 0-24.
+Line 1, characters 0-24:
+1 | type t : immediate = A.t
+    ^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "A.t" is value
+         because of the definition of t at line 2, characters 2-16.
+       But the layout of type "A.t" must be a sublayout of value non_pointer
+         because of the definition of t at line 1, characters 0-24.
        Note: The layout of immediate is value non_pointer.
 |}]
 
@@ -450,7 +503,9 @@ let f (x : t) : _ as (_ : value mod external_) = x
 
 type t : any mod global = { x : string }
 [%%expect.error {|
-File "_", line 1, characters 0-40:
+Line 1, characters 0-40:
+1 | type t : any mod global = { x : string }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          any mod global,
        because
@@ -460,7 +515,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type t : any mod aliased = { x : string }
 [%%expect.error {|
-File "_", line 1, characters 0-41:
+Line 1, characters 0-41:
+1 | type t : any mod aliased = { x : string }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          any mod aliased,
        because
@@ -470,7 +527,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type t : any mod external_ = { x : string }
 [%%expect.error {|
-File "_", line 1, characters 0-43:
+Line 1, characters 0-43:
+1 | type t : any mod external_ = { x : string }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          any mod external_,
        because
@@ -484,7 +543,9 @@ type t : any mod contended = { x : string }
 
 type t : any mod many = { x : t_value }
 [%%expect.error {|
-File "_", line 1, characters 0-39:
+Line 1, characters 0-39:
+1 | type t : any mod many = { x : t_value }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          any mod many,
        because t_value is not mod many.
@@ -492,7 +553,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type t : any mod contended = { x : t_value }
 [%%expect.error {|
-File "_", line 1, characters 0-44:
+Line 1, characters 0-44:
+1 | type t : any mod contended = { x : t_value }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          any mod contended,
        because t_value is not mod contended.
@@ -500,7 +563,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type t : any mod portable = { x : t_value }
 [%%expect.error {|
-File "_", line 1, characters 0-43:
+Line 1, characters 0-43:
+1 | type t : any mod portable = { x : t_value }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          any mod portable,
        because t_value is not mod portable.
@@ -508,7 +573,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type t : any mod many contended portable global = { x : t_value }
 [%%expect.error {|
-File "_", line 1, characters 0-65:
+Line 1, characters 0-65:
+1 | type t : any mod many contended portable global = { x : t_value }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          any mod global many portable contended,
        because
@@ -522,13 +589,15 @@ type t : value mod portable many contended = { x : string; y : int; z : u }
 type t = { x : string }
 let foo : _ as (_ : value mod external_) = { x = "string" }
 [%%expect.error {|
-File "_", line 1, characters 43-59:
-Error: This expression has type t but an expression was expected of type
-         ('a : value mod external_)
+Line 1, characters 43-59:
+1 | let foo : _ as (_ : value mod external_) = { x = "string" }
+                                               ^^^^^^^^^^^^^^^^
+Error: This expression has type "t" but an expression was expected of type
+         "('a : value mod external_)"
        The kind of t is immutable_data
-         because of the definition of t at file "<phrase_164>", line 1, characters 0-23.
+         because of the definition of t at line 1, characters 0-23.
        But the kind of t must be a subkind of value mod external_
-         because of the annotation on the wildcard _ at file "<phrase_165>", line 1, characters 20-39.
+         because of the annotation on the wildcard _ at line 1, characters 20-39.
 |}]
 
 type t : any mod contended = { x : int }
@@ -537,7 +606,9 @@ type t : any mod many = { x : int }
 
 type t : any mod global = { x : int }
 [%%expect.error {|
-File "_", line 1, characters 0-37:
+Line 1, characters 0-37:
+1 | type t : any mod global = { x : int }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          any mod global,
        because boxed records are not mod global.
@@ -547,7 +618,9 @@ Error: This type definition does not satisfy its kind annotation
    only its own violating axes. *)
 type t : immutable_data = { mutable a : int; f : int -> int }
 [%%expect.error {|
-File "_", line 1, characters 0-61:
+Line 1, characters 0-61:
+1 | type t : immutable_data = { mutable a : int; f : int -> int }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          immutable_data,
        because
@@ -557,7 +630,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type t : any mod external_ = { x : int }
 [%%expect.error {|
-File "_", line 1, characters 0-40:
+Line 1, characters 0-40:
+1 | type t : any mod external_ = { x : int }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          any mod external_,
        because boxed records are not mod external_.
@@ -565,7 +640,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type t : any mod aliased = { x : int }
 [%%expect.error {|
-File "_", line 1, characters 0-38:
+Line 1, characters 0-38:
+1 | type t : any mod aliased = { x : int }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          any mod aliased,
        because boxed records are not mod aliased.
@@ -591,7 +668,9 @@ type u : value
 
 type t : any mod global = { x : u } [@@unboxed]
 [%%expect.error {|
-File "_", line 1, characters 0-47:
+Line 1, characters 0-47:
+1 | type t : any mod global = { x : u } [@@unboxed]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          any mod global,
        because u is not mod global.
@@ -599,7 +678,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type t : any mod portable = { x : u } [@@unboxed]
 [%%expect.error {|
-File "_", line 1, characters 0-49:
+Line 1, characters 0-49:
+1 | type t : any mod portable = { x : u } [@@unboxed]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          any mod portable,
        because u is not mod portable.
@@ -607,7 +688,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type t : any mod contended = { x : u } [@@unboxed]
 [%%expect.error {|
-File "_", line 1, characters 0-50:
+Line 1, characters 0-50:
+1 | type t : any mod contended = { x : u } [@@unboxed]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          any mod contended,
        because u is not mod contended.
@@ -615,7 +698,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type t : any mod external_ = { x : u } [@@unboxed]
 [%%expect.error {|
-File "_", line 1, characters 0-50:
+Line 1, characters 0-50:
+1 | type t : any mod external_ = { x : u } [@@unboxed]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          any mod external_,
        because u is not mod external_.
@@ -623,7 +708,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type t : any mod many = { x : u } [@@unboxed]
 [%%expect.error {|
-File "_", line 1, characters 0-45:
+Line 1, characters 0-45:
+1 | type t : any mod many = { x : u } [@@unboxed]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          any mod many,
        because u is not mod many.
@@ -631,7 +718,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type t : any mod aliased = { x : u } [@@unboxed]
 [%%expect.error {|
-File "_", line 1, characters 0-48:
+Line 1, characters 0-48:
+1 | type t : any mod aliased = { x : u } [@@unboxed]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          any mod aliased,
        because u is not mod aliased.
@@ -645,7 +734,9 @@ type ('a : immediate) t : value mod many portable = { mutable x : 'a }
 
 type ('a : immediate) t : value mod global = { mutable x : 'a }
 [%%expect.error {|
-File "_", line 1, characters 0-63:
+Line 1, characters 0-63:
+1 | type ('a : immediate) t : value mod global = { mutable x : 'a }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod global,
        because
@@ -655,7 +746,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type ('a : immediate) t : value mod aliased = { mutable x : 'a }
 [%%expect.error {|
-File "_", line 1, characters 0-64:
+Line 1, characters 0-64:
+1 | type ('a : immediate) t : value mod aliased = { mutable x : 'a }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod aliased,
        because
@@ -665,7 +758,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type ('a : immediate) t : value mod contended = { mutable x : 'a }
 [%%expect.error {|
-File "_", line 1, characters 0-66:
+Line 1, characters 0-66:
+1 | type ('a : immediate) t : value mod contended = { mutable x : 'a }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod contended,
        because mutable fields are not mod contended.
@@ -673,7 +768,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type ('a : immediate) t : value mod external_ = { mutable x : 'a }
 [%%expect.error {|
-File "_", line 1, characters 0-66:
+Line 1, characters 0-66:
+1 | type ('a : immediate) t : value mod external_ = { mutable x : 'a }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod external_,
        because
@@ -683,7 +780,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type ('a : immediate) t : value mod external64 = { mutable x : 'a }
 [%%expect.error {|
-File "_", line 1, characters 0-67:
+Line 1, characters 0-67:
+1 | type ('a : immediate) t : value mod external64 = { mutable x : 'a }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod external64,
        because
@@ -707,7 +806,9 @@ type t : any mod many = Foo of int | Bar
 
 type t : any mod aliased = Foo of int | Bar
 [%%expect.error {|
-File "_", line 1, characters 0-43:
+Line 1, characters 0-43:
+1 | type t : any mod aliased = Foo of int | Bar
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          any mod aliased,
        because boxed variants are not mod aliased.
@@ -715,7 +816,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type t : any mod global = Foo of int | Bar
 [%%expect.error {|
-File "_", line 1, characters 0-42:
+Line 1, characters 0-42:
+1 | type t : any mod global = Foo of int | Bar
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          any mod global,
        because boxed variants are not mod global.
@@ -724,7 +827,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type t : any mod external_ = Foo of int | Bar
 [%%expect.error {|
-File "_", line 1, characters 0-45:
+Line 1, characters 0-45:
+1 | type t : any mod external_ = Foo of int | Bar
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          any mod external_,
        because boxed variants are not mod external_.
@@ -742,7 +847,9 @@ type t : value mod external_ = Foo of int [@@unboxed]
 
 type t : any mod portable = Foo of t_value [@@unboxed]
 [%%expect.error {|
-File "_", line 1, characters 0-54:
+Line 1, characters 0-54:
+1 | type t : any mod portable = Foo of t_value [@@unboxed]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          any mod portable,
        because t_value is not mod portable.
@@ -757,10 +864,12 @@ type 'a t : value mod global portable contended many =
 type 'a t : value mod global immutable stateless many non_float =
   Foo of 'a @@ global immutable stateless many aliased [@@unboxed]
 [%%expect.error {|
-File "_", line 1, characters 0-66:
-Error: The layout of type t is value
+Lines 1-2, characters 0-66:
+1 | type 'a t : value mod global immutable stateless many non_float =
+2 |   Foo of 'a @@ global immutable stateless many aliased [@@unboxed]
+Error: The layout of type "t" is value
          because it's an @@unboxed variant type.
-       But the layout of type t must be a sublayout of value non_float
+       But the layout of type "t" must be a sublayout of value non_float
          because of the annotation on the declaration of the type t.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
@@ -793,10 +902,12 @@ type ('a : value mod contended many) t : value mod contended many aliased =
 type ('a : value mod external_) t : immediate =
   Foo of 'a @@ global portable contended many aliased [@@unboxed]
 [%%expect.error {|
-File "_", line 1, characters 0-65:
-Error: The layout of type t is value
+Lines 1-2, characters 0-65:
+1 | type ('a : value mod external_) t : immediate =
+2 |   Foo of 'a @@ global portable contended many aliased [@@unboxed]
+Error: The layout of type "t" is value
          because it's an @@unboxed variant type.
-       But the layout of type t must be a sublayout of value non_pointer
+       But the layout of type "t" must be a sublayout of value non_pointer
          because of the annotation on the declaration of the type t.
        Note: The layout of immediate is value non_pointer.
 |}]
@@ -812,7 +923,9 @@ type 'a t : immutable_data with 'a @@ portable = { x : 'a @@ portable }
 
 type 'a t : value mod aliased = { x : 'a @@ aliased }
 [%%expect.error {|
-File "_", line 1, characters 0-53:
+Line 1, characters 0-53:
+1 | type 'a t : value mod aliased = { x : 'a @@ aliased }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod aliased,
        because boxed records are not mod aliased.
@@ -820,7 +933,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type 'a t : value mod global = { x : 'a @@ global }
 [%%expect.error {|
-File "_", line 1, characters 0-51:
+Line 1, characters 0-51:
+1 | type 'a t : value mod global = { x : 'a @@ global }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod global,
        because boxed records are not mod global.
@@ -839,11 +954,13 @@ type ('a : bits32 mod aliased) t = ('a : any mod global)
 
 type ('a : bits32) t = ('a : word)
 [%%expect.error {|
-File "_", line 1, characters 29-33:
+Line 1, characters 29-33:
+1 | type ('a : bits32) t = ('a : word)
+                                 ^^^^
 Error: Bad layout annotation:
-         The layout of 'a is bits32
+         The layout of "'a" is bits32
            because of the annotation on 'a in the declaration of the type t.
-         But the layout of 'a must overlap with word
+         But the layout of "'a" must overlap with word
            because of the annotation on the type variable 'a.
 |}]
 
@@ -853,17 +970,21 @@ let f : ('a : value) -> ('a: immediate) = fun x -> x
 
 let f : ('a : value) -> ('a: float32) = fun x -> x
 [%%expect.error {|
-File "_", line 1, characters 29-36:
+Line 1, characters 29-36:
+1 | let f : ('a : value) -> ('a: float32) = fun x -> x
+                                 ^^^^^^^
 Error: Bad layout annotation:
-         The layout of 'a is value
+         The layout of "'a" is value
            because of the annotation on the type variable 'a.
-         But the layout of 'a must overlap with float32
+         But the layout of "'a" must overlap with float32
            because of the annotation on the type variable 'a.
 |}]
 
 val x : 'a. ('a : value mod global)
 [%%expect.error {|
-File "_", line 1, characters 8-35:
+Line 1, characters 8-35:
+1 | val x : 'a. ('a : value mod global)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The universal type variable 'a was defaulted to have kind value.
        But it was inferred to have kind value mod global
          because of the annotation on the type variable 'a.
@@ -915,13 +1036,15 @@ let f (type a : value) (x : a t) =
     let f (_ : _ as (_ : immediate)) = () in
     f y
 [%%expect.error {|
-File "_", line 11, characters 6-7:
-Error: The value y has type a but an expression was expected of type
-         ('a : immediate)
+Line 12, characters 6-7:
+12 |     f y
+           ^
+Error: The value "y" has type "a" but an expression was expected of type
+         "('a : immediate)"
        The layout of a is value
          because of the annotation on the abstract type declaration for a.
        But the layout of a must be a sublayout of value non_pointer
-         because of the definition of f at file "<phrase_260>", line 10, characters 10-41.
+         because of the definition of f at line 11, characters 10-41.
        Note: The layout of immediate is value non_pointer.
 |}]
 
@@ -942,35 +1065,41 @@ let x : (_ as (_ : value mod aliased)) = object end
 
 let x : (_ as (_ : value mod portable)) = object end
 [%%expect.error {|
-File "_", line 1, characters 42-52:
-Error: This expression has type <  > but an expression was expected of type
-         ('a : value mod portable)
+Line 1, characters 42-52:
+1 | let x : (_ as (_ : value mod portable)) = object end
+                                              ^^^^^^^^^^
+Error: This expression has type "<  >" but an expression was expected of type
+         "('a : value mod portable)"
        The kind of <  > is value non_float mod global many
          because it's the type of an object.
        But the kind of <  > must be a subkind of value mod portable
-         because of the annotation on the wildcard _ at file "<phrase_267>", line 1, characters 19-37.
+         because of the annotation on the wildcard _ at line 1, characters 19-37.
 |}]
 
 let x : (_ as (_ : value mod contended)) = object end
 [%%expect.error {|
-File "_", line 1, characters 43-53:
-Error: This expression has type <  > but an expression was expected of type
-         ('a : value mod contended)
+Line 1, characters 43-53:
+1 | let x : (_ as (_ : value mod contended)) = object end
+                                               ^^^^^^^^^^
+Error: This expression has type "<  >" but an expression was expected of type
+         "('a : value mod contended)"
        The kind of <  > is value non_float mod global many
          because it's the type of an object.
        But the kind of <  > must be a subkind of value mod contended
-         because of the annotation on the wildcard _ at file "<phrase_268>", line 1, characters 19-38.
+         because of the annotation on the wildcard _ at line 1, characters 19-38.
 |}]
 
 let x : (_ as (_ : value mod external_)) = object end
 [%%expect.error {|
-File "_", line 1, characters 43-53:
-Error: This expression has type <  > but an expression was expected of type
-         ('a : value mod external_)
+Line 1, characters 43-53:
+1 | let x : (_ as (_ : value mod external_)) = object end
+                                               ^^^^^^^^^^
+Error: This expression has type "<  >" but an expression was expected of type
+         "('a : value mod external_)"
        The kind of <  > is value non_float mod global many
          because it's the type of an object.
        But the kind of <  > must be a subkind of value mod external_
-         because of the annotation on the wildcard _ at file "<phrase_269>", line 1, characters 19-38.
+         because of the annotation on the wildcard _ at line 1, characters 19-38.
 |}]
 
 (****************************************)
@@ -984,11 +1113,13 @@ type 'a t : value mod global = 'a
 
 type 'a t : word = 'a
 [%%expect.error {|
-File "_", line 1, characters 0-21:
-Error: The layout of type 'a is value
-         because of the definition of t at file "<phrase_273>", line 1, characters 0-21.
-       But the layout of type 'a must overlap with word
-         because of the definition of t at file "<phrase_273>", line 1, characters 0-21.
+Line 1, characters 0-21:
+1 | type 'a t : word = 'a
+    ^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "'a" is value
+         because of the definition of t at line 1, characters 0-21.
+       But the layout of type "'a" must overlap with word
+         because of the definition of t at line 1, characters 0-21.
 |}]
 (* CR layouts v2.8: this should be accepted; 'a should be inferred to have kind
    word. Internal ticket 5120. *)
@@ -1003,7 +1134,9 @@ type 'a t : value mod global = private 'a
 type 'a t : value mod global = 'a
 and u = (int -> int) t
 [%%expect.error {|
-File "_", line 1, characters 8-22:
+Line 2, characters 8-22:
+2 | and u = (int -> int) t
+            ^^^^^^^^^^^^^^
 Error: Layout mismatch in final type declaration consistency check.
        This is most often caused by the fact that type inference is not
        clever enough to propagate layouts through variables in different
@@ -1012,7 +1145,7 @@ Error: Layout mismatch in final type declaration consistency check.
          The kind of int -> int is value non_float mod aliased immutable
            because it's a function type.
          But the kind of int -> int must be a subkind of value mod global
-           because of the definition of t at file "<phrase_277>", line 1, characters 0-33.
+           because of the definition of t at line 1, characters 0-33.
        A good next step is to add a layout annotation on a parameter to
        the declaration where this error is reported.
 |}]
@@ -1022,18 +1155,22 @@ and 'a u = 'a
 
 type 'a t : word = private 'a
 [%%expect.error {|
-File "_", line 1, characters 0-29:
-Error: The layout of type 'a is value
-         because of the definition of t at file "<phrase_279>", line 1, characters 0-29.
-       But the layout of type 'a must overlap with word
-         because of the definition of t at file "<phrase_279>", line 1, characters 0-29.
+Line 1, characters 0-29:
+1 | type 'a t : word = private 'a
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "'a" is value
+         because of the definition of t at line 1, characters 0-29.
+       But the layout of type "'a" must overlap with word
+         because of the definition of t at line 1, characters 0-29.
 |}]
 (* CR layouts v2.8: this should be accepted; 'a should be inferred to have kind
   word. Internal ticket 5120. *)
 
 type 'a t : value mod global = Foo of 'a [@@unboxed]
 [%%expect.error {|
-File "_", line 1, characters 0-52:
+Line 1, characters 0-52:
+1 | type 'a t : value mod global = Foo of 'a [@@unboxed]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod global,
        because 'a is not mod global.
@@ -1043,7 +1180,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type 'a t : value mod global = { x : 'a }
 [%%expect.error {|
-File "_", line 1, characters 0-41:
+Line 1, characters 0-41:
+1 | type 'a t : value mod global = { x : 'a }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod global,
        because
@@ -1053,7 +1192,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type 'a t : value mod many = { x : 'a }
 [%%expect.error {|
-File "_", line 1, characters 0-39:
+Line 1, characters 0-39:
+1 | type 'a t : value mod many = { x : 'a }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod many,
        because 'a is not mod many.
@@ -1204,7 +1345,10 @@ end = struct
   type 'a t : value_or_null mod everything
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type 'a t : value_or_null mod everything
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t : value_or_null mod everything end
@@ -1215,11 +1359,9 @@ Error: Signature mismatch:
        is not included in
          type 'a t : (value_or_null mod everything) separable
        The layout of the first is value_or_null
-         because of the definition of t at file "<phrase_307>", line 3, characters 2-42.
+         because of the definition of t at line 4, characters 2-42.
        But the layout of the first must be a sublayout of value_maybe_null
-         because of the definition of t at file "<phrase_307>", line 1, characters 2-52.
-       File "<phrase_307>", line 1, characters 2-52: Expected declaration
-       File "<phrase_307>", line 3, characters 2-42: Actual declaration
+         because of the definition of t at line 2, characters 2-52.
 |}]
 
 (****************************************************)
@@ -1230,7 +1372,9 @@ type a = t
 type b = Foo of a
 type c : value mod portable contended = { a : a @@ portable; b : b }
 [%%expect.error {|
-File "_", line 1, characters 0-68:
+Line 1, characters 0-68:
+1 | type c : value mod portable contended = { a : a @@ portable; b : b }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod portable contended,
        because b is not mod portable.
@@ -1239,7 +1383,9 @@ Error: This type definition does not satisfy its kind annotation
 type 'a r : immutable_data with 'a @@ portable
 type 'a t : immutable_data with 'a r = { x : 'a }
 [%%expect.error {|
-File "_", line 1, characters 0-49:
+Line 1, characters 0-49:
+1 | type 'a t : immutable_data with 'a r = { x : 'a }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          immutable_data with 'a r,
        because 'a is not mod forkable unyielding many stateless immutable.
@@ -1248,7 +1394,9 @@ Error: This type definition does not satisfy its kind annotation
 type 'a r : immutable_data with 'a @@ portable
 type 'a t : immutable_data with 'a r = { x : 'a @@ portable }
 [%%expect.error {|
-File "_", line 1, characters 0-61:
+Line 1, characters 0-61:
+1 | type 'a t : immutable_data with 'a r = { x : 'a @@ portable }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          immutable_data with 'a r,
        because 'a is not mod forkable unyielding many stateless immutable.
@@ -1262,7 +1410,10 @@ type r : value mod portable contended =
   | Foo of int * (t * (bool -> string)) portable
   | Bar of string * (int ref * q) contended
 [%%expect.error {|
-File "_", lines 1-2, characters 0-43:
+Lines 1-3, characters 0-43:
+1 | type r : value mod portable contended =
+2 |   | Foo of int * (t * (bool -> string)) portable
+3 |   | Bar of string * (int ref * q) contended
 Error: This type definition does not satisfy its kind annotation
          value mod portable contended,
        because
@@ -1278,7 +1429,10 @@ type r : value mod portable shared =
   | Foo of int * (t * (bool -> string)) portable
   | Bar of string * (int ref * q) contended
 [%%expect.error {|
-File "_", lines 1-2, characters 0-43:
+Lines 1-3, characters 0-43:
+1 | type r : value mod portable shared =
+2 |   | Foo of int * (t * (bool -> string)) portable
+3 |   | Bar of string * (int ref * q) contended
 Error: This type definition does not satisfy its kind annotation
          value mod portable shared,
        because
@@ -1291,7 +1445,9 @@ type a = t
 type b = { a : a }
 type c : value mod portable contended = A of a @@ portable | B of b
 [%%expect.error {|
-File "_", line 1, characters 0-67:
+Line 1, characters 0-67:
+1 | type c : value mod portable contended = A of a @@ portable | B of b
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod portable contended,
        because b is not mod portable.
@@ -1303,7 +1459,9 @@ type b0 = { a : a }
 type b = { b0 : b0 } [@@unboxed]
 type c : value mod portable contended = A of a @@ portable | B of b
 [%%expect.error {|
-File "_", line 1, characters 0-67:
+Line 1, characters 0-67:
+1 | type c : value mod portable contended = A of a @@ portable | B of b
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod portable contended,
        because b is not mod portable.
@@ -1314,7 +1472,9 @@ type a = t
 type b = Foo of a
 type c : value mod portable contended = { b : b; a : a @@ portable }
 [%%expect.error {|
-File "_", line 1, characters 0-68:
+Line 1, characters 0-68:
+1 | type c : value mod portable contended = { b : b; a : a @@ portable }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod portable contended,
        because b is not mod portable.
@@ -1325,7 +1485,9 @@ type b = Foo of a
 and a = t
 type c : value mod portable contended = { a : a @@ portable; b : b }
 [%%expect.error {|
-File "_", line 1, characters 0-68:
+Line 1, characters 0-68:
+1 | type c : value mod portable contended = { a : a @@ portable; b : b }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod portable contended,
        because b is not mod portable.
@@ -1336,7 +1498,9 @@ type 'a a = 'a t
 type 'a b = Foo of 'a a
 type 'a c : value mod portable contended = { a : 'a a @@ portable; b : 'a b }
 [%%expect.error {|
-File "_", line 1, characters 0-77:
+Line 1, characters 0-77:
+1 | type 'a c : value mod portable contended = { a : 'a a @@ portable; b : 'a b }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod portable contended,
        because b is not mod portable.
@@ -1352,7 +1516,13 @@ type ('a : value mod contended portable, 'b : value mod contended) c
   ; c : 'b b
   }
 [%%expect.error {|
-File "_", lines 1-5, characters 0-3:
+Lines 1-6, characters 0-3:
+1 | type ('a : value mod contended portable, 'b : value mod contended) c
+2 |   : value mod contended portable =
+3 |   { b : 'b a @@ portable
+4 |   ; a : 'a a
+5 |   ; c : 'b b
+6 |   }
 Error: This type definition does not satisfy its kind annotation
          value mod portable contended,
        because 'b is not mod portable.
@@ -1363,7 +1533,9 @@ type a = [`Bar of t]
 type b = Foo of a
 type c : value mod portable contended = { a : a @@ portable; b : b }
 [%%expect.error {|
-File "_", line 1, characters 0-68:
+Line 1, characters 0-68:
+1 | type c : value mod portable contended = { a : a @@ portable; b : b }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod portable contended,
        because b is not mod portable.
@@ -1374,7 +1546,9 @@ type a = Bar : t -> a
 type b = Foo of a
 type c : value mod portable contended = { a : a @@ portable; b : b }
 [%%expect.error {|
-File "_", line 1, characters 0-68:
+Line 1, characters 0-68:
+1 | type c : value mod portable contended = { a : a @@ portable; b : b }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod portable contended,
        because b is not mod portable.
@@ -1391,7 +1565,9 @@ type d = Bar of c
 type e : value mod portable contended =
   { a : a @@ portable; b : b; c : c @@ portable; d : d }
 [%%expect.error {|
-File "_", line 1, characters 0-56:
+Lines 1-2, characters 0-56:
+1 | type e : value mod portable contended =
+2 |   { a : a @@ portable; b : b; c : c @@ portable; d : d }
 Error: This type definition does not satisfy its kind annotation
          value mod portable contended,
        because
@@ -1404,7 +1580,9 @@ type a = t
 type b = Foo of a
 type c : value mod portable contended = { a : a * int @@ portable; b : b }
 [%%expect.error {|
-File "_", line 1, characters 0-74:
+Line 1, characters 0-74:
+1 | type c : value mod portable contended = { a : a * int @@ portable; b : b }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod portable contended,
        because b is not mod portable.
@@ -1415,7 +1593,9 @@ type a = t
 type b = Foo of a
 type c : value mod portable contended = { a : a @@ portable; b : b * int }
 [%%expect.error {|
-File "_", line 1, characters 0-74:
+Line 1, characters 0-74:
+1 | type c : value mod portable contended = { a : a @@ portable; b : b * int }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod portable contended,
        because b is not mod portable.

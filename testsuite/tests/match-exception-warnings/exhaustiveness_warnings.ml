@@ -15,9 +15,13 @@ let test_match_exhaustiveness () =
     | None -> ()
 ;;
 [%%expect.warn {|
-File "_", lines 1-4, characters 4-16:
+Lines 2-5, characters 4-16:
+2 | ....match None with
+3 |     | exception e -> ()
+4 |     | Some false -> ()
+5 |     | None -> ()
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: Some true
+  Here is an example of a case that is not matched: "Some true"
 |}]
 [%%expect.type {|
 val test_match_exhaustiveness : unit -> unit
@@ -30,9 +34,12 @@ let test_match_exhaustiveness_nest1 () =
     | None | exception _ -> ()
 ;;
 [%%expect.warn {|
-File "_", lines 1-3, characters 4-30:
+Lines 2-4, characters 4-30:
+2 | ....match None with
+3 |     | Some false -> ()
+4 |     | None | exception _ -> ()
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: Some true
+  Here is an example of a case that is not matched: "Some true"
 |}]
 [%%expect.type {|
 val test_match_exhaustiveness_nest1 : unit -> unit
@@ -45,9 +52,12 @@ let test_match_exhaustiveness_nest2 () =
     | None -> ()
 ;;
 [%%expect.warn {|
-File "_", lines 1-3, characters 4-16:
+Lines 2-4, characters 4-16:
+2 | ....match None with
+3 |     | Some false | exception _ -> ()
+4 |     | None -> ()
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: Some true
+  Here is an example of a case that is not matched: "Some true"
 |}]
 [%%expect.type {|
 val test_match_exhaustiveness_nest2 : unit -> unit
@@ -61,12 +71,22 @@ let test_match_exhaustiveness_full () =
     | None | exception _ -> ()
 ;;
 [%%expect.warn {|
-File "_", lines 1-4, characters 4-30:
+Lines 2-5, characters 4-30:
+2 | ....match None with
+3 |     | exception e -> ()
+4 |     | Some false | exception _ -> ()
+5 |     | None | exception _ -> ()
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: Some true
-File "_", line 3, characters 29-30:
+  Here is an example of a case that is not matched: "Some true"
+
+Line 4, characters 29-30:
+4 |     | Some false | exception _ -> ()
+                                 ^
 Warning 11 [redundant-case]: this match case is unused.
-File "_", line 4, characters 23-24:
+
+Line 5, characters 23-24:
+5 |     | None | exception _ -> ()
+                           ^
 Warning 11 [redundant-case]: this match case is unused.
 |}]
 [%%expect.type {|

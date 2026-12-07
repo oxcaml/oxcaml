@@ -136,11 +136,13 @@ module B = struct
   type t = string [@@immediate]
 end;;
 [%%expect.error {|
-File "_", line 1, characters 2-31:
-Error: The layout of type string is value non_float
+Line 2, characters 2-31:
+2 |   type t = string [@@immediate]
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "string" is value non_float
          because it is the primitive type string.
-       But the layout of type string must be a sublayout of value non_pointer
-         because of the definition of t at file "<phrase_15>", line 1, characters 2-31.
+       But the layout of type "string" must be a sublayout of value non_pointer
+         because of the definition of t at line 2, characters 2-31.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
@@ -154,10 +156,12 @@ module B = struct
   type t = Foo of int | Bar [@@immediate]
 end;;
 [%%expect.error {|
-File "_", line 1, characters 2-41:
-Error: The layout of type t is value non_float
+Line 2, characters 2-41:
+2 |   type t = Foo of int | Bar [@@immediate]
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "t" is value non_float
          because it's a boxed variant type.
-       But the layout of type t must be a sublayout of value non_pointer
+       But the layout of type "t" must be a sublayout of value non_pointer
          because of the annotation on the declaration of the type t.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
@@ -169,10 +173,12 @@ module B = struct
   type t = { foo : int } [@@immediate]
 end;;
 [%%expect.error {|
-File "_", line 1, characters 2-38:
-Error: The layout of type t is value non_float
+Line 2, characters 2-38:
+2 |   type t = { foo : int } [@@immediate]
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "t" is value non_float
          because it's a boxed record type.
-       But the layout of type t must be a sublayout of value non_pointer
+       But the layout of type "t" must be a sublayout of value non_pointer
          because of the annotation on the declaration of the type t.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
@@ -185,11 +191,13 @@ module C = struct
   type s = t [@@immediate]
 end;;
 [%%expect.error {|
-File "_", line 2, characters 2-26:
-Error: The layout of type t is value
-         because of the definition of t at file "<phrase_18>", line 1, characters 2-8.
-       But the layout of type t must be a sublayout of value non_pointer
-         because of the definition of s at file "<phrase_18>", line 2, characters 2-26.
+Line 3, characters 2-26:
+3 |   type s = t [@@immediate]
+      ^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "t" is value
+         because of the definition of t at line 2, characters 2-8.
+       But the layout of type "t" must be a sublayout of value non_pointer
+         because of the definition of s at line 3, characters 2-26.
        Note: The layout of immediate is value non_pointer.
 |}];;
 
@@ -198,7 +206,10 @@ module D : sig type t [@@immediate] end = struct
   type t = string
 end;;
 [%%expect.error {|
-File "_", lines 1-2, characters 42-3:
+Lines 1-3, characters 42-3:
+1 | ..........................................struct
+2 |   type t = string
+3 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type t = string end
@@ -211,18 +222,18 @@ Error: Signature mismatch:
        The layout of the first is value non_float
          because it is the primitive type string.
        But the layout of the first must be a sublayout of value non_pointer
-         because of the definition of t at file "<phrase_19>", line 1, characters 15-35.
+         because of the definition of t at line 1, characters 15-35.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-       File "<phrase_19>", line 1, characters 15-35: Expected declaration
-       File "<phrase_19>", line 1, characters 2-17: Actual declaration
 |}];;
 
 (* Same as above but with explicit signature *)
 module M_invalid : S = struct type t = string end;;
 [%%expect.error {|
-File "_", line 1, characters 23-49:
+Line 1, characters 23-49:
+1 | module M_invalid : S = struct type t = string end;;
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match: sig type t = string end is not included in S
        Type declarations do not match:
@@ -232,18 +243,18 @@ Error: Signature mismatch:
        The layout of the first is value non_float
          because it is the primitive type string.
        But the layout of the first must be a sublayout of value non_pointer
-         because of the definition of t at file "<phrase_0>", line 1, characters 20-40.
+         because of the definition of t at line 1, characters 20-40.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-       File "<phrase_0>", line 1, characters 20-40: Expected declaration
-       File "<phrase_20>", line 1, characters 30-45: Actual declaration
 |}];;
 
 module FM_invalid = F (struct type t = string end);;
 [%%expect.error {|
-File "_", line 1, characters 20-50:
-Error: Modules do not match: sig type t = string end is not included in 
+Line 1, characters 20-50:
+1 | module FM_invalid = F (struct type t = string end);;
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Modules do not match: sig type t = string end is not included in
        S
      Type declarations do not match:
        type t = string
@@ -252,12 +263,10 @@ Error: Modules do not match: sig type t = string end is not included in
      The layout of the first is value non_float
        because it is the primitive type string.
      But the layout of the first must be a sublayout of value non_pointer
-       because of the definition of t at file "<phrase_0>", line 1, characters 20-40.
+       because of the definition of t at line 1, characters 20-40.
      Note: The layout of immediate is value non_pointer.
      Note: The kinds mutable_data, immutable_data, and sync_data have
      the layout value non_float.
-     File "<phrase_0>", line 1, characters 20-40: Expected declaration
-     File "<phrase_21>", line 1, characters 30-45: Actual declaration
 |}];;
 
 (* Can't use a non-immediate type even if mutually recursive *)
@@ -266,11 +275,13 @@ module E = struct
   and s = string
 end;;
 [%%expect.error {|
-File "_", line 1, characters 2-26:
-Error: The layout of type s is value non_float
+Line 2, characters 2-26:
+2 |   type t = s [@@immediate]
+      ^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "s" is value non_float
          because it is the primitive type string.
-       But the layout of type s must be a sublayout of value non_pointer
-         because of the definition of t at file "<phrase_22>", line 1, characters 2-26.
+       But the layout of type "s" must be a sublayout of value non_pointer
+         because of the definition of t at line 2, characters 2-26.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.

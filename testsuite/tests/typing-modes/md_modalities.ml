@@ -127,26 +127,27 @@ module M : S = struct
   module M' = M
 end
 [%%expect.error {|
-File "_", lines 1-2, characters 15-3:
+Lines 1-3, characters 15-3:
+1 | ...............struct
+2 |   module M' = M
+3 | end
 Error: Signature mismatch:
        Modules do not match:
          sig module M' = M @@ stateless nonportable end
        is not included in
          S
-       In module M':
+       In module "M'":
        Modules do not match:
          sig val foo : 'a -> 'a end @ nonportable
        is not included in
          sig val foo : 'a -> 'a @@ portable end @ nonportable
-       In module M':
+       In module "M'":
        Values do not match:
          val foo : 'a -> 'a (* in a structure at nonportable *)
        is not included in
          val foo : 'a -> 'a @@ portable (* in a structure at nonportable *)
-       The first is nonportable
-       but the second is portable.
-       File "<phrase_4>", line 1, characters 2-20: Expected declaration
-       File "<phrase_4>", line 1, characters 2-20: Actual declaration
+       The first is "nonportable"
+       but the second is "portable".
 |}]
 
 (* nested default modalities on different axes *)

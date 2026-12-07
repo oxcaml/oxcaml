@@ -8,13 +8,17 @@
 
 let underscore = _
 [%%expect.error {|
-File "_", line 1, characters 17-18:
+Line 1, characters 17-18:
+1 | let underscore = _
+                     ^
 Error: wildcard "_" not expected.
 |}]
 
 let overwriting t = overwrite_ t with (a, b)
 [%%expect.error {|
-File "_", line 1, characters 20-44:
+Line 1, characters 20-44:
+1 | let overwriting t = overwrite_ t with (a, b)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The overwriting extension is disabled
        To enable it, pass the '-extension overwriting' flag
 |}]

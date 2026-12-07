@@ -22,9 +22,11 @@ module Make (M : T) =
      match M.is_t () with None -> 0
 end;;
 [%%expect.warn {|
-File "_", line 7, characters 5-35:
+Line 8, characters 5-35:
+8 |      match M.is_t () with None -> 0
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: Some (Is Eq)
+  Here is an example of a case that is not matched: "Some (Is Eq)"
 |}]
 [%%expect.type {|
 module Make : functor (M : T) -> sig val f : unit -> int end
@@ -35,13 +37,20 @@ module Make2 (M : T) = struct
   let g : t -> int = function _ -> .
 end;;
 [%%expect.error {|
-File "_", line 2, characters 30-31:
+Line 3, characters 30-31:
+3 |   let g : t -> int = function _ -> .
+                                  ^
 Error: This match case could not be refuted.
-       Here is an example of a value that would reach it: T (Is Eq)
+       Here is an example of a value that would reach it: "T (Is Eq)"
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 11-27:
-Warning 37 [unused-constructor]: unused constructor T.
-File "_", line 2, characters 6-7:
-Warning 32 [unused-value-declaration]: unused value g.
+Line 2, characters 11-27:
+2 |   type t = T of unit M.is_t
+               ^^^^^^^^^^^^^^^^
+Warning 37 [unused-constructor]: unused constructor "T".
+
+Line 3, characters 6-7:
+3 |   let g : t -> int = function _ -> .
+          ^
+Warning 32 [unused-value-declaration]: unused value "g".
 |}]

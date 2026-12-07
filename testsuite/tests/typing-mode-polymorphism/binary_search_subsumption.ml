@@ -54,7 +54,17 @@ module M : S = struct
     else find_last_satisfying t ~get ~length ~pred:(fun x -> compare x v <= 0)
 end
 [%%expect.error {|
-File "_", lines 1-28, characters 15-3:
+Lines 1-29, characters 15-3:
+ 1 | ...............struct
+ 2 |   let linear_search_first_satisfying t ~get ~lo ~hi ~pred = exclave_
+ 3 |     if lo > hi
+ 4 |     then None
+ 5 |     else if pred (get t lo)
+...
+26 |     if compare (get t 0) v > 0
+27 |     then find_first_satisfying t ~get ~length ~pred:(fun x -> compare x v >= 0)
+28 |     else find_last_satisfying t ~get ~length ~pred:(fun x -> compare x v <= 0)
+29 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -107,7 +117,7 @@ Error: Signature mismatch:
            get:('t -> int -> 'elt) @ local ->
            compare:('elt -> 'key -> int) @ local -> 'key -> int option
        The type
-         'a @ [< 'm & 'n & global many uncontended forkable unyielding read_write] ->
+         "'a @ [< 'm & 'n & global many uncontended forkable unyielding read_write] ->
          length:('a @ [< global many uncontended forkable unyielding read_write > 'n | aliased] ->
                  int @ [< many uncontended read_write > dynamic]) @ [< many > local] ->
          get:('a @ [< global many uncontended forkable unyielding read_write > 'm | aliased] ->
@@ -117,17 +127,15 @@ Error: Signature mismatch:
                   ('c @ [< global many uncontended forkable unyielding read_write > aliased nonportable stateful dynamic] ->
                    int @ [< many uncontended read_write > dynamic]) @ [> local nonportable unforkable yielding stateful dynamic]) @ [< many > local] ->
          'c @ [< global many uncontended forkable unyielding read_write > aliased nonportable stateful dynamic] ->
-         int option @ [> local aliased dynamic]
+         int option @ [> local aliased dynamic]"
        is not compatible with the type
-         'a ->
+         "'a ->
          length:('a -> int) @ local ->
          get:('a -> int -> 'b) @ local ->
-         compare:('b -> 'c -> int) @ local -> 'c -> int option
+         compare:('b -> 'c -> int) @ local -> 'c -> int option"
        Type
-         'c @ [< global many uncontended forkable unyielding read_write > aliased nonportable stateful dynamic] ->
-         int option @ [> local aliased dynamic]
-       is not compatible with type 'c -> int option
-       The return mode was expected to be global but is local
-       File "<phrase_0>", lines 1-8, characters 2-17: Expected declaration
-       File "<phrase_1>", line 23, characters 6-19: Actual declaration
+         "'c @ [< global many uncontended forkable unyielding read_write > aliased nonportable stateful dynamic] ->
+         int option @ [> local aliased dynamic]"
+       is not compatible with type "'c -> int option"
+       The return mode was expected to be "global" but is "local"
 |}]

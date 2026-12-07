@@ -9,9 +9,11 @@ type t = M.t
 
 let x : M.t = S
 [%%expect.error {|
-File "_", line 1, characters 14-15:
-Error: This variant expression is expected to have type t
-       There is no constructor S within type t
+Line 1, characters 14-15:
+1 | let x : M.t = S
+                  ^
+Error: This variant expression is expected to have type "t"
+       There is no constructor "S" within type "t"
 |}]
 
 module M = struct
@@ -22,9 +24,11 @@ type c = M.c
 
 let () = (new M.c)#bar
 [%%expect.error {|
-File "_", line 1, characters 9-18:
-Error: This expression has type c
-       It has no method bar
+Line 1, characters 9-18:
+1 | let () = (new M.c)#bar
+             ^^^^^^^^^
+Error: This expression has type "c"
+       It has no method "bar"
 |}]
 
 
@@ -38,9 +42,11 @@ type pair = Pair : 'a ty * 'a -> pair
 let f = function
   | Pair (Char, x) -> x + 1
 [%%expect.error {|
-File "_", line 1, characters 22-23:
-Error: The value x has type $a but an expression was expected of type int
-       Hint: $a is an existential type bound by the constructor Pair.
+Line 2, characters 22-23:
+2 |   | Pair (Char, x) -> x + 1
+                          ^
+Error: The value "x" has type "$a" but an expression was expected of type "int"
+       Hint: "$a" is an existential type bound by the constructor "Pair".
 |}]
 
 type _ ty = Char : char ty
@@ -51,20 +57,24 @@ type pair = Pair : 'a ty * 'a -> pair
 let f = function
   | Pair (Char, x) -> if true then x else 'd'
 [%%expect.error {|
-File "_", line 1, characters 35-36:
-Error: The value x has type $a but an expression was expected of type 'a
-       This instance of $a is ambiguous:
+Line 2, characters 35-36:
+2 |   | Pair (Char, x) -> if true then x else 'd'
+                                       ^
+Error: The value "x" has type "$a" but an expression was expected of type "'a"
+       This instance of "$a" is ambiguous:
        it would escape the scope of its equation
-       Hint: $a is an existential type bound by the constructor Pair.
+       Hint: "$a" is an existential type bound by the constructor "Pair".
 |}]
 
 (** Cycle type definitions *)
 
 type 'a t = 'a t
 [%%expect.error {|
-File "_", line 1, characters 0-16:
-Error: The type abbreviation t is cyclic:
-         'a t = 'a t
+Line 1, characters 0-16:
+1 | type 'a t = 'a t
+    ^^^^^^^^^^^^^^^^
+Error: The type abbreviation "t" is cyclic:
+         "'a t" = "'a t"
 |}]
 
 type 'a t = 'a u
@@ -73,48 +83,56 @@ and 'a v = 'a w list
 and 'a w = 'a option z
 and 'a z = 'a t
 [%%expect.error {|
-File "_", line 1, characters 0-16:
-Error: The type abbreviation t is cyclic:
-         'a t = 'a u,
-         'a u = 'a v * 'a,
-         'a v * 'a contains 'a v,
-         'a v = 'a w list,
-         'a w list contains 'a w,
-         'a w = 'a option z,
-         'a option z = 'a option t
+Line 1, characters 0-16:
+1 | type 'a t = 'a u
+    ^^^^^^^^^^^^^^^^
+Error: The type abbreviation "t" is cyclic:
+         "'a t" = "'a u",
+         "'a u" = "'a v * 'a",
+         "'a v * 'a" contains "'a v",
+         "'a v" = "'a w list",
+         "'a w list" contains "'a w",
+         "'a w" = "'a option z",
+         "'a option z" = "'a option t"
 |}]
 
 
 type 'a u = < x : 'a>
 and 'a t = 'a t u;;
 [%%expect.error {|
-File "_", line 1, characters 0-17:
-Error: The type abbreviation t is cyclic:
-         'a t u contains 'a t,
-         'a t = 'a t u,
-         'a t u contains 'a t
+Line 2, characters 0-17:
+2 | and 'a t = 'a t u;;
+    ^^^^^^^^^^^^^^^^^
+Error: The type abbreviation "t" is cyclic:
+         "'a t u" contains "'a t",
+         "'a t" = "'a t u",
+         "'a t u" contains "'a t"
 |}];; (* fails since 4.04 *)
 
 
 module rec A : sig type t = B.t -> int end = struct type t = B.t -> int end
        and B : sig type t = A.t end = struct type t = A.t end;;
 [%%expect.error {|
-File "_", line 1, characters 0-75:
-Error: The definition of A.t contains a cycle:
-         A.t -> int contains A.t,
-         A.t = A.t,
-         A.t = A.t -> int,
-         A.t -> int contains A.t,
-         A.t = A.t
+Line 1, characters 0-75:
+1 | module rec A : sig type t = B.t -> int end = struct type t = B.t -> int end
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The definition of "A.t" contains a cycle:
+         "A.t -> int" contains "A.t",
+         "A.t" = "A.t",
+         "A.t" = "A.t -> int",
+         "A.t -> int" contains "A.t",
+         "A.t" = "A.t"
 |}]
 
 (** Cycle type definitions *)
 
 type 'a t = 'a t
 [%%expect.error {|
-File "_", line 1, characters 0-16:
-Error: The type abbreviation t is cyclic:
-         'a t = 'a t
+Line 1, characters 0-16:
+1 | type 'a t = 'a t
+    ^^^^^^^^^^^^^^^^
+Error: The type abbreviation "t" is cyclic:
+         "'a t" = "'a t"
 |}]
 
 type 'a t = 'a u
@@ -123,37 +141,43 @@ and 'a v = 'a w list
 and 'a w = 'a option z
 and 'a z = 'a t
 [%%expect.error {|
-File "_", line 1, characters 0-16:
-Error: The type abbreviation t is cyclic:
-         'a t = 'a u,
-         'a u = 'a v * 'a,
-         'a v * 'a contains 'a v,
-         'a v = 'a w list,
-         'a w list contains 'a w,
-         'a w = 'a option z,
-         'a option z = 'a option t
+Line 1, characters 0-16:
+1 | type 'a t = 'a u
+    ^^^^^^^^^^^^^^^^
+Error: The type abbreviation "t" is cyclic:
+         "'a t" = "'a u",
+         "'a u" = "'a v * 'a",
+         "'a v * 'a" contains "'a v",
+         "'a v" = "'a w list",
+         "'a w list" contains "'a w",
+         "'a w" = "'a option z",
+         "'a option z" = "'a option t"
 |}]
 
 
 type 'a u = < x : 'a>
 and 'a t = 'a t u;;
 [%%expect.error {|
-File "_", line 1, characters 0-17:
-Error: The type abbreviation t is cyclic:
-         'a t u contains 'a t,
-         'a t = 'a t u,
-         'a t u contains 'a t
+Line 2, characters 0-17:
+2 | and 'a t = 'a t u;;
+    ^^^^^^^^^^^^^^^^^
+Error: The type abbreviation "t" is cyclic:
+         "'a t u" contains "'a t",
+         "'a t" = "'a t u",
+         "'a t u" contains "'a t"
 |}];; (* fails since 4.04 *)
 
 
 module rec A : sig type t = B.t -> int end = struct type t = B.t -> int end
        and B : sig type t = A.t end = struct type t = A.t end;;
 [%%expect.error {|
-File "_", line 1, characters 0-75:
-Error: The definition of A.t contains a cycle:
-         A.t -> int contains A.t,
-         A.t = A.t,
-         A.t = A.t -> int,
-         A.t -> int contains A.t,
-         A.t = A.t
+Line 1, characters 0-75:
+1 | module rec A : sig type t = B.t -> int end = struct type t = B.t -> int end
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The definition of "A.t" contains a cycle:
+         "A.t -> int" contains "A.t",
+         "A.t" = "A.t",
+         "A.t" = "A.t -> int",
+         "A.t -> int" contains "A.t",
+         "A.t" = "A.t"
 |}]

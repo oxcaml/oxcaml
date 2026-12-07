@@ -11,9 +11,11 @@ let fbool (type t) (x : t) (tag : t ty) =
   | Bool -> x
 ;;
 [%%expect.warn {|
-File "_", lines 1-2, characters 2-13:
+Lines 2-3, characters 2-13:
+2 | ..match tag with
+3 |   | Bool -> x
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: Int
+  Here is an example of a case that is not matched: "Int"
 |}]
 [%%expect.type {|
 val fbool : 't -> 't ty -> 't
@@ -26,9 +28,11 @@ let fint (type t) (x : t) (tag : t ty) =
   | Int -> x > 0
 ;;
 [%%expect.warn {|
-File "_", lines 1-2, characters 2-16:
+Lines 2-3, characters 2-16:
+2 | ..match tag with
+3 |   | Int -> x > 0
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: Bool
+  Here is an example of a case that is not matched: "Bool"
 |}]
 [%%expect.type {|
 val fint : 't -> 't ty -> bool
@@ -55,9 +59,11 @@ let g (type t) (x : t) (tag : t ty) =
   | Int -> x > 0
 ;;
 [%%expect.error {|
-File "_", line 3, characters 11-16:
-Error: This expression has type bool but an expression was expected of type
-         t = int
+Line 4, characters 11-16:
+4 |   | Int -> x > 0
+               ^^^^^
+Error: This expression has type "bool" but an expression was expected of type
+         "t" = "int"
 |}];;
 (* Error: This expression has type bool but an expression was expected of type
 t = int *)

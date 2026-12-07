@@ -20,8 +20,10 @@ module Duplicate_label_definitions2 = struct
   and t2 = #{ a : int }
 end
 [%%expect.warn {|
-File "_", line 2, characters 14-21:
-Warning 30 [duplicate-definitions]: the unboxed record label a is defined in both types t and t2.
+Line 3, characters 14-21:
+3 |   and t2 = #{ a : int }
+                  ^^^^^^^
+Warning 30 [duplicate-definitions]: the unboxed record label "a" is defined in both types "t" and "t2".
 |}]
 [%%expect.type {|
 module Duplicate_label_definitions2 :
@@ -55,28 +57,60 @@ module OK = struct
     match r with #{x; y} -> y + y (* ok *)
 end;;
 [%%expect.warn {|
-File "_", line 2, characters 20-21:
-Warning 42 [disambiguated-name]: this use of x relies on type-directed
+Line 3, characters 20-21:
+3 |   let f1 (r:t) = r.#x (* ok *)
+                        ^
+Warning 42 [disambiguated-name]: this use of "x" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-File "_", line 3, characters 38-39:
-Warning 42 [disambiguated-name]: this use of x relies on type-directed
+
+Line 4, characters 38-39:
+4 |   let f2 r = ignore_product (r:t); r.#x (* non principal *)
+                                          ^
+Warning 42 [disambiguated-name]: this use of "x" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-File "_", line 6, characters 19-20:
-Warning 42 [disambiguated-name]: this use of x relies on type-directed
+
+Line 7, characters 19-20:
+7 |     match r with #{x; y} -> y + y (* ok *)
+                       ^
+Warning 42 [disambiguated-name]: this use of "x" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-File "_", line 6, characters 22-23:
-Warning 42 [disambiguated-name]: this use of y relies on type-directed
+
+Line 7, characters 22-23:
+7 |     match r with #{x; y} -> y + y (* ok *)
+                          ^
+Warning 42 [disambiguated-name]: this use of "y" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-File "_", line 2, characters 6-8:
-Warning 32 [unused-value-declaration]: unused value f1.
-File "_", line 3, characters 6-8:
-Warning 32 [unused-value-declaration]: unused value f2.
-File "_", line 5, characters 6-8:
-Warning 32 [unused-value-declaration]: unused value f3.
-File "_", line 6, characters 19-20:
-Warning 27 [unused-var-strict]: unused variable x.
-File "_", lines 1-7, characters 0-3:
-Warning 60 [unused-module]: unused module OK.
+
+Line 3, characters 6-8:
+3 |   let f1 (r:t) = r.#x (* ok *)
+          ^^
+Warning 32 [unused-value-declaration]: unused value "f1".
+
+Line 4, characters 6-8:
+4 |   let f2 r = ignore_product (r:t); r.#x (* non principal *)
+          ^^
+Warning 32 [unused-value-declaration]: unused value "f2".
+
+Line 6, characters 6-8:
+6 |   let f3 (r: t) =
+          ^^
+Warning 32 [unused-value-declaration]: unused value "f3".
+
+Line 7, characters 19-20:
+7 |     match r with #{x; y} -> y + y (* ok *)
+                       ^
+Warning 27 [unused-var-strict]: unused variable "x".
+
+Lines 1-8, characters 0-3:
+1 | module OK = struct
+2 |   open M1
+3 |   let f1 (r:t) = r.#x (* ok *)
+4 |   let f2 r = ignore_product (r:t); r.#x (* non principal *)
+5 |
+6 |   let f3 (r: t) =
+7 |     match r with #{x; y} -> y + y (* ok *)
+8 | end..
+Warning 60 [unused-module]: unused module "OK".
 |}]
 [%%expect.type {|
 module OK :
@@ -88,18 +122,28 @@ module F1 = struct
   let f r = match r with #{x; y} -> y + y
 end;; (* fails *)
 [%%expect.warn {|
-File "_", line 2, characters 25-32:
+Line 3, characters 25-32:
+3 |   let f r = match r with #{x; y} -> y + y
+                             ^^^^^^^
 Warning 41 [ambiguous-name]: these field labels belong to several types:
-    M1.u M1.t.
+    "M1.u" "M1.t".
   The first one was selected. Please disambiguate if this is wrong.
-File "_", line 2, characters 6-7:
-Warning 32 [unused-value-declaration]: unused value f.
-File "_", line 2, characters 27-28:
-Warning 27 [unused-var-strict]: unused variable x.
+
+Line 3, characters 6-7:
+3 |   let f r = match r with #{x; y} -> y + y
+          ^
+Warning 32 [unused-value-declaration]: unused value "f".
+
+Line 3, characters 27-28:
+3 |   let f r = match r with #{x; y} -> y + y
+                               ^
+Warning 27 [unused-var-strict]: unused variable "x".
 |}]
 [%%expect.error {|
-File "_", line 2, characters 36-37:
-Error: The value y has type bool but an expression was expected of type int
+Line 3, characters 36-37:
+3 |   let f r = match r with #{x; y} -> y + y
+                                        ^
+Error: The value "y" has type "bool" but an expression was expected of type "int"
 |}]
 
 module F2 = struct
@@ -110,14 +154,22 @@ module F2 = struct
        #{x; y} -> y + y
 end;; (* fails for -principal *)
 [%%expect.warn {|
-File "_", line 5, characters 9-10:
-Warning 42 [disambiguated-name]: this use of x relies on type-directed
+Line 6, characters 9-10:
+6 |        #{x; y} -> y + y
+             ^
+Warning 42 [disambiguated-name]: this use of "x" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-File "_", line 5, characters 12-13:
-Warning 42 [disambiguated-name]: this use of y relies on type-directed
+
+Line 6, characters 12-13:
+6 |        #{x; y} -> y + y
+                ^
+Warning 42 [disambiguated-name]: this use of "y" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-File "_", line 5, characters 9-10:
-Warning 27 [unused-var-strict]: unused variable x.
+
+Line 6, characters 9-10:
+6 |        #{x; y} -> y + y
+             ^
+Warning 27 [unused-var-strict]: unused variable "x".
 |}]
 [%%expect.type {|
 module F2 : sig val f : M1.t -> int end
@@ -129,51 +181,77 @@ module M = struct
   type u = #{x:bool}
 end;;
 [%%expect.warn {|
-File "_", line 2, characters 2-20:
-Warning 34 [unused-type-declaration]: unused type u.
-File "_", line 2, characters 13-19:
-Warning 69 [unused-field]: unused unboxed record field x.
+Line 3, characters 2-20:
+3 |   type u = #{x:bool}
+      ^^^^^^^^^^^^^^^^^^
+Warning 34 [unused-type-declaration]: unused type "u".
+
+Line 3, characters 13-19:
+3 |   type u = #{x:bool}
+                 ^^^^^^
+Warning 69 [unused-field]: unused unboxed record field "x".
 |}]
 [%%expect.type {|
 module M : sig type t = #{ x : int; } type u = #{ x : bool; } end
 |}]
 let f (r:M.t) = r.#M.x;; (* ok *)
 [%%expect.warn {|
-File "_", line 1, characters 19-22:
-Warning 42 [disambiguated-name]: this use of x relies on type-directed
+Line 1, characters 19-22:
+1 | let f (r:M.t) = r.#M.x;; (* ok *)
+                       ^^^
+Warning 42 [disambiguated-name]: this use of "x" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-File "_", line 1, characters 4-5:
-Warning 32 [unused-value-declaration]: unused value f.
+
+Line 1, characters 4-5:
+1 | let f (r:M.t) = r.#M.x;; (* ok *)
+        ^
+Warning 32 [unused-value-declaration]: unused value "f".
 |}]
 [%%expect.type {|
 val f : M.t -> int
 |}]
 let f (r:M.t) = r.#x;; (* warning *)
 [%%expect.warn {|
-File "_", line 1, characters 19-20:
-Warning 40 [name-out-of-scope]: x was selected from type M.t.
+Line 1, characters 19-20:
+1 | let f (r:M.t) = r.#x;; (* warning *)
+                       ^
+Warning 40 [name-out-of-scope]: "x" was selected from type "M.t".
   It is not visible in the current scope, and will not be selected
   if the type becomes unknown.
-File "_", line 1, characters 19-20:
-Warning 42 [disambiguated-name]: this use of x relies on type-directed
+
+Line 1, characters 19-20:
+1 | let f (r:M.t) = r.#x;; (* warning *)
+                       ^
+Warning 42 [disambiguated-name]: this use of "x" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-File "_", line 1, characters 4-5:
-Warning 32 [unused-value-declaration]: unused value f.
+
+Line 1, characters 4-5:
+1 | let f (r:M.t) = r.#x;; (* warning *)
+        ^
+Warning 32 [unused-value-declaration]: unused value "f".
 |}]
 [%%expect.type {|
 val f : M.t -> int
 |}]
 let f (#{x}:M.t) = x;; (* warning *)
 [%%expect.warn {|
-File "_", line 1, characters 9-10:
-Warning 42 [disambiguated-name]: this use of x relies on type-directed
+Line 1, characters 9-10:
+1 | let f (#{x}:M.t) = x;; (* warning *)
+             ^
+Warning 42 [disambiguated-name]: this use of "x" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-File "_", line 1, characters 7-11:
-Warning 40 [name-out-of-scope]: this unboxed record of type M.t contains
-  fields that are not visible in the current scope: x.
+
+Line 1, characters 7-11:
+1 | let f (#{x}:M.t) = x;; (* warning *)
+           ^^^^
+Warning 40 [name-out-of-scope]: this unboxed record of type "M.t" contains
+  fields that are not visible in the current scope: "x".
   They will not be selected if the type becomes unknown.
-File "_", line 1, characters 4-5:
-Warning 32 [unused-value-declaration]: unused value f.
+
+Line 1, characters 4-5:
+1 | let f (#{x}:M.t) = x;; (* warning *)
+        ^
+Warning 32 [unused-value-declaration]: unused value "f".
 |}]
 [%%expect.type {|
 val f : M.t -> int
@@ -183,8 +261,10 @@ module M = struct
   type t = #{x: int; y: int}
 end;;
 [%%expect.warn {|
-File "_", line 1, characters 21-27:
-Warning 69 [unused-field]: unused unboxed record field y.
+Line 2, characters 21-27:
+2 |   type t = #{x: int; y: int}
+                         ^^^^^^
+Warning 69 [unused-field]: unused unboxed record field "y".
 |}]
 [%%expect.type {|
 module M : sig type t = #{ x : int; y : int; } end
@@ -193,12 +273,20 @@ module N = struct
   type u = #{x: bool; y: bool}
 end;;
 [%%expect.warn {|
-File "_", line 1, characters 2-30:
-Warning 34 [unused-type-declaration]: unused type u.
-File "_", line 1, characters 13-21:
-Warning 69 [unused-field]: unused unboxed record field x.
-File "_", line 1, characters 22-29:
-Warning 69 [unused-field]: unused unboxed record field y.
+Line 2, characters 2-30:
+2 |   type u = #{x: bool; y: bool}
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Warning 34 [unused-type-declaration]: unused type "u".
+
+Line 2, characters 13-21:
+2 |   type u = #{x: bool; y: bool}
+                 ^^^^^^^^
+Warning 69 [unused-field]: unused unboxed record field "x".
+
+Line 2, characters 22-29:
+2 |   type u = #{x: bool; y: bool}
+                          ^^^^^^^
+Warning 69 [unused-field]: unused unboxed record field "y".
 |}]
 [%%expect.type {|
 module N : sig type u = #{ x : bool; y : bool; } end
@@ -209,15 +297,29 @@ module OK = struct
   let f (r:M.t) = r.#x
 end;;
 [%%expect.warn {|
-File "_", line 3, characters 21-22:
-Warning 42 [disambiguated-name]: this use of x relies on type-directed
+Line 4, characters 21-22:
+4 |   let f (r:M.t) = r.#x
+                         ^
+Warning 42 [disambiguated-name]: this use of "x" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-File "_", line 2, characters 2-8:
-Warning 33 [unused-open]: unused open N.
-File "_", line 3, characters 6-7:
-Warning 32 [unused-value-declaration]: unused value f.
-File "_", lines 1-4, characters 0-3:
-Warning 60 [unused-module]: unused module OK.
+
+Line 3, characters 2-8:
+3 |   open N
+      ^^^^^^
+Warning 33 [unused-open]: unused open "N".
+
+Line 4, characters 6-7:
+4 |   let f (r:M.t) = r.#x
+          ^
+Warning 32 [unused-value-declaration]: unused value "f".
+
+Lines 1-5, characters 0-3:
+1 | module OK = struct
+2 |   open M
+3 |   open N
+4 |   let f (r:M.t) = r.#x
+5 | end..
+Warning 60 [unused-module]: unused module "OK".
 |}]
 [%%expect.type {|
 module OK : sig val f : M.t -> int end
@@ -229,10 +331,15 @@ module M = struct
   type u = #{x:bool}
 end;;
 [%%expect.warn {|
-File "_", line 3, characters 2-20:
-Warning 34 [unused-type-declaration]: unused type u.
-File "_", line 3, characters 13-19:
-Warning 69 [unused-field]: unused unboxed record field x.
+Line 4, characters 2-20:
+4 |   type u = #{x:bool}
+      ^^^^^^^^^^^^^^^^^^
+Warning 34 [unused-type-declaration]: unused type "u".
+
+Line 4, characters 13-19:
+4 |   type u = #{x:bool}
+                 ^^^^^^
+Warning 69 [unused-field]: unused unboxed record field "x".
 |}]
 [%%expect.type {|
 module M :
@@ -247,10 +354,17 @@ module OK = struct
   let f (r:M.t) = r.#x
 end;;
 [%%expect.warn {|
-File "_", line 2, characters 6-7:
-Warning 32 [unused-value-declaration]: unused value f.
-File "_", lines 1-3, characters 0-3:
-Warning 60 [unused-module]: unused module OK.
+Line 3, characters 6-7:
+3 |   let f (r:M.t) = r.#x
+          ^
+Warning 32 [unused-value-declaration]: unused value "f".
+
+Lines 1-4, characters 0-3:
+1 | module OK = struct
+2 |   open M.N
+3 |   let f (r:M.t) = r.#x
+4 | end..
+Warning 60 [unused-module]: unused module "OK".
 |}]
 [%%expect.type {|
 module OK : sig val f : M.t -> int end
@@ -262,14 +376,25 @@ module M = struct
   type t = #{x:int;y:bool}
 end;;
 [%%expect.warn {|
-File "_", line 1, characters 20-26:
-Warning 69 [unused-field]: unused unboxed record field y.
-File "_", line 2, characters 2-26:
-Warning 34 [unused-type-declaration]: unused type t.
-File "_", line 2, characters 13-19:
-Warning 69 [unused-field]: unused unboxed record field x.
-File "_", line 2, characters 19-25:
-Warning 69 [unused-field]: unused unboxed record field y.
+Line 2, characters 20-26:
+2 |   type u = #{x:bool;y:int;z:char}
+                        ^^^^^^
+Warning 69 [unused-field]: unused unboxed record field "y".
+
+Line 3, characters 2-26:
+3 |   type t = #{x:int;y:bool}
+      ^^^^^^^^^^^^^^^^^^^^^^^^
+Warning 34 [unused-type-declaration]: unused type "t".
+
+Line 3, characters 13-19:
+3 |   type t = #{x:int;y:bool}
+                 ^^^^^^
+Warning 69 [unused-field]: unused unboxed record field "x".
+
+Line 3, characters 19-25:
+3 |   type t = #{x:int;y:bool}
+                       ^^^^^^
+Warning 69 [unused-field]: unused unboxed record field "y".
 |}]
 [%%expect.type {|
 module M :
@@ -283,17 +408,30 @@ module OK = struct
   let f #{x;z} = x,z
 end;; (* ok *)
 [%%expect.warn {|
-File "_", line 2, characters 10-11:
-Warning 42 [disambiguated-name]: this use of x relies on type-directed
+Line 3, characters 10-11:
+3 |   let f #{x;z} = x,z
+              ^
+Warning 42 [disambiguated-name]: this use of "x" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-File "_", line 2, characters 8-14:
+
+Line 3, characters 8-14:
+3 |   let f #{x;z} = x,z
+            ^^^^^^
 Warning 9 [missing-record-field-pattern]: the following labels are not bound
-  in this unboxed record pattern: y.
-  Either bind these labels explicitly or add ; _ to the pattern.
-File "_", line 2, characters 6-7:
-Warning 32 [unused-value-declaration]: unused value f.
-File "_", lines 1-3, characters 0-3:
-Warning 60 [unused-module]: unused module OK.
+  in this unboxed record pattern: "y".
+  Either bind these labels explicitly or add "; _" to the pattern.
+
+Line 3, characters 6-7:
+3 |   let f #{x;z} = x,z
+          ^
+Warning 32 [unused-value-declaration]: unused value "f".
+
+Lines 1-4, characters 0-3:
+1 | module OK = struct
+2 |   open M
+3 |   let f #{x;z} = x,z
+4 | end...........
+Warning 60 [unused-module]: unused module "OK".
 |}]
 [%%expect.type {|
 module OK : sig val f : M.u -> bool * char end
@@ -303,17 +441,27 @@ module F3 = struct
   let r = #{x=true;z='z'}
 end;; (* fail for missing label *)
 [%%expect.warn {|
-File "_", line 2, characters 12-13:
-Warning 42 [disambiguated-name]: this use of x relies on type-directed
+Line 3, characters 12-13:
+3 |   let r = #{x=true;z='z'}
+                ^
+Warning 42 [disambiguated-name]: this use of "x" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-File "_", line 1, characters 2-8:
-Warning 33 [unused-open]: unused open M.
-File "_", line 2, characters 6-7:
-Warning 32 [unused-value-declaration]: unused value r.
+
+Line 2, characters 2-8:
+2 |   open M
+      ^^^^^^
+Warning 33 [unused-open]: unused open "M".
+
+Line 3, characters 6-7:
+3 |   let r = #{x=true;z='z'}
+          ^
+Warning 32 [unused-value-declaration]: unused value "r".
 |}]
 [%%expect.error {|
-File "_", line 2, characters 10-25:
-Error: Some unboxed record fields are undefined: y
+Line 3, characters 10-25:
+3 |   let r = #{x=true;z='z'}
+              ^^^^^^^^^^^^^^^
+Error: Some unboxed record fields are undefined: "y"
 |}]
 
 module OK = struct
@@ -322,11 +470,16 @@ module OK = struct
   let r () = #{x=3; y=true}
 end;; (* ok *)
 [%%expect.warn {|
-File "_", line 3, characters 15-16:
-Warning 42 [disambiguated-name]: this use of x relies on type-directed
+Line 4, characters 15-16:
+4 |   let r () = #{x=3; y=true}
+                   ^
+Warning 42 [disambiguated-name]: this use of "x" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-File "_", line 3, characters 20-21:
-Warning 42 [disambiguated-name]: this use of y relies on type-directed
+
+Line 4, characters 20-21:
+4 |   let r () = #{x=3; y=true}
+                        ^
+Warning 42 [disambiguated-name]: this use of "y" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
 |}]
 [%%expect.type {|
@@ -346,22 +499,38 @@ module F4 = struct
   let b : bar = #{x=3; y=4}
 end;; (* fail but don't warn *)
 [%%expect.error {|
-File "_", line 3, characters 23-24:
-Error: This unboxed record expression is expected to have type bar
-       There is no unboxed record field y within type bar
+Line 4, characters 23-24:
+4 |   let b : bar = #{x=3; y=4}
+                           ^
+Error: This unboxed record expression is expected to have type "bar"
+       There is no unboxed record field "y" within type "bar"
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 2-28:
-Warning 34 [unused-type-declaration]: unused type foo.
-File "_", line 1, characters 15-21:
-Warning 69 [unused-field]: unused unboxed record field x.
-File "_", line 1, characters 22-27:
-Warning 69 [unused-field]: unused unboxed record field y.
-File "_", line 2, characters 15-20:
-Warning 69 [unused-field]: unboxed record field x is never read.
+Line 2, characters 2-28:
+2 |   type foo = #{x:int; y:int}
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Warning 34 [unused-type-declaration]: unused type "foo".
+
+Line 2, characters 15-21:
+2 |   type foo = #{x:int; y:int}
+                   ^^^^^^
+Warning 69 [unused-field]: unused unboxed record field "x".
+
+Line 2, characters 22-27:
+2 |   type foo = #{x:int; y:int}
+                          ^^^^^
+Warning 69 [unused-field]: unused unboxed record field "y".
+
+Line 3, characters 15-20:
+3 |   type bar = #{x:int}
+                   ^^^^^
+Warning 69 [unused-field]: unboxed record field "x" is never read.
   (However, this field is used to build or mutate values.)
-File "_", line 3, characters 6-7:
-Warning 32 [unused-value-declaration]: unused value b.
+
+Line 4, characters 6-7:
+4 |   let b : bar = #{x=3; y=4}
+          ^
+Warning 32 [unused-value-declaration]: unused value "b".
 |}]
 
 module M = struct type foo = #{x:int;y:int} end;;
@@ -374,13 +543,17 @@ module N : sig type bar = #{ x : int; y : int; } end
 |}]
 let r = #{ M.x = 3; N.y = 4; };; (* error: different definitions *)
 [%%expect.error {|
-File "_", line 1, characters 20-23:
-Error: The unboxed record field N.y belongs to the type N.bar
-       but is mixed here with fields of type M.foo
+Line 1, characters 20-23:
+1 | let r = #{ M.x = 3; N.y = 4; };; (* error: different definitions *)
+                        ^^^
+Error: The unboxed record field "N.y" belongs to the type "N.bar"
+       but is mixed here with fields of type "M.foo"
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 4-5:
-Warning 32 [unused-value-declaration]: unused value r.
+Line 1, characters 4-5:
+1 | let r = #{ M.x = 3; N.y = 4; };; (* error: different definitions *)
+        ^
+Warning 32 [unused-value-declaration]: unused value "r".
 |}]
 
 module MN = struct include M include N end
@@ -394,19 +567,29 @@ module NM :
 |}]
 let r = #{MN.x = 3; NM.y = 4};; (* error: type would change with order *)
 [%%expect.warn {|
-File "_", line 1, characters 8-29:
-Warning 41 [ambiguous-name]: x belongs to several types: MN.bar MN.foo.
+Line 1, characters 8-29:
+1 | let r = #{MN.x = 3; NM.y = 4};; (* error: type would change with order *)
+            ^^^^^^^^^^^^^^^^^^^^^
+Warning 41 [ambiguous-name]: "x" belongs to several types: "MN.bar" "MN.foo".
   The first one was selected. Please disambiguate if this is wrong.
-File "_", line 1, characters 8-29:
-Warning 41 [ambiguous-name]: y belongs to several types: NM.foo NM.bar.
+
+Line 1, characters 8-29:
+1 | let r = #{MN.x = 3; NM.y = 4};; (* error: type would change with order *)
+            ^^^^^^^^^^^^^^^^^^^^^
+Warning 41 [ambiguous-name]: "y" belongs to several types: "NM.foo" "NM.bar".
   The first one was selected. Please disambiguate if this is wrong.
-File "_", line 1, characters 4-5:
-Warning 32 [unused-value-declaration]: unused value r.
+
+Line 1, characters 4-5:
+1 | let r = #{MN.x = 3; NM.y = 4};; (* error: type would change with order *)
+        ^
+Warning 32 [unused-value-declaration]: unused value "r".
 |}]
 [%%expect.error {|
-File "_", line 1, characters 20-24:
-Error: The unboxed record field NM.y belongs to the type NM.foo = M.foo
-       but is mixed here with fields of type MN.bar = N.bar
+Line 1, characters 20-24:
+1 | let r = #{MN.x = 3; NM.y = 4};; (* error: type would change with order *)
+                        ^^^^
+Error: The unboxed record field "NM.y" belongs to the type "NM.foo" = "M.foo"
+       but is mixed here with fields of type "MN.bar" = "N.bar"
 |}]
 
 (* Lpw25 *)
@@ -416,20 +599,37 @@ module M = struct
   type bar = #{ x:int; y: int; z: int}
 end;;
 [%%expect.warn {|
-File "_", line 1, characters 16-23:
-Warning 69 [unused-field]: unboxed record field x is never read.
+Line 2, characters 16-23:
+2 |   type foo = #{ x: int; y: int }
+                    ^^^^^^^
+Warning 69 [unused-field]: unboxed record field "x" is never read.
   (However, this field is used to build or mutate values.)
-File "_", line 1, characters 24-30:
-Warning 69 [unused-field]: unboxed record field y is never read.
+
+Line 2, characters 24-30:
+2 |   type foo = #{ x: int; y: int }
+                            ^^^^^^
+Warning 69 [unused-field]: unboxed record field "y" is never read.
   (However, this field is used to build or mutate values.)
-File "_", line 2, characters 2-38:
-Warning 34 [unused-type-declaration]: unused type bar.
-File "_", line 2, characters 16-22:
-Warning 69 [unused-field]: unused unboxed record field x.
-File "_", line 2, characters 23-30:
-Warning 69 [unused-field]: unused unboxed record field y.
-File "_", line 2, characters 31-37:
-Warning 69 [unused-field]: unused unboxed record field z.
+
+Line 3, characters 2-38:
+3 |   type bar = #{ x:int; y: int; z: int}
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Warning 34 [unused-type-declaration]: unused type "bar".
+
+Line 3, characters 16-22:
+3 |   type bar = #{ x:int; y: int; z: int}
+                    ^^^^^^
+Warning 69 [unused-field]: unused unboxed record field "x".
+
+Line 3, characters 23-30:
+3 |   type bar = #{ x:int; y: int; z: int}
+                           ^^^^^^^
+Warning 69 [unused-field]: unused unboxed record field "y".
+
+Line 3, characters 31-37:
+3 |   type bar = #{ x:int; y: int; z: int}
+                                   ^^^^^^
+Warning 69 [unused-field]: unused unboxed record field "z".
 |}]
 [%%expect.type {|
 module M :
@@ -443,26 +643,38 @@ module F5 = struct
   let f r = ignore_product (r: foo); #{r with x = 2; z = 3}
 end;;
 [%%expect.warn {|
-File "_", line 2, characters 46-47:
-Warning 42 [disambiguated-name]: this use of x relies on type-directed
+Line 3, characters 46-47:
+3 |   let f r = ignore_product (r: foo); #{r with x = 2; z = 3}
+                                                  ^
+Warning 42 [disambiguated-name]: this use of "x" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-File "_", line 2, characters 6-7:
-Warning 32 [unused-value-declaration]: unused value f.
+
+Line 3, characters 6-7:
+3 |   let f r = ignore_product (r: foo); #{r with x = 2; z = 3}
+          ^
+Warning 32 [unused-value-declaration]: unused value "f".
 |}]
 [%%expect.error {|
-File "_", line 2, characters 53-54:
-Error: This unboxed record expression is expected to have type M.foo
-       There is no unboxed record field z within type M.foo
+Line 3, characters 53-54:
+3 |   let f r = ignore_product (r: foo); #{r with x = 2; z = 3}
+                                                         ^
+Error: This unboxed record expression is expected to have type "M.foo"
+       There is no unboxed record field "z" within type "M.foo"
 |}]
 module M = struct
   include M
   type other = #{ a: int; b: int }
 end;;
 [%%expect.warn {|
-File "_", line 2, characters 18-25:
-Warning 69 [unused-field]: unused unboxed record field a.
-File "_", line 2, characters 26-32:
-Warning 69 [unused-field]: unused unboxed record field b.
+Line 3, characters 18-25:
+3 |   type other = #{ a: int; b: int }
+                      ^^^^^^^
+Warning 69 [unused-field]: unused unboxed record field "a".
+
+Line 3, characters 26-32:
+3 |   type other = #{ a: int; b: int }
+                              ^^^^^^
+Warning 69 [unused-field]: unused unboxed record field "b".
 |}]
 [%%expect.type {|
 module M :
@@ -477,16 +689,23 @@ module F6 = struct
   let f r = ignore_product (r: foo); #{ r with x = 3; a = 4 }
 end;;
 [%%expect.warn {|
-File "_", line 2, characters 47-48:
-Warning 42 [disambiguated-name]: this use of x relies on type-directed
+Line 3, characters 47-48:
+3 |   let f r = ignore_product (r: foo); #{ r with x = 3; a = 4 }
+                                                   ^
+Warning 42 [disambiguated-name]: this use of "x" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-File "_", line 2, characters 6-7:
-Warning 32 [unused-value-declaration]: unused value f.
+
+Line 3, characters 6-7:
+3 |   let f r = ignore_product (r: foo); #{ r with x = 3; a = 4 }
+          ^
+Warning 32 [unused-value-declaration]: unused value "f".
 |}]
 [%%expect.error {|
-File "_", line 2, characters 54-55:
-Error: This unboxed record expression is expected to have type M.foo
-       There is no unboxed record field a within type M.foo
+Line 3, characters 54-55:
+3 |   let f r = ignore_product (r: foo); #{ r with x = 3; a = 4 }
+                                                          ^
+Error: This unboxed record expression is expected to have type "M.foo"
+       There is no unboxed record field "a" within type "M.foo"
 |}]
 module F7 = struct
   open M
@@ -494,21 +713,34 @@ module F7 = struct
   let r () : other = #{x=1; y=2}
 end;;
 [%%expect.warn {|
-File "_", line 2, characters 15-16:
-Warning 42 [disambiguated-name]: this use of x relies on type-directed
+Line 3, characters 15-16:
+3 |   let r () = #{x=1; y=2}
+                   ^
+Warning 42 [disambiguated-name]: this use of "x" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-File "_", line 2, characters 20-21:
-Warning 42 [disambiguated-name]: this use of y relies on type-directed
+
+Line 3, characters 20-21:
+3 |   let r () = #{x=1; y=2}
+                        ^
+Warning 42 [disambiguated-name]: this use of "y" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-File "_", line 2, characters 6-7:
-Warning 32 [unused-value-declaration]: unused value r.
-File "_", line 3, characters 6-7:
-Warning 32 [unused-value-declaration]: unused value r.
+
+Line 3, characters 6-7:
+3 |   let r () = #{x=1; y=2}
+          ^
+Warning 32 [unused-value-declaration]: unused value "r".
+
+Line 4, characters 6-7:
+4 |   let r () : other = #{x=1; y=2}
+          ^
+Warning 32 [unused-value-declaration]: unused value "r".
 |}]
 [%%expect.error {|
-File "_", line 3, characters 23-24:
-Error: This unboxed record expression is expected to have type M.other
-       There is no unboxed record field x within type M.other
+Line 4, characters 23-24:
+4 |   let r () : other = #{x=1; y=2}
+                           ^
+Error: This unboxed record expression is expected to have type "M.other"
+       There is no unboxed record field "x" within type "M.other"
 |}]
 
 module A = struct type t = #{x: int} end
@@ -518,14 +750,18 @@ module B : sig type t = #{ x : int; } end
 |}]
 let f (r : B.t) = r.#A.x;; (* fail *)
 [%%expect.error {|
-File "_", line 1, characters 21-24:
-Error: The unboxed record field A.x belongs to the unboxed record type A.t
+Line 1, characters 21-24:
+1 | let f (r : B.t) = r.#A.x;; (* fail *)
+                         ^^^
+Error: The unboxed record field "A.x" belongs to the unboxed record type "A.t"
        but a unboxed record field was expected belonging to the unboxed record type
-         B.t
+         "B.t"
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 4-5:
-Warning 32 [unused-value-declaration]: unused value f.
+Line 1, characters 4-5:
+1 | let f (r : B.t) = r.#A.x;; (* fail *)
+        ^
+Warning 32 [unused-value-declaration]: unused value "f".
 |}]
 
 (* Spellchecking *)
@@ -535,19 +771,29 @@ module F8 = struct
   let a : t = #{x=1;yyz=2}
 end;;
 [%%expect.error {|
-File "_", line 2, characters 20-23:
-Error: This unboxed record expression is expected to have type t
-       There is no unboxed record field yyz within type t
-Hint:                      Did you mean yyy?
+Line 3, characters 20-23:
+3 |   let a : t = #{x=1;yyz=2}
+                        ^^^
+Error: This unboxed record expression is expected to have type "t"
+       There is no unboxed record field "yyz" within type "t"
+Hint:                      Did you mean "yyy"?
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 13-19:
-Warning 69 [unused-field]: unboxed record field x is never read.
+Line 2, characters 13-19:
+2 |   type t = #{x:int; yyy:int}
+                 ^^^^^^
+Warning 69 [unused-field]: unboxed record field "x" is never read.
   (However, this field is used to build or mutate values.)
-File "_", line 1, characters 20-27:
-Warning 69 [unused-field]: unused unboxed record field yyy.
-File "_", line 2, characters 6-7:
-Warning 32 [unused-value-declaration]: unused value a.
+
+Line 2, characters 20-27:
+2 |   type t = #{x:int; yyy:int}
+                        ^^^^^^^
+Warning 69 [unused-field]: unused unboxed record field "yyy".
+
+Line 3, characters 6-7:
+3 |   let a : t = #{x=1;yyz=2}
+          ^
+Warning 32 [unused-value-declaration]: unused value "a".
 |}]
 
 (* PR#6004 *)
@@ -561,11 +807,16 @@ class f : t -> object  end
 |}]
 class g = f A;; (* ok *)
 [%%expect.warn {|
-File "_", line 1, characters 12-13:
-Warning 42 [disambiguated-name]: this use of A relies on type-directed
+Line 1, characters 12-13:
+1 | class g = f A;; (* ok *)
+                ^
+Warning 42 [disambiguated-name]: this use of "A" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-File "_", line 1, characters 0-13:
-Warning 34 [unused-type-declaration]: unused type g.
+
+Line 1, characters 0-13:
+1 | class g = f A;; (* ok *)
+    ^^^^^^^^^^^^^
+Warning 34 [unused-type-declaration]: unused type "g".
 |}];;
 
 class f (_ : 'a) (_ : 'a) = object end;;
@@ -574,11 +825,16 @@ class f : 'a -> 'a -> object  end
 |}]
 class g = f (A : t) A;; (* warn with -principal *)
 [%%expect.warn {|
-File "_", line 1, characters 13-14:
-Warning 42 [disambiguated-name]: this use of A relies on type-directed
+Line 1, characters 13-14:
+1 | class g = f (A : t) A;; (* warn with -principal *)
+                 ^
+Warning 42 [disambiguated-name]: this use of "A" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-File "_", line 1, characters 20-21:
-Warning 42 [disambiguated-name]: this use of A relies on type-directed
+
+Line 1, characters 20-21:
+1 | class g = f (A : t) A;; (* warn with -principal *)
+                        ^
+Warning 42 [disambiguated-name]: this use of "A" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
 |}]
 [%%expect.type {|
@@ -597,11 +853,16 @@ module Shadow1 = struct
   let y : t = #{x = 0}
 end;;
 [%%expect.warn {|
-File "_", line 6, characters 16-17:
-Warning 42 [disambiguated-name]: this use of x relies on type-directed
+Line 7, characters 16-17:
+7 |   let y : t = #{x = 0}
+                    ^
+Warning 42 [disambiguated-name]: this use of "x" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-File "_", line 5, characters 2-8:
-Warning 33 [unused-open]: unused open M.
+
+Line 6, characters 2-8:
+6 |   open M  (* this open is unused, it isn't reported as shadowing 'x' *)
+      ^^^^^^
+Warning 33 [unused-open]: unused open "M".
 |}]
 [%%expect.type {|
 module Shadow1 :
@@ -620,12 +881,17 @@ module Shadow2 = struct
   let y = #{x = ""}
 end;;
 [%%expect.warn {|
-File "_", line 5, characters 2-8:
+Line 6, characters 2-8:
+6 |   open M  (* this open shadows label 'x' *)
+      ^^^^^^
 Warning 44 [open-shadow-identifier]: this open statement shadows the
-  unboxed label identifier x (which is later used)
-File "_", line 6, characters 10-19:
+  unboxed label identifier "x" (which is later used)
+
+Line 7, characters 10-19:
+7 |   let y = #{x = ""}
+              ^^^^^^^^^
 Warning 41 [ambiguous-name]: these field labels belong to several types:
-    M.s t.
+    "M.s" "t".
   The first one was selected. Please disambiguate if this is wrong.
 |}]
 [%%expect.type {|
@@ -646,8 +912,10 @@ module P6235 = struct
   let f (u : u) = match u with `Key #{loc} -> loc
 end;;
 [%%expect.warn {|
-File "_", line 4, characters 38-41:
-Warning 42 [disambiguated-name]: this use of loc relies on type-directed
+Line 5, characters 38-41:
+5 |   let f (u : u) = match u with `Key #{loc} -> loc
+                                          ^^^
+Warning 42 [disambiguated-name]: this use of "loc" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
 |}]
 [%%expect.type {|
@@ -671,8 +939,10 @@ module P6235' = struct
     |`Key #{loc} -> loc
 end;;
 [%%expect.warn {|
-File "_", line 6, characters 12-15:
-Warning 42 [disambiguated-name]: this use of loc relies on type-directed
+Line 7, characters 12-15:
+7 |     |`Key #{loc} -> loc
+                ^^^
+Warning 42 [disambiguated-name]: this use of "loc" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
 |}]
 [%%expect.type {|
@@ -693,59 +963,90 @@ module M = struct
   type t = #{ x:int; y:int}
 end
 [%%expect.warn {|
-File "_", line 1, characters 2-27:
-Warning 34 [unused-type-declaration]: unused type t.
-File "_", line 1, characters 14-20:
-Warning 69 [unused-field]: unused unboxed record field x.
-File "_", line 1, characters 21-26:
-Warning 69 [unused-field]: unused unboxed record field y.
+Line 2, characters 2-27:
+2 |   type t = #{ x:int; y:int}
+      ^^^^^^^^^^^^^^^^^^^^^^^^^
+Warning 34 [unused-type-declaration]: unused type "t".
+
+Line 2, characters 14-20:
+2 |   type t = #{ x:int; y:int}
+                  ^^^^^^
+Warning 69 [unused-field]: unused unboxed record field "x".
+
+Line 2, characters 21-26:
+2 |   type t = #{ x:int; y:int}
+                         ^^^^^
+Warning 69 [unused-field]: unused unboxed record field "y".
 |}]
 type u = #{ a:int }
 let _ = ( #{ M.x=0 } : u );;
 [%%expect.error {|
-File "_", line 1, characters 13-16:
-Error: The unboxed record field M.x belongs to the unboxed record type M.t
+Line 1, characters 13-16:
+1 | let _ = ( #{ M.x=0 } : u );;
+                 ^^^
+Error: The unboxed record field "M.x" belongs to the unboxed record type "M.t"
        but a unboxed record field was expected belonging to the unboxed record type
-         u
+         "u"
 |}]
 
 (* PR#8747 *)
 module M = struct type t = #{ x : int; y: char } end
 let f (x : M.t) () = #{ x with y = 'a' }
 [%%expect.warn {|
-File "_", line 1, characters 31-32:
-Warning 42 [disambiguated-name]: this use of y relies on type-directed
+Line 1, characters 31-32:
+1 | let f (x : M.t) () = #{ x with y = 'a' }
+                                   ^
+Warning 42 [disambiguated-name]: this use of "y" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-File "_", line 1, characters 21-40:
-Warning 40 [name-out-of-scope]: this unboxed record of type M.t contains
-  fields that are not visible in the current scope: y.
+
+Line 1, characters 21-40:
+1 | let f (x : M.t) () = #{ x with y = 'a' }
+                         ^^^^^^^^^^^^^^^^^^^
+Warning 40 [name-out-of-scope]: this unboxed record of type "M.t" contains
+  fields that are not visible in the current scope: "y".
   They will not be selected if the type becomes unknown.
 |}]
 let g (x : M.t) () = #(#{ x with y = 'a' }, [])
 [%%expect.warn {|
-File "_", line 1, characters 33-34:
-Warning 42 [disambiguated-name]: this use of y relies on type-directed
+Line 1, characters 33-34:
+1 | let g (x : M.t) () = #(#{ x with y = 'a' }, [])
+                                     ^
+Warning 42 [disambiguated-name]: this use of "y" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-File "_", line 1, characters 23-42:
-Warning 40 [name-out-of-scope]: this unboxed record of type M.t contains
-  fields that are not visible in the current scope: y.
+
+Line 1, characters 23-42:
+1 | let g (x : M.t) () = #(#{ x with y = 'a' }, [])
+                           ^^^^^^^^^^^^^^^^^^^
+Warning 40 [name-out-of-scope]: this unboxed record of type "M.t" contains
+  fields that are not visible in the current scope: "y".
   They will not be selected if the type becomes unknown.
 |}]
 let h (x : M.t) () = #(#{ x with y = 'a' }, #(#{ x with y = 'b' }, []));;
 [%%expect.warn {|
-File "_", line 1, characters 33-34:
-Warning 42 [disambiguated-name]: this use of y relies on type-directed
+Line 1, characters 33-34:
+1 | let h (x : M.t) () = #(#{ x with y = 'a' }, #(#{ x with y = 'b' }, []));;
+                                     ^
+Warning 42 [disambiguated-name]: this use of "y" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-File "_", line 1, characters 23-42:
-Warning 40 [name-out-of-scope]: this unboxed record of type M.t contains
-  fields that are not visible in the current scope: y.
+
+Line 1, characters 23-42:
+1 | let h (x : M.t) () = #(#{ x with y = 'a' }, #(#{ x with y = 'b' }, []));;
+                           ^^^^^^^^^^^^^^^^^^^
+Warning 40 [name-out-of-scope]: this unboxed record of type "M.t" contains
+  fields that are not visible in the current scope: "y".
   They will not be selected if the type becomes unknown.
-File "_", line 1, characters 56-57:
-Warning 42 [disambiguated-name]: this use of y relies on type-directed
+
+Line 1, characters 56-57:
+1 | let h (x : M.t) () = #(#{ x with y = 'a' }, #(#{ x with y = 'b' }, []));;
+                                                            ^
+Warning 42 [disambiguated-name]: this use of "y" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-File "_", line 1, characters 46-65:
-Warning 40 [name-out-of-scope]: this unboxed record of type M.t contains
-  fields that are not visible in the current scope: y.
+
+Line 1, characters 46-65:
+1 | let h (x : M.t) () = #(#{ x with y = 'a' }, #(#{ x with y = 'b' }, []));;
+                                                  ^^^^^^^^^^^^^^^^^^^
+Warning 40 [name-out-of-scope]: this unboxed record of type "M.t" contains
+  fields that are not visible in the current scope: "y".
   They will not be selected if the type becomes unknown.
 |}]
 [%%expect.type {|

@@ -147,8 +147,10 @@ let xs = [2;7;18;28] in
 
 [x for x in ["one"; "two"; "three"] for x in [10; 20; 30]];;
 [%%expect.warn {|
-File "_", line 1, characters 7-8:
-Warning 26 [unused-var]: unused variable x.
+Line 1, characters 7-8:
+1 | [x for x in ["one"; "two"; "three"] for x in [10; 20; 30]];;
+           ^
+Warning 26 [unused-var]: unused variable "x".
 |}]
 [%%expect.type {|
 
@@ -168,8 +170,10 @@ Warning 26 [unused-var]: unused variable x.
    v} *)
 [a for a in [0] for a in [1]];;
 [%%expect.warn {|
-File "_", line 1, characters 7-8:
-Warning 26 [unused-var]: unused variable a.
+Line 1, characters 7-8:
+1 | [a for a in [0] for a in [1]];;
+           ^
+Warning 26 [unused-var]: unused variable "a".
 |}]
 [%%expect.type {|
 
@@ -230,9 +234,11 @@ Warning 26 [unused-var]: unused variable a.
 
 [x for x in 100];;
 [%%expect.error {|
-File "_", line 1, characters 12-15:
-Error: The constant 100 has type int but an expression was expected of type
-         'a list
+Line 1, characters 12-15:
+1 | [x for x in 100];;
+                ^^^
+Error: The constant "100" has type "int" but an expression was expected of type
+         "'a list"
        because it is in a for-in iterator in a list comprehension
 |}];;
 
@@ -240,9 +246,11 @@ Error: The constant 100 has type int but an expression was expected of type
 
 [x for x in [||]];;
 [%%expect.error {|
-File "_", line 1, characters 12-16:
-Error: This expression has type 'a array
-       but an expression was expected of type 'b list
+Line 1, characters 12-16:
+1 | [x for x in [||]];;
+                ^^^^
+Error: This expression has type "'a array"
+       but an expression was expected of type "'b list"
        because it is in a for-in iterator in a list comprehension
 |}];;
 
@@ -251,34 +259,42 @@ Error: This expression has type 'a array
 let empty = [||] in
 [x for x in empty];;
 [%%expect.error {|
-File "_", line 1, characters 12-17:
-Error: The value empty has type 'a array
-       but an expression was expected of type 'b list
+Line 2, characters 12-17:
+2 | [x for x in empty];;
+                ^^^^^
+Error: The value "empty" has type "'a array"
+       but an expression was expected of type "'b list"
        because it is in a for-in iterator in a list comprehension
 |}];;
 
 Array.length [i for i = 0 to 3];;
 [%%expect.error {|
-File "_", line 1, characters 13-31:
-Error: This expression has type 'a list
-       but an expression was expected of type 'b array
+Line 1, characters 13-31:
+1 | Array.length [i for i = 0 to 3];;
+                 ^^^^^^^^^^^^^^^^^^
+Error: This expression has type "'a list"
+       but an expression was expected of type "'b array"
 |}];;
 
 (* to/downto are only for ints *)
 
 [x for x = 1.5 to 4.2];;
 [%%expect.error {|
-File "_", line 1, characters 11-14:
-Error: The constant 1.5 has type float but an expression was expected of type
-         int
+Line 1, characters 11-14:
+1 | [x for x = 1.5 to 4.2];;
+               ^^^
+Error: The constant "1.5" has type "float" but an expression was expected of type
+         "int"
        because it is in a range-based for iterator start index in a comprehension
 |}];;
 
 [x for x = 4.2 downto 1.5];;
 [%%expect.error {|
-File "_", line 1, characters 11-14:
-Error: The constant 4.2 has type float but an expression was expected of type
-         int
+Line 1, characters 11-14:
+1 | [x for x = 4.2 downto 1.5];;
+               ^^^
+Error: The constant "4.2" has type "float" but an expression was expected of type
+         "int"
        because it is in a range-based for iterator start index in a comprehension
 |}];;
 
@@ -299,7 +315,9 @@ val t : (module S)
 
 [ M.x for (module M : S) in [ t ] ];;
 [%%expect.error {|
-File "_", line 1, characters 18-19:
+Line 1, characters 18-19:
+1 | [ M.x for (module M : S) in [ t ] ];;
+                      ^
 Error: Modules are not allowed in this pattern.
 |}];;
 
@@ -312,7 +330,9 @@ Error: Modules are not allowed in this pattern.
   ]
 ];;
 [%%expect.error {|
-File "_", line 1, characters 14-15:
+Line 2, characters 14-15:
+2 |   for (module M : S) in
+                  ^
 Error: Modules are not allowed in this pattern.
 |}];;
 
@@ -323,7 +343,9 @@ Error: Modules are not allowed in this pattern.
   ]
 ];;
 [%%expect.error {|
-File "_", line 1, characters 14-15:
+Line 2, characters 14-15:
+2 |   for (module M : S) in
+                  ^
 Error: Modules are not allowed in this pattern.
 |}];;
 
@@ -331,49 +353,63 @@ Error: Modules are not allowed in this pattern.
 
 [i for i = 1 to 3 and i = 3 downto 1];;
 [%%expect.error {|
-File "_", line 1, characters 0-37:
-Error: Variable i is bound several times in this matching
+Line 1, characters 0-37:
+1 | [i for i = 1 to 3 and i = 3 downto 1];;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Variable "i" is bound several times in this matching
 |}];;
 
 [i for i = 1 to 3 and i in [10; 20; 30]];;
 [%%expect.error {|
-File "_", line 1, characters 22-23:
-Error: Variable i is bound several times in this matching
+Line 1, characters 22-23:
+1 | [i for i = 1 to 3 and i in [10; 20; 30]];;
+                          ^
+Error: Variable "i" is bound several times in this matching
 |}];;
 
 [i for i in [1; 2; 3] and i = 3 downto 1];;
 [%%expect.error {|
-File "_", line 1, characters 0-41:
-Error: Variable i is bound several times in this matching
+Line 1, characters 0-41:
+1 | [i for i in [1; 2; 3] and i = 3 downto 1];;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Variable "i" is bound several times in this matching
 |}];;
 
 [i for i in [1; 2; 3] and i in [10; 20; 30]];;
 [%%expect.error {|
-File "_", line 1, characters 26-27:
-Error: Variable i is bound several times in this matching
+Line 1, characters 26-27:
+1 | [i for i in [1; 2; 3] and i in [10; 20; 30]];;
+                              ^
+Error: Variable "i" is bound several times in this matching
 |}];;
 
 [i for i, j in [1, 10; 2, 20; 3, 30] and k, i in [10, 1; 20, 2; 30, 3]];
 [%%expect.error {|
-File "_", line 1, characters 44-45:
-Error: Variable i is bound several times in this matching
+Line 1, characters 44-45:
+1 | [i for i, j in [1, 10; 2, 20; 3, 30] and k, i in [10, 1; 20, 2; 30, 3]];
+                                                ^
+Error: Variable "i" is bound several times in this matching
 |}];;
 
 (* Variables bind from left to right, not right to left *)
 
 [outer,inner for outer = inner to 3 for inner = 1 to 3];;
 [%%expect.error {|
-File "_", line 1, characters 25-30:
-Error: Unbound value inner
-Hint:   Did you mean incr?
+Line 1, characters 25-30:
+1 | [outer,inner for outer = inner to 3 for inner = 1 to 3];;
+                             ^^^^^
+Error: Unbound value "inner"
+Hint:   Did you mean "incr"?
 |}];;
 
 (* The element type is handled correctly *)
 
 true :: [i for i = 0 to 10];;
 [%%expect.error {|
-File "_", line 1, characters 9-10:
-Error: The value i has type int but an expression was expected of type bool
+Line 1, characters 9-10:
+1 | true :: [i for i = 0 to 10];;
+             ^
+Error: The value "i" has type "int" but an expression was expected of type "bool"
 |}];;
 
 (******************************************************************************)
@@ -394,8 +430,10 @@ val x : M.t list
 
 [A for _ = 1 to 3];;
 [%%expect.error {|
-File "_", line 1, characters 1-2:
-Error: Unbound constructor A
+Line 1, characters 1-2:
+1 | [A for _ = 1 to 3];;
+     ^
+Error: Unbound constructor "A"
 |}];;
 
 M.B :: [A for _ = 1 to 3];;

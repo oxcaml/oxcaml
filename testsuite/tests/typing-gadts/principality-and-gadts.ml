@@ -10,9 +10,11 @@ type dyn = Sigma : 'a t * 'a -> dyn;;;;
 
 let f = function Sigma (M, A) -> ();;
 [%%expect.warn {|
-File "_", line 1, characters 8-35:
+Line 1, characters 8-35:
+1 | let f = function Sigma (M, A) -> ();;
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: Sigma (M, B)
+  Here is an example of a case that is not matched: "Sigma (M, B)"
 |}];;
 
 type _ t = IntLit : int t | BoolLit : bool t;;
@@ -42,10 +44,12 @@ let f (type a) t (x : a) =
   ignore  (t : a t)
 ;;
 [%%expect.error {|
-File "_", line 3, characters 4-11:
-Error: This pattern matches values of type bool t
-       but a pattern was expected which matches values of type int t
-       Type bool is not compatible with type int
+Line 4, characters 4-11:
+4 |   | BoolLit, b -> 1
+        ^^^^^^^
+Error: This pattern matches values of type "bool t"
+       but a pattern was expected which matches values of type "int t"
+       Type "bool" is not compatible with type "int"
 |}]
 
 let f (type a) t (x : a) =
@@ -56,8 +60,10 @@ let f (type a) t (x : a) =
   ignore  (t : a t)
 ;;
 [%%expect.error {|
-File "_", line 2, characters 17-18:
-Error: The value n has type a but an expression was expected of type int
+Line 3, characters 17-18:
+3 |   | IntLit, n -> n+1
+                     ^
+Error: The value "n" has type "a" but an expression was expected of type "int"
 |}]
 
 (**********************)
@@ -81,8 +87,10 @@ let f1 t1 =
   | AB -> true
   | MAB -> false;;
 [%%expect.error {|
-File "_", line 2, characters 4-6:
-Error: Unbound constructor AB
+Line 3, characters 4-6:
+3 |   | AB -> true
+        ^^
+Error: Unbound constructor "AB"
 |}]
 
 let f2 (type x) t1 =
@@ -91,9 +99,11 @@ let f2 (type x) t1 =
   | AB -> true
   | MAB -> false;;
 [%%expect.error {|
-File "_", line 3, characters 4-6:
-Error: This variant pattern is expected to have type x t
-       There is no constructor AB within type t
+Line 4, characters 4-6:
+4 |   | AB -> true
+        ^^
+Error: This variant pattern is expected to have type "x t"
+       There is no constructor "AB" within type "t"
 |}]
 
 (* This should warn *)
@@ -103,9 +113,11 @@ let f3 t1 =
   | AB -> true
   | MAB -> false;;
 [%%expect.error {|
-File "_", line 3, characters 4-6:
-Error: This variant pattern is expected to have type unit ab t
-       There is no constructor AB within type t
+Line 4, characters 4-6:
+4 |   | AB -> true
+        ^^
+Error: This variant pattern is expected to have type "unit ab t"
+       There is no constructor "AB" within type "t"
 |}]
 
 (* Example showing we need to warn when any part of the type is non generic. *)
@@ -131,12 +143,18 @@ type _ gadt = F : Foo.t gadt
 
 type  'a t = { a: 'a; b: 'a gadt } ;;
 [%%expect.error {|
-File "_", line 1, characters 0-34:
-Error: Illegal shadowing of included type t/2 by t/3.
-File "_", line 1, characters 0-44:
-  Type t/2 came from this include.
-File "_", line 1, characters 4-5:
-  The value f has no valid type if t/2 is shadowed.
+Line 1, characters 0-34:
+1 | type  'a t = { a: 'a; b: 'a gadt } ;;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Illegal shadowing of included type "t/2" by "t/3".
+Line 1, characters 0-44:
+1 | type _ t = IntLit : int t | BoolLit : bool t;;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Type "t/2" came from this include.
+Line 1, characters 4-5:
+1 | let f (type a) t (x : a) =
+        ^
+  The value "f" has no valid type if "t/2" is shadowed.
 |}]
 
 let () =
@@ -149,9 +167,11 @@ let () =
   | [ { b = F; _ } ; { a = 3; _ }] -> ()
   | _ -> ();;
 [%%expect.error {|
-File "_", line 2, characters 27-28:
-Error: This pattern matches values of type int
-       but a pattern was expected which matches values of type Foo.t
+Line 3, characters 27-28:
+3 |   | [ { b = F; _ } ; { a = 3; _ }] -> ()
+                               ^
+Error: This pattern matches values of type "int"
+       but a pattern was expected which matches values of type "Foo.t"
 |}]
 
 type (_, _, _) eq3 = Refl3 : ('a, 'a, 'a) eq3
@@ -212,10 +232,12 @@ let foo x =
   | { x = (x : N.t); eq = Refl3 } -> x
 ;;
 [%%expect.error {|
-File "_", line 2, characters 4-33:
-Error: This pattern matches values of type N.t foo
-       but a pattern was expected which matches values of type 'a
-       This instance of M.t is ambiguous:
+Line 3, characters 4-33:
+3 |   | { x = (x : N.t); eq = Refl3 } -> x
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This pattern matches values of type "N.t foo"
+       but a pattern was expected which matches values of type "'a"
+       This instance of "M.t" is ambiguous:
        it would escape the scope of its equation
 |}]
 

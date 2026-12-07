@@ -20,10 +20,15 @@ val m : bool# -> bool#
 
 let f (#false | #false) = #true
 [%%expect.warn {|
-File "_", line 1, characters 6-23:
+Line 1, characters 6-23:
+1 | let f (#false | #false) = #true
+          ^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: #true
-File "_", line 1, characters 16-22:
+  Here is an example of a case that is not matched: "#true"
+
+Line 1, characters 16-22:
+1 | let f (#false | #false) = #true
+                    ^^^^^^
 Warning 12 [redundant-subpat]: this sub-pattern is unused.
 |}]
 [%%expect.type {|
@@ -32,10 +37,15 @@ val f : bool# -> bool#
 
 let f = function #true -> #false | #true -> #false
 [%%expect.warn {|
-File "_", line 1, characters 8-50:
+Line 1, characters 8-50:
+1 | let f = function #true -> #false | #true -> #false
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: #false
-File "_", line 1, characters 35-40:
+  Here is an example of a case that is not matched: "#false"
+
+Line 1, characters 35-40:
+1 | let f = function #true -> #false | #true -> #false
+                                       ^^^^^
 Warning 11 [redundant-case]: this match case is unused.
 |}]
 [%%expect.type {|
@@ -44,7 +54,9 @@ val f : bool# -> bool#
 
 let f = function #false -> #true | #true -> #false | b -> b
 [%%expect.warn {|
-File "_", line 1, characters 53-54:
+Line 1, characters 53-54:
+1 | let f = function #false -> #true | #true -> #false | b -> b
+                                                         ^
 Warning 11 [redundant-case]: this match case is unused.
 |}]
 [%%expect.type {|
@@ -53,14 +65,18 @@ val f : bool# -> bool#
 
 let f () = match false with #false -> #true | #true -> #false
 [%%expect.error {|
-File "_", line 1, characters 28-34:
-Error: This pattern matches values of type bool#
-       but a pattern was expected which matches values of type bool
+Line 1, characters 28-34:
+1 | let f () = match false with #false -> #true | #true -> #false
+                                ^^^^^^
+Error: This pattern matches values of type "bool#"
+       but a pattern was expected which matches values of type "bool"
 |}]
 
 let f = function #true -> #false | #false -> true
 [%%expect.error {|
-File "_", line 1, characters 45-49:
-Error: The constructor true has type bool
-       but an expression was expected of type bool#
+Line 1, characters 45-49:
+1 | let f = function #true -> #false | #false -> true
+                                                 ^^^^
+Error: The constructor "true" has type "bool"
+       but an expression was expected of type "bool#"
 |}]

@@ -11,8 +11,10 @@ module Error1_mixed = struct
   type t = { padding: #(int * int * int); x : int [@atomic] }
 end
 [%%expect.error {|
-File "_", line 1, characters 42-59:
-Error: The label x must be mutable to be declared atomic.
+Line 2, characters 42-59:
+2 |   type t = { padding: #(int * int * int); x : int [@atomic] }
+                                              ^^^^^^^^^^^^^^^^^
+Error: The label "x" must be mutable to be declared atomic.
 |}];;
 
 
@@ -22,8 +24,10 @@ module Error2_mixed = struct
   let f t = [%atomic.loc t]
 end
 [%%expect.error {|
-File "_", line 2, characters 12-27:
-Error: Invalid [%atomic.loc] payload, a record field access is expected.
+Line 3, characters 12-27:
+3 |   let f t = [%atomic.loc t]
+                ^^^^^^^^^^^^^^^
+Error: Invalid "[%atomic.loc]" payload, a record field access is expected.
 |}];;
 
 
@@ -33,8 +37,10 @@ module Error3_mixed = struct
   let f t = [%atomic.loc t.x]
 end
 [%%expect.error {|
-File "_", line 2, characters 12-29:
-Error: The record field x is not atomic
+Line 3, characters 12-29:
+3 |   let f t = [%atomic.loc t.x]
+                ^^^^^^^^^^^^^^^^^
+Error: The record field "x" is not atomic
 |}];;
 
 
@@ -47,7 +53,10 @@ end : sig
   type t = { mutable x : int [@atomic]; y: int64_u }
 end)
 [%%expect.error {|
-File "_", lines 1-2, characters 17-3:
+Lines 1-3, characters 17-3:
+1 | .................struct
+2 |   type t = { mutable x : int; y: int64_u }
+3 | end......
 Error: Signature mismatch:
        Modules do not match:
          sig type t = { mutable x : int; y : int64_u; } end
@@ -58,12 +67,10 @@ Error: Signature mismatch:
        is not included in
          type t = { mutable x : int [@atomic]; y : int64_u; }
        Fields do not match:
-         mutable x : int;
+         "mutable x : int;"
        is not the same as:
-         mutable x : int [@atomic];
+         "mutable x : int [@atomic];"
        The second is atomic and the first is not.
-       File "<phrase_3>", line 4, characters 2-52: Expected declaration
-       File "<phrase_3>", line 1, characters 2-42: Actual declaration
 |}];;
 
 module Wrong2 = (struct
@@ -73,7 +80,10 @@ end : sig
   type t = { mutable x : int; y: int64_u }
 end)
 [%%expect.error {|
-File "_", lines 1-2, characters 17-3:
+Lines 1-3, characters 17-3:
+1 | .................struct
+2 |   type t = { mutable x : int [@atomic]; y: int64_u }
+3 | end......
 Error: Signature mismatch:
        Modules do not match:
          sig type t = { mutable x : int [@atomic]; y : int64_u; } end
@@ -84,12 +94,10 @@ Error: Signature mismatch:
        is not included in
          type t = { mutable x : int; y : int64_u; }
        Fields do not match:
-         mutable x : int [@atomic];
+         "mutable x : int [@atomic];"
        is not the same as:
-         mutable x : int;
+         "mutable x : int;"
        The first is atomic and the second is not.
-       File "<phrase_4>", line 4, characters 2-42: Expected declaration
-       File "<phrase_4>", line 1, characters 2-52: Actual declaration
 |}];;
 
 module Ok = (struct
@@ -108,8 +116,10 @@ module Pattern_matching = struct
   let forbidden { x; y } = x + y
 end
 [%%expect.error {|
-File "_", line 3, characters 16-24:
-Error: Atomic fields (here y) are forbidden in patterns,
+Line 4, characters 16-24:
+4 |   let forbidden { x; y } = x + y
+                    ^^^^^^^^
+Error: Atomic fields (here "y") are forbidden in patterns,
        as it is difficult to reason about when the atomic read
        will happen during pattern matching: the field may be read
        zero, one or several times depending on the patterns around it.
@@ -126,10 +136,12 @@ module Pattern_matching_wildcard = struct
   let also_allowed { x; _ } = x
 end
 [%%expect.warn {|
-File "_", line 4, characters 14-19:
+Line 5, characters 14-19:
+5 |   let warning { x } = x
+                  ^^^^^
 Warning 9 [missing-record-field-pattern]: the following labels are not bound
-  in this record pattern: y.
-  Either bind these labels explicitly or add ; _ to the pattern.
+  in this record pattern: "y".
+  Either bind these labels explicitly or add "; _" to the pattern.
 |}]
 [%%expect.type {|
 module Pattern_matching_wildcard :
@@ -191,8 +203,10 @@ val forbidden : Mixed_record_atomics.t -> int atomic_loc
 
 let forbidden_inline (A t : Mixed_inline_record_atomics.t) = [%atomic.loc t.a]
 [%%expect.error {|
-File "_", line 1, characters 61-78:
-Error: Use of [%atomic.loc] with mixed record fields (here a) is forbidden.
+Line 1, characters 61-78:
+1 | let forbidden_inline (A t : Mixed_inline_record_atomics.t) = [%atomic.loc t.a]
+                                                                 ^^^^^^^^^^^^^^^^^
+Error: Use of "[%atomic.loc]" with mixed record fields (here "a") is forbidden.
 |}]
 [%%expect.type {|
 val forbidden_inline : Mixed_inline_record_atomics.t -> int atomic_loc
@@ -207,7 +221,9 @@ module Non_value_atomic_mixed = struct
   }
 end
 [%%expect.error {|
-File "_", line 3, characters 4-45:
+Line 4, characters 4-45:
+4 |     mutable field : #(int * float#) [@atomic]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Atomic record fields must have layout value.
 |}]
 
@@ -222,7 +238,9 @@ module Non_value_atomic_mixed_rec = struct
   }
 end
 [%%expect.error {|
-File "_", line 3, characters 4-31:
+Line 4, characters 4-31:
+4 |     mutable field : u [@atomic]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Atomic record fields must have layout value.
 |}]
 
@@ -230,7 +248,9 @@ module Mixed_inline_record_non_value_atomic = struct
   type t = A of { mutable f : float# [@atomic]; g : int64_u }
 end
 [%%expect.error {|
-File "_", line 1, characters 18-47:
+Line 2, characters 18-47:
+2 |   type t = A of { mutable f : float# [@atomic]; g : int64_u }
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Atomic record fields must have layout value.
 |}]
 
@@ -244,10 +264,12 @@ module Functional_update_error = struct
   let forbidden t = { t with x = #42L }
 end
 [%%expect.error {|
-File "_", line 4, characters 22-23:
-Error: Functional updates that implicitly read atomic fields (here y)
+Line 5, characters 22-23:
+5 |   let forbidden t = { t with x = #42L }
+                          ^
+Error: Functional updates that implicitly read atomic fields (here "y")
        are forbidden. Hint: if you intend to copy the value
-       of an atomic field, do so explicitly: { t with y = t.y }
+       of an atomic field, do so explicitly: "{ t with y = t.y }"
 |}]
 
 (* Updates that overwrite all of the old record's atomic fields are allowed. *)
@@ -286,10 +308,12 @@ module Functional_update_multi_error = struct
   let forbidden t = { t with y = 42 } (* implicit atomic load of z *)
 end
 [%%expect.error {|
-File "_", line 3, characters 22-23:
-Error: Functional updates that implicitly read atomic fields (here z)
+Line 4, characters 22-23:
+4 |   let forbidden t = { t with y = 42 } (* implicit atomic load of z *)
+                          ^
+Error: Functional updates that implicitly read atomic fields (here "z")
        are forbidden. Hint: if you intend to copy the value
-       of an atomic field, do so explicitly: { t with z = t.z }
+       of an atomic field, do so explicitly: "{ t with z = t.z }"
 |}]
 
 module Functional_update_multi_ok = struct

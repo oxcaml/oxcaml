@@ -13,9 +13,11 @@ struct
    | B s -> s
 end;;
 [%%expect.warn {|
-File "_", lines 2-3, characters 52-13:
+Lines 3-4, characters 52-13:
+3 | ....................................................function
+4 |    | B s -> s
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: A
+  Here is an example of a case that is not matched: "A"
 |}];;
 
 module A = struct module type T = sig end end;;
@@ -24,7 +26,7 @@ module N = M(A)(A);;
 
 let x = N.f A;;
 [%%expect.output {|
-Fatal error: exception Match_failure("<phrase_1>", 2, 52)
+Fatal error: exception Match_failure("", 3, 52)
 [Process exit 2]
 |}]
 [%%expect.type {|

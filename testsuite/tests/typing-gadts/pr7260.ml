@@ -15,7 +15,12 @@ class foo =
       | Int -> (this :> bar)
   end;;  (* fail, but not for scope *)
 [%%expect.error {|
-File "_", lines 1-5, characters 2-5:
+Lines 2-6, characters 2-5:
+2 | ..object (this)
+3 |     method foo (Dyn ty) =
+4 |       match ty with
+5 |       | Int -> (this :> bar)
+6 |   end.................................
 Error: This non-virtual class has undeclared virtual methods.
-       The following methods were not declared : bar
+       The following methods were not declared : "bar"
 |}];;

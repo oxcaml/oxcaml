@@ -70,9 +70,11 @@ val v5 : float32_u array
 
 let f (x : float# array) = x.(0)
 [%%expect.error {|
-File "_", line 1, characters 27-28:
-Error: The value x has type float# array
-       but an expression was expected of type 'a array
+Line 1, characters 27-28:
+1 | let f (x : float# array) = x.(0)
+                               ^
+Error: The value "x" has type "float# array"
+       but an expression was expected of type "'a array"
        The layout of float# is float64
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout.
@@ -80,9 +82,11 @@ Error: The value x has type float# array
 
 let f (x : float# array) = Array.length x
 [%%expect.error {|
-File "_", line 1, characters 40-41:
-Error: The value x has type float# array
-       but an expression was expected of type 'a array
+Line 1, characters 40-41:
+1 | let f (x : float# array) = Array.length x
+                                            ^
+Error: The value "x" has type "float# array"
+       but an expression was expected of type "'a array"
        The layout of float# is float64
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout.
@@ -133,7 +137,9 @@ val d : nativeint_u array -> float
 external get : float32_u array -> int -> float = "%floatarray_safe_get"
 let d (x : float32_u array) = get x 0
 [%%expect.error {|
-File "_", line 1, characters 30-37:
+Line 1, characters 30-37:
+1 | let d (x : float32_u array) = get x 0
+                                  ^^^^^^^
 Error: Floatarray primitives can't be used on arrays containing
        unboxed types.
 |}]
@@ -180,8 +186,10 @@ module M6_1 = struct
   let _ =  assert (Stdlib_upstream_compatible.Int64_u.equal #42L (get_third [| #0L; #1L; #42L |]))
 end
 [%%expect.error {|
-File "_", line 8, characters 19-45:
-Error: Unbound module Stdlib_upstream_compatible
+Line 9, characters 19-45:
+9 |   let _ =  assert (Stdlib_upstream_compatible.Int32_u.equal #42l (get_third [| #0l; #1l; #42l |]))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Unbound module "Stdlib_upstream_compatible"
 |}]
 
 module M6_2 = struct
@@ -195,13 +203,15 @@ module M6_2 = struct
   let f2 idx : int32_u = get arr idx
 end
 [%%expect.error {|
-File "_", line 8, characters 29-32:
-Error: The value arr has type 'a array but an expression was expected of type
-         int32_u array
+Line 9, characters 29-32:
+9 |   let f2 idx : int32_u = get arr idx
+                                 ^^^
+Error: The value "arr" has type "'a array" but an expression was expected of type
+         "int32_u array"
        The layout of int32_u is bits32
          because it is the primitive type int32_u.
        But the layout of int32_u must be a sublayout of float64
-         because of the definition of arr at file "<phrase_47>", line 5, characters 12-16.
+         because of the definition of arr at line 6, characters 12-16.
 |}]
 
 (*********************)
@@ -213,83 +223,103 @@ let _ =
   let[@warning "-10"] rec x = [| x |]; #42.0 in
   ();;
 [%%expect.error {|
-File "_", line 1, characters 39-44:
-Error: This constant has type float# but an expression was expected of type
-         ('a : value_maybe_null)
+Line 2, characters 39-44:
+2 |   let[@warning "-10"] rec x = [| x |]; #42.0 in
+                                           ^^^^^
+Error: This constant has type "float#" but an expression was expected of type
+         "('a : value_maybe_null)"
        The layout of float# is float64
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout
          because it's the type of an array element.
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 26-27:
-Warning 26 [unused-var]: unused variable x.
+Line 2, characters 26-27:
+2 |   let[@warning "-10"] rec x = [| x |]; #42.0 in
+                              ^
+Warning 26 [unused-var]: unused variable "x".
 |}]
 
 let _ =
   let[@warning "-10"] rec x = [| x |]; #42l in
   ();;
 [%%expect.error {|
-File "_", line 1, characters 39-43:
-Error: This constant has type int32_u but an expression was expected of type
-         ('a : value_maybe_null)
+Line 2, characters 39-43:
+2 |   let[@warning "-10"] rec x = [| x |]; #42l in
+                                           ^^^^
+Error: This constant has type "int32_u" but an expression was expected of type
+         "('a : value_maybe_null)"
        The layout of int32_u is bits32
          because it is the primitive type int32_u.
        But the layout of int32_u must be a value layout
          because it's the type of an array element.
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 26-27:
-Warning 26 [unused-var]: unused variable x.
+Line 2, characters 26-27:
+2 |   let[@warning "-10"] rec x = [| x |]; #42l in
+                              ^
+Warning 26 [unused-var]: unused variable "x".
 |}]
 
 let _ =
   let[@warning "-10"] rec x = [| x |]; #42L in
   ();;
 [%%expect.error {|
-File "_", line 1, characters 39-43:
-Error: This constant has type int64_u but an expression was expected of type
-         ('a : value_maybe_null)
+Line 2, characters 39-43:
+2 |   let[@warning "-10"] rec x = [| x |]; #42L in
+                                           ^^^^
+Error: This constant has type "int64_u" but an expression was expected of type
+         "('a : value_maybe_null)"
        The layout of int64_u is bits64
          because it is the primitive type int64_u.
        But the layout of int64_u must be a value layout
          because it's the type of an array element.
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 26-27:
-Warning 26 [unused-var]: unused variable x.
+Line 2, characters 26-27:
+2 |   let[@warning "-10"] rec x = [| x |]; #42L in
+                              ^
+Warning 26 [unused-var]: unused variable "x".
 |}]
 
 let _ =
   let[@warning "-10"] rec x = [| x |]; #42n in
   ();;
 [%%expect.error {|
-File "_", line 1, characters 39-43:
-Error: This constant has type nativeint_u
-       but an expression was expected of type ('a : value_maybe_null)
+Line 2, characters 39-43:
+2 |   let[@warning "-10"] rec x = [| x |]; #42n in
+                                           ^^^^
+Error: This constant has type "nativeint_u"
+       but an expression was expected of type "('a : value_maybe_null)"
        The layout of nativeint_u is word
          because it is the primitive type nativeint_u.
        But the layout of nativeint_u must be a value layout
          because it's the type of an array element.
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 26-27:
-Warning 26 [unused-var]: unused variable x.
+Line 2, characters 26-27:
+2 |   let[@warning "-10"] rec x = [| x |]; #42n in
+                              ^
+Warning 26 [unused-var]: unused variable "x".
 |}]
 
 let _ =
   let[@warning "-10"] rec x = [| x |]; #42.0s in
   ();;
 [%%expect.error {|
-File "_", line 1, characters 39-45:
-Error: This constant has type float32_u
-       but an expression was expected of type ('a : value_maybe_null)
+Line 2, characters 39-45:
+2 |   let[@warning "-10"] rec x = [| x |]; #42.0s in
+                                           ^^^^^^
+Error: This constant has type "float32_u"
+       but an expression was expected of type "('a : value_maybe_null)"
        The layout of float32_u is float32
          because it is the primitive type float32_u.
        But the layout of float32_u must be a value layout
          because it's the type of an array element.
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 26-27:
-Warning 26 [unused-var]: unused variable x.
+Line 2, characters 26-27:
+2 |   let[@warning "-10"] rec x = [| x |]; #42.0s in
+                              ^
+Warning 26 [unused-var]: unused variable "x".
 |}]

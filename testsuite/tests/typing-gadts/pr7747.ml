@@ -19,8 +19,10 @@ val f : N.t -> M.t
 |}]
 let f x = match N.eq with Refl -> (x : M.t :> N.t);;
 [%%expect.error {|
-File "_", line 1, characters 34-50:
-Error: Type M.t is not a subtype of N.t
+Line 1, characters 34-50:
+1 | let f x = match N.eq with Refl -> (x : M.t :> N.t);;
+                                      ^^^^^^^^^^^^^^^^
+Error: Type "M.t" is not a subtype of "N.t"
 |}]
 
 (*

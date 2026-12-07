@@ -13,8 +13,10 @@ module X1 : sig end = struct
     | A -> let x = () in x
 end;;
 [%%expect.warn {|
-File "_", line 1, characters 10-11:
-Warning 27 [unused-var-strict]: unused variable x.
+Line 2, characters 10-11:
+2 |   let _f ~x (* x unused argument *) = function
+              ^
+Warning 27 [unused-var-strict]: unused variable "x".
 |}]
 [%%expect.type {|
 module X1 : sig end
@@ -26,8 +28,10 @@ module X2 : sig end = struct
     | A -> let x = () in x
 end;;
 [%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 32 [unused-value-declaration]: unused value x.
+Line 2, characters 6-7:
+2 |   let x = 42 (* unused value *)
+          ^
+Warning 32 [unused-value-declaration]: unused value "x".
 |}]
 [%%expect.type {|
 module X2 : sig end
@@ -41,10 +45,15 @@ module X3 : sig end = struct
     | A -> let x = () in x
 end;;
 [%%expect.warn {|
-File "_", line 1, characters 24-25:
-Warning 32 [unused-value-declaration]: unused value x.
-File "_", line 2, characters 2-8:
-Warning 33 [unused-open]: unused open O.
+Line 2, characters 24-25:
+2 |   module O = struct let x = 42 (* unused *) end
+                            ^
+Warning 32 [unused-value-declaration]: unused value "x".
+
+Line 3, characters 2-8:
+3 |   open O (* unused open *)
+      ^^^^^^
+Warning 33 [unused-open]: unused open "O".
 |}]
 [%%expect.type {|
 module X3 : sig end

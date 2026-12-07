@@ -20,11 +20,13 @@ module T = struct
 end
 type t : immutable_data = F(T).t
 [%%expect.error {|
-File "_", line 1, characters 0-32:
-Error: The kind of type F(T).t is immutable_data with T.t
-         because of the definition of t at file "<phrase_0>", line 1, characters 2-34.
-       But the kind of type F(T).t must be a subkind of immutable_data
-         because of the definition of t at file "<phrase_4>", line 1, characters 0-32.
+Line 1, characters 0-32:
+1 | type t : immutable_data = F(T).t
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "F(T).t" is immutable_data with T.t
+         because of the definition of t at line 2, characters 2-34.
+       But the kind of type "F(T).t" must be a subkind of immutable_data
+         because of the definition of t at line 1, characters 0-32.
 |}]
 
 module F (M : sig type 'a t end) = struct
@@ -44,7 +46,9 @@ module Ref = struct
 end
 type 'a t : immutable_data with 'a = 'a F(Ref).t
 [%%expect.error {|
-File "_", line 1, characters 0-48:
+Line 1, characters 0-48:
+1 | type 'a t : immutable_data with 'a = 'a F(Ref).t
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          immutable_data with 'a,
        because F/2(Ref).t is not mod immutable.
@@ -86,10 +90,12 @@ type t = F(Int_abstract).t
 
 type t : value mod portable = F(Int_abstract).t
 [%%expect.error {|
-File "_", line 1, characters 0-47:
-Error: The kind of type F(Int_abstract).t is immediate with Int_abstract.u
-         because of the definition of t at file "<phrase_12>", line 4, characters 2-38.
-       But the kind of type F(Int_abstract).t must be a subkind of 
+Line 1, characters 0-47:
+1 | type t : value mod portable = F(Int_abstract).t
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "F(Int_abstract).t" is immediate with Int_abstract.u
+         because of the definition of t at line 5, characters 2-38.
+       But the kind of type "F(Int_abstract).t" must be a subkind of
            value mod portable
-         because of the definition of t at file "<phrase_18>", line 1, characters 0-47.
+         because of the definition of t at line 1, characters 0-47.
 |}]

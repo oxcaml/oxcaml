@@ -48,20 +48,20 @@ end
 type m1 = (module S with type t = int)
 type m2 = (module S with type t = t_value);;
 [%%expect.error {|
-File "_", line 1, characters 18-41:
-Error: In this with constraint, the new definition of t
+Line 1, characters 18-41:
+1 | type m2 = (module S with type t = t_value);;
+                      ^^^^^^^^^^^^^^^^^^^^^^^
+Error: In this "with" constraint, the new definition of "t"
        does not match its original definition in the constrained signature:
        Type declarations do not match:
          type t = t_value
        is not included in
          type t : immediate
        The layout of the first is value
-         because of the definition of t_value at file "<phrase_0>", line 1, characters 0-12.
+         because of the definition of t_value at line 1, characters 0-12.
        But the layout of the first must be a sublayout of value non_pointer
-         because of the definition of t at file "<phrase_7>", line 1, characters 2-22.
+         because of the definition of t at line 2, characters 2-22.
        Note: The layout of immediate is value non_pointer.
-       File "<phrase_7>", line 1, characters 2-22: Expected declaration
-       File "<phrase_9>", line 1, characters 18-41: Actual declaration
 |}];;
 
 (* You may not constrain types with a manifest in a package *)
@@ -71,9 +71,11 @@ end
 
 type m = (module S with type t = t_value);;
 [%%expect.error {|
-File "_", line 1, characters 17-40:
-Error: In the constrained signature, type t is defined to be int.
-       Package with constraints may only be used on abstract types.
+Line 1, characters 17-40:
+1 | type m = (module S with type t = t_value);;
+                     ^^^^^^^^^^^^^^^^^^^^^^^
+Error: In the constrained signature, type "t" is defined to be "int".
+       Package "with" constraints may only be used on abstract types.
 |}];;
 
 (* Even if your constraint would be satisfied. *)
@@ -84,9 +86,11 @@ end
 
 type m = (module S with type t = int);;
 [%%expect.error {|
-File "_", line 1, characters 17-36:
-Error: In the constrained signature, type t is defined to be int.
-       Package with constraints may only be used on abstract types.
+Line 1, characters 17-36:
+1 | type m = (module S with type t = int);;
+                     ^^^^^^^^^^^^^^^^^^^
+Error: In the constrained signature, type "t" is defined to be "int".
+       Package "with" constraints may only be used on abstract types.
 |}];;
 
 (* And even if the manifest is not obvious in the original definition. *)
@@ -100,9 +104,11 @@ end
 
 type m = (module S with type P.t = int);;
 [%%expect.error {|
-File "_", line 1, characters 17-38:
-Error: In the constrained signature, type P.t is defined to be M.t.
-       Package with constraints may only be used on abstract types.
+Line 1, characters 17-38:
+1 | type m = (module S with type P.t = int);;
+                     ^^^^^^^^^^^^^^^^^^^^^
+Error: In the constrained signature, type "P.t" is defined to be "M.t".
+       Package "with" constraints may only be used on abstract types.
 |}];;
 
 (* If writing a package constraint in a mutually recursive group of type decls,
@@ -126,12 +132,14 @@ end
 type t1 = (module S with type t = t2)
 and t2 = t_value;;
 [%%expect.error {|
-File "_", line 1, characters 0-16:
-Error: 
+Line 2, characters 0-16:
+2 | and t2 = t_value;;
+    ^^^^^^^^^^^^^^^^
+Error:
        The layout of t2 is value
-         because of the definition of t_value at file "<phrase_0>", line 1, characters 0-12.
+         because of the definition of t_value at line 1, characters 0-12.
        But the layout of t2 must be a sublayout of value non_pointer
-         because of the definition of t at file "<phrase_19>", line 1, characters 2-22.
+         because of the definition of t at line 2, characters 2-22.
        Note: The layout of immediate is value non_pointer.
 |}];;
 
@@ -146,7 +154,9 @@ end
 type t1 = (module S with type t = int t2)
 and 'a t2 = 'a;;
 [%%expect.error {|
-File "_", line 1, characters 0-14:
+Line 2, characters 0-14:
+2 | and 'a t2 = 'a;;
+    ^^^^^^^^^^^^^^
 Error: Layout mismatch in checking consistency of mutually recursive groups.
        This is most often caused by the fact that type inference is not
        clever enough to propagate layouts through variables in different
@@ -156,7 +166,7 @@ Error: Layout mismatch in checking consistency of mutually recursive groups.
            because it instantiates an unannotated type parameter of t2,
            chosen to have layout value.
          But the layout of 'a t2/2 must be a sublayout of value non_pointer
-           because of the definition of t at file "<phrase_21>", line 1, characters 2-22.
+           because of the definition of t at line 2, characters 2-22.
          Note: The layout of immediate is value non_pointer.
        A good next step is to add a layout annotation on a parameter to
        the declaration where this error is reported.
@@ -170,7 +180,9 @@ end
 type t1 = (module S with type t = t_value t2)
 and 'a t2 = 'a;;
 [%%expect.error {|
-File "_", line 1, characters 0-14:
+Line 2, characters 0-14:
+2 | and 'a t2 = 'a;;
+    ^^^^^^^^^^^^^^
 Error: Layout mismatch in checking consistency of mutually recursive groups.
        This is most often caused by the fact that type inference is not
        clever enough to propagate layouts through variables in different
@@ -180,7 +192,7 @@ Error: Layout mismatch in checking consistency of mutually recursive groups.
            because it instantiates an unannotated type parameter of t2,
            chosen to have layout value.
          But the layout of 'a t2/3 must be a sublayout of value non_pointer
-           because of the definition of t at file "<phrase_23>", line 1, characters 2-22.
+           because of the definition of t at line 2, characters 2-22.
          Note: The layout of immediate is value non_pointer.
        A good next step is to add a layout annotation on a parameter to
        the declaration where this error is reported.
@@ -235,9 +247,11 @@ module type Test = Private_row with type t = [ `A ]
    removed as above. *)
 type fail = (module Private_row with type t = [ `A ] )
 [%%expect.error {|
-File "_", line 1, characters 20-52:
-Error: In the constrained signature, type t is defined to be [< `A | `B ].
-       Package with constraints may only be used on abstract types.
+Line 1, characters 20-52:
+1 | type fail = (module Private_row with type t = [ `A ] )
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: In the constrained signature, type "t" is defined to be "[< `A | `B ]".
+       Package "with" constraints may only be used on abstract types.
 |}]
 
 (* More row type examples to consider, if we ever start allowing package type
@@ -248,30 +262,38 @@ end
 
 type t1 = (module Private_row with type t = [ `A ])
 [%%expect.error {|
-File "_", line 1, characters 18-50:
-Error: In the constrained signature, type t is defined to be [< `A ].
-       Package with constraints may only be used on abstract types.
+Line 1, characters 18-50:
+1 | type t1 = (module Private_row with type t = [ `A ])
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: In the constrained signature, type "t" is defined to be "[< `A ]".
+       Package "with" constraints may only be used on abstract types.
 |}]
 
 type t2 = (module Private_row with type t = [< `A ])
 [%%expect.error {|
-File "_", line 1, characters 18-51:
-Error: In the constrained signature, type t is defined to be [< `A ].
-       Package with constraints may only be used on abstract types.
+Line 1, characters 18-51:
+1 | type t2 = (module Private_row with type t = [< `A ])
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: In the constrained signature, type "t" is defined to be "[< `A ]".
+       Package "with" constraints may only be used on abstract types.
 |}]
 
 type 'a t3 = (module Private_row with type t = [< `A ]) as 'a
 [%%expect.error {|
-File "_", line 1, characters 21-54:
-Error: In the constrained signature, type t is defined to be [< `A ].
-       Package with constraints may only be used on abstract types.
+Line 1, characters 21-54:
+1 | type 'a t3 = (module Private_row with type t = [< `A ]) as 'a
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: In the constrained signature, type "t" is defined to be "[< `A ]".
+       Package "with" constraints may only be used on abstract types.
 |}]
 
 type 'a t4 = (module Private_row with type t = [< `A ] as 'a)
 [%%expect.error {|
-File "_", line 1, characters 21-60:
-Error: In the constrained signature, type t is defined to be [< `A ].
-       Package with constraints may only be used on abstract types.
+Line 1, characters 21-60:
+1 | type 'a t4 = (module Private_row with type t = [< `A ] as 'a)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: In the constrained signature, type "t" is defined to be "[< `A ]".
+       Package "with" constraints may only be used on abstract types.
 |}]
 
 (* In cases where the package constraint involves a type variable from the
@@ -286,12 +308,14 @@ type 'a t = (module S with type t = 'a)
 type t1 = int t
 type t2 = t_value t
 [%%expect.error {|
-File "_", line 1, characters 10-17:
-Error: This type t_value should be an instance of type ('a : immediate)
+Line 1, characters 10-17:
+1 | type t2 = t_value t
+              ^^^^^^^
+Error: This type "t_value" should be an instance of type "('a : immediate)"
        The layout of t_value is value
-         because of the definition of t_value at file "<phrase_0>", line 1, characters 0-12.
+         because of the definition of t_value at line 1, characters 0-12.
        But the layout of t_value must be a sublayout of value non_pointer
-         because of the definition of t at file "<phrase_39>", line 1, characters 0-39.
+         because of the definition of t at line 1, characters 0-39.
        Note: The layout of immediate is value non_pointer.
 |}];;
 

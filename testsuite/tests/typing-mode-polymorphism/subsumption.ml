@@ -95,7 +95,10 @@ module Fail_less_polymorphic_local : module type of Base = struct
   let f (x @ local) = x
 end
 [%%expect.error {|
-File "_", lines 1-2, characters 59-3:
+Lines 1-3, characters 59-3:
+1 | ...........................................................struct
+2 |   let f (x @ local) = x
+3 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val f : 'a @ [< 'm > local] -> 'a @ [> 'm | local] end
@@ -105,18 +108,19 @@ Error: Signature mismatch:
          val f : 'a @ [< 'm > local] -> 'a @ [> 'm | local]
        is not included in
          val f : 'a @ [< 'm] -> 'a @ [> 'm] @@ stateless
-       The type 'a @ [< 'm > past('n) | local] -> 'a @ [> 'm | local]
-       is not compatible with the type 'a @ [< 'o & past('n)] -> 'a @ [> 'o]
-       The return mode was expected to be global but is local
-       File "<phrase_17>", line 1, characters 6-7: Expected declaration
-       File "<phrase_18>", line 1, characters 6-7: Actual declaration
+       The type "'a @ [< 'm > past('n) | local] -> 'a @ [> 'm | local]"
+       is not compatible with the type "'a @ [< 'o & past('n)] -> 'a @ [> 'o]"
+       The return mode was expected to be "global" but is "local"
 |}]
 
 module Fail_less_polymorphic_unique : module type of Base = struct
   let f (x @ unique) = x
 end
 [%%expect.error {|
-File "_", lines 1-2, characters 60-3:
+Lines 1-3, characters 60-3:
+1 | ............................................................struct
+2 |   let f (x @ unique) = x
+3 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val f : 'a @ [< 'm & unique] -> 'a @ [> 'm] end
@@ -126,18 +130,19 @@ Error: Signature mismatch:
          val f : 'a @ [< 'm & unique] -> 'a @ [> 'm]
        is not included in
          val f : 'a @ [< 'm] -> 'a @ [> 'm] @@ stateless
-       The type 'a @ [< 'm & unique] -> 'a @ [> 'm]
-       is not compatible with the type 'a @ [< 'n] -> 'a @ [> 'n]
-       The argument mode was expected to be unique but is aliased
-       File "<phrase_17>", line 1, characters 6-7: Expected declaration
-       File "<phrase_19>", line 1, characters 6-7: Actual declaration
+       The type "'a @ [< 'm & unique] -> 'a @ [> 'm]"
+       is not compatible with the type "'a @ [< 'n] -> 'a @ [> 'n]"
+       The argument mode was expected to be "unique" but is "aliased"
 |}]
 
 module Fail_less_polymorphic_global : module type of Base = struct
   let f (x @ global) = x
 end
 [%%expect.error {|
-File "_", lines 1-2, characters 60-3:
+Lines 1-3, characters 60-3:
+1 | ............................................................struct
+2 |   let f (x @ global) = x
+3 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val f : 'a @ [< 'm & global] -> 'a @ [> 'm] end
@@ -147,18 +152,19 @@ Error: Signature mismatch:
          val f : 'a @ [< 'm & global] -> 'a @ [> 'm]
        is not included in
          val f : 'a @ [< 'm] -> 'a @ [> 'm] @@ stateless
-       The type 'a @ [< 'm & global] -> 'a @ [> 'm]
-       is not compatible with the type 'a @ [< 'n] -> 'a @ [> 'n]
-       The argument mode was expected to be global but is local
-       File "<phrase_17>", line 1, characters 6-7: Expected declaration
-       File "<phrase_20>", line 1, characters 6-7: Actual declaration
+       The type "'a @ [< 'm & global] -> 'a @ [> 'm]"
+       is not compatible with the type "'a @ [< 'n] -> 'a @ [> 'n]"
+       The argument mode was expected to be "global" but is "local"
 |}]
 
 module Fail_less_polymorphic_portable : module type of Base = struct
   let f (x @ portable) = x
 end
 [%%expect.error {|
-File "_", lines 1-2, characters 62-3:
+Lines 1-3, characters 62-3:
+1 | ..............................................................struct
+2 |   let f (x @ portable) = x
+3 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val f : 'a @ [< 'm & portable] -> 'a @ [> 'm] end
@@ -168,11 +174,9 @@ Error: Signature mismatch:
          val f : 'a @ [< 'm & portable] -> 'a @ [> 'm]
        is not included in
          val f : 'a @ [< 'm] -> 'a @ [> 'm] @@ stateless
-       The type 'a @ [< 'm & portable] -> 'a @ [> 'm]
-       is not compatible with the type 'a @ [< 'n] -> 'a @ [> 'n]
-       The argument mode was expected to be portable but is nonportable
-       File "<phrase_17>", line 1, characters 6-7: Expected declaration
-       File "<phrase_21>", line 1, characters 6-7: Actual declaration
+       The type "'a @ [< 'm & portable] -> 'a @ [> 'm]"
+       is not compatible with the type "'a @ [< 'n] -> 'a @ [> 'n]"
+       The argument mode was expected to be "portable" but is "nonportable"
 |}]
 
 module Producer = struct
@@ -185,10 +189,12 @@ end
 
 let keep = Good_client.f 1
 [%%expect.error {|
-File "_", line 1, characters 4-8:
+Line 1, characters 4-8:
+1 | let keep = Good_client.f 1
+        ^^^^
 Error: The type of this expression,
-       '_weak1 -> '_weak1 @ [> aliased nonportable stateful dynamic],
-       contains the non-generalizable type variable(s): '_weak1.
+       "'_weak1 -> '_weak1 @ [> aliased nonportable stateful dynamic]",
+       contains the non-generalizable type variable(s): "'_weak1".
        (see manual section 6.1.2)
 |}]
 
@@ -199,7 +205,10 @@ module Bad_client : module type of Producer = struct
   let f (x @ local) y = y
 end
 [%%expect.error {|
-File "_", lines 1-2, characters 46-3:
+Lines 1-3, characters 46-3:
+1 | ..............................................struct
+2 |   let f (x @ local) y = y
+3 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val f : 'a @ [> local] -> 'b @ [< 'm] -> 'b @ [> 'm] end
@@ -212,12 +221,10 @@ Error: Signature mismatch:
        is not included in
          val f : 'a @ [< global] -> 'b @ [< 'm] -> 'b @ [> 'm] @@ stateless
        The type
-         'a @ [> past('m) | local] -> 'b @ [< 'n > past('o)] -> 'b @ [> 'n]
+         "'a @ [> past('m) | local] -> 'b @ [< 'n > past('o)] -> 'b @ [> 'n]"
        is not compatible with the type
-         'a @ [< past('m) & global] -> 'b @ [< 'p & past('o)] -> 'b @ [> 'p]
-       The return mode was expected to be global but is local
-       File "<phrase_22>", line 1, characters 6-7: Expected declaration
-       File "<phrase_25>", line 1, characters 6-7: Actual declaration
+         "'a @ [< past('m) & global] -> 'b @ [< 'p & past('o)] -> 'b @ [> 'p]"
+       The return mode was expected to be "global" but is "local"
 |}]
 
 module Fail_local_escapes : sig
@@ -226,7 +233,10 @@ end = struct
   let f x = x
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   let f x = x
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val f : 'a @ [< 'm] -> 'a @ [> 'm] end
@@ -237,12 +247,10 @@ Error: Signature mismatch:
        is not included in
          val f : 'a @ local -> 'a
        The type
-         'a @ [< 'm > local aliased nonportable unforkable yielding stateful dynamic] ->
-         'a @ [> 'm | local aliased nonportable unforkable yielding stateful dynamic]
-       is not compatible with the type 'a @ local -> 'a
-       The return mode was expected to be global but is local
-       File "<phrase_26>", line 1, characters 2-26: Expected declaration
-       File "<phrase_26>", line 3, characters 6-7: Actual declaration
+         "'a @ [< 'm > local aliased nonportable unforkable yielding stateful dynamic] ->
+         'a @ [> 'm | local aliased nonportable unforkable yielding stateful dynamic]"
+       is not compatible with the type "'a @ local -> 'a"
+       The return mode was expected to be "global" but is "local"
 |}]
 
 module Fail_arg_needs_portable : sig
@@ -251,7 +259,10 @@ end = struct
   let f x = use_portable x
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   let f x = use_portable x
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -263,11 +274,9 @@ Error: Signature mismatch:
          val f : 'a @ [< 'm & global portable] -> 'a @ [> 'm | dynamic]
        is not included in
          val f : 'a -> 'a
-       The type 'a @ [< 'm & global portable] -> 'a @ [> 'm | dynamic]
-       is not compatible with the type 'a -> 'a
-       The argument mode was expected to be portable but is nonportable
-       File "<phrase_27>", line 1, characters 2-18: Expected declaration
-       File "<phrase_27>", line 3, characters 6-7: Actual declaration
+       The type "'a @ [< 'm & global portable] -> 'a @ [> 'm | dynamic]"
+       is not compatible with the type "'a -> 'a"
+       The argument mode was expected to be "portable" but is "nonportable"
 |}]
 
 module Fail_nonportable_modality : sig
@@ -280,7 +289,14 @@ end = struct
     !r
 end
 [%%expect.error {|
-File "_", lines 2-8, characters 6-3:
+Lines 3-9, characters 6-3:
+3 | ......struct
+4 |   let r = ref 0
+5 |
+6 |   let f () =
+7 |     incr r;
+8 |     !r
+9 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val r : int ref val f : unit @ 'm -> int @ [> dynamic] end @ nonportable
@@ -290,12 +306,10 @@ Error: Signature mismatch:
          val f : unit @ 'm -> int @ [> dynamic] (* in a structure at nonportable *)
        is not included in
          val f : unit -> int @@ portable (* in a structure at nonportable *)
-       The first is nonportable
-         because it contains a usage (of the value r at file "<phrase_28>", line 6, characters 9-10)
-         which is expected to be uncontended.
-       However, the second is portable.
-       File "<phrase_28>", line 1, characters 2-33: Expected declaration
-       File "<phrase_28>", line 5, characters 6-7: Actual declaration
+       The first is "nonportable"
+         because it contains a usage (of the value "r" at line 7, characters 9-10)
+         which is expected to be "uncontended".
+       However, the second is "portable".
 |}]
 
 module Self_simplified : sig

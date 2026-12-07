@@ -49,7 +49,9 @@ module M : sig type -'a t = private int end =
   struct type +'a t = private int end
 ;;
 [%%expect.error {|
-File "_", line 1, characters 2-37:
+Line 2, characters 2-37:
+2 |   struct type +'a t = private int end
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match:
          sig type +'a t = private int end
@@ -60,8 +62,6 @@ Error: Signature mismatch:
        is not included in
          type -'a t = private int
        Their variances do not agree.
-       File "<phrase_9>", line 1, characters 15-39: Expected declaration
-       File "<phrase_9>", line 1, characters 9-33: Actual declaration
 |}];;
 
 (* PR#6005 *)
@@ -70,13 +70,15 @@ module type A = sig type t = X of int end;;
 type u = X of bool;;
 module type B = A with type t = u;; (* fail *)
 [%%expect.error {|
-File "_", line 1, characters 23-33:
-Error: This variant or record definition does not match that of type u
+Line 1, characters 23-33:
+1 | module type B = A with type t = u;; (* fail *)
+                           ^^^^^^^^^^
+Error: This variant or record definition does not match that of type "u"
        Constructors do not match:
-         X of bool
+         "X of bool"
        is not the same as:
-         X of int
-       The type bool is not equal to the type int
+         "X of int"
+       The type "bool" is not equal to the type "int"
 |}];;
 
 (* PR#5815 *)
@@ -84,8 +86,10 @@ Error: This variant or record definition does not match that of type u
 
 module type S = sig exception Foo of int  exception Foo of bool end;;
 [%%expect.error {|
-File "_", line 1, characters 42-63:
-Error: Multiple definition of the extension constructor name Foo.
+Line 1, characters 42-63:
+1 | module type S = sig exception Foo of int  exception Foo of bool end;;
+                                              ^^^^^^^^^^^^^^^^^^^^^
+Error: Multiple definition of the extension constructor name "Foo".
        Names must be unique in a given structure or signature.
 |}];;
 
@@ -94,23 +98,33 @@ Error: Multiple definition of the extension constructor name Foo.
 module F(X : sig end) = struct let x = 3 end;;
 F.x;; (* fail *)
 [%%expect.error {|
-File "_", line 1, characters 0-1:
-Error: The module F is a functor, it cannot have any components
+Line 1, characters 0-1:
+1 | F.x;; (* fail *)
+    ^
+Error: The module "F" is a functor, it cannot have any components
 |}];;
 
 type t = ..;;
 [%%expect.error {|
-File "_", line 1, characters 0-11:
-Error: Illegal shadowing of included type t/2 by t/1.
-File "_", line 1, characters 0-10:
-  Type t/2 came from this include.
-File "_", line 1, characters 0-45:
-  The class type c has no valid type if t/2 is shadowed.
+Line 1, characters 0-11:
+1 | type t = ..;;
+    ^^^^^^^^^^^
+Error: Illegal shadowing of included type "t/2" by "t/1".
+Line 1, characters 0-10:
+1 | type -'a t
+    ^^^^^^^^^^
+  Type "t/2" came from this include.
+Line 1, characters 0-45:
+1 | class type c = object method m : [ `A ] t end;;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  The class type "c" has no valid type if "t/2" is shadowed.
 |}];;
 
 module M : sig type t += E end = struct type t += E of int end;;
 [%%expect.error {|
-File "_", line 1, characters 33-62:
+Line 1, characters 33-62:
+1 | module M : sig type t += E end = struct type t += E of int end;;
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match:
          sig type t += E of int end
@@ -121,17 +135,17 @@ Error: Signature mismatch:
        is not included in
          type t += E
        Constructors do not match:
-         E of int
+         "E of int"
        is not the same as:
-         E
+         "E"
        They have different arities.
-       File "<phrase_17>", line 1, characters 25-26: Expected declaration
-       File "<phrase_17>", line 1, characters 50-58: Actual declaration
 |}];;
 
 module M : sig type t += E of char end = struct type t += E of int end;;
 [%%expect.error {|
-File "_", line 1, characters 41-70:
+Line 1, characters 41-70:
+1 | module M : sig type t += E of char end = struct type t += E of int end;;
+                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match:
          sig type t += E of int end
@@ -142,24 +156,23 @@ Error: Signature mismatch:
        is not included in
          type t += E of char
        Constructors do not match:
-         E of int
+         "E of int"
        is not the same as:
-         E of char
-       The type int is not equal to the type char
-       File "<phrase_18>", line 1, characters 25-34: Expected declaration
-       File "<phrase_18>", line 1, characters 58-66: Actual declaration
+         "E of char"
+       The type "int" is not equal to the type "char"
 |}];;
 
 module M : sig type t += C of int end = struct type t += E of int end;;
 [%%expect.error {|
-File "_", line 1, characters 40-69:
+Line 1, characters 40-69:
+1 | module M : sig type t += C of int end = struct type t += E of int end;;
+                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match:
          sig type t += E of int end
        is not included in
          sig type t += C of int end
-       The extension constructor C is required but not provided
-       File "<phrase_19>", line 1, characters 25-33: Expected declaration
+       The extension constructor "C" is required but not provided
 |}];;
 
 module M : sig
@@ -168,7 +181,10 @@ end = struct
   type t += E of int
 end;;
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type t += E of int
+5 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type t += E of int end
@@ -179,10 +195,8 @@ Error: Signature mismatch:
        is not included in
          type t += E of { x : int; }
        Constructors do not match:
-         E of int
+         "E of int"
        is not the same as:
-         E of { x : int; }
+         "E of { x : int; }"
        The second uses inline records and the first doesn't.
-       File "<phrase_20>", line 1, characters 12-28: Expected declaration
-       File "<phrase_20>", line 3, characters 12-20: Actual declaration
 |}];;

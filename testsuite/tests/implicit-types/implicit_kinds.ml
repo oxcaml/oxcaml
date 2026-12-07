@@ -142,7 +142,12 @@ end = struct
   end
 end
 [%%expect.error {|
-File "_", lines 6-10, characters 6-3:
+Lines 7-11, characters 6-3:
+ 7 | ......struct
+ 8 |   module type T = module type of struct
+ 9 |     let pack (x : 'from_sig) = [| x |]
+10 |   end
+11 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -172,7 +177,7 @@ Error: Signature mismatch:
            sig
              val pack : ('from_sig : bits64). 'from_sig -> 'from_sig array
            end
-       At position module type T = <here>
+       At position "module type T = <here>"
        Module types do not match:
          sig
            val pack :
@@ -183,20 +188,18 @@ Error: Signature mismatch:
          sig
            val pack : ('from_sig : bits64). 'from_sig -> 'from_sig array
          end
-       At position module type T = <here>
+       At position "module type T = <here>"
        Values do not match:
          val pack :
            ('from_sig : value_maybe_null). 'from_sig -> 'from_sig array @@
            stateless
        is not included in
          val pack : ('from_sig : bits64). 'from_sig -> 'from_sig array
-       The type 'a -> 'a array is not compatible with the type 'b -> 'b array
+       The type "'a -> 'a array" is not compatible with the type "'b -> 'b array"
        The layout of 'a is bits64
-         because of the definition of pack at file "<phrase_12>", line 4, characters 4-43.
+         because of the definition of pack at line 5, characters 4-43.
        But the layout of 'a must be a value layout
-         because of the definition of pack at file "<phrase_12>", line 8, characters 13-38.
-       File "<phrase_12>", line 4, characters 4-43: Expected declaration
-       File "<phrase_12>", line 8, characters 8-12: Actual declaration
+         because of the definition of pack at line 9, characters 13-38.
 |}]
 
 (* Signature implicit kinds affect structures defined in that signature. *)
@@ -273,11 +276,13 @@ module Structure_conflict = struct
   let bad (x : ('conflict : value_or_null)) = x
 end
 [%%expect.error {|
-File "_", line 3, characters 28-41:
+Line 4, characters 28-41:
+4 |   let bad (x : ('conflict : value_or_null)) = x
+                                ^^^^^^^^^^^^^
 Error: Bad layout annotation:
-         The layout of 'conflict is word
+         The layout of "'conflict" is word
            because of the annotation on the implicit kind of type variables named conflict.
-         But the layout of 'conflict must be a value layout
+         But the layout of "'conflict" must be a value layout
            because of the annotation on the type variable 'conflict.
 |}]
 
@@ -315,11 +320,16 @@ module type S1 = sig
   [@@@implicit_kind: 'a]
 end
 [%%expect.warn {|
-File "_", line 1, characters 2-24:
-Warning 47 [attribute-payload]: illegal payload for attribute implicit_kind.
+Line 2, characters 2-24:
+2 |   [@@@implicit_kind: 'a]
+      ^^^^^^^^^^^^^^^^^^^^^^
+Warning 47 [attribute-payload]: illegal payload for attribute "implicit_kind".
   implicit_kind attribute expects: ('var1 : jkind1) * ('var2 : jkind2) ...
-File "_", line 1, characters 6-19:
-Warning 53 [misplaced-attribute]: the implicit_kind attribute cannot appear in this context
+
+Line 2, characters 6-19:
+2 |   [@@@implicit_kind: 'a]
+          ^^^^^^^^^^^^^
+Warning 53 [misplaced-attribute]: the "implicit_kind" attribute cannot appear in this context
 |}]
 [%%expect.type {|
 module type S1 = sig end
@@ -331,11 +341,16 @@ module type S2 = sig
   [@@@implicit_kind: int]
 end
 [%%expect.warn {|
-File "_", line 1, characters 2-25:
-Warning 47 [attribute-payload]: illegal payload for attribute implicit_kind.
+Line 2, characters 2-25:
+2 |   [@@@implicit_kind: int]
+      ^^^^^^^^^^^^^^^^^^^^^^^
+Warning 47 [attribute-payload]: illegal payload for attribute "implicit_kind".
   implicit_kind attribute expects: ('var1 : jkind1) * ('var2 : jkind2) ...
-File "_", line 1, characters 6-19:
-Warning 53 [misplaced-attribute]: the implicit_kind attribute cannot appear in this context
+
+Line 2, characters 6-19:
+2 |   [@@@implicit_kind: int]
+          ^^^^^^^^^^^^^
+Warning 53 [misplaced-attribute]: the "implicit_kind" attribute cannot appear in this context
 |}]
 [%%expect.type {|
 module type S2 = sig end
@@ -349,7 +364,9 @@ module type S3 = sig
   val x : 'a -> 'a
 end
 [%%expect.error {|
-File "_", line 1, characters 27-28:
+Line 2, characters 27-28:
+2 |   [@@@implicit_kind: ('a : _)]
+                               ^
 Error: Unimplemented kind syntax
 |}]
 
@@ -360,11 +377,16 @@ module type S4 = sig
   val a : _ -> _
 end
 [%%expect.warn {|
-File "_", line 1, characters 2-34:
-Warning 47 [attribute-payload]: illegal payload for attribute implicit_kind.
+Line 2, characters 2-34:
+2 |   [@@@implicit_kind: (_ : bits32)]
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Warning 47 [attribute-payload]: illegal payload for attribute "implicit_kind".
   implicit_kind attribute expects: ('var1 : jkind1) * ('var2 : jkind2) ...
-File "_", line 1, characters 6-19:
-Warning 53 [misplaced-attribute]: the implicit_kind attribute cannot appear in this context
+
+Line 2, characters 6-19:
+2 |   [@@@implicit_kind: (_ : bits32)]
+          ^^^^^^^^^^^^^
+Warning 53 [misplaced-attribute]: the "implicit_kind" attribute cannot appear in this context
 |}]
 [%%expect.type {|
 module type S4 = sig val a : 'a -> 'b end
@@ -390,7 +412,9 @@ module type S6 = sig
 end
 (* CR with-kinds: internal ticket 6215. *)
 [%%expect.error {|
-File "_", line 1, characters 48-58:
+Line 2, characters 48-58:
+2 |   [@@@implicit_kind: ('no : immutable_data with int -> int)]
+                                                    ^^^^^^^^^^
 Error: 'with' syntax is not allowed in kind declarations.
 |}]
 
@@ -593,15 +617,19 @@ module type S17 = sig
   val i : ('a : value mod external_) -> 'a
 end
 [%%expect.warn {|
-File "_", line 2, characters 10-36:
+Line 3, characters 10-36:
+3 |   val i : ('a : value mod external_) -> 'a
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value mod external_'
   but was inferred to have kind `value mod immutable external_'.
 |}]
 [%%expect.error {|
-File "_", line 2, characters 10-36:
+Line 3, characters 10-36:
+3 |   val i : ('a : value mod external_) -> 'a
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The universal type variable 'a was declared to have kind value
-                                                                  mod 
+                                                                  mod
                                                                   immutable.
        But it was inferred to have kind value mod immutable external_
          because of the annotation on the type variable 'a.
@@ -615,7 +643,9 @@ module type S18 = sig
   val i : ('a : value) -> 'a
 end
 [%%expect.warn {|
-File "_", line 3, characters 10-22:
+Line 4, characters 10-22:
+4 |   val i : ('a : value) -> 'a
+              ^^^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value'
   but was inferred to have kind `value mod immutable'.
@@ -632,7 +662,9 @@ module type S19 = sig
   val j : ('a : value mod stateless) . 'b -> 'a
 end
 [%%expect.error {|
-File "_", line 3, characters 12-13:
+Line 4, characters 12-13:
+4 |   val j : ('a : value mod stateless) . 'b -> 'a
+                ^
 Error: The type variable 'a has conflicting kind annotations.
        It has an explicit annotation value mod stateless
        but was already implicitly annotated with value mod immutable
@@ -648,10 +680,12 @@ module type S20 = sig
   val geti : 'c t -> 'c
 end
 [%%expect.error {|
-File "_", line 4, characters 12-14:
+Line 5, characters 12-14:
+5 |   val get : 'a t -> 'a
+                ^^
 Error: The universal type variable 'a was declared to have kind value_or_null.
        But it was inferred to have kind value_or_null mod immutable
-         because of the definition of t at file "<phrase_39>", line 3, characters 2-43.
+         because of the definition of t at line 4, characters 2-43.
 |}]
 
 (* Implicit jkinds in [as] assignments. *)
@@ -662,9 +696,11 @@ module type S21 = sig
   val how : ([> `bad] as 'a) -> 'a
 end
 [%%expect.error {|
-File "_", line 3, characters 26-27:
-Error: This alias is bound to type [> `bad ]
-       but is used as an instance of type ('a : bits32)
+Line 4, characters 26-27:
+4 |   val how : ([> `bad] as 'a) -> 'a
+                              ^
+Error: This alias is bound to type "[> `bad ]"
+       but is used as an instance of type "('a : bits32)"
        The layout of [> `bad ] is value non_float
          because it's a polymorphic variant type.
        But the layout of [> `bad ] must be a sublayout of bits32
@@ -679,9 +715,11 @@ module type S21_alias_annot = sig
   val bad_alias : (('b : value) as 'a) -> 'a
 end
 [%%expect.error {|
-File "_", line 3, characters 36-37:
-Error: This alias is bound to type ('b : value)
-       but is used as an instance of type ('a : bits32)
+Line 4, characters 36-37:
+4 |   val bad_alias : (('b : value) as 'a) -> 'a
+                                        ^
+Error: This alias is bound to type "('b : value)"
+       but is used as an instance of type "('a : bits32)"
        The layout of 'b is value
          because of the annotation on the type variable 'b.
        But the layout of 'b must overlap with bits32
@@ -818,9 +856,11 @@ module type S30 = sig
   type 'w t constraint 'w = int
 end
 [%%expect.error {|
-File "_", line 3, characters 23-31:
+Line 4, characters 23-31:
+4 |   type 'w t constraint 'w = int
+                           ^^^^^^^^
 Error: The type constraints are not consistent.
-       Type ('w : word) is not compatible with type int
+       Type "('w : word)" is not compatible with type "int"
        The layout of int is value non_pointer
          because it is the primitive type int.
        But the layout of int must be a sublayout of word
@@ -858,8 +898,10 @@ class type s33 = object
   method f : unit -> 'a
 end
 [%%expect.warn {|
-File "_", line 1, characters 6-19:
-Warning 53 [misplaced-attribute]: the implicit_kind attribute cannot appear in this context
+Line 2, characters 6-19:
+2 |   [@@@implicit_kind: ('a : immediate)]
+          ^^^^^^^^^^^^^
+Warning 53 [misplaced-attribute]: the "implicit_kind" attribute cannot appear in this context
 |}]
 [%%expect.type {|
 class type s33 = object method f : unit -> 'a end
@@ -885,13 +927,17 @@ module type S35_fail = sig
   external[@layout_poly] ignore : ('a : any) -> unit = "%ignore"
 end
 [%%expect.warn {|
-File "_", line 3, characters 34-44:
+Line 4, characters 34-44:
+4 |   external[@layout_poly] ignore : ('a : any) -> unit = "%ignore"
+                                      ^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `any' but was inferred to have kind `word'.
 |}]
 [%%expect.error {|
-File "_", line 3, characters 34-52:
-Error: [@layout_poly] on this external declaration has no
+Line 4, characters 34-52:
+4 |   external[@layout_poly] ignore : ('a : any) -> unit = "%ignore"
+                                      ^^^^^^^^^^^^^^^^^^
+Error: "[@layout_poly]" on this external declaration has no
        effect. Consider removing it or adding a type
        variable for it to operate on.
 |}]
@@ -902,14 +948,18 @@ module type S35_fail2 = sig
   external[@layout_poly] ignore : ('a : any) . 'a -> unit = "%ignore"
 end
 [%%expect.error {|
-File "_", line 3, characters 36-37:
+Line 4, characters 36-37:
+4 |   external[@layout_poly] ignore : ('a : any) . 'a -> unit = "%ignore"
+                                        ^
 Error: The type variable 'a has conflicting kind annotations.
        It has an explicit annotation any
        but was already implicitly annotated with word
 |}]
 [%%expect.warn {|
-File "_", line 3, characters 12-23:
-Warning 53 [misplaced-attribute]: the layout_poly attribute cannot appear in this context
+Line 4, characters 12-23:
+4 |   external[@layout_poly] ignore : ('a : any) . 'a -> unit = "%ignore"
+                ^^^^^^^^^^^
+Warning 53 [misplaced-attribute]: the "layout_poly" attribute cannot appear in this context
 |}]
 
 module type S35_succeed = sig
@@ -932,7 +982,9 @@ module type S36 = sig
   type ('a : value_or_null) t = 'a list
 end
 [%%expect.error {|
-File "_", line 3, characters 8-26:
+Line 4, characters 8-26:
+4 |   type ('a : value_or_null) t = 'a list
+            ^^^^^^^^^^^^^^^^^^
 Error: The type variable 'a has conflicting kind annotations.
        It has an explicit annotation value_or_null
        but was already implicitly annotated with word
@@ -944,7 +996,9 @@ module type S36' = sig
   type ('a : any) t = 'a list
 end
 [%%expect.error {|
-File "_", line 3, characters 8-16:
+Line 4, characters 8-16:
+4 |   type ('a : any) t = 'a list
+            ^^^^^^^^
 Error: The type variable 'a has conflicting kind annotations.
        It has an explicit annotation any
        but was already implicitly annotated with word
@@ -956,7 +1010,9 @@ module type S36'' = sig
   type ('a : word) t = 'a list
 end
 [%%expect.error {|
-File "_", line 3, characters 8-17:
+Line 4, characters 8-17:
+4 |   type ('a : word) t = 'a list
+            ^^^^^^^^^
 Error: The type variable 'a has conflicting kind annotations.
        It has an explicit annotation word
        but was already implicitly annotated with any

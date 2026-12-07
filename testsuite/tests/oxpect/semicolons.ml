@@ -8,42 +8,54 @@
 
 let f (Some x) = x + 1;;
 [%%expect.warn {|
-File "_", line 1, characters 6-14:
+Line 1, characters 6-14:
+1 | let f (Some x) = x + 1;;
+          ^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: None
+  Here is an example of a case that is not matched: "None"
 |}];;
 
 (fun (Some x) -> x) (Some 1);;
 [%%expect.warn {|
-File "_", line 1, characters 5-13:
+Line 1, characters 5-13:
+1 | (fun (Some x) -> x) (Some 1);;
+         ^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: None
+  Here is an example of a case that is not matched: "None"
 |}];;
 
 let g (Some x) = x (* g *)
 [%%expect.warn {|
-File "_", line 1, characters 6-14:
+Line 1, characters 6-14:
+1 | let g (Some x) = x (* g *)
+          ^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: None
+  Here is an example of a case that is not matched: "None"
 |}]
 
 let k (Some x) = x
 [%%expect.warn {|
-File "_", line 1, characters 6-14:
+Line 1, characters 6-14:
+1 | let k (Some x) = x
+          ^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: None
+  Here is an example of a case that is not matched: "None"
 |}]
 
 let h (Some x) = x;; (* h *)
 [%%expect.warn {|
-File "_", line 1, characters 6-14:
+Line 1, characters 6-14:
+1 | let h (Some x) = x;; (* h *)
+          ^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: None
+  Here is an example of a case that is not matched: "None"
 |}];;
 
 (fun (Some x) -> x) (Some 2);
 [%%expect.warn {|
-File "_", line 1, characters 5-13:
+Line 1, characters 5-13:
+1 | (fun (Some x) -> x) (Some 2);
+         ^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: None
+  Here is an example of a case that is not matched: "None"
 |}]

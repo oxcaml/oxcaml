@@ -36,14 +36,16 @@ type ('a : immediate) accept_immediate
 
 type should_fail = t_immediate_or_null accept_immediate
 [%%expect.error {|
-File "_", line 1, characters 19-38:
-Error: This type t_immediate_or_null should be an instance of type
-         ('a : immediate)
+Line 1, characters 19-38:
+1 | type should_fail = t_immediate_or_null accept_immediate
+                       ^^^^^^^^^^^^^^^^^^^
+Error: This type "t_immediate_or_null" should be an instance of type
+         "('a : immediate)"
        The layout of t_immediate_or_null is value_or_null non_pointer
-         because of the definition of t_immediate_or_null at file "<phrase_0>", line 1, characters 0-44.
-       But the layout of t_immediate_or_null must be a sublayout of 
+         because of the definition of t_immediate_or_null at line 1, characters 0-44.
+       But the layout of t_immediate_or_null must be a sublayout of
            value non_pointer
-         because of the definition of accept_immediate at file "<phrase_4>", line 1, characters 0-38.
+         because of the definition of accept_immediate at line 1, characters 0-38.
        Note: The layout of immediate is value non_pointer.
 |}]
 
@@ -54,13 +56,15 @@ type 'a accept_value
 
 type should_fail = t_immediate_or_null accept_value
 [%%expect.error {|
-File "_", line 1, characters 19-38:
-Error: This type t_immediate_or_null should be an instance of type
-         ('a : value)
+Line 1, characters 19-38:
+1 | type should_fail = t_immediate_or_null accept_value
+                       ^^^^^^^^^^^^^^^^^^^
+Error: This type "t_immediate_or_null" should be an instance of type
+         "('a : value)"
        The layout of t_immediate_or_null is value_or_null non_pointer
-         because of the definition of t_immediate_or_null at file "<phrase_0>", line 1, characters 0-44.
+         because of the definition of t_immediate_or_null at line 1, characters 0-44.
        But the layout of t_immediate_or_null must be a sublayout of value
-         because of the definition of accept_value at file "<phrase_6>", line 1, characters 0-30.
+         because of the definition of accept_value at line 1, characters 0-30.
 |}]
 
 type ('a : value_or_null) accept_value_or_null
@@ -157,39 +161,45 @@ type ('a : immediate64) accept_immediate64
 
 type should_fail = t_immediate64_or_null accept_immediate64
 [%%expect.error {|
-File "_", line 1, characters 19-40:
-Error: This type t_immediate64_or_null should be an instance of type
-         ('a : immediate64)
+Line 1, characters 19-40:
+1 | type should_fail = t_immediate64_or_null accept_immediate64
+                       ^^^^^^^^^^^^^^^^^^^^^
+Error: This type "t_immediate64_or_null" should be an instance of type
+         "('a : immediate64)"
        The layout of t_immediate64_or_null is value_or_null non_pointer64
-         because of the definition of t_immediate64_or_null at file "<phrase_22>", line 1, characters 0-48.
-       But the layout of t_immediate64_or_null must be a sublayout of 
+         because of the definition of t_immediate64_or_null at line 1, characters 0-48.
+       But the layout of t_immediate64_or_null must be a sublayout of
            value non_pointer64
-         because of the definition of accept_immediate64 at file "<phrase_25>", line 1, characters 0-42.
+         because of the definition of accept_immediate64 at line 1, characters 0-42.
        Note: The layout of immediate64 is value non_pointer64.
 |}]
 
 type should_fail = t_immediate64_or_null accept_immediate
 [%%expect.error {|
-File "_", line 1, characters 19-40:
-Error: This type t_immediate64_or_null should be an instance of type
-         ('a : immediate)
+Line 1, characters 19-40:
+1 | type should_fail = t_immediate64_or_null accept_immediate
+                       ^^^^^^^^^^^^^^^^^^^^^
+Error: This type "t_immediate64_or_null" should be an instance of type
+         "('a : immediate)"
        The layout of t_immediate64_or_null is value_or_null non_pointer64
-         because of the definition of t_immediate64_or_null at file "<phrase_22>", line 1, characters 0-48.
-       But the layout of t_immediate64_or_null must be a sublayout of 
+         because of the definition of t_immediate64_or_null at line 1, characters 0-48.
+       But the layout of t_immediate64_or_null must be a sublayout of
            value non_pointer
-         because of the definition of accept_immediate at file "<phrase_4>", line 1, characters 0-38.
+         because of the definition of accept_immediate at line 1, characters 0-38.
        Note: The layout of immediate is value non_pointer.
 |}]
 
 type should_fail = t_immediate64_or_null accept_value
 [%%expect.error {|
-File "_", line 1, characters 19-40:
-Error: This type t_immediate64_or_null should be an instance of type
-         ('a : value)
+Line 1, characters 19-40:
+1 | type should_fail = t_immediate64_or_null accept_value
+                       ^^^^^^^^^^^^^^^^^^^^^
+Error: This type "t_immediate64_or_null" should be an instance of type
+         "('a : value)"
        The layout of t_immediate64_or_null is value_or_null non_pointer64
-         because of the definition of t_immediate64_or_null at file "<phrase_22>", line 1, characters 0-48.
+         because of the definition of t_immediate64_or_null at line 1, characters 0-48.
        But the layout of t_immediate64_or_null must be a sublayout of value
-         because of the definition of accept_value at file "<phrase_6>", line 1, characters 0-30.
+         because of the definition of accept_value at line 1, characters 0-30.
 |}]
 
 type should_work = t_immediate64_or_null accept_value_or_null
@@ -210,14 +220,16 @@ type succeeds64 = t_immediate64_or_null accepts_nonfloat
 (* CR with-kinds: fix the difference with principality. *)
 type should_fail = exn or_null accept_immediate64_or_null
 [%%expect.error {|
-File "_", line 1, characters 19-30:
-Error: This type exn or_null should be an instance of type
-         ('a : immediate64_or_null)
+Line 1, characters 19-30:
+1 | type should_fail = exn or_null accept_immediate64_or_null
+                       ^^^^^^^^^^^
+Error: This type "exn or_null" should be an instance of type
+         "('a : immediate64_or_null)"
        The layout of exn or_null is value_or_null
          because it is the primitive type or_null.
-       But the layout of exn or_null must be a sublayout of 
+       But the layout of exn or_null must be a sublayout of
            value_or_null non_pointer64
-         because of the definition of accept_immediate64_or_null at file "<phrase_23>", line 1, characters 0-58.
+         because of the definition of accept_immediate64_or_null at line 1, characters 0-58.
 |}]
 
 module M64 : sig
@@ -235,7 +247,10 @@ end = struct
   type t = string or_null
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type t = string or_null
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t = string or_null end
@@ -247,9 +262,7 @@ Error: Signature mismatch:
          type t : immediate64_or_null
        The layout of the first is value_or_null non_float
          because it is the primitive type or_null.
-       But the layout of the first must be a sublayout of 
+       But the layout of the first must be a sublayout of
            value_or_null non_pointer64
-         because of the definition of t at file "<phrase_34>", line 1, characters 2-30.
-       File "<phrase_34>", line 1, characters 2-30: Expected declaration
-       File "<phrase_34>", line 3, characters 2-25: Actual declaration
+         because of the definition of t at line 2, characters 2-30.
 |}]

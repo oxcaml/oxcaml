@@ -34,9 +34,11 @@ let j =
   end in
   fun x -> id x
 [%%expect.error {|
-File "_", line 1, characters 4-5:
-Error: The type of this expression, '_weak1 -> '_weak1,
-       contains the non-generalizable type variable(s): '_weak1.
+Line 1, characters 4-5:
+1 | let j =
+        ^
+Error: The type of this expression, "'_weak1 -> '_weak1",
+       contains the non-generalizable type variable(s): "'_weak1".
        (see manual section 6.1.2)
 |}]
 

@@ -21,7 +21,7 @@ val ok :
 let (x : string -> nothing) = ok ();;
 x "hello";;
 [%%expect.output {|
-Fatal error: exception Assert_failure("<phrase_2>", 0, 50)
+Fatal error: exception Assert_failure("", 1, 50)
 [Process exit 2]
 |}]
 [%%expect.type {|
@@ -31,9 +31,11 @@ Fatal error: exception Assert_failure("<phrase_2>", 0, 50)
 (* Notably you can't give [x] non-arrow types; that would be unsound *)
 print_endline (ok ());;
 [%%expect.error {|
-File "_", line 1, characters 14-21:
-Error: This expression has type 'a -> 'b
-       but an expression was expected of type string
+Line 1, characters 14-21:
+1 | print_endline (ok ());;
+                  ^^^^^^^
+Error: This expression has type "'a -> 'b"
+       but an expression was expected of type "string"
 Hint: This function application is partial, maybe some arguments are missing.
 |}];;
 
@@ -41,14 +43,16 @@ Hint: This function application is partial, maybe some arguments are missing.
 let bad : type a. ?opt:(a, int -> int) eq -> unit -> a =
   fun ?opt:((Eq : (a, int -> int) eq) = assert false) () x -> x + 1;;
 [%%expect.error {|
-File "_", line 1, characters 2-67:
+Line 2, characters 2-67:
+2 |   fun ?opt:((Eq : (a, int -> int) eq) = assert false) () x -> x + 1;;
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The syntactic arity of the function doesn't match the type constraint:
        This function has 3 syntactic arguments, but its type is constrained to
-         ?opt:(a, int -> int) eq -> unit -> a.
+         "?opt:(a, int -> int) eq -> unit -> a".
         Hint: consider splitting the function definition into
-          fun ... gadt_pat -> fun ...
-          where gadt_pat is the pattern with the GADT constructor that
-          introduces the local type equation on a.
+          "fun ... gadt_pat -> fun ..."
+          where "gadt_pat" is the pattern with the GADT constructor that
+          introduces the local type equation on "a".
 |}];;
 
 (* Workaround 1: no GADT in default argument pattern *)
@@ -81,9 +85,11 @@ type (_, _) eq_or_not =
 let ok (type a) (Eq : (a, int -> int) eq_or_not) : a =
   function x -> x + 1;;
 [%%expect.warn {|
-File "_", line 1, characters 16-48:
+Line 1, characters 16-48:
+1 | let ok (type a) (Eq : (a, int -> int) eq_or_not) : a =
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: Neq
+  Here is an example of a case that is not matched: "Neq"
 |}]
 [%%expect.type {|
 val ok :
@@ -94,19 +100,23 @@ val ok :
 let bad : type a. (a, int -> int) eq_or_not -> a =
   fun (Eq : (a, int -> int) eq_or_not) x -> x + 1;;
 [%%expect.warn {|
-File "_", line 1, characters 6-38:
+Line 2, characters 6-38:
+2 |   fun (Eq : (a, int -> int) eq_or_not) x -> x + 1;;
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: Neq
+  Here is an example of a case that is not matched: "Neq"
 |}]
 [%%expect.error {|
-File "_", line 1, characters 2-49:
+Line 2, characters 2-49:
+2 |   fun (Eq : (a, int -> int) eq_or_not) x -> x + 1;;
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The syntactic arity of the function doesn't match the type constraint:
        This function has 2 syntactic arguments, but its type is constrained to
-         (a, int -> int) eq_or_not -> a.
+         "(a, int -> int) eq_or_not -> a".
         Hint: consider splitting the function definition into
-          fun ... gadt_pat -> fun ...
-          where gadt_pat is the pattern with the GADT constructor that
-          introduces the local type equation on a.
+          "fun ... gadt_pat -> fun ..."
+          where "gadt_pat" is the pattern with the GADT constructor that
+          introduces the local type equation on "a".
 |}];;
 
 
@@ -120,14 +130,16 @@ val ok : ('a : any) ('b : any). ('a -> 'b, int -> int) eq lazy_t -> 'a -> 'b
 let bad : type a. (a, int -> int) eq lazy_t -> a =
   fun (lazy Eq) x -> x + 1
 [%%expect.error {|
-File "_", line 1, characters 2-26:
+Line 2, characters 2-26:
+2 |   fun (lazy Eq) x -> x + 1
+      ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The syntactic arity of the function doesn't match the type constraint:
        This function has 2 syntactic arguments, but its type is constrained to
-         (a, int -> int) eq lazy_t -> a.
+         "(a, int -> int) eq lazy_t -> a".
         Hint: consider splitting the function definition into
-          fun ... gadt_pat -> fun ...
-          where gadt_pat is the pattern with the GADT constructor that
-          introduces the local type equation on a.
+          "fun ... gadt_pat -> fun ..."
+          where "gadt_pat" is the pattern with the GADT constructor that
+          introduces the local type equation on "a".
 |}];;
 
 
@@ -136,12 +148,14 @@ Error: The syntactic arity of the function doesn't match the type constraint:
 let spurious : type a. (a, int -> int) eq -> a =
   fun Eq x -> x
 [%%expect.error {|
-File "_", line 1, characters 2-15:
+Line 2, characters 2-15:
+2 |   fun Eq x -> x
+      ^^^^^^^^^^^^^
 Error: The syntactic arity of the function doesn't match the type constraint:
        This function has 2 syntactic arguments, but its type is constrained to
-         (a, int -> int) eq -> a.
+         "(a, int -> int) eq -> a".
         Hint: consider splitting the function definition into
-          fun ... gadt_pat -> fun ...
-          where gadt_pat is the pattern with the GADT constructor that
-          introduces the local type equation on a.
+          "fun ... gadt_pat -> fun ..."
+          where "gadt_pat" is the pattern with the GADT constructor that
+          introduces the local type equation on "a".
 |}];;

@@ -29,14 +29,18 @@ let f (type x) (t1 : x t) (t2 : x t) (x : x) =
   | _,  AB, B -> 3
   | _, MAB, B -> 4
 [%%expect.error {|
-File "_", line 1, characters 23-24:
-Error: Unbound type constructor t
+Line 1, characters 23-24:
+1 | let f (type x) (t1 : x t) (t2 : x t) (x : x) =
+                           ^
+Error: Unbound type constructor "t"
 |}]
 
 let () = ignore (f M.ab MAB A)
 [%%expect.error {|
-File "_", line 1, characters 17-18:
-Error: Unbound value f
+Line 1, characters 17-18:
+1 | let () = ignore (f M.ab MAB A)
+                     ^
+Error: Unbound value "f"
 |}]
 
 (* variant *)
@@ -77,15 +81,19 @@ let f (type x) (t1 : x t) (t2 : x t) (x : x) =
   | _, AB, B -> 3
   | _, MAB, _ -> 4;;
 [%%expect.error {|
-File "_", line 1, characters 23-24:
-Error: Unbound type constructor t
+Line 1, characters 23-24:
+1 | let f (type x) (t1 : x t) (t2 : x t) (x : x) =
+                           ^
+Error: Unbound type constructor "t"
 |}]
 
 (* the answer shouldn't be 3 *)
 let x = f MAB M.ab M.a;;
 [%%expect.error {|
-File "_", line 1, characters 8-9:
-Error: Unbound value f
+Line 1, characters 8-9:
+1 | let x = f MAB M.ab M.a;;
+            ^
+Error: Unbound value "f"
 |}]
 
 (* using records *)
@@ -126,14 +134,18 @@ let f (type x) (t1 : x t) (t2 : x t) (x : x) =
   | _,  AB,  { a = _ } -> 3
   | _, MAB,  { a = _ } -> 4;;
 [%%expect.error {|
-File "_", line 1, characters 23-24:
-Error: Unbound type constructor t
+Line 1, characters 23-24:
+1 | let f (type x) (t1 : x t) (t2 : x t) (x : x) =
+                           ^
+Error: Unbound type constructor "t"
 |}]
 
 let p = f M.ab MAB { a = 42 };;
 [%%expect.error {|
-File "_", line 1, characters 8-9:
-Error: Unbound value f
+Line 1, characters 8-9:
+1 | let p = f M.ab MAB { a = 42 };;
+            ^
+Error: Unbound value "f"
 |}]
 
 
@@ -151,9 +163,12 @@ let f (type x) (a : x a) (a_or_b : x a_or_b) (x : x) =
   | Not_A, A_or_B, `B i -> print_int i
   | _, A_or_B, `A s -> print_string s
 [%%expect.warn {|
-File "_", lines 1-3, characters 2-37:
+Lines 2-4, characters 2-37:
+2 | ..match a, a_or_b, x with
+3 |   | Not_A, A_or_B, `B i -> print_int i
+4 |   | _, A_or_B, `A s -> print_string s
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (A, A_or_B, `B _)
+  Here is an example of a case that is not matched: "(A, A_or_B, `B _)"
 |}]
 [%%expect.type {|
 val f : 'x a -> ('x a_or_b -> 'x @ local -> unit) @ local
@@ -161,7 +176,7 @@ val f : 'x a -> ('x a_or_b -> 'x @ local -> unit) @ local
 
 let segfault = f A A_or_B (`B 0)
 [%%expect.output {|
-Fatal error: exception Match_failure("<phrase_17>", 1, 2)
+Fatal error: exception Match_failure("", 2, 2)
 [Process exit 2]
 |}]
 [%%expect.type {|
@@ -182,10 +197,13 @@ let f (type x) (type y) (b : (x, y ty) b) (x : x) (y : y) =
   | B, `B String_option, Some s -> print_string s
   | A, `A, _ -> ()
 [%%expect.warn {|
-File "_", lines 1-3, characters 2-18:
+Lines 2-4, characters 2-18:
+2 | ..match b, x, y with
+3 |   | B, `B String_option, Some s -> print_string s
+4 |   | A, `A, _ -> ()
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched:
-    (B, `B String_option, None)
+    "(B, `B String_option, None)"
 |}]
 [%%expect.type {|
 val f : ('x, 'y ty) b -> ('x @ local -> 'y -> unit) @ local
@@ -201,9 +219,11 @@ val segfault : unit
 type 'a a = private [< `A of 'a];;
 let f (x : _ a) = match x with `A None -> ();;
 [%%expect.warn {|
-File "_", line 1, characters 18-44:
+Line 1, characters 18-44:
+1 | let f (x : _ a) = match x with `A None -> ();;
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: `A (Some _)
+  Here is an example of a case that is not matched: "`A (Some _)"
 |}]
 [%%expect.type {|
 val f : ('a : any). 'a option a -> unit
@@ -211,9 +231,11 @@ val f : ('a : any). 'a option a -> unit
 
 let f (x : [> `A] a) = match x with `A `B -> ();;
 [%%expect.warn {|
-File "_", line 1, characters 23-47:
+Line 1, characters 23-47:
+1 | let f (x : [> `A] a) = match x with `A `B -> ();;
+                           ^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: `A `A
+  Here is an example of a case that is not matched: "`A `A"
 |}]
 [%%expect.type {|
 val f : [< `A | `B > `A ] a -> unit

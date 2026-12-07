@@ -30,7 +30,10 @@ end = struct
     let f () = (`A : _ @ nonportable)
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |     let f () = (`A : _ @ nonportable)
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val f : unit -> [> `A ] end
@@ -40,12 +43,10 @@ Error: Signature mismatch:
          val f : unit -> [> `A ]
        is not included in
          val f : unit -> [ `A | `B of 'a -> 'a ] @ portable
-       The type unit -> [ `A | `B of 'a -> 'a ]
+       The type "unit -> [ `A | `B of 'a -> 'a ]"
        is not compatible with the type
-         unit -> [ `A | `B of 'a -> 'a ] @ portable
-       The return mode was expected to be portable but is nonportable
-       File "<phrase_2>", line 1, characters 4-52: Expected declaration
-       File "<phrase_2>", line 3, characters 8-9: Actual declaration
+         "unit -> [ `A | `B of 'a -> 'a ] @ portable"
+       The return mode was expected to be "portable" but is "nonportable"
 |}]
 
 (* In this example, the inferred type does not allow crossing portability, but
@@ -68,7 +69,10 @@ end = struct
     let f () = exclave_ 42
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |     let f () = exclave_ 42
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val f : unit -> int @ local forkable unyielding end
@@ -78,11 +82,9 @@ Error: Signature mismatch:
          val f : unit -> int @ local forkable unyielding
        is not included in
          val f : unit -> int
-       The type unit -> int @ local forkable unyielding
-       is not compatible with the type unit -> int
-       The return mode was expected to be global but is local
-       File "<phrase_4>", line 1, characters 4-23: Expected declaration
-       File "<phrase_4>", line 3, characters 8-9: Actual declaration
+       The type "unit -> int @ local forkable unyielding"
+       is not compatible with the type "unit -> int"
+       The return mode was expected to be "global" but is "local"
 |}]
 
 module M : sig
@@ -99,46 +101,58 @@ module M : sig val f : int @ local -> int end
 type cross_global : value mod global
 type cross_local : value mod local
 [%%expect.warn {|
-File "_", line 1, characters 29-34:
+Line 1, characters 29-34:
+1 | type cross_local : value mod local
+                                 ^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because local is the default bound on its axis, so it has no effect.
+  because "local" is the default bound on its axis, so it has no effect.
 |}]
 type cross_many : value mod many
 type cross_once : value mod once
 [%%expect.warn {|
-File "_", line 1, characters 28-32:
+Line 1, characters 28-32:
+1 | type cross_once : value mod once
+                                ^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because once is the default bound on its axis, so it has no effect.
+  because "once" is the default bound on its axis, so it has no effect.
 |}]
 type cross_portable : value mod portable
 type cross_nonportable : value mod nonportable
 [%%expect.warn {|
-File "_", line 1, characters 35-46:
+Line 1, characters 35-46:
+1 | type cross_nonportable : value mod nonportable
+                                       ^^^^^^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because nonportable is the default bound on its axis, so it has no effect.
+  because "nonportable" is the default bound on its axis, so it has no effect.
 |}]
 type cross_unyielding : value mod unyielding
 type cross_yielding : value mod yielding
 [%%expect.warn {|
-File "_", line 1, characters 32-40:
+Line 1, characters 32-40:
+1 | type cross_yielding : value mod yielding
+                                    ^^^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because yielding is the default bound on its axis, so it has no effect.
+  because "yielding" is the default bound on its axis, so it has no effect.
 |}]
 type cross_aliased : value mod aliased
 type cross_unique : value mod unique
 [%%expect.warn {|
-File "_", line 1, characters 30-36:
+Line 1, characters 30-36:
+1 | type cross_unique : value mod unique
+                                  ^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because unique is the default bound on its axis, so it has no effect.
+  because "unique" is the default bound on its axis, so it has no effect.
 |}]
 type cross_contended : value mod contended
 type cross_shared : value mod shared
 type cross_corrupted : value mod corrupted
 type cross_uncontended : value mod uncontended
 [%%expect.warn {|
-File "_", line 1, characters 35-46:
+Line 1, characters 35-46:
+1 | type cross_uncontended : value mod uncontended
+                                       ^^^^^^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because uncontended is the default bound on its axis, so it has no effect.
+  because "uncontended" is the default bound on its axis, so it has no effect.
 |}]
 [%%expect.type {|
 type cross_uncontended
@@ -151,8 +165,10 @@ val cross_global : cross_global @ local -> cross_global
 
 let cross_local (x : cross_local @ local) : _ @ global = x
 [%%expect.error {|
-File "_", line 1, characters 57-58:
-Error: This value is local to the parent region but is expected to be global.
+Line 1, characters 57-58:
+1 | let cross_local (x : cross_local @ local) : _ @ global = x
+                                                             ^
+Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 
 let cross_many (x : cross_many @ once) : _ @ many = x
@@ -162,8 +178,10 @@ val cross_many : cross_many @ once -> cross_many
 
 let cross_once (x : cross_once @ once) : _ @ many = x
 [%%expect.error {|
-File "_", line 1, characters 52-53:
-Error: This value is once but is expected to be many.
+Line 1, characters 52-53:
+1 | let cross_once (x : cross_once @ once) : _ @ many = x
+                                                        ^
+Error: This value is "once" but is expected to be "many".
 |}]
 
 let cross_portable (x : cross_portable @ nonportable) : _ @ portable = x
@@ -173,8 +191,10 @@ val cross_portable : cross_portable -> cross_portable @ portable
 
 let cross_nonportable (x : cross_nonportable @ nonportable) : _ @ portable = x
 [%%expect.error {|
-File "_", line 1, characters 77-78:
-Error: This value is nonportable but is expected to be portable.
+Line 1, characters 77-78:
+1 | let cross_nonportable (x : cross_nonportable @ nonportable) : _ @ portable = x
+                                                                                 ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 
 let cross_unyielding (x : cross_unyielding @ yielding) : _ @ unyielding = x
@@ -184,8 +204,10 @@ val cross_unyielding : cross_unyielding @ yielding -> cross_unyielding
 
 let cross_yielding (x : cross_yielding @ yielding) : _ @ unyielding = x
 [%%expect.error {|
-File "_", line 1, characters 70-71:
-Error: This value is yielding but is expected to be unyielding.
+Line 1, characters 70-71:
+1 | let cross_yielding (x : cross_yielding @ yielding) : _ @ unyielding = x
+                                                                          ^
+Error: This value is "yielding" but is expected to be "unyielding".
 |}]
 
 let cross_aliased (x : cross_aliased @ aliased) : _ @ unique = x
@@ -195,8 +217,10 @@ val cross_aliased : cross_aliased -> cross_aliased @ unique
 
 let cross_unique (x : cross_unique @ aliased) : _ @ unique = x
 [%%expect.error {|
-File "_", line 1, characters 61-62:
-Error: This value is aliased but is expected to be unique.
+Line 1, characters 61-62:
+1 | let cross_unique (x : cross_unique @ aliased) : _ @ unique = x
+                                                                 ^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 
 let cross_contended1 (x : cross_contended @ shared) : _ @ uncontended = x
@@ -228,10 +252,12 @@ val cross_shared1 : cross_shared @ shared -> cross_shared
 
 let cross_shared2 (x : cross_shared @ contended) : _ @ shared = x
 [%%expect.error {|
-File "_", line 1, characters 64-65:
-Error: This value is corrupted because it crosses with something
-         which is contended.
-       However, the highlighted expression is expected to be shared or uncontended.
+Line 1, characters 64-65:
+1 | let cross_shared2 (x : cross_shared @ contended) : _ @ shared = x
+                                                                    ^
+Error: This value is "corrupted" because it crosses with something
+         which is "contended".
+       However, the highlighted expression is expected to be "shared" or "uncontended".
 |}]
 
 let cross_corrupted1 (x : cross_corrupted @ corrupted) : _ @ uncontended = x
@@ -241,35 +267,45 @@ val cross_corrupted1 : cross_corrupted @ corrupted -> cross_corrupted
 
 let cross_corrupted2 (x : cross_corrupted @ contended) : _ @ corrupted = x
 [%%expect.error {|
-File "_", line 1, characters 73-74:
-Error: This value is shared because it crosses with something
-         which is contended.
-       However, the highlighted expression is expected to be corrupted or uncontended.
+Line 1, characters 73-74:
+1 | let cross_corrupted2 (x : cross_corrupted @ contended) : _ @ corrupted = x
+                                                                             ^
+Error: This value is "shared" because it crosses with something
+         which is "contended".
+       However, the highlighted expression is expected to be "corrupted" or "uncontended".
 |}]
 
 let cross_uncontended1 (x : cross_uncontended @ shared) : _ @ uncontended = x
 [%%expect.error {|
-File "_", line 1, characters 76-77:
-Error: This value is shared but is expected to be uncontended.
+Line 1, characters 76-77:
+1 | let cross_uncontended1 (x : cross_uncontended @ shared) : _ @ uncontended = x
+                                                                                ^
+Error: This value is "shared" but is expected to be "uncontended".
 |}]
 
 let cross_uncontended2 (x : cross_uncontended @ contended) : _ @ shared = x
 [%%expect.error {|
-File "_", line 1, characters 74-75:
-Error: This value is contended but is expected to be shared or uncontended.
+Line 1, characters 74-75:
+1 | let cross_uncontended2 (x : cross_uncontended @ contended) : _ @ shared = x
+                                                                              ^
+Error: This value is "contended" but is expected to be "shared" or "uncontended".
 |}]
 
 let cross_uncontended3 (x : cross_uncontended @ corrupted) : _ @ uncontended = x
 [%%expect.error {|
-File "_", line 1, characters 79-80:
-Error: This value is corrupted but is expected to be uncontended.
+Line 1, characters 79-80:
+1 | let cross_uncontended3 (x : cross_uncontended @ corrupted) : _ @ uncontended = x
+                                                                                   ^
+Error: This value is "corrupted" but is expected to be "uncontended".
 |}]
 
 let cross_uncontended4 (x : cross_uncontended @ contended) : _ @ corrupted = x
 [%%expect.error {|
-File "_", line 1, characters 77-78:
-Error: This value is contended
-       but is expected to be corrupted or uncontended.
+Line 1, characters 77-78:
+1 | let cross_uncontended4 (x : cross_uncontended @ contended) : _ @ corrupted = x
+                                                                                 ^
+Error: This value is "contended"
+       but is expected to be "corrupted" or "uncontended".
 |}]
 
 (* Check that all modalities cross modes *)
@@ -325,10 +361,12 @@ let concrete_shared_no_cross
     (x : concrete_shared @ contended) : concrete_shared @ shared =
   x
 [%%expect.error {|
-File "_", line 2, characters 2-3:
-Error: This value is corrupted because it crosses with something
-         which is contended.
-       However, the highlighted expression is expected to be shared or uncontended.
+Line 3, characters 2-3:
+3 |   x
+      ^
+Error: This value is "corrupted" because it crosses with something
+         which is "contended".
+       However, the highlighted expression is expected to be "shared" or "uncontended".
 |}]
 
 let concrete_corrupted_from_corrupted
@@ -347,8 +385,10 @@ let concrete_corrupted_no_cross
     (x : concrete_corrupted @ contended) : concrete_corrupted @ corrupted =
   x
 [%%expect.error {|
-File "_", line 2, characters 2-3:
-Error: This value is shared because it crosses with something
-         which is contended.
-       However, the highlighted expression is expected to be corrupted or uncontended.
+Line 3, characters 2-3:
+3 |   x
+      ^
+Error: This value is "shared" because it crosses with something
+         which is "contended".
+       However, the highlighted expression is expected to be "corrupted" or "uncontended".
 |}]

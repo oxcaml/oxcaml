@@ -30,13 +30,17 @@ external six_source :
 external hyp : (w [@elide_void]) -> float -> float -> float
   = "caml_hypot_float" "caml_hypot" "float"
 [%%expect.error {|
-File "_", line 1, characters 0-43:
-Error: Cannot use float in conjunction with types of non-value layouts.
+Lines 1-2, characters 0-43:
+1 | external hyp : (w [@elide_void]) -> float -> float -> float
+2 |   = "caml_hypot_float" "caml_hypot" "float"
+Error: Cannot use "float" in conjunction with types of non-value layouts.
 |}]
 let f x = hyp (w ()) x 4.0
 [%%expect.error {|
-File "_", line 1, characters 10-13:
-Error: Unbound value hyp
+Line 1, characters 10-13:
+1 | let f x = hyp (w ()) x 4.0
+              ^^^
+Error: Unbound value "hyp"
 |}]
 
 (* Without the attribute, the void argument counts. *)
@@ -48,7 +52,9 @@ external add_one_retained : (w [@elide_void]) -> int -> int = "%addint"
 (* C calls cannot have zero runtime arguments. *)
 external no_runtime_args : (w [@elide_void]) -> int = "elide_stub"
 [%%expect.error {|
-File "_", line 1, characters 27-51:
+Line 1, characters 27-51:
+1 | external no_runtime_args : (w [@elide_void]) -> int = "elide_stub"
+                               ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: An external must have at least one non-elided argument.
 |}]
 
@@ -56,8 +62,10 @@ Error: An external must have at least one non-elided argument.
 
 external on_int : (int [@elide_void]) -> int -> int = "elide_stub"
 [%%expect.error {|
-File "_", line 1, characters 25-35:
-Error: Only external arguments of layout void can be marked [@elide_void].
+Line 1, characters 25-35:
+1 | external on_int : (int [@elide_void]) -> int -> int = "elide_stub"
+                             ^^^^^^^^^^
+Error: Only external arguments of layout void can be marked "[@elide_void]".
 |}]
 
 (* We could try to be more permissive here, but it is not necessary for our
@@ -65,15 +73,19 @@ Error: Only external arguments of layout void can be marked [@elide_void].
 external on_void_product : (#(w * w) [@elide_void]) -> int -> int
   = "elide_stub"
 [%%expect.error {|
-File "_", line 1, characters 39-49:
-Error: Only external arguments of layout void can be marked [@elide_void].
+Line 1, characters 39-49:
+1 | external on_void_product : (#(w * w) [@elide_void]) -> int -> int
+                                           ^^^^^^^^^^
+Error: Only external arguments of layout void can be marked "[@elide_void]".
 |}]
 
 external on_result : int -> (w [@elide_void])
   = "elide_bytecode" "elide_native"
 [%%expect.error {|
-File "_", line 1, characters 33-43:
-Error: [@elide_void] is not allowed in return position.
+Line 1, characters 33-43:
+1 | external on_result : int -> (w [@elide_void])
+                                     ^^^^^^^^^^
+Error: "[@elide_void]" is not allowed in return position.
 |}]
 
 (* Misplaced *)
@@ -89,23 +101,29 @@ let full = add_mid 1 (w ()) 2
 
 let omitted : int = add_mid 1 2
 [%%expect.error {|
-File "_", line 1, characters 30-31:
-Error: The constant 2 has type int but an expression was expected of type w
+Line 1, characters 30-31:
+1 | let omitted : int = add_mid 1 2
+                                  ^
+Error: The constant "2" has type "int" but an expression was expected of type "w"
 |}]
 
 let omitted_label : int = lab ~a:1 2
 [%%expect.error {|
-File "_", line 1, characters 26-36:
-Error: This expression has type w:w -> int
-       but an expression was expected of type int
+Line 1, characters 26-36:
+1 | let omitted_label : int = lab ~a:1 2
+                              ^^^^^^^^^^
+Error: This expression has type "w:w -> int"
+       but an expression was expected of type "int"
 Hint: This function application is partial, maybe some arguments are missing.
 |}]
 
 let wrong : int = add_mid 1 #() 2
 [%%expect.error {|
-File "_", line 1, characters 28-31:
-Error: This expression has type unit# but an expression was expected of type
-         w
+Line 1, characters 28-31:
+1 | let wrong : int = add_mid 1 #() 2
+                                ^^^
+Error: This expression has type "unit#" but an expression was expected of type
+         "w"
 |}]
 
 (* Only the retained argument matters for the value restriction. *)
@@ -114,9 +132,11 @@ let gen = id_w ~w:(w ()) (fun x -> x)
 let gen_reordered = id_w (fun x -> x) ~w:(w ())
 let weak = id_w ~w:(w ()) (ref [])
 [%%expect.error {|
-File "_", line 1, characters 4-8:
-Error: The type of this expression, '_weak1 list ref,
-       contains the non-generalizable type variable(s): '_weak1.
+Line 1, characters 4-8:
+1 | let weak = id_w ~w:(w ()) (ref [])
+        ^^^^
+Error: The type of this expression, "'_weak1 list ref",
+       contains the non-generalizable type variable(s): "'_weak1".
        (see manual section 6.1.2)
 |}]
 let weak_over = id_w ~w:(w ()) (fun () -> ref []) ()
@@ -133,9 +153,11 @@ let rhs f =
   let r @ local = ref 42 in
   and_witness #() true (f r)
 [%%expect.error {|
-File "_", line 2, characters 26-27:
-Error: This value is local
-       but is expected to be local to the parent region or global
+Line 3, characters 26-27:
+3 |   and_witness #() true (f r)
+                              ^
+Error: This value is "local"
+       but is expected to be "local" to the parent region or "global"
          because it is an argument in a tail call.
 |}]
 
@@ -161,8 +183,10 @@ let local_ok (x : w @ local) = Modes.local_w x 1 + Modes.poly_w x 2
 
 let global_bad (x : w @ local) = add_mid 1 x 2
 [%%expect.error {|
-File "_", line 1, characters 43-44:
-Error: This value is local to the parent region but is expected to be global.
+Line 1, characters 43-44:
+1 | let global_bad (x : w @ local) = add_mid 1 x 2
+                                               ^
+Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 
 (* Inclusion *)
@@ -180,7 +204,11 @@ end = struct
     = "elide_bytecode" "elide_native"
 end
 [%%expect.error {|
-File "_", lines 2-5, characters 6-3:
+Lines 3-6, characters 6-3:
+3 | ......struct
+4 |   external f : int -> (w [@elide_void]) -> int -> int
+5 |     = "elide_bytecode" "elide_native"
+6 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -199,8 +227,6 @@ Error: Signature mismatch:
          external f : int -> w -> int -> int = "elide_bytecode"
            "elide_native"
        The two primitives elide different arguments
-       File "<phrase_38>", line 1, characters 2-71: Expected declaration
-       File "<phrase_38>", lines 3-4, characters 2-37: Actual declaration
 |}]
 
 module Different_elided_arg : sig
@@ -211,7 +237,11 @@ end = struct
     = "elide_bytecode" "elide_native"
 end
 [%%expect.error {|
-File "_", lines 3-6, characters 6-3:
+Lines 4-7, characters 6-3:
+4 | ......struct
+5 |   external f : w -> (w [@elide_void]) -> int -> int
+6 |     = "elide_bytecode" "elide_native"
+7 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -230,6 +260,4 @@ Error: Signature mismatch:
          external f : (w [@elide_void]) -> w -> int -> int = "elide_bytecode"
            "elide_native"
        The two primitives elide different arguments
-       File "<phrase_39>", lines 1-2, characters 2-37: Expected declaration
-       File "<phrase_39>", lines 4-5, characters 2-37: Actual declaration
 |}]

@@ -17,7 +17,15 @@ end = struct
     ()
 end
 [%%expect.error {|
-File "_", lines 3-10, characters 6-3:
+Lines 4-11, characters 6-3:
+ 4 | ......struct
+ 5 |   let with_ ~f =
+ 6 |     let (use_f @ local unyielding) x =
+ 7 |       f x
+ 8 |     in
+ 9 |     let _ = use_f in
+10 |     ()
+11 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val with_ : f:('a -> 'b) @ local unyielding -> unit end
@@ -27,11 +35,9 @@ Error: Signature mismatch:
          val with_ : f:('a -> 'b) @ local unyielding -> unit
        is not included in
          val with_ : f:('a -> 'a) @ local -> unit
-       The type f:('a -> 'a) @ local unyielding -> unit
-       is not compatible with the type f:('a -> 'a) @ local -> unit
-       The argument mode was expected to be unyielding but is yielding
-       File "<phrase_0>", line 1, characters 2-42: Expected declaration
-       File "<phrase_0>", line 4, characters 6-11: Actual declaration
+       The type "f:('a -> 'a) @ local unyielding -> unit"
+       is not compatible with the type "f:('a -> 'a) @ local -> unit"
+       The argument mode was expected to be "unyielding" but is "yielding"
 |}]
 
 (* Putting an unyielding annotation in the signature fixes the inclusion error *)
@@ -62,7 +68,15 @@ end = struct
     ()
 end
 [%%expect.error {|
-File "_", lines 3-10, characters 6-3:
+Lines 4-11, characters 6-3:
+ 4 | ......struct
+ 5 |   let with_ f =
+ 6 |     let (use_f @ local unyielding) x =
+ 7 |       f x
+ 8 |     in
+ 9 |     let _ = use_f in
+10 |     ()
+11 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val with_ : ('a -> 'b) @ local unyielding -> unit end
@@ -72,11 +86,9 @@ Error: Signature mismatch:
          val with_ : ('a -> 'b) @ local unyielding -> unit
        is not included in
          val with_ : ('a -> 'a) @ local -> unit
-       The type ('a -> 'a) @ local unyielding -> unit
-       is not compatible with the type ('a -> 'a) @ local -> unit
-       The argument mode was expected to be unyielding but is yielding
-       File "<phrase_2>", line 1, characters 2-40: Expected declaration
-       File "<phrase_2>", line 4, characters 6-11: Actual declaration
+       The type "('a -> 'a) @ local unyielding -> unit"
+       is not compatible with the type "('a -> 'a) @ local -> unit"
+       The argument mode was expected to be "unyielding" but is "yielding"
 |}]
 
 module M : sig
@@ -86,7 +98,10 @@ end = struct
   let local_ret (x @ local) = exclave_ x
 end
 [%%expect.error {|
-File "_", lines 3-5, characters 6-3:
+Lines 4-6, characters 6-3:
+4 | ......struct
+5 |   let local_ret (x @ local) = exclave_ x
+6 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val local_ret : 'a @ local -> 'a @ local end
@@ -96,9 +111,7 @@ Error: Signature mismatch:
          val local_ret : 'a @ local -> 'a @ local
        is not included in
          val local_ret : 'a @ local -> 'a @ local unyielding
-       The type 'a @ local -> 'a @ local is not compatible with the type
-         'a @ local -> 'a @ local unyielding
-       The return mode was expected to be unyielding but is yielding
-       File "<phrase_3>", line 1, characters 2-53: Expected declaration
-       File "<phrase_3>", line 4, characters 6-15: Actual declaration
+       The type "'a @ local -> 'a @ local" is not compatible with the type
+         "'a @ local -> 'a @ local unyielding"
+       The return mode was expected to be "unyielding" but is "yielding"
 |}]

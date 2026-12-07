@@ -35,10 +35,12 @@ let x =
   let _ @ uncontended = foo  (ref 41 : _ @ uncontended) in
   foo
 [%%expect.error {|
-File "_", line 1, characters 4-5:
+Line 1, characters 4-5:
+1 | let x =
+        ^
 Error: The type of this expression,
-       '_weak1 -> '_weak1 @ [> aliased nonportable stateful dynamic],
-       contains the non-generalizable type variable(s): '_weak1.
+       "'_weak1 -> '_weak1 @ [> aliased nonportable stateful dynamic]",
+       contains the non-generalizable type variable(s): "'_weak1".
        (see manual section 6.1.2)
 |}]
 
@@ -194,7 +196,12 @@ end = struct
   let illegal = id
 end
 [%%expect.error {|
-File "_", lines 4-8, characters 6-3:
+Lines 5-9, characters 6-3:
+5 | ......struct
+6 |   type t = unit -> unit
+7 |
+8 |   let illegal = id
+9 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -208,12 +215,10 @@ Error: Signature mismatch:
        is not included in
          val illegal : t -> t @ portable
        The type
-         t @ [< 'm > nonportable stateful dynamic] ->
-         t @ [> 'm | nonportable stateful dynamic]
-       is not compatible with the type t -> t @ portable
-       The return mode was expected to be portable but is nonportable
-       File "<phrase_61>", line 3, characters 2-33: Expected declaration
-       File "<phrase_61>", line 7, characters 6-13: Actual declaration
+         "t @ [< 'm > nonportable stateful dynamic] ->
+         t @ [> 'm | nonportable stateful dynamic]"
+       is not compatible with the type "t -> t @ portable"
+       The return mode was expected to be "portable" but is "nonportable"
 |}]
 
 (* variant types *)
@@ -317,8 +322,10 @@ let _ :
 let k a b = a
 let foo x = (k x).contents
 [%%expect.error {|
-File "_", line 1, characters 12-17:
-Error: This expression has type 'a -> 'b which is not a record type.
+Line 1, characters 12-17:
+1 | let foo x = (k x).contents
+                ^^^^^
+Error: This expression has type "'a -> 'b" which is not a record type.
 |}]
 
 let optional_arg ?(g = fun x y -> x) () = ()
@@ -352,7 +359,10 @@ module Curry_inclusion : sig val g : ('a -> int) -> unit end = struct
   let g f = ignore (f == (fun (x @ local) y z -> z))
 end
 [%%expect.error {|
-File "_", lines 1-2, characters 63-3:
+Lines 1-3, characters 63-3:
+1 | ...............................................................struct
+2 |   let g f = ignore (f == (fun (x @ local) y z -> z))
+3 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -369,13 +379,11 @@ Error: Signature mismatch:
        is not included in
          val g : ('a -> int) -> unit
        The type
-         ('a @ [> local] -> 'b @ 'm -> 'c @ [< 'n] -> 'c @ [> 'n]) @ [< many uncontended read_write] ->
-         unit @ [> dynamic]
-       is not compatible with the type ('a -> int) -> unit
-       Type 'b @ 'm -> 'c @ [< 'n] -> 'c @ [> 'n] is not compatible with type
-         int
-       File "<phrase_100>", line 1, characters 29-56: Expected declaration
-       File "<phrase_100>", line 1, characters 6-7: Actual declaration
+         "('a @ [> local] -> 'b @ 'm -> 'c @ [< 'n] -> 'c @ [> 'n]) @ [< many uncontended read_write] ->
+         unit @ [> dynamic]"
+       is not compatible with the type "('a -> int) -> unit"
+       Type "'b @ 'm -> 'c @ [< 'n] -> 'c @ [> 'n]" is not compatible with type
+         "int"
 |}]
 
 let call_and_return f x = f x, f

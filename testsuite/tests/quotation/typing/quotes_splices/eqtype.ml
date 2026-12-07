@@ -31,7 +31,10 @@ end = struct
   type t = <[string]> expr
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type t = <[string]> expr
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t = <[string]> expr end
@@ -41,10 +44,8 @@ Error: Signature mismatch:
          type t = <[string]> expr
        is not included in
          type t = <[int]> expr
-       The type <[string]> expr is not equal to the type <[int]> expr
-       Type string is not equal to type int
-       File "<phrase_2>", line 1, characters 2-23: Expected declaration
-       File "<phrase_2>", line 3, characters 2-26: Actual declaration
+       The type "<[string]> expr" is not equal to the type "<[int]> expr"
+       Type "string" is not equal to type "int"
 |}]
 
 module M : sig

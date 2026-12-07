@@ -68,8 +68,10 @@ let foo (x : (int -> int) portable @ nonportable) = use_portable x
 
 let foo (x : int ref portable @ contended) = use_uncontended x
 [%%expect.error {|
-File "_", line 1, characters 61-62:
-Error: This value is contended but is expected to be uncontended.
+Line 1, characters 61-62:
+1 | let foo (x : int ref portable @ contended) = use_uncontended x
+                                                                 ^
+Error: This value is "contended" but is expected to be "uncontended".
 |}]
 
 type 'a portable = Portable of { portable : 'a @@ portable } [@@unboxed]
@@ -77,8 +79,10 @@ let foo (x : (int -> int) portable @ nonportable) = use_portable x
 
 let foo (x : int ref portable @ contended) = use_uncontended x
 [%%expect.error {|
-File "_", line 1, characters 61-62:
-Error: This value is contended but is expected to be uncontended.
+Line 1, characters 61-62:
+1 | let foo (x : int ref portable @ contended) = use_uncontended x
+                                                                 ^
+Error: This value is "contended" but is expected to be "uncontended".
 |}]
 
 type 'a portable = Portable : 'a @@ portable -> 'a portable [@@unboxed]
@@ -86,8 +90,10 @@ let foo (x : (int -> int) portable @ nonportable) = use_portable x
 
 let foo (x : int ref portable @ contended) = use_uncontended x
 [%%expect.error {|
-File "_", line 1, characters 61-62:
-Error: This value is contended but is expected to be uncontended.
+Line 1, characters 61-62:
+1 | let foo (x : int ref portable @ contended) = use_uncontended x
+                                                                 ^
+Error: This value is "contended" but is expected to be "uncontended".
 |}]
 
 type 'a portable = Portable : { portable : 'a @@ portable } -> 'a portable [@@unboxed]
@@ -95,8 +101,10 @@ let foo (x : (int -> int) portable @ nonportable) = use_portable x
 
 let foo (x : int ref portable @ contended) = use_uncontended x
 [%%expect.error {|
-File "_", line 1, characters 61-62:
-Error: This value is contended but is expected to be uncontended.
+Line 1, characters 61-62:
+1 | let foo (x : int ref portable @ contended) = use_uncontended x
+                                                                 ^
+Error: This value is "contended" but is expected to be "uncontended".
 |}]
 
 (* unboxed records *)
@@ -115,12 +123,18 @@ type t2 = (int -> int) t require_portable_vv
 type 'a t : value & value mod portable =
   #{ x : 'a portable; y : 'a @@ portable }
 [%%expect.error {|
-File "_", line 1, characters 0-42:
-Error: Illegal shadowing of included type t/2 by t/3.
-File "_", line 1, characters 0-45:
-  Type t/2 came from this include.
-File "_", line 1, characters 4-5:
-  The value f has no valid type if t/2 is shadowed.
+Lines 1-2, characters 0-42:
+1 | type 'a t : value & value mod portable =
+2 |   #{ x : 'a portable; y : 'a @@ portable }
+Error: Illegal shadowing of included type "t/2" by "t/3".
+Lines 1-2, characters 0-45:
+1 | type 'a t : value & value mod portable =
+2 |   #{ x : 'a @@ portable; y : 'a @@ portable }
+  Type "t/2" came from this include.
+Line 1, characters 4-5:
+1 | let f (x : (int -> int) t @ nonportable) = use_portable_vv x
+        ^
+  The value "f" has no valid type if "t/2" is shadowed.
 |}]
 
 type 'a t : value & value mod portable =
@@ -131,7 +145,9 @@ type 'a t : value & value mod portable =
 
 (* CR layouts: The formatting on this error message should be fixed. *)
 [%%expect.error {|
-File "_", line 1, characters 0-43:
+Lines 1-2, characters 0-43:
+1 | type 'a t : value & value mod portable =
+2 |   #{ x : 'a contended; y : 'a @@ portable }
 Error: This type definition does not satisfy its kind annotation
          value mod portable & value mod portable,
        because 'a is not mod portable.
@@ -140,7 +156,9 @@ Error: This type definition does not satisfy its kind annotation
 type 'a t : value & value mod portable =
   #{ x : 'a contended; y : 'a portable }
 [%%expect.error {|
-File "_", line 1, characters 0-40:
+Lines 1-2, characters 0-40:
+1 | type 'a t : value & value mod portable =
+2 |   #{ x : 'a contended; y : 'a portable }
 Error: This type definition does not satisfy its kind annotation
          value mod portable & value mod portable,
        because 'a is not mod portable.

@@ -11,6 +11,8 @@ let guarded f =
   | _ -> "other"
 ;;
 [%%expect.error {|
-File "_", line 2, characters 4-25:
+Line 3, characters 4-25:
+3 |   | true | exception Exit when r := "hello"; true -> !r
+        ^^^^^^^^^^^^^^^^^^^^^
 Error: Mixing value and exception patterns under when-guards is not supported.
 |}]

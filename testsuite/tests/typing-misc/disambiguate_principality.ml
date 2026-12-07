@@ -25,9 +25,11 @@ let after_a =
   { x with lbl = 4 }
 ;;
 [%%expect.warn {|
-File "_", line 2, characters 2-20:
+Line 3, characters 2-20:
+3 |   { x with lbl = 4 }
+      ^^^^^^^^^^^^^^^^^^
 Warning 23 [useless-record-with]: all the fields are explicitly listed in this record:
-  the with clause is useless.
+  the "with" clause is useless.
 |}]
 
 let b =
@@ -50,8 +52,10 @@ let e =
   { x with contents = { lbl = 4 } }
 ;;
 [%%expect.error {|
-File "_", line 2, characters 24-27:
-Error: Unbound record field lbl
+Line 3, characters 24-27:
+3 |   { x with contents = { lbl = 4 } }
+                            ^^^
+Error: Unbound record field "lbl"
 |}]
 
 let f =
@@ -72,7 +76,9 @@ let h x =
   | { lbl = _ } -> ()
 ;;
 [%%expect.warn {|
-File "_", line 3, characters 4-15:
+Line 4, characters 4-15:
+4 |   | { lbl = _ } -> ()
+        ^^^^^^^^^^^
 Warning 11 [redundant-case]: this match case is unused.
 |}]
 
@@ -82,8 +88,10 @@ let i x =
   | (_ : M.r) -> ()
 ;;
 [%%expect.error {|
-File "_", line 2, characters 6-9:
-Error: Unbound record field lbl
+Line 3, characters 6-9:
+3 |   | { lbl = _ } -> ()
+          ^^^
+Error: Unbound record field "lbl"
 |}]
 
 let j x =
@@ -92,7 +100,9 @@ let j x =
   | { lbl = _ } -> ()
 ;;
 [%%expect.warn {|
-File "_", line 3, characters 4-15:
+Line 4, characters 4-15:
+4 |   | { lbl = _ } -> ()
+        ^^^^^^^^^^^
 Warning 12 [redundant-subpat]: this sub-pattern is unused.
 |}]
 
@@ -102,8 +112,10 @@ let k x =
   | (_ : M.r) -> ()
 ;;
 [%%expect.error {|
-File "_", line 2, characters 6-9:
-Error: Unbound record field lbl
+Line 3, characters 6-9:
+3 |   | { lbl = _ }
+          ^^^
+Error: Unbound record field "lbl"
 |}]
 
 let l (x : M.r ref) =
@@ -116,8 +128,10 @@ let m x =
   | { contents = { lbl = _ } } -> ()
 ;;
 [%%expect.error {|
-File "_", line 2, characters 19-22:
-Error: Unbound record field lbl
+Line 3, characters 19-22:
+3 |   | { contents = { lbl = _ } } -> ()
+                       ^^^
+Error: Unbound record field "lbl"
 |}]
 
 let n x =
@@ -126,7 +140,9 @@ let n x =
   | { contents = { lbl = _ } } -> ()
 ;;
 [%%expect.warn {|
-File "_", line 3, characters 4-30:
+Line 4, characters 4-30:
+4 |   | { contents = { lbl = _ } } -> ()
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 11 [redundant-case]: this match case is unused.
 |}]
 
@@ -136,8 +152,10 @@ let o x =
   | (_ : M.r ref) -> ()
 ;;
 [%%expect.error {|
-File "_", line 2, characters 19-22:
-Error: Unbound record field lbl
+Line 3, characters 19-22:
+3 |   | { contents = { lbl = _ } } -> ()
+                       ^^^
+Error: Unbound record field "lbl"
 |}]
 
 let p x =
@@ -146,7 +164,9 @@ let p x =
   | { contents = { lbl = _ } } -> ()
 ;;
 [%%expect.warn {|
-File "_", line 3, characters 4-30:
+Line 4, characters 4-30:
+4 |   | { contents = { lbl = _ } } -> ()
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 12 [redundant-subpat]: this sub-pattern is unused.
 |}]
 
@@ -156,8 +176,10 @@ let q x =
   | (_ : M.r ref) -> ()
 ;;
 [%%expect.error {|
-File "_", line 2, characters 19-22:
-Error: Unbound record field lbl
+Line 3, characters 19-22:
+3 |   | { contents = { lbl = _ } }
+                       ^^^
+Error: Unbound record field "lbl"
 |}]
 
 let r arg =
@@ -192,12 +214,20 @@ module M = struct
 end
 ;;
 [%%expect.error {|
-File "_", lines 1-2, characters 0-3:
-Error: Illegal shadowing of included module M/2 by M/1.
-File "_", lines 1-2, characters 0-3:
-  Module M/2 came from this include.
-File "_", line 1, characters 4-11:
-  The value after_a has no valid type if M/2 is shadowed.
+Lines 1-3, characters 0-3:
+1 | module M = struct
+2 |   type t = A | B
+3 | end
+Error: Illegal shadowing of included module "M/2" by "M/1".
+Lines 1-3, characters 0-3:
+1 | module M = struct
+2 |   type r = { lbl : int }
+3 | end
+  Module "M/2" came from this include.
+Line 1, characters 4-11:
+1 | let after_a =
+        ^^^^^^^
+  The value "after_a" has no valid type if "M/2" is shadowed.
 |}]
 
 let before_a : M.t =
@@ -224,8 +254,10 @@ let e =
   { x with contents = B }
 ;;
 [%%expect.error {|
-File "_", line 2, characters 22-23:
-Error: Unbound constructor B
+Line 3, characters 22-23:
+3 |   { x with contents = B }
+                          ^
+Error: Unbound constructor "B"
 |}]
 
 (* Patterns *)
@@ -247,8 +279,10 @@ let i x =
   | (B : M.t) -> ()
 ;;
 [%%expect.error {|
-File "_", line 2, characters 4-5:
-Error: Unbound constructor A
+Line 3, characters 4-5:
+3 |   | A -> ()
+        ^
+Error: Unbound constructor "A"
 |}]
 
 let j x =
@@ -263,8 +297,10 @@ let k x =
   | (B : M.t) -> ()
 ;;
 [%%expect.error {|
-File "_", line 2, characters 4-5:
-Error: Unbound constructor A
+Line 3, characters 4-5:
+3 |   | A
+        ^
+Error: Unbound constructor "A"
 |}]
 
 let l (x : M.t ref) =
@@ -277,8 +313,10 @@ let m x =
   | { contents = (A | B) } -> ()
 ;;
 [%%expect.error {|
-File "_", line 2, characters 18-19:
-Error: Unbound constructor A
+Line 3, characters 18-19:
+3 |   | { contents = (A | B) } -> ()
+                      ^
+Error: Unbound constructor "A"
 |}]
 
 let n x =
@@ -287,7 +325,9 @@ let n x =
   | { contents = A } -> ()
 ;;
 [%%expect.warn {|
-File "_", line 3, characters 4-20:
+Line 4, characters 4-20:
+4 |   | { contents = A } -> ()
+        ^^^^^^^^^^^^^^^^
 Warning 11 [redundant-case]: this match case is unused.
 |}]
 
@@ -297,8 +337,10 @@ let o x =
   | (_ : M.t ref) -> ()
 ;;
 [%%expect.error {|
-File "_", line 2, characters 17-18:
-Error: Unbound constructor A
+Line 3, characters 17-18:
+3 |   | { contents = A } -> ()
+                     ^
+Error: Unbound constructor "A"
 |}]
 
 let p x =
@@ -307,7 +349,9 @@ let p x =
   | { contents = A } -> ()
 ;;
 [%%expect.warn {|
-File "_", line 3, characters 4-20:
+Line 4, characters 4-20:
+4 |   | { contents = A } -> ()
+        ^^^^^^^^^^^^^^^^
 Warning 12 [redundant-subpat]: this sub-pattern is unused.
 |}]
 
@@ -317,8 +361,10 @@ let q x =
   | (_ : M.t ref) -> ()
 ;;
 [%%expect.error {|
-File "_", line 2, characters 17-18:
-Error: Unbound constructor A
+Line 3, characters 17-18:
+3 |   | { contents = A }
+                     ^
+Error: Unbound constructor "A"
 |}]
 
 let s arg =
@@ -332,7 +378,10 @@ let t = function
     x := B
 ;;
 [%%expect.warn {|
-File "_", lines 1-2, characters 8-10:
+Lines 1-3, characters 8-10:
+1 | ........function
+2 |   | ({ contents = M.A } : M.t ref) as x ->
+3 |     x := B
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: {contents=B}
+  Here is an example of a case that is not matched: "{contents=B}"
 |}]

@@ -214,7 +214,9 @@ module type S = sig
   include MT @@ portable
 end
 [%%expect.error {|
-File "_", line 2, characters 10-12:
+Line 3, characters 10-12:
+3 |   include MT @@ portable
+              ^^
 Error: This module type is not a signature
 |}]
 

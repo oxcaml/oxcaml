@@ -42,11 +42,13 @@ let foo (x @ portable) (y @ nonportable) =
   let (b, a) = prod x y in
   use_portable b
 [%%expect.error {|
-File "_", line 2, characters 15-16:
-Error: This value is nonportable
-         because it is an element of the tuple at file "<phrase_8>", line 1, characters 15-23
-         which is nonportable.
-       However, the highlighted expression is expected to be portable.
+Line 3, characters 15-16:
+3 |   use_portable b
+                   ^
+Error: This value is "nonportable"
+         because it is an element of the tuple at line 2, characters 15-23
+         which is "nonportable".
+       However, the highlighted expression is expected to be "portable".
 |}]
 
 let dupl x = (x, x)
@@ -58,15 +60,19 @@ val dupl : 'a @ [< 'm & global many] -> 'a * 'a @ [> 'm | aliased]
 let foo (x @ local) (y @ global) =
     let _ = prod x y in ()
 [%%expect.error {|
-File "_", line 1, characters 17-18:
-Error: This value is local to the parent region but is expected to be global.
+Line 2, characters 17-18:
+2 |     let _ = prod x y in ()
+                     ^
+Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 
 let foo (y @ local) (x @ global) =
     let _ = prod y x in ()
 [%%expect.error {|
-File "_", line 1, characters 17-18:
-Error: This value is local to the parent region but is expected to be global.
+Line 2, characters 17-18:
+2 |     let _ = prod y x in ()
+                     ^
+Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 
 (* They can be local using exclave_ *)
@@ -74,20 +80,26 @@ let foo (x @ local) (y @ local) =
   let p = prod_local x y in
   use_global (fst p) (* but the elements of the product are local *)
 [%%expect.error {|
-File "_", line 2, characters 13-20:
-Error: This value is local but is expected to be global.
+Line 3, characters 13-20:
+3 |   use_global (fst p) (* but the elements of the product are local *)
+                 ^^^^^^^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 (* [dupl] uses an argument twice and the polymorphic mode must be many *)
 let foo (x @ once) =
   let p = dupl x in ()
 [%%expect.error {|
-File "_", line 1, characters 15-16:
-Error: This value is once but is expected to be many.
+Line 2, characters 15-16:
+2 |   let p = dupl x in ()
+                   ^
+Error: This value is "once" but is expected to be "many".
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable p.
+Line 2, characters 6-7:
+2 |   let p = dupl x in ()
+          ^
+Warning 26 [unused-var]: unused variable "p".
 |}]
 
 (* [dupl] makes unique arguments aliased *)
@@ -95,8 +107,10 @@ let foo (x @ unique) =
   let p = dupl x in
   use_unique (fst p)
 [%%expect.error {|
-File "_", line 2, characters 13-20:
-Error: This value is aliased but is expected to be unique.
+Line 3, characters 13-20:
+3 |   use_unique (fst p)
+                 ^^^^^^^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 
 (* mode polymorphism works over tuples *)
@@ -121,25 +135,31 @@ val foo :
 let foo (x @ local) (y @ local) =
   let _ = swap (x, y) in ()
 [%%expect.error {|
-File "_", line 1, characters 16-17:
-Error: This value is local to the parent region
-       but is expected to be global
-         because it is an element of the tuple at file "<phrase_18>", line 1, characters 15-21
-         which is expected to be global.
+Line 2, characters 16-17:
+2 |   let _ = swap (x, y) in ()
+                    ^
+Error: This value is "local" to the parent region
+       but is expected to be "global"
+         because it is an element of the tuple at line 2, characters 15-21
+         which is expected to be "global".
 |}]
 
 let foo (x @ global) (y @ local) =
   let p = swap_local (x, y) in
   use_global (snd p)
 [%%expect.error {|
-File "_", line 2, characters 13-20:
-Error: This value is local but is expected to be global.
+Line 3, characters 13-20:
+3 |   use_global (snd p)
+                 ^^^^^^^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 let foo (x @ global) (y @ global) =
   let p = swap_local (x, y) in
   use_global p
 [%%expect.error {|
-File "_", line 2, characters 13-14:
-Error: This value is local but is expected to be global.
+Line 3, characters 13-14:
+3 |   use_global p
+                 ^
+Error: This value is "local" but is expected to be "global".
 |}]

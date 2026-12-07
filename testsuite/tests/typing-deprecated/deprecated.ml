@@ -16,21 +16,27 @@ end = struct
   let x = 0
 end;;
 [%%expect.warn {|
-File "_", line 4, characters 9-10:
+Line 5, characters 9-10:
+5 |   val x: t [@@ocaml.deprecated]
+             ^
 Alert deprecated: t
 |}]
 
 type t = X.t
 ;;
 [%%expect.warn {|
-File "_", line 1, characters 9-12:
+Line 1, characters 9-12:
+1 | type t = X.t
+             ^^^
 Alert deprecated: X.t
 |}]
 
 let x = X.x
 ;;
 [%%expect.warn {|
-File "_", line 1, characters 8-11:
+Line 1, characters 8-11:
+1 | let x = X.x
+            ^^^
 Alert deprecated: X.x
 |}]
 
@@ -40,7 +46,9 @@ let (_, foo [@deprecated], _) = 1, (), 3
 ;;
 foo;;
 [%%expect.warn {|
-File "_", line 1, characters 0-3:
+Line 1, characters 0-3:
+1 | foo;;
+    ^^^
 Alert deprecated: foo
 |}]
 
@@ -52,7 +60,9 @@ let f = function
   | bar, cho [@deprecated], _ -> cho + 1
 ;;
 [%%expect.warn {|
-File "_", line 1, characters 33-36:
+Line 2, characters 33-36:
+2 |   | bar, cho [@deprecated], _ -> cho + 1
+                                     ^^^
 Alert deprecated: cho
 |}]
 
@@ -62,7 +72,9 @@ class c (_, (foo [@deprecated] : int)) =
   end
 ;;
 [%%expect.warn {|
-File "_", line 2, characters 12-15:
+Line 3, characters 12-15:
+3 |     val h = foo
+                ^^^
 Alert deprecated: foo
 |}]
 
@@ -71,9 +83,14 @@ Alert deprecated: foo
 type t = X.t * X.s
 ;;
 [%%expect.warn {|
-File "_", line 1, characters 9-12:
+Line 1, characters 9-12:
+1 | type t = X.t * X.s
+             ^^^
 Alert deprecated: X.t
-File "_", line 1, characters 15-18:
+
+Line 1, characters 15-18:
+1 | type t = X.t * X.s
+                   ^^^
 Alert deprecated: X.s
 |}]
 
@@ -84,14 +101,18 @@ type t1 = X.t [@@ocaml.warning "-3"]
 and t2 = X.s
 ;;
 [%%expect.warn {|
-File "_", line 1, characters 9-12:
+Line 2, characters 9-12:
+2 | and t2 = X.s
+             ^^^
 Alert deprecated: X.s
 |}]
 
 type t = A of t [@@ocaml.deprecated]
 ;;
 [%%expect.warn {|
-File "_", line 1, characters 14-15:
+Line 1, characters 14-15:
+1 | type t = A of t [@@ocaml.deprecated]
+                  ^
 Alert deprecated: t
 |}]
 
@@ -108,7 +129,9 @@ type t = (X.t * X.s) [@ocaml.warning "-3"]
 type t = (X.t [@ocaml.warning "-3"]) * X.s
 ;;
 [%%expect.warn {|
-File "_", line 1, characters 39-42:
+Line 1, characters 39-42:
+1 | type t = (X.t [@ocaml.warning "-3"]) * X.s
+                                           ^^^
 Alert deprecated: X.s
 |}]
 
@@ -122,7 +145,9 @@ type t = A of (t [@ocaml.warning "-3"])
 let _ = function (_ : X.t) -> ()
 ;;
 [%%expect.warn {|
-File "_", line 1, characters 22-25:
+Line 1, characters 22-25:
+1 | let _ = function (_ : X.t) -> ()
+                          ^^^
 Alert deprecated: X.t
 |}]
 
@@ -135,7 +160,9 @@ let _ = function (_ : X.t)[@ocaml.warning "-3"] -> ()
 module M = struct let x = X.x end
 ;;
 [%%expect.warn {|
-File "_", line 1, characters 26-29:
+Line 1, characters 26-29:
+1 | module M = struct let x = X.x end
+                              ^^^
 Alert deprecated: X.x
 |}]
 
@@ -148,9 +175,14 @@ module M = struct let x = X.x end [@@ocaml.warning "-3"]
 
 module rec M : sig val x: X.t end = struct let x = X.x end
 [%%expect.warn {|
-File "_", line 1, characters 26-29:
+Line 1, characters 26-29:
+1 | module rec M : sig val x: X.t end = struct let x = X.x end
+                              ^^^
 Alert deprecated: X.t
-File "_", line 1, characters 51-54:
+
+Line 1, characters 51-54:
+1 | module rec M : sig val x: X.t end = struct let x = X.x end
+                                                       ^^^
 Alert deprecated: X.x
 |}]
 
@@ -167,7 +199,9 @@ module rec M :
   (sig val x: X.t end)[@ocaml.warning "-3"] =
   struct let x = X.x end
 [%%expect.warn {|
-File "_", line 2, characters 17-20:
+Line 3, characters 17-20:
+3 |   struct let x = X.x end
+                     ^^^
 Alert deprecated: X.x
 |}]
 
@@ -176,7 +210,9 @@ Alert deprecated: X.x
 module type S = sig type t = X.t end
 ;;
 [%%expect.warn {|
-File "_", line 1, characters 29-32:
+Line 1, characters 29-32:
+1 | module type S = sig type t = X.t end
+                                 ^^^
 Alert deprecated: X.t
 |}]
 
@@ -192,7 +228,9 @@ module type S = sig type t = X.t end[@@ocaml.warning "-3"]
 class c = object method x = X.x end
 ;;
 [%%expect.warn {|
-File "_", line 1, characters 28-31:
+Line 1, characters 28-31:
+1 | class c = object method x = X.x end
+                                ^^^
 Alert deprecated: X.x
 |}]
 
@@ -211,7 +249,9 @@ class c = object method x = X.x [@@ocaml.warning "-3"] end
 class type c = object method x : X.t end
 ;;
 [%%expect.warn {|
-File "_", line 1, characters 33-36:
+Line 1, characters 33-36:
+1 | class type c = object method x : X.t end
+                                     ^^^
 Alert deprecated: X.t
 |}]
 
@@ -231,7 +271,9 @@ class type c = object method x : X.t [@@ocaml.warning "-3"] end
 external foo: unit -> X.t = "foo"
 ;;
 [%%expect.warn {|
-File "_", line 1, characters 22-25:
+Line 1, characters 22-25:
+1 | external foo: unit -> X.t = "foo"
+                          ^^^
 Alert deprecated: X.t
 |}]
 
@@ -244,7 +286,9 @@ external foo: unit -> X.t = "foo"[@@ocaml.warning "-3"]
 X.x
 ;;
 [%%expect.warn {|
-File "_", line 1, characters 0-3:
+Line 1, characters 0-3:
+1 | X.x
+    ^^^
 Alert deprecated: X.x
 |}]
 
@@ -259,7 +303,9 @@ module D = struct end[@@ocaml.deprecated]
 open D
 ;;
 [%%expect.warn {|
-File "_", line 1, characters 5-6:
+Line 1, characters 5-6:
+1 | open D
+         ^
 Alert deprecated: module D
 |}]
 
@@ -269,7 +315,9 @@ open D [@@ocaml.warning "-3"]
 include D
 ;;
 [%%expect.warn {|
-File "_", line 1, characters 8-9:
+Line 1, characters 8-9:
+1 | include D
+            ^
 Alert deprecated: module D
 |}]
 
@@ -288,7 +336,9 @@ type ext +=
   | C of X.u [@ocaml.warning "-3"]
 ;;
 [%%expect.warn {|
-File "_", line 1, characters 9-12:
+Line 2, characters 9-12:
+2 |   | A of X.t
+             ^^^
 Alert deprecated: X.t
 |}]
 
@@ -301,7 +351,9 @@ type ext +=
 exception Foo of X.t
 ;;
 [%%expect.warn {|
-File "_", line 1, characters 17-20:
+Line 1, characters 17-20:
+1 | exception Foo of X.t
+                     ^^^
 Alert deprecated: X.t
 |}]
 
@@ -317,7 +369,9 @@ type t =
   | C of (X.u [@ocaml.warning "-3"])
 ;;
 [%%expect.warn {|
-File "_", line 1, characters 9-12:
+Line 2, characters 9-12:
+2 |   | A of X.t
+             ^^^
 Alert deprecated: X.t
 |}]
 
@@ -329,7 +383,9 @@ type t =
   }
 ;;
 [%%expect.warn {|
-File "_", line 2, characters 7-10:
+Line 3, characters 7-10:
+3 |     a: X.t;
+           ^^^
 Alert deprecated: X.t
 |}]
 
@@ -342,7 +398,9 @@ type t =
   >
 ;;
 [%%expect.warn {|
-File "_", line 2, characters 7-10:
+Line 3, characters 7-10:
+3 |     a: X.t;
+           ^^^
 Alert deprecated: X.t
 |}]
 
@@ -355,7 +413,9 @@ type t =
   ]
 ;;
 [%%expect.warn {|
-File "_", line 2, characters 10-13:
+Line 3, characters 10-13:
+3 |   | `A of X.t
+              ^^^
 Alert deprecated: X.t
 |}]
 
@@ -366,7 +426,9 @@ Alert deprecated: X.t
 [@@@ocaml.ppwarning "Pp warning!"]
 ;;
 [%%expect.warn {|
-File "_", line 1, characters 20-33:
+Line 1, characters 20-33:
+1 | [@@@ocaml.ppwarning "Pp warning!"]
+                        ^^^^^^^^^^^^^
 Warning 22 [preprocessor]: Pp warning!
 |}]
 
@@ -375,9 +437,14 @@ let x = () [@ocaml.ppwarning "Pp warning 1!"]
     [@@ocaml.ppwarning  "Pp warning 2!"]
 ;;
 [%%expect.warn {|
-File "_", line 1, characters 24-39:
+Line 2, characters 24-39:
+2 |     [@@ocaml.ppwarning  "Pp warning 2!"]
+                            ^^^^^^^^^^^^^^^
 Warning 22 [preprocessor]: Pp warning 2!
-File "_", line 1, characters 29-44:
+
+Line 1, characters 29-44:
+1 | let x = () [@ocaml.ppwarning "Pp warning 1!"]
+                                 ^^^^^^^^^^^^^^^
 Warning 22 [preprocessor]: Pp warning 1!
 |}]
 
@@ -385,7 +452,9 @@ type t = unit
     [@ocaml.ppwarning "Pp warning!"]
 ;;
 [%%expect.warn {|
-File "_", line 1, characters 22-35:
+Line 2, characters 22-35:
+2 |     [@ocaml.ppwarning "Pp warning!"]
+                          ^^^^^^^^^^^^^
 Warning 22 [preprocessor]: Pp warning!
 |}]
 
@@ -400,16 +469,40 @@ module X = struct
 end
 ;;
 [%%expect.warn {|
-File "_", line 7, characters 22-36:
+Line 8, characters 22-36:
+8 |   [@@@ocaml.ppwarning "Pp warning2!"]
+                          ^^^^^^^^^^^^^^
 Warning 22 [preprocessor]: Pp warning2!
 |}]
 [%%expect.error {|
-File "_", lines 1-8, characters 0-3:
-Error: Illegal shadowing of included module X/2 by X/1.
-File "_", lines 1-10, characters 0-3:
-  Module X/2 came from this include.
-File "_", lines 1-2, characters 0-24:
-  The module M has no valid type if X/2 is shadowed.
+Lines 1-9, characters 0-3:
+1 | module X = struct
+2 |   [@@@ocaml.warning "-22"]
+3 |
+4 |   [@@@ocaml.ppwarning "Pp warning1!"]
+5 |
+6 |   [@@@ocaml.warning "+22"]
+7 |
+8 |   [@@@ocaml.ppwarning "Pp warning2!"]
+9 | end
+Error: Illegal shadowing of included module "X/2" by "X/1".
+Lines 1-11, characters 0-3:
+ 1 | module X: sig
+ 2 |   type t [@@ocaml.deprecated]
+ 3 |   type s [@@ocaml.deprecated]
+ 4 |   type u [@@ocaml.deprecated]
+ 5 |   val x: t [@@ocaml.deprecated]
+...
+ 8 |   type s
+ 9 |   type u
+10 |   let x = 0
+11 | end..
+  Module "X/2" came from this include.
+Lines 1-3, characters 0-24:
+1 | module rec M :
+2 |   (sig val x: X.t end)[@ocaml.warning "-3"] =
+3 |   struct let x = X.x end
+  The module "M" has no valid type if "X/2" is shadowed.
 |}]
 
 let x =
@@ -417,7 +510,9 @@ let x =
     [@ocaml.ppwarning  "Pp warning 2!"]
 ;;
 [%%expect.warn {|
-File "_", line 2, characters 23-38:
+Line 3, characters 23-38:
+3 |     [@ocaml.ppwarning  "Pp warning 2!"]
+                           ^^^^^^^^^^^^^^^
 Warning 22 [preprocessor]: Pp warning 2!
 |}]
 
@@ -427,22 +522,35 @@ type t =
   [@@ocaml.ppwarning "Pp warning 3!"]
 ;;
 [%%expect.warn {|
-File "_", line 3, characters 21-36:
+Line 4, characters 21-36:
+4 |   [@@ocaml.ppwarning "Pp warning 3!"]
+                         ^^^^^^^^^^^^^^^
 Warning 22 [preprocessor]: Pp warning 3!
-File "_", line 2, characters 21-36:
+
+Line 3, characters 21-36:
+3 |   [@ocaml.ppwarning  "Pp warning 2!"]
+                         ^^^^^^^^^^^^^^^
 Warning 22 [preprocessor]: Pp warning 2!
-File "_", line 3, characters 21-36:
+
+Line 4, characters 21-36:
+4 |   [@@ocaml.ppwarning "Pp warning 3!"]
+                         ^^^^^^^^^^^^^^^
 Warning 22 [preprocessor]: Pp warning 3!
 |}]
 
 let ([][@ocaml.ppwarning "XX"]) = []
 ;;
 [%%expect.warn {|
-File "_", line 1, characters 25-29:
+Line 1, characters 25-29:
+1 | let ([][@ocaml.ppwarning "XX"]) = []
+                             ^^^^
 Warning 22 [preprocessor]: XX
-File "_", line 1, characters 4-31:
+
+Line 1, characters 4-31:
+1 | let ([][@ocaml.ppwarning "XX"]) = []
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: _::_
+  Here is an example of a case that is not matched: "_::_"
 |}]
 let[@ocaml.warning "-8-22"] ([][@ocaml.ppwarning "XX"]) = []
 ;;

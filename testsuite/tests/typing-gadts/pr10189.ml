@@ -9,14 +9,16 @@ type _ t = A : i t;;
 let f (type a b) (y : (a, b) j t) : a -> b =
   let A = y in fun x -> x;;
 [%%expect.error {|
-File "_", line 1, characters 6-7:
-Error: This pattern matches values of type i t
-       but a pattern was expected which matches values of type (a, b) j t
-       Type i = < m : 'c. 'c -> 'c > is not compatible with type
-         (a, b) j = < m : a -> b >
-       The method m has type 'c. 'c -> 'c, but the expected method type was
-       a -> b
-       The universal variable 'c would escape its scope
+Line 2, characters 6-7:
+2 |   let A = y in fun x -> x;;
+          ^
+Error: This pattern matches values of type "i t"
+       but a pattern was expected which matches values of type "(a, b) j t"
+       Type "i" = "< m : 'c. 'c -> 'c >" is not compatible with type
+         "(a, b) j" = "< m : a -> b >"
+       The method "m" has type "'c. 'c -> 'c", but the expected method type was
+       "a -> b"
+       The universal variable "'c" would escape its scope
 |}]
 
 let g (type a b) (y : (a,b) j t option) =
@@ -36,9 +38,11 @@ end ;;
 let g (y : M.j t option) =
   let None = y in () ;;
 [%%expect.warn {|
-File "_", line 1, characters 2-20:
+Line 2, characters 2-20:
+2 |   let None = y in () ;;
+      ^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: Some A
+  Here is an example of a case that is not matched: "Some A"
 |}]
 
 module M = struct
@@ -51,9 +55,11 @@ type _ t = A : M.i t
 let g (y : M.j t option) =
   let None = y in () ;;
 [%%expect.warn {|
-File "_", line 1, characters 2-20:
+Line 2, characters 2-20:
+2 |   let None = y in () ;;
+      ^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: Some A
+  Here is an example of a case that is not matched: "Some A"
 |}]
 
 module M = struct
@@ -66,9 +72,11 @@ type _ t = A : M.i t
 let g (y : 'a M.j t option) =
   let None = y in () ;;
 [%%expect.warn {|
-File "_", line 1, characters 2-20:
+Line 2, characters 2-20:
+2 |   let None = y in () ;;
+      ^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: Some A
+  Here is an example of a case that is not matched: "Some A"
 |}]
 
 (* more examples by @lpw25 *)
@@ -79,12 +87,18 @@ module M = struct
 end
 type _ t = A : M.i t;;
 [%%expect.error {|
-File "_", line 1, characters 0-20:
-Error: Illegal shadowing of included type t/2 by t/3.
-File "_", line 1, characters 0-20:
-  Type t/2 came from this include.
-File "_", line 1, characters 4-5:
-  The value g has no valid type if t/2 is shadowed.
+Line 1, characters 0-20:
+1 | type _ t = A : M.i t;;
+    ^^^^^^^^^^^^^^^^^^^^
+Error: Illegal shadowing of included type "t/2" by "t/3".
+Line 1, characters 0-20:
+1 | type _ t = A : M.i t
+    ^^^^^^^^^^^^^^^^^^^^
+  Type "t/2" came from this include.
+Line 1, characters 4-5:
+1 | let g (y : 'a M.j t option) =
+        ^
+  The value "g" has no valid type if "t/2" is shadowed.
 |}];;
 let f (y : M.j t) = match y with _ -> .;;
 
@@ -104,9 +118,11 @@ end
 type _ t = A : M.i t;;
 let f (y : M.j t) = match y with _ -> .;;
 [%%expect.error {|
-File "_", line 1, characters 33-34:
+Line 1, characters 33-34:
+1 | let f (y : M.j t) = match y with _ -> .;;
+                                     ^
 Error: This match case could not be refuted.
-       Here is an example of a value that would reach it: A
+       Here is an example of a value that would reach it: "A"
 |}]
 
 module rec M: sig
@@ -117,7 +133,11 @@ end = struct
   type 'a t = A constraint 'a = <x:'a. 'a -> 'a >
 end
 [%%expect.error {|
-File "_", lines 3-6, characters 6-3:
+Lines 4-7, characters 6-3:
+4 | ......struct
+5 |   type x
+6 |   type 'a t = A constraint 'a = <x:'a. 'a -> 'a >
+7 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -131,11 +151,9 @@ Error: Signature mismatch:
        is not included in
          type 'b t = A constraint 'b = < x : 'a. 'a -> x >
        Their parameters differ:
-       The type < x : 'a. 'a -> 'a > is not equal to the type
-         < x : 'a. 'a -> x >
-       Type 'a is not equal to type x = M.x
-       The method x has type 'a. 'a -> 'a, but the expected method type was
-       'a. 'a -> x
-       File "<phrase_24>", line 2, characters 2-49: Expected declaration
-       File "<phrase_24>", line 5, characters 2-49: Actual declaration
+       The type "< x : 'a. 'a -> 'a >" is not equal to the type
+         "< x : 'a. 'a -> x >"
+       Type "'a" is not equal to type "x" = "M.x"
+       The method "x" has type "'a. 'a -> 'a", but the expected method type was
+       "'a. 'a -> x"
 |}]

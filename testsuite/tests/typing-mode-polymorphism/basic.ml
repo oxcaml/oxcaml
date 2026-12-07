@@ -51,8 +51,10 @@ let foo (x @ nonportable) =
   let x = id' x in
   use_portable x
 [%%expect.error {|
-File "_", line 2, characters 15-16:
-Error: This value is nonportable but is expected to be portable.
+Line 3, characters 15-16:
+3 |   use_portable x
+                   ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 
 let bar (c @ unique) =
@@ -73,8 +75,10 @@ let bar (x @ aliased) =
   let _ = use_unique x in
   ()
 [%%expect.error {|
-File "_", line 2, characters 21-22:
-Error: This value is aliased but is expected to be unique.
+Line 3, characters 21-22:
+3 |   let _ = use_unique x in
+                         ^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 
 let bar (x @ many) =
@@ -82,11 +86,15 @@ let bar (x @ many) =
   let y = id y in
   (y, y)
 [%%expect.error {|
-File "_", line 3, characters 6-7:
+Line 4, characters 6-7:
+4 |   (y, y)
+          ^
 Error: This value is used here,
        but it is defined as once and is also being used at:
-File "_", line 3, characters 3-4:
-  
+Line 4, characters 3-4:
+4 |   (y, y)
+       ^
+
 |}]
 
 (* the result of a mode polymorphic function can't be static *)
@@ -94,10 +102,12 @@ let foo (x @ static) =
   let x = id x in
   use_static x
 [%%expect.error {|
-File "_", line 2, characters 13-14:
-Error: This value is dynamic
+Line 3, characters 13-14:
+3 |   use_static x
+                 ^
+Error: This value is "dynamic"
          because function applications are always dynamic.
-       However, the highlighted expression is expected to be static.
+       However, the highlighted expression is expected to be "static".
 |}]
 
 (* mode polymorphism allows us to combine take combine the bounds of two
@@ -138,8 +148,10 @@ val id : 'a @ [< 'm & many portable] -> 'a @ [> 'm | aliased]
 let foo (x @ nonportable) =
   id x
 [%%expect.error {|
-File "_", line 1, characters 5-6:
-Error: This value is nonportable but is expected to be portable.
+Line 2, characters 5-6:
+2 |   id x
+         ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 
 (* but they remain polymorphic on the other axes *)
@@ -150,8 +162,10 @@ let foo (x @ contended) (y @ uncontended) =
   use_uncontended y; (* this use succeeds *)
   use_uncontended x (* this use fails *)
 [%%expect.error {|
-File "_", line 4, characters 18-19:
-Error: This value is contended but is expected to be uncontended.
+Line 5, characters 18-19:
+5 |   use_uncontended x (* this use fails *)
+                      ^
+Error: This value is "contended" but is expected to be "uncontended".
 |}]
 
 (* CLOSING OVER MODE VARIABLES *)
@@ -168,8 +182,10 @@ let foo (x @ portable) (y @ nonportable) =
   use_portable (const_x ());
   use_portable (const_y ())
 [%%expect.error {|
-File "_", line 4, characters 15-27:
-Error: This value is nonportable but is expected to be portable.
+Line 5, characters 15-27:
+5 |   use_portable (const_y ())
+                   ^^^^^^^^^^^^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 
 let close_over x = fun () -> fun () -> x
@@ -184,8 +200,10 @@ let foo (x @ portable) (y @ nonportable) =
   use_portable (const_x () ());
   use_portable (const_y () ())
 [%%expect.error {|
-File "_", line 4, characters 15-30:
-Error: This value is nonportable but is expected to be portable.
+Line 5, characters 15-30:
+5 |   use_portable (const_y () ())
+                   ^^^^^^^^^^^^^^^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 
 (* partially applying a nested closure similarly depends on input mode *)
@@ -223,8 +241,10 @@ let foo (x @ local) =
   let x = id x in
   use_global x
 [%%expect.error {|
-File "_", line 2, characters 13-14:
-Error: This value is local but is expected to be global.
+Line 3, characters 13-14:
+3 |   use_global x
+                 ^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 (* if the return value is allocated, its locality is restricted to global *)
@@ -234,12 +254,16 @@ let foo (x @ local) =
   let x = some x in
   ()
 [%%expect.error {|
-File "_", line 1, characters 15-16:
-Error: This value is local to the parent region but is expected to be global.
+Line 2, characters 15-16:
+2 |   let x = some x in
+                   ^
+Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable x.
+Line 2, characters 6-7:
+2 |   let x = some x in
+          ^
+Warning 26 [unused-var]: unused variable "x".
 |}]
 
 (* unless there is an exclave_ *)
@@ -249,8 +273,10 @@ let foo (x @ local) =
   let x = some x in
   use_global x
 [%%expect.error {|
-File "_", line 2, characters 13-14:
-Error: This value is local but is expected to be global.
+Line 3, characters 13-14:
+3 |   use_global x
+                 ^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 (* local values stay local through id_local - can't return without exclave_ *)
@@ -260,9 +286,11 @@ let foo (x @ local) =
   let y = id_local x in
   y
 [%%expect.error {|
-File "_", line 2, characters 2-3:
-Error: This value is local
-       but is expected to be local to the parent region or global
+Line 3, characters 2-3:
+3 |   y
+      ^
+Error: This value is "local"
+       but is expected to be "local" to the parent region or "global"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 |}]

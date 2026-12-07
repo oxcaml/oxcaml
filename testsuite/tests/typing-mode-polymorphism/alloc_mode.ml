@@ -53,8 +53,10 @@ let foo () =
   let store r = r.i <- "foobar" in
   store
 [%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable r.
+Line 2, characters 6-7:
+2 |   let r @ local = { i = "bar" } in
+          ^
+Warning 26 [unused-var]: unused variable "r".
 |}]
 [%%expect.type {|
 val foo : unit @ 'm -> string myref @ [< corrupted write] -> unit @ 'n

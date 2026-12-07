@@ -7,13 +7,15 @@ type +'a t = T : [< `Conj of 'a & sub | `Other of string] -> 'a t;; (* ok *)
 
 let f (T (`Other msg) : s t) = print_string msg;;
 [%%expect.warn {|
-File "_", line 1, characters 6-28:
+Line 1, characters 6-28:
+1 | let f (T (`Other msg) : s t) = print_string msg;;
+          ^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: T (`Conj _)
+  Here is an example of a case that is not matched: "T (`Conj _)"
 |}];;
 let _ = f (T (`Conj `B) :> s t);; (* warn *)
 [%%expect.output {|
-Fatal error: exception Match_failure("<phrase_2>", 0, 6)
+Fatal error: exception Match_failure("", 1, 6)
 [Process exit 2]
 |}]
 [%%expect.type {|
@@ -32,9 +34,11 @@ end;;
 
 let () = M.(match x with T (`Other msg) -> print_string msg);; (* warn *)
 [%%expect.warn {|
-File "_", line 1, characters 12-59:
+Line 1, characters 12-59:
+1 | let () = M.(match x with T (`Other msg) -> print_string msg);; (* warn *)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: T (`Conj _)
+  Here is an example of a case that is not matched: "T (`Conj _)"
 |}]
 [%%expect.type {|
 
@@ -55,9 +59,11 @@ end;;
 
 let () = M.(e { ex = fun (`Other msg) -> print_string msg });; (* warn *)
 [%%expect.warn {|
-File "_", line 1, characters 25-37:
+Line 1, characters 25-37:
+1 | let () = M.(e { ex = fun (`Other msg) -> print_string msg });; (* warn *)
+                             ^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: `Conj _
+  Here is an example of a case that is not matched: "`Conj _"
 |}]
 [%%expect.type {|
 

@@ -12,22 +12,26 @@ type ('a : value) u = 'a t
 type ('a : immutable_data) t
 type 'a u = ('a * int) t
 [%%expect.error {|
-File "_", line 1, characters 13-21:
-Error: This type 'a * int should be an instance of type ('b : immutable_data)
+Line 1, characters 13-21:
+1 | type 'a u = ('a * int) t
+                 ^^^^^^^^
+Error: This type "'a * int" should be an instance of type "('b : immutable_data)"
        The kind of 'a * int is immutable_data with 'a
          because it's a tuple type.
        But the kind of 'a * int must be a subkind of immutable_data
-         because of the definition of t at file "<phrase_4>", line 1, characters 0-28.
+         because of the definition of t at line 1, characters 0-28.
 |}]
 
 (* Function types *)
 type t : immutable_data = int -> int
 [%%expect.error {|
-File "_", line 1, characters 0-36:
-Error: The kind of type int -> int is value non_float mod aliased immutable
+Line 1, characters 0-36:
+1 | type t : immutable_data = int -> int
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "int -> int" is value non_float mod aliased immutable
          because it's a function type.
-       But the kind of type int -> int must be a subkind of immutable_data
-         because of the definition of t at file "<phrase_6>", line 1, characters 0-36.
+       But the kind of type "int -> int" must be a subkind of immutable_data
+         because of the definition of t at line 1, characters 0-36.
 |}]
 
 type t : value mod contended
@@ -35,19 +39,27 @@ external f : unit -> t @ contended = "%identity"
 let _ : unit -> t = f
 (* CR layouts v2.8: This should be accepted. *)
 [%%expect.error {|
-File "_", line 1, characters 20-21:
-Error: The value f has type unit -> t @ contended
-       but an expression was expected of type unit -> t
+Line 1, characters 20-21:
+1 | let _ : unit -> t = f
+                        ^
+Error: The value "f" has type "unit -> t @ contended"
+       but an expression was expected of type "unit -> t"
 |}]
 
 type t : value mod contended portable = { bar : exn * bool option * int option * t }
 [%%expect.error {|
-File "_", line 1, characters 0-84:
-Error: Illegal shadowing of included type t/2 by t/3.
-File "_", line 1, characters 0-28:
-  Type t/2 came from this include.
-File "_", line 1, characters 0-48:
-  The value f has no valid type if t/2 is shadowed.
+Line 1, characters 0-84:
+1 | type t : value mod contended portable = { bar : exn * bool option * int option * t }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Illegal shadowing of included type "t/2" by "t/3".
+Line 1, characters 0-28:
+1 | type t : value mod contended
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Type "t/2" came from this include.
+Line 1, characters 0-48:
+1 | external f : unit -> t @ contended = "%identity"
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  The value "f" has no valid type if "t/2" is shadowed.
 |}]
 type q : value mod contended portable = { foo : t }
 

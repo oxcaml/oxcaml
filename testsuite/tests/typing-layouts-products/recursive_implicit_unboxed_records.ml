@@ -48,12 +48,14 @@ and t = { t : t# mylist; }
 type ('a, 'b) pair = { a : 'a ; b : 'b }
 type bad = { bad : (int, bad#) pair# }
 [%%expect.error {|
-File "_", line 1, characters 0-38:
-Error: 
+Line 1, characters 0-38:
+1 | type bad = { bad : (int, bad#) pair# }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error:
        The layout of bad# is value & value
          because it is an unboxed record.
        But the layout of bad# must be a value layout
-         because of the definition of pair at file "<phrase_4>", line 1, characters 0-40.
+         because of the definition of pair at line 1, characters 0-40.
 |}]
 
 (* This fails the unboxed recursion check; we must look into [pair] since it's
@@ -61,10 +63,12 @@ Error:
 type ('a, 'b) pair = { a : 'a ; b : 'b }
 and bad = { bad : (int, bad#) pair# }
 [%%expect.error {|
-File "_", line 1, characters 0-37:
-Error: The definition of bad# is recursive without boxing:
-         bad# contains (int, bad#) pair#,
-         (int, bad#) pair# contains bad#
+Line 2, characters 0-37:
+2 | and bad = { bad : (int, bad#) pair# }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The definition of "bad#" is recursive without boxing:
+         "bad#" contains "(int, bad#) pair#",
+         "(int, bad#) pair#" contains "bad#"
 |}]
 
 (* Guarded by a function *)
@@ -112,34 +116,42 @@ and B : sig type t = unit -> A.t# end
 
 type bad = { bad : bad# ; i : int}
 [%%expect.error {|
-File "_", line 1, characters 0-34:
-Error: The definition of bad# is recursive without boxing:
-         bad# contains bad#
+Line 1, characters 0-34:
+1 | type bad = { bad : bad# ; i : int}
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The definition of "bad#" is recursive without boxing:
+         "bad#" contains "bad#"
 |}]
 
 type a_bad = { b_bad : b_bad# }
 and b_bad = { a_bad : a_bad# }
 [%%expect.error {|
-File "_", line 1, characters 0-31:
-Error: The definition of a_bad# is recursive without boxing:
-         a_bad# contains b_bad#,
-         b_bad# contains a_bad#
+Line 1, characters 0-31:
+1 | type a_bad = { b_bad : b_bad# }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The definition of "a_bad#" is recursive without boxing:
+         "a_bad#" contains "b_bad#",
+         "b_bad#" contains "a_bad#"
 |}]
 
 type bad : any = { bad : bad# }
 [%%expect.error {|
-File "_", line 1, characters 0-31:
-Error: The definition of bad# is recursive without boxing:
-         bad# contains bad#
+Line 1, characters 0-31:
+1 | type bad : any = { bad : bad# }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The definition of "bad#" is recursive without boxing:
+         "bad#" contains "bad#"
 |}]
 
 type bad = { x : u }
 and u = T of bad# [@@unboxed]
 [%%expect.error {|
-File "_", line 1, characters 0-20:
-Error: The definition of bad# is recursive without boxing:
-         bad# contains u,
-         u contains bad#
+Line 1, characters 0-20:
+1 | type bad = { x : u }
+    ^^^^^^^^^^^^^^^^^^^^
+Error: The definition of "bad#" is recursive without boxing:
+         "bad#" contains "u",
+         "u" contains "bad#"
 |}]
 
 type 'a record_id = { a : 'a }
@@ -150,54 +162,68 @@ type 'a alias_id = 'a
 
 type bad = bad record_id#
 [%%expect.error {|
-File "_", line 1, characters 0-25:
-Error: The type abbreviation bad is cyclic:
-         bad = bad record_id#,
-         bad record_id# contains bad
+Line 1, characters 0-25:
+1 | type bad = bad record_id#
+    ^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The type abbreviation "bad" is cyclic:
+         "bad" = "bad record_id#",
+         "bad record_id#" contains "bad"
 |}]
 
 type bad = bad alias_id
 [%%expect.error {|
-File "_", line 1, characters 0-23:
-Error: The type abbreviation bad is cyclic:
-         bad = bad alias_id,
-         bad alias_id = bad
+Line 1, characters 0-23:
+1 | type bad = bad alias_id
+    ^^^^^^^^^^^^^^^^^^^^^^^
+Error: The type abbreviation "bad" is cyclic:
+         "bad" = "bad alias_id",
+         "bad alias_id" = "bad"
 |}]
 
 
 type 'a bad = { bad : 'a bad# ; u : 'a}
 [%%expect.error {|
-File "_", line 1, characters 0-39:
-Error: The definition of bad# is recursive without boxing:
-         'a bad# contains 'a bad#
+Line 1, characters 0-39:
+1 | type 'a bad = { bad : 'a bad# ; u : 'a}
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The definition of "bad#" is recursive without boxing:
+         "'a bad#" contains "'a bad#"
 |}]
 
 type 'a bad = { bad : 'a bad# ; u : 'a}
 [%%expect.error {|
-File "_", line 1, characters 0-39:
-Error: The definition of bad# is recursive without boxing:
-         'a bad# contains 'a bad#
+Line 1, characters 0-39:
+1 | type 'a bad = { bad : 'a bad# ; u : 'a}
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The definition of "bad#" is recursive without boxing:
+         "'a bad#" contains "'a bad#"
 |}]
 
 type bad : float64 = { bad : bad# ; i : int}
 [%%expect.error {|
-File "_", line 1, characters 0-44:
-Error: The definition of bad# is recursive without boxing:
-         bad# contains bad#
+Line 1, characters 0-44:
+1 | type bad : float64 = { bad : bad# ; i : int}
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The definition of "bad#" is recursive without boxing:
+         "bad#" contains "bad#"
 |}]
 
 type bad = { a : bad# ; b : bad# }
 [%%expect.error {|
-File "_", line 1, characters 0-34:
-Error: The definition of bad# is recursive without boxing:
-         bad# contains bad#
+Line 1, characters 0-34:
+1 | type bad = { a : bad# ; b : bad# }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The definition of "bad#" is recursive without boxing:
+         "bad#" contains "bad#"
 |}]
 
 type 'a bad = { a : 'a bad# }
 [%%expect.error {|
-File "_", line 1, characters 0-29:
-Error: The definition of bad# is recursive without boxing:
-         'a bad# contains 'a bad#
+Line 1, characters 0-29:
+1 | type 'a bad = { a : 'a bad# }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The definition of "bad#" is recursive without boxing:
+         "'a bad#" contains "'a bad#"
 |}]
 
 type bad = #( s# * s# )
@@ -205,14 +231,16 @@ and ('a : any) record_id2 = { a : 'a }
 and s = { u : u }
 and u = #(int * bad record_id2#)
 [%%expect.error {|
-File "_", line 1, characters 0-23:
-Error: The definition of bad is recursive without boxing:
-         bad = #(s# * s#),
-         #(s# * s#) contains s#,
-         s# contains u,
-         u = #(int * bad record_id2#),
-         #(int * bad record_id2#) contains bad record_id2#,
-         bad record_id2# contains bad
+Line 1, characters 0-23:
+1 | type bad = #( s# * s# )
+    ^^^^^^^^^^^^^^^^^^^^^^^
+Error: The definition of "bad" is recursive without boxing:
+         "bad" = "#(s# * s#)",
+         "#(s# * s#)" contains "s#",
+         "s#" contains "u",
+         "u" = "#(int * bad record_id2#)",
+         "#(int * bad record_id2#)" contains "bad record_id2#",
+         "bad record_id2#" contains "bad"
 |}]
 
 type bad = #( s# * s# )
@@ -220,14 +248,16 @@ and ('a : any) record_id2 = { a : 'a }
 and s = { u : u }
 and u = #(int * bad record_id2#)
 [%%expect.error {|
-File "_", line 1, characters 0-23:
-Error: The definition of bad is recursive without boxing:
-         bad = #(s# * s#),
-         #(s# * s#) contains s#,
-         s# contains u,
-         u = #(int * bad record_id2#),
-         #(int * bad record_id2#) contains bad record_id2#,
-         bad record_id2# contains bad
+Line 1, characters 0-23:
+1 | type bad = #( s# * s# )
+    ^^^^^^^^^^^^^^^^^^^^^^^
+Error: The definition of "bad" is recursive without boxing:
+         "bad" = "#(s# * s#)",
+         "#(s# * s#)" contains "s#",
+         "s#" contains "u",
+         "u" = "#(int * bad record_id2#)",
+         "#(int * bad record_id2#)" contains "bad record_id2#",
+         "bad record_id2#" contains "bad"
 |}]
 
 (* We also check recursive types via modules *)
@@ -246,13 +276,20 @@ end = struct
   and 'a id = 'a
 end
 [%%expect.error {|
-File "_", lines 1-6, characters 0-3:
-Error: The definition of Bad_rec1.t is recursive without boxing:
-         Bad_rec1.t = #(Bad_rec1.s# * Bad_rec1.s#),
-         #(Bad_rec1.s# * Bad_rec1.s#) contains Bad_rec1.s#,
-         Bad_rec1.s# contains Bad_rec2.u,
-         Bad_rec2.u = Bad_rec1.t Bad_rec2.id,
-         Bad_rec1.t Bad_rec2.id = Bad_rec1.t
+Lines 1-7, characters 0-3:
+1 | module rec Bad_rec1 : sig
+2 |   type t = #( s# * s# )
+3 |   and s = { u : Bad_rec2.u }
+4 | end = struct
+5 |   type t = #( s# * s# )
+6 |   and s = { u : Bad_rec2.u }
+7 | end
+Error: The definition of "Bad_rec1.t" is recursive without boxing:
+         "Bad_rec1.t" = "#(Bad_rec1.s# * Bad_rec1.s#)",
+         "#(Bad_rec1.s# * Bad_rec1.s#)" contains "Bad_rec1.s#",
+         "Bad_rec1.s#" contains "Bad_rec2.u",
+         "Bad_rec2.u" = "Bad_rec1.t Bad_rec2.id",
+         "Bad_rec1.t Bad_rec2.id" = "Bad_rec1.t"
 |}]
 
 (* When we allow records with elements of unrepresentable layout, this should
@@ -268,12 +305,14 @@ module M : sig type ('a : any) opaque_id : any end
 type a = { b : b# M.opaque_id }
 and b = { a : a# M.opaque_id }
 [%%expect.error {|
-File "_", line 1, characters 0-31:
-Error: The definition of a# is recursive without boxing:
-         a# contains b# M.opaque_id,
-         b# M.opaque_id contains b#,
-         b# contains a# M.opaque_id,
-         a# M.opaque_id contains a#
+Line 1, characters 0-31:
+1 | type a = { b : b# M.opaque_id }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The definition of "a#" is recursive without boxing:
+         "a#" contains "b# M.opaque_id",
+         "b# M.opaque_id" contains "b#",
+         "b#" contains "a# M.opaque_id",
+         "a# M.opaque_id" contains "a#"
 |}]
 
 (* Make sure we look through [as] types *)
@@ -281,19 +320,23 @@ Error: The definition of a# is recursive without boxing:
 type 'a t = { x: ('a s# as 'm) list ; m : 'm }
 and 'b s = { x : 'b t# }
 [%%expect.error {|
-File "_", line 1, characters 0-46:
-Error: The definition of t# is recursive without boxing:
-         'a t# contains 'a s#,
-         'a s# contains 'a t#
+Line 1, characters 0-46:
+1 | type 'a t = { x: ('a s# as 'm) list ; m : 'm }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The definition of "t#" is recursive without boxing:
+         "'a t#" contains "'a s#",
+         "'a s#" contains "'a t#"
 |}]
 
 type 'a t = { x: ('a s# as 'm) }
 and 'b s = { x : 'b t# }
 [%%expect.error {|
-File "_", line 1, characters 0-32:
-Error: The definition of t# is recursive without boxing:
-         'a t# contains 'a s#,
-         'a s# contains 'a t#
+Line 1, characters 0-32:
+1 | type 'a t = { x: ('a s# as 'm) }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The definition of "t#" is recursive without boxing:
+         "'a t#" contains "'a s#",
+         "'a s#" contains "'a t#"
 |}]
 
 (***************************************)
@@ -316,10 +359,12 @@ type x = { x : x# id; }
 type 'a safe = { a : 'a }
 and x = int safe# safe#
 [%%expect.error {|
-File "_", line 1, characters 0-23:
-Error: The definition of x is recursive without boxing:
-         x = int safe# safe#,
-         int safe# safe# contains int safe#
+Line 2, characters 0-23:
+2 | and x = int safe# safe#
+    ^^^^^^^^^^^^^^^^^^^^^^^
+Error: The definition of "x" is recursive without boxing:
+         "x" = "int safe# safe#",
+         "int safe# safe#" contains "int safe#"
 |}]
 
 (* We could allow these, as although they have unguarded recursion,
@@ -330,16 +375,20 @@ Error: The definition of x is recursive without boxing:
 
 type bad : value = { bad : bad# }
 [%%expect.error {|
-File "_", line 1, characters 0-33:
-Error: The definition of bad# is recursive without boxing:
-         bad# contains bad#
+Line 1, characters 0-33:
+1 | type bad : value = { bad : bad# }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The definition of "bad#" is recursive without boxing:
+         "bad#" contains "bad#"
 |}]
 
 type bad = { bad : bad# }
 [%%expect.error {|
-File "_", line 1, characters 0-25:
-Error: The definition of bad# is recursive without boxing:
-         bad# contains bad#
+Line 1, characters 0-25:
+1 | type bad = { bad : bad# }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The definition of "bad#" is recursive without boxing:
+         "bad#" contains "bad#"
 |}]
 
 (* This should still error once unboxed records elements need not have a
@@ -358,12 +407,14 @@ module rec M : S = struct
   let rec u = #{ a = u ; b = u }
 end
 [%%expect.error {|
-File "_", line 3, characters 17-18:
-Error: The unboxed record field a belongs to the type t# = M.t#
+Line 4, characters 17-18:
+4 |   let rec u = #{ a = u ; b = u }
+                     ^
+Error: The unboxed record field "a" belongs to the type "t#" = "M.t#"
        but is mixed here with fields of type
-         ('a :
+         "('a :
           ('_representable_layout_1 & '_representable_layout_2)
-          & ('_representable_layout_3 & '_representable_layout_4))
+          & ('_representable_layout_3 & '_representable_layout_4))"
        The layout of t# is any & any
          because it is an unboxed record.
        But the layout of t# must be representable
@@ -375,11 +426,13 @@ type ('a : value & float64) t
 type bad = r# t
 and r = { x:int; y:bool }
 [%%expect.error {|
-File "_", line 1, characters 0-25:
-Error: 
+Line 2, characters 0-25:
+2 | and r = { x:int; y:bool }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^
+Error:
        The layout of r# is value non_pointer & value non_pointer
          because it is an unboxed record.
        But the layout of r# must be a sublayout of value & float64
-         because of the definition of t at file "<phrase_41>", line 1, characters 0-29.
+         because of the definition of t at line 1, characters 0-29.
        Note: The layout of immediate is value non_pointer.
 |}]

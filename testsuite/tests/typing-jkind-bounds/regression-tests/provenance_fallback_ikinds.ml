@@ -7,7 +7,9 @@
 
 type t : value mod dynamic = { mutable x : int }
 [%%expect.error {|
-File "_", line 1, characters 0-48:
+Line 1, characters 0-48:
+1 | type t : value mod dynamic = { mutable x : int }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod dynamic,
        because
@@ -17,7 +19,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type t : value mod dynamic = { mutable x : int; y : int }
 [%%expect.error {|
-File "_", line 1, characters 0-57:
+Line 1, characters 0-57:
+1 | type t : value mod dynamic = { mutable x : int; y : int }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod dynamic,
        because
@@ -28,7 +32,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type t : value mod dynamic = { x : int }
 [%%expect.error {|
-File "_", line 1, characters 0-40:
+Line 1, characters 0-40:
+1 | type t : value mod dynamic = { x : int }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod dynamic,
        because
@@ -38,7 +44,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type t : value mod dynamic = #{ x : int }
 [%%expect.error {|
-File "_", line 1, characters 0-41:
+Line 1, characters 0-41:
+1 | type t : value mod dynamic = #{ x : int }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod dynamic,
        because
@@ -48,7 +56,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type t : value mod dynamic = A of int
 [%%expect.error {|
-File "_", line 1, characters 0-37:
+Line 1, characters 0-37:
+1 | type t : value mod dynamic = A of int
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod dynamic,
        because
@@ -58,7 +68,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type t : value mod dynamic = A of { x : int }
 [%%expect.error {|
-File "_", line 1, characters 0-45:
+Line 1, characters 0-45:
+1 | type t : value mod dynamic = A of { x : int }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod dynamic,
        because
@@ -68,7 +80,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type t : value mod dynamic = A of { mutable x : int }
 [%%expect.error {|
-File "_", line 1, characters 0-53:
+Line 1, characters 0-53:
+1 | type t : value mod dynamic = A of { mutable x : int }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod dynamic,
        because
@@ -78,7 +92,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type t : value mod contended = { mutable x : int; y : int }
 [%%expect.error {|
-File "_", line 1, characters 0-59:
+Line 1, characters 0-59:
+1 | type t : value mod contended = { mutable x : int; y : int }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod contended,
        because mutable fields are not mod contended.
@@ -88,7 +104,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type t : value mod dynamic = { x : int } [@@unboxed]
 [%%expect.error {|
-File "_", line 1, characters 0-52:
+Line 1, characters 0-52:
+1 | type t : value mod dynamic = { x : int } [@@unboxed]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod dynamic,
        because
@@ -98,7 +116,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type t : value mod dynamic = A of int [@@unboxed]
 [%%expect.error {|
-File "_", line 1, characters 0-49:
+Line 1, characters 0-49:
+1 | type t : value mod dynamic = A of int [@@unboxed]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod dynamic,
        because
@@ -108,7 +128,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type t : value mod dynamic = A | B
 [%%expect.error {|
-File "_", line 1, characters 0-34:
+Line 1, characters 0-34:
+1 | type t : value mod dynamic = A | B
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod dynamic,
        because enumeration variants are not mod dynamic.
@@ -117,7 +139,9 @@ Error: This type definition does not satisfy its kind annotation
 type void_t : void
 type t : value mod dynamic = A of void_t [@immediate_all_void_constructor]
 [%%expect.error {|
-File "_", line 1, characters 0-74:
+Line 1, characters 0-74:
+1 | type t : value mod dynamic = A of void_t [@immediate_all_void_constructor]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod dynamic,
        because
@@ -130,25 +154,31 @@ Error: This type definition does not satisfy its kind annotation
 
 type t : value mod dynamic = int * int
 [%%expect.error {|
-File "_", line 1, characters 0-38:
-Error: The kind of type int * int is immutable_data
+Line 1, characters 0-38:
+1 | type t : value mod dynamic = int * int
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "int * int" is immutable_data
          because it's a tuple type.
-       But the kind of type int * int must be a subkind of value mod dynamic
-         because of the definition of t at file "<phrase_13>", line 1, characters 0-38.
+       But the kind of type "int * int" must be a subkind of value mod dynamic
+         because of the definition of t at line 1, characters 0-38.
 |}]
 
 type t : value mod contended = int ref
 [%%expect.error {|
-File "_", line 1, characters 0-38:
-Error: The kind of type int ref is mutable_data.
-       But the kind of type int ref must be a subkind of value mod contended
-         because of the definition of t at file "<phrase_14>", line 1, characters 0-38.
+Line 1, characters 0-38:
+1 | type t : value mod contended = int ref
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "int ref" is mutable_data.
+       But the kind of type "int ref" must be a subkind of value mod contended
+         because of the definition of t at line 1, characters 0-38.
 |}]
 
 (* A with-bounds annotation takes the ikind route. *)
 type 'a t : immutable_data with 'a = 'a ref
 [%%expect.error {|
-File "_", line 1, characters 0-43:
+Line 1, characters 0-43:
+1 | type 'a t : immutable_data with 'a = 'a ref
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          immutable_data with 'a,
        because ref is not mod immutable.

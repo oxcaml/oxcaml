@@ -13,8 +13,10 @@ type t = { mutable f: float }
 let g = { f = 0.0 }
 let rec x = (g.f <- y; ()) and y = 2.0;;
 [%%expect.error {|
-File "_", line 1, characters 12-26:
-Error: This kind of expression is not allowed as right-hand side of let rec
+Line 1, characters 12-26:
+1 | let rec x = (g.f <- y; ()) and y = 2.0;;
+                ^^^^^^^^^^^^^^
+Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}];;
 
 (* same example, with object instance variables
@@ -25,17 +27,26 @@ class c = object
     let rec x = (f <- y; ()) and y = 2.0 in f
 end;;
 [%%expect.error {|
-File "_", line 3, characters 16-28:
-Error: This kind of expression is not allowed as right-hand side of let rec
+Line 4, characters 16-28:
+4 |     let rec x = (f <- y; ()) and y = 2.0 in f
+                    ^^^^^^^^^^^^
+Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}]
 [%%expect.warn {|
-File "_", line 3, characters 12-13:
-Warning 26 [unused-var]: unused variable x.
-File "_", line 3, characters 33-34:
-Warning 26 [unused-var]: unused variable y.
+Line 4, characters 12-13:
+4 |     let rec x = (f <- y; ()) and y = 2.0 in f
+                ^
+Warning 26 [unused-var]: unused variable "x".
+
+Line 4, characters 33-34:
+4 |     let rec x = (f <- y; ()) and y = 2.0 in f
+                                     ^
+Warning 26 [unused-var]: unused variable "y".
 |}];;
 let _ = print_float (new c)#m;;
 [%%expect.error {|
-File "_", line 1, characters 25-26:
-Error: Unbound class c
+Line 1, characters 25-26:
+1 | let _ = print_float (new c)#m;;
+                             ^
+Error: Unbound class "c"
 |}];;

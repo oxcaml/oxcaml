@@ -16,24 +16,30 @@ val h : [> `b ] t -> unit
 
 let _ = fun (x : a t) -> f x;;
 [%%expect.error {|
-File "_", line 1, characters 27-28:
-Error: The value x has type a t but an expression was expected of type
-         < .. > t
-       Type a is not compatible with type < .. >
+Line 1, characters 27-28:
+1 | let _ = fun (x : a t) -> f x;;
+                               ^
+Error: The value "x" has type "a t" but an expression was expected of type
+         "< .. > t"
+       Type "a" is not compatible with type "< .. >"
 |}];;
 
 let _ = fun (x : a t) -> g x;;
 [%%expect.error {|
-File "_", line 1, characters 27-28:
-Error: The value x has type a t but an expression was expected of type
-         [< `b ] t
-       Type a is not compatible with type [< `b ]
+Line 1, characters 27-28:
+1 | let _ = fun (x : a t) -> g x;;
+                               ^
+Error: The value "x" has type "a t" but an expression was expected of type
+         "[< `b ] t"
+       Type "a" is not compatible with type "[< `b ]"
 |}];;
 
 let _ = fun (x : a t) -> h x;;
 [%%expect.error {|
-File "_", line 1, characters 27-28:
-Error: The value x has type a t but an expression was expected of type
-         [> `b ] t
-       Type a is not compatible with type [> `b ]
+Line 1, characters 27-28:
+1 | let _ = fun (x : a t) -> h x;;
+                               ^
+Error: The value "x" has type "a t" but an expression was expected of type
+         "[> `b ] t"
+       Type "a" is not compatible with type "[> `b ]"
 |}];;

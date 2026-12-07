@@ -48,8 +48,10 @@ val f' : string -> string
 let f : _ @ local -> _ =
   fun x -> f' x
 [%%expect.error {|
-File "_", line 1, characters 14-15:
-Error: This value is local to the parent region but is expected to be global.
+Line 2, characters 14-15:
+2 |   fun x -> f' x
+                  ^
+Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 
 (* 2. constructor argument crosses mode at construction *)
@@ -62,11 +64,13 @@ val f : int @ local -> bar
 let f : _ @ local -> bar =
   fun n -> Bar0 (42, n)
 [%%expect.error {|
-File "_", line 1, characters 21-22:
-Error: This value is local to the parent region
-       but is expected to be global
-         because it is contained (via constructor Bar0) in the value at file "<phrase_9>", line 1, characters 11-23
-         which is expected to be global.
+Line 2, characters 21-22:
+2 |   fun n -> Bar0 (42, n)
+                         ^
+Error: This value is "local" to the parent region
+       but is expected to be "global"
+         because it is contained (via constructor "Bar0") in the value at line 2, characters 11-23
+         which is expected to be "global".
 |}]
 
 (* 3. record field crosses mode at construction *)
@@ -79,11 +83,13 @@ val f : int @ local -> foo
 let f : _ @ local -> foo =
   fun n -> {x = 42; y = n}
 [%%expect.error {|
-File "_", line 1, characters 24-25:
-Error: This value is local to the parent region
-       but is expected to be global
-         because it is the field y of the record at file "<phrase_11>", line 1, characters 11-26
-         which is expected to be global.
+Line 2, characters 24-25:
+2 |   fun n -> {x = 42; y = n}
+                            ^
+Error: This value is "local" to the parent region
+       but is expected to be "global"
+         because it is the field "y" of the record at line 2, characters 11-26
+         which is expected to be "global".
 |}]
 
 (* 4. expression crosses mode when being constrained *)
@@ -96,8 +102,10 @@ val f : int @ local -> int
 let f : _ @ local -> _ =
   fun n -> (n : string)
 [%%expect.error {|
-File "_", line 1, characters 12-13:
-Error: This value is local to the parent region but is expected to be global.
+Line 2, characters 12-13:
+2 |   fun n -> (n : string)
+                ^
+Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 
 (* 5. polymorphic variant arguments crosses mode on construction*)
@@ -110,8 +118,10 @@ val f : int @ local -> [> `Number of int ]
 let f : _ @ local -> [> `Text of string] =
   fun n -> `Text n
 [%%expect.error {|
-File "_", line 1, characters 17-18:
-Error: This value is local to the parent region but is expected to be global.
+Line 2, characters 17-18:
+2 |   fun n -> `Text n
+                     ^
+Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 
 (* tuple elements crosses mode at construction *)
@@ -124,11 +134,13 @@ val f : int @ local -> int * int
 let f : _ @ local -> string * string =
   fun n -> (n, n)
 [%%expect.error {|
-File "_", line 1, characters 12-13:
-Error: This value is local to the parent region
-       but is expected to be global
-         because it is an element of the tuple at file "<phrase_17>", line 1, characters 11-17
-         which is expected to be global.
+Line 2, characters 12-13:
+2 |   fun n -> (n, n)
+                ^
+Error: This value is "local" to the parent region
+       but is expected to be "global"
+         because it is an element of the tuple at line 2, characters 11-17
+         which is expected to be "global".
 |}]
 
 (* array elements crosses mode at construction *)
@@ -141,10 +153,12 @@ val f : int @ local -> int array
 let f: _ @ local -> string array =
   fun n -> [|n; n|]
 [%%expect.error {|
-File "_", line 1, characters 13-14:
-Error: This value is local to the parent region
-       but is expected to be global
-         because it is an element (with some modality) of the array at file "<phrase_19>", line 1, characters 11-19.
+Line 2, characters 13-14:
+2 |   fun n -> [|n; n|]
+                 ^
+Error: This value is "local" to the parent region
+       but is expected to be "global"
+         because it is an element (with some modality) of the array at line 2, characters 11-19.
 |}]
 
 (* after discussion with sdolan, we agree that
@@ -153,11 +167,13 @@ Error: This value is local to the parent region
 let f: _ @ local -> int lazy_t =
   fun n -> lazy n
 [%%expect.error {|
-File "_", line 1, characters 16-17:
-Error: The value n is local to the parent region
-       but is expected to be global
-         because it is used inside the lazy expression at file "<phrase_20>", line 1, characters 11-17
-         which is expected to be global.
+Line 2, characters 16-17:
+2 |   fun n -> lazy n
+                    ^
+Error: The value "n" is "local" to the parent region
+       but is expected to be "global"
+         because it is used inside the lazy expression at line 2, characters 11-17
+         which is expected to be "global".
 |}]
 
 (* record field crosses mode at projection  *)
@@ -170,11 +186,13 @@ val f : foo @ local -> int
 let f : foo @ local -> _ =
   fun r -> r.y
 [%%expect.error {|
-File "_", line 1, characters 11-14:
-Error: This value is local to the parent region
-         because it is the field y of the record at file "<phrase_22>", line 1, characters 11-12
-         which is local to the parent region.
-       However, the highlighted expression is expected to be global.
+Line 2, characters 11-14:
+2 |   fun r -> r.y
+               ^^^
+Error: This value is "local" to the parent region
+         because it is the field "y" of the record at line 2, characters 11-12
+         which is "local" to the parent region.
+       However, the highlighted expression is expected to be "global".
 |}]
 
 (* the expected type is not considered when mode crossing the result of
@@ -204,8 +222,10 @@ let f : _ -> string =
   fun () ->
     g ("world" : @ local)
 [%%expect.error {|
-File "_", line 2, characters 6-25:
-Error: This value is local but is expected to be global.
+Line 3, characters 6-25:
+3 |     g ("world" : @ local)
+          ^^^^^^^^^^^^^^^^^^^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 (* the result of function application crosses mode *)
@@ -230,8 +250,10 @@ val f : unit -> string @ local
 let g : _ -> _ =
   fun () -> let x = f () in x
 [%%expect.error {|
-File "_", line 1, characters 28-29:
-Error: This value is local but is expected to be global.
+Line 2, characters 28-29:
+2 |   fun () -> let x = f () in x
+                                ^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 (* constructor argument crosses modes upon pattern matching *)
@@ -260,11 +282,13 @@ let f : bar @ local -> _ =
     match b with
     | Bar0 (_, y) -> y
 [%%expect.error {|
-File "_", line 3, characters 21-22:
-Error: This value is local to the parent region
-         because it is contained (via constructor Bar0) in the value at file "<phrase_34>", line 3, characters 6-17
-         which is local to the parent region.
-       However, the highlighted expression is expected to be global.
+Line 4, characters 21-22:
+4 |     | Bar0 (_, y) -> y
+                         ^
+Error: This value is "local" to the parent region
+         because it is contained (via constructor "Bar0") in the value at line 4, characters 6-17
+         which is "local" to the parent region.
+       However, the highlighted expression is expected to be "global".
 |}]
 
 (* record fields crosses modes upon pattern matching *)
@@ -291,11 +315,13 @@ let f : foo @ local -> _ =
     match r with
     | {y; _} -> y
 [%%expect.error {|
-File "_", line 3, characters 16-17:
-Error: This value is local to the parent region
-         because it is the field y of the record at file "<phrase_37>", line 3, characters 6-12
-         which is local to the parent region.
-       However, the highlighted expression is expected to be global.
+Line 4, characters 16-17:
+4 |     | {y; _} -> y
+                    ^
+Error: This value is "local" to the parent region
+         because it is the field "y" of the record at line 4, characters 6-12
+         which is "local" to the parent region.
+       However, the highlighted expression is expected to be "global".
 |}]
 
 (* constraint crosses modes upon pattern matching  *)
@@ -308,8 +334,10 @@ val f : int @ local -> int
 let f : _ @ local -> _ =
   fun (x : string) -> x
 [%%expect.error {|
-File "_", line 1, characters 22-23:
-Error: This value is local to the parent region but is expected to be global.
+Line 2, characters 22-23:
+2 |   fun (x : string) -> x
+                          ^
+Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 
 
@@ -365,9 +393,11 @@ val bar : (int @ local -> int) -> int
 (* Implicit mode crossing is not good enough *)
 let _ = bar foo
 [%%expect.error {|
-File "_", line 1, characters 12-15:
-Error: The value foo has type int -> int
-       but an expression was expected of type int @ local -> int
+Line 1, characters 12-15:
+1 | let _ = bar foo
+                ^^^
+Error: The value "foo" has type "int -> int"
+       but an expression was expected of type "int @ local -> int"
 |}]
 
 let _ = bar (foo :> int @ local -> int)
@@ -383,8 +413,10 @@ let _ = bar (foo : int -> int :> int @ local -> int)
 (* Only the RHS type of :> is looked at for mode crossing *)
 let _ = bar (foo : int -> int :> _ @ local -> _)
 [%%expect.error {|
-File "_", line 1, characters 12-48:
-Error: Type int -> int is not a subtype of 'a @ local -> 'b
+Line 1, characters 12-48:
+1 | let _ = bar (foo : int -> int :> _ @ local -> _)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Type "int -> int" is not a subtype of "'a @ local -> 'b"
 |}]
 
 
@@ -403,16 +435,20 @@ val foo_ : [ `A ] @ local -> unit
 
 let foo_ = (foo : [`A | `B of string] -> unit :> [`B of string] @ local -> unit)
 [%%expect.error {|
-File "_", line 1, characters 11-80:
-Error: Type [ `A | `B of string ] -> unit is not a subtype of
-         [ `B of string ] @ local -> unit
+Line 1, characters 11-80:
+1 | let foo_ = (foo : [`A | `B of string] -> unit :> [`B of string] @ local -> unit)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Type "[ `A | `B of string ] -> unit" is not a subtype of
+         "[ `B of string ] @ local -> unit"
 |}]
 
 (* You can't erase the info that a function might allocate in parent region *)
 let _ = bar (foo' :> int @ local -> int)
 [%%expect.error {|
-File "_", line 1, characters 12-40:
-Error: Type int -> int @ local is not a subtype of int @ local -> int
+Line 1, characters 12-40:
+1 | let _ = bar (foo' :> int @ local -> int)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Type "int -> int @ local" is not a subtype of "int @ local -> int"
 |}]
 
 (* Testing mode crossing in [enlarge_type] *)

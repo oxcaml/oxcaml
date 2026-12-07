@@ -19,8 +19,10 @@ let f : type env a. (env, a) typ -> (env, a) typ -> int = fun ta tb ->
    | _ -> .   (* error *)
 ;;
 [%%expect.error {|
-File "_", line 5, characters 5-6:
+Line 6, characters 5-6:
+6 |    | _ -> .   (* error *)
+         ^
 Error: This match case could not be refuted.
-       Here is an example of a value that would reach it: (Tint, Tvar Zero)
+       Here is an example of a value that would reach it: "(Tint, Tvar Zero)"
 |}];;
 (* let x = f Tint (Tvar Zero) ;; *)

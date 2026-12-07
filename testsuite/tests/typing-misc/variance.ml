@@ -27,9 +27,11 @@ type +'a t = [> `Foo of 'a -> unit] as 'a;;
 type 'a t = (('a -> unit) -> unit);;
 let tl = !(ref ([] : 'a t list));;
 [%%expect.error {|
-File "_", line 1, characters 4-6:
-Error: The type of this expression, (('_a -> unit) -> unit) list,
-       contains the non-generalizable type variable(s): '_a.
+Line 1, characters 4-6:
+1 | let tl = !(ref ([] : 'a t list));;
+        ^^
+Error: The type of this expression, "(('_a -> unit) -> unit) list",
+       contains the non-generalizable type variable(s): "'_a".
        (see manual section 6.1.2)
 |}]
 
@@ -48,7 +50,9 @@ type !'a i
 
 type +'a error_np = 'a n p;;
 [%%expect.error {|
-File "_", line 1, characters 0-26:
+Line 1, characters 0-26:
+1 | type +'a error_np = 'a n p;;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be covariant,
        but it is contravariant.
@@ -57,7 +61,9 @@ Error: In this definition, expected parameter variances are not satisfied.
 
 type +'a error_pn = 'a p n;;
 [%%expect.error {|
-File "_", line 1, characters 0-26:
+Line 1, characters 0-26:
+1 | type +'a error_pn = 'a p n;;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be covariant,
        but it is contravariant.
@@ -65,7 +71,9 @@ Error: In this definition, expected parameter variances are not satisfied.
 
 type -'a error_pp = 'a p p;;
 [%%expect.error {|
-File "_", line 1, characters 0-26:
+Line 1, characters 0-26:
+1 | type -'a error_pp = 'a p p;;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be contravariant,
        but it is covariant.
@@ -73,7 +81,9 @@ Error: In this definition, expected parameter variances are not satisfied.
 
 type -'a error_nn = 'a n n;;
 [%%expect.error {|
-File "_", line 1, characters 0-26:
+Line 1, characters 0-26:
+1 | type -'a error_nn = 'a n n;;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be contravariant,
        but it is covariant.
@@ -81,7 +91,9 @@ Error: In this definition, expected parameter variances are not satisfied.
 
 type !'a inj_in = 'a i n
 [%%expect.error {|
-File "_", line 1, characters 0-24:
+Line 1, characters 0-24:
+1 | type !'a inj_in = 'a i n
+    ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be injective,
        but it is noninjective.
@@ -89,7 +101,9 @@ Error: In this definition, expected parameter variances are not satisfied.
 
 type !'a inj_in = 'a n i
 [%%expect.error {|
-File "_", line 1, characters 0-24:
+Line 1, characters 0-24:
+1 | type !'a inj_in = 'a n i
+    ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be injective,
        but it is noninjective.
@@ -103,7 +117,9 @@ end = struct
   type +'a t = 'a i M.t
 end
 [%%expect.error {|
-File "_", line 5, characters 2-23:
+Line 6, characters 2-23:
+6 |   type +'a t = 'a i M.t
+      ^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be covariant,
        but it is invariant.
@@ -111,8 +127,10 @@ Error: In this definition, expected parameter variances are not satisfied.
 
 module Positive_ref = Make_covariant(struct type 'a t = 'a ref end)
 [%%expect.error {|
-File "_", line 1, characters 22-36:
-Error: Unbound module Make_covariant
+Line 1, characters 22-36:
+1 | module Positive_ref = Make_covariant(struct type 'a t = 'a ref end)
+                          ^^^^^^^^^^^^^^
+Error: Unbound module "Make_covariant"
 |}]
 
 
@@ -146,7 +164,15 @@ end = struct
   let n = Fun.id
 end
 [%%expect.error {|
-File "_", lines 7-14, characters 6-3:
+Lines 8-15, characters 6-3:
+ 8 | ......struct
+ 9 |   type 'a pos = 'a M.t
+10 |   type 'a neg = 'a M.t
+11 |
+12 |   let p = Fun.id
+13 |   let pn = Fun.id
+14 |   let n = Fun.id
+15 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -169,8 +195,6 @@ Error: Signature mismatch:
        is not included in
          type +'a pos = private string
        Their variances do not agree.
-       File "<phrase_27>", line 1, characters 2-31: Expected declaration
-       File "<phrase_27>", line 8, characters 2-22: Actual declaration
 |}]
 
 let bar : M.bar M.t =
@@ -181,8 +205,10 @@ let bar : M.bar M.t =
   |> (fun t -> (t :> M.bar Coerce.neg))
   |> Coerce.n ;;
 [%%expect.error {|
-File "_", line 6, characters 5-11:
-Error: Unbound module Coerce
+Line 7, characters 5-11:
+7 |   |> Coerce.n ;;
+         ^^^^^^
+Error: Unbound module "Coerce"
 |}]
 
 type 'a priv = private int
@@ -197,7 +223,12 @@ end = struct
   let prj = Fun.id
 end
 [%%expect.error {|
-File "_", lines 4-8, characters 6-3:
+Lines 5-9, characters 6-3:
+5 | ......struct
+6 |   type 'a t = 'a priv
+7 |   let inj = Fun.id
+8 |   let prj = Fun.id
+9 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t = 'a priv val inj : 'a -> 'a val prj : 'a -> 'a end
@@ -212,11 +243,11 @@ Error: Signature mismatch:
        is not included in
          type +-'a t = private int
        Their variances do not agree.
-       File "<phrase_30>", line 1, characters 2-27: Expected declaration
-       File "<phrase_30>", line 5, characters 2-21: Actual declaration
 |}]
 let cast x = x |> Bad.inj |> (fun x -> (x :> _ M.t)) |> Bad.prj;;
 [%%expect.error {|
-File "_", line 1, characters 56-59:
-Error: Unbound module Bad
+Line 1, characters 56-59:
+1 | let cast x = x |> Bad.inj |> (fun x -> (x :> _ M.t)) |> Bad.prj;;
+                                                            ^^^
+Error: Unbound module "Bad"
 |}]

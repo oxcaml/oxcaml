@@ -120,8 +120,10 @@ external array_get : abstract_ufloat_array -> foo = "%array_unsafe_get"
 type foo = int -> float# -> unit
 external array_set : abstract_ufloat_array -> foo = "%array_unsafe_set"
 [%%expect.error {|
-File "_", line 1, characters 0-71:
-Error: Wrong arity for builtin primitive %array_unsafe_set
+Line 1, characters 0-71:
+1 | external array_set : abstract_ufloat_array -> foo = "%array_unsafe_set"
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Wrong arity for builtin primitive "%array_unsafe_set"
 |}]
 [%%expect.type {|
 external array_set : abstract_ufloat_array -> foo = "%array_unsafe_set"

@@ -6,8 +6,10 @@
 
 module Iarray = Stdlib_stable.IarrayLabels;;
 [%%expect.error {|
-File "_", line 1, characters 16-29:
-Error: Unbound module Stdlib_stable
+Line 1, characters 16-29:
+1 | module Iarray = Stdlib_stable.IarrayLabels;;
+                    ^^^^^^^^^^^^^
+Error: Unbound module "Stdlib_stable"
 |}];;
 
 (******************************************************************************
@@ -90,16 +92,23 @@ in
 let sum = Iarray.fold_left ~f:( + ) ~init:0 in
 [:sum xs for xs in tails [:1; 20; 300; 4_000; 50_000; 600_000; 7_000_000:]:];;
 [%%expect.error {|
-File "_", line 2, characters 27-73:
+Line 3, characters 27-73:
+3 |   Iarray.init (len + 1) ~f:(fun i -> Iarray.sub xs ~pos:i ~len:(len - i))
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The function applied to this argument has type
          (int -> 'a) @ local -> 'a iarray
-This argument cannot be applied with label ~f
+This argument cannot be applied with label "~f"
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 4-9:
-Warning 26 [unused-var]: unused variable tails.
-File "_", line 1, characters 6-9:
-Warning 26 [unused-var]: unused variable len.
+Line 1, characters 4-9:
+1 | let tails xs =
+        ^^^^^
+Warning 26 [unused-var]: unused variable "tails".
+
+Line 2, characters 6-9:
+2 |   let len = Iarray.length xs in
+          ^^^
+Warning 26 [unused-var]: unused variable "len".
 |}];;
 
 let xs = [:2;7;18;28:] in
@@ -164,8 +173,10 @@ let xs = [:2;7;18;28:] in
 
 [:x for x in [:"one"; "two"; "three":] for x in [:10; 20; 30:]:];;
 [%%expect.warn {|
-File "_", line 1, characters 8-9:
-Warning 26 [unused-var]: unused variable x.
+Line 1, characters 8-9:
+1 | [:x for x in [:"one"; "two"; "three":] for x in [:10; 20; 30:]:];;
+            ^
+Warning 26 [unused-var]: unused variable "x".
 |}]
 [%%expect.type {|
 
@@ -185,8 +196,10 @@ Warning 26 [unused-var]: unused variable x.
    v} *)
 [:a for a in [:0:] for a in [:1:]:];;
 [%%expect.warn {|
-File "_", line 1, characters 8-9:
-Warning 26 [unused-var]: unused variable a.
+Line 1, characters 8-9:
+1 | [:a for a in [:0:] for a in [:1:]:];;
+            ^
+Warning 26 [unused-var]: unused variable "a".
 |}]
 [%%expect.type {|
 
@@ -247,9 +260,11 @@ Warning 26 [unused-var]: unused variable a.
 
 [:x for x in 100:];;
 [%%expect.error {|
-File "_", line 1, characters 13-16:
-Error: The constant 100 has type int but an expression was expected of type
-         'a iarray
+Line 1, characters 13-16:
+1 | [:x for x in 100:];;
+                 ^^^
+Error: The constant "100" has type "int" but an expression was expected of type
+         "'a iarray"
        because it is in a for-in iterator in an immutable array comprehension
 |}];;
 
@@ -258,9 +273,11 @@ Error: The constant 100 has type int but an expression was expected of type
 (* It's unclear why these are different based on principality *)
 [:x for x in []:];;
 [%%expect.error {|
-File "_", line 1, characters 13-15:
-Error: The constructor [] has type 'a list
-       but an expression was expected of type 'b iarray
+Line 1, characters 13-15:
+1 | [:x for x in []:];;
+                 ^^
+Error: The constructor "[]" has type "'a list"
+       but an expression was expected of type "'b iarray"
        because it is in a for-in iterator in an immutable array comprehension
 |}];;
 
@@ -269,40 +286,50 @@ Error: The constructor [] has type 'a list
 let empty = [] in
 [:x for x in empty:];;
 [%%expect.error {|
-File "_", line 1, characters 13-18:
-Error: The value empty has type 'a list
-       but an expression was expected of type 'b iarray
+Line 2, characters 13-18:
+2 | [:x for x in empty:];;
+                 ^^^^^
+Error: The value "empty" has type "'a list"
+       but an expression was expected of type "'b iarray"
        because it is in a for-in iterator in an immutable array comprehension
 |}];;
 
 List.length [:i for i = 0 to 3:];;
 [%%expect.error {|
-File "_", line 1, characters 12-32:
-Error: This expression has type 'a iarray
-       but an expression was expected of type 'b list
+Line 1, characters 12-32:
+1 | List.length [:i for i = 0 to 3:];;
+                ^^^^^^^^^^^^^^^^^^^^
+Error: This expression has type "'a iarray"
+       but an expression was expected of type "'b list"
 |}];;
 
 [:x for x in ([||] : _ array):];;
 [%%expect.error {|
-File "_", line 1, characters 13-29:
-Error: This expression has type 'a array
-       but an expression was expected of type 'b iarray
+Line 1, characters 13-29:
+1 | [:x for x in ([||] : _ array):];;
+                 ^^^^^^^^^^^^^^^^
+Error: This expression has type "'a array"
+       but an expression was expected of type "'b iarray"
 |}];;
 
 let empty = [||] in
 [:x for x in empty:];;
 [%%expect.error {|
-File "_", line 1, characters 13-18:
-Error: The value empty has type 'a array
-       but an expression was expected of type 'b iarray
+Line 2, characters 13-18:
+2 | [:x for x in empty:];;
+                 ^^^^^
+Error: The value "empty" has type "'a array"
+       but an expression was expected of type "'b iarray"
        because it is in a for-in iterator in an immutable array comprehension
 |}];;
 
 Array.length [:i for i = 0 to 3:];;
 [%%expect.error {|
-File "_", line 1, characters 13-33:
-Error: This expression has type 'a iarray
-       but an expression was expected of type 'b array
+Line 1, characters 13-33:
+1 | Array.length [:i for i = 0 to 3:];;
+                 ^^^^^^^^^^^^^^^^^^^^
+Error: This expression has type "'a iarray"
+       but an expression was expected of type "'b array"
 |}];;
 
 (* No mixing immutable arrays with anything else; we check these here so we
@@ -311,9 +338,11 @@ Error: This expression has type 'a iarray
 
 [x for x in [::]];;
 [%%expect.error {|
-File "_", line 1, characters 12-16:
-Error: This expression has type 'a iarray
-       but an expression was expected of type 'b list
+Line 1, characters 12-16:
+1 | [x for x in [::]];;
+                ^^^^
+Error: This expression has type "'a iarray"
+       but an expression was expected of type "'b list"
        because it is in a for-in iterator in a list comprehension
 |}];;
 
@@ -322,24 +351,30 @@ Error: This expression has type 'a iarray
 let empty = [::] in
 [x for x in empty];;
 [%%expect.error {|
-File "_", line 1, characters 12-17:
-Error: The value empty has type 'a iarray
-       but an expression was expected of type 'b list
+Line 2, characters 12-17:
+2 | [x for x in empty];;
+                ^^^^^
+Error: The value "empty" has type "'a iarray"
+       but an expression was expected of type "'b list"
        because it is in a for-in iterator in a list comprehension
 |}];;
 
 Iarray.length [i for i = 0 to 3];;
 [%%expect.error {|
-File "_", line 1, characters 14-32:
-Error: This expression has type 'a list
-       but an expression was expected of type 'b iarray
+Line 1, characters 14-32:
+1 | Iarray.length [i for i = 0 to 3];;
+                  ^^^^^^^^^^^^^^^^^^
+Error: This expression has type "'a list"
+       but an expression was expected of type "'b iarray"
 |}];;
 
 [|x for x in [::]|];;
 [%%expect.error {|
-File "_", line 1, characters 13-17:
-Error: This expression has type 'a iarray
-       but an expression was expected of type 'b array
+Line 1, characters 13-17:
+1 | [|x for x in [::]|];;
+                 ^^^^
+Error: This expression has type "'a iarray"
+       but an expression was expected of type "'b array"
        because it is in a for-in iterator in an array comprehension
 |}];;
 
@@ -348,34 +383,42 @@ Error: This expression has type 'a iarray
 let empty = [::] in
 [|x for x in empty|];;
 [%%expect.error {|
-File "_", line 1, characters 13-18:
-Error: The value empty has type 'a iarray
-       but an expression was expected of type 'b array
+Line 2, characters 13-18:
+2 | [|x for x in empty|];;
+                 ^^^^^
+Error: The value "empty" has type "'a iarray"
+       but an expression was expected of type "'b array"
        because it is in a for-in iterator in an array comprehension
 |}];;
 
 Iarray.length [i for i = 0 to 3];;
 [%%expect.error {|
-File "_", line 1, characters 14-32:
-Error: This expression has type 'a list
-       but an expression was expected of type 'b iarray
+Line 1, characters 14-32:
+1 | Iarray.length [i for i = 0 to 3];;
+                  ^^^^^^^^^^^^^^^^^^
+Error: This expression has type "'a list"
+       but an expression was expected of type "'b iarray"
 |}];;
 
 (* to/downto are only for ints *)
 
 [:x for x = 1.5 to 4.2:];;
 [%%expect.error {|
-File "_", line 1, characters 12-15:
-Error: The constant 1.5 has type float but an expression was expected of type
-         int
+Line 1, characters 12-15:
+1 | [:x for x = 1.5 to 4.2:];;
+                ^^^
+Error: The constant "1.5" has type "float" but an expression was expected of type
+         "int"
        because it is in a range-based for iterator start index in a comprehension
 |}];;
 
 [:x for x = 4.2 downto 1.5:];;
 [%%expect.error {|
-File "_", line 1, characters 12-15:
-Error: The constant 4.2 has type float but an expression was expected of type
-         int
+Line 1, characters 12-15:
+1 | [:x for x = 4.2 downto 1.5:];;
+                ^^^
+Error: The constant "4.2" has type "float" but an expression was expected of type
+         "int"
        because it is in a range-based for iterator start index in a comprehension
 |}];;
 
@@ -396,7 +439,9 @@ val t : (module S)
 
 [: M.x for (module M : S) in [: t :] :];;
 [%%expect.error {|
-File "_", line 1, characters 19-20:
+Line 1, characters 19-20:
+1 | [: M.x for (module M : S) in [: t :] :];;
+                       ^
 Error: Modules are not allowed in this pattern.
 |}];;
 
@@ -409,7 +454,9 @@ Error: Modules are not allowed in this pattern.
    :]
 :];;
 [%%expect.error {|
-File "_", line 1, characters 15-16:
+Line 2, characters 15-16:
+2 |    for (module M : S) in
+                   ^
 Error: Modules are not allowed in this pattern.
 |}];;
 
@@ -420,7 +467,9 @@ Error: Modules are not allowed in this pattern.
    :]
 :];;
 [%%expect.error {|
-File "_", line 1, characters 15-16:
+Line 2, characters 15-16:
+2 |    for (module M : S) in
+                   ^
 Error: Modules are not allowed in this pattern.
 |}];;
 
@@ -428,25 +477,31 @@ Error: Modules are not allowed in this pattern.
 
 [:i for i = 1 to 3 and i = 3 downto 1:];;
 [%%expect.error {|
-File "_", line 1, characters 0-39:
-Error: Variable i is bound several times in this matching
+Line 1, characters 0-39:
+1 | [:i for i = 1 to 3 and i = 3 downto 1:];;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Variable "i" is bound several times in this matching
 |}];;
 
 (* Variables bind from left to right, not right to left *)
 
 [:outer,inner for outer = inner to 3 for inner = 1 to 3:];;
 [%%expect.error {|
-File "_", line 1, characters 26-31:
-Error: Unbound value inner
-Hint:   Did you mean incr?
+Line 1, characters 26-31:
+1 | [:outer,inner for outer = inner to 3 for inner = 1 to 3:];;
+                              ^^^^^
+Error: Unbound value "inner"
+Hint:   Did you mean "incr"?
 |}];;
 
 (* The element type is handled correctly *)
 
 Iarray.append [:true:] [:i for i = 0 to 10:];;
 [%%expect.error {|
-File "_", line 1, characters 25-26:
-Error: The value i has type int but an expression was expected of type bool
+Line 1, characters 25-26:
+1 | Iarray.append [:true:] [:i for i = 0 to 10:];;
+                             ^
+Error: The value "i" has type "int" but an expression was expected of type "bool"
 |}];;
 
 (******************************************************************************)
@@ -467,8 +522,10 @@ val x : M.t iarray
 
 [:A for _ = 1 to 3:];;
 [%%expect.error {|
-File "_", line 1, characters 2-3:
-Error: Unbound constructor A
+Line 1, characters 2-3:
+1 | [:A for _ = 1 to 3:];;
+      ^
+Error: Unbound constructor "A"
 |}];;
 
 Iarray.append [:M.B:] [:A for _ = 1 to 3:];;

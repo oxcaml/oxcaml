@@ -41,7 +41,9 @@ let rec g ~(call_pos:[%call_pos]) i =
   if i < 0 then 0
   else g ~call_pos:y (i - 1)
 [%%expect.error {|
-File "_", line 2, characters 19-20:
-Error: The value y has type t but an expression was expected of type
-         lexing_position
+Line 3, characters 19-20:
+3 |   else g ~call_pos:y (i - 1)
+                       ^
+Error: The value "y" has type "t" but an expression was expected of type
+         "lexing_position"
 |}]

@@ -7,7 +7,9 @@
 type ('a, 'b) pair = Pair of 'a * 'b
 let x = Pair (~x: 5, 2)
 [%%expect.error {|
-File "_", line 1, characters 8-23:
+Line 1, characters 8-23:
+1 | let x = Pair (~x: 5, 2)
+            ^^^^^^^^^^^^^^^
 Error: Constructors cannot have labeled arguments.
        Consider using an inline record instead.
 |}]
@@ -18,7 +20,9 @@ let f = function
 | Pair (~x:5, 2) -> true
 | _ -> false
 [%%expect.error {|
-File "_", line 1, characters 2-16:
+Line 2, characters 2-16:
+2 | | Pair (~x:5, 2) -> true
+      ^^^^^^^^^^^^^^
 Error: Constructors cannot have labeled arguments.
        Consider using an inline record instead.
 |}]
@@ -50,24 +54,30 @@ let _ = f (Foo (~x:5,1))
 
 let _ = f (Foo (5,1))
 [%%expect.error {|
-File "_", line 1, characters 15-20:
-Error: This expression has type 'a * 'b
-       but an expression was expected of type x:int * int
-       A label x was expected
+Line 1, characters 15-20:
+1 | let _ = f (Foo (5,1))
+                   ^^^^^
+Error: This expression has type "'a * 'b"
+       but an expression was expected of type "x:int * int"
+       A label "x" was expected
 |}]
 
 let _ = f (Foo (5,~x:1))
 [%%expect.error {|
-File "_", line 1, characters 15-23:
-Error: This expression has type 'a * x:'b
-       but an expression was expected of type x:int * int
-       A label x was expected
+Line 1, characters 15-23:
+1 | let _ = f (Foo (5,~x:1))
+                   ^^^^^^^^
+Error: This expression has type "'a * x:'b"
+       but an expression was expected of type "x:int * int"
+       A label "x" was expected
 |}]
 
 let _ = f (Foo (5,~y:1))
 [%%expect.error {|
-File "_", line 1, characters 15-23:
-Error: This expression has type 'a * y:'b
-       but an expression was expected of type x:int * int
-       A label x was expected
+Line 1, characters 15-23:
+1 | let _ = f (Foo (5,~y:1))
+                   ^^^^^^^^
+Error: This expression has type "'a * y:'b"
+       but an expression was expected of type "x:int * int"
+       A label "x" was expected
 |}]

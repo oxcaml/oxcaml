@@ -23,7 +23,10 @@ module B: sig val f: fpclass -> fpclass end =
   end
     ;;
 [%%expect.error {|
-File "_", lines 1-3, characters 2-5:
+Lines 2-4, characters 2-5:
+2 | ..struct
+3 |     let f A = FP_normal
+4 |   end
 Error: Signature mismatch:
        Modules do not match:
          sig val f : fpclass -> Stdlib.fpclass end
@@ -33,13 +36,13 @@ Error: Signature mismatch:
          val f : fpclass -> Stdlib.fpclass
        is not included in
          val f : fpclass -> fpclass
-       The type fpclass -> Stdlib.fpclass is not compatible with the type
-         fpclass -> fpclass
-       Type Stdlib.fpclass is not compatible with type fpclass
-       File "<phrase_2>", line 1, characters 14-39: Expected declaration
-       File "<phrase_2>", line 2, characters 8-9: Actual declaration
+       The type "fpclass -> Stdlib.fpclass" is not compatible with the type
+         "fpclass -> fpclass"
+       Type "Stdlib.fpclass" is not compatible with type "fpclass"
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 14-39:
-Warning 32 [unused-value-declaration]: unused value f.
+Line 1, characters 14-39:
+1 | module B: sig val f: fpclass -> fpclass end =
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^
+Warning 32 [unused-value-declaration]: unused value "f".
 |}]

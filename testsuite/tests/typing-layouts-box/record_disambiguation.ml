@@ -50,21 +50,27 @@ val x : r_box
 
 let x : r# box = #{ a = #1L; b = "x" }
 [%%expect.error {|
-File "_", line 1, characters 17-38:
+Line 1, characters 17-38:
+1 | let x : r# box = #{ a = #1L; b = "x" }
+                     ^^^^^^^^^^^^^^^^^^^^^
 Error: This unboxed record expression should be boxed instead,
-       the expected type is r
+       the expected type is "r"
 |}]
 
 type u = #{ c : int; d : string }
 let x : u box = { c = 1; d = "x" }
 [%%expect.error {|
-File "_", line 1, characters 16-34:
-Error: This expression should not be a record, the expected type is u box
+Line 1, characters 16-34:
+1 | let x : u box = { c = 1; d = "x" }
+                    ^^^^^^^^^^^^^^^^^^
+Error: This expression should not be a record, the expected type is "u box"
 |}]
 
 let x : u box = #{ c = 1; d = "x" }
 [%%expect.error {|
-File "_", line 1, characters 16-35:
+Line 1, characters 16-35:
+1 | let x : u box = #{ c = 1; d = "x" }
+                    ^^^^^^^^^^^^^^^^^^^
 Error: This expression should not be a unboxed record, the expected type is
-       u box
+       "u box"
 |}]

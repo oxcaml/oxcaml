@@ -11,7 +11,9 @@ type 'a non_float : value mod non_float
 
 type packed = P : 'a non_float -> packed [@@unboxed]
 [%%expect.warn {|
-File "_", line 1, characters 0-52:
+Line 1, characters 0-52:
+1 | type packed = P : 'a non_float -> packed [@@unboxed]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 187 [incompatible-with-upstream]: This type relies on OxCaml's extended separability checking
   and would not be accepted by upstream OCaml.
 |}]
@@ -48,7 +50,9 @@ type packed = P : 'a immediate -> packed [@@unboxed]
 
 type exists = E : ('a : value mod non_float) . 'a -> exists [@@unboxed]
 [%%expect.warn {|
-File "_", line 1, characters 0-71:
+Line 1, characters 0-71:
+1 | type exists = E : ('a : value mod non_float) . 'a -> exists [@@unboxed]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 187 [incompatible-with-upstream]: This type relies on OxCaml's extended separability checking
   and would not be accepted by upstream OCaml.
 |}]
@@ -75,7 +79,9 @@ type packed_void_with_bound =
 
 type exists_word = W : ('a : word) . 'a -> exists_word [@@unboxed]
 [%%expect.warn {|
-File "_", line 1, characters 0-66:
+Line 1, characters 0-66:
+1 | type exists_word = W : ('a : word) . 'a -> exists_word [@@unboxed]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 187 [incompatible-with-upstream]: This type relies on OxCaml's extended separability checking
   and would not be accepted by upstream OCaml.
 |}]

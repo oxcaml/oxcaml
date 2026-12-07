@@ -54,10 +54,12 @@ type t2_any3 = T2_any3 of t_any * t_value
 type 'a t1_constraint = T1_con of 'a constraint 'a = 'b t1_constraint'
 and 'b t1_constraint' = t_any
 [%%expect.error {|
-File "_", line 1, characters 0-29:
-Error: 
+Line 2, characters 0-29:
+2 | and 'b t1_constraint' = t_any
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error:
        The layout of 'b t1_constraint' is any
-         because of the definition of t_any at file "<phrase_1>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of 'b t1_constraint' must be representable
          because it instantiates an unannotated type parameter of t1_constraint.
 |}]
@@ -131,7 +133,9 @@ type t5 = ..
 
 type t5 += T5_1 of t_void
 [%%expect.error {|
-File "_", line 1, characters 11-25:
+Line 1, characters 11-25:
+1 | type t5 += T5_1 of t_void
+               ^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
@@ -140,13 +144,17 @@ type t5 += T5_3 of t_immediate
 
 type t5 += T5_4 of t_void * t_immediate
 [%%expect.error {|
-File "_", line 1, characters 11-39:
+Line 1, characters 11-39:
+1 | type t5 += T5_4 of t_void * t_immediate
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
 type t5 += T5_5 of t_immediate * t_value * t_void
 [%%expect.error {|
-File "_", line 1, characters 11-49:
+Line 1, characters 11-49:
+1 | type t5 += T5_5 of t_immediate * t_value * t_void
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
@@ -158,30 +166,36 @@ type t5 += T5_6 of t_value * t_immediate
 
 type t5 += T5_7 of t_any
 [%%expect.error {|
-File "_", line 1, characters 11-24:
+Line 1, characters 11-24:
+1 | type t5 += T5_7 of t_any
+               ^^^^^^^^^^^^^
 Error: Constructor argument types must have a representable layout.
        The layout of t_any is any
-         because of the definition of t_any at file "<phrase_1>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be representable
          because it's the type of an argument to an extension constructor.
 |}];;
 
 type t5 += T5_8 of t_immediate * t_any
 [%%expect.error {|
-File "_", line 1, characters 11-38:
+Line 1, characters 11-38:
+1 | type t5 += T5_8 of t_immediate * t_any
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Constructor argument types must have a representable layout.
        The layout of t_any is any
-         because of the definition of t_any at file "<phrase_1>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be representable
          because it's the type of an argument to an extension constructor.
 |}];;
 
 type t5 += T5_9 of t_any * t_value
 [%%expect.error {|
-File "_", line 1, characters 11-34:
+Line 1, characters 11-34:
+1 | type t5 += T5_9 of t_any * t_value
+               ^^^^^^^^^^^^^^^^^^^^^^^
 Error: Constructor argument types must have a representable layout.
        The layout of t_any is any
-         because of the definition of t_any at file "<phrase_1>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be representable
          because it's the type of an argument to an extension constructor.
 |}];;
@@ -191,13 +205,17 @@ type t5 += T5_12 of { x : t_immediate }
 
 type t5 += T5_13 of { x : t_void; y : t_immediate }
 [%%expect.error {|
-File "_", line 1, characters 11-51:
+Line 1, characters 11-51:
+1 | type t5 += T5_13 of { x : t_void; y : t_immediate }
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
 type t5 += T5_14 of { x : t_immediate; y : t_value; z : t_void }
 [%%expect.error {|
-File "_", line 1, characters 11-64:
+Line 1, characters 11-64:
+1 | type t5 += T5_14 of { x : t_immediate; y : t_value; z : t_void }
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
@@ -208,17 +226,21 @@ type t5 += T5_15 of { x : t_value; y : t_immediate; }
 
 type t5 += T5_16 of { x : t_void }
 [%%expect.error {|
-File "_", line 1, characters 11-34:
+Line 1, characters 11-34:
+1 | type t5 += T5_16 of { x : t_void }
+               ^^^^^^^^^^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
 
 type t5 += T5_17 of { x : t_immediate; y : t_any }
 [%%expect.error {|
-File "_", line 1, characters 39-48:
+Line 1, characters 39-48:
+1 | type t5 += T5_17 of { x : t_immediate; y : t_any }
+                                           ^^^^^^^^^
 Error: Record element types must have a representable layout.
        The layout of t_any is any
-         because of the definition of t_any at file "<phrase_1>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be representable
          because it is the type of field y of an extension constructor.
 |}];;
@@ -235,13 +257,15 @@ let f6 x =
 let f6' x =
   let { fld6 = fld6 } = x in S6 fld6;;
 [%%expect.error {|
-File "_", line 1, characters 32-36:
-Error: The value fld6 has type float but an expression was expected of type
-         ('a : immediate)
+Line 2, characters 32-36:
+2 |   let { fld6 = fld6 } = x in S6 fld6;;
+                                    ^^^^
+Error: The value "fld6" has type "float" but an expression was expected of type
+         "('a : immediate)"
        The layout of float is value
          because it is the primitive type float.
        But the layout of float must be a sublayout of value non_pointer
-         because of the definition of s6 at file "<phrase_51>", line 1, characters 0-35.
+         because of the definition of s6 at line 1, characters 0-35.
        Note: The layout of immediate is value non_pointer.
 |}];;
 
@@ -283,14 +307,16 @@ and t2 = Mk1 of t_void t | Mk2
 type 'a t8_5 = { x : 'a t8_6; y : string}
 and 'a t8_6 = 'a void_t;;
 [%%expect.error {|
-File "_", line 1, characters 21-28:
+Line 1, characters 21-28:
+1 | type 'a t8_5 = { x : 'a t8_6; y : string}
+                         ^^^^^^^
 Error: Layout mismatch in final type declaration consistency check.
        This is most often caused by the fact that type inference is not
        clever enough to propagate layouts through variables in different
        declarations. It is also not clever enough to produce a good error
        message, so we'll say this instead:
          The layout of 'a is void
-           because of the definition of void_t at file "<phrase_56>", line 1, characters 0-23.
+           because of the definition of void_t at line 1, characters 0-23.
          But the layout of 'a must be a value layout
            because it instantiates an unannotated type parameter of t8_5,
            chosen to have layout value.
@@ -302,7 +328,9 @@ type ('a : immediate) imm_t
 type 'a t10 = { x : 'a t10_2; y : string}
 and 'a t10_2 = 'a imm_t;;
 [%%expect.error {|
-File "_", line 1, characters 20-28:
+Line 1, characters 20-28:
+1 | type 'a t10 = { x : 'a t10_2; y : string}
+                        ^^^^^^^^
 Error: Layout mismatch in final type declaration consistency check.
        This is most often caused by the fact that type inference is not
        clever enough to propagate layouts through variables in different
@@ -312,7 +340,7 @@ Error: Layout mismatch in final type declaration consistency check.
            because it instantiates an unannotated type parameter of t10,
            chosen to have layout value.
          But the layout of 'a must be a sublayout of value non_pointer
-           because of the definition of imm_t at file "<phrase_60>", line 1, characters 0-27.
+           because of the definition of imm_t at line 1, characters 0-27.
          Note: The layout of immediate is value non_pointer.
        A good next step is to add a layout annotation on a parameter to
        the declaration where this error is reported.
@@ -321,7 +349,9 @@ Error: Layout mismatch in final type declaration consistency check.
 type 'a t = { x : ('b : void). 'b t -> 'b t }
             constraint 'a = float#
 [%%expect.error {|
-File "_", line 1, characters 18-43:
+Line 1, characters 18-43:
+1 | type 'a t = { x : ('b : void). 'b t -> 'b t }
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Layout mismatch in final type declaration consistency check.
        This is most often caused by the fact that type inference is not
        clever enough to propagate layouts through variables in different

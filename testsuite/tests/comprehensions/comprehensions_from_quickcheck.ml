@@ -153,8 +153,13 @@
    for f = -3 downto 2 and h in [1; 1; 2] and y = -1 to 1
    when k <> 0];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-15:
-Warning 26 [unused-var]: unused variable y.
+Lines 1-5, characters 0-15:
+1 | [(f, h, i, k, m, y)
+2 |    for k in [-2; 2; 2]
+3 |    for y = -3 downto -2 and m = 2 downto -1 and i = 2 downto -2
+4 |    for f = -3 downto 2 and h in [1; 1; 2] and y = -1 to 1
+5 |    when k <> 0]..
+Warning 26 [unused-var]: unused variable "y".
 |}]
 [%%expect.type {|
 
@@ -166,8 +171,13 @@ Warning 26 [unused-var]: unused variable y.
     for f = -3 downto 2 and h in [|1; 1; 2|] and y = -1 to 1
     when k <> 0|];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-17:
-Warning 26 [unused-var]: unused variable y.
+Lines 1-5, characters 0-17:
+1 | [|(f, h, i, k, m, y)
+2 |     for k in [|-2; 2; 2|]
+3 |     for y = -3 downto -2 and m = 2 downto -1 and i = 2 downto -2
+4 |     for f = -3 downto 2 and h in [|1; 1; 2|] and y = -1 to 1
+5 |     when k <> 0|]..
+Warning 26 [unused-var]: unused variable "y".
 |}]
 [%%expect.type {|
 
@@ -179,8 +189,13 @@ Warning 26 [unused-var]: unused variable y.
     for f = -3 downto 2 and h in [:1; 1; 2:] and y = -1 to 1
     when k <> 0:];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-17:
-Warning 26 [unused-var]: unused variable y.
+Lines 1-5, characters 0-17:
+1 | [:(f, h, i, k, m, y)
+2 |     for k in [:-2; 2; 2:]
+3 |     for y = -3 downto -2 and m = 2 downto -1 and i = 2 downto -2
+4 |     for f = -3 downto 2 and h in [:1; 1; 2:] and y = -1 to 1
+5 |     when k <> 0:]..
+Warning 26 [unused-var]: unused variable "y".
 |}]
 [%%expect.type {|
 
@@ -192,8 +207,13 @@ Warning 26 [unused-var]: unused variable y.
    for s = -3 to j
    when abs r mod 2 = 1];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-24:
-Warning 26 [unused-var]: unused variable r.
+Lines 1-5, characters 0-24:
+1 | [(d, j, r, s, w)
+2 |    for r = 2 downto 1 and w in [0; 3]
+3 |    for r in [-2; -3] and d = 0 downto 1 and j = 0 downto w
+4 |    for s = -3 to j
+5 |    when abs r mod 2 = 1]..
+Warning 26 [unused-var]: unused variable "r".
 |}]
 [%%expect.type {|
 
@@ -205,8 +225,13 @@ Warning 26 [unused-var]: unused variable r.
     for s = -3 to j
     when abs r mod 2 = 1|];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-26:
-Warning 26 [unused-var]: unused variable r.
+Lines 1-5, characters 0-26:
+1 | [|(d, j, r, s, w)
+2 |     for r = 2 downto 1 and w in [|0; 3|]
+3 |     for r in [|-2; -3|] and d = 0 downto 1 and j = 0 downto w
+4 |     for s = -3 to j
+5 |     when abs r mod 2 = 1|]..
+Warning 26 [unused-var]: unused variable "r".
 |}]
 [%%expect.type {|
 
@@ -218,8 +243,13 @@ Warning 26 [unused-var]: unused variable r.
     for s = -3 to j
     when abs r mod 2 = 1:];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-26:
-Warning 26 [unused-var]: unused variable r.
+Lines 1-5, characters 0-26:
+1 | [:(d, j, r, s, w)
+2 |     for r = 2 downto 1 and w in [:0; 3:]
+3 |     for r in [:-2; -3:] and d = 0 downto 1 and j = 0 downto w
+4 |     for s = -3 to j
+5 |     when abs r mod 2 = 1:]..
+Warning 26 [unused-var]: unused variable "r".
 |}]
 [%%expect.type {|
 
@@ -231,10 +261,15 @@ Warning 26 [unused-var]: unused variable r.
    when i < 0
    for k in []];;
 [%%expect.warn {|
-File "_", line 1, characters 7-8:
-Warning 26 [unused-var]: unused variable i.
-File "_", line 1, characters 45-46:
-Warning 26 [unused-var]: unused variable k.
+Line 2, characters 7-8:
+2 |    for i in [2; 2; -2; 1; 2] and r in [] and k in [-1]
+           ^
+Warning 26 [unused-var]: unused variable "i".
+
+Line 2, characters 45-46:
+2 |    for i in [2; 2; -2; 1; 2] and r in [] and k in [-1]
+                                                 ^
+Warning 26 [unused-var]: unused variable "k".
 |}]
 [%%expect.type {|
 
@@ -246,10 +281,15 @@ Warning 26 [unused-var]: unused variable k.
     when i < 0
     for k in [||]|];;
 [%%expect.warn {|
-File "_", line 1, characters 8-9:
-Warning 26 [unused-var]: unused variable i.
-File "_", line 1, characters 50-51:
-Warning 26 [unused-var]: unused variable k.
+Line 2, characters 8-9:
+2 |     for i in [|2; 2; -2; 1; 2|] and r in [||] and k in [|-1|]
+            ^
+Warning 26 [unused-var]: unused variable "i".
+
+Line 2, characters 50-51:
+2 |     for i in [|2; 2; -2; 1; 2|] and r in [||] and k in [|-1|]
+                                                      ^
+Warning 26 [unused-var]: unused variable "k".
 |}]
 [%%expect.type {|
 
@@ -261,10 +301,15 @@ Warning 26 [unused-var]: unused variable k.
     when i < 0
     for k in [::]:];;
 [%%expect.warn {|
-File "_", line 1, characters 8-9:
-Warning 26 [unused-var]: unused variable i.
-File "_", line 1, characters 50-51:
-Warning 26 [unused-var]: unused variable k.
+Line 2, characters 8-9:
+2 |     for i in [:2; 2; -2; 1; 2:] and r in [::] and k in [:-1:]
+            ^
+Warning 26 [unused-var]: unused variable "i".
+
+Line 2, characters 50-51:
+2 |     for i in [:2; 2; -2; 1; 2:] and r in [::] and k in [:-1:]
+                                                      ^
+Warning 26 [unused-var]: unused variable "k".
 |}]
 [%%expect.type {|
 
@@ -451,8 +496,14 @@ Warning 26 [unused-var]: unused variable k.
    when z < 0
    for w in [3; 3]];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-19:
-Warning 26 [unused-var]: unused variable z.
+Lines 1-6, characters 0-19:
+1 | [(g, l, w, z)
+2 |    for z = -1 downto -2
+3 |    for z = -1 downto 2 and l in [1; -2]
+4 |    for g = 1 downto 1
+5 |    when z < 0
+6 |    for w in [3; 3]]..
+Warning 26 [unused-var]: unused variable "z".
 |}]
 [%%expect.type {|
 
@@ -465,8 +516,14 @@ Warning 26 [unused-var]: unused variable z.
     when z < 0
     for w in [|3; 3|]|];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-23:
-Warning 26 [unused-var]: unused variable z.
+Lines 1-6, characters 0-23:
+1 | [|(g, l, w, z)
+2 |     for z = -1 downto -2
+3 |     for z = -1 downto 2 and l in [|1; -2|]
+4 |     for g = 1 downto 1
+5 |     when z < 0
+6 |     for w in [|3; 3|]|]..
+Warning 26 [unused-var]: unused variable "z".
 |}]
 [%%expect.type {|
 
@@ -479,8 +536,14 @@ Warning 26 [unused-var]: unused variable z.
     when z < 0
     for w in [:3; 3:]:];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-23:
-Warning 26 [unused-var]: unused variable z.
+Lines 1-6, characters 0-23:
+1 | [:(g, l, w, z)
+2 |     for z = -1 downto -2
+3 |     for z = -1 downto 2 and l in [:1; -2:]
+4 |     for g = 1 downto 1
+5 |     when z < 0
+6 |     for w in [:3; 3:]:]..
+Warning 26 [unused-var]: unused variable "z".
 |}]
 [%%expect.type {|
 
@@ -589,8 +652,10 @@ Warning 26 [unused-var]: unused variable z.
    for e = 0 downto 0 and m in [3; w; 2; -1; -2; s]
    for u = 1 to -2 and q in [3; e; -1]];;
 [%%expect.warn {|
-File "_", line 1, characters 7-8:
-Warning 26 [unused-var]: unused variable w.
+Line 2, characters 7-8:
+2 |    for w in [2; 3; 1] and p = -2 to 3
+           ^
+Warning 26 [unused-var]: unused variable "w".
 |}]
 [%%expect.type {|
 
@@ -603,8 +668,10 @@ Warning 26 [unused-var]: unused variable w.
     for e = 0 downto 0 and m in [|3; w; 2; -1; -2; s|]
     for u = 1 to -2 and q in [|3; e; -1|]|];;
 [%%expect.warn {|
-File "_", line 1, characters 8-9:
-Warning 26 [unused-var]: unused variable w.
+Line 2, characters 8-9:
+2 |     for w in [|2; 3; 1|] and p = -2 to 3
+            ^
+Warning 26 [unused-var]: unused variable "w".
 |}]
 [%%expect.type {|
 
@@ -617,8 +684,10 @@ Warning 26 [unused-var]: unused variable w.
     for e = 0 downto 0 and m in [:3; w; 2; -1; -2; s:]
     for u = 1 to -2 and q in [:3; e; -1:]:];;
 [%%expect.warn {|
-File "_", line 1, characters 8-9:
-Warning 26 [unused-var]: unused variable w.
+Line 2, characters 8-9:
+2 |     for w in [:2; 3; 1:] and p = -2 to 3
+            ^
+Warning 26 [unused-var]: unused variable "w".
 |}]
 [%%expect.type {|
 
@@ -629,8 +698,10 @@ Warning 26 [unused-var]: unused variable w.
    for i = 2 downto 3 and v in [2] and e = -2 to 1 and q in [2]
    for p = v downto 0];;
 [%%expect.warn {|
-File "_", line 1, characters 7-8:
-Warning 26 [unused-var]: unused variable p.
+Line 2, characters 7-8:
+2 |    for p in [-1; 2] and o = 1 downto 0
+           ^
+Warning 26 [unused-var]: unused variable "p".
 |}]
 [%%expect.type {|
 
@@ -641,8 +712,10 @@ Warning 26 [unused-var]: unused variable p.
     for i = 2 downto 3 and v in [|2|] and e = -2 to 1 and q in [|2|]
     for p = v downto 0|];;
 [%%expect.warn {|
-File "_", line 1, characters 8-9:
-Warning 26 [unused-var]: unused variable p.
+Line 2, characters 8-9:
+2 |     for p in [|-1; 2|] and o = 1 downto 0
+            ^
+Warning 26 [unused-var]: unused variable "p".
 |}]
 [%%expect.type {|
 
@@ -653,8 +726,10 @@ Warning 26 [unused-var]: unused variable p.
     for i = 2 downto 3 and v in [:2:] and e = -2 to 1 and q in [:2:]
     for p = v downto 0:];;
 [%%expect.warn {|
-File "_", line 1, characters 8-9:
-Warning 26 [unused-var]: unused variable p.
+Line 2, characters 8-9:
+2 |     for p in [:-1; 2:] and o = 1 downto 0
+            ^
+Warning 26 [unused-var]: unused variable "p".
 |}]
 [%%expect.type {|
 
@@ -833,10 +908,23 @@ Warning 26 [unused-var]: unused variable p.
    for e in [] and x in [0; 2]
    when u <> 0];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-15:
-Warning 26 [unused-var]: unused variable x.
-File "_", lines 1-5, characters 0-15:
-Warning 26 [unused-var]: unused variable e.
+Lines 1-6, characters 0-15:
+1 | [(d, e, k, u, x)
+2 |    for k in [1; -1; 1; -3] and u in [2; -1; 3; -2; -3; 2]
+3 |    for x = -3 downto k and d in [-2; 2; 0; 1]
+4 |    for e = 0 to 2
+5 |    for e in [] and x in [0; 2]
+6 |    when u <> 0]..
+Warning 26 [unused-var]: unused variable "x".
+
+Lines 1-6, characters 0-15:
+1 | [(d, e, k, u, x)
+2 |    for k in [1; -1; 1; -3] and u in [2; -1; 3; -2; -3; 2]
+3 |    for x = -3 downto k and d in [-2; 2; 0; 1]
+4 |    for e = 0 to 2
+5 |    for e in [] and x in [0; 2]
+6 |    when u <> 0]..
+Warning 26 [unused-var]: unused variable "e".
 |}]
 [%%expect.type {|
 
@@ -849,10 +937,23 @@ Warning 26 [unused-var]: unused variable e.
     for e in [||] and x in [|0; 2|]
     when u <> 0|];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-17:
-Warning 26 [unused-var]: unused variable x.
-File "_", lines 1-5, characters 0-17:
-Warning 26 [unused-var]: unused variable e.
+Lines 1-6, characters 0-17:
+1 | [|(d, e, k, u, x)
+2 |     for k in [|1; -1; 1; -3|] and u in [|2; -1; 3; -2; -3; 2|]
+3 |     for x = -3 downto k and d in [|-2; 2; 0; 1|]
+4 |     for e = 0 to 2
+5 |     for e in [||] and x in [|0; 2|]
+6 |     when u <> 0|]..
+Warning 26 [unused-var]: unused variable "x".
+
+Lines 1-6, characters 0-17:
+1 | [|(d, e, k, u, x)
+2 |     for k in [|1; -1; 1; -3|] and u in [|2; -1; 3; -2; -3; 2|]
+3 |     for x = -3 downto k and d in [|-2; 2; 0; 1|]
+4 |     for e = 0 to 2
+5 |     for e in [||] and x in [|0; 2|]
+6 |     when u <> 0|]..
+Warning 26 [unused-var]: unused variable "e".
 |}]
 [%%expect.type {|
 
@@ -865,10 +966,23 @@ Warning 26 [unused-var]: unused variable e.
     for e in [::] and x in [:0; 2:]
     when u <> 0:];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-17:
-Warning 26 [unused-var]: unused variable x.
-File "_", lines 1-5, characters 0-17:
-Warning 26 [unused-var]: unused variable e.
+Lines 1-6, characters 0-17:
+1 | [:(d, e, k, u, x)
+2 |     for k in [:1; -1; 1; -3:] and u in [:2; -1; 3; -2; -3; 2:]
+3 |     for x = -3 downto k and d in [:-2; 2; 0; 1:]
+4 |     for e = 0 to 2
+5 |     for e in [::] and x in [:0; 2:]
+6 |     when u <> 0:]..
+Warning 26 [unused-var]: unused variable "x".
+
+Lines 1-6, characters 0-17:
+1 | [:(d, e, k, u, x)
+2 |     for k in [:1; -1; 1; -3:] and u in [:2; -1; 3; -2; -3; 2:]
+3 |     for x = -3 downto k and d in [:-2; 2; 0; 1:]
+4 |     for e = 0 to 2
+5 |     for e in [::] and x in [:0; 2:]
+6 |     when u <> 0:]..
+Warning 26 [unused-var]: unused variable "e".
 |}]
 [%%expect.type {|
 
@@ -1210,8 +1324,10 @@ Warning 26 [unused-var]: unused variable e.
    for q in [-3; 3] and z = -3 downto -1
    when q <> 0];;
 [%%expect.warn {|
-File "_", line 1, characters 28-29:
-Warning 26 [unused-var]: unused variable z.
+Line 2, characters 28-29:
+2 |    for w = -1 downto -1 and z in [0; -1; -2; 2; -3; 1]
+                                ^
+Warning 26 [unused-var]: unused variable "z".
 |}]
 [%%expect.type {|
 
@@ -1222,8 +1338,10 @@ Warning 26 [unused-var]: unused variable z.
     for q in [|-3; 3|] and z = -3 downto -1
     when q <> 0|];;
 [%%expect.warn {|
-File "_", line 1, characters 29-30:
-Warning 26 [unused-var]: unused variable z.
+Line 2, characters 29-30:
+2 |     for w = -1 downto -1 and z in [|0; -1; -2; 2; -3; 1|]
+                                 ^
+Warning 26 [unused-var]: unused variable "z".
 |}]
 [%%expect.type {|
 
@@ -1234,8 +1352,10 @@ Warning 26 [unused-var]: unused variable z.
     for q in [:-3; 3:] and z = -3 downto -1
     when q <> 0:];;
 [%%expect.warn {|
-File "_", line 1, characters 29-30:
-Warning 26 [unused-var]: unused variable z.
+Line 2, characters 29-30:
+2 |     for w = -1 downto -1 and z in [:0; -1; -2; 2; -3; 1:]
+                                 ^
+Warning 26 [unused-var]: unused variable "z".
 |}]
 [%%expect.type {|
 
@@ -1491,8 +1611,10 @@ Warning 26 [unused-var]: unused variable z.
    for f in [2; -1; 3; 0; -2; -3; 1] and y in [p; 2; 3; -2]
    when abs f mod 2 = 0];;
 [%%expect.warn {|
-File "_", line 1, characters 7-8:
-Warning 26 [unused-var]: unused variable t.
+Line 2, characters 7-8:
+2 |    for t in [2; 1; 1; 3; 3; -2] and p in [0; 3]
+           ^
+Warning 26 [unused-var]: unused variable "t".
 |}]
 [%%expect.type {|
 
@@ -1505,8 +1627,10 @@ Warning 26 [unused-var]: unused variable t.
     for f in [|2; -1; 3; 0; -2; -3; 1|] and y in [|p; 2; 3; -2|]
     when abs f mod 2 = 0|];;
 [%%expect.warn {|
-File "_", line 1, characters 8-9:
-Warning 26 [unused-var]: unused variable t.
+Line 2, characters 8-9:
+2 |     for t in [|2; 1; 1; 3; 3; -2|] and p in [|0; 3|]
+            ^
+Warning 26 [unused-var]: unused variable "t".
 |}]
 [%%expect.type {|
 
@@ -1519,8 +1643,10 @@ Warning 26 [unused-var]: unused variable t.
     for f in [:2; -1; 3; 0; -2; -3; 1:] and y in [:p; 2; 3; -2:]
     when abs f mod 2 = 0:];;
 [%%expect.warn {|
-File "_", line 1, characters 8-9:
-Warning 26 [unused-var]: unused variable t.
+Line 2, characters 8-9:
+2 |     for t in [:2; 1; 1; 3; 3; -2:] and p in [:0; 3:]
+            ^
+Warning 26 [unused-var]: unused variable "t".
 |}]
 [%%expect.type {|
 
@@ -1723,8 +1849,14 @@ Warning 26 [unused-var]: unused variable t.
    for i = 2 downto q
    for k in [2] and t = 3 to -3];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-32:
-Warning 26 [unused-var]: unused variable p.
+Lines 1-6, characters 0-32:
+1 | [(i, k, p, q, t, v)
+2 |    for v = 2 downto -2 and p = 2 downto -1
+3 |    for p = 0 to -2
+4 |    for q in [3; -2; 3; -3]
+5 |    for i = 2 downto q
+6 |    for k in [2] and t = 3 to -3]..
+Warning 26 [unused-var]: unused variable "p".
 |}]
 [%%expect.type {|
 
@@ -1737,8 +1869,14 @@ Warning 26 [unused-var]: unused variable p.
     for i = 2 downto q
     for k in [|2|] and t = 3 to -3|];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-36:
-Warning 26 [unused-var]: unused variable p.
+Lines 1-6, characters 0-36:
+1 | [|(i, k, p, q, t, v)
+2 |     for v = 2 downto -2 and p = 2 downto -1
+3 |     for p = 0 to -2
+4 |     for q in [|3; -2; 3; -3|]
+5 |     for i = 2 downto q
+6 |     for k in [|2|] and t = 3 to -3|]..
+Warning 26 [unused-var]: unused variable "p".
 |}]
 [%%expect.type {|
 
@@ -1751,8 +1889,14 @@ Warning 26 [unused-var]: unused variable p.
     for i = 2 downto q
     for k in [:2:] and t = 3 to -3:];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-36:
-Warning 26 [unused-var]: unused variable p.
+Lines 1-6, characters 0-36:
+1 | [:(i, k, p, q, t, v)
+2 |     for v = 2 downto -2 and p = 2 downto -1
+3 |     for p = 0 to -2
+4 |     for q in [:3; -2; 3; -3:]
+5 |     for i = 2 downto q
+6 |     for k in [:2:] and t = 3 to -3:]..
+Warning 26 [unused-var]: unused variable "p".
 |}]
 [%%expect.type {|
 
@@ -2812,8 +2956,13 @@ Warning 26 [unused-var]: unused variable p.
     for a in [|2; o; 1; 3|]
     for v = 3 downto 2 and c in [|2; 1; 1; 1|] and p in [|-1; 1; -2; -2|]|];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-75:
-Warning 26 [unused-var]: unused variable p.
+Lines 1-5, characters 0-75:
+1 | [|(a, c, g, o, p, v)
+2 |     for o in [|-2; -2; -2; 2; 0; 0; 3|]
+3 |     for p = -3 downto -1 and _ in [|0; 1; o; 1; -2|] and g in [|2; -3; -3; 3|]
+4 |     for a in [|2; o; 1; 3|]
+5 |     for v = 3 downto 2 and c in [|2; 1; 1; 1|] and p in [|-1; 1; -2; -2|]|]..
+Warning 26 [unused-var]: unused variable "p".
 |}]
 [%%expect.type {|
 
@@ -2825,8 +2974,13 @@ Warning 26 [unused-var]: unused variable p.
     for a in [:2; o; 1; 3:]
     for v = 3 downto 2 and c in [:2; 1; 1; 1:] and p in [:-1; 1; -2; -2:]:];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-75:
-Warning 26 [unused-var]: unused variable p.
+Lines 1-5, characters 0-75:
+1 | [:(a, c, g, o, p, v)
+2 |     for o in [:-2; -2; -2; 2; 0; 0; 3:]
+3 |     for p = -3 downto -1 and _ in [:0; 1; o; 1; -2:] and g in [:2; -3; -3; 3:]
+4 |     for a in [:2; o; 1; 3:]
+5 |     for v = 3 downto 2 and c in [:2; 1; 1; 1:] and p in [:-1; 1; -2; -2:]:]..
+Warning 26 [unused-var]: unused variable "p".
 |}]
 [%%expect.type {|
 
@@ -2891,8 +3045,10 @@ Warning 26 [unused-var]: unused variable p.
    for _ in [3; -1; 3] and a = -2 to -3 and u in [-1; 1; -3; 2; 1; 1; -3]
    for q = 2 to -3 and u = 3 to -1 and z in [0]];;
 [%%expect.warn {|
-File "_", line 2, characters 44-45:
-Warning 26 [unused-var]: unused variable u.
+Line 3, characters 44-45:
+3 |    for _ in [3; -1; 3] and a = -2 to -3 and u in [-1; 1; -3; 2; 1; 1; -3]
+                                                ^
+Warning 26 [unused-var]: unused variable "u".
 |}]
 [%%expect.type {|
 
@@ -2903,8 +3059,10 @@ Warning 26 [unused-var]: unused variable u.
     for _ in [|3; -1; 3|] and a = -2 to -3 and u in [|-1; 1; -3; 2; 1; 1; -3|]
     for q = 2 to -3 and u = 3 to -1 and z in [|0|]|];;
 [%%expect.warn {|
-File "_", line 2, characters 47-48:
-Warning 26 [unused-var]: unused variable u.
+Line 3, characters 47-48:
+3 |     for _ in [|3; -1; 3|] and a = -2 to -3 and u in [|-1; 1; -3; 2; 1; 1; -3|]
+                                                   ^
+Warning 26 [unused-var]: unused variable "u".
 |}]
 [%%expect.type {|
 
@@ -2915,8 +3073,10 @@ Warning 26 [unused-var]: unused variable u.
     for _ in [:3; -1; 3:] and a = -2 to -3 and u in [:-1; 1; -3; 2; 1; 1; -3:]
     for q = 2 to -3 and u = 3 to -1 and z in [:0:]:];;
 [%%expect.warn {|
-File "_", line 2, characters 47-48:
-Warning 26 [unused-var]: unused variable u.
+Line 3, characters 47-48:
+3 |     for _ in [:3; -1; 3:] and a = -2 to -3 and u in [:-1; 1; -3; 2; 1; 1; -3:]
+                                                   ^
+Warning 26 [unused-var]: unused variable "u".
 |}]
 [%%expect.type {|
 
@@ -2958,8 +3118,10 @@ Warning 26 [unused-var]: unused variable u.
    for _ in [-3; 3; -3; 0]
    and c in [1; -1; -1; d; 2; 1]];;
 [%%expect.warn {|
-File "_", line 5, characters 7-8:
-Warning 26 [unused-var]: unused variable c.
+Line 6, characters 7-8:
+6 |    and c in [1]
+           ^
+Warning 26 [unused-var]: unused variable "c".
 |}]
 [%%expect.type {|
 
@@ -2974,8 +3136,10 @@ Warning 26 [unused-var]: unused variable c.
     for _ in [|-3; 3; -3; 0|]
     and c in [|1; -1; -1; d; 2; 1|]|];;
 [%%expect.warn {|
-File "_", line 5, characters 8-9:
-Warning 26 [unused-var]: unused variable c.
+Line 6, characters 8-9:
+6 |     and c in [|1|]
+            ^
+Warning 26 [unused-var]: unused variable "c".
 |}]
 [%%expect.type {|
 
@@ -2990,8 +3154,10 @@ Warning 26 [unused-var]: unused variable c.
     for _ in [:-3; 3; -3; 0:]
     and c in [:1; -1; -1; d; 2; 1:]:];;
 [%%expect.warn {|
-File "_", line 5, characters 8-9:
-Warning 26 [unused-var]: unused variable c.
+Line 6, characters 8-9:
+6 |     and c in [:1:]
+            ^
+Warning 26 [unused-var]: unused variable "c".
 |}]
 [%%expect.type {|
 
@@ -3204,8 +3370,10 @@ Warning 26 [unused-var]: unused variable c.
    for f in [3; 1; 3]
    when abs n mod 2 = 1];;
 [%%expect.warn {|
-File "_", line 1, characters 7-8:
-Warning 26 [unused-var]: unused variable f.
+Line 2, characters 7-8:
+2 |    for f in [0; 0] and e in [-2; 2; -1; 0; 0]
+           ^
+Warning 26 [unused-var]: unused variable "f".
 |}]
 [%%expect.type {|
 
@@ -3217,8 +3385,10 @@ Warning 26 [unused-var]: unused variable f.
     for f in [|3; 1; 3|]
     when abs n mod 2 = 1|];;
 [%%expect.warn {|
-File "_", line 1, characters 8-9:
-Warning 26 [unused-var]: unused variable f.
+Line 2, characters 8-9:
+2 |     for f in [|0; 0|] and e in [|-2; 2; -1; 0; 0|]
+            ^
+Warning 26 [unused-var]: unused variable "f".
 |}]
 [%%expect.type {|
 
@@ -3230,8 +3400,10 @@ Warning 26 [unused-var]: unused variable f.
     for f in [:3; 1; 3:]
     when abs n mod 2 = 1:];;
 [%%expect.warn {|
-File "_", line 1, characters 8-9:
-Warning 26 [unused-var]: unused variable f.
+Line 2, characters 8-9:
+2 |     for f in [:0; 0:] and e in [:-2; 2; -1; 0; 0:]
+            ^
+Warning 26 [unused-var]: unused variable "f".
 |}]
 [%%expect.type {|
 
@@ -3319,8 +3491,10 @@ Warning 26 [unused-var]: unused variable f.
    when x < 0
    for i = 3 to -2];;
 [%%expect.warn {|
-File "_", line 1, characters 36-37:
-Warning 26 [unused-var]: unused variable i.
+Line 2, characters 36-37:
+2 |    for x in [0; 0; 3; 0; 1; -3] and i in [3; 1; 0; -2; -1; 0; 3]
+                                        ^
+Warning 26 [unused-var]: unused variable "i".
 |}]
 [%%expect.type {|
 
@@ -3333,8 +3507,10 @@ Warning 26 [unused-var]: unused variable i.
     when x < 0
     for i = 3 to -2|];;
 [%%expect.warn {|
-File "_", line 1, characters 39-40:
-Warning 26 [unused-var]: unused variable i.
+Line 2, characters 39-40:
+2 |     for x in [|0; 0; 3; 0; 1; -3|] and i in [|3; 1; 0; -2; -1; 0; 3|]
+                                           ^
+Warning 26 [unused-var]: unused variable "i".
 |}]
 [%%expect.type {|
 
@@ -3347,8 +3523,10 @@ Warning 26 [unused-var]: unused variable i.
     when x < 0
     for i = 3 to -2:];;
 [%%expect.warn {|
-File "_", line 1, characters 39-40:
-Warning 26 [unused-var]: unused variable i.
+Line 2, characters 39-40:
+2 |     for x in [:0; 0; 3; 0; 1; -3:] and i in [:3; 1; 0; -2; -1; 0; 3:]
+                                           ^
+Warning 26 [unused-var]: unused variable "i".
 |}]
 [%%expect.type {|
 
@@ -3489,8 +3667,10 @@ Warning 26 [unused-var]: unused variable i.
    for y in [] and x = 2 to 0 and o in [-1]
    for p in [-2; y; -3; -1; 1; -3] and v in [3; -3] and t = 2 downto -1];;
 [%%expect.warn {|
-File "_", line 2, characters 45-46:
-Warning 26 [unused-var]: unused variable y.
+Line 3, characters 45-46:
+3 |    for q in [2; -1] and e in [-1; 2; -2] and y in [1; q]
+                                                 ^
+Warning 26 [unused-var]: unused variable "y".
 |}]
 [%%expect.type {|
 
@@ -3502,8 +3682,10 @@ Warning 26 [unused-var]: unused variable y.
     for y in [||] and x = 2 to 0 and o in [|-1|]
     for p in [|-2; y; -3; -1; 1; -3|] and v in [|3; -3|] and t = 2 downto -1|];;
 [%%expect.warn {|
-File "_", line 2, characters 50-51:
-Warning 26 [unused-var]: unused variable y.
+Line 3, characters 50-51:
+3 |     for q in [|2; -1|] and e in [|-1; 2; -2|] and y in [|1; q|]
+                                                      ^
+Warning 26 [unused-var]: unused variable "y".
 |}]
 [%%expect.type {|
 
@@ -3515,8 +3697,10 @@ Warning 26 [unused-var]: unused variable y.
     for y in [::] and x = 2 to 0 and o in [:-1:]
     for p in [:-2; y; -3; -1; 1; -3:] and v in [:3; -3:] and t = 2 downto -1:];;
 [%%expect.warn {|
-File "_", line 2, characters 50-51:
-Warning 26 [unused-var]: unused variable y.
+Line 3, characters 50-51:
+3 |     for q in [:2; -1:] and e in [:-1; 2; -2:] and y in [:1; q:]
+                                                      ^
+Warning 26 [unused-var]: unused variable "y".
 |}]
 [%%expect.type {|
 
@@ -3667,8 +3851,12 @@ Warning 26 [unused-var]: unused variable y.
    for h = 0 to -3 and a in [1; 0; 0; 3; 2]
    for n = -1 to -3 and e in [1; -3; -1; -3] and j = 2 downto -2];;
 [%%expect.warn {|
-File "_", lines 1-3, characters 0-65:
-Warning 26 [unused-var]: unused variable e.
+Lines 1-4, characters 0-65:
+1 | [(a, e, h, j, m, n)
+2 |    for m in [0; 1; -3; 2; 1] and e = 0 downto -1
+3 |    for h = 0 to -3 and a in [1; 0; 0; 3; 2]
+4 |    for n = -1 to -3 and e in [1; -3; -1; -3] and j = 2 downto -2]..
+Warning 26 [unused-var]: unused variable "e".
 |}]
 [%%expect.type {|
 
@@ -3679,8 +3867,12 @@ Warning 26 [unused-var]: unused variable e.
     for h = 0 to -3 and a in [|1; 0; 0; 3; 2|]
     for n = -1 to -3 and e in [|1; -3; -1; -3|] and j = 2 downto -2|];;
 [%%expect.warn {|
-File "_", lines 1-3, characters 0-69:
-Warning 26 [unused-var]: unused variable e.
+Lines 1-4, characters 0-69:
+1 | [|(a, e, h, j, m, n)
+2 |     for m in [|0; 1; -3; 2; 1|] and e = 0 downto -1
+3 |     for h = 0 to -3 and a in [|1; 0; 0; 3; 2|]
+4 |     for n = -1 to -3 and e in [|1; -3; -1; -3|] and j = 2 downto -2|]..
+Warning 26 [unused-var]: unused variable "e".
 |}]
 [%%expect.type {|
 
@@ -3691,8 +3883,12 @@ Warning 26 [unused-var]: unused variable e.
     for h = 0 to -3 and a in [:1; 0; 0; 3; 2:]
     for n = -1 to -3 and e in [:1; -3; -1; -3:] and j = 2 downto -2:];;
 [%%expect.warn {|
-File "_", lines 1-3, characters 0-69:
-Warning 26 [unused-var]: unused variable e.
+Lines 1-4, characters 0-69:
+1 | [:(a, e, h, j, m, n)
+2 |     for m in [:0; 1; -3; 2; 1:] and e = 0 downto -1
+3 |     for h = 0 to -3 and a in [:1; 0; 0; 3; 2:]
+4 |     for n = -1 to -3 and e in [:1; -3; -1; -3:] and j = 2 downto -2:]..
+Warning 26 [unused-var]: unused variable "e".
 |}]
 [%%expect.type {|
 
@@ -3870,8 +4066,14 @@ Warning 26 [unused-var]: unused variable e.
    for l = 0 to -2 and u = 1 downto 1
    for _ = p to 0 and y = -2 downto 2];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-38:
-Warning 26 [unused-var]: unused variable y.
+Lines 1-6, characters 0-38:
+1 | [(c, l, m, p, u, y)
+2 |    for c in [-3; -2; 0; -2; 1; 0; -1] and p in [-2; 3; -2; 2; 0; 0]
+3 |    for y = 1 to 0
+4 |    for _ in [2; -2; p; 2; 3] and m = p downto -1
+5 |    for l = 0 to -2 and u = 1 downto 1
+6 |    for _ = p to 0 and y = -2 downto 2]..
+Warning 26 [unused-var]: unused variable "y".
 |}]
 [%%expect.type {|
 
@@ -3884,8 +4086,14 @@ Warning 26 [unused-var]: unused variable y.
     for l = 0 to -2 and u = 1 downto 1
     for _ = p to 0 and y = -2 downto 2|];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-40:
-Warning 26 [unused-var]: unused variable y.
+Lines 1-6, characters 0-40:
+1 | [|(c, l, m, p, u, y)
+2 |     for c in [|-3; -2; 0; -2; 1; 0; -1|] and p in [|-2; 3; -2; 2; 0; 0|]
+3 |     for y = 1 to 0
+4 |     for _ in [|2; -2; p; 2; 3|] and m = p downto -1
+5 |     for l = 0 to -2 and u = 1 downto 1
+6 |     for _ = p to 0 and y = -2 downto 2|]..
+Warning 26 [unused-var]: unused variable "y".
 |}]
 [%%expect.type {|
 
@@ -3898,8 +4106,14 @@ Warning 26 [unused-var]: unused variable y.
     for l = 0 to -2 and u = 1 downto 1
     for _ = p to 0 and y = -2 downto 2:];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-40:
-Warning 26 [unused-var]: unused variable y.
+Lines 1-6, characters 0-40:
+1 | [:(c, l, m, p, u, y)
+2 |     for c in [:-3; -2; 0; -2; 1; 0; -1:] and p in [:-2; 3; -2; 2; 0; 0:]
+3 |     for y = 1 to 0
+4 |     for _ in [:2; -2; p; 2; 3:] and m = p downto -1
+5 |     for l = 0 to -2 and u = 1 downto 1
+6 |     for _ = p to 0 and y = -2 downto 2:]..
+Warning 26 [unused-var]: unused variable "y".
 |}]
 [%%expect.type {|
 
@@ -3957,8 +4171,14 @@ Warning 26 [unused-var]: unused variable y.
    when abs b mod 2 = 1
    for r = 2 downto -2];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-23:
-Warning 26 [unused-var]: unused variable r.
+Lines 1-6, characters 0-23:
+1 | [(b, k, p, r, x)
+2 |    for x = -2 downto -3 and b = -3 to -1
+3 |    for p in [] and k in [-3; x; 0; -1; -2]
+4 |    for r = -3 downto 0
+5 |    when abs b mod 2 = 1
+6 |    for r = 2 downto -2]..
+Warning 26 [unused-var]: unused variable "r".
 |}]
 [%%expect.type {|
 
@@ -3971,8 +4191,14 @@ Warning 26 [unused-var]: unused variable r.
     when abs b mod 2 = 1
     for r = 2 downto -2|];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-25:
-Warning 26 [unused-var]: unused variable r.
+Lines 1-6, characters 0-25:
+1 | [|(b, k, p, r, x)
+2 |     for x = -2 downto -3 and b = -3 to -1
+3 |     for p in [||] and k in [|-3; x; 0; -1; -2|]
+4 |     for r = -3 downto 0
+5 |     when abs b mod 2 = 1
+6 |     for r = 2 downto -2|]..
+Warning 26 [unused-var]: unused variable "r".
 |}]
 [%%expect.type {|
 
@@ -3985,8 +4211,14 @@ Warning 26 [unused-var]: unused variable r.
     when abs b mod 2 = 1
     for r = 2 downto -2:];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-25:
-Warning 26 [unused-var]: unused variable r.
+Lines 1-6, characters 0-25:
+1 | [:(b, k, p, r, x)
+2 |     for x = -2 downto -3 and b = -3 to -1
+3 |     for p in [::] and k in [:-3; x; 0; -1; -2:]
+4 |     for r = -3 downto 0
+5 |     when abs b mod 2 = 1
+6 |     for r = 2 downto -2:]..
+Warning 26 [unused-var]: unused variable "r".
 |}]
 [%%expect.type {|
 
@@ -3998,8 +4230,13 @@ Warning 26 [unused-var]: unused variable r.
    for u in [3; 2; 3; 3; -1; -3] and n in [-3; 3; 1; f] and w in [-1; f]
    for v in [0; -1; -3] and l = -2 to f and t = 0 downto f];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-59:
-Warning 26 [unused-var]: unused variable n.
+Lines 1-5, characters 0-59:
+1 | [(f, h, l, n, r, t, u, v, w)
+2 |    for w = 0 to 3 and h in [1] and v = 1 downto -3
+3 |    for f in [0; -3; 2; 3; v; w; v] and n = -2 downto 0 and r = -3 to -3
+4 |    for u in [3; 2; 3; 3; -1; -3] and n in [-3; 3; 1; f] and w in [-1; f]
+5 |    for v in [0; -1; -3] and l = -2 to f and t = 0 downto f]..
+Warning 26 [unused-var]: unused variable "n".
 |}]
 [%%expect.type {|
 
@@ -4011,8 +4248,13 @@ Warning 26 [unused-var]: unused variable n.
     for u in [|3; 2; 3; 3; -1; -3|] and n in [|-3; 3; 1; f|] and w in [|-1; f|]
     for v in [|0; -1; -3|] and l = -2 to f and t = 0 downto f|];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-63:
-Warning 26 [unused-var]: unused variable n.
+Lines 1-5, characters 0-63:
+1 | [|(f, h, l, n, r, t, u, v, w)
+2 |     for w = 0 to 3 and h in [|1|] and v = 1 downto -3
+3 |     for f in [|0; -3; 2; 3; v; w; v|] and n = -2 downto 0 and r = -3 to -3
+4 |     for u in [|3; 2; 3; 3; -1; -3|] and n in [|-3; 3; 1; f|] and w in [|-1; f|]
+5 |     for v in [|0; -1; -3|] and l = -2 to f and t = 0 downto f|]..
+Warning 26 [unused-var]: unused variable "n".
 |}]
 [%%expect.type {|
 
@@ -4024,8 +4266,13 @@ Warning 26 [unused-var]: unused variable n.
     for u in [:3; 2; 3; 3; -1; -3:] and n in [:-3; 3; 1; f:] and w in [:-1; f:]
     for v in [:0; -1; -3:] and l = -2 to f and t = 0 downto f:];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-63:
-Warning 26 [unused-var]: unused variable n.
+Lines 1-5, characters 0-63:
+1 | [:(f, h, l, n, r, t, u, v, w)
+2 |     for w = 0 to 3 and h in [:1:] and v = 1 downto -3
+3 |     for f in [:0; -3; 2; 3; v; w; v:] and n = -2 downto 0 and r = -3 to -3
+4 |     for u in [:3; 2; 3; 3; -1; -3:] and n in [:-3; 3; 1; f:] and w in [:-1; f:]
+5 |     for v in [:0; -1; -3:] and l = -2 to f and t = 0 downto f:]..
+Warning 26 [unused-var]: unused variable "n".
 |}]
 [%%expect.type {|
 
@@ -4255,8 +4502,11 @@ Warning 26 [unused-var]: unused variable n.
    for i = -3 to 2
    for x = -3 to -2 and m = -1 downto 0 and i in [3; -1; -2] and o = 1 to -1];;
 [%%expect.warn {|
-File "_", lines 1-2, characters 0-77:
-Warning 26 [unused-var]: unused variable i.
+Lines 1-3, characters 0-77:
+1 | [(i, m, o, x)
+2 |    for i = -3 to 2
+3 |    for x = -3 to -2 and m = -1 downto 0 and i in [3; -1; -2] and o = 1 to -1]..
+Warning 26 [unused-var]: unused variable "i".
 |}]
 [%%expect.type {|
 
@@ -4280,8 +4530,10 @@ Warning 26 [unused-var]: unused variable i.
    for a in [-3; 2; 2; -1; 1] and p = -1 to 0
    for w = -2 downto 3];;
 [%%expect.warn {|
-File "_", line 2, characters 23-24:
-Warning 26 [unused-var]: unused variable a.
+Line 3, characters 23-24:
+3 |    for d = -2 to 1 and a in [0; 2; -3; -2; 3; -1; 1] and y = 1 to w
+                           ^
+Warning 26 [unused-var]: unused variable "a".
 |}]
 [%%expect.type {|
 
@@ -4293,8 +4545,10 @@ Warning 26 [unused-var]: unused variable a.
     for a in [|-3; 2; 2; -1; 1|] and p = -1 to 0
     for w = -2 downto 3|];;
 [%%expect.warn {|
-File "_", line 2, characters 24-25:
-Warning 26 [unused-var]: unused variable a.
+Line 3, characters 24-25:
+3 |     for d = -2 to 1 and a in [|0; 2; -3; -2; 3; -1; 1|] and y = 1 to w
+                            ^
+Warning 26 [unused-var]: unused variable "a".
 |}]
 [%%expect.type {|
 
@@ -4306,8 +4560,10 @@ Warning 26 [unused-var]: unused variable a.
     for a in [:-3; 2; 2; -1; 1:] and p = -1 to 0
     for w = -2 downto 3:];;
 [%%expect.warn {|
-File "_", line 2, characters 24-25:
-Warning 26 [unused-var]: unused variable a.
+Line 3, characters 24-25:
+3 |     for d = -2 to 1 and a in [:0; 2; -3; -2; 3; -1; 1:] and y = 1 to w
+                            ^
+Warning 26 [unused-var]: unused variable "a".
 |}]
 [%%expect.type {|
 
@@ -4520,8 +4776,13 @@ Warning 26 [unused-var]: unused variable a.
    for _ in [0] and s = 1 to 2
    for s = 2 downto -3 and m = 3 to -1 and b = -3 to 3];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-55:
-Warning 26 [unused-var]: unused variable s.
+Lines 1-5, characters 0-55:
+1 | [(b, m, s)
+2 |    for m in [3; 1; -1]
+3 |    when m < 0
+4 |    for _ in [0] and s = 1 to 2
+5 |    for s = 2 downto -3 and m = 3 to -1 and b = -3 to 3]..
+Warning 26 [unused-var]: unused variable "s".
 |}]
 [%%expect.type {|
 
@@ -4533,8 +4794,13 @@ Warning 26 [unused-var]: unused variable s.
     for _ in [|0|] and s = 1 to 2
     for s = 2 downto -3 and m = 3 to -1 and b = -3 to 3|];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-57:
-Warning 26 [unused-var]: unused variable s.
+Lines 1-5, characters 0-57:
+1 | [|(b, m, s)
+2 |     for m in [|3; 1; -1|]
+3 |     when m < 0
+4 |     for _ in [|0|] and s = 1 to 2
+5 |     for s = 2 downto -3 and m = 3 to -1 and b = -3 to 3|]..
+Warning 26 [unused-var]: unused variable "s".
 |}]
 [%%expect.type {|
 
@@ -4546,8 +4812,13 @@ Warning 26 [unused-var]: unused variable s.
     for _ in [:0:] and s = 1 to 2
     for s = 2 downto -3 and m = 3 to -1 and b = -3 to 3:];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-57:
-Warning 26 [unused-var]: unused variable s.
+Lines 1-5, characters 0-57:
+1 | [:(b, m, s)
+2 |     for m in [:3; 1; -1:]
+3 |     when m < 0
+4 |     for _ in [:0:] and s = 1 to 2
+5 |     for s = 2 downto -3 and m = 3 to -1 and b = -3 to 3:]..
+Warning 26 [unused-var]: unused variable "s".
 |}]
 [%%expect.type {|
 
@@ -4560,12 +4831,28 @@ Warning 26 [unused-var]: unused variable s.
    for j in [2; -2; -3; 1; x; 0] and g = -3 to -2
    for y in [c; 1]];;
 [%%expect.warn {|
-File "_", line 1, characters 7-8:
-Warning 26 [unused-var]: unused variable j.
-File "_", lines 1-5, characters 0-19:
-Warning 26 [unused-var]: unused variable y.
-File "_", lines 1-5, characters 0-19:
-Warning 26 [unused-var]: unused variable y.
+Line 2, characters 7-8:
+2 |    for j in [-3; 0; -1; -3; 3; 2; -3] and t in [3]
+           ^
+Warning 26 [unused-var]: unused variable "j".
+
+Lines 1-6, characters 0-19:
+1 | [(c, g, j, t, x, y)
+2 |    for j in [-3; 0; -1; -3; 3; 2; -3] and t in [3]
+3 |    for c = 0 downto 3 and y = 3 to 3
+4 |    for x = -2 to 2 and y = -1 downto -2
+5 |    for j in [2; -2; -3; 1; x; 0] and g = -3 to -2
+6 |    for y in [c; 1]]..
+Warning 26 [unused-var]: unused variable "y".
+
+Lines 1-6, characters 0-19:
+1 | [(c, g, j, t, x, y)
+2 |    for j in [-3; 0; -1; -3; 3; 2; -3] and t in [3]
+3 |    for c = 0 downto 3 and y = 3 to 3
+4 |    for x = -2 to 2 and y = -1 downto -2
+5 |    for j in [2; -2; -3; 1; x; 0] and g = -3 to -2
+6 |    for y in [c; 1]]..
+Warning 26 [unused-var]: unused variable "y".
 |}]
 [%%expect.type {|
 
@@ -4578,12 +4865,28 @@ Warning 26 [unused-var]: unused variable y.
     for j in [|2; -2; -3; 1; x; 0|] and g = -3 to -2
     for y in [|c; 1|]|];;
 [%%expect.warn {|
-File "_", line 1, characters 8-9:
-Warning 26 [unused-var]: unused variable j.
-File "_", lines 1-5, characters 0-23:
-Warning 26 [unused-var]: unused variable y.
-File "_", lines 1-5, characters 0-23:
-Warning 26 [unused-var]: unused variable y.
+Line 2, characters 8-9:
+2 |     for j in [|-3; 0; -1; -3; 3; 2; -3|] and t in [|3|]
+            ^
+Warning 26 [unused-var]: unused variable "j".
+
+Lines 1-6, characters 0-23:
+1 | [|(c, g, j, t, x, y)
+2 |     for j in [|-3; 0; -1; -3; 3; 2; -3|] and t in [|3|]
+3 |     for c = 0 downto 3 and y = 3 to 3
+4 |     for x = -2 to 2 and y = -1 downto -2
+5 |     for j in [|2; -2; -3; 1; x; 0|] and g = -3 to -2
+6 |     for y in [|c; 1|]|]..
+Warning 26 [unused-var]: unused variable "y".
+
+Lines 1-6, characters 0-23:
+1 | [|(c, g, j, t, x, y)
+2 |     for j in [|-3; 0; -1; -3; 3; 2; -3|] and t in [|3|]
+3 |     for c = 0 downto 3 and y = 3 to 3
+4 |     for x = -2 to 2 and y = -1 downto -2
+5 |     for j in [|2; -2; -3; 1; x; 0|] and g = -3 to -2
+6 |     for y in [|c; 1|]|]..
+Warning 26 [unused-var]: unused variable "y".
 |}]
 [%%expect.type {|
 
@@ -4596,12 +4899,28 @@ Warning 26 [unused-var]: unused variable y.
     for j in [:2; -2; -3; 1; x; 0:] and g = -3 to -2
     for y in [:c; 1:]:];;
 [%%expect.warn {|
-File "_", line 1, characters 8-9:
-Warning 26 [unused-var]: unused variable j.
-File "_", lines 1-5, characters 0-23:
-Warning 26 [unused-var]: unused variable y.
-File "_", lines 1-5, characters 0-23:
-Warning 26 [unused-var]: unused variable y.
+Line 2, characters 8-9:
+2 |     for j in [:-3; 0; -1; -3; 3; 2; -3:] and t in [:3:]
+            ^
+Warning 26 [unused-var]: unused variable "j".
+
+Lines 1-6, characters 0-23:
+1 | [:(c, g, j, t, x, y)
+2 |     for j in [:-3; 0; -1; -3; 3; 2; -3:] and t in [:3:]
+3 |     for c = 0 downto 3 and y = 3 to 3
+4 |     for x = -2 to 2 and y = -1 downto -2
+5 |     for j in [:2; -2; -3; 1; x; 0:] and g = -3 to -2
+6 |     for y in [:c; 1:]:]..
+Warning 26 [unused-var]: unused variable "y".
+
+Lines 1-6, characters 0-23:
+1 | [:(c, g, j, t, x, y)
+2 |     for j in [:-3; 0; -1; -3; 3; 2; -3:] and t in [:3:]
+3 |     for c = 0 downto 3 and y = 3 to 3
+4 |     for x = -2 to 2 and y = -1 downto -2
+5 |     for j in [:2; -2; -3; 1; x; 0:] and g = -3 to -2
+6 |     for y in [:c; 1:]:]..
+Warning 26 [unused-var]: unused variable "y".
 |}]
 [%%expect.type {|
 
@@ -4693,8 +5012,10 @@ Warning 26 [unused-var]: unused variable y.
    for r in [3; 0; -2; 2; 1; 3] and x in [] and p = -1 to -3 and c in []
    for r in [b; 3; 0; -2; 1; -1; 0] and q = -1 to 3];;
 [%%expect.warn {|
-File "_", line 2, characters 7-8:
-Warning 26 [unused-var]: unused variable r.
+Line 3, characters 7-8:
+3 |    for r in [3; 0; -2; 2; 1; 3] and x in [] and p = -1 to -3 and c in []
+           ^
+Warning 26 [unused-var]: unused variable "r".
 |}]
 [%%expect.type {|
 
@@ -4705,8 +5026,10 @@ Warning 26 [unused-var]: unused variable r.
     for r in [|3; 0; -2; 2; 1; 3|] and x in [||] and p = -1 to -3 and c in [||]
     for r in [|b; 3; 0; -2; 1; -1; 0|] and q = -1 to 3|];;
 [%%expect.warn {|
-File "_", line 2, characters 8-9:
-Warning 26 [unused-var]: unused variable r.
+Line 3, characters 8-9:
+3 |     for r in [|3; 0; -2; 2; 1; 3|] and x in [||] and p = -1 to -3 and c in [||]
+            ^
+Warning 26 [unused-var]: unused variable "r".
 |}]
 [%%expect.type {|
 
@@ -4717,8 +5040,10 @@ Warning 26 [unused-var]: unused variable r.
     for r in [:3; 0; -2; 2; 1; 3:] and x in [::] and p = -1 to -3 and c in [::]
     for r in [:b; 3; 0; -2; 1; -1; 0:] and q = -1 to 3:];;
 [%%expect.warn {|
-File "_", line 2, characters 8-9:
-Warning 26 [unused-var]: unused variable r.
+Line 3, characters 8-9:
+3 |     for r in [:3; 0; -2; 2; 1; 3:] and x in [::] and p = -1 to -3 and c in [::]
+            ^
+Warning 26 [unused-var]: unused variable "r".
 |}]
 [%%expect.type {|
 
@@ -4766,10 +5091,21 @@ Warning 26 [unused-var]: unused variable r.
    for o = -1 downto 2 and n = 0 to 0
    for t = -2 to -3 and o = -3 to 1];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-36:
-Warning 26 [unused-var]: unused variable q.
-File "_", lines 1-4, characters 0-36:
-Warning 26 [unused-var]: unused variable o.
+Lines 1-5, characters 0-36:
+1 | [(n, o, q, t, w, z)
+2 |    for z in [-1; 2; 0] and q = -3 to -3
+3 |    for q in [3] and w = 1 downto z
+4 |    for o = -1 downto 2 and n = 0 to 0
+5 |    for t = -2 to -3 and o = -3 to 1]..
+Warning 26 [unused-var]: unused variable "q".
+
+Lines 1-5, characters 0-36:
+1 | [(n, o, q, t, w, z)
+2 |    for z in [-1; 2; 0] and q = -3 to -3
+3 |    for q in [3] and w = 1 downto z
+4 |    for o = -1 downto 2 and n = 0 to 0
+5 |    for t = -2 to -3 and o = -3 to 1]..
+Warning 26 [unused-var]: unused variable "o".
 |}]
 [%%expect.type {|
 
@@ -4781,10 +5117,21 @@ Warning 26 [unused-var]: unused variable o.
     for o = -1 downto 2 and n = 0 to 0
     for t = -2 to -3 and o = -3 to 1|];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-38:
-Warning 26 [unused-var]: unused variable q.
-File "_", lines 1-4, characters 0-38:
-Warning 26 [unused-var]: unused variable o.
+Lines 1-5, characters 0-38:
+1 | [|(n, o, q, t, w, z)
+2 |     for z in [|-1; 2; 0|] and q = -3 to -3
+3 |     for q in [|3|] and w = 1 downto z
+4 |     for o = -1 downto 2 and n = 0 to 0
+5 |     for t = -2 to -3 and o = -3 to 1|]..
+Warning 26 [unused-var]: unused variable "q".
+
+Lines 1-5, characters 0-38:
+1 | [|(n, o, q, t, w, z)
+2 |     for z in [|-1; 2; 0|] and q = -3 to -3
+3 |     for q in [|3|] and w = 1 downto z
+4 |     for o = -1 downto 2 and n = 0 to 0
+5 |     for t = -2 to -3 and o = -3 to 1|]..
+Warning 26 [unused-var]: unused variable "o".
 |}]
 [%%expect.type {|
 
@@ -4796,10 +5143,21 @@ Warning 26 [unused-var]: unused variable o.
     for o = -1 downto 2 and n = 0 to 0
     for t = -2 to -3 and o = -3 to 1:];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-38:
-Warning 26 [unused-var]: unused variable q.
-File "_", lines 1-4, characters 0-38:
-Warning 26 [unused-var]: unused variable o.
+Lines 1-5, characters 0-38:
+1 | [:(n, o, q, t, w, z)
+2 |     for z in [:-1; 2; 0:] and q = -3 to -3
+3 |     for q in [:3:] and w = 1 downto z
+4 |     for o = -1 downto 2 and n = 0 to 0
+5 |     for t = -2 to -3 and o = -3 to 1:]..
+Warning 26 [unused-var]: unused variable "q".
+
+Lines 1-5, characters 0-38:
+1 | [:(n, o, q, t, w, z)
+2 |     for z in [:-1; 2; 0:] and q = -3 to -3
+3 |     for q in [:3:] and w = 1 downto z
+4 |     for o = -1 downto 2 and n = 0 to 0
+5 |     for t = -2 to -3 and o = -3 to 1:]..
+Warning 26 [unused-var]: unused variable "o".
 |}]
 [%%expect.type {|
 
@@ -5231,8 +5589,14 @@ Warning 26 [unused-var]: unused variable o.
    for j in [0; 0; 2; n] and f = 3 to 2
    for y in [-2; 1; -1; -2; -1; 0] and z in [0; -1; -3]];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-56:
-Warning 26 [unused-var]: unused variable j.
+Lines 1-6, characters 0-56:
+1 | [(d, f, j, n, o, y, z)
+2 |    for n = 0 to 2 and o in [-2; -2]
+3 |    for d in [-2; -2; -3; 0; -2] and _ = 1 downto -2
+4 |    for j = 0 downto -2
+5 |    for j in [0; 0; 2; n] and f = 3 to 2
+6 |    for y in [-2; 1; -1; -2; -1; 0] and z in [0; -1; -3]]..
+Warning 26 [unused-var]: unused variable "j".
 |}]
 [%%expect.type {|
 
@@ -5245,8 +5609,14 @@ Warning 26 [unused-var]: unused variable j.
     for j in [|0; 0; 2; n|] and f = 3 to 2
     for y in [|-2; 1; -1; -2; -1; 0|] and z in [|0; -1; -3|]|];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-62:
-Warning 26 [unused-var]: unused variable j.
+Lines 1-6, characters 0-62:
+1 | [|(d, f, j, n, o, y, z)
+2 |     for n = 0 to 2 and o in [|-2; -2|]
+3 |     for d in [|-2; -2; -3; 0; -2|] and _ = 1 downto -2
+4 |     for j = 0 downto -2
+5 |     for j in [|0; 0; 2; n|] and f = 3 to 2
+6 |     for y in [|-2; 1; -1; -2; -1; 0|] and z in [|0; -1; -3|]|]..
+Warning 26 [unused-var]: unused variable "j".
 |}]
 [%%expect.type {|
 
@@ -5259,8 +5629,14 @@ Warning 26 [unused-var]: unused variable j.
     for j in [:0; 0; 2; n:] and f = 3 to 2
     for y in [:-2; 1; -1; -2; -1; 0:] and z in [:0; -1; -3:]:];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-62:
-Warning 26 [unused-var]: unused variable j.
+Lines 1-6, characters 0-62:
+1 | [:(d, f, j, n, o, y, z)
+2 |     for n = 0 to 2 and o in [:-2; -2:]
+3 |     for d in [:-2; -2; -3; 0; -2:] and _ = 1 downto -2
+4 |     for j = 0 downto -2
+5 |     for j in [:0; 0; 2; n:] and f = 3 to 2
+6 |     for y in [:-2; 1; -1; -2; -1; 0:] and z in [:0; -1; -3:]:]..
+Warning 26 [unused-var]: unused variable "j".
 |}]
 [%%expect.type {|
 
@@ -5422,8 +5798,14 @@ Warning 26 [unused-var]: unused variable j.
    for c in [2; 2; 1; -2; -1; -1; -3]
    for z = 1 downto 1];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-22:
-Warning 26 [unused-var]: unused variable c.
+Lines 1-6, characters 0-22:
+1 | [(c, e, u, z)
+2 |    for e in [2; 2]
+3 |    for c = 3 to -2
+4 |    for u = -1 to 2
+5 |    for c in [2; 2; 1; -2; -1; -1; -3]
+6 |    for z = 1 downto 1]..
+Warning 26 [unused-var]: unused variable "c".
 |}]
 [%%expect.type {|
 
@@ -5436,8 +5818,14 @@ Warning 26 [unused-var]: unused variable c.
     for c in [|2; 2; 1; -2; -1; -1; -3|]
     for z = 1 downto 1|];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-24:
-Warning 26 [unused-var]: unused variable c.
+Lines 1-6, characters 0-24:
+1 | [|(c, e, u, z)
+2 |     for e in [|2; 2|]
+3 |     for c = 3 to -2
+4 |     for u = -1 to 2
+5 |     for c in [|2; 2; 1; -2; -1; -1; -3|]
+6 |     for z = 1 downto 1|]..
+Warning 26 [unused-var]: unused variable "c".
 |}]
 [%%expect.type {|
 
@@ -5450,8 +5838,14 @@ Warning 26 [unused-var]: unused variable c.
     for c in [:2; 2; 1; -2; -1; -1; -3:]
     for z = 1 downto 1:];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-24:
-Warning 26 [unused-var]: unused variable c.
+Lines 1-6, characters 0-24:
+1 | [:(c, e, u, z)
+2 |     for e in [:2; 2:]
+3 |     for c = 3 to -2
+4 |     for u = -1 to 2
+5 |     for c in [:2; 2; 1; -2; -1; -1; -3:]
+6 |     for z = 1 downto 1:]..
+Warning 26 [unused-var]: unused variable "c".
 |}]
 [%%expect.type {|
 
@@ -5468,8 +5862,10 @@ Warning 26 [unused-var]: unused variable c.
    and u = 2 downto 1
    and f in [1; -2; 1; -1]];;
 [%%expect.warn {|
-File "_", line 4, characters 7-8:
-Warning 26 [unused-var]: unused variable r.
+Line 5, characters 7-8:
+5 |    and r in [-1; -1; 0; 0]
+           ^
+Warning 26 [unused-var]: unused variable "r".
 |}]
 [%%expect.type {|
 
@@ -5486,8 +5882,10 @@ Warning 26 [unused-var]: unused variable r.
     and u = 2 downto 1
     and f in [|1; -2; 1; -1|]|];;
 [%%expect.warn {|
-File "_", line 4, characters 8-9:
-Warning 26 [unused-var]: unused variable r.
+Line 5, characters 8-9:
+5 |     and r in [|-1; -1; 0; 0|]
+            ^
+Warning 26 [unused-var]: unused variable "r".
 |}]
 [%%expect.type {|
 
@@ -5504,8 +5902,10 @@ Warning 26 [unused-var]: unused variable r.
     and u = 2 downto 1
     and f in [:1; -2; 1; -1:]:];;
 [%%expect.warn {|
-File "_", line 4, characters 8-9:
-Warning 26 [unused-var]: unused variable r.
+Line 5, characters 8-9:
+5 |     and r in [:-1; -1; 0; 0:]
+            ^
+Warning 26 [unused-var]: unused variable "r".
 |}]
 [%%expect.type {|
 
@@ -5518,8 +5918,10 @@ Warning 26 [unused-var]: unused variable r.
    when w < 0
    for f = 3 to -2 and _ = 2 downto 3];;
 [%%expect.warn {|
-File "_", line 1, characters 23-24:
-Warning 26 [unused-var]: unused variable x.
+Line 2, characters 23-24:
+2 |    for _ in [1; 3] and x in [2]
+                           ^
+Warning 26 [unused-var]: unused variable "x".
 |}]
 [%%expect.type {|
 
@@ -5532,8 +5934,10 @@ Warning 26 [unused-var]: unused variable x.
     when w < 0
     for f = 3 to -2 and _ = 2 downto 3|];;
 [%%expect.warn {|
-File "_", line 1, characters 26-27:
-Warning 26 [unused-var]: unused variable x.
+Line 2, characters 26-27:
+2 |     for _ in [|1; 3|] and x in [|2|]
+                              ^
+Warning 26 [unused-var]: unused variable "x".
 |}]
 [%%expect.type {|
 
@@ -5546,8 +5950,10 @@ Warning 26 [unused-var]: unused variable x.
     when w < 0
     for f = 3 to -2 and _ = 2 downto 3:];;
 [%%expect.warn {|
-File "_", line 1, characters 26-27:
-Warning 26 [unused-var]: unused variable x.
+Line 2, characters 26-27:
+2 |     for _ in [:1; 3:] and x in [:2:]
+                              ^
+Warning 26 [unused-var]: unused variable "x".
 |}]
 [%%expect.type {|
 
@@ -5589,8 +5995,13 @@ Warning 26 [unused-var]: unused variable x.
    for j in [-2; 1; -3] and z in [t; 2; -3; -2]
    for y = 3 downto 0];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-22:
-Warning 26 [unused-var]: unused variable j.
+Lines 1-5, characters 0-22:
+1 | [(c, g, j, m, t, v, y, z)
+2 |    for v = 2 downto -1 and t in [-3; 1; -2; 0; -3; 3] and c = -3 downto -3
+3 |    for m in [2; -3; -3] and g = 1 downto 3 and j = 0 downto 2
+4 |    for j in [-2; 1; -3] and z in [t; 2; -3; -2]
+5 |    for y = 3 downto 0]..
+Warning 26 [unused-var]: unused variable "j".
 |}]
 [%%expect.type {|
 
@@ -5602,8 +6013,13 @@ Warning 26 [unused-var]: unused variable j.
     for j in [|-2; 1; -3|] and z in [|t; 2; -3; -2|]
     for y = 3 downto 0|];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-24:
-Warning 26 [unused-var]: unused variable j.
+Lines 1-5, characters 0-24:
+1 | [|(c, g, j, m, t, v, y, z)
+2 |     for v = 2 downto -1 and t in [|-3; 1; -2; 0; -3; 3|] and c = -3 downto -3
+3 |     for m in [|2; -3; -3|] and g = 1 downto 3 and j = 0 downto 2
+4 |     for j in [|-2; 1; -3|] and z in [|t; 2; -3; -2|]
+5 |     for y = 3 downto 0|]..
+Warning 26 [unused-var]: unused variable "j".
 |}]
 [%%expect.type {|
 
@@ -5615,8 +6031,13 @@ Warning 26 [unused-var]: unused variable j.
     for j in [:-2; 1; -3:] and z in [:t; 2; -3; -2:]
     for y = 3 downto 0:];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-24:
-Warning 26 [unused-var]: unused variable j.
+Lines 1-5, characters 0-24:
+1 | [:(c, g, j, m, t, v, y, z)
+2 |     for v = 2 downto -1 and t in [:-3; 1; -2; 0; -3; 3:] and c = -3 downto -3
+3 |     for m in [:2; -3; -3:] and g = 1 downto 3 and j = 0 downto 2
+4 |     for j in [:-2; 1; -3:] and z in [:t; 2; -3; -2:]
+5 |     for y = 3 downto 0:]..
+Warning 26 [unused-var]: unused variable "j".
 |}]
 [%%expect.type {|
 
@@ -5802,8 +6223,10 @@ Warning 26 [unused-var]: unused variable j.
    when r < 0
    for o in [-3; 1; 3; 2; 0; -1; -1]];;
 [%%expect.warn {|
-File "_", line 1, characters 7-8:
-Warning 26 [unused-var]: unused variable o.
+Line 2, characters 7-8:
+2 |    for o in [3] and y in [-2; 3]
+           ^
+Warning 26 [unused-var]: unused variable "o".
 |}]
 [%%expect.type {|
 
@@ -5816,8 +6239,10 @@ Warning 26 [unused-var]: unused variable o.
     when r < 0
     for o in [|-3; 1; 3; 2; 0; -1; -1|]|];;
 [%%expect.warn {|
-File "_", line 1, characters 8-9:
-Warning 26 [unused-var]: unused variable o.
+Line 2, characters 8-9:
+2 |     for o in [|3|] and y in [|-2; 3|]
+            ^
+Warning 26 [unused-var]: unused variable "o".
 |}]
 [%%expect.type {|
 
@@ -5830,8 +6255,10 @@ Warning 26 [unused-var]: unused variable o.
     when r < 0
     for o in [:-3; 1; 3; 2; 0; -1; -1:]:];;
 [%%expect.warn {|
-File "_", line 1, characters 8-9:
-Warning 26 [unused-var]: unused variable o.
+Line 2, characters 8-9:
+2 |     for o in [:3:] and y in [:-2; 3:]
+            ^
+Warning 26 [unused-var]: unused variable "o".
 |}]
 [%%expect.type {|
 
@@ -5949,8 +6376,10 @@ Warning 26 [unused-var]: unused variable o.
    for _ = -3 to -1
    for p in [0; -3] and a in [-3; r; 1; 1]];;
 [%%expect.warn {|
-File "_", line 2, characters 7-8:
-Warning 26 [unused-var]: unused variable y.
+Line 3, characters 7-8:
+3 |    for y in [1; 2; 0; -3]
+           ^
+Warning 26 [unused-var]: unused variable "y".
 |}]
 [%%expect.type {|
 
@@ -5963,8 +6392,10 @@ Warning 26 [unused-var]: unused variable y.
     for _ = -3 to -1
     for p in [|0; -3|] and a in [|-3; r; 1; 1|]|];;
 [%%expect.warn {|
-File "_", line 2, characters 8-9:
-Warning 26 [unused-var]: unused variable y.
+Line 3, characters 8-9:
+3 |     for y in [|1; 2; 0; -3|]
+            ^
+Warning 26 [unused-var]: unused variable "y".
 |}]
 [%%expect.type {|
 
@@ -5977,8 +6408,10 @@ Warning 26 [unused-var]: unused variable y.
     for _ = -3 to -1
     for p in [:0; -3:] and a in [:-3; r; 1; 1:]:];;
 [%%expect.warn {|
-File "_", line 2, characters 8-9:
-Warning 26 [unused-var]: unused variable y.
+Line 3, characters 8-9:
+3 |     for y in [:1; 2; 0; -3:]
+            ^
+Warning 26 [unused-var]: unused variable "y".
 |}]
 [%%expect.type {|
 
@@ -6138,8 +6571,14 @@ Warning 26 [unused-var]: unused variable y.
    for j = 0 downto 2 and f in [-2; z; 2; -2; 2; -3; -2]
    for r = -3 to -2 and j in []];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-32:
-Warning 26 [unused-var]: unused variable j.
+Lines 1-6, characters 0-32:
+1 | [(f, i, j, n, r, z)
+2 |    for i = -2 to 2
+3 |    for n = 2 to 2 and z in []
+4 |    when abs z mod 2 = 0
+5 |    for j = 0 downto 2 and f in [-2; z; 2; -2; 2; -3; -2]
+6 |    for r = -3 to -2 and j in []]..
+Warning 26 [unused-var]: unused variable "j".
 |}]
 [%%expect.type {|
 
@@ -6152,8 +6591,14 @@ Warning 26 [unused-var]: unused variable j.
     for j = 0 downto 2 and f in [|-2; z; 2; -2; 2; -3; -2|]
     for r = -3 to -2 and j in [||]|];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-36:
-Warning 26 [unused-var]: unused variable j.
+Lines 1-6, characters 0-36:
+1 | [|(f, i, j, n, r, z)
+2 |     for i = -2 to 2
+3 |     for n = 2 to 2 and z in [||]
+4 |     when abs z mod 2 = 0
+5 |     for j = 0 downto 2 and f in [|-2; z; 2; -2; 2; -3; -2|]
+6 |     for r = -3 to -2 and j in [||]|]..
+Warning 26 [unused-var]: unused variable "j".
 |}]
 [%%expect.type {|
 
@@ -6166,8 +6611,14 @@ Warning 26 [unused-var]: unused variable j.
     for j = 0 downto 2 and f in [:-2; z; 2; -2; 2; -3; -2:]
     for r = -3 to -2 and j in [::]:];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-36:
-Warning 26 [unused-var]: unused variable j.
+Lines 1-6, characters 0-36:
+1 | [:(f, i, j, n, r, z)
+2 |     for i = -2 to 2
+3 |     for n = 2 to 2 and z in [::]
+4 |     when abs z mod 2 = 0
+5 |     for j = 0 downto 2 and f in [:-2; z; 2; -2; 2; -3; -2:]
+6 |     for r = -3 to -2 and j in [::]:]..
+Warning 26 [unused-var]: unused variable "j".
 |}]
 [%%expect.type {|
 
@@ -6224,8 +6675,10 @@ Warning 26 [unused-var]: unused variable j.
    for l in [1; 0; 2; -3; a; 3; -1] and j in [3; 1; -1; 0; -2; -3]
    for h = -3 to a];;
 [%%expect.warn {|
-File "_", line 1, characters 7-8:
-Warning 26 [unused-var]: unused variable l.
+Line 2, characters 7-8:
+2 |    for l in [-1; 0; -2; 3; 0; 0; 1]
+           ^
+Warning 26 [unused-var]: unused variable "l".
 |}]
 [%%expect.type {|
 
@@ -6237,8 +6690,10 @@ Warning 26 [unused-var]: unused variable l.
     for l in [|1; 0; 2; -3; a; 3; -1|] and j in [|3; 1; -1; 0; -2; -3|]
     for h = -3 to a|];;
 [%%expect.warn {|
-File "_", line 1, characters 8-9:
-Warning 26 [unused-var]: unused variable l.
+Line 2, characters 8-9:
+2 |     for l in [|-1; 0; -2; 3; 0; 0; 1|]
+            ^
+Warning 26 [unused-var]: unused variable "l".
 |}]
 [%%expect.type {|
 
@@ -6250,8 +6705,10 @@ Warning 26 [unused-var]: unused variable l.
     for l in [:1; 0; 2; -3; a; 3; -1:] and j in [:3; 1; -1; 0; -2; -3:]
     for h = -3 to a:];;
 [%%expect.warn {|
-File "_", line 1, characters 8-9:
-Warning 26 [unused-var]: unused variable l.
+Line 2, characters 8-9:
+2 |     for l in [:-1; 0; -2; 3; 0; 0; 1:]
+            ^
+Warning 26 [unused-var]: unused variable "l".
 |}]
 [%%expect.type {|
 
@@ -6308,10 +6765,18 @@ Warning 26 [unused-var]: unused variable l.
    for s in [3; 1; 0; 2; 0] and c = 0 downto -2
    when abs s mod 2 = 1];;
 [%%expect.warn {|
-File "_", line 1, characters 7-8:
-Warning 26 [unused-var]: unused variable c.
-File "_", lines 1-4, characters 0-24:
-Warning 26 [unused-var]: unused variable s.
+Line 2, characters 7-8:
+2 |    for c in [3; 0; 1]
+           ^
+Warning 26 [unused-var]: unused variable "c".
+
+Lines 1-5, characters 0-24:
+1 | [(c, s)
+2 |    for c in [3; 0; 1]
+3 |    for s = 0 to 3
+4 |    for s in [3; 1; 0; 2; 0] and c = 0 downto -2
+5 |    when abs s mod 2 = 1]..
+Warning 26 [unused-var]: unused variable "s".
 |}]
 [%%expect.type {|
 
@@ -6323,10 +6788,18 @@ Warning 26 [unused-var]: unused variable s.
     for s in [|3; 1; 0; 2; 0|] and c = 0 downto -2
     when abs s mod 2 = 1|];;
 [%%expect.warn {|
-File "_", line 1, characters 8-9:
-Warning 26 [unused-var]: unused variable c.
-File "_", lines 1-4, characters 0-26:
-Warning 26 [unused-var]: unused variable s.
+Line 2, characters 8-9:
+2 |     for c in [|3; 0; 1|]
+            ^
+Warning 26 [unused-var]: unused variable "c".
+
+Lines 1-5, characters 0-26:
+1 | [|(c, s)
+2 |     for c in [|3; 0; 1|]
+3 |     for s = 0 to 3
+4 |     for s in [|3; 1; 0; 2; 0|] and c = 0 downto -2
+5 |     when abs s mod 2 = 1|]..
+Warning 26 [unused-var]: unused variable "s".
 |}]
 [%%expect.type {|
 
@@ -6338,10 +6811,18 @@ Warning 26 [unused-var]: unused variable s.
     for s in [:3; 1; 0; 2; 0:] and c = 0 downto -2
     when abs s mod 2 = 1:];;
 [%%expect.warn {|
-File "_", line 1, characters 8-9:
-Warning 26 [unused-var]: unused variable c.
-File "_", lines 1-4, characters 0-26:
-Warning 26 [unused-var]: unused variable s.
+Line 2, characters 8-9:
+2 |     for c in [:3; 0; 1:]
+            ^
+Warning 26 [unused-var]: unused variable "c".
+
+Lines 1-5, characters 0-26:
+1 | [:(c, s)
+2 |     for c in [:3; 0; 1:]
+3 |     for s = 0 to 3
+4 |     for s in [:3; 1; 0; 2; 0:] and c = 0 downto -2
+5 |     when abs s mod 2 = 1:]..
+Warning 26 [unused-var]: unused variable "s".
 |}]
 [%%expect.type {|
 
@@ -6377,8 +6858,13 @@ Warning 26 [unused-var]: unused variable s.
    for v in [k; -1; 1; 1]
    for v in [v; -1; 0] and r in [-3; 2; 3; 3; 1; -1]];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-53:
-Warning 26 [unused-var]: unused variable r.
+Lines 1-5, characters 0-53:
+1 | [(j, k, l, r, v)
+2 |    for j in [-3; 3; 2; -2] and r = -2 to -2 and k = -3 to -3
+3 |    for l in [] and _ in [-2; -1; j; k]
+4 |    for v in [k; -1; 1; 1]
+5 |    for v in [v; -1; 0] and r in [-3; 2; 3; 3; 1; -1]]..
+Warning 26 [unused-var]: unused variable "r".
 |}]
 [%%expect.type {|
 
@@ -6390,8 +6876,13 @@ Warning 26 [unused-var]: unused variable r.
     for v in [|k; -1; 1; 1|]
     for v in [|v; -1; 0|] and r in [|-3; 2; 3; 3; 1; -1|]|];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-59:
-Warning 26 [unused-var]: unused variable r.
+Lines 1-5, characters 0-59:
+1 | [|(j, k, l, r, v)
+2 |     for j in [|-3; 3; 2; -2|] and r = -2 to -2 and k = -3 to -3
+3 |     for l in [||] and _ in [|-2; -1; j; k|]
+4 |     for v in [|k; -1; 1; 1|]
+5 |     for v in [|v; -1; 0|] and r in [|-3; 2; 3; 3; 1; -1|]|]..
+Warning 26 [unused-var]: unused variable "r".
 |}]
 [%%expect.type {|
 
@@ -6403,8 +6894,13 @@ Warning 26 [unused-var]: unused variable r.
     for v in [:k; -1; 1; 1:]
     for v in [:v; -1; 0:] and r in [:-3; 2; 3; 3; 1; -1:]:];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-59:
-Warning 26 [unused-var]: unused variable r.
+Lines 1-5, characters 0-59:
+1 | [:(j, k, l, r, v)
+2 |     for j in [:-3; 3; 2; -2:] and r = -2 to -2 and k = -3 to -3
+3 |     for l in [::] and _ in [:-2; -1; j; k:]
+4 |     for v in [:k; -1; 1; 1:]
+5 |     for v in [:v; -1; 0:] and r in [:-3; 2; 3; 3; 1; -1:]:]..
+Warning 26 [unused-var]: unused variable "r".
 |}]
 [%%expect.type {|
 
@@ -6597,12 +7093,24 @@ Warning 26 [unused-var]: unused variable r.
    for d in [2; -3; 0; -3; 0; 3; -2] and x in [0; -1; -2; 3; 1; 3]
    for w = 0 to 1];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-18:
-Warning 26 [unused-var]: unused variable d.
-File "_", line 1, characters 23-24:
-Warning 26 [unused-var]: unused variable l.
-File "_", line 3, characters 19-20:
-Warning 26 [unused-var]: unused variable x.
+Lines 1-6, characters 0-18:
+1 | [(d, e, l, u, w, x)
+2 |    for d = -2 to 1 and l in [2; -3; 0; -3; 0; 0; 1]
+3 |    for l in [-1; 3] and e = -2 downto 0
+4 |    for u in [] and x in [3; 0; -1; 0; 2; -3]
+5 |    for d in [2; -3; 0; -3; 0; 3; -2] and x in [0; -1; -2; 3; 1; 3]
+6 |    for w = 0 to 1]..
+Warning 26 [unused-var]: unused variable "d".
+
+Line 2, characters 23-24:
+2 |    for d = -2 to 1 and l in [2; -3; 0; -3; 0; 0; 1]
+                           ^
+Warning 26 [unused-var]: unused variable "l".
+
+Line 4, characters 19-20:
+4 |    for u in [] and x in [3; 0; -1; 0; 2; -3]
+                       ^
+Warning 26 [unused-var]: unused variable "x".
 |}]
 [%%expect.type {|
 
@@ -6615,12 +7123,24 @@ Warning 26 [unused-var]: unused variable x.
     for d in [|2; -3; 0; -3; 0; 3; -2|] and x in [|0; -1; -2; 3; 1; 3|]
     for w = 0 to 1|];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-20:
-Warning 26 [unused-var]: unused variable d.
-File "_", line 1, characters 24-25:
-Warning 26 [unused-var]: unused variable l.
-File "_", line 3, characters 22-23:
-Warning 26 [unused-var]: unused variable x.
+Lines 1-6, characters 0-20:
+1 | [|(d, e, l, u, w, x)
+2 |     for d = -2 to 1 and l in [|2; -3; 0; -3; 0; 0; 1|]
+3 |     for l in [|-1; 3|] and e = -2 downto 0
+4 |     for u in [||] and x in [|3; 0; -1; 0; 2; -3|]
+5 |     for d in [|2; -3; 0; -3; 0; 3; -2|] and x in [|0; -1; -2; 3; 1; 3|]
+6 |     for w = 0 to 1|]..
+Warning 26 [unused-var]: unused variable "d".
+
+Line 2, characters 24-25:
+2 |     for d = -2 to 1 and l in [|2; -3; 0; -3; 0; 0; 1|]
+                            ^
+Warning 26 [unused-var]: unused variable "l".
+
+Line 4, characters 22-23:
+4 |     for u in [||] and x in [|3; 0; -1; 0; 2; -3|]
+                          ^
+Warning 26 [unused-var]: unused variable "x".
 |}]
 [%%expect.type {|
 
@@ -6633,12 +7153,24 @@ Warning 26 [unused-var]: unused variable x.
     for d in [:2; -3; 0; -3; 0; 3; -2:] and x in [:0; -1; -2; 3; 1; 3:]
     for w = 0 to 1:];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-20:
-Warning 26 [unused-var]: unused variable d.
-File "_", line 1, characters 24-25:
-Warning 26 [unused-var]: unused variable l.
-File "_", line 3, characters 22-23:
-Warning 26 [unused-var]: unused variable x.
+Lines 1-6, characters 0-20:
+1 | [:(d, e, l, u, w, x)
+2 |     for d = -2 to 1 and l in [:2; -3; 0; -3; 0; 0; 1:]
+3 |     for l in [:-1; 3:] and e = -2 downto 0
+4 |     for u in [::] and x in [:3; 0; -1; 0; 2; -3:]
+5 |     for d in [:2; -3; 0; -3; 0; 3; -2:] and x in [:0; -1; -2; 3; 1; 3:]
+6 |     for w = 0 to 1:]..
+Warning 26 [unused-var]: unused variable "d".
+
+Line 2, characters 24-25:
+2 |     for d = -2 to 1 and l in [:2; -3; 0; -3; 0; 0; 1:]
+                            ^
+Warning 26 [unused-var]: unused variable "l".
+
+Line 4, characters 22-23:
+4 |     for u in [::] and x in [:3; 0; -1; 0; 2; -3:]
+                          ^
+Warning 26 [unused-var]: unused variable "x".
 |}]
 [%%expect.type {|
 
@@ -6719,8 +7251,10 @@ Warning 26 [unused-var]: unused variable x.
    for z in []
    when u > 0];;
 [%%expect.warn {|
-File "_", line 2, characters 26-27:
-Warning 26 [unused-var]: unused variable z.
+Line 3, characters 26-27:
+3 |    for h = u downto 1 and z in [0; -1; -2; 3]
+                              ^
+Warning 26 [unused-var]: unused variable "z".
 |}]
 [%%expect.type {|
 
@@ -6732,8 +7266,10 @@ Warning 26 [unused-var]: unused variable z.
     for z in [||]
     when u > 0|];;
 [%%expect.warn {|
-File "_", line 2, characters 27-28:
-Warning 26 [unused-var]: unused variable z.
+Line 3, characters 27-28:
+3 |     for h = u downto 1 and z in [|0; -1; -2; 3|]
+                               ^
+Warning 26 [unused-var]: unused variable "z".
 |}]
 [%%expect.type {|
 
@@ -6745,8 +7281,10 @@ Warning 26 [unused-var]: unused variable z.
     for z in [::]
     when u > 0:];;
 [%%expect.warn {|
-File "_", line 2, characters 27-28:
-Warning 26 [unused-var]: unused variable z.
+Line 3, characters 27-28:
+3 |     for h = u downto 1 and z in [:0; -1; -2; 3:]
+                               ^
+Warning 26 [unused-var]: unused variable "z".
 |}]
 [%%expect.type {|
 
@@ -6939,8 +7477,10 @@ Warning 26 [unused-var]: unused variable z.
    for m in [y; b]
    when y < 0];;
 [%%expect.warn {|
-File "_", line 2, characters 22-23:
-Warning 26 [unused-var]: unused variable m.
+Line 3, characters 22-23:
+3 |    for b = y to 1 and m in [0; 0; 3; 2; 2; -3]
+                          ^
+Warning 26 [unused-var]: unused variable "m".
 |}]
 [%%expect.type {|
 
@@ -6953,8 +7493,10 @@ Warning 26 [unused-var]: unused variable m.
     for m in [|y; b|]
     when y < 0|];;
 [%%expect.warn {|
-File "_", line 2, characters 23-24:
-Warning 26 [unused-var]: unused variable m.
+Line 3, characters 23-24:
+3 |     for b = y to 1 and m in [|0; 0; 3; 2; 2; -3|]
+                           ^
+Warning 26 [unused-var]: unused variable "m".
 |}]
 [%%expect.type {|
 
@@ -6967,8 +7509,10 @@ Warning 26 [unused-var]: unused variable m.
     for m in [:y; b:]
     when y < 0:];;
 [%%expect.warn {|
-File "_", line 2, characters 23-24:
-Warning 26 [unused-var]: unused variable m.
+Line 3, characters 23-24:
+3 |     for b = y to 1 and m in [:0; 0; 3; 2; 2; -3:]
+                           ^
+Warning 26 [unused-var]: unused variable "m".
 |}]
 [%%expect.type {|
 
@@ -7149,8 +7693,10 @@ Warning 26 [unused-var]: unused variable m.
    for _ in []
    for r = -2 to -1 and s = 1 downto q];;
 [%%expect.warn {|
-File "_", line 3, characters 7-8:
-Warning 26 [unused-var]: unused variable r.
+Line 4, characters 7-8:
+4 |    for r in []
+           ^
+Warning 26 [unused-var]: unused variable "r".
 |}]
 [%%expect.type {|
 
@@ -7163,8 +7709,10 @@ Warning 26 [unused-var]: unused variable r.
     for _ in [||]
     for r = -2 to -1 and s = 1 downto q|];;
 [%%expect.warn {|
-File "_", line 3, characters 8-9:
-Warning 26 [unused-var]: unused variable r.
+Line 4, characters 8-9:
+4 |     for r in [||]
+            ^
+Warning 26 [unused-var]: unused variable "r".
 |}]
 [%%expect.type {|
 
@@ -7177,8 +7725,10 @@ Warning 26 [unused-var]: unused variable r.
     for _ in [::]
     for r = -2 to -1 and s = 1 downto q:];;
 [%%expect.warn {|
-File "_", line 3, characters 8-9:
-Warning 26 [unused-var]: unused variable r.
+Line 4, characters 8-9:
+4 |     for r in [::]
+            ^
+Warning 26 [unused-var]: unused variable "r".
 |}]
 [%%expect.type {|
 
@@ -7270,8 +7820,10 @@ Warning 26 [unused-var]: unused variable r.
 
 [(c, s) for _ = 3 to -1 and c = 1 to -1 and s = -3 to -1 for c = 0 downto 0];;
 [%%expect.warn {|
-File "_", line 1, characters 0-76:
-Warning 26 [unused-var]: unused variable c.
+Line 1, characters 0-76:
+1 | [(c, s) for _ = 3 to -1 and c = 1 to -1 and s = -3 to -1 for c = 0 downto 0];;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Warning 26 [unused-var]: unused variable "c".
 |}]
 [%%expect.type {|
 
@@ -7279,8 +7831,10 @@ Warning 26 [unused-var]: unused variable c.
 
 [|(c, s) for _ = 3 to -1 and c = 1 to -1 and s = -3 to -1 for c = 0 downto 0|];;
 [%%expect.warn {|
-File "_", line 1, characters 0-78:
-Warning 26 [unused-var]: unused variable c.
+Line 1, characters 0-78:
+1 | [|(c, s) for _ = 3 to -1 and c = 1 to -1 and s = -3 to -1 for c = 0 downto 0|];;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Warning 26 [unused-var]: unused variable "c".
 |}]
 [%%expect.type {|
 
@@ -7288,8 +7842,10 @@ Warning 26 [unused-var]: unused variable c.
 
 [:(c, s) for _ = 3 to -1 and c = 1 to -1 and s = -3 to -1 for c = 0 downto 0:];;
 [%%expect.warn {|
-File "_", line 1, characters 0-78:
-Warning 26 [unused-var]: unused variable c.
+Line 1, characters 0-78:
+1 | [:(c, s) for _ = 3 to -1 and c = 1 to -1 and s = -3 to -1 for c = 0 downto 0:];;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Warning 26 [unused-var]: unused variable "c".
 |}]
 [%%expect.type {|
 
@@ -7338,8 +7894,14 @@ Warning 26 [unused-var]: unused variable c.
    for s in [-3; -2; v; 3]
    for m in [2; 2; 2]];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-22:
-Warning 26 [unused-var]: unused variable m.
+Lines 1-6, characters 0-22:
+1 | [(l, m, s, v)
+2 |    for v = 3 to 3
+3 |    for m = -1 downto v
+4 |    for l = 2 to v
+5 |    for s in [-3; -2; v; 3]
+6 |    for m in [2; 2; 2]]..
+Warning 26 [unused-var]: unused variable "m".
 |}]
 [%%expect.type {|
 
@@ -7352,8 +7914,14 @@ Warning 26 [unused-var]: unused variable m.
     for s in [|-3; -2; v; 3|]
     for m in [|2; 2; 2|]|];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-26:
-Warning 26 [unused-var]: unused variable m.
+Lines 1-6, characters 0-26:
+1 | [|(l, m, s, v)
+2 |     for v = 3 to 3
+3 |     for m = -1 downto v
+4 |     for l = 2 to v
+5 |     for s in [|-3; -2; v; 3|]
+6 |     for m in [|2; 2; 2|]|]..
+Warning 26 [unused-var]: unused variable "m".
 |}]
 [%%expect.type {|
 
@@ -7366,8 +7934,14 @@ Warning 26 [unused-var]: unused variable m.
     for s in [:-3; -2; v; 3:]
     for m in [:2; 2; 2:]:];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-26:
-Warning 26 [unused-var]: unused variable m.
+Lines 1-6, characters 0-26:
+1 | [:(l, m, s, v)
+2 |     for v = 3 to 3
+3 |     for m = -1 downto v
+4 |     for l = 2 to v
+5 |     for s in [:-3; -2; v; 3:]
+6 |     for m in [:2; 2; 2:]:]..
+Warning 26 [unused-var]: unused variable "m".
 |}]
 [%%expect.type {|
 
@@ -7379,8 +7953,10 @@ Warning 26 [unused-var]: unused variable m.
    for k = 1 downto -2 and y in [2; 3; k; 3; 3; 3]
    for z = 0 downto 1 and c in [0; 0; -1; 2; 0] and y = -2 downto 1];;
 [%%expect.warn {|
-File "_", line 3, characters 27-28:
-Warning 26 [unused-var]: unused variable y.
+Line 4, characters 27-28:
+4 |    for k = 1 downto -2 and y in [2; 3; k; 3; 3; 3]
+                               ^
+Warning 26 [unused-var]: unused variable "y".
 |}]
 [%%expect.type {|
 
@@ -7392,8 +7968,10 @@ Warning 26 [unused-var]: unused variable y.
     for k = 1 downto -2 and y in [|2; 3; k; 3; 3; 3|]
     for z = 0 downto 1 and c in [|0; 0; -1; 2; 0|] and y = -2 downto 1|];;
 [%%expect.warn {|
-File "_", line 3, characters 28-29:
-Warning 26 [unused-var]: unused variable y.
+Line 4, characters 28-29:
+4 |     for k = 1 downto -2 and y in [|2; 3; k; 3; 3; 3|]
+                                ^
+Warning 26 [unused-var]: unused variable "y".
 |}]
 [%%expect.type {|
 
@@ -7405,8 +7983,10 @@ Warning 26 [unused-var]: unused variable y.
     for k = 1 downto -2 and y in [:2; 3; k; 3; 3; 3:]
     for z = 0 downto 1 and c in [:0; 0; -1; 2; 0:] and y = -2 downto 1:];;
 [%%expect.warn {|
-File "_", line 3, characters 28-29:
-Warning 26 [unused-var]: unused variable y.
+Line 4, characters 28-29:
+4 |     for k = 1 downto -2 and y in [:2; 3; k; 3; 3; 3:]
+                                ^
+Warning 26 [unused-var]: unused variable "y".
 |}]
 [%%expect.type {|
 
@@ -7434,8 +8014,14 @@ Warning 26 [unused-var]: unused variable y.
    for y in [-3; 1; -3; -1] and q = 0 downto 0
    for q = 0 to 3 and v = -2 to y];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-34:
-Warning 26 [unused-var]: unused variable q.
+Lines 1-6, characters 0-34:
+1 | [(o, q, v, y)
+2 |    for o = 1 to 1
+3 |    when abs o mod 2 = 1
+4 |    when abs o mod 2 = 0
+5 |    for y in [-3; 1; -3; -1] and q = 0 downto 0
+6 |    for q = 0 to 3 and v = -2 to y]..
+Warning 26 [unused-var]: unused variable "q".
 |}]
 [%%expect.type {|
 
@@ -7448,8 +8034,14 @@ Warning 26 [unused-var]: unused variable q.
     for y in [|-3; 1; -3; -1|] and q = 0 downto 0
     for q = 0 to 3 and v = -2 to y|];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-36:
-Warning 26 [unused-var]: unused variable q.
+Lines 1-6, characters 0-36:
+1 | [|(o, q, v, y)
+2 |     for o = 1 to 1
+3 |     when abs o mod 2 = 1
+4 |     when abs o mod 2 = 0
+5 |     for y in [|-3; 1; -3; -1|] and q = 0 downto 0
+6 |     for q = 0 to 3 and v = -2 to y|]..
+Warning 26 [unused-var]: unused variable "q".
 |}]
 [%%expect.type {|
 
@@ -7462,8 +8054,14 @@ Warning 26 [unused-var]: unused variable q.
     for y in [:-3; 1; -3; -1:] and q = 0 downto 0
     for q = 0 to 3 and v = -2 to y:];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-36:
-Warning 26 [unused-var]: unused variable q.
+Lines 1-6, characters 0-36:
+1 | [:(o, q, v, y)
+2 |     for o = 1 to 1
+3 |     when abs o mod 2 = 1
+4 |     when abs o mod 2 = 0
+5 |     for y in [:-3; 1; -3; -1:] and q = 0 downto 0
+6 |     for q = 0 to 3 and v = -2 to y:]..
+Warning 26 [unused-var]: unused variable "q".
 |}]
 [%%expect.type {|
 
@@ -7613,8 +8211,13 @@ Warning 26 [unused-var]: unused variable q.
    for o = 3 to -2
    for o in [-3; -2; -3; -3; 1; 3] and t = 3 to 3];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-50:
-Warning 26 [unused-var]: unused variable o.
+Lines 1-5, characters 0-50:
+1 | [(o, t, w)
+2 |    for w in [0; -1; 2]
+3 |    when abs w mod 2 = 0
+4 |    for o = 3 to -2
+5 |    for o in [-3; -2; -3; -3; 1; 3] and t = 3 to 3]..
+Warning 26 [unused-var]: unused variable "o".
 |}]
 [%%expect.type {|
 
@@ -7626,8 +8229,13 @@ Warning 26 [unused-var]: unused variable o.
     for o = 3 to -2
     for o in [|-3; -2; -3; -3; 1; 3|] and t = 3 to 3|];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-54:
-Warning 26 [unused-var]: unused variable o.
+Lines 1-5, characters 0-54:
+1 | [|(o, t, w)
+2 |     for w in [|0; -1; 2|]
+3 |     when abs w mod 2 = 0
+4 |     for o = 3 to -2
+5 |     for o in [|-3; -2; -3; -3; 1; 3|] and t = 3 to 3|]..
+Warning 26 [unused-var]: unused variable "o".
 |}]
 [%%expect.type {|
 
@@ -7639,8 +8247,13 @@ Warning 26 [unused-var]: unused variable o.
     for o = 3 to -2
     for o in [:-3; -2; -3; -3; 1; 3:] and t = 3 to 3:];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-54:
-Warning 26 [unused-var]: unused variable o.
+Lines 1-5, characters 0-54:
+1 | [:(o, t, w)
+2 |     for w in [:0; -1; 2:]
+3 |     when abs w mod 2 = 0
+4 |     for o = 3 to -2
+5 |     for o in [:-3; -2; -3; -3; 1; 3:] and t = 3 to 3:]..
+Warning 26 [unused-var]: unused variable "o".
 |}]
 [%%expect.type {|
 
@@ -8182,8 +8795,13 @@ Warning 26 [unused-var]: unused variable o.
    for n in [] and l = -3 downto 0 and _ = 1 downto -3
    for l = 2 downto 1];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-22:
-Warning 26 [unused-var]: unused variable l.
+Lines 1-5, characters 0-22:
+1 | [(l, n, s)
+2 |    for s in [-3; 3]
+3 |    when abs s mod 2 = 0
+4 |    for n in [] and l = -3 downto 0 and _ = 1 downto -3
+5 |    for l = 2 downto 1]..
+Warning 26 [unused-var]: unused variable "l".
 |}]
 [%%expect.type {|
 
@@ -8195,8 +8813,13 @@ Warning 26 [unused-var]: unused variable l.
     for n in [||] and l = -3 downto 0 and _ = 1 downto -3
     for l = 2 downto 1|];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-24:
-Warning 26 [unused-var]: unused variable l.
+Lines 1-5, characters 0-24:
+1 | [|(l, n, s)
+2 |     for s in [|-3; 3|]
+3 |     when abs s mod 2 = 0
+4 |     for n in [||] and l = -3 downto 0 and _ = 1 downto -3
+5 |     for l = 2 downto 1|]..
+Warning 26 [unused-var]: unused variable "l".
 |}]
 [%%expect.type {|
 
@@ -8208,8 +8831,13 @@ Warning 26 [unused-var]: unused variable l.
     for n in [::] and l = -3 downto 0 and _ = 1 downto -3
     for l = 2 downto 1:];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-24:
-Warning 26 [unused-var]: unused variable l.
+Lines 1-5, characters 0-24:
+1 | [:(l, n, s)
+2 |     for s in [:-3; 3:]
+3 |     when abs s mod 2 = 0
+4 |     for n in [::] and l = -3 downto 0 and _ = 1 downto -3
+5 |     for l = 2 downto 1:]..
+Warning 26 [unused-var]: unused variable "l".
 |}]
 [%%expect.type {|
 
@@ -8305,8 +8933,11 @@ Warning 26 [unused-var]: unused variable l.
    for b in [0; -1; -1] and r = 1 downto 0 and o = 2 downto 1
    for l = -2 downto b and o in [2; -1; 0; -1; 2] and j = 2 to -1];;
 [%%expect.warn {|
-File "_", lines 1-2, characters 0-66:
-Warning 26 [unused-var]: unused variable o.
+Lines 1-3, characters 0-66:
+1 | [(b, j, l, o, r)
+2 |    for b in [0; -1; -1] and r = 1 downto 0 and o = 2 downto 1
+3 |    for l = -2 downto b and o in [2; -1; 0; -1; 2] and j = 2 to -1]..
+Warning 26 [unused-var]: unused variable "o".
 |}]
 [%%expect.type {|
 
@@ -8316,8 +8947,11 @@ Warning 26 [unused-var]: unused variable o.
     for b in [|0; -1; -1|] and r = 1 downto 0 and o = 2 downto 1
     for l = -2 downto b and o in [|2; -1; 0; -1; 2|] and j = 2 to -1|];;
 [%%expect.warn {|
-File "_", lines 1-2, characters 0-70:
-Warning 26 [unused-var]: unused variable o.
+Lines 1-3, characters 0-70:
+1 | [|(b, j, l, o, r)
+2 |     for b in [|0; -1; -1|] and r = 1 downto 0 and o = 2 downto 1
+3 |     for l = -2 downto b and o in [|2; -1; 0; -1; 2|] and j = 2 to -1|]..
+Warning 26 [unused-var]: unused variable "o".
 |}]
 [%%expect.type {|
 
@@ -8327,8 +8961,11 @@ Warning 26 [unused-var]: unused variable o.
     for b in [:0; -1; -1:] and r = 1 downto 0 and o = 2 downto 1
     for l = -2 downto b and o in [:2; -1; 0; -1; 2:] and j = 2 to -1:];;
 [%%expect.warn {|
-File "_", lines 1-2, characters 0-70:
-Warning 26 [unused-var]: unused variable o.
+Lines 1-3, characters 0-70:
+1 | [:(b, j, l, o, r)
+2 |     for b in [:0; -1; -1:] and r = 1 downto 0 and o = 2 downto 1
+3 |     for l = -2 downto b and o in [:2; -1; 0; -1; 2:] and j = 2 to -1:]..
+Warning 26 [unused-var]: unused variable "o".
 |}]
 [%%expect.type {|
 
@@ -8431,8 +9068,14 @@ Warning 26 [unused-var]: unused variable o.
    for k in [2; -3; 2; 2; 0; 0]
    when abs d mod 2 = 0];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-24:
-Warning 26 [unused-var]: unused variable d.
+Lines 1-6, characters 0-24:
+1 | [(a, d, k)
+2 |    for d = 3 downto 3
+3 |    for a in [-3; -3; -3; -2; 1; 2; 0]
+4 |    for d in [1]
+5 |    for k in [2; -3; 2; 2; 0; 0]
+6 |    when abs d mod 2 = 0]..
+Warning 26 [unused-var]: unused variable "d".
 |}]
 [%%expect.type {|
 
@@ -8445,8 +9088,14 @@ Warning 26 [unused-var]: unused variable d.
     for k in [|2; -3; 2; 2; 0; 0|]
     when abs d mod 2 = 0|];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-26:
-Warning 26 [unused-var]: unused variable d.
+Lines 1-6, characters 0-26:
+1 | [|(a, d, k)
+2 |     for d = 3 downto 3
+3 |     for a in [|-3; -3; -3; -2; 1; 2; 0|]
+4 |     for d in [|1|]
+5 |     for k in [|2; -3; 2; 2; 0; 0|]
+6 |     when abs d mod 2 = 0|]..
+Warning 26 [unused-var]: unused variable "d".
 |}]
 [%%expect.type {|
 
@@ -8459,8 +9108,14 @@ Warning 26 [unused-var]: unused variable d.
     for k in [:2; -3; 2; 2; 0; 0:]
     when abs d mod 2 = 0:];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-26:
-Warning 26 [unused-var]: unused variable d.
+Lines 1-6, characters 0-26:
+1 | [:(a, d, k)
+2 |     for d = 3 downto 3
+3 |     for a in [:-3; -3; -3; -2; 1; 2; 0:]
+4 |     for d in [:1:]
+5 |     for k in [:2; -3; 2; 2; 0; 0:]
+6 |     when abs d mod 2 = 0:]..
+Warning 26 [unused-var]: unused variable "d".
 |}]
 [%%expect.type {|
 
@@ -8473,10 +9128,19 @@ Warning 26 [unused-var]: unused variable d.
    for i = -3 downto 0 and w in [3; -2; 0; 3; 0]
    for j in [3; z; -1; 0; -1] and i = -1 to 0];;
 [%%expect.warn {|
-File "_", line 1, characters 36-37:
-Warning 26 [unused-var]: unused variable w.
-File "_", lines 1-5, characters 0-46:
-Warning 26 [unused-var]: unused variable i.
+Line 2, characters 36-37:
+2 |    for k in [3; 3; 3; 1; -3; 2] and w in [1]
+                                        ^
+Warning 26 [unused-var]: unused variable "w".
+
+Lines 1-6, characters 0-46:
+1 | [(e, i, j, k, w, z)
+2 |    for k in [3; 3; 3; 1; -3; 2] and w in [1]
+3 |    for e = k to -1
+4 |    for z in [-2; -2; 2]
+5 |    for i = -3 downto 0 and w in [3; -2; 0; 3; 0]
+6 |    for j in [3; z; -1; 0; -1] and i = -1 to 0]..
+Warning 26 [unused-var]: unused variable "i".
 |}]
 [%%expect.type {|
 
@@ -8489,10 +9153,19 @@ Warning 26 [unused-var]: unused variable i.
     for i = -3 downto 0 and w in [|3; -2; 0; 3; 0|]
     for j in [|3; z; -1; 0; -1|] and i = -1 to 0|];;
 [%%expect.warn {|
-File "_", line 1, characters 39-40:
-Warning 26 [unused-var]: unused variable w.
-File "_", lines 1-5, characters 0-50:
-Warning 26 [unused-var]: unused variable i.
+Line 2, characters 39-40:
+2 |     for k in [|3; 3; 3; 1; -3; 2|] and w in [|1|]
+                                           ^
+Warning 26 [unused-var]: unused variable "w".
+
+Lines 1-6, characters 0-50:
+1 | [|(e, i, j, k, w, z)
+2 |     for k in [|3; 3; 3; 1; -3; 2|] and w in [|1|]
+3 |     for e = k to -1
+4 |     for z in [|-2; -2; 2|]
+5 |     for i = -3 downto 0 and w in [|3; -2; 0; 3; 0|]
+6 |     for j in [|3; z; -1; 0; -1|] and i = -1 to 0|]..
+Warning 26 [unused-var]: unused variable "i".
 |}]
 [%%expect.type {|
 
@@ -8505,10 +9178,19 @@ Warning 26 [unused-var]: unused variable i.
     for i = -3 downto 0 and w in [:3; -2; 0; 3; 0:]
     for j in [:3; z; -1; 0; -1:] and i = -1 to 0:];;
 [%%expect.warn {|
-File "_", line 1, characters 39-40:
-Warning 26 [unused-var]: unused variable w.
-File "_", lines 1-5, characters 0-50:
-Warning 26 [unused-var]: unused variable i.
+Line 2, characters 39-40:
+2 |     for k in [:3; 3; 3; 1; -3; 2:] and w in [:1:]
+                                           ^
+Warning 26 [unused-var]: unused variable "w".
+
+Lines 1-6, characters 0-50:
+1 | [:(e, i, j, k, w, z)
+2 |     for k in [:3; 3; 3; 1; -3; 2:] and w in [:1:]
+3 |     for e = k to -1
+4 |     for z in [:-2; -2; 2:]
+5 |     for i = -3 downto 0 and w in [:3; -2; 0; 3; 0:]
+6 |     for j in [:3; z; -1; 0; -1:] and i = -1 to 0:]..
+Warning 26 [unused-var]: unused variable "i".
 |}]
 [%%expect.type {|
 
@@ -8584,8 +9266,14 @@ Warning 26 [unused-var]: unused variable i.
    for a = 3 downto 1 and e = -3 to -3
    for a in [-1] and h in []];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-29:
-Warning 26 [unused-var]: unused variable a.
+Lines 1-6, characters 0-29:
+1 | [(a, e, h, i, l, p)
+2 |    for _ = 3 downto 3
+3 |    for i in [1] and l in [3; 3; 0; -3; -2]
+4 |    for p in [-1; 0; 0]
+5 |    for a = 3 downto 1 and e = -3 to -3
+6 |    for a in [-1] and h in []]..
+Warning 26 [unused-var]: unused variable "a".
 |}]
 [%%expect.type {|
 
@@ -8598,8 +9286,14 @@ Warning 26 [unused-var]: unused variable a.
     for a = 3 downto 1 and e = -3 to -3
     for a in [|-1|] and h in [||]|];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-35:
-Warning 26 [unused-var]: unused variable a.
+Lines 1-6, characters 0-35:
+1 | [|(a, e, h, i, l, p)
+2 |     for _ = 3 downto 3
+3 |     for i in [|1|] and l in [|3; 3; 0; -3; -2|]
+4 |     for p in [|-1; 0; 0|]
+5 |     for a = 3 downto 1 and e = -3 to -3
+6 |     for a in [|-1|] and h in [||]|]..
+Warning 26 [unused-var]: unused variable "a".
 |}]
 [%%expect.type {|
 
@@ -8612,8 +9306,14 @@ Warning 26 [unused-var]: unused variable a.
     for a = 3 downto 1 and e = -3 to -3
     for a in [:-1:] and h in [::]:];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-35:
-Warning 26 [unused-var]: unused variable a.
+Lines 1-6, characters 0-35:
+1 | [:(a, e, h, i, l, p)
+2 |     for _ = 3 downto 3
+3 |     for i in [:1:] and l in [:3; 3; 0; -3; -2:]
+4 |     for p in [:-1; 0; 0:]
+5 |     for a = 3 downto 1 and e = -3 to -3
+6 |     for a in [:-1:] and h in [::]:]..
+Warning 26 [unused-var]: unused variable "a".
 |}]
 [%%expect.type {|
 
@@ -8874,10 +9574,15 @@ Warning 26 [unused-var]: unused variable a.
    for z in [2] and j in [] and k in [3; 1; -2]
    for k in [] and z in [3; 2; 0; 0; -2] and n = -1 to 3];;
 [%%expect.warn {|
-File "_", line 3, characters 7-8:
-Warning 26 [unused-var]: unused variable z.
-File "_", line 3, characters 32-33:
-Warning 26 [unused-var]: unused variable k.
+Line 4, characters 7-8:
+4 |    for z in [2] and j in [] and k in [3; 1; -2]
+           ^
+Warning 26 [unused-var]: unused variable "z".
+
+Line 4, characters 32-33:
+4 |    for z in [2] and j in [] and k in [3; 1; -2]
+                                    ^
+Warning 26 [unused-var]: unused variable "k".
 |}]
 [%%expect.type {|
 
@@ -8889,10 +9594,15 @@ Warning 26 [unused-var]: unused variable k.
     for z in [|2|] and j in [||] and k in [|3; 1; -2|]
     for k in [||] and z in [|3; 2; 0; 0; -2|] and n = -1 to 3|];;
 [%%expect.warn {|
-File "_", line 3, characters 8-9:
-Warning 26 [unused-var]: unused variable z.
-File "_", line 3, characters 37-38:
-Warning 26 [unused-var]: unused variable k.
+Line 4, characters 8-9:
+4 |     for z in [|2|] and j in [||] and k in [|3; 1; -2|]
+            ^
+Warning 26 [unused-var]: unused variable "z".
+
+Line 4, characters 37-38:
+4 |     for z in [|2|] and j in [||] and k in [|3; 1; -2|]
+                                         ^
+Warning 26 [unused-var]: unused variable "k".
 |}]
 [%%expect.type {|
 
@@ -8904,10 +9614,15 @@ Warning 26 [unused-var]: unused variable k.
     for z in [:2:] and j in [::] and k in [:3; 1; -2:]
     for k in [::] and z in [:3; 2; 0; 0; -2:] and n = -1 to 3:];;
 [%%expect.warn {|
-File "_", line 3, characters 8-9:
-Warning 26 [unused-var]: unused variable z.
-File "_", line 3, characters 37-38:
-Warning 26 [unused-var]: unused variable k.
+Line 4, characters 8-9:
+4 |     for z in [:2:] and j in [::] and k in [:3; 1; -2:]
+            ^
+Warning 26 [unused-var]: unused variable "z".
+
+Line 4, characters 37-38:
+4 |     for z in [:2:] and j in [::] and k in [:3; 1; -2:]
+                                         ^
+Warning 26 [unused-var]: unused variable "k".
 |}]
 [%%expect.type {|
 
@@ -8987,8 +9702,14 @@ Warning 26 [unused-var]: unused variable k.
    for e in [-2; -3; 3; 1] and t = -1 to -1
    when abs o mod 2 = 0];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-24:
-Warning 26 [unused-var]: unused variable r.
+Lines 1-6, characters 0-24:
+1 | [(a, e, i, o, r, t)
+2 |    for r = -2 downto -2 and i in [0; -2; -2; 2; -2; 1]
+3 |    for a = 0 to -2 and o in [0]
+4 |    for r = 0 to -2
+5 |    for e in [-2; -3; 3; 1] and t = -1 to -1
+6 |    when abs o mod 2 = 0]..
+Warning 26 [unused-var]: unused variable "r".
 |}]
 [%%expect.type {|
 
@@ -9001,8 +9722,14 @@ Warning 26 [unused-var]: unused variable r.
     for e in [|-2; -3; 3; 1|] and t = -1 to -1
     when abs o mod 2 = 0|];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-26:
-Warning 26 [unused-var]: unused variable r.
+Lines 1-6, characters 0-26:
+1 | [|(a, e, i, o, r, t)
+2 |     for r = -2 downto -2 and i in [|0; -2; -2; 2; -2; 1|]
+3 |     for a = 0 to -2 and o in [|0|]
+4 |     for r = 0 to -2
+5 |     for e in [|-2; -3; 3; 1|] and t = -1 to -1
+6 |     when abs o mod 2 = 0|]..
+Warning 26 [unused-var]: unused variable "r".
 |}]
 [%%expect.type {|
 
@@ -9015,8 +9742,14 @@ Warning 26 [unused-var]: unused variable r.
     for e in [:-2; -3; 3; 1:] and t = -1 to -1
     when abs o mod 2 = 0:];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-26:
-Warning 26 [unused-var]: unused variable r.
+Lines 1-6, characters 0-26:
+1 | [:(a, e, i, o, r, t)
+2 |     for r = -2 downto -2 and i in [:0; -2; -2; 2; -2; 1:]
+3 |     for a = 0 to -2 and o in [:0:]
+4 |     for r = 0 to -2
+5 |     for e in [:-2; -3; 3; 1:] and t = -1 to -1
+6 |     when abs o mod 2 = 0:]..
+Warning 26 [unused-var]: unused variable "r".
 |}]
 [%%expect.type {|
 
@@ -9173,8 +9906,14 @@ Warning 26 [unused-var]: unused variable r.
    for w in [3; 2; 1; 3; -2]
    for x = 3 to q and u = -3 to -2];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-35:
-Warning 26 [unused-var]: unused variable m.
+Lines 1-6, characters 0-35:
+1 | [(i, m, q, u, w, x)
+2 |    for i in [2; 2; -3; 2] and m = -2 to 0
+3 |    for m in [3; i; -2; -2; -3] and q in [-2; i; 2; -3; -3; -2]
+4 |    when q < 0
+5 |    for w in [3; 2; 1; 3; -2]
+6 |    for x = 3 to q and u = -3 to -2]..
+Warning 26 [unused-var]: unused variable "m".
 |}]
 [%%expect.type {|
 
@@ -9187,8 +9926,14 @@ Warning 26 [unused-var]: unused variable m.
     for w in [|3; 2; 1; 3; -2|]
     for x = 3 to q and u = -3 to -2|];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-37:
-Warning 26 [unused-var]: unused variable m.
+Lines 1-6, characters 0-37:
+1 | [|(i, m, q, u, w, x)
+2 |     for i in [|2; 2; -3; 2|] and m = -2 to 0
+3 |     for m in [|3; i; -2; -2; -3|] and q in [|-2; i; 2; -3; -3; -2|]
+4 |     when q < 0
+5 |     for w in [|3; 2; 1; 3; -2|]
+6 |     for x = 3 to q and u = -3 to -2|]..
+Warning 26 [unused-var]: unused variable "m".
 |}]
 [%%expect.type {|
 
@@ -9201,8 +9946,14 @@ Warning 26 [unused-var]: unused variable m.
     for w in [:3; 2; 1; 3; -2:]
     for x = 3 to q and u = -3 to -2:];;
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-37:
-Warning 26 [unused-var]: unused variable m.
+Lines 1-6, characters 0-37:
+1 | [:(i, m, q, u, w, x)
+2 |     for i in [:2; 2; -3; 2:] and m = -2 to 0
+3 |     for m in [:3; i; -2; -2; -3:] and q in [:-2; i; 2; -3; -3; -2:]
+4 |     when q < 0
+5 |     for w in [:3; 2; 1; 3; -2:]
+6 |     for x = 3 to q and u = -3 to -2:]..
+Warning 26 [unused-var]: unused variable "m".
 |}]
 [%%expect.type {|
 
@@ -9242,10 +9993,15 @@ Warning 26 [unused-var]: unused variable m.
    for p = 1 to 3 and n in [-3; -1; 3; 3]
    for m in []];;
 [%%expect.warn {|
-File "_", line 2, characters 7-8:
-Warning 26 [unused-var]: unused variable m.
-File "_", line 2, characters 20-21:
-Warning 26 [unused-var]: unused variable n.
+Line 3, characters 7-8:
+3 |    for m in [2] and n in [z; -3; 0; 1; 3]
+           ^
+Warning 26 [unused-var]: unused variable "m".
+
+Line 3, characters 20-21:
+3 |    for m in [2] and n in [z; -3; 0; 1; 3]
+                        ^
+Warning 26 [unused-var]: unused variable "n".
 |}]
 [%%expect.type {|
 
@@ -9258,10 +10014,15 @@ Warning 26 [unused-var]: unused variable n.
     for p = 1 to 3 and n in [|-3; -1; 3; 3|]
     for m in [||]|];;
 [%%expect.warn {|
-File "_", line 2, characters 8-9:
-Warning 26 [unused-var]: unused variable m.
-File "_", line 2, characters 23-24:
-Warning 26 [unused-var]: unused variable n.
+Line 3, characters 8-9:
+3 |     for m in [|2|] and n in [|z; -3; 0; 1; 3|]
+            ^
+Warning 26 [unused-var]: unused variable "m".
+
+Line 3, characters 23-24:
+3 |     for m in [|2|] and n in [|z; -3; 0; 1; 3|]
+                           ^
+Warning 26 [unused-var]: unused variable "n".
 |}]
 [%%expect.type {|
 
@@ -9274,10 +10035,15 @@ Warning 26 [unused-var]: unused variable n.
     for p = 1 to 3 and n in [:-3; -1; 3; 3:]
     for m in [::]:];;
 [%%expect.warn {|
-File "_", line 2, characters 8-9:
-Warning 26 [unused-var]: unused variable m.
-File "_", line 2, characters 23-24:
-Warning 26 [unused-var]: unused variable n.
+Line 3, characters 8-9:
+3 |     for m in [:2:] and n in [:z; -3; 0; 1; 3:]
+            ^
+Warning 26 [unused-var]: unused variable "m".
+
+Line 3, characters 23-24:
+3 |     for m in [:2:] and n in [:z; -3; 0; 1; 3:]
+                           ^
+Warning 26 [unused-var]: unused variable "n".
 |}]
 [%%expect.type {|
 
@@ -9304,8 +10070,13 @@ Warning 26 [unused-var]: unused variable n.
    for c in [0; 3] and m = 2 to -1 and w = 0 downto 0
    for a in [0; 2; -2; 0; 2] and f in [1; 2; 1; -3] and s = 1 downto 0];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-71:
-Warning 26 [unused-var]: unused variable m.
+Lines 1-5, characters 0-71:
+1 | [(a, c, f, i, m, s, v, w, y)
+2 |    for i in [-2; 3; -1; 0; 2; 2; -3]
+3 |    for y = -3 downto -2 and m = -2 to -2 and v = 0 to 0
+4 |    for c in [0; 3] and m = 2 to -1 and w = 0 downto 0
+5 |    for a in [0; 2; -2; 0; 2] and f in [1; 2; 1; -3] and s = 1 downto 0]..
+Warning 26 [unused-var]: unused variable "m".
 |}]
 [%%expect.type {|
 
@@ -9317,8 +10088,13 @@ Warning 26 [unused-var]: unused variable m.
     for c in [|0; 3|] and m = 2 to -1 and w = 0 downto 0
     for a in [|0; 2; -2; 0; 2|] and f in [|1; 2; 1; -3|] and s = 1 downto 0|];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-77:
-Warning 26 [unused-var]: unused variable m.
+Lines 1-5, characters 0-77:
+1 | [|(a, c, f, i, m, s, v, w, y)
+2 |     for i in [|-2; 3; -1; 0; 2; 2; -3|]
+3 |     for y = -3 downto -2 and m = -2 to -2 and v = 0 to 0
+4 |     for c in [|0; 3|] and m = 2 to -1 and w = 0 downto 0
+5 |     for a in [|0; 2; -2; 0; 2|] and f in [|1; 2; 1; -3|] and s = 1 downto 0|]..
+Warning 26 [unused-var]: unused variable "m".
 |}]
 [%%expect.type {|
 
@@ -9330,8 +10106,13 @@ Warning 26 [unused-var]: unused variable m.
     for c in [:0; 3:] and m = 2 to -1 and w = 0 downto 0
     for a in [:0; 2; -2; 0; 2:] and f in [:1; 2; 1; -3:] and s = 1 downto 0:];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-77:
-Warning 26 [unused-var]: unused variable m.
+Lines 1-5, characters 0-77:
+1 | [:(a, c, f, i, m, s, v, w, y)
+2 |     for i in [:-2; 3; -1; 0; 2; 2; -3:]
+3 |     for y = -3 downto -2 and m = -2 to -2 and v = 0 to 0
+4 |     for c in [:0; 3:] and m = 2 to -1 and w = 0 downto 0
+5 |     for a in [:0; 2; -2; 0; 2:] and f in [:1; 2; 1; -3:] and s = 1 downto 0:]..
+Warning 26 [unused-var]: unused variable "m".
 |}]
 [%%expect.type {|
 
@@ -9439,10 +10220,19 @@ Warning 26 [unused-var]: unused variable m.
    for g = 2 to -1 and v in [-2] and d in [-1; -3] and a in [2; 2; 1; 0; 2]
    for e in [2; 3] and z = 1 downto 3 and g = -2 to -2];;
 [%%expect.warn {|
-File "_", lines 1-3, characters 0-55:
-Warning 26 [unused-var]: unused variable d.
-File "_", lines 1-3, characters 0-55:
-Warning 26 [unused-var]: unused variable g.
+Lines 1-4, characters 0-55:
+1 | [(a, d, e, g, v, z)
+2 |    for d = 2 downto 1
+3 |    for g = 2 to -1 and v in [-2] and d in [-1; -3] and a in [2; 2; 1; 0; 2]
+4 |    for e in [2; 3] and z = 1 downto 3 and g = -2 to -2]..
+Warning 26 [unused-var]: unused variable "d".
+
+Lines 1-4, characters 0-55:
+1 | [(a, d, e, g, v, z)
+2 |    for d = 2 downto 1
+3 |    for g = 2 to -1 and v in [-2] and d in [-1; -3] and a in [2; 2; 1; 0; 2]
+4 |    for e in [2; 3] and z = 1 downto 3 and g = -2 to -2]..
+Warning 26 [unused-var]: unused variable "g".
 |}]
 [%%expect.type {|
 
@@ -9514,8 +10304,10 @@ Warning 26 [unused-var]: unused variable g.
    for k in [0; -3]
    for v in [-3] and _ in [k; 2; -3; -3] and e = 0 downto -3];;
 [%%expect.warn {|
-File "_", line 1, characters 7-8:
-Warning 26 [unused-var]: unused variable v.
+Line 2, characters 7-8:
+2 |    for v in [2; 0; 2; 0; -3; 2]
+           ^
+Warning 26 [unused-var]: unused variable "v".
 |}]
 [%%expect.type {|
 
@@ -9527,8 +10319,10 @@ Warning 26 [unused-var]: unused variable v.
     for k in [|0; -3|]
     for v in [|-3|] and _ in [|k; 2; -3; -3|] and e = 0 downto -3|];;
 [%%expect.warn {|
-File "_", line 1, characters 8-9:
-Warning 26 [unused-var]: unused variable v.
+Line 2, characters 8-9:
+2 |     for v in [|2; 0; 2; 0; -3; 2|]
+            ^
+Warning 26 [unused-var]: unused variable "v".
 |}]
 [%%expect.type {|
 
@@ -9540,8 +10334,10 @@ Warning 26 [unused-var]: unused variable v.
     for k in [:0; -3:]
     for v in [:-3:] and _ in [:k; 2; -3; -3:] and e = 0 downto -3:];;
 [%%expect.warn {|
-File "_", line 1, characters 8-9:
-Warning 26 [unused-var]: unused variable v.
+Line 2, characters 8-9:
+2 |     for v in [:2; 0; 2; 0; -3; 2:]
+            ^
+Warning 26 [unused-var]: unused variable "v".
 |}]
 [%%expect.type {|
 
@@ -9761,8 +10557,13 @@ Warning 26 [unused-var]: unused variable v.
    when d > 0
    for e in [3; 2] and l = 0 downto 2 and u = 3 downto -3];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-58:
-Warning 26 [unused-var]: unused variable u.
+Lines 1-5, characters 0-58:
+1 | [(d, e, l, n, u)
+2 |    for u = -2 to 3 and d = -3 to 2 and n in [1; -1; -2]
+3 |    when n < 0
+4 |    when d > 0
+5 |    for e in [3; 2] and l = 0 downto 2 and u = 3 downto -3]..
+Warning 26 [unused-var]: unused variable "u".
 |}]
 [%%expect.type {|
 
@@ -9774,8 +10575,13 @@ Warning 26 [unused-var]: unused variable u.
     when d > 0
     for e in [|3; 2|] and l = 0 downto 2 and u = 3 downto -3|];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-62:
-Warning 26 [unused-var]: unused variable u.
+Lines 1-5, characters 0-62:
+1 | [|(d, e, l, n, u)
+2 |     for u = -2 to 3 and d = -3 to 2 and n in [|1; -1; -2|]
+3 |     when n < 0
+4 |     when d > 0
+5 |     for e in [|3; 2|] and l = 0 downto 2 and u = 3 downto -3|]..
+Warning 26 [unused-var]: unused variable "u".
 |}]
 [%%expect.type {|
 
@@ -9787,8 +10593,13 @@ Warning 26 [unused-var]: unused variable u.
     when d > 0
     for e in [:3; 2:] and l = 0 downto 2 and u = 3 downto -3:];;
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-62:
-Warning 26 [unused-var]: unused variable u.
+Lines 1-5, characters 0-62:
+1 | [:(d, e, l, n, u)
+2 |     for u = -2 to 3 and d = -3 to 2 and n in [:1; -1; -2:]
+3 |     when n < 0
+4 |     when d > 0
+5 |     for e in [:3; 2:] and l = 0 downto 2 and u = 3 downto -3:]..
+Warning 26 [unused-var]: unused variable "u".
 |}]
 [%%expect.type {|
 
@@ -9839,8 +10650,10 @@ Warning 26 [unused-var]: unused variable u.
    for m in [] and h in [-3; 2; -3; 2; 2; 1]
    for k = 1 downto r and h in [1; 2; 1; 3; 3] and x in [0]];;
 [%%expect.warn {|
-File "_", line 3, characters 19-20:
-Warning 26 [unused-var]: unused variable h.
+Line 4, characters 19-20:
+4 |    for m in [] and h in [-3; 2; -3; 2; 2; 1]
+                       ^
+Warning 26 [unused-var]: unused variable "h".
 |}]
 [%%expect.type {|
 
@@ -9852,8 +10665,10 @@ Warning 26 [unused-var]: unused variable h.
     for m in [||] and h in [|-3; 2; -3; 2; 2; 1|]
     for k = 1 downto r and h in [|1; 2; 1; 3; 3|] and x in [|0|]|];;
 [%%expect.warn {|
-File "_", line 3, characters 22-23:
-Warning 26 [unused-var]: unused variable h.
+Line 4, characters 22-23:
+4 |     for m in [||] and h in [|-3; 2; -3; 2; 2; 1|]
+                          ^
+Warning 26 [unused-var]: unused variable "h".
 |}]
 [%%expect.type {|
 
@@ -9865,8 +10680,10 @@ Warning 26 [unused-var]: unused variable h.
     for m in [::] and h in [:-3; 2; -3; 2; 2; 1:]
     for k = 1 downto r and h in [:1; 2; 1; 3; 3:] and x in [:0:]:];;
 [%%expect.warn {|
-File "_", line 3, characters 22-23:
-Warning 26 [unused-var]: unused variable h.
+Line 4, characters 22-23:
+4 |     for m in [::] and h in [:-3; 2; -3; 2; 2; 1:]
+                          ^
+Warning 26 [unused-var]: unused variable "h".
 |}]
 [%%expect.type {|
 

@@ -22,18 +22,22 @@ module type Ok_constraint = sig val c : int constrained end
 |}]
 module type Bad_constraint = sig val c : 'a . 'a constrained end
 [%%expect.error {|
-File "_", line 1, characters 41-60:
-Error: The universal type variable 'a cannot be generalized: it is bound to
-       int.
+Line 1, characters 41-60:
+1 | module type Bad_constraint = sig val c : 'a . 'a constrained end
+                                             ^^^^^^^^^^^^^^^^^^^
+Error: The universal type variable "'a" cannot be generalized: it is bound to
+       "int".
 |}]
 
 (* with the usual caveat for row variables *)
 module type Row = sig val poly : 'a 'b . ([> `Foo of int] as 'a) * 'b end
 module type NotRow = sig val poly : 'a 'b . (int as 'a) * 'b end
 [%%expect.error {|
-File "_", line 1, characters 36-60:
-Error: The universal type variable 'a cannot be generalized: it is bound to
-       int.
+Line 1, characters 36-60:
+1 | module type NotRow = sig val poly : 'a 'b . (int as 'a) * 'b end
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The universal type variable "'a" cannot be generalized: it is bound to
+       "int".
 |}]
 
 (* If present, the quantifier must quantify all variables *)
@@ -79,6 +83,8 @@ type 'a t =
   | Ok2 of 'a
   | Bad : 'b . 'a -> 'a t
 [%%expect.error {|
-File "_", line 3, characters 15-17:
-Error: The type variable 'a is unbound in this type declaration.
+Line 4, characters 15-17:
+4 |   | Bad : 'b . 'a -> 'a t
+                   ^^
+Error: The type variable "'a" is unbound in this type declaration.
 |}]

@@ -15,9 +15,11 @@ module F (M : S) = struct
   let h = M.f
 end
 [%%expect.error {|
-File "_", line 1, characters 10-13:
-Error: The value M.f is dynamic
-       but is expected to be static
+Line 2, characters 10-13:
+2 |   let h = M.f
+              ^^^
+Error: The value "M.f" is "dynamic"
+       but is expected to be "static"
          because it is layout-polymorphic and being instantiated here.
 |}]
 
@@ -38,7 +40,10 @@ end = struct
   let g = M.f
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   let g = M.f
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val g : 'a -> 'b -> unit end
@@ -48,9 +53,7 @@ Error: Signature mismatch:
          val g : 'a -> 'b -> unit
        is not included in
          val g : int
-       The type 'a -> 'b -> unit is not compatible with the type int
-       File "<phrase_3>", line 1, characters 2-13: Expected declaration
-       File "<phrase_3>", line 3, characters 6-7: Actual declaration
+       The type "'a -> 'b -> unit" is not compatible with the type "int"
 |}]
 
 module F (M : S @ static) : sig
@@ -59,8 +62,10 @@ end = struct
   let poly_ g = M.f
 end
 [%%expect.error {|
-File "_", line 3, characters 16-19:
-Error: This expression is not allowed in a let poly_ definition;
+Line 4, characters 16-19:
+4 |   let poly_ g = M.f
+                    ^^^
+Error: This expression is not allowed in a "let poly_" definition;
        it must be a function.
 |}]
 
@@ -106,7 +111,10 @@ end = struct
   let g = M.f 42
 end
 [%%expect.error {|
-File "_", lines 4-6, characters 6-3:
+Lines 5-7, characters 6-3:
+5 | ......struct
+6 |   let g = M.f 42
+7 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val g : '_weak1 -> unit end
@@ -116,10 +124,8 @@ Error: Signature mismatch:
          val g : '_weak1 -> unit
        is not included in
          val poly_ g : 'b -> unit
-       The type '_weak1 -> unit is not compatible with the type 'a -> unit
-       Type '_weak1 is not compatible with type 'a
-       File "<phrase_8>", line 3, characters 2-41: Expected declaration
-       File "<phrase_8>", line 5, characters 6-7: Actual declaration
+       The type "'_weak1 -> unit" is not compatible with the type "'a -> unit"
+       Type "'_weak1" is not compatible with type "'a"
 |}]
 
 (* Re-generalization *)
@@ -145,8 +151,10 @@ end = struct
   let poly_ g = M.f 42
 end
 [%%expect.error {|
-File "_", line 5, characters 16-22:
-Error: This expression is not allowed in a let poly_ definition;
+Line 6, characters 16-22:
+6 |   let poly_ g = M.f 42
+                    ^^^^^^
+Error: This expression is not allowed in a "let poly_" definition;
        it must be a function.
 |}]
 
@@ -191,31 +199,41 @@ module J :
 (* Inst_mutvar: mutable variable of a layout-poly type *)
 let poly_ f : layout_ x. ('a : x). 'a -> 'a = fun x -> x
 [%%expect.error {|
-File "_", line 1, characters 14-43:
+Line 1, characters 14-43:
+1 | let poly_ f : layout_ x. ('a : x). 'a -> 'a = fun x -> x
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Layout polymorphism is not supported in term-level type annotations
 |}]
 let _ =
   let mutable g = f in
   g
 [%%expect.error {|
-File "_", line 1, characters 18-19:
-Error: Unbound value f
+Line 2, characters 18-19:
+2 |   let mutable g = f in
+                      ^
+Error: Unbound value "f"
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 14-15:
-Warning 26 [unused-var]: unused variable g.
+Line 2, characters 14-15:
+2 |   let mutable g = f in
+                  ^
+Warning 26 [unused-var]: unused variable "g".
 |}]
 
 (* Inst_binding_op: layout-poly binding operator *)
 let poly_ ( let+ ) : layout_ x. ('a : x). 'a -> 'a = fun x -> x
 [%%expect.error {|
-File "_", line 1, characters 21-50:
+Line 1, characters 21-50:
+1 | let poly_ ( let+ ) : layout_ x. ('a : x). 'a -> 'a = fun x -> x
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Layout polymorphism is not supported in term-level type annotations
 |}]
 let _ = let+ x = 42 in x
 [%%expect.error {|
-File "_", line 1, characters 8-12:
-Error: Unbound value (let+)
+Line 1, characters 8-12:
+1 | let _ = let+ x = 42 in x
+            ^^^^
+Error: Unbound value "(let+)"
 |}]
 
 (* Binding_op from a module signature raises the unsupported error *)
@@ -226,6 +244,8 @@ end @ static) = struct
   let g = let+ x = 42 in x
 end
 [%%expect.error {|
-File "_", line 4, characters 10-14:
+Line 5, characters 10-14:
+5 |   let g = let+ x = 42 in x
+              ^^^^
 Error: Instantiation of layout-polymorphic values is not yet supported for binding operators.
 |}]

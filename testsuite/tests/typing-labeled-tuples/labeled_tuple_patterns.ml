@@ -70,33 +70,41 @@ val f : (foo:int * bar:int) -> int
 
 let f = fun (~foo, ~bar:bar) : (foo:int * bar:int) -> foo * 10 + bar
 [%%expect.error {|
-File "_", line 1, characters 54-68:
-Error: This expression has type int but an expression was expected of type
-         foo:int * bar:int
+Line 1, characters 54-68:
+1 | let f = fun (~foo, ~bar:bar) : (foo:int * bar:int) -> foo * 10 + bar
+                                                          ^^^^^^^^^^^^^^
+Error: This expression has type "int" but an expression was expected of type
+         "foo:int * bar:int"
 |}]
 
 (* Missing label *)
 let f : (int * bar:int) -> int = fun (~foo, ~bar:bar) -> foo * 10 + bar
 [%%expect.error {|
-File "_", line 1, characters 37-53:
-Error: This pattern was expected to match values of type int * bar:int,
+Line 1, characters 37-53:
+1 | let f : (int * bar:int) -> int = fun (~foo, ~bar:bar) -> foo * 10 + bar
+                                         ^^^^^^^^^^^^^^^^
+Error: This pattern was expected to match values of type "int * bar:int",
        but it is missing an unlabeled component.
 |}]
 
 let f = fun (~foo, ~bar:bar) : (foo:int * int) -> foo * 10 + bar
 [%%expect.error {|
-File "_", line 1, characters 50-64:
-Error: This expression has type int but an expression was expected of type
-         foo:int * int
+Line 1, characters 50-64:
+1 | let f = fun (~foo, ~bar:bar) : (foo:int * int) -> foo * 10 + bar
+                                                      ^^^^^^^^^^^^^^
+Error: This expression has type "int" but an expression was expected of type
+         "foo:int * int"
 |}]
 
 (* Wrong label *)
 let f : (foo:int * foo':int) -> int =
    fun (~foo, ~bar:bar) -> foo * 10 + bar
 [%%expect.error {|
-File "_", line 1, characters 7-23:
-Error: This pattern was expected to match values of type foo:int * foo':int,
-       but it is missing a component with label foo'.
+Line 2, characters 7-23:
+2 |    fun (~foo, ~bar:bar) -> foo * 10 + bar
+           ^^^^^^^^^^^^^^^^
+Error: This pattern was expected to match values of type "foo:int * foo':int",
+       but it is missing a component with label "foo'".
        Hint: use .. to ignore some components.
 |}]
 
@@ -104,9 +112,11 @@ Error: This pattern was expected to match values of type foo:int * foo':int,
 let f : (foo:float * foo':int) -> int =
    fun (~foo, ~bar:bar) -> foo * 10 + bar
 [%%expect.error {|
-File "_", line 1, characters 7-23:
+Line 2, characters 7-23:
+2 |    fun (~foo, ~bar:bar) -> foo * 10 + bar
+           ^^^^^^^^^^^^^^^^
 Error: This pattern was expected to match values of type
-       foo:float * foo':int, but it is missing a component with label foo'.
+       "foo:float * foo':int", but it is missing a component with label "foo'".
        Hint: use .. to ignore some components.
 |}]
 
@@ -119,8 +129,10 @@ val f : (x:int * int) -> int
 (* Misannotated pattern *)
 let f (~x,y : (int * int)) : int = x + y
 [%%expect.error {|
-File "_", line 1, characters 7-11:
-Error: This pattern was expected to match values of type int * int,
+Line 1, characters 7-11:
+1 | let f (~x,y : (int * int)) : int = x + y
+           ^^^^
+Error: This pattern was expected to match values of type "int * int",
        but it is missing an unlabeled component.
 |}]
 
@@ -148,8 +160,10 @@ val f : (x:int * int) -> int
 (* Misannotation within pattern *)
 let f (~(x:float),y) = x + y
 [%%expect.error {|
-File "_", line 1, characters 23-24:
-Error: The value x has type float but an expression was expected of type int
+Line 1, characters 23-24:
+1 | let f (~(x:float),y) = x + y
+                           ^
+Error: The value "x" has type "float" but an expression was expected of type "int"
 |}]
 (* Reordering in functions *)
 type xy = (x:int * y:int)
@@ -178,45 +192,55 @@ val swap : xy -> y:int * x:int
 
 let swap (~x, ~y) = (~x, ~y : yx)
 [%%expect.error {|
-File "_", line 1, characters 21-27:
-Error: This expression has type x:'a * y:'b
-       but an expression was expected of type yx = y:int * x:int
-       Labels x and y do not match
+Line 1, characters 21-27:
+1 | let swap (~x, ~y) = (~x, ~y : yx)
+                         ^^^^^^
+Error: This expression has type "x:'a * y:'b"
+       but an expression was expected of type "yx" = "y:int * x:int"
+       Labels "x" and "y" do not match
 |}]
 
 let swap (pt : xy) : yx = pt
 [%%expect.error {|
-File "_", line 1, characters 26-28:
-Error: The value pt has type xy = x:int * y:int
-       but an expression was expected of type yx = y:int * x:int
-       Labels x and y do not match
+Line 1, characters 26-28:
+1 | let swap (pt : xy) : yx = pt
+                              ^^
+Error: The value "pt" has type "xy" = "x:int * y:int"
+       but an expression was expected of type "yx" = "y:int * x:int"
+       Labels "x" and "y" do not match
 |}]
 
 let swap : xy -> yx = Fun.id
 [%%expect.error {|
-File "_", line 1, characters 22-28:
-Error: The value Fun.id has type xy -> xy
-       but an expression was expected of type xy -> yx
-       Type xy = x:int * y:int is not compatible with type yx = y:int * x:int
-       Labels x and y do not match
+Line 1, characters 22-28:
+1 | let swap : xy -> yx = Fun.id
+                          ^^^^^^
+Error: The value "Fun.id" has type "xy -> xy"
+       but an expression was expected of type "xy -> yx"
+       Type "xy" = "x:int * y:int" is not compatible with type "yx" = "y:int * x:int"
+       Labels "x" and "y" do not match
 |}]
 
 let swap : xy -> yx = xy_id
 [%%expect.error {|
-File "_", line 1, characters 22-27:
-Error: The value xy_id has type (y:int * x:int) -> xy
-       but an expression was expected of type xy -> yx
-       Type y:int * x:int is not compatible with type xy = x:int * y:int
-       Labels y and x do not match
+Line 1, characters 22-27:
+1 | let swap : xy -> yx = xy_id
+                          ^^^^^
+Error: The value "xy_id" has type "(y:int * x:int) -> xy"
+       but an expression was expected of type "xy -> yx"
+       Type "y:int * x:int" is not compatible with type "xy" = "x:int * y:int"
+       Labels "y" and "x" do not match
 |}]
 
 let swap : xy -> yx = yx_id
 [%%expect.error {|
-File "_", line 1, characters 22-27:
-Error: The value yx_id has type yx -> yx
-       but an expression was expected of type xy -> yx
-       Type yx = y:int * x:int is not compatible with type xy = x:int * y:int
-       Labels y and x do not match
+Line 1, characters 22-27:
+1 | let swap : xy -> yx = yx_id
+                          ^^^^^
+Error: The value "yx_id" has type "yx -> yx"
+       but an expression was expected of type "xy -> yx"
+       Type "yx" = "y:int * x:int" is not compatible with type "xy" = "x:int * y:int"
+       Labels "y" and "x" do not match
 |}]
 
 (* Reordering and partial matches *)
@@ -235,16 +259,20 @@ let matches =
   let ~x, k1, ~y, ~z, x, k3 = lt in
   ()
 [%%expect.error {|
-File "_", line 1, characters 22-23:
-Error: Variable x is bound several times in this matching
+Line 2, characters 22-23:
+2 |   let ~x, k1, ~y, ~z, x, k3 = lt in
+                          ^
+Error: Variable "x" is bound several times in this matching
 |}]
 
 let matches =
   let ~x, k1, ~y, ~z:x, k2, k3 = lt in
   ()
 [%%expect.error {|
-File "_", line 1, characters 21-22:
-Error: Variable x is bound several times in this matching
+Line 2, characters 21-22:
+2 |   let ~x, k1, ~y, ~z:x, k2, k3 = lt in
+                         ^
+Error: Variable "x" is bound several times in this matching
 |}]
 
 (* Full match, missing label *)
@@ -252,10 +280,12 @@ let matches =
   let ~x, k1, ~y, k2, k3 = lt in
   ()
 [%%expect.error {|
-File "_", line 1, characters 6-24:
+Line 2, characters 6-24:
+2 |   let ~x, k1, ~y, k2, k3 = lt in
+          ^^^^^^^^^^^^^^^^^^
 Error: This pattern was expected to match values of type
-       x:int * int * y:int * z:int * int * int,
-       but it is missing a component with label z.
+       "x:int * int * y:int * z:int * int * int",
+       but it is missing a component with label "z".
        Hint: use .. to ignore some components.
 |}]
 
@@ -264,10 +294,12 @@ let matches =
   let ~x, k1, ~y, ~w, k2, k3 = lt in
   ()
 [%%expect.error {|
-File "_", line 1, characters 6-28:
+Line 2, characters 6-28:
+2 |   let ~x, k1, ~y, ~w, k2, k3 = lt in
+          ^^^^^^^^^^^^^^^^^^^^^^
 Error: This pattern was expected to match values of type
-       x:int * int * y:int * z:int * int * int,
-       but it is missing a component with label z.
+       "x:int * int * y:int * z:int * int * int",
+       but it is missing a component with label "z".
        Hint: use .. to ignore some components.
 |}]
 
@@ -276,10 +308,12 @@ let matches =
   let ~x, k1, ~y, ~z, ~w, k2, k3 = lt in
   ()
 [%%expect.error {|
-File "_", line 1, characters 6-32:
+Line 2, characters 6-32:
+2 |   let ~x, k1, ~y, ~z, ~w, k2, k3 = lt in
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This pattern was expected to match values of type
-       x:int * int * y:int * z:int * int * int,
-       but it contains an extra component with label w.
+       "x:int * int * y:int * z:int * int * int",
+       but it contains an extra component with label "w".
 |}]
 
 (* Full match, extra unlabeled label *)
@@ -287,9 +321,11 @@ let matches =
   let ~x, k1, ~y, ~z, k2, k3, k4 = lt in
   x, y, z
 [%%expect.error {|
-File "_", line 1, characters 6-32:
+Line 2, characters 6-32:
+2 |   let ~x, k1, ~y, ~z, k2, k3, k4 = lt in
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This pattern was expected to match values of type
-       x:int * int * y:int * z:int * int * int,
+       "x:int * int * y:int * z:int * int * int",
        but it contains an extra unlabeled component.
 |}]
 
@@ -314,8 +350,10 @@ let matches =
   let ~z:x, ~x, .. = lt in
   x
 [%%expect.error {|
-File "_", line 1, characters 9-10:
-Error: Variable x is bound several times in this matching
+Line 2, characters 9-10:
+2 |   let ~z:x, ~x, .. = lt in
+             ^
+Error: Variable "x" is bound several times in this matching
 |}]
 
 (* Partial match one *)
@@ -331,9 +369,11 @@ let matches =
    let ~x, k1, ~y, ~z, k2, k3, .. = lt in
    x, k1, y, z, k2, k3
 [%%expect.warn {|
-File "_", line 1, characters 7-33:
+Line 2, characters 7-33:
+2 |    let ~x, k1, ~y, ~z, k2, k3, .. = lt in
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 75 [unnecessarily-partial-tuple-pattern]: This tuple pattern
-  unnecessarily ends in .., as it explicitly matches all components of its
+  unnecessarily ends in "..", as it explicitly matches all components of its
   expected type.
 |}]
 [%%expect.type {|
@@ -345,10 +385,12 @@ let matches =
    let ~y, ~y2, ~x, .. = lt in
    x, y
 [%%expect.error {|
-File "_", line 1, characters 7-22:
+Line 2, characters 7-22:
+2 |    let ~y, ~y2, ~x, .. = lt in
+           ^^^^^^^^^^^^^^^
 Error: This pattern was expected to match values of type
-       x:int * int * y:int * z:int * int * int,
-       but it contains an extra component with label y2.
+       "x:int * int * y:int * z:int * int * int",
+       but it contains an extra component with label "y2".
 |}]
 
 (* Partial match bad name *)
@@ -356,10 +398,12 @@ let matches =
    let ~w, ~y, ~x, .. = lt in
    ()
 [%%expect.error {|
-File "_", line 1, characters 7-21:
+Line 2, characters 7-21:
+2 |    let ~w, ~y, ~x, .. = lt in
+           ^^^^^^^^^^^^^^
 Error: This pattern was expected to match values of type
-       x:int * int * y:int * z:int * int * int,
-       but it contains an extra component with label w.
+       "x:int * int * y:int * z:int * int * int",
+       but it contains an extra component with label "w".
 |}]
 
 (* Nested pattern *)
@@ -372,13 +416,17 @@ val f : 'a * (y:'b * x:'c) -> 'c * 'b * 'a
 
 let f (z, (~y, ~x, ..)) = x, y, z
 [%%expect.error {|
-File "_", line 1, characters 10-22:
+Line 1, characters 10-22:
+1 | let f (z, (~y, ~x, ..)) = x, y, z
+              ^^^^^^^^^^^^
 Error: Could not determine the type of this partial tuple pattern.
 |}]
 
 let f (~x, ~y, ..) = x, y
 [%%expect.error {|
-File "_", line 1, characters 6-18:
+Line 1, characters 6-18:
+1 | let f (~x, ~y, ..) = x, y
+          ^^^^^^^^^^^^
 Error: Could not determine the type of this partial tuple pattern.
 |}]
 
@@ -407,28 +455,34 @@ val _1 : int
 let () = match x with
 | { contents = ~w , .. } -> w
 [%%expect.error {|
-File "_", line 1, characters 15-22:
+Line 2, characters 15-22:
+2 | | { contents = ~w , .. } -> w
+                   ^^^^^^^
 Error: This pattern was expected to match values of type
-       x:int * y:int * int * z:int,
-       but it contains an extra component with label w.
+       "x:int * y:int * int * z:int",
+       but it contains an extra component with label "w".
 |}]
 
 (* Missing unlabeled element *)
 let () = match x with
 | { contents = ~x, ~y, ~z } -> y
 [%%expect.error {|
-File "_", line 1, characters 15-25:
+Line 2, characters 15-25:
+2 | | { contents = ~x, ~y, ~z } -> y
+                   ^^^^^^^^^^
 Error: This pattern was expected to match values of type
-       x:int * y:int * int * z:int, but it is missing an unlabeled component.
+       "x:int * y:int * int * z:int", but it is missing an unlabeled component.
 |}]
 
 (* Extra unlabeled element *)
 let () = match x with
 | { contents = ~x, ~y, w1, ~z, w2 } -> y
 [%%expect.error {|
-File "_", line 1, characters 15-33:
+Line 2, characters 15-33:
+2 | | { contents = ~x, ~y, w1, ~z, w2 } -> y
+                   ^^^^^^^^^^^^^^^^^^
 Error: This pattern was expected to match values of type
-       x:int * y:int * int * z:int,
+       "x:int * y:int * int * z:int",
        but it contains an extra unlabeled component.
 |}]
 
@@ -436,9 +490,11 @@ Error: This pattern was expected to match values of type
 let () = match x with
 | { contents = ~x, ~y, w1, ~z, w2, .. } -> y
 [%%expect.error {|
-File "_", line 1, characters 15-37:
+Line 2, characters 15-37:
+2 | | { contents = ~x, ~y, w1, ~z, w2, .. } -> y
+                   ^^^^^^^^^^^^^^^^^^^^^^
 Error: This pattern was expected to match values of type
-       x:int * y:int * int * z:int,
+       "x:int * y:int * int * z:int",
        but it contains an extra unlabeled component.
 |}]
 
@@ -446,10 +502,12 @@ Error: This pattern was expected to match values of type
 let () = match x with
 | { contents = ~x, ~y, w } -> y
 [%%expect.error {|
-File "_", line 1, characters 15-24:
+Line 2, characters 15-24:
+2 | | { contents = ~x, ~y, w } -> y
+                   ^^^^^^^^^
 Error: This pattern was expected to match values of type
-       x:int * y:int * int * z:int,
-       but it is missing a component with label z.
+       "x:int * y:int * int * z:int",
+       but it is missing a component with label "z".
        Hint: use .. to ignore some components.
 |}]
 
@@ -457,9 +515,11 @@ Error: This pattern was expected to match values of type
 let () = match x with
 | { contents = ~z, ~y, ~w, ~x } -> y
 [%%expect.error {|
-File "_", line 1, characters 15-29:
+Line 2, characters 15-29:
+2 | | { contents = ~z, ~y, ~w, ~x } -> y
+                   ^^^^^^^^^^^^^^
 Error: This pattern was expected to match values of type
-       x:int * y:int * int * z:int, but it is missing an unlabeled component.
+       "x:int * y:int * int * z:int", but it is missing an unlabeled component.
 |}]
 
 (* Behavior w.r.t whether types are principally known *)
@@ -484,10 +544,12 @@ let f = function ~x, ~y -> x + y
 let g z =
   match z with ~y, ~x -> x + y, f z
 [%%expect.error {|
-File "_", line 1, characters 34-35:
-Error: The value z has type y:int * x:int
-       but an expression was expected of type x:int * y:int
-       Labels y and x do not match
+Line 2, characters 34-35:
+2 |   match z with ~y, ~x -> x + y, f z
+                                      ^
+Error: The value "z" has type "y:int * x:int"
+       but an expression was expected of type "x:int * y:int"
+       Labels "y" and "x" do not match
 |}]
 
 (* More re-ordering stress tests (these tests were more stressful when labels

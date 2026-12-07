@@ -11,18 +11,24 @@
 
 type 'a t = 'a expr
 [%%expect.error {|
-File "_", line 1, characters 15-19:
-Error: Unbound type constructor expr
+Line 1, characters 15-19:
+1 | type 'a t = 'a expr
+                   ^^^^
+Error: Unbound type constructor "expr"
 |}];;
 
 type 'a t = 'a eval
 [%%expect.error {|
-File "_", line 1, characters 15-19:
-Error: Unbound type constructor eval
+Line 1, characters 15-19:
+1 | type 'a t = 'a eval
+                   ^^^^
+Error: Unbound type constructor "eval"
 |}];;
 
 type t = <[int]> expr -> <[int]> eval
 [%%expect.error {|
-File "_", line 1, characters 17-21:
-Error: Unbound type constructor expr
+Line 1, characters 17-21:
+1 | type t = <[int]> expr -> <[int]> eval
+                     ^^^^
+Error: Unbound type constructor "expr"
 |}];;

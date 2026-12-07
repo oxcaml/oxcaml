@@ -10,8 +10,10 @@ let rec x = 1
 and u = Some { t with x = 2 }
 and t = { x; self = t }
 [%%expect.error {|
-File "_", line 1, characters 8-29:
-Error: This kind of expression is not allowed as right-hand side of let rec
+Line 2, characters 8-29:
+2 | and u = Some { t with x = 2 }
+            ^^^^^^^^^^^^^^^^^^^^^
+Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}]
 (* We have carefully placed `u` before `t` here,
    so that the copy { t with .. }, if accepted,
@@ -28,6 +30,8 @@ let () = match u with
   | None -> assert false
   | Some {x = _; self} -> assert (self.x = t.x)
 [%%expect.error {|
-File "_", line 1, characters 15-16:
-Error: Unbound value u
+Line 1, characters 15-16:
+1 | let () = match u with
+                   ^
+Error: Unbound value "u"
 |}];;

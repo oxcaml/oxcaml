@@ -20,11 +20,13 @@ module T = struct
 end
 type t : immutable_data = F(T).t
 [%%expect.error {|
-File "_", line 1, characters 0-32:
-Error: The kind of type F(T).t is immutable_data with T.t
-         because of the definition of t at file "<phrase_0>", line 1, characters 2-34.
-       But the kind of type F(T).t must be a subkind of immutable_data
-         because of the definition of t at file "<phrase_4>", line 1, characters 0-32.
+Line 1, characters 0-32:
+1 | type t : immutable_data = F(T).t
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "F(T).t" is immutable_data with T.t
+         because of the definition of t at line 2, characters 2-34.
+       But the kind of type "F(T).t" must be a subkind of immutable_data
+         because of the definition of t at line 1, characters 0-32.
 |}]
 
 module F (M : sig type 'a t end) = struct
@@ -44,14 +46,16 @@ module Ref = struct
 end
 type 'a t : immutable_data with 'a = 'a F(Ref).t
 [%%expect.error {|
-File "_", line 1, characters 0-48:
-Error: The kind of type 'a F/2(Ref).t is 
+Line 1, characters 0-48:
+1 | type 'a t : immutable_data with 'a = 'a F(Ref).t
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "'a F/2(Ref).t" is
            mutable_data with 'a @@ forkable unyielding many
-         because of the definition of t at file "<phrase_5>", line 1, characters 2-40.
-       But the kind of type 'a F/2(Ref).t must be a subkind of 
+         because of the definition of t at line 2, characters 2-40.
+       But the kind of type "'a F/2(Ref).t" must be a subkind of
            immutable_data with 'a
-         because of the definition of t at file "<phrase_9>", line 1, characters 0-48.
-       
+         because of the definition of t at line 1, characters 0-48.
+
        The first mode-crosses less than the second along:
          contention: mod uncontended ≰ mod contended with 'a
          visibility: mod read_write ≰ mod immutable with 'a
@@ -62,13 +66,15 @@ module Ref = struct
 end
 type 'a t : mutable_data = 'a F(Ref).t
 [%%expect.error {|
-File "_", line 1, characters 0-38:
-Error: The kind of type 'a F/2(Ref/2).t is 
+Line 1, characters 0-38:
+1 | type 'a t : mutable_data = 'a F(Ref).t
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "'a F/2(Ref/2).t" is
            mutable_data with 'a @@ forkable unyielding many
-         because of the definition of t at file "<phrase_5>", line 1, characters 2-40.
-       But the kind of type 'a F/2(Ref/2).t must be a subkind of mutable_data
-         because of the definition of t at file "<phrase_11>", line 1, characters 0-38.
-       
+         because of the definition of t at line 2, characters 2-40.
+       But the kind of type "'a F/2(Ref/2).t" must be a subkind of mutable_data
+         because of the definition of t at line 1, characters 0-38.
+
        The first mode-crosses less than the second along:
          portability: mod portable with 'a ≰ mod portable
          statefulness: mod stateless with 'a ≰ mod stateless
@@ -102,10 +108,12 @@ type t = F(Int_abstract).t
 
 type t : value mod portable = F(Int_abstract).t
 [%%expect.error {|
-File "_", line 1, characters 0-47:
-Error: The kind of type F/3(Int_abstract).t is immediate with Int_abstract.u
-         because of the definition of t at file "<phrase_12>", line 4, characters 2-38.
-       But the kind of type F/3(Int_abstract).t must be a subkind of 
+Line 1, characters 0-47:
+1 | type t : value mod portable = F(Int_abstract).t
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "F/3(Int_abstract).t" is immediate with Int_abstract.u
+         because of the definition of t at line 5, characters 2-38.
+       But the kind of type "F/3(Int_abstract).t" must be a subkind of
            value mod portable
-         because of the definition of t at file "<phrase_18>", line 1, characters 0-47.
+         because of the definition of t at line 1, characters 0-47.
 |}]

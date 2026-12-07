@@ -24,16 +24,20 @@ type t = { x : t_void; } [@@unboxed]
 
 type bad : void = #{ bad : bad }
 [%%expect.error {|
-File "_", line 1, characters 0-32:
-Error: The definition of bad is recursive without boxing:
-         bad contains bad
+Line 1, characters 0-32:
+1 | type bad : void = #{ bad : bad }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The definition of "bad" is recursive without boxing:
+         "bad" contains "bad"
 |}]
 
 type ('a : void) bad  = #{ bad : 'a bad ; u : 'a}
 [%%expect.error {|
-File "_", line 1, characters 0-49:
-Error: The definition of bad is recursive without boxing:
-         'a bad contains 'a bad
+Line 1, characters 0-49:
+1 | type ('a : void) bad  = #{ bad : 'a bad ; u : 'a}
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The definition of "bad" is recursive without boxing:
+         "'a bad" contains "'a bad"
 |}]
 
 (******************************************************************************)
@@ -86,10 +90,12 @@ type t1 : any
 type t2 : any mod non_null separable
 type t3 : (any mod non_null separable) & (any mod non_null separable) = #{ t1 : t1 ; t2 : t2 };;
 [%%expect.error {|
-File "_", line 1, characters 0-94:
-Error: The layout of type t3 is any & any separable non_null
+Line 1, characters 0-94:
+1 | type t3 : (any mod non_null separable) & (any mod non_null separable) = #{ t1 : t1 ; t2 : t2 };;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "t3" is any & any separable non_null
          because it is an unboxed record.
-       But the layout of type t3 must be a sublayout of 
+       But the layout of type "t3" must be a sublayout of
            any separable non_null & any separable non_null
          because of the annotation on the declaration of the type t3.
 |}]

@@ -13,10 +13,12 @@ module F(X : sig type 'a t end) = struct
   ;;
 end
 [%%expect.error {|
-File "_", line 5, characters 5-10:
-Error: The constructor Equal has type (m1, m1) Type.eq
-       but an expression was expected of type (m1, m2) Type.eq
-       Type m1 is not compatible with type m2
+Line 6, characters 5-10:
+6 |      Equal
+         ^^^^^
+Error: The constructor "Equal" has type "(m1, m1) Type.eq"
+       but an expression was expected of type "(m1, m2) Type.eq"
+       Type "m1" is not compatible with type "m2"
 |}]
 
 (* could cause unsoundness
@@ -44,9 +46,11 @@ type _ t = W: int M.p t | W2: float M.p t
 
 let f (W: _ M.p t) = ()
 [%%expect.warn {|
-File "_", line 1, characters 6-18:
+Line 1, characters 6-18:
+1 | let f (W: _ M.p t) = ()
+          ^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: W2
+  Here is an example of a case that is not matched: "W2"
 |}]
 
 let f =  function W -> () | W2 -> ()
@@ -57,11 +61,13 @@ let f: type a. a M.p t -> unit =  function W -> () | W2 -> ()
 
 let f (type a) (Equal : ('a M.p * a, 'b M.p * int) Type.eq) = ();;
 [%%expect.error {|
-File "_", line 1, characters 16-21:
-Error: This pattern matches values of type ($'a M.p * a, $'a M.p * a) Type.eq
+Line 1, characters 16-21:
+1 | let f (type a) (Equal : ('a M.p * a, 'b M.p * int) Type.eq) = ();;
+                    ^^^^^
+Error: This pattern matches values of type "($'a M.p * a, $'a M.p * a) Type.eq"
        but a pattern was expected which matches values of type
-         ($'a M.p * a, 'b M.p * int) Type.eq
-       The type constructor $'a would escape its scope
+         "($'a M.p * a, 'b M.p * int) Type.eq"
+       The type constructor "$'a" would escape its scope
 |}]
 
 (** Counter-example side *)
@@ -79,24 +85,34 @@ let test = function
 module M : sig type _ t val wrap : 'a -> 'a t val unwrap : 'a t -> 'a end =
   struct type 'a t = 'a let wrap x = x let unwrap x = x end;;
 [%%expect.error {|
-File "_", line 1, characters 0-59:
-Error: Illegal shadowing of included module M/2 by M/1.
-File "_", line 1, characters 0-31:
-  Module M/2 came from this include.
-File "_", line 1, characters 4-5:
-  The value f has no valid type if M/2 is shadowed.
+Lines 1-2, characters 0-59:
+1 | module M : sig type _ t val wrap : 'a -> 'a t val unwrap : 'a t -> 'a end =
+2 |   struct type 'a t = 'a let wrap x = x let unwrap x = x end..
+Error: Illegal shadowing of included module "M/2" by "M/1".
+Line 1, characters 0-31:
+1 | module M = struct type 'a p end
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Module "M/2" came from this include.
+Line 1, characters 4-5:
+1 | let f: type a. a M.p t -> unit =  function W -> () | W2 -> ()
+        ^
+  The value "f" has no valid type if "M/2" is shadowed.
 |}];;
 type 'a u = U : 'b M.t -> 'b M.t u;;
 let f : type a b. a M.t u -> b M.t = fun (U x) -> x;;
 [%%expect.error {|
-File "_", line 1, characters 50-51:
-Error: The value x has type $0 M.t but an expression was expected of type
-         b M.t
-       Type $0 is not compatible with type b
+Line 1, characters 50-51:
+1 | let f : type a b. a M.t u -> b M.t = fun (U x) -> x;;
+                                                      ^
+Error: The value "x" has type "$0 M.t" but an expression was expected of type
+         "b M.t"
+       Type "$0" is not compatible with type "b"
 |}];;
 let g x = M.unwrap (f (U (M.wrap x)));;
 [%%expect.error {|
-File "_", line 1, characters 23-24:
-Error: This variant expression is expected to have type 'a M/2.p t
-       There is no constructor U within type t
+Line 1, characters 23-24:
+1 | let g x = M.unwrap (f (U (M.wrap x)));;
+                           ^
+Error: This variant expression is expected to have type "'a M/2.p t"
+       There is no constructor "U" within type "t"
 |}]

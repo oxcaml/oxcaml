@@ -51,9 +51,11 @@ type t2 = {x: bool}
 
 let f (l : t1 list) : int list = List.map (fun r -> r.x) l
 [%%expect.error {|
-File "_", line 1, characters 52-55:
-Error: The field access r.x has type bool
-       but an expression was expected of type int
+Line 1, characters 52-55:
+1 | let f (l : t1 list) : int list = List.map (fun r -> r.x) l
+                                                        ^^^
+Error: The field access "r.x" has type "bool"
+       but an expression was expected of type "int"
 |}]
 
 (* Record literal disambiguated by the expected result type. *)
@@ -87,10 +89,12 @@ val g : y:unit -> t
 let const_unlabelled x () = x
 let h : unit -> t = const_unlabelled A
 [%%expect.error {|
-File "_", line 1, characters 20-38:
-Error: This expression has type unit -> s
-       but an expression was expected of type unit -> t
-       Type s is not compatible with type t
+Line 1, characters 20-38:
+1 | let h : unit -> t = const_unlabelled A
+                        ^^^^^^^^^^^^^^^^^^
+Error: This expression has type "unit -> s"
+       but an expression was expected of type "unit -> t"
+       Type "s" is not compatible with type "t"
 |}]
 
 let with_optional x ?(opt = 0) () = x + opt
@@ -165,9 +169,11 @@ val f : container -> unit
 let f (c : container) =
   c#on_update (signal (fun x -> print_endline x#to_string))
 [%%expect.error {|
-File "_", line 1, characters 46-47:
-Error: This expression has type showable
-       It has no method to_string
+Line 2, characters 46-47:
+2 |   c#on_update (signal (fun x -> print_endline x#to_string))
+                                                  ^
+Error: This expression has type "showable"
+       It has no method "to_string"
 |}]
 
 (* Kind constraints propagate through the result before typing [Box x]. *)
@@ -216,19 +222,23 @@ let ky x y = ignore (x = y); x
 
 let test : type a. a g -> _ = function Int -> ky (1 : a) 1
 [%%expect.error {|
-File "_", line 1, characters 57-58:
-Error: The constant 1 has type int but an expression was expected of type
-         a = int
-       This instance of int is ambiguous:
+Line 1, characters 57-58:
+1 | let test : type a. a g -> _ = function Int -> ky (1 : a) 1
+                                                             ^
+Error: The constant "1" has type "int" but an expression was expected of type
+         "a" = "int"
+       This instance of "int" is ambiguous:
        it would escape the scope of its equation
 |}]
 
 let test2 : type a. a g -> _ = function Int -> if true then (1 : a) else 1
 [%%expect.error {|
-File "_", line 1, characters 73-74:
-Error: The constant 1 has type int but an expression was expected of type
-         a = int
-       This instance of int is ambiguous:
+Line 1, characters 73-74:
+1 | let test2 : type a. a g -> _ = function Int -> if true then (1 : a) else 1
+                                                                             ^
+Error: The constant "1" has type "int" but an expression was expected of type
+         "a" = "int"
+       This instance of "int" is ambiguous:
        it would escape the scope of its equation
 |}]
 
@@ -268,11 +278,13 @@ module Phantom_result (M : Map) = struct
     List.map (fun (Field.T col) -> premium col) packed
 end
 [%%expect.error {|
-File "_", line 8, characters 43-46:
-Error: The value col has type $a Field.t
-       but an expression was expected of type 'a Field.t
-       The type constructor $a would escape its scope
-       Hint: $a is an existential type bound by the constructor T.
+Line 9, characters 43-46:
+9 |     List.map (fun (Field.T col) -> premium col) packed
+                                               ^^^
+Error: The value "col" has type "$a Field.t"
+       but an expression was expected of type "'a Field.t"
+       The type constructor "$a" would escape its scope
+       Hint: "$a" is an existential type bound by the constructor "T".
 |}]
 
 module Escape (M : Map) = struct
@@ -286,11 +298,13 @@ module Escape (M : Map) = struct
     List.map (fun (Field.T col) -> premium col) packed
 end
 [%%expect.error {|
-File "_", line 8, characters 43-46:
-Error: The value col has type $a Field.t
-       but an expression was expected of type 'a Field.t
-       The type constructor $a would escape its scope
-       Hint: $a is an existential type bound by the constructor T.
+Line 9, characters 43-46:
+9 |     List.map (fun (Field.T col) -> premium col) packed
+                                               ^^^
+Error: The value "col" has type "$a Field.t"
+       but an expression was expected of type "'a Field.t"
+       The type constructor "$a" would escape its scope
+       Hint: "$a" is an existential type bound by the constructor "T".
 |}]
 
 let fold : init:'a -> f:('a -> 'a) -> 'a = fun ~init ~f -> f init
@@ -311,14 +325,16 @@ let fold_nonportable (f : int -> int) =
   portable (fun () ->
     fold ~init:(Ok []) ~f:(fun _ -> if true then Ok [f] else Error 0))
 [%%expect.error {|
-File "_", line 2, characters 53-54:
-Error: The value f has type int -> int but an expression was expected of type
-         ('a : any mod portable contended)
+Line 3, characters 53-54:
+3 |     fold ~init:(Ok []) ~f:(fun _ -> if true then Ok [f] else Error 0))
+                                                         ^
+Error: The value "f" has type "int -> int" but an expression was expected of type
+         "('a : any mod portable contended)"
        The kind of int -> int is value non_float mod aliased immutable
          because it's a function type.
-       But the kind of int -> int must be a subkind of 
+       But the kind of int -> int must be a subkind of
            any mod portable contended
-         because of the definition of portable at file "<phrase_56>", line 1, characters 4-12.
+         because of the definition of portable at line 1, characters 4-12.
 |}]
 
 

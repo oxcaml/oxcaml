@@ -69,9 +69,12 @@ let f = function
     end
   | `B -> ();;
 [%%expect.warn {|
-File "_", lines 4-6, characters 4-7:
+Lines 5-7, characters 4-7:
+5 | ....begin match x with
+6 |     | `A -> ()
+7 |     end
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: `B
+  Here is an example of a case that is not matched: "`B"
 |}]
 [%%expect.type {|
 val f : t -> unit
@@ -99,10 +102,12 @@ let f = function
     end
   | `B -> ();;
 [%%expect.error {|
-File "_", line 5, characters 6-8:
-Error: This pattern matches values of type [? `C ]
-       but a pattern was expected which matches values of type t
-       The second variant type does not allow tag(s) `C
+Line 6, characters 6-8:
+6 |     | `C -> ()
+          ^^
+Error: This pattern matches values of type "[? `C ]"
+       but a pattern was expected which matches values of type "t"
+       The second variant type does not allow tag(s) "`C"
 |}]
 
 let f = function (`A, _ : _ * int) as x -> x;;
@@ -121,9 +126,12 @@ let f = function
     end
   | `B -> ();;
 [%%expect.warn {|
-File "_", lines 4-6, characters 4-7:
+Lines 5-7, characters 4-7:
+5 | ....begin match x with
+6 |     | `A -> ()
+7 |     end
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: `B
+  Here is an example of a case that is not matched: "`B"
 |}]
 [%%expect.type {|
 val f : t -> unit
@@ -138,9 +146,12 @@ let f = function
     end
   | `B -> ();;
 [%%expect.warn {|
-File "_", lines 4-6, characters 4-7:
+Lines 5-7, characters 4-7:
+5 | ....begin match x with
+6 |     | `A -> ()
+7 |     end
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: `B
+  Here is an example of a case that is not matched: "`B"
 |}]
 [%%expect.type {|
 val f : t -> unit

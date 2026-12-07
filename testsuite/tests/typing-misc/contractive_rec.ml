@@ -40,10 +40,12 @@ type mixed_first = (mixed_first, int) mixed_type
 (* Should fail: recurses through second parameter which is not contractive *)
 type bad_mixed = (int, bad_mixed) mixed_type;;
 [%%expect.error {|
-File "_", line 1, characters 0-44:
-Error: The type abbreviation bad_mixed is cyclic:
-         bad_mixed = (int, bad_mixed) mixed_type,
-         (int, bad_mixed) mixed_type contains bad_mixed
+Line 1, characters 0-44:
+1 | type bad_mixed = (int, bad_mixed) mixed_type;;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The type abbreviation "bad_mixed" is cyclic:
+         "bad_mixed" = "(int, bad_mixed) mixed_type",
+         "(int, bad_mixed) mixed_type" contains "bad_mixed"
 |}]
 
 (* Abstract types with [@rec] *)
@@ -73,10 +75,12 @@ end;;
 
 type bad_recursive = bad_recursive AbstractNonContractive.t;;
 [%%expect.error {|
-File "_", line 1, characters 0-59:
-Error: The type abbreviation bad_recursive is cyclic:
-         bad_recursive = bad_recursive AbstractNonContractive.t,
-         bad_recursive AbstractNonContractive.t contains bad_recursive
+Line 1, characters 0-59:
+1 | type bad_recursive = bad_recursive AbstractNonContractive.t;;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The type abbreviation "bad_recursive" is cyclic:
+         "bad_recursive" = "bad_recursive AbstractNonContractive.t",
+         "bad_recursive AbstractNonContractive.t" contains "bad_recursive"
 |}]
 
 (* Object types - naturally contractive *)
@@ -157,7 +161,9 @@ type recursive_good_wrapper = recursive_good_wrapper good_wrapper
 
 type ('a [@rec]) bad_wrapper = 'a non_contractive_record;;
 [%%expect.error {|
-File "_", line 1, characters 0-56:
+Line 1, characters 0-56:
+1 | type ('a [@rec]) bad_wrapper = 'a non_contractive_record;;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be recursive,
        but it is nonrecursive.
@@ -246,10 +252,12 @@ type 'a non_contractive_container = 'a * int;;
 let bad_unify_recursive : ('a non_contractive_container as 'a) -> int =
   fun _ -> 0;;
 [%%expect.error {|
-File "_", line 1, characters 60-61:
-Error: This alias is bound to type 'a non_contractive_container = 'a * int
-       but is used as an instance of type 'a
-       The type variable 'a occurs inside 'a non_contractive_container
+Line 1, characters 60-61:
+1 | let bad_unify_recursive : ('a non_contractive_container as 'a) -> int =
+                                                                ^
+Error: This alias is bound to type "'a non_contractive_container" = "'a * int"
+       but is used as an instance of type "'a"
+       The type variable "'a" occurs inside "'a non_contractive_container"
 |}]
 
 (* Recursive types constructed during type inference *)
@@ -265,10 +273,12 @@ val infer_recursive :
 let bad_infer_recursive (make : 'a non_contractive_container -> 'a) f x =
   f (make x); f x;;
 [%%expect.error {|
-File "_", line 1, characters 16-17:
-Error: The value x has type 'a non_contractive_container = 'a * int
-       but an expression was expected of type 'a
-       The type variable 'a occurs inside 'a non_contractive_container
+Line 2, characters 16-17:
+2 |   f (make x); f x;;
+                    ^
+Error: The value "x" has type "'a non_contractive_container" = "'a * int"
+       but an expression was expected of type "'a"
+       The type variable "'a" occurs inside "'a non_contractive_container"
 |}]
 
 (* Recursive types via GADT equations *)
@@ -290,9 +300,11 @@ type 'a unboxed
 
 let bad_gadt_recursive (type a) (Refl : (a, a unboxed) eq) (x : a) : a unboxed = x;;
 [%%expect.error {|
-File "_", line 1, characters 81-82:
-Error: The value x has type a but an expression was expected of type
-         a unboxed
+Line 1, characters 81-82:
+1 | let bad_gadt_recursive (type a) (Refl : (a, a unboxed) eq) (x : a) : a unboxed = x;;
+                                                                                     ^
+Error: The value "x" has type "a" but an expression was expected of type
+         "a unboxed"
 |}]
 
 (* Non-contractive but clearly just an alias should succeed *)
@@ -312,9 +324,11 @@ end
 
 let bad_gadt_abstract (type a) (Refl : (a, a M.abstract) eq) (x : a) : a M.abstract = x;;
 [%%expect.error {|
-File "_", line 1, characters 86-87:
-Error: The value x has type a but an expression was expected of type
-         a M.abstract
+Line 1, characters 86-87:
+1 | let bad_gadt_abstract (type a) (Refl : (a, a M.abstract) eq) (x : a) : a M.abstract = x;;
+                                                                                          ^
+Error: The value "x" has type "a" but an expression was expected of type
+         "a M.abstract"
 |}]
 
 (* Constrained [@rec] parameters *)
@@ -323,7 +337,9 @@ Error: The value x has type a but an expression was expected of type
 type ('a [@rec]) bad_constraint = 'b
   constraint 'a = < foo : 'b >;;
 [%%expect.error {|
-File "_", line 1, characters 0-30:
+Lines 1-2, characters 0-30:
+1 | type ('a [@rec]) bad_constraint = 'b
+2 |   constraint 'a = < foo : 'b >..
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be recursive,
        but it is nonrecursive.
@@ -341,7 +357,9 @@ type 'a contractive_var_constraint = < bar : 'b >
 type 'a non_contractive = 'a;;
 type ('a [@rec]) bad_wrapper = 'a non_contractive;;
 [%%expect.error {|
-File "_", line 1, characters 0-49:
+Line 1, characters 0-49:
+1 | type ('a [@rec]) bad_wrapper = 'a non_contractive;;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be recursive,
        but it is nonrecursive.
@@ -350,49 +368,63 @@ Error: In this definition, expected parameter variances are not satisfied.
 (* Function types with [@rec] *)
 type ('a [@rec]) func_wrapper = 'a -> int;;
 [%%expect.error {|
-File "_", line 1, characters 0-41:
+Line 1, characters 0-41:
+1 | type ('a [@rec]) func_wrapper = 'a -> int;;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be recursive,
        but it is nonrecursive.
 |}];;
 type recursive_func = recursive_func func_wrapper;;
 [%%expect.error {|
-File "_", line 1, characters 37-49:
-Error: Unbound type constructor func_wrapper
+Line 1, characters 37-49:
+1 | type recursive_func = recursive_func func_wrapper;;
+                                         ^^^^^^^^^^^^
+Error: Unbound type constructor "func_wrapper"
 |}]
 
 (* Tuple with [@rec] *)
 type ('a [@rec]) tuple_wrapper = 'a * int;;
 [%%expect.error {|
-File "_", line 1, characters 0-41:
+Line 1, characters 0-41:
+1 | type ('a [@rec]) tuple_wrapper = 'a * int;;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be recursive,
        but it is nonrecursive.
 |}];;
 type recursive_tuple = recursive_tuple tuple_wrapper;;
 [%%expect.error {|
-File "_", line 1, characters 39-52:
-Error: Unbound type constructor tuple_wrapper
+Line 1, characters 39-52:
+1 | type recursive_tuple = recursive_tuple tuple_wrapper;;
+                                           ^^^^^^^^^^^^^
+Error: Unbound type constructor "tuple_wrapper"
 |}]
 
 (* Deep recursion through structural types *)
 type ('a [@rec]) deep = ('a * int) list;;
 [%%expect.error {|
-File "_", line 1, characters 0-39:
+Line 1, characters 0-39:
+1 | type ('a [@rec]) deep = ('a * int) list;;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be recursive,
        but it is nonrecursive.
 |}];;
 type recursive_deep = recursive_deep deep;;
 [%%expect.error {|
-File "_", line 1, characters 37-41:
-Error: Unbound type constructor deep
+Line 1, characters 37-41:
+1 | type recursive_deep = recursive_deep deep;;
+                                         ^^^^
+Error: Unbound type constructor "deep"
 |}]
 
 (* Type parameters in constraints with invalid usage *)
 type ('a [@rec]) constrained = 'b constraint 'b = int * 'a;;
 [%%expect.error {|
-File "_", line 1, characters 0-58:
+Line 1, characters 0-58:
+1 | type ('a [@rec]) constrained = 'b constraint 'b = int * 'a;;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be recursive,
        but it is nonrecursive.
@@ -402,7 +434,9 @@ Error: In this definition, expected parameter variances are not satisfied.
 type 'a mixed_constraint = 'b * < foo : 'c > constraint 'a = 'b * 'c;;
 type ('a [@rec]) bad_mixed_wrapper = 'a mixed_constraint;;
 [%%expect.error {|
-File "_", line 1, characters 0-56:
+Line 1, characters 0-56:
+1 | type ('a [@rec]) bad_mixed_wrapper = 'a mixed_constraint;;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be recursive,
        but it is nonrecursive.
@@ -461,7 +495,10 @@ end = struct
   type 'a t = { value : 'a }
 end;;
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type 'a t = { value : 'a }
+5 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t = { value : 'a; } end
@@ -472,8 +509,6 @@ Error: Signature mismatch:
        is not included in
          type ('a [@rec]) t = { value : 'a; }
        Their variances do not agree.
-       File "<phrase_88>", line 1, characters 2-37: Expected declaration
-       File "<phrase_88>", line 3, characters 2-28: Actual declaration
 |}]
 
 module Abstract_inclusion_contractive : sig
@@ -500,7 +535,10 @@ end = struct
   type 'a t = { value : 'a }
 end;;
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type 'a t = { value : 'a }
+5 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t = { value : 'a; } end
@@ -511,6 +549,4 @@ Error: Signature mismatch:
        is not included in
          type ('a [@rec]) t
        Their variances do not agree.
-       File "<phrase_91>", line 1, characters 2-20: Expected declaration
-       File "<phrase_91>", line 3, characters 2-28: Actual declaration
 |}]

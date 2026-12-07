@@ -6,7 +6,9 @@
 
 [@@@warning "fragile-math"]
 [%%expect.warn {|
-File "_", line 1, characters 0-27:
+Line 1, characters 0-27:
+1 | [@@@warning "fragile-math"]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Alert ocaml_deprecated_cli: Setting a warning with a sequence of lowercase or uppercase letters,
 like 'ath', is deprecated.
 Use the equivalent signed form: -f-r-a-g-i-l-e-m-a-t-h.
@@ -19,7 +21,9 @@ Hint: Did you make a spelling mistake when using a mnemonic name?
 
 [@@@warning "ab-cdg+efh"]
 [%%expect.warn {|
-File "_", line 1, characters 0-25:
+Line 1, characters 0-25:
+1 | [@@@warning "ab-cdg+efh"]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^
 Alert ocaml_deprecated_cli: Setting a warning with a sequence of lowercase or uppercase letters,
 like 'fh', is deprecated.
 Use the equivalent signed form: -a-b-c-d-g+e-f-h.

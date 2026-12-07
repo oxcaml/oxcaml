@@ -14,8 +14,10 @@ let id x = x
 
 let _ = (id A : t), (id A : s)
 [%%expect.error {|
-File "_", line 1, characters 9-13:
-Error: This expression has type s but an expression was expected of type t
+Line 1, characters 9-13:
+1 | let _ = (id A : t), (id A : s)
+             ^^^^
+Error: This expression has type "s" but an expression was expected of type "t"
 |}]
 
 (* Coercing an application result still eliminates optional arguments. *)
@@ -36,10 +38,12 @@ val with_default : ?opt:int -> int -> int
 
 let h : (int -> int) * int = (fun x -> x, 0) with_default
 [%%expect.error {|
-File "_", line 1, characters 29-57:
-Error: This expression has type (?opt:int -> int -> int) * int
-       but an expression was expected of type (int -> int) * int
-       The first argument is labeled ?opt,
+Line 1, characters 29-57:
+1 | let h : (int -> int) * int = (fun x -> x, 0) with_default
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This expression has type "(?opt:int -> int -> int) * int"
+       but an expression was expected of type "(int -> int) * int"
+       The first argument is labeled "?opt",
        but an unlabeled argument was expected
 Hint: This function application is partial, maybe some arguments are missing.
 |}]

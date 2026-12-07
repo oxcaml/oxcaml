@@ -14,10 +14,12 @@ let it : 'a. [< `Bar | `Foo > `Bar ] as 'a = `Bar;;
 
 let g (Aux(Second, f)) = f it;;
 [%%expect.error {|
-File "_", line 1, characters 27-29:
-Error: The value it has type [< `Bar | `Foo > `Bar ]
-       but an expression was expected of type [< `Bar | `Foo ]
-       The second variant type is bound to $a,
-       it may not allow the tag(s) `Bar
-       Hint: $a is an existential type bound by the constructor Aux.
+Line 1, characters 27-29:
+1 | let g (Aux(Second, f)) = f it;;
+                               ^^
+Error: The value "it" has type "[< `Bar | `Foo > `Bar ]"
+       but an expression was expected of type "[< `Bar | `Foo ]"
+       The second variant type is bound to "$a",
+       it may not allow the tag(s) "`Bar"
+       Hint: "$a" is an existential type bound by the constructor "Aux".
 |}];;

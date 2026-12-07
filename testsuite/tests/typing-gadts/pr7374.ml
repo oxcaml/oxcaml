@@ -20,10 +20,12 @@ end = struct
     fun Refl -> Refl
 end;; (* should fail *)
 [%%expect.error {|
-File "_", line 6, characters 16-20:
-Error: The constructor Refl has type (a, a) eq
-       but an expression was expected of type (a, t) eq
-       Type a is not compatible with type t = [ `Rec of 'a ] X.t as 'a
+Line 7, characters 16-20:
+7 |     fun Refl -> Refl
+                    ^^^^
+Error: The constructor "Refl" has type "(a, a) eq"
+       but an expression was expected of type "(a, t) eq"
+       Type "a" is not compatible with type "t" = "[ `Rec of 'a ] X.t as 'a"
 |}]
 
 (* Trigger the unsoundness if Fix were definable *)
@@ -32,16 +34,20 @@ module Id = struct
 end
 module Bad = Fix(Id)
 [%%expect.error {|
-File "_", line 1, characters 13-16:
-Error: Unbound module Fix
+Line 1, characters 13-16:
+1 | module Bad = Fix(Id)
+                 ^^^
+Error: Unbound module "Fix"
 |}]
 let magic : type a b. a -> b =
   fun x ->
     let Refl = (Bad.uniq Refl : (a,Bad.t) eq) in
     let Refl = (Bad.uniq Refl : (b,Bad.t) eq) in x
 [%%expect.error {|
-File "_", line 2, characters 35-38:
-Error: Unbound module Bad
+Line 3, characters 35-38:
+3 |     let Refl = (Bad.uniq Refl : (a,Bad.t) eq) in
+                                       ^^^
+Error: Unbound module "Bad"
 |}]
 
 (* addendum: ensure that hidden paths are checked too *)
@@ -51,9 +57,11 @@ module F (X : sig type 'a t end) = struct
     fun Refl Refl -> Refl;;
 end;; (* should fail *)
 [%%expect.error {|
-File "_", line 3, characters 21-25:
-Error: The constructor Refl has type (a, a) eq
-       but an expression was expected of type (a, a X.t X.t) eq
-       Type a = b X.t is not compatible with type a X.t X.t
-       Type b is not compatible with type a X.t
+Line 4, characters 21-25:
+4 |     fun Refl Refl -> Refl;;
+                         ^^^^
+Error: The constructor "Refl" has type "(a, a) eq"
+       but an expression was expected of type "(a, a X.t X.t) eq"
+       Type "a" = "b X.t" is not compatible with type "a X.t X.t"
+       Type "b" is not compatible with type "a X.t"
 |}]

@@ -49,10 +49,12 @@ end = struct
   type 'a t = int M.contended_t data_t
 end
 [%%expect.error {|
-File "_", line 3, characters 14-31:
-Error: This type int M.contended_t should be an instance of type ('a : value)
+Line 4, characters 14-31:
+4 |   type 'a t = int M.contended_t data_t
+                  ^^^^^^^^^^^^^^^^^
+Error: This type "int M.contended_t" should be an instance of type "('a : value)"
        The layout of int M.contended_t is value_or_null
-         because of the definition of contended_t at file "<phrase_6>", line 1, characters 2-69.
+         because of the definition of contended_t at line 2, characters 2-69.
        But the layout of int M.contended_t must be a sublayout of value
-         because of the definition of data_t at file "<phrase_7>", line 1, characters 0-44.
+         because of the definition of data_t at line 1, characters 0-44.
 |}]

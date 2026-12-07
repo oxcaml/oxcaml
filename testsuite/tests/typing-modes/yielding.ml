@@ -12,10 +12,12 @@
 (* CR dkalinichenko: allow [yielding] at toplevel? *)
 let my_effect : (unit -> unit) @ yielding = print_endline "Hello, world!"
 [%%expect.error {|
-File "_", line 1, characters 44-73:
-Error: This expression has type unit but an expression was expected of type
-         unit -> unit
-       Hint: Did you forget to wrap the expression using fun () ->?
+Line 1, characters 44-73:
+1 | let my_effect : (unit -> unit) @ yielding = print_endline "Hello, world!"
+                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This expression has type "unit" but an expression was expected of type
+         "unit -> unit"
+       Hint: Did you forget to wrap the expression using "fun () ->"?
 |}]
 
 let storage = ref ""
@@ -46,8 +48,10 @@ let run_unyielding : (string -> unit) @ local unyielding -> unit = fun f -> f "a
 
 let () = with_effect (fun k -> run_unyielding k)
 [%%expect.error {|
-File "_", line 1, characters 46-47:
-Error: This value is yielding but is expected to be unyielding.
+Line 1, characters 46-47:
+1 | let () = with_effect (fun k -> run_unyielding k)
+                                                  ^
+Error: This value is "yielding" but is expected to be "unyielding".
 |}]
 
 let run_default : (string -> unit) @ local -> unit = fun f -> f "some string"
@@ -63,15 +67,19 @@ let () = with_effect (fun k ->
   let closure @ local unyielding = fun () -> k () in
   run_unyielding k)
 [%%expect.error {|
-File "_", line 1, characters 45-46:
-Error: The value k is yielding
-       but is expected to be unyielding
-         because it is used inside the function at file "<phrase_13>", line 1, characters 35-49
-         which is expected to be unyielding.
+Line 2, characters 45-46:
+2 |   let closure @ local unyielding = fun () -> k () in
+                                                 ^
+Error: The value "k" is "yielding"
+       but is expected to be "unyielding"
+         because it is used inside the function at line 2, characters 35-49
+         which is expected to be "unyielding".
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 6-13:
-Warning 26 [unused-var]: unused variable closure.
+Line 2, characters 6-13:
+2 |   let closure @ local unyielding = fun () -> k () in
+          ^^^^^^^
+Warning 26 [unused-var]: unused variable "closure".
 |}]
 
 
@@ -92,10 +100,12 @@ val with_global_effect : ((string -> unit) @ yielding -> 'a) -> 'a
 (* [global] modality implies [unyielding]. *)
 let _ = with_global_effect (fun k -> let _ = Mk1 k in ())
 [%%expect.error {|
-File "_", line 1, characters 49-50:
-Error: This value is yielding
-       but is expected to be unyielding
-         because it is contained (via constructor Mk1) (with some modality) in the value at file "<phrase_19>", line 1, characters 45-50.
+Line 1, characters 49-50:
+1 | let _ = with_global_effect (fun k -> let _ = Mk1 k in ())
+                                                     ^
+Error: This value is "yielding"
+       but is expected to be "unyielding"
+         because it is contained (via constructor "Mk1") (with some modality) in the value at line 1, characters 45-50.
 |}]
 
 (* [global yielding] works: *)
@@ -107,10 +117,12 @@ let _ = with_global_effect (fun k -> let _ = Mk2 k in ())
 (* [unyielding] and [yielding] modalities: *)
 let _ = with_global_effect (fun k -> let _ = Mk3 k in ())
 [%%expect.error {|
-File "_", line 1, characters 49-50:
-Error: This value is yielding
-       but is expected to be unyielding
-         because it is contained (via constructor Mk3) (with some modality) in the value at file "<phrase_21>", line 1, characters 45-50.
+Line 1, characters 49-50:
+1 | let _ = with_global_effect (fun k -> let _ = Mk3 k in ())
+                                                     ^
+Error: This value is "yielding"
+       but is expected to be "unyielding"
+         because it is contained (via constructor "Mk3") (with some modality) in the value at line 1, characters 45-50.
 |}]
 
 let _ = with_global_effect (fun k -> let _ = Mk4 k in ())
@@ -139,8 +151,10 @@ let _ = requires_unyielding (stack_ (Some "local string"))
 
 let _ = with_global_effect (fun k -> requires_unyielding k)
 [%%expect.error {|
-File "_", line 1, characters 57-58:
-Error: This value is yielding but is expected to be unyielding.
+Line 1, characters 57-58:
+1 | let _ = with_global_effect (fun k -> requires_unyielding k)
+                                                             ^
+Error: This value is "yielding" but is expected to be "unyielding".
 |}]
 
 external returns_unyielding : 'a -> 'a @ local unyielding = "%identity"
@@ -177,8 +191,10 @@ val f2 : 'a @ local unyielding -> unit @ local
 
 let f3 (x @ yielding) = requires_unyielding x
 [%%expect.error {|
-File "_", line 1, characters 44-45:
-Error: This value is yielding but is expected to be unyielding.
+Line 1, characters 44-45:
+1 | let f3 (x @ yielding) = requires_unyielding x
+                                                ^
+Error: This value is "yielding" but is expected to be "unyielding".
 |}]
 
 let f4 (x @ local unyielding) = exclave_ requires_unyielding x
@@ -204,9 +220,11 @@ type w1 : value mod global yielding
 
 type w2 : value mod global unyielding
 [%%expect.warn {|
-File "_", line 1, characters 27-37:
+Line 1, characters 27-37:
+1 | type w2 : value mod global unyielding
+                               ^^^^^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because it is implied by global.
+  because it is implied by "global".
 |}]
 [%%expect.type {|
 type w2 : value mod global
@@ -214,12 +232,14 @@ type w2 : value mod global
 
 type _z1 = w1 u1
 [%%expect.error {|
-File "_", line 1, characters 11-13:
-Error: This type w1 should be an instance of type ('a : value mod global)
+Line 1, characters 11-13:
+1 | type _z1 = w1 u1
+               ^^
+Error: This type "w1" should be an instance of type "('a : value mod global)"
        The kind of w1 is value mod global yielding
-         because of the definition of w1 at file "<phrase_47>", line 1, characters 0-35.
+         because of the definition of w1 at line 1, characters 0-35.
        But the kind of w1 must be a subkind of value mod global
-         because of the definition of u1 at file "<phrase_45>", line 1, characters 0-31.
+         because of the definition of u1 at line 1, characters 0-31.
 |}]
 
 type _z2 = w2 u1

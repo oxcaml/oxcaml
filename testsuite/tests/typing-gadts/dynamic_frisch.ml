@@ -221,12 +221,34 @@ and (_,_) ty_case =          (* type a sum case *)
   | TCarg : ('b,'a) ty_sel * ('a,'e) ty -> ('e,'b) ty_case
   | TCnoarg : ('b,noarg) ty_sel -> ('e,'b) ty_case
 [%%expect.error {|
-File "_", lines 1-29, characters 0-50:
-Error: Illegal shadowing of included type ty/2 by ty/3.
-File "_", lines 1-24, characters 0-3:
-  Type ty/2 came from this include.
-File "_", line 1, characters 4-13:
-  The value my_record has no valid type if ty/2 is shadowed.
+Lines 1-30, characters 0-50:
+ 1 | type (_,_) ty =
+ 2 |   | Int: (int,_) ty
+ 3 |   | String: (string,_) ty
+ 4 |   | List: ('a,'e) ty -> ('a list, 'e) ty
+ 5 |   | Option: ('a,'e) ty -> ('a option, 'e) ty
+...
+27 |
+28 | and (_,_) ty_case =          (* type a sum case *)
+29 |   | TCarg : ('b,'a) ty_sel * ('a,'e) ty -> ('e,'b) ty_case
+30 |   | TCnoarg : ('b,noarg) ty_sel -> ('e,'b) ty_case
+Error: Illegal shadowing of included type "ty/2" by "ty/3".
+Lines 1-25, characters 0-3:
+ 1 | type 'a ty =
+ 2 |   | Int: int ty
+ 3 |   | String: string ty
+ 4 |   | List: 'a ty -> 'a list ty
+ 5 |   | Pair: ('a ty * 'b ty) -> ('a * 'b) ty
+...
+22 |    field_type: 'b ty;
+23 |    get: ('a -> 'b);
+24 |    set: ('builder -> 'b -> unit);
+25 |   }
+  Type "ty/2" came from this include.
+Line 1, characters 4-13:
+1 | let my_record =
+        ^^^^^^^^^
+  The value "my_record" has no valid type if "ty/2" is shadowed.
 |}]
 ;;
 
@@ -422,11 +444,13 @@ let ty_list : type a e. (a,e) ty -> (a vlist,e) ty = fun t ->
     | "Cons", Some (Tdyn (Pair (_, Var), (p : a * a vlist))) -> `Cons p)))
 ;;
 [%%expect.error {|
-File "_", line 6, characters 41-58:
-Error: This pattern matches values of type a * a vlist
-       but a pattern was expected which matches values of type $a = $0 * $1
-       Type a is not compatible with type $0
-       Hint: $a is an existential type bound by the constructor Tdyn.
+Line 7, characters 41-58:
+7 |     | "Cons", Some (Tdyn (Pair (_, Var), (p : a * a vlist))) -> `Cons p)))
+                                             ^^^^^^^^^^^^^^^^^
+Error: This pattern matches values of type "a * a vlist"
+       but a pattern was expected which matches values of type "$a" = "$0 * $1"
+       Type "a" is not compatible with type "$0"
+       Hint: "$a" is an existential type bound by the constructor "Tdyn".
 |}];;
 
 (* Define Sum using object instead of record for first-class polymorphism *)
