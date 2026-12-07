@@ -13,7 +13,6 @@ Line 4, characters 17-18:
 Error: Unbound constructor "A"
 |}]
 [%%expect.type {|
-
 module M : sig type t = A | B end
 |}]
 

@@ -1,6 +1,7 @@
 (* TEST
-  expect;
+  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* PR#12959  *)
 
@@ -14,7 +15,7 @@ and B: sig
 end = struct
   type t
 end
-  [%%expect {|
+[%%expect.error {|
 Line 1:
 Error: Modules do not match:
          sig type t end
@@ -38,7 +39,7 @@ end = struct
 end
 and F: functor(X:sig type x end) -> sig type 'a t = 'a * X.x end =
   functor(X:sig type y end) -> struct type t = int end
-  [%%expect {|
+[%%expect.error {|
 Line 1:
 Error: Modules do not match:
          (X : $S1) -> ...
@@ -56,12 +57,14 @@ module rec A: sig val x: 'a B.t -> unit end = struct
         let x _ = ()
 end
 and B : S = struct type t end;;
-[%%expect {|
-module type S = sig type 'a t end
+[%%expect.error {|
 Line 1:
 Error: Modules do not match: sig type t end is not included in S
        Type declarations do not match: type t is not included in type 'a t
        They have different arities.
+|}]
+[%%expect.type {|
+module type S = sig type 'a t end
 |}]
 
 module rec A: sig val x: 'a B.M.t -> unit end = struct
@@ -71,7 +74,7 @@ and B: sig module type S=sig type 'a t end module M:S end = struct
         module type S = sig type t end
         module M: S = struct type t end
        end
-[%%expect {|
+[%%expect.error {|
 Line 1:
 Error: Modules do not match:
          sig module type S = sig type t end module M : S end

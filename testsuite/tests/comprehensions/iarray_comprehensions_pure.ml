@@ -6,14 +6,8 @@
 [@@@oxpect.stop_after "typing"]
 
 module Iarray = Stdlib_stable.IarrayLabels;;
-[%%expect.error {|
-Line 3, characters 16-29:
-3 | module Iarray = Stdlib_stable.IarrayLabels;;
-                    ^^^^^^^^^^^^^
-Error: Unbound module "Stdlib_stable"
-|}]
 [%%expect.type {|
-
+module Iarray = Stdlib_stable.IarrayLabels
 |}];;
 
 (******************************************************************************
@@ -31,32 +25,32 @@ Error: Unbound module "Stdlib_stable"
 
 [:i for i = 0 to 9:];;
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [:i for i = 9 downto 0:];;
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [:s for s in [:"hello"; "world"; "!":]:];;
 [%%expect.type {|
-
+- : string iarray
 |}];;
 
 [:i,s for i = 0 to 3 and s in [:'a'; 'b'; 'c':]:];;
 [%%expect.type {|
-
+- : (int * char) iarray
 |}];;
 
 [:i,s for i = 0 to 3 for s in [:'a'; 'b'; 'c':]:];;
 [%%expect.type {|
-
+- : (int * char) iarray
 |}];;
 
 [:i,j for i = 1 to 3 for j in [:i*10; i*100:]:];;
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [:x for xs in [:[:"this"; "is"; "one":];
@@ -65,17 +59,17 @@ Error: Unbound module "Stdlib_stable"
                 [:"a"; "nested"; "array":]:]
     for x in xs:];;
 [%%expect.type {|
-
+- : string iarray
 |}];;
 
 [:i for i = 0 to 10 when i mod 2 = 0:];;
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [:() for _ = 1 to 10:];;
 [%%expect.type {|
-
+- : unit iarray
 |}];;
 
 (******************************************************************************)
@@ -86,7 +80,7 @@ let pythagorean_triples n =
 in
 pythagorean_triples 10;;
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 let tails xs =
@@ -95,30 +89,14 @@ let tails xs =
 in
 let sum = Iarray.fold_left ~f:( + ) ~init:0 in
 [:sum xs for xs in tails [:1; 20; 300; 4_000; 50_000; 600_000; 7_000_000:]:];;
-[%%expect.error {|
-Line 3, characters 27-73:
-3 |   Iarray.init (len + 1) ~f:(fun i -> Iarray.sub xs ~pos:i ~len:(len - i))
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The function applied to this argument has type
-         (int -> 'a) @ local -> 'a iarray
-This argument cannot be applied with label "~f"
-|}]
-[%%expect.warn {|
-Line 1, characters 4-9:
-1 | let tails xs =
-        ^^^^^
-Warning 26 [unused-var]: unused variable "tails".
-
-Line 2, characters 6-9:
-2 |   let len = Iarray.length xs in
-          ^^^
-Warning 26 [unused-var]: unused variable "len".
+[%%expect.type {|
+- : int iarray
 |}];;
 
 let xs = [:2;7;18;28:] in
 [:x + 1000*y for x in xs and y in xs:];;
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 (******************************************************************************)
@@ -126,44 +104,44 @@ let xs = [:2;7;18;28:] in
 
 [:42 when true:];;
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [:42 when false:];;
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [:x for x in [::]:];;
 [%%expect.type {|
-
+- : 'a iarray
 |}];;
 
 [:i for i = 0 to -1:];;
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [:i for i = 0 downto 1:];;
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [:i for i = 0 to 0:];;
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [:i for i = 0 downto 0:];;
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 (* This would take ~forever if the empty array were iterated over later;
    however, for arrays, using [and] lets us get more flexibility (see below). *)
 [:i,j,k for i in [::] for j = 0 to Int.max_int for k = 0 downto Int.min_int:];;
 [%%expect.type {|
-
+- : ('a * int * int) iarray
 |}];;
 
 (* This works no matter where the empty array is, but would take ~forever for
@@ -172,7 +150,7 @@ let xs = [:2;7;18;28:] in
    with arrays. *)
 [:i,j,k for i in [::] and j = 0 to Int.max_int and k = 0 downto Int.min_int:];;
 [%%expect.type {|
-
+- : ('a * int * int) iarray
 |}];;
 
 [:x for x in [:"one"; "two"; "three":] for x in [:10; 20; 30:]:];;
@@ -183,7 +161,7 @@ Line 1, characters 8-9:
 Warning 26 [unused-var]: unused variable "x".
 |}]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 (******************************************************************************)
@@ -206,7 +184,7 @@ Line 1, characters 8-9:
 Warning 26 [unused-var]: unused variable "a".
 |}]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 (* Python: {v
@@ -219,7 +197,7 @@ Warning 26 [unused-var]: unused variable "a".
    v} *)
 [:(a, b) for b in [:0:] for _ in [:0; 0:] for a in [:b:] and b = 0 downto -1:];;
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 (* Python: {v
@@ -227,7 +205,7 @@ Warning 26 [unused-var]: unused variable "a".
    v} *)
 [:(a, b) for b in [:1:] for b in [:0:] and a in [:b:]:];;
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 (* Python: {v
@@ -235,7 +213,7 @@ Warning 26 [unused-var]: unused variable "a".
    v} *)
 [:a for a in [:1:] and _ in [:0; 0:] when a > 0 for a in [:0:]:];;
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 (* Python: {v
@@ -243,7 +221,7 @@ Warning 26 [unused-var]: unused variable "a".
    v} *)
 [:a for a in [:0:] and _ in [:0; 0:] for a in [:a; 1:]:];;
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 (******************************************************************************)
@@ -254,7 +232,7 @@ Warning 26 [unused-var]: unused variable "a".
    a list comprehension. *)
 [:() for _ = 0 to 0:];
 [%%expect.type {|
-
+- : unit iarray
 |}];;
 
 (******************************************************************************)
@@ -535,5 +513,5 @@ Error: Unbound constructor "A"
 
 Iarray.append [:M.B:] [:A for _ = 1 to 3:];;
 [%%expect.type {|
-
+- : M.t iarray
 |}];;

@@ -19,11 +19,6 @@ Line 11, characters 17-25:
                       ^^^^^^^^
 Error: Only character intervals and untagged character intervals are supported in patterns.
 |}]
-[%%expect.type {|
-
-
-
-|}]
 
 (** Constructor arity mismatch *)
 let f = function None None -> 0
@@ -87,9 +82,6 @@ Line 3, characters 16-22:
 Error: This expression has type "'a * 'b"
        but an expression was expected of type "'c -> 'd -> 'e"
 |}]
-[%%expect.type {|
-
-|}]
 
 let rec g x = ( ((), ()) : _ -> _ :> _ )
 [%%expect.error {|
@@ -109,9 +101,6 @@ Line 3, characters 10-48:
 3 | let f x = match x with exception Not_found -> ();;
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: None of the patterns in this "match" expression match values.
-|}]
-[%%expect.type {|
-
 |}]
 
 (** Check duplicate *)
@@ -146,9 +135,6 @@ Line 3, characters 13-19:
                  ^^^^^^
 Error: Invalid for-loop index: only variables and "_" are allowed.
 |}]
-[%%expect.type {|
-
-|}]
 
 
 (** Inherited methods not defined *)
@@ -166,7 +152,6 @@ Line 7, characters 18-23:
 Error: This expression has no method "m"
 |}]
 [%%expect.type {|
-
 class virtual v : object method virtual m : int end
 |}]
 
@@ -178,9 +163,6 @@ Line 3, characters 8-13:
 3 | let x = new v
             ^^^^^
 Error: Cannot instantiate the virtual class "v"
-|}]
-[%%expect.type {|
-
 |}]
 
 
@@ -211,9 +193,6 @@ Line 3, characters 41-55:
                                              ^^^^^^^^^^^^^^
 Error: The instance variable "x" is overridden several times
 |}]
-[%%expect.type {|
-
-|}]
 
 (** Override outside of classes *)
 
@@ -223,9 +202,6 @@ Line 3, characters 10-21:
 3 | let f x = {< y = x >}
               ^^^^^^^^^^^
 Error: This object duplication occurs outside a method definition
-|}]
-[%%expect.type {|
-
 |}]
 
 
@@ -237,9 +213,6 @@ Line 3, characters 41-50:
 3 | class c = object val x = 0 method m: c = {< y=1 >} end
                                              ^^^^^^^^^
 Error: Unbound instance variable "y"
-|}]
-[%%expect.type {|
-
 |}]
 
 
@@ -301,7 +274,6 @@ Error: The function applied to this argument has type x:int -> int
 This argument cannot be applied with label "~y"
 |}]
 [%%expect.type {|
-
 val f : x:int -> int
 |}]
 
@@ -350,9 +322,6 @@ Line 3, characters 17-18:
                      ^
 Error: Variable "x" is bound several times in this matching
 |}]
-[%%expect.type {|
-
-|}]
 
 (** Or-patter clash *)
 type t = A of int | B of float|C
@@ -376,9 +345,6 @@ Line 3, characters 6-13:
 3 | let f (A x|C) = 0
           ^^^^^^^
 Error: Variable "x" must occur on both sides of this "|" pattern
-|}]
-[%%expect.type {|
-
 |}]
 
 
@@ -422,9 +388,6 @@ Error: This expression cannot be coerced to type ""[ `A ]""; it has type
          "[> `B ] list"
        but is here used with type "[< `A ]"
 |}]
-[%%expect.type {|
-
-|}]
 
 (** Unbound instance variable *)
 
@@ -434,9 +397,6 @@ Line 3, characters 26-39:
 3 | let o = object method m = instance <- 0 end
                               ^^^^^^^^^^^^^
 Error: Unbound instance variable or mutable variable "instance"
-|}]
-[%%expect.type {|
-
 |}]
 
 
@@ -505,9 +465,6 @@ Line 3, characters 10-21:
 3 | let x = [%ocaml.error "Expression error"]
               ^^^^^^^^^^^
 Error: Expression error
-|}]
-[%%expect.type {|
-
 |}]
 
 let f [%ocaml.error "Pattern error"] = ()

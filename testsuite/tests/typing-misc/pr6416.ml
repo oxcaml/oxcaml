@@ -34,9 +34,6 @@ Error: Signature mismatch:
        Line 3, characters 2-12:
          Definition of type "t/2"
 |}]
-[%%expect.type {|
-
-|}]
 
 module N = struct
   type t= A

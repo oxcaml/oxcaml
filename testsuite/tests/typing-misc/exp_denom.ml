@@ -13,9 +13,6 @@ Line 5, characters 38-41:
 Error: The method call "x#m" has type "float"
        but an expression was expected of type "int"
 |}]
-[%%expect.type {|
-
-|}]
 
 type r = { f : float }
 

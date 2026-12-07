@@ -5,7 +5,6 @@
 
 module A = struct type t = A | B let x = B end;;
 [%%expect.type {|
-
 module A : sig type t = A | B val x : t end
 |}]
 

@@ -31,7 +31,5 @@ let () =
   in
   Printf.printf "%15s: %s\n" "List.map" msg
 [%%expect.type {|
-
 val map : ('a -> 'b) -> 'a list @ unique -> 'b list
-
 |}]

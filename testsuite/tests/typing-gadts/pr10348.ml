@@ -10,9 +10,8 @@ let foo (type a) (x : (a, int) eq) (a : a) p =
   let module M = struct type t = a let x : t = a end in
   if p then a else M.x;;
 [%%expect.type {|
-
 type (_, _) eq = Refl : ('a, 'a) eq
-val foo : ('a, int) eq -> ('a -> bool -> 'a) @ local
+val foo : ('a, int) eq -> 'a -> bool -> 'a
 |}]
 
 let foo (type a) (x : (a, int) eq) (a : a) p =
@@ -20,7 +19,7 @@ let foo (type a) (x : (a, int) eq) (a : a) p =
   let Refl = x in
   if p then a else M.x;;
 [%%expect.type {|
-val foo : ('a, int) eq -> ('a -> bool -> 'a) @ local
+val foo : ('a, int) eq -> 'a -> bool -> 'a
 |}]
 
 let foo (type a) (x : (a, int) eq) (a : a) p =
@@ -28,7 +27,7 @@ let foo (type a) (x : (a, int) eq) (a : a) p =
   let Refl = x in
   if p then a else M.x;;
 [%%expect.type {|
-val foo : ('a, int) eq -> ('a -> bool -> 'a) @ local
+val foo : ('a, int) eq -> 'a -> bool -> 'a
 |}]
 
 let foo (type a) (x : (a, int) eq) (a : a) p =

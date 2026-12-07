@@ -7,7 +7,6 @@
 
 type (_, _) refl = Refl : ('a, 'a) refl
 [%%expect.type {|
-
 type (_, _) refl = Refl : ('a, 'a) refl
 |}]
 

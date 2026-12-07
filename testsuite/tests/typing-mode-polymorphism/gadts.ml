@@ -12,10 +12,10 @@ let refine (type output) (w : output t) =
   match w with
   | A -> (id : bool -> output)
 [%%expect.type {|
-
 type _ t = A : bool t
 val id : 'a @ [< 'm] -> 'a @ [> 'm]
-val refine : 'output t @ 'm -> bool -> 'output
+val refine :
+  'output t @ 'm -> (bool -> 'output) @ [> nonportable stateful dynamic]
 |}]
 
 type _ arr = F : (int -> int) arr

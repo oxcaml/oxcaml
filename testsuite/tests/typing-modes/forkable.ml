@@ -6,19 +6,13 @@
 
 (* Some tests below use deliberately redundant modifiers; silence the warning. *)
 [@@@warning "-211"]
-[%%expect.type {|
-
-
-|}]
 
 let my_unforkable : (unit -> unit) @ unforkable = print_endline "Hello, world!"
 [%%expect.error {|
-Line 1, characters 50-79:
-1 | let my_unforkable : (unit -> unit) @ unforkable = print_endline "Hello, world!"
-                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: This expression has type "unit" but an expression was expected of type
-         "unit -> unit"
-       Hint: Did you forget to wrap the expression using "fun () ->"?
+Line 6, characters 4-79:
+6 | let my_unforkable : (unit -> unit) @ unforkable = print_endline "Hello, world!"
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This value is "unforkable" but is expected to be "forkable".
 |}]
 
 let storage = ref ""
@@ -34,8 +28,7 @@ let () = with_unforkable (fun k -> k "Hello, world!")
 
 let _ = !storage
 [%%expect.type {|
-
-
+- : string
 |}]
 
 let run_unforkable : (string -> unit) @ local unforkable -> unit = fun f -> f "my string"
@@ -45,8 +38,7 @@ let () = with_unforkable (fun k -> run_unforkable k)
 let _ = !storage
 [%%expect.type {|
 val run_unforkable : (string -> unit) @ local -> unit
-
-
+- : string
 |}]
 
 let run_forkable : (string -> unit) @ local forkable -> unit = fun f -> f "another string"
@@ -67,7 +59,6 @@ let run_default : (string -> unit) @ local -> unit = fun f -> f "some string"
 let () = with_unforkable (fun k -> run_default k)
 [%%expect.type {|
 val run_default : (string -> unit) @ local -> unit
-
 |}]
 
 (* A closure over a [unforkable] value must be [unforkable]. *)
@@ -83,12 +74,6 @@ Error: The value "k" is "unforkable"
        but is expected to be "forkable"
          because it is used inside the function at line 2, characters 33-47
          which is expected to be "forkable".
-|}]
-[%%expect.warn {|
-Line 2, characters 6-13:
-2 |   let closure @ local forkable = fun () -> k () in
-          ^^^^^^^
-Warning 26 [unused-var]: unused variable "closure".
 |}]
 
 type 'a t0 = Mk0 of 'a @@ global
@@ -138,7 +123,7 @@ Error: This value is "unforkable"
 (* [global unforkable] works: *)
 let _ = with_global_unforkable (fun k -> let _ = Mk2 k in ())
 [%%expect.type {|
-
+- : unit
 |}]
 
 (* [unforkable] and [forkable] modalities: *)
@@ -154,7 +139,7 @@ Error: This value is "unforkable"
 
 let _ = with_global_unforkable (fun k -> let _ = Mk12 k in ())
 [%%expect.type {|
-
+- : unit
 |}]
 
 (* Externals and [yielding]: *)
@@ -168,9 +153,9 @@ let _ = ok_unforkable (stack_ (Some "local string"))
 let _ = with_global_unforkable (fun k -> ok_unforkable k)
 [%%expect.type {|
 external ok_unforkable : 'a @ local -> unit = "%ignore"
-
-
-
+- : unit
+- : unit
+- : unit
 |}]
 
 external requires_forkable : 'a @ local forkable -> unit = "%ignore"
@@ -188,8 +173,8 @@ Error: This value is "unforkable" but is expected to be "forkable".
 |}]
 [%%expect.type {|
 external requires_forkable : 'a @ local forkable -> unit = "%ignore"
-
-
+- : unit
+- : unit
 |}]
 
 external returns_forkable : 'a -> 'a @ local forkable = "%identity"
@@ -197,7 +182,7 @@ external returns_forkable : 'a -> 'a @ local forkable = "%identity"
 let _ = requires_forkable (returns_forkable "some string")
 [%%expect.type {|
 external returns_forkable : 'a -> 'a @ local forkable = "%identity"
-
+- : unit
 |}]
 
 (* [@local_opt] and [forkable]: *)
@@ -262,13 +247,6 @@ type ('a : value mod global unforkable) u2
 type w1 : value mod global unforkable
 
 type w2 : value mod global forkable
-[%%expect.warn {|
-Line 7, characters 27-35:
-7 | type w2 : value mod global forkable
-                               ^^^^^^^^
-Warning 211 [redundant-modifier]: This modifier is redundant
-  because it is implied by "global".
-|}]
 [%%expect.type {|
 type ('a : value mod global) u1
 type ('a : value mod global unforkable) u2

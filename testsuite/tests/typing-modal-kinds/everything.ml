@@ -11,7 +11,6 @@ type t_value_mod_e : value mod everything
 type t_float64 : float64
 type t_float64_mod_e : float64 mod everything
 [%%expect.type {|
-
 type t_value
 type t_value_mod_e : value mod everything
 type t_float64 : float64

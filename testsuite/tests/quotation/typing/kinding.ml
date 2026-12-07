@@ -13,8 +13,6 @@
 
 type t : value = <[bytes]> expr
 [%%expect.type {|
-
-
 type t = <[bytes]> expr
 |}]
 
@@ -49,7 +47,6 @@ type t = <[<[int]>]> expr
 
 type t : value = <[bytes]>
 [%%expect.type {|
-
 type t = <[bytes]>
 |}]
 
@@ -83,7 +80,6 @@ Error: The layout of type "<[int64_u]>" is bits64
 
 type t : bits64 = <[$(int64_u)]>
 [%%expect.type {|
-
 type t = int64_u
 |}]
 
@@ -109,7 +105,6 @@ type i64 : bits64
 
 type t : bits64 = i64 eval
 [%%expect.type {|
-
 type i64 : bits64
 type t = i64 eval
 |}]

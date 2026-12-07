@@ -8,7 +8,6 @@
 
 type t : value non_pointer
 [%%expect.type {|
-
 type t : value non_pointer
 |}]
 
@@ -319,14 +318,14 @@ Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
   is already implied by the kind "any".
 |}]
 [%%expect.type {|
-val f : 'a -> ('a -> unit) @ local
+val f : ('a : value_or_null non_pointer). 'a -> 'a -> unit
 |}]
 
 let f x =
   let g (x : (_ : any non_pointer)) = () in
   g x
 [%%expect.type {|
-val f : 'a -> unit
+val f : ('a : value_or_null non_pointer). 'a -> unit
 |}]
 
 let f (type a : value_maybe_separable) (x : a) =
@@ -388,7 +387,7 @@ let f (type a1 : value non_pointer) (type a2 : value) (a1 : a1) (a2 : a2) =
   let g (type b : value non_pointer) (x : b) = () in
   g np
 [%%expect.type {|
-val f : ('a1 : value non_pointer) 'a2. 'a1 -> ('a2 -> unit) @ local
+val f : ('a1 : value non_pointer) 'a2. 'a1 -> 'a2 -> unit
 |}]
 
 let f (type a1 : value non_pointer) (type a2 : value) (a1 : a1) (a2 : a2) =

@@ -23,7 +23,6 @@ Error: This value is "aliased"
        However, the highlighted expression is expected to be "unique".
 |}]
 [%%expect.type {|
-
 val unique_id : 'a @ unique -> unit
 |}]
 
@@ -122,12 +121,6 @@ Line 5, characters 33-47:
 Error: This value is aliased but used as unique.
 Hint: This value comes from outside the current module or class.
 |}]
-[%%expect.warn {|
-Line 5, characters 6-7:
-5 |   let z = (module struct let y = (x : @ unique) end : bar) in
-          ^
-Warning 26 [unused-var]: unused variable "z".
-|}]
 [%%expect.type {|
 module type bar = sig val y : string end
 |}]
@@ -147,12 +140,6 @@ Line 3, characters 12-13:
                 ^
 
 |}]
-[%%expect.warn {|
-Line 4, characters 6-7:
-4 |   let z = (module struct let y = x end : bar) in
-          ^
-Warning 26 [unused-var]: unused variable "z".
-|}]
 
 module M = struct
   let foo = "hello"
@@ -165,8 +152,10 @@ let value_from_module () =
 Line 7, characters 12-17:
 7 |   unique_id M.foo
                 ^^^^^
-Error: This value is aliased but used as unique.
-Hint: This value comes from another module or class.
+Error: This value is "aliased"
+         because it is used inside the function at lines 6-7, characters 22-17
+         which is expected to be "many".
+       However, the highlighted expression is expected to be "unique".
 |}]
 [%%expect.type {|
 module M : sig val foo : string end
@@ -193,6 +182,3 @@ let () =
           ()
         end
     in ()
-[%%expect.type {|
-
-|}]

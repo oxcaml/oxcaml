@@ -5,7 +5,6 @@
 
 type _ t = Int : int t;;
 [%%expect.type {|
-
 type _ t = Int : int t
 |}]
 

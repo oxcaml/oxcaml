@@ -15,7 +15,6 @@ end
 
 type _ g = I : int g
 [%%expect.type {|
-
 module M : sig type t val x : t val print : t -> unit end
 type _ g = I : int g
 |}]

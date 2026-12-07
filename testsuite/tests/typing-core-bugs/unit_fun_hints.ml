@@ -15,7 +15,6 @@ Error: The constant "3" has type "int" but an expression was expected of type
        Hint: Did you forget to wrap the expression using "fun () ->"?
 |}]
 [%%expect.type {|
-
 val g : (unit -> 'a) -> 'a
 |}];;
 

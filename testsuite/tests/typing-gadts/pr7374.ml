@@ -9,7 +9,6 @@ module type S = sig
   type 'a t constraint 'a = [`Rec of 'b]
 end;;
 [%%expect.type {|
-
 type ('a, 'b) eq = Refl : ('a, 'a) eq
 module type S = sig type 'a t constraint 'a = [ `Rec of 'b ] end
 |}]

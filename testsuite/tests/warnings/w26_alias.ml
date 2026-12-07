@@ -15,7 +15,6 @@ Line 7, characters 21-22:
 Warning 26 [unused-var]: unused variable "t".
 |}]
 [%%expect.type {|
-
 type t = { x : int; y : int; }
 val sum : t -> int
 |}]

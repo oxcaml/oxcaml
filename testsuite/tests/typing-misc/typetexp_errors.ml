@@ -11,9 +11,6 @@ Line 3, characters 32-35:
 Error: The type variable "'an" is unbound in this type declaration.
 Hint:       Did you mean "'a", "'any", "'at" or "'en"?
 |}]
-[%%expect.type {|
-
-|}]
 
 type mismatched = [< `A of int | `B of float > `B `C]
 [%%expect.error {|

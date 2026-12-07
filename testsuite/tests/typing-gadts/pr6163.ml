@@ -27,7 +27,6 @@ Error: This match case could not be refuted.
        "Succ (Succ (Succ (Succ (Succ Zero))))"
 |}]
 [%%expect.type {|
-
 type _ nat = Zero : [ `Zero ] nat | Succ : 'a nat -> [ `Succ of 'a ] nat
 type 'a pre_nat = [ `Succ of 'a | `Zero ]
 type aux =

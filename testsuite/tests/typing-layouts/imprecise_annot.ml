@@ -25,7 +25,6 @@ Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value' but was inferred to have kind `immediate'.
 |}]
 [%%expect.type {|
-
 module type S1 =
   sig type ('a : immediate) imm_t type ('a : immediate) t = 'a imm_t end
 |}]
@@ -307,7 +306,7 @@ Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value' but was inferred to have kind `immediate'.
 |}]
 [%%expect.type {|
-
+- : int imm_list
 |}]
 
 let _ =

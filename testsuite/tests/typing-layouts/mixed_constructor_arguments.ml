@@ -18,7 +18,6 @@
 
 type t_ext = ..
 [%%expect.type {|
-
 type t_ext = ..
 |}];;
 

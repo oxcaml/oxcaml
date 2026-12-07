@@ -8,7 +8,6 @@ module type Endpoint_intf = sig
 end
 ;;
 [%%expect.type {|
-
 module type Endpoint_intf = sig type t end
 |}]
 

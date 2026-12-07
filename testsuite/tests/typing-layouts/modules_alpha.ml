@@ -21,7 +21,6 @@ type ('a : void) t1;;
 
 module type S1' = S1 with type 'a t = t_void t1 and type s = t_void t1;;
 [%%expect.type {|
-
 type t_any : any
 type t_value
 type t_imm : immediate

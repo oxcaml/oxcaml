@@ -7,7 +7,6 @@ oxpect;
 
 let ignore_local : 'a @ local -> unit = fun _ -> ()
 [%%expect.type {|
-
 val ignore_local : 'a @ local -> unit
 |}]
 
@@ -39,12 +38,6 @@ Line 2, characters 18-26:
 Error: The allocation is "local" because it is "stack_"-allocated.
        However, the allocation highlighted is expected to be "global".
 |}]
-[%%expect.warn {|
-Line 2, characters 6-7:
-2 |   let g = stack_ ((42, 42) : _ @ global ) in
-          ^
-Warning 26 [unused-var]: unused variable "g".
-|}]
 
 let f () =
   let g = ref (stack_ ((42, 42) : _ @ global )) in
@@ -55,12 +48,6 @@ Line 2, characters 14-47:
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This value is "local" because it is "stack_"-allocated.
        However, the highlighted expression is expected to be "global".
-|}]
-[%%expect.warn {|
-Line 2, characters 6-7:
-2 |   let g = ref (stack_ ((42, 42) : _ @ global )) in
-          ^
-Warning 26 [unused-var]: unused variable "g".
 |}]
 
 let f () =
@@ -73,12 +60,6 @@ Line 2, characters 18-30:
 Error: The allocation is "local" because it is "stack_"-allocated.
        However, the allocation highlighted is expected to be "global".
 |}]
-[%%expect.warn {|
-Line 2, characters 6-7:
-2 |   let g = stack_ (fun x y -> x : 'a -> 'a -> 'a) in
-          ^
-Warning 26 [unused-var]: unused variable "g".
-|}]
 
 let f () =
   let g = ref (stack_ (fun x y -> x : 'a -> 'a -> 'a)) in
@@ -89,12 +70,6 @@ Line 2, characters 14-54:
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This value is "local" because it is "stack_"-allocated.
        However, the highlighted expression is expected to be "global".
-|}]
-[%%expect.warn {|
-Line 2, characters 6-7:
-2 |   let g = ref (stack_ (fun x y -> x : 'a -> 'a -> 'a)) in
-          ^
-Warning 26 [unused-var]: unused variable "g".
 |}]
 
 

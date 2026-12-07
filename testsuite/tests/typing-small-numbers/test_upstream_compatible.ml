@@ -13,9 +13,6 @@ Line 5, characters 9-16:
              ^^^^^^^
 Error: Unbound type constructor "float32"
 Hint:              Did you mean "float"?
-|}]
-[%%expect.type {|
-
 |}];;
 
 let _ = 1.0s;;

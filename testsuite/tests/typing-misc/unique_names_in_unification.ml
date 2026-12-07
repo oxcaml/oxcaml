@@ -18,6 +18,10 @@ Error: The value "x" has type "t/2" but an expression was expected of type "t/1"
        Line 2, characters 0-10:
          Definition of type "t/2"
 |}]
+[%%expect.type {|
+type t = A
+val x : t
+|}]
 
 module M = struct type t = B end
 let y = M.B
@@ -38,6 +42,10 @@ Error: The value "y" has type "M/2.t" but an expression was expected of type
        Line 1, characters 0-32:
          Definition of module "M/2"
 |}]
+[%%expect.type {|
+module M : sig type t = B end
+val y : M.t
+|}]
 
 type t = D
 let f: t -> t = fun D -> x;;
@@ -50,35 +58,33 @@ Error: The value "x" has type "t/2" but an expression was expected of type "t/1"
          Definition of type "t/1"
        Line 2, characters 0-10:
          Definition of type "t/2"
-
-Line 1, characters 0-10:
-1 | type t = D
-    ^^^^^^^^^^
-Error: Illegal shadowing of included type "t/2" by "t/1".
-Line 2, characters 0-10:
-2 | type t = A
-    ^^^^^^^^^^
-  Type "t/2" came from this include.
-Line 3, characters 4-5:
-3 | let x = A
-        ^
-  The value "x" has no valid type if "t/2" is shadowed.
+|}]
+[%%expect.type {|
+type t = D
 |}]
 
 type ttt
 type ttt = A of ttt | B of uuu
 and uuu  = C of uuu | D of ttt;;
+[%%expect.type {|
+type ttt
+type ttt = A of ttt | B of uuu
+and uuu = C of uuu | D of ttt
+|}]
 
 type nonrec ttt = X of ttt
 let x: ttt = let rec y = A y in y;;
 [%%expect.error {|
-Line 6, characters 32-33:
-6 | let x: ttt = let rec y = A y in y;;
+Line 2, characters 32-33:
+2 | let x: ttt = let rec y = A y in y;;
                                     ^
 Error: The value "y" has type "ttt/2" but an expression was expected of type
          "ttt/1"
-       Line 5, characters 0-26:
+       Line 1, characters 0-26:
          Definition of type "ttt/1"
        Line 2, characters 0-30:
          Definition of type "ttt/2"
+|}]
+[%%expect.type {|
+type nonrec ttt = X of ttt
 |}]

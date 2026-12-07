@@ -27,22 +27,21 @@
         and j = 0 to Int.max_int / 256
         and k = 1 to 2 :];;
 [%%expect.type {|
-
-
+- : (int * int * int) iarray
 |}];;
 
 [:i,j,k for i = 0 to Int.max_int / 256
         and j = 1 to 0
         and k = 1 to 2 :];;
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [:i,j,k for i = 0 to Int.max_int / 256
         and j = 1 to 2
         and k = 1 to 0:];;
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 (* Zeros, even though we'd normally expect the array size to overflow *)
@@ -51,21 +50,21 @@
         and j = 0 to Int.max_int - 1
         and k = 0 downto Int.min_int + 2:];;
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [:i,j,k for i = 0 to Int.max_int - 1
         and j = 1 to 0
         and k = 0 downto Int.min_int + 2:];;
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [:i,j,k for i = 0 to Int.max_int - 1
         and j = 0 downto Int.min_int + 2
         and k = 1 to 0:];;
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 (* Zeros, even though we'd normally expect the individual iterator sizes to
@@ -75,55 +74,55 @@
         and j = 0 to Int.max_int
         and k = 0 downto Int.min_int:];;
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [:i,j,k for i = 0 to Int.max_int
         and j = 1 to 0
         and k = 0 downto Int.min_int:];;
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [:i,j,k for i = 0 to Int.max_int
         and j = 0 downto Int.min_int
         and k = 1 to 0:];;
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 (* Various kind of overflow *)
 
 [:i for i = 0 to Int.max_int :];;
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [:i for i = 0 downto Int.min_int :];;
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [:i for i = 0 downto Int.min_int + 1 :];;
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [:i,j for i = 0 to Int.max_int / 256
       and j = 0 to 1023 :];;
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [:i,j for i = 0 to 1023
       and j = 0 to Int.max_int / 256 :];;
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 (* One case that works, whose output should be unremarkable *)
 
 [:i,j,k for i = 0 to 3 and j = 0 to 3 and k = 0 to 3:];;
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;

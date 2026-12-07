@@ -6,7 +6,6 @@
 
 let use_static (x @ static) = ()
 [%%expect.type {|
-
 val use_static : 'a @ static -> unit
 |}]
 
@@ -193,7 +192,7 @@ let foo (b @ dynamic) @ static =
     match[@warning "-8"] b with
     | [| |] -> "hello"
 [%%expect.type {|
-val foo : 'a array -> string @ static
+val foo : ('a : value_maybe_null). 'a array -> string @ static
 |}]
 
 (* Testing exceptions *)
@@ -534,9 +533,14 @@ module F : functor (X : sig end @ static) -> sig end
    due to being at top-level. *)
 module (F @ static) (X : sig end @ static) = struct end
 module (Y @ static) = F(struct end)
+[%%expect.error {|
+Line 2, characters 22-35:
+2 | module (Y @ static) = F(struct end)
+                          ^^^^^^^^^^^^^
+Error: The module is "dynamic" but is expected to be "static".
+|}]
 [%%expect.type {|
-module F : functor (X : sig end @ static) -> sig end @ static
-module Y : sig end
+module F : functor (X : sig end @ static) -> sig end
 |}]
 
 (* The same binding inside a structure succeeds (no longer zapped by top-level) *)
@@ -585,11 +589,16 @@ module M :
    inferred but zapped to dynamic. *)
 module (F @ static) (A : sig end @ static) (B : sig end @ static) = struct end
 module (Y @ static) = F(struct end)(struct end)
+[%%expect.error {|
+Line 2, characters 22-35:
+2 | module (Y @ static) = F(struct end)(struct end)
+                          ^^^^^^^^^^^^^
+Error: The functor is "dynamic"
+       but is expected to be "static"
+         because it is a template functor instantiated here.
+|}]
 [%%expect.type {|
-module F :
-  functor (A : sig end @ static) ->
-    (functor (B : sig end @ static) -> sig end @ static) @ static
-module Y : sig end
+module F : functor (A : sig end @ static) (B : sig end @ static) -> sig end
 |}]
 
 (* The same definition inside a structure works fine. *)
@@ -929,7 +938,7 @@ external reraise : exn -> 'a @@ portable = "%reraise"
 let _ @ static = reraise
 [%%expect.type {|
 external reraise : exn -> 'a = "%reraise"
-
+- : exn -> 'a
 |}]
 
 external reraise : exn -> 'a @@ portable dynamic = "%reraise"

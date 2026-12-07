@@ -11,10 +11,9 @@ type t = {
 let get_y (t : t) = t.y
 let set_y (t : t) new_y = t.y <- new_y
 [%%expect.type {|
-
 type t = { x : int; mutable y : int [@atomic]; }
 val get_y : t -> int
-val set_y : t -> (int -> unit) @ local
+val set_y : t -> int -> unit
 |}]
 
 let t : t = { x = 1; y = 2 }
@@ -23,19 +22,10 @@ val t : t
 |}]
 
 let () = Format.printf "%d@." (get_y t)
-[%%expect.type {|
-
-|}]
 
 let () = set_y t 7
-[%%expect.type {|
-
-|}]
 
 let () = Format.printf "%d@." (get_y t)
-[%%expect.type {|
-
-|}]
 
 (* Test with non-immediates too *)
 
@@ -58,19 +48,10 @@ val t : u
 |}]
 
 let () = Format.printf "%s@." (get_y t)
-[%%expect.type {|
-
-|}]
 
 let () = set_y t "seven"
-[%%expect.type {|
-
-|}]
 
 let () = Format.printf "%s@." (get_y t)
-[%%expect.type {|
-
-|}]
 
 (* Test with floats *)
 
@@ -124,23 +105,12 @@ val x : string_or_null_atomic
 |}]
 
 let () = print x ;;
-[%%expect.type {|
-
-|}]
 
 let () = x.s <- This "Value" ;;
 let () = print x ;;
-[%%expect.type {|
-
-
-|}]
 
 let () = x.s <- Null ;;
 let () = print x ;;
-[%%expect.type {|
-
-
-|}]
 
 (* Test atomic.loc construct *)
 

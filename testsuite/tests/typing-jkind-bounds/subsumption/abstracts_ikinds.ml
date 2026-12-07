@@ -12,7 +12,6 @@ module M : S = struct
   type t = (int * int)
 end
 [%%expect.type {|
-
 module type S = sig type t : value mod portable end
 module M : S
 |}]

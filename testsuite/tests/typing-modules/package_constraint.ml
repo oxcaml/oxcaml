@@ -6,7 +6,6 @@
 (* A type with kind value, used for the below tests *)
 type t_value
 [%%expect.type {|
-
 type t_value
 |}]
 
@@ -185,10 +184,10 @@ Error: Layout mismatch in checking consistency of mutually recursive groups.
        clever enough to propagate layouts through variables in different
        declarations. It is also not clever enough to produce a good error
        message, so we'll say this instead:
-         The layout of 'a t2/2 is value
+         The layout of 'a t2 is value
            because it instantiates an unannotated type parameter of t2,
            chosen to have layout value.
-         But the layout of 'a t2/2 must be a sublayout of value non_pointer
+         But the layout of 'a t2 must be a sublayout of value non_pointer
            because of the definition of t at line 2, characters 2-22.
          Note: The layout of immediate is value non_pointer.
        A good next step is to add a layout annotation on a parameter to
@@ -214,10 +213,10 @@ Error: Layout mismatch in checking consistency of mutually recursive groups.
        clever enough to propagate layouts through variables in different
        declarations. It is also not clever enough to produce a good error
        message, so we'll say this instead:
-         The layout of 'a t2/3 is value
+         The layout of 'a t2 is value
            because it instantiates an unannotated type parameter of t2,
            chosen to have layout value.
-         But the layout of 'a t2/3 must be a sublayout of value non_pointer
+         But the layout of 'a t2 must be a sublayout of value non_pointer
            because of the definition of t at line 2, characters 2-22.
          Note: The layout of immediate is value non_pointer.
        A good next step is to add a layout annotation on a parameter to

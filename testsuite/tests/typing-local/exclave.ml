@@ -9,7 +9,6 @@ let escape x =
   let _ = ref x in
   ()
 [%%expect.type {|
-
 val escape : 'a -> unit
 |}]
 
@@ -87,17 +86,6 @@ Line 3, characters 10-25:
 3 |   let z = exclave_ Some y in
               ^^^^^^^^^^^^^^^
 Error: Exclave expression should only be in tail position of the current region.
-|}]
-[%%expect.warn {|
-Line 2, characters 6-7:
-2 |   let y @ local = "foo" in
-          ^
-Warning 26 [unused-var]: unused variable "y".
-
-Line 3, characters 6-7:
-3 |   let z = exclave_ Some y in
-          ^
-Warning 26 [unused-var]: unused variable "z".
 |}]
 
 (* following we test WHILE loop *)
@@ -191,7 +179,7 @@ bar ();;
 [%%expect.type {|
 val foo : 'a -> 'a option @ local
 val bar : 'a -> string
-
+- : string
 |}]
 
 (* Ensure that Alias bindings are not substituted by Simplif (PR1448) *)
@@ -210,7 +198,7 @@ f ();;
 type 'a glob = Glob of 'a @@ global
 val return_local : 'a -> 'a glob @ local
 val f : unit -> unit @ local
-
+- : unit
 |}]
 
 (* exclave_ should follow the allocation behaviour of local_. That means the

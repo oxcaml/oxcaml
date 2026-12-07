@@ -32,12 +32,11 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(Eq, Int _, _)"
 |}]
 [%%expect.type {|
-
 type _ constant = Int : int -> int constant | Bool : bool -> bool constant
 type (_, _, _) binop =
     Eq : ('a, 'a, bool) binop
   | Leq : ('a, 'a, bool) binop
   | Add : (int, int, int) binop
 val eval : ('a, 'b, 'c) binop -> 'a constant -> 'b constant -> 'c constant
-
+- : bool constant
 |}];;

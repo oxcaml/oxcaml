@@ -16,6 +16,14 @@ let free_field (i @ unique) = ()
 let store : t @ aliased -> unit = fun t -> ()
 let store_field i = ()
 let flip_coin () = true
+[%%expect.type {|
+type t = Con of { field : int list; }
+val free : t @ unique -> unit
+val free_field : 'a @ unique -> unit
+val store : t -> unit
+val store_field : 'a -> unit
+val flip_coin : unit -> bool
+|}]
 
 let test () =
   let dup : t -> t * t @ aliased = function t -> t, t in
@@ -23,37 +31,62 @@ let test () =
   let alias : 'a @ unique -> 'a @ aliased = fun x -> x in
   let linearize : 'a @ many -> 'a @ once = fun x -> x in
   ()
+[%%expect.warn {|
+Line 2, characters 6-9:
+2 |   let dup : t -> t * t @ aliased = function t -> t, t in
+          ^^^
+Warning 26 [unused-var]: unused variable "dup".
+
+Line 3, characters 6-16:
+3 |   let delay_free : t @ unique -> (unit -> unit) @ once = function t -> fun () -> free t in
+          ^^^^^^^^^^
+Warning 26 [unused-var]: unused variable "delay_free".
+
+Line 4, characters 6-11:
+4 |   let alias : 'a @ unique -> 'a @ aliased = fun x -> x in
+          ^^^^^
+Warning 26 [unused-var]: unused variable "alias".
+
+Line 5, characters 6-15:
+5 |   let linearize : 'a @ many -> 'a @ once = fun x -> x in
+          ^^^^^^^^^
+Warning 26 [unused-var]: unused variable "linearize".
+|}]
+[%%expect.type {|
+val test : unit -> unit
+|}]
 
 type 'a aliased = { a : 'a @@ aliased } [@@unboxed]
 
 let cons : 'a @ aliased -> 'a aliased list @ unique -> 'a aliased list @ unique =
   fun x xs -> { a = x } :: xs
+[%%expect.type {|
+type 'a aliased = { a : 'a @@ aliased; } [@@unboxed]
+val cons : 'a -> 'a aliased list @ unique -> 'a aliased list @ unique
+|}]
 
 type delayed_free = { id : int; callback : unit -> unit }
 
 let get_id : delayed_free @ once -> int @ many = fun d -> d.id
+[%%expect.type {|
+type delayed_free = { id : int; callback : unit -> unit; }
+val get_id : delayed_free @ once -> int
+|}]
 
 type delayed_free = { ids : int list; callback : unit -> unit }
 
 let get_ids : delayed_free @ once -> int list @ many = fun d -> d.ids
-[%%expect.error {|
-Line 33, characters 0-63:
-33 | type delayed_free = { ids : int list; callback : unit -> unit }
-     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "delayed_free/2" by "delayed_free/1".
-Line 29, characters 0-57:
-29 | type delayed_free = { id : int; callback : unit -> unit }
-     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Type "delayed_free/2" came from this include.
-Line 31, characters 4-10:
-31 | let get_id : delayed_free @ once -> int @ many = fun d -> d.id
-         ^^^^^^
-  The value "get_id" has no valid type if "delayed_free/2" is shadowed.
+[%%expect.type {|
+type delayed_free = { ids : int list; callback : unit -> unit; }
+val get_ids : delayed_free @ once -> int list
 |}]
 
 let okay t =
   match t with
   | Con { field } -> free t
+[%%expect.type {|
+val okay : t @ unique -> unit
+|}]
 
 let bad t =
   match t with
@@ -61,13 +94,13 @@ let bad t =
     free_field field;
     free t
 [%%expect.error {|
-Line 9, characters 9-10:
-9 |     free t
+Line 5, characters 9-10:
+5 |     free t
              ^
 Error: This value is used here,
        but part of it has already been used as unique at:
-Line 8, characters 15-20:
-8 |     free_field field;
+Line 4, characters 15-20:
+4 |     free_field field;
                    ^^^^^
 
 |}]
@@ -78,12 +111,18 @@ let okay t =
     if flip_coin ()
     then free_field field
     else free t
+[%%expect.type {|
+val okay : t @ unique -> unit
+|}]
 
 let okay t =
   match t with
   | Con { field } ->
     store_field field;
     store t
+[%%expect.type {|
+val okay : t -> unit
+|}]
 
 (****************)
 (* pitfalls.md *)
@@ -92,6 +131,15 @@ let module_ret_unique =
   let mk () = Con { field = [1] } in
   let use () = free (mk ()) in
   ()
+[%%expect.warn {|
+Line 3, characters 6-9:
+3 |   let use () = free (mk ()) in
+          ^^^
+Warning 26 [unused-var]: unused variable "use".
+|}]
+[%%expect.type {|
+val module_ret_unique : unit
+|}]
 
 module Mk = struct
   let mk () = Con { field = [1] }
@@ -100,22 +148,38 @@ end
 let module_ret_unique =
   let use () = free (Mk.mk ()) in
   ()
+[%%expect.error {|
+Line 6, characters 20-30:
+6 |   let use () = free (Mk.mk ()) in
+                        ^^^^^^^^^^
+Error: This value is "aliased" but is expected to be "unique".
+|}]
+[%%expect.type {|
+module Mk : sig val mk : unit -> t end
+|}]
 
 module Unique_array = struct
   let set : 'a @ unique -> int -> 'b -> 'a @ unique = fun arr -> fun i -> fun x -> arr
   let size arr = 10
 end
+[%%expect.type {|
+module Unique_array :
+  sig
+    val set : 'a @ unique -> int -> 'b -> 'a @ unique
+    val size : 'a -> int
+  end
+|}]
 
 let set_all_zero arr =
   for i = 0 to Unique_array.size arr do
     Unique_array.set arr i 0
   done
 [%%expect.error {|
-Line 37, characters 21-24:
-37 |     Unique_array.set arr i 0
-                          ^^^
+Line 3, characters 21-24:
+3 |     Unique_array.set arr i 0
+                         ^^^
 Error: This value is "aliased"
-         because it is used in a loop (at lines 36-38, characters 2-6).
+         because it is used in a loop (at lines 2-4, characters 2-6).
        However, the highlighted expression is expected to be "unique".
 |}]
 
@@ -141,6 +205,9 @@ let set_all_zero arr =
   in
   let size, arr = size arr in
   loop size arr
+[%%expect.type {|
+val set_all_zero : 'a @ unique -> 'a
+|}]
 
 (****************)
 (* reference.md *)
@@ -152,30 +219,44 @@ let free_field (i @ unique) = ()
 let store : t @ aliased -> unit = fun t -> ()
 let store_field i = ()
 let flip_coin () = true
+[%%expect.type {|
+type t = { field1 : t; field2 : t; }
+val free : t @ unique -> unit
+val free_field : 'a @ unique -> unit
+val store : t -> unit
+val store_field : 'a -> unit
+val flip_coin : unit -> bool
+|}]
 
 let okay t =
   if flip_coin ()
   then free t
   else (store t; store t)
+[%%expect.type {|
+val okay : t @ unique -> unit
+|}]
 
 let okay r =
   free r.field1;
   match r with
   | { field2; _ } -> free field2
+[%%expect.type {|
+val okay : t @ unique -> unit
+|}]
 
 let bad r =
   free r.field1;
   match r with
   | { field2; _ } -> free r
 [%%expect.error {|
-Line 34, characters 26-27:
-34 |   | { field2; _ } -> free r
-                               ^
+Line 4, characters 26-27:
+4 |   | { field2; _ } -> free r
+                              ^
 Error: This value is used here,
        but part of it has already been used as unique at:
-Line 32, characters 7-15:
-32 |   free r.field1;
-            ^^^^^^^^
+Line 2, characters 7-15:
+2 |   free r.field1;
+           ^^^^^^^^
 
 |}]
 
@@ -184,8 +265,14 @@ let okay r =
   free x.field1;
   match r with
   | { field2; _ } -> free field2
+[%%expect.type {|
+val okay : t @ unique -> unit
+|}]
 
 let id : 'a @ unique -> 'a @ unique = fun t -> t
+[%%expect.type {|
+val id : 'a @ unique -> 'a @ unique
+|}]
 
 let bad r =
   let x = id r in
@@ -193,14 +280,14 @@ let bad r =
   match r with
   | { field2; _ } -> free field2
 [%%expect.error {|
-Line 13, characters 4-17:
-13 |   | { field2; _ } -> free field2
-         ^^^^^^^^^^^^^
+Line 5, characters 4-17:
+5 |   | { field2; _ } -> free field2
+        ^^^^^^^^^^^^^
 Error: This value is read from here,
        but it has already been used as unique at:
-Line 10, characters 13-14:
-10 |   let x = id r in
-                  ^
+Line 2, characters 13-14:
+2 |   let x = id r in
+                 ^
 
 |}]
 
@@ -225,22 +312,28 @@ let check_tuple x y z =
     match x, y, z with
     | p, q, r -> free p
   in m, y, y
+[%%expect.type {|
+val check_tuple : t @ unique -> 'a -> 'b -> unit * 'a * 'a
+|}]
 
 let okay x y z =
   match x, y, z with
   | p, q, r -> free x.field1; free p.field2
+[%%expect.type {|
+val okay : t @ unique -> 'a -> 'b -> unit
+|}]
 
 let bad x y z =
   match x, y, z with
   | p, q, r as t -> free x.field1; free p.field2
 [%%expect.error {|
-Line 13, characters 25-26:
-13 |   | p, q, r as t -> free x.field1; free p.field2
-                              ^
+Line 3, characters 25-26:
+3 |   | p, q, r as t -> free x.field1; free p.field2
+                             ^
 Error: This value is read from here,
        but it has already been used as unique at:
-Line 12, characters 8-9:
-12 |   match x, y, z with
-             ^
+Line 2, characters 8-9:
+2 |   match x, y, z with
+            ^
 
 |}]

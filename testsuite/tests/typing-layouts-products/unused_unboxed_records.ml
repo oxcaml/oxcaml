@@ -23,7 +23,6 @@ Line 6, characters 23-30:
 Warning 69 [unused-field]: unused unboxed record field "b".
 |}]
 [%%expect.type {|
-
 module Unused_record : sig end
 |}]
 
@@ -38,14 +37,6 @@ Line 2, characters 14-21:
                   ^^^^^^^
 Warning 69 [unused-field]: unboxed record field "a" is never read.
   (However, this field is used to build or mutate values.)
-
-Lines 1-5, characters 0-3:
-1 | module Unused_field : sig end = struct
-2 |   type t = #{ a : int }
-3 |   let foo () = #{ a = 0 }
-4 |   let _ = foo
-5 | end..
-Warning 60 [unused-module]: unused module "Unused_field".
 |}]
 [%%expect.type {|
 module Unused_field : sig end
@@ -64,16 +55,6 @@ Line 2, characters 23-31:
                            ^^^^^^^^
 Warning 69 [unused-field]: unboxed record field "b" is never read.
   (However, this field is used to build or mutate values.)
-
-Lines 1-7, characters 0-3:
-1 | module Unused_field : sig end = struct
-2 |   type t = #{ a : int; b : int; c : int }
-3 |   let foo () = #{ a = 0; b = 0; c = 0 }
-4 |   let bar x = x.#a
-5 |   let baz #{ c; _ } = c
-6 |   let _ = foo, bar, baz
-7 | end..
-Warning 60 [unused-module]: unused module "Unused_field".
 |}]
 [%%expect.type {|
 module Unused_field : sig end
@@ -84,20 +65,6 @@ module Unused_field_exported_private : sig
 end = struct
   type t = #{ a : int }
 end;;
-[%%expect.warn {|
-Line 2, characters 2-31:
-2 |   type t = private #{ a : int }
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Warning 34 [unused-type-declaration]: unused type "t".
-
-Lines 1-5, characters 0-3:
-1 | module Unused_field_exported_private : sig
-2 |   type t = private #{ a : int }
-3 | end = struct
-4 |   type t = #{ a : int }
-5 | end..
-Warning 60 [unused-module]: unused module "Unused_field_exported_private".
-|}]
 [%%expect.type {|
 module Unused_field_exported_private : sig type t = private #{ a : int; } end
 |}]
@@ -109,22 +76,6 @@ end = struct
   let foo x = x.#a
   let _ = foo
 end;;
-[%%expect.warn {|
-Line 2, characters 2-31:
-2 |   type t = private #{ a : int }
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Warning 34 [unused-type-declaration]: unused type "t".
-
-Lines 1-7, characters 0-3:
-1 | module Unused_field_exported_private : sig
-2 |   type t = private #{ a : int }
-3 | end = struct
-4 |   type t = #{ a : int }
-5 |   let foo x = x.#a
-6 |   let _ = foo
-7 | end..
-Warning 60 [unused-module]: unused module "Unused_field_exported_private".
-|}]
 [%%expect.type {|
 module Unused_field_exported_private : sig type t = private #{ a : int; } end
 |}]
@@ -168,15 +119,6 @@ module Mutable_field_never_mutated : sig end = struct
   let foo x = x.#a
   let _ = foo
 end;;
-[%%expect.warn {|
-Lines 1-5, characters 0-3:
-1 | module Mutable_field_never_mutated : sig end = struct
-2 |   type t = #{ mutable a : int }
-3 |   let foo x = x.#a
-4 |   let _ = foo
-5 | end..
-Warning 60 [unused-module]: unused module "Mutable_field_never_mutated".
-|}]
 [%%expect.type {|
 module Mutable_field_never_mutated : sig end
 |}]
@@ -227,14 +169,6 @@ Line 2, characters 13-20:
                  ^^^^^^^
 Warning 69 [unused-field]: record field "a" is never read.
   (However, this field is used to build or mutate values.)
-
-Lines 1-5, characters 0-3:
-1 | module Unused_field : sig end = struct
-2 |   type t = { a : int }
-3 |   let foo () = #{ a = 0 }
-4 |   let _ = foo
-5 | end..
-Warning 60 [unused-module]: unused module "Unused_field".
 |}]
 [%%expect.type {|
 module Unused_field : sig end

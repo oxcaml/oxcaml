@@ -10,7 +10,6 @@ let use_global_product : ('a : value & value). 'a @ global -> unit = fun _ -> ()
 let use_local : 'a @ local -> unit = fun _ -> ()
 let use_local_product : ('a : value & value). 'a @ local -> unit = fun _ -> ()
 [%%expect.type {|
-
 val use_global : 'a -> unit
 val use_global_product : ('a : value & value). 'a -> unit
 val use_local : 'a @ local -> unit
@@ -61,14 +60,14 @@ let f e0 (e1 @ local) =
     match e0, e1 with
     | x0, x1 -> use_global x0; use_local x1; ()
 [%%expect.type {|
-val f : 'a -> ('b @ local -> unit) @ local
+val f : 'a -> 'b @ local -> unit
 |}]
 
 let f e0 (e1 @ local) =
     match #(e0, e1) with
     | #(x0, x1) -> use_global x0; use_local x1; ()
 [%%expect.type {|
-val f : 'a -> ('b @ local -> unit) @ local
+val f : 'a -> 'b @ local -> unit
 |}]
 
 let f e0 (e1 @ local) =
@@ -127,7 +126,7 @@ let f e0 (e1 @ local) =
     | x0, x1 when x0 = x1 -> use_global x0; use_local x1; ()
     | x -> use_local x; ()
 [%%expect.type {|
-val f : 'a -> ('a @ local -> unit) @ local
+val f : 'a -> 'a @ local -> unit
 |}]
 
 let f e0 (e1 @ local) =
@@ -135,7 +134,7 @@ let f e0 (e1 @ local) =
     | #(x0, x1) when x0 = x1 -> use_global x0; use_local x1; ()
     | x -> use_local_product x; ()
 [%%expect.type {|
-val f : 'a -> ('a @ local -> unit) @ local
+val f : 'a -> 'a @ local -> unit
 |}]
 
 (* we can return [e1], because it's regional. We can't return [x] (or its
@@ -166,7 +165,7 @@ let f e0 (e1 @ local) =
     | #(x0, x1) when x0 = x1 -> use_global x0; use_local x1; e1
     | x -> use_local_product x; let #(x0, x1) = x in x0
 [%%expect.type {|
-val f : 'a -> ('a @ local -> 'a @ local) @ local
+val f : 'a -> 'a @ local -> 'a @ local
 |}]
 
 (* The value being matched upon is [local] in one branch, so the match result is
@@ -201,7 +200,7 @@ let f b e0 (e1 @ local) e2 e3 =
     match if b then e0, e1 else e2, e3 with
     | x0, x1 -> use_global x0; use_local x1; ()
 [%%expect.type {|
-val f : bool -> ('a -> 'b @ local -> 'a -> 'b -> unit) @ local
+val f : bool -> 'a -> 'b @ local -> 'a -> 'b -> unit
 |}]
 
 let f b e0 (e1 @ local) e2 e3 =

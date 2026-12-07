@@ -31,6 +31,5 @@ Error: Signature mismatch:
          Definition of type "t/2"
 |}]
 [%%expect.type {|
-
 type t = int
 |}]

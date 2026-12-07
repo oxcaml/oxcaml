@@ -8,16 +8,12 @@
 
 external unbox_unit : unit -> unit# = "%unbox_unit"
 [%%expect.type {|
-
 external unbox_unit : unit -> unit# = "%unbox_unit"
 |}]
 
 let () =
   unbox_unit ();
   ()
-[%%expect.type {|
-
-|}]
 
 type unit_u : void mod everything
 [%%expect.type {|
@@ -269,22 +265,22 @@ val f : #(int * unit_u) array -> int
 
 let f (a : unit_u array) i = get a i
 [%%expect.type {|
-val f : unit_u array -> (int -> unit_u) @ local
+val f : unit_u array -> int -> unit_u
 |}]
 
 let f (a : #(int * unit_u) array) i = get a i
 [%%expect.type {|
-val f : #(int * unit_u) array -> (int -> #(int * unit_u)) @ local
+val f : #(int * unit_u) array -> int -> #(int * unit_u)
 |}]
 
 let f (a : u1 array) i = get a i
 [%%expect.type {|
-val f : u1 array -> (int -> u1) @ local
+val f : u1 array -> int -> u1
 |}]
 
 let f (a : u2 array) i = get a i
 [%%expect.type {|
-val f : u2 array -> (int -> u2) @ local
+val f : u2 array -> int -> u2
 |}]
 
 let f (a : u3 array) i = get a i

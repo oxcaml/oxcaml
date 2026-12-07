@@ -38,6 +38,19 @@ let rec variantize: type t. t ty -> t -> variant =
         VPair (variantize ty1 (fst x), variantize ty2 (snd x))
         (* t = ('a, 'b) for some 'a and 'b *)
 ;;
+[%%expect.type {|
+type 'a ty =
+    Int : int ty
+  | String : string ty
+  | List : 'a ty -> 'a list ty
+  | Pair : ('a ty * 'b ty) -> ('a * 'b) ty
+type variant =
+    VInt of int
+  | VString of string
+  | VList of variant list
+  | VPair of variant * variant
+val variantize : 't ty -> 't -> variant
+|}];;
 
 exception VariantMismatch
 ;;
@@ -53,6 +66,10 @@ let rec devariantize: type t. t ty -> variant -> t =
         (devariantize ty1 x1, devariantize ty2 x2)
     | _ -> raise VariantMismatch
 ;;
+[%%expect.type {|
+exception VariantMismatch
+val devariantize : 't ty -> variant -> 't
+|}];;
 
 (* Handling records *)
 
@@ -107,6 +124,24 @@ let rec variantize: type t. t ty -> t -> variant =
           (List.map (fun (Field{field_type; label; get}) ->
                        (label, variantize field_type (get x))) fields)
 ;;
+[%%expect.type {|
+type 'a ty =
+    Int : int ty
+  | String : string ty
+  | List : 'a ty -> 'a list ty
+  | Pair : ('a ty * 'b ty) -> ('a * 'b) ty
+  | Record : 'a record -> 'a ty
+and 'a record = { path : string; fields : 'a field_ list; }
+and 'a field_ = Field : ('a, 'b) field -> 'a field_
+and ('a, 'b) field = { label : string; field_type : 'b ty; get : 'a -> 'b; }
+type variant =
+    VInt of int
+  | VString of string
+  | VList of variant list
+  | VPair of variant * variant
+  | VRecord of (string * variant) list
+val variantize : 't ty -> 't -> variant
+|}];;
 
 (* Extraction *)
 
@@ -158,6 +193,29 @@ let rec devariantize: type t. t ty -> variant -> t =
         of_builder builder
     | _ -> raise VariantMismatch
 ;;
+[%%expect.type {|
+type 'a ty =
+    Int : int ty
+  | String : string ty
+  | List : 'a ty -> 'a list ty
+  | Pair : ('a ty * 'b ty) -> ('a * 'b) ty
+  | Record : ('a, 'builder) record -> 'a ty
+and ('a, 'builder) record = {
+  path : string;
+  fields : ('a, 'builder) field list;
+  create_builder : unit -> 'builder;
+  of_builder : 'builder -> 'a;
+}
+and ('a, 'builder) field =
+    Field : ('a, 'builder, 'b) field_ -> ('a, 'builder) field
+and ('a, 'builder, 'b) field_ = {
+  label : string;
+  field_type : 'b ty;
+  get : 'a -> 'b;
+  set : 'builder -> 'b -> unit;
+}
+val devariantize : 't ty -> variant -> 't
+|}];;
 
 type my_record  =
     {
@@ -185,6 +243,10 @@ let my_record =
   in
   Record {path = "My_module.my_record"; fields; create_builder; of_builder}
 ;;
+[%%expect.type {|
+type my_record = { a : int; b : string list; }
+val my_record : my_record ty
+|}];;
 
 (* Extension to recursive types and polymorphic variants *)
 (* by Jacques Garrigue *)
@@ -240,35 +302,36 @@ let rec eq_sel : type a b c. (a,b) ty_sel -> (a,c) ty_sel -> (b,c) eq option =
         (match eq_sel s1 s2 with None -> None | Some Eq -> Some Eq)
     | _ -> None
 ;;
-[%%expect.error {|
-Lines 191-220, characters 0-50:
-191 | type (_,_) ty =
-192 |   | Int: (int,_) ty
-193 |   | String: (string,_) ty
-194 |   | List: ('a,'e) ty -> ('a list, 'e) ty
-195 |   | Option: ('a,'e) ty -> ('a option, 'e) ty
-...
-217 |
-218 | and (_,_) ty_case =          (* type a sum case *)
-219 |   | TCarg : ('b,'a) ty_sel * ('a,'e) ty -> ('e,'b) ty_case
-220 |   | TCnoarg : ('b,noarg) ty_sel -> ('e,'b) ty_case
-Error: Illegal shadowing of included type "ty/2" by "ty/3".
-Lines 110-134, characters 0-3:
-110 | type 'a ty =
-111 |   | Int: int ty
-112 |   | String: string ty
-113 |   | List: 'a ty -> 'a list ty
-114 |   | Pair: ('a ty * 'b ty) -> ('a * 'b) ty
-...
-131 |    field_type: 'b ty;
-132 |    get: ('a -> 'b);
-133 |    set: ('builder -> 'b -> unit);
-134 |   }
-  Type "ty/2" came from this include.
-Line 166, characters 4-13:
-166 | let my_record =
-          ^^^^^^^^^
-  The value "my_record" has no valid type if "ty/2" is shadowed.
+[%%expect.type {|
+type noarg = Noarg
+type (_, _) ty =
+    Int : (int, 'c) ty
+  | String : (string, 'd) ty
+  | List : ('a, 'e) ty -> ('a list, 'e) ty
+  | Option : ('a, 'e) ty -> ('a option, 'e) ty
+  | Pair : (('a, 'e) ty * ('b, 'e) ty) -> ('a * 'b, 'e) ty
+  | Var : ('a, 'a -> 'e) ty
+  | Rec : ('a, 'a -> 'e) ty -> ('a, 'e) ty
+  | Pop : ('a, 'e) ty -> ('a, 'b -> 'e) ty
+  | Conv : string * ('a -> 'b) * ('b -> 'a) * ('b, 'e) ty -> ('a, 'e) ty
+  | Sum : ('a, 'e, 'b) ty_sum -> ('a, 'e) ty
+and ('a, 'e, 'b) ty_sum = {
+  sum_proj : 'a -> string * 'e ty_dyn option;
+  sum_cases : (string * ('e, 'b) ty_case) list;
+  sum_inj : 'c. ('b, 'c) ty_sel * 'c -> 'a;
+}
+and 'e ty_dyn = Tdyn : ('a, 'e) ty * 'a -> 'e ty_dyn
+and (_, _) ty_sel =
+    Thd : ('a -> 'b, 'a) ty_sel
+  | Ttl : ('b -> 'c, 'd) ty_sel -> ('a -> 'b -> 'c, 'd) ty_sel
+and (_, _) ty_case =
+    TCarg : ('b, 'a) ty_sel * ('a, 'e) ty -> ('e, 'b) ty_case
+  | TCnoarg : ('b, noarg) ty_sel -> ('e, 'b) ty_case
+type _ ty_env =
+    Enil : unit ty_env
+  | Econs : ('a, 'e) ty * 'e ty_env -> ('a -> 'e) ty_env
+type (_, _) eq = Eq : ('a, 'a) eq
+val eq_sel : ('a, 'b) ty_sel -> ('a, 'c) ty_sel -> ('b, 'c) eq option
 |}];;
 
 (* Auxiliary function to get the type of a case from its selector *)
@@ -288,6 +351,11 @@ let rec get_case : type a b e.
       end
   | [] -> raise Not_found
 ;;
+[%%expect.type {|
+val get_case :
+  ('b, 'a) ty_sel ->
+  (string * ('e, 'b) ty_case) list -> string * ('a, 'e) ty option
+|}];;
 
 (* Untyped representation of values *)
 type variant =
@@ -318,6 +386,18 @@ let rec variantize : type a e. e ty_env -> (a,e) ty -> a -> variant =
       let tag, arg = ops.sum_proj v in
       VSum (tag, may_map (function Tdyn (ty,arg) -> variantize e ty arg) arg)
 ;;
+[%%expect.type {|
+type variant =
+    VInt of int
+  | VString of string
+  | VList of variant list
+  | VOption of variant option
+  | VPair of variant * variant
+  | VConv of string * variant
+  | VSum of string * variant option
+val may_map : ('a -> 'b) -> 'a option -> 'b option
+val variantize : 'e ty_env -> ('a, 'e) ty -> 'a -> variant
+|}];;
 
 let rec devariantize : type t e. e ty_env -> (t, e) ty -> variant -> t =
   fun e ty v ->
@@ -342,21 +422,43 @@ let rec devariantize : type t e. e ty_env -> (t, e) ty -> variant -> t =
       end
   | _ -> raise VariantMismatch
 ;;
+[%%expect.type {|
+val devariantize : 'e ty_env -> ('t, 'e) ty -> variant -> 't
+|}];;
 
 (* First attempt: represent 1-constructor variants using Conv *)
-let wrap_A t = Conv ("`A", (fun (`A x) -> x), (fun x -> `A x), t);;;;
+let wrap_A t = Conv ("`A", (fun (`A x) -> x), (fun x -> `A x), t);;
+[%%expect.type {|
+val wrap_A : ('a, 'b) ty -> ([ `A of 'a ], 'b) ty
+|}];;
 
-let ty a = Rec (wrap_A (Option (Pair (a, Var)))) ;;;;
-let v = variantize Enil (ty Int);;;;
-let x = v (`A (Some (1, `A (Some (2, `A None))))) ;;;;
+let ty a = Rec (wrap_A (Option (Pair (a, Var)))) ;;
+[%%expect.type {|
+val ty : ('a, ([ `A of ('a * 'b) option ] as 'b) -> 'c) ty -> ('b, 'c) ty
+|}];;
+let v = variantize Enil (ty Int);;
+[%%expect.type {|
+val v : ([ `A of (int * 'a) option ] as 'a) -> variant
+|}];;
+let x = v (`A (Some (1, `A (Some (2, `A None))))) ;;
+[%%expect.type {|
+val x : variant
+|}];;
 
 (* Can also use it to decompose a tuple *)
 
 let triple t1 t2 t3 =
   Conv ("Triple", (fun (a,b,c) -> (a,(b,c))),
-        (fun (a,(b,c)) -> (a,b,c)), Pair (t1, Pair (t2, t3)));;;;
+        (fun (a,(b,c)) -> (a,b,c)), Pair (t1, Pair (t2, t3)));;
+[%%expect.type {|
+val triple :
+  ('a, 'b) ty -> ('c, 'b) ty -> ('d, 'b) ty -> ('a * 'c * 'd, 'b) ty
+|}];;
 
-let v = variantize Enil (triple String Int Int) ("A", 2, 3) ;;;;
+let v = variantize Enil (triple String Int Int) ("A", 2, 3) ;;
+[%%expect.type {|
+val v : variant
+|}];;
 
 (* Second attempt: introduce a real sum construct *)
 let ty_abc =
@@ -377,9 +479,18 @@ let ty_abc =
         [ "A", TCarg (Thd, Int); "B", TCarg (Ttl Thd, String);
           "C", TCnoarg (Ttl (Ttl Thd)) ] }
 ;;
+[%%expect.type {|
+val ty_abc : ([ `A of int | `B of string | `C ], 'a) ty
+|}];;
 
-let v = variantize Enil ty_abc (`A 3);;;;
-let a = devariantize Enil ty_abc v;;;;
+let v = variantize Enil ty_abc (`A 3);;
+[%%expect.type {|
+val v : variant
+|}];;
+let a = devariantize Enil ty_abc v;;
+[%%expect.type {|
+val a : [ `A of int | `B of string | `C ]
+|}];;
 
 (* And an example with recursion... *)
 type 'a vlist = [`Nil | `Cons of 'a * 'a vlist]
@@ -400,8 +511,15 @@ let ty_list : type a e. (a, e) ty -> (a vlist, e) ty = fun t ->
          (* One can also write the type annotation directly *)
      })
 ;;
+[%%expect.type {|
+type 'a vlist = [ `Cons of 'a * 'a vlist | `Nil ]
+val ty_list : ('a, 'e) ty -> ('a vlist, 'e) ty
+|}];;
 
-let v = variantize Enil (ty_list Int) (`Cons (1, `Cons (2, `Nil))) ;;;;
+let v = variantize Enil (ty_list Int) (`Cons (1, `Cons (2, `Nil))) ;;
+[%%expect.type {|
+val v : variant
+|}];;
 
 (* Simpler but weaker approach *)
 
@@ -434,6 +552,22 @@ let ty_abc : ([`A of int | `B of string | `C],'e) ty =
     | "C", None -> `C
     | _ -> invalid_arg "ty_abc"))
 ;;
+[%%expect.type {|
+type (_, _) ty =
+    Int : (int, 'c) ty
+  | String : (string, 'd) ty
+  | List : ('a, 'e) ty -> ('a list, 'e) ty
+  | Option : ('a, 'e) ty -> ('a option, 'e) ty
+  | Pair : (('a, 'e) ty * ('b, 'e) ty) -> ('a * 'b, 'e) ty
+  | Var : ('a, 'a -> 'e) ty
+  | Rec : ('a, 'a -> 'e) ty -> ('a, 'e) ty
+  | Pop : ('a, 'e) ty -> ('a, 'b -> 'e) ty
+  | Conv : string * ('a -> 'b) * ('b -> 'a) * ('b, 'e) ty -> ('a, 'e) ty
+  | Sum : ('a -> string * 'e ty_dyn option) *
+      (string * 'e ty_dyn option -> 'a) -> ('a, 'e) ty
+and 'e ty_dyn = Tdyn : ('a, 'e) ty * 'a -> 'e ty_dyn
+val ty_abc : ([ `A of int | `B of string | `C ], 'e) ty
+|}];;
 
 (* Breaks: no way to pattern-match on a full recursive type *)
 let ty_list : type a e. (a,e) ty -> (a vlist,e) ty = fun t ->
@@ -445,9 +579,9 @@ let ty_list : type a e. (a,e) ty -> (a vlist,e) ty = fun t ->
     | "Cons", Some (Tdyn (Pair (_, Var), (p : a * a vlist))) -> `Cons p)))
 ;;
 [%%expect.error {|
-Line 171, characters 41-58:
-171 |     | "Cons", Some (Tdyn (Pair (_, Var), (p : a * a vlist))) -> `Cons p)))
-                                               ^^^^^^^^^^^^^^^^^
+Line 7, characters 41-58:
+7 |     | "Cons", Some (Tdyn (Pair (_, Var), (p : a * a vlist))) -> `Cons p)))
+                                             ^^^^^^^^^^^^^^^^^
 Error: This pattern matches values of type "a * a vlist"
        but a pattern was expected which matches values of type "$a" = "$0 * $1"
        Type "a" is not compatible with type "$0"
@@ -501,6 +635,30 @@ let ty_abc : ([`A of int | `B of string | `C] as 'a, 'e) ty =
       | Ttl (Ttl Thd), Noarg -> `C
   end)
 ;;
+[%%expect.type {|
+type (_, _) ty =
+    Int : (int, 'd) ty
+  | String : (string, 'f) ty
+  | List : ('a, 'e) ty -> ('a list, 'e) ty
+  | Option : ('a, 'e) ty -> ('a option, 'e) ty
+  | Pair : (('a, 'e) ty * ('b, 'e) ty) -> ('a * 'b, 'e) ty
+  | Var : ('a, 'a -> 'e) ty
+  | Rec : ('a, 'a -> 'e) ty -> ('a, 'e) ty
+  | Pop : ('a, 'e) ty -> ('a, 'b -> 'e) ty
+  | Conv : string * ('a -> 'b) * ('b -> 'a) * ('b, 'e) ty -> ('a, 'e) ty
+  | Sum :
+      < cases : (string * ('e, 'b) ty_case) list;
+        inj : 'c. ('b, 'c) ty_sel * 'c -> 'a;
+        proj : 'a -> string * 'e ty_dyn option > -> ('a, 'e) ty
+and 'e ty_dyn = Tdyn : ('a, 'e) ty * 'a -> 'e ty_dyn
+and (_, _) ty_sel =
+    Thd : ('a -> 'b, 'a) ty_sel
+  | Ttl : ('b -> 'c, 'd) ty_sel -> ('a -> 'b -> 'c, 'd) ty_sel
+and (_, _) ty_case =
+    TCarg : ('b, 'a) ty_sel * ('a, 'e) ty -> ('e, 'b) ty_case
+  | TCnoarg : ('b, noarg) ty_sel -> ('e, 'b) ty_case
+val ty_abc : ([ `A of int | `B of string | `C ], 'e) ty
+|}];;
 
 type 'a vlist = [`Nil | `Cons of 'a * 'a vlist]
 ;;
@@ -518,6 +676,10 @@ let ty_list : type a e. (a, e) ty -> (a vlist, e) ty = fun t ->
       | Ttl Thd, v -> `Cons v
   end))
 ;;
+[%%expect.type {|
+type 'a vlist = [ `Cons of 'a * 'a vlist | `Nil ]
+val ty_list : ('a, 'e) ty -> ('a vlist, 'e) ty
+|}];;
 
 (*
 type (_,_) ty_assoc =

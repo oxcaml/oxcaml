@@ -21,7 +21,6 @@ Error: In the GADT constructor
        the type variable "'d" cannot be deduced from the type parameters.
 |}]
 [%%expect.type {|
-
 type z
 type 'a s
 |}];;

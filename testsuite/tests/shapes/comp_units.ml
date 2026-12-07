@@ -9,7 +9,6 @@
 
 module Mdirect = Stdlib__Unit
 [%%expect.type {|
-
 module Mdirect = Unit
 |}]
 

@@ -6,7 +6,6 @@
 
 type ('a : any, 'b : any) t = Nope | Yeah of { fst : 'a; snd : 'b }
 [%%expect.type {|
-
 type ('a : any, 'b : any) t = Nope | Yeah of { fst : 'a; snd : 'b; }
 |}]
 
@@ -73,40 +72,40 @@ Error: The type constructor "t" expects 2 argument(s),
 
 let yeah fst snd = Yeah { fst; snd }
 [%%expect.type {|
-val yeah : 'a -> ('b -> ('a, 'b) t) @ local
+val yeah : 'a -> 'b -> ('a, 'b) t
 |}]
 
 let yeah (fst : int) (snd : string) = Yeah { fst; snd }
 [%%expect.type {|
-val yeah : int -> (string -> (int, string) t) @ local
+val yeah : int -> string -> (int, string) t
 |}]
 
 let yeah fst snd : (int, string) t = Yeah { fst; snd }
 [%%expect.type {|
-val yeah : int -> (string -> (int, string) t) @ local
+val yeah : int -> string -> (int, string) t
 |}]
 
 let yeah (type a : value) (type b : value) (fst : a) (snd : b) =
   Yeah { fst; snd }
 [%%expect.type {|
-val yeah : 'a -> ('b -> ('a, 'b) t) @ local
+val yeah : 'a -> 'b -> ('a, 'b) t
 |}]
 
 let yeah (type a : value) (type b : value) fst snd : (a, b) t =
   Yeah { fst; snd }
 [%%expect.type {|
-val yeah : 'a -> ('b -> ('a, 'b) t) @ local
+val yeah : 'a -> 'b -> ('a, 'b) t
 |}]
 
 let yeah (fst : int64_u) (snd : float32_u) = Yeah { fst; snd }
 [%%expect.type {|
-val yeah : int64_u -> (float32_u -> (int64_u, float32_u) t) @ local
+val yeah : int64_u -> float32_u -> (int64_u, float32_u) t
 |}]
 
 let yeah (type a : bits64) (type b : float32) (fst : a) (snd : b) =
   Yeah { fst; snd }
 [%%expect.type {|
-val yeah : ('a : bits64) ('b : float32). 'a -> ('b -> ('a, 'b) t) @ local
+val yeah : ('a : bits64) ('b : float32). 'a -> 'b -> ('a, 'b) t
 |}]
 
 let yeah (type a : bits64) (type b : float32) fst snd : (a, b) t =
@@ -198,7 +197,7 @@ let test (t : float# tagged) =
   | Ia _ -> "Ia"
   | Ib { y; _ } -> Printf.sprintf "Ib y=%d" y
 [%%expect.type {|
-val test : float# tagged @ local -> string
+val test : float# tagged -> string
 |}]
 
 let test = test (Ib { x = #2.5; y = 7 })

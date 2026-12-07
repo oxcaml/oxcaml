@@ -10,15 +10,16 @@
  ocamlc.byte;
  flags += "-short-paths -I ocamlc.byte ocamlc.byte/short_paths_lib__Inner.cmo \
    ocamlc.byte/short_paths_lib.cmo ocamlc.byte/short_paths_provider.cmo";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module My_inner = Short_paths_lib.Inner
-[%%expect{|
+[%%expect.type {|
 module My_inner = Short_paths_lib.Inner
 |}]
 
 let f = Short_paths_provider.f
-[%%expect{|
-val f : Short_paths_lib.Inner.t option -> unit = <fun>
+[%%expect.type {|
+val f : Short_paths_lib.Inner.t option -> unit
 |}]

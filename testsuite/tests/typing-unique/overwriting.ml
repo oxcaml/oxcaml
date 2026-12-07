@@ -6,7 +6,6 @@
 
 type record_update = { x : string; y : string }
 [%%expect.type {|
-
 type record_update = { x : string; y : string; }
 |}]
 
@@ -14,14 +13,14 @@ let update (r : record_update @ unique) =
   let x = overwrite_ r with { x = "foo" } in
   x.x
 [%%expect.type {|
-val update : record_update @ unique -> string @@ stateless
+val update : record_update @ unique -> string
 |}]
 
 let update (r : record_update @ unique) =
   let x = overwrite_ r with ({ x = "foo" } : record_update) in
   x.x
 [%%expect.type {|
-val update : record_update @ unique -> string @@ stateless
+val update : record_update @ unique -> string
 |}]
 
 (*************************************)
@@ -38,12 +37,6 @@ Line 5, characters 21-22:
 5 |   let x = overwrite_ r with { x = "foo" } in
                          ^
 Error: This value is "aliased" but is expected to be "unique".
-|}]
-[%%expect.warn {|
-Line 5, characters 6-7:
-5 |   let x = overwrite_ r with { x = "foo" } in
-          ^
-Warning 26 [unused-var]: unused variable "x".
 |}]
 [%%expect.type {|
 val use_aliased : 'a -> 'a
@@ -127,8 +120,7 @@ let gc_soundness_no_bug (r @ local unique) x =
   exclave_ overwrite_ r with { x }
 [%%expect.type {|
 val gc_soundness_no_bug :
-  record_update @ local unique -> string -> record_update @ local @@
-  stateless
+  record_update @ local unique -> string -> record_update @ local
 |}]
 
 (* This code should fail if we used a real allocation { r with x } here.
@@ -138,8 +130,7 @@ let returning_regional (r @ local unique) x =
   overwrite_ r with { x }
 [%%expect.type {|
 val returning_regional :
-  record_update @ local unique -> string -> record_update @ local @@
-  stateless
+  record_update @ local unique -> string -> record_update @ local
 |}]
 
 let disallowed_by_locality () x =
@@ -183,19 +174,12 @@ Line 3, characters 16-17:
                     ^
 Error: This value is "local" to the parent region but is expected to be "global".
 |}]
-[%%expect.warn {|
-Line 3, characters 6-9:
-3 |   let ref = ref r in
-          ^^^
-Warning 26 [unused-var]: unused variable "ref".
-|}]
 
 let gc_soundness_no_bug (r @ unique) x =
   exclave_ overwrite_ r with { x }
 [%%expect.type {|
 val gc_soundness_no_bug :
-  record_update @ unique -> (string -> record_update @ local) @ local once @@
-  stateless
+  record_update @ unique -> string -> record_update @ local
 |}]
 
 let gc_soundness_no_bug (r @ unique) x =
@@ -217,7 +201,7 @@ type 'a pair = 'a * 'a
 let update eq =
   overwrite_ eq with { eq0 = "foo" }
 [%%expect.type {|
-val update : string eq @ unique -> string eq @@ stateless
+val update : string eq @ unique -> string eq
 |}]
 
 let update eq =
@@ -258,13 +242,13 @@ let update =
   let eq = { eq0 = "foo" ; eq1 = "bar" } in
   overwrite_ eq with { eq0 = 1; eq1 = 2 }
 [%%expect.type {|
-val update : int eq @@ stateless
+val update : int eq
 |}]
 
 let update : _ pair @ unique -> _ pair = function eq ->
   overwrite_ eq with ("foo", _)
 [%%expect.type {|
-val update : string pair @ unique -> string pair @@ stateless
+val update : string pair @ unique -> string pair
 |}]
 
 let update : _ pair @ unique -> _ pair = function eq ->
@@ -292,7 +276,7 @@ let update : unit -> _ pair = function eq ->
   let eq : string pair = ("foo", "bar") in
   overwrite_ eq with (1, 2)
 [%%expect.type {|
-val update : unit -> int pair @@ stateless
+val update : unit -> int pair
 |}]
 
 (*******************************)
@@ -308,7 +292,7 @@ let update : moded_record @ unique once -> moded_record @ many =
     let many_fun : (int -> int) @ many = function x -> x in
     overwrite_ mr with { a = None; b = many_fun }
 [%%expect.type {|
-val update : moded_record @ once unique -> moded_record @@ stateless
+val update : moded_record @ once unique -> moded_record
 |}]
 
 let update : moded_record @ unique once -> moded_record @ many =
@@ -361,7 +345,7 @@ let update : moded_record @ unique nonportable -> moded_record @ portable =
     let portable_fun : (int -> int) @ portable = function x -> x in
     overwrite_ mr with { a = None; b = portable_fun }
 [%%expect.type {|
-val update : moded_record @ unique -> moded_record @ portable @@ stateless
+val update : moded_record @ unique -> moded_record @ portable
 |}]
 
 let update : moded_record @ unique nonportable -> moded_record @ portable =
@@ -394,19 +378,13 @@ Error: This value is "nonportable"
          because it is the field "a" of the record at line 5, characters 23-69
          which is expected to be "portable".
 |}]
-[%%expect.warn {|
-Line 3, characters 8-20:
-3 |     let portable_fun : (int -> int) @ portable = function x -> x in
-            ^^^^^^^^^^^^
-Warning 26 [unused-var]: unused variable "portable_fun".
-|}]
 
 (* This works since the kept field has the portable modality: *)
 let update : moded_record @ unique nonportable -> moded_record @ portable =
   function mr ->
     overwrite_ mr with { a = None; b = _ }
 [%%expect.type {|
-val update : moded_record @ unique -> moded_record @ portable @@ stateless
+val update : moded_record @ unique -> moded_record @ portable
 |}]
 
 (* Same as above, but omitting the [b = _]. *)
@@ -414,7 +392,7 @@ let update : moded_record @ unique nonportable -> moded_record @ portable =
   function mr ->
     overwrite_ mr with { a = None }
 [%%expect.type {|
-val update : moded_record @ unique -> moded_record @ portable @@ stateless
+val update : moded_record @ unique -> moded_record @ portable
 |}]
 
 (*****************************************)
@@ -487,7 +465,7 @@ let update c =
   | Constr2 _ -> overwrite_ c with Constr2 { x = 2 }
 [%%expect.type {|
 type constr = Constr1 of { x : string; } | Constr2 of { x : int; }
-val update : constr @ unique -> constr @@ stateless
+val update : constr @ unique -> constr
 |}]
 
 type nested_record = Nested of { x : int }
@@ -545,7 +523,7 @@ let id = function
   | OptionA s as v -> overwrite_ v with OptionA s
   | OptionB s as v -> overwrite_ v with OptionB s
 [%%expect.type {|
-val id : options @ unique -> options @@ stateless
+val id : options @ unique -> options
 |}]
 
 let id v =
@@ -553,7 +531,7 @@ let id v =
   | OptionA s -> overwrite_ v with OptionA s
   | OptionB s -> overwrite_ v with OptionB s
 [%%expect.type {|
-val id : options @ unique -> options @@ stateless
+val id : options @ unique -> options
 |}]
 
 let id v =
@@ -564,7 +542,7 @@ let id v =
      | OptionB s -> overwrite_ v with OptionB s)
   | OptionB s -> overwrite_ v with OptionB s
 [%%expect.type {|
-val id : options @ unique -> options @@ stateless
+val id : options @ unique -> options
 |}]
 
 let id v =
@@ -620,7 +598,7 @@ let or_patterns_good = function
   | (OptionA "foo" | OptionA "bar") as v -> overwrite_ v with OptionA "baz"
   | v -> v
 [%%expect.type {|
-val or_patterns_good : options @ unique -> options @@ stateless
+val or_patterns_good : options @ unique -> options
 |}]
 
 let or_patterns_good = function
@@ -953,21 +931,21 @@ let update (r : tuple_unlabeled @ unique) : tuple_unlabeled =
   let x = overwrite_ r with (_, _) in
   x
 [%%expect.type {|
-val update : tuple_unlabeled @ unique -> tuple_unlabeled @@ stateless
+val update : tuple_unlabeled @ unique -> tuple_unlabeled
 |}]
 
 let update (r : tuple_unlabeled @ unique) : tuple_unlabeled =
   let x = overwrite_ r with ("foo", _) in
   x
 [%%expect.type {|
-val update : tuple_unlabeled @ unique -> tuple_unlabeled @@ stateless
+val update : tuple_unlabeled @ unique -> tuple_unlabeled
 |}]
 
 let update (r : tuple_unlabeled @ unique) : tuple_unlabeled =
   let x = overwrite_ r with ("foo", "bar") in
   x
 [%%expect.type {|
-val update : tuple_unlabeled @ unique -> tuple_unlabeled @@ stateless
+val update : tuple_unlabeled @ unique -> tuple_unlabeled
 |}]
 
 let update (r : tuple_unlabeled @ unique) : tuple_unlabeled =
@@ -980,12 +958,6 @@ Line 2, characters 28-49:
 Error: This expression has type "'a * 'b * 'c"
        but an expression was expected of type
          "tuple_unlabeled" = "string * string"
-|}]
-[%%expect.warn {|
-Line 2, characters 6-7:
-2 |   let x = overwrite_ r with ("foo", "bar", "baz") in
-          ^
-Warning 26 [unused-var]: unused variable "x".
 |}]
 
 type tuple_labeled = x:string * y:string
@@ -1005,33 +977,27 @@ Error: This expression has type "x:string * 'a"
          "tuple_labeled" = "x:string * y:string"
        A label "y" was expected
 |}]
-[%%expect.warn {|
-Line 2, characters 6-7:
-2 |   let x = overwrite_ r with (~x:"foo", _) in
-          ^
-Warning 26 [unused-var]: unused variable "x".
-|}]
 
 (* CR uniqueness: Would be good to support [~y:_], without the parentheses, if possible *)
 let update (r : tuple_labeled @ unique) : tuple_labeled =
   let x = overwrite_ r with (~x:(_), ~y:(_)) in
   x
 [%%expect.type {|
-val update : tuple_labeled @ unique -> tuple_labeled @@ stateless
+val update : tuple_labeled @ unique -> tuple_labeled
 |}]
 
 let update (r : tuple_labeled @ unique) : tuple_labeled =
   let x = overwrite_ r with (~x:"foo", ~y:(_)) in
   x
 [%%expect.type {|
-val update : tuple_labeled @ unique -> tuple_labeled @@ stateless
+val update : tuple_labeled @ unique -> tuple_labeled
 |}]
 
 let update (r : tuple_labeled @ unique) : tuple_labeled =
   let x = overwrite_ r with (~x:"foo", ~y:"bar") in
   x
 [%%expect.type {|
-val update : tuple_labeled @ unique -> tuple_labeled @@ stateless
+val update : tuple_labeled @ unique -> tuple_labeled
 |}]
 
 (***********************************)
@@ -1070,7 +1036,7 @@ let update = function
     let x = overwrite_ c with Con { x = "foo" } in
     x
 [%%expect.type {|
-val update : constructor_update @ unique -> constructor_update @@ stateless
+val update : constructor_update @ unique -> constructor_update
 |}]
 
 let update = function
@@ -1078,7 +1044,7 @@ let update = function
     let x = overwrite_ c with Con { c1 with x = "foo" } in
     x
 [%%expect.type {|
-val update : constructor_update @ unique -> constructor_update @@ stateless
+val update : constructor_update @ unique -> constructor_update
 |}]
 
 let update = function
@@ -1090,12 +1056,6 @@ Line 3, characters 23-24:
 3 |     let x = overwrite_ c with { x = "foo" } in
                            ^
 Error: This form is not allowed as the type of the inlined record could escape.
-|}]
-[%%expect.warn {|
-Line 3, characters 8-9:
-3 |     let x = overwrite_ c with { x = "foo" } in
-            ^
-Warning 26 [unused-var]: unused variable "x".
 |}]
 
 let update = function
@@ -1108,19 +1068,13 @@ Line 3, characters 23-24:
                            ^
 Error: This form is not allowed as the type of the inlined record could escape.
 |}]
-[%%expect.warn {|
-Line 3, characters 8-9:
-3 |     let x = overwrite_ c with { x = "foo" } in
-            ^
-Warning 26 [unused-var]: unused variable "x".
-|}]
 
 let update = function
   | (Con c) ->
     let x = Con (overwrite_ c with { x = "foo" }) in
     x
 [%%expect.type {|
-val update : constructor_update @ unique -> constructor_update @@ stateless
+val update : constructor_update @ unique -> constructor_update
 |}]
 
 let update = function

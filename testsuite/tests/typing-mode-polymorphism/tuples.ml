@@ -10,7 +10,6 @@ let use_unique (x @ unique) = ()
 let use_static (x @ static) = ()
 let use_global (x @ global) = ()
 [%%expect.type {|
-
 val use_uncontended : 'a @ [< uncontended] -> unit @ 'm
 val use_portable : 'a @ [< portable] -> unit @ 'm
 val use_unique : 'a @ [< unique] -> unit @ 'm
@@ -39,8 +38,7 @@ let foo (x @ portable) (y @ portable) =
   use_portable a
 [%%expect.type {|
 val foo :
-  'a @ [< past('m) & global portable] ->
-  ('b @ [< global portable] -> unit @ [> dynamic]) @ [> past('m) | local]
+  'a @ [< global portable] -> 'b @ [< global portable] -> unit @ [> dynamic]
 |}]
 
 (* But the returned tuple will be the meet of its arguments *)
@@ -100,12 +98,6 @@ Line 2, characters 15-16:
 2 |   let p = dupl x in ()
                    ^
 Error: This value is "once" but is expected to be "many".
-|}]
-[%%expect.warn {|
-Line 2, characters 6-7:
-2 |   let p = dupl x in ()
-          ^
-Warning 26 [unused-var]: unused variable "p".
 |}]
 
 (* [dupl] makes unique arguments aliased *)

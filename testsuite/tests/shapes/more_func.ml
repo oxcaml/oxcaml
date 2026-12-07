@@ -7,7 +7,6 @@ module M = struct end (* uid 0 *)
 module F(X : sig end) = M
 module App = F(List)
 [%%expect.type {|
-
 module M : sig end
 module F : functor (X : sig end) -> sig end
 module App : sig end

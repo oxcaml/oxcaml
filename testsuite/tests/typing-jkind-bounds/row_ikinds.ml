@@ -9,7 +9,6 @@ let use_uncontended : 'a @ uncontended -> unit = fun _ -> ()
 let use_portable : 'a @ portable -> unit = fun _ -> ()
 let use_many : 'a @ many -> unit = fun _ -> ()
 [%%expect.type {|
-
 val use_global : 'a -> unit
 val use_unique : 'a @ unique -> unit
 val use_uncontended : 'a -> unit

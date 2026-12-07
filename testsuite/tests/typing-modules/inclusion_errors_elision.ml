@@ -49,7 +49,6 @@ Error: Signature mismatch:
          (module A)
 |}]
 [%%expect.type {|
-
 module A : sig type a and b and c and d end
 module type S = sig module B = A end
 |}]

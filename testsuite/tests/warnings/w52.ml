@@ -13,10 +13,6 @@ Warning 52 [fragile-literal-pattern]: Code should not depend on the actual
   values of this constructor's arguments.
   They are only for information and may change in future versions.
   (see manual section 13.5.3)
-|}]
-[%%expect.type {|
-
-
 |}];;
 
 let () = try () with Match_failure ("Any",_,_) -> ();;
@@ -28,9 +24,6 @@ Warning 52 [fragile-literal-pattern]: Code should not depend on the actual
   values of this constructor's arguments.
   They are only for information and may change in future versions.
   (see manual section 13.5.3)
-|}]
-[%%expect.type {|
-
 |}];;
 
 let () = try () with Match_failure (_,0,_) -> ();;
@@ -42,9 +35,6 @@ Warning 52 [fragile-literal-pattern]: Code should not depend on the actual
   values of this constructor's arguments.
   They are only for information and may change in future versions.
   (see manual section 13.5.3)
-|}]
-[%%expect.type {|
-
 |}];;
 
 type t =

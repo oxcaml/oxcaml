@@ -29,7 +29,6 @@ type ('a : word) t4' = 'a array
 type ('a : any mod separable) t5' = 'a array
 type ('a : float32) t6' = 'a array
 [%%expect.type {|
-
 type t_any_mod_separable : any separable
 type t1 = float# array
 type t2 = int32_u array
@@ -128,7 +127,7 @@ let d (x : 'a array) = get x 0
 [%%expect.type {|
 external get : ('a : any separable). 'a array -> int -> float
   = "%floatarray_safe_get" [@@layout_poly]
-val d : 'a array -> float
+val d : ('a : value_maybe_null). 'a array -> float
 |}];;
 
 external get : int32_u array -> int -> float = "%floatarray_safe_get"
@@ -210,10 +209,15 @@ module M6_1 = struct
   let _ =  assert (Stdlib_upstream_compatible.Int64_u.equal #42L (get_third [| #0L; #1L; #42L |]))
 end
 [%%expect.error {|
-Line 9, characters 19-45:
-9 |   let _ =  assert (Stdlib_upstream_compatible.Int32_u.equal #42l (get_third [| #0l; #1l; #42l |]))
-                       ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Unbound module "Stdlib_upstream_compatible"
+Line 11, characters 79-82:
+11 |   let _ =  assert (Stdlib_upstream_compatible.Int64_u.equal #42L (get_third [| #0L; #1L; #42L |]))
+                                                                                    ^^^
+Error: This constant has type "int64_u" but an expression was expected of type
+         "('a : bits32)"
+       The layout of int64_u is bits64
+         because it is the primitive type int64_u.
+       But the layout of int64_u must be a sublayout of bits32
+         because of the definition of get_third at lines 4-7, characters 16-23.
 |}]
 
 module M6_2 = struct
@@ -257,12 +261,6 @@ Error: This constant has type "float#" but an expression was expected of type
        But the layout of float# must be a value layout
          because it's the type of an array element.
 |}]
-[%%expect.warn {|
-Line 2, characters 26-27:
-2 |   let[@warning "-10"] rec x = [| x |]; #42.0 in
-                              ^
-Warning 26 [unused-var]: unused variable "x".
-|}]
 
 let _ =
   let[@warning "-10"] rec x = [| x |]; #42l in
@@ -277,12 +275,6 @@ Error: This constant has type "int32_u" but an expression was expected of type
          because it is the primitive type int32_u.
        But the layout of int32_u must be a value layout
          because it's the type of an array element.
-|}]
-[%%expect.warn {|
-Line 2, characters 26-27:
-2 |   let[@warning "-10"] rec x = [| x |]; #42l in
-                              ^
-Warning 26 [unused-var]: unused variable "x".
 |}]
 
 let _ =
@@ -299,12 +291,6 @@ Error: This constant has type "int64_u" but an expression was expected of type
        But the layout of int64_u must be a value layout
          because it's the type of an array element.
 |}]
-[%%expect.warn {|
-Line 2, characters 26-27:
-2 |   let[@warning "-10"] rec x = [| x |]; #42L in
-                              ^
-Warning 26 [unused-var]: unused variable "x".
-|}]
 
 let _ =
   let[@warning "-10"] rec x = [| x |]; #42n in
@@ -320,12 +306,6 @@ Error: This constant has type "nativeint_u"
        But the layout of nativeint_u must be a value layout
          because it's the type of an array element.
 |}]
-[%%expect.warn {|
-Line 2, characters 26-27:
-2 |   let[@warning "-10"] rec x = [| x |]; #42n in
-                              ^
-Warning 26 [unused-var]: unused variable "x".
-|}]
 
 let _ =
   let[@warning "-10"] rec x = [| x |]; #42.0s in
@@ -340,12 +320,6 @@ Error: This constant has type "float32_u"
          because it is the primitive type float32_u.
        But the layout of float32_u must be a value layout
          because it's the type of an array element.
-|}]
-[%%expect.warn {|
-Line 2, characters 26-27:
-2 |   let[@warning "-10"] rec x = [| x |]; #42.0s in
-                              ^
-Warning 26 [unused-var]: unused variable "x".
 |}]
 
 (* Test 8: makearraydynamic_uninit *)
@@ -394,19 +368,19 @@ type bad_7 = #{ i : int64_u; bad_4 : bad_4; j : int64_u; }
 let _ =
  (makearray_dynamic_uninit 0 : float# array)
 [%%expect.type {|
-
+- : float# array
 |}]
 
 let _ =
  (makearray_dynamic_uninit 0 : ok_1 array)
 [%%expect.type {|
-
+- : ok_1 array
 |}]
 
 let _ =
  (makearray_dynamic_uninit 0 : ok_2 array)
 [%%expect.type {|
-
+- : ok_2 array
 |}]
 
 (* Disallowed usages *)
@@ -414,61 +388,61 @@ let _ =
 let _ =
  (makearray_dynamic_uninit 0 : int array)
 [%%expect.type {|
-
+- : int array
 |}]
 
 let _ =
  (makearray_dynamic_uninit 0 : float array)
 [%%expect.type {|
-
+- : float array
 |}]
 
 let _ =
  (makearray_dynamic_uninit 0 : #(int64_u * int) array)
 [%%expect.type {|
-
+- : #(int64_u * int) array
 |}]
 
 let _ =
  (makearray_dynamic_uninit 0 : bad_1 array)
 [%%expect.type {|
-
+- : bad_1 array
 |}]
 
 let _ =
  (makearray_dynamic_uninit 0 : bad_2 array)
 [%%expect.type {|
-
+- : bad_2 array
 |}]
 
 let _ =
  (makearray_dynamic_uninit 0 : bad_3 array)
 [%%expect.type {|
-
+- : bad_3 array
 |}]
 
 let _ =
  (makearray_dynamic_uninit 0 : bad_4 array)
 [%%expect.type {|
-
+- : bad_4 array
 |}]
 
 let _ =
  (makearray_dynamic_uninit 0 : bad_5 array)
 [%%expect.type {|
-
+- : bad_5 array
 |}]
 
 let _ =
  (makearray_dynamic_uninit 0 : bad_6 array)
 [%%expect.type {|
-
+- : bad_6 array
 |}]
 
 let _ =
   (makearray_dynamic_uninit 0 : bad_7 array)
 [%%expect.type {|
-
+- : bad_7 array
 |}]
 
 (* Allowed usages (local) *)
@@ -477,14 +451,14 @@ let _ =
  let _ = (makearray_dynamic_uninit_local 0 : ok_1 array) in
  ()
 [%%expect.type {|
-
+- : unit
 |}]
 
 let _ =
  let _ = (makearray_dynamic_uninit_local 0 : ok_2 array) in
  ()
 [%%expect.type {|
-
+- : unit
 |}]
 
 (* Disallowed usages (local) *)
@@ -493,61 +467,61 @@ let _ =
  let _ = (makearray_dynamic_uninit_local 0 : int array) in
  ()
 [%%expect.type {|
-
+- : unit
 |}]
 
 let _ =
  let _ = (makearray_dynamic_uninit_local 0 : #(int64_u * int) array) in
  ()
 [%%expect.type {|
-
+- : unit
 |}]
 
 let _ =
  let _ = (makearray_dynamic_uninit_local 0 : bad_1 array) in
  ()
 [%%expect.type {|
-
+- : unit
 |}]
 
 let _ =
  let _ = (makearray_dynamic_uninit_local 0 : bad_2 array) in
  ()
 [%%expect.type {|
-
+- : unit
 |}]
 
 let _ =
  let _ = (makearray_dynamic_uninit_local 0 : bad_3 array) in
  ()
 [%%expect.type {|
-
+- : unit
 |}]
 
 let _ =
  let _ = (makearray_dynamic_uninit_local 0 : bad_4 array) in
  ()
 [%%expect.type {|
-
+- : unit
 |}]
 
 let _ =
  let _ = (makearray_dynamic_uninit_local 0 : bad_5 array) in
  ()
 [%%expect.type {|
-
+- : unit
 |}]
 
 let _ =
  let _ = (makearray_dynamic_uninit_local 0 : bad_6 array) in
  ()
 [%%expect.type {|
-
+- : unit
 |}]
 
 let _ =
   let _ = (makearray_dynamic_uninit_local 0 : bad_7 array) in
   ()
 [%%expect.type {|
-
+- : unit
 |}]

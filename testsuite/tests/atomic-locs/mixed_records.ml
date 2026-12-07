@@ -16,9 +16,6 @@ Line 8, characters 42-59:
 8 |   type t = { padding: #(int * int * int); x : int [@atomic] }
                                               ^^^^^^^^^^^^^^^^^
 Error: The label "x" must be mutable to be declared atomic.
-|}]
-[%%expect.type {|
-
 |}];;
 
 

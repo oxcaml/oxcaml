@@ -13,7 +13,6 @@ module Int = struct
 end
 type t : immutable_data = F(Int).t
 [%%expect.type {|
-
 module F :
   functor (M : sig type t end) -> sig type t : immutable_data with M.t end
 module Int : sig type t = int end
@@ -63,7 +62,7 @@ Line 4, characters 0-48:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          immutable_data with 'a,
-       because F/2(Ref).t is not mod immutable.
+       because F(Ref).t is not mod immutable.
 |}]
 [%%expect.type {|
 module Ref : sig type 'a t = 'a ref end

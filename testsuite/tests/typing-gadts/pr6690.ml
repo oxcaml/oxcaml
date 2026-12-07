@@ -31,7 +31,6 @@ Error: This pattern matches values of type
        The type constructor "$0" would escape its scope
 |}]
 [%%expect.type {|
-
 type 'a visit_action
 type insert
 type 'a local_visit_action

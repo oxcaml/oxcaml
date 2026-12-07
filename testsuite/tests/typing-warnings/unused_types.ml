@@ -16,7 +16,6 @@ Line 5, characters 2-19:
 Warning 34 [unused-type-declaration]: unused type "unused".
 |}]
 [%%expect.type {|
-
 module Unused : sig end
 |}]
 
@@ -448,14 +447,6 @@ Line 2, characters 13-20:
                  ^^^^^^^
 Warning 69 [unused-field]: record field "a" is never read.
   (However, this field is used to build or mutate values.)
-
-Lines 1-5, characters 0-3:
-1 | module Unused_field : sig end = struct
-2 |   type t = { a : int }
-3 |   let foo () = { a = 0 }
-4 |   let _ = foo
-5 | end..
-Warning 60 [unused-module]: unused module "Unused_field".
 |}]
 [%%expect.type {|
 module Unused_field : sig end
@@ -500,20 +491,6 @@ module Unused_field_exported_private : sig
 end = struct
   type t = { a : int }
 end;;
-[%%expect.warn {|
-Line 2, characters 2-30:
-2 |   type t = private { a : int }
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Warning 34 [unused-type-declaration]: unused type "t".
-
-Lines 1-5, characters 0-3:
-1 | module Unused_field_exported_private : sig
-2 |   type t = private { a : int }
-3 | end = struct
-4 |   type t = { a : int }
-5 | end..
-Warning 60 [unused-module]: unused module "Unused_field_exported_private".
-|}]
 [%%expect.type {|
 module Unused_field_exported_private : sig type t = private { a : int; } end
 |}]
@@ -584,11 +561,6 @@ module Unused_field_disable_one_warning : sig end
 
 let u (type unused) = ()
 [%%expect.warn {|
-Line 1, characters 4-5:
-1 | let u (type unused) = ()
-        ^
-Warning 32 [unused-value-declaration]: unused value "u".
-
 Line 1, characters 12-18:
 1 | let u (type unused) = ()
                 ^^^^^^
@@ -600,11 +572,6 @@ val u : unit
 
 let u = fun (type unused) -> ()
 [%%expect.warn {|
-Line 1, characters 4-5:
-1 | let u = fun (type unused) -> ()
-        ^
-Warning 32 [unused-value-declaration]: unused value "u".
-
 Line 1, characters 18-24:
 1 | let u = fun (type unused) -> ()
                       ^^^^^^
@@ -627,11 +594,6 @@ val u : unit
 
 let f (type unused) x = x
 [%%expect.warn {|
-Line 1, characters 4-5:
-1 | let f (type unused) x = x
-        ^
-Warning 32 [unused-value-declaration]: unused value "f".
-
 Line 1, characters 12-18:
 1 | let f (type unused) x = x
                 ^^^^^^
@@ -643,11 +605,6 @@ val f : 'a -> 'a
 
 let f = fun (type unused) x -> x
 [%%expect.warn {|
-Line 1, characters 4-5:
-1 | let f = fun (type unused) x -> x
-        ^
-Warning 32 [unused-value-declaration]: unused value "f".
-
 Line 1, characters 18-24:
 1 | let f = fun (type unused) x -> x
                       ^^^^^^
@@ -659,11 +616,6 @@ val f : 'a -> 'a
 
 let f = fun (type unused) x -> x
 [%%expect.warn {|
-Line 1, characters 4-5:
-1 | let f = fun (type unused) x -> x
-        ^
-Warning 32 [unused-value-declaration]: unused value "f".
-
 Line 1, characters 18-24:
 1 | let f = fun (type unused) x -> x
                       ^^^^^^
@@ -675,11 +627,6 @@ val f : 'a -> 'a
 
 let f (type used unused) (x : used) = x
 [%%expect.warn {|
-Line 1, characters 4-5:
-1 | let f (type used unused) (x : used) = x
-        ^
-Warning 32 [unused-value-declaration]: unused value "f".
-
 Line 1, characters 17-23:
 1 | let f (type used unused) (x : used) = x
                      ^^^^^^
@@ -691,11 +638,6 @@ val f : 'used -> 'used
 
 let f = fun (type used unused) (x : used) -> x
 [%%expect.warn {|
-Line 1, characters 4-5:
-1 | let f = fun (type used unused) (x : used) -> x
-        ^
-Warning 32 [unused-value-declaration]: unused value "f".
-
 Line 1, characters 23-29:
 1 | let f = fun (type used unused) (x : used) -> x
                            ^^^^^^
@@ -707,11 +649,6 @@ val f : 'used -> 'used
 
 let f : type used unused. used -> used = fun x -> x
 [%%expect.warn {|
-Line 1, characters 4-5:
-1 | let f : type used unused. used -> used = fun x -> x
-        ^
-Warning 32 [unused-value-declaration]: unused value "f".
-
 Line 1, characters 18-24:
 1 | let f : type used unused. used -> used = fun x -> x
                       ^^^^^^
@@ -723,11 +660,6 @@ val f : 'used -> 'used
 
 let f (type unused1 unused2) x = x
 [%%expect.warn {|
-Line 1, characters 4-5:
-1 | let f (type unused1 unused2) x = x
-        ^
-Warning 32 [unused-value-declaration]: unused value "f".
-
 Line 1, characters 12-19:
 1 | let f (type unused1 unused2) x = x
                 ^^^^^^^
@@ -744,11 +676,6 @@ val f : 'a -> 'a
 
 let f = fun (type unused1 unused2) x -> x
 [%%expect.warn {|
-Line 1, characters 4-5:
-1 | let f = fun (type unused1 unused2) x -> x
-        ^
-Warning 32 [unused-value-declaration]: unused value "f".
-
 Line 1, characters 18-25:
 1 | let f = fun (type unused1 unused2) x -> x
                       ^^^^^^^
@@ -765,11 +692,6 @@ val f : 'a -> 'a
 
 let f : type unused1 unused2. 'a -> 'a = fun x -> x
 [%%expect.warn {|
-Line 1, characters 4-5:
-1 | let f : type unused1 unused2. 'a -> 'a = fun x -> x
-        ^
-Warning 32 [unused-value-declaration]: unused value "f".
-
 Line 1, characters 13-20:
 1 | let f : type unused1 unused2. 'a -> 'a = fun x -> x
                  ^^^^^^^

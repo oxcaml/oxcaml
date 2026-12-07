@@ -7,7 +7,6 @@
 
 let f x = x + 1
 [%%expect.type {|
-
 val f : int -> int
 |}]
 [%%expect.lambda {|

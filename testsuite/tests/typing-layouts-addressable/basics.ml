@@ -7,7 +7,6 @@
 
 type t8 : bits8 addressable
 [%%expect.type {|
-
 type t8 : bits8 addressable
 |}]
 

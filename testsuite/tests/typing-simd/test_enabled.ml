@@ -5,7 +5,6 @@
 
 type t = int8x16;;
 [%%expect.type {|
-
 type t = int8x16
 |}];;
 

@@ -41,7 +41,6 @@ Error: The value "intA" has type "[< `TagA of 'a ] -> 'a"
        The first variant type does not allow tag(s) "`TagB"
 |}]
 [%%expect.type {|
-
 type tag = [ `TagA | `TagB | `TagC ]
 type 'a poly =
     AandBTags : [< `TagA of int | `TagB ] poly

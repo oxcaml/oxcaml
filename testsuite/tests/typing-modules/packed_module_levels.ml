@@ -18,7 +18,6 @@ let repack (type q) (x : q packed) : q modu =
     let Refl = eq in
     (module M)
 [%%expect.type {|
-
 type (_, _) equ = Refl : ('q, 'q) equ
 module type Ty = sig type t end
 type 'a modu = (module Ty with type t = 'a)

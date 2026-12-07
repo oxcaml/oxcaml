@@ -5,7 +5,6 @@
 
 let f (type t) (x : t) = x
 [%%expect.type {|
-
 val f : 't -> 't
 |}]
 

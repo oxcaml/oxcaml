@@ -18,9 +18,8 @@ let f (c : t) (g : int -> bool) =
 
 let result = f #{ a = 5; b = true } (fun _ -> false)
 [%%expect.type {|
-
 type t = #{ a : int; b : bool; }
-val f : t -> ((int -> bool) @ local -> int) @ local
+val f : t -> (int -> bool) -> int
 val result : int
 |}]
 
@@ -36,7 +35,7 @@ let f (c : r#) (g : int -> bool) =
 let result = f #{ c = 5; d = true } (fun _ -> false)
 [%%expect.type {|
 type r = { c : int; d : bool; }
-val f : r# -> ((int -> bool) @ local -> int) @ local
+val f : r# -> (int -> bool) -> int
 val result : int
 |}]
 
@@ -49,7 +48,7 @@ let f (c : #(int * unit# * bool)) (g : int -> bool) =
 
 let result = f #(5, #(), true) (fun _ -> false)
 [%%expect.type {|
-val f : #(int * unit# * bool) -> ((int -> bool) @ local -> int) @ local
+val f : #(int * unit# * bool) -> (int -> bool) -> int
 val result : int
 |}]
 

@@ -11,7 +11,6 @@ module F (X : Id1) : Id2 = X
 module G (X : Id2) : Id1 = X
 module Id : Id2 = struct let id x = x end
 [%%expect.type {|
-
 module type Id1 = sig val id : 'a -> 'a end
 module type Id2 = sig val id : 'a -> 'a end
 module F : functor (X : Id1) -> Id2

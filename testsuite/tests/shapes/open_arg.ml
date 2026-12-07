@@ -9,7 +9,6 @@ module type Make = functor (I : sig end) -> sig
 end
 ;;
 [%%expect.type {|
-
 module type Make = functor (I : sig end) -> sig end
 |}]
 

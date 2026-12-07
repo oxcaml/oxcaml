@@ -5,38 +5,39 @@
 
 (* Ignore OCAMLRUNPARAM=b to be reproducible *)
 Printexc.record_backtrace false;;
+[%%expect.type {|
+- : unit
+|}]
 
 type foo = ..
 ;;
+[%%expect.type {|
+type foo = ..
+|}]
 
 type foo +=
     A
   | B of int
 ;;
+[%%expect.type {|
+type foo += A | B of int
+|}]
 
 let is_a x =
   match x with
     A -> true
   | _ -> false
 ;;
+[%%expect.type {|
+val is_a : foo -> bool
+|}]
 
 (* The type must be open to create extension *)
 
 type foo
 ;;
-[%%expect.error {|
-Line 22, characters 0-8:
-22 | type foo
-     ^^^^^^^^
-Error: Illegal shadowing of included type "foo/2" by "foo/3".
-Line 6, characters 0-13:
-6 | type foo = ..
-    ^^^^^^^^^^^^^
-  Type "foo/2" came from this include.
-Line 14, characters 4-8:
-14 | let is_a x =
-         ^^^^
-  The value "is_a" has no valid type if "foo/2" is shadowed.
+[%%expect.type {|
+type foo
 |}]
 
 type foo += A of int
@@ -52,12 +53,15 @@ Error: Type definition "foo" is not extensible
 
 type foo = private ..
 ;;
+[%%expect.type {|
+type foo = private ..
+|}]
 
 type foo += A of int
 ;;
 [%%expect.error {|
-Line 4, characters 12-20:
-4 | type foo += A of int
+Line 1, characters 12-20:
+1 | type foo += A of int
                 ^^^^^^^^
 Error: Cannot extend private type definition foo
 |}]
@@ -66,12 +70,15 @@ Error: Cannot extend private type definition foo
 
 type 'a foo = ..
 ;;
+[%%expect.type {|
+type 'a foo = ..
+|}]
 
 type ('a, 'b) foo += A of int
 ;;
 [%%expect.error {|
-Line 4, characters 0-29:
-4 | type ('a, 'b) foo += A of int
+Line 1, characters 0-29:
+1 | type ('a, 'b) foo += A of int
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This extension does not match the definition of type "foo"
        They have different arities.
@@ -85,6 +92,9 @@ sig
   type foo += A of float
 end
 ;;
+[%%expect.type {|
+module type S = sig type foo = private .. type foo += A of float end
+|}]
 
 (* But it must still be extensible *)
 
@@ -95,9 +105,9 @@ sig
 end
 ;;
 [%%expect.error {|
-Line 13, characters 2-24:
-13 |   type foo += B of float
-       ^^^^^^^^^^^^^^^^^^^^^^
+Line 4, characters 2-24:
+4 |   type foo += B of float
+      ^^^^^^^^^^^^^^^^^^^^^^
 Error: Type definition "foo" is not extensible
 |}]
 
@@ -105,6 +115,9 @@ Error: Type definition "foo" is not extensible
 
 type foo = ..
 ;;
+[%%expect.type {|
+type foo = ..
+|}]
 
 module M = struct
   type foo +=
@@ -116,6 +129,14 @@ module M = struct
     | D of float
 end
 ;;
+[%%expect.type {|
+module M :
+  sig
+    type foo += A of int | B of string
+    type foo += C of int | D of float
+
+  end
+|}]
 
 module type S = sig
   type foo +=
@@ -127,51 +148,90 @@ module type S = sig
   type foo += A of int
 end
 ;;
+[%%expect.type {|
+module type S =
+  sig
+    type foo += B of string | C of int
+    type foo += D of float
+    type foo += A of int
+  end
+|}]
 
 module M_S = (M : S)
 ;;
+[%%expect.type {|
+module M_S : S
+|}]
 
 (* Extensions can be GADTs *)
 
 type 'a foo = ..
 ;;
+[%%expect.type {|
+type 'a foo = ..
+|}]
 
 type _ foo +=
     A : int -> int foo
   | B : int foo
 ;;
+[%%expect.type {|
+type _ foo += A : int -> int foo | B : int foo
+|}]
 
 let get_num : type a. a foo -> a -> a option = fun f i1 ->
     match f with
         A i2 -> Some (i1 + i2)
      |  _ -> None
 ;;
+[%%expect.type {|
+val get_num : 'a foo -> 'a -> 'a option
+|}]
 
 (* Extensions can have inline records (regression test for #9970) *)
 type _ inline = ..
 type 'a inline += X of {x : 'a}
 ;;
+[%%expect.type {|
+type _ inline = ..
+type 'a inline += X of { x : 'a; }
+|}]
 
 let _ = X {x = 1};;
+[%%expect.type {|
+- : int inline
+|}]
 
 let must_be_polymorphic = fun x -> X {x};;
+[%%expect.type {|
+val must_be_polymorphic : 'a -> 'a inline
+|}]
 
 let must_be_polymorphic : 'a . 'a -> 'a inline = fun x -> X {x};;
+[%%expect.type {|
+val must_be_polymorphic : 'a -> 'a inline
+|}]
 
 (* Extensions must obey constraints *)
 
 type 'a foo = .. constraint 'a = [> `Var ]
 ;;
+[%%expect.type {|
+type 'a foo = .. constraint 'a = [> `Var ]
+|}]
 
 type 'a foo += A of 'a
 ;;
+[%%expect.type {|
+type 'a foo += A of 'a
+|}]
 
 let a = A 9
 ;;
 [%%expect.error {|
-Line 64, characters 10-11:
-64 | let a = A 9
-               ^
+Line 1, characters 10-11:
+1 | let a = A 9
+              ^
 Error: The constant "9" has type "int" but an expression was expected of type
          "[> `Var ]"
 |}]
@@ -189,37 +249,58 @@ Error: This type "int" should be an instance of type "[> `Var ]"
 
 type foo = ..
 ;;
+[%%expect.type {|
+type foo = ..
+|}]
 
 module M = struct type foo += A of int end
 ;;
+[%%expect.type {|
+module M : sig type foo += A of int end
+|}]
 
 let a1 = M.A 10
 ;;
+[%%expect.type {|
+val a1 : foo
+|}]
 
 module type S = sig type foo += private A of int end
 ;;
+[%%expect.type {|
+module type S = sig type foo += private A of int end
+|}]
 
 module M_S = (M : S)
 ;;
+[%%expect.type {|
+module M_S : S
+|}]
 
 let is_s x =
   match x with
     M_S.A _ -> true
   | _ -> false
 ;;
+[%%expect.type {|
+val is_s : foo -> bool
+|}]
 
 let a2 = M_S.A 20
 ;;
 [%%expect.error {|
-Line 22, characters 9-17:
-22 | let a2 = M_S.A 20
-              ^^^^^^^^
+Line 1, characters 9-17:
+1 | let a2 = M_S.A 20
+             ^^^^^^^^
 Error: Cannot use private constructor "A" to create values of type "foo"
 |}]
 
 (* Signatures must respect the type of the constructor *)
 
 type ('a, 'b) bar = ..
+[%%expect.type {|
+type ('a, 'b) bar = ..
+|}]
 
 module M : sig
   type ('a, 'b) bar += A of int
@@ -227,10 +308,10 @@ end = struct
   type ('a, 'b) bar += A of float
 end
 [%%expect.error {|
-Lines 5-7, characters 6-3:
-5 | ......struct
-6 |   type ('a, 'b) bar += A of float
-7 | end
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type ('a, 'b) bar += A of float
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type ('a, 'b) bar += A of float end
@@ -331,36 +412,54 @@ Error: Signature mismatch:
 
 type foo = ..
 ;;
+[%%expect.type {|
+type foo = ..
+|}]
 
 module M = struct type foo += A1 of int end
 ;;
+[%%expect.type {|
+module M : sig type foo += A1 of int end
+|}]
 
 type foo += A2 = M.A1
 ;;
+[%%expect.type {|
+type foo += A2 of int
+|}]
 
 type bar = ..
 ;;
+[%%expect.type {|
+type bar = ..
+|}]
 
 type bar += A3 = M.A1
 ;;
 [%%expect.error {|
-Line 13, characters 17-21:
-13 | type bar += A3 = M.A1
-                      ^^^^
+Line 1, characters 17-21:
+1 | type bar += A3 = M.A1
+                     ^^^^
 Error: The constructor "M.A1" has type "foo" but was expected to be of type "bar"
 |}]
 
 module M = struct type foo += private B1 of int end
 ;;
+[%%expect.type {|
+module M : sig type foo += private B1 of int end
+|}]
 
 type foo += private B2 = M.B1
 ;;
+[%%expect.type {|
+type foo += private B2 of int
+|}]
 
 type foo += B3 = M.B1
 ;;
 [%%expect.error {|
-Line 7, characters 17-21:
-7 | type foo += B3 = M.B1
+Line 1, characters 17-21:
+1 | type foo += B3 = M.B1
                      ^^^^
 Error: The constructor "M.B1" is private
 |}]
@@ -378,46 +477,73 @@ Error: Unbound constructor "Unknown"
 
 module M : sig type foo = private .. type foo += A1 of int end
   = struct type foo = .. type foo += A1 of int end;;
+[%%expect.type {|
+module M : sig type foo = private .. type foo += A1 of int end
+|}]
 
 type M.foo += A2 = M.A1;;
+[%%expect.type {|
+type M.foo += A2 of int
+|}]
 
 (* Rebinding handles abbreviations *)
 
 type 'a foo = ..
 ;;
+[%%expect.type {|
+type 'a foo = ..
+|}]
 
 type 'a foo1 = 'a foo = ..
 ;;
+[%%expect.type {|
+type 'a foo1 = 'a foo = ..
+|}]
 
 type 'a foo2 = 'a foo = ..
 ;;
+[%%expect.type {|
+type 'a foo2 = 'a foo = ..
+|}]
 
 type 'a foo1 +=
     A of int
   | B of 'a
   | C : int foo1
 ;;
+[%%expect.type {|
+type 'a foo1 += A of int | B of 'a | C : int foo1
+|}]
 
 type 'a foo2 +=
     D = A
   | E = B
   | F = C
 ;;
+[%%expect.type {|
+type 'a foo2 += D of int | E of 'a | F : int foo2
+|}]
 
 (* Extensions must obey variances *)
 
 type +'a foo = ..
 ;;
+[%%expect.type {|
+type +'a foo = ..
+|}]
 
 type 'a foo += A of (int -> 'a)
 ;;
+[%%expect.type {|
+type 'a foo += A of (int -> 'a)
+|}]
 
 type 'a foo += B of ('a -> int)
 ;;
 [%%expect.error {|
-Line 37, characters 0-31:
-37 | type 'a foo += B of ('a -> int)
-     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 1, characters 0-31:
+1 | type 'a foo += B of ('a -> int)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be covariant,
        but it is contravariant.
@@ -436,12 +562,15 @@ Error: In this definition, expected parameter variances are not satisfied.
 
 type 'a bar = ..
 ;;
+[%%expect.type {|
+type 'a bar = ..
+|}]
 
 type +'a bar += D of (int -> 'a)
 ;;
 [%%expect.error {|
-Line 4, characters 0-32:
-4 | type +'a bar += D of (int -> 'a)
+Line 1, characters 0-32:
+1 | type +'a bar += D of (int -> 'a)
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This extension does not match the definition of type "bar"
        Their variances do not agree.
@@ -459,6 +588,9 @@ Error: In the extension constructor
        is not reflected by its occurrence in type parameters.
        It was expected to be contravariant, but it is covariant.
 |}]
+[%%expect.type {|
+type -'b poly_and_contravariant = .. constraint 'b = < x : 'a. 'a -> 'a; .. >
+|}]
 
 (* Exceptions are compatible with extensions *)
 
@@ -471,6 +603,9 @@ end = struct
   exception Foo of int * float
 end
 ;;
+[%%expect.type {|
+module M : sig type exn += Foo of int * float | Bar : 'a list -> exn  end
+|}]
 
 module M : sig
   exception Bar : 'a list -> exn
@@ -481,12 +616,22 @@ end = struct
     | Bar : 'a list -> exn
 end
 ;;
+[%%expect.type {|
+module M :
+  sig exception Bar : 'a list -> exn exception Foo of int * float end
+|}]
 
 exception Foo of int * float
 ;;
+[%%expect.type {|
+exception Foo of int * float
+|}]
 
 exception Bar : 'a list -> exn
 ;;
+[%%expect.type {|
+exception Bar : 'a list -> exn
+|}]
 
 module M : sig
   type exn +=
@@ -497,40 +642,73 @@ end = struct
   exception Foo = Foo
 end
 ;;
+[%%expect.type {|
+module M : sig type exn += Foo of int * float | Bar : 'a list -> exn  end
+|}]
 
 (* Test toplevel printing *)
 
 type foo = ..
 ;;
+[%%expect.type {|
+type foo = ..
+|}]
 
 type foo +=
     Foo of int * int option
   | Bar of int option
 ;;
+[%%expect.type {|
+type foo += Foo of int * int option | Bar of int option
+|}]
 
 let x = Foo(3, Some 4), Bar(Some 5) (* Prints Foo and Bar successfully *)
 ;;
+[%%expect.type {|
+val x : foo * foo
+|}]
 
 type foo += Foo of string
 ;;
+[%%expect.type {|
+type foo += Foo of string
+|}]
 
 let y = x (* Prints Bar but not Foo (which has been shadowed) *)
 ;;
+[%%expect.type {|
+val y : foo * foo
+|}]
 
 exception Foo of int * int option
 ;;
+[%%expect.type {|
+exception Foo of int * int option
+|}]
 
 exception Bar of int option
 ;;
+[%%expect.type {|
+exception Bar of int option
+|}]
 
 let x = Foo(3, Some 4), Bar(Some 5) (* Prints Foo and Bar successfully *)
 ;;
+[%%expect.type {|
+val x : exn * exn
+|}]
 
 type foo += Foo of string
 ;;
+[%%expect.type {|
+type foo += Foo of string
+|}]
 
 let y = x (* Prints Bar and part of Foo (which has been shadowed) *)
 ;;
+[%%expect.type {|
+val y : exn * exn
+|}]
 
 module Empty = struct end
 module F(X:sig end) = struct
@@ -538,49 +716,93 @@ module F(X:sig end) = struct
   type t += A
 end
 let x = let open F(Empty) in (A:F(Empty).t) (* A is not printed *)
+[%%expect.type {|
+module Empty : sig end
+module F : functor (X : sig end) -> sig type t = .. type t += A end
+val x : F(Empty).t
+|}]
 
 
 (* Test Obj functions *)
 
 type foo = ..
 ;;
+[%%expect.type {|
+type foo = ..
+|}]
 
 type foo +=
     Foo
   | Bar of int
 ;;
+[%%expect.type {|
+type foo += Foo | Bar of int
+|}]
 
 let extension_name e = Obj.Extension_constructor.name
     (Obj.Extension_constructor.of_val e)
 ;;
+[%%expect.type {|
+val extension_name : 'a -> string
+|}]
 
 let extension_id e = Obj.Extension_constructor.id
     (Obj.Extension_constructor.of_val e)
 ;;
+[%%expect.type {|
+val extension_id : 'a -> int
+|}]
 
 let n1 = extension_name Foo
 ;;
+[%%expect.type {|
+val n1 : string
+|}]
 
 let n2 = extension_name (Bar 1)
 ;;
+[%%expect.type {|
+val n2 : string
+|}]
 
 let t = (extension_id (Bar 2)) = (extension_id (Bar 3))
 ;;
+[%%expect.type {|
+val t : bool
+|}]
 
 let f = (extension_id (Bar 2)) = (extension_id Foo)
 ;;
+[%%expect.type {|
+val f : bool
+|}]
 
 let is_foo x = (extension_id Foo) = (extension_id x)
 ;;
+[%%expect.type {|
+val is_foo : 'a -> bool
+|}]
 
 type foo += Foo
 ;;
+[%%expect.type {|
+type foo += Foo
+|}]
 
 let f = is_foo Foo
 ;;
+[%%expect.type {|
+val f : bool
+|}]
 
 let _ = Obj.Extension_constructor.of_val 7
 ;;
+[%%expect.type {|
+- : Obj.Extension_constructor.t
+|}]
 
 let _ = Obj.Extension_constructor.of_val (object method m = 3 end)
 ;;
+[%%expect.type {|
+- : Obj.Extension_constructor.t
+|}]

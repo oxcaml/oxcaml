@@ -24,7 +24,6 @@ Error: This pattern matches values of type "($x, 'a -> $x) elt"
        Hint: "$x" is an existential type bound by the constructor "Cons".
 |}]
 [%%expect.type {|
-
 type +'a n = private int
 type nil = private Nil_type
 type (_, _) elt =

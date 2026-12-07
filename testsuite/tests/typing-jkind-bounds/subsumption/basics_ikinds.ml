@@ -1,14 +1,15 @@
 (* TEST
     flags = "-extension layouts_alpha";
-    expect;
+    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module M : sig
   type t
 end = struct
   type t : value with int
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type t end
 |}]
 
@@ -17,7 +18,7 @@ module M : sig
 end = struct
   type 'a t : value with 'a
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type _ t end
 |}]
 
@@ -26,7 +27,7 @@ module M : sig
 end = struct
   type t : immediate with int
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type t : immediate end
 |}]
 
@@ -35,7 +36,7 @@ module M : sig
 end = struct
   type t : immediate with string
 end
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t : immediate with string
@@ -60,13 +61,13 @@ module M : sig
 end = struct
   type t : float64 with int
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type t : float64 end
 |}]
 
 type u : immutable_data
 type t : immutable_data with int = u
-[%%expect {|
+[%%expect.type {|
 type u : immutable_data
 type t = u
 |}]
@@ -78,7 +79,7 @@ module type S = sig
 end
 
 module type T = S with type ('a, 'b) t = ('a, 'b) t
-[%%expect {|
+[%%expect.type {|
 type ('a, 'b) t : immutable_data with 'a with 'b
 module type S = sig type ('a, 'b) t : immutable_data with 'a with 'b end
 module type T = sig type ('a, 'b) t = ('a, 'b) t end
@@ -89,7 +90,7 @@ module M : sig
 end = struct
   type ('a, 'b) t : immutable_data with 'b
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type ('a, 'b) t : immutable_data with 'a with 'b end
 |}]
 
@@ -98,7 +99,7 @@ module M : sig
 end = struct
   type ('a, 'b) t : immutable_data with 'b with 'a
 end
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type ('a, 'b) t : immutable_data with 'b with 'a
@@ -120,14 +121,16 @@ Error: Signature mismatch:
 
 type ('a, 'b) u : immutable_data with 'b with 'a
 type ('a, 'b) t : immutable_data with 'a = ('a, 'b) u
-[%%expect {|
-type ('a, 'b) u : immutable_data with 'a with 'b
+[%%expect.error {|
 Line 2, characters 0-53:
 2 | type ('a, 'b) t : immutable_data with 'a = ('a, 'b) u
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          immutable_data with 'a,
        because 'b is not mod forkable unyielding many stateless immutable.
+|}]
+[%%expect.type {|
+type ('a, 'b) u : immutable_data with 'a with 'b
 |}]
 
 type ('a, 'b) t : immutable_data with 'a with 'b
@@ -137,9 +140,7 @@ module type S = sig
 end
 
 module type T = S with type ('a, 'b) t = ('a, 'b) t
-[%%expect {|
-type ('a, 'b) t : immutable_data with 'a with 'b
-module type S = sig type ('a, 'b) t : immutable_data with 'a end
+[%%expect.error {|
 Line 7, characters 16-51:
 7 | module type T = S with type ('a, 'b) t = ('a, 'b) t
                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -154,13 +155,17 @@ Error: In this "with" constraint, the new definition of "t"
        But the kind of the first must be a subkind of immutable_data with 'a
          because of the definition of t at line 4, characters 2-42.
 |}]
+[%%expect.type {|
+type ('a, 'b) t : immutable_data with 'a with 'b
+module type S = sig type ('a, 'b) t : immutable_data with 'a end
+|}]
 
 module M : sig
   type 'a t : mutable_data with 'a
 end = struct
   type 'a t : immutable_data with 'a ref
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type 'a t : mutable_data with 'a end
 |}]
 
@@ -170,7 +175,7 @@ end = struct
   type 'a t : mutable_data with 'a
 end
 (* This isn't accepted because ['a ref] is always [many] *)
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type 'a t : mutable_data with 'a
@@ -201,7 +206,7 @@ module M : sig
 end = struct
   type 'a t : mutable_data with 'a @@ many unyielding forkable
 end
-[%%expect {|
+[%%expect.type {|
 module M :
   sig type 'a t : mutable_data with 'a @@ forkable unyielding many end
 |}]
@@ -212,7 +217,7 @@ module M = struct
   type ('a : immutable_data) u : immutable_data with 'a
   type 'a t : immutable_data = 'a u
 end
-[%%expect {|
+[%%expect.type {|
 module M :
   sig
     type ('a : immutable_data) u : immutable_data with 'a
@@ -229,14 +234,14 @@ end = struct
   type d : immediate with a
   type t : immutable_data mod aliased with d with d with b with d with c with a
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type t : mutable_data end
 |}]
 
 type u
 type t : value mod portable with u
 type q : value mod portable with t = { x : t }
-[%%expect {|
+[%%expect.type {|
 type u
 type t : value mod portable with u
 type q = { x : t; }
@@ -246,7 +251,7 @@ type u
 type t : value mod portable with u
 type v : value mod portable with t
 type q : value mod portable with t = { x : v }
-[%%expect {|
+[%%expect.type {|
 type u
 type t : value mod portable with u
 type v : value mod portable with t
@@ -256,7 +261,7 @@ type q = { x : v; }
 type u
 type t = private u
 type v : immutable_data with u = { value : t }
-[%%expect {|
+[%%expect.type {|
 type u
 type t = private u
 type v = { value : t; }
@@ -264,26 +269,26 @@ type v = { value : t; }
 
 type t : value = private int
 type v : immutable_data = { value : t }
-[%%expect{|
+[%%expect.type {|
 type t = private int
 type v = { value : t; }
 |}]
 
 type t = private int
 type v : immutable_data = { value : t }
-[%%expect{|
+[%%expect.type {|
 type t = private int
 type v = { value : t; }
 |}]
 
 type t : immediate with t = [`foo | `bar]
-[%%expect {|
+[%%expect.type {|
 type t = [ `bar | `foo ]
 |}]
 
 type t
 type u : immutable_data with t = [`foo of t]
-[%%expect {|
+[%%expect.type {|
 type t
 type u = [ `foo of t ]
 |}]
@@ -314,7 +319,11 @@ let _ =
     end in
     ()
 (* CR layouts v2.8: Ideally this would be accepted *)
-[%%expect {|
+[%%expect.error {|
+>> Fatal error: Abstract kind with [with]: immutable_data with t1
+Uncaught exception: Misc.Fatal_error
+|}]
+[%%expect.type {|
 type (_, _) eq = Eq : ('a, 'a) eq
 type t1
 type t2
@@ -324,9 +333,6 @@ module M :
     type b : immutable_data with t1
     val eq : (a, b) eq
   end
->> Fatal error: Abstract kind with [with]: immutable_data with t1
-Uncaught exception: Misc.Fatal_error
-
 |}]
 
 module M : sig
@@ -335,7 +341,7 @@ end = struct
   type 'a t = 'a
 end
 (* CR layouts v2.8: This should get accepted. But we should wait until we have kind_of *)
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type 'a t = 'a
@@ -374,8 +380,7 @@ end = struct
          t :
          value mod portable with 'a with 'b with ('b, 'c) u with ('a * 'b, 'c) u
 end
-
-[%%expect{|
+[%%expect.type {|
 module Foo :
   sig
     type ('a, 'b) u : value mod portable with 'b
@@ -426,7 +431,7 @@ module M : S = struct
   type 'a t2
   type 'a t = 'a t2 t1 * unit t2
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     type 'a t1
@@ -449,13 +454,7 @@ module M : S = struct
   type 'a t2
   type 'a t = 'a t2 t1 * unit t1
 end
-[%%expect{|
-module type S =
-  sig
-    type 'a t1
-    type 'a t2
-    type 'a t : immutable_data with 'a t1 t2 with unit t2
-  end
+[%%expect.error {|
 Lines 7-11, characters 15-3:
  7 | ...............struct
  8 |   type 'a t1
@@ -477,6 +476,14 @@ Error: Signature mismatch:
            immutable_data with 'a t1 t2 with unit t2
          because of the definition of t at line 4, characters 2-52.
 |}]
+[%%expect.type {|
+module type S =
+  sig
+    type 'a t1
+    type 'a t2
+    type 'a t : immutable_data with 'a t1 t2 with unit t2
+  end
+|}]
 
 (* Ben Peters' example failing version 2 *)
 module type S = sig
@@ -490,9 +497,7 @@ module M : S = struct
   type 'a t2
   type 'a t = 'a t2 t1
 end
-[%%expect{|
-module type S =
-  sig type 'a t1 type 'a t2 type 'a t : immutable_data with 'a t1 t2 end
+[%%expect.error {|
 Lines 7-11, characters 15-3:
  7 | ...............struct
  8 |   type 'a t1
@@ -515,6 +520,10 @@ Error: Signature mismatch:
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
+[%%expect.type {|
+module type S =
+  sig type 'a t1 type 'a t2 type 'a t : immutable_data with 'a t1 t2 end
+|}]
 
 
 (* Various types of rose trees *)
@@ -529,7 +538,7 @@ module M : S = struct
   type 'a lily = Node of ('a * ('a list) lily) list
   type 'a tulip = Node of ('a list) tulip list
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     type 'a rose : immutable_data with 'a
@@ -541,7 +550,7 @@ module M : S
 
 
 type fails : immutable_data = int -> int
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-40:
 1 | type fails : immutable_data = int -> int
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -552,7 +561,7 @@ Error: The kind of type "int -> int" is value non_float mod aliased immutable
 |}]
 
 type should_fail : immutable_data = [`A of int -> int]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-54:
 1 | type should_fail : immutable_data = [`A of int -> int]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -564,7 +573,7 @@ Error: The kind of type "[ `A of int -> int ]" is value non_float mod immutable
 |}]
 
 type should_also_fail : immutable_data = [`A of int -> int | `B of 'a] as 'a
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-76:
 1 | type should_also_fail : immutable_data = [`A of int -> int | `B of 'a] as 'a
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -579,14 +588,16 @@ Error: The kind of type "[ `A of int -> int | `B of 'a ] as 'a" is
 type r
 
 type should_fail_too : immutable_data with r = [`A of int ref]
-[%%expect{|
-type r
+[%%expect.error {|
 Line 3, characters 0-62:
 3 | type should_fail_too : immutable_data with r = [`A of int ref]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          immutable_data with r,
        because ref is not mod immutable.
+|}]
+[%%expect.type {|
+type r
 |}]
 
 module M : sig
@@ -596,7 +607,7 @@ end = struct
   type r = int
   type t = int ref
 end
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 2-42:
 3 |   type t : immutable_data with r = int ref
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -606,7 +617,7 @@ Error: This type definition does not satisfy its kind annotation
 |}]
 
 type should_likewise_fail : immutable_data = (int ref * (int -> int))
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-69:
 1 | type should_likewise_fail : immutable_data = (int ref * (int -> int))
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -618,7 +629,7 @@ Error: The kind of type "int ref * (int -> int)" is value non_float
 |}]
 
 type and_even_this_should_fail : immutable_data = [`A of [`B of int ref]]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-73:
 1 | type and_even_this_should_fail : immutable_data = [`A of [`B of int ref]]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -630,17 +641,17 @@ Error: The kind of type "[ `A of [ `B of int ref ] ]" is mutable_data
 |}]
 
 type this_should_succeed : immutable_data = ((int * int) * (int * int))
-[%%expect{|
+[%%expect.type {|
 type this_should_succeed = (int * int) * (int * int)
 |}]
 
 type this_too : immutable_data = (int * int) list
-[%%expect{|
+[%%expect.type {|
 type this_too = (int * int) list
 |}]
 
 type this_fails : immutable_data = (int -> int) list
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-52:
 1 | type this_fails : immutable_data = (int -> int) list
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -656,7 +667,7 @@ Error: The kind of type "(int -> int) list" is value non_float mod immutable
 type 'a t1 : value mod portable =
   | A
   | B of 'a t1
-[%%expect{|
+[%%expect.type {|
 type 'a t1 = A | B of 'a t1
 |}]
 
@@ -666,7 +677,7 @@ type 'a t2 : value mod portable =
   | B of t2__unit
 
 and t2__unit = unit t2
-[%%expect{|
+[%%expect.type {|
 type 'a t2 = A | B of t2__unit
 and t2__unit = unit t2
 |}]
@@ -675,6 +686,6 @@ and t2__unit = unit t2
 type 'a t3 : value mod portable =
   | A
   | B of unit t3
-[%%expect{|
+[%%expect.type {|
 type 'a t3 = A | B of unit t3
 |}]

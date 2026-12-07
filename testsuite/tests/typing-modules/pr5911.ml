@@ -12,7 +12,6 @@ module Good (X : S with type t := unit) = struct
  let () = X.x
 end;;
 [%%expect.type {|
-
 module type S = sig type t val x : t end
 module Good : functor (X : sig val x : unit end) -> sig end
 |}];;

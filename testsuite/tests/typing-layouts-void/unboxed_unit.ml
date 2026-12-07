@@ -13,8 +13,6 @@ let k = fun (#() as x) -> x
 let l = function #() as x -> x
 let m x = match x with #() -> x
 [%%expect.type {|
-
-
 val f : unit# -> unit#
 val g : unit# -> unit#
 val h : unit# -> unit#

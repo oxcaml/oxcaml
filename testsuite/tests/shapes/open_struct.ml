@@ -12,24 +12,17 @@ open struct
   end
 end
 [%%expect.type {|
-
-
+module M : sig type t = A end
 |}]
 
 include M
-[%%expect.error {|
-Line 1, characters 8-9:
-1 | include M
-            ^
-Error: Unbound module "M"
+[%%expect.type {|
+type t = M.t = A
 |}]
 
 module N = M
-[%%expect.error {|
-Line 1, characters 11-12:
-1 | module N = M
-               ^
-Error: Unbound module "M"
+[%%expect.type {|
+module N = M
 |}]
 
 (* Not open structs, but the code handling the following is currently very

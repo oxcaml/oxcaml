@@ -14,9 +14,6 @@ Line 7, characters 17-18:
                      ^
 Error: wildcard "_" not expected.
 |}]
-[%%expect.type {|
-
-|}]
 
 let overwriting t = overwrite_ t with (a, b)
 [%%expect.error {|

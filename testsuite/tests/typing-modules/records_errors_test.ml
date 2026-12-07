@@ -55,9 +55,6 @@ Error: Signature mismatch:
        The type "unit * unit * unit * string * unit * unit * unit"
        is not equal to the type "unit * unit * unit * int * unit * unit * unit"
        Type "string" is not equal to type "int"
-|}]
-[%%expect.type {|
-
 |}];;
 
 
@@ -182,9 +179,6 @@ Error: Signature mismatch:
        is not included in
          type t = { a : unit; b : unit; c : unit; d : unit; }
        An extra field, "beta", is provided in the first declaration.
-|}]
-[%%expect.type {|
-
 |}]
 
 
@@ -324,9 +318,6 @@ Error: Signature mismatch:
        1. Fields have different names, "alpha" and "a".
        2<->5. Fields "b" and "e" have been swapped.
 |}]
-[%%expect.type {|
-
-|}]
 
 
 module M: sig
@@ -401,9 +392,6 @@ Error: Signature mismatch:
        is not the same as:
          "x : 'a;"
        The type "'x" is not equal to the type "'a"
-|}]
-[%%expect.type {|
-
 |}]
 
 

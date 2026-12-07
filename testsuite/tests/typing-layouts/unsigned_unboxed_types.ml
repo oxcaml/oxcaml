@@ -13,7 +13,6 @@ type t32 : bits32 mod everything = uint32_u
 type t64 : bits64 mod everything = uint64_u
 type tw : word mod everything = unativeint_u
 [%%expect.type {|
-
 type t8 = uint8_u
 type t16 = uint16_u
 type t32 = uint32_u

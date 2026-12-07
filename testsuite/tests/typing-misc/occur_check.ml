@@ -16,7 +16,6 @@ Error: The value "s" has type "'a list" but an expression was expected of type
        The type variable "'a" occurs inside "'a list"
 |}]
 [%%expect.type {|
-
 type 'a t = 'a
 |}];;
 

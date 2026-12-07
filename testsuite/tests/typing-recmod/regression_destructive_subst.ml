@@ -20,7 +20,6 @@ module type Destructive_module_subst = sig
   end
 end
 [%%expect.type {|
-
 module type Destructive_module_subst =
   sig
     module type S = sig module A : sig end end

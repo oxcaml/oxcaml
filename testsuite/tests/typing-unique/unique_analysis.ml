@@ -8,7 +8,6 @@
 (* First some helper functions *)
 let unique_id : 'a @ unique -> 'a @ unique = fun x -> x
 [%%expect.type {|
-
 val unique_id : 'a @ unique -> 'a @ unique
 |}]
 
@@ -285,8 +284,7 @@ let mark_aliased_in_one_branch b x =
   if b then unique_id (x, 3.0)
        else (x, x)
 [%%expect.type {|
-val mark_aliased_in_one_branch :
-  bool -> (float @ unique -> float * float) @ local
+val mark_aliased_in_one_branch : bool -> float @ unique -> float * float
 |}]
 
 let mark_aliased_in_one_branch b x =
@@ -301,7 +299,7 @@ let expr_tuple_match f x y =
   | (a, b), c -> ((a, c) : @ unique)
 [%%expect.type {|
 val expr_tuple_match :
-  ('a -> 'b * 'c @ unique) -> ('a -> 'd @ unique -> 'b * 'd) @ local
+  ('a -> 'b * 'c @ unique) -> 'a -> 'd @ unique -> 'b * 'd
 |}]
 
 let expr_tuple_match f x y =

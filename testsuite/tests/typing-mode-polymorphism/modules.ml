@@ -6,7 +6,6 @@
 
 let use_portable (x @ portable) = x
 [%%expect.type {|
-
 val use_portable : 'a @ [< 'm & portable] -> 'a @ [> 'm]
 |}]
 

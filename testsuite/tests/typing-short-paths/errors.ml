@@ -17,7 +17,6 @@ Error: This variant expression is expected to have type "t"
        There is no constructor "S" within type "t"
 |}]
 [%%expect.type {|
-
 module M : sig type t = T end
 type t = M.t
 |}]
@@ -59,7 +58,6 @@ Error: The value "x" has type "$a" but an expression was expected of type "int"
        Hint: "$a" is an existential type bound by the constructor "Pair".
 |}]
 [%%expect.type {|
-
 type _ ty = Char : char ty
 type pair = Pair : 'a ty * 'a -> pair
 |}]
@@ -94,9 +92,6 @@ Line 3, characters 0-16:
     ^^^^^^^^^^^^^^^^
 Error: The type abbreviation "t" is cyclic:
          "'a t" = "'a t"
-|}]
-[%%expect.type {|
-
 |}]
 
 type 'a t = 'a u
@@ -155,9 +150,6 @@ Line 3, characters 0-16:
     ^^^^^^^^^^^^^^^^
 Error: The type abbreviation "t" is cyclic:
          "'a t" = "'a t"
-|}]
-[%%expect.type {|
-
 |}]
 
 type 'a t = 'a u

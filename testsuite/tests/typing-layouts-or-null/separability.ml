@@ -13,7 +13,6 @@ type t_maybesep : any mod maybe_separable
 type t_sep : any mod separable
 type t_nonfloat : any mod non_float
 [%%expect.type {|
-
 type t_maybesep : any
 type t_sep : any separable
 type t_nonfloat : any non_float

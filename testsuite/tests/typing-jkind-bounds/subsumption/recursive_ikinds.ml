@@ -6,7 +6,6 @@
 
 type 'a my_list : immutable_data with 'a = Nil | Cons of 'a * 'a my_list
 [%%expect.type {|
-
 type 'a my_list = Nil | Cons of 'a * 'a my_list
 |}]
 

@@ -5,7 +5,6 @@
 
 let rec x = let module M = struct let f = x end in ();;
 [%%expect.type {|
-
 val x : unit
 |}];;
 

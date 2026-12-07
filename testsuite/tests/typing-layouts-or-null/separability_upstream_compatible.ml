@@ -19,7 +19,6 @@ Warning 187 [incompatible-with-upstream]: This type relies on OxCaml's extended 
   and would not be accepted by upstream OCaml.
 |}]
 [%%expect.type {|
-
 type 'a non_float : value non_float
 type packed = P : 'a non_float -> packed [@@unboxed]
 |}]

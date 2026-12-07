@@ -19,7 +19,6 @@ Error: The layout of type "t_vn" is value_or_null
          because of the definition of q_v at line 7, characters 0-23.
 |}]
 [%%expect.type {|
-
 type t_vn : value_or_null
 |}]
 

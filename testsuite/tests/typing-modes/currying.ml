@@ -10,7 +10,6 @@
  *)
 let g : 'a @ local -> int -> _ = fun _ _ -> (fun[@curry] (_ @ local) (x : int) -> x)
 [%%expect.type {|
-
 val g : 'a @ local -> int -> ('b @ local -> int -> int)
 |}]
 let apply1 x = g x
@@ -48,7 +47,7 @@ Error: This value is "local"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 Hint: This is a partial application
-      Adding 1 more argument may make the value non-local
+      Adding 1 more argument will make the value non-local
 |}]
 let apply4 x = g x x x x
 [%%expect.error {|
@@ -299,12 +298,6 @@ Error: This application is complete, but surplus arguments were provided afterwa
 Hint: Try splitting the application in two. The arguments that come
 after a in the function's type should be applied separately.
 |}]
-[%%expect.warn {|
-Line 5, characters 6-9:
-5 |   let bar = (foo ~b:"hello" : @ local) in
-          ^^^
-Warning 26 [unused-var]: unused variable "bar".
-|}]
 let bug3 () =
   let foo : a: string @ local -> (b: string @ local -> (c:int -> unit)) =
     fun ~a -> fun[@curry] ~b -> fun[@curry] ~c -> print_string a
@@ -321,33 +314,41 @@ Error: The value "a" is "local" to the parent region
          because it is used inside the function at line 3, characters 14-64
          which is expected to be "global".
 |}]
-[%%expect.warn {|
-Line 2, characters 6-9:
-2 |   let foo : a: string @ local -> (b: string @ local -> (c:int -> unit)) =
-          ^^^
-Warning 26 [unused-var]: unused variable "foo".
-|}]
 let overapp ~(a @ local) ~b = (); fun ~c ~d -> ()
 
 let () = overapp ~a:1 ~b:2 ~c:3 ~d:4
+[%%expect.error {|
+Line 3, characters 9-26:
+3 | let () = overapp ~a:1 ~b:2 ~c:3 ~d:4
+             ^^^^^^^^^^^^^^^^^
+Error: This application is complete, but surplus arguments were provided afterwards.
+       When passing or calling local values, extra arguments are passed in a separate application.
+Hint: Try wrapping the marked application in parentheses.
+|}]
 [%%expect.type {|
-val overapp : a:'a @ local -> b:'b -> c:'c -> d:'d -> unit
-
+val overapp : a:'a @ local -> b:'b -> (c:'c -> d:'d -> unit)
 |}]
 
 let () = overapp ~b:2 ~a:1 ~c:3 ~d:4
-[%%expect.type {|
-
+[%%expect.error {|
+Line 1, characters 20-21:
+1 | let () = overapp ~b:2 ~a:1 ~c:3 ~d:4
+                        ^
+Error: This application is complete, but surplus arguments were provided afterwards.
+       When passing or calling local values, extra arguments are passed in a separate application.
+Hint: Try splitting the application in two. The arguments that come
+after this one in the function's type should be applied separately.
 |}]
 
 let () = overapp ~c:1 ~b:2
 [%%expect.error {|
-Line 1, characters 9-26:
+Line 1, characters 25-26:
 1 | let () = overapp ~c:1 ~b:2
-             ^^^^^^^^^^^^^^^^^
-Error: This expression has type "a:'a @ local -> d:'b -> unit"
-       but an expression was expected of type "unit"
-Hint: This function application is partial, maybe some arguments are missing.
+                             ^
+Error: This application is complete, but surplus arguments were provided afterwards.
+       When passing or calling local values, extra arguments are passed in a separate application.
+Hint: Try splitting the application in two. The arguments that come
+after this one in the function's type should be applied separately.
 |}]
 
 let () = overapp ~d:1 ~a:2
@@ -355,9 +356,10 @@ let () = overapp ~d:1 ~a:2
 Line 1, characters 9-26:
 1 | let () = overapp ~d:1 ~a:2
              ^^^^^^^^^^^^^^^^^
-Error: This expression has type "b:'a -> (c:'b -> unit) @ local"
-       but an expression was expected of type "unit"
-Hint: This function application is partial, maybe some arguments are missing.
+Error: This application is complete, but surplus arguments were provided afterwards.
+       When passing or calling local values, extra arguments are passed in a separate application.
+Hint: Try splitting the application in two. The arguments that come
+after b in the function's type should be applied separately.
 |}]
 
 
@@ -397,12 +399,6 @@ Error: This value is "local"
 Hint: This is a partial application
       Adding 1 more argument may make the value non-local
 |}]
-[%%expect.warn {|
-Line 3, characters 7-11:
-3 |   let (perm @ local) ~foo = f ~foo in
-           ^^^^
-Warning 26 [unused-var]: unused variable "perm".
-|}]
 
 (* The above tests for the locality axis exhaust cases wrt
   [Known_arg/Unknown_arg/Omitted_optional_arg/Omitted],
@@ -414,7 +410,7 @@ let _ =
   let f : _ @ unique -> (_ -> _) = fun _ -> fun x -> x in
   f "hello" "world"
 [%%expect.type {|
-
+- : string
 |}]
 
 let use_unique (x @ unique) = ()
@@ -426,7 +422,7 @@ let _ =
   let f : _ @ unique -> (_ -> _) = fun x -> use_unique x; fun x -> x in
   f "hello" "world"
 [%%expect.type {|
-
+- : string
 |}]
 
 let _ =
@@ -440,12 +436,6 @@ Error: This value is "aliased"
          because it is used inside the function at line 2, characters 44-68
          which is expected to be "many".
        However, the highlighted expression is expected to be "unique".
-|}]
-[%%expect.warn {|
-Line 2, characters 6-7:
-2 |   let f : _ @ unique -> (_ -> _) = fun y -> fun x -> use_unique y; x in
-          ^
-Warning 26 [unused-var]: unused variable "f".
 |}]
 
 let _ =
@@ -476,7 +466,7 @@ let _ =
   let f : (_ -> (_ -> _)) @ unique = fun _ -> fun x -> x in
   f "hello" "world"
 [%%expect.type {|
-
+- : string
 |}]
 
 (* portability and contention, due to the choice of legacy modes, don't have
@@ -485,28 +475,28 @@ let _ =
   let f : _ @ uncontended -> (_ -> _) = fun _ -> fun x -> x in
   f "hello" "world"
 [%%expect.type {|
-
+- : string
 |}]
 
 let _ =
   let f : _ @ nonportable -> (_ -> _) = fun _ -> fun x -> x in
   f "hello" "world"
 [%%expect.type {|
-
+- : string
 |}]
 
 let _ =
   let f : (_ -> (_ -> _)) @ nonportable = fun _ -> fun x -> x in
   f "hello" "world"
 [%%expect.type {|
-
+- : string
 |}]
 
 let _ =
   let f : (_ -> (_ -> _)) @ uncontended = fun _ -> fun x -> x in
   f "hello" "world"
 [%%expect.type {|
-
+- : string
 |}]
 
 (* printing is similar to generating [cmi] without [mli]. Tests below show that
@@ -515,44 +505,44 @@ let _ =
 let f g x =
   g (x: _ @ once) x [@nontail]
 [%%expect.type {|
-val f : ('a @ once -> 'a -> 'b) -> ('a -> 'b) @ local
+val f : ('a @ once -> 'a -> 'b) -> 'a -> 'b
 |}]
 
 let f g x y =
   g (x: _ @ unique) y [@nontail]
 [%%expect.type {|
-val f : ('a -> 'b -> 'c) -> ('a @ unique -> 'b -> 'c) @ local
+val f : ('a -> 'b -> 'c) -> 'a @ unique -> 'b -> 'c
 |}]
 
 let f (g @ unique) x =
   g x x [@nontail]
 [%%expect.type {|
-val f : ('a -> 'a -> 'b) @ unique -> ('a -> 'b) @ local
+val f : ('a -> 'a -> 'b) @ unique -> ('a -> 'b)
 |}]
 
 let f (g @ once) x =
   g x x [@nontail]
 [%%expect.type {|
-val f : ('a -> 'a -> 'b) @ once -> ('a -> 'b) @ local once
+val f : ('a -> 'a -> 'b) @ once -> 'a -> 'b
 |}]
 
 (* portability and contention is not affected due to the choice of legacy modes. *)
 let f g x =
   g (x: _ @ nonportable) x [@nontail]
 [%%expect.type {|
-val f : ('a -> 'a -> 'b) -> ('a -> 'b) @ local
+val f : ('a -> 'a -> 'b) -> 'a -> 'b
 |}]
 
 let f g x y =
   g (x: _ @ uncontended) y [@nontail]
 [%%expect.type {|
-val f : ('a -> 'b -> 'c) -> ('a -> 'b -> 'c) @ local
+val f : ('a -> 'b -> 'c) -> 'a -> 'b -> 'c
 |}]
 
 let f (g @ uncontended) x =
   g x x [@nontail]
 [%%expect.type {|
-val f : ('a -> 'a -> 'b) -> ('a -> 'b) @ local
+val f : ('a -> 'a -> 'b) -> 'a -> 'b
 |}]
 
 let f (g @ nonportable) x =

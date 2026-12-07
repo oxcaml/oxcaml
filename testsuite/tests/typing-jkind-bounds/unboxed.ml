@@ -11,7 +11,6 @@
 type 'a abs : immutable_data with 'a
 type 'a t : immutable_data with 'a abs = { foo : 'a abs } [@@unboxed]
 [%%expect.type {|
-
 type 'a abs : immutable_data with 'a
 type 'a t = { foo : 'a abs; } [@@unboxed]
 |}]

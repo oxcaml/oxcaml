@@ -24,7 +24,6 @@ Line 12, characters 44-52:
 Error: Type "a" is not a subtype of "b"
 |}]
 [%%expect.type {|
-
 type (_, _) eq = Refl : ('a, 'a) eq
 |}];;
 
@@ -56,12 +55,6 @@ Line 6, characters 6-58:
 Error: Type "(< m : a >, < m : a >) eq" is not a subtype of
          "(< m : a >, <  >) eq"
        The second object type has no method "m"
-|}]
-[%%expect.warn {|
-Line 5, characters 8-17:
-5 |     let bad_proof (type a) =
-            ^^^^^^^^^
-Warning 26 [unused-var]: unused variable "bad_proof".
 |}];;
 
 type (_, +_) eq2 = Neq : ('a, 'b) eq2 | Refl : ('a, 'a) eq2

@@ -19,11 +19,7 @@ Error: The type of this class,
        "class test : object method b : '_weak1 -> unit end",
        contains the non-generalizable type variable(s): "'_weak1".
        (see manual section 6.1.2)
-
-Line 3, characters 4-5:
-3 | let x = ref None
-        ^
-Error: The type of this expression, "'_weak1 option ref",
-       contains the non-generalizable type variable(s): "'_weak1".
-       (see manual section 6.1.2)
+|}]
+[%%expect.type {|
+val x : '_weak1 option ref
 |}]

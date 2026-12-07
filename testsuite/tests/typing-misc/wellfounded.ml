@@ -23,6 +23,5 @@ Error: The type abbreviation "d" is cyclic:
          "d * d" contains "d"
 |}]
 [%%expect.type {|
-
 type _ prod = Prod : ('a * 'y) prod
 |}];;

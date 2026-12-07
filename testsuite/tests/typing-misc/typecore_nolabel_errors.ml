@@ -15,11 +15,8 @@ let check f = f ()
 let f ~x = ()
 let () = check f;;
 [%%expect.type {|
-
-
 val check : (unit -> 'a) -> 'a
 val f : x:'a -> unit
-
 |}]
 
 let () = f ~y:1
@@ -44,8 +41,7 @@ Since OCaml 4.11, optional arguments do not commute when -nolabels is given
 |}]
 [%%expect.type {|
 val f :
-  ('a : any) 'b ('c : any) 'd.
-    ?x:'a -> (a:'b -> ?y:'c -> z:'d -> unit -> unit) @ local
+  ('a : any) 'b ('c : any) 'd. ?x:'a -> a:'b -> ?y:'c -> z:'d -> unit -> unit
 |}]
 
 let f (g: ?x:_ -> _) = g ~y:None ?x:None; g ?x:None ()
@@ -64,8 +60,7 @@ let f i ?(a=0) ?(b=0) ?(c=0) ~x j =
   i + a + b + c + x + j
 ;;
 [%%expect.type {|
-
-val f : int -> (?a:int -> ?b:int -> ?c:int -> x:int -> int -> int) @ local
+val f : int -> ?a:int -> ?b:int -> ?c:int -> x:int -> int -> int
 |}]
 ;;
 

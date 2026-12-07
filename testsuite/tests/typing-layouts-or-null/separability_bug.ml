@@ -12,7 +12,6 @@ module type S = sig
   type t : any mod separable
 end
 [%%expect.type {|
-
 type t = int or_null
 module type S = sig type t : any separable end
 |}]

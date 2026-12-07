@@ -11,6 +11,3 @@ Line 4, characters 14-15:
                   ^
 Error: The module "M" is of abstract type "S.S", it cannot be opend
 |}]
-[%%expect.type {|
-
-|}]

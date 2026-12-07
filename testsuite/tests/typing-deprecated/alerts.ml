@@ -16,8 +16,6 @@ end = struct
   let x, y, z, t = 0, 0, 0, 0
 end
 [%%expect.type {|
-
-
 module X : sig val x : int val y : int val z : int val t : int end
 |}]
 
@@ -30,55 +28,37 @@ Alert foo: X.x
 Foo!
 |}]
 [%%expect.type {|
-
+- : int
 |}]
 
 let _ = X.y;;
-[%%expect.warn {|
-Line 1, characters 8-11:
-1 | let _ = X.y;;
-            ^^^
-Alert bar: X.y
-Bar!
-|}]
 [%%expect.type {|
-
+- : int
 |}]
 
 let _ = X.z;;
-[%%expect.warn {|
+[%%expect.error {|
 Line 1, characters 8-11:
 1 | let _ = X.z;;
             ^^^
-Alert baz: X.z
+Error (alert baz): X.z
 Baz!
-|}]
-[%%expect.type {|
-
 |}]
 
 let _ = X.t;;
-[%%expect.warn {|
+[%%expect.error {|
 Line 1, characters 8-11:
 1 | let _ = X.t;;
             ^^^
-Alert bar: X.t
-BAR
-
-Line 1, characters 8-11:
-1 | let _ = X.t;;
-            ^^^
-Alert baz: X.t
+Error (alert baz): X.t
 BAZ
-
+|}]
+[%%expect.warn {|
 Line 1, characters 8-11:
 1 | let _ = X.t;;
             ^^^
 Alert foo: X.t
 FOO
-|}]
-[%%expect.type {|
-
 |}]
 
 
@@ -116,21 +96,22 @@ Line 2, characters 2-12:
 Line 6, characters 6-7:
 6 | end = X;;
           ^
-Alert bar: y
-Bar!
-Line 9, characters 2-33:
-9 |   val y: int [@@alert bar "Bar!"]
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Alert foo: t
+FOO
+Line 11, characters 2-72:
+11 |   val t: int [@@alert foo "FOO"] [@@alert bar "BAR"] [@@alert baz "BAZ"]
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   Definition
-Line 3, characters 2-12:
-3 |   val y: int
+Line 5, characters 2-12:
+5 |   val t: int
       ^^^^^^^^^^
   Expected signature
-
+|}]
+[%%expect.error {|
 Line 6, characters 6-7:
 6 | end = X;;
           ^
-Alert baz: z
+Error (alert baz): z
 Baz!
 Line 10, characters 2-33:
 10 |   val z: int [@@alert baz "Baz!"]
@@ -144,21 +125,7 @@ Line 4, characters 2-12:
 Line 6, characters 6-7:
 6 | end = X;;
           ^
-Alert bar: t
-BAR
-Line 11, characters 2-72:
-11 |   val t: int [@@alert foo "FOO"] [@@alert bar "BAR"] [@@alert baz "BAZ"]
-       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Definition
-Line 5, characters 2-12:
-5 |   val t: int
-      ^^^^^^^^^^
-  Expected signature
-
-Line 6, characters 6-7:
-6 | end = X;;
-          ^
-Alert baz: t
+Error (alert baz): t
 BAZ
 Line 11, characters 2-72:
 11 |   val t: int [@@alert foo "FOO"] [@@alert bar "BAR"] [@@alert baz "BAZ"]
@@ -168,23 +135,6 @@ Line 5, characters 2-12:
 5 |   val t: int
       ^^^^^^^^^^
   Expected signature
-
-Line 6, characters 6-7:
-6 | end = X;;
-          ^
-Alert foo: t
-FOO
-Line 11, characters 2-72:
-11 |   val t: int [@@alert foo "FOO"] [@@alert bar "BAR"] [@@alert baz "BAZ"]
-       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Definition
-Line 5, characters 2-12:
-5 |   val t: int
-      ^^^^^^^^^^
-  Expected signature
-|}]
-[%%expect.type {|
-module Z2 : sig val x : int val y : int val z : int val t : int end
 |}]
 
 (* Turn all alerts into soft mode *)
@@ -214,20 +164,6 @@ Line 4, characters 2-12:
 Line 8, characters 6-7:
 8 | end = X;;
           ^
-Alert bar: y
-Bar!
-Line 9, characters 2-33:
-9 |   val y: int [@@alert bar "Bar!"]
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Definition
-Line 5, characters 2-12:
-5 |   val y: int
-      ^^^^^^^^^^
-  Expected signature
-
-Line 8, characters 6-7:
-8 | end = X;;
-          ^
 Alert baz: z
 Baz!
 Line 10, characters 2-33:
@@ -236,20 +172,6 @@ Line 10, characters 2-33:
   Definition
 Line 6, characters 2-12:
 6 |   val z: int
-      ^^^^^^^^^^
-  Expected signature
-
-Line 8, characters 6-7:
-8 | end = X;;
-          ^
-Alert bar: t
-BAR
-Line 11, characters 2-72:
-11 |   val t: int [@@alert foo "FOO"] [@@alert bar "BAR"] [@@alert baz "BAZ"]
-       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Definition
-Line 7, characters 2-12:
-7 |   val t: int
       ^^^^^^^^^^
   Expected signature
 
@@ -282,7 +204,6 @@ Line 7, characters 2-12:
   Expected signature
 |}]
 [%%expect.type {|
-
 module Z3 : sig val x : int val y : int val z : int val t : int end
 |}]
 
@@ -296,93 +217,7 @@ module Z4 : sig
   val z: int
   val t: int
 end = X;;
-[%%expect.warn {|
-Line 8, characters 6-7:
-8 | end = X;;
-          ^
-Alert foo: x
-Foo!
-Line 8, characters 2-33:
-8 |   val x: int [@@alert foo "Foo!"]
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Definition
-Line 4, characters 2-12:
-4 |   val x: int
-      ^^^^^^^^^^
-  Expected signature
-
-Line 8, characters 6-7:
-8 | end = X;;
-          ^
-Alert bar: y
-Bar!
-Line 9, characters 2-33:
-9 |   val y: int [@@alert bar "Bar!"]
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Definition
-Line 5, characters 2-12:
-5 |   val y: int
-      ^^^^^^^^^^
-  Expected signature
-
-Line 8, characters 6-7:
-8 | end = X;;
-          ^
-Alert baz: z
-Baz!
-Line 10, characters 2-33:
-10 |   val z: int [@@alert baz "Baz!"]
-       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Definition
-Line 6, characters 2-12:
-6 |   val z: int
-      ^^^^^^^^^^
-  Expected signature
-
-Line 8, characters 6-7:
-8 | end = X;;
-          ^
-Alert bar: t
-BAR
-Line 11, characters 2-72:
-11 |   val t: int [@@alert foo "FOO"] [@@alert bar "BAR"] [@@alert baz "BAZ"]
-       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Definition
-Line 7, characters 2-12:
-7 |   val t: int
-      ^^^^^^^^^^
-  Expected signature
-
-Line 8, characters 6-7:
-8 | end = X;;
-          ^
-Alert baz: t
-BAZ
-Line 11, characters 2-72:
-11 |   val t: int [@@alert foo "FOO"] [@@alert bar "BAR"] [@@alert baz "BAZ"]
-       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Definition
-Line 7, characters 2-12:
-7 |   val t: int
-      ^^^^^^^^^^
-  Expected signature
-
-Line 8, characters 6-7:
-8 | end = X;;
-          ^
-Alert foo: t
-FOO
-Line 11, characters 2-72:
-11 |   val t: int [@@alert foo "FOO"] [@@alert bar "BAR"] [@@alert baz "BAZ"]
-       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Definition
-Line 7, characters 2-12:
-7 |   val t: int
-      ^^^^^^^^^^
-  Expected signature
-|}]
 [%%expect.type {|
-
 module Z4 : sig val x : int val y : int val z : int val t : int end
 |}]
 
@@ -421,11 +256,10 @@ Line 11, characters 8-11:
 Alert bla: X.z
 |}]
 [%%expect.type {|
-
 module X : sig val x : int val y : int val z : int end
-
-
-
+- : int
+- : int
+- : int
 |}]
 
 

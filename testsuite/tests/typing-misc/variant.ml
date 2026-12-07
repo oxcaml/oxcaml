@@ -27,9 +27,6 @@ Error: Signature mismatch:
        is not included in
          type t = int * bool
        The type "X.t" is not equal to the type "int * bool"
-|}]
-[%%expect.type {|
-
 |}];;
 
 

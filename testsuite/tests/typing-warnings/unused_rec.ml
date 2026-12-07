@@ -6,9 +6,13 @@
 [@@@ocaml.warning "+39"]
 
 let rec f () = 3;;
+[%%expect.warn {|
+Line 5, characters 8-9:
+5 | let rec f () = 3;;
+            ^
+Warning 39 [unused-rec-flag]: unused rec flag.
+|}]
 [%%expect.type {|
-
-
 val f : unit -> int
 |}];;
 
@@ -32,7 +36,6 @@ val h : unit -> int
 
 let rec f () = 3;;
 [%%expect.type {|
-
 val f : unit -> int
 |}];;
 

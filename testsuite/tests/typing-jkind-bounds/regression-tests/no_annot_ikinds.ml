@@ -16,6 +16,3 @@ Error: This type definition does not satisfy its kind annotation
          value_or_null mod aliased,
        because 'a is not mod aliased.
 |}]
-[%%expect.type {|
-
-|}]

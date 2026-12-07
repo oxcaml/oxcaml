@@ -11,9 +11,6 @@ Line 3, characters 15-30:
                    ^^^^^^^^^^^^^^^
 Error: Unknown kind modifier non_pointerrrrr
 |}]
-[%%expect.type {|
-
-|}]
 
 type t : non_pointer value
 [%%expect.error {|

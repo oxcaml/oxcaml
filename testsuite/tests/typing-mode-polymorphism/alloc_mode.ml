@@ -12,7 +12,6 @@
 
 type 'a myref = { mutable i : 'a }
 [%%expect.type {|
-
 type 'a myref = { mutable i : 'a; }
 |}]
 
@@ -20,7 +19,7 @@ type 'a myref = { mutable i : 'a; }
 let foo r x = r.i <- x
 [%%expect.type {|
 val foo :
-  'a myref @ [< corrupted write] ->
+  'a myref @ [< global corrupted write] ->
   'a @ [< global many uncontended forkable unyielding read_write] ->
   unit @ 'm
 |}]
@@ -37,9 +36,9 @@ val foo :
 let foo (r @ global) x = r.i <- x
 [%%expect.type {|
 val foo :
-  'a myref @ [< past('m) & global corrupted write] ->
-  ('a @ [< global many uncontended forkable unyielding read_write] ->
-   unit @ 'n) @ [> past('m) mod many forkable unyielding | local corruptible writing]
+  'a myref @ [< global corrupted write] ->
+  'a @ [< global many uncontended forkable unyielding read_write] ->
+  unit @ 'm
 |}]
 
 let foo () =

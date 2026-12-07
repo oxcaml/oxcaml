@@ -8,7 +8,6 @@
 type ab = [ `A | `B ]
 type a  = [ `A ];;
 [%%expect.type {|
-
 type ab = [ `A | `B ]
 type a = [ `A ]
 |}]

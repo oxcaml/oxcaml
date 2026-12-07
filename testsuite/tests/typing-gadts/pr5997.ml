@@ -27,11 +27,10 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Eq"
 |}]
 [%%expect.type {|
-
 type (_, _) comp = Eq : ('a, 'a) comp | Diff : ('a, 'b) comp
 module U : sig type t = T end
 module M : sig type t = T val comp : (U.t, t) comp end
-
+- : bool
 |}];;
 
 module U = struct type t = {x : int} end;;
@@ -55,5 +54,5 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 [%%expect.type {|
 module U : sig type t = { x : int; } end
 module M : sig type t = { x : int; } val comp : (U.t, t) comp end
-
+- : bool
 |}];;

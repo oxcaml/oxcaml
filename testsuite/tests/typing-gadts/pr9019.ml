@@ -17,7 +17,6 @@ end = struct
   let ab = AB
 end
 [%%expect.type {|
-
 type ab = A | B
 module M :
   sig type mab = A | B type _ t = AB : ab t | MAB : mab t val ab : mab t end
@@ -31,23 +30,21 @@ let f (type x) (t1 : x t) (t2 : x t) (x : x) =
   | MAB, _, A -> 2
   | _,  AB, B -> 3
   | _, MAB, B -> 4
-[%%expect.error {|
-Line 3, characters 23-24:
-3 | let f (type x) (t1 : x t) (t2 : x t) (x : x) =
-                           ^
-Error: Unbound type constructor "t"
+[%%expect.warn {|
+Lines 4-8, characters 2-18:
+4 | ..match t1, t2, x with
+5 |   | AB,  AB, A -> 1
+6 |   | MAB, _, A -> 2
+7 |   | _,  AB, B -> 3
+8 |   | _, MAB, B -> 4
+Warning 8 [partial-match]: this pattern-matching is not exhaustive.
+  Here is an example of a case that is not matched: "(AB, MAB, A)"
 |}]
 [%%expect.type {|
-
+val f : 'x M.t -> 'x M.t -> 'x -> int
 |}]
 
 let () = ignore (f M.ab MAB A)
-[%%expect.error {|
-Line 1, characters 17-18:
-1 | let () = ignore (f M.ab MAB A)
-                     ^
-Error: Unbound value "f"
-|}]
 
 (* variant *)
 
@@ -87,23 +84,14 @@ let f (type x) (t1 : x t) (t2 : x t) (x : x) =
   | _, AB, A -> 2
   | _, AB, B -> 3
   | _, MAB, _ -> 4;;
-[%%expect.error {|
-Line 4, characters 23-24:
-4 | let f (type x) (t1 : x t) (t2 : x t) (x : x) =
-                           ^
-Error: Unbound type constructor "t"
-|}]
 [%%expect.type {|
-
+val f : 'x M.t -> 'x M.t -> 'x -> int
 |}]
 
 (* the answer shouldn't be 3 *)
 let x = f MAB M.ab M.a;;
-[%%expect.error {|
-Line 1, characters 8-9:
-1 | let x = f MAB M.ab M.a;;
-            ^
-Error: Unbound value "f"
+[%%expect.type {|
+val x : int
 |}]
 
 (* using records *)
@@ -144,22 +132,19 @@ let f (type x) (t1 : x t) (t2 : x t) (x : x) =
   | MAB, _,  { a = _ } -> 2
   | _,  AB,  { a = _ } -> 3
   | _, MAB,  { a = _ } -> 4;;
-[%%expect.error {|
-Line 3, characters 23-24:
-3 | let f (type x) (t1 : x t) (t2 : x t) (x : x) =
-                           ^
-Error: Unbound type constructor "t"
+[%%expect.warn {|
+Line 7, characters 4-22:
+7 |   | _,  AB,  { a = _ } -> 3
+        ^^^^^^^^^^^^^^^^^^
+Warning 11 [redundant-case]: this match case is unused.
 |}]
 [%%expect.type {|
-
+val f : 'x M.t -> 'x M.t -> 'x -> int
 |}]
 
 let p = f M.ab MAB { a = 42 };;
-[%%expect.error {|
-Line 1, characters 8-9:
-1 | let p = f M.ab MAB { a = 42 };;
-            ^
-Error: Unbound value "f"
+[%%expect.type {|
+val p : int
 |}]
 
 
@@ -187,7 +172,7 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 [%%expect.type {|
 type _ a_or_b = A_or_B : [< `A of string | `B of int ] a_or_b
 type _ a = A : [> `A of string ] a | Not_A : 'a a
-val f : 'x a -> ('x a_or_b -> 'x @ local -> unit) @ local
+val f : 'x a -> 'x a_or_b -> 'x -> unit
 |}]
 
 let segfault = f A A_or_B (`B 0)
@@ -220,7 +205,7 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 [%%expect.type {|
 type (_, _) b = A : ([< `A ], 'a) b | B : ([< `B of 'a ], 'a) b
 type _ ty = String_option : string option ty
-val f : ('x, 'y ty) b -> ('x @ local -> 'y -> unit) @ local
+val f : ('x, 'y ty) b -> 'x -> 'y -> unit
 |}]
 
 let segfault = f B (`B String_option) None

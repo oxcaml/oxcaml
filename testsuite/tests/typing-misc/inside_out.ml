@@ -9,7 +9,6 @@ type empty = (int, string) eq
 
 type ('a, 'b) t = Left : 'a -> ('a, 'b) t | Right : 'b -> ('a, 'b) t;;
 [%%expect.type {|
-
 type ('a, 'b) eq = Refl : ('a, 'a) eq
 type empty = (int, string) eq
 type ('a, 'b) t = Left : 'a -> ('a, 'b) t | Right : 'b -> ('a, 'b) t
@@ -70,9 +69,6 @@ val f3' : unit -> unit
 
 
 let (Left () : (unit, empty) t) = Left ();;
-[%%expect.type {|
-
-|}]
 
 let f () =
   let Left () = (Left () : (unit, empty) t) in

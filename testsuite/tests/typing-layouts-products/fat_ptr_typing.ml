@@ -12,7 +12,6 @@
    external with a separate native name. *)
 external ok : (#(bytes * int64_u)[@fat_ptr]) -> unit = "b" "n" [@@noalloc]
 [%%expect.type {|
-
 external ok : (#(bytes * int64_u) [@fat_ptr]) -> unit = "b" "n" [@@noalloc]
 |}]
 

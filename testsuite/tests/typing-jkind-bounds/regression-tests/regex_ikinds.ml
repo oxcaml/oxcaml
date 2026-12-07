@@ -7,7 +7,6 @@
 type 'a ast1 =
   | Alt : 'a list -> 'a ast1
 [%%expect.type {|
-
 type 'a ast1 = Alt : 'a list -> 'a ast1
 |}]
 

@@ -1,60 +1,57 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Shadowing *)
 
 type lexing_position = int
-[%%expect{|
+[%%expect.type {|
 type lexing_position = int
 |}]
 
 (* src_pos works *)
 let f ~(call_pos:[%call_pos]) () = ();;
-[%%expect{|
-val f : call_pos:[%call_pos] -> unit -> unit = <fun>
+[%%expect.type {|
+val f : call_pos:[%call_pos] -> unit -> unit
 |}]
 
 let _ = f ~call_pos:Lexing.dummy_pos () ;;
-[%%expect{|
-- : unit = ()
+[%%expect.type {|
+- : unit
 |}]
 
 (* new type works *)
 let h (x : lexing_position) = x ;;
-[%%expect{|
-val h : lexing_position -> lexing_position = <fun>
+[%%expect.type {|
+val h : lexing_position -> lexing_position
 |}]
 
 let _ = h 5;;
-[%%expect {|
-- : lexing_position = 5
+[%%expect.type {|
+- : lexing_position
 |}]
 
 (* Works with class parameters *)
 class c ~(call_pos : [%call_pos]) () = object end
-
-[%%expect {|
+[%%expect.type {|
 class c : call_pos:[%call_pos] -> unit -> object  end
 |}]
 
 let _ = new c ~call_pos:Lexing.dummy_pos ();;
-
-[%%expect{|
-- : c = <obj>
+[%%expect.type {|
+- : c
 |}]
 
 (* Works with object method parameters *)
 let o = object
    method m ~(call_pos : [%call_pos]) () = ()
 end
-
-[%%expect {|
-val o : < m : call_pos:[%call_pos] -> unit -> unit > = <obj>
+[%%expect.type {|
+val o : < m : call_pos:[%call_pos] -> unit -> unit >
 |}]
 
 let _ = o#m ~call_pos:Lexing.dummy_pos ()
-
-[%%expect{|
-- : unit = ()
+[%%expect.type {|
+- : unit
 |}]

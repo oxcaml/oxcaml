@@ -6,9 +6,8 @@
 type t = A of {mutable x: int};;
 fun (A r) -> r.x <- 42;;
 [%%expect.type {|
-
 type t = A of { mutable x : int; }
-
+- : t -> unit
 |}];;
 
 (* Check that mutability is blocked for inline records on private types *)

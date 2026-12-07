@@ -8,7 +8,6 @@ type 'a t =
   | B: [`b|`z] t
 ;;
 [%%expect.type {|
-
 type 'a t = A : [ `a | `z ] t | B : [ `b | `z ] t
 |}];;
 

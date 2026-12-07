@@ -18,7 +18,6 @@ Error: This type "t_any" should be an instance of type "('a : any separable)"
          because it's the type argument to the array type.
 |}]
 [%%expect.type {|
-
 type t_any : any
 |}]
 

@@ -12,7 +12,6 @@ type 'a t1 : value mod global = { x1 : 'a @@ global } [@@unboxed]
 type 'a t2 : value mod aliased = { x2 : 'a @@ aliased } [@@unboxed]
 type 'a t3 : value mod global = { x3 : 'a @@ global aliased } [@@unboxed]
 [%%expect.type {|
-
 type 'a t1 = { x1 : 'a @@ global; } [@@unboxed]
 type 'a t2 = { x2 : 'a @@ aliased; } [@@unboxed]
 type 'a t3 = { x3 : 'a @@ global; } [@@unboxed]

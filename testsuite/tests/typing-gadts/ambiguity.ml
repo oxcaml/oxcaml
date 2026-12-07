@@ -5,7 +5,10 @@
 
 [@@@warning "-8-11-12"] (* reduce the noise. *)
 
-type ('a, 'b) eq = Refl : ('a, 'a) eq;;;;
+type ('a, 'b) eq = Refl : ('a, 'a) eq;;
+[%%expect.type {|
+type ('a, 'b) eq = Refl : ('a, 'a) eq
+|}];;
 
 let ret_e1 (type a b) (b : bool) (wit : (a, b) eq) (x : a) (y : b) =
   match wit with
@@ -13,8 +16,8 @@ let ret_e1 (type a b) (b : bool) (wit : (a, b) eq) (x : a) (y : b) =
   | _ -> x
 ;;
 [%%expect.error {|
-Line 9, characters 29-30:
-9 |   | Refl -> if b then x else y
+Line 3, characters 29-30:
+3 |   | Refl -> if b then x else y
                                  ^
 Error: The value "y" has type "b" = "a" but an expression was expected of type "a"
        This instance of "a" is ambiguous:
@@ -194,6 +197,9 @@ end = struct
   type u = int
   let eq = Refl
 end;;
+[%%expect.type {|
+module T : sig type t type u val eq : (t, u) eq end
+|}]
 
 module M = struct
   let r = ref []
@@ -211,8 +217,8 @@ let foo p (e : (T.t, T.u) eq) (x : T.t) (y : T.u) =
 
 module type S = module type of M ;;
 [%%expect.error {|
-Line 22, characters 25-26:
-22 |     let module O : N.S = M in
+Line 12, characters 25-26:
+12 |     let module O : N.S = M in
                               ^
 Error: Signature mismatch:
        Modules do not match:
@@ -227,17 +233,20 @@ Error: Signature mismatch:
        This instance of "T.t" is ambiguous:
        it would escape the scope of its equation
 
-Line 25, characters 31-32:
-25 | module type S = module type of M ;;
+Line 15, characters 31-32:
+15 | module type S = module type of M ;;
                                     ^
 Error: The type of this module, sig val r : '_weak1 list ref end,
        contains non-generalizable type variable(s).
        (see manual section 6.1.2)
-Line 12, characters 6-7:
-12 |   let r = ref []
-           ^
+Line 2, characters 6-7:
+2 |   let r = ref []
+          ^
   The type of this value, "'_weak1 list ref",
   contains the non-generalizable type variable(s) "'_weak1".
+|}]
+[%%expect.type {|
+module M : sig val r : '_weak1 list ref end
 |}]
 
 module M = struct
@@ -284,17 +293,7 @@ Line 2, characters 6-7:
           ^
   The type of this value, "'_weak2 list ref",
   contains the non-generalizable type variable(s) "'_weak2".
-
-Lines 1-3, characters 0-3:
-1 | module M = struct
-2 |   let r = ref []
-3 | end
-Error: The type of this module, sig val r : '_weak2 list ref end,
-       contains non-generalizable type variable(s).
-       (see manual section 6.1.2)
-Line 2, characters 6-7:
-2 |   let r = ref []
-          ^
-  The type of this value, "'_weak2 list ref",
-  contains the non-generalizable type variable(s) "'_weak2".
+|}]
+[%%expect.type {|
+module M : sig val r : '_weak2 list ref end
 |}]

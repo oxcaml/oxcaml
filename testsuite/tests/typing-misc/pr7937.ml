@@ -14,7 +14,6 @@ Error: The constructor "true" has type "bool"
        but an expression was expected of type "([< `X of int & 'a ] as 'a) r"
 |}]
 [%%expect.type {|
-
 type 'a r = 'a constraint 'a = [< `X of int & 'a ]
 |}]
 

@@ -6,7 +6,6 @@
 
 type ('a : any) t = V : 'a t | B : ('a : bits64) t
 [%%expect.type {|
-
 type ('a : any) t = V : 'a t | B : ('a : bits64). 'a t
 |}]
 

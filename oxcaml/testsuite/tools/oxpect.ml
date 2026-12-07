@@ -102,9 +102,11 @@ module File = struct
 
   (* The tag of the item a location is in (in the item or in its
      expectations), or "" if it isn't in an item. *)
+  let current_tag = ref ""
+
   let tag_of_loc (t : t) (loc : Location.t) =
     let pos = loc.loc_start in
-    if pos.pos_fname <> "" then ""
+    if pos.pos_fname <> "" || pos.pos_cnum < 0 then !current_tag
     else
       List.fold_left (fun tag (p : phrase) ->
         if p.loc.loc_start.pos_cnum <= pos.pos_cnum then p.tag else tag)
@@ -344,6 +346,7 @@ end
 
 let instrument ~left_out (ss : Parsetree.structure) =
   let phrases = ref [] in
+  let items = ref [] in
   let stop_after = ref None in
   let open Parsetree in
   (* Locations are as in the expect tool: no file name, and lines numbered
@@ -424,6 +427,7 @@ let instrument ~left_out (ss : Parsetree.structure) =
          Str.eval (Exp.open_ (Opn.mk (Mod.ident (lid "Stdlib"))) cmd)
        in
        let si = remap_locations ~line si in
+       items := (tag, si) :: !items;
        (match si.pstr_desc with
         | Pstr_attribute a when a.attr_name.txt = Stop_after.name ->
            stop_after := Some a
@@ -434,7 +438,132 @@ let instrument ~left_out (ss : Parsetree.structure) =
        else log :: si :: go ?group (i+1) rest
   in
   let ss = go 0 ss in
-  File.of_phrases (List.rev !phrases) [], ss, !stop_after
+  File.of_phrases (List.rev !phrases) [], ss, !stop_after, List.rev !items
+
+(* At [[@@@oxpect.stop_after "typing"]], the items are type-checked one by one
+   as by the toplevel (each in the environment of the previous ones, and
+   without the checks of a whole compilation unit, such as that its types
+   generalize), and each one's response is printed as by the toplevel, but
+   without values: [val x : t], [- : t]. *)
+exception Type_as_toplevel of (string * Parsetree.structure_item) list
+
+let print_response ppf env (str : Typedtree.structure) sg =
+  Printtyp.wrap_printing_env ~error:false env (fun () ->
+    (* As in [Topcommon.find_eval_phrase] *)
+    match str.str_items with
+    | [ { str_desc =
+            ( Tstr_eval (exp, _, _)
+            | Tstr_value
+                (Nonrecursive, [ { vb_pat = { pat_desc = Tpat_any; _ };
+                                   vb_expr = exp; _ } ]) ); _ } ] ->
+       let ty =
+         let base = Mode.With_locality.Const.legacy in
+         Out_type.prepare_for_printing [exp.exp_type];
+         Out_type.tree_of_typexp ~base Type_scheme exp.exp_type
+       in
+       Format.fprintf ppf "@[- : %a@]@." (Format_doc.compat !Oprint.out_type) ty
+    | _ ->
+       match Out_type.print_items (fun _ _ -> None) env sg with
+       | [] -> ()
+       | items -> !Oprint.out_phrase ppf (Outcometree.Ophr_signature items))
+
+(* What the compiler prints on stderr while [f] runs, e.g. [Misc.fatal_error]'s
+   message, as the expect tool shows it with the phrase's output. *)
+let capture_stderr f =
+  let buf = Buffer.create 256 in
+  let ppf = Format.err_formatter in
+  Format.pp_print_flush ppf ();
+  let saved = Format.pp_get_formatter_out_functions ppf () in
+  Format.pp_set_formatter_out_functions ppf
+    { saved with
+      out_string = (fun s pos len -> Buffer.add_substring buf s pos len);
+      out_flush = ignore };
+  let restore () =
+    Format.pp_print_flush ppf ();
+    Format.pp_set_formatter_out_functions ppf saved
+  in
+  match f () with
+  | x -> restore (); Buffer.contents buf, Ok x
+  | exception exn -> restore (); Buffer.contents buf, Error exn
+
+(* At ["lambda"], each item is also translated to Lambda, as by the native
+   toplevel: a compilation unit [TOP<n>] per item, whose static data later
+   items use. *)
+let translate_as_toplevel =
+  let count = ref 0 in
+  let static_data = Compilation_unit.Tbl.create 16 in
+  fun ~print_lambda oldenv str sg sg' ->
+    incr count;
+    let cu =
+      Compilation_unit.create Compilation_unit.Prefix.empty
+        (Compilation_unit.Name.of_string ("TOP" ^ Int.to_string !count))
+    in
+    let coercion =
+      Includemod.signatures oldenv ~mark:false ~modes:Includemod.modes_toplevel
+        sg sg'
+    in
+    let program =
+      Translmod.transl_implementation cu
+        (str, coercion, None) ~loc:Location.none
+    in
+    let data, rawlam =
+      Slambda.eval ~cu_static_data:(Compilation_unit.Tbl.find_opt static_data)
+        program.code
+    in
+    Compilation_unit.Tbl.replace static_data cu data;
+    print_lambda ~kind:Expect_kind.Rawlambda { program with code = rawlam };
+    let lam =
+      Simplif.simplify_lambda rawlam
+        ~restrict_to_upstream_dwarf:!Clflags.restrict_to_upstream_dwarf
+        ~gdwarf_may_alter_codegen:!Dwarf_flags.gdwarf_may_alter_codegen
+    in
+    print_lambda ~kind:Expect_kind.Lambda { program with code = lam }
+
+let type_as_toplevel ~translate ~print_lambda file items =
+  let env = ref (Compmisc.initial_env ()) in
+  let sg = ref [] in
+  items |> List.iter (fun (tag, si) ->
+    File.current_tag := tag;
+    let oldenv = !env in
+    let snap = Btype.snapshot () in
+    Location.reset ();
+    let stderr_txt, result =
+      capture_stderr @@ fun () ->
+      Typecore.reset_delayed_checks ();
+      let str, sg', names, _shape, newenv =
+        Typemod.type_toplevel_phrase oldenv !sg [si]
+      in
+      let sg'' = Typemod.Signature_names.simplify newenv names sg' in
+      Includemod.check_implementation oldenv ~modes:Includemod.modes_toplevel
+        sg' sg'';
+      Typecore.force_delayed_checks ();
+      if translate then
+        translate_as_toplevel ~print_lambda oldenv str sg' sg'';
+      Warnings.check_fatal ();
+      let txt =
+        with_ppf_to_string (fun ppf -> print_response ppf oldenv str sg'')
+      in
+      sg'', newenv, txt
+    in
+    match result with
+    | Ok (sg', newenv, txt) ->
+       prerr_string stderr_txt;
+       env := newenv;
+       sg := List.rev_append sg' !sg;
+       if txt <> "" then
+         File.add_text file ~create:false ~tag ~kind:Type
+           (Misc.delete_eol_spaces txt)
+    | Error exn ->
+       Warnings.reset_fatal ();
+       (try
+          Location.report_exception Format.std_formatter exn;
+          prerr_string stderr_txt
+        with exn ->
+          File.add_text file ~create:true ~tag ~kind:Error
+            (Printf.sprintf "%sUncaught exception: %s\n" stderr_txt
+               (Printexc.to_string exn)));
+       Btype.backtrack snap);
+  File.current_tag := ""
 
 (* As in the expect tool *)
 let keep_original_error_size = ref false
@@ -467,7 +596,7 @@ let run filename =
        is quoted from [original]. *)
     Location.input_name := "";
     Location.input_lexbuf := Some (Lexing.from_string original);
-    let new_file, ss, stop_after_attr =
+    let new_file, ss, stop_after_attr, items =
       instrument ~left_out:(List.map fst !failed) ss
     in
     (* Keep any errors that arose before parsing *)
@@ -476,6 +605,9 @@ let run filename =
     Option.iter (fun a -> stop_after := Stop_after.of_attribute a)
       stop_after_attr;
     Clflags.stop_after := Stop_after.compiler_pass !stop_after;
+    (match !stop_after with
+     | Typing | Lambda -> raise (Type_as_toplevel items)
+     | Backend | Never -> ());
     ss);
 
   let reporter : Location.report_printer =
@@ -576,6 +708,13 @@ let run filename =
         ~keep_symbol_tables:false
     with
     | () -> true
+    | exception Type_as_toplevel items ->
+       let print_lambda ~kind lprog =
+         if File.has_kind !file kind then print_lambda ~kind lprog
+       in
+       type_as_toplevel ~translate:(!stop_after = Stop_after.Lambda)
+         ~print_lambda !file items;
+       false
     | exception exn when !typed ->
        (match Location.error_of_exn exn with
         | Some (`Ok report) ->
@@ -667,7 +806,14 @@ let () =
      " Truncate long error messages as the compiler would")
     :: Options.list
   in
-  Arg.parse (Arg.align options) (fun f -> files := f :: !files) usage;
+  (* Objects that the expect tool would load: at "typing", only their
+     interfaces matter, which are found in the load path. *)
+  let is_object f =
+    List.exists (Filename.check_suffix f)
+      [".cmo"; ".cma"; ".cmx"; ".cmxa"; ".cmxs"]
+  in
+  Arg.parse (Arg.align options)
+    (fun f -> if not (is_object f) then files := f :: !files) usage;
   match !files with
   | [ filename ] -> run filename
   | _ ->

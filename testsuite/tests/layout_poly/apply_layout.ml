@@ -8,7 +8,6 @@ module type S = sig
   val f : layout_ x y. ('a : x) ('b : y). 'a -> 'b -> unit
 end
 [%%expect.type {|
-
 module type S = sig val poly_ f : 'a -> 'b -> unit end
 |}]
 
@@ -77,8 +76,7 @@ module F (M : S @ static) = struct
     M.f y x
 end
 [%%expect.type {|
-module F :
-  functor (M : S @ static) -> sig val g : int -> (float# -> unit) @ local end
+module F : functor (M : S @ static) -> sig val g : int -> float# -> unit end
 |}]
 
 (* Two layout variables instantiated independently *)
@@ -213,12 +211,6 @@ Line 3, characters 18-19:
 3 |   let mutable g = f in
                       ^
 Error: Unbound value "f"
-|}]
-[%%expect.warn {|
-Line 3, characters 14-15:
-3 |   let mutable g = f in
-                  ^
-Warning 26 [unused-var]: unused variable "g".
 |}]
 
 (* Inst_binding_op: layout-poly binding operator *)

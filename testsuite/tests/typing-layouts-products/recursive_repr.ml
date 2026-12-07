@@ -12,7 +12,6 @@ end = struct
   type line = #{ p : point ; q : point }
 end
 [%%expect.type {|
-
 module M_urecord_urecord :
   sig
     type line = #{ p : point; q : point; }

@@ -10,7 +10,6 @@ let use_unique (x @ unique) = ()
 let use_static (x @ static) = ()
 let use_global (x @ global) = ()
 [%%expect.type {|
-
 val use_uncontended : 'a @ [< uncontended] -> unit @ 'm
 val use_portable : 'a @ [< portable] -> unit @ 'm
 val use_unique : 'a @ [< unique] -> unit @ 'm
@@ -35,7 +34,7 @@ val use_global : 'a @ [< global] -> unit @ 'm
 
 let fst x y = x
 [%%expect.type {|
-val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
+val fst : 'a @ [< 'm & global] -> 'b @ 'n -> 'a @ [> 'm]
 |}]
 
 (* n-ary functions will impose locality bounds on arguments, since the middle end
@@ -53,29 +52,20 @@ Line 4, characters 10-21:
               ^^^^^^^^^^^
 Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
-
-Line 5, characters 10-20:
-5 |   let _ = fst clocal in
-              ^^^^^^^^^^
-Warning 5 [ignored-partial-application]: this function application is partial,
-  maybe some arguments are missing.
 |}]
-[%%expect.type {|
-val foo : unit
+[%%expect.error {|
+Line 5, characters 14-20:
+5 |   let _ = fst clocal in
+                  ^^^^^^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 let bar (x @ once) =
   fst x
-[%%expect.error {|
-Line 2, characters 2-7:
-2 |   fst x
-      ^^^^^
-Error: This value is "local"
-       but is expected to be "local" to the parent region or "global"
-         because it is a function return value.
-         Hint: Use exclave_ to return a local value.
-Hint: This is a partial application
-      Adding 1 more argument may make the value non-local
+[%%expect.type {|
+val bar :
+  'a @ [< 'm & global > once] ->
+  ('b @ 'n -> 'a @ [> 'm | once]) @ [> close('m) | once dynamic]
 |}]
 
 let bar (x @ unique) =
@@ -146,8 +136,8 @@ let foo (x @ portable) (y @ uncontended) =
   use_uncontended y
 [%%expect.type {|
 val foo :
-  'a @ [< past('m) & global portable] ->
-  ('b @ [< global uncontended] -> unit @ [> dynamic]) @ [> past('m) | local]
+  'a @ [< global portable] ->
+  'b @ [< global uncontended] -> unit @ [> dynamic]
 |}]
 
 let foo (x @ portable) (y @ uncontended) =
@@ -155,8 +145,8 @@ let foo (x @ portable) (y @ uncontended) =
   use_portable f
 [%%expect.type {|
 val foo :
-  'a @ [< past('m) & global portable] ->
-  ('b @ [< global portable uncontended] -> unit @ [> dynamic]) @ [> past('m) | local]
+  'a @ [< global portable] ->
+  'b @ [< global portable uncontended] -> unit @ [> dynamic]
 |}]
 
 let foo (x @ portable) (y @ nonportable) =

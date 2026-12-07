@@ -7,13 +7,23 @@ module Fn = struct
   let id x = x
 end
 ;;
+[%%expect.type {|
+module Fn : sig val id : 'a -> 'a end
+|}]
 
 let f = fun x -> Fn.id x
 ;;
+[%%expect.type {|
+val f : 'a -> 'a
+|}]
 
 let g = Fn.(fun x -> id x)
 let h = let open Fn in fun x -> id x
 ;;
+[%%expect.type {|
+val g : 'a -> 'a
+val h : 'a -> 'a
+|}]
 
 let i =
   let open struct
@@ -27,6 +37,10 @@ let iM =
   end in
   fun x -> M.id x
 ;;
+[%%expect.type {|
+val i : 'a -> 'a
+val iM : 'a -> 'a
+|}]
 
 let j =
   let open struct
@@ -42,19 +56,18 @@ let jM =
   end in
   fun x -> M.id x
 ;;
-[%%expect.error {|
-Line 28, characters 4-5:
-28 | let j =
-         ^
-Error: The type of this expression, "'_weak1 -> '_weak1",
-       contains the non-generalizable type variable(s): "'_weak1".
-       (see manual section 6.1.2)
+[%%expect.type {|
+val j : '_weak1 -> '_weak1
+val jM : '_weak2 -> '_weak2
 |}]
 
 module Square(X : sig val x : int end) = struct
   let result = X.x * X.x
 end
 ;;
+[%%expect.type {|
+module Square : functor (X : sig val x : int end) -> sig val result : int end
+|}]
 
 let k =
   let open Square(struct let x = 3 end) in
@@ -64,6 +77,10 @@ let kM =
   let module M = Square(struct let x = 3 end) in
   fun x -> x
 ;;
+[%%expect.type {|
+val k : '_weak3 -> '_weak3
+val kM : '_weak4 -> '_weak4
+|}]
 
 let op =
   let module M = struct
@@ -72,3 +89,6 @@ let op =
   end in
   M.s
 ;;
+[%%expect.type {|
+val op : '_weak5 list ref
+|}]

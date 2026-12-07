@@ -27,7 +27,6 @@ Error: This constructor has type "[> `Left of unit ]"
        Types for tag "`Left" are incompatible
 |}]
 [%%expect.type {|
-
 val partition_map :
   ('a -> [< `Left of 'b | `Right of 'c ]) -> 'a list -> 'b list * 'c list
 |}]

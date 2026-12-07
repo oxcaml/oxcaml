@@ -10,8 +10,41 @@ module M = struct
   let compose f g x = f (g x)
   let curried a b c d = (a, b, c, d)
 end
+[%%expect.type {|
+module M :
+  sig
+    val id : 'a @ [< 'm] -> 'a @ [> 'm]
+    val const : 'a @ [< 'm & global] -> 'b @ 'n -> 'a @ [> 'm]
+    val compose :
+      ('a @ [> 'm | dynamic] -> 'b @ [< 'n & global]) @ [< global] ->
+      ('c @ [> 'o] -> 'a @ [< 'm & global]) @ [< global] ->
+      'c @ [< 'o] -> 'b @ [> 'n | dynamic]
+    val curried :
+      'a @ [< 'm & global] ->
+      'b @ [< 'n & global] ->
+      'c @ [< 'o & global] ->
+      'd @ [< 'p & global] -> 'a * 'b * 'c * 'd @ [> 'p | 'o | 'n | 'm]
+  end
+|}]
 
 module M_self : module type of M = M
+[%%expect.type {|
+module M_self :
+  sig
+    val id : 'a @ [< 'm] -> 'a @ [> 'm] @@ stateless
+    val const : 'a @ [< 'm & global] -> 'b @ 'n -> 'a @ [> 'm] @@ stateless
+    val compose :
+      ('a @ [> 'm | dynamic] -> 'b @ [< 'n & global]) @ [< global] ->
+      ('c @ [> 'o] -> 'a @ [< 'm & global]) @ [< global] ->
+      'c @ [< 'o] -> 'b @ [> 'n | dynamic] @@ stateless
+    val curried :
+      'a @ [< 'm & global] ->
+      'b @ [< 'n & global] ->
+      'c @ [< 'o & global] ->
+      'd @ [< 'p & global] -> 'a * 'b * 'c * 'd @ [> 'p | 'o | 'n | 'm] @@
+      stateless
+  end
+|}]
 
 module M_restruct : module type of M = struct
   let id x = x
@@ -19,14 +52,53 @@ module M_restruct : module type of M = struct
   let compose f g x = f (g x)
   let curried a b c d = (a, b, c, d)
 end
+[%%expect.type {|
+module M_restruct :
+  sig
+    val id : 'a @ [< 'm] -> 'a @ [> 'm] @@ stateless
+    val const : 'a @ [< 'm & global] -> 'b @ 'n -> 'a @ [> 'm] @@ stateless
+    val compose :
+      ('a @ [> 'm | dynamic] -> 'b @ [< 'n & global]) @ [< global] ->
+      ('c @ [> 'o] -> 'a @ [< 'm & global]) @ [< global] ->
+      'c @ [< 'o] -> 'b @ [> 'n | dynamic] @@ stateless
+    val curried :
+      'a @ [< 'm & global] ->
+      'b @ [< 'n & global] ->
+      'c @ [< 'o & global] ->
+      'd @ [< 'p & global] -> 'a * 'b * 'c * 'd @ [> 'p | 'o | 'n | 'm] @@
+      stateless
+  end
+|}]
 
 module type S = module type of M
 
 module M_via_sig : S = M
+[%%expect.type {|
+module type S =
+  sig
+    val id : 'a @ [< 'm] -> 'a @ [> 'm] @@ stateless
+    val const : 'a @ [< 'm & global] -> 'b @ 'n -> 'a @ [> 'm] @@ stateless
+    val compose :
+      ('a @ [> 'm | dynamic] -> 'b @ [< 'n & global]) @ [< global] ->
+      ('c @ [> 'o] -> 'a @ [< 'm & global]) @ [< global] ->
+      'c @ [< 'o] -> 'b @ [> 'n | dynamic] @@ stateless
+    val curried :
+      'a @ [< 'm & global] ->
+      'b @ [< 'n & global] ->
+      'c @ [< 'o & global] ->
+      'd @ [< 'p & global] -> 'a * 'b * 'c * 'd @ [> 'p | 'o | 'n | 'm] @@
+      stateless
+  end
+module M_via_sig : S
+|}]
 
 let use_portable (x @ portable) = x
 
 let use_local (x @ local) = ()
+[%%expect.type {|
+val use_portable : 'a @ [< 'm & portable] -> 'a @ [> 'm]
+val use_local : 'a @ [> local] -> unit @ 'm
+|}]
 
 module Bounded = struct
   let annotated_arg (x @ portable) = x
@@ -41,8 +113,34 @@ module Bounded = struct
       incr r;
       !r
 end
+[%%expect.type {|
+module Bounded :
+  sig
+    val annotated_arg : 'a @ [< 'm & portable] -> 'a @ [> 'm]
+    val constrained_by_use :
+      'a @ [< 'm & global portable] -> 'a @ [> 'm | dynamic]
+    val local_arg : 'a @ [> local] -> unit @ 'm
+    val two_axes : 'a @ [< 'm & global] -> 'b @ [< unique] -> 'a @ [> 'm]
+    val dup : 'a @ [< 'm & global many] -> 'a * 'a @ [> 'm | aliased]
+    val tick : unit -> int @ [> dynamic]
+  end
+|}]
 
 module Bounded_self : module type of Bounded = Bounded
+[%%expect.type {|
+module Bounded_self :
+  sig
+    val annotated_arg : 'a @ [< 'm & portable] -> 'a @ [> 'm] @@ stateless
+    val constrained_by_use :
+      'a @ [< 'm & global portable] -> 'a @ [> 'm | dynamic]
+    val local_arg : 'a @ [> local] -> unit @ 'm @@ stateless
+    val two_axes : 'a @ [< 'm & global] -> 'b @ [< unique] -> 'a @ [> 'm] @@
+      stateless
+    val dup : 'a @ [< 'm & global many] -> 'a * 'a @ [> 'm | aliased] @@
+      stateless
+    val tick : unit -> int @ [> dynamic]
+  end
+|}]
 
 module Bounded_restruct : module type of Bounded = struct
   let annotated_arg (x @ portable) = x
@@ -57,49 +155,91 @@ module Bounded_restruct : module type of Bounded = struct
       incr r;
       !r
 end
+[%%expect.type {|
+module Bounded_restruct :
+  sig
+    val annotated_arg : 'a @ [< 'm & portable] -> 'a @ [> 'm] @@ stateless
+    val constrained_by_use :
+      'a @ [< 'm & global portable] -> 'a @ [> 'm | dynamic]
+    val local_arg : 'a @ [> local] -> unit @ 'm @@ stateless
+    val two_axes : 'a @ [< 'm & global] -> 'b @ [< unique] -> 'a @ [> 'm] @@
+      stateless
+    val dup : 'a @ [< 'm & global many] -> 'a * 'a @ [> 'm | aliased] @@
+      stateless
+    val tick : unit -> int @ [> dynamic]
+  end
+|}]
 
 module Pass_stronger_sig : sig
   val f : 'a @ portable -> 'a
 end = struct
   let f x = x
 end
+[%%expect.type {|
+module Pass_stronger_sig : sig val f : 'a @ portable -> 'a end
+|}]
 
 module Portable_arg = struct
   let f (x @ portable) = x
 end
+[%%expect.type {|
+module Portable_arg : sig val f : 'a @ [< 'm & portable] -> 'a @ [> 'm] end
+|}]
 
 module More_general_than_portable : module type of Portable_arg = struct
   let f x = x
 end
+[%%expect.type {|
+module More_general_than_portable :
+  sig val f : 'a @ [< 'm & portable] -> 'a @ [> 'm] @@ stateless end
+|}]
 
 module Local_arg = struct
   let f (x @ local) = ()
 end
+[%%expect.type {|
+module Local_arg : sig val f : 'a @ [> local] -> unit @ 'm end
+|}]
 
 module More_general_than_local : module type of Local_arg = struct
   let f x = ()
 end
+[%%expect.type {|
+module More_general_than_local :
+  sig val f : 'a @ [> local] -> unit @ 'm @@ stateless end
+|}]
 
 module Use_constrained = struct
   let f x = use_portable x
 end
+[%%expect.type {|
+module Use_constrained :
+  sig val f : 'a @ [< 'm & global portable] -> 'a @ [> 'm | dynamic] end
+|}]
 
 module More_general_than_use : module type of Use_constrained = struct
   let f x = x
 end
+[%%expect.type {|
+module More_general_than_use :
+  sig val f : 'a @ [< 'm & global portable] -> 'a @ [> 'm | dynamic] end
+|}]
 
 module Base = struct
   let f x = x
 end
+[%%expect.type {|
+module Base : sig val f : 'a @ [< 'm] -> 'a @ [> 'm] end
+|}]
 
 module Fail_less_polymorphic_local : module type of Base = struct
   let f (x @ local) = x
 end
 [%%expect.error {|
-Lines 91-93, characters 59-3:
-91 | ...........................................................struct
-92 |   let f (x @ local) = x
-93 | end
+Lines 1-3, characters 59-3:
+1 | ...........................................................struct
+2 |   let f (x @ local) = x
+3 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val f : 'a @ [< 'm > local] -> 'a @ [> 'm | local] end
@@ -183,20 +323,20 @@ Error: Signature mismatch:
 module Producer = struct
   let f x y = y
 end
+[%%expect.type {|
+module Producer :
+  sig val f : 'a @ [< global] -> 'b @ [< 'm] -> 'b @ [> 'm] end
+|}]
 
 module Good_client : module type of Producer = struct
   let f x y = y
 end
 
 let keep = Good_client.f 1
-[%%expect.error {|
-Line 9, characters 4-8:
-9 | let keep = Good_client.f 1
-        ^^^^
-Error: The type of this expression,
-       "'_weak1 -> '_weak1 @ [> aliased nonportable stateful dynamic]",
-       contains the non-generalizable type variable(s): "'_weak1".
-       (see manual section 6.1.2)
+[%%expect.type {|
+module Good_client :
+  sig val f : 'a @ [< global] -> 'b @ [< 'm] -> 'b @ [> 'm] @@ stateless end
+val keep : '_weak1 -> '_weak1 @ [> aliased nonportable stateful dynamic]
 |}]
 
 (* Without subsumption, the following inclusion is wrongly accepted and the
@@ -321,6 +461,10 @@ end = struct
 
   let f x apply = apply x
 end
+[%%expect.type {|
+module Self_simplified :
+  sig val f : 'a @ local -> ('a @ local -> unit) -> unit end
+|}]
 
 module Self_simplified_self : sig
   val f : 'a @ local -> ('a @ local -> unit) -> unit
@@ -329,3 +473,7 @@ end = struct
 
   let f x apply = apply x
 end
+[%%expect.type {|
+module Self_simplified_self :
+  sig val f : 'a @ local -> ('a @ local -> unit) -> unit end
+|}]

@@ -5,7 +5,6 @@
 
 let rec x = (x; ());;
 [%%expect.type {|
-
 val x : unit
 |}];;
 
@@ -30,12 +29,6 @@ Line 1, characters 12-27:
 1 | let rec x = let y = () in x;;
                 ^^^^^^^^^^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-|}]
-[%%expect.warn {|
-Line 1, characters 16-17:
-1 | let rec x = let y = () in x;;
-                    ^
-Warning 26 [unused-var]: unused variable "y".
 |}];;
 
 let rec x = [y]
@@ -287,7 +280,7 @@ val deep_cycle : [ `Tuple of [ `Shared of 'a ] array ] as 'a
    bindings is fine when they don't partake in the recursion. *)
 let rec _x = let _ = [| 1.0 |] in 1. in ();;
 [%%expect.type {|
-
+- : unit
 |}];;
 
 (* The builtin Stdlib.ref is currently treated as a constructor.

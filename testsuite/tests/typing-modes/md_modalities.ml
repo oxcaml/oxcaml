@@ -14,7 +14,6 @@ module type S = sig @@ portable
     end
 end
 [%%expect.type {|
-
 module type S =
   sig
     module M :
@@ -115,7 +114,7 @@ module type S = sig @@ portable
   module M' = M
 end
 [%%expect.type {|
-module M : T
+module M : T @@ stateless nonportable
 module type S = sig module M' = M @@ portable end
 |}]
 

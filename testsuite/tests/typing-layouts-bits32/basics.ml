@@ -27,7 +27,6 @@ let f1_1 (x : t_bits32) = x;;
 let f1_2 (x : 'a t_bits32_id) = x;;
 let f1_3 (x : int32_u) = x;;
 [%%expect.type {|
-
 type t_bits32 : bits32
 type ('a : bits32) t_bits32_id = 'a
 external of_i32 : int32_u -> t_bits32 = "%opaque"
@@ -286,22 +285,46 @@ let id_value x = x;;
 val make_t_bits32 : unit -> t_bits32
 val make_t_bits32_id : ('a : bits32). unit -> 'a t_bits32_id
 val make_int32u : unit -> int32_u
-val id_value : ('a : bits32). 'a -> 'a
+val id_value : 'a -> 'a
 |}];;
 
 let x8_1 = id_value (make_t_bits32 ());;
-[%%expect.type {|
-val x8_1 : t_bits32
+[%%expect.error {|
+Line 1, characters 20-38:
+1 | let x8_1 = id_value (make_t_bits32 ());;
+                        ^^^^^^^^^^^^^^^^^^
+Error: This expression has type "t_bits32"
+       but an expression was expected of type "('a : value_or_null)"
+       The layout of t_bits32 is bits32
+         because of the definition of t_bits32 at line 11, characters 0-22.
+       But the layout of t_bits32 must be a value layout
+         because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 let x8_2 = id_value (make_t_bits32_id ());;
-[%%expect.type {|
-val x8_2 : ('a : bits32). 'a t_bits32_id
+[%%expect.error {|
+Line 1, characters 20-41:
+1 | let x8_2 = id_value (make_t_bits32_id ());;
+                        ^^^^^^^^^^^^^^^^^^^^^
+Error: This expression has type "'a t_bits32_id" = "('a : bits32)"
+       but an expression was expected of type "('b : value_or_null)"
+       The layout of 'a t_bits32_id is bits32
+         because of the definition of t_bits32_id at line 12, characters 0-35.
+       But the layout of 'a t_bits32_id must be a value layout
+         because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 let x8_3 = id_value (make_int32u ());;
-[%%expect.type {|
-val x8_3 : int32_u
+[%%expect.error {|
+Line 1, characters 20-36:
+1 | let x8_3 = id_value (make_int32u ());;
+                        ^^^^^^^^^^^^^^^^
+Error: This expression has type "int32_u"
+       but an expression was expected of type "('a : value_or_null)"
+       The layout of int32_u is bits32
+         because it is the primitive type int32_u.
+       But the layout of int32_u must be a value layout
+         because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 (*************************************)

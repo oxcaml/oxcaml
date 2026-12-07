@@ -6,7 +6,6 @@
 let x = [|1.;2.|]
 ;;
 [%%expect.type {|
-
 val x : float array
 |}]
 
@@ -25,13 +24,13 @@ val x : floatarray
 let f (a : floatarray) = match a with [|x|] -> x | _ -> assert false
 ;;
 [%%expect.type {|
-val f : floatarray @ local -> float
+val f : floatarray -> float
 |}]
 
 let _ = f [|1.|]
 ;;
 [%%expect.type {|
-
+- : float
 |}]
 
 (* Does not work without the annotation *)

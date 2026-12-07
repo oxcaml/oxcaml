@@ -8,14 +8,7 @@
 open Stdlib_stable
 
 type ('a : any) t = { fst : 'a; mutable snd : 'a }
-[%%expect.error {|
-Line 3, characters 5-18:
-3 | open Stdlib_stable
-         ^^^^^^^^^^^^^
-Error: Unbound module "Stdlib_stable"
-|}]
 [%%expect.type {|
-
 type ('a : any) t = { fst : 'a; mutable snd : 'a; }
 |}]
 
@@ -72,42 +65,42 @@ val fst : ('a : bits64). 'a t# -> 'a
 
 let make fst snd = #{ fst; snd }
 [%%expect.type {|
-val make : 'a -> ('a -> 'a t#) @ local
+val make : 'a -> 'a -> 'a t#
 |}]
 
 let make (fst : int) snd = #{ fst; snd }
 [%%expect.type {|
-val make : int -> (int -> int t#) @ local
+val make : int -> int -> int t#
 |}]
 
 let make (fst : int) (snd : int) = #{ fst; snd }
 [%%expect.type {|
-val make : int -> (int -> int t#) @ local
+val make : int -> int -> int t#
 |}]
 
 let make fst snd : int t# = #{ fst; snd }
 [%%expect.type {|
-val make : int -> (int -> int t#) @ local
+val make : int -> int -> int t#
 |}]
 
 let make (type a : value) (fst : a) (snd : a) = #{ fst; snd }
 [%%expect.type {|
-val make : 'a -> ('a -> 'a t#) @ local
+val make : 'a -> 'a -> 'a t#
 |}]
 
 let make (type a : value) fst snd : a t# = #{ fst; snd }
 [%%expect.type {|
-val make : 'a -> ('a -> 'a t#) @ local
+val make : 'a -> 'a -> 'a t#
 |}]
 
 let make (fst : int64_u) snd = #{ fst; snd }
 [%%expect.type {|
-val make : int64_u -> (int64_u -> int64_u t#) @ local
+val make : int64_u -> int64_u -> int64_u t#
 |}]
 
 let make (fst : int64_u) (snd : int64_u) = #{ fst; snd }
 [%%expect.type {|
-val make : int64_u -> (int64_u -> int64_u t#) @ local
+val make : int64_u -> int64_u -> int64_u t#
 |}]
 
 let make (type a : bits64) (fst : a) (snd : a) = #{ fst; snd }

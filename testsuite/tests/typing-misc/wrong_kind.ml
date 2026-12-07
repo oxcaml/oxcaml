@@ -44,7 +44,6 @@ module Unit = struct
   let put f = ignore (f (() : unit) : t)
 end;;
 [%%expect.type {|
-
 module Constr :
   sig
     type t = A | B | C

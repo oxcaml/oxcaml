@@ -25,7 +25,6 @@ type t1 : any mod non_null separable
 type t2 : value
 type t3 : any mod non_null separable = #(t1 * t2);;
 [%%expect.type {|
-
 type t1 : any separable non_null
 type t2
 type t3 = #(t1 * t2)

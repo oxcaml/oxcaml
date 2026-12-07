@@ -5,7 +5,6 @@
 
 let use_portable : 'a @ portable -> unit = fun _ -> ()
 [%%expect.type {|
-
 val use_portable : 'a @ portable -> unit
 |}]
 

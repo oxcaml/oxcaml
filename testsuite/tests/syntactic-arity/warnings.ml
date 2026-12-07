@@ -21,7 +21,6 @@ Error: This expression has type "M.t -> M.t"
        The type constructor "M.t" would escape its scope
 |}]
 [%%expect.type {|
-
 module type S = sig type t type _ u = t -> t end
 |}];;
 

@@ -7,7 +7,6 @@
 
 type t : value box
 [%%expect.type {|
-
 type t : value box
 |}]
 

@@ -17,7 +17,6 @@ let foo xy k_good k_bad =
    | (~x, y) -> k_good ()
    | exception Odd -> k_bad ()
 [%%expect.type {|
-
 exception Odd
 val x_must_be_even : (x:int * 'a) -> x:int * 'a
 val foo : (x:int * 'a) -> (unit -> 'b) -> (unit -> 'b) -> 'b
@@ -27,8 +26,8 @@ val foo : (x:int * 'a) -> (unit -> 'b) -> (unit -> 'b) -> 'b
 let _ = foo (~x:2, 5) (fun () -> true) (fun () -> false)
 let _ = foo (~x:3, 5) (fun () -> false) (fun () -> true)
 [%%expect.type {|
-
-
+- : bool
+- : bool
 |}]
 
 (* Test that the actions occur outside of the exception handler *)
@@ -41,8 +40,8 @@ let _ =
       foo (~x:3, 5) (fun () -> false) (fun () -> raise Odd)
    with Odd -> true
 [%%expect.type {|
-
-
+- : bool
+- : bool
 |}]
 
 (* Labeled tuple pattern *)
@@ -64,9 +63,9 @@ let f = fun (~foo, ~bar:bar) -> foo * 10 + bar
 let bar = 5
 let _ = f (~foo:1, ~bar)
 [%%expect.type {|
-val f : (foo:int * bar:int) @ local -> int
+val f : (foo:int * bar:int) -> int
 val bar : int
-
+- : int
 |}]
 
 (* Correct annotation *)
@@ -594,28 +593,28 @@ type t =
     x1:int * y2:int * int * x4:int * x5:int * y6:int * y7:int * int *
     int * y10:int * x11:int
 val t : t
-
+- : int * int * int
 |}]
 
 let _ =
   let (a, b, c, ..) = t in
   (a, b, c)
 [%%expect.type {|
-
+- : int * int * int
 |}]
 
 let _ =
   let (n3, ~y6:n6, ~y7, ~x1:n1, ..) = t in
   (n1, n6, n3, y7)
 [%%expect.type {|
-
+- : int * int * int * int
 |}]
 
 let _ =
   let (~x4, ~x1, ~x11, ~x5, ..) = t in
   (x1, x4, x5, x11)
 [%%expect.type {|
-
+- : int * int * int * int
 |}]
 
 let _ =
@@ -625,7 +624,7 @@ let _ =
   in
   (n1, n2, n3, n4, n5, n6, n7, n8, n9, n10, n11)
 [%%expect.type {|
-
+- : int * int * int * int * int * int * int * int * int * int * int
 |}]
 
 let _ =
@@ -635,7 +634,7 @@ let _ =
   in
   (n1, n2, n3, n4, n5, n6, n7, n8, n9, n10, n11)
 [%%expect.type {|
-
+- : int * int * int * int * int * int * int * int * int * int * int
 |}]
 
 let _ =
@@ -645,5 +644,5 @@ let _ =
   in
   (n1, n2, n3, n4, n5, n6, n7, n8, n9, n10, n11)
 [%%expect.type {|
-
+- : int * int * int * int * int * int * int * int * int * int * int
 |}]

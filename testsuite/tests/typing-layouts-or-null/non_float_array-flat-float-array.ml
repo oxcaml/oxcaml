@@ -13,7 +13,6 @@
 
 let mk_gen (x : 'a) = [| x |]
 [%%expect.type {|
-
 val mk_gen : ('a : value_maybe_null). 'a -> 'a array
 |}]
 

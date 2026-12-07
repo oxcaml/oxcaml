@@ -15,47 +15,70 @@ open Stdlib_upstream_compatible
 type t1 : float64 & value
 type t2 = #(string * float# * int)
 type t2 = #{ s : string; f : float#; i : int }
-[%%expect.error {|
-Line 3, characters 5-31:
-3 | open Stdlib_upstream_compatible
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Unbound module "Stdlib_upstream_compatible"
+[%%expect.type {|
+type t1 : float64 & value
+type t2 = #(string * float# * int)
+type t2 = #{ s : string; f : float#; i : int; }
 |}]
 
 (* You can put unboxed and normal products inside unboxed products *)
 type t3 : value & (bits64 & (value & float32))
 type t4 = #(string * #(int * (bool * int) * char option))
+[%%expect.type {|
+type t3 : value & (bits64 & (value & float32))
+type t4 = #(string * #(int * (bool * int) * char option))
+|}]
 
 type t4_inner2 = #{ b : bool; i : int }
 type t4_inner = #{ i : int; t4_inner2 : t4_inner2; co : char option }
 type t4 = #{ s : string; t4_inner : t4_inner }
+[%%expect.type {|
+type t4_inner2 = #{ b : bool; i : int; }
+type t4_inner = #{ i : int; t4_inner2 : t4_inner2; co : char option; }
+type t4 = #{ s : string; t4_inner : t4_inner; }
+|}]
 
 (* As well as (now) tuples as well *)
 type t5 = string * #(string * bool)
+[%%expect.type {|
+type t5 = string * #(string * bool)
+|}]
 
 type t6_inner = #{ s : string; b : bool }
 type t6 = string * t6_inner
+[%%expect.type {|
+type t6_inner = #{ s : string; b : bool; }
+type t6 = string * t6_inner
+|}]
 
 (********************************************)
 (* Test 2: Simple kind annotations on types *)
 
 type t1 : float64 & value = #(float# * bool)
 type t2 : value & (float64 & value) = #(string option * t1)
+[%%expect.type {|
+type t1 = #(float# * bool)
+type t2 = #(string option * t1)
+|}]
 
 type t1 : float64 & value = #{ f : float#; b : bool }
 type t2 : value & (float64 & value) = #{ so : string option ; t1 : t1 }
+[%%expect.type {|
+type t1 = #{ f : float#; b : bool; }
+type t2 = #{ so : string option; t1 : t1; }
+|}]
 
 type t2_wrong : value & float64 & value = #(string option * t1)
 [%%expect.error {|
-Line 23, characters 0-63:
-23 | type t2_wrong : value & float64 & value = #(string option * t1)
-     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 1, characters 0-63:
+1 | type t2_wrong : value & float64 & value = #(string option * t1)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The layout of type "#(string option * t1)" is
            value non_float & (float64 & value non_pointer)
          because it is an unboxed tuple.
        But the layout of type "#(string option * t1)" must be a sublayout of
            value & float64 & value
-         because of the definition of t2_wrong at line 23, characters 0-63.
+         because of the definition of t2_wrong at line 1, characters 0-63.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
@@ -80,23 +103,34 @@ Error: The layout of type "t2_wrong" is
 type ('a : value & bits64) t3 = 'a
 type t4 = #(int * int64_u) t3
 type t5 = t4 t3
+[%%expect.type {|
+type ('a : value & bits64) t3 = 'a
+type t4 = #(int * int64_u) t3
+type t5 = t4 t3
+|}]
 
 type ('a : value & bits64) t3 = 'a
 type t4_inner = #{ i : int; i64 : int64_u }
 type t4 = t4_inner t3
 type t5 = t4 t3
+[%%expect.type {|
+type ('a : value & bits64) t3 = 'a
+type t4_inner = #{ i : int; i64 : int64_u; }
+type t4 = t4_inner t3
+type t5 = t4 t3
+|}]
 
 type t4_wrong = #(int * int) t3
 [%%expect.error {|
-Line 10, characters 16-28:
-10 | type t4_wrong = #(int * int) t3
-                     ^^^^^^^^^^^^
+Line 1, characters 16-28:
+1 | type t4_wrong = #(int * int) t3
+                    ^^^^^^^^^^^^
 Error: This type "#(int * int)" should be an instance of type
          "('a : value & bits64)"
        The layout of #(int * int) is value non_pointer & value non_pointer
          because it is an unboxed tuple.
        But the layout of #(int * int) must be a sublayout of value & bits64
-         because of the definition of t3 at line 5, characters 0-34.
+         because of the definition of t3 at line 1, characters 0-34.
        Note: The layout of immediate is value non_pointer.
 |}]
 (* CR layouts v7.1: The above error should identify the component of the product
@@ -113,20 +147,27 @@ Error: This type "t4_wrong_inner" should be an instance of type
        The layout of t4_wrong_inner is value non_pointer & value non_pointer
          because of the definition of t4_wrong_inner at line 1, characters 0-45.
        But the layout of t4_wrong_inner must be a sublayout of value & bits64
-         because of the definition of t3 at line 5, characters 0-34.
+         because of the definition of t3 at line 1, characters 0-34.
        Note: The layout of immediate is value non_pointer.
+|}]
+[%%expect.type {|
+type t4_wrong_inner = #{ i1 : int; i2 : int; }
 |}]
 
 
 (* some mutually recusive types *)
 type ('a : value & bits64) t6 = 'a t7
 and 'a t7 = { x : 'a t6 }
+[%%expect.type {|
+type ('a : value & bits64) t6 = 'a t7
+and ('a : value & bits64) t7 = { x : 'a t6; }
+|}]
 
 type t9 = #(int * int64_u) t7
 type t10 = bool t6
 [%%expect.error {|
-Line 5, characters 11-15:
-5 | type t10 = bool t6
+Line 2, characters 11-15:
+2 | type t10 = bool t6
                ^^^^
 Error: This type "bool" should be an instance of type "('a : value & bits64)"
        The layout of bool is value non_pointer
@@ -135,16 +176,23 @@ Error: This type "bool" should be an instance of type "('a : value & bits64)"
          because of the definition of t6 at line 1, characters 0-37.
        Note: The layout of immediate is value non_pointer.
 |}]
+[%%expect.type {|
+type t9 = #(int * int64_u) t7
+|}]
 
 type ('a : value & bits64) t6 = 'a t7
 and 'a t7 = { x : 'a t6 }
+[%%expect.type {|
+type ('a : value & bits64) t6 = 'a t7
+and ('a : value & bits64) t7 = { x : 'a t6; }
+|}]
 
 type t9_record = #{ i : int; i64 : int64_u }
 type t9 = t9_record t7
 type t10 = bool t6
 [%%expect.error {|
-Line 6, characters 11-15:
-6 | type t10 = bool t6
+Line 3, characters 11-15:
+3 | type t10 = bool t6
                ^^^^
 Error: This type "bool" should be an instance of type "('a : value & bits64)"
        The layout of bool is value non_pointer
@@ -152,6 +200,10 @@ Error: This type "bool" should be an instance of type "('a : value & bits64)"
        But the layout of bool must be a sublayout of value & bits64
          because of the definition of t6 at line 1, characters 0-37.
        Note: The layout of immediate is value non_pointer.
+|}]
+[%%expect.type {|
+type t9_record = #{ i : int; i64 : int64_u; }
+type t9 = t9_record t7
 |}]
 
 type ('a : value & bits64) t6_wrong = 'a t7_wrong
@@ -198,9 +250,17 @@ Error:
    matter) *)
 type 'a t11 = 'a t12
 and ('a : value & bits64) t12 = { x : 'a t11 }
+[%%expect.type {|
+type ('a : value & bits64) t11 = 'a t12
+and ('a : value & bits64) t12 = { x : 'a t11; }
+|}]
 
 type 'a t11 = 'a t12
 and ('a : value & bits64) t12 = { x : 'a t11 }
+[%%expect.type {|
+type ('a : value & bits64) t11 = 'a t12
+and ('a : value & bits64) t12 = { x : 'a t11; }
+|}]
 
 (* You can make a universal variable have a product layout, but you have to ask
    for it *)
@@ -211,15 +271,20 @@ let f_uvar_ok : 'a -> 'a t = fun x -> x
 
 let f_uvar_bad : 'a . 'a -> 'a t = fun x -> x
 [%%expect.error {|
-Line 14, characters 28-30:
-14 | let f_uvar_bad : 'a . 'a -> 'a t = fun x -> x
-                                 ^^
+Line 6, characters 28-30:
+6 | let f_uvar_bad : 'a . 'a -> 'a t = fun x -> x
+                                ^^
 Error: This type "('a : value)" should be an instance of type
          "('b : float64 & value)"
        The layout of 'a is value
          because it is or unifies with an unannotated universal variable.
        But the layout of 'a must overlap with float64 & value
-         because of the definition of t at line 9, characters 0-34.
+         because of the definition of t at line 1, characters 0-34.
+|}]
+[%%expect.type {|
+type ('a : float64 & value) t = 'a
+val f_uvar_good : ('a : float64 & value). 'a -> 'a t
+val f_uvar_ok : ('a : float64 & value). 'a -> 'a t
 |}]
 
 (*********************************************************************)
@@ -229,6 +294,12 @@ type t1 = #(int * bool) -> #(int * float# * #(int64_u * string option))
 type t2 : value & float64
 type t3 : value & (float64 & immediate) & float64
 type t4 = t2 -> (t3 -> t3) -> t2
+[%%expect.type {|
+type t1 = #(int * bool) -> #(int * float# * #(int64_u * string option))
+type t2 : value & float64
+type t3 : value & (float64 & value non_pointer) & float64
+type t4 = t2 -> (t3 -> t3) -> t2
+|}]
 
 let f_make_an_unboxed_tuple (x : string) (y : float#) = #(y, x)
 
@@ -239,23 +310,31 @@ let f_pull_apart_an_unboxed_tuple (x : #(string * #(float# * float#))) =
       Float_u.mul f1 f2
     else
       Float_u.add f1 f2
-[%%expect.error {|
-Line 12, characters 6-13:
-12 |       Float_u.mul f1 f2
-           ^^^^^^^
-Error: Unbound module "Float_u"
-Hint:    Did you mean "Float"?
+[%%expect.type {|
+val f_make_an_unboxed_tuple : string -> float# -> #(float# * string)
+val f_pull_apart_an_unboxed_tuple :
+  #(string * #(float# * float#)) -> Stdlib_upstream_compatible.Float_u.t
 |}]
 
 let f_mix_up_an_unboxed_tuple x =
   let #(a, b, #(c, #(d, e)), f) = x in
   #(b, #(c, (f, e)), a, d)
+[%%expect.type {|
+val f_mix_up_an_unboxed_tuple :
+  #('a * 'b * #('c * #('d * 'e)) * 'f) -> #('b * #('c * ('f * 'e)) * 'a * 'd)
+|}]
 
 let f_take_a_few_unboxed_tuples x1 x2 x3 x4 x5 =
   let #(a, b) = x1 in
   let #(d, e) = x3 in
   let #(g, h) = x5 in
   #(h, g, x4, e, d, x2, b, a)
+[%%expect.type {|
+val f_take_a_few_unboxed_tuples :
+  #('a * 'b) ->
+  'c ->
+  #('d * 'e) -> 'f -> #('g * 'h) -> #('h * 'g * 'f * 'e * 'd * 'c * 'b * 'a)
+|}]
 
 (* Unboxed records version of the same test *)
 
@@ -263,6 +342,12 @@ type t1_left = #{ i : int; b : bool }
 type t1_right_inner = #{ i64 : int64_u; so : string option }
 type t1_right = #{ i : int; f : float#; inner : t1_right_inner }
 type t1 = t1_left -> t1_right
+[%%expect.type {|
+type t1_left = #{ i : int; b : bool; }
+type t1_right_inner = #{ i64 : int64_u; so : string option; }
+type t1_right = #{ i : int; f : float#; inner : t1_right_inner; }
+type t1 = t1_left -> t1_right
+|}]
 
 type make_record_result = #{ f : float#; s : string }
 let f_make_an_unboxed_record (x : string) (y : float#) = #{ f = y; s = x }
@@ -276,12 +361,13 @@ let f_pull_apart_an_unboxed_record (x : t) =
       Float_u.mul f1 f2
     else
       Float_u.add f1 f2
-[%%expect.error {|
-Line 27, characters 6-13:
-27 |       Float_u.mul f1 f2
-           ^^^^^^^
-Error: Unbound module "Float_u"
-Hint:    Did you mean "Float"?
+[%%expect.type {|
+type make_record_result = #{ f : float#; s : string; }
+val f_make_an_unboxed_record : string -> float# -> make_record_result
+type inner = #{ f1 : float#; f2 : float#; }
+type t = #{ s : string; inner : inner; }
+val f_pull_apart_an_unboxed_record :
+  t -> Stdlib_upstream_compatible.Float_u.t
 |}]
 
 
@@ -321,6 +407,45 @@ module F(X : S) = struct
     let #{ g; h } = x5 in
     #{ h = h; g2 = g; x4 = x4; e2 = e; d = d; x2 = x2; b = b; a2 = a }
 end
+[%%expect.type {|
+module type S =
+  sig type a type b type c type d type e type f type g type h end
+module F :
+  functor (X : S) ->
+    sig
+      type a = X.a
+      type b = X.b
+      type c = X.c
+      type d = X.d
+      type e = X.e
+      type f = X.f
+      type g = X.g
+      type h = X.h
+      type mix_input_inner2 = #{ d : d; e : e; }
+      type mix_input_inner = #{ c : c; inner2 : mix_input_inner2; }
+      type mix_input = #{ a : a; b : b; inner : mix_input_inner; f : f; }
+      type mix_output_inner2 = #{ f : f; e : e; }
+      type mix_output_inner = #{ c : c; inner2 : mix_output_inner2; }
+      type mix_output = #{ b : b; inner : mix_output_inner; a : a; d : d; }
+      val f_mix_up_an_unboxed_record : mix_input -> mix_output
+      type take_few_input1 = #{ a : a; b : b; }
+      type take_few_input3 = #{ d : d; e : e; }
+      type take_few_input5 = #{ g : g; h : h; }
+      type take_few_output = #{
+        h : h;
+        g2 : g;
+        x4 : f;
+        e2 : e;
+        d : d;
+        x2 : c;
+        b : b;
+        a2 : a;
+      }
+      val f_take_a_few_unboxed_records :
+        take_few_input1 ->
+        c -> take_few_input3 -> f -> take_few_input5 -> take_few_output
+    end
+|}]
 
 (***************************************************************************)
 (* Test 4: Unboxed products can go in blocks that are nominally typed, and the
@@ -328,9 +453,9 @@ end
 
 type poly_var_type = [ `Foo of #(int * bool) ]
 [%%expect.error {|
-Line 42, characters 31-44:
-42 | type poly_var_type = [ `Foo of #(int * bool) ]
-                                    ^^^^^^^^^^^^^
+Line 1, characters 31-44:
+1 | type poly_var_type = [ `Foo of #(int * bool) ]
+                                   ^^^^^^^^^^^^^
 Error: Polymorphic variant constructor argument types must have layout value.
        The layout of "#(int * bool)" is value non_pointer & value non_pointer
          because it is an unboxed tuple.
@@ -354,28 +479,49 @@ Error: This expression has type "#('a * 'b)"
 |}]
 
 type tuple_type = (int * #(bool * float#))
+[%%expect.type {|
+type tuple_type = int * #(bool * float#)
+|}]
 
 let tuple_term = ("hi", #(1, 2))
+[%%expect.type {|
+val tuple_term : string * #(int * int)
+|}]
 
 type record = { x : #(int * bool) }
+[%%expect.type {|
+type record = { x : #(int * bool); }
+|}]
 
 type inlined_record = A of { x : #(int * bool) }
+[%%expect.type {|
+type inlined_record = A of { x : #(int * bool); }
+|}]
 
 type variant = A of #(int * bool)
+[%%expect.type {|
+type variant = A of #(int * bool)
+|}]
 
 module type S = sig
   val x : #(int * bool)
 end
+[%%expect.type {|
+module type S = sig val x : #(int * bool) end
+|}]
 
 module M = struct
   let x = #(1, 2)
 end
+[%%expect.type {|
+module M : sig val x : #(int * int) end
+|}]
 
 type object_type = < x : #(int * bool) >
 [%%expect.error {|
-Line 19, characters 21-38:
-19 | type object_type = < x : #(int * bool) >
-                          ^^^^^^^^^^^^^^^^^
+Line 1, characters 21-38:
+1 | type object_type = < x : #(int * bool) >
+                         ^^^^^^^^^^^^^^^^^
 Error: Object field types must have layout value.
        The layout of "#(int * bool)" is value non_pointer & value non_pointer
          because it is an unboxed tuple.
@@ -447,6 +593,9 @@ Error: Polymorphic variant constructor argument types must have layout value.
          because it's the type of the field of a polymorphic variant.
        Note: The layout of immediate is value non_pointer.
 |}]
+[%%expect.type {|
+type poly_var_inner = #{ i : int; b : bool; }
+|}]
 
 type poly_var_term_record = #{ i : int; i2 : int }
 let poly_var_term = `Foo #{ i = 1; i2 = 2 }
@@ -463,58 +612,78 @@ Error: This expression has type "poly_var_term_record"
          because it's the type of the field of a polymorphic variant.
        Note: The layout of immediate is value non_pointer.
 |}]
+[%%expect.type {|
+type poly_var_term_record = #{ i : int; i2 : int; }
+|}]
 
 type record_inner = #{ b : bool; f : float# }
 type tuple_type = (int * record_inner)
+[%%expect.type {|
+type record_inner = #{ b : bool; f : float#; }
+type tuple_type = int * record_inner
+|}]
 
 type record = #{ i : int; i2 : int }
 let tuple_term = ("hi", #{ i = 1; i2 = 2 })
+[%%expect.type {|
+type record = #{ i : int; i2 : int; }
+val tuple_term : string * record
+|}]
 
 type record_inner = #{ i : int; b : bool }
 type record = { x : record_inner }
-[%%expect.error {|
-Line 8, characters 0-34:
-8 | type record = { x : record_inner }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "record/2" by "record/3".
-Line 4, characters 0-36:
-4 | type record = #{ i : int; i2 : int }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Type "record/2" came from this include.
-Line 5, characters 4-14:
-5 | let tuple_term = ("hi", #{ i = 1; i2 = 2 })
-        ^^^^^^^^^^
-  The value "tuple_term" has no valid type if "record/2" is shadowed.
+[%%expect.type {|
+type record_inner = #{ i : int; b : bool; }
+type record = { x : record_inner; }
 |}]
 
 type inlined_inner = #{ i : int; b : bool }
 type inlined_record = A of { x : inlined_inner }
+[%%expect.type {|
+type inlined_inner = #{ i : int; b : bool; }
+type inlined_record = A of { x : inlined_inner; }
+|}]
 
 type variant_inner = #{ i : int; b : bool }
 type variant = A of variant_inner
+[%%expect.type {|
+type variant_inner = #{ i : int; b : bool; }
+type variant = A of variant_inner
+|}]
 
 type sig_inner = #{ i : int; b : bool }
 module type S = sig
   val x : sig_inner
 end
+[%%expect.type {|
+type sig_inner = #{ i : int; b : bool; }
+module type S = sig val x : sig_inner end
+|}]
 
 type m_record = #{ i1 : int; i2 : int }
 module M = struct
   let x = #{ i1 = 1; i2 = 2 }
 end
+[%%expect.type {|
+type m_record = #{ i1 : int; i2 : int; }
+module M : sig val x : m_record end
+|}]
 
 type object_inner = #{ i : int; b : bool }
 type object_type = < x : object_inner >
 [%%expect.error {|
-Line 18, characters 21-37:
-18 | type object_type = < x : object_inner >
-                          ^^^^^^^^^^^^^^^^
+Line 2, characters 21-37:
+2 | type object_type = < x : object_inner >
+                         ^^^^^^^^^^^^^^^^
 Error: Object field types must have layout value.
        The layout of "object_inner" is value non_pointer & value non_pointer
-         because of the definition of object_inner at line 17, characters 0-42.
+         because of the definition of object_inner at line 1, characters 0-42.
        But the layout of "object_inner" must be a value layout
          because it's the type of an object field.
        Note: The layout of immediate is value non_pointer.
+|}]
+[%%expect.type {|
+type object_inner = #{ i : int; b : bool; }
 |}]
 
 type object_term_record = #{ i1 : int; i2 : int }
@@ -529,6 +698,9 @@ Error: Variables bound in a class must have layout value.
        But the layout of x must be a value layout
          because it's the type of a class field.
        Note: The layout of immediate is value non_pointer.
+|}]
+[%%expect.type {|
+type object_term_record = #{ i1 : int; i2 : int; }
 |}]
 
 type class_record = #{ i1 : int; i2 : int }
@@ -548,6 +720,9 @@ Error: This expression has type "class_record"
          because it's the type of an object field.
        Note: The layout of immediate is value non_pointer.
 |}]
+[%%expect.type {|
+type class_record = #{ i1 : int; i2 : int; }
+|}]
 
 type capture_record = #{ x : int; y : int }
 let capture_in_object utup = object
@@ -566,6 +741,9 @@ Error: The value "utup" has type "('a : value_or_null)"
        But the layout of capture_record must be a value layout
          because it's the type of a variable captured in an object.
        Note: The layout of immediate is value non_pointer.
+|}]
+[%%expect.type {|
+type capture_record = #{ x : int; y : int; }
 |}];;
 
 (****************************************************)
@@ -575,6 +753,10 @@ class class_with_utuple_manipulating_method =
   object
     method f #(a, b) #(c, d) = #(a + c, b + d)
   end
+[%%expect.type {|
+class class_with_utuple_manipulating_method :
+  object method f : #(int * int) -> #(int * int) -> #(int * int) end
+|}]
 
 type method_input = #{ a : int; b : int }
 type method_output = #{ sum_a : int; sum_b : int }
@@ -586,6 +768,12 @@ class class_with_urecord_manipulating_method =
       let #{ a = c; b = d } = y in
       #{ sum_a = a + c; sum_b = b + d }
   end
+[%%expect.type {|
+type method_input = #{ a : int; b : int; }
+type method_output = #{ sum_a : int; sum_b : int; }
+class class_with_urecord_manipulating_method :
+  object method f : method_input -> method_input -> method_output end
+|}]
 
 (*******************************************)
 (* Test 6: Nested expansion in kind checks *)
@@ -606,6 +794,12 @@ module type S_coherence_deep' = S_coherence_deep with type t1 = float#
 module F(X : S_coherence_deep') = struct
   type r : value & float64 = X.t2
 end
+[%%expect.type {|
+module type S_coherence_deep = sig type t1 : any type t2 = #(int * t1) end
+module type S_coherence_deep' =
+  sig type t1 = float# type t2 = #(int * t1) end
+module F : functor (X : S_coherence_deep') -> sig type r = X.t2 end
+|}]
 
 module type S_coherence_deeper = sig
   type t1 : any
@@ -619,6 +813,23 @@ module type S_coherence_deeper' = S_coherence_deeper with type t1 = float#
 module F(X : S_coherence_deeper') = struct
   type r : float64 & ((value & float64) & value & bits64) & value = X.t4
 end
+[%%expect.type {|
+module type S_coherence_deeper =
+  sig
+    type t1 : any
+    type t2 = #(int * t1)
+    type t3 = #(t2 * bool * int64_u)
+    type t4 = #(float# * t3 * int)
+  end
+module type S_coherence_deeper' =
+  sig
+    type t1 = float#
+    type t2 = #(int * t1)
+    type t3 = #(t2 * bool * int64_u)
+    type t4 = #(float# * t3 * int)
+  end
+module F : functor (X : S_coherence_deeper') -> sig type r = X.t4 end
+|}]
 
 (* Like the above, but hitting the nested expansion case in
    [constrain_type_jkind] *)
@@ -635,6 +846,16 @@ type ('a : value & float64) t_constraint
 module F(X : S_constrain_type_jkind_deep') = struct
   type r = X.t2 t_constraint
 end
+[%%expect.type {|
+module type S_constrain_type_jkind_deep =
+  sig type t1 : any type t2 = #(int * t1) end
+module type S_constrain_type_jkind_deep' =
+  sig type t1 = float# type t2 = #(int * t1) end
+type ('a : value & float64) t_constraint
+module F :
+  functor (X : S_constrain_type_jkind_deep') ->
+    sig type r = X.t2 t_constraint end
+|}]
 
 module type S_constrain_type_jkind_deeper = sig
   type t1 : any
@@ -651,40 +872,77 @@ type ('a : float64 & ((value & float64) & value & bits64) & value) t_constraint
 module F(X : S_constrain_type_jkind_deeper') = struct
   type r = X.t4 t_constraint
 end
+[%%expect.type {|
+module type S_constrain_type_jkind_deeper =
+  sig
+    type t1 : any
+    type t2 = #(int * t1)
+    type t3 = #(t2 * bool * int64_u)
+    type t4 = #(float# * t3 * int)
+  end
+module type S_constrain_type_jkind_deeper' =
+  sig
+    type t1 = float#
+    type t2 = #(int * t1)
+    type t3 = #(t2 * bool * int64_u)
+    type t4 = #(float# * t3 * int)
+  end
+type ('a : float64 & ((value & float64) & value & bits64) & value)
+     t_constraint
+module F :
+  functor (X : S_constrain_type_jkind_deeper') ->
+    sig type r = X.t4 t_constraint end
+|}]
 
 module type S_coherence_deep = sig
   type t1 : any
   type t2 = #{ i : int; t1 : t1 }
 end
+[%%expect.type {|
+module type S_coherence_deep =
+  sig type t1 : any type t2 = #{ i : int; t1 : t1; } end
+|}]
 
 module type S_coherence_deep = sig
   type t1 : any
   type t2 = { t1 : t1 } [@@unboxed]
 end
+[%%expect.type {|
+module type S_coherence_deep =
+  sig type t1 : any type t2 = { t1 : t1; } [@@unboxed] end
+|}]
 
 (*************************************************)
 (* Test 7: modal kinds for unboxed product types *)
 
 let f_external_utuple_mode_crosses_local_1
   : #(int * int) @ local -> #(int * int) = fun x -> x
+[%%expect.type {|
+val f_external_utuple_mode_crosses_local_1 :
+  #(int * int) @ local -> #(int * int)
+|}]
 
 let f_internal_utuple_does_not_mode_cross_local_1
   : #(int * string) @ local -> #(int * string) = fun x -> x
 [%%expect.error {|
-Line 99, characters 58-59:
-99 |   : #(int * string) @ local -> #(int * string) = fun x -> x
-                                                               ^
+Line 2, characters 58-59:
+2 |   : #(int * string) @ local -> #(int * string) = fun x -> x
+                                                              ^
 Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 
 let f_external_utuple_mode_crosses_local_2
   : #(int * #(bool * int)) @ local -> #(int * #(bool * int)) = fun x -> x
+[%%expect.type {|
+val f_external_utuple_mode_crosses_local_2 :
+  #(int * #(bool * int)) @ local -> #(int * #(bool * int))
+|}]
 
 let f_internal_utuple_does_not_mode_cross_local_2
   : #(int * #(bool * string)) @ local -> #(int * #(bool * string)) = fun x -> x
 [%%expect.error {|
-Line 5, characters 78-79:
-5 |   : #(int * #(bool * string)) @ local -> #(int * #(bool * string)) = fun x -> x
+Line 2, characters 78-79:
+2 |   : #(int * #(bool * string)) @ local -> #(int * #(bool * string)) = fun x -> x
                                                                                   ^
 Error: This value is "local" to the parent region but is expected to be "global".
 |}]
@@ -692,15 +950,23 @@ Error: This value is "local" to the parent region but is expected to be "global"
 type t = #(int * int)
 let f_external_utuple_mode_crosses_local_3
   : #(int * #(t * int)) @ local -> #(int * #(t * int)) = fun x -> x
+[%%expect.type {|
+type t = #(int * int)
+val f_external_utuple_mode_crosses_local_3 :
+  #(int * #(t * int)) @ local -> #(int * #(t * int))
+|}]
 
 type t = #(string * int)
 let f_internal_utuple_does_not_mode_cross_local_3
   : #(int * #(t * bool)) @ local -> #(int * #(t * bool)) = fun x -> x
 [%%expect.error {|
-Line 7, characters 68-69:
-7 |   : #(int * #(t * bool)) @ local -> #(int * #(t * bool)) = fun x -> x
+Line 3, characters 68-69:
+3 |   : #(int * #(t * bool)) @ local -> #(int * #(t * bool)) = fun x -> x
                                                                         ^
 Error: This value is "local" to the parent region but is expected to be "global".
+|}]
+[%%expect.type {|
+type t = #(string * int)
 |}]
 
 (* Unboxed records version of the same test *)
@@ -708,31 +974,49 @@ Error: This value is "local" to the parent region but is expected to be "global"
 type local_cross1 = #{ i1 : int; i2 : int }
 let f_external_urecord_mode_crosses_local_1
   : local_cross1 @ local -> local_cross1 = fun x -> x
+[%%expect.type {|
+type local_cross1 = #{ i1 : int; i2 : int; }
+val f_external_urecord_mode_crosses_local_1 :
+  local_cross1 @ local -> local_cross1
+|}]
 
 type local_nocross1 = #{ i : int; s : string }
 let f_internal_urecord_does_not_mode_cross_local_1
   : local_nocross1 @ local -> local_nocross1 = fun x -> x
 [%%expect.error {|
-Line 7, characters 56-57:
-7 |   : local_nocross1 @ local -> local_nocross1 = fun x -> x
+Line 3, characters 56-57:
+3 |   : local_nocross1 @ local -> local_nocross1 = fun x -> x
                                                             ^
 Error: This value is "local" to the parent region but is expected to be "global".
+|}]
+[%%expect.type {|
+type local_nocross1 = #{ i : int; s : string; }
 |}]
 
 type local_cross2_inner = #{ b : bool; i : int }
 type local_cross2 = #{ i : int; inner : local_cross2_inner }
 let f_external_urecord_mode_crosses_local_2
   : local_cross2 @ local -> local_cross2 = fun x -> x
+[%%expect.type {|
+type local_cross2_inner = #{ b : bool; i : int; }
+type local_cross2 = #{ i : int; inner : local_cross2_inner; }
+val f_external_urecord_mode_crosses_local_2 :
+  local_cross2 @ local -> local_cross2
+|}]
 
 type local_nocross2_inner = #{ b : bool; s : string }
 type local_nocross2 = #{ i : int; inner : local_nocross2_inner }
 let f_internal_urecord_does_not_mode_cross_local_2
   : local_nocross2 @ local -> local_nocross2 = fun x -> x
 [%%expect.error {|
-Line 9, characters 56-57:
-9 |   : local_nocross2 @ local -> local_nocross2 = fun x -> x
+Line 4, characters 56-57:
+4 |   : local_nocross2 @ local -> local_nocross2 = fun x -> x
                                                             ^
 Error: This value is "local" to the parent region but is expected to be "global".
+|}]
+[%%expect.type {|
+type local_nocross2_inner = #{ b : bool; s : string; }
+type local_nocross2 = #{ i : int; inner : local_nocross2_inner; }
 |}]
 
 type t = #{ i1 : int; i2 : int }
@@ -740,6 +1024,13 @@ type local_cross3_inner = #{ t : t; i : int }
 type local_cross3 = #{ i : int; inner : local_cross3_inner }
 let f_external_urecord_mode_crosses_local_3
   : local_cross3 @ local -> local_cross3 = fun x -> x
+[%%expect.type {|
+type t = #{ i1 : int; i2 : int; }
+type local_cross3_inner = #{ t : t; i : int; }
+type local_cross3 = #{ i : int; inner : local_cross3_inner; }
+val f_external_urecord_mode_crosses_local_3 :
+  local_cross3 @ local -> local_cross3
+|}]
 
 type t = #{ s : string; i : int }
 type local_nocross3_inner = #{ t : t; b : bool }
@@ -747,10 +1038,15 @@ type local_nocross3 = #{ i : int; inner : local_nocross3_inner }
 let f_internal_urecord_does_not_mode_cross_local_3
   : local_nocross3 @ local -> local_nocross3 = fun x -> x
 [%%expect.error {|
-Line 11, characters 56-57:
-11 |   : local_nocross3 @ local -> local_nocross3 = fun x -> x
-                                                             ^
+Line 5, characters 56-57:
+5 |   : local_nocross3 @ local -> local_nocross3 = fun x -> x
+                                                            ^
 Error: This value is "local" to the parent region but is expected to be "global".
+|}]
+[%%expect.type {|
+type t = #{ s : string; i : int; }
+type local_nocross3_inner = #{ t : t; b : bool; }
+type local_nocross3 = #{ i : int; inner : local_nocross3_inner; }
 |}]
 
 (****************************************************)
@@ -759,29 +1055,45 @@ Error: This value is "local" to the parent region but is expected to be "global"
 type t : float64 & float64 mod global
 let f_external_kind_annot_mode_crosses_local_1
   : t @ local -> t = fun x -> x
+[%%expect.type {|
+type t : float64 mod global & float64 mod global
+val f_external_kind_annot_mode_crosses_local_1 : t @ local -> t
+|}]
 
 type t : float64 & value
 let f_internal_kind_annot_does_not_mode_cross_local_1
   : t @ local -> t = fun x -> x
 [%%expect.error {|
-Line 7, characters 30-31:
-7 |   : t @ local -> t = fun x -> x
+Line 3, characters 30-31:
+3 |   : t @ local -> t = fun x -> x
                                   ^
 Error: This value is "local" to the parent region but is expected to be "global".
+|}]
+[%%expect.type {|
+type t : float64 & value
 |}]
 
 type t : immediate & ((float64 mod global) & immediate)
 let f_external_kind_annot_mode_crosses_local_2
   : t @ local -> t = fun x -> x
+[%%expect.type {|
+type t
+  : value non_pointer mod global
+    & (float64 mod global & value non_pointer mod global)
+val f_external_kind_annot_mode_crosses_local_2 : t @ local -> t
+|}]
 
 type t : immediate & (value & float64)
 let f_internal_kind_annot_does_not_mode_cross_local_2
   : t @ local -> t = fun x -> x
 [%%expect.error {|
-Line 7, characters 30-31:
-7 |   : t @ local -> t = fun x -> x
+Line 3, characters 30-31:
+3 |   : t @ local -> t = fun x -> x
                                   ^
 Error: This value is "local" to the parent region but is expected to be "global".
+|}]
+[%%expect.type {|
+type t : value non_pointer & (value & float64)
 |}]
 
 (*********************)
@@ -799,11 +1111,16 @@ type t_product : value & value
 type t_product_3 : value & value & value
 
 external ext_tuple_arg : #(int * bool) -> int = "foo" "bar"
+[%%expect.type {|
+type t_product : value & value
+type t_product_3 : value & value & value
+external ext_tuple_arg : #(int * bool) -> int = "foo" "bar"
+|}]
 
 external ext_tuple_arg_with_attr_u : (#(int * bool) [@unboxed]) -> int = "foo"
 [%%expect.error {|
-Line 6, characters 38-51:
-6 | external ext_tuple_arg_with_attr_u : (#(int * bool) [@unboxed]) -> int = "foo"
+Line 1, characters 38-51:
+1 | external ext_tuple_arg_with_attr_u : (#(int * bool) [@unboxed]) -> int = "foo"
                                           ^^^^^^^^^^^^^
 Error: Don't know how to unbox this type.
        Only "float", "int8", "int16", "int32", "int64", "nativeint", vector primitives, and
@@ -820,13 +1137,19 @@ Error: Don't know how to untag this type. Only "int", and
 |}]
 
 external ext_product_arg : t_product -> int = "foo" "bar"
+[%%expect.type {|
+external ext_product_arg : t_product -> int = "foo" "bar"
+|}]
 
 external ext_product_arg_3 : t_product_3 -> int = "foo" "bar"
+[%%expect.type {|
+external ext_product_arg_3 : t_product_3 -> int = "foo" "bar"
+|}]
 
 external ext_product_arg_with_attr_u : (t_product [@unboxed]) -> int = "foo"
 [%%expect.error {|
-Line 5, characters 40-49:
-5 | external ext_product_arg_with_attr_u : (t_product [@unboxed]) -> int = "foo"
+Line 1, characters 40-49:
+1 | external ext_product_arg_with_attr_u : (t_product [@unboxed]) -> int = "foo"
                                             ^^^^^^^^^
 Error: Don't know how to unbox this type.
        Only "float", "int8", "int16", "int32", "int64", "nativeint", vector primitives, and
@@ -843,16 +1166,26 @@ Error: Don't know how to untag this type. Only "int", and
 |}]
 
 external ext_tuple_return : int -> #(int * bool) = "foo" "bar"
+[%%expect.type {|
+external ext_tuple_return : int -> #(int * bool) = "foo" "bar"
+|}]
 
 external ext_triple_return : int -> #(int * bool * string) = "foo" "bar"
+[%%expect.type {|
+external ext_triple_return : int -> #(int * bool * string) = "foo" "bar"
+|}]
 
 external ext_nested_tuple_return : int -> #(int * #(int * bool)) = "foo" "bar"
+[%%expect.type {|
+external ext_nested_tuple_return : int -> #(int * #(int * bool)) = "foo"
+  "bar"
+|}]
 
 external ext_tuple_return_with_attr_u :
   int -> (#(int * bool) [@unboxed]) = "foo"
 [%%expect.error {|
-Line 8, characters 10-23:
-8 |   int -> (#(int * bool) [@unboxed]) = "foo"
+Line 2, characters 10-23:
+2 |   int -> (#(int * bool) [@unboxed]) = "foo"
               ^^^^^^^^^^^^^
 Error: Don't know how to unbox this type.
        Only "float", "int8", "int16", "int32", "int64", "nativeint", vector primitives, and
@@ -871,13 +1204,19 @@ Error: Don't know how to untag this type. Only "int", and
 
 
 external ext_product_return : int -> t_product = "foo" "bar"
+[%%expect.type {|
+external ext_product_return : int -> t_product = "foo" "bar"
+|}]
 
 external ext_product_return_3 : int -> t_product_3 = "foo" "bar"
+[%%expect.type {|
+external ext_product_return_3 : int -> t_product_3 = "foo" "bar"
+|}]
 
 external ext_product_return_with_attr_u : int -> (t_product [@unboxed]) = "foo"
 [%%expect.error {|
-Line 5, characters 50-59:
-5 | external ext_product_return_with_attr_u : int -> (t_product [@unboxed]) = "foo"
+Line 1, characters 50-59:
+1 | external ext_product_return_with_attr_u : int -> (t_product [@unboxed]) = "foo"
                                                       ^^^^^^^^^
 Error: Don't know how to unbox this type.
        Only "float", "int8", "int16", "int32", "int64", "nativeint", vector primitives, and
@@ -898,29 +1237,47 @@ external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity"
 let sum =
   let #(x,y) = id #(1,2) in
   x + y
+[%%expect.type {|
+external id : ('a : any). 'a -> 'a = "%identity" [@@layout_poly]
+val sum : int
+|}]
 
 let sum =
   let #(x,y,z) = id #(1,2,3) in
   x + y + z
+[%%expect.type {|
+val sum : int
+|}]
 
 (* Unboxed records version of the same test *)
 
 type ext_record_arg_record = #{ i : int; b : bool }
 external ext_record_arg : ext_record_arg_record -> int = "foo" "bar"
+[%%expect.type {|
+type ext_record_arg_record = #{ i : int; b : bool; }
+external ext_record_arg : ext_record_arg_record -> int = "foo" "bar"
+|}]
 
 type ext_record_arg_record_3 = #{ i : int; b : bool; s : string }
 external ext_record_arg_3 : ext_record_arg_record_3 -> int = "foo" "bar"
+[%%expect.type {|
+type ext_record_arg_record_3 = #{ i : int; b : bool; s : string; }
+external ext_record_arg_3 : ext_record_arg_record_3 -> int = "foo" "bar"
+|}]
 
 type ext_record_arg_attr_record = #{ i : int; b : bool }
 external ext_record_arg_with_attr_u :
   (ext_record_arg_attr_record [@unboxed]) -> int = "foo"
 [%%expect.error {|
-Line 21, characters 3-29:
-21 |   (ext_record_arg_attr_record [@unboxed]) -> int = "foo"
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 3, characters 3-29:
+3 |   (ext_record_arg_attr_record [@unboxed]) -> int = "foo"
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Don't know how to unbox this type.
        Only "float", "int8", "int16", "int32", "int64", "nativeint", vector primitives, and
        the corresponding unboxed types can be marked unboxed.
+|}]
+[%%expect.type {|
+type ext_record_arg_attr_record = #{ i : int; b : bool; }
 |}]
 
 external ext_record_arg_with_attr_t :
@@ -935,26 +1292,45 @@ Error: Don't know how to untag this type. Only "int", and
 
 type t = #{ i : int; b : bool }
 external ext_record_return : int -> t = "foo" "bar"
+[%%expect.type {|
+type t = #{ i : int; b : bool; }
+external ext_record_return : int -> t = "foo" "bar"
+|}]
 
 type t_3 = #{ i : int; b : bool; s : string }
 external ext_record_return_3 : int -> t_3 = "foo" "bar"
+[%%expect.type {|
+type t_3 = #{ i : int; b : bool; s : string; }
+external ext_record_return_3 : int -> t_3 = "foo" "bar"
+|}]
 
 type ext_record_nested = #{ x : int; y : ext_record_arg_record }
 external ext_record_neested : int -> ext_record_nested = "foo" "bar"
+[%%expect.type {|
+type ext_record_nested = #{ x : int; y : ext_record_arg_record; }
+external ext_record_neested : int -> ext_record_nested = "foo" "bar"
+|}]
 
 external error_with_multiple_hints
   : #(int * int) -> #(int * int) -> #(int * int * int)
   = "foo" "bar"
+[%%expect.type {|
+external error_with_multiple_hints :
+  #(int * int) -> #(int * int) -> #(int * int * int) = "foo" "bar"
+|}]
 
 type t = #{ i : int; b : bool }
 external ext_record_return_with_attr_u : int -> (t [@unboxed]) = "foo"
 [%%expect.error {|
-Line 15, characters 49-50:
-15 | external ext_record_return_with_attr_u : int -> (t [@unboxed]) = "foo"
-                                                      ^
+Line 2, characters 49-50:
+2 | external ext_record_return_with_attr_u : int -> (t [@unboxed]) = "foo"
+                                                     ^
 Error: Don't know how to unbox this type.
        Only "float", "int8", "int16", "int32", "int64", "nativeint", vector primitives, and
        the corresponding unboxed types can be marked unboxed.
+|}]
+[%%expect.type {|
+type t = #{ i : int; b : bool; }
 |}]
 
 external ext_record_return_with_attr_t : int -> (t [@untagged]) = "foo"
@@ -972,19 +1348,28 @@ type id_record = #{ x : int; y : int }
 let sum =
   let #{ x; y } = id #{ x = 1; y = 2 } in
   x + y
+[%%expect.type {|
+external id : ('a : any). 'a -> 'a = "%identity" [@@layout_poly]
+type id_record = #{ x : int; y : int; }
+val sum : int
+|}]
 
 type id_record_3 = #{ x : int; y : int; z : int }
 let sum =
   let #{ x; y; z } = id #{ x = 1; y = 2; z = 3 } in
   x + y + z
+[%%expect.type {|
+type id_record_3 = #{ x : int; y : int; z : int; }
+val sum : int
+|}]
 
 (* You can't smuggle an unrepresentable type into an external inside a
    product. *)
 external foo1 : ('a : any). #( string * 'a * float# ) -> int = "foo" "bar"
 [%%expect.error {|
-Line 15, characters 28-53:
-15 | external foo1 : ('a : any). #( string * 'a * float# ) -> int = "foo" "bar"
-                                 ^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 1, characters 28-53:
+1 | external foo1 : ('a : any). #( string * 'a * float# ) -> int = "foo" "bar"
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Types in an external must have a representable layout.
        The layout of #(string * 'a * float#) is
            value non_float & any & float64
@@ -1015,27 +1400,44 @@ Error: Types in an external must have a representable layout.
 (* Product arg without [@unpacked] gives a hint *)
 external ext_product_no_attr :
   #(int * bool) -> int = "foo" "bar"
+[%%expect.type {|
+external ext_product_no_attr : #(int * bool) -> int = "foo" "bar"
+|}]
 
 (* @unpacked allows product types as arguments to C stubs *)
 external ext_unpack_tuple :
   (#(int * bool) [@unpacked]) -> int = "foo" "bar"
+[%%expect.type {|
+external ext_unpack_tuple : (#(int * bool) [@unpacked]) -> int = "foo" "bar"
+|}]
 
 external ext_unpack_product :
   (t_product [@unpacked]) -> int = "foo" "bar"
+[%%expect.type {|
+external ext_unpack_product : (t_product [@unpacked]) -> int = "foo" "bar"
+|}]
 
 external ext_unpack_product_3 :
   (t_product_3 [@unpacked]) -> int = "foo" "bar"
+[%%expect.type {|
+external ext_unpack_product_3 : (t_product_3 [@unpacked]) -> int = "foo"
+  "bar"
+|}]
 
 (* @unpacked with unboxed record *)
 external ext_unpack_record :
   (ext_record_arg_record [@unpacked]) -> int = "foo" "bar"
+[%%expect.type {|
+external ext_unpack_record : (ext_record_arg_record [@unpacked]) -> int
+  = "foo" "bar"
+|}]
 
 (* @unpacked on a non-product type should error *)
 external ext_unpack_int : (int [@unpacked]) -> int = "foo" "bar"
 [%%expect.error {|
-Line 19, characters 27-30:
-19 | external ext_unpack_int : (int [@unpacked]) -> int = "foo" "bar"
-                                ^^^
+Line 1, characters 27-30:
+1 | external ext_unpack_int : (int [@unpacked]) -> int = "foo" "bar"
+                               ^^^
 Error: Don't know how to unpack this type.
        Only types with product layouts can be marked "unpacked".
 |}]
@@ -1080,6 +1482,9 @@ Error: This expression has type "#('a * 'b)"
        But the layout of #('a * 'b) must be a value layout
          because it's the type of the recursive variable x.
 |}]
+[%%expect.type {|
+val e1 : unit
+|}]
 
 let[@warning "-26"] e1 = let rec x = (1, y) and y = 42 in ()
 
@@ -1097,6 +1502,10 @@ Error: This expression has type "letrec_record"
          because it's the type of the recursive variable x.
        Note: The layout of immediate is value non_pointer.
 |}]
+[%%expect.type {|
+val e1 : unit
+type letrec_record = #{ i1 : int; i2 : int; }
+|}]
 
 (* Unboxed records of kind value are also disallowed: *)
 type letrec_record = #{ i : int }
@@ -1106,6 +1515,9 @@ Line 2, characters 21-31:
 2 | let e2 = let rec x = #{ i = y } and y = 42 in ()
                          ^^^^^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
+|}]
+[%%expect.type {|
+type letrec_record = #{ i : int; }
 |}]
 
 (* These examples motivate having a check in [type_let], because
@@ -1139,30 +1551,63 @@ Error: This expression has type "letrec_simple"
          because it's the type of the recursive variable _x.
        Note: The layout of immediate is value non_pointer.
 |}]
+[%%expect.type {|
+type letrec_simple = #{ i1 : int; i2 : int; }
+|}]
 
 (************************************************)
 (* Test 11: allowed in [@@unboxed] declarations *)
 
 type ('a : value & value) t = A of 'a [@@unboxed]
+[%%expect.type {|
+type ('a : value & value) t = A of 'a [@@unboxed]
+|}]
 
 type t = A of #(int * int) [@@unboxed]
+[%%expect.type {|
+type t = A of #(int * int) [@@unboxed]
+|}]
 
 type ('a : value & value) t = A of { x : 'a } [@@unboxed]
+[%%expect.type {|
+type ('a : value & value) t = A of { x : 'a; } [@@unboxed]
+|}]
 
 type t = A of { x : #(int * int) } [@@unboxed]
+[%%expect.type {|
+type t = A of { x : #(int * int); } [@@unboxed]
+|}]
 
 type unboxed_record = #{ i1 : int; i2 : int }
 type t = A of unboxed_record [@@unboxed]
+[%%expect.type {|
+type unboxed_record = #{ i1 : int; i2 : int; }
+type t = A of unboxed_record [@@unboxed]
+|}]
 
 type ('a : value & value) t = A of { x : 'a } [@@unboxed]
+[%%expect.type {|
+type ('a : value & value) t = A of { x : 'a; } [@@unboxed]
+|}]
 
 type unboxed_inline_record = #{ i1 : int; i2 : int }
 type t = A of { x : unboxed_inline_record } [@@unboxed]
+[%%expect.type {|
+type unboxed_inline_record = #{ i1 : int; i2 : int; }
+type t = A of { x : unboxed_inline_record; } [@@unboxed]
+|}]
 
 type unboxed_record = #{ i : int }
 type t = A of unboxed_record [@@unboxed]
+[%%expect.type {|
+type unboxed_record = #{ i : int; }
+type t = A of unboxed_record [@@unboxed]
+|}]
 
 type t = A of { x : unboxed_record } [@@unboxed]
+[%%expect.type {|
+type t = A of { x : unboxed_record; } [@@unboxed]
+|}]
 
 (**************************************)
 (* Test 12: Unboxed tuples and arrays *)
@@ -1173,16 +1618,25 @@ type ('a : value & value) t1 = 'a array
 type ('a : bits64 & (value & float64)) t2 = 'a array
 type t3 = #(int * bool) array
 type t4 = #(string * #(float# * bool option)) array
+[%%expect.type {|
+type ('a : value & value) t1 = 'a array
+type ('a : bits64 & (value & float64)) t2 = 'a array
+type t3 = #(int * bool) array
+type t4 = #(string * #(float# * bool option)) array
+|}]
 
 (* CR layouts v7.1: The error below should be improved when we move product
    arrays to beta. *)
 let _ = [| #(1,2) |]
+[%%expect.type {|
+- : #(int * int) array
+|}]
 
 let _ = Array.init 3 (fun _ -> #(1,2))
 [%%expect.error {|
-Line 36, characters 31-37:
-36 | let _ = Array.init 3 (fun _ -> #(1,2))
-                                    ^^^^^^
+Line 1, characters 31-37:
+1 | let _ = Array.init 3 (fun _ -> #(1,2))
+                                   ^^^^^^
 Error: This expression has type "#('a * 'b)"
        but an expression was expected of type "('c : value_maybe_null)"
        The layout of #('a * 'b) is
@@ -1193,16 +1647,23 @@ Error: This expression has type "#('a * 'b)"
 
 external make : ('a : value & value) . int -> 'a -> 'a array =
   "caml_array_make" "caml_array_make"
+[%%expect.type {|
+external make : ('a : value & value). int -> 'a -> 'a array
+  = "caml_array_make" "caml_array_make"
+|}]
 
 external[@layout_poly] make : ('a : any mod separable) . int -> 'a -> 'a array =
   "caml_array_make"
 
 let _ = make 3 #(1,2)
 [%%expect.error {|
-Lines 4-5, characters 0-19:
-4 | external[@layout_poly] make : ('a : any mod separable) . int -> 'a -> 'a array =
-5 |   "caml_array_make"
+Lines 1-2, characters 0-19:
+1 | external[@layout_poly] make : ('a : any mod separable) . int -> 'a -> 'a array =
+2 |   "caml_array_make"
 Error: Attribute "[@layout_poly]" can only be used on built-in primitives.
+|}]
+[%%expect.type {|
+- : #(int * int) array
 |}]
 
 (* CR layouts v7.1: The two errors below should be improved when we move product
@@ -1210,10 +1671,20 @@ Error: Attribute "[@layout_poly]" can only be used on built-in primitives.
 external[@layout_poly] array_get : ('a : any mod separable) . 'a array -> int -> 'a =
   "%array_safe_get"
 let f x : #(int * int) = array_get x 3
+[%%expect.type {|
+external array_get : ('a : any separable). 'a array -> int -> 'a
+  = "%array_safe_get" [@@layout_poly]
+val f : #(int * int) array -> #(int * int)
+|}]
 
 external[@layout_poly] array_set : ('a : any mod separable) . 'a array -> int -> 'a -> unit =
   "%array_safe_set"
 let f x = array_set x 3 #(1,2)
+[%%expect.type {|
+external array_set : ('a : any separable). 'a array -> int -> 'a -> unit
+  = "%array_safe_set" [@@layout_poly]
+val f : #(int * int) array -> unit
+|}]
 
 (* You can write the type of an array of unboxed records and create one. *)
 type ('a : value & value) t1 = 'a array
@@ -1225,31 +1696,54 @@ type t3 = t3_record array
 type t4_inner = #{ f : float#; bo : bool option }
 type t4_record = #{ s : string; inner : t4_inner }
 type t4 = t4_record array
+[%%expect.type {|
+type ('a : value & value) t1 = 'a array
+type ('a : bits64 & (value & float64)) t2 = 'a array
+type t3_record = #{ i : int; b : bool; }
+type t3 = t3_record array
+type t4_inner = #{ f : float#; bo : bool option; }
+type t4_record = #{ s : string; inner : t4_inner; }
+type t4 = t4_record array
+|}]
 
 type array_record = #{ i1 : int; i2 : int }
 let _ = [| #{ i1 = 1; i2 = 2 } |]
+[%%expect.type {|
+type array_record = #{ i1 : int; i2 : int; }
+- : array_record array
+|}]
 
 (* However, such records can't be passed to [Array.init]. *)
 type array_init_record = #{ i1 : int; i2 : int }
 let _ = Array.init 3 (fun _ -> #{ i1 = 1; i2 = 2 })
 [%%expect.error {|
-Line 25, characters 31-50:
-25 | let _ = Array.init 3 (fun _ -> #{ i1 = 1; i2 = 2 })
-                                    ^^^^^^^^^^^^^^^^^^^
+Line 2, characters 31-50:
+2 | let _ = Array.init 3 (fun _ -> #{ i1 = 1; i2 = 2 })
+                                   ^^^^^^^^^^^^^^^^^^^
 Error: This expression has type "array_init_record"
        but an expression was expected of type "('a : value_maybe_null)"
        The layout of array_init_record is
            value non_pointer & value non_pointer
-         because of the definition of array_init_record at line 24, characters 0-48.
+         because of the definition of array_init_record at line 1, characters 0-48.
        But the layout of array_init_record must be a value layout.
        Note: The layout of immediate is value non_pointer.
+|}]
+[%%expect.type {|
+type array_init_record = #{ i1 : int; i2 : int; }
 |}]
 
 (* Arrays of unboxed records of kind value *are* allowed in all cases *)
 type array_record = #{ i : int  }
 let _ = [| #{ i = 1 } |]
+[%%expect.type {|
+type array_record = #{ i : int; }
+- : array_record array
+|}]
 
 let _ = Array.init 3 (fun i -> #{ i })
+[%%expect.type {|
+- : array_record array
+|}]
 
 (***********************************************************)
 (* Test 13: Unboxed products are not allowed as class args *)
@@ -1260,9 +1754,9 @@ class product_instance_variable x =
     method y = sum
   end;;
 [%%expect.error {|
-Line 10, characters 25-26:
-10 |   let sum = let #(a,b) = x in a + b in
-                              ^
+Line 2, characters 25-26:
+2 |   let sum = let #(a,b) = x in a + b in
+                             ^
 Error: The value "x" has type "('a : value)"
        but an expression was expected of type "#('b * 'c)"
        The layout of #('a * 'b) is
@@ -1291,6 +1785,9 @@ Error: The value "x" has type "('a : value)"
          because it's the type of a term-level argument to a class constructor.
        Note: The layout of immediate is value non_pointer.
 |}]
+[%%expect.type {|
+type class_arg_record = #{ a : int; b : int; }
+|}]
 
 (* But unboxed records of kind value are: *)
 type class_arg_record = #{ a : string }
@@ -1299,15 +1796,20 @@ class product_instance_variable x =
   object
     method y = s
   end;;
+[%%expect.type {|
+type class_arg_record = #{ a : string; }
+class product_instance_variable :
+  class_arg_record -> object method y : string end
+|}]
 
 (*****************************************)
 (* Test 14: No lazy unboxed products yet *)
 
 let x = lazy #(1,2)
 [%%expect.error {|
-Line 11, characters 13-19:
-11 | let x = lazy #(1,2)
-                  ^^^^^^
+Line 1, characters 13-19:
+1 | let x = lazy #(1,2)
+                 ^^^^^^
 Error: This expression has type "#('a * 'b)"
        but an expression was expected of type "('c : value)"
        The layout of #('a * 'b) is
@@ -1344,6 +1846,9 @@ Error: This expression has type "lazy_record"
          because it's the type of a lazy expression.
        Note: The layout of immediate is value non_pointer.
 |}]
+[%%expect.type {|
+type lazy_record = #{ i1 : int; i2 : int; }
+|}]
 
 type lazy_t_record = #{ i1 : int; i2 : int }
 type t = lazy_t_record lazy_t
@@ -1358,13 +1863,23 @@ Error: This type "lazy_t_record" should be an instance of type "('a : value)"
          because the type argument of lazy_t has layout value.
        Note: The layout of immediate is value non_pointer.
 |}]
+[%%expect.type {|
+type lazy_t_record = #{ i1 : int; i2 : int; }
+|}]
 
 (* Again, unboxed records of kind value can be: *)
 
 type t = #{ i : int }
 let x = lazy #{ i = 1 }
+[%%expect.type {|
+type t = #{ i : int; }
+val x : t lazy_t
+|}]
 
 type t2 = t lazy_t
+[%%expect.type {|
+type t2 = t lazy_t
+|}]
 
 
 (***************************************)
@@ -1374,12 +1889,16 @@ type t = private int
 
 let f (x : #(t * t)) =
   let #(a,b) = (x :> #(int * int)) in a + b
+[%%expect.type {|
+type t = private int
+val f : #(t * t) -> int
+|}]
 
 let g (x : #(int * int)) = f (x :> #(t * t))
 [%%expect.error {|
-Line 15, characters 29-44:
-15 | let g (x : #(int * int)) = f (x :> #(t * t))
-                                  ^^^^^^^^^^^^^^^
+Line 1, characters 29-44:
+1 | let g (x : #(int * int)) = f (x :> #(t * t))
+                                 ^^^^^^^^^^^^^^^
 Error: Type "#(int * int)" is not a subtype of "#(t * t)"
        Type "int" is not a subtype of "t"
 |}]
@@ -1398,14 +1917,26 @@ Line 6, characters 28-52:
                                 ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Type "coerce_record" is not a subtype of "coerce_int_record"
 |}]
+[%%expect.type {|
+type t = private int
+type coerce_record = #{ t1 : t; t2 : t; }
+type coerce_int_record = #{ i1 : int; i2 : int; }
+|}]
 
 (********************************************)
 (* Test 16: Allowed as an optional argument *)
 
 let f_optional_utuple ?(x = #(1,2)) () = x
+[%%expect.type {|
+val f_optional_utuple : ?x:#(int * int) -> unit -> #(int * int)
+|}]
 
 type optional_record = #{ i1 : int; i2 : int }
 let f_optional_urecord ?(x = #{ i1 = 1; i2 = 2 }) () = x
+[%%expect.type {|
+type optional_record = #{ i1 : int; i2 : int; }
+val f_optional_urecord : ?x:optional_record -> unit -> optional_record
+|}]
 
 (******************************)
 (* Test 17: Decomposing [any] *)
@@ -1416,18 +1947,24 @@ type ('a : value) t = #('a u * 'a u)
 type ('a : any mod global) needs_any_mod_global
 
 type should_work = int t needs_any_mod_global
+[%%expect.type {|
+type 'a u = U of 'a [@@unboxed]
+type 'a t = #('a u * 'a u)
+type ('a : any mod global) needs_any_mod_global
+type should_work = int t needs_any_mod_global
+|}]
 
 type should_fail = string t needs_any_mod_global
 [%%expect.error {|
-Line 16, characters 19-27:
-16 | type should_fail = string t needs_any_mod_global
-                        ^^^^^^^^
+Line 1, characters 19-27:
+1 | type should_fail = string t needs_any_mod_global
+                       ^^^^^^^^
 Error: This type "string t" = "#(string u * string u)"
        should be an instance of type "('a : any mod global)"
        The kind of string t is immutable_data & immutable_data
          because it is an unboxed tuple.
        But the kind of string t must be a subkind of any mod global
-         because of the definition of needs_any_mod_global at line 12, characters 0-47.
+         because of the definition of needs_any_mod_global at line 4, characters 0-47.
 |}]
 (* CR layouts v7.1: The appearance of [immediate] above is regrettable. *)
 
@@ -1449,6 +1986,9 @@ Error: This type "#(int * string * int)" should be an instance of type
            any mod external_
          because of the definition of t at line 1, characters 0-31.
 |}]
+[%%expect.type {|
+type ('a : any mod external_) t
+|}]
 (* CR layouts v7.1: The appearance of [immediate] above is regrettable. *)
 
 type ('a : value) u = U of 'a [@@unboxed]
@@ -1457,11 +1997,17 @@ type ('a : value) t = #{ u1 : 'a u; u2 : 'a u }
 type ('a : any mod global) needs_any_mod_global
 
 type should_work = int t needs_any_mod_global
+[%%expect.type {|
+type 'a u = U of 'a [@@unboxed]
+type 'a t = #{ u1 : 'a u; u2 : 'a u; }
+type ('a : any mod global) needs_any_mod_global
+type should_work = int t needs_any_mod_global
+|}]
 
 type should_fail = string t needs_any_mod_global
 [%%expect.error {|
-Line 8, characters 19-27:
-8 | type should_fail = string t needs_any_mod_global
+Line 1, characters 19-27:
+1 | type should_fail = string t needs_any_mod_global
                        ^^^^^^^^
 Error: This type "string t" should be an instance of type "('a : any mod global)"
        The kind of string t is immutable_data & immutable_data
@@ -1488,6 +2034,10 @@ Error: This type "s_record" should be an instance of type
        But the kind of s_record must be a subkind of any mod external_
          because of the definition of t at line 1, characters 0-31.
 |}]
+[%%expect.type {|
+type ('a : any mod external_) t
+type s_record = #{ i1 : int; s : string; i2 : int; }
+|}]
 (* CR layouts v7.1: Both the above have very bad error messages. *)
 
 (********************************************)
@@ -1500,14 +2050,18 @@ Error: This type "s_record" should be an instance of type
 let rec f : ('a : any mod separable & value). unit -> 'a -> 'a = fun () -> f ()
 
 let g (x : 'a) = f () x
+[%%expect.type {|
+val f : ('a : any separable & value). unit -> 'a -> 'a
+val g : ('a : value_maybe_null & value). 'a -> 'a
+|}]
 
 (* test subjkinding *)
 let rec f : ('a : any mod separable & value). unit -> 'a -> 'a = fun () -> f ()
 
 let g (type a) (x : a) = f () x
 [%%expect.error {|
-Line 8, characters 30-31:
-8 | let g (type a) (x : a) = f () x
+Line 3, characters 30-31:
+3 | let g (type a) (x : a) = f () x
                                   ^
 Error: The value "x" has type "a" but an expression was expected of type
          "('a : '_representable_layout_17 separable & value)"
@@ -1515,6 +2069,9 @@ Error: The value "x" has type "a" but an expression was expected of type
          because it is or unifies with an unannotated universal variable.
        But the layout of a must be representable
          because we must know concretely how to pass a function argument.
+|}]
+[%%expect.type {|
+val f : ('a : any separable & value). unit -> 'a -> 'a
 |}]
 
 (****************************************************)
@@ -1529,6 +2086,20 @@ type nested_variant =
     A of boxed_record#
   | B of unboxed_record * boxed_record#
   | C of { a : boxed_record#; b : unboxed_record; c : unboxed_tuple }
+[%%expect.type {|
+type boxed_record = { x : int; y : string; z : float#; }
+type unboxed_record = #{ x : int; y : int32_u; z : string; }
+type unboxed_tuple = #(int64_u * int * string)
+type nested_record = {
+  a : boxed_record#;
+  b : unboxed_record;
+  c : unboxed_tuple;
+}
+type nested_variant =
+    A of boxed_record#
+  | B of unboxed_record * boxed_record#
+  | C of { a : boxed_record#; b : unboxed_record; c : unboxed_tuple; }
+|}]
 
 
 (* The unboxed version of the nested record has the kind we expect. *)
@@ -1537,6 +2108,9 @@ type nested_record_unboxed
     & (value & bits32 & value)
     & (bits64 & value & value)
   = nested_record#
+[%%expect.type {|
+type nested_record_unboxed = nested_record#
+|}]
 
 (**************************************************************)
 (* Test 20: Complex nesting via abstract types and parameters *)
@@ -1565,6 +2139,28 @@ type ('a : float64 & (float64 & (value & bits64 & value)) & bits64, 'b)
            f : string;
            g : 'a }
   constraint 'b = unboxed_record
+[%%expect.type {|
+type abstract_product : value & (float64 & value) & bits64 & value
+type ('a : float64 & (float64 & (value & bits64 & value)) & bits64, 'b)
+     nested_record = {
+  a : 'a;
+  b : abstract_product;
+  c : string;
+  d : 'b;
+  e : int64_u;
+  f : abstract_product;
+  g : 'a;
+  h : int option;
+} constraint 'b = unboxed_record
+type ('a : float64 & (float64 & (value & bits64 & value)) & bits64, 'b)
+     nested_variant =
+    A of 'a
+  | B of abstract_product * 'a * string * 'b * int
+  | C of { a : abstract_product; b : float#; c : 'a; d : string; e : 'b;
+      f : string; g : 'a;
+    }
+  constraint 'b = unboxed_record
+|}]
 
 (* The unboxed version of the nested record has the kind we expect. *)
 type ('a : float64 & (float64 & (value & bits64 & value)) & bits64, 'b)
@@ -1579,6 +2175,12 @@ type ('a : float64 & (float64 & (value & bits64 & value)) & bits64, 'b)
     & value
   = ('a, 'b) nested_record#
   constraint 'b = unboxed_record
+[%%expect.type {|
+type ('a : float64 & (float64 & (value & bits64 & value)) & bits64, 'b)
+     nested_record_unboxed =
+    ('a, 'b) nested_record#
+  constraint 'b = unboxed_record
+|}]
 
 (**********************************************************************)
 (* Test 21: Nested records mode cross or don't mode cross as expected *)
@@ -1589,6 +2191,14 @@ type ('a : (value & value) mod portable, 'b) record : value mod portable =
     c : #(int64_u * #(float# * bool option * 'b));
     d : char }
   constraint 'b = int * string
+[%%expect.type {|
+type ('a : value mod portable & value mod portable, 'b) record = {
+  a : 'a;
+  b : string;
+  c : #(int64_u * #(float# * bool option * 'b));
+  d : char;
+} constraint 'b = int * string
+|}]
 
 type ('a : (value & value) mod portable, 'b) record : value mod portable =
   { a : 'a;
@@ -1597,13 +2207,13 @@ type ('a : (value & value) mod portable, 'b) record : value mod portable =
     d : char }
   constraint 'b = int * string
 [%%expect.error {|
-Lines 71-76, characters 0-30:
-71 | type ('a : (value & value) mod portable, 'b) record : value mod portable =
-72 |   { a : 'a;
-73 |     b : string;
-74 |     c : #(int64_u * #(float# * (bool -> bool) * 'b ));
-75 |     d : char }
-76 |   constraint 'b = int * string
+Lines 1-6, characters 0-30:
+1 | type ('a : (value & value) mod portable, 'b) record : value mod portable =
+2 |   { a : 'a;
+3 |     b : string;
+4 |     c : #(int64_u * #(float# * (bool -> bool) * 'b ));
+5 |     d : char }
+6 |   constraint 'b = int * string
 Error: This type definition does not satisfy its kind annotation
          value mod portable,
        because functions are not mod portable.
@@ -1684,6 +2294,84 @@ type r_255_void =
     f255 : #(string * unit#);
     v : unit#;
   }
+[%%expect.type {|
+type eight_values
+  : value & value & value & value & value & value & value & value
+type thirty_two_values = {
+  a : eight_values;
+  b : eight_values;
+  c : eight_values;
+  d : eight_values;
+}
+type r_254 = {
+  a : thirty_two_values#;
+  b : thirty_two_values#;
+  c : thirty_two_values#;
+  d : thirty_two_values#;
+  e : thirty_two_values#;
+  f : thirty_two_values#;
+  g : thirty_two_values#;
+  h : #(eight_values * eight_values * eight_values);
+  f249 : string;
+  f250 : string;
+  f251 : string;
+  f252 : string;
+  f253 : string;
+  f254 : string;
+}
+type r_254_f64 = {
+  a : thirty_two_values#;
+  b : thirty_two_values#;
+  c : thirty_two_values#;
+  d : thirty_two_values#;
+  e : thirty_two_values#;
+  f : thirty_two_values#;
+  g : thirty_two_values#;
+  h : #(eight_values * eight_values * eight_values);
+  f249 : string;
+  f250 : string;
+  f251 : string;
+  f252 : string;
+  f253 : string;
+  f254 : string;
+  f64 : float#;
+}
+type r_255 = {
+  a : thirty_two_values#;
+  b : thirty_two_values#;
+  c : thirty_two_values#;
+  d : thirty_two_values#;
+  e : thirty_two_values#;
+  f : thirty_two_values#;
+  g : thirty_two_values#;
+  h : #(eight_values * eight_values * eight_values);
+  f249 : string;
+  f250 : string;
+  f251 : string;
+  f252 : string;
+  f253 : string;
+  f254 : string;
+  f255 : string;
+}
+type r_255_void = {
+  a : thirty_two_values#;
+  b : thirty_two_values#;
+  c : thirty_two_values#;
+  d : thirty_two_values#;
+  e : thirty_two_values#;
+  f : thirty_two_values#;
+  g : thirty_two_values#;
+  h : #(eight_values * eight_values * eight_values);
+  f249 : string;
+  f250 : string;
+  f251 : string;
+  f252 : string;
+  f253 : string;
+  f254 : string;
+  f255 : #(string * unit#);
+  v : unit#;
+}
+|}]
 
 type r_255_f64 =
   { a : thirty_two_values#;
@@ -1704,17 +2392,17 @@ type r_255_f64 =
     f64 : float#;
   }
 [%%expect.error {|
-Lines 74-91, characters 0-3:
-74 | type r_255_f64 =
-75 |   { a : thirty_two_values#;
-76 |     b : thirty_two_values#;
-77 |     c : thirty_two_values#;
-78 |     d : thirty_two_values#;
+Lines 1-18, characters 0-3:
+ 1 | type r_255_f64 =
+ 2 |   { a : thirty_two_values#;
+ 3 |     b : thirty_two_values#;
+ 4 |     c : thirty_two_values#;
+ 5 |     d : thirty_two_values#;
 ...
-88 |     f254 : string;
-89 |     f255 : #(string * unit#);
-90 |     f64 : float#;
-91 |   }
+15 |     f254 : string;
+16 |     f255 : #(string * unit#);
+17 |     f64 : float#;
+18 |   }
 Error: Mixed records may contain at most 254 value fields prior to the flat suffix, but this one contains 255.
 |}]
 
@@ -1743,6 +2431,9 @@ Error: The layout of type "t" is value non_pointer & value & value non_float
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
+[%%expect.type {|
+type ('a : any non_null) s
+|}]
 
 (* modal axes have the same problem *)
 type ('a : any mod portable) s
@@ -1757,6 +2448,9 @@ Error:
          because of the annotation on the declaration of the type t.
        But the kind of t must be a subkind of any mod portable
          because of the definition of s at line 1, characters 0-30.
+|}]
+[%%expect.type {|
+type ('a : any mod portable) s
 |}]
 
 (* If the kind annotation does cross, you get a more sensible error. *)
@@ -1776,6 +2470,9 @@ Error: The layout of type "t" is value non_pointer & value & value non_float
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
+[%%expect.type {|
+type ('a : any non_null) s
+|}]
 
 (* modal axes have the same problem *)
 type ('a : any mod portable) s
@@ -1793,6 +2490,9 @@ Error: The layout of type "t" is value non_pointer & value & value non_float
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
+|}]
+[%%expect.type {|
+type ('a : any mod portable) s
 |}]
 
 (****************************************************)
@@ -1816,6 +2516,10 @@ Error: The value "x" has type "#(int * int)"
          representable at call sites).
        Note: The layout of immediate is value non_pointer.
 |}]
+[%%expect.type {|
+external magic_any : ('a : any) ('b : any). 'a -> 'b = "%identity"
+  [@@layout_poly]
+|}]
 
 external magic_any : ('a : any) ('b : any). 'a -> 'b = "%identity" [@@layout_poly]
 let bad (x : #(int# * int)) : #(int * int * int) = magic_any x
@@ -1834,4 +2538,8 @@ Error: The value "x" has type "#(int# * int)"
          ([@layout_poly] forces all variables of layout 'any' to be
          representable at call sites).
        Note: The layout of immediate is value non_pointer.
+|}]
+[%%expect.type {|
+external magic_any : ('a : any) ('b : any). 'a -> 'b = "%identity"
+  [@@layout_poly]
 |}]

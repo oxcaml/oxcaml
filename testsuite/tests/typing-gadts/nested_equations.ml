@@ -9,7 +9,6 @@ type _ t = Int : int t;;
 
 let to_int (type a) (w : a t) (x : a) : int = let Int = w in x;;
 [%%expect.type {|
-
 type _ t = Int : int t
 val to_int : 'a t -> 'a -> int
 |}];;

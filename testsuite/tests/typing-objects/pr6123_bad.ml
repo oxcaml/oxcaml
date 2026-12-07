@@ -34,12 +34,3 @@ Error: The value "self" has type "< arguments : 'a; .. >"
        but an expression was expected of type "'b"
        Self type cannot escape its class
 |}]
-[%%expect.warn {|
-Line 17, characters 10-14:
-17 |       let args = List.map (fun ty -> new argument(self, ty)) args_ty in
-               ^^^^
-Warning 26 [unused-var]: unused variable "args".
-|}]
-[%%expect.type {|
-
-|}]

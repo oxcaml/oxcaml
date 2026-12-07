@@ -7,7 +7,6 @@
 
 module M = struct let f () = 1 end;;
 [%%expect.type {|
-
 module M : sig val f : unit -> int end
 |}]
 
@@ -55,14 +54,6 @@ Line 3, characters 10-11:
               ^
 Error: The instance variable "x" cannot be accessed from the definition of
        another instance variable
-|}]
-[%%expect.warn {|
-Lines 1-4, characters 0-3:
-1 | class c = object
-2 |   val x = 0
-3 |   val y = x + 1
-4 | end..
-Warning 34 [unused-type-declaration]: unused type "c".
 |}]
 
 module M = struct let x = 0 end

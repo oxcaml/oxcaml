@@ -16,9 +16,6 @@ let k = fun ((#true | #false) as x) -> x
 let l = function (#false as x) | (#true as x) -> x
 let m x = match x with #true | #false -> x
 [%%expect.type {|
-
-
-
 val f : bool# -> bool#
 val f : bool# -> bool#
 val g : bool# -> bool#

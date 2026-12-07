@@ -19,7 +19,6 @@ Line 4, characters 2-8:
 Warning 33 [unused-open]: unused open "M".
 |}]
 [%%expect.type {|
-
 module T1 : sig end
 |}]
 

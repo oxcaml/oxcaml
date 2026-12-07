@@ -18,7 +18,6 @@ Line 8, characters 4-25:
 Error: Mixing value and exception patterns under when-guards is not supported.
 |}]
 [%%expect.type {|
-
 exception Exit
 val r : string ref
 |}]

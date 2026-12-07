@@ -15,9 +15,6 @@ Error: This value is "local"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 |}]
-[%%expect.type {|
-
-|}]
 
 external idint : int @ local -> int = "%identity"
 [%%expect.type {|
@@ -472,14 +469,11 @@ val local_closure : unit -> unit
  *)
 let toplevel_stack = stack_ {contents=42}
 [%%expect.error {|
-Line 1, characters 4-18:
+Line 1, characters 21-41:
 1 | let toplevel_stack = stack_ {contents=42}
-        ^^^^^^^^^^^^^^
-Error: The expression is "local" because it is "stack_"-allocated.
-       However, the expression highlighted is expected to be "global"
-         because it is the value "toplevel_stack" in the structure at line 1, characters 0-41
-         which is expected to be "global"
-         because modules always need to be allocated on the heap.
+                         ^^^^^^^^^^^^^^^^^^^^
+Error: This value is "local" because it is "stack_"-allocated.
+       However, the highlighted expression is expected to be "global".
 |}]
 
 module M = struct
@@ -490,8 +484,12 @@ module M : sig end
 |}]
 
 let _ = stack_ {contents=42}
-[%%expect.type {|
-
+[%%expect.error {|
+Line 1, characters 8-28:
+1 | let _ = stack_ {contents=42}
+            ^^^^^^^^^^^^^^^^^^^^
+Error: This value is "local" because it is "stack_"-allocated.
+       However, the highlighted expression is expected to be "global".
 |}]
 
 
@@ -553,7 +551,7 @@ let use_locally' (f : ('a @ local -> 'a) @ local) (x : 'a) =
   let res = f x in
   res
 [%%expect.type {|
-val use_locally : ('a @ local -> 'a) @ local -> 'a -> 'a
+val use_locally : ('a @ local -> 'a) -> 'a -> 'a
 val use_locally' : ('a @ local -> 'a) @ local -> 'a -> 'a
 |}]
 
@@ -590,12 +588,12 @@ let leak_ref_2 =
   let r = stack_ (ref None) in
   use_locally (fun x -> let _ @ local = r  in r.contents <- Some x; x) 42
 [%%expect.error {|
-Line 3, characters 65-66:
+Line 3, characters 40-41:
 3 |   use_locally (fun x -> let _ @ local = r  in r.contents <- Some x; x) 42
-                                                                     ^
-Error: This value is "local" to the parent region
+                                            ^
+Error: The value "r" is "local"
        but is expected to be "global"
-         because it is contained (via constructor "Some") in the value at line 3, characters 60-66
+         because it is used inside the function at line 3, characters 14-70
          which is expected to be "global".
 |}]
 
@@ -852,12 +850,6 @@ Error: The value "x" is "local" to the parent region
        but is expected to be "global"
          because it is used in an object (at lines 2-4, characters 10-5).
 |}]
-[%%expect.warn {|
-Line 2, characters 6-7:
-2 |   let o = object
-          ^
-Warning 26 [unused-var]: unused variable "o".
-|}]
 
 (* Don't escape through a class instance variable *)
 
@@ -890,12 +882,6 @@ Error: The value "x" is "local" to the parent region
        but is expected to be "global"
          because it is used in an object (at lines 2-4, characters 10-5).
 |}]
-[%%expect.warn {|
-Line 2, characters 6-7:
-2 |   let o = object
-          ^
-Warning 26 [unused-var]: unused variable "o".
-|}]
 
 (* Don't escape through a class local variable *)
 
@@ -910,12 +896,6 @@ Line 4, characters 10-11:
 4 |       let y = x in
               ^
 Error: This value is "local" to the parent region but is expected to be "global".
-|}]
-[%%expect.warn {|
-Line 4, characters 10-11:
-4 |       let y = x in
-              ^
-Warning 26 [unused-var]: unused variable "y".
 |}]
 
 let foo (x @ local) =
@@ -956,12 +936,6 @@ Error: The value "x" is "local" to the parent region
        but is expected to be "global"
          because it is used in a class (at lines 4-6, characters 10-29).
 |}]
-[%%expect.warn {|
-Line 5, characters 10-11:
-5 |       let y = !x in
-              ^
-Warning 26 [unused-var]: unused variable "y".
-|}]
 
 let foo (x : string ref @ local) =
   let module M = struct
@@ -971,7 +945,7 @@ let foo (x : string ref @ local) =
       object method m = y end
   end in new M.c
 [%%expect.type {|
-val foo : string ref @ local -> unit -> < m : string >
+val foo : string ref @ local -> (unit -> < m : string >)
 |}]
 
 (* Don't escape in inherit expressions *)
@@ -1012,12 +986,6 @@ Error: The value "x" is "local" to the parent region
        but is expected to be "global"
          because it is used in an object (at lines 2-4, characters 10-5).
 |}]
-[%%expect.warn {|
-Line 2, characters 6-7:
-2 |   let o = object
-          ^
-Warning 26 [unused-var]: unused variable "o".
-|}]
 
 (* Don't escape in non-function 'let rec' bindings *)
 let foo (x @ local) =
@@ -1048,12 +1016,6 @@ Error: This value is "local" to the parent region
        but is expected to be "global"
          because it is contained (via constructor "::") in the value at line 3, characters 14-20
          which is expected to be "global".
-|}]
-[%%expect.warn {|
-Line 3, characters 10-11:
-3 |   let rec g = x :: g in
-              ^
-Warning 26 [unused-var]: unused variable "g".
 |}]
 
 (* Cannot pass local values to tail calls *)
@@ -1181,7 +1143,7 @@ let foo p x = exclave_
   if p then r
   else r
 [%%expect.type {|
-val foo : bool -> ('a -> 'a ref @ local) @ local
+val foo : bool -> 'a -> 'a ref @ local
 |}]
 
 (* Non-local regional values can be passed to tail calls *)
@@ -1831,7 +1793,7 @@ let foo p (x @ local) y z =
   let _, _ = pr in
   escape b;;
 [%%expect.type {|
-val foo : bool -> ('a @ local -> 'b -> 'a * 'b -> unit) @ local
+val foo : bool -> 'a @ local -> 'b -> 'a * 'b -> unit
 |}]
 
 let foo p (x @ local) y (z @ local) =
@@ -2716,7 +2678,8 @@ Line 3, characters 8-9:
             ^
 Error: This value is "local"
        but is expected to be "global"
-         because it is contained (via constructor "GFoo") (with some modality) in the value at line 3, characters 2-17.
+         because it is contained (via constructor "GFoo") in the value at line 3, characters 2-17
+         which is expected to be "global".
 |}]
 
 (* s' extracted from x as global *)
@@ -3080,24 +3043,12 @@ val foo_f : (M.t -> unit) @ local -> unit
 |}]
 
 let () = foo M_constructor
-[%%expect.type {|
-
-|}]
 
 let () = foo_f (fun M_constructor -> ())
-[%%expect.type {|
-
-|}]
 
 let () = foo (M_constructor : @ local)
-[%%expect.type {|
-
-|}]
 
 let () = foo_f (stack_ (fun M_constructor -> ()))
-[%%expect.type {|
-
-|}]
 
 let _ret () : M.t -> unit = (fun M_constructor -> ())
 [%%expect.type {|

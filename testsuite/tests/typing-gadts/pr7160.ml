@@ -21,7 +21,6 @@ Error: This variant or record definition does not match that of type "'a t"
        Type "'l" is not equal to type "'l1"
 |}]
 [%%expect.type {|
-
 type _ t =
     Int : int -> int t
   | String : string -> string t

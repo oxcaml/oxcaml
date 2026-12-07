@@ -8,7 +8,6 @@
 type ('a : any) t = { v : 'a; mutable next : 'a t option }
 type r = { back : r t }
 [%%expect.type {|
-
 type ('a : any) t = { v : 'a; mutable next : 'a t option; }
 type r = { back : r t; }
 |}];;

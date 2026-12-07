@@ -14,7 +14,6 @@ module M = struct
   let _ = f (42.0 : @ local)
 end
 [%%expect.type {|
-
 module M : sig val f : 'a @ local -> unit end
 |}]
 

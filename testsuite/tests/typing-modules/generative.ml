@@ -12,7 +12,6 @@ module F() = (val v);; (* ok *)
 module G (X : sig end) : S = F ();; (* ok *)
 module H (X : sig end) = (val v);; (* ok *)
 [%%expect.type {|
-
 module type S = sig val x : int end
 val v : (module S)
 module F : functor () -> S

@@ -17,7 +17,6 @@ module type E =
 module Types(X : sig type exp type a end) =
   struct type exp = X.exp type a = X.a end
 [%%expect.type {|
-
 module type ET = sig type exp end
 module type E = sig type exp val eval : (string * exp) list -> exp -> exp end
 module Types :

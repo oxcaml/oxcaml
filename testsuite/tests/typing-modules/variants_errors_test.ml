@@ -30,9 +30,6 @@ Error: Signature mismatch:
        is not the same as:
          "Foo of int * int"
        The type "float" is not equal to the type "int"
-|}]
-[%%expect.type {|
-
 |}];;
 
 module M2 : sig
@@ -248,9 +245,6 @@ Error: Signature mismatch:
          type t = A | B | C | D
        An extra constructor, "Beta", is provided in the first declaration.
 |}]
-[%%expect.type {|
-
-|}]
 
 
 module Addition : sig
@@ -371,9 +365,6 @@ Error: Signature mismatch:
          type t = A | E | C | D | B
        1. Constructors have different names, "Alpha" and "A".
        2<->5. Constructors "B" and "E" have been swapped.
-|}]
-[%%expect.type {|
-
 |}]
 
 

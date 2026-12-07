@@ -6,7 +6,6 @@
 
 type t = A : t;;
 [%%expect.type {|
-
 type t = A : t
 |}]
 

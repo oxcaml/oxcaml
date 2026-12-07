@@ -10,7 +10,6 @@
 module type T =
   sig exception A of int end;;
 [%%expect.type {|
-
 module type T = sig exception A of int end
 |}];;
 

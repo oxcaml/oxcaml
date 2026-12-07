@@ -26,9 +26,6 @@ Error: Signature mismatch:
        But the layout of the first must be a sublayout of value
          because of the definition of t at line 3, characters 16-30.
 |}]
-[%%expect.type {|
-
-|}]
 
 module A2 : sig type t : any mod separable end = struct
   type t : any

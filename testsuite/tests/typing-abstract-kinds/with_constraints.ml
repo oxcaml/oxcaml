@@ -21,7 +21,6 @@ module M1 : S = M
 (* You can use a signature with a substituted kind when the module matches. *)
 module M2 : S with kind_ k = value = M
 [%%expect.type {|
-
 module type S = sig kind_ k type t : k end
 module M : sig kind_ k = value type t = int end
 module M1 : S
@@ -288,12 +287,6 @@ module type S = sig
     end
   end
 end
-[%%expect.warn {|
-Line 7, characters 2-16:
-7 |   kind_ k' = M.k
-      ^^^^^^^^^^^^^^
-Warning 191 [unused-kind-declaration]: unused kind "k'".
-|}]
 [%%expect.type {|
 module type S =
   sig
@@ -453,12 +446,6 @@ module type S = sig
     kind_ k = value
   end
 end with kind_ M1.k = value
-[%%expect.warn {|
-Line 6, characters 4-19:
-6 |     kind_ k = value
-        ^^^^^^^^^^^^^^^
-Warning 191 [unused-kind-declaration]: unused kind "k".
-|}]
 [%%expect.type {|
 module type S =
   sig
@@ -493,16 +480,6 @@ Error: In this "with" constraint, the new definition of "M1.k"
        is not included in
          kind_ k = value
        Their definitions are not equal.
-Line 11, characters 18-29:
-  Definition of kind "k/1"
-Line 2, characters 2-9:
-  Definition of kind "k/2"
-|}]
-[%%expect.warn {|
-Line 6, characters 4-19:
-6 |     kind_ k = value
-        ^^^^^^^^^^^^^^^
-Warning 191 [unused-kind-declaration]: unused kind "k".
 |}]
 
 (* Loops are caught. *)
@@ -600,12 +577,6 @@ Error: This "with" constraint on "M2.k" makes the applicative functor
        type "Id(M2).k" ill-typed in the constrained signature:
        Modules do not match: sig end is not included in sig kind_ k end
        The kind "k" is required but not provided
-|}]
-[%%expect.warn {|
-Line 3, characters 21-39:
-3 |   module rec M : sig kind_ k = Id(M2).k end
-                         ^^^^^^^^^^^^^^^^^^
-Warning 191 [unused-kind-declaration]: unused kind "k".
 |}]
 [%%expect.type {|
 module Id : functor (X : sig kind_ k end) -> sig kind_ k = X.k end
@@ -923,9 +894,9 @@ end
 Line 2, characters 2-32:
 2 |   type s : any non_pointer = X.t
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The layout of type "X/3.t" is value
+Error: The layout of type "X.t" is value
          because of the definition of t at line 3, characters 2-12.
-       But the layout of type "X/3.t" must be a sublayout of any non_pointer
+       But the layout of type "X.t" must be a sublayout of any non_pointer
          because of the definition of s at line 2, characters 2-32.
 |}]
 
@@ -936,9 +907,9 @@ end
 Line 2, characters 2-32:
 2 |   type s : any non_pointer = X.t
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The layout of type "X/4.t" is value
+Error: The layout of type "X/2.t" is value
          because of the definition of t at line 3, characters 2-12.
-       But the layout of type "X/4.t" must be a sublayout of any non_pointer
+       But the layout of type "X/2.t" must be a sublayout of any non_pointer
          because of the definition of s at line 2, characters 2-32.
 |}]
 

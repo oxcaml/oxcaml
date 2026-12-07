@@ -19,12 +19,10 @@ module N = struct
 end
 open N;;
 [%%expect.type {|
-
 val pp : ('a, Format.formatter, unit, unit, unit, unit) format6 -> 'a
 type 'a box = B of 'a
 module M : sig type c = C type t = { x : c box; } end
 module N : sig type d = D val d : d type t = { x : d box; } end
-
 |}]
 
 let f M.{ x=B C } y  = M.C,y;;
@@ -47,12 +45,11 @@ let f2 = function
 let M.() = ()
 ;;
 [%%expect.type {|
-val f : M.t -> ('a -> M.c * 'a) @ local
-val g : int -> (int -> int) @ local
+val f : M.t -> 'a -> M.c * 'a
+val g : int -> int -> int
 val g : M.c list -> M.c list
 val h : M.c array -> M.c option
 val f2 : M.c box box -> M.c
-
 |}]
 
 (* Pattern open separation*)
@@ -93,9 +90,6 @@ let () =
     | L.{t}, ({r=C} : K.r)  -> x ()
   in
   test (L.{t=C}, K.{r=C});;
-[%%expect.type {|
-
-|}]
 
 module Exterior = struct
   module Gadt = struct
@@ -157,7 +151,6 @@ let () =
 ;;
 [%%expect.type {|
 val eval : 't Exterior.Gadt.t -> 't
-
 |}]
 (* existential type *)
 module Existential = struct

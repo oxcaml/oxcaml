@@ -25,9 +25,6 @@ Error: Signature mismatch:
        The type "bool * string" is not compatible with the type "bool * int"
        Type "string" is not compatible with type "int"
 |}]
-[%%expect.type {|
-
-|}]
 
 module T : sig
   val f : int -> (float * string option) list

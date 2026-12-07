@@ -10,7 +10,6 @@
 
 let f (local_ x) = x
 [%%expect.type {|
-
 val f : 'a @ local -> 'a @ local
 |}]
 
@@ -44,5 +43,5 @@ val \#local_ : int
 
 let _ = (1 [@local_])
 [%%expect.type {|
-
+- : int
 |}]

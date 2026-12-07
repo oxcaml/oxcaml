@@ -44,6 +44,3 @@ Error: Signature mismatch:
        The type "c" is not compatible with the type "t"
        The second object type has no method "y"
 |}]
-[%%expect.type {|
-
-|}]

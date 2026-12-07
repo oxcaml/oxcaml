@@ -21,8 +21,6 @@ Hint: If you intended to define a private type abbreviation, write explicitly
   "private [ `A | `B | `C | `D | `E ]"
 |}]
 [%%expect.type {|
-
-
 type a = [ `A | `C | `D ]
 type b = [ `B | `D | `E ]
 |}]

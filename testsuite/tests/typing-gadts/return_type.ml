@@ -14,7 +14,6 @@ Error: Constraints are not satisfied in this type.
        Type "i" should be an instance of "'a t"
 |}]
 [%%expect.type {|
-
 type i = int
 |}]
 

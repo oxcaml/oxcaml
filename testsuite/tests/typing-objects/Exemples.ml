@@ -9,7 +9,6 @@ class point x_init = object
   method move d = x <- x + d
 end;;
 [%%expect.type {|
-
 class point :
   int ->
   object val mutable x : int method get_x : int method move : int -> unit end
@@ -22,15 +21,15 @@ val p : point
 
 p#get_x;;
 [%%expect.type {|
-
+- : int
 |}];;
 p#move 3;;
 [%%expect.type {|
-
+- : unit
 |}];;
 p#get_x;;
 [%%expect.type {|
-
+- : int
 |}];;
 
 let q = Oo.copy p;;
@@ -40,7 +39,7 @@ val q : point
 
 q#move 7; p#get_x, q#get_x;;
 [%%expect.type {|
-
+- : int * int
 |}];;
 
 class color_point x (c : string) = object
@@ -68,7 +67,7 @@ val p' : color_point
 
 p'#get_x, p'#color;;
 [%%expect.type {|
-
+- : int * string
 |}];;
 
 let l = [p; (p' :> point)];;
@@ -86,7 +85,7 @@ val set_x : < set_x : 'a; .. > -> 'a
 |}];;
 List.map get_x l;;
 [%%expect.type {|
-
+- : int list
 |}];;
 
 class ref x_init = object
@@ -135,7 +134,7 @@ class ['a] ref :
 
 let r = new ref 1 in r#set 2; (r#get);;
 [%%expect.type {|
-
+- : int
 |}];;
 
 class ['a] circle (c : 'a) = object
@@ -215,7 +214,7 @@ val c'' : color_point color_circle
 
 (c'' :> color_point circle);;
 [%%expect.type {|
-
+- : color_point circle
 |}];;
 (c'' :> point circle);;
 [%%expect.error {|
@@ -269,7 +268,7 @@ val p : printable_point
 |}];;
 p#print; Format.print_newline ();;
 [%%expect.type {|
-
+- : unit
 |}];;
 
 class printable_color_point y c = object (self)
@@ -309,7 +308,7 @@ val p' : printable_color_point
 |}];;
 p'#print; Format.print_newline ();;
 [%%expect.type {|
-
+- : unit
 |}];;
 
 class functional_point y = object
@@ -330,20 +329,20 @@ val p : functional_point
 
 p#get_x;;
 [%%expect.type {|
-
+- : int
 |}];;
 (p#move 3)#get_x;;
 [%%expect.type {|
-
+- : int
 |}];;
 p#get_x;;
 [%%expect.type {|
-
+- : int
 |}];;
 
 fun x -> (x :> functional_point);;
 [%%expect.type {|
-
+- : #functional_point -> functional_point
 |}];;
 
 (*******************************************************************)
@@ -424,7 +423,7 @@ val l1 : int lst
 
 l1#print Format.print_int; Format.print_newline ();;
 [%%expect.type {|
-
+- : unit
 |}];;
 
 let l2 = l1#map (fun x -> x + 1);;
@@ -433,7 +432,7 @@ val l2 : int lst
 |}];;
 l2#print Format.print_int; Format.print_newline ();;
 [%%expect.type {|
-
+- : unit
 |}];;
 
 let rec map_list f (x:'a lst) =
@@ -449,7 +448,7 @@ val p1 : printable_color_point lst
 |}];;
 p1#print (fun x -> x#print); Format.print_newline () ;;
 [%%expect.type {|
-
+- : unit
 |}];;
 
 (*******************************************************************)
@@ -515,7 +514,7 @@ class ['a] sorted_list :
 
 let l = new sorted_list ();;
 [%%expect.type {|
-val l : (< cmp : 'a -> int; x : int > as 'a) sorted_list
+val l : (#comparable as '_weak1) sorted_list
 |}];;
 let c = new int_comparable 10;;
 [%%expect.type {|
@@ -523,7 +522,7 @@ val c : int_comparable
 |}];;
 l#add c;;
 [%%expect.type {|
-
+- : unit
 |}];;
 
 let c2 = new int_comparable2 15;;
@@ -545,7 +544,7 @@ Error: Type
 |}];;      (* Fail : 'a comp2 is not a subtype *)
 (new sorted_list ())#add c2;;
 [%%expect.type {|
-
+- : unit
 |}];;
 
 class int_comparable3 (x : int) = object
@@ -571,7 +570,7 @@ val c3 : int_comparable3
 |}];;
 l#add (c3 :> int_comparable);;
 [%%expect.type {|
-
+- : unit
 |}];;
 (new sorted_list ())#add c3;;
 [%%expect.error {|
@@ -612,11 +611,11 @@ val l : int_comparable list
 |}];;
 pr l;;
 [%%expect.type {|
-
+- : unit
 |}];;
 pr (sort l);;
 [%%expect.type {|
-
+- : unit
 |}];;
 let l = [new int_comparable2 2; new int_comparable2 0];;
 [%%expect.type {|
@@ -624,11 +623,11 @@ val l : int_comparable2 list
 |}];;
 pr l;;
 [%%expect.type {|
-
+- : unit
 |}];;
 pr (sort l);;
 [%%expect.type {|
-
+- : unit
 |}];;
 
 let min (x : #comparable) y =
@@ -639,11 +638,11 @@ val min : (#comparable as 'a) -> 'a -> 'a
 
 (min (new int_comparable  7) (new int_comparable 11))#x;;
 [%%expect.type {|
-
+- : int
 |}];;
 (min (new int_comparable2 5) (new int_comparable2 3))#x;;
 [%%expect.type {|
-
+- : int
 |}];;
 
 (*******************************************************************)
@@ -748,15 +747,15 @@ class calculator :
 
 ((new calculator ())#enter 5.)#equals;;
 [%%expect.type {|
-
+- : float
 |}];;
 (((new calculator ())#enter 5.)#sub#enter 3.5)#equals;;
 [%%expect.type {|
-
+- : float
 |}];;
 ((new calculator ())#enter 5.)#add#add#equals;;
 [%%expect.type {|
-
+- : float
 |}];;
 
 class calculator () = object (self)
@@ -788,15 +787,15 @@ class calculator :
 
 ((new calculator ())#enter 5.)#equals;;
 [%%expect.type {|
-
+- : float
 |}];;
 (((new calculator ())#enter 5.)#sub#enter 3.5)#equals;;
 [%%expect.type {|
-
+- : float
 |}];;
 ((new calculator ())#enter 5.)#add#add#equals;;
 [%%expect.type {|
-
+- : float
 |}];;
 
 class calculator arg acc = object (self)
@@ -858,13 +857,13 @@ val calculator : calculator
 
 (calculator#enter 5.)#equals;;
 [%%expect.type {|
-
+- : float
 |}];;
 ((calculator#enter 5.)#sub#enter 3.5)#equals;;
 [%%expect.type {|
-
+- : float
 |}];;
 (calculator#enter 5.)#add#add#equals;;
 [%%expect.type {|
-
+- : float
 |}];;

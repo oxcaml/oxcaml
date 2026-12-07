@@ -20,7 +20,6 @@ and T2 : sig
 end =
   T2
 [%%expect.type {|
-
 type 'a require_value
 module rec T1 : sig type 'a t : value mod portable with 'a end
 and T2 : sig type t = { x : int T1.t require_value; } end

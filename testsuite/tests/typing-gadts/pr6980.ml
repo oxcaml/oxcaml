@@ -25,7 +25,6 @@ Error: The value "it" has type "[< `Bar | `Foo > `Bar ]"
        Hint: "$a" is an existential type bound by the constructor "Aux".
 |}]
 [%%expect.type {|
-
 type 'a t = 'a constraint 'a = [< `Bar | `Foo ]
 type 'a s = 'a constraint 'a = [< `Bar | `Baz | `Foo > `Bar ]
 type 'a first = First : 'a t second -> ([< `Bar | `Foo ] as 'a) t first

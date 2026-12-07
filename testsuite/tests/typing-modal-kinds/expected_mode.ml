@@ -35,7 +35,6 @@ end = struct
   let hide x = x
 end
 [%%expect.type {|
-
 module Hidden_string : sig type t val hide : string -> t end
 module Hidden_int : sig type t : immediate val hide : int -> t end
 module Hidden_float_u :

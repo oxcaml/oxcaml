@@ -12,9 +12,6 @@ Line 5, characters 31-34:
                                    ^^^
 Error: 'with' syntax is not allowed on a right kind.
 |}]
-[%%expect.type {|
-
-|}]
 
 type 'a t = { x : ('a : value mod portable with int) }
 [%%expect.error {|

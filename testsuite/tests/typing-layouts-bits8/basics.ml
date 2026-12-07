@@ -24,7 +24,6 @@ let f1_1 (x : t_bits8) = x;;
 let f1_2 (x : 'a t_bits8_id) = x;;
 let f1_3 (x : int8#) = x;;
 [%%expect.type {|
-
 type t_bits8 : bits8
 type ('a : bits8) t_bits8_id = 'a
 val f1_1 : t_bits8 -> t_bits8
@@ -280,22 +279,46 @@ let id_value x = x;;
 val make_t_bits8 : unit -> t_bits8
 val make_t_bits8_id : ('a : bits8). unit -> 'a t_bits8_id
 val make_int8u : unit -> int8#
-val id_value : ('a : bits8). 'a -> 'a
+val id_value : 'a -> 'a
 |}];;
 
 let x8_1 = id_value (make_t_bits8 ());;
-[%%expect.type {|
-val x8_1 : t_bits8
+[%%expect.error {|
+Line 1, characters 20-37:
+1 | let x8_1 = id_value (make_t_bits8 ());;
+                        ^^^^^^^^^^^^^^^^^
+Error: This expression has type "t_bits8"
+       but an expression was expected of type "('a : value_or_null)"
+       The layout of t_bits8 is bits8
+         because of the definition of t_bits8 at line 11, characters 0-20.
+       But the layout of t_bits8 must be a value layout
+         because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 let x8_2 = id_value (make_t_bits8_id ());;
-[%%expect.type {|
-val x8_2 : ('a : bits8). 'a t_bits8_id
+[%%expect.error {|
+Line 1, characters 20-40:
+1 | let x8_2 = id_value (make_t_bits8_id ());;
+                        ^^^^^^^^^^^^^^^^^^^^
+Error: This expression has type "'a t_bits8_id" = "('a : bits8)"
+       but an expression was expected of type "('b : value_or_null)"
+       The layout of 'a t_bits8_id is bits8
+         because of the definition of t_bits8_id at line 12, characters 0-33.
+       But the layout of 'a t_bits8_id must be a value layout
+         because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 let x8_3 = id_value (make_int8u ());;
-[%%expect.type {|
-val x8_3 : int8#
+[%%expect.error {|
+Line 1, characters 20-35:
+1 | let x8_3 = id_value (make_int8u ());;
+                        ^^^^^^^^^^^^^^^
+Error: This expression has type "int8#" but an expression was expected of type
+         "('a : value_or_null)"
+       The layout of int8# is bits8
+         because it is the unboxed version of the primitive type int8.
+       But the layout of int8# must be a value layout
+         because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 (*************************************)

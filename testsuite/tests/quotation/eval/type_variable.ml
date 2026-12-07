@@ -17,6 +17,3 @@ Error: Identifier "a" is used at line 7, characters 34-35,
        inside a quotation (<[ ... ]>);
        it is introduced at line 7, characters 24-25, outside any quotations.
 |}]
-[%%expect.type {|
-
-|}]

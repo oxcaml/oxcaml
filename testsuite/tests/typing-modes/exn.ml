@@ -18,7 +18,6 @@ exception Nonportable of (unit -> unit)
 exception Portable of unit
 exception Portable' of (unit -> unit) @@ portable
 [%%expect.type {|
-
 exception Nonportable of (unit -> unit)
 exception Portable of unit
 exception Portable' of (unit -> unit) @@ portable
@@ -390,10 +389,10 @@ let (foo @ portable) () =
 Line 8, characters 12-13:
 8 |     ignore (x : _ @ portable)
                 ^
-Error: This value is "contended"
+Error: The value "x" is "nonportable"
+       but is expected to be "portable"
          because it is used inside the function at lines 7-8, characters 21-29
          which is expected to be "portable".
-       However, the highlighted expression is expected to be "uncontended".
 |}]
 [%%expect.type {|
 type t = ..
@@ -438,7 +437,7 @@ val bar : (unit -> string) -> string
 
 let _ = bar foo
 [%%expect.type {|
-
+- : string
 |}]
 
 (* Regression test for internal ticket 6242. *)

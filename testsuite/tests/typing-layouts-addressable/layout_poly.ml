@@ -11,7 +11,6 @@
 external id_addressable : ('a : any addressable). 'a -> 'a = "%identity"
   [@@layout_poly]
 [%%expect.type {|
-
 external id_addressable : ('a : any addressable). 'a -> 'a = "%identity"
   [@@layout_poly]
 |}]

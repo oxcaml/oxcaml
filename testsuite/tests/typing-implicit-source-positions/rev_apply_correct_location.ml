@@ -5,7 +5,6 @@
 
 let f ~(here : [%call_pos]) x = here, x
 [%%expect.type {|
-
 val f : here:[%call_pos] -> 'a -> lexing_position * 'a
 |}]
 

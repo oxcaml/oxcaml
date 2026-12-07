@@ -11,9 +11,6 @@ Line 3, characters 15-28:
 Error: The universal type variable "'a" cannot be generalized: it is bound to
        "int".
 |}]
-[%%expect.type {|
-
-|}]
 type u = < x : 'a 'b. 'a as 'b >
 [%%expect.error {|
 Line 1, characters 15-30:
@@ -44,9 +41,6 @@ Error: The value "y" has type "< a : 'a; b : 'a >"
        but an expression was expected of type "< a : 'a; b : 'a0. 'a0 >"
        The method "b" has type "'a", but the expected method type was "'a0. 'a0"
        The universal variable "'a0" would escape its scope
-|}]
-[%%expect.type {|
-
 |}]
 
 

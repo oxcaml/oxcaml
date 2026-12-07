@@ -24,7 +24,6 @@ Error: This type "t_void" = "('a : any)" should be an instance of type
          because of the definition of value at line 6, characters 0-30.
 |}]
 [%%expect.type {|
-
 type 'a value = unit
 |}]
 

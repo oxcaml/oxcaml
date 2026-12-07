@@ -11,7 +11,6 @@ module type S' = sig type t = int type u = bool end;;
 let f (x : (module S with type t = 'a and type u = 'b)) = (x : (module S'));;
 let g x = (x : (module S with type t = 'a and type u = 'b) :> (module S'));;
 [%%expect.type {|
-
 module type S = sig type u type t end
 module type S' = sig type t = int type u = bool end
 val f : (module S with type t = int and type u = bool) -> (module S')

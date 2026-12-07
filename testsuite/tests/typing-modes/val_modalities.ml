@@ -16,7 +16,6 @@ module type E2E = Empty -> Empty
 
 let uncontended_use (_ @ uncontended) = ()
 [%%expect.type {|
-
 type r = { mutable x : string; }
 module type Empty = sig end
 module type E2E = Empty -> Empty
@@ -206,8 +205,8 @@ module Module_type_nested :
       sig
         val x : 'a -> 'a @@ stateless
         module N : sig val y : string ref @@ stateless end
-      end
-  end @@ contended
+      end @@ stateless contended
+  end
 |}]
 
 (* When defaulting, prioritize modes in arrow types over modalities. *)
@@ -224,7 +223,8 @@ module Without_inclusion = struct
 end
 [%%expect.type {|
 module Without_inclusion :
-  sig module M : sig val x : 'a -> 'a @@ portable val y : 'a -> 'a end end
+  sig module M : sig val x : 'a -> 'a @@ portable val y : 'a -> 'a end end @@
+  stateless nonportable
 |}]
 
 module Without_inclusion = struct
@@ -250,8 +250,8 @@ end
 (* For this to type check, M has to be at [contended] *)
 (* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
 [%%expect.type {|
-module Inclusion_fail : sig module M : sig val x : string ref end end @@
-  contended
+module Inclusion_fail :
+  sig module M : sig val x : string ref end @@ contended end @@ stateless
 |}]
 
 module Inclusion_fail = struct
@@ -306,7 +306,7 @@ end
 (* [M] is inferred to be [portable] in order to type check *)
 [%%expect.type {|
 module Inclusion_weakens_comonadic :
-  sig module M : sig val x : 'a -> 'a end end
+  sig module M : sig val x : 'a -> 'a end end @@ stateless
 |}]
 
 module Inclusion_weakens_comonadic = struct
@@ -334,7 +334,8 @@ module Inclusion_match = struct
 end
 (* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
 [%%expect.type {|
-module Inclusion_match : sig module M : sig val x : int ref end end
+module Inclusion_match : sig module M : sig val x : int ref end end @@
+  stateless
 |}]
 
 (* [foo] closes over [M.x] instead of [M]. This is better ergonomics. *)
@@ -348,7 +349,8 @@ module Close_over_value = struct
 end
 [%%expect.type {|
 module Close_over_value :
-  sig module M : sig val x : 'a -> 'a end val foo : unit -> unit end
+  sig module M : sig val x : 'a -> 'a end val foo : unit -> unit end @@
+  stateless
 |}]
 
 (* CR mode-crossing: This is used for the below test in place of a mutable record. *)
@@ -443,7 +445,7 @@ let _ = portable_use M.length
 module M :
   sig external length : string -> int @@ portable = "%string_length" end @@
   portable
-
+- : unit
 |}]
 
 (* weakening to non-portable *)
@@ -458,7 +460,6 @@ let () = portable_use M.length
 [%%expect.type {|
 module M : sig external length : string -> int = "%string_length" end @@
   portable
-
 |}]
 
 module M' = (M @ nonportable)
@@ -501,7 +502,7 @@ module N :
   sig
     module Plain : sig val f : int -> int end
     module type S_plain = sig module M : sig val f : int -> int end end
-  end
+  end @@ portable
 |}]
 
 (* This revised version of that example does not typecheck. It would be nice if
@@ -699,6 +700,7 @@ module G (M : sig val f : 'a -> 'a end) = struct
 end
 [%%expect.type {|
 module G : functor (M : sig val f : 'a -> 'a end) -> sig val f : 'a -> 'a end
+  @@ stateless
 |}]
 
 (* functor declaration inclusion check  looks at the modes of parameter and
@@ -721,7 +723,7 @@ let f (x : (module S)) = (x : (module S) :> (module S'))
 [%%expect.type {|
 module type S = sig val foo : 'a -> 'a @@ global many end
 module type S' = sig val foo : 'a -> 'a @@ aliased end
-val f : (module S) -> (module S') @@ stateless
+val f : (module S) -> (module S')
 |}]
 
 let f (x : (module S')) = (x : (module S') :> (module S))
@@ -976,8 +978,8 @@ module M_portable = struct
     let f @ portable = fun () -> ()
     end
 [%%expect.type {|
-module M_nonportable : sig val f : unit -> unit end
-module M_portable : sig val f : unit -> unit end
+module M_nonportable : sig val f : unit -> unit end @@ stateless nonportable
+module M_portable : sig val f : unit -> unit end @@ stateless
 |}]
 
 let (foo @ portable) () =
@@ -1018,12 +1020,6 @@ Error: The value "f" is "nonportable"
          because it is used inside the function at lines 3-5, characters 23-6
          which is expected to be "portable".
 |}]
-[%%expect.warn {|
-Line 3, characters 7-10:
-3 |   let (foo @ portable) () =
-           ^^^
-Warning 26 [unused-var]: unused variable "foo".
-|}]
 
 let () =
   let open M_portable in
@@ -1032,9 +1028,6 @@ let () =
     ()
   in
   ()
-[%%expect.type {|
-
-|}]
 
 module type Int_nonportable = sig
   val x : int
@@ -1128,7 +1121,7 @@ let (bar @ portable) () =
     let k @ portable = (module M : Func_portable) in
     k
 [%%expect.type {|
-val bar : unit -> (module Func_portable) @@ portable
+val bar : unit -> (module Func_portable)
 |}]
 
 (* Pmod_apply *)
@@ -1137,7 +1130,7 @@ let (bar @ portable) () =
   let module _ = F(M) in
   ()
 [%%expect.type {|
-val bar : unit -> unit @@ portable
+val bar : unit -> unit
 |}]
 
 (* Pmod_constraint gives portable, if all required items are portable *)
@@ -1147,7 +1140,7 @@ let (bar @ portable) () =
   end in
   ()
 [%%expect.type {|
-val bar : unit -> unit @@ portable
+val bar : unit -> unit
 |}]
 
 (* We will now only use Pmod_pack as example; Pmod_apply and Pexp_constraint are
@@ -1163,12 +1156,6 @@ Error: The value "M.baz" is "nonportable"
        but is expected to be "portable"
          because it is used inside the function at lines 1-3, characters 21-3
          which is expected to be "portable".
-|}]
-[%%expect.warn {|
-Line 2, characters 6-7:
-2 |   let k = (module M : Func_nonportable) in
-          ^
-Warning 26 [unused-var]: unused variable "k".
 |}]
 
 (* global function can't close over a local module, even though it's coerced
@@ -1188,12 +1175,6 @@ Error: The module "M" is "local"
          because it is used inside the function at lines 3-4, characters 21-22
          which is expected to be "global".
 |}]
-[%%expect.warn {|
-Line 3, characters 7-10:
-3 |   let (foo @ global) () =
-           ^^^
-Warning 26 [unused-var]: unused variable "foo".
-|}]
 
 (* similar test to above but checks that a mode error is given even when
    the function isn't returned *)
@@ -1212,12 +1193,6 @@ Error: The module "M" is "local"
          because it is used inside the function at lines 3-4, characters 21-22
          which is expected to be "global".
 |}]
-[%%expect.warn {|
-Line 3, characters 7-10:
-3 |   let (foo @ global) () =
-           ^^^
-Warning 26 [unused-var]: unused variable "foo".
-|}]
 
 (* Empty signature crosses linearity and portability *)
 let _ =
@@ -1227,7 +1202,7 @@ let _ =
   in
   foo
 [%%expect.type {|
-
+- : unit -> (module Empty)
 |}]
 
 (* Functor crosses uniqueness and contention *)
@@ -1239,7 +1214,7 @@ let _ =
   in
   foo
 [%%expect.type {|
-
+- : unit -> unit
 |}]
 
 (* closing over M.x crosses modes *)
@@ -1247,7 +1222,7 @@ let (bar @ portable) () =
   let _ @ portable = (module M : Int_nonportable) in
   ()
 [%%expect.type {|
-val bar : unit -> unit @@ stateless
+val bar : unit -> unit
 |}]
 
 (* If module types are shallow_equal, we still close over the module, even if closing things
@@ -1260,8 +1235,8 @@ let (bar @ portable) () =
   let k = (module M_Func_portable : Func_portable) in
   k
 [%%expect.type {|
-module M_Func_portable : Func_portable
-val bar : unit -> (module Func_portable) @ contended @@ portable
+module M_Func_portable : Func_portable @@ portable
+val bar : unit -> (module Func_portable) @ contended
 |}]
 
 module M_Func_portable' @ nonportable = M_Func_portable
@@ -1276,12 +1251,6 @@ Error: The module "M_Func_portable'" is "nonportable"
        but is expected to be "portable"
          because it is used inside the function at lines 2-4, characters 21-3
          which is expected to be "portable".
-|}]
-[%%expect.warn {|
-Line 3, characters 6-7:
-3 |   let k = (module M_Func_portable' : Func_portable) in
-          ^
-Warning 26 [unused-var]: unused variable "k".
 |}]
 [%%expect.type {|
 module M_Func_portable' = M_Func_portable
@@ -1304,17 +1273,6 @@ Error: The module "M_Func_portable'" is "local"
          because it is used inside the function at lines 3-5, characters 21-5
          which is expected to be "global".
 |}]
-[%%expect.warn {|
-Line 3, characters 7-10:
-3 |   let (bar @ global) () =
-           ^^^
-Warning 26 [unused-var]: unused variable "bar".
-
-Line 4, characters 8-9:
-4 |     let k = (module M_Func_portable' : Func_portable) in
-            ^
-Warning 26 [unused-var]: unused variable "k".
-|}]
 
 (* Closing over a module in a module. *)
 let (bar @ portable) () =
@@ -1329,12 +1287,6 @@ Error: The value "M'.M.baz" is "nonportable"
          because it is used inside the function at lines 1-3, characters 21-3
          which is expected to be "portable".
 |}]
-[%%expect.warn {|
-Line 2, characters 6-7:
-2 |   let k = (module M' : Module) in
-          ^
-Warning 26 [unused-var]: unused variable "k".
-|}]
 
 module type S'_Func_portable = sig module M : Func_portable end
 
@@ -1343,7 +1295,7 @@ let (bar @ portable) () =
   k
 [%%expect.type {|
 module type S'_Func_portable = sig module M : Func_portable end
-val bar : unit -> (module S'_Func_portable) @@ portable
+val bar : unit -> (module S'_Func_portable)
 |}]
 
 (* closing over a functor is still closing over the functor *)
@@ -1361,12 +1313,6 @@ Error: The module "F" is "nonportable"
          because it is used inside the function at lines 3-5, characters 21-3
          which is expected to be "portable".
 |}]
-[%%expect.warn {|
-Line 4, characters 6-7:
-4 |   let k = (module F : F) in
-          ^
-Warning 26 [unused-var]: unused variable "k".
-|}]
 [%%expect.type {|
 module type F = sig end -> sig end
 module F : functor (X : sig end) -> sig end @@ stateless nonportable
@@ -1381,7 +1327,7 @@ let (bar @ portable) () =
 [%%expect.type {|
 module type F = sig end -> sig end
 module F : functor (X : sig end) -> sig end @@ stateless
-val bar : unit -> (module F) @@ stateless
+val bar : unit -> (module F)
 |}]
 
 (* closing over class in structure is still prevented *)
@@ -1396,17 +1342,11 @@ Line 2, characters 18-19:
 2 |   let k = (module M : Class) in
                       ^
 Error: The class "M.cla" is "nonportable"
-         because it contains the class "cla" defined as the class at line 38, characters 2-24
+         because it contains the class "cla" defined as the class at line 46, characters 2-24
          which is "nonportable" because classes are always at the legacy modes.
        However, the class "M.cla" highlighted is expected to be "portable"
          because it is used inside the function at lines 1-3, characters 21-3
          which is expected to be "portable".
-|}]
-[%%expect.warn {|
-Line 2, characters 6-7:
-2 |   let k = (module M : Class) in
-          ^
-Warning 26 [unused-var]: unused variable "k".
 |}]
 
 (* Pmod_unpack requires type equality instead of inclusion, so for a closing-over
@@ -1421,8 +1361,14 @@ val m : (module Func_portable)
 let (bar @ portable) () =
     let module M' = (val m : Func_portable) in
     ()
-[%%expect.type {|
-val bar : unit -> unit
+[%%expect.error {|
+Line 2, characters 25-26:
+2 |     let module M' = (val m : Func_portable) in
+                             ^
+Error: The value "m" is "nonportable"
+       but is expected to be "portable"
+         because it is used inside the function at lines 1-3, characters 21-6
+         which is expected to be "portable".
 |}]
 
 (* closing over values from modules crosses modes *)
@@ -1445,8 +1391,8 @@ let (f @ portable) () =
   let _ : F(X).t = "hello" in
   ()
 [%%expect.type {|
-module F : functor (X : sig end) -> sig type t = string end
-module X : sig end
+module F : functor (X : sig end) -> sig type t = string end @@ stateless
+module X : sig end @@ stateless
 val f : unit -> unit
 |}]
 
@@ -1462,7 +1408,7 @@ end @ nonportable = struct
   let f = M0.f
 end
 [%%expect.type {|
-module rec M0 : sig val f : 'a -> 'a end
+module rec M0 : sig val f : 'a -> 'a end @@ portable
 and M1 : sig val f : 'a -> 'a @@ portable end
 |}]
 

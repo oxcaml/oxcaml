@@ -12,6 +12,5 @@ Line 4, characters 11-25:
 Error: Unbound module "Does_not_exist"
 |}]
 [%%expect.type {|
-
 module F : functor (X : sig end) -> sig type t = int end
 |}];;

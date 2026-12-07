@@ -8,7 +8,6 @@ module type Printable = sig
   val print : t -> unit
 end
 [%%expect.type {|
-
 module type Printable = sig type t val print : t -> unit end
 |}]
 module type Comparable = sig
@@ -300,10 +299,6 @@ Error: This "with" constraint on "M.t" makes the applicative functor
        is not included in
          sig type t end
        The type "t" is required but not provided
-Line 3, characters 26-36:
-  Definition of type "t/1"
-Line 4, characters 2-8:
-  Definition of type "t/2"
 |}]
 
 (* However if the applicative functor doesn't care about the type

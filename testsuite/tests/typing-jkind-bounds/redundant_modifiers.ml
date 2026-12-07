@@ -21,9 +21,6 @@ Line 13, characters 28-39:
                                  ^^^^^^^^^^^
 Error: The portability axis has already been specified.
 |}]
-[%%expect.type {|
-
-|}]
 
 type t : value mod contended uncontended
 [%%expect.error {|

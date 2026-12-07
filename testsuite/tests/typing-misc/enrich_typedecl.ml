@@ -34,9 +34,6 @@ Error: Signature mismatch:
          type t = int * string
        The type "A.t" is not equal to the type "int * string"
 |}]
-[%%expect.type {|
-
-|}]
 
 module rec B : sig
   type 'a t = 'a

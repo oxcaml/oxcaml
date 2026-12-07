@@ -12,7 +12,6 @@ module type S1 = sig
   module O : T with F(M)
 end
 [%%expect.type {|
-
 module type S1 =
   sig
     module type T

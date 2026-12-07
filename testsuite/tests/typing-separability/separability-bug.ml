@@ -34,7 +34,6 @@ Line 17, characters 18-19:
 Error: Unbound constructor "K"
 |}]
 [%%expect.type {|
-
 module M :
   sig
     type 'a t constraint 'a = 'b list

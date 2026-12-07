@@ -9,7 +9,6 @@
 
 type 'a rep = Block : (int * int) rep | Int : int rep
 [%%expect.type {|
-
 type 'a rep = Block : (int * int) rep | Int : int rep
 |}]
 

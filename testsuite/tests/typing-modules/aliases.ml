@@ -10,23 +10,128 @@ module C' : module type of Char = C;;
 C'.chr 66;;
 
 module C3 = struct include Char end;;
-C3.chr 66;;;;
+C3.chr 66;;
+[%%expect.type {|
+module C = Char
+- : char
+module C' :
+  sig
+    type t = char
+    external code : char -> int @@ portable = "%identity"
+    val chr : int -> char @@ portable
+    val escaped : char -> string @@ portable
+    val compare : t -> t -> int @@ portable
+    val equal : t -> t -> bool @@ portable
+    module Ascii :
+      sig
+        val min : char @@ portable
+        val max : char @@ portable
+        val is_valid : char -> bool @@ portable
+        val is_upper : char -> bool @@ portable
+        val is_lower : char -> bool @@ portable
+        val is_letter : char -> bool @@ portable
+        val is_alphanum : char -> bool @@ portable
+        val is_white : char -> bool @@ portable
+        val is_blank : char -> bool @@ portable
+        val is_graphic : char -> bool @@ portable
+        val is_print : char -> bool @@ portable
+        val is_control : char -> bool @@ portable
+        val is_digit : char -> bool @@ portable
+        val digit_to_int : char -> int @@ portable
+        val digit_of_int : int -> char @@ portable
+        val is_hex_digit : char -> bool @@ portable
+        val hex_digit_to_int : char -> int @@ portable
+        val lower_hex_digit_of_int : int -> char @@ portable
+        val upper_hex_digit_of_int : int -> char @@ portable
+        val uppercase : char -> char @@ portable
+        val lowercase : char -> char @@ portable
+      end
+    val lowercase_ascii : char -> char @@ portable
+    val uppercase_ascii : char -> char @@ portable
+    val seeded_hash : int -> t -> int @@ portable
+    val hash : t -> int @@ portable
+    external unsafe_chr : int -> char @@ portable = "%identity"
+  end
+- : char
+module C3 :
+  sig
+    type t = char
+    external code : char -> int = "%identity"
+    val chr : int -> char
+    val escaped : char -> string
+    val compare : t -> t -> int
+    val equal : t -> t -> bool
+    module Ascii = Char.Ascii
+    val lowercase_ascii : char -> char
+    val uppercase_ascii : char -> char
+    val seeded_hash : int -> t -> int
+    val hash : t -> int
+    external unsafe_chr : int -> char = "%identity"
+  end
+- : char
+|}];;
 
 let f x = let module M = struct module L = List end in M.L.length x;;
-let g x = let module L = List in L.length (L.map succ x);;;;
+let g x = let module L = List in L.length (L.map succ x);;
+[%%expect.type {|
+val f : 'a list -> int
+val g : int list -> int
+|}];;
 
 module F(X:sig end) = Char;;
 module C4 = F(struct end);;
-C4.chr 66;;;;
+C4.chr 66;;
+[%%expect.type {|
+module F :
+  functor (X : sig end) ->
+    sig
+      type t = char
+      external code : char -> int @@ portable = "%identity"
+      val chr : int -> char @@ portable
+      val escaped : char -> string @@ portable
+      val compare : t -> t -> int @@ portable
+      val equal : t -> t -> bool @@ portable
+      module Ascii = Char.Ascii
+      val lowercase_ascii : char -> char @@ portable
+      val uppercase_ascii : char -> char @@ portable
+      val seeded_hash : int -> t -> int @@ portable
+      val hash : t -> int @@ portable
+      external unsafe_chr : int -> char @@ portable = "%identity"
+    end
+module C4 :
+  sig
+    type t = char
+    external code : char -> int @@ portable = "%identity"
+    val chr : int -> char @@ portable
+    val escaped : char -> string @@ portable
+    val compare : t -> t -> int @@ portable
+    val equal : t -> t -> bool @@ portable
+    module Ascii = Char.Ascii
+    val lowercase_ascii : char -> char @@ portable
+    val uppercase_ascii : char -> char @@ portable
+    val seeded_hash : int -> t -> int @@ portable
+    val hash : t -> int @@ portable
+    external unsafe_chr : int -> char @@ portable = "%identity"
+  end
+- : char
+|}];;
 
 module G(X:sig end) = struct module M = X end;; (* does not alias X *)
-module M = G(struct end);;;;
+module M = G(struct end);;
+[%%expect.type {|
+module G : functor (X : sig end) -> sig module M : sig end end
+module M : sig module M : sig end end
+|}];;
 
 module M' = struct
   module N = struct let x = 1 end
   module N' = N
 end;;
-M'.N'.x;;;;
+M'.N'.x;;
+[%%expect.type {|
+module M' : sig module N : sig val x : int end module N' = N end
+- : int
+|}];;
 
 module M'' : sig module N' : sig val x : int end end = M';;
 M''.N'.x;;
@@ -34,13 +139,26 @@ module M2 = struct include M' end;;
 module M3 : sig module N' : sig val x : int end end = struct include M' end;;
 M3.N'.x;;
 module M3' : sig module N' : sig val x : int end end = M2;;
-M3'.N'.x;;;;
+M3'.N'.x;;
+[%%expect.type {|
+module M'' : sig module N' : sig val x : int end end
+- : int
+module M2 : sig module N = M'.N module N' = N end
+module M3 : sig module N' : sig val x : int end end
+- : int
+module M3' : sig module N' : sig val x : int end end
+- : int
+|}];;
 
 module M4 : sig module N' : sig val x : int end end = struct
   module N = struct let x = 1 end
   module N' = N
 end;;
-M4.N'.x;;;;
+M4.N'.x;;
+[%%expect.type {|
+module M4 : sig module N' : sig val x : int end end
+- : int
+|}];;
 
 module F(X:sig end) = struct
   module N = struct let x = 1 end
@@ -48,7 +166,15 @@ module F(X:sig end) = struct
 end;;
 module G : functor(X:sig end) -> sig module N' : sig val x : int end end = F;;
 module M5 = G(struct end);;
-M5.N'.x;;;;
+M5.N'.x;;
+[%%expect.type {|
+module F :
+  functor (X : sig end) ->
+    sig module N : sig val x : int end module N' = N end
+module G : functor (X : sig end) -> sig module N' : sig val x : int end end
+module M5 : sig module N' : sig val x : int end end
+- : int
+|}];;
 
 module M = struct
   module D = struct let y = 3 end
@@ -64,11 +190,18 @@ M2.N'.x;;
 
 open M;;
 N'.x;;
-[%%expect.error {|
-Line 63, characters 0-2:
-63 | N'.x;;
-     ^^
-Error: Unbound module "N'"
+[%%expect.type {|
+module M :
+  sig
+    module D : sig val y : int end
+    module N : sig val x : int end
+    module N' = N
+  end
+module M1 : sig module N : sig val x : int end module N' = N end
+- : int
+module M2 : sig module N' : sig val x : int end end
+- : int
+- : int
 |}];;
 
 module M = struct
@@ -81,28 +214,193 @@ module M1
 M1.C'.escaped 'A';;
 module M2 : sig module C' : sig val chr : int -> char end end =
   (M : sig module C : sig val chr : int -> char end module C' = C end);;
-M2.C'.chr 66;;;;
+M2.C'.chr 66;;
+[%%expect.type {|
+module M : sig module C = Char module C' = C end
+module M1 :
+  sig module C : sig val escaped : char -> string end module C' = C end
+- : string
+module M2 : sig module C' : sig val chr : int -> char end end
+- : char
+|}];;
 
-StdLabels.List.map;;;;
+StdLabels.List.map;;
+[%%expect.type {|
+- : f:('a -> 'b) -> 'a list -> 'b list
+|}];;
 
 module Q = Queue;;
 exception QE = Q.Empty;;
-try Q.pop (Q.create ()) with QE -> "Ok";;;;
+try Q.pop (Q.create ()) with QE -> "Ok";;
+[%%expect.type {|
+module Q = Queue
+exception QE
+- : string
+|}];;
 
 module type Complex = module type of Complex with type t = Complex.t;;
 module M : sig module C : Complex end = struct module C = Complex end;;
 
 module C = Complex;;
 C.one.Complex.re;;
-include C;;;;
+include C;;
+[%%expect.type {|
+module type Complex =
+  sig
+    type t = Complex.t = { re : float; im : float; }
+    val zero : t @@ portable
+    val one : t @@ portable
+    val i : t @@ portable
+    val neg : t -> t @@ portable
+    val conj : t -> t @@ portable
+    val add : t -> t -> t @@ portable
+    val sub : t -> t -> t @@ portable
+    val mul : t -> t -> t @@ portable
+    val inv : t -> t @@ portable
+    val div : t -> t -> t @@ portable
+    val sqrt : t -> t @@ portable
+    val norm2 : t -> float @@ portable
+    val norm : t -> float @@ portable
+    val arg : t -> float @@ portable
+    val polar : float -> float -> t @@ portable
+    val exp : t -> t @@ portable
+    val log : t -> t @@ portable
+    val pow : t -> t -> t @@ portable
+  end
+module M : sig module C : Complex end
+module C = Complex
+- : float
+type t = Complex.t = { re : float; im : float; }
+val zero : t
+val one : t
+val i : t
+val neg : t -> t
+val conj : t -> t
+val add : t -> t -> t
+val sub : t -> t -> t
+val mul : t -> t -> t
+val inv : t -> t
+val div : t -> t -> t
+val sqrt : t -> t
+val norm2 : t -> float
+val norm : t -> float
+val arg : t -> float
+val polar : float -> float -> t
+val exp : t -> t
+val log : t -> t
+val pow : t -> t -> t
+|}];;
 
-module F(X:sig module C = Char end) = struct module C = X.C end;;;;
+module F(X:sig module C = Char end) = struct module C = X.C end;;
+[%%expect.type {|
+module F : functor (X : sig module C = Char end) -> sig module C = Char end
+|}];;
 
 (* Applicative functors *)
 module S = String
 module StringSet = Set.Make(String)
 module SSet = Set.Make(S);;
-let f (x : StringSet.t) = (x : SSet.t);;;;
+let f (x : StringSet.t) = (x : SSet.t);;
+[%%expect.type {|
+module S = String
+module StringSet :
+  sig
+    type elt = String.t
+    type t = Set.Make(String).t
+    val empty : t
+    val add : elt -> t -> t
+    val singleton : elt -> t
+    val remove : elt -> t -> t
+    val union : t -> t -> t
+    val inter : t -> t -> t
+    val disjoint : t -> t -> bool
+    val diff : t -> t -> t
+    val cardinal : t -> int
+    val elements : t -> elt list
+    val min_elt : t -> elt
+    val min_elt_opt : t -> elt option
+    val max_elt : t -> elt
+    val max_elt_opt : t -> elt option
+    val choose : t -> elt
+    val choose_opt : t -> elt option
+    val find : elt -> t -> elt
+    val find_opt : elt -> t -> elt option
+    val find_first : (elt -> bool) -> t -> elt
+    val find_first_opt : (elt -> bool) -> t -> elt option
+    val find_last : (elt -> bool) -> t -> elt
+    val find_last_opt : (elt -> bool) -> t -> elt option
+    val iter : (elt -> unit) -> t -> unit
+    val fold : (elt -> 'acc -> 'acc) -> t -> 'acc -> 'acc
+    val map : (elt -> elt) -> t -> t
+    val filter : (elt -> bool) -> t -> t
+    val filter_map : (elt -> elt option) -> t -> t
+    val partition : (elt -> bool) -> t -> t * t
+    val split : elt -> t -> t * bool * t
+    val is_empty : t -> bool
+    val mem : elt -> t -> bool
+    val equal : t -> t -> bool
+    val compare : t -> t -> int
+    val subset : t -> t -> bool
+    val for_all : (elt -> bool) -> t -> bool
+    val exists : (elt -> bool) -> t -> bool
+    val to_list : t -> elt list
+    val of_list : elt list -> t
+    val to_seq_from : elt -> t -> elt Seq.t
+    val to_seq : t -> elt Seq.t
+    val to_rev_seq : t -> elt Seq.t
+    val add_seq : elt Seq.t -> t -> t
+    val of_seq : elt Seq.t -> t
+  end
+module SSet :
+  sig
+    type elt = S.t
+    type t = Set.Make(S).t
+    val empty : t
+    val add : elt -> t -> t
+    val singleton : elt -> t
+    val remove : elt -> t -> t
+    val union : t -> t -> t
+    val inter : t -> t -> t
+    val disjoint : t -> t -> bool
+    val diff : t -> t -> t
+    val cardinal : t -> int
+    val elements : t -> elt list
+    val min_elt : t -> elt
+    val min_elt_opt : t -> elt option
+    val max_elt : t -> elt
+    val max_elt_opt : t -> elt option
+    val choose : t -> elt
+    val choose_opt : t -> elt option
+    val find : elt -> t -> elt
+    val find_opt : elt -> t -> elt option
+    val find_first : (elt -> bool) -> t -> elt
+    val find_first_opt : (elt -> bool) -> t -> elt option
+    val find_last : (elt -> bool) -> t -> elt
+    val find_last_opt : (elt -> bool) -> t -> elt option
+    val iter : (elt -> unit) -> t -> unit
+    val fold : (elt -> 'acc -> 'acc) -> t -> 'acc -> 'acc
+    val map : (elt -> elt) -> t -> t
+    val filter : (elt -> bool) -> t -> t
+    val filter_map : (elt -> elt option) -> t -> t
+    val partition : (elt -> bool) -> t -> t * t
+    val split : elt -> t -> t * bool * t
+    val is_empty : t -> bool
+    val mem : elt -> t -> bool
+    val equal : t -> t -> bool
+    val compare : t -> t -> int
+    val subset : t -> t -> bool
+    val for_all : (elt -> bool) -> t -> bool
+    val exists : (elt -> bool) -> t -> bool
+    val to_list : t -> elt list
+    val of_list : elt list -> t
+    val to_seq_from : elt -> t -> elt Seq.t
+    val to_seq : t -> elt Seq.t
+    val to_rev_seq : t -> elt Seq.t
+    val add_seq : elt Seq.t -> t -> t
+    val of_seq : elt Seq.t -> t
+  end
+val f : StringSet.t -> SSet.t
+|}];;
 
 (* Also using include (cf. Leo's mail 2013-11-16) *)
 module F (M : sig end) : sig type t end = struct type t = int end
@@ -111,7 +409,14 @@ module T = struct
   include F(M)
 end;;
 include T;;
-let f (x : t) : T.t = x ;;;;
+let f (x : t) : T.t = x ;;
+[%%expect.type {|
+module F : functor (M : sig end) -> sig type t end
+module T : sig module M : sig end type t = F(M).t end
+module M = T.M
+type t = F(M).t
+val f : t -> T.t
+|}];;
 
 (* PR#4049 *)
 (* This works thanks to abbreviations *)
@@ -121,7 +426,64 @@ module A = struct
   let empty = S.empty
 end
 module A1 = A;;
-A1.empty = A.empty;;;;
+A1.empty = A.empty;;
+[%%expect.type {|
+module A :
+  sig
+    module B : sig type t val compare : 'a -> 'b -> int end
+    module S :
+      sig
+        type elt = B.t
+        type t = Set.Make(B).t
+        val empty : t
+        val add : elt -> t -> t
+        val singleton : elt -> t
+        val remove : elt -> t -> t
+        val union : t -> t -> t
+        val inter : t -> t -> t
+        val disjoint : t -> t -> bool
+        val diff : t -> t -> t
+        val cardinal : t -> int
+        val elements : t -> elt list
+        val min_elt : t -> elt
+        val min_elt_opt : t -> elt option
+        val max_elt : t -> elt
+        val max_elt_opt : t -> elt option
+        val choose : t -> elt
+        val choose_opt : t -> elt option
+        val find : elt -> t -> elt
+        val find_opt : elt -> t -> elt option
+        val find_first : (elt -> bool) -> t -> elt
+        val find_first_opt : (elt -> bool) -> t -> elt option
+        val find_last : (elt -> bool) -> t -> elt
+        val find_last_opt : (elt -> bool) -> t -> elt option
+        val iter : (elt -> unit) -> t -> unit
+        val fold : (elt -> 'acc -> 'acc) -> t -> 'acc -> 'acc
+        val map : (elt -> elt) -> t -> t
+        val filter : (elt -> bool) -> t -> t
+        val filter_map : (elt -> elt option) -> t -> t
+        val partition : (elt -> bool) -> t -> t * t
+        val split : elt -> t -> t * bool * t
+        val is_empty : t -> bool
+        val mem : elt -> t -> bool
+        val equal : t -> t -> bool
+        val compare : t -> t -> int
+        val subset : t -> t -> bool
+        val for_all : (elt -> bool) -> t -> bool
+        val exists : (elt -> bool) -> t -> bool
+        val to_list : t -> elt list
+        val of_list : elt list -> t
+        val to_seq_from : elt -> t -> elt Seq.t
+        val to_seq : t -> elt Seq.t
+        val to_rev_seq : t -> elt Seq.t
+        val add_seq : elt Seq.t -> t -> t
+        val of_seq : elt Seq.t -> t
+      end
+    val empty : S.t
+  end
+module A1 = A
+- : bool
+|}];;
 
 (* PR#3476: *)
 module FF(X : sig end) = struct type t end
@@ -134,7 +496,16 @@ module F (Y : sig type t end) (M : sig type t = Y.t end) = struct end;;
 
 module G = F (M.Y);;
 module N = G (M);;
-module N = F (M.Y) (M);;;;
+module N = F (M.Y) (M);;
+[%%expect.type {|
+module FF : functor (X : sig end) -> sig type t end
+module M :
+  sig module X : sig end module Y : sig type t = FF(X).t end type t = Y.t end
+module F : functor (Y : sig type t end) (M : sig type t = Y.t end) -> sig end
+module G : functor (M : sig type t = M.Y.t end) -> sig end
+module N : sig end
+module N : sig end
+|}];;
 
 (* PR#5058 *)
 module F (M : sig end) : sig type t end = struct type t = int end
@@ -144,22 +515,12 @@ include F(M)
 end
 include T
 let f (x : t) : T.t = x
-[%%expect.error {|
-Line 72, characters 0-9:
-72 | include T
-     ^^^^^^^^^
-Error: Illegal shadowing of included module "M/2" by "M/3".
-Lines 55-59, characters 0-3:
-55 | module M = struct
-56 |   module X = struct end
-57 |   module Y = FF (X)
-58 |   type t = Y.t
-59 | end
-  Module "M/2" came from this include.
-Line 62, characters 0-18:
-62 | module G = F (M.Y);;
-     ^^^^^^^^^^^^^^^^^^
-  The module "G" has no valid type if "M/2" is shadowed.
+[%%expect.type {|
+module F : functor (M : sig end) -> sig type t end
+module T : sig module M : sig end type t = F(M).t end
+module M = T.M
+type t = F(M).t
+val f : t -> T.t
 |}]
 
 (* PR#6307 *)
@@ -172,7 +533,16 @@ module L2 = struct module X = A2 end;;
 module F (L : (module type of L1 [@remove_aliases])) = struct end;;
 
 module F1 = F(L1);; (* ok *)
-module F2 = F(L2);; (* should succeed too *);;
+module F2 = F(L2);; (* should succeed too *)
+[%%expect.type {|
+module A1 : sig end
+module A2 : sig end
+module L1 : sig module X = A1 end
+module L2 : sig module X = A2 end
+module F : functor (L : sig module X : sig end @@ stateless end) -> sig end
+module F1 : sig end
+module F2 : sig end
+|}];;
 
 (* Counter example: why we need to be careful with PR#6307 *)
 module Int = struct type t = int let compare = compare end
@@ -192,12 +562,76 @@ module type S' = sig
   include S with module I := I
 end;; (* fail *)
 [%%expect.error {|
-Line 26, characters 10-30:
-26 |   include S with module I := I
+Line 15, characters 10-30:
+15 |   include S with module I := I
                ^^^^^^^^^^^^^^^^^^^^
 Error: In this "with" constraint, the new definition of "I"
        does not match its original definition in the constrained signature:
        Modules do not match: (module Int2) is not included in (module Int)
+|}]
+[%%expect.type {|
+module Int : sig type t = int val compare : 'a -> 'a -> int end
+module SInt :
+  sig
+    type elt = Int.t
+    type t = Set.Make(Int).t
+    val empty : t
+    val add : elt -> t -> t
+    val singleton : elt -> t
+    val remove : elt -> t -> t
+    val union : t -> t -> t
+    val inter : t -> t -> t
+    val disjoint : t -> t -> bool
+    val diff : t -> t -> t
+    val cardinal : t -> int
+    val elements : t -> elt list
+    val min_elt : t -> elt
+    val min_elt_opt : t -> elt option
+    val max_elt : t -> elt
+    val max_elt_opt : t -> elt option
+    val choose : t -> elt
+    val choose_opt : t -> elt option
+    val find : elt -> t -> elt
+    val find_opt : elt -> t -> elt option
+    val find_first : (elt -> bool) -> t -> elt
+    val find_first_opt : (elt -> bool) -> t -> elt option
+    val find_last : (elt -> bool) -> t -> elt
+    val find_last_opt : (elt -> bool) -> t -> elt option
+    val iter : (elt -> unit) -> t -> unit
+    val fold : (elt -> 'acc -> 'acc) -> t -> 'acc -> 'acc
+    val map : (elt -> elt) -> t -> t
+    val filter : (elt -> bool) -> t -> t
+    val filter_map : (elt -> elt option) -> t -> t
+    val partition : (elt -> bool) -> t -> t * t
+    val split : elt -> t -> t * bool * t
+    val is_empty : t -> bool
+    val mem : elt -> t -> bool
+    val equal : t -> t -> bool
+    val compare : t -> t -> int
+    val subset : t -> t -> bool
+    val for_all : (elt -> bool) -> t -> bool
+    val exists : (elt -> bool) -> t -> bool
+    val to_list : t -> elt list
+    val of_list : elt list -> t
+    val to_seq_from : elt -> t -> elt Seq.t
+    val to_seq : t -> elt Seq.t
+    val to_rev_seq : t -> elt Seq.t
+    val add_seq : elt Seq.t -> t -> t
+    val of_seq : elt Seq.t -> t
+  end
+type (_, _) eq = Eq : ('a, 'a) eq
+type wrap = W of (SInt.t, SInt.t) eq
+module M :
+  sig
+    module I = Int
+    type wrap' = wrap = W of (Set.Make(Int).t, Set.Make(I).t) eq
+  end
+module type S =
+  sig
+    module I = Int @@ portable
+    type wrap' = wrap = W of (Set.Make(Int).t, Set.Make(I).t) eq
+  end
+module Int2 : sig type t = int val compare : 'a -> 'a -> int end
 |}];;
 
 (* (* if the above succeeded, one could break invariants *)
@@ -221,7 +655,24 @@ module M = struct
     type wrap' = wrap = W of (Set.Make(Int).t, Set.Make(P.I).t) eq
   end
 end;;
-module type S = module type of M [@remove_aliases];;;;
+module type S = module type of M [@remove_aliases];;
+[%%expect.type {|
+module M :
+  sig
+    module N : sig module I = Int end
+    module P : sig module I = N.I end
+    module Q :
+      sig type wrap' = wrap = W of (Set.Make(Int).t, Set.Make(P.I).t) eq end
+  end
+module type S =
+  sig
+    module N : sig module I = Int @@ portable end
+    module P : sig module I = N.I @@ portable end
+    module Q :
+      sig type wrap' = wrap = W of (Set.Make(Int).t, Set.Make(P.I).t) eq end
+      @@ stateless
+  end
+|}];;
 
 module M = struct
   module N = struct module I = Int end
@@ -230,19 +681,70 @@ module M = struct
     type wrap' = wrap = W of (Set.Make(Int).t, Set.Make(N.I).t) eq
   end
 end;;
-module type S = module type of M [@remove_aliases];;;;
+module type S = module type of M [@remove_aliases];;
+[%%expect.type {|
+module M :
+  sig
+    module N : sig module I = Int end
+    module P : sig module I = N.I end
+    module Q :
+      sig type wrap' = wrap = W of (Set.Make(Int).t, Set.Make(N.I).t) eq end
+  end
+module type S =
+  sig
+    module N : sig module I = Int @@ portable end
+    module P :
+      sig
+        module I : sig type t = int val compare : 'a -> 'a -> int end @@
+          portable
+      end
+    module Q :
+      sig type wrap' = wrap = W of (Set.Make(Int).t, Set.Make(N.I).t) eq end
+      @@ stateless
+  end
+|}];;
 
 (* PR#6365 *)
 module type S = sig module M : sig type t val x : t end end;;
 module H = struct type t = A let x = A end;;
 module H' = H;;
-module type S' = S with module M = H';; (* shouldn't introduce an alias *);;
+module type S' = S with module M = H';; (* shouldn't introduce an alias *)
+[%%expect.type {|
+module type S = sig module M : sig type t val x : t end end
+module H : sig type t = A val x : t end
+module H' = H
+module type S' = sig module M : sig type t = H.t = A val x : t end end
+|}];;
 
 (* PR#6376 *)
 module type Alias = sig module N : sig end module M = N end;;
 module F (X : sig end) = struct type t end;;
 module type A = Alias with module N := F(List);;
-module rec Bad : A = Bad;;;;
+module rec Bad : A = Bad;;
+[%%expect.error {|
+Line 1:
+Error: Module type declarations do not match:
+         module type A = sig module M = F(List) end
+       does not match
+         module type A = sig module M = F(List) end
+       At position "module type A = <here>"
+       Module types do not match:
+         sig module M = F(List) end
+       is not equal to
+         sig module M = F(List) end
+       At position "module type A = sig module M : <here> end"
+       Module "F(List)" cannot be aliased
+
+Line 4, characters 17-18:
+4 | module rec Bad : A = Bad;;
+                     ^
+Error: Unbound module type "A"
+Hint: There is a module named "A", but modules are not module types
+|}]
+[%%expect.type {|
+module type Alias = sig module N : sig end module M = N end
+module F : functor (X : sig end) -> sig type t end
+|}];;
 
 (* Shinwell 2014-04-23 *)
 module B = struct
@@ -258,18 +760,31 @@ module K = struct
  module N = E.O
 end;;
 
-let x : K.N.t = "foo";;;;
+let x : K.N.t = "foo";;
+[%%expect.type {|
+module B : sig module R : sig type t = string end module O = R end
+module K : sig module E = B module N = E.O end
+val x : K.N.t
+|}];;
 
 (* PR#6465 *)
 
 module M = struct type t = A module B = struct type u = B end end;;
 module P : sig type t = M.t = A module B = M.B end = M;;
-module P : sig type t = M.t = A module B = M.B end = struct include M end;;;;
+module P : sig type t = M.t = A module B = M.B end = struct include M end;;
+[%%expect.type {|
+module M : sig type t = A module B : sig type u = B end end
+module P : sig type t = M.t = A module B = M.B end
+module P : sig type t = M.t = A module B = M.B end
+|}];;
 
 module type S = sig
   module M : sig module P : sig end end
   module Q = M
-end;;;;
+end;;
+[%%expect.type {|
+module type S = sig module M : sig module P : sig end end module Q = M end
+|}];;
 module type S = sig
   module M : sig module N : sig end module P : sig end end
   module Q : sig module N = M.N module P = M.P end
@@ -278,7 +793,20 @@ module R = struct
   module M = struct module N = struct end module P = struct end end
   module Q = M
 end;;
-module R' : S = R;;;;
+module R' : S = R;;
+[%%expect.type {|
+module type S =
+  sig
+    module M : sig module N : sig end module P : sig end end
+    module Q : sig module N = M.N module P = M.P end
+  end
+module R :
+  sig
+    module M : sig module N : sig end module P : sig end end
+    module Q = M
+  end
+module R' : S
+|}];;
 
 module F (X : sig end) = struct type t end;;
 module M : sig
@@ -293,20 +821,39 @@ end = struct
     type b = F(Bar).t
   end
   type a = Foo.b
-end;;;;
+end;;
+[%%expect.type {|
+module F : functor (X : sig end) -> sig type t end
+module M :
+  sig type a module Foo : sig module Bar : sig end type b = a end end
+|}];;
 
 (* PR#6578 *)
 
 module M = struct let f x = x end
 module rec R : sig module M : sig val f : 'a -> 'a end end =
   struct module M = M end;;
-R.M.f 3;;;;
+R.M.f 3;;
+[%%expect.type {|
+module M : sig val f : 'a -> 'a end
+module rec R : sig module M : sig val f : 'a -> 'a end end
+- : int
+|}];;
 module rec R : sig module M = M end = struct module M = M end;;
-R.M.f 3;;;;
+R.M.f 3;;
+[%%expect.type {|
+module rec R : sig module M = M end
+- : int
+|}];;
 
 module M = struct type t end
 module type S = sig module N = M val x : N.t end
-module type T = S with module N := M;;;;
+module type T = S with module N := M;;
+[%%expect.type {|
+module M : sig type t end
+module type S = sig module N = M val x : N.t end
+module type T = sig val x : M.t end
+|}];;
 
 (* CR zqian: the following should pass with module mode crossing *)
 module X = struct module N = struct end end
@@ -316,10 +863,10 @@ end = struct
   module type S = module type of struct include X end
 end;;
 [%%expect.error {|
-Lines 99-101, characters 6-3:
- 99 | ......struct
-100 |   module type S = module type of struct include X end
-101 | end..
+Lines 4-6, characters 6-3:
+4 | ......struct
+5 |   module type S = module type of struct include X end
+6 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig module type S = sig module N = X.N @@ stateless end end
@@ -338,6 +885,9 @@ Error: Signature mismatch:
        At position "module type S = <here>"
        Modalities on N do not match:
        The second is stateless and the first is not.
+|}]
+[%%expect.type {|
+module X : sig module N : sig end end
 |}];;
 
 module type S = sig
@@ -356,6 +906,17 @@ end
 module Bar : S with module M := Foo = struct module N = Foo.A end
 
 let s : string = Bar.N.x
+[%%expect.type {|
+module type S =
+  sig
+    module M : sig module A : sig end module B : sig end end
+    module N = M.A
+  end
+module Foo :
+  sig module B : sig val x : int end module A : sig val x : string end end
+module Bar : sig module N = Foo.A end
+val s : string
+|}]
 
 
 module M : sig
@@ -377,3 +938,16 @@ end
 module N = M.F(struct module A = M.N.A end)
 
 let s : string = N.s
+[%%expect.type {|
+module M :
+  sig
+    module N :
+      sig
+        module A : sig val x : string end
+        module B : sig val x : int end
+      end
+    module F : functor (X : sig module A = N.A end) -> sig val s : string end
+  end
+module N : sig val s : string end
+val s : string
+|}]

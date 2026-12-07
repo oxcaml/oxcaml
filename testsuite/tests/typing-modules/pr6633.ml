@@ -15,7 +15,6 @@ Error: Unbound module type "Equal"
 Hint: There is a module named "Equal", but modules are not module types
 |}]
 [%%expect.type {|
-
 module Equal : sig end
 |}]
 

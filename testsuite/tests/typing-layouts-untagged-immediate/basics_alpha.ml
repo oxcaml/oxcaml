@@ -24,7 +24,6 @@ let f1_1 (x : t_untagged_immediate) = x;;
 let f1_2 (x : 'a t_untagged_immediate_id) = x;;
 let f1_3 (x : int#) = x;;
 [%%expect.type {|
-
 type t_untagged_immediate : untagged_immediate
 type ('a : untagged_immediate) t_untagged_immediate_id = 'a
 val f1_1 : t_untagged_immediate -> t_untagged_immediate
@@ -70,14 +69,14 @@ val x3_2 : ('a : untagged_immediate). 'a t_untagged_immediate_id
 
 let x3_3 : int# = assert false;;
 [%%expect.type {|
-val x3_3 : int#
+val x3_3 : int# @@ stateless
 |}];;
 
 module M3_4 = struct
   let x : t_untagged_immediate = assert false
 end
 [%%expect.type {|
-module M3_4 : sig val x : t_untagged_immediate end
+module M3_4 : sig val x : t_untagged_immediate end @@ stateless
 |}];;
 
 module M3_5 = struct
@@ -86,7 +85,7 @@ module M3_5 = struct
   let y = f (assert false)
 end
 [%%expect.type {|
-module M3_5 : sig val f : int# -> int# val y : int# end
+module M3_5 : sig val f : int# -> int# val y : int# end @@ stateless
 |}];;
 
 (**********************************)
@@ -283,22 +282,47 @@ val make_t_untagged_immediate : unit -> t_untagged_immediate
 val make_t_untagged_immediate_id :
   ('a : untagged_immediate). unit -> 'a t_untagged_immediate_id
 val make_intu : unit -> int#
-val id_value : ('a : untagged_immediate). 'a -> 'a
+val id_value : 'a -> 'a
 |}];;
 
 let x8_1 = id_value (make_t_untagged_immediate ());;
-[%%expect.type {|
-val x8_1 : t_untagged_immediate
+[%%expect.error {|
+Line 1, characters 20-50:
+1 | let x8_1 = id_value (make_t_untagged_immediate ());;
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This expression has type "t_untagged_immediate"
+       but an expression was expected of type "('a : value_or_null)"
+       The layout of t_untagged_immediate is untagged_immediate
+         because of the definition of t_untagged_immediate at line 11, characters 0-46.
+       But the layout of t_untagged_immediate must be a value layout
+         because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 let x8_2 = id_value (make_t_untagged_immediate_id ());;
-[%%expect.type {|
-val x8_2 : ('a : untagged_immediate). 'a t_untagged_immediate_id
+[%%expect.error {|
+Line 1, characters 20-53:
+1 | let x8_2 = id_value (make_t_untagged_immediate_id ());;
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This expression has type
+         "'a t_untagged_immediate_id" = "('a : untagged_immediate)"
+       but an expression was expected of type "('b : value_or_null)"
+       The layout of 'a t_untagged_immediate_id is untagged_immediate
+         because of the definition of t_untagged_immediate_id at line 12, characters 0-59.
+       But the layout of 'a t_untagged_immediate_id must be a value layout
+         because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 let x8_3 = id_value (make_intu ());;
-[%%expect.type {|
-val x8_3 : int#
+[%%expect.error {|
+Line 1, characters 20-34:
+1 | let x8_3 = id_value (make_intu ());;
+                        ^^^^^^^^^^^^^^
+Error: This expression has type "int#" but an expression was expected of type
+         "('a : value_or_null)"
+       The layout of int# is untagged_immediate
+         because it is the unboxed version of the primitive type int.
+       But the layout of int# must be a value layout
+         because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 (*************************************)

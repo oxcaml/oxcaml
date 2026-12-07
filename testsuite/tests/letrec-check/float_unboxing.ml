@@ -20,7 +20,6 @@ Line 12, characters 12-26:
 Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}]
 [%%expect.type {|
-
 type t = { mutable f : float; }
 val g : t
 |}];;
@@ -43,15 +42,4 @@ Line 6, characters 25-26:
 6 | let _ = print_float (new c)#m;;
                              ^
 Error: Unbound class "c"
-|}]
-[%%expect.warn {|
-Line 4, characters 12-13:
-4 |     let rec x = (f <- y; ()) and y = 2.0 in f
-                ^
-Warning 26 [unused-var]: unused variable "x".
-
-Line 4, characters 33-34:
-4 |     let rec x = (f <- y; ()) and y = 2.0 in f
-                                     ^
-Warning 26 [unused-var]: unused variable "y".
 |}];;

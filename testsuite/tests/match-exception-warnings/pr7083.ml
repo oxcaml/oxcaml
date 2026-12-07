@@ -9,6 +9,5 @@ let f x =
   | exception Not_found -> ()
 ;;
 [%%expect.type {|
-
 val f : [< `A ] -> unit
 |}]

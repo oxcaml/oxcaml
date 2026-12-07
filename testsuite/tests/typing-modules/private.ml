@@ -7,7 +7,6 @@ module M :
      sig type t = private [< `A | `B of string] end
 = struct type t = [`A|`B of string] end;;
 [%%expect.type {|
-
 module M : sig type t = private [< `A | `B of string ] end
 |}]
 

@@ -12,7 +12,6 @@ Line 3, characters 11-17:
 Warning 60 [unused-module]: unused module "Unused".
 |}]
 [%%expect.type {|
-
 module Foo : functor (Unused : sig end) -> sig end
 |}]
 

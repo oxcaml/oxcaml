@@ -11,7 +11,6 @@ module type S0 = sig
   val f : 'elt -> 'elt array
 end
 [%%expect.type {|
-
 module type S0 = sig val f : ('elt : bits64). 'elt -> 'elt array end
 |}]
 
@@ -40,10 +39,8 @@ external file_ignore : 'file_ext -> unit = "%ignore"
 val file_before : 'file_before -> 'file_before
 val file_before_after_name : 'file_after -> 'file_after
 external file_before_ext : 'file_ext -> unit = "%ignore"
-
-val file_after :
-  ('file_after : value_maybe_null). 'file_after -> 'file_after array
-external file_ignore : 'file_ext -> unit = "%ignore"
+val file_after : ('file_after : bits64). 'file_after -> 'file_after array
+external file_ignore : ('file_ext : word). 'file_ext -> unit = "%ignore"
 |}]
 
 (* Module structure attributes affect later declarations only. *)

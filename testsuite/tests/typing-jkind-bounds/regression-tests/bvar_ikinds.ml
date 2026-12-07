@@ -16,7 +16,6 @@ end = struct
   type 'a t = int aliased_t data_t
 end
 [%%expect.type {|
-
 type ('a : value_or_null) aliased_t = { aliased : 'a @@ aliased; } [@@unboxed]
 type 'a data_t : value mod aliased with 'a
 module M : sig type 'a t : value mod aliased end

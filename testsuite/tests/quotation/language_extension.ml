@@ -16,9 +16,6 @@ Line 10, characters 15-19:
 10 | type 'a t = 'a expr
                     ^^^^
 Error: Unbound type constructor "expr"
-|}]
-[%%expect.type {|
-
 |}];;
 
 type 'a t = 'a eval

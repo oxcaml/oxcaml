@@ -13,45 +13,34 @@ end : sig
   val eval : 'a expr @ once -> 'a eval
 end)
 [%%expect.type {|
-
-
+val eval : 'a expr @ once -> 'a eval
 |}]
 
 type t = A | B
 type s = A | B
 
 let pair x y = (eval x, y)
-[%%expect.error {|
-Line 4, characters 16-20:
-4 | let pair x y = (eval x, y)
-                    ^^^^
-Error: Unbound value "eval"
-|}]
 [%%expect.type {|
 type t = A | B
 type s = A | B
+val pair : 'a expr -> 'b -> 'a eval * 'b
 |}]
 
 let p () : int * t = pair <[ 1 ]> A
-[%%expect.error {|
-Line 1, characters 21-25:
-1 | let p () : int * t = pair <[ 1 ]> A
-                         ^^^^
-Error: Unbound value "pair"
+[%%expect.type {|
+val p : unit -> int * t
 |}]
 
 let p () : int * t = pair <[ 1 ]> (A : t)
-[%%expect.error {|
-Line 1, characters 21-25:
-1 | let p () : int * t = pair <[ 1 ]> (A : t)
-                         ^^^^
-Error: Unbound value "pair"
+[%%expect.type {|
+val p : unit -> int * t
 |}]
 
 let p () : string * t = pair <[ 1 ]> (A : t)
 [%%expect.error {|
-Line 1, characters 24-28:
+Line 1, characters 32-33:
 1 | let p () : string * t = pair <[ 1 ]> (A : t)
-                            ^^^^
-Error: Unbound value "pair"
+                                    ^
+Error: The constant "1" has type "int" but an expression was expected of type
+         "string"
 |}]

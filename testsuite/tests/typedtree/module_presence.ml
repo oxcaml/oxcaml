@@ -6,7 +6,6 @@
 
 module X = struct end
 [%%expect.type {|
-
 module X : sig end
 |}]
 

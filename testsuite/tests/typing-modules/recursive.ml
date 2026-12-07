@@ -13,9 +13,6 @@ Line 5, characters 0-39:
 Error: The type abbreviation "T.t" is cyclic:
          "T.t" = "T.t"
 |}]
-[%%expect.type {|
-
-|}]
 
 (* Cyclic module type definitions should throw an error *)
 module rec X : (sig module type A = X.A end)

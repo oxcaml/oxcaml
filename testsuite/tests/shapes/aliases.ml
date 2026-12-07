@@ -6,7 +6,6 @@
 module A = struct type t end
 module B = A
 [%%expect.type {|
-
 module A : sig type t end
 module B = A
 |}]

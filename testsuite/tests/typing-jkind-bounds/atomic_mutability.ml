@@ -10,7 +10,6 @@
 type t : sync_data =
   { mutable x : int [@atomic]; mutable y : int [@atomic] }
 [%%expect.type {|
-
 type t = { mutable x : int [@atomic]; mutable y : int [@atomic]; }
 |}]
 

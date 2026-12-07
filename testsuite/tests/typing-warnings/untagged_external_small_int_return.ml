@@ -15,7 +15,6 @@ Warning 182 [untagged-external-small-int-return]: Using "(int8[@untagged])" or "
   "(int8[@unboxed])" or "(int16[@unboxed])" instead.
 |}]
 [%%expect.type {|
-
 external foo : int -> (int8 [@untagged]) = "" "foo"
 |}]
 

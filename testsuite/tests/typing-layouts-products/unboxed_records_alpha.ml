@@ -15,7 +15,6 @@ type t_void  : void
 
 type ('a : void) t = #{ x : 'a ; y : t_void }
 [%%expect.type {|
-
 type t_void : void
 type ('a : void) t = #{ x : 'a; y : t_void; }
 |}]

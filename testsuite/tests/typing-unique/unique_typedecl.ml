@@ -13,7 +13,6 @@ constraint
 'a -> 'b @ unique -> 'c -> 'd -> 'e
 = 'a -> 'b @ unique -> ('c -> ('d -> 'e) @ once) @ once
 [%%expect.type {|
-
 type equ_fn = unit
 |}]
 

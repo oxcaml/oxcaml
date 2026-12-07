@@ -6,7 +6,6 @@
 (* Basic expressions *)
 let x = ~x:1, ~y:2
 [%%expect.type {|
-
 val x : x:int * y:int
 |}];;
 
@@ -16,7 +15,7 @@ let _ = ~x: 5, 2, ~z, ~(punned:int)
 [%%expect.type {|
 val z : int
 val punned : int
-
+- : x:int * int * z:int * punned:int
 |}]
 
 (* Basic annotations *)
@@ -326,7 +325,7 @@ Error: This expression has type "foo:'a * bar:'b"
 
 let _ : tx = { x = ~foo:1, ~bar:2 }
 [%%expect.type {|
-
+- : tx
 |}]
 
 let _ : tx = {x = 1, ~bar:2}
@@ -361,7 +360,7 @@ Error: This expression has type "'a * 'b"
 
 let _ = { x = 1, 2 }
 [%%expect.type {|
-
+- : tx_unlabeled
 |}]
 
 (* Module inclusion *)
@@ -446,7 +445,7 @@ module StringableIntString :
 
 let _ = StringableIntString.to_string (StringableIntString.mk (~x:1, "hi"))
 [%%expect.type {|
-
+- : string
 |}]
 
 module M : sig
@@ -543,7 +542,7 @@ let _ = Tree.in_order tree_abcde
 val leaf : string -> Tree.t
 val tree_abc : Tree.t
 val tree_abcde : Tree.t
-
+- : string list
 |}]
 
 (* Motivating example *)
@@ -558,6 +557,6 @@ let _ = sum_and_product [1;2;3;4]
 let _ = sum_and_product [1;-10;2;]
 [%%expect.type {|
 val sum_and_product : int list -> sum:int * product:int
-
-
+- : sum:int * product:int
+- : sum:int * product:int
 |}]

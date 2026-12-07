@@ -35,7 +35,6 @@ end = struct
   let hide x = x
 end
 [%%expect.type {|
-
 module Hidden_string : sig type t val hide : string -> t end
 module Hidden_int : sig type t : immediate val hide : int -> t end
 module Hidden_float_u :
@@ -105,14 +104,10 @@ type float_u_record = { x : float#; y : float#; }
 
 let string_escape = let x : string @ local = "hello" in x
 [%%expect.error {|
-Line 1, characters 4-17:
+Line 1, characters 56-57:
 1 | let string_escape = let x : string @ local = "hello" in x
-        ^^^^^^^^^^^^^
-Error: The expression is "local"
-       but is expected to be "global"
-         because it is the value "string_escape" in the structure at line 1, characters 0-57
-         which is expected to be "global"
-         because modules always need to be allocated on the heap.
+                                                            ^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 let int_escape = let x : int @ local = 5 in x
@@ -122,39 +117,27 @@ val int_escape : int
 
 let string_list_escape = let x : string list @ local = ["hi";"bye"] in x
 [%%expect.error {|
-Line 1, characters 4-22:
+Line 1, characters 71-72:
 1 | let string_list_escape = let x : string list @ local = ["hi";"bye"] in x
-        ^^^^^^^^^^^^^^^^^^
-Error: The expression is "local"
-       but is expected to be "global"
-         because it is the value "string_list_escape" in the structure at line 1, characters 0-72
-         which is expected to be "global"
-         because modules always need to be allocated on the heap.
+                                                                           ^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 let int_list_escape = let x : int list @ local = [4;5] in x
 [%%expect.error {|
-Line 1, characters 4-19:
+Line 1, characters 58-59:
 1 | let int_list_escape = let x : int list @ local = [4;5] in x
-        ^^^^^^^^^^^^^^^
-Error: The expression is "local"
-       but is expected to be "global"
-         because it is the value "int_list_escape" in the structure at line 1, characters 0-59
-         which is expected to be "global"
-         because modules always need to be allocated on the heap.
+                                                              ^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 let hidden_string_escape =
   let x : Hidden_string.t @ local = Hidden_string.hide "hello" in x
 [%%expect.error {|
-Line 1, characters 4-24:
-1 | let hidden_string_escape =
-        ^^^^^^^^^^^^^^^^^^^^
-Error: The expression is "local"
-       but is expected to be "global"
-         because it is the value "hidden_string_escape" in the structure at lines 1-2, characters 0-67
-         which is expected to be "global"
-         because modules always need to be allocated on the heap.
+Line 2, characters 66-67:
+2 |   let x : Hidden_string.t @ local = Hidden_string.hide "hello" in x
+                                                                      ^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 let hidden_int_escape =
@@ -168,14 +151,10 @@ let hidden_string_list_escape =
     [Hidden_string.hide "hi"; Hidden_string.hide "bye"]
   in x
 [%%expect.error {|
-Line 1, characters 4-29:
-1 | let hidden_string_list_escape =
-        ^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The expression is "local"
-       but is expected to be "global"
-         because it is the value "hidden_string_list_escape" in the structure at lines 1-4, characters 0-6
-         which is expected to be "global"
-         because modules always need to be allocated on the heap.
+Line 4, characters 5-6:
+4 |   in x
+         ^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 let hidden_int_list_escape =
@@ -183,26 +162,18 @@ let hidden_int_list_escape =
     [Hidden_int.hide 2; Hidden_int.hide 3]
   in x
 [%%expect.error {|
-Line 1, characters 4-26:
-1 | let hidden_int_list_escape =
-        ^^^^^^^^^^^^^^^^^^^^^^
-Error: The expression is "local"
-       but is expected to be "global"
-         because it is the value "hidden_int_list_escape" in the structure at lines 1-4, characters 0-6
-         which is expected to be "global"
-         because modules always need to be allocated on the heap.
+Line 4, characters 5-6:
+4 |   in x
+         ^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 let float_escape = let x : float @ local = 3.14 in x
 [%%expect.error {|
-Line 1, characters 4-16:
+Line 1, characters 51-52:
 1 | let float_escape = let x : float @ local = 3.14 in x
-        ^^^^^^^^^^^^
-Error: The expression is "local"
-       but is expected to be "global"
-         because it is the value "float_escape" in the structure at line 1, characters 0-52
-         which is expected to be "global"
-         because modules always need to be allocated on the heap.
+                                                       ^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 let float_u_escape () = let x : float# @ local = #3.14 in x
@@ -230,27 +201,19 @@ val hidden_int64_u_escape : unit -> Hidden_int64_u.t
 let float_u_record_escape =
   let x : float_u_record @ local = { x = #3.14; y = #2.718 } in x
 [%%expect.error {|
-Line 1, characters 4-25:
-1 | let float_u_record_escape =
-        ^^^^^^^^^^^^^^^^^^^^^
-Error: The expression is "local"
-       but is expected to be "global"
-         because it is the value "float_u_record_escape" in the structure at lines 1-2, characters 0-65
-         which is expected to be "global"
-         because modules always need to be allocated on the heap.
+Line 2, characters 64-65:
+2 |   let x : float_u_record @ local = { x = #3.14; y = #2.718 } in x
+                                                                    ^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 let float_u_record_list_escape =
   let x : float_u_record list @ local = [] in x
 [%%expect.error {|
-Line 1, characters 4-30:
-1 | let float_u_record_list_escape =
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The expression is "local"
-       but is expected to be "global"
-         because it is the value "float_u_record_list_escape" in the structure at lines 1-2, characters 0-47
-         which is expected to be "global"
-         because modules always need to be allocated on the heap.
+Line 2, characters 46-47:
+2 |   let x : float_u_record list @ local = [] in x
+                                                  ^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 type r = {x : float; y : float}
@@ -266,27 +229,19 @@ val foo : unit -> float
 
 let function_escape = let (x @ local) : int -> int = fun y -> y in x
 [%%expect.error {|
-Line 1, characters 4-19:
+Line 1, characters 67-68:
 1 | let function_escape = let (x @ local) : int -> int = fun y -> y in x
-        ^^^^^^^^^^^^^^^
-Error: The expression is "local"
-       but is expected to be "global"
-         because it is the value "function_escape" in the structure at line 1, characters 0-68
-         which is expected to be "global"
-         because modules always need to be allocated on the heap.
+                                                                       ^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 let function_list_escape =
   let (x @ local) : (int -> int) list = [(fun y -> y); fun z -> z + 1] in x
 [%%expect.error {|
-Line 1, characters 4-24:
-1 | let function_list_escape =
-        ^^^^^^^^^^^^^^^^^^^^
-Error: The expression is "local"
-       but is expected to be "global"
-         because it is the value "function_list_escape" in the structure at lines 1-2, characters 0-75
-         which is expected to be "global"
-         because modules always need to be allocated on the heap.
+Line 2, characters 74-75:
+2 |   let (x @ local) : (int -> int) list = [(fun y -> y); fun z -> z + 1] in x
+                                                                              ^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 let string_duplicate = let (x @ once) : string = "hello" in Fun.id x

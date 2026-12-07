@@ -10,7 +10,6 @@
 (* The [immediate_or_null] layout. *)
 type t_immediate_or_null : immediate_or_null
 [%%expect.type {|
-
 type t_immediate_or_null : immediate_or_null
 |}]
 
@@ -117,9 +116,6 @@ let () =
   write_imm r (This 5);
   assert (equal r.v (This 5))
 ;;
-[%%expect.type {|
-
-|}]
 
 type ('a : value_or_null mod non_float) accepts_nonfloat
 
@@ -142,7 +138,7 @@ end = struct
   type t = int or_null
 end
 [%%expect.type {|
-module M : sig type t : immediate_or_null end
+module M : sig type t : immediate_or_null end @@ stateless
 |}]
 
 (* Tests for [immediate64_or_null]. *)
@@ -246,7 +242,7 @@ end = struct
   type t = int or_null
 end
 [%%expect.type {|
-module M64 : sig type t : immediate64_or_null end
+module M64 : sig type t : immediate64_or_null end @@ stateless
 |}]
 
 module Fails : sig

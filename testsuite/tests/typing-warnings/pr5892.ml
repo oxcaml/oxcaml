@@ -7,32 +7,20 @@
 open CamlinternalOO;;
 
 type _ choice = Left : label choice | Right : tag choice;;
-[%%expect.error {|
-Line 5, characters 23-28:
-5 | type _ choice = Left : label choice | Right : tag choice;;
-                           ^^^^^
-Error: Unbound type constructor "label"
-|}]
-[%%expect.warn {|
-Line 3, characters 0-19:
-3 | open CamlinternalOO;;
-    ^^^^^^^^^^^^^^^^^^^
-Warning 33 [unused-open]: unused open "CamlinternalOO".
-
-Line 5, characters 0-56:
-5 | type _ choice = Left : label choice | Right : tag choice;;
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Warning 34 [unused-type-declaration]: unused type "choice".
-|}]
 [%%expect.type {|
-
-
+type _ choice =
+    Left : CamlinternalOO.label choice
+  | Right : CamlinternalOO.tag choice
 |}]
 
 let f : label choice -> bool = function Left -> true;; (* warn *)
-[%%expect.error {|
-Line 1, characters 14-20:
+[%%expect.warn {|
+Line 1, characters 31-52:
 1 | let f : label choice -> bool = function Left -> true;; (* warn *)
-                  ^^^^^^
-Error: Unbound type constructor "choice"
+                                   ^^^^^^^^^^^^^^^^^^^^^
+Warning 8 [partial-match]: this pattern-matching is not exhaustive.
+  Here is an example of a case that is not matched: "Right"
+|}]
+[%%expect.type {|
+val f : CamlinternalOO.label choice -> bool
 |}]

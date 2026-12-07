@@ -11,7 +11,6 @@ end = struct
   let bar = `Bar `Foo
 end;;
 [%%expect.type {|
-
 module M : sig type t = private [ `Bar of 'a | `Foo ] as 'a val bar : t end
 |}]
 

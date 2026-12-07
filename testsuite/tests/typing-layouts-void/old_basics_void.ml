@@ -15,7 +15,6 @@ external t_void : unit -> t_void = "%unbox_unit"
 
 let void_rec () = { v = t_void () }
 [%%expect.type {|
-
 type t_void : void mod everything
 type void_rec = { v : t_void; } [@@unboxed]
 external t_void : unit -> t_void = "%unbox_unit"
@@ -69,12 +68,12 @@ type baz = {
   b1 : void_rec;
   b2 : void_rec;
 }
-val r : int list ref
-val cons_r : int -> unit
+val r : '_weak1 list ref
+val cons_r : '_weak1 -> unit
 val id1 : baz -> baz
 val b' : baz
 val b' : baz
-
+- : unit
 |}]
 
 (* Same thing, but showing that it's the order of the declaration that matters
@@ -96,10 +95,9 @@ let b' = id1' b'
 
 let _ = assert (List.for_all2 (=) !r [12;11;10;9;8;7;6;5;4;3;2;1]);;
 [%%expect.type {|
-
 val id1' : baz -> baz
 val b' : baz
-
+- : unit
 |}]
 
 (***************************************************)
@@ -152,12 +150,12 @@ type void_variant =
   | D of { a1 : t_void; a2 : void_rec; x : int; v : void_rec; z : int;
       b1 : void_rec; b2 : t_void;
     }
-val r : int list ref
-val cons_r : int -> unit
+val r : '_weak2 list ref
+val cons_r : '_weak2 -> unit
 val id1 : void_variant -> void_variant
 val magic_A : void_variant
 val magic_A : void_variant
-
+- : unit
 |}]
 
 let _ = r := []
@@ -165,10 +163,10 @@ let magic_B = B (t_void ())
 let magic_B = id1 magic_B
 let _ = assert (List.for_all2 (=) !r [2;1]);;
 [%%expect.type {|
-
+- : unit
 val magic_B : void_variant
 val magic_B : void_variant
-
+- : unit
 |}]
 
 let _ = r := []
@@ -176,10 +174,10 @@ let magic_C : void_variant = C (void_rec (), t_void ())
 let magic_C = id1 magic_C
 let _ = assert (List.for_all2 (=) !r [3;2;1]);;
 [%%expect.type {|
-
+- : unit
 val magic_C : void_variant
 val magic_C : void_variant
-
+- : unit
 |}]
 
 let _ = r := []
@@ -196,10 +194,10 @@ let magic_D = D {
 let magic_D = id1 magic_D
 let _ = assert (List.for_all2 (=) !r [10;9;8;7;6;5;4;3;2;1]);;
 [%%expect.type {|
-
+- : unit
 val magic_D : void_variant
 val magic_D : void_variant
-
+- : unit
 |}]
 
 (***********************************)
@@ -246,9 +244,8 @@ module M3_4 = struct
 end;;
 let _ = assert (List.for_all2 (=) !r [2;1]);;
 [%%expect.type {|
-
 module M3_4 : sig end
-
+- : unit
 |}]
 
 (*************************************)
@@ -270,12 +267,11 @@ let _ = f4 vh
 
 let _ = assert (List.for_all2 (=) !r [6;5;4;3;2;1]);;
 [%%expect.type {|
-
 type void_holder = V of t_void [@immediate_all_void_constructor]
 val vh : void_holder
 val f4 : void_holder -> unit
-
-
+- : unit
+- : unit
 |}]
 
 (**********************************************************************)
@@ -296,10 +292,9 @@ let _ = local_void_bindings_1 vh
 
 let _ = assert (List.for_all2 (=) !r [8;7;6;5;4;3;2;1]);;
 [%%expect.type {|
-
 val local_void_bindings_1 : void_holder -> baz
-
-
+- : baz
+- : unit
 |}]
 
 let local_void_bindings_2 b =
@@ -315,7 +310,7 @@ val local_void_bindings_2 :
 val x : int
 val vh2 : void_holder
 val z : int
-
+- : unit
 |}]
 
 let () = r := []
@@ -355,12 +350,10 @@ let () =
 
 let _ = assert (List.for_all2 (=) !r [9;8;7;6;5;4;3;2;1]);;
 [%%expect.type {|
-
 val local_void_bindings_3 : void_holder -> int -> int -> baz
 val x : int
 val z : int
-
-
+- : unit
 |}]
 
 (**************************************************************)
@@ -401,7 +394,7 @@ let [@warning "-10"] exnmatch1 (V v) =
 let _ = assert ((exnmatch1 vh) = 1);;
 [%%expect.type {|
 val exnmatch1 : void_holder -> int
-
+- : unit
 |}]
 
 let [@warning "-10"] exnmatch2 (V v) =
@@ -421,7 +414,7 @@ let [@warning "-10"] exnmatch2 (V v) =
 let _ = assert ((exnmatch2 vh) = 3);;
 [%%expect.type {|
 val exnmatch2 : void_holder -> int
-
+- : unit
 |}]
 
 let [@warning "-10"] exnmatch3 (V v) =
@@ -440,7 +433,7 @@ let [@warning "-10"] exnmatch3 (V v) =
 let _ = assert ((exnmatch3 vh) = 5);;
 [%%expect.type {|
 val exnmatch3 : void_holder -> int
-
+- : unit
 |}]
 
 let [@warning "-10"] exnmatch4 (V v) =
@@ -459,7 +452,7 @@ let [@warning "-10"] exnmatch4 (V v) =
 let _ = assert ((exnmatch4 vh) = 0);;
 [%%expect.type {|
 val exnmatch4 : void_holder -> int
-
+- : unit
 |}]
 
 let () = r := []
@@ -491,9 +484,8 @@ Error: Unbound value "exnmatch5"
 Hint:   Did you mean "exnmatch1", "exnmatch2", "exnmatch3" or "exnmatch4"?
 |}]
 [%%expect.type {|
-
 val l : int list
-
+- : unit
 |}]
 (* CR layouts v5: This was the expected behavior before removing the handling of
    void for lambda, and we expected it to be the expected behavior again after
@@ -529,12 +521,11 @@ let make_uivr_holder vh =
 let _ = make_uivr_holder vh
 let _ = assert (List.for_all2 (=) !r [7;6;5;4;3;2;1]);;
 [%%expect.type {|
-
 type unboxed_inlined_void_rec = UIVR of { uivr_v : t_void; } [@@unboxed]
 type uivr_holder = { uivrh_x : int; uivrh_v : unboxed_inlined_void_rec; }
 val make_uivr_holder : void_holder -> uivr_holder
-
-
+- : uivr_holder
+- : unit
 |}]
 
 (*****************************************************************************)
@@ -562,10 +553,7 @@ let () = assert (List.for_all2 (=) !r [4;3;2;1]);;
 exception Test8 of int * void_holder
 type test8_rec = { t8_x : int; t8_v : t_void; }
 val test8 : (unit -> test8_rec) -> int * void_holder
-
 val x : int
-
-
 |}]
 
 let () = r := []
@@ -575,10 +563,7 @@ let (x, _) = test8 (fun () -> cons_r 2; raise (Test8 (3,vh)))
 let () = assert (x = 3)
 let () = assert (List.for_all2 (=) !r [4;3;2;1]);;
 [%%expect.type {|
-
 val x : int
-
-
 |}]
 
 (***********************************)
@@ -617,22 +602,6 @@ Line 13, characters 13-30:
 13 | let (x, _) = let_rec_of_void_1 vh 42
                   ^^^^^^^^^^^^^^^^^
 Error: Unbound value "let_rec_of_void_1"
-|}]
-[%%expect.warn {|
-Line 8, characters 10-11:
-8 |   let rec y = (cons_r 1; x)
-              ^
-Warning 26 [unused-var]: unused variable "y".
-
-Line 9, characters 6-8:
-9 |   and v' = (cons_r 2; v)
-          ^^
-Warning 26 [unused-var]: unused variable "v'".
-|}]
-[%%expect.type {|
-
-
-
 |}]
 (* CR layouts v5: This was the expected behavior before removing the handling of
    void for lambda, and we expected it to be the expected behavior again after
@@ -674,27 +643,6 @@ Line 14, characters 19-36:
 14 | let (x, _, _, _) = let_rec_of_void_2 vh 42
                         ^^^^^^^^^^^^^^^^^
 Error: Unbound value "let_rec_of_void_2"
-|}]
-[%%expect.warn {|
-Line 8, characters 10-12:
-8 |   let rec v1 = cons_r 1; v
-              ^^
-Warning 26 [unused-var]: unused variable "v1".
-
-Line 9, characters 6-8:
-9 |   and v2 = cons_r 2; v
-          ^^
-Warning 26 [unused-var]: unused variable "v2".
-
-Line 10, characters 6-8:
-10 |   and v3 = cons_r 3; v
-           ^^
-Warning 26 [unused-var]: unused variable "v3".
-|}]
-[%%expect.type {|
-
-
-
 |}]
 (* CR layouts v5: This was the expected behavior before removing the handling of
    void for lambda, and we expected it to be the expected behavior again after

@@ -20,8 +20,6 @@ Error: Unbound value "fox"
 Hint:   Did you mean "foo"?
 |}]
 [%%expect.type {|
-
 val foo : int
 module M : sig val foo : int end
-
 |}]

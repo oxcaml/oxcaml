@@ -12,7 +12,6 @@ module type S = sig
   val f : layout_ x. ('a : x) ('b : x addressable). 'a -> 'b -> unit
 end
 [%%expect.type {|
-
 module type S =
   sig val f : layout_ l. ('a : l) ('b : l addressable). 'a -> 'b -> unit end
 |}]
@@ -146,7 +145,6 @@ module type Inclusion_narrowing = module type of struct
   end = M
 end
 [%%expect.type {|
-
 module type Inclusion_narrowing =
   sig
     module F :

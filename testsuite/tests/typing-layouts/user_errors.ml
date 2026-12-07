@@ -15,9 +15,6 @@ Line 7, characters 9-16:
              ^^^^^^^
 Error: Unbound kind "unboxed"
 |}]
-[%%expect.type {|
-
-|}]
 
 (* The below tests make sure that a layout is given only as an
    attribute or as an annotation, but not both, regardless

@@ -4,6 +4,9 @@
 [@@@oxpect.stop_after "typing"]
 
 external ( ! ) : 'a ref @ shared -> 'a @@ portable = "%field0"
+[%%expect.type {|
+external ( ! ) : 'a ref @ shared -> 'a = "%field0"
+|}]
 
 (* Closing over use of shared gives shareable *)
 
@@ -12,6 +15,9 @@ let foo () =
     let bar () = !a in
     let _ @ shareable = bar in
     ()
+[%%expect.type {|
+val foo : unit -> unit
+|}]
 
 let foo () =
   let a = ref 0 in
@@ -19,11 +25,11 @@ let foo () =
   let _ @ shareable = bar in
   ()
 [%%expect.error {|
-Line 16, characters 22-25:
-16 |   let _ @ shareable = bar in
-                           ^^^
+Line 4, characters 22-25:
+4 |   let _ @ shareable = bar in
+                          ^^^
 Error: This value is "nonportable"
-         because it contains a usage (of the value "a" at line 15, characters 15-16)
+         because it contains a usage (of the value "a" at line 3, characters 15-16)
          which is expected to be "uncontended".
        However, the highlighted expression is expected to be "shareable".
 |}]
@@ -31,17 +37,23 @@ Error: This value is "nonportable"
 (* Closing over a shareable value also gives shareable. *)
 
 let foo (f : (unit -> unit) @ shareable) @ shareable = fun () -> f ()
+[%%expect.type {|
+val foo : (unit -> unit) @ shareable -> (unit -> unit) @ shareable
+|}]
 
 let foo (f : (unit -> unit) @ shareable) @ nonportable = fun () -> f ()
+[%%expect.type {|
+val foo : (unit -> unit) @ shareable -> unit -> unit
+|}]
 
 let foo (f : (unit -> unit) @ shareable) @ portable = fun () -> f ()
 [%%expect.error {|
-Line 5, characters 64-65:
-5 | let foo (f : (unit -> unit) @ shareable) @ portable = fun () -> f ()
+Line 1, characters 64-65:
+1 | let foo (f : (unit -> unit) @ shareable) @ portable = fun () -> f ()
                                                                     ^
 Error: The value "f" is "shareable"
        but is expected to be "portable"
-         because it is used inside the function at line 5, characters 54-68
+         because it is used inside the function at line 1, characters 54-68
          which is expected to be "portable".
 |}]
 
@@ -57,20 +69,27 @@ Error: The value "f" is "nonportable"
 |}]
 
 let foo (f : (unit -> unit) @ portable) @ shareable = fun () -> f ()
+[%%expect.type {|
+val foo : (unit -> unit) @ portable -> (unit -> unit) @ shareable
+|}]
 
 (* Modality. *)
 
 type 'a t = { x : 'a @@ shareable }
 
 let get : 'a t -> 'a @ shareable = fun t -> t.x
+[%%expect.type {|
+type 'a t = { x : 'a @@ shareable; }
+val get : 'a t -> 'a @ shareable
+|}]
 
 let get : 'a t -> 'a @ portable = fun t -> t.x
 [%%expect.error {|
-Line 9, characters 43-46:
-9 | let get : 'a t -> 'a @ portable = fun t -> t.x
+Line 1, characters 43-46:
+1 | let get : 'a t -> 'a @ portable = fun t -> t.x
                                                ^^^
 Error: This value is "shareable"
-         because it is the field "x" of the record at line 9, characters 43-44
+         because it is the field "x" of the record at line 1, characters 43-44
          which is "shareable" because it crosses with something
          which is "nonportable".
        However, the highlighted expression is expected to be "portable".
@@ -79,44 +98,45 @@ Error: This value is "shareable"
 (* Crossing *)
 
 type cross_shareable : value mod shareable
+[%%expect.type {|
+type cross_shareable : value mod shareable
+|}]
 
 let cross_shareable1 (x : cross_shareable @ shareable) : _ @ portable = x
 [%%expect.error {|
-Line 3, characters 72-73:
-3 | let cross_shareable1 (x : cross_shareable @ shareable) : _ @ portable = x
+Line 1, characters 72-73:
+1 | let cross_shareable1 (x : cross_shareable @ shareable) : _ @ portable = x
                                                                             ^
 Error: This value is "shareable" but is expected to be "portable".
 |}]
 
 let cross_shareable2 (x : cross_shareable @ nonportable) : _ @ shareable = x
+[%%expect.type {|
+val cross_shareable2 : cross_shareable -> cross_shareable @ shareable
+|}]
 
 type t
 
 type s : value mod shareable = { v : t @@ shareable } [@@unboxed]
 type u : value mod corruptible = { v : t @@ corruptible } [@@unboxed]
-[%%expect.error {|
-Line 3, characters 0-6:
-3 | type t
-    ^^^^^^
-Error: Illegal shadowing of included type "t/2" by "t/1".
-Line 5, characters 0-35:
-5 | type 'a t = { x : 'a @@ shareable }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Type "t/2" came from this include.
-Line 7, characters 4-7:
-7 | let get : 'a t -> 'a @ shareable = fun t -> t.x
-        ^^^
-  The value "get" has no valid type if "t/2" is shadowed.
+[%%expect.type {|
+type t
+type s = { v : t @@ shareable; } [@@unboxed]
+type u = { v : t @@ corruptible; } [@@unboxed]
 |}]
 
 let s_from_corruptible (x : s @ corruptible) : s @ portable = x
 
 let s_from_nonportable (x : s @ nonportable) : s @ shareable = x
+[%%expect.type {|
+val s_from_corruptible : s @ corruptible -> s @ portable
+val s_from_nonportable : s -> s @ shareable
+|}]
 
 let s_no_self_cross (x : s @ shareable) : s @ portable = x
 [%%expect.error {|
-Line 5, characters 57-58:
-5 | let s_no_self_cross (x : s @ shareable) : s @ portable = x
+Line 1, characters 57-58:
+1 | let s_no_self_cross (x : s @ shareable) : s @ portable = x
                                                              ^
 Error: This value is "shareable"
        but is expected to be "corruptible" because it crosses with something
@@ -126,11 +146,15 @@ Error: This value is "shareable"
 let u_from_shareable (x : u @ shareable) : u @ portable = x
 
 let u_from_nonportable (x : u @ nonportable) : u @ corruptible = x
+[%%expect.type {|
+val u_from_shareable : u @ shareable -> u @ portable
+val u_from_nonportable : u -> u @ corruptible
+|}]
 
 let u_no_self_cross (x : u @ corruptible) : u @ shareable = x
 [%%expect.error {|
-Line 5, characters 60-61:
-5 | let u_no_self_cross (x : u @ corruptible) : u @ shareable = x
+Line 1, characters 60-61:
+1 | let u_no_self_cross (x : u @ corruptible) : u @ shareable = x
                                                                 ^
 Error: This value is "corruptible" but is expected to be "shareable".
 |}]

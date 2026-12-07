@@ -14,9 +14,6 @@ Error: The type of this class,
        contains non-collapsible conjunctive types in constraints.
        Type "int" is not compatible with type "float"
 |}]
-[%%expect.type {|
-
-|}]
 
 class type ct = object
   method x : int

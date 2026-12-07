@@ -8,7 +8,6 @@ module X = struct
     | A : 'a * 'b * ('a -> unit) -> t
 end;;
 [%%expect.type {|
-
 module X : sig type t = A : 'a * 'b * ('a -> unit) -> t end
 |}]
 

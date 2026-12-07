@@ -18,7 +18,6 @@ let te (x @ local) =
     use_portable foo;
     ()
 [%%expect.type {|
-
 val te : 'a @ local portable -> unit
 |}]
 
@@ -41,22 +40,6 @@ Error: The value "x" is "local" to the parent region
        but is expected to be "global"
          because it is used inside the function at lines 2-3, characters 16-15
          which is expected to be "global".
-|}]
-[%%expect.warn {|
-Line 2, characters 12-15:
-2 |     let rec foo x' y =
-                ^^^
-Warning 26 [unused-var]: unused variable "foo".
-
-Line 4, characters 8-11:
-4 |     and bar x' y =
-            ^^^
-Warning 26 [unused-var]: unused variable "bar".
-
-Line 6, characters 8-11:
-6 |     and baz = "hello"
-            ^^^
-Warning 26 [unused-var]: unused variable "baz".
 |}]
 
 (* for mixed definitions, the other axes are not constrained. *)

@@ -3,11 +3,7 @@
 *)
 [@@@oxpect.stop_after "typing"]
 
-module _ = struct end;;
-[%%expect.type {|
-
-
-|}];;
+module _ = struct end;;;;
 
 module rec A : sig
   type t = B.t

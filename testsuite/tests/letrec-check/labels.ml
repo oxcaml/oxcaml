@@ -5,7 +5,6 @@
 
 let f ~x () = x ();;
 [%%expect.type {|
-
 val f : x:(unit -> 'a) -> unit -> 'a
 |}];;
 

@@ -11,9 +11,6 @@ Line 3, characters 9-16:
              ^^^^^^^
 Error: Unbound type constructor "int8x16"
 Hint:              Did you mean "int16"?
-|}]
-[%%expect.type {|
-
 |}];;
 
 type t = int16x8;;

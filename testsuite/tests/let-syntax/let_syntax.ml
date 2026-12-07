@@ -17,7 +17,6 @@ module Id = struct
 
 end;;
 [%%expect.type {|
-
 val id : 'a -> 'a
 val apply : 'a -> ('a -> 'b) -> 'b
 val pair : 'a -> 'b -> 'a * 'b

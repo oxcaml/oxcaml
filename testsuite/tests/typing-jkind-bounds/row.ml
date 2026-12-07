@@ -10,7 +10,6 @@ let use_uncontended : 'a @ uncontended -> unit = fun _ -> ()
 let use_portable : 'a @ portable -> unit = fun _ -> ()
 let use_many : 'a @ many -> unit = fun _ -> ()
 [%%expect.type {|
-
 val use_global : 'a -> unit
 val use_unique : 'a @ unique -> unit
 val use_uncontended : 'a -> unit
@@ -343,7 +342,7 @@ Error: The kind of type "t2" is immutable_data
          because it's a boxed variant type.
        But the kind of type "t2" must be a subkind of
            (value mod everything) non_float
-             with [> `A of string | `B of int ] t1/2
+             with [> `A of string | `B of int ] t1
          because of the annotation on the declaration of the type t2.
 |}]
 [%%expect.type {|
@@ -420,7 +419,7 @@ Line 7, characters 0-64:
 Error: The kind of type "t2" is immutable_data
          because it's a boxed variant type.
        But the kind of type "t2" must be a subkind of
-           (value mod everything) non_float with M1/2.t
+           (value mod everything) non_float with M1.t
          because of the annotation on the declaration of the type t2.
 |}]
 [%%expect.type {|
@@ -433,9 +432,9 @@ type t2 : immediate with string = M1.t
 Line 1, characters 0-38:
 1 | type t2 : immediate with string = M1.t
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The layout of type "M1/2.t" is value non_float
+Error: The layout of type "M1.t" is value non_float
          because it's a polymorphic variant type.
-       But the layout of type "M1/2.t" must be a sublayout of value non_pointer
+       But the layout of type "M1.t" must be a sublayout of value non_pointer
          because of the definition of t2 at line 1, characters 0-38.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
@@ -447,9 +446,9 @@ type t2 : value mod portable = M1.t
 Line 1, characters 0-35:
 1 | type t2 : value mod portable = M1.t
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The kind of type "M1/2.t" is value non_float
+Error: The kind of type "M1.t" is value non_float
          because it's a polymorphic variant type.
-       But the kind of type "M1/2.t" must be a subkind of value mod portable
+       But the kind of type "M1.t" must be a subkind of value mod portable
          because of the definition of t2 at line 1, characters 0-35.
 |}]
 
@@ -503,7 +502,7 @@ Line 3, characters 4-68:
 Error: The kind of type "t4" is immutable_data
          because it's a boxed variant type.
        But the kind of type "t4" must be a subkind of
-           (value mod everything) non_float with M1/2.t
+           (value mod everything) non_float with M1.t
          because of the annotation on the declaration of the type t4.
 |}]
 

@@ -30,7 +30,6 @@ Error: This pattern matches values of type "($'a S.s, $'a S.s) eq"
        The type constructor "$'a" would escape its scope
 |}]
 [%%expect.type {|
-
 type 'a t = T of 'a
 type 'a s = S of 'a
 type (_, _) eq = Refl : ('a, 'a) eq

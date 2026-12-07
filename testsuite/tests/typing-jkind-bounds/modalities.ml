@@ -9,7 +9,6 @@ let cross_contended : ('a : value mod contended) -> unit = fun _ -> ()
 type ('a : value mod contended) require_contended
 type ('a : value mod portable) require_portable
 [%%expect.type {|
-
 val use_uncontended : 'a -> unit
 val use_portable : 'a @ portable -> unit
 val cross_contended : ('a : value mod contended). 'a -> unit

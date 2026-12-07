@@ -21,7 +21,6 @@ Error: The value "a" has type "$a * $b * $c * $d * $e * $f"
          bound by the constructor "Foo".
 |}]
 [%%expect.type {|
-
 type foo1 = Foo : ('a * 'b * 'c * 'd * 'e * 'f) -> foo1
 |}]
 

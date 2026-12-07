@@ -25,7 +25,6 @@ let f1_1 (x : t_float32) = x;;
 let f1_2 (x : 'a t_float32_id) = x;;
 let f1_3 (x : float32_u) = x;;
 [%%expect.type {|
-
 type t_float32 : float32
 type ('a : float32) t_float32_id = 'a
 external of_f32 : float32_u -> t_float32 = "%opaque"
@@ -314,22 +313,46 @@ let id_value x = x;;
 val make_t_float32 : unit -> t_float32
 val make_t_float32_id : ('a : float32). unit -> 'a t_float32_id
 val make_floatu : unit -> float32_u
-val id_value : ('a : float32). 'a -> 'a
+val id_value : 'a -> 'a
 |}];;
 
 let x8_1 = id_value (make_t_float32 ());;
-[%%expect.type {|
-val x8_1 : t_float32
+[%%expect.error {|
+Line 1, characters 20-39:
+1 | let x8_1 = id_value (make_t_float32 ());;
+                        ^^^^^^^^^^^^^^^^^^^
+Error: This expression has type "t_float32"
+       but an expression was expected of type "('a : value_or_null)"
+       The layout of t_float32 is float32
+         because of the definition of t_float32 at line 10, characters 0-24.
+       But the layout of t_float32 must be a value layout
+         because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 let x8_2 = id_value (make_t_float32_id ());;
-[%%expect.type {|
-val x8_2 : ('a : float32). 'a t_float32_id
+[%%expect.error {|
+Line 1, characters 20-42:
+1 | let x8_2 = id_value (make_t_float32_id ());;
+                        ^^^^^^^^^^^^^^^^^^^^^^
+Error: This expression has type "'a t_float32_id" = "('a : float32)"
+       but an expression was expected of type "('b : value_or_null)"
+       The layout of 'a t_float32_id is float32
+         because of the definition of t_float32_id at line 11, characters 0-37.
+       But the layout of 'a t_float32_id must be a value layout
+         because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 let x8_3 = id_value (make_floatu ());;
-[%%expect.type {|
-val x8_3 : float32_u
+[%%expect.error {|
+Line 1, characters 20-36:
+1 | let x8_3 = id_value (make_floatu ());;
+                        ^^^^^^^^^^^^^^^^
+Error: This expression has type "float32_u"
+       but an expression was expected of type "('a : value_or_null)"
+       The layout of float32_u is float32
+         because it is the primitive type float32_u.
+       But the layout of float32_u must be a value layout
+         because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 (*************************************)

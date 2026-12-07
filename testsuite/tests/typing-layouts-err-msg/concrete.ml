@@ -24,7 +24,6 @@ Error: This expression has type "t_any" but an expression was expected of type
          because a value of this type is matched against a pattern.
 |}]
 [%%expect.type {|
-
 type t_any : any
 type t_void : void
 |}]

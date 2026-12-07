@@ -5,7 +5,6 @@
 
 type 'a pair = Pair of 'a * 'a
 [%%expect.type {|
-
 type 'a pair = Pair of 'a * 'a
 |}]
 

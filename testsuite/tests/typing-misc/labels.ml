@@ -13,9 +13,8 @@ Line 5, characters 5-6:
 Warning 43 [nonoptional-label]: the label "x" is not optional.
 |}]
 [%%expect.type {|
-
 val f : x:int -> int
-
+- : int
 |}];;
 
 (* PR#6352 *)
@@ -24,8 +23,8 @@ let g ?x () = ();;
 foo ((); g);;
 [%%expect.type {|
 val foo : (unit -> unit) -> unit
-val g : ('a : any). ?x:'a -> (unit -> unit) @ local
-
+val g : ('a : any). ?x:'a -> unit -> unit
+- : unit
 |}];;
 
 (* PR#5748 *)

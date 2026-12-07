@@ -10,7 +10,6 @@ type ('a,'fout,'fin) opt =
 type 'fill either =
   | Either : (string, 'fill, 'f) opt * (int, 'f, empty) opt -> 'fill either;;
 [%%expect.type {|
-
 type empty = Empty
 and filled = Filled
 type ('a, 'fout, 'fin) opt =

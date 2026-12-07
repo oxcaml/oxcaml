@@ -6,7 +6,6 @@
 class c = object end
 let rec x = fun () -> new c;;
 [%%expect.type {|
-
 class c : object  end
 val x : unit -> c
 |}];;

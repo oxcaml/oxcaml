@@ -17,7 +17,6 @@ kind_ k
 
 type t : k addressable
 [%%expect.type {|
-
 kind_ k
 type t : k addressable
 |}]
@@ -333,7 +332,7 @@ let f (x : t) (y : t) = x == y
 [%%expect.type {|
 kind_ kv = value
 type t
-val f : t -> (t -> bool) @ local
+val f : t -> t -> bool
 |}]
 
 kind_ k8 = bits8

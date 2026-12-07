@@ -13,7 +13,6 @@ module M = struct
     { f }
 end
 [%%expect.type {|
-
 module M :
   sig
     type ('a, 'b) elt = 'a

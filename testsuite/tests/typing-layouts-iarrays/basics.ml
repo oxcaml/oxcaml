@@ -32,7 +32,6 @@ type ('a : word) t4' = 'a iarray
 type ('a : any mod separable) t5' = 'a iarray
 type ('a : float32) t6' = 'a iarray
 [%%expect.type {|
-
 type t_any_mod_separable : any separable
 type t1 = float# iarray
 type t2 = int32_u iarray
@@ -124,7 +123,7 @@ let d (x : 'a iarray) = get x 0
 [%%expect.type {|
 external get : ('a : any separable). 'a iarray -> int -> float
   = "%floatarray_safe_get" [@@layout_poly]
-val d : 'a iarray -> float
+val d : ('a : value_maybe_null). 'a iarray -> float
 |}];;
 
 external get : int32_u iarray -> int -> float = "%floatarray_safe_get"
@@ -193,10 +192,15 @@ module M6_1 = struct
                     #42L (get_third [: #0L; #1L; #42L :]))
 end
 [%%expect.error {|
-Line 9, characters 18-44:
-9 |   let _ = assert (Stdlib_upstream_compatible.Int32_u.equal
-                      ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Unbound module "Stdlib_upstream_compatible"
+Line 13, characters 39-42:
+13 |                     #42L (get_third [: #0L; #1L; #42L :]))
+                                            ^^^
+Error: This constant has type "int64_u" but an expression was expected of type
+         "('a : bits32)"
+       The layout of int64_u is bits64
+         because it is the primitive type int64_u.
+       But the layout of int64_u must be a sublayout of bits32
+         because of the definition of get_third at lines 4-7, characters 16-23.
 |}]
 
 module M6_2 = struct
@@ -241,12 +245,6 @@ Error: This constant has type "float#" but an expression was expected of type
        But the layout of float# must be a value layout
          because it's the type of an array element.
 |}]
-[%%expect.warn {|
-Line 2, characters 26-27:
-2 |   let[@warning "-10"] rec x = [: x :]; #42.0 in
-                              ^
-Warning 26 [unused-var]: unused variable "x".
-|}]
 
 let _ =
   let[@warning "-10"] rec x = [: x :]; #42l in
@@ -261,12 +259,6 @@ Error: This constant has type "int32_u" but an expression was expected of type
          because it is the primitive type int32_u.
        But the layout of int32_u must be a value layout
          because it's the type of an array element.
-|}]
-[%%expect.warn {|
-Line 2, characters 26-27:
-2 |   let[@warning "-10"] rec x = [: x :]; #42l in
-                              ^
-Warning 26 [unused-var]: unused variable "x".
 |}]
 
 let _ =
@@ -283,12 +275,6 @@ Error: This constant has type "int64_u" but an expression was expected of type
        But the layout of int64_u must be a value layout
          because it's the type of an array element.
 |}]
-[%%expect.warn {|
-Line 2, characters 26-27:
-2 |   let[@warning "-10"] rec x = [: x :]; #42L in
-                              ^
-Warning 26 [unused-var]: unused variable "x".
-|}]
 
 let _ =
   let[@warning "-10"] rec x = [: x :]; #42n in
@@ -303,12 +289,6 @@ Error: This constant has type "nativeint_u"
          because it is the primitive type nativeint_u.
        But the layout of nativeint_u must be a value layout
          because it's the type of an array element.
-|}]
-[%%expect.warn {|
-Line 2, characters 26-27:
-2 |   let[@warning "-10"] rec x = [: x :]; #42n in
-                              ^
-Warning 26 [unused-var]: unused variable "x".
 |}]
 
 let _ =
@@ -325,19 +305,13 @@ Error: This constant has type "float32_u"
        But the layout of float32_u must be a value layout
          because it's the type of an array element.
 |}]
-[%%expect.warn {|
-Line 2, characters 26-27:
-2 |   let[@warning "-10"] rec x = [: x :]; #42.0s in
-                              ^
-Warning 26 [unused-var]: unused variable "x".
-|}]
 
 (*******************************************************************)
 (* Test 8: Locality - iarrays can contain products with local values *)
 
 let use_global (x : string) = ()
 [%%expect.type {|
-val use_global : string @ local -> unit
+val use_global : string -> unit
 |}]
 
 (* iarrays can hold unboxed products containing local values *)
@@ -371,8 +345,16 @@ let f (arr : #(string * int) iarray @ local) =
   match arr with
   | [: #(s, _) :] -> use_global s
   | _ -> ()
-[%%expect.type {|
-val f : #(string * int) iarray @ local -> unit
+[%%expect.error {|
+Line 3, characters 32-33:
+3 |   | [: #(s, _) :] -> use_global s
+                                    ^
+Error: This value is "local" to the parent region
+         because it is an element of the tuple at line 3, characters 7-14
+         which is "local" to the parent region
+         because it is an element of the array at line 3, characters 4-17
+         which is "local" to the parent region.
+       However, the highlighted expression is expected to be "global".
 |}]
 
 (* Same with let pattern *)
@@ -386,6 +368,14 @@ Line 2, characters 6-19:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "[:  :]"
 |}]
-[%%expect.type {|
-val f : #(string * int) iarray @ local -> unit
+[%%expect.error {|
+Line 3, characters 13-14:
+3 |   use_global s
+                 ^
+Error: This value is "local" to the parent region
+         because it is an element of the tuple at line 2, characters 9-16
+         which is "local" to the parent region
+         because it is an element of the array at line 2, characters 6-19
+         which is "local" to the parent region.
+       However, the highlighted expression is expected to be "global".
 |}]

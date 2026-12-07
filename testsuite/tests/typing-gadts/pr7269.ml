@@ -16,12 +16,11 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "T (`Conj _)"
 |}]
 [%%expect.type {|
-
 type s = [ `A | `B ]
 and sub = [ `B ]
 type +'a t = T : [< `Conj of 'a & sub | `Other of string ] -> 'a t
 val f : s t -> unit
-
+- : unit
 |}];;
 
 module M : sig
@@ -49,7 +48,6 @@ module M :
     type t = T : [< `Conj of int & s | `Other of string ] -> t
     val x : t
   end
-
 |}];;
 
 
@@ -82,5 +80,4 @@ module M :
     }
     val e : elim -> unit
   end
-
 |}];;

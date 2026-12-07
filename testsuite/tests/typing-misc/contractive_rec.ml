@@ -13,7 +13,6 @@ type ('a, 'b [@rec]) basic_list =
 
 type int_list = (int, int_list) basic_list;;
 [%%expect.type {|
-
 type ('a, 'b [@rec]) basic_list = Nil | Cons of 'a * 'b
 type int_list = (int, int_list) basic_list
 |}]

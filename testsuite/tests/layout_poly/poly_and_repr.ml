@@ -19,7 +19,6 @@ Error: The value "f" has type "'b -> int" but an expression was expected of type
          "(repr_ 'a). 'a -> int"
 |}]
 [%%expect.type {|
-
 exception Force_type
 |}];;
 
@@ -64,7 +63,6 @@ Error: This expression should not be a function, the expected type is
 let const_fun_repr_arg : ((repr_ 'a). 'a -> unit) -> unit =
   fun _ -> ();;
 [%%expect.type {|
-
 val const_fun_repr_arg : ((repr_ 'a). 'a -> unit) -> unit
 |}]
 
@@ -229,9 +227,6 @@ Error: Signature mismatch:
        is not compatible with the type "(repr_ 'a) (repr_ 'b). 'b -> 'a"
        Type "'a" is not compatible with type "'b"
 |}]
-[%%expect.type {|
-
-|}]
 
 module Test_5' (X : sig val f : (repr_ 'a) (repr_ 'b). 'a -> 'b end)
   : sig val f : (repr_ 'b) (repr_ 'a). 'b -> 'a end
@@ -272,7 +267,6 @@ let forced : (repr_ 'a). unit =
   raise Force_type
 ;;
 [%%expect.type {|
-
 val forced : unit
 |}];;
 

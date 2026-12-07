@@ -15,14 +15,8 @@ module M_any : sig
 end = struct
   type ('a : any) t = 'a
 end
-[%%expect.error {|
-Line 3, characters 11-37:
-3 | module F = Stdlib_upstream_compatible.Float_u
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Unbound module "Stdlib_upstream_compatible"
-|}]
 [%%expect.type {|
-
+module F = Stdlib_upstream_compatible.Float_u
 type t_any : any
 type ('a : any) t_with_any = 'a
 module M_any : sig type ('a : any) t = private 'a end
@@ -71,12 +65,6 @@ external id : ('a : any). 'a t -> 'a t = "%identity" [@@layout_poly]
 external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity"
 (* This works *)
 let () = Format.printf "%f %s\n" (F.to_float (id #1.)) (id "abc"); Format.print_flush ()
-[%%expect.error {|
-Line 3, characters 34-35:
-3 | let () = Format.printf "%f %s\n" (F.to_float (id #1.)) (id "abc"); Format.print_flush ()
-                                      ^
-Error: Unbound module "F"
-|}]
 [%%expect.type {|
 external id : ('a : any). 'a -> 'a = "%identity" [@@layout_poly]
 |}]
@@ -87,10 +75,17 @@ module M = struct
   let () = Format.printf "%f %s\n" (F.to_float (id' #1.)) (id' "abc")
 end
 [%%expect.error {|
-Line 4, characters 36-37:
+Line 4, characters 63-68:
 4 |   let () = Format.printf "%f %s\n" (F.to_float (id' #1.)) (id' "abc")
-                                        ^
-Error: Unbound module "F"
+                                                                   ^^^^^
+Error: This constant has type "string" but an expression was expected of type
+         "('a : float64)"
+       The layout of string is value non_float
+         because it is the primitive type string.
+       But the layout of string must be a sublayout of float64
+         because of the definition of id' at line 2, characters 10-18.
+       Note: The kinds mutable_data, immutable_data, and sync_data have
+       the layout value non_float.
 |}]
 
 (********************)
@@ -296,12 +291,6 @@ end = struct
 end
 
 let () = Format.printf "%f\n" (F.to_float (S.id #1.)); Format.print_flush ()
-[%%expect.error {|
-Line 7, characters 31-32:
-7 | let () = Format.printf "%f\n" (F.to_float (S.id #1.)); Format.print_flush ()
-                                   ^
-Error: Unbound module "F"
-|}]
 [%%expect.type {|
 module S : sig val id : ('a : float64). 'a -> 'a end
 |}]
@@ -672,7 +661,7 @@ let id' x = id x
 [%%expect.type {|
 external id : ('a : any separable). 'a t -> int = "%array_length"
   [@@layout_poly]
-val id' : 'a t -> int
+val id' : ('a : value_maybe_null). 'a t -> int
 |}]
 
 external id : ('a : any mod separable). 'a t -> int = "%identity"
@@ -788,7 +777,6 @@ type ('a : any mod separable portable contended) t = 'a array
 external[@layout_poly] restricted : ('a : any mod separable portable contended).
   'a t -> int = "%array_length"
 [%%expect.type {|
-
 type ('a : any separable mod portable contended) t = 'a array
 external restricted :
   ('a : any separable mod portable contended). 'a t -> int = "%array_length"

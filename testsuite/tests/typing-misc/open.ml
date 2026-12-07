@@ -12,7 +12,6 @@ end;;
 (* parens *)
 type x = A.(r * s * t);;
 [%%expect.type {|
-
 module A : sig type r = int type s = string type t = unit end
 type x = A.r * A.s * A.t
 |}];;

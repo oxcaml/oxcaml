@@ -26,7 +26,6 @@ Error: This non-virtual class has undeclared virtual methods.
        The following methods were not declared : "bar"
 |}]
 [%%expect.type {|
-
 type bar = < bar : unit >
 type _ ty = Int : int ty
 type dyn = Dyn : 'a ty -> dyn

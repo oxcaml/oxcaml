@@ -8,8 +8,7 @@
 
 fun b -> if b then format_of_string "x" else "y"
 [%%expect.type {|
-
-
+- : bool -> ('a, 'b, 'c, 'd, 'd, 'a) format6
 |}]
 ;;
 
@@ -27,7 +26,7 @@ Error: This expression has type
 
 fun b : (_,_,_) format -> if b then "x" else "y"
 [%%expect.type {|
-
+- : bool -> ('a, 'b, 'a) format
 |}]
 ;;
 

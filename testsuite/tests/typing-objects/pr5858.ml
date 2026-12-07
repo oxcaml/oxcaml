@@ -5,7 +5,6 @@
 
 class type c = object end;;
 [%%expect.type {|
-
 class type c = object  end
 |}]
 

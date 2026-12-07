@@ -24,7 +24,6 @@ let f1_1 (x : t_bits16) = x;;
 let f1_2 (x : 'a t_bits16_id) = x;;
 let f1_3 (x : int16#) = x;;
 [%%expect.type {|
-
 type t_bits16 : bits16
 type ('a : bits16) t_bits16_id = 'a
 val f1_1 : t_bits16 -> t_bits16
@@ -280,22 +279,46 @@ let id_value x = x;;
 val make_t_bits16 : unit -> t_bits16
 val make_t_bits16_id : ('a : bits16). unit -> 'a t_bits16_id
 val make_int16u : unit -> int16#
-val id_value : ('a : bits16). 'a -> 'a
+val id_value : 'a -> 'a
 |}];;
 
 let x8_1 = id_value (make_t_bits16 ());;
-[%%expect.type {|
-val x8_1 : t_bits16
+[%%expect.error {|
+Line 1, characters 20-38:
+1 | let x8_1 = id_value (make_t_bits16 ());;
+                        ^^^^^^^^^^^^^^^^^^
+Error: This expression has type "t_bits16"
+       but an expression was expected of type "('a : value_or_null)"
+       The layout of t_bits16 is bits16
+         because of the definition of t_bits16 at line 11, characters 0-22.
+       But the layout of t_bits16 must be a value layout
+         because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 let x8_2 = id_value (make_t_bits16_id ());;
-[%%expect.type {|
-val x8_2 : ('a : bits16). 'a t_bits16_id
+[%%expect.error {|
+Line 1, characters 20-41:
+1 | let x8_2 = id_value (make_t_bits16_id ());;
+                        ^^^^^^^^^^^^^^^^^^^^^
+Error: This expression has type "'a t_bits16_id" = "('a : bits16)"
+       but an expression was expected of type "('b : value_or_null)"
+       The layout of 'a t_bits16_id is bits16
+         because of the definition of t_bits16_id at line 12, characters 0-35.
+       But the layout of 'a t_bits16_id must be a value layout
+         because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 let x8_3 = id_value (make_int16u ());;
-[%%expect.type {|
-val x8_3 : int16#
+[%%expect.error {|
+Line 1, characters 20-36:
+1 | let x8_3 = id_value (make_int16u ());;
+                        ^^^^^^^^^^^^^^^^
+Error: This expression has type "int16#" but an expression was expected of type
+         "('a : value_or_null)"
+       The layout of int16# is bits16
+         because it is the unboxed version of the primitive type int16.
+       But the layout of int16# must be a value layout
+         because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 (*************************************)

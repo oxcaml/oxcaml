@@ -6,10 +6,18 @@
 (* with module *)
 
 module type S = sig type t and s = t end;;
-module type S' = S with type t := int;;;;
+module type S' = S with type t := int;;
+[%%expect.type {|
+module type S = sig type t and s = t end
+module type S' = sig type s = int end
+|}];;
 
 module type S = sig module rec M : sig end and N : sig end end;;
-module type S' = S with module M := String;;;;
+module type S' = S with module M := String;;
+[%%expect.type {|
+module type S = sig module rec M : sig end and N : sig end end
+module type S' = sig module rec N : sig end end
+|}];;
 
 (* with module type *)
 (*
@@ -34,15 +42,26 @@ end;;
 type -'a t
 class type c = object method m : [ `A ] t end;;
 module M : sig val v : (#c as 'a) -> 'a end =
-  struct let v x = ignore (x :> c); x end;;;;
+  struct let v x = ignore (x :> c); x end;;
+[%%expect.type {|
+type -'a t
+class type c = object method m : [ `A ] t end
+module M : sig val v : (#c as 'a) -> 'a end
+|}];;
 
 (* PR#4838 *)
 
-let id = let module M = struct end in fun x -> x;;;;
+let id = let module M = struct end in fun x -> x;;
+[%%expect.type {|
+val id : 'a -> 'a
+|}];;
 
 (* PR#4511 *)
 
-let ko = let module M = struct end in fun _ -> ();;;;
+let ko = let module M = struct end in fun _ -> ();;
+[%%expect.type {|
+val ko : 'a -> unit
+|}];;
 
 (* PR#5993 *)
 
@@ -50,9 +69,9 @@ module M : sig type -'a t = private int end =
   struct type +'a t = private int end
 ;;
 [%%expect.error {|
-Line 47, characters 2-37:
-47 |   struct type +'a t = private int end
-       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 2, characters 2-37:
+2 |   struct type +'a t = private int end
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match:
          sig type +'a t = private int end
@@ -80,6 +99,10 @@ Error: This variant or record definition does not match that of type "u"
        is not the same as:
          "X of int"
        The type "bool" is not equal to the type "int"
+|}]
+[%%expect.type {|
+module type A = sig type t = X of int end
+type u = X of bool
 |}];;
 
 (* PR#5815 *)
@@ -103,22 +126,14 @@ Line 2, characters 0-1:
 2 | F.x;; (* fail *)
     ^
 Error: The module "F" is a functor, it cannot have any components
+|}]
+[%%expect.type {|
+module F : functor (X : sig end) -> sig val x : int end
 |}];;
 
 type t = ..;;
-[%%expect.error {|
-Line 1, characters 0-11:
-1 | type t = ..;;
-    ^^^^^^^^^^^
-Error: Illegal shadowing of included type "t/2" by "t/1".
-Line 31, characters 0-10:
-31 | type -'a t
-     ^^^^^^^^^^
-  Type "t/2" came from this include.
-Line 32, characters 0-45:
-32 | class type c = object method m : [ `A ] t end;;
-     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  The class type "c" has no valid type if "t/2" is shadowed.
+[%%expect.type {|
+type t = ..
 |}];;
 
 module M : sig type t += E end = struct type t += E of int end;;

@@ -18,7 +18,6 @@ external[@layout_poly] make_vect : ('a : any mod separable) . int -> 'a -> 'a ia
 
 let make_scannable (x : #(int * string)) = make_vect 42 x
 [%%expect.type {|
-
 external make_vect : ('a : any separable). int -> 'a -> 'a iarray
   = "%makearray_dynamic" [@@layout_poly]
 val make_scannable : #(int * string) -> #(int * string) iarray
@@ -231,7 +230,7 @@ let f_scannable_literal (type a : value mod external_)
 [%%expect.type {|
 val f_scannable_literal :
   ('a : value mod external_).
-    int -> ('a -> bool option -> #(int * 'a * bool option) iarray) @ local
+    int -> 'a -> bool option -> #(int * 'a * bool option) iarray
 |}]
 
 let f_scannable_empty_literal (type a : value mod external_)
@@ -247,7 +246,7 @@ let f_ignorable_literal (type a : value mod external_)
 val f_ignorable_literal :
   ('a : value mod external_).
     int ->
-    ('a -> #(int64_u * float#) -> #(int * 'a * #(int64_u * float#)) iarray) @ local
+    'a -> #(int64_u * float#) -> #(int * 'a * #(int64_u * float#)) iarray
 |}]
 
 let f_ignorable_empty_literal (type a : value mod external_)
@@ -262,8 +261,7 @@ let f_illegal_literal (type a : value mod external_)
 [%%expect.type {|
 val f_illegal_literal :
   ('a : value mod external_).
-    float# ->
-    ('a -> bool option -> #(float# * 'a * bool option) iarray) @ local
+    float# -> 'a -> bool option -> #(float# * 'a * bool option) iarray
 |}]
 
 let f_illegal_empty_literal (type a : value mod external_)

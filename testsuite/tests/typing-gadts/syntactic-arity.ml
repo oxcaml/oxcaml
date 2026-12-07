@@ -6,7 +6,6 @@
 type nothing = |
 type (_, _) eq = Eq : ('a, 'a) eq
 [%%expect.type {|
-
 type nothing = |
 type (_, _) eq = Eq : ('a, 'a) eq
 |}];;
@@ -25,7 +24,7 @@ let (x : string -> nothing) = ok ();;
 x "hello";;
 [%%expect.type {|
 val x : string -> nothing
-
+- : nothing
 |}];;
 
 (* Notably you can't give [x] non-arrow types; that would be unsound *)
@@ -93,9 +92,7 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 |}]
 [%%expect.type {|
 type (_, _) eq_or_not = Eq : ('a, 'a) eq_or_not | Neq : ('a, 'b) eq_or_not
-val ok :
-  ('a : any) ('b : any).
-    ('a -> 'b, int -> int) eq_or_not -> ('a -> 'b) @ local
+val ok : ('a : any) ('b : any). ('a -> 'b, int -> int) eq_or_not -> 'a -> 'b
 |}];;
 
 let bad : type a. (a, int -> int) eq_or_not -> a =

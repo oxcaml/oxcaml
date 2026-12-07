@@ -5,7 +5,6 @@
 
 type 'a r = <w: int -> int; .. > as 'a;;
 [%%expect.type {|
-
 type 'a r = 'a constraint 'a = < w : int -> int; .. >
 |}];;
 

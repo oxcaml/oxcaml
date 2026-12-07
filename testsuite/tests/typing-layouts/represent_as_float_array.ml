@@ -14,9 +14,6 @@ Lines 5-6, characters 0-28:
 6 | [@@represent_as_float_array]
 Error: "[@@represent_as_float_array]" can only be used on records whose fields are all float64.
 |}]
-[%%expect.type {|
-
-|}]
 
 type ('a : value) t = { a : 'a }
 [@@represent_as_float_array]

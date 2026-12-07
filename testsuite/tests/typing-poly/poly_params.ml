@@ -5,13 +5,12 @@
 
 let poly1 (id : 'a. 'a -> 'a) = id 3, id "three"
 [%%expect.type {|
-
 val poly1 : ('a. 'a -> 'a) -> int * string
 |}];;
 
 let _ = poly1 (fun x -> x)
 [%%expect.type {|
-
+- : int * string
 |}];;
 
 let _ = poly1 (fun x -> x + 1)
@@ -27,7 +26,7 @@ let id x = x
 let _ = poly1 id
 [%%expect.type {|
 val id : 'a -> 'a
-
+- : int * string
 |}];;
 
 let _ = poly1 (id (fun x -> x))
@@ -65,7 +64,7 @@ val poly2 : ('a. 'a -> 'a) -> int * string
 
 let _ = poly2 (fun x -> x)
 [%%expect.type {|
-
+- : int * string
 |}];;
 
 let _ = poly2 (fun x -> x + 1)
@@ -85,7 +84,7 @@ val poly3 : ('a. 'a -> 'a) -> 'b -> 'b * 'b option
 
 let _ = poly3 (fun x -> x) 8
 [%%expect.type {|
-
+- : int * int option
 |}];;
 
 let _ = poly3 (fun x -> x + 1) 8
@@ -105,7 +104,7 @@ val poly4 : bool -> ('a. 'a -> 'a) -> int * string
 
 let _ = poly4 true (fun x -> x)
 [%%expect.type {|
-
+- : int * string
 |}];;
 
 let _ = poly4 true (fun x -> x + 1)
@@ -126,7 +125,7 @@ val poly5 : bool -> ('a. 'a -> 'a) -> int * string
 
 let _ = poly5 true (fun x -> x)
 [%%expect.type {|
-
+- : int * string
 |}];;
 
 let _ = poly5 true (fun x -> x + 1)
@@ -148,7 +147,7 @@ val poly6 : bool -> ('a. 'a -> 'a) -> 'b -> 'b * 'b option
 
 let _ = poly6 true (fun x -> x) 8
 [%%expect.type {|
-
+- : int * int option
 |}];;
 
 let _ = poly6 true (fun x -> x + 1) 8
@@ -180,7 +179,7 @@ val with_id : (('a. 'a -> 'a) -> 'b) -> 'b
 
 let _ = with_id (fun id -> id 4, id "four")
 [%%expect.type {|
-
+- : int * string
 |}];;
 
 let non_principal1 p f =
@@ -441,5 +440,4 @@ let () = accept_poly_poly_var poly_poly_var
 [%%expect.type {|
 val poly_poly_var : [< `A | `B ] -> unit
 val accept_poly_poly_var : ('a. ([< `A | `B ] as 'a) -> unit) -> unit
-
 |}]

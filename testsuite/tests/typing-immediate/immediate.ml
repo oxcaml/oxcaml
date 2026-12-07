@@ -6,7 +6,6 @@
 module type S = sig type t [@@immediate] end;;
 module F (M : S) : S = M;;
 [%%expect.type {|
-
 module type S = sig type t : immediate end
 module F : functor (M : S) -> S
 |}];;

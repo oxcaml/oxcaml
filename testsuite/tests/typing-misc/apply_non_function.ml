@@ -24,7 +24,6 @@ Line 7, characters 2-15:
   This extra argument is not expected.
 |}]
 [%%expect.type {|
-
 val print_lines : string list -> unit
 |}]
 

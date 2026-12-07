@@ -30,7 +30,6 @@ Error: Signature mismatch:
          in the expected and actual module types.
 |}]
 [%%expect.type {|
-
 class type ct = object  end
 module type s =
   sig

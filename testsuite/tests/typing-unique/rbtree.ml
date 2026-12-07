@@ -479,53 +479,72 @@ Line 432, characters 18-37:
 432 |   let module M3 = Make_Tagged_Okasaki(Ord) in
                         ^^^^^^^^^^^^^^^^^^^
 Error: Unbound module "Make_Tagged_Okasaki"
-
-Lines 108-179, characters 0-3:
-108 | module Make_Unique_Okasaki(Ord : Map.OrderedType) = struct
-109 |   type 'a t = (Ord.t, 'a) tree
-110 |
-111 |   let fold = fold
-112 |
-...
-176 |         | _ (* k == key *) -> overwrite_ t with Node { value = v }
-177 |
-178 |   let insert k v t = set_black (ins k v t)
-179 | end
-Error: The type of this module,
-       functor (Ord : Map.OrderedType) ->
-         sig
-           type 'a t = (Ord.t, 'a) tree
-           val fold : ('a -> 'b -> 'c -> 'c) -> 'c -> ('a, 'b) tree -> 'c @@
-             stateless
-           val set_color : color -> ('a, 'b) tree @ unique -> ('a, 'b) tree
-             @@ stateless
-           val set_black :
-             (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree @@
-             stateless
-           val set_red :
-             (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree @@
-             stateless
-           val balance_left :
-             (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree @@
-             stateless
-           val balance_right :
-             (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree @@
-             stateless
-           val ins :
-             Ord.t ->
-             '_weak1 ->
-             (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree @ unique
-           val insert :
-             Ord.t ->
-             '_weak1 ->
-             (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree
-         end,
-       contains non-generalizable type variable(s).
-       (see manual section 6.1.2)
-Line 118, characters 4-13:
-118 | let set_black = set_color Black
-          ^^^^^^^^^
-  The type of this value,
-  "(Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree",
-  contains the non-generalizable type variable(s) "'_weak1".
+|}]
+[%%expect.type {|
+type color = Red | Black
+type ('k, 'v) tree =
+    Node of { color : color; left : ('k, 'v) tree; key : 'k @@ many aliased;
+      value : 'v @@ many aliased; right : ('k, 'v) tree;
+    }
+  | Leaf
+val fold : ('a -> 'b -> 'c -> 'c) -> 'c -> ('a, 'b) tree -> 'c
+val work :
+  insert:(int -> bool -> 'a -> 'a) ->
+  fold:(('b -> bool -> int -> int) -> int -> 'a -> 'c) -> empty:'a -> 'c
+module Make_Okasaki :
+  functor (Ord : Map.OrderedType) ->
+    sig
+      type 'a t = (Ord.t, 'a) tree
+      val fold : ('a -> 'b -> 'c -> 'c) -> 'c -> ('a, 'b) tree -> 'c
+      val balance_left : ('a, 'b) tree -> ('a, 'b) tree @@ stateless
+      val balance_right : ('a, 'b) tree -> ('a, 'b) tree @@ stateless
+      val ins : Ord.t -> 'a -> (Ord.t, 'a) tree -> (Ord.t, 'a) tree
+      val set_black : ('a, 'b) tree -> ('a, 'b) tree @@ stateless
+      val insert : Ord.t -> 'a -> (Ord.t, 'a) tree -> (Ord.t, 'a) tree
+    end
+module Make_Unique_Okasaki :
+  functor (Ord : Map.OrderedType) ->
+    sig
+      type 'a t = (Ord.t, 'a) tree
+      val fold : ('a -> 'b -> 'c -> 'c) -> 'c -> ('a, 'b) tree -> 'c
+      val set_color : color -> ('a, 'b) tree @ unique -> ('a, 'b) tree @@
+        stateless
+      val set_black : (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree
+        @@ stateless
+      val set_red : (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree
+        @@ stateless
+      val balance_left :
+        (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree @@ stateless
+      val balance_right :
+        (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree @@ stateless
+      val ins :
+        Ord.t ->
+        '_weak1 ->
+        (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree @ unique
+      val insert :
+        Ord.t ->
+        '_weak1 -> (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree
+    end
+type tree_tag = private Tree
+type zipper_tag = private Zipper
+type ('left, 'right, 'kind) tag =
+    Red : (tree_tag, tree_tag, tree_tag) tag
+  | Black : (tree_tag, tree_tag, tree_tag) tag
+  | Right_red : (tree_tag, zipper_tag, zipper_tag) tag
+  | Right_black : (tree_tag, zipper_tag, zipper_tag) tag
+  | Left_red : (zipper_tag, tree_tag, zipper_tag) tag
+  | Left_black : (zipper_tag, tree_tag, zipper_tag) tag
+type ('k, 'v, 'kind) tagged_tree =
+    Node : { color : ('left, 'right, 'kind) tag;
+      left : ('k, 'v, 'left) tagged_tree; key : 'k; value : 'v;
+      right : ('k, 'v, 'right) tagged_tree;
+    } -> ('k, 'v, 'kind) tagged_tree
+  | Leaf : ('k, 'v, 'kind) tagged_tree
+val tagged_fold :
+  ('k -> 'v -> 'a -> 'a) -> 'a -> ('k, 'v, 'kind) tagged_tree -> 'a
+val unique_work :
+  insert:(int -> bool -> 'a -> 'a) ->
+  fold:(('b -> bool -> int -> int) -> int -> 'a -> 'c) -> empty:'a -> 'c
+module IntOrder : sig type t = int val compare : int -> int -> int end @@
+  portable
 |}]

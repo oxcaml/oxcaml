@@ -22,9 +22,6 @@ Error: This variant or record definition does not match that of type
        the original definition has a constructor represented as a null pointer.
        Hint: add [@@or_null] or [@@or_null_reexport].
 |}]
-[%%expect.type {|
-
-|}]
 
 module Or_null = struct
   type ('a : value) t : value_or_null = 'a or_null

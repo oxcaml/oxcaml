@@ -9,7 +9,6 @@ let unique_use : 'a @ unique -> unit = fun _ -> ()
 
 let portable_use : 'a @ portable -> unit = fun _ -> ()
 [%%expect.type {|
-
 val unique_use : 'a @ unique -> unit
 val portable_use : 'a @ portable -> unit
 |}]
@@ -144,12 +143,6 @@ Line 3, characters 17-22:
 3 |     portable_use obj#m
                      ^^^^^
 Error: This value is "nonportable" but is expected to be "portable".
-|}]
-[%%expect.warn {|
-Line 2, characters 8-11:
-2 |     let obj = new cla in
-            ^^^
-Warning 26 [unused-var]: unused variable "obj".
 |}]
 
 (* for methods, arguments can be of any modes *)

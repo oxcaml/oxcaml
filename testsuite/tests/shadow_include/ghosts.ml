@@ -12,7 +12,6 @@ module R = struct
   type c
 end
 [%%expect.type {|
-
 module C : sig class c : object  end end
 module R : sig type c end
 |}]

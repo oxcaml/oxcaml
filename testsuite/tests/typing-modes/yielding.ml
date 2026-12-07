@@ -6,20 +6,14 @@
 
 (* Some tests below use deliberately redundant modifiers; silence the warning. *)
 [@@@warning "-211"]
-[%%expect.type {|
-
-
-|}]
 
 (* CR dkalinichenko: allow [yielding] at toplevel? *)
 let my_effect : (unit -> unit) @ yielding = print_endline "Hello, world!"
 [%%expect.error {|
-Line 1, characters 44-73:
-1 | let my_effect : (unit -> unit) @ yielding = print_endline "Hello, world!"
-                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: This expression has type "unit" but an expression was expected of type
-         "unit -> unit"
-       Hint: Did you forget to wrap the expression using "fun () ->"?
+Line 7, characters 4-73:
+7 | let my_effect : (unit -> unit) @ yielding = print_endline "Hello, world!"
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This value is "yielding" but is expected to be "unyielding".
 |}]
 
 let storage = ref ""
@@ -35,8 +29,7 @@ let () = with_effect (fun k -> k "Hello, world!")
 
 let _ = !storage
 [%%expect.type {|
-
-
+- : string
 |}]
 
 let run_yielding : (string -> unit) @ local yielding -> unit = fun f -> f "my string"
@@ -46,8 +39,7 @@ let () = with_effect (fun k -> run_yielding k)
 let _ = !storage
 [%%expect.type {|
 val run_yielding : (string -> unit) @ local -> unit
-
-
+- : string
 |}]
 
 let run_unyielding : (string -> unit) @ local unyielding -> unit = fun f -> f "another string"
@@ -68,7 +60,6 @@ let run_default : (string -> unit) @ local -> unit = fun f -> f "some string"
 let () = with_effect (fun k -> run_default k)
 [%%expect.type {|
 val run_default : (string -> unit) @ local -> unit
-
 |}]
 
 (* A closure over a [yielding] value must be [yielding]. *)
@@ -84,12 +75,6 @@ Error: The value "k" is "yielding"
        but is expected to be "unyielding"
          because it is used inside the function at line 2, characters 35-49
          which is expected to be "unyielding".
-|}]
-[%%expect.warn {|
-Line 2, characters 6-13:
-2 |   let closure @ local unyielding = fun () -> k () in
-          ^^^^^^^
-Warning 26 [unused-var]: unused variable "closure".
 |}]
 
 
@@ -125,7 +110,7 @@ Error: This value is "yielding"
 (* [global yielding] works: *)
 let _ = with_global_effect (fun k -> let _ = Mk2 k in ())
 [%%expect.type {|
-
+- : unit
 |}]
 
 (* [unyielding] and [yielding] modalities: *)
@@ -141,7 +126,7 @@ Error: This value is "yielding"
 
 let _ = with_global_effect (fun k -> let _ = Mk4 k in ())
 [%%expect.type {|
-
+- : unit
 |}]
 
 (* Externals and [yielding]: *)
@@ -155,9 +140,9 @@ let _ = ok_yielding (stack_ (Some "local string"))
 let _ = with_global_effect (fun k -> ok_yielding k)
 [%%expect.type {|
 external ok_yielding : 'a @ local -> unit = "%ignore"
-
-
-
+- : unit
+- : unit
+- : unit
 |}]
 
 external requires_unyielding : 'a @ local unyielding -> unit = "%ignore"
@@ -175,8 +160,8 @@ Error: This value is "yielding" but is expected to be "unyielding".
 |}]
 [%%expect.type {|
 external requires_unyielding : 'a @ local unyielding -> unit = "%ignore"
-
-
+- : unit
+- : unit
 |}]
 
 external returns_unyielding : 'a -> 'a @ local unyielding = "%identity"
@@ -184,7 +169,7 @@ external returns_unyielding : 'a -> 'a @ local unyielding = "%identity"
 let _ = requires_unyielding (returns_unyielding "some string")
 [%%expect.type {|
 external returns_unyielding : 'a -> 'a @ local unyielding = "%identity"
-
+- : unit
 |}]
 
 (* [@local_opt] and [yielding]: *)
@@ -250,13 +235,6 @@ type ('a : value mod global yielding) u2
 type w1 : value mod global yielding
 
 type w2 : value mod global unyielding
-[%%expect.warn {|
-Line 7, characters 27-37:
-7 | type w2 : value mod global unyielding
-                               ^^^^^^^^^^
-Warning 211 [redundant-modifier]: This modifier is redundant
-  because it is implied by "global".
-|}]
 [%%expect.type {|
 type ('a : value mod global) u1
 type ('a : value mod global yielding) u2

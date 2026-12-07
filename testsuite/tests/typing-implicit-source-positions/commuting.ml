@@ -6,7 +6,6 @@
 let pos_a : lexing_position = {Lexing.dummy_pos with pos_fname = "a"};;
 let pos_b : lexing_position = {Lexing.dummy_pos with pos_fname = "b"};;
 [%%expect.type {|
-
 val pos_a : lexing_position
 val pos_b : lexing_position
 |}]
@@ -19,7 +18,7 @@ val f :
 
 let _ = f ~b:pos_b ~a:pos_a () ;;
 [%%expect.type {|
-
+- : lexing_position * lexing_position
 |}]
 
 (* Partial application *)
@@ -41,7 +40,7 @@ val g :
 
 let _ = g ~b:pos_b ~a:pos_a () ;;
 [%%expect.type {|
-
+- : lexing_position * lexing_position * int
 |}]
 
 let h = fun ~(a:[%call_pos]) ~(b:int) () -> a, b
@@ -51,7 +50,7 @@ val h : a:[%call_pos] -> b:int -> unit -> lexing_position * int
 
 let _ = h ~b:0 ~a:pos_a ();;
 [%%expect.type {|
-
+- : lexing_position * int
 |}]
 
 let k = fun ~(a:int) ~(a:[%call_pos])() -> a
@@ -70,7 +69,7 @@ Error: The value "Lexing.dummy_pos" has type "Lexing.position" = "lexing_positio
 
 let _ = k ~a:0 ~a:Lexing.dummy_pos ();;
 [%%expect.type {|
-
+- : Lexing.position
 |}]
 
 (* Labels on source positions can't commute in definitions *)

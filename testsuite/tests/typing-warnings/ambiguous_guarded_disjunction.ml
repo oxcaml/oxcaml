@@ -7,8 +7,7 @@
 (* Ignore OCAMLRUNPARAM=b to be reproducible *)
 Printexc.record_backtrace false;;
 [%%expect.type {|
-
-
+- : unit
 |}]
 
 type expr = Val of int | Rest;;
@@ -505,19 +504,6 @@ val guarded_ambiguity : expr * expr -> unit
 
 (* see GPR#1552 *)
 type a = A1 | A2;;
-[%%expect.warn {|
-Line 1, characters 9-11:
-1 | type a = A1 | A2;;
-             ^^
-Warning 37 [unused-constructor]: constructor "A1" is never used to build values.
-  (However, this constructor appears in patterns.)
-
-Line 1, characters 12-16:
-1 | type a = A1 | A2;;
-                ^^^^
-Warning 37 [unused-constructor]: constructor "A2" is never used to build values.
-  (However, this constructor appears in patterns.)
-|}]
 [%%expect.type {|
 type a = A1 | A2
 |}]
@@ -525,19 +511,6 @@ type a = A1 | A2
 type 'a alg =
   | Val of 'a
   | Binop of 'a alg * 'a alg;;
-[%%expect.warn {|
-Line 2, characters 2-13:
-2 |   | Val of 'a
-      ^^^^^^^^^^^
-Warning 37 [unused-constructor]: constructor "Val" is never used to build values.
-  (However, this constructor appears in patterns.)
-
-Line 3, characters 2-28:
-3 |   | Binop of 'a alg * 'a alg;;
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Warning 37 [unused-constructor]: constructor "Binop" is never used to build values.
-  (However, this constructor appears in patterns.)
-|}]
 [%%expect.type {|
 type 'a alg = Val of 'a | Binop of 'a alg * 'a alg
 |}]
@@ -558,14 +531,9 @@ Warning 57 [ambiguous-var-in-pattern-guard]: Ambiguous or-pattern variables unde
   alternatives.
   Only the first match will be used to evaluate the guard expression.
   (see manual section 13.5.4)
-
-Line 1, characters 4-7:
-1 | let cmp (pred : a -> bool) (x : a alg) (y : a alg) =
-        ^^^
-Warning 32 [unused-value-declaration]: unused value "cmp".
 |}]
 [%%expect.type {|
-val cmp : (a -> bool) -> (a alg -> a alg -> unit) @ local
+val cmp : (a -> bool) -> a alg -> a alg -> unit
 |}]
 
 type a = A1;;

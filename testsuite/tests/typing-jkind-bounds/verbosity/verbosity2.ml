@@ -10,7 +10,6 @@
 
 type t : value
 [%%expect.type {|
-
 type t
 |}]
 

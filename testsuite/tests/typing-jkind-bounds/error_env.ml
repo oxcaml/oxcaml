@@ -5,7 +5,6 @@
 
 let require_portable (_ : (_ : value mod portable)) = ()
 [%%expect.type {|
-
 val require_portable : ('a : value mod portable). 'a -> unit
 |}]
 

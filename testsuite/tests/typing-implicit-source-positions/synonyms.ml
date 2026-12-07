@@ -6,7 +6,6 @@
 (* lexing_position and Lexing.position are synonyms *)
 let x = Lexing.dummy_pos;;
 [%%expect.type {|
-
 val x : Lexing.position
 |}]
 
@@ -38,5 +37,5 @@ val y : lexing_position
 (* Fields accessible from within Lexing module *)
 let _ = x.Lexing.pos_cnum = y.Lexing.pos_cnum && x.pos_cnum = y.pos_cnum && x.Lexing.pos_cnum = x.pos_cnum
 [%%expect.type {|
-
+- : bool
 |}]

@@ -13,7 +13,6 @@ end = struct
 end
 ;;
 [%%expect.type {|
-
 module Foo : sig module Bar : sig end end
 |}]
 

@@ -1012,7 +1012,8 @@ let run_oxpect log env =
       (Array.append default_ocaml_env
          [| "OCAMLLIB=" ^ Ocaml_directories.stdlib |])
     ~what:"oxpect" log env
-    [ Ocaml_commands.oxpect; Ocaml_flags.stdlib; flags env; input_file ],
+    [ Ocaml_commands.oxpect; Ocaml_flags.stdlib; directory_flags env;
+      flags env; input_file ],
   env
 
 let run_oxpect =

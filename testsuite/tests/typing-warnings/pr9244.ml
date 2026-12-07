@@ -6,7 +6,6 @@
 
 module type U = sig end
 [%%expect.type {|
-
 module type U = sig end
 |}]
 

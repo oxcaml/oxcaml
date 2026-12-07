@@ -12,7 +12,6 @@
 (* For concrete types *)
 type t1 = A of string [@@ocaml.unboxed];;
 [%%expect.type {|
-
 type t1 = A of string [@@unboxed]
 |}];;
 
@@ -20,7 +19,7 @@ let x = A "foo" in
 Obj.repr x == Obj.repr (match x with A s -> s)
 ;;
 [%%expect.type {|
-
+- : bool
 |}];;
 
 (* For records *)
@@ -33,7 +32,7 @@ let x = { f = "foo" } in
 Obj.repr x == Obj.repr x.f
 ;;
 [%%expect.type {|
-
+- : bool
 |}];;
 
 (* For unboxed records *)
@@ -46,7 +45,7 @@ let x = #{ f = "foo" } in
 Obj.repr x == Obj.repr x.#f
 ;;
 [%%expect.type {|
-
+- : bool
 |}];;
 
 (* For implicit unboxed records *)
@@ -59,7 +58,7 @@ let x = #{ s = "foo" } in
 Obj.repr x == Obj.repr x.#s
 ;;
 [%%expect.type {|
-
+- : bool
 |}];;
 
 (* For inline records *)
@@ -72,7 +71,7 @@ let x = B { g = "foo" } in
 Obj.repr x == Obj.repr (match x with B {g} -> g)
 ;;
 [%%expect.type {|
-
+- : bool
 |}];;
 
 (* Check unboxable types *)
@@ -394,7 +393,7 @@ let x = Array.make 10 (L 3.14)   (* represented as a flat array *)
 and f (a : t11 array) = a.(0)    (* might wrongly assume an array of pointers *)
 in assert (f x = L 3.14);;
 [%%expect.type {|
-
+- : unit
 |}];;
 
 type t11 = #{ f : float };;
@@ -405,7 +404,7 @@ let x = Array.make 10 #{ f = 3.14 }   (* represented as a flat array *)
 and f (a : t11 array) = a.(0)    (* might wrongly assume an array of pointers *)
 in assert (f x = #{ f = 3.14});;
 [%%expect.type {|
-
+- : unit
 |}];;
 
 (* Check for a potential infinite loop in the typing algorithm.

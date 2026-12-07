@@ -4,6 +4,9 @@
 [@@@oxpect.stop_after "typing"]
 
 type (_, _) eq = Refl : ('a, 'a) eq;;
+[%%expect.type {|
+type (_, _) eq = Refl : ('a, 'a) eq
+|}]
 
 module type S = sig
   type t
@@ -20,6 +23,12 @@ let cast_type_under_equality (type t) (module M : S' with type t = t) :
     (module S with type t = t) =
   let Refl = M.eq in
   (module M);;
+[%%expect.type {|
+module type S = sig type t end
+module type S' = sig type _ t_aux type t val eq : (t, unit t_aux) eq end
+val cast_type_under_equality :
+  (module S' with type t = 't) -> (module S with type t = 't)
+|}]
 
 module type S = sig
   type t
@@ -39,23 +48,12 @@ let cast_value_under_equality (type t) (module M : S' with type t = t) :
     (module S with type t = t) =
   let Refl = M.eq in
   (module M);;
-[%%expect.error {|
-Lines 21-25, characters 0-3:
-21 | module type S = sig
-22 |   type t
-23 |
-24 |   val x : t
-25 | end..
-Error: Illegal shadowing of included module type "S/2" by "S/3".
-Lines 5-7, characters 0-3:
-5 | module type S = sig
-6 |   type t
-7 | end..
-  Module type "S/2" came from this include.
-Line 16, characters 4-28:
-16 | let cast_type_under_equality (type t) (module M : S' with type t = t) :
-         ^^^^^^^^^^^^^^^^^^^^^^^^
-  The value "cast_type_under_equality" has no valid type if "S/2" is shadowed.
+[%%expect.type {|
+module type S = sig type t val x : t end
+module type S' =
+  sig type _ t_aux type t val eq : (t, unit t_aux) eq val x : t end
+val cast_value_under_equality :
+  (module S' with type t = 't) -> (module S with type t = 't)
 |}]
 
 module type S = sig
@@ -78,6 +76,19 @@ let cast_value_under_manifest_equality (type t) (module M : S' with type t = t)
     : (module S with type t = t) =
   let Refl = M.eq in
   (module M);;
+[%%expect.type {|
+module type S = sig type t type u = t val x : u end
+module type S' =
+  sig
+    type _ t_aux
+    type t
+    type u = unit t_aux
+    val eq : (t, unit t_aux) eq
+    val x : u
+  end
+val cast_value_under_manifest_equality :
+  (module S' with type t = 't) -> (module S with type t = 't)
+|}]
 
 module type S = sig
   type t
@@ -97,6 +108,18 @@ let cast_constructor_under_equality (type t) (module M : S' with type t = t) :
     (module S with type t = t) =
   let Refl = M.eq in
   (module M);;
+[%%expect.type {|
+module type S = sig type t type u = A of t end
+module type S' =
+  sig
+    type _ t_aux
+    type t
+    val eq : (t, unit t_aux) eq
+    type u = A of unit t_aux
+  end
+val cast_constructor_under_equality :
+  (module S' with type t = 't) -> (module S with type t = 't)
+|}]
 
 module type S = sig
   type t
@@ -118,6 +141,19 @@ let cast_extension_constructor_under_equality (type t)
     (module M : S' with type t = t) : (module S with type t = t) =
   let Refl = M.eq in
   (module M);;
+[%%expect.type {|
+module type S = sig type t type u = .. type u += A of t end
+module type S' =
+  sig
+    type _ t_aux
+    type t
+    val eq : (t, unit t_aux) eq
+    type u = ..
+    type u += A of unit t_aux
+  end
+val cast_extension_constructor_under_equality :
+  (module S' with type t = 't) -> (module S with type t = 't)
+|}]
 
 module type S = sig
   type t
@@ -137,6 +173,18 @@ let cast_record_under_equality (type t) (module M : S' with type t = t) :
     (module S with type t = t) =
   let Refl = M.eq in
   (module M);;
+[%%expect.type {|
+module type S = sig type t type u = { x : t; } end
+module type S' =
+  sig
+    type _ t_aux
+    type t
+    val eq : (t, unit t_aux) eq
+    type u = { x : unit t_aux; }
+  end
+val cast_record_under_equality :
+  (module S' with type t = 't) -> (module S with type t = 't)
+|}]
 
 module type S = sig
   type t
@@ -156,6 +204,12 @@ let cast_indirect_under_equality (type t)
   let Refl = M.eq in
   let Refl = N.eq in
   if true then (module M) else (module N)
+[%%expect.type {|
+module type S = sig type t end
+module type S' = sig type _ t_aux type t val eq : (t, unit t_aux) eq end
+val cast_indirect_under_equality :
+  (module S' with type t = 't) -> (module S with type t = 't)
+|}]
 
 module type S = sig
   type t
@@ -175,6 +229,13 @@ let cast_functor_argument_under_equality (type t)
     =
   let Refl = M.eq in
   (module F (M))
+[%%expect.type {|
+module type S = sig type t end
+module type F = functor (M : S) -> sig type t = M.t end
+module type S' = sig type _ t_aux type t val eq : (t, unit t_aux) eq end
+val cast_functor_argument_under_equality :
+  (module S' with type t = 't) -> (module F) -> (module S with type t = 't)
+|}]
 
 module type S = sig
   type t
@@ -198,6 +259,14 @@ let cast_functor_argument_signature_under_equality (type t)
     =
   let Refl = M.eq in
   (module M : F(M).S)
+[%%expect.type {|
+module type S = sig type t end
+module type F =
+  functor (M : S) -> sig module type S = sig type t = M.t end end
+module type S' = sig type _ t_aux type t val eq : (t, unit t_aux) eq end
+val cast_functor_argument_signature_under_equality :
+  (module S' with type t = 't) -> (module F) -> (module S with type t = 't)
+|}]
 
 let cast_double_functor_argument_signature_under_equality (type t)
     (module M : S' with type t = t) (module F : F) : (module S with type t = t)
@@ -206,6 +275,10 @@ let cast_double_functor_argument_signature_under_equality (type t)
   let module N : F(M).S = M in
   let module O : F(N).S = N in
   (module (O : F(M).S) : F(M).S)
+[%%expect.type {|
+val cast_double_functor_argument_signature_under_equality :
+  (module S' with type t = 't) -> (module F) -> (module S with type t = 't)
+|}]
 
 module type S = sig
   type t
@@ -230,6 +303,19 @@ let cast_module_type_under_equality (type t) (module M : S' with type t = t) :
     (module S with type t = t) =
   let Refl = M.eq in
   (module M)
+[%%expect.type {|
+module type S =
+  sig type t module type S_inner = sig type nonrec t = t end end
+module type S' =
+  sig
+    type _ t_aux
+    type t
+    val eq : (t, unit t_aux) eq
+    module type S_inner = sig type nonrec t = t end
+  end
+val cast_module_type_under_equality :
+  (module S' with type t = 't) -> (module S with type t = 't)
+|}]
 
 module type S = sig
   type t
@@ -249,6 +335,12 @@ let cast_via_module_type_under_equality (type t) (module M : S' with type t = t)
     module M : S' with type t = t = M
   end in
   (module N.M)
+[%%expect.type {|
+module type S = sig type t end
+module type S' = sig type _ t_aux type t val eq : (t, unit t_aux) eq end
+val cast_via_module_type_under_equality :
+  (module S' with type t = 't) -> (module S with type t = 't)
+|}]
 
 let cast_via_module_type_under_equality2 (type t) (module M : S' with type t = t)
     : (module S with type t = t) =
@@ -257,6 +349,10 @@ let cast_via_module_type_under_equality2 (type t) (module M : S' with type t = t
     module M : S' with type t = M.t = M
   end in
   (module N.M)
+[%%expect.type {|
+val cast_via_module_type_under_equality2 :
+  (module S' with type t = 't) -> (module S with type t = 't)
+|}]
 
 (* Test from issue #10768 *)
 type _ t
@@ -290,6 +386,17 @@ let get (type a) : a t -> (module S with type t = a)  = fun index ->
         | None -> unpack list'
   in
   unpack dispatch
+[%%expect.type {|
+type _ t
+module type S = sig type t end
+type pack = Pack : 'a t * (module S with type t = 'a) -> pack
+val dispatch : pack list ref
+exception Not_registered
+type (_, _) equal = Refl : 'a -> ('a, 'a) equal
+type equality = { equal : 'a 'b. 'a t * 'b t -> ('a t, 'b t) equal option; }
+val equal : equality ref
+val get : 'a t -> (module S with type t = 'a)
+|}]
 
 
 (* Ambivalance via module expression *)
@@ -297,9 +404,15 @@ let get (type a) : a t -> (module S with type t = a)  = fun index ->
 let f (type a b) (w1 : (a, b -> b) eq) (w2 : (a, int -> int) eq) (g : a) =
   let module M = struct let g = g end in
   let Refl = w1 in let Refl = w2 in M.g 3;;
+[%%expect.type {|
+val f : ('a, 'b -> 'b) eq -> ('a, int -> int) eq -> 'a -> 'b
+|}]
 let f (type a b) (w1 : (a, b -> b) eq) (w2 : (a, int -> int) eq) (g : a) =
    let module M = struct let g = g end in
    let Refl = w2 in let Refl = w1 in M.g 3;;
+[%%expect.type {|
+val f : ('a, 'b -> 'b) eq -> ('a, int -> int) eq -> 'a -> int
+|}]
 
 (* Ambivalance via packed module *)
 (* Both should fail *)
@@ -310,9 +423,20 @@ end;;
 let f (type a b) (w1 : (a, b -> b) eq) (w2 : (a, int -> int) eq)
     (module M : S with type a = a) =
   let Refl = w1 in let Refl = w2 in M.g 3
+[%%expect.type {|
+module type S = sig type a val g : a end
+val f :
+  ('a, 'b -> 'b) eq ->
+  ('a, int -> int) eq -> (module S with type a = 'a) -> 'b
+|}]
 let f (type a b) (w1 : (a, b -> b) eq) (w2 : (a, int -> int) eq)
     (module M : S with type a = a) =
   let Refl = w2 in let Refl = w1 in M.g 3
+[%%expect.type {|
+val f :
+  ('a, 'b -> 'b) eq ->
+  ('a, int -> int) eq -> (module S with type a = 'a) -> int
+|}]
 
 (* Ambivalance in module expression *)
 (* Both should fail *)
@@ -320,7 +444,13 @@ let f (type a b) (w1 : (a, b -> b) eq) (w2 : (a, int -> int) eq) (g : a) =
   let Refl = w1 in let Refl = w2 in
   let module M = struct let res = g 3 end in
   M.res;;
+[%%expect.type {|
+val f : ('a, 'b -> 'b) eq -> ('a, int -> int) eq -> 'a -> 'b
+|}]
 let f (type a b) (w1 : (a, b -> b) eq) (w2 : (a, int -> int) eq) (g : a) =
    let Refl = w2 in let Refl = w1 in
    let module M = struct let res = g 3 end in
    M.res;;
+[%%expect.type {|
+val f : ('a, 'b -> 'b) eq -> ('a, int -> int) eq -> 'a -> int
+|}]

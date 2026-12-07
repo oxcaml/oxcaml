@@ -16,7 +16,6 @@ Error: The method "x" has type "int" but is expected to have type "float"
        Type "int" is not compatible with type "float"
 |}]
 [%%expect.type {|
-
 class virtual t : object method virtual x : float end
 |}]
 

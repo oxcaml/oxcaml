@@ -7,10 +7,16 @@
    narrow the existential's declared kind. *)
 
 type packed = Packed : ('a : value_or_null). 'a -> packed
+[%%expect.type {|
+type packed = Packed : 'a -> packed
+|}]
 
 (* Matching the declared kind exactly is fine. *)
 
 let h (Packed (type (a : value_or_null)) (x : a)) = ()
+[%%expect.type {|
+val h : packed -> unit
+|}]
 
 (* Cannot falsely lower [value_or_null] to [value] *)
 
@@ -18,26 +24,16 @@ type packed = P : ('a : value_or_null). 'a -> packed
 
 let f (P (type (a : value)) (x : a)) = ()
 [%%expect.error {|
-Line 16, characters 20-25:
-16 | let f (P (type (a : value)) (x : a)) = ()
-                         ^^^^^
+Line 3, characters 20-25:
+3 | let f (P (type (a : value)) (x : a)) = ()
+                        ^^^^^
 Error: The layout of a is value_or_null
-         because of the definition of packed at line 14, characters 0-52.
+         because of the definition of packed at line 1, characters 0-52.
        But the layout of a must be a sublayout of value
          because of the annotation on the existential variable a.
-
-Line 14, characters 0-52:
-14 | type packed = P : ('a : value_or_null). 'a -> packed
-     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "packed/2" by "packed/3".
-Line 6, characters 0-57:
-6 | type packed = Packed : ('a : value_or_null). 'a -> packed
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Type "packed/2" came from this include.
-Line 10, characters 4-5:
-10 | let h (Packed (type (a : value_or_null)) (x : a)) = ()
-         ^
-  The value "h" has no valid type if "packed/2" is shadowed.
+|}]
+[%%expect.type {|
+type packed = P : 'a -> packed
 |}]
 
 (* Omitting the kind annotation defaults to [value]. On a [value_or_null]
@@ -59,6 +55,10 @@ Error: The layout of a is value_or_null
 type packed_val = Packed_val : 'a. 'a -> packed_val
 
 let m (Packed_val (type a) (x : a)) = ()
+[%%expect.type {|
+type packed_val = Packed_val : 'a -> packed_val
+val m : packed_val -> unit
+|}]
 
 (* Cannot falsely lower [value] to [value non_pointer] *)
 
@@ -66,14 +66,17 @@ type packed = P : ('a : value). 'a -> packed
 
 let f (P (type (a : value non_pointer)) (x : a)) = ()
 [%%expect.error {|
-Line 9, characters 20-37:
-9 | let f (P (type (a : value non_pointer)) (x : a)) = ()
+Line 3, characters 20-37:
+3 | let f (P (type (a : value non_pointer)) (x : a)) = ()
                         ^^^^^^^^^^^^^^^^^
 Error: The layout of a is value
-         because of the definition of packed at line 7, characters 0-44.
+         because of the definition of packed at line 1, characters 0-44.
        But the layout of a must be a sublayout of value non_pointer
          because of the annotation on the existential variable a.
        Note: The layout of immediate is value non_pointer.
+|}]
+[%%expect.type {|
+type packed = P : 'a -> packed
 |}]
 
 (* Cannot falsely lower along mode crossing:
@@ -91,6 +94,9 @@ Error: The kind of a is value
        But the kind of a must be a subkind of value mod portable
          because of the annotation on the existential variable a.
 |}]
+[%%expect.type {|
+type packed = P : 'a -> packed
+|}]
 
 (* Cannot falsely lower along a non-modal axis:
    [value] to [value mod external_] *)
@@ -106,6 +112,9 @@ Error: The kind of a is value
          because of the definition of packed at line 1, characters 0-44.
        But the kind of a must be a subkind of value mod external_
          because of the annotation on the existential variable a.
+|}]
+[%%expect.type {|
+type packed = P : 'a -> packed
 |}]
 
 (* Cannot falsely lower [any] to [float64] *)
@@ -124,6 +133,11 @@ Error: The layout of a is any
        But the layout of a must be a sublayout of float64
          because of the annotation on the existential variable a.
 |}]
+[%%expect.type {|
+type ('a : any) with_phantom
+type with_phantom_packed =
+    P : ('a : any). 'a with_phantom -> with_phantom_packed
+|}]
 
 (* Reverse direction *)
 
@@ -140,4 +154,7 @@ Error: This pattern matches values of type "a"
          because of the annotation on the existential variable a.
        But the layout of a must be a sublayout of value
          because of the definition of packed at line 1, characters 0-44.
+|}]
+[%%expect.type {|
+type packed = P : 'a -> packed
 |}]

@@ -30,7 +30,6 @@ Error: Signature mismatch:
        The first class type has no instance variable m
 |}]
 [%%expect.type {|
-
 class type foo_t = object method foo : string end
 |}]
 

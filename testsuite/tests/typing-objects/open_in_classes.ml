@@ -9,7 +9,6 @@ module M = struct
 end
 ;;
 [%%expect.type {|
-
 module M : sig type t = int val x : int end
 |}]
 class c =

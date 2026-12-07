@@ -27,7 +27,6 @@ Error: This match case could not be refuted.
        Here is an example of a value that would reach it: "(Tint, Tvar Zero)"
 |}]
 [%%expect.type {|
-
 type ('env, 'a) var =
     Zero : ('a * 'env, 'a) var
   | Succ : ('env, 'a) var -> ('b * 'env, 'a) var

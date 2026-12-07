@@ -19,9 +19,6 @@ Error: This type cannot be unboxed because
        depending on the instantiation of the existential variable "'a".
        You should annotate it with "[@@ocaml.boxed]".
 |}]
-[%%expect.type {|
-
-|}]
 
 (* The negative counterpart of the [array#]/[iarray#] separability tests in
    hash_types.ml: an abstract any-layout type's parameter gets the worst-case

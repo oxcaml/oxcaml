@@ -89,6 +89,11 @@ Line 4, characters 0-46:
 Error: In the GADT constructor
          "T : 'a -> ('a, 'b) Ephemeron.K1.t t"
        the type variable "'a" cannot be deduced from the type parameters.
+|}]
+[%%expect.type {|
+type (_, _) eq = Eq : ('a, 'a) eq
+val eq : 'a
+val eq : (('a, 'b) Ephemeron.K1.t, ('c, 'd) Ephemeron.K1.t) eq
 |}];;
 (*
 let castT (type a) (type b) (x : a t) (e: (a, b) eq) : b t =
@@ -144,15 +149,22 @@ Error: In the definition
        the type variable "'b" has a variance that
        cannot be deduced from the type parameters.
        It was expected to be unrestricted, but it is covariant.
+|}]
+[%%expect.type {|
+type 'a q = Q
 |}];;
 (* should fail: we do not know for sure the variance of Queue.t *)
 
 type +'a t = T of 'a;;
-type +'a s = 'b constraint 'a = 'b t;; (* ok *);;
+type +'a s = 'b constraint 'a = 'b t;; (* ok *)
+[%%expect.type {|
+type 'a t = T of 'a
+type +'a s = 'b constraint 'a = 'b t
+|}];;
 type -'a s = 'b constraint 'a = 'b t;; (* fail *)
 [%%expect.error {|
-Line 3, characters 0-36:
-3 | type -'a s = 'b constraint 'a = 'b t;; (* fail *)
+Line 1, characters 0-36:
+1 | type -'a s = 'b constraint 'a = 'b t;; (* fail *)
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In the definition
          "type -'a s = 'b constraint 'a = 'b t"
@@ -162,12 +174,20 @@ Error: In the definition
 |}];;
 type +'a u = 'a t;;
 type 'a t = T of ('a -> 'a);;
-type -'a s = 'b constraint 'a = 'b t;; (* ok *);;
-type +'a s = 'b constraint 'a = 'b q t;; (* ok *);;
+type -'a s = 'b constraint 'a = 'b t;; (* ok *)
+[%%expect.type {|
+type 'a u = 'a t
+type 'a t = T of ('a -> 'a)
+type -'a s = 'b constraint 'a = 'b t
+|}];;
+type +'a s = 'b constraint 'a = 'b q t;; (* ok *)
+[%%expect.type {|
+type +'a s = 'b constraint 'a = 'b q t
+|}];;
 type +'a s = 'b constraint 'a = 'b t q;; (* fail *)
 [%%expect.error {|
-Line 5, characters 0-38:
-5 | type +'a s = 'b constraint 'a = 'b t q;; (* fail *)
+Line 1, characters 0-38:
+1 | type +'a s = 'b constraint 'a = 'b t q;; (* fail *)
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In the definition
          "type +'a s = 'b constraint 'a = 'b t q"
@@ -201,17 +221,7 @@ Line 2, characters 0-27:
 Error: In the GADT constructor
          "G : 'a list -> 'a list t g"
        the type variable "'a" cannot be deduced from the type parameters.
-
-Line 1, characters 0-41:
-1 | type +'a t = unit constraint 'a = 'b list;;
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "t/2" by "t/1".
-Line 2, characters 0-27:
-2 | type 'a t = T of ('a -> 'a);;
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Type "t/2" came from this include.
-Line 4, characters 0-38:
-4 | type +'a s = 'b constraint 'a = 'b q t;; (* ok *);;
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  The type "s" has no valid kind if "t/2" is shadowed.
+|}]
+[%%expect.type {|
+type +'a t = unit constraint 'a = 'b list
 |}];;

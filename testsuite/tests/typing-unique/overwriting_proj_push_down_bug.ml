@@ -13,7 +13,6 @@
 
 type record = { x : string; y : string @@ many aliased }
 [%%expect.type {|
-
 type record = { x : string; y : string @@ many aliased; }
 |}]
 
@@ -192,7 +191,6 @@ let check_heap_alloc_in_overwrite (r : option_record @ unique) =
   overwrite_ r with { x = Some "" }
 [%%expect.type {|
 val check_heap_alloc_in_overwrite : option_record @ unique -> option_record
-  @@ stateless
 |}]
 
 let check_heap_alloc_in_overwrite (r : option_record @ local unique) =
@@ -214,7 +212,7 @@ let update (r : mutable_record @ unique) =
   let x = overwrite_ r with { x = "foo" } in
   x.x
 [%%expect.type {|
-val update : mutable_record @ unique -> string @@ stateless
+val update : mutable_record @ unique -> string
 |}]
 
 let update (r : mutable_record @ unique) =

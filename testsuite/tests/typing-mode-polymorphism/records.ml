@@ -10,7 +10,6 @@ let use_unique (x @ unique) = ()
 let use_static (x @ static) = ()
 let use_global (x @ global) = ()
 [%%expect.type {|
-
 val use_uncontended : 'a @ [< uncontended] -> unit @ 'm
 val use_portable : 'a @ [< portable] -> unit @ 'm
 val use_unique : 'a @ [< unique] -> unit @ 'm
@@ -71,12 +70,6 @@ Line 6, characters 13-22:
 Error: This value is "aliased"
          because it is the field "i" (with some modality) of the record at line 6, characters 13-20.
        However, the highlighted expression is expected to be "unique".
-|}]
-[%%expect.warn {|
-Line 5, characters 6-14:
-5 |   let yaliased = alloc z in
-          ^^^^^^^^
-Warning 26 [unused-var]: unused variable "yaliased".
 |}]
 
 type 'a myrecord = { j : 'a }

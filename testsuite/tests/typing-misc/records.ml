@@ -11,6 +11,9 @@ Line 5, characters 5-6:
 5 | {x=3;z=2};;
          ^
 Error: Unbound record field "z"
+|}]
+[%%expect.type {|
+type t = { x : int; y : int; }
 |}];;
 fun {x=3;z=2} -> ();;
 [%%expect.error {|
@@ -38,6 +41,9 @@ Line 2, characters 0-5:
 2 | {u=3};;
     ^^^^^
 Error: Cannot create values of the private type "u"
+|}]
+[%%expect.type {|
+type u = private { mutable u : int; }
 |}];;
 fun x -> x.u <- 3;;
 [%%expect.error {|
@@ -50,21 +56,32 @@ Error: Cannot assign field "u" of the private type "u"
 (* Punning and abbreviations *)
 module M = struct
   type t = {x: int; y: int}
-end;;;;
+end;;
+[%%expect.type {|
+module M : sig type t = { x : int; y : int; } end
+|}];;
 
 let f {M.x; y} = x+y;;
 let r = {M.x=1; y=2};;
-let z = f r;;;;
+let z = f r;;
+[%%expect.type {|
+val f : M.t -> int
+val r : M.t
+val z : int
+|}];;
 
 (* messages *)
 type foo = { mutable y:int };;
 let f (r: int) = r.y <- 3;;
 [%%expect.error {|
-Line 11, characters 17-18:
-11 | let f (r: int) = r.y <- 3;;
-                      ^
+Line 2, characters 17-18:
+2 | let f (r: int) = r.y <- 3;;
+                     ^
 Error: This expression has type "int" but an expression was expected of type
          "foo"
+|}]
+[%%expect.type {|
+type foo = { mutable y : int; }
 |}];;
 
 let f (r: int) =
@@ -90,6 +107,10 @@ Line 3, characters 20-21:
                         ^
 Error: This expression has type "bar" but an expression was expected of type
          "foo"
+|}]
+[%%expect.type {|
+type foo = { y : int; z : int; }
+type bar = { x : int; }
 |}];;
 
 type foo = { x: int };;
@@ -99,6 +120,9 @@ Line 2, characters 16-19:
 2 | let r : foo = { ZZZ.x = 2 };;
                     ^^^
 Error: Unbound module "ZZZ"
+|}]
+[%%expect.type {|
+type foo = { x : int; }
 |}];;
 
 (ZZZ.X : int option);;
@@ -129,32 +153,28 @@ Error: This expression has type "bool" which is not a record type.
 
 type ('a, 'b) t = { fst : 'a; snd : 'b };;
 let with_fst r fst = { r with fst };;
-with_fst { fst=""; snd="" } 2;;;;
+with_fst { fst=""; snd="" } 2;;
+[%%expect.type {|
+type ('a, 'b) t = { fst : 'a; snd : 'b; }
+val with_fst : ('a, 'b) t -> 'c -> ('c, 'b) t
+- : (int, string) t
+|}];;
 
 (* PR#7695 *)
 type 'a t = { f : 'a; g : 'a };;
 let x = { f = 12; g = 43 };;
 {x with f = "hola"};;
 [%%expect.error {|
-Line 8, characters 0-19:
-8 | {x with f = "hola"};;
+Line 3, characters 0-19:
+3 | {x with f = "hola"};;
     ^^^^^^^^^^^^^^^^^^^
 Error: This expression has type "string t"
        but an expression was expected of type "int t"
        Type "string" is not compatible with type "int"
-
-Line 6, characters 0-30:
-6 | type 'a t = { f : 'a; g : 'a };;
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "t/2" by "t/3".
-Line 1, characters 0-40:
-1 | type ('a, 'b) t = { fst : 'a; snd : 'b };;
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Type "t/2" came from this include.
-Line 2, characters 4-12:
-2 | let with_fst r fst = { r with fst };;
-        ^^^^^^^^
-  The value "with_fst" has no valid type if "t/2" is shadowed.
+|}]
+[%%expect.type {|
+type 'a t = { f : 'a; g : 'a; }
+val x : int t
 |}]
 
 (* PR#7696 *)
@@ -165,6 +185,9 @@ Line 1, characters 8-44:
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 23 [useless-record-with]: all the fields are explicitly listed in this record:
   the "with" clause is useless.
+|}]
+[%%expect.type {|
+val r : int ref
 |}]
 
 (* reexport *)
@@ -179,6 +202,9 @@ Line 3, characters 0-38:
 Error: This variant or record definition does not match that of type
          "(int, [ `A ]) def"
        They have different arities.
+|}]
+[%%expect.type {|
+type ('a, 'b) def = { x : int; } constraint 'b = [> `A ]
 |}]
 
 type ('a,'b) ct = (int,'b) def = {x:int};;
@@ -215,6 +241,9 @@ Error: This variant or record definition does not match that of type "d"
          "mutable y : int;"
        This is mutable and the original is not.
 |}]
+[%%expect.type {|
+type d = { x : int; y : int; }
+|}]
 
 type missing = d = { x:int }
 [%%expect.error {|
@@ -249,6 +278,9 @@ Error: This variant or record definition does not match that of type "mono"
        Their internal representations differ:
        this definition uses unboxed representation.
 |}]
+[%%expect.type {|
+type mono = { foo : int; }
+|}]
 
 type perm = d = {y:int; x:int}
 [%%expect.error {|
@@ -269,6 +301,9 @@ Line 4, characters 10-17:
               ^^^^^^^
 Error: Unbound module "Coq__10"
 |}]
+[%%expect.type {|
+type t = { f1 : int; f2 : int; }
+|}]
 
 module Coq__11 = struct
   type t = { f1 : int ; f2 : int; f3 : int }
@@ -284,6 +319,9 @@ Line 6, characters 13-20:
 Error: Unbound module "Coq__10"
 Hint:    Did you mean "Coq__11"?
 |}]
+[%%expect.type {|
+module Coq__11 : sig type t = { f1 : int; f2 : int; f3 : int; } end
+|}]
 
 type a = unit
 type b = a = { a : int }
@@ -294,6 +332,9 @@ Line 2, characters 0-24:
 Error: This variant or record definition does not match that of type "a"
        The original is abstract, but this is a record.
 |}]
+[%%expect.type {|
+type a = unit
+|}]
 
 type a = unit
 type b = a = { a : int }
@@ -301,6 +342,9 @@ type b = a = { a : int }
 Line 2, characters 0-24:
 2 | type b = a = { a : int }
     ^^^^^^^^^^^^^^^^^^^^^^^^
-Error: This variant or record definition does not match that of type "a/2"
+Error: This variant or record definition does not match that of type "a"
        The original is abstract, but this is a record.
+|}]
+[%%expect.type {|
+type a = unit
 |}]

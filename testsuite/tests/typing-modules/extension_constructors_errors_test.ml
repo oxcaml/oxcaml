@@ -26,7 +26,6 @@ Error: Signature mismatch:
        They have different arities.
 |}]
 [%%expect.type {|
-
 type t = ..
 |}];;
 

@@ -15,20 +15,19 @@ let f (~x:_, ~y:_) = ()
 let f (~(x:int), ~(y:string)) = x, y
 let (_ : x : int * y : string) = assert false
 [%%expect.type {|
-
 type t = x:int * y:string
-val f : 'a -> ('b -> x:'a * y:'b) @ local
+val f : 'a -> 'b -> x:'a * y:'b
 val x : x:int * y:string
-val f : int -> (string -> x:int * y:string) @ local
+val f : int -> string -> x:int * y:string
 val f : (x:'a * y:'b) -> 'a * 'b
 val f : (x:'a * y:'b) -> unit
 val f : (x:int * y:string) -> int * string
-
+- : x:int * y:string
 |}]
 
 let (_ : ('a -> x : int * y : string) -> 'b) = assert false
 [%%expect.type {|
-
+- : ('a -> x:int * y:string) -> 'b
 |}]
 
 let f ((x, ..) : (int * string * float)) = x

@@ -5,7 +5,6 @@
 
 type t = { mutable first_field : int; mutable field : int [@atomic] }
 [%%expect.type {|
-
 type t = { mutable first_field : int; mutable field : int [@atomic]; }
 |}]
 
@@ -23,7 +22,6 @@ let result = Atomic.Loc.compare_exchange [%atomic.loc x.field] 2 2
 let () = print_value ()
 [%%expect.type {|
 val result : int
-
 |}]
 
 (* Succcessful compare_exchange *)
@@ -31,7 +29,6 @@ let result = Atomic.Loc.compare_exchange [%atomic.loc x.field] 1 2
 let () = print_value ()
 [%%expect.type {|
 val result : int
-
 |}]
 
 (* Failed compare_and_set *)
@@ -39,7 +36,6 @@ let result = Atomic.Loc.compare_and_set [%atomic.loc x.field] 1 3
 let () = print_value ()
 [%%expect.type {|
 val result : bool
-
 |}]
 
 (* Succcessful compare_and_set *)
@@ -47,7 +43,6 @@ let result = Atomic.Loc.compare_and_set [%atomic.loc x.field] 2 3
 let () = print_value ()
 [%%expect.type {|
 val result : bool
-
 |}]
 
 module Inline_record = struct
@@ -415,7 +410,3 @@ val test_all_ops_with_random_args : ?num_tests:int -> unit -> unit
 
 let () = Random.init 123456
 let () = test_all_ops_with_random_args ~num_tests:100 ()
-[%%expect.type {|
-
-
-|}]

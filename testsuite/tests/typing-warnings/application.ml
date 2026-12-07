@@ -7,13 +7,12 @@
 (* Ignore OCAMLRUNPARAM=b to be reproducible *)
 Printexc.record_backtrace false;;
 [%%expect.type {|
-
-
+- : unit
 |}]
 
 let _ = Array.get;;
 [%%expect.type {|
-
+- : 'a array -> int -> 'a
 |}]
 
 let _ = Array.get [||];;
@@ -25,30 +24,24 @@ Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
 |}]
 [%%expect.type {|
-
+- : int -> 'a
 |}]
 
 let () = ignore Array.get;;
-[%%expect.type {|
-
-|}]
 
 let () = ignore (Array.get [||]);;
 [%%expect.warn {|
-Line 1, characters 16-32:
-1 | let () = ignore (Array.get [||]);;
+Line 3, characters 16-32:
+3 | let () = ignore (Array.get [||]);;
                     ^^^^^^^^^^^^^^^^
 Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
-|}]
-[%%expect.type {|
-
 |}]
 
 
 let _ = if true then Array.get else (fun _ _ -> 12);;
 [%%expect.type {|
-
+- : int array -> int -> int
 |}]
 
 let _ = if true then Array.get [||] else (fun _ -> 12);;
@@ -60,23 +53,17 @@ Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
 |}]
 [%%expect.type {|
-
+- : int -> int
 |}]
 
 let _ = (if true then Array.get [||] else (fun _ -> 12) : _ -> _);;
 [%%expect.type {|
-
+- : int -> int
 |}]
 
 type t = {r: int -> int -> int}
 
 let f x = let _ = x.r in ();;
-[%%expect.warn {|
-Line 3, characters 4-5:
-3 | let f x = let _ = x.r in ();;
-        ^
-Warning 32 [unused-value-declaration]: unused value "f".
-|}]
 [%%expect.type {|
 type t = { r : int -> int -> int; }
 val f : t -> unit
@@ -89,11 +76,6 @@ Line 1, characters 18-23:
                       ^^^^^
 Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
-
-Line 1, characters 4-5:
-1 | let f x = let _ = x.r 1 in ();;
-        ^
-Warning 32 [unused-value-declaration]: unused value "f".
 |}]
 [%%expect.type {|
 val f : t -> unit
@@ -110,8 +92,8 @@ Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
 |}]
 [%%expect.type {|
-val f : int -> (int -> int) @ local
-
+val f : int -> int -> int
+- : unit
 |}]
 
 let f a b = a + b;;
@@ -126,16 +108,16 @@ Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
 |}]
 [%%expect.type {|
-val f : int -> (int -> int) @ local
-
+val f : int -> int -> int
+- : unit
 |}]
 
 let f a b = a + b;;
 match f 42 with
 | x -> ignore (x 34);;
 [%%expect.type {|
-val f : int -> (int -> int) @ local
-
+val f : int -> int -> int
+- : unit
 |}]
 
 
@@ -143,8 +125,8 @@ let f a b = a + b;;
 match (f 42 : _) with
 | _ -> ();;
 [%%expect.type {|
-val f : int -> (int -> int) @ local
-
+val f : int -> int -> int
+- : unit
 |}]
 
 let _ = (raise Exit) 3;;
@@ -155,7 +137,7 @@ Line 1, characters 21-22:
 Warning 20 [ignored-extra-argument]: this argument will not be used by the function.
 |}]
 [%%expect.type {|
-
+- : 'a
 |}]
 
 let f a b = a + b;;

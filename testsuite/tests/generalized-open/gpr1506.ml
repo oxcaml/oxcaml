@@ -4,23 +4,36 @@
 [@@@oxpect.stop_after "typing"]
 
 type t = A
+[%%expect.type {|
+type t = A
+|}]
 
 module M = struct
     open struct type t' = t end
     type t = B of t * t' | C
 end
+[%%expect.type {|
+module M : sig type t = B of t/1 * t/2 | C end
+|}]
 
 (* test *)
 include struct
   open M
   let test = B (B (C, A), A)
 end
+[%%expect.type {|
+val test : M.t
+|}]
 
 include struct
   open struct let aux x y = x / y end
   let f x = aux x 2
   let g y = aux 3 y
-end;;
+end
+[%%expect.type {|
+val f : int -> int
+val g : int -> int
+|}];;
 
 include struct
   open struct exception Interrupt end
@@ -28,7 +41,10 @@ include struct
     raise Interrupt
   let () =
     match run() with exception Interrupt -> () | _ -> assert false
-end;;
+end
+[%%expect.type {|
+val run : unit -> 'a
+|}];;
 
 (* It was decided to not allow this anymore. *)
 (*
@@ -58,9 +74,9 @@ module M = struct
   open M(struct end)
 end
 [%%expect.error {|
-Line 55, characters 7-20:
-55 |   open M(struct end)
-            ^^^^^^^^^^^^^
+Line 3, characters 7-20:
+3 |   open M(struct end)
+           ^^^^^^^^^^^^^
 Error: This module is not a structure; it has type
        "functor (X : sig end) -> sig end"
 |}]
@@ -71,26 +87,24 @@ open struct
   let dec () = decr counter
   let current () = !counter
 end
+[%%expect.type {|
+val inc : unit -> unit
+val dec : unit -> unit
+val current : unit -> int
+|}]
 
 let () =
   inc(); inc(); dec ();
-  assert (current () = 1)
-[%%expect.error {|
-Line 9, characters 2-5:
-9 |   inc(); inc(); dec ();
-      ^^^
-Error: Unbound value "inc"
-Hint:   Did you mean "incr"?
-|}];;
+  assert (current () = 1);;
 
 include struct open struct type t = T end let x = T end
 [%%expect.error {|
-Line 1, characters 15-41:
-1 | include struct open struct type t = T end let x = T end
+Line 5, characters 15-41:
+5 | include struct open struct type t = T end let x = T end
                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The type "t" introduced by this open appears in the signature.
-Line 1, characters 46-47:
-1 | include struct open struct type t = T end let x = T end
+Line 5, characters 46-47:
+5 | include struct open struct type t = T end let x = T end
                                                   ^
   The value "x" has no valid type if "t" is hidden.
 |}];;
@@ -191,10 +205,18 @@ module type S = sig
   *)
   type s = int
 end
+[%%expect.type {|
+module type S = sig type s = int end
+|}]
 
 module type T = sig type s = int end
 module F(X:S) : T = X
 module G(X:T) : S = X
+[%%expect.type {|
+module type T = sig type s = int end
+module F : functor (X : S) -> T
+module G : functor (X : T) -> S
+|}]
 
 module Counter : sig val inc : unit -> unit val current : unit -> int val z : int val zz : int end = struct
   open struct let counter = ref 0 end
@@ -244,6 +266,15 @@ module Counter : sig val inc : unit -> unit val current : unit -> int val z : in
   let zz = 5
   let current () = !counter
 end
+[%%expect.type {|
+module Counter :
+  sig
+    val inc : unit -> unit
+    val current : unit -> int
+    val z : int
+    val zz : int
+  end
+|}]
 
 let () = begin
   assert (Counter.z = 21)
@@ -272,6 +303,9 @@ module N = struct
   let () =
     assert(y = 1)
 end
+[%%expect.type {|
+module N : sig end
+|}]
 
 module M = struct
   open struct
@@ -285,29 +319,8 @@ module M = struct
     end
   end
 end
-[%%expect.error {|
-Lines 91-102, characters 0-3:
- 91 | module M = struct
- 92 |   open struct
- 93 |     open struct
- 94 |       module type S = sig
- 95 |         (* It was decided to not allow this anymore *)
-...
- 99 |       module M : S = struct let x = 1 end
-100 |     end
-101 |   end
-102 | end
-Error: Illegal shadowing of included module "M/2" by "M/1".
-Lines 5-8, characters 0-3:
-5 | module M = struct
-6 |     open struct type t' = t end
-7 |     type t = B of t * t' | C
-8 | end
-  Module "M/2" came from this include.
-Line 13, characters 6-10:
-13 |   let test = B (B (C, A), A)
-           ^^^^
-  The value "test" has no valid type if "M/2" is shadowed.
+[%%expect.type {|
+module M : sig end
 |}]
 
 (* It was decided to not allow this anymore *)
@@ -326,16 +339,22 @@ Error: The module identifier M#32 cannot be eliminated from val x : M#32.t
 *)
 
 let x = let open struct open struct let y = 1 end let x = y + 1 end in x
+[%%expect.type {|
+val x : int
+|}]
 
 let y =
   let
     open ((functor (X: sig val x : int end) -> struct X.x end)(struct let x = 1 end))
   in x
+[%%expect.type {|
+val y : int
+|}]
 
 let x = let open struct type t = T end in T
 [%%expect.error {|
-Line 8, characters 42-43:
-8 | let x = let open struct type t = T end in T
+Line 1, characters 42-43:
+1 | let x = let open struct type t = T end in T
                                               ^
 Error: The constructor "T" has type "t" but an expression was expected of type "'a"
        The type constructor "t" would escape its scope
@@ -354,12 +373,19 @@ module Print_list(P: Print): Print with type t = P.t list = struct
   let print = List.iter P.print
 end
 let print_list_of_int = let open Print_list(Print_int) in print
+[%%expect.type {|
+module type Print = sig type t val print : t -> unit end
+module Print_int : sig type t = int val print : t -> unit end
+module Print_list :
+  functor (P : Print) -> sig type t = P.t list val print : t -> unit end
+val print_list_of_int : Print_int.t list -> unit
+|}]
 
 let f () = let open functor(X: sig end) -> struct end in ();;
 [%%expect.error {|
-Line 15, characters 27-53:
-15 | let f () = let open functor(X: sig end) -> struct end in ();;
-                                ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 1, characters 27-53:
+1 | let f () = let open functor(X: sig end) -> struct end in ();;
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This module is not a structure; it has type
        "functor (X : sig end) -> sig end"
 |}]

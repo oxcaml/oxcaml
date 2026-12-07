@@ -17,9 +17,6 @@ Error: This type definition does not satisfy its kind annotation
        - boxed records are not mod dynamic
        - mutable fields are not mod dynamic
 |}]
-[%%expect.type {|
-
-|}]
 
 type t : value mod dynamic = { mutable x : int; y : int }
 [%%expect.error {|

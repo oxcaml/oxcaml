@@ -40,9 +40,6 @@ Error: Signature mismatch:
        is not compatible with the type "f:('a -> 'a) @ local -> unit"
        The argument mode was expected to be "unyielding" but is "yielding"
 |}]
-[%%expect.type {|
-
-|}]
 
 (* Putting an unyielding annotation in the signature fixes the inclusion error *)
 module M : sig

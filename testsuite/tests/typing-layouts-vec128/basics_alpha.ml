@@ -21,7 +21,6 @@ let f1_1 (x : t_vec128) = x;;
 let f1_2 (x : 'a t_vec128_id) = x;;
 let f1_3 (x : int64x2#) = x;;
 [%%expect.type {|
-
 type t_vec128 : vec128
 type ('a : vec128) t_vec128_id = 'a
 val f1_1 : t_vec128 -> t_vec128
@@ -277,22 +276,46 @@ let id_value x = x;;
 val make_t_vec128 : unit -> t_vec128
 val make_t_vec128_id : ('a : vec128). unit -> 'a t_vec128_id
 val make_int64u : unit -> int64x2#
-val id_value : ('a : vec128). 'a -> 'a
+val id_value : 'a -> 'a
 |}];;
 
 let x8_1 = id_value (make_t_vec128 ());;
-[%%expect.type {|
-val x8_1 : t_vec128
+[%%expect.error {|
+Line 1, characters 20-38:
+1 | let x8_1 = id_value (make_t_vec128 ());;
+                        ^^^^^^^^^^^^^^^^^^
+Error: This expression has type "t_vec128"
+       but an expression was expected of type "('a : value_or_null)"
+       The layout of t_vec128 is vec128
+         because of the definition of t_vec128 at line 10, characters 0-22.
+       But the layout of t_vec128 must be a value layout
+         because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 let x8_2 = id_value (make_t_vec128_id ());;
-[%%expect.type {|
-val x8_2 : ('a : vec128). 'a t_vec128_id
+[%%expect.error {|
+Line 1, characters 20-41:
+1 | let x8_2 = id_value (make_t_vec128_id ());;
+                        ^^^^^^^^^^^^^^^^^^^^^
+Error: This expression has type "'a t_vec128_id" = "('a : vec128)"
+       but an expression was expected of type "('b : value_or_null)"
+       The layout of 'a t_vec128_id is vec128
+         because of the definition of t_vec128_id at line 11, characters 0-35.
+       But the layout of 'a t_vec128_id must be a value layout
+         because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 let x8_3 = id_value (make_int64u ());;
-[%%expect.type {|
-val x8_3 : int64x2#
+[%%expect.error {|
+Line 1, characters 20-36:
+1 | let x8_3 = id_value (make_int64u ());;
+                        ^^^^^^^^^^^^^^^^
+Error: This expression has type "int64x2#"
+       but an expression was expected of type "('a : value_or_null)"
+       The layout of int64x2# is vec128
+         because it is the unboxed version of the primitive type int64x2.
+       But the layout of int64x2# must be a value layout
+         because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 (*************************************)

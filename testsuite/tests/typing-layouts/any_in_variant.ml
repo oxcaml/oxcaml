@@ -6,7 +6,6 @@
 
 type ('a : any) t = Nope | Yeah of 'a
 [%%expect.type {|
-
 type ('a : any) t = Nope | Yeah of 'a
 |}]
 

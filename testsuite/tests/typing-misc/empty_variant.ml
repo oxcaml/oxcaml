@@ -4,17 +4,32 @@
 [@@@oxpect.stop_after "typing"]
 
 (* empty variant *)
-type t = |;;;;
+type t = |;;
+[%%expect.type {|
+type t = |
+|}];;
 
-let f (x:t) = match x with _ -> .;;
+let f (x:t) = match x with _ -> .
+[%%expect.type {|
+val f : t -> 'a
+|}];;
 
 type m = A of t | B of int * t | C of {g:t}
+[%%expect.type {|
+type m = A of t | B of int * t | C of { g : t; }
+|}]
 
 let g (x:m) =
   match x with
   | A _ | B _ | C _ -> .
+[%%expect.type {|
+val g : m -> 'a
+|}]
 
 let f : t option -> int = function None -> 3
+[%%expect.type {|
+val f : t option -> int
+|}]
 
 type nothing = |
 type ('a, 'b, 'c) t = | A of 'a | B of 'b | C of 'c
@@ -37,11 +52,17 @@ let f () =
       Printf.printf "%i\n" value
     )
 [%%expect.warn {|
-Lines 31-32, characters 8-18:
-31 | ........match abc with
-32 |         | A _ -> 1
+Lines 16-17, characters 8-18:
+16 | ........match abc with
+17 |         | A _ -> 1
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "C ()"
+|}]
+[%%expect.type {|
+type nothing = |
+type ('a, 'b, 'c) t = A of 'a | B of 'b | C of 'c
+module Runner : sig val ac : f:((unit, 'a, unit) t -> unit) -> unit end
+val f : unit -> unit
 |}]
 
 type nothing = |
@@ -54,23 +75,8 @@ Line 3, characters 22-42:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "C"
 |}]
-[%%expect.error {|
-Line 2, characters 0-27:
-2 | type 'b t = A | B of 'b | C
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "t/2" by "t/1".
-Line 17, characters 0-51:
-17 | type ('a, 'b, 'c) t = | A of 'a | B of 'b | C of 'c
-     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Type "t/2" came from this include.
-Lines 18-25, characters 0-3:
-18 | module Runner : sig
-19 |   val ac : f:((unit, _, unit) t -> unit) -> unit
-20 | end = struct
-21 |   let ac ~f =
-22 |     f (A ());
-23 |     f (C ());
-24 |   ;;
-25 | end
-  The module "Runner" has no valid type if "t/2" is shadowed.
+[%%expect.type {|
+type nothing = |
+type 'b t = A | B of 'b | C
+val g : nothing t -> unit
 |}]

@@ -17,7 +17,6 @@ module rec A : sig
    : sig type t = int end
    = struct type t = int end
 [%%expect.type {|
-
 module rec A : sig type t = Leaf of B.t end
 and B : sig type t = int end
 |}]

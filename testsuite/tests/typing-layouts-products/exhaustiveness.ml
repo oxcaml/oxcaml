@@ -14,9 +14,8 @@ let f t t' =
   | #(A, _) -> true
   | #(B, _) -> false
 [%%expect.type {|
-
 type t = A | B
-val f : t -> ('a -> bool) @ local
+val f : t -> 'a -> bool
 |}]
 
 type t = A | B
@@ -29,7 +28,7 @@ let f t t' =
 [%%expect.type {|
 type t = A | B
 type r = #{ x : t; y : t; }
-val f : t -> (t -> bool) @ local
+val f : t -> t -> bool
 |}]
 
 (* This is a regression test. The example below used to give
@@ -47,7 +46,7 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "#{y=A; x=B}"
 |}]
 [%%expect.type {|
-val g : t -> (t -> bool) @ local
+val g : t -> t -> bool
 |}]
 
 (* The same test as above, but for implicit unboxed records *)

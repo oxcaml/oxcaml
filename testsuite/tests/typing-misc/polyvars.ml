@@ -12,15 +12,43 @@ Line 4, characters 32-35:
 Error: This pattern matches values of type "[? `A | `B ]"
        but a pattern was expected which matches values of type "[ `A ]"
        The second variant type does not allow tag(s) "`B"
+|}]
+[%%expect.type {|
+type ab = [ `A | `B ]
 |}];;
-let f x = ignore (match x with #ab -> 1); ignore (x : [`A]);;;;
-let f x = ignore (match x with `A|`B -> 1); ignore (x : [`A]);;;;
+let f x = ignore (match x with #ab -> 1); ignore (x : [`A]);;
+[%%expect.error {|
+Line 1, characters 31-34:
+1 | let f x = ignore (match x with #ab -> 1); ignore (x : [`A]);;
+                                   ^^^
+Error: This pattern matches values of type "[? `B ]"
+       but a pattern was expected which matches values of type "[ `A ]"
+       The second variant type does not allow tag(s) "`B"
+|}];;
+let f x = ignore (match x with `A|`B -> 1); ignore (x : [`A]);;
+[%%expect.error {|
+Line 1, characters 34-36:
+1 | let f x = ignore (match x with `A|`B -> 1); ignore (x : [`A]);;
+                                      ^^
+Error: This pattern matches values of type "[? `B ]"
+       but a pattern was expected which matches values of type "[ `A ]"
+       The second variant type does not allow tag(s) "`B"
+|}];;
 
-let f (x : [< `A | `B]) = match x with `A | `B | `C -> 0;; (* warn *);;
+let f (x : [< `A | `B]) = match x with `A | `B | `C -> 0;; (* warn *)
+[%%expect.warn {|
+Line 1, characters 49-51:
+1 | let f (x : [< `A | `B]) = match x with `A | `B | `C -> 0;; (* warn *)
+                                                     ^^
+Warning 12 [redundant-subpat]: this sub-pattern is unused.
+|}]
+[%%expect.type {|
+val f : [< `A | `B ] -> int
+|}];;
 let f (x : [`A | `B]) = match x with `A | `B | `C -> 0;; (* fail *)
 [%%expect.error {|
-Line 5, characters 47-49:
-5 | let f (x : [`A | `B]) = match x with `A | `B | `C -> 0;; (* fail *)
+Line 1, characters 47-49:
+1 | let f (x : [`A | `B]) = match x with `A | `B | `C -> 0;; (* fail *)
                                                    ^^
 Error: This pattern matches values of type "[? `C ]"
        but a pattern was expected which matches values of type "[ `A | `B ]"
@@ -53,11 +81,33 @@ Line 10, characters 0-29:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(_, 0)"
 
+Line 10, characters 21-24:
+10 | function `B,1 -> 1 | _,1 -> 2;;
+                          ^^^
+Warning 11 [redundant-case]: this match case is unused.
+
 Line 11, characters 0-29:
 11 | function 1,`B -> 1 | 1,_ -> 2;;
      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(0, _)"
+
+Line 11, characters 21-24:
+11 | function 1,`B -> 1 | 1,_ -> 2;;
+                          ^^^
+Warning 11 [redundant-case]: this match case is unused.
+|}]
+[%%expect.type {|
+type t = A | B
+- : [> `A ] * t -> int
+- : [> `A ] * t -> int
+- : [> `A ] option * t -> int
+- : [> `A ] option * t -> int
+- : t * [< `A | `B ] -> int
+- : [< `A | `B ] * t -> int
+- : [> `A | `B ] * [> `A | `B ] -> int
+- : [< `B ] * int -> int
+- : int * [< `B ] -> int
 |}];;
 
 (* PR#6787 *)
@@ -66,21 +116,25 @@ let revapply x f = f x;;
 let f x (g : [< `Foo]) =
   let y = `Bar x, g in
   revapply y (fun ((`Bar i), _) -> i);;
-(* f : 'a -> [< `Foo ] -> 'a *);;
+(* f : 'a -> [< `Foo ] -> 'a *)
+[%%expect.type {|
+val revapply : 'a -> ('a -> 'b) -> 'b
+val f : 'a -> [< `Foo ] -> 'a
+|}];;
 
 (* PR#6124 *)
 let f : ([`A | `B ] as 'a) -> [> 'a] -> unit = fun x (y : [> 'a]) -> ();;
 let f (x : [`A | `B] as 'a) (y : [> 'a]) = ();;
 [%%expect.error {|
-Line 9, characters 61-63:
-9 | let f : ([`A | `B ] as 'a) -> [> 'a] -> unit = fun x (y : [> 'a]) -> ();;
+Line 1, characters 61-63:
+1 | let f : ([`A | `B ] as 'a) -> [> 'a] -> unit = fun x (y : [> 'a]) -> ();;
                                                                  ^^
 Error:    The type "'a" does not expand to a polymorphic variant type
 Hint: Did you mean "`a"?
 
-Line 10, characters 36-38:
-10 | let f (x : [`A | `B] as 'a) (y : [> 'a]) = ();;
-                                         ^^
+Line 2, characters 36-38:
+2 | let f (x : [`A | `B] as 'a) (y : [> 'a]) = ();;
+                                        ^^
 Error:    The type "'a" does not expand to a polymorphic variant type
 Hint: Did you mean "`a"?
 |}]
@@ -104,6 +158,10 @@ Line 2, characters 0-24:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "`<some private tag>"
 |}]
+[%%expect.type {|
+type t = private [> `A of string ]
+- : t -> string
+|}]
 
 let f = function `AnyOtherTag, _ -> 1 | _, (`AnyOtherTag|`AnyOtherTag') -> 2;;
 [%%expect.warn {|
@@ -113,6 +171,9 @@ Line 1, characters 8-76:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched:
     "(`AnyOtherTag', `AnyOtherTag'')"
+|}]
+[%%expect.type {|
+val f : [> `AnyOtherTag ] * [> `AnyOtherTag | `AnyOtherTag' ] -> int
 |}]
 
 let x:(([`A] as 'a)* ([`B] as 'a)) = [`A]
@@ -133,6 +194,9 @@ Line 2, characters 30-31:
                                   ^
 Error: The value "x" has type "t" but an expression was expected of type "[ `A ]"
        The first variant type is private, it may not allow the tag(s) "`A"
+|}]
+[%%expect.type {|
+type t = private [< `A ]
 |}]
 
 
@@ -165,19 +229,21 @@ type t = [ `A of a ]
 let inspect: [< t ] -> unit = function
   | `A 0 -> ()
   | `A _ -> ()
+[%%expect.type {|
+type a = int
+type t = [ `A of a ]
+val inspect : [< `A of a & int ] -> unit
+|}]
 
 (** Error messages with weakly polymorphic row variables *)
 let x = !(ref (function `X -> () | _ -> ()))
+[%%expect.type {|
+val x : ([> `X ] as '_weak1) -> unit
+|}]
 
 let x = let rec x = `X (`Y (fun y -> x = y)) in !(ref x)
-[%%expect.error {|
-Line 10, characters 4-5:
-10 | let x = let rec x = `X (`Y (fun y -> x = y)) in !(ref x)
-         ^
-Error: The type of this expression,
-       "[> `X of [> `Y of '_weak1 -> bool ] as '_weak2 ] as '_weak1",
-       contains the non-generalizable type variable(s): "'_weak1", "'_weak2".
-       (see manual section 6.1.2)
+[%%expect.type {|
+val x : [> `X of [> `Y of '_weak2 -> bool ] as '_weak3 ] as '_weak2
 |}]
 
 (** Code coverage for [unify_row_field] errors *)
@@ -232,6 +298,10 @@ Error: The value "x" has type "[ `A | `R of rt ]"
        Type "rt" = "[ `A | `B of string | `R of rt ]" is not compatible with type
          "[< `A | `R of 'a ] as 'a"
        The second variant type does not allow tag(s) "`B"
+|}]
+[%%expect.type {|
+type rt = [ `A | `B of string | `R of rt ]
+val f : ([< `A | `B of string | `R of 'a ] as 'a) -> int
 |}]
 
 

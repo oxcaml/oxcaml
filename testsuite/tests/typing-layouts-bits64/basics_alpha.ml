@@ -25,7 +25,6 @@ let f1_1 (x : t_bits64) = x;;
 let f1_2 (x : 'a t_bits64_id) = x;;
 let f1_3 (x : int64_u) = x;;
 [%%expect.type {|
-
 type t_bits64 : bits64
 type ('a : bits64) t_bits64_id = 'a
 external of_i64 : int64_u -> t_bits64 = "%opaque"
@@ -279,22 +278,46 @@ let id_value x = x;;
 val make_t_bits64 : unit -> t_bits64
 val make_t_bits64_id : ('a : bits64). unit -> 'a t_bits64_id
 val make_int64u : unit -> int64_u
-val id_value : ('a : bits64). 'a -> 'a
+val id_value : 'a -> 'a
 |}];;
 
 let x8_1 = id_value (make_t_bits64 ());;
-[%%expect.type {|
-val x8_1 : t_bits64
+[%%expect.error {|
+Line 1, characters 20-38:
+1 | let x8_1 = id_value (make_t_bits64 ());;
+                        ^^^^^^^^^^^^^^^^^^
+Error: This expression has type "t_bits64"
+       but an expression was expected of type "('a : value_or_null)"
+       The layout of t_bits64 is bits64
+         because of the definition of t_bits64 at line 11, characters 0-22.
+       But the layout of t_bits64 must be a value layout
+         because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 let x8_2 = id_value (make_t_bits64_id ());;
-[%%expect.type {|
-val x8_2 : ('a : bits64). 'a t_bits64_id
+[%%expect.error {|
+Line 1, characters 20-41:
+1 | let x8_2 = id_value (make_t_bits64_id ());;
+                        ^^^^^^^^^^^^^^^^^^^^^
+Error: This expression has type "'a t_bits64_id" = "('a : bits64)"
+       but an expression was expected of type "('b : value_or_null)"
+       The layout of 'a t_bits64_id is bits64
+         because of the definition of t_bits64_id at line 12, characters 0-35.
+       But the layout of 'a t_bits64_id must be a value layout
+         because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 let x8_3 = id_value (make_int64u ());;
-[%%expect.type {|
-val x8_3 : int64_u
+[%%expect.error {|
+Line 1, characters 20-36:
+1 | let x8_3 = id_value (make_int64u ());;
+                        ^^^^^^^^^^^^^^^^
+Error: This expression has type "int64_u"
+       but an expression was expected of type "('a : value_or_null)"
+       The layout of int64_u is bits64
+         because it is the primitive type int64_u.
+       But the layout of int64_u must be a value layout
+         because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 (*************************************)

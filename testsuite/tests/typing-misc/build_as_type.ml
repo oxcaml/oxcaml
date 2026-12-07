@@ -7,7 +7,6 @@ let f = function
   | ([] : int list) as x -> x
   | _ :: _ -> assert false;;
 [%%expect.type {|
-
 val f : int list -> int list
 |}]
 

@@ -17,6 +17,10 @@ module Ref (A : T) : sig
 end = struct
   let r = ref None
 end;;
+[%%expect.type {|
+module type T = sig type t end
+module Ref : functor (A : T) -> sig val r : A.t option ref end
+|}]
 
 
 (* Legacy version *)
@@ -39,11 +43,14 @@ let magic (type a b) (a : a) : b =
   | None -> assert false
 ;;
 [%%expect.error {|
-Line 32, characters 12-13:
-32 |   r := Some a;
+Line 14, characters 12-13:
+14 |   r := Some a;
                  ^
 Error: The value "a" has type "a" but an expression was expected of type "'a"
        The type constructor "a" would escape its scope
+|}]
+[%%expect.type {|
+val r : '_a option ref
 |}]
 
 (* Include functor version *)
@@ -69,11 +76,7 @@ Line 12, characters 12-13:
                  ^
 Error: The value "a" has type "a" but an expression was expected of type "'a"
        The type constructor "a" would escape its scope
-
-Line 1, characters 4-5:
-1 | let r (type a) =
-        ^
-Error: The type of this expression, "'_a option ref",
-       contains the non-generalizable type variable(s): "'_a".
-       (see manual section 6.1.2)
+|}]
+[%%expect.type {|
+val r : '_a option ref
 |}]

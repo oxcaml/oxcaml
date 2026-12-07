@@ -21,7 +21,6 @@ Line 12, characters 9-13:
 Error: This expression has type "s" but an expression was expected of type "t"
 |}]
 [%%expect.type {|
-
 type t = A | B
 type s = A | C
 val id : 'a -> 'a
@@ -35,7 +34,6 @@ let () = assert (h () = 1)
 [%%expect.type {|
 val with_optional : int -> ?opt:int -> unit -> int
 val h : unit -> int
-
 |}]
 
 (* Propagation must not introduce coercion into a pair component here. *)

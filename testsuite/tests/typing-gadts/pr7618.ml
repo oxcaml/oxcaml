@@ -9,7 +9,6 @@ let f (type a) (x : a t) (y : int) =
   | I, (_:a) -> ()
 ;;
 [%%expect.type {|
-
 type _ t = I : int t
 val f : 'a t -> int -> unit
 |}]

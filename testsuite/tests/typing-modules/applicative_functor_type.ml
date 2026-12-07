@@ -5,7 +5,6 @@
 
 type t = Set.Make(String).t
 [%%expect.type {|
-
 type t = Set.Make(String).t
 |}]
 

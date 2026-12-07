@@ -13,10 +13,6 @@
 (* These tests enumerate modifiers, including redundant ones, so silence the
    redundant-modifier warning throughout. *)
 [@@@warning "-211"]
-[%%expect.type {|
-
-
-|}]
 
 type t_value : value
 type t_imm : immediate
@@ -59,43 +55,6 @@ type t_value_mod_portable : value mod portable
 type t_value_mod_nonportable : value mod nonportable
 type t_value_mod_external : value mod external_
 type t_value_mod_external64 : value mod external64
-[%%expect.warn {|
-Line 2, characters 35-40:
-2 | type t_value_mod_local : value mod local
-                                       ^^^^^
-Warning 211 [redundant-modifier]: This modifier is redundant
-  because "local" is the default bound on its axis, so it has no effect.
-
-Line 4, characters 34-38:
-4 | type t_value_mod_once : value mod once
-                                      ^^^^
-Warning 211 [redundant-modifier]: This modifier is redundant
-  because "once" is the default bound on its axis, so it has no effect.
-
-Line 5, characters 36-42:
-5 | type t_value_mod_unique : value mod unique
-                                        ^^^^^^
-Warning 211 [redundant-modifier]: This modifier is redundant
-  because "unique" is the default bound on its axis, so it has no effect.
-
-Line 7, characters 38-46:
-7 | type t_value_mod_internal : value mod internal
-                                          ^^^^^^^^
-Warning 211 [redundant-modifier]: This modifier is redundant
-  because "internal" is the default bound on its axis, so it has no effect.
-
-Line 9, characters 41-52:
-9 | type t_value_mod_uncontended : value mod uncontended
-                                             ^^^^^^^^^^^
-Warning 211 [redundant-modifier]: This modifier is redundant
-  because "uncontended" is the default bound on its axis, so it has no effect.
-
-Line 11, characters 41-52:
-11 | type t_value_mod_nonportable : value mod nonportable
-                                              ^^^^^^^^^^^
-Warning 211 [redundant-modifier]: This modifier is redundant
-  because "nonportable" is the default bound on its axis, so it has no effect.
-|}]
 [%%expect.type {|
 type t_value_mod_global : value mod global
 type t_value_mod_local
@@ -115,37 +74,6 @@ type t_value_mod_external64 : value mod external64
 type t1 : float32 mod internal unique many local
 type t2 : bits64 mod once external64 aliased
 type t3 : immediate mod local aliased
-[%%expect.warn {|
-Line 1, characters 22-30:
-1 | type t1 : float32 mod internal unique many local
-                          ^^^^^^^^
-Warning 211 [redundant-modifier]: This modifier is redundant
-  because "internal" is the default bound on its axis, so it has no effect.
-
-Line 1, characters 43-48:
-1 | type t1 : float32 mod internal unique many local
-                                               ^^^^^
-Warning 211 [redundant-modifier]: This modifier is redundant
-  because "local" is the default bound on its axis, so it has no effect.
-
-Line 1, characters 31-37:
-1 | type t1 : float32 mod internal unique many local
-                                   ^^^^^^
-Warning 211 [redundant-modifier]: This modifier is redundant
-  because "unique" is the default bound on its axis, so it has no effect.
-
-Line 2, characters 21-25:
-2 | type t2 : bits64 mod once external64 aliased
-                         ^^^^
-Warning 211 [redundant-modifier]: This modifier is redundant
-  because "once" is the default bound on its axis, so it has no effect.
-
-Line 3, characters 24-29:
-3 | type t3 : immediate mod local aliased
-                            ^^^^^
-Warning 211 [redundant-modifier]: This modifier is redundant
-  because "local" is the default bound on its axis, so it has no effect.
-|}]
 [%%expect.type {|
 type t1 : float32 mod many
 type t2 : bits64 mod aliased
@@ -664,14 +592,9 @@ val f : r -> int
 
 type rf = { fieldf : ('a : float64). 'a -> 'a }
 let f { fieldf } = fieldf (Stdlib_upstream_compatible.Float_u.of_float 3.14);;
-[%%expect.error {|
-Line 2, characters 27-53:
-2 | let f { fieldf } = fieldf (Stdlib_upstream_compatible.Float_u.of_float 3.14);;
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Unbound module "Stdlib_upstream_compatible"
-|}]
 [%%expect.type {|
 type rf = { fieldf : ('a : float64). 'a -> 'a; }
+val f : rf -> Stdlib_upstream_compatible.Float_u.t
 |}]
 
 type rg = { fieldg : ('a : value mod global). 'a -> 'a }
@@ -1540,9 +1463,9 @@ type u : value mod global = private t
 Line 2, characters 0-37:
 2 | type u : value mod global = private t
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The kind of type "t/2" is value
+Error: The kind of type "t" is value
          because of the definition of t at line 1, characters 0-14.
-       But the kind of type "t/2" must be a subkind of value mod global
+       But the kind of type "t" must be a subkind of value mod global
          because of the definition of u at line 2, characters 0-37.
 |}]
 [%%expect.type {|
@@ -1555,9 +1478,9 @@ type u : value mod aliased = private t
 Line 2, characters 0-38:
 2 | type u : value mod aliased = private t
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The kind of type "t/3" is value
+Error: The kind of type "t" is value
          because of the definition of t at line 1, characters 0-14.
-       But the kind of type "t/3" must be a subkind of value mod aliased
+       But the kind of type "t" must be a subkind of value mod aliased
          because of the definition of u at line 2, characters 0-38.
 |}]
 [%%expect.type {|
@@ -1570,9 +1493,9 @@ type u : value mod many = private t
 Line 2, characters 0-35:
 2 | type u : value mod many = private t
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The kind of type "t/4" is value
+Error: The kind of type "t" is value
          because of the definition of t at line 1, characters 0-14.
-       But the kind of type "t/4" must be a subkind of value mod many
+       But the kind of type "t" must be a subkind of value mod many
          because of the definition of u at line 2, characters 0-35.
 |}]
 [%%expect.type {|
@@ -1585,9 +1508,9 @@ type u : value mod portable = private t
 Line 2, characters 0-39:
 2 | type u : value mod portable = private t
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The kind of type "t/5" is value
+Error: The kind of type "t" is value
          because of the definition of t at line 1, characters 0-14.
-       But the kind of type "t/5" must be a subkind of value mod portable
+       But the kind of type "t" must be a subkind of value mod portable
          because of the definition of u at line 2, characters 0-39.
 |}]
 [%%expect.type {|
@@ -1600,9 +1523,9 @@ type u : value mod contended = private t
 Line 2, characters 0-40:
 2 | type u : value mod contended = private t
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The kind of type "t/6" is value
+Error: The kind of type "t" is value
          because of the definition of t at line 1, characters 0-14.
-       But the kind of type "t/6" must be a subkind of value mod contended
+       But the kind of type "t" must be a subkind of value mod contended
          because of the definition of u at line 2, characters 0-40.
 |}]
 [%%expect.type {|
@@ -1615,9 +1538,9 @@ type u : value mod external_ = private t
 Line 2, characters 0-40:
 2 | type u : value mod external_ = private t
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The kind of type "t/7" is value
+Error: The kind of type "t" is value
          because of the definition of t at line 1, characters 0-14.
-       But the kind of type "t/7" must be a subkind of value mod external_
+       But the kind of type "t" must be a subkind of value mod external_
          because of the definition of u at line 2, characters 0-40.
 |}]
 [%%expect.type {|
@@ -1722,11 +1645,11 @@ let f = fun x y (type (a : value mod global)) (z : a) -> z
 let f = fun x y (type (a : immediate mod global)) (z : a) -> z
 let f = fun x y (type (a : word mod external_ many aliased)) (z : a) -> z
 [%%expect.type {|
-val f : 'b -> ('c -> 'a -> 'a) @ local
-val f : 'b 'c ('a : immediate). 'b -> ('c -> 'a -> 'a) @ local
-val f : 'b 'c ('a : value mod global). 'b -> ('c -> 'a -> 'a) @ local
-val f : 'b 'c ('a : immediate). 'b -> ('c -> 'a -> 'a) @ local
-val f : 'b 'c ('a : word mod many aliased). 'b -> ('c -> 'a -> 'a) @ local
+val f : 'b -> 'c -> 'a -> 'a
+val f : 'b 'c ('a : immediate). 'b -> 'c -> 'a -> 'a
+val f : 'b 'c ('a : value mod global). 'b -> 'c -> 'a -> 'a
+val f : 'b 'c ('a : immediate). 'b -> 'c -> 'a -> 'a
+val f : 'b 'c ('a : word mod many aliased). 'b -> 'c -> 'a -> 'a
 |}]
 
 let f = fun x y (type a : value) (z : a) -> z
@@ -1735,11 +1658,11 @@ let f = fun x y (type a : value mod global) (z : a) -> z
 let f = fun x y (type a : immediate mod global) (z : a) -> z
 let f = fun x y (type a : word mod external_ many aliased) (z : a) -> z
 [%%expect.type {|
-val f : 'b -> ('c -> 'a -> 'a) @ local
-val f : 'b 'c ('a : immediate). 'b -> ('c -> 'a -> 'a) @ local
-val f : 'b 'c ('a : value mod global). 'b -> ('c -> 'a -> 'a) @ local
-val f : 'b 'c ('a : immediate). 'b -> ('c -> 'a -> 'a) @ local
-val f : 'b 'c ('a : word mod many aliased). 'b -> ('c -> 'a -> 'a) @ local
+val f : 'b -> 'c -> 'a -> 'a
+val f : 'b 'c ('a : immediate). 'b -> 'c -> 'a -> 'a
+val f : 'b 'c ('a : value mod global). 'b -> 'c -> 'a -> 'a
+val f : 'b 'c ('a : immediate). 'b -> 'c -> 'a -> 'a
+val f : 'b 'c ('a : word mod many aliased). 'b -> 'c -> 'a -> 'a
 |}]
 (* CR layouts: canonicalizing the order of quantification here
    would reduce wibbles in error messages *)

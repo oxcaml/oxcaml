@@ -34,6 +34,14 @@ let fin_succ : type n. n fin -> n is_succ = function
   | FZ -> IS
   | FS _ -> IS
 ;;
+[%%expect.type {|
+type zero = Zero
+type _ succ = Succ
+type _ nat = NZ : zero nat | NS : 'a nat -> 'a succ nat
+type _ fin = FZ : 'a succ fin | FS : 'a fin -> 'a succ fin
+type _ is_succ = IS : 'a succ is_succ
+val fin_succ : 'n fin -> 'n is_succ
+|}];;
 
 (* 3 First-Order Terms, Renaming and Substitution *)
 
@@ -55,6 +63,14 @@ let comp_subst f g (x : 'a fin) = pre_subst f (g x)
 (*  val comp_subst :
     ('b fin -> 'c term) -> ('a fin -> 'b term) -> 'a fin -> 'c term *)
 ;;
+[%%expect.type {|
+type 'a term = Var of 'a fin | Leaf | Fork of 'a term * 'a term
+val var : 'a fin -> 'a term
+val lift : ('m fin -> 'n fin) -> 'm fin -> 'n term
+val pre_subst : ('a fin -> 'b term) -> 'a term -> 'b term
+val comp_subst :
+  ('b fin -> 'c term) -> ('a fin -> 'b term) -> 'a fin -> 'c term
+|}];;
 
 (* 4 The Occur-Check, through thick and thin *)
 
@@ -62,13 +78,19 @@ let rec thin : type n. n succ fin -> n fin -> n succ fin =
   fun x y -> match x, y with
   | FZ, y    -> FS y
   | FS x, FZ -> FZ
-  | FS x, FS y -> FS (thin x y);;
+  | FS x, FS y -> FS (thin x y)
+[%%expect.type {|
+val thin : 'n succ fin -> 'n fin -> 'n succ fin
+|}];;
 
 let bind t f =
   match t with
   | None   -> None
   | Some x -> f x
-(* val bind : 'a option -> ('a -> 'b option) -> 'b option *);;
+(* val bind : 'a option -> ('a -> 'b option) -> 'b option *)
+[%%expect.type {|
+val bind : 'a ('b : any). 'a option -> ('a -> 'b option) -> 'b option
+|}];;
 
 let rec thick : type n. n succ fin -> n succ fin -> n fin option =
   fun x y -> match x, y with
@@ -76,7 +98,10 @@ let rec thick : type n. n succ fin -> n succ fin -> n fin option =
   | FZ, FS y -> Some y
   | FS x, FZ -> let IS = fin_succ x in Some FZ
   | FS x, FS y ->
-      let IS = fin_succ x in bind (thick x y) (fun x -> Some (FS x));;
+      let IS = fin_succ x in bind (thick x y) (fun x -> Some (FS x))
+[%%expect.type {|
+val thick : 'n succ fin -> 'n succ fin -> 'n fin option
+|}];;
 
 let rec check : type n. n succ fin -> n succ term -> n term option =
   fun x t -> match t with
@@ -84,17 +109,26 @@ let rec check : type n. n succ fin -> n succ term -> n term option =
   | Leaf  -> Some Leaf
   | Fork (t1, t2) ->
       bind (check x t1) (fun t1 ->
-        bind (check x t2) (fun t2 -> Some (Fork (t1, t2))));;
+        bind (check x t2) (fun t2 -> Some (Fork (t1, t2))))
+[%%expect.type {|
+val check : 'n succ fin -> 'n succ term -> 'n term option
+|}];;
 
 let subst_var x t' y =
   match thick x y with
   | None -> t'
   | Some y' -> Var y'
-(* val subst_var : 'a succ fin -> 'a term -> 'a succ fin -> 'a term *);;
+(* val subst_var : 'a succ fin -> 'a term -> 'a succ fin -> 'a term *)
+[%%expect.type {|
+val subst_var : 'a succ fin -> 'a term -> 'a succ fin -> 'a term
+|}];;
 
 let subst x t' = pre_subst (subst_var x t')
 (* val subst : 'a succ fin -> 'a term -> 'a succ term -> 'a term *)
 ;;
+[%%expect.type {|
+val subst : 'a succ fin -> 'a term -> 'a succ term -> 'a term
+|}];;
 
 (* 5 A Refinement of Substitution *)
 
@@ -104,16 +138,29 @@ type (_,_) alist =
 
 let rec sub : type m n. (m,n) alist -> m fin -> n term = function
   | Anil -> var
-  | Asnoc (s, t, x) -> comp_subst (sub s) (subst_var x t);;
+  | Asnoc (s, t, x) -> comp_subst (sub s) (subst_var x t)
+[%%expect.type {|
+type (_, _) alist =
+    Anil : ('n, 'n) alist
+  | Asnoc : ('m, 'n) alist * 'm term * 'm succ fin -> ('m succ, 'n) alist
+val sub : ('m, 'n) alist -> 'm fin -> 'n term
+|}];;
 
 let rec append : type m n l. (m,n) alist -> (l,m) alist -> (l,n) alist =
   fun r s -> match s with
   | Anil -> r
-  | Asnoc (s, t, x) -> Asnoc (append r s, t, x);;
+  | Asnoc (s, t, x) -> Asnoc (append r s, t, x)
+[%%expect.type {|
+val append : ('m, 'n) alist -> ('l, 'm) alist -> ('l, 'n) alist
+|}];;
 
 type _ ealist = EAlist : ('a,'b) alist -> 'a ealist
 
-let asnoc a t' x = EAlist (Asnoc (a, t', x));;
+let asnoc a t' x = EAlist (Asnoc (a, t', x))
+[%%expect.type {|
+type _ ealist = EAlist : ('a, 'b) alist -> 'a ealist
+val asnoc : ('a, 'b) alist -> 'a term -> 'a succ fin -> 'a succ ealist
+|}];;
 
 (* Extra work: we need sub to work on ealist too, for examples *)
 let rec weaken_fin : type n. n fin -> n succ fin = function
@@ -136,6 +183,13 @@ let rec sub' : type m. m ealist -> m fin -> m term = function
 let subst' d = pre_subst (sub' d)
 (*  val subst' : 'a ealist -> 'a term -> 'a term *)
 ;;
+[%%expect.type {|
+val weaken_fin : 'n fin -> 'n succ fin
+val weaken_term : 'a term -> 'a succ term
+val weaken_alist : ('m, 'n) alist -> ('m succ, 'n succ) alist
+val sub' : 'm ealist -> 'm fin -> 'm term
+val subst' : 'a ealist -> 'a term -> 'a term
+|}];;
 
 (* 6 First-Order Unification *)
 
@@ -166,6 +220,12 @@ let rec amgu : type m. m term -> m term -> m ealist -> m ealist option =
 let mgu s t = amgu s t (EAlist Anil)
 (* val mgu : 'a term -> 'a term -> 'a ealist option *)
 ;;
+[%%expect.type {|
+val flex_flex : 'a succ fin -> 'a succ fin -> 'a succ ealist
+val flex_rigid : 'a succ fin -> 'a succ term -> 'a succ ealist option
+val amgu : 'm term -> 'm term -> 'm ealist -> 'm ealist option
+val mgu : 'a term -> 'a term -> 'a ealist option
+|}];;
 
 let s = Fork (Var FZ, Fork (Var (FS (FS FZ)), Leaf))
 let t = Fork (Var (FS FZ), Var (FS FZ))
@@ -173,11 +233,10 @@ let d = match mgu s t with Some x -> x | None -> failwith "mgu"
 let s' = subst' d s
 let t' = subst' d t
 ;;
-[%%expect.error {|
-Line 169, characters 4-5:
-169 | let d = match mgu s t with Some x -> x | None -> failwith "mgu"
-          ^
-Error: The type of this expression, "'_weak1 succ succ succ ealist",
-       contains the non-generalizable type variable(s): "'_weak1".
-       (see manual section 6.1.2)
+[%%expect.type {|
+val s : 'a succ succ succ term
+val t : 'a succ succ term
+val d : '_weak1 succ succ succ ealist
+val s' : '_weak1 succ succ succ term
+val t' : '_weak1 succ succ succ term
 |}];;

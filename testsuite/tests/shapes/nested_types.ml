@@ -19,7 +19,6 @@ end = struct
   type t = C of { lbl_cstr : int }
 end
 [%%expect.type {|
-
 module M :
   sig
     exception Exn of { lbl_exn : int; }

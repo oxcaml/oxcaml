@@ -25,7 +25,6 @@
 let f (z: int) = let rec x = [| y; z |] and y = z in x;;
 let f (z: bytes) = let rec x = [| y; z |] and y = z in x;;
 [%%expect.type {|
-
 val f : int -> int array
 val f : bytes -> bytes array
 |}];;

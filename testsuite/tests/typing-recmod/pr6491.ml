@@ -17,9 +17,6 @@ Error: This class type is recursive. This use of the class type "Foo.c"
        Such recursive definitions of class types within recursive modules
        are not allowed.
 |}]
-[%%expect.type {|
-
-|}]
 
 module rec Foo : sig class type c = object inherit Foo.c end end = Foo;;
 [%%expect.error {|

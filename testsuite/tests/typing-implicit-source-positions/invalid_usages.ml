@@ -10,9 +10,6 @@ Line 3, characters 11-19:
                ^^^^^^^^
 Error: [%call_pos] can only exist as the type of a labelled argument
 |}]
-[%%expect.type {|
-
-|}]
 
 type t = unit -> unit -> [%call_pos]
 [%%expect.error {|

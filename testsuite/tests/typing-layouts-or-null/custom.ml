@@ -9,7 +9,6 @@ type ('a : value) t : value_or_null =
   | Yep of 'a
 [@@or_null]
 [%%expect.type {|
-
 type 'a t = Nope | Yep of 'a [@@or_null]
 |}]
 

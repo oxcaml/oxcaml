@@ -21,7 +21,6 @@ end = struct
   let to_ab x = assert false
 end ;;
 [%%expect.type {|
-
 module Element :
   sig
     type +'a t

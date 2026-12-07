@@ -10,7 +10,6 @@ module M = struct
   let f (x : [< `Foo of t & int & string]) = ()
 end;;
 [%%expect.type {|
-
 module M : sig type t = int val f : [< `Foo of t & int & string ] -> unit end
 |}]
 

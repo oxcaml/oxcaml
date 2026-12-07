@@ -15,11 +15,10 @@ let id x = x
 
 let _ = (id A : t), (id A : s)
 [%%expect.type {|
-
 type t = A | B
 type s = A | C
 val id : 'a -> 'a
-
+- : t * s
 |}]
 
 (* Constructor disambiguation into the argument of a higher-order
@@ -119,7 +118,6 @@ let () = assert (h () = 1)
 [%%expect.type {|
 val with_optional : int -> ?opt:int -> unit -> int
 val h : unit -> int
-
 |}]
 
 (* An omitted optional parameter is part of the propagated result type. *)
@@ -152,7 +150,6 @@ let h : (int -> int) * int = (fun x -> x, 0) with_default
 let () = assert (fst h 2 = 2)
 [%%expect.type {|
 val h : (int -> int) * int
-
 |}]
 
 (* Propagation from a function's result type is not principal: [k] admits
@@ -163,7 +160,7 @@ let f =
   let k x _ = x in
   fun a b -> (k {x=a} {x=b} : t1)
 [%%expect.type {|
-val f : int -> (bool -> t1) @ local
+val f : int -> bool -> t1
 |}]
 
 (* Object-typed arguments (let-def's js_of_ocaml-style example): the method

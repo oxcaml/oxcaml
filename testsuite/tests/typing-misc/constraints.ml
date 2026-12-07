@@ -11,9 +11,6 @@ Line 3, characters 0-32:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The type abbreviation "t" is cyclic:
          "('a t as 'b) t as 'a" contains "'b"
-|}]
-[%%expect.type {|
-
 |}];;
 type 'a t = [`A of 'a t t];; (* fails *)
 [%%expect.error {|
@@ -143,7 +140,6 @@ module PR6505b :
       constraint 'o = [>  ]
     val x : (([> `Foo of int ] as 'a) is_an_object, 'a is_an_object) abs
   end
-
 |}]
 
 (* #9866, #9873 *)

@@ -12,9 +12,6 @@ Line 5, characters 11-18:
                ^^^^^^^
 Error:    The type "'A_name" does not expand to a polymorphic variant type
 Hint: Did you mean "`A_name"?
-|}]
-[%%expect.type {|
-
 |}];;
 
 let f (x:'id_arg) = x;;
@@ -125,12 +122,6 @@ Line 4, characters 26-27:
                               ^
 Error: The constant "0" has type "int" but an expression was expected of type
          "'a -> 'b"
-|}]
-[%%expect.warn {|
-Line 3, characters 6-7:
-3 |   let x = foo () in
-          ^
-Warning 26 [unused-var]: unused variable "x".
 |}]
 
 

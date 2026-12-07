@@ -31,9 +31,6 @@ type _ eff += Need_unit : unit eff
 
 type _ eff += Payload : int ref -> unit eff
 [%%expect.type {|
-
-
-
 val use_unique : 'a @ unique -> unit
 val use_portable : 'a @ portable -> unit
 val use_portable_function : (unit -> unit) @ portable -> unit
@@ -53,21 +50,35 @@ let () =
   match perform Need_ref with
   | r -> use_unique r
   | effect Need_ref, k -> continue k (ref 0)
-[%%expect.error {|
+[%%expect.warn {|
 Line 2, characters 8-15:
 2 |   match perform Need_ref with
             ^^^^^^^
-Error: Unbound value "perform"
+Alert unsafe_effects: Stdlib.Effect.perform
+Use [Effect.Safe.perform]. [Effect.perform] may not function correctly on Js_of_ocaml
+|}]
+[%%expect.error {|
+Line 3, characters 20-21:
+3 |   | r -> use_unique r
+                        ^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 
 (* A result returned by [perform] is aliased, not unique. *)
 let () =
   use_unique (perform Need_ref)
-[%%expect.error {|
+[%%expect.warn {|
 Line 2, characters 14-21:
 2 |   use_unique (perform Need_ref)
                   ^^^^^^^
-Error: Unbound value "perform"
+Alert unsafe_effects: Stdlib.Effect.perform
+Use [Effect.Safe.perform]. [Effect.perform] may not function correctly on Js_of_ocaml
+|}]
+[%%expect.error {|
+Line 2, characters 13-31:
+2 |   use_unique (perform Need_ref)
+                 ^^^^^^^^^^^^^^^^^^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 
 (* A continuation result cannot be a local reference escaping globally. *)
@@ -75,11 +86,18 @@ let _ =
   match perform Need_ref with
   | r -> ignore !r
   | effect Need_ref, k -> continue k (stack_ (ref 0))
-[%%expect.error {|
+[%%expect.warn {|
 Line 2, characters 8-15:
 2 |   match perform Need_ref with
             ^^^^^^^
-Error: Unbound value "perform"
+Alert unsafe_effects: Stdlib.Effect.perform
+Use [Effect.Safe.perform]. [Effect.perform] may not function correctly on Js_of_ocaml
+|}]
+[%%expect.error {|
+Line 4, characters 37-53:
+4 |   | effect Need_ref, k -> continue k (stack_ (ref 0))
+                                         ^^^^^^^^^^^^^^^^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 (* The continuation passed to [continue] must be legacy. *)
@@ -89,11 +107,18 @@ let () =
   | effect Need_unit, k ->
       let (k @ local) = k in
       continue k ()
-[%%expect.error {|
+[%%expect.warn {|
 Line 2, characters 8-15:
 2 |   match perform Need_unit with
             ^^^^^^^
-Error: Unbound value "perform"
+Alert unsafe_effects: Stdlib.Effect.perform
+Use [Effect.Safe.perform]. [Effect.perform] may not function correctly on Js_of_ocaml
+|}]
+[%%expect.error {|
+Line 6, characters 15-16:
+6 |       continue k ()
+                   ^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 (* A result returned by [continue] is aliased, not unique. *)
@@ -101,11 +126,12 @@ let () =
   match perform Need_ref with
   | r -> ignore !r
   | effect Need_ref, k -> use_unique (continue k (ref 0))
-[%%expect.error {|
+[%%expect.warn {|
 Line 2, characters 8-15:
 2 |   match perform Need_ref with
             ^^^^^^^
-Error: Unbound value "perform"
+Alert unsafe_effects: Stdlib.Effect.perform
+Use [Effect.Safe.perform]. [Effect.perform] may not function correctly on Js_of_ocaml
 |}]
 
 (* An effect continuation is legacy, not portable. *)
@@ -113,21 +139,38 @@ let () =
   match perform Need_unit with
   | () -> ()
   | effect Need_unit, k -> use_portable k
-[%%expect.error {|
+[%%expect.warn {|
 Line 2, characters 8-15:
 2 |   match perform Need_unit with
             ^^^^^^^
-Error: Unbound value "perform"
+Alert unsafe_effects: Stdlib.Effect.perform
+Use [Effect.Safe.perform]. [Effect.perform] may not function correctly on Js_of_ocaml
+|}]
+[%%expect.error {|
+Line 4, characters 40-41:
+4 |   | effect Need_unit, k -> use_portable k
+                                            ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 
 (* An effect payload passed to [perform] must be legacy. *)
 let () =
   perform (Payload (stack_ (ref 0)))
-[%%expect.error {|
+[%%expect.warn {|
 Line 2, characters 2-9:
 2 |   perform (Payload (stack_ (ref 0)))
       ^^^^^^^
-Error: Unbound value "perform"
+Alert unsafe_effects: Stdlib.Effect.perform
+Use [Effect.Safe.perform]. [Effect.perform] may not function correctly on Js_of_ocaml
+|}]
+[%%expect.error {|
+Line 2, characters 19-35:
+2 |   perform (Payload (stack_ (ref 0)))
+                       ^^^^^^^^^^^^^^^^
+Error: This value is "local"
+       but is expected to be "global"
+         because it is contained (via constructor "Payload") in the value at line 2, characters 10-36
+         which is expected to be "global".
 |}]
 
 (* A payload captured by an effect pattern is aliased, not unique. *)
@@ -137,11 +180,21 @@ let () =
   | effect (Payload x), k ->
       use_unique x;
       continue k ()
-[%%expect.error {|
+[%%expect.warn {|
 Line 2, characters 8-15:
 2 |   match perform (Payload (ref 0)) with
             ^^^^^^^
-Error: Unbound value "perform"
+Alert unsafe_effects: Stdlib.Effect.perform
+Use [Effect.Safe.perform]. [Effect.perform] may not function correctly on Js_of_ocaml
+|}]
+[%%expect.error {|
+Line 5, characters 17-18:
+5 |       use_unique x;
+                     ^
+Error: This value is "aliased"
+         because it is contained (via constructor "Payload") in the value at line 4, characters 11-22
+         which is "aliased".
+       However, the highlighted expression is expected to be "unique".
 |}]
 
 (* A scrutinee of [match] cannot capture a unique value from outside the
@@ -199,17 +252,20 @@ let _ =
   match perform Need_unit with
   | () -> !r
   | effect Need_unit, k -> continue k ()
-[%%expect.error {|
+[%%expect.warn {|
 Line 3, characters 8-15:
 3 |   match perform Need_unit with
             ^^^^^^^
-Error: Unbound value "perform"
+Alert unsafe_effects: Stdlib.Effect.perform
+Use [Effect.Safe.perform]. [Effect.perform] may not function correctly on Js_of_ocaml
 |}]
-[%%expect.warn {|
-Line 2, characters 7-8:
-2 |   let (r @ local) = ref 0 in
-           ^
-Warning 26 [unused-var]: unused variable "r".
+[%%expect.error {|
+Line 4, characters 11-12:
+4 |   | () -> !r
+               ^
+Error: The value "r" is "local"
+       but is expected to be "global"
+         because it is used in a pattern match with effect cases (at lines 3-5, characters 2-40).
 |}]
 
 (* An effect clause of [match] cannot capture a local from outside the generated
@@ -221,28 +277,38 @@ let _ =
   | effect Need_unit, k ->
       ignore !r;
       continue k ()
-[%%expect.error {|
+[%%expect.warn {|
 Line 3, characters 8-15:
 3 |   match perform Need_unit with
             ^^^^^^^
-Error: Unbound value "perform"
+Alert unsafe_effects: Stdlib.Effect.perform
+Use [Effect.Safe.perform]. [Effect.perform] may not function correctly on Js_of_ocaml
 |}]
-[%%expect.warn {|
-Line 2, characters 7-8:
-2 |   let (r @ local) = ref 0 in
-           ^
-Warning 26 [unused-var]: unused variable "r".
+[%%expect.error {|
+Line 6, characters 14-15:
+6 |       ignore !r;
+                  ^
+Error: The value "r" is "local"
+       but is expected to be "global"
+         because it is used in a pattern match with effect cases (at lines 3-7, characters 2-19).
 |}]
 
 (* A [try] continuation result cannot be a local reference escaping globally. *)
 let _ =
   try perform Need_ref with
   | effect Need_ref, k -> continue k (stack_ (ref 0))
-[%%expect.error {|
+[%%expect.warn {|
 Line 2, characters 6-13:
 2 |   try perform Need_ref with
           ^^^^^^^
-Error: Unbound value "perform"
+Alert unsafe_effects: Stdlib.Effect.perform
+Use [Effect.Safe.perform]. [Effect.perform] may not function correctly on Js_of_ocaml
+|}]
+[%%expect.error {|
+Line 3, characters 37-53:
+3 |   | effect Need_ref, k -> continue k (stack_ (ref 0))
+                                         ^^^^^^^^^^^^^^^^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 (* The body of [try] cannot capture a local from outside the generated handler
@@ -288,17 +354,20 @@ let _ =
   | effect Need_unit, k ->
       ignore !r;
       continue k ()
-[%%expect.error {|
+[%%expect.warn {|
 Line 4, characters 4-11:
 4 |     perform Need_unit;
         ^^^^^^^
-Error: Unbound value "perform"
+Alert unsafe_effects: Stdlib.Effect.perform
+Use [Effect.Safe.perform]. [Effect.perform] may not function correctly on Js_of_ocaml
 |}]
-[%%expect.warn {|
-Line 2, characters 7-8:
-2 |   let (r @ local) = ref 0 in
-           ^
-Warning 26 [unused-var]: unused variable "r".
+[%%expect.error {|
+Line 9, characters 14-15:
+9 |       ignore !r;
+                  ^
+Error: The value "r" is "local"
+       but is expected to be "global"
+         because it is used in a try-with with effect cases (at lines 3-10, characters 2-19).
 |}]
 
 (* A [match] body uses legacy modes instead of inheriting an enclosing local
@@ -327,11 +396,18 @@ let match_value_clause_enclosing_local_return () =
       let (r @ local) = ref !r in
       r
   | effect Need_ref, k -> continue k (ref 1)
-[%%expect.error {|
+[%%expect.warn {|
 Line 3, characters 8-15:
 3 |   match perform Need_ref with
             ^^^^^^^
-Error: Unbound value "perform"
+Alert unsafe_effects: Stdlib.Effect.perform
+Use [Effect.Safe.perform]. [Effect.perform] may not function correctly on Js_of_ocaml
+|}]
+[%%expect.error {|
+Line 6, characters 6-7:
+6 |       r
+          ^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 (* A [match] effect clause uses legacy modes instead of inheriting an enclosing
@@ -343,11 +419,18 @@ let match_effect_clause_enclosing_local_return () =
   | effect Need_unit, k ->
       let (r @ local) = ref 2 in
       r
-[%%expect.error {|
+[%%expect.warn {|
 Line 3, characters 8-15:
 3 |   match perform Need_unit with
             ^^^^^^^
-Error: Unbound value "perform"
+Alert unsafe_effects: Stdlib.Effect.perform
+Use [Effect.Safe.perform]. [Effect.perform] may not function correctly on Js_of_ocaml
+|}]
+[%%expect.error {|
+Line 7, characters 6-7:
+7 |       r
+          ^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 (* A [try] body uses legacy modes instead of inheriting an enclosing local
@@ -393,11 +476,18 @@ let try_effect_clause_enclosing_local_return () =
   | effect Need_unit, k ->
       let (r @ local) = ref 7 in
       r
-[%%expect.error {|
+[%%expect.warn {|
 Line 4, characters 4-11:
 4 |     perform Need_unit;
         ^^^^^^^
-Error: Unbound value "perform"
+Alert unsafe_effects: Stdlib.Effect.perform
+Use [Effect.Safe.perform]. [Effect.perform] may not function correctly on Js_of_ocaml
+|}]
+[%%expect.error {|
+Line 9, characters 6-7:
+9 |       r
+          ^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 (* A [match] result must preserve an enclosing portable expectation while using
@@ -440,11 +530,8 @@ let match_body_internal_local () =
   with
   | n -> n
   | effect Need_unit, k -> continue k ()
-[%%expect.error {|
-Line 7, characters 27-35:
-7 |   | effect Need_unit, k -> continue k ()
-                               ^^^^^^^^
-Error: Unbound value "continue"
+[%%expect.type {|
+val match_body_internal_local : unit -> int
 |}]
 
 (* Can allocate local values inside a [try] body. *)
@@ -454,11 +541,8 @@ let try_body_internal_local () =
     !r
   with
   | effect Need_unit, k -> continue k ()
-[%%expect.error {|
-Line 6, characters 27-35:
-6 |   | effect Need_unit, k -> continue k ()
-                               ^^^^^^^^
-Error: Unbound value "continue"
+[%%expect.type {|
+val try_body_internal_local : unit -> int
 |}]
 
 (* Can allocate local values inside a [match] value clause. *)
@@ -468,11 +552,8 @@ let match_value_clause_internal_local () =
       let (r @ local) = ref n in
       !r
   | effect Need_unit, k -> continue k ()
-[%%expect.error {|
-Line 6, characters 27-35:
-6 |   | effect Need_unit, k -> continue k ()
-                               ^^^^^^^^
-Error: Unbound value "continue"
+[%%expect.type {|
+val match_value_clause_internal_local : unit -> int
 |}]
 
 (* Can allocate local values inside a [match] effect clause. *)
@@ -483,11 +564,15 @@ let match_effect_clause_internal_local () =
       let (r @ local) = ref 3 in
       ignore !r;
       continue k ()
-[%%expect.error {|
+[%%expect.warn {|
 Line 2, characters 8-15:
 2 |   match perform Need_unit with
             ^^^^^^^
-Error: Unbound value "perform"
+Alert unsafe_effects: Stdlib.Effect.perform
+Use [Effect.Safe.perform]. [Effect.perform] may not function correctly on Js_of_ocaml
+|}]
+[%%expect.type {|
+val match_effect_clause_internal_local : unit -> int
 |}]
 
 (* Can allocate local values inside a [try] exception clause. *)
@@ -497,11 +582,8 @@ let try_exception_clause_internal_local () =
       let (r @ local) = ref 4 in
       !r
   | effect Need_unit, k -> continue k ()
-[%%expect.error {|
-Line 6, characters 27-35:
-6 |   | effect Need_unit, k -> continue k ()
-                               ^^^^^^^^
-Error: Unbound value "continue"
+[%%expect.type {|
+val try_exception_clause_internal_local : unit -> int
 |}]
 
 (* Can allocate local values inside a [try] effect clause. *)
@@ -515,11 +597,15 @@ let try_effect_clause_internal_local () =
       let (r @ local) = ref 5 in
       ignore !r;
       continue k ()
-[%%expect.error {|
+[%%expect.warn {|
 Line 3, characters 4-11:
 3 |     perform Need_unit;
         ^^^^^^^
-Error: Unbound value "perform"
+Alert unsafe_effects: Stdlib.Effect.perform
+Use [Effect.Safe.perform]. [Effect.perform] may not function correctly on Js_of_ocaml
+|}]
+[%%expect.type {|
+val try_effect_clause_internal_local : unit -> int
 |}]
 
 (* A global value may be used in a handled [match] body. *)
@@ -528,11 +614,8 @@ let match_body_global_capture () =
   match !r with
   | n -> n
   | effect Need_unit, k -> continue k ()
-[%%expect.error {|
-Line 5, characters 27-35:
-5 |   | effect Need_unit, k -> continue k ()
-                               ^^^^^^^^
-Error: Unbound value "continue"
+[%%expect.type {|
+val match_body_global_capture : unit -> int
 |}]
 
 (* A global value may be used in handled [match] clauses. *)
@@ -543,17 +626,15 @@ let match_handler_global_capture () =
   | effect Need_unit, k ->
       ignore !r;
       continue k ()
-[%%expect.error {|
+[%%expect.warn {|
 Line 3, characters 8-15:
 3 |   match perform Need_unit with
             ^^^^^^^
-Error: Unbound value "perform"
+Alert unsafe_effects: Stdlib.Effect.perform
+Use [Effect.Safe.perform]. [Effect.perform] may not function correctly on Js_of_ocaml
 |}]
-[%%expect.warn {|
-Line 2, characters 6-7:
-2 |   let r = ref 7 in
-          ^
-Warning 26 [unused-var]: unused variable "r".
+[%%expect.type {|
+val match_handler_global_capture : unit -> int
 |}]
 
 (* A global value may be used in a handled [try] body. *)
@@ -561,11 +642,8 @@ let try_body_global_capture () =
   let r = ref 8 in
   try !r with
   | effect Need_unit, k -> continue k ()
-[%%expect.error {|
-Line 4, characters 27-35:
-4 |   | effect Need_unit, k -> continue k ()
-                               ^^^^^^^^
-Error: Unbound value "continue"
+[%%expect.type {|
+val try_body_global_capture : unit -> int
 |}]
 
 (* A global value may be used in handled [try] clauses. *)
@@ -579,17 +657,15 @@ let try_handler_global_capture () =
   | effect Need_unit, k ->
       ignore !r;
       continue k ()
-[%%expect.error {|
+[%%expect.warn {|
 Line 4, characters 4-11:
 4 |     perform Need_unit;
         ^^^^^^^
-Error: Unbound value "perform"
+Alert unsafe_effects: Stdlib.Effect.perform
+Use [Effect.Safe.perform]. [Effect.perform] may not function correctly on Js_of_ocaml
 |}]
-[%%expect.warn {|
-Line 2, characters 6-7:
-2 |   let r = ref 9 in
-          ^
-Warning 26 [unused-var]: unused variable "r".
+[%%expect.type {|
+val try_handler_global_capture : unit -> int
 |}]
 
 (* A [match] with effect cases forces the enclosing function to be
@@ -642,12 +718,6 @@ Error: The pattern match with effect cases is "nonportable"
        but is expected to be "portable"
          because it is used inside the function at lines 1-7, characters 51-6
          which is expected to be "portable".
-|}]
-[%%expect.warn {|
-Line 2, characters 6-7:
-2 |   let g () =
-          ^
-Warning 26 [unused-var]: unused variable "g".
 |}]
 
 (* The constraint also applies when the function's portability is an
@@ -715,20 +785,37 @@ let () =
   match perform Need_unit with
   | () -> ()
   | effect Need_unit, k -> use_stateless k
-[%%expect.error {|
+[%%expect.warn {|
 Line 2, characters 8-15:
 2 |   match perform Need_unit with
             ^^^^^^^
-Error: Unbound value "perform"
+Alert unsafe_effects: Stdlib.Effect.perform
+Use [Effect.Safe.perform]. [Effect.perform] may not function correctly on Js_of_ocaml
+|}]
+[%%expect.error {|
+Line 4, characters 41-42:
+4 |   | effect Need_unit, k -> use_stateless k
+                                             ^
+Error: This value is "stateful" but is expected to be "stateless".
 |}]
 
 (* An effect payload passed to [perform] must be uncontended. *)
 let contended_payload_to_perform (r @ contended) = perform (Payload r)
-[%%expect.error {|
+[%%expect.warn {|
 Line 1, characters 51-58:
 1 | let contended_payload_to_perform (r @ contended) = perform (Payload r)
                                                        ^^^^^^^
-Error: Unbound value "perform"
+Alert unsafe_effects: Stdlib.Effect.perform
+Use [Effect.Safe.perform]. [Effect.perform] may not function correctly on Js_of_ocaml
+|}]
+[%%expect.error {|
+Line 1, characters 68-69:
+1 | let contended_payload_to_perform (r @ contended) = perform (Payload r)
+                                                                        ^
+Error: This value is "contended"
+       but is expected to be "uncontended"
+         because it is contained (via constructor "Payload") in the value at line 1, characters 59-70
+         which is expected to be "uncontended".
 |}]
 
 (* A payload captured by an effect pattern is uncontended and read-write. *)
@@ -738,11 +825,15 @@ let write_captured_payload () =
   | effect (Payload r), k ->
       r := 1;
       continue k ()
-[%%expect.error {|
+[%%expect.warn {|
 Line 2, characters 8-15:
 2 |   match perform (Payload (ref 0)) with
             ^^^^^^^
-Error: Unbound value "perform"
+Alert unsafe_effects: Stdlib.Effect.perform
+Use [Effect.Safe.perform]. [Effect.perform] may not function correctly on Js_of_ocaml
+|}]
+[%%expect.type {|
+val write_captured_payload : unit -> unit
 |}]
 
 (* A contended value may cross the generated handler boundary. *)
@@ -752,11 +843,15 @@ let contended_crosses_handler_boundary (r @ contended) =
   | effect Need_unit, k ->
       use_contended r;
       continue k ()
-[%%expect.error {|
+[%%expect.warn {|
 Line 2, characters 8-15:
 2 |   match perform Need_unit with
             ^^^^^^^
-Error: Unbound value "perform"
+Alert unsafe_effects: Stdlib.Effect.perform
+Use [Effect.Safe.perform]. [Effect.perform] may not function correctly on Js_of_ocaml
+|}]
+[%%expect.type {|
+val contended_crosses_handler_boundary : 'a @ contended -> unit
 |}]
 
 (* The continuation may be used as uncontended. *)
@@ -766,20 +861,34 @@ let k_is_uncontended () =
   | effect Need_unit, k ->
       use_uncontended k;
       continue k ()
-[%%expect.error {|
+[%%expect.warn {|
 Line 2, characters 8-15:
 2 |   match perform Need_unit with
             ^^^^^^^
-Error: Unbound value "perform"
+Alert unsafe_effects: Stdlib.Effect.perform
+Use [Effect.Safe.perform]. [Effect.perform] may not function correctly on Js_of_ocaml
+|}]
+[%%expect.type {|
+val k_is_uncontended : unit -> unit
 |}]
 
 (* An effect payload passed to [perform] must be read-write. *)
 let immutable_payload_to_perform (r @ immutable) = perform (Payload r)
-[%%expect.error {|
+[%%expect.warn {|
 Line 1, characters 51-58:
 1 | let immutable_payload_to_perform (r @ immutable) = perform (Payload r)
                                                        ^^^^^^^
-Error: Unbound value "perform"
+Alert unsafe_effects: Stdlib.Effect.perform
+Use [Effect.Safe.perform]. [Effect.perform] may not function correctly on Js_of_ocaml
+|}]
+[%%expect.error {|
+Line 1, characters 68-69:
+1 | let immutable_payload_to_perform (r @ immutable) = perform (Payload r)
+                                                                        ^
+Error: This value is "immutable"
+       but is expected to be "read_write"
+         because it is contained (via constructor "Payload") in the value at line 1, characters 59-70
+         which is expected to be "read_write".
 |}]
 
 (* An immutable value may cross the generated handler boundary. *)
@@ -789,11 +898,15 @@ let immutable_crosses_handler_boundary (r @ immutable) =
   | effect Need_unit, k ->
       use_immutable r;
       continue k ()
-[%%expect.error {|
+[%%expect.warn {|
 Line 2, characters 8-15:
 2 |   match perform Need_unit with
             ^^^^^^^
-Error: Unbound value "perform"
+Alert unsafe_effects: Stdlib.Effect.perform
+Use [Effect.Safe.perform]. [Effect.perform] may not function correctly on Js_of_ocaml
+|}]
+[%%expect.type {|
+val immutable_crosses_handler_boundary : 'a @ immutable -> unit
 |}]
 
 (* The continuation may be used as read-write. *)
@@ -803,9 +916,13 @@ let k_is_read_write () =
   | effect Need_unit, k ->
       use_read_write k;
       continue k ()
-[%%expect.error {|
+[%%expect.warn {|
 Line 2, characters 8-15:
 2 |   match perform Need_unit with
             ^^^^^^^
-Error: Unbound value "perform"
+Alert unsafe_effects: Stdlib.Effect.perform
+Use [Effect.Safe.perform]. [Effect.perform] may not function correctly on Js_of_ocaml
+|}]
+[%%expect.type {|
+val k_is_read_write : unit -> unit
 |}]

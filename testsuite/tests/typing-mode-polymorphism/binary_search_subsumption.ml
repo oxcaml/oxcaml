@@ -15,7 +15,6 @@ module type S = sig
     -> int option
 end
 [%%expect.type {|
-
 module type S =
   sig
     val binary_search :

@@ -16,7 +16,6 @@ end
 type _ response =
  | C : #a t response;;
 [%%expect.type {|
-
 type +'a t
 class type a = object method b : b end
 and b = object method a : a end

@@ -10,7 +10,6 @@
 type r = { a : int64_u; b : string }
 type s = { a : int; b : string }
 [%%expect.type {|
-
 type r = { a : int64_u; b : string; }
 type s = { a : int; b : string; }
 |}]

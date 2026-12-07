@@ -10,7 +10,6 @@
 
 type t = C of float#;;
 [%%expect.type {|
-
 type t = C of float#
 |}];;
 

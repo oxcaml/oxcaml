@@ -6,7 +6,6 @@
 
 let use_portable (_ @ portable) = ()
 [%%expect.type {|
-
 val use_portable : 'a @ portable -> unit
 |}]
 
@@ -106,9 +105,7 @@ module F (M : S @ portable) @ portable = struct
     let () = use_portable g
 end
 [%%expect.type {|
-module F :
-  functor (M : S @ portable) -> sig val g : unit -> unit end @ portable @@
-  stateless
+module F : functor (M : S @ portable) -> sig val g : unit -> unit end
 |}]
 
 (* ..and as a result, the following is mode error *)
@@ -120,8 +117,11 @@ module M : sig val f : unit -> unit end @@ stateless
 |}]
 
 module _ @ portable = F(M)
-[%%expect.type {|
-
+[%%expect.error {|
+Line 1, characters 22-26:
+1 | module _ @ portable = F(M)
+                          ^^^^
+Error: The module is "nonportable" but is expected to be "portable".
 |}]
 
 (* To avoid zapping, explicitly annotate the functor type like below. *)
@@ -131,12 +131,12 @@ module F : S @ portable -> T @ portable = functor (M : S @ portable) -> struct
     let () = use_portable g
 end
 [%%expect.type {|
-module F : S @ portable -> T @ portable @@ stateless
+module F : S @ portable -> T @ portable
 |}]
 
 module M' @ portable = F(M)
 [%%expect.type {|
-module M' : sig val g : unit -> unit end
+module M' : sig val g : unit -> unit end @@ portable
 |}]
 
 (* Alternatively, define the functor and the use-sites in a structure.
@@ -152,16 +152,14 @@ module Workaround :
   sig
     module F :
       functor (M : S @ portable) -> sig val g : unit -> unit end @ portable
+      @@ stateless nonportable
     module M' : sig val g : unit -> unit end
-  end
+  end @@ portable
 |}]
 
 let () =
     let module M' @ portable = F (M) in
     use_portable M'.g
-[%%expect.type {|
-
-|}]
 
 module M = struct
     let f () = ()
@@ -176,9 +174,6 @@ However, F only needs the item [f], which is portable. *)
 let () =
     let module M' = F (M) in
     ()
-[%%expect.type {|
-
-|}]
 
 module M = struct
     let f = let r = ref 42 in fun () -> r := 24; ()
@@ -201,7 +196,7 @@ Error: Modules do not match: sig val f : unit -> unit end @ nonportable
      is not included in
        val f : unit -> unit (* in a structure at portable *)
      The first is "nonportable"
-       because it contains a usage (of the value "r" at line 2, characters 40-41)
+       because it contains a usage (of the value "r" at line 6, characters 40-41)
        which is expected to be "uncontended".
      However, the second is "portable".
 |}]
@@ -215,9 +210,6 @@ let () =
     end in
     let module M = F () in
     use_portable M.f
-[%%expect.type {|
-
-|}]
 
 (* testing include functor in signature *)
 module type FT = S @ portable -> T @ portable
@@ -227,9 +219,9 @@ module type U = sig
     include functor FT
 end
 [%%expect.error {|
-Line 5, characters 20-22:
-5 |     include functor FT
-                        ^^
+Line 15, characters 20-22:
+15 |     include functor FT
+                         ^^
 Error: Signature mismatch in included functor's parameter:
        Values do not match:
          val f : unit -> unit (* in a structure at nonportable *)
@@ -339,12 +331,6 @@ Error: This value is "local" but is expected to be "global".
 Hint: This is a partial application
       Adding 1 more argument will make the value non-local
 |}]
-[%%expect.warn {|
-Line 2, characters 7-9:
-2 |   let (k' @ global) = k () in
-           ^^
-Warning 26 [unused-var]: unused variable "k'".
-|}]
 
 (* However, for [f : (A -> (B -> C) @ mode1) @ mode2], we presume that [f]
    itself returns a new closure at [mode1]. *)
@@ -379,17 +365,14 @@ let () =
   let (f @ stateful) () @ stateless = fun () -> () in
   let (_f @ stateless) = f () in
   ()
-[%%expect.type {|
-
-|}]
 
 let () =
   let (f @ stateful) : (unit -> unit -> unit) = fun () () -> () in
   let (_f @ stateless) = f () in
   ()
 [%%expect.error {|
-Line 3, characters 25-29:
-3 |   let (_f @ stateless) = f () in
+Line 8, characters 25-29:
+8 |   let (_f @ stateless) = f () in
                              ^^^^
 Error: This value is "stateful" but is expected to be "stateless".
 |}]
@@ -447,12 +430,6 @@ Line 2, characters 28-40:
                                 ^^^^^^^^^^^^
 Error: This value is "stateful" but is expected to be "stateless".
 |}]
-[%%expect.warn {|
-Line 2, characters 7-12:
-2 |   let (f_app @ stateless) = f_stateful x in
-           ^^^^^
-Warning 26 [unused-var]: unused variable "f_app".
-|}]
 
 module F_stateful_app (M : S @ stateful) = struct
   module (F_app @ stateless) = F (M)
@@ -489,12 +466,6 @@ Line 3, characters 29-34:
                                  ^^^^^
 Error: This value is "stateful" but is expected to be "stateless".
 |}]
-[%%expect.warn {|
-Line 3, characters 7-13:
-3 |   let (f_app' @ stateless) = f_app in
-           ^^^^^^
-Warning 26 [unused-var]: unused variable "f_app'".
-|}]
 
 module F_stateful_app2 (M : S @ stateful) = struct
   module F_app = F (M)
@@ -524,7 +495,7 @@ Error: Signature mismatch:
 
 let f_read_write (x @ read_write) () = ()
 [%%expect.type {|
-val f_read_write : 'a @ stateless -> (unit -> unit) @ stateless
+val f_read_write : 'a -> unit -> unit
 |}]
 
 module F (M : S @ read_write) () = struct end
@@ -535,8 +506,11 @@ module F : functor (M : S) () -> sig end @@ stateless
 let f_read_write_app (x @ read_write) =
   let (f_app @ stateless) = f_read_write x in
   f_app ()
-[%%expect.type {|
-val f_read_write_app : 'a @ stateless -> unit
+[%%expect.error {|
+Line 2, characters 28-42:
+2 |   let (f_app @ stateless) = f_read_write x in
+                                ^^^^^^^^^^^^^^
+Error: This value is "stateful" but is expected to be "stateless".
 |}]
 
 module F_read_write_app (M : S @ read_write) = struct
@@ -568,8 +542,11 @@ let f_read_write_app2 (x @ read_write) =
   let f_app = f_read_write x in
   let (f_app' @ stateless) = f_app in
   f_app' ()
-[%%expect.type {|
-val f_read_write_app2 : 'a @ stateless -> unit
+[%%expect.error {|
+Line 3, characters 29-34:
+3 |   let (f_app' @ stateless) = f_app in
+                                 ^^^^^
+Error: This value is "stateful" but is expected to be "stateless".
 |}]
 
 module F_read_write_app2 (M : S @ read_write) = struct
@@ -638,7 +615,8 @@ val f1_flip :
 module F1_flip (M2 : S @ stateless) (M1 : S @ read_write) = F1 (M1) (M2)
 [%%expect.type {|
 module F1_flip :
-  functor (M2 : S @ stateless) (M1 : S) (M3 : S @ stateless) -> sig end
+  functor (M2 : S @ stateless) (M1 : S) (M3 : S @ stateless) -> sig end @@
+  stateless
 |}]
 
 (* This example explains why we need the stricter partial application
@@ -654,12 +632,6 @@ Line 3, characters 31-40:
 3 |   let (f1_app_2 @ stateless) = f1_app x2 in
                                    ^^^^^^^^^
 Error: This value is "stateful" but is expected to be "stateless".
-|}]
-[%%expect.warn {|
-Line 3, characters 7-15:
-3 |   let (f1_app_2 @ stateless) = f1_app x2 in
-           ^^^^^^^^
-Warning 26 [unused-var]: unused variable "f1_app_2".
 |}]
 
 module A (M1 : S @ read_write) (M2 : S @ stateless) (M3 : S @ stateless) = struct
@@ -687,7 +659,8 @@ module F2 (M1 : S @ stateless) (M2 : S @ read_write) (M3 : S @ stateless) = stru
 end
 [%%expect.type {|
 module F2 :
-  functor (M1 : S @ stateless) (M2 : S) (M3 : S @ stateless) -> sig end
+  functor (M1 : S @ stateless) (M2 : S) (M3 : S @ stateless) -> sig end @@
+  stateless
 |}]
 
 let f3 (x1 @ stateless) (x2 @ stateless) (x3 @ stateful) =
@@ -704,7 +677,8 @@ module F3 (M1 : S @ stateless) (M2 : S @ stateless) (M3 : S @ read_write) = stru
 end
 [%%expect.type {|
 module F3 :
-  functor (M1 : S @ stateless) (M2 : S @ stateless) (M3 : S) -> sig end
+  functor (M1 : S @ stateless) (M2 : S @ stateless) (M3 : S) -> sig end @@
+  stateless
 |}]
 
 let test1 (_x @ stateful) : (unit -> unit) @ stateless = fun () -> ()
@@ -715,7 +689,7 @@ val test1 : 'a -> (unit -> unit) @ stateless
 module F1 (M1 : S @ stateful) : (functor () -> sig end) @ stateless =
   functor () -> struct end
 [%%expect.type {|
-module F1 : functor (M1 : S) () -> sig end
+module F1 : functor (M1 : S) () -> sig end @@ stateless
 |}]
 
 let test2 (x @ stateful) : (unit -> unit) @ stateless =
@@ -1142,7 +1116,7 @@ end
 [%%expect.type {|
 module type SigWithModalFunctor1 =
   sig module F : S @ portable -> S @ portable @@ portable end
-module TestModalFunctor1 : SigWithModalFunctor1
+module TestModalFunctor1 : SigWithModalFunctor1 @@ stateless
 |}]
 
 (* Test 2: `module F : ... @@ portable` syntax - modality at end *)
@@ -1156,7 +1130,7 @@ end
 [%%expect.type {|
 module type SigWithModalFunctor2 =
   sig module F : S @ portable -> S @ portable @@ portable end
-module TestModalFunctor2 : SigWithModalFunctor2
+module TestModalFunctor2 : SigWithModalFunctor2 @@ stateless
 |}]
 
 (* Test 3: When a functor has @@ portable, it can be accessed as portable
@@ -1210,7 +1184,8 @@ module type SigWithModalFunctor3 =
   sig module F : S @ portable -> S @ portable @@ portable end
 module type SigWithFunctorNoModal =
   sig module F : S @ portable -> S @ portable end
-module F : functor (M : SigWithModalFunctor3) -> SigWithFunctorNoModal
+module F : functor (M : SigWithModalFunctor3) -> SigWithFunctorNoModal @@
+  stateless
 |}]
 
 module F (M : SigWithFunctorNoModal) = (M : SigWithModalFunctor3)

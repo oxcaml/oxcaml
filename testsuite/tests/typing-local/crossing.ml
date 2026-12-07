@@ -12,7 +12,6 @@ type ('a, 'b) foo0 = {
 }
 type foo = (int, string) foo0
 [%%expect.type {|
-
 type ('a, 'b) bar0 = Bar0 of 'a * 'b
 type bar = (int, string) bar0
 type ('a, 'b) foo0 = { x : 'a; y : 'b; }
@@ -383,7 +382,7 @@ let f (type a) (x : a t_gadt) (y : a) =
 [%%expect.type {|
 type _ t_gadt = Int : int t_gadt
 type 'a t_rec = { fld : 'a; }
-val f : 'a t_gadt -> ('a -> 'a) @ local
+val f : 'a t_gadt -> 'a -> 'a
 |}]
 
 (* Mode crossing in coercing arrow types *)
@@ -416,12 +415,12 @@ Error: The value "foo" has type "int -> int"
 
 let _ = bar (foo :> int @ local -> int)
 [%%expect.type {|
-
+- : int
 |}]
 
 let _ = bar (foo : int -> int :> int @ local -> int)
 [%%expect.type {|
-
+- : int
 |}]
 
 (* Only the RHS type of :> is looked at for mode crossing *)

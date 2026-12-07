@@ -17,7 +17,6 @@ type ('a : value mod many) require_many
 type ('a : value mod non_null) require_nonnull
 type ('a : value mod external_) require_external
 [%%expect.type {|
-
 val use_global : 'a -> unit
 val use_unique : 'a @ unique -> unit
 val use_uncontended : 'a -> unit

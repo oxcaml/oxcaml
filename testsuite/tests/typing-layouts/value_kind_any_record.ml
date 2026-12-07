@@ -6,7 +6,6 @@
 
 type ('a : any) t = { x : 'a; y : int }
 [%%expect.type {|
-
 type ('a : any) t = { x : 'a; y : int; }
 |}]
 

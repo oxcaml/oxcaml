@@ -5,7 +5,6 @@
 
 type t : immediate with string
 [%%expect.type {|
-
 type t : immutable_data non_pointer
 |}]
 

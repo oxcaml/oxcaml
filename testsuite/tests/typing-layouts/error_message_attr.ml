@@ -6,14 +6,8 @@
 [@@@oxpect.stop_after "typing"]
 
 module Float_u = Stdlib_upstream_compatible.Float_u
-[%%expect.error {|
-Line 3, characters 17-43:
-3 | module Float_u = Stdlib_upstream_compatible.Float_u
-                     ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Unbound module "Stdlib_upstream_compatible"
-|}]
 [%%expect.type {|
-
+module Float_u = Stdlib_upstream_compatible.Float_u
 |}]
 
 (* Needs a string payload *)
@@ -77,11 +71,15 @@ let f x =
   ignore ((x : (_ : value)[@error_message "Custom message"]));
   Float_u.to_float x
 [%%expect.error {|
-Line 3, characters 2-9:
+Line 3, characters 19-20:
 3 |   Float_u.to_float x
-      ^^^^^^^
-Error: Unbound module "Float_u"
-Hint:    Did you mean "Float"?
+                       ^
+Error: The value "x" has type "('a : value)"
+       but an expression was expected of type "Float_u.t" = "float#"
+       The layout of Float_u.t is float64.
+       But the layout of Float_u.t must be a value layout
+         because of the annotation on the wildcard _ at line 2, characters 15-26.
+         Custom message
 |}]
 
 (* Ltyp_var { name = Some name; layout } case *)

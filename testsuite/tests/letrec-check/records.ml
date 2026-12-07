@@ -4,7 +4,6 @@
 [@@@oxpect.stop_after "typing"]
 type t = { x : int; self : t };;
 [%%expect.type {|
-
 type t = { x : int; self : t; }
 |}];;
 

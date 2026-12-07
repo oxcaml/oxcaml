@@ -16,7 +16,6 @@ type t_value : value
 type t_immediate : immediate;;
 type t_any : any;;
 [%%expect.type {|
-
 type t_value
 type t_immediate : immediate
 type t_any : any

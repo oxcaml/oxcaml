@@ -10,9 +10,6 @@ Line 3, characters 15-17:
                    ^^
 Error: The type variable "'a" is unbound in this type declaration.
 |}]
-[%%expect.type {|
-
-|}]
 
 type record = { contents: 'a }
 [%%expect.error {|

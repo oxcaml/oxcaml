@@ -15,7 +15,6 @@ module M = F(struct type t end);;
 
 module type S = module type of M;;
 [%%expect.type {|
-
 module F :
   functor (X : sig type t end) ->
     sig type x = X.t type y = X.t type t = E of x type u = t = E of y end
@@ -85,7 +84,7 @@ cast eq 3;;
 Line 1, characters 0-58:
 1 | module rec M1 : S with type x = int and type y = bool = M1;;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: This variant or record definition does not match that of type "M1/2.t"
+Error: This variant or record definition does not match that of type "M1.t"
        Constructors do not match:
          "E of (M1.x, M1.x) eq"
        is not the same as:

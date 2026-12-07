@@ -15,6 +15,9 @@
 
 (* Some predefined numbers have unboxed versions, accessible with [#]. *)
 type float_u : float64 = float#
+[%%expect.type {|
+type float_u = float#
+|}]
 
 type unit_u : void mod everything = unit#
 
@@ -23,11 +26,20 @@ module Float = struct
   type t = float
 end
 type t = Float.t#
+[%%expect.type {|
+type unit_u = unit#
+module Float : sig type t = float end
+type t = Float.t#
+|}]
 
 module Unit = struct
   type t = unit
 end
 type t = Unit.t#
+[%%expect.type {|
+module Unit : sig type t = unit end
+type t = Unit.t#
+|}]
 
 (* ...but not if the alias is abstract. *)
 module Float : sig
@@ -35,11 +47,14 @@ module Float : sig
 end = struct
   type t = float
 end
+[%%expect.type {|
+module Float : sig type t end
+|}]
 type bad = Float.t#
 [%%expect.error {|
-Line 34, characters 11-19:
-34 | type bad = Float.t#
-                ^^^^^^^^
+Line 1, characters 11-19:
+1 | type bad = Float.t#
+               ^^^^^^^^
 Error: The type "Float.t" has no unboxed version.
 |}]
 
@@ -48,41 +63,65 @@ module Unit : sig
 end = struct
   type t = unit
 end
+[%%expect.type {|
+module Unit : sig type t end
+|}]
 
 (* The alias can also have type parameters. *)
 type f : float64 = unit ff#
 and 'a ff = float
+[%%expect.type {|
+type f = unit ff#
+and 'a ff = float
+|}]
 
 type u : void = string uu#
 and 'a uu = unit
+[%%expect.type {|
+type u = string uu#
+and 'a uu = unit
+|}]
 
 (* If a type with an unboxed version is shadowed by another, [#]
    also points to the new type. *)
 type float = int
 type t : untagged_immediate = float#
+[%%expect.type {|
+type float = int
+type t = float#
+|}]
 
 (* And if the type is shadowed by a type without an unboxed version,
    it's an error to reference the unboxed version. *)
 type float
 type bad = float#
 [%%expect.error {|
-Line 22, characters 11-17:
-22 | type bad = float#
-                ^^^^^^
+Line 2, characters 11-17:
+2 | type bad = float#
+               ^^^^^^
 Error: The type "float" has no unboxed version.
+|}]
+[%%expect.type {|
+type float
 |}]
 
 (* Restore float *)
 type float = unit ff
+[%%expect.type {|
+type float = unit ff
+|}]
 
 (* Same as previous test, except the type doing the shadowing has a manifest *)
 type float = string
 type bad = float#
 [%%expect.error {|
-Line 5, characters 11-17:
-5 | type bad = float#
+Line 2, characters 11-17:
+2 | type bad = float#
                ^^^^^^
 Error: The type "float" has no unboxed version.
+|}]
+[%%expect.type {|
+type float = string
 |}]
 
 type bad = non_existent#
@@ -95,16 +134,23 @@ Error: Unbound type constructor "non_existent"
 
 (* Restore float for future tests *)
 type float = unit ff
+[%%expect.type {|
+type float = unit ff
+|}]
 
 (* Hash versions are propagated through constraints *)
 
 type 'a t  = 'a constraint 'a = float
 type fh = float t#
+[%%expect.type {|
+type 'a t = 'a constraint 'a = float
+type fh = float t#
+|}]
 
 type bad = int t#
 [%%expect.error {|
-Line 8, characters 11-14:
-8 | type bad = int t#
+Line 1, characters 11-14:
+1 | type bad = int t#
                ^^^
 Error: This type "int" should be an instance of type "float/1" = "float/2"
        Line 1, characters 0-20:
@@ -115,6 +161,10 @@ Error: This type "int" should be an instance of type "float/1" = "float/2"
 
 type 'a t = float as 'a
 type fh = float t#
+[%%expect.type {|
+type 'a t = 'a constraint 'a = float
+type fh = float t#
+|}]
 
 (* Unboxed versions are even propagated through type equations *)
 type 'a rep = Float : float rep
@@ -122,6 +172,10 @@ let f (type a) (x : a rep) =
     match x with
     | Float ->
       let module M = struct type t = a# end in 0;;
+[%%expect.type {|
+type 'a rep = Float : float rep
+val f : 'a rep -> int
+|}]
 
 (***********************************)
 (* Implicit unboxed records basics *)
@@ -130,23 +184,42 @@ let f (type a) (x : a rep) =
    records *)
 type r = { i : int ; s : string }
 type u : immediate & value = r#
+[%%expect.type {|
+type r = { i : int; s : string; }
+type u = r#
+|}]
 type r = { s : string ; f : float# }
 type u = r#
+[%%expect.type {|
+type r = { s : string; f : float#; }
+type u = r#
+|}]
 type r = { f : float#; si : #(string * int64) }
 type u = r#
+[%%expect.type {|
+type r = { f : float#; si : #(string * int64); }
+type u = r#
+|}]
 
 type ('a : float64) t = { i : 'a ; j : 'a }
 type floatu_t : float64 & float64 = float# t#
+[%%expect.type {|
+type ('a : float64) t = { i : 'a; j : 'a; }
+type floatu_t = float# t#
+|}]
 
 (* But not float, mixed float/float#, or [@@unboxed] records *)
 type r = { f : float ; f2 : float }
 type bad = r#
 [%%expect.error {|
-Line 28, characters 11-13:
-28 | type bad = r#
-                ^^
+Line 2, characters 11-13:
+2 | type bad = r#
+               ^^
 Error: The type "r" has no unboxed version.
 Hint: Float records don't get unboxed versions.
+|}]
+[%%expect.type {|
+type r = { f : float; f2 : float; }
 |}]
 type r = { f : float ; f2 : float# } [@@flatten_floats]
 type bad = r#
@@ -157,6 +230,9 @@ Line 2, characters 11-13:
 Error: The type "r" has no unboxed version.
 Hint: Records with [@@flatten_floats] don't get unboxed versions.
 |}]
+[%%expect.type {|
+type r = { f : float; f2 : float#; }
+|}]
 type r = { i : int } [@@unboxed]
 type bad = r#
 [%%expect.error {|
@@ -165,6 +241,9 @@ Line 2, characters 11-13:
                ^^
 Error: The type "r" has no unboxed version.
 Hint: [@@unboxed] records don't get unboxed versions.
+|}]
+[%%expect.type {|
+type r = { i : int; } [@@unboxed]
 |}]
 type ('a : float64) t = { i : 'a ; j : 'a }
 [@@represent_as_float_array]
@@ -176,41 +255,63 @@ Line 3, characters 42-44:
 Error: The type "t" has no unboxed version.
 Hint: Float records don't get unboxed versions.
 |}]
+[%%expect.type {|
+type ('a : float64) t = { i : 'a; j : 'a; }
+|}]
 
 (* A type can get an unboxed version from both the manifest and kind *)
 type r = { i : int ; s : string }
 type r2 = r = { i : int ; s : string }
 let id : r# -> r2# = fun x -> x
+[%%expect.type {|
+type r = { i : int; s : string; }
+type r2 = r = { i : int; s : string; }
+val id : r# -> r2#
+|}]
 
 (* The alias above was necessary for [id] to typecheck: *)
 type r = { i : int ; s : string }
 type r2 = { i : int ; s : string }
 let bad_id : r# -> r2# = fun x -> x
 [%%expect.error {|
-Line 8, characters 34-35:
-8 | let bad_id : r# -> r2# = fun x -> x
+Line 3, characters 34-35:
+3 | let bad_id : r# -> r2# = fun x -> x
                                       ^
 Error: The value "x" has type "r#" but an expression was expected of type "r2#"
+|}]
+[%%expect.type {|
+type r = { i : int; s : string; }
+type r2 = { i : int; s : string; }
 |}]
 
 (* Mutable fields imply modalities, which the unboxed version inherits *)
 type r = { i : int ; mutable s : string }
 type u = r# = #{ i : int ; mutable s : string @@ global many aliased unyielding dynamic }
+[%%expect.type {|
+type r = { i : int; mutable s : string; }
+type u = r# = #{ i : int; mutable s : string; }
+|}]
 
 (* [mutable] on an unboxed record label implies the same modalities, so they
    agree with those of the unboxed version and needn't be written *)
 type u = r# = #{ i : int ; mutable s : string }
+[%%expect.type {|
+type u = r# = #{ i : int; mutable s : string; }
+|}]
 
 (* Unboxed versions of records with mutable fields are invariant *)
 type 'a r = { mutable x : 'a; y : int }
 type +'a t_bad_co = 'a r#
 [%%expect.error {|
-Line 10, characters 0-25:
-10 | type +'a t_bad_co = 'a r#
-     ^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 2, characters 0-25:
+2 | type +'a t_bad_co = 'a r#
+    ^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be covariant,
        but it is invariant.
+|}]
+[%%expect.type {|
+type 'a r = { mutable x : 'a; y : int; }
 |}]
 
 type -'a t_bad_contra = 'a r#
@@ -224,13 +325,24 @@ Error: In this definition, expected parameter variances are not satisfied.
 |}]
 
 type !'a t_inv = 'a r#
+[%%expect.type {|
+type 'a t_inv = 'a r#
+|}]
 
 (* As for boxed records, only parameters in mutable fields are invariant *)
 type 'a mut_isn't_param = { mutable x : int; y : 'a }
 type +'a t_ok_co = 'a mut_isn't_param#
+[%%expect.type {|
+type 'a mut_isn't_param = { mutable x : int; y : 'a; }
+type 'a t_ok_co = 'a mut_isn't_param#
+|}]
 
 type 'a param_isn't_mut = { x : 'a; y : int }
 type +'a t = 'a param_isn't_mut#
+[%%expect.type {|
+type 'a param_isn't_mut = { x : 'a; y : int; }
+type 'a t = 'a param_isn't_mut#
+|}]
 
 (*******************)
 (* Type parameters *)
@@ -241,23 +353,43 @@ and stu = string t#
 and it = int t
 and st = string t
 and ith = it#
+[%%expect.type {|
+type 'a t = float
+and itu = int t#
+and stu = string t#
+and it = int t
+and st = string t
+and ith = it#
+|}]
 
 
 let id : itu -> float# = fun x -> x
+[%%expect.type {|
+val id : itu -> float#
+|}]
 
 let id : itu -> stu = fun x -> x
+[%%expect.type {|
+val id : itu -> stu
+|}]
 
 let id : it# -> st# = fun x -> x
+[%%expect.type {|
+val id : it# -> st#
+|}]
 
 let id : itu -> it# = fun x -> x
+[%%expect.type {|
+val id : itu -> it#
+|}]
 
 (* CR layouts v7.2: "float/2#" makes sense with the view of [#] as an operator,
    but we may aesthetically prefer "float#/2". *)
 let bad : itu -> int# = fun x -> x
 [%%expect.error {|
-Line 31, characters 33-34:
-31 | let bad : itu -> int# = fun x -> x
-                                      ^
+Line 1, characters 33-34:
+1 | let bad : itu -> int# = fun x -> x
+                                     ^
 Error: The value "x" has type "itu" = "float/2#"
        but an expression was expected of type "int#"
        Line 1, characters 0-20:
@@ -325,6 +457,10 @@ Line 3, characters 11-13:
                ^^
 Error: The type "a" has no unboxed version.
 |}]
+[%%expect.type {|
+type a = b
+and b = string
+|}]
 
 (* Recursive modules *)
 
@@ -338,6 +474,10 @@ and M2 : sig
 end = struct
   type t = float
 end
+[%%expect.type {|
+module rec M : sig type t = M2.t# end
+and M2 : sig type t = float end
+|}]
 
 module rec Bad1 : sig
   type t = Bad2.t#
@@ -350,9 +490,9 @@ end = struct
   type t = string
 end
 [%%expect.error {|
-Line 13, characters 11-18:
-13 |   type t = Bad2.t#
-                ^^^^^^^
+Line 2, characters 11-18:
+2 |   type t = Bad2.t#
+               ^^^^^^^
 Error: The type "Bad2.t" has no unboxed version.
 |}]
 
@@ -376,27 +516,48 @@ Error: The type "Bad2.t" has no unboxed version.
 (* Implicit unboxed records *)
 
 type ('a : value & float64) t
+[%%expect.type {|
+type ('a : value & float64) t
+|}]
 
 type s = r#
 and r = {x:int; y:float}
+[%%expect.type {|
+type s = r#
+and r = { x : int; y : float; }
+|}]
 
 
 type s = q
 and r = {x:int; y:float}
 and q = r#
+[%%expect.type {|
+type s = q
+and r = { x : int; y : float; }
+and q = r#
+|}]
 
 type u = r# t
 and r = {x:int; y:float#}
+[%%expect.type {|
+type u = r# t
+and r = { x : int; y : float#; }
+|}]
 type s = u t
 and r = {x:int; y:float#}
 and u = r#
+[%%expect.type {|
+type s = u t
+and r = { x : int; y : float#; }
+and u = r#
+|}]
 
 type s_bad = r# t
 and r = {x:int; y:bool}
 [%%expect.error {|
-Line 18, characters 0-23:
-18 | and r = {x:int; y:bool}
-     ^^^^^^^^^^^^^^^^^^^^^^^
+Line 2, characters 0-23:
+2 | and r = {x:int; y:bool}
+    ^^^^^^^^^^^^^^^^^^^^^^^
 Error:
        The layout of r# is value non_pointer & value non_pointer
          because it is an unboxed record.
@@ -431,12 +592,16 @@ and M2 : sig
 end = struct
   type t = { f : float }
 end
+[%%expect.type {|
+module rec M : sig type t = M2.t end
+and M2 : sig type t = { f : float; } end
+|}]
 
 type bad = M.t#
 [%%expect.error {|
-Line 12, characters 11-15:
-12 | type bad = M.t#
-                ^^^^
+Line 1, characters 11-15:
+1 | type bad = M.t#
+               ^^^^
 Error: The type "M.t" has no unboxed version.
 |}]
 
@@ -456,9 +621,16 @@ Error: The type abbreviation "t" is cyclic:
 module M = struct
   type f = float
 end
+[%%expect.type {|
+module M : sig type f = float end
+|}]
 
 include M
 type t : float64 = f#
+[%%expect.type {|
+type f = float
+type t = f#
+|}]
 
 module Bad = struct
   module M = struct
@@ -469,9 +641,9 @@ module Bad = struct
   type bad = float#
 end
 [%%expect.error {|
-Line 14, characters 13-19:
-14 |   type bad = float#
-                  ^^^^^^
+Line 7, characters 13-19:
+7 |   type bad = float#
+                 ^^^^^^
 Error: The type "float" has no unboxed version.
 |}]
 
@@ -481,21 +653,27 @@ Error: The type "float" has no unboxed version.
 module type S = sig
   type t = { foo : int }
 end
+[%%expect.type {|
+module type S = sig type t = { foo : int; } end
+|}]
 
 (* Shadowing a boxed record type also shadows the ghost unboxed record type *)
 module type Shadowed = sig
   include S
   type t
 end
+[%%expect.type {|
+module type Shadowed = sig type t end
+|}]
 
 (* ...so we can't reference the derived type... *)
 module M(Shadowed : Shadowed) = struct
   type t = Shadowed.t#
 end
 [%%expect.error {|
-Line 13, characters 11-22:
-13 |   type t = Shadowed.t#
-                ^^^^^^^^^^^
+Line 2, characters 11-22:
+2 |   type t = Shadowed.t#
+               ^^^^^^^^^^^
 Error: The type "Shadowed.t" has no unboxed version.
 |}]
 
@@ -521,11 +699,18 @@ module type S = sig
     type t = u
   end
 end with type t = float
+[%%expect.type {|
+module type S =
+  sig type u = t and t = float module N : sig type t = u end end
+|}]
 
 module F(M : S) = struct
   let id : float# -> M.u# = fun x -> x
   let id : float# -> M.N.t# = fun x -> x
 end
+[%%expect.type {|
+module F : functor (M : S) -> sig val id : float# -> M.N.t# end
+|}]
 
 (******************************************************)
 (* With type constraints for implicit unboxed records *)
@@ -537,8 +722,17 @@ module type S = sig
 end
 
 type t' = { i : int }
+[%%expect.type {|
+module type S =
+  sig type t = { i : int; } val dummy : int val f : t# -> t# end
+type t' = { i : int; }
+|}]
 
 module type S' = S with type t = t'
+[%%expect.type {|
+module type S' =
+  sig type t = t' = { i : int; } val dummy : int val f : t# -> t# end
+|}]
 
 type t = { i : int ; j : int }
 
@@ -553,11 +747,20 @@ struct
   let f : t -> M.t = fun x -> x
   let f : t# -> M.t# = fun x -> x
 end
+[%%expect.type {|
+type t = { i : int; j : int; }
+module Check_constraints :
+  functor (M : sig type t = t = { i : int; j : int; } end) ->
+    sig val f : t# -> M.t# end
+|}]
 
 module type S = sig
   type t = float
   type u = t#
 end with type t := float
+[%%expect.type {|
+module type S = sig type u = float# end
+|}]
 
 (* Make sure that [with type] doesn't remove an existing kind *)
 type orig = { i : int }
@@ -567,25 +770,10 @@ end with type t = orig = struct
   type t = orig = { i : int }
 end
 type t = Config.t = { i : int }
-[%%expect.error {|
-Line 54, characters 0-31:
-54 | type t = Config.t = { i : int }
-     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "t/2" by "t/3".
-Line 28, characters 0-30:
-28 | type t = { i : int ; j : int }
-     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Type "t/2" came from this include.
-Lines 33-40, characters 0-3:
-33 | module Check_constraints
-34 |   (M: sig
-35 |         type t = { i : int ; j : int }
-36 |       end with type t = t) =
-37 | struct
-38 |   let f : t -> M.t = fun x -> x
-39 |   let f : t# -> M.t# = fun x -> x
-40 | end
-  The module "Check_constraints" has no valid type if "t/2" is shadowed.
+[%%expect.type {|
+type orig = { i : int; }
+module Config : sig type t = orig = { i : int; } end
+type t = Config.t = { i : int; }
 |}]
 
 (*******************************)
@@ -607,16 +795,26 @@ end with type u := float# = struct
   let g x = x
   let h x = x
 end
+[%%expect.type {|
+module S :
+  sig
+    type t = float
+    and t2 = t
+    val f : t# -> t2#
+    val g : float# -> t#
+    val h : t# -> float#
+  end
+|}]
 
 (* Can't substitute abstract type with wrong layout *)
 module type Bad = sig
   type t
 end with type t := float#
 [%%expect.error {|
-Lines 18-20, characters 18-25:
-18 | ..................sig
-19 |   type t
-20 | end with type t := float#
+Lines 1-3, characters 18-25:
+1 | ..................sig
+2 |   type t
+3 | end with type t := float#
 Error: In this "with" constraint, the new definition of "t"
        does not match its original definition in the constrained signature:
        Type declarations do not match:
@@ -626,7 +824,7 @@ Error: In this "with" constraint, the new definition of "t"
        The layout of the first is float64
          because it is the unboxed version of the primitive type float.
        But the layout of the first must be a value layout
-         because of the definition of t at line 19, characters 2-8.
+         because of the definition of t at line 2, characters 2-8.
 |}]
 
 (* Can't substitute an unboxed version for a different unboxed version *)
@@ -676,6 +874,10 @@ Line 6, characters 16-48:
                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this instantiated signature: The type "t" has no unboxed version.
 |}]
+[%%expect.type {|
+module type S = sig type t = float type s = t# end
+type 'a t = 'b constraint 'a = < m : 'b >
+|}]
 
 (* Standalone destructive substitution *)
 
@@ -683,24 +885,36 @@ module type S = sig
   type t := float
   type s = t#
 end
+[%%expect.type {|
+module type S = sig type s = float# end
+|}]
 
 module type S = sig
   type 'a t = float
   type s := int t
   type u = s#
 end
+[%%expect.type {|
+module type S = sig type 'a t = float type u = int t# end
+|}]
 
 module type S = sig
   type t := float
   type s := t#
   type u = s
 end
+[%%expect.type {|
+module type S = sig type u = float# end
+|}]
 
 (* Regression test: make sure substs can compose *)
 module type S = sig
   type f := int -> int
   type x := f
 end
+[%%expect.type {|
+module type S = sig end
+|}]
 
 (* Implicit unboxed record #-type *)
 
@@ -712,19 +926,26 @@ module type S = sig
   type r = t_to_replace
   type ru = t_to_replace#
 end with type t_to_replace := t
+[%%expect.type {|
+type t = { i : int; j : string; }
+module type S = sig type r = t type ru = t# end
+|}]
 
 module CheckSubsted(M : S) = struct
   let f : t -> M.r = fun x -> x
   let f : t# -> M.ru = fun x -> x
 end
+[%%expect.type {|
+module CheckSubsted : functor (M : S) -> sig val f : t# -> M.ru end
+|}]
 
 module Bad(M : S) = struct
   type bad = M.t_to_replace#
 end
 [%%expect.error {|
-Line 41, characters 13-28:
-41 |   type bad = M.t_to_replace#
-                  ^^^^^^^^^^^^^^^
+Line 2, characters 13-28:
+2 |   type bad = M.t_to_replace#
+                 ^^^^^^^^^^^^^^^
 Error: Unbound type constructor "M.t_to_replace"
 |}]
 
@@ -737,6 +958,11 @@ end
 
 type 'a t = 'a M.t = private { f : 'a -> int }
 module type S = module type of M with type 'a t := 'a t
+[%%expect.type {|
+module M : sig type 'a t = private { f : 'a -> int; } end
+type 'a t = 'a M.t = private { f : 'a -> int; }
+module type S = sig end
+|}]
 
 (****************************)
 (* Module type substitution *)
@@ -752,6 +978,10 @@ with module type x = sig type t = float end
 module F (M : S) = struct
   let id : M.M.t# -> float# = fun x -> x
 end
+[%%expect.type {|
+module type S = sig module type x = sig type t = float end module M : x end
+module F : functor (M : S) -> sig val id : M.M.t# -> float# end
+|}]
 
 (* Unboxed record *)
 type r = { i : int ; j : int }
@@ -764,6 +994,11 @@ module F (M : S) = struct
   let id : M.M.t# -> r# = fun x -> x
   type u : immediate & immediate = M.M.t#
 end
+[%%expect.type {|
+type r = { i : int; j : int; }
+module type S = sig module M : sig type t = r end end
+module F : functor (M : S) -> sig val id : M.M.t# -> r# type u = M.M.t# end
+|}]
 
 (* No unboxed version *)
 module type S = sig
@@ -775,10 +1010,13 @@ module Bad (M : S) = struct
   let id : M.M.t# -> r# = fun x -> x
 end
 [%%expect.error {|
-Line 42, characters 11-17:
-42 |   let id : M.M.t# -> r# = fun x -> x
-                ^^^^^^
+Line 7, characters 11-17:
+7 |   let id : M.M.t# -> r# = fun x -> x
+               ^^^^^^
 Error: The type "M.M.t" has no unboxed version.
+|}]
+[%%expect.type {|
+module type S = sig module type x = sig type t = string end module M : x end
 |}]
 
 (* Destructive substition *)
@@ -793,6 +1031,11 @@ module F (M : S) = struct
   let id : M.M.t# -> float# = fun x -> x
   type u : float64 = M.M.t#
 end
+[%%expect.type {|
+module type S = sig module M : sig type t = float end end
+module F :
+  functor (M : S) -> sig val id : M.M.t# -> float# type u = M.M.t# end
+|}]
 
 (* No unboxed version *)
 module type S = sig
@@ -804,10 +1047,13 @@ module Bad (M : S) = struct
   type u = M.M.t#
 end
 [%%expect.error {|
-Line 18, characters 11-17:
-18 |   type u = M.M.t#
-                ^^^^^^
+Line 7, characters 11-17:
+7 |   type u = M.M.t#
+               ^^^^^^
 Error: The type "M.M.t" has no unboxed version.
+|}]
+[%%expect.type {|
+module type S = sig module M : sig type t = string end end
 |}]
 
 (***********************)
@@ -821,6 +1067,17 @@ module F (X : sig val x : m end) = struct
   let id : M.t# -> float# = fun x -> x
   type u : float64 = M.t#
 end
+[%%expect.type {|
+module type S = sig type t end
+type m = (module S with type t = float)
+module F :
+  functor (X : sig val x : m end) ->
+    sig
+      module M : sig type t = float end
+      val id : M.t# -> float#
+      type u = M.t#
+    end
+|}]
 
 (* Unboxed record *)
 module type S = sig type t end
@@ -831,6 +1088,14 @@ module F (X : sig val x : m end) = struct
   let id : M.t# -> r# = fun x -> x
   type u : immediate & immediate = M.t#
 end
+[%%expect.type {|
+module type S = sig type t end
+type r = { i : int; j : int; }
+type m = (module S with type t = r)
+module F :
+  functor (X : sig val x : m end) ->
+    sig module M : sig type t = r end val id : M.t# -> r# type u = M.t# end
+|}]
 
 (* No unboxed version *)
 module type S = sig type t end
@@ -840,10 +1105,14 @@ module Bad (X : sig val x : m end) = struct
   type u = M.t#
 end
 [%%expect.error {|
-Line 24, characters 11-15:
-24 |   type u = M.t#
-                ^^^^
+Line 5, characters 11-15:
+5 |   type u = M.t#
+               ^^^^
 Error: The type "M.t" has no unboxed version.
+|}]
+[%%expect.type {|
+module type S = sig type t end
+type m = (module S with type t = string)
 |}]
 
 (******************************)
@@ -859,6 +1128,11 @@ Error: The type "M.t" has no unboxed version.
 type 'a id = 'a
 module FloatId = struct type t = float id end
 module type FloatId_S = sig type t = float id end
+[%%expect.type {|
+type 'a id = 'a
+module FloatId : sig type t = float id end
+module type FloatId_S = sig type t = float id end
+|}]
 
 (* Here's the simplest case: we replace a type with an unboxed version with
    one without, but we use that unboxed version in the same signature. *)
@@ -867,11 +1141,11 @@ module type Bad = sig
   type u = t#
 end with type t := float id
 [%%expect.error {|
-Lines 7-10, characters 18-27:
- 7 | ..................sig
- 8 |   type t = float
- 9 |   type u = t#
-10 | end with type t := float id
+Lines 1-4, characters 18-27:
+1 | ..................sig
+2 |   type t = float
+3 |   type u = t#
+4 | end with type t := float id
 Error: In this instantiated signature: The type "id" has no unboxed version.
 |}]
 
@@ -886,6 +1160,9 @@ Line 4, characters 13-23:
                  ^^^^^^^^^^
 Error: In the signature of this functor application: The type "FloatId.t"
        has no unboxed version.
+|}]
+[%%expect.type {|
+module F : functor (M : sig type t = float end) -> sig type u = M.t# end
 |}]
 
 (* ..and module substitution... *)
@@ -1007,6 +1284,16 @@ Line 10, characters 13-44:
 Error: In the signature of this functor application: The type "N.t"
        has no unboxed version.
 |}]
+[%%expect.type {|
+module F :
+  functor (M : sig type t = float end) -> sig type u = #(M.t# * M.t#) end
+module G :
+  functor (M : sig type t = float end) ->
+    sig
+      module N : sig type t = M.t end
+      module O : sig type u = #(N.t# * N.t#) end
+    end
+|}]
 
 (* Chain of two aliases that lose unboxed versions *)
 module F(M : sig type t = float end) = struct
@@ -1020,6 +1307,11 @@ Line 5, characters 13-23:
                  ^^^^^^^^^^
 Error: In the signature of this functor application: The type "s"
        has no unboxed version.
+|}]
+[%%expect.type {|
+module F :
+  functor (M : sig type t = float end) ->
+    sig type s = M.t type u = #(s# * s#) end
 |}]
 
 (* Mutually recursive aliases that lose unboxed versions *)
@@ -1035,6 +1327,11 @@ Line 5, characters 13-23:
 Error: In the signature of this functor application: The type "s"
        has no unboxed version.
 |}]
+[%%expect.type {|
+module F :
+  functor (M : sig type t = float end) ->
+    sig type u = #(s# * s#) and s = M.t end
+|}]
 
 (* Make sure our check isn't too restrictive. We allow a module with a
    destructive substitution and an unrelated usage of an unboxed path. *)
@@ -1043,6 +1340,9 @@ module type Good = sig
   type m = float
   type mu = m#
 end with type t := float id
+[%%expect.type {|
+module type Good = sig type m = float type mu = m# end
+|}]
 
 (* Make sure our check isn't too restrictive. We allow a functor application
    that replaces an unboxed type with one without an unboxed type. *)
@@ -1050,6 +1350,10 @@ module F(M : sig type t = float end) = struct
   type s = M.t
 end
 module M = F(FloatId)
+[%%expect.type {|
+module F : functor (M : sig type t = float end) -> sig type s = M.t end
+module M : sig type s = FloatId.t end
+|}]
 
 (*********************************************)
 (* Separability approximation for hash types *)
@@ -1065,10 +1369,19 @@ module M = F(FloatId)
 
 type 'a t = int
 type packed = P : 'a t# -> packed [@@unboxed]
+[%%expect.type {|
+type 'a t = int
+type packed = P : 'a t# -> packed [@@unboxed]
+|}]
 
 type ('a, 'b) t = { a : 'a; b : 'b }
 type ('a, 'b) s = ('a, 'b) t
 type packed = T : ('a, 'b) s# -> packed [@@unboxed]
+[%%expect.type {|
+type ('a, 'b) t = { a : 'a; b : 'b; }
+type ('a, 'b) s = ('a, 'b) t
+type packed = T : ('a, 'b) s# -> packed [@@unboxed]
+|}]
 
 (* See hash_types-no-flat-float-array.ml for the [@@unboxed] existential test that is
    rejected only when the flat float array optimization is enabled. *)
@@ -1076,21 +1389,36 @@ type packed = T : ('a, 'b) s# -> packed [@@unboxed]
 type ('a, 'b) t = { a : 'a }
 type ('a, 'b) s = ('a, 'b) t
 type packed = T : (int, 'b) s# -> packed [@@unboxed]
+[%%expect.type {|
+type ('a, 'b) t = { a : 'a; }
+type ('a, 'b) s = ('a, 'b) t
+type packed = T : (int, 'b) s# -> packed [@@unboxed]
+|}]
 
 (* Unboxed arrays and iarrays, which are unrepresentable *)
 
 type ('a : any) arr_u : any = 'a array#
+[%%expect.type {|
+type ('a : any separable) arr_u = 'a array#
+|}]
 
 type ('a : any) arr = 'a array
 type ('a : any) arr_u_2 = 'a arr#
+[%%expect.type {|
+type ('a : any separable) arr = 'a array
+type ('a : any separable) arr_u_2 = 'a arr#
+|}]
 
 type ('a : any) iarr_u : any = 'a iarray#
+[%%expect.type {|
+type ('a : any separable) iarr_u = 'a iarray#
+|}]
 
 let bad (_ : 'a array#) = ()
 [%%expect.error {|
-Line 49, characters 8-23:
-49 | let bad (_ : 'a array#) = ()
-             ^^^^^^^^^^^^^^^
+Line 1, characters 8-23:
+1 | let bad (_ : 'a array#) = ()
+            ^^^^^^^^^^^^^^^
 Error: This pattern matches values of type "'a array#"
        but a pattern was expected which matches values of type
          "('b : '_representable_layout_1)"
@@ -1127,6 +1455,9 @@ Error: In this definition, expected parameter variances are not satisfied.
 
 (* [iarray#] is covariant in its parameter, like [iarray] (unlike [array#]). *)
 type +'a co = 'a iarray#
+[%%expect.type {|
+type 'a co = 'a iarray#
+|}]
 
 (* The parameters of [array#] and [iarray#] have separability mode [Ind], like
    [array]'s: an existential under them needn't be separable. (Cf. the abstract
@@ -1134,3 +1465,7 @@ type +'a co = 'a iarray#
    mode.) *)
 type p = P : 'a array# -> p [@@unboxed]
 type q = Q : 'a iarray# -> q [@@unboxed]
+[%%expect.type {|
+type p = P : 'a array# -> p [@@unboxed]
+type q = Q : 'a iarray# -> q [@@unboxed]
+|}]

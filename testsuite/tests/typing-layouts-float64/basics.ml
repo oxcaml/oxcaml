@@ -25,7 +25,6 @@ let f1_1 (x : t_float64) = x;;
 let f1_2 (x : 'a t_float64_id) = x;;
 let f1_3 (x : float#) = x;;
 [%%expect.type {|
-
 type t_float64 : float64
 type ('a : float64) t_float64_id = 'a
 external of_f64 : float# -> t_float64 = "%opaque"
@@ -319,22 +318,46 @@ let id_value x = x;;
 val make_t_float64 : unit -> t_float64
 val make_t_float64_id : ('a : float64). unit -> 'a t_float64_id
 val make_floatu : unit -> float#
-val id_value : ('a : float64). 'a -> 'a
+val id_value : 'a -> 'a
 |}];;
 
 let x8_1 = id_value (make_t_float64 ());;
-[%%expect.type {|
-val x8_1 : t_float64
+[%%expect.error {|
+Line 1, characters 20-39:
+1 | let x8_1 = id_value (make_t_float64 ());;
+                        ^^^^^^^^^^^^^^^^^^^
+Error: This expression has type "t_float64"
+       but an expression was expected of type "('a : value_or_null)"
+       The layout of t_float64 is float64
+         because of the definition of t_float64 at line 10, characters 0-24.
+       But the layout of t_float64 must be a value layout
+         because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 let x8_2 = id_value (make_t_float64_id ());;
-[%%expect.type {|
-val x8_2 : ('a : float64). 'a t_float64_id
+[%%expect.error {|
+Line 1, characters 20-42:
+1 | let x8_2 = id_value (make_t_float64_id ());;
+                        ^^^^^^^^^^^^^^^^^^^^^^
+Error: This expression has type "'a t_float64_id" = "('a : float64)"
+       but an expression was expected of type "('b : value_or_null)"
+       The layout of 'a t_float64_id is float64
+         because of the definition of t_float64_id at line 11, characters 0-37.
+       But the layout of 'a t_float64_id must be a value layout
+         because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 let x8_3 = id_value (make_floatu ());;
-[%%expect.type {|
-val x8_3 : float#
+[%%expect.error {|
+Line 1, characters 20-36:
+1 | let x8_3 = id_value (make_floatu ());;
+                        ^^^^^^^^^^^^^^^^
+Error: This expression has type "float#" but an expression was expected of type
+         "('a : value_or_null)"
+       The layout of float# is float64
+         because it is the unboxed version of the primitive type float.
+       But the layout of float# must be a value layout
+         because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 (*************************************)
@@ -757,81 +780,21 @@ let a, b, c, a', b', c' =
 let f14_4 r =
   let {x; y} = r in
   FU.add x y
-[%%expect.error {|
-Line 1, characters 12-38:
-1 | module FU = Stdlib_upstream_compatible.Float_u
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Unbound module "Stdlib_upstream_compatible"
-
-Line 6, characters 18-20:
-6 | let f14_1 {x;y} = FU.sub x y
-                      ^^
-Error: Unbound module "FU"
-
-Line 11, characters 14-16:
-11 | let sum14_1 = FU.to_float (f14_1 r14)
-                   ^^
-Error: Unbound module "FU"
-
-Line 14, characters 25-27:
-14 | let f14_2 ({y;_} as r) = FU.sub r.x y
-                              ^^
-Error: Unbound module "FU"
-
-Line 16, characters 14-16:
-16 | let sum14_2 = FU.to_float (f14_1 r14)
-                   ^^
-Error: Unbound module "FU"
-
-Line 24, characters 9-11:
-24 |   r.a <- FU.sub r.a r'.b;
-              ^^
-Error: Unbound module "FU"
-
-Line 30, characters 11-16:
-30 |   let r' = f14_3 r in
-                ^^^^^
-Error: Unbound value "f14_3"
-Hint:   Did you mean "f1_3" or "f4_3"?
-
-Line 40, characters 2-4:
-40 |   FU.add x y
-       ^^
-Error: Unbound module "FU"
-|}]
-[%%expect.warn {|
-Line 14, characters 20-21:
-14 | let f14_2 ({y;_} as r) = FU.sub r.x y
-                         ^
-Warning 26 [unused-var]: unused variable "r".
-
-Line 22, characters 6-8:
-22 |   let r' = { r with b = #20.0; c = r.a } in
-           ^^
-Warning 26 [unused-var]: unused variable "r'".
-
-Line 29, characters 6-7:
-29 |   let r = {a = #3.1; b = -#0.42; c = #27.7 } in
-           ^
-Warning 26 [unused-var]: unused variable "r".
-
-Line 30, characters 6-8:
-30 |   let r' = f14_3 r in
-           ^^
-Warning 26 [unused-var]: unused variable "r'".
-
-Line 39, characters 7-8:
-39 |   let {x; y} = r in
-            ^
-Warning 26 [unused-var]: unused variable "x".
-
-Line 39, characters 10-11:
-39 |   let {x; y} = r in
-               ^
-Warning 26 [unused-var]: unused variable "y".
-|}]
 [%%expect.type {|
+module FU = Stdlib_upstream_compatible.Float_u
 type t14_1 = { x : float#; y : float#; }
+val f14_1 : t14_1 -> FU.t
 val r14 : t14_1
+val sum14_1 : float
+val f14_2 : t14_1 -> FU.t
+val sum14_2 : float
 type t14_2 = { mutable a : float#; b : float#; mutable c : float#; }
+val f14_3 : t14_2 -> t14_2
+val a : float
+val b : float
+val c : float
+val a' : float
+val b' : float
+val c' : float
+val f14_4 : t14_1 -> FU.t
 |}]

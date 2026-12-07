@@ -10,7 +10,6 @@ let use_unique (x @ unique) = ()
 let use_static (x @ static) = ()
 let use_global (x @ global) = ()
 [%%expect.type {|
-
 val use_uncontended : 'a @ [< uncontended] -> unit @ 'm
 val use_portable : 'a @ [< portable] -> unit @ 'm
 val use_unique : 'a @ [< unique] -> unit @ 'm
@@ -42,9 +41,6 @@ let () =
   let (y @ contended) = ref !x in
   let _ = id y in
   ()
-[%%expect.type {|
-
-|}]
 
 (* instantiation [id] does not make it less polymorphic *)
 let foo (x @ portable) = id x
@@ -134,7 +130,7 @@ val g :
 val which :
   bool @ 'm ->
   (string @ [< 'n mod contended immutable & portable] ->
-   string @ [> 'n mod many portable forkable unyielding stateless]) @ [> aliased dynamic]
+   string @ [> 'n mod many portable forkable unyielding stateless]) @ [> aliased nonportable stateful dynamic]
 |}]
 
 (* The least upper bound between portable and nonportable is nonportable *)
@@ -274,12 +270,6 @@ Line 4, characters 15-16:
 4 |   let x = some x in
                    ^
 Error: This value is "local" to the parent region but is expected to be "global".
-|}]
-[%%expect.warn {|
-Line 4, characters 6-7:
-4 |   let x = some x in
-          ^
-Warning 26 [unused-var]: unused variable "x".
 |}]
 [%%expect.type {|
 val some : 'a @ [< 'm & global] -> 'a option @ [> 'm]

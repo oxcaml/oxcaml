@@ -15,102 +15,81 @@ end : sig
   val eval : 'a expr @ once -> 'a eval
 end)
 [%%expect.type {|
-
-
+val eval : 'a expr @ once -> 'a eval
 |}]
 
 let f x = eval x
-[%%expect.error {|
-Line 1, characters 10-14:
-1 | let f x = eval x
-              ^^^^
-Error: Unbound value "eval"
+[%%expect.type {|
+val f : 'a expr -> 'a eval
 |}]
 
 let f (x : <[int]> expr) = eval x
-[%%expect.error {|
-Line 1, characters 27-31:
-1 | let f (x : <[int]> expr) = eval x
-                               ^^^^
-Error: Unbound value "eval"
+[%%expect.type {|
+val f : <[int]> expr -> int
 |}]
 
 let f x : int = eval x
-[%%expect.error {|
-Line 1, characters 16-20:
-1 | let f x : int = eval x
-                    ^^^^
-Error: Unbound value "eval"
+[%%expect.type {|
+val f : <[int]> expr -> int
 |}]
 
 (** Unification **)
 
 (* Type constructors *)
 let f x : int = eval x
-[%%expect.error {|
-Line 4, characters 16-20:
-4 | let f x : int = eval x
-                    ^^^^
-Error: Unbound value "eval"
-|}]
 [%%expect.type {|
-
+val f : <[int]> expr -> int
 |}]
 
 let f x : int list = eval x
-[%%expect.error {|
-Line 1, characters 21-25:
-1 | let f x : int list = eval x
-                         ^^^^
-Error: Unbound value "eval"
+[%%expect.type {|
+val f : <[int list]> expr -> int list
 |}]
 
 let f x : 'a list = eval x
 [%%expect.error {|
-Line 1, characters 20-24:
+Line 1, characters 20-26:
 1 | let f x : 'a list = eval x
-                        ^^^^
-Error: Unbound value "eval"
+                        ^^^^^^
+Error: This expression has type "'b eval"
+       but an expression was expected of type "'a list"
 |}]
 
 let f (type t) x : t = eval x
 [%%expect.error {|
-Line 1, characters 23-27:
+Line 1, characters 23-29:
 1 | let f (type t) x : t = eval x
-                           ^^^^
-Error: Unbound value "eval"
+                           ^^^^^^
+Error: This expression has type "'a eval"
+       but an expression was expected of type "t"
 |}]
 
 (* Arrows *)
 let f x : string -> int = eval x
-[%%expect.error {|
-Line 1, characters 26-30:
-1 | let f x : string -> int = eval x
-                              ^^^^
-Error: Unbound value "eval"
+[%%expect.type {|
+val f : <[string -> int]> expr -> string -> int
 |}]
 let f x : 'a -> 'b = eval x
 [%%expect.error {|
-Line 1, characters 21-25:
+Line 1, characters 21-27:
 1 | let f x : 'a -> 'b = eval x
-                         ^^^^
-Error: Unbound value "eval"
+                         ^^^^^^
+Error: This expression has type "'c eval"
+       but an expression was expected of type "'a -> 'b"
 |}]
 
 (* Tuples *)
 let f x : int * string = eval x
-[%%expect.error {|
-Line 1, characters 25-29:
-1 | let f x : int * string = eval x
-                             ^^^^
-Error: Unbound value "eval"
+[%%expect.type {|
+val f : <[int * string]> expr -> int * string
 |}]
 let f x : 'a * 'b = eval x
 [%%expect.error {|
-Line 1, characters 20-24:
+Line 1, characters 20-26:
 1 | let f x : 'a * 'b = eval x
-                        ^^^^
-Error: Unbound value "eval"
+                        ^^^^^^
+Error: This expression has type "'c eval"
+       but an expression was expected of type "'a * 'b"
 |}]
 
 (* Unboxed tuples *)
@@ -129,59 +108,60 @@ Error: This expression has type "'c eval"
 
 (* Objects *)
 let f x : <a: int; b: string> = eval x
-[%%expect.error {|
-Line 1, characters 32-36:
-1 | let f x : <a: int; b: string> = eval x
-                                    ^^^^
-Error: Unbound value "eval"
+[%%expect.type {|
+val f : <[< a : int; b : string >]> expr -> < a : int; b : string >
 |}]
 let f x : <a: int; b: string; ..> = eval x
 [%%expect.error {|
-Line 1, characters 36-40:
+Line 1, characters 36-42:
 1 | let f x : <a: int; b: string; ..> = eval x
-                                        ^^^^
-Error: Unbound value "eval"
+                                        ^^^^^^
+Error: This expression has type "'a eval"
+       but an expression was expected of type "< a : int; b : string; .. >"
 |}]
 
 (* Polymorphic variants *)
 let f x : [ `A of int | `B of string | `C ] = eval x
-[%%expect.error {|
-Line 1, characters 46-50:
-1 | let f x : [ `A of int | `B of string | `C ] = eval x
-                                                  ^^^^
-Error: Unbound value "eval"
+[%%expect.type {|
+val f :
+  <[[ `A of int | `B of string | `C ]]> expr ->
+  [ `A of int | `B of string | `C ]
 |}]
 let f x : [> `A of int | `B of string | `C ] = eval x
 [%%expect.error {|
-Line 1, characters 47-51:
+Line 1, characters 47-53:
 1 | let f x : [> `A of int | `B of string | `C ] = eval x
-                                                   ^^^^
-Error: Unbound value "eval"
+                                                   ^^^^^^
+Error: This expression has type "'a eval"
+       but an expression was expected of type
+         "[> `A of int | `B of string | `C ]"
 |}]
 let f x : [< `A of int | `B of string | `C ] = eval x
 [%%expect.error {|
-Line 1, characters 47-51:
+Line 1, characters 47-53:
 1 | let f x : [< `A of int | `B of string | `C ] = eval x
-                                                   ^^^^
-Error: Unbound value "eval"
+                                                   ^^^^^^
+Error: This expression has type "'a eval"
+       but an expression was expected of type
+         "[< `A of int | `B of string | `C ]"
 |}]
 
 (* Quantifiers *)
 let f x : ('a. 'a -> 'a) -> int = eval x
 [%%expect.error {|
-Line 1, characters 34-38:
+Line 1, characters 34-40:
 1 | let f x : ('a. 'a -> 'a) -> int = eval x
-                                      ^^^^
-Error: Unbound value "eval"
+                                      ^^^^^^
+Error: This expression has type "'b eval"
+       but an expression was expected of type "('a. 'a -> 'a) -> int"
 |}]
 
 (* Package types *)
 let f x : (module Map.OrderedType with type t = int) -> unit = eval x
-[%%expect.error {|
-Line 1, characters 63-67:
-1 | let f x : (module Map.OrderedType with type t = int) -> unit = eval x
-                                                                   ^^^^
-Error: Unbound value "eval"
+[%%expect.type {|
+val f :
+  <[(module Map.OrderedType with type t = int) -> unit]> expr ->
+  (module Map.OrderedType with type t = int) -> unit
 |}]
 
 (** Subsumption **)
@@ -192,7 +172,6 @@ end ) : sig
   val x : int
 end = M
 [%%expect.type {|
-
 module F : functor (M : sig val x : 'a eval end) -> sig val x : int end
 |}]
 

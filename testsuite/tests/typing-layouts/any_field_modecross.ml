@@ -9,7 +9,6 @@
 type ('a : any) t = { mutable contents : 'a }
 let a = { contents = 0 }
 [%%expect.type {|
-
 type ('a : any) t = { mutable contents : 'a; }
 val a : int t
 |}]

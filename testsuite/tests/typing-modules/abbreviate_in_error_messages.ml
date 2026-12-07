@@ -54,9 +54,6 @@ Error: Modules do not match: functor () -> S1 is not included in
      Moreover, the type of the functor body is incompatible with the expected
      module type.
 |}]
-[%%expect.type {|
-
-|}]
 
 module Depth = struct
   module type S = sig

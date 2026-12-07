@@ -66,14 +66,7 @@ Line 45, characters 10-17:
 Error: Unbound module "Float_u"
 Hint:    Did you mean "Float"?
 |}]
-[%%expect.warn {|
-Line 45, characters 6-7:
-45 |   let x = Float_u.to_float (mconstant_lift true).x in
-           ^
-Warning 26 [unused-var]: unused variable "x".
-|}]
 [%%expect.type {|
-
 type point = { dim : int; x : float; y : float; z : float; }
 val constant_lift : bool -> point
 type fpoint = { x : float; y : float; z : float; }
@@ -81,7 +74,7 @@ val fconstant_lift : bool -> fpoint
 type mpoint = { dim : int option; x : float#; y : float#; z : float#; }
 val mconstant_lift : bool -> mpoint
 type ufpoint = { x : float#; y : float#; z : float#; }
-val ufconstant_lift : bool -> ufpoint @@ stateless
+val ufconstant_lift : bool -> ufpoint
 type utpoint = { xy : #(float * float); z : float; }
 val ufconstant_lift : bool -> utpoint
 |}]

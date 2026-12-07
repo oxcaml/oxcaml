@@ -8,7 +8,6 @@ object (o)
   method foo = o
 end;;
 [%%expect.type {|
-
 class c : object ('a) method foo : 'a end
 |}]
 

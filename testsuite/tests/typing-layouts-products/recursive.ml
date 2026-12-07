@@ -19,7 +19,6 @@
 (* Guarded by `list` *)
 type t = #{ tl: t list }
 [%%expect.type {|
-
 type t = #{ tl : t list; }
 |}]
 

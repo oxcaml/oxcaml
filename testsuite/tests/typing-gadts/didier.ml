@@ -19,7 +19,6 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Int"
 |}]
 [%%expect.type {|
-
 type 'a ty = Int : int ty | Bool : bool ty
 val fbool : 't -> 't ty -> 't
 |}];;
@@ -78,7 +77,7 @@ let g (type t) (x : t) (tag : t ty) : bool =
   | Int -> x > 0
 ;;
 [%%expect.type {|
-val g : 't -> ('t ty -> bool) @ local
+val g : 't -> 't ty -> bool
 |}];;
 
 let id x = x;;
@@ -96,7 +95,7 @@ val id : 'a -> 'a
 val idb1 : bool -> bool
 val idb2 : bool -> bool
 val idb3 : bool -> bool
-val g : 't -> ('t ty -> bool) @ local
+val g : 't -> 't ty -> bool
 |}];;
 
 let g (type t) (x : t) (tag : t ty) =

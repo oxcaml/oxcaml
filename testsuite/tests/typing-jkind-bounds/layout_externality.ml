@@ -15,7 +15,6 @@
 type ('a : any mod external_) require_external
 type ('a : any mod external64) require_external64
 [%%expect.type {|
-
 type ('a : any mod external_) require_external
 type ('a : any mod external64) require_external64
 |}]

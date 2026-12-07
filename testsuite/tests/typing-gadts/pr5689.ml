@@ -21,7 +21,6 @@ let uppercase seq =
    in List.map process seq
 ;;
 [%%expect.type {|
-
 type inkind = [ `Link | `Nonlink ]
 type _ inline_t =
     Text : string -> [< inkind > `Nonlink ] inline_t
@@ -110,12 +109,6 @@ Error: This constructor has type "[< inkind > `Nonlink ] inline_t"
        is not compatible with type "a" = "[< `Link | `Nonlink ]"
        The second variant type is bound to "$'a",
        it may not allow the tag(s) "`Nonlink"
-|}]
-[%%expect.warn {|
-Line 4, characters 8-15:
-4 | let rec process : type a. a linkp2 -> ast_t -> a inline_t =
-            ^^^^^^^
-Warning 26 [unused-var]: unused variable "process".
 |}]
 [%%expect.type {|
 type _ linkp2 = Kind : 'a linkp -> ([< inkind ] as 'a) linkp2

@@ -20,17 +20,7 @@ Line 4, characters 6-7:
           ^
   The type of this value, "'_weak1 option ref",
   contains the non-generalizable type variable(s) "'_weak1".
-
-Lines 3-5, characters 0-3:
-3 | module X = struct
-4 |   let t = ref None
-5 | end
-Error: The type of this module, sig val t : '_weak1 option ref end,
-       contains non-generalizable type variable(s).
-       (see manual section 6.1.2)
-Line 4, characters 6-7:
-4 |   let t = ref None
-          ^
-  The type of this value, "'_weak1 option ref",
-  contains the non-generalizable type variable(s) "'_weak1".
+|}]
+[%%expect.type {|
+module X : sig val t : '_weak1 option ref end
 |}]

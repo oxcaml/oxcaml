@@ -7,8 +7,7 @@
 (* Ignore OCAMLRUNPARAM=b to be reproducible *)
 Printexc.record_backtrace false
 [%%expect.type {|
-
-
+- : unit
 |}]
 ;;
 
@@ -33,7 +32,7 @@ Warning 41 [ambiguous-name]: "A" belongs to several types: "a" "exn".
   The first one was selected. Please disambiguate if this is wrong.
 |}]
 [%%expect.type {|
-
+- : a
 |}]
 ;;
 
@@ -46,13 +45,13 @@ Warning 42 [disambiguated-name]: this use of "A" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
 |}]
 [%%expect.type {|
-
+- : 'a
 |}]
 ;;
 
 fun (A : a) -> ()
 [%%expect.type {|
-
+- : a -> unit
 |}]
 ;;
 
@@ -65,7 +64,7 @@ Warning 42 [disambiguated-name]: this use of "A" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
 |}]
 [%%expect.type {|
-
+- : exn -> int
 |}]
 ;;
 
@@ -84,6 +83,6 @@ Warning 42 [disambiguated-name]: this use of "A" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
 |}]
 [%%expect.type {|
-
+- : int
 |}]
 ;;

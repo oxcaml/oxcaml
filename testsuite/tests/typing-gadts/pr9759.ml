@@ -9,7 +9,6 @@ type 'a general = { indir: 'a desc; unit: unit }
 and 'a desc =
   | C : unit general -> unit desc ;;
 [%%expect.type {|
-
 type 'a general = { indir : 'a desc; unit : unit; }
 and 'a desc = C : unit general -> unit desc
 |}]

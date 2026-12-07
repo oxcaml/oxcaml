@@ -18,10 +18,6 @@ Lines 8-10, characters 16-29:
 10 | end with type c := <m : int >
 Error: The signature constrained by "with" has no component named "c"
 |}]
-[%%expect.type {|
-
-
-|}]
 
 
 module type s = sig
@@ -46,7 +42,6 @@ module type s = sig
 end with type t = private < .. >
     with type u = private < .. >
 [%%expect.type {|
-
 module type s =
   sig
     type top

@@ -18,7 +18,6 @@ Error: This type definition does not satisfy its kind annotation
        because mutable fields are not mod contended.
 |}]
 [%%expect.type {|
-
 val use_as_value : 'a -> 'a
 val use_uncontended : 'a -> 'a
 |}]
@@ -70,8 +69,7 @@ type t : any = #{ f : float# }
 and s : value = t require_f64
 [%%expect.type {|
 type ('a : float64) require_f64
-type t : float64 = #{ f : float#; }
-[@@unsafe_allow_any_mode_crossing]
+type t : float64 = #{ f : float#; } [@@unsafe_allow_any_mode_crossing]
 and s = t require_f64
 |}]
 
@@ -82,8 +80,7 @@ type 'a t : value mod contended with 'a = { mutable contents : 'a }
 type 'a t
   : value non_float mod contended with 'a = {
   mutable contents : 'a;
-}
-[@@unsafe_allow_any_mode_crossing]
+} [@@unsafe_allow_any_mode_crossing]
 |}]
 
 (* Abstract types in signatures should work with the unsafe kind *)
@@ -482,36 +479,30 @@ type 'a unsafe_externality_saturated_reexport
 type 'a unsafe_saturated
   : value non_float mod shared with 'a = {
   mutable x : 'a;
-}
-[@@unsafe_allow_any_mode_crossing]
+} [@@unsafe_allow_any_mode_crossing]
 type 'a unsafe_saturated_reexport
   : value non_float mod shared with 'a =
   'a unsafe_saturated = {
   mutable x : 'a;
-}
-[@@unsafe_allow_any_mode_crossing]
+} [@@unsafe_allow_any_mode_crossing]
 type ('a : value mod shared) unsafe_parameter_saturated
   : immutable_data with 'a = {
   mutable x : 'a;
-}
-[@@unsafe_allow_any_mode_crossing]
+} [@@unsafe_allow_any_mode_crossing]
 type ('a : value mod shared) unsafe_parameter_saturated_reexport
   : immutable_data with 'a @@ shared =
   'a unsafe_parameter_saturated = {
   mutable x : 'a;
-}
-[@@unsafe_allow_any_mode_crossing]
+} [@@unsafe_allow_any_mode_crossing]
 type 'a unsafe_externality_saturated
   : value non_float mod shared with 'a = {
   mutable x : 'a;
-}
-[@@unsafe_allow_any_mode_crossing]
+} [@@unsafe_allow_any_mode_crossing]
 type 'a unsafe_externality_saturated_reexport
   : value non_float mod shared with 'a =
   'a unsafe_externality_saturated = {
   mutable x : 'a;
-}
-[@@unsafe_allow_any_mode_crossing]
+} [@@unsafe_allow_any_mode_crossing]
 |}]
 
 type unsafe_middle_payload
@@ -535,14 +526,12 @@ type unsafe_middle_original
       with unsafe_middle_alias @@ corrupted
       with unsafe_middle_payload @@ shared = {
   mutable x : unsafe_middle_payload;
-}
-[@@unsafe_allow_any_mode_crossing]
+} [@@unsafe_allow_any_mode_crossing]
 type unsafe_middle_reexport
   : immutable_data with unsafe_middle_payload =
   unsafe_middle_original = {
   mutable x : unsafe_middle_payload;
-}
-[@@unsafe_allow_any_mode_crossing]
+} [@@unsafe_allow_any_mode_crossing]
 |}]
 
 type 'a unsafe_shared : immutable_data with 'a @@ shared = { x : 'a }

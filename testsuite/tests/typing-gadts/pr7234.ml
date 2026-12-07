@@ -14,7 +14,6 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Eq"
 |}]
 [%%expect.type {|
-
 type (_, _) eq = Eq : ('a, 'a) eq | Neq : int -> ('a, 'b) eq
 type 'a t
 val f : ('a, 'a t) eq -> int

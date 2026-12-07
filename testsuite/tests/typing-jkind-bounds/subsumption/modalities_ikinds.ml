@@ -6,10 +6,6 @@
 
 (* Some tests below use deliberately redundant modifiers; silence the warning. *)
 [@@@warning "-211"]
-[%%expect.type {|
-
-
-|}]
 
 module M : sig
   type ('a, 'b) t : immutable_data with 'a
@@ -546,7 +542,7 @@ Error: The value "r" is "nonportable"
 |}]
 [%%expect.type {|
 val r : Xm.t
-
+- : int
 |}]
 
 
@@ -565,5 +561,5 @@ Error: This value is "contended"
 |}]
 [%%expect.type {|
 val r' : int ref
-
+- : int
 |}]

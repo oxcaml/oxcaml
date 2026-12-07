@@ -23,11 +23,9 @@ end
 
 let () = assert Int.(equal M1.y 5);;
 [%%expect.type {|
-
 module type S = sig type t val x : t end
 module F1 : functor (X : S) -> sig val y : X.t end
 module M1 : sig type t = int val x : int val y : int end
-
 |}];;
 
 (* Test 2: Wrong type in structure *)
@@ -73,12 +71,6 @@ Line 5, characters 18-20:
                       ^^
 Error: Signature mismatch in included functor's parameter:
        The value "x" is required but not provided
-|}]
-[%%expect.warn {|
-Line 3, characters 6-7:
-3 |   let y = 5
-          ^
-Warning 32 [unused-value-declaration]: unused value "y".
 |}];;
 
 (* Test 5: Include functor in signature *)
@@ -109,7 +101,6 @@ module type T = sig type s val f : s -> bool end
 module type F5 = functor (X : S) -> sig type s = X.t val f : s -> bool end
 module type M5_sig = sig type t val x : t type s = t val f : s -> bool end
 module M5_impl : M5_sig
-
 |}];;
 
 (* Test 6: Wrong type in signature *)
@@ -195,7 +186,6 @@ module type S9 = sig module Foo : Eq9 end
 module F9 : functor (X : S9) -> sig val eq_z : X.Foo.t -> bool end
 module Int9 : sig type t val equal : t -> t -> bool val of_int : int -> t end
 module M9 : sig module Foo : Eq9 val eq_z : Foo.t -> bool end
-
 |}];;
 
 let () = assert (M9.eq_z 7);;
@@ -229,8 +219,6 @@ module M9' :
       end
     val eq_z : Int9.t -> bool
   end
-
-
 |}];;
 
 (* Test 10: nondep_supertype: Get good error if we need a name for the
@@ -253,12 +241,6 @@ Error: This functor has type
        The parameter cannot be eliminated in the result type.
        This functor can't be included directly; please apply it to an explicit argument.
 |}]
-[%%expect.warn {|
-Line 6, characters 11-12:
-6 |   type t = T
-               ^
-Warning 37 [unused-constructor]: unused constructor "T".
-|}]
 [%%expect.type {|
 module F10 : functor (X : Set.OrderedType) -> sig val s : Set.Make(X).t end
 |}];;
@@ -270,34 +252,11 @@ let x : t = 5
 include functor F1
 
 let () = assert (Int.(equal y 5));;
-[%%expect.error {|
-Line 4, characters 16-18:
-4 | include functor F1
-                    ^^
-Error: Signature mismatch in included functor's parameter:
-       The type "t" is required but not provided
-       The value "x" is required but not provided
-
-Line 6, characters 28-29:
-6 | let () = assert (Int.(equal y 5));;
-                                ^
-Error: Unbound value "y"
-|}]
-[%%expect.warn {|
-Line 2, characters 4-5:
-2 | let x : t = 3
-        ^
-Warning 32 [unused-value-declaration]: unused value "x".
-
-Line 3, characters 4-5:
-3 | let x : t = 5
-        ^
-Warning 32 [unused-value-declaration]: unused value "x".
-|}]
 [%%expect.type {|
 type t = int
 val x : t
 val x : t
+val y : int
 |}];;
 
 type t = int
@@ -306,34 +265,11 @@ let x : t = 3
 include functor F1
 
 let () = assert (Int.(equal y 5));;
-[%%expect.error {|
-Line 4, characters 16-18:
-4 | include functor F1
-                    ^^
-Error: Signature mismatch in included functor's parameter:
-       The type "t" is required but not provided
-       The value "x" is required but not provided
-
-Line 6, characters 28-29:
-6 | let () = assert (Int.(equal y 5));;
-                                ^
-Error: Unbound value "y"
-|}]
-[%%expect.warn {|
-Line 2, characters 4-5:
-2 | let x : t = 5
-        ^
-Warning 32 [unused-value-declaration]: unused value "x".
-
-Line 3, characters 4-5:
-3 | let x : t = 3
-        ^
-Warning 32 [unused-value-declaration]: unused value "x".
-|}]
 [%%expect.type {|
 type t = int
 val x : t
 val x : t
+val y : int
 |}]
 
 (* Test 12: Check that things get marked used appropriately when they are
@@ -640,12 +576,6 @@ Error: The type of this functor is:
        "functor () (X : S17) -> sig val z : X.t end".
        Its parameter is not a signature.
 |}]
-[%%expect.warn {|
-Line 5, characters 2-11:
-5 |   val x : t
-      ^^^^^^^^^
-Warning 32 [unused-value-declaration]: unused value "x".
-|}]
 [%%expect.type {|
 module type F17_2 = functor () (X : S17) -> sig val z : X.t end
 |}];;
@@ -689,7 +619,6 @@ module M18 :
     val z : t'
     val equal_t' : t' -> t' -> bool
   end
-
 |}];;
 
 module F18_2 (X : S18) () : sig
@@ -737,9 +666,7 @@ let () = assert (Int.equal 42 !r19);;
 [%%expect.type {|
 val r19 : int ref
 module F19 : functor (X : sig val x : int end) -> sig end
-
 module M19 : sig val x : int end
-
 |}];;
 
 (* Test 20: Shadowed types *)

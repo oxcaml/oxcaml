@@ -19,9 +19,6 @@ Error: The layout of type "t" is value non_float
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
-[%%expect.type {|
-
-|}]
 
 type 'a t : immutable_data = A of 'a
 [%%expect.error {|

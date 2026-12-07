@@ -14,7 +14,6 @@ and virtual child2 =
     method private virtual parent: 'parent
   end
 [%%expect.type {|
-
 class virtual child1 : 'a -> object method private parent : 'a end
 and virtual child2 :
   object ('a)

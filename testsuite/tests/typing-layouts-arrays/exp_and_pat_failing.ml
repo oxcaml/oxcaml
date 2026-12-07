@@ -44,35 +44,17 @@ let (=) = Float_u.equal
 
 let f () = [|Float_u.of_int e for e = 0 to 9|]
 [%%expect.error {|
-Line 5, characters 17-43:
-5 | module Float_u = Stdlib_upstream_compatible.Float_u
-                     ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Unbound module "Stdlib_upstream_compatible"
-
-Line 6, characters 13-20:
-6 | let of_int = Float_u.of_int
-                 ^^^^^^^
-Error: Unbound module "Float_u"
-Hint:    Did you mean "Float"?
-
-Line 7, characters 10-17:
-7 | let (=) = Float_u.equal
-              ^^^^^^^
-Error: Unbound module "Float_u"
-Hint:    Did you mean "Float"?
-
-Line 29, characters 13-20:
+Line 29, characters 13-29:
 29 | let f () = [|Float_u.of_int e for e = 0 to 9|]
-                  ^^^^^^^
-Error: Unbound module "Float_u"
-Hint:    Did you mean "Float"?
-|}]
-[%%expect.warn {|
-Line 29, characters 11-46:
-29 | let f () = [|Float_u.of_int e for e = 0 to 9|]
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Warning 26 [unused-var]: unused variable "e".
+                  ^^^^^^^^^^^^^^^^
+Error: This expression has type "Float_u.t" = "float#"
+       but an expression was expected of type "('a : value_or_null)"
+       The layout of Float_u.t is float64.
+       But the layout of Float_u.t must be a value layout
+         because it's the element type of array comprehension.
 |}]
 [%%expect.type {|
-
+module Float_u = Stdlib_upstream_compatible.Float_u
+val of_int : int -> Float_u.t
+val ( = ) : Float_u.t -> Float_u.t -> bool
 |}];;

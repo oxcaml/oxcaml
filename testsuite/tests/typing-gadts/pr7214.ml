@@ -20,7 +20,6 @@ Error: This pattern matches values of type "int t"
        Type "int" is not compatible with type "a"
 |}]
 [%%expect.type {|
-
 type _ t = I : int t
 |}];;
 

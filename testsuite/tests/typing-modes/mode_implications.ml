@@ -15,7 +15,6 @@ external requires_portable : 'a @ portable -> unit = "%ignore"
 
 module type Runnable = sig val run : unit -> unit end
 [%%expect.type {|
-
 external use_local : 'a @ local -> unit = "%ignore"
 external requires_unyielding : 'a @ local unyielding -> unit = "%ignore"
 external requires_uncontended : 'a @ immutable uncontended -> unit
@@ -88,8 +87,7 @@ let _ = !storage
 val storage : string ref
 val with_effect : ((string -> unit) @ local -> 'a) -> 'a
 val run_default : (string -> unit) @ local -> unit
-
-
+- : string
 |}]
 
 let arrow_arg_read : 'a ref @ read -> unit =
@@ -149,7 +147,6 @@ end
 let () = requires_portable (module Rec_annotated : Runnable)
 [%%expect.type {|
 module rec Rec_annotated : Runnable
-
 |}]
 
 module rec Rec_plain : Runnable = struct
@@ -279,9 +276,6 @@ val get : 'a ref @ read uncontended -> 'a @ read uncontended
 |}]
 
 let () = requires_uncontended (get { contents = ref 0 })
-[%%expect.type {|
-
-|}]
 
 let ret_read (x @ read uncontended) : _ @ read = x.contents
 [%%expect.type {|
@@ -289,9 +283,6 @@ val ret_read : 'a ref @ read uncontended -> 'a @ read uncontended
 |}]
 
 let () = requires_uncontended (ret_read { contents = ref 0 })
-[%%expect.type {|
-
-|}]
 
 let ret_write (x @ write uncontended) : _ @ write = x
 [%%expect.type {|
@@ -300,12 +291,15 @@ val ret_write : 'a @ write uncontended -> 'a @ write uncontended
 
 let infer_arg_visibility x = param_read_unconstrained x
 [%%expect.type {|
-val infer_arg_visibility : 'a @ read -> unit
+val infer_arg_visibility : 'a -> unit
 |}]
 
 let call_at_read (y @ read) = infer_arg_visibility y
-[%%expect.type {|
-val call_at_read : 'a @ read -> unit
+[%%expect.error {|
+Line 1, characters 51-52:
+1 | let call_at_read (y @ read) = infer_arg_visibility y
+                                                       ^
+Error: This value is "read" but is expected to be "read_write".
 |}]
 
 module Sig_forces_unyielding : sig
@@ -442,7 +436,7 @@ module Self_check : module type of Self = Self
 module Self :
   sig
     val f : 'a @ local unyielding -> unit
-    val g : 'a -> (unit -> 'a) @ local @@ stateless
+    val g : 'a -> (unit -> 'a) @ local
   end
 module Self_check :
   sig
@@ -494,7 +488,6 @@ let () = requires_portable Functor_ret_applied.run
 [%%expect.type {|
 module Functor_ret_stateless : sig end -> Runnable @ stateless
 module Functor_ret_applied : Runnable
-
 |}]
 
 let partial_app_arg_local (g1 : (int @ local -> int -> unit)) =

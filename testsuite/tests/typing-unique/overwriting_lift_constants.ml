@@ -79,7 +79,6 @@ Error: This expression has type "bool * bool"
        but an expression was expected of type "bool"
 |}]
 [%%expect.type {|
-
 type point = { mutable dim : int; x : float; y : float; z : float; }
 val unsafe_dup : ('a : any). 'a @ unique -> 'a * 'a @ unique
 val check_overwriting_enabled : unit -> bool

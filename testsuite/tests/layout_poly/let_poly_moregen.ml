@@ -10,8 +10,6 @@ module type Id = sig
   val poly_ id : 'a -> 'a
 end;;
 [%%expect.type {|
-
-
 module type Id = sig val poly_ id : 'a -> 'a end
 |}];;
 
@@ -19,7 +17,7 @@ module type Id = sig val poly_ id : 'a -> 'a end
   let poly_ id x = x
 end : Id)
 [%%expect.type {|
-
+- : (module Id)
 |}];;
 
 (module struct
@@ -68,7 +66,6 @@ module type K = sig
   val poly_ k : 'a -> 'b -> 'a
 end
 [%%expect.type {|
-
 module type K = sig val poly_ k : 'a -> 'b -> 'a end
 |}];;
 
@@ -76,7 +73,7 @@ module type K = sig val poly_ k : 'a -> 'b -> 'a end
   let poly_ k x y = x
 end : K)
 [%%expect.type {|
-
+- : (module K)
 |}];;
 
 (module struct
@@ -155,7 +152,6 @@ module type K = sig
   val k : layout_ x. ('a : x). 'a -> 'b -> 'a
 end
 [%%expect.type {|
-
 module type K = sig val poly_ k : 'b. 'a -> 'b -> 'a end
 |}];;
 
@@ -165,7 +161,7 @@ module type K = sig val poly_ k : 'b. 'a -> 'b -> 'a end
   let poly_ k x y = x
 end : K)
 [%%expect.type {|
-
+- : (module K)
 |}];;
 
 (module struct
@@ -197,7 +193,7 @@ Error: Signature mismatch:
   let poly_ k x y = ignore y; x
 end : K)
 [%%expect.type {|
-
+- : (module K)
 |}];;
 
 (module struct
@@ -231,7 +227,6 @@ module type Id = module type of struct
   let poly_ id (x : (_ : any & any)) = x
 end;;
 [%%expect.type {|
-
 module type Id =
   sig val id : layout_ l l0. ('a : l & l0). 'a -> 'a @@ stateless end
 |}];;
@@ -242,7 +237,7 @@ module type Id =
   let poly_ id x = x
 end : Id)
 [%%expect.type {|
-
+- : (module Id)
 |}];;
 
 (module struct
@@ -301,7 +296,7 @@ module type Id =
   let poly_ id x = x
 end : Id)
 [%%expect.type {|
-
+- : (module Id)
 |}];;
 
 (module struct
@@ -329,7 +324,6 @@ module type Id = module type of struct
   let poly_ id (x : (_ : value & any)) = x
 end;;
 [%%expect.type {|
-
 module type Id =
   sig val id : layout_ l. ('a : value & l). 'a -> 'a @@ stateless end
 |}];;
@@ -340,7 +334,7 @@ module type Id =
   let poly_ id x = x
 end : Id)
 [%%expect.type {|
-
+- : (module Id)
 |}];;
 
 (module struct
@@ -371,7 +365,7 @@ Error: Signature mismatch:
   let poly_ id (x : (_ : value & any)) = x
 end : Id)
 [%%expect.type {|
-
+- : (module Id)
 |}];;
 
 (** Product _type_ with one polymorphic component **)
@@ -380,7 +374,6 @@ module type Id = sig
   val poly_ id : #('a * int) -> #('a * int)
 end
 [%%expect.type {|
-
 module type Id = sig val poly_ id : #('a * int) -> #('a * int) end
 |}];;
 
@@ -390,7 +383,7 @@ module type Id = sig val poly_ id : #('a * int) -> #('a * int) end
   let poly_ id x = x
 end : Id)
 [%%expect.type {|
-
+- : (module Id)
 |}];;
 
 (module struct
@@ -442,7 +435,6 @@ end @ static) = struct
   module Check : module type of S = P
 end
 [%%expect.type {|
-
 module Test :
   functor
     (A : sig val choose : layout_ l. ('a : l) ('b : l). 'a -> 'b -> 'b end @ static)
@@ -491,6 +483,5 @@ Error: Signature mismatch:
        but "'a" is not layout polymorphic.
 |}]
 [%%expect.type {|
-
 module type Id = sig val poly_ id : 'a -> 'a end
 |}];;

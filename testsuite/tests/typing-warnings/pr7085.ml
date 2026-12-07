@@ -30,7 +30,6 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Some (Is Eq)"
 |}]
 [%%expect.type {|
-
 module TypEq : sig type (_, _) t = Eq : ('a, 'a) t end
 module type T =
   sig
@@ -50,15 +49,4 @@ Line 3, characters 30-31:
                                   ^
 Error: This match case could not be refuted.
        Here is an example of a value that would reach it: "T (Is Eq)"
-|}]
-[%%expect.warn {|
-Line 2, characters 11-27:
-2 |   type t = T of unit M.is_t
-               ^^^^^^^^^^^^^^^^
-Warning 37 [unused-constructor]: unused constructor "T".
-
-Line 3, characters 6-7:
-3 |   let g : t -> int = function _ -> .
-          ^
-Warning 32 [unused-value-declaration]: unused value "g".
 |}]

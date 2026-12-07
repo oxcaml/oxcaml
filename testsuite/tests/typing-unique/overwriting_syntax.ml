@@ -18,7 +18,6 @@
 let overwrite_tuple = function
   (a, b) as t -> overwrite_ t with (b, _)
 [%%expect.type {|
-
 val overwrite_tuple : 'a * 'b @ unique -> 'b * 'b
 |}]
 
@@ -28,7 +27,7 @@ let overwrite_record = function
   { a; b } as t -> overwrite_ t with { b = a; a = _ }
 [%%expect.type {|
 type record = { a : int; b : int; }
-val overwrite_record : record @ unique -> record @@ stateless
+val overwrite_record : record @ unique -> record
 |}]
 
 let with_record = function
@@ -49,7 +48,7 @@ let overwrite_constructor = function
   C { a; b } as t -> overwrite_ t with C { b = a; a = _ }
 [%%expect.type {|
 type constructor = C of { a : int; b : int; }
-val overwrite_constructor : constructor @ unique -> constructor @@ stateless
+val overwrite_constructor : constructor @ unique -> constructor
 |}]
 
 let overwrite_constructor = function
@@ -65,12 +64,6 @@ Line 2, characters 38-47:
 2 |   `A (a, b) as t -> overwrite_ t with `A (b, _)
                                           ^^^^^^^^^
 Error: Overwriting is only supported on tuples, constructors and boxed records.
-|}]
-[%%expect.warn {|
-Line 2, characters 15-16:
-2 |   `A (a, b) as t -> overwrite_ t with `A (b, _)
-                   ^
-Warning 26 [unused-var]: unused variable "t".
 |}]
 
 let overwrite_in_match = function
@@ -131,10 +124,4 @@ Line 2, characters 39-68:
 2 |     { a; b } as t -> overwrite_ t with (overwrite_ t with { b = a })
                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Overwriting is only supported on tuples, constructors and boxed records.
-|}]
-[%%expect.warn {|
-Line 2, characters 16-17:
-2 |     { a; b } as t -> overwrite_ t with (overwrite_ t with { b = a })
-                    ^
-Warning 26 [unused-var]: unused variable "t".
 |}]

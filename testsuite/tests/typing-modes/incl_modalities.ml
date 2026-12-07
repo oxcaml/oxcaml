@@ -13,7 +13,6 @@ module type S = sig
   val baz : 'a -> 'a @@ portable
 end
 [%%expect.type {|
-
 module type S =
   sig
     val foo : 'a -> 'a
@@ -219,7 +218,7 @@ module M :
     module type Foo = sig val foo : 'a -> 'a end
     module type Foo' = Foo
     module type S = sig module N : Foo' end
-  end
+  end @@ stateless
 module type S' = sig module N : sig val foo : 'a -> 'a @@ portable end end
 |}]
 

@@ -26,7 +26,6 @@ Error: This type cannot be unboxed because
        You should annotate it with "[@@ocaml.boxed]".
 |}]
 [%%expect.type {|
-
 type 'a r = #{ a : 'a; }
 |}]
 

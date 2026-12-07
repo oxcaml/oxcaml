@@ -7,7 +7,6 @@ module F(X : sig type t end) = struct
   let f (_ : X.t) = ()
 end;;
 [%%expect.type {|
-
 module F : functor (X : sig type t end) -> sig val f : X.t -> unit end
 |}]
 

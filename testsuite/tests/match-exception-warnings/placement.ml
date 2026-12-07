@@ -15,7 +15,6 @@ let f x =
   | exception _ -> ()
 ;;
 [%%expect.type {|
-
 val f : (unit -> 'a) -> unit
 |}]
 ;;

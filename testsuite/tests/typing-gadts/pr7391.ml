@@ -25,13 +25,12 @@ let _ =
       end
   end;;
 [%%expect.type {|
-
 class virtual child1 : 'a -> object method private parent : 'a end
 class virtual child2 :
   object ('a)
     method private virtual parent : < previous : 'a option; .. >
   end
-
+- : < child : child1; previous : child1 option >
 |}]
 
 (* Worked in 4.03 *)
@@ -45,7 +44,7 @@ let _ =
       end
   end;;
 [%%expect.type {|
-
+- : < child : unit -> child1; previous : child1 option >
 |}]
 
 (* Worked in 4.03 *)
@@ -59,7 +58,7 @@ let _ =
       end
   end;;
 [%%expect.type {|
-
+- : < child : unit -> child1; previous : child1 option >
 |}]
 
 (* Didn't work in 4.03, but works in 4.07 *)
@@ -75,7 +74,7 @@ let _ =
       in o
   end;;
 [%%expect.type {|
-
+- : < child : child1; previous : child1 option >
 |}]
 
 (* Also didn't work in 4.03 *)
@@ -93,5 +92,5 @@ let _ =
   end;;
 [%%expect.type {|
 type gadt = Not_really_though : gadt
-
+- : < child : gadt -> child1; previous : child1 option >
 |}]

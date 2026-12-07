@@ -10,7 +10,6 @@ module A: sig val f: fpclass -> fpclass end =
     let f _ = FP_normal
   end;;
 [%%expect.type {|
-
 module A : sig val f : fpclass -> fpclass end
 |}]
 
@@ -41,10 +40,4 @@ Error: Signature mismatch:
        The type "fpclass -> Stdlib.fpclass" is not compatible with the type
          "fpclass -> fpclass"
        Type "Stdlib.fpclass" is not compatible with type "fpclass"
-|}]
-[%%expect.warn {|
-Line 1, characters 14-39:
-1 | module B: sig val f: fpclass -> fpclass end =
-                  ^^^^^^^^^^^^^^^^^^^^^^^^^
-Warning 32 [unused-value-declaration]: unused value "f".
 |}]

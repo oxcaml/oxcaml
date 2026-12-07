@@ -7,41 +7,26 @@
 (* Let bindings *)
 let foo : string @ local unique = "hello"
 [%%expect.error {|
-Line 4, characters 4-7:
+Line 4, characters 4-41:
 4 | let foo : string @ local unique = "hello"
-        ^^^
-Error: The expression is "local"
-       but is expected to be "global"
-         because it is the value "foo" in the structure at line 4, characters 0-41
-         which is expected to be "global"
-         because modules always need to be allocated on the heap.
-|}]
-[%%expect.type {|
-
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 let foo @ local unique = "hello"
 [%%expect.error {|
-Line 1, characters 4-7:
+Line 1, characters 4-32:
 1 | let foo @ local unique = "hello"
-        ^^^
-Error: The expression is "local"
-       but is expected to be "global"
-         because it is the value "foo" in the structure at line 1, characters 0-32
-         which is expected to be "global"
-         because modules always need to be allocated on the heap.
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 let foo : 'a. ('a -> 'a) @ local unique = fun x -> x
 [%%expect.error {|
-Line 1, characters 4-7:
+Line 1, characters 4-52:
 1 | let foo : 'a. ('a -> 'a) @ local unique = fun x -> x
-        ^^^
-Error: The expression is "local"
-       but is expected to be "global"
-         because it is the value "foo" in the structure at line 1, characters 0-52
-         which is expected to be "global"
-         because modules always need to be allocated on the heap.
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 let foo : type a. (a -> a) @ unique = fun x -> x
@@ -51,30 +36,18 @@ val foo : 'a -> 'a
 
 let (x, y) @ local unique = "hello", "world"
 [%%expect.error {|
-Line 1, characters 5-6:
+Line 1, characters 4-44:
 1 | let (x, y) @ local unique = "hello", "world"
-         ^
-Error: The expression is "local"
-         because it is an element of the tuple at line 1, characters 4-44
-         which is "local".
-       However, the expression highlighted is expected to be "global"
-         because it is the value "x" in the structure at line 1, characters 0-44
-         which is expected to be "global"
-         because modules always need to be allocated on the heap.
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 let (x, y) : _ @ local unique = "hello", "world"
 [%%expect.error {|
-Line 1, characters 5-6:
+Line 1, characters 4-48:
 1 | let (x, y) : _ @ local unique = "hello", "world"
-         ^
-Error: The expression is "local"
-         because it is an element of the tuple at line 1, characters 4-48
-         which is "local".
-       However, the expression highlighted is expected to be "global"
-         because it is the value "x" in the structure at line 1, characters 0-48
-         which is expected to be "global"
-         because modules always need to be allocated on the heap.
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 let foo @ foo = "hello"
@@ -119,12 +92,12 @@ Error: This value is "local"
 
 let foo a b @ local = exclave_ "hello"
 [%%expect.type {|
-val foo : 'a -> ('b -> string @ local) @ local
+val foo : 'a -> 'b -> string @ local
 |}]
 
 let foo = fun a b @ local -> exclave_ "hello"
 [%%expect.type {|
-val foo : 'a -> ('b -> string @ local) @ local
+val foo : 'a -> 'b -> string @ local
 |}]
 
 
@@ -152,12 +125,12 @@ Error: This value is "local"
 
 let foo a b : int @ local = (42 : @ local)
 [%%expect.type {|
-val foo : 'a -> ('b -> int @ local) @ local
+val foo : 'a -> 'b -> int @ local
 |}]
 
 let foo = fun a b @ local -> exclave_ 42
 [%%expect.type {|
-val foo : 'a -> ('b -> int @ local) @ local
+val foo : 'a -> 'b -> int @ local
 |}]
 
 let foo a b @ local = (42 : @ local)
@@ -197,20 +170,16 @@ let bar () = exclave_
   let (foo @ local) a : (string -> string -> unit) @ nonportable = fun b c -> () in
   foo
 [%%expect.type {|
-val bar : unit -> ('a -> string -> (string -> unit)) @ local
+val bar : unit -> ('a -> (string -> string -> unit)) @ local
 |}]
 
 (* Expressions *)
 let foo = ("hello" : _ @ local)
 [%%expect.error {|
-Line 1, characters 4-7:
+Line 1, characters 10-31:
 1 | let foo = ("hello" : _ @ local)
-        ^^^
-Error: The expression is "local"
-       but is expected to be "global"
-         because it is the value "foo" in the structure at line 1, characters 0-31
-         which is expected to be "global"
-         because modules always need to be allocated on the heap.
+              ^^^^^^^^^^^^^^^^^^^^^
+Error: This value is "local" but is expected to be "global".
 |}]
 
 (* this is not mode annotation *)
@@ -435,12 +404,12 @@ type r = { mutable x : string; }
 
 let foo ?(x @ local unique once = 42) () = ()
 [%%expect.type {|
-val foo : ?x:int @ local once unique -> unit -> unit
+val foo : ?x:int @ local once unique -> (unit -> unit) @ local
 |}]
 
 let foo ?(x : _ @ local unique once = 42) () = ()
 [%%expect.type {|
-val foo : ?x:int @ local once unique -> unit -> unit
+val foo : ?x:int @ local once unique -> (unit -> unit) @ local
 |}]
 
 let foo ?(x : 'a. ('a -> 'a) @ local unique once) = ()
@@ -453,12 +422,12 @@ Error: Optional parameters cannot be polymorphic
 
 let foo ?x:((x,y) @ local unique once = (42, 42)) () = ()
 [%%expect.type {|
-val foo : ?x:int * int @ local once unique -> unit -> unit
+val foo : ?x:int * int @ local once unique -> (unit -> unit) @ local
 |}]
 
 let foo ?x:((x,y) : _ @ local unique once = (42, 42)) () = ()
 [%%expect.type {|
-val foo : ?x:int * int @ local once unique -> unit -> unit
+val foo : ?x:int * int @ local once unique -> (unit -> unit) @ local
 |}]
 
 let foo ?x:((x,y) : 'a.('a->'a) @ local unique once) () = ()

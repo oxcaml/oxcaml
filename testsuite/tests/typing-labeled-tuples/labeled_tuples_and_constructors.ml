@@ -15,7 +15,6 @@ Error: Constructors cannot have labeled arguments.
        Consider using an inline record instead.
 |}]
 [%%expect.type {|
-
 type ('a, 'b) pair = Pair of 'a * 'b
 |}]
 
@@ -55,9 +54,9 @@ let _ = f (Foo (~x:5,2))
 let _ = f (Foo (~x:4,2))
 let _ = f (Foo (~x:5,1))
 [%%expect.type {|
-
-
-
+- : bool
+- : bool
+- : bool
 |}]
 
 let _ = f (Foo (5,1))

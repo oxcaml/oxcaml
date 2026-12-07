@@ -14,6 +14,5 @@ Line 6, characters 41-53:
 Error: Functor arguments, such as "X", cannot be aliased
 |}]
 [%%expect.type {|
-
 module type S1 = sig end
 |}]

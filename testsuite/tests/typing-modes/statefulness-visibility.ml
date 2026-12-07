@@ -15,6 +15,9 @@
    [uncontended] to avoid contention errors printed first. *)
 
 type 'a myref = { mutable a : 'a; b : 'a }
+[%%expect.type {|
+type 'a myref = { mutable a : 'a; b : 'a; }
+|}]
 
 type middle_payload
 type s : value mod read = { v : middle_payload @@ read } [@@unboxed]
@@ -23,16 +26,29 @@ type u : value mod reading = { v : middle_payload @@ reading } [@@unboxed]
 type v : value mod writing = { v : middle_payload @@ writing } [@@unboxed]
 type s_arrow : value mod read = { f : (int -> int) @@ read } [@@unboxed]
 type t_arrow : value mod write = { f : (int -> int) @@ write } [@@unboxed]
+[%%expect.type {|
+type middle_payload
+type s = { v : middle_payload @@ read; } [@@unboxed]
+type t = { v : middle_payload @@ write; } [@@unboxed]
+type u = { v : middle_payload @@ reading; } [@@unboxed]
+type v = { v : middle_payload @@ writing; } [@@unboxed]
+type s_arrow = { f : int -> int @@ read; } [@@unboxed]
+type t_arrow = { f : int -> int @@ write; } [@@unboxed]
+|}]
 
 let read_from_read (x : s @ read) : s @ read_write = x
 
 let read_from_immutable (x : s @ immutable) : s @ write = x
+[%%expect.type {|
+val read_from_read : s @ read -> s
+val read_from_immutable : s @ immutable -> s @ write
+|}]
 
 let read_no_cross (x : s @ immutable) : s @ read = x
 [%%expect.error {|
-Line 27, characters 51-52:
-27 | let read_no_cross (x : s @ immutable) : s @ read = x
-                                                        ^
+Line 1, characters 51-52:
+1 | let read_no_cross (x : s @ immutable) : s @ read = x
+                                                       ^
 Error: This value is "write" because it crosses with something
          which is "immutable".
        However, the highlighted expression is expected to be "read" or "read_write".
@@ -41,11 +57,15 @@ Error: This value is "write" because it crosses with something
 let write_from_write (x : t @ write) : t @ read_write = x
 
 let write_from_immutable (x : t @ immutable) : t @ read = x
+[%%expect.type {|
+val write_from_write : t @ write -> t
+val write_from_immutable : t @ immutable -> t @ read
+|}]
 
 let write_no_cross (x : t @ immutable) : t @ write = x
 [%%expect.error {|
-Line 5, characters 53-54:
-5 | let write_no_cross (x : t @ immutable) : t @ write = x
+Line 1, characters 53-54:
+1 | let write_no_cross (x : t @ immutable) : t @ write = x
                                                          ^
 Error: This value is "read" because it crosses with something
          which is "immutable".
@@ -55,11 +75,15 @@ Error: This value is "read" because it crosses with something
 let reading_from_writing (x : u @ writing) : u @ stateless = x
 
 let reading_from_stateful (x : u @ stateful) : u @ reading = x
+[%%expect.type {|
+val reading_from_writing : u @ writing -> u @ stateless
+val reading_from_stateful : u -> u @ reading
+|}]
 
 let reading_no_cross (x : u @ reading) : u @ stateless = x
 [%%expect.error {|
-Line 5, characters 57-58:
-5 | let reading_no_cross (x : u @ reading) : u @ stateless = x
+Line 1, characters 57-58:
+1 | let reading_no_cross (x : u @ reading) : u @ stateless = x
                                                              ^
 Error: This value is "reading"
        but is expected to be "writing" because it crosses with something
@@ -69,21 +93,28 @@ Error: This value is "reading"
 let writing_from_reading (x : v @ reading) : v @ stateless = x
 
 let writing_from_stateful (x : v @ stateful) : v @ writing = x
+[%%expect.type {|
+val writing_from_reading : v @ reading -> v @ stateless
+val writing_from_stateful : v -> v @ writing
+|}]
 
 let writing_no_cross (x : v @ writing) : v @ reading = x
 [%%expect.error {|
-Line 5, characters 55-56:
-5 | let writing_no_cross (x : v @ writing) : v @ reading = x
+Line 1, characters 55-56:
+1 | let writing_no_cross (x : v @ writing) : v @ reading = x
                                                            ^
 Error: This value is "writing" but is expected to be "reading".
 |}]
 
 let foo x a = x.a <- a
+[%%expect.type {|
+val foo : 'a myref -> 'a -> unit
+|}]
 
 let foo (x @ read uncontended) a = x.a <- a
 [%%expect.error {|
-Line 3, characters 35-36:
-3 | let foo (x @ read uncontended) a = x.a <- a
+Line 1, characters 35-36:
+1 | let foo (x @ read uncontended) a = x.a <- a
                                        ^
 Error: This value is "read"
        but is expected to be "write" or "read_write"
@@ -91,11 +122,14 @@ Error: This value is "read"
 |}]
 
 let foo (x @ write uncontended) a = x.a <- a
+[%%expect.type {|
+val foo : 'a myref @ write uncontended -> 'a -> unit
+|}]
 
 let foo (x @ immutable uncontended) a = x.a <- a
 [%%expect.error {|
-Line 3, characters 40-41:
-3 | let foo (x @ immutable uncontended) a = x.a <- a
+Line 1, characters 40-41:
+1 | let foo (x @ immutable uncontended) a = x.a <- a
                                             ^
 Error: This value is "immutable"
        but is expected to be "write" or "read_write"
@@ -103,11 +137,14 @@ Error: This value is "immutable"
 |}]
 
 let foo (x @ read uncontended) = x.a
+[%%expect.type {|
+val foo : 'a myref @ read uncontended -> 'a @ read uncontended
+|}]
 
 let foo (x @ write uncontended) = x.a
 [%%expect.error {|
-Line 3, characters 34-35:
-3 | let foo (x @ write uncontended) = x.a
+Line 1, characters 34-35:
+1 | let foo (x @ write uncontended) = x.a
                                       ^
 Error: This value is "write"
        but is expected to be "read" or "read_write"
@@ -125,15 +162,24 @@ Error: This value is "immutable"
 |}]
 
 let foo (x @ read uncontended) upd = { x with a = upd }
+[%%expect.type {|
+val foo : 'a myref @ read uncontended -> 'a -> 'a myref @ read uncontended
+|}]
 
 let foo (x @ write uncontended) upd = { x with a = upd }
+[%%expect.type {|
+val foo : 'a myref @ write uncontended -> 'a -> 'a myref @ write uncontended
+|}]
 
 let foo (x @ immutable uncontended) upd = { x with a = upd }
+[%%expect.type {|
+val foo : 'a myref @ immutable uncontended -> 'a -> 'a myref @ immutable
+|}]
 
 let foo (x @ write uncontended) upd = { x with b = upd }
 [%%expect.error {|
-Line 7, characters 40-41:
-7 | let foo (x @ write uncontended) upd = { x with b = upd }
+Line 1, characters 40-41:
+1 | let foo (x @ write uncontended) upd = { x with b = upd }
                                             ^
 Error: This value is "write"
        but is expected to be "read" or "read_write"
@@ -317,11 +363,14 @@ Error: This value is "write"
 |}]
 
 let foo (x @ read) = x.contents
+[%%expect.type {|
+val foo : 'a ref @ read -> 'a @ read
+|}]
 
 let foo (x @ read contended) = x.contents
 [%%expect.error {|
-Line 3, characters 31-32:
-3 | let foo (x @ read contended) = x.contents
+Line 1, characters 31-32:
+1 | let foo (x @ read contended) = x.contents
                                    ^
 Error: This value is "contended"
        but is expected to be "shared" or "uncontended"
@@ -339,13 +388,19 @@ Error: This value is "corrupted"
 |}]
 
 let foo (x @ read uncontended) = x.contents
+[%%expect.type {|
+val foo : 'a ref @ read uncontended -> 'a @ read uncontended
+|}]
 
 let foo (x @ read_write) = x.contents
+[%%expect.type {|
+val foo : 'a ref -> 'a
+|}]
 
 let foo (x @ read_write contended) = x.contents
 [%%expect.error {|
-Line 5, characters 37-38:
-5 | let foo (x @ read_write contended) = x.contents
+Line 1, characters 37-38:
+1 | let foo (x @ read_write contended) = x.contents
                                          ^
 Error: This value is "contended"
        but is expected to be "shared" or "uncontended"
@@ -363,11 +418,14 @@ Error: This value is "corrupted"
 |}]
 
 let foo (x @ read_write shared) = x.contents
+[%%expect.type {|
+val foo : 'a ref @ shared -> 'a @ shared
+|}]
 
 let foo (x @ immutable) a = x := a
 [%%expect.error {|
-Line 3, characters 28-29:
-3 | let foo (x @ immutable) a = x := a
+Line 1, characters 28-29:
+1 | let foo (x @ immutable) a = x := a
                                 ^
 Error: This value is "immutable" but is expected to be "read_write".
 |}]
@@ -463,11 +521,14 @@ Error: This value is "read" but is expected to be "read_write".
 |}]
 
 let foo (x @ read_write) a = x := a
+[%%expect.type {|
+val foo : 'a ref -> 'a -> unit
+|}]
 
 let foo (x @ read_write contended) a = x := a
 [%%expect.error {|
-Line 3, characters 39-40:
-3 | let foo (x @ read_write contended) a = x := a
+Line 1, characters 39-40:
+1 | let foo (x @ read_write contended) a = x := a
                                            ^
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
@@ -579,11 +640,14 @@ Error: This value is "read" but is expected to be "read_write".
 |}]
 
 let foo (x @ read_write) = !x
+[%%expect.type {|
+val foo : 'a ref -> 'a
+|}]
 
 let foo (x @ read_write contended) = !x
 [%%expect.error {|
-Line 3, characters 38-39:
-3 | let foo (x @ read_write contended) = !x
+Line 1, characters 38-39:
+1 | let foo (x @ read_write contended) = !x
                                           ^
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
@@ -621,45 +685,67 @@ end = struct
   external set : 'a t @ write -> 'a -> unit @@ stateless = "%atomic_set"
   external exchange : 'a t -> 'a -> 'a @@ stateless = "%atomic_exchange"
 end
+[%%expect.type {|
+module Atomic :
+  sig
+    type !'a t : sync_data with 'a @@ contended
+    val make : 'a -> 'a t @@ stateless
+    val get : 'a t @ read -> 'a @@ stateless
+    val set : 'a t @ write -> 'a -> unit @@ stateless
+    val exchange : 'a t -> 'a -> 'a @@ stateless
+  end
+|}]
 
 
 (* Simple checks of Atomic API *)
 let foo (a @ read) = Atomic.set a 42
 [%%expect.error {|
-Line 19, characters 32-33:
-19 | let foo (a @ read) = Atomic.set a 42
-                                     ^
+Line 1, characters 32-33:
+1 | let foo (a @ read) = Atomic.set a 42
+                                    ^
 Error: This value is "read" but is expected to be "write" or "read_write".
 |}]
 
 let foo (a @ write) = Atomic.set a 42
+[%%expect.type {|
+val foo : int Atomic.t @ write -> unit
+|}]
 
 let foo (a @ read_write) = Atomic.set a 0
+[%%expect.type {|
+val foo : int Atomic.t -> unit
+|}]
 
 let foo (a @ immutable) = Atomic.set a 9
 [%%expect.error {|
-Line 5, characters 37-38:
-5 | let foo (a @ immutable) = Atomic.set a 9
+Line 1, characters 37-38:
+1 | let foo (a @ immutable) = Atomic.set a 9
                                          ^
 Error: This value is "immutable" but is expected to be "write" or "read_write".
 |}]
 
 let foo (a @ read) = Atomic.get a
+[%%expect.type {|
+val foo : 'a Atomic.t @ read -> 'a
+|}]
 
 let foo (a @ write) = Atomic.get a
 [%%expect.error {|
-Line 3, characters 33-34:
-3 | let foo (a @ write) = Atomic.get a
+Line 1, characters 33-34:
+1 | let foo (a @ write) = Atomic.get a
                                      ^
 Error: This value is "write" but is expected to be "read" or "read_write".
 |}]
 
 let foo (a @ read_write) = Atomic.get a
+[%%expect.type {|
+val foo : 'a Atomic.t -> 'a
+|}]
 
 let foo (a @ immutable) = Atomic.get a
 [%%expect.error {|
-Line 3, characters 37-38:
-3 | let foo (a @ immutable) = Atomic.get a
+Line 1, characters 37-38:
+1 | let foo (a @ immutable) = Atomic.get a
                                          ^
 Error: This value is "immutable" but is expected to be "read" or "read_write".
 |}]
@@ -681,11 +767,14 @@ Error: This value is "write" but is expected to be "read_write".
 |}]
 
 let foo (a @ read_write) = Atomic.exchange a 42
+[%%expect.type {|
+val foo : int Atomic.t -> int
+|}]
 
 let foo (a @ immutable) = Atomic.exchange a 42
 [%%expect.error {|
-Line 3, characters 42-43:
-3 | let foo (a @ immutable) = Atomic.exchange a 42
+Line 1, characters 42-43:
+1 | let foo (a @ immutable) = Atomic.exchange a 42
                                               ^
 Error: This value is "immutable" but is expected to be "read_write".
 |}]
@@ -816,15 +905,18 @@ Error: This value is "immutable"
 (* Closing over a stateful value also gives stateful. *)
 
 let foo (f : (unit -> unit) @ stateful) @ stateful = fun () -> f ()
+[%%expect.type {|
+val foo : (unit -> unit) -> unit -> unit
+|}]
 
 let foo (f : (unit -> unit) @ stateful) @ stateless = fun () -> f ()
 [%%expect.error {|
-Line 3, characters 64-65:
-3 | let foo (f : (unit -> unit) @ stateful) @ stateless = fun () -> f ()
+Line 1, characters 64-65:
+1 | let foo (f : (unit -> unit) @ stateful) @ stateless = fun () -> f ()
                                                                     ^
 Error: The value "f" is "stateful"
        but is expected to be "stateless"
-         because it is used inside the function at line 3, characters 54-68
+         because it is used inside the function at line 1, characters 54-68
          which is expected to be "stateless".
 |}]
 
@@ -842,15 +934,18 @@ Error: The value "f" is "stateful"
 (* Closing over an writing value also gives writing. *)
 
 let foo (f : (unit -> unit) @ writing) @ writing = fun () -> f ()
+[%%expect.type {|
+val foo : (unit -> unit) @ writing -> (unit -> unit) @ writing
+|}]
 
 let foo (f : (unit -> unit) @ writing) @ stateless = fun () -> f ()
 [%%expect.error {|
-Line 3, characters 63-64:
-3 | let foo (f : (unit -> unit) @ writing) @ stateless = fun () -> f ()
+Line 1, characters 63-64:
+1 | let foo (f : (unit -> unit) @ writing) @ stateless = fun () -> f ()
                                                                    ^
 Error: The value "f" is "writing"
        but is expected to be "stateless"
-         because it is used inside the function at line 3, characters 53-67
+         because it is used inside the function at line 1, characters 53-67
          which is expected to be "stateless".
 |}]
 
@@ -868,15 +963,18 @@ Error: The value "f" is "writing"
 (* Closing over an reading value also gives reading. *)
 
 let foo (f : (unit -> unit) @ reading) @ reading = fun () -> f ()
+[%%expect.type {|
+val foo : (unit -> unit) @ reading -> (unit -> unit) @ reading
+|}]
 
 let foo (f : (unit -> unit) @ reading) @ stateless = fun () -> f ()
 [%%expect.error {|
-Line 3, characters 63-64:
-3 | let foo (f : (unit -> unit) @ reading) @ stateless = fun () -> f ()
+Line 1, characters 63-64:
+1 | let foo (f : (unit -> unit) @ reading) @ stateless = fun () -> f ()
                                                                    ^
 Error: The value "f" is "reading"
        but is expected to be "stateless"
-         because it is used inside the function at line 3, characters 53-67
+         because it is used inside the function at line 1, characters 53-67
          which is expected to be "stateless".
 |}]
 
@@ -896,11 +994,14 @@ Error: The value "f" is "reading"
 (* [stateless] => [portable]. *)
 
 let default : 'a @ stateless -> 'a @ portable = fun x -> x
+[%%expect.type {|
+val default : 'a @ stateless -> 'a @ portable
+|}]
 
 let override : 'a @ stateless shareable -> 'a @ portable = fun x -> x
 [%%expect.error {|
-Line 3, characters 68-69:
-3 | let override : 'a @ stateless shareable -> 'a @ portable = fun x -> x
+Line 1, characters 68-69:
+1 | let override : 'a @ stateless shareable -> 'a @ portable = fun x -> x
                                                                         ^
 Error: This value is "shareable" but is expected to be "portable".
 |}]
@@ -924,11 +1025,14 @@ Error: This value is "nonportable" but is expected to be "portable".
 (* [reading] => [shareable]. *)
 
 let default : 'a @ reading -> 'a @ shareable = fun x -> x
+[%%expect.type {|
+val default : 'a @ reading -> 'a @ shareable
+|}]
 
 let override : 'a @ reading nonportable -> 'a @ shareable = fun x -> x
 [%%expect.error {|
-Line 3, characters 69-70:
-3 | let override : 'a @ reading nonportable -> 'a @ shareable = fun x -> x
+Line 1, characters 69-70:
+1 | let override : 'a @ reading nonportable -> 'a @ shareable = fun x -> x
                                                                          ^
 Error: This value is "nonportable" but is expected to be "shareable".
 |}]
@@ -944,67 +1048,72 @@ Error: This value is "corruptible" but is expected to be "shareable".
 |}]
 
 let succeeds : 'a @ writing shareable -> 'a @ shareable = fun x -> x
+[%%expect.type {|
+val succeeds : 'a @ writing shareable -> 'a @ shareable
+|}]
 
 (* [stateful] => [nonportable] *)
 
 let fails : 'a @ reading -> 'a @ portable = fun x -> x
 [%%expect.error {|
-Line 5, characters 53-54:
-5 | let fails : 'a @ reading -> 'a @ portable = fun x -> x
+Line 1, characters 53-54:
+1 | let fails : 'a @ reading -> 'a @ portable = fun x -> x
                                                          ^
 Error: This value is "shareable" but is expected to be "portable".
 |}]
 
 let succeeds : 'a @ reading portable -> 'a @ portable = fun x -> x
+[%%expect.type {|
+val succeeds : 'a @ reading portable -> 'a @ portable
+|}]
 
 let fails : 'a @ writing -> 'a @ portable = fun x -> x
 [%%expect.error {|
-Line 3, characters 53-54:
-3 | let fails : 'a @ writing -> 'a @ portable = fun x -> x
+Line 1, characters 53-54:
+1 | let fails : 'a @ writing -> 'a @ portable = fun x -> x
                                                          ^
 Error: This value is "corruptible" but is expected to be "portable".
 |}]
 
 let succeeds : 'a @ writing portable -> 'a @ portable = fun x -> x
+[%%expect.type {|
+val succeeds : 'a @ writing portable -> 'a @ portable
+|}]
 
 let fails : 'a @ stateful -> 'a @ portable = fun x -> x
 [%%expect.error {|
-Line 3, characters 54-55:
-3 | let fails : 'a @ stateful -> 'a @ portable = fun x -> x
+Line 1, characters 54-55:
+1 | let fails : 'a @ stateful -> 'a @ portable = fun x -> x
                                                           ^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
 
 let succeeds : 'a @ stateful portable -> 'a @ portable = fun x -> x
+[%%expect.type {|
+val succeeds : 'a @ portable -> 'a @ portable
+|}]
 
 (* Modalities. *)
 
 type 'a t = { x : 'a @@ stateless }
 
 let get : 'a t -> 'a @ portable = fun t -> t.x
-[%%expect.error {|
-Line 5, characters 0-35:
-5 | type 'a t = { x : 'a @@ stateless }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "t/2" by "t/1".
-Line 17, characters 0-70:
-17 | type t : value mod write = { v : middle_payload @@ write } [@@unboxed]
-     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Type "t/2" came from this include.
-Line 1, characters 4-20:
-1 | let write_from_write (x : t @ write) : t @ read_write = x
-        ^^^^^^^^^^^^^^^^
-  The value "write_from_write" has no valid type if "t/2" is shadowed.
+[%%expect.type {|
+type 'a t = { x : 'a @@ stateless; }
+val get : 'a t -> 'a @ portable
 |}]
 
 (* [immutable] => [contended]. *)
 
 let default : 'a @ contended -> ('a @ immutable -> 'b) -> 'b = fun x f -> f x
+[%%expect.type {|
+val default : 'a @ contended -> ('a @ immutable -> 'b) -> 'b
+|}]
 
 let override : 'a @ contended -> ('a @ immutable uncontended -> 'b) -> 'b = fun x f -> f x
 [%%expect.error {|
-Line 3, characters 89-90:
-3 | let override : 'a @ contended -> ('a @ immutable uncontended -> 'b) -> 'b = fun x f -> f x
+Line 1, characters 89-90:
+1 | let override : 'a @ contended -> ('a @ immutable uncontended -> 'b) -> 'b = fun x f -> f x
                                                                                              ^
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
@@ -1029,11 +1138,14 @@ Error: This value is "contended"
 (* [read] => [shared]. *)
 
 let default : 'a @ shared -> ('a @ read -> 'b) -> 'b = fun x f -> f x
+[%%expect.type {|
+val default : 'a @ shared -> ('a @ read -> 'b) -> 'b
+|}]
 
 let default : 'a @ contended -> ('a @ read -> 'b) -> 'b = fun x f -> f x
 [%%expect.error {|
-Line 3, characters 71-72:
-3 | let default : 'a @ contended -> ('a @ read -> 'b) -> 'b = fun x f -> f x
+Line 1, characters 71-72:
+1 | let default : 'a @ contended -> ('a @ read -> 'b) -> 'b = fun x f -> f x
                                                                            ^
 Error: This value is "contended" but is expected to be "shared" or "uncontended".
 |}]
@@ -1047,15 +1159,21 @@ Error: This value is "contended" but is expected to be "uncontended".
 |}]
 
 let override : 'a @ contended -> ('a @ read contended -> 'b) -> 'b = fun x f -> f x
+[%%expect.type {|
+val override : 'a @ contended -> ('a @ read contended -> 'b) -> 'b
+|}]
 
 (* [write] => [corrupted] *)
 
 let default : 'a @ corrupted -> ('a @ write -> 'b) -> 'b = fun x f -> f x
+[%%expect.type {|
+val default : 'a @ corrupted -> ('a @ write -> 'b) -> 'b
+|}]
 
 let default : 'a @ contended -> ('a @ write -> 'b) -> 'b = fun x f -> f x
 [%%expect.error {|
-Line 7, characters 72-73:
-7 | let default : 'a @ contended -> ('a @ write -> 'b) -> 'b = fun x f -> f x
+Line 1, characters 72-73:
+1 | let default : 'a @ contended -> ('a @ write -> 'b) -> 'b = fun x f -> f x
                                                                             ^
 Error: This value is "contended"
        but is expected to be "corrupted" or "uncontended".
@@ -1070,13 +1188,16 @@ Error: This value is "contended" but is expected to be "uncontended".
 |}]
 
 let override : 'a @ contended -> ('a @ write contended -> 'b) -> 'b = fun x f -> f x
+[%%expect.type {|
+val override : 'a @ contended -> ('a @ write contended -> 'b) -> 'b
+|}]
 
 (* [read_write] doesn't change the default. *)
 
 let fails : 'a @ contended -> ('a @ read_write uncontended -> 'b) -> 'b = fun x f -> f x
 [%%expect.error {|
-Line 5, characters 87-88:
-5 | let fails : 'a @ contended -> ('a @ read_write uncontended -> 'b) -> 'b = fun x f -> f x
+Line 1, characters 87-88:
+1 | let fails : 'a @ contended -> ('a @ read_write uncontended -> 'b) -> 'b = fun x f -> f x
                                                                                            ^
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
@@ -1106,8 +1227,14 @@ Error: This value is "shared" but is expected to be "uncontended".
 |}]
 
 let succeeds : 'a @ contended -> ('a @ read_write contended -> 'b) -> 'b = fun x f -> f x
+[%%expect.type {|
+val succeeds : 'a @ contended -> ('a @ contended -> 'b) -> 'b
+|}]
 
 let succeeds : 'a @ shared -> ('a @ read_write shared -> 'b) -> 'b = fun x f -> f x
+[%%expect.type {|
+val succeeds : 'a @ shared -> ('a @ shared -> 'b) -> 'b
+|}]
 
 (* Modalities. *)
 
@@ -1122,17 +1249,25 @@ let get : 'a @ shared -> 'a t2 = fun y -> {y}
 type 'a t3 = { z : 'a @@ write }
 
 let get : 'a @ corrupted -> 'a t3 = fun z -> {z}
+[%%expect.type {|
+type 'a t1 = { x : 'a @@ immutable; }
+val get : 'a @ contended -> 'a t1
+type 'a t2 = { y : 'a @@ read; }
+val get : 'a @ shared -> 'a t2
+type 'a t3 = { z : 'a @@ write; }
+val get : 'a @ corrupted -> 'a t3
+|}]
 
 (* Interactions with lazy values. *)
 
 (* [lazy_t @ stateless] capture values at [immutable]. *)
 let foo (x : int ref) @ stateless = lazy (x.contents)
 [%%expect.error {|
-Line 22, characters 42-43:
-22 | let foo (x : int ref) @ stateless = lazy (x.contents)
-                                               ^
+Line 1, characters 42-43:
+1 | let foo (x : int ref) @ stateless = lazy (x.contents)
+                                              ^
 Error: This value is "immutable"
-         because it is used inside the lazy expression at line 22, characters 36-53
+         because it is used inside the lazy expression at line 1, characters 36-53
          which is expected to be "stateless".
        However, the highlighted expression is expected to be "read" or "read_write"
          because its mutable field "contents" is being read.
@@ -1165,18 +1300,24 @@ Error: This value is "read"
 |}]
 
 let bar (x : int ref) @ reading = lazy (x.contents)
+[%%expect.type {|
+val bar : int ref -> int lazy_t @ reading
+|}]
 
 (* [lazy_t @ writing] capture values at [write]. *)
 
 let biz (x : int ref) @ writing = lazy (x.contents <- 4)
+[%%expect.type {|
+val biz : int ref -> unit lazy_t @ writing
+|}]
 
 let boz (x : int ref) @ writing = lazy (x.contents)
 [%%expect.error {|
-Line 7, characters 40-41:
-7 | let boz (x : int ref) @ writing = lazy (x.contents)
+Line 1, characters 40-41:
+1 | let boz (x : int ref) @ writing = lazy (x.contents)
                                             ^
 Error: This value is "write"
-         because it is used inside the lazy expression at line 7, characters 34-51
+         because it is used inside the lazy expression at line 1, characters 34-51
          which is expected to be "writing".
        However, the highlighted expression is expected to be "read" or "read_write"
          because its mutable field "contents" is being read.
@@ -1189,14 +1330,28 @@ let () =
 
 (* [contended] lazy values can't be forced. *)
 let fuz (x : int ref) @ reading immutable = lazy (x.contents)
+[%%expect.type {|
+val fuz : int ref -> int lazy_t @ reading immutable
+|}]
 
 let () =
   match fuz {contents = -1} with
   | lazy (-1) -> ()
   | _ -> assert false
+[%%expect.error {|
+Line 3, characters 4-13:
+3 |   | lazy (-1) -> ()
+        ^^^^^^^^^
+Error: This value is "contended"
+       but is expected to be "uncontended"
+         because it is a lazy value being forced.
+|}]
 
 (* But [immutable] lazy values can be, by design. *)
 let baz (x : int ref) @ reading immutable uncontended = lazy (x.contents)
+[%%expect.type {|
+val baz : int ref -> int lazy_t @ reading immutable uncontended
+|}]
 
 let () =
   match baz {contents = 42} with
@@ -1204,6 +1359,9 @@ let () =
   | _ -> assert false
 
 let zab () @ immutable uncontended = lazy (ref 5)
+[%%expect.type {|
+val zab : unit -> int ref lazy_t @ immutable uncontended
+|}]
 
 (* Forcing an [immutable] lazy returns an [immutable] value. *)
 let () =
@@ -1212,9 +1370,9 @@ let () =
     x.contents <- 42;
     assert (x.contents = 42)
 [%%expect.error {|
-Line 28, characters 4-5:
-28 |     x.contents <- 42;
-         ^
+Line 4, characters 4-5:
+4 |     x.contents <- 42;
+        ^
 Error: This value is "immutable"
        but is expected to be "write" or "read_write"
          because its mutable field "contents" is being written.
@@ -1222,6 +1380,9 @@ Error: This value is "immutable"
 
 (* Forcing a [read] lazy returns a [read] value.*)
 let zag () @ read uncontended = lazy (ref 42)
+[%%expect.type {|
+val zag : unit -> int ref lazy_t @ read uncontended
+|}]
 
 let () =
   match zag () with
@@ -1229,8 +1390,8 @@ let () =
     assert (y.contents = 42);
     y.contents <- 24
 [%%expect.error {|
-Line 7, characters 4-5:
-7 |     y.contents <- 24
+Line 5, characters 4-5:
+5 |     y.contents <- 24
         ^
 Error: This value is "read"
        but is expected to be "write" or "read_write"
@@ -1239,6 +1400,9 @@ Error: This value is "read"
 
 (* Forcing a [write] lazy returns a [write] value.*)
 let zig () @ write uncontended = lazy (ref 42)
+[%%expect.type {|
+val zig : unit -> int ref lazy_t @ write uncontended
+|}]
 
 let () =
   match zig () with
@@ -1246,8 +1410,8 @@ let () =
     z.contents <- 24;
     assert (z.contents = 24)
 [%%expect.error {|
-Line 7, characters 12-13:
-7 |     assert (z.contents = 24)
+Line 5, characters 12-13:
+5 |     assert (z.contents = 24)
                 ^
 Error: This value is "write"
        but is expected to be "read" or "read_write"
@@ -1257,34 +1421,64 @@ Error: This value is "write"
 (* Lattice structure: [read_write = 0] and [immutable = 1]. *)
 
 let f : 'a @ read_write -> 'a @ read = fun x -> x
+[%%expect.type {|
+val f : 'a -> 'a @ read
+|}]
 
 let f : 'a @ read_write -> 'a @ write = fun x -> x
+[%%expect.type {|
+val f : 'a -> 'a @ write
+|}]
 
 let f : 'a @ read_write -> 'a @ immutable = fun x -> x
+[%%expect.type {|
+val f : 'a -> 'a @ immutable
+|}]
 
 let f : 'a @ read -> 'a @ immutable = fun x -> x
+[%%expect.type {|
+val f : 'a @ read -> 'a @ immutable
+|}]
 
 let f : 'a @ write -> 'a @ immutable = fun x -> x
+[%%expect.type {|
+val f : 'a @ write -> 'a @ immutable
+|}]
 
 (* Lattice structure: [stateless = 0] and [stateful = 1]. *)
 
 let f : 'a @ stateless -> 'a @ reading = fun x -> x
+[%%expect.type {|
+val f : 'a @ stateless -> 'a @ reading
+|}]
 
 let f : 'a @ stateless -> 'a @ writing = fun x -> x
+[%%expect.type {|
+val f : 'a @ stateless -> 'a @ writing
+|}]
 
 let f : 'a @ stateless -> 'a @ stateful = fun x -> x
+[%%expect.type {|
+val f : 'a @ stateless -> 'a
+|}]
 
 let f : 'a @ reading -> 'a @ stateful = fun x -> x
+[%%expect.type {|
+val f : 'a @ reading -> 'a
+|}]
 
 let f : 'a @ writing -> 'a @ stateful = fun x -> x
+[%%expect.type {|
+val f : 'a @ writing -> 'a
+|}]
 
 (* Lattice structure: [read] and [write] are incomparable. *)
 
 let f : 'a @ read -> 'a @ write = fun x -> x
 [%%expect.error {|
-Line 25, characters 43-44:
-25 | let f : 'a @ read -> 'a @ write = fun x -> x
-                                                ^
+Line 1, characters 43-44:
+1 | let f : 'a @ read -> 'a @ write = fun x -> x
+                                               ^
 Error: This value is "read" but is expected to be "write" or "read_write".
 |}]
 
@@ -1665,6 +1859,10 @@ Error: Signature mismatch:
 
 type 'a read = { read : 'a @@ read } [@@unboxed]
 type 'a write = { write : 'a @@ write } [@@unboxed]
+[%%expect.type {|
+type 'a read = { read : 'a @@ read; } [@@unboxed]
+type 'a write = { write : 'a @@ write; } [@@unboxed]
+|}]
 
 module _ : sig
   val f : 'a * 'b @ read_write -> 'a read * 'b write
@@ -1678,10 +1876,10 @@ end = struct
   let f (a, b) = { read = a }, { write = b }
 end
 [%%expect.error {|
-Lines 12-14, characters 6-3:
-12 | ......struct
-13 |   let f (a, b) = { read = a }, { write = b }
-14 | end
+Lines 9-11, characters 6-3:
+ 9 | ......struct
+10 |   let f (a, b) = { read = a }, { write = b }
+11 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val f : 'a * 'b @ read -> 'a read * 'b write @ read end
@@ -1694,9 +1892,9 @@ Error: Signature mismatch:
        The type "'a * 'b @ read -> 'a read * 'b write @ read"
        is not compatible with the type "'a * 'b @ read -> 'a read * 'b write"
        The return mode was expected to be "read_write" but is "read"
-       because it is a tuple that contains the expression at line 13, characters 31-44
+       because it is a tuple that contains the expression at line 10, characters 31-44
        which is "read"
-       because it is a record whose field "write" is the expression at line 13, characters 41-42
+       because it is a record whose field "write" is the expression at line 10, characters 41-42
        which is "read"
        because it is an element of the tuple at file "_none_", line 1
 |}]
@@ -1767,6 +1965,10 @@ Error: Signature mismatch:
 
 type 'a reading = { reading : 'a @@ reading } [@@unboxed]
 type 'a writing = { writing : 'a @@ writing } [@@unboxed]
+[%%expect.type {|
+type 'a reading = { reading : 'a @@ reading; } [@@unboxed]
+type 'a writing = { writing : 'a @@ writing; } [@@unboxed]
+|}]
 
 module _ : sig
   val f : 'a * 'b @ stateless -> 'a reading * 'b writing
@@ -1780,10 +1982,10 @@ end = struct
   let f (a, b) = { reading = a }, { writing = b }
 end
 [%%expect.error {|
-Lines 12-14, characters 6-3:
-12 | ......struct
-13 |   let f (a, b) = { reading = a }, { writing = b }
-14 | end
+Lines 9-11, characters 6-3:
+ 9 | ......struct
+10 |   let f (a, b) = { reading = a }, { writing = b }
+11 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val f : 'a * 'b @ stateless -> 'a reading * 'b writing end
@@ -1852,38 +2054,90 @@ Error: Signature mismatch:
 
 type 'a read_write = { read_write : 'a @@ read_write }
 type 'a immutable = { immutable : 'a @@ immutable }
+[%%expect.type {|
+type 'a read_write = { read_write : 'a; }
+type 'a immutable = { immutable : 'a @@ immutable; }
+|}]
 
 let f ({ read_write } @ read_write) = read_write
+[%%expect.type {|
+val f : 'a read_write -> 'a
+|}]
 
 let f ({ read_write } @ read) = read_write
+[%%expect.type {|
+val f : 'a read_write @ read -> 'a @ read
+|}]
 
 let f ({ read_write } @ write) = read_write
+[%%expect.type {|
+val f : 'a read_write @ write -> 'a @ write
+|}]
 
 let f ({ read_write } @ immutable) = read_write
+[%%expect.type {|
+val f : 'a read_write @ immutable -> 'a @ immutable
+|}]
 
 let f ({ read } @ read_write) = read
+[%%expect.type {|
+val f : 'a read -> 'a @ read
+|}]
 
 let f ({ read } @ read) = read
+[%%expect.type {|
+val f : 'a read @ read -> 'a @ read
+|}]
 
 let f ({ read } @ write) = read
+[%%expect.type {|
+val f : 'a read @ write -> 'a @ immutable
+|}]
 
 let f ({ read } @ immutable) = read
+[%%expect.type {|
+val f : 'a read @ immutable -> 'a @ immutable
+|}]
 
 let f ({ write } @ read_write) = write
+[%%expect.type {|
+val f : 'a write -> 'a @ write
+|}]
 
 let f ({ write } @ read) = write
+[%%expect.type {|
+val f : 'a write @ read -> 'a @ immutable
+|}]
 
 let f ({ write } @ write) = write
+[%%expect.type {|
+val f : 'a write @ write -> 'a @ write
+|}]
 
 let f ({ write } @ immutable) = write
+[%%expect.type {|
+val f : 'a write @ immutable -> 'a @ immutable
+|}]
 
 let f ({ immutable } @ read_write) = immutable
+[%%expect.type {|
+val f : 'a immutable -> 'a @ immutable
+|}]
 
 let f ({ immutable } @ read) = immutable
+[%%expect.type {|
+val f : 'a immutable @ read -> 'a @ immutable
+|}]
 
 let f ({ immutable } @ write) = immutable
+[%%expect.type {|
+val f : 'a immutable @ write -> 'a @ immutable
+|}]
 
 let f ({ immutable } @ immutable) = immutable
+[%%expect.type {|
+val f : 'a immutable @ immutable -> 'a @ immutable
+|}]
 
 (* Modality composition: statefulness.
 
@@ -1891,54 +2145,118 @@ let f ({ immutable } @ immutable) = immutable
 
 type 'a stateful = { stateful : 'a @@ stateful }
 type 'a stateless = { stateless : 'a @@ stateless }
+[%%expect.type {|
+type 'a stateful = { stateful : 'a; }
+type 'a stateless = { stateless : 'a @@ stateless; }
+|}]
 
 let f ({ stateful } @ stateful) = (stateful : @ stateful)
+[%%expect.type {|
+val f : 'a stateful -> 'a
+|}]
 
 let f ({ stateful } @ reading) = (stateful : @ reading)
+[%%expect.type {|
+val f : 'a stateful @ reading -> 'a
+|}]
 
 let f ({ stateful } @ writing) = (stateful : @ writing)
+[%%expect.type {|
+val f : 'a stateful @ writing -> 'a
+|}]
 
 let f ({ stateful } @ stateless) = (stateful : @ stateless)
+[%%expect.type {|
+val f : 'a stateful @ stateless -> 'a
+|}]
 
 let f ({ reading } @ stateful) = (reading : @ reading)
+[%%expect.type {|
+val f : 'a reading -> 'a
+|}]
 
 let f ({ reading } @ reading) = (reading : @ reading)
+[%%expect.type {|
+val f : 'a reading @ reading -> 'a
+|}]
 
 let f ({ reading } @ writing) = (reading : @ stateless)
+[%%expect.type {|
+val f : 'a reading @ writing -> 'a
+|}]
 
 let f ({ reading } @ stateless) = (reading : @ stateless)
+[%%expect.type {|
+val f : 'a reading @ stateless -> 'a
+|}]
 
 let f ({ writing } @ stateful) = (writing : @ writing)
+[%%expect.type {|
+val f : 'a writing -> 'a
+|}]
 
 let f ({ writing } @ reading) = (writing : @ stateless)
+[%%expect.type {|
+val f : 'a writing @ reading -> 'a
+|}]
 
 let f ({ writing } @ writing) = (writing : @ writing)
+[%%expect.type {|
+val f : 'a writing @ writing -> 'a
+|}]
 
 let f ({ writing } @ stateless) = (writing : @ stateless)
+[%%expect.type {|
+val f : 'a writing @ stateless -> 'a
+|}]
 
 let f ({ stateless } @ stateful) = (stateless : @ stateless)
+[%%expect.type {|
+val f : 'a stateless -> 'a
+|}]
 
 let f ({ stateless } @ reading) = (stateless : @ stateless)
+[%%expect.type {|
+val f : 'a stateless @ reading -> 'a
+|}]
 
 let f ({ stateless } @ writing) = (stateless : @ stateless)
+[%%expect.type {|
+val f : 'a stateless @ writing -> 'a
+|}]
 
 let f ({ stateless } @ stateless) = (stateless : @ stateless)
+[%%expect.type {|
+val f : 'a stateless @ stateless -> 'a
+|}]
 
 (* Mode crossing: visibility. *)
 
 let f : type (a : value mod read). a @ immutable -> a @ write =
   fun x -> x
+[%%expect.type {|
+val f : ('a : value mod read). 'a @ immutable -> 'a @ write
+|}]
 
 let f : type (a : value mod write). a @ immutable -> a @ read =
   fun x -> x
+[%%expect.type {|
+val f : ('a : value mod write). 'a @ immutable -> 'a @ read
+|}]
 
 (* Mode crossing: statefulness. *)
 
 let f : type (a : value mod reading). a @ writing -> a @ stateless =
   fun x -> x
+[%%expect.type {|
+val f : ('a : value mod reading). 'a @ writing -> 'a @ stateless
+|}]
 
 let f : type (a : value mod writing). a @ reading -> a @ stateless =
   fun x -> x
+[%%expect.type {|
+val f : ('a : value mod writing). 'a @ reading -> 'a @ stateless
+|}]
 
 (* CR nmatschke: These error messages are not very useful. At least you get better ones by
    annotating the function in the structure. *)
@@ -1952,11 +2270,11 @@ end = struct
   let f () = r.contents; r.contents <- ()
 end
 [%%expect.error {|
-Lines 98-101, characters 6-3:
- 98 | ......struct
- 99 |   let r = ref ()
-100 |   let f () = r.contents; r.contents <- ()
-101 | end
+Lines 3-6, characters 6-3:
+3 | ......struct
+4 |   let r = ref ()
+5 |   let f () = r.contents; r.contents <- ()
+6 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val r : unit ref val f : unit -> unit end @ stateful
@@ -1967,7 +2285,7 @@ Error: Signature mismatch:
        is not included in
          val f : unit -> unit @@ stateless (* in a structure at stateful *)
        The first is weaker than "writing"
-         because it contains a usage (of the value "r" at line 100, characters 25-26)
+         because it contains a usage (of the value "r" at line 5, characters 25-26)
          which is expected to be "write" or "read_write"
          because its mutable field "contents" is being written.
        However, the second is "stateless".

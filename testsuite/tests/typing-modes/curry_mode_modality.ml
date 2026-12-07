@@ -5,7 +5,6 @@
 
 let use_portable (_ @ portable) = ()
 [%%expect.type {|
-
 val use_portable : 'a @ portable -> unit
 |}]
 
@@ -44,9 +43,6 @@ module Modality : Modality
 |}]
 
 let () = use_portable (Modality.f 42)
-[%%expect.type {|
-
-|}]
 
 module type Modality_uncontended_arg = sig
   val f : 'a @ portable -> unit -> unit @@ portable
@@ -88,14 +84,11 @@ module Default : Default
 |}]
 
 let () = use_portable (Default.f 42)
-[%%expect.type {|
-
-|}]
 
 let () = use_portable (Default.g 42)
 [%%expect.error {|
-Line 1, characters 22-36:
-1 | let () = use_portable (Default.g 42)
+Line 3, characters 22-36:
+3 | let () = use_portable (Default.g 42)
                           ^^^^^^^^^^^^^^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
@@ -121,14 +114,11 @@ module Module_modality : Module_modality
 |}]
 
 let () = use_portable Module_modality.M.f
-[%%expect.type {|
-
-|}]
 
 let () = use_portable (Module_modality.M.f 42)
 [%%expect.error {|
-Line 1, characters 22-46:
-1 | let () = use_portable (Module_modality.M.f 42)
+Line 3, characters 22-46:
+3 | let () = use_portable (Module_modality.M.f 42)
                           ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]

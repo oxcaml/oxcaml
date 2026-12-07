@@ -13,6 +13,16 @@ type + 'a t;;
 type - 'a t;;
 type +- 'a t;;
 type -+ 'a t;;
+[%%expect.type {|
+type +'a t
+type -'a t
+type +-'a t
+type +-'a t
+type +'a t
+type -'a t
+type +-'a t
+type +-'a t
+|}]
 (* Expect doesn't support syntax errors
 type + - 'a t
 [%%expect]
@@ -22,27 +32,34 @@ type + - 'a t
 
 (* Actually, this is not a bug *)
 type +'a t = [> `Foo of 'a -> unit] as 'a;;
+[%%expect.type {|
+type !'a t = 'a constraint 'a = [> `Foo of 'a -> unit ]
+|}]
 
 (* strengthening *)
 
 type 'a t = (('a -> unit) -> unit);;
 let tl = !(ref ([] : 'a t list));;
-[%%expect.error {|
-Line 25, characters 4-6:
-25 | let tl = !(ref ([] : 'a t list));;
-         ^^
-Error: The type of this expression, "(('_a -> unit) -> unit) list",
-       contains the non-generalizable type variable(s): "'_a".
-       (see manual section 6.1.2)
+[%%expect.type {|
+type +!'a t = ('a -> unit) -> unit
+val tl : '_a t list
 |}]
 
 type 'a u = U of (('a -> unit) -> unit);;
 let ul = !(ref ([] : 'a u list));;
+[%%expect.type {|
+type +!'a u = U of (('a -> unit) -> unit)
+val ul : 'a u list
+|}]
 
 (* #11869 *)
 
 module type s = sig type t end;;
 type !'a t = (module s with type t = 'a);;
+[%%expect.type {|
+module type s = sig type t end
+type !'a t = (module s with type t = 'a)
+|}]
 
 (* Composition *)
 type -'a n
@@ -51,12 +68,17 @@ type !'a i
 
 type +'a error_np = 'a n p;;
 [%%expect.error {|
-Line 14, characters 0-26:
-14 | type +'a error_np = 'a n p;;
-     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 5, characters 0-26:
+5 | type +'a error_np = 'a n p;;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be covariant,
        but it is contravariant.
+|}]
+[%%expect.type {|
+type -'a n
+type +'a p
+type !'a i
 |}]
 
 
@@ -147,6 +169,15 @@ end = struct
   type bar = private int
   let foo = "foo"
 end;;
+[%%expect.type {|
+module M :
+  sig
+    type 'a t = private string
+    type foo = private int
+    type bar = private int
+    val foo : foo t
+  end
+|}]
 
 module Coerce : sig
   type +'a pos = private string
@@ -172,15 +203,15 @@ let bar : M.bar M.t =
   |> (fun t -> (t :> M.bar Coerce.neg))
   |> Coerce.n ;;
 [%%expect.error {|
-Lines 20-27, characters 6-3:
-20 | ......struct
-21 |   type 'a pos = 'a M.t
-22 |   type 'a neg = 'a M.t
-23 |
-24 |   let p = Fun.id
-25 |   let pn = Fun.id
-26 |   let n = Fun.id
-27 | end
+Lines 8-15, characters 6-3:
+ 8 | ......struct
+ 9 |   type 'a pos = 'a M.t
+10 |   type 'a neg = 'a M.t
+11 |
+12 |   let p = Fun.id
+13 |   let pn = Fun.id
+14 |   let n = Fun.id
+15 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -204,8 +235,8 @@ Error: Signature mismatch:
          type +'a pos = private string
        Their variances do not agree.
 
-Line 35, characters 5-11:
-35 |   |> Coerce.n ;;
+Line 23, characters 5-11:
+23 |   |> Coerce.n ;;
           ^^^^^^
 Error: Unbound module "Coerce"
 |}]
@@ -248,4 +279,7 @@ Line 12, characters 56-59:
 12 | let cast x = x |> Bad.inj |> (fun x -> (x :> _ M.t)) |> Bad.prj;;
                                                              ^^^
 Error: Unbound module "Bad"
+|}]
+[%%expect.type {|
+type 'a priv = private int
 |}]

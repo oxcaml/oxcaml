@@ -23,7 +23,6 @@ type t1_mixed1 = T1_mixed1 of t_void * t_immediate
 type t1_mixed2 = T1_mixed2 of t_immediate * t_value * t_void
 type t1_mixed3 = T1_mixed3 of t_value * t_immediate
 [%%expect.type {|
-
 type t_void : void
 type t_any : any
 type t_value

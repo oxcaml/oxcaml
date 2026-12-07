@@ -26,19 +26,8 @@ external[@layout_poly] set_ptr :
 let size x = Obj.size (Obj.repr x)
 
 type pair = #{ a : int; b : int }
-[%%expect.error {|
-Line 12, characters 5-18:
-12 | open Stdlib_stable
-          ^^^^^^^^^^^^^
-Error: Unbound module "Stdlib_stable"
-
-Line 13, characters 17-43:
-13 | module Float_u = Stdlib_upstream_compatible.Float_u
-                      ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Unbound module "Stdlib_upstream_compatible"
-|}]
 [%%expect.type {|
-
+module Float_u = Stdlib_upstream_compatible.Float_u
 external get_ptr : 'a ('b : any). #('a * ('a, 'b) idx_mut) -> 'b
   = "%unsafe_get_ptr" [@@layout_poly]
 external set_ptr : 'a ('b : any). #('a * ('a, 'b) idx_mut) -> 'b -> unit
@@ -103,24 +92,13 @@ let deepened =
 let r_n =
   r.n <- #{ inner = #{ a = 4; b = 5 }; c = 6 };
   r.n.#inner.#a, r.n.#inner.#b, r.n.#c
-[%%expect.error {|
-Line 14, characters 2-9:
-14 |   Idx_mut.set r (.idx_mut(i).#b) 20;
-       ^^^^^^^
-Error: Unbound module "Idx_mut"
-|}]
-[%%expect.warn {|
-Line 13, characters 6-7:
-13 |   let i : (rn, pair) idx_mut = (.n.#inner) in
-           ^
-Warning 26 [unused-var]: unused variable "i".
-|}]
 [%%expect.type {|
 type nest = #{ inner : pair; c : int; }
 type rn = { mutable n : nest; }
 val r : rn
 val r_size : int
 val r_n_initial : int * int * int
+val deepened : int * int
 val r_n : int * int * int
 |}]
 
@@ -146,34 +124,15 @@ let m_via_idx =
   Idx_mut.set r (.m) #{ x = 6; u = #7.0 };
   let m = Idx_mut.get r (.m) in
   m.#x, Float_u.to_float m.#u
-[%%expect.error {|
-Line 9, characters 26-33:
-9 | let r_m_initial = r.m.#x, Float_u.to_float r.m.#u
-                              ^^^^^^^
-Error: Unbound module "Float_u"
-Hint:    Did you mean "Float"?
-
-Line 12, characters 2-9:
-12 |   Idx_mut.set r (.m.#u) #3.0;
-       ^^^^^^^
-Error: Unbound module "Idx_mut"
-
-Line 17, characters 10-17:
-17 |   r.m.#x, Float_u.to_float r.m.#u
-               ^^^^^^^
-Error: Unbound module "Float_u"
-Hint:    Did you mean "Float"?
-
-Line 20, characters 2-9:
-20 |   Idx_mut.set r (.m) #{ x = 6; u = #7.0 };
-       ^^^^^^^
-Error: Unbound module "Idx_mut"
-|}]
 [%%expect.type {|
 type mixed = #{ x : int; u : float#; }
 type rm = { mutable m : mixed; }
 val r : rm
 val r_size : int
+val r_m_initial : int * float
+val u_via_idx : float
+val r_m : int * float
+val m_via_idx : int * float
 |}]
 
 (* Void is not an unboxed product, so a block whose only field is void is not
@@ -248,35 +207,12 @@ let after_inner_idx_set =
 let after_deepened_idx_set =
   Idx_mut.set r (.idx_mut(whole ()).#w.#w.#b) 8;
   read_wp r
-[%%expect.error {|
-Line 4, characters 2-9:
-4 |   Idx_mut.set r (whole ()) (mk_wp 5 6).#w;
-      ^^^^^^^
-Error: Unbound module "Idx_mut"
-
-Line 8, characters 11-18:
-8 |   let p = (Idx_mut.get r (whole ())).#w.#w in
-               ^^^^^^^
-Error: Unbound module "Idx_mut"
-
-Line 12, characters 2-9:
-12 |   Idx_mut.set r (.wp.#w.#w.#w.#a) 7;
-       ^^^^^^^
-Error: Unbound module "Idx_mut"
-
-Line 16, characters 2-9:
-16 |   Idx_mut.set r (.idx_mut(whole ()).#w.#w.#b) 8;
-       ^^^^^^^
-Error: Unbound module "Idx_mut"
-|}]
-[%%expect.warn {|
-Line 8, characters 6-7:
-8 |   let p = (Idx_mut.get r (whole ())).#w.#w in
-          ^
-Warning 26 [unused-var]: unused variable "p".
-|}]
 [%%expect.type {|
 val whole : unit -> (rwp, pair wrap wrap) idx_mut
+val after_idx_set : int * int
+val via_idx_get : int * int
+val after_inner_idx_set : int * int
+val after_deepened_idx_set : int * int
 |}]
 
 (* Block indices to the whole product, whose runtime path is empty *)
@@ -295,27 +231,9 @@ let idx_whole_product =
   set_ptr ptr #{ a = 5; b = 6 };
   let via_ptr = get_ptr ptr in
   (v.#a, v.#b), after_set, after_deepened_set, (via_ptr.#a, via_ptr.#b), r
-[%%expect.error {|
-Line 4, characters 10-17:
-4 |   let v = Idx_mut.get r i in
-              ^^^^^^^
-Error: Unbound module "Idx_mut"
-|}]
-[%%expect.warn {|
-Line 2, characters 6-7:
-2 |   let r = { p = #{ a = 1; b = 2 } } in
-          ^
-Warning 26 [unused-var]: unused variable "r".
-
-Line 3, characters 6-7:
-3 |   let i : (rp, pair) idx_mut = (.p) in
-          ^
-Warning 26 [unused-var]: unused variable "i".
-
-Line 4, characters 6-7:
-4 |   let v = Idx_mut.get r i in
-          ^
-Warning 26 [unused-var]: unused variable "v".
+[%%expect.type {|
+val idx_whole_product :
+  (int * int) * (int * int) * (int * int) * (int * int) * rp
 |}]
 
 (* Regression test: deepening an index with an empty runtime path by adding
@@ -331,22 +249,8 @@ let deepen_empty_by_empty =
   Idx_mut.set r i (mk_wp 3 4).#w.#w;
   let p = (Idx_mut.get r i).#w in
   (p.#a, p.#b), read_wp r
-[%%expect.error {|
-Line 7, characters 2-9:
-7 |   Idx_mut.set r i (mk_wp 3 4).#w.#w;
-      ^^^^^^^
-Error: Unbound module "Idx_mut"
-|}]
-[%%expect.warn {|
-Line 2, characters 6-7:
-2 |   let r = { wp = mk_wp 1 2 } in
-          ^
-Warning 26 [unused-var]: unused variable "r".
-
-Line 3, characters 6-7:
-3 |   let i : (rwp, pair wrap) idx_mut =
-          ^
-Warning 26 [unused-var]: unused variable "i".
+[%%expect.type {|
+val deepen_empty_by_empty : (int * int) * (int * int)
 |}]
 
 (* Constructors *)
@@ -393,14 +297,8 @@ let d_after_set =
     r.g <- #{ a = 8; b = 9 };
     (r.g.#a, r.g.#b), d
   | _ -> assert false
-[%%expect.error {|
-Line 4, characters 34-41:
-4 |     (match c with C #(i, f) -> i, Float_u.to_float f | _ -> assert false),
-                                      ^^^^^^^
-Error: Unbound module "Float_u"
-Hint:    Did you mean "Float"?
-|}]
 [%%expect.type {|
+val args : (int * string) * (int * int) * (int * float) * (int * int)
 val d_after_set : (int * int) * v
 |}]
 
@@ -447,13 +345,6 @@ let z =
   z
 
 let z_props = size z, match z with Cyc #(z', i) -> z' == z, i
-[%%expect.error {|
-Line 21, characters 39-46:
-21 | let y_props = size y, y.sm.#me_m == y, Float_u.to_float y.sm.#f
-                                            ^^^^^^^
-Error: Unbound module "Float_u"
-Hint:    Did you mean "Float"?
-|}]
 [%%expect.type {|
 type self = { s : self_inner; }
 and self_inner = #{ me : self; k : int; }
@@ -463,6 +354,7 @@ type cyc = Cyc of #(cyc * int)
 val x : self
 val x_props : int * bool * int
 val y : self_mixed
+val y_props : int * bool * float
 val z : cyc
 val z_props : int * (bool * int)
 |}]

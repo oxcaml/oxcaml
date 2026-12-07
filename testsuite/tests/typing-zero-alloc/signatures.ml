@@ -1,7 +1,8 @@
 (* TEST
    flags = "-w +198";
-   expect;
+   oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* This tests the typing behavior of `[@zero_alloc]` annotation in signatures.
 
@@ -28,7 +29,7 @@ end
 module type S_payloads_strict_opt = sig
   val[@zero_alloc strict opt] f : int -> int
 end
-[%%expect{|
+[%%expect.type {|
 module type S_payloads_base = sig val f : int -> int [@@zero_alloc] end
 module type S_payloads_opt = sig val f : int -> int [@@zero_alloc opt] end
 module type S_payloads_strict =
@@ -40,7 +41,7 @@ module type S_payloads_strict_opt =
 module type S_payloads_assume = sig
   val[@zero_alloc assume] f : int -> int
 end
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 2-40:
 2 |   val[@zero_alloc assume] f : int -> int
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -50,13 +51,14 @@ Error: zero_alloc "assume" attributes are not supported in signatures
 module type S_payloads_assume_unless_opt = sig
   val[@zero_alloc assume_unless_opt] f : int -> int
 end
-[%%expect{|
+[%%expect.warn {|
 Line 2, characters 7-17:
 2 |   val[@zero_alloc assume_unless_opt] f : int -> int
            ^^^^^^^^^^
 Warning 47 [attribute-payload]: illegal payload for attribute "zero_alloc".
   The payload "assume_unless_opt" is not supported in signatures.
-
+|}]
+[%%expect.type {|
 module type S_payloads_assume_unless_opt =
   sig val f : int -> int [@@zero_alloc] end
 |}]
@@ -96,8 +98,7 @@ end
 module M_assume_strict_nrn : S_good_inc_base = struct
   let[@zero_alloc assume strict never_returns_normally] f x = x
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S_good_inc_base = sig val f : 'a -> 'a [@@zero_alloc] end
 module M_absent : S_good_inc_base
 module M_base : S_good_inc_base
@@ -149,8 +150,7 @@ end
 module M_assume_strict_nrn : S_good_inc_opt = struct
   let[@zero_alloc assume strict never_returns_normally] f x = x
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S_good_inc_opt = sig val f : 'a -> 'a [@@zero_alloc opt] end
 module M_absent : S_good_inc_opt
 module M_base : S_good_inc_opt
@@ -184,8 +184,7 @@ end
 module M_assume_strict_nrn : S_good_inc_strict = struct
   let[@zero_alloc assume strict never_returns_normally] f x = x
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S_good_inc_strict =
   sig val f : 'a -> 'a [@@zero_alloc strict] end
 module M_absent : S_good_inc_strict
@@ -219,8 +218,7 @@ end
 module M_assume_strict_nrn : S_good_inc_strict_opt = struct
   let[@zero_alloc assume strict never_returns_normally] f x = x
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S_good_inc_strict_opt =
   sig val f : 'a -> 'a [@@zero_alloc strict opt] end
 module M_absent : S_good_inc_strict_opt
@@ -241,9 +239,7 @@ end
 module M_opt : S_bad_inc_base = struct
   let[@zero_alloc opt] f x = x
 end
-
-[%%expect{|
-module type S_bad_inc_base = sig val f : 'a -> 'a [@@zero_alloc] end
+[%%expect.error {|
 Lines 5-7, characters 32-3:
 5 | ................................struct
 6 |   let[@zero_alloc opt] f x = x
@@ -259,6 +255,9 @@ Error: Signature mismatch:
          val f : 'a -> 'a [@@zero_alloc]
        The former provides a weaker "zero_alloc" guarantee than the latter.
 |}]
+[%%expect.type {|
+module type S_bad_inc_base = sig val f : 'a -> 'a [@@zero_alloc] end
+|}]
 
 module type S_bad_inc_strict = sig
   val[@zero_alloc strict] f : 'a -> 'a
@@ -267,8 +266,7 @@ end
 module M_base : S_bad_inc_strict = struct
   let[@zero_alloc] f x = x
 end
-[%%expect{|
-module type S_bad_inc_strict = sig val f : 'a -> 'a [@@zero_alloc strict] end
+[%%expect.error {|
 Lines 5-7, characters 35-3:
 5 | ...................................struct
 6 |   let[@zero_alloc] f x = x
@@ -284,12 +282,14 @@ Error: Signature mismatch:
          val f : 'a -> 'a [@@zero_alloc strict]
        The former provides a weaker "zero_alloc" guarantee than the latter.
 |}]
+[%%expect.type {|
+module type S_bad_inc_strict = sig val f : 'a -> 'a [@@zero_alloc strict] end
+|}]
 
 module M_assume : S_bad_inc_strict = struct
   let[@zero_alloc assume] f x = x
 end
-
-[%%expect{|
+[%%expect.error {|
 Lines 1-3, characters 37-3:
 1 | .....................................struct
 2 |   let[@zero_alloc assume] f x = x
@@ -309,8 +309,7 @@ Error: Signature mismatch:
 module M_opt : S_bad_inc_strict = struct
   let[@zero_alloc opt] f x = x
 end
-
-[%%expect{|
+[%%expect.error {|
 Lines 1-3, characters 34-3:
 1 | ..................................struct
 2 |   let[@zero_alloc opt] f x = x
@@ -330,8 +329,7 @@ Error: Signature mismatch:
 module M_strict_opt : S_bad_inc_strict = struct
   let[@zero_alloc strict opt] f x = x
 end
-
-[%%expect{|
+[%%expect.error {|
 Lines 1-3, characters 41-3:
 1 | .........................................struct
 2 |   let[@zero_alloc strict opt] f x = x
@@ -351,8 +349,7 @@ Error: Signature mismatch:
 module M_assume_nrn : S_bad_inc_strict = struct
   let[@zero_alloc assume never_returns_normally] f x = x
 end
-
-[%%expect{|
+[%%expect.error {|
 Lines 1-3, characters 41-3:
 1 | .........................................struct
 2 |   let[@zero_alloc assume never_returns_normally] f x = x
@@ -376,9 +373,7 @@ end
 module M_assume : S_strict_opt = struct
   let[@zero_alloc assume] f x = x
 end
-
-[%%expect{|
-module type S_strict_opt = sig val f : 'a -> 'a [@@zero_alloc strict opt] end
+[%%expect.error {|
 Lines 5-7, characters 33-3:
 5 | .................................struct
 6 |   let[@zero_alloc assume] f x = x
@@ -394,12 +389,14 @@ Error: Signature mismatch:
          val f : 'a -> 'a [@@zero_alloc strict opt]
        The former provides a weaker "zero_alloc" guarantee than the latter.
 |}]
+[%%expect.type {|
+module type S_strict_opt = sig val f : 'a -> 'a [@@zero_alloc strict opt] end
+|}]
 
 module M_opt : S_strict_opt = struct
   let[@zero_alloc opt] f x = x
 end
-
-[%%expect{|
+[%%expect.error {|
 Lines 1-3, characters 30-3:
 1 | ..............................struct
 2 |   let[@zero_alloc opt] f x = x
@@ -419,8 +416,7 @@ Error: Signature mismatch:
 module M_assume_nrn : S_strict_opt = struct
   let[@zero_alloc assume never_returns_normally] f x = x
 end
-
-[%%expect{|
+[%%expect.error {|
 Lines 1-3, characters 37-3:
 1 | .....................................struct
 2 |   let[@zero_alloc assume never_returns_normally] f x = x
@@ -443,7 +439,7 @@ Error: Signature mismatch:
 module type S_non_func_int = sig
   val[@zero_alloc] x : int
 end
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 2-26:
 2 |   val[@zero_alloc] x : int
       ^^^^^^^^^^^^^^^^^^^^^^^^
@@ -457,7 +453,7 @@ module type S_non_func_alias = sig
   type t = string
   val[@zero_alloc] x : t
 end
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 2-24:
 3 |   val[@zero_alloc] x : t
       ^^^^^^^^^^^^^^^^^^^^^^
@@ -472,7 +468,7 @@ module type S_func_alias = sig
   type s = t
   val[@zero_alloc] x : s
 end
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 2-24:
 4 |   val[@zero_alloc] x : s
       ^^^^^^^^^^^^^^^^^^^^^^
@@ -486,7 +482,7 @@ module type S_func_alias = sig
   type t = int -> int
   val[@zero_alloc arity 0] x : t
 end
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 2-32:
 3 |   val[@zero_alloc arity 0] x : t
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -499,7 +495,7 @@ Error: In signatures, zero_alloc is only supported on function declarations.
 module type S_arity_0 = sig
   val[@zero_alloc arity 0] f : int -> int
 end
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 2-41:
 2 |   val[@zero_alloc arity 0] f : int -> int
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -509,7 +505,7 @@ Error: Invalid zero_alloc attribute: arity must be greater than 0.
 module type S_arity_negative = sig
   val[@zero_alloc arity (-1)] f : int -> int
 end
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 2-44:
 2 |   val[@zero_alloc arity (-1)] f : int -> int
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -538,12 +534,7 @@ end
 module M_nested_functions : S_arity_int_int = struct
   let[@zero_alloc] f x = fun y -> x + y
 end
-[%%expect{|
-type t_two_args = int -> int -> int
-module type S_arity_int_int =
-  sig val f : int -> int -> int [@@zero_alloc] end
-module M_int_int_params : S_arity_int_int
-module M_int_param_int_case : S_arity_int_int
+[%%expect.error {|
 Lines 17-19, characters 46-3:
 17 | ..............................................struct
 18 |   let[@zero_alloc] f x = fun y -> x + y
@@ -562,11 +553,18 @@ Error: Signature mismatch:
        the implementation must match the function type in the interface.
        Here the former is 1 and the latter is 2.
 |}]
+[%%expect.type {|
+type t_two_args = int -> int -> int
+module type S_arity_int_int =
+  sig val f : int -> int -> int [@@zero_alloc] end
+module M_int_int_params : S_arity_int_int
+module M_int_param_int_case : S_arity_int_int
+|}]
 
 module type S_alias_no_arity = sig
   val[@zero_alloc] f : t_two_args
 end
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 2-33:
 2 |   val[@zero_alloc] f : t_two_args
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -583,7 +581,7 @@ end
 module M_good_explicit_arity_2 : S_alias_explicit_arity_2 = struct
   let[@zero_alloc] f x y = x + y
 end
-[%%expect{|
+[%%expect.type {|
 module type S_alias_explicit_arity_2 =
   sig val f : t_two_args [@@zero_alloc arity 2] end
 module M_good_explicit_arity_2 : S_alias_explicit_arity_2
@@ -592,7 +590,7 @@ module M_good_explicit_arity_2 : S_alias_explicit_arity_2
 module M_bad_explicit_arity_2 : S_alias_explicit_arity_2 = struct
   let[@zero_alloc] f x = fun y -> x + y
 end
-[%%expect{|
+[%%expect.error {|
 Lines 1-3, characters 59-3:
 1 | ...........................................................struct
 2 |   let[@zero_alloc] f x = fun y -> x + y
@@ -619,9 +617,7 @@ end
 module M_bad_explicit_arity_1 : S_alias_explicit_arity_1 = struct
   let[@zero_alloc] f x y = x + y
 end
-[%%expect{|
-module type S_alias_explicit_arity_1 =
-  sig val f : t_two_args [@@zero_alloc arity 1] end
+[%%expect.error {|
 Lines 5-7, characters 59-3:
 5 | ...........................................................struct
 6 |   let[@zero_alloc] f x y = x + y
@@ -640,11 +636,15 @@ Error: Signature mismatch:
        the implementation must match the function type in the interface.
        Here the former is 2 and the latter is 1.
 |}]
+[%%expect.type {|
+module type S_alias_explicit_arity_1 =
+  sig val f : t_two_args [@@zero_alloc arity 1] end
+|}]
 
 module M_good_explicit_arity_1 : S_alias_explicit_arity_1 = struct
   let[@zero_alloc] f x = fun y -> x + y
 end
-[%%expect{|
+[%%expect.type {|
 module M_good_explicit_arity_1 : S_alias_explicit_arity_1
 |}]
 
@@ -672,12 +672,7 @@ module M_subst_bad : S_subst  = struct
   type t = int -> int
   let[@zero_alloc] f x y = x + y
 end
-[%%expect{|
-module type S_abstract = sig type t val f : int -> t [@@zero_alloc] end
-module M_abstract : S_abstract
-module type S_subst =
-  sig type t = int -> int val f : int -> t [@@zero_alloc] end
-module M_subst_good : S_subst
+[%%expect.error {|
 Lines 18-21, characters 32-3:
 18 | ................................struct
 19 |   type t = int -> int
@@ -696,6 +691,13 @@ Error: Signature mismatch:
        When using "zero_alloc" in a signature, the syntactic arity of
        the implementation must match the function type in the interface.
        Here the former is 2 and the latter is 1.
+|}]
+[%%expect.type {|
+module type S_abstract = sig type t val f : int -> t [@@zero_alloc] end
+module M_abstract : S_abstract
+module type S_subst =
+  sig type t = int -> int val f : int -> t [@@zero_alloc] end
+module M_subst_good : S_subst
 |}]
 
 (********************************************************************)
@@ -717,11 +719,7 @@ module M_fun_in_fun_bad : S_fun_in_fun = struct
   let[@zero_alloc] f x y z =
     if x = y+1 then (z,z) else (z,0)
 end
-
-[%%expect{|
-module type S_fun_in_fun =
-  sig val f : int -> int -> int -> int * int [@@zero_alloc arity 2] end
-module M_fun_in_fun_good : S_fun_in_fun
+[%%expect.error {|
 Lines 13-16, characters 41-3:
 13 | .........................................struct
 14 |   let[@zero_alloc] f x y z =
@@ -740,6 +738,11 @@ Error: Signature mismatch:
        When using "zero_alloc" in a signature, the syntactic arity of
        the implementation must match the function type in the interface.
        Here the former is 3 and the latter is 2.
+|}]
+[%%expect.type {|
+module type S_fun_in_fun =
+  sig val f : int -> int -> int -> int * int [@@zero_alloc arity 2] end
+module M_fun_in_fun_good : S_fun_in_fun
 |}]
 
 (*************************************)
@@ -768,8 +771,7 @@ end
 module type S_opt_strict_arity_42 = sig
   val[@zero_alloc opt strict arity 42] f : int -> int
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S_arity_42 = sig val f : int -> int [@@zero_alloc arity 42] end
 module type S_arity_42_strict =
   sig val f : int -> int [@@zero_alloc strict arity 42] end
@@ -789,14 +791,14 @@ module type S_opt_strict_arity_42 =
 module M_struct_arity_let_1 = struct
   let[@zero_alloc arity 2] f x y = x + y
 end
-
-[%%expect{|
+[%%expect.warn {|
 Line 2, characters 7-17:
 2 |   let[@zero_alloc arity 2] f x y = x + y
            ^^^^^^^^^^
 Warning 47 [attribute-payload]: illegal payload for attribute "zero_alloc".
   The "arity" field is only supported on "zero_alloc" in signatures
-
+|}]
+[%%expect.type {|
 module M_struct_arity_let_1 :
   sig val f : int -> int -> int [@@zero_alloc] end
 |}]
@@ -804,13 +806,14 @@ module M_struct_arity_let_1 :
 module M_struct_arity_let_2 = struct
   let[@zero_alloc arity 2] f = fun x y -> x + y
 end
-[%%expect{|
+[%%expect.warn {|
 Line 2, characters 7-17:
 2 |   let[@zero_alloc arity 2] f = fun x y -> x + y
            ^^^^^^^^^^
 Warning 47 [attribute-payload]: illegal payload for attribute "zero_alloc".
   The "arity" field is only supported on "zero_alloc" in signatures
-
+|}]
+[%%expect.type {|
 module M_struct_arity_let_2 :
   sig val f : int -> int -> int [@@zero_alloc] end
 |}]
@@ -818,13 +821,14 @@ module M_struct_arity_let_2 :
 module M_struct_arity_let_fun_1 = struct
   let f = fun[@zero_alloc arity 2]  x y -> x + y
 end
-[%%expect{|
+[%%expect.warn {|
 Line 2, characters 15-25:
 2 |   let f = fun[@zero_alloc arity 2]  x y -> x + y
                    ^^^^^^^^^^
 Warning 47 [attribute-payload]: illegal payload for attribute "zero_alloc".
   The "arity" field is only supported on "zero_alloc" in signatures
-
+|}]
+[%%expect.type {|
 module M_struct_arity_let_fun_1 :
   sig val f : int -> int -> int [@@zero_alloc] end
 |}]
@@ -836,13 +840,14 @@ module M_struct_arity_let_fun_2 = struct
     else
       fun y -> y + 1
 end
-[%%expect{|
+[%%expect.warn {|
 Line 4, characters 11-21:
 4 |       fun[@zero_alloc arity 1] y -> y
                ^^^^^^^^^^
 Warning 47 [attribute-payload]: illegal payload for attribute "zero_alloc".
   The "arity" field is only supported on "zero_alloc" in signatures
-
+|}]
+[%%expect.type {|
 module M_struct_arity_let_fun_2 : sig val f : int -> int -> int end
 |}]
 
@@ -862,12 +867,7 @@ end
 module M_mto_base_bad : S_base_mto = struct
   let[@zero_alloc opt] f x = x + 3
 end
-
-[%%expect{|
-module M_base_for_mto : sig val f : int -> int [@@zero_alloc] end
-module type S_base_mto =
-  sig val f : int -> int @@ portable [@@zero_alloc] end
-module M_mto_base_good : S_base_mto
+[%%expect.error {|
 Lines 11-13, characters 37-3:
 11 | .....................................struct
 12 |   let[@zero_alloc opt] f x = x + 3
@@ -883,6 +883,12 @@ Error: Signature mismatch:
          val f : int -> int @@ portable [@@zero_alloc]
        The former provides a weaker "zero_alloc" guarantee than the latter.
 |}]
+[%%expect.type {|
+module M_base_for_mto : sig val f : int -> int [@@zero_alloc] end
+module type S_base_mto =
+  sig val f : int -> int @@ portable [@@zero_alloc] end
+module M_mto_base_good : S_base_mto
+|}]
 
 module M_strict_for_mto = struct
   let[@zero_alloc strict] f x = x+1
@@ -897,12 +903,7 @@ end
 module M_mto_strict_bad : S_strict_mto = struct
   let[@zero_alloc] f x = x + 3
 end
-
-[%%expect{|
-module M_strict_for_mto : sig val f : int -> int [@@zero_alloc strict] end
-module type S_strict_mto =
-  sig val f : int -> int @@ portable [@@zero_alloc strict] end
-module M_mto_strict_good : S_strict_mto
+[%%expect.error {|
 Lines 11-13, characters 41-3:
 11 | .........................................struct
 12 |   let[@zero_alloc] f x = x + 3
@@ -917,6 +918,12 @@ Error: Signature mismatch:
        is not included in
          val f : int -> int @@ portable [@@zero_alloc strict]
        The former provides a weaker "zero_alloc" guarantee than the latter.
+|}]
+[%%expect.type {|
+module M_strict_for_mto : sig val f : int -> int [@@zero_alloc strict] end
+module type S_strict_mto =
+  sig val f : int -> int @@ portable [@@zero_alloc strict] end
+module M_mto_strict_good : S_strict_mto
 |}]
 
 (* You can't sneakily get never_returns_normally or assume in a signature with
@@ -936,8 +943,7 @@ module M_nrn_for_mto = struct
 end
 
 module type S_no_nrn = module type of M_nrn_for_mto
-
-[%%expect{|
+[%%expect.type {|
 module M_assume_for_mto : sig val f : int -> int * int [@@zero_alloc] end
 module type S_no_assume =
   sig val f : int -> int * int @@ portable [@@zero_alloc] end
@@ -970,9 +976,7 @@ module M_infer1' : sig
   val[@zero_alloc] f : int -> int
   val[@zero_alloc] g : int -> int
 end = M_infer1
-[%%expect{|
-module M_infer1 :
-  sig val f : int -> int [@@zero_alloc] val g : int -> int end
+[%%expect.error {|
 Line 14, characters 6-14:
 14 | end = M_infer1
            ^^^^^^^^
@@ -990,6 +994,10 @@ Error: Signature mismatch:
          val g : int -> int [@@zero_alloc]
        The former provides a weaker "zero_alloc" guarantee than the latter.
        Hint: Add a "zero_alloc" attribute to the implementation.
+|}]
+[%%expect.type {|
+module M_infer1 :
+  sig val f : int -> int [@@zero_alloc] val g : int -> int end
 |}]
 
 module M_infer2 = struct
@@ -1020,7 +1028,7 @@ module M_infer2'''' : sig
   val[@zero_alloc strict] f : int -> int
   val[@zero_alloc opt] g : int -> int
 end = M_infer2 (* 4 *)
-[%%expect{|
+[%%expect.type {|
 module M_infer2 : sig val f : 'a -> 'a val g : 'a -> 'a end
 module M_infer2' :
   sig
@@ -1048,7 +1056,7 @@ module M_infer2'''' :
    the constraint for [M_infer2''''] was done we modified [f]'s variable but
    didn't accidentally weaken the variable on [g]. *)
 module type S = module type of M_infer2
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     val f : 'a -> 'a @@ stateless [@@zero_alloc strict]
@@ -1069,8 +1077,7 @@ module _ : sig
   type t
   val[@zero_alloc] f : int -> t
 end = M_inf_too_many_args
-[%%expect{|
-module M_inf_too_many_args : sig type t = int -> int val f : int -> t end
+[%%expect.error {|
 Line 9, characters 6-25:
 9 | end = M_inf_too_many_args
           ^^^^^^^^^^^^^^^^^^^
@@ -1088,6 +1095,9 @@ Error: Signature mismatch:
        the implementation must match the function type in the interface.
        Here the former is 2 and the latter is 1.
 |}]
+[%%expect.type {|
+module M_inf_too_many_args : sig type t = int -> int val f : int -> t end
+|}]
 
 module M_inf_too_few_args = struct
   let f x = fun y -> x + y
@@ -1096,8 +1106,7 @@ end
 module _ : sig
   val[@zero_alloc] f : int -> int -> int
 end = M_inf_too_few_args
-[%%expect{|
-module M_inf_too_few_args : sig val f : int -> int -> int end
+[%%expect.error {|
 Line 7, characters 6-24:
 7 | end = M_inf_too_few_args
           ^^^^^^^^^^^^^^^^^^
@@ -1115,6 +1124,9 @@ Error: Signature mismatch:
        the implementation must match the function type in the interface.
        Here the former is 1 and the latter is 2.
 |}]
+[%%expect.type {|
+module M_inf_too_few_args : sig val f : int -> int -> int end
+|}]
 
 (* You can fix it with an explicit arity. *)
 module M_explicit_arity_2 = struct
@@ -1128,7 +1140,7 @@ module _ : sig
 end = M_explicit_arity_2
 
 module type S = module type of M_explicit_arity_2
-[%%expect{|
+[%%expect.type {|
 module M_explicit_arity_2 : sig type t = int -> int val f : int -> t end
 module type S =
   sig
@@ -1151,14 +1163,14 @@ end
 
 (* The current state of the variables is "no check" *)
 module type S = module type of M_for_mto
-[%%expect{|
+[%%expect.type {|
 module M_for_mto : sig val f : int -> int end
 module type S = sig val f : int -> int @@ portable end
 |}]
 
 (* [S] itself is fixed. *)
 module F (X : S) : sig val[@zero_alloc] f : int -> int end = X
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 61-62:
 1 | module F (X : S) : sig val[@zero_alloc] f : int -> int end = X
                                                                  ^
@@ -1184,9 +1196,7 @@ end = M_for_mto
 module type S' = module type of M_for_mto
 module F' (X : S') : sig val[@zero_alloc] f : int -> int end = X
 module F (X : S) : sig val[@zero_alloc] f : int -> int end = X
-[%%expect{|
-module type S' = sig val f : int -> int @@ portable [@@zero_alloc] end
-module F' : functor (X : S') -> sig val f : int -> int [@@zero_alloc] end
+[%%expect.error {|
 Line 7, characters 61-62:
 7 | module F (X : S) : sig val[@zero_alloc] f : int -> int end = X
                                                                  ^
@@ -1201,6 +1211,10 @@ Error: Signature mismatch:
          val f : int -> int [@@zero_alloc]
        The former provides a weaker "zero_alloc" guarantee than the latter.
        Hint: Add a "zero_alloc" attribute to the implementation.
+|}]
+[%%expect.type {|
+module type S' = sig val f : int -> int @@ portable [@@zero_alloc] end
+module F' : functor (X : S') -> sig val f : int -> int [@@zero_alloc] end
 |}]
 
 (************************)
@@ -1229,7 +1243,7 @@ end = struct
 
   module type S_plain1 = S1 with module M1 = Plain1
 end
-[%%expect{|
+[%%expect.type {|
 module type S1 = sig module M1 : sig val f : int -> int end end
 module N1 :
   sig
@@ -1261,8 +1275,7 @@ end = struct
 
   module type S_plain2 = S2 with module M2 = Plain2
 end
-[%%expect{|
-module type S2 = sig module M2 : sig val f : int -> int end end
+[%%expect.error {|
 Lines 13-19, characters 6-3:
 13 | ......struct
 14 |   module Plain2 = struct
@@ -1309,6 +1322,9 @@ Error: Signature mismatch:
        The former provides a weaker "zero_alloc" guarantee than the latter.
        Hint: Add a "zero_alloc" attribute to the implementation.
 |}]
+[%%expect.type {|
+module type S2 = sig module M2 : sig val f : int -> int end end
+|}]
 
 (* But you can repair the previous example by specifying the zero_allocness
    explicitly, so that when the `with module` constraint makes the variable into
@@ -1332,7 +1348,7 @@ end = struct
 
   module type S_plain3 = S3 with module M3 = Plain3
 end
-[%%expect{|
+[%%expect.type {|
 module type S3 = sig module M3 : sig val f : int -> int end end
 module N3 :
   sig
@@ -1370,7 +1386,7 @@ module M : M_outer_subst = struct
     let f () = ()
   end
 end
-[%%expect{|
+[%%expect.type {|
 module M_outer : sig module M_inner : sig type t val f : unit -> unit end end
 module type M_outer_strong = sig module M_inner = M_outer.M_inner end
 module type M_outer_subst =
@@ -1406,7 +1422,7 @@ module M : S_outer_subst = struct
     let f () = ()
   end
 end
-[%%expect{|
+[%%expect.type {|
 module M_outer :
   sig
     module M_inner : sig module M_innest : sig end val f : unit -> unit end
@@ -1445,7 +1461,7 @@ module M : S_outer_subst = struct
     let f () = ()
   end
 end
-[%%expect{|
+[%%expect.type {|
 module M_outer :
   sig
     module M_inner : sig module type S = sig end val f : unit -> unit end
@@ -1464,7 +1480,7 @@ module M_aliases = struct
   type t_one_arg = int -> int
   type t_two_args = int -> t_one_arg
 end
-[%%expect{|
+[%%expect.type {|
 module M_aliases :
   sig type t_one_arg = int -> int type t_two_args = int -> t_one_arg end
 |}]
@@ -1493,7 +1509,7 @@ module type S_all = sig
   val[@zero_alloc arity 2] f_no_warn_5 : M_aliases.t_two_args
   val[@zero_alloc arity 45] f_no_warn_5 : M_aliases.t_two_args
 end
-[%%expect{|
+[%%expect.warn {|
 Line 12, characters 2-42:
 12 |   val f_warn_one_arg : M_aliases.t_one_arg
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1513,7 +1529,8 @@ Warning 198 [zero-alloc-all-hidden-arrow]: The type of this item is an
   because its type is not syntactically a function type.
   If it should be checked, use an explicit zero_alloc attribute
   with an arity. If not, use an explicit zero_alloc ignore attribute.
-
+|}]
+[%%expect.type {|
 module type S_all =
   sig
     val f_no_warn_1 : M_aliases.t_one_arg -> int [@@zero_alloc]
@@ -1551,7 +1568,7 @@ module type S_all = sig
   val[@zero_alloc arity 2] f_no_warn_5 : M_aliases.t_two_args
   val[@zero_alloc arity 45] f_no_warn_5 : M_aliases.t_two_args
 end
-[%%expect{|
+[%%expect.warn {|
 Line 12, characters 2-42:
 12 |   val f_warn_one_arg : M_aliases.t_one_arg
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1571,7 +1588,8 @@ Warning 198 [zero-alloc-all-hidden-arrow]: The type of this item is an
   because its type is not syntactically a function type.
   If it should be checked, use an explicit zero_alloc attribute
   with an arity. If not, use an explicit zero_alloc ignore attribute.
-
+|}]
+[%%expect.type {|
 module type S_all =
   sig
     val f_no_warn_1 : M_aliases.t_one_arg -> int [@@zero_alloc opt]
@@ -1603,7 +1621,7 @@ end
 
 (* This should be accepted *)
 module F (X : S_all) : S = X
-[%%expect{|
+[%%expect.type {|
 module type S_all = sig val f : int -> int [@@zero_alloc] end
 module type S_all_opt = sig val f : int -> int [@@zero_alloc opt] end
 module type S = sig val f : int -> int [@@zero_alloc] end
@@ -1612,7 +1630,7 @@ module F : functor (X : S_all) -> S
 
 (* This should be rejected *)
 module F (X : S_all_opt) : S = X
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 31-32:
 1 | module F (X : S_all_opt) : S = X
                                    ^
@@ -1654,7 +1672,7 @@ end
    [include_mod] for modules that declare only non-function values and therefore both examples
    below are accepted. *)
 module F (X : S_all) : S = X
-[%%expect{|
+[%%expect.type {|
 module type S_all = sig type t val f : t end
 module type S_all_opt = sig type t val f : t end
 module type S = sig type t val f : t end
@@ -1662,7 +1680,7 @@ module F : functor (X : S_all) -> S
 |}]
 
 module F (X : S_all_opt) : S = X
-[%%expect{|
+[%%expect.type {|
 module F : functor (X : S_all_opt) -> S
 |}]
 
@@ -1682,9 +1700,7 @@ end
 
 (* This should be rejected *)
 module F (X : S_all_ignored) : S_all = X
-[%%expect{|
-module type S_all = sig val f_warn_one_arg : int -> int [@@zero_alloc] end
-module type S_all_ignored = sig val f_warn_one_arg : int -> int end
+[%%expect.error {|
 Line 14, characters 39-40:
 14 | module F (X : S_all_ignored) : S_all = X
                                             ^
@@ -1699,10 +1715,14 @@ Error: Signature mismatch:
          val f_warn_one_arg : int -> int [@@zero_alloc]
        The former provides a weaker "zero_alloc" guarantee than the latter.
 |}]
+[%%expect.type {|
+module type S_all = sig val f_warn_one_arg : int -> int [@@zero_alloc] end
+module type S_all_ignored = sig val f_warn_one_arg : int -> int end
+|}]
 
 (* This should be accepted *)
 module F (X : S_all) : S_all_ignored = X
-[%%expect{|
+[%%expect.type {|
 module F : functor (X : S_all) -> S_all_ignored
 |}]
 
@@ -1731,7 +1751,7 @@ end
    We ahve a copy of this test in the backend test directory to confirm
    that the combined "foo\nbar" is propagate correctly and printed by the
    zero_alloc checker as part of the user error message. *)
-[%%expect{|
+[%%expect.type {|
 module T1 :
   sig
     module type S1 =
@@ -1763,7 +1783,7 @@ module T2 = struct
 
   module M'' : S2 = M2
 end
-[%%expect{|
+[%%expect.type {|
 module T2 :
   sig
     module type S1 =
@@ -1794,7 +1814,7 @@ module T3 = struct
 
   module M'' : S2 = M3
 end
-[%%expect{|
+[%%expect.type {|
 module T3 :
   sig
     module type S1 =

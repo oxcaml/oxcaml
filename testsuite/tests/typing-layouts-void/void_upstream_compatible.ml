@@ -8,7 +8,6 @@ type t : void
 
 external void_id : t -> t = "%identity"
 [%%expect.type {|
-
 type t : void
 external void_id : t -> t = "%identity"
 |}]

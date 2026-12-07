@@ -10,7 +10,6 @@ Line 2, characters 9-10:
 Warning 16 [unerasable-optional-argument]: this optional argument cannot be erased.
 |}]
 [%%expect.type {|
-
 val foo : ('a : any). ?x:'a -> unit
 |}]
 
@@ -22,12 +21,12 @@ Line 1, characters 9-10:
 Warning 16 [unerasable-optional-argument]: this optional argument cannot be erased.
 |}]
 [%%expect.type {|
-val foo : ('a : any) 'b. ?x:'a -> (y:'b -> unit) @ local
+val foo : ('a : any) 'b. ?x:'a -> y:'b -> unit
 |}]
 
 let foo ?x () = ()
 [%%expect.type {|
-val foo : ('a : any). ?x:'a -> (unit -> unit) @ local
+val foo : ('a : any). ?x:'a -> unit -> unit
 |}]
 
 let foo ?x ~y () = ()

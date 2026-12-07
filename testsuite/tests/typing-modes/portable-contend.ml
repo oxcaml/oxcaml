@@ -17,7 +17,6 @@ let (best_bytes @ portable) : unit -> bytes @ portable uncontended
     fun () -> magic_uncontended Bytes.empty
 end
 [%%expect.type {|
-
 type r = { mutable a : bytes; b : bytes; }
 val best_bytes : unit -> bytes @ portable
 |}]
@@ -213,21 +212,32 @@ val read_immutable_from_shared_implicit : r# @ shared -> bytes @ shared
 
 (* Force top level to be uncontended and nonportable *)
 let r @ contended = best_bytes ()
-[%%expect.type {|
-val r : bytes @@ contended
+[%%expect.error {|
+Line 1, characters 4-33:
+1 | let r @ contended = best_bytes ()
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This value is "contended" but is expected to be "uncontended".
 |}]
 
 let r @ shared = best_bytes ()
-[%%expect.type {|
-val r : bytes @@ shared
+[%%expect.error {|
+Line 1, characters 4-30:
+1 | let r @ shared = best_bytes ()
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This value is "shared" but is expected to be "uncontended".
 |}]
 
 let x @ portable = fun a -> a
 
 let y @ portable = x
+[%%expect.error {|
+Line 3, characters 19-20:
+3 | let y @ portable = x
+                       ^
+Error: This value is "nonportable" but is expected to be "portable".
+|}]
 [%%expect.type {|
 val x : 'a -> 'a
-val y : 'a -> 'a
 |}]
 
 (* Closing over writing mutable field gives corruptible *)
@@ -436,7 +446,7 @@ let foo (r @ shared) =
     | [| x; y |] -> ()
     | _ -> ()
 [%%expect.type {|
-val foo : 'a array @ shared -> unit
+val foo : ('a : value_maybe_null). 'a array @ shared -> unit
 |}]
 
 (* Closing over write gives nonportable *)
@@ -603,11 +613,10 @@ val foo : 'a @ portable corrupted -> (unit -> unit) @ portable
 let foo : ('a @ contended portable -> (string -> string) @ portable) @ nonportable contended = fun a b -> best_bytes ()
 (* CR layouts v2.8: arrows should cross contention. Internal ticket 5121. *)
 [%%expect.error {|
-Line 1, characters 106-119:
+Line 1, characters 4-119:
 1 | let foo : ('a @ contended portable -> (string -> string) @ portable) @ nonportable contended = fun a b -> best_bytes ()
-                                                                                                              ^^^^^^^^^^^^^
-Error: This expression has type "bytes" but an expression was expected of type
-         "string"
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This value is "contended" but is expected to be "uncontended".
 |}]
 
 let foo : ('a @ contended portable -> (string -> string) @ portable) @ uncontended portable = fun a b -> best_bytes ()
@@ -626,7 +635,7 @@ let foo (x : int @ nonportable) (y : int @ contended) =
     let _ @ shared = y in
     ()
 [%%expect.type {|
-val foo : int -> (int @ contended -> unit) @ local
+val foo : int -> int @ contended -> unit
 |}]
 
 let foo (x : int @ shared) =
@@ -647,13 +656,8 @@ val foo : int @ corrupted -> unit
 module Iarray = Stdlib_stable.Iarray
 
 let foo (r : int iarray @ contended) = Iarray.get r 42
-[%%expect.error {|
-Line 1, characters 16-29:
-1 | module Iarray = Stdlib_stable.Iarray
-                    ^^^^^^^^^^^^^
-Error: Unbound module "Stdlib_stable"
-|}]
 [%%expect.type {|
+module Iarray = Stdlib_stable.Iarray
 val foo : int iarray @ contended -> int
 |}]
 

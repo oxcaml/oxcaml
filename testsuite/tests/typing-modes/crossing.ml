@@ -5,10 +5,6 @@
 
 (* Some tests below use deliberately redundant modifiers; silence the warning. *)
 [@@@warning "-211"]
-[%%expect.type {|
-
-
-|}]
 
 (* mode crossing during inclusion check is according to the written type, not
 the inferred type. *)
@@ -114,43 +110,6 @@ type cross_contended : value mod contended
 type cross_shared : value mod shared
 type cross_corrupted : value mod corrupted
 type cross_uncontended : value mod uncontended
-[%%expect.warn {|
-Line 2, characters 29-34:
-2 | type cross_local : value mod local
-                                 ^^^^^
-Warning 211 [redundant-modifier]: This modifier is redundant
-  because "local" is the default bound on its axis, so it has no effect.
-
-Line 4, characters 28-32:
-4 | type cross_once : value mod once
-                                ^^^^
-Warning 211 [redundant-modifier]: This modifier is redundant
-  because "once" is the default bound on its axis, so it has no effect.
-
-Line 6, characters 35-46:
-6 | type cross_nonportable : value mod nonportable
-                                       ^^^^^^^^^^^
-Warning 211 [redundant-modifier]: This modifier is redundant
-  because "nonportable" is the default bound on its axis, so it has no effect.
-
-Line 8, characters 32-40:
-8 | type cross_yielding : value mod yielding
-                                    ^^^^^^^^
-Warning 211 [redundant-modifier]: This modifier is redundant
-  because "yielding" is the default bound on its axis, so it has no effect.
-
-Line 10, characters 30-36:
-10 | type cross_unique : value mod unique
-                                   ^^^^^^
-Warning 211 [redundant-modifier]: This modifier is redundant
-  because "unique" is the default bound on its axis, so it has no effect.
-
-Line 14, characters 35-46:
-14 | type cross_uncontended : value mod uncontended
-                                        ^^^^^^^^^^^
-Warning 211 [redundant-modifier]: This modifier is redundant
-  because "uncontended" is the default bound on its axis, so it has no effect.
-|}]
 [%%expect.type {|
 type cross_global : value mod global
 type cross_local

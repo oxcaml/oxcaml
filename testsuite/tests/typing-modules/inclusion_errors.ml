@@ -77,6 +77,9 @@ Error: Signature mismatch:
          "('a * 'b * 'c * 'b * 'a) x"
        Type "'c" is not equal to type "'a"
 |}]
+[%%expect.type {|
+type 'a x
+|}]
 
 module M : sig
   type t = <m : 'b. 'b * ('b * <m:'c. 'c * 'bar> as 'bar)>
@@ -104,7 +107,10 @@ Error: Signature mismatch:
        The universal variable "'b" would escape its scope
 |}];;
 
-type s = private < m : int; .. >;;;;
+type s = private < m : int; .. >;;
+[%%expect.type {|
+type s = private < m : int; .. >
+|}];;
 
 module M : sig
   type t = s
@@ -112,10 +118,10 @@ end = struct
   type t = <m : int>
 end;;
 [%%expect.error {|
-Lines 5-7, characters 6-3:
-5 | ......struct
-6 |   type t = <m : int>
-7 | end..
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type t = <m : int>
+5 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type t = < m : int > end
@@ -356,7 +362,10 @@ module M : sig
   type t = [`C of [< `A] | `C of [`A]]
 end = struct
   type t = [`C of [< `A | `B] | `C of [`A]]
-end;;;;
+end;;
+[%%expect.type {|
+module M : sig type t = [ `C of [ `A ] ] end
+|}];;
 
 module M : sig
   type t = private [> `A of int]
@@ -364,10 +373,10 @@ end = struct
   type t = private [`A of int]
 end;;
 [%%expect.error {|
-Lines 9-11, characters 6-3:
- 9 | ......struct
-10 |   type t = private [`A of int]
-11 | end..
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type t = private [`A of int]
+5 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type t = private [ `A of int ] end
@@ -458,7 +467,10 @@ module M : sig
   type t = [`C of [< `A | `B] | `C of [`A]]
 end = struct
   type t = [`C of [< `A] | `C of [`A]]
-end;;;;
+end;;
+[%%expect.type {|
+module M : sig type t = [ `C of [ `A ] ] end
+|}];;
 
 module M : sig
   type t = private [< `C]
@@ -466,10 +478,10 @@ end = struct
   type t = private [< `C of int&float]
 end;;
 [%%expect.error {|
-Lines 9-11, characters 6-3:
- 9 | ......struct
-10 |   type t = private [< `C of int&float]
-11 | end..
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type t = private [< `C of int&float]
+5 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type t = private [< `C of int & float ] end
@@ -519,22 +531,14 @@ Error: Modules do not match:
      The type "'_weak1 list ref ref" is not compatible with the type
        "Choice.t list ref ref"
      The type constructor "Choice.t" would escape its scope
-
-Lines 12-16, characters 0-3:
-12 | module Choose () = struct
-13 |   module Choice =
-14 |     (val (module Int : T))
-15 |   let r = ref (ref [])
-16 | end
-Error: The type of this module,
-       functor () -> sig module Choice : T val r : '_weak1 list ref ref end,
-       contains non-generalizable type variable(s).
-       (see manual section 6.1.2)
-Line 15, characters 6-7:
-15 |   let r = ref (ref [])
-           ^
-  The type of this value, "'_weak1 list ref ref",
-  contains the non-generalizable type variable(s) "'_weak1".
+|}]
+[%%expect.type {|
+module type T = sig type t end
+module Int : sig type t = int end
+module type S = sig module Choice : T val r : Choice.t list ref ref end
+module Force : functor (X : functor () -> S) -> sig end
+module Choose :
+  functor () -> sig module Choice : T val r : '_weak1 list ref ref end
 |}];;
 
 module O = struct
@@ -622,6 +626,9 @@ Error: Signature mismatch:
          "s -> s"
        Type "< m : int >" is not compatible with type "s" = "< m : int; .. >"
        The second object type has an abstract row, it cannot be closed
+|}]
+[%%expect.type {|
+type s = private < m : int; .. >
 |}];;
 
 module M : sig
@@ -688,6 +695,10 @@ Error: Signature mismatch:
          val r : t list ref
        The type "'_weak3 list ref" is not compatible with the type "t list ref"
        The type constructor "t" would escape its scope
+|}]
+[%%expect.type {|
+module M : sig val r : '_weak3 list ref end
+type t
 |}];;
 
 type (_, _) eq = Refl : ('a, 'a) eq;;
@@ -729,6 +740,11 @@ Error: Signature mismatch:
        The type "'_weak4 list ref" is not compatible with the type "T.t list ref"
        This instance of "T.t" is ambiguous:
        it would escape the scope of its equation
+|}]
+[%%expect.type {|
+type (_, _) eq = Refl : ('a, 'a) eq
+module T : sig type t type s val eq : (t, s) eq end
+module M : sig val r : '_weak4 list ref end
 |}];;
 
 module M: sig
@@ -1001,7 +1017,10 @@ module M : sig
   val f : [< `Foo | `Bar | `Baz] -> unit
 end = struct
   let f (x : [< `Foo | `Bar | `Baz]) = ()
-end;;;;
+end;;
+[%%expect.type {|
+module M : sig val f : [< `Bar | `Baz | `Foo ] -> unit end
+|}];;
 
 module M : sig
   val f : [< `Foo | `Bar | `Baz] -> unit
@@ -1009,10 +1028,10 @@ end = struct
   let f (x : [> `Foo | `Bar]) = ()
 end;;
 [%%expect.error {|
-Lines 9-11, characters 6-3:
- 9 | ......struct
-10 |   let f (x : [> `Foo | `Bar]) = ()
-11 | end..
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   let f (x : [> `Foo | `Bar]) = ()
+5 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig val f : [> `Bar | `Foo ] -> unit end
@@ -1346,6 +1365,11 @@ Error: Signature mismatch:
          type t = private int * (int * int)
        The type "int * q" is not equal to the type "int * (int * int)"
        Type "q" is not equal to type "int * int"
+|}]
+[%%expect.type {|
+type w = private float
+type q = private int * w
+type u = private int * q
 |}];;
 
 type w = float
@@ -1373,6 +1397,11 @@ Error: Signature mismatch:
        The type "int * q" is not equal to the type "int * (int * int)"
        Type "q" = "int * w" is not equal to type "int * int"
        Type "w" = "float" is not equal to type "int"
+|}]
+[%%expect.type {|
+type w = float
+type q = int * w
+type u = private int * q
 |}];;
 
 type s = private int
@@ -1397,6 +1426,9 @@ Error: Signature mismatch:
        is not included in
          type t = private float
        The type "int" is not equal to the type "float"
+|}]
+[%%expect.type {|
+type s = private int
 |}];;
 
 module M : sig
@@ -1800,6 +1832,9 @@ Error: Signature mismatch:
          "< x : 'b > as 'b"
        The method "x" has type "< x : 'c > * < x : 'c > as 'c",
        but the expected method type was "< x : 'b > as 'b"
+|}]
+[%%expect.type {|
+type _ ext = ..
 |}]
 
 (********************************** Nested modules ****************************)

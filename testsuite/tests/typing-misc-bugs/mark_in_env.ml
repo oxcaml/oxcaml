@@ -56,7 +56,6 @@ module Bug : T = struct
   end
 end
 [%%expect.type {|
-
 module type Row =
   sig
     module Row_id_part :

@@ -6,7 +6,6 @@
 
 type void : void mod everything
 [%%expect.type {|
-
 type void : void mod everything
 |}]
 

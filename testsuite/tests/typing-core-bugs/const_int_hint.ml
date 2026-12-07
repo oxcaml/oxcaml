@@ -12,9 +12,6 @@ Error: The constant "1" has type "int" but an expression was expected of type
          "int32"
 Hint: Did you mean "1l"?
 |}]
-[%%expect.type {|
-
-|}]
 
 let _ : int32 * int32 = 42l, 43;;
 [%%expect.error {|

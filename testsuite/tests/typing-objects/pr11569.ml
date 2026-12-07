@@ -12,9 +12,6 @@ Error: The class type "#c" is used with parameter(s) "bool ",
        whereas the class type definition constrains those parameters to be
        "int "
 |}]
-[%%expect.type {|
-
-|}]
 
 class ['a, 'b] c = object constraint 'a = int method m (x: (bool, 'b) #c) = () end;;
 [%%expect.error {|

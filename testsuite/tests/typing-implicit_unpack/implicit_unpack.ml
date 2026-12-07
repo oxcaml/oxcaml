@@ -19,82 +19,133 @@
 let sort (type s) (module Set : Set.S with type elt = s) l =
   Set.elements (List.fold_right Set.add l Set.empty)
 ;;
+[%%expect.type {|
+val sort : (module Set.S with type elt = 's) -> 's list -> 's list
+|}];;
 
 (* No real improvement here? *)
 let make_set (type s) cmp : (module Set.S with type elt = s) =
   (module Set.Make (struct type t = s let compare = cmp end))
 ;;
+[%%expect.type {|
+val make_set : ('s -> 's -> int) -> (module Set.S with type elt = 's)
+|}];;
 
 (* No type annotation here *)
 let sort_cmp (type s) cmp =
   sort (module Set.Make (struct type t = s let compare = cmp end))
 ;;
+[%%expect.type {|
+val sort_cmp : ('s -> 's -> int) -> 's list -> 's list
+|}];;
 
-module type S = sig type t val x : t end;;;;
+module type S = sig type t val x : t end;;
+[%%expect.type {|
+module type S = sig type t val x : t end
+|}];;
 
-let f (module M : S with type t = int) = M.x;;;;
+let f (module M : S with type t = int) = M.x;;
+[%%expect.type {|
+val f : (module S with type t = int) -> int
+|}];;
 
 let f (module M : S with type t = 'a) = M.x;; (* Error *)
 [%%expect.error {|
-Line 34, characters 14-15:
-34 | let f (module M : S with type t = 'a) = M.x;; (* Error *)
-                   ^
+Line 1, characters 14-15:
+1 | let f (module M : S with type t = 'a) = M.x;; (* Error *)
+                  ^
 Error: The type of this packed module contains variables:
        "(module S with type t = 'a)"
 |}];;
 
 let f (type a) (module M : S with type t = a) = M.x;;
-f (module struct type t = int let x = 1 end);;;;
+f (module struct type t = int let x = 1 end);;
+[%%expect.type {|
+val f : (module S with type t = 'a) -> 'a
+- : int
+|}];;
 
 (***)
 
-type 'a s = {s: (module S with type t = 'a)};;;;
+type 'a s = {s: (module S with type t = 'a)};;
+[%%expect.type {|
+type 'a s = { s : (module S with type t = 'a); }
+|}];;
 
-{s=(module struct type t = int let x = 1 end)};;;;
+{s=(module struct type t = int let x = 1 end)};;
+[%%expect.type {|
+- : int s
+|}];;
 
 let f {s=(module M)} = M.x;; (* Error *)
 [%%expect.error {|
-Line 10, characters 9-19:
-10 | let f {s=(module M)} = M.x;; (* Error *)
-              ^^^^^^^^^^
+Line 1, characters 9-19:
+1 | let f {s=(module M)} = M.x;; (* Error *)
+             ^^^^^^^^^^
 Error: The type of this packed module contains variables:
        "(module S with type t = 'a)"
 |}];;
 
-let f (type a) ({s=(module M)} : a s) = M.x;;;;
+let f (type a) ({s=(module M)} : a s) = M.x;;
+[%%expect.type {|
+val f : 'a s -> 'a
+|}];;
 
 type s = {s: (module S with type t = int)};;
 let f {s=(module M)} = M.x;;
-let f {s=(module M)} {s=(module N)} = M.x + N.x;;;;
+let f {s=(module M)} {s=(module N)} = M.x + N.x;;
+[%%expect.type {|
+type s = { s : (module S with type t = int); }
+val f : s -> int
+val f : s -> s -> int
+|}];;
 
 (***)
 
-module type S = sig val x : int end;;;;
+module type S = sig val x : int end;;
+[%%expect.type {|
+module type S = sig val x : int end
+|}];;
 
-let f (module M : S) y (module N : S) = M.x + y + N.x;;;;
+let f (module M : S) y (module N : S) = M.x + y + N.x;;
+[%%expect.type {|
+val f : (module S) -> int -> (module S) -> int
+|}];;
 
 let m = (module struct let x = 3 end);; (* Error *)
 [%%expect.error {|
-Line 13, characters 8-37:
-13 | let m = (module struct let x = 3 end);; (* Error *)
-             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 1, characters 8-37:
+1 | let m = (module struct let x = 3 end);; (* Error *)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The signature for this packaged module couldn't be inferred.
 |}];;
 
-let m = (module struct let x = 3 end : S);;;;
+let m = (module struct let x = 3 end : S);;
+[%%expect.type {|
+val m : (module S)
+|}];;
 
-f m 1 m;;;;
-f m 1 (module struct let x = 2 end);;;;
+f m 1 m;;
+[%%expect.type {|
+- : int
+|}];;
+f m 1 (module struct let x = 2 end);;
+[%%expect.type {|
+- : int
+|}];;
 
 (***)
 
-let (module M) = m in M.x;;;;
+let (module M) = m in M.x;;
+[%%expect.type {|
+- : int
+|}];;
 
 let (module M) = m;; (* Error: only allowed in [let .. in] *)
 [%%expect.error {|
-Line 10, characters 4-14:
-10 | let (module M) = m;; (* Error: only allowed in [let .. in] *)
-         ^^^^^^^^^^
+Line 1, characters 4-14:
+1 | let (module M) = m;; (* Error: only allowed in [let .. in] *)
+        ^^^^^^^^^^
 Error: Modules are not allowed in this pattern.
 |}];;
 
@@ -106,16 +157,25 @@ Line 1, characters 14-24:
 Error: Modules are not allowed in this pattern.
 |}];;
 
-module M = (val m);;;;
+module M = (val m);;
+[%%expect.type {|
+module M : S
+|}];;
 
 (***)
 
-module type S' = sig val f : int -> int end;;;;
+module type S' = sig val f : int -> int end;;
+[%%expect.type {|
+module type S' = sig val f : int -> int end
+|}];;
 
 (* Even works with recursion, but must be fully explicit *)
 let rec (module M : S') =
   (module struct let f n = if n <= 0 then 1 else n * M.f (n-1) end : S')
-in M.f 3;;;;
+in M.f 3;;
+[%%expect.type {|
+- : int
+|}];;
 
 (* Subtyping *)
 
@@ -124,19 +184,11 @@ module type S = sig type t type u val x : t * u end
 let f (l : (module S with type t = int and type u = bool) list) =
   (l :> (module S with type u = bool) list)
 ;;
-[%%expect.error {|
-Line 14, characters 0-51:
-14 | module type S = sig type t type u val x : t * u end
-     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included module type "S/2" by "S/3".
-Line 9, characters 0-35:
-9 | module type S = sig val x : int end;;;;
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Module type "S/2" came from this include.
-Line 1, characters 4-5:
-1 | let m = (module struct let x = 3 end : S);;;;
-        ^
-  The value "m" has no valid type if "S/2" is shadowed.
+[%%expect.type {|
+module type S = sig type t type u val x : t * u end
+val f :
+  (module S with type t = int and type u = bool) list ->
+  (module S with type u = bool) list
 |}];;
 
 (* GADTs from the manual *)
@@ -193,11 +245,34 @@ let rec to_string: 'a. 'a Typ.typ -> 'a -> string =
         let (x1, x2) = TypEq.apply P.eq x in
         Printf.sprintf "(%s,%s)" (to_string P.t1 x1) (to_string P.t2 x2)
 ;;
-[%%expect.error {|
-Line 45, characters 17-20:
-45 |     match (t : s typ) with
-                      ^^^
-Error: Unbound type constructor "typ"
+[%%expect.type {|
+module TypEq :
+  sig
+    type ('a, 'b) t
+    val apply : ('a, 'b) t -> 'a -> 'b
+    val refl : ('a, 'a) t
+    val sym : ('a, 'b) t -> ('b, 'a) t
+  end
+module rec Typ :
+  sig
+    module type PAIR =
+      sig
+        type t
+        and t1
+        and t2
+        val eq : (t, t1 * t2) TypEq.t
+        val t1 : t1 Typ.typ
+        val t2 : t2 Typ.typ
+      end
+    type 'a typ =
+        Int of ('a, int) TypEq.t
+      | String of ('a, string) TypEq.t
+      | Pair of (module PAIR with type t = 'a)
+  end
+val int : int Typ.typ
+val str : string Typ.typ
+val pair : 's1 Typ.typ -> 's2 Typ.typ -> ('s1 * 's2) Typ.typ
+val to_string : 'a Typ.typ -> 'a -> string
 |}];;
 
 (* Wrapping maps *)
@@ -225,30 +300,167 @@ module SSMap = struct
   let to_t x = x
 end
 ;;
+[%%expect.type {|
+module type MapT =
+  sig
+    type key
+    type +!'a t
+    val empty : 'a t
+    val add : key -> 'a -> 'a t -> 'a t
+    val add_to_list : key -> 'a -> 'a list t -> 'a list t
+    val update : key -> ('a option -> 'a option) -> 'a t -> 'a t
+    val singleton : key -> 'a -> 'a t
+    val remove : key -> 'a t -> 'a t
+    val merge :
+      (key -> 'a option -> 'b option -> 'c option) -> 'a t -> 'b t -> 'c t
+    val union : (key -> 'a -> 'a -> 'a option) -> 'a t -> 'a t -> 'a t
+    val cardinal : 'a t -> int
+    val bindings : 'a t -> (key * 'a) list
+    val min_binding : 'a t -> key * 'a
+    val min_binding_opt : 'a t -> (key * 'a) option
+    val max_binding : 'a t -> key * 'a
+    val max_binding_opt : 'a t -> (key * 'a) option
+    val choose : 'a t -> key * 'a
+    val choose_opt : 'a t -> (key * 'a) option
+    val find : key -> 'a t -> 'a
+    val find_opt : key -> 'a t -> 'a option
+    val find_first : (key -> bool) -> 'a t -> key * 'a
+    val find_first_opt : (key -> bool) -> 'a t -> (key * 'a) option
+    val find_last : (key -> bool) -> 'a t -> key * 'a
+    val find_last_opt : (key -> bool) -> 'a t -> (key * 'a) option
+    val iter : (key -> 'a -> unit) -> 'a t -> unit
+    val fold : (key -> 'a -> 'acc -> 'acc) -> 'a t -> 'acc -> 'acc
+    val map : ('a -> 'b) -> 'a t -> 'b t
+    val mapi : (key -> 'a -> 'b) -> 'a t -> 'b t
+    val filter : (key -> 'a -> bool) -> 'a t -> 'a t
+    val filter_map : (key -> 'a -> 'b option) -> 'a t -> 'b t
+    val partition : (key -> 'a -> bool) -> 'a t -> 'a t * 'a t
+    val split : key -> 'a t -> 'a t * 'a option * 'a t
+    val is_empty : 'a t -> bool
+    val mem : key -> 'a t -> bool
+    val equal : ('a -> 'a -> bool) -> 'a t -> 'a t -> bool
+    val compare : ('a -> 'a -> int) -> 'a t -> 'a t -> int
+    val for_all : (key -> 'a -> bool) -> 'a t -> bool
+    val exists : (key -> 'a -> bool) -> 'a t -> bool
+    val to_list : 'a t -> (key * 'a) list
+    val of_list : (key * 'a) list -> 'a t
+    val to_seq : 'a t -> (key * 'a) Seq.t
+    val to_rev_seq : 'a t -> (key * 'a) Seq.t
+    val to_seq_from : key -> 'a t -> (key * 'a) Seq.t
+    val add_seq : (key * 'a) Seq.t -> 'a t -> 'a t
+    val of_seq : (key * 'a) Seq.t -> 'a t
+    type data
+    type map
+    val of_t : data t -> map
+    val to_t : map -> data t
+  end
+type ('k, 'd, 'm) map =
+    (module MapT with type data = 'd and type key = 'k and type map = 'm)
+val add : ('k, 'd, 'm) map -> 'k -> 'd -> 'm -> 'm
+module SSMap :
+  sig
+    type key = String.t
+    type 'a t = 'a Map.Make(String).t
+    val empty : 'a t
+    val add : key -> 'a -> 'a t -> 'a t
+    val add_to_list : key -> 'a -> 'a list t -> 'a list t
+    val update : key -> ('a option -> 'a option) -> 'a t -> 'a t
+    val singleton : key -> 'a -> 'a t
+    val remove : key -> 'a t -> 'a t
+    val merge :
+      (key -> 'a option -> 'b option -> 'c option) -> 'a t -> 'b t -> 'c t
+    val union : (key -> 'a -> 'a -> 'a option) -> 'a t -> 'a t -> 'a t
+    val cardinal : 'a t -> int
+    val bindings : 'a t -> (key * 'a) list
+    val min_binding : 'a t -> key * 'a
+    val min_binding_opt : 'a t -> (key * 'a) option
+    val max_binding : 'a t -> key * 'a
+    val max_binding_opt : 'a t -> (key * 'a) option
+    val choose : 'a t -> key * 'a
+    val choose_opt : 'a t -> (key * 'a) option
+    val find : key -> 'a t -> 'a
+    val find_opt : key -> 'a t -> 'a option
+    val find_first : (key -> bool) -> 'a t -> key * 'a
+    val find_first_opt : (key -> bool) -> 'a t -> (key * 'a) option
+    val find_last : (key -> bool) -> 'a t -> key * 'a
+    val find_last_opt : (key -> bool) -> 'a t -> (key * 'a) option
+    val iter : (key -> 'a -> unit) -> 'a t -> unit
+    val fold : (key -> 'a -> 'acc -> 'acc) -> 'a t -> 'acc -> 'acc
+    val map : ('a -> 'b) -> 'a t -> 'b t
+    val mapi : (key -> 'a -> 'b) -> 'a t -> 'b t
+    val filter : (key -> 'a -> bool) -> 'a t -> 'a t
+    val filter_map : (key -> 'a -> 'b option) -> 'a t -> 'b t
+    val partition : (key -> 'a -> bool) -> 'a t -> 'a t * 'a t
+    val split : key -> 'a t -> 'a t * 'a option * 'a t
+    val is_empty : 'a t -> bool
+    val mem : key -> 'a t -> bool
+    val equal : ('a -> 'a -> bool) -> 'a t -> 'a t -> bool
+    val compare : ('a -> 'a -> int) -> 'a t -> 'a t -> int
+    val for_all : (key -> 'a -> bool) -> 'a t -> bool
+    val exists : (key -> 'a -> bool) -> 'a t -> bool
+    val to_list : 'a t -> (key * 'a) list
+    val of_list : (key * 'a) list -> 'a t
+    val to_seq : 'a t -> (key * 'a) Seq.t
+    val to_rev_seq : 'a t -> (key * 'a) Seq.t
+    val to_seq_from : key -> 'a t -> (key * 'a) Seq.t
+    val add_seq : (key * 'a) Seq.t -> 'a t -> 'a t
+    val of_seq : (key * 'a) Seq.t -> 'a t
+    type data = string
+    type map = data t
+    val of_t : 'a -> 'a
+    val to_t : 'a -> 'a
+  end
+|}];;
 
 let ssmap =
   (module SSMap:
    MapT with type key = string and type data = string and type map = SSMap.map)
 ;;
+[%%expect.type {|
+val ssmap :
+  (module MapT with type data = string and type key = string and type map =
+   SSMap.map)
+|}];;
 
 let ssmap =
   (module struct include SSMap end :
    MapT with type key = string and type data = string and type map = SSMap.map)
 ;;
+[%%expect.type {|
+val ssmap :
+  (module MapT with type data = string and type key = string and type map =
+   SSMap.map)
+|}];;
 
 let ssmap =
   (let module S = struct include SSMap end in (module S) :
   (module
    MapT with type key = string and type data = string and type map = SSMap.map))
 ;;
+[%%expect.type {|
+val ssmap :
+  (module MapT with type data = string and type key = string and type map =
+   SSMap.map)
+|}];;
 
 let ssmap =
   (module SSMap: MapT with type key = _ and type data = _ and type map = _)
 ;;
+[%%expect.type {|
+val ssmap :
+  (module MapT with type data = SSMap.data and type key = SSMap.key and type map =
+   SSMap.map)
+|}];;
 
-let ssmap : (_,_,_) map = (module SSMap);;;;
+let ssmap : (_,_,_) map = (module SSMap);;
+[%%expect.type {|
+val ssmap : (SSMap.key, SSMap.data, SSMap.map) map
+|}];;
 
-add ssmap;;;;
+add ssmap;;
+[%%expect.type {|
+- : SSMap.key -> SSMap.data -> SSMap.map -> SSMap.map
+|}];;
 
 (*****)
 
@@ -258,21 +470,30 @@ let x =
   (module struct type elt = A type t = elt list end : S with type t = _ list)
 ;;
 [%%expect.error {|
-Line 55, characters 10-51:
-55 |   (module struct type elt = A type t = elt list end : S with type t = _ list)
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 4, characters 10-51:
+4 |   (module struct type elt = A type t = elt list end : S with type t = _ list)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The type "t" in this module cannot be exported.
        Its type contains local dependencies: "elt list"
+|}]
+[%%expect.type {|
+module type S = sig type t end
 |}];;
 
-type 'a s = (module S with type t = 'a);;;;
+type 'a s = (module S with type t = 'a);;
+[%%expect.type {|
+type 'a s = (module S with type t = 'a)
+|}];;
 
-let x : 'a s = (module struct type t = int end);;;;
+let x : 'a s = (module struct type t = int end);;
+[%%expect.type {|
+val x : int s
+|}];;
 
 let x : 'a s = (module struct type t = A end);;
 [%%expect.error {|
-Line 5, characters 23-44:
-5 | let x : 'a s = (module struct type t = A end);;
+Line 1, characters 23-44:
+1 | let x : 'a s = (module struct type t = A end);;
                            ^^^^^^^^^^^^^^^^^^^^^
 Error: The type "t" in this module cannot be exported.
        Its type contains local dependencies: "t"

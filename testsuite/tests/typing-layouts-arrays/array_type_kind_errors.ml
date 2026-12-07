@@ -26,7 +26,6 @@ external size_in_bytes : ('a : any mod separable). 'a t -> int
   = "%array_element_size_in_bytes"
 [@@layout_poly]
 [%%expect.type {|
-
 type ('a : any separable) t
 external unsafe_get : ('a : any separable). 'a t -> int -> 'a
   = "%array_unsafe_get" [@@layout_poly]
@@ -46,36 +45,36 @@ external size_in_bytes : ('a : any separable). 'a t -> int
    return type must be value. So this is allowed: *)
 let f a i : string = unsafe_get a i
 [%%expect.type {|
-val f : string t -> (int -> string) @ local
+val f : string t -> int -> string
 |}]
 
 (* But this is not: *)
 let bad a i : int64_u = unsafe_get a i
 [%%expect.type {|
-val bad : int64_u t -> (int -> int64_u) @ local
+val bad : int64_u t -> int -> int64_u
 |}]
 
 (* [%array_safe_get] is similiar *)
 let f a i : string = safe_get a i
 [%%expect.type {|
-val f : string t -> (int -> string) @ local
+val f : string t -> int -> string
 |}]
 
 let bad a i : int64_u = safe_get a i
 [%%expect.type {|
-val bad : int64_u t -> (int -> int64_u) @ local
+val bad : int64_u t -> int -> int64_u
 |}]
 
 (* [%array_unsafe_set] looks at the third parameter type to determine the array
    type kind *)
 let f a i (v : string) = unsafe_set a i v
 [%%expect.type {|
-val f : string t -> (int -> string -> unit) @ local
+val f : string t -> int -> string -> unit
 |}]
 
 let bad a i (v : int64_u) = unsafe_set a i v
 [%%expect.type {|
-val bad : int64_u t -> (int -> int64_u -> unit) @ local
+val bad : int64_u t -> int -> int64_u -> unit
 |}]
 
 (* [%array_safe_set] is similiar *)
@@ -86,14 +85,14 @@ val f : string t -> int -> string -> unit
 
 let bad a i (v : int64_u) = safe_set a i v
 [%%expect.type {|
-val bad : int64_u t -> (int -> int64_u -> unit) @ local
+val bad : int64_u t -> int -> int64_u -> unit
 |}]
 
 (* [%array_length] and [%array_element_size_in_bytes] require that the array
    type be visible *)
 let bad a = length a
 [%%expect.type {|
-val bad : 'a t -> int
+val bad : ('a : value_maybe_null). 'a t -> int
 |}]
 
 let bad a = size_in_bytes a

@@ -10,7 +10,6 @@ let use_unique (x @ unique) = ()
 let use_static (x @ static) = ()
 let use_global (x @ global) = ()
 [%%expect.type {|
-
 val use_uncontended : 'a @ [< uncontended] -> unit @ 'm
 val use_portable : 'a @ [< portable] -> unit @ 'm
 val use_unique : 'a @ [< unique] -> unit @ 'm
@@ -48,12 +47,6 @@ Line 2, characters 14-15:
 2 |   let y = id' x in ()
                   ^
 Error: This value is "local" to the parent region but is expected to be "global".
-|}]
-[%%expect.warn {|
-Line 2, characters 6-7:
-2 |   let y = id' x in ()
-          ^
-Warning 26 [unused-var]: unused variable "y".
 |}]
 
 (* HIGHER-ORDER FUNCTIONS *)

@@ -13,7 +13,6 @@ module Int = struct
 end
 type t : immutable_data = F(Int).t
 [%%expect.type {|
-
 module F :
   functor (M : sig type t end) -> sig type t : immutable_data with M.t end
 module Int : sig type t = int end
@@ -61,10 +60,10 @@ type 'a t : immutable_data with 'a = 'a F(Ref).t
 Line 4, characters 0-48:
 4 | type 'a t : immutable_data with 'a = 'a F(Ref).t
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The kind of type "'a F/2(Ref).t" is
+Error: The kind of type "'a F(Ref).t" is
            mutable_data with 'a @@ forkable unyielding many
          because of the definition of t at line 2, characters 2-40.
-       But the kind of type "'a F/2(Ref).t" must be a subkind of
+       But the kind of type "'a F(Ref).t" must be a subkind of
            immutable_data with 'a
          because of the definition of t at line 4, characters 0-48.
 
@@ -84,10 +83,10 @@ type 'a t : mutable_data = 'a F(Ref).t
 Line 4, characters 0-38:
 4 | type 'a t : mutable_data = 'a F(Ref).t
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The kind of type "'a F/2(Ref/2).t" is
+Error: The kind of type "'a F(Ref).t" is
            mutable_data with 'a @@ forkable unyielding many
          because of the definition of t at line 2, characters 2-40.
-       But the kind of type "'a F/2(Ref/2).t" must be a subkind of mutable_data
+       But the kind of type "'a F(Ref).t" must be a subkind of mutable_data
          because of the definition of t at line 4, characters 0-38.
 
        The first mode-crosses less than the second along:
@@ -135,9 +134,9 @@ type t : value mod portable = F(Int_abstract).t
 Line 1, characters 0-47:
 1 | type t : value mod portable = F(Int_abstract).t
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The kind of type "F/3(Int_abstract).t" is immediate with Int_abstract.u
+Error: The kind of type "F(Int_abstract).t" is immediate with Int_abstract.u
          because of the definition of t at line 5, characters 2-38.
-       But the kind of type "F/3(Int_abstract).t" must be a subkind of
+       But the kind of type "F(Int_abstract).t" must be a subkind of
            value mod portable
          because of the definition of t at line 1, characters 0-47.
 |}]

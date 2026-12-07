@@ -13,6 +13,5 @@ Line 5, characters 24-25:
 Error: The value "x" has type "$0" but an expression was expected of type "$1" = "o"
 |}]
 [%%expect.type {|
-
 type _ t = C : ((('a -> 'o) -> 'o) -> ('b -> 'o) -> 'o) t
 |}];;

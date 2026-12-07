@@ -6,8 +6,8 @@
 (* Subtyping is "syntactic" *)
 fun (x : < x : int >) y z -> (y :> 'a), (x :> 'a), (z :> 'a);;
 [%%expect.type {|
-
-
+- : < x : int > ->
+    < x : int > -> < x : int > -> < x : int > * < x : int > * < x : int >
 |}];;
 (* - : (< x : int > as 'a) -> 'a -> 'a * 'a = <fun> *)
 
@@ -93,7 +93,7 @@ class ['a] c :
 |}];;
 new c;;
 [%%expect.type {|
-
+- : ('a c as 'a) -> 'a
 |}];;
 (* class ['a] c :
   'a -> object ('a) constraint 'a = < f : 'a; .. > method f : 'a end *)
@@ -265,11 +265,11 @@ type 'a u = 'a
 |}];;
 fun (x : t) (y : 'a u) -> x = y;;
 [%%expect.type {|
-
+- : t -> t u -> bool
 |}];;
 fun (x : t) (y : 'a u) -> y = x;;
 [%%expect.type {|
-
+- : t -> t u -> bool
 |}];;
 (* - : t -> t u -> bool = <fun> *)
 
@@ -352,32 +352,20 @@ class ['a, 'b] e :
 |}];;
 (new M.c 3 "a")#g;;
 [%%expect.type {|
-
+- : string
 |}];;
 (new d () 10)#g;;
 [%%expect.type {|
-
+- : int
 |}];;
 (new e () 7.1)#g;;
 [%%expect.type {|
-
+- : float
 |}];;
-open M;;
-[%%expect.type {|
-
-|}];;
+open M;;;;
 (new c 5 true)#g;;
-[%%expect.error {|
-Line 1, characters 1-13:
-1 | (new c 5 true)#g;;
-     ^^^^^^^^^^^^
-Error: This function has type
-         unit -> (int -> 'a, (int -> 'a) * < x : 'b > * 'a * 'c as 'b) c/2
-       It is applied to too many arguments
-Line 1, characters 9-13:
-1 | (new c 5 true)#g;;
-             ^^^^
-  This extra argument is not expected.
+[%%expect.type {|
+- : bool
 |}];;
 
 (* #cl when cl is closed *)
@@ -392,11 +380,11 @@ module M' : sig class ['a] c : unit -> object method f : 'a -> unit end end
 |}];;
 fun x -> (x :> 'a #M.c);;
 [%%expect.type {|
-
+- : ('a #M.c as 'b) -> 'b
 |}];;
 fun x -> (x :> 'a #M'.c);;
 [%%expect.type {|
-
+- : ('a #M'.c as 'b) -> 'b
 |}];;
 class ['a] c (x : 'b #c) = object end;;
 [%%expect.type {|
@@ -419,7 +407,7 @@ class e : unit -> object method f : int end
 |}];;
 (new e ())#f;;
 [%%expect.type {|
-
+- : int
 |}];;
 class c () = object val x = - true val y = -. () end;;
 [%%expect.error {|
@@ -463,7 +451,7 @@ val e : e
 |}];;
 e#f, e#g, e#h, e#i, e#j;;
 [%%expect.type {|
-
+- : int * int * int * int * int
 |}];;
 
 class c a = object val x = 1 val y = 1 val z = 1 val a = a end;;
@@ -538,7 +526,7 @@ val e : e
 |}];;
 e#x, e#y, e#z, e#t, e#u, e#a, e#b;;
 [%%expect.type {|
-
+- : int * int * int * int * int * int * int
 |}];;
 
 class c (x : int) (y : int) = object
@@ -560,11 +548,11 @@ class d :
 |}];;
 let c = new c 1 2 in c#x, c#y;;
 [%%expect.type {|
-
+- : int * int
 |}];;
 let d = new d 1 2 in d#x, d#y;;
 [%%expect.type {|
-
+- : int * int
 |}];;
 
 (* Parameters which does not appear in the object type *)
@@ -574,7 +562,7 @@ class ['a] c : 'a -> object  end
 |}];;
 new c;;
 [%%expect.type {|
-
+- : 'a -> 'a c
 |}];;
 
 (* Private variables *)
@@ -654,7 +642,7 @@ class d : unit -> object val x : int method xc : int method xd : int end
 |}];;
 let d = new d () in d#xc, d#xd;;
 [%%expect.type {|
-
+- : int * int
 |}];;
 
 class virtual ['a] matrix (sz, init : int * 'a) = object
@@ -677,7 +665,7 @@ class c : unit -> object method m : c end
 |}];;
 (new c ())#m;;
 [%%expect.type {|
-
+- : c
 |}];;
 module M = struct class c () = object method m = new c () end end;;
 [%%expect.type {|
@@ -685,7 +673,7 @@ module M : sig class c : unit -> object method m : c end end
 |}];;
 (new M.c ())#m;;
 [%%expect.type {|
-
+- : M.c
 |}];;
 
 type uu = A of int | B of (<leq: 'a> as 'a);;
@@ -741,7 +729,7 @@ Error: Multiple definition of the type name "t".
 
 fun x -> (x :> < m : 'a -> 'a > as 'a);;
 [%%expect.type {|
-
+- : < m : (< m : 'a -> 'a > as 'a) -> 'a; .. > -> 'a
 |}];;
 
 fun x -> (x : int -> bool :> 'a -> 'a);;
@@ -762,16 +750,16 @@ Error: Type "int -> bool" is not a subtype of "int -> int"
 |}];;
 fun x -> (x : < > :> < .. >);;
 [%%expect.type {|
-
+- : <  > -> <  >
 |}];;
 fun x -> (x : < .. > :> < >);;
 [%%expect.type {|
-
+- : < .. > -> <  >
 |}];;
 
 let x = ref [];;
 [%%expect.type {|
-val x : < m : int > list ref
+val x : '_weak2 list ref
 |}];;
 module F(X : sig end) =
   struct type t = int let _ = (x : < m : t> list ref) end;;
@@ -780,7 +768,7 @@ module F : functor (X : sig end) -> sig type t = int end
 |}];;
 x;;
 [%%expect.type {|
-
+- : < m : int > list ref
 |}];;
 
 type 'a t;;
@@ -833,7 +821,7 @@ type 'a t = < x : 'a >
 |}];;
 fun (x : 'a t as 'a) -> ();;
 [%%expect.type {|
-
+- : ('a t as 'a) -> unit
 |}];;
 fun (x : 'a t) -> (x : 'a); ();;
 [%%expect.warn {|
@@ -843,7 +831,7 @@ Line 1, characters 18-26:
 Warning 10 [non-unit-statement]: this expression should have type unit.
 |}]
 [%%expect.type {|
-
+- : ('a t as 'a) t -> unit
 |}];;
 fun ((x : 'a) | (x : 'a t)) -> ();;
 [%%expect.warn {|
@@ -853,7 +841,7 @@ Line 1, characters 17-18:
 Warning 12 [redundant-subpat]: this sub-pattern is unused.
 |}]
 [%%expect.type {|
-
+- : ('a t as 'a) -> unit
 |}];;
 
 class ['a] c () = object
@@ -894,7 +882,7 @@ class d :
 
 let x = new d () in x#n, x#o;;
 [%%expect.type {|
-
+- : int * int
 |}];;
 
 class c () = object method virtual m : int method private m = 1 end;;
@@ -940,12 +928,6 @@ Line 1, characters 10-54:
 1 | class a = let x() = new a in let y = x() in object end;;
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This kind of recursive class expression is not allowed
-|}]
-[%%expect.warn {|
-Line 1, characters 33-34:
-1 | class a = let x() = new a in let y = x() in object end;;
-                                     ^
-Warning 26 [unused-var]: unused variable "y".
 |}];;
 
 class a = object end
@@ -955,12 +937,6 @@ Line 2, characters 8-52:
 2 | and b = let x() = new a in let y = x() in object end;;
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This kind of recursive class expression is not allowed
-|}]
-[%%expect.warn {|
-Line 2, characters 31-32:
-2 | and b = let x() = new a in let y = x() in object end;;
-                                   ^
-Warning 26 [unused-var]: unused variable "y".
 |}];;
 
 class a = object val x = 3 val y = x + 2 end;;
@@ -1010,7 +986,7 @@ end;;
 Line 2, characters 13-58:
 2 |   method o = object(_ : 'self) method o = assert false end
                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Cannot close type of object literal: "< o : '_weak3; .. > as '_weak2"
+Error: Cannot close type of object literal: "< o : '_weak4; .. > as '_weak3"
        it has been unified with the self type of a class that is not yet
        completely defined.
 |}];;
@@ -1390,7 +1366,6 @@ end
 let () = (new c)#test
 [%%expect.type {|
 class c : object method test : unit end
-
 |}];;
 
 class virtual d = object
@@ -1423,7 +1398,6 @@ end
 let () = (new c)#test
 [%%expect.type {|
 class c : object method test : unit end
-
 |}];;
 
 class foo =
@@ -1436,7 +1410,7 @@ class foo =
 let _ = (new foo)#f true
 [%%expect.type {|
 class foo : object method f : bool -> bool end
-
+- : bool
 |}];;
 
 

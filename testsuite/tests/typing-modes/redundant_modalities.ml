@@ -26,7 +26,6 @@ Line 16, characters 26-34:
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
 [%%expect.type {|
-
 module type S = sig val x : int @@ portable end
 |}]
 

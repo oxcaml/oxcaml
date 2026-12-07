@@ -10,7 +10,6 @@ type t_value_or_null : value_or_null
 type t_value : value
 type t_bits64 : bits64
 [%%expect.type {|
-
 type t_any : any
 type t_any_mod_separable : any separable
 type t_value_or_null : value_or_null

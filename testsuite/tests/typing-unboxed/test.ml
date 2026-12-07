@@ -25,6 +25,20 @@ end = struct
   external a : int -> (int [@untagged]) = "a" "a_nat"
   external b : (int [@untagged]) -> int = "b" "b_nat"
 end;;
+[%%expect.type {|
+external a : (int [@untagged]) -> unit = "a" "a_nat"
+external b : (int32 [@unboxed]) -> unit = "b" "b_nat"
+external c : (int64 [@unboxed]) -> unit = "c" "c_nat"
+external d : (nativeint [@unboxed]) -> unit = "d" "d_nat"
+external e : (float [@unboxed]) -> unit = "e" "e_nat"
+type t = private int
+external f : (t [@untagged]) -> unit = "f" "f_nat"
+module M :
+  sig
+    external a : int -> (int [@untagged]) = "a" "a_nat"
+    external b : (int [@untagged]) -> int = "b" "b_nat"
+  end
+|}]
 
 module Global_attributes = struct
   [@@@ocaml.alert "-deprecated"]
@@ -43,8 +57,8 @@ module Global_attributes = struct
   external i : int -> int = "i" "i_nat" [@@untagged] [@@noalloc]
 end;;
 [%%expect.error {|
-Line 35, characters 2-71:
-35 |   external f : (int32 [@unboxed]) -> (int32 [@unboxed]) = "f" "noalloc"
+Line 11, characters 2-71:
+11 |   external f : (int32 [@unboxed]) -> (int32 [@unboxed]) = "f" "noalloc"
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The native code version of the primitive is mandatory
        when attributes "[@untagged]" or "[@unboxed]" are present.
@@ -80,6 +94,16 @@ Line 6, characters 2-45:
 6 |   external d : float -> float = "d" "noalloc"
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Alert deprecated: [@@noalloc] should be used instead of "noalloc"
+|}]
+[%%expect.type {|
+module Old_style_warning :
+  sig
+    external a : float -> float = "a" "a_nat" [@@unboxed] [@@noalloc]
+    external b : float -> float = "b" "b_nat" [@@noalloc]
+    external c : float -> float = "c" "c_nat" [@@unboxed] [@@noalloc]
+    external d : float -> float = "d" [@@noalloc]
+    external e : float -> float = "c" "float"
+  end
 |}]
 
 (* Bad: attributes not reported in the interface *)
@@ -427,6 +451,9 @@ end = struct
 end
 (* The expected error here is that "f" isn't defined -- that means typechecking
    succeeded *)
+[%%expect.type {|
+module Good16 : sig val f : int -> int end
+|}]
 
 (* Bad: mismatched names and native names *)
 
@@ -436,10 +463,10 @@ end = struct
   external f : int -> int = "gg" "f_nat"
 end
 [%%expect.error {|
-Lines 13-15, characters 6-3:
-13 | ......struct
-14 |   external f : int -> int = "gg" "f_nat"
-15 | end
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   external f : int -> int = "gg" "f_nat"
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig external f : int -> int = "gg" "f_nat" end
@@ -625,13 +652,16 @@ Error: The attribute "@unboxed" should be attached to
    in the current state of things *)
 
 external k : int -> (float [@unboxd]) = "k" "k_nat";;
+[%%expect.type {|
+external k : int -> float = "k" "k_nat"
+|}]
 
 (* Bad: old style annotations + new style attributes *)
 
 external l : float -> float = "l" "l_nat" "float" [@@unboxed];;
 [%%expect.error {|
-Line 5, characters 0-61:
-5 | external l : float -> float = "l" "l_nat" "float" [@@unboxed];;
+Line 1, characters 0-61:
+1 | external l : float -> float = "l" "l_nat" "float" [@@unboxed];;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Cannot use "float" in conjunction with "[@unboxed]"/"[@untagged]".
 |}]
@@ -725,6 +755,10 @@ Warning 61 [unboxable-type-in-prim-decl]: This primitive declaration uses type "
   of the compiler, breaking the primitive implementation. You should
   explicitly annotate the declaration of "i" with "[@@boxed]" or "[@@unboxed]", so
   that its external interface remains stable in the future.
+|}]
+[%%expect.type {|
+type i = I of int
+external id : i -> i = "%identity"
 |}];;
 
 type i = I of int
@@ -752,13 +786,26 @@ Warning 61 [unboxable-type-in-prim-decl]: This primitive declaration uses type "
   of the compiler, breaking the primitive implementation. You should
   explicitly annotate the declaration of "j" with "[@@boxed]" or "[@@unboxed]", so
   that its external interface remains stable in the future.
+|}]
+[%%expect.type {|
+type i = I of int
+type j = J of int
+external id : i -> j = "%identity"
 |}];;
 
 type ib = I of int [@@boxed]
-external idb : ib -> ib = "%identity";;;;
+external idb : ib -> ib = "%identity";;
+[%%expect.type {|
+type ib = I of int
+external idb : ib -> ib = "%identity"
+|}];;
 
 type iub = I of int [@@unboxed]
-external idub : iub -> iub = "%identity";;;;
+external idub : iub -> iub = "%identity";;
+[%%expect.type {|
+type iub = I of int [@@unboxed]
+external idub : iub -> iub = "%identity"
+|}];;
 
 (* #9607: separability was not computed on with-constraints *)
 module type T  = sig type 'k t end
@@ -766,17 +813,8 @@ module M : T with type 'k t = string = struct
   type 'k t = string
 end
 type t = T : 'k M.t -> t [@@unboxed]
-[%%expect.error {|
-Line 12, characters 0-36:
-12 | type t = T : 'k M.t -> t [@@unboxed]
-     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "t/2" by "t/1".
-Line 13, characters 0-20:
-13 | type t = private int
-     ^^^^^^^^^^^^^^^^^^^^
-  Type "t/2" came from this include.
-Line 15, characters 0-50:
-15 | external f : (t [@untagged]) -> unit = "f" "f_nat"
-     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  The value "f" has no valid type if "t/2" is shadowed.
+[%%expect.type {|
+module type T = sig type 'k t end
+module M : sig type 'k t = string end
+type t = T : 'k M.t -> t [@@unboxed]
 |}];;

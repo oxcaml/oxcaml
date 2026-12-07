@@ -6,7 +6,6 @@
 
 type 'a t constraint 'a = 'a * 'a
 [%%expect.type {|
-
 type 'a t constraint 'a = 'a * 'a
 |}]
 

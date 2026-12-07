@@ -17,9 +17,6 @@ Line 8, characters 9-19:
 Error: The type "nativeint" has no unboxed version.
 Hint: Did you mean "nativeint_u"?
 |}]
-[%%expect.type {|
-
-|}]
 
 type t = int32#
 [%%expect.error {|

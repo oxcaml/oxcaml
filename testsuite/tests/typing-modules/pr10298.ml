@@ -7,7 +7,6 @@ module type S = sig type t end
 module Res_ko =
   (functor (X : S) -> X)(struct type t = int end)
 [%%expect.type {|
-
 module type S = sig type t end
 module Res_ko : sig type t = int end
 |}]

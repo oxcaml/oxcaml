@@ -19,31 +19,32 @@ end = struct
   type t = unit
   let eq = Eq
 end
+[%%expect.type {|
+type 'a ignore_type = unit
+val require_immutable_data : ('a : immutable_data). 'a -> unit
+type ('a, 'b) eq = Eq : ('a, 'a) eq
+module Abs : sig type t val eq : (t, unit) eq end
+|}]
 
 (******************************************)
 
 (* This type used to cause an infinite loop between [Ctype.estimate_type_jkind]
    and [Jkind.normalize]. *)
 type 'a t = { f : 'b. 'b t }
+[%%expect.type {|
+type 'a t = { f : 'b. 'b t; }
+|}]
 
 let rec v : 'a. 'a t = { f = v }
 let () = require_immutable_data v
 (* CR layouts v2.8: This should be accepted. *)
+[%%expect.type {|
+val v : 'a t
+|}]
 
 type 'a t : immutable_data = { f : 'b. 'b t }
-[%%expect.error {|
-Line 30, characters 0-45:
-30 | type 'a t : immutable_data = { f : 'b. 'b t }
-     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "t/2" by "t/3".
-Line 24, characters 0-28:
-24 | type 'a t = { f : 'b. 'b t }
-     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Type "t/2" came from this include.
-Line 26, characters 8-9:
-26 | let rec v : 'a. 'a t = { f = v }
-             ^
-  The value "v" has no valid type if "t/2" is shadowed.
+[%%expect.type {|
+type 'a t = { f : 'b. 'b t; }
 |}]
 
 (******************************************)
@@ -52,6 +53,11 @@ type t : immutable_data = { foo : 'a. 'a ignore_type }
 
 type t = { foo : 'a. 'a ignore_type }
 let f (t : t) = require_immutable_data t
+[%%expect.type {|
+type t = { foo : 'a. unit; }
+type t = { foo : 'a. unit; }
+val f : t -> unit
+|}]
 
 (******************************************)
 
@@ -63,13 +69,26 @@ let f (t : t) =
   | Eq ->
     require_immutable_data t
 (* CR layouts v2.8: This should be accepted in principal mode. *)
+[%%expect.type {|
+type t = { foo : 'a. Abs.t * unit; }
+type t = { foo : 'a. Abs.t * unit; }
+val f : t -> unit
+|}]
 
 (******************************************)
 
 type 'a u
 type t : immutable_data with (type : value) u = { foo : 'a. 'a u }
+[%%expect.type {|
+type 'a u
+type t = { foo : 'a. 'a u; }
+|}]
 
 (******************************************)
 
 type 'a u = Foo of int [@@unboxed]
 type t : immutable_data = { foo : 'a. 'a u } [@@unboxed]
+[%%expect.type {|
+type 'a u = Foo of int [@@unboxed]
+type t = { foo : 'a. 'a u; } [@@unboxed]
+|}]

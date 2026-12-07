@@ -5,7 +5,6 @@
 
 let f ~x:_ ~y:_ ~z:_ = ();;
 [%%expect.type {|
-
 val f : x:'a -> y:'b -> z:'c -> unit
 |}];;
 
@@ -37,7 +36,7 @@ Error: This kind of expression is not allowed as right-hand side of "let rec"
 let g ~omitted ~given = fun ~given:_ -> given ~omitted
 let rec f : omitted:_ -> given:_ -> _ = g ~given:(f ~given:0);;
 [%%expect.type {|
-val g : omitted:'a -> (given:(omitted:'a -> 'b) -> (given:'c -> 'b)) @ local
+val g : omitted:'a -> given:(omitted:'a -> 'b) -> given:'c -> 'b
 val f : omitted:'a -> given:int -> 'b
 |}];;
 

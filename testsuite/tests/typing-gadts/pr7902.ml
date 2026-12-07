@@ -12,7 +12,6 @@ let color : type a b . (a, b) segment -> int = function
   | SegCons SegNil -> 0
   | SegCons _ -> 0
 [%%expect.type {|
-
 type ('a, 'b) segment =
     SegNil : ('a, 'a) segment
   | SegCons : ('a * 'a, 'b) segment -> ('a, 'b) segment

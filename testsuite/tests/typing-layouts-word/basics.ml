@@ -27,7 +27,6 @@ let f1_1 (x : t_word) = x;;
 let f1_2 (x : 'a t_word_id) = x;;
 let f1_3 (x : nativeint_u) = x;;
 [%%expect.type {|
-
 type t_word : word
 type ('a : word) t_word_id = 'a
 external of_isize : nativeint_u -> t_word = "%opaque"
@@ -285,22 +284,46 @@ let id_value x = x;;
 val make_t_word : unit -> t_word
 val make_t_word_id : ('a : word). unit -> 'a t_word_id
 val make_nativeintu : unit -> nativeint_u
-val id_value : ('a : word). 'a -> 'a
+val id_value : 'a -> 'a
 |}];;
 
 let x8_1 = id_value (make_t_word ());;
-[%%expect.type {|
-val x8_1 : t_word
+[%%expect.error {|
+Line 1, characters 20-36:
+1 | let x8_1 = id_value (make_t_word ());;
+                        ^^^^^^^^^^^^^^^^
+Error: This expression has type "t_word" but an expression was expected of type
+         "('a : value_or_null)"
+       The layout of t_word is word
+         because of the definition of t_word at line 11, characters 0-18.
+       But the layout of t_word must be a value layout
+         because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 let x8_2 = id_value (make_t_word_id ());;
-[%%expect.type {|
-val x8_2 : ('a : word). 'a t_word_id
+[%%expect.error {|
+Line 1, characters 20-39:
+1 | let x8_2 = id_value (make_t_word_id ());;
+                        ^^^^^^^^^^^^^^^^^^^
+Error: This expression has type "'a t_word_id" = "('a : word)"
+       but an expression was expected of type "('b : value_or_null)"
+       The layout of 'a t_word_id is word
+         because of the definition of t_word_id at line 12, characters 0-31.
+       But the layout of 'a t_word_id must be a value layout
+         because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 let x8_3 = id_value (make_nativeintu ());;
-[%%expect.type {|
-val x8_3 : nativeint_u
+[%%expect.error {|
+Line 1, characters 20-40:
+1 | let x8_3 = id_value (make_nativeintu ());;
+                        ^^^^^^^^^^^^^^^^^^^^
+Error: This expression has type "nativeint_u"
+       but an expression was expected of type "('a : value_or_null)"
+       The layout of nativeint_u is word
+         because it is the primitive type nativeint_u.
+       But the layout of nativeint_u must be a value layout
+         because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 (*************************************)

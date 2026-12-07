@@ -15,8 +15,6 @@ Error: This variant or record definition does not match that of type "T0.t"
        The original is abstract, but this is a record.
 |}]
 [%%expect.type {|
-
-
 module T0 : sig type t end
 |}]
 

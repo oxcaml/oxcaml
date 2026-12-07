@@ -6,7 +6,6 @@
 (* from @dyzsr *)
 type 'a t = T : ('a -> 'b) * ('b -> 'a) -> 'a t;;
 [%%expect.type {|
-
 type 'a t = T : ('a -> 'b) * ('b -> 'a) -> 'a t
 |}]
 

@@ -11,7 +11,6 @@
 type t = int#;;
 let f (_ : int#) = ();;
 [%%expect.type {|
-
 type t = int#
 val f : int# -> unit
 |}];;

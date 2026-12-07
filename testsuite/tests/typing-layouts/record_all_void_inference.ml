@@ -9,7 +9,6 @@
 
 type ('a : any) r = { x : 'a }
 [%%expect.type {|
-
 type ('a : any) r = { x : 'a; }
 |}]
 

@@ -17,9 +17,6 @@ Error: The kind of type "t" is mutable_data
        But the kind of type "t" must be a subkind of value mod dynamic
          because of the annotation on the declaration of the type t.
 |}]
-[%%expect.type {|
-
-|}]
 
 type t : value mod dynamic = { mutable x : int; y : int }
 [%%expect.error {|

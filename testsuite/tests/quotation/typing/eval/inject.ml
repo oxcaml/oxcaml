@@ -13,16 +13,12 @@ end : sig
   val inject : 'a eval -> 'a expr
 end)
 [%%expect.type {|
-
-
+val inject : 'a eval -> 'a expr
 |}]
 
 let f x = inject x
-[%%expect.error {|
-Line 1, characters 10-16:
-1 | let f x = inject x
-              ^^^^^^
-Error: Unbound value "inject"
+[%%expect.type {|
+val f : 'a eval -> 'a expr
 |}]
 
 let f (x : int) = (x : _ eval)
@@ -31,43 +27,28 @@ val f : int -> int
 |}]
 
 let f x : <[int]> expr = inject 0
-[%%expect.error {|
-Line 1, characters 25-31:
-1 | let f x : <[int]> expr = inject 0
-                             ^^^^^^
-Error: Unbound value "inject"
+[%%expect.type {|
+val f : 'a -> <[int]> expr
 |}]
 
 let f (n : int) = inject n;;
-[%%expect.error {|
-Line 1, characters 18-24:
-1 | let f (n : int) = inject n;;
-                      ^^^^^^
-Error: Unbound value "inject"
+[%%expect.type {|
+val f : int -> <[int]> expr
 |}];;
 
 let f (r : int ref) = inject r;;
-[%%expect.error {|
-Line 1, characters 22-28:
-1 | let f (r : int ref) = inject r;;
-                          ^^^^^^
-Error: Unbound value "inject"
+[%%expect.type {|
+val f : int ref -> <[int ref]> expr
 |}];;
 
 let f (k : int -> string * bool) = inject k;;
-[%%expect.error {|
-Line 1, characters 35-41:
-1 | let f (k : int -> string * bool) = inject k;;
-                                       ^^^^^^
-Error: Unbound value "inject"
+[%%expect.type {|
+val f : (int -> string * bool) -> <[int -> string * bool]> expr
 |}];;
 
 let f (r : int ref) = <[ fun () -> incr $(inject r) ]>;;
-[%%expect.error {|
-Line 1, characters 42-48:
-1 | let f (r : int ref) = <[ fun () -> incr $(inject r) ]>;;
-                                              ^^^^^^
-Error: Unbound value "inject"
+[%%expect.type {|
+val f : int ref -> <[unit -> unit]> expr
 |}];;
 
 let f (x : <[<[int]>]> eval eval) : int = x;;

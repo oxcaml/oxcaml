@@ -13,7 +13,6 @@ end
 
 module type t' = t with module type x = x
 [%%expect.type {|
-
 module type x = sig type t = int end
 module type t = sig module type x module M : x end
 module type t' = sig module type x = x module M : x end
@@ -46,7 +45,6 @@ end
 module type ENDO_2 = ENDO with module type Inner.T = ENDO
 module type ENDO_2' = ENDO with module type Inner.T := ENDO
 [%%expect.type {|
-
 module type ENDO =
   sig module Inner : sig module type T module F : T -> T end end
 module type ENDO_2 =
@@ -79,7 +77,6 @@ end
 
 module type s = u with module type t := base
 [%%expect.type {|
-
 module type base = sig type t = X of int | Y of float end
 module type u =
   sig module type t = sig type t = X of int | Y of float end module M : t end
@@ -161,9 +158,6 @@ Error: In this "with" constraint, the new definition of "t"
          "Y of float"
        The type "y" is not equal to the type "float"
 |}]
-[%%expect.type {|
-
-|}]
 
 (** First class module types require an identity *)
 
@@ -176,7 +170,6 @@ module type ext
 module type fst_ext = fst with module type t = ext
 module type fst_ext = fst with module type t := ext
 [%%expect.type {|
-
 module type fst = sig module type t val x : (module t) end
 module type ext
 module type fst_ext = sig module type t = ext val x : (module t) end
@@ -247,7 +240,6 @@ module type s = sig
   module type s = sig include u type a = A end
 end
 [%%expect.type {|
-
 module type s =
   sig
     module type r = sig type r type a type b type c end
@@ -394,7 +386,6 @@ module type Test_Abstract = sig
   and Y : sig type u = X.X'.t end
 end
 [%%expect.type {|
-
 module type Test_Abstract =
   sig
     module rec X : sig module type A = sig type t end module X' : A end
