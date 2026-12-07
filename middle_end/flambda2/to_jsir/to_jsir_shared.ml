@@ -173,13 +173,7 @@ let repr_of_kind (kind : Flambda_kind.With_subkind.t) :
 let reprs_of_arity arity =
   Flambda_arity.unarize arity |> Misc.Stdlib.List.map_option repr_of_kind
 
-let results_of_arity arity =
-  match Flambda_arity.cardinal_unarized arity with
-  | 0 ->
-    (* We have to return something: a dummy value, which is ignored at the
-       application site. *)
-    1
-  | n -> n
+let results_of_arity = To_jsir_env.results_of_arity
 
 let return_repr_of_arity arity : Optimization_hint.repr option =
   match reprs_of_arity arity with

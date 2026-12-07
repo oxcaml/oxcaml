@@ -390,6 +390,15 @@ let read_jsir_unit ~file ic =
          "%s was compiled for 63-bit integers; compiling it requires \
           --enable=portable-int"
          file);
+  (* [Specialize_js] drops the registration of a named value when it knows
+     its name and [Primitive.need_named_value] does not hold. But this only
+     holds for the names that the JavaScript runtime files given to this
+     command use: neither for the ones that the Wasm runtime looks up
+     ("Effect.Unhandled", for instance), nor for the ones that the stubs
+     given at link time look up. The OxCaml compiler inlines functions for
+     this target ([Callback.register], [Callback.register_exception], ...),
+     so these names are often known. We keep all registrations. *)
+  Primitive.need_all_named_values ();
   unit
 
 let merge_shape a b = StringMap.union (fun _name _s1 _s2 -> assert false) a b

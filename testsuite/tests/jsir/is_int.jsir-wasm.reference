@@ -1,42 +1,45 @@
 Entry point: 0
 
 ==== 0 () ====
-  v2 = fun(v1){1 ()} [hint:(value)->int never_inline]
-  v7 = "caml_register_symbol"("Is_int", "camlIs_int__variant_1", v2) 
-  v9 = fun(v8){4 ()} [hint:(value)->int never_inline]
-  v14 = "caml_register_symbol"("Is_int", "camlIs_int__polymorphic_variant_2", v9) 
-  v16 = fun(v15){7 ()} [hint:(value)->int never_inline]
-  v19 = "caml_register_symbol"("Is_int", "camlIs_int__generic_3", v16) 
-  v20 = imm{tag=0; 0 = v2; 1 = v9; 2 = v16}
-  v21 = "caml_register_global"(v20, "Is_int")
+  v1 = code(v2, v3){1 ()} [hint:(value)->int never_inline]
+  v7 = set_of_closures{fun@0/1 = v1}
+  v8 = "caml_register_symbol"("Is_int", "camlIs_int__variant_1", v7) 
+  v9 = code(v10, v11){4 ()} [hint:(value)->int never_inline]
+  v15 = set_of_closures{fun@0/1 = v9}
+  v16 = "caml_register_symbol"("Is_int", "camlIs_int__polymorphic_variant_2", v15) 
+  v17 = code(v18, v19){7 ()} [hint:(value)->int never_inline]
+  v21 = set_of_closures{fun@0/1 = v17}
+  v22 = "caml_register_symbol"("Is_int", "camlIs_int__generic_3", v21) 
+  v23 = imm{tag=0; 0 = v7; 1 = v15; 2 = v21}
+  v24 = "caml_register_global"(v23, "Is_int")
   stop
 
 ==== 1 () ====
-  v3 = is_int(v1) [variant_only]
-  v4 = CONST{0}
-  if v3 then 3 () else 2 ()
+  v4 = is_int(v2) [variant_only]
+  v5 = CONST{0}
+  if v4 then 3 () else 2 ()
 
 ==== 2 () ====
-  v5 = v1[0]
-  return v5
+  v6 = v2[0]
+  return v6
 
 ==== 3 () ====
-  return v4
+  return v5
 
 ==== 4 () ====
-  v10 = is_int(v8) [variant_only]
-  v11 = CONST{0}
-  if v10 then 6 () else 5 ()
+  v12 = is_int(v10) [variant_only]
+  v13 = CONST{0}
+  if v12 then 6 () else 5 ()
 
 ==== 5 () ====
-  v12 = v8[1]
-  return v12
+  v14 = v10[1]
+  return v14
 
 ==== 6 () ====
-  return v11
+  return v13
 
 ==== 7 () ====
-  v17 = is_int(v15)
-  return v17
+  v20 = is_int(v18)
+  return v20
 
 

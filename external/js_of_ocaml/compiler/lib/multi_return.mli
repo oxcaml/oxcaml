@@ -34,4 +34,4 @@ val lower : Code.program -> Code.program
 (** Make each function that returns several values return them in an
     immutable block of tag 0 instead, which the callers read the fields of.
     Afterwards, the program has no [Code.Let_multi] or [Code.Return_multi],
-    and every closure returns one value. *)
+    and every closure, code and function slot returns one value. *)

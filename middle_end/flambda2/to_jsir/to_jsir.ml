@@ -65,7 +65,7 @@ let apply_fn ~res ~f ~args ~exact ~(yielding : Apply_expr.Yielding.t) ~results =
   let instr : Jsir.instr =
     match vars with
     | [var] -> Let (var, Apply apply)
-    | [] | _ :: _ :: _ -> Let_multi (vars, apply)
+    | [] | _ :: _ :: _ -> Let_multi (vars, Multi_apply apply)
   in
   let res = To_jsir_result.add_call_exn res instr in
   vars, res
@@ -85,6 +85,104 @@ let fields_of_result ~res var ~results =
         (res, 0) vars
     in
     vars, res
+
+(** Call the code [code_id] directly, bind the [results] values it returns to
+    variables, and return the variables and the result. *)
+let apply_code ~env ~res ~code_id ~closure ~args ~results =
+  let ( ({ code_var; arity; results = code_results; loc = _ } :
+          To_jsir_result.code),
+        res ) =
+    To_jsir_env.get_code_exn env ~res code_id
+  in
+  if List.compare_length_with args arity <> 0
+  then
+    Misc.fatal_errorf "Direct call of %a, of arity %d, with %d arguments"
+      Code_id.print code_id arity (List.length args);
+  if results <> code_results
+  then
+    (* The return arity of the call is not the result arity of the code: the
+       call is in unreachable code (Simplify replaces such a call with
+       [Invalid]). *)
+    let message =
+      To_jsir_target.name_constant "direct call with the wrong return arity"
+    in
+    let invalid : Jsir.expr =
+      Prim (Extern ("caml_invalid_expr", None), [Pc message])
+    in
+    let var = Jsir.Var.fresh () in
+    let res = To_jsir_result.add_instr_exn res (Let (var, invalid)) in
+    fields_of_result ~res var ~results
+  else
+    let apply : Jsir.apply_code = { code = code_var; closure; args } in
+    let vars = List.init results (fun _ -> Jsir.Var.fresh ()) in
+    let instr : Jsir.instr =
+      match vars with
+      | [var] -> Let (var, Apply_code apply)
+      | [] | _ :: _ :: _ -> Let_multi (vars, Multi_apply_code apply)
+    in
+    let res = To_jsir_result.add_call_exn res instr in
+    vars, res
+
+let closure_of_direct_call ~env ~res ~code_id ~callee =
+  let code_metadata = To_jsir_env.code_metadata_exn env code_id in
+  match callee with
+  | _ when not (Code_metadata.is_my_closure_used code_metadata) -> None, res
+  | Some callee ->
+    let closure, res = To_jsir_shared.simple ~env ~res callee in
+    Some closure, res
+  | None ->
+    Misc.fatal_errorf
+      "Direct call without a callee of the code %a, which uses its closure"
+      Code_id.print code_id
+
+let apply_code_directly ~env ~res ~code_id ~callee ~args ~results =
+  let closure, res = closure_of_direct_call ~env ~res ~code_id ~callee in
+  apply_code ~env ~res ~code_id ~closure ~args ~results
+
+(* Cross-unit direct calls with a callee go through the closure when possible so
+   the defining unit does not have to export the code. *)
+let is_called_as_code ~env code_id =
+  Current_unit.is_current (Code_id.get_compilation_unit code_id)
+  || To_jsir_env.closures_cannot_be_applied
+       (To_jsir_env.code_metadata_exn env code_id)
+
+let apply_callee ~env ~res ~callee ~args
+    ~(function_call : Call_kind.Function_call.t) ~yielding ~results =
+  let apply_closure ~exact =
+    let f, res = To_jsir_shared.simple ~env ~res callee in
+    apply_fn ~res ~f ~args ~exact ~yielding ~results
+  in
+  match function_call, Clflags.jsir_target_exn () with
+  | Direct code_id, Wasm when is_called_as_code ~env code_id ->
+    apply_code_directly ~env ~res ~code_id ~callee:(Some callee) ~args ~results
+  | (Direct _ | Indirect_known_arity _), (Js | Wasm) ->
+    apply_closure ~exact:true
+  | Indirect_unknown_arity, (Js | Wasm) -> apply_closure ~exact:false
+
+let apply_direct_without_callee ~env ~res ~code_id ~args ~yielding ~results =
+  match Clflags.jsir_target_exn () with
+  | Js ->
+    let ({ closure;
+           addr = _;
+           params = _;
+           closure_bound_with_code = _;
+           hint = _;
+           loc = _;
+           results = _
+         }
+          : To_jsir_env.code_id) =
+      To_jsir_env.get_code_id_exn env code_id
+    in
+    apply_fn ~res ~f:closure ~args ~exact:true ~yielding ~results
+  | Wasm ->
+    (* A unit inlining this body will also have no callee and must call
+       [code_id] via [Apply_code], so export it. *)
+    let res =
+      if To_jsir_env.in_exported_code env
+      then To_jsir_result.export_code res code_id
+      else res
+    in
+    apply_code_directly ~env ~res ~code_id ~callee:None ~args ~results
 
 (** For exception continuations with multiple arguments. See comment in
     [let_cont]. *)
@@ -150,8 +248,14 @@ and let_expr_normal ~env ~res e ~(bound_pattern : Bound_pattern.t)
       let fvar = Bound_var.var v in
       To_jsir_result.with_debuginfo_exn res dbg ~event_after:true ~f:(fun res ->
           create_let_prim ~env ~res fvar p)
-    | Set_of_closures bound_vars, Set_of_closures (soc, _alloc_mode) ->
-      To_jsir_set_of_closures.dynamic_set_of_closures ~env ~res ~bound_vars soc
+    | Set_of_closures bound_vars, Set_of_closures (soc, _alloc_mode) -> (
+      match Clflags.jsir_target_exn () with
+      | Js ->
+        To_jsir_set_of_closures.dynamic_set_of_closures ~env ~res ~bound_vars
+          soc
+      | Wasm ->
+        To_jsir_set_of_closures.dynamic_explicit_set_of_closures ~env ~res
+          ~bound_vars soc)
     | Static bound_static, Static_consts consts ->
       To_jsir_static_const_group.translate ~env ~res ~translate_body:expr
         bound_static consts
@@ -389,27 +493,10 @@ and apply_expr0 ~env ~res e =
       Apply_expr.print e
   | Some callee, Function { function_call } ->
     let args, res = To_jsir_shared.simples ~env ~res args in
-    let f, res = To_jsir_shared.simple ~env ~res callee in
-    let exact =
-      match function_call with
-      | Direct _ | Indirect_known_arity _ -> true
-      | Indirect_unknown_arity -> false
-    in
-    apply_fn ~res ~f ~args ~exact ~yielding
+    apply_callee ~env ~res ~callee ~args ~function_call ~yielding ~results
   | None, Function { function_call = Direct code_id } ->
     let args, res = To_jsir_shared.simples ~env ~res args in
-    let ({ closure;
-           addr = _;
-           params = _;
-           closure_bound_with_code = _;
-           hint = _;
-           loc = _;
-           results = _
-         }
-          : To_jsir_env.code_id) =
-      To_jsir_env.get_code_id_exn env code_id
-    in
-    apply_fn ~res ~f:closure ~args ~exact:true ~yielding
+    apply_direct_without_callee ~env ~res ~code_id ~args ~yielding ~results
   | None, Effect effect_ ->
     if List.length args <> 0
     then Misc.fatal_error "Found non-empty argument list for effects";
@@ -717,11 +804,12 @@ and invalid ~env ~res msg =
   in
   env, To_jsir_result.end_block_with_last_exn res (Raise (var, `Normal))
 
-let unit ~offsets:_ ~all_code:_ ~reachable_names flambda_unit =
+let unit ~offsets ~all_code ~reachable_names flambda_unit =
   To_jsir_target.set_num_bits ();
   let env =
     To_jsir_env.create
       ~module_symbol:(Flambda_unit.module_symbol flambda_unit)
+      ~offsets ~all_code
       ~return_continuation:(Flambda_unit.return_continuation flambda_unit)
       ~exn_continuation:(Flambda_unit.exn_continuation flambda_unit)
   in

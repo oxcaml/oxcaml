@@ -80,13 +80,23 @@ and mark_expr st e =
       List.iter args ~f:(fun x -> mark_var st x)
   | Block (_, a, _, _) -> Array.iter a ~f:(fun x -> mark_var st x)
   | Field (x, _, _) -> mark_var st x
-  | Closure (_, (pc, _), _) -> mark_reachable st pc
+  | Closure (_, (pc, _), _) | Code { cont = pc, _; _ } -> mark_reachable st pc
   | Special _ -> ()
   | Prim (_, l) ->
       List.iter l ~f:(fun x ->
           match x with
           | Pv x -> mark_var st x
           | _ -> ())
+  | External_code _ -> ()
+  | Set_of_closures { function_slots; value_slots } ->
+      List.iter function_slots ~f:(fun (_, code) -> mark_var st code);
+      List.iter value_slots ~f:(fun (_, x) -> mark_var st x)
+  | Project_function_slot { closure; _ } | Project_value_slot { closure; _ } ->
+      mark_var st closure
+  | Apply_code { code; closure; args } ->
+      mark_var st code;
+      Option.iter closure ~f:(fun x -> mark_var st x);
+      List.iter args ~f:(fun x -> mark_var st x)
 
 and mark_cont_reachable st (pc, _param) = mark_reachable st pc
 
@@ -106,7 +116,7 @@ and mark_reachable st pc =
               mark_var st x;
               mark_var st y)
         | Let (_, e) -> if not (pure_expr st.pure_funs e) then mark_expr st e
-        | Let_multi (_, a) -> mark_expr st (Apply a)
+        | Let_multi (_, c) -> mark_expr st (Code.expr_of_multi_call c)
         | Event _ | Assign _ -> ()
         | Set_field (x, _, _, y) -> (
             match st.defs.(Var.idx x) with
@@ -166,6 +176,8 @@ let filter_closure blocks st i =
   match i with
   | Let (x, Closure (l, cont, gloc)) ->
       Let (x, Closure (l, filter_cont blocks st cont, gloc))
+  | Let (x, Code ({ cont; _ } as code)) ->
+      Let (x, Code { code with cont = filter_cont blocks st cont })
   | _ -> i
 
 let filter_live_last blocks st l =
@@ -254,7 +266,7 @@ let merge_blocks p =
     Addr.Map.iter
       (fun _ { body; branch; _ } ->
         List.iter body ~f:(function
-          | Let (_, Closure (_, cont, _)) -> mark_cont cont
+          | Let (_, Closure (_, cont, _)) | Let (_, Code { cont; _ }) -> mark_cont cont
           | Assign (x, _) -> assigned := Var.Set.add x !assigned
           | _ -> ());
         match branch with

@@ -2051,7 +2051,7 @@ let close_exact_or_unknown_apply acc env
     in
     if Flambda_features.classic_mode ()
     then
-      if Clflags.target_is_jsir ()
+      if Flambda_features.jsir_inlining_disabled ()
       then
         let apply =
           Apply.with_inlined_attribute apply
@@ -2226,29 +2226,20 @@ let variables_for_unboxing boxed_variable_name (k : Function_decl.unboxing_kind)
     =
   (* CR sspies: In the future, improve the debugging UIDs we produce here
      (currently they are all none) for better debug information. *)
-  match k with
-  | Fields_of_block_with_tag_zero kinds ->
-    List.mapi
-      (fun i kind ->
-        ( Variable.create
-            (boxed_variable_name ^ "_field_" ^ Int.to_string i)
-            (Flambda_kind.With_subkind.kind kind),
-          Flambda_debug_uid.none,
-          kind ))
-      kinds
-  | Unboxed_number bn ->
-    [ ( Variable.create
-          (boxed_variable_name ^ "_unboxed")
-          (Flambda_kind.Boxable_number.unboxed_kind bn),
+  let suffix i =
+    match k with
+    | Fields_of_block_with_tag_zero _ -> "_field_" ^ Int.to_string i
+    | Unboxed_number _ -> "_unboxed"
+    | Unboxed_float_record _ -> "_floatfield_" ^ Int.to_string i
+  in
+  List.mapi
+    (fun i kind ->
+      ( Variable.create
+          (boxed_variable_name ^ suffix i)
+          (Flambda_kind.With_subkind.kind kind),
         Flambda_debug_uid.none,
-        Flambda_kind.With_subkind.naked_of_boxable_number bn ) ]
-  | Unboxed_float_record num_fields ->
-    List.init num_fields (fun i ->
-        ( Variable.create
-            (boxed_variable_name ^ "_floatfield_" ^ Int.to_string i)
-            K.naked_float,
-          Flambda_debug_uid.none,
-          Flambda_kind.With_subkind.naked_float ))
+        kind ))
+    (Function_decl.unboxed_kinds k)
 
 let unboxing_primitive ~machine_width (k : Function_decl.unboxing_kind)
     boxed_variable i =
@@ -3688,6 +3679,8 @@ let wrap_partial_application acc env apply_continuation (apply : IR.apply)
         (Function_slot.size_from_arity
            ~num_complex_params:(Flambda_arity.num_params missing_arity)
            ~is_tupled:false)
+      ~arity:(Flambda_arity.unarize_t missing_arity)
+      ~result_arity:(Flambda_arity.unarize_t result_arity)
   in
   let num_provided = Flambda_arity.num_params provided_arity in
   let missing_arity_and_param_modes =

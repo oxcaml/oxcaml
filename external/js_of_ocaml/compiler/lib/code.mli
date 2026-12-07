@@ -215,6 +215,25 @@ type apply =
        [Partial_cps_analysis], which fails if it encounters [Unknown]. *)
   }
 
+(** A function slot in a [Set_of_closures]. *)
+type function_slot =
+  { offset : int
+        (** Non-negative index of the slot in the set's environment. A slot
+            has the same offset in every set of closures it appears in. *)
+  ; arity : int
+        (** Number of parameters of the function, excluding the closure
+            parameter. *)
+  ; results : int
+        (** Number of values the function returns (see [Closure]). The
+            closure of a function slot has a type that depends on it. *)
+  }
+
+type apply_code =
+  { code : Var.t
+  ; closure : Var.t option
+  ; args : Var.t list
+  }
+
 type expr =
   | Apply of apply
   | Block of int * Var.t array * array_or_not * mutability
@@ -229,6 +248,91 @@ type expr =
   | Constant of constant
   | Prim of prim * prim_arg list
   | Special of special
+  (* Explicit representation of Flambda closures, emitted by the OxCaml JSIR
+     backend for wasm_of_ocaml instead of [Closure]. *)
+  | Code of
+      { params : Var.t list
+      ; cont : cont
+      ; hint : Optimization_hint.closure_hint option
+      ; loc : Parse_info.t option
+      ; export : string option
+      ; results : int
+      }
+      (** A closed function, bound only in toplevel code. Its bound variable is
+          a {e code variable}, not a value: it may only appear as a function
+          slot's code in [Set_of_closures] or as [code] in [Apply_code] (or in
+          the [Multi_apply_code] of a [Let_multi]), and
+          may be referenced anywhere in the program, including before its
+          binding. [params] is non-empty; its last element is the closure
+          parameter, so the arity is [List.length params - 1]. Free variables
+          of the body must be bound in toplevel code or be code variables. When
+          [export = Some name], other compilation units may reference this code
+          via [External_code { name; _ }]. [results] is the number of values
+          the function returns, as for [Closure]. *)
+  | External_code of
+      { name : string
+      ; arity : int
+      ; results : int
+      }
+      (** External code of arity [arity], returning [results] values, exported
+          by another compilation unit as [name]. Its bound variable is a code
+          variable (see [Code]). *)
+  | Set_of_closures of
+      { function_slots : (function_slot * Var.t) list
+      ; value_slots : (int * Var.t) list
+      }
+      (** Allocate a set of closures from non-empty [function_slots] (each
+          paired with its code variable, whose arity and number of results
+          must match the slot's) and
+          [value_slots] (each paired with its offset). Evaluates to the closure
+          of the first function slot. All slot offsets must be distinct and
+          non-negative. *)
+  | Project_function_slot of
+      { closure : Var.t
+      ; move_from : function_slot
+      ; move_to : function_slot
+      }
+      (** Given [closure] for slot [move_from] in a set of closures, evaluates
+          to the closure for slot [move_to] in the same set. *)
+  | Project_value_slot of
+      { closure : Var.t
+      ; project_from : function_slot
+      ; value_slot : int
+      }
+      (** Given [closure] for slot [project_from] in a set of closures,
+          evaluates to the value slot at non-negative offset [value_slot] in
+          the same set. *)
+  | Apply_code of apply_code
+      (** Direct call to code variable [code] with [List.length args] equal to
+          its arity. When [closure] is [Some c], [c] is passed as the closure
+          parameter; [None] is valid only when the code does not use its
+          closure parameter. The code returns one value; code that returns
+          several is called with [Let_multi]. *)
+
+(** A call that returns several values (see [Let_multi]). *)
+type multi_call =
+  | Multi_apply of apply  (** Call a closure, as [Apply] does. *)
+  | Multi_apply_code of apply_code
+      (** Call a code variable directly, as [Apply_code] does. *)
+
+val expr_of_multi_call : multi_call -> expr
+(** The corresponding [Apply] or [Apply_code] expression. *)
+
+val function_results : expr -> int option
+(** The number of values that the function defined by a [Closure] or [Code]
+    expression returns, or [None] for other expressions. *)
+
+val function_of_expr : expr -> (Var.t list * cont * Parse_info.t option) option
+(** Parameters, entry continuation, and location of a [Closure] or [Code]
+    expression, or [None] for other expressions. *)
+
+val is_flambda_closure_expr : expr -> bool
+(** [true] for [Code], [External_code], [Set_of_closures],
+    [Project_function_slot], [Project_value_slot], and [Apply_code]. *)
+
+val flambda_closures_not_supported : by:string -> 'a
+(** Raise [Failure] reporting that [by] (a pass or backend) does not support
+    Flambda closure expressions. *)
 
 type instr =
   | Let of Var.t * expr
@@ -237,7 +341,7 @@ type instr =
   | Offset_ref of Var.t * int
   | Array_set of Var.t * Var.t * Var.t
   | Event of Parse_info.t
-  | Let_multi of Var.t list * apply
+  | Let_multi of Var.t list * multi_call
       (** Call a function that returns several values (with [Return_multi]),
           binding one variable to each. There are at least two variables.
           Only the OxCaml JSIR backend produces this, for functions that
@@ -370,7 +474,8 @@ val fold_closures :
   -> (Var.t option -> Var.t list -> cont -> Parse_info.t option -> 'd -> 'd)
   -> 'd
   -> 'd
-(** [fold_closures p f init] folds [f] over all closures in the program [p],
+(** [fold_closures p f init] folds [f] over all closures in the program [p]
+    ([Closure] and [Code]),
     starting from the initial value [init]. For each closure, [f] is called
     with the following arguments: the closure name (enclosed in
     {!Stdlib.Some}), its parameter list, the address and parameter instantiation
@@ -428,6 +533,10 @@ val empty : program
 val compact : program -> program
 
 val is_empty : program -> bool
+
+val uses_flambda_closures : program -> bool
+(** Whether any block in the program contains an expression satisfying
+    {!is_flambda_closure_expr}, or a [Let_multi] of a [Multi_apply_code]. *)
 
 val equal : program -> program -> bool
 

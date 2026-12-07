@@ -23,4 +23,10 @@ type closure =
   ; mutable id : int option
   }
 
-val f : Code.program -> Code.program * closure Code.Var.Map.t
+val f : Code.program -> Code.program * closure Code.Var.Map.t * Code.Var.Set.t
+(** Returns the program with consecutive [Closure] bindings put in dependency
+    order, the closure info map, and the set of toplevel variables referenced
+    by [Code] bodies (which must be made globally accessible). *)
+
+val code_variables : Code.program -> Code.Var.Set.t
+(** Variables bound by [Code] or [External_code] in the program. *)

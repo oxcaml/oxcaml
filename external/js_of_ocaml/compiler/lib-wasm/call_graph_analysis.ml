@@ -38,7 +38,7 @@ let closure_results info g =
     | Expr _ | Phi _ -> None
   else None
 
-let block_deps ~info ~non_escaping ~ambiguous ~blocks pc =
+let block_deps ~info ~non_escaping ~ambiguous ~codes ~blocks pc =
   let block = Addr.Map.find pc blocks in
   (* A call that expects [results] values *)
   let call f ~exact ~results =
@@ -62,7 +62,9 @@ let block_deps ~info ~non_escaping ~ambiguous ~blocks pc =
   List.iter block.body ~f:(fun i ->
       match i with
       | Let (_, Apply { f; exact; _ }) -> call f ~exact ~results:1
-      | Let_multi (l, { f; exact; _ }) -> call f ~exact ~results:(List.length l)
+      | Let_multi (l, Multi_apply { f; exact; _ }) ->
+          call f ~exact ~results:(List.length l)
+      | Let_multi (_, Multi_apply_code _) -> ()
       | Let (x, Closure _) -> (
           match get_approx info x with
           | Top -> ()
@@ -75,24 +77,47 @@ let block_deps ~info ~non_escaping ~ambiguous ~blocks pc =
                 let may_escape = Var.ISet.mem info.Global_flow.info_may_escape x in
                 if debug () then Format.eprintf "CLOSURE may-escape:%b@." may_escape;
                 if not may_escape then Var.Hashtbl.replace non_escaping x ()))
+      | Let (x, Code _) ->
+          (* A [Code] can be called through closures or exports, so it is
+             tracked in [codes] rather than [non_escaping]. *)
+          Var.Hashtbl.replace codes x ()
+      | Let
+          ( _
+          , ( External_code _
+            | Set_of_closures _
+            | Project_function_slot _
+            | Project_value_slot _
+            | Apply_code _ ) ) ->
+          (* [Global_flow] already marks closures stored in value slots or
+             passed to [Apply_code] as escaping. *)
+          ()
       | Let (_, (Prim _ | Block _ | Constant _ | Field _ | Special _))
       | Event _ | Assign _ | Set_field _ | Offset_ref _ | Array_set _ -> ())
 
-type t = { unambiguous_non_escaping : unit Var.Hashtbl.t }
+type t =
+  { unambiguous_non_escaping : unit Var.Hashtbl.t
+  ; codes : unit Var.Hashtbl.t
+  }
 
 let direct_calls_only info f =
   Config.Flag.optcall () && Var.Hashtbl.mem info.unambiguous_non_escaping f
+
+let direct_calls_to_code info f = Config.Flag.optcall () && Var.Hashtbl.mem info.codes f
+
+let has_code info = Var.Hashtbl.length info.codes > 0
 
 let f p info =
   let t = Timer.make () in
   let non_escaping = Var.Hashtbl.create 128 in
   let ambiguous = Var.Hashtbl.create 128 in
+  let codes = Var.Hashtbl.create 128 in
   fold_closures
     p
     (fun _ _ (pc, _) _ () ->
       traverse
         { fold = Code.fold_children }
-        (fun pc () -> block_deps ~info ~non_escaping ~ambiguous ~blocks:p.blocks pc)
+        (fun pc () ->
+          block_deps ~info ~non_escaping ~ambiguous ~codes ~blocks:p.blocks pc)
         pc
         p.blocks
         ())
@@ -103,4 +128,4 @@ let f p info =
   if debug ()
   then Format.eprintf " unambiguous-non-escaping:%d@." (Var.Hashtbl.length non_escaping);
   if times () then Format.eprintf "  call graph analysis: %a@." Timer.print t;
-  { unambiguous_non_escaping = non_escaping }
+  { unambiguous_non_escaping = non_escaping; codes }

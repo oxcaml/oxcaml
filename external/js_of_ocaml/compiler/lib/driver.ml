@@ -61,6 +61,19 @@ let inline profile p =
     else p
   else p
 
+(* Set by [check_flambda_closures] when the program uses Flambda closures. *)
+let uses_flambda_closures = ref false
+
+let flambda_closures profile p =
+  if !uses_flambda_closures
+  then (
+    if debug () then Format.eprintf "Flambda closures...@.";
+    Flambda_closures.f
+      ~profile
+      ~inline:(Config.Flag.inline () && Config.Flag.deadcode ())
+      p)
+  else p
+
 let specialize_1 (p, info) =
   if debug () then Format.eprintf "Specialize...@.";
   let return_values = Code.return_values p in
@@ -238,6 +251,7 @@ let round profile : 'a -> 'a =
   +> Ref_unboxing.f
   +> (flow +> specialize +> eval +> fst)
   +> inline profile
+  +> flambda_closures profile
   +> phi
   +> deadcode
 
@@ -718,7 +732,22 @@ let link_and_pack ?(standalone = true) ?(wrap_with_fun = `Iife) ?(link = `No) p 
   |> pack ~wrap_with_fun ~standalone
   |> check_js
 
+let check_flambda_closures p =
+  uses_flambda_closures := false;
+  match Config.target (), Config.effects () with
+  | `Wasm, (`Disabled | `Jspi | `Native) ->
+      uses_flambda_closures := Code.uses_flambda_closures p
+  | `JavaScript, _ ->
+      if Code.uses_flambda_closures p
+      then Code.flambda_closures_not_supported ~by:"The JavaScript backend"
+  | `Wasm, (`Cps | `Double_translation) ->
+      if Code.uses_flambda_closures p
+      then
+        Code.flambda_closures_not_supported
+          ~by:"The CPS transformation (--effects=cps or --effects=double-translation)"
+
 let optimize ~shapes ~profile ~keep_flow_data p =
+  check_flambda_closures p;
   let deadcode_sentinel =
     (* If deadcode is disabled, this field is just fresh variable *)
     Code.Var.fresh_n "dummy"

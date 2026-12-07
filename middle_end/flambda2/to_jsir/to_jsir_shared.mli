@@ -89,10 +89,7 @@ val simples :
 val bound_parameters :
   env:To_jsir_env.t -> Bound_parameters.t -> Jsir.Var.t list * To_jsir_env.t
 
-(** The number of values that a function of result arity [arity] returns in
-    JSIR, and that a call of return arity [arity] binds: one for each unarised
-    result, with [Return_multi] and [Let_multi] when there are several. A
-    function with no unarised result returns one dummy value. *)
+(** See [To_jsir_env.results_of_arity]. *)
 val results_of_arity : _ Flambda_arity.t -> int
 
 (** The optimisation hint for a closure of code with metadata [code_metadata],

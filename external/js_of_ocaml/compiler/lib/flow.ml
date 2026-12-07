@@ -108,11 +108,18 @@ let cont_deps blocks vars deps defs (pc, args) =
 let expr_deps blocks vars deps defs x e =
   match e with
   | Constant _ | Apply _ | Prim _ | Special _ -> ()
-  | Closure (l, cont, _) ->
+  | Closure (l, cont, _) | Code { params = l; cont; _ } ->
       List.iter l ~f:(fun x -> add_param_def vars defs x);
       cont_deps blocks vars deps defs cont
   | Block (_, a, _, _) -> Array.iter a ~f:(fun y -> add_dep deps x y)
   | Field (y, _, _) -> add_dep deps x y
+  | External_code _
+  | Set_of_closures _
+  | Project_function_slot _
+  | Project_value_slot _
+  | Apply_code _ ->
+      (* Treated as unknown values, like [Apply]. *)
+      ()
 
 let program_deps { blocks; _ } =
   let nv = Var.count () in
@@ -159,6 +166,12 @@ let propagate1 deps defs st x =
       match e with
       | Constant _ | Apply _ | Prim _ | Special _ | Closure _ | Block _ ->
           Var.Set.singleton x
+      | Code _
+      | External_code _
+      | Set_of_closures _
+      | Project_function_slot _
+      | Project_value_slot _
+      | Apply_code _ -> Var.Set.singleton x
       | Field (y, n, _) ->
           if Shape.State.mem x
           then Var.Set.singleton x
@@ -222,6 +235,13 @@ let rec block_escape st x =
 let expr_escape st _x e =
   match e with
   | Special _ | Constant _ | Closure _ | Block _ | Field _ -> ()
+  | Code _ | External_code _ | Project_function_slot _ | Project_value_slot _ -> ()
+  | Set_of_closures { function_slots = _; value_slots } ->
+      (* Value slots may be projected from any closure of the set anywhere. *)
+      List.iter value_slots ~f:(fun (_, x) -> block_escape st x)
+  | Apply_code { code = _; closure; args } ->
+      Option.iter closure ~f:(fun x -> block_escape st x);
+      List.iter args ~f:(fun x -> block_escape st x)
   | Apply { args; _ } -> List.iter args ~f:(fun x -> block_escape st x)
   | Prim (Array_get, [ Pv x; _ ]) -> block_escape st x
   | Prim ((Vectlength _ | Array_get | Not | IsInt _ | Eq | Neq | Lt | Le | Ult), _) -> ()
@@ -283,7 +303,7 @@ let program_escape defs known_origins { blocks; _ } =
       List.iter block.body ~f:(fun i ->
           match i with
           | Let (x, e) -> expr_escape st x e
-          | Let_multi (_, { args; _ }) -> List.iter args ~f:(fun x -> block_escape st x)
+          | Let_multi (l, c) -> expr_escape st (List.hd l) (Code.expr_of_multi_call c)
           | Event _ | Assign _ -> ()
           | Set_field (x, _, _, y) | Array_set (x, _, y) ->
               Var.Set.iter
@@ -310,6 +330,12 @@ let propagate2 defs known_origins possibly_mutable st x =
   | Expr e -> (
       match e with
       | Constant _ | Closure _ | Apply _ | Prim _ | Block _ | Special _ -> false
+      | Code _
+      | External_code _
+      | Set_of_closures _
+      | Project_function_slot _
+      | Project_value_slot _
+      | Apply_code _ -> false
       | Field (y, n, _) ->
           (not (Shape.State.mem x))
           && (Var.Tbl.get st y

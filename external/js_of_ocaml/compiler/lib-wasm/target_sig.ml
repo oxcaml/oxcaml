@@ -263,6 +263,27 @@ module type S = sig
       -> (expression * expression * Wasm_ast.value_type option) Code_generation.t
 
     val dummy : cps:bool -> arity:int -> Wasm_ast.expression Code_generation.t
+
+    val flambda_set_of_closures :
+         safepoint_friendly_array_init:bool
+      -> function_slots:(Code.function_slot * Code.Var.t) list
+      -> value_slots:(int * Wasm_ast.expression) list
+      -> expression
+    (** Allocate a {!Code.Set_of_closures} from [(slot, wasm_function)] pairs
+        and [(offset, value)] pairs, returning the closure for the first
+        function slot. *)
+
+    val flambda_project_value_slot :
+         closure:expression
+      -> project_from:Code.function_slot
+      -> value_slot:int
+      -> expression
+
+    val flambda_project_function_slot :
+         closure:expression
+      -> move_from:Code.function_slot
+      -> move_to:Code.function_slot
+      -> expression
   end
 
   module Math : sig

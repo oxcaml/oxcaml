@@ -41,19 +41,39 @@ let fields_of tuple l body_rev =
   in
   loop (List.length l - 1) (List.rev l) body_rev
 
+let lower_slot (slot : function_slot) =
+  if slot.results = 1 then slot else { slot with results = 1 }
+
+(* Functions, code and function slots now return a single value. *)
+let lower_expr e =
+  match e with
+  | Closure (params, cont, (hint, loc, _)) -> Closure (params, cont, (hint, loc, 1))
+  | Code code -> Code { code with results = 1 }
+  | External_code code -> External_code { code with results = 1 }
+  | Set_of_closures { function_slots; value_slots } ->
+      Set_of_closures
+        { function_slots =
+            List.map function_slots ~f:(fun (slot, code) -> lower_slot slot, code)
+        ; value_slots
+        }
+  | Project_function_slot { closure; move_from; move_to } ->
+      Project_function_slot
+        { closure; move_from = lower_slot move_from; move_to = lower_slot move_to }
+  | Project_value_slot { closure; project_from; value_slot } ->
+      Project_value_slot { closure; project_from = lower_slot project_from; value_slot }
+  | Apply _ | Block _ | Field _ | Constant _ | Prim _ | Special _ | Apply_code _ -> e
+
 let lower_block block =
   let body_rev =
     List.fold_left block.body ~init:[] ~f:(fun acc i ->
         match i with
-        | Let_multi (l, a) ->
+        | Let_multi (l, c) ->
             let tuple = Var.fresh () in
             List.rev_append
               (List.mapi l ~f:(fun i x -> Let (x, Field (tuple, i, Non_float))))
-              (Let (tuple, Apply a) :: acc)
-        | Let (x, Closure (params, cont, (hint, loc, _))) ->
-            Let (x, Closure (params, cont, (hint, loc, 1))) :: acc
-        | Let _ | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Event _ ->
-            i :: acc)
+              (Let (tuple, Code.expr_of_multi_call c) :: acc)
+        | Let (x, e) -> Let (x, lower_expr e) :: acc
+        | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Event _ -> i :: acc)
   in
   match block.branch with
   | Return_multi l -> (
@@ -68,7 +88,8 @@ let lower_block block =
         match rem with
         | Let (_, Field (tuple, _, Non_float)) :: _ -> (
             match fields_of tuple l rem with
-            | Some (Let (tuple', Apply _) :: _ as rem) when Var.equal tuple tuple' ->
+            | Some (Let (tuple', (Apply _ | Apply_code _)) :: _ as rem)
+              when Var.equal tuple tuple' ->
                 Some (tuple, events @ rem)
             | Some _ | None -> None)
         | _ -> None

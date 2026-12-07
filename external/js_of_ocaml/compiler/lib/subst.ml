@@ -48,6 +48,23 @@ module Excluding_Binders = struct
     then a
     else { f = f'; args = args'; exact; yielding }
 
+  let apply_code s ({ code; closure; args } as a) =
+    let code' = s code in
+    let closure' = Option.map_sharing ~f:s closure in
+    let args' = List.map_sharing args ~f:s in
+    if phys_equal code' code && phys_equal closure' closure && phys_equal args' args
+    then a
+    else { code = code'; closure = closure'; args = args' }
+
+  let multi_call s c =
+    match c with
+    | Multi_apply a ->
+        let a' = apply s a in
+        if phys_equal a' a then c else Multi_apply a'
+    | Multi_apply_code a ->
+        let a' = apply_code s a in
+        if phys_equal a' a then c else Multi_apply_code a'
+
   let expr s e =
     match e with
     | Constant _ -> e
@@ -67,6 +84,33 @@ module Excluding_Binders = struct
     | Prim (p, l) ->
         let l' = List.map_sharing l ~f:(fun x -> prim_arg s x) in
         if phys_equal l' l then e else Prim (p, l')
+    | Code ({ cont; _ } as code) ->
+        let cont' = subst_cont_sharing s cont in
+        if phys_equal cont' cont then e else Code { code with cont = cont' }
+    | External_code _ -> e
+    | Set_of_closures { function_slots; value_slots } ->
+        let slot ((key, x) as p) =
+          let x' = s x in
+          if phys_equal x' x then p else key, x'
+        in
+        let function_slots' = List.map_sharing function_slots ~f:slot in
+        let value_slots' = List.map_sharing value_slots ~f:slot in
+        if phys_equal function_slots' function_slots && phys_equal value_slots' value_slots
+        then e
+        else Set_of_closures { function_slots = function_slots'; value_slots = value_slots' }
+    | Project_function_slot { closure; move_from; move_to } ->
+        let closure' = s closure in
+        if phys_equal closure' closure
+        then e
+        else Project_function_slot { closure = closure'; move_from; move_to }
+    | Project_value_slot { closure; project_from; value_slot } ->
+        let closure' = s closure in
+        if phys_equal closure' closure
+        then e
+        else Project_value_slot { closure = closure'; project_from; value_slot }
+    | Apply_code a ->
+        let a' = apply_code s a in
+        if phys_equal a' a then e else Apply_code a'
 
   let instr s i =
     match i with
@@ -92,9 +136,9 @@ module Excluding_Binders = struct
         then i
         else Array_set (x', y', z')
     | Event _ -> i
-    | Let_multi (l, a) ->
-        let a' = apply s a in
-        if phys_equal a' a then i else Let_multi (l, a')
+    | Let_multi (l, c) ->
+        let c' = multi_call s c in
+        if phys_equal c' c then i else Let_multi (l, c')
 
   let instrs s l = List.map_sharing l ~f:(fun i -> instr s i)
 
@@ -156,7 +200,10 @@ module Excluding_Binders = struct
       let blocks, visited =
         List.fold_left b.body ~init:(blocks, visited) ~f:(fun (blocks, visited) instr ->
             match instr with
-            | Let (_, Closure (_, (pc, _), _)) -> cont' s pc blocks visited
+            | Let (_, e) -> (
+                match Code.function_of_expr e with
+                | Some (_, (pc, _), _) -> cont' s pc blocks visited
+                | None -> blocks, visited)
             | _ -> blocks, visited)
       in
       Code.fold_children
@@ -190,6 +237,14 @@ module Including_Binders = struct
   let apply s { f; args; exact; yielding } =
     { f = s f; args = List.map args ~f:s; exact; yielding }
 
+  let apply_code s { code; closure; args } =
+    { code = s code; closure = Option.map ~f:s closure; args = List.map args ~f:s }
+
+  let multi_call s c =
+    match c with
+    | Multi_apply a -> Multi_apply (apply s a)
+    | Multi_apply_code a -> Multi_apply_code (apply_code s a)
+
   let expr s e =
     match e with
     | Constant _ -> e
@@ -205,6 +260,19 @@ module Including_Binders = struct
                 match x with
                 | Pv x -> Pv (s x)
                 | Pc _ -> x) )
+    | Code ({ params; cont; _ } as code) ->
+        Code { code with params = List.map params ~f:s; cont = subst_cont s cont }
+    | External_code _ -> e
+    | Set_of_closures { function_slots; value_slots } ->
+        Set_of_closures
+          { function_slots = List.map function_slots ~f:(fun (slot, code) -> slot, s code)
+          ; value_slots = List.map value_slots ~f:(fun (offset, x) -> offset, s x)
+          }
+    | Project_function_slot { closure; move_from; move_to } ->
+        Project_function_slot { closure = s closure; move_from; move_to }
+    | Project_value_slot { closure; project_from; value_slot } ->
+        Project_value_slot { closure = s closure; project_from; value_slot }
+    | Apply_code a -> Apply_code (apply_code s a)
 
   let instr s i =
     match i with
@@ -214,7 +282,7 @@ module Including_Binders = struct
     | Offset_ref (x, n) -> Offset_ref (s x, n)
     | Array_set (x, y, z) -> Array_set (s x, s y, s z)
     | Event _ -> i
-    | Let_multi (l, a) -> Let_multi (List.map l ~f:s, apply s a)
+    | Let_multi (l, c) -> Let_multi (List.map l ~f:s, multi_call s c)
 
   let instrs s l = List.map l ~f:(fun i -> instr s i)
 
@@ -237,6 +305,8 @@ module Including_Binders = struct
     }
 
   module And_Continuations = struct
+    let subst_expr_variables = expr
+
     let subst_cont m s (pc, arg) = Addr.Map.find pc m, List.map arg ~f:s
 
     let expr m s e =
@@ -254,6 +324,10 @@ module Including_Binders = struct
                   match x with
                   | Pv x -> Pv (s x)
                   | Pc _ -> x) )
+      | Code ({ params; cont; _ } as code) ->
+          Code { code with params = List.map params ~f:s; cont = subst_cont m s cont }
+      | External_code _ | Set_of_closures _ | Project_function_slot _
+      | Project_value_slot _ | Apply_code _ -> subst_expr_variables s e
 
     let instr m s i =
       match i with
@@ -263,7 +337,7 @@ module Including_Binders = struct
       | Offset_ref (x, n) -> Offset_ref (s x, n)
       | Array_set (x, y, z) -> Array_set (s x, s y, s z)
       | Event _ -> i
-      | Let_multi (l, a) -> Let_multi (List.map l ~f:s, apply s a)
+      | Let_multi (l, c) -> Let_multi (List.map l ~f:s, multi_call s c)
 
     let instrs m s l = List.map l ~f:(fun i -> instr m s i)
 

@@ -213,6 +213,19 @@ let field_possibly_mutable st x n =
       st.variable_mutable_fields.(Var.idx x) <- Some_fields (IntSet.add n s)
   | All_fields -> ()
 
+let code_deps blocks st x params cont =
+  (* [Code] may be called indirectly, directly, or from another compilation
+     unit, so its parameters are unknown and its return values escape. *)
+  let add_param y =
+    add_var st y;
+    let idx = Var.idx y in
+    assert (is_undefined st.defs.(idx));
+    st.defs.(idx) <- Phi { known = Var.Set.empty; others = true; unit = false }
+  in
+  List.iter params ~f:add_param;
+  cont_deps blocks st cont;
+  Var.Set.iter (do_escape st Escape) (Var.Map.find x st.return_values)
+
 let expr_deps blocks st x e =
   match e with
   | Constant _
@@ -301,6 +314,14 @@ let expr_deps blocks st x e =
       List.iter l ~f:(fun x -> add_param_def st x);
       cont_deps blocks st cont
   | Field (y, _, _) -> add_dep st x y
+  | Code { params; cont; _ } -> code_deps blocks st x params cont
+  | External_code _ | Project_function_slot _ | Project_value_slot _ -> ()
+  | Set_of_closures { function_slots = _; value_slots } ->
+      (* Value slots may be projected from any closure of the set anywhere. *)
+      List.iter value_slots ~f:(fun (_, y) -> do_escape st Escape y)
+  | Apply_code { code = _; closure; args } ->
+      Option.iter closure ~f:(fun y -> do_escape st Escape y);
+      List.iter args ~f:(fun y -> do_escape st Escape y)
 
 let program_deps st { start; blocks; _ } =
   Code.traverse
@@ -327,14 +348,15 @@ let program_deps st { start; blocks; _ } =
           | Array_set (x, _, y) ->
               possibly_mutable st x;
               do_escape st Escape y
-          | Let_multi (l, a) ->
+          | Let_multi (l, c) ->
               (* The variables bound by the call are like parameters:
                  they get the values returned by the functions that
                  may be called. *)
               List.iter l ~f:(fun x -> add_var st x);
               let x = Var.Hashtbl.find st.multi_call_sites (List.hd l) in
-              add_expr_def st x (Apply a);
-              expr_deps blocks st x (Apply a)
+              let e = Code.expr_of_multi_call c in
+              add_expr_def st x e;
+              expr_deps blocks st x e
           | Event _ | Offset_ref _ -> ());
       match block.branch with
       | Return _ | Return_multi _ | Stop -> ()
@@ -377,7 +399,23 @@ let program_deps st { start; blocks; _ } =
             Phi { known = Var.Set.empty; others = true; unit = false };
           cont_deps blocks st cont_h;
           cont_deps blocks st cont)
-    blocks
+    blocks;
+  (* The variables bound by a direct call ([Multi_apply_code]) get the
+     values that the code returns. This is done once all the code
+     variables are defined. *)
+  Var.Hashtbl.iter
+    (fun x l ->
+      match st.defs.(Var.idx x) with
+      | Expr (Apply_code { code; _ }) -> (
+          match st.defs.(Var.idx code) with
+          | Expr (Code _) -> add_multi_results st x code
+          | Expr _ | Phi _ ->
+              (* External code *)
+              List.iter l ~f:(fun y ->
+                  st.defs.(Var.idx y) <-
+                    Phi { known = Var.Set.empty; others = true; unit = false }))
+      | Expr _ | Phi _ -> ())
+    st.multi_call_results
 
 (* For each variable, we keep track of which values, function or
    block, it may contain. Other kinds of values are not relevant and
@@ -588,6 +626,16 @@ let propagate st ~update approx x =
           Domain.bot
       | Prim (Extern _, _) -> Domain.others
       | Special _ -> Domain.others
+      | Code _ | External_code _ ->
+          (* Code variables are not runtime values. *)
+          Domain.bot
+      | Set_of_closures _
+      | Project_function_slot _
+      | Project_value_slot _
+      | Apply_code _ ->
+          (* Untracked values; closures in a [Set_of_closures] are unknown
+             functions. *)
+          Domain.others
       | Apply { f; args; _ } -> (
           match Var.Tbl.get approx f with
           | Values { known; others } ->

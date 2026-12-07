@@ -104,6 +104,22 @@ let value_kind_with_subkind_opt :
 let arity a =
   Flambda_arity.create_singletons (List.map value_kind_with_subkind a)
 
+let code_params_arity ~(param_arity : Fexpr.arity option)
+    (params : Fexpr.kinded_parameter list) =
+  match param_arity with
+  | Some ar -> arity ar
+  | None ->
+    List.map
+      (fun ({ kind; _ } : Fexpr.kinded_parameter) ->
+        value_kind_with_subkind_opt kind)
+      params
+    |> Flambda_arity.create_singletons
+
+let code_result_arity ~(ret_arity : Fexpr.arity option) =
+  match ret_arity with
+  | None -> Flambda_arity.create_singletons [Flambda_kind.With_subkind.any_value]
+  | Some ar -> arity ar
+
 let const (c : Fexpr.const) : Reg_width_const.t =
   match c with
   | Tagged_immediate i -> Reg_width_const.tagged_immediate (i |> immediate)
@@ -736,21 +752,9 @@ let rec expr env acc (e : Fexpr.expr) : _ * RE.t =
         let newer_version_of = Option.map (find_code_id env) newer_version_of in
         let env = enter_code env in
         let params_arity =
-          match param_arity with
-          | Some ar -> arity ar
-          | None ->
-            List.map
-              (fun ({ kind; _ } : Fexpr.kinded_parameter) ->
-                value_kind_with_subkind_opt kind)
-              params_and_body.params
-            |> Flambda_arity.create_singletons
+          code_params_arity ~param_arity params_and_body.params
         in
-        let result_arity =
-          match ret_arity with
-          | None ->
-            Flambda_arity.create_singletons [Flambda_kind.With_subkind.any_value]
-          | Some ar -> arity ar
-        in
+        let result_arity = code_result_arity ~ret_arity in
         let params_and_body, acc =
           let { Fexpr.params; closure_var; region_vars; depth_var; body } =
             params_and_body
@@ -1045,7 +1049,8 @@ let bind_all_code_ids_and_function_slots env (unit : Fexpr.flambda_unit) =
             | Deleted_code id ->
               let _ = fresh_or_existing_code_id env id in
               env, fs_size_of_code_ids, code_ids_of_slots
-            | Code { id; params_and_body; is_tupled; _ } ->
+            | Code { id; param_arity; ret_arity; params_and_body; is_tupled; _ }
+              ->
               let code_id = fresh_or_existing_code_id env id in
               let function_slot_size =
                 (* CR ncourant: this is only correct as long as fexpr does not
@@ -1055,7 +1060,11 @@ let bind_all_code_ids_and_function_slots env (unit : Fexpr.flambda_unit) =
                   ~is_tupled
               in
               let fs_size_of_code_ids =
-                Code_id.Map.add code_id function_slot_size fs_size_of_code_ids
+                Code_id.Map.add code_id
+                  ( function_slot_size,
+                    code_params_arity ~param_arity params_and_body.params,
+                    code_result_arity ~ret_arity )
+                  fs_size_of_code_ids
               in
               go env fs_size_of_code_ids code_ids_of_slots params_and_body.body
             | Closure { fun_decl; _ } ->
@@ -1116,8 +1125,13 @@ let bind_all_code_ids_and_function_slots env (unit : Fexpr.flambda_unit) =
   List.fold_left
     (fun env (code_id, function_slot) ->
       let code_id = find_code_id env code_id in
-      let size = Code_id.Map.find code_id fs_size_of_code_ids in
-      let _ = fresh_or_existing_function_slot env function_slot ~size in
+      let size, arity, result_arity =
+        Code_id.Map.find code_id fs_size_of_code_ids
+      in
+      let _ =
+        fresh_or_existing_function_slot env function_slot ~size ~arity
+          ~result_arity
+      in
       env)
     env code_ids_of_slots
 

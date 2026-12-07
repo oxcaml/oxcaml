@@ -91,6 +91,22 @@ let traverse_expression x e st =
           | Pc _ -> st)
         ~init:st
         args
+  | Code _ | External_code _ ->
+      (* Code variables are not runtime values. The code generator makes the
+         variables referenced by [Code] bodies global, from the set that
+         [Closure_conversion.f] computes. *)
+      st
+  | Set_of_closures { function_slots = _; value_slots } ->
+      List.fold_left ~f:(fun st (_, x) -> use x st) ~init:st value_slots
+  | Project_function_slot { closure; _ } | Project_value_slot { closure; _ } ->
+      st |> use closure
+  | Apply_code { code = _; closure; args } ->
+      let st =
+        match closure with
+        | None -> st
+        | Some closure -> st |> use closure
+      in
+      List.fold_left ~f:(fun st x -> use x st) ~init:st args
 
 let traverse_instruction st i =
   let st = { st with pos = st.pos + 1 } in
@@ -100,10 +116,17 @@ let traverse_instruction st i =
   | Set_field (x, _, _, y) -> st |> use x |> use y
   | Array_set (x, y, z) -> st |> use x |> use y |> use z
   | Event _ -> st
-  | Let_multi (_, { f; args; _ }) ->
+  | Let_multi (_, Multi_apply { f; args; _ }) ->
       (* The variables bound to the results are not declared, so that
          they are never stored into globals. *)
       st |> use f |> fun st -> List.fold_left ~f:(fun st x -> use x st) ~init:st args
+  | Let_multi (_, Multi_apply_code { code = _; closure; args }) ->
+      let st =
+        match closure with
+        | None -> st
+        | Some closure -> st |> use closure
+      in
+      List.fold_left ~f:(fun st x -> use x st) ~init:st args
 
 let traverse_cont st (_, args) = List.fold_left ~f:(fun st x -> use x st) ~init:st args
 
@@ -149,6 +172,13 @@ let propagate_instruction st i =
           then globalize st x
           else st
       | exception Not_found -> st)
+  | Code.Let (x, Set_of_closures { function_slots = [ _ ]; value_slots })
+    when (not (Code.Var.Set.mem x st.globals))
+         && List.for_all ~f:(fun (_, v) -> available v st) value_slots ->
+      (* A single-function set of closures does not store its closure in the
+         environment (see [Gc_target.Closure.flambda_set_of_closures]), so it
+         can be globalized when all its value slots are available. *)
+      globalize st x
   | _ -> st
 
 let propagate_block p st pc =

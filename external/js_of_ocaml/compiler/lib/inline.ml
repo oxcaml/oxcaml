@@ -337,6 +337,9 @@ let count_init_code ~context info =
       ~f:(fun n i ->
         match i with
         | Let (_, (Closure _ | Field _ | Constant _ | Block _)) -> n + 1
+        | Let (_, (Set_of_closures _ | Project_function_slot _ | Project_value_slot _))
+          -> n + 1
+        | Let (_, (Code _ | External_code _ | Apply_code _))
         | Let (_, (Apply _ | Prim _ | Special _))
         | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Event _ | Let_multi _ -> n)
       ~init:0
@@ -786,7 +789,7 @@ let inline_in_block ~context pc block p =
         match i with
         | Let (x, Apply { f; args; exact = true; _ }) when inlinable ~context f ~results:1
           -> inline_function ~context ~force_duplicate:false i [ x ] f args rem state
-        | Let_multi (xs, { f; args; exact = true; _ })
+        | Let_multi (xs, Multi_apply { f; args; exact = true; _ })
           when inlinable ~context f ~results:(List.length xs) ->
             inline_function ~context ~force_duplicate:false i xs f args rem state
         | _ -> i :: rem, state)
@@ -825,7 +828,7 @@ let inline ~profile ~inline_count p ~live_vars =
                List.for_all
                  ~f:(fun i ->
                    match i with
-                   | Let (_, Apply { f; _ }) | Let_multi (_, { f; _ }) ->
+                   | Let (_, Apply { f; _ }) | Let_multi (_, Multi_apply { f; _ }) ->
                        not (Var.Map.mem f context.env)
                    | _ -> true)
                  block.body

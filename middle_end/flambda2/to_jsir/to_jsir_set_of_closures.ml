@@ -117,6 +117,172 @@ let prepare ~env ~res ~bindings ~add_to_env soc =
   in
   env, res, { value_slot_bindings; closures = List.rev closures; aliases }
 
+let explicit_closure_code_var ~res slot (jsir_slot : Jsir.function_slot)
+    ~code_id ~code_var ~code_metadata ~only_full_applications =
+  let slot_arity = Function_slot.arity slot in
+  let code_arity =
+    Flambda_arity.unarize_t (Code_metadata.params_arity code_metadata)
+  in
+  let code_results = To_jsir_env.code_results code_metadata in
+  if
+    Flambda_arity.equal_ignoring_subkinds slot_arity code_arity
+    && jsir_slot.results = code_results
+  then code_var, res
+  else if
+    only_full_applications
+    && To_jsir_env.closures_cannot_be_applied code_metadata
+  then
+    (* The reaper changed this code's calling convention, so indirect calls
+       cannot happen; direct calls (including cross-unit ones, see
+       [To_jsir.is_called_as_code]) call the code directly. *)
+    let res, code_var =
+      To_jsir_result.invalid_code_var res ~arity:jsir_slot.arity
+        ~results:jsir_slot.results
+    in
+    code_var, res
+  else
+    Misc.fatal_errorf
+      "The function slot %a has arity %a and returns %d values, but its code \
+       %a has arity %a and returns %d values"
+      Function_slot.print slot Flambda_arity.print slot_arity jsir_slot.results
+      Code_id.print code_id Flambda_arity.print code_arity code_results
+
+let explicit_closure_code ~env ~res slot (jsir_slot : Jsir.function_slot)
+    (decl : Function_declarations.code_id_in_function_declaration) =
+  match decl with
+  | Deleted _ ->
+    (* The closure is never called, but there can still be projections from it,
+       so it is allocated with code that fails when called (as [To_cmm] keeps
+       the function slot). *)
+    let res, code_var =
+      To_jsir_result.invalid_code_var res ~arity:jsir_slot.arity
+        ~results:jsir_slot.results
+    in
+    code_var, res
+  | Code_id { code_id; only_full_applications } ->
+    let ( ({ code_var; arity = _; results = _; loc = _ } : To_jsir_result.code),
+          res ) =
+      To_jsir_env.get_code_exn env ~res code_id
+    in
+    let code_metadata = To_jsir_env.code_metadata_exn env code_id in
+    (* A unit inlining this body will allocate this set of closures itself, so
+       export [code_id]. *)
+    let res =
+      if To_jsir_env.in_exported_code env
+      then To_jsir_result.export_code res code_id
+      else res
+    in
+    explicit_closure_code_var ~res slot jsir_slot ~code_id ~code_var
+      ~code_metadata ~only_full_applications
+
+let add_explicit_closure ~env (closures, res) closure_var (slot, decl) =
+  match
+    ( To_jsir_env.function_slot_offset env slot,
+      (decl : Function_declarations.code_id_in_function_declaration) )
+  with
+  | None, Deleted _ ->
+    ( closures,
+      To_jsir_result.add_instr_exn res
+        (Let (closure_var, Constant (Int Targetint.zero))) )
+  | None, Code_id _ ->
+    Misc.fatal_errorf "The function slot %a of a set of closures is dead"
+      Function_slot.print slot
+  | Some jsir_slot, (Deleted _ | Code_id _) ->
+    let code_var, res = explicit_closure_code ~env ~res slot jsir_slot decl in
+    name_closure slot closure_var;
+    (closure_var, jsir_slot, code_var) :: closures, res
+
+let explicit_value_slots ~env ~res soc =
+  let value_slots, res =
+    Value_slot.Map.fold
+      (fun slot simple (value_slots, res) ->
+        match To_jsir_env.value_slot_offset env slot with
+        | None -> value_slots, res
+        | Some offset ->
+          let var, res = To_jsir_shared.simple ~env ~res simple in
+          (offset, var) :: value_slots, res)
+      (Set_of_closures.value_slots soc)
+      ([], res)
+  in
+  let value_slots =
+    List.sort
+      (fun (offset1, _) (offset2, _) -> Int.compare offset1 offset2)
+      value_slots
+  in
+  value_slots, res
+
+(* Allocate a wasm_of_ocaml [Set_of_closures] for the first live function slot
+   and project the remaining live function slots from it. [closure_vars] must
+   match the order of [Function_declarations.funs_in_order]. *)
+let explicit_set_of_closures ~env ~res ~closure_vars soc =
+  let decls =
+    Set_of_closures.function_decls soc
+    |> Function_declarations.funs_in_order |> Function_slot.Lmap.bindings
+  in
+  let closures, res =
+    List.fold_left2 (add_explicit_closure ~env) ([], res) closure_vars decls
+  in
+  match List.rev closures with
+  | [] -> res
+  | (first_closure, first_slot, _) :: other_closures as closures ->
+    let value_slots, res = explicit_value_slots ~env ~res soc in
+    let function_slots =
+      List.map (fun (_, slot, code_var) -> slot, code_var) closures
+    in
+    let res =
+      To_jsir_result.add_instr_exn res
+        (Let (first_closure, Set_of_closures { function_slots; value_slots }))
+    in
+    List.fold_left
+      (fun res (closure_var, slot, _) ->
+        let projection : Jsir.expr =
+          Project_function_slot
+            { closure = first_closure; move_from = first_slot; move_to = slot }
+        in
+        To_jsir_result.add_instr_exn res (Let (closure_var, projection)))
+      res other_closures
+
+let dynamic_explicit_set_of_closures ~env ~res ~bound_vars soc =
+  let closure_vars = List.map (fun _ -> Jsir.Var.fresh ()) bound_vars in
+  let env =
+    List.fold_left2
+      (fun env bound_var closure_var ->
+        To_jsir_env.add_var env (Bound_var.var bound_var) closure_var)
+      env bound_vars closure_vars
+  in
+  env, explicit_set_of_closures ~env ~res ~closure_vars soc
+
+let static_explicit_set_of_closures ~env ~res ~closure_symbols soc =
+  let closure_vars, res =
+    List.fold_right
+      (fun symbol (closure_vars, res) ->
+        let var, res = To_jsir_env.get_symbol_exn env ~res symbol in
+        var :: closure_vars, res)
+      (Function_slot.Lmap.data closure_symbols)
+      ([], res)
+  in
+  explicit_set_of_closures ~env ~res ~closure_vars soc
+
+let explicit_closure_symbol_locs ~env ~res ~closure_symbols soc =
+  let funs = Set_of_closures.function_decls soc |> Function_declarations.funs in
+  Function_slot.Lmap.fold
+    (fun slot symbol (locs, res) ->
+      match
+        (Function_slot.Map.find slot funs
+          : Function_declarations.code_id_in_function_declaration)
+      with
+      | Deleted _ -> locs, res
+      | Code_id { code_id; only_full_applications = _ } -> (
+        let ( ({ loc; code_var = _; arity = _; results = _ } :
+                To_jsir_result.code),
+              res ) =
+          To_jsir_env.get_code_exn env ~res code_id
+        in
+        match loc with
+        | None -> locs, res
+        | Some loc -> Symbol.Map.add symbol loc locs, res))
+    closure_symbols (Symbol.Map.empty, res)
+
 let dynamic_set_of_closures ~env ~res ~bound_vars soc =
   let vars = List.map Bound_var.var bound_vars in
   let env, res, { value_slot_bindings; closures; aliases } =

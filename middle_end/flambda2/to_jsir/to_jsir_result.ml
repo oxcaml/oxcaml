@@ -55,6 +55,16 @@ type t =
         (** The symbols of this unit that other compilation units may refer to,
             with the variables holding their values (before the resolution of
             [var_aliases]), most recent first. *)
+    codes : code Code_id.Map.t;
+        (** Code variables declared so far; external ones are bound to
+            [External_code] in [entry_prelude]. *)
+    undefined_codes : Code_id.Set.t;
+        (** Code IDs of this unit declared in [codes] but not yet defined. *)
+    exported_codes : Code_id.Set.t;
+    invalid_codes : ((int * int) * Jsir.Var.t) list;
+        (** Code variables for code that fails when called, bound in
+            [entry_prelude], by arity and number of results (see
+            [invalid_code_var]). *)
     var_aliases : Jsir.Var.t Jsir.Var.Map.t;
         (** A mapping of variables created ahead of their definition to their
             materialised variables. *)
@@ -71,6 +81,13 @@ and call_events =
     end_ : Parse_info.t option
   }
 
+and code =
+  { code_var : Jsir.Var.t;
+    arity : int;
+    results : int;
+    loc : Parse_info.t option
+  }
+
 let create ~reachable_names =
   { complete_blocks = Jsir.Addr.Map.empty;
     current_blocks = [];
@@ -80,6 +97,10 @@ let create ~reachable_names =
     entry_prelude = [];
     external_symbols = Symbol.Map.empty;
     symbol_exports = [];
+    codes = Code_id.Map.empty;
+    undefined_codes = Code_id.Set.empty;
+    exported_codes = Code_id.Set.empty;
+    invalid_codes = [];
     var_aliases = Jsir.Var.Map.empty;
     call_events = None;
     reachable_names
@@ -408,6 +429,124 @@ let external_symbol_var t symbol =
     ( { t with external_symbols = Symbol.Map.add symbol var t.external_symbols },
       var )
 
+let code_name code_id = Linkage_name.to_string (Code_id.linkage_name code_id)
+
+let is_code_reachable t code_id =
+  Name_occurrences.mem_code_id t.reachable_names code_id
+
+let export_code t code_id =
+  if
+    Current_unit.is_current (Code_id.get_compilation_unit code_id)
+    && is_code_reachable t code_id
+  then { t with exported_codes = Code_id.Set.add code_id t.exported_codes }
+  else t
+
+let find_code t code_id = Code_id.Map.find_opt code_id t.codes
+
+let declare_code t code_id ~arity ~results ~loc =
+  if Code_id.Map.mem code_id t.codes
+  then
+    Misc.fatal_errorf "The code ID %a is already declared" Code_id.print code_id;
+  let code_var = Jsir.Var.fresh () in
+  let t =
+    if Current_unit.is_current (Code_id.get_compilation_unit code_id)
+    then { t with undefined_codes = Code_id.Set.add code_id t.undefined_codes }
+    else
+      let t =
+        import_compilation_unit t (Code_id.get_compilation_unit code_id)
+      in
+      add_entry_prelude_instr t
+        (Let
+           (code_var, External_code { name = code_name code_id; arity; results }))
+  in
+  let code = { code_var; arity; results; loc } in
+  { t with codes = Code_id.Map.add code_id code t.codes }, code
+
+let define_code_exn t code_id =
+  if not (Code_id.Set.mem code_id t.undefined_codes)
+  then
+    Misc.fatal_errorf
+      "The code ID %a is defined twice, or is not declared, or is from another \
+       compilation unit"
+      Code_id.print code_id;
+  { t with undefined_codes = Code_id.Set.remove code_id t.undefined_codes }
+
+let bind_invalid_code t ~arity ~results =
+  let params = List.init (arity + 1) (fun _ -> Jsir.Var.fresh ()) in
+  let t, addr = new_block t ~params:[] in
+  let exn = Jsir.Var.fresh () in
+  let message =
+    To_jsir_target.name_constant
+      "call of the closure of a function that is never called indirectly"
+  in
+  let invalid : Jsir.expr =
+    Prim (Extern ("caml_invalid_expr", None), [Pc message])
+  in
+  let t = add_instr_exn t (Let (exn, invalid)) in
+  let t = end_block_with_last_exn t (Raise (exn, `Normal)) in
+  let var = Jsir.Var.fresh () in
+  let code : Jsir.expr =
+    Code
+      { params;
+        cont = addr, [];
+        hint = None;
+        loc = None;
+        export = None;
+        results
+      }
+  in
+  add_entry_prelude_instr t (Let (var, code)), var
+
+let invalid_code_var t ~arity ~results =
+  match List.assoc_opt (arity, results) t.invalid_codes with
+  | Some var -> t, var
+  | None ->
+    let t, var = bind_invalid_code t ~arity ~results in
+    { t with invalid_codes = ((arity, results), var) :: t.invalid_codes }, var
+
+let exported_code_names ~codes ~exported_codes =
+  Code_id.Set.fold
+    (fun code_id export_names ->
+      match Code_id.Map.find_opt code_id codes with
+      | Some { code_var; arity = _; results = _; loc = _ } ->
+        Jsir.Var.Map.add code_var (code_name code_id) export_names
+      | None ->
+        Misc.fatal_errorf "The exported code ID %a is not declared"
+          Code_id.print code_id)
+    exported_codes Jsir.Var.Map.empty
+
+let set_code_export ~export_names (instr : Jsir.instr) : Jsir.instr =
+  match instr with
+  | Let (var, Code code) -> (
+    match Jsir.Var.Map.find_opt var export_names with
+    | Some _ as export -> Let (var, Code { code with export })
+    | None -> instr)
+  | Let
+      ( _,
+        ( Apply _ | Block _ | Field _ | Closure _ | Constant _ | Prim _
+        | Special _ | External_code _ | Set_of_closures _
+        | Project_function_slot _ | Project_value_slot _ | Apply_code _ ) )
+  | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Event _ | Let_multi _
+    ->
+    instr
+
+(* Patch [export] on [Code] instructions once the full unit has been translated
+   and [exported_codes] is complete. *)
+let export_codes (program : Jsir.program) ~codes ~exported_codes =
+  if Code_id.Set.is_empty exported_codes
+  then program
+  else
+    let export_names = exported_code_names ~codes ~exported_codes in
+    let blocks =
+      Jsir.Addr.Map.map
+        (fun (block : Jsir.block) ->
+          { block with
+            body = List.map (set_code_export ~export_names) block.body
+          })
+        program.blocks
+    in
+    { program with blocks }
+
 type program =
   { program : Jsir.program;
     imported_compilation_units : Compilation_unit.Set.t;
@@ -424,6 +563,10 @@ let to_program_exn
       entry_prelude;
       external_symbols;
       symbol_exports;
+      codes;
+      undefined_codes;
+      exported_codes;
+      invalid_codes = _;
       var_aliases;
       call_events = _;
       reachable_names = _
@@ -439,6 +582,11 @@ let to_program_exn
     Misc.fatal_error
       "To_jsir_result.to_program_exn: expected all reserved addresses to be \
        used";
+  if not (Code_id.Set.is_empty undefined_codes)
+  then
+    Misc.fatal_errorf
+      "To_jsir_result.to_program_exn: the code IDs %a are used but not defined"
+      Code_id.Set.print undefined_codes;
   let complete_blocks =
     match entry_prelude with
     | [] -> complete_blocks
@@ -453,6 +601,7 @@ let to_program_exn
   in
   let resolve = Jsir_subst.from_map (resolve_var_aliases var_aliases) in
   let program = Jsir_subst.Excluding_Binders.program resolve program in
+  let program = export_codes program ~codes ~exported_codes in
   (* Predefined exceptions come from the runtime, not from a unit that could be
      linked. *)
   let symbol_imports =

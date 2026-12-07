@@ -51,13 +51,31 @@ let iter_closures ~f instrs =
   in
   iter_closures_rec f [] Var.Map.empty instrs
 
-let collect_free_vars program var_depth depth pc closures =
+(* Code variables are not runtime values and are excluded from free-variable
+   sets. *)
+let code_variables (p : Code.program) =
+  Addr.Map.fold
+    (fun _ block vars ->
+      List.fold_left block.body ~init:vars ~f:(fun vars i ->
+          match i with
+          | Let (c, (Code _ | External_code _)) -> Var.Set.add c vars
+          | _ -> vars))
+    p.blocks
+    Var.Set.empty
+
+(* Inside a [Code] body ([in_code = true]), a referenced toplevel variable
+   may have no remaining binding ([var_depth < 0]) if its defining block was
+   eliminated as unreachable while the [Code] survived (for example because
+   it is exported). Such variables are still collected as free variables. *)
+let collect_free_vars ~code_vars ~in_code program var_depth depth pc closures =
   let vars = ref Var.Set.empty in
   let add_if_free_variable x =
-    let idx = Var.idx x in
-    let d = var_depth.(idx) in
-    assert (d >= 0);
-    if d < depth then vars := Var.Set.add x !vars
+    if not (Var.Set.mem x code_vars)
+    then (
+      let idx = Var.idx x in
+      let d = var_depth.(idx) in
+      assert (d >= 0 || in_code);
+      if d < depth then vars := Var.Set.add x !vars)
   in
   Code.preorder_traverse
     { fold = Code.fold_children }
@@ -85,7 +103,7 @@ let mark_bound_variables var_depth block depth =
           List.iter params ~f:(fun x -> var_depth.(Var.idx x) <- depth + 1)
       | _ -> ())
 
-let rec traverse var_depth closures program pc depth =
+let rec traverse ~code_vars ~code_bodies ~in_code var_depth closures program pc depth =
   Code.preorder_traverse
     { fold = Code.fold_children }
     (fun pc (program : Code.program) ->
@@ -96,7 +114,21 @@ let rec traverse var_depth closures program pc depth =
           ~f:(fun program i ->
             match i with
             | Let (_, Closure (_, (pc', _), _)) ->
-                traverse var_depth closures program pc' (depth + 1)
+                traverse
+                  ~code_vars
+                  ~code_bodies
+                  ~in_code
+                  var_depth
+                  closures
+                  program
+                  pc'
+                  (depth + 1)
+            | Let (_, Code { params; cont = pc', _; _ }) ->
+                (* Defer traversal until the toplevel traversal finishes (see
+                   [f]), because a [Code] body may reference toplevel variables
+                   bound after it. *)
+                code_bodies := (params, pc') :: !code_bodies;
+                program
             | _ -> program)
           ~init:program
           block.body
@@ -108,7 +140,14 @@ let rec traverse var_depth closures program pc depth =
                 (fun f (_, (pc', _), _) free_vars ->
                   Var.Map.add
                     f
-                    (collect_free_vars program var_depth (depth + 1) pc' !closures)
+                    (collect_free_vars
+                       ~code_vars
+                       ~in_code
+                       program
+                       var_depth
+                       (depth + 1)
+                       pc'
+                       !closures)
                     free_vars)
                 l
                 Var.Map.empty
@@ -163,11 +202,48 @@ let rec traverse var_depth closures program pc depth =
     program.blocks
     program
 
+(* A [Code] does not capture an enclosing lexical environment, so its body is
+   traversed at depth 1 and its free variables are all toplevel variables
+   (depth 0). *)
+let traverse_code_body
+    ~code_vars
+    ~code_bodies
+    var_depth
+    closures
+    (p, code_free_variables)
+    (params, pc) =
+  List.iter params ~f:(fun x -> var_depth.(Var.idx x) <- 1);
+  let p = traverse ~code_vars ~code_bodies ~in_code:true var_depth closures p pc 1 in
+  let free_variables =
+    collect_free_vars ~code_vars ~in_code:true p var_depth 1 pc !closures
+  in
+  p, Var.Set.union code_free_variables free_variables
+
+let rec traverse_code_bodies ~code_vars ~code_bodies var_depth closures acc =
+  match !code_bodies with
+  | [] -> acc
+  | l ->
+      code_bodies := [];
+      let acc =
+        List.fold_left
+          (List.rev l)
+          ~init:acc
+          ~f:(traverse_code_body ~code_vars ~code_bodies var_depth closures)
+      in
+      traverse_code_bodies ~code_vars ~code_bodies var_depth closures acc
+
 let f p =
   let t = Timer.make () in
   let nv = Var.count () in
   let var_depth = Array.make nv (-1) in
   let closures = ref Var.Map.empty in
-  let p = traverse var_depth closures p p.start 0 in
+  let code_vars = code_variables p in
+  let code_bodies = ref [] in
+  let p =
+    traverse ~code_vars ~code_bodies ~in_code:false var_depth closures p p.start 0
+  in
+  let p, code_free_variables =
+    traverse_code_bodies ~code_vars ~code_bodies var_depth closures (p, Var.Set.empty)
+  in
   if Debug.find "times" () then Format.eprintf "  closure conversion: %a@." Timer.print t;
-  p, !closures
+  p, !closures, code_free_variables
