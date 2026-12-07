@@ -85,8 +85,7 @@ module Reader = struct
 
   let hash t = Hash.of_int32 (u32 t)
 
-  (* [f] applied [n] times in order, for a count [n] read first. The elements
-     take at least a byte each, which bounds [n]. *)
+  (* Each element is at least a byte, so [need t n] bounds [n]. *)
   let list t ~f =
     let n = uleb t in
     need t n;
