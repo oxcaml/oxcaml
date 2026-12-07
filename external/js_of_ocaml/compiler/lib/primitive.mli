@@ -74,6 +74,10 @@ val get_external : unit -> StringSet.t
 
 val need_named_value : string -> bool
 
+val need_all_named_values : unit -> unit
+(** Make [need_named_value] return [true] for all names, preventing any
+    named-value registration from being dropped. *)
+
 val register_named_value : string -> unit
 
 val reset : unit -> unit

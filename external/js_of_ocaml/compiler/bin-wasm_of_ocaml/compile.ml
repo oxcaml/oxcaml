@@ -390,6 +390,11 @@ let read_jsir_unit ~file ic =
          "%s was compiled for 63-bit integers; compiling it requires \
           --enable=portable-int"
          file);
+  (* [Specialize_js] drops the registration of a named value whose name is
+     known but that no JavaScript runtime file given to this command uses.
+     The Wasm runtime and the stubs given at link time look up other names,
+     and inlining [Callback.register] makes names known, so keep them all. *)
+  Primitive.need_all_named_values ();
   unit
 
 let merge_shape a b = StringMap.union (fun _name _s1 _s2 -> assert false) a b

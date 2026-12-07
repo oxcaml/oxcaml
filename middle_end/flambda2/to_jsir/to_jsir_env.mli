@@ -35,9 +35,12 @@ type t
 
     [return_continuation] and [exn_continuation] refer to the top-level
     return/exception continuations, and does not change once the environment is
-    created. *)
+    created. [offsets] gives slot offsets and [all_code] gives code metadata for
+    the current and external units; both are used only for wasm_of_ocaml. *)
 val create :
   module_symbol:Symbol.t ->
+  offsets:Exported_offsets.t ->
+  all_code:Exported_code.t ->
   return_continuation:Continuation.t ->
   exn_continuation:Continuation.t ->
   t
@@ -57,6 +60,14 @@ val enter_function_body :
 (** Whether the code being translated is the topleel code of the compilation
     unit. *)
 val at_unit_toplevel : t -> bool
+
+(** Mark the current translation context as inside a code body exported in
+    [.cmx] (see [is_code_body_exported]). *)
+val enter_exported_code : t -> t
+
+(** Whether we are translating a code body visible to other compilation units
+    ([false] at toplevel). *)
+val in_exported_code : t -> bool
 
 (** Symbol corresponding to the module currently compiling. *)
 val module_symbol : t -> Symbol.t
@@ -216,3 +227,48 @@ val add_value_slot_if_not_found : t -> Value_slot.t -> t
 val set_my_closure : t -> Variable.t -> Jsir.Var.t -> t
 
 val is_my_closure : t -> Variable.t -> bool
+
+(** {2 Closures for wasm_of_ocaml}
+
+    For wasm_of_ocaml, closures use [Jsir.Code], [Jsir.Set_of_closures], etc.,
+    rather than [add_code_id], [add_function_slot], [add_value_slot] and their
+    accessors. *)
+
+(** Number of unarized JSIR parameters (excluding the closure). *)
+val code_arity : Code_metadata.t -> int
+
+val declare_code :
+  res:To_jsir_result.t ->
+  Code_id.t ->
+  Code_metadata.t ->
+  To_jsir_result.t * To_jsir_result.code
+
+(** Return the code record for a code ID, declaring it from [all_code] if needed
+    so code of the current unit can be referenced before its definition. *)
+val get_code_exn :
+  t ->
+  res:To_jsir_result.t ->
+  Code_id.t ->
+  To_jsir_result.code * To_jsir_result.t
+
+val code_metadata_exn : t -> Code_id.t -> Code_metadata.t
+
+(** Whether the code's body is exported in the [.cmx] file (it is in
+    [reachable_names] and its body is present in [all_code]), so other
+    compilation units can inline it. *)
+val is_code_body_exported : t -> res:To_jsir_result.t -> Code_id.t -> bool
+
+(** [true] when the code is never partially applied
+    ([First_complex_local_param.Never_partially_applied]). The reaper may change
+    its calling convention so its closures hold
+    [To_jsir_result.invalid_code_var], and callers must use [Jsir.Apply_code].
+*)
+val closures_cannot_be_applied : Code_metadata.t -> bool
+
+(** Returns [None] for a dead function slot (absent from every set of closures);
+    raises if the slot is missing from [offsets]. *)
+val function_slot_offset : t -> Function_slot.t -> Jsir.function_slot option
+
+(** Returns [None] for a dead value slot (absent from every set of closures);
+    raises if the slot is missing from [offsets]. *)
+val value_slot_offset : t -> Value_slot.t -> int option

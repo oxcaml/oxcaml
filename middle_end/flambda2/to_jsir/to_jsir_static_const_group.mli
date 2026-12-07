@@ -27,7 +27,13 @@
  ******************************************************************************)
 
 (** Translate code bodies, then initialise the group's values in dependency
-    order. Cyclic blocks are allocated before closures and filled afterwards. *)
+    order. Cyclic blocks are allocated before closures and filled afterwards.
+
+    For wasm_of_ocaml, all code is bound first to [Jsir.Code], so dependencies
+    come only from block fields and live value slots. A cycle of sets of
+    closures through value slots alone is a fatal error, as Flambda requires
+    every static-group cycle to pass through a code ID (see
+    [Bound_static.create]). *)
 val translate :
   env:To_jsir_env.t ->
   res:To_jsir_result.t ->

@@ -1,0 +1,22 @@
+init a
+init b
+init c
+init main
+adders: 2 11 9 8
+state: 8
+show: c:4.5,c:6.0 c:6.0,c:7.5
+parity: false true true false
+counter: 34 54
+helper: 75 119
+functors: 3/3 ab/ab+ba/ba 6/6+6/6! 0.75/0.75+0.75/0.75!
+functor state: 1 3 2 1
+exceptions: 0 caught 3 caught 4
+A_error 2
+B_error 2
+fold: 18 94
+partial: 3211 5411 7611
+over: 111 112
+unboxed: 1.75 3.00 6 -9223372036854775804
+apply_adders: 11,12,13
+not_inlined: 7
+state: 13

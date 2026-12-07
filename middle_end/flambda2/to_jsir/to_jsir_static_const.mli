@@ -92,3 +92,22 @@ val code :
   code_id:Code_id.t ->
   Flambda.function_params_and_body Code0.t ->
   To_jsir_env.t * To_jsir_result.t
+
+(** {2 wasm_of_ocaml}
+
+    Code translates to a closed [Jsir.Code] whose last parameter is its closure.
+*)
+
+(** Bind [code_id]'s code variable to a [Jsir.Code] in the current block (must
+    be toplevel code) and translate its body. *)
+val explicit_code :
+  env:To_jsir_env.t ->
+  res:To_jsir_result.t ->
+  translate_body:
+    (env:To_jsir_env.t ->
+    res:To_jsir_result.t ->
+    Flambda.expr ->
+    To_jsir_env.t * To_jsir_result.t) ->
+  code_id:Code_id.t ->
+  Flambda.function_params_and_body Code0.t ->
+  To_jsir_result.t

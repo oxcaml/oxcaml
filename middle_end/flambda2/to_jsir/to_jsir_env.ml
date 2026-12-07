@@ -46,6 +46,9 @@ type code_id =
 type t =
   { module_symbol : Symbol.t;
     at_unit_toplevel : bool;
+    offsets : Exported_offsets.t;
+    all_code : Exported_code.t;
+    in_exported_code : bool;
     return_continuation : Continuation.t;
     exn_continuation : Continuation.t;
     continuations : Jsir.Addr.t Continuation.Map.t;
@@ -59,9 +62,13 @@ type t =
     my_closure : Variable.t option
   }
 
-let create ~module_symbol ~return_continuation ~exn_continuation =
+let create ~module_symbol ~offsets ~all_code ~return_continuation
+    ~exn_continuation =
   { module_symbol;
     at_unit_toplevel = true;
+    offsets;
+    all_code;
+    in_exported_code = false;
     return_continuation;
     exn_continuation;
     continuations = Continuation.Map.empty;
@@ -85,6 +92,10 @@ let enter_function_body t ~return_continuation ~exn_continuation =
   { t with return_continuation; exn_continuation; at_unit_toplevel = false }
 
 let at_unit_toplevel t = t.at_unit_toplevel
+
+let enter_exported_code t = { t with in_exported_code = true }
+
+let in_exported_code t = t.in_exported_code
 
 let add_continuation t cont addr =
   { t with continuations = Continuation.Map.add cont addr t.continuations }
@@ -166,6 +177,66 @@ let get_code_id_exn t code_id =
   | None ->
     Misc.fatal_errorf "Code ID %a not found in the environment" Code_id.print
       code_id
+
+let code_arity code_metadata =
+  Flambda_arity.cardinal_unarized (Code_metadata.params_arity code_metadata)
+
+let declare_code ~res code_id code_metadata =
+  (* Match bytecode by using the function's end position as the closure
+     location. *)
+  let loc =
+    To_jsir_result.parse_info_of_debuginfo
+      (Code_metadata.dbg code_metadata)
+      ~pos:`End
+  in
+  To_jsir_result.declare_code res code_id ~arity:(code_arity code_metadata) ~loc
+
+let code_or_metadata_exn t code_id =
+  match Exported_code.find t.all_code code_id with
+  | None ->
+    Misc.fatal_errorf "No metadata for the code ID %a" Code_id.print code_id
+  | Some code_or_metadata -> code_or_metadata
+
+let code_metadata_exn t code_id =
+  Code_or_metadata.code_metadata (code_or_metadata_exn t code_id)
+
+let get_code_exn t ~res code_id =
+  match To_jsir_result.find_code res code_id with
+  | Some code -> code, res
+  | None ->
+    let res, code = declare_code ~res code_id (code_metadata_exn t code_id) in
+    code, res
+
+let is_code_body_exported t ~res code_id =
+  To_jsir_result.is_code_reachable res code_id
+  &&
+  match Exported_code.find t.all_code code_id with
+  | None -> false
+  | Some code_or_metadata -> Code_or_metadata.code_present code_or_metadata
+
+let closures_cannot_be_applied code_metadata =
+  match Code_metadata.first_complex_local_param code_metadata with
+  | Never_partially_applied -> true
+  | Index _ -> false
+
+let function_slot_offset t slot : Jsir.function_slot option =
+  match Exported_offsets.function_slot_offset t.offsets slot with
+  | Some (Live_function_slot { offset; size = _ }) ->
+    Some
+      { offset;
+        arity = Flambda_arity.cardinal_unarized (Function_slot.arity slot)
+      }
+  | Some Dead_function_slot -> None
+  | None ->
+    Misc.fatal_errorf "Missing offset for function slot %a" Function_slot.print
+      slot
+
+let value_slot_offset t slot =
+  match Exported_offsets.value_slot_offset t.offsets slot with
+  | Some (Live_value_slot { offset; size = _; is_scanned = _ }) -> Some offset
+  | Some Dead_value_slot -> None
+  | None ->
+    Misc.fatal_errorf "Missing offset for value slot %a" Value_slot.print slot
 
 let get_function_slot t fslot =
   Function_slot.Map.find_opt fslot t.function_slots
