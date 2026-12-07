@@ -250,13 +250,13 @@ let some x = Some x
 let foo (x @ local) =
   let x = some x in
   ()
-[%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable x.
-|}]
 [%%expect.error {|
 File "_", line 1, characters 15-16:
 Error: This value is local to the parent region but is expected to be global.
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 6-7:
+Warning 26 [unused-var]: unused variable x.
 |}]
 [%%expect.type {|
 |}]

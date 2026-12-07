@@ -91,17 +91,17 @@ let tails xs =
 in
 let sum = Iarray.fold_left ~f:( + ) ~init:0 in
 [:sum xs for xs in tails [:1; 20; 300; 4_000; 50_000; 600_000; 7_000_000:]:];;
-[%%expect.warn {|
-File "_", line 1, characters 4-9:
-Warning 26 [unused-var]: unused variable tails.
-File "_", line 1, characters 6-9:
-Warning 26 [unused-var]: unused variable len.
-|}]
 [%%expect.error {|
 File "_", line 2, characters 27-73:
 Error: The function applied to this argument has type
          (int -> 'a) @ local -> 'a iarray
 This argument cannot be applied with label ~f
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 4-9:
+Warning 26 [unused-var]: unused variable tails.
+File "_", line 1, characters 6-9:
+Warning 26 [unused-var]: unused variable len.
 |}]
 [%%expect.type {|
 |}];;

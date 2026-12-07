@@ -114,14 +114,14 @@ module PR6505b = struct
   let x : ('a, 'a) abs = `Foo 6
 end;;
 let () = print_endline (match PR6505b.x with `Bar s -> s);; (* fails *)
-[%%expect.output {|
-Fatal error: exception Match_failure("<phrase_14>", 0, 23)
-[Process exit 2]
-|}]
 [%%expect.warn {|
 File "_", line 1, characters 23-57:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: `Foo _
+|}]
+[%%expect.output {|
+Fatal error: exception Match_failure("<phrase_14>", 0, 23)
+[Process exit 2]
 |}]
 [%%expect.type {|
 |}]

@@ -509,6 +509,10 @@ module X = struct
   [@@@ocaml.ppwarning "Pp warning2!"]
 end
 ;;
+[%%expect.warn {|
+File "_", line 7, characters 22-36:
+Warning 22 [preprocessor]: Pp warning2!
+|}]
 [%%expect.error {|
 File "_", lines 1-8, characters 0-3:
 Error: Illegal shadowing of included module X/2 by X/1.
@@ -516,10 +520,6 @@ File "_", lines 1-10, characters 0-3:
   Module X/2 came from this include.
 File "_", lines 1-2, characters 0-24:
   The module M has no valid type if X/2 is shadowed.
-|}]
-[%%expect.warn {|
-File "_", line 7, characters 22-36:
-Warning 22 [preprocessor]: Pp warning2!
 |}]
 [%%expect.type {|
 |}]

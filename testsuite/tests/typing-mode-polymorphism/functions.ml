@@ -36,13 +36,13 @@ Error: This value is nonportable but is expected to be portable.
 (* [id'] imposes a global bound on its argument *)
 let foo (x @ local) =
   let y = id' x in ()
-[%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable y.
-|}]
 [%%expect.error {|
 File "_", line 1, characters 14-15:
 Error: This value is local to the parent region but is expected to be global.
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 6-7:
+Warning 26 [unused-var]: unused variable y.
 |}]
 [%%expect.type {|
 |}]

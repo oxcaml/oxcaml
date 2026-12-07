@@ -968,16 +968,16 @@ let () =
     ()
   in
   ()
-[%%expect.warn {|
-File "_", line 2, characters 7-10:
-Warning 26 [unused-var]: unused variable foo.
-|}]
 [%%expect.error {|
 File "_", line 3, characters 12-13:
 Error: The value f is nonportable
        but is expected to be portable
          because it is used inside the function at file "<phrase_72>", lines 2-4, characters 23-6
          which is expected to be portable.
+|}]
+[%%expect.warn {|
+File "_", line 2, characters 7-10:
+Warning 26 [unused-var]: unused variable foo.
 |}]
 [%%expect.type {|
 |}]
@@ -1076,16 +1076,16 @@ val bar : unit -> unit @@ portable
 let (bar @ portable) () =
   let k = (module M : Func_nonportable) in
   k
-[%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable k.
-|}]
 [%%expect.error {|
 File "_", line 1, characters 18-19:
 Error: The value M.baz is nonportable
        but is expected to be portable
          because it is used inside the function at file "<phrase_86>", lines 1-2, characters 21-3
          which is expected to be portable.
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 6-7:
+Warning 26 [unused-var]: unused variable k.
 |}]
 [%%expect.type {|
 |}]
@@ -1098,16 +1098,16 @@ let _ =
     (module M : Empty)
   in
   foo
-[%%expect.warn {|
-File "_", line 2, characters 7-10:
-Warning 26 [unused-var]: unused variable foo.
-|}]
 [%%expect.error {|
 File "_", line 3, characters 12-13:
 Error: The module M is local
        but is expected to be global
          because it is used inside the function at file "<phrase_87>", lines 2-3, characters 21-22
          which is expected to be global.
+|}]
+[%%expect.warn {|
+File "_", line 2, characters 7-10:
+Warning 26 [unused-var]: unused variable foo.
 |}]
 [%%expect.type {|
 |}]
@@ -1120,16 +1120,16 @@ let bar () =
     (module M : Empty)
   in
   1
-[%%expect.warn {|
-File "_", line 2, characters 7-10:
-Warning 26 [unused-var]: unused variable foo.
-|}]
 [%%expect.error {|
 File "_", line 3, characters 12-13:
 Error: The module M is local
        but is expected to be global
          because it is used inside the function at file "<phrase_88>", lines 2-3, characters 21-22
          which is expected to be global.
+|}]
+[%%expect.warn {|
+File "_", line 2, characters 7-10:
+Warning 26 [unused-var]: unused variable foo.
 |}]
 [%%expect.type {|
 |}]
@@ -1182,16 +1182,16 @@ module M_Func_portable' @ nonportable = M_Func_portable
 let (bar @ portable) () =
   let k = (module M_Func_portable' : Func_portable) in
   k
-[%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable k.
-|}]
 [%%expect.error {|
 File "_", line 1, characters 18-34:
 Error: The module M_Func_portable' is nonportable
        but is expected to be portable
          because it is used inside the function at file "<phrase_95>", lines 1-2, characters 21-3
          which is expected to be portable.
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 6-7:
+Warning 26 [unused-var]: unused variable k.
 |}]
 [%%expect.type {|
 |}]
@@ -1204,18 +1204,18 @@ let _ =
     k
   in
   bar
-[%%expect.warn {|
-File "_", line 2, characters 7-10:
-Warning 26 [unused-var]: unused variable bar.
-File "_", line 3, characters 8-9:
-Warning 26 [unused-var]: unused variable k.
-|}]
 [%%expect.error {|
 File "_", line 3, characters 20-36:
 Error: The module M_Func_portable' is local
        but is expected to be global
          because it is used inside the function at file "<phrase_96>", lines 2-4, characters 21-5
          which is expected to be global.
+|}]
+[%%expect.warn {|
+File "_", line 2, characters 7-10:
+Warning 26 [unused-var]: unused variable bar.
+File "_", line 3, characters 8-9:
+Warning 26 [unused-var]: unused variable k.
 |}]
 [%%expect.type {|
 |}]
@@ -1224,16 +1224,16 @@ Error: The module M_Func_portable' is local
 let (bar @ portable) () =
   let k = (module M' : Module) in
   k
-[%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable k.
-|}]
 [%%expect.error {|
 File "_", line 1, characters 18-20:
 Error: The value M'.M.baz is nonportable
        but is expected to be portable
          because it is used inside the function at file "<phrase_97>", lines 1-2, characters 21-3
          which is expected to be portable.
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 6-7:
+Warning 26 [unused-var]: unused variable k.
 |}]
 [%%expect.type {|
 |}]
@@ -1253,16 +1253,16 @@ module (F @ nonportable) (X : sig end) = struct end
 let (bar @ portable) () =
   let k = (module F : F) in
   k
-[%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable k.
-|}]
 [%%expect.error {|
 File "_", line 1, characters 18-19:
 Error: The module F is nonportable
        but is expected to be portable
          because it is used inside the function at file "<phrase_102>", lines 1-2, characters 21-3
          which is expected to be portable.
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 6-7:
+Warning 26 [unused-var]: unused variable k.
 |}]
 [%%expect.type {|
 |}]
@@ -1284,10 +1284,6 @@ let (bar @ portable) () =
 (* CR-someday zqian: This test should say that [M.cla] is nonportable because [M] is
 nonportable because [M] contains a class [cla] that is nonportable becaues classes are
 always legacy. *)
-[%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable k.
-|}]
 [%%expect.error {|
 File "_", line 1, characters 18-19:
 Error: The class M.cla is nonportable
@@ -1296,6 +1292,10 @@ Error: The class M.cla is nonportable
        However, the class M.cla highlighted is expected to be portable
          because it is used inside the function at file "<phrase_106>", lines 1-2, characters 21-3
          which is expected to be portable.
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 6-7:
+Warning 26 [unused-var]: unused variable k.
 |}]
 [%%expect.type {|
 |}]

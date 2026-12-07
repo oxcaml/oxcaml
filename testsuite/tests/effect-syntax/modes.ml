@@ -184,13 +184,13 @@ let _ =
   match perform Need_unit with
   | () -> !r
   | effect Need_unit, k -> continue k ()
-[%%expect.warn {|
-File "_", line 1, characters 7-8:
-Warning 26 [unused-var]: unused variable r.
-|}]
 [%%expect.error {|
 File "_", line 2, characters 8-15:
 Error: Unbound value perform
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 7-8:
+Warning 26 [unused-var]: unused variable r.
 |}]
 [%%expect.type {|
 |}]
@@ -204,13 +204,13 @@ let _ =
   | effect Need_unit, k ->
       ignore !r;
       continue k ()
-[%%expect.warn {|
-File "_", line 1, characters 7-8:
-Warning 26 [unused-var]: unused variable r.
-|}]
 [%%expect.error {|
 File "_", line 2, characters 8-15:
 Error: Unbound value perform
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 7-8:
+Warning 26 [unused-var]: unused variable r.
 |}]
 [%%expect.type {|
 |}]
@@ -269,13 +269,13 @@ let _ =
   | effect Need_unit, k ->
       ignore !r;
       continue k ()
-[%%expect.warn {|
-File "_", line 1, characters 7-8:
-Warning 26 [unused-var]: unused variable r.
-|}]
 [%%expect.error {|
 File "_", line 3, characters 4-11:
 Error: Unbound value perform
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 7-8:
+Warning 26 [unused-var]: unused variable r.
 |}]
 [%%expect.type {|
 |}]
@@ -522,13 +522,13 @@ let match_handler_global_capture () =
   | effect Need_unit, k ->
       ignore !r;
       continue k ()
-[%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable r.
-|}]
 [%%expect.error {|
 File "_", line 2, characters 8-15:
 Error: Unbound value perform
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 6-7:
+Warning 26 [unused-var]: unused variable r.
 |}]
 [%%expect.type {|
 |}]
@@ -556,13 +556,13 @@ let try_handler_global_capture () =
   | effect Need_unit, k ->
       ignore !r;
       continue k ()
-[%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable r.
-|}]
 [%%expect.error {|
 File "_", line 3, characters 4-11:
 Error: Unbound value perform
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 6-7:
+Warning 26 [unused-var]: unused variable r.
 |}]
 [%%expect.type {|
 |}]
@@ -607,16 +607,16 @@ let (nested_match_in_portable_function @ portable) () =
     | effect Need_unit, _ -> ()
   in
   g ()
-[%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable g.
-|}]
 [%%expect.error {|
 File "_", lines 2-4, characters 4-31:
 Error: The pattern match with effect cases is nonportable
        but is expected to be portable
          because it is used inside the function at file "<phrase_51>", lines 1-6, characters 51-6
          which is expected to be portable.
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 6-7:
+Warning 26 [unused-var]: unused variable g.
 |}]
 [%%expect.type {|
 |}]

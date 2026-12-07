@@ -838,15 +838,15 @@ let foo (x @ local) =
   end in
   o#m
 
-[%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable o.
-|}]
 [%%expect.error {|
 File "_", line 2, characters 16-17:
 Error: The value x is local to the parent region
        but is expected to be global
          because it is used in an object (at file "<phrase_78>", lines 1-3, characters 10-5).
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 6-7:
+Warning 26 [unused-var]: unused variable o.
 |}]
 [%%expect.type {|
 |}]
@@ -874,15 +874,15 @@ let foo (x @ local) =
   let o = object
     val m = !x
   end in o
-[%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable o.
-|}]
 [%%expect.error {|
 File "_", line 2, characters 13-14:
 Error: The value x is local to the parent region
        but is expected to be global
          because it is used in an object (at file "<phrase_80>", lines 1-3, characters 10-5).
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 6-7:
+Warning 26 [unused-var]: unused variable o.
 |}]
 [%%expect.type {|
 |}]
@@ -895,13 +895,13 @@ let foo (x @ local) =
       let y = x in
       object end
   end in new M.c
-[%%expect.warn {|
-File "_", line 3, characters 10-11:
-Warning 26 [unused-var]: unused variable y.
-|}]
 [%%expect.error {|
 File "_", line 3, characters 10-11:
 Error: This value is local to the parent region but is expected to be global.
+|}]
+[%%expect.warn {|
+File "_", line 3, characters 10-11:
+Warning 26 [unused-var]: unused variable y.
 |}]
 [%%expect.type {|
 |}]
@@ -936,15 +936,15 @@ let foo (x : string ref @ local) =
       let y = !x in
       object method m = y end
   end in new M.c
-[%%expect.warn {|
-File "_", line 4, characters 10-11:
-Warning 26 [unused-var]: unused variable y.
-|}]
 [%%expect.error {|
 File "_", line 4, characters 15-16:
 Error: The value x is local to the parent region
        but is expected to be global
          because it is used in a class (at file "<phrase_84>", lines 3-5, characters 10-29).
+|}]
+[%%expect.warn {|
+File "_", line 4, characters 10-11:
+Warning 26 [unused-var]: unused variable y.
 |}]
 [%%expect.type {|
 |}]
@@ -988,15 +988,15 @@ let foo (x @ local) =
   end in
   o#m
 
-[%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable o.
-|}]
 [%%expect.error {|
 File "_", line 2, characters 31-32:
 Error: The value x is local to the parent region
        but is expected to be global
          because it is used in an object (at file "<phrase_88>", lines 1-3, characters 10-5).
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 6-7:
+Warning 26 [unused-var]: unused variable o.
 |}]
 [%%expect.type {|
 |}]
@@ -1022,16 +1022,16 @@ let foo (x @ local) =
   (* not fine, local recursive non-function (needs caml_alloc_dummy) *)
   let rec g = x :: g in
   let _ = g in ()
-[%%expect.warn {|
-File "_", line 2, characters 10-11:
-Warning 26 [unused-var]: unused variable g.
-|}]
 [%%expect.error {|
 File "_", line 2, characters 14-15:
 Error: This value is local to the parent region
        but is expected to be global
          because it is contained (via constructor ::) in the value at file "<phrase_91>", line 2, characters 14-20
          which is expected to be global.
+|}]
+[%%expect.warn {|
+File "_", line 2, characters 10-11:
+Warning 26 [unused-var]: unused variable g.
 |}]
 [%%expect.type {|
 |}]

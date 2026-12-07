@@ -100,10 +100,16 @@ module File = struct
     match List.find_opt (fun e -> e.kind = kind) phrase.expectations with
     | Some e -> e.body_rev <- txt_fn () :: e.body_rev
     | None ->
-       if create then
+       if create then begin
+         (* New expectations go before the existing ones, in the order of
+            their first messages *)
+         let created, existing =
+           List.partition (fun (e : expectation) -> e.loc = None)
+             phrase.expectations
+         in
          phrase.expectations <-
-           { kind; loc = None; body_rev = [txt_fn ()] }
-           :: phrase.expectations
+           created @ [{ kind; loc = None; body_rev = [txt_fn ()] }] @ existing
+       end
 
   let add_text t ~create ~tag ~kind txt =
     add_text' t ~create ~tag ~kind (fun () -> txt)

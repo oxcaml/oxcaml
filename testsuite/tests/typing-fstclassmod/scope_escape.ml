@@ -14,14 +14,14 @@ let rec (module M : S) =
     with type t = M.t)
 in
 ();;
-[%%expect.warn {|
-File "_", line 1, characters 16-17:
-Warning 26 [unused-var]: unused variable M.
-|}]
 [%%expect.error {|
 File "_", lines 1-4, characters 2-22:
 Error: This expression has type (module S with type t = M.t)
        but an expression was expected of type (module S)
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 16-17:
+Warning 26 [unused-var]: unused variable M.
 |}]
 [%%expect.type {|
 |}];;
@@ -40,15 +40,15 @@ and (module A : S) =
   end)
 in
 ();;
-[%%expect.warn {|
-File "_", line 1, characters 8-9:
-Warning 26 [unused-var]: unused variable k.
-|}]
 [%%expect.error {|
 File "_", lines 1-5, characters 2-22:
 Error: This expression has type (module S with type t = A.t)
        but an expression was expected of type 'a
        The type constructor A.t would escape its scope
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 8-9:
+Warning 26 [unused-var]: unused variable k.
 |}]
 [%%expect.type {|
 |}];;

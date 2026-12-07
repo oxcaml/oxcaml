@@ -100,14 +100,14 @@ let rec foo () = [42]
 and bar () =
   let x = foo () in
   x |> List.fold_left max 0 x
-[%%expect.warn {|
-File "_", line 2, characters 6-7:
-Warning 26 [unused-var]: unused variable x.
-|}]
 [%%expect.error {|
 File "_", line 3, characters 26-27:
 Error: The constant 0 has type int but an expression was expected of type
          'a -> 'b
+|}]
+[%%expect.warn {|
+File "_", line 2, characters 6-7:
+Warning 26 [unused-var]: unused variable x.
 |}]
 [%%expect.type {|
 |}]

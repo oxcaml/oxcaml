@@ -57,15 +57,15 @@ let foo () =
   let yaliased = alloc z in
   use_unique yunique.i;
   use_unique yaliased.i
-[%%expect.warn {|
-File "_", line 4, characters 6-14:
-Warning 26 [unused-var]: unused variable yaliased.
-|}]
 [%%expect.error {|
 File "_", line 5, characters 13-22:
 Error: This value is aliased
          because it is the field i (with some modality) of the record at file "<phrase_10>", line 5, characters 13-20.
        However, the highlighted expression is expected to be unique.
+|}]
+[%%expect.warn {|
+File "_", line 4, characters 6-14:
+Warning 26 [unused-var]: unused variable yaliased.
 |}]
 [%%expect.type {|
 |}]

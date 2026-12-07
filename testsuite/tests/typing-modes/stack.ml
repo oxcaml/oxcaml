@@ -30,14 +30,14 @@ Error: This value is local because it is stack_-allocated.
 let f () =
   let g = stack_ ((42, 42) : _ @ global ) in
   ()
-[%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable g.
-|}]
 [%%expect.error {|
 File "_", line 1, characters 18-26:
 Error: The allocation is local because it is stack_-allocated.
        However, the allocation highlighted is expected to be global.
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 6-7:
+Warning 26 [unused-var]: unused variable g.
 |}]
 [%%expect.type {|
 |}]
@@ -45,14 +45,14 @@ Error: The allocation is local because it is stack_-allocated.
 let f () =
   let g = ref (stack_ ((42, 42) : _ @ global )) in
   ()
-[%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable g.
-|}]
 [%%expect.error {|
 File "_", line 1, characters 14-47:
 Error: This value is local because it is stack_-allocated.
        However, the highlighted expression is expected to be global.
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 6-7:
+Warning 26 [unused-var]: unused variable g.
 |}]
 [%%expect.type {|
 |}]
@@ -60,14 +60,14 @@ Error: This value is local because it is stack_-allocated.
 let f () =
   let g = stack_ (fun x y -> x : 'a -> 'a -> 'a) in
   ()
-[%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable g.
-|}]
 [%%expect.error {|
 File "_", line 1, characters 18-30:
 Error: The allocation is local because it is stack_-allocated.
        However, the allocation highlighted is expected to be global.
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 6-7:
+Warning 26 [unused-var]: unused variable g.
 |}]
 [%%expect.type {|
 |}]
@@ -75,14 +75,14 @@ Error: The allocation is local because it is stack_-allocated.
 let f () =
   let g = ref (stack_ (fun x y -> x : 'a -> 'a -> 'a)) in
   ()
-[%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable g.
-|}]
 [%%expect.error {|
 File "_", line 1, characters 14-54:
 Error: This value is local because it is stack_-allocated.
        However, the highlighted expression is expected to be global.
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 6-7:
+Warning 26 [unused-var]: unused variable g.
 |}]
 [%%expect.type {|
 |}]

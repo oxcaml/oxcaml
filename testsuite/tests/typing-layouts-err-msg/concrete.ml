@@ -178,6 +178,10 @@ Error: Types in an external must have a representable layout.
 (* Statement *)
 let _ = (assert false : t_any); ()
 
+[%%expect.warn {|
+File "_", line 1, characters 8-30:
+Warning 10 [non-unit-statement]: this expression should have type unit.
+|}]
 [%%expect.error {|
 File "_", line 1, characters 9-21:
 Error: This expression has type t_any but an expression was expected of type
@@ -187,10 +191,6 @@ Error: This expression has type t_any but an expression was expected of type
          because of the definition of t_any at file "<phrase_0>", line 1, characters 0-16.
        But the layout of t_any must be representable
          because it's the type of a statement.
-|}]
-[%%expect.warn {|
-File "_", line 1, characters 8-30:
-Warning 10 [non-unit-statement]: this expression should have type unit.
 |}]
 [%%expect.type {|
 |}]

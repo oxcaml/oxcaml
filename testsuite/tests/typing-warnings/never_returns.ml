@@ -18,13 +18,13 @@ fun () -> (if true then while true do () done else while true do () done); 3;;
 |}];;
 
 let () = (let module L = List in raise Exit); () ;;
-[%%expect.output {|
-Fatal error: exception Stdlib.Exit
-[Process exit 2]
-|}]
 [%%expect.warn {|
 File "_", line 1, characters 33-43:
 Warning 21 [nonreturning-statement]: this statement never returns (or has an unsound type.)
+|}]
+[%%expect.output {|
+Fatal error: exception Stdlib.Exit
+[Process exit 2]
 |}]
 [%%expect.type {|
 |}]
