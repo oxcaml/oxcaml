@@ -887,7 +887,7 @@ and let_cont_rec env res invariant_params ~num_occurrences_of_invariant_params
            top-level, and the handler of a loop is clearly not top-level *)
         if not (Env.Symbol_inits.is_empty symbol_inits)
         then
-          Format.eprintf "Found leftover symbol inits in the body of a loop: %a"
+          Misc.fatal_errorf "Found leftover symbol inits in the body of a loop:@ %a"
             Env.Symbol_inits.print symbol_inits;
         ( Continuation.Map.add k
             (invariant_vars @ vars, handler, free_vars_of_handler)
