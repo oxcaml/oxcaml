@@ -1119,12 +1119,12 @@ let simplify_array_load (array_kind : P.Array_kind.t)
               if
                 Target_ocaml_int.( < ) imm (Target_ocaml_int.zero machine_width)
                 || Target_ocaml_int.( >= ) imm
-                     (Array.length fields
+                     (Iarray.length fields
                      |> Target_ocaml_int.of_int machine_width)
               then SPR.create_invalid dacc
               else
                 return_given_type
-                  fields.(Target_ocaml_int.to_int imm)
+                  (Iarray.get fields (Target_ocaml_int.to_int imm))
                   ~try_reify:true))))
 
 let simplify_string_or_bigstring_load _string_like_value _string_accessor_width
