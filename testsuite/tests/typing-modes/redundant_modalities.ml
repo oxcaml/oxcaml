@@ -19,7 +19,9 @@ module type S = sig
   val x : int @@ portable portable
 end
 [%%expect.warn {|
-File "_", line 1, characters 26-34:
+Line 2, characters 26-34:
+2 |   val x : int @@ portable portable
+                              ^^^^^^^^
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
 [%%expect.type {|
@@ -31,7 +33,9 @@ module type S = sig
   val x : int @@ portable nonportable
 end
 [%%expect.warn {|
-File "_", line 1, characters 26-37:
+Line 2, characters 26-37:
+2 |   val x : int @@ portable nonportable
+                              ^^^^^^^^^^^
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
 [%%expect.type {|
@@ -43,7 +47,9 @@ module type S = sig
   val x : int @@ contended uncontended
 end
 [%%expect.warn {|
-File "_", line 1, characters 27-38:
+Line 2, characters 27-38:
+2 |   val x : int @@ contended uncontended
+                               ^^^^^^^^^^^
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
 [%%expect.type {|
@@ -55,9 +61,14 @@ module type S = sig
   val x : int @@ portable nonportable shareable
 end
 [%%expect.warn {|
-File "_", line 1, characters 26-37:
+Line 2, characters 26-37:
+2 |   val x : int @@ portable nonportable shareable
+                              ^^^^^^^^^^^
 Warning 220 [redundant-modality]: This modality is redundant.
-File "_", line 1, characters 38-47:
+
+Line 2, characters 38-47:
+2 |   val x : int @@ portable nonportable shareable
+                                          ^^^^^^^^^
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
 [%%expect.type {|
@@ -69,9 +80,14 @@ module type S = sig
   val x : int @@ portable nonportable contended uncontended
 end
 [%%expect.warn {|
-File "_", line 1, characters 26-37:
+Line 2, characters 26-37:
+2 |   val x : int @@ portable nonportable contended uncontended
+                              ^^^^^^^^^^^
 Warning 220 [redundant-modality]: This modality is redundant.
-File "_", line 1, characters 48-59:
+
+Line 2, characters 48-59:
+2 |   val x : int @@ portable nonportable contended uncontended
+                                                    ^^^^^^^^^^^
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
 [%%expect.type {|
@@ -115,7 +131,9 @@ module type S = sig @@ portable
   val x : int @@ portable
 end
 [%%expect.warn {|
-File "_", line 1, characters 17-25:
+Line 2, characters 17-25:
+2 |   val x : int @@ portable
+                     ^^^^^^^^
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
 [%%expect.type {|
@@ -128,7 +146,9 @@ module type S = sig
   end
 end
 [%%expect.warn {|
-File "_", line 1, characters 25-31:
+Line 2, characters 25-31:
+2 |   module type T = sig @@ static
+                             ^^^^^^
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
 [%%expect.type {|
@@ -140,7 +160,9 @@ module type S = sig @@ contended
   val x : int @@ contended
 end
 [%%expect.warn {|
-File "_", line 1, characters 17-26:
+Line 2, characters 17-26:
+2 |   val x : int @@ contended
+                     ^^^^^^^^^
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
 [%%expect.type {|
@@ -152,9 +174,14 @@ module type S = sig @@ portable contended
   val x : int @@ portable contended
 end
 [%%expect.warn {|
-File "_", line 1, characters 17-25:
+Line 2, characters 17-25:
+2 |   val x : int @@ portable contended
+                     ^^^^^^^^
 Warning 220 [redundant-modality]: This modality is redundant.
-File "_", line 1, characters 26-35:
+
+Line 2, characters 26-35:
+2 |   val x : int @@ portable contended
+                              ^^^^^^^^^
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
 [%%expect.type {|
@@ -170,7 +197,9 @@ module type S = sig
   val x : int @@ stateful
 end
 [%%expect.warn {|
-File "_", line 1, characters 17-25:
+Line 2, characters 17-25:
+2 |   val x : int @@ stateful
+                     ^^^^^^^^
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
 [%%expect.type {|
@@ -182,7 +211,9 @@ module type S = sig
   val x : int @@ yielding
 end
 [%%expect.warn {|
-File "_", line 1, characters 17-25:
+Line 2, characters 17-25:
+2 |   val x : int @@ yielding
+                     ^^^^^^^^
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
 [%%expect.type {|
@@ -194,9 +225,14 @@ module type S = sig
   val x : int @@ stateful yielding
 end
 [%%expect.warn {|
-File "_", line 1, characters 17-25:
+Line 2, characters 17-25:
+2 |   val x : int @@ stateful yielding
+                     ^^^^^^^^
 Warning 220 [redundant-modality]: This modality is redundant.
-File "_", line 1, characters 26-34:
+
+Line 2, characters 26-34:
+2 |   val x : int @@ stateful yielding
+                              ^^^^^^^^
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
 [%%expect.type {|
@@ -210,7 +246,9 @@ module type S = sig val x : int end
 (* Record field with two modalities on same axis *)
 type t = { x : int @@ portable nonportable }
 [%%expect.warn {|
-File "_", line 1, characters 31-42:
+Line 1, characters 31-42:
+1 | type t = { x : int @@ portable nonportable }
+                                   ^^^^^^^^^^^
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
 [%%expect.type {|
@@ -220,7 +258,9 @@ type t = { x : int; }
 (* Constructor argument with two modalities on same axis *)
 type t = Foo of int @@ portable nonportable
 [%%expect.warn {|
-File "_", line 1, characters 32-43:
+Line 1, characters 32-43:
+1 | type t = Foo of int @@ portable nonportable
+                                    ^^^^^^^^^^^
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
 [%%expect.type {|
@@ -236,7 +276,9 @@ module type S = sig
   val x : int @@ global aliased
 end
 [%%expect.warn {|
-File "_", line 1, characters 24-31:
+Line 2, characters 24-31:
+2 |   val x : int @@ global aliased
+                            ^^^^^^^
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
 [%%expect.type {|
@@ -248,7 +290,9 @@ module type S = sig
   val x : int @@ stateless portable
 end
 [%%expect.warn {|
-File "_", line 1, characters 27-35:
+Line 2, characters 27-35:
+2 |   val x : int @@ stateless portable
+                               ^^^^^^^^
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
 [%%expect.type {|
@@ -260,9 +304,14 @@ module type S = sig @@ global
   val x : int @@ global aliased
 end
 [%%expect.warn {|
-File "_", line 1, characters 17-23:
+Line 2, characters 17-23:
+2 |   val x : int @@ global aliased
+                     ^^^^^^
 Warning 220 [redundant-modality]: This modality is redundant.
-File "_", line 1, characters 24-31:
+
+Line 2, characters 24-31:
+2 |   val x : int @@ global aliased
+                            ^^^^^^^
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
 [%%expect.type {|
@@ -276,7 +325,9 @@ module type S = sig val x : int @@ global end
 (* Identity modality on with bounds is redundant *)
 type 'a t : immediate with 'a @@ nonportable
 [%%expect.warn {|
-File "_", line 1, characters 33-44:
+Line 1, characters 33-44:
+1 | type 'a t : immediate with 'a @@ nonportable
+                                     ^^^^^^^^^^^
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
 [%%expect.type {|
@@ -286,7 +337,9 @@ type 'a t : immediate with 'a
 (* Implied modality on with bounds is redundant *)
 type 'a t : immediate with 'a @@ global aliased
 [%%expect.warn {|
-File "_", line 1, characters 40-47:
+Line 1, characters 40-47:
+1 | type 'a t : immediate with 'a @@ global aliased
+                                            ^^^^^^^
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
 [%%expect.type {|
@@ -296,7 +349,9 @@ type 'a t : immediate with 'a @@ global
 (* Multiple with bounds, one redundant *)
 type ('a, 'b) t : immediate with 'a @@ stateful with 'b @@ aliased
 [%%expect.warn {|
-File "_", line 1, characters 39-47:
+Line 1, characters 39-47:
+1 | type ('a, 'b) t : immediate with 'a @@ stateful with 'b @@ aliased
+                                           ^^^^^^^^
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
 [%%expect.type {|

@@ -50,8 +50,10 @@ module Error1 = struct
   type t = { x : int [@atomic] }
 end
 [%%expect.error {|
-File "_", line 1, characters 13-30:
-Error: The label x must be mutable to be declared atomic.
+Line 2, characters 13-30:
+2 |   type t = { x : int [@atomic] }
+                 ^^^^^^^^^^^^^^^^^
+Error: The label "x" must be mutable to be declared atomic.
 |}]
 [%%expect.type {|
 |}];;
@@ -63,8 +65,10 @@ module Error2 = struct
   let f t = [%atomic.loc t]
 end
 [%%expect.error {|
-File "_", line 2, characters 12-27:
-Error: Invalid [%atomic.loc] payload, a record field access is expected.
+Line 3, characters 12-27:
+3 |   let f t = [%atomic.loc t]
+                ^^^^^^^^^^^^^^^
+Error: Invalid "[%atomic.loc]" payload, a record field access is expected.
 |}]
 [%%expect.type {|
 |}];;
@@ -76,8 +80,10 @@ module Error3 = struct
   let f t = [%atomic.loc t.x]
 end
 [%%expect.error {|
-File "_", line 2, characters 12-29:
-Error: The record field x is not atomic
+Line 3, characters 12-29:
+3 |   let f t = [%atomic.loc t.x]
+                ^^^^^^^^^^^^^^^^^
+Error: The record field "x" is not atomic
 |}]
 [%%expect.type {|
 |}];;
@@ -92,7 +98,10 @@ end : sig
   type t = { mutable x : int [@atomic] }
 end)
 [%%expect.error {|
-File "_", lines 1-2, characters 17-3:
+Lines 1-3, characters 17-3:
+1 | .................struct
+2 |   type t = { mutable x : int }
+3 | end......
 Error: Signature mismatch:
        Modules do not match:
          sig type t = { mutable x : int; } end
@@ -103,12 +112,10 @@ Error: Signature mismatch:
        is not included in
          type t = { mutable x : int [@atomic]; }
        Fields do not match:
-         mutable x : int;
+         "mutable x : int;"
        is not the same as:
-         mutable x : int [@atomic];
+         "mutable x : int [@atomic];"
        The second is atomic and the first is not.
-       File "<phrase_5>", line 4, characters 2-40: Expected declaration
-       File "<phrase_5>", line 1, characters 2-30: Actual declaration
 |}]
 [%%expect.type {|
 |}];;
@@ -120,7 +127,10 @@ end : sig
   type t = { mutable x : int }
 end)
 [%%expect.error {|
-File "_", lines 1-2, characters 17-3:
+Lines 1-3, characters 17-3:
+1 | .................struct
+2 |   type t = { mutable x : int [@atomic] }
+3 | end......
 Error: Signature mismatch:
        Modules do not match:
          sig type t = { mutable x : int [@atomic]; } end
@@ -131,12 +141,10 @@ Error: Signature mismatch:
        is not included in
          type t = { mutable x : int; }
        Fields do not match:
-         mutable x : int [@atomic];
+         "mutable x : int [@atomic];"
        is not the same as:
-         mutable x : int;
+         "mutable x : int;"
        The first is atomic and the second is not.
-       File "<phrase_6>", line 4, characters 2-30: Expected declaration
-       File "<phrase_6>", line 1, characters 2-40: Actual declaration
 |}]
 [%%expect.type {|
 |}];;
@@ -237,12 +245,18 @@ let wrong_loc (t: int64_u t) = match t with A r -> [%atomic.loc r.f]
 (* Using an atomic field of a record with variable representation *)
 type ('a : any) t = { a : 'a; mutable f: int [@atomic]}
 [%%expect.error {|
-File "_", line 1, characters 0-55:
-Error: Illegal shadowing of included type t/2 by t/1.
-File "_", line 1, characters 0-60:
-  Type t/2 came from this include.
-File "_", line 1, characters 4-17:
-  The value mixed_project has no valid type if t/2 is shadowed.
+Line 1, characters 0-55:
+1 | type ('a : any) t = { a : 'a; mutable f: int [@atomic]}
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Illegal shadowing of included type "t/2" by "t/1".
+Line 1, characters 0-60:
+1 | type ('a : any) t = A of { a : 'a; mutable f: int [@atomic]}
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Type "t/2" came from this include.
+Line 1, characters 4-17:
+1 | let mixed_project (t: int64_u t) = match t with A r -> r.f
+        ^^^^^^^^^^^^^
+  The value "mixed_project" has no valid type if "t/2" is shadowed.
 |}]
 [%%expect.type {|
 |}];;
@@ -299,7 +313,9 @@ module Float_records = struct
   let get v = v.y
 end
 [%%expect.warn {|
-File "_", line 2, characters 2-53:
+Line 3, characters 2-53:
+3 |   type t = { x : float; mutable y : float [@atomic] }
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 214 [atomic-float-record-boxed]: This record contains atomic float fields,
   which prevents the float record optimization.
   The fields of this record will be boxed instead of being
@@ -317,7 +333,12 @@ type all_atomic_floats = {
   mutable z : float [@atomic];
 }
 [%%expect.warn {|
-File "_", lines 1-4, characters 0-1:
+Lines 1-5, characters 0-1:
+1 | type all_atomic_floats = {
+2 |   mutable x : float [@atomic];
+3 |   mutable y : float [@atomic];
+4 |   mutable z : float [@atomic];
+5 | }
 Warning 214 [atomic-float-record-boxed]: This record contains atomic float fields,
   which prevents the float record optimization.
   The fields of this record will be boxed instead of being
@@ -334,7 +355,13 @@ type mixed_atomic_floats = {
   mutable d : float [@atomic];
 }
 [%%expect.warn {|
-File "_", lines 1-5, characters 0-1:
+Lines 1-6, characters 0-1:
+1 | type mixed_atomic_floats = {
+2 |   mutable a : float;
+3 |   mutable b : float [@atomic];
+4 |   mutable c : float;
+5 |   mutable d : float [@atomic];
+6 | }
 Warning 214 [atomic-float-record-boxed]: This record contains atomic float fields,
   which prevents the float record optimization.
   The fields of this record will be boxed instead of being
@@ -375,7 +402,10 @@ type single_atomic_float = {
   mutable value : float [@atomic];
 }
 [%%expect.warn {|
-File "_", lines 1-2, characters 0-1:
+Lines 1-3, characters 0-1:
+1 | type single_atomic_float = {
+2 |   mutable value : float [@atomic];
+3 | }
 Warning 214 [atomic-float-record-boxed]: This record contains atomic float fields,
   which prevents the float record optimization.
   The fields of this record will be boxed instead of being
@@ -391,7 +421,11 @@ type suppressed_atomic_float = {
   mutable y : float [@atomic];
 }
 [%%expect.warn {|
-File "_", lines 1-3, characters 0-1:
+Lines 1-4, characters 0-1:
+1 | type suppressed_atomic_float = {
+2 |   mutable x : float [@atomic];
+3 |   mutable y : float [@atomic];
+4 | }
 Warning 214 [atomic-float-record-boxed]: This record contains atomic float fields,
   which prevents the float record optimization.
   The fields of this record will be boxed instead of being
@@ -406,7 +440,10 @@ type not_suppressed_atomic_float = {
   mutable a : float [@atomic];
 }
 [%%expect.warn {|
-File "_", lines 1-2, characters 0-1:
+Lines 1-3, characters 0-1:
+1 | type not_suppressed_atomic_float = {
+2 |   mutable a : float [@atomic];
+3 | }
 Warning 214 [atomic-float-record-boxed]: This record contains atomic float fields,
   which prevents the float record optimization.
   The fields of this record will be boxed instead of being
@@ -433,8 +470,10 @@ module Pattern_matching = struct
   let forbidden { x; y } = x + y
 end
 [%%expect.error {|
-File "_", line 3, characters 16-24:
-Error: Atomic fields (here y) are forbidden in patterns,
+Line 4, characters 16-24:
+4 |   let forbidden { x; y } = x + y
+                    ^^^^^^^^
+Error: Atomic fields (here "y") are forbidden in patterns,
        as it is difficult to reason about when the atomic read
        will happen during pattern matching: the field may be read
        zero, one or several times depending on the patterns around it.
@@ -453,10 +492,12 @@ module Pattern_matching_wildcard = struct
   let also_allowed { x; _ } = x
 end
 [%%expect.warn {|
-File "_", line 4, characters 14-19:
+Line 5, characters 14-19:
+5 |   let warning { x } = x
+                  ^^^^^
 Warning 9 [missing-record-field-pattern]: the following labels are not bound
-  in this record pattern: y.
-  Either bind these labels explicitly or add ; _ to the pattern.
+  in this record pattern: "y".
+  Either bind these labels explicitly or add "; _" to the pattern.
 |}]
 [%%expect.type {|
 |}]
@@ -469,10 +510,12 @@ module Functional_update_error = struct
   let forbidden t = { t with x = 42 }
 end
 [%%expect.error {|
-File "_", line 4, characters 22-23:
-Error: Functional updates that implicitly read atomic fields (here y)
+Line 5, characters 22-23:
+5 |   let forbidden t = { t with x = 42 }
+                          ^
+Error: Functional updates that implicitly read atomic fields (here "y")
        are forbidden. Hint: if you intend to copy the value
-       of an atomic field, do so explicitly: { t with y = t.y }
+       of an atomic field, do so explicitly: "{ t with y = t.y }"
 |}]
 [%%expect.type {|
 |}]
@@ -503,10 +546,12 @@ module Functional_update_multi_error = struct
   let forbidden t = { t with y = 42 } (* implicit atomic load of z *)
 end
 [%%expect.error {|
-File "_", line 3, characters 22-23:
-Error: Functional updates that implicitly read atomic fields (here z)
+Line 4, characters 22-23:
+4 |   let forbidden t = { t with y = 42 } (* implicit atomic load of z *)
+                          ^
+Error: Functional updates that implicitly read atomic fields (here "z")
        are forbidden. Hint: if you intend to copy the value
-       of an atomic field, do so explicitly: { t with z = t.z }
+       of an atomic field, do so explicitly: "{ t with z = t.z }"
 |}]
 [%%expect.type {|
 |}]
@@ -601,7 +646,9 @@ module Non_value_atomic = struct
 end
 
 [%%expect.error {|
-File "_", line 2, characters 4-45:
+Line 3, characters 4-45:
+3 |     mutable field : #(int * float#) [@atomic]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Atomic record fields must have layout value.
 |}]
 [%%expect.type {|
@@ -618,7 +665,9 @@ module Non_value_atomic_rec = struct
 end
 
 [%%expect.error {|
-File "_", line 2, characters 4-31:
+Line 3, characters 4-31:
+3 |     mutable field : u [@atomic]
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Atomic record fields must have layout value.
 |}]
 [%%expect.type {|
@@ -629,7 +678,9 @@ type t = { mutable f : float# [@atomic] }
 end
 
 [%%expect.error {|
-File "_", line 1, characters 11-39:
+Line 2, characters 11-39:
+2 | type t = { mutable f : float# [@atomic] }
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Atomic record fields must have layout value.
 |}]
 [%%expect.type {|
@@ -640,7 +691,9 @@ module Non_value_atomic_single_bits32 = struct
 end
 
 [%%expect.error {|
-File "_", line 1, characters 13-42:
+Line 2, characters 13-42:
+2 |   type t = { mutable f : int32_u [@atomic] }
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Atomic record fields must have layout value.
 |}]
 [%%expect.type {|
@@ -651,7 +704,9 @@ module Inline_record_non_value_atomic = struct
 end
 
 [%%expect.error {|
-File "_", line 1, characters 18-46:
+Line 2, characters 18-46:
+2 |   type t = A of { mutable f : float# [@atomic] }
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Atomic record fields must have layout value.
 |}]
 [%%expect.type {|

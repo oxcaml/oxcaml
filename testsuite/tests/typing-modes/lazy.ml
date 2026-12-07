@@ -12,9 +12,11 @@ don't support allocating lazy values on the stack. *)
 let foo () =
     lazy (let x @ local = "hello" in x)
 [%%expect.error {|
-File "_", line 1, characters 37-38:
-Error: This value is local
-       but is expected to be global
+Line 2, characters 37-38:
+2 |     lazy (let x @ local = "hello" in x)
+                                         ^
+Error: This value is "local"
+       but is expected to be "global"
          because it is a lazy expression and thus needs to be allocated on the heap.
 |}]
 [%%expect.type {|
@@ -23,11 +25,13 @@ Error: This value is local
 let foo (x @ local) =
     lazy (let _ = x in ())
 [%%expect.error {|
-File "_", line 1, characters 18-19:
-Error: The value x is local to the parent region
-       but is expected to be global
-         because it is used inside the lazy expression at file "<phrase_2>", line 1, characters 4-26
-         which is expected to be global
+Line 2, characters 18-19:
+2 |     lazy (let _ = x in ())
+                      ^
+Error: The value "x" is "local" to the parent region
+       but is expected to be "global"
+         because it is used inside the lazy expression at line 2, characters 4-26
+         which is expected to be "global"
          because lazy expressions always need to be allocated on the heap.
 |}]
 [%%expect.type {|
@@ -37,11 +41,13 @@ Error: The value x is local to the parent region
 let foo (x @ yielding) =
     lazy (let _ = x in ())
 [%%expect.error {|
-File "_", line 1, characters 18-19:
-Error: The value x is yielding
-       but is expected to be unyielding
-         because it is used inside the lazy expression at file "<phrase_3>", line 1, characters 4-26
-         which is expected to be unyielding
+Line 2, characters 18-19:
+2 |     lazy (let _ = x in ())
+                      ^
+Error: The value "x" is "yielding"
+       but is expected to be "unyielding"
+         because it is used inside the lazy expression at line 2, characters 4-26
+         which is expected to be "unyielding"
          because lazy expressions always need to be allocated on the heap.
 |}]
 [%%expect.type {|
@@ -67,8 +73,10 @@ let foo () =
     let l = lazy (let x @ nonportable = fun x -> x in x) in
     use_portable l
 [%%expect.error {|
-File "_", line 2, characters 17-18:
-Error: This value is nonportable but is expected to be portable.
+Line 3, characters 17-18:
+3 |     use_portable l
+                     ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -77,8 +85,10 @@ let foo () =
     let l = lazy (let x @ shareable = fun x -> x in x) in
     use_portable l
 [%%expect.error {|
-File "_", line 2, characters 17-18:
-Error: This value is shareable but is expected to be portable.
+Line 3, characters 17-18:
+3 |     use_portable l
+                     ^
+Error: This value is "shareable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -87,8 +97,10 @@ let foo () =
     let l = lazy (let x @ corruptible = fun x -> x in x) in
     use_portable l
 [%%expect.error {|
-File "_", line 2, characters 17-18:
-Error: This value is corruptible but is expected to be portable.
+Line 3, characters 17-18:
+3 |     use_portable l
+                     ^
+Error: This value is "corruptible" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -158,8 +170,10 @@ let foo (x @ shareable) =
     match x with
     | lazy r -> use_portable x
 [%%expect.error {|
-File "_", line 2, characters 29-30:
-Error: This value is shareable but is expected to be portable.
+Line 3, characters 29-30:
+3 |     | lazy r -> use_portable x
+                                 ^
+Error: This value is "shareable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -169,8 +183,10 @@ let foo (x @ corruptible) =
     match x with
     | lazy r -> use_portable x
 [%%expect.error {|
-File "_", line 2, characters 29-30:
-Error: This value is corruptible but is expected to be portable.
+Line 3, characters 29-30:
+3 |     | lazy r -> use_portable x
+                                 ^
+Error: This value is "corruptible" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -180,8 +196,10 @@ let foo (x @ nonportable) =
     match x with
     | lazy r -> use_portable x
 [%%expect.error {|
-File "_", line 2, characters 29-30:
-Error: This value is nonportable but is expected to be portable.
+Line 3, characters 29-30:
+3 |     | lazy r -> use_portable x
+                                 ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -192,9 +210,11 @@ let foo (x @ contended) =
     match x with
     | lazy _ -> ()
 [%%expect.error {|
-File "_", line 2, characters 6-12:
-Error: This value is contended
-       but is expected to be uncontended
+Line 3, characters 6-12:
+3 |     | lazy _ -> ()
+          ^^^^^^
+Error: This value is "contended"
+       but is expected to be "uncontended"
          because it is a lazy value being forced.
 |}]
 [%%expect.type {|
@@ -205,9 +225,11 @@ let foo (x @ shared) =
     match x with
     | lazy _ -> ()
 [%%expect.error {|
-File "_", line 2, characters 6-12:
-Error: This value is shared
-       but is expected to be uncontended
+Line 3, characters 6-12:
+3 |     | lazy _ -> ()
+          ^^^^^^
+Error: This value is "shared"
+       but is expected to be "uncontended"
          because it is a lazy value being forced.
 |}]
 [%%expect.type {|
@@ -218,9 +240,11 @@ let foo (x @ corrupted) =
     match x with
     | lazy _ -> ()
 [%%expect.error {|
-File "_", line 2, characters 6-12:
-Error: This value is corrupted
-       but is expected to be uncontended
+Line 3, characters 6-12:
+3 |     | lazy _ -> ()
+          ^^^^^^
+Error: This value is "corrupted"
+       but is expected to be "uncontended"
          because it is a lazy value being forced.
 |}]
 [%%expect.type {|

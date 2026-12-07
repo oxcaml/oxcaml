@@ -15,7 +15,9 @@
 
 type t : value mod portable nonportable
 [%%expect.error {|
-File "_", line 1, characters 28-39:
+Line 1, characters 28-39:
+1 | type t : value mod portable nonportable
+                                ^^^^^^^^^^^
 Error: The portability axis has already been specified.
 |}]
 [%%expect.type {|
@@ -23,7 +25,9 @@ Error: The portability axis has already been specified.
 
 type t : value mod contended uncontended
 [%%expect.error {|
-File "_", line 1, characters 29-40:
+Line 1, characters 29-40:
+1 | type t : value mod contended uncontended
+                                 ^^^^^^^^^^^
 Error: The contention axis has already been specified.
 |}]
 [%%expect.type {|
@@ -31,7 +35,9 @@ Error: The contention axis has already been specified.
 
 type t : value mod portable shareable
 [%%expect.error {|
-File "_", line 1, characters 28-37:
+Line 1, characters 28-37:
+1 | type t : value mod portable shareable
+                                ^^^^^^^^^
 Error: The portability axis has already been specified.
 |}]
 [%%expect.type {|
@@ -39,7 +45,9 @@ Error: The portability axis has already been specified.
 
 type t : value mod static static
 [%%expect.error {|
-File "_", line 1, characters 26-32:
+Line 1, characters 26-32:
+1 | type t : value mod static static
+                              ^^^^^^
 Error: The staticity axis has already been specified.
 |}]
 [%%expect.type {|
@@ -51,9 +59,11 @@ Error: The staticity axis has already been specified.
 
 type t : value mod local
 [%%expect.warn {|
-File "_", line 1, characters 19-24:
+Line 1, characters 19-24:
+1 | type t : value mod local
+                       ^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because local is the default bound on its axis, so it has no effect.
+  because "local" is the default bound on its axis, so it has no effect.
 |}]
 [%%expect.type {|
 type t
@@ -61,9 +71,11 @@ type t
 
 type t : value mod unique
 [%%expect.warn {|
-File "_", line 1, characters 19-25:
+Line 1, characters 19-25:
+1 | type t : value mod unique
+                       ^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because unique is the default bound on its axis, so it has no effect.
+  because "unique" is the default bound on its axis, so it has no effect.
 |}]
 [%%expect.type {|
 type t
@@ -71,9 +83,11 @@ type t
 
 type t : value mod uncontended
 [%%expect.warn {|
-File "_", line 1, characters 19-30:
+Line 1, characters 19-30:
+1 | type t : value mod uncontended
+                       ^^^^^^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because uncontended is the default bound on its axis, so it has no effect.
+  because "uncontended" is the default bound on its axis, so it has no effect.
 |}]
 [%%expect.type {|
 type t
@@ -81,9 +95,11 @@ type t
 
 type t : value mod internal
 [%%expect.warn {|
-File "_", line 1, characters 19-27:
+Line 1, characters 19-27:
+1 | type t : value mod internal
+                       ^^^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because internal is the default bound on its axis, so it has no effect.
+  because "internal" is the default bound on its axis, so it has no effect.
 |}]
 [%%expect.type {|
 type t
@@ -91,9 +107,11 @@ type t
 
 type t : value mod static
 [%%expect.warn {|
-File "_", line 1, characters 19-25:
+Line 1, characters 19-25:
+1 | type t : value mod static
+                       ^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because static is the default bound on its axis, so it has no effect.
+  because "static" is the default bound on its axis, so it has no effect.
 |}]
 [%%expect.type {|
 type t
@@ -105,9 +123,11 @@ type t
 
 type t : value mod global aliased
 [%%expect.warn {|
-File "_", line 1, characters 26-33:
+Line 1, characters 26-33:
+1 | type t : value mod global aliased
+                              ^^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because it is implied by global.
+  because it is implied by "global".
 |}]
 [%%expect.type {|
 type t : value mod global
@@ -115,9 +135,11 @@ type t : value mod global
 
 type t : value mod aliased global
 [%%expect.warn {|
-File "_", line 1, characters 19-26:
+Line 1, characters 19-26:
+1 | type t : value mod aliased global
+                       ^^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because it is implied by global.
+  because it is implied by "global".
 |}]
 [%%expect.type {|
 type t : value mod global
@@ -125,9 +147,11 @@ type t : value mod global
 
 type t : value mod stateless portable
 [%%expect.warn {|
-File "_", line 1, characters 29-37:
+Line 1, characters 29-37:
+1 | type t : value mod stateless portable
+                                 ^^^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because it is implied by stateless.
+  because it is implied by "stateless".
 |}]
 [%%expect.type {|
 type t : value mod stateless
@@ -135,9 +159,11 @@ type t : value mod stateless
 
 type t : value mod portable stateless
 [%%expect.warn {|
-File "_", line 1, characters 19-27:
+Line 1, characters 19-27:
+1 | type t : value mod portable stateless
+                       ^^^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because it is implied by stateless.
+  because it is implied by "stateless".
 |}]
 [%%expect.type {|
 type t : value mod stateless
@@ -145,9 +171,11 @@ type t : value mod stateless
 
 type t : value mod immutable contended
 [%%expect.warn {|
-File "_", line 1, characters 29-38:
+Line 1, characters 29-38:
+1 | type t : value mod immutable contended
+                                 ^^^^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because it is implied by immutable.
+  because it is implied by "immutable".
 |}]
 [%%expect.type {|
 type t : value mod immutable
@@ -155,9 +183,11 @@ type t : value mod immutable
 
 type t : value mod contended immutable
 [%%expect.warn {|
-File "_", line 1, characters 19-28:
+Line 1, characters 19-28:
+1 | type t : value mod contended immutable
+                       ^^^^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because it is implied by immutable.
+  because it is implied by "immutable".
 |}]
 [%%expect.type {|
 type t : value mod immutable
@@ -169,16 +199,20 @@ type t : value mod immutable
 
 type t : value mod global unique
 [%%expect.error {|
-File "_", line 1, characters 19-32:
-Error: The modifier global can't be used together with unique
+Line 1, characters 19-32:
+1 | type t : value mod global unique
+                       ^^^^^^^^^^^^^
+Error: The modifier "global" can't be used together with "unique"
 |}]
 [%%expect.type {|
 |}]
 
 type t : value mod unique global
 [%%expect.error {|
-File "_", line 1, characters 19-32:
-Error: The modifier global can't be used together with unique
+Line 1, characters 19-32:
+1 | type t : value mod unique global
+                       ^^^^^^^^^^^^^
+Error: The modifier "global" can't be used together with "unique"
 |}]
 [%%expect.type {|
 |}]
@@ -196,7 +230,9 @@ type t : value mod everything
 
 type t : value mod everything portable
 [%%expect.error {|
-File "_", line 1, characters 30-38:
+Line 1, characters 30-38:
+1 | type t : value mod everything portable
+                                  ^^^^^^^^
 Error: The portability axis has already been specified.
 |}]
 [%%expect.type {|
@@ -204,7 +240,9 @@ Error: The portability axis has already been specified.
 
 type t : value mod portable everything
 [%%expect.error {|
-File "_", line 1, characters 28-38:
+Line 1, characters 28-38:
+1 | type t : value mod portable everything
+                                ^^^^^^^^^^
 Error: The portability axis has already been specified.
 |}]
 [%%expect.type {|
@@ -214,7 +252,9 @@ Error: The portability axis has already been specified.
 
 type t : value mod everything external_
 [%%expect.error {|
-File "_", line 1, characters 30-39:
+Line 1, characters 30-39:
+1 | type t : value mod everything external_
+                                  ^^^^^^^^^
 Error: The externality axis has already been specified.
 |}]
 [%%expect.type {|
@@ -222,7 +262,9 @@ Error: The externality axis has already been specified.
 
 type t : value mod external_ everything
 [%%expect.error {|
-File "_", line 1, characters 29-39:
+Line 1, characters 29-39:
+1 | type t : value mod external_ everything
+                                 ^^^^^^^^^^
 Error: The externality axis has already been specified.
 |}]
 [%%expect.type {|
@@ -230,7 +272,9 @@ Error: The externality axis has already been specified.
 
 type t : value mod everything everything
 [%%expect.error {|
-File "_", line 1, characters 30-40:
+Line 1, characters 30-40:
+1 | type t : value mod everything everything
+                                  ^^^^^^^^^^
 Error: The externality axis has already been specified.
 |}]
 [%%expect.type {|
@@ -241,9 +285,11 @@ Error: The externality axis has already been specified.
 
 type t : value mod everything static
 [%%expect.warn {|
-File "_", line 1, characters 30-36:
+Line 1, characters 30-36:
+1 | type t : value mod everything static
+                                  ^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because static is the default bound on its axis, so it has no effect.
+  because "static" is the default bound on its axis, so it has no effect.
 |}]
 [%%expect.type {|
 type t : value mod everything
@@ -251,9 +297,11 @@ type t : value mod everything
 
 type t : value mod static everything
 [%%expect.warn {|
-File "_", line 1, characters 19-25:
+Line 1, characters 19-25:
+1 | type t : value mod static everything
+                       ^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because static is the default bound on its axis, so it has no effect.
+  because "static" is the default bound on its axis, so it has no effect.
 |}]
 [%%expect.type {|
 type t : value mod everything
@@ -272,7 +320,9 @@ type t : (value mod everything) non_float
 
 type t : value mod external_ external64
 [%%expect.error {|
-File "_", line 1, characters 29-39:
+Line 1, characters 29-39:
+1 | type t : value mod external_ external64
+                                 ^^^^^^^^^^
 Error: The externality axis has already been specified.
 |}]
 [%%expect.type {|
@@ -316,9 +366,11 @@ type t : abstract mod portable
 
 type t : immediate non_pointer
 [%%expect.warn {|
-File "_", line 1, characters 19-30:
+Line 1, characters 19-30:
+1 | type t : immediate non_pointer
+                       ^^^^^^^^^^^
 Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
-  is already implied by the kind immediate.
+  is already implied by the kind "immediate".
 |}]
 [%%expect.type {|
 type t : immediate

@@ -46,9 +46,11 @@ module type Reject1 = sig
   module M := Funct(M)
 end;;
 [%%expect.error {|
-File "_", line 1, characters 14-22:
-Error: Unbound module Funct
-Hint:    Did you mean Fun?
+Line 2, characters 14-22:
+2 |   module M := Funct(M)
+                  ^^^^^^^^
+Error: Unbound module "Funct"
+Hint:    Did you mean "Fun"?
 |}]
 [%%expect.type {|
 |}]
@@ -57,8 +59,10 @@ module type Reject2 = sig
   module M := F(N)
 end;;
 [%%expect.error {|
-File "_", line 1, characters 16-17:
-Error: Unbound module N
+Line 2, characters 16-17:
+2 |   module M := F(N)
+                    ^
+Error: Unbound module "N"
 |}]
 [%%expect.type {|
 |}]
@@ -67,8 +71,10 @@ module type Reject3 = sig
   type t := u
 end;;
 [%%expect.error {|
-File "_", line 1, characters 12-13:
-Error: Unbound type constructor u
+Line 2, characters 12-13:
+2 |   type t := u
+                ^
+Error: Unbound type constructor "u"
 |}]
 [%%expect.type {|
 |}]
@@ -77,8 +83,10 @@ module type RejectRec = sig
   type t := [ `Foo of t | `Nil ]
 end;;
 [%%expect.error {|
-File "_", line 1, characters 22-23:
-Error: Unbound type constructor t
+Line 2, characters 22-23:
+2 |   type t := [ `Foo of t | `Nil ]
+                          ^
+Error: Unbound type constructor "t"
 |}]
 [%%expect.type {|
 |}]
@@ -96,8 +104,10 @@ module type RejectAnd = sig
   and u := t * int
 end;;
 [%%expect.error {|
-File "_", line 2, characters 11-12:
-Error: Unbound type constructor t
+Line 3, characters 11-12:
+3 |   and u := t * int
+               ^
+Error: Unbound type constructor "t"
 |}]
 [%%expect.type {|
 |}]
@@ -112,9 +122,11 @@ module type S = sig
   val x : string bar t
 end
 [%%expect.error {|
-File "_", line 1, characters 2-26:
-Error: Destructive substitutions are not supported for constrained 
-       types (other than when replacing a type constructor with 
+Line 2, characters 2-26:
+2 |   type 'a t := 'a s * bool
+      ^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Destructive substitutions are not supported for constrained
+       types (other than when replacing a type constructor with
        a type constructor with the same arguments).
 |}]
 [%%expect.type {|

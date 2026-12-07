@@ -9,9 +9,11 @@ let f x =
 ;;
 
 [%%expect.error {|
-File "_", line 3, characters 14-15:
+Line 4, characters 14-15:
+4 |   | exception _ -> .
+                  ^
 Error: This match case could not be refuted.
-       Here is an example of a value that would reach it: _
+       Here is an example of a value that would reach it: "_"
 |}]
 [%%expect.type {|
 |}]
@@ -24,9 +26,11 @@ let f x =
 ;;
 
 [%%expect.error {|
-File "_", line 3, characters 21-22:
+Line 4, characters 21-22:
+4 |   | None | exception _ -> .
+                         ^
 Error: This match case could not be refuted.
-       Here is an example of a value that would reach it: _
+       Here is an example of a value that would reach it: "_"
 |}]
 [%%expect.type {|
 |}]
@@ -41,9 +45,11 @@ let f x =
 
 
 [%%expect.error {|
-File "_", line 3, characters 14-23:
+Line 4, characters 14-23:
+4 |   | exception Not_found | None -> .
+                  ^^^^^^^^^
 Error: This match case could not be refuted.
-       Here is an example of a value that would reach it: Not_found
+       Here is an example of a value that would reach it: "Not_found"
 |}]
 [%%expect.type {|
 |}]

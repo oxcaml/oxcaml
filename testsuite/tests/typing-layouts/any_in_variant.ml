@@ -18,7 +18,9 @@ val to_option : 'a t -> 'a option
 let is_yeah (type a : any) (t : a t) =
   match t with Yeah _ -> true | Nope -> false
 [%%expect.error {|
-File "_", line 1, characters 20-21:
+Line 2, characters 20-21:
+2 |   match t with Yeah _ -> true | Nope -> false
+                        ^
 Error: Constructor arguments being projected must be representable.
        The layout of a is any
          because of the annotation on the abstract type declaration for a.
@@ -168,7 +170,14 @@ end
 
 (* CR rtjoa for lmaurer: tweaked this wording *)
 [%%expect.error {|
-File "_", lines 11-17, characters 8-5:
+Lines 12-18, characters 8-5:
+12 | ........struct
+13 |     type v = unit#
+14 |     (* inside the module, [A] is an immediate *)
+15 |     type t = A of v [@immediate_all_void_constructor] | B
+16 |     let a = A #()
+17 |     let expose = T
+18 |   end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -189,14 +198,12 @@ Error: Signature mismatch:
        is not included in
          type t = A of v | B
        Constructors do not match:
-         A of v
+         "A of v"
        is not the same as:
-         A of v
+         "A of v"
        The first has a fixed representation and the second doesn't.
        Hint: Is there a type that has a representable layout in the first
          but has layout any in the second?
-       File "<phrase_24>", line 7, characters 4-23: Expected declaration
-       File "<phrase_24>", line 14, characters 4-57: Actual declaration
 |}]
 [%%expect.type {|
 |}]

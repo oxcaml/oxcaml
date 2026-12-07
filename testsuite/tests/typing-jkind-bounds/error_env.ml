@@ -11,15 +11,17 @@ let f a b (g : int -> int) =
   let x = (a, b, g) in
   require_portable x
 [%%expect.error {|
-File "_", line 2, characters 19-20:
-Error: The value x has type 'a * 'b * (int -> int)
-       but an expression was expected of type ('c : value mod portable)
-       The kind of 'a * 'b * (int -> int) is 
+Line 3, characters 19-20:
+3 |   require_portable x
+                       ^
+Error: The value "x" has type "'a * 'b * (int -> int)"
+       but an expression was expected of type "('c : value mod portable)"
+       The kind of 'a * 'b * (int -> int) is
            value non_float mod immutable with 'a with 'b
          because it's a tuple type.
-       But the kind of 'a * 'b * (int -> int) must be a subkind of 
+       But the kind of 'a * 'b * (int -> int) must be a subkind of
            value mod portable
-         because of the definition of require_portable at file "<phrase_0>", line 1, characters 21-56.
+         because of the definition of require_portable at line 1, characters 21-56.
 |}]
 [%%expect.type {|
 |}]
@@ -28,10 +30,12 @@ let f a b c d e (g : int -> int) =
   let x = (a, b, c, d, e, g) in
   require_portable x
 [%%expect.error {|
-File "_", line 2, characters 19-20:
-Error: The value x has type 'a * 'b * 'c * 'd * 'e * (int -> int)
-       but an expression was expected of type ('f : value mod portable)
-       The kind of 'a * 'b * 'c * 'd * 'e * (int -> int) is 
+Line 3, characters 19-20:
+3 |   require_portable x
+                       ^
+Error: The value "x" has type "'a * 'b * 'c * 'd * 'e * (int -> int)"
+       but an expression was expected of type "('f : value mod portable)"
+       The kind of 'a * 'b * 'c * 'd * 'e * (int -> int) is
            value non_float
              mod immutable
              with 'a
@@ -42,7 +46,7 @@ Error: The value x has type 'a * 'b * 'c * 'd * 'e * (int -> int)
          because it's a tuple type.
        But the kind of 'a * 'b * 'c * 'd * 'e * (int -> int) must be a subkind of
          value mod portable
-         because of the definition of require_portable at file "<phrase_0>", line 1, characters 21-56.
+         because of the definition of require_portable at line 1, characters 21-56.
 |}]
 [%%expect.type {|
 |}]
@@ -51,15 +55,17 @@ let f a b c d (g : int -> int) =
   let x = ((a, b), (c, d), g) in
   require_portable x
 [%%expect.error {|
-File "_", line 2, characters 19-20:
-Error: The value x has type ('a * 'b) * ('c * 'd) * (int -> int)
-       but an expression was expected of type ('e : value mod portable)
-       The kind of ('a * 'b) * ('c * 'd) * (int -> int) is 
+Line 3, characters 19-20:
+3 |   require_portable x
+                       ^
+Error: The value "x" has type "('a * 'b) * ('c * 'd) * (int -> int)"
+       but an expression was expected of type "('e : value mod portable)"
+       The kind of ('a * 'b) * ('c * 'd) * (int -> int) is
            value non_float mod immutable with 'a with 'b with 'c with 'd
          because it's a tuple type.
        But the kind of ('a * 'b) * ('c * 'd) * (int -> int) must be a subkind of
          value mod portable
-         because of the definition of require_portable at file "<phrase_0>", line 1, characters 21-56.
+         because of the definition of require_portable at line 1, characters 21-56.
 |}]
 [%%expect.type {|
 |}]
@@ -69,15 +75,17 @@ let f a b (g : int -> int) =
   let x = (a, b, g) in
   require_portable x
 [%%expect.error {|
-File "_", line 2, characters 19-20:
-Error: The value x has type 'a * 'b * (int -> int)
-       but an expression was expected of type ('c : value mod portable)
-       The kind of 'a * 'b * (int -> int) is 
+Line 3, characters 19-20:
+3 |   require_portable x
+                       ^
+Error: The value "x" has type "'a * 'b * (int -> int)"
+       but an expression was expected of type "('c : value mod portable)"
+       The kind of 'a * 'b * (int -> int) is
            value non_float mod immutable with 'a with 'b
          because it's a tuple type.
-       But the kind of 'a * 'b * (int -> int) must be a subkind of 
+       But the kind of 'a * 'b * (int -> int) must be a subkind of
            value mod portable
-         because of the definition of require_portable at file "<phrase_0>", line 1, characters 21-56.
+         because of the definition of require_portable at line 1, characters 21-56.
 |}]
 [%%expect.type {|
 |}]
@@ -87,15 +95,17 @@ let f a b (g : int -> int) =
   let x = (a, b, g) in
   require_portable x
 [%%expect.error {|
-File "_", line 2, characters 19-20:
-Error: The value x has type 'a * 'b * (int -> int)
-       but an expression was expected of type ('c : value mod portable)
-       The kind of 'a * 'b * (int -> int) is 
+Line 3, characters 19-20:
+3 |   require_portable x
+                       ^
+Error: The value "x" has type "'a * 'b * (int -> int)"
+       but an expression was expected of type "('c : value mod portable)"
+       The kind of 'a * 'b * (int -> int) is
            value non_float mod immutable with 'a with 'b
          because it's a tuple type.
-       But the kind of 'a * 'b * (int -> int) must be a subkind of 
+       But the kind of 'a * 'b * (int -> int) must be a subkind of
            value mod portable
-         because of the definition of require_portable at file "<phrase_0>", line 1, characters 21-56.
+         because of the definition of require_portable at line 1, characters 21-56.
 |}]
 [%%expect.type {|
 |}]
@@ -104,15 +114,17 @@ let f (a : _ list) (b : _ option) (g : int -> int) =
   let x = (a, b, g) in
   require_portable x
 [%%expect.error {|
-File "_", line 2, characters 19-20:
-Error: The value x has type 'a list * 'b option * (int -> int)
-       but an expression was expected of type ('c : value mod portable)
-       The kind of 'a list * 'b option * (int -> int) is 
+Line 3, characters 19-20:
+3 |   require_portable x
+                       ^
+Error: The value "x" has type "'a list * 'b option * (int -> int)"
+       but an expression was expected of type "('c : value mod portable)"
+       The kind of 'a list * 'b option * (int -> int) is
            value non_float mod immutable with 'a with 'b
          because it's a tuple type.
        But the kind of 'a list * 'b option * (int -> int) must be a subkind of
          value mod portable
-         because of the definition of require_portable at file "<phrase_0>", line 1, characters 21-56.
+         because of the definition of require_portable at line 1, characters 21-56.
 |}]
 [%%expect.type {|
 |}]
@@ -125,14 +137,16 @@ let f (a : _ t_no_bound) (b : _ t_with_bound) (g : int -> int) =
 (* CR layouts: in the non-principal case, the jkind should be [with 'b] rather
    than [with 'a]. Internal ticket 6133. *)
 [%%expect.error {|
-File "_", line 1, characters 30-31:
-Error: The value g has type int -> int but an expression was expected of type
-         ('a : value_or_null mod portable)
+Line 2, characters 30-31:
+2 |   require_portable (id (a, b, g))
+                                  ^
+Error: The value "g" has type "int -> int" but an expression was expected of type
+         "('a : value_or_null mod portable)"
        The kind of int -> int is value non_float mod aliased immutable
          because it's a function type.
-       But the kind of int -> int must be a subkind of 
+       But the kind of int -> int must be a subkind of
            value_or_null mod portable
-         because of the definition of require_portable at file "<phrase_0>", line 1, characters 21-56.
+         because of the definition of require_portable at line 1, characters 21-56.
 |}]
 [%%expect.type {|
 |}]

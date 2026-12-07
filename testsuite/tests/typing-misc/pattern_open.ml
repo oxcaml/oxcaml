@@ -174,24 +174,30 @@ module S :
 let test_separation = function
   | S.(Sep), (S.(Sep,Sep), Sep) -> ();;
 [%%expect.error {|
-File "_", line 1, characters 27-30:
-Error: Unbound constructor Sep
+Line 2, characters 27-30:
+2 |   | S.(Sep), (S.(Sep,Sep), Sep) -> ();;
+                               ^^^
+Error: Unbound constructor "Sep"
 |}]
 [%%expect.type {|
 |}]
 let test_separation_2 = function
   | S.(Ex(a,b)), Ex(c,d) -> ();;
 [%%expect.error {|
-File "_", line 1, characters 17-19:
-Error: Unbound constructor Ex
+Line 2, characters 17-19:
+2 |   | S.(Ex(a,b)), Ex(c,d) -> ();;
+                     ^^
+Error: Unbound constructor "Ex"
 |}]
 [%%expect.type {|
 |}]
 let test_separation_3 = function
   | S.(Sep) -> s;;
 [%%expect.error {|
-File "_", line 1, characters 15-16:
-Error: Unbound value s
+Line 2, characters 15-16:
+2 |   | S.(Sep) -> s;;
+                   ^
+Error: Unbound value "s"
 |}]
 [%%expect.type {|
 |}]

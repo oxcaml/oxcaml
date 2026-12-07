@@ -20,15 +20,17 @@ end;;
 let f : (M.s, [`A | `B]) t -> string = function
   | Any -> "Any"
 [%%expect.warn {|
-File "_", line 1, characters 39-16:
+Lines 1-2, characters 39-16:
+1 | .......................................function
+2 |   | Any -> "Any"
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: Eq
+  Here is an example of a case that is not matched: "Eq"
 |}]
 ;;
 
 let () = print_endline (f M.eq) ;;
 [%%expect.output {|
-Fatal error: exception Match_failure("<phrase_2>", 0, 39)
+Fatal error: exception Match_failure("", 1, 39)
 [Process exit 2]
 |}]
 [%%expect.type {|
@@ -49,9 +51,11 @@ let f : (N.s, <a : int; b : bool>) t -> string = function
   | Any -> "Any"
 ;;
 [%%expect.warn {|
-File "_", line 1, characters 49-16:
+Lines 1-2, characters 49-16:
+1 | .................................................function
+2 |   | Any -> "Any"
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: Eq
+  Here is an example of a case that is not matched: "Eq"
 |}]
 [%%expect.type {|
 val f : (N.s, < a : int; b : bool >) t -> string

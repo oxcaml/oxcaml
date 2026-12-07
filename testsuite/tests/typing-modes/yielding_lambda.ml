@@ -115,18 +115,22 @@ let () =
     match lazy_val with
     | lazy n -> assert (n = 4))
 [%%expect.error {|
-File "_", line 3, characters 25-33:
-Error: The value do_yield is yielding
-         because it closes over the value y at file "<phrase_10>", line 2, characters 28-29
-         which is yielding.
-       However, the value do_yield highlighted is expected to be unyielding
-         because it is used inside the lazy expression at file "<phrase_10>", line 3, characters 19-44
-         which is expected to be unyielding
+Line 4, characters 25-33:
+4 |     let lazy_val = lazy (do_yield (); 2 + 2) in
+                             ^^^^^^^^
+Error: The value "do_yield" is "yielding"
+         because it closes over the value "y" at line 3, characters 28-29
+         which is "yielding".
+       However, the value "do_yield" highlighted is expected to be "unyielding"
+         because it is used inside the lazy expression at line 4, characters 19-44
+         which is expected to be "unyielding"
          because lazy expressions always need to be allocated on the heap.
 |}]
 [%%expect.warn {|
-File "_", line 3, characters 8-16:
-Warning 26 [unused-var]: unused variable lazy_val.
+Line 4, characters 8-16:
+4 |     let lazy_val = lazy (do_yield (); 2 + 2) in
+            ^^^^^^^^
+Warning 26 [unused-var]: unused variable "lazy_val".
 |}]
 [%%expect.type {|
 |}]
@@ -319,19 +323,19 @@ let () =
     let module R = Uf (struct let f () = yield y end) in
     R.g ())
 [%%expect.error {|
-File "_", line 2, characters 19-53:
+Line 3, characters 19-53:
+3 |     let module R = Uf (struct let f () = yield y end) in
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Modules do not match: sig val f : unit -> unit end @ yielding
      is not included in sig val f : unit -> unit end @ unyielding
      Values do not match:
        val f : unit -> unit (* in a structure at yielding *)
      is not included in
        val f : unit -> unit (* in a structure at unyielding *)
-     The first is yielding
-       because it closes over the value y at file "<phrase_28>", line 2, characters 47-48
-       which is yielding.
-     However, the second is unyielding.
-     File "<phrase_27>", line 1, characters 19-39: Expected declaration
-     File "<phrase_28>", line 2, characters 34-35: Actual declaration
+     The first is "yielding"
+       because it closes over the value "y" at line 3, characters 47-48
+       which is "yielding".
+     However, the second is "unyielding".
 |}]
 [%%expect.type {|
 |}]
@@ -374,10 +378,12 @@ let () =
     end in
     ())
 [%%expect.error {|
-File "_", line 3, characters 24-25:
-Error: The value y is yielding
-       but is expected to be unyielding
-         because it is used in an object (at file "<phrase_31>", lines 2-4, characters 13-7).
+Line 4, characters 24-25:
+4 |       initializer yield y
+                            ^
+Error: The value "y" is "yielding"
+       but is expected to be "unyielding"
+         because it is used in an object (at lines 3-5, characters 13-7).
 |}]
 [%%expect.type {|
 |}]
@@ -390,10 +396,12 @@ let () =
     end in
     ())
 [%%expect.error {|
-File "_", line 3, characters 28-29:
-Error: The value y is yielding
-       but is expected to be unyielding
-         because it is used in an object (at file "<phrase_32>", lines 2-4, characters 13-7).
+Line 4, characters 28-29:
+4 |       val _x : int = (yield y; 0)
+                                ^
+Error: The value "y" is "yielding"
+       but is expected to be "unyielding"
+         because it is used in an object (at lines 3-5, characters 13-7).
 |}]
 [%%expect.type {|
 |}]
@@ -405,10 +413,12 @@ let _ =
       method m = yield y
     end)
 [%%expect.error {|
-File "_", line 3, characters 23-24:
-Error: The value y is yielding
-       but is expected to be unyielding
-         because it is used in an object (at file "<phrase_33>", lines 2-4, characters 4-7).
+Line 4, characters 23-24:
+4 |       method m = yield y
+                           ^
+Error: The value "y" is "yielding"
+       but is expected to be "unyielding"
+         because it is used in an object (at lines 3-5, characters 4-7).
 |}]
 [%%expect.type {|
 |}]
@@ -424,10 +434,12 @@ let _ =
       method n = super#m
     end)
 [%%expect.error {|
-File "_", line 3, characters 40-41:
-Error: The value y is yielding
-       but is expected to be unyielding
-         because it is used in a class (at file "<phrase_34>", line 3, characters 16-45).
+Line 4, characters 40-41:
+4 |       class c = object method m = yield y end
+                                            ^
+Error: The value "y" is "yielding"
+       but is expected to be "unyielding"
+         because it is used in a class (at line 4, characters 16-45).
 |}]
 [%%expect.type {|
 |}]

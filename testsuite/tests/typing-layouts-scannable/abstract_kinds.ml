@@ -74,10 +74,12 @@ module type Bad = sig
   val f : ('a : k mod separable). 'a a -> 'a b
 end
 [%%expect.error {|
-File "_", line 4, characters 10-46:
+Line 5, characters 10-46:
+5 |   val f : ('a : k mod separable). 'a a -> 'a b
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The universal type variable 'a was declared to have kind k separable.
        But it was inferred to have kind k non_float
-         because of the definition of a at file "<phrase_21>", line 2, characters 2-28.
+         because of the definition of a at line 3, characters 2-28.
 |}]
 [%%expect.type {|
 |}]
@@ -153,12 +155,18 @@ end
 (* Scannable axes accumulate through a chain of kind aliases. *)
 kind_ k
 [%%expect.error {|
-File "_", line 1, characters 0-7:
-Error: Illegal shadowing of included kind k/2 by k/3.
-File "_", line 1, characters 0-7:
-  Kind k/2 came from this include.
-File "_", line 1, characters 0-22:
-  The type t has no valid kind if k/2 is shadowed.
+Line 1, characters 0-7:
+1 | kind_ k
+    ^^^^^^^
+Error: Illegal shadowing of included kind "k/2" by "k/3".
+Line 1, characters 0-7:
+1 | kind_ k
+    ^^^^^^^
+  Kind "k/2" came from this include.
+Line 1, characters 0-22:
+1 | type t : k non_pointer
+    ^^^^^^^^^^^^^^^^^^^^^^
+  The type "t" has no valid kind if "k/2" is shadowed.
 |}]
 kind_ k2 = k mod separable
 kind_ k3 = k2 mod non_null
@@ -174,10 +182,12 @@ module type Incompatible = sig
   val f : ('a : k mod separable). 'a a -> 'a a
 end
 [%%expect.error {|
-File "_", line 2, characters 10-46:
+Line 3, characters 10-46:
+3 |   val f : ('a : k mod separable). 'a a -> 'a a
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The universal type variable 'a was declared to have kind k separable.
        But it was inferred to have kind k separable non_null
-         because of the definition of a at file "<phrase_42>", line 1, characters 2-30.
+         because of the definition of a at line 2, characters 2-30.
 |}]
 [%%expect.type {|
 |}]
@@ -189,9 +199,14 @@ end = struct
   kind_ k = M.k separable
 end
 [%%expect.error {|
-File "_", lines 1-4, characters 0-3:
-Error: The kind M.k is cyclic:
-         M.k = M.k separable
+Lines 1-5, characters 0-3:
+1 | module rec M : sig
+2 |   kind_ k = M.k separable
+3 | end = struct
+4 |   kind_ k = M.k separable
+5 | end
+Error: The kind "M.k" is cyclic:
+         "M.k" = "M.k separable"
 |}]
 [%%expect.type {|
 |}]
@@ -202,10 +217,15 @@ end = struct
   kind_ k = M.k separable mod global
 end
 [%%expect.error {|
-File "_", lines 1-4, characters 0-3:
-Error: The kind M.k is cyclic:
-         M.k = M.k separable mod global,
-         M.k separable mod global contains M.k
+Lines 1-5, characters 0-3:
+1 | module rec M : sig
+2 |   kind_ k = M.k separable mod global
+3 | end = struct
+4 |   kind_ k = M.k separable mod global
+5 | end
+Error: The kind "M.k" is cyclic:
+         "M.k" = "M.k separable mod global",
+         "M.k separable mod global" contains "M.k"
 |}]
 [%%expect.type {|
 |}]

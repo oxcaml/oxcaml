@@ -9,17 +9,21 @@
  *)
 let g : 'a @ local -> int -> _ = fun _ _ -> (fun[@curry] (_ @ local) (x : int) -> x)
 [%%expect.warn {|
-File "_", line 1, characters 50-55:
-Warning 53 [misplaced-attribute]: the curry attribute cannot appear in this context
+Line 1, characters 50-55:
+1 | let g : 'a @ local -> int -> _ = fun _ _ -> (fun[@curry] (_ @ local) (x : int) -> x)
+                                                      ^^^^^
+Warning 53 [misplaced-attribute]: the "curry" attribute cannot appear in this context
 |}]
 [%%expect.type {|
 val g : 'a @ local -> int -> ('b @ local -> int -> int)
 |}]
 let apply1 x = g x
 [%%expect.error {|
-File "_", line 1, characters 15-18:
-Error: This value is local
-       but is expected to be local to the parent region or global
+Line 1, characters 15-18:
+1 | let apply1 x = g x
+                   ^^^
+Error: This value is "local"
+       but is expected to be "local" to the parent region or "global"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 Hint: This is a partial application
@@ -33,7 +37,9 @@ val apply2 : int -> 'a @ local -> int -> int
 |}]
 let apply3 x = g x x x
 [%%expect.error {|
-File "_", line 1, characters 15-20:
+Line 1, characters 15-20:
+1 | let apply3 x = g x x x
+                   ^^^^^
 Error: This application is complete, but surplus arguments were provided afterwards.
        When passing or calling local values, extra arguments are passed in a separate application.
 Hint: Try wrapping the marked application in parentheses.
@@ -42,9 +48,11 @@ Hint: Try wrapping the marked application in parentheses.
 |}]
 let apply3_wrapped x = (g x x) x
 [%%expect.error {|
-File "_", line 1, characters 23-32:
-Error: This value is local
-       but is expected to be local to the parent region or global
+Line 1, characters 23-32:
+1 | let apply3_wrapped x = (g x x) x
+                           ^^^^^^^^^
+Error: This value is "local"
+       but is expected to be "local" to the parent region or "global"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 Hint: This is a partial application
@@ -54,7 +62,9 @@ Hint: This is a partial application
 |}]
 let apply4 x = g x x x x
 [%%expect.error {|
-File "_", line 1, characters 15-20:
+Line 1, characters 15-20:
+1 | let apply4 x = g x x x x
+                   ^^^^^
 Error: This application is complete, but surplus arguments were provided afterwards.
        When passing or calling local values, extra arguments are passed in a separate application.
 Hint: Try wrapping the marked application in parentheses.
@@ -67,11 +77,15 @@ val apply4_wrapped : int -> int
 |}]
 let ill_typed () = g 1 2 3 4 5
 [%%expect.error {|
-File "_", line 1, characters 19-30:
-Error: The function g has type
+Line 1, characters 19-30:
+1 | let ill_typed () = g 1 2 3 4 5
+                       ^^^^^^^^^^^
+Error: The function "g" has type
          'a @ local -> int -> ('b @ local -> int -> int)
        It is applied to too many arguments
-File "_", line 1, characters 29-30:
+Line 1, characters 29-30:
+1 | let ill_typed () = g 1 2 3 4 5
+                                 ^
   This extra argument is not expected.
 |}]
 [%%expect.type {|
@@ -92,11 +106,13 @@ val f : (int * int @ local -> int -> int -> int -> 'a) -> 'a
 
 let app1 (f : a:int -> b: int ref @ local -> unit -> unit) = f ~b:(stack_ (ref 42)) ()
 [%%expect.error {|
-File "_", line 1, characters 74-82:
-Error: This value is local
-       but is expected to be global
+Line 1, characters 74-82:
+1 | let app1 (f : a:int -> b: int ref @ local -> unit -> unit) = f ~b:(stack_ (ref 42)) ()
+                                                                              ^^^^^^^^
+Error: This value is "local"
+       but is expected to be "global"
          because it is captured by a partial application
-         which is expected to be local to the parent region or global
+         which is expected to be "local" to the parent region or "global"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 |}]
@@ -104,11 +120,13 @@ Error: This value is local
 |}]
 let app2 (f : a:int -> b: int ref @ local -> unit -> unit) = f ~b:(stack_ (ref 42))
 [%%expect.error {|
-File "_", line 1, characters 74-82:
-Error: This value is local
-       but is expected to be global
+Line 1, characters 74-82:
+1 | let app2 (f : a:int -> b: int ref @ local -> unit -> unit) = f ~b:(stack_ (ref 42))
+                                                                              ^^^^^^^^
+Error: This value is "local"
+       but is expected to be "global"
          because it is captured by a partial application
-         which is expected to be local to the parent region or global
+         which is expected to be "local" to the parent region or "global"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 |}]
@@ -116,11 +134,13 @@ Error: This value is local
 |}]
 let app3 (f : a:int -> b: int ref @ local -> unit) = f ~b:(stack_ (ref 42))
 [%%expect.error {|
-File "_", line 1, characters 66-74:
-Error: This value is local
-       but is expected to be global
+Line 1, characters 66-74:
+1 | let app3 (f : a:int -> b: int ref @ local -> unit) = f ~b:(stack_ (ref 42))
+                                                                      ^^^^^^^^
+Error: This value is "local"
+       but is expected to be "global"
          because it is captured by a partial application
-         which is expected to be local to the parent region or global
+         which is expected to be "local" to the parent region or "global"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 |}]
@@ -128,9 +148,11 @@ Error: This value is local
 |}]
 let app4 (f : b: int ref @ local -> a:int -> unit) = f ~b:(stack_ (ref 42))
 [%%expect.error {|
-File "_", line 1, characters 58-75:
-Error: This value is local
-       but is expected to be local to the parent region or global
+Line 1, characters 58-75:
+1 | let app4 (f : b: int ref @ local -> a:int -> unit) = f ~b:(stack_ (ref 42))
+                                                              ^^^^^^^^^^^^^^^^^
+Error: This value is "local"
+       but is expected to be "local" to the parent region or "global"
          because it is an argument in a tail call.
 |}]
 [%%expect.type {|
@@ -138,7 +160,9 @@ Error: This value is local
 let app42 (f : a: int ref @ local -> (int -> b: int ref @ local -> c:int -> unit)) =
   f ~a:(stack_ (ref 1)) 2 ~c:4
 [%%expect.error {|
-File "_", line 1, characters 2-23:
+Line 2, characters 2-23:
+2 |   f ~a:(stack_ (ref 1)) 2 ~c:4
+      ^^^^^^^^^^^^^^^^^^^^^
 Error: This application is complete, but surplus arguments were provided afterwards.
        When passing or calling local values, extra arguments are passed in a separate application.
 Hint: Try wrapping the marked application in parentheses.
@@ -155,9 +179,11 @@ val app42_wrapped :
 let app43 (f : a: int ref @ local -> (int -> b: int ref @ local -> c:int -> unit)) =
   f ~a:(stack_ (ref 1)) 2
 [%%expect.error {|
-File "_", line 1, characters 7-23:
-Error: This value is local
-       but is expected to be local to the parent region or global
+Line 2, characters 7-23:
+2 |   f ~a:(stack_ (ref 1)) 2
+           ^^^^^^^^^^^^^^^^
+Error: This value is "local"
+       but is expected to be "local" to the parent region or "global"
          because it is an argument in a tail call.
 |}]
 [%%expect.type {|
@@ -189,9 +215,11 @@ val app3' : (a:int -> b:int ref @ local -> unit) -> a:int -> unit
 |}]
 let app4' (f : b: int ref @ local -> a:int -> unit) = f ~b:(ref 42)
 [%%expect.error {|
-File "_", line 1, characters 54-67:
-Error: This value is local
-       but is expected to be local to the parent region or global
+Line 1, characters 54-67:
+1 | let app4' (f : b: int ref @ local -> a:int -> unit) = f ~b:(ref 42)
+                                                          ^^^^^^^^^^^^^
+Error: This value is "local"
+       but is expected to be "local" to the parent region or "global"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 Hint: This is a partial application
@@ -202,7 +230,9 @@ Hint: This is a partial application
 let app42' (f : a: int ref @ local -> (int -> b: int ref @ local -> c:int -> unit)) =
   f ~a:(ref 1) 2 ~c:4
 [%%expect.error {|
-File "_", line 1, characters 2-14:
+Line 2, characters 2-14:
+2 |   f ~a:(ref 1) 2 ~c:4
+      ^^^^^^^^^^^^
 Error: This application is complete, but surplus arguments were provided afterwards.
        When passing or calling local values, extra arguments are passed in a separate application.
 Hint: Try wrapping the marked application in parentheses.
@@ -219,7 +249,9 @@ val app42'_wrapped :
 let app43' (f : a: int ref @ local -> (int -> b: int ref @ local -> c:int -> unit)) =
   f ~a:(ref 1) 2
 [%%expect.error {|
-File "_", line 1, characters 2-14:
+Line 2, characters 2-14:
+2 |   f ~a:(ref 1) 2
+      ^^^^^^^^^^^^
 Error: This application is complete, but surplus arguments were provided afterwards.
        When passing or calling local values, extra arguments are passed in a separate application.
 Hint: Try wrapping the marked application in parentheses.
@@ -244,9 +276,11 @@ val rapp2 : (a:int -> unit -> int ref @ local) -> unit -> int ref @ local
 |}]
 let rapp3 (f : a:int -> unit -> int ref @ local) = f ~a:1 ()
 [%%expect.error {|
-File "_", line 1, characters 51-60:
-Error: This value is local
-       but is expected to be local to the parent region or global
+Line 1, characters 51-60:
+1 | let rapp3 (f : a:int -> unit -> int ref @ local) = f ~a:1 ()
+                                                       ^^^^^^^^^
+Error: This value is "local"
+       but is expected to be "local" to the parent region or "global"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 |}]
@@ -254,15 +288,19 @@ Error: This value is local
 |}]
 let app7 (f : a:int -> b:'b @ unique -> unit) (y @ unique) : (a:int -> unit) @ many = f ~b:y
 [%%expect.error {|
-File "_", line 1, characters 86-92:
-Error: This value is once but is expected to be many.
+Line 1, characters 86-92:
+1 | let app7 (f : a:int -> b:'b @ unique -> unit) (y @ unique) : (a:int -> unit) @ many = f ~b:y
+                                                                                          ^^^^^^
+Error: This value is "once" but is expected to be "many".
 |}]
 [%%expect.type {|
 |}]
 let app8 (f : a:int -> b:'b @ uncontended -> unit) (y @ uncontended) : (a:int -> unit) @ portable = f ~b:y
 [%%expect.error {|
-File "_", line 1, characters 100-106:
-Error: This value is nonportable but is expected to be portable.
+Line 1, characters 100-106:
+1 | let app8 (f : a:int -> b:'b @ uncontended -> unit) (y @ uncontended) : (a:int -> unit) @ portable = f ~b:y
+                                                                                                        ^^^^^^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -275,9 +313,11 @@ let bug1 () =
   let res = bar ~a:"world" in
   res
 [%%expect.error {|
-File "_", line 6, characters 2-5:
-Error: This value is local
-       but is expected to be local to the parent region or global
+Line 7, characters 2-5:
+7 |   res
+      ^^^
+Error: This value is "local"
+       but is expected to be "local" to the parent region or "global"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 |}]
@@ -291,19 +331,29 @@ let bug2 () =
   let res = bar ~a:"world" in
   res
 [%%expect.error {|
-File "_", line 4, characters 13-27:
+Line 5, characters 13-27:
+5 |   let bar = (foo ~b:"hello" : @ local) in
+                 ^^^^^^^^^^^^^^
 Error: This application is complete, but surplus arguments were provided afterwards.
        When passing or calling local values, extra arguments are passed in a separate application.
 Hint: Try splitting the application in two. The arguments that come
 after a in the function's type should be applied separately.
 |}]
 [%%expect.warn {|
-File "_", line 4, characters 6-9:
-Warning 26 [unused-var]: unused variable bar.
-File "_", line 2, characters 19-24:
-Warning 53 [misplaced-attribute]: the curry attribute cannot appear in this context
-File "_", line 2, characters 37-42:
-Warning 53 [misplaced-attribute]: the curry attribute cannot appear in this context
+Line 5, characters 6-9:
+5 |   let bar = (foo ~b:"hello" : @ local) in
+          ^^^
+Warning 26 [unused-var]: unused variable "bar".
+
+Line 3, characters 19-24:
+3 |     fun ~a -> fun[@curry] ~b -> fun[@curry] ~c -> ()
+                       ^^^^^
+Warning 53 [misplaced-attribute]: the "curry" attribute cannot appear in this context
+
+Line 3, characters 37-42:
+3 |     fun ~a -> fun[@curry] ~b -> fun[@curry] ~c -> ()
+                                         ^^^^^
+Warning 53 [misplaced-attribute]: the "curry" attribute cannot appear in this context
 |}]
 [%%expect.type {|
 |}]
@@ -315,19 +365,29 @@ let bug3 () =
   let res = bar ~a:"world" in
   res
 [%%expect.error {|
-File "_", line 2, characters 63-64:
-Error: The value a is local to the parent region
-       but is expected to be global
-         because it is used inside the function at file "<phrase_33>", line 2, characters 14-64
-         which is expected to be global.
+Line 3, characters 63-64:
+3 |     fun ~a -> fun[@curry] ~b -> fun[@curry] ~c -> print_string a
+                                                                   ^
+Error: The value "a" is "local" to the parent region
+       but is expected to be "global"
+         because it is used inside the function at line 3, characters 14-64
+         which is expected to be "global".
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 6-9:
-Warning 26 [unused-var]: unused variable foo.
-File "_", line 2, characters 19-24:
-Warning 53 [misplaced-attribute]: the curry attribute cannot appear in this context
-File "_", line 2, characters 37-42:
-Warning 53 [misplaced-attribute]: the curry attribute cannot appear in this context
+Line 2, characters 6-9:
+2 |   let foo : a: string @ local -> (b: string @ local -> (c:int -> unit)) =
+          ^^^
+Warning 26 [unused-var]: unused variable "foo".
+
+Line 3, characters 19-24:
+3 |     fun ~a -> fun[@curry] ~b -> fun[@curry] ~c -> print_string a
+                       ^^^^^
+Warning 53 [misplaced-attribute]: the "curry" attribute cannot appear in this context
+
+Line 3, characters 37-42:
+3 |     fun ~a -> fun[@curry] ~b -> fun[@curry] ~c -> print_string a
+                                         ^^^^^
+Warning 53 [misplaced-attribute]: the "curry" attribute cannot appear in this context
 |}]
 [%%expect.type {|
 |}]
@@ -343,9 +403,11 @@ let () = overapp ~b:2 ~a:1 ~c:3 ~d:4
 
 let () = overapp ~c:1 ~b:2
 [%%expect.error {|
-File "_", line 1, characters 9-26:
-Error: This expression has type a:'a @ local -> d:'b -> unit
-       but an expression was expected of type unit
+Line 1, characters 9-26:
+1 | let () = overapp ~c:1 ~b:2
+             ^^^^^^^^^^^^^^^^^
+Error: This expression has type "a:'a @ local -> d:'b -> unit"
+       but an expression was expected of type "unit"
 Hint: This function application is partial, maybe some arguments are missing.
 |}]
 [%%expect.type {|
@@ -353,9 +415,11 @@ Hint: This function application is partial, maybe some arguments are missing.
 
 let () = overapp ~d:1 ~a:2
 [%%expect.error {|
-File "_", line 1, characters 9-26:
-Error: This expression has type b:'a -> (c:'b -> unit) @ local
-       but an expression was expected of type unit
+Line 1, characters 9-26:
+1 | let () = overapp ~d:1 ~a:2
+             ^^^^^^^^^^^^^^^^^
+Error: This expression has type "b:'a -> (c:'b -> unit) @ local"
+       but an expression was expected of type "unit"
 Hint: This function application is partial, maybe some arguments are missing.
 |}]
 [%%expect.type {|
@@ -366,8 +430,10 @@ Hint: This function application is partial, maybe some arguments are missing.
 let bug4 : (string -> foo:string -> unit) @ local -> (string -> unit) =
   fun f -> f ~foo:"hello"
 [%%expect.error {|
-File "_", line 1, characters 11-25:
-Error: This value is local but is expected to be global.
+Line 2, characters 11-25:
+2 |   fun f -> f ~foo:"hello"
+               ^^^^^^^^^^^^^^
+Error: This value is "local" but is expected to be "global".
 Hint: This is a partial application
       Adding 1 more argument will make the value non-local
 |}]
@@ -388,17 +454,21 @@ let bug4' () =
   let (perm @ local) ~foo = f ~foo in
   perm ~foo:"foo" "Optional"
 [%%expect.error {|
-File "_", line 2, characters 28-34:
-Error: This value is local
-       but is expected to be local to the parent region or global
+Line 3, characters 28-34:
+3 |   let (perm @ local) ~foo = f ~foo in
+                                ^^^^^^
+Error: This value is "local"
+       but is expected to be "local" to the parent region or "global"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 Hint: This is a partial application
       Adding 1 more argument may make the value non-local
 |}]
 [%%expect.warn {|
-File "_", line 2, characters 7-11:
-Warning 26 [unused-var]: unused variable perm.
+Line 3, characters 7-11:
+3 |   let (perm @ local) ~foo = f ~foo in
+           ^^^^
+Warning 26 [unused-var]: unused variable "perm".
 |}]
 [%%expect.type {|
 |}]
@@ -432,15 +502,19 @@ let _ =
   let f : _ @ unique -> (_ -> _) = fun y -> fun x -> use_unique y; x in
   f "hello" "world"
 [%%expect.error {|
-File "_", line 1, characters 64-65:
-Error: This value is aliased
-         because it is used inside the function at file "<phrase_45>", line 1, characters 44-68
-         which is expected to be many.
-       However, the highlighted expression is expected to be unique.
+Line 2, characters 64-65:
+2 |   let f : _ @ unique -> (_ -> _) = fun y -> fun x -> use_unique y; x in
+                                                                    ^
+Error: This value is "aliased"
+         because it is used inside the function at line 2, characters 44-68
+         which is expected to be "many".
+       However, the highlighted expression is expected to be "unique".
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable f.
+Line 2, characters 6-7:
+2 |   let f : _ @ unique -> (_ -> _) = fun y -> fun x -> use_unique y; x in
+          ^
+Warning 26 [unused-var]: unused variable "f".
 |}]
 [%%expect.type {|
 |}]
@@ -449,7 +523,9 @@ let _ =
   let f : _ @ once -> (_ -> _) = fun _ -> fun x -> x in
   f "hello" "world"
 [%%expect.error {|
-File "_", line 2, characters 2-11:
+Line 3, characters 2-11:
+3 |   f "hello" "world"
+      ^^^^^^^^^
 Error: This application is complete, but surplus arguments were provided afterwards.
        When passing or calling once values, extra arguments are passed in a separate application.
 Hint: Try wrapping the marked application in parentheses.
@@ -461,7 +537,9 @@ let _ =
   let f : (_ -> (_ -> _)) @ once = fun _ -> fun x -> x in
   f "hello" "world"
 [%%expect.error {|
-File "_", line 2, characters 2-11:
+Line 3, characters 2-11:
+3 |   f "hello" "world"
+      ^^^^^^^^^
 Error: This application is complete, but surplus arguments were provided afterwards.
        When passing or calling once values, extra arguments are passed in a separate application.
 Hint: Try wrapping the marked application in parentheses.

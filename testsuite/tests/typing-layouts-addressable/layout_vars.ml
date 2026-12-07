@@ -87,13 +87,15 @@ module type Check_bad_swapped = module type of struct
   end
 end
 [%%expect.error {|
-File "_", line 2, characters 40-41:
-Error: The value b has type b8a but an expression was expected of type
-         ('a : bits8)
+Line 3, characters 40-41:
+3 |     let bad (a : b8a) (b : b8a) = M.f a b
+                                            ^
+Error: The value "b" has type "b8a" but an expression was expected of type
+         "('a : bits8)"
        The layout of b8a is bits8 addressable
-         because of the definition of b8a at file "<phrase_1>", line 1, characters 0-28.
+         because of the definition of b8a at line 1, characters 0-28.
        But the layout of b8a must be a sublayout of bits8
-         because of the definition of f at file "<phrase_4>", line 1, characters 2-68.
+         because of the definition of f at line 2, characters 2-68.
 |}]
 [%%expect.type {|
 |}]
@@ -119,13 +121,15 @@ module type Check_bad = module type of struct
   end
 end
 [%%expect.error {|
-File "_", line 2, characters 38-39:
-Error: The value b has type b8 but an expression was expected of type
-         ('a : bits8 addressable)
+Line 3, characters 38-39:
+3 |     let bad (a : b8) (b : b8) = M.f a b
+                                          ^
+Error: The value "b" has type "b8" but an expression was expected of type
+         "('a : bits8 addressable)"
        The layout of b8 is bits8
-         because of the definition of b8 at file "<phrase_2>", line 1, characters 0-15.
+         because of the definition of b8 at line 1, characters 0-15.
        But the layout of b8 must be a sublayout of bits8 addressable
-         because of the definition of f at file "<phrase_0>", line 1, characters 2-68.
+         because of the definition of f at line 2, characters 2-68.
 |}]
 [%%expect.type {|
 |}]
@@ -163,7 +167,9 @@ module type Inclusion_widening = module type of struct
   end = M
 end
 [%%expect.error {|
-File "_", line 5, characters 8-9:
+Line 6, characters 8-9:
+6 |   end = M
+            ^
 Error: Signature mismatch:
        Modules do not match:
          sig val g : layout_ l. ('a : l addressable). 'a -> 'a end
@@ -173,13 +179,11 @@ Error: Signature mismatch:
          val g : layout_ l. ('a : l addressable). 'a -> 'a
        is not included in
          val poly_ g : 'a -> 'a
-       The type 'a -> 'a is not compatible with the type 'b -> 'b
+       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
        The kind of 'a is <genvar> addressable
-         because of the definition of g at file "<phrase_11>", line 4, characters 4-41.
+         because of the definition of g at line 5, characters 4-41.
        But the kind of 'a must be a subkind of <genvar> addressable
-         because of the definition of g at file "<phrase_11>", line 2, characters 4-53.
-       File "<phrase_11>", line 4, characters 4-41: Expected declaration
-       File "<phrase_11>", line 2, characters 4-53: Actual declaration
+         because of the definition of g at line 3, characters 4-53.
 |}]
 [%%expect.type {|
 |}]
@@ -193,7 +197,9 @@ module type Inclusion_incomplete = module type of struct
   end = M
 end
 [%%expect.error {|
-File "_", line 5, characters 8-9:
+Line 6, characters 8-9:
+6 |   end = M
+            ^
 Error: Signature mismatch:
        Modules do not match:
          sig val g : layout_ l. ('a : l addressable) ('b : l). 'a -> 'b end
@@ -206,13 +212,11 @@ Error: Signature mismatch:
          val g : layout_ l. ('a : l addressable) ('b : l). 'a -> 'b
        is not included in
          val g : ('a : bits8 addressable) ('b : bits8 addressable). 'a -> 'b
-       The type 'a -> 'b is not compatible with the type 'a -> 'c
+       The type "'a -> 'b" is not compatible with the type "'a -> 'c"
        The layout of 'a is bits8 addressable
-         because of the definition of g at file "<phrase_12>", line 4, characters 4-71.
+         because of the definition of g at line 5, characters 4-71.
        But the layout of 'a must be a sublayout of bits8
-         because of the definition of g at file "<phrase_12>", line 2, characters 4-62.
-       File "<phrase_12>", line 4, characters 4-71: Expected declaration
-       File "<phrase_12>", line 2, characters 4-62: Actual declaration
+         because of the definition of g at line 3, characters 4-62.
 |}]
 [%%expect.type {|
 |}]

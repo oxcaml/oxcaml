@@ -287,7 +287,9 @@ let f_illegal_empty_literal : #(float# * bool option * int) iarray -> int =
   | [: :] -> 0
   | _ -> 1
 [%%expect.error {|
-File "_", line 2, characters 4-9:
+Line 3, characters 4-9:
+3 |   | [: :] -> 0
+        ^^^^^
 Error: An unboxed product array element must be formed from all
        external types (which are ignored by the gc) or all gc-scannable types.
        But this array operation is peformed for an array whose

@@ -42,7 +42,9 @@ let apply (_ : unit -> ?x:unit -> 'a) : 'a = assert false
 let go (type a) (Refl : (unit, a) refl) = apply (fun () ?x:_ : a -> ())
 
 [%%expect.warn {|
-File "_", line 1, characters 59-60:
+Line 1, characters 59-60:
+1 | let go (type a) (Refl : (unit, a) refl) = apply (fun () ?x:_ : a -> ())
+                                                               ^
 Warning 16 [unerasable-optional-argument]: this optional argument cannot be erased.
 |}]
 [%%expect.type {|

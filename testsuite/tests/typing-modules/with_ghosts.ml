@@ -11,8 +11,11 @@ module type s = sig
   class type c = object method m: int end
 end with type c := <m : int >
 [%%expect.error {|
-File "_", lines 1-2, characters 16-29:
-Error: The signature constrained by with has no component named c
+Lines 1-3, characters 16-29:
+1 | ................sig
+2 |   class type c = object method m: int end
+3 | end with type c := <m : int >
+Error: The signature constrained by "with" has no component named "c"
 |}]
 [%%expect.type {|
 |}]
@@ -22,8 +25,11 @@ module type s = sig
   class type ct = object method m: int end
 end with type ct := <m : int >
 [%%expect.error {|
-File "_", lines 1-2, characters 16-30:
-Error: The signature constrained by with has no component named ct
+Lines 1-3, characters 16-30:
+1 | ................sig
+2 |   class type ct = object method m: int end
+3 | end with type ct := <m : int >
+Error: The signature constrained by "with" has no component named "ct"
 |}]
 [%%expect.type {|
 |}]

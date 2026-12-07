@@ -8,8 +8,10 @@ open Set.Make(String);;
 
 let e = empty;;
 [%%expect.error {|
-File "_", line 1, characters 8-13:
-Error: Unbound value empty
+Line 1, characters 8-13:
+1 | let e = empty;;
+            ^^^^^
+Error: Unbound value "empty"
 |}]
 [%%expect.type {|
 |}]
@@ -18,16 +20,20 @@ open struct
   let x = singleton "hidden"
 end;;
 [%%expect.error {|
-File "_", line 1, characters 10-19:
-Error: Unbound value singleton
+Line 2, characters 10-19:
+2 |   let x = singleton "hidden"
+              ^^^^^^^^^
+Error: Unbound value "singleton"
 |}]
 [%%expect.type {|
 |}];;
 
 elements (union x (of_list ["a"; "b"]));;
 [%%expect.error {|
-File "_", line 1, characters 0-8:
-Error: Unbound value elements
+Line 1, characters 0-8:
+1 | elements (union x (of_list ["a"; "b"]));;
+    ^^^^^^^^
+Error: Unbound value "elements"
 |}]
 [%%expect.type {|
 |}]
@@ -40,12 +46,16 @@ let f =
   end in
   (e, e2, y);;
 [%%expect.error {|
-File "_", line 6, characters 3-4:
-Error: Unbound value e
+Line 7, characters 3-4:
+7 |   (e, e2, y);;
+       ^
+Error: Unbound value "e"
 |}]
 [%%expect.warn {|
-File "_", line 2, characters 6-8:
-Warning 26 [unused-var]: unused variable e2.
+Line 3, characters 6-8:
+3 |   let e2 = empty in
+          ^^
+Warning 26 [unused-var]: unused variable "e2".
 |}]
 [%%expect.type {|
 |}]
@@ -70,23 +80,29 @@ open (List : sig val map : ('a -> 'b) -> 'a list -> 'b list end);;
 
 let l = map succ [0;1;2;3]
 [%%expect.error {|
-File "_", line 1, characters 8-11:
-Error: Unbound value map
-Hint:   Did you mean max?
+Line 1, characters 8-11:
+1 | let l = map succ [0;1;2;3]
+            ^^^
+Error: Unbound value "map"
+Hint:   Did you mean "max"?
 |}]
 let () = hd l;;
 [%%expect.error {|
-File "_", line 1, characters 12-13:
-Error: Unbound value l
+Line 1, characters 12-13:
+1 | let () = hd l;;
+                ^
+Error: Unbound value "l"
 |}]
 [%%expect.type {|
 |}]
 
 let y = map succ [];;
 [%%expect.error {|
-File "_", line 1, characters 8-11:
-Error: Unbound value map
-Hint:   Did you mean max?
+Line 1, characters 8-11:
+1 | let y = map succ [];;
+            ^^^
+Error: Unbound value "map"
+Hint:   Did you mean "max"?
 |}]
 [%%expect.type {|
 |}]

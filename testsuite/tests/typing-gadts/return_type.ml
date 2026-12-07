@@ -6,9 +6,11 @@ type i = int
 
 type 'a t = T : i
 [%%expect.error {|
-File "_", line 1, characters 16-17:
+Line 1, characters 16-17:
+1 | type 'a t = T : i
+                    ^
 Error: Constraints are not satisfied in this type.
-       Type i should be an instance of 'a t
+       Type "i" should be an instance of "'a t"
 |}]
 [%%expect.type {|
 |}]
@@ -16,9 +18,11 @@ Error: Constraints are not satisfied in this type.
 type 'a t = T : i t
 type 'a s = 'a t = T : i t
 [%%expect.error {|
-File "_", line 1, characters 23-26:
+Line 1, characters 23-26:
+1 | type 'a s = 'a t = T : i t
+                           ^^^
 Error: Constraints are not satisfied in this type.
-       Type i t should be an instance of 'a s
+       Type "i t" should be an instance of "'a s"
 |}]
 [%%expect.type {|
 |}]
@@ -26,9 +30,11 @@ Error: Constraints are not satisfied in this type.
 type 'a t = T : i s
 and  'a s = 'a t
 [%%expect.error {|
-File "_", line 1, characters 16-19:
+Line 1, characters 16-19:
+1 | type 'a t = T : i s
+                    ^^^
 Error: Constraints are not satisfied in this type.
-       Type i s should be an instance of 'a t
+       Type "i s" should be an instance of "'a t"
 |}]
 [%%expect.type {|
 |}]

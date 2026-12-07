@@ -23,10 +23,12 @@ let foo () =
     end
     end in ()
 [%%expect.error {|
-File "_", line 4, characters 16-17:
-Error: The value s is local
-       but is expected to be global
-         because it is used in a class (at file "<phrase_2>", lines 3-5, characters 16-7).
+Line 5, characters 16-17:
+5 |         val k = s
+                    ^
+Error: The value "s" is "local"
+       but is expected to be "global"
+         because it is used in a class (at lines 4-6, characters 16-7).
 |}]
 [%%expect.type {|
 |}]
@@ -40,10 +42,12 @@ let foo () =
     end
     end in ()
 [%%expect.error {|
-File "_", line 4, characters 27-28:
-Error: This value is aliased
-         because it is used in a class (at file "<phrase_3>", lines 3-5, characters 16-7).
-       However, the highlighted expression is expected to be unique.
+Line 5, characters 27-28:
+5 |         val k = unique_use s
+                               ^
+Error: This value is "aliased"
+         because it is used in a class (at lines 4-6, characters 16-7).
+       However, the highlighted expression is expected to be "unique".
 |}]
 [%%expect.type {|
 |}]
@@ -53,8 +57,10 @@ class cla = object
     val x = ("world" : _ @ local)
 end
 [%%expect.error {|
-File "_", line 1, characters 12-33:
-Error: This value is local but is expected to be global.
+Line 2, characters 12-33:
+2 |     val x = ("world" : _ @ local)
+                ^^^^^^^^^^^^^^^^^^^^^
+Error: This value is "local" but is expected to be "global".
 |}]
 [%%expect.type {|
 |}]
@@ -66,8 +72,10 @@ class cla = object
     method foo = portable_use x
 end
 [%%expect.error {|
-File "_", line 3, characters 30-31:
-Error: This value is nonportable but is expected to be portable.
+Line 4, characters 30-31:
+4 |     method foo = portable_use x
+                                  ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -79,8 +87,10 @@ class cla = object
     method foo = x <- ("world" : _ @ local)
 end
 [%%expect.error {|
-File "_", line 3, characters 22-43:
-Error: This value is local but is expected to be global.
+Line 4, characters 22-43:
+4 |     method foo = x <- ("world" : _ @ local)
+                          ^^^^^^^^^^^^^^^^^^^^^
+Error: This value is "local" but is expected to be "global".
 |}]
 [%%expect.type {|
 |}]
@@ -126,8 +136,10 @@ let foo (obj : cla @ contended) =
     let _ @ uncontended = obj in
     ()
 [%%expect.error {|
-File "_", line 1, characters 26-29:
-Error: This value is contended but is expected to be uncontended.
+Line 2, characters 26-29:
+2 |     let _ @ uncontended = obj in
+                              ^^^
+Error: This value is "contended" but is expected to be "uncontended".
 |}]
 [%%expect.type {|
 |}]
@@ -137,12 +149,16 @@ let u =
     let obj = new cla in
     portable_use obj#m
 [%%expect.error {|
-File "_", line 2, characters 17-22:
-Error: This value is nonportable but is expected to be portable.
+Line 3, characters 17-22:
+3 |     portable_use obj#m
+                     ^^^^^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 8-11:
-Warning 26 [unused-var]: unused variable obj.
+Line 2, characters 8-11:
+2 |     let obj = new cla in
+            ^^^
+Warning 26 [unused-var]: unused variable "obj".
 |}]
 [%%expect.type {|
 |}]
@@ -161,8 +177,10 @@ let foo () =
     let o = new cla in
     o#foo x
 [%%expect.error {|
-File "_", line 3, characters 10-11:
-Error: This value is nonportable but is expected to be portable.
+Line 4, characters 10-11:
+4 |     o#foo x
+              ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -173,11 +191,13 @@ let u =
     let foo () = new cla in
     portable_use foo
 [%%expect.error {|
-File "_", line 2, characters 17-20:
-Error: This value is nonportable
-         because it closes over the class cla at file "<phrase_16>", line 1, characters 21-24
-         which is nonportable because classes are always at the legacy modes.
-       However, the highlighted expression is expected to be portable.
+Line 3, characters 17-20:
+3 |     portable_use foo
+                     ^^^
+Error: This value is "nonportable"
+         because it closes over the class "cla" at line 2, characters 21-24
+         which is "nonportable" because classes are always at the legacy modes.
+       However, the highlighted expression is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -205,8 +225,10 @@ let u =
     let obj = new cla in
     portable_use obj
 [%%expect.error {|
-File "_", line 2, characters 17-20:
-Error: This value is nonportable but is expected to be portable.
+Line 3, characters 17-20:
+3 |     portable_use obj
+                     ^^^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -215,8 +237,10 @@ let foo () =
     let x = object end in
     portable_use x
 [%%expect.error {|
-File "_", line 2, characters 17-18:
-Error: This value is nonportable but is expected to be portable.
+Line 3, characters 17-18:
+3 |     portable_use x
+                     ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -227,8 +251,10 @@ class cla = object
         portable_use o
 end
 [%%expect.error {|
-File "_", line 3, characters 21-22:
-Error: This value is nonportable but is expected to be portable.
+Line 4, characters 21-22:
+4 |         portable_use o
+                         ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]

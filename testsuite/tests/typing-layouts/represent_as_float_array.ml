@@ -8,8 +8,10 @@
 type t = { f : float }
 [@@represent_as_float_array]
 [%%expect.error {|
-File "_", line 1, characters 0-28:
-Error: [@@represent_as_float_array] can only be used on records whose fields are all float64.
+Lines 1-2, characters 0-28:
+1 | type t = { f : float }
+2 | [@@represent_as_float_array]
+Error: "[@@represent_as_float_array]" can only be used on records whose fields are all float64.
 |}]
 [%%expect.type {|
 |}]
@@ -17,8 +19,10 @@ Error: [@@represent_as_float_array] can only be used on records whose fields are
 type ('a : value) t = { a : 'a }
 [@@represent_as_float_array]
 [%%expect.error {|
-File "_", line 1, characters 0-28:
-Error: [@@represent_as_float_array] can only be used on records whose fields are all float64.
+Lines 1-2, characters 0-28:
+1 | type ('a : value) t = { a : 'a }
+2 | [@@represent_as_float_array]
+Error: "[@@represent_as_float_array]" can only be used on records whose fields are all float64.
 |}]
 [%%expect.type {|
 |}]
@@ -27,8 +31,11 @@ type ('a : float64) t = { i : 'a }
 [@@unboxed]
 [@@represent_as_float_array]
 [%%expect.error {|
-File "_", lines 1-2, characters 0-28:
-Error: [@@represent_as_float_array] can only be used on records whose fields are all float64.
+Lines 1-3, characters 0-28:
+1 | type ('a : float64) t = { i : 'a }
+2 | [@@unboxed]
+3 | [@@represent_as_float_array]
+Error: "[@@represent_as_float_array]" can only be used on records whose fields are all float64.
 |}]
 [%%expect.type {|
 |}]
@@ -36,40 +43,50 @@ Error: [@@represent_as_float_array] can only be used on records whose fields are
 type ('a : any) t = { a : 'a }
 [@@represent_as_float_array]
 [%%expect.error {|
-File "_", line 1, characters 0-28:
-Error: [@@represent_as_float_array] can only be used on records whose fields are all float64.
+Lines 1-2, characters 0-28:
+1 | type ('a : any) t = { a : 'a }
+2 | [@@represent_as_float_array]
+Error: "[@@represent_as_float_array]" can only be used on records whose fields are all float64.
 |}]
 [%%expect.type {|
 |}]
 
 type t [@@represent_as_float_array]
 [%%expect.error {|
-File "_", line 1, characters 0-35:
-Error: [@@represent_as_float_array] can only be used on records whose fields are all float64.
+Line 1, characters 0-35:
+1 | type t [@@represent_as_float_array]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: "[@@represent_as_float_array]" can only be used on records whose fields are all float64.
 |}]
 [%%expect.type {|
 |}]
 
 type t = A | B [@@represent_as_float_array]
 [%%expect.error {|
-File "_", line 1, characters 0-43:
-Error: [@@represent_as_float_array] can only be used on records whose fields are all float64.
+Line 1, characters 0-43:
+1 | type t = A | B [@@represent_as_float_array]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: "[@@represent_as_float_array]" can only be used on records whose fields are all float64.
 |}]
 [%%expect.type {|
 |}]
 
 type t = .. [@@represent_as_float_array]
 [%%expect.error {|
-File "_", line 1, characters 0-40:
-Error: [@@represent_as_float_array] can only be used on records whose fields are all float64.
+Line 1, characters 0-40:
+1 | type t = .. [@@represent_as_float_array]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: "[@@represent_as_float_array]" can only be used on records whose fields are all float64.
 |}]
 [%%expect.type {|
 |}]
 
 type t = #{ f : float# } [@@represent_as_float_array]
 [%%expect.error {|
-File "_", line 1, characters 0-53:
-Error: [@@represent_as_float_array] can only be used on records whose fields are all float64.
+Line 1, characters 0-53:
+1 | type t = #{ f : float# } [@@represent_as_float_array]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: "[@@represent_as_float_array]" can only be used on records whose fields are all float64.
 |}]
 [%%expect.type {|
 |}]
@@ -93,7 +110,10 @@ end = struct
   type r = { f : float# }
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type r = { f : float# }
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type r = { f : float#; } end
@@ -105,8 +125,6 @@ Error: Signature mismatch:
          type r = { f : float#; }
        Their internal representations differ:
        the second declaration uses float# representation.
-       File "<phrase_9>", line 1, characters 2-54: Expected declaration
-       File "<phrase_9>", line 3, characters 2-25: Actual declaration
 |}]
 [%%expect.type {|
 |}]
@@ -117,7 +135,10 @@ end = struct
   type r = { f : float# } [@@represent_as_float_array]
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type r = { f : float# } [@@represent_as_float_array]
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type r = { f : float#; } end
@@ -129,8 +150,6 @@ Error: Signature mismatch:
          type r = { f : float#; }
        Their internal representations differ:
        the first declaration uses float# representation.
-       File "<phrase_10>", line 1, characters 2-25: Expected declaration
-       File "<phrase_10>", line 3, characters 2-54: Actual declaration
 |}]
 [%%expect.type {|
 |}]

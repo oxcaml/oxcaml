@@ -14,7 +14,10 @@ end = struct
 end
 
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   class type ct = object end
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig class type ct = object  end end
@@ -40,7 +43,12 @@ end = struct
 end
 ;;
 [%%expect.error {|
-File "_", lines 4-8, characters 6-3:
+Lines 5-9, characters 6-3:
+5 | ......struct
+6 |   class virtual c = object
+7 |     method virtual a: string
+8 |   end
+9 | end
 Error: Signature mismatch:
        Modules do not match:
          sig class virtual c : object method virtual a : string end end
@@ -65,7 +73,10 @@ end
 ;;
 
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   class type c = object end
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig class type c = object  end end
@@ -87,7 +98,10 @@ end = struct
 end
 ;;
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   class ['y, 'x] c  = object method private id (x : 'y) = x + 1 end
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -101,7 +115,7 @@ Error: Signature mismatch:
            object constraint 'a = int method private id : 'a -> int end
        does not match
          class ['x, 'y] c : object  end
-       The 1st type parameter has type int but is expected to have type 'x
+       The 1st type parameter has type "int" but is expected to have type "'x"
 |}]
 [%%expect.type {|
 |}]
@@ -113,7 +127,10 @@ end = struct
 end
 ;;
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   class ['a] c = object end
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig class ['a] c : object  end end
@@ -123,7 +140,7 @@ Error: Signature mismatch:
          class ['a] c : object  end
        does not match
          class ['a] c : object constraint 'a = int end
-       The 1st type parameter has type 'a but is expected to have type int
+       The 1st type parameter has type "'a" but is expected to have type "int"
 |}]
 [%%expect.type {|
 |}]
@@ -135,7 +152,10 @@ end = struct
 end
 ;;
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   class ['a, 'b] c = object end
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig class ['a, 'b] c : object  end end
@@ -145,7 +165,7 @@ Error: Signature mismatch:
          class ['a, 'b] c : object  end
        does not match
          class ['a, 'b] c : object constraint 'b = int end
-       The 2nd type parameter has type 'b but is expected to have type int
+       The 2nd type parameter has type "'b" but is expected to have type "int"
 |}]
 [%%expect.type {|
 |}]
@@ -157,7 +177,10 @@ end = struct
 end
 ;;
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   class c (x : float) = object end
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig class c : float -> object  end end
@@ -167,7 +190,7 @@ Error: Signature mismatch:
          class c : float -> object  end
        does not match
          class c : int -> object  end
-       The 1st parameter has type float but is expected to have type int
+       The 1st parameter has type "float" but is expected to have type "int"
 |}]
 [%%expect.type {|
 |}]
@@ -179,7 +202,10 @@ end = struct
 end
 ;;
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   class c (_ : int) (x : float) = object end
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig class c : int -> float -> object  end end
@@ -189,7 +215,7 @@ Error: Signature mismatch:
          class c : int -> float -> object  end
        does not match
          class c : int -> int -> object  end
-       The 2nd parameter has type float but is expected to have type int
+       The 2nd parameter has type "float" but is expected to have type "int"
 |}]
 [%%expect.type {|
 |}]
@@ -202,7 +228,11 @@ class virtual foo: foo_t =
 ;;
 
 [%%expect.error {|
-File "_", lines 1-4, characters 4-7:
+Lines 2-5, characters 4-7:
+2 | ....object
+3 |         method foo = "foo"
+4 |         method private virtual cast: int
+5 |     end
 Error: The class type
          object method private virtual cast : int method foo : string end
        is not matched by the class type foo_t
@@ -222,7 +252,10 @@ class foo: foo_t2 =
     end
 ;;
 [%%expect.error {|
-File "_", lines 1-3, characters 4-7:
+Lines 2-4, characters 4-7:
+2 | ....object
+3 |         method foo = "foo"
+4 |     end
 Error: The class type object method foo : string end
        is not matched by the class type foo_t2
        The public method foo cannot become private
@@ -236,7 +269,10 @@ class virtual foo: foo_t =
     end
 ;;
 [%%expect.error {|
-File "_", lines 1-3, characters 4-7:
+Lines 2-4, characters 4-7:
+2 | ....object
+3 |         method virtual foo: string
+4 |     end
 Error: The class type object method virtual foo : string end
        is not matched by the class type foo_t
        The virtual method foo cannot become concrete
@@ -255,7 +291,10 @@ class foo: foo_t3 =
     end
 ;;
 [%%expect.error {|
-File "_", lines 1-3, characters 4-7:
+Lines 2-4, characters 4-7:
+2 | ....object
+3 |         val x = 1
+4 |     end
 Error: The class type object val x : int end is not matched by the class type
          foo_t3
        The non-mutable instance variable x cannot become mutable
@@ -274,7 +313,10 @@ class virtual foo: foo_t4 =
     end
 ;;
 [%%expect.error {|
-File "_", lines 1-3, characters 4-7:
+Lines 2-4, characters 4-7:
+2 | ....object
+3 |         val virtual x : int
+4 |     end
 Error: The class type object val virtual x : int end
        is not matched by the class type foo_t4
        The virtual instance variable x cannot become concrete
@@ -289,7 +331,10 @@ end = struct
 end
 ;;
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   class type c = object method private m: string end
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig class type c = object method private m : string end end

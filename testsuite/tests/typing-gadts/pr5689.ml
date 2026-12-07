@@ -86,17 +86,21 @@ let rec process : type a. a linkp2 -> ast_t -> a inline_t =
   in List.map (process (Kind Maylink)) seq
 ;;
 [%%expect.error {|
-File "_", line 4, characters 35-43:
-Error: This constructor has type [< inkind > `Nonlink ] inline_t
-       but an expression was expected of type a inline_t
-       Type [< inkind > `Nonlink ] = [< `Link | `Nonlink > `Nonlink ]
-       is not compatible with type a = [< `Link | `Nonlink ]
-       The second variant type is bound to $'a,
-       it may not allow the tag(s) `Nonlink
+Line 5, characters 35-43:
+5 |     | (Kind _, Ast_Text txt)    -> Text txt
+                                       ^^^^^^^^
+Error: This constructor has type "[< inkind > `Nonlink ] inline_t"
+       but an expression was expected of type "a inline_t"
+       Type "[< inkind > `Nonlink ]" = "[< `Link | `Nonlink > `Nonlink ]"
+       is not compatible with type "a" = "[< `Link | `Nonlink ]"
+       The second variant type is bound to "$'a",
+       it may not allow the tag(s) "`Nonlink"
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 8-15:
-Warning 26 [unused-var]: unused variable process.
+Line 2, characters 8-15:
+2 | let rec process : type a. a linkp2 -> ast_t -> a inline_t =
+            ^^^^^^^
+Warning 26 [unused-var]: unused variable "process".
 |}]
 [%%expect.type {|
 |}];;

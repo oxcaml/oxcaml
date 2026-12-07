@@ -43,8 +43,10 @@ let () =
   store_local x' "test";
   store_global x "should fail"
 [%%expect.error {|
-File "_", line 5, characters 15-16:
-Error: This value is local but is expected to be global.
+Line 6, characters 15-16:
+6 |   store_global x "should fail"
+                   ^
+Error: This value is "local" but is expected to be "global".
 |}]
 [%%expect.type {|
 |}]
@@ -58,14 +60,18 @@ let foo () =
   use_unique yunique.i;
   use_unique yaliased.i
 [%%expect.error {|
-File "_", line 5, characters 13-22:
-Error: This value is aliased
-         because it is the field i (with some modality) of the record at file "<phrase_10>", line 5, characters 13-20.
-       However, the highlighted expression is expected to be unique.
+Line 6, characters 13-22:
+6 |   use_unique yunique.i;
+                 ^^^^^^^^^
+Error: This value is "aliased"
+         because it is the field "i" (with some modality) of the record at line 6, characters 13-20.
+       However, the highlighted expression is expected to be "unique".
 |}]
 [%%expect.warn {|
-File "_", line 4, characters 6-14:
-Warning 26 [unused-var]: unused variable yaliased.
+Line 5, characters 6-14:
+5 |   let yaliased = alloc z in
+          ^^^^^^^^
+Warning 26 [unused-var]: unused variable "yaliased".
 |}]
 [%%expect.type {|
 |}]
@@ -86,11 +92,13 @@ let foo () =
   use_unique yaliased.j
 
 [%%expect.error {|
-File "_", line 6, characters 13-23:
-Error: This value is aliased
-         because it is the field j of the record at file "<phrase_13>", line 6, characters 13-21
-         which is aliased.
-       However, the highlighted expression is expected to be unique.
+Line 7, characters 13-23:
+7 |   use_unique yaliased.j
+                 ^^^^^^^^^^
+Error: This value is "aliased"
+         because it is the field "j" of the record at line 7, characters 13-21
+         which is "aliased".
+       However, the highlighted expression is expected to be "unique".
 |}]
 [%%expect.type {|
 |}]
@@ -98,24 +106,30 @@ Error: This value is aliased
 let foo () =
   use_portable (alloc (fun () -> ()))
 [%%expect.error {|
-File "_", line 1, characters 15-37:
-Error: This value is nonportable but is expected to be portable.
+Line 2, characters 15-37:
+2 |   use_portable (alloc (fun () -> ()))
+                   ^^^^^^^^^^^^^^^^^^^^^^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
 
 let foo (x @ local) = alloc x
 [%%expect.error {|
-File "_", line 1, characters 28-29:
-Error: This value is local to the parent region but is expected to be global.
+Line 1, characters 28-29:
+1 | let foo (x @ local) = alloc x
+                                ^
+Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 [%%expect.type {|
 |}]
 
 let foo (x @ once) = alloc x
 [%%expect.error {|
-File "_", line 1, characters 27-28:
-Error: This value is once but is expected to be many.
+Line 1, characters 27-28:
+1 | let foo (x @ once) = alloc x
+                               ^
+Error: This value is "once" but is expected to be "many".
 |}]
 [%%expect.type {|
 |}]

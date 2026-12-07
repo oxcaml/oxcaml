@@ -102,12 +102,21 @@ module type S = sig
 end
 
 [%%expect.error {|
-File "_", lines 1-2, characters 0-3:
-Error: Illegal shadowing of included module type S/2 by S/3.
-File "_", lines 1-2, characters 0-3:
-  Module type S/2 came from this include.
-File "_", lines 1-2, characters 0-3:
-  The module type K has no valid type if S/2 is shadowed.
+Lines 1-3, characters 0-3:
+1 | module type S = sig
+2 |   val f : (int as (_ : immediate)) -> (int as (_ : immediate64))
+3 | end
+Error: Illegal shadowing of included module type "S/2" by "S/3".
+Lines 1-3, characters 0-3:
+1 | module type S = sig
+2 |   type t[@@immediate64]
+3 | end
+  Module type "S/2" came from this include.
+Lines 1-3, characters 0-3:
+1 | module type K = sig
+2 |   val f : 'a -> (module S with type t = 'a) -> 'a
+3 | end
+  The module type "K" has no valid type if "S/2" is shadowed.
 |}]
 [%%expect.type {|
 |}];;
@@ -190,8 +199,10 @@ end
 
 external f_1 : int -> bool -> int64_u = "foo" "bar";;
 [%%expect.warn {|
-File "_", line 1, characters 30-37:
-Warning 187 [incompatible-with-upstream]: [@unboxed] attribute must be added
+Line 1, characters 30-37:
+1 | external f_1 : int -> bool -> int64_u = "foo" "bar";;
+                                  ^^^^^^^
+Warning 187 [incompatible-with-upstream]: "[@unboxed]" attribute must be added
   to external declaration
   argument type with layout bits64 for upstream compatibility.
 |}]
@@ -200,8 +211,10 @@ Warning 187 [incompatible-with-upstream]: [@unboxed] attribute must be added
 
 external f_2 : int32_u -> bool -> int = "foo" "bar";;
 [%%expect.warn {|
-File "_", line 1, characters 15-22:
-Warning 187 [incompatible-with-upstream]: [@unboxed] attribute must be added
+Line 1, characters 15-22:
+1 | external f_2 : int32_u -> bool -> int = "foo" "bar";;
+                   ^^^^^^^
+Warning 187 [incompatible-with-upstream]: "[@unboxed]" attribute must be added
   to external declaration
   argument type with layout bits32 for upstream compatibility.
 |}]
@@ -222,8 +235,10 @@ external f_5 : int64 -> int64_u  = "foo" "bar" [@@unboxed];;
 
 external f_6 : (int32_u[@untagged]) -> bool -> string  = "foo" "bar";;
 [%%expect.error {|
-File "_", line 1, characters 16-23:
-Error: Don't know how to untag this type. Only int, and
+Line 1, characters 16-23:
+1 | external f_6 : (int32_u[@untagged]) -> bool -> string  = "foo" "bar";;
+                    ^^^^^^^
+Error: Don't know how to untag this type. Only "int", and
        other immediate types can be untagged.
 |}]
 [%%expect.type {|
@@ -231,8 +246,10 @@ Error: Don't know how to untag this type. Only int, and
 
 external f_7 : string -> (int64_u[@untagged])  = "foo" "bar";;
 [%%expect.error {|
-File "_", line 1, characters 26-33:
-Error: Don't know how to untag this type. Only int, and
+Line 1, characters 26-33:
+1 | external f_7 : string -> (int64_u[@untagged])  = "foo" "bar";;
+                              ^^^^^^^
+Error: Don't know how to untag this type. Only "int", and
        other immediate types can be untagged.
 |}]
 [%%expect.type {|
@@ -250,8 +267,10 @@ type nativeint'' = int nativeint'
 
 external f_1 : int -> bool -> int int64' = "foo" "bar";;
 [%%expect.warn {|
-File "_", line 1, characters 30-40:
-Warning 187 [incompatible-with-upstream]: [@unboxed] attribute must be added
+Line 1, characters 30-40:
+1 | external f_1 : int -> bool -> int int64' = "foo" "bar";;
+                                  ^^^^^^^^^^
+Warning 187 [incompatible-with-upstream]: "[@unboxed]" attribute must be added
   to external declaration
   argument type with layout bits64 for upstream compatibility.
 |}]
@@ -260,8 +279,10 @@ Warning 187 [incompatible-with-upstream]: [@unboxed] attribute must be added
 
 external f_2 : int32' -> bool -> int = "foo" "bar";;
 [%%expect.warn {|
-File "_", line 1, characters 15-21:
-Warning 187 [incompatible-with-upstream]: [@unboxed] attribute must be added
+Line 1, characters 15-21:
+1 | external f_2 : int32' -> bool -> int = "foo" "bar";;
+                   ^^^^^^
+Warning 187 [incompatible-with-upstream]: "[@unboxed]" attribute must be added
   to external declaration
   argument type with layout bits32 for upstream compatibility.
 |}]
@@ -290,8 +311,10 @@ external f_5b : int64 -> (string int64' [@unboxed])  = "foo" "bar";;
 
 external f_6 : (int32'[@untagged]) -> bool -> string  = "foo" "bar";;
 [%%expect.error {|
-File "_", line 1, characters 16-22:
-Error: Don't know how to untag this type. Only int, and
+Line 1, characters 16-22:
+1 | external f_6 : (int32'[@untagged]) -> bool -> string  = "foo" "bar";;
+                    ^^^^^^
+Error: Don't know how to untag this type. Only "int", and
        other immediate types can be untagged.
 |}]
 [%%expect.type {|
@@ -299,8 +322,10 @@ Error: Don't know how to untag this type. Only int, and
 
 external f_7 : string -> (int64_u int64'[@untagged])  = "foo" "bar";;
 [%%expect.error {|
-File "_", line 1, characters 26-40:
-Error: Don't know how to untag this type. Only int, and
+Line 1, characters 26-40:
+1 | external f_7 : string -> (int64_u int64'[@untagged])  = "foo" "bar";;
+                              ^^^^^^^^^^^^^^
+Error: Don't know how to untag this type. Only "int", and
        other immediate types can be untagged.
 |}]
 [%%expect.type {|
@@ -315,9 +340,11 @@ external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity"
 
 external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity" [@@unboxed]
 [%%expect.error {|
-File "_", line 1, characters 40-42:
+Line 1, characters 40-42:
+1 | external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity" [@@unboxed]
+                                            ^^
 Error: Don't know how to unbox this type.
-       Only float, int8, int16, int32, int64, nativeint, vector primitives, and
+       Only "float", "int8", "int16", "int32", "int64", "nativeint", vector primitives, and
        the corresponding unboxed types can be marked unboxed.
 |}]
 [%%expect.type {|
@@ -326,9 +353,11 @@ Error: Don't know how to unbox this type.
 
 external[@layout_poly] id : ('a : any). ('a[@unboxed]) -> 'a = "%identity"
 [%%expect.error {|
-File "_", line 1, characters 41-43:
+Line 1, characters 41-43:
+1 | external[@layout_poly] id : ('a : any). ('a[@unboxed]) -> 'a = "%identity"
+                                             ^^
 Error: Don't know how to unbox this type.
-       Only float, int8, int16, int32, int64, nativeint, vector primitives, and
+       Only "float", "int8", "int16", "int32", "int64", "nativeint", vector primitives, and
        the corresponding unboxed types can be marked unboxed.
 |}]
 [%%expect.type {|
@@ -343,12 +372,17 @@ end
 
 external f_1 : M.t -> M.t = "%identity";;
 [%%expect.warn {|
-File "_", line 1, characters 15-18:
-Warning 187 [incompatible-with-upstream]: [@unboxed] attribute must be added
+Line 1, characters 15-18:
+1 | external f_1 : M.t -> M.t = "%identity";;
+                   ^^^
+Warning 187 [incompatible-with-upstream]: "[@unboxed]" attribute must be added
   to external declaration
   argument type with layout float64 for upstream compatibility.
-File "_", line 1, characters 22-25:
-Warning 187 [incompatible-with-upstream]: [@unboxed] attribute must be added
+
+Line 1, characters 22-25:
+1 | external f_1 : M.t -> M.t = "%identity";;
+                          ^^^
+Warning 187 [incompatible-with-upstream]: "[@unboxed]" attribute must be added
   to external declaration
   argument type with layout float64 for upstream compatibility.
 |}]
@@ -357,12 +391,17 @@ Warning 187 [incompatible-with-upstream]: [@unboxed] attribute must be added
 
 external f_2 : M.t -> M.t = "%identity" [@@unboxed];;
 [%%expect.warn {|
-File "_", line 1, characters 15-18:
+Line 1, characters 15-18:
+1 | external f_2 : M.t -> M.t = "%identity" [@@unboxed];;
+                   ^^^
 Warning 187 [incompatible-with-upstream]: External declaration here is not upstream compatible.
   The only types with non-value layouts allowed are
   float#, int32_u, int64_u, and nativeint_u. Unknown type with layout
   float64 encountered.
-File "_", line 1, characters 22-25:
+
+Line 1, characters 22-25:
+1 | external f_2 : M.t -> M.t = "%identity" [@@unboxed];;
+                          ^^^
 Warning 187 [incompatible-with-upstream]: External declaration here is not upstream compatible.
   The only types with non-value layouts allowed are
   float#, int32_u, int64_u, and nativeint_u. Unknown type with layout
@@ -406,7 +445,9 @@ external f_2_ok : M.t -> M.t = "%identity" [@@unboxed] [@@warning "-187"];;
 (* [@unpacked] is not upstream compatible *)
 external f_unpacked : (#(int * bool) [@unpacked]) -> int = "foo" "bar";;
 [%%expect.warn {|
-File "_", line 1, characters 23-36:
+Line 1, characters 23-36:
+1 | external f_unpacked : (#(int * bool) [@unpacked]) -> int = "foo" "bar";;
+                           ^^^^^^^^^^^^^
 Warning 187 [incompatible-with-upstream]: [@unpacked] is not supported by upstream OCaml.
 |}]
 [%%expect.type {|

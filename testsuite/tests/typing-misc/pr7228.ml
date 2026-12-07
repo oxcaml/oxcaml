@@ -12,8 +12,10 @@ fun (A r) -> r.x <- 42;;
 type t = private A of {mutable x: int};;
 fun (A r) -> r.x <- 42;;
 [%%expect.error {|
-File "_", line 1, characters 15-16:
-Error: Cannot assign field x of the private type t.A
+Line 1, characters 15-16:
+1 | fun (A r) -> r.x <- 42;;
+                   ^
+Error: Cannot assign field "x" of the private type "t.A"
 |}]
 [%%expect.type {|
 |}];;

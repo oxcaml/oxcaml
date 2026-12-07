@@ -7,11 +7,13 @@
 type 'a abs;;
 type t16 = A : 'a abs -> t16 [@@ocaml.unboxed];;
 [%%expect.error {|
-File "_", line 1, characters 0-46:
+Line 1, characters 0-46:
+1 | type t16 = A : 'a abs -> t16 [@@ocaml.unboxed];;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because
        it might contain both float and non-float values,
-       depending on the instantiation of the existential variable 'a.
-       You should annotate it with [@@ocaml.boxed].
+       depending on the instantiation of the existential variable "'a".
+       You should annotate it with "[@@ocaml.boxed]".
 |}]
 [%%expect.type {|
 |}];;
@@ -20,11 +22,13 @@ Error: This type cannot be unboxed because
    element type, e.g. [type _ abs = A : 'b -> 'b list abs [@@unboxed]] *)
 type t18 = A : _ list abs -> t18 [@@ocaml.unboxed];;
 [%%expect.error {|
-File "_", line 1, characters 0-50:
+Line 1, characters 0-50:
+1 | type t18 = A : _ list abs -> t18 [@@ocaml.unboxed];;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because
        it might contain both float and non-float values,
        depending on the instantiation of an unnamed existential variable.
-       You should annotate it with [@@ocaml.boxed].
+       You should annotate it with "[@@ocaml.boxed]".
 |}]
 [%%expect.type {|
 |}];;
@@ -34,11 +38,13 @@ Error: This type cannot be unboxed because
 type 'a s = S : 'a -> 'a s [@@unboxed];;
 type t = T : 'a s -> t [@@unboxed];;
 [%%expect.error {|
-File "_", line 1, characters 0-34:
+Line 1, characters 0-34:
+1 | type t = T : 'a s -> t [@@unboxed];;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because
        it might contain both float and non-float values,
-       depending on the instantiation of the existential variable 'a.
-       You should annotate it with [@@ocaml.boxed].
+       depending on the instantiation of the existential variable "'a".
+       You should annotate it with "[@@ocaml.boxed]".
 |}]
 [%%expect.type {|
 |}];;
@@ -47,11 +53,13 @@ Error: This type cannot be unboxed because
 type 'a s = S : 'a -> 'a option s [@@unboxed];;
 type t = T : 'a s -> t [@@unboxed];;
 [%%expect.error {|
-File "_", line 1, characters 0-34:
+Line 1, characters 0-34:
+1 | type t = T : 'a s -> t [@@unboxed];;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because
        it might contain both float and non-float values,
-       depending on the instantiation of the existential variable 'a.
-       You should annotate it with [@@ocaml.boxed].
+       depending on the instantiation of the existential variable "'a".
+       You should annotate it with "[@@ocaml.boxed]".
 |}]
 [%%expect.type {|
 |}];;
@@ -73,11 +81,13 @@ module M :
    [(unit -> float) M.r = float] while [(unit -> int) M.r = int] *)
 type t = T : (unit -> _) M.r -> t [@@unboxed];;
 [%%expect.error {|
-File "_", line 1, characters 0-45:
+Line 1, characters 0-45:
+1 | type t = T : (unit -> _) M.r -> t [@@unboxed];;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because
        it might contain both float and non-float values,
        depending on the instantiation of an unnamed existential variable.
-       You should annotate it with [@@ocaml.boxed].
+       You should annotate it with "[@@ocaml.boxed]".
 |}]
 [%%expect.type {|
 |}];;
@@ -91,11 +101,13 @@ type 'a s = S : (unit -> 'a) M.r -> 'a option s [@@unboxed]
 (* reject *)
 type t = T : 'a s -> t [@@unboxed];;
 [%%expect.error {|
-File "_", line 1, characters 0-34:
+Line 1, characters 0-34:
+1 | type t = T : 'a s -> t [@@unboxed];;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because
        it might contain both float and non-float values,
-       depending on the instantiation of the existential variable 'a.
-       You should annotate it with [@@ocaml.boxed].
+       depending on the instantiation of the existential variable "'a".
+       You should annotate it with "[@@ocaml.boxed]".
 |}]
 [%%expect.type {|
 |}];;
@@ -124,11 +136,13 @@ module N : sig type 'a r val inj : 'b -> (unit -> 'b) r end
    function, so [(unit -> float) N.r = float] while [(unit -> int) N.r = int] *)
 type t = T : (unit -> _) N.r -> t [@@unboxed];;
 [%%expect.error {|
-File "_", line 1, characters 0-45:
+Line 1, characters 0-45:
+1 | type t = T : (unit -> _) N.r -> t [@@unboxed];;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because
        it might contain both float and non-float values,
        depending on the instantiation of an unnamed existential variable.
-       You should annotate it with [@@ocaml.boxed].
+       You should annotate it with "[@@ocaml.boxed]".
 |}]
 [%%expect.type {|
 |}];;
@@ -153,11 +167,13 @@ and _ t = T : 'a -> 'a s t
 type 'a s = S : 'a -> 'a s [@@unboxed];;
 type t = T : 'a s -> t [@@unboxed];;
 [%%expect.error {|
-File "_", line 1, characters 0-34:
+Line 1, characters 0-34:
+1 | type t = T : 'a s -> t [@@unboxed];;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because
        it might contain both float and non-float values,
-       depending on the instantiation of the existential variable 'a.
-       You should annotate it with [@@ocaml.boxed].
+       depending on the instantiation of the existential variable "'a".
+       You should annotate it with "[@@ocaml.boxed]".
 |}]
 [%%expect.type {|
 |}];;
@@ -166,11 +182,13 @@ Error: This type cannot be unboxed because
 type 'a s = S : 'a -> 'a option s [@@unboxed];;
 type t = T : 'a s -> t [@@unboxed];;
 [%%expect.error {|
-File "_", line 1, characters 0-34:
+Line 1, characters 0-34:
+1 | type t = T : 'a s -> t [@@unboxed];;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because
        it might contain both float and non-float values,
-       depending on the instantiation of the existential variable 'a.
-       You should annotate it with [@@ocaml.boxed].
+       depending on the instantiation of the existential variable "'a".
+       You should annotate it with "[@@ocaml.boxed]".
 |}]
 [%%expect.type {|
 |}];;
@@ -191,11 +209,13 @@ module M :
 (* reject: same as above, [M.r] extracts the return type *)
 type t = T : (unit -> _) M.r -> t [@@unboxed];;
 [%%expect.error {|
-File "_", line 1, characters 0-45:
+Line 1, characters 0-45:
+1 | type t = T : (unit -> _) M.r -> t [@@unboxed];;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because
        it might contain both float and non-float values,
        depending on the instantiation of an unnamed existential variable.
-       You should annotate it with [@@ocaml.boxed].
+       You should annotate it with "[@@ocaml.boxed]".
 |}]
 [%%expect.type {|
 |}];;
@@ -208,11 +228,13 @@ type 'a s = S : (unit -> 'a) M.r -> 'a option s [@@unboxed]
 (* reject *)
 type t = T : 'a s -> t [@@unboxed];;
 [%%expect.error {|
-File "_", line 1, characters 0-34:
+Line 1, characters 0-34:
+1 | type t = T : 'a s -> t [@@unboxed];;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because
        it might contain both float and non-float values,
-       depending on the instantiation of the existential variable 'a.
-       You should annotate it with [@@ocaml.boxed].
+       depending on the instantiation of the existential variable "'a".
+       You should annotate it with "[@@ocaml.boxed]".
 |}]
 [%%expect.type {|
 |}];;
@@ -257,11 +279,13 @@ type (_, _) almost_eq = Almost_refl : 'a -> ('a, 'a) almost_eq [@@unboxed]
 
 type valid1 = Any : ('a, int) almost_eq -> valid1 [@@unboxed];;
 [%%expect.error {|
-File "_", line 1, characters 0-61:
+Line 1, characters 0-61:
+1 | type valid1 = Any : ('a, int) almost_eq -> valid1 [@@unboxed];;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because
        it might contain both float and non-float values,
-       depending on the instantiation of the existential variable 'a.
-       You should annotate it with [@@ocaml.boxed].
+       depending on the instantiation of the existential variable "'a".
+       You should annotate it with "[@@ocaml.boxed]".
 |}]
 [%%expect.type {|
 |}];;
@@ -273,11 +297,13 @@ type valid2 = Any : (int, 'a) almost_eq -> valid2 [@@unboxed]
 (* rejected: equivalent to (exits 'a. 'a) *)
 type danger = Any : ('a, 'a) almost_eq -> danger [@@unboxed];;
 [%%expect.error {|
-File "_", line 1, characters 0-60:
+Line 1, characters 0-60:
+1 | type danger = Any : ('a, 'a) almost_eq -> danger [@@unboxed];;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because
        it might contain both float and non-float values,
-       depending on the instantiation of the existential variable 'a.
-       You should annotate it with [@@ocaml.boxed].
+       depending on the instantiation of the existential variable "'a".
+       You should annotate it with "[@@ocaml.boxed]".
 |}]
 [%%expect.type {|
 |}];;
@@ -303,10 +329,12 @@ type safe_again = Any : 'a stream -> safe_again
 type 'a id = Id of 'a [@@unboxed]
 type cycle = cycle id
 [%%expect.error {|
-File "_", line 1, characters 0-21:
-Error: The type abbreviation cycle is cyclic:
-         cycle = cycle id,
-         cycle id contains cycle
+Line 1, characters 0-21:
+1 | type cycle = cycle id
+    ^^^^^^^^^^^^^^^^^^^^^
+Error: The type abbreviation "cycle" is cyclic:
+         "cycle" = "cycle id",
+         "cycle id" contains "cycle"
 |}]
 [%%expect.type {|
 |}];;

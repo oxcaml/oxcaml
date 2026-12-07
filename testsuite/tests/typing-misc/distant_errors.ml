@@ -16,7 +16,11 @@ end = struct
 end
 
 [%%expect.error {|
-File "_", lines 3-6, characters 6-3:
+Lines 4-7, characters 6-3:
+4 | ......struct
+5 |   type _ t
+6 |   let f _ = ()
+7 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type _ t val f : 'a -> unit end
@@ -27,8 +31,6 @@ Error: Signature mismatch:
        is not included in
          type (_, _) t
        They have different arities.
-       File "<phrase_2>", line 1, characters 2-15: Expected declaration
-       File "<phrase_2>", line 4, characters 2-10: Actual declaration
 |}]
 [%%expect.type {|
 |}]

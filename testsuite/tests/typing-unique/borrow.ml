@@ -40,7 +40,9 @@ val local_returning : 'a @ local -> 'a @ local
 (* Cannot borrow at top level let *)
 let x = borrow_ "hello"
 [%%expect.error {|
-File "_", line 1, characters 8-23:
+Line 1, characters 8-23:
+1 | let x = borrow_ "hello"
+            ^^^^^^^^^^^^^^^
 Error: The borrow_ operator must appear directly in a valid borrowing context:
        - As an argument to a function application
        - On the right-hand side of a let binding
@@ -54,16 +56,24 @@ let foo () =
   let x = borrow_ y in
   unique_use y
 [%%expect.error {|
-File "_", line 3, characters 13-14:
-Error: This value is used as unique here, but it is being borrowed.
-File "_", line 2, characters 10-19:
+Line 4, characters 13-14:
+4 |   unique_use y
+                 ^
+Error: This value is used as "unique" here, but it is being borrowed.
+Line 3, characters 10-19:
+3 |   let x = borrow_ y in
+              ^^^^^^^^^
   The value is being borrowed
-File "_", lines 2-3, characters 2-14:
+Lines 3-4, characters 2-14:
+3 | ..let x = borrow_ y in
+4 |   unique_use y
   during this borrow context
 |}]
 [%%expect.warn {|
-File "_", line 2, characters 6-7:
-Warning 26 [unused-var]: unused variable x.
+Line 3, characters 6-7:
+3 |   let x = borrow_ y in
+          ^
+Warning 26 [unused-var]: unused variable "x".
 |}]
 [%%expect.type {|
 |}]
@@ -76,17 +86,24 @@ let foo () =
   let y0, y1 = borrow_ y, borrow_ y in
   ()
 [%%expect.error {|
-File "_", line 2, characters 15-24:
+Line 3, characters 15-24:
+3 |   let y0, y1 = borrow_ y, borrow_ y in
+                   ^^^^^^^^^
 Error: The borrow_ operator must appear directly in a valid borrowing context:
        - As an argument to a function application
        - On the right-hand side of a let binding
        - As the scrutinee of a pattern match
 |}]
 [%%expect.warn {|
-File "_", line 2, characters 6-8:
-Warning 26 [unused-var]: unused variable y0.
-File "_", line 2, characters 10-12:
-Warning 26 [unused-var]: unused variable y1.
+Line 3, characters 6-8:
+3 |   let y0, y1 = borrow_ y, borrow_ y in
+          ^^
+Warning 26 [unused-var]: unused variable "y0".
+
+Line 3, characters 10-12:
+3 |   let y0, y1 = borrow_ y, borrow_ y in
+              ^^
+Warning 26 [unused-var]: unused variable "y1".
 |}]
 [%%expect.type {|
 |}]
@@ -105,8 +122,10 @@ let foo () =
     ()
   done
 [%%expect.warn {|
-File "_", line 2, characters 6-7:
-Warning 26 [unused-var]: unused variable x.
+Line 3, characters 6-7:
+3 |   let x = borrow_ y in
+          ^
+Warning 26 [unused-var]: unused variable "x".
 |}]
 [%%expect.type {|
 val foo : unit -> unit
@@ -118,9 +137,11 @@ let foo () =
   unique_use (borrow_ y);
   ()
 [%%expect.error {|
-File "_", line 2, characters 13-24:
-Error: This value is aliased because it is borrowed,
-       but it is expected to be unique.
+Line 3, characters 13-24:
+3 |   unique_use (borrow_ y);
+                 ^^^^^^^^^^^
+Error: This value is "aliased" because it is borrowed,
+       but it is expected to be "unique".
 |}]
 [%%expect.type {|
 |}]
@@ -131,13 +152,17 @@ let foo () =
   global_aliased_use (borrow_ x);
   ()
 [%%expect.error {|
-File "_", line 2, characters 21-32:
-Error: This value is local because it is borrowed.
-       However, the highlighted expression is expected to be global.
+Line 3, characters 21-32:
+3 |   global_aliased_use (borrow_ x);
+                         ^^^^^^^^^^^
+Error: This value is "local" because it is borrowed.
+       However, the highlighted expression is expected to be "global".
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable x.
+Line 2, characters 6-7:
+2 |   let x = "hello" in
+          ^
+Warning 26 [unused-var]: unused variable "x".
 |}]
 [%%expect.type {|
 |}]
@@ -151,10 +176,12 @@ let foo () =
   in
   ()
 [%%expect.error {|
-File "_", line 4, characters 4-5:
-Error: This value is local because it is borrowed.
-       However, the highlighted expression is expected to be local to the parent region or global
-         because it escapes the borrow region at file "<phrase_13>", lines 3-4, characters 4-5.
+Line 5, characters 4-5:
+5 |     y
+        ^
+Error: This value is "local" because it is borrowed.
+       However, the highlighted expression is expected to be "local" to the parent region or "global"
+         because it escapes the borrow region at lines 4-5, characters 4-5.
 |}]
 [%%expect.type {|
 |}]
@@ -167,16 +194,25 @@ let foo () =
   unique_use x;
   ()
 [%%expect.error {|
-File "_", line 3, characters 13-14:
-Error: This value is used as unique here, but it is being borrowed.
-File "_", line 2, characters 10-19:
+Line 4, characters 13-14:
+4 |   unique_use x;
+                 ^
+Error: This value is used as "unique" here, but it is being borrowed.
+Line 3, characters 10-19:
+3 |   let y = borrow_ x in
+              ^^^^^^^^^
   The value is being borrowed
-File "_", lines 2-4, characters 2-4:
+Lines 3-5, characters 2-4:
+3 | ..let y = borrow_ x in
+4 |   unique_use x;
+5 |   ()
   during this borrow context
 |}]
 [%%expect.warn {|
-File "_", line 2, characters 6-7:
-Warning 26 [unused-var]: unused variable y.
+Line 3, characters 6-7:
+3 |   let y = borrow_ x in
+          ^
+Warning 26 [unused-var]: unused variable "y".
 |}]
 [%%expect.type {|
 |}]
@@ -188,11 +224,18 @@ let foo () =
   unique_use x;
   ()
 [%%expect.error {|
-File "_", line 3, characters 13-14:
-Error: This value is used as unique here, but it is being borrowed.
-File "_", line 2, characters 10-19:
+Line 4, characters 13-14:
+4 |   unique_use x;
+                 ^
+Error: This value is used as "unique" here, but it is being borrowed.
+Line 3, characters 10-19:
+3 |   let _ = borrow_ x in
+              ^^^^^^^^^
   The value is being borrowed
-File "_", lines 2-4, characters 2-4:
+Lines 3-5, characters 2-4:
+3 | ..let _ = borrow_ x in
+4 |   unique_use x;
+5 |   ()
   during this borrow context
 |}]
 [%%expect.type {|
@@ -205,7 +248,9 @@ let foo () =
   global_aliased_use x;
   ()
 [%%expect.warn {|
-File "_", line 3, characters 21-22:
+Line 4, characters 21-22:
+4 |   global_aliased_use x;
+                         ^
 Warning 216 [use-during-borrowing]: This value is used while being borrowed.
 |}]
 [%%expect.type {|
@@ -219,7 +264,9 @@ let foo () =
   local_aliased_use x;
   ()
 [%%expect.warn {|
-File "_", line 3, characters 20-21:
+Line 4, characters 20-21:
+4 |   local_aliased_use x;
+                        ^
 Warning 216 [use-during-borrowing]: This value is used while being borrowed.
 |}]
 [%%expect.type {|
@@ -236,17 +283,26 @@ let foo () =
   unique_use x;
   ()
 [%%expect.warn {|
-File "_", line 3, characters 21-22:
+Line 4, characters 21-22:
+4 |   global_aliased_use x);
+                         ^
 Warning 216 [use-during-borrowing]: This value is used while being borrowed.
-File "_", line 2, characters 7-8:
-Warning 26 [unused-var]: unused variable y.
+
+Line 3, characters 7-8:
+3 |   (let y = borrow_ x in
+           ^
+Warning 26 [unused-var]: unused variable "y".
 |}]
 [%%expect.error {|
-File "_", line 4, characters 13-14:
+Line 5, characters 13-14:
+5 |   unique_use x;
+                 ^
 Error: This value is used here as unique,
        but it has already been used while being borrowed at:
-File "_", line 3, characters 21-22:
-  
+Line 4, characters 21-22:
+4 |   global_aliased_use x);
+                         ^
+
 |}]
 [%%expect.type {|
 |}]
@@ -270,9 +326,11 @@ let foo () =
   let y = borrow_ x in
   (let z = borrow_ y in z)
 [%%expect.error {|
-File "_", line 3, characters 24-25:
-Error: This value is local because it is borrowed.
-       However, the highlighted expression is expected to be global.
+Line 4, characters 24-25:
+4 |   (let z = borrow_ y in z)
+                            ^
+Error: This value is "local" because it is borrowed.
+       However, the highlighted expression is expected to be "global".
 |}]
 [%%expect.type {|
 |}]
@@ -283,8 +341,10 @@ let foo () =
   (let z = borrow_ x in ());
   local_aliased_use y
 [%%expect.warn {|
-File "_", line 3, characters 7-8:
-Warning 26 [unused-var]: unused variable z.
+Line 4, characters 7-8:
+4 |   (let z = borrow_ x in ());
+           ^
+Warning 26 [unused-var]: unused variable "z".
 |}]
 [%%expect.type {|
 val foo : unit -> unit
@@ -296,18 +356,30 @@ let foo () =
   (let z = borrow_ x in ());
   unique_use x
 [%%expect.error {|
-File "_", line 4, characters 13-14:
-Error: This value is used as unique here, but it is being borrowed.
-File "_", line 2, characters 10-19:
+Line 5, characters 13-14:
+5 |   unique_use x
+                 ^
+Error: This value is used as "unique" here, but it is being borrowed.
+Line 3, characters 10-19:
+3 |   let y = borrow_ x in
+              ^^^^^^^^^
   The value is being borrowed
-File "_", lines 2-4, characters 2-14:
+Lines 3-5, characters 2-14:
+3 | ..let y = borrow_ x in
+4 |   (let z = borrow_ x in ());
+5 |   unique_use x
   during this borrow context
 |}]
 [%%expect.warn {|
-File "_", line 2, characters 6-7:
-Warning 26 [unused-var]: unused variable y.
-File "_", line 3, characters 7-8:
-Warning 26 [unused-var]: unused variable z.
+Line 3, characters 6-7:
+3 |   let y = borrow_ x in
+          ^
+Warning 26 [unused-var]: unused variable "y".
+
+Line 4, characters 7-8:
+4 |   (let z = borrow_ x in ());
+           ^
+Warning 26 [unused-var]: unused variable "z".
 |}]
 [%%expect.type {|
 |}]
@@ -318,10 +390,15 @@ let foo () =
   (let z = borrow_ x in ()));
   unique_use x
 [%%expect.warn {|
-File "_", line 2, characters 7-8:
-Warning 26 [unused-var]: unused variable y.
-File "_", line 3, characters 7-8:
-Warning 26 [unused-var]: unused variable z.
+Line 3, characters 7-8:
+3 |   (let y = borrow_ x in
+           ^
+Warning 26 [unused-var]: unused variable "y".
+
+Line 4, characters 7-8:
+4 |   (let z = borrow_ x in ()));
+           ^
+Warning 26 [unused-var]: unused variable "z".
 |}]
 [%%expect.type {|
 val foo : unit -> unit
@@ -335,12 +412,16 @@ let foo () =
   let y = borrow_ x in
   ignore (let z = borrow_ y in y)
 [%%expect.error {|
-File "_", line 3, characters 31-32:
-Error: This value is local to the parent region but is expected to be global.
+Line 4, characters 31-32:
+4 |   ignore (let z = borrow_ y in y)
+                                   ^
+Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 [%%expect.warn {|
-File "_", line 3, characters 14-15:
-Warning 26 [unused-var]: unused variable z.
+Line 4, characters 14-15:
+4 |   ignore (let z = borrow_ y in y)
+                  ^
+Warning 26 [unused-var]: unused variable "z".
 |}]
 [%%expect.type {|
 |}]
@@ -354,14 +435,18 @@ let foo () =
   in
   ()
 [%%expect.error {|
-File "_", line 4, characters 4-19:
-Error: This value is local because it is stack_-allocated.
-       However, the highlighted expression is expected to be local to the parent region or global
-         because it escapes the borrow region at file "<phrase_25>", lines 3-4, characters 4-19.
+Line 5, characters 4-19:
+5 |     stack_ (42, 24)
+        ^^^^^^^^^^^^^^^
+Error: This value is "local" because it is "stack_"-allocated.
+       However, the highlighted expression is expected to be "local" to the parent region or "global"
+         because it escapes the borrow region at lines 4-5, characters 4-19.
 |}]
 [%%expect.warn {|
-File "_", line 3, characters 8-9:
-Warning 26 [unused-var]: unused variable y.
+Line 4, characters 8-9:
+4 |     let y = borrow_ x in
+            ^
+Warning 26 [unused-var]: unused variable "y".
 |}]
 [%%expect.type {|
 |}]
@@ -376,9 +461,11 @@ let foo () =
   match borrow_ y with
   | x -> ignore (unique_use x)
 [%%expect.error {|
-File "_", line 2, characters 8-17:
-Error: This value is aliased because it is borrowed,
-       but it is expected to be unique.
+Line 3, characters 8-17:
+3 |   match borrow_ y with
+            ^^^^^^^^^
+Error: This value is "aliased" because it is borrowed,
+       but it is expected to be "unique".
 |}]
 [%%expect.type {|
 |}]
@@ -389,9 +476,11 @@ let foo () =
   match borrow_ y with
   | x -> ignore (global_aliased_use x)
 [%%expect.error {|
-File "_", line 3, characters 36-37:
-Error: This value is local because it is borrowed.
-       However, the highlighted expression is expected to be global.
+Line 4, characters 36-37:
+4 |   | x -> ignore (global_aliased_use x)
+                                        ^
+Error: This value is "local" because it is borrowed.
+       However, the highlighted expression is expected to be "global".
 |}]
 [%%expect.type {|
 |}]
@@ -402,11 +491,17 @@ let foo () =
   match borrow_ x with
   | _y -> ignore (unique_use x)
 [%%expect.error {|
-File "_", line 3, characters 29-30:
-Error: This value is used as unique here, but it is being borrowed.
-File "_", line 2, characters 8-17:
+Line 4, characters 29-30:
+4 |   | _y -> ignore (unique_use x)
+                                 ^
+Error: This value is used as "unique" here, but it is being borrowed.
+Line 3, characters 8-17:
+3 |   match borrow_ x with
+            ^^^^^^^^^
   The value is being borrowed
-File "_", lines 2-3, characters 2-31:
+Lines 3-4, characters 2-31:
+3 | ..match borrow_ x with
+4 |   | _y -> ignore (unique_use x)
   during this borrow context
 |}]
 [%%expect.type {|
@@ -421,11 +516,17 @@ let foo () =
   | _ -> ignore (unique_use x)
 
 [%%expect.error {|
-File "_", line 3, characters 28-29:
-Error: This value is used as unique here, but it is being borrowed.
-File "_", line 2, characters 8-17:
+Line 4, characters 28-29:
+4 |   | _ -> ignore (unique_use x)
+                                ^
+Error: This value is used as "unique" here, but it is being borrowed.
+Line 3, characters 8-17:
+3 |   match borrow_ x with
+            ^^^^^^^^^
   The value is being borrowed
-File "_", lines 2-3, characters 2-30:
+Lines 3-4, characters 2-30:
+3 | ..match borrow_ x with
+4 |   | _ -> ignore (unique_use x)
   during this borrow context
 |}]
 [%%expect.type {|
@@ -437,7 +538,9 @@ let foo () =
   match borrow_ x with
   | _ -> ignore (global_aliased_use x)
 [%%expect.warn {|
-File "_", line 3, characters 36-37:
+Line 4, characters 36-37:
+4 |   | _ -> ignore (global_aliased_use x)
+                                        ^
 Warning 216 [use-during-borrowing]: This value is used while being borrowed.
 |}]
 [%%expect.type {|
@@ -452,15 +555,21 @@ let foo () =
   );
   ignore (unique_use x)
 [%%expect.warn {|
-File "_", line 3, characters 28-29:
+Line 4, characters 28-29:
+4 |   | _ -> global_aliased_use x
+                                ^
 Warning 216 [use-during-borrowing]: This value is used while being borrowed.
 |}]
 [%%expect.error {|
-File "_", line 5, characters 21-22:
+Line 6, characters 21-22:
+6 |   ignore (unique_use x)
+                         ^
 Error: This value is used here as unique,
        but it has already been used while being borrowed at:
-File "_", line 3, characters 28-29:
-  
+Line 4, characters 28-29:
+4 |   | _ -> global_aliased_use x
+                                ^
+
 |}]
 [%%expect.type {|
 |}]
@@ -474,10 +583,14 @@ let foo () =
   unique_use x;
   ()
 [%%expect.error {|
-File "_", line 3, characters 13-14:
+Line 4, characters 13-14:
+4 |   unique_use x;
+                 ^
 Error: This value is used here as unique, but it has already been used at:
-File "_", line 2, characters 21-22:
-  
+Line 3, characters 21-22:
+3 |   global_aliased_use x;
+                         ^
+
 |}]
 [%%expect.type {|
 |}]
@@ -499,11 +612,15 @@ let foo () =
   local_aliased_use (borrow_ x);
   ()
 [%%expect.error {|
-File "_", line 3, characters 20-31:
+Line 4, characters 20-31:
+4 |   local_aliased_use (borrow_ x);
+                        ^^^^^^^^^^^
 Error: This value is borrowed here,
        but it has already been used as unique at:
-File "_", line 2, characters 13-14:
-  
+Line 3, characters 13-14:
+3 |   unique_use x;
+                 ^
+
 |}]
 [%%expect.type {|
 |}]
@@ -525,15 +642,21 @@ let foo () =
   unique_use x;
   ()
 [%%expect.warn {|
-File "_", line 2, characters 34-35:
+Line 3, characters 34-35:
+3 |   aliased_aliased_use (borrow_ x) x;
+                                      ^
 Warning 216 [use-during-borrowing]: This value is used while being borrowed.
 |}]
 [%%expect.error {|
-File "_", line 3, characters 13-14:
+Line 4, characters 13-14:
+4 |   unique_use x;
+                 ^
 Error: This value is used here as unique,
        but it has already been used while being borrowed at:
-File "_", line 2, characters 34-35:
-  
+Line 3, characters 34-35:
+3 |   aliased_aliased_use (borrow_ x) x;
+                                      ^
+
 |}]
 [%%expect.type {|
 |}]
@@ -544,10 +667,14 @@ let foo () =
   unique_use x;
   ()
 [%%expect.error {|
-File "_", line 3, characters 13-14:
+Line 4, characters 13-14:
+4 |   unique_use x;
+                 ^
 Error: This value is used here as unique, but it has already been used at:
-File "_", line 2, characters 49-50:
-  
+Line 3, characters 49-50:
+3 |   local_aliased_use (borrow_ (global_aliased_use x));
+                                                     ^
+
 |}]
 [%%expect.type {|
 |}]
@@ -558,9 +685,11 @@ let foo () =
   unique_use (borrow_ x);
   ()
 [%%expect.error {|
-File "_", line 2, characters 13-24:
-Error: This value is aliased because it is borrowed,
-       but it is expected to be unique.
+Line 3, characters 13-24:
+3 |   unique_use (borrow_ x);
+                 ^^^^^^^^^^^
+Error: This value is "aliased" because it is borrowed,
+       but it is expected to be "unique".
 |}]
 [%%expect.type {|
 |}]
@@ -571,13 +700,17 @@ let foo () =
   global_aliased_use (borrow_ x);
   ()
 [%%expect.error {|
-File "_", line 2, characters 21-32:
-Error: This value is local because it is borrowed.
-       However, the highlighted expression is expected to be global.
+Line 3, characters 21-32:
+3 |   global_aliased_use (borrow_ x);
+                         ^^^^^^^^^^^
+Error: This value is "local" because it is borrowed.
+       However, the highlighted expression is expected to be "global".
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 7-8:
-Warning 26 [unused-var]: unused variable x.
+Line 2, characters 7-8:
+2 |   let (x @ unique) = "hello" in
+           ^
+Warning 26 [unused-var]: unused variable "x".
 |}]
 [%%expect.type {|
 |}]
@@ -589,10 +722,12 @@ let foo () =
   local_returning (borrow_ x);
   ()
 [%%expect.error {|
-File "_", line 2, characters 2-29:
-Error: This value is local
-       but is expected to be local to the parent region or global
-         because it escapes the borrow region at file "<phrase_40>", line 2, characters 2-29.
+Line 3, characters 2-29:
+3 |   local_returning (borrow_ x);
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This value is "local"
+       but is expected to be "local" to the parent region or "global"
+         because it escapes the borrow region at line 3, characters 2-29.
 |}]
 [%%expect.type {|
 |}]
@@ -602,11 +737,17 @@ let foo () =
   aliased_unique_use (borrow_ x) x;
   ()
 [%%expect.error {|
-File "_", line 2, characters 33-34:
-Error: This value is used as unique here, but it is being borrowed.
-File "_", line 2, characters 21-32:
+Line 3, characters 33-34:
+3 |   aliased_unique_use (borrow_ x) x;
+                                     ^
+Error: This value is used as "unique" here, but it is being borrowed.
+Line 3, characters 21-32:
+3 |   aliased_unique_use (borrow_ x) x;
+                         ^^^^^^^^^^^
   The value is being borrowed
-File "_", line 2, characters 2-34:
+Line 3, characters 2-34:
+3 |   aliased_unique_use (borrow_ x) x;
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   during this borrow context
 |}]
 [%%expect.type {|
@@ -627,17 +768,26 @@ let foo () =
   in
   unique_use x
 [%%expect.error {|
-File "_", line 9, characters 13-14:
+Line 10, characters 13-14:
+10 |   unique_use x
+                  ^
 Error: This value is used here as unique,
        but it has already been borrowed in a closure that might be called later at:
-File "_", line 4, characters 24-35:
-  
+Line 5, characters 24-35:
+5 |       local_aliased_use (borrow_ x);
+                            ^^^^^^^^^^^
+
 |}]
 [%%expect.warn {|
-File "_", line 2, characters 6-9:
-Warning 26 [unused-var]: unused variable bar.
-File "_", line 3, characters 8-12:
-Warning 26 [unused-var]: unused variable bar'.
+Line 3, characters 6-9:
+3 |   let bar () =
+          ^^^
+Warning 26 [unused-var]: unused variable "bar".
+
+Line 4, characters 8-12:
+4 |     let bar' () =
+            ^^^^
+Warning 26 [unused-var]: unused variable "bar'".
 |}]
 [%%expect.type {|
 |}]
@@ -654,11 +804,15 @@ let foo () =
   in
   unique_use x
 [%%expect.error {|
-File "_", line 9, characters 13-14:
+Line 10, characters 13-14:
+10 |   unique_use x
+                  ^
 Error: This value is used here as unique,
        but it has already been borrowed in a closure that might be called later at:
-File "_", line 4, characters 24-35:
-  
+Line 5, characters 24-35:
+5 |       local_aliased_use (borrow_ x);
+                            ^^^^^^^^^^^
+
 |}]
 [%%expect.type {|
 |}]
@@ -695,12 +849,16 @@ let foo (x @ once) =
   let y = borrow_ x in
   ()
 [%%expect.error {|
-File "_", line 1, characters 10-19:
-Error: The value is once but expected to be many because it is to be borrowed.
+Line 2, characters 10-19:
+2 |   let y = borrow_ x in
+              ^^^^^^^^^
+Error: The value is "once" but expected to be "many" because it is to be borrowed.
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable y.
+Line 2, characters 6-7:
+2 |   let y = borrow_ x in
+          ^
+Warning 26 [unused-var]: unused variable "y".
 |}]
 [%%expect.type {|
 |}]
@@ -713,16 +871,20 @@ let foo () =
   f ();
   ()
 [%%expect.error {|
-File "_", line 2, characters 10-50:
-Error: This value is local
-       but is expected to be local to the parent region or global
-         because it escapes the borrow region at file "<phrase_48>", line 2, characters 10-50.
+Line 3, characters 10-50:
+3 |   let f = aliased_local_and_legacy_use (borrow_ x) in
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This value is "local"
+       but is expected to be "local" to the parent region or "global"
+         because it escapes the borrow region at line 3, characters 10-50.
 Hint: This is a partial application
       Adding 1 more argument may make the value non-local
 |}]
 [%%expect.warn {|
-File "_", line 2, characters 6-7:
-Warning 26 [unused-var]: unused variable f.
+Line 3, characters 6-7:
+3 |   let f = aliased_local_and_legacy_use (borrow_ x) in
+          ^
+Warning 26 [unused-var]: unused variable "f".
 |}]
 [%%expect.type {|
 |}]
@@ -740,10 +902,12 @@ let foo x =
   let _ = id (borrow_ x) in
   ()
 [%%expect.error {|
-File "_", line 1, characters 10-24:
-Error: This value is local
-       but is expected to be local to the parent region or global
-         because it escapes the borrow region at file "<phrase_51>", line 1, characters 10-24.
+Line 2, characters 10-24:
+2 |   let _ = id (borrow_ x) in
+              ^^^^^^^^^^^^^^
+Error: This value is "local"
+       but is expected to be "local" to the parent region or "global"
+         because it escapes the borrow region at line 2, characters 10-24.
 |}]
 [%%expect.type {|
 |}]
@@ -755,13 +919,15 @@ let foo () =
   in
   ()
 [%%expect.error {|
-File "_", line 3, characters 15-16:
-Error: The value y is local because it is borrowed.
-       However, the value y highlighted is expected to be global
-         because it is used inside the function at file "<phrase_52>", line 3, characters 4-17
-         which is expected to be global because it is an allocation
-         which is expected to be local to the parent region or global
-         because it escapes the borrow region at file "<phrase_52>", lines 2-3, characters 4-17.
+Line 4, characters 15-16:
+4 |     (fun () -> y)
+                   ^
+Error: The value "y" is "local" because it is borrowed.
+       However, the value "y" highlighted is expected to be "global"
+         because it is used inside the function at line 4, characters 4-17
+         which is expected to be "global" because it is an allocation
+         which is expected to be "local" to the parent region or "global"
+         because it escapes the borrow region at lines 3-4, characters 4-17.
 |}]
 [%%expect.type {|
 |}]
@@ -783,11 +949,18 @@ let foo r =
   unique_use r;
   local_aliased_use y
 [%%expect.error {|
-File "_", line 2, characters 13-14:
-Error: This value is used as unique here, but it is being borrowed.
-File "_", line 1, characters 10-21:
+Line 3, characters 13-14:
+3 |   unique_use r;
+                 ^
+Error: This value is used as "unique" here, but it is being borrowed.
+Line 2, characters 10-21:
+2 |   let y = borrow_ r.f in
+              ^^^^^^^^^^^
   The value is being borrowed
-File "_", lines 1-3, characters 2-21:
+Lines 2-4, characters 2-21:
+2 | ..let y = borrow_ r.f in
+3 |   unique_use r;
+4 |   local_aliased_use y
   during this borrow context
 |}]
 [%%expect.type {|
@@ -799,7 +972,9 @@ let foo r =
   global_aliased_use r;
   local_aliased_use y
 [%%expect.warn {|
-File "_", line 2, characters 21-22:
+Line 3, characters 21-22:
+3 |   global_aliased_use r;
+                         ^
 Warning 216 [use-during-borrowing]: This value is used while being borrowed.
 |}]
 [%%expect.type {|

@@ -22,8 +22,10 @@ module type Runnable = sig val run : unit -> unit end
 let arrow_arg_local : (unit -> unit) @ local -> unit =
   fun g -> requires_unyielding g
 [%%expect.error {|
-File "_", line 1, characters 31-32:
-Error: This value is yielding but is expected to be unyielding.
+Line 2, characters 31-32:
+2 |   fun g -> requires_unyielding g
+                                   ^
+Error: This value is "yielding" but is expected to be "unyielding".
 |}]
 [%%expect.type {|
 |}]
@@ -41,8 +43,10 @@ let use_arrow_ret_local () =
   let r = Arrow_ret_local.f 3 in
   requires_unyielding r
 [%%expect.error {|
-File "_", line 2, characters 22-23:
-Error: This value is yielding but is expected to be unyielding.
+Line 3, characters 22-23:
+3 |   requires_unyielding r
+                          ^
+Error: This value is "yielding" but is expected to be "unyielding".
 |}]
 [%%expect.type {|
 |}]
@@ -58,10 +62,12 @@ module Arrow_eq : sig val f : 'a @ local -> unit end
 
 let _ = (requires_unyielding : (string -> unit) @ local -> unit)
 [%%expect.error {|
-File "_", line 1, characters 9-28:
-Error: The value requires_unyielding has type 'a @ local unyielding -> unit
+Line 1, characters 9-28:
+1 | let _ = (requires_unyielding : (string -> unit) @ local -> unit)
+             ^^^^^^^^^^^^^^^^^^^
+Error: The value "requires_unyielding" has type "'a @ local unyielding -> unit"
        but an expression was expected of type
-         (string -> unit) @ local -> unit
+         "(string -> unit) @ local -> unit"
 |}]
 [%%expect.type {|
 |}]
@@ -84,8 +90,10 @@ let _ = !storage
 let arrow_arg_read : 'a ref @ read -> unit =
   fun x -> requires_uncontended x
 [%%expect.error {|
-File "_", line 1, characters 32-33:
-Error: This value is shared but is expected to be uncontended.
+Line 2, characters 32-33:
+2 |   fun x -> requires_uncontended x
+                                    ^
+Error: This value is "shared" but is expected to be "uncontended".
 |}]
 [%%expect.type {|
 |}]
@@ -101,8 +109,10 @@ module Arrow_ret_read : sig val peek : 'a ref -> 'a @ read end
 
 let () = requires_uncontended (Arrow_ret_read.peek (ref (ref 0)))
 [%%expect.error {|
-File "_", line 1, characters 30-65:
-Error: This value is shared but is expected to be uncontended.
+Line 1, characters 30-65:
+1 | let () = requires_uncontended (Arrow_ret_read.peek (ref (ref 0)))
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This value is "shared" but is expected to be "uncontended".
 |}]
 [%%expect.type {|
 |}]
@@ -110,8 +120,10 @@ Error: This value is shared but is expected to be uncontended.
 let arrow_arg_reading : (unit -> unit) @ reading -> unit =
   fun f -> requires_portable f
 [%%expect.error {|
-File "_", line 1, characters 29-30:
-Error: This value is shareable but is expected to be portable.
+Line 2, characters 29-30:
+2 |   fun f -> requires_portable f
+                                 ^
+Error: This value is "shareable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -122,8 +134,10 @@ let pass_nonportable_to_reading () =
   let np @ nonportable = fun () -> () in
   take_reading np
 [%%expect.error {|
-File "_", line 2, characters 15-17:
-Error: This value is nonportable but is expected to be shareable.
+Line 3, characters 15-17:
+3 |   take_reading np
+                   ^^
+Error: This value is "nonportable" but is expected to be "shareable".
 |}]
 [%%expect.type {|
 |}]
@@ -142,8 +156,10 @@ end
 
 let () = requires_portable (module Rec_plain : Runnable)
 [%%expect.error {|
-File "_", line 1, characters 27-56:
-Error: This value is nonportable but is expected to be portable.
+Line 1, characters 27-56:
+1 | let () = requires_portable (module Rec_plain : Runnable)
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -162,8 +178,10 @@ val param_local_unyielding : 'a @ local unyielding -> unit
 
 let param_explicit_yielding (x @ local yielding) = requires_unyielding x
 [%%expect.error {|
-File "_", line 1, characters 71-72:
-Error: This value is yielding but is expected to be unyielding.
+Line 1, characters 71-72:
+1 | let param_explicit_yielding (x @ local yielding) = requires_unyielding x
+                                                                           ^
+Error: This value is "yielding" but is expected to be "unyielding".
 |}]
 [%%expect.type {|
 |}]
@@ -179,9 +197,11 @@ let let_local_still_escapes () =
   let g @ local = fun () -> () in
   g
 [%%expect.error {|
-File "_", line 2, characters 2-3:
-Error: This value is local
-       but is expected to be local to the parent region or global
+Line 3, characters 2-3:
+3 |   g
+      ^
+Error: This value is "local"
+       but is expected to be "local" to the parent region or "global"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 |}]
@@ -361,7 +381,10 @@ end = struct
   let f x y = use_local_unyielding x; use_local_unyielding y
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   let f x y = use_local_unyielding x; use_local_unyielding y
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val f : 'a -> 'b @ local unyielding -> unit end
@@ -371,13 +394,11 @@ Error: Signature mismatch:
          val f : 'a -> 'b @ local unyielding -> unit
        is not included in
          val f : 'a @ local -> 'b @ local -> unit
-       The type 'a -> 'b @ local unyielding -> unit
-       is not compatible with the type 'a @ local -> 'b @ local -> unit
-       Type 'b @ local unyielding -> unit is not compatible with type
-         'b @ local -> unit
-       The argument mode was expected to be unyielding but is yielding
-       File "<phrase_56>", line 1, characters 2-42: Expected declaration
-       File "<phrase_56>", line 3, characters 6-7: Actual declaration
+       The type "'a -> 'b @ local unyielding -> unit"
+       is not compatible with the type "'a @ local -> 'b @ local -> unit"
+       Type "'b @ local unyielding -> unit" is not compatible with type
+         "'b @ local -> unit"
+       The argument mode was expected to be "unyielding" but is "yielding"
 |}]
 [%%expect.type {|
 |}]
@@ -406,8 +427,10 @@ module Zap_after = struct
   let () = let r = M.f 1 in requires_unyielding r
 end
 [%%expect.error {|
-File "_", line 7, characters 48-49:
-Error: This value is yielding but is expected to be unyielding.
+Line 8, characters 48-49:
+8 |   let () = let r = M.f 1 in requires_unyielding r
+                                                    ^
+Error: This value is "yielding" but is expected to be "unyielding".
 |}]
 [%%expect.type {|
 |}]
@@ -441,17 +464,17 @@ end
 
 module _ = Functor_arg_unused (Stateless_nonportable)
 [%%expect.error {|
-File "_", line 1, characters 11-53:
+Line 1, characters 11-53:
+1 | module _ = Functor_arg_unused (Stateless_nonportable)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Modules do not match: sig val run : unit -> unit end @ nonportable
      is not included in Runnable @ portable
      Values do not match:
        val run : unit -> unit (* in a structure at nonportable *)
      is not included in
        val run : unit -> unit (* in a structure at portable *)
-     The first is nonportable
-     but the second is portable.
-     File "<phrase_4>", line 1, characters 27-49: Expected declaration
-     File "<phrase_4>", line 1, characters 27-49: Actual declaration
+     The first is "nonportable"
+     but the second is "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -470,8 +493,10 @@ let () = requires_portable Functor_ret_applied.run
 let partial_app_arg_local (g1 : (int @ local -> int -> unit)) =
   let _ = requires_unyielding (g1 1) in ()
 [%%expect.error {|
-File "_", line 1, characters 30-36:
-Error: This value is yielding but is expected to be unyielding.
+Line 2, characters 30-36:
+2 |   let _ = requires_unyielding (g1 1) in ()
+                                  ^^^^^^
+Error: This value is "yielding" but is expected to be "unyielding".
 |}]
 [%%expect.type {|
 |}]
@@ -479,8 +504,10 @@ Error: This value is yielding but is expected to be unyielding.
 let partial_app_fn_local (g2 : (int -> int -> unit) @ local) =
   let _ = requires_unyielding (g2 1) in ()
 [%%expect.error {|
-File "_", line 1, characters 30-36:
-Error: This value is yielding but is expected to be unyielding.
+Line 2, characters 30-36:
+2 |   let _ = requires_unyielding (g2 1) in ()
+                                  ^^^^^^
+Error: This value is "yielding" but is expected to be "unyielding".
 |}]
 [%%expect.type {|
 |}]

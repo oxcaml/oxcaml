@@ -7,20 +7,24 @@
 type 'a t = 'a;;
 let f (g : 'a list -> 'a t -> 'a) s = g s s;;
 [%%expect.error {|
-File "_", line 1, characters 42-43:
-Error: The value s has type 'a list but an expression was expected of type
-         'a t = 'a
-       The type variable 'a occurs inside 'a list
+Line 1, characters 42-43:
+1 | let f (g : 'a list -> 'a t -> 'a) s = g s s;;
+                                              ^
+Error: The value "s" has type "'a list" but an expression was expected of type
+         "'a t" = "'a"
+       The type variable "'a" occurs inside "'a list"
 |}]
 [%%expect.type {|
 |}];;
 
 let f (g : 'a * 'b -> 'a t -> 'a) s = g s s;;
 [%%expect.error {|
-File "_", line 1, characters 42-43:
-Error: The value s has type 'a * 'b but an expression was expected of type
-         'a t = 'a
-       The type variable 'a occurs inside 'a * 'b
+Line 1, characters 42-43:
+1 | let f (g : 'a * 'b -> 'a t -> 'a) s = g s s;;
+                                              ^
+Error: The value "s" has type "'a * 'b" but an expression was expected of type
+         "'a t" = "'a"
+       The type variable "'a" occurs inside "'a * 'b"
 |}]
 [%%expect.type {|
 |}];;
@@ -60,25 +64,29 @@ let wrong_to_seq (xt : 'a t) : 'a Seq.t =
    absence of the -rectypes flag. On the other hand, it does not fail
    with the Ctype.Escape exception, as it did from 4.13 to 5.1. *)
 [%%expect.error {|
-File "_", line 2, characters 21-22:
-Error: The value x has type 'a Seq.t = unit -> 'a Seq.node
-       but an expression was expected of type unit -> 'a Seq.t Seq.node
-       Type 'a is not compatible with type 'a Seq.t = unit -> 'a Seq.node
-       The type variable 'a occurs inside 'a Seq.t
+Line 3, characters 21-22:
+3 |   Seq.cons Seq.empty x
+                         ^
+Error: The value "x" has type "'a Seq.t" = "unit -> 'a Seq.node"
+       but an expression was expected of type "unit -> 'a Seq.t Seq.node"
+       Type "'a" is not compatible with type "'a Seq.t" = "unit -> 'a Seq.node"
+       The type variable "'a" occurs inside "'a Seq.t"
 |}]
 [%%expect.type {|
 |}];;
 
 let strange x = Seq.[cons x empty; cons empty x];;
 [%%expect.error {|
-File "_", line 1, characters 35-47:
-Error: This expression has type 'a Seq.t Seq.t = unit -> 'a Seq.t Seq.node
+Line 1, characters 35-47:
+1 | let strange x = Seq.[cons x empty; cons empty x];;
+                                       ^^^^^^^^^^^^
+Error: This expression has type "'a Seq.t Seq.t" = "unit -> 'a Seq.t Seq.node"
        but an expression was expected of type
-         unit -> (unit -> 'a Seq.t Seq.node) Seq.node
-       Type 'a Seq.t = unit -> 'a Seq.node is not compatible with type
-         unit -> 'a Seq.t Seq.node
-       Type 'a is not compatible with type 'a Seq.t = unit -> 'a Seq.node
-       The type variable 'a occurs inside 'a Seq.t
+         "unit -> (unit -> 'a Seq.t Seq.node) Seq.node"
+       Type "'a Seq.t" = "unit -> 'a Seq.node" is not compatible with type
+         "unit -> 'a Seq.t Seq.node"
+       Type "'a" is not compatible with type "'a Seq.t" = "unit -> 'a Seq.node"
+       The type variable "'a" occurs inside "'a Seq.t"
 |}]
 [%%expect.type {|
 |}];;

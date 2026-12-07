@@ -107,12 +107,14 @@ type mytup' = int * int t
 type nested = int or_null or_null
 
 [%%expect.error {|
-File "_", line 1, characters 14-25:
-Error: This type int or_null should be an instance of type
-         ('a : value_maybe_separable)
+Line 1, characters 14-25:
+1 | type nested = int or_null or_null
+                  ^^^^^^^^^^^
+Error: This type "int or_null" should be an instance of type
+         "('a : value_maybe_separable)"
        The layout of int or_null is value_or_null
          because it is the primitive type or_null.
-       But the layout of int or_null must be a sublayout of 
+       But the layout of int or_null must be a sublayout of
            value_maybe_separable
          because the type argument of or_null has layout value.
 |}]
@@ -122,13 +124,15 @@ Error: This type int or_null should be an instance of type
 let should_fail = This (This 5)
 
 [%%expect.error {|
-File "_", line 1, characters 23-31:
-Error: This constructor has type 'a t = 'a or_null
-       but an expression was expected of type ('b : value)
+Line 1, characters 23-31:
+1 | let should_fail = This (This 5)
+                           ^^^^^^^^
+Error: This constructor has type "'a t" = "'a or_null"
+       but an expression was expected of type "('b : value)"
        The layout of 'a t is value_or_null
          because it is the primitive type or_null.
        But the layout of 'a t must be a sublayout of value
-         because of the definition of t at file "<phrase_0>", line 1, characters 0-69.
+         because of the definition of t at line 1, characters 0-69.
 |}]
 [%%expect.type {|
 |}]
@@ -136,13 +140,15 @@ Error: This constructor has type 'a t = 'a or_null
 let should_also_fail = This Null
 
 [%%expect.error {|
-File "_", line 1, characters 28-32:
-Error: The constructor Null has type 'a t = 'a or_null
-       but an expression was expected of type ('b : value)
+Line 1, characters 28-32:
+1 | let should_also_fail = This Null
+                                ^^^^
+Error: The constructor "Null" has type "'a t" = "'a or_null"
+       but an expression was expected of type "('b : value)"
        The layout of 'a t is value_or_null
          because it is the primitive type or_null.
        But the layout of 'a t must be a sublayout of value
-         because of the definition of t at file "<phrase_0>", line 1, characters 0-69.
+         because of the definition of t at line 1, characters 0-69.
 |}]
 [%%expect.type {|
 |}]
@@ -207,9 +213,11 @@ val should_work : int t array
 let should_fail = [| This 5.; Null |]
 
 [%%expect.error {|
-File "_", line 1, characters 26-28:
-Error: The constant 5. has type float but an expression was expected of type
-         ('a : value non_float)
+Line 1, characters 26-28:
+1 | let should_fail = [| This 5.; Null |]
+                              ^^
+Error: The constant "5." has type "float" but an expression was expected of type
+         "('a : value non_float)"
        The layout of float is value
          because it is the primitive type float.
        But the layout of float must be a sublayout of value non_float
@@ -229,9 +237,11 @@ type should_work = string or_null array
 type should_fail = float or_null array
 
 [%%expect.error {|
-File "_", line 1, characters 19-32:
-Error: This type float or_null should be an instance of type
-         ('a : any separable)
+Line 1, characters 19-32:
+1 | type should_fail = float or_null array
+                       ^^^^^^^^^^^^^
+Error: This type "float or_null" should be an instance of type
+         "('a : any separable)"
        The layout of float or_null is value_or_null
          because it is the primitive type or_null.
        But the layout of float or_null must be a sublayout of any separable
@@ -264,9 +274,11 @@ val should_work : char t iarray
 let should_fail = [: Null; This 5. :]
 
 [%%expect.error {|
-File "_", line 1, characters 32-34:
-Error: The constant 5. has type float but an expression was expected of type
-         ('a : value non_float)
+Line 1, characters 32-34:
+1 | let should_fail = [: Null; This 5. :]
+                                    ^^
+Error: The constant "5." has type "float" but an expression was expected of type
+         "('a : value non_float)"
        The layout of float is value
          because it is the primitive type float.
        But the layout of float must be a sublayout of value non_float
@@ -286,9 +298,11 @@ type should_work = exn or_null array
 type should_fail = float or_null array
 
 [%%expect.error {|
-File "_", line 1, characters 19-32:
-Error: This type float or_null should be an instance of type
-         ('a : any separable)
+Line 1, characters 19-32:
+1 | type should_fail = float or_null array
+                       ^^^^^^^^^^^^^
+Error: This type "float or_null" should be an instance of type
+         "('a : any separable)"
        The layout of float or_null is value_or_null
          because it is the primitive type or_null.
        But the layout of float or_null must be a sublayout of any separable
@@ -301,11 +315,13 @@ Error: This type float or_null should be an instance of type
 type object_with_null = < x : int or_null; .. >
 
 [%%expect.error {|
-File "_", line 1, characters 26-42:
+Line 1, characters 26-42:
+1 | type object_with_null = < x : int or_null; .. >
+                              ^^^^^^^^^^^^^^^^
 Error: Object field types must have layout value.
-       The layout of int or_null is value_or_null
+       The layout of "int or_null" is value_or_null
          because it is the primitive type or_null.
-       But the layout of int or_null must be a sublayout of value
+       But the layout of "int or_null" must be a sublayout of value
          because it's the type of an object field.
 |}]
 [%%expect.type {|
@@ -318,7 +334,9 @@ class a_with_null =
   end
 
 [%%expect.error {|
-File "_", line 2, characters 8-9:
+Line 3, characters 8-9:
+3 |     val x = Null
+            ^
 Error: Variables bound in a class must have layout value.
        The layout of x is value_or_null
          because it is the primitive type or_null.
@@ -381,8 +399,10 @@ val unwrap : unboxed_var -> int or_null
 
 type (_, _) fail = Fail : 'a or_null -> ('a, 'a or_null) fail [@@unboxed]
 [%%expect.error {|
-File "_", line 1, characters 45-55:
-Error: This type 'a or_null should be an instance of type ('b : value)
+Line 1, characters 45-55:
+1 | type (_, _) fail = Fail : 'a or_null -> ('a, 'a or_null) fail [@@unboxed]
+                                                 ^^^^^^^^^^
+Error: This type "'a or_null" should be an instance of type "('b : value)"
        The layout of 'a or_null is value_or_null
          because it is the primitive type or_null.
        But the layout of 'a or_null must be a sublayout of value
@@ -420,13 +440,15 @@ val unwrap_gadt : ('a, 'a or_null) gadt -> 'a or_null
 let should_fail_unboxed_rec = This { field = Null }
 
 [%%expect.error {|
-File "_", line 1, characters 35-51:
-Error: This expression has type unboxed_rec
-       but an expression was expected of type ('a : value)
+Line 1, characters 35-51:
+1 | let should_fail_unboxed_rec = This { field = Null }
+                                       ^^^^^^^^^^^^^^^^
+Error: This expression has type "unboxed_rec"
+       but an expression was expected of type "('a : value)"
        The layout of unboxed_rec is value_or_null
-         because of the definition of unboxed_rec at file "<phrase_34>", line 1, characters 0-54.
+         because of the definition of unboxed_rec at line 1, characters 0-54.
        But the layout of unboxed_rec must be a sublayout of value
-         because of the definition of t at file "<phrase_0>", line 1, characters 0-69.
+         because of the definition of t at line 1, characters 0-69.
 |}]
 [%%expect.type {|
 |}]
@@ -434,13 +456,15 @@ Error: This expression has type unboxed_rec
 let should_fail_unboxed_var = This (Wrap Null)
 
 [%%expect.error {|
-File "_", line 1, characters 35-46:
-Error: This constructor has type unboxed_var
-       but an expression was expected of type ('a : value)
+Line 1, characters 35-46:
+1 | let should_fail_unboxed_var = This (Wrap Null)
+                                       ^^^^^^^^^^^
+Error: This constructor has type "unboxed_var"
+       but an expression was expected of type "('a : value)"
        The layout of unboxed_var is value_or_null
-         because of the definition of unboxed_var at file "<phrase_38>", line 1, characters 0-50.
+         because of the definition of unboxed_var at line 1, characters 0-50.
        But the layout of unboxed_var must be a sublayout of value
-         because of the definition of t at file "<phrase_0>", line 1, characters 0-69.
+         because of the definition of t at line 1, characters 0-69.
 |}]
 [%%expect.type {|
 |}]
@@ -448,13 +472,15 @@ Error: This constructor has type unboxed_var
 let should_fail_unboxed_gadt = This (Gadt Null)
 
 [%%expect.error {|
-File "_", line 1, characters 36-47:
-Error: This constructor has type ('a, 'a or_null) gadt
-       but an expression was expected of type ('b : value)
+Line 1, characters 36-47:
+1 | let should_fail_unboxed_gadt = This (Gadt Null)
+                                        ^^^^^^^^^^^
+Error: This constructor has type "('a, 'a or_null) gadt"
+       but an expression was expected of type "('b : value)"
        The layout of ('a, 'a or_null) gadt is value_or_null
-         because of the definition of gadt at file "<phrase_43>", line 1, characters 0-89.
+         because of the definition of gadt at line 1, characters 0-89.
        But the layout of ('a, 'a or_null) gadt must be a sublayout of value
-         because of the definition of t at file "<phrase_0>", line 1, characters 0-69.
+         because of the definition of t at line 1, characters 0-69.
 |}]
 [%%expect.type {|
 |}]
@@ -466,13 +492,15 @@ type t = #(int or_null * int)
 
 type bad : immediate & immediate = #(int or_null * int)
 [%%expect.error {|
-File "_", line 1, characters 0-55:
-Error: The layout of type #(int or_null * int) is 
+Line 1, characters 0-55:
+1 | type bad : immediate & immediate = #(int or_null * int)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "#(int or_null * int)" is
            value_or_null non_pointer & value non_pointer
          because it is an unboxed tuple.
-       But the layout of type #(int or_null * int) must be a sublayout of 
+       But the layout of type "#(int or_null * int)" must be a sublayout of
            value non_pointer & value non_pointer
-         because of the definition of bad at file "<phrase_51>", line 1, characters 0-55.
+         because of the definition of bad at line 1, characters 0-55.
        Note: The layout of immediate is value non_pointer.
 |}]
 [%%expect.type {|

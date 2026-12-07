@@ -9,9 +9,11 @@
 let f (Some x) = x + 1;; (* f *)
 
 [%%expect.warn {|
-File "_", line 1, characters 6-14:
+Line 1, characters 6-14:
+1 | let f (Some x) = x + 1;; (* f *)
+          ^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: None
+  Here is an example of a case that is not matched: "None"
 |}];;
 
 (fun (Some x) -> x) (Some 1)
@@ -19,9 +21,11 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
    over two lines *)
 ;;
 [%%expect.warn {|
-File "_", line 1, characters 5-13:
+Line 1, characters 5-13:
+1 | (fun (Some x) -> x) (Some 1)
+         ^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: None
+  Here is an example of a case that is not matched: "None"
 |}];;
 
 (* An expectation that is now empty stays, empty. *)
@@ -34,9 +38,11 @@ let () = ()
 
 let g (Some x) = x (* g *)
 [%%expect.warn {|
-File "_", line 1, characters 6-14:
+Line 1, characters 6-14:
+1 | let g (Some x) = x (* g *)
+          ^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: None
+  Here is an example of a case that is not matched: "None"
 |}]
 [%%expect.type {|
 val g : 'a option -> 'a

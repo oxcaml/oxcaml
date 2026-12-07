@@ -12,9 +12,11 @@ module F(S : sig type 'a t end) = struct
     | A, B -> "f A B"
 end;;
 [%%expect.warn {|
-File "_", lines 6-7, characters 47-21:
+Lines 7-8, characters 47-21:
+7 | ...............................................match l, r with
+8 |     | A, B -> "f A B"
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (A, A)
+  Here is an example of a case that is not matched: "(A, A)"
 |}]
 [%%expect.type {|
 module F :
@@ -38,9 +40,11 @@ module F(S : sig type 'a t end) = struct
     | A, B -> "f A B"
 end;;
 [%%expect.warn {|
-File "_", lines 9-10, characters 15-21:
+Lines 10-11, characters 15-21:
+10 | ...............match l, r with
+11 |     | A, B -> "f A B"
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: (A, A)
+  Here is an example of a case that is not matched: "(A, A)"
 |}]
 [%%expect.type {|
 module F :

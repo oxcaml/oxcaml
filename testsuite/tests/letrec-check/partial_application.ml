@@ -10,8 +10,10 @@ val f : x:'a -> y:'b -> z:'c -> unit
 (* Passing self immediately: forbidden *)
 let rec x = f ~x;;
 [%%expect.error {|
-File "_", line 1, characters 12-16:
-Error: This kind of expression is not allowed as right-hand side of let rec
+Line 1, characters 12-16:
+1 | let rec x = f ~x;;
+                ^^^^
+Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}]
 [%%expect.type {|
 |}];;
@@ -25,8 +27,10 @@ val y : x:'a -> z:'b -> unit
 (* Passing self immediately: forbidden even if other arguments are omitted *)
 let rec x = f ~x ~z:0;;
 [%%expect.error {|
-File "_", line 1, characters 12-21:
-Error: This kind of expression is not allowed as right-hand side of let rec
+Line 1, characters 12-21:
+1 | let rec x = f ~x ~z:0;;
+                ^^^^^^^^^
+Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}]
 [%%expect.type {|
 |}];;
@@ -43,8 +47,10 @@ let g ~omitted_g ~given = fun ~omitted_f:_ ~given:_ -> given ~omitted_f:()
 let rec f : omitted_g:_ -> omitted_f:_ -> given:_ -> _ =
   g ~given:(f ~omitted_g:() ~given:0);;
 [%%expect.error {|
-File "_", line 1, characters 2-37:
-Error: This kind of expression is not allowed as right-hand side of let rec
+Line 2, characters 2-37:
+2 |   g ~given:(f ~omitted_g:() ~given:0);;
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}]
 [%%expect.type {|
 |}];;

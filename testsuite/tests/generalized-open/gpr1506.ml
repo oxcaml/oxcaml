@@ -67,9 +67,11 @@ module M = struct
   open M(struct end)
 end
 [%%expect.error {|
-File "_", line 2, characters 7-20:
+Line 3, characters 7-20:
+3 |   open M(struct end)
+           ^^^^^^^^^^^^^
 Error: This module is not a structure; it has type
-       functor (X : sig end) -> sig end
+       "functor (X : sig end) -> sig end"
 |}]
 [%%expect.type {|
 |}]
@@ -87,19 +89,25 @@ let () =
   inc(); inc(); dec ();
   assert (current () = 1)
 [%%expect.error {|
-File "_", line 1, characters 2-5:
-Error: Unbound value inc
-Hint:   Did you mean incr?
+Line 2, characters 2-5:
+2 |   inc(); inc(); dec ();
+      ^^^
+Error: Unbound value "inc"
+Hint:   Did you mean "incr"?
 |}]
 [%%expect.type {|
 |}];;
 
 include struct open struct type t = T end let x = T end
 [%%expect.error {|
-File "_", line 1, characters 15-41:
-Error: The type t introduced by this open appears in the signature.
-File "_", line 1, characters 46-47:
-  The value x has no valid type if t is hidden.
+Line 1, characters 15-41:
+1 | include struct open struct type t = T end let x = T end
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The type "t" introduced by this open appears in the signature.
+Line 1, characters 46-47:
+1 | include struct open struct type t = T end let x = T end
+                                                  ^
+  The value "x" has no valid type if "t" is hidden.
 |}]
 [%%expect.type {|
 |}];;
@@ -114,10 +122,16 @@ module A = struct
   end
 end
 [%%expect.error {|
-File "_", lines 2-5, characters 4-7:
-Error: The type t introduced by this open appears in the signature.
-File "_", line 6, characters 8-9:
-  The value y has no valid type if t is hidden.
+Lines 3-6, characters 4-7:
+3 | ....open struct
+4 |       type t = T
+5 |       let x = T
+6 |     end
+Error: The type "t" introduced by this open appears in the signature.
+Line 7, characters 8-9:
+7 |     let y = x
+            ^
+  The value "y" has no valid type if "t" is hidden.
 |}]
 [%%expect.type {|
 |}];;
@@ -132,10 +146,15 @@ module A = struct
   let g = y
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 4-7:
-Error: The type t introduced by this open appears in the signature.
-File "_", line 5, characters 8-9:
-  The value y has no valid type if t is hidden.
+Lines 3-5, characters 4-7:
+3 | ....open struct
+4 |       type t = T
+5 |     end
+Error: The type "t" introduced by this open appears in the signature.
+Line 6, characters 8-9:
+6 |     let y = T
+            ^
+  The value "y" has no valid type if "t" is hidden.
 |}]
 [%%expect.type {|
 |}]
@@ -298,12 +317,28 @@ module M = struct
   end
 end
 [%%expect.error {|
-File "_", lines 1-11, characters 0-3:
-Error: Illegal shadowing of included module M/2 by M/1.
-File "_", lines 1-3, characters 0-3:
-  Module M/2 came from this include.
-File "_", line 2, characters 6-10:
-  The value test has no valid type if M/2 is shadowed.
+Lines 1-12, characters 0-3:
+ 1 | module M = struct
+ 2 |   open struct
+ 3 |     open struct
+ 4 |       module type S = sig
+ 5 |         (* It was decided to not allow this anymore *)
+...
+ 9 |       module M : S = struct let x = 1 end
+10 |     end
+11 |   end
+12 | end
+Error: Illegal shadowing of included module "M/2" by "M/1".
+Lines 1-4, characters 0-3:
+1 | module M = struct
+2 |     open struct type t' = t end
+3 |     type t = B of t * t' | C
+4 | end
+  Module "M/2" came from this include.
+Line 3, characters 6-10:
+3 |   let test = B (B (C, A), A)
+          ^^^^
+  The value "test" has no valid type if "M/2" is shadowed.
 |}]
 [%%expect.type {|
 |}]
@@ -338,9 +373,11 @@ let y =
 let x = let open struct type t = T end in T
 
 [%%expect.error {|
-File "_", line 1, characters 42-43:
-Error: The constructor T has type t but an expression was expected of type 'a
-       The type constructor t would escape its scope
+Line 1, characters 42-43:
+1 | let x = let open struct type t = T end in T
+                                              ^
+Error: The constructor "T" has type "t" but an expression was expected of type "'a"
+       The type constructor "t" would escape its scope
 |}]
 [%%expect.type {|
 |}]
@@ -365,9 +402,11 @@ let print_list_of_int = let open Print_list(Print_int) in print
 let f () = let open functor(X: sig end) -> struct end in ();;
 
 [%%expect.error {|
-File "_", line 1, characters 27-53:
+Line 1, characters 27-53:
+1 | let f () = let open functor(X: sig end) -> struct end in ();;
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This module is not a structure; it has type
-       functor (X : sig end) -> sig end
+       "functor (X : sig end) -> sig end"
 |}]
 [%%expect.type {|
 |}]

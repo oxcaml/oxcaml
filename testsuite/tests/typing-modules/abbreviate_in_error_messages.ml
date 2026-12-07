@@ -29,7 +29,9 @@ module Width = struct
 end
 
 [%%expect.error {|
-File "_", line 23, characters 37-41:
+Line 24, characters 37-41:
+24 |   module G(F:F)(X:functor() -> S1) = F(X)
+                                          ^^^^
 Error: Modules do not match: functor () -> S1 is not included in
        sig
          module M1 :
@@ -77,10 +79,12 @@ module Depth = struct
 end
 
 [%%expect.error {|
-File "_", line 18, characters 52-56:
-Error: Modules do not match: sig module M : sig end end is not included in 
+Line 19, characters 52-56:
+19 |   module F(F : F)(X : sig module M : sig end end) = F(X)
+                                                         ^^^^
+Error: Modules do not match: sig module M : sig end end is not included in
        S
-     In module M:
+     In module "M":
      Modules do not match:
        sig end
      is not included in
@@ -90,9 +94,7 @@ Error: Modules do not match: sig module M : sig end end is not included in
              module O : sig module P : sig module Q : sig ... end end end
            end
        end
-     In module M:
-     The module N is required but not provided
-     File "<phrase_1>", lines 3-12, characters 6-9: Expected declaration
+     In module "M": The module "N" is required but not provided
 |}]
 [%%expect.type {|
 |}]

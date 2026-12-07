@@ -59,7 +59,9 @@ let f x =
 ;;
 
 [%%expect.error {|
-File "_", line 2, characters 7-18:
+Line 3, characters 7-18:
+3 |   with exception _ -> ()
+           ^^^^^^^^^^^
 Error: Exception patterns are not allowed in this position.
 |}]
 [%%expect.type {|
@@ -73,7 +75,9 @@ let f x =
 ;;
 
 [%%expect.error {|
-File "_", line 2, characters 4-17:
+Line 3, characters 4-17:
+3 |   | (exception _) as _pat -> ()
+        ^^^^^^^^^^^^^
 Error: Exception patterns are not allowed in this position.
 |}]
 [%%expect.type {|
@@ -86,7 +90,9 @@ let f x =
 ;;
 
 [%%expect.error {|
-File "_", line 2, characters 8-19:
+Line 3, characters 8-19:
+3 |   | (_, exception _, _) -> ()
+            ^^^^^^^^^^^
 Error: Exception patterns are not allowed in this position.
 |}]
 [%%expect.type {|
@@ -100,7 +106,9 @@ let f x =
 ;;
 
 [%%expect.error {|
-File "_", line 2, characters 9-22:
+Line 3, characters 9-22:
+3 |   | lazy (exception _) -> ()
+             ^^^^^^^^^^^^^
 Error: Exception patterns are not allowed in this position.
 |}]
 [%%expect.type {|
@@ -113,7 +121,9 @@ let f x =
 ;;
 
 [%%expect.error {|
-File "_", line 2, characters 17-28:
+Line 3, characters 17-28:
+3 |   | { contents = exception _ } -> ()
+                     ^^^^^^^^^^^
 Error: Exception patterns are not allowed in this position.
 |}]
 [%%expect.type {|
@@ -126,7 +136,9 @@ let f x =
 ;;
 
 [%%expect.error {|
-File "_", line 2, characters 7-18:
+Line 3, characters 7-18:
+3 |   | [| exception _ |] -> ()
+           ^^^^^^^^^^^
 Error: Exception patterns are not allowed in this position.
 |}]
 [%%expect.type {|
@@ -139,7 +151,9 @@ let f x =
 ;;
 
 [%%expect.error {|
-File "_", line 2, characters 9-22:
+Line 3, characters 9-22:
+3 |   | Some (exception _) -> ()
+             ^^^^^^^^^^^^^
 Error: Exception patterns are not allowed in this position.
 |}]
 [%%expect.type {|
@@ -152,7 +166,9 @@ let f x =
 ;;
 
 [%%expect.error {|
-File "_", line 2, characters 7-20:
+Line 3, characters 7-20:
+3 |   | `A (exception _) -> ()
+           ^^^^^^^^^^^^^
 Error: Exception patterns are not allowed in this position.
 |}]
 [%%expect.type {|
@@ -165,7 +181,9 @@ let f = function
 ;;
 
 [%%expect.error {|
-File "_", line 1, characters 4-15:
+Line 2, characters 4-15:
+2 |   | exception _ -> ()
+        ^^^^^^^^^^^
 Error: Exception patterns are not allowed in this position.
 |}]
 [%%expect.type {|

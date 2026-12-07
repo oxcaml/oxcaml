@@ -56,12 +56,14 @@ type ('a : bits8 & bits8) ok_p = 'a require_external
 type tup : bits8 & value
 type bad_p = tup require_external
 [%%expect.error {|
-File "_", line 1, characters 13-16:
-Error: This type tup should be an instance of type ('a : any mod external_)
+Line 1, characters 13-16:
+1 | type bad_p = tup require_external
+                 ^^^
+Error: This type "tup" should be an instance of type "('a : any mod external_)"
        The kind of tup is bits8 & value
-         because of the definition of tup at file "<phrase_12>", line 1, characters 0-24.
+         because of the definition of tup at line 1, characters 0-24.
        But the kind of tup must be a subkind of any mod external_
-         because of the definition of require_external at file "<phrase_0>", line 1, characters 0-46.
+         because of the definition of require_external at line 1, characters 0-46.
 |}]
 [%%expect.type {|
 |}]
@@ -121,12 +123,14 @@ struct
   type bad = X.t require_external
 end
 [%%expect.error {|
-File "_", line 6, characters 13-16:
-Error: This type X.t should be an instance of type ('a : any mod external_)
+Line 7, characters 13-16:
+7 |   type bad = X.t require_external
+                 ^^^
+Error: This type "X.t" should be an instance of type "('a : any mod external_)"
        The kind of X.t is X.k
-         because of the definition of t at file "<phrase_21>", line 3, characters 4-14.
+         because of the definition of t at line 4, characters 4-14.
        But the kind of X.t must be a subkind of any mod external_
-         because of the definition of require_external at file "<phrase_0>", line 1, characters 0-46.
+         because of the definition of require_external at line 1, characters 0-46.
 |}]
 [%%expect.type {|
 |}]
@@ -156,12 +160,14 @@ module A : sig type ok_g end
 type t_any : any
 type bad_any = t_any require_external
 [%%expect.error {|
-File "_", line 1, characters 15-20:
-Error: This type t_any should be an instance of type ('a : any mod external_)
+Line 1, characters 15-20:
+1 | type bad_any = t_any require_external
+                   ^^^^^
+Error: This type "t_any" should be an instance of type "('a : any mod external_)"
        The kind of t_any is any
-         because of the definition of t_any at file "<phrase_24>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the kind of t_any must be a subkind of any mod external_
-         because of the definition of require_external at file "<phrase_0>", line 1, characters 0-46.
+         because of the definition of require_external at line 1, characters 0-46.
 |}]
 [%%expect.type {|
 |}]
@@ -169,12 +175,14 @@ Error: This type t_any should be an instance of type ('a : any mod external_)
 type pa : bits8 & any
 type bad_pa = pa require_external
 [%%expect.error {|
-File "_", line 1, characters 14-16:
-Error: This type pa should be an instance of type ('a : any mod external_)
+Line 1, characters 14-16:
+1 | type bad_pa = pa require_external
+                  ^^
+Error: This type "pa" should be an instance of type "('a : any mod external_)"
        The kind of pa is bits8 & any
-         because of the definition of pa at file "<phrase_26>", line 1, characters 0-21.
+         because of the definition of pa at line 1, characters 0-21.
        But the kind of pa must be a subkind of any mod external_
-         because of the definition of require_external at file "<phrase_0>", line 1, characters 0-46.
+         because of the definition of require_external at line 1, characters 0-46.
 |}]
 [%%expect.type {|
 |}]
@@ -247,12 +255,14 @@ type ok_npi64 = string npi64 require_external64
 
 type bad_np64 = np64 require_external
 [%%expect.error {|
-File "_", line 1, characters 16-20:
-Error: This type np64 should be an instance of type ('a : any mod external_)
+Line 1, characters 16-20:
+1 | type bad_np64 = np64 require_external
+                    ^^^^
+Error: This type "np64" should be an instance of type "('a : any mod external_)"
        The kind of np64 is value non_pointer64
-         because of the definition of np64 at file "<phrase_39>", line 1, characters 0-31.
+         because of the definition of np64 at line 1, characters 0-31.
        But the kind of np64 must be a subkind of any mod external_
-         because of the definition of require_external at file "<phrase_0>", line 1, characters 0-46.
+         because of the definition of require_external at line 1, characters 0-46.
 |}]
 [%%expect.type {|
 |}]
@@ -278,12 +288,14 @@ type ok_vv_any_np = vv require_any_non_pointer
 
 type bad_vv = vv require_external
 [%%expect.error {|
-File "_", line 1, characters 14-16:
-Error: This type vv should be an instance of type ('a : any mod external_)
+Line 1, characters 14-16:
+1 | type bad_vv = vv require_external
+                  ^^
+Error: This type "vv" should be an instance of type "('a : any mod external_)"
        The kind of vv is value & value
-         because of the definition of vv at file "<phrase_47>", line 1, characters 0-23.
+         because of the definition of vv at line 1, characters 0-23.
        But the kind of vv must be a subkind of any mod external_
-         because of the definition of require_external at file "<phrase_0>", line 1, characters 0-46.
+         because of the definition of require_external at line 1, characters 0-46.
 |}]
 [%%expect.type {|
 |}]
@@ -291,12 +303,14 @@ Error: This type vv should be an instance of type ('a : any mod external_)
 type anp : any non_pointer
 type bad_any_np = anp require_external
 [%%expect.error {|
-File "_", line 1, characters 18-21:
-Error: This type anp should be an instance of type ('a : any mod external_)
+Line 1, characters 18-21:
+1 | type bad_any_np = anp require_external
+                      ^^^
+Error: This type "anp" should be an instance of type "('a : any mod external_)"
        The kind of anp is any non_pointer
-         because of the definition of anp at file "<phrase_50>", line 1, characters 0-26.
+         because of the definition of anp at line 1, characters 0-26.
        But the kind of anp must be a subkind of any mod external_
-         because of the definition of require_external at file "<phrase_0>", line 1, characters 0-46.
+         because of the definition of require_external at line 1, characters 0-46.
 |}]
 [%%expect.type {|
 |}]
@@ -313,12 +327,14 @@ struct
   type bad_np_abstract = X.t require_external
 end
 [%%expect.error {|
-File "_", line 6, characters 25-28:
-Error: This type X.t should be an instance of type ('a : any mod external_)
+Line 7, characters 25-28:
+7 |   type bad_np_abstract = X.t require_external
+                             ^^^
+Error: This type "X.t" should be an instance of type "('a : any mod external_)"
        The kind of X.t is X.k non_pointer
-         because of the definition of t at file "<phrase_52>", line 3, characters 4-26.
+         because of the definition of t at line 4, characters 4-26.
        But the kind of X.t must be a subkind of any mod external_
-         because of the definition of require_external at file "<phrase_0>", line 1, characters 0-46.
+         because of the definition of require_external at line 1, characters 0-46.
 |}]
 [%%expect.type {|
 |}]

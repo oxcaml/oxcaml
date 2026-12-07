@@ -42,10 +42,15 @@ let foo =
   let _ = fst clocal in
   ()
 [%%expect.warn {|
-File "_", line 3, characters 10-21:
+Line 4, characters 10-21:
+4 |   let _ = fst cglobal in
+              ^^^^^^^^^^^
 Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
-File "_", line 4, characters 10-20:
+
+Line 5, characters 10-20:
+5 |   let _ = fst clocal in
+              ^^^^^^^^^^
 Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
 |}]
@@ -56,9 +61,11 @@ val foo : unit
 let bar (x @ once) =
   fst x
 [%%expect.error {|
-File "_", line 1, characters 2-7:
-Error: This value is local
-       but is expected to be local to the parent region or global
+Line 2, characters 2-7:
+2 |   fst x
+      ^^^^^
+Error: This value is "local"
+       but is expected to be "local" to the parent region or "global"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 Hint: This is a partial application
@@ -92,11 +99,15 @@ let foo () =
   let f = check_tuple x () in
   (f (), f ())
 [%%expect.error {|
-File "_", line 3, characters 9-10:
+Line 4, characters 9-10:
+4 |   (f (), f ())
+             ^
 Error: This value is used here,
        but it is defined as once and is also being used at:
-File "_", line 3, characters 3-4:
-  
+Line 4, characters 3-4:
+4 |   (f (), f ())
+       ^
+
 |}]
 [%%expect.type {|
 |}]
@@ -110,11 +121,13 @@ let () =
   let _ : (unit -> unit) @ portable = fun () -> let _ = bar1 () in () in
   ()
 [%%expect.error {|
-File "_", line 4, characters 56-60:
-Error: The value bar1 is nonportable
-       but is expected to be portable
-         because it is used inside the function at file "<phrase_12>", line 4, characters 38-69
-         which is expected to be portable.
+Line 5, characters 56-60:
+5 |   let _ : (unit -> unit) @ portable = fun () -> let _ = bar1 () in () in
+                                                            ^^^^
+Error: The value "bar1" is "nonportable"
+       but is expected to be "portable"
+         because it is used inside the function at line 5, characters 38-69
+         which is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -149,8 +162,10 @@ let foo (x @ portable) (y @ nonportable) =
   let f = many_arguments x y in
   use_portable f
 [%%expect.error {|
-File "_", line 2, characters 15-16:
-Error: This value is nonportable but is expected to be portable.
+Line 3, characters 15-16:
+3 |   use_portable f
+                   ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -160,8 +175,10 @@ let foo (x @ global) (y @ nonportable) =
   let g = f () in
   use_portable g
 [%%expect.error {|
-File "_", line 3, characters 15-16:
-Error: This value is nonportable but is expected to be portable.
+Line 4, characters 15-16:
+4 |   use_portable g
+                   ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -188,8 +205,10 @@ let () =
   let c @ local = ref 42 in
   fst c
 [%%expect.error {|
-File "_", line 2, characters 6-7:
-Error: This value is local but is expected to be global.
+Line 3, characters 6-7:
+3 |   fst c
+          ^
+Error: This value is "local" but is expected to be "global".
 |}]
 [%%expect.type {|
 |}]
@@ -199,11 +218,15 @@ let bar (x @ once) =
   let x = (fst x) in
   (x, x)
 [%%expect.error {|
-File "_", line 2, characters 6-7:
+Line 3, characters 6-7:
+3 |   (x, x)
+          ^
 Error: This value is used here,
        but it is defined as once and is also being used at:
-File "_", line 2, characters 3-4:
-  
+Line 3, characters 3-4:
+3 |   (x, x)
+       ^
+
 |}]
 [%%expect.type {|
 |}]
@@ -222,11 +245,15 @@ let bar (x @ unique) =
   use_unique (f ());
   use_unique (g ())
 [%%expect.error {|
-File "_", line 4, characters 14-15:
+Line 5, characters 14-15:
+5 |   use_unique (g ())
+                  ^
 Error: This value is used here,
        but it is defined as once and has already been used at:
-File "_", line 3, characters 14-15:
-  
+Line 4, characters 14-15:
+4 |   use_unique (f ());
+                  ^
+
 |}]
 [%%expect.type {|
 |}]
@@ -242,8 +269,10 @@ let var (x @ nonportable) =
   let x = fst x () in
   use_portable x
 [%%expect.error {|
-File "_", line 2, characters 15-16:
-Error: This value is nonportable but is expected to be portable.
+Line 3, characters 15-16:
+3 |   use_portable x
+                   ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -259,8 +288,10 @@ let var (x @ contended) =
   let x = fst x () in
   use_uncontended x
 [%%expect.error {|
-File "_", line 2, characters 18-19:
-Error: This value is contended but is expected to be uncontended.
+Line 3, characters 18-19:
+3 |   use_uncontended x
+                      ^
+Error: This value is "contended" but is expected to be "uncontended".
 |}]
 [%%expect.type {|
 |}]
@@ -273,11 +304,13 @@ let () =
   let _ : (unit -> unit) @ portable = fun () -> let _ = bar1 () in () in
   ()
 [%%expect.error {|
-File "_", line 4, characters 56-60:
-Error: The value bar1 is nonportable
-       but is expected to be portable
-         because it is used inside the function at file "<phrase_28>", line 4, characters 38-69
-         which is expected to be portable.
+Line 5, characters 56-60:
+5 |   let _ : (unit -> unit) @ portable = fun () -> let _ = bar1 () in () in
+                                                            ^^^^
+Error: The value "bar1" is "nonportable"
+       but is expected to be "portable"
+         because it is used inside the function at line 5, characters 38-69
+         which is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -298,8 +331,10 @@ val foo : 'a @ [< global portable] -> unit @ [> dynamic]
 let foo (x @ nonportable) =
   use_portable (nest x () () ())
 [%%expect.error {|
-File "_", line 1, characters 15-32:
-Error: This value is nonportable but is expected to be portable.
+Line 2, characters 15-32:
+2 |   use_portable (nest x () () ())
+                   ^^^^^^^^^^^^^^^^^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]

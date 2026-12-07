@@ -27,10 +27,12 @@ val regular_field_local : 'a atomic @ local -> 'a
 
 let contents_loc_escape (t @ local) = [%atomic.loc t.contents]
 [%%expect.error {|
-File "_", line 1, characters 38-62:
-Error: This value is local to the parent region
-       but is expected to be global because it is an allocation
-         which is expected to be local to the parent region or global
+Line 1, characters 38-62:
+1 | let contents_loc_escape (t @ local) = [%atomic.loc t.contents]
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This value is "local" to the parent region
+       but is expected to be "global" because it is an allocation
+         which is expected to be "local" to the parent region or "global"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 |}]
@@ -42,8 +44,10 @@ let contents_can't_escape_by_mode_crossing
   : int atomic @ local -> int atomic_loc @ global
 = fun t -> [%atomic.loc t.contents]
 [%%expect.error {|
-File "_", line 2, characters 11-35:
-Error: This value is local to the parent region but is expected to be global.
+Line 3, characters 11-35:
+3 | = fun t -> [%atomic.loc t.contents]
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 [%%expect.type {|
 |}]

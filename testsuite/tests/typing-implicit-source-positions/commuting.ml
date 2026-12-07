@@ -56,9 +56,11 @@ val k : a:int -> a:[%call_pos] -> unit -> lexing_position
 
 let _ = k ~a:Lexing.dummy_pos ~a:0 ();;
 [%%expect.error {|
-File "_", line 1, characters 13-29:
-Error: The value Lexing.dummy_pos has type Lexing.position = lexing_position
-       but an expression was expected of type int
+Line 1, characters 13-29:
+1 | let _ = k ~a:Lexing.dummy_pos ~a:0 ();;
+                 ^^^^^^^^^^^^^^^^
+Error: The value "Lexing.dummy_pos" has type "Lexing.position" = "lexing_position"
+       but an expression was expected of type "int"
 |}]
 [%%expect.type {|
 |}]
@@ -71,10 +73,12 @@ let _ = k ~a:0 ~a:Lexing.dummy_pos ();;
 (* Labels on source positions can't commute in definitions *)
 let m : a:[%call_pos] -> b:[%call_pos] -> unit -> unit = fun ~(b:[%call_pos]) ~(a:[%call_pos]) () -> ()
 [%%expect.error {|
-File "_", line 1, characters 57-103:
+Line 1, characters 57-103:
+1 | let m : a:[%call_pos] -> b:[%call_pos] -> unit -> unit = fun ~(b:[%call_pos]) ~(a:[%call_pos]) () -> ()
+                                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This function should have type
-         a:[%call_pos] -> b:[%call_pos] -> unit -> unit
-       but its first argument is ~(b:[%call_pos]) instead of ~(a:[%call_pos])
+         "a:[%call_pos] -> b:[%call_pos] -> unit -> unit"
+       but its first argument is "~(b:[%call_pos])" instead of "~(a:[%call_pos])"
 |}]
 [%%expect.type {|
 |}]
@@ -105,7 +109,9 @@ val b : lexing_position
 class m : a:[%call_pos] -> b:[%call_pos] -> unit -> object end =
   fun ~(b:[%call_pos]) ~(a:[%call_pos]) () -> object end
 [%%expect.error {|
-File "_", line 1, characters 6-56:
+Line 2, characters 6-56:
+2 |   fun ~(b:[%call_pos]) ~(a:[%call_pos]) () -> object end
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The class type b:[%call_pos] -> a:[%call_pos] -> unit -> object  end
        is not matched by the class type
          a:[%call_pos] -> b:[%call_pos] -> unit -> object  end
@@ -121,7 +127,10 @@ class c :
     method x = a, b
   end
 [%%expect.error {|
-File "_", lines 3-5, characters 12-5:
+Lines 4-6, characters 12-5:
+4 | ............~(a : [%call_pos]) ~b () -> object
+5 |     method x = a, b
+6 |   end
 Error: The class type
          a:[%call_pos] -> b:'b -> unit -> object method x : 'a * 'b end
        is not matched by the class type

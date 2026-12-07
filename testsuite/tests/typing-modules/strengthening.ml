@@ -27,8 +27,10 @@ module type S2 = sig
   module N : T with M
 end
 [%%expect.error {|
-File "_", line 3, characters 13-21:
-Error: In this strengthened module type, the type of M
+Line 4, characters 13-21:
+4 |   module N : T with M
+                 ^^^^^^^^
+Error: In this strengthened module type, the type of "M"
        does not match the underlying type
        Modules do not match: sig end is not included in T
 |}]
@@ -55,16 +57,16 @@ module type S4 = sig
   module N : T with M with type t = int
 end
 [%%expect.error {|
-File "_", line 3, characters 13-39:
-Error: In this with constraint, the new definition of t
+Line 4, characters 13-39:
+4 |   module N : T with M with type t = int
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: In this "with" constraint, the new definition of "t"
        does not match its original definition in the constrained signature:
        Type declarations do not match:
          type t = int
        is not included in
          type t = M.t
-       The type int is not equal to the type M.t
-       File "<phrase_3>", line 1, characters 22-28: Expected declaration
-       File "<phrase_3>", line 3, characters 27-39: Actual declaration
+       The type "int" is not equal to the type "M.t"
 |}]
 [%%expect.type {|
 |}]
@@ -74,15 +76,16 @@ module Must_be_subtype = struct
   module type S = sig type t1 type t2 end with M
 end
 [%%expect.error {|
-File "_", line 2, characters 18-48:
-Error: In this strengthened module type, the type of M
+Line 3, characters 18-48:
+3 |   module type S = sig type t1 type t2 end with M
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: In this strengthened module type, the type of "M"
        does not match the underlying type
        Modules do not match:
          sig type t1 end
        is not included in
          sig type t1 type t2 end
-       The type t2 is required but not provided
-       File "<phrase_4>", line 2, characters 30-37: Expected declaration
+       The type "t2" is required but not provided
 |}]
 [%%expect.type {|
 |}]
@@ -245,19 +248,22 @@ module Destructive_with2 = struct
   end
 end
 [%%expect.error {|
-File "_", lines 8-10, characters 43-5:
+Lines 9-11, characters 43-5:
+ 9 | ...........................................struct
+10 |     module N = X
+11 |   end
 Error: Signature mismatch:
        Modules do not match:
          sig module N : sig module A : sig type t = X.A.t end end end
        is not included in
          sig module N : sig module A = X.A end end
-       In module N:
+       In module "N":
        Modules do not match:
          sig module A = N.A end
        is not included in
          sig module A = X.A end
-       In module N.A:
-       Module X.A cannot be aliased
+       In module "N.A":
+       Module "X.A" cannot be aliased
 |}]
 [%%expect.type {|
 |}]
@@ -275,14 +281,17 @@ module Destructive_with3 = struct
   end
 end
 [%%expect.error {|
-File "_", lines 8-10, characters 43-5:
+Lines 9-11, characters 43-5:
+ 9 | ...........................................struct
+10 |     module N = X
+11 |   end
 Error: Signature mismatch:
        Modules do not match:
          sig module N : (S with X) end
        is not included in
          sig module N : (S with X) end
-       In module N:
-       Module X cannot be aliased
+       In module "N":
+       Module "X" cannot be aliased
 |}]
 [%%expect.type {|
 |}]
@@ -347,10 +356,12 @@ module Recursive = struct
   and N : sig end = struct end
 end
 [%%expect.error {|
-File "_", line 1, characters 30-31:
-Error: This module type is recursive. This use of the recursive module N
-       within the definition of the module M
-       makes the module type of M depend on the module type of N.
+Line 2, characters 30-31:
+2 |   module rec M : sig end with N = N
+                                  ^
+Error: This module type is recursive. This use of the recursive module "N"
+       within the definition of the module "M"
+       makes the module type of "M" depend on the module type of "N".
        Such recursive definitions of module types are not allowed.
 |}]
 [%%expect.type {|

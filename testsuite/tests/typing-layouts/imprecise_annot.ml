@@ -17,7 +17,9 @@ module type S1 = sig
   type ('a : value) t = 'a imm_t
 end
 [%%expect.warn {|
-File "_", line 2, characters 8-18:
+Line 3, characters 8-18:
+3 |   type ('a : value) t = 'a imm_t
+            ^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value' but was inferred to have kind `immediate'.
 |}]
@@ -32,7 +34,9 @@ module type S1b = sig
   type ('a : any) t = 'a list_t
 end
 [%%expect.warn {|
-File "_", line 2, characters 8-16:
+Line 3, characters 8-16:
+3 |   type ('a : any) t = 'a list_t
+            ^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `any' but was inferred to have kind `value'.
 |}]
@@ -49,7 +53,9 @@ module type S2 = sig
   val f : ('a : value). 'a -> (('a : immediate) -> unit) -> unit
 end
 [%%expect.error {|
-File "_", line 1, characters 10-64:
+Line 2, characters 10-64:
+2 |   val f : ('a : value). 'a -> (('a : immediate) -> unit) -> unit
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The universal type variable 'a was declared to have kind value.
        But it was inferred to have kind immediate
          because of the annotation on the type variable 'a.
@@ -62,7 +68,9 @@ module type S2b = sig
   val f : ('a : any). 'a -> (('a : value) -> unit) -> unit
 end
 [%%expect.error {|
-File "_", line 1, characters 10-58:
+Line 2, characters 10-58:
+2 |   val f : ('a : any). 'a -> (('a : value) -> unit) -> unit
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The universal type variable 'a was declared to have kind any.
        But it was inferred to have kind value
          because of the annotation on the type variable 'a.
@@ -78,7 +86,9 @@ module type S3 = sig
   val f : ('a : value) -> ('a : immediate) -> unit
 end
 [%%expect.warn {|
-File "_", line 1, characters 10-22:
+Line 2, characters 10-22:
+2 |   val f : ('a : value) -> ('a : immediate) -> unit
+              ^^^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value' but was inferred to have kind `immediate'.
 |}]
@@ -91,7 +101,9 @@ module type S3b = sig
   val f : ('a : any) -> ('a : value) -> unit
 end
 [%%expect.warn {|
-File "_", line 1, characters 10-20:
+Line 2, characters 10-20:
+2 |   val f : ('a : any) -> ('a : value) -> unit
+              ^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `any' but was inferred to have kind `value'.
 |}]
@@ -107,7 +119,9 @@ module type S4 = sig
   val f : ('a : value_or_null) -> 'a list
 end
 [%%expect.warn {|
-File "_", line 1, characters 10-30:
+Line 2, characters 10-30:
+2 |   val f : ('a : value_or_null) -> 'a list
+              ^^^^^^^^^^^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value_or_null'
   but was inferred to have kind `value'.
@@ -143,7 +157,9 @@ module type S5b = sig type 'a t constraint 'a = string end
 type ('a : immediate) imm_t = 'a
 type ('a : value) t6 = 'a imm_t
 [%%expect.warn {|
-File "_", line 1, characters 6-16:
+Line 1, characters 6-16:
+1 | type ('a : value) t6 = 'a imm_t
+          ^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value' but was inferred to have kind `immediate'.
 |}]
@@ -157,7 +173,9 @@ type ('a : value_or_null) value_list = 'a list
 (* any -> value in structure *)
 type ('a : any) t6b = 'a value_list
 [%%expect.warn {|
-File "_", line 1, characters 6-14:
+Line 1, characters 6-14:
+1 | type ('a : any) t6b = 'a value_list
+          ^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `any'
   but was inferred to have kind `value_or_null'.
@@ -175,7 +193,9 @@ type ('a : immediate) imm_list = 'a list
 (* Simple let with imprecise annotation - value -> immediate *)
 let f7 : ('a : value) -> 'a imm_list = fun x -> [x]
 [%%expect.warn {|
-File "_", line 1, characters 9-21:
+Line 1, characters 9-21:
+1 | let f7 : ('a : value) -> 'a imm_list = fun x -> [x]
+             ^^^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value' but was inferred to have kind `immediate'.
 |}]
@@ -192,7 +212,9 @@ val f7b : ('a : immediate). 'a -> 'a imm_list
 (* Let with conflicting annotations - first weaker *)
 let f7c : ('a : value) -> ('a : immediate) -> unit = fun _ _ -> ()
 [%%expect.warn {|
-File "_", line 1, characters 10-22:
+Line 1, characters 10-22:
+1 | let f7c : ('a : value) -> ('a : immediate) -> unit = fun _ _ -> ()
+              ^^^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value' but was inferred to have kind `immediate'.
 |}]
@@ -203,10 +225,12 @@ val f7c : ('a : immediate). 'a -> 'a -> unit
 (* Let with explicit forall and imprecise annotation - value -> immediate *)
 let f7d : type (a : value). a -> a imm_list = fun x -> [x]
 [%%expect.error {|
-File "_", line 1, characters 28-43:
+Line 1, characters 28-43:
+1 | let f7d : type (a : value). a -> a imm_list = fun x -> [x]
+                                ^^^^^^^^^^^^^^^
 Error: The universal type variable 'a was declared to have kind value.
        But it was inferred to have kind immediate
-         because of the definition of imm_list at file "<phrase_13>", line 1, characters 0-40.
+         because of the definition of imm_list at line 1, characters 0-40.
 |}]
 [%%expect.type {|
 |}]
@@ -214,10 +238,12 @@ Error: The universal type variable 'a was declared to have kind value.
 (* Let with newtypes in parameter position *)
 let f7e (type (a : any)) (x : a) : a list = [x]
 [%%expect.error {|
-File "_", line 1, characters 25-32:
-Error: This pattern matches values of type a
+Line 1, characters 25-32:
+1 | let f7e (type (a : any)) (x : a) : a list = [x]
+                             ^^^^^^^
+Error: This pattern matches values of type "a"
        but a pattern was expected which matches values of type
-         ('a : '_representable_layout_1)
+         "('a : '_representable_layout_1)"
        The layout of a is any
          because of the annotation on the abstract type declaration for a.
        But the layout of a must be representable
@@ -234,7 +260,9 @@ module M8 = struct
   type ('a : value) t = 'a imm_t
 end
 [%%expect.warn {|
-File "_", line 2, characters 8-18:
+Line 3, characters 8-18:
+3 |   type ('a : value) t = 'a imm_t
+            ^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value' but was inferred to have kind `immediate'.
 |}]
@@ -251,10 +279,15 @@ end = struct
   type ('a : value) t = 'a imm_t
 end
 [%%expect.warn {|
-File "_", line 5, characters 8-18:
+Line 6, characters 8-18:
+6 |   type ('a : value) t = 'a imm_t
+            ^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value' but was inferred to have kind `immediate'.
-File "_", line 2, characters 8-18:
+
+Line 3, characters 8-18:
+3 |   type ('a : value) t = 'a imm_t
+            ^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value' but was inferred to have kind `immediate'.
 |}]
@@ -270,7 +303,9 @@ let _ =
   let x : ('a : value) -> 'a imm_list = fun y -> [y] in
   x 42
 [%%expect.warn {|
-File "_", line 1, characters 10-22:
+Line 2, characters 10-22:
+2 |   let x : ('a : value) -> 'a imm_list = fun y -> [y] in
+              ^^^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value' but was inferred to have kind `immediate'.
 |}]
@@ -282,10 +317,12 @@ let _ =
   let f : type (a : value). a -> a imm_list = fun x -> [x] in
   f 42
 [%%expect.error {|
-File "_", line 1, characters 28-43:
+Line 2, characters 28-43:
+2 |   let f : type (a : value). a -> a imm_list = fun x -> [x] in
+                                ^^^^^^^^^^^^^^^
 Error: The universal type variable 'a was declared to have kind value.
        But it was inferred to have kind immediate
-         because of the definition of imm_list at file "<phrase_13>", line 1, characters 0-40.
+         because of the definition of imm_list at line 1, characters 0-40.
 |}]
 [%%expect.type {|
 |}]
@@ -300,7 +337,9 @@ type 'a record10 = { field : 'a list; }
 
 type ('a : any) variant10 = A of 'a value_list | B
 [%%expect.warn {|
-File "_", line 1, characters 6-14:
+Line 1, characters 6-14:
+1 | type ('a : any) variant10 = A of 'a value_list | B
+          ^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `any'
   but was inferred to have kind `value_or_null'.
@@ -332,7 +371,9 @@ module type S12 = sig
   val f : (_ : value) imm_list -> unit
 end
 [%%expect.warn {|
-File "_", line 1, characters 10-21:
+Line 2, characters 10-21:
+2 |   val f : (_ : value) imm_list -> unit
+              ^^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `_'
   was annotated with kind `value' but was inferred to have kind `immediate'.
 |}]
@@ -349,7 +390,9 @@ module type S13 = sig
   val f : ('a : value mod portable) -> ('a : value mod contended) -> unit
 end
 [%%expect.warn {|
-File "_", line 1, characters 10-35:
+Line 2, characters 10-35:
+2 |   val f : ('a : value mod portable) -> ('a : value mod contended) -> unit
+              ^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value mod portable'
   but was inferred to have kind `value mod portable contended'.
@@ -366,7 +409,9 @@ module type S14 = sig
   type ('a : value, 'b : immediate) t constraint 'a = 'b
 end
 [%%expect.warn {|
-File "_", line 1, characters 8-18:
+Line 2, characters 8-18:
+2 |   type ('a : value, 'b : immediate) t constraint 'a = 'b
+            ^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value' but was inferred to have kind `immediate'.
 |}]
@@ -413,7 +458,9 @@ type 'a t16 =
 (* The binder is precise, but the use-site annotation is weaker. *)
 type t17 = { x : ('a : immediate). ('a : value) -> 'a }
 [%%expect.warn {|
-File "_", line 1, characters 35-47:
+Line 1, characters 35-47:
+1 | type t17 = { x : ('a : immediate). ('a : value) -> 'a }
+                                       ^^^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value' but was inferred to have kind `immediate'.
 |}]
@@ -425,7 +472,9 @@ module type S17 = sig
   val f : ('a : immediate). ('a : value) -> 'a
 end
 [%%expect.warn {|
-File "_", line 1, characters 28-40:
+Line 2, characters 28-40:
+2 |   val f : ('a : immediate). ('a : value) -> 'a
+                                ^^^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value' but was inferred to have kind `immediate'.
 |}]
@@ -439,7 +488,9 @@ module type S17b = sig
   val f : 'a. ('a : value_or_null) -> 'a list
 end
 [%%expect.warn {|
-File "_", line 1, characters 14-34:
+Line 2, characters 14-34:
+2 |   val f : 'a. ('a : value_or_null) -> 'a list
+                  ^^^^^^^^^^^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value_or_null'
   but was inferred to have kind `value'.
@@ -453,10 +504,15 @@ module type S17c = sig
   val f : ('a : immediate). ('a : value) -> ('a : value_or_null) -> 'a
 end
 [%%expect.warn {|
-File "_", line 1, characters 28-40:
+Line 2, characters 28-40:
+2 |   val f : ('a : immediate). ('a : value) -> ('a : value_or_null) -> 'a
+                                ^^^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value' but was inferred to have kind `immediate'.
-File "_", line 1, characters 44-64:
+
+Line 2, characters 44-64:
+2 |   val f : ('a : immediate). ('a : value) -> ('a : value_or_null) -> 'a
+                                                ^^^^^^^^^^^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value_or_null'
   but was inferred to have kind `immediate'.

@@ -30,12 +30,14 @@ let example6 : type a. a wrapPoly -> (a -> int) =
     | WrapPoly _ -> intA (* This should not be allowed *)
 ;;
 [%%expect.error {|
-File "_", line 3, characters 23-27:
-Error: The value intA has type [< `TagA of 'a ] -> 'a
-       but an expression was expected of type a -> int
-       Type [< `TagA of 'a ] is not compatible with type
-         a = [< `TagA of int | `TagB ]
-       The first variant type does not allow tag(s) `TagB
+Line 4, characters 23-27:
+4 |     | WrapPoly ATag -> intA
+                           ^^^^
+Error: The value "intA" has type "[< `TagA of 'a ] -> 'a"
+       but an expression was expected of type "a -> int"
+       Type "[< `TagA of 'a ]" is not compatible with type
+         "a" = "[< `TagA of int | `TagB ]"
+       The first variant type does not allow tag(s) "`TagB"
 |}]
 [%%expect.type {|
 |}];;
@@ -43,8 +45,10 @@ Error: The value intA has type [< `TagA of 'a ] -> 'a
 let _ =  example6 (WrapPoly AandBTags) `TagB (* This causes a seg fault *)
 ;;
 [%%expect.error {|
-File "_", line 1, characters 9-17:
-Error: Unbound value example6
+Line 1, characters 9-17:
+1 | let _ =  example6 (WrapPoly AandBTags) `TagB (* This causes a seg fault *)
+             ^^^^^^^^
+Error: Unbound value "example6"
 |}]
 [%%expect.type {|
 |}];;

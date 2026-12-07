@@ -36,7 +36,9 @@ type t_cstr_boxed_float_record = A of { x : float; y : float#; }
 type t_ext += A of float * float#
 
 [%%expect.error {|
-File "_", line 1, characters 14-33:
+Line 1, characters 14-33:
+1 | type t_ext += A of float * float#
+                  ^^^^^^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
@@ -63,7 +65,9 @@ type t_cstr_boxed_float_reordered_record = A of { x : float#; y : float; }
 type t_ext += A of float# * float
 
 [%%expect.error {|
-File "_", line 1, characters 14-33:
+Line 1, characters 14-33:
+1 | type t_ext += A of float# * float
+                  ^^^^^^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
@@ -97,7 +101,9 @@ type t_ext +=
   | A of float# * float
 
 [%%expect.error {|
-File "_", line 2, characters 2-23:
+Line 3, characters 2-23:
+3 |   | A of float# * float
+      ^^^^^^^^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
@@ -125,7 +131,9 @@ type t_ext +=
   | A of float# * float * int
 
 [%%expect.error {|
-File "_", line 1, characters 2-29:
+Line 2, characters 2-29:
+2 |   | A of float# * float * int
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
@@ -148,7 +156,9 @@ type t_cstr_boxed_float_record = A of { x : float; y : float#; z : int; }
 type t_ext += A of float * float# * int
 
 [%%expect.error {|
-File "_", line 1, characters 14-39:
+Line 1, characters 14-39:
+1 | type t_ext += A of float * float# * int
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
@@ -174,7 +184,9 @@ type t_cstr_multi_boxed_float_record_reordered =
 type t_ext += A of float * float# * float * int
 
 [%%expect.error {|
-File "_", line 1, characters 14-47:
+Line 1, characters 14-47:
+1 | type t_ext += A of float * float# * float * int
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
@@ -197,7 +209,9 @@ type t_cstr_flat_string_record_reordered1 = A of { x : float#; y : string; }
 type t_ext += A of float# * string
 
 [%%expect.error {|
-File "_", line 1, characters 14-34:
+Line 1, characters 14-34:
+1 | type t_ext += A of float# * string
+                  ^^^^^^^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
@@ -221,7 +235,9 @@ type t_cstr_flat_string_record_reordered2 =
 type t_ext += A of float# * float# * string
 
 [%%expect.error {|
-File "_", line 1, characters 14-43:
+Line 1, characters 14-43:
+1 | type t_ext += A of float# * float# * string
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
@@ -244,7 +260,9 @@ type t_cstr_flat_int_record = A of { a : float#; b : float#; c : int; }
 type t_ext += A of float# * float# * int
 
 [%%expect.error {|
-File "_", line 1, characters 14-40:
+Line 1, characters 14-40:
+1 | type t_ext += A of float# * float# * int
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
@@ -291,7 +309,9 @@ type t_ext +=
   | E of int * float# * int * float#
 
 [%%expect.error {|
-File "_", line 1, characters 2-30:
+Line 2, characters 2-30:
+2 |   | A of float# * float# * int
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
@@ -313,7 +333,9 @@ type ('a : float64) t_cstr_param_record1 = A of { a : string; b : 'a; }
 type ('a : float64) t_cstr_param_ext1 = ..
 type 'a t_cstr_param_ext1 += A of string * 'a
 [%%expect.error {|
-File "_", line 1, characters 29-45:
+Line 1, characters 29-45:
+1 | type 'a t_cstr_param_ext1 += A of string * 'a
+                                 ^^^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
@@ -336,7 +358,9 @@ type ('a : float64, 'b : immediate) t_cstr_param_ext2 = ..
 type ('a, 'b) t_cstr_param_ext2 += A of string * 'a * 'b;;
 
 [%%expect.error {|
-File "_", line 1, characters 35-56:
+Line 1, characters 35-56:
+1 | type ('a, 'b) t_cstr_param_ext2 += A of string * 'a * 'b;;
+                                       ^^^^^^^^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
@@ -409,14 +433,16 @@ type 'a t_float = 'a t_float64_id
 and 'a t_imm = 'a t_immediate_id
 and ('a, 'b, 'ptr) t_cstr1 = A of 'ptr * 'a * 'a t_float * 'b * 'b t_imm
 [%%expect.error {|
-File "_", line 2, characters 46-56:
+Line 3, characters 46-56:
+3 | and ('a, 'b, 'ptr) t_cstr1 = A of 'ptr * 'a * 'a t_float * 'b * 'b t_imm
+                                                  ^^^^^^^^^^
 Error: Layout mismatch in final type declaration consistency check.
        This is most often caused by the fact that type inference is not
        clever enough to propagate layouts through variables in different
        declarations. It is also not clever enough to produce a good error
        message, so we'll say this instead:
          The layout of 'a is float64
-           because of the definition of t_float64_id at file "<phrase_53>", line 1, characters 0-37.
+           because of the definition of t_float64_id at line 1, characters 0-37.
          But the layout of 'a must be a value layout
            because it instantiates an unannotated type parameter of t_cstr1,
            chosen to have layout value.
@@ -475,7 +501,17 @@ type t_cstr_capped =
     ptr * ptr * ptr * ptr * ptr * ptr * ptr *
     float#
 [%%expect.error {|
-File "_", lines 1-34, characters 2-10:
+Lines 2-35, characters 2-10:
+ 2 | ..A of
+ 3 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
+ 4 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
+ 5 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
+ 6 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
+...
+32 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
+33 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
+34 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr *
+35 |     float#
 Error: Mixed constructors may contain at most 254 value fields prior to the flat suffix, but this one contains 255.
 |}]
 [%%expect.type {|
@@ -517,7 +553,17 @@ type t_cstr_capped_reordered =
     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
     ptr * ptr * ptr * ptr * ptr * ptr * ptr
 [%%expect.error {|
-File "_", lines 1-34, characters 2-43:
+Lines 2-35, characters 2-43:
+ 2 | ..A of
+ 3 |     float# *
+ 4 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
+ 5 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
+ 6 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
+...
+32 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
+33 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
+34 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
+35 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr
 Error: Mixed constructors may contain at most 254 value fields prior to the flat suffix, but this one contains 255.
 |}]
 [%%expect.type {|
@@ -553,7 +599,17 @@ type t_cstr_capped_record = A of {
  unboxed:float#
  }
 [%%expect.error {|
-File "_", lines 1-28, characters 28-2:
+Lines 1-29, characters 28-2:
+ 1 | ............................A of {
+ 2 |  a0:ptr; a1:ptr; a2:ptr; a3:ptr; a4:ptr; a5:ptr; a6:ptr; a7:ptr; a8:ptr; a9:ptr;
+ 3 |  b0:ptr; b1:ptr; b2:ptr; b3:ptr; b4:ptr; b5:ptr; b6:ptr; b7:ptr; b8:ptr; b9:ptr;
+ 4 |  c0:ptr; c1:ptr; c2:ptr; c3:ptr; c4:ptr; c5:ptr; c6:ptr; c7:ptr; c8:ptr; c9:ptr;
+ 5 |  d0:ptr; d1:ptr; d2:ptr; d3:ptr; d4:ptr; d5:ptr; d6:ptr; d7:ptr; d8:ptr; d9:ptr;
+...
+26 |  y0:ptr; y1:ptr; y2:ptr; y3:ptr; y4:ptr; y5:ptr; y6:ptr; y7:ptr; y8:ptr; y9:ptr;
+27 |  z0:ptr; z1:ptr; z2:ptr; z3:ptr; z4:ptr;
+28 |  unboxed:float#
+29 |  }
 Error: Mixed inline record arguments to constructors may contain at most 254 value fields prior to the flat suffix, but this one contains 255.
 |}]
 [%%expect.type {|
@@ -589,7 +645,17 @@ type t_cstr_capped_record_reordered = A of {
  z0:ptr; z1:ptr; z2:ptr; z3:ptr; z4:ptr;
  }
 [%%expect.error {|
-File "_", lines 1-28, characters 38-2:
+Lines 1-29, characters 38-2:
+ 1 | ......................................A of {
+ 2 |  unboxed:float#;
+ 3 |  a0:ptr; a1:ptr; a2:ptr; a3:ptr; a4:ptr; a5:ptr; a6:ptr; a7:ptr; a8:ptr; a9:ptr;
+ 4 |  b0:ptr; b1:ptr; b2:ptr; b3:ptr; b4:ptr; b5:ptr; b6:ptr; b7:ptr; b8:ptr; b9:ptr;
+ 5 |  c0:ptr; c1:ptr; c2:ptr; c3:ptr; c4:ptr; c5:ptr; c6:ptr; c7:ptr; c8:ptr; c9:ptr;
+...
+26 |  x0:ptr; x1:ptr; x2:ptr; x3:ptr; x4:ptr; x5:ptr; x6:ptr; x7:ptr; x8:ptr; x9:ptr;
+27 |  y0:ptr; y1:ptr; y2:ptr; y3:ptr; y4:ptr; y5:ptr; y6:ptr; y7:ptr; y8:ptr; y9:ptr;
+28 |  z0:ptr; z1:ptr; z2:ptr; z3:ptr; z4:ptr;
+29 |  }
 Error: Mixed inline record arguments to constructors may contain at most 254 value fields prior to the flat suffix, but this one contains 255.
 |}]
 [%%expect.type {|
@@ -631,7 +697,17 @@ type t_ext +=
     ptr * ptr * ptr * ptr * ptr * ptr * ptr *
     int * float#
 [%%expect.error {|
-File "_", lines 1-34, characters 2-16:
+Lines 2-35, characters 2-16:
+ 2 | ..A of
+ 3 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
+ 4 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
+ 5 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
+ 6 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
+...
+32 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
+33 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
+34 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr *
+35 |     int * float#
 Error: Mixed constructors may contain at most 254 value fields prior to the flat suffix, but this one contains 256.
 |}]
 [%%expect.type {|
@@ -673,7 +749,17 @@ type t_ext +=
     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
     ptr * ptr * ptr * ptr * ptr * ptr * ptr
 [%%expect.error {|
-File "_", lines 1-34, characters 2-43:
+Lines 2-35, characters 2-43:
+ 2 | ..A of
+ 3 |     float# *
+ 4 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
+ 5 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
+ 6 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
+...
+32 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
+33 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
+34 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
+35 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr
 Error: Mixed constructors may contain at most 254 value fields prior to the flat suffix, but this one contains 255.
 |}]
 [%%expect.type {|

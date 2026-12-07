@@ -16,16 +16,20 @@ type s = A | B
 
 let pair x y = (box x, y)
 [%%expect.error {|
-File "_", line 1, characters 16-19:
-Error: Unbound value box
+Line 1, characters 16-19:
+1 | let pair x y = (box x, y)
+                    ^^^
+Error: Unbound value "box"
 |}]
 [%%expect.type {|
 |}]
 
 let p () : float * t = pair #1.0 A
 [%%expect.error {|
-File "_", line 1, characters 23-27:
-Error: Unbound value pair
+Line 1, characters 23-27:
+1 | let p () : float * t = pair #1.0 A
+                           ^^^^
+Error: Unbound value "pair"
 |}]
 [%%expect.type {|
 |}]

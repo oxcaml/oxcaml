@@ -10,7 +10,11 @@ end = struct
   let f = function A | B -> 0
 end;;
 [%%expect.error {|
-File "_", lines 2-5, characters 6-3:
+Lines 3-6, characters 6-3:
+3 | ......struct
+4 |   type t = A | B
+5 |   let f = function A | B -> 0
+6 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type t = X.t = A | B val f : t -> int end
@@ -20,9 +24,7 @@ Error: Signature mismatch:
          type t = X.t = A | B
        is not included in
          type t = int * bool
-       The type X.t is not equal to the type int * bool
-       File "<phrase_1>", line 1, characters 2-21: Expected declaration
-       File "<phrase_1>", line 3, characters 2-16: Actual declaration
+       The type "X.t" is not equal to the type "int * bool"
 |}]
 [%%expect.type {|
 |}];;

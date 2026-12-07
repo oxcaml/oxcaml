@@ -140,8 +140,10 @@ let let_unbound =
     x + y
   );;
 [%%expect.error {|
-File "_", line 2, characters 4-8:
-Error: Unbound value (let+)
+Line 3, characters 4-8:
+3 |     let+ x = 1 in
+        ^^^^
+Error: Unbound value "(let+)"
 |}]
 [%%expect.type {|
 |}];;
@@ -160,8 +162,10 @@ let and_unbound =
     x + y
   );;
 [%%expect.error {|
-File "_", line 3, characters 4-8:
-Error: Unbound value (and+)
+Line 4, characters 4-8:
+4 |     and+ y = 2 in
+        ^^^^
+Error: Unbound value "(and+)"
 |}]
 [%%expect.type {|
 |}];;
@@ -181,9 +185,11 @@ let ill_typed_1 =
     x + y
   );;
 [%%expect.error {|
-File "_", line 2, characters 13-14:
-Error: The constant 1 has type int but an expression was expected of type
-         bool
+Line 3, characters 13-14:
+3 |     let+ x = 1 in
+                 ^
+Error: The constant "1" has type "int" but an expression was expected of type
+         "bool"
 |}]
 [%%expect.type {|
 |}];;
@@ -209,10 +215,12 @@ let ill_typed_2 =
     x + y
   );;
 [%%expect.error {|
-File "_", line 2, characters 13-14:
-Error: The constant 1 has type int but an expression was expected of type
-         float
-Hint: Did you mean 1.?
+Line 3, characters 13-14:
+3 |     let+ x = 1
+                 ^
+Error: The constant "1" has type "int" but an expression was expected of type
+         "float"
+Hint: Did you mean "1."?
 |}]
 [%%expect.type {|
 |}];;
@@ -232,9 +240,11 @@ let ill_typed_3 =
     x + y
   );;
 [%%expect.error {|
-File "_", line 2, characters 4-8:
-Error: The operator let+ has type int but it was expected to have type
-         'a -> ('b -> 'c) -> 'd
+Line 3, characters 4-8:
+3 |     let+ x = 1 in
+        ^^^^
+Error: The operator "let+" has type "int" but it was expected to have type
+         "'a -> ('b -> 'c) -> 'd"
 |}]
 [%%expect.type {|
 |}];;
@@ -257,10 +267,12 @@ let ill_typed_4 =
     x + y
   );;
 [%%expect.error {|
-File "_", line 3, characters 4-8:
-Error: The operator and+ has type bool -> bool
-       but it was expected to have type bool -> 'a -> 'b
-       Type bool is not compatible with type 'a -> 'b
+Line 4, characters 4-8:
+4 |     and+ y = 2 in
+        ^^^^
+Error: The operator "and+" has type "bool -> bool"
+       but it was expected to have type "bool -> 'a -> 'b"
+       Type "bool" is not compatible with type "'a -> 'b"
 |}]
 [%%expect.type {|
 |}];;
@@ -287,9 +299,12 @@ let ill_typed_5 =
     x + y + z
   );;
 [%%expect.error {|
-File "_", lines 2-4, characters 9-14:
-Error: These bindings have type (int * int) * int
-       but bindings were expected of type bool
+Lines 3-5, characters 9-14:
+3 | .........x = 1
+4 |     and+ y = 2
+5 |     and+ z = 3...
+Error: These bindings have type "(int * int) * int"
+       but bindings were expected of type "bool"
 |}]
 [%%expect.type {|
 |}];;
@@ -316,9 +331,11 @@ let ill_typed_6 =
     x + y + z
   );;
 [%%expect.error {|
-File "_", lines 2-3, characters 9-14:
-Error: These bindings have type int * int but bindings were expected of type
-         int
+Lines 3-4, characters 9-14:
+3 | .........x = 1
+4 |     and+ y = 2
+Error: These bindings have type "int * int" but bindings were expected of type
+         "int"
 |}]
 [%%expect.type {|
 |}];;
@@ -345,10 +362,12 @@ let ill_typed_7 =
     x + y
   );;
 [%%expect.error {|
-File "_", line 2, characters 4-8:
-Error: The operator let+ has type (int -> 'a) -> int -> 'a
-       but it was expected to have type (int -> 'a) -> ('b * 'c -> 'd) -> 'e
-       Type int is not compatible with type 'b * 'c -> 'd
+Line 3, characters 4-8:
+3 |     let+ x = 1
+        ^^^^
+Error: The operator "let+" has type "(int -> 'a) -> int -> 'a"
+       but it was expected to have type "(int -> 'a) -> ('b * 'c -> 'd) -> 'e"
+       Type "int" is not compatible with type "'b * 'c -> 'd"
 |}]
 [%%expect.type {|
 |}];;
@@ -480,13 +499,15 @@ let indexed_monad3 =
     first ^ second
   );;
 [%%expect.error {|
-File "_", line 3, characters 14-25:
+Line 4, characters 14-25:
+4 |     and+ () = open_ "foo"
+                  ^^^^^^^^^^^
 Error: This expression has type
-         (Indexed_monad.closed, Indexed_monad.opened, unit) Indexed_monad.t
+         "(Indexed_monad.closed, Indexed_monad.opened, unit) Indexed_monad.t"
        but an expression was expected of type
-         (Indexed_monad.opened, 'a, 'b) Indexed_monad.t
-       Type Indexed_monad.closed is not compatible with type
-         Indexed_monad.opened
+         "(Indexed_monad.opened, 'a, 'b) Indexed_monad.t"
+       Type "Indexed_monad.closed" is not compatible with type
+         "Indexed_monad.opened"
 |}]
 [%%expect.type {|
 |}];;
@@ -500,13 +521,15 @@ let indexed_monad4 =
       return (first ^ second)
   );;
 [%%expect.error {|
-File "_", lines 5-6, characters 4-29:
+Lines 6-7, characters 4-29:
+6 | ....let* second = read in
+7 |       return (first ^ second)
 Error: This expression has type
-         (Indexed_monad.opened, Indexed_monad.opened, string) Indexed_monad.t
+         "(Indexed_monad.opened, Indexed_monad.opened, string) Indexed_monad.t"
        but an expression was expected of type
-         (Indexed_monad.closed, 'a, 'b) Indexed_monad.t
-       Type Indexed_monad.opened is not compatible with type
-         Indexed_monad.closed
+         "(Indexed_monad.closed, 'a, 'b) Indexed_monad.t"
+       Type "Indexed_monad.opened" is not compatible with type
+         "Indexed_monad.closed"
 |}]
 [%%expect.type {|
 |}];;
@@ -608,8 +631,10 @@ let let_not_propagated : A.t =
     A
   );;
 [%%expect.error {|
-File "_", line 3, characters 4-5:
-Error: Unbound constructor A
+Line 4, characters 4-5:
+4 |     A
+        ^
+Error: Unbound constructor "A"
 |}]
 [%%expect.type {|
 |}];;

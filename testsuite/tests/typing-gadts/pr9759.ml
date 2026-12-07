@@ -23,7 +23,9 @@ let rec foo : type k . k general -> k general = fun g ->
   | indir ->
      {g with indir} ;;
 [%%expect.warn {|
-File "_", line 8, characters 4-9:
+Line 9, characters 4-9:
+9 |   | indir ->
+        ^^^^^
 Warning 11 [redundant-case]: this match case is unused.
 |}]
 [%%expect.type {|

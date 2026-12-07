@@ -34,13 +34,15 @@ type succeeds = t_nonfloat accepts_maybesep
 
 type fails = t_maybesep accepts_sep
 [%%expect.error {|
-File "_", line 1, characters 13-23:
-Error: This type t_maybesep should be an instance of type
-         ('a : any separable)
+Line 1, characters 13-23:
+1 | type fails = t_maybesep accepts_sep
+                 ^^^^^^^^^^
+Error: This type "t_maybesep" should be an instance of type
+         "('a : any separable)"
        The layout of t_maybesep is any
-         because of the definition of t_maybesep at file "<phrase_0>", line 1, characters 0-41.
+         because of the definition of t_maybesep at line 1, characters 0-41.
        But the layout of t_maybesep must be a sublayout of any separable
-         because of the definition of accepts_sep at file "<phrase_4>", line 1, characters 0-41.
+         because of the definition of accepts_sep at line 1, characters 0-41.
 |}]
 [%%expect.type {|
 |}]
@@ -55,25 +57,29 @@ type succeeds = t_nonfloat accepts_sep
 
 type fails = t_maybesep accepts_nonfloat
 [%%expect.error {|
-File "_", line 1, characters 13-23:
-Error: This type t_maybesep should be an instance of type
-         ('a : any non_float)
+Line 1, characters 13-23:
+1 | type fails = t_maybesep accepts_nonfloat
+                 ^^^^^^^^^^
+Error: This type "t_maybesep" should be an instance of type
+         "('a : any non_float)"
        The layout of t_maybesep is any
-         because of the definition of t_maybesep at file "<phrase_0>", line 1, characters 0-41.
+         because of the definition of t_maybesep at line 1, characters 0-41.
        But the layout of t_maybesep must be a sublayout of any non_float
-         because of the definition of accepts_nonfloat at file "<phrase_5>", line 1, characters 0-46.
+         because of the definition of accepts_nonfloat at line 1, characters 0-46.
 |}]
 [%%expect.type {|
 |}]
 
 type fails = t_sep accepts_nonfloat
 [%%expect.error {|
-File "_", line 1, characters 13-18:
-Error: This type t_sep should be an instance of type ('a : any non_float)
+Line 1, characters 13-18:
+1 | type fails = t_sep accepts_nonfloat
+                 ^^^^^
+Error: This type "t_sep" should be an instance of type "('a : any non_float)"
        The layout of t_sep is any separable
-         because of the definition of t_sep at file "<phrase_1>", line 1, characters 0-30.
+         because of the definition of t_sep at line 1, characters 0-30.
        But the layout of t_sep must be a sublayout of any non_float
-         because of the definition of accepts_nonfloat at file "<phrase_5>", line 1, characters 0-46.
+         because of the definition of accepts_nonfloat at line 1, characters 0-46.
 |}]
 [%%expect.type {|
 |}]
@@ -97,12 +103,14 @@ type succeeds = t_von accepts_maybesep
 type fails = t_von accepts_sep
 
 [%%expect.error {|
-File "_", line 1, characters 13-18:
-Error: This type t_von should be an instance of type ('a : any separable)
+Line 1, characters 13-18:
+1 | type fails = t_von accepts_sep
+                 ^^^^^
+Error: This type "t_von" should be an instance of type "('a : any separable)"
        The layout of t_von is value_or_null
-         because of the definition of t_von at file "<phrase_15>", line 1, characters 0-26.
+         because of the definition of t_von at line 1, characters 0-26.
        But the layout of t_von must be a sublayout of any separable
-         because of the definition of accepts_sep at file "<phrase_4>", line 1, characters 0-41.
+         because of the definition of accepts_sep at line 1, characters 0-41.
 |}]
 [%%expect.type {|
 |}]
@@ -110,12 +118,14 @@ Error: This type t_von should be an instance of type ('a : any separable)
 type fails = t_von accepts_nonfloat
 
 [%%expect.error {|
-File "_", line 1, characters 13-18:
-Error: This type t_von should be an instance of type ('a : any non_float)
+Line 1, characters 13-18:
+1 | type fails = t_von accepts_nonfloat
+                 ^^^^^
+Error: This type "t_von" should be an instance of type "('a : any non_float)"
        The layout of t_von is value_or_null
-         because of the definition of t_von at file "<phrase_15>", line 1, characters 0-26.
+         because of the definition of t_von at line 1, characters 0-26.
        But the layout of t_von must be a sublayout of any non_float
-         because of the definition of accepts_nonfloat at file "<phrase_5>", line 1, characters 0-46.
+         because of the definition of accepts_nonfloat at line 1, characters 0-46.
 |}]
 [%%expect.type {|
 |}]
@@ -133,12 +143,14 @@ type succeeds = t_val accepts_sep
 type fails = t_val accepts_nonfloat
 
 [%%expect.error {|
-File "_", line 1, characters 13-18:
-Error: This type t_val should be an instance of type ('a : any non_float)
+Line 1, characters 13-18:
+1 | type fails = t_val accepts_nonfloat
+                 ^^^^^
+Error: This type "t_val" should be an instance of type "('a : any non_float)"
        The layout of t_val is value
-         because of the definition of t_val at file "<phrase_19>", line 1, characters 0-18.
+         because of the definition of t_val at line 1, characters 0-18.
        But the layout of t_val must be a sublayout of any non_float
-         because of the definition of accepts_nonfloat at file "<phrase_5>", line 1, characters 0-46.
+         because of the definition of accepts_nonfloat at line 1, characters 0-46.
 |}]
 [%%expect.type {|
 |}]
@@ -155,12 +167,14 @@ type succeeds = t_any accepts_maybesep
 type fails = t_any accepts_sep
 
 [%%expect.error {|
-File "_", line 1, characters 13-18:
-Error: This type t_any should be an instance of type ('a : any separable)
+Line 1, characters 13-18:
+1 | type fails = t_any accepts_sep
+                 ^^^^^
+Error: This type "t_any" should be an instance of type "('a : any separable)"
        The layout of t_any is any
-         because of the definition of t_any at file "<phrase_23>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be a sublayout of any separable
-         because of the definition of accepts_sep at file "<phrase_4>", line 1, characters 0-41.
+         because of the definition of accepts_sep at line 1, characters 0-41.
 |}]
 [%%expect.type {|
 |}]
@@ -168,12 +182,14 @@ Error: This type t_any should be an instance of type ('a : any separable)
 type fails = t_any accepts_nonfloat
 
 [%%expect.error {|
-File "_", line 1, characters 13-18:
-Error: This type t_any should be an instance of type ('a : any non_float)
+Line 1, characters 13-18:
+1 | type fails = t_any accepts_nonfloat
+                 ^^^^^
+Error: This type "t_any" should be an instance of type "('a : any non_float)"
        The layout of t_any is any
-         because of the definition of t_any at file "<phrase_23>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be a sublayout of any non_float
-         because of the definition of accepts_nonfloat at file "<phrase_5>", line 1, characters 0-46.
+         because of the definition of accepts_nonfloat at line 1, characters 0-46.
 |}]
 [%%expect.type {|
 |}]
@@ -189,12 +205,14 @@ type succeeds = t_ann accepts_sep
 type fails = t_ann accepts_nonfloat
 
 [%%expect.error {|
-File "_", line 1, characters 13-18:
-Error: This type t_ann should be an instance of type ('a : any non_float)
+Line 1, characters 13-18:
+1 | type fails = t_ann accepts_nonfloat
+                 ^^^^^
+Error: This type "t_ann" should be an instance of type "('a : any non_float)"
        The layout of t_ann is any separable
-         because of the definition of t_ann at file "<phrase_27>", line 1, characters 0-30.
+         because of the definition of t_ann at line 1, characters 0-30.
        But the layout of t_ann must be a sublayout of any non_float
-         because of the definition of accepts_nonfloat at file "<phrase_5>", line 1, characters 0-46.
+         because of the definition of accepts_nonfloat at line 1, characters 0-46.
 |}]
 [%%expect.type {|
 |}]
@@ -331,12 +349,14 @@ type succeeds = unit option accepts_nonfloat
 
 type fails = float accepts_nonfloat
 [%%expect.error {|
-File "_", line 1, characters 13-18:
-Error: This type float should be an instance of type ('a : any non_float)
+Line 1, characters 13-18:
+1 | type fails = float accepts_nonfloat
+                 ^^^^^
+Error: This type "float" should be an instance of type "('a : any non_float)"
        The layout of float is value
          because it is the primitive type float.
        But the layout of float must be a sublayout of any non_float
-         because of the definition of accepts_nonfloat at file "<phrase_5>", line 1, characters 0-46.
+         because of the definition of accepts_nonfloat at line 1, characters 0-46.
 |}]
 [%%expect.type {|
 |}]
@@ -434,13 +454,15 @@ type succeeds = t_val_nonfloat or_null accepts_nonfloat
 type fails = t_val or_null accepts_sep
 
 [%%expect.error {|
-File "_", line 1, characters 13-26:
-Error: This type t_val or_null should be an instance of type
-         ('a : any separable)
+Line 1, characters 13-26:
+1 | type fails = t_val or_null accepts_sep
+                 ^^^^^^^^^^^^^
+Error: This type "t_val or_null" should be an instance of type
+         "('a : any separable)"
        The layout of t_val or_null is value_or_null
          because it is the primitive type or_null.
        But the layout of t_val or_null must be a sublayout of any separable
-         because of the definition of accepts_sep at file "<phrase_4>", line 1, characters 0-41.
+         because of the definition of accepts_sep at line 1, characters 0-41.
 |}]
 [%%expect.type {|
 |}]
@@ -448,11 +470,13 @@ Error: This type t_val or_null should be an instance of type
 type fails = t_b64 or_null accepts_maybesep
 
 [%%expect.error {|
-File "_", line 1, characters 13-18:
-Error: This type t_b64 should be an instance of type
-         ('a : value_maybe_separable)
+Line 1, characters 13-18:
+1 | type fails = t_b64 or_null accepts_maybesep
+                 ^^^^^
+Error: This type "t_b64" should be an instance of type
+         "('a : value_maybe_separable)"
        The layout of t_b64 is bits64
-         because of the definition of t_b64 at file "<phrase_55>", line 1, characters 0-19.
+         because of the definition of t_b64 at line 1, characters 0-19.
        But the layout of t_b64 must be a value layout
          because the type argument of or_null has layout value.
 |}]
@@ -488,13 +512,15 @@ type ('a : value non_float) succeeds = 'a or_null accepts_maybesep
 type fails = float or_null accepts_sep
 
 [%%expect.error {|
-File "_", line 1, characters 13-26:
-Error: This type float or_null should be an instance of type
-         ('a : any separable)
+Line 1, characters 13-26:
+1 | type fails = float or_null accepts_sep
+                 ^^^^^^^^^^^^^
+Error: This type "float or_null" should be an instance of type
+         "('a : any separable)"
        The layout of float or_null is value_or_null
          because it is the primitive type or_null.
        But the layout of float or_null must be a sublayout of any separable
-         because of the definition of accepts_sep at file "<phrase_4>", line 1, characters 0-41.
+         because of the definition of accepts_sep at line 1, characters 0-41.
 |}]
 [%%expect.type {|
 |}]
@@ -506,11 +532,13 @@ Error: This type float or_null should be an instance of type
 type fails = t_maybesep_val array
 
 [%%expect.error {|
-File "_", line 1, characters 13-27:
-Error: This type t_maybesep_val should be an instance of type
-         ('a : any separable)
+Line 1, characters 13-27:
+1 | type fails = t_maybesep_val array
+                 ^^^^^^^^^^^^^^
+Error: This type "t_maybesep_val" should be an instance of type
+         "('a : any separable)"
        The layout of t_maybesep_val is value_maybe_separable
-         because of the definition of t_maybesep_val at file "<phrase_109>", line 1, characters 0-48.
+         because of the definition of t_maybesep_val at line 1, characters 0-48.
        But the layout of t_maybesep_val must be a sublayout of any separable
          because it's the type argument to the array type.
 |}]
@@ -542,9 +570,11 @@ type should_succeed = string or_null array
 type fails = float or_null array
 
 [%%expect.error {|
-File "_", line 1, characters 13-26:
-Error: This type float or_null should be an instance of type
-         ('a : any separable)
+Line 1, characters 13-26:
+1 | type fails = float or_null array
+                 ^^^^^^^^^^^^^
+Error: This type "float or_null" should be an instance of type
+         "('a : any separable)"
        The layout of float or_null is value_or_null
          because it is the primitive type or_null.
        But the layout of float or_null must be a sublayout of any separable
@@ -619,10 +649,12 @@ type ('a : value_maybe_separable) unbx' = Unbx of 'a [@@unboxed]
 type a : value = #{ a : t_maybesep_val }
 
 [%%expect.error {|
-File "_", line 1, characters 0-40:
-Error: The layout of type a is value_maybe_separable
+Line 1, characters 0-40:
+1 | type a : value = #{ a : t_maybesep_val }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "a" is value_maybe_separable
          because it is an unboxed record.
-       But the layout of type a must be a sublayout of value
+       But the layout of type "a" must be a sublayout of value
          because of the annotation on the declaration of the type a.
 |}]
 [%%expect.type {|
@@ -642,11 +674,13 @@ type b = #{ a : int; b: t_maybesep_val; c: float# }
 type ('b : value & value & float64 mod non_null non_float) fails = unit constraint 'b = b
 
 [%%expect.error {|
-File "_", line 1, characters 83-89:
+Line 1, characters 83-89:
+1 | type ('b : value & value & float64 mod non_null non_float) fails = unit constraint 'b = b
+                                                                                       ^^^^^^
 Error: The type constraints are not consistent.
-       Type ('b : value & value & float64) is not compatible with type b
+       Type "('b : value & value & float64)" is not compatible with type "b"
        The layout of b is value non_pointer & value_maybe_separable & float64
-         because of the definition of b at file "<phrase_133>", line 1, characters 0-51.
+         because of the definition of b at line 1, characters 0-51.
        But the layout of b must be a sublayout of value & value & float64
          because of the annotation on 'b in the declaration of the type fails.
        Note: The layout of immediate is value non_pointer.
@@ -659,10 +693,12 @@ type c = #( float * float or_null * float# )
 type ('c : value & value & float64 mod non_null non_float) fails = unit constraint 'c = c
 
 [%%expect.error {|
-File "_", line 1, characters 83-89:
+Line 1, characters 83-89:
+1 | type ('c : value & value & float64 mod non_null non_float) fails = unit constraint 'c = c
+                                                                                       ^^^^^^
 Error: The type constraints are not consistent.
-       Type ('c : value & value & float64) is not compatible with type
-         c = #(float * float or_null * float#)
+       Type "('c : value & value & float64)" is not compatible with type
+         "c" = "#(float * float or_null * float#)"
        The layout of c is value & value_or_null & float64
          because it is an unboxed tuple.
        But the layout of c must be a sublayout of value & value & float64
@@ -718,14 +754,16 @@ type succeeds = int Or_null_reexport.t accepts_nonfloat
 type fails = float Or_null_reexport.t accepts_nonfloat
 
 [%%expect.error {|
-File "_", line 1, characters 13-37:
-Error: This type float Or_null_reexport.t = float or_null
-       should be an instance of type ('a : any non_float)
+Line 1, characters 13-37:
+1 | type fails = float Or_null_reexport.t accepts_nonfloat
+                 ^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This type "float Or_null_reexport.t" = "float or_null"
+       should be an instance of type "('a : any non_float)"
        The layout of float Or_null_reexport.t is value_or_null
          because it is the primitive type or_null.
-       But the layout of float Or_null_reexport.t must be a sublayout of 
+       But the layout of float Or_null_reexport.t must be a sublayout of
            any non_float
-         because of the definition of accepts_nonfloat at file "<phrase_5>", line 1, characters 0-46.
+         because of the definition of accepts_nonfloat at line 1, characters 0-46.
 |}]
 [%%expect.type {|
 |}]
@@ -733,14 +771,16 @@ Error: This type float Or_null_reexport.t = float or_null
 type fails = float Or_null_reexport.t accepts_sep
 
 [%%expect.error {|
-File "_", line 1, characters 13-37:
-Error: This type float Or_null_reexport.t = float or_null
-       should be an instance of type ('a : any separable)
+Line 1, characters 13-37:
+1 | type fails = float Or_null_reexport.t accepts_sep
+                 ^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This type "float Or_null_reexport.t" = "float or_null"
+       should be an instance of type "('a : any separable)"
        The layout of float Or_null_reexport.t is value_or_null
          because it is the primitive type or_null.
-       But the layout of float Or_null_reexport.t must be a sublayout of 
+       But the layout of float Or_null_reexport.t must be a sublayout of
            any separable
-         because of the definition of accepts_sep at file "<phrase_4>", line 1, characters 0-41.
+         because of the definition of accepts_sep at line 1, characters 0-41.
 |}]
 [%%expect.type {|
 |}]
@@ -764,14 +804,16 @@ type succeeds = string unbx or_null accepts_nonfloat
 type fails = float unbx or_null accepts_sep
 
 [%%expect.error {|
-File "_", line 1, characters 13-31:
-Error: This type float unbx or_null should be an instance of type
-         ('a : any separable)
+Line 1, characters 13-31:
+1 | type fails = float unbx or_null accepts_sep
+                 ^^^^^^^^^^^^^^^^^^
+Error: This type "float unbx or_null" should be an instance of type
+         "('a : any separable)"
        The layout of float unbx or_null is value_or_null
          because it is the primitive type or_null.
-       But the layout of float unbx or_null must be a sublayout of 
+       But the layout of float unbx or_null must be a sublayout of
            any separable
-         because of the definition of accepts_sep at file "<phrase_4>", line 1, characters 0-41.
+         because of the definition of accepts_sep at line 1, characters 0-41.
 |}]
 [%%expect.type {|
 |}]
@@ -794,9 +836,11 @@ val succeeds : int or_null array
 let fails = make_vect 3 (This 5.)
 
 [%%expect.error {|
-File "_", line 1, characters 30-32:
-Error: The constant 5. has type float but an expression was expected of type
-         ('a : value non_float)
+Line 1, characters 30-32:
+1 | let fails = make_vect 3 (This 5.)
+                                  ^^
+Error: The constant "5." has type "float" but an expression was expected of type
+         "('a : value non_float)"
        The layout of float is value
          because it is the primitive type float.
        But the layout of float must be a sublayout of value non_float
@@ -836,7 +880,10 @@ module M3_fail : S = struct
 end
 
 [%%expect.error {|
-File "_", lines 1-2, characters 21-3:
+Lines 1-3, characters 21-3:
+1 | .....................struct
+2 |   type 'a t = float or_null
+3 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t = float or_null end
@@ -848,11 +895,9 @@ Error: Signature mismatch:
          type ('a : value non_float) t : value_or_null non_float
        The layout of the first is value_or_null
          because it is the primitive type or_null.
-       But the layout of the first must be a sublayout of 
+       But the layout of the first must be a sublayout of
            value_or_null non_float
-         because of the definition of t at file "<phrase_151>", line 1, characters 2-65.
-       File "<phrase_151>", line 1, characters 2-65: Expected declaration
-       File "<phrase_154>", line 1, characters 2-27: Actual declaration
+         because of the definition of t at line 2, characters 2-65.
 |}]
 [%%expect.type {|
 |}]
@@ -894,7 +939,10 @@ module M7_fail : S0 = struct
 end
 
 [%%expect.error {|
-File "_", lines 1-2, characters 22-3:
+Lines 1-3, characters 22-3:
+1 | ......................struct
+2 |   type t = float or_null
+3 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t = float or_null end
@@ -907,9 +955,7 @@ Error: Signature mismatch:
        The layout of the first is value_or_null
          because it is the primitive type or_null.
        But the layout of the first must be a sublayout of value_maybe_null
-         because of the definition of t at file "<phrase_156>", line 1, characters 2-38.
-       File "<phrase_156>", line 1, characters 2-38: Expected declaration
-       File "<phrase_159>", line 1, characters 2-24: Actual declaration
+         because of the definition of t at line 2, characters 2-38.
 |}]
 [%%expect.type {|
 |}]

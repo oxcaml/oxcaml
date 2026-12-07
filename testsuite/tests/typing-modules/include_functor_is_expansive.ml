@@ -40,9 +40,11 @@ let magic (type a b) (a : a) : b =
   | None -> assert false
 ;;
 [%%expect.error {|
-File "_", line 1, characters 12-13:
-Error: The value a has type a but an expression was expected of type 'a
-       The type constructor a would escape its scope
+Line 2, characters 12-13:
+2 |   r := Some a;
+                ^
+Error: The value "a" has type "a" but an expression was expected of type "'a"
+       The type constructor "a" would escape its scope
 |}]
 [%%expect.type {|
 |}]
@@ -57,9 +59,11 @@ let r (type a) =
   in
   R.r
 [%%expect.error {|
-File "_", line 1, characters 4-5:
-Error: The type of this expression, '_a option ref,
-       contains the non-generalizable type variable(s): '_a.
+Line 1, characters 4-5:
+1 | let r (type a) =
+        ^
+Error: The type of this expression, "'_a option ref",
+       contains the non-generalizable type variable(s): "'_a".
        (see manual section 6.1.2)
 |}]
 ;;
@@ -71,9 +75,11 @@ let magic (type a b) (a : a) : b =
   | None -> assert false
 ;;
 [%%expect.error {|
-File "_", line 1, characters 12-13:
-Error: The value a has type a but an expression was expected of type 'a
-       The type constructor a would escape its scope
+Line 2, characters 12-13:
+2 |   r := Some a;
+                ^
+Error: The value "a" has type "a" but an expression was expected of type "'a"
+       The type constructor "a" would escape its scope
 |}]
 [%%expect.type {|
 |}]

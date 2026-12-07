@@ -30,12 +30,22 @@ module type S = sig
   val x : t
 end
 [%%expect.error {|
-File "_", lines 1-4, characters 0-3:
-Error: Illegal shadowing of included module type S/2 by S/3.
-File "_", lines 1-2, characters 0-3:
-  Module type S/2 came from this include.
-File "_", line 1, characters 4-28:
-  The value cast_type_under_equality has no valid type if S/2 is shadowed.
+Lines 1-5, characters 0-3:
+1 | module type S = sig
+2 |   type t
+3 |
+4 |   val x : t
+5 | end
+Error: Illegal shadowing of included module type "S/2" by "S/3".
+Lines 1-3, characters 0-3:
+1 | module type S = sig
+2 |   type t
+3 | end..
+  Module type "S/2" came from this include.
+Line 1, characters 4-28:
+1 | let cast_type_under_equality (type t) (module M : S' with type t = t) :
+        ^^^^^^^^^^^^^^^^^^^^^^^^
+  The value "cast_type_under_equality" has no valid type if "S/2" is shadowed.
 |}];;
 
 module type S' = sig

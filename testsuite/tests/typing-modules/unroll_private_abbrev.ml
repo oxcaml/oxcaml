@@ -28,9 +28,11 @@ let y =
   | `Foo -> assert false
 ;;
 [%%expect.error {|
-File "_", line 1, characters 8-41:
-Error: Type M.t is not a subtype of [ `Bar of M.t | `Foo ]
-       Type M.t = [ `Bar of M.t | `Foo ] is not a subtype of M.t
+Line 2, characters 8-41:
+2 |   match (M.bar :> [ `Bar of M.t | `Foo ]) with
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Type "M.t" is not a subtype of "[ `Bar of M.t | `Foo ]"
+       Type "M.t" = "[ `Bar of M.t | `Foo ]" is not a subtype of "M.t"
 |}]
 [%%expect.type {|
 |}]
@@ -72,9 +74,11 @@ let y =
   | `Foo -> assert false
 ;;
 [%%expect.error {|
-File "_", line 1, characters 8-48:
-Error: Type N.s is not a subtype of [ `Bar of N.s | `Foo ]
-       Type N.s = [ `Bar of N.s | `Foo ] is not a subtype of N.s
+Line 2, characters 8-48:
+2 |   match (N.from M.bar :> [ `Bar of N.s | `Foo ]) with
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Type "N.s" is not a subtype of "[ `Bar of N.s | `Foo ]"
+       Type "N.s" = "[ `Bar of N.s | `Foo ]" is not a subtype of "N.s"
 |}]
 [%%expect.type {|
 |}]

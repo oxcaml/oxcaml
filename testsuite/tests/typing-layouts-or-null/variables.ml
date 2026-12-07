@@ -17,22 +17,26 @@ type 'a should_not_accept_or_null = 'a id_value_or_null
 
 type should_not_work = t_value_or_null should_not_accept_or_null
 [%%expect.error {|
-File "_", line 1, characters 23-38:
-Error: This type t_value_or_null should be an instance of type ('a : value)
+Line 1, characters 23-38:
+1 | type should_not_work = t_value_or_null should_not_accept_or_null
+                           ^^^^^^^^^^^^^^^
+Error: This type "t_value_or_null" should be an instance of type "('a : value)"
        The layout of t_value_or_null is value_or_null
-         because of the definition of t_value_or_null at file "<phrase_0>", line 1, characters 0-36.
+         because of the definition of t_value_or_null at line 1, characters 0-36.
        But the layout of t_value_or_null must be a sublayout of value
-         because of the definition of should_not_accept_or_null at file "<phrase_2>", line 1, characters 0-55.
+         because of the definition of should_not_accept_or_null at line 1, characters 0-55.
 |}]
 type should_not_work = t_value_or_null should_not_accept_or_null
 
 [%%expect.error {|
-File "_", line 1, characters 23-38:
-Error: This type t_value_or_null should be an instance of type ('a : value)
+Line 1, characters 23-38:
+1 | type should_not_work = t_value_or_null should_not_accept_or_null
+                           ^^^^^^^^^^^^^^^
+Error: This type "t_value_or_null" should be an instance of type "('a : value)"
        The layout of t_value_or_null is value_or_null
-         because of the definition of t_value_or_null at file "<phrase_0>", line 1, characters 0-36.
+         because of the definition of t_value_or_null at line 1, characters 0-36.
        But the layout of t_value_or_null must be a sublayout of value
-         because of the definition of should_not_accept_or_null at file "<phrase_2>", line 1, characters 0-55.
+         because of the definition of should_not_accept_or_null at line 1, characters 0-55.
 |}]
 [%%expect.type {|
 |}]
@@ -56,7 +60,9 @@ module M (X : S) : sig
 end = X
 
 [%%expect.error {|
-File "_", line 2, characters 6-7:
+Line 3, characters 6-7:
+3 | end = X
+          ^
 Error: Signature mismatch:
        Modules do not match:
          sig val should_not_work : 'a -> unit end
@@ -66,13 +72,11 @@ Error: Signature mismatch:
          val should_not_work : 'a -> unit
        is not included in
          val should_not_work : 'a -> unit
-       The type 'a -> unit is not compatible with the type 'b -> unit
+       The type "'a -> unit" is not compatible with the type "'b -> unit"
        The layout of 'a is value_or_null
-         because of the definition of should_not_work at file "<phrase_7>", line 1, characters 2-57.
+         because of the definition of should_not_work at line 2, characters 2-57.
        But the layout of 'a must be a sublayout of value
-         because of the definition of should_not_work at file "<phrase_6>", line 1, characters 2-34.
-       File "<phrase_7>", line 1, characters 2-57: Expected declaration
-       File "<phrase_6>", line 1, characters 2-34: Actual declaration
+         because of the definition of should_not_work at line 2, characters 2-34.
 |}]
 [%%expect.type {|
 |}]
@@ -82,7 +86,9 @@ Error: Signature mismatch:
 module M (X : sig type 'a t end) : sig type ('a : value_or_null) t end = X
 
 [%%expect.error {|
-File "_", line 1, characters 73-74:
+Line 1, characters 73-74:
+1 | module M (X : sig type 'a t end) : sig type ('a : value_or_null) t end = X
+                                                                             ^
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t = 'a X.t end
@@ -94,11 +100,9 @@ Error: Signature mismatch:
          type ('a : value_or_null) t
        The problem is in the kinds of a parameter:
        The layout of 'a is value_or_null
-         because of the definition of t at file "<phrase_8>", line 1, characters 39-66.
+         because of the definition of t at line 1, characters 39-66.
        But the layout of 'a must be a sublayout of value
-         because of the definition of t at file "<phrase_8>", line 1, characters 18-27.
-       File "<phrase_8>", line 1, characters 39-66: Expected declaration
-       File "<phrase_8>", line 1, characters 18-27: Actual declaration
+         because of the definition of t at line 1, characters 18-27.
 |}]
 [%%expect.type {|
 |}]
@@ -112,12 +116,14 @@ module type S = sig
 end
 
 [%%expect.error {|
-File "_", line 3, characters 12-27:
-Error: This type t_value_or_null should be an instance of type ('a : value)
+Line 4, characters 12-27:
+4 |   type t2 = t_value_or_null t
+                ^^^^^^^^^^^^^^^
+Error: This type "t_value_or_null" should be an instance of type "('a : value)"
        The layout of t_value_or_null is value_or_null
-         because of the definition of t_value_or_null at file "<phrase_0>", line 1, characters 0-36.
+         because of the definition of t_value_or_null at line 1, characters 0-36.
        But the layout of t_value_or_null must be a sublayout of value
-         because of the definition of t at file "<phrase_9>", line 1, characters 2-16.
+         because of the definition of t at line 2, characters 2-16.
 |}]
 [%%expect.type {|
 |}]
@@ -141,12 +147,14 @@ module type S = sig
 end
 
 [%%expect.error {|
-File "_", line 3, characters 12-27:
-Error: This type t_value_or_null should be an instance of type ('a : value)
+Line 4, characters 12-27:
+4 |   type t2 = t_value_or_null t
+                ^^^^^^^^^^^^^^^
+Error: This type "t_value_or_null" should be an instance of type "('a : value)"
        The layout of t_value_or_null is value_or_null
-         because of the definition of t_value_or_null at file "<phrase_0>", line 1, characters 0-36.
+         because of the definition of t_value_or_null at line 1, characters 0-36.
        But the layout of t_value_or_null must be a sublayout of value
-         because of the definition of t at file "<phrase_11>", line 1, characters 2-25.
+         because of the definition of t at line 2, characters 2-25.
 |}]
 [%%expect.type {|
 |}]
@@ -160,7 +168,10 @@ end = struct
 end
 
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   let f (type a) (x : a) = x
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val f : 'a -> 'a end
@@ -170,13 +181,11 @@ Error: Signature mismatch:
          val f : 'a -> 'a
        is not included in
          val f : 'a -> 'a
-       The type 'a -> 'a is not compatible with the type 'b -> 'b
+       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
        The layout of 'a is value_or_null
-         because of the definition of f at file "<phrase_12>", line 1, characters 2-40.
+         because of the definition of f at line 2, characters 2-40.
        But the layout of 'a must be a sublayout of value
-         because of the definition of f at file "<phrase_12>", line 3, characters 8-28.
-       File "<phrase_12>", line 1, characters 2-40: Expected declaration
-       File "<phrase_12>", line 3, characters 6-7: Actual declaration
+         because of the definition of f at line 4, characters 8-28.
 |}]
 [%%expect.type {|
 |}]
@@ -188,7 +197,10 @@ end = struct
 end
 
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   let f : 'a. 'a -> 'a = fun x -> x
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val f : 'a -> 'a end
@@ -198,13 +210,11 @@ Error: Signature mismatch:
          val f : 'a -> 'a
        is not included in
          val f : 'a -> 'a
-       The type 'a -> 'a is not compatible with the type 'b -> 'b
+       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
        The layout of 'a is value_or_null
-         because of the definition of f at file "<phrase_13>", line 1, characters 2-40.
+         because of the definition of f at line 2, characters 2-40.
        But the layout of 'a must be a sublayout of value
-         because of the definition of f at file "<phrase_13>", line 3, characters 6-7.
-       File "<phrase_13>", line 1, characters 2-40: Expected declaration
-       File "<phrase_13>", line 3, characters 6-7: Actual declaration
+         because of the definition of f at line 4, characters 6-7.
 |}]
 [%%expect.type {|
 |}]
@@ -217,7 +227,10 @@ end = struct
 end
 
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   let f : type a. a -> a = fun x -> x
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val f : 'a -> 'a end
@@ -227,13 +240,11 @@ Error: Signature mismatch:
          val f : 'a -> 'a
        is not included in
          val f : 'a -> 'a
-       The type 'a -> 'a is not compatible with the type 'b -> 'b
+       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
        The layout of 'a is value_or_null
-         because of the definition of f at file "<phrase_14>", line 1, characters 2-41.
+         because of the definition of f at line 2, characters 2-41.
        But the layout of 'a must be a sublayout of value
-         because of the definition of f at file "<phrase_14>", line 3, characters 6-7.
-       File "<phrase_14>", line 1, characters 2-41: Expected declaration
-       File "<phrase_14>", line 3, characters 6-7: Actual declaration
+         because of the definition of f at line 4, characters 6-7.
 |}]
 [%%expect.type {|
 |}]
@@ -246,7 +257,10 @@ end = struct
 end
 
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   let f : type a. a -> a = fun x -> x
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val f : 'a -> 'a end
@@ -256,13 +270,11 @@ Error: Signature mismatch:
          val f : 'a -> 'a
        is not included in
          val f : 'a -> 'a
-       The type 'a -> 'a is not compatible with the type 'b -> 'b
+       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
        The layout of 'a is value_or_null
-         because of the definition of f at file "<phrase_15>", line 1, characters 2-41.
+         because of the definition of f at line 2, characters 2-41.
        But the layout of 'a must be a sublayout of value
-         because of the definition of f at file "<phrase_15>", line 3, characters 6-7.
-       File "<phrase_15>", line 1, characters 2-41: Expected declaration
-       File "<phrase_15>", line 3, characters 6-7: Actual declaration
+         because of the definition of f at line 4, characters 6-7.
 |}]
 [%%expect.type {|
 |}]
@@ -276,7 +288,10 @@ end = struct
 end
 
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   let f : type a. a -> a = fun x -> x
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val f : 'a -> 'a end
@@ -286,13 +301,11 @@ Error: Signature mismatch:
          val f : 'a -> 'a
        is not included in
          val f : 'a -> 'a
-       The type 'a -> 'a is not compatible with the type 'b -> 'b
+       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
        The layout of 'a is value_or_null
-         because of the definition of f at file "<phrase_16>", line 1, characters 2-41.
+         because of the definition of f at line 2, characters 2-41.
        But the layout of 'a must be a sublayout of value
-         because of the definition of f at file "<phrase_16>", line 3, characters 6-7.
-       File "<phrase_16>", line 1, characters 2-41: Expected declaration
-       File "<phrase_16>", line 3, characters 6-7: Actual declaration
+         because of the definition of f at line 4, characters 6-7.
 |}]
 [%%expect.type {|
 |}]
@@ -347,8 +360,10 @@ type 'b constrained = 'a constraint 'b = 'a dummy
 type fails = bool constrained
 
 [%%expect.error {|
-File "_", line 1, characters 13-17:
-Error: This type bool should be an instance of type 'a dummy
+Line 1, characters 13-17:
+1 | type fails = bool constrained
+                 ^^^^
+Error: This type "bool" should be an instance of type "'a dummy"
 |}]
 [%%expect.type {|
 |}]
@@ -356,12 +371,14 @@ Error: This type bool should be an instance of type 'a dummy
 type fails = (t_value_or_null dummy) constrained
 
 [%%expect.error {|
-File "_", line 1, characters 14-35:
-Error: This type t_value_or_null dummy should be an instance of type 'a dummy
+Line 1, characters 14-35:
+1 | type fails = (t_value_or_null dummy) constrained
+                  ^^^^^^^^^^^^^^^^^^^^^
+Error: This type "t_value_or_null dummy" should be an instance of type "'a dummy"
        The layout of t_value_or_null is value_or_null
-         because of the definition of t_value_or_null at file "<phrase_0>", line 1, characters 0-36.
+         because of the definition of t_value_or_null at line 1, characters 0-36.
        But the layout of t_value_or_null must be a sublayout of value
-         because of the definition of constrained at file "<phrase_22>", line 1, characters 0-49.
+         because of the definition of constrained at line 1, characters 0-49.
 |}]
 [%%expect.type {|
 |}]
@@ -385,12 +402,14 @@ type 'b constrained' = bool constraint 'b = 'a dummy
 type fails = (t_value_or_null dummy) constrained'
 
 [%%expect.error {|
-File "_", line 1, characters 14-35:
-Error: This type t_value_or_null dummy should be an instance of type 'a dummy
+Line 1, characters 14-35:
+1 | type fails = (t_value_or_null dummy) constrained'
+                  ^^^^^^^^^^^^^^^^^^^^^
+Error: This type "t_value_or_null dummy" should be an instance of type "'a dummy"
        The layout of t_value_or_null is value_or_null
-         because of the definition of t_value_or_null at file "<phrase_0>", line 1, characters 0-36.
+         because of the definition of t_value_or_null at line 1, characters 0-36.
        But the layout of t_value_or_null must be a sublayout of value
-         because of the definition of constrained' at file "<phrase_26>", line 1, characters 0-44.
+         because of the definition of constrained' at lines 1-2, characters 0-44.
 |}]
 [%%expect.type {|
 |}]

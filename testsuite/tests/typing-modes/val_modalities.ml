@@ -51,11 +51,13 @@ module M = struct
     let x @ local = "hello"
 end
 [%%expect.error {|
-File "_", line 1, characters 8-9:
-Error: The expression is local
-       but is expected to be global
-         because it is the value x in the structure at file "<phrase_8>", line 1, characters 4-27
-         which is expected to be global
+Line 2, characters 8-9:
+2 |     let x @ local = "hello"
+            ^
+Error: The expression is "local"
+       but is expected to be "global"
+         because it is the value "x" in the structure at line 2, characters 4-27
+         which is expected to be "global"
          because modules always need to be allocated on the heap.
 |}]
 [%%expect.type {|
@@ -65,11 +67,14 @@ module M @ many = struct
     let (foo @ once) () = ()
 end
 [%%expect.error {|
-File "_", lines 1-2, characters 18-3:
-Error: The module is once
-         because it contains the value foo defined as the expression at file "<phrase_9>", line 1, characters 9-12
-         which is once.
-       However, the module highlighted is expected to be many.
+Lines 1-3, characters 18-3:
+1 | ..................struct
+2 |     let (foo @ once) () = ()
+3 | end
+Error: The module is "once"
+         because it contains the value "foo" defined as the expression at line 2, characters 9-12
+         which is "once".
+       However, the module highlighted is expected to be "many".
 |}]
 [%%expect.type {|
 |}]
@@ -123,7 +128,12 @@ module Module_type_of_error = struct
 end
 (* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
 [%%expect.error {|
-File "_", lines 7-11, characters 33-5:
+Lines 8-12, characters 33-5:
+ 8 | .................................struct
+ 9 |     let y = ref 42
+10 |     let z = fun x -> ignore !y; x
+11 |     let x = fun x -> ignore !y; x
+12 |   end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -141,12 +151,10 @@ Error: Signature mismatch:
          val x : 'a -> 'a (* in a structure at stateful *)
        is not included in
          val x : 'a -> 'a @@ stateless (* in a structure at stateful *)
-       The first is stateful
-         because it contains a usage (of the value y at file "<phrase_12>", line 10, characters 29-30)
-         which is expected to be read_write.
-       However, the second is stateless.
-       File "<phrase_12>", line 4, characters 8-9: Expected declaration
-       File "<phrase_12>", line 10, characters 8-9: Actual declaration
+       The first is "stateful"
+         because it contains a usage (of the value "y" at line 11, characters 29-30)
+         which is expected to be "read_write".
+       However, the second is "stateless".
 |}]
 [%%expect.type {|
 |}]
@@ -162,8 +170,10 @@ module Module_type_of_monadic = struct
     module M' = (M @ uncontended)
 end
 [%%expect.error {|
-File "_", line 8, characters 17-18:
-Error: The module is contended but is expected to be uncontended.
+Line 9, characters 17-18:
+9 |     module M' = (M @ uncontended)
+                     ^
+Error: The module is "contended" but is expected to be "uncontended".
 |}]
 [%%expect.type {|
 |}]
@@ -227,8 +237,10 @@ module Without_inclusion = struct
     let () = portable_use M.x
 end
 [%%expect.error {|
-File "_", line 4, characters 26-29:
-Error: This value is nonportable but is expected to be portable.
+Line 5, characters 26-29:
+5 |     let () = portable_use M.x
+                              ^^^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -256,7 +268,10 @@ module Inclusion_fail = struct
 end
 (* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
 [%%expect.error {|
-File "_", lines 3-5, characters 22-5:
+Lines 4-6, characters 22-5:
+4 | ......................struct
+5 |       let x @ contended = ref "hello"
+6 |   end
 Error: Signature mismatch:
        Modules do not match:
          sig val x : string ref @@ stateless contended end @ uncontended
@@ -266,10 +281,8 @@ Error: Signature mismatch:
          val x : string ref @@ stateless contended (* in a structure at uncontended *)
        is not included in
          val x : string ref (* in a structure at uncontended *)
-       The first is contended
-       but the second is uncontended.
-       File "<phrase_18>", line 2, characters 6-24: Expected declaration
-       File "<phrase_18>", line 4, characters 10-11: Actual declaration
+       The first is "contended"
+       but the second is "uncontended".
 |}]
 [%%expect.type {|
 |}]
@@ -283,8 +296,10 @@ module Inclusion_weakens_monadic = struct
     let _ = uncontended_use M.x
 end
 [%%expect.error {|
-File "_", line 6, characters 28-31:
-Error: This value is contended but is expected to be uncontended.
+Line 7, characters 28-31:
+7 |     let _ = uncontended_use M.x
+                                ^^^
+Error: This value is "contended" but is expected to be "uncontended".
 |}]
 [%%expect.type {|
 |}]
@@ -312,8 +327,10 @@ module Inclusion_weakens_comonadic = struct
   let _ = portable_use M.x
 end
 [%%expect.error {|
-File "_", line 6, characters 23-26:
-Error: This value is nonportable but is expected to be portable.
+Line 7, characters 23-26:
+7 |   let _ = portable_use M.x
+                           ^^^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -366,11 +383,13 @@ module Close_over_value_monadic = struct
     uncontended_use M.r
 end
 [%%expect.error {|
-File "_", line 6, characters 20-23:
-Error: This value is contended
-         because it is used inside the function at file "<phrase_25>", lines 4-6, characters 23-23
-         which is expected to be portable.
-       However, the highlighted expression is expected to be uncontended.
+Line 7, characters 20-23:
+7 |     uncontended_use M.r
+                        ^^^
+Error: This value is "contended"
+         because it is used inside the function at lines 5-7, characters 23-23
+         which is expected to be "portable".
+       However, the highlighted expression is expected to be "uncontended".
 |}]
 [%%expect.type {|
 |}]
@@ -384,11 +403,13 @@ module Close_over_value_comonadic = struct
     ()
 end
 [%%expect.error {|
-File "_", line 5, characters 12-15:
-Error: The value M.x is nonportable
-       but is expected to be portable
-         because it is used inside the function at file "<phrase_26>", lines 4-6, characters 23-6
-         which is expected to be portable.
+Line 6, characters 12-15:
+6 |     let _ = M.x in
+                ^^^
+Error: The value "M.x" is "nonportable"
+       but is expected to be "portable"
+         because it is used inside the function at lines 5-7, characters 23-6
+         which is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -403,7 +424,11 @@ end = struct
   external length : string -> int = "%string_length"
 end
 [%%expect.error {|
-File "_", lines 2-5, characters 6-3:
+Lines 3-6, characters 6-3:
+3 | ......struct
+4 |   let (x @ nonportable) = fun x -> x (* to avoid the whole module portable *)
+5 |   external length : string -> int = "%string_length"
+6 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -418,10 +443,8 @@ Error: Signature mismatch:
          external length : string -> int = "%string_length" (* in a structure at nonportable *)
        is not included in
          external length : string -> int @@ portable = "%string_length" (* in a structure at nonportable *)
-       The first is nonportable
-       but the second is portable.
-       File "<phrase_27>", line 1, characters 2-64: Expected declaration
-       File "<phrase_27>", line 4, characters 2-52: Actual declaration
+       The first is "nonportable"
+       but the second is "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -452,8 +475,10 @@ let () = portable_use M.length
 module M' = (M @ nonportable)
 let () = portable_use M'.length
 [%%expect.error {|
-File "_", line 1, characters 22-31:
-Error: This value is nonportable but is expected to be portable.
+Line 1, characters 22-31:
+1 | let () = portable_use M'.length
+                          ^^^^^^^^^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -512,7 +537,14 @@ end = struct
   module type S_plain = S with module M = Plain
 end
 [%%expect.error {|
-File "_", lines 6-12, characters 6-3:
+Lines 7-13, characters 6-3:
+ 7 | ......struct
+ 8 |   module Plain = struct
+ 9 |     let (f @ nonportable) x = x+1
+10 |   end
+11 |
+12 |   module type S_plain = S with module M = Plain
+13 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -526,20 +558,18 @@ Error: Signature mismatch:
            module type S_plain =
              sig module M : sig val f : int -> int @@ portable end end
          end @ nonportable
-       In module Plain:
+       In module "Plain":
        Modules do not match:
          sig val f : int -> int end @ nonportable
        is not included in
          sig val f : int -> int @@ portable end @ nonportable
-       In module Plain:
+       In module "Plain":
        Values do not match:
          val f : int -> int (* in a structure at nonportable *)
        is not included in
          val f : int -> int @@ portable (* in a structure at nonportable *)
-       The first is nonportable
-       but the second is portable.
-       File "<phrase_37>", line 2, characters 4-34: Expected declaration
-       File "<phrase_37>", line 8, characters 9-10: Actual declaration
+       The first is "nonportable"
+       but the second is "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -614,7 +644,10 @@ end = struct
   let t @ nonportable contended = `Foo
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   let t @ nonportable contended = `Foo
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val t : [> `Foo ] @@ stateless nonportable end @ nonportable
@@ -627,10 +660,8 @@ Error: Signature mismatch:
          val t : [> `Foo ] @@ stateless nonportable (* in a structure at nonportable *)
        is not included in
          val t : [ `Bar of 'a -> 'a | `Baz of string ref | `Foo ] @@ portable (* in a structure at nonportable *)
-       The first is nonportable
-       but the second is portable.
-       File "<phrase_43>", line 1, characters 2-80: Expected declaration
-       File "<phrase_43>", line 3, characters 6-7: Actual declaration
+       The first is "nonportable"
+       but the second is "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -703,8 +734,10 @@ val f : (module S) -> (module S') @@ stateless
 
 let f (x : (module S')) = (x : (module S') :> (module S))
 [%%expect.error {|
-File "_", line 1, characters 26-57:
-Error: Type (module S') is not a subtype of (module S)
+Line 1, characters 26-57:
+1 | let f (x : (module S')) = (x : (module S') :> (module S))
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Type "(module S')" is not a subtype of "(module S)"
        Modules do not match: S' is not included in S
        Modalities on foo do not match:
        The second is global and the first is not.
@@ -730,8 +763,10 @@ module type F = functor (M':sig val foo : 'a -> 'a end) -> sig
 end
 
 [%%expect.error {|
-File "_", line 2, characters 21-42:
-Error: In this with constraint, the new definition of M
+Line 3, characters 21-42:
+3 |     module type S' = S with module M := M'
+                         ^^^^^^^^^^^^^^^^^^^^^
+Error: In this "with" constraint, the new definition of "M"
        does not match its original definition in the constrained signature:
        Modules do not match:
          sig val foo : 'a -> 'a end
@@ -753,8 +788,10 @@ module type F = functor (M':sig val foo : 'a -> 'a end) -> sig
 end
 
 [%%expect.error {|
-File "_", line 2, characters 21-41:
-Error: In this with constraint, the new definition of M
+Line 3, characters 21-41:
+3 |     module type S' = S with module M = M'
+                         ^^^^^^^^^^^^^^^^^^^^
+Error: In this "with" constraint, the new definition of "M"
        does not match its original definition in the constrained signature:
        Modules do not match:
          sig val foo : 'a -> 'a end
@@ -773,8 +810,10 @@ module type F = functor (M : sig val foo : 'a -> 'a end) -> sig
   module type S = sig val foo : 'a -> 'a @@ global many end with M
 end
 [%%expect.error {|
-File "_", line 1, characters 18-66:
-Error: In this strengthened module type, the type of M
+Line 2, characters 18-66:
+2 |   module type S = sig val foo : 'a -> 'a @@ global many end with M
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: In this strengthened module type, the type of "M"
        does not match the underlying type
        Modules do not match:
          sig val foo : 'a -> 'a end
@@ -795,7 +834,10 @@ end = struct
   module type S = sig val foo : 'a @@ global many end
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   module type S = sig val foo : 'a @@ global many end
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig module type S = sig val foo : 'a @@ global many end end
@@ -805,12 +847,12 @@ Error: Signature mismatch:
          module type S = sig val foo : 'a @@ global many end
        does not match
          module type S = sig val foo : 'a end
-       At position module type S = <here>
+       At position "module type S = <here>"
        Module types do not match:
          sig val foo : 'a @@ global many end
        is not equal to
          sig val foo : 'a end
-       At position module type S = <here>
+       At position "module type S = <here>"
        Modalities on foo do not match:
        The second is empty and the first is aliased.
 |}]
@@ -829,7 +871,12 @@ end = struct
   end
 end
 [%%expect.error {|
-File "_", lines 4-8, characters 6-3:
+Lines 5-9, characters 6-3:
+5 | ......struct
+6 |   module type N = sig
+7 |     module M : sig val foo : 'a -> 'a @@ global many end
+8 |   end
+9 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -845,17 +892,17 @@ Error: Signature mismatch:
            sig module M : sig val foo : 'a -> 'a @@ global many end end
        does not match
          module type N = sig module M : sig val foo : 'a -> 'a end end
-       At position module type N = <here>
+       At position "module type N = <here>"
        Module types do not match:
          sig module M : sig val foo : 'a -> 'a @@ global many end end
        is not equal to
          sig module M : sig val foo : 'a -> 'a end end
-       At position module type N = sig module M : <here> end
+       At position "module type N = sig module M : <here> end"
        Modules do not match:
          sig val foo : 'a -> 'a @@ global many end
        is not included in
          sig val foo : 'a -> 'a end
-       At position module type N = sig module M : <here> end
+       At position "module type N = sig module M : <here> end"
        Modalities on foo do not match:
        The second is empty and the first is aliased.
 |}]
@@ -954,11 +1001,13 @@ let (foo @ portable) () =
     let _ = f in
     ()
 [%%expect.error {|
-File "_", line 2, characters 12-13:
-Error: The value f is nonportable
-       but is expected to be portable
-         because it is used inside the function at file "<phrase_70>", lines 1-3, characters 21-6
-         which is expected to be portable.
+Line 3, characters 12-13:
+3 |     let _ = f in
+                ^
+Error: The value "f" is "nonportable"
+       but is expected to be "portable"
+         because it is used inside the function at lines 1-4, characters 21-6
+         which is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -980,15 +1029,19 @@ let () =
   in
   ()
 [%%expect.error {|
-File "_", line 3, characters 12-13:
-Error: The value f is nonportable
-       but is expected to be portable
-         because it is used inside the function at file "<phrase_72>", lines 2-4, characters 23-6
-         which is expected to be portable.
+Line 4, characters 12-13:
+4 |     let _ = f in
+                ^
+Error: The value "f" is "nonportable"
+       but is expected to be "portable"
+         because it is used inside the function at lines 3-5, characters 23-6
+         which is expected to be "portable".
 |}]
 [%%expect.warn {|
-File "_", line 2, characters 7-10:
-Warning 26 [unused-var]: unused variable foo.
+Line 3, characters 7-10:
+3 |   let (foo @ portable) () =
+           ^^^
+Warning 26 [unused-var]: unused variable "foo".
 |}]
 [%%expect.type {|
 |}]
@@ -1088,15 +1141,19 @@ let (bar @ portable) () =
   let k = (module M : Func_nonportable) in
   k
 [%%expect.error {|
-File "_", line 1, characters 18-19:
-Error: The value M.baz is nonportable
-       but is expected to be portable
-         because it is used inside the function at file "<phrase_86>", lines 1-2, characters 21-3
-         which is expected to be portable.
+Line 2, characters 18-19:
+2 |   let k = (module M : Func_nonportable) in
+                      ^
+Error: The value "M.baz" is "nonportable"
+       but is expected to be "portable"
+         because it is used inside the function at lines 1-3, characters 21-3
+         which is expected to be "portable".
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable k.
+Line 2, characters 6-7:
+2 |   let k = (module M : Func_nonportable) in
+          ^
+Warning 26 [unused-var]: unused variable "k".
 |}]
 [%%expect.type {|
 |}]
@@ -1110,15 +1167,19 @@ let _ =
   in
   foo
 [%%expect.error {|
-File "_", line 3, characters 12-13:
-Error: The module M is local
-       but is expected to be global
-         because it is used inside the function at file "<phrase_87>", lines 2-3, characters 21-22
-         which is expected to be global.
+Line 4, characters 12-13:
+4 |     (module M : Empty)
+                ^
+Error: The module "M" is "local"
+       but is expected to be "global"
+         because it is used inside the function at lines 3-4, characters 21-22
+         which is expected to be "global".
 |}]
 [%%expect.warn {|
-File "_", line 2, characters 7-10:
-Warning 26 [unused-var]: unused variable foo.
+Line 3, characters 7-10:
+3 |   let (foo @ global) () =
+           ^^^
+Warning 26 [unused-var]: unused variable "foo".
 |}]
 [%%expect.type {|
 |}]
@@ -1132,15 +1193,19 @@ let bar () =
   in
   1
 [%%expect.error {|
-File "_", line 3, characters 12-13:
-Error: The module M is local
-       but is expected to be global
-         because it is used inside the function at file "<phrase_88>", lines 2-3, characters 21-22
-         which is expected to be global.
+Line 4, characters 12-13:
+4 |     (module M : Empty)
+                ^
+Error: The module "M" is "local"
+       but is expected to be "global"
+         because it is used inside the function at lines 3-4, characters 21-22
+         which is expected to be "global".
 |}]
 [%%expect.warn {|
-File "_", line 2, characters 7-10:
-Warning 26 [unused-var]: unused variable foo.
+Line 3, characters 7-10:
+3 |   let (foo @ global) () =
+           ^^^
+Warning 26 [unused-var]: unused variable "foo".
 |}]
 [%%expect.type {|
 |}]
@@ -1194,15 +1259,19 @@ let (bar @ portable) () =
   let k = (module M_Func_portable' : Func_portable) in
   k
 [%%expect.error {|
-File "_", line 1, characters 18-34:
-Error: The module M_Func_portable' is nonportable
-       but is expected to be portable
-         because it is used inside the function at file "<phrase_95>", lines 1-2, characters 21-3
-         which is expected to be portable.
+Line 2, characters 18-34:
+2 |   let k = (module M_Func_portable' : Func_portable) in
+                      ^^^^^^^^^^^^^^^^
+Error: The module "M_Func_portable'" is "nonportable"
+       but is expected to be "portable"
+         because it is used inside the function at lines 1-3, characters 21-3
+         which is expected to be "portable".
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable k.
+Line 2, characters 6-7:
+2 |   let k = (module M_Func_portable' : Func_portable) in
+          ^
+Warning 26 [unused-var]: unused variable "k".
 |}]
 [%%expect.type {|
 |}]
@@ -1216,17 +1285,24 @@ let _ =
   in
   bar
 [%%expect.error {|
-File "_", line 3, characters 20-36:
-Error: The module M_Func_portable' is local
-       but is expected to be global
-         because it is used inside the function at file "<phrase_96>", lines 2-4, characters 21-5
-         which is expected to be global.
+Line 4, characters 20-36:
+4 |     let k = (module M_Func_portable' : Func_portable) in
+                        ^^^^^^^^^^^^^^^^
+Error: The module "M_Func_portable'" is "local"
+       but is expected to be "global"
+         because it is used inside the function at lines 3-5, characters 21-5
+         which is expected to be "global".
 |}]
 [%%expect.warn {|
-File "_", line 2, characters 7-10:
-Warning 26 [unused-var]: unused variable bar.
-File "_", line 3, characters 8-9:
-Warning 26 [unused-var]: unused variable k.
+Line 3, characters 7-10:
+3 |   let (bar @ global) () =
+           ^^^
+Warning 26 [unused-var]: unused variable "bar".
+
+Line 4, characters 8-9:
+4 |     let k = (module M_Func_portable' : Func_portable) in
+            ^
+Warning 26 [unused-var]: unused variable "k".
 |}]
 [%%expect.type {|
 |}]
@@ -1236,15 +1312,19 @@ let (bar @ portable) () =
   let k = (module M' : Module) in
   k
 [%%expect.error {|
-File "_", line 1, characters 18-20:
-Error: The value M'.M.baz is nonportable
-       but is expected to be portable
-         because it is used inside the function at file "<phrase_97>", lines 1-2, characters 21-3
-         which is expected to be portable.
+Line 2, characters 18-20:
+2 |   let k = (module M' : Module) in
+                      ^^
+Error: The value "M'.M.baz" is "nonportable"
+       but is expected to be "portable"
+         because it is used inside the function at lines 1-3, characters 21-3
+         which is expected to be "portable".
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable k.
+Line 2, characters 6-7:
+2 |   let k = (module M' : Module) in
+          ^
+Warning 26 [unused-var]: unused variable "k".
 |}]
 [%%expect.type {|
 |}]
@@ -1265,15 +1345,19 @@ let (bar @ portable) () =
   let k = (module F : F) in
   k
 [%%expect.error {|
-File "_", line 1, characters 18-19:
-Error: The module F is nonportable
-       but is expected to be portable
-         because it is used inside the function at file "<phrase_102>", lines 1-2, characters 21-3
-         which is expected to be portable.
+Line 2, characters 18-19:
+2 |   let k = (module F : F) in
+                      ^
+Error: The module "F" is "nonportable"
+       but is expected to be "portable"
+         because it is used inside the function at lines 1-3, characters 21-3
+         which is expected to be "portable".
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable k.
+Line 2, characters 6-7:
+2 |   let k = (module F : F) in
+          ^
+Warning 26 [unused-var]: unused variable "k".
 |}]
 [%%expect.type {|
 |}]
@@ -1296,17 +1380,21 @@ let (bar @ portable) () =
 nonportable because [M] contains a class [cla] that is nonportable becaues classes are
 always legacy. *)
 [%%expect.error {|
-File "_", line 1, characters 18-19:
-Error: The class M.cla is nonportable
-         because it contains the class cla defined as the class at file "<phrase_81>", line 4, characters 2-24
-         which is nonportable because classes are always at the legacy modes.
-       However, the class M.cla highlighted is expected to be portable
-         because it is used inside the function at file "<phrase_106>", lines 1-2, characters 21-3
-         which is expected to be portable.
+Line 2, characters 18-19:
+2 |   let k = (module M : Class) in
+                      ^
+Error: The class "M.cla" is "nonportable"
+         because it contains the class "cla" defined as the class at line 5, characters 2-24
+         which is "nonportable" because classes are always at the legacy modes.
+       However, the class "M.cla" highlighted is expected to be "portable"
+         because it is used inside the function at lines 1-3, characters 21-3
+         which is expected to be "portable".
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable k.
+Line 2, characters 6-7:
+2 |   let k = (module M : Class) in
+          ^
+Warning 26 [unused-var]: unused variable "k".
 |}]
 [%%expect.type {|
 |}]
@@ -1378,7 +1466,10 @@ end @ nonportable = struct
   let (f @ nonportable) = M0.f
 end
 [%%expect.error {|
-File "_", lines 7-9, characters 20-3:
+Lines 8-10, characters 20-3:
+ 8 | ....................struct
+ 9 |   let (f @ nonportable) = M0.f
+10 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val f : 'a -> 'a end @ nonportable
@@ -1388,10 +1479,8 @@ Error: Signature mismatch:
          val f : 'a -> 'a (* in a structure at nonportable *)
        is not included in
          val f : 'a -> 'a @@ portable (* in a structure at nonportable *)
-       The first is nonportable
-       but the second is portable.
-       File "<phrase_114>", line 6, characters 2-30: Expected declaration
-       File "<phrase_114>", line 8, characters 7-8: Actual declaration
+       The first is "nonportable"
+       but the second is "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -1407,7 +1496,10 @@ end @ nonportable = struct
   let f = M0.f
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 17-3:
+Lines 3-5, characters 17-3:
+3 | .................struct
+4 |   let (f @ nonportable) = M1.f
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val f : 'a -> 'a end @ nonportable
@@ -1417,10 +1509,8 @@ Error: Signature mismatch:
          val f : 'a -> 'a (* in a structure at nonportable *)
        is not included in
          val f : 'a -> 'a (* in a structure at portable *)
-       The first is nonportable
-       but the second is portable.
-       File "<phrase_115>", line 1, characters 2-18: Expected declaration
-       File "<phrase_115>", line 3, characters 7-8: Actual declaration
+       The first is "nonportable"
+       but the second is "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -1440,11 +1530,14 @@ module M @ portable = struct
   class foo = object end
 end
 [%%expect.error {|
-File "_", lines 1-2, characters 22-3:
-Error: The module is nonportable
-         because it contains the class foo defined as the class at file "<phrase_117>", line 1, characters 2-24
-         which is nonportable because classes are always at the legacy modes.
-       However, the module highlighted is expected to be portable.
+Lines 1-3, characters 22-3:
+1 | ......................struct
+2 |   class foo = object end
+3 | end
+Error: The module is "nonportable"
+         because it contains the class "foo" defined as the class at line 2, characters 2-24
+         which is "nonportable" because classes are always at the legacy modes.
+       However, the module highlighted is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -1452,17 +1545,19 @@ Error: The module is nonportable
 module M @ nonportable = struct class foo = object end end
 module N = (M : sig class foo : object end end @ portable)
 [%%expect.error {|
-File "_", line 1, characters 12-13:
+Line 1, characters 12-13:
+1 | module N = (M : sig class foo : object end end @ portable)
+                ^
 Error: Signature mismatch:
        Modules do not match:
          sig class foo : object  end end @ nonportable
        is not included in
          sig class foo : object  end end @ portable
-       Class declarations foo do not match: 
-       First is nonportable
-         because it contains the class foo defined as the class at file "<phrase_118>", line 1, characters 32-54
-         which is nonportable because classes are always at the legacy modes.
-       However, second is portable.
+       Class declarations foo do not match:
+       First is "nonportable"
+         because it contains the class "foo" defined as the class at line 1, characters 32-54
+         which is "nonportable" because classes are always at the legacy modes.
+       However, second is "portable".
 |}]
 [%%expect.type {|
 |}]

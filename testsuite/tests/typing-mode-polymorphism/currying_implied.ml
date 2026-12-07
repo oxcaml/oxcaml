@@ -155,7 +155,10 @@ end = struct
   let f = aliased_return
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   let f = aliased_return
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -181,17 +184,15 @@ Error: Signature mismatch:
        is not included in
          val f : (< m : 'c -> 'd -> 'a > as 'a) @ contended -> 'c -> 'd -> 'a
        The type
-         (< m : 'c @ [< global many uncontended forkable unyielding read_write > aliased nonportable stateful dynamic] ->
+         "(< m : 'c @ [< global many uncontended forkable unyielding read_write > aliased nonportable stateful dynamic] ->
                 ('d @ [< global many uncontended forkable unyielding read_write > aliased nonportable stateful dynamic] ->
                  'a @ [< global uncontended read_write > 'm mod global many forkable unyielding | nonportable stateful dynamic]) @ [< global many forkable unyielding > nonportable stateful dynamic]
                 as 'b >
           as 'a) @ [< 'm mod aliased & uncontended read_write] ->
-         'b @ [> close('m) mod many | nonportable stateful]
+         'b @ [> close('m) mod many | nonportable stateful]"
        is not compatible with the type
-         (< m : 'c -> 'd -> 'e > as 'e) @ contended -> 'c -> 'd -> 'e
-       The argument mode was expected to be uncontended but is contended
-       File "<phrase_22>", line 1, characters 2-70: Expected declaration
-       File "<phrase_22>", line 3, characters 6-7: Actual declaration
+         "(< m : 'c -> 'd -> 'e > as 'e) @ contended -> 'c -> 'd -> 'e"
+       The argument mode was expected to be "uncontended" but is "contended"
 |}]
 [%%expect.type {|
 |}]

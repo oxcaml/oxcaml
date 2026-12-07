@@ -1268,10 +1268,12 @@ external[@layout_poly] len : ('a : any mod separable) . 'a array -> int =
 let f_any_1 (type a : any mod separable) (x : #(float# * a * int * int64_u) array) =
   len x
 [%%expect.error {|
-File "_", line 1, characters 6-7:
-Error: The value x has type #(float# * a * int * int64_u) array
-       but an expression was expected of type 'a array
-       The layout of #(float# * a * int * int64_u) is 
+Line 2, characters 6-7:
+2 |   len x
+          ^
+Error: The value "x" has type "#(float# * a * int * int64_u) array"
+       but an expression was expected of type "'a array"
+       The layout of #(float# * a * int * int64_u) is
            float64 & any separable & value non_pointer & bits64
          because it is an unboxed tuple.
        But the layout of #(float# * a * int * int64_u) must be representable
@@ -1286,10 +1288,12 @@ Error: The value x has type #(float# * a * int * int64_u) array
 let f_any_2 (type a : any mod separable) (x : #(string * a * bool option) array) =
   len x
 [%%expect.error {|
-File "_", line 1, characters 6-7:
-Error: The value x has type #(string * a * bool option) array
-       but an expression was expected of type 'a array
-       The layout of #(string * a * bool option) is 
+Line 2, characters 6-7:
+2 |   len x
+          ^
+Error: The value "x" has type "#(string * a * bool option) array"
+       but an expression was expected of type "'a array"
+       The layout of #(string * a * bool option) is
            value non_float & any separable & value non_float
          because it is an unboxed tuple.
        But the layout of #(string * a * bool option) must be representable
@@ -1305,10 +1309,12 @@ Error: The value x has type #(string * a * bool option) array
 let f_any_external_1 (type a : any mod separable mod external_)
       (x : #(float# * a * int * int64_u) array) = len x
 [%%expect.error {|
-File "_", line 1, characters 54-55:
-Error: The value x has type #(float# * a * int * int64_u) array
-       but an expression was expected of type 'a array
-       The layout of #(float# * a * int * int64_u) is 
+Line 2, characters 54-55:
+2 |       (x : #(float# * a * int * int64_u) array) = len x
+                                                          ^
+Error: The value "x" has type "#(float# * a * int * int64_u) array"
+       but an expression was expected of type "'a array"
+       The layout of #(float# * a * int * int64_u) is
            float64 & any separable & value non_pointer & bits64
          because it is an unboxed tuple.
        But the layout of #(float# * a * int * int64_u) must be representable
@@ -1323,10 +1329,12 @@ Error: The value x has type #(float# * a * int * int64_u) array
 let f_any_external_2 (type a : any mod separable mod external_)
       (x : #(string * a * bool option) array) = len x
 [%%expect.error {|
-File "_", line 1, characters 52-53:
-Error: The value x has type #(string * a * bool option) array
-       but an expression was expected of type 'a array
-       The layout of #(string * a * bool option) is 
+Line 2, characters 52-53:
+2 |       (x : #(string * a * bool option) array) = len x
+                                                        ^
+Error: The value "x" has type "#(string * a * bool option) array"
+       but an expression was expected of type "'a array"
+       The layout of #(string * a * bool option) is
            value non_float & any separable & value non_float
          because it is an unboxed tuple.
        But the layout of #(string * a * bool option) must be representable
@@ -1416,7 +1424,9 @@ let f_illegal_empty_literal : #(float# * bool option * int) array -> int =
   | [| |] -> 0
   | _ -> 1
 [%%expect.error {|
-File "_", line 2, characters 4-9:
+Line 3, characters 4-9:
+3 |   | [| |] -> 0
+        ^^^^^
 Error: An unboxed product array element must be formed from all
        external types (which are ignored by the gc) or all gc-scannable types.
        But this array operation is peformed for an array whose
@@ -1440,7 +1450,9 @@ val f_illegal_empty_literal : #(float# * bool option * int) array -> int
 external[@layout_poly] bytes_bad1 : ('a : any mod separable). 'a -> int
   = "%array_element_size_in_bytes"
 [%%expect.error {|
-File "_", line 1, characters 36-71:
+Line 1, characters 36-71:
+1 | external[@layout_poly] bytes_bad1 : ('a : any mod separable). 'a -> int
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The primitive [%array_element_size_in_bytes] is used in an invalid declaration.
        The declaration contains argument/return types with the wrong layout.
 |}]
@@ -1450,7 +1462,9 @@ Error: The primitive [%array_element_size_in_bytes] is used in an invalid declar
 external bytes_bad2 : ('a : any mod separable). 'a -> int
   = "%array_element_size_in_bytes"
 [%%expect.error {|
-File "_", line 1, characters 48-50:
+Line 1, characters 48-50:
+1 | external bytes_bad2 : ('a : any mod separable). 'a -> int
+                                                    ^^
 Error: Types in an external must have a representable layout.
        The layout of 'a is any separable
          because of the annotation on the universal variable 'a.
@@ -1463,7 +1477,9 @@ Error: Types in an external must have a representable layout.
 external bytes_bad3 : float# -> int
   = "%array_element_size_in_bytes"
 [%%expect.error {|
-File "_", line 1, characters 22-35:
+Line 1, characters 22-35:
+1 | external bytes_bad3 : float# -> int
+                          ^^^^^^^^^^^^^
 Error: The primitive [%array_element_size_in_bytes] is used in an invalid declaration.
        The declaration contains argument/return types with the wrong layout.
 |}]
@@ -1473,7 +1489,9 @@ Error: The primitive [%array_element_size_in_bytes] is used in an invalid declar
 external bytes_bad4 : #(int * int) -> int
   = "%array_element_size_in_bytes"
 [%%expect.error {|
-File "_", line 1, characters 22-41:
+Line 1, characters 22-41:
+1 | external bytes_bad4 : #(int * int) -> int
+                          ^^^^^^^^^^^^^^^^^^^
 Error: The primitive [%array_element_size_in_bytes] is used in an invalid declaration.
        The declaration contains argument/return types with the wrong layout.
 |}]
@@ -1483,7 +1501,9 @@ Error: The primitive [%array_element_size_in_bytes] is used in an invalid declar
 external[@layout_poly] bytes_bad5 : ('a : any mod separable). int -> 'a
   = "%array_element_size_in_bytes"
 [%%expect.error {|
-File "_", line 1, characters 36-71:
+Line 1, characters 36-71:
+1 | external[@layout_poly] bytes_bad5 : ('a : any mod separable). int -> 'a
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The primitive [%array_element_size_in_bytes] is used in an invalid declaration.
        The declaration contains argument/return types with the wrong layout.
 |}]
@@ -1493,7 +1513,9 @@ Error: The primitive [%array_element_size_in_bytes] is used in an invalid declar
 external bytes_bad6 : ('a : any mod separable). int -> 'a
   = "%array_element_size_in_bytes"
 [%%expect.error {|
-File "_", line 1, characters 55-57:
+Line 1, characters 55-57:
+1 | external bytes_bad6 : ('a : any mod separable). int -> 'a
+                                                           ^^
 Error: Types in an external must have a representable layout.
        The layout of 'a is any separable
          because of the annotation on the universal variable 'a.
@@ -1506,7 +1528,9 @@ Error: Types in an external must have a representable layout.
 external bytes_bad7 : int -> float#
   = "%array_element_size_in_bytes"
 [%%expect.error {|
-File "_", line 1, characters 22-35:
+Line 1, characters 22-35:
+1 | external bytes_bad7 : int -> float#
+                          ^^^^^^^^^^^^^
 Error: The primitive [%array_element_size_in_bytes] is used in an invalid declaration.
        The declaration contains argument/return types with the wrong layout.
 |}]
@@ -1516,7 +1540,9 @@ Error: The primitive [%array_element_size_in_bytes] is used in an invalid declar
 external bytes_bad8 : int -> #(float# * float#)
   = "%array_element_size_in_bytes"
 [%%expect.error {|
-File "_", line 1, characters 22-47:
+Line 1, characters 22-47:
+1 | external bytes_bad8 : int -> #(float# * float#)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The primitive [%array_element_size_in_bytes] is used in an invalid declaration.
        The declaration contains argument/return types with the wrong layout.
 |}]

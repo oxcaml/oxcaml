@@ -6,9 +6,11 @@
 
 type t = [ 'A_name | `Hi ];;
 [%%expect.error {|
-File "_", line 1, characters 11-18:
-Error:    The type 'A_name does not expand to a polymorphic variant type
-Hint: Did you mean `A_name?
+Line 1, characters 11-18:
+1 | type t = [ 'A_name | `Hi ];;
+               ^^^^^^^
+Error:    The type "'A_name" does not expand to a polymorphic variant type
+Hint: Did you mean "`A_name"?
 |}]
 [%%expect.type {|
 |}];;
@@ -57,8 +59,10 @@ type 'a t = private X of 'a
 let zeros = object(self) method next = 0, self end
 let x = X zeros;;
 [%%expect.error {|
-File "_", line 1, characters 8-15:
-Error: Cannot create values of the private type (< next : int * 'a > as 'a) t
+Line 1, characters 8-15:
+1 | let x = X zeros;;
+            ^^^^^^^
+Error: Cannot create values of the private type "(< next : int * 'a > as 'a) t"
 |}]
 [%%expect.type {|
 |}]
@@ -69,9 +73,11 @@ type t = <m : int * 't> as 't
 let f (x:t) (type a) (y:a) (witness:(a,t) eq) = match witness with
   | Refl -> if true then x else y
 [%%expect.error {|
-File "_", line 1, characters 32-33:
-Error: The value y has type a but an expression was expected of type t
-       This instance of < m : int * 'a > as 'a is ambiguous:
+Line 2, characters 32-33:
+2 |   | Refl -> if true then x else y
+                                    ^
+Error: The value "y" has type "a" but an expression was expected of type "t"
+       This instance of "< m : int * 'a > as 'a" is ambiguous:
        it would escape the scope of its equation
 |}]
 [%%expect.type {|
@@ -82,11 +88,13 @@ type t1 = <m : 'b. 'b * ('b * <m:'c. 'c * 'bar> as 'bar)>
 type t2 = <m : 'a. 'a * ('a * 'foo)> as 'foo
 let f (x : t1) : t2 = x;;
 [%%expect.error {|
-File "_", line 1, characters 22-23:
-Error: The value x has type t1 but an expression was expected of type t2
-       The method m has type 'c. 'c * ('a * < m : 'c. 'b >) as 'b,
-       but the expected method type was 'a. 'a * ('a * < m : 'a. 'd >) as 'd
-       The universal variable 'a would escape its scope
+Line 1, characters 22-23:
+1 | let f (x : t1) : t2 = x;;
+                          ^
+Error: The value "x" has type "t1" but an expression was expected of type "t2"
+       The method "m" has type "'c. 'c * ('a * < m : 'c. 'b >) as 'b",
+       but the expected method type was "'a. 'a * ('a * < m : 'a. 'd >) as 'd"
+       The universal variable "'a" would escape its scope
 |}]
 [%%expect.type {|
 |}]
@@ -101,13 +109,17 @@ and bar () =
   let x = foo () in
   x |> List.fold_left max 0 x
 [%%expect.error {|
-File "_", line 3, characters 26-27:
-Error: The constant 0 has type int but an expression was expected of type
-         'a -> 'b
+Line 4, characters 26-27:
+4 |   x |> List.fold_left max 0 x
+                              ^
+Error: The constant "0" has type "int" but an expression was expected of type
+         "'a -> 'b"
 |}]
 [%%expect.warn {|
-File "_", line 2, characters 6-7:
-Warning 26 [unused-var]: unused variable x.
+Line 3, characters 6-7:
+3 |   let x = foo () in
+          ^
+Warning 26 [unused-var]: unused variable "x".
 |}]
 [%%expect.type {|
 |}]

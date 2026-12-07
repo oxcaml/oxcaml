@@ -578,12 +578,18 @@ type _ rep =
 
 type (_,_) equal = Eq : ('a,'a) equal
 [%%expect.error {|
-File "_", line 1, characters 0-37:
-Error: Illegal shadowing of included type equal/2 by equal/1.
-File "_", line 1, characters 0-37:
-  Type equal/2 came from this include.
-File "_", line 1, characters 4-11:
-  The value convert has no valid type if equal/2 is shadowed.
+Line 1, characters 0-37:
+1 | type (_,_) equal = Eq : ('a,'a) equal
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Illegal shadowing of included type "equal/2" by "equal/1".
+Line 1, characters 0-37:
+1 | type (_,_) equal = Eq : ('a,'a) equal
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Type "equal/2" came from this include.
+Line 1, characters 4-11:
+1 | let convert : type a b. (a,b) equal -> a -> b = fun Eq x -> x
+        ^^^^^^^
+  The value "convert" has no valid type if "equal/2" is shadowed.
 |}]
 
 let rec rep_equal : type a b. a rep -> b rep -> (a, b) equal option =

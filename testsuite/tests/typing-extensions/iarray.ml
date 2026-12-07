@@ -50,10 +50,12 @@ match ifarray with
 | _             -> "who knows?"
 ;;
 [%%expect.error {|
-File "_", line 2, characters 4-5:
-Error: This pattern matches values of type int
-       but a pattern was expected which matches values of type float
-Hint: Did you mean 1.?
+Line 3, characters 4-5:
+3 | | [|1;2;3;4;5|] -> "1--5"
+        ^
+Error: This pattern matches values of type "int"
+       but a pattern was expected which matches values of type "float"
+Hint: Did you mean "1."?
 |}]
 [%%expect.type {|
 |}];;
@@ -64,9 +66,11 @@ match marray with
 | _                 -> "who knows?"
 ;;
 [%%expect.error {|
-File "_", line 1, characters 2-19:
-Error: This pattern matches values of type 'a iarray
-       but a pattern was expected which matches values of type int array
+Line 2, characters 2-19:
+2 | | ([||] : _ iarray) -> "empty"
+      ^^^^^^^^^^^^^^^^^
+Error: This pattern matches values of type "'a iarray"
+       but a pattern was expected which matches values of type "int array"
 |}]
 [%%expect.type {|
 |}];;
@@ -77,9 +81,11 @@ match iarray with
 | _                -> "who knows?"
 ;;
 [%%expect.error {|
-File "_", line 1, characters 2-18:
-Error: This pattern matches values of type 'a array
-       but a pattern was expected which matches values of type int iarray
+Line 2, characters 2-18:
+2 | | ([||] : _ array) -> "empty"
+      ^^^^^^^^^^^^^^^^
+Error: This pattern matches values of type "'a array"
+       but a pattern was expected which matches values of type "int iarray"
 |}]
 [%%expect.type {|
 |}];;

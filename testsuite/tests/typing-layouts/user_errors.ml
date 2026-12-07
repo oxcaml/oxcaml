@@ -10,8 +10,10 @@
 type t : unboxed = { single_field : string }
 
 [%%expect.error {|
-File "_", line 1, characters 9-16:
-Error: Unbound kind unboxed
+Line 1, characters 9-16:
+1 | type t : unboxed = { single_field : string }
+             ^^^^^^^
+Error: Unbound kind "unboxed"
 |}]
 [%%expect.type {|
 |}]
@@ -25,7 +27,9 @@ Error: Unbound kind unboxed
 type t : immediate = int [@@immediate]
 
 [%%expect.error {|
-File "_", line 1, characters 0-38:
+Line 1, characters 0-38:
+1 | type t : immediate = int [@@immediate]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: A type declaration's layout can be given at most once.
        This declaration has an layout annotation (immediate) and a layout attribute ([@@immediate]).
 |}]
@@ -36,7 +40,9 @@ Error: A type declaration's layout can be given at most once.
 type t : immediate64 = int [@@immediate]
 
 [%%expect.error {|
-File "_", line 1, characters 0-40:
+Line 1, characters 0-40:
+1 | type t : immediate64 = int [@@immediate]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: A type declaration's layout can be given at most once.
        This declaration has an layout annotation (immediate64) and a layout attribute ([@@immediate]).
 |}]
@@ -47,7 +53,9 @@ Error: A type declaration's layout can be given at most once.
 type t : void = int [@@immediate]
 
 [%%expect.error {|
-File "_", line 1, characters 0-33:
+Line 1, characters 0-33:
+1 | type t : void = int [@@immediate]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: A type declaration's layout can be given at most once.
        This declaration has an layout annotation (void) and a layout attribute ([@@immediate]).
 |}]
@@ -57,7 +65,9 @@ Error: A type declaration's layout can be given at most once.
 type t : void = string [@@immediate]
 
 [%%expect.error {|
-File "_", line 1, characters 0-36:
+Line 1, characters 0-36:
+1 | type t : void = string [@@immediate]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: A type declaration's layout can be given at most once.
        This declaration has an layout annotation (void) and a layout attribute ([@@immediate]).
 |}]

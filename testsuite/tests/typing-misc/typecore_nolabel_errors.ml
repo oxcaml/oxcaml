@@ -18,9 +18,11 @@ let () = check f;;
 
 let () = f ~y:1
 [%%expect.error {|
-File "_", line 1, characters 14-15:
+Line 1, characters 14-15:
+1 | let () = f ~y:1
+                  ^
 Error: The function applied to this argument has type x:'a -> unit
-This argument cannot be applied with label ~y
+This argument cannot be applied with label "~y"
 |}]
 [%%expect.type {|
 |}]
@@ -28,10 +30,12 @@ This argument cannot be applied with label ~y
 let f ?x ~a ?y ~z () = ()
 let g = f ?y:None ?x:None ~a:()
 [%%expect.error {|
-File "_", line 1, characters 13-17:
+Line 1, characters 13-17:
+1 | let g = f ?y:None ?x:None ~a:()
+                 ^^^^
 Error: The function applied to this argument has type
          ?x:'a -> a:'b -> ?y:'c -> z:'d -> unit -> unit
-This argument cannot be applied with label ?y
+This argument cannot be applied with label "?y"
 Since OCaml 4.11, optional arguments do not commute when -nolabels is given
 |}]
 [%%expect.type {|
@@ -40,9 +44,11 @@ Since OCaml 4.11, optional arguments do not commute when -nolabels is given
 let f (g: ?x:_ -> _) = g ~y:None ?x:None; g ?x:None ()
 
 [%%expect.error {|
-File "_", line 1, characters 28-32:
+Line 1, characters 28-32:
+1 | let f (g: ?x:_ -> _) = g ~y:None ?x:None; g ?x:None ()
+                                ^^^^
 Error: The function applied to this argument has type ?x:'a -> 'b
-This argument cannot be applied with label ~y
+This argument cannot be applied with label "~y"
 Since OCaml 4.11, optional arguments do not commute when -nolabels is given
 |}]
 [%%expect.type {|
@@ -62,10 +68,12 @@ val f : int -> (?a:int -> ?b:int -> ?c:int -> x:int -> int -> int) @ local
 
 f 3 ~c:2 ~a:1 ~b:0 ~x:4 5;;
 [%%expect.error {|
-File "_", line 1, characters 7-8:
+Line 1, characters 7-8:
+1 | f 3 ~c:2 ~a:1 ~b:0 ~x:4 5;;
+           ^
 Error: The function applied to this argument has type
          ?a:int -> ?b:int -> ?c:int -> x:int -> int -> int
-This argument cannot be applied with label ~c
+This argument cannot be applied with label "~c"
 Since OCaml 4.11, optional arguments do not commute when -nolabels is given
 |}]
 [%%expect.type {|
@@ -77,7 +85,9 @@ Since OCaml 4.11, optional arguments do not commute when -nolabels is given
 
 f 3 ~a:1 ~b:2 5 ~c:0 ~x:4;;
 [%%expect.error {|
-File "_", line 1, characters 14-15:
+Line 1, characters 14-15:
+1 | f 3 ~a:1 ~b:2 5 ~c:0 ~x:4;;
+                  ^
 Error: The function applied to this argument has type
          ?c:int -> x:int -> int -> int
 This argument cannot be applied without label
@@ -89,10 +99,12 @@ Since OCaml 4.11, optional arguments do not commute when -nolabels is given
 
 f 3 ~a:1 ~c:2 5 ~b:0 ~x:4;;
 [%%expect.error {|
-File "_", line 1, characters 12-13:
+Line 1, characters 12-13:
+1 | f 3 ~a:1 ~c:2 5 ~b:0 ~x:4;;
+                ^
 Error: The function applied to this argument has type
          ?b:int -> ?c:int -> x:int -> int -> int
-This argument cannot be applied with label ~c
+This argument cannot be applied with label "~c"
 Since OCaml 4.11, optional arguments do not commute when -nolabels is given
 |}]
 [%%expect.type {|
@@ -101,10 +113,12 @@ Since OCaml 4.11, optional arguments do not commute when -nolabels is given
 
 f 3 ~b:1 ~c:2 5 ~a:0 ~x:4;;
 [%%expect.error {|
-File "_", line 1, characters 7-8:
+Line 1, characters 7-8:
+1 | f 3 ~b:1 ~c:2 5 ~a:0 ~x:4;;
+           ^
 Error: The function applied to this argument has type
          ?a:int -> ?b:int -> ?c:int -> x:int -> int -> int
-This argument cannot be applied with label ~b
+This argument cannot be applied with label "~b"
 Since OCaml 4.11, optional arguments do not commute when -nolabels is given
 |}]
 [%%expect.type {|
@@ -122,10 +136,12 @@ val f : ('a : any) ('b : any). ?x:'a -> ?y:'b -> unit -> unit
 
 f ~y:3;;
 [%%expect.error {|
-File "_", line 1, characters 5-6:
+Line 1, characters 5-6:
+1 | f ~y:3;;
+         ^
 Error: The function applied to this argument has type
          ?x:'a -> ?y:'b -> unit -> unit
-This argument cannot be applied with label ~y
+This argument cannot be applied with label "~y"
 Since OCaml 4.11, optional arguments do not commute when -nolabels is given
 |}]
 [%%expect.type {|

@@ -23,7 +23,10 @@ end = struct
   type ('a, 'b) t : immutable_data with 'a
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type ('a, 'b) t : immutable_data with 'a
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type ('a, 'b) t : immutable_data with 'a end
@@ -34,15 +37,13 @@ Error: Signature mismatch:
        is not included in
          type ('a, 'b) t : immutable_data with 'a @@ portable
        The kind of the first is immutable_data with 'a
-         because of the definition of t at file "<phrase_2>", line 3, characters 2-42.
-       But the kind of the first must be a subkind of 
+         because of the definition of t at line 4, characters 2-42.
+       But the kind of the first must be a subkind of
            immutable_data with 'a @@ portable
-         because of the definition of t at file "<phrase_2>", line 1, characters 2-54.
-       
+         because of the definition of t at line 2, characters 2-54.
+
        The first mode-crosses less than the second along:
          portability: mod portable with 'a ≰ mod portable
-       File "<phrase_2>", line 1, characters 2-54: Expected declaration
-       File "<phrase_2>", line 3, characters 2-42: Actual declaration
 |}]
 [%%expect.type {|
 |}]
@@ -138,7 +139,10 @@ end = struct
   type 'a t : value mod shared with 'a @@ corrupted
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type 'a t : value mod shared with 'a @@ corrupted
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t : value mod shared with 'a end
@@ -149,11 +153,9 @@ Error: Signature mismatch:
        is not included in
          type 'a t : value mod shared
        The kind of the first is value mod shared with 'a
-         because of the definition of t at file "<phrase_15>", line 3, characters 2-51.
+         because of the definition of t at line 4, characters 2-51.
        But the kind of the first must be a subkind of value mod shared
-         because of the definition of t at file "<phrase_15>", line 1, characters 2-30.
-       File "<phrase_15>", line 1, characters 2-30: Expected declaration
-       File "<phrase_15>", line 3, characters 2-51: Actual declaration
+         because of the definition of t at line 2, characters 2-30.
 |}]
 [%%expect.type {|
 |}]
@@ -175,7 +177,11 @@ end = struct
     with 'a @@ external64
 end
 [%%expect.error {|
-File "_", lines 2-5, characters 6-3:
+Lines 3-6, characters 6-3:
+3 | ......struct
+4 |   type ('a : value mod external64) t : value mod external_
+5 |     with 'a @@ external64
+6 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -190,14 +196,12 @@ Error: Signature mismatch:
        is not included in
          type ('a : value mod external64) t : value mod external_
        The kind of the first is value mod external_ with 'a @@ external64
-         because of the definition of t at file "<phrase_17>", lines 3-4, characters 2-25.
+         because of the definition of t at lines 4-5, characters 2-25.
        But the kind of the first must be a subkind of value mod external_
-         because of the definition of t at file "<phrase_17>", line 1, characters 2-58.
-       
+         because of the definition of t at line 2, characters 2-58.
+
        The first mode-crosses less than the second along:
          externality: mod external_ with 'a @@ external64 ≰ mod external_
-       File "<phrase_17>", line 1, characters 2-58: Expected declaration
-       File "<phrase_17>", lines 3-4, characters 2-25: Actual declaration
 |}]
 [%%expect.type {|
 |}]
@@ -233,19 +237,19 @@ end
 
 module type T = S with type ('a, 'b) t = ('a, 'b) t
 [%%expect.error {|
-File "_", line 1, characters 16-51:
-Error: In this with constraint, the new definition of t
+Line 1, characters 16-51:
+1 | module type T = S with type ('a, 'b) t = ('a, 'b) t
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: In this "with" constraint, the new definition of "t"
        does not match its original definition in the constrained signature:
        Type declarations do not match:
          type ('a, 'b) t = ('a, 'b) t
        is not included in
          type ('a, 'b) t : value mod portable
        The kind of the first is value mod portable with 'b
-         because of the definition of t at file "<phrase_20>", line 1, characters 0-77.
+         because of the definition of t at line 1, characters 0-77.
        But the kind of the first must be a subkind of value mod portable
-         because of the definition of t at file "<phrase_21>", line 1, characters 2-38.
-       File "<phrase_21>", line 1, characters 2-38: Expected declaration
-       File "<phrase_22>", line 1, characters 23-51: Actual declaration
+         because of the definition of t at line 2, characters 2-38.
 |}]
 [%%expect.type {|
 |}]
@@ -274,7 +278,10 @@ end = struct
   type 'a t : immutable_data with 'a @@ portable with 'a
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type 'a t : immutable_data with 'a @@ portable with 'a
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t : immutable_data with 'a end
@@ -285,15 +292,13 @@ Error: Signature mismatch:
        is not included in
          type 'a t : immutable_data with 'a @@ portable
        The kind of the first is immutable_data with 'a
-         because of the definition of t at file "<phrase_25>", line 3, characters 2-56.
-       But the kind of the first must be a subkind of 
+         because of the definition of t at line 4, characters 2-56.
+       But the kind of the first must be a subkind of
            immutable_data with 'a @@ portable
-         because of the definition of t at file "<phrase_25>", line 1, characters 2-48.
-       
+         because of the definition of t at line 2, characters 2-48.
+
        The first mode-crosses less than the second along:
          portability: mod portable with 'a ≰ mod portable
-       File "<phrase_25>", line 1, characters 2-48: Expected declaration
-       File "<phrase_25>", line 3, characters 2-56: Actual declaration
 |}]
 [%%expect.type {|
 |}]
@@ -304,7 +309,10 @@ end = struct
   type 'a t : immutable_data with 'a with 'a @@ portable
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type 'a t : immutable_data with 'a with 'a @@ portable
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t : immutable_data with 'a end
@@ -315,15 +323,13 @@ Error: Signature mismatch:
        is not included in
          type 'a t : immutable_data with 'a @@ portable
        The kind of the first is immutable_data with 'a
-         because of the definition of t at file "<phrase_26>", line 3, characters 2-56.
-       But the kind of the first must be a subkind of 
+         because of the definition of t at line 4, characters 2-56.
+       But the kind of the first must be a subkind of
            immutable_data with 'a @@ portable
-         because of the definition of t at file "<phrase_26>", line 1, characters 2-48.
-       
+         because of the definition of t at line 2, characters 2-48.
+
        The first mode-crosses less than the second along:
          portability: mod portable with 'a ≰ mod portable
-       File "<phrase_26>", line 1, characters 2-48: Expected declaration
-       File "<phrase_26>", line 3, characters 2-56: Actual declaration
 |}]
 [%%expect.type {|
 |}]
@@ -340,11 +346,13 @@ module M : sig type 'a t : immutable_data with 'a end
 type 'a u : value mod contended with 'a @@ global
 type 'a t : value mod global = 'a u
 [%%expect.error {|
-File "_", line 1, characters 0-35:
-Error: The kind of type 'a u is value mod contended with 'a
-         because of the definition of u at file "<phrase_28>", line 1, characters 0-49.
-       But the kind of type 'a u must be a subkind of value mod global
-         because of the definition of t at file "<phrase_29>", line 1, characters 0-35.
+Line 1, characters 0-35:
+1 | type 'a t : value mod global = 'a u
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "'a u" is value mod contended with 'a
+         because of the definition of u at line 1, characters 0-49.
+       But the kind of type "'a u" must be a subkind of value mod global
+         because of the definition of t at line 1, characters 0-35.
 |}]
 [%%expect.type {|
 |}]
@@ -355,7 +363,10 @@ end = struct
   type 'a t : immutable_data with 'a @@ contended with 'a @@ portable
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type 'a t : immutable_data with 'a @@ contended with 'a @@ portable
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t : immutable_data with 'a end
@@ -366,16 +377,14 @@ Error: Signature mismatch:
        is not included in
          type 'a t : immutable_data with 'a @@ portable contended
        The kind of the first is immutable_data with 'a
-         because of the definition of t at file "<phrase_30>", line 3, characters 2-69.
-       But the kind of the first must be a subkind of 
+         because of the definition of t at line 4, characters 2-69.
+       But the kind of the first must be a subkind of
            immutable_data with 'a @@ portable contended
-         because of the definition of t at file "<phrase_30>", line 1, characters 2-58.
-       
+         because of the definition of t at line 2, characters 2-58.
+
        The first mode-crosses less than the second along:
          contention: mod contended with 'a ≰ mod contended
          portability: mod portable with 'a ≰ mod portable
-       File "<phrase_30>", line 1, characters 2-58: Expected declaration
-       File "<phrase_30>", line 3, characters 2-69: Actual declaration
 |}]
 [%%expect.type {|
 |}]
@@ -410,7 +419,10 @@ end = struct
   type ('a, 'b) t : immutable_data with 'a @@ contended with 'b @@ portable
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type ('a, 'b) t : immutable_data with 'a @@ contended with 'b @@ portable
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -428,18 +440,16 @@ Error: Signature mismatch:
        is not included in
          type ('a, 'b) t
            : immutable_data with 'a @@ portable with 'b @@ contended
-       The kind of the first is 
+       The kind of the first is
            immutable_data with 'a @@ contended with 'b @@ portable
-         because of the definition of t at file "<phrase_35>", line 3, characters 2-75.
-       But the kind of the first must be a subkind of 
+         because of the definition of t at line 4, characters 2-75.
+       But the kind of the first must be a subkind of
            immutable_data with 'a @@ portable with 'b @@ contended
-         because of the definition of t at file "<phrase_35>", line 1, characters 2-75.
-       
+         because of the definition of t at line 2, characters 2-75.
+
        The first mode-crosses less than the second along:
          contention: mod contended with 'b ≰ mod contended with 'a
          portability: mod portable with 'a ≰ mod portable with 'b
-       File "<phrase_35>", line 1, characters 2-75: Expected declaration
-       File "<phrase_35>", line 3, characters 2-75: Actual declaration
 |}]
 [%%expect.type {|
 |}]
@@ -479,11 +489,13 @@ module Xm : X
 
 type q : value mod contended = Xm.t
 [%%expect.error {|
-File "_", line 1, characters 0-35:
-Error: The kind of type Xm.t is value mod contended with Xm.t
-         because of the definition of t at file "<phrase_40>", line 1, characters 2-37.
-       But the kind of type Xm.t must be a subkind of value mod contended
-         because of the definition of q at file "<phrase_42>", line 1, characters 0-35.
+Line 1, characters 0-35:
+1 | type q : value mod contended = Xm.t
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "Xm.t" is value mod contended with Xm.t
+         because of the definition of t at line 2, characters 2-37.
+       But the kind of type "Xm.t" must be a subkind of value mod contended
+         because of the definition of q at line 1, characters 0-35.
 |}]
 [%%expect.type {|
 |}]
@@ -527,11 +539,13 @@ val fork : (unit -> unit) @ portable -> 'a
 let r = Xm.create 0;;
 fork (fun () -> Xm.set r 1)
 [%%expect.error {|
-File "_", line 1, characters 23-24:
-Error: The value r is nonportable
-       but is expected to be portable
-         because it is used inside the function at file "<phrase_47>", line 1, characters 5-27
-         which is expected to be portable.
+Line 1, characters 23-24:
+1 | fork (fun () -> Xm.set r 1)
+                           ^
+Error: The value "r" is "nonportable"
+       but is expected to be "portable"
+         because it is used inside the function at line 1, characters 5-27
+         which is expected to be "portable".
 |}];;
 Xm.get r;;
 [%%expect.type {|
@@ -543,11 +557,13 @@ Xm.get r;;
 let r' = ref 0;;
 fork (fun () -> r' := 1)
 [%%expect.error {|
-File "_", line 1, characters 16-18:
-Error: This value is contended
-         because it is used inside the function at file "<phrase_50>", line 1, characters 5-24
-         which is expected to be portable.
-       However, the highlighted expression is expected to be uncontended.
+Line 1, characters 16-18:
+1 | fork (fun () -> r' := 1)
+                    ^^
+Error: This value is "contended"
+         because it is used inside the function at line 1, characters 5-24
+         which is expected to be "portable".
+       However, the highlighted expression is expected to be "uncontended".
 |}];;
 !r'
 [%%expect.type {|

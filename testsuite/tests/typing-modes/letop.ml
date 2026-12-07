@@ -23,8 +23,10 @@ let foo () =
     let* a = ("hello" : @ local) in
     ()
 [%%expect.error {|
-File "_", line 1, characters 13-32:
-Error: This value is local but is expected to be global.
+Line 2, characters 13-32:
+2 |     let* a = ("hello" : @ local) in
+                 ^^^^^^^^^^^^^^^^^^^
+Error: This value is "local" but is expected to be "global".
 |}]
 [%%expect.type {|
 |}]
@@ -34,8 +36,10 @@ let foo () =
     and* b = ("hello" : @ local) in
     ()
 [%%expect.error {|
-File "_", line 2, characters 13-32:
-Error: This value is local but is expected to be global.
+Line 3, characters 13-32:
+3 |     and* b = ("hello" : @ local) in
+                 ^^^^^^^^^^^^^^^^^^^
+Error: This value is "local" but is expected to be "global".
 |}]
 [%%expect.type {|
 |}]
@@ -46,11 +50,13 @@ let foo () =
     and* b = Some (fun x -> x) in
     portable_use a
 [%%expect.error {|
-File "_", line 3, characters 17-18:
-Error: This value is nonportable
-         because it is an element of the tuple at file "<phrase_5>", line 1, characters 4-8
-         which is nonportable.
-       However, the highlighted expression is expected to be portable.
+Line 4, characters 17-18:
+4 |     portable_use a
+                     ^
+Error: This value is "nonportable"
+         because it is an element of the tuple at line 2, characters 4-8
+         which is "nonportable".
+       However, the highlighted expression is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -60,11 +66,13 @@ let foo () =
     and* b = Some (fun x -> x) in
     portable_use b
 [%%expect.error {|
-File "_", line 3, characters 17-18:
-Error: This value is nonportable
-         because it is an element of the tuple at file "<phrase_6>", line 1, characters 4-8
-         which is nonportable.
-       However, the highlighted expression is expected to be portable.
+Line 4, characters 17-18:
+4 |     portable_use b
+                     ^
+Error: This value is "nonportable"
+         because it is an element of the tuple at line 2, characters 4-8
+         which is "nonportable".
+       However, the highlighted expression is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -77,8 +85,10 @@ let foo () =
     in
     ()
 [%%expect.error {|
-File "_", line 3, characters 8-27:
-Error: This value is local but is expected to be global.
+Line 4, characters 8-27:
+4 |         ("hello" : @ local)
+            ^^^^^^^^^^^^^^^^^^^
+Error: This value is "local" but is expected to be "global".
 |}]
 [%%expect.type {|
 |}]
@@ -90,8 +100,12 @@ let foo () =
         fun x -> x
     )
 [%%expect.error {|
-File "_", lines 1-4, characters 17-5:
-Error: This value is nonportable but is expected to be portable.
+Lines 2-5, characters 17-5:
+2 | .................(
+3 |         let* a = Some (fun x -> x) in
+4 |         fun x -> x
+5 |     )
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]

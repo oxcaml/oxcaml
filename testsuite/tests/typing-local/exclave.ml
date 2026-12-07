@@ -59,8 +59,10 @@ let foo x =
     (* y is not global *)
     ref y
 [%%expect.error {|
-File "_", line 4, characters 8-9:
-Error: This value is local but is expected to be global.
+Line 5, characters 8-9:
+5 |     ref y
+            ^
+Error: This value is "local" but is expected to be "global".
 |}]
 [%%expect.type {|
 |}]
@@ -70,8 +72,10 @@ let foo x =
   let y @ local = "foo" in
   exclave_ Some y
 [%%expect.error {|
-File "_", line 2, characters 16-17:
-Error: The value y is local, so it cannot be used inside an exclave_
+Line 3, characters 16-17:
+3 |   exclave_ Some y
+                    ^
+Error: The value "y" is local, so it cannot be used inside an exclave_
 |}]
 [%%expect.type {|
 |}]
@@ -81,14 +85,21 @@ let foo x =
   let z = exclave_ Some y in
   z
 [%%expect.error {|
-File "_", line 2, characters 10-25:
+Line 3, characters 10-25:
+3 |   let z = exclave_ Some y in
+              ^^^^^^^^^^^^^^^
 Error: Exclave expression should only be in tail position of the current region.
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable y.
-File "_", line 2, characters 6-7:
-Warning 26 [unused-var]: unused variable z.
+Line 2, characters 6-7:
+2 |   let y @ local = "foo" in
+          ^
+Warning 26 [unused-var]: unused variable "y".
+
+Line 3, characters 6-7:
+3 |   let z = exclave_ Some y in
+          ^
+Warning 26 [unused-var]: unused variable "z".
 |}]
 [%%expect.type {|
 |}]
@@ -111,7 +122,9 @@ let foo () =
     ()
   done
 [%%expect.error {|
-File "_", line 2, characters 4-17:
+Line 3, characters 4-17:
+3 |     (exclave_ ());
+        ^^^^^^^^^^^^^
 Error: Exclave expression should only be in tail position of the current region.
 |}]
 [%%expect.type {|
@@ -132,7 +145,9 @@ let foo () =
     ()
   done
 [%%expect.error {|
-File "_", line 2, characters 4-17:
+Line 3, characters 4-17:
+3 |     (exclave_ ());
+        ^^^^^^^^^^^^^
 Error: Exclave expression should only be in tail position of the current region.
 |}]
 [%%expect.type {|
@@ -163,8 +178,10 @@ let foo () =
   done
 
 [%%expect.error {|
-File "_", line 3, characters 9-10:
-Error: This value is local but is expected to be global.
+Line 4, characters 9-10:
+4 |   x.a <- z;
+             ^
+Error: This value is "local" but is expected to be "global".
 |}]
 [%%expect.type {|
 |}]
@@ -207,7 +224,9 @@ let f () =
     (fun x y -> ()) : (string -> string -> unit)
   )
 [%%expect.error {|
-File "_", line 2, characters 4-19:
+Line 3, characters 4-19:
+3 |     (fun x y -> ()) : (string -> string -> unit)
+        ^^^^^^^^^^^^^^^
 Error: This function or one of its parameters escape their region
        when it is partially applied.
 |}]
@@ -219,7 +238,9 @@ let f () =
     (fun x -> function | "a" -> () | _ -> ()) : (string -> string -> unit)
   )
 [%%expect.error {|
-File "_", line 2, characters 4-45:
+Line 3, characters 4-45:
+3 |     (fun x -> function | "a" -> () | _ -> ()) : (string -> string -> unit)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This function or one of its parameters escape their region
        when it is partially applied.
 |}]
@@ -238,7 +259,9 @@ val f : unit -> (string -> (string -> unit)) @ local
 let f : string @ local -> string =
   fun x -> exclave_ s
 [%%expect.error {|
-File "_", line 1, characters 11-21:
+Line 2, characters 11-21:
+2 |   fun x -> exclave_ s
+               ^^^^^^^^^^
 Error: This expression is local because it is an exclave,
        but was expected otherwise.
 |}]

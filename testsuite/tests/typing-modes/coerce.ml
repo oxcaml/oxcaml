@@ -62,18 +62,22 @@ val cross_ret_closed :
    function might allocate in the caller's region. *)
 let cross_ret_local (f : int -> int @ local) = (f :> int -> int)
 [%%expect.error {|
-File "_", line 1, characters 47-64:
-Error: Type int -> int @ local is not a subtype of int -> int
+Line 1, characters 47-64:
+1 | let cross_ret_local (f : int -> int @ local) = (f :> int -> int)
+                                                   ^^^^^^^^^^^^^^^^^
+Error: Type "int -> int @ local" is not a subtype of "int -> int"
 |}]
 [%%expect.type {|
 |}]
 
 let cross_ret_local' (f : int -> int @ local) = (f :> _ -> int)
 [%%expect.error {|
-File "_", line 1, characters 49-50:
-Error: This expression cannot be coerced to type 'a -> int; it has type
-         int -> int @ local
-       but is here used with type 'a -> int
+Line 1, characters 49-50:
+1 | let cross_ret_local' (f : int -> int @ local) = (f :> _ -> int)
+                                                     ^
+Error: This expression cannot be coerced to type ""'a -> int""; it has type
+         "int -> int @ local"
+       but is here used with type "'a -> int"
 |}]
 [%%expect.type {|
 |}]
@@ -104,10 +108,12 @@ val cross_ret_nested_closed :
 let cross_ret_nested_local (f : (int -> int) -> int) =
   (f :> (int -> int @ local) -> int)
 [%%expect.error {|
-File "_", line 1, characters 2-36:
-Error: Type (int -> int) -> int is not a subtype of
-         (int -> int @ local) -> int
-       Type int -> int @ local is not a subtype of int -> int
+Line 2, characters 2-36:
+2 |   (f :> (int -> int @ local) -> int)
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Type "(int -> int) -> int" is not a subtype of
+         "(int -> int @ local) -> int"
+       Type "int -> int @ local" is not a subtype of "int -> int"
 |}]
 [%%expect.type {|
 |}]
@@ -115,11 +121,13 @@ Error: Type (int -> int) -> int is not a subtype of
 let cross_ret_nested_local' (f : (int -> int) -> int) =
   (f :> (_ -> int @ local) -> _)
 [%%expect.error {|
-File "_", line 1, characters 3-4:
-Error: This expression cannot be coerced to type ('a -> int @ local) -> 'b;
-       it has type (int -> int) -> int but is here used with type
-         ('a -> int @ local) -> 'b
-       Type int -> int is not compatible with type 'a -> int @ local
+Line 2, characters 3-4:
+2 |   (f :> (_ -> int @ local) -> _)
+       ^
+Error: This expression cannot be coerced to type ""('a -> int @ local) -> 'b"";
+       it has type "(int -> int) -> int" but is here used with type
+         "('a -> int @ local) -> 'b"
+       Type "int -> int" is not compatible with type "'a -> int @ local"
 |}]
 [%%expect.type {|
 |}]

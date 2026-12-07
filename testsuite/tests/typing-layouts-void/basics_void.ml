@@ -42,10 +42,12 @@ type v =
 
 type bad : immediate = A of unit_u [@immediate_all_void_constructor] | B of int
 [%%expect.error {|
-File "_", line 1, characters 0-79:
-Error: The layout of type bad is value non_float
+Line 1, characters 0-79:
+1 | type bad : immediate = A of unit_u [@immediate_all_void_constructor] | B of int
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "bad" is value non_float
          because it's a boxed variant type.
-       But the layout of type bad must be a sublayout of value non_pointer
+       But the layout of type "bad" must be a sublayout of value non_pointer
          because of the annotation on the declaration of the type bad.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
@@ -67,7 +69,9 @@ type key_holder2 = A of #(unit_u * key r) [@immediate_all_void_constructor]
 
 type bad : immediate = A of key [@immediate_all_void_constructor]
 [%%expect.error {|
-File "_", line 1, characters 0-65:
+Line 1, characters 0-65:
+1 | type bad : immediate = A of key [@immediate_all_void_constructor]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation immediate,
        because key is not mod global many stateless immutable.
 |}]
@@ -75,7 +79,9 @@ Error: This type definition does not satisfy its kind annotation immediate,
 |}]
 type bad : immediate = A of #(unit_u * key r) [@immediate_all_void_constructor]
 [%%expect.error {|
-File "_", line 1, characters 0-79:
+Line 1, characters 0-79:
+1 | type bad : immediate = A of #(unit_u * key r) [@immediate_all_void_constructor]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation immediate,
        because key is not mod global many stateless immutable.
 |}]
@@ -106,7 +112,10 @@ type bad : immediate with v1 =
   | A of v1 [@immediate_all_void_constructor]
   | B of #(unit_u * v2 r) [@immediate_all_void_constructor]
 [%%expect.error {|
-File "_", lines 1-2, characters 0-59:
+Lines 1-3, characters 0-59:
+1 | type bad : immediate with v1 =
+2 |   | A of v1 [@immediate_all_void_constructor]
+3 |   | B of #(unit_u * v2 r) [@immediate_all_void_constructor]
 Error: This type definition does not satisfy its kind annotation
          immediate with v1,
        because v2 is not mod global many stateless immutable.
@@ -138,15 +147,19 @@ type inline = A of { a : nested; }
 type t = A of { x : unit# }
 let set (A r) = r.x <- #()
 [%%expect.error {|
-File "_", line 1, characters 16-26:
-Error: The record field x is not mutable
+Line 1, characters 16-26:
+1 | let set (A r) = r.x <- #()
+                    ^^^^^^^^^^
+Error: The record field "x" is not mutable
 |}]
 [%%expect.type {|
 |}]
 
 type t : immutable_data = { mutable x : unit# }
 [%%expect.error {|
-File "_", line 1, characters 0-47:
+Line 1, characters 0-47:
+1 | type t : immutable_data = { mutable x : unit# }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          immutable_data,
        because mutable fields are not mod immutable.
@@ -158,7 +171,10 @@ module Bad : sig type t : immutable_data end = struct
   type t = A of { mutable x : unit# }
 end
 [%%expect.error {|
-File "_", lines 1-2, characters 47-3:
+Lines 1-3, characters 47-3:
+1 | ...............................................struct
+2 |   type t = A of { mutable x : unit# }
+3 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t = A of { mutable x : unit#; } end
@@ -169,11 +185,9 @@ Error: Signature mismatch:
        is not included in
          type t : immutable_data
        The kind of the first is mutable_data
-         because of the definition of t at file "<phrase_31>", line 1, characters 2-37.
+         because of the definition of t at line 2, characters 2-37.
        But the kind of the first must be a subkind of immutable_data
-         because of the definition of t at file "<phrase_31>", line 1, characters 17-40.
-       File "<phrase_31>", line 1, characters 17-40: Expected declaration
-       File "<phrase_31>", line 1, characters 2-37: Actual declaration
+         because of the definition of t at line 1, characters 17-40.
 |}]
 [%%expect.type {|
 |}]
@@ -188,7 +202,9 @@ type inline_record = A of { x : key; }
 
 type bad : immutable_data = { x : key }
 [%%expect.error {|
-File "_", line 1, characters 0-39:
+Line 1, characters 0-39:
+1 | type bad : immutable_data = { x : key }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          immutable_data,
        because key is not mod forkable unyielding many stateless immutable.
@@ -198,7 +214,9 @@ Error: This type definition does not satisfy its kind annotation
 
 type bad : immutable_data = A of { x : key }
 [%%expect.error {|
-File "_", line 1, characters 0-44:
+Line 1, characters 0-44:
+1 | type bad : immutable_data = A of { x : key }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          immutable_data,
        because key is not mod forkable unyielding many stateless immutable.
@@ -211,11 +229,13 @@ Error: This type definition does not satisfy its kind annotation
 type ('a : any) generic = A of { mutable x : 'a }
 type bad : immutable_data = unit# generic
 [%%expect.error {|
-File "_", line 1, characters 0-41:
-Error: The kind of type unit# generic is mutable_data
-         because of the definition of generic at file "<phrase_36>", line 1, characters 0-49.
-       But the kind of type unit# generic must be a subkind of immutable_data
-         because of the definition of bad at file "<phrase_37>", line 1, characters 0-41.
+Line 1, characters 0-41:
+1 | type bad : immutable_data = unit# generic
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "unit# generic" is mutable_data
+         because of the definition of generic at line 1, characters 0-49.
+       But the kind of type "unit# generic" must be a subkind of immutable_data
+         because of the definition of bad at line 1, characters 0-41.
 |}]
 [%%expect.type {|
 |}]
@@ -263,7 +283,9 @@ val f : u2 array -> (int -> u2) @ local
 
 let f (a : u3 array) i = get a i
 [%%expect.error {|
-File "_", line 1, characters 29-30:
+Line 1, characters 29-30:
+1 | let f (a : u3 array) i = get a i
+                                 ^
 Error: Types whose layout contains [void] are not yet supported in arrays.
 |}]
 [%%expect.type {|

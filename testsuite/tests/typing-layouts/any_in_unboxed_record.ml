@@ -6,8 +6,10 @@
 
 open Stdlib_stable
 [%%expect.error {|
-File "_", line 1, characters 5-18:
-Error: Unbound module Stdlib_stable
+Line 1, characters 5-18:
+1 | open Stdlib_stable
+         ^^^^^^^^^^^^^
+Error: Unbound module "Stdlib_stable"
 |}]
 
 type ('a : any) t = { fst : 'a; mutable snd : 'a }
@@ -22,10 +24,12 @@ val fst : 'a t# -> 'a
 
 let fst (type a : any) (t : a t#) = t.#fst
 [%%expect.error {|
-File "_", line 1, characters 23-33:
-Error: This pattern matches values of type a t#
+Line 1, characters 23-33:
+1 | let fst (type a : any) (t : a t#) = t.#fst
+                           ^^^^^^^^^^
+Error: This pattern matches values of type "a t#"
        but a pattern was expected which matches values of type
-         ('a : '_representable_layout_1 & '_representable_layout_2)
+         "('a : '_representable_layout_1 & '_representable_layout_2)"
        The layout of a t# is any & any
          because it is an unboxed record.
        But the layout of a t# must be representable

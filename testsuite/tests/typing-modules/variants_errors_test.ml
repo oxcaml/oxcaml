@@ -10,7 +10,11 @@ end = struct
     | Foo of float * int
 end;;
 [%%expect.error {|
-File "_", lines 3-6, characters 6-3:
+Lines 4-7, characters 6-3:
+4 | ......struct
+5 |   type t =
+6 |     | Foo of float * int
+7 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type t = Foo of float * int end
@@ -21,12 +25,10 @@ Error: Signature mismatch:
        is not included in
          type t = Foo of int * int
        Constructors do not match:
-         Foo of float * int
+         "Foo of float * int"
        is not the same as:
-         Foo of int * int
-       The type float is not equal to the type int
-       File "<phrase_0>", lines 1-2, characters 2-22: Expected declaration
-       File "<phrase_0>", lines 4-5, characters 2-24: Actual declaration
+         "Foo of int * int"
+       The type "float" is not equal to the type "int"
 |}]
 [%%expect.type {|
 |}];;
@@ -39,7 +41,11 @@ end = struct
     | Foo of float
 end;;
 [%%expect.error {|
-File "_", lines 3-6, characters 6-3:
+Lines 4-7, characters 6-3:
+4 | ......struct
+5 |   type t =
+6 |     | Foo of float
+7 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type t = Foo of float end
@@ -50,12 +56,10 @@ Error: Signature mismatch:
        is not included in
          type t = Foo of int * int
        Constructors do not match:
-         Foo of float
+         "Foo of float"
        is not the same as:
-         Foo of int * int
+         "Foo of int * int"
        They have different arities.
-       File "<phrase_1>", lines 1-2, characters 2-22: Expected declaration
-       File "<phrase_1>", lines 4-5, characters 2-18: Actual declaration
 |}]
 [%%expect.type {|
 |}];;
@@ -68,7 +72,11 @@ end = struct
     | Foo of {x : float; y : int}
 end;;
 [%%expect.error {|
-File "_", lines 3-6, characters 6-3:
+Lines 4-7, characters 6-3:
+4 | ......struct
+5 |   type t =
+6 |     | Foo of {x : float; y : int}
+7 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type t = Foo of { x : float; y : int; } end
@@ -79,16 +87,14 @@ Error: Signature mismatch:
        is not included in
          type t = Foo of { x : int; y : int; }
        Constructors do not match:
-         Foo of { x : float; y : int; }
+         "Foo of { x : float; y : int; }"
        is not the same as:
-         Foo of { x : int; y : int; }
+         "Foo of { x : int; y : int; }"
        Fields do not match:
-         x : float;
+         "x : float;"
        is not the same as:
-         x : int;
-       The type float is not equal to the type int
-       File "<phrase_2>", lines 1-2, characters 2-31: Expected declaration
-       File "<phrase_2>", lines 4-5, characters 2-33: Actual declaration
+         "x : int;"
+       The type "float" is not equal to the type "int"
 |}]
 [%%expect.type {|
 |}];;
@@ -101,7 +107,11 @@ end = struct
     | Foo of float
 end;;
 [%%expect.error {|
-File "_", lines 3-6, characters 6-3:
+Lines 4-7, characters 6-3:
+4 | ......struct
+5 |   type t =
+6 |     | Foo of float
+7 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type t = Foo of float end
@@ -112,12 +122,10 @@ Error: Signature mismatch:
        is not included in
          type t = Foo of { x : int; y : int; }
        Constructors do not match:
-         Foo of float
+         "Foo of float"
        is not the same as:
-         Foo of { x : int; y : int; }
+         "Foo of { x : int; y : int; }"
        The second uses inline records and the first doesn't.
-       File "<phrase_3>", lines 1-2, characters 2-31: Expected declaration
-       File "<phrase_3>", lines 4-5, characters 2-18: Actual declaration
 |}]
 [%%expect.type {|
 |}];;
@@ -130,7 +138,11 @@ end = struct
     | Foo of 'a
 end;;
 [%%expect.error {|
-File "_", lines 3-6, characters 6-3:
+Lines 4-7, characters 6-3:
+4 | ......struct
+5 |   type 'a t =
+6 |     | Foo of 'a
+7 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t = Foo of 'a end
@@ -141,12 +153,10 @@ Error: Signature mismatch:
        is not included in
          type 'a t = Foo : int -> int t
        Constructors do not match:
-         Foo of 'a
+         "Foo of 'a"
        is not the same as:
-         Foo : int -> int t
+         "Foo : int -> int t"
        The second has explicit return type and the first doesn't.
-       File "<phrase_4>", lines 1-2, characters 2-24: Expected declaration
-       File "<phrase_4>", lines 4-5, characters 2-15: Actual declaration
 |}]
 [%%expect.type {|
 |}];;
@@ -157,7 +167,10 @@ end = struct
   type ('a, 'b) t = A of 'b
 end;;
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type ('a, 'b) t = A of 'b
+5 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type ('a, 'b) t = A of 'b end
@@ -168,12 +181,10 @@ Error: Signature mismatch:
        is not included in
          type ('a, 'b) t = A of 'a
        Constructors do not match:
-         A of 'b
+         "A of 'b"
        is not the same as:
-         A of 'a
-       The type 'b is not equal to the type 'a
-       File "<phrase_5>", line 1, characters 2-27: Expected declaration
-       File "<phrase_5>", line 3, characters 2-27: Actual declaration
+         "A of 'a"
+       The type "'b" is not equal to the type "'a"
 |}]
 [%%expect.type {|
 |}];;
@@ -186,7 +197,10 @@ end;;
 (* CR reisenberg: This error message change is unfortunate. But so
    is the original error message! Not quite sure what to do here. *)
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type ('b, 'a) t = A of 'a
+5 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type ('b, 'a) t = A of 'a end
@@ -197,12 +211,10 @@ Error: Signature mismatch:
        is not included in
          type ('a, 'b) t = A of 'a
        Constructors do not match:
-         A of 'b
+         "A of 'b"
        is not the same as:
-         A of 'a
-       The type 'b is not equal to the type 'a
-       File "<phrase_6>", line 1, characters 2-27: Expected declaration
-       File "<phrase_6>", line 3, characters 2-27: Actual declaration
+         "A of 'a"
+       The type "'b" is not equal to the type "'a"
 |}]
 [%%expect.type {|
 |}];;
@@ -226,7 +238,15 @@ end = struct
     | D
 end
 [%%expect.error {|
-File "_", lines 6-13, characters 6-3:
+Lines 7-14, characters 6-3:
+ 7 | ......struct
+ 8 |   type t =
+ 9 |     | A
+10 |     | B
+11 |     | Beta
+12 |     | C
+13 |     | D
+14 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t = A | B | Beta | C | D end
@@ -236,9 +256,7 @@ Error: Signature mismatch:
          type t = A | B | Beta | C | D
        is not included in
          type t = A | B | C | D
-       An extra constructor, Beta, is provided in the first declaration.
-       File "<phrase_8>", lines 1-5, characters 2-7: Expected declaration
-       File "<phrase_8>", lines 7-12, characters 2-7: Actual declaration
+       An extra constructor, "Beta", is provided in the first declaration.
 |}]
 [%%expect.type {|
 |}]
@@ -257,7 +275,13 @@ end = struct
     | D
 end
 [%%expect.error {|
-File "_", lines 6-11, characters 6-3:
+Lines 7-12, characters 6-3:
+ 7 | ......struct
+ 8 |   type t =
+ 9 |     | A
+10 |     | B
+11 |     | D
+12 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t = A | B | D end
@@ -267,9 +291,7 @@ Error: Signature mismatch:
          type t = A | B | D
        is not included in
          type t = A | B | C | D
-       A constructor, C, is missing in the first declaration.
-       File "<phrase_9>", lines 1-5, characters 2-7: Expected declaration
-       File "<phrase_9>", lines 7-10, characters 2-7: Actual declaration
+       A constructor, "C", is missing in the first declaration.
 |}]
 [%%expect.type {|
 |}]
@@ -297,7 +319,17 @@ end = struct
 end
 
 [%%expect.error {|
-File "_", lines 9-19, characters 6-3:
+Lines 10-20, characters 6-3:
+10 | ......struct
+11 |   type t =
+12 |     | A
+13 |     | B
+14 |     | Beta
+...
+17 |     | F
+18 |     | G
+19 |     | Phi
+20 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t = A | B | Beta | C | D | F | G | Phi end
@@ -307,11 +339,9 @@ Error: Signature mismatch:
          type t = A | B | Beta | C | D | F | G | Phi
        is not included in
          type t = A | B | C | D | E | F | G
-       3. An extra constructor, Beta, is provided in the first declaration.
-       5. A constructor, E, is missing in the first declaration.
-       8. An extra constructor, Phi, is provided in the first declaration.
-       File "<phrase_10>", lines 1-8, characters 2-7: Expected declaration
-       File "<phrase_10>", lines 10-18, characters 2-9: Actual declaration
+       3. An extra constructor, "Beta", is provided in the first declaration.
+       5. A constructor, "E", is missing in the first declaration.
+       8. An extra constructor, "Phi", is provided in the first declaration.
 |}]
 [%%expect.type {|
 |}]
@@ -335,7 +365,15 @@ end = struct
     | E
 end
 [%%expect.error {|
-File "_", lines 7-14, characters 6-3:
+Lines 8-15, characters 6-3:
+ 8 | ......struct
+ 9 |   type t =
+10 |     | Alpha
+11 |     | B
+12 |     | C
+13 |     | D
+14 |     | E
+15 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t = Alpha | B | C | D | E end
@@ -345,10 +383,8 @@ Error: Signature mismatch:
          type t = Alpha | B | C | D | E
        is not included in
          type t = A | E | C | D | B
-       1. Constructors have different names, Alpha and A.
-       2<->5. Constructors B and E have been swapped.
-       File "<phrase_12>", lines 1-6, characters 2-7: Expected declaration
-       File "<phrase_12>", lines 8-13, characters 2-7: Actual declaration
+       1. Constructors have different names, "Alpha" and "A".
+       2<->5. Constructors "B" and "E" have been swapped.
 |}]
 [%%expect.type {|
 |}]
@@ -372,7 +408,16 @@ end = struct
     | C
 end
 [%%expect.error {|
-File "_", lines 8-16, characters 6-3:
+Lines 9-17, characters 6-3:
+ 9 | ......struct
+10 |   type t =
+11 |     | A of float
+12 |     | B
+13 |     | D
+14 |     | E
+15 |     | F
+16 |     | C
+17 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t = A of float | B | D | E | F | C end
@@ -383,13 +428,11 @@ Error: Signature mismatch:
        is not included in
          type t = A of int | B | C | D | E | F
        1. Constructors do not match:
-         A of float
+         "A of float"
        is not the same as:
-         A of int
-       The type float is not equal to the type int
-       3->6. Constructor C has been moved from position 3 to 6.
-       File "<phrase_13>", lines 1-7, characters 2-7: Expected declaration
-       File "<phrase_13>", lines 9-15, characters 2-7: Actual declaration
+         "A of int"
+       The type "float" is not equal to the type "int"
+       3->6. Constructor "C" has been moved from position 3 to 6.
 |}]
 [%%expect.type {|
 |}]
@@ -401,7 +444,10 @@ end = struct
  type t = A | R | C of int | S | B of float
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |  type t = A | R | C of int | S | B of float
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t = A | R | C of int | S | B of float end
@@ -411,16 +457,14 @@ Error: Signature mismatch:
          type t = A | R | C of int | S | B of float
        is not included in
          type t = A | B of int
-       2. An extra constructor, R, is provided in the first declaration.
-       3. An extra constructor, C, is provided in the first declaration.
-       4. An extra constructor, S, is provided in the first declaration.
+       2. An extra constructor, "R", is provided in the first declaration.
+       3. An extra constructor, "C", is provided in the first declaration.
+       4. An extra constructor, "S", is provided in the first declaration.
        5. Constructors do not match:
-         B of float
+         "B of float"
        is not the same as:
-         B of int
-       The type float is not equal to the type int
-       File "<phrase_14>", line 1, characters 2-23: Expected declaration
-       File "<phrase_14>", line 3, characters 1-43: Actual declaration
+         "B of int"
+       The type "float" is not equal to the type "int"
 |}]
 [%%expect.type {|
 |}]
@@ -431,7 +475,10 @@ end = struct
  type t = A | R | C of float | S | D of int
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |  type t = A | R | C of float | S | D of int
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t = A | R | C of float | S | D of int end
@@ -441,12 +488,10 @@ Error: Signature mismatch:
          type t = A | R | C of float | S | D of int
        is not included in
          type t = A | B of int
-       2. An extra constructor, R, is provided in the first declaration.
-       3. An extra constructor, C, is provided in the first declaration.
-       4. An extra constructor, S, is provided in the first declaration.
-       5. Constructors have different names, D and B.
-       File "<phrase_15>", line 1, characters 2-23: Expected declaration
-       File "<phrase_15>", line 3, characters 1-43: Actual declaration
+       2. An extra constructor, "R", is provided in the first declaration.
+       3. An extra constructor, "C", is provided in the first declaration.
+       4. An extra constructor, "S", is provided in the first declaration.
+       5. Constructors have different names, "D" and "B".
 |}]
 [%%expect.type {|
 |}]

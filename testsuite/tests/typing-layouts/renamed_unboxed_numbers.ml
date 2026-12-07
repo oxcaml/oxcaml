@@ -10,36 +10,44 @@
 
 type t = nativeint#
 [%%expect.error {|
-File "_", line 1, characters 9-19:
-Error: The type nativeint has no unboxed version.
-Hint: Did you mean nativeint_u?
+Line 1, characters 9-19:
+1 | type t = nativeint#
+             ^^^^^^^^^^
+Error: The type "nativeint" has no unboxed version.
+Hint: Did you mean "nativeint_u"?
 |}]
 [%%expect.type {|
 |}]
 
 type t = int32#
 [%%expect.error {|
-File "_", line 1, characters 9-15:
-Error: The type int32 has no unboxed version.
-Hint: Did you mean int32_u?
+Line 1, characters 9-15:
+1 | type t = int32#
+             ^^^^^^
+Error: The type "int32" has no unboxed version.
+Hint: Did you mean "int32_u"?
 |}]
 [%%expect.type {|
 |}]
 
 type t = int64#
 [%%expect.error {|
-File "_", line 1, characters 9-15:
-Error: The type int64 has no unboxed version.
-Hint: Did you mean int64_u?
+Line 1, characters 9-15:
+1 | type t = int64#
+             ^^^^^^
+Error: The type "int64" has no unboxed version.
+Hint: Did you mean "int64_u"?
 |}]
 [%%expect.type {|
 |}]
 
 type t = float32#
 [%%expect.error {|
-File "_", line 1, characters 9-17:
-Error: The type float32 has no unboxed version.
-Hint: Did you mean float32_u?
+Line 1, characters 9-17:
+1 | type t = float32#
+             ^^^^^^^^
+Error: The type "float32" has no unboxed version.
+Hint: Did you mean "float32_u"?
 |}]
 [%%expect.type {|
 |}]

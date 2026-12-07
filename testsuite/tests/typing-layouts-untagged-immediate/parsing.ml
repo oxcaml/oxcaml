@@ -59,8 +59,10 @@ class ['a] c : object method x : 'a end
 
 type t = int#c;;
 [%%expect.error {|
-File "_", line 1, characters 9-13:
-Error: This type int# should be an instance of type ('a : value)
+Line 1, characters 9-13:
+1 | type t = int#c;;
+             ^^^^
+Error: This type "int#" should be an instance of type "('a : value)"
        The layout of int# is untagged_immediate
          because it is the unboxed version of the primitive type int.
        But the layout of int# must be a value layout
@@ -71,8 +73,10 @@ Error: This type int# should be an instance of type ('a : value)
 
 let f (_ : int#c) = ();;
 [%%expect.error {|
-File "_", line 1, characters 11-15:
-Error: This type int# should be an instance of type ('a : value)
+Line 1, characters 11-15:
+1 | let f (_ : int#c) = ();;
+               ^^^^
+Error: This type "int#" should be an instance of type "('a : value)"
        The layout of int# is untagged_immediate
          because it is the unboxed version of the primitive type int.
        But the layout of int# must be a value layout
@@ -83,8 +87,10 @@ Error: This type int# should be an instance of type ('a : value)
 
 type t = C of int#c;;
 [%%expect.error {|
-File "_", line 1, characters 14-18:
-Error: This type int# should be an instance of type ('a : value)
+Line 1, characters 14-18:
+1 | type t = C of int#c;;
+                  ^^^^
+Error: This type "int#" should be an instance of type "('a : value)"
        The layout of int# is untagged_immediate
          because it is the unboxed version of the primitive type int.
        But the layout of int# must be a value layout
@@ -95,8 +101,10 @@ Error: This type int# should be an instance of type ('a : value)
 
 type t = C : int#c -> t;;
 [%%expect.error {|
-File "_", line 1, characters 13-17:
-Error: This type int# should be an instance of type ('a : value)
+Line 1, characters 13-17:
+1 | type t = C : int#c -> t;;
+                 ^^^^
+Error: This type "int#" should be an instance of type "('a : value)"
        The layout of int# is untagged_immediate
          because it is the unboxed version of the primitive type int.
        But the layout of int# must be a value layout
@@ -110,8 +118,10 @@ Error: This type int# should be an instance of type ('a : value)
 *)
 type t = int# c;;
 [%%expect.error {|
-File "_", line 1, characters 9-13:
-Error: This type int# should be an instance of type ('a : value)
+Line 1, characters 9-13:
+1 | type t = int# c;;
+             ^^^^
+Error: This type "int#" should be an instance of type "('a : value)"
        The layout of int# is untagged_immediate
          because it is the unboxed version of the primitive type int.
        But the layout of int# must be a value layout
@@ -122,8 +132,10 @@ Error: This type int# should be an instance of type ('a : value)
 
 let f (_ : int# c) = ();;
 [%%expect.error {|
-File "_", line 1, characters 11-15:
-Error: This type int# should be an instance of type ('a : value)
+Line 1, characters 11-15:
+1 | let f (_ : int# c) = ();;
+               ^^^^
+Error: This type "int#" should be an instance of type "('a : value)"
        The layout of int# is untagged_immediate
          because it is the unboxed version of the primitive type int.
        But the layout of int# must be a value layout
@@ -134,8 +146,10 @@ Error: This type int# should be an instance of type ('a : value)
 
 type t = C of int# c;;
 [%%expect.error {|
-File "_", line 1, characters 14-18:
-Error: This type int# should be an instance of type ('a : value)
+Line 1, characters 14-18:
+1 | type t = C of int# c;;
+                  ^^^^
+Error: This type "int#" should be an instance of type "('a : value)"
        The layout of int# is untagged_immediate
          because it is the unboxed version of the primitive type int.
        But the layout of int# must be a value layout
@@ -146,8 +160,10 @@ Error: This type int# should be an instance of type ('a : value)
 
 type t = C : int# c -> t;;
 [%%expect.error {|
-File "_", line 1, characters 13-17:
-Error: This type int# should be an instance of type ('a : value)
+Line 1, characters 13-17:
+1 | type t = C : int# c -> t;;
+                 ^^^^
+Error: This type "int#" should be an instance of type "('a : value)"
        The layout of int# is untagged_immediate
          because it is the unboxed version of the primitive type int.
        But the layout of int# must be a value layout
@@ -165,17 +181,21 @@ Error: This type int# should be an instance of type ('a : value)
 *)
 type t = int #c;;
 [%%expect.error {|
-File "_", line 1, characters 0-15:
+Line 1, characters 0-15:
+1 | type t = int #c;;
+    ^^^^^^^^^^^^^^^
 Error: A type variable is unbound in this type declaration.
-       In type int #c as 'a the variable 'a is unbound
+       In type "int #c as 'a" the variable "'a" is unbound
 |}]
 [%%expect.type {|
 |}];;
 type t = C of int #c;;
 [%%expect.error {|
-File "_", line 1, characters 0-20:
+Line 1, characters 0-20:
+1 | type t = C of int #c;;
+    ^^^^^^^^^^^^^^^^^^^^
 Error: A type variable is unbound in this type declaration.
-       In case C of (int #c as 'a) the variable 'a is unbound
+       In case "C of (int #c as 'a)" the variable "'a" is unbound
 |}]
 [%%expect.type {|
 |}];;
@@ -197,17 +217,21 @@ type t = C : int #c -> t
 
 type t = int # c;;
 [%%expect.error {|
-File "_", line 1, characters 0-16:
+Line 1, characters 0-16:
+1 | type t = int # c;;
+    ^^^^^^^^^^^^^^^^
 Error: A type variable is unbound in this type declaration.
-       In type int #c as 'a the variable 'a is unbound
+       In type "int #c as 'a" the variable "'a" is unbound
 |}]
 [%%expect.type {|
 |}];;
 type t = C of int # c;;
 [%%expect.error {|
-File "_", line 1, characters 0-21:
+Line 1, characters 0-21:
+1 | type t = C of int # c;;
+    ^^^^^^^^^^^^^^^^^^^^^
 Error: A type variable is unbound in this type declaration.
-       In case C of (int #c as 'a) the variable 'a is unbound
+       In case "C of (int #c as 'a)" the variable "'a" is unbound
 |}]
 [%%expect.type {|
 |}];;
@@ -225,8 +249,10 @@ type t = C : int #c -> t
 
 type t = int int#;;
 [%%expect.error {|
-File "_", line 1, characters 9-17:
-Error: The type constructor int# expects 0 argument(s),
+Line 1, characters 9-17:
+1 | type t = int int#;;
+             ^^^^^^^^
+Error: The type constructor "int#" expects 0 argument(s),
        but is here applied to 1 argument(s)
 |}]
 [%%expect.type {|
@@ -234,8 +260,10 @@ Error: The type constructor int# expects 0 argument(s),
 
 type t = (int, int) int#;;
 [%%expect.error {|
-File "_", line 1, characters 9-24:
-Error: The type constructor int# expects 0 argument(s),
+Line 1, characters 9-24:
+1 | type t = (int, int) int#;;
+             ^^^^^^^^^^^^^^^
+Error: The type constructor "int#" expects 0 argument(s),
        but is here applied to 2 argument(s)
 |}]
 [%%expect.type {|

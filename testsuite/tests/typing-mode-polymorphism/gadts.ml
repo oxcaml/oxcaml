@@ -49,8 +49,10 @@ let local_arg_bad (type a) (w : a dom) (g : a) (s : string @ local) =
   | L -> 0
   | G -> g s
 [%%expect.error {|
-File "_", line 3, characters 11-12:
-Error: This value is local to the parent region but is expected to be global.
+Line 4, characters 11-12:
+4 |   | G -> g s
+               ^
+Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 [%%expect.type {|
 |}]
@@ -70,8 +72,10 @@ let escapes (type a) (w : a cross) (x : a @ local) : a @ global =
   | Int -> assert false
   | Str -> x
 [%%expect.error {|
-File "_", line 3, characters 11-12:
-Error: This value is local to the parent region but is expected to be global.
+Line 4, characters 11-12:
+4 |   | Str -> x
+               ^
+Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 [%%expect.type {|
 |}]

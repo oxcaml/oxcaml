@@ -16,7 +16,9 @@ val g : unit -> int
 
 let[@warning "+39"] rec h () = 3;;
 [%%expect.warn {|
-File "_", line 1, characters 24-25:
+Line 1, characters 24-25:
+1 | let[@warning "+39"] rec h () = 3;;
+                            ^
 Warning 39 [unused-rec-flag]: unused rec flag.
 |}]
 [%%expect.type {|
@@ -37,7 +39,9 @@ val g : unit -> int
 
 let[@warning "+39"] rec h () = 3;;
 [%%expect.warn {|
-File "_", line 1, characters 24-25:
+Line 1, characters 24-25:
+1 | let[@warning "+39"] rec h () = 3;;
+                            ^
 Warning 39 [unused-rec-flag]: unused rec flag.
 |}]
 [%%expect.type {|

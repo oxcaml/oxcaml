@@ -17,11 +17,13 @@ let f xs : (int list * int list) = partition_map (fun x -> if x then `Left ()
 else `Right ()) xs
 ;;
 [%%expect.error {|
-File "_", line 1, characters 69-77:
-Error: This constructor has type [> `Left of unit ]
+Line 1, characters 69-77:
+1 | let f xs : (int list * int list) = partition_map (fun x -> if x then `Left ()
+                                                                         ^^^^^^^^
+Error: This constructor has type "[> `Left of unit ]"
        but an expression was expected of type
-         [< `Left of int | `Right of int ]
-       Types for tag `Left are incompatible
+         "[< `Left of int | `Right of int ]"
+       Types for tag "`Left" are incompatible
 |}]
 [%%expect.type {|
 |}]
@@ -55,7 +57,17 @@ let a b =
 end
 ;;
 [%%expect.error {|
-File "_", lines 7-26, characters 6-3:
+Lines 8-27, characters 6-3:
+ 8 | ......struct
+ 9 |   type t = [
+10 |     | `A of int
+11 |     | `B of [ `BA | `BB of unit list ]
+12 |     | `C of unit ]
+...
+24 |         end
+25 |       | _ -> assert false)
+26 |
+27 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -78,15 +90,13 @@ Error: Signature mismatch:
        is not included in
          val a : t -> t
        The type
-         [ `A of int | `B of [ `BA | `BB of unit list ] | `C of unit ] ->
-         [> `B of [> `BA | `BB of int list ] | `C of unit ]
-       is not compatible with the type t -> t
-       Type [> `B of [> `BA | `BB of int list ] | `C of unit ]
+         "[ `A of int | `B of [ `BA | `BB of unit list ] | `C of unit ] ->
+         [> `B of [> `BA | `BB of int list ] | `C of unit ]"
+       is not compatible with the type "t -> t"
+       Type "[> `B of [> `BA | `BB of int list ] | `C of unit ]"
        is not compatible with type
-         t = [ `A of int | `B of [ `BA | `BB of unit list ] | `C of unit ]
-       Types for tag `BB are incompatible
-       File "<phrase_2>", line 6, characters 2-16: Expected declaration
-       File "<phrase_2>", line 13, characters 4-5: Actual declaration
+         "t" = "[ `A of int | `B of [ `BA | `BB of unit list ] | `C of unit ]"
+       Types for tag "`BB" are incompatible
 |}]
 [%%expect.type {|
 |}]

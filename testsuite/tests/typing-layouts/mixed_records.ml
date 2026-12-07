@@ -32,12 +32,22 @@ type t =
   } [@@flatten_floats]
 
 [%%expect.error {|
-File "_", lines 1-3, characters 0-22:
-Error: Illegal shadowing of included type t/2 by t/3.
-File "_", lines 1-3, characters 0-3:
-  Type t/2 came from this include.
-File "_", line 1, characters 4-6:
-  The value _f has no valid type if t/2 is shadowed.
+Lines 1-4, characters 0-22:
+1 | type t =
+2 |   { a : float;
+3 |     b : float#;
+4 |   } [@@flatten_floats]
+Error: Illegal shadowing of included type "t/2" by "t/3".
+Lines 1-4, characters 0-3:
+1 | type t =
+2 |   { a : float;
+3 |     b : float#;
+4 |   }
+  Type "t/2" came from this include.
+Line 1, characters 4-6:
+1 | let _f (x : t#) = x.#b
+        ^^
+  The value "_f" has no valid type if "t/2" is shadowed.
 |}]
 [%%expect.type {|
 |}];;
@@ -53,8 +63,10 @@ type t =
 (* [@@flatten_floats] records don't get unboxed versions. *)
 type bad = t#
 [%%expect.error {|
-File "_", line 1, characters 11-13:
-Error: The type t has no unboxed version.
+Line 1, characters 11-13:
+1 | type bad = t#
+               ^^
+Error: The type "t" has no unboxed version.
 Hint: Records with [@@flatten_floats] don't get unboxed versions.
 |}]
 [%%expect.type {|
@@ -67,7 +79,10 @@ end = struct
   type t = { a : float; b : float#; }
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type t = { a : float; b : float#; }
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t = { a : float; b : float#; } end
@@ -79,8 +94,6 @@ Error: Signature mismatch:
          type t = { a : float; b : float#; }
        Their internal representations differ:
        the second declaration uses a mixed representation where boxed floats are stored flat.
-       File "<phrase_5>", line 1, characters 2-56: Expected declaration
-       File "<phrase_5>", line 3, characters 2-37: Actual declaration
 |}]
 [%%expect.type {|
 |}]
@@ -91,7 +104,10 @@ end = struct
   type t = { a : float; b : float#; } [@@flatten_floats]
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type t = { a : float; b : float#; } [@@flatten_floats]
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t = { a : float; b : float#; } end
@@ -103,8 +119,6 @@ Error: Signature mismatch:
          type t = { a : float; b : float#; }
        Their internal representations differ:
        the first declaration uses a mixed representation where boxed floats are stored flat.
-       File "<phrase_6>", line 1, characters 2-37: Expected declaration
-       File "<phrase_6>", line 3, characters 2-56: Actual declaration
 |}]
 [%%expect.type {|
 |}]
@@ -113,9 +127,11 @@ Error: Signature mismatch:
    [float#]. *)
 type bad = { f : float } [@@flatten_floats]
 [%%expect.error {|
-File "_", line 1, characters 0-43:
-Error: The [@@flatten_floats] attribute is only allowed on records with one or more
-       non-atomic float fields, one or more float# fields, and all other fields
+Line 1, characters 0-43:
+1 | type bad = { f : float } [@@flatten_floats]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
+       non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
 |}]
 [%%expect.type {|
@@ -123,9 +139,11 @@ Error: The [@@flatten_floats] attribute is only allowed on records with one or m
 
 type bad = { f : float# } [@@flatten_floats]
 [%%expect.error {|
-File "_", line 1, characters 0-44:
-Error: The [@@flatten_floats] attribute is only allowed on records with one or more
-       non-atomic float fields, one or more float# fields, and all other fields
+Line 1, characters 0-44:
+1 | type bad = { f : float# } [@@flatten_floats]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
+       non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
 |}]
 [%%expect.type {|
@@ -133,9 +151,11 @@ Error: The [@@flatten_floats] attribute is only allowed on records with one or m
 
 type bad = { a : float; b : float#; c : int } [@@flatten_floats]
 [%%expect.error {|
-File "_", line 1, characters 0-64:
-Error: The [@@flatten_floats] attribute is only allowed on records with one or more
-       non-atomic float fields, one or more float# fields, and all other fields
+Line 1, characters 0-64:
+1 | type bad = { a : float; b : float#; c : int } [@@flatten_floats]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
+       non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
 |}]
 [%%expect.type {|
@@ -143,9 +163,11 @@ Error: The [@@flatten_floats] attribute is only allowed on records with one or m
 
 type bad = A | B [@@flatten_floats]
 [%%expect.error {|
-File "_", line 1, characters 0-35:
-Error: The [@@flatten_floats] attribute is only allowed on records with one or more
-       non-atomic float fields, one or more float# fields, and all other fields
+Line 1, characters 0-35:
+1 | type bad = A | B [@@flatten_floats]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
+       non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
 |}]
 [%%expect.type {|
@@ -289,14 +311,16 @@ and 'a t_imm = 'a t_immediate_id
 and ('a, 'b, 'ptr) t =
   {ptr : 'ptr; x : 'a; y : 'a t_float; z : 'b; w : 'b t_imm}
 [%%expect.error {|
-File "_", line 3, characters 27-37:
+Line 4, characters 27-37:
+4 |   {ptr : 'ptr; x : 'a; y : 'a t_float; z : 'b; w : 'b t_imm}
+                               ^^^^^^^^^^
 Error: Layout mismatch in final type declaration consistency check.
        This is most often caused by the fact that type inference is not
        clever enough to propagate layouts through variables in different
        declarations. It is also not clever enough to produce a good error
        message, so we'll say this instead:
          The layout of 'a is float64
-           because of the definition of t_float64_id at file "<phrase_34>", line 1, characters 0-37.
+           because of the definition of t_float64_id at line 1, characters 0-37.
          But the layout of 'a must be a value layout
            because it instantiates an unannotated type parameter of t,
            chosen to have layout value.
@@ -328,7 +352,12 @@ end = struct
   let t = { u = 3.0; f = #4.0 }
 end
 [%%expect.error {|
-File "_", lines 4-8, characters 6-3:
+Lines 5-9, characters 6-3:
+5 | ......struct
+6 |   type u = float
+7 |   type t = { u : float; f : float# } [@@flatten_floats]
+8 |   let t = { u = 3.0; f = #4.0 }
+9 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type u = float type t = { u : float; f : float#; } val t : t end
@@ -340,8 +369,6 @@ Error: Signature mismatch:
          type t = { u : u; f : float#; }
        Their internal representations differ:
        the first declaration uses a mixed representation where boxed floats are stored flat.
-       File "<phrase_38>", line 2, characters 2-32: Expected declaration
-       File "<phrase_38>", line 6, characters 2-55: Actual declaration
 |}]
 [%%expect.type {|
 |}]
@@ -385,7 +412,17 @@ type t =
     unboxed:float#;
   }
 [%%expect.error {|
-File "_", lines 1-35, characters 0-3:
+Lines 1-36, characters 0-3:
+ 1 | type t =
+ 2 |   {
+ 3 |     x1:ptr; x2:ptr; x3:ptr; x4:ptr; x5:ptr; x6:ptr; x7:ptr; x8:ptr;
+ 4 |     x9:ptr; x10:ptr; x11:ptr; x12:ptr; x13:ptr; x14:ptr; x15:ptr; x16:ptr;
+ 5 |     x17:ptr; x18:ptr; x19:ptr; x20:ptr; x21:ptr; x22:ptr; x23:ptr; x24:ptr;
+...
+33 |     x241:ptr; x242:ptr; x243:ptr; x244:ptr; x245:ptr; x246:ptr; x247:ptr; x248:ptr;
+34 |     x249:ptr; x250:ptr; x251:ptr; x252:ptr; x253:ptr; x254:ptr; x255:ptr;
+35 |     unboxed:float#;
+36 |   }
 Error: Mixed records may contain at most 254 value fields prior to the flat suffix, but this one contains 255.
 |}]
 [%%expect.type {|
@@ -394,9 +431,11 @@ Error: Mixed records may contain at most 254 value fields prior to the flat suff
 (* [@@flatten_floats] on all-float record is an error *)
 type t = { a : float; b : float } [@@flatten_floats]
 [%%expect.error {|
-File "_", line 1, characters 0-52:
-Error: The [@@flatten_floats] attribute is only allowed on records with one or more
-       non-atomic float fields, one or more float# fields, and all other fields
+Line 1, characters 0-52:
+1 | type t = { a : float; b : float } [@@flatten_floats]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
+       non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
 |}]
 [%%expect.type {|
@@ -405,9 +444,11 @@ Error: The [@@flatten_floats] attribute is only allowed on records with one or m
 (* [@@flatten_floats] on all-float# record is an error *)
 type t = { a : float#; b : float# } [@@flatten_floats]
 [%%expect.error {|
-File "_", line 1, characters 0-54:
-Error: The [@@flatten_floats] attribute is only allowed on records with one or more
-       non-atomic float fields, one or more float# fields, and all other fields
+Line 1, characters 0-54:
+1 | type t = { a : float#; b : float# } [@@flatten_floats]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
+       non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
 |}]
 [%%expect.type {|
@@ -416,9 +457,11 @@ Error: The [@@flatten_floats] attribute is only allowed on records with one or m
 (* [@@flatten_floats] on non-float record is an error *)
 type t = { a : int; b : string } [@@flatten_floats]
 [%%expect.error {|
-File "_", line 1, characters 0-51:
-Error: The [@@flatten_floats] attribute is only allowed on records with one or more
-       non-atomic float fields, one or more float# fields, and all other fields
+Line 1, characters 0-51:
+1 | type t = { a : int; b : string } [@@flatten_floats]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
+       non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
 |}]
 [%%expect.type {|
@@ -428,9 +471,11 @@ Error: The [@@flatten_floats] attribute is only allowed on records with one or m
    the float is in the value prefix, not flat. *)
 type t = { a : float; b : float#; c : int } [@@flatten_floats]
 [%%expect.error {|
-File "_", line 1, characters 0-62:
-Error: The [@@flatten_floats] attribute is only allowed on records with one or more
-       non-atomic float fields, one or more float# fields, and all other fields
+Line 1, characters 0-62:
+1 | type t = { a : float; b : float#; c : int } [@@flatten_floats]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
+       non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
 |}]
 [%%expect.type {|
@@ -452,9 +497,14 @@ type bad =
     u : #(unit# * unit#);
   } [@@flatten_floats]
 [%%expect.error {|
-File "_", lines 1-4, characters 0-22:
-Error: The [@@flatten_floats] attribute is only allowed on records with one or more
-       non-atomic float fields, one or more float# fields, and all other fields
+Lines 1-5, characters 0-22:
+1 | type bad =
+2 |   { a : float#;
+3 |     b : float;
+4 |     u : #(unit# * unit#);
+5 |   } [@@flatten_floats]
+Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
+       non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
 |}]
 [%%expect.type {|

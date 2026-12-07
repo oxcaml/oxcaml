@@ -17,18 +17,22 @@ end
 
 type t = K : 'a M.t -> t [@@unboxed]
 [%%expect.error {|
-File "_", line 1, characters 0-36:
+Line 1, characters 0-36:
+1 | type t = K : 'a M.t -> t [@@unboxed]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because
        it might contain both float and non-float values,
        depending on the instantiation of an unnamed existential variable.
-       You should annotate it with [@@ocaml.boxed].
+       You should annotate it with "[@@ocaml.boxed]".
 |}]
 
 let disaster = [| K M.float_t; K M.non_float_t |]
 
 [%%expect.error {|
-File "_", line 1, characters 18-19:
-Error: Unbound constructor K
+Line 1, characters 18-19:
+1 | let disaster = [| K M.float_t; K M.non_float_t |]
+                      ^
+Error: Unbound constructor "K"
 |}]
 [%%expect.type {|
 |}]

@@ -20,25 +20,27 @@ let h x = (x : (module S2 with type t = 'a) :> (module S with type t = 'a));;
 let f2 (x : (module S2 with type t = 'a and type u = 'b)) =
   (x : (module S'))
 [%%expect.error {|
-File "_", line 1, characters 3-4:
-Error: The value x has type (module S2 with type t = int and type u = bool)
-       but an expression was expected of type (module S')
+Line 2, characters 3-4:
+2 |   (x : (module S'))
+       ^
+Error: The value "x" has type "(module S2 with type t = int and type u = bool)"
+       but an expression was expected of type "(module S')"
        Modules do not match:
          S'
        is not included in
          sig type u = bool type t = int type w end
-       The type w is required but not provided
-       File "<phrase_4>", line 1, characters 35-41: Expected declaration
+       The type "w" is required but not provided
 |}];; (* fail *)
 let k (x : (module S2 with type t = 'a)) =
   (x : (module S with type t = 'a));; (* fail *)
 [%%expect.error {|
-File "_", line 1, characters 3-4:
-Error: The value x has type (module S2 with type t = 'a)
-       but an expression was expected of type (module S with type t = 'a)
+Line 2, characters 3-4:
+2 |   (x : (module S with type t = 'a));; (* fail *)
+       ^
+Error: The value "x" has type "(module S2 with type t = 'a)"
+       but an expression was expected of type "(module S with type t = 'a)"
        Modules do not match: S is not included in S2
-       The type w is required but not provided
-       File "<phrase_4>", line 1, characters 35-41: Expected declaration
+       The type "w" is required but not provided
 |}]
 [%%expect.type {|
 |}];;
@@ -48,9 +50,11 @@ module type S3 = sig type u type t val x : int end;;
 let g3 x =
   (x : (module S3 with type t = 'a and type u = 'b) :> (module S'));; (* fail *)
 [%%expect.error {|
-File "_", line 1, characters 2-67:
-Error: Type (module S3 with type t = int and type u = bool)
-       is not a subtype of (module S')
+Line 2, characters 2-67:
+2 |   (x : (module S3 with type t = 'a and type u = 'b) :> (module S'));; (* fail *)
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Type "(module S3 with type t = int and type u = bool)"
+       is not a subtype of "(module S')"
        The two first-class module types differ by their runtime size.
 |}]
 [%%expect.type {|
@@ -62,12 +66,14 @@ module type S5 = sig val x:int val y:int end
 let g4 x =
   (x : (module S4) :> (module S5));; (* fail *)
 [%%expect.error {|
-File "_", line 1, characters 2-34:
-Error: Type (module S4) is not a subtype of (module S5)
+Line 2, characters 2-34:
+2 |   (x : (module S4) :> (module S5));; (* fail *)
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Type "(module S4)" is not a subtype of "(module S5)"
        The two first-class module types do not share
        the same positions for runtime components.
-       For example, the value mid occurs at the expected position of
-       the value y.
+       For example, the value "mid" occurs at the expected position of
+       the value "y".
 |}]
 [%%expect.type {|
 |}];;
@@ -76,11 +82,12 @@ Error: Type (module S4) is not a subtype of (module S5)
 let g5 x =
   (x : (module S5) :> (module S4));; (* fail *)
 [%%expect.error {|
-File "_", line 1, characters 2-34:
-Error: Type (module S5) is not a subtype of (module S4)
+Line 2, characters 2-34:
+2 |   (x : (module S5) :> (module S4));; (* fail *)
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Type "(module S5)" is not a subtype of "(module S4)"
        Modules do not match: S5 is not included in S4
-       The value mid is required but not provided
-       File "<phrase_11>", line 1, characters 34-45: Expected declaration
+       The value "mid" is required but not provided
 |}]
 [%%expect.type {|
 |}];;
@@ -96,20 +103,24 @@ module type Nested = sig module Alias : sig end end
 
 let coerce_prim x = (x:(module Prim_Id):>(module Id))
 [%%expect.error {|
-File "_", line 1, characters 20-53:
-Error: Type (module Prim_Id) is not a subtype of (module Id)
+Line 1, characters 20-53:
+1 | let coerce_prim x = (x:(module Prim_Id):>(module Id))
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Type "(module Prim_Id)" is not a subtype of "(module Id)"
        The two first-class module types differ by a coercion of
-       the primitive %identity to a value.
+       the primitive "%identity" to a value.
 |}]
 [%%expect.type {|
 |}]
 
 let coerce_alias x = (x:(module Alias):>(module Nested))
 [%%expect.error {|
-File "_", line 1, characters 21-56:
-Error: Type (module Alias) is not a subtype of (module Nested)
+Line 1, characters 21-56:
+1 | let coerce_alias x = (x:(module Alias):>(module Nested))
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Type "(module Alias)" is not a subtype of "(module Nested)"
        The two first-class module types differ by a coercion of
-       a module alias Named to a module.
+       a module alias "Named" to a module.
 |}]
 [%%expect.type {|
 |}]
@@ -130,11 +141,13 @@ end
 let coerce_prim' x = (x:(module Nested_coercion):>(module Nested_coercion_bis))
 
 [%%expect.error {|
-File "_", line 1, characters 21-79:
-Error: Type (module Nested_coercion) is not a subtype of
-         (module Nested_coercion_bis)
+Line 1, characters 21-79:
+1 | let coerce_prim' x = (x:(module Nested_coercion):>(module Nested_coercion_bis))
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Type "(module Nested_coercion)" is not a subtype of
+         "(module Nested_coercion_bis)"
        The two first-class module types differ by a coercion of
-       the primitive %identity to a value, in module M.
+       the primitive "%identity" to a value, in module "M".
 |}]
 [%%expect.type {|
 |}]
@@ -152,8 +165,10 @@ val valid_fcm : (module T)
 let x = (module struct end : T with type t2 = int);;
 
 [%%expect.error {|
-File "_", line 1, characters 29-49:
-Error: The signature constrained by with has no component named t2
+Line 1, characters 29-49:
+1 | let x = (module struct end : T with type t2 = int);;
+                                 ^^^^^^^^^^^^^^^^^^^^
+Error: The signature constrained by "with" has no component named "t2"
 |}]
 [%%expect.type {|
 |}]

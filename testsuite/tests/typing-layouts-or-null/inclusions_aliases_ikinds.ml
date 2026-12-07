@@ -9,11 +9,13 @@ type t_vn : value_or_null
 type q_v : value = t_vn
 
 [%%expect.error {|
-File "_", line 1, characters 0-23:
-Error: The layout of type t_vn is value_or_null
-         because of the definition of t_vn at file "<phrase_0>", line 1, characters 0-25.
-       But the layout of type t_vn must be a sublayout of value
-         because of the definition of q_v at file "<phrase_1>", line 1, characters 0-23.
+Line 1, characters 0-23:
+1 | type q_v : value = t_vn
+    ^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "t_vn" is value_or_null
+         because of the definition of t_vn at line 1, characters 0-25.
+       But the layout of type "t_vn" must be a sublayout of value
+         because of the definition of q_v at line 1, characters 0-23.
 |}]
 [%%expect.type {|
 |}]
@@ -23,11 +25,13 @@ type t_any : any
 type q_any_sep : any mod separable = t_any
 
 [%%expect.error {|
-File "_", line 1, characters 0-42:
-Error: The layout of type t_any is any
-         because of the definition of t_any at file "<phrase_2>", line 1, characters 0-16.
-       But the layout of type t_any must be a sublayout of any separable
-         because of the definition of q_any_sep at file "<phrase_3>", line 1, characters 0-42.
+Line 1, characters 0-42:
+1 | type q_any_sep : any mod separable = t_any
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "t_any" is any
+         because of the definition of t_any at line 1, characters 0-16.
+       But the layout of type "t_any" must be a sublayout of any separable
+         because of the definition of q_any_sep at line 1, characters 0-42.
 |}]
 [%%expect.type {|
 |}]
@@ -53,11 +57,13 @@ type t_vn2 : value_or_null
 type q_sep2 : any mod separable = t_vn2
 
 [%%expect.error {|
-File "_", line 1, characters 0-39:
-Error: The layout of type t_vn2 is value_or_null
-         because of the definition of t_vn2 at file "<phrase_8>", line 1, characters 0-26.
-       But the layout of type t_vn2 must be a sublayout of any separable
-         because of the definition of q_sep2 at file "<phrase_9>", line 1, characters 0-39.
+Line 1, characters 0-39:
+1 | type q_sep2 : any mod separable = t_vn2
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "t_vn2" is value_or_null
+         because of the definition of t_vn2 at line 1, characters 0-26.
+       But the layout of type "t_vn2" must be a sublayout of any separable
+         because of the definition of q_sep2 at line 1, characters 0-39.
 |}]
 [%%expect.type {|
 |}]

@@ -7,8 +7,10 @@
 
 module F = Stdlib_upstream_compatible.Float_u
 [%%expect.error {|
-File "_", line 1, characters 11-37:
-Error: Unbound module Stdlib_upstream_compatible
+Line 1, characters 11-37:
+1 | module F = Stdlib_upstream_compatible.Float_u
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Unbound module "Stdlib_upstream_compatible"
 |}]
 
 type t_any : any
@@ -26,11 +28,13 @@ external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity"
 
 let f () = id (assert false : t_any)
 [%%expect.error {|
-File "_", line 1, characters 14-36:
-Error: This expression has type t_any but an expression was expected of type
-         ('a : '_representable_layout_1)
+Line 1, characters 14-36:
+1 | let f () = id (assert false : t_any)
+                  ^^^^^^^^^^^^^^^^^^^^^^
+Error: This expression has type "t_any" but an expression was expected of type
+         "('a : '_representable_layout_1)"
        The layout of t_any is any
-         because of the definition of t_any at file "<phrase_1>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be representable
          because we must know concretely how to return a function result.
 |}]
@@ -41,11 +45,13 @@ type ('a : any) t
 external[@layout_poly] id : ('a : any). 'a t -> 'a t = "%identity"
 let f () = id (assert false : t_any t)
 [%%expect.error {|
-File "_", line 1, characters 14-38:
-Error: This expression has type t_any t
-       but an expression was expected of type 'a t
+Line 1, characters 14-38:
+1 | let f () = id (assert false : t_any t)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This expression has type "t_any t"
+       but an expression was expected of type "'a t"
        The layout of t_any is any
-         because of the definition of t_any at file "<phrase_1>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be representable
          because it's the layout polymorphic type in an external declaration
          ([@layout_poly] forces all variables of layout 'any' to be
@@ -59,8 +65,10 @@ external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity"
 (* This works *)
 let () = Format.printf "%f %s\n" (F.to_float (id #1.)) (id "abc"); Format.print_flush ()
 [%%expect.error {|
-File "_", line 1, characters 34-35:
-Error: Unbound module F
+Line 1, characters 34-35:
+1 | let () = Format.printf "%f %s\n" (F.to_float (id #1.)) (id "abc"); Format.print_flush ()
+                                      ^
+Error: Unbound module "F"
 |}]
 [%%expect.type {|
 |}]
@@ -72,8 +80,10 @@ module M = struct
 end
 
 [%%expect.error {|
-File "_", line 3, characters 36-37:
-Error: Unbound module F
+Line 4, characters 36-37:
+4 |   let () = Format.printf "%f %s\n" (F.to_float (id' #1.)) (id' "abc")
+                                        ^
+Error: Unbound module "F"
 |}]
 [%%expect.type {|
 |}]
@@ -103,7 +113,10 @@ end = struct
 end
 
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   external[@layout_poly] id : ('a : any). 'a s -> 'a s = "%identity"
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -116,15 +129,13 @@ Error: Signature mismatch:
          external id : ('a : any). 'a s -> 'a s = "%identity" [@@layout_poly]
        is not included in
          external id : ('a : any). 'a s -> 'a s = "%identity"
-       The type 'a s -> 'a s is not compatible with the type 'b s -> 'b s
+       The type "'a s -> 'a s" is not compatible with the type "'b s -> 'b s"
        The layout of 'a is any
-         because of the definition of id at file "<phrase_16>", line 1, characters 2-54.
+         because of the definition of id at line 2, characters 2-54.
        But the layout of 'a must be representable
          because it's the layout polymorphic type in an external declaration
          ([@layout_poly] forces all variables of layout 'any' to be
          representable at call sites).
-       File "<phrase_16>", line 1, characters 2-54: Expected declaration
-       File "<phrase_16>", line 3, characters 2-68: Actual declaration
 |}]
 [%%expect.type {|
 |}]
@@ -140,7 +151,11 @@ end = struct
 end
 
 [%%expect.error {|
-File "_", lines 3-6, characters 6-3:
+Lines 4-7, characters 6-3:
+4 | ......struct
+5 |   external[@layout_poly] id :
+6 |     ('a : any) ('b : any). ('a, 'b) s -> ('a, 'b) s = "%identity"
+7 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -158,16 +173,14 @@ Error: Signature mismatch:
        is not included in
          external id : ('b : any). (t_any, 'b) s -> (t_any, 'b) s
            = "%identity" [@@layout_poly]
-       The type ('a, 'b) s -> ('a, 'b) s is not compatible with the type
-         (t_any, 'c) s -> (t_any, 'c) s
+       The type "('a, 'b) s -> ('a, 'b) s" is not compatible with the type
+         "(t_any, 'c) s -> (t_any, 'c) s"
        The layout of t_any is any
-         because of the definition of t_any at file "<phrase_18>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be representable
          because it's the layout polymorphic type in an external declaration
          ([@layout_poly] forces all variables of layout 'any' to be
          representable at call sites).
-       File "<phrase_19>", lines 1-2, characters 2-60: Expected declaration
-       File "<phrase_19>", lines 4-5, characters 2-65: Actual declaration
 |}]
 [%%expect.type {|
 |}]
@@ -184,7 +197,11 @@ end = struct
 end
 
 [%%expect.error {|
-File "_", lines 3-6, characters 6-3:
+Lines 4-7, characters 6-3:
+4 | ......struct
+5 |   external[@layout_poly] id :
+6 |     ('b : any). (t_any, 'b) s -> (t_any, 'b) s = "%identity"
+7 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -202,11 +219,9 @@ Error: Signature mismatch:
        is not included in
          external id : ('a : any) ('b : any). ('a, 'b) s -> ('a, 'b) s
            = "%identity" [@@layout_poly]
-       The type (t_any, 'a) s -> (t_any, 'a) s
-       is not compatible with the type ('b, 'c) s -> ('b, 'c) s
-       Type t_any is not compatible with type 'b
-       File "<phrase_22>", lines 1-2, characters 2-65: Expected declaration
-       File "<phrase_22>", lines 4-5, characters 2-60: Actual declaration
+       The type "(t_any, 'a) s -> (t_any, 'a) s"
+       is not compatible with the type "('b, 'c) s -> ('b, 'c) s"
+       Type "t_any" is not compatible with type "'b"
 |}]
 [%%expect.type {|
 |}]
@@ -233,7 +248,9 @@ end = struct
 end
 
 [%%expect.error {|
-File "_", line 1, characters 28-30:
+Line 2, characters 28-30:
+2 |   external id : ('a : any). 'a -> 'a = "%identity"
+                                ^^
 Error: Types in an external must have a representable layout.
        The layout of 'a is any
          because of the annotation on the universal variable 'a.
@@ -250,7 +267,9 @@ end = struct
 end
 
 [%%expect.error {|
-File "_", line 3, characters 28-30:
+Line 4, characters 28-30:
+4 |   external id : ('a : any). 'a -> 'a = "%identity"
+                                ^^
 Error: Types in an external must have a representable layout.
        The layout of 'a is any
          because of the annotation on the universal variable 'a.
@@ -258,8 +277,10 @@ Error: Types in an external must have a representable layout.
          because it's the type of an argument in an external declaration.
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 12-23:
-Warning 53 [misplaced-attribute]: the layout_poly attribute cannot appear in this context
+Line 2, characters 12-23:
+2 |   external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity"
+                ^^^^^^^^^^^
+Warning 53 [misplaced-attribute]: the "layout_poly" attribute cannot appear in this context
 |}]
 [%%expect.type {|
 |}]
@@ -275,8 +296,10 @@ end
 let () = Format.printf "%f\n" (F.to_float (S.id #1.)); Format.print_flush ()
 
 [%%expect.error {|
-File "_", line 1, characters 31-32:
-Error: Unbound module F
+Line 1, characters 31-32:
+1 | let () = Format.printf "%f\n" (F.to_float (S.id #1.)); Format.print_flush ()
+                                   ^
+Error: Unbound module "F"
 |}]
 [%%expect.type {|
 |}]
@@ -284,13 +307,15 @@ Error: Unbound module F
 let () = Format.printf "%s\n" (S.id "abc")
 
 [%%expect.error {|
-File "_", line 1, characters 36-41:
-Error: This constant has type string but an expression was expected of type
-         ('a : float64)
+Line 1, characters 36-41:
+1 | let () = Format.printf "%s\n" (S.id "abc")
+                                        ^^^^^
+Error: This constant has type "string" but an expression was expected of type
+         "('a : float64)"
        The layout of string is value non_float
          because it is the primitive type string.
        But the layout of string must be a sublayout of float64
-         because of the definition of id at file "<phrase_28>", line 1, characters 2-35.
+         because of the definition of id at line 2, characters 2-35.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
@@ -305,7 +330,10 @@ end = struct
 end
 
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity"
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -317,15 +345,13 @@ Error: Signature mismatch:
          external id : ('a : any). 'a -> 'a = "%identity" [@@layout_poly]
        is not included in
          val id : ('a : any). 'a -> 'a
-       The type 'a -> 'a is not compatible with the type 'b -> 'b
+       The type "'a -> 'a" is not compatible with the type "'b -> 'b"
        The layout of 'a is any
-         because of the definition of id at file "<phrase_31>", line 1, characters 2-31.
+         because of the definition of id at line 2, characters 2-31.
        But the layout of 'a must be representable
          because it's the layout polymorphic type in an external declaration
          ([@layout_poly] forces all variables of layout 'any' to be
          representable at call sites).
-       File "<phrase_31>", line 1, characters 2-31: Expected declaration
-       File "<phrase_31>", line 3, characters 2-64: Actual declaration
 |}]
 [%%expect.type {|
 |}]
@@ -339,7 +365,10 @@ end = struct
 end
 
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   let id: ('a : any). 'a -> 'a = assert false
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val id : ('a : any). 'a -> 'a end
@@ -352,8 +381,6 @@ Error: Signature mismatch:
        is not included in
          external id : ('a : any). 'a -> 'a = "%identity" [@@layout_poly]
        The implementation is not a primitive.
-       File "<phrase_32>", line 1, characters 2-64: Expected declaration
-       File "<phrase_32>", line 3, characters 6-8: Actual declaration
 |}]
 [%%expect.type {|
 |}]
@@ -374,10 +401,12 @@ let f (type a1 : any) () =
   (module M : S with type t = a1)
 
 [%%expect.error {|
-File "_", line 3, characters 49-51:
+Line 4, characters 49-51:
+4 |     external[@layout_poly] f : ('a : any). 'a -> a1 -> 'a = "%apply"
+                                                     ^^
 Error: Types in an external must have a representable layout
        (locally-scoped type variables with layout 'any' are
-       made representable by [@layout_poly]).
+       made representable by "[@layout_poly]").
        The layout of a1 is any
          because of the annotation on the abstract type declaration for a1.
        But the layout of a1 must be representable
@@ -394,10 +423,12 @@ let f (type a2 : any) () =
   (module M : S with type t = a2)
 
 [%%expect.error {|
-File "_", line 3, characters 49-62:
+Line 4, characters 49-62:
+4 |     external[@layout_poly] f : ('a : any). 'a -> a2 t_with_any -> 'a = "%apply"
+                                                     ^^^^^^^^^^^^^
 Error: Types in an external must have a representable layout
        (locally-scoped type variables with layout 'any' are
-       made representable by [@layout_poly]).
+       made representable by "[@layout_poly]").
        The layout of a2 t_with_any is any
          because of the annotation on the abstract type declaration for a2.
        But the layout of a2 t_with_any must be representable
@@ -414,10 +445,12 @@ let f (type a3 : any) () =
   (module M : S with type t = a3)
 
 [%%expect.error {|
-File "_", line 3, characters 49-59:
+Line 4, characters 49-59:
+4 |     external[@layout_poly] f : ('a : any). 'a -> a3 M_any.t -> 'a = "%apply"
+                                                     ^^^^^^^^^^
 Error: Types in an external must have a representable layout
        (locally-scoped type variables with layout 'any' are
-       made representable by [@layout_poly]).
+       made representable by "[@layout_poly]").
        The layout of a3 M_any.t is any
          because of the annotation on the abstract type declaration for a3.
        But the layout of a3 M_any.t must be representable
@@ -440,8 +473,10 @@ let f (type a4 : any) () =
   (module M : S4 with type t = a4)
 
 [%%expect.error {|
-File "_", line 4, characters 31-43:
-Error: [@layout_poly] on this external declaration has no
+Line 5, characters 31-43:
+5 |     external[@layout_poly] f : a4 s -> a4 s = "%identity"
+                                   ^^^^^^^^^^^^
+Error: "[@layout_poly]" on this external declaration has no
        effect. Consider removing it or adding a type
        variable for it to operate on.
 |}]
@@ -458,12 +493,14 @@ end) = struct
 end
 
 [%%expect.error {|
-File "_", line 3, characters 48-51:
+Line 4, characters 48-51:
+4 |   external[@layout_poly] id : ('a : any). 'a -> A.t -> 'a = "%apply"
+                                                    ^^^
 Error: Types in an external must have a representable layout
        (locally-scoped type variables with layout 'any' are
-       made representable by [@layout_poly]).
+       made representable by "[@layout_poly]").
        The layout of A.t is any
-         because of the definition of t at file "<phrase_39>", line 1, characters 2-13.
+         because of the definition of t at line 2, characters 2-13.
        But the layout of A.t must be representable
          because it's the type of an argument in an external declaration.
 |}]
@@ -498,16 +535,20 @@ module M :
 
 external[@layout_poly] id : ('a : any). 'a -> 'a = "caml_obj_tag"
 [%%expect.error {|
-File "_", line 1, characters 0-65:
-Error: Attribute [@layout_poly] can only be used on built-in primitives.
+Line 1, characters 0-65:
+1 | external[@layout_poly] id : ('a : any). 'a -> 'a = "caml_obj_tag"
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Attribute "[@layout_poly]" can only be used on built-in primitives.
 |}]
 [%%expect.type {|
 |}]
 
 external[@layout_poly] id : ('a : any). 'a -> 'a = "caml_obj_tag" "caml_obj_tag"
 [%%expect.error {|
-File "_", line 1, characters 0-80:
-Error: Attribute [@layout_poly] can only be used on built-in primitives.
+Line 1, characters 0-80:
+1 | external[@layout_poly] id : ('a : any). 'a -> 'a = "caml_obj_tag" "caml_obj_tag"
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Attribute "[@layout_poly]" can only be used on built-in primitives.
 |}]
 [%%expect.type {|
 |}]
@@ -519,9 +560,11 @@ external[@layout_poly] id : ('a : any) ('b : any). 'a -> 'b = "%identity"
 let f (x: float#): int64_u = id x
 
 [%%expect.error {|
-File "_", line 1, characters 32-33:
-Error: The value x has type float# but an expression was expected of type
-         ('a : bits64)
+Line 1, characters 32-33:
+1 | let f (x: float#): int64_u = id x
+                                    ^
+Error: The value "x" has type "float#" but an expression was expected of type
+         "('a : bits64)"
        The layout of float# is float64
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a sublayout of bits64
@@ -539,9 +582,11 @@ Error: The value x has type float# but an expression was expected of type
 external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity" [@@unboxed]
 
 [%%expect.error {|
-File "_", line 1, characters 40-42:
+Line 1, characters 40-42:
+1 | external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity" [@@unboxed]
+                                            ^^
 Error: Don't know how to unbox this type.
-       Only float, int8, int16, int32, int64, nativeint, vector primitives, and
+       Only "float", "int8", "int16", "int32", "int64", "nativeint", vector primitives, and
        the corresponding unboxed types can be marked unboxed.
 |}]
 [%%expect.type {|
@@ -550,8 +595,10 @@ Error: Don't know how to unbox this type.
 external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity" [@@untagged]
 
 [%%expect.error {|
-File "_", line 1, characters 40-42:
-Error: Don't know how to untag this type. Only int, and
+Line 1, characters 40-42:
+1 | external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity" [@@untagged]
+                                            ^^
+Error: Don't know how to untag this type. Only "int", and
        other immediate types can be untagged.
 |}]
 [%%expect.type {|
@@ -560,8 +607,10 @@ Error: Don't know how to untag this type. Only int, and
 external[@layout_poly] id : ('a : any). 'a -> 'a =
   "%identity" "%identity" "float"
 [%%expect.error {|
-File "_", line 1, characters 0-33:
-Error: Cannot use float in conjunction with types of non-value layouts.
+Lines 1-2, characters 0-33:
+1 | external[@layout_poly] id : ('a : any). 'a -> 'a =
+2 |   "%identity" "%identity" "float"
+Error: Cannot use "float" in conjunction with types of non-value layouts.
 |}]
 [%%expect.type {|
 |}]
@@ -596,14 +645,18 @@ type ('a : value_or_null) value = 'a
 external[@layout_poly] id : ('a : any). 'a value -> 'a value = "%identity"
 
 [%%expect.error {|
-File "_", line 1, characters 28-60:
+Line 1, characters 28-60:
+1 | external[@layout_poly] id : ('a : any). 'a value -> 'a value = "%identity"
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The universal type variable 'a was declared to have kind any.
        But it was inferred to have kind value_or_null
-         because of the definition of value at file "<phrase_56>", line 1, characters 0-36.
+         because of the definition of value at line 1, characters 0-36.
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 10-21:
-Warning 53 [misplaced-attribute]: the layout_poly attribute cannot appear in this context
+Line 1, characters 10-21:
+1 | external[@layout_poly] id : ('a : any). 'a value -> 'a value = "%identity"
+              ^^^^^^^^^^^
+Warning 53 [misplaced-attribute]: the "layout_poly" attribute cannot appear in this context
 |}]
 [%%expect.type {|
 |}]
@@ -626,9 +679,11 @@ val f : unit -> int32_u M_any.t r
 type ('a : any mod separable) t = 'a array
 external id : ('a : any mod separable). 'a t -> int = "%array_length"
 [%%expect.error {|
-File "_", line 1, characters 14-51:
-Error: The primitive %array_length doesn't work well with type variables of
-       layout any. Consider using [@layout_poly].
+Line 1, characters 14-51:
+1 | external id : ('a : any mod separable). 'a t -> int = "%array_length"
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The primitive "%array_length" doesn't work well with type variables of
+       layout any. Consider using "[@layout_poly]".
 |}]
 let id' x = id x
 
@@ -656,7 +711,9 @@ val id' : ('a : any separable). 'a t -> int
 
 external[@layout_poly] dup : ('a : any). 'a -> 'a = "%obj_dup"
 [%%expect.error {|
-File "_", line 1, characters 29-49:
+Line 1, characters 29-49:
+1 | external[@layout_poly] dup : ('a : any). 'a -> 'a = "%obj_dup"
+                                 ^^^^^^^^^^^^^^^^^^^^
 Error: The primitive [%obj_dup] is used in an invalid declaration.
        The declaration contains argument/return types with the wrong layout.
 Hint: This was expected to be a value-only primitive. You might've
@@ -667,7 +724,9 @@ Hint: This was expected to be a value-only primitive. You might've
 
 external dup : float# -> float# = "%obj_dup"
 [%%expect.error {|
-File "_", line 1, characters 15-31:
+Line 1, characters 15-31:
+1 | external dup : float# -> float# = "%obj_dup"
+                   ^^^^^^^^^^^^^^^^
 Error: The primitive [%obj_dup] is used in an invalid declaration.
        The declaration contains argument/return types with the wrong layout.
 Hint: This was expected to be a value-only primitive. You might've
@@ -683,8 +742,10 @@ type ('a : any) t = 'a
 
 external[@layout_poly] id : 'a t -> 'a t = "%identity"
 [%%expect.error {|
-File "_", line 1, characters 28-40:
-Error: [@layout_poly] on this external declaration has no
+Line 1, characters 28-40:
+1 | external[@layout_poly] id : 'a t -> 'a t = "%identity"
+                                ^^^^^^^^^^^^
+Error: "[@layout_poly]" on this external declaration has no
        effect. Consider removing it or adding a type
        variable for it to operate on.
 |}]
@@ -693,20 +754,22 @@ Error: [@layout_poly] on this external declaration has no
    quantification *)
 let idf : ('a : float64). 'a -> 'a = id
 [%%expect.error {|
-File "_", line 1, characters 37-39:
-Error: The value id has type 'b t/2 -> int
-       but an expression was expected of type 'a -> 'a
-       Type 'b t/2 = 'b array is not compatible with type 'a
+Line 1, characters 37-39:
+1 | let idf : ('a : float64). 'a -> 'a = id
+                                         ^^
+Error: The value "id" has type "'b t/2 -> int"
+       but an expression was expected of type "'a -> 'a"
+       Type "'b t/2" = "'b array" is not compatible with type "'a"
        The layout of 'a t/2 is value non_float
          because it is the primitive value type array.
        But the layout of 'a t/2 must be a sublayout of float64
          because of the annotation on the universal variable 'a.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-       File "<phrase_72>", line 1, characters 0-22:
-         Definition of type t/1
-       File "<phrase_63>", line 1, characters 0-42:
-         Definition of type t/2
+       Line 1, characters 0-22:
+         Definition of type "t/1"
+       Line 1, characters 0-42:
+         Definition of type "t/2"
 |}]
 [%%expect.type {|
 |}]
@@ -767,11 +830,13 @@ val succeeds : int
 let fails = restricted [| fun () -> "no" |]
 
 [%%expect.error {|
-File "_", line 1, characters 26-40:
-Error: 
+Line 1, characters 26-40:
+1 | let fails = restricted [| fun () -> "no" |]
+                              ^^^^^^^^^^^^^^
+Error:
        The kind of 'a -> 'b is value non_float mod aliased immutable
          because it's a function type.
-       But the kind of 'a -> 'b must be a subkind of 
+       But the kind of 'a -> 'b must be a subkind of
            value_maybe_null mod portable contended
          because it's the layout polymorphic type in an external declaration
          ([@layout_poly] forces all variables of layout 'any' to be

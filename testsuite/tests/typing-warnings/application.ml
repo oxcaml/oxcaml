@@ -16,7 +16,9 @@ let _ = Array.get;;
 
 let _ = Array.get [||];;
 [%%expect.warn {|
-File "_", line 1, characters 8-22:
+Line 1, characters 8-22:
+1 | let _ = Array.get [||];;
+            ^^^^^^^^^^^^^^
 Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
 |}]
@@ -30,7 +32,9 @@ let () = ignore Array.get;;
 
 let () = ignore (Array.get [||]);;
 [%%expect.warn {|
-File "_", line 1, characters 16-32:
+Line 1, characters 16-32:
+1 | let () = ignore (Array.get [||]);;
+                    ^^^^^^^^^^^^^^^^
 Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
 |}]
@@ -45,7 +49,9 @@ let _ = if true then Array.get else (fun _ _ -> 12);;
 
 let _ = if true then Array.get [||] else (fun _ -> 12);;
 [%%expect.warn {|
-File "_", line 1, characters 21-35:
+Line 1, characters 21-35:
+1 | let _ = if true then Array.get [||] else (fun _ -> 12);;
+                         ^^^^^^^^^^^^^^
 Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
 |}]
@@ -62,8 +68,10 @@ type t = {r: int -> int -> int}
 
 let f x = let _ = x.r in ();;
 [%%expect.warn {|
-File "_", line 1, characters 4-5:
-Warning 32 [unused-value-declaration]: unused value f.
+Line 1, characters 4-5:
+1 | let f x = let _ = x.r in ();;
+        ^
+Warning 32 [unused-value-declaration]: unused value "f".
 |}]
 [%%expect.type {|
 val f : t -> unit
@@ -71,11 +79,16 @@ val f : t -> unit
 
 let f x = let _ = x.r 1 in ();;
 [%%expect.warn {|
-File "_", line 1, characters 18-23:
+Line 1, characters 18-23:
+1 | let f x = let _ = x.r 1 in ();;
+                      ^^^^^
 Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
-File "_", line 1, characters 4-5:
-Warning 32 [unused-value-declaration]: unused value f.
+
+Line 1, characters 4-5:
+1 | let f x = let _ = x.r 1 in ();;
+        ^
+Warning 32 [unused-value-declaration]: unused value "f".
 |}]
 [%%expect.type {|
 val f : t -> unit
@@ -85,7 +98,9 @@ let f a b = a + b;;
 match f 42 with
 | _ -> ();;
 [%%expect.warn {|
-File "_", line 1, characters 6-10:
+Line 1, characters 6-10:
+1 | match f 42 with
+          ^^^^
 Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
 |}]
@@ -98,7 +113,9 @@ match f 42 with
 | _ -> ()
 | exception _ -> ();;
 [%%expect.warn {|
-File "_", line 1, characters 6-10:
+Line 1, characters 6-10:
+1 | match f 42 with
+          ^^^^
 Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
 |}]
@@ -123,7 +140,9 @@ match (f 42 : _) with
 
 let _ = (raise Exit) 3;;
 [%%expect.warn {|
-File "_", line 1, characters 21-22:
+Line 1, characters 21-22:
+1 | let _ = (raise Exit) 3;;
+                         ^
 Warning 20 [ignored-extra-argument]: this argument will not be used by the function.
 |}]
 [%%expect.output {|
@@ -141,9 +160,11 @@ val f : int -> int -> int
 let g x = x + 1
 let _ = g (f 1);;
 [%%expect.error {|
-File "_", line 1, characters 10-15:
-Error: This expression has type int -> int
-       but an expression was expected of type int
+Line 1, characters 10-15:
+1 | let _ = g (f 1);;
+              ^^^^^
+Error: This expression has type "int -> int"
+       but an expression was expected of type "int"
 Hint: This function application is partial, maybe some arguments are missing.
 |}]
 [%%expect.type {|

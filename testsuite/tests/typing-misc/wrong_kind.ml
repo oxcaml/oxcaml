@@ -51,9 +51,11 @@ let () =
   match Constr.get () with
   | A | B | C -> ();;
 [%%expect.error {|
-File "_", line 2, characters 4-5:
+Line 3, characters 4-5:
+3 |   | A | B | C -> ();;
+        ^
 Error: This pattern should not be a constructor, the expected type is
-       'a -> Constr.t
+       "'a -> Constr.t"
 |}]
 [%%expect.type {|
 |}]
@@ -62,9 +64,11 @@ let () =
   match Record.get () with
   | { a; _ } -> ();;
 [%%expect.error {|
-File "_", line 2, characters 4-12:
+Line 3, characters 4-12:
+3 |   | { a; _ } -> ();;
+        ^^^^^^^^
 Error: This pattern should not be a record, the expected type is
-       'a -> Record.t
+       "'a -> Record.t"
 |}]
 [%%expect.type {|
 |}]
@@ -73,9 +77,11 @@ let () =
   match Bool.get () with
   | true -> ();;
 [%%expect.error {|
-File "_", line 2, characters 4-8:
+Line 3, characters 4-8:
+3 |   | true -> ();;
+        ^^^^
 Error: This pattern should not be a boolean literal, the expected type is
-       'a -> Bool.t
+       "'a -> Bool.t"
 |}]
 [%%expect.type {|
 |}]
@@ -84,9 +90,11 @@ let () =
   match Bool.get () with
   | false -> ();;
 [%%expect.error {|
-File "_", line 2, characters 4-9:
+Line 3, characters 4-9:
+3 |   | false -> ();;
+        ^^^^^
 Error: This pattern should not be a boolean literal, the expected type is
-       'a -> Bool.t
+       "'a -> Bool.t"
 |}]
 [%%expect.type {|
 |}]
@@ -95,9 +103,11 @@ let () =
   match List.get () with
   | [] -> ();;
 [%%expect.error {|
-File "_", line 2, characters 4-6:
+Line 3, characters 4-6:
+3 |   | [] -> ();;
+        ^^
 Error: This pattern should not be a list literal, the expected type is
-       'a -> 'b List.t
+       "'a -> 'b List.t"
 |}]
 [%%expect.type {|
 |}]
@@ -106,9 +116,11 @@ let () =
   match List.get () with
   | _ :: _ -> ();;
 [%%expect.error {|
-File "_", line 2, characters 4-10:
+Line 3, characters 4-10:
+3 |   | _ :: _ -> ();;
+        ^^^^^^
 Error: This pattern should not be a list literal, the expected type is
-       'a -> 'b List.t
+       "'a -> 'b List.t"
 |}]
 [%%expect.type {|
 |}]
@@ -117,72 +129,88 @@ let () =
   match Unit.get () with
   | () -> ();;
 [%%expect.error {|
-File "_", line 2, characters 4-6:
+Line 3, characters 4-6:
+3 |   | () -> ();;
+        ^^
 Error: This pattern should not be a unit literal, the expected type is
-       'a -> Unit.t
+       "'a -> Unit.t"
 |}]
 [%%expect.type {|
 |}]
 
 let () = Constr.put A;;
 [%%expect.error {|
-File "_", line 1, characters 20-21:
+Line 1, characters 20-21:
+1 | let () = Constr.put A;;
+                        ^
 Error: This expression should not be a constructor, the expected type is
-       unit -> Constr.t
+       "unit -> Constr.t"
 |}]
 [%%expect.type {|
 |}]
 
 let () = Record.put { a = 0; b = 0; c = 0 };;
 [%%expect.error {|
-File "_", line 1, characters 20-43:
+Line 1, characters 20-43:
+1 | let () = Record.put { a = 0; b = 0; c = 0 };;
+                        ^^^^^^^^^^^^^^^^^^^^^^^
 Error: This expression should not be a record, the expected type is
-       unit -> Record.t
+       "unit -> Record.t"
 |}]
 [%%expect.type {|
 |}]
 
 let () = Bool.put true;;
 [%%expect.error {|
-File "_", line 1, characters 18-22:
+Line 1, characters 18-22:
+1 | let () = Bool.put true;;
+                      ^^^^
 Error: This expression should not be a boolean literal, the expected type is
-       unit -> Bool.t
+       "unit -> Bool.t"
 |}]
 [%%expect.type {|
 |}]
 
 let () = Bool.put false;;
 [%%expect.error {|
-File "_", line 1, characters 18-23:
+Line 1, characters 18-23:
+1 | let () = Bool.put false;;
+                      ^^^^^
 Error: This expression should not be a boolean literal, the expected type is
-       unit -> Bool.t
+       "unit -> Bool.t"
 |}]
 [%%expect.type {|
 |}]
 
 let () = List.put [];;
 [%%expect.error {|
-File "_", line 1, characters 18-20:
+Line 1, characters 18-20:
+1 | let () = List.put [];;
+                      ^^
 Error: This expression should not be a list literal, the expected type is
-       unit -> int List.t
+       "unit -> int List.t"
 |}]
 [%%expect.type {|
 |}]
 
 let () = List.put (1 :: 2);;
 [%%expect.error {|
-File "_", line 1, characters 18-26:
+Line 1, characters 18-26:
+1 | let () = List.put (1 :: 2);;
+                      ^^^^^^^^
 Error: This expression should not be a list literal, the expected type is
-       unit -> int List.t
+       "unit -> int List.t"
 |}]
 [%%expect.type {|
 |}]
 
 let () = Unit.put ();;
 [%%expect.error {|
-File "_", line 1, characters 18-20:
+Line 1, characters 18-20:
+1 | let () = Unit.put ();;
+                      ^^
 Error: This expression should not be a unit literal, the expected type is
-       unit -> Unit.t
+       "unit -> Unit.t"
 |}]
 [%%expect.type {|
 |}]
@@ -190,8 +218,10 @@ Error: This expression should not be a unit literal, the expected type is
 let () =
   ignore ((Record.get ()).a);;
 [%%expect.error {|
-File "_", line 1, characters 10-25:
-Error: This expression has type 'a -> Record.t which is not a record type.
+Line 2, characters 10-25:
+2 |   ignore ((Record.get ()).a);;
+              ^^^^^^^^^^^^^^^
+Error: This expression has type "'a -> Record.t" which is not a record type.
 |}]
 [%%expect.type {|
 |}]
@@ -199,8 +229,10 @@ Error: This expression has type 'a -> Record.t which is not a record type.
 let () =
   (Record.get ()).a <- 5;;
 [%%expect.error {|
-File "_", line 1, characters 2-17:
-Error: This expression has type 'a -> Record.t which is not a record type.
+Line 2, characters 2-17:
+2 |   (Record.get ()).a <- 5;;
+      ^^^^^^^^^^^^^^^
+Error: This expression has type "'a -> Record.t" which is not a record type.
 |}]
 [%%expect.type {|
 |}]
@@ -208,8 +240,10 @@ Error: This expression has type 'a -> Record.t which is not a record type.
 let () =
   ignore { (Record.get ()) with a = 5 };;
 [%%expect.error {|
-File "_", line 1, characters 9-39:
-Error: This expression has type 'a -> Record.t which is not a record type.
+Line 2, characters 9-39:
+2 |   ignore { (Record.get ()) with a = 5 };;
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This expression has type "'a -> Record.t" which is not a record type.
 |}]
 [%%expect.type {|
 |}]
@@ -217,9 +251,11 @@ Error: This expression has type 'a -> Record.t which is not a record type.
 let foo x =
   Record.put { x with a = 5 };;
 [%%expect.error {|
-File "_", line 1, characters 13-29:
+Line 2, characters 13-29:
+2 |   Record.put { x with a = 5 };;
+                 ^^^^^^^^^^^^^^^^
 Error: This expression should not be a record, the expected type is
-       unit -> Record.t
+       "unit -> Record.t"
 |}]
 [%%expect.type {|
 |}]

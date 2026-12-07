@@ -46,9 +46,11 @@ let f () =
       Printf.printf "%i\n" value
     )
 [%%expect.warn {|
-File "_", lines 4-5, characters 8-18:
+Lines 5-6, characters 8-18:
+5 | ........match abc with
+6 |         | A _ -> 1
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: C ()
+  Here is an example of a case that is not matched: "C ()"
 |}]
 [%%expect.type {|
 |}]
@@ -56,18 +58,32 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 type nothing = |
 type 'b t = A | B of 'b | C
 [%%expect.error {|
-File "_", line 1, characters 0-27:
-Error: Illegal shadowing of included type t/2 by t/1.
-File "_", line 1, characters 0-51:
-  Type t/2 came from this include.
-File "_", lines 1-7, characters 0-3:
-  The module Runner has no valid type if t/2 is shadowed.
+Line 1, characters 0-27:
+1 | type 'b t = A | B of 'b | C
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Illegal shadowing of included type "t/2" by "t/1".
+Line 1, characters 0-51:
+1 | type ('a, 'b, 'c) t = | A of 'a | B of 'b | C of 'c
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Type "t/2" came from this include.
+Lines 1-8, characters 0-3:
+1 | module Runner : sig
+2 |   val ac : f:((unit, _, unit) t -> unit) -> unit
+3 | end = struct
+4 |   let ac ~f =
+5 |     f (A ());
+6 |     f (C ());
+7 |   ;;
+8 | end
+  The module "Runner" has no valid type if "t/2" is shadowed.
 |}]
 let g (x:nothing t) = match x with A -> ()
 [%%expect.warn {|
-File "_", line 1, characters 22-42:
+Line 1, characters 22-42:
+1 | let g (x:nothing t) = match x with A -> ()
+                          ^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: C
+  Here is an example of a case that is not matched: "C"
 |}]
 [%%expect.type {|
 |}]

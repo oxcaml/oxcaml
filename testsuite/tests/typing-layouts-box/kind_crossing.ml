@@ -35,7 +35,10 @@ end = struct
   type t : immediate box
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type t : immediate box
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t : immediate box end
@@ -46,12 +49,10 @@ Error: Signature mismatch:
        is not included in
          type t : immediate box mod contended
        The kind of the first is immediate box
-         because of the definition of t at file "<phrase_2>", line 3, characters 2-24.
-       But the kind of the first must be a subkind of 
+         because of the definition of t at line 4, characters 2-24.
+       But the kind of the first must be a subkind of
            immediate box mod contended
-         because of the definition of t at file "<phrase_2>", line 1, characters 2-38.
-       File "<phrase_2>", line 1, characters 2-38: Expected declaration
-       File "<phrase_2>", line 3, characters 2-24: Actual declaration
+         because of the definition of t at line 2, characters 2-38.
 |}]
 [%%expect.type {|
 |}]
@@ -62,7 +63,10 @@ end = struct
   type t : immediate box
 end
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type t : immediate box
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t : immediate box end
@@ -73,12 +77,10 @@ Error: Signature mismatch:
        is not included in
          type t : immediate box mod external_
        The kind of the first is immediate box
-         because of the definition of t at file "<phrase_3>", line 3, characters 2-24.
-       But the kind of the first must be a subkind of 
+         because of the definition of t at line 4, characters 2-24.
+       But the kind of the first must be a subkind of
            immediate box mod external_
-         because of the definition of t at file "<phrase_3>", line 1, characters 2-38.
-       File "<phrase_3>", line 1, characters 2-38: Expected declaration
-       File "<phrase_3>", line 3, characters 2-24: Actual declaration
+         because of the definition of t at line 2, characters 2-38.
 |}]
 [%%expect.type {|
 |}]
@@ -127,8 +129,10 @@ let cross (x : t @ nonportable) : _ @ portable = x
 type u : value box
 let no_cross (x : u @ nonportable) : _ @ portable = x
 [%%expect.error {|
-File "_", line 1, characters 52-53:
-Error: This value is nonportable but is expected to be portable.
+Line 1, characters 52-53:
+1 | let no_cross (x : u @ nonportable) : _ @ portable = x
+                                                        ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -137,12 +141,18 @@ Error: This value is nonportable but is expected to be portable.
 
 type 'a t : (immutable_data with 'a) box
 [%%expect.error {|
-File "_", line 1, characters 0-40:
-Error: Illegal shadowing of included type t/2 by t/1.
-File "_", line 1, characters 0-22:
-  Type t/2 came from this include.
-File "_", line 1, characters 4-9:
-  The value cross has no valid type if t/2 is shadowed.
+Line 1, characters 0-40:
+1 | type 'a t : (immutable_data with 'a) box
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Illegal shadowing of included type "t/2" by "t/1".
+Line 1, characters 0-22:
+1 | type t : immediate box
+    ^^^^^^^^^^^^^^^^^^^^^^
+  Type "t/2" came from this include.
+Line 1, characters 4-9:
+1 | let cross (x : t @ nonportable) : _ @ portable = x
+        ^^^^^
+  The value "cross" has no valid type if "t/2" is shadowed.
 |}]
 [%%expect.type {|
 |}]

@@ -151,10 +151,12 @@ type ('a, 'b, 'c) s4 = <[$'a list -> $'b option -> $'c]> expr;;
 
 type ('a, 'b) s5 = <[$'a -> [`A of 'b]]> expr;;
 [%%expect.error {|
-File "_", line 1, characters 35-37:
-Error: Type variable 'b is used inside a quotation (<[ ... ]>),
+Line 1, characters 35-37:
+1 | type ('a, 'b) s5 = <[$'a -> [`A of 'b]]> expr;;
+                                       ^^
+Error: Type variable "'b" is used inside a quotation (<[ ... ]>),
        it already occurs outside any quotations.
-       Hint: Consider using $'b.
+       Hint: Consider using "$'b".
 |}]
 [%%expect.type {|
 |}];;
@@ -165,9 +167,11 @@ type s6 = <[string -> bool -> [`A | `B of string]]> expr;;
 
 type s7 = $(int -> int);;
 [%%expect.error {|
-File "_", line 1, characters 10-23:
+Line 1, characters 10-23:
+1 | type s7 = $(int -> int);;
+              ^^^^^^^^^^^^^
 Error: Splices ($) are not allowed in the initial stage,
-       as encountered at file "<phrase_38>", line 1, characters 10-23.
+       as encountered at line 1, characters 10-23.
        Did you forget to insert a quotation?
 |}]
 [%%expect.type {|
@@ -179,19 +183,23 @@ type 'a t1 = 'a expr;;
 
 type 'a t2 = <['a]> expr;;
 [%%expect.error {|
-File "_", line 1, characters 15-17:
-Error: Type variable 'a is used inside a quotation (<[ ... ]>),
+Line 1, characters 15-17:
+1 | type 'a t2 = <['a]> expr;;
+                   ^^
+Error: Type variable "'a" is used inside a quotation (<[ ... ]>),
        it already occurs outside any quotations.
-       Hint: Consider using $'a.
+       Hint: Consider using "$'a".
 |}]
 [%%expect.type {|
 |}];;
 
 type 'a t3 = $'a -> $'a -> 'a expr;;
 [%%expect.error {|
-File "_", line 1, characters 13-16:
+Line 1, characters 13-16:
+1 | type 'a t3 = $'a -> $'a -> 'a expr;;
+                 ^^^
 Error: Splices ($) are not allowed in the initial stage,
-       as encountered at file "<phrase_41>", line 1, characters 13-16.
+       as encountered at line 1, characters 13-16.
        Did you forget to insert a quotation?
 |}]
 [%%expect.type {|
@@ -199,9 +207,11 @@ Error: Splices ($) are not allowed in the initial stage,
 
 type 'a t4 = $'a -> $'a;;
 [%%expect.error {|
-File "_", line 1, characters 13-16:
+Line 1, characters 13-16:
+1 | type 'a t4 = $'a -> $'a;;
+                 ^^^
 Error: Splices ($) are not allowed in the initial stage,
-       as encountered at file "<phrase_42>", line 1, characters 13-16.
+       as encountered at line 1, characters 13-16.
        Did you forget to insert a quotation?
 |}]
 [%%expect.type {|
@@ -209,20 +219,23 @@ Error: Splices ($) are not allowed in the initial stage,
 
 let p x = <[x]>;;
 [%%expect.error {|
-File "_", line 1, characters 12-13:
-Error: Identifier x is used at file "<phrase_43>", line 1, characters 12-13,
+Line 1, characters 12-13:
+1 | let p x = <[x]>;;
+                ^
+Error: Identifier "x" is used at line 1, characters 12-13,
        inside a quotation (<[ ... ]>);
-       it is introduced at file "<phrase_43>", line 1, characters 6-7,
-       outside any quotations.
+       it is introduced at line 1, characters 6-7, outside any quotations.
 |}]
 [%%expect.type {|
 |}];;
 
 let f (x : $'a) = x
 [%%expect.error {|
-File "_", line 1, characters 11-14:
+Line 1, characters 11-14:
+1 | let f (x : $'a) = x
+               ^^^
 Error: Splices ($) are not allowed in the initial stage,
-       as encountered at file "<phrase_44>", line 1, characters 11-14.
+       as encountered at line 1, characters 11-14.
        Did you forget to insert a quotation?
 |}]
 [%%expect.type {|
@@ -234,20 +247,24 @@ let foo1 (x: 'a) = <[fun (y : $'a) -> 1]>;;
 
 let foo2 (x: 'a) = <[fun (y : 'a) -> 1]>;;
 [%%expect.error {|
-File "_", line 1, characters 30-32:
-Error: Type variable 'a is used inside a quotation (<[ ... ]>),
+Line 1, characters 30-32:
+1 | let foo2 (x: 'a) = <[fun (y : 'a) -> 1]>;;
+                                  ^^
+Error: Type variable "'a" is used inside a quotation (<[ ... ]>),
        it already occurs outside any quotations.
-       Hint: Consider using $'a.
+       Hint: Consider using "$'a".
 |}]
 [%%expect.type {|
 |}];;
 
 let foo3 (x: 'a) = <[fun (y : <['a]>) -> 1]>;;
 [%%expect.error {|
-File "_", line 1, characters 32-34:
-Error: Type variable 'a is used inside 2 layers of quotation (<[ ... ]>),
+Line 1, characters 32-34:
+1 | let foo3 (x: 'a) = <[fun (y : <['a]>) -> 1]>;;
+                                    ^^
+Error: Type variable "'a" is used inside 2 layers of quotation (<[ ... ]>),
        it already occurs outside any quotations.
-       Hint: Consider using $($'a).
+       Hint: Consider using "$($'a)".
 |}]
 [%%expect.type {|
 |}];;
@@ -262,11 +279,12 @@ let foo5 (x: <['a]> expr) = <[fun (y : 'a) -> ($x, y)]>;;
 
 let foo6 (type a) (type b) x = <[fun (y : a) -> y]>;;
 [%%expect.error {|
-File "_", line 1, characters 42-43:
-Error: Identifier a is used at file "<phrase_50>", line 1, characters 42-43,
+Line 1, characters 42-43:
+1 | let foo6 (type a) (type b) x = <[fun (y : a) -> y]>;;
+                                              ^
+Error: Identifier "a" is used at line 1, characters 42-43,
        inside a quotation (<[ ... ]>);
-       it is introduced at file "<phrase_50>", line 1, characters 15-16,
-       outside any quotations.
+       it is introduced at line 1, characters 15-16, outside any quotations.
 |}]
 [%%expect.type {|
 |}];;
@@ -277,9 +295,11 @@ let foo7 (type a) (type b) x = <[fun (y : $a) -> y]>;;
 
 let foo7' = (fun (type a) (type b) x -> <[fun (y : $a) -> y]>) 42;;
 [%%expect.error {|
-File "_", line 1, characters 4-9:
-Error: The type of this expression, <[$('_a) -> $('_a)]> expr,
-       contains the non-generalizable type variable(s): '_a.
+Line 1, characters 4-9:
+1 | let foo7' = (fun (type a) (type b) x -> <[fun (y : $a) -> y]>) 42;;
+        ^^^^^
+Error: The type of this expression, "<[$('_a) -> $('_a)]> expr",
+       contains the non-generalizable type variable(s): "'_a".
        (see manual section 6.1.2)
 |}]
 [%%expect.type {|
@@ -291,8 +311,10 @@ let foo7'' () = (fun (type a) (type b) x -> <[fun (y : $a) -> y]>) 42;;
 
 let foo8 (type a) (type b) x = <[fun ((p, q) : $a * $b) -> ($x, (p, q))]> <["foo"]>;;
 [%%expect.error {|
-File "_", line 1, characters 31-73:
-Error: This expression has type <[$(a) * $(b) -> 'a * ($(a) * $(b))]> expr
+Line 1, characters 31-73:
+1 | let foo8 (type a) (type b) x = <[fun ((p, q) : $a * $b) -> ($x, (p, q))]> <["foo"]>;;
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This expression has type "<[$(a) * $(b) -> 'a * ($(a) * $(b))]> expr"
        This is not a function; it cannot be applied.
 |}]
 [%%expect.type {|
@@ -300,10 +322,12 @@ Error: This expression has type <[$(a) * $(b) -> 'a * ($(a) * $(b))]> expr
 
 (<[fun (y : 'a) -> 1]>, fun (x : 'a) -> ())
 [%%expect.error {|
-File "_", line 1, characters 33-35:
-Error: Type variable 'a is used outside any quotations,
+Line 1, characters 33-35:
+1 | (<[fun (y : 'a) -> 1]>, fun (x : 'a) -> ())
+                                     ^^
+Error: Type variable "'a" is used outside any quotations,
        it already occurs inside a quotation (<[ ... ]>).
-       Hint: Consider using <['a]>.
+       Hint: Consider using "<['a]>".
 |}]
 [%%expect.type {|
 |}];;
@@ -316,11 +340,13 @@ type t4 = A | B;;
 
 <[A]>;;
 [%%expect.error {|
-File "_", line 1, characters 2-3:
-Error: Constructor A used at file "<phrase_58>", line 1, characters 2-3
+Line 1, characters 2-3:
+1 | <[A]>;;
+      ^
+Error: Constructor "A" used at line 1, characters 2-3
        cannot be used in this context;
-       A is not defined inside a quotation (<[ ... ]>).
-Hint: Constructor A is defined outside any quotations.
+       "A" is not defined inside a quotation (<[ ... ]>).
+Hint: Constructor "A" is defined outside any quotations.
 |}]
 [%%expect.type {|
 |}];;
@@ -329,11 +355,12 @@ type t5 = int;;
 
 type s = <[t5#]>;;
 [%%expect.error {|
-File "_", line 1, characters 11-14:
-Error: Identifier t5 is used at file "<phrase_60>", line 1, characters 11-14,
+Line 1, characters 11-14:
+1 | type s = <[t5#]>;;
+               ^^^
+Error: Identifier "t5" is used at line 1, characters 11-14,
        inside a quotation (<[ ... ]>);
-       it is introduced at file "<phrase_59>", line 1, characters 0-13,
-       outside any quotations.
+       it is introduced at line 1, characters 0-13, outside any quotations.
 |}]
 [%%expect.type {|
 |}];;
@@ -344,10 +371,12 @@ type 'a t_param_well_staged = A of 'a expr
 
 type 'a t_param_ill_staged = A of <['a]> expr
 [%%expect.error {|
-File "_", line 1, characters 36-38:
-Error: Type variable 'a is used inside a quotation (<[ ... ]>),
+Line 1, characters 36-38:
+1 | type 'a t_param_ill_staged = A of <['a]> expr
+                                        ^^
+Error: Type variable "'a" is used inside a quotation (<[ ... ]>),
        it already occurs outside any quotations.
-       Hint: Consider using $'a.
+       Hint: Consider using "$'a".
 |}]
 [%%expect.type {|
 |}];;
@@ -384,8 +413,10 @@ type _ t_param_re_staged_gadt =
 
 let bar (f : <[int -> int]>) = f 42;;
 [%%expect.error {|
-File "_", line 1, characters 31-32:
-Error: This expression has type <[int -> int]>
+Line 1, characters 31-32:
+1 | let bar (f : <[int -> int]>) = f 42;;
+                                   ^
+Error: This expression has type "<[int -> int]>"
        This is not a function; it cannot be applied.
 |}]
 [%%expect.type {|
@@ -434,10 +465,12 @@ fun (x: <[<[<[$($($'a))]>]>]>) -> (x: 'a);;
 
 fun (x: <[<[<[$($'a)]>]>]>) -> (x: 'a);;
 [%%expect.error {|
-File "_", line 1, characters 35-37:
-Error: Type variable 'a is used outside any quotations,
+Line 1, characters 35-37:
+1 | fun (x: <[<[<[$($'a)]>]>]>) -> (x: 'a);;
+                                       ^^
+Error: Type variable "'a" is used outside any quotations,
        it already occurs inside a quotation (<[ ... ]>).
-       Hint: Consider using <['a]>.
+       Hint: Consider using "<['a]>".
 |}]
 [%%expect.type {|
 |}];;

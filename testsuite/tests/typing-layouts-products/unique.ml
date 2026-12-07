@@ -42,10 +42,14 @@ let () =
   unique_use t.#x;
   unique_use t.#x
 [%%expect.error {|
-File "_", line 3, characters 13-17:
+Line 4, characters 13-17:
+4 |   unique_use t.#x
+                 ^^^^
 Error: This value is used here, but it has already been used as unique at:
-File "_", line 2, characters 13-17:
-  
+Line 3, characters 13-17:
+3 |   unique_use t.#x;
+                 ^^^^
+
 |}]
 [%%expect.type {|
 |}]
@@ -55,10 +59,14 @@ let () =
   unique_use x;
   unique_use x
 [%%expect.error {|
-File "_", line 3, characters 13-14:
+Line 4, characters 13-14:
+4 |   unique_use x
+                 ^
 Error: This value is used here, but it has already been used as unique at:
-File "_", line 2, characters 13-14:
-  
+Line 3, characters 13-14:
+3 |   unique_use x;
+                 ^
+
 |}]
 [%%expect.type {|
 |}]
@@ -79,10 +87,14 @@ let () =
   let t = #{ t with y = "fresh" } in
   unique_use t.#x
 [%%expect.error {|
-File "_", line 3, characters 13-14:
+Line 4, characters 13-14:
+4 |   let t = #{ t with y = "fresh" } in
+                 ^
 Error: This value is used here, but it has already been used as unique at:
-File "_", line 2, characters 13-17:
-  
+Line 3, characters 13-17:
+3 |   unique_use t.#x;
+                 ^^^^
+
 |}]
 [%%expect.type {|
 |}]
@@ -93,11 +105,15 @@ let () =
   let _ = #{ t with y = "fresh" } in
   ()
 [%%expect.error {|
-File "_", line 3, characters 13-14:
+Line 4, characters 13-14:
+4 |   let _ = #{ t with y = "fresh" } in
+                 ^
 Error: This value is used here,
        but it is part of a value that has already been used as unique at:
-File "_", line 2, characters 14-15:
-  
+Line 3, characters 14-15:
+3 |   unique_use2 t;
+                  ^
+
 |}]
 [%%expect.type {|
 |}]
@@ -136,11 +152,15 @@ let () =
   let t = #{ t with y = "fresh" } in
   unique_use2 t
 [%%expect.error {|
-File "_", line 3, characters 13-14:
+Line 4, characters 13-14:
+4 |   let t = #{ t with y = "fresh" } in
+                 ^
 Error: This value is used here,
        but it is part of a value that has already been used as unique at:
-File "_", line 2, characters 14-15:
-  
+Line 3, characters 14-15:
+3 |   unique_use2 t;
+                  ^
+
 |}]
 [%%expect.type {|
 |}]

@@ -6,7 +6,9 @@ type t = ..;;
 
 module M : sig type t += E | F end = struct type t += E | F of int end;;
 [%%expect.error {|
-File "_", line 1, characters 37-70:
+Line 1, characters 37-70:
+1 | module M : sig type t += E | F end = struct type t += E | F of int end;;
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match:
          sig type t += E | F of int  end
@@ -17,19 +19,19 @@ Error: Signature mismatch:
        is not included in
          type t += F
        Constructors do not match:
-         F of int
+         "F of int"
        is not the same as:
-         F
+         "F"
        They have different arities.
-       File "<phrase_1>", line 1, characters 27-30: Expected declaration
-       File "<phrase_1>", line 1, characters 56-66: Actual declaration
 |}]
 [%%expect.type {|
 |}];;
 
 module M1 : sig type t += A end = struct type t += private A end;;
 [%%expect.error {|
-File "_", line 1, characters 34-64:
+Line 1, characters 34-64:
+1 | module M1 : sig type t += A end = struct type t += private A end;;
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match:
          sig type t += private A end
@@ -40,15 +42,15 @@ Error: Signature mismatch:
        is not included in
          type t += A
        Private extension constructor(s) would be revealed.
-       File "<phrase_2>", line 1, characters 26-27: Expected declaration
-       File "<phrase_2>", line 1, characters 59-60: Actual declaration
 |}]
 [%%expect.type {|
 |}];;
 
 module M2 : sig type t += A end = struct type t += private A | B end;;
 [%%expect.error {|
-File "_", line 1, characters 34-68:
+Line 1, characters 34-68:
+1 | module M2 : sig type t += A end = struct type t += private A | B end;;
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match:
          sig type t += private A | B  end
@@ -59,8 +61,6 @@ Error: Signature mismatch:
        is not included in
          type t += A
        Private extension constructor(s) would be revealed.
-       File "<phrase_3>", line 1, characters 26-27: Expected declaration
-       File "<phrase_3>", line 1, characters 59-60: Actual declaration
 |}]
 [%%expect.type {|
 |}];;

@@ -16,7 +16,9 @@ type ('a : value) both_attrs : value_or_null =
   Nope | Yep of 'a [@@or_null] [@@or_null_reexport]
 
 [%%expect.error {|
-File "_", line 1, characters 0-51:
+Lines 1-2, characters 0-51:
+1 | type ('a : value) both_attrs : value_or_null =
+2 |   Nope | Yep of 'a [@@or_null] [@@or_null_reexport]
 Error: Invalid [@or_null] declaration:
        it cannot be both [@@or_null] and [@@or_null_reexport].
 |}]
@@ -35,9 +37,11 @@ val to_option : 'a t -> 'a option
 let missing_payload : int t -> unit = function Nope -> ()
 
 [%%expect.warn {|
-File "_", line 1, characters 38-57:
+Line 1, characters 38-57:
+1 | let missing_payload : int t -> unit = function Nope -> ()
+                                          ^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: Yep _
+  Here is an example of a case that is not matched: "Yep _"
 |}]
 [%%expect.type {|
 val missing_payload : int t -> unit
@@ -46,9 +50,11 @@ val missing_payload : int t -> unit
 let missing_null : int t -> unit = function Yep _ -> ()
 
 [%%expect.warn {|
-File "_", line 1, characters 35-55:
+Line 1, characters 35-55:
+1 | let missing_null : int t -> unit = function Yep _ -> ()
+                                       ^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: Nope
+  Here is an example of a case that is not matched: "Nope"
 |}]
 [%%expect.type {|
 val missing_null : int t -> unit
@@ -89,13 +95,15 @@ val some : int flipped
 let bad = Yep (Yep 5)
 
 [%%expect.error {|
-File "_", line 1, characters 14-21:
-Error: This constructor has type 'a t but an expression was expected of type
-         ('b : value)
+Line 1, characters 14-21:
+1 | let bad = Yep (Yep 5)
+                  ^^^^^^^
+Error: This constructor has type "'a t" but an expression was expected of type
+         "('b : value)"
        The layout of 'a t is value_or_null
-         because of the definition of t at file "<phrase_0>", lines 1-3, characters 0-11.
+         because of the definition of t at lines 1-4, characters 0-11.
        But the layout of 'a t must be a sublayout of value
-         because of the definition of t at file "<phrase_0>", lines 1-3, characters 0-11.
+         because of the definition of t at lines 1-4, characters 0-11.
 |}]
 [%%expect.type {|
 |}]
@@ -114,12 +122,14 @@ type succeeds = t_non_float t accepts_nonfloat
 type fails = float t accepts_sep
 
 [%%expect.error {|
-File "_", line 1, characters 13-20:
-Error: This type float t should be an instance of type ('a : any separable)
+Line 1, characters 13-20:
+1 | type fails = float t accepts_sep
+                 ^^^^^^^
+Error: This type "float t" should be an instance of type "('a : any separable)"
        The layout of float t is value_or_null
-         because of the definition of t at file "<phrase_0>", lines 1-3, characters 0-11.
+         because of the definition of t at lines 1-4, characters 0-11.
        But the layout of float t must be a sublayout of any separable
-         because of the definition of accepts_sep at file "<phrase_12>", line 1, characters 0-41.
+         because of the definition of accepts_sep at line 1, characters 0-41.
 |}]
 [%%expect.type {|
 |}]
@@ -127,14 +137,16 @@ Error: This type float t should be an instance of type ('a : any separable)
 type fails = float t accepts_nonfloat
 
 [%%expect.error {|
-File "_", line 1, characters 13-20:
-Error: This type float t should be an instance of type
-         ('a : value_or_null non_float)
+Line 1, characters 13-20:
+1 | type fails = float t accepts_nonfloat
+                 ^^^^^^^
+Error: This type "float t" should be an instance of type
+         "('a : value_or_null non_float)"
        The layout of float t is value_or_null
-         because of the definition of t at file "<phrase_0>", lines 1-3, characters 0-11.
-       But the layout of float t must be a sublayout of 
+         because of the definition of t at lines 1-4, characters 0-11.
+       But the layout of float t must be a sublayout of
            value_or_null non_float
-         because of the definition of accepts_nonfloat at file "<phrase_13>", line 1, characters 0-56.
+         because of the definition of accepts_nonfloat at line 1, characters 0-56.
 |}]
 [%%expect.type {|
 |}]
@@ -162,7 +174,12 @@ type 'a too_many =
 [@@or_null]
 
 [%%expect.error {|
-File "_", lines 1-4, characters 0-11:
+Lines 1-5, characters 0-11:
+1 | type 'a too_many =
+2 |   | A
+3 |   | B of 'a
+4 |   | C
+5 | [@@or_null]
 Error: Invalid [@or_null] declaration: it must have exactly two constructors.
 |}]
 [%%expect.type {|
@@ -174,7 +191,11 @@ type multi_arg_payload =
 [@@or_null]
 
 [%%expect.error {|
-File "_", lines 1-3, characters 0-11:
+Lines 1-4, characters 0-11:
+1 | type multi_arg_payload =
+2 |   | A
+3 |   | B of int * int
+4 | [@@or_null]
 Error: Invalid [@or_null] declaration:
        each constructor must be nullary or unary.
 |}]
@@ -220,13 +241,15 @@ type float_payload = Nope_float | Yep_float of float [@@or_null]
 type float_payload_fails_sep = float_payload accepts_sep
 
 [%%expect.error {|
-File "_", line 1, characters 31-44:
-Error: This type float_payload should be an instance of type
-         ('a : any separable)
+Line 1, characters 31-44:
+1 | type float_payload_fails_sep = float_payload accepts_sep
+                                   ^^^^^^^^^^^^^
+Error: This type "float_payload" should be an instance of type
+         "('a : any separable)"
        The layout of float_payload is value_or_null
-         because of the definition of float_payload at file "<phrase_27>", lines 1-3, characters 0-11.
+         because of the definition of float_payload at lines 1-4, characters 0-11.
        But the layout of float_payload must be a sublayout of any separable
-         because of the definition of accepts_sep at file "<phrase_12>", line 1, characters 0-41.
+         because of the definition of accepts_sep at line 1, characters 0-41.
 |}]
 [%%expect.type {|
 |}]
@@ -234,14 +257,16 @@ Error: This type float_payload should be an instance of type
 type float_payload_fails_nonfloat = float_payload accepts_nonfloat
 
 [%%expect.error {|
-File "_", line 1, characters 36-49:
-Error: This type float_payload should be an instance of type
-         ('a : value_or_null non_float)
+Line 1, characters 36-49:
+1 | type float_payload_fails_nonfloat = float_payload accepts_nonfloat
+                                        ^^^^^^^^^^^^^
+Error: This type "float_payload" should be an instance of type
+         "('a : value_or_null non_float)"
        The layout of float_payload is value_or_null
-         because of the definition of float_payload at file "<phrase_27>", lines 1-3, characters 0-11.
-       But the layout of float_payload must be a sublayout of 
+         because of the definition of float_payload at lines 1-4, characters 0-11.
+       But the layout of float_payload must be a sublayout of
            value_or_null non_float
-         because of the definition of accepts_nonfloat at file "<phrase_13>", line 1, characters 0-56.
+         because of the definition of accepts_nonfloat at line 1, characters 0-56.
 |}]
 [%%expect.type {|
 |}]
@@ -298,13 +323,15 @@ type void_null_float = Null_void_float of void | This_void_float of float [@@or_
 type void_null_float_fails_sep = void_null_float accepts_sep
 
 [%%expect.error {|
-File "_", line 1, characters 33-48:
-Error: This type void_null_float should be an instance of type
-         ('a : any separable)
+Line 1, characters 33-48:
+1 | type void_null_float_fails_sep = void_null_float accepts_sep
+                                     ^^^^^^^^^^^^^^^
+Error: This type "void_null_float" should be an instance of type
+         "('a : any separable)"
        The layout of void_null_float is value_or_null
-         because of the definition of void_null_float at file "<phrase_36>", lines 1-3, characters 0-11.
+         because of the definition of void_null_float at lines 1-4, characters 0-11.
        But the layout of void_null_float must be a sublayout of any separable
-         because of the definition of accepts_sep at file "<phrase_12>", line 1, characters 0-41.
+         because of the definition of accepts_sep at line 1, characters 0-41.
 |}]
 [%%expect.type {|
 |}]
@@ -312,14 +339,16 @@ Error: This type void_null_float should be an instance of type
 type void_null_float_fails_nonfloat = void_null_float accepts_nonfloat
 
 [%%expect.error {|
-File "_", line 1, characters 38-53:
-Error: This type void_null_float should be an instance of type
-         ('a : value_or_null non_float)
+Line 1, characters 38-53:
+1 | type void_null_float_fails_nonfloat = void_null_float accepts_nonfloat
+                                          ^^^^^^^^^^^^^^^
+Error: This type "void_null_float" should be an instance of type
+         "('a : value_or_null non_float)"
        The layout of void_null_float is value_or_null
-         because of the definition of void_null_float at file "<phrase_36>", lines 1-3, characters 0-11.
-       But the layout of void_null_float must be a sublayout of 
+         because of the definition of void_null_float at lines 1-4, characters 0-11.
+       But the layout of void_null_float must be a sublayout of
            value_or_null non_float
-         because of the definition of accepts_nonfloat at file "<phrase_13>", line 1, characters 0-56.
+         because of the definition of accepts_nonfloat at line 1, characters 0-56.
 |}]
 [%%expect.type {|
 |}]
@@ -390,7 +419,11 @@ type no_nonvoid_payload =
 [@@or_null]
 
 [%%expect.error {|
-File "_", lines 1-3, characters 0-11:
+Lines 1-4, characters 0-11:
+1 | type no_nonvoid_payload =
+2 |   | A_no_nonvoid
+3 |   | B_no_nonvoid of void
+4 | [@@or_null]
 Error: Invalid [@or_null] declaration:
        it must have exactly one null constructor and one payload constructor.
 |}]
@@ -403,7 +436,11 @@ type two_nonvoid_payloads =
 [@@or_null]
 
 [%%expect.error {|
-File "_", lines 1-3, characters 0-11:
+Lines 1-4, characters 0-11:
+1 | type two_nonvoid_payloads =
+2 |   | A_nonvoid of int
+3 |   | B_nonvoid of string
+4 | [@@or_null]
 Error: Invalid [@or_null] declaration:
        it must have exactly one null constructor and one payload constructor.
 |}]
@@ -427,7 +464,11 @@ type noncrossing_void_null : value_or_null mod portable =
 [@@or_null]
 
 [%%expect.error {|
-File "_", lines 1-3, characters 0-11:
+Lines 1-4, characters 0-11:
+1 | type noncrossing_void_null : value_or_null mod portable =
+2 |   | Null_noncrossing_void of nonportable_void
+3 |   | This_noncrossing_void of int
+4 | [@@or_null]
 Error: This type definition does not satisfy its kind annotation
          value_or_null mod portable,
        because nonportable_void is not mod portable.
@@ -441,7 +482,11 @@ type two_nullary =
 [@@or_null]
 
 [%%expect.error {|
-File "_", lines 1-3, characters 0-11:
+Lines 1-4, characters 0-11:
+1 | type two_nullary =
+2 |   | A_nullary
+3 |   | B_nullary
+4 | [@@or_null]
 Error: Invalid [@or_null] declaration:
        it must have exactly one null constructor and one payload constructor.
 |}]
@@ -489,10 +534,14 @@ type bad_rec =
 and bad_wrapper = { bw : bad_rec } [@@unboxed]
 
 [%%expect.error {|
-File "_", lines 1-3, characters 0-11:
-Error: The definition of bad_rec is recursive without boxing:
-         bad_rec contains bad_wrapper,
-         bad_wrapper contains bad_rec
+Lines 1-4, characters 0-11:
+1 | type bad_rec =
+2 |   | Null_bad of void
+3 |   | This_bad of bad_wrapper
+4 | [@@or_null]
+Error: The definition of "bad_rec" is recursive without boxing:
+         "bad_rec" contains "bad_wrapper",
+         "bad_wrapper" contains "bad_rec"
 |}]
 [%%expect.type {|
 |}]
@@ -514,12 +563,16 @@ type nonportable_payload : value_or_null mod portable =
 [@@or_null]
 
 [%%expect.error {|
-File "_", lines 1-3, characters 0-11:
-Error: The kind of type nonportable_payload is 
+Lines 1-4, characters 0-11:
+1 | type nonportable_payload : value_or_null mod portable =
+2 |   | Nonportable_none
+3 |   | Nonportable_some of (unit -> unit)
+4 | [@@or_null]
+Error: The kind of type "nonportable_payload" is
            value_or_null non_float mod aliased immutable
          because an [@@or_null] type gets the kind of or_null
          applied to its payload type.
-       But the kind of type nonportable_payload must be a subkind of 
+       But the kind of type "nonportable_payload" must be a subkind of
            value_or_null mod portable
          because of the annotation on the declaration of the type nonportable_payload.
 |}]
@@ -556,8 +609,10 @@ let bad_cross_contention (x : int ref crosses_like_or_null @ contended) =
   (x : _ @ uncontended)
 
 [%%expect.error {|
-File "_", line 1, characters 3-4:
-Error: This value is contended but is expected to be uncontended.
+Line 2, characters 3-4:
+2 |   (x : _ @ uncontended)
+       ^
+Error: This value is "contended" but is expected to be "uncontended".
 |}]
 [%%expect.type {|
 |}]
@@ -618,11 +673,13 @@ type 'a sub_portable = 'a plain
 type 'a sub_value : value = 'a plain
 
 [%%expect.error {|
-File "_", line 1, characters 0-36:
-Error: The layout of type 'a plain is value_or_null
-         because of the definition of plain at file "<phrase_64>", line 1, characters 0-57.
-       But the layout of type 'a plain must be a sublayout of value
-         because of the definition of sub_value at file "<phrase_67>", line 1, characters 0-36.
+Line 1, characters 0-36:
+1 | type 'a sub_value : value = 'a plain
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "'a plain" is value_or_null
+         because of the definition of plain at line 1, characters 0-57.
+       But the layout of type "'a plain" must be a sublayout of value
+         because of the definition of sub_value at line 1, characters 0-36.
 |}]
 [%%expect.type {|
 |}]
@@ -659,8 +716,10 @@ type mono_ref = Mono_ref_none | Mono_ref_some of int ref [@@or_null]
 let bad_cross_mono (x : mono_ref @ contended) = (x : _ @ uncontended)
 
 [%%expect.error {|
-File "_", line 1, characters 49-50:
-Error: This value is contended but is expected to be uncontended.
+Line 1, characters 49-50:
+1 | let bad_cross_mono (x : mono_ref @ contended) = (x : _ @ uncontended)
+                                                     ^
+Error: This value is "contended" but is expected to be "uncontended".
 |}]
 [%%expect.type {|
 |}]
@@ -702,11 +761,15 @@ type probe_result : value =
 [@@or_null]
 
 [%%expect.error {|
-File "_", lines 1-3, characters 0-11:
-Error: The layout of type probe_result is value_or_null non_pointer
+Lines 1-4, characters 0-11:
+1 | type probe_result : value =
+2 |   | Probe_none
+3 |   | Probe_some of int
+4 | [@@or_null]
+Error: The layout of type "probe_result" is value_or_null non_pointer
          because an [@@or_null] type gets the layout of or_null
          applied to its payload type.
-       But the layout of type probe_result must be a sublayout of value
+       But the layout of type "probe_result" must be a sublayout of value
          because of the annotation on the declaration of the type probe_result.
 |}]
 [%%expect.type {|
@@ -793,14 +856,16 @@ type second_param_fails_nonfloat =
   (t_non_float, float) second_param accepts_nonfloat
 
 [%%expect.error {|
-File "_", line 1, characters 2-35:
-Error: This type (t_non_float, float) second_param
-       should be an instance of type ('a : value_or_null non_float)
+Line 2, characters 2-35:
+2 |   (t_non_float, float) second_param accepts_nonfloat
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This type "(t_non_float, float) second_param"
+       should be an instance of type "('a : value_or_null non_float)"
        The layout of (t_non_float, float) second_param is value_or_null
-         because of the definition of second_param at file "<phrase_86>", lines 1-3, characters 0-11.
+         because of the definition of second_param at lines 1-4, characters 0-11.
        But the layout of (t_non_float, float) second_param must be a sublayout of
          value_or_null non_float
-         because of the definition of accepts_nonfloat at file "<phrase_13>", line 1, characters 0-56.
+         because of the definition of accepts_nonfloat at line 1, characters 0-56.
 |}]
 [%%expect.type {|
 |}]
@@ -817,15 +882,17 @@ type swapped_fails_nonfloat =
   (float, t_non_float) swapped accepts_nonfloat
 
 [%%expect.error {|
-File "_", line 1, characters 2-30:
+Line 2, characters 2-30:
+2 |   (float, t_non_float) swapped accepts_nonfloat
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type
-         (float, t_non_float) swapped = (t_non_float, float) second_param
-       should be an instance of type ('a : value_or_null non_float)
+         "(float, t_non_float) swapped" = "(t_non_float, float) second_param"
+       should be an instance of type "('a : value_or_null non_float)"
        The layout of (float, t_non_float) swapped is value_or_null
-         because of the definition of second_param at file "<phrase_86>", lines 1-3, characters 0-11.
-       But the layout of (float, t_non_float) swapped must be a sublayout of 
+         because of the definition of second_param at lines 1-4, characters 0-11.
+       But the layout of (float, t_non_float) swapped must be a sublayout of
            value_or_null non_float
-         because of the definition of accepts_nonfloat at file "<phrase_13>", line 1, characters 0-56.
+         because of the definition of accepts_nonfloat at line 1, characters 0-56.
 |}]
 [%%expect.type {|
 |}]
@@ -836,10 +903,12 @@ type bad_payload =
 [@@or_null]
 
 [%%expect.error {|
-File "_", line 2, characters 15-20:
-Error: The layout of type int t is value_or_null
-         because of the definition of t at file "<phrase_0>", lines 1-3, characters 0-11.
-       But the layout of type int t must be a sublayout of 
+Line 3, characters 15-20:
+3 |   | Yep_bad of int t
+                   ^^^^^
+Error: The layout of type "int t" is value_or_null
+         because of the definition of t at lines 1-4, characters 0-11.
+       But the layout of type "int t" must be a sublayout of
            value_maybe_separable
          because the payload of bad_payload has layout value.
 |}]
@@ -926,11 +995,15 @@ type ('a : value) wrong_result_kind : value =
 [@@or_null]
 
 [%%expect.error {|
-File "_", lines 1-3, characters 0-11:
-Error: The layout of type wrong_result_kind is value_or_null
+Lines 1-4, characters 0-11:
+1 | type ('a : value) wrong_result_kind : value =
+2 |   | A
+3 |   | B of 'a
+4 | [@@or_null]
+Error: The layout of type "wrong_result_kind" is value_or_null
          because an [@@or_null] type gets the layout of or_null
          applied to its payload type.
-       But the layout of type wrong_result_kind must be a sublayout of value
+       But the layout of type "wrong_result_kind" must be a sublayout of value
          because of the annotation on the declaration of the type wrong_result_kind.
 |}]
 [%%expect.type {|
@@ -942,11 +1015,13 @@ type ('a : float64) wrong_payload_kind : value_or_null =
 [@@or_null]
 
 [%%expect.error {|
-File "_", line 2, characters 9-11:
-Error: The layout of type 'a is float64
+Line 3, characters 9-11:
+3 |   | B of 'a
+             ^^
+Error: The layout of type "'a" is float64
          because of the annotation on 'a in the declaration of the type
                                       wrong_payload_kind.
-       But the layout of type 'a must be a value layout
+       But the layout of type "'a" must be a value layout
          because the payload of wrong_payload_kind has layout value.
 |}]
 [%%expect.type {|
@@ -962,7 +1037,13 @@ end = struct
 end
 
 [%%expect.error {|
-File "_", lines 2-7, characters 6-3:
+Lines 3-8, characters 6-3:
+3 | ......struct
+4 |   type ('a : value) t : value_or_null =
+5 |     | Nope
+6 |     | Yep of 'a
+7 |   [@@or_null]
+8 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t = Nope | Yep of 'a [@@or_null] end
@@ -973,11 +1054,9 @@ Error: Signature mismatch:
        is not included in
          type 'a t
        The layout of the first is value_or_null
-         because of the definition of t at file "<phrase_104>", lines 3-6, characters 2-13.
+         because of the definition of t at lines 4-7, characters 2-13.
        But the layout of the first must be a sublayout of value
-         because of the definition of t at file "<phrase_104>", line 1, characters 2-11.
-       File "<phrase_104>", line 1, characters 2-11: Expected declaration
-       File "<phrase_104>", lines 3-6, characters 2-13: Actual declaration
+         because of the definition of t at line 2, characters 2-11.
 |}]
 [%%expect.type {|
 |}]
@@ -1007,7 +1086,13 @@ end = struct
 end
 
 [%%expect.error {|
-File "_", lines 4-9, characters 6-3:
+Lines 5-10, characters 6-3:
+ 5 | ......struct
+ 6 |   type ('a : value) t : value_or_null =
+ 7 |     | Nope
+ 8 |     | Yep of 'a
+ 9 |   [@@or_null]
+10 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t = Nope | Yep of 'a [@@or_null] end
@@ -1020,8 +1105,6 @@ Error: Signature mismatch:
        Their internal representations differ:
        the first declaration has a constructor represented as a null pointer.
        Hint: add [@@or_null] or [@@or_null_reexport].
-       File "<phrase_106>", lines 1-3, characters 2-15: Expected declaration
-       File "<phrase_106>", lines 5-8, characters 2-13: Actual declaration
 |}]
 [%%expect.type {|
 |}]
@@ -1131,7 +1214,13 @@ end = struct
 end
 
 [%%expect.error {|
-File "_", lines 2-7, characters 6-3:
+Lines 3-8, characters 6-3:
+3 | ......struct
+4 |   type ('a, 'b) second =
+5 |     | Bad_null
+6 |     | Bad_payload of 'b
+7 |   [@@or_null]
+8 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -1144,12 +1233,10 @@ Error: Signature mismatch:
        is not included in
          type ('a, 'b) second : value_or_null non_float
        The layout of the first is value_or_null
-         because of the definition of second at file "<phrase_111>", lines 3-6, characters 2-13.
-       But the layout of the first must be a sublayout of 
+         because of the definition of second at lines 4-7, characters 2-13.
+       But the layout of the first must be a sublayout of
            value_or_null non_float
-         because of the definition of second at file "<phrase_111>", line 1, characters 2-52.
-       File "<phrase_111>", line 1, characters 2-52: Expected declaration
-       File "<phrase_111>", lines 3-6, characters 2-13: Actual declaration
+         because of the definition of second at line 2, characters 2-52.
 |}]
 [%%expect.type {|
 |}]
@@ -1166,7 +1253,12 @@ end = struct
 end
 
 [%%expect.error {|
-File "_", lines 5-9, characters 6-3:
+Lines 6-10, characters 6-3:
+ 6 | ......struct
+ 7 |   type ('a : value) t =
+ 8 |     | Nope
+ 9 |     | Yep of 'a
+10 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t = Nope | Yep of 'a end
@@ -1179,8 +1271,6 @@ Error: Signature mismatch:
        Their internal representations differ:
        the second declaration has a constructor represented as a null pointer.
        Hint: add [@@or_null] or [@@or_null_reexport].
-       File "<phrase_112>", lines 1-4, characters 2-13: Expected declaration
-       File "<phrase_112>", lines 6-8, characters 2-15: Actual declaration
 |}]
 [%%expect.type {|
 |}]
@@ -1314,10 +1404,12 @@ let bad_index (x : string indexed) =
   match x with Indexed_null -> ()
 
 [%%expect.error {|
-File "_", line 1, characters 15-27:
-Error: This pattern matches values of type int indexed
-       but a pattern was expected which matches values of type string indexed
-       Type int is not compatible with type string
+Line 2, characters 15-27:
+2 |   match x with Indexed_null -> ()
+                   ^^^^^^^^^^^^
+Error: This pattern matches values of type "int indexed"
+       but a pattern was expected which matches values of type "string indexed"
+       Type "int" is not compatible with type "string"
 |}]
 [%%expect.type {|
 |}]
@@ -1330,17 +1422,21 @@ type 'a poly_gadt =
 let missing_gadt_payload : int poly_gadt -> unit =
   function Poly_null -> ()
 [%%expect.warn {|
-File "_", line 1, characters 2-26:
+Line 2, characters 2-26:
+2 |   function Poly_null -> ()
+      ^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: Poly_this _
+  Here is an example of a case that is not matched: "Poly_this _"
 |}]
 let missing_gadt_null : int poly_gadt -> unit =
   function Poly_this _ -> ()
 
 [%%expect.warn {|
-File "_", line 1, characters 2-28:
+Line 2, characters 2-28:
+2 |   function Poly_this _ -> ()
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: Poly_null
+  Here is an example of a case that is not matched: "Poly_null"
 |}]
 [%%expect.type {|
 val missing_gadt_null : int poly_gadt -> unit
@@ -1355,12 +1451,14 @@ val int_gadt_array : int poly_gadt -> int poly_gadt array
 let float_gadt_array (x : float poly_gadt) = [|x|]
 
 [%%expect.error {|
-File "_", line 1, characters 47-48:
-Error: The value x has type float poly_gadt
-       but an expression was expected of type ('a : value_maybe_null)
+Line 1, characters 47-48:
+1 | let float_gadt_array (x : float poly_gadt) = [|x|]
+                                                   ^
+Error: The value "x" has type "float poly_gadt"
+       but an expression was expected of type "('a : value_maybe_null)"
        The layout of float poly_gadt is value_or_null
-         because of the definition of poly_gadt at file "<phrase_133>", lines 1-3, characters 0-11.
-       But the layout of float poly_gadt must be a sublayout of 
+         because of the definition of poly_gadt at lines 1-4, characters 0-11.
+       But the layout of float poly_gadt must be a sublayout of
            value_maybe_null
          because it's the type of an array element.
 |}]
@@ -1386,7 +1484,10 @@ module Gadt_nonnull : sig type t : value end = struct
 end
 
 [%%expect.error {|
-File "_", lines 1-2, characters 47-3:
+Lines 1-3, characters 47-3:
+1 | ...............................................struct
+2 |   type t = N : t | P : int -> t [@@or_null]
+3 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t = N : t | P : int -> t [@@or_null] end
@@ -1397,11 +1498,9 @@ Error: Signature mismatch:
        is not included in
          type t
        The layout of the first is value_or_null non_pointer
-         because of the definition of t at file "<phrase_141>", line 1, characters 2-43.
+         because of the definition of t at line 2, characters 2-43.
        But the layout of the first must be a sublayout of value
-         because of the definition of t at file "<phrase_141>", line 1, characters 26-40.
-       File "<phrase_141>", line 1, characters 26-40: Expected declaration
-       File "<phrase_141>", line 1, characters 2-43: Actual declaration
+         because of the definition of t at line 1, characters 26-40.
 |}]
 [%%expect.type {|
 |}]
@@ -1420,13 +1519,15 @@ val wide_float64_null : float# wide_gadt
 let wide_float64_payload = Wide_this #1.0
 
 [%%expect.error {|
-File "_", line 1, characters 37-41:
-Error: This constant has type float# but an expression was expected of type
-         ('a : value)
+Line 1, characters 37-41:
+1 | let wide_float64_payload = Wide_this #1.0
+                                         ^^^^
+Error: This constant has type "float#" but an expression was expected of type
+         "('a : value)"
        The layout of float# is float64
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout
-         because of the definition of wide_gadt at file "<phrase_142>", lines 1-3, characters 0-11.
+         because of the definition of wide_gadt at lines 1-4, characters 0-11.
 |}]
 [%%expect.type {|
 |}]
@@ -1500,7 +1601,10 @@ end = struct
 end
 
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type t = N : nonportable_void -> t | P : int -> t [@@or_null]
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -1513,12 +1617,10 @@ Error: Signature mismatch:
        is not included in
          type t : value_or_null mod portable
        The kind of the first is immediate_or_null with nonportable_void
-         because of the definition of t at file "<phrase_153>", line 3, characters 2-63.
-       But the kind of the first must be a subkind of 
+         because of the definition of t at line 4, characters 2-63.
+       But the kind of the first must be a subkind of
            value_or_null mod portable
-         because of the definition of t at file "<phrase_153>", line 1, characters 2-37.
-       File "<phrase_153>", line 1, characters 2-37: Expected declaration
-       File "<phrase_153>", line 3, characters 2-63: Actual declaration
+         because of the definition of t at line 2, characters 2-37.
 |}]
 [%%expect.type {|
 |}]
@@ -1547,7 +1649,13 @@ end = struct
 end
 
 [%%expect.error {|
-File "_", lines 2-7, characters 6-3:
+Lines 3-8, characters 6-3:
+3 | ......struct
+4 |   type ('a : any) t =
+5 |     | N : ('v : void). 'v -> int t
+6 |     | P : ('b : value mod portable). 'b -> 'b t
+7 |   [@@or_null]
+8 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -1564,12 +1672,10 @@ Error: Signature mismatch:
        is not included in
          type ('a : any) t : value_or_null mod portable
        The kind of the first is value_or_null mod external_ with 'a
-         because of the definition of t at file "<phrase_156>", lines 3-6, characters 2-13.
-       But the kind of the first must be a subkind of 
+         because of the definition of t at lines 4-7, characters 2-13.
+       But the kind of the first must be a subkind of
            value_or_null mod portable
-         because of the definition of t at file "<phrase_156>", line 1, characters 2-48.
-       File "<phrase_156>", line 1, characters 2-48: Expected declaration
-       File "<phrase_156>", lines 3-6, characters 2-13: Actual declaration
+         because of the definition of t at line 2, characters 2-48.
 |}]
 [%%expect.type {|
 |}]
@@ -1620,7 +1726,10 @@ end = struct
 end
 
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   type _ t = N : bool t | P : string -> string t [@@or_null]
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type _ t = N : bool t | P : string -> string t [@@or_null] end
@@ -1631,13 +1740,11 @@ Error: Signature mismatch:
        is not included in
          type _ t = N : int t | P : string -> string t [@@or_null]
        Constructors do not match:
-         N : bool t
+         "N : bool t"
        is not the same as:
-         N : int t
-       The type bool t is not equal to the type int t
-       Type bool is not equal to type int
-       File "<phrase_160>", line 1, characters 2-59: Expected declaration
-       File "<phrase_160>", line 3, characters 2-60: Actual declaration
+         "N : int t"
+       The type "bool t" is not equal to the type "int t"
+       Type "bool" is not equal to type "int"
 |}]
 [%%expect.type {|
 |}]
@@ -1648,10 +1755,12 @@ type _ nested_gadt =
 [@@or_null]
 
 [%%expect.error {|
-File "_", line 2, characters 18-32:
-Error: The layout of type string or_null is value_or_null
+Line 3, characters 18-32:
+3 |   | Nested_this : string or_null -> string nested_gadt
+                      ^^^^^^^^^^^^^^
+Error: The layout of type "string or_null" is value_or_null
          because it is the primitive type or_null.
-       But the layout of type string or_null must be a sublayout of 
+       But the layout of type "string or_null" must be a sublayout of
            value_maybe_separable
          because the payload of nested_gadt has layout value.
 |}]
@@ -1664,10 +1773,12 @@ type _ unboxed_payload_gadt =
 [@@or_null]
 
 [%%expect.error {|
-File "_", line 2, characters 19-25:
-Error: The layout of type float# is float64
+Line 3, characters 19-25:
+3 |   | Unboxed_this : float# -> float unboxed_payload_gadt
+                       ^^^^^^
+Error: The layout of type "float#" is float64
          because it is the unboxed version of the primitive type float.
-       But the layout of type float# must be a value layout
+       But the layout of type "float#" must be a value layout
          because the payload of unboxed_payload_gadt has layout value.
 |}]
 [%%expect.type {|
@@ -1679,7 +1790,11 @@ type _ record_payload_gadt =
 [@@or_null]
 
 [%%expect.error {|
-File "_", lines 1-3, characters 0-11:
+Lines 1-4, characters 0-11:
+1 | type _ record_payload_gadt =
+2 |   | Record_null : int record_payload_gadt
+3 |   | Record_this : { x : string } -> string record_payload_gadt
+4 | [@@or_null]
 Error: Invalid [@or_null] declaration:
        each constructor must be nullary or unary.
 |}]
@@ -1692,7 +1807,11 @@ type _ multiple_payload_gadt =
 [@@or_null]
 
 [%%expect.error {|
-File "_", lines 1-3, characters 0-11:
+Lines 1-4, characters 0-11:
+1 | type _ multiple_payload_gadt =
+2 |   | Multiple_null : int multiple_payload_gadt
+3 |   | Multiple_this : string * int -> string multiple_payload_gadt
+4 | [@@or_null]
 Error: Invalid [@or_null] declaration:
        each constructor must be nullary or unary.
 |}]
@@ -1731,10 +1850,12 @@ and ('a : value_or_null) cycle_gadt =
 [@@or_null]
 
 [%%expect.error {|
-File "_", line 1, characters 0-50:
-Error: The definition of cycle is recursive without boxing:
-         cycle contains cycle cycle_gadt,
-         cycle cycle_gadt contains cycle
+Line 1, characters 0-50:
+1 | type cycle = Cycle of cycle cycle_gadt [@@unboxed]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The definition of "cycle" is recursive without boxing:
+         "cycle" contains "cycle cycle_gadt",
+         "cycle cycle_gadt" contains "cycle"
 |}]
 [%%expect.type {|
 |}]
@@ -1746,10 +1867,12 @@ and ('a : value_or_null, 'b : value_or_null) repeated_gadt =
 [@@or_null]
 
 [%%expect.error {|
-File "_", line 1, characters 0-63:
-Error: The definition of cycle2 is recursive without boxing:
-         cycle2 contains (cycle2, int) repeated_gadt,
-         (cycle2, int) repeated_gadt contains cycle2
+Line 1, characters 0-63:
+1 | type cycle2 = Cycle2 of (cycle2, int) repeated_gadt [@@unboxed]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The definition of "cycle2" is recursive without boxing:
+         "cycle2" contains "(cycle2, int) repeated_gadt",
+         "(cycle2, int) repeated_gadt" contains "cycle2"
 |}]
 [%%expect.type {|
 |}]
@@ -1769,8 +1892,10 @@ let cannot_cross_null_bound (x : gadt_null_bound @ nonportable) =
   require_portable_gadt x
 
 [%%expect.error {|
-File "_", line 1, characters 24-25:
-Error: This value is nonportable but is expected to be portable.
+Line 2, characters 24-25:
+2 |   require_portable_gadt x
+                            ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -1789,8 +1914,10 @@ let cannot_cross_ordinary_bound (x : ordinary_null_bound @ nonportable) =
   require_portable_ordinary x
 
 [%%expect.error {|
-File "_", line 1, characters 28-29:
-Error: This value is nonportable but is expected to be portable.
+Line 2, characters 28-29:
+2 |   require_portable_ordinary x
+                                ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]

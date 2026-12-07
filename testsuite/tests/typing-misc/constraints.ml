@@ -5,37 +5,45 @@
 
 type 'a t = [`A of 'a t t] as 'a;; (* fails *)
 [%%expect.error {|
-File "_", line 1, characters 0-32:
-Error: The type abbreviation t is cyclic:
-         ('a t as 'b) t as 'a contains 'b
+Line 1, characters 0-32:
+1 | type 'a t = [`A of 'a t t] as 'a;; (* fails *)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The type abbreviation "t" is cyclic:
+         "('a t as 'b) t as 'a" contains "'b"
 |}]
 [%%expect.type {|
 |}];;
 type 'a t = [`A of 'a t t];; (* fails *)
 [%%expect.error {|
-File "_", line 1, characters 0-26:
+Line 1, characters 0-26:
+1 | type 'a t = [`A of 'a t t];; (* fails *)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This recursive type is not regular.
-       The type constructor t is defined as
-         type 'a t
+       The type constructor "t" is defined as
+         type "'a t"
        but it is used as
-         'a t t.
+         "'a t t".
        All uses need to match the definition for the recursive type to be regular.
 |}]
 [%%expect.type {|
 |}];;
 type 'a t = [`A of 'a t t] constraint 'a = 'a t;; (* fails since 4.04 *)
 [%%expect.error {|
-File "_", line 1, characters 0-47:
-Error: The definition of t contains a cycle:
-         'a t as 'a contains 'a
+Line 1, characters 0-47:
+1 | type 'a t = [`A of 'a t t] constraint 'a = 'a t;; (* fails since 4.04 *)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The definition of "t" contains a cycle:
+         "'a t as 'a" contains "'a"
 |}]
 [%%expect.type {|
 |}];;
 type 'a t = [`A of 'a t] constraint 'a = 'a t;; (* fails since 4.04 *)
 [%%expect.error {|
-File "_", line 1, characters 0-45:
-Error: The definition of t contains a cycle:
-         'a t as 'a contains 'a
+Line 1, characters 0-45:
+1 | type 'a t = [`A of 'a t] constraint 'a = 'a t;; (* fails since 4.04 *)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The definition of "t" contains a cycle:
+         "'a t as 'a" contains "'a"
 |}]
 [%%expect.type {|
 |}];;
@@ -45,10 +53,12 @@ type !'a t = 'a constraint 'a = [ `A of 'a ]
 |}];;
 type 'a v = [`A of u v] constraint 'a = t and t = u and u = t;; (* fails *)
 [%%expect.error {|
-File "_", line 1, characters 42-51:
-Error: The type abbreviation t is cyclic:
-         t = u,
-         u = t
+Line 1, characters 42-51:
+1 | type 'a v = [`A of u v] constraint 'a = t and t = u and u = t;; (* fails *)
+                                              ^^^^^^^^^
+Error: The type abbreviation "t" is cyclic:
+         "t" = "u",
+         "u" = "t"
 |}]
 [%%expect.type {|
 |}];;
@@ -73,9 +83,11 @@ module type PR6505 = sig
 end
 ;; (* fails *)
 [%%expect.error {|
-File "_", line 2, characters 2-44:
-Error: The definition of abs contains a cycle:
-         'a is_an_object as 'a contains 'a
+Line 3, characters 2-44:
+3 |   and 'o abs constraint 'o = 'o is_an_object
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The definition of "abs" contains a cycle:
+         "'a is_an_object as 'a" contains "'a"
 |}]
 [%%expect.type {|
 |}];;
@@ -86,9 +98,11 @@ module PR6505a_old = struct
   let y : ('o, 'o) abs = object end
 end;;
 [%%expect.error {|
-File "_", line 2, characters 7-9:
+Line 3, characters 7-9:
+3 |   and ('k,'l) abs = 'l constraint 'k = 'l is_an_object
+           ^^
 Error: Constraints are not satisfied in this type.
-       Type 'l is_an_object should be an instance of < .. > is_an_object
+       Type "'l is_an_object" should be an instance of "< .. > is_an_object"
 |}]
 [%%expect.type {|
 |}]
@@ -100,10 +114,12 @@ module PR6505a = struct
 end;;
 let _ = PR6505a.y#bang;; (* fails *)
 [%%expect.error {|
-File "_", line 1, characters 8-17:
+Line 1, characters 8-17:
+1 | let _ = PR6505a.y#bang;; (* fails *)
+            ^^^^^^^^^
 Error: This expression has type
-         (<  > PR6505a.is_an_object, <  > PR6505a.is_an_object) PR6505a.abs
-       It has no method bang
+         "(<  > PR6505a.is_an_object, <  > PR6505a.is_an_object) PR6505a.abs"
+       It has no method "bang"
 |}]
 [%%expect.type {|
 |}]
@@ -115,12 +131,14 @@ module PR6505b = struct
 end;;
 let () = print_endline (match PR6505b.x with `Bar s -> s);; (* fails *)
 [%%expect.warn {|
-File "_", line 1, characters 23-57:
+Line 1, characters 23-57:
+1 | let () = print_endline (match PR6505b.x with `Bar s -> s);; (* fails *)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: `Foo _
+  Here is an example of a case that is not matched: "`Foo _"
 |}]
 [%%expect.output {|
-Fatal error: exception Match_failure("<phrase_14>", 0, 23)
+Fatal error: exception Match_failure("", 1, 23)
 [Process exit 2]
 |}]
 [%%expect.type {|
@@ -130,12 +148,14 @@ Fatal error: exception Match_failure("<phrase_14>", 0, 23)
 
 type 'a t = 'b  constraint 'a = 'b t;;
 [%%expect.error {|
-File "_", line 1, characters 0-36:
+Line 1, characters 0-36:
+1 | type 'a t = 'b  constraint 'a = 'b t;;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This recursive type is not regular.
-       The type constructor t is defined as
-         type 'b t t
+       The type constructor "t" is defined as
+         type "'b t t"
        but it is used as
-         'b t.
+         "'b t".
        All uses need to match the definition for the recursive type to be regular.
 |}]
 [%%expect.type {|
@@ -143,12 +163,14 @@ Error: This recursive type is not regular.
 
 type 'a t = 'b constraint 'a = ('b * 'b) t;;
 [%%expect.error {|
-File "_", line 1, characters 0-42:
+Line 1, characters 0-42:
+1 | type 'a t = 'b constraint 'a = ('b * 'b) t;;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This recursive type is not regular.
-       The type constructor t is defined as
-         type ('b * 'b) t t
+       The type constructor "t" is defined as
+         type "('b * 'b) t t"
        but it is used as
-         ('b * 'b) t.
+         "('b * 'b) t".
        All uses need to match the definition for the recursive type to be regular.
 |}]
 [%%expect.type {|
@@ -156,30 +178,36 @@ Error: This recursive type is not regular.
 
 type 'a t = 'a * 'b constraint _ * 'a = 'b t;;
 [%%expect.error {|
-File "_", line 1, characters 0-44:
+Line 1, characters 0-44:
+1 | type 'a t = 'a * 'b constraint _ * 'a = 'b t;;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: A type variable is unbound in this type declaration.
-       In type 'a * 'b the variable 'b is unbound
+       In type "'a * 'b" the variable "'b" is unbound
 |}]
 [%%expect.type {|
 |}]
 type 'a t = 'a * 'b constraint 'a = 'b t;;
 [%%expect.error {|
-File "_", line 1, characters 0-40:
-Error: The type abbreviation t is cyclic:
-         'a t t = 'a t * 'a,
-         'a t * 'a contains 'a t
+Line 1, characters 0-40:
+1 | type 'a t = 'a * 'b constraint 'a = 'b t;;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The type abbreviation "t" is cyclic:
+         "'a t t" = "'a t * 'a",
+         "'a t * 'a" contains "'a t"
 |}]
 [%%expect.type {|
 |}]
 
 type 'a t = <a : 'a; b : 'b> constraint 'a = 'b t;;
 [%%expect.error {|
-File "_", line 1, characters 0-49:
+Line 1, characters 0-49:
+1 | type 'a t = <a : 'a; b : 'b> constraint 'a = 'b t;;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This recursive type is not regular.
-       The type constructor t is defined as
-         type 'b t t
+       The type constructor "t" is defined as
+         type "'b t t"
        but it is used as
-         'b t.
+         "'b t".
        All uses need to match the definition for the recursive type to be regular.
 |}]
 [%%expect.type {|
@@ -187,33 +215,39 @@ Error: This recursive type is not regular.
 
 type 'a t = <a : 'a; b : 'b> constraint <a : 'a; ..> = 'b t;;
 [%%expect.error {|
-File "_", line 1, characters 0-59:
+Line 1, characters 0-59:
+1 | type 'a t = <a : 'a; b : 'b> constraint <a : 'a; ..> = 'b t;;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: A type variable is unbound in this type declaration.
-       In method b: 'b the variable 'b is unbound
+       In method "b: 'b" the variable "'b" is unbound
 |}]
 [%%expect.type {|
 |}]
 
 module rec M : sig type 'a t = 'b constraint 'a = 'b t end = M;;
 [%%expect.error {|
-File "_", line 1, characters 19-54:
+Line 1, characters 19-54:
+1 | module rec M : sig type 'a t = 'b constraint 'a = 'b t end = M;;
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This recursive type is not regular.
-       The type constructor t is defined as
-         type 'b t t
+       The type constructor "t" is defined as
+         type "'b t t"
        but it is used as
-         'b t.
+         "'b t".
        All uses need to match the definition for the recursive type to be regular.
 |}]
 [%%expect.type {|
 |}]
 module rec M : sig type 'a t = 'b constraint 'a = ('b * 'b) t end = M;;
 [%%expect.error {|
-File "_", line 1, characters 19-61:
+Line 1, characters 19-61:
+1 | module rec M : sig type 'a t = 'b constraint 'a = ('b * 'b) t end = M;;
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This recursive type is not regular.
-       The type constructor t is defined as
-         type ('b * 'b) t t
+       The type constructor "t" is defined as
+         type "('b * 'b) t t"
        but it is used as
-         ('b * 'b) t.
+         "('b * 'b) t".
        All uses need to match the definition for the recursive type to be regular.
 |}]
 [%%expect.type {|
@@ -241,9 +275,11 @@ type 'a t = T
   constraint 'a = int
   constraint 'a = float
 [%%expect.error {|
-File "_", line 2, characters 13-23:
+Line 3, characters 13-23:
+3 |   constraint 'a = float
+                 ^^^^^^^^^^
 Error: The type constraints are not consistent.
-       Type int is not compatible with type float
+       Type "int" is not compatible with type "float"
 |}]
 [%%expect.type {|
 |}]
@@ -253,10 +289,12 @@ type ('a,'b) t = T
   constraint 'b = bool -> char
   constraint 'a = 'b
 [%%expect.error {|
-File "_", line 3, characters 13-20:
+Line 4, characters 13-20:
+4 |   constraint 'a = 'b
+                 ^^^^^^^
 Error: The type constraints are not consistent.
-       Type int -> float is not compatible with type bool -> char
-       Type int is not compatible with type bool
+       Type "int -> float" is not compatible with type "bool -> char"
+       Type "int" is not compatible with type "bool"
 |}]
 [%%expect.type {|
 |}]
@@ -267,10 +305,12 @@ class type ['a, 'b] a = object
   constraint 'b = float * float
 end;;
 [%%expect.error {|
-File "_", line 3, characters 2-31:
+Line 4, characters 2-31:
+4 |   constraint 'b = float * float
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The class constraints are not consistent.
-       Type int * int is not compatible with type float * float
-       Type int is not compatible with type float
+       Type "int * int" is not compatible with type "float * float"
+       Type "int" is not compatible with type "float"
 |}]
 [%%expect.type {|
 |}]
@@ -306,10 +346,12 @@ module Raise : sig val default_extension : 'a node extension as 'a end
 type 'a t = 'b constraint 'a = < x : 'b >
 type u = < x : u > t
 [%%expect.error {|
-File "_", line 1, characters 0-20:
-Error: The type abbreviation u is cyclic:
-         u = < x : u > t,
-         < x : u > t = u
+Line 1, characters 0-20:
+1 | type u = < x : u > t
+    ^^^^^^^^^^^^^^^^^^^^
+Error: The type abbreviation "u" is cyclic:
+         "u" = "< x : u > t",
+         "< x : u > t" = "u"
 |}]
 [%%expect.type {|
 |}]
@@ -359,10 +401,12 @@ type cycle = cycle id
 and 'a id = 'a
 and s = cycle t
 [%%expect.error {|
-File "_", line 1, characters 0-21:
-Error: The type abbreviation cycle is cyclic:
-         cycle = cycle id,
-         cycle id = cycle
+Line 1, characters 0-21:
+1 | type cycle = cycle id
+    ^^^^^^^^^^^^^^^^^^^^^
+Error: The type abbreviation "cycle" is cyclic:
+         "cycle" = "cycle id",
+         "cycle id" = "cycle"
 |}]
 [%%expect.type {|
 |}]
@@ -377,9 +421,11 @@ type 'a cstr constraint 'a = float
 type s = int
 and r = [s cstr t | `Bar]
 [%%expect.error {|
-File "_", line 1, characters 0-12:
-Error: This type constructor expands to type s = int
-       but is used here with type float
+Line 1, characters 0-12:
+1 | type s = int
+    ^^^^^^^^^^^^
+Error: This type constructor expands to type "s" = "int"
+       but is used here with type "float"
 |}]
 [%%expect.type {|
 |}]
@@ -390,10 +436,12 @@ Error: This type constructor expands to type s = int
 type 'a t = 'a foo foo
 and 'a foo = int constraint 'a = int
 [%%expect.error {|
-File "_", line 1, characters 0-22:
+Line 1, characters 0-22:
+1 | type 'a t = 'a foo foo
+    ^^^^^^^^^^^^^^^^^^^^^^
 Error: Constraints are not satisfied in this type.
-       Type 'a foo should be an instance of int
-       Type foo was considered abstract when checking constraints in this
+       Type "'a foo" should be an instance of "int"
+       Type "foo" was considered abstract when checking constraints in this
        recursive type definition.
 |}]
 [%%expect.type {|
@@ -415,9 +463,11 @@ and a = int list
 type 'a t3 = < m : 'b. (int -> 'b) as 'a >
 
 [%%expect.error {|
-File "_", line 1, characters 23-40:
-Error: This type 'a should be an instance of type int -> 'b
-       The universal variable 'b would escape its scope
+Line 1, characters 23-40:
+1 | type 'a t3 = < m : 'b. (int -> 'b) as 'a >
+                           ^^^^^^^^^^^^^^^^^
+Error: This type "'a" should be an instance of type "int -> 'b"
+       The universal variable "'b" would escape its scope
 |}]
 [%%expect.type {|
 |}]
@@ -425,9 +475,11 @@ Error: This type 'a should be an instance of type int -> 'b
 type 'a t4 = < m : 'b. int -> ('b as 'a) > * 'a
 
 [%%expect.error {|
-File "_", line 1, characters 31-39:
-Error: This type 'a should be an instance of type 'b
-       The universal variable 'b would escape its scope
+Line 1, characters 31-39:
+1 | type 'a t4 = < m : 'b. int -> ('b as 'a) > * 'a
+                                   ^^^^^^^^
+Error: This type "'a" should be an instance of type "'b"
+       The universal variable "'b" would escape its scope
 |}]
 [%%expect.type {|
 |}]
@@ -437,9 +489,11 @@ class type ['a] c = object
 end
 
 [%%expect.error {|
-File "_", line 1, characters 17-34:
-Error: This type 'a should be an instance of type int -> 'b
-       The universal variable 'b would escape its scope
+Line 2, characters 17-34:
+2 |   method m : 'b. (int -> 'b) as 'a
+                     ^^^^^^^^^^^^^^^^^
+Error: This type "'a" should be an instance of type "int -> 'b"
+       The universal variable "'b" would escape its scope
 |}]
 [%%expect.type {|
 |}]

@@ -49,7 +49,9 @@ and T2 : sig
 end =
   T2
 [%%expect.error {|
-File "_", line 6, characters 2-48:
+Line 7, characters 2-48:
+7 |   type t : value mod portable = { x : int T1.t }
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod portable,
        because T1.t is not mod portable.

@@ -27,8 +27,10 @@ let foo (x @ portable) (y @ nonportable) =
   use_portable x;
   use_portable y
 [%%expect.error {|
-File "_", line 4, characters 15-16:
-Error: This value is nonportable but is expected to be portable.
+Line 5, characters 15-16:
+5 |   use_portable y
+                   ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -37,12 +39,16 @@ Error: This value is nonportable but is expected to be portable.
 let foo (x @ local) =
   let y = id' x in ()
 [%%expect.error {|
-File "_", line 1, characters 14-15:
-Error: This value is local to the parent region but is expected to be global.
+Line 2, characters 14-15:
+2 |   let y = id' x in ()
+                  ^
+Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable y.
+Line 2, characters 6-7:
+2 |   let y = id' x in ()
+          ^
+Warning 26 [unused-var]: unused variable "y".
 |}]
 [%%expect.type {|
 |}]
@@ -55,8 +61,10 @@ let foo (x @ portable) (y @ nonportable) =
   use_portable x;
   use_portable y
 [%%expect.error {|
-File "_", line 4, characters 15-16:
-Error: This value is nonportable but is expected to be portable.
+Line 5, characters 15-16:
+5 |   use_portable y
+                   ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -75,8 +83,10 @@ let foo (x @ unique) (y @ aliased) =
   use_unique x;
   use_unique y
 [%%expect.error {|
-File "_", line 4, characters 13-14:
-Error: This value is aliased but is expected to be unique.
+Line 5, characters 13-14:
+5 |   use_unique y
+                 ^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 [%%expect.type {|
 |}]
@@ -88,8 +98,10 @@ let foo (x @ portable) (y @ nonportable) =
   use_portable x;
   use_portable y
 [%%expect.error {|
-File "_", line 5, characters 15-16:
-Error: This value is nonportable but is expected to be portable.
+Line 6, characters 15-16:
+6 |   use_portable y
+                   ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -112,8 +124,10 @@ let foo (x @ portable) (y @ nonportable) =
   use_portable x;
   use_portable y
 [%%expect.error {|
-File "_", line 4, characters 15-16:
-Error: This value is nonportable but is expected to be portable.
+Line 5, characters 15-16:
+5 |   use_portable y
+                   ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -169,8 +183,10 @@ let foo (x @ nonportable) =
   let x = recursive x 10 in
   use_portable x
 [%%expect.error {|
-File "_", line 2, characters 15-16:
-Error: This value is nonportable but is expected to be portable.
+Line 3, characters 15-16:
+3 |   use_portable x
+                   ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -199,8 +215,10 @@ let foo (y @ nonportable) =
   let lg = map g l in
   use_portable lg
 [%%expect.error {|
-File "_", line 4, characters 15-17:
-Error: This value is nonportable but is expected to be portable.
+Line 5, characters 15-17:
+5 |   use_portable lg
+                   ^^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -220,8 +238,10 @@ let foo (y @ nonportable) =
   let lg = map g l in
   use_portable lg
 [%%expect.error {|
-File "_", line 4, characters 15-17:
-Error: This value is nonportable but is expected to be portable.
+Line 5, characters 15-17:
+5 |   use_portable lg
+                   ^^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -239,8 +259,10 @@ val use_and_return :
 (* contended values cannot be use_and_returned due to uncontended bound *)
 let foo (x @ contended) = use_and_return x
 [%%expect.error {|
-File "_", line 1, characters 41-42:
-Error: This value is contended but is expected to be uncontended.
+Line 1, characters 41-42:
+1 | let foo (x @ contended) = use_and_return x
+                                             ^
+Error: This value is "contended" but is expected to be "uncontended".
 |}]
 [%%expect.type {|
 |}]

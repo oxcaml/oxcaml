@@ -37,9 +37,11 @@ val f : <[int]> predef_eval -> int
 (* ...but the fake [eval] does not *)
 let f (x : <[int]> eval) : int = x
 [%%expect.error {|
-File "_", line 1, characters 33-34:
-Error: The value x has type <[int]> eval
-       but an expression was expected of type int
+Line 1, characters 33-34:
+1 | let f (x : <[int]> eval) : int = x
+                                     ^
+Error: The value "x" has type "<[int]> eval"
+       but an expression was expected of type "int"
 |}]
 [%%expect.type {|
 |}]

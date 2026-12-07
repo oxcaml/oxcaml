@@ -21,19 +21,27 @@ let h (Packed (type (a : value_or_null)) (x : a)) = ()
 
 type packed = P : ('a : value_or_null). 'a -> packed
 [%%expect.error {|
-File "_", line 1, characters 0-52:
-Error: Illegal shadowing of included type packed/2 by packed/3.
-File "_", line 1, characters 0-57:
-  Type packed/2 came from this include.
-File "_", line 1, characters 4-5:
-  The value h has no valid type if packed/2 is shadowed.
+Line 1, characters 0-52:
+1 | type packed = P : ('a : value_or_null). 'a -> packed
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Illegal shadowing of included type "packed/2" by "packed/3".
+Line 1, characters 0-57:
+1 | type packed = Packed : ('a : value_or_null). 'a -> packed
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Type "packed/2" came from this include.
+Line 1, characters 4-5:
+1 | let h (Packed (type (a : value_or_null)) (x : a)) = ()
+        ^
+  The value "h" has no valid type if "packed/2" is shadowed.
 |}]
 
 let f (P (type (a : value)) (x : a)) = ()
 [%%expect.error {|
-File "_", line 1, characters 20-25:
+Line 1, characters 20-25:
+1 | let f (P (type (a : value)) (x : a)) = ()
+                        ^^^^^
 Error: The layout of a is value_or_null
-         because of the definition of packed at file "<phrase_2>", line 1, characters 0-52.
+         because of the definition of packed at line 1, characters 0-52.
        But the layout of a must be a sublayout of value
          because of the annotation on the existential variable a.
 |}]
@@ -46,9 +54,11 @@ Error: The layout of a is value_or_null
 let k (Packed (type a) (x : a)) = ()
 
 [%%expect.error {|
-File "_", line 1, characters 20-21:
+Line 1, characters 20-21:
+1 | let k (Packed (type a) (x : a)) = ()
+                        ^
 Error: The layout of a is value_or_null
-         because of the definition of packed at file "<phrase_0>", line 1, characters 0-57.
+         because of the definition of packed at line 1, characters 0-57.
        But the layout of a must be a sublayout of value
          because it's an unannotated existential type variable.
 |}]
@@ -70,9 +80,11 @@ type packed = P : ('a : value). 'a -> packed
 
 let f (P (type (a : value non_pointer)) (x : a)) = ()
 [%%expect.error {|
-File "_", line 1, characters 20-37:
+Line 1, characters 20-37:
+1 | let f (P (type (a : value non_pointer)) (x : a)) = ()
+                        ^^^^^^^^^^^^^^^^^
 Error: The layout of a is value
-         because of the definition of packed at file "<phrase_7>", line 1, characters 0-44.
+         because of the definition of packed at line 1, characters 0-44.
        But the layout of a must be a sublayout of value non_pointer
          because of the annotation on the existential variable a.
        Note: The layout of immediate is value non_pointer.
@@ -87,9 +99,11 @@ type packed = P : ('a : value). 'a -> packed
 
 let f (P (type (a : value mod portable)) (x : a)) = ()
 [%%expect.error {|
-File "_", line 1, characters 20-38:
+Line 1, characters 20-38:
+1 | let f (P (type (a : value mod portable)) (x : a)) = ()
+                        ^^^^^^^^^^^^^^^^^^
 Error: The kind of a is value
-         because of the definition of packed at file "<phrase_9>", line 1, characters 0-44.
+         because of the definition of packed at line 1, characters 0-44.
        But the kind of a must be a subkind of value mod portable
          because of the annotation on the existential variable a.
 |}]
@@ -103,9 +117,11 @@ type packed = P : ('a : value). 'a -> packed
 
 let f (P (type (a : value mod external_)) (x : a)) = ()
 [%%expect.error {|
-File "_", line 1, characters 20-39:
+Line 1, characters 20-39:
+1 | let f (P (type (a : value mod external_)) (x : a)) = ()
+                        ^^^^^^^^^^^^^^^^^^^
 Error: The kind of a is value
-         because of the definition of packed at file "<phrase_11>", line 1, characters 0-44.
+         because of the definition of packed at line 1, characters 0-44.
        But the kind of a must be a subkind of value mod external_
          because of the annotation on the existential variable a.
 |}]
@@ -120,9 +136,11 @@ type with_phantom_packed =
 
 let f (P (type (a : float64)) (x : a with_phantom)) = ()
 [%%expect.error {|
-File "_", line 1, characters 20-27:
+Line 1, characters 20-27:
+1 | let f (P (type (a : float64)) (x : a with_phantom)) = ()
+                        ^^^^^^^
 Error: The layout of a is any
-         because of the definition of with_phantom_packed at file "<phrase_14>", line 1, characters 0-58.
+         because of the definition of with_phantom_packed at lines 1-2, characters 0-58.
        But the layout of a must be a sublayout of float64
          because of the annotation on the existential variable a.
 |}]
@@ -135,13 +153,15 @@ type packed = P : ('a : value). 'a -> packed
 
 let f (P (type (a : value_or_null)) (x : a)) = ()
 [%%expect.error {|
-File "_", line 1, characters 41-42:
-Error: This pattern matches values of type a
-       but a pattern was expected which matches values of type ('a : value)
+Line 1, characters 41-42:
+1 | let f (P (type (a : value_or_null)) (x : a)) = ()
+                                             ^
+Error: This pattern matches values of type "a"
+       but a pattern was expected which matches values of type "('a : value)"
        The layout of a is value_or_null
          because of the annotation on the existential variable a.
        But the layout of a must be a sublayout of value
-         because of the definition of packed at file "<phrase_16>", line 1, characters 0-44.
+         because of the definition of packed at line 1, characters 0-44.
 |}]
 [%%expect.type {|
 |}]

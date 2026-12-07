@@ -13,7 +13,15 @@ end = struct
     | B -> ()
 end;;
 [%%expect.error {|
-File "_", lines 2-9, characters 6-3:
+Lines 3-10, characters 6-3:
+ 3 | ......struct
+ 4 |   type t = A | B
+ 5 |
+ 6 |   let f (x : t) =
+ 7 |     match x with
+ 8 |     | A -> ()
+ 9 |     | B -> ()
+10 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type t = A.t = A | B val f : t -> unit end
@@ -23,9 +31,7 @@ Error: Signature mismatch:
          type t = A.t = A | B
        is not included in
          type t = int * string
-       The type A.t is not equal to the type int * string
-       File "<phrase_0>", line 1, characters 2-23: Expected declaration
-       File "<phrase_0>", line 3, characters 2-16: Actual declaration
+       The type "A.t" is not equal to the type "int * string"
 |}]
 [%%expect.type {|
 |}]
@@ -41,7 +47,15 @@ end = struct
     | B -> ()
 end;;
 [%%expect.error {|
-File "_", lines 2-9, characters 6-3:
+Lines 3-10, characters 6-3:
+ 3 | ......struct
+ 4 |   type 'a t = A of 'a | B
+ 5 |
+ 6 |   let f (x : _ t) =
+ 7 |     match x with
+ 8 |     | A _ -> ()
+ 9 |     | B -> ()
+10 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t = 'a B.t = A of 'a | B val f : 'a t -> unit end
@@ -51,9 +65,7 @@ Error: Signature mismatch:
          type 'a t = 'a B.t = A of 'a | B
        is not included in
          type 'a t = 'a
-       The type 'a B.t is not equal to the type 'a
-       File "<phrase_1>", line 1, characters 2-16: Expected declaration
-       File "<phrase_1>", line 3, characters 2-25: Actual declaration
+       The type "'a B.t" is not equal to the type "'a"
 |}]
 [%%expect.type {|
 |}];;
@@ -69,7 +81,15 @@ end = struct
     | B -> ()
 end;;
 [%%expect.error {|
-File "_", lines 2-9, characters 6-3:
+Lines 3-10, characters 6-3:
+ 3 | ......struct
+ 4 |   type 'a t = A of 'a | B
+ 5 |
+ 6 |   let f (x : _ t) =
+ 7 |     match x with
+ 8 |     | A _ -> ()
+ 9 |     | B -> ()
+10 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t = 'a C.t = A of 'a | B val f : 'a t -> unit end
@@ -80,8 +100,6 @@ Error: Signature mismatch:
        is not included in
          type 'a t = { x : 'a; }
        The first is a variant, but the second is a record.
-       File "<phrase_2>", line 1, characters 2-24: Expected declaration
-       File "<phrase_2>", line 3, characters 2-25: Actual declaration
 |}]
 [%%expect.type {|
 |}];;
@@ -98,7 +116,15 @@ end = struct
     | B -> ()
 end;;
 [%%expect.error {|
-File "_", lines 2-9, characters 6-3:
+Lines 3-10, characters 6-3:
+ 3 | ......struct
+ 4 |   type 'a t = A of 'a | B
+ 5 |
+ 6 |   let f (x : _ t) =
+ 7 |     match x with
+ 8 |     | A _ -> ()
+ 9 |     | B -> ()
+10 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t = 'a D.t = A of 'a | B val f : 'a t -> unit end
@@ -108,9 +134,7 @@ Error: Signature mismatch:
          type 'a t = 'a D.t = A of 'a | B
        is not included in
          type 'a t = int
-       The type 'a D.t is not equal to the type int
-       File "<phrase_3>", line 1, characters 2-17: Expected declaration
-       File "<phrase_3>", line 3, characters 2-25: Actual declaration
+       The type "'a D.t" is not equal to the type "int"
 |}]
 [%%expect.type {|
 |}];;
@@ -126,7 +150,15 @@ end = struct
     | B -> ()
 end;;
 [%%expect.error {|
-File "_", lines 2-9, characters 6-3:
+Lines 3-10, characters 6-3:
+ 3 | ......struct
+ 4 |   type 'a t = A of 'a | B
+ 5 |
+ 6 |   let f (x : _ t) =
+ 7 |     match x with
+ 8 |     | A _ -> ()
+ 9 |     | B -> ()
+10 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t = 'a E.t = A of 'a | B val f : 'a t -> unit end
@@ -137,9 +169,7 @@ Error: Signature mismatch:
        is not included in
          type 'a t = 'a constraint 'a = [> `Foo ]
        Their parameters differ:
-       The type 'a is not equal to the type [> `Foo ]
-       File "<phrase_4>", line 1, characters 2-29: Expected declaration
-       File "<phrase_4>", line 3, characters 2-25: Actual declaration
+       The type "'a" is not equal to the type "[> `Foo ]"
 |}]
 [%%expect.type {|
 |}];;
@@ -155,7 +185,15 @@ end = struct
     | B -> ()
 end;;
 [%%expect.error {|
-File "_", lines 2-9, characters 6-3:
+Lines 3-10, characters 6-3:
+ 3 | ......struct
+ 4 |   type 'a t = A of 'a | B
+ 5 |
+ 6 |   let f (x : _ t) =
+ 7 |     match x with
+ 8 |     | A _ -> ()
+ 9 |     | B -> ()
+10 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t = 'a E2.t = A of 'a | B val f : 'a t -> unit end
@@ -165,9 +203,7 @@ Error: Signature mismatch:
          type 'a t = 'a E2.t = A of 'a | B
        is not included in
          type 'a t = [ `Foo ]
-       The type 'a E2.t is not equal to the type [ `Foo ]
-       File "<phrase_5>", line 1, characters 2-22: Expected declaration
-       File "<phrase_5>", line 3, characters 2-25: Actual declaration
+       The type "'a E2.t" is not equal to the type "[ `Foo ]"
 |}]
 [%%expect.type {|
 |}];;
@@ -183,7 +219,15 @@ end = struct
     | B -> ()
 end;;
 [%%expect.error {|
-File "_", lines 2-9, characters 6-3:
+Lines 3-10, characters 6-3:
+ 3 | ......struct
+ 4 |   type 'a t = A of 'a | B
+ 5 |
+ 6 |   let f (x : _ t) =
+ 7 |     match x with
+ 8 |     | A _ -> ()
+ 9 |     | B -> ()
+10 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t = 'a E3.t = A of 'a | B val f : 'a t -> unit end
@@ -194,9 +238,7 @@ Error: Signature mismatch:
        is not included in
          type 'a t = 'a constraint 'a = [< `Foo ]
        Their parameters differ:
-       The type 'a is not equal to the type [< `Foo ]
-       File "<phrase_6>", line 1, characters 2-29: Expected declaration
-       File "<phrase_6>", line 3, characters 2-25: Actual declaration
+       The type "'a" is not equal to the type "[< `Foo ]"
 |}]
 [%%expect.type {|
 |}];;
@@ -212,7 +254,14 @@ end = struct
   let coerce : 'a 'b. ('a, 'b) t -> ('a, 'b) F.t = fun x -> x
 end;;
 [%%expect.error {|
-File "_", lines 2-8, characters 6-3:
+Lines 3-9, characters 6-3:
+3 | ......struct
+4 |   type ('a, 'b) t = Foo of 'b
+5 |
+6 |   (* this function typechecks properly, which means that we've added the
+7 |      manisfest. *)
+8 |   let coerce : 'a 'b. ('a, 'b) t -> ('a, 'b) F.t = fun x -> x
+9 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -226,12 +275,10 @@ Error: Signature mismatch:
        is not included in
          type ('a, 'b) t = Foo of 'a
        Constructors do not match:
-         Foo of 'b
+         "Foo of 'b"
        is not the same as:
-         Foo of 'a
-       The type 'b is not equal to the type 'a
-       File "<phrase_7>", line 1, characters 2-29: Expected declaration
-       File "<phrase_7>", line 3, characters 2-29: Actual declaration
+         "Foo of 'a"
+       The type "'b" is not equal to the type "'a"
 |}]
 [%%expect.type {|
 |}];;

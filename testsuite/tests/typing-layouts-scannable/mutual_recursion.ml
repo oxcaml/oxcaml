@@ -52,10 +52,12 @@ end = struct
   type b = #{ i : t_nonptr_val; j : t_nonptr_val }
 end
 [%%expect.error {|
-File "_", line 1, characters 2-64:
-Error: The layout of type a is value
+Line 2, characters 2-64:
+2 |   type a : value non_pointer & value non_pointer = #{ b : M2.b }
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "a" is value
          because it is an unboxed record.
-       But the layout of type a must be a sublayout of 
+       But the layout of type "a" must be a sublayout of
            value non_pointer & value non_pointer
          because of the annotation on the declaration of the type a.
        Note: The layout of immediate is value non_pointer.

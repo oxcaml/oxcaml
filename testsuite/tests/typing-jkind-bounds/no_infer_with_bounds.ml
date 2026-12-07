@@ -17,8 +17,10 @@ let f (x : #( (int -> int) list * int ref list ) @ nonportable contended) =
   use_portable x
 
 [%%expect.error {|
-File "_", line 1, characters 15-16:
-Error: This value is nonportable but is expected to be portable.
+Line 2, characters 15-16:
+2 |   use_portable x
+                   ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -27,8 +29,10 @@ let f (x : #( (int -> int) list * int ref list ) @ nonportable contended) =
   use_uncontended x
 
 [%%expect.error {|
-File "_", line 1, characters 18-19:
-Error: This value is contended but is expected to be uncontended.
+Line 2, characters 18-19:
+2 |   use_uncontended x
+                      ^
+Error: This value is "contended" but is expected to be "uncontended".
 |}]
 [%%expect.type {|
 |}]

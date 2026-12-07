@@ -15,16 +15,20 @@ end
 
 include M
 [%%expect.error {|
-File "_", line 1, characters 8-9:
-Error: Unbound module M
+Line 1, characters 8-9:
+1 | include M
+            ^
+Error: Unbound module "M"
 |}]
 [%%expect.type {|
 |}]
 
 module N = M
 [%%expect.error {|
-File "_", line 1, characters 11-12:
-Error: Unbound module M
+Line 1, characters 11-12:
+1 | module N = M
+               ^
+Error: Unbound module "M"
 |}]
 [%%expect.type {|
 |}]

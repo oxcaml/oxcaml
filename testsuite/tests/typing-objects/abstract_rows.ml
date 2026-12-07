@@ -6,8 +6,10 @@ type t = private <u; ..>
 
 let f (x:t) (y:u) = x = y;;
 [%%expect.error {|
-File "_", line 1, characters 24-25:
-Error: The value y has type u but an expression was expected of type t
+Line 1, characters 24-25:
+1 | let f (x:t) (y:u) = x = y;;
+                            ^
+Error: The value "y" has type "u" but an expression was expected of type "t"
        The second object type has an abstract row, it cannot be closed
 |}]
 [%%expect.type {|
@@ -16,8 +18,10 @@ Error: The value y has type u but an expression was expected of type t
 
 let g (x:u) (y:t) = x = y;;
 [%%expect.error {|
-File "_", line 1, characters 24-25:
-Error: The value y has type t but an expression was expected of type u
+Line 1, characters 24-25:
+1 | let g (x:u) (y:t) = x = y;;
+                            ^
+Error: The value "y" has type "t" but an expression was expected of type "u"
        The first object type has an abstract row, it cannot be closed
 |}]
 [%%expect.type {|

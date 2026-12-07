@@ -19,32 +19,40 @@ type s = A | B
 
 let pair x y = (eval x, y)
 [%%expect.error {|
-File "_", line 1, characters 16-20:
-Error: Unbound value eval
+Line 1, characters 16-20:
+1 | let pair x y = (eval x, y)
+                    ^^^^
+Error: Unbound value "eval"
 |}]
 [%%expect.type {|
 |}]
 
 let p () : int * t = pair <[ 1 ]> A
 [%%expect.error {|
-File "_", line 1, characters 21-25:
-Error: Unbound value pair
+Line 1, characters 21-25:
+1 | let p () : int * t = pair <[ 1 ]> A
+                         ^^^^
+Error: Unbound value "pair"
 |}]
 [%%expect.type {|
 |}]
 
 let p () : int * t = pair <[ 1 ]> (A : t)
 [%%expect.error {|
-File "_", line 1, characters 21-25:
-Error: Unbound value pair
+Line 1, characters 21-25:
+1 | let p () : int * t = pair <[ 1 ]> (A : t)
+                         ^^^^
+Error: Unbound value "pair"
 |}]
 [%%expect.type {|
 |}]
 
 let p () : string * t = pair <[ 1 ]> (A : t)
 [%%expect.error {|
-File "_", line 1, characters 24-28:
-Error: Unbound value pair
+Line 1, characters 24-28:
+1 | let p () : string * t = pair <[ 1 ]> (A : t)
+                            ^^^^
+Error: Unbound value "pair"
 |}]
 [%%expect.type {|
 |}]

@@ -6,11 +6,13 @@
 (* Let bindings *)
 let foo : string @ local unique = "hello"
 [%%expect.error {|
-File "_", line 1, characters 4-7:
-Error: The expression is local
-       but is expected to be global
-         because it is the value foo in the structure at file "<phrase_0>", line 1, characters 0-41
-         which is expected to be global
+Line 1, characters 4-7:
+1 | let foo : string @ local unique = "hello"
+        ^^^
+Error: The expression is "local"
+       but is expected to be "global"
+         because it is the value "foo" in the structure at line 1, characters 0-41
+         which is expected to be "global"
          because modules always need to be allocated on the heap.
 |}]
 [%%expect.type {|
@@ -18,11 +20,13 @@ Error: The expression is local
 
 let foo @ local unique = "hello"
 [%%expect.error {|
-File "_", line 1, characters 4-7:
-Error: The expression is local
-       but is expected to be global
-         because it is the value foo in the structure at file "<phrase_1>", line 1, characters 0-32
-         which is expected to be global
+Line 1, characters 4-7:
+1 | let foo @ local unique = "hello"
+        ^^^
+Error: The expression is "local"
+       but is expected to be "global"
+         because it is the value "foo" in the structure at line 1, characters 0-32
+         which is expected to be "global"
          because modules always need to be allocated on the heap.
 |}]
 [%%expect.type {|
@@ -30,11 +34,13 @@ Error: The expression is local
 
 let foo : 'a. ('a -> 'a) @ local unique = fun x -> x
 [%%expect.error {|
-File "_", line 1, characters 4-7:
-Error: The expression is local
-       but is expected to be global
-         because it is the value foo in the structure at file "<phrase_2>", line 1, characters 0-52
-         which is expected to be global
+Line 1, characters 4-7:
+1 | let foo : 'a. ('a -> 'a) @ local unique = fun x -> x
+        ^^^
+Error: The expression is "local"
+       but is expected to be "global"
+         because it is the value "foo" in the structure at line 1, characters 0-52
+         which is expected to be "global"
          because modules always need to be allocated on the heap.
 |}]
 [%%expect.type {|
@@ -47,13 +53,15 @@ val foo : 'a -> 'a
 
 let (x, y) @ local unique = "hello", "world"
 [%%expect.error {|
-File "_", line 1, characters 5-6:
-Error: The expression is local
-         because it is an element of the tuple at file "<phrase_4>", line 1, characters 4-44
-         which is local.
-       However, the expression highlighted is expected to be global
-         because it is the value x in the structure at file "<phrase_4>", line 1, characters 0-44
-         which is expected to be global
+Line 1, characters 5-6:
+1 | let (x, y) @ local unique = "hello", "world"
+         ^
+Error: The expression is "local"
+         because it is an element of the tuple at line 1, characters 4-44
+         which is "local".
+       However, the expression highlighted is expected to be "global"
+         because it is the value "x" in the structure at line 1, characters 0-44
+         which is expected to be "global"
          because modules always need to be allocated on the heap.
 |}]
 [%%expect.type {|
@@ -61,13 +69,15 @@ Error: The expression is local
 
 let (x, y) : _ @ local unique = "hello", "world"
 [%%expect.error {|
-File "_", line 1, characters 5-6:
-Error: The expression is local
-         because it is an element of the tuple at file "<phrase_5>", line 1, characters 4-48
-         which is local.
-       However, the expression highlighted is expected to be global
-         because it is the value x in the structure at file "<phrase_5>", line 1, characters 0-48
-         which is expected to be global
+Line 1, characters 5-6:
+1 | let (x, y) : _ @ local unique = "hello", "world"
+         ^
+Error: The expression is "local"
+         because it is an element of the tuple at line 1, characters 4-48
+         which is "local".
+       However, the expression highlighted is expected to be "global"
+         because it is the value "x" in the structure at line 1, characters 0-48
+         which is expected to be "global"
          because modules always need to be allocated on the heap.
 |}]
 [%%expect.type {|
@@ -75,7 +85,9 @@ Error: The expression is local
 
 let foo @ foo = "hello"
 [%%expect.error {|
-File "_", line 1, characters 10-13:
+Line 1, characters 10-13:
+1 | let foo @ foo = "hello"
+              ^^^
 Error: Unrecognized mode foo.
 |}]
 [%%expect.type {|
@@ -85,7 +97,9 @@ let foo () =
   let bar @ local local = "hello" in
   ()
 [%%expect.error {|
-File "_", line 1, characters 18-23:
+Line 2, characters 18-23:
+2 |   let bar @ local local = "hello" in
+                      ^^^^^
 Error: The locality axis has already been specified.
 |}]
 [%%expect.type {|
@@ -93,9 +107,11 @@ Error: The locality axis has already been specified.
 
 let foo a b @ local = ("hello" : @ local)
 [%%expect.error {|
-File "_", line 1, characters 22-41:
-Error: This value is local
-       but is expected to be local to the parent region or global
+Line 1, characters 22-41:
+1 | let foo a b @ local = ("hello" : @ local)
+                          ^^^^^^^^^^^^^^^^^^^
+Error: This value is "local"
+       but is expected to be "local" to the parent region or "global"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 |}]
@@ -104,9 +120,11 @@ Error: This value is local
 
 let foo = fun a b @ local -> ("hello" : @ local)
 [%%expect.error {|
-File "_", line 1, characters 29-48:
-Error: This value is local
-       but is expected to be local to the parent region or global
+Line 1, characters 29-48:
+1 | let foo = fun a b @ local -> ("hello" : @ local)
+                                 ^^^^^^^^^^^^^^^^^^^
+Error: This value is "local"
+       but is expected to be "local" to the parent region or "global"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 |}]
@@ -126,9 +144,11 @@ val foo : 'a -> ('b -> string @ local) @ local
 
 let foo a b @ local = (42 : @ local)
 [%%expect.error {|
-File "_", line 1, characters 22-36:
-Error: This value is local
-       but is expected to be local to the parent region or global
+Line 1, characters 22-36:
+1 | let foo a b @ local = (42 : @ local)
+                          ^^^^^^^^^^^^^^
+Error: This value is "local"
+       but is expected to be "local" to the parent region or "global"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 |}]
@@ -137,9 +157,11 @@ Error: This value is local
 
 let foo = fun a b @ local -> (42 : @ local)
 [%%expect.error {|
-File "_", line 1, characters 29-43:
-Error: This value is local
-       but is expected to be local to the parent region or global
+Line 1, characters 29-43:
+1 | let foo = fun a b @ local -> (42 : @ local)
+                                 ^^^^^^^^^^^^^^
+Error: This value is "local"
+       but is expected to be "local" to the parent region or "global"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 |}]
@@ -158,9 +180,11 @@ val foo : 'a -> ('b -> int @ local) @ local
 
 let foo a b @ local = (42 : @ local)
 [%%expect.error {|
-File "_", line 1, characters 22-36:
-Error: This value is local
-       but is expected to be local to the parent region or global
+Line 1, characters 22-36:
+1 | let foo a b @ local = (42 : @ local)
+                          ^^^^^^^^^^^^^^
+Error: This value is "local"
+       but is expected to be "local" to the parent region or "global"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 |}]
@@ -169,9 +193,11 @@ Error: This value is local
 
 let foo = fun a b @ local -> (42 : @ local)
 [%%expect.error {|
-File "_", line 1, characters 29-43:
-Error: This value is local
-       but is expected to be local to the parent region or global
+Line 1, characters 29-43:
+1 | let foo = fun a b @ local -> (42 : @ local)
+                                 ^^^^^^^^^^^^^^
+Error: This value is "local"
+       but is expected to be "local" to the parent region or "global"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 |}]
@@ -199,11 +225,13 @@ val bar : unit -> ('a -> string -> (string -> unit)) @ local
 (* Expressions *)
 let foo = ("hello" : _ @ local)
 [%%expect.error {|
-File "_", line 1, characters 4-7:
-Error: The expression is local
-       but is expected to be global
-         because it is the value foo in the structure at file "<phrase_20>", line 1, characters 0-31
-         which is expected to be global
+Line 1, characters 4-7:
+1 | let foo = ("hello" : _ @ local)
+        ^^^
+Error: The expression is "local"
+       but is expected to be "global"
+         because it is the value "foo" in the structure at line 1, characters 0-31
+         which is expected to be "global"
          because modules always need to be allocated on the heap.
 |}]
 [%%expect.type {|
@@ -212,9 +240,11 @@ Error: The expression is local
 (* this is not mode annotation *)
 let foo = ("hello" @ local)
 [%%expect.error {|
-File "_", line 1, characters 11-18:
-Error: This constant has type string but an expression was expected of type
-         'a list
+Line 1, characters 11-18:
+1 | let foo = ("hello" @ local)
+               ^^^^^^^
+Error: This constant has type "string" but an expression was expected of type
+         "'a list"
 |}]
 [%%expect.type {|
 |}]
@@ -310,7 +340,9 @@ type r =
 
 type r = string @ local foo -> string
 [%%expect.error {|
-File "_", line 1, characters 24-27:
+Line 1, characters 24-27:
+1 | type r = string @ local foo -> string
+                            ^^^
 Error: Unrecognized mode foo.
 |}]
 [%%expect.type {|
@@ -318,7 +350,9 @@ Error: Unrecognized mode foo.
 
 type r = string @ local local -> string
 [%%expect.error {|
-File "_", line 1, characters 24-29:
+Line 1, characters 24-29:
+1 | type r = string @ local local -> string
+                            ^^^^^
 Error: The locality axis has already been specified.
 |}]
 [%%expect.type {|
@@ -355,7 +389,9 @@ type t = Foo of string @@ global * string @@ global
 
 type t = Foo of string @@ foo
 [%%expect.error {|
-File "_", line 1, characters 26-29:
+Line 1, characters 26-29:
+1 | type t = Foo of string @@ foo
+                              ^^^
 Error: Unrecognized modality foo.
 |}]
 [%%expect.type {|
@@ -377,7 +413,9 @@ type r = {
   x : string @@ foo
 }
 [%%expect.error {|
-File "_", line 1, characters 16-19:
+Line 2, characters 16-19:
+2 |   x : string @@ foo
+                    ^^^
 Error: Unrecognized modality foo.
 |}]
 [%%expect.type {|
@@ -441,7 +479,9 @@ val foo : ?x:int @ local once unique -> unit -> unit
 
 let foo ?(x : 'a. ('a -> 'a) @ local unique once) = ()
 [%%expect.error {|
-File "_", line 1, characters 10-48:
+Line 1, characters 10-48:
+1 | let foo ?(x : 'a. ('a -> 'a) @ local unique once) = ()
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Optional parameters cannot be polymorphic
 |}]
 [%%expect.type {|
@@ -459,7 +499,9 @@ val foo : ?x:int * int @ local once unique -> unit -> unit
 
 let foo ?x:((x,y) : 'a.('a->'a) @ local unique once) () = ()
 [%%expect.error {|
-File "_", line 1, characters 12-51:
+Line 1, characters 12-51:
+1 | let foo ?x:((x,y) : 'a.('a->'a) @ local unique once) () = ()
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Optional parameters cannot be polymorphic
 |}]
 [%%expect.type {|
@@ -478,7 +520,9 @@ let foo () =
   let bar @ unique local foo = () in
   bar
 [%%expect.error {|
-File "_", line 1, characters 25-28:
+Line 2, characters 25-28:
+2 |   let bar @ unique local foo = () in
+                             ^^^
 Error: Unrecognized mode foo.
 |}]
 [%%expect.type {|
@@ -515,9 +559,11 @@ let use_global_ret (f : _ -> _ @ global) x = lazy (f x)
 let local_ret a = exclave_ (Some a)
 let bad_use = use_global_ret local_ret "hello"
 [%%expect.error {|
-File "_", line 1, characters 29-38:
-Error: The value local_ret has type 'a -> 'a option @ local
-       but an expression was expected of type 'b -> 'c
+Line 1, characters 29-38:
+1 | let bad_use = use_global_ret local_ret "hello"
+                                 ^^^^^^^^^
+Error: The value "local_ret" has type "'a -> 'a option @ local"
+       but an expression was expected of type "'b -> 'c"
 |}]
 [%%expect.type {|
 |}]
@@ -537,9 +583,11 @@ let nonportable_ret : string -> (string -> string) @ nonportable =
   fun x y -> x ^ y
 let bad_use = use_portable_ret nonportable_ret "hello" " world"
 [%%expect.error {|
-File "_", line 1, characters 31-46:
-Error: The value nonportable_ret has type string -> string -> string
-       but an expression was expected of type 'a -> ('b -> 'c) @ portable
+Line 1, characters 31-46:
+1 | let bad_use = use_portable_ret nonportable_ret "hello" " world"
+                                   ^^^^^^^^^^^^^^^
+Error: The value "nonportable_ret" has type "string -> string -> string"
+       but an expression was expected of type "'a -> ('b -> 'c) @ portable"
 |}]
 [%%expect.type {|
 |}]
@@ -559,9 +607,11 @@ let contended_ret : string -> string @ contended =
   fun x -> x
 let bad_use = use_uncontended_ret contended_ret "hello"
 [%%expect.error {|
-File "_", line 1, characters 34-47:
-Error: The value contended_ret has type string -> string @ contended
-       but an expression was expected of type 'a -> 'b
+Line 1, characters 34-47:
+1 | let bad_use = use_uncontended_ret contended_ret "hello"
+                                      ^^^^^^^^^^^^^
+Error: The value "contended_ret" has type "string -> string @ contended"
+       but an expression was expected of type "'a -> 'b"
 |}]
 [%%expect.type {|
 |}]
@@ -594,9 +644,11 @@ val result : float
 
 let result = use_global bar 1. 2.
 [%%expect.error {|
-File "_", line 1, characters 24-27:
-Error: The value bar has type float @ local -> float @ local -> unit
-       but an expression was expected of type 'a @ local -> ('b -> 'c)
+Line 1, characters 24-27:
+1 | let result = use_global bar 1. 2.
+                            ^^^
+Error: The value "bar" has type "float @ local -> float @ local -> unit"
+       but an expression was expected of type "'a @ local -> ('b -> 'c)"
 |}]
 [%%expect.type {|
 |}]
@@ -612,9 +664,11 @@ let use_nonportable_arg (f : (_ -> _) @ nonportable -> _) g = f g
 let portable_arg (f @ portable) = f ()
 let bad_use = use_nonportable_arg portable_arg (fun () -> ())
 [%%expect.error {|
-File "_", line 1, characters 34-46:
-Error: The value portable_arg has type (unit -> 'a) @ portable -> 'a
-       but an expression was expected of type ('b -> 'c) -> 'd
+Line 1, characters 34-46:
+1 | let bad_use = use_nonportable_arg portable_arg (fun () -> ())
+                                      ^^^^^^^^^^^^
+Error: The value "portable_arg" has type "(unit -> 'a) @ portable -> 'a"
+       but an expression was expected of type "('b -> 'c) -> 'd"
 |}]
 [%%expect.type {|
 |}]
@@ -630,9 +684,11 @@ let use_contended_arg (f : _ @ contended -> _) x = f x
 let uncontended_arg (x @ uncontended) = ()
 let bad_use = use_contended_arg uncontended_arg ()
 [%%expect.error {|
-File "_", line 1, characters 32-47:
-Error: The value uncontended_arg has type 'a -> unit
-       but an expression was expected of type 'b @ contended -> 'c
+Line 1, characters 32-47:
+1 | let bad_use = use_contended_arg uncontended_arg ()
+                                    ^^^^^^^^^^^^^^^
+Error: The value "uncontended_arg" has type "'a -> unit"
+       but an expression was expected of type "'b @ contended -> 'c"
 |}]
 [%%expect.type {|
 |}]
@@ -645,10 +701,12 @@ val f : unit -> (unit -> string) @ local
 (* type error should preempt the mode error *)
 let _ : string @ global = f ()
 [%%expect.error {|
-File "_", line 1, characters 26-30:
-Error: This expression has type unit -> string
-       but an expression was expected of type string
-       Hint: Did you forget to provide () as argument?
+Line 1, characters 26-30:
+1 | let _ : string @ global = f ()
+                              ^^^^
+Error: This expression has type "unit -> string"
+       but an expression was expected of type "string"
+       Hint: Did you forget to provide "()" as argument?
 Hint: This function application is partial, maybe some arguments are missing.
 |}]
 [%%expect.type {|

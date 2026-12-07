@@ -14,10 +14,12 @@ val to_int : 'a t -> 'a -> int
 let w_bool : bool t = Obj.magic 0;;
 let f_bool (x : bool) : int = let Int = w_bool in x;; (* fail *)
 [%%expect.error {|
-File "_", line 1, characters 34-37:
-Error: This pattern matches values of type int t
-       but a pattern was expected which matches values of type bool t
-       Type int is not compatible with type bool
+Line 1, characters 34-37:
+1 | let f_bool (x : bool) : int = let Int = w_bool in x;; (* fail *)
+                                      ^^^
+Error: This pattern matches values of type "int t"
+       but a pattern was expected which matches values of type "bool t"
+       Type "int" is not compatible with type "bool"
 |}]
 [%%expect.type {|
 |}];;
@@ -31,10 +33,12 @@ val f_buffer : Buffer.t -> int
 let w_spec : Arg.spec t = Obj.magic 0;;
 let f_spec (x : Arg.spec) : int = let Int = w_spec in x;; (* fail *)
 [%%expect.error {|
-File "_", line 1, characters 38-41:
-Error: This pattern matches values of type int t
-       but a pattern was expected which matches values of type Arg.spec t
-       Type int is not compatible with type Arg.spec
+Line 1, characters 38-41:
+1 | let f_spec (x : Arg.spec) : int = let Int = w_spec in x;; (* fail *)
+                                          ^^^
+Error: This pattern matches values of type "int t"
+       but a pattern was expected which matches values of type "Arg.spec t"
+       Type "int" is not compatible with type "Arg.spec"
 |}]
 [%%expect.type {|
 |}];;

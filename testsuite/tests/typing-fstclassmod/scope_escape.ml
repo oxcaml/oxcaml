@@ -15,13 +15,19 @@ let rec (module M : S) =
 in
 ();;
 [%%expect.error {|
-File "_", lines 1-4, characters 2-22:
-Error: This expression has type (module S with type t = M.t)
-       but an expression was expected of type (module S)
+Lines 2-5, characters 2-22:
+2 | ..(module struct
+3 |     type t = M.t
+4 |   end : S
+5 |     with type t = M.t)
+Error: This expression has type "(module S with type t = M.t)"
+       but an expression was expected of type "(module S)"
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 16-17:
-Warning 26 [unused-var]: unused variable M.
+Line 1, characters 16-17:
+1 | let rec (module M : S) =
+                    ^
+Warning 26 [unused-var]: unused variable "M".
 |}]
 [%%expect.type {|
 |}];;
@@ -41,14 +47,21 @@ and (module A : S) =
 in
 ();;
 [%%expect.error {|
-File "_", lines 1-5, characters 2-22:
-Error: This expression has type (module S with type t = A.t)
-       but an expression was expected of type 'a
-       The type constructor A.t would escape its scope
+Lines 2-6, characters 2-22:
+2 | ..let (module K : S with type t = A.t) = k in
+3 |   (module struct
+4 |     type t = K.t
+5 |   end : S
+6 |     with type t = K.t)
+Error: This expression has type "(module S with type t = A.t)"
+       but an expression was expected of type "'a"
+       The type constructor "A.t" would escape its scope
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 8-9:
-Warning 26 [unused-var]: unused variable k.
+Line 1, characters 8-9:
+1 | let rec k =
+            ^
+Warning 26 [unused-var]: unused variable "k".
 |}]
 [%%expect.type {|
 |}];;
@@ -97,9 +110,11 @@ let f () =
   unify ()
 ;;
 [%%expect.error {|
-File "_", line 9, characters 8-10:
-Error: The constructor () has type unit
-       but an expression was expected of type M.t
+Line 10, characters 8-10:
+10 |   unify ()
+             ^^
+Error: The constructor "()" has type "unit"
+       but an expression was expected of type "M.t"
 |}]
 [%%expect.type {|
 |}];;

@@ -34,9 +34,12 @@ let g t t' =
   | #{ x = A; _ } -> true
   | #{ y = B; _ } -> false
 [%%expect.warn {|
-File "_", lines 1-3, characters 2-26:
+Lines 2-4, characters 2-26:
+2 | ..match #{ x = t; y = t' } with
+3 |   | #{ x = A; _ } -> true
+4 |   | #{ y = B; _ } -> false
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: #{y=A; x=B}
+  Here is an example of a case that is not matched: "#{y=A; x=B}"
 |}]
 [%%expect.type {|
 val g : t -> (t -> bool) @ local
@@ -58,9 +61,12 @@ let g t t' =
   | #{ x = A; _ } -> true
   | #{ y = B; _ } -> false
 [%%expect.warn {|
-File "_", lines 1-3, characters 2-26:
+Lines 2-4, characters 2-26:
+2 | ..match #{ x = t; y = t' } with
+3 |   | #{ x = A; _ } -> true
+4 |   | #{ y = B; _ } -> false
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: #{y=A; x=B}
+  Here is an example of a case that is not matched: "#{y=A; x=B}"
 |}]
 [%%expect.type {|
 val g : t -> t -> bool
@@ -75,7 +81,9 @@ let redundant (x : u) =
   | #{ a = _; b = _ } -> 0
   | #{ a = 1; b = _ } -> 1
 [%%expect.warn {|
-File "_", line 3, characters 4-21:
+Line 4, characters 4-21:
+4 |   | #{ a = 1; b = _ } -> 1
+        ^^^^^^^^^^^^^^^^^
 Warning 11 [redundant-case]: this match case is unused.
 |}]
 [%%expect.type {|
@@ -90,7 +98,9 @@ let redundant (x : u) =
   | #{ a = _; b = _ } -> 0
   | #{ a = 1; b = _ } -> 1
 [%%expect.warn {|
-File "_", line 3, characters 4-21:
+Line 4, characters 4-21:
+4 |   | #{ a = 1; b = _ } -> 1
+        ^^^^^^^^^^^^^^^^^
 Warning 11 [redundant-case]: this match case is unused.
 |}]
 [%%expect.type {|

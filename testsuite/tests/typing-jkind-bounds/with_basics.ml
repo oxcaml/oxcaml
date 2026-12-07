@@ -27,8 +27,10 @@ let foo (t : int option @ local) =
   use_global t [@nontail]
 
 [%%expect.error {|
-File "_", line 1, characters 13-14:
-Error: This value is local to the parent region but is expected to be global.
+Line 2, characters 13-14:
+2 |   use_global t [@nontail]
+                 ^
+Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 [%%expect.type {|
 |}]
@@ -37,8 +39,10 @@ let foo (t : int option @ aliased) =
   use_unique t;
 
 [%%expect.error {|
-File "_", line 1, characters 13-14:
-Error: This value is aliased but is expected to be unique.
+Line 2, characters 13-14:
+2 |   use_unique t;
+                 ^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 [%%expect.type {|
 |}]
@@ -52,8 +56,10 @@ let foo (t : ('a -> 'a) option @ contended) =
 let foo (t : ('a -> 'a) option @ nonportable) =
   use_portable t
 [%%expect.error {|
-File "_", line 1, characters 15-16:
-Error: This value is nonportable but is expected to be portable.
+Line 2, characters 15-16:
+2 |   use_portable t
+                   ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -62,8 +68,10 @@ let foo (t : ('a -> 'a) option @ once) =
   use_many t
 
 [%%expect.error {|
-File "_", line 1, characters 11-12:
-Error: This value is once but is expected to be many.
+Line 2, characters 11-12:
+2 |   use_many t
+               ^
+Error: This value is "once" but is expected to be "many".
 |}]
 [%%expect.type {|
 |}]
@@ -72,8 +80,10 @@ let foo (t : ('a -> 'a) option @ local) =
   use_global t [@nontail]
 
 [%%expect.error {|
-File "_", line 1, characters 13-14:
-Error: This value is local to the parent region but is expected to be global.
+Line 2, characters 13-14:
+2 |   use_global t [@nontail]
+                 ^
+Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 [%%expect.type {|
 |}]
@@ -82,8 +92,10 @@ let foo (t : ('a -> 'a) option @ aliased) =
   use_unique t
 
 [%%expect.error {|
-File "_", line 1, characters 13-14:
-Error: This value is aliased but is expected to be unique.
+Line 2, characters 13-14:
+2 |   use_unique t
+                 ^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 [%%expect.type {|
 |}]
@@ -92,8 +104,10 @@ Error: This value is aliased but is expected to be unique.
 let foo (t : int ref option @ contended) =
     use_uncontended t
 [%%expect.error {|
-File "_", line 1, characters 20-21:
-Error: This value is contended but is expected to be uncontended.
+Line 2, characters 20-21:
+2 |     use_uncontended t
+                        ^
+Error: This value is "contended" but is expected to be "uncontended".
 |}]
 [%%expect.type {|
 |}]
@@ -108,8 +122,10 @@ let foo (t : int ref option @ local) =
   use_global t [@nontail]
 
 [%%expect.error {|
-File "_", line 1, characters 13-14:
-Error: This value is local to the parent region but is expected to be global.
+Line 2, characters 13-14:
+2 |   use_global t [@nontail]
+                 ^
+Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 [%%expect.type {|
 |}]
@@ -118,8 +134,10 @@ let foo (t : int ref option @ aliased) =
   use_unique t
 
 [%%expect.error {|
-File "_", line 1, characters 13-14:
-Error: This value is aliased but is expected to be unique.
+Line 2, characters 13-14:
+2 |   use_unique t
+                 ^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 [%%expect.type {|
 |}]
@@ -129,8 +147,10 @@ let foo (t : ('a -> 'a) ref option @ contended) =
   use_uncontended t
 
 [%%expect.error {|
-File "_", line 1, characters 18-19:
-Error: This value is contended but is expected to be uncontended.
+Line 2, characters 18-19:
+2 |   use_uncontended t
+                      ^
+Error: This value is "contended" but is expected to be "uncontended".
 |}]
 [%%expect.type {|
 |}]
@@ -139,8 +159,10 @@ let foo (t : ('a -> 'a) ref option @ nonportable) =
   use_portable t
 
 [%%expect.error {|
-File "_", line 1, characters 15-16:
-Error: This value is nonportable but is expected to be portable.
+Line 2, characters 15-16:
+2 |   use_portable t
+                   ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -149,8 +171,10 @@ let foo (t : ('a -> 'a ref) option @ once) =
   use_many t
 
 [%%expect.error {|
-File "_", line 1, characters 11-12:
-Error: This value is once but is expected to be many.
+Line 2, characters 11-12:
+2 |   use_many t
+               ^
+Error: This value is "once" but is expected to be "many".
 |}]
 [%%expect.type {|
 |}]
@@ -159,8 +183,10 @@ let foo (t : ('a -> 'a) ref option @ local) =
   use_global t [@nontail]
 
 [%%expect.error {|
-File "_", line 1, characters 13-14:
-Error: This value is local to the parent region but is expected to be global.
+Line 2, characters 13-14:
+2 |   use_global t [@nontail]
+                 ^
+Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 [%%expect.type {|
 |}]
@@ -169,8 +195,10 @@ let foo (t : ('a -> 'a) ref option @ aliased) =
   use_unique t
 
 [%%expect.error {|
-File "_", line 1, characters 13-14:
-Error: This value is aliased but is expected to be unique.
+Line 2, characters 13-14:
+2 |   use_unique t
+                 ^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 [%%expect.type {|
 |}]
@@ -179,8 +207,10 @@ Error: This value is aliased but is expected to be unique.
 let foo (t : 'a option @ contended) =
     use_uncontended t
 [%%expect.error {|
-File "_", line 1, characters 20-21:
-Error: This value is contended but is expected to be uncontended.
+Line 2, characters 20-21:
+2 |     use_uncontended t
+                        ^
+Error: This value is "contended" but is expected to be "uncontended".
 |}]
 [%%expect.type {|
 |}]
@@ -188,8 +218,10 @@ Error: This value is contended but is expected to be uncontended.
 let foo (t : 'a option @ nonportable) =
     use_portable t
 [%%expect.error {|
-File "_", line 1, characters 17-18:
-Error: This value is nonportable but is expected to be portable.
+Line 2, characters 17-18:
+2 |     use_portable t
+                     ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -198,8 +230,10 @@ let foo (t : 'a option @ once) =
   use_many t
 
 [%%expect.error {|
-File "_", line 1, characters 11-12:
-Error: This value is once but is expected to be many.
+Line 2, characters 11-12:
+2 |   use_many t
+               ^
+Error: This value is "once" but is expected to be "many".
 |}]
 [%%expect.type {|
 |}]
@@ -208,8 +242,10 @@ let foo (t : 'a option @ local) =
   use_global t [@nontail]
 
 [%%expect.error {|
-File "_", line 1, characters 13-14:
-Error: This value is local to the parent region but is expected to be global.
+Line 2, characters 13-14:
+2 |   use_global t [@nontail]
+                 ^
+Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 [%%expect.type {|
 |}]
@@ -218,8 +254,10 @@ let foo (t : 'a option @ aliased) =
   use_unique t
 
 [%%expect.error {|
-File "_", line 1, characters 13-14:
-Error: This value is aliased but is expected to be unique.
+Line 2, characters 13-14:
+2 |   use_unique t
+                 ^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 [%%expect.type {|
 |}]
@@ -245,8 +283,10 @@ let foo (type a : value mod contended portable) (t : a option @ once) =
   use_many t
 
 [%%expect.error {|
-File "_", line 1, characters 11-12:
-Error: This value is once but is expected to be many.
+Line 2, characters 11-12:
+2 |   use_many t
+               ^
+Error: This value is "once" but is expected to be "many".
 |}]
 [%%expect.type {|
 |}]
@@ -255,8 +295,10 @@ let foo (t : ('a : value mod contended portable) option @ local) =
   use_global t [@nontail]
 
 [%%expect.error {|
-File "_", line 1, characters 13-14:
-Error: This value is local to the parent region but is expected to be global.
+Line 2, characters 13-14:
+2 |   use_global t [@nontail]
+                 ^
+Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 [%%expect.type {|
 |}]
@@ -265,8 +307,10 @@ let foo (type a : value mod aliased) (t : a option @ aliased) =
   use_unique t
 
 [%%expect.error {|
-File "_", line 1, characters 13-14:
-Error: This value is aliased but is expected to be unique.
+Line 2, characters 13-14:
+2 |   use_unique t
+                 ^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 [%%expect.type {|
 |}]
@@ -285,8 +329,10 @@ let foo (t : int list @ local) =
   use_global t [@nontail]
 
 [%%expect.error {|
-File "_", line 1, characters 13-14:
-Error: This value is local to the parent region but is expected to be global.
+Line 2, characters 13-14:
+2 |   use_global t [@nontail]
+                 ^
+Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 [%%expect.type {|
 |}]
@@ -295,8 +341,10 @@ let foo (t : int list @ aliased) =
   use_unique t;
 
 [%%expect.error {|
-File "_", line 1, characters 13-14:
-Error: This value is aliased but is expected to be unique.
+Line 2, characters 13-14:
+2 |   use_unique t;
+                 ^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 [%%expect.type {|
 |}]
@@ -310,8 +358,10 @@ let foo (t : ('a -> 'a) list @ contended) =
 let foo (t : ('a -> 'a) list @ nonportable) =
   use_portable t
 [%%expect.error {|
-File "_", line 1, characters 15-16:
-Error: This value is nonportable but is expected to be portable.
+Line 2, characters 15-16:
+2 |   use_portable t
+                   ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -320,8 +370,10 @@ let foo (t : ('a -> 'a) list @ once) =
   use_many t
 
 [%%expect.error {|
-File "_", line 1, characters 11-12:
-Error: This value is once but is expected to be many.
+Line 2, characters 11-12:
+2 |   use_many t
+               ^
+Error: This value is "once" but is expected to be "many".
 |}]
 [%%expect.type {|
 |}]
@@ -330,8 +382,10 @@ let foo (t : ('a -> 'a) list @ local) =
   use_global t [@nontail]
 
 [%%expect.error {|
-File "_", line 1, characters 13-14:
-Error: This value is local to the parent region but is expected to be global.
+Line 2, characters 13-14:
+2 |   use_global t [@nontail]
+                 ^
+Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 [%%expect.type {|
 |}]
@@ -340,8 +394,10 @@ let foo (t : ('a -> 'a) list @ aliased) =
   use_unique t
 
 [%%expect.error {|
-File "_", line 1, characters 13-14:
-Error: This value is aliased but is expected to be unique.
+Line 2, characters 13-14:
+2 |   use_unique t
+                 ^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 [%%expect.type {|
 |}]
@@ -350,8 +406,10 @@ Error: This value is aliased but is expected to be unique.
 let foo (t : int ref list @ contended) =
     use_uncontended t
 [%%expect.error {|
-File "_", line 1, characters 20-21:
-Error: This value is contended but is expected to be uncontended.
+Line 2, characters 20-21:
+2 |     use_uncontended t
+                        ^
+Error: This value is "contended" but is expected to be "uncontended".
 |}]
 [%%expect.type {|
 |}]
@@ -366,8 +424,10 @@ let foo (t : int ref list @ local) =
   use_global t [@nontail]
 
 [%%expect.error {|
-File "_", line 1, characters 13-14:
-Error: This value is local to the parent region but is expected to be global.
+Line 2, characters 13-14:
+2 |   use_global t [@nontail]
+                 ^
+Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 [%%expect.type {|
 |}]
@@ -376,8 +436,10 @@ let foo (t : int ref list @ aliased) =
   use_unique t
 
 [%%expect.error {|
-File "_", line 1, characters 13-14:
-Error: This value is aliased but is expected to be unique.
+Line 2, characters 13-14:
+2 |   use_unique t
+                 ^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 [%%expect.type {|
 |}]
@@ -387,8 +449,10 @@ let foo (t : ('a -> 'a) ref list @ contended) =
   use_uncontended t
 
 [%%expect.error {|
-File "_", line 1, characters 18-19:
-Error: This value is contended but is expected to be uncontended.
+Line 2, characters 18-19:
+2 |   use_uncontended t
+                      ^
+Error: This value is "contended" but is expected to be "uncontended".
 |}]
 [%%expect.type {|
 |}]
@@ -397,8 +461,10 @@ let foo (t : ('a -> 'a) ref list @ nonportable) =
   use_portable t
 
 [%%expect.error {|
-File "_", line 1, characters 15-16:
-Error: This value is nonportable but is expected to be portable.
+Line 2, characters 15-16:
+2 |   use_portable t
+                   ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -407,8 +473,10 @@ let foo (t : ('a -> 'a ref) list @ once) =
   use_many t
 
 [%%expect.error {|
-File "_", line 1, characters 11-12:
-Error: This value is once but is expected to be many.
+Line 2, characters 11-12:
+2 |   use_many t
+               ^
+Error: This value is "once" but is expected to be "many".
 |}]
 [%%expect.type {|
 |}]
@@ -417,8 +485,10 @@ let foo (t : ('a -> 'a) ref list @ local) =
   use_global t [@nontail]
 
 [%%expect.error {|
-File "_", line 1, characters 13-14:
-Error: This value is local to the parent region but is expected to be global.
+Line 2, characters 13-14:
+2 |   use_global t [@nontail]
+                 ^
+Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 [%%expect.type {|
 |}]
@@ -427,8 +497,10 @@ let foo (t : ('a -> 'a) ref list @ aliased) =
   use_unique t
 
 [%%expect.error {|
-File "_", line 1, characters 13-14:
-Error: This value is aliased but is expected to be unique.
+Line 2, characters 13-14:
+2 |   use_unique t
+                 ^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 [%%expect.type {|
 |}]
@@ -437,8 +509,10 @@ Error: This value is aliased but is expected to be unique.
 let foo (t : 'a list @ contended) =
     use_uncontended t
 [%%expect.error {|
-File "_", line 1, characters 20-21:
-Error: This value is contended but is expected to be uncontended.
+Line 2, characters 20-21:
+2 |     use_uncontended t
+                        ^
+Error: This value is "contended" but is expected to be "uncontended".
 |}]
 [%%expect.type {|
 |}]
@@ -446,8 +520,10 @@ Error: This value is contended but is expected to be uncontended.
 let foo (t : 'a list @ nonportable) =
     use_portable t
 [%%expect.error {|
-File "_", line 1, characters 17-18:
-Error: This value is nonportable but is expected to be portable.
+Line 2, characters 17-18:
+2 |     use_portable t
+                     ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -456,8 +532,10 @@ let foo (t : 'a list @ once) =
   use_many t
 
 [%%expect.error {|
-File "_", line 1, characters 11-12:
-Error: This value is once but is expected to be many.
+Line 2, characters 11-12:
+2 |   use_many t
+               ^
+Error: This value is "once" but is expected to be "many".
 |}]
 [%%expect.type {|
 |}]
@@ -466,8 +544,10 @@ let foo (t : 'a list @ local) =
   use_global t [@nontail]
 
 [%%expect.error {|
-File "_", line 1, characters 13-14:
-Error: This value is local to the parent region but is expected to be global.
+Line 2, characters 13-14:
+2 |   use_global t [@nontail]
+                 ^
+Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 [%%expect.type {|
 |}]
@@ -476,8 +556,10 @@ let foo (t : 'a list @ aliased) =
   use_unique t
 
 [%%expect.error {|
-File "_", line 1, characters 13-14:
-Error: This value is aliased but is expected to be unique.
+Line 2, characters 13-14:
+2 |   use_unique t
+                 ^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 [%%expect.type {|
 |}]
@@ -495,8 +577,10 @@ let foo (type a : value mod contended portable) (t : a list @ once) =
   use_many t
 
 [%%expect.error {|
-File "_", line 1, characters 11-12:
-Error: This value is once but is expected to be many.
+Line 2, characters 11-12:
+2 |   use_many t
+               ^
+Error: This value is "once" but is expected to be "many".
 |}]
 [%%expect.type {|
 |}]
@@ -505,8 +589,10 @@ let foo (type a : value mod contended portable) (t : a list @ local) =
   use_global t [@nontail]
 
 [%%expect.error {|
-File "_", line 1, characters 13-14:
-Error: This value is local to the parent region but is expected to be global.
+Line 2, characters 13-14:
+2 |   use_global t [@nontail]
+                 ^
+Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 [%%expect.type {|
 |}]
@@ -515,8 +601,10 @@ let foo (type a : value mod contended portable) (t : a list @ aliased) =
   use_unique t
 
 [%%expect.error {|
-File "_", line 1, characters 13-14:
-Error: This value is aliased but is expected to be unique.
+Line 2, characters 13-14:
+2 |   use_unique t
+                 ^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 [%%expect.type {|
 |}]
@@ -542,10 +630,12 @@ type t : mutable_data = { mutable x : int }
 
 type t : immutable_data = { mutable x : int}
 [%%expect.error {|
-File "_", line 1, characters 0-44:
-Error: The kind of type t is mutable_data
+Line 1, characters 0-44:
+1 | type t : immutable_data = { mutable x : int}
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is mutable_data
          because it's a boxed record type.
-       But the kind of type t must be a subkind of immutable_data
+       But the kind of type "t" must be a subkind of immutable_data
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -553,10 +643,12 @@ Error: The kind of type t is mutable_data
 
 type ('a : mutable_data) t : immutable_data = { x : 'a }
 [%%expect.error {|
-File "_", line 1, characters 0-56:
-Error: The kind of type t is immutable_data with 'a
+Line 1, characters 0-56:
+1 | type ('a : mutable_data) t : immutable_data = { x : 'a }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is immutable_data with 'a
          because it's a boxed record type.
-       But the kind of type t must be a subkind of immutable_data
+       But the kind of type "t" must be a subkind of immutable_data
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -568,10 +660,13 @@ type t : value mod contended = {
   a : u;
 }
 [%%expect.error {|
-File "_", lines 1-2, characters 0-1:
-Error: The kind of type t is mutable_data
+Lines 1-3, characters 0-1:
+1 | type t : value mod contended = {
+2 |   a : u;
+3 | }
+Error: The kind of type "t" is mutable_data
          because it's a boxed record type.
-       But the kind of type t must be a subkind of value mod contended
+       But the kind of type "t" must be a subkind of value mod contended
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -583,10 +678,14 @@ type t : value mod contended = {
   b : int ref;
 }
 [%%expect.error {|
-File "_", lines 1-3, characters 0-1:
-Error: The kind of type t is mutable_data
+Lines 1-4, characters 0-1:
+1 | type t : value mod contended = {
+2 |   a : int ref;
+3 |   b : int ref;
+4 | }
+Error: The kind of type "t" is mutable_data
          because it's a boxed record type.
-       But the kind of type t must be a subkind of value mod contended
+       But the kind of type "t" must be a subkind of value mod contended
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -596,10 +695,12 @@ Error: The kind of type t is mutable_data
 type 'a u : immutable_data with 'a
 type 'a t : immutable_data = Foo of 'a u
 [%%expect.error {|
-File "_", line 1, characters 0-40:
-Error: The kind of type t is immutable_data with 'a u
+Line 1, characters 0-40:
+1 | type 'a t : immutable_data = Foo of 'a u
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is immutable_data with 'a u
          because it's a boxed variant type.
-       But the kind of type t must be a subkind of immutable_data
+       But the kind of type "t" must be a subkind of immutable_data
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -611,10 +712,12 @@ Error: The kind of type t is immutable_data with 'a u
 type 'a w = { mutable x : int; y : 'a }
 type 'a c : value mod portable contended = { f : 'a w }
 [%%expect.error {|
-File "_", line 1, characters 0-55:
-Error: The kind of type c is mutable_data with 'a
+Line 1, characters 0-55:
+1 | type 'a c : value mod portable contended = { f : 'a w }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "c" is mutable_data with 'a
          because it's a boxed record type.
-       But the kind of type c must be a subkind of 
+       But the kind of type "c" must be a subkind of
            value mod portable contended
          because of the annotation on the declaration of the type c.
 |}]
@@ -625,10 +728,12 @@ type t : value mod contended
 type 'a b = Foo of t * 'a
 type 'a c : value mod portable contended = { direct : 'a; nested : 'a b }
 [%%expect.error {|
-File "_", line 1, characters 0-73:
-Error: The kind of type c is immutable_data with 'a with t
+Line 1, characters 0-73:
+1 | type 'a c : value mod portable contended = { direct : 'a; nested : 'a b }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "c" is immutable_data with 'a with t
          because it's a boxed record type.
-       But the kind of type c must be a subkind of 
+       But the kind of type "c" must be a subkind of
            value mod portable contended
          because of the annotation on the declaration of the type c.
 |}]
@@ -639,10 +744,12 @@ type t : value mod contended
 type 'a b = Foo of (t * 'a) | Next of 'a b
 type 'a c : value mod portable contended = { b : 'a b }
 [%%expect.error {|
-File "_", line 1, characters 0-55:
-Error: The kind of type c is immutable_data with 'a with t/2
+Line 1, characters 0-55:
+1 | type 'a c : value mod portable contended = { b : 'a b }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "c" is immutable_data with 'a with t/2
          because it's a boxed record type.
-       But the kind of type c must be a subkind of 
+       But the kind of type "c" must be a subkind of
            value mod portable contended
          because of the annotation on the declaration of the type c.
 |}]
@@ -655,10 +762,12 @@ type t : value mod contended
 type 'a b = Foo of (t * 'a) | Next of 'a b
 type c : value mod portable contended = { b : int b }
 [%%expect.error {|
-File "_", line 1, characters 0-53:
-Error: The kind of type c is immutable_data with t/3
+Line 1, characters 0-53:
+1 | type c : value mod portable contended = { b : int b }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "c" is immutable_data with t/3
          because it's a boxed record type.
-       But the kind of type c must be a subkind of 
+       But the kind of type "c" must be a subkind of
            value mod portable contended
          because of the annotation on the declaration of the type c.
 |}]
@@ -668,13 +777,15 @@ Error: The kind of type c is immutable_data with t/3
 type bad : value
 type t : value mod contended = { x : (bad * int) ref }
 [%%expect.error {|
-File "_", line 1, characters 0-54:
-Error: The kind of type t is 
+Line 1, characters 0-54:
+1 | type t : value mod contended = { x : (bad * int) ref }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is
            mutable_data with bad @@ forkable unyielding many
          because it's a boxed record type.
-       But the kind of type t must be a subkind of value mod contended
+       But the kind of type "t" must be a subkind of value mod contended
          because of the annotation on the declaration of the type t.
-       
+
        The first mode-crosses less than the second along:
          contention: mod uncontended ≰ mod contended
 |}]
@@ -685,14 +796,16 @@ type t : value mod contended
 type 'a b = Foo of t * 'a
 type 'a c : value mod portable contended = { x : ('a ref * int) b }
 [%%expect.error {|
-File "_", line 1, characters 0-67:
-Error: The kind of type c is 
+Line 1, characters 0-67:
+1 | type 'a c : value mod portable contended = { x : ('a ref * int) b }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "c" is
            mutable_data with 'a @@ forkable unyielding many with t/4
          because it's a boxed record type.
-       But the kind of type c must be a subkind of 
+       But the kind of type "c" must be a subkind of
            value mod portable contended
          because of the annotation on the declaration of the type c.
-       
+
        The first mode-crosses less than the second along:
          contention: mod uncontended ≰ mod contended
          portability: mod portable with 'a with t/4 ≰ mod portable
@@ -710,10 +823,12 @@ type 'a outer : value mod shareable with 'a
 type bad : value
 type t : value mod portable = { x : bad outer }
 [%%expect.error {|
-File "_", line 1, characters 0-47:
-Error: The kind of type t is immutable_data with bad/2 outer
+Line 1, characters 0-47:
+1 | type t : value mod portable = { x : bad outer }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is immutable_data with bad/2 outer
          because it's a boxed record type.
-       But the kind of type t must be a subkind of value mod portable
+       But the kind of type "t" must be a subkind of value mod portable
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -724,10 +839,12 @@ type 'a outer : value mod shared with 'a
 type bad : value
 type t : value mod contended = { x : bad outer }
 [%%expect.error {|
-File "_", line 1, characters 0-48:
-Error: The kind of type t is immutable_data with bad/3 outer/2
+Line 1, characters 0-48:
+1 | type t : value mod contended = { x : bad outer }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is immutable_data with bad/3 outer/2
          because it's a boxed record type.
-       But the kind of type t must be a subkind of value mod contended
+       But the kind of type "t" must be a subkind of value mod contended
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -742,10 +859,12 @@ type 'a o2 : value mod corruptible with 'a
 type bad : value
 type t : value mod portable = { x : bad o2 o1 }
 [%%expect.error {|
-File "_", line 1, characters 0-47:
-Error: The kind of type t is immutable_data with bad/4 o2 o1
+Line 1, characters 0-47:
+1 | type t : value mod portable = { x : bad o2 o1 }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is immutable_data with bad/4 o2 o1
          because it's a boxed record type.
-       But the kind of type t must be a subkind of value mod portable
+       But the kind of type "t" must be a subkind of value mod portable
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -757,10 +876,12 @@ type 'a outer : value with 'a
 type bad : value mod shareable
 type t : value mod portable = { x : bad outer }
 [%%expect.error {|
-File "_", line 1, characters 0-47:
-Error: The kind of type t is immutable_data with bad/5 outer/3
+Line 1, characters 0-47:
+1 | type t : value mod portable = { x : bad outer }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is immutable_data with bad/5 outer/3
          because it's a boxed record type.
-       But the kind of type t must be a subkind of value mod portable
+       But the kind of type "t" must be a subkind of value mod portable
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -773,10 +894,12 @@ type 'a outer : value mod shareable with 'a
 type bad : value
 type t : value mod portable contended = { x : bad outer }
 [%%expect.error {|
-File "_", line 1, characters 0-57:
-Error: The kind of type t is immutable_data with bad/6 outer/4
+Line 1, characters 0-57:
+1 | type t : value mod portable contended = { x : bad outer }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is immutable_data with bad/6 outer/4
          because it's a boxed record type.
-       But the kind of type t must be a subkind of 
+       But the kind of type "t" must be a subkind of
            value mod portable contended
          because of the annotation on the declaration of the type t.
 |}]
@@ -787,10 +910,12 @@ Error: The kind of type t is immutable_data with bad/6 outer/4
    the genuine carrier is reported. *)
 type t : value mod portable = Leaf of (int -> int) | Node of t
 [%%expect.error {|
-File "_", line 1, characters 0-62:
-Error: The kind of type t is value non_float mod immutable
+Line 1, characters 0-62:
+1 | type t : value mod portable = Leaf of (int -> int) | Node of t
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is value non_float mod immutable
          because it's a boxed variant type.
-       But the kind of type t must be a subkind of value mod portable
+       But the kind of type "t" must be a subkind of value mod portable
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -801,10 +926,12 @@ Error: The kind of type t is value non_float mod immutable
 type t : value mod portable = A of t | B of u
 and u = C of (int -> int)
 [%%expect.error {|
-File "_", line 1, characters 0-45:
-Error: The kind of type t is value non_float mod immutable
+Line 1, characters 0-45:
+1 | type t : value mod portable = A of t | B of u
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is value non_float mod immutable
          because it's a boxed variant type.
-       But the kind of type t must be a subkind of value mod portable
+       But the kind of type "t" must be a subkind of value mod portable
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -815,10 +942,12 @@ Error: The kind of type t is value non_float mod immutable
 type t2 : value mod portable = K of u2
 and u2 = L of (int -> int)
 [%%expect.error {|
-File "_", line 1, characters 0-38:
-Error: The kind of type t2 is value non_float mod immutable
+Line 1, characters 0-38:
+1 | type t2 : value mod portable = K of u2
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t2" is value non_float mod immutable
          because it's a boxed variant type.
-       But the kind of type t2 must be a subkind of value mod portable
+       But the kind of type "t2" must be a subkind of value mod portable
          because of the annotation on the declaration of the type t2.
 |}]
 [%%expect.type {|
@@ -831,10 +960,12 @@ type ('a : value) outer : value with 'a
 type bad : value
 type t : value mod external64 = { x : bad outer }
 [%%expect.error {|
-File "_", line 1, characters 0-49:
-Error: The kind of type t is immutable_data with bad/7 outer/5
+Line 1, characters 0-49:
+1 | type t : value mod external64 = { x : bad outer }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is immutable_data with bad/7 outer/5
          because it's a boxed record type.
-       But the kind of type t must be a subkind of value mod external64
+       But the kind of type "t" must be a subkind of value mod external64
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -846,10 +977,12 @@ type ('a : value) outer2 : value mod external64 with 'a
 type bad2 : value
 type t2 : value mod portable external64 = { x : bad2 outer2 }
 [%%expect.error {|
-File "_", line 1, characters 0-61:
-Error: The kind of type t2 is immutable_data with bad2 outer2
+Line 1, characters 0-61:
+1 | type t2 : value mod portable external64 = { x : bad2 outer2 }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t2" is immutable_data with bad2 outer2
          because it's a boxed record type.
-       But the kind of type t2 must be a subkind of 
+       But the kind of type "t2" must be a subkind of
            value mod portable external64
          because of the annotation on the declaration of the type t2.
 |}]
@@ -861,10 +994,13 @@ type _ t : value mod contended =
   | I : int -> int t
   | R : int ref -> string t
 [%%expect.error {|
-File "_", lines 1-2, characters 0-27:
-Error: The kind of type t is mutable_data
+Lines 1-3, characters 0-27:
+1 | type _ t : value mod contended =
+2 |   | I : int -> int t
+3 |   | R : int ref -> string t
+Error: The kind of type "t" is mutable_data
          because it's a boxed variant type.
-       But the kind of type t must be a subkind of value mod contended
+       But the kind of type "t" must be a subkind of value mod contended
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -873,10 +1009,12 @@ Error: The kind of type t is mutable_data
 (* GADTs: existential payloads. *)
 type t : value mod portable = Pack : ('a -> 'a) -> t
 [%%expect.error {|
-File "_", line 1, characters 0-52:
-Error: The kind of type t is value non_float mod immutable
+Line 1, characters 0-52:
+1 | type t : value mod portable = Pack : ('a -> 'a) -> t
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is value non_float mod immutable
          because it's a boxed variant type.
-       But the kind of type t must be a subkind of value mod portable
+       But the kind of type "t" must be a subkind of value mod portable
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -886,12 +1024,14 @@ Error: The kind of type t is value non_float mod immutable
 type 'a t : value mod contended =
   | A : 'b ref -> 'b t
 [%%expect.error {|
-File "_", line 1, characters 0-22:
-Error: The kind of type t is mutable_data with 'a @@ forkable unyielding many
+Lines 1-2, characters 0-22:
+1 | type 'a t : value mod contended =
+2 |   | A : 'b ref -> 'b t
+Error: The kind of type "t" is mutable_data with 'a @@ forkable unyielding many
          because it's a boxed variant type.
-       But the kind of type t must be a subkind of value mod contended
+       But the kind of type "t" must be a subkind of value mod contended
          because of the annotation on the declaration of the type t.
-       
+
        The first mode-crosses less than the second along:
          contention: mod uncontended ≰ mod contended
 |}]
@@ -900,10 +1040,12 @@ Error: The kind of type t is mutable_data with 'a @@ forkable unyielding many
 
 type t : value mod portable = Pack : 'a -> t
 [%%expect.error {|
-File "_", line 1, characters 0-44:
-Error: The kind of type t is value non_float
+Line 1, characters 0-44:
+1 | type t : value mod portable = Pack : 'a -> t
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is value non_float
          because it's a boxed variant type.
-       But the kind of type t must be a subkind of value mod portable
+       But the kind of type "t" must be a subkind of value mod portable
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -911,10 +1053,12 @@ Error: The kind of type t is value non_float
 
 type 'a t : value mod portable = A : 'b -> 'b t
 [%%expect.error {|
-File "_", line 1, characters 0-47:
-Error: The kind of type t is immutable_data with 'a
+Line 1, characters 0-47:
+1 | type 'a t : value mod portable = A : 'b -> 'b t
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is immutable_data with 'a
          because it's a boxed variant type.
-       But the kind of type t must be a subkind of value mod portable
+       But the kind of type "t" must be a subkind of value mod portable
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -941,12 +1085,18 @@ type 'a contended_with : value mod contended with 'a
 type _ t =
   | Foo : ('a : value mod contended) t
 [%%expect.error {|
-File "_", line 1, characters 0-38:
-Error: Illegal shadowing of included type t/2 by t/3.
-File "_", line 1, characters 0-44:
-  Type t/2 came from this include.
-File "_", line 1, characters 8-13:
-  The value depth has no valid type if t/2 is shadowed.
+Lines 1-2, characters 0-38:
+1 | type _ t =
+2 |   | Foo : ('a : value mod contended) t
+Error: Illegal shadowing of included type "t/2" by "t/3".
+Line 1, characters 0-44:
+1 | type 'a t = Leaf of 'a | Node of ('a * 'a) t
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Type "t/2" came from this include.
+Line 1, characters 8-13:
+1 | let rec depth : 'a. 'a t -> _ = function
+            ^^^^^
+  The value "depth" has no valid type if "t/2" is shadowed.
 |}]
 [%%expect.type {|
 |}]
@@ -955,8 +1105,10 @@ let f (type a) (t : a t) (x : a contended_with @ contended) : _ @ uncontended =
   match t with
   | _ -> x
 [%%expect.error {|
-File "_", line 2, characters 9-10:
-Error: This value is contended but is expected to be uncontended.
+Line 3, characters 9-10:
+3 |   | _ -> x
+             ^
+Error: This value is "contended" but is expected to be "uncontended".
 |}]
 [%%expect.type {|
 |}]
@@ -987,11 +1139,13 @@ type t : immutable_data = Immutable.t
 module Value = F(struct type t end)
 type t : immutable_data = Value.t
 [%%expect.error {|
-File "_", line 1, characters 0-33:
-Error: The kind of type Value.t is value non_float
-         because of the definition of t at file "<phrase_125>", line 1, characters 2-34.
-       But the kind of type Value.t must be a subkind of immutable_data
-         because of the definition of t at file "<phrase_129>", line 1, characters 0-33.
+Line 1, characters 0-33:
+1 | type t : immutable_data = Value.t
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "Value.t" is value non_float
+         because of the definition of t at line 2, characters 2-34.
+       But the kind of type "Value.t" must be a subkind of immutable_data
+         because of the definition of t at line 1, characters 0-33.
 |}]
 [%%expect.type {|
 |}]
@@ -1010,12 +1164,14 @@ type t_test = t require_contended
 
 type t_test = t require_portable
 [%%expect.error {|
-File "_", line 1, characters 14-15:
-Error: This type t should be an instance of type ('a : value mod portable)
+Line 1, characters 14-15:
+1 | type t_test = t require_portable
+                  ^
+Error: This type "t" should be an instance of type "('a : value mod portable)"
        The kind of t is value mod contended
-         because of the definition of t at file "<phrase_130>", line 1, characters 0-37.
+         because of the definition of t at line 1, characters 0-37.
        But the kind of t must be a subkind of value mod portable
-         because of the definition of require_portable at file "<phrase_6>", line 1, characters 0-47.
+         because of the definition of require_portable at line 1, characters 0-47.
 |}]
 [%%expect.type {|
 |}]
@@ -1026,8 +1182,10 @@ let foo (t : t @ contended) = use_uncontended t
 
 let foo (t : t @ nonportable) = use_portable t
 [%%expect.error {|
-File "_", line 1, characters 45-46:
-Error: This value is nonportable but is expected to be portable.
+Line 1, characters 45-46:
+1 | let foo (t : t @ nonportable) = use_portable t
+                                                 ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -1043,8 +1201,10 @@ let foo (t : _ t @ contended) = use_uncontended t
 
 let foo (t : int t @ nonportable) = use_portable t
 [%%expect.error {|
-File "_", line 1, characters 49-50:
-Error: This value is nonportable but is expected to be portable.
+Line 1, characters 49-50:
+1 | let foo (t : int t @ nonportable) = use_portable t
+                                                     ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -1060,16 +1220,20 @@ let foo (t : int t @ contended) = use_uncontended t
 
 let foo (t : _ t @ contended) = use_uncontended t
 [%%expect.error {|
-File "_", line 1, characters 48-49:
-Error: This value is contended but is expected to be uncontended.
+Line 1, characters 48-49:
+1 | let foo (t : _ t @ contended) = use_uncontended t
+                                                    ^
+Error: This value is "contended" but is expected to be "uncontended".
 |}]
 [%%expect.type {|
 |}]
 
 let foo (t : int t @ nonportable) = use_portable t
 [%%expect.error {|
-File "_", line 1, characters 49-50:
-Error: This value is nonportable but is expected to be portable.
+Line 1, characters 49-50:
+1 | let foo (t : int t @ nonportable) = use_portable t
+                                                     ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -1095,8 +1259,10 @@ let foo (t : _ t @ contended) = use_uncontended t
 
 let foo (t : int t @ nonportable) = use_portable t
 [%%expect.error {|
-File "_", line 1, characters 49-50:
-Error: This value is nonportable but is expected to be portable.
+Line 1, characters 49-50:
+1 | let foo (t : int t @ nonportable) = use_portable t
+                                                     ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -1113,13 +1279,15 @@ type t_test = (int, int) t require_contended
 
 type ('a, 'b) t_test = ('a, 'b) t require_contended
 [%%expect.error {|
-File "_", line 1, characters 23-33:
-Error: This type ('a, 'b) t should be an instance of type
-         ('c : value mod contended)
+Line 1, characters 23-33:
+1 | type ('a, 'b) t_test = ('a, 'b) t require_contended
+                           ^^^^^^^^^^
+Error: This type "('a, 'b) t" should be an instance of type
+         "('c : value mod contended)"
        The kind of ('a, 'b) t is value mod contended with 'a with 'b
-         because of the definition of t at file "<phrase_147>", line 1, characters 0-53.
+         because of the definition of t at line 1, characters 0-53.
        But the kind of ('a, 'b) t must be a subkind of value mod contended
-         because of the definition of require_contended at file "<phrase_5>", line 1, characters 0-49.
+         because of the definition of require_contended at line 1, characters 0-49.
 |}]
 [%%expect.type {|
 |}]
@@ -1130,16 +1298,20 @@ let foo (t : (int, int) t @ contended) = use_uncontended t
 
 let foo (t : (_, _) t @ contended) = use_uncontended t
 [%%expect.error {|
-File "_", line 1, characters 53-54:
-Error: This value is contended but is expected to be uncontended.
+Line 1, characters 53-54:
+1 | let foo (t : (_, _) t @ contended) = use_uncontended t
+                                                         ^
+Error: This value is "contended" but is expected to be "uncontended".
 |}]
 [%%expect.type {|
 |}]
 
 let foo (t : (_, int) t @ contended) = use_uncontended t
 [%%expect.error {|
-File "_", line 1, characters 55-56:
-Error: This value is contended but is expected to be uncontended.
+Line 1, characters 55-56:
+1 | let foo (t : (_, int) t @ contended) = use_uncontended t
+                                                           ^
+Error: This value is "contended" but is expected to be "uncontended".
 |}]
 [%%expect.type {|
 |}]
@@ -1161,8 +1333,10 @@ let foo (t : T.t @ contended) = use_uncontended t
 
 let foo (t : T.t @ nonportable) = use_portable t
 [%%expect.error {|
-File "_", line 1, characters 47-48:
-Error: This value is nonportable but is expected to be portable.
+Line 1, characters 47-48:
+1 | let foo (t : T.t @ nonportable) = use_portable t
+                                                   ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -1182,16 +1356,20 @@ let foo (t : int T.t @ contended) = use_uncontended t
 
 let foo (t : _ T.t @ contended) = use_uncontended t
 [%%expect.error {|
-File "_", line 1, characters 50-51:
-Error: This value is contended but is expected to be uncontended.
+Line 1, characters 50-51:
+1 | let foo (t : _ T.t @ contended) = use_uncontended t
+                                                      ^
+Error: This value is "contended" but is expected to be "uncontended".
 |}]
 [%%expect.type {|
 |}]
 
 let foo (t : int T.t @ nonportable) = use_portable t
 [%%expect.error {|
-File "_", line 1, characters 51-52:
-Error: This value is nonportable but is expected to be portable.
+Line 1, characters 51-52:
+1 | let foo (t : int T.t @ nonportable) = use_portable t
+                                                       ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -1210,16 +1388,20 @@ let foo (t : int t @ nonportable) = use_portable t
 
 let foo (t : _ t @ nonportable) = use_portable t
 [%%expect.error {|
-File "_", line 1, characters 47-48:
-Error: This value is nonportable but is expected to be portable.
+Line 1, characters 47-48:
+1 | let foo (t : _ t @ nonportable) = use_portable t
+                                                   ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
 
 let foo (t : int t @ aliased) = use_unique t
 [%%expect.error {|
-File "_", line 1, characters 43-44:
-Error: This value is aliased but is expected to be unique.
+Line 1, characters 43-44:
+1 | let foo (t : int t @ aliased) = use_unique t
+                                               ^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 [%%expect.type {|
 |}]
@@ -1242,8 +1424,10 @@ let foo (t : _ t @ nonportable) = use_portable t
 
 let foo (t : int t @ aliased) = use_unique t
 [%%expect.error {|
-File "_", line 1, characters 43-44:
-Error: This value is aliased but is expected to be unique.
+Line 1, characters 43-44:
+1 | let foo (t : int t @ aliased) = use_unique t
+                                               ^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 [%%expect.type {|
 |}]
@@ -1278,10 +1462,12 @@ let foo (t : (int, string) t @ contended) = use_uncontended t
 type 'a u = Foo of { x : 'a }
 type 'a t : immutable_data = 'a u = Foo of { x : 'a }
 [%%expect.error {|
-File "_", line 1, characters 0-53:
-Error: The kind of type t is immutable_data with 'a
+Line 1, characters 0-53:
+1 | type 'a t : immutable_data = 'a u = Foo of { x : 'a }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is immutable_data with 'a
          because it's a boxed variant type.
-       But the kind of type t must be a subkind of immutable_data
+       But the kind of type "t" must be a subkind of immutable_data
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -1372,40 +1558,50 @@ let foo (t : int t @ contended nonportable once) =
 
 let foo (t : int t @ local) = use_global t [@nontail]
 [%%expect.error {|
-File "_", line 1, characters 41-42:
-Error: This value is local to the parent region but is expected to be global.
+Line 1, characters 41-42:
+1 | let foo (t : int t @ local) = use_global t [@nontail]
+                                             ^
+Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 [%%expect.type {|
 |}]
 
 let foo (t : int t @ aliased) = use_unique t
 [%%expect.error {|
-File "_", line 1, characters 43-44:
-Error: This value is aliased but is expected to be unique.
+Line 1, characters 43-44:
+1 | let foo (t : int t @ aliased) = use_unique t
+                                               ^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 [%%expect.type {|
 |}]
 
 let foo (t : _ t @ contended) = use_uncontended t
 [%%expect.error {|
-File "_", line 1, characters 48-49:
-Error: This value is contended but is expected to be uncontended.
+Line 1, characters 48-49:
+1 | let foo (t : _ t @ contended) = use_uncontended t
+                                                    ^
+Error: This value is "contended" but is expected to be "uncontended".
 |}]
 [%%expect.type {|
 |}]
 
 let foo (t : _ t @ nonportable) = use_portable t
 [%%expect.error {|
-File "_", line 1, characters 47-48:
-Error: This value is nonportable but is expected to be portable.
+Line 1, characters 47-48:
+1 | let foo (t : _ t @ nonportable) = use_portable t
+                                                   ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
 
 let foo (t : _ t @ once) = use_many t
 [%%expect.error {|
-File "_", line 1, characters 36-37:
-Error: This value is once but is expected to be many.
+Line 1, characters 36-37:
+1 | let foo (t : _ t @ once) = use_many t
+                                        ^
+Error: This value is "once" but is expected to be "many".
 |}]
 [%%expect.type {|
 |}]
@@ -1421,8 +1617,10 @@ let foo (t : (int, int, int, int) t @ nonportable) = use_portable t
 
 let foo (t : (int, int, _, int) t @ nonportable) = use_portable t
 [%%expect.error {|
-File "_", line 1, characters 64-65:
-Error: This value is nonportable but is expected to be portable.
+Line 1, characters 64-65:
+1 | let foo (t : (int, int, _, int) t @ nonportable) = use_portable t
+                                                                    ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]

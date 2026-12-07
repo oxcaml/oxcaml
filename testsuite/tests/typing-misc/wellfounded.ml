@@ -14,10 +14,12 @@ let f : type t. t prod -> _ = function Prod ->
   in ()
 ;;
 [%%expect.error {|
-File "_", line 3, characters 6-20:
-Error: The type abbreviation d is cyclic:
-         d = d * d,
-         d * d contains d
+Line 4, characters 6-20:
+4 |       type d = d * d
+          ^^^^^^^^^^^^^^
+Error: The type abbreviation "d" is cyclic:
+         "d" = "d * d",
+         "d * d" contains "d"
 |}]
 [%%expect.type {|
 |}];;

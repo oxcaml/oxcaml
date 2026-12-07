@@ -21,12 +21,18 @@ module type PrintableComparable = sig
   include Comparable with type t = t
 end
 [%%expect.error {|
-File "_", line 2, characters 2-36:
-Error: Illegal shadowing of included type t/2 by t/1.
-File "_", line 1, characters 2-19:
-  Type t/2 came from this include.
-File "_", line 2, characters 2-23:
-  The value print has no valid type if t/2 is shadowed.
+Line 3, characters 2-36:
+3 |   include Comparable with type t = t
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Illegal shadowing of included type "t/2" by "t/1".
+Line 2, characters 2-19:
+2 |   include Printable
+      ^^^^^^^^^^^^^^^^^
+  Type "t/2" came from this include.
+Line 3, characters 2-23:
+3 |   val print : t -> unit
+      ^^^^^^^^^^^^^^^^^^^^^
+  The value "print" has no valid type if "t/2" is shadowed.
 |}]
 [%%expect.type {|
 |}]
@@ -146,9 +152,14 @@ module type S = sig
   val x : int mylist t2
 end with type 'a t2 := 'a t * bool
 [%%expect.error {|
-File "_", lines 1-4, characters 16-34:
-Error: Destructive substitutions are not supported for constrained 
-       types (other than when replacing a type constructor with 
+Lines 1-5, characters 16-34:
+1 | ................sig
+2 |   type 'a t2 constraint 'a = 'b list
+3 |   type 'a mylist = 'a list
+4 |   val x : int mylist t2
+5 | end with type 'a t2 := 'a t * bool
+Error: Destructive substitutions are not supported for constrained
+       types (other than when replacing a type constructor with
        a type constructor with the same arguments).
 |}]
 [%%expect.type {|
@@ -191,8 +202,10 @@ end = struct
     eq
 end;;
 [%%expect.error {|
-File "_", line 5, characters 4-16:
-Error: Functor arguments, such as M, cannot be aliased
+Line 6, characters 4-16:
+6 |     module N = M
+        ^^^^^^^^^^^^
+Error: Functor arguments, such as "M", cannot be aliased
 |}]
 [%%expect.type {|
 |}]
@@ -242,9 +255,13 @@ module type S = sig
   module A = M
 end with type M.t := float
 [%%expect.error {|
-File "_", lines 1-3, characters 16-26:
-Error: This with constraint on M.t changes M, which is aliased 
-       in the constrained signature (as A).
+Lines 1-4, characters 16-26:
+1 | ................sig
+2 |   module M : sig type t end
+3 |   module A = M
+4 | end with type M.t := float
+Error: This "with" constraint on "M.t" changes "M", which is aliased
+       in the constrained signature (as "A").
 |}]
 [%%expect.type {|
 |}]
@@ -268,19 +285,20 @@ module type S =
 (* This particular substitution cannot be made to work *)
 module type S2 = S with type M.t := float
 [%%expect.error {|
-File "_", line 1, characters 17-41:
-Error: This with constraint on M.t makes the applicative functor 
-       type F(M).t ill-typed in the constrained signature:
+Line 1, characters 17-41:
+1 | module type S2 = S with type M.t := float
+                     ^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This "with" constraint on "M.t" makes the applicative functor
+       type "F(M).t" ill-typed in the constrained signature:
        Modules do not match:
          sig type u = M.u end
        is not included in
          sig type t end
-       The type t is required but not provided
-       File "<phrase_30>", line 2, characters 19-25: Expected declaration
-File "<phrase_2>", line 2, characters 26-36:
-  Definition of type t/1
-File "<phrase_0>", line 1, characters 2-8:
-  Definition of type t/2
+       The type "t" is required but not provided
+Line 3, characters 26-36:
+  Definition of type "t/1"
+Line 2, characters 2-8:
+  Definition of type "t/2"
 |}]
 [%%expect.type {|
 |}]
@@ -306,12 +324,15 @@ module type S3 = sig
   and M2 : sig type t end
 end with type M2.t := int
 [%%expect.error {|
-File "_", lines 1-3, characters 17-25:
-Error: This with constraint on M2.t makes the applicative functor 
-       type Id(M2).t ill-typed in the constrained signature:
+Lines 1-4, characters 17-25:
+1 | .................sig
+2 |   module rec M : sig type t = A of Id(M2).t end
+3 |   and M2 : sig type t end
+4 | end with type M2.t := int
+Error: This "with" constraint on "M2.t" makes the applicative functor
+       type "Id(M2).t" ill-typed in the constrained signature:
        Modules do not match: sig end is not included in sig type t end
-       The type t is required but not provided
-       File "<phrase_33>", line 1, characters 18-24: Expected declaration
+       The type "t" is required but not provided
 |}]
 [%%expect.type {|
 |}]
@@ -347,9 +368,19 @@ module type S = sig
   module Alias = M
 end with module M.N := A
 [%%expect.error {|
-File "_", lines 1-9, characters 16-24:
-Error: This with constraint on M.N changes M, which is aliased 
-       in the constrained signature (as Alias).
+Lines 1-10, characters 16-24:
+ 1 | ................sig
+ 2 |   module M : sig
+ 3 |     module N : sig
+ 4 |       module P : sig
+ 5 |         type t
+ 6 |       end
+ 7 |     end
+ 8 |   end
+ 9 |   module Alias = M
+10 | end with module M.N := A
+Error: This "with" constraint on "M.N" changes "M", which is aliased
+       in the constrained signature (as "Alias").
 |}]
 [%%expect.type {|
 |}]

@@ -12,10 +12,12 @@ class idfunc =
 let act : [ `A | `B ] -> [`A] =
  fun x -> (new idfunc)#id x
 [%%expect.error {|
-File "_", line 1, characters 26-27:
-Error: The value x has type [ `A | `B ]
-       but an expression was expected of type [ `A ]
-       The second variant type does not allow tag(s) `B
+Line 2, characters 26-27:
+2 |  fun x -> (new idfunc)#id x
+                              ^
+Error: The value "x" has type "[ `A | `B ]"
+       but an expression was expected of type "[ `A ]"
+       The second variant type does not allow tag(s) "`B"
 |}]
 [%%expect.type {|
 |}]
@@ -35,12 +37,14 @@ let o =
   end;;
 let x = f o;;
 [%%expect.error {|
-File "_", line 1, characters 4-5:
+Line 1, characters 4-5:
+1 | let x = f o;;
+        ^
 Error: The type of this expression,
-       < n : 'b.
+       "< n : 'b.
                ([< `A of '_weak1 ] as 'b) ->
-               (< m : 'a. < n : 'd. ([< `A of 'a ] as 'd) -> 'c > > as 'c) >,
-       contains the non-generalizable type variable(s): '_weak1.
+               (< m : 'a. < n : 'd. ([< `A of 'a ] as 'd) -> 'c > > as 'c) >",
+       contains the non-generalizable type variable(s): "'_weak1".
        (see manual section 6.1.2)
 |}]
 [%%expect.type {|

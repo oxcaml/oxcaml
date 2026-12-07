@@ -9,10 +9,12 @@
 (* All-void boxed records are empty blocks, not immediates. *)
 type bad : immediate = { x : unit# }
 [%%expect.error {|
-File "_", line 1, characters 0-36:
-Error: The layout of type bad is value non_float
+Line 1, characters 0-36:
+1 | type bad : immediate = { x : unit# }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "bad" is value non_float
          because it's a boxed record type.
-       But the layout of type bad must be a sublayout of value non_pointer
+       But the layout of type "bad" must be a sublayout of value non_pointer
          because of the annotation on the declaration of the type bad.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
@@ -25,10 +27,12 @@ Error: The layout of type bad is value non_float
 
 type t : immediate = A of { x : unit# }
 [%%expect.error {|
-File "_", line 1, characters 0-39:
-Error: The layout of type t is value non_float
+Line 1, characters 0-39:
+1 | type t : immediate = A of { x : unit# }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "t" is value non_float
          because it's a boxed variant type.
-       But the layout of type t must be a sublayout of value non_pointer
+       But the layout of type "t" must be a sublayout of value non_pointer
          because of the annotation on the declaration of the type t.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
@@ -42,13 +46,15 @@ type ('a: void) t = 'a
 type v = unit
 let f (x: v): 'a t = x
 [%%expect.error {|
-File "_", line 1, characters 21-22:
-Error: The value x has type v = unit but an expression was expected of type
-         'a t = ('a : void)
+Line 1, characters 21-22:
+1 | let f (x: v): 'a t = x
+                         ^
+Error: The value "x" has type "v" = "unit" but an expression was expected of type
+         "'a t" = "('a : void)"
        The layout of unit is value non_pointer
          because it is the primitive type unit.
        But the layout of unit must be a sublayout of void
-         because of the definition of t at file "<phrase_2>", line 1, characters 0-22.
+         because of the definition of t at line 1, characters 0-22.
        Note: The layout of immediate is value non_pointer.
 |}]
 [%%expect.type {|
@@ -58,13 +64,15 @@ Error: The value x has type v = unit but an expression was expected of type
 type ('a: void) t = 'a
 let f (x: int): 'a t = x
 [%%expect.error {|
-File "_", line 1, characters 23-24:
-Error: The value x has type int but an expression was expected of type
-         'a t = ('a : void)
+Line 1, characters 23-24:
+1 | let f (x: int): 'a t = x
+                           ^
+Error: The value "x" has type "int" but an expression was expected of type
+         "'a t" = "('a : void)"
        The layout of int is value non_pointer
          because it is the primitive type int.
        But the layout of int must be a sublayout of void
-         because of the definition of t at file "<phrase_5>", line 1, characters 0-22.
+         because of the definition of t at line 1, characters 0-22.
        Note: The layout of immediate is value non_pointer.
 |}]
 [%%expect.type {|
@@ -74,13 +82,15 @@ Error: The value x has type int but an expression was expected of type
 type ('a: void) t = 'a
 let f (x: [`A | `B]): 'a t = x
 [%%expect.error {|
-File "_", line 1, characters 29-30:
-Error: The value x has type [ `A | `B ]
-       but an expression was expected of type 'a t = ('a : void)
+Line 1, characters 29-30:
+1 | let f (x: [`A | `B]): 'a t = x
+                                 ^
+Error: The value "x" has type "[ `A | `B ]"
+       but an expression was expected of type "'a t" = "('a : void)"
        The layout of [ `A | `B ] is value non_pointer
          because it's an enumeration variant type (all constructors are constant).
        But the layout of [ `A | `B ] must be a sublayout of void
-         because of the definition of t at file "<phrase_7>", line 1, characters 0-22.
+         because of the definition of t at line 1, characters 0-22.
        Note: The layout of immediate is value non_pointer.
 |}]
 [%%expect.type {|

@@ -62,8 +62,10 @@ val nope : ('a : any) ('b : any). ('a, 'b) t
 
 let nope : 'a 'b. 'a t = Nope
 [%%expect.error {|
-File "_", line 1, characters 18-22:
-Error: The type constructor t expects 2 argument(s),
+Line 1, characters 18-22:
+1 | let nope : 'a 'b. 'a t = Nope
+                      ^^^^
+Error: The type constructor "t" expects 2 argument(s),
        but is here applied to 1 argument(s)
 |}]
 [%%expect.type {|
@@ -260,10 +262,12 @@ val b : ebox
 
 let k = match b with E { k; _ } -> k
 [%%expect.error {|
-File "_", line 1, characters 23-31:
+Line 1, characters 23-31:
+1 | let k = match b with E { k; _ } -> k
+                           ^^^^^^^^
 Error: Record element types must have a representable layout.
        The layout of $a is any
-         because of the definition of ebox at file "<phrase_39>", line 1, characters 0-55.
+         because of the definition of ebox at line 1, characters 0-55.
        But the layout of $a must be representable
          because it's the type of a field in a record being projected from.
 |}]

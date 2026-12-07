@@ -37,9 +37,11 @@ let _ = f [|1.|]
 let f a = match a with [|_|] -> Float.Array.length a | _ -> assert false
 ;;
 [%%expect.error {|
-File "_", line 1, characters 51-52:
-Error: The value a has type 'a array but an expression was expected of type
-         Float.Array.t = floatarray
+Line 1, characters 51-52:
+1 | let f a = match a with [|_|] -> Float.Array.length a | _ -> assert false
+                                                       ^
+Error: The value "a" has type "'a array" but an expression was expected of type
+         "Float.Array.t" = "floatarray"
 |}]
 [%%expect.type {|
 |}]

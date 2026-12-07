@@ -42,12 +42,18 @@ let get_id : delayed_free @ once -> int @ many = fun d -> d.id
 
 type delayed_free = { ids : int list; callback : unit -> unit }
 [%%expect.error {|
-File "_", line 1, characters 0-63:
-Error: Illegal shadowing of included type delayed_free/2 by delayed_free/1.
-File "_", line 1, characters 0-57:
-  Type delayed_free/2 came from this include.
-File "_", line 1, characters 4-10:
-  The value get_id has no valid type if delayed_free/2 is shadowed.
+Line 1, characters 0-63:
+1 | type delayed_free = { ids : int list; callback : unit -> unit }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Illegal shadowing of included type "delayed_free/2" by "delayed_free/1".
+Line 1, characters 0-57:
+1 | type delayed_free = { id : int; callback : unit -> unit }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Type "delayed_free/2" came from this include.
+Line 1, characters 4-10:
+1 | let get_id : delayed_free @ once -> int @ many = fun d -> d.id
+        ^^^^^^
+  The value "get_id" has no valid type if "delayed_free/2" is shadowed.
 |}]
 
 let get_ids : delayed_free @ once -> int list @ many = fun d -> d.ids
@@ -66,11 +72,15 @@ let bad t =
     free_field field;
     free t
 [%%expect.error {|
-File "_", line 4, characters 9-10:
+Line 5, characters 9-10:
+5 |     free t
+             ^
 Error: This value is used here,
        but part of it has already been used as unique at:
-File "_", line 3, characters 15-20:
-  
+Line 4, characters 15-20:
+4 |     free_field field;
+                   ^^^^^
+
 |}]
 [%%expect.type {|
 |}]
@@ -124,10 +134,12 @@ let set_all_zero arr =
     Unique_array.set arr i 0
   done
 [%%expect.error {|
-File "_", line 2, characters 21-24:
-Error: This value is aliased
-         because it is used in a loop (at file "<phrase_21>", lines 1-3, characters 2-6).
-       However, the highlighted expression is expected to be unique.
+Line 3, characters 21-24:
+3 |     Unique_array.set arr i 0
+                         ^^^
+Error: This value is "aliased"
+         because it is used in a loop (at lines 2-4, characters 2-6).
+       However, the highlighted expression is expected to be "unique".
 |}]
 [%%expect.type {|
 |}]
@@ -138,10 +150,12 @@ let set_all_zero arr =
     set i 0
   done
 [%%expect.error {|
-File "_", line 3, characters 4-7:
-Error: The value set is once
-       but is expected to be many
-         because it is used in a loop (at file "<phrase_22>", lines 2-4, characters 2-6).
+Line 4, characters 4-7:
+4 |     set i 0
+        ^^^
+Error: The value "set" is "once"
+       but is expected to be "many"
+         because it is used in a loop (at lines 3-5, characters 2-6).
 |}]
 [%%expect.type {|
 |}]
@@ -189,11 +203,15 @@ let bad r =
   match r with
   | { field2; _ } -> free r
 [%%expect.error {|
-File "_", line 3, characters 26-27:
+Line 4, characters 26-27:
+4 |   | { field2; _ } -> free r
+                              ^
 Error: This value is used here,
        but part of it has already been used as unique at:
-File "_", line 1, characters 7-15:
-  
+Line 2, characters 7-15:
+2 |   free r.field1;
+           ^^^^^^^^
+
 |}]
 [%%expect.type {|
 |}]
@@ -216,11 +234,15 @@ let bad r =
   match r with
   | { field2; _ } -> free field2
 [%%expect.error {|
-File "_", line 4, characters 4-17:
+Line 5, characters 4-17:
+5 |   | { field2; _ } -> free field2
+        ^^^^^^^^^^^^^
 Error: This value is read from here,
        but it has already been used as unique at:
-File "_", line 1, characters 13-14:
-  
+Line 2, characters 13-14:
+2 |   let x = id r in
+                 ^
+
 |}]
 [%%expect.type {|
 |}]
@@ -231,10 +253,14 @@ let bad r =
   match r with
   | { field2; _ } -> free field2
 [%%expect.error {|
-File "_", line 4, characters 26-32:
+Line 5, characters 26-32:
+5 |   | { field2; _ } -> free field2
+                              ^^^^^^
 Error: This value is used here, but it has already been used as unique at:
-File "_", line 1, characters 40-48:
-  
+Line 2, characters 40-48:
+2 |   let x = { field1 = r.field1; field2 = r.field2 } in
+                                            ^^^^^^^^
+
 |}]
 [%%expect.type {|
 |}]
@@ -257,11 +283,15 @@ let bad x y z =
   match x, y, z with
   | p, q, r as t -> free x.field1; free p.field2
 [%%expect.error {|
-File "_", line 2, characters 25-26:
+Line 3, characters 25-26:
+3 |   | p, q, r as t -> free x.field1; free p.field2
+                             ^
 Error: This value is read from here,
        but it has already been used as unique at:
-File "_", line 1, characters 8-9:
-  
+Line 2, characters 8-9:
+2 |   match x, y, z with
+            ^
+
 |}]
 [%%expect.type {|
 |}]

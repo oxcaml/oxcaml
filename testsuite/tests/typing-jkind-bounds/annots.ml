@@ -46,43 +46,55 @@ type t_value_or_null : value_or_null
 type t_value_mod_global : value mod global
 type t_value_mod_local : value mod local
 [%%expect.warn {|
-File "_", line 1, characters 35-40:
+Line 1, characters 35-40:
+1 | type t_value_mod_local : value mod local
+                                       ^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because local is the default bound on its axis, so it has no effect.
+  because "local" is the default bound on its axis, so it has no effect.
 |}]
 type t_value_mod_many : value mod many
 type t_value_mod_once : value mod once
 [%%expect.warn {|
-File "_", line 1, characters 34-38:
+Line 1, characters 34-38:
+1 | type t_value_mod_once : value mod once
+                                      ^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because once is the default bound on its axis, so it has no effect.
+  because "once" is the default bound on its axis, so it has no effect.
 |}]
 type t_value_mod_unique : value mod unique
 [%%expect.warn {|
-File "_", line 1, characters 36-42:
+Line 1, characters 36-42:
+1 | type t_value_mod_unique : value mod unique
+                                        ^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because unique is the default bound on its axis, so it has no effect.
+  because "unique" is the default bound on its axis, so it has no effect.
 |}]
 type t_value_mod_aliased : value mod aliased
 type t_value_mod_internal : value mod internal
 [%%expect.warn {|
-File "_", line 1, characters 38-46:
+Line 1, characters 38-46:
+1 | type t_value_mod_internal : value mod internal
+                                          ^^^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because internal is the default bound on its axis, so it has no effect.
+  because "internal" is the default bound on its axis, so it has no effect.
 |}]
 type t_value_mod_contended : value mod contended
 type t_value_mod_uncontended : value mod uncontended
 [%%expect.warn {|
-File "_", line 1, characters 41-52:
+Line 1, characters 41-52:
+1 | type t_value_mod_uncontended : value mod uncontended
+                                             ^^^^^^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because uncontended is the default bound on its axis, so it has no effect.
+  because "uncontended" is the default bound on its axis, so it has no effect.
 |}]
 type t_value_mod_portable : value mod portable
 type t_value_mod_nonportable : value mod nonportable
 [%%expect.warn {|
-File "_", line 1, characters 41-52:
+Line 1, characters 41-52:
+1 | type t_value_mod_nonportable : value mod nonportable
+                                             ^^^^^^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because nonportable is the default bound on its axis, so it has no effect.
+  because "nonportable" is the default bound on its axis, so it has no effect.
 |}]
 type t_value_mod_external : value mod external_
 type t_value_mod_external64 : value mod external64
@@ -93,28 +105,40 @@ type t_value_mod_external64 : value mod external64
 
 type t1 : float32 mod internal unique many local
 [%%expect.warn {|
-File "_", line 1, characters 22-30:
+Line 1, characters 22-30:
+1 | type t1 : float32 mod internal unique many local
+                          ^^^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because internal is the default bound on its axis, so it has no effect.
-File "_", line 1, characters 43-48:
+  because "internal" is the default bound on its axis, so it has no effect.
+
+Line 1, characters 43-48:
+1 | type t1 : float32 mod internal unique many local
+                                               ^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because local is the default bound on its axis, so it has no effect.
-File "_", line 1, characters 31-37:
+  because "local" is the default bound on its axis, so it has no effect.
+
+Line 1, characters 31-37:
+1 | type t1 : float32 mod internal unique many local
+                                   ^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because unique is the default bound on its axis, so it has no effect.
+  because "unique" is the default bound on its axis, so it has no effect.
 |}]
 type t2 : bits64 mod once external64 aliased
 [%%expect.warn {|
-File "_", line 1, characters 21-25:
+Line 1, characters 21-25:
+1 | type t2 : bits64 mod once external64 aliased
+                         ^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because once is the default bound on its axis, so it has no effect.
+  because "once" is the default bound on its axis, so it has no effect.
 |}]
 type t3 : immediate mod local aliased
 
 [%%expect.warn {|
-File "_", line 1, characters 24-29:
+Line 1, characters 24-29:
+1 | type t3 : immediate mod local aliased
+                            ^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
-  because local is the default bound on its axis, so it has no effect.
+  because "local" is the default bound on its axis, so it has no effect.
 |}]
 [%%expect.type {|
 type t3 : immediate
@@ -122,7 +146,9 @@ type t3 : immediate
 
 type t4 : value mod local local
 [%%expect.error {|
-File "_", line 1, characters 26-31:
+Line 1, characters 26-31:
+1 | type t4 : value mod local local
+                              ^^^^^
 Error: The locality axis has already been specified.
 |}]
 [%%expect.type {|
@@ -130,7 +156,9 @@ Error: The locality axis has already been specified.
 
 type t5 : float64 mod global global
 [%%expect.error {|
-File "_", line 1, characters 29-35:
+Line 1, characters 29-35:
+1 | type t5 : float64 mod global global
+                                 ^^^^^^
 Error: The locality axis has already been specified.
 |}]
 [%%expect.type {|
@@ -138,7 +166,9 @@ Error: The locality axis has already been specified.
 
 type t6 : bits32 mod local global
 [%%expect.error {|
-File "_", line 1, characters 27-33:
+Line 1, characters 27-33:
+1 | type t6 : bits32 mod local global
+                               ^^^^^^
 Error: The locality axis has already been specified.
 |}]
 [%%expect.type {|
@@ -146,7 +176,9 @@ Error: The locality axis has already been specified.
 
 type t7 : bits64 mod global local
 [%%expect.error {|
-File "_", line 1, characters 28-33:
+Line 1, characters 28-33:
+1 | type t7 : bits64 mod global local
+                                ^^^^^
 Error: The locality axis has already been specified.
 |}]
 [%%expect.type {|
@@ -154,7 +186,9 @@ Error: The locality axis has already been specified.
 
 type t8 : value mod local many aliased contended nonportable external64 local
 [%%expect.error {|
-File "_", line 1, characters 72-77:
+Line 1, characters 72-77:
+1 | type t8 : value mod local many aliased contended nonportable external64 local
+                                                                            ^^^^^
 Error: The locality axis has already been specified.
 |}]
 [%%expect.type {|
@@ -162,7 +196,9 @@ Error: The locality axis has already been specified.
 
 type t9 : value mod once many
 [%%expect.error {|
-File "_", line 1, characters 25-29:
+Line 1, characters 25-29:
+1 | type t9 : value mod once many
+                             ^^^^
 Error: The linearity axis has already been specified.
 |}]
 [%%expect.type {|
@@ -170,7 +206,9 @@ Error: The linearity axis has already been specified.
 
 type t10 : value mod contended uncontended
 [%%expect.error {|
-File "_", line 1, characters 31-42:
+Line 1, characters 31-42:
+1 | type t10 : value mod contended uncontended
+                                   ^^^^^^^^^^^
 Error: The contention axis has already been specified.
 |}]
 [%%expect.type {|
@@ -178,7 +216,9 @@ Error: The contention axis has already been specified.
 
 type t11 : value mod portable nonportable
 [%%expect.error {|
-File "_", line 1, characters 30-41:
+Line 1, characters 30-41:
+1 | type t11 : value mod portable nonportable
+                                  ^^^^^^^^^^^
 Error: The portability axis has already been specified.
 |}]
 [%%expect.type {|
@@ -186,7 +226,9 @@ Error: The portability axis has already been specified.
 
 type t12 : value mod external64 external_
 [%%expect.error {|
-File "_", line 1, characters 32-41:
+Line 1, characters 32-41:
+1 | type t12 : value mod external64 external_
+                                    ^^^^^^^^^
 Error: The externality axis has already been specified.
 |}]
 [%%expect.type {|
@@ -201,7 +243,9 @@ type t13
 
 type t14 : value mod unique aliased
 [%%expect.error {|
-File "_", line 1, characters 28-35:
+Line 1, characters 28-35:
+1 | type t14 : value mod unique aliased
+                                ^^^^^^^
 Error: The uniqueness axis has already been specified.
 |}]
 [%%expect.type {|
@@ -209,7 +253,9 @@ Error: The uniqueness axis has already been specified.
 
 type t : value mod foo
 [%%expect.error {|
-File "_", line 1, characters 19-22:
+Line 1, characters 19-22:
+1 | type t : value mod foo
+                       ^^^
 Error: Unrecognized modifier foo.
 |}]
 [%%expect.type {|
@@ -217,7 +263,9 @@ Error: Unrecognized modifier foo.
 
 type t : value mod global unique bar
 [%%expect.error {|
-File "_", line 1, characters 33-36:
+Line 1, characters 33-36:
+1 | type t : value mod global unique bar
+                                     ^^^
 Error: Unrecognized modifier bar.
 |}]
 [%%expect.type {|
@@ -225,7 +273,9 @@ Error: Unrecognized modifier bar.
 
 type t : value mod foobar aliased many
 [%%expect.error {|
-File "_", line 1, characters 19-25:
+Line 1, characters 19-25:
+1 | type t : value mod foobar aliased many
+                       ^^^^^^
 Error: Unrecognized modifier foobar.
 |}]
 [%%expect.type {|
@@ -233,7 +283,9 @@ Error: Unrecognized modifier foobar.
 
 type t : value mod non_null external_ fizzbuzz global
 [%%expect.error {|
-File "_", line 1, characters 38-46:
+Line 1, characters 38-46:
+1 | type t : value mod non_null external_ fizzbuzz global
+                                          ^^^^^^^^
 Error: Unrecognized modifier fizzbuzz.
 |}]
 [%%expect.type {|
@@ -253,9 +305,11 @@ val x : int
 
 let x : int as ('a : float64) = 5;;
 [%%expect.error {|
-File "_", line 1, characters 16-18:
-Error: This alias is bound to type int but is used as an instance of type
-         ('a : float64)
+Line 1, characters 16-18:
+1 | let x : int as ('a : float64) = 5;;
+                    ^^
+Error: This alias is bound to type "int" but is used as an instance of type
+         "('a : float64)"
        The layout of int is value non_pointer
          because it is the primitive type int.
        But the layout of int must be a sublayout of float64
@@ -274,9 +328,11 @@ val x : int list
 let x : int list as ('a : immediate) = [3;4;5]
 ;;
 [%%expect.error {|
-File "_", line 1, characters 21-23:
-Error: This alias is bound to type int list
-       but is used as an instance of type ('a : immediate)
+Line 1, characters 21-23:
+1 | let x : int list as ('a : immediate) = [3;4;5]
+                         ^^
+Error: This alias is bound to type "int list"
+       but is used as an instance of type "('a : immediate)"
        The layout of int list is value non_float
          because it's a boxed variant type.
        But the layout of int list must be a sublayout of value non_pointer
@@ -291,9 +347,11 @@ Error: This alias is bound to type int list
 
 let x : int list as ('a : value mod global) = [3;4;5]
 [%%expect.error {|
-File "_", line 1, characters 21-23:
-Error: This alias is bound to type int list
-       but is used as an instance of type ('a : value mod global)
+Line 1, characters 21-23:
+1 | let x : int list as ('a : value mod global) = [3;4;5]
+                         ^^
+Error: This alias is bound to type "int list"
+       but is used as an instance of type "('a : value mod global)"
        The kind of int list is immutable_data
          because it's a boxed variant type.
        But the kind of int list must be a subkind of value mod global
@@ -404,12 +462,14 @@ module M2 : sig type (_ : word mod many aliased) t end
 type t = string t2_imm
 ;;
 [%%expect.error {|
-File "_", line 1, characters 9-15:
-Error: This type string should be an instance of type ('a : immediate)
+Line 1, characters 9-15:
+1 | type t = string t2_imm
+             ^^^^^^
+Error: This type "string" should be an instance of type "('a : immediate)"
        The layout of string is value non_float
          because it is the primitive type string.
        But the layout of string must be a sublayout of value non_pointer
-         because of the definition of t2_imm at file "<phrase_53>", line 1, characters 0-28.
+         because of the definition of t2_imm at line 1, characters 0-28.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
@@ -420,12 +480,14 @@ Error: This type string should be an instance of type ('a : immediate)
 type t = string t2_global
 ;;
 [%%expect.error {|
-File "_", line 1, characters 9-15:
-Error: This type string should be an instance of type ('a : value mod global)
+Line 1, characters 9-15:
+1 | type t = string t2_global
+             ^^^^^^
+Error: This type "string" should be an instance of type "('a : value mod global)"
        The kind of string is immutable_data
          because it is the primitive type string.
        But the kind of string must be a subkind of value mod global
-         because of the definition of t2_global at file "<phrase_60>", line 1, characters 0-38.
+         because of the definition of t2_global at line 1, characters 0-38.
 |}]
 [%%expect.type {|
 |}]
@@ -468,10 +530,12 @@ val f : ('a : word mod many aliased). 'a t2_complex -> 'a t2_complex
 let f : ('a : value). 'a t2_imm -> 'a t2_imm = fun x -> x
 ;;
 [%%expect.error {|
-File "_", line 1, characters 8-44:
+Line 1, characters 8-44:
+1 | let f : ('a : value). 'a t2_imm -> 'a t2_imm = fun x -> x
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The universal type variable 'a was declared to have kind value.
        But it was inferred to have kind immediate
-         because of the definition of t2_imm at file "<phrase_53>", line 1, characters 0-28.
+         because of the definition of t2_imm at line 1, characters 0-28.
 |}]
 [%%expect.type {|
 |}]
@@ -479,10 +543,12 @@ Error: The universal type variable 'a was declared to have kind value.
 let f : ('a : value). 'a t2_global -> 'a t2_global = fun x -> x
 ;;
 [%%expect.error {|
-File "_", line 1, characters 8-50:
+Line 1, characters 8-50:
+1 | let f : ('a : value). 'a t2_global -> 'a t2_global = fun x -> x
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The universal type variable 'a was declared to have kind value.
        But it was inferred to have kind value mod global
-         because of the definition of t2_global at file "<phrase_60>", line 1, characters 0-38.
+         because of the definition of t2_global at line 1, characters 0-38.
 |}]
 [%%expect.type {|
 |}]
@@ -563,9 +629,11 @@ val f : 'a -> 'a
 let f : ('a : any). 'a -> 'a = fun x -> x
 ;;
 [%%expect.error {|
-File "_", line 1, characters 31-41:
-Error: This definition has type 'b -> 'b which is less general than
-         ('a : any). 'a -> 'a
+Line 1, characters 31-41:
+1 | let f : ('a : any). 'a -> 'a = fun x -> x
+                                   ^^^^^^^^^^
+Error: This definition has type "'b -> 'b" which is less general than
+         "('a : any). 'a -> 'a"
        The layout of 'a is any
          because of the annotation on the universal variable 'a.
        But the layout of 'a must be representable
@@ -595,8 +663,10 @@ val f : r -> int
 type rf = { fieldf : ('a : float64). 'a -> 'a }
 let f { fieldf } = fieldf (Stdlib_upstream_compatible.Float_u.of_float 3.14);;
 [%%expect.error {|
-File "_", line 1, characters 27-53:
-Error: Unbound module Stdlib_upstream_compatible
+Line 1, characters 27-53:
+1 | let f { fieldf } = fieldf (Stdlib_upstream_compatible.Float_u.of_float 3.14);;
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Unbound module "Stdlib_upstream_compatible"
 |}]
 [%%expect.type {|
 |}]
@@ -618,13 +688,15 @@ val f : ('a : word mod many aliased). rc -> 'a
 let f { field } = field "hello"
 ;;
 [%%expect.error {|
-File "_", line 1, characters 24-31:
-Error: This constant has type string but an expression was expected of type
-         ('a : immediate)
+Line 1, characters 24-31:
+1 | let f { field } = field "hello"
+                            ^^^^^^^
+Error: This constant has type "string" but an expression was expected of type
+         "('a : immediate)"
        The layout of string is value non_float
          because it is the primitive type string.
        But the layout of string must be a sublayout of value non_pointer
-         because of the definition of r at file "<phrase_119>", line 1, characters 0-47.
+         because of the definition of r at line 1, characters 0-47.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
@@ -635,13 +707,15 @@ Error: This constant has type string but an expression was expected of type
 let f { fieldg } = fieldg "hello"
 ;;
 [%%expect.error {|
-File "_", line 1, characters 26-33:
-Error: This constant has type string but an expression was expected of type
-         ('a : value mod global)
+Line 1, characters 26-33:
+1 | let f { fieldg } = fieldg "hello"
+                              ^^^^^^^
+Error: This constant has type "string" but an expression was expected of type
+         "('a : value mod global)"
        The kind of string is immutable_data
          because it is the primitive type string.
        But the kind of string must be a subkind of value mod global
-         because of the definition of rg at file "<phrase_123>", line 1, characters 0-56.
+         because of the definition of rg at line 1, characters 0-56.
 |}]
 [%%expect.type {|
 |}]
@@ -649,13 +723,15 @@ Error: This constant has type string but an expression was expected of type
 let f { fieldc } = fieldc "hello"
 ;;
 [%%expect.error {|
-File "_", line 1, characters 26-33:
-Error: This constant has type string but an expression was expected of type
-         ('a : word mod many aliased)
+Line 1, characters 26-33:
+1 | let f { fieldc } = fieldc "hello"
+                              ^^^^^^^
+Error: This constant has type "string" but an expression was expected of type
+         "('a : word mod many aliased)"
        The layout of string is value non_float
          because it is the primitive type string.
        But the layout of string must be a sublayout of word
-         because of the definition of rc at file "<phrase_125>", line 1, characters 0-71.
+         because of the definition of rc at line 1, characters 0-71.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
@@ -686,11 +762,13 @@ type r_value = { field : 'a. 'a -> 'a }
 let r = { field = fun (type a : immediate) (x : a) -> x }
 
 [%%expect.error {|
-File "_", line 1, characters 18-55:
-Error: This field value has type 'b -> 'b which is less general than
-         'a. 'a -> 'a
+Line 1, characters 18-55:
+1 | let r = { field = fun (type a : immediate) (x : a) -> x }
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This field value has type "'b -> 'b" which is less general than
+         "'a. 'a -> 'a"
        The layout of 'a is value
-         because of the definition of r_value at file "<phrase_135>", line 1, characters 0-39.
+         because of the definition of r_value at line 1, characters 0-39.
        But the layout of 'a must be a sublayout of value non_pointer
          because of the annotation on the abstract type declaration for a.
        Note: The layout of immediate is value non_pointer.
@@ -701,11 +779,13 @@ Error: This field value has type 'b -> 'b which is less general than
 
 let r = { field = fun (type a : value mod global) (x : a) -> x }
 [%%expect.error {|
-File "_", line 1, characters 18-62:
-Error: This field value has type 'b -> 'b which is less general than
-         'a. 'a -> 'a
+Line 1, characters 18-62:
+1 | let r = { field = fun (type a : value mod global) (x : a) -> x }
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This field value has type "'b -> 'b" which is less general than
+         "'a. 'a -> 'a"
        The kind of 'a is value
-         because of the definition of r_value at file "<phrase_135>", line 1, characters 0-39.
+         because of the definition of r_value at line 1, characters 0-39.
        But the kind of 'a must be a subkind of value mod global
          because of the annotation on the abstract type declaration for a.
 |}]
@@ -719,7 +799,9 @@ type s = { f : ('a : value). 'a -> 'a u }
 and 'a u = 'a t_imm
 
 [%%expect.error {|
-File "_", line 1, characters 15-39:
+Line 1, characters 15-39:
+1 | type s = { f : ('a : value). 'a -> 'a u }
+                   ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Layout mismatch in final type declaration consistency check.
        This is most often caused by the fact that type inference is not
        clever enough to propagate layouts through variables in different
@@ -728,7 +810,7 @@ Error: Layout mismatch in final type declaration consistency check.
          The layout of 'a is value
            because of the annotation on the universal variable 'a.
          But the layout of 'a must be a sublayout of value non_pointer
-           because of the definition of t_imm at file "<phrase_138>", line 1, characters 0-27.
+           because of the definition of t_imm at line 1, characters 0-27.
          Note: The layout of immediate is value non_pointer.
        A good next step is to add a layout annotation on a parameter to
        the declaration where this error is reported.
@@ -745,7 +827,9 @@ type ('a : value mod global) t_global
 type s = { f : ('a : value). 'a -> 'a u }
 and 'a u = 'a t_global
 [%%expect.error {|
-File "_", line 1, characters 15-39:
+Line 1, characters 15-39:
+1 | type s = { f : ('a : value). 'a -> 'a u }
+                   ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Layout mismatch in final type declaration consistency check.
        This is most often caused by the fact that type inference is not
        clever enough to propagate layouts through variables in different
@@ -754,7 +838,7 @@ Error: Layout mismatch in final type declaration consistency check.
          The kind of 'a is value
            because of the annotation on the universal variable 'a.
          But the kind of 'a must be a subkind of value mod global
-           because of the definition of t_global at file "<phrase_140>", line 1, characters 0-37.
+           because of the definition of t_global at line 1, characters 0-37.
        A good next step is to add a layout annotation on a parameter to
        the declaration where this error is reported.
 |}]
@@ -806,10 +890,12 @@ val f : ('a : word mod many aliased). 'a -> 'a
 let f = fun (type (a : any)) (x : a) -> x
 ;;
 [%%expect.error {|
-File "_", line 1, characters 29-36:
-Error: This pattern matches values of type a
+Line 1, characters 29-36:
+1 | let f = fun (type (a : any)) (x : a) -> x
+                                 ^^^^^^^
+Error: This pattern matches values of type "a"
        but a pattern was expected which matches values of type
-         ('a : '_representable_layout_1)
+         "('a : '_representable_layout_1)"
        The layout of a is any
          because of the annotation on the abstract type declaration for a.
        But the layout of a must be representable
@@ -854,7 +940,9 @@ val f : ('a : word mod many aliased). 'a -> 'a
 let f : type (a : any). a -> a = fun x -> x
 ;;
 [%%expect.error {|
-File "_", line 1, characters 33-43:
+Line 1, characters 33-43:
+1 | let f : type (a : any). a -> a = fun x -> x
+                                     ^^^^^^^^^^
 Error: Function arguments and returns must be representable.
        The layout of a is any
          because of the annotation on the abstract type declaration for a.
@@ -872,10 +960,12 @@ module type S = sig
 end
 ;;
 [%%expect.error {|
-File "_", line 1, characters 10-36:
+Line 2, characters 10-36:
+2 |   val f : 'a. 'a t2_imm -> 'a t2_imm
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The universal type variable 'a was defaulted to have kind value.
        But it was inferred to have kind immediate
-         because of the definition of t2_imm at file "<phrase_53>", line 1, characters 0-28.
+         because of the definition of t2_imm at line 1, characters 0-28.
 |}]
 [%%expect.type {|
 |}]
@@ -883,10 +973,12 @@ Error: The universal type variable 'a was defaulted to have kind value.
 let f : 'a. 'a t2_imm -> 'a t2_imm = fun x -> x
 
 [%%expect.error {|
-File "_", line 1, characters 8-34:
+Line 1, characters 8-34:
+1 | let f : 'a. 'a t2_imm -> 'a t2_imm = fun x -> x
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The universal type variable 'a was defaulted to have kind value.
        But it was inferred to have kind immediate
-         because of the definition of t2_imm at file "<phrase_53>", line 1, characters 0-28.
+         because of the definition of t2_imm at line 1, characters 0-28.
 |}]
 [%%expect.type {|
 |}]
@@ -907,10 +999,12 @@ module type S = sig
 end
 ;;
 [%%expect.error {|
-File "_", line 1, characters 10-46:
+Line 2, characters 10-46:
+2 |   val f : ('a : value). 'a t2_imm -> 'a t2_imm
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The universal type variable 'a was declared to have kind value.
        But it was inferred to have kind immediate
-         because of the definition of t2_imm at file "<phrase_53>", line 1, characters 0-28.
+         because of the definition of t2_imm at line 1, characters 0-28.
 |}]
 [%%expect.type {|
 |}]
@@ -920,10 +1014,12 @@ module type S = sig
 end
 ;;
 [%%expect.error {|
-File "_", line 1, characters 10-52:
+Line 2, characters 10-52:
+2 |   val f : ('a : value). 'a t2_global -> 'a t2_global
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The universal type variable 'a was declared to have kind value.
        But it was inferred to have kind value mod global
-         because of the definition of t2_global at file "<phrase_60>", line 1, characters 0-38.
+         because of the definition of t2_global at line 1, characters 0-38.
 |}]
 [%%expect.type {|
 |}]
@@ -933,13 +1029,15 @@ module type S = sig
 end
 ;;
 [%%expect.error {|
-File "_", line 1, characters 24-26:
-Error: This type ('a : value) should be an instance of type
-         ('b : word mod many aliased)
+Line 2, characters 24-26:
+2 |   val f : ('a : value). 'a t2_complex -> 'a t2_complex
+                            ^^
+Error: This type "('a : value)" should be an instance of type
+         "('b : word mod many aliased)"
        The layout of 'a is value
          because of the annotation on the universal variable 'a.
        But the layout of 'a must overlap with word
-         because of the definition of t2_complex at file "<phrase_62>", line 1, characters 0-54.
+         because of the definition of t2_complex at line 1, characters 0-54.
 |}]
 [%%expect.type {|
 |}]
@@ -1029,9 +1127,11 @@ val f : (('a : word mod many aliased). 'a -> 'a) -> nativeint_u
 let f (x : ('a : immediate). 'a -> 'a) = x "string"
 
 [%%expect.error {|
-File "_", line 1, characters 43-51:
-Error: This constant has type string but an expression was expected of type
-         ('a : immediate)
+Line 1, characters 43-51:
+1 | let f (x : ('a : immediate). 'a -> 'a) = x "string"
+                                               ^^^^^^^^
+Error: This constant has type "string" but an expression was expected of type
+         "('a : immediate)"
        The layout of string is value non_float
          because it is the primitive type string.
        But the layout of string must be a sublayout of value non_pointer
@@ -1046,9 +1146,11 @@ Error: This constant has type string but an expression was expected of type
 let f (x : ('a : value mod global). 'a -> 'a) = x "string"
 
 [%%expect.error {|
-File "_", line 1, characters 50-58:
-Error: This constant has type string but an expression was expected of type
-         ('a : value mod global)
+Line 1, characters 50-58:
+1 | let f (x : ('a : value mod global). 'a -> 'a) = x "string"
+                                                      ^^^^^^^^
+Error: This constant has type "string" but an expression was expected of type
+         "('a : value mod global)"
        The kind of string is immutable_data
          because it is the primitive type string.
        But the kind of string must be a subkind of value mod global
@@ -1078,10 +1180,12 @@ type t = { x : t_value; }
 
 type t : value mod global = { x : int}
 [%%expect.error {|
-File "_", line 1, characters 0-38:
-Error: The kind of type t is immutable_data
+Line 1, characters 0-38:
+1 | type t : value mod global = { x : int}
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is immutable_data
          because it's a boxed record type.
-       But the kind of type t must be a subkind of value mod global
+       But the kind of type "t" must be a subkind of value mod global
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -1112,10 +1216,12 @@ val f : t -> t
 
 type t : value mod global = { x : t_value }
 [%%expect.error {|
-File "_", line 1, characters 0-43:
-Error: The kind of type t is immutable_data with t_value
+Line 1, characters 0-43:
+1 | type t : value mod global = { x : t_value }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is immutable_data with t_value
          because it's a boxed record type.
-       But the kind of type t must be a subkind of value mod global
+       But the kind of type "t" must be a subkind of value mod global
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -1123,10 +1229,12 @@ Error: The kind of type t is immutable_data with t_value
 
 type t : value mod aliased = { x : t_value }
 [%%expect.error {|
-File "_", line 1, characters 0-44:
-Error: The kind of type t is immutable_data with t_value
+Line 1, characters 0-44:
+1 | type t : value mod aliased = { x : t_value }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is immutable_data with t_value
          because it's a boxed record type.
-       But the kind of type t must be a subkind of value mod aliased
+       But the kind of type "t" must be a subkind of value mod aliased
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -1134,10 +1242,12 @@ Error: The kind of type t is immutable_data with t_value
 
 type t : value mod many = { x : t_value }
 [%%expect.error {|
-File "_", line 1, characters 0-41:
-Error: The kind of type t is immutable_data with t_value
+Line 1, characters 0-41:
+1 | type t : value mod many = { x : t_value }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is immutable_data with t_value
          because it's a boxed record type.
-       But the kind of type t must be a subkind of value mod many
+       But the kind of type "t" must be a subkind of value mod many
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -1145,10 +1255,12 @@ Error: The kind of type t is immutable_data with t_value
 
 type t : value mod portable = { x : t_value }
 [%%expect.error {|
-File "_", line 1, characters 0-45:
-Error: The kind of type t is immutable_data with t_value
+Line 1, characters 0-45:
+1 | type t : value mod portable = { x : t_value }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is immutable_data with t_value
          because it's a boxed record type.
-       But the kind of type t must be a subkind of value mod portable
+       But the kind of type "t" must be a subkind of value mod portable
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -1156,10 +1268,12 @@ Error: The kind of type t is immutable_data with t_value
 
 type t : value mod contended = { x : t_value }
 [%%expect.error {|
-File "_", line 1, characters 0-46:
-Error: The kind of type t is immutable_data with t_value
+Line 1, characters 0-46:
+1 | type t : value mod contended = { x : t_value }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is immutable_data with t_value
          because it's a boxed record type.
-       But the kind of type t must be a subkind of value mod contended
+       But the kind of type "t" must be a subkind of value mod contended
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -1167,10 +1281,12 @@ Error: The kind of type t is immutable_data with t_value
 
 type t : value mod shareable = { x : t_value }
 [%%expect.error {|
-File "_", line 1, characters 0-46:
-Error: The kind of type t is immutable_data with t_value
+Line 1, characters 0-46:
+1 | type t : value mod shareable = { x : t_value }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is immutable_data with t_value
          because it's a boxed record type.
-       But the kind of type t must be a subkind of value mod shareable
+       But the kind of type "t" must be a subkind of value mod shareable
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -1178,10 +1294,12 @@ Error: The kind of type t is immutable_data with t_value
 
 type t : value mod shared = { x : t_value }
 [%%expect.error {|
-File "_", line 1, characters 0-43:
-Error: The kind of type t is immutable_data with t_value
+Line 1, characters 0-43:
+1 | type t : value mod shared = { x : t_value }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is immutable_data with t_value
          because it's a boxed record type.
-       But the kind of type t must be a subkind of value mod shared
+       But the kind of type "t" must be a subkind of value mod shared
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -1189,10 +1307,12 @@ Error: The kind of type t is immutable_data with t_value
 
 type t : value mod reading = { x : t_value }
 [%%expect.error {|
-File "_", line 1, characters 0-44:
-Error: The kind of type t is immutable_data with t_value
+Line 1, characters 0-44:
+1 | type t : value mod reading = { x : t_value }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is immutable_data with t_value
          because it's a boxed record type.
-       But the kind of type t must be a subkind of value mod reading
+       But the kind of type "t" must be a subkind of value mod reading
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -1200,10 +1320,12 @@ Error: The kind of type t is immutable_data with t_value
 
 type t : value mod read = { x : t_value }
 [%%expect.error {|
-File "_", line 1, characters 0-41:
-Error: The kind of type t is immutable_data with t_value
+Line 1, characters 0-41:
+1 | type t : value mod read = { x : t_value }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is immutable_data with t_value
          because it's a boxed record type.
-       But the kind of type t must be a subkind of value mod read
+       But the kind of type "t" must be a subkind of value mod read
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -1211,10 +1333,12 @@ Error: The kind of type t is immutable_data with t_value
 
 type t : value mod read corrupted = { x : t_value }
 [%%expect.error {|
-File "_", line 1, characters 0-51:
-Error: The kind of type t is immutable_data with t_value
+Line 1, characters 0-51:
+1 | type t : value mod read corrupted = { x : t_value }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is immutable_data with t_value
          because it's a boxed record type.
-       But the kind of type t must be a subkind of value mod read corrupted
+       But the kind of type "t" must be a subkind of value mod read corrupted
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -1222,10 +1346,12 @@ Error: The kind of type t is immutable_data with t_value
 
 type t : value mod immutable corrupted = { x : t_value }
 [%%expect.error {|
-File "_", line 1, characters 0-56:
-Error: The kind of type t is immutable_data with t_value
+Line 1, characters 0-56:
+1 | type t : value mod immutable corrupted = { x : t_value }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is immutable_data with t_value
          because it's a boxed record type.
-       But the kind of type t must be a subkind of 
+       But the kind of type "t" must be a subkind of
            value mod immutable corrupted
          because of the annotation on the declaration of the type t.
 |}]
@@ -1234,10 +1360,12 @@ Error: The kind of type t is immutable_data with t_value
 
 type t : value mod external_ = { x : t_value }
 [%%expect.error {|
-File "_", line 1, characters 0-46:
-Error: The kind of type t is immutable_data with t_value
+Line 1, characters 0-46:
+1 | type t : value mod external_ = { x : t_value }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is immutable_data with t_value
          because it's a boxed record type.
-       But the kind of type t must be a subkind of value mod external_
+       But the kind of type "t" must be a subkind of value mod external_
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -1259,10 +1387,12 @@ type t = Foo of t_value
 
 type t : value mod global = Foo of int
 [%%expect.error {|
-File "_", line 1, characters 0-38:
-Error: The kind of type t is immutable_data
+Line 1, characters 0-38:
+1 | type t : value mod global = Foo of int
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is immutable_data
          because it's a boxed variant type.
-       But the kind of type t must be a subkind of value mod global
+       But the kind of type "t" must be a subkind of value mod global
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -1311,10 +1441,12 @@ val f : t -> t
 
 type t : value mod global = Foo of t_value
 [%%expect.error {|
-File "_", line 1, characters 0-42:
-Error: The kind of type t is immutable_data with t_value
+Line 1, characters 0-42:
+1 | type t : value mod global = Foo of t_value
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is immutable_data with t_value
          because it's a boxed variant type.
-       But the kind of type t must be a subkind of value mod global
+       But the kind of type "t" must be a subkind of value mod global
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -1322,10 +1454,12 @@ Error: The kind of type t is immutable_data with t_value
 
 type t : value mod aliased = Foo of t_value
 [%%expect.error {|
-File "_", line 1, characters 0-43:
-Error: The kind of type t is immutable_data with t_value
+Line 1, characters 0-43:
+1 | type t : value mod aliased = Foo of t_value
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is immutable_data with t_value
          because it's a boxed variant type.
-       But the kind of type t must be a subkind of value mod aliased
+       But the kind of type "t" must be a subkind of value mod aliased
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -1333,10 +1467,12 @@ Error: The kind of type t is immutable_data with t_value
 
 type t : value mod many = Foo of t_value
 [%%expect.error {|
-File "_", line 1, characters 0-40:
-Error: The kind of type t is immutable_data with t_value
+Line 1, characters 0-40:
+1 | type t : value mod many = Foo of t_value
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is immutable_data with t_value
          because it's a boxed variant type.
-       But the kind of type t must be a subkind of value mod many
+       But the kind of type "t" must be a subkind of value mod many
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -1344,10 +1480,12 @@ Error: The kind of type t is immutable_data with t_value
 
 type t : value mod portable = Foo of t_value
 [%%expect.error {|
-File "_", line 1, characters 0-44:
-Error: The kind of type t is immutable_data with t_value
+Line 1, characters 0-44:
+1 | type t : value mod portable = Foo of t_value
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is immutable_data with t_value
          because it's a boxed variant type.
-       But the kind of type t must be a subkind of value mod portable
+       But the kind of type "t" must be a subkind of value mod portable
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -1355,10 +1493,12 @@ Error: The kind of type t is immutable_data with t_value
 
 type t : value mod contended = Foo of t_value
 [%%expect.error {|
-File "_", line 1, characters 0-45:
-Error: The kind of type t is immutable_data with t_value
+Line 1, characters 0-45:
+1 | type t : value mod contended = Foo of t_value
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is immutable_data with t_value
          because it's a boxed variant type.
-       But the kind of type t must be a subkind of value mod contended
+       But the kind of type "t" must be a subkind of value mod contended
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -1366,10 +1506,12 @@ Error: The kind of type t is immutable_data with t_value
 
 type t : value mod external_ = Foo of t_value
 [%%expect.error {|
-File "_", line 1, characters 0-45:
-Error: The kind of type t is immutable_data with t_value
+Line 1, characters 0-45:
+1 | type t : value mod external_ = Foo of t_value
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t" is immutable_data with t_value
          because it's a boxed variant type.
-       But the kind of type t must be a subkind of value mod external_
+       But the kind of type "t" must be a subkind of value mod external_
          because of the annotation on the declaration of the type t.
 |}]
 [%%expect.type {|
@@ -1422,11 +1564,13 @@ val f : t -> t
 type t : float64 mod global portable
 type u : bits64 mod global portable = private t
 [%%expect.error {|
-File "_", line 1, characters 0-47:
-Error: The layout of type t is float64
-         because of the definition of t at file "<phrase_233>", line 1, characters 0-36.
-       But the layout of type t must be a sublayout of bits64
-         because of the definition of u at file "<phrase_234>", line 1, characters 0-47.
+Line 1, characters 0-47:
+1 | type u : bits64 mod global portable = private t
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "t" is float64
+         because of the definition of t at line 1, characters 0-36.
+       But the layout of type "t" must be a sublayout of bits64
+         because of the definition of u at line 1, characters 0-47.
 |}]
 [%%expect.type {|
 |}]
@@ -1434,11 +1578,13 @@ Error: The layout of type t is float64
 type t : value
 type u : value mod global = private t
 [%%expect.error {|
-File "_", line 1, characters 0-37:
-Error: The kind of type t/2 is value
-         because of the definition of t at file "<phrase_235>", line 1, characters 0-14.
-       But the kind of type t/2 must be a subkind of value mod global
-         because of the definition of u at file "<phrase_236>", line 1, characters 0-37.
+Line 1, characters 0-37:
+1 | type u : value mod global = private t
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t/2" is value
+         because of the definition of t at line 1, characters 0-14.
+       But the kind of type "t/2" must be a subkind of value mod global
+         because of the definition of u at line 1, characters 0-37.
 |}]
 [%%expect.type {|
 |}]
@@ -1446,11 +1592,13 @@ Error: The kind of type t/2 is value
 type t : value
 type u : value mod aliased = private t
 [%%expect.error {|
-File "_", line 1, characters 0-38:
-Error: The kind of type t/3 is value
-         because of the definition of t at file "<phrase_237>", line 1, characters 0-14.
-       But the kind of type t/3 must be a subkind of value mod aliased
-         because of the definition of u at file "<phrase_238>", line 1, characters 0-38.
+Line 1, characters 0-38:
+1 | type u : value mod aliased = private t
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t/3" is value
+         because of the definition of t at line 1, characters 0-14.
+       But the kind of type "t/3" must be a subkind of value mod aliased
+         because of the definition of u at line 1, characters 0-38.
 |}]
 [%%expect.type {|
 |}]
@@ -1458,11 +1606,13 @@ Error: The kind of type t/3 is value
 type t : value
 type u : value mod many = private t
 [%%expect.error {|
-File "_", line 1, characters 0-35:
-Error: The kind of type t/4 is value
-         because of the definition of t at file "<phrase_239>", line 1, characters 0-14.
-       But the kind of type t/4 must be a subkind of value mod many
-         because of the definition of u at file "<phrase_240>", line 1, characters 0-35.
+Line 1, characters 0-35:
+1 | type u : value mod many = private t
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t/4" is value
+         because of the definition of t at line 1, characters 0-14.
+       But the kind of type "t/4" must be a subkind of value mod many
+         because of the definition of u at line 1, characters 0-35.
 |}]
 [%%expect.type {|
 |}]
@@ -1470,11 +1620,13 @@ Error: The kind of type t/4 is value
 type t : value
 type u : value mod portable = private t
 [%%expect.error {|
-File "_", line 1, characters 0-39:
-Error: The kind of type t/5 is value
-         because of the definition of t at file "<phrase_241>", line 1, characters 0-14.
-       But the kind of type t/5 must be a subkind of value mod portable
-         because of the definition of u at file "<phrase_242>", line 1, characters 0-39.
+Line 1, characters 0-39:
+1 | type u : value mod portable = private t
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t/5" is value
+         because of the definition of t at line 1, characters 0-14.
+       But the kind of type "t/5" must be a subkind of value mod portable
+         because of the definition of u at line 1, characters 0-39.
 |}]
 [%%expect.type {|
 |}]
@@ -1482,11 +1634,13 @@ Error: The kind of type t/5 is value
 type t : value
 type u : value mod contended = private t
 [%%expect.error {|
-File "_", line 1, characters 0-40:
-Error: The kind of type t/6 is value
-         because of the definition of t at file "<phrase_243>", line 1, characters 0-14.
-       But the kind of type t/6 must be a subkind of value mod contended
-         because of the definition of u at file "<phrase_244>", line 1, characters 0-40.
+Line 1, characters 0-40:
+1 | type u : value mod contended = private t
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t/6" is value
+         because of the definition of t at line 1, characters 0-14.
+       But the kind of type "t/6" must be a subkind of value mod contended
+         because of the definition of u at line 1, characters 0-40.
 |}]
 [%%expect.type {|
 |}]
@@ -1494,11 +1648,13 @@ Error: The kind of type t/6 is value
 type t : value
 type u : value mod external_ = private t
 [%%expect.error {|
-File "_", line 1, characters 0-40:
-Error: The kind of type t/7 is value
-         because of the definition of t at file "<phrase_245>", line 1, characters 0-14.
-       But the kind of type t/7 must be a subkind of value mod external_
-         because of the definition of u at file "<phrase_246>", line 1, characters 0-40.
+Line 1, characters 0-40:
+1 | type u : value mod external_ = private t
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t/7" is value
+         because of the definition of t at line 1, characters 0-14.
+       But the kind of type "t/7" must be a subkind of value mod external_
+         because of the definition of u at line 1, characters 0-40.
 |}]
 [%%expect.type {|
 |}]
@@ -1650,13 +1806,15 @@ val f_imm : ('a : immediate). 'a -> 'a
 let f_val : ('a : value). 'a -> 'a = fun x -> f_imm x
 
 [%%expect.error {|
-File "_", line 1, characters 37-53:
-Error: This definition has type 'b -> 'b which is less general than
-         'a. 'a -> 'a
+Line 1, characters 37-53:
+1 | let f_val : ('a : value). 'a -> 'a = fun x -> f_imm x
+                                         ^^^^^^^^^^^^^^^^
+Error: This definition has type "'b -> 'b" which is less general than
+         "'a. 'a -> 'a"
        The layout of 'a is value
          because of the annotation on the universal variable 'a.
        But the layout of 'a must be a sublayout of value non_pointer
-         because of the definition of f_imm at file "<phrase_300>", line 1, characters 4-9.
+         because of the definition of f_imm at line 1, characters 4-9.
        Note: The layout of immediate is value non_pointer.
 |}]
 [%%expect.type {|
@@ -1704,13 +1862,15 @@ let bad p =
   match p with
   | T (type (a : float64)) (x : a) -> Box x
 [%%expect.error {|
-File "_", line 2, characters 42-43:
-Error: The value x has type a but an expression was expected of type
-         ('a : value)
+Line 3, characters 42-43:
+3 |   | T (type (a : float64)) (x : a) -> Box x
+                                              ^
+Error: The value "x" has type "a" but an expression was expected of type
+         "('a : value)"
        The layout of a is float64
          because of the annotation on the existential variable a.
        But the layout of a must be a value layout
-         because of the definition of boxed at file "<phrase_310>", line 1, characters 0-35.
+         because of the definition of boxed at line 1, characters 0-35.
 |}]
 [%%expect.type {|
 |}]

@@ -10,7 +10,10 @@ end = struct
 end
 
 [%%expect.error {|
-File "_", lines 2-4, characters 6-3:
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   let f () _ = ()
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val f : ('a : '_representable_layout_1). unit -> 'a -> unit end
@@ -20,11 +23,9 @@ Error: Signature mismatch:
          val f : ('a : '_representable_layout_1). unit -> 'a -> unit
        is not included in
          val f : int -> bool -> char
-       The type unit -> 'a -> unit is not compatible with the type
-         int -> bool -> char
-       Type unit is not compatible with type int
-       File "<phrase_0>", line 1, characters 2-29: Expected declaration
-       File "<phrase_0>", line 3, characters 6-7: Actual declaration
+       The type "unit -> 'a -> unit" is not compatible with the type
+         "int -> bool -> char"
+       Type "unit" is not compatible with type "int"
 |}]
 [%%expect.type {|
 |}]

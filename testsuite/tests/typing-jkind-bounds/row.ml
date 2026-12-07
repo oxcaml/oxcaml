@@ -43,16 +43,20 @@ val cross_linearity : int t @ once -> unit
 
 let don't_cross_unique (x : int t @ aliased) = use_unique x
 [%%expect.error {|
-File "_", line 1, characters 58-59:
-Error: This value is aliased but is expected to be unique.
+Line 1, characters 58-59:
+1 | let don't_cross_unique (x : int t @ aliased) = use_unique x
+                                                              ^
+Error: This value is "aliased" but is expected to be "unique".
 |}]
 [%%expect.type {|
 |}]
 
 let don't_cross_locality (x : int t @ local) = use_global x [@nontail]
 [%%expect.error {|
-File "_", line 1, characters 58-59:
-Error: This value is local to the parent region but is expected to be global.
+Line 1, characters 58-59:
+1 | let don't_cross_locality (x : int t @ local) = use_global x [@nontail]
+                                                              ^
+Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 [%%expect.type {|
 |}]
@@ -65,8 +69,10 @@ val cross_contention : int w @ contended -> unit
 
 let don't_cross_portability (x : int w @ nonportable) = use_portable x
 [%%expect.error {|
-File "_", line 1, characters 69-70:
-Error: This value is nonportable but is expected to be portable.
+Line 1, characters 69-70:
+1 | let don't_cross_portability (x : int w @ nonportable) = use_portable x
+                                                                         ^
+Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
 |}]
@@ -102,20 +108,20 @@ end
 
 module type S2 = S with type 'a abstract = 'a simple
 [%%expect.error {|
-File "_", line 1, characters 17-52:
-Error: In this with constraint, the new definition of abstract
+Line 1, characters 17-52:
+1 | module type S2 = S with type 'a abstract = 'a simple
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: In this "with" constraint, the new definition of "abstract"
        does not match its original definition in the constrained signature:
        Type declarations do not match:
          type 'a abstract = 'a simple
        is not included in
          type 'a abstract : immutable_data with 'a test
        The kind of the first is immutable_data with 'a
-         because of the definition of simple at file "<phrase_17>", line 1, characters 0-39.
-       But the kind of the first must be a subkind of 
+         because of the definition of simple at line 1, characters 0-39.
+       But the kind of the first must be a subkind of
            immutable_data with 'a test
-         because of the definition of abstract at file "<phrase_20>", line 1, characters 2-48.
-       File "<phrase_20>", line 1, characters 2-48: Expected declaration
-       File "<phrase_21>", line 1, characters 24-52: Actual declaration
+         because of the definition of abstract at line 2, characters 2-48.
 |}]
 [%%expect.type {|
 |}]
@@ -148,8 +154,10 @@ module type S2 =
    and this should fail: (Internal ticket 4294) *)
 module type S3 = S with type 'a record = 'a simple
 [%%expect.error {|
-File "_", line 1, characters 17-50:
-Error: The signature constrained by with has no component named record
+Line 1, characters 17-50:
+1 | module type S3 = S with type 'a record = 'a simple
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The signature constrained by "with" has no component named "record"
 |}]
 [%%expect.type {|
 |}]
@@ -160,23 +168,27 @@ Error: The signature constrained by with has no component named record
 (* CR layouts v2.8: These are both correct, but we could probably infer a more precise kind for both. Internal ticket 4294 *)
 type ('a, 'b) t : immutable_data with 'a = [< `X | `Y of 'a] as 'b
 [%%expect.error {|
-File "_", line 1, characters 0-66:
-Error: The kind of type [< `X | `Y of 'a ] is value non_float
+Line 1, characters 0-66:
+1 | type ('a, 'b) t : immutable_data with 'a = [< `X | `Y of 'a] as 'b
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "[< `X | `Y of 'a ]" is value non_float
          because it's a polymorphic variant type.
-       But the kind of type [< `X | `Y of 'a ] must be a subkind of 
+       But the kind of type "[< `X | `Y of 'a ]" must be a subkind of
            immutable_data with 'a
-         because of the definition of t at file "<phrase_25>", line 1, characters 0-66.
+         because of the definition of t at line 1, characters 0-66.
 |}]
 [%%expect.type {|
 |}]
 type ('a, 'b) u : immutable_data with 'a = [> `X | `Y of 'a] as 'b
 [%%expect.error {|
-File "_", line 1, characters 0-66:
-Error: The kind of type [> `X | `Y of 'a ] is value non_float
+Line 1, characters 0-66:
+1 | type ('a, 'b) u : immutable_data with 'a = [> `X | `Y of 'a] as 'b
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "[> `X | `Y of 'a ]" is value non_float
          because it's a polymorphic variant type.
-       But the kind of type [> `X | `Y of 'a ] must be a subkind of 
+       But the kind of type "[> `X | `Y of 'a ]" must be a subkind of
            immutable_data with 'a
-         because of the definition of u at file "<phrase_26>", line 1, characters 0-66.
+         because of the definition of u at line 1, characters 0-66.
 |}]
 [%%expect.type {|
 |}]
@@ -187,8 +199,10 @@ let f (x : [< `A of int | `B of string] @ contended) =
   use_uncontended x
 (* CR layouts v2.8: This should be accepted. Internal ticket 4294  *)
 [%%expect.error {|
-File "_", line 1, characters 18-19:
-Error: This value is contended but is expected to be uncontended.
+Line 2, characters 18-19:
+2 |   use_uncontended x
+                      ^
+Error: This value is "contended" but is expected to be "uncontended".
 |}]
 [%%expect.type {|
 |}]
@@ -200,12 +214,14 @@ end = struct
   type 'a t = [ `C ]
 end
 [%%expect.error {|
-File "_", line 1, characters 2-83:
-Error: The kind of type [< `A of 'a | `B of 'a * 'a | `C ] is value non_float
+Line 2, characters 2-83:
+2 |   type 'a t : immutable_data with 'a = private [< `A of 'a | `B of ('a * 'a) | `C ]
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "[< `A of 'a | `B of 'a * 'a | `C ]" is value non_float
          because it's a polymorphic variant type.
-       But the kind of type [< `A of 'a | `B of 'a * 'a | `C ] must be a subkind of
+       But the kind of type "[< `A of 'a | `B of 'a * 'a | `C ]" must be a subkind of
          immutable_data with 'a
-         because of the definition of t at file "<phrase_28>", line 1, characters 2-83.
+         because of the definition of t at line 2, characters 2-83.
 |}]
 [%%expect.type {|
 |}]
@@ -217,12 +233,14 @@ Error: The kind of type [< `A of 'a | `B of 'a * 'a | `C ] is value non_float
 
 type t1 = { f : ('a : value mod portable). ([> `Foo of int] as 'a) -> unit }
 [%%expect.error {|
-File "_", line 1, characters 64-65:
-Error: This alias is bound to type [> `Foo of int ]
-       but is used as an instance of type ('a : value mod portable)
+Line 1, characters 64-65:
+1 | type t1 = { f : ('a : value mod portable). ([> `Foo of int] as 'a) -> unit }
+                                                                    ^
+Error: This alias is bound to type "[> `Foo of int ]"
+       but is used as an instance of type "('a : value mod portable)"
        The kind of [> `Foo of int ] is value non_float
          because it's a polymorphic variant type.
-       But the kind of [> `Foo of int ] must be a subkind of 
+       But the kind of [> `Foo of int ] must be a subkind of
            value mod portable
          because of the annotation on the universal variable 'a.
 |}]
@@ -232,12 +250,14 @@ Error: This alias is bound to type [> `Foo of int ]
 type t2 = { f : ('a : value mod portable). ([< `Foo of int] as 'a) -> unit }
 (* CR layouts v2.8: This should be accepted. Internal ticket 4294 *)
 [%%expect.error {|
-File "_", line 1, characters 64-65:
-Error: This alias is bound to type [< `Foo of int ]
-       but is used as an instance of type ('a : value mod portable)
+Line 1, characters 64-65:
+1 | type t2 = { f : ('a : value mod portable). ([< `Foo of int] as 'a) -> unit }
+                                                                    ^
+Error: This alias is bound to type "[< `Foo of int ]"
+       but is used as an instance of type "('a : value mod portable)"
        The kind of [< `Foo of int ] is value non_float
          because it's a polymorphic variant type.
-       But the kind of [< `Foo of int ] must be a subkind of 
+       But the kind of [< `Foo of int ] must be a subkind of
            value mod portable
          because of the annotation on the universal variable 'a.
 |}]
@@ -258,13 +278,15 @@ type trec2 = [ `A | `B of 'a list ] as 'a
 type trec_fails : immutable_data = [ `C | `D of 'a * unit -> 'a ] as 'a
 
 [%%expect.error {|
-File "_", line 1, characters 0-71:
-Error: The kind of type [ `C | `D of 'a * unit -> 'a ] as 'a is 
+Line 1, characters 0-71:
+1 | type trec_fails : immutable_data = [ `C | `D of 'a * unit -> 'a ] as 'a
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "[ `C | `D of 'a * unit -> 'a ] as 'a" is
            value non_float mod immutable
          because it's a polymorphic variant type.
-       But the kind of type [ `C | `D of 'a * unit -> 'a ] as 'a must be a subkind of
+       But the kind of type "[ `C | `D of 'a * unit -> 'a ] as 'a" must be a subkind of
          immutable_data
-         because of the definition of trec_fails at file "<phrase_33>", line 1, characters 0-71.
+         because of the definition of trec_fails at line 1, characters 0-71.
 |}]
 [%%expect.type {|
 |}]
@@ -278,17 +300,19 @@ type trec_rec_fails : immutable_data =
   [ `X of 'b | `Y of [ `Z of ('a -> 'b) | `W of 'a | `Loop of 'b ] as 'b ] as 'a
 
 [%%expect.error {|
-File "_", line 1, characters 0-80:
-Error: The kind of type [ `X of
+Lines 1-2, characters 0-80:
+1 | type trec_rec_fails : immutable_data =
+2 |   [ `X of 'b | `Y of [ `Z of ('a -> 'b) | `W of 'a | `Loop of 'b ] as 'b ] as 'a
+Error: The kind of type "[ `X of
                             [ `Loop of 'b | `W of 'a | `Z of 'a -> 'b ] as 'b
-                        | `Y of 'b ] as 'a is value non_float mod immutable
+                        | `Y of 'b ] as 'a" is value non_float mod immutable
          because it's a polymorphic variant type.
-       But the kind of type [ `X of
+       But the kind of type "[ `X of
                                 [ `Loop of 'b | `W of 'a | `Z of 'a -> 'b ]
                                 as 'b
-                            | `Y of 'b ] as 'a must be a subkind of 
+                            | `Y of 'b ] as 'a" must be a subkind of
            immutable_data
-         because of the definition of trec_rec_fails at file "<phrase_35>", line 1, characters 0-80.
+         because of the definition of trec_rec_fails at lines 1-2, characters 0-80.
 |}]
 [%%expect.type {|
 |}]
@@ -306,10 +330,12 @@ type trec_rec_succeeds =
 type 'a t1 = [< `A of string | `B of int ] as 'a
 type 'a t2 : value non_float mod everything with 'a t1 = C of string  (* should be rejected, at least until we sort out closed-but-not-static bestness *)
 [%%expect.error {|
-File "_", line 1, characters 0-68:
-Error: The kind of type t2 is immutable_data
+Line 1, characters 0-68:
+1 | type 'a t2 : value non_float mod everything with 'a t1 = C of string  (* should be rejected, at least until we sort out closed-but-not-static bestness *)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t2" is immutable_data
          because it's a boxed variant type.
-       But the kind of type t2 must be a subkind of 
+       But the kind of type "t2" must be a subkind of
            (value mod everything) non_float
              with [< `A of string | `B of int ] t1
          because of the annotation on the declaration of the type t2.
@@ -324,10 +350,12 @@ type t3 = C of string
 type 'a t1 = [> `A of string | `B of int ] as 'a
 type 'a t2 : value non_float mod everything with 'a t1 = C of string  (* should be rejected *)
 [%%expect.error {|
-File "_", line 1, characters 0-68:
-Error: The kind of type t2 is immutable_data
+Line 1, characters 0-68:
+1 | type 'a t2 : value non_float mod everything with 'a t1 = C of string  (* should be rejected *)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t2" is immutable_data
          because it's a boxed variant type.
-       But the kind of type t2 must be a subkind of 
+       But the kind of type "t2" must be a subkind of
            (value mod everything) non_float
              with [> `A of string | `B of int ] t1/2
          because of the annotation on the declaration of the type t2.
@@ -347,10 +375,12 @@ module M1 : S = struct
 end
 type t2 : value non_float mod everything with M1.t = C of string  (* should be rejected, at least until we sort out closed-but-not-static bestness *)
 [%%expect.error {|
-File "_", line 1, characters 0-64:
-Error: The kind of type t2 is immutable_data
+Line 1, characters 0-64:
+1 | type t2 : value non_float mod everything with M1.t = C of string  (* should be rejected, at least until we sort out closed-but-not-static bestness *)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t2" is immutable_data
          because it's a boxed variant type.
-       But the kind of type t2 must be a subkind of 
+       But the kind of type "t2" must be a subkind of
            (value mod everything) non_float with M1.t
          because of the annotation on the declaration of the type t2.
 |}]
@@ -373,10 +403,12 @@ let sneaky (x : (M1.t, [ `A of string ]) eq) = match x with
     type t4 : value non_float mod everything with M1.t = C of string  (* not sure what will happen, but we should eventually accept *)
   end in ()
 [%%expect.error {|
-File "_", line 2, characters 4-68:
-Error: The kind of type t4 is immutable_data
+Line 3, characters 4-68:
+3 |     type t4 : value non_float mod everything with M1.t = C of string  (* not sure what will happen, but we should eventually accept *)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t4" is immutable_data
          because it's a boxed variant type.
-       But the kind of type t4 must be a subkind of 
+       But the kind of type "t4" must be a subkind of
            (value mod everything) non_float with M1.t
          because of the annotation on the declaration of the type t4.
 |}]
@@ -391,10 +423,12 @@ module M1 : S = struct
 end
 type t2 : value non_float mod everything with M1.t = C of string  (* should be rejected *)
 [%%expect.error {|
-File "_", line 1, characters 0-64:
-Error: The kind of type t2 is immutable_data
+Line 1, characters 0-64:
+1 | type t2 : value non_float mod everything with M1.t = C of string  (* should be rejected *)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t2" is immutable_data
          because it's a boxed variant type.
-       But the kind of type t2 must be a subkind of 
+       But the kind of type "t2" must be a subkind of
            (value mod everything) non_float with M1/2.t
          because of the annotation on the declaration of the type t2.
 |}]
@@ -403,11 +437,13 @@ Error: The kind of type t2 is immutable_data
 
 type t2 : immediate with string = M1.t
 [%%expect.error {|
-File "_", line 1, characters 0-38:
-Error: The layout of type M1/2.t is value non_float
+Line 1, characters 0-38:
+1 | type t2 : immediate with string = M1.t
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "M1/2.t" is value non_float
          because it's a polymorphic variant type.
-       But the layout of type M1/2.t must be a sublayout of value non_pointer
-         because of the definition of t2 at file "<phrase_53>", line 1, characters 0-38.
+       But the layout of type "M1/2.t" must be a sublayout of value non_pointer
+         because of the definition of t2 at line 1, characters 0-38.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
@@ -417,11 +453,13 @@ Error: The layout of type M1/2.t is value non_float
 
 type t2 : value mod portable = M1.t
 [%%expect.error {|
-File "_", line 1, characters 0-35:
-Error: The kind of type M1/2.t is value non_float
+Line 1, characters 0-35:
+1 | type t2 : value mod portable = M1.t
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "M1/2.t" is value non_float
          because it's a polymorphic variant type.
-       But the kind of type M1/2.t must be a subkind of value mod portable
-         because of the definition of t2 at file "<phrase_54>", line 1, characters 0-35.
+       But the kind of type "M1/2.t" must be a subkind of value mod portable
+         because of the definition of t2 at line 1, characters 0-35.
 |}]
 [%%expect.type {|
 |}]
@@ -439,10 +477,12 @@ module M1b : S
 (* This should not be accepted. *)
 type t2 : immediate with M1b.t = C of string
 [%%expect.error {|
-File "_", line 1, characters 0-44:
-Error: The layout of type t2 is value non_float
+Line 1, characters 0-44:
+1 | type t2 : immediate with M1b.t = C of string
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The layout of type "t2" is value non_float
          because it's a boxed variant type.
-       But the layout of type t2 must be a sublayout of value non_pointer
+       But the layout of type "t2" must be a sublayout of value non_pointer
          because of the annotation on the declaration of the type t2.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
@@ -467,10 +507,12 @@ let sneaky (x : (M1.t, [ `A of string | `B of int ]) eq) = match x with
     type t4 : value non_float mod everything with M1.t = C of string  (* not sure what will happen, but we should eventually accept *)
   end in ()
 [%%expect.error {|
-File "_", line 2, characters 4-68:
-Error: The kind of type t4 is immutable_data
+Line 3, characters 4-68:
+3 |     type t4 : value non_float mod everything with M1.t = C of string  (* not sure what will happen, but we should eventually accept *)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The kind of type "t4" is immutable_data
          because it's a boxed variant type.
-       But the kind of type t4 must be a subkind of 
+       But the kind of type "t4" must be a subkind of
            (value mod everything) non_float with M1/2.t
          because of the annotation on the declaration of the type t4.
 |}]

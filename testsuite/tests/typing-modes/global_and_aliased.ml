@@ -17,8 +17,10 @@ type 'a t3 = { x3 : 'a @@ global; } [@@unboxed]
 type 'a t4 : value mod global = { x4 : 'a @@ global unique } [@@unboxed]
 
 [%%expect.error {|
-File "_", line 1, characters 45-58:
-Error: The modality global can't be used together with unique
+Line 1, characters 45-58:
+1 | type 'a t4 : value mod global = { x4 : 'a @@ global unique } [@@unboxed]
+                                                 ^^^^^^^^^^^^^
+Error: The modality "global" can't be used together with "unique"
 |}]
 [%%expect.type {|
 |}]
@@ -26,8 +28,10 @@ Error: The modality global can't be used together with unique
 type t5 : value mod global unique = int
 
 [%%expect.error {|
-File "_", line 1, characters 20-33:
-Error: The modifier global can't be used together with unique
+Line 1, characters 20-33:
+1 | type t5 : value mod global unique = int
+                        ^^^^^^^^^^^^^
+Error: The modifier "global" can't be used together with "unique"
 |}]
 [%%expect.type {|
 |}]
@@ -45,10 +49,12 @@ val mk3 : 'a -> 'a t3 @ unique
 let fail1 (x1 : 'a @ local) : 'a t1 = { x1 }
 
 [%%expect.error {|
-File "_", line 1, characters 40-42:
-Error: This value is local to the parent region
-       but is expected to be global
-         because it is the field x1 (with some modality) of the record at file "<phrase_8>", line 1, characters 38-44.
+Line 1, characters 40-42:
+1 | let fail1 (x1 : 'a @ local) : 'a t1 = { x1 }
+                                            ^^
+Error: This value is "local" to the parent region
+       but is expected to be "global"
+         because it is the field "x1" (with some modality) of the record at line 1, characters 38-44.
 |}]
 [%%expect.type {|
 |}]
@@ -56,10 +62,12 @@ Error: This value is local to the parent region
 let fail3 (x3 : 'a @ local) : 'a t3 = { x3 }
 
 [%%expect.error {|
-File "_", line 1, characters 40-42:
-Error: This value is local to the parent region
-       but is expected to be global
-         because it is the field x3 (with some modality) of the record at file "<phrase_9>", line 1, characters 38-44.
+Line 1, characters 40-42:
+1 | let fail3 (x3 : 'a @ local) : 'a t3 = { x3 }
+                                            ^^
+Error: This value is "local" to the parent region
+       but is expected to be "global"
+         because it is the field "x3" (with some modality) of the record at line 1, characters 38-44.
 |}]
 [%%expect.type {|
 |}]
@@ -78,10 +86,12 @@ val unmk3 : 'a t3 @ local -> 'a
 let fail1 ({ x1 } : 'a t1 @ local unique) : 'a @ unique = x1
 
 [%%expect.error {|
-File "_", line 1, characters 58-60:
-Error: This value is aliased
-         because it is the field x1 (with some modality) of the record at file "<phrase_13>", line 1, characters 11-17.
-       However, the highlighted expression is expected to be unique.
+Line 1, characters 58-60:
+1 | let fail1 ({ x1 } : 'a t1 @ local unique) : 'a @ unique = x1
+                                                              ^^
+Error: This value is "aliased"
+         because it is the field "x1" (with some modality) of the record at line 1, characters 11-17.
+       However, the highlighted expression is expected to be "unique".
 |}]
 [%%expect.type {|
 |}]
@@ -89,10 +99,12 @@ Error: This value is aliased
 let fail2 ({ x2 } : 'a t2 @ local unique) : 'a @ unique = x2
 
 [%%expect.error {|
-File "_", line 1, characters 58-60:
-Error: This value is aliased
-         because it is the field x2 (with some modality) of the record at file "<phrase_14>", line 1, characters 11-17.
-       However, the highlighted expression is expected to be unique.
+Line 1, characters 58-60:
+1 | let fail2 ({ x2 } : 'a t2 @ local unique) : 'a @ unique = x2
+                                                              ^^
+Error: This value is "aliased"
+         because it is the field "x2" (with some modality) of the record at line 1, characters 11-17.
+       However, the highlighted expression is expected to be "unique".
 |}]
 [%%expect.type {|
 |}]
@@ -100,10 +112,12 @@ Error: This value is aliased
 let fail3 ({ x3 } : 'a t3 @ local unique) : 'a @ unique = x3
 
 [%%expect.error {|
-File "_", line 1, characters 58-60:
-Error: This value is aliased
-         because it is the field x3 (with some modality) of the record at file "<phrase_15>", line 1, characters 11-17.
-       However, the highlighted expression is expected to be unique.
+Line 1, characters 58-60:
+1 | let fail3 ({ x3 } : 'a t3 @ local unique) : 'a @ unique = x3
+                                                              ^^
+Error: This value is "aliased"
+         because it is the field "x3" (with some modality) of the record at line 1, characters 11-17.
+       However, the highlighted expression is expected to be "unique".
 |}]
 [%%expect.type {|
 |}]
@@ -124,8 +138,10 @@ type 'a mut5 = { mutable x5 : 'a @@ local unique; }
 type 'a mut6 = { mutable x6 : 'a @@ unique }
 
 [%%expect.error {|
-File "_", line 1, characters 36-42:
-Error: The modality global can't be used together with unique
+Line 1, characters 36-42:
+1 | type 'a mut6 = { mutable x6 : 'a @@ unique }
+                                        ^^^^^^
+Error: The modality "global" can't be used together with "unique"
 |}]
 [%%expect.type {|
 |}]
@@ -147,13 +163,15 @@ type w_global : value mod global
 type _fail = w_aliased u_global
 
 [%%expect.error {|
-File "_", line 1, characters 13-22:
-Error: This type w_aliased should be an instance of type
-         ('a : value mod global)
+Line 1, characters 13-22:
+1 | type _fail = w_aliased u_global
+                 ^^^^^^^^^
+Error: This type "w_aliased" should be an instance of type
+         "('a : value mod global)"
        The kind of w_aliased is value mod aliased
-         because of the definition of w_aliased at file "<phrase_24>", line 1, characters 0-34.
+         because of the definition of w_aliased at line 1, characters 0-34.
        But the kind of w_aliased must be a subkind of value mod global
-         because of the definition of u_global at file "<phrase_22>", line 1, characters 0-37.
+         because of the definition of u_global at line 1, characters 0-37.
 |}]
 [%%expect.type {|
 |}]
@@ -181,8 +199,10 @@ module type S = sig
     val foo : 'a -> 'a @@ global unique
 end
 [%%expect.error {|
-File "_", line 1, characters 26-39:
-Error: The modality global can't be used together with unique
+Line 2, characters 26-39:
+2 |     val foo : 'a -> 'a @@ global unique
+                              ^^^^^^^^^^^^^
+Error: The modality "global" can't be used together with "unique"
 |}]
 [%%expect.type {|
 |}]
@@ -192,8 +212,10 @@ module type S = sig @@ global
     val foo : 'a -> 'a @@ unique
 end
 [%%expect.error {|
-File "_", line 1, characters 26-32:
-Error: The modality global can't be used together with unique
+Line 2, characters 26-32:
+2 |     val foo : 'a -> 'a @@ unique
+                              ^^^^^^
+Error: The modality "global" can't be used together with "unique"
 |}]
 [%%expect.type {|
 |}]
@@ -203,8 +225,10 @@ module type S = sig @@ global unique
     val foo : 'a -> 'a
 end
 [%%expect.error {|
-File "_", line 1, characters 23-36:
-Error: The modality global can't be used together with unique
+Line 1, characters 23-36:
+1 | module type S = sig @@ global unique
+                           ^^^^^^^^^^^^^
+Error: The modality "global" can't be used together with "unique"
 |}]
 [%%expect.type {|
 |}]

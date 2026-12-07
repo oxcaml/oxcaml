@@ -8,8 +8,10 @@
 
 open Stdlib_upstream_compatible
 [%%expect.error {|
-File "_", line 1, characters 5-31:
-Error: Unbound module Stdlib_upstream_compatible
+Line 1, characters 5-31:
+1 | open Stdlib_upstream_compatible
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Unbound module "Stdlib_upstream_compatible"
 |}]
 
 (* Unboxed types are banned in comprehensions: The output array must contain
@@ -17,26 +19,34 @@ Error: Unbound module Stdlib_upstream_compatible
 
 let unbox_array x = [| Float_u.of_float a for a in x |]
 [%%expect.error {|
-File "_", line 1, characters 23-30:
-Error: Unbound module Float_u
-Hint:    Did you mean Float?
+Line 1, characters 23-30:
+1 | let unbox_array x = [| Float_u.of_float a for a in x |]
+                           ^^^^^^^
+Error: Unbound module "Float_u"
+Hint:    Did you mean "Float"?
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 46-47:
-Warning 26 [unused-var]: unused variable a.
+Line 1, characters 46-47:
+1 | let unbox_array x = [| Float_u.of_float a for a in x |]
+                                                  ^
+Warning 26 [unused-var]: unused variable "a".
 |}]
 [%%expect.type {|
 |}]
 
 let box_array x = [| Float_u.to_float a for a in x |]
 [%%expect.error {|
-File "_", line 1, characters 21-28:
-Error: Unbound module Float_u
-Hint:    Did you mean Float?
+Line 1, characters 21-28:
+1 | let box_array x = [| Float_u.to_float a for a in x |]
+                         ^^^^^^^
+Error: Unbound module "Float_u"
+Hint:    Did you mean "Float"?
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 44-45:
-Warning 26 [unused-var]: unused variable a.
+Line 1, characters 44-45:
+1 | let box_array x = [| Float_u.to_float a for a in x |]
+                                                ^
+Warning 26 [unused-var]: unused variable "a".
 |}]
 [%%expect.type {|
 |}]
@@ -45,26 +55,34 @@ Warning 26 [unused-var]: unused variable a.
    elements, just as array comprehensions do. *)
 let unbox_list x = [ Float_u.of_float a for a in x ]
 [%%expect.error {|
-File "_", line 1, characters 21-28:
-Error: Unbound module Float_u
-Hint:    Did you mean Float?
+Line 1, characters 21-28:
+1 | let unbox_list x = [ Float_u.of_float a for a in x ]
+                         ^^^^^^^
+Error: Unbound module "Float_u"
+Hint:    Did you mean "Float"?
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 44-45:
-Warning 26 [unused-var]: unused variable a.
+Line 1, characters 44-45:
+1 | let unbox_list x = [ Float_u.of_float a for a in x ]
+                                                ^
+Warning 26 [unused-var]: unused variable "a".
 |}]
 [%%expect.type {|
 |}]
 
 let box_list x = [ Float_u.to_float a for a in x ]
 [%%expect.error {|
-File "_", line 1, characters 19-26:
-Error: Unbound module Float_u
-Hint:    Did you mean Float?
+Line 1, characters 19-26:
+1 | let box_list x = [ Float_u.to_float a for a in x ]
+                       ^^^^^^^
+Error: Unbound module "Float_u"
+Hint:    Did you mean "Float"?
 |}]
 [%%expect.warn {|
-File "_", line 1, characters 42-43:
-Warning 26 [unused-var]: unused variable a.
+Line 1, characters 42-43:
+1 | let box_list x = [ Float_u.to_float a for a in x ]
+                                              ^
+Warning 26 [unused-var]: unused variable "a".
 |}]
 [%%expect.type {|
 |}]

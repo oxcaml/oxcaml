@@ -1,6 +1,7 @@
 let with_ppf_to_string =
   let buf = Buffer.create 1024 in
   let ppf = Format.formatter_of_buffer buf in
+  Misc.Style.set_tag_handling ppf;
   fun f ->
     match f ppf with
     | () ->
@@ -93,12 +94,25 @@ module File = struct
 
   let has_kind (t : t) k = List.mem k t.kinds_present
 
-  let add_text' (t : t) ~create ~tag ~kind txt_fn =
+  (* The tag of the item a location is in (in the item or in its
+     expectations), or "" if it isn't in an item. *)
+  let tag_of_loc (t : t) (loc : Location.t) =
+    let pos = loc.loc_start in
+    if pos.pos_fname <> "" then ""
+    else
+      List.fold_left (fun tag (p : phrase) ->
+        if p.loc.loc_start.pos_cnum <= pos.pos_cnum then p.tag else tag)
+        "" t.phrase_list
+
+  (* [sep] separates [txt_fn ()] from the expectation's previous text. *)
+  let add_text' ?(sep = "") (t : t) ~create ~tag ~kind txt_fn =
     let phrase =
       Option.value (StrTbl.find_opt t.phrase_table tag) ~default:t.misc
     in
     match List.find_opt (fun e -> e.kind = kind) phrase.expectations with
-    | Some e -> e.body_rev <- txt_fn () :: e.body_rev
+    | Some e ->
+       let sep = if e.body_rev = [] then "" else sep in
+       e.body_rev <- (sep ^ txt_fn ()) :: e.body_rev
     | None ->
        if create then begin
          (* New expectations go before the existing ones, in the order of
@@ -114,8 +128,10 @@ module File = struct
   let add_text t ~create ~tag ~kind txt =
     add_text' t ~create ~tag ~kind (fun () -> txt)
 
-  let add_ppf t ~create ~tag ~kind f =
-    add_text' t ~create ~tag ~kind (fun () -> with_ppf_to_string f)
+  (* Without spaces at the ends of lines, as in the expect tool *)
+  let add_ppf ?sep t ~create ~tag ~kind f =
+    add_text' ?sep t ~create ~tag ~kind (fun () ->
+      Misc.delete_eol_spaces (with_ppf_to_string f))
 
   let copy_all (dst : t) (src : t) =
     let copy_phrase (p : phrase) =
@@ -229,13 +245,16 @@ let print_response ppf env (str : Typedtree.structure) sg =
 let instrument (ss : Parsetree.structure) =
   let phrases = ref [] in
   let open Parsetree in
-  let remap_locations ~tag si =
+  (* Locations are as in the expect tool: no file name, and lines numbered
+     from 1 at the item's first line. (Messages are attributed to items by
+     their character offsets, which stay as in the file.) *)
+  let pos ~line (p : Lexing.position) =
+    { p with pos_fname = ""; pos_lnum = p.pos_lnum - line + 1 }
+  in
+  let remap_locations si =
     let open Location in
     let open Parsetree in
-    let line = si.pstr_loc.loc_start.pos_lnum in
-    let pos (p : Lexing.position) =
-      { p with pos_fname = tag; pos_lnum = p.pos_lnum - line }
-    in
+    let pos = pos ~line:si.pstr_loc.loc_start.pos_lnum in
     let location _ l =
       { l with loc_start = pos l.loc_start; loc_end = pos l.loc_end }
     in
@@ -247,7 +266,7 @@ let instrument (ss : Parsetree.structure) =
     let mapper = { Ast_mapper.default_mapper with location; attribute } in
     mapper.structure_item mapper si
   in
-  let rec collect_expectations ~tag acc = function
+  let rec collect_expectations ~line acc = function
     | { pstr_desc = Pstr_extension(({txt=ext_name; _}, _payload), _);
         pstr_loc = ext_loc } :: rest
          when String.starts_with ~prefix:"expect" ext_name ->
@@ -256,13 +275,12 @@ let instrument (ss : Parsetree.structure) =
          | Ok t -> t
          | Error () ->
             (* FIXME: not this, it's not a fixedpoint *)
-            let mark (p : Lexing.position) = { p with pos_fname = tag } in
-            let loc = { ext_loc with loc_start = mark ext_loc.loc_start;
-                                     loc_end = mark ext_loc.loc_end } in
+            let loc = { ext_loc with loc_start = pos ~line ext_loc.loc_start;
+                                     loc_end = pos ~line ext_loc.loc_end } in
             raise (Syntaxerr.(Error (Not_expecting (loc, ext_name))))
        in
        let acc = (kind, ext_loc) :: acc in
-       collect_expectations ~tag acc rest
+       collect_expectations ~line acc rest
     | ss -> ss, List.rev acc
   in
   let rec go i ss =
@@ -270,7 +288,9 @@ let instrument (ss : Parsetree.structure) =
     | [] -> []
     | si :: rest ->
        let tag = Printf.sprintf "<phrase_%d>" i in
-       let rest, expectations = collect_expectations ~tag [] rest in
+       let rest, expectations =
+         collect_expectations ~line:si.pstr_loc.loc_start.pos_lnum [] rest
+       in
        phrases := (si.pstr_loc, tag, expectations) :: !phrases;
        let open Ast_helper in
        let log =
@@ -286,7 +306,7 @@ let instrument (ss : Parsetree.structure) =
          in
          Str.eval (Exp.open_ (Opn.mk (Mod.ident (lid "Stdlib"))) cmd)
        in
-       let si = remap_locations ~tag si in
+       let si = remap_locations si in
        let loc = si.pstr_loc in
        let si = Str.include_ ~loc (Incl.mk ~loc (Mod.structure ~loc [si])) in
        log :: si :: go (i+1) rest
@@ -307,8 +327,19 @@ let run filename =
   Clflags.unique_ids := false;
   (* Tests have no interface files. *)
   ignore (Warnings.parse_options false "-missing-mli");
+  let original = In_channel.with_open_bin filename In_channel.input_all in
+  (* Messages are printed as by the expect tool: locations in items read
+     "Line 1, characters 4-5:" and quote the source, inline code is in quotes,
+     and messages are separated by blank lines. *)
+  Clflags.color := Some Misc.Color.Never;
+  Misc.Style.(set_styles { (get_styles ()) with
+    inline_code = { ansi = []; text_open = {|"|}; text_close = {|"|} } });
   let file = ref (File.empty ()) in
   Compiler_hooks.register Parse_tree_impl (fun ss ->
+    (* Locations in items have no file name (see [instrument]); the source
+       is quoted from [original]. *)
+    Location.input_name := "";
+    Location.input_lexbuf := Some (Lexing.from_string original);
     let new_file, ss = instrument ss in
     (* Keep any errors that arose before parsing *)
     File.copy_all new_file !file;
@@ -316,11 +347,6 @@ let run filename =
     ss);
 
   let reporter : Location.report_printer =
-    let strip_loc (loc : Location.t) =
-      let strip_name (p : Lexing.position) = { p with pos_fname = "_" } in
-      { loc with loc_start = strip_name loc.loc_start;
-                 loc_end = strip_name loc.loc_end }
-    in
     let super = Location.batch_mode_printer in
     { super with
       pp = (fun self _ppf report ->
@@ -332,14 +358,11 @@ let run filename =
           | Report_alert _ -> Warn
         in
         File.add_ppf !file
+          ~sep:"\n"
           ~create:true
-          ~tag:report.main.loc.loc_start.pos_fname
+          ~tag:(File.tag_of_loc !file report.main.loc)
           ~kind
-          (fun ppf -> super.pp self ppf report));
-      pp_main_loc = (fun self report ppf loc ->
-        super.pp_main_loc self report ppf (strip_loc loc));
-      pp_submsg_loc = (fun self report ppf loc ->
-        super.pp_submsg_loc self report ppf (strip_loc loc)) }
+          (fun ppf -> super.pp self ppf report)) }
   in
   Location.report_printer := (fun () -> Location.reset (); reporter);
   Compiler_hooks.register Typed_tree_impl
@@ -357,7 +380,7 @@ let run filename =
                print_response ppf mod_env str incl.incl_type)
            in
            if txt <> "" then
-             File.add_text !file ~create:false ~tag:loc.loc_start.pos_fname
+             File.add_text !file ~create:false ~tag:(File.tag_of_loc !file loc)
                ~kind:Type (Misc.delete_eol_spaces txt)
         | _ -> ())
       end);
@@ -385,7 +408,7 @@ let run filename =
         Lambda.try_to_find_location e
         |> Debuginfo.Scoped_location.to_location
       in
-      File.add_ppf !file ~create:false ~tag:loc.loc_start.pos_fname ~kind
+      File.add_ppf !file ~create:false ~tag:(File.tag_of_loc !file loc) ~kind
         (fun ppf ->
           let names =
             ((Option.to_list lbl |> List.map Static_label.to_string) @
@@ -459,12 +482,6 @@ let run filename =
   with x ->
     Location.report_exception Format.std_formatter x
   end;
-  let original =
-    let ic = open_in filename in
-    Fun.protect
-      ~finally:(fun () -> close_in ic)
-      (fun () -> really_input_string ic (in_channel_length ic))
-  in
   File.reassemble !file original stdout;
   if !File.misc_failed then exit 1
 
