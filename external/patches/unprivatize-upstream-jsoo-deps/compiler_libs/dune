@@ -1,9 +1,0 @@
-; Upstream OCaml's counterpart of external/ppxlib/compiler_libs, with only the
-; modules that js_of_ocaml reaches through Ocaml_common.
-
-(library
- (name oxcaml_private_compiler_libs)
- (public_name ppxlib_ast.private.compiler_libs)
- (flags
-  (:standard -w -49))
- (libraries compiler-libs.common))

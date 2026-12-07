@@ -314,6 +314,8 @@ jobs:
           ocaml-compiler: oxcaml-ci-deps.5.4.0-with-ocaml.5.4.0-with-ocamlformat.0.29.0-with-binaryen.119
           opam-repositories: |
             local: file://${{ github.workspace }}/tools/ci/local-opam
+            # https://github.com/ocaml/opam-repository.git can't pull fix or menhir right
+            # now due to a broken link; https://opam.ocaml.org has everything cached
             default: https://opam.ocaml.org
           opam-disable-sandboxing: true
           opam-pin: false

@@ -1,4 +1,0 @@
-(library
- (name oxcaml_private_yojson)
- (public_name oxcaml_private_yojson)
- (libraries yojson))
