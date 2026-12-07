@@ -720,8 +720,22 @@ let rebuild_single_recursive_handler ~rebuild_expr cont
       in
       let free_names_of_handler = RE.free_names handler in
       let handler, uacc =
-        add_lets_around_handler cont uacc handler
-          ~bound_params:(Apply_cont_rewrite.all_params_free_names rewrite)
+        let bound_aliases =
+          let Flow_types.Alias_result.{ continuation_parameters; _ } =
+            UA.continuation_param_aliases uacc
+          in
+          let required_extra_args =
+            Continuation.Map.find cont continuation_parameters
+          in
+          Name_occurrences.create_variables
+            required_extra_args.extra_args_for_aliases Name_mode.normal
+        in
+        let bound_params =
+          Name_occurrences.diff
+           (Apply_cont_rewrite.all_params_free_names rewrite)
+           ~without:bound_aliases
+        in
+        add_lets_around_handler cont uacc handler ~bound_params
       in
       let new_phantom_params =
         Bound_parameters.filter
