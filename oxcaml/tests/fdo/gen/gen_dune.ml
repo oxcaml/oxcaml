@@ -381,9 +381,8 @@ let tests =
       ~stages:
         ["cmm", ["-dcmm"]; "linear", ["-dlinear"; "-dfdo-dropped-counters"]]
       (fun ~dump _ -> [check (dump "cmm") (dump "linear")]);
-    (* The metadata of executables, as the decoder reads it back: it has every
-       counter that reaches Linear, apart from those that peephole optimization
-       deletes (which are dropped). That of [actions.ml], which has every
+    (* The decoded metadata has every counter that reaches Linear, except those
+       dropped by peephole optimization. That of [actions.ml], which has every
        action, is printed. *)
     metadata "metadata"
       ~sources:["actions.ml"; "linear.ml"; "cfg.ml"; "to_cmm.ml"; "simplify.ml"]
