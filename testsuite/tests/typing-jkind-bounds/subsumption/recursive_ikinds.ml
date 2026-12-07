@@ -67,7 +67,9 @@ module rec My_list : sig
 end = My_list
 (* CR layouts v2.8: fix this. Internal ticket 5127 *)
 [%%expect.error {|
-File "_", line 1, characters 2-70:
+Line 2, characters 2-70:
+2 |   type 'a t : immutable_data with 'a = Nil | Cons of 'a * 'a My_list.t
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          immutable_data with 'a,
        because My_list.t is not mod forkable unyielding many stateless

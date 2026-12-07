@@ -8,10 +8,12 @@ type t_any : any
 type should_fail = t_any array
 
 [%%expect.error {|
-File "_", line 1, characters 19-24:
-Error: This type t_any should be an instance of type ('a : any separable)
+Line 1, characters 19-24:
+1 | type should_fail = t_any array
+                       ^^^^^
+Error: This type "t_any" should be an instance of type "('a : any separable)"
        The layout of t_any is any
-         because of the definition of t_any at file "<phrase_0>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be a sublayout of any separable
          because it's the type argument to the array type.
 |}]
@@ -23,11 +25,13 @@ type t_value_or_null : value_or_null
 type should_fail = t_value_or_null array
 
 [%%expect.error {|
-File "_", line 1, characters 19-34:
-Error: This type t_value_or_null should be an instance of type
-         ('a : any separable)
+Line 1, characters 19-34:
+1 | type should_fail = t_value_or_null array
+                       ^^^^^^^^^^^^^^^
+Error: This type "t_value_or_null" should be an instance of type
+         "('a : any separable)"
        The layout of t_value_or_null is value_or_null
-         because of the definition of t_value_or_null at file "<phrase_2>", line 1, characters 0-36.
+         because of the definition of t_value_or_null at line 1, characters 0-36.
        But the layout of t_value_or_null must be a sublayout of any separable
          because it's the type argument to the array type.
 |}]
@@ -67,9 +71,11 @@ type should_work = string or_null array
 type should_fail = float or_null array
 
 [%%expect.error {|
-File "_", line 1, characters 19-32:
-Error: This type float or_null should be an instance of type
-         ('a : any separable)
+Line 1, characters 19-32:
+1 | type should_fail = float or_null array
+                       ^^^^^^^^^^^^^
+Error: This type "float or_null" should be an instance of type
+         "('a : any separable)"
        The layout of float or_null is value_or_null
          because it is the primitive type or_null.
        But the layout of float or_null must be a sublayout of any separable
@@ -83,9 +89,11 @@ Error: This type float or_null should be an instance of type
 let should_fail = [| Null; This 3.4 |]
 
 [%%expect.error {|
-File "_", line 1, characters 32-35:
-Error: The constant 3.4 has type float but an expression was expected of type
-         ('a : value non_float)
+Line 1, characters 32-35:
+1 | let should_fail = [| Null; This 3.4 |]
+                                    ^^^
+Error: The constant "3.4" has type "float" but an expression was expected of type
+         "('a : value non_float)"
        The layout of float is value
          because it is the primitive type float.
        But the layout of float must be a sublayout of value non_float
@@ -101,10 +109,12 @@ type t_any : any
 type should_fail = t_any iarray
 
 [%%expect.error {|
-File "_", line 1, characters 19-24:
-Error: This type t_any should be an instance of type ('a : any separable)
+Line 1, characters 19-24:
+1 | type should_fail = t_any iarray
+                       ^^^^^
+Error: This type "t_any" should be an instance of type "('a : any separable)"
        The layout of t_any is any
-         because of the definition of t_any at file "<phrase_12>", line 1, characters 0-16.
+         because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be a sublayout of any separable
          because it's the type argument to the array type.
 |}]
@@ -116,11 +126,13 @@ type t_value_or_null : value_or_null
 type should_fail = t_value_or_null iarray
 
 [%%expect.error {|
-File "_", line 1, characters 19-34:
-Error: This type t_value_or_null should be an instance of type
-         ('a : any separable)
+Line 1, characters 19-34:
+1 | type should_fail = t_value_or_null iarray
+                       ^^^^^^^^^^^^^^^
+Error: This type "t_value_or_null" should be an instance of type
+         "('a : any separable)"
        The layout of t_value_or_null is value_or_null
-         because of the definition of t_value_or_null at file "<phrase_14>", line 1, characters 0-36.
+         because of the definition of t_value_or_null at line 1, characters 0-36.
        But the layout of t_value_or_null must be a sublayout of any separable
          because it's the type argument to the array type.
 |}]
@@ -160,9 +172,11 @@ type should_work = string or_null iarray
 type should_fail = float or_null iarray
 
 [%%expect.error {|
-File "_", line 1, characters 19-32:
-Error: This type float or_null should be an instance of type
-         ('a : any separable)
+Line 1, characters 19-32:
+1 | type should_fail = float or_null iarray
+                       ^^^^^^^^^^^^^
+Error: This type "float or_null" should be an instance of type
+         "('a : any separable)"
        The layout of float or_null is value_or_null
          because it is the primitive type or_null.
        But the layout of float or_null must be a sublayout of any separable
@@ -175,9 +189,11 @@ Error: This type float or_null should be an instance of type
 let should_fail_iarray = [: Null; This 3.4 :]
 
 [%%expect.error {|
-File "_", line 1, characters 39-42:
-Error: The constant 3.4 has type float but an expression was expected of type
-         ('a : value non_float)
+Line 1, characters 39-42:
+1 | let should_fail_iarray = [: Null; This 3.4 :]
+                                           ^^^
+Error: The constant "3.4" has type "float" but an expression was expected of type
+         "('a : value non_float)"
        The layout of float is value
          because it is the primitive type float.
        But the layout of float must be a sublayout of value non_float

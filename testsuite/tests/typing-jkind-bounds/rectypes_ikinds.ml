@@ -17,7 +17,9 @@ type bad : value
 type other : value
 type v : value mod contended = { x : (bad * other ref * 'a as 'a) }
 [%%expect.error {|
-File "_", line 1, characters 0-67:
+Line 1, characters 0-67:
+1 | type v : value mod contended = { x : (bad * other ref * 'a as 'a) }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod contended,
        because

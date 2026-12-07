@@ -14,16 +14,18 @@ add3 =
 
 let f (Some x) = x + 10
 [%%expect.warn {|
-File "_", line 1, characters 6-14:
+Line 1, characters 6-14:
+1 | let f (Some x) = x + 10
+          ^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: None
+  Here is an example of a case that is not matched: "None"
 |}]
 [%%expect.lambda {|
 f =
   (function {nlocal = 0}
     param[value<(consts (0)) (non_consts ([0: value<int>]))>] : int
     (if (isint param)
-      (raise (makeblock 0 (getpredef Match_failure!!) [0: "<phrase_1>" 0 6]))
+      (raise (makeblock 0 (getpredef Match_failure!!) [0: "" 1 6]))
       (%int_add (field_imm 0 param) 10)))
 |}]
 
