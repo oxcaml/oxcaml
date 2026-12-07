@@ -21,6 +21,7 @@ end = struct
   let to_ab x = assert false
 end ;;
 [%%expect.type {|
+
 module Element :
   sig
     type +'a t
@@ -57,6 +58,7 @@ let f x =
   | T _ -> (x :> [`A | `C] Element.t)
 ;;
 [%%expect.type {|
+type _ t = T : 'a -> 'a t
 val f : [ `A ] Element.t -> [ `A | `C ] Element.t
 |}];;
 

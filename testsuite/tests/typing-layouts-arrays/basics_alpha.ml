@@ -29,6 +29,19 @@ type ('a : word) t4' = 'a array
 type ('a : any mod separable) t5' = 'a array
 type ('a : float32) t6' = 'a array
 [%%expect.type {|
+
+type t_any_mod_separable : any separable
+type t1 = float# array
+type t2 = int32_u array
+type t3 = int64_u array
+type t4 = nativeint_u array
+type t5 = t_any_mod_separable array
+type t6 = float32_u array
+type ('a : float64) t1' = 'a array
+type ('a : bits32) t2' = 'a array
+type ('a : bits64) t3' = 'a array
+type ('a : word) t4' = 'a array
+type ('a : any separable) t5' = 'a array
 type ('a : float32) t6' = 'a array
 |}];;
 
@@ -96,6 +109,7 @@ Error: The value "x" has type "float# array"
 external get : float# array -> int -> float = "%floatarray_safe_get"
 let d (x : float# array) = get x 0
 [%%expect.type {|
+external get : float# array -> int -> float = "%floatarray_safe_get"
 val d : float# array -> float
 |}];;
 
@@ -104,6 +118,7 @@ val d : float# array -> float
 external get : floatarray -> int -> float = "%floatarray_safe_get"
 let d (x : float# array) = get (Obj.magic x : floatarray) 0
 [%%expect.type {|
+external get : floatarray -> int -> float = "%floatarray_safe_get"
 val d : float# array -> float
 |}];;
 
@@ -111,30 +126,36 @@ external get : ('a : any mod separable). 'a array -> int -> float
   = "%floatarray_safe_get" [@@layout_poly]
 let d (x : 'a array) = get x 0
 [%%expect.type {|
+external get : ('a : any separable). 'a array -> int -> float
+  = "%floatarray_safe_get" [@@layout_poly]
 val d : 'a array -> float
 |}];;
 
 external get : int32_u array -> int -> float = "%floatarray_safe_get"
 let d (x : int32_u array) = get x 0
 [%%expect.type {|
+external get : int32_u array -> int -> float = "%floatarray_safe_get"
 val d : int32_u array -> float
 |}];;
 
 external get : int64_u array -> int -> float = "%floatarray_safe_get"
 let d (x : int64_u array) = get x 0
 [%%expect.type {|
+external get : int64_u array -> int -> float = "%floatarray_safe_get"
 val d : int64_u array -> float
 |}];;
 
 external get : nativeint_u array -> int -> float = "%floatarray_safe_get"
 let d (x : nativeint_u array) = get x 0
 [%%expect.type {|
+external get : nativeint_u array -> int -> float = "%floatarray_safe_get"
 val d : nativeint_u array -> float
 |}];;
 
 external get : float32_u array -> int -> float = "%floatarray_safe_get"
 let d (x : float32_u array) = get x 0
 [%%expect.type {|
+external get : float32_u array -> int -> float = "%floatarray_safe_get"
 val d : float32_u array -> float
 |}];;
 
@@ -148,6 +169,12 @@ let f3 (x : int64_u array) = get x 0
 let f4 (x : nativeint_u array) = get x 0
 let f5 (x : float32_u array) = get x 0
 [%%expect.type {|
+external get : ('a : any separable). 'a array -> int -> 'a
+  = "%array_safe_get" [@@layout_poly]
+val f1 : float# array -> float#
+val f2 : int32_u array -> int32_u
+val f3 : int64_u array -> int64_u
+val f4 : nativeint_u array -> nativeint_u
 val f5 : float32_u array -> float32_u
 |}];;
 
@@ -158,6 +185,12 @@ let f3 (x : int64_u array) v = set x 0 v
 let f4 (x : nativeint_u array) v = set x 0 v
 let f5 (x : float32_u array) v = set x 0 v
 [%%expect.type {|
+external set : ('a : any separable). 'a array -> int -> 'a -> unit
+  = "%array_safe_set" [@@layout_poly]
+val f1 : float# array -> float# -> unit
+val f2 : int32_u array -> int32_u -> unit
+val f3 : int64_u array -> int64_u -> unit
+val f4 : nativeint_u array -> nativeint_u -> unit
 val f5 : float32_u array -> float32_u -> unit
 |}]
 
@@ -323,6 +356,9 @@ external[@layout_poly] makearray_dynamic_uninit_local
 external[@layout_poly] makearray_dynamic_uninit
   : ('a : any mod separable) . int -> 'a array = "%makearray_dynamic_uninit"
 [%%expect.type {|
+external makearray_dynamic_uninit_local :
+  ('a : any separable). int -> 'a array @ local = "%makearray_dynamic_uninit"
+  [@@layout_poly]
 external makearray_dynamic_uninit : ('a : any separable). int -> 'a array
   = "%makearray_dynamic_uninit" [@@layout_poly]
 |}]
@@ -340,6 +376,16 @@ type bad_5 = bad_3 with_i64s
 type bad_6 = #(float * #(float * float) * #(float * #(float * float * float)))
 type bad_7 = #{ i : int64_u ; bad_4 : bad_4 ; j : int64_u }
 [%%expect.type {|
+type ('a : any separable) with_i64s = #(int64_u * 'a * int64_u)
+type ok_1 = #(int64_u * int32_u)
+type ok_2 = float# with_i64s
+type bad_1 = #(int * int32_u)
+type bad_2 = int
+type bad_3 = A | B | C
+type bad_4 = #{ a : int64_u; enum : bad_3; }
+type bad_5 = bad_3 with_i64s
+type bad_6 =
+    #(float * #(float * float) * #(float * #(float * float * float)))
 type bad_7 = #{ i : int64_u; bad_4 : bad_4; j : int64_u; }
 |}]
 

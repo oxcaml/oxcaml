@@ -7,6 +7,7 @@ oxpect;
 
 let ignore_local : 'a @ local -> unit = fun _ -> ()
 [%%expect.type {|
+
 val ignore_local : 'a @ local -> unit
 |}]
 
@@ -115,10 +116,13 @@ type t = Foo | Bar of int
 
 let f = ref (stack_ Foo)
 [%%expect.error {|
-Line 1, characters 20-23:
-1 | let f = ref (stack_ Foo)
+Line 3, characters 20-23:
+3 | let f = ref (stack_ Foo)
                         ^^^
 Error: This expression is not an allocation site.
+|}]
+[%%expect.type {|
+type t = Foo | Bar of int
 |}]
 
 let f = ref (stack_ (Bar 42))
@@ -161,21 +165,27 @@ type r = {x : string} [@@unboxed]
 
 let f = ref (stack_ {x = "hello"})
 [%%expect.error {|
-Line 1, characters 20-33:
-1 | let f = ref (stack_ {x = "hello"})
+Line 3, characters 20-33:
+3 | let f = ref (stack_ {x = "hello"})
                         ^^^^^^^^^^^^^
 Error: This expression is not an allocation site.
+|}]
+[%%expect.type {|
+type r = { x : string; } [@@unboxed]
 |}]
 
 type r = {x : string}
 
 let f = ref (stack_ {x = "hello"})
 [%%expect.error {|
-Line 1, characters 12-34:
-1 | let f = ref (stack_ {x = "hello"})
+Line 3, characters 12-34:
+3 | let f = ref (stack_ {x = "hello"})
                 ^^^^^^^^^^^^^^^^^^^^^^
 Error: This value is "local" because it is "stack_"-allocated.
        However, the highlighted expression is expected to be "global".
+|}]
+[%%expect.type {|
+type r = { x : string; }
 |}]
 
 let f = ignore_local (stack_ {x = "hello"})
@@ -187,20 +197,26 @@ type r = {x : float; y : string}
 
 let f (r : r) = ref (stack_ r.x)
 [%%expect.error {|
-Line 1, characters 28-31:
-1 | let f (r : r) = ref (stack_ r.x)
+Line 3, characters 28-31:
+3 | let f (r : r) = ref (stack_ r.x)
                                 ^^^
 Error: This expression is not an allocation site.
+|}]
+[%%expect.type {|
+type r = { x : float; y : string; }
 |}]
 
 type r = {x : float; y : float}
 let f (r : r) = ref (stack_ r.x)
 [%%expect.error {|
-Line 1, characters 20-32:
-1 | let f (r : r) = ref (stack_ r.x)
+Line 2, characters 20-32:
+2 | let f (r : r) = ref (stack_ r.x)
                         ^^^^^^^^^^^^
 Error: This value is "local" because it is "stack_"-allocated.
        However, the highlighted expression is expected to be "global".
+|}]
+[%%expect.type {|
+type r = { x : float; y : float; }
 |}]
 
 let f (r : r) = ignore_local (stack_ r.x) [@nontail]
@@ -327,10 +343,13 @@ class foo cla = object end
 
 let f () = stack_ (new cla)
 [%%expect.error {|
-Line 1, characters 23-26:
-1 | let f () = stack_ (new cla)
+Line 3, characters 23-26:
+3 | let f () = stack_ (new cla)
                            ^^^
 Error: Unbound class "cla"
+|}]
+[%%expect.type {|
+class foo : 'a -> object  end
 |}]
 
 class foo cla = object method bar = stack_ {< >} end
@@ -365,11 +384,15 @@ module type S = sig end
 
 let f() = stack_ (module M : S)
 [%%expect.error {|
-Line 1, characters 17-31:
-1 | let f() = stack_ (module M : S)
+Line 4, characters 17-31:
+4 | let f() = stack_ (module M : S)
                      ^^^^^^^^^^^^^^
 Error: Stack allocating modules is not yet supported;
        they are currently always heap allocated.
+|}]
+[%%expect.type {|
+module M : sig end
+module type S = sig end
 |}]
 
 let f() = stack_ 42
@@ -440,6 +463,7 @@ let mk () =
   let r = stack_ { x = [1;2;3]; y = [4;5;6] } in
   r.y
 [%%expect.type {|
+type t = { x : int list; y : int list @@ global; }
 val mk : unit -> int list
 |}]
 
@@ -466,6 +490,11 @@ external ref_stack : 'a -> 'a ref @ local = "%makemutable"
 external id : 'a -> 'a = "%identity"
 external c_func : 'a -> 'a = "foo"
 [%%expect.type {|
+external fst : ('a * 'b [@local_opt]) -> ('a [@local_opt]) = "%field0_immut"
+external ref : 'a -> ('a ref [@local_opt]) = "%makemutable"
+external ref_heap : 'a -> 'a ref = "%makemutable"
+external ref_stack : 'a -> 'a ref @ local = "%makemutable"
+external id : 'a -> 'a = "%identity"
 external c_func : 'a -> 'a = "foo"
 |}]
 

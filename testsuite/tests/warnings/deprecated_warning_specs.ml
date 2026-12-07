@@ -7,8 +7,8 @@
 
 [@@@warning "fragile-math"]
 [%%expect.warn {|
-Line 1, characters 0-27:
-1 | [@@@warning "fragile-math"]
+Line 5, characters 0-27:
+5 | [@@@warning "fragile-math"]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Alert ocaml_deprecated_cli: Setting a warning with a sequence of lowercase or uppercase letters,
 like 'ath', is deprecated.
@@ -17,6 +17,8 @@ Hint: Enabling or disabling a warning by its mnemonic name requires a + or - pre
 Hint: Did you make a spelling mistake when using a mnemonic name?
 |}]
 [%%expect.type {|
+
+
 
 |}]
 

@@ -7,10 +7,13 @@
 
 type ('a : immutable_data with int) t
 [%%expect.error {|
-Line 1, characters 31-34:
-1 | type ('a : immutable_data with int) t
+Line 5, characters 31-34:
+5 | type ('a : immutable_data with int) t
                                    ^^^
 Error: 'with' syntax is not allowed on a right kind.
+|}]
+[%%expect.type {|
+
 |}]
 
 type 'a t = { x : ('a : value mod portable with int) }

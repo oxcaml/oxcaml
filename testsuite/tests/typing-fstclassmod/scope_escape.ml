@@ -16,19 +16,23 @@ let rec (module M : S) =
 in
 ();;
 [%%expect.error {|
-Lines 2-5, characters 2-22:
-2 | ..(module struct
-3 |     type t = M.t
-4 |   end : S
-5 |     with type t = M.t)
+Lines 9-12, characters 2-22:
+ 9 | ..(module struct
+10 |     type t = M.t
+11 |   end : S
+12 |     with type t = M.t)
 Error: This expression has type "(module S with type t = M.t)"
        but an expression was expected of type "(module S)"
 |}]
 [%%expect.warn {|
-Line 1, characters 16-17:
-1 | let rec (module M : S) =
+Line 8, characters 16-17:
+8 | let rec (module M : S) =
                     ^
 Warning 26 [unused-var]: unused variable "M".
+|}]
+[%%expect.type {|
+
+module type S = sig type t end
 |}];;
 
 let rec k =
@@ -107,9 +111,12 @@ let f () =
   unify ()
 ;;
 [%%expect.error {|
-Line 10, characters 8-10:
-10 |   unify ()
+Line 15, characters 8-10:
+15 |   unify ()
              ^^
 Error: The constructor "()" has type "unit"
        but an expression was expected of type "M.t"
+|}]
+[%%expect.type {|
+module type S = sig type t val x : t end
 |}];;

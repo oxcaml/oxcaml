@@ -12,6 +12,9 @@ let refine (type output) (w : output t) =
   match w with
   | A -> (id : bool -> output)
 [%%expect.type {|
+
+type _ t = A : bool t
+val id : 'a @ [< 'm] -> 'a @ [> 'm]
 val refine : 'output t @ 'm -> bool -> 'output
 |}]
 
@@ -21,6 +24,7 @@ let apply (type a) (w : a arr) (g : a) =
   match w with
   | F -> g 3
 [%%expect.type {|
+type _ arr = F : (int -> int) arr
 val apply : 'a arr @ 'm -> 'a @ 'n -> int @ [> dynamic]
 |}]
 
@@ -41,6 +45,7 @@ let local_arg_ok (type a) (w : a dom) (g : a) (s : string @ local) =
   | L -> g s
   | G -> 0
 [%%expect.type {|
+type _ dom = L : (string @ local -> int) dom | G : (string -> int) dom
 val local_arg_ok :
   'a dom @ 'm -> 'a @ [< global] -> string @ [> local] -> int @ [> dynamic]
 |}]
@@ -63,6 +68,7 @@ let crosses (type a) (w : a cross) (x : a @ local) : a @ global =
   | Int -> x
   | Str -> assert false
 [%%expect.type {|
+type _ cross = Int : int cross | Str : string cross
 val crosses : 'a cross @ 'm -> 'a @ [> local] -> 'a @ [< global > dynamic]
 |}]
 
@@ -83,6 +89,8 @@ let pack = P id
 
 let unpack (P f) = f
 [%%expect.type {|
+type packed = P : (int -> int) -> packed
+val pack : packed
 val unpack :
   packed @ [< 'm mod aliased contended immutable] -> (int -> int) @ [> 'm]
 |}]

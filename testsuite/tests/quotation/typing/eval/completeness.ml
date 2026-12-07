@@ -16,6 +16,7 @@ end : sig
 end)
 [%%expect.type {|
 
+
 |}]
 
 let f x = eval x
@@ -47,10 +48,13 @@ Error: Unbound value "eval"
 (* Type constructors *)
 let f x : int = eval x
 [%%expect.error {|
-Line 1, characters 16-20:
-1 | let f x : int = eval x
+Line 4, characters 16-20:
+4 | let f x : int = eval x
                     ^^^^
 Error: Unbound value "eval"
+|}]
+[%%expect.type {|
+
 |}]
 
 let f x : int list = eval x
@@ -188,6 +192,7 @@ end ) : sig
   val x : int
 end = M
 [%%expect.type {|
+
 module F : functor (M : sig val x : 'a eval end) -> sig val x : int end
 |}]
 

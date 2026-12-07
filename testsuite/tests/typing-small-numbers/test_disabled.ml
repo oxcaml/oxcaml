@@ -8,11 +8,14 @@
 
 type t = float32;;
 [%%expect.error {|
-Line 1, characters 9-16:
-1 | type t = float32;;
+Line 5, characters 9-16:
+5 | type t = float32;;
              ^^^^^^^
 Error: Unbound type constructor "float32"
 Hint:              Did you mean "float", "float32x4" or "float32x8"?
+|}]
+[%%expect.type {|
+
 |}];;
 
 let _ = 1.0s;;

@@ -17,6 +17,10 @@ module Id = struct
 
 end;;
 [%%expect.type {|
+
+val id : 'a -> 'a
+val apply : 'a -> ('a -> 'b) -> 'b
+val pair : 'a -> 'b -> 'a * 'b
 module Id :
   sig
     val ( let+ ) : 'a -> ('a -> 'b) -> 'b
@@ -523,6 +527,7 @@ module Let_principal = struct
   let ( let+ ) (x : A.t) f = f x
 end;;
 [%%expect.type {|
+module A : sig type t = A end
 module Let_principal : sig val ( let+ ) : A.t -> (A.t -> 'a) -> 'a end
 |}];;
 

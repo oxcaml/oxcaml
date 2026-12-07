@@ -27,21 +27,21 @@ type t =
     b : float#;
   } [@@flatten_floats]
 [%%expect.error {|
-Lines 1-4, characters 0-22:
-1 | type t =
-2 |   { a : float;
-3 |     b : float#;
-4 |   } [@@flatten_floats]
+Lines 14-17, characters 0-22:
+14 | type t =
+15 |   { a : float;
+16 |     b : float#;
+17 |   } [@@flatten_floats]
 Error: Illegal shadowing of included type "t/2" by "t/3".
-Lines 1-4, characters 0-3:
-1 | type t =
-2 |   { a : float;
-3 |     b : float#;
-4 |   }..
+Lines 5-8, characters 0-3:
+5 | type t =
+6 |   { a : float;
+7 |     b : float#;
+8 |   }..
   Type "t/2" came from this include.
-Line 1, characters 4-6:
-1 | let _f (x : t#) = x.#b;;
-        ^^
+Line 11, characters 4-6:
+11 | let _f (x : t#) = x.#b;;
+         ^^
   The value "_f" has no valid type if "t/2" is shadowed.
 |}];;
 
@@ -53,8 +53,8 @@ type t =
 (* [@@flatten_floats] records don't get unboxed versions. *)
 type bad = t#
 [%%expect.error {|
-Line 1, characters 11-13:
-1 | type bad = t#
+Line 7, characters 11-13:
+7 | type bad = t#
                ^^
 Error: The type "t" has no unboxed version.
 Hint: Records with [@@flatten_floats] don't get unboxed versions.
@@ -246,16 +246,16 @@ and 'a t_imm = 'a t_immediate_id
 and ('a, 'b, 'ptr) t =
   {ptr : 'ptr; x : 'a; y : 'a t_float; z : 'b; w : 'b t_imm}
 [%%expect.error {|
-Line 4, characters 27-37:
-4 |   {ptr : 'ptr; x : 'a; y : 'a t_float; z : 'b; w : 'b t_imm}
-                               ^^^^^^^^^^
+Line 93, characters 27-37:
+93 |   {ptr : 'ptr; x : 'a; y : 'a t_float; z : 'b; w : 'b t_imm}
+                                ^^^^^^^^^^
 Error: Layout mismatch in final type declaration consistency check.
        This is most often caused by the fact that type inference is not
        clever enough to propagate layouts through variables in different
        declarations. It is also not clever enough to produce a good error
        message, so we'll say this instead:
          The layout of 'a is float64
-           because of the definition of t_float64_id at line 1, characters 0-37.
+           because of the definition of t_float64_id at line 87, characters 0-37.
          But the layout of 'a must be a value layout
            because it instantiates an unannotated type parameter of t,
            chosen to have layout value.
@@ -283,12 +283,12 @@ end = struct
   let t = { u = 3.0; f = #4.0 }
 end
 [%%expect.error {|
-Lines 5-9, characters 6-3:
-5 | ......struct
-6 |   type u = float
-7 |   type t = { u : float; f : float# } [@@flatten_floats]
-8 |   let t = { u = 3.0; f = #4.0 }
-9 | end
+Lines 15-19, characters 6-3:
+15 | ......struct
+16 |   type u = float
+17 |   type t = { u : float; f : float# } [@@flatten_floats]
+18 |   let t = { u = 3.0; f = #4.0 }
+19 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type u = float type t = { u : float; f : float#; } val t : t end
@@ -341,17 +341,17 @@ type t =
     unboxed:float#;
   }
 [%%expect.error {|
-Lines 1-36, characters 0-3:
- 1 | type t =
- 2 |   {
- 3 |     x1:ptr; x2:ptr; x3:ptr; x4:ptr; x5:ptr; x6:ptr; x7:ptr; x8:ptr;
- 4 |     x9:ptr; x10:ptr; x11:ptr; x12:ptr; x13:ptr; x14:ptr; x15:ptr; x16:ptr;
- 5 |     x17:ptr; x18:ptr; x19:ptr; x20:ptr; x21:ptr; x22:ptr; x23:ptr; x24:ptr;
+Lines 2-37, characters 0-3:
+ 2 | type t =
+ 3 |   {
+ 4 |     x1:ptr; x2:ptr; x3:ptr; x4:ptr; x5:ptr; x6:ptr; x7:ptr; x8:ptr;
+ 5 |     x9:ptr; x10:ptr; x11:ptr; x12:ptr; x13:ptr; x14:ptr; x15:ptr; x16:ptr;
+ 6 |     x17:ptr; x18:ptr; x19:ptr; x20:ptr; x21:ptr; x22:ptr; x23:ptr; x24:ptr;
 ...
-33 |     x241:ptr; x242:ptr; x243:ptr; x244:ptr; x245:ptr; x246:ptr; x247:ptr; x248:ptr;
-34 |     x249:ptr; x250:ptr; x251:ptr; x252:ptr; x253:ptr; x254:ptr; x255:ptr;
-35 |     unboxed:float#;
-36 |   }
+34 |     x241:ptr; x242:ptr; x243:ptr; x244:ptr; x245:ptr; x246:ptr; x247:ptr; x248:ptr;
+35 |     x249:ptr; x250:ptr; x251:ptr; x252:ptr; x253:ptr; x254:ptr; x255:ptr;
+36 |     unboxed:float#;
+37 |   }
 Error: Mixed records may contain at most 254 value fields prior to the flat suffix, but this one contains 255.
 |}];;
 
@@ -414,12 +414,12 @@ type bad =
     u : #(unit# * unit#);
   } [@@flatten_floats]
 [%%expect.error {|
-Lines 1-5, characters 0-22:
-1 | type bad =
-2 |   { a : float#;
-3 |     b : float;
-4 |     u : #(unit# * unit#);
-5 |   } [@@flatten_floats]
+Lines 8-12, characters 0-22:
+ 8 | type bad =
+ 9 |   { a : float#;
+10 |     b : float;
+11 |     u : #(unit# * unit#);
+12 |   } [@@flatten_floats]
 Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
        non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.

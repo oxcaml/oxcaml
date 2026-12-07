@@ -7,6 +7,7 @@
 
 type t8 : bits8 addressable
 [%%expect.type {|
+
 type t8 : bits8 addressable
 |}]
 
@@ -434,14 +435,16 @@ type pa = { f : ('a : bits8 addressable). 'a -> 'a }
 type pb = { f : ('b : bits8 addressable). 'b -> 'b }
 let ok (x : pa) : pb = { f = x.f }
 [%%expect.type {|
+type pa = { f : ('a : bits8 addressable). 'a -> 'a; }
+type pb = { f : ('b : bits8 addressable). 'b -> 'b; }
 val ok : pa -> pb
 |}]
 
 type pc = { f : ('c : bits16 addressable). 'c -> 'c }
 let bad (x : pa) : pc = { f = x.f }
 [%%expect.error {|
-Line 1, characters 30-33:
-1 | let bad (x : pa) : pc = { f = x.f }
+Line 2, characters 30-33:
+2 | let bad (x : pa) : pc = { f = x.f }
                                   ^^^
 Error: The field access "x.f" has type "'a -> 'a"
        but an expression was expected of type "'b -> 'b"
@@ -450,12 +453,15 @@ Error: The field access "x.f" has type "'a -> 'a"
        But the layout of 'a must overlap with bits8 addressable
          because of the definition of pa at line 1, characters 0-52.
 |}]
+[%%expect.type {|
+type pc = { f : ('c : bits16 addressable). 'c -> 'c; }
+|}]
 
 type pd = { f : ('d : bits8). 'd -> 'd }
 let bad (x : pa) : pd = { f = x.f }
 [%%expect.error {|
-Line 1, characters 30-33:
-1 | let bad (x : pa) : pd = { f = x.f }
+Line 2, characters 30-33:
+2 | let bad (x : pa) : pd = { f = x.f }
                                   ^^^
 Error: The field access "x.f" has type "'a -> 'a"
        but an expression was expected of type "'b -> 'b"
@@ -463,6 +469,9 @@ Error: The field access "x.f" has type "'a -> 'a"
          because of the definition of pd at line 1, characters 0-40.
        But the layout of 'a must overlap with bits8 addressable
          because of the definition of pa at line 1, characters 0-52.
+|}]
+[%%expect.type {|
+type pd = { f : ('d : bits8). 'd -> 'd; }
 |}]
 
 let bad (x : pd) : pa = { f = x.f }
@@ -493,6 +502,7 @@ type ok = string req
 type t64 : bits64
 type ok = t64 req
 [%%expect.type {|
+type t64 : bits64
 type ok = t64 req
 |}]
 
@@ -531,8 +541,8 @@ Error: This type "#(float# * string)" should be an instance of type
 type tb8 : bits8
 type bad = tb8 req
 [%%expect.error {|
-Line 1, characters 11-14:
-1 | type bad = tb8 req
+Line 2, characters 11-14:
+2 | type bad = tb8 req
                ^^^
 Error: This type "tb8" should be an instance of type "('a : any addressable)"
        The layout of tb8 is bits8
@@ -540,12 +550,15 @@ Error: This type "tb8" should be an instance of type "('a : any addressable)"
        But the layout of tb8 must be a sublayout of any addressable
          because of the definition of req at line 1, characters 0-31.
 |}]
+[%%expect.type {|
+type tb8 : bits8
+|}]
 
 type tf : float64
 type bad = tf req
 [%%expect.error {|
-Line 1, characters 11-13:
-1 | type bad = tf req
+Line 2, characters 11-13:
+2 | type bad = tf req
                ^^
 Error: This type "tf" should be an instance of type "('a : any addressable)"
        The layout of tf is float64
@@ -553,12 +566,15 @@ Error: This type "tf" should be an instance of type "('a : any addressable)"
        But the layout of tf must be a sublayout of any addressable
          because of the definition of req at line 1, characters 0-31.
 |}]
+[%%expect.type {|
+type tf : float64
+|}]
 
 type tany : any
 type bad = tany req
 [%%expect.error {|
-Line 1, characters 11-15:
-1 | type bad = tany req
+Line 2, characters 11-15:
+2 | type bad = tany req
                ^^^^
 Error: This type "tany" should be an instance of type "('a : any addressable)"
        The layout of tany is any
@@ -566,18 +582,24 @@ Error: This type "tany" should be an instance of type "('a : any addressable)"
        But the layout of tany must be a sublayout of any addressable
          because of the definition of req at line 1, characters 0-31.
 |}]
+[%%expect.type {|
+type tany : any
+|}]
 
 type tv : void
 type bad = tv req
 [%%expect.error {|
-Line 1, characters 11-13:
-1 | type bad = tv req
+Line 2, characters 11-13:
+2 | type bad = tv req
                ^^
 Error: This type "tv" should be an instance of type "('a : any addressable)"
        The layout of tv is void
          because of the definition of tv at line 1, characters 0-14.
        But the layout of tv must be a sublayout of any addressable
          because of the definition of req at line 1, characters 0-31.
+|}]
+[%%expect.type {|
+type tv : void
 |}]
 
 module M : sig
@@ -872,6 +894,7 @@ kind_ k
 
 type t : k addressable
 [%%expect.type {|
+kind_ k
 type t : k addressable
 |}]
 

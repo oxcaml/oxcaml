@@ -25,22 +25,22 @@ type t_test = t require_portable
 
 type t_test = t require_global
 [%%expect.error {|
-Line 1, characters 14-15:
-1 | type t_test = t require_global
-                  ^
+Line 23, characters 14-15:
+23 | type t_test = t require_global
+                   ^
 Error: This type "t" should be an instance of type "('a : value mod global)"
        The kind of t is immutable_data
-         because of the definition of t at line 1, characters 0-35.
+         because of the definition of t at line 19, characters 0-35.
        But the kind of t must be a subkind of value mod global
-         because of the definition of require_global at line 1, characters 0-43.
+         because of the definition of require_global at line 9, characters 0-43.
 |}]
 
 let foo (t : t @ contended) = use_uncontended t
 
 let foo (t : t @ local) = use_global t [@nontail]
 [%%expect.error {|
-Line 1, characters 37-38:
-1 | let foo (t : t @ local) = use_global t [@nontail]
+Line 3, characters 37-38:
+3 | let foo (t : t @ local) = use_global t [@nontail]
                                          ^
 Error: This value is "local" to the parent region but is expected to be "global".
 |}]
@@ -53,22 +53,22 @@ type t_test = t require_contended
 
 type t_test = t require_aliased
 [%%expect.error {|
-Line 1, characters 14-15:
-1 | type t_test = t require_aliased
+Line 6, characters 14-15:
+6 | type t_test = t require_aliased
                   ^
 Error: This type "t" should be an instance of type "('a : value mod aliased)"
        The kind of t is immutable_data
-         because of the definition of t at line 1, characters 0-18.
+         because of the definition of t at line 2, characters 0-18.
        But the kind of t must be a subkind of value mod aliased
-         because of the definition of require_aliased at line 1, characters 0-45.
+         because of the definition of require_aliased at line 10, characters 0-45.
 |}]
 
 let foo (t : t @ once) = use_many t
 
 let foo (t : t @ aliased) = use_unique t
 [%%expect.error {|
-Line 1, characters 39-40:
-1 | let foo (t : t @ aliased) = use_unique t
+Line 3, characters 39-40:
+3 | let foo (t : t @ aliased) = use_unique t
                                            ^
 Error: This value is "aliased" but is expected to be "unique".
 |}]
@@ -81,8 +81,8 @@ let foo (t : t @ contended) = use_uncontended t
 
 let foo (t : t @ local) = use_global t [@nontail]
 [%%expect.error {|
-Line 1, characters 37-38:
-1 | let foo (t : t @ local) = use_global t [@nontail]
+Line 6, characters 37-38:
+6 | let foo (t : t @ local) = use_global t [@nontail]
                                          ^
 Error: This value is "local" to the parent region but is expected to be "global".
 |}]
@@ -95,8 +95,8 @@ let foo (t : t @ contended) = use_uncontended t
 
 let foo (t : t @ local) = use_global t [@nontail]
 [%%expect.error {|
-Line 1, characters 37-38:
-1 | let foo (t : t @ local) = use_global t [@nontail]
+Line 6, characters 37-38:
+6 | let foo (t : t @ local) = use_global t [@nontail]
                                          ^
 Error: This value is "local" to the parent region but is expected to be "global".
 |}]
@@ -112,13 +112,13 @@ let foo (t : int t @ contended) = use_uncontended t
 
 let foo (t : int ref t @ contended) = use_uncontended t
 [%%expect.error {|
-Line 1, characters 13-20:
-1 | let foo (t : int ref t @ contended) = use_uncontended t
+Line 9, characters 13-20:
+9 | let foo (t : int ref t @ contended) = use_uncontended t
                  ^^^^^^^
 Error: This type "int ref" should be an instance of type "('a : immutable_data)"
        The kind of int ref is mutable_data.
        But the kind of int ref must be a subkind of immutable_data
-         because of the definition of t at line 1, characters 0-46.
+         because of the definition of t at line 3, characters 0-46.
 |}]
 
 let foo (t : int t @ local) = use_global t [@nontail]
@@ -145,9 +145,9 @@ let foo (t : int t @ contended) = use_uncontended t
 
 let foo (t : int t @ nonportable) = use_portable t
 [%%expect.error {|
-Line 1, characters 49-50:
-1 | let foo (t : int t @ nonportable) = use_portable t
-                                                     ^
+Line 13, characters 49-50:
+13 | let foo (t : int t @ nonportable) = use_portable t
+                                                      ^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
 
@@ -167,8 +167,8 @@ let foo (t : int t @ contended) = use_uncontended t
 
 let foo (t : _ t @ contended) = use_uncontended t
 [%%expect.error {|
-Line 1, characters 48-49:
-1 | let foo (t : _ t @ contended) = use_uncontended t
+Line 6, characters 48-49:
+6 | let foo (t : _ t @ contended) = use_uncontended t
                                                     ^
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
@@ -196,8 +196,8 @@ let foo (t : int t @ contended) = use_uncontended t
 
 let foo (t : _ t @ contended) = use_uncontended t
 [%%expect.error {|
-Line 1, characters 48-49:
-1 | let foo (t : _ t @ contended) = use_uncontended t
+Line 5, characters 48-49:
+5 | let foo (t : _ t @ contended) = use_uncontended t
                                                     ^
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
@@ -217,8 +217,8 @@ let foo (t : int t @ contended) = use_uncontended t
 
 let foo (t : int ref t @ contended) = use_uncontended t
 [%%expect.error {|
-Line 1, characters 13-20:
-1 | let foo (t : int ref t @ contended) = use_uncontended t
+Line 5, characters 13-20:
+5 | let foo (t : int ref t @ contended) = use_uncontended t
                  ^^^^^^^
 Error: This type "int ref" should be an instance of type "('a : immutable_data)"
        The kind of int ref is mutable_data.
@@ -244,8 +244,8 @@ let foo (t : _ t @ contended) = use_uncontended t
 
 let foo (t : int t @ aliased) = use_unique t
 [%%expect.error {|
-Line 1, characters 43-44:
-1 | let foo (t : int t @ aliased) = use_unique t
+Line 8, characters 43-44:
+8 | let foo (t : int t @ aliased) = use_unique t
                                                ^
 Error: This value is "aliased" but is expected to be "unique".
 |}]
@@ -259,8 +259,8 @@ let foo (t : int t @ contended) = use_uncontended t
 
 let foo (t : _ t @ contended) = use_uncontended t
 [%%expect.error {|
-Line 1, characters 48-49:
-1 | let foo (t : _ t @ contended) = use_uncontended t
+Line 7, characters 48-49:
+7 | let foo (t : _ t @ contended) = use_uncontended t
                                                     ^
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
@@ -281,8 +281,8 @@ let foo (t : t @ contended) = use_uncontended t
 
 let foo (t : t @ aliased) = use_unique t
 [%%expect.error {|
-Line 1, characters 39-40:
-1 | let foo (t : t @ aliased) = use_unique t
+Line 6, characters 39-40:
+6 | let foo (t : t @ aliased) = use_unique t
                                            ^
 Error: This value is "aliased" but is expected to be "unique".
 |}]
@@ -295,8 +295,8 @@ let foo (t : _ t @ contended) = use_uncontended t
 
 let foo (t : int t @ aliased) = use_unique t
 [%%expect.error {|
-Line 1, characters 43-44:
-1 | let foo (t : int t @ aliased) = use_unique t
+Line 6, characters 43-44:
+6 | let foo (t : int t @ aliased) = use_unique t
                                                ^
 Error: This value is "aliased" but is expected to be "unique".
 |}]
@@ -309,8 +309,8 @@ let foo (t : int t @ contended) = use_uncontended t
 
 let foo (t : _ t @ contended) = use_uncontended t
 [%%expect.error {|
-Line 1, characters 48-49:
-1 | let foo (t : _ t @ contended) = use_uncontended t
+Line 6, characters 48-49:
+6 | let foo (t : _ t @ contended) = use_uncontended t
                                                     ^
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
@@ -330,8 +330,8 @@ let foo (t : t @ contended) = use_uncontended t
 
 let foo (t : t @ aliased) = use_unique t
 [%%expect.error {|
-Line 1, characters 39-40:
-1 | let foo (t : t @ aliased) = use_unique t
+Line 5, characters 39-40:
+5 | let foo (t : t @ aliased) = use_unique t
                                            ^
 Error: This value is "aliased" but is expected to be "unique".
 |}]
@@ -348,9 +348,9 @@ let foo (t : t @ contended) = use_uncontended t
 
 let foo (t : t @ aliased) = use_unique t
 [%%expect.error {|
-Line 1, characters 39-40:
-1 | let foo (t : t @ aliased) = use_unique t
-                                           ^
+Line 10, characters 39-40:
+10 | let foo (t : t @ aliased) = use_unique t
+                                            ^
 Error: This value is "aliased" but is expected to be "unique".
 |}]
 
@@ -362,8 +362,8 @@ let foo (t : int t @ nonportable) = use_portable t
 
 let foo (t : _ t @ nonportable) = use_portable t
 [%%expect.error {|
-Line 1, characters 47-48:
-1 | let foo (t : _ t @ nonportable) = use_portable t
+Line 6, characters 47-48:
+6 | let foo (t : _ t @ nonportable) = use_portable t
                                                    ^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
@@ -383,8 +383,8 @@ let foo (t : _ t @ contended) = use_uncontended t
 
 let foo (t : _ t @ aliased) = use_unique t
 [%%expect.error {|
-Line 1, characters 41-42:
-1 | let foo (t : _ t @ aliased) = use_unique t
+Line 5, characters 41-42:
+5 | let foo (t : _ t @ aliased) = use_unique t
                                              ^
 Error: This value is "aliased" but is expected to be "unique".
 |}]
@@ -402,9 +402,9 @@ let foo (t : _ t @ contended) = use_uncontended t
 
 let foo (t : _ t @ aliased) = use_unique t
 [%%expect.error {|
-Line 1, characters 41-42:
-1 | let foo (t : _ t @ aliased) = use_unique t
-                                             ^
+Line 11, characters 41-42:
+11 | let foo (t : _ t @ aliased) = use_unique t
+                                              ^
 Error: This value is "aliased" but is expected to be "unique".
 |}]
 
@@ -416,8 +416,8 @@ let foo (t : t @ contended) = use_uncontended t
 
 let foo (t : t @ aliased) = use_unique t
 [%%expect.error {|
-Line 1, characters 39-40:
-1 | let foo (t : t @ aliased) = use_unique t
+Line 6, characters 39-40:
+6 | let foo (t : t @ aliased) = use_unique t
                                            ^
 Error: This value is "aliased" but is expected to be "unique".
 |}]
@@ -430,8 +430,8 @@ type 'a t =
 
 let foo (t : int t @ contended) = use_uncontended t
 [%%expect.error {|
-Line 1, characters 50-51:
-1 | let foo (t : int t @ contended) = use_uncontended t
+Line 6, characters 50-51:
+6 | let foo (t : int t @ contended) = use_uncontended t
                                                       ^
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
@@ -448,9 +448,9 @@ let foo (t : _ t @ contended) = use_uncontended t
 
 let foo (t : int t @ aliased) = use_unique t
 [%%expect.error {|
-Line 1, characters 43-44:
-1 | let foo (t : int t @ aliased) = use_unique t
-                                               ^
+Line 10, characters 43-44:
+10 | let foo (t : int t @ aliased) = use_unique t
+                                                ^
 Error: This value is "aliased" but is expected to be "unique".
 |}]
 
@@ -468,9 +468,9 @@ let foo (t : (int ref) t @ contended) = use_uncontended t
 
 let foo (t : int t @ aliased) = use_unique t
 [%%expect.error {|
-Line 1, characters 43-44:
-1 | let foo (t : int t @ aliased) = use_unique t
-                                               ^
+Line 12, characters 43-44:
+12 | let foo (t : int t @ aliased) = use_unique t
+                                                ^
 Error: This value is "aliased" but is expected to be "unique".
 |}]
 
@@ -483,8 +483,8 @@ let foo (t : int t @ contended) = use_uncontended t
 
 let foo (t : (int ref) t @ contended) = use_uncontended t
 [%%expect.error {|
-Line 1, characters 56-57:
-1 | let foo (t : (int ref) t @ contended) = use_uncontended t
+Line 7, characters 56-57:
+7 | let foo (t : (int ref) t @ contended) = use_uncontended t
                                                             ^
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
@@ -506,8 +506,8 @@ let foo (t : _ t @ contended) = use_uncontended t
 
 let foo (t : int t @ aliased) = use_unique t
 [%%expect.error {|
-Line 1, characters 43-44:
-1 | let foo (t : int t @ aliased) = use_unique t
+Line 7, characters 43-44:
+7 | let foo (t : int t @ aliased) = use_unique t
                                                ^
 Error: This value is "aliased" but is expected to be "unique".
 |}]
@@ -519,8 +519,8 @@ let f (x : int rose_tree @ contended) = use_uncontended x
 
 let f (x : int ref rose_tree @ contended) = use_uncontended x
 [%%expect.error {|
-Line 1, characters 60-61:
-1 | let f (x : int ref rose_tree @ contended) = use_uncontended x
+Line 5, characters 60-61:
+5 | let f (x : int ref rose_tree @ contended) = use_uncontended x
                                                                 ^
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
@@ -529,8 +529,8 @@ let f (x : int rose_tree @ nonportable) = use_portable x
 
 let f (x : (int -> int) rose_tree @ nonportable) = use_portable x
 [%%expect.error {|
-Line 1, characters 64-65:
-1 | let f (x : (int -> int) rose_tree @ nonportable) = use_portable x
+Line 3, characters 64-65:
+3 | let f (x : (int -> int) rose_tree @ nonportable) = use_portable x
                                                                     ^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
@@ -544,8 +544,8 @@ let f (x : int rose_tree2 @ contended) = use_uncontended x
 
 let f (x : int ref rose_tree2 @ contended) = use_uncontended x
 [%%expect.error {|
-Line 1, characters 61-62:
-1 | let f (x : int ref rose_tree2 @ contended) = use_uncontended x
+Line 8, characters 61-62:
+8 | let f (x : int ref rose_tree2 @ contended) = use_uncontended x
                                                                  ^
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
@@ -554,8 +554,8 @@ let f (x : int rose_tree2 @ nonportable) = use_portable x
 
 let f (x : (int -> int) rose_tree2 @ nonportable) = use_portable x
 [%%expect.error {|
-Line 1, characters 65-66:
-1 | let f (x : (int -> int) rose_tree2 @ nonportable) = use_portable x
+Line 3, characters 65-66:
+3 | let f (x : (int -> int) rose_tree2 @ nonportable) = use_portable x
                                                                      ^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
@@ -577,15 +577,15 @@ let masked_function (x : (int -> int, int) masked) = portable_record x
 
 let masked_plain (x : (int, int -> int) masked) = portable_record x
 [%%expect.error {|
-Line 1, characters 66-67:
-1 | let masked_plain (x : (int, int -> int) masked) = portable_record x
-                                                                      ^
+Line 13, characters 66-67:
+13 | let masked_plain (x : (int, int -> int) masked) = portable_record x
+                                                                       ^
 Error: The value "x" has type "(int, int -> int) masked"
        but an expression was expected of type "(int, 'a) masked"
        The kind of int -> int is value non_float mod aliased immutable
          because it's a function type.
        But the kind of int -> int must be a subkind of value mod portable
-         because of the definition of portable_record at line 1, characters 20-65.
+         because of the definition of portable_record at line 9, characters 20-65.
 |}]
 
 type 'a shared = { ignored : 'a @@ portable; required : 'a }
@@ -593,8 +593,8 @@ let portable_shared (x : 'a shared) = require_portability x
 
 let rigid (type a) (x : a option) = require_portability x
 [%%expect.error {|
-Line 1, characters 56-57:
-1 | let rigid (type a) (x : a option) = require_portability x
+Line 4, characters 56-57:
+4 | let rigid (type a) (x : a option) = require_portability x
                                                             ^
 Error: The value "x" has type "a option" but an expression was expected of type
          "('a : value mod portable)"
@@ -621,8 +621,8 @@ let identity x = x
 let portable_instance x = require_portability (Option.Some (identity x))
 let function_instance = identity (fun x -> x)
 [%%expect.error {|
-Line 1, characters 4-21:
-1 | let function_instance = identity (fun x -> x)
+Line 3, characters 4-21:
+3 | let function_instance = identity (fun x -> x)
         ^^^^^^^^^^^^^^^^^
 Error: The type of this expression, "'_weak1 -> '_weak1",
        contains the non-generalizable type variable(s): "'_weak1".
@@ -633,8 +633,8 @@ let weak = ref Option.None
 
 let rejected () = require_portability (!weak, fun x -> x)
 [%%expect.error {|
-Line 1, characters 46-56:
-1 | let rejected () = require_portability (!weak, fun x -> x)
+Line 3, characters 46-56:
+3 | let rejected () = require_portability (!weak, fun x -> x)
                                                   ^^^^^^^^^^
 Error:
        The kind of 'a -> 'b is value non_float mod aliased immutable
@@ -660,15 +660,15 @@ let portable_tree (x : 'a rose_tree2) = require_portability x
 
 let nonportable_pair () = portable_pair (fun x -> x) 0
 [%%expect.error {|
-Line 1, characters 40-52:
-1 | let nonportable_pair () = portable_pair (fun x -> x) 0
+Line 3, characters 40-52:
+3 | let nonportable_pair () = portable_pair (fun x -> x) 0
                                             ^^^^^^^^^^^^
 Error:
        The kind of 'a -> 'b is value non_float mod aliased immutable
          because it's a function type.
        But the kind of 'a -> 'b must be a subkind of
            value_or_null mod portable
-         because of the definition of portable_pair at line 1, characters 18-50.
+         because of the definition of portable_pair at line 3, characters 18-50.
 |}]
 
 type 'a option_alias = 'a option
@@ -692,9 +692,9 @@ let outside_gadt (type a) (w : a witness) (x : a option) =
   (match w with Int -> require_portability (x, Option.None));
   require_portability x
 [%%expect.error {|
-Line 3, characters 22-23:
-3 |   require_portability x
-                          ^
+Line 20, characters 22-23:
+20 |   require_portability x
+                           ^
 Error: The value "x" has type "a option" but an expression was expected of type
          "('a : value mod portable)"
        The kind of a option is immutable_data with a
@@ -720,28 +720,28 @@ type ('a : value mod portable) portable
 type 'a poly = { poly : ('b : value mod portable). 'a * 'b option }
 type bad = (int -> int) poly portable
 [%%expect.error {|
-Line 1, characters 11-28:
-1 | type bad = (int -> int) poly portable
-               ^^^^^^^^^^^^^^^^^
+Line 16, characters 11-28:
+16 | type bad = (int -> int) poly portable
+                ^^^^^^^^^^^^^^^^^
 Error: This type "(int -> int) poly" should be an instance of type
          "('a : value mod portable)"
        The kind of (int -> int) poly is value non_float mod portable with 'a
-         because of the definition of poly at line 1, characters 0-67.
+         because of the definition of poly at line 15, characters 0-67.
        But the kind of (int -> int) poly must be a subkind of
            value mod portable
-         because of the definition of portable at line 1, characters 0-39.
+         because of the definition of portable at line 14, characters 0-39.
 |}]
 
 let id_portable : ('a : value mod portable). 'a -> 'a = fun x -> x
 let escape (g : int -> int) = id_portable { poly = (g, None) }
 [%%expect.error {|
-Line 1, characters 42-62:
-1 | let escape (g : int -> int) = id_portable { poly = (g, None) }
+Line 2, characters 42-62:
+2 | let escape (g : int -> int) = id_portable { poly = (g, None) }
                                               ^^^^^^^^^^^^^^^^^^^^
 Error: This expression has type "(int -> int) poly"
        but an expression was expected of type "('a : value mod portable)"
        The kind of (int -> int) poly is value non_float mod portable with 'a
-         because of the definition of poly at line 1, characters 0-67.
+         because of the definition of poly at line 15, characters 0-67.
        But the kind of (int -> int) poly must be a subkind of
            value mod portable
          because of the definition of id_portable at line 1, characters 4-15.
@@ -755,7 +755,7 @@ Line 1, characters 54-55:
 Error: The value "x" has type "'a poly" but an expression was expected of type
          "('b : value mod portable)"
        The kind of 'a poly is value non_float mod portable with 'a
-         because of the definition of poly at line 1, characters 0-67.
+         because of the definition of poly at line 15, characters 0-67.
        But the kind of 'a poly must be a subkind of value mod portable
          because of the definition of require_portability at line 1, characters 4-23.
 |}]
@@ -768,14 +768,14 @@ let portable_poly_unboxed (x : 'a poly_unboxed) = id_portable x
 let escape_unboxed g = portable_poly_unboxed { poly_unboxed = (g, None) }
 let escaped_unboxed = escape_unboxed (fun x -> x)
 [%%expect.error {|
-Line 1, characters 37-49:
-1 | let escaped_unboxed = escape_unboxed (fun x -> x)
+Line 6, characters 37-49:
+6 | let escaped_unboxed = escape_unboxed (fun x -> x)
                                          ^^^^^^^^^^^^
 Error:
        The kind of 'a -> 'b is value non_float mod aliased immutable
          because it's a function type.
        But the kind of 'a -> 'b must be a subkind of value mod portable
-         because of the definition of escape_unboxed at line 1, characters 19-73.
+         because of the definition of escape_unboxed at line 5, characters 19-73.
 |}]
 
 type 'a unboxed = { v : 'a } [@@unboxed]
@@ -786,8 +786,8 @@ let portable_unboxed x = require_portability [{ v = x }]
 type 'a late : immutable_data = 'a list
 and late_use = (int -> int) late
 [%%expect.error {|
-Line 2, characters 15-32:
-2 | and late_use = (int -> int) late
+Line 7, characters 15-32:
+7 | and late_use = (int -> int) late
                    ^^^^^^^^^^^^^^^^^
 Error: Layout mismatch in final type declaration consistency check.
        This is most often caused by the fact that type inference is not
@@ -798,7 +798,7 @@ Error: Layout mismatch in final type declaration consistency check.
            because it's a function type.
          But the kind of int -> int must be a subkind of
              value mod forkable unyielding many stateless immutable
-           because of the definition of late at line 1, characters 0-39.
+           because of the definition of late at line 6, characters 0-39.
        A good next step is to add a layout annotation on a parameter to
        the declaration where this error is reported.
 |}]

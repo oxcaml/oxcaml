@@ -11,11 +11,14 @@
 
 type t = nativeint#
 [%%expect.error {|
-Line 1, characters 9-19:
-1 | type t = nativeint#
+Line 8, characters 9-19:
+8 | type t = nativeint#
              ^^^^^^^^^^
 Error: The type "nativeint" has no unboxed version.
 Hint: Did you mean "nativeint_u"?
+|}]
+[%%expect.type {|
+
 |}]
 
 type t = int32#
@@ -50,5 +53,8 @@ type int32_u_kind : bits32 = int32_u
 type int64_u_kind : bits64 = int64_u
 type float32_u_kind : float32 = float32_u
 [%%expect.type {|
+type nativeint_u_kind = nativeint_u
+type int32_u_kind = int32_u
+type int64_u_kind = int64_u
 type float32_u_kind = float32_u
 |}]

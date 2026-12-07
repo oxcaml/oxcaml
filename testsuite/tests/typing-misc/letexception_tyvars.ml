@@ -19,6 +19,7 @@ let (xv_sli, xv_stmt, xv_export) =
   ((fun () -> assert false) : unit -> 'tv_stmt),
   ((fun () -> assert false) : unit -> 'tv_export)
 [%%expect.type {|
+
 val xv_sli : unit -> int * string
 val xv_stmt : unit -> int * string
 val xv_export : unit -> int

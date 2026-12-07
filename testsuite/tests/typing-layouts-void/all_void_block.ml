@@ -17,9 +17,9 @@ type t : immutable_data with unit# = A of unit#
 
 type t : immediate = A of unit#
 [%%expect.error {|
-Line 1, characters 0-31:
-1 | type t : immediate = A of unit#
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 15, characters 0-31:
+15 | type t : immediate = A of unit#
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The layout of type "t" is value non_float
          because it's a boxed variant type.
        But the layout of type "t" must be a sublayout of value non_pointer
@@ -86,8 +86,8 @@ Error: Signature mismatch:
 type u = A of unit# [@immediate_all_void_constructor]
 type t = u = A of unit#
 [%%expect.error {|
-Line 1, characters 0-23:
-1 | type t = u = A of unit#
+Line 2, characters 0-23:
+2 | type t = u = A of unit#
     ^^^^^^^^^^^^^^^^^^^^^^^
 Error: This variant or record definition does not match that of type "u"
        Constructors do not match:
@@ -100,8 +100,8 @@ Error: This variant or record definition does not match that of type "u"
 type u = A of unit#
 type t = u = A of unit# [@immediate_all_void_constructor]
 [%%expect.error {|
-Line 1, characters 0-57:
-1 | type t = u = A of unit# [@immediate_all_void_constructor]
+Line 2, characters 0-57:
+2 | type t = u = A of unit# [@immediate_all_void_constructor]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This variant or record definition does not match that of type "u"
        Constructors do not match:
@@ -139,11 +139,11 @@ end = struct
   and v = unit#
 end
 [%%expect.error {|
-Lines 4-7, characters 6-3:
-4 | ......struct
-5 |   type t = A of v
-6 |   and v = unit#
-7 | end
+Lines 22-25, characters 6-3:
+22 | ......struct
+23 |   type t = A of v
+24 |   and v = unit#
+25 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t = A of v and v = unit# end
@@ -178,26 +178,25 @@ let crosses_local (x : imm @ local) = (x : imm @ global)
 (* We could likely make this cross more if we choose to guarantee it's either
    immediate or statically-allocated. *)
 type blk = A of unit#
-[%%expect.error {|
-Line 1, characters 0-21:
-1 | type blk = A of unit#
-    ^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "blk/2" by "blk/3".
-Line 1, characters 0-21:
-1 | type blk = A of unit#
-    ^^^^^^^^^^^^^^^^^^^^^
-  Type "blk/2" came from this include.
-Line 1, characters 8-9:
-1 | let rec x = A (let _ = ref x in #())
-            ^
-  The value "x" has no valid type if "blk/2" is shadowed.
-|}]
 let crosses_local (x : blk @ local) = (x : blk @ global)
 [%%expect.error {|
-Line 1, characters 39-40:
-1 | let crosses_local (x : blk @ local) = (x : blk @ global)
-                                           ^
+Line 15, characters 39-40:
+15 | let crosses_local (x : blk @ local) = (x : blk @ global)
+                                            ^
 Error: This value is "local" to the parent region but is expected to be "global".
+
+Line 14, characters 0-21:
+14 | type blk = A of unit#
+     ^^^^^^^^^^^^^^^^^^^^^
+Error: Illegal shadowing of included type "blk/2" by "blk/3".
+Line 4, characters 0-21:
+4 | type blk = A of unit#
+    ^^^^^^^^^^^^^^^^^^^^^
+  Type "blk/2" came from this include.
+Line 5, characters 8-9:
+5 | let rec x = A (let _ = ref x in #())
+            ^
+  The value "x" has no valid type if "blk/2" is shadowed.
 |}]
 
 type blk : immutable_data = A of unit#

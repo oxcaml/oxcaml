@@ -6,6 +6,7 @@
 
 type ('a : any) t = V : 'a t | B : ('a : bits64) t
 [%%expect.type {|
+
 type ('a : any) t = V : 'a t | B : ('a : bits64). 'a t
 |}]
 
@@ -39,20 +40,23 @@ type ('a : any) isf = Yes : (int -> int) isf | No : ('a : bits64) isf
 let g : type (a : any). a isf -> a -> unit -> (int -> int) =
   fun Yes x () -> x
 [%%expect.warn {|
-Line 2, characters 6-9:
-2 |   fun Yes x () -> x
+Line 4, characters 6-9:
+4 |   fun Yes x () -> x
           ^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "No"
 |}]
 [%%expect.error {|
-Line 2, characters 10-11:
-2 |   fun Yes x () -> x
+Line 4, characters 10-11:
+4 |   fun Yes x () -> x
               ^
 Error: This function's argument has type a,
-       whose layout is known only from the GADT pattern match at line 2, characters 6-9.
+       whose layout is known only from the GADT pattern match at line 4, characters 6-9.
        That match is not exhaustive, so a caller could reach this argument at a different layout.
        Function arguments and results must be representable independently of any non-exhaustive match.
+|}]
+[%%expect.type {|
+type ('a : any) isf = Yes : (int -> int) isf | No : ('a : bits64). 'a isf
 |}]
 
 (* The result sort is part of the calling convention for the same reason. *)
@@ -102,13 +106,16 @@ type ('a : any) opt = YesO : (int -> int) opt
 let g_opt : type (a : any). ?x:(a opt) -> a -> unit -> (int -> int) =
   fun ?x:(YesO = assert false) y () -> y
 [%%expect.error {|
-Line 2, characters 31-32:
-2 |   fun ?x:(YesO = assert false) y () -> y
+Line 4, characters 31-32:
+4 |   fun ?x:(YesO = assert false) y () -> y
                                    ^
 Error: This function's argument has type a,
-       whose layout is known only from the GADT pattern match at line 2, characters 10-14.
+       whose layout is known only from the GADT pattern match at line 4, characters 10-14.
        That pattern matches an optional argument that a caller could omit, so a caller could reach this argument at a different layout.
        Function arguments and results must be representable independently of the patterns of optional arguments.
+|}]
+[%%expect.type {|
+type ('a : any) opt = YesO : (int -> int) opt
 |}]
 
 (* Sound, as the later layouts do not rely on the optional argument's
@@ -118,6 +125,7 @@ type _ w = AW : int w
 let opt_value : type a. ?x:(a w) -> a -> unit =
   fun ?x:(AW = assert false) _y -> ()
 [%%expect.type {|
+type _ w = AW : int w
 val opt_value : ?x:'a w -> 'a -> unit
 |}]
 
@@ -158,13 +166,14 @@ val total : ('a : any). 'a s -> 'a -> 'a
 type _ v = A : int v | C : string v
 let partial_value : type a. a v -> a -> unit = fun A _x -> ()
 [%%expect.warn {|
-Line 1, characters 51-52:
-1 | let partial_value : type a. a v -> a -> unit = fun A _x -> ()
+Line 2, characters 51-52:
+2 | let partial_value : type a. a v -> a -> unit = fun A _x -> ()
                                                        ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "C"
 |}]
 [%%expect.type {|
+type _ v = A : int v | C : string v
 val partial_value : 'a v -> 'a -> unit
 |}]
 
@@ -188,20 +197,24 @@ type ('x : any, 'y : any) eq = Refl : ('z : any). ('z, 'z) eq
 let f_eq : type (a : any) (b : any). a tv -> (a, b) eq -> b -> unit -> unit =
   fun Val Refl x () -> ()
 [%%expect.warn {|
-Line 2, characters 6-9:
-2 |   fun Val Refl x () -> ()
+Line 5, characters 6-9:
+5 |   fun Val Refl x () -> ()
           ^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "B64"
 |}]
 [%%expect.error {|
-Line 2, characters 15-16:
-2 |   fun Val Refl x () -> ()
+Line 5, characters 15-16:
+5 |   fun Val Refl x () -> ()
                    ^
 Error: This function's argument has type b,
-       whose layout is known only from the GADT pattern match at line 2, characters 6-9.
+       whose layout is known only from the GADT pattern match at line 5, characters 6-9.
        That match is not exhaustive, so a caller could reach this argument at a different layout.
        Function arguments and results must be representable independently of any non-exhaustive match.
+|}]
+[%%expect.type {|
+type ('a : any) tv = Val : 'a tv | B64 : ('a : bits64). 'a tv
+type ('x : any, 'y : any) eq = Refl : ('z : any). ('z, 'z) eq
 |}]
 
 (* Our check that sorts hold without pattern refinements also disallows

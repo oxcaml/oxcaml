@@ -13,6 +13,7 @@
 
 type record = { x : string; y : string @@ many aliased }
 [%%expect.type {|
+
 type record = { x : string; y : string @@ many aliased; }
 |}]
 

@@ -27,6 +27,12 @@ let f1_1 (x : t_word) = x;;
 let f1_2 (x : 'a t_word_id) = x;;
 let f1_3 (x : nativeint_u) = x;;
 [%%expect.type {|
+
+type t_word : word
+type ('a : word) t_word_id = 'a
+external of_isize : nativeint_u -> t_word = "%opaque"
+val f1_1 : t_word -> t_word
+val f1_2 : ('a : word). 'a t_word_id -> 'a t_word_id
 val f1_3 : nativeint_u -> nativeint_u
 |}];;
 
@@ -44,6 +50,8 @@ let f2_3 (x : nativeint_u) =
   let y = x in
   y;;
 [%%expect.type {|
+val f2_1 : t_word -> t_word
+val f2_2 : ('a : word). 'a t_word_id -> 'a t_word_id
 val f2_3 : nativeint_u -> nativeint_u
 |}];;
 
@@ -58,6 +66,7 @@ val x3_1 : t_word
 let x3_2_1 : 'a t_word_id = #42n;;
 let x3_2_2 : 'a t_word_id = of_isize #42n;;
 [%%expect.type {|
+val x3_2_1 : nativeint_u t_word_id
 val x3_2_2 : t_word t_word_id
 |}];;
 
@@ -157,6 +166,7 @@ type t5_5 = A of int * t_word
 type ('a : word) t5_7 = A of int
 type ('a : word) t5_8 = A of 'a;;
 [%%expect.type {|
+type ('a : word) t5_7 = A of int
 type ('a : word) t5_8 = A of 'a
 |}]
 
@@ -183,6 +193,7 @@ module type S6_1 = sig val x : t_word end
 
 let f6 (m : (module S6_1)) = let module M6 = (val m) in M6.x;;
 [%%expect.type {|
+module type S6_1 = sig val x : t_word end
 val f6 : (module S6_1) -> t_word
 |}];;
 
@@ -207,7 +218,7 @@ Line 1, characters 27-28:
 Error: The value "x" has type "t_word" but an expression was expected of type
          "('a : value_or_null)"
        The layout of t_word is word
-         because of the definition of t_word at line 1, characters 0-18.
+         because of the definition of t_word at line 11, characters 0-18.
        But the layout of t_word must be a value layout
          because it's the type of the field of a polymorphic variant.
 |}];;
@@ -220,7 +231,7 @@ Line 1, characters 33-34:
 Error: The value "x" has type "'a t_word_id" = "('a : word)"
        but an expression was expected of type "('b : value_or_null)"
        The layout of 'a t_word_id is word
-         because of the definition of t_word_id at line 1, characters 0-31.
+         because of the definition of t_word_id at line 12, characters 0-31.
        But the layout of 'a t_word_id must be a value layout
          because it's the type of the field of a polymorphic variant.
 |}];;
@@ -245,7 +256,7 @@ Line 1, characters 20-26:
                         ^^^^^^
 Error: Polymorphic variant constructor argument types must have layout value.
        The layout of "t_word" is word
-         because of the definition of t_word at line 1, characters 0-18.
+         because of the definition of t_word at line 11, characters 0-18.
        But the layout of "t_word" must be a value layout
          because it's the type of the field of a polymorphic variant.
 |}];;
@@ -271,6 +282,9 @@ let make_nativeintu () : nativeint_u = assert false
 
 let id_value x = x;;
 [%%expect.type {|
+val make_t_word : unit -> t_word
+val make_t_word_id : ('a : word). unit -> 'a t_word_id
+val make_nativeintu : unit -> nativeint_u
 val id_value : ('a : word). 'a -> 'a
 |}];;
 
@@ -298,6 +312,10 @@ let f9_1 () = twice f1_1 (make_t_word ())
 let f9_2 () = twice f1_2 (make_t_word_id ())
 let f9_3 () = twice f1_3 (make_nativeintu ());;
 [%%expect.type {|
+val twice :
+  ('a : word). ('a t_word_id -> 'a t_word_id) -> 'a t_word_id -> 'a t_word_id
+val f9_1 : unit -> t_word t_word_id
+val f9_2 : ('a : word). unit -> 'a t_word_id
 val f9_3 : unit -> nativeint_u t_word_id
 |}];;
 
@@ -372,11 +390,14 @@ type t11_1 = ..
 
 type t11_1 += A of t_word;;
 [%%expect.error {|
-Line 1, characters 14-25:
-1 | type t11_1 += A of t_word;;
+Line 3, characters 14-25:
+3 | type t11_1 += A of t_word;;
                   ^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
+|}]
+[%%expect.type {|
+type t11_1 = ..
 |}]
 
 type t11_1 += B of nativeint_u;;
@@ -394,11 +415,15 @@ type 'a t11_2 += A of int
 
 type 'a t11_2 += B of 'a;;
 [%%expect.error {|
-Line 1, characters 17-24:
-1 | type 'a t11_2 += B of 'a;;
+Line 5, characters 17-24:
+5 | type 'a t11_2 += B of 'a;;
                      ^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
+|}]
+[%%expect.type {|
+type ('a : word) t11_2 = ..
+type 'a t11_2 += A of int
 |}]
 
 (* not allowed: extensible variant with unboxed field *)
@@ -422,7 +447,7 @@ Line 1, characters 15-25:
                    ^^^^^^^^^^
 Error: Object field types must have layout value.
        The layout of "t_word" is word
-         because of the definition of t_word at line 1, characters 0-18.
+         because of the definition of t_word at line 11, characters 0-18.
        But the layout of "t_word" must be a value layout
          because it's the type of an object field.
 |}];;
@@ -446,7 +471,7 @@ Line 1, characters 21-53:
                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The method "x" has type "t_word" but is expected to have type "('a : value)"
        The layout of t_word is word
-         because of the definition of t_word at line 1, characters 0-18.
+         because of the definition of t_word at line 11, characters 0-18.
        But the layout of t_word must be a value layout
          because it's the type of an object field.
 |}];;
@@ -462,7 +487,7 @@ Error: This type "('a : value)" should be an instance of type "('b : word)"
        The layout of 'a is value
          because it's a type argument to a class constructor.
        But the layout of 'a must overlap with word
-         because of the definition of t_word_id at line 1, characters 0-31.
+         because of the definition of t_word_id at line 12, characters 0-31.
 |}];;
 
 class c12_5 = object val x : t_word = assert false end;;
@@ -472,7 +497,7 @@ Line 1, characters 25-26:
                              ^
 Error: Variables bound in a class must have layout value.
        The layout of x is word
-         because of the definition of t_word at line 1, characters 0-18.
+         because of the definition of t_word at line 11, characters 0-18.
        But the layout of x must be a value layout
          because it's the type of a class field.
 |}];;
@@ -513,7 +538,7 @@ Error: This type "('a : value)" should be an instance of type "('b : word)"
        The layout of 'a is value
          because it's a type argument to a class constructor.
        But the layout of 'a must overlap with word
-         because of the definition of t_word_id at line 1, characters 0-31.
+         because of the definition of t_word_id at line 12, characters 0-31.
 |}];;
 
 (* Second, allowed uses: as method parameters / returns *)
@@ -527,6 +552,11 @@ class ['a] c12_12 = object
   method x : 'a -> t_word = assert false
 end;;
 [%%expect.type {|
+type t12_8 = < f : t_word -> t_word >
+val f12_9 : t12_8 -> t_word -> t_word
+val f12_10 :
+  < baz : t_word -> t_word -> t_word -> t_word; .. > -> t_word -> t_word
+class ['a] c12_11 : object method x : t_word -> 'a end
 class ['a] c12_12 : object method x : 'a -> t_word end
 |}];;
 
@@ -544,7 +574,7 @@ Line 3, characters 17-19:
 Error: The value "m1" has type "('a : value_or_null)"
        but an expression was expected of type "t_word"
        The layout of t_word is word
-         because of the definition of t_word at line 1, characters 0-18.
+         because of the definition of t_word at line 11, characters 0-18.
        But the layout of t_word must be a value layout
          because it's the type of a variable captured in an object.
 |}];;
@@ -561,7 +591,7 @@ Line 3, characters 17-19:
                      ^^
 Error: "m1" must have a type of layout value because it is captured by an object.
        The layout of t_word is word
-         because of the definition of t_word at line 1, characters 0-18.
+         because of the definition of t_word at line 11, characters 0-18.
        But the layout of t_word must be a value layout
          because it's the type of a variable captured in an object.
 |}];;
@@ -580,7 +610,7 @@ Line 1, characters 25-26:
 Error: The value "x" has type "t_word" but an expression was expected of type
          "('a : value_or_null)"
        The layout of t_word is word
-         because of the definition of t_word at line 1, characters 0-18.
+         because of the definition of t_word at line 11, characters 0-18.
        But the layout of t_word must be a value layout.
 |}];;
 
@@ -592,7 +622,7 @@ Line 1, characters 33-34:
 Error: The value "x" has type "t_word" but an expression was expected of type
          "('a : value_or_null)"
        The layout of t_word is word
-         because of the definition of t_word at line 1, characters 0-18.
+         because of the definition of t_word at line 11, characters 0-18.
        But the layout of t_word must be a value layout.
 |}];;
 
@@ -604,7 +634,7 @@ Line 1, characters 42-43:
 Error: The value "x" has type "t_word" but an expression was expected of type
          "('a : value_or_null)"
        The layout of t_word is word
-         because of the definition of t_word at line 1, characters 0-18.
+         because of the definition of t_word at line 11, characters 0-18.
        But the layout of t_word must be a value layout.
 |}];;
 
@@ -616,6 +646,6 @@ Line 1, characters 38-39:
 Error: The value "x" has type "t_word" but an expression was expected of type
          "('a : value)"
        The layout of t_word is word
-         because of the definition of t_word at line 1, characters 0-18.
+         because of the definition of t_word at line 11, characters 0-18.
        But the layout of t_word must be a value layout.
 |}];;

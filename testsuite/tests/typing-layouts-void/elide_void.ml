@@ -30,17 +30,16 @@ external six_source :
 (* Reject the legacy float form *)
 external hyp : (w [@elide_void]) -> float -> float -> float
   = "caml_hypot_float" "caml_hypot" "float"
-[%%expect.error {|
-Lines 1-2, characters 0-43:
-1 | external hyp : (w [@elide_void]) -> float -> float -> float
-2 |   = "caml_hypot_float" "caml_hypot" "float"
-Error: Cannot use "float" in conjunction with types of non-value layouts.
-|}]
 let f x = hyp (w ()) x 4.0
 [%%expect.error {|
-Line 1, characters 10-13:
-1 | let f x = hyp (w ()) x 4.0
-              ^^^
+Lines 28-29, characters 0-43:
+28 | external hyp : (w [@elide_void]) -> float -> float -> float
+29 |   = "caml_hypot_float" "caml_hypot" "float"
+Error: Cannot use "float" in conjunction with types of non-value layouts.
+
+Line 30, characters 10-13:
+30 | let f x = hyp (w ()) x 4.0
+               ^^^
 Error: Unbound value "hyp"
 |}]
 
@@ -53,8 +52,8 @@ external add_one_retained : (w [@elide_void]) -> int -> int = "%addint"
 (* C calls cannot have zero runtime arguments. *)
 external no_runtime_args : (w [@elide_void]) -> int = "elide_stub"
 [%%expect.error {|
-Line 1, characters 27-51:
-1 | external no_runtime_args : (w [@elide_void]) -> int = "elide_stub"
+Line 7, characters 27-51:
+7 | external no_runtime_args : (w [@elide_void]) -> int = "elide_stub"
                                ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: An external must have at least one non-elided argument.
 |}]
@@ -102,9 +101,9 @@ let full = add_mid 1 (w ()) 2
 
 let omitted : int = add_mid 1 2
 [%%expect.error {|
-Line 1, characters 30-31:
-1 | let omitted : int = add_mid 1 2
-                                  ^
+Line 10, characters 30-31:
+10 | let omitted : int = add_mid 1 2
+                                   ^
 Error: The constant "2" has type "int" but an expression was expected of type "w"
 |}]
 
@@ -132,15 +131,15 @@ external id_w : w:(w [@elide_void]) -> 'a -> 'a = "%identity"
 let gen = id_w ~w:(w ()) (fun x -> x)
 let gen_reordered = id_w (fun x -> x) ~w:(w ())
 let weak = id_w ~w:(w ()) (ref [])
+let weak_over = id_w ~w:(w ()) (fun () -> ref []) ()
 [%%expect.error {|
-Line 1, characters 4-8:
-1 | let weak = id_w ~w:(w ()) (ref [])
+Line 4, characters 4-8:
+4 | let weak = id_w ~w:(w ()) (ref [])
         ^^^^
 Error: The type of this expression, "'_weak1 list ref",
        contains the non-generalizable type variable(s): "'_weak1".
        (see manual section 6.1.2)
 |}]
-let weak_over = id_w ~w:(w ()) (fun () -> ref []) ()
 
 (* The second runtime operand, not the second source argument, is in tail
    position for short-circuiting primitives. *)
@@ -154,8 +153,8 @@ let rhs f =
   let r @ local = ref 42 in
   and_witness #() true (f r)
 [%%expect.error {|
-Line 3, characters 26-27:
-3 |   and_witness #() true (f r)
+Line 9, characters 26-27:
+9 |   and_witness #() true (f r)
                               ^
 Error: This value is "local"
        but is expected to be "local" to the parent region or "global"
@@ -184,9 +183,9 @@ let local_ok (x : w @ local) = Modes.local_w x 1 + Modes.poly_w x 2
 
 let global_bad (x : w @ local) = add_mid 1 x 2
 [%%expect.error {|
-Line 1, characters 43-44:
-1 | let global_bad (x : w @ local) = add_mid 1 x 2
-                                               ^
+Line 20, characters 43-44:
+20 | let global_bad (x : w @ local) = add_mid 1 x 2
+                                                ^
 Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 
@@ -205,11 +204,11 @@ end = struct
     = "elide_bytecode" "elide_native"
 end
 [%%expect.error {|
-Lines 3-6, characters 6-3:
-3 | ......struct
-4 |   external f : int -> (w [@elide_void]) -> int -> int
-5 |     = "elide_bytecode" "elide_native"
-6 | end
+Lines 9-12, characters 6-3:
+ 9 | ......struct
+10 |   external f : int -> (w [@elide_void]) -> int -> int
+11 |     = "elide_bytecode" "elide_native"
+12 | end
 Error: Signature mismatch:
        Modules do not match:
          sig

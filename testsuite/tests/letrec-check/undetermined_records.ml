@@ -8,6 +8,8 @@
 type ('a : any) t = { v : 'a; mutable next : 'a t option }
 type r = { back : r t }
 [%%expect.type {|
+
+type ('a : any) t = { v : 'a; mutable next : 'a t option; }
 type r = { back : r t; }
 |}];;
 
@@ -49,5 +51,7 @@ type ('a : any) opt = N | S of 'a
 type tree = { left : tree opt; right : tree opt; data : int }
 let rec leaf = { left = S leaf; right = S leaf; data = 42 }
 [%%expect.type {|
+type ('a : any) opt = N | S of 'a
+type tree = { left : tree opt; right : tree opt; data : int; }
 val leaf : tree
 |}];;

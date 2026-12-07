@@ -9,6 +9,7 @@
 
 type ('a : any) t = { mutable v : 'a }
 [%%expect.type {|
+
 type ('a : any) t = { mutable v : 'a; }
 |}]
 

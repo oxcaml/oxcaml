@@ -6,12 +6,13 @@
 
 module Foo(Unused : sig end) = struct end;;
 [%%expect.warn {|
-Line 1, characters 11-17:
-1 | module Foo(Unused : sig end) = struct end;;
+Line 3, characters 11-17:
+3 | module Foo(Unused : sig end) = struct end;;
                ^^^^^^
 Warning 60 [unused-module]: unused module "Unused".
 |}]
 [%%expect.type {|
+
 module Foo : functor (Unused : sig end) -> sig end
 |}]
 

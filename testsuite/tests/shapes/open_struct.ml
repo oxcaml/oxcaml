@@ -13,6 +13,7 @@ open struct
 end
 [%%expect.type {|
 
+
 |}]
 
 include M

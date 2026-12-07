@@ -13,15 +13,19 @@ type ('a : value) value = unit
 type t_void : void
 and t = t_void value
 [%%expect.error {|
-Line 2, characters 8-14:
-2 | and t = t_void value
-            ^^^^^^
+Line 10, characters 8-14:
+10 | and t = t_void value
+             ^^^^^^
 Error: This type "t_void" = "('a : any)" should be an instance of type
          "('b : value)"
        The layout of t_void is void
          because of the annotation on the declaration of the type t_void.
        But the layout of t_void must be a value layout
-         because of the definition of value at line 1, characters 0-30.
+         because of the definition of value at line 6, characters 0-30.
+|}]
+[%%expect.type {|
+
+type 'a value = unit
 |}]
 
 (* Type_parameter *)
@@ -34,7 +38,7 @@ Error: This type "('a : void)" should be an instance of type "('b : value)"
        The layout of 'a is void
          because of the annotation on 'a in the declaration of the type t.
        But the layout of 'a must be a value layout
-         because of the definition of value at line 1, characters 0-30.
+         because of the definition of value at line 6, characters 0-30.
 |}]
 
 (* Newtype_declaration *)
@@ -47,7 +51,7 @@ Error: This type "a" should be an instance of type "('a : value)"
        The layout of a is void
          because of the annotation on the abstract type declaration for a.
        But the layout of a must be a value layout
-         because of the definition of value at line 1, characters 0-30.
+         because of the definition of value at line 6, characters 0-30.
 |}]
 
 (* Constructor_type_parameter *)
@@ -60,7 +64,7 @@ Error: This type "('a : void)" should be an instance of type "('b : value)"
        The layout of 'a is void
          because of the annotation on a in the declaration of constructor A.
        But the layout of 'a must be a value layout
-         because of the definition of value at line 1, characters 0-30.
+         because of the definition of value at line 6, characters 0-30.
 |}]
 
 (* Univar *)
@@ -73,7 +77,7 @@ Error: This type "('a : void)" should be an instance of type "('b : value)"
        The layout of 'a is void
          because of the annotation on the universal variable 'a.
        But the layout of 'a must be a value layout
-         because of the definition of value at line 1, characters 0-30.
+         because of the definition of value at line 6, characters 0-30.
 |}]
 
 (* Type_variable *)

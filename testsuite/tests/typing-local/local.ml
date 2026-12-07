@@ -7,13 +7,16 @@ let leak n =
   let r = stack_ (ref n) in
   r
 [%%expect.error {|
-Line 3, characters 2-3:
-3 |   r
+Line 5, characters 2-3:
+5 |   r
       ^
 Error: This value is "local"
        but is expected to be "local" to the parent region or "global"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
+|}]
+[%%expect.type {|
+
 |}]
 
 external idint : int @ local -> int = "%identity"
@@ -314,6 +317,7 @@ let apply3_stack x =
   let res = g x in
   res
 [%%expect.type {|
+val apply2_stack : int -> int
 val apply3_stack : int -> int
 |}]
 
@@ -497,14 +501,17 @@ let first_class_module () =
   let _m : (module T) @ local = (module struct let x = thing end) in
   ()
 [%%expect.error {|
-Line 3, characters 51-52:
-3 |   let _m : (module T) @ local = (module struct let x = thing end) in
+Line 4, characters 51-52:
+4 |   let _m : (module T) @ local = (module struct let x = thing end) in
                                                        ^
 Error: The expression is "local" because it is "stack_"-allocated.
        However, the expression highlighted is expected to be "global"
-         because it is the value "x" in the structure at line 3, characters 47-60
+         because it is the value "x" in the structure at line 4, characters 47-60
          which is expected to be "global"
          because modules always need to be allocated on the heap.
+|}]
+[%%expect.type {|
+module type T = sig val x : int option end
 |}]
 let local_module () =
   let thing = stack_ (Some 1) in
@@ -546,12 +553,14 @@ let use_locally' (f : ('a @ local -> 'a) @ local) (x : 'a) =
   let res = f x in
   res
 [%%expect.type {|
+val use_locally : ('a @ local -> 'a) @ local -> 'a -> 'a
 val use_locally' : ('a @ local -> 'a) @ local -> 'a -> 'a
 |}]
 
 let no_leak = use_locally (fun x -> 1) 42
 let no_leak' = use_locally' (fun x -> 1) 42
 [%%expect.type {|
+val no_leak : int
 val no_leak' : int
 |}]
 
@@ -653,6 +662,7 @@ let no_leak_id =
     (use_locally ((fun x -> (x : @ local)) : int @ local -> int @ local) 42 : @ local)
   in ()
 [%%expect.type {|
+val loc : int @ local -> int @ local
 val no_leak_id : unit
 |}]
 
@@ -665,6 +675,7 @@ let bar ((m : (module S)) @ local) =
   let (module _) = m in
   ()
 [%%expect.type {|
+module type S = sig val s : string end
 val bar : (module S) @ local -> unit
 |}]
 
@@ -975,12 +986,15 @@ let foo (x : string ref @ local) =
     end
   end in new M.c
 [%%expect.error {|
-Line 4, characters 17-18:
-4 |       inherit d !x
+Line 6, characters 17-18:
+6 |       inherit d !x
                      ^
 Error: The value "x" is "local" to the parent region
        but is expected to be "global"
-         because it is used in a class (at lines 3-6, characters 14-7).
+         because it is used in a class (at lines 5-8, characters 14-7).
+|}]
+[%%expect.type {|
+class d : string -> object method m : string end
 |}]
 
 (* Don't escape in initializers *)
@@ -1050,26 +1064,32 @@ let foo x =
   let r = stack_ { contents = x } in
   print r
 [%%expect.error {|
-Line 3, characters 8-9:
-3 |   print r
+Line 5, characters 8-9:
+5 |   print r
             ^
 Error: This value is "local" because it is "stack_"-allocated.
        However, the highlighted expression is expected to be "local" to the parent region or "global"
          because it is an argument in a tail call.
 |}]
+[%%expect.type {|
+val print : string ref @ local -> unit
+|}]
 
 let local_cb (f @ local) = f ()
 let foo (x @ local) = local_cb (fun () -> x := 17; 42)
 [%%expect.error {|
-Line 1, characters 42-43:
-1 | let foo (x @ local) = local_cb (fun () -> x := 17; 42)
+Line 2, characters 42-43:
+2 | let foo (x @ local) = local_cb (fun () -> x := 17; 42)
                                               ^
 Error: The value "x" is "local" to the parent region
        but is expected to be "global"
-         because it is used inside the function at line 1, characters 31-54
+         because it is used inside the function at line 2, characters 31-54
          which is expected to be "global" because it is an allocation
          which is expected to be "local" to the parent region or "global"
          because it is an argument in a tail call.
+|}]
+[%%expect.type {|
+val local_cb : (unit -> 'a) @ local -> 'a
 |}]
 
 let foo x =
@@ -1295,6 +1315,9 @@ type 'a unb2 = { foo : 'a } [@@unboxed]
 type 'a unb3 = B of { bar : 'a } [@@unboxed]
 let f (x @ local) = B { bar = { foo = A x } }
 [%%expect.type {|
+type 'a unb1 = A of 'a [@@unboxed]
+type 'a unb2 = { foo : 'a; } [@@unboxed]
+type 'a unb3 = B of { bar : 'a; } [@@unboxed]
 val f : 'a @ local -> 'a unb1 unb2 unb3 @ local
 |}]
 
@@ -1305,6 +1328,8 @@ type 'a imm = { imm : 'a }
 type 'a mut = { mutable mut : 'a }
 type 'a gbl = { gbl : 'a @@ global }
 [%%expect.type {|
+type 'a imm = { imm : 'a; }
+type 'a mut = { mutable mut : 'a; }
 type 'a gbl = { gbl : 'a @@ global; }
 |}]
 
@@ -1753,6 +1778,7 @@ let foo (x @ local) y =
   | None, _ -> ()
   | pr  -> let _, _ = pr in ();;
 [%%expect.type {|
+val escape : 'a -> unit
 val foo : 'a option @ local -> 'b option -> unit
 |}]
 
@@ -1948,6 +1974,7 @@ let foo (x @ local) =
   match x with
   | #foo as y -> escape y
 [%%expect.type {|
+type foo = [ `Bar | `Foo ]
 val foo : [< foo ] @ local -> unit
 |}]
 
@@ -1957,10 +1984,13 @@ let foo (x @ local) =
   match x with
   | #foo as y -> escape y
 [%%expect.error {|
-Line 3, characters 24-25:
-3 |   | #foo as y -> escape y
+Line 5, characters 24-25:
+5 |   | #foo as y -> escape y
                             ^
 Error: This value is "local" to the parent region but is expected to be "global".
+|}]
+[%%expect.type {|
+type foo = [ `Bar of int | `Foo ]
 |}]
 
 (* Primitives *)
@@ -1971,6 +2001,11 @@ module Heap32E : sig external add : int32 -> int32 -> int32 = "%int32_add" end =
 module Local32 : sig val add : int32 @ local -> int32 @ local -> int32 @ local end = Int32
 module Local32E : sig external add : int32 @ local -> int32 @ local -> int32 @ local = "%int32_add" end = Int32
 [%%expect.type {|
+module Heap32 : sig val add : int32 -> int32 -> int32 end
+module Heap32E :
+  sig external add : int32 -> int32 -> int32 = "%int32_add" end
+module Local32 :
+  sig val add : int32 @ local -> int32 @ local -> int32 @ local end
 module Local32E :
   sig
     external add : int32 @ local -> int32 @ local -> int32 @ local
@@ -2016,8 +2051,8 @@ module Opt32 : sig external add : (int32[@local_opt]) -> (int32[@local_opt]) -> 
 module Bad32_2 : sig val add : int32 @ local -> int32 @ local -> int32 end =
   Opt32
 [%%expect.error {|
-Line 2, characters 2-7:
-2 |   Opt32
+Line 3, characters 2-7:
+3 |   Opt32
       ^^^^^
 Error: Signature mismatch:
        Modules do not match:
@@ -2046,6 +2081,14 @@ Error: Signature mismatch:
        is not compatible with type "int32 @ local -> int32"
        The return mode was expected to be "global" but is "local"
 |}]
+[%%expect.type {|
+module Opt32 :
+  sig
+    external add :
+      (int32 [@local_opt]) -> (int32 [@local_opt]) -> (int32 [@local_opt])
+      = "%int32_add"
+  end
+|}]
 
 module Contravariant_instantiation : sig
   external to_int_trunc : Int64.t -> int = "%int64_to_int"
@@ -2062,12 +2105,16 @@ let zx : int ref -> (int -> unit) = (:=)
 let zz : (int ref) @ local -> int -> unit = (:=)
 let zy : (int ref) @ local -> (int -> unit) = (:=)
 [%%expect.error {|
-Line 1, characters 46-50:
-1 | let zy : (int ref) @ local -> (int -> unit) = (:=)
+Line 3, characters 46-50:
+3 | let zy : (int ref) @ local -> (int -> unit) = (:=)
                                                   ^^^^
 Error: The value "(:=)" has type "'a ref @ local -> 'a -> unit"
        but an expression was expected of type
          "int ref @ local -> (int -> unit)"
+|}]
+[%%expect.type {|
+val zx : int ref -> int -> unit
+val zz : int ref @ local -> int -> unit
 |}]
 
 let int32 (x @ local) (y @ local) = exclave_
@@ -2079,6 +2126,9 @@ let nativeint (x @ local) (y @ local) = exclave_
 let float (x @ local) (y @ local) = exclave_
   (x +. y *. x -. 42.)
 [%%expect.type {|
+val int32 : int32 @ local -> int32 @ local -> int32 @ local
+val int64 : int64 @ local -> int64 @ local -> int64 @ local
+val nativeint : nativeint @ local -> nativeint @ local -> nativeint @ local
 val float : float @ local -> float @ local -> float @ local
 |}]
 
@@ -2120,12 +2170,15 @@ let testbool1 f = let r @ local = ref 42 in (f r || false) && true
 
 let testbool2 f = let r @ local = ref 42 in true && (false || f r)
 [%%expect.error {|
-Line 1, characters 64-65:
-1 | let testbool2 f = let r @ local = ref 42 in true && (false || f r)
+Line 3, characters 64-65:
+3 | let testbool2 f = let r @ local = ref 42 in true && (false || f r)
                                                                     ^
 Error: This value is "local"
        but is expected to be "local" to the parent region or "global"
          because it is an argument in a tail call.
+|}]
+[%%expect.type {|
+val testbool1 : (int ref @ local -> bool) -> bool
 |}]
 
 (* boolean operator when at tail of function makes the function local-returning
@@ -2133,11 +2186,14 @@ Error: This value is "local"
 let foo () = exclave_ let _x @ local = "hello" in true
 let testboo3 () =  true && (foo ())
 [%%expect.error {|
-Line 1, characters 27-35:
-1 | let testboo3 () =  true && (foo ())
+Line 2, characters 27-35:
+2 | let testboo3 () =  true && (foo ())
                                ^^^^^^^^
 Error: This local-returning application is in a tail position that is not
        enclosed in an exclave_ expression.
+|}]
+[%%expect.type {|
+val foo : unit -> bool @ local
 |}]
 (* since the tailcall calls a local-returning function, it will only type-check
    under an exclave_ *)
@@ -2156,10 +2212,13 @@ let testboo4 () =
   let x @ local = Some "hello" in
   strange_and true x
 [%%expect.error {|
-Line 3, characters 19-20:
-3 |   strange_and true x
+Line 5, characters 19-20:
+5 |   strange_and true x
                        ^
 Error: This value is "local" but is expected to be "global".
+|}]
+[%%expect.type {|
+external strange_and : bool -> 'a option -> 'a option = "%sequand"
 |}]
 
 (* mode-crossing using unary + *)
@@ -2226,14 +2285,17 @@ let f g n =
   ()
 let z : (int list -> unit) -> int -> unit = f
 [%%expect.error {|
-Line 1, characters 44-45:
-1 | let z : (int list -> unit) -> int -> unit = f
+Line 5, characters 44-45:
+5 | let z : (int list -> unit) -> int -> unit = f
                                                 ^
 Error: The value "f" has type "(int list @ local -> unit) -> int -> unit"
        but an expression was expected of type
          "(int list -> unit) -> int -> unit"
        Type "int list @ local -> unit" is not compatible with type
          "int list -> unit"
+|}]
+[%%expect.type {|
+val f : (int list @ local -> unit) -> int -> unit
 |}]
 
 module M = struct
@@ -2294,6 +2356,7 @@ let foo f =
   ignore (f :> (float @ local -> string) -> string);
   [f; global_to_global_to_global]
 [%%expect.type {|
+val global_to_global_to_global : (float -> string) -> string
 val foo : ((float -> string) -> string) -> ((float -> string) -> string) list
 |}]
 
@@ -2303,14 +2366,17 @@ let foo f =
   ignore (f :> (float -> string) -> string);
   [f; local_to_global_to_global]
 [%%expect.error {|
-Line 3, characters 6-31:
-3 |   [f; local_to_global_to_global]
+Line 5, characters 6-31:
+5 |   [f; local_to_global_to_global]
           ^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The value "local_to_global_to_global" has type
          "(float @ local -> string) -> string"
        but an expression was expected of type "(float -> string) -> string"
        Type "float @ local -> string" is not compatible with type
          "float -> string"
+|}]
+[%%expect.type {|
+val local_to_global_to_global : (float @ local -> string) -> string
 |}]
 
 (* Submoding during module inclusion *)
@@ -2423,8 +2489,8 @@ module F (X : sig val foo : (float -> string) inv end) : sig
   val foo : (float -> string @ local) inv
 end = X;;
 [%%expect.error {|
-Line 3, characters 6-7:
-3 | end = X;;
+Line 8, characters 6-7:
+8 | end = X;;
           ^
 Error: Signature mismatch:
        Modules do not match:
@@ -2440,6 +2506,12 @@ Error: Signature mismatch:
        Type "float -> string" is not compatible with type
          "float -> string @ local"
        The return mode was expected to be "global" but is "local"
+|}]
+[%%expect.type {|
+type 'a inv = Inv of ('a -> 'a)
+type 'a co = Co of 'a
+type 'a contra = Contra of ('a -> int)
+type 'a bi = Bi
 |}]
 
 module F (X : sig val foo : (float -> string) co end) : sig
@@ -3002,6 +3074,8 @@ end
 let foo (_ : M.t @ local) = ();;
 let foo_f (_ : (M.t -> unit) @ local) = ();;
 [%%expect.type {|
+module M : sig type t = M_constructor end
+val foo : M.t @ local -> unit
 val foo_f : (M.t -> unit) @ local -> unit
 |}]
 
@@ -3048,5 +3122,6 @@ let foo () =
   (* Only using r.x, which is global. So the whole return is global and OK. *)
   {r with y = "foo!" }
 [%%expect.type {|
+type r = { x : string @@ global; y : string; }
 val foo : unit -> r
 |}]

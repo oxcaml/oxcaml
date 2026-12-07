@@ -9,6 +9,8 @@ module type S = sig
   type 'a t constraint 'a = [`Rec of 'b]
 end;;
 [%%expect.type {|
+
+type ('a, 'b) eq = Refl : ('a, 'a) eq
 module type S = sig type 'a t constraint 'a = [ `Rec of 'b ] end
 |}]
 
@@ -34,21 +36,23 @@ module Id = struct
   type 'a t = 'b constraint 'a = [ `Rec of 'b ]
 end
 module Bad = Fix(Id)
-[%%expect.error {|
-Line 1, characters 13-16:
-1 | module Bad = Fix(Id)
-                 ^^^
-Error: Unbound module "Fix"
-|}]
 let magic : type a b. a -> b =
   fun x ->
     let Refl = (Bad.uniq Refl : (a,Bad.t) eq) in
     let Refl = (Bad.uniq Refl : (b,Bad.t) eq) in x
 [%%expect.error {|
-Line 3, characters 35-38:
-3 |     let Refl = (Bad.uniq Refl : (a,Bad.t) eq) in
+Line 4, characters 13-16:
+4 | module Bad = Fix(Id)
+                 ^^^
+Error: Unbound module "Fix"
+
+Line 7, characters 35-38:
+7 |     let Refl = (Bad.uniq Refl : (a,Bad.t) eq) in
                                        ^^^
 Error: Unbound module "Bad"
+|}]
+[%%expect.type {|
+module Id : sig type 'a t = 'b constraint 'a = [ `Rec of 'b ] end
 |}]
 
 (* addendum: ensure that hidden paths are checked too *)

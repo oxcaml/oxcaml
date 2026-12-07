@@ -16,6 +16,10 @@ let id x = x
 let _ = (id A : t), (id A : s)
 [%%expect.type {|
 
+type t = A | B
+type s = A | C
+val id : 'a -> 'a
+
 |}]
 
 (* Constructor disambiguation into the argument of a higher-order
@@ -26,6 +30,8 @@ type baz = Bar of string
 
 let bars (xs : int list) : bar list = List.map (fun x -> Bar x) xs
 [%%expect.type {|
+type bar = Bar of int
+type baz = Bar of string
 val bars : int list -> bar list
 |}]
 
@@ -52,11 +58,15 @@ type t2 = {x: bool}
 
 let f (l : t1 list) : int list = List.map (fun r -> r.x) l
 [%%expect.error {|
-Line 1, characters 52-55:
-1 | let f (l : t1 list) : int list = List.map (fun r -> r.x) l
+Line 4, characters 52-55:
+4 | let f (l : t1 list) : int list = List.map (fun r -> r.x) l
                                                         ^^^
 Error: The field access "r.x" has type "bool"
        but an expression was expected of type "int"
+|}]
+[%%expect.type {|
+type t1 = { x : int; }
+type t2 = { x : bool; }
 |}]
 
 (* Record literal disambiguated by the expected result type. *)
@@ -73,6 +83,7 @@ let const x ~y:_ = x
 
 let g : y:unit -> t = const A
 [%%expect.type {|
+val const : 'a -> y:'b -> 'a
 val g : y:unit -> t
 |}]
 
@@ -81,6 +92,7 @@ val g : y:unit -> t
 let const_omitted ~y:_ x = x
 let g : y:unit -> t = const_omitted A
 [%%expect.type {|
+val const_omitted : y:'a -> 'b -> 'b
 val g : y:unit -> t
 |}]
 
@@ -90,18 +102,23 @@ val g : y:unit -> t
 let const_unlabelled x () = x
 let h : unit -> t = const_unlabelled A
 [%%expect.error {|
-Line 1, characters 20-38:
-1 | let h : unit -> t = const_unlabelled A
+Line 2, characters 20-38:
+2 | let h : unit -> t = const_unlabelled A
                         ^^^^^^^^^^^^^^^^^^
 Error: This expression has type "unit -> s"
        but an expression was expected of type "unit -> t"
        Type "s" is not compatible with type "t"
+|}]
+[%%expect.type {|
+val const_unlabelled : 'a -> unit -> 'a
 |}]
 
 let with_optional x ?(opt = 0) () = x + opt
 let h : unit -> int = with_optional 1
 let () = assert (h () = 1)
 [%%expect.type {|
+val with_optional : int -> ?opt:int -> unit -> int
+val h : unit -> int
 
 |}]
 
@@ -110,6 +127,7 @@ let () = assert (h () = 1)
 let const_optional ?x ~y () = y
 let h : ?x:int -> unit -> t = const_optional ~y:A
 [%%expect.type {|
+val const_optional : ('a : any) 'b. ?x:'a -> y:'b -> unit -> 'b
 val h : ?x:int -> unit -> t
 |}]
 
@@ -118,6 +136,7 @@ val h : ?x:int -> unit -> t
 let const_two_omitted ~a:_ ~b:_ x = x
 let g : a:int -> b:bool -> t = const_two_omitted A
 [%%expect.type {|
+val const_two_omitted : a:'a -> b:'b -> 'c -> 'c
 val g : a:int -> b:bool -> t
 |}]
 
@@ -132,6 +151,7 @@ val with_default : ?opt:int -> int -> int
 let h : (int -> int) * int = (fun x -> x, 0) with_default
 let () = assert (fst h 2 = 2)
 [%%expect.type {|
+val h : (int -> int) * int
 
 |}]
 
@@ -164,6 +184,11 @@ end
 let f (c : container) =
   c#on_update (signal (fun x -> print_endline x#show))
 [%%expect.type {|
+type 'a signal = Signal of 'a
+val signal : 'a -> 'a signal
+class type showable = object method show : string end
+class type container =
+  object method on_update : (showable -> unit) signal -> unit end
 val f : container -> unit
 |}]
 
@@ -184,6 +209,8 @@ let require_portable : ('a : value mod portable). 'a -> unit = fun _ -> ()
 
 let f (x : int) = require_portable (id (Box x))
 [%%expect.type {|
+type 'a box = Box of 'a
+val require_portable : ('a : value mod portable). 'a -> unit
 val f : int -> unit
 |}]
 
@@ -195,6 +222,8 @@ let require_portable_alias : ('a : value mod portable).
 
 let f (x : int) = require_portable_alias (id (Box x))
 [%%expect.type {|
+type 'a identity = 'a
+val require_portable_alias : ('a : value mod portable). 'a identity -> unit
 val f : int -> unit
 |}]
 
@@ -205,6 +234,7 @@ let require_portable_list : ('a : value mod portable).
 
 let f (x : int) = require_portable_list (id [Box x])
 [%%expect.type {|
+val require_portable_list : ('a : value mod portable). 'a list -> unit
 val f : int -> unit
 |}]
 
@@ -212,6 +242,8 @@ let require_portable_fst : ('a : value mod portable). 'a * 'b -> unit = fun _ ->
 
 let f (x : int) = require_portable_fst (id (Box x, ()))
 [%%expect.type {|
+val require_portable_fst :
+  ('a : value mod portable) ('b : any). 'a * 'b -> unit
 val f : int -> unit
 |}]
 
@@ -223,13 +255,17 @@ let ky x y = ignore (x = y); x
 
 let test : type a. a g -> _ = function Int -> ky (1 : a) 1
 [%%expect.error {|
-Line 1, characters 57-58:
-1 | let test : type a. a g -> _ = function Int -> ky (1 : a) 1
+Line 4, characters 57-58:
+4 | let test : type a. a g -> _ = function Int -> ky (1 : a) 1
                                                              ^
 Error: The constant "1" has type "int" but an expression was expected of type
          "a" = "int"
        This instance of "int" is ambiguous:
        it would escape the scope of its equation
+|}]
+[%%expect.type {|
+type _ g = Int : int g
+val ky : 'a -> 'a -> 'a
 |}]
 
 let test2 : type a. a g -> _ = function Int -> if true then (1 : a) else 1
@@ -256,6 +292,8 @@ module type Map = sig
   end
 end
 [%%expect.type {|
+module type Field = sig type 'a t end
+module type Data = sig type 'a t end
 module type Map =
   sig
     module Make :
@@ -312,6 +350,7 @@ let fold : init:'a -> f:('a -> 'a) -> 'a = fun ~init ~f -> f init
 let portable : ('a : value mod portable contended). (unit -> 'a) -> unit =
   fun _ -> ()
 [%%expect.type {|
+val fold : init:'a -> f:('a -> 'a) -> 'a
 val portable : ('a : value mod portable contended). (unit -> 'a) -> unit
 |}]
 
@@ -335,7 +374,7 @@ Error: The value "f" has type "int -> int" but an expression was expected of typ
          because it's a function type.
        But the kind of int -> int must be a subkind of
            any mod portable contended
-         because of the definition of portable at line 1, characters 4-12.
+         because of the definition of portable at line 2, characters 4-12.
 |}]
 
 
@@ -355,5 +394,9 @@ let fold_nested_portable () =
     fold ~init:(Ok [], ())
       ~f:(fun _ -> ((if true then Ok [1] else Error 0), ())))
 [%%expect.type {|
+val fold_reversed : f:('a -> 'a) -> init:'a -> 'a
+val portable_pair :
+  ('a : value mod portable contended). (unit -> 'a * unit) -> unit
+val fold_reversed_portable : unit -> unit
 val fold_nested_portable : unit -> unit
 |}]

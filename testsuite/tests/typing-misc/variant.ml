@@ -12,11 +12,11 @@ end = struct
  let f = function A | B -> 0
 end;;
 [%%expect.error {|
-Lines 3-6, characters 6-3:
-3 | ......struct
-4 |  type t = A | B
-5 |  let f = function A | B -> 0
-6 | end..
+Lines 7-10, characters 6-3:
+ 7 | ......struct
+ 8 |  type t = A | B
+ 9 |  let f = function A | B -> 0
+10 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type t = X.t = A | B val f : t -> int end
@@ -27,6 +27,9 @@ Error: Signature mismatch:
        is not included in
          type t = int * bool
        The type "X.t" is not equal to the type "int * bool"
+|}]
+[%%expect.type {|
+
 |}];;
 
 
@@ -51,12 +54,15 @@ type ('a,'b) def = X of int constraint 'b = [> `A]
 
 type arity = (int, [`A]) def = X of int;;
 [%%expect.error {|
-Line 1, characters 0-39:
-1 | type arity = (int, [`A]) def = X of int;;
+Line 3, characters 0-39:
+3 | type arity = (int, [`A]) def = X of int;;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This variant or record definition does not match that of type
          "(int, [ `A ]) def"
        They have different arities.
+|}]
+[%%expect.type {|
+type ('a, 'b) def = X of int constraint 'b = [> `A ]
 |}]
 
 type ('a,'b) ct = (int,'b) def = X of int;;
@@ -84,11 +90,14 @@ type d = X of int | Y of int
 
 type missing = d = X of int
 [%%expect.error {|
-Line 1, characters 0-27:
-1 | type missing = d = X of int
+Line 3, characters 0-27:
+3 | type missing = d = X of int
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This variant or record definition does not match that of type "d"
        An extra constructor, "Y", is provided in the original definition.
+|}]
+[%%expect.type {|
+type d = X of int | Y of int
 |}]
 
 type wrong_type = d = X of float
@@ -108,12 +117,15 @@ Error: This variant or record definition does not match that of type "d"
 type mono = Foo of float
 type unboxed = mono = Foo of float [@@unboxed]
 [%%expect.error {|
-Line 1, characters 0-46:
-1 | type unboxed = mono = Foo of float [@@unboxed]
+Line 2, characters 0-46:
+2 | type unboxed = mono = Foo of float [@@unboxed]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This variant or record definition does not match that of type "mono"
        Their internal representations differ:
        this definition uses unboxed representation.
+|}]
+[%%expect.type {|
+type mono = Foo of float
 |}]
 
 type perm = d = Y of int | X of int

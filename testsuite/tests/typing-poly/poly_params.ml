@@ -5,6 +5,7 @@
 
 let poly1 (id : 'a. 'a -> 'a) = id 3, id "three"
 [%%expect.type {|
+
 val poly1 : ('a. 'a -> 'a) -> int * string
 |}];;
 
@@ -25,6 +26,7 @@ Error: This argument has type "int -> int" which is less general than
 let id x = x
 let _ = poly1 id
 [%%expect.type {|
+val id : 'a -> 'a
 
 |}];;
 
@@ -161,11 +163,14 @@ Error: This argument has type "int -> int" which is less general than
 let needs_magic (magic : 'a 'b. 'a -> 'b) = (magic 5 : string)
 let _ = needs_magic (fun x -> x)
 [%%expect.error {|
-Line 1, characters 20-32:
-1 | let _ = needs_magic (fun x -> x)
+Line 2, characters 20-32:
+2 | let _ = needs_magic (fun x -> x)
                         ^^^^^^^^^^^^
 Error: This argument has type "'c. 'c -> 'c" which is less general than
          "'a 'b. 'a -> 'b"
+|}]
+[%%expect.type {|
+val needs_magic : ('a 'b. 'a -> 'b) -> string
 |}];;
 
 let with_id (f : ('a. 'a -> 'a) -> 'b) = f (fun x -> x)
@@ -216,6 +221,7 @@ type poly = ('a. 'a -> 'a) -> int * string
 
 let principal3 : poly option list = [ None; Some (fun x -> x 5, x "hello") ]
 [%%expect.type {|
+type poly = ('a. 'a -> 'a) -> int * string
 val principal3 : poly option list
 |}];;
 
@@ -248,6 +254,8 @@ let use_phantom_int (f : ('a. 'a phantom_int) -> int) = f 42
 let phantom_principal1 p f =
   if p then use_phantom_int f else f 42
 [%%expect.type {|
+type 'a phantom_int = int
+val use_phantom_int : (('a. int) -> int) -> int
 val phantom_principal1 : bool -> (('a. int) -> int) -> int
 |}];;
 
@@ -263,6 +271,7 @@ let phantom_principle3 =
   [ (Some (fun x -> x) : phantom_poly option);
     Some (fun y -> y) ]
 [%%expect.type {|
+type phantom_poly = ('a. int) -> int
 val phantom_principle3 : phantom_poly option list
 |}];;
 
@@ -278,18 +287,22 @@ type 'a arg = 'b
   constraint 'a = 'b -> 'c
 type really_poly = (('a. 'a -> 'a) -> string) arg
 [%%expect.error {|
-Line 1, characters 20-44:
-1 | type really_poly = (('a. 'a -> 'a) -> string) arg
+Line 3, characters 20-44:
+3 | type really_poly = (('a. 'a -> 'a) -> string) arg
                         ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type "('a. 'a -> 'a) -> string" should be an instance of type
          "'b -> 'c"
        The universal variable "'a" would escape its scope
+|}]
+[%%expect.type {|
+type 'a arg = 'b constraint 'a = 'b -> 'c
 |}];;
 
 (* Polymorphic parameters are (mostly) treated as invariant *)
 type p1 = ('a. 'a -> 'a) -> int
 type p2 = ('a 'b. 'a -> 'b) -> int
 [%%expect.type {|
+type p1 = ('a. 'a -> 'a) -> int
 type p2 = ('a 'b. 'a -> 'b) -> int
 |}];;
 
@@ -342,12 +355,16 @@ type p2 = ('a. 'a -> 'a) -> int
 
 let foo (x : p1) : p2 = x
 [%%expect.error {|
-Line 1, characters 24-25:
-1 | let foo (x : p1) : p2 = x
+Line 4, characters 24-25:
+4 | let foo (x : p1) : p2 = x
                             ^
 Error: The value "x" has type "p1" = "(bool -> bool) -> int"
        but an expression was expected of type "('a. 'a -> 'a) -> int"
        Type "bool" is not compatible with type "'a"
+|}]
+[%%expect.type {|
+type p1 = (bool -> bool) -> int
+type p2 = ('a. 'a -> 'a) -> int
 |}];;
 
 let foo x = (x : p1 :> p2)
@@ -422,5 +439,7 @@ let accept_poly_poly_var (g : 'a. ([< `A | `B ] as 'a) -> unit) = g `A
 
 let () = accept_poly_poly_var poly_poly_var
 [%%expect.type {|
+val poly_poly_var : [< `A | `B ] -> unit
+val accept_poly_poly_var : ('a. ([< `A | `B ] as 'a) -> unit) -> unit
 
 |}]

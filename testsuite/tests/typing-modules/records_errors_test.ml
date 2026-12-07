@@ -11,11 +11,11 @@ end = struct
             f1 : unit * unit * unit * string * unit * unit * unit}
 end;;
 [%%expect.error {|
-Lines 4-7, characters 6-3:
-4 | ......struct
-5 |   type t = {f0 : unit * unit * unit * float* unit * unit * unit;
-6 |             f1 : unit * unit * unit * string * unit * unit * unit}
-7 | end..
+Lines 6-9, characters 6-3:
+6 | ......struct
+7 |   type t = {f0 : unit * unit * unit * float* unit * unit * unit;
+8 |             f1 : unit * unit * unit * string * unit * unit * unit}
+9 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -55,6 +55,9 @@ Error: Signature mismatch:
        The type "unit * unit * unit * string * unit * unit * unit"
        is not equal to the type "unit * unit * unit * int * unit * unit * unit"
        Type "string" is not equal to type "int"
+|}]
+[%%expect.type {|
+
 |}];;
 
 
@@ -163,10 +166,10 @@ end = struct
   type t = {a : unit; b : unit; beta : unit; c : unit; d: unit}
 end
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = {a : unit; b : unit; beta : unit; c : unit; d: unit}
-5 | end
+Lines 5-7, characters 6-3:
+5 | ......struct
+6 |   type t = {a : unit; b : unit; beta : unit; c : unit; d: unit}
+7 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -179,6 +182,9 @@ Error: Signature mismatch:
        is not included in
          type t = { a : unit; b : unit; c : unit; d : unit; }
        An extra field, "beta", is provided in the first declaration.
+|}]
+[%%expect.type {|
+
 |}]
 
 
@@ -300,10 +306,10 @@ end = struct
   type t = { alpha:int; b:int; c:int; d:int; e:int }
 end
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = { alpha:int; b:int; c:int; d:int; e:int }
-5 | end
+Lines 5-7, characters 6-3:
+5 | ......struct
+6 |   type t = { alpha:int; b:int; c:int; d:int; e:int }
+7 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -317,6 +323,9 @@ Error: Signature mismatch:
          type t = { a : int; e : int; c : int; d : int; b : int; }
        1. Fields have different names, "alpha" and "a".
        2<->5. Fields "b" and "e" have been swapped.
+|}]
+[%%expect.type {|
+
 |}]
 
 
@@ -370,10 +379,10 @@ end = struct
   type t = A: { a:'a; b:'b; x:'x } -> t
 end
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = A: { a:'a; b:'b; x:'x } -> t
-5 | end
+Lines 8-10, characters 6-3:
+ 8 | ......struct
+ 9 |   type t = A: { a:'a; b:'b; x:'x } -> t
+10 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t = A : { a : 'a; b : 'b; x : 'x; } -> t end
@@ -392,6 +401,9 @@ Error: Signature mismatch:
        is not the same as:
          "x : 'a;"
        The type "'x" is not equal to the type "'a"
+|}]
+[%%expect.type {|
+
 |}]
 
 

@@ -10,6 +10,8 @@ let error: 'left 'right.
   <left:'left; right:'right> pair -> <left:'right; right:'left> pair =
   fun (x,y) -> (y,x)
 [%%expect.type {|
+
+type 'c pair = 'a * 'b constraint 'c = < left : 'a; right : 'b >
 val error :
   < left : 'left; right : 'right > pair ->
   < left : 'right; right : 'left > pair

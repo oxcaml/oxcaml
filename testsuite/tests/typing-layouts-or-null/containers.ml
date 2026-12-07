@@ -8,22 +8,26 @@ type t_any : any
 
 type should_fail = t_any array
 [%%expect.error {|
-Line 1, characters 19-24:
-1 | type should_fail = t_any array
+Line 6, characters 19-24:
+6 | type should_fail = t_any array
                        ^^^^^
 Error: This type "t_any" should be an instance of type "('a : any separable)"
        The layout of t_any is any
-         because of the definition of t_any at line 1, characters 0-16.
+         because of the definition of t_any at line 4, characters 0-16.
        But the layout of t_any must be a sublayout of any separable
          because it's the type argument to the array type.
+|}]
+[%%expect.type {|
+
+type t_any : any
 |}]
 
 type t_value_or_null : value_or_null
 
 type should_fail = t_value_or_null array
 [%%expect.error {|
-Line 1, characters 19-34:
-1 | type should_fail = t_value_or_null array
+Line 3, characters 19-34:
+3 | type should_fail = t_value_or_null array
                        ^^^^^^^^^^^^^^^
 Error: This type "t_value_or_null" should be an instance of type
          "('a : any separable)"
@@ -32,11 +36,15 @@ Error: This type "t_value_or_null" should be an instance of type
        But the layout of t_value_or_null must be a sublayout of any separable
          because it's the type argument to the array type.
 |}]
+[%%expect.type {|
+type t_value_or_null : value_or_null
+|}]
 
 type t_any_mod_separable : any mod separable
 
 type should_work = t_any_mod_separable array
 [%%expect.type {|
+type t_any_mod_separable : any separable
 type should_work = t_any_mod_separable array
 |}]
 
@@ -44,6 +52,7 @@ type t_value : value
 
 type should_work = t_value array
 [%%expect.type {|
+type t_value
 type should_work = t_value array
 |}]
 
@@ -93,8 +102,8 @@ type t_any : any
 
 type should_fail = t_any iarray
 [%%expect.error {|
-Line 1, characters 19-24:
-1 | type should_fail = t_any iarray
+Line 3, characters 19-24:
+3 | type should_fail = t_any iarray
                        ^^^^^
 Error: This type "t_any" should be an instance of type "('a : any separable)"
        The layout of t_any is any
@@ -102,13 +111,16 @@ Error: This type "t_any" should be an instance of type "('a : any separable)"
        But the layout of t_any must be a sublayout of any separable
          because it's the type argument to the array type.
 |}]
+[%%expect.type {|
+type t_any : any
+|}]
 
 type t_value_or_null : value_or_null
 
 type should_fail = t_value_or_null iarray
 [%%expect.error {|
-Line 1, characters 19-34:
-1 | type should_fail = t_value_or_null iarray
+Line 3, characters 19-34:
+3 | type should_fail = t_value_or_null iarray
                        ^^^^^^^^^^^^^^^
 Error: This type "t_value_or_null" should be an instance of type
          "('a : any separable)"
@@ -117,11 +129,15 @@ Error: This type "t_value_or_null" should be an instance of type
        But the layout of t_value_or_null must be a sublayout of any separable
          because it's the type argument to the array type.
 |}]
+[%%expect.type {|
+type t_value_or_null : value_or_null
+|}]
 
 type t_any_mod_separable : any mod separable
 
 type should_work = t_any_mod_separable iarray
 [%%expect.type {|
+type t_any_mod_separable : any separable
 type should_work = t_any_mod_separable iarray
 |}]
 
@@ -129,6 +145,7 @@ type t_value : value
 
 type should_work = t_value iarray
 [%%expect.type {|
+type t_value
 type should_work = t_value iarray
 |}]
 
@@ -178,6 +195,7 @@ type t_any : any
 
 type should_work = t_any list
 [%%expect.type {|
+type t_any : any
 type should_work = t_any list
 |}]
 
@@ -185,6 +203,7 @@ type t_value_or_null : value_or_null
 
 type should_work = t_value_or_null list
 [%%expect.type {|
+type t_value_or_null : value_or_null
 type should_work = t_value_or_null list
 |}]
 
@@ -192,6 +211,7 @@ type t_any_mod_separable : any mod separable
 
 type should_work = t_any_mod_separable list
 [%%expect.type {|
+type t_any_mod_separable : any separable
 type should_work = t_any_mod_separable list
 |}]
 
@@ -199,6 +219,7 @@ type t_value : value
 
 type should_work = t_value list
 [%%expect.type {|
+type t_value
 type should_work = t_value list
 |}]
 
@@ -218,6 +239,7 @@ type t_any : any
 
 type should_work = t_any option
 [%%expect.type {|
+type t_any : any
 type should_work = t_any option
 |}]
 
@@ -225,6 +247,7 @@ type t_value_or_null : value_or_null
 
 type should_work = t_value_or_null option
 [%%expect.type {|
+type t_value_or_null : value_or_null
 type should_work = t_value_or_null option
 |}]
 
@@ -232,6 +255,7 @@ type t_any_mod_separable : any mod separable
 
 type should_work = t_any_mod_separable option
 [%%expect.type {|
+type t_any_mod_separable : any separable
 type should_work = t_any_mod_separable option
 |}]
 
@@ -239,6 +263,7 @@ type t_value : value
 
 type should_work = t_value option
 [%%expect.type {|
+type t_value
 type should_work = t_value option
 |}]
 
@@ -246,6 +271,8 @@ let should_work_option1 = Some (This 3.4)
 let should_work_option2 = Some Null
 let should_work_option3 = None
 [%%expect.type {|
+val should_work_option1 : float or_null option
+val should_work_option2 : ('a : value_maybe_separable). 'a or_null option
 val should_work_option3 : ('a : any). 'a option
 |}]
 

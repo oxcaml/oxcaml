@@ -10,6 +10,8 @@ type t_void : void
 
 type t_void_in_value_prefix = A of t_void * string * float#
 [%%expect.type {|
+
+type t_void : void
 type t_void_in_value_prefix = A of t_void * string * float#
 |}]
 

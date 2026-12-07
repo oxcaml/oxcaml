@@ -34,17 +34,17 @@ module M_S = (M : S)
 type foo = ..
 ;;
 [%%expect.error {|
-Line 1, characters 0-13:
-1 | type foo = ..
-    ^^^^^^^^^^^^^
+Line 31, characters 0-13:
+31 | type foo = ..
+     ^^^^^^^^^^^^^
 Error: Illegal shadowing of included type "foo/2" by "foo/3".
-Line 1, characters 0-13:
-1 | type foo = ..
+Line 3, characters 0-13:
+3 | type foo = ..
     ^^^^^^^^^^^^^
   Type "foo/2" came from this include.
-Line 1, characters 12-23:
-1 | type bar += Bar1 of int
-                ^^^^^^^^^^^
+Line 14, characters 12-23:
+14 | type bar += Bar1 of int
+                 ^^^^^^^^^^^
   The extension constructor "Bar1" has no valid type if "foo/2" is shadowed.
 |}]
 
@@ -54,8 +54,8 @@ type bar = foo
 type bar += Bar of int
 ;;
 [%%expect.error {|
-Line 1, characters 0-22:
-1 | type bar += Bar of int
+Line 4, characters 0-22:
+4 | type bar += Bar of int
     ^^^^^^^^^^^^^^^^^^^^^^
 Error: Type definition "bar" is not extensible
 |}]
@@ -78,8 +78,8 @@ type 'a foo = ..
 type ('a, 'b) bar = 'a foo = ..
 ;;
 [%%expect.error {|
-Line 1, characters 0-31:
-1 | type ('a, 'b) bar = 'a foo = ..
+Line 4, characters 0-31:
+4 | type ('a, 'b) bar = 'a foo = ..
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This variant or record definition does not match that of type "'a foo"
        They have different arities.
@@ -91,8 +91,8 @@ type ('a, 'b) foo = ..
 type ('a, 'b) bar = ('a, 'a) foo = ..
 ;;
 [%%expect.error {|
-Line 1, characters 0-37:
-1 | type ('a, 'b) bar = ('a, 'a) foo = ..
+Line 4, characters 0-37:
+4 | type ('a, 'b) bar = ('a, 'a) foo = ..
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This variant or record definition does not match that of type
          "('a, 'a) foo/2"
@@ -114,9 +114,9 @@ module M_S = (M : S)
 type M_S.foo += Foo
 ;;
 [%%expect.error {|
-Line 1, characters 0-19:
-1 | type M_S.foo += Foo
-    ^^^^^^^^^^^^^^^^^^^
+Line 10, characters 0-19:
+10 | type M_S.foo += Foo
+     ^^^^^^^^^^^^^^^^^^^
 Error: Type definition "M_S.foo" is not extensible
 |}]
 
@@ -131,8 +131,8 @@ module type S = sig type foo = .. end
 module M_S = (M : S)
 ;;
 [%%expect.error {|
-Line 1, characters 14-15:
-1 | module M_S = (M : S)
+Line 7, characters 14-15:
+7 | module M_S = (M : S)
                   ^
 Error: Signature mismatch:
        Modules do not match: sig type foo = M.foo end is not included in S
@@ -157,9 +157,9 @@ module M_S = (M : S)
 type M_S.foo += Foo
 ;;
 [%%expect.error {|
-Line 1, characters 16-19:
-1 | type M_S.foo += Foo
-                    ^^^
+Line 10, characters 16-19:
+10 | type M_S.foo += Foo
+                     ^^^
 Error: Cannot extend private type definition M_S.foo
 |}]
 
@@ -174,8 +174,8 @@ module type S = sig type foo = .. end
 module M_S = (M : S)
 ;;
 [%%expect.error {|
-Line 1, characters 14-15:
-1 | module M_S = (M : S)
+Line 7, characters 14-15:
+7 | module M_S = (M : S)
                   ^
 Error: Signature mismatch:
        Modules do not match:
@@ -201,8 +201,8 @@ module type S = sig type 'a foo = .. type 'a bar = 'a foo = .. end
 module M_S = (M : S)
 ;;
 [%%expect.error {|
-Line 1, characters 14-15:
-1 | module M_S = (M : S)
+Line 7, characters 14-15:
+7 | module M_S = (M : S)
                   ^
 Error: Signature mismatch:
        Modules do not match:
@@ -227,8 +227,8 @@ type exn += private Foobar
 let _ = raise Foobar
 ;;
 [%%expect.error {|
-Line 1, characters 14-20:
-1 | let _ = raise Foobar
+Line 7, characters 14-20:
+7 | let _ = raise Foobar
                   ^^^^^^
 Error: Cannot use private constructor "Foobar" to create values of type "exn"
 |}]
@@ -241,8 +241,8 @@ type foo += Foo
 let f = function Foo -> ()
 ;;
 [%%expect.warn {|
-Line 1, characters 8-26:
-1 | let f = function Foo -> ()
+Line 3, characters 8-26:
+3 | let f = function Foo -> ()
             ^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched:
@@ -279,8 +279,8 @@ type t += IPair : (int * int) -> t ;;
 
 let f = function IPair (i, j) -> Format.sprintf "(%d, %d)" i j ;;
 [%%expect.warn {|
-Line 1, characters 8-62:
-1 | let f = function IPair (i, j) -> Format.sprintf "(%d, %d)" i j ;;
+Line 4, characters 8-62:
+4 | let f = function IPair (i, j) -> Format.sprintf "(%d, %d)" i j ;;
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched:

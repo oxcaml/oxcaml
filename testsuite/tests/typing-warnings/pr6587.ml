@@ -10,6 +10,7 @@ module A: sig val f: fpclass -> fpclass end =
     let f _ = FP_normal
   end;;
 [%%expect.type {|
+
 module A : sig val f : fpclass -> fpclass end
 |}]
 

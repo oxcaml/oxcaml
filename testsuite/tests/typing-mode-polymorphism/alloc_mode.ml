@@ -12,6 +12,7 @@
 
 type 'a myref = { mutable i : 'a }
 [%%expect.type {|
+
 type 'a myref = { mutable i : 'a; }
 |}]
 
@@ -119,6 +120,8 @@ let use_yield (_ @ yielding) = ()
 let use_unyielding (_ @ unyielding) = ()
 let id x = x
 [%%expect.type {|
+val use_yield : 'a @ [> yielding] -> unit @ 'm
+val use_unyielding : 'a @ [< unyielding] -> unit @ 'm
 val id : 'a @ [< 'm] -> 'a @ [> 'm]
 |}]
 
@@ -185,5 +188,6 @@ val forward_yielding :
 external revapply : 'a -> ('a -> 'b) -> 'b = "%revapply"
 let pipe = revapply
 [%%expect.type {|
+external revapply : 'a -> ('a -> 'b) -> 'b = "%revapply"
 val pipe : 'a -> ('a -> 'b) -> 'b
 |}]

@@ -8,5 +8,6 @@
    experimental layout under a product. *)
 type t : void & value
 [%%expect.type {|
+
 type t : void & value
 |}]

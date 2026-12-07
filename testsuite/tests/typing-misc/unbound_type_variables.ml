@@ -5,10 +5,13 @@
 
 type synonym = 'a -> 'a
 [%%expect.error {|
-Line 1, characters 15-17:
-1 | type synonym = 'a -> 'a
+Line 3, characters 15-17:
+3 | type synonym = 'a -> 'a
                    ^^
 Error: The type variable "'a" is unbound in this type declaration.
+|}]
+[%%expect.type {|
+
 |}]
 
 type record = { contents: 'a }
@@ -48,8 +51,11 @@ Error: The type variable "'b" is unbound in this type declaration.
 type extensible = ..
 type extensible += Extension of 'a
 [%%expect.error {|
-Line 1, characters 32-34:
-1 | type extensible += Extension of 'a
+Line 2, characters 32-34:
+2 | type extensible += Extension of 'a
                                     ^^
 Error: The type variable "'a" is unbound in this type declaration.
+|}]
+[%%expect.type {|
+type extensible = ..
 |}]

@@ -6,21 +6,21 @@
 [@@@oxpect.stop_after "typing"]
 
 open Stdlib_stable
+
+type ('a : any) t = { fst : 'a; mutable snd : 'a }
 [%%expect.error {|
-Line 1, characters 5-18:
-1 | open Stdlib_stable
+Line 3, characters 5-18:
+3 | open Stdlib_stable
          ^^^^^^^^^^^^^
 Error: Unbound module "Stdlib_stable"
 |}]
-
-type ('a : any) t = { fst : 'a; mutable snd : 'a }
 
 let fst t = t.fst
 
 let fst (type a : any) (t : a t) = t.fst
 [%%expect.error {|
-Line 1, characters 35-40:
-1 | let fst (type a : any) (t : a t) = t.fst
+Line 3, characters 35-40:
+3 | let fst (type a : any) (t : a t) = t.fst
                                        ^^^^^
 Error: Record element types must have a representable layout.
        The layout of a is any
@@ -86,9 +86,9 @@ let test_via_index =
   let idx = ((.snd) : (('a : bits64) t, 'a) idx_mut) |> Sys.opaque_identity in
   Idx_mut.get test_block idx |> box_int64
 [%%expect.error {|
-Line 4, characters 2-9:
-4 |   Idx_mut.get test_block idx |> box_int64
-      ^^^^^^^
+Line 56, characters 2-9:
+56 |   Idx_mut.get test_block idx |> box_int64
+       ^^^^^^^
 Error: Unbound module "Idx_mut"
 |}]
 
@@ -103,8 +103,8 @@ let test_set_via_index =
   Idx_mut.set t idx #42L;
   Idx_mut.get t idx |> box_int64
 [%%expect.error {|
-Line 4, characters 2-9:
-4 |   Idx_mut.set t idx #42L;
+Line 9, characters 2-9:
+9 |   Idx_mut.set t idx #42L;
       ^^^^^^^
 Error: Unbound module "Idx_mut"
 |}]
@@ -130,9 +130,9 @@ let test_nested_via_index =
   in
   Idx_mut.get test_nested_block idx |> box_int64
 [%%expect.error {|
-Line 6, characters 2-9:
-6 |   Idx_mut.get test_nested_block idx |> box_int64
-      ^^^^^^^
+Line 20, characters 2-9:
+20 |   Idx_mut.get test_nested_block idx |> box_int64
+       ^^^^^^^
 Error: Unbound module "Idx_mut"
 |}]
 
@@ -161,31 +161,30 @@ let test_secret_float =
 
 type a : any
 type t = { t : a } [@@unboxed]
-[%%expect.error {|
-Line 1, characters 0-30:
-1 | type t = { t : a } [@@unboxed]
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "t/2" by "t/3".
-Line 1, characters 0-50:
-1 | type ('a : any) t = { fst : 'a; mutable snd : 'a }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Type "t/2" came from this include.
-Line 1, characters 4-7:
-1 | let fst (type a : bits64) (t : a t) =
-        ^^^
-  The value "fst" has no valid type if "t/2" is shadowed.
-|}]
 let f { t } = t
 [%%expect.error {|
-Line 1, characters 6-11:
-1 | let f { t } = t
-          ^^^^^
+Line 24, characters 6-11:
+24 | let f { t } = t
+           ^^^^^
 Error: This expression has type "('a : '_representable_layout_1)"
        but an expression was expected of type "t"
        The layout of t is any
-         because of the definition of t at line 1, characters 0-30.
+         because of the definition of t at line 23, characters 0-30.
        But the layout of t must be representable
          because it's the record type used in a projection.
+
+Line 23, characters 0-30:
+23 | type t = { t : a } [@@unboxed]
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Illegal shadowing of included type "t/2" by "t/3".
+Line 5, characters 0-50:
+5 | type ('a : any) t = { fst : 'a; mutable snd : 'a }
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Type "t/2" came from this include.
+Line 12, characters 4-7:
+12 | let fst (type a : bits64) (t : a t) =
+         ^^^
+  The value "fst" has no valid type if "t/2" is shadowed.
 |}]
 
 type ('a : any) t = { t : 'a } [@@unboxed]
@@ -213,12 +212,12 @@ type t = { a : a }
 
 let f { a } = ()
 [%%expect.error {|
-Line 1, characters 6-11:
-1 | let f { a } = ()
-          ^^^^^
+Line 24, characters 6-11:
+24 | let f { a } = ()
+           ^^^^^
 Error: Record element types must have a representable layout.
        The layout of a is any
-         because of the definition of a at line 1, characters 0-12.
+         because of the definition of a at line 21, characters 0-12.
        But the layout of a must be representable
          because it's the type of a field in a record being projected from.
 |}]
@@ -230,7 +229,7 @@ Line 1, characters 10-11:
               ^
 Error: Record element types must have a representable layout.
        The layout of a is any
-         because of the definition of a at line 1, characters 0-12.
+         because of the definition of a at line 21, characters 0-12.
        But the layout of a must be representable
          because it's the type of a field in a record type into which a
          block index (idx_imm or idx_mut) is being created.
@@ -243,7 +242,7 @@ Line 1, characters 23-35:
                            ^^^^^^^^^^^^
 Error: Values of fields must be representable.
        The layout of a is any
-         because of the definition of a at line 1, characters 0-12.
+         because of the definition of a at line 21, characters 0-12.
        But the layout of a must be representable
          because it's the type of a field involved in a functional update.
 |}]
@@ -255,7 +254,7 @@ Line 1, characters 14-26:
                   ^^^^^^^^^^^^
 Error: Values of fields must be representable.
        The layout of a is any
-         because of the definition of a at line 1, characters 0-12.
+         because of the definition of a at line 21, characters 0-12.
        But the layout of a must be representable
          because it's the type of a field being assigned a value.
 |}]
@@ -268,12 +267,12 @@ type t = { a : a }
 
 let f { a } = ()
 [%%expect.error {|
-Line 1, characters 6-11:
-1 | let f { a } = ()
+Line 5, characters 6-11:
+5 | let f { a } = ()
           ^^^^^
 Error: Record element types must have a representable layout.
        The kind of a/2 is k
-         because of the definition of a at line 1, characters 0-10.
+         because of the definition of a at line 2, characters 0-10.
        But the kind of a/2 must be representable
          because it's the type of a field in a record being projected from.
 |}]
@@ -285,7 +284,7 @@ Line 1, characters 10-11:
               ^
 Error: Record element types must have a representable layout.
        The kind of a/2 is k
-         because of the definition of a at line 1, characters 0-10.
+         because of the definition of a at line 2, characters 0-10.
        But the kind of a/2 must be representable
          because it's the type of a field in a record type into which a
          block index (idx_imm or idx_mut) is being created.
@@ -298,7 +297,7 @@ Line 1, characters 23-35:
                            ^^^^^^^^^^^^
 Error: Values of fields must be representable.
        The kind of a is k
-         because of the definition of a at line 1, characters 0-10.
+         because of the definition of a at line 2, characters 0-10.
        But the kind of a must be representable
          because it's the type of a field involved in a functional update.
 |}]
@@ -310,7 +309,7 @@ Line 1, characters 14-26:
                   ^^^^^^^^^^^^
 Error: Values of fields must be representable.
        The kind of a is k
-         because of the definition of a at line 1, characters 0-10.
+         because of the definition of a at line 2, characters 0-10.
        But the kind of a must be representable
          because it's the type of a field being assigned a value.
 |}]
@@ -347,6 +346,7 @@ module Substitution_mismatch_with_abstract_kinds : sig
 end with kind_ k := float64 and type a := float# = struct
   type t = { a : float# }
 end
+let f c { M.a = a } = if c then a else #0.
 [%%expect.error {|
 Lines 5-7, characters 51-3:
 5 | ...................................................struct
@@ -363,11 +363,9 @@ Error: Signature mismatch:
          type t = { a : float#; }
        Their internal representations differ:
        the first declaration has a fixed representation while the other varies.
-|}]
-let f c { M.a = a } = if c then a else #0.
-[%%expect.error {|
-Line 1, characters 10-11:
-1 | let f c { M.a = a } = if c then a else #0.
+
+Line 8, characters 10-11:
+8 | let f c { M.a = a } = if c then a else #0.
               ^
 Error: Unbound module "M"
 |}]
@@ -454,9 +452,9 @@ let project_int_via_index (t : _ t2) =
   let idx = ((.i) : (('a : any) t2, int) idx_imm) in
   Idx_imm.get t idx
 [%%expect.error {|
-Line 3, characters 2-9:
-3 |   Idx_imm.get t idx
-      ^^^^^^^
+Line 11, characters 2-9:
+11 |   Idx_imm.get t idx
+       ^^^^^^^
 Error: Unbound module "Idx_imm"
 |}]
 
@@ -488,9 +486,9 @@ let f (r : 'a fu) = { r with a = "hi" }
 (* The original record isn't representable *)
 let bad (type a : any) (r : a fu) = { r with a = "hi" }
 [%%expect.error {|
-Line 1, characters 38-39:
-1 | let bad (type a : any) (r : a fu) = { r with a = "hi" }
-                                          ^
+Line 24, characters 38-39:
+24 | let bad (type a : any) (r : a fu) = { r with a = "hi" }
+                                           ^
 Error: Record element types must have a representable layout.
        The layout of a is any
          because of the annotation on the abstract type declaration for a.

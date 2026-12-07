@@ -6,10 +6,13 @@
 
 type t : value non_pointerrrrr
 [%%expect.error {|
-Line 1, characters 15-30:
-1 | type t : value non_pointerrrrr
+Line 3, characters 15-30:
+3 | type t : value non_pointerrrrr
                    ^^^^^^^^^^^^^^^
 Error: Unknown kind modifier non_pointerrrrr
+|}]
+[%%expect.type {|
+
 |}]
 
 type t : non_pointer value

@@ -29,8 +29,8 @@ module Width = struct
   module G(F:F)(X:functor() -> S1) = F(X)
 end
 [%%expect.error {|
-Line 24, characters 37-41:
-24 |   module G(F:F)(X:functor() -> S1) = F(X)
+Line 26, characters 37-41:
+26 |   module G(F:F)(X:functor() -> S1) = F(X)
                                           ^^^^
 Error: Modules do not match: functor () -> S1 is not included in
        sig
@@ -53,6 +53,9 @@ Error: Modules do not match: functor () -> S1 is not included in
      This module should not be a functor, a structure was expected.
      Moreover, the type of the functor body is incompatible with the expected
      module type.
+|}]
+[%%expect.type {|
+
 |}]
 
 module Depth = struct

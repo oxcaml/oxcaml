@@ -10,6 +10,8 @@
 let use_portable (_ : (_ : value & value) @ portable) = ()
 let use_uncontended (_ : (_ : value & value) @ uncontended) = ()
 [%%expect.type {|
+
+val use_portable : ('a : value & value). 'a @ portable -> unit
 val use_uncontended : ('a : value & value). 'a -> unit
 |}]
 

@@ -5,6 +5,7 @@
 
 type (_,_) eq = Refl : ('a,'a) eq;;
 [%%expect.type {|
+
 type (_, _) eq = Refl : ('a, 'a) eq
 |}]
 

@@ -69,9 +69,9 @@ let foo (x : (int -> int) portable @ nonportable) = use_portable x
 
 let foo (x : int ref portable @ contended) = use_uncontended x
 [%%expect.error {|
-Line 1, characters 61-62:
-1 | let foo (x : int ref portable @ contended) = use_uncontended x
-                                                                 ^
+Line 67, characters 61-62:
+67 | let foo (x : int ref portable @ contended) = use_uncontended x
+                                                                  ^
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
 
@@ -80,8 +80,8 @@ let foo (x : (int -> int) portable @ nonportable) = use_portable x
 
 let foo (x : int ref portable @ contended) = use_uncontended x
 [%%expect.error {|
-Line 1, characters 61-62:
-1 | let foo (x : int ref portable @ contended) = use_uncontended x
+Line 4, characters 61-62:
+4 | let foo (x : int ref portable @ contended) = use_uncontended x
                                                                  ^
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
@@ -91,8 +91,8 @@ let foo (x : (int -> int) portable @ nonportable) = use_portable x
 
 let foo (x : int ref portable @ contended) = use_uncontended x
 [%%expect.error {|
-Line 1, characters 61-62:
-1 | let foo (x : int ref portable @ contended) = use_uncontended x
+Line 4, characters 61-62:
+4 | let foo (x : int ref portable @ contended) = use_uncontended x
                                                                  ^
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
@@ -102,8 +102,8 @@ let foo (x : (int -> int) portable @ nonportable) = use_portable x
 
 let foo (x : int ref portable @ contended) = use_uncontended x
 [%%expect.error {|
-Line 1, characters 61-62:
-1 | let foo (x : int ref portable @ contended) = use_uncontended x
+Line 4, characters 61-62:
+4 | let foo (x : int ref portable @ contended) = use_uncontended x
                                                                  ^
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
@@ -124,16 +124,16 @@ type t2 = (int -> int) t require_portable_vv
 type 'a t : value & value mod portable =
   #{ x : 'a portable; y : 'a @@ portable }
 [%%expect.error {|
-Lines 1-2, characters 0-42:
-1 | type 'a t : value & value mod portable =
-2 |   #{ x : 'a portable; y : 'a @@ portable }
+Lines 12-13, characters 0-42:
+12 | type 'a t : value & value mod portable =
+13 |   #{ x : 'a portable; y : 'a @@ portable }
 Error: Illegal shadowing of included type "t/2" by "t/3".
 Lines 1-2, characters 0-45:
 1 | type 'a t : value & value mod portable =
 2 |   #{ x : 'a @@ portable; y : 'a @@ portable }
   Type "t/2" came from this include.
-Line 1, characters 4-5:
-1 | let f (x : (int -> int) t @ nonportable) = use_portable_vv x
+Line 4, characters 4-5:
+4 | let f (x : (int -> int) t @ nonportable) = use_portable_vv x
         ^
   The value "f" has no valid type if "t/2" is shadowed.
 |}]
@@ -146,9 +146,9 @@ type 'a t : value & value mod portable =
 
 (* CR layouts: The formatting on this error message should be fixed. *)
 [%%expect.error {|
-Lines 1-2, characters 0-43:
-1 | type 'a t : value & value mod portable =
-2 |   #{ x : 'a contended; y : 'a @@ portable }
+Lines 4-5, characters 0-43:
+4 | type 'a t : value & value mod portable =
+5 |   #{ x : 'a contended; y : 'a @@ portable }
 Error: This type definition does not satisfy its kind annotation
          value mod portable & value mod portable,
        because 'a is not mod portable.

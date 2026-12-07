@@ -57,12 +57,12 @@ module type Bad = sig
   val f : ('a : k mod separable). 'a a -> 'a b
 end
 [%%expect.error {|
-Line 5, characters 10-46:
-5 |   val f : ('a : k mod separable). 'a a -> 'a b
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 53, characters 10-46:
+53 |   val f : ('a : k mod separable). 'a a -> 'a b
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The universal type variable 'a was declared to have kind k separable.
        But it was inferred to have kind k non_float
-         because of the definition of a at line 3, characters 2-28.
+         because of the definition of a at line 51, characters 2-28.
 |}]
 
 (* Substitution *)
@@ -111,22 +111,22 @@ end
 
 (* Scannable axes accumulate through a chain of kind aliases. *)
 kind_ k
-[%%expect.error {|
-Line 1, characters 0-7:
-1 | kind_ k
-    ^^^^^^^
-Error: Illegal shadowing of included kind "k/2" by "k/3".
-Line 1, characters 0-7:
-1 | kind_ k
-    ^^^^^^^
-  Kind "k/2" came from this include.
-Line 1, characters 0-22:
-1 | type t : k non_pointer
-    ^^^^^^^^^^^^^^^^^^^^^^
-  The type "t" has no valid kind if "k/2" is shadowed.
-|}]
 kind_ k2 = k mod separable
 kind_ k3 = k2 mod non_null
+[%%expect.error {|
+Line 45, characters 0-7:
+45 | kind_ k
+     ^^^^^^^
+Error: Illegal shadowing of included kind "k/2" by "k/3".
+Line 13, characters 0-7:
+13 | kind_ k
+     ^^^^^^^
+  Kind "k/2" came from this include.
+Line 14, characters 0-22:
+14 | type t : k non_pointer
+     ^^^^^^^^^^^^^^^^^^^^^^
+  The type "t" has no valid kind if "k/2" is shadowed.
+|}]
 
 (* Two Kconstrs with the same path but different sa are incomparable on an
    abstract kind: neither [k mod non_null] nor [k mod separable] refines the
@@ -137,12 +137,12 @@ module type Incompatible = sig
   val f : ('a : k mod separable). 'a a -> 'a a
 end
 [%%expect.error {|
-Line 3, characters 10-46:
-3 |   val f : ('a : k mod separable). 'a a -> 'a a
+Line 4, characters 10-46:
+4 |   val f : ('a : k mod separable). 'a a -> 'a a
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The universal type variable 'a was declared to have kind k separable.
        But it was inferred to have kind k separable non_null
-         because of the definition of a at line 2, characters 2-30.
+         because of the definition of a at line 3, characters 2-30.
 |}]
 
 (* Recursive jkind cycle reporting *)

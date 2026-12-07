@@ -5,6 +5,7 @@
 
 type t = int8x16;;
 [%%expect.type {|
+
 type t = int8x16
 |}];;
 
@@ -81,6 +82,7 @@ type t = mask#
 type t_mask : mask
 type ('a : mask) id = 'a;;
 [%%expect.type {|
+type t_mask : mask
 type ('a : mask) id = 'a
 |}];;
 

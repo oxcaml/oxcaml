@@ -14,6 +14,7 @@ let (a, b) =
   let b = use_id 2 in
   (a, b)
 [%%expect.type {|
+
 val a : int
 val b : int
 |}]

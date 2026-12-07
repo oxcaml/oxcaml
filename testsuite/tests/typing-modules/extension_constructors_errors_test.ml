@@ -7,8 +7,8 @@ type t = ..;;
 
 module M : sig type t += E | F end = struct type t += E | F of int end;;
 [%%expect.error {|
-Line 1, characters 37-70:
-1 | module M : sig type t += E | F end = struct type t += E | F of int end;;
+Line 5, characters 37-70:
+5 | module M : sig type t += E | F end = struct type t += E | F of int end;;
                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match:
@@ -24,6 +24,10 @@ Error: Signature mismatch:
        is not the same as:
          "F"
        They have different arities.
+|}]
+[%%expect.type {|
+
+type t = ..
 |}];;
 
 module M1 : sig type t += A end = struct type t += private A end;;

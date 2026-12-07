@@ -10,6 +10,7 @@ module type S = sig
   val bar : layout_ x y. ('a : x) ('b : y). ('a * 'b) -> unit
 end
 [%%expect.type {|
+
 module type S =
   sig val poly_ foo : 'a -> 'b val poly_ bar : 'a * 'b -> unit end
 |}]
@@ -597,6 +598,7 @@ module type S = sig
   val poly_ baz8 : 'a -> 'b -> 'c value_list -> #('a * 'b * 'c)
 end
 [%%expect.type {|
+type 'a value_list = 'a list
 module type S =
   sig val poly_ baz8 : 'c. 'a -> 'b -> 'c value_list -> #('a * 'b * 'c) end
 |}]
@@ -666,6 +668,9 @@ module type T = sig
   val poly_ f : ((module A) as 'a) -> ((module B) as 'a) -> 'b
 end
 [%%expect.type {|
+
+module type A = sig val x : int end
+module type B = sig val x : int end
 module type T = sig val poly_ f : (module B) -> (module B) -> 'b end
 |}]
 
@@ -675,8 +680,11 @@ module type Class = module type of struct
   class c = let poly_ id x = x in object end
 end
 [%%expect.error {|
-Line 2, characters 12-30:
-2 |   class c = let poly_ id x = x in object end
+Line 4, characters 12-30:
+4 |   class c = let poly_ id x = x in object end
                 ^^^^^^^^^^^^^^^^^^
 Error: Defining layout-polymorphic values is not yet supported in classes.
+|}]
+[%%expect.type {|
+
 |}]

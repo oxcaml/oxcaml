@@ -9,6 +9,7 @@ module type S = sig
   val x : t
 end
 [%%expect.type {|
+
 module type S = sig type t val x : t end
 |}]
 

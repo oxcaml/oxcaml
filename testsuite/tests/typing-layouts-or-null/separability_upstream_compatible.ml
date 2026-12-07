@@ -12,13 +12,15 @@ type 'a non_float : value mod non_float
 
 type packed = P : 'a non_float -> packed [@@unboxed]
 [%%expect.warn {|
-Line 1, characters 0-52:
-1 | type packed = P : 'a non_float -> packed [@@unboxed]
+Line 9, characters 0-52:
+9 | type packed = P : 'a non_float -> packed [@@unboxed]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 187 [incompatible-with-upstream]: This type relies on OxCaml's extended separability checking
   and would not be accepted by upstream OCaml.
 |}]
 [%%expect.type {|
+
+type 'a non_float : value non_float
 type packed = P : 'a non_float -> packed [@@unboxed]
 |}]
 
@@ -44,6 +46,7 @@ type 'a immediate : immediate
 
 type packed = P : 'a immediate -> packed [@@unboxed]
 [%%expect.type {|
+type 'a immediate : immediate
 type packed = P : 'a immediate -> packed [@@unboxed]
 |}]
 
@@ -74,6 +77,7 @@ type 'a void_with_bound : void with string
 type packed_void_with_bound =
     P : 'a void_with_bound -> packed_void_with_bound [@@unboxed]
 [%%expect.type {|
+type 'a void_with_bound : void
 type packed_void_with_bound =
     P : 'a void_with_bound -> packed_void_with_bound [@@unboxed]
 |}]

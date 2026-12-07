@@ -10,6 +10,7 @@ end = struct
   type 'a t = 'a constraint 'a = int
 end
 [%%expect.type {|
+
 module M : sig type 'a t : immediate constraint 'a = int end
 |}]
 

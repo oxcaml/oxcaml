@@ -9,11 +9,15 @@ class x = object(self: <x:int; ..>)
         inherit t
 end
 [%%expect.error {|
-Line 2, characters 8-17:
-2 |         inherit t
+Line 6, characters 8-17:
+6 |         inherit t
             ^^^^^^^^^
 Error: The method "x" has type "int" but is expected to have type "float"
        Type "int" is not compatible with type "float"
+|}]
+[%%expect.type {|
+
+class virtual t : object method virtual x : float end
 |}]
 
 let x =

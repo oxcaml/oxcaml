@@ -12,10 +12,13 @@
 
 type 'a t = 'a expr
 [%%expect.error {|
-Line 1, characters 15-19:
-1 | type 'a t = 'a expr
-                   ^^^^
+Line 10, characters 15-19:
+10 | type 'a t = 'a expr
+                    ^^^^
 Error: Unbound type constructor "expr"
+|}]
+[%%expect.type {|
+
 |}];;
 
 type 'a t = 'a eval

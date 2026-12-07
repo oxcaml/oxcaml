@@ -18,13 +18,18 @@ let f xs : (int list * int list) = partition_map (fun x -> if x then `Left ()
 else `Right ()) xs
 ;;
 [%%expect.error {|
-Line 1, characters 69-77:
-1 | let f xs : (int list * int list) = partition_map (fun x -> if x then `Left ()
-                                                                         ^^^^^^^^
+Line 14, characters 69-77:
+14 | let f xs : (int list * int list) = partition_map (fun x -> if x then `Left ()
+                                                                          ^^^^^^^^
 Error: This constructor has type "[> `Left of unit ]"
        but an expression was expected of type
          "[< `Left of int | `Right of int ]"
        Types for tag "`Left" are incompatible
+|}]
+[%%expect.type {|
+
+val partition_map :
+  ('a -> [< `Left of 'b | `Right of 'c ]) -> 'a list -> 'b list * 'c list
 |}]
 
 module M : sig

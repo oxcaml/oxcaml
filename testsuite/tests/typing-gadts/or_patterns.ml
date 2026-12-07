@@ -14,9 +14,9 @@ let trivial t =
   | BoolLit -> ()
 ;;
 [%%expect.error {|
-Line 4, characters 4-11:
-4 |   | BoolLit -> ()
-        ^^^^^^^
+Line 11, characters 4-11:
+11 |   | BoolLit -> ()
+         ^^^^^^^
 Error: This pattern matches values of type "bool t"
        but a pattern was expected which matches values of type "int t"
        Type "bool" is not compatible with type "int"
@@ -34,9 +34,9 @@ let trivial_merged t =
   | BoolLit -> ()
 ;;
 [%%expect.error {|
-Line 4, characters 4-11:
-4 |   | BoolLit -> ()
-        ^^^^^^^
+Line 10, characters 4-11:
+10 |   | BoolLit -> ()
+         ^^^^^^^
 Error: This pattern matches values of type "bool t"
        but a pattern was expected which matches values of type "int t"
        Type "bool" is not compatible with type "int"
@@ -60,9 +60,9 @@ let trivial_merged_annotated_under_tuple2 (type a) (tt : a t * a t) =
   | _ -> ()
 ;;
 [%%expect.error {|
-Line 3, characters 22-29:
-3 |   | IntLit, (IntLit | BoolLit) -> ()
-                          ^^^^^^^
+Line 15, characters 22-29:
+15 |   | IntLit, (IntLit | BoolLit) -> ()
+                           ^^^^^^^
 Error: This pattern matches values of type "bool t"
        but a pattern was expected which matches values of type "a t"
        Type "bool" is not compatible with type "a" = "int"
@@ -91,9 +91,9 @@ let simple t a =
   | _, _ -> ()
 ;;
 [%%expect.error {|
-Line 4, characters 4-11:
-4 |   | BoolLit, true -> ()
-        ^^^^^^^
+Line 20, characters 4-11:
+20 |   | BoolLit, true -> ()
+         ^^^^^^^
 Error: This pattern matches values of type "bool t"
        but a pattern was expected which matches values of type "int t"
        Type "bool" is not compatible with type "int"
@@ -113,9 +113,9 @@ let simple_merged t a =
   | _, _ -> ()
 ;;
 [%%expect.error {|
-Line 4, characters 4-11:
-4 |   | BoolLit, true -> ()
-        ^^^^^^^
+Line 11, characters 4-11:
+11 |   | BoolLit, true -> ()
+         ^^^^^^^
 Error: This pattern matches values of type "bool t"
        but a pattern was expected which matches values of type "int t"
        Type "bool" is not compatible with type "int"
@@ -174,9 +174,9 @@ let simple_merged_annotated_return (type a) (t : a t) (a : a) =
   | _, _ -> ()
 ;;
 [%%expect.error {|
-Line 3, characters 18-19:
-3 |   | IntLit, (3 as x)
-                      ^
+Line 17, characters 18-19:
+17 |   | IntLit, (3 as x)
+                       ^
 Error: This pattern matches values of type "int"
        This instance of "int" is ambiguous:
        it would escape the scope of its equation
@@ -280,9 +280,9 @@ let noop t a =
   | BoolLit, x -> x
 ;;
 [%%expect.error {|
-Line 4, characters 4-11:
-4 |   | BoolLit, x -> x
-        ^^^^^^^
+Line 96, characters 4-11:
+96 |   | BoolLit, x -> x
+         ^^^^^^^
 Error: This pattern matches values of type "bool t"
        but a pattern was expected which matches values of type "int t"
        Type "bool" is not compatible with type "int"
@@ -300,9 +300,9 @@ let noop_merged t a =
   | BoolLit, x -> x
 ;;
 [%%expect.error {|
-Line 4, characters 4-11:
-4 |   | BoolLit, x -> x
-        ^^^^^^^
+Line 10, characters 4-11:
+10 |   | BoolLit, x -> x
+         ^^^^^^^
 Error: This pattern matches values of type "bool t"
        but a pattern was expected which matches values of type "int t"
        Type "bool" is not compatible with type "int"
@@ -326,9 +326,9 @@ let trivial2 t2 =
   | Bool _ -> ()
 ;;
 [%%expect.error {|
-Line 4, characters 4-10:
-4 |   | Bool _ -> ()
-        ^^^^^^
+Line 16, characters 4-10:
+16 |   | Bool _ -> ()
+         ^^^^^^
 Error: This pattern matches values of type "bool t2"
        but a pattern was expected which matches values of type "int t2"
        Type "bool" is not compatible with type "int"
@@ -346,9 +346,9 @@ let trivial2_merged t2 =
   | Bool _ -> ()
 ;;
 [%%expect.error {|
-Line 4, characters 4-10:
-4 |   | Bool _ -> ()
-        ^^^^^^
+Line 10, characters 4-10:
+10 |   | Bool _ -> ()
+         ^^^^^^
 Error: This pattern matches values of type "bool t2"
        but a pattern was expected which matches values of type "int t2"
        Type "bool" is not compatible with type "int"
@@ -367,9 +367,9 @@ let extract t2 =
   | Bool _ -> x
 ;;
 [%%expect.error {|
-Line 4, characters 4-10:
-4 |   | Bool _ -> x
-        ^^^^^^
+Line 11, characters 4-10:
+11 |   | Bool _ -> x
+         ^^^^^^
 Error: This pattern matches values of type "bool t2"
        but a pattern was expected which matches values of type "int t2"
        Type "bool" is not compatible with type "int"
@@ -387,9 +387,9 @@ let extract_merged t2 =
   | Bool x -> x
 ;;
 [%%expect.error {|
-Line 4, characters 4-10:
-4 |   | Bool x -> x
-        ^^^^^^
+Line 10, characters 4-10:
+10 |   | Bool x -> x
+         ^^^^^^
 Error: This pattern matches values of type "bool t2"
        but a pattern was expected which matches values of type "int t2"
        Type "bool" is not compatible with type "int"
@@ -420,9 +420,9 @@ let extract_merged_too_lightly_annotated (type a) (t2 : a t2) : a =
   | Bool x -> x
 ;;
 [%%expect.error {|
-Lines 3-4, characters 4-10:
-3 | ....Int (x : a)
-4 |   | Bool x.....
+Lines 9-10, characters 4-10:
+ 9 | ....Int (x : a)
+10 |   | Bool x.....
 Error: The variable "x" on the left-hand side of this or-pattern has type "
        a" but on the right-hand side it has type "bool"
 |}]
@@ -445,9 +445,9 @@ let rambiguity (type a) (t2 : a t2) =
   | Bool ((_ : a) as x) -> x
 ;;
 [%%expect.error {|
-Lines 3-4, characters 4-23:
-3 | ....Int (_ as x)
-4 |   | Bool ((_ : a) as x).....
+Lines 15-16, characters 4-23:
+15 | ....Int (_ as x)
+16 |   | Bool ((_ : a) as x).....
 Error: The variable "x" on the left-hand side of this or-pattern has type "
        int" but on the right-hand side it has type "a"
 |}]
@@ -476,9 +476,9 @@ let return_a (type a) (x : a t3) : a =
                   the branches of this or-pattern. *)
 ;;
 [%%expect.error {|
-Line 3, characters 13-14:
-3 |   | A | B -> 3 (* fails because the equation [a = int] doesn't escape any of
-                 ^
+Line 18, characters 13-14:
+18 |   | A | B -> 3 (* fails because the equation [a = int] doesn't escape any of
+                  ^
 Error: The constant "3" has type "int" but an expression was expected of type "a"
 |}]
 
@@ -526,9 +526,9 @@ let f_amb (type a) (t : a t) (a : bool ref) (b : a ref) =
   | _, _, _ -> ()
 ;;
 [%%expect.error {|
-Lines 3-4, characters 4-42:
-3 | ....IntLit,  ({ contents = true } as x), _
-4 |   | BoolLit,  _, ({ contents = true} as x)............
+Lines 37-38, characters 4-42:
+37 | ....IntLit,  ({ contents = true } as x), _
+38 |   | BoolLit,  _, ({ contents = true} as x)............
 Error: The variable "x" on the left-hand side of this or-pattern has type
          "bool ref"
        but on the right-hand side it has type "a ref"
@@ -546,32 +546,31 @@ let f_disamb (type a) (t : a t) (a : bool ref) (b : a ref) =
 type _ t =
       | A : [ `A ] t
       | B : [ `B ] t
+
+let foo : type a. a t -> a t =
+  function (A | B) as t -> t
 [%%expect.error {|
-Lines 1-3, characters 0-20:
-1 | type _ t =
-2 |       | A : [ `A ] t
-3 |       | B : [ `B ] t
+Line 14, characters 16-17:
+14 |   function (A | B) as t -> t
+                     ^
+Error: This pattern matches values of type "[ `B ] t"
+       but a pattern was expected which matches values of type "[ `A ] t"
+       These two variant types have no intersection
+
+Lines 9-11, characters 0-20:
+ 9 | type _ t =
+10 |       | A : [ `A ] t
+11 |       | B : [ `B ] t
 Error: Illegal shadowing of included type "t/2" by "t/3".
-Lines 1-3, characters 0-20:
-1 | type _ t =
-2 |   | IntLit : int t
-3 |   | BoolLit : bool t
+Lines 3-5, characters 0-20:
+3 | type _ t =
+4 |   | IntLit : int t
+5 |   | BoolLit : bool t
   Type "t/2" came from this include.
 Line 1, characters 4-21:
 1 | let trivial_annotated (type a) (t : a t) =
         ^^^^^^^^^^^^^^^^^
   The value "trivial_annotated" has no valid type if "t/2" is shadowed.
-|}]
-
-let foo : type a. a t -> a t =
-  function (A | B) as t -> t
-[%%expect.error {|
-Line 2, characters 16-17:
-2 |   function (A | B) as t -> t
-                    ^
-Error: This pattern matches values of type "[ `B ] t"
-       but a pattern was expected which matches values of type "[ `A ] t"
-       These two variant types have no intersection
 |}]
 
 let foo : type a. a t -> a t =
@@ -589,9 +588,9 @@ let f = function
   | B x -> ignore x
 ;;
 [%%expect.error {|
-Line 2, characters 6-7:
-2 |   | A x
-          ^
+Line 12, characters 6-7:
+12 |   | A x
+           ^
 Error: This pattern matches values of type "$a"
        The type constructor "$a" would escape its scope
        Hint: "$a" is an existential type bound by the constructor "A".

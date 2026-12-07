@@ -34,22 +34,22 @@ type delayed_free = { id : int; callback : unit -> unit }
 let get_id : delayed_free @ once -> int @ many = fun d -> d.id
 
 type delayed_free = { ids : int list; callback : unit -> unit }
-[%%expect.error {|
-Line 1, characters 0-63:
-1 | type delayed_free = { ids : int list; callback : unit -> unit }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "delayed_free/2" by "delayed_free/1".
-Line 1, characters 0-57:
-1 | type delayed_free = { id : int; callback : unit -> unit }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Type "delayed_free/2" came from this include.
-Line 1, characters 4-10:
-1 | let get_id : delayed_free @ once -> int @ many = fun d -> d.id
-        ^^^^^^
-  The value "get_id" has no valid type if "delayed_free/2" is shadowed.
-|}]
 
 let get_ids : delayed_free @ once -> int list @ many = fun d -> d.ids
+[%%expect.error {|
+Line 33, characters 0-63:
+33 | type delayed_free = { ids : int list; callback : unit -> unit }
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Illegal shadowing of included type "delayed_free/2" by "delayed_free/1".
+Line 29, characters 0-57:
+29 | type delayed_free = { id : int; callback : unit -> unit }
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Type "delayed_free/2" came from this include.
+Line 31, characters 4-10:
+31 | let get_id : delayed_free @ once -> int @ many = fun d -> d.id
+         ^^^^^^
+  The value "get_id" has no valid type if "delayed_free/2" is shadowed.
+|}]
 
 let okay t =
   match t with
@@ -61,13 +61,13 @@ let bad t =
     free_field field;
     free t
 [%%expect.error {|
-Line 5, characters 9-10:
-5 |     free t
+Line 9, characters 9-10:
+9 |     free t
              ^
 Error: This value is used here,
        but part of it has already been used as unique at:
-Line 4, characters 15-20:
-4 |     free_field field;
+Line 8, characters 15-20:
+8 |     free_field field;
                    ^^^^^
 
 |}]
@@ -111,11 +111,11 @@ let set_all_zero arr =
     Unique_array.set arr i 0
   done
 [%%expect.error {|
-Line 3, characters 21-24:
-3 |     Unique_array.set arr i 0
-                         ^^^
+Line 37, characters 21-24:
+37 |     Unique_array.set arr i 0
+                          ^^^
 Error: This value is "aliased"
-         because it is used in a loop (at lines 2-4, characters 2-6).
+         because it is used in a loop (at lines 36-38, characters 2-6).
        However, the highlighted expression is expected to be "unique".
 |}]
 
@@ -168,14 +168,14 @@ let bad r =
   match r with
   | { field2; _ } -> free r
 [%%expect.error {|
-Line 4, characters 26-27:
-4 |   | { field2; _ } -> free r
-                              ^
+Line 34, characters 26-27:
+34 |   | { field2; _ } -> free r
+                               ^
 Error: This value is used here,
        but part of it has already been used as unique at:
-Line 2, characters 7-15:
-2 |   free r.field1;
-           ^^^^^^^^
+Line 32, characters 7-15:
+32 |   free r.field1;
+            ^^^^^^^^
 
 |}]
 
@@ -193,14 +193,14 @@ let bad r =
   match r with
   | { field2; _ } -> free field2
 [%%expect.error {|
-Line 5, characters 4-17:
-5 |   | { field2; _ } -> free field2
-        ^^^^^^^^^^^^^
+Line 13, characters 4-17:
+13 |   | { field2; _ } -> free field2
+         ^^^^^^^^^^^^^
 Error: This value is read from here,
        but it has already been used as unique at:
-Line 2, characters 13-14:
-2 |   let x = id r in
-                 ^
+Line 10, characters 13-14:
+10 |   let x = id r in
+                  ^
 
 |}]
 
@@ -234,13 +234,13 @@ let bad x y z =
   match x, y, z with
   | p, q, r as t -> free x.field1; free p.field2
 [%%expect.error {|
-Line 3, characters 25-26:
-3 |   | p, q, r as t -> free x.field1; free p.field2
-                             ^
+Line 13, characters 25-26:
+13 |   | p, q, r as t -> free x.field1; free p.field2
+                              ^
 Error: This value is read from here,
        but it has already been used as unique at:
-Line 2, characters 8-9:
-2 |   match x, y, z with
-            ^
+Line 12, characters 8-9:
+12 |   match x, y, z with
+             ^
 
 |}]

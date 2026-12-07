@@ -9,6 +9,7 @@ module type Vector_space = sig
   val scale : scalar -> t -> t
 end;;
 [%%expect.type {|
+
 module type Vector_space =
   sig type t type scalar val scale : scalar -> t -> t end
 |}];;

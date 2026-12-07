@@ -6,6 +6,8 @@
 let pos_a : lexing_position = {Lexing.dummy_pos with pos_fname = "a"};;
 let pos_b : lexing_position = {Lexing.dummy_pos with pos_fname = "b"};;
 [%%expect.type {|
+
+val pos_a : lexing_position
 val pos_b : lexing_position
 |}]
 
@@ -25,6 +27,8 @@ let x = f ~b:pos_b ;;
 let y = x ~a:pos_a ;;
 let z = y () ;;
 [%%expect.type {|
+val x : a:[%call_pos] -> unit -> lexing_position * lexing_position
+val y : unit -> lexing_position * lexing_position
 val z : lexing_position * lexing_position
 |}]
 
@@ -98,6 +102,8 @@ let x = new c ~b:pos_b ;;
 let y = x ~a:pos_a ;;
 let a, b = (y ())#x ;;
 [%%expect.type {|
+val x : a:[%call_pos] -> unit -> c
+val y : unit -> c
 val a : lexing_position
 val b : lexing_position
 |}]

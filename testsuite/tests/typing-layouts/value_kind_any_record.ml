@@ -6,6 +6,7 @@
 
 type ('a : any) t = { x : 'a; y : int }
 [%%expect.type {|
+
 type ('a : any) t = { x : 'a; y : int; }
 |}]
 
@@ -87,6 +88,9 @@ type ('a : any) unboxed_variant = U of 'a [@@unboxed]
 type ('a : any) unboxed_inline = V of { f : 'a } [@@unboxed]
 type ('a : any) unboxed_gadt = G : ('b : any). 'b -> 'b unboxed_gadt [@@unboxed]
 [%%expect.type {|
+type ('a : any) unboxed_record = { field : 'a; } [@@unboxed]
+type ('a : any) unboxed_variant = U of 'a [@@unboxed]
+type ('a : any) unboxed_inline = V of { f : 'a; } [@@unboxed]
 type ('a : any) unboxed_gadt = G : ('b : any). 'b -> 'b unboxed_gadt [@@unboxed]
 |}]
 

@@ -14,15 +14,15 @@ end = struct
     | B -> ()
 end;;
 [%%expect.error {|
-Lines 3-10, characters 6-3:
- 3 | ......struct
- 4 |   type t = A | B
- 5 |
- 6 |   let f (x : t) =
- 7 |     match x with
- 8 |     | A -> ()
- 9 |     | B -> ()
-10 | end..
+Lines 5-12, characters 6-3:
+ 5 | ......struct
+ 6 |   type t = A | B
+ 7 |
+ 8 |   let f (x : t) =
+ 9 |     match x with
+10 |     | A -> ()
+11 |     | B -> ()
+12 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type t = A.t = A | B val f : t -> unit end
@@ -33,6 +33,9 @@ Error: Signature mismatch:
        is not included in
          type t = int * string
        The type "A.t" is not equal to the type "int * string"
+|}]
+[%%expect.type {|
+
 |}]
 
 module rec B : sig

@@ -20,6 +20,7 @@
 [i for i = 0 to 9];;
 [%%expect.type {|
 
+
 |}];;
 
 [i for i = 9 downto 0];;
@@ -311,6 +312,7 @@ let t = (module struct
   let x = 3
 end : S);;
 [%%expect.type {|
+module type S = sig type t val x : t end
 val t : (module S)
 |}];;
 

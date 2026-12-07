@@ -6,6 +6,7 @@
 
 let x = ()
 [%%expect.type {|
+
 val x : unit
 |}]
 

@@ -15,6 +15,8 @@
 let _ : <[$unit]> = ()
 [%%expect.type {|
 
+
+
 |}]
 (* $(<[A]>) = A *)
 let _ : <[ $(<[unit]>) ]> expr = <[()]>

@@ -5,6 +5,7 @@
 
 let rec x = let module M = struct let f = x end in ();;
 [%%expect.type {|
+
 val x : unit
 |}];;
 
@@ -64,6 +65,7 @@ let rec x = let module M =
             end
   in fun () -> ignore (M.N.y ());;
 [%%expect.type {|
+module type T = sig val y : int end
 val x : unit -> unit
 |}];;
 
@@ -80,10 +82,13 @@ let rec x = (module (val y : T) : T)
 and y = let module M = struct let x = x end in (module M : T)
 ;;
 [%%expect.error {|
-Line 1, characters 12-36:
-1 | let rec x = (module (val y : T) : T)
+Line 2, characters 12-36:
+2 | let rec x = (module (val y : T) : T)
                 ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
+|}]
+[%%expect.type {|
+module type T = sig end
 |}];;
 
 (* module constraints *)
@@ -94,8 +99,13 @@ type t = T : (module S) -> t;;
 let rec x = let module M = (val m) in T (module M)
 and (m : (module T)) = (module (struct let x = 10.0 and y = 20.0 end) : T);;
 [%%expect.error {|
-Line 1, characters 12-50:
-1 | let rec x = let module M = (val m) in T (module M)
+Line 5, characters 12-50:
+5 | let rec x = let module M = (val m) in T (module M)
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
+|}]
+[%%expect.type {|
+module type S = sig val y : float end
+module type T = sig val x : float val y : float end
+type t = T : (module S) -> t
 |}];;

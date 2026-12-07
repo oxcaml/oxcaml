@@ -11,5 +11,8 @@ end
 
 module H = Make (struct type t end)
 [%%expect.type {|
+
+type 'a seq = 'a list
+module Make : functor (A : sig type t end) -> sig type t = A.t seq end
 module H : sig type t : value non_float end
 |}]

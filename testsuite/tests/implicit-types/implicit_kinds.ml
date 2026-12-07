@@ -11,6 +11,7 @@ module type S0 = sig
   val f : 'elt -> 'elt array
 end
 [%%expect.type {|
+
 module type S0 = sig val f : ('elt : bits64). 'elt -> 'elt array end
 |}]
 
@@ -36,6 +37,12 @@ external file_before_ext : 'file_ext -> unit = "%ignore"
 let file_after (x : 'file_after) = [| x |]
 external file_ignore : 'file_ext -> unit = "%ignore"
 [%%expect.type {|
+val file_before : 'file_before -> 'file_before
+val file_before_after_name : 'file_after -> 'file_after
+external file_before_ext : 'file_ext -> unit = "%ignore"
+
+val file_after :
+  ('file_after : value_maybe_null). 'file_after -> 'file_after array
 external file_ignore : 'file_ext -> unit = "%ignore"
 |}]
 
@@ -483,6 +490,7 @@ module type Extended = sig
   val transform : 't -> 't array
 end
 [%%expect.type {|
+module type Base = sig val process : ('t : bits64). 't -> 't end
 module type Extended =
   sig
     val process : ('t : bits64). 't -> 't

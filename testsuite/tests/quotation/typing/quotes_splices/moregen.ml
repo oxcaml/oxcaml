@@ -17,6 +17,7 @@ end = struct
   let foo (x: 'a) = <[fun (y : $'a) -> 1]>;;
 end
 [%%expect.type {|
+
 module M1 : sig val foo : 'a -> <[$('a) -> int]> expr end
 |}]
 

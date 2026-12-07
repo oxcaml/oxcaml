@@ -16,10 +16,13 @@
 
 type t : value mod portable nonportable
 [%%expect.error {|
-Line 1, characters 28-39:
-1 | type t : value mod portable nonportable
-                                ^^^^^^^^^^^
+Line 13, characters 28-39:
+13 | type t : value mod portable nonportable
+                                 ^^^^^^^^^^^
 Error: The portability axis has already been specified.
+|}]
+[%%expect.type {|
+
 |}]
 
 type t : value mod contended uncontended
@@ -328,6 +331,7 @@ kind_ portable_value = value mod portable
 
 type t : portable_value mod portable
 [%%expect.type {|
+kind_ portable_value = value mod portable
 type t : value mod portable
 |}]
 
@@ -335,6 +339,7 @@ kind_ abstract
 
 type t : abstract mod portable
 [%%expect.type {|
+kind_ abstract
 type t : abstract mod portable
 |}]
 

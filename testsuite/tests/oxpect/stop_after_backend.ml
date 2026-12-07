@@ -8,6 +8,7 @@
 
 let f x = x + 1
 [%%expect.type {|
+
 val f : int -> int
 |}]
 [%%expect.lambda {|
@@ -18,13 +19,13 @@ let () = print_endline "running"
 
 let[@zero_alloc] g x = [x]
 [%%expect.error {|
-Line 1, characters 5-15:
-1 | let[@zero_alloc] g x = [x]
+Line 3, characters 5-15:
+3 | let[@zero_alloc] g x = [x]
          ^^^^^^^^^^
 Error: Annotation check for zero_alloc failed on function Program.g (camlProgram__g_1_3_code).
 
-Line 1, characters 23-26:
-1 | let[@zero_alloc] g x = [x]
+Line 3, characters 23-26:
+3 | let[@zero_alloc] g x = [x]
                            ^^^
 Error: allocation of 24 bytes
 |}]

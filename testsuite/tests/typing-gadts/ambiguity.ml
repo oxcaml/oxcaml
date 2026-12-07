@@ -13,8 +13,8 @@ let ret_e1 (type a b) (b : bool) (wit : (a, b) eq) (x : a) (y : b) =
   | _ -> x
 ;;
 [%%expect.error {|
-Line 3, characters 29-30:
-3 |   | Refl -> if b then x else y
+Line 9, characters 29-30:
+9 |   | Refl -> if b then x else y
                                  ^
 Error: The value "y" has type "b" = "a" but an expression was expected of type "a"
        This instance of "a" is ambiguous:
@@ -208,10 +208,12 @@ let foo p (e : (T.t, T.u) eq) (x : T.t) (y : T.u) =
     end in
     let module O : N.S = M in
     ()
+
+module type S = module type of M ;;
 [%%expect.error {|
-Line 8, characters 25-26:
-8 |     let module O : N.S = M in
-                             ^
+Line 22, characters 25-26:
+22 |     let module O : N.S = M in
+                              ^
 Error: Signature mismatch:
        Modules do not match:
          sig val r : '_weak1 list ref end
@@ -224,19 +226,16 @@ Error: Signature mismatch:
        The type "'_weak1 list ref" is not compatible with the type "T.t list ref"
        This instance of "T.t" is ambiguous:
        it would escape the scope of its equation
-|}]
 
-module type S = module type of M ;;
-[%%expect.error {|
-Line 1, characters 31-32:
-1 | module type S = module type of M ;;
-                                   ^
+Line 25, characters 31-32:
+25 | module type S = module type of M ;;
+                                    ^
 Error: The type of this module, sig val r : '_weak1 list ref end,
        contains non-generalizable type variable(s).
        (see manual section 6.1.2)
-Line 2, characters 6-7:
-2 |   let r = ref []
-          ^
+Line 12, characters 6-7:
+12 |   let r = ref []
+           ^
   The type of this value, "'_weak1 list ref",
   contains the non-generalizable type variable(s) "'_weak1".
 |}]
@@ -244,20 +243,6 @@ Line 2, characters 6-7:
 module M = struct
   let r = ref []
 end
-[%%expect.error {|
-Lines 1-3, characters 0-3:
-1 | module M = struct
-2 |   let r = ref []
-3 | end
-Error: The type of this module, sig val r : '_weak2 list ref end,
-       contains non-generalizable type variable(s).
-       (see manual section 6.1.2)
-Line 2, characters 6-7:
-2 |   let r = ref []
-          ^
-  The type of this value, "'_weak2 list ref",
-  contains the non-generalizable type variable(s) "'_weak2".
-|}]
 
 let foo p (e : (T.u, T.t) eq) (x : T.t) (y : T.u) =
   match e with
@@ -268,10 +253,12 @@ let foo p (e : (T.u, T.t) eq) (x : T.t) (y : T.u) =
     end in
     let module O : N.S = M in
     ()
+
+module type S = module type of M ;;
 [%%expect.error {|
-Line 8, characters 25-26:
-8 |     let module O : N.S = M in
-                             ^
+Line 12, characters 25-26:
+12 |     let module O : N.S = M in
+                              ^
 Error: Signature mismatch:
        Modules do not match:
          sig val r : '_weak2 list ref end
@@ -285,13 +272,23 @@ Error: Signature mismatch:
        Type "'_weak2" is not compatible with type "T.t" = "T.u"
        This instance of "T.u" is ambiguous:
        it would escape the scope of its equation
-|}]
 
-module type S = module type of M ;;
-[%%expect.error {|
-Line 1, characters 31-32:
-1 | module type S = module type of M ;;
-                                   ^
+Line 15, characters 31-32:
+15 | module type S = module type of M ;;
+                                    ^
+Error: The type of this module, sig val r : '_weak2 list ref end,
+       contains non-generalizable type variable(s).
+       (see manual section 6.1.2)
+Line 2, characters 6-7:
+2 |   let r = ref []
+          ^
+  The type of this value, "'_weak2 list ref",
+  contains the non-generalizable type variable(s) "'_weak2".
+
+Lines 1-3, characters 0-3:
+1 | module M = struct
+2 |   let r = ref []
+3 | end
 Error: The type of this module, sig val r : '_weak2 list ref end,
        contains non-generalizable type variable(s).
        (see manual section 6.1.2)

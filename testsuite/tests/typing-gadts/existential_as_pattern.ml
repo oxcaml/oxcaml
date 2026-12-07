@@ -10,6 +10,8 @@ type 'a t =
   | Left : [> `Left ] t
   | Right : [> `Right ] t
 [%%expect.type {|
+
+
 type 'a t = Left : [> `Left ] t | Right : [> `Right ] t
 |}]
 

@@ -9,6 +9,7 @@
 
 type 'a rep = Block : (int * int) rep | Int : int rep
 [%%expect.type {|
+
 type 'a rep = Block : (int * int) rep | Int : int rep
 |}]
 
@@ -73,6 +74,7 @@ type _ only = Only : (int * int) only
 
 let k : type a. a only -> a -> int = fun Only (a, _b) -> a
 [%%expect.type {|
+type _ only = Only : (int * int) only
 val k : 'a only -> 'a -> int
 |}]
 
@@ -84,6 +86,7 @@ let m : type a. a ab * a -> int = function
   | A, x -> x
   | B, b -> if b then 1 else 0
 [%%expect.type {|
+type _ ab = A : int ab | B : bool ab
 val m : 'a ab * 'a -> int
 |}]
 
@@ -108,6 +111,9 @@ let mixed : type a. a rep2 * a -> int = function
   | RI, x -> x.vi
   | RS, x -> String.length x.vs
 [%%expect.type {|
+type im = { vi : int; d : float#; }
+type sm = { vs : string; e : float#; }
+type _ rep2 = RI : im rep2 | RS : sm rep2
 val mixed : 'a rep2 * 'a -> int
 |}]
 
@@ -122,6 +128,9 @@ let mixed_flat : type a. a rep3 * a -> int = function
   | RF, x -> x.fx
   | RG, x -> x.gx
 [%%expect.type {|
+type fa = { fx : int; fd : float#; }
+type fb = { gx : int; ge : float32_u; }
+type _ rep3 = RF : fa rep3 | RG : fb rep3
 val mixed_flat : 'a rep3 * 'a -> int
 |}]
 

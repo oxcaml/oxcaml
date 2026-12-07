@@ -12,13 +12,15 @@ let fbool (type t) (x : t) (tag : t ty) =
   | Bool -> x
 ;;
 [%%expect.warn {|
-Lines 2-3, characters 2-13:
-2 | ..match tag with
-3 |   | Bool -> x
+Lines 8-9, characters 2-13:
+8 | ..match tag with
+9 |   | Bool -> x
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Int"
 |}]
 [%%expect.type {|
+
+type 'a ty = Int : int ty | Bool : bool ty
 val fbool : 't -> 't ty -> 't
 |}];;
 (* val fbool : 'a -> 'a ty -> 'a = <fun> *)
@@ -90,6 +92,10 @@ let g (type t) (x : t) (tag : t ty) =
   | Int -> x > 0
 ;;
 [%%expect.type {|
+val id : 'a -> 'a
+val idb1 : bool -> bool
+val idb2 : bool -> bool
+val idb3 : bool -> bool
 val g : 't -> ('t ty -> bool) @ local
 |}];;
 

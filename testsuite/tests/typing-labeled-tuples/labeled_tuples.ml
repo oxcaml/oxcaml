@@ -6,6 +6,7 @@
 (* Basic expressions *)
 let x = ~x:1, ~y:2
 [%%expect.type {|
+
 val x : x:int * y:int
 |}];;
 
@@ -13,6 +14,8 @@ let z = 5
 let punned = 2
 let _ = ~x: 5, 2, ~z, ~(punned:int)
 [%%expect.type {|
+val z : int
+val punned : int
 
 |}]
 
@@ -144,6 +147,7 @@ let choose_pt replace_with_default pt =
    else
       pt
 [%%expect.type {|
+val default : x:int * y:int
 val choose_pt : bool -> (x:int * y:int) -> x:int * y:int
 |}]
 
@@ -209,6 +213,7 @@ val x : (x:string * int) ref
 type 'a box = {thing: 'a}
 let boxed = {thing = "hello", ~x:5}
 [%%expect.type {|
+type 'a box = { thing : 'a; }
 val boxed : (string * x:int) box
 |}]
 
@@ -218,6 +223,8 @@ let y = "hi"
 
 let z = ~x, ~(y:string);;
 [%%expect.type {|
+val x : int
+val y : string
 val z : x:int * y:string
 |}];;
 
@@ -255,6 +262,7 @@ val swap' : (a:'a * b:'a) -> int -> swapped:(a:'a * b:'a) * same:bool
 let foobar = swap (~a:"foo", ~b:"bar") 86
 let barfoo = swap (~a:"foo", ~b:"bar") 87
 [%%expect.type {|
+val foobar : swapped:(a:string * b:string) * same:bool
 val barfoo : swapped:(a:string * b:string) * same:bool
 |}]
 
@@ -300,6 +308,7 @@ Hint:              Did you mean "bad_t"?
 type tx = { x : foo:int * bar:int }
 type tx_unlabeled = { x : int * int }
 [%%expect.type {|
+type tx = { x : foo:int * bar:int; }
 type tx_unlabeled = { x : int * int; }
 |}]
 
@@ -453,6 +462,11 @@ module X_int_int = struct
    type t = x:int * int
 end
 [%%expect.type {|
+module M :
+  sig
+    val f : (x:int * string) -> x:int * string
+    val mk : unit -> x:bool * y:string
+  end
 module X_int_int : sig type t = x:int * int end
 |}]
 
@@ -526,6 +540,9 @@ let tree_abc = Tree.Branch ("b", (~left:(leaf "a"), ~right:(leaf "c")))
 let tree_abcde = Tree.Branch ("d", (~left:tree_abc, ~right:(leaf "e")))
 let _ = Tree.in_order tree_abcde
 [%%expect.type {|
+val leaf : string -> Tree.t
+val tree_abc : Tree.t
+val tree_abcde : Tree.t
 
 |}]
 
@@ -540,5 +557,7 @@ let sum_and_product ints =
 let _ = sum_and_product [1;2;3;4]
 let _ = sum_and_product [1;-10;2;]
 [%%expect.type {|
+val sum_and_product : int list -> sum:int * product:int
+
 
 |}]

@@ -20,12 +20,13 @@ module type S = sig
   val x : int @@ portable portable
 end
 [%%expect.warn {|
-Line 2, characters 26-34:
-2 |   val x : int @@ portable portable
-                              ^^^^^^^^
+Line 16, characters 26-34:
+16 |   val x : int @@ portable portable
+                               ^^^^^^^^
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
 [%%expect.type {|
+
 module type S = sig val x : int @@ portable end
 |}]
 

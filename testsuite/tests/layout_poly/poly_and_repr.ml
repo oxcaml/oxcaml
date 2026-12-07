@@ -12,11 +12,15 @@ let const_one : (repr_ 'a). 'a -> int =
   let f x = 1 in f
 ;;
 [%%expect.error {|
-Line 2, characters 17-18:
-2 |   let f x = 1 in f
+Line 8, characters 17-18:
+8 |   let f x = 1 in f
                      ^
 Error: The value "f" has type "'b -> int" but an expression was expected of type
          "(repr_ 'a). 'a -> int"
+|}]
+[%%expect.type {|
+
+exception Force_type
 |}];;
 
 (** [(repr_ 'a). t] and [t] do not unify. *)
@@ -60,6 +64,7 @@ Error: This expression should not be a function, the expected type is
 let const_fun_repr_arg : ((repr_ 'a). 'a -> unit) -> unit =
   fun _ -> ();;
 [%%expect.type {|
+
 val const_fun_repr_arg : ((repr_ 'a). 'a -> unit) -> unit
 |}]
 
@@ -208,8 +213,8 @@ module Test_5 (X : sig val f : (repr_ 'a) (repr_ 'b). 'a -> 'b end)
   : sig val f : (repr_ 'a) (repr_ 'b). 'b -> 'a end
   = X
 [%%expect.error {|
-Line 3, characters 4-5:
-3 |   = X
+Line 6, characters 4-5:
+6 |   = X
         ^
 Error: Signature mismatch:
        Modules do not match:
@@ -223,6 +228,9 @@ Error: Signature mismatch:
        The type "(repr_ 'a) (repr_ 'b). 'a -> 'b"
        is not compatible with the type "(repr_ 'a) (repr_ 'b). 'b -> 'a"
        Type "'a" is not compatible with type "'b"
+|}]
+[%%expect.type {|
+
 |}]
 
 module Test_5' (X : sig val f : (repr_ 'a) (repr_ 'b). 'a -> 'b end)
@@ -264,6 +272,7 @@ let forced : (repr_ 'a). unit =
   raise Force_type
 ;;
 [%%expect.type {|
+
 val forced : unit
 |}];;
 
@@ -286,8 +295,8 @@ type 'a r = {a : 'a}
 (* test [flatten_sort] on [Sort.univar] *)
 let x : (repr_ 'a). 'a r = {a = "hello"}
 [%%expect.error {|
-Line 1, characters 20-22:
-1 | let x : (repr_ 'a). 'a r = {a = "hello"}
+Line 4, characters 20-22:
+4 | let x : (repr_ 'a). 'a r = {a = "hello"}
                         ^^
 Error: This type "('a : a)" should be an instance of type "('b : value)"
        The layout of 'a is a
@@ -295,16 +304,22 @@ Error: This type "('a : a)" should be an instance of type "('b : value)"
        But the layout of 'a must be a value layout
          because of the definition of r at line 1, characters 0-20.
 |}]
+[%%expect.type {|
+type 'a r = { a : 'a; }
+|}]
 
 type r = {a : int}
 
 (* test [extract_concrete_typedecl] on [Trepr] *)
 let f (r : (repr_ 'a). r) = r.a
 [%%expect.error {|
-Line 1, characters 28-29:
-1 | let f (r : (repr_ 'a). r) = r.a
+Line 4, characters 28-29:
+4 | let f (r : (repr_ 'a). r) = r.a
                                 ^
 Error: This expression has type "r" which is not a record type.
+|}]
+[%%expect.type {|
+type r = { a : int; }
 |}]
 
 type t = Foo of { a : (repr_ 'a). 'a }

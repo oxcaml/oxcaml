@@ -5,6 +5,7 @@
 [@@@oxpect.stop_after "typing"]
 let x = ~x:1, ~y:2
 [%%expect.type {|
+
 val x : x:int * y:int
 |}]
 
@@ -12,6 +13,7 @@ val x : x:int * y:int
 let z = 5
 let y = ~z, ~z':z, ~z1:(z [@attr])
 [%%expect.type {|
+val z : int
 val y : z:int * z':int * z1:int
 |}]
 

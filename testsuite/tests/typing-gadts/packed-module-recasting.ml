@@ -26,24 +26,6 @@ module type S = sig
 
   val x : t
 end;;
-[%%expect.error {|
-Lines 1-5, characters 0-3:
-1 | module type S = sig
-2 |   type t
-3 |
-4 |   val x : t
-5 | end..
-Error: Illegal shadowing of included module type "S/2" by "S/3".
-Lines 1-3, characters 0-3:
-1 | module type S = sig
-2 |   type t
-3 | end..
-  Module type "S/2" came from this include.
-Line 1, characters 4-28:
-1 | let cast_type_under_equality (type t) (module M : S' with type t = t) :
-        ^^^^^^^^^^^^^^^^^^^^^^^^
-  The value "cast_type_under_equality" has no valid type if "S/2" is shadowed.
-|}];;
 
 module type S' = sig
   type _ t_aux
@@ -57,6 +39,24 @@ let cast_value_under_equality (type t) (module M : S' with type t = t) :
     (module S with type t = t) =
   let Refl = M.eq in
   (module M);;
+[%%expect.error {|
+Lines 21-25, characters 0-3:
+21 | module type S = sig
+22 |   type t
+23 |
+24 |   val x : t
+25 | end..
+Error: Illegal shadowing of included module type "S/2" by "S/3".
+Lines 5-7, characters 0-3:
+5 | module type S = sig
+6 |   type t
+7 | end..
+  Module type "S/2" came from this include.
+Line 16, characters 4-28:
+16 | let cast_type_under_equality (type t) (module M : S' with type t = t) :
+         ^^^^^^^^^^^^^^^^^^^^^^^^
+  The value "cast_type_under_equality" has no valid type if "S/2" is shadowed.
+|}]
 
 module type S = sig
   type t

@@ -36,9 +36,9 @@ let x =
   let _ @ uncontended = foo  (ref 41 : _ @ uncontended) in
   foo
 [%%expect.error {|
-Line 1, characters 4-5:
-1 | let x =
-        ^
+Line 29, characters 4-5:
+29 | let x =
+         ^
 Error: The type of this expression,
        "'_weak1 -> '_weak1 @ [> aliased nonportable stateful dynamic]",
        contains the non-generalizable type variable(s): "'_weak1".
@@ -197,12 +197,12 @@ end = struct
   let illegal = id
 end
 [%%expect.error {|
-Lines 5-9, characters 6-3:
-5 | ......struct
-6 |   type t = unit -> unit
-7 |
-8 |   let illegal = id
-9 | end
+Lines 147-151, characters 6-3:
+147 | ......struct
+148 |   type t = unit -> unit
+149 |
+150 |   let illegal = id
+151 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -323,9 +323,9 @@ let _ :
 let k a b = a
 let foo x = (k x).contents
 [%%expect.error {|
-Line 1, characters 12-17:
-1 | let foo x = (k x).contents
-                ^^^^^
+Line 98, characters 12-17:
+98 | let foo x = (k x).contents
+                 ^^^^^
 Error: This expression has type "'a -> 'b" which is not a record type.
 |}]
 
@@ -360,10 +360,10 @@ module Curry_inclusion : sig val g : ('a -> int) -> unit end = struct
   let g f = ignore (f == (fun (x @ local) y z -> z))
 end
 [%%expect.error {|
-Lines 1-3, characters 63-3:
-1 | ...............................................................struct
-2 |   let g f = ignore (f == (fun (x @ local) y z -> z))
-3 | end
+Lines 28-30, characters 63-3:
+28 | ...............................................................struct
+29 |   let g f = ignore (f == (fun (x @ local) y z -> z))
+30 | end
 Error: Signature mismatch:
        Modules do not match:
          sig

@@ -12,6 +12,10 @@ type ('a, 'b) foo0 = {
 }
 type foo = (int, string) foo0
 [%%expect.type {|
+
+type ('a, 'b) bar0 = Bar0 of 'a * 'b
+type bar = (int, string) bar0
+type ('a, 'b) foo0 = { x : 'a; y : 'b; }
 type foo = (int, string) foo0
 |}]
 
@@ -213,6 +217,7 @@ let f : _ -> int =
   fun () ->
      g (42 : @ local)
 [%%expect.type {|
+val g : int -> int
 val f : unit -> int
 |}]
 
@@ -223,10 +228,13 @@ let f : _ -> string =
   fun () ->
     g ("world" : @ local)
 [%%expect.error {|
-Line 3, characters 6-25:
-3 |     g ("world" : @ local)
+Line 6, characters 6-25:
+6 |     g ("world" : @ local)
           ^^^^^^^^^^^^^^^^^^^
 Error: This value is "local" but is expected to be "global".
+|}]
+[%%expect.type {|
+val g : string -> string
 |}]
 
 (* the result of function application crosses mode *)
@@ -358,6 +366,9 @@ let f : _ @ local -> M.t =
 let f : _ @ local -> t2 =
   fun x -> x
 [%%expect.type {|
+module M : sig type t : immediate end
+type t2 = { x : int; } [@@unboxed]
+val f : M.t @ local -> M.t
 val f : t2 @ local -> t2
 |}]
 
@@ -370,6 +381,8 @@ let f (type a) (x : a t_gadt) (y : a) =
   match x with
     Int -> { fld = y }.fld
 [%%expect.type {|
+type _ t_gadt = Int : int t_gadt
+type 'a t_rec = { fld : 'a; }
 val f : 'a t_gadt -> ('a -> 'a) @ local
 |}]
 
@@ -498,5 +511,11 @@ val foo : int @ local -> (int -> int) ref
 type r = { foo: int ref; bar: int; mutable baz: int; qux : int ref @@ global }
 let f (orig @ local) = { orig with foo = ref 42; baz = 42 }
 [%%expect.type {|
+type r = {
+  foo : int ref;
+  bar : int;
+  mutable baz : int;
+  qux : int ref @@ global;
+}
 val f : r @ local -> r
 |}]

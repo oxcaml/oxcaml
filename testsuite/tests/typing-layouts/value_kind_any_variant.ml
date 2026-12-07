@@ -9,6 +9,7 @@
 
 type ('a : any) t = A of 'a | B
 [%%expect.type {|
+
 type ('a : any) t = A of 'a | B
 |}]
 

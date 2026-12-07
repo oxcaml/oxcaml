@@ -18,6 +18,9 @@ external[@layout_poly] make_vect : ('a : any mod separable) . int -> 'a -> 'a ia
 
 let make_scannable (x : #(int * string)) = make_vect 42 x
 [%%expect.type {|
+
+external make_vect : ('a : any separable). int -> 'a -> 'a iarray
+  = "%makearray_dynamic" [@@layout_poly]
 val make_scannable : #(int * string) -> #(int * string) iarray
 |}]
 
@@ -37,6 +40,8 @@ external[@layout_poly] len : ('a : any mod separable) . 'a iarray -> int =
 
 let length_scannable (x : #(int * string) iarray) = len x
 [%%expect.type {|
+external len : ('a : any separable). 'a iarray -> int = "%array_length"
+  [@@layout_poly]
 val length_scannable : #(int * string) iarray -> int
 |}]
 
@@ -56,6 +61,8 @@ external[@layout_poly] get : ('a : any mod separable) . 'a iarray -> int -> 'a =
 
 let get_scannable (x : #(int * string) iarray) = get x 42
 [%%expect.type {|
+external get : ('a : any separable). 'a iarray -> int -> 'a
+  = "%array_safe_get" [@@layout_poly]
 val get_scannable : #(int * string) iarray -> #(int * string)
 |}]
 
@@ -75,6 +82,8 @@ external[@layout_poly] get : ('a : any mod separable) . 'a iarray -> int -> 'a =
 
 let get_scannable (x : #(int * string) iarray) = get x 42
 [%%expect.type {|
+external get : ('a : any separable). 'a iarray -> int -> 'a
+  = "%array_unsafe_get" [@@layout_poly]
 val get_scannable : #(int * string) iarray -> #(int * string)
 |}]
 
@@ -94,6 +103,8 @@ external[@layout_poly] get : ('a : any mod separable) . 'a iarray -> int64_u -> 
 
 let get_scannable (x : #(int * string) iarray) = get x #42L
 [%%expect.type {|
+external get : ('a : any separable). 'a iarray -> int64_u -> 'a
+  = "%array_safe_get_indexed_by_int64#" [@@layout_poly]
 val get_scannable : #(int * string) iarray -> #(int * string)
 |}]
 
@@ -113,6 +124,8 @@ external[@layout_poly] get : ('a : any mod separable) . 'a iarray -> int64_u -> 
 
 let get_scannable (x : #(int * string) iarray) = get x #42L
 [%%expect.type {|
+external get : ('a : any separable). 'a iarray -> int64_u -> 'a
+  = "%array_unsafe_get_indexed_by_int64#" [@@layout_poly]
 val get_scannable : #(int * string) iarray -> #(int * string)
 |}]
 
@@ -132,6 +145,8 @@ external[@layout_poly] get : ('a : any mod separable) . 'a iarray -> int32_u -> 
 
 let get_scannable (x : #(int * string) iarray) = get x #42l
 [%%expect.type {|
+external get : ('a : any separable). 'a iarray -> int32_u -> 'a
+  = "%array_safe_get_indexed_by_int32#" [@@layout_poly]
 val get_scannable : #(int * string) iarray -> #(int * string)
 |}]
 
@@ -151,6 +166,8 @@ external[@layout_poly] get : ('a : any mod separable) . 'a iarray -> int32_u -> 
 
 let get_scannable (x : #(int * string) iarray) = get x #42l
 [%%expect.type {|
+external get : ('a : any separable). 'a iarray -> int32_u -> 'a
+  = "%array_unsafe_get_indexed_by_int32#" [@@layout_poly]
 val get_scannable : #(int * string) iarray -> #(int * string)
 |}]
 
@@ -171,6 +188,8 @@ external[@layout_poly] get :
 
 let get_scannable (x : #(int * string) iarray) = get x #42n
 [%%expect.type {|
+external get : ('a : any separable). 'a iarray -> nativeint_u -> 'a
+  = "%array_safe_get_indexed_by_nativeint#" [@@layout_poly]
 val get_scannable : #(int * string) iarray -> #(int * string)
 |}]
 
@@ -191,6 +210,8 @@ external[@layout_poly] get :
 
 let get_scannable (x : #(int * string) iarray) = get x #42n
 [%%expect.type {|
+external get : ('a : any separable). 'a iarray -> nativeint_u -> 'a
+  = "%array_unsafe_get_indexed_by_nativeint#" [@@layout_poly]
 val get_scannable : #(int * string) iarray -> #(int * string)
 |}]
 

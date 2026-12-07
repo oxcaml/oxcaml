@@ -32,6 +32,7 @@ module Typeable = struct
     match check_eq t t' with Eq -> x
 end;;
 [%%expect.type {|
+
 module Typeable :
   sig
     type 'a ty =

@@ -7,11 +7,15 @@ type 'a r = [< `X of int & 'a ] as 'a
 
 let f: 'a. 'a r -> 'a r = fun x -> true;;
 [%%expect.error {|
-Line 1, characters 35-39:
-1 | let f: 'a. 'a r -> 'a r = fun x -> true;;
+Line 5, characters 35-39:
+5 | let f: 'a. 'a r -> 'a r = fun x -> true;;
                                        ^^^^
 Error: The constructor "true" has type "bool"
        but an expression was expected of type "([< `X of int & 'a ] as 'a) r"
+|}]
+[%%expect.type {|
+
+type 'a r = 'a constraint 'a = [< `X of int & 'a ]
 |}]
 
 let g: 'a. 'a r -> 'a r = fun x -> { contents = 0 };;

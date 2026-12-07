@@ -14,6 +14,8 @@ let f t t' =
   | #(A, _) -> true
   | #(B, _) -> false
 [%%expect.type {|
+
+type t = A | B
 val f : t -> ('a -> bool) @ local
 |}]
 
@@ -25,6 +27,8 @@ let f t t' =
   | #{ x = A; y = _ } -> true
   | #{ x = B; y = _ } -> false
 [%%expect.type {|
+type t = A | B
+type r = #{ x : t; y : t; }
 val f : t -> (t -> bool) @ local
 |}]
 
@@ -54,6 +58,7 @@ let f t t' =
   | #{ x = A; y = _ } -> true
   | #{ x = B; y = _ } -> false
 [%%expect.type {|
+type r = { x : t; y : t; }
 val f : t -> t -> bool
 |}]
 
@@ -82,12 +87,13 @@ let redundant (x : u) =
   | #{ a = _; b = _ } -> 0
   | #{ a = 1; b = _ } -> 1
 [%%expect.warn {|
-Line 4, characters 4-21:
-4 |   | #{ a = 1; b = _ } -> 1
+Line 6, characters 4-21:
+6 |   | #{ a = 1; b = _ } -> 1
         ^^^^^^^^^^^^^^^^^
 Warning 11 [redundant-case]: this match case is unused.
 |}]
 [%%expect.type {|
+type u = #{ a : int; b : int; }
 val redundant : u -> int
 |}]
 
@@ -99,11 +105,12 @@ let redundant (x : u) =
   | #{ a = _; b = _ } -> 0
   | #{ a = 1; b = _ } -> 1
 [%%expect.warn {|
-Line 4, characters 4-21:
-4 |   | #{ a = 1; b = _ } -> 1
+Line 6, characters 4-21:
+6 |   | #{ a = 1; b = _ } -> 1
         ^^^^^^^^^^^^^^^^^
 Warning 11 [redundant-case]: this match case is unused.
 |}]
 [%%expect.type {|
+type u = { a : int; b : int; }
 val redundant : u -> int
 |}]

@@ -9,13 +9,16 @@
 
 type t : value mod dynamic = { mutable x : int }
 [%%expect.error {|
-Line 1, characters 0-48:
-1 | type t : value mod dynamic = { mutable x : int }
+Line 6, characters 0-48:
+6 | type t : value mod dynamic = { mutable x : int }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The kind of type "t" is mutable_data
          because it's a boxed record type.
        But the kind of type "t" must be a subkind of value mod dynamic
          because of the annotation on the declaration of the type t.
+|}]
+[%%expect.type {|
+
 |}]
 
 type t : value mod dynamic = { mutable x : int; y : int }
@@ -133,13 +136,16 @@ Error: The kind of type "t" is immediate
 type void_t : void
 type t : value mod dynamic = A of void_t [@immediate_all_void_constructor]
 [%%expect.error {|
-Line 1, characters 0-74:
-1 | type t : value mod dynamic = A of void_t [@immediate_all_void_constructor]
+Line 2, characters 0-74:
+2 | type t : value mod dynamic = A of void_t [@immediate_all_void_constructor]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The kind of type "t" is immediate with void_t
          because it's an enumeration variant type (all constructors are constant).
        But the kind of type "t" must be a subkind of value mod dynamic
          because of the annotation on the declaration of the type t.
+|}]
+[%%expect.type {|
+type void_t : void
 |}]
 
 (* A manifest with a plain mod-bounds annotation still bypasses provenance:

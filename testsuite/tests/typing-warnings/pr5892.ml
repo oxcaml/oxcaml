@@ -5,25 +5,28 @@
 [@@@oxpect.stop_after "typing"]
 
 open CamlinternalOO;;
-[%%expect.warn {|
-Line 1, characters 0-19:
-1 | open CamlinternalOO;;
-    ^^^^^^^^^^^^^^^^^^^
-Warning 33 [unused-open]: unused open "CamlinternalOO".
-|}];;
 
 type _ choice = Left : label choice | Right : tag choice;;
 [%%expect.error {|
-Line 1, characters 23-28:
-1 | type _ choice = Left : label choice | Right : tag choice;;
+Line 5, characters 23-28:
+5 | type _ choice = Left : label choice | Right : tag choice;;
                            ^^^^^
 Error: Unbound type constructor "label"
 |}]
 [%%expect.warn {|
-Line 1, characters 0-56:
-1 | type _ choice = Left : label choice | Right : tag choice;;
+Line 3, characters 0-19:
+3 | open CamlinternalOO;;
+    ^^^^^^^^^^^^^^^^^^^
+Warning 33 [unused-open]: unused open "CamlinternalOO".
+
+Line 5, characters 0-56:
+5 | type _ choice = Left : label choice | Right : tag choice;;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 34 [unused-type-declaration]: unused type "choice".
+|}]
+[%%expect.type {|
+
+
 |}]
 
 let f : label choice -> bool = function Left -> true;; (* warn *)

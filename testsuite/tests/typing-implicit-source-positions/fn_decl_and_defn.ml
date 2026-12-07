@@ -5,6 +5,7 @@
 
 type t = call_pos:[%call_pos] -> unit -> unit
 [%%expect.type {|
+
 type t = call_pos:[%call_pos] -> unit -> unit
 |}]
 

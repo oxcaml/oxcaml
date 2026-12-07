@@ -8,11 +8,15 @@
 type ('a, 'b) pair = Pair of 'a * 'b
 let x = Pair (~x: 5, 2)
 [%%expect.error {|
-Line 1, characters 8-23:
-1 | let x = Pair (~x: 5, 2)
+Line 6, characters 8-23:
+6 | let x = Pair (~x: 5, 2)
             ^^^^^^^^^^^^^^^
 Error: Constructors cannot have labeled arguments.
        Consider using an inline record instead.
+|}]
+[%%expect.type {|
+
+type ('a, 'b) pair = Pair of 'a * 'b
 |}]
 
 (* Labeled tuple pattern in constructor pattern, with the same arity as the
@@ -43,6 +47,7 @@ let f = function
 | Foo (~x:5, 2) -> true
 | _ -> false
 [%%expect.type {|
+type t = Foo of (x:int * int)
 val f : t -> bool
 |}]
 
@@ -50,6 +55,8 @@ let _ = f (Foo (~x:5,2))
 let _ = f (Foo (~x:4,2))
 let _ = f (Foo (~x:5,1))
 [%%expect.type {|
+
+
 
 |}]
 

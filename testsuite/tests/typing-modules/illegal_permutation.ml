@@ -11,8 +11,8 @@ module type expected = sig module type x = s end
 
 module A: expected = struct module type x = c12 end
 [%%expect.error {|
-Line 1, characters 21-51:
-1 | module A: expected = struct module type x = c12 end
+Line 9, characters 21-51:
+9 | module A: expected = struct module type x = c12 end
                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match:
@@ -28,6 +28,41 @@ Error: Signature mismatch:
          For example,
          the class "two" and the value "one" are not in the same order
          in the expected and actual module types.
+|}]
+[%%expect.type {|
+
+class type ct = object  end
+module type s =
+  sig
+    type a
+    val one : int
+    type b
+    class two : ct
+    type c
+    type exn += Three
+    type d
+  end
+module type c12 =
+  sig
+    type a
+    class two : ct
+    type b
+    val one : int
+    type c
+    type exn += Three
+    type d
+  end
+module type c123 =
+  sig
+    type a
+    type exn += Three
+    type b
+    class two : ct
+    type c
+    val one : int
+    type d
+  end
+module type expected = sig module type x = s end
 |}]
 
 module B: expected = struct module type x = c123 end
@@ -235,13 +270,13 @@ end = struct
   end
 end
 [%%expect.error {|
-Lines 6-11, characters 6-3:
- 6 | ......struct
- 7 |   module type x = sig
- 8 |     class b: ct
- 9 |     class a: ct
-10 |   end
-11 | end
+Lines 7-12, characters 6-3:
+ 7 | ......struct
+ 8 |   module type x = sig
+ 9 |     class b: ct
+10 |     class a: ct
+11 |   end
+12 | end
 Error: Signature mismatch:
        Modules do not match:
          sig module type x = sig class b : ct class a : ct end end
@@ -256,6 +291,9 @@ Error: Signature mismatch:
          For example,
          the class "b" and the class "a" are not in the same order
          in the expected and actual module types.
+|}]
+[%%expect.type {|
+class type ct = object  end
 |}]
 
 module Ext: sig
@@ -311,9 +349,9 @@ end
 
 module C: sig module type x = w end = struct module type x = w21 end
 [%%expect.error {|
-Line 1, characters 38-68:
-1 | module C: sig module type x = w end = struct module type x = w21 end
-                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 16, characters 38-68:
+16 | module C: sig module type x = w end = struct module type x = w21 end
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match:
          sig module type x = w21 end
@@ -328,6 +366,11 @@ Error: Signature mismatch:
          For example,
          the module "Two" and the module "One" are not in the same order
          in the expected and actual module types.
+|}]
+[%%expect.type {|
+module type w = sig module One : s module Two : s end
+module type w21 = sig module Two : s module One : s end
+module type wOne21 = sig module One : c12 module Two : s end
 |}]
 
 module D: sig module type x = w end = struct module type x = wOne21 end

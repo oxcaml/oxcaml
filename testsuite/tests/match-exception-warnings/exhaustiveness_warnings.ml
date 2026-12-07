@@ -16,15 +16,17 @@ let test_match_exhaustiveness () =
     | None -> ()
 ;;
 [%%expect.warn {|
-Lines 2-5, characters 4-16:
-2 | ....match None with
-3 |     | exception e -> ()
-4 |     | Some false -> ()
-5 |     | None -> ()
+Lines 10-13, characters 4-16:
+10 | ....match None with
+11 |     | exception e -> ()
+12 |     | Some false -> ()
+13 |     | None -> ()
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Some true"
 |}]
 [%%expect.type {|
+
+
 val test_match_exhaustiveness : unit -> unit
 |}]
 ;;

@@ -6,6 +6,7 @@
 (* from @dyzsr *)
 type 'a t = T : ('a -> 'b) * ('b -> 'a) -> 'a t;;
 [%%expect.type {|
+
 type 'a t = T : ('a -> 'b) * ('b -> 'a) -> 'a t
 |}]
 
@@ -32,6 +33,7 @@ type ('a, 'b) iso = ('a -> 'b) * ('b -> 'a)
 (* exists 'b. ('a, 'b) iso *)
 type 'a some_iso = Iso : ('a, 'b) iso -> 'a some_iso
 [%%expect.type {|
+type ('a, 'b) iso = ('a -> 'b) * ('b -> 'a)
 type 'a some_iso = Iso : ('a, 'b) iso -> 'a some_iso
 |}]
 

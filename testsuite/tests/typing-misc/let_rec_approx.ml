@@ -7,10 +7,14 @@ module M = struct type t = A | B end
 let rec f () = g A
 and g (x : M.t) = f ()
 [%%expect.error {|
-Line 1, characters 17-18:
-1 | let rec f () = g A
+Line 4, characters 17-18:
+4 | let rec f () = g A
                      ^
 Error: Unbound constructor "A"
+|}]
+[%%expect.type {|
+
+module M : sig type t = A | B end
 |}]
 
 let rec f () = g 42
@@ -47,6 +51,7 @@ module N = struct type ('a, 'b) t = A of 'a | B of 'b end
 
 let rec f () : (_, _) N.t = match f () with A x -> N.A x | B x -> N.B x
 [%%expect.type {|
+module N : sig type ('a, 'b) t = A of 'a | B of 'b end
 val f : unit -> ('a, 'b) N.t
 |}]
 

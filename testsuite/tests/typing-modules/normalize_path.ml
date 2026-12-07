@@ -14,4 +14,6 @@ let _ = X.B {x=2}
 ;;
 [%%expect.type {|
 
+module X : sig module B = List exception B of { x : int; } end
+
 |}]

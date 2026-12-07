@@ -18,15 +18,15 @@ end = struct
     ()
 end
 [%%expect.error {|
-Lines 4-11, characters 6-3:
- 4 | ......struct
- 5 |   let with_ ~f =
- 6 |     let (use_f @ local unyielding) x =
- 7 |       f x
- 8 |     in
- 9 |     let _ = use_f in
-10 |     ()
-11 | end
+Lines 9-16, characters 6-3:
+ 9 | ......struct
+10 |   let with_ ~f =
+11 |     let (use_f @ local unyielding) x =
+12 |       f x
+13 |     in
+14 |     let _ = use_f in
+15 |     ()
+16 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val with_ : f:('a -> 'b) @ local unyielding -> unit end
@@ -39,6 +39,9 @@ Error: Signature mismatch:
        The type "f:('a -> 'a) @ local unyielding -> unit"
        is not compatible with the type "f:('a -> 'a) @ local -> unit"
        The argument mode was expected to be "unyielding" but is "yielding"
+|}]
+[%%expect.type {|
+
 |}]
 
 (* Putting an unyielding annotation in the signature fixes the inclusion error *)

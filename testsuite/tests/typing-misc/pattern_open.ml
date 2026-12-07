@@ -20,6 +20,11 @@ end
 open N;;
 [%%expect.type {|
 
+val pp : ('a, Format.formatter, unit, unit, unit, unit) format6 -> 'a
+type 'a box = B of 'a
+module M : sig type c = C type t = { x : c box; } end
+module N : sig type d = D val d : d type t = { x : d box; } end
+
 |}]
 
 let f M.{ x=B C } y  = M.C,y;;
@@ -42,6 +47,11 @@ let f2 = function
 let M.() = ()
 ;;
 [%%expect.type {|
+val f : M.t -> ('a -> M.c * 'a) @ local
+val g : int -> (int -> int) @ local
+val g : M.c list -> M.c list
+val h : M.c array -> M.c option
+val f2 : M.c box box -> M.c
 
 |}]
 
@@ -60,6 +70,13 @@ module K = struct
   let x ()= pp "Right value K.x"
 end;;
 [%%expect.type {|
+module L :
+  sig
+    type _ c = C : unit c
+    type t = { t : unit c; }
+    type r = { r : unit c; }
+    val x : unit -> unit
+  end
 module K :
   sig
     type _ c = C : unit c
@@ -139,6 +156,7 @@ let () =
   print ()
 ;;
 [%%expect.type {|
+val eval : 't Exterior.Gadt.t -> 't
 
 |}]
 (* existential type *)
@@ -150,6 +168,8 @@ let rec print: Existential.printable -> unit  = function
   | Existential.( E(x, print) ) -> print x
 ;;
 [%%expect.type {|
+module Existential :
+  sig type printable = E : 'a * ('a -> unit) -> printable end
 val print : Existential.printable -> unit
 |}]
 
@@ -215,5 +235,16 @@ let rec f : type g1 g2. (g1, g2) PR6437.Ctx.t * g1 PR6437.Var.t
   | PR6437.( Ctx.(Cons g), Var.(S n) ) -> PR6437.Var.S (f (g, n))
   | _ -> . ;;
 [%%expect.type {|
+module PR6437 :
+  sig
+    module Ctx :
+      sig
+        type ('a, 'b) t =
+            Nil : (unit, unit) t
+          | Cons : ('a, 'b) t -> ('a * unit, 'b * unit) t
+      end
+    module Var :
+      sig type 'a t = O : ('a * unit) t | S : 'a t -> ('a * unit) t end
+  end
 val f : ('g1, 'g2) PR6437.Ctx.t * 'g1 PR6437.Var.t -> 'g2 PR6437.Var.t
 |}]

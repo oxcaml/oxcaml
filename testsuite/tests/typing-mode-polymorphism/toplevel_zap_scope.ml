@@ -9,4 +9,5 @@
 fun x -> x;;
 [%%expect.type {|
 
+
 |}]

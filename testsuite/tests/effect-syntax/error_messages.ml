@@ -6,6 +6,7 @@
 
 type _ eff += A: 'a -> int eff
 [%%expect.type {|
+
 type _ eff += A : 'a -> int eff
 |}]
 

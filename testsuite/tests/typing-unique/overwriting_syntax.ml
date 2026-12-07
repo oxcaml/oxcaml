@@ -18,6 +18,7 @@
 let overwrite_tuple = function
   (a, b) as t -> overwrite_ t with (b, _)
 [%%expect.type {|
+
 val overwrite_tuple : 'a * 'b @ unique -> 'b * 'b
 |}]
 
@@ -26,6 +27,7 @@ type record = { a : int; b : int }
 let overwrite_record = function
   { a; b } as t -> overwrite_ t with { b = a; a = _ }
 [%%expect.type {|
+type record = { a : int; b : int; }
 val overwrite_record : record @ unique -> record @@ stateless
 |}]
 
@@ -46,6 +48,7 @@ type constructor = C of { a : int; b : int }
 let overwrite_constructor = function
   C { a; b } as t -> overwrite_ t with C { b = a; a = _ }
 [%%expect.type {|
+type constructor = C of { a : int; b : int; }
 val overwrite_constructor : constructor @ unique -> constructor @@ stateless
 |}]
 

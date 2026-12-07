@@ -33,6 +33,15 @@ type t5a = t5 array
 type t6 : value & immediate & value & immediate
 type t6a = t6 array
 [%%expect.type {|
+
+type t1 = #(int * bool option) array
+type t2 = #(int * string) array
+type t3 = #(string * int * int option) array
+type t4 : value non_pointer & value
+type t4a = t4 array
+type t5 : value & value non_pointer
+type t5a = t5 array
+type t6 : value & value non_pointer & value & value non_pointer
 type t6a = t6 array
 |}]
 
@@ -49,6 +58,14 @@ type t5a = t5 array
 type t6 : bits64 & immediate & float64 & immediate
 type t6a = t6 array
 [%%expect.type {|
+type t1 = #(int * int) array
+type t2 = #(int * float#) array
+type t3 = #(float# * int * int64_u * bool) array
+type t4 : immediate & immediate
+type t4a = t4 array
+type t5 : value non_pointer & float64
+type t5a = t5 array
+type t6 : bits64 & value non_pointer & float64 & value non_pointer
 type t6a = t6 array
 |}]
 
@@ -68,6 +85,17 @@ type t7a = t7 array
 type t8 : immediate & bits64 & value
 type t8a = t8 array
 [%%expect.type {|
+type t1 = #(float# * string) array
+type t2 = #(string * int64_u) array
+type t3 = #(string * int64_u * int) array
+type t4 = #(int * int64_u * string) array
+type t5 : value & float64
+type t5a = t5 array
+type t6 : bits64 & value
+type t6a = t6 array
+type t7 : value & bits64 & value non_pointer
+type t7a = t7 array
+type t8 : value non_pointer & bits64 & value
 type t8a = t8 array
 |}]
 
@@ -82,6 +110,9 @@ let f_scannable (x : #(int * float * string)) = make_vect 42 x
 
 let f_ignorable (x : #(float# * int * int64_u * bool)) = make_vect 42 x
 [%%expect.type {|
+external make_vect : ('a : any separable). int -> 'a -> 'a array
+  = "%makearray_dynamic" [@@layout_poly]
+val f_scannable : #(int * float * string) -> #(int * float * string) array
 val f_ignorable :
   #(float# * int * int64_u * bool) -> #(float# * int * int64_u * bool) array
 |}]
@@ -104,6 +135,15 @@ external make_ignorable :
   "%makearray_dynamic"
 let make_ignorable_app x = make_ignorable x
 [%%expect.type {|
+external make_scannable :
+  int -> #(int * float * string) -> #(int * float * string) array
+  = "%makearray_dynamic"
+val make_scannable_app :
+  int -> #(int * float * string) -> #(int * float * string) array
+external make_ignorable :
+  int ->
+  #(float# * int * int64_u * bool) -> #(float# * int * int64_u * bool) array
+  = "%makearray_dynamic"
 val make_ignorable_app :
   int ->
   #(float# * int * int64_u * bool) -> #(float# * int * int64_u * bool) array
@@ -113,6 +153,8 @@ external make_bad : int -> #(string * float#) -> #(string * float#) array =
   "%makearray_dynamic"
 let make_bad_app x = make_bad x
 [%%expect.type {|
+external make_bad : int -> #(string * float#) -> #(string * float#) array
+  = "%makearray_dynamic"
 val make_bad_app : int -> #(string * float#) -> #(string * float#) array
 |}]
 
@@ -126,6 +168,8 @@ external make_ignorable_with_vec :
   int -> #(int * int32x4#) -> #(int * int32x4#) array = "%makearray_dynamic"
 let make_ignorable_with_vec_app x = make_ignorable_with_vec x
 [%%expect.type {|
+external make_ignorable_with_vec :
+  int -> #(int * int32x4#) -> #(int * int32x4#) array = "%makearray_dynamic"
 val make_ignorable_with_vec_app :
   int -> #(int * int32x4#) -> #(int * int32x4#) array
 |}]
@@ -141,6 +185,9 @@ let f_scannable (x : #(int * float * string) array) = len x
 
 let f_ignorable (x : #(float# * int * int64_u * bool) array) = len x
 [%%expect.type {|
+external len : ('a : any separable). 'a array -> int = "%array_length"
+  [@@layout_poly]
+val f_scannable : #(int * float * string) array -> int
 val f_ignorable : #(float# * int * int64_u * bool) array -> int
 |}]
 
@@ -158,12 +205,18 @@ external len_ignorable : #(float# * int * int64_u * bool) array -> int =
   "%array_length"
 let len_ignorable_app x = len_ignorable x
 [%%expect.type {|
+external len_scannable : #(int * float * string) array -> int
+  = "%array_length"
+val len_scannable_app : #(int * float * string) array -> int
+external len_ignorable : #(float# * int * int64_u * bool) array -> int
+  = "%array_length"
 val len_ignorable_app : #(float# * int * int64_u * bool) array -> int
 |}]
 
 external len_bad : #(string * float#) array -> int = "%array_length"
 let len_bad_app x = len_bad x
 [%%expect.type {|
+external len_bad : #(string * float#) array -> int = "%array_length"
 val len_bad_app : #(string * float#) array -> int
 |}]
 
@@ -177,6 +230,8 @@ external len_ignorable_with_vec :
   #(int * int32x4#) array -> int = "%array_length"
 let len_ignorable_with_vec_app x = len_ignorable_with_vec x
 [%%expect.type {|
+external len_ignorable_with_vec : #(int * int32x4#) array -> int
+  = "%array_length"
 val len_ignorable_with_vec_app : #(int * int32x4#) array -> int
 |}]
 
@@ -190,6 +245,9 @@ external[@layout_poly] get : ('a : any mod separable) . 'a array -> int -> 'a =
 let f_scannable (x : #(int * float * string) array) = get x 42
 let f_ignorable (x : #(float# * int * int64_u * bool) array) = get x 42
 [%%expect.type {|
+external get : ('a : any separable). 'a array -> int -> 'a
+  = "%array_safe_get" [@@layout_poly]
+val f_scannable : #(int * float * string) array -> #(int * float * string)
 val f_ignorable :
   #(float# * int * int64_u * bool) array -> #(float# * int * int64_u * bool)
 |}]
@@ -212,6 +270,14 @@ external get_ignorable :
   "%array_safe_get"
 let get_ignorable_app a i = get_ignorable a i
 [%%expect.type {|
+external get_scannable :
+  #(int * float * string) array -> int -> #(int * float * string)
+  = "%array_safe_get"
+val get_scannable_app :
+  #(int * float * string) array -> (int -> #(int * float * string)) @ local
+external get_ignorable :
+  #(float# * int * int64_u * bool) array ->
+  int -> #(float# * int * int64_u * bool) = "%array_safe_get"
 val get_ignorable_app :
   #(float# * int * int64_u * bool) array ->
   (int -> #(float# * int * int64_u * bool)) @ local
@@ -221,6 +287,8 @@ external get_bad : #(string * float#) array -> int -> #(string * float#) =
   "%array_safe_get"
 let get_bad_app a i = get_bad a i
 [%%expect.type {|
+external get_bad : #(string * float#) array -> int -> #(string * float#)
+  = "%array_safe_get"
 val get_bad_app :
   #(string * float#) array -> (int -> #(string * float#)) @ local
 |}]
@@ -235,6 +303,8 @@ external get_ignorable_with_vec :
   #(int * int32x4#) array -> int -> #(int * int32x4#) = "%array_safe_get"
 let get_ignorable_with_vec_app x i = get_ignorable_with_vec x i
 [%%expect.type {|
+external get_ignorable_with_vec :
+  #(int * int32x4#) array -> int -> #(int * int32x4#) = "%array_safe_get"
 val get_ignorable_with_vec_app :
   #(int * int32x4#) array -> (int -> #(int * int32x4#)) @ local
 |}]
@@ -251,6 +321,9 @@ let f_scannable (x : #(int * float * string) array) = set x 42 #(1, 2.0, "3")
 let f_ignorable (x : #(float# * int * int64_u * bool) array) =
   set x 42 #(#1.0, 2, #3L, true)
 [%%expect.type {|
+external set : ('a : any separable). 'a array -> int -> 'a -> unit
+  = "%array_safe_set" [@@layout_poly]
+val f_scannable : #(int * float * string) array -> unit
 val f_ignorable : #(float# * int * int64_u * bool) array -> unit
 |}]
 
@@ -271,6 +344,15 @@ external set_ignorable :
   "%array_safe_set"
 let set_ignorable_app a i x = set_ignorable a i x
 [%%expect.type {|
+external set_scannable :
+  #(int * float * string) array -> int -> #(int * float * string) -> unit
+  = "%array_safe_set"
+val set_scannable_app :
+  #(int * float * string) array ->
+  (int -> #(int * float * string) -> unit) @ local
+external set_ignorable :
+  #(float# * int * int64_u * bool) array ->
+  int -> #(float# * int * int64_u * bool) -> unit = "%array_safe_set"
 val set_ignorable_app :
   #(float# * int * int64_u * bool) array ->
   (int -> #(float# * int * int64_u * bool) -> unit) @ local
@@ -281,6 +363,9 @@ external set_bad :
   "%array_safe_set"
 let set_bad_app a i x = set_bad a i x
 [%%expect.type {|
+external set_bad :
+  #(string * float#) array -> int -> #(string * float#) -> unit
+  = "%array_safe_set"
 val set_bad_app :
   #(string * float#) array -> (int -> #(string * float#) -> unit) @ local
 |}]
@@ -296,6 +381,9 @@ external set_ignorable_with_vec :
   "%array_safe_set"
 let set_ignorable_with_vec_app x i v = set_ignorable_with_vec x i #(1, v)
 [%%expect.type {|
+external set_ignorable_with_vec :
+  #(int * int32x4#) array -> int -> #(int * int32x4#) -> unit
+  = "%array_safe_set"
 val set_ignorable_with_vec_app :
   #(int * int32x4#) array -> (int -> int32x4# -> unit) @ local
 |}]
@@ -310,6 +398,9 @@ external[@layout_poly] get : ('a : any mod separable) . 'a array -> int -> 'a =
 let f_scannable (x : #(int * float * string) array) = get x 42
 let f_ignorable (x : #(float# * int * int64_u * bool) array) = get x 42
 [%%expect.type {|
+external get : ('a : any separable). 'a array -> int -> 'a
+  = "%array_unsafe_get" [@@layout_poly]
+val f_scannable : #(int * float * string) array -> #(int * float * string)
 val f_ignorable :
   #(float# * int * int64_u * bool) array -> #(float# * int * int64_u * bool)
 |}]
@@ -332,6 +423,14 @@ external get_ignorable :
   "%array_unsafe_get"
 let get_ignorable_app a i = get_ignorable a i
 [%%expect.type {|
+external get_scannable :
+  #(int * float * string) array -> int -> #(int * float * string)
+  = "%array_unsafe_get"
+val get_scannable_app :
+  #(int * float * string) array -> (int -> #(int * float * string)) @ local
+external get_ignorable :
+  #(float# * int * int64_u * bool) array ->
+  int -> #(float# * int * int64_u * bool) = "%array_unsafe_get"
 val get_ignorable_app :
   #(float# * int * int64_u * bool) array ->
   (int -> #(float# * int * int64_u * bool)) @ local
@@ -341,6 +440,8 @@ external get_bad : #(string * float#) array -> int -> #(string * float#) =
   "%array_unsafe_get"
 let get_bad_app a i = get_bad a i
 [%%expect.type {|
+external get_bad : #(string * float#) array -> int -> #(string * float#)
+  = "%array_unsafe_get"
 val get_bad_app :
   #(string * float#) array -> (int -> #(string * float#)) @ local
 |}]
@@ -356,6 +457,8 @@ external get_ignorable_with_vec :
   "%array_unsafe_get"
 let get_ignorable_with_vec_app x i = get_ignorable_with_vec x i
 [%%expect.type {|
+external get_ignorable_with_vec :
+  #(int * int32x4#) array -> int -> #(int * int32x4#) = "%array_unsafe_get"
 val get_ignorable_with_vec_app :
   #(int * int32x4#) array -> (int -> #(int * int32x4#)) @ local
 |}]
@@ -372,6 +475,9 @@ let f_scannable (x : #(int * float * string) array) = set x 42 #(1, 2.0, "3")
 let f_ignorable (x : #(float# * int * int64_u * bool) array) =
   set x 42 #(#1.0, 2, #3L, true)
 [%%expect.type {|
+external set : ('a : any separable). 'a array -> int -> 'a -> unit
+  = "%array_unsafe_set" [@@layout_poly]
+val f_scannable : #(int * float * string) array -> unit
 val f_ignorable : #(float# * int * int64_u * bool) array -> unit
 |}]
 
@@ -392,6 +498,15 @@ external set_ignorable :
   "%array_unsafe_set"
 let set_ignorable_app a i x = set_ignorable a i x
 [%%expect.type {|
+external set_scannable :
+  #(int * float * string) array -> int -> #(int * float * string) -> unit
+  = "%array_unsafe_set"
+val set_scannable_app :
+  #(int * float * string) array ->
+  (int -> #(int * float * string) -> unit) @ local
+external set_ignorable :
+  #(float# * int * int64_u * bool) array ->
+  int -> #(float# * int * int64_u * bool) -> unit = "%array_unsafe_set"
 val set_ignorable_app :
   #(float# * int * int64_u * bool) array ->
   (int -> #(float# * int * int64_u * bool) -> unit) @ local
@@ -402,6 +517,9 @@ external set_bad :
   "%array_unsafe_set"
 let set_bad_app a i x = set_bad a i x
 [%%expect.type {|
+external set_bad :
+  #(string * float#) array -> int -> #(string * float#) -> unit
+  = "%array_unsafe_set"
 val set_bad_app :
   #(string * float#) array -> (int -> #(string * float#) -> unit) @ local
 |}]
@@ -417,6 +535,9 @@ external set_ignorable_with_vec :
   "%array_unsafe_set"
 let set_ignorable_with_vec_app x i v = set_ignorable_with_vec x i #(1, v)
 [%%expect.type {|
+external set_ignorable_with_vec :
+  #(int * int32x4#) array -> int -> #(int * int32x4#) -> unit
+  = "%array_unsafe_set"
 val set_ignorable_with_vec_app :
   #(int * int32x4#) array -> (int -> int32x4# -> unit) @ local
 |}]
@@ -431,6 +552,9 @@ external[@layout_poly] get : ('a : any mod separable) . 'a array -> int64_u -> '
 let f_scannable (x : #(int * float * string) array) = get x #42L
 let f_ignorable (x : #(float# * int * int64_u * bool) array) = get x #42L
 [%%expect.type {|
+external get : ('a : any separable). 'a array -> int64_u -> 'a
+  = "%array_safe_get_indexed_by_int64#" [@@layout_poly]
+val f_scannable : #(int * float * string) array -> #(int * float * string)
 val f_ignorable :
   #(float# * int * int64_u * bool) array -> #(float# * int * int64_u * bool)
 |}]
@@ -453,6 +577,16 @@ external get_ignorable :
   "%array_safe_get_indexed_by_int64#"
 let get_ignorable_app a i = get_ignorable a i
 [%%expect.type {|
+external get_scannable :
+  #(int * float * string) array -> int64_u -> #(int * float * string)
+  = "%array_safe_get_indexed_by_int64#"
+val get_scannable_app :
+  #(int * float * string) array ->
+  (int64_u -> #(int * float * string)) @ local
+external get_ignorable :
+  #(float# * int * int64_u * bool) array ->
+  int64_u -> #(float# * int * int64_u * bool)
+  = "%array_safe_get_indexed_by_int64#"
 val get_ignorable_app :
   #(float# * int * int64_u * bool) array ->
   (int64_u -> #(float# * int * int64_u * bool)) @ local
@@ -462,6 +596,8 @@ external get_bad : #(string * float#) array -> int64_u -> #(string * float#) =
   "%array_safe_get_indexed_by_int64#"
 let get_bad_app a i = get_bad a i
 [%%expect.type {|
+external get_bad : #(string * float#) array -> int64_u -> #(string * float#)
+  = "%array_safe_get_indexed_by_int64#"
 val get_bad_app :
   #(string * float#) array -> (int64_u -> #(string * float#)) @ local
 |}]
@@ -477,6 +613,9 @@ external get_ignorable_with_vec :
   "%array_safe_get_indexed_by_int64#"
 let get_ignorable_with_vec_app x i = get_ignorable_with_vec x i
 [%%expect.type {|
+external get_ignorable_with_vec :
+  #(int * int32x4#) array -> int64_u -> #(int * int32x4#)
+  = "%array_safe_get_indexed_by_int64#"
 val get_ignorable_with_vec_app :
   #(int * int32x4#) array -> (int64_u -> #(int * int32x4#)) @ local
 |}]
@@ -494,6 +633,9 @@ let f_scannable (x : #(int * float * string) array) = set x #42L #(1, 2.0, "3")
 let f_ignorable (x : #(float# * int * int64_u * bool) array) =
   set x #42L #(#1.0, 2, #3L, true)
 [%%expect.type {|
+external set : ('a : any separable). 'a array -> int64_u -> 'a -> unit
+  = "%array_safe_set_indexed_by_int64#" [@@layout_poly]
+val f_scannable : #(int * float * string) array -> unit
 val f_ignorable : #(float# * int * int64_u * bool) array -> unit
 |}]
 
@@ -515,6 +657,16 @@ external set_ignorable :
   "%array_safe_set_indexed_by_int64#"
 let set_ignorable_app a i x = set_ignorable a i x
 [%%expect.type {|
+external set_scannable :
+  #(int * float * string) array -> int64_u -> #(int * float * string) -> unit
+  = "%array_safe_set_indexed_by_int64#"
+val set_scannable_app :
+  #(int * float * string) array ->
+  (int64_u -> #(int * float * string) -> unit) @ local
+external set_ignorable :
+  #(float# * int * int64_u * bool) array ->
+  int64_u -> #(float# * int * int64_u * bool) -> unit
+  = "%array_safe_set_indexed_by_int64#"
 val set_ignorable_app :
   #(float# * int * int64_u * bool) array ->
   (int64_u -> #(float# * int * int64_u * bool) -> unit) @ local
@@ -525,6 +677,9 @@ external set_bad :
   "%array_safe_set_indexed_by_int64#"
 let set_bad_app a i x = set_bad a i x
 [%%expect.type {|
+external set_bad :
+  #(string * float#) array -> int64_u -> #(string * float#) -> unit
+  = "%array_safe_set_indexed_by_int64#"
 val set_bad_app :
   #(string * float#) array -> (int64_u -> #(string * float#) -> unit) @ local
 |}]
@@ -540,6 +695,9 @@ external set_ignorable_with_vec :
   "%array_safe_set_indexed_by_int64#"
 let set_ignorable_with_vec_app x i v = set_ignorable_with_vec x i #(1, v)
 [%%expect.type {|
+external set_ignorable_with_vec :
+  #(int * int32x4#) array -> int64_u -> #(int * int32x4#) -> unit
+  = "%array_safe_set_indexed_by_int64#"
 val set_ignorable_with_vec_app :
   #(int * int32x4#) array -> (int64_u -> int32x4# -> unit) @ local
 |}]
@@ -554,6 +712,9 @@ external[@layout_poly] get : ('a : any mod separable) . 'a array -> int64_u -> '
 let f_scannable (x : #(int * float * string) array) = get x #42L
 let f_ignorable (x : #(float# * int * int64_u * bool) array) = get x #42L
 [%%expect.type {|
+external get : ('a : any separable). 'a array -> int64_u -> 'a
+  = "%array_unsafe_get_indexed_by_int64#" [@@layout_poly]
+val f_scannable : #(int * float * string) array -> #(int * float * string)
 val f_ignorable :
   #(float# * int * int64_u * bool) array -> #(float# * int * int64_u * bool)
 |}]
@@ -576,6 +737,16 @@ external get_ignorable :
   "%array_unsafe_get_indexed_by_int64#"
 let get_ignorable_app a i = get_ignorable a i
 [%%expect.type {|
+external get_scannable :
+  #(int * float * string) array -> int64_u -> #(int * float * string)
+  = "%array_unsafe_get_indexed_by_int64#"
+val get_scannable_app :
+  #(int * float * string) array ->
+  (int64_u -> #(int * float * string)) @ local
+external get_ignorable :
+  #(float# * int * int64_u * bool) array ->
+  int64_u -> #(float# * int * int64_u * bool)
+  = "%array_unsafe_get_indexed_by_int64#"
 val get_ignorable_app :
   #(float# * int * int64_u * bool) array ->
   (int64_u -> #(float# * int * int64_u * bool)) @ local
@@ -585,6 +756,8 @@ external get_bad : #(string * float#) array -> int64_u -> #(string * float#) =
   "%array_unsafe_get_indexed_by_int64#"
 let get_bad_app a i = get_bad a i
 [%%expect.type {|
+external get_bad : #(string * float#) array -> int64_u -> #(string * float#)
+  = "%array_unsafe_get_indexed_by_int64#"
 val get_bad_app :
   #(string * float#) array -> (int64_u -> #(string * float#)) @ local
 |}]
@@ -600,6 +773,9 @@ external get_ignorable_with_vec :
   "%array_unsafe_get_indexed_by_int64#"
 let get_ignorable_with_vec_app x i = get_ignorable_with_vec x i
 [%%expect.type {|
+external get_ignorable_with_vec :
+  #(int * int32x4#) array -> int64_u -> #(int * int32x4#)
+  = "%array_unsafe_get_indexed_by_int64#"
 val get_ignorable_with_vec_app :
   #(int * int32x4#) array -> (int64_u -> #(int * int32x4#)) @ local
 |}]
@@ -616,6 +792,9 @@ let f_scannable (x : #(int * float * string) array) = set x #42L #(1, 2.0, "3")
 let f_ignorable (x : #(float# * int * int64_u * bool) array) =
   set x #42L #(#1.0, 2, #3L, true)
 [%%expect.type {|
+external set : ('a : any separable). 'a array -> int64_u -> 'a -> unit
+  = "%array_unsafe_set_indexed_by_int64#" [@@layout_poly]
+val f_scannable : #(int * float * string) array -> unit
 val f_ignorable : #(float# * int * int64_u * bool) array -> unit
 |}]
 
@@ -637,6 +816,16 @@ external set_ignorable :
   "%array_unsafe_set_indexed_by_int64#"
 let set_ignorable_app a i x = set_ignorable a i x
 [%%expect.type {|
+external set_scannable :
+  #(int * float * string) array -> int64_u -> #(int * float * string) -> unit
+  = "%array_unsafe_set_indexed_by_int64#"
+val set_scannable_app :
+  #(int * float * string) array ->
+  (int64_u -> #(int * float * string) -> unit) @ local
+external set_ignorable :
+  #(float# * int * int64_u * bool) array ->
+  int64_u -> #(float# * int * int64_u * bool) -> unit
+  = "%array_unsafe_set_indexed_by_int64#"
 val set_ignorable_app :
   #(float# * int * int64_u * bool) array ->
   (int64_u -> #(float# * int * int64_u * bool) -> unit) @ local
@@ -647,6 +836,9 @@ external set_bad :
   "%array_unsafe_set_indexed_by_int64#"
 let set_bad_app a i x = set_bad a i x
 [%%expect.type {|
+external set_bad :
+  #(string * float#) array -> int64_u -> #(string * float#) -> unit
+  = "%array_unsafe_set_indexed_by_int64#"
 val set_bad_app :
   #(string * float#) array -> (int64_u -> #(string * float#) -> unit) @ local
 |}]
@@ -662,6 +854,9 @@ external set_ignorable_with_vec :
   "%array_unsafe_set_indexed_by_int64#"
 let set_ignorable_with_vec_app x i v = set_ignorable_with_vec x i #(1, v)
 [%%expect.type {|
+external set_ignorable_with_vec :
+  #(int * int32x4#) array -> int64_u -> #(int * int32x4#) -> unit
+  = "%array_unsafe_set_indexed_by_int64#"
 val set_ignorable_with_vec_app :
   #(int * int32x4#) array -> (int64_u -> int32x4# -> unit) @ local
 |}]
@@ -676,6 +871,9 @@ external[@layout_poly] get : ('a : any mod separable) . 'a array -> int32_u -> '
 let f_scannable (x : #(int * float * string) array) = get x #42l
 let f_ignorable (x : #(float# * int * int64_u * bool) array) = get x #42l
 [%%expect.type {|
+external get : ('a : any separable). 'a array -> int32_u -> 'a
+  = "%array_safe_get_indexed_by_int32#" [@@layout_poly]
+val f_scannable : #(int * float * string) array -> #(int * float * string)
 val f_ignorable :
   #(float# * int * int64_u * bool) array -> #(float# * int * int64_u * bool)
 |}]
@@ -698,6 +896,16 @@ external get_ignorable :
   "%array_safe_get_indexed_by_int32#"
 let get_ignorable_app a i = get_ignorable a i
 [%%expect.type {|
+external get_scannable :
+  #(int * float * string) array -> int32_u -> #(int * float * string)
+  = "%array_safe_get_indexed_by_int32#"
+val get_scannable_app :
+  #(int * float * string) array ->
+  (int32_u -> #(int * float * string)) @ local
+external get_ignorable :
+  #(float# * int * int64_u * bool) array ->
+  int32_u -> #(float# * int * int64_u * bool)
+  = "%array_safe_get_indexed_by_int32#"
 val get_ignorable_app :
   #(float# * int * int64_u * bool) array ->
   (int32_u -> #(float# * int * int64_u * bool)) @ local
@@ -707,6 +915,8 @@ external get_bad : #(string * float#) array -> int32_u -> #(string * float#) =
   "%array_safe_get_indexed_by_int32#"
 let get_bad_app a i = get_bad a i
 [%%expect.type {|
+external get_bad : #(string * float#) array -> int32_u -> #(string * float#)
+  = "%array_safe_get_indexed_by_int32#"
 val get_bad_app :
   #(string * float#) array -> (int32_u -> #(string * float#)) @ local
 |}]
@@ -722,6 +932,9 @@ external get_ignorable_with_vec :
   "%array_safe_get_indexed_by_int32#"
 let get_ignorable_with_vec_app x i = get_ignorable_with_vec x i
 [%%expect.type {|
+external get_ignorable_with_vec :
+  #(int * int32x4#) array -> int32_u -> #(int * int32x4#)
+  = "%array_safe_get_indexed_by_int32#"
 val get_ignorable_with_vec_app :
   #(int * int32x4#) array -> (int32_u -> #(int * int32x4#)) @ local
 |}]
@@ -739,6 +952,9 @@ let f_scannable (x : #(int * float * string) array) = set x #42l #(1, 2.0, "3")
 let f_ignorable (x : #(float# * int * int64_u * bool) array) =
   set x #42l #(#1.0, 2, #3L, true)
 [%%expect.type {|
+external set : ('a : any separable). 'a array -> int32_u -> 'a -> unit
+  = "%array_safe_set_indexed_by_int32#" [@@layout_poly]
+val f_scannable : #(int * float * string) array -> unit
 val f_ignorable : #(float# * int * int64_u * bool) array -> unit
 |}]
 
@@ -760,6 +976,16 @@ external set_ignorable :
   "%array_safe_set_indexed_by_int32#"
 let set_ignorable_app a i x = set_ignorable a i x
 [%%expect.type {|
+external set_scannable :
+  #(int * float * string) array -> int32_u -> #(int * float * string) -> unit
+  = "%array_safe_set_indexed_by_int32#"
+val set_scannable_app :
+  #(int * float * string) array ->
+  (int32_u -> #(int * float * string) -> unit) @ local
+external set_ignorable :
+  #(float# * int * int64_u * bool) array ->
+  int32_u -> #(float# * int * int64_u * bool) -> unit
+  = "%array_safe_set_indexed_by_int32#"
 val set_ignorable_app :
   #(float# * int * int64_u * bool) array ->
   (int32_u -> #(float# * int * int64_u * bool) -> unit) @ local
@@ -770,6 +996,9 @@ external set_bad :
   "%array_safe_set_indexed_by_int32#"
 let set_bad_app a i x = set_bad a i x
 [%%expect.type {|
+external set_bad :
+  #(string * float#) array -> int32_u -> #(string * float#) -> unit
+  = "%array_safe_set_indexed_by_int32#"
 val set_bad_app :
   #(string * float#) array -> (int32_u -> #(string * float#) -> unit) @ local
 |}]
@@ -785,6 +1014,9 @@ external set_ignorable_with_vec :
   "%array_safe_set_indexed_by_int32#"
 let set_ignorable_with_vec_app x i v = set_ignorable_with_vec x i #(1, v)
 [%%expect.type {|
+external set_ignorable_with_vec :
+  #(int * int32x4#) array -> int32_u -> #(int * int32x4#) -> unit
+  = "%array_safe_set_indexed_by_int32#"
 val set_ignorable_with_vec_app :
   #(int * int32x4#) array -> (int32_u -> int32x4# -> unit) @ local
 |}]
@@ -799,6 +1031,9 @@ external[@layout_poly] get : ('a : any mod separable) . 'a array -> int32_u -> '
 let f_scannable (x : #(int * float * string) array) = get x #42l
 let f_ignorable (x : #(float# * int * int64_u * bool) array) = get x #42l
 [%%expect.type {|
+external get : ('a : any separable). 'a array -> int32_u -> 'a
+  = "%array_unsafe_get_indexed_by_int32#" [@@layout_poly]
+val f_scannable : #(int * float * string) array -> #(int * float * string)
 val f_ignorable :
   #(float# * int * int64_u * bool) array -> #(float# * int * int64_u * bool)
 |}]
@@ -821,6 +1056,16 @@ external get_ignorable :
   "%array_unsafe_get_indexed_by_int32#"
 let get_ignorable_app a i = get_ignorable a i
 [%%expect.type {|
+external get_scannable :
+  #(int * float * string) array -> int32_u -> #(int * float * string)
+  = "%array_unsafe_get_indexed_by_int32#"
+val get_scannable_app :
+  #(int * float * string) array ->
+  (int32_u -> #(int * float * string)) @ local
+external get_ignorable :
+  #(float# * int * int64_u * bool) array ->
+  int32_u -> #(float# * int * int64_u * bool)
+  = "%array_unsafe_get_indexed_by_int32#"
 val get_ignorable_app :
   #(float# * int * int64_u * bool) array ->
   (int32_u -> #(float# * int * int64_u * bool)) @ local
@@ -830,6 +1075,8 @@ external get_bad : #(string * float#) array -> int32_u -> #(string * float#) =
   "%array_unsafe_get_indexed_by_int32#"
 let get_bad_app a i = get_bad a i
 [%%expect.type {|
+external get_bad : #(string * float#) array -> int32_u -> #(string * float#)
+  = "%array_unsafe_get_indexed_by_int32#"
 val get_bad_app :
   #(string * float#) array -> (int32_u -> #(string * float#)) @ local
 |}]
@@ -845,6 +1092,9 @@ external get_ignorable_with_vec :
   "%array_unsafe_get_indexed_by_int32#"
 let get_ignorable_with_vec_app x i = get_ignorable_with_vec x i
 [%%expect.type {|
+external get_ignorable_with_vec :
+  #(int * int32x4#) array -> int32_u -> #(int * int32x4#)
+  = "%array_unsafe_get_indexed_by_int32#"
 val get_ignorable_with_vec_app :
   #(int * int32x4#) array -> (int32_u -> #(int * int32x4#)) @ local
 |}]
@@ -862,6 +1112,9 @@ let f_scannable (x : #(int * float * string) array) = set x #42l #(1, 2.0, "3")
 let f_ignorable (x : #(float# * int * int64_u * bool) array) =
   set x #42l #(#1.0, 2, #3L, true)
 [%%expect.type {|
+external set : ('a : any separable). 'a array -> int32_u -> 'a -> unit
+  = "%array_unsafe_set_indexed_by_int32#" [@@layout_poly]
+val f_scannable : #(int * float * string) array -> unit
 val f_ignorable : #(float# * int * int64_u * bool) array -> unit
 |}]
 
@@ -883,6 +1136,16 @@ external set_ignorable :
   "%array_unsafe_set_indexed_by_int32#"
 let set_ignorable_app a i x = set_ignorable a i x
 [%%expect.type {|
+external set_scannable :
+  #(int * float * string) array -> int32_u -> #(int * float * string) -> unit
+  = "%array_unsafe_set_indexed_by_int32#"
+val set_scannable_app :
+  #(int * float * string) array ->
+  (int32_u -> #(int * float * string) -> unit) @ local
+external set_ignorable :
+  #(float# * int * int64_u * bool) array ->
+  int32_u -> #(float# * int * int64_u * bool) -> unit
+  = "%array_unsafe_set_indexed_by_int32#"
 val set_ignorable_app :
   #(float# * int * int64_u * bool) array ->
   (int32_u -> #(float# * int * int64_u * bool) -> unit) @ local
@@ -893,6 +1156,9 @@ external set_bad :
   "%array_unsafe_set_indexed_by_int32#"
 let set_bad_app a i x = set_bad a i x
 [%%expect.type {|
+external set_bad :
+  #(string * float#) array -> int32_u -> #(string * float#) -> unit
+  = "%array_unsafe_set_indexed_by_int32#"
 val set_bad_app :
   #(string * float#) array -> (int32_u -> #(string * float#) -> unit) @ local
 |}]
@@ -908,6 +1174,9 @@ external set_ignorable_with_vec :
   "%array_unsafe_set_indexed_by_int32#"
 let set_ignorable_with_vec_app x i v = set_ignorable_with_vec x i #(1, v)
 [%%expect.type {|
+external set_ignorable_with_vec :
+  #(int * int32x4#) array -> int32_u -> #(int * int32x4#) -> unit
+  = "%array_unsafe_set_indexed_by_int32#"
 val set_ignorable_with_vec_app :
   #(int * int32x4#) array -> (int32_u -> int32x4# -> unit) @ local
 |}]
@@ -923,6 +1192,9 @@ external[@layout_poly] get :
 let f_scannable (x : #(int * float * string) array) = get x #42n
 let f_ignorable (x : #(float# * int * int64_u * bool) array) = get x #42n
 [%%expect.type {|
+external get : ('a : any separable). 'a array -> nativeint_u -> 'a
+  = "%array_safe_get_indexed_by_nativeint#" [@@layout_poly]
+val f_scannable : #(int * float * string) array -> #(int * float * string)
 val f_ignorable :
   #(float# * int * int64_u * bool) array -> #(float# * int * int64_u * bool)
 |}]
@@ -945,6 +1217,16 @@ external get_ignorable :
   "%array_safe_get_indexed_by_nativeint#"
 let get_ignorable_app a i = get_ignorable a i
 [%%expect.type {|
+external get_scannable :
+  #(int * float * string) array -> nativeint_u -> #(int * float * string)
+  = "%array_safe_get_indexed_by_nativeint#"
+val get_scannable_app :
+  #(int * float * string) array ->
+  (nativeint_u -> #(int * float * string)) @ local
+external get_ignorable :
+  #(float# * int * int64_u * bool) array ->
+  nativeint_u -> #(float# * int * int64_u * bool)
+  = "%array_safe_get_indexed_by_nativeint#"
 val get_ignorable_app :
   #(float# * int * int64_u * bool) array ->
   (nativeint_u -> #(float# * int * int64_u * bool)) @ local
@@ -955,6 +1237,9 @@ external get_bad :
   "%array_safe_get_indexed_by_nativeint#"
 let get_bad_app a i = get_bad a i
 [%%expect.type {|
+external get_bad :
+  #(string * float#) array -> nativeint_u -> #(string * float#)
+  = "%array_safe_get_indexed_by_nativeint#"
 val get_bad_app :
   #(string * float#) array -> (nativeint_u -> #(string * float#)) @ local
 |}]
@@ -970,6 +1255,9 @@ external get_ignorable_with_vec :
   "%array_safe_get_indexed_by_nativeint#"
 let get_ignorable_with_vec_app x i = get_ignorable_with_vec x i
 [%%expect.type {|
+external get_ignorable_with_vec :
+  #(int * int32x4#) array -> nativeint_u -> #(int * int32x4#)
+  = "%array_safe_get_indexed_by_nativeint#"
 val get_ignorable_with_vec_app :
   #(int * int32x4#) array -> (nativeint_u -> #(int * int32x4#)) @ local
 |}]
@@ -987,6 +1275,9 @@ let f_scannable (x : #(int * float * string) array) = set x #42n #(1, 2.0, "3")
 let f_ignorable (x : #(float# * int * int64_u * bool) array) =
   set x #42n #(#1.0, 2, #3L, true)
 [%%expect.type {|
+external set : ('a : any separable). 'a array -> nativeint_u -> 'a -> unit
+  = "%array_safe_set_indexed_by_nativeint#" [@@layout_poly]
+val f_scannable : #(int * float * string) array -> unit
 val f_ignorable : #(float# * int * int64_u * bool) array -> unit
 |}]
 
@@ -1009,6 +1300,17 @@ external set_ignorable :
   "%array_safe_set_indexed_by_nativeint#"
 let set_ignorable_app a i x = set_ignorable a i x
 [%%expect.type {|
+external set_scannable :
+  #(int * float * string) array ->
+  nativeint_u -> #(int * float * string) -> unit
+  = "%array_safe_set_indexed_by_nativeint#"
+val set_scannable_app :
+  #(int * float * string) array ->
+  (nativeint_u -> #(int * float * string) -> unit) @ local
+external set_ignorable :
+  #(float# * int * int64_u * bool) array ->
+  nativeint_u -> #(float# * int * int64_u * bool) -> unit
+  = "%array_safe_set_indexed_by_nativeint#"
 val set_ignorable_app :
   #(float# * int * int64_u * bool) array ->
   (nativeint_u -> #(float# * int * int64_u * bool) -> unit) @ local
@@ -1019,6 +1321,9 @@ external set_bad :
   "%array_safe_set_indexed_by_nativeint#"
 let set_bad_app a i x = set_bad a i x
 [%%expect.type {|
+external set_bad :
+  #(string * float#) array -> nativeint_u -> #(string * float#) -> unit
+  = "%array_safe_set_indexed_by_nativeint#"
 val set_bad_app :
   #(string * float#) array ->
   (nativeint_u -> #(string * float#) -> unit) @ local
@@ -1035,6 +1340,9 @@ external set_ignorable_with_vec :
   "%array_safe_set_indexed_by_nativeint#"
 let set_ignorable_with_vec_app x i v = set_ignorable_with_vec x i #(1, v)
 [%%expect.type {|
+external set_ignorable_with_vec :
+  #(int * int32x4#) array -> nativeint_u -> #(int * int32x4#) -> unit
+  = "%array_safe_set_indexed_by_nativeint#"
 val set_ignorable_with_vec_app :
   #(int * int32x4#) array -> (nativeint_u -> int32x4# -> unit) @ local
 |}]
@@ -1050,6 +1358,9 @@ external[@layout_poly] get :
 let f_scannable (x : #(int * float * string) array) = get x #42n
 let f_ignorable (x : #(float# * int * int64_u * bool) array) = get x #42n
 [%%expect.type {|
+external get : ('a : any separable). 'a array -> nativeint_u -> 'a
+  = "%array_unsafe_get_indexed_by_nativeint#" [@@layout_poly]
+val f_scannable : #(int * float * string) array -> #(int * float * string)
 val f_ignorable :
   #(float# * int * int64_u * bool) array -> #(float# * int * int64_u * bool)
 |}]
@@ -1072,6 +1383,15 @@ external get_ignorable :
   "%array_unsafe_get_indexed_by_nativeint#"
 let get_ignorable_app a i = get_ignorable a i
 [%%expect.type {|
+external get_scannable :
+  #(int * float * string) array -> nativeint_u -> #(int * float * string)
+  = "%array_unsafe_get_indexed_by_nativeint#"
+val get_scannable_app :
+  #(int * float * string) array -> nativeint_u -> #(int * float * string)
+external get_ignorable :
+  #(float# * int * int64_u * bool) array ->
+  nativeint_u -> #(float# * int * int64_u * bool)
+  = "%array_unsafe_get_indexed_by_nativeint#"
 val get_ignorable_app :
   #(float# * int * int64_u * bool) array ->
   nativeint_u -> #(float# * int * int64_u * bool)
@@ -1082,6 +1402,9 @@ external get_bad :
   "%array_unsafe_get_indexed_by_nativeint#"
 let get_bad_app a i = get_bad a i
 [%%expect.type {|
+external get_bad :
+  #(string * float#) array -> nativeint_u -> #(string * float#)
+  = "%array_unsafe_get_indexed_by_nativeint#"
 val get_bad_app :
   #(string * float#) array -> nativeint_u -> #(string * float#)
 |}]
@@ -1097,6 +1420,9 @@ external get_ignorable_with_vec :
   "%array_unsafe_get_indexed_by_nativeint#"
 let get_ignorable_with_vec_app x i = get_ignorable_with_vec x i
 [%%expect.type {|
+external get_ignorable_with_vec :
+  #(int * int32x4#) array -> nativeint_u -> #(int * int32x4#)
+  = "%array_unsafe_get_indexed_by_nativeint#"
 val get_ignorable_with_vec_app :
   #(int * int32x4#) array -> nativeint_u -> #(int * int32x4#)
 |}]
@@ -1114,6 +1440,9 @@ let f_scannable (x : #(int * float * string) array) = set x #42n #(1, 2.0, "3")
 let f_ignorable (x : #(float# * int * int64_u * bool) array) =
   set x #42n #(#1.0, 2, #3L, true)
 [%%expect.type {|
+external set : ('a : any separable). 'a array -> nativeint_u -> 'a -> unit
+  = "%array_unsafe_set_indexed_by_nativeint#" [@@layout_poly]
+val f_scannable : #(int * float * string) array -> unit
 val f_ignorable : #(float# * int * int64_u * bool) array -> unit
 |}]
 
@@ -1136,6 +1465,17 @@ external set_ignorable :
   "%array_unsafe_set_indexed_by_nativeint#"
 let set_ignorable_app a i x = set_ignorable a i x
 [%%expect.type {|
+external set_scannable :
+  #(int * float * string) array ->
+  nativeint_u -> #(int * float * string) -> unit
+  = "%array_unsafe_set_indexed_by_nativeint#"
+val set_scannable_app :
+  #(int * float * string) array ->
+  nativeint_u -> #(int * float * string) -> unit
+external set_ignorable :
+  #(float# * int * int64_u * bool) array ->
+  nativeint_u -> #(float# * int * int64_u * bool) -> unit
+  = "%array_unsafe_set_indexed_by_nativeint#"
 val set_ignorable_app :
   #(float# * int * int64_u * bool) array ->
   nativeint_u -> #(float# * int * int64_u * bool) -> unit
@@ -1146,6 +1486,9 @@ external set_bad :
   "%array_unsafe_set_indexed_by_nativeint#"
 let set_bad_app a i x = set_bad a i x
 [%%expect.type {|
+external set_bad :
+  #(string * float#) array -> nativeint_u -> #(string * float#) -> unit
+  = "%array_unsafe_set_indexed_by_nativeint#"
 val set_bad_app :
   #(string * float#) array -> nativeint_u -> #(string * float#) -> unit
 |}]
@@ -1161,6 +1504,9 @@ external set_ignorable_with_vec :
   "%array_unsafe_set_indexed_by_nativeint#"
 let set_ignorable_with_vec_app x i v = set_ignorable_with_vec x i #(1, v)
 [%%expect.type {|
+external set_ignorable_with_vec :
+  #(int * int32x4#) array -> nativeint_u -> #(int * int32x4#) -> unit
+  = "%array_unsafe_set_indexed_by_nativeint#"
 val set_ignorable_with_vec_app :
   #(int * int32x4#) array -> nativeint_u -> int32x4# -> unit
 |}]
@@ -1177,6 +1523,10 @@ let f_scannable (x : #(int * float * string) array) = blit x 0 x 2 3
 
 let f_ignorable (x : #(float# * int * int64_u * bool) array) = blit x 0 x 2 3
 [%%expect.type {|
+external blit :
+  ('a : any separable). 'a array -> int -> 'a array -> int -> int -> unit
+  = "%arrayblit" [@@layout_poly]
+val f_scannable : #(int * float * string) array -> unit
 val f_ignorable : #(float# * int * int64_u * bool) array -> unit
 |}]
 
@@ -1199,6 +1549,16 @@ external blit_ignorable :
   "%arrayblit"
 let blit_ignorable_app a1 i1 a2 i2 len = blit_ignorable a1 i1 a2 i2 len
 [%%expect.type {|
+external blit_scannable :
+  #(int * float * string) array ->
+  int -> #(int * float * string) array -> int -> int -> unit = "%arrayblit"
+val blit_scannable_app :
+  #(int * float * string) array ->
+  'a -> #(int * float * string) array -> int -> int -> unit
+external blit_ignorable :
+  #(float# * int * int64_u * bool) array ->
+  int -> #(float# * int * int64_u * bool) array -> int -> int -> unit
+  = "%arrayblit"
 val blit_ignorable_app :
   #(float# * int * int64_u * bool) array ->
   int -> #(float# * int * int64_u * bool) array -> int -> int -> unit
@@ -1210,6 +1570,9 @@ external blit_bad :
   "%arrayblit"
 let blit_bad_app a1 i1 a2 i2 len = blit_bad a1 i1 a2 i2 len
 [%%expect.type {|
+external blit_bad :
+  #(string * float#) array ->
+  int -> #(string * float#) array -> int -> int -> unit = "%arrayblit"
 val blit_bad_app :
   #(string * float#) array ->
   int -> #(string * float#) array -> int -> int -> unit
@@ -1227,6 +1590,9 @@ external blit_ignorable_with_vec :
   "%arrayblit"
 let blit_ignorable_with_vec_app x = blit_ignorable_with_vec x 0 x 2 3
 [%%expect.type {|
+external blit_ignorable_with_vec :
+  #(int * int32x4#) array ->
+  int -> #(int * int32x4#) array -> int -> int -> unit = "%arrayblit"
 val blit_ignorable_with_vec_app : #(int * int32x4#) array -> unit
 |}]
 
@@ -1241,6 +1607,8 @@ external[@layout_poly] get : ('a : any mod separable) . 'a array -> int -> 'a =
 let f1 (type a : value mod external_) (x : #(float# * a * int * int64_u) array) =
   get x 42
 [%%expect.type {|
+external get : ('a : any separable). 'a array -> int -> 'a
+  = "%array_safe_get" [@@layout_poly]
 val f1 :
   ('a : value mod external_).
     #(float# * 'a * int * int64_u) array -> #(float# * 'a * int * int64_u)
@@ -1268,8 +1636,8 @@ external[@layout_poly] len : ('a : any mod separable) . 'a array -> int =
 let f_any_1 (type a : any mod separable) (x : #(float# * a * int * int64_u) array) =
   len x
 [%%expect.error {|
-Line 2, characters 6-7:
-2 |   len x
+Line 5, characters 6-7:
+5 |   len x
           ^
 Error: The value "x" has type "#(float# * a * int * int64_u) array"
        but an expression was expected of type "'a array"
@@ -1281,6 +1649,10 @@ Error: The value "x" has type "#(float# * a * int * int64_u) array"
          ([@layout_poly] forces all variables of layout 'any' to be
          representable at call sites).
        Note: The layout of immediate is value non_pointer.
+|}]
+[%%expect.type {|
+external len : ('a : any separable). 'a array -> int = "%array_length"
+  [@@layout_poly]
 |}]
 
 let f_any_2 (type a : any mod separable) (x : #(string * a * bool option) array) =
@@ -1350,6 +1722,9 @@ let f_scannable_literal (type a : value mod external_)
 let f_scannable_empty_literal (type a : value mod external_)
   : #(int * a * bool option) array = [| |]
 [%%expect.type {|
+val f_scannable_literal :
+  ('a : value mod external_).
+    int -> ('a -> bool option -> #(int * 'a * bool option) array) @ local
 val f_scannable_empty_literal :
   ('a : value mod external_). #(int * 'a * bool option) array
 |}]
@@ -1359,6 +1734,10 @@ let f_ignorable_literal (type a : value mod external_)
 let f_ignorable_empty_literal (type a : value mod external_)
   : #(int * a * #(int64_u * float#)) array = [| |]
 [%%expect.type {|
+val f_ignorable_literal :
+  ('a : value mod external_).
+    int ->
+    ('a -> #(int64_u * float#) -> #(int * 'a * #(int64_u * float#)) array) @ local
 val f_ignorable_empty_literal :
   ('a : value mod external_). #(int * 'a * #(int64_u * float#)) array
 |}]

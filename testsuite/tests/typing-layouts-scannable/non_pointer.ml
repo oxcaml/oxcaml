@@ -8,6 +8,7 @@
 
 type t : value non_pointer
 [%%expect.type {|
+
 type t : value non_pointer
 |}]
 
@@ -40,6 +41,7 @@ type t : value non_pointer & value_maybe_separable & float64
 (* Annotation on type parameters: *)
 
 type t_maybeptr : any maybe_separable
+type t_nonptr : any non_pointer
 [%%expect.warn {|
 Line 1, characters 22-37:
 1 | type t_maybeptr : any maybe_separable
@@ -47,18 +49,20 @@ Line 1, characters 22-37:
 Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
   is already implied by the kind "any".
 |}]
-type t_nonptr : any non_pointer
 [%%expect.type {|
+type t_maybeptr : any
 type t_nonptr : any non_pointer
 |}]
 
 type t_maybeptr_val : value_maybe_separable
 type t_nonptr_val : value non_pointer
 [%%expect.type {|
+type t_maybeptr_val : value_maybe_separable
 type t_nonptr_val : value non_pointer
 |}]
 
 type ('a : any maybe_separable) accepts_maybeptr
+type ('a : any non_pointer) accepts_nonptr
 [%%expect.warn {|
 Line 1, characters 15-30:
 1 | type ('a : any maybe_separable) accepts_maybeptr
@@ -66,14 +70,15 @@ Line 1, characters 15-30:
 Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
   is already implied by the kind "any".
 |}]
-type ('a : any non_pointer) accepts_nonptr
 [%%expect.type {|
+type ('a : any) accepts_maybeptr
 type ('a : any non_pointer) accepts_nonptr
 |}]
 
 type ('a : value_maybe_separable) accepts_maybeptr_val
 type ('a : value non_pointer) accepts_nonptr_val
 [%%expect.type {|
+type ('a : value_maybe_separable) accepts_maybeptr_val
 type ('a : value non_pointer) accepts_nonptr_val
 |}]
 
@@ -82,6 +87,9 @@ type succeeds = t_nonptr accepts_maybeptr
 type succeeds = t_maybeptr_val accepts_maybeptr_val
 type succeeds = t_nonptr_val accepts_maybeptr_val
 [%%expect.type {|
+type succeeds = t_maybeptr accepts_maybeptr
+type succeeds = t_nonptr accepts_maybeptr
+type succeeds = t_maybeptr_val accepts_maybeptr_val
 type succeeds = t_nonptr_val accepts_maybeptr_val
 |}]
 
@@ -95,7 +103,7 @@ Error: This type "t_maybeptr" should be an instance of type
        The layout of t_maybeptr is any
          because of the definition of t_maybeptr at line 1, characters 0-37.
        But the layout of t_maybeptr must be a sublayout of any non_pointer
-         because of the definition of accepts_nonptr at line 1, characters 0-42.
+         because of the definition of accepts_nonptr at line 2, characters 0-42.
 |}]
 type succeeds = t_nonptr accepts_nonptr
 [%%expect.type {|
@@ -113,7 +121,7 @@ Error: This type "t_maybeptr_val" should be an instance of type
          because of the definition of t_maybeptr_val at line 1, characters 0-43.
        But the layout of t_maybeptr_val must be a sublayout of
            value non_pointer
-         because of the definition of accepts_nonptr_val at line 1, characters 0-48.
+         because of the definition of accepts_nonptr_val at line 2, characters 0-48.
        Note: The layout of immediate is value non_pointer.
 |}]
 type succeeds = t_nonptr_val accepts_nonptr_val
@@ -124,15 +132,18 @@ type succeeds = t_nonptr_val accepts_nonptr_val
 type succeeds = t_nonptr_val accepts_nonptr
 type fails = t_nonptr accepts_nonptr_val
 [%%expect.error {|
-Line 1, characters 13-21:
-1 | type fails = t_nonptr accepts_nonptr_val
+Line 2, characters 13-21:
+2 | type fails = t_nonptr accepts_nonptr_val
                  ^^^^^^^^
 Error: This type "t_nonptr" should be an instance of type
          "('a : value non_pointer)"
        The layout of t_nonptr is any non_pointer
-         because of the definition of t_nonptr at line 1, characters 0-31.
+         because of the definition of t_nonptr at line 2, characters 0-31.
        But the layout of t_nonptr must be a value layout
-         because of the definition of accepts_nonptr_val at line 1, characters 0-48.
+         because of the definition of accepts_nonptr_val at line 2, characters 0-48.
+|}]
+[%%expect.type {|
+type succeeds = t_nonptr_val accepts_nonptr
 |}]
 
 (* non_pointer64 *)
@@ -141,6 +152,7 @@ type t_nonptr64_val : value non_pointer64
 
 type succeeds = t_nonptr64_val accepts_maybeptr_val
 [%%expect.type {|
+type t_nonptr64_val : value non_pointer64
 type succeeds = t_nonptr64_val accepts_maybeptr_val
 |}]
 
@@ -155,7 +167,7 @@ Error: This type "t_nonptr64_val" should be an instance of type
          because of the definition of t_nonptr64_val at line 1, characters 0-41.
        But the layout of t_nonptr64_val must be a sublayout of
            value non_pointer
-         because of the definition of accepts_nonptr_val at line 1, characters 0-48.
+         because of the definition of accepts_nonptr_val at line 2, characters 0-48.
        Note: The layout of immediate is value non_pointer.
        Note: The layout of immediate64 is value non_pointer64.
 |}]
@@ -165,6 +177,8 @@ type ('a : value non_pointer64) accepts_nonptr64_val
 type succeeds = t_nonptr_val accepts_nonptr64_val
 type succeeds = t_nonptr64_val accepts_nonptr64_val
 [%%expect.type {|
+type ('a : value non_pointer64) accepts_nonptr64_val
+type succeeds = t_nonptr_val accepts_nonptr64_val
 type succeeds = t_nonptr64_val accepts_nonptr64_val
 |}]
 
@@ -187,6 +201,7 @@ Error: This type "t_maybeptr_val" should be an instance of type
 type succeeds = float# accepts_maybeptr
 type succeeds = float# accepts_nonptr
 [%%expect.type {|
+type succeeds = float# accepts_maybeptr
 type succeeds = float# accepts_nonptr
 |}]
 
@@ -194,6 +209,7 @@ type succeeds = float# accepts_nonptr
 type succeeds = int accepts_nonptr
 type succeeds = int accepts_nonptr_val
 [%%expect.type {|
+type succeeds = int accepts_nonptr
 type succeeds = int accepts_nonptr_val
 |}]
 
@@ -207,7 +223,7 @@ Error: This type "string" should be an instance of type
        The layout of string is value non_float
          because it is the primitive type string.
        But the layout of string must be a sublayout of value non_pointer
-         because of the definition of accepts_nonptr_val at line 1, characters 0-48.
+         because of the definition of accepts_nonptr_val at line 2, characters 0-48.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
@@ -216,15 +232,18 @@ Error: This type "string" should be an instance of type
 type ('a : float64) accepts_float64
 type fails = t_nonptr_val accepts_float64
 [%%expect.error {|
-Line 1, characters 13-25:
-1 | type fails = t_nonptr_val accepts_float64
+Line 2, characters 13-25:
+2 | type fails = t_nonptr_val accepts_float64
                  ^^^^^^^^^^^^
 Error: This type "t_nonptr_val" should be an instance of type "('a : float64)"
        The layout of t_nonptr_val is value non_pointer
-         because of the definition of t_nonptr_val at line 1, characters 0-37.
+         because of the definition of t_nonptr_val at line 2, characters 0-37.
        But the layout of t_nonptr_val must be a sublayout of float64
          because of the definition of accepts_float64 at line 1, characters 0-35.
        Note: The layout of immediate is value non_pointer.
+|}]
+[%%expect.type {|
+type ('a : float64) accepts_float64
 |}]
 
 type succeeds = #(t_nonptr * t_maybeptr) accepts_maybeptr
@@ -232,6 +251,9 @@ type succeeds = #(t_nonptr * t_maybeptr) accepts_nonptr
 type succeeds = #(t_nonptr_val * t_nonptr) accepts_nonptr
 type succeeds = #(t_maybeptr_val * t_maybeptr) accepts_nonptr
 [%%expect.type {|
+type succeeds = #(t_nonptr * t_maybeptr) accepts_maybeptr
+type succeeds = #(t_nonptr * t_maybeptr) accepts_nonptr
+type succeeds = #(t_nonptr_val * t_nonptr) accepts_nonptr
 type succeeds = #(t_maybeptr_val * t_maybeptr) accepts_nonptr
 |}]
 
@@ -239,8 +261,8 @@ type succeeds = t_nonptr array
 type succeeds = t_nonptr_val array
 type fails = t_maybeptr_val array
 [%%expect.error {|
-Line 1, characters 13-27:
-1 | type fails = t_maybeptr_val array
+Line 3, characters 13-27:
+3 | type fails = t_maybeptr_val array
                  ^^^^^^^^^^^^^^
 Error: This type "t_maybeptr_val" should be an instance of type
          "('a : any separable)"
@@ -249,12 +271,17 @@ Error: This type "t_maybeptr_val" should be an instance of type
        But the layout of t_maybeptr_val must be a sublayout of any separable
          because it's the type argument to the array type.
 |}]
+[%%expect.type {|
+type succeeds = t_nonptr array
+type succeeds = t_nonptr_val array
+|}]
 
 (* unboxed records *)
 
 type t_maybeptr_val : value_maybe_separable
 type t_nonptr_val : value non_pointer
 [%%expect.type {|
+type t_maybeptr_val : value_maybe_separable
 type t_nonptr_val : value non_pointer
 |}]
 
@@ -453,8 +480,8 @@ module M : sig type t : value_or_null non_pointer & float64 end
 module M (X : sig type t : any non_pointer end) : sig type t : any end = X
 module M (X : sig type t : any end) : sig type t : any non_pointer end = X
 [%%expect.error {|
-Line 1, characters 73-74:
-1 | module M (X : sig type t : any end) : sig type t : any non_pointer end = X
+Line 2, characters 73-74:
+2 | module M (X : sig type t : any end) : sig type t : any non_pointer end = X
                                                                              ^
 Error: Signature mismatch:
        Modules do not match:
@@ -466,9 +493,13 @@ Error: Signature mismatch:
        is not included in
          type t : any non_pointer
        The layout of the first is any
-         because of the definition of t at line 1, characters 18-30.
+         because of the definition of t at line 2, characters 18-30.
        But the layout of the first must be a sublayout of any non_pointer
-         because of the definition of t at line 1, characters 42-66.
+         because of the definition of t at line 2, characters 42-66.
+|}]
+[%%expect.type {|
+module M :
+  functor (X : sig type t : any non_pointer end) -> sig type t : any end
 |}]
 
 module M1 : sig
@@ -536,6 +567,7 @@ Error: Signature mismatch:
 external[@layout_poly] id : ('a : any non_pointer). 'a -> 'a = "%identity"
 let id' x = id x
 [%%expect.type {|
+external id : ('a : any non_pointer). 'a -> 'a = "%identity" [@@layout_poly]
 val id' : ('a : value_or_null non_pointer). 'a -> 'a
 |}]
 
@@ -619,12 +651,14 @@ type ('a : value non_pointer) require_non_pointer
 type non_pointer  : value mod non_pointer maybe_separable
 type check = non_pointer require_non_pointer
 [%%expect.type {|
+type non_pointer : value non_pointer
 type check = non_pointer require_non_pointer
 |}]
 
 type non_pointer : value mod maybe_separable non_pointer
 type check = non_pointer require_non_pointer
 [%%expect.type {|
+type non_pointer : value non_pointer
 type check = non_pointer require_non_pointer
 |}]
 
@@ -715,5 +749,6 @@ end
 *)
 type r = M.r = { t : int ; i : int64_u }
 [%%expect.type {|
+module M : sig type r = { t : int; i : int64_u; } end
 type r = M.r = { t : int; i : int64_u; }
 |}]

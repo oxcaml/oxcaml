@@ -18,6 +18,10 @@ let unique_use2 : ('a : value & value) @ unique -> unit = fun _ -> ()
 type t = { x : string ; y : string }
 let mk : unit -> t# @ unique = fun () -> #{ x = "hi"; y = "hi" }
 [%%expect.type {|
+
+val unique_use : 'a @ unique -> unit
+val unique_use2 : ('a : value & value). 'a @ unique -> unit
+type t = { x : string; y : string; }
 val mk : unit -> t# @ unique
 |}]
 
@@ -127,6 +131,7 @@ let [@warning "-23"] () =
 type t = { x : unit ; y : string }
 let mk : unit -> t# @ unique = fun () -> #{ x = () ; y = "fresh" }
 [%%expect.type {|
+type t = { x : unit; y : string; }
 val mk : unit -> t# @ unique
 |}]
 

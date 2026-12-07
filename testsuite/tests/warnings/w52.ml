@@ -6,8 +6,8 @@
 
 let () = try () with Invalid_argument "Any" -> ();;
 [%%expect.warn {|
-Line 1, characters 38-43:
-1 | let () = try () with Invalid_argument "Any" -> ();;
+Line 3, characters 38-43:
+3 | let () = try () with Invalid_argument "Any" -> ();;
                                           ^^^^^
 Warning 52 [fragile-literal-pattern]: Code should not depend on the actual
   values of this constructor's arguments.
@@ -15,6 +15,7 @@ Warning 52 [fragile-literal-pattern]: Code should not depend on the actual
   (see manual section 13.5.3)
 |}]
 [%%expect.type {|
+
 
 |}];;
 

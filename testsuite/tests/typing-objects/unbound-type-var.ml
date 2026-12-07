@@ -8,12 +8,15 @@ object
   method b = c
 end
 [%%expect.error {|
-Lines 1-4, characters 0-3:
-1 | class test a c =
-2 | object
-3 |   method b = c
-4 | end
+Lines 3-6, characters 0-3:
+3 | class test a c =
+4 | object
+5 |   method b = c
+6 | end
 Error: Some type variables are unbound in this type:
          class test : 'a -> 'b -> object method b : 'b end
        The method "b" has type "'b" where "'b" is unbound
+|}]
+[%%expect.type {|
+
 |}]

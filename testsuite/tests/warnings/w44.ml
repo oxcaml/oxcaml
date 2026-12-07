@@ -7,6 +7,7 @@
 
 module M = struct let f () = 1 end;;
 [%%expect.type {|
+
 module M : sig val f : unit -> int end
 |}]
 
@@ -71,5 +72,6 @@ class c = object
   val y = M.( x ) + 1
 end;;
 [%%expect.type {|
+module M : sig val x : int end
 class c : object val x : int val y : int end
 |}]

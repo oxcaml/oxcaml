@@ -24,5 +24,7 @@ module M : sig end = struct
   let _ = Foo.create
 end;;
 [%%expect.type {|
+
+
 module M : sig end
 |}];;

@@ -8,6 +8,7 @@
 (* First some helper functions *)
 let unique_id : 'a @ unique -> 'a @ unique = fun x -> x
 [%%expect.type {|
+
 val unique_id : 'a @ unique -> 'a @ unique
 |}]
 
@@ -20,6 +21,7 @@ let ignore_once: 'a @ once -> unit = fun x -> ()
 
 type box = { x : int }
 [%%expect.type {|
+val ignore_once : 'a @ once -> unit
 type box = { x : int; }
 |}]
 
@@ -526,15 +528,18 @@ let foo () =
   ignore (unique_id x);
   x.a <- "olleh"
 [%%expect.error {|
-Line 4, characters 2-3:
-4 |   x.a <- "olleh"
-      ^
+Line 12, characters 2-3:
+12 |   x.a <- "olleh"
+       ^
 Error: This value is written to here,
        but it has already been used as unique at:
-Line 3, characters 20-21:
-3 |   ignore (unique_id x);
-                        ^
+Line 11, characters 20-21:
+11 |   ignore (unique_id x);
+                         ^
 
+|}]
+[%%expect.type {|
+type mfoo = { mutable a : string; b : string; }
 |}]
 
 let foo () =
@@ -724,22 +729,25 @@ let foo () =
   ignore (unique_id r);
   ignore ({r with x = "hello again"; y = "world again"})
 [%%expect.warn {|
-Line 4, characters 9-56:
-4 |   ignore ({r with x = "hello again"; y = "world again"})
+Line 5, characters 9-56:
+5 |   ignore ({r with x = "hello again"; y = "world again"})
              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 23 [useless-record-with]: all the fields are explicitly listed in this record:
   the "with" clause is useless.
 |}]
 [%%expect.error {|
-Line 4, characters 11-12:
-4 |   ignore ({r with x = "hello again"; y = "world again"})
+Line 5, characters 11-12:
+5 |   ignore ({r with x = "hello again"; y = "world again"})
                ^
 Error: This value is read from here,
        but it has already been used as unique at:
-Line 3, characters 20-21:
-3 |   ignore (unique_id r);
+Line 4, characters 20-21:
+4 |   ignore (unique_id r);
                         ^
 
+|}]
+[%%expect.type {|
+type r = { x : string; y : string; }
 |}]
 
 type r = {x : float; y : float}
@@ -758,15 +766,18 @@ let foo () =
   (* [x] is allocated fresh, unrelated to [r]. *)
   ignore (unique_id x)
 [%%expect.error {|
-Line 4, characters 20-21:
-4 |   ignore (unique_id r);
-                        ^
+Line 13, characters 20-21:
+13 |   ignore (unique_id r);
+                         ^
 Error: This value is used here,
        but part of it has already been used as unique at:
-Line 3, characters 10-13:
-3 |   let x = r.x in
-              ^^^
+Line 12, characters 10-13:
+12 |   let x = r.x in
+               ^^^
 
+|}]
+[%%expect.type {|
+type r = { x : float; y : float; }
 |}]
 
 let foo () =
@@ -822,15 +833,18 @@ let foo (r : 'a r) =
   let _ = r.y in
   ()
 [%%expect.error {|
-Line 4, characters 10-11:
-4 |   let _ = r.y in
+Line 6, characters 10-11:
+6 |   let _ = r.y in
               ^
 Error: This value is read from here,
        but it has already been used as unique at:
-Line 2, characters 23-24:
-2 |   let x = [%atomic.loc r.x] in
+Line 4, characters 23-24:
+4 |   let x = [%atomic.loc r.x] in
                            ^
 
+|}]
+[%%expect.type {|
+type 'a r = { mutable x : 'a [@atomic]; y : 'a; }
 |}]
 
 let foo (r : 'a r) =

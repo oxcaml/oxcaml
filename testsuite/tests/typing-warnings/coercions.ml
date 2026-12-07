@@ -9,6 +9,7 @@
 fun b -> if b then format_of_string "x" else "y"
 [%%expect.type {|
 
+
 |}]
 ;;
 

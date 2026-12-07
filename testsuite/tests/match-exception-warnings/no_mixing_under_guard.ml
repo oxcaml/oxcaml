@@ -12,8 +12,13 @@ let guarded f =
   | _ -> "other"
 ;;
 [%%expect.error {|
-Line 3, characters 4-25:
-3 |   | true | exception Exit when r := "hello"; true -> !r
+Line 8, characters 4-25:
+8 |   | true | exception Exit when r := "hello"; true -> !r
         ^^^^^^^^^^^^^^^^^^^^^
 Error: Mixing value and exception patterns under when-guards is not supported.
+|}]
+[%%expect.type {|
+
+exception Exit
+val r : string ref
 |}]

@@ -6,12 +6,15 @@
 
 if 3 then ();;
 [%%expect.error {|
-Line 1, characters 3-4:
-1 | if 3 then ();;
+Line 3, characters 3-4:
+3 | if 3 then ();;
        ^
 Error: The constant "3" has type "int" but an expression was expected of type
          "bool"
        because it is in the condition of an if-statement
+|}]
+[%%expect.type {|
+
 |}];;
 
 fun b -> if true then (print_int b) else (if b then ());;

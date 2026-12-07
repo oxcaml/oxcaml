@@ -14,6 +14,9 @@ end
 let[@inline never] yield (_ : Yielding.t @ yielding) = ()
 let[@inline never] add x y = x + y
 [%%expect.type {|
+
+module Yielding : sig type t val with_ : (t @ yielding -> 'r) -> 'r end
+val yield : Yielding.t @ yielding -> unit
 val add : int -> int -> int
 |}]
 
@@ -285,6 +288,8 @@ module F (X : sig val n : int end) = struct let m = X.n + 1 end
 module N = struct let n = 41 end
 module R = F(N)
 [%%expect.type {|
+module F : functor (X : sig val n : int end) -> sig val m : int end
+module N : sig val n : int end
 module R : sig val m : int end
 |}]
 
@@ -317,6 +322,7 @@ let h () =
   let module R = Yf (M) in
   R.g ()
 [%%expect.type {|
+module M : sig val f : unit -> unit end
 val h : unit -> unit
 |}]
 
@@ -329,8 +335,8 @@ let () =
     let module R = Uf (struct let f () = yield y end) in
     R.g ())
 [%%expect.error {|
-Line 3, characters 19-53:
-3 |     let module R = Uf (struct let f () = yield y end) in
+Line 6, characters 19-53:
+6 |     let module R = Uf (struct let f () = yield y end) in
                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Modules do not match: sig val f : unit -> unit end @ yielding
      is not included in sig val f : unit -> unit end @ unyielding
@@ -339,9 +345,13 @@ Error: Modules do not match: sig val f : unit -> unit end @ yielding
      is not included in
        val f : unit -> unit (* in a structure at unyielding *)
      The first is "yielding"
-       because it closes over the value "y" at line 3, characters 47-48
+       because it closes over the value "y" at line 6, characters 47-48
        which is "yielding".
      However, the second is "unyielding".
+|}]
+[%%expect.type {|
+module Uf :
+  functor (X : sig val f : unit -> unit end) -> sig val g : unit -> unit end
 |}]
 
 (* a functor that is *itself* yielding (it closes over [y]) applied to an
@@ -449,6 +459,8 @@ class c = object method m = 0 end
 let mk () = new c
 class d = object inherit c as super method n = super#m end
 [%%expect.type {|
+class c : object method m : int end
+val mk : unit -> c
 class d : object method m : int method n : int end
 |}]
 
@@ -459,6 +471,7 @@ class d : object method m : int method n : int end
 external ( |> ) : 'a -> ('a -> 'b) -> 'b = "%revapply"
 let std_pipe = ( |> )
 [%%expect.type {|
+external ( |> ) : 'a -> ('a -> 'b) -> 'b = "%revapply"
 val std_pipe : 'a -> ('a -> 'b) -> 'b
 |}]
 
@@ -469,6 +482,8 @@ external pipe_y :
   'a @ yielding -> ('a @ yielding -> 'b) @ yielding -> 'b = "%revapply"
 let yielding_pipe = pipe_y
 [%%expect.type {|
+external pipe_y : 'a @ yielding -> ('a @ yielding -> 'b) @ yielding -> 'b
+  = "%revapply"
 val yielding_pipe : 'a @ yielding -> ('a @ yielding -> 'b) @ yielding -> 'b
 |}]
 
@@ -488,6 +503,8 @@ module M = struct
   include functor F
 end
 [%%expect.type {|
+module type S = sig type t val x : t end
+module F : functor (M : S) -> sig val y : M.t end
 module M : sig type t = int val x : int val y : int end
 |}]
 
@@ -505,6 +522,9 @@ let () =
     end in
     M.g ())
 [%%expect.type {|
+module Gf :
+  functor (X : sig val f : unit -> unit end @ yielding) ->
+    sig val g : unit -> unit end @ yielding
 
 |}]
 
@@ -521,6 +541,7 @@ val o : < m : int -> int; uses : Yielding.t @ yielding -> int >
 let bare = o#m
 let applied = o#m 3
 [%%expect.type {|
+val bare : int -> int
 val applied : int
 |}]
 

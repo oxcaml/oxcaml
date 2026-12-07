@@ -26,9 +26,9 @@ let after_a =
   { x with lbl = 4 }
 ;;
 [%%expect.warn {|
-Line 3, characters 2-20:
-3 |   { x with lbl = 4 }
-      ^^^^^^^^^^^^^^^^^^
+Line 23, characters 2-20:
+23 |   { x with lbl = 4 }
+       ^^^^^^^^^^^^^^^^^^
 Warning 23 [useless-record-with]: all the fields are explicitly listed in this record:
   the "with" clause is useless.
 |}]
@@ -53,9 +53,9 @@ let e =
   { x with contents = { lbl = 4 } }
 ;;
 [%%expect.error {|
-Line 3, characters 24-27:
-3 |   { x with contents = { lbl = 4 } }
-                            ^^^
+Line 18, characters 24-27:
+18 |   { x with contents = { lbl = 4 } }
+                             ^^^
 Error: Unbound record field "lbl"
 |}]
 
@@ -77,9 +77,9 @@ let h x =
   | { lbl = _ } -> ()
 ;;
 [%%expect.warn {|
-Line 4, characters 4-15:
-4 |   | { lbl = _ } -> ()
-        ^^^^^^^^^^^
+Line 16, characters 4-15:
+16 |   | { lbl = _ } -> ()
+         ^^^^^^^^^^^
 Warning 11 [redundant-case]: this match case is unused.
 |}]
 
@@ -129,8 +129,8 @@ let m x =
   | { contents = { lbl = _ } } -> ()
 ;;
 [%%expect.error {|
-Line 3, characters 19-22:
-3 |   | { contents = { lbl = _ } } -> ()
+Line 8, characters 19-22:
+8 |   | { contents = { lbl = _ } } -> ()
                        ^^^
 Error: Unbound record field "lbl"
 |}]
@@ -215,19 +215,19 @@ module M = struct
 end
 ;;
 [%%expect.error {|
-Lines 1-3, characters 0-3:
-1 | module M = struct
-2 |   type t = A | B
-3 | end
+Lines 28-30, characters 0-3:
+28 | module M = struct
+29 |   type t = A | B
+30 | end
 Error: Illegal shadowing of included module "M/2" by "M/1".
-Lines 1-3, characters 0-3:
-1 | module M = struct
-2 |   type r = { lbl : int }
-3 | end
+Lines 7-9, characters 0-3:
+7 | module M = struct
+8 |   type r = { lbl : int }
+9 | end
   Module "M/2" came from this include.
-Line 1, characters 4-11:
-1 | let after_a =
-        ^^^^^^^
+Line 21, characters 4-11:
+21 | let after_a =
+         ^^^^^^^
   The value "after_a" has no valid type if "M/2" is shadowed.
 |}]
 
@@ -255,9 +255,9 @@ let e =
   { x with contents = B }
 ;;
 [%%expect.error {|
-Line 3, characters 22-23:
-3 |   { x with contents = B }
-                          ^
+Line 22, characters 22-23:
+22 |   { x with contents = B }
+                           ^
 Error: Unbound constructor "B"
 |}]
 
@@ -280,9 +280,9 @@ let i x =
   | (B : M.t) -> ()
 ;;
 [%%expect.error {|
-Line 3, characters 4-5:
-3 |   | A -> ()
-        ^
+Line 14, characters 4-5:
+14 |   | A -> ()
+         ^
 Error: Unbound constructor "A"
 |}]
 
@@ -298,8 +298,8 @@ let k x =
   | (B : M.t) -> ()
 ;;
 [%%expect.error {|
-Line 3, characters 4-5:
-3 |   | A
+Line 9, characters 4-5:
+9 |   | A
         ^
 Error: Unbound constructor "A"
 |}]
@@ -314,8 +314,8 @@ let m x =
   | { contents = (A | B) } -> ()
 ;;
 [%%expect.error {|
-Line 3, characters 18-19:
-3 |   | { contents = (A | B) } -> ()
+Line 8, characters 18-19:
+8 |   | { contents = (A | B) } -> ()
                       ^
 Error: Unbound constructor "A"
 |}]
@@ -379,10 +379,10 @@ let t = function
     x := B
 ;;
 [%%expect.warn {|
-Lines 1-3, characters 8-10:
-1 | ........function
-2 |   | ({ contents = M.A } : M.t ref) as x ->
-3 |     x := B
+Lines 7-9, characters 8-10:
+7 | ........function
+8 |   | ({ contents = M.A } : M.t ref) as x ->
+9 |     x := B
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "{contents=B}"
 |}]

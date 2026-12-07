@@ -12,8 +12,8 @@ end
 
 module Partial : Partial = struct let add x y = x + y end
 [%%expect.error {|
-Line 1, characters 42-53:
-1 | module Partial : Partial = struct let add x y = x + y end
+Line 5, characters 42-53:
+5 | module Partial : Partial = struct let add x y = x + y end
                                               ^^^^^^^^^^^
 Error: Annotation check for zero_alloc failed on function Program.Partial.add (camlProgram__add_0_3_code).
        Partial applications of this function may allocate a closure on the heap.

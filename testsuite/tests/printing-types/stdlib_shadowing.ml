@@ -8,6 +8,7 @@
 
 module List = struct end
 [%%expect.type {|
+
 module List : sig end
 |}]
 

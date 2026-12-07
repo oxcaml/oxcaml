@@ -6,6 +6,7 @@
 
 module A = struct type foo end;;
 [%%expect.type {|
+
 module A : sig type foo end
 |}]
 

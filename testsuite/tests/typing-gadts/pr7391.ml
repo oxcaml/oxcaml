@@ -26,6 +26,12 @@ let _ =
   end;;
 [%%expect.type {|
 
+class virtual child1 : 'a -> object method private parent : 'a end
+class virtual child2 :
+  object ('a)
+    method private virtual parent : < previous : 'a option; .. >
+  end
+
 |}]
 
 (* Worked in 4.03 *)
@@ -86,5 +92,6 @@ let _ =
       end
   end;;
 [%%expect.type {|
+type gadt = Not_really_though : gadt
 
 |}]

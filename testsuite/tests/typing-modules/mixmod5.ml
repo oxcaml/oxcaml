@@ -17,6 +17,9 @@ module type E =
 module Types(X : sig type exp type a end) =
   struct type exp = X.exp type a = X.a end
 [%%expect.type {|
+
+module type ET = sig type exp end
+module type E = sig type exp val eval : (string * exp) list -> exp -> exp end
 module Types :
   functor (X : sig type exp type a end) ->
     sig type exp = X.exp type a = X.a end
@@ -39,6 +42,13 @@ module Var(E : VarS) =
       try List.assoc s sub with Not_found -> v
   end
 [%%expect.type {|
+module VarT : sig type exp = [ `Var of string ] end
+module type VarS =
+  sig
+    type exp0 = private [> VarT.exp ]
+    type exp = exp0
+    val eval : (string * exp) list -> exp -> exp
+  end
 module Var :
   functor (E : VarS) ->
     sig
@@ -89,6 +99,19 @@ module Lam(E : LamS) =
           `Abs(s', E.eval ((s,`Var s')::subst) l1)
   end
 [%%expect.type {|
+val gensym : unit -> string
+module LamT :
+  sig
+    type 'a exp = [ `Abs of string * 'e | `App of 'e * 'e | `Var of string ]
+      constraint 'a = < exp : 'e; .. >
+  end
+module type LamS =
+  sig
+    type exp0 = private [> a LamT.exp ]
+    and a = < exp : exp0 >
+    type exp = exp0
+    val eval : (string * exp) list -> exp -> exp
+  end
 module Lam :
   functor (E : LamS) ->
     sig
@@ -116,6 +139,14 @@ end
 module rec LamF : LamF = Lam(LamF)
 let e1 = LamF.eval [] (`App(`Abs("x",`Var"x"), `Var"y"));;
 [%%expect.type {|
+module type LamF =
+  sig
+    type exp0 = a LamT.exp
+    and a = < exp : exp0 >
+    type exp = exp0
+    val eval : (string * exp) list -> exp -> exp
+  end
+module rec LamF : LamF
 val e1 : LamF.exp
 |}]
 
@@ -169,6 +200,42 @@ end
 module rec ExprF : ExprF = Expr(ExprF)
 let e2 = ExprF.eval [] (`Add(`Mult(`Num 3, `Num 2), `Var"x"));;
 [%%expect.type {|
+module ExprT :
+  sig
+    type 'a exp =
+        [ `Add of 'e * 'e | `Mult of 'e * 'e | `Num of int | `Var of string ]
+      constraint 'a = < exp : 'e; .. >
+  end
+module type ExprS =
+  sig
+    type exp0 = private [> a ExprT.exp ]
+    and a = < exp : exp0 >
+    type exp = exp0
+    val eval : (string * exp) list -> exp -> exp
+  end
+module Expr :
+  functor (E : ExprS) ->
+    sig
+      type exp0 = E.a ExprT.exp
+      type exp = E.exp
+      type a = E.a
+      module LVar :
+        sig
+          type exp0 = VarT.exp
+          type exp = E.exp
+          val eval : (string * exp) list -> exp0 -> exp
+        end
+      val map : (E.exp0 -> E.exp0) -> exp0 -> exp
+      val eval : (string * LVar.exp) list -> exp0 -> LVar.exp
+    end
+module type ExprF =
+  sig
+    type exp0 = a ExprT.exp
+    and a = < exp : exp0 >
+    type exp = exp0
+    val eval : (string * exp) list -> exp -> exp
+  end
+module rec ExprF : ExprF
 val e2 : ExprF.exp
 |}]
 
@@ -205,5 +272,66 @@ module rec LExprF : LExprF = LExpr(LExprF)
 let e3 =
   LExprF.eval [] (`Add(`App(`Abs("x",`Mult(`Var"x",`Var"x")),`Num 2), `Num 5))
 [%%expect.type {|
+module LExprT :
+  sig
+    type 'a exp =
+        [ `Abs of string * 'b
+        | `Add of 'b * 'b
+        | `App of 'b * 'b
+        | `Mult of 'b * 'b
+        | `Num of int
+        | `Var of string ]
+      constraint 'a = < exp : 'b; .. >
+  end
+module type LExprS =
+  sig
+    type exp0 = private [> a LExprT.exp ]
+    and a = < exp : exp0 >
+    type exp = exp0
+    val eval : (string * exp) list -> exp -> exp
+  end
+module LExpr :
+  functor (E : LExprS) ->
+    sig
+      type exp = E.exp
+      type a = E.a
+      type exp0 = E.a LExprT.exp
+      module SLam :
+        sig
+          type exp0 = E.a LamT.exp
+          type exp = E.exp
+          type a = E.a
+          module LVar :
+            sig
+              type exp0 = VarT.exp
+              type exp = E.exp
+              val eval : (string * exp) list -> exp0 -> exp
+            end
+          val eval : (string * E.exp) list -> exp0 -> exp
+        end
+      module SExpr :
+        sig
+          type exp0 = E.a ExprT.exp
+          type exp = E.exp
+          type a = E.a
+          module LVar :
+            sig
+              type exp0 = VarT.exp
+              type exp = E.exp
+              val eval : (string * exp) list -> exp0 -> exp
+            end
+          val map : (E.exp0 -> E.exp0) -> exp0 -> exp
+          val eval : (string * LVar.exp) list -> exp0 -> LVar.exp
+        end
+      val eval : (string * SExpr.LVar.exp) list -> exp0 -> exp
+    end
+module type LExprF =
+  sig
+    type exp0 = a LExprT.exp
+    and a = < exp : exp0 >
+    type exp = exp0
+    val eval : (string * exp) list -> exp -> exp
+  end
+module rec LExprF : LExprF
 val e3 : LExprF.exp
 |}]

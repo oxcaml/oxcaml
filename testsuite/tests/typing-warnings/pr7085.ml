@@ -23,13 +23,20 @@ module Make (M : T) =
      match M.is_t () with None -> 0
 end;;
 [%%expect.warn {|
-Line 8, characters 5-35:
-8 |      match M.is_t () with None -> 0
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 19, characters 5-35:
+19 |      match M.is_t () with None -> 0
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Some (Is Eq)"
 |}]
 [%%expect.type {|
+
+module TypEq : sig type (_, _) t = Eq : ('a, 'a) t end
+module type T =
+  sig
+    type _ is_t = Is : ('a, 'b) TypEq.t -> 'a is_t
+    val is_t : unit -> unit is_t option
+  end
 module Make : functor (M : T) -> sig val f : unit -> int end
 |}]
 

@@ -15,25 +15,26 @@ class c = object
 
 end;;
 [%%expect.warn {|
-Lines 1-10, characters 0-3:
- 1 | class c = object
- 2 |
- 3 |   val a =
- 4 |     let b = 5 in ()
- 5 |   [@@warning "-26"]
- 6 |
- 7 |   val x =
- 8 |     let y = 5 in ()
- 9 |
-10 | end..
+Lines 3-12, characters 0-3:
+ 3 | class c = object
+ 4 |
+ 5 |   val a =
+ 6 |     let b = 5 in ()
+ 7 |   [@@warning "-26"]
+ 8 |
+ 9 |   val x =
+10 |     let y = 5 in ()
+11 |
+12 | end..
 Warning 34 [unused-type-declaration]: unused type "c".
 
-Line 8, characters 8-9:
-8 |     let y = 5 in ()
-            ^
+Line 10, characters 8-9:
+10 |     let y = 5 in ()
+             ^
 Warning 26 [unused-var]: unused variable "y".
 |}]
 [%%expect.type {|
+
 class c : object val a : unit val x : unit end
 |}];;
 
@@ -169,24 +170,25 @@ class type c = object
 
 end;;
 [%%expect.warn {|
-Line 6, characters 10-13:
-6 |   val x : dep
+Line 9, characters 10-13:
+9 |   val x : dep
               ^^^
 Alert deprecated: dep
 deprecated
 
-Lines 1-8, characters 0-3:
-1 | class type c = object
-2 |
-3 |   val a : dep
-4 |   [@@warning "-3"]
-5 |
-6 |   val x : dep
-7 |
-8 | end..
+Lines 4-11, characters 0-3:
+ 4 | class type c = object
+ 5 |
+ 6 |   val a : dep
+ 7 |   [@@warning "-3"]
+ 8 |
+ 9 |   val x : dep
+10 |
+11 | end..
 Warning 34 [unused-type-declaration]: unused type "c".
 |}]
 [%%expect.type {|
+type dep
 class type c = object val a : dep val x : dep end
 |}];;
 

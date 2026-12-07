@@ -7,6 +7,7 @@ module F(X : sig type t end) = struct
   let f (_ : X.t) = ()
 end;;
 [%%expect.type {|
+
 module F : functor (X : sig type t end) -> sig val f : X.t -> unit end
 |}]
 
@@ -30,6 +31,9 @@ end
 
 module N = M (struct type 'a t = int constraint 'a = float end)
 [%%expect.type {|
+module M :
+  functor (X : sig type 'a t constraint 'a = float end) ->
+    sig module type S = sig type t = float val foo : t X.t end end
 module N : sig module type S = sig type t = float val foo : int end end
 |}]
 
@@ -37,6 +41,8 @@ type 'a always_int = int
 module F (X : sig type t end) = struct type s = X.t always_int end
 module M = F (struct type t = T end)
 [%%expect.type {|
+type 'a always_int = int
+module F : functor (X : sig type t end) -> sig type s = X.t always_int end
 module M : sig type s = int end
 |}]
 

@@ -11,6 +11,7 @@
 external id_addressable : ('a : any addressable). 'a -> 'a = "%identity"
   [@@layout_poly]
 [%%expect.type {|
+
 external id_addressable : ('a : any addressable). 'a -> 'a = "%identity"
   [@@layout_poly]
 |}]
@@ -19,6 +20,7 @@ type b8a : bits8 addressable
 
 type b8 : bits8
 [%%expect.type {|
+type b8a : bits8 addressable
 type b8 : bits8
 |}]
 
@@ -31,6 +33,9 @@ let h (x : b8a) = id_addressable x
 
 let i (x : #(int64_u * string)) = id_addressable x
 [%%expect.type {|
+val f : string -> string
+val g : int64_u -> int64_u
+val h : b8a -> b8a
 val i : #(int64_u * string) -> #(int64_u * string)
 |}]
 
@@ -43,7 +48,7 @@ Line 1, characters 34-35:
 Error: The value "x" has type "b8" but an expression was expected of type
          "('a : '_representable_layout_1 addressable)"
        The layout of b8 is bits8
-         because of the definition of b8 at line 1, characters 0-15.
+         because of the definition of b8 at line 3, characters 0-15.
        But the layout of b8 must be addressable
          because we must know concretely how to return a function result.
 |}]
@@ -137,7 +142,7 @@ Line 1, characters 24-46:
 Error: This expression has type "('a : bits8 addressable)"
        but an expression was expected of type "b8"
        The layout of b8 is bits8
-         because of the definition of b8 at line 1, characters 0-15.
+         because of the definition of b8 at line 3, characters 0-15.
        But the layout of b8 must be a sublayout of bits8 addressable
          because it's the layout polymorphic type in an external declaration
          ([@layout_poly] forces all variables of layout 'any' to be
@@ -247,6 +252,8 @@ let f_plain (x : ('a : value & value)) = x
 
 let g_plain (y : r) = f_plain y
 [%%expect.type {|
+type r = #{ a : string; b : string; }
+val f_plain : ('a : value & value). 'a -> 'a
 val g_plain : r -> r
 |}]
 
@@ -254,6 +261,7 @@ let f (x : ('a : value & value)) = id_addressable x
 
 let g (y : r) = f y
 [%%expect.type {|
+val f : ('a : value & value). 'a -> 'a
 val g : r -> r
 |}]
 
@@ -263,6 +271,7 @@ let f_any (x : ('a : any & any)) = id_addressable x
 
 let g_any (y : r) = f_any y
 [%%expect.type {|
+val f_any : ('a : value_or_null & value_or_null). 'a -> 'a
 val g_any : r -> r
 |}]
 
@@ -282,6 +291,7 @@ type ('a : any) mixed_pair = #{ a : 'a; b : string }
 
 let ok (y : b8a mixed_pair) = id_addressable y
 [%%expect.type {|
+type ('a : any) mixed_pair = #{ a : 'a; b : string; }
 val ok : b8a mixed_pair -> b8a mixed_pair
 |}]
 

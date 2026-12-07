@@ -5,6 +5,7 @@
 
 type t : immediate with string
 [%%expect.type {|
+
 type t : immutable_data non_pointer
 |}]
 
@@ -20,6 +21,7 @@ module M : sig type t : immutable_data end
 type q : value
 type t : immediate with q
 [%%expect.type {|
+type q
 type t : immediate with q
 |}]
 

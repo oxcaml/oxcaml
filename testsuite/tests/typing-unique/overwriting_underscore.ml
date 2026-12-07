@@ -9,10 +9,13 @@
 
 let underscore = _
 [%%expect.error {|
-Line 1, characters 17-18:
-1 | let underscore = _
+Line 7, characters 17-18:
+7 | let underscore = _
                      ^
 Error: wildcard "_" not expected.
+|}]
+[%%expect.type {|
+
 |}]
 
 let overwriting t = overwrite_ t with (a, b)

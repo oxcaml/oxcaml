@@ -96,10 +96,10 @@ module Fail_less_polymorphic_local : module type of Base = struct
   let f (x @ local) = x
 end
 [%%expect.error {|
-Lines 1-3, characters 59-3:
-1 | ...........................................................struct
-2 |   let f (x @ local) = x
-3 | end
+Lines 91-93, characters 59-3:
+91 | ...........................................................struct
+92 |   let f (x @ local) = x
+93 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val f : 'a @ [< 'm > local] -> 'a @ [> 'm | local] end
@@ -190,8 +190,8 @@ end
 
 let keep = Good_client.f 1
 [%%expect.error {|
-Line 1, characters 4-8:
-1 | let keep = Good_client.f 1
+Line 9, characters 4-8:
+9 | let keep = Good_client.f 1
         ^^^^
 Error: The type of this expression,
        "'_weak1 -> '_weak1 @ [> aliased nonportable stateful dynamic]",

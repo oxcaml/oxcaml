@@ -31,6 +31,20 @@ type _ eff += Need_unit : unit eff
 
 type _ eff += Payload : int ref -> unit eff
 [%%expect.type {|
+
+
+
+val use_unique : 'a @ unique -> unit
+val use_portable : 'a @ portable -> unit
+val use_portable_function : (unit -> unit) @ portable -> unit
+val use_stateless : 'a @ stateless -> unit
+val use_contended : 'a @ contended -> unit
+val use_uncontended : 'a -> unit
+val use_immutable : 'a @ immutable -> unit
+val use_read_write : 'a -> unit
+type record = { a : int; }
+type _ eff += Need_ref : int ref eff
+type _ eff += Need_unit : unit eff
 type _ eff += Payload : int ref -> unit eff
 |}]
 

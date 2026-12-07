@@ -9,10 +9,10 @@ end = struct
   let x = false , "not an int"
 end
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   let x = false , "not an int"
-5 | end
+Lines 5-7, characters 6-3:
+5 | ......struct
+6 |   let x = false , "not an int"
+7 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val x : bool * string end
@@ -24,6 +24,9 @@ Error: Signature mismatch:
          val x : bool * int
        The type "bool * string" is not compatible with the type "bool * int"
        Type "string" is not compatible with type "int"
+|}]
+[%%expect.type {|
+
 |}]
 
 module T : sig

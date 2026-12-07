@@ -7,10 +7,13 @@
 
 module Iarray = Stdlib_stable.IarrayLabels;;
 [%%expect.error {|
-Line 1, characters 16-29:
-1 | module Iarray = Stdlib_stable.IarrayLabels;;
+Line 3, characters 16-29:
+3 | module Iarray = Stdlib_stable.IarrayLabels;;
                     ^^^^^^^^^^^^^
 Error: Unbound module "Stdlib_stable"
+|}]
+[%%expect.type {|
+
 |}];;
 
 (******************************************************************************
@@ -435,6 +438,7 @@ let t = (module struct
   let x = 3
 end : S);;
 [%%expect.type {|
+module type S = sig type t val x : t end
 val t : (module S)
 |}];;
 

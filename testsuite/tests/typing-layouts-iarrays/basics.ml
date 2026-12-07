@@ -32,6 +32,19 @@ type ('a : word) t4' = 'a iarray
 type ('a : any mod separable) t5' = 'a iarray
 type ('a : float32) t6' = 'a iarray
 [%%expect.type {|
+
+type t_any_mod_separable : any separable
+type t1 = float# iarray
+type t2 = int32_u iarray
+type t3 = int64_u iarray
+type t4 = nativeint_u iarray
+type t5 = t_any_mod_separable iarray
+type t6 = float32_u iarray
+type ('a : float64) t1' = 'a iarray
+type ('a : bits32) t2' = 'a iarray
+type ('a : bits64) t3' = 'a iarray
+type ('a : word) t4' = 'a iarray
+type ('a : any separable) t5' = 'a iarray
 type ('a : float32) t6' = 'a iarray
 |}];;
 
@@ -91,6 +104,7 @@ val f : float# iarray -> int
 external get : float# iarray -> int -> float = "%floatarray_safe_get"
 let d (x : float# iarray) = get x 0
 [%%expect.type {|
+external get : float# iarray -> int -> float = "%floatarray_safe_get"
 val d : float# iarray -> float
 |}];;
 
@@ -99,6 +113,7 @@ val d : float# iarray -> float
 external get : floatarray -> int -> float = "%floatarray_safe_get"
 let d (x : float# iarray) = get (Obj.magic x : floatarray) 0
 [%%expect.type {|
+external get : floatarray -> int -> float = "%floatarray_safe_get"
 val d : float# iarray -> float
 |}];;
 
@@ -107,30 +122,36 @@ external get :
   [@@layout_poly]
 let d (x : 'a iarray) = get x 0
 [%%expect.type {|
+external get : ('a : any separable). 'a iarray -> int -> float
+  = "%floatarray_safe_get" [@@layout_poly]
 val d : 'a iarray -> float
 |}];;
 
 external get : int32_u iarray -> int -> float = "%floatarray_safe_get"
 let d (x : int32_u iarray) = get x 0
 [%%expect.type {|
+external get : int32_u iarray -> int -> float = "%floatarray_safe_get"
 val d : int32_u iarray -> float
 |}];;
 
 external get : int64_u iarray -> int -> float = "%floatarray_safe_get"
 let d (x : int64_u iarray) = get x 0
 [%%expect.type {|
+external get : int64_u iarray -> int -> float = "%floatarray_safe_get"
 val d : int64_u iarray -> float
 |}];;
 
 external get : nativeint_u iarray -> int -> float = "%floatarray_safe_get"
 let d (x : nativeint_u iarray) = get x 0
 [%%expect.type {|
+external get : nativeint_u iarray -> int -> float = "%floatarray_safe_get"
 val d : nativeint_u iarray -> float
 |}];;
 
 external get : float32_u iarray -> int -> float = "%floatarray_safe_get"
 let d (x : float32_u iarray) = get x 0
 [%%expect.type {|
+external get : float32_u iarray -> int -> float = "%floatarray_safe_get"
 val d : float32_u iarray -> float
 |}];;
 
@@ -145,6 +166,12 @@ let f3 (x : int64_u iarray) = get x 0
 let f4 (x : nativeint_u iarray) = get x 0
 let f5 (x : float32_u iarray) = get x 0
 [%%expect.type {|
+external get : ('a : any separable). 'a iarray -> int -> 'a
+  = "%array_safe_get" [@@layout_poly]
+val f1 : float# iarray -> float#
+val f2 : int32_u iarray -> int32_u
+val f3 : int64_u iarray -> int64_u
+val f4 : nativeint_u iarray -> nativeint_u
 val f5 : float32_u iarray -> float32_u
 |}];;
 

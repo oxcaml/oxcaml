@@ -14,9 +14,9 @@
    to not be generalized. *)
 let f : 'a. 'a -> 'a = Obj.magic Fun.id
 [%%expect.error {|
-Line 1, characters 23-39:
-1 | let f : 'a. 'a -> 'a = Obj.magic Fun.id
-                           ^^^^^^^^^^^^^^^^
+Line 11, characters 23-39:
+11 | let f : 'a. 'a -> 'a = Obj.magic Fun.id
+                            ^^^^^^^^^^^^^^^^
 Error: This definition has type "'a -> 'a" which is less general than
          "'a0. 'a0 -> 'a0"
 |}]

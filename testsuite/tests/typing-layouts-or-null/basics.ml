@@ -10,6 +10,11 @@ type t_value_or_null : value_or_null
 type t_value : value
 type t_bits64 : bits64
 [%%expect.type {|
+
+type t_any : any
+type t_any_mod_separable : any separable
+type t_value_or_null : value_or_null
+type t_value
 type t_bits64 : bits64
 |}]
 
@@ -23,7 +28,7 @@ Error: This pattern matches values of type "t_any_mod_separable"
        but a pattern was expected which matches values of type
          "('a : '_representable_layout_1)"
        The layout of t_any_mod_separable is any separable
-         because of the definition of t_any_mod_separable at line 1, characters 0-44.
+         because of the definition of t_any_mod_separable at line 4, characters 0-44.
        But the layout of t_any_mod_separable must be representable
          because we must know concretely how to pass a function argument.
 |}]
@@ -40,7 +45,7 @@ Line 1, characters 10-13:
               ^^^
 Error: Record element types must have a representable layout.
        The layout of t_any_mod_separable is any separable
-         because of the definition of t_any_mod_separable at line 1, characters 0-44.
+         because of the definition of t_any_mod_separable at line 4, characters 0-44.
        But the layout of t_any_mod_separable must be representable
          because it's the type of a field in a record being projected from.
 |}]
@@ -72,7 +77,7 @@ Line 2, characters 13-19:
 Error: This expression has type "t_any_mod_separable"
        but an expression was expected of type "('a : '_representable_layout_2)"
        The layout of t_any_mod_separable is any separable
-         because of the definition of t_any_mod_separable at line 1, characters 0-44.
+         because of the definition of t_any_mod_separable at line 4, characters 0-44.
        But the layout of t_any_mod_separable must be representable
          because we must know concretely how to return a function result.
 |}]
@@ -116,6 +121,10 @@ type ('a : value_or_null) id_value_or_null = 'a
 type ('a : value) id_value = 'a
 type ('a : bits64) id_bits64 = 'a
 [%%expect.type {|
+type ('a : any) id_any = 'a
+type ('a : any separable) id_any_mod_separable = 'a
+type ('a : value_or_null) id_value_or_null = 'a
+type 'a id_value = 'a
 type ('a : bits64) id_bits64 = 'a
 |}]
 
@@ -141,9 +150,9 @@ Line 1, characters 9-14:
              ^^^^^
 Error: This type "t_any" should be an instance of type "('a : any separable)"
        The layout of t_any is any
-         because of the definition of t_any at line 1, characters 0-16.
+         because of the definition of t_any at line 3, characters 0-16.
        But the layout of t_any must be a sublayout of any separable
-         because of the definition of id_any_mod_separable at line 1, characters 0-55.
+         because of the definition of id_any_mod_separable at line 2, characters 0-55.
 |}]
 
 module M (X : sig type t : any end) : sig type t : any mod separable end = X
@@ -187,9 +196,9 @@ Line 1, characters 9-24:
              ^^^^^^^^^^^^^^^
 Error: This type "t_value_or_null" should be an instance of type "('a : value)"
        The layout of t_value_or_null is value_or_null
-         because of the definition of t_value_or_null at line 1, characters 0-36.
+         because of the definition of t_value_or_null at line 5, characters 0-36.
        But the layout of t_value_or_null must be a sublayout of value
-         because of the definition of id_value at line 1, characters 0-31.
+         because of the definition of id_value at line 4, characters 0-31.
 |}]
 
 module M (X : sig type t : value_or_null end) : sig type t : value end = X
@@ -231,9 +240,9 @@ Line 1, characters 9-24:
 Error: This type "t_value_or_null" should be an instance of type
          "('a : any separable)"
        The layout of t_value_or_null is value_or_null
-         because of the definition of t_value_or_null at line 1, characters 0-36.
+         because of the definition of t_value_or_null at line 5, characters 0-36.
        But the layout of t_value_or_null must be a sublayout of any separable
-         because of the definition of id_any_mod_separable at line 1, characters 0-55.
+         because of the definition of id_any_mod_separable at line 2, characters 0-55.
 |}]
 
 module M (X : sig type t : value_or_null end) : sig type t : any mod separable end = X
@@ -292,9 +301,9 @@ Line 1, characters 9-28:
 Error: This type "t_any_mod_separable" should be an instance of type
          "('a : value)"
        The layout of t_any_mod_separable is any separable
-         because of the definition of t_any_mod_separable at line 1, characters 0-44.
+         because of the definition of t_any_mod_separable at line 4, characters 0-44.
        But the layout of t_any_mod_separable must be a value layout
-         because of the definition of id_value at line 1, characters 0-31.
+         because of the definition of id_value at line 4, characters 0-31.
 |}]
 
 module M (X : sig type t : any mod separable end) : sig type t : value end = X
@@ -324,9 +333,9 @@ Line 1, characters 9-28:
 Error: This type "t_any_mod_separable" should be an instance of type
          "('a : value_or_null)"
        The layout of t_any_mod_separable is any separable
-         because of the definition of t_any_mod_separable at line 1, characters 0-44.
+         because of the definition of t_any_mod_separable at line 4, characters 0-44.
        But the layout of t_any_mod_separable must be a value layout
-         because of the definition of id_value_or_null at line 1, characters 0-47.
+         because of the definition of id_value_or_null at line 3, characters 0-47.
 |}]
 
 module M (X : sig type t : any mod separable end) : sig type t : value_or_null end = X
@@ -359,9 +368,9 @@ Line 1, characters 9-28:
 Error: This type "t_any_mod_separable" should be an instance of type
          "('a : bits64)"
        The layout of t_any_mod_separable is any separable
-         because of the definition of t_any_mod_separable at line 1, characters 0-44.
+         because of the definition of t_any_mod_separable at line 4, characters 0-44.
        But the layout of t_any_mod_separable must be a sublayout of bits64
-         because of the definition of id_bits64 at line 1, characters 0-33.
+         because of the definition of id_bits64 at line 5, characters 0-33.
 |}]
 
 module M (X : sig type t : any mod separable end) : sig type t : bits64 end = X
@@ -392,6 +401,8 @@ type ('a : any) t1 = ('a id_any_mod_separable, 'a id_value_or_null) two
 
 type should_work = t_value t1
 [%%expect.type {|
+type (_, _) two
+type 'a t1 = ('a id_any_mod_separable, 'a id_value_or_null) two
 type should_work = t_value t1
 |}]
 
@@ -402,9 +413,9 @@ Line 1, characters 19-34:
                        ^^^^^^^^^^^^^^^
 Error: This type "t_value_or_null" should be an instance of type "('a : value)"
        The layout of t_value_or_null is value_or_null
-         because of the definition of t_value_or_null at line 1, characters 0-36.
+         because of the definition of t_value_or_null at line 5, characters 0-36.
        But the layout of t_value_or_null must be a sublayout of value
-         because of the definition of t1 at line 1, characters 0-71.
+         because of the definition of t1 at line 3, characters 0-71.
 |}]
 
 type should_fail = t_any_mod_separable t1
@@ -415,9 +426,9 @@ Line 1, characters 19-38:
 Error: This type "t_any_mod_separable" should be an instance of type
          "('a : value)"
        The layout of t_any_mod_separable is any separable
-         because of the definition of t_any_mod_separable at line 1, characters 0-44.
+         because of the definition of t_any_mod_separable at line 4, characters 0-44.
        But the layout of t_any_mod_separable must be a value layout
-         because of the definition of t1 at line 1, characters 0-71.
+         because of the definition of t1 at line 3, characters 0-71.
 |}]
 
 (* let-rec allows [value_or_null] *)
@@ -450,6 +461,7 @@ module rec M : sig val x : string or_null -> string or_null end
 let x = `A Null
 let y = `B (This "idea")
 [%%expect.type {|
+val x : ('a : value_maybe_separable). [> `A of 'a or_null ]
 val y : [> `B of string or_null ]
 |}]
 
@@ -463,6 +475,8 @@ let f1 : string t -> _ = function
 let f2 : string or_null t -> _ = function
   | #t -> 42
 [%%expect.type {|
+type ('a : value_or_null) t = [ `A of 'a | `B ]
+val f1 : string t -> int
 val f2 : string or_null t -> int
 |}]
 
@@ -471,6 +485,7 @@ val f2 : string or_null t -> int
 let f arr = [| This x for x in arr |]
 let g arr = [: This x for x in arr :]
 [%%expect.type {|
+val f : ('a : value_maybe_separable). 'a array -> 'a or_null array
 val g : ('a : value_maybe_separable). 'a iarray -> 'a or_null iarray
 |}]
 
@@ -478,5 +493,6 @@ val g : ('a : value_maybe_separable). 'a iarray -> 'a or_null iarray
 let x = [| "stutter" for _y in [| This 1; This 2; Null |] |]
 let y = [: "stutter" for _x in [: This 1; This 2; Null :] :]
 [%%expect.type {|
+val x : string array
 val y : string iarray
 |}]

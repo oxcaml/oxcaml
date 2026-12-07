@@ -6,6 +6,8 @@
 module type S = sig type t [@@immediate] end;;
 module F (M : S) : S = M;;
 [%%expect.type {|
+
+module type S = sig type t : immediate end
 module F : functor (M : S) -> S
 |}];;
 
@@ -53,6 +55,8 @@ module type X = sig type t end;;
 module Y = struct type t = int end;;
 module Z = ((Y : X with type t = int) : sig type t [@@immediate] end);;
 [%%expect.type {|
+module type X = sig type t end
+module Y : sig type t = int end
 module Z : sig type t : immediate end
 |}];;
 
@@ -60,6 +64,7 @@ module Z : sig type t : immediate end
 module M_valid : S = struct type t = int end;;
 module FM_valid = F (struct type t = int end);;
 [%%expect.type {|
+module M_valid : S
 module FM_valid : S
 |}];;
 
@@ -244,7 +249,7 @@ Error: Signature mismatch:
        The layout of the first is value non_float
          because it is the primitive type string.
        But the layout of the first must be a sublayout of value non_pointer
-         because of the definition of t at line 1, characters 20-40.
+         because of the definition of t at line 3, characters 20-40.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
@@ -264,7 +269,7 @@ Error: Modules do not match: sig type t = string end is not included in
      The layout of the first is value non_float
        because it is the primitive type string.
      But the layout of the first must be a sublayout of value non_pointer
-       because of the definition of t at line 1, characters 20-40.
+       because of the definition of t at line 3, characters 20-40.
      Note: The layout of immediate is value non_pointer.
      Note: The kinds mutable_data, immutable_data, and sync_data have
      the layout value non_float.
@@ -293,18 +298,23 @@ Error: The layout of type "s" is value non_float
 type 'a id = 'a
 type s = int id [@@immediate]
 [%%expect.type {|
+type 'a id = 'a
 type s = int id
 |}];;
 module F (X : sig type t end) = X
 module I = struct type t = int end
 type t = F(I).t [@@immediate]
 [%%expect.type {|
+module F : functor (X : sig type t end) -> sig type t = X.t end
+module I : sig type t = int end
 type t = F(I).t
 |}];;
 module F (X : sig type t end) = X
 module I : sig type t = private int end = struct type t = int end
 type t = F(I).t [@@immediate]
 [%%expect.type {|
+module F : functor (X : sig type t end) -> sig type t = X.t end
+module I : sig type t = private int end
 type t = F(I).t
 |}];;
 module type T = sig type t type s = t end
@@ -312,6 +322,7 @@ module F (X : T with type t = int) = struct
   type t = X.s [@@immediate]
 end
 [%%expect.type {|
+module type T = sig type t type s = t end
 module F :
   functor (X : sig type t = int type s = t end) -> sig type t = X.s end
 |}];;
@@ -320,6 +331,7 @@ module F (X : T with type t = private int) = struct
   type t = X.s [@@immediate]
 end
 [%%expect.type {|
+module type T = sig type t type s = t end
 module F :
   functor (X : sig type t = private int type s = t end) ->
     sig type t = X.s end

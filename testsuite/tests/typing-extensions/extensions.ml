@@ -25,17 +25,17 @@ let is_a x =
 type foo
 ;;
 [%%expect.error {|
-Line 1, characters 0-8:
-1 | type foo
-    ^^^^^^^^
+Line 22, characters 0-8:
+22 | type foo
+     ^^^^^^^^
 Error: Illegal shadowing of included type "foo/2" by "foo/3".
-Line 1, characters 0-13:
-1 | type foo = ..
+Line 6, characters 0-13:
+6 | type foo = ..
     ^^^^^^^^^^^^^
   Type "foo/2" came from this include.
-Line 1, characters 4-8:
-1 | let is_a x =
-        ^^^^
+Line 14, characters 4-8:
+14 | let is_a x =
+         ^^^^
   The value "is_a" has no valid type if "foo/2" is shadowed.
 |}]
 
@@ -56,8 +56,8 @@ type foo = private ..
 type foo += A of int
 ;;
 [%%expect.error {|
-Line 1, characters 12-20:
-1 | type foo += A of int
+Line 4, characters 12-20:
+4 | type foo += A of int
                 ^^^^^^^^
 Error: Cannot extend private type definition foo
 |}]
@@ -70,8 +70,8 @@ type 'a foo = ..
 type ('a, 'b) foo += A of int
 ;;
 [%%expect.error {|
-Line 1, characters 0-29:
-1 | type ('a, 'b) foo += A of int
+Line 4, characters 0-29:
+4 | type ('a, 'b) foo += A of int
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This extension does not match the definition of type "foo"
        They have different arities.
@@ -95,9 +95,9 @@ sig
 end
 ;;
 [%%expect.error {|
-Line 4, characters 2-24:
-4 |   type foo += B of float
-      ^^^^^^^^^^^^^^^^^^^^^^
+Line 13, characters 2-24:
+13 |   type foo += B of float
+       ^^^^^^^^^^^^^^^^^^^^^^
 Error: Type definition "foo" is not extensible
 |}]
 
@@ -169,9 +169,9 @@ type 'a foo += A of 'a
 let a = A 9
 ;;
 [%%expect.error {|
-Line 1, characters 10-11:
-1 | let a = A 9
-              ^
+Line 64, characters 10-11:
+64 | let a = A 9
+               ^
 Error: The constant "9" has type "int" but an expression was expected of type
          "[> `Var ]"
 |}]
@@ -211,9 +211,9 @@ let is_s x =
 let a2 = M_S.A 20
 ;;
 [%%expect.error {|
-Line 1, characters 9-17:
-1 | let a2 = M_S.A 20
-             ^^^^^^^^
+Line 22, characters 9-17:
+22 | let a2 = M_S.A 20
+              ^^^^^^^^
 Error: Cannot use private constructor "A" to create values of type "foo"
 |}]
 
@@ -227,10 +227,10 @@ end = struct
   type ('a, 'b) bar += A of float
 end
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type ('a, 'b) bar += A of float
-5 | end
+Lines 5-7, characters 6-3:
+5 | ......struct
+6 |   type ('a, 'b) bar += A of float
+7 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type ('a, 'b) bar += A of float end
@@ -344,9 +344,9 @@ type bar = ..
 type bar += A3 = M.A1
 ;;
 [%%expect.error {|
-Line 1, characters 17-21:
-1 | type bar += A3 = M.A1
-                     ^^^^
+Line 13, characters 17-21:
+13 | type bar += A3 = M.A1
+                      ^^^^
 Error: The constructor "M.A1" has type "foo" but was expected to be of type "bar"
 |}]
 
@@ -359,8 +359,8 @@ type foo += private B2 = M.B1
 type foo += B3 = M.B1
 ;;
 [%%expect.error {|
-Line 1, characters 17-21:
-1 | type foo += B3 = M.B1
+Line 7, characters 17-21:
+7 | type foo += B3 = M.B1
                      ^^^^
 Error: The constructor "M.B1" is private
 |}]
@@ -415,9 +415,9 @@ type 'a foo += A of (int -> 'a)
 type 'a foo += B of ('a -> int)
 ;;
 [%%expect.error {|
-Line 1, characters 0-31:
-1 | type 'a foo += B of ('a -> int)
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 37, characters 0-31:
+37 | type 'a foo += B of ('a -> int)
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be covariant,
        but it is contravariant.
@@ -440,8 +440,8 @@ type 'a bar = ..
 type +'a bar += D of (int -> 'a)
 ;;
 [%%expect.error {|
-Line 1, characters 0-32:
-1 | type +'a bar += D of (int -> 'a)
+Line 4, characters 0-32:
+4 | type +'a bar += D of (int -> 'a)
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This extension does not match the definition of type "bar"
        Their variances do not agree.
@@ -450,8 +450,8 @@ Error: This extension does not match the definition of type "bar"
 type -'a poly_and_contravariant = .. constraint <x: 'a. 'a -> 'a; ..> = 'a
 type 'a poly_and_contravariant += A | X of 'a
 [%%expect.error {|
-Line 1, characters 0-45:
-1 | type 'a poly_and_contravariant += A | X of 'a
+Line 2, characters 0-45:
+2 | type 'a poly_and_contravariant += A | X of 'a
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In the extension constructor
          type 'a poly_and_contravariant += X of 'a

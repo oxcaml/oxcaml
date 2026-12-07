@@ -6,9 +6,12 @@
 		let x = abc
 ;;
 [%%expect.error {|
-Line 1, characters 10-13:
-1 | 		let x = abc
+Line 3, characters 10-13:
+3 | 		let x = abc
     		        ^^^
 Error: Unbound value "abc"
 Hint:   Did you mean "abs"?
+|}]
+[%%expect.type {|
+
 |}];;

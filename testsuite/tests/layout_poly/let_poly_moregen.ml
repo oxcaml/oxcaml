@@ -10,6 +10,8 @@ module type Id = sig
   val poly_ id : 'a -> 'a
 end;;
 [%%expect.type {|
+
+
 module type Id = sig val poly_ id : 'a -> 'a end
 |}];;
 
@@ -55,7 +57,7 @@ Error: Signature mismatch:
          val poly_ id : 'a -> 'a
        The type "'a -> 'a" is not compatible with the type "'b -> 'b"
        The kind of 'a is value
-         because of the definition of id at line 2, characters 2-25.
+         because of the definition of id at line 6, characters 2-25.
        But the kind of 'a must be a subkind of value
          because of the definition of id at line 2, characters 9-30.
 |}];;
@@ -66,6 +68,7 @@ module type K = sig
   val poly_ k : 'a -> 'b -> 'a
 end
 [%%expect.type {|
+
 module type K = sig val poly_ k : 'a -> 'b -> 'a end
 |}];;
 
@@ -152,6 +155,7 @@ module type K = sig
   val k : layout_ x. ('a : x). 'a -> 'b -> 'a
 end
 [%%expect.type {|
+
 module type K = sig val poly_ k : 'b. 'a -> 'b -> 'a end
 |}];;
 
@@ -227,6 +231,7 @@ module type Id = module type of struct
   let poly_ id (x : (_ : any & any)) = x
 end;;
 [%%expect.type {|
+
 module type Id =
   sig val id : layout_ l l0. ('a : l & l0). 'a -> 'a @@ stateless end
 |}];;
@@ -324,6 +329,7 @@ module type Id = module type of struct
   let poly_ id (x : (_ : value & any)) = x
 end;;
 [%%expect.type {|
+
 module type Id =
   sig val id : layout_ l. ('a : value & l). 'a -> 'a @@ stateless end
 |}];;
@@ -356,7 +362,7 @@ Error: Signature mismatch:
          val id : layout_ l. ('a : value & l). 'a -> 'a @@ stateless
        The type "'a -> 'a" is not compatible with the type "'b -> 'b"
        The layout of 'a is value & value_or_null
-         because of the definition at line 2, characters 15-42.
+         because of the definition at line 4, characters 15-42.
        But the layout of 'a must be a sublayout of value_or_null & value
          because of the definition at line 2, characters 15-42.
 |}];;
@@ -374,6 +380,7 @@ module type Id = sig
   val poly_ id : #('a * int) -> #('a * int)
 end
 [%%expect.type {|
+
 module type Id = sig val poly_ id : #('a * int) -> #('a * int) end
 |}];;
 
@@ -435,6 +442,7 @@ end @ static) = struct
   module Check : module type of S = P
 end
 [%%expect.type {|
+
 module Test :
   functor
     (A : sig val choose : layout_ l. ('a : l) ('b : l). 'a -> 'b -> 'b end @ static)
@@ -469,8 +477,8 @@ module Test :
 module type Id = sig val poly_ id : 'a -> 'a end
 module M = (struct let id (x : ('a : any mod portable)) = x end : Id)
 [%%expect.error {|
-Line 1, characters 12-63:
-1 | module M = (struct let id (x : ('a : any mod portable)) = x end : Id)
+Line 4, characters 12-63:
+4 | module M = (struct let id (x : ('a : any mod portable)) = x end : Id)
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match: sig val id : 'a -> 'a end is not included in Id
@@ -481,4 +489,8 @@ Error: Signature mismatch:
        The type "'a -> 'a" is not compatible with the type "'b -> 'b"
        The type "'b" is layout polymorphic,
        but "'a" is not layout polymorphic.
+|}]
+[%%expect.type {|
+
+module type Id = sig val poly_ id : 'a -> 'a end
 |}];;

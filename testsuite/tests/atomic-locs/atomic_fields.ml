@@ -11,6 +11,9 @@ type t = {
 let get_y (t : t) = t.y
 let set_y (t : t) new_y = t.y <- new_y
 [%%expect.type {|
+
+type t = { x : int; mutable y : int [@atomic]; }
+val get_y : t -> int
 val set_y : t -> (int -> unit) @ local
 |}]
 
@@ -44,6 +47,8 @@ type u = {
 let get_y (t : u) = t.y
 let set_y (t : u) new_y = t.y <- new_y
 [%%expect.type {|
+type u = { x : int; mutable y : string [@atomic]; }
+val get_y : u -> string
 val set_y : u -> string -> unit
 |}]
 
@@ -109,6 +114,7 @@ let print t = match t.s with
   | This s -> Format.printf "This %s@." s;
 ;;
 [%%expect.type {|
+type string_or_null_atomic = { mutable s : string or_null [@atomic]; }
 val print : string_or_null_atomic -> unit
 |}]
 
@@ -126,11 +132,13 @@ let () = x.s <- This "Value" ;;
 let () = print x ;;
 [%%expect.type {|
 
+
 |}]
 
 let () = x.s <- Null ;;
 let () = print x ;;
 [%%expect.type {|
+
 
 |}]
 
@@ -144,6 +152,11 @@ type atomic_record = {
 
 let test_atomic_loc (r : atomic_record) = [%atomic.loc r.atomic_field]
 [%%expect.type {|
+type atomic_record = {
+  x : int;
+  mutable atomic_field : string [@atomic];
+  mutable regular_field : string;
+}
 val test_atomic_loc : atomic_record -> string atomic_loc
 |}]
 
@@ -161,10 +174,13 @@ Error: The record field "regular_field" is not atomic
 type float_record = { mutable f : float } (* Record_float *)
 let test_non_atomic_float_field (r : float_record) = [%atomic.loc r.f]
 [%%expect.error {|
-Line 1, characters 53-70:
-1 | let test_non_atomic_float_field (r : float_record) = [%atomic.loc r.f]
+Line 2, characters 53-70:
+2 | let test_non_atomic_float_field (r : float_record) = [%atomic.loc r.f]
                                                          ^^^^^^^^^^^^^^^^^
 Error: The record field "f" is not atomic
+|}]
+[%%expect.type {|
+type float_record = { mutable f : float; }
 |}]
 
 (* Test polymorphic atomic fields *)
@@ -174,6 +190,7 @@ type poly_record = { mutable poly_field : 'a. 'a option [@atomic] }
 (* Reading the field instantiates it, which is fine. *)
 let test_poly_read (r : poly_record) = (r.poly_field : int option)
 [%%expect.type {|
+type poly_record = { mutable poly_field : 'a. 'a option [@atomic]; }
 val test_poly_read : poly_record -> int option
 |}]
 
@@ -219,5 +236,6 @@ Error: Invalid "[%atomic.loc]" payload, a record field access is expected.
 let get_record () : atomic_record = { x = 1; atomic_field = "test"; regular_field = "test" }
 let test_function_result = [%atomic.loc (get_record ()).atomic_field]
 [%%expect.type {|
+val get_record : unit -> atomic_record
 val test_function_result : string atomic_loc
 |}]

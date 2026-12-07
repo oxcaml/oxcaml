@@ -12,6 +12,7 @@ module type Stringable = sig
   val to_string : t -> string
 end
 [%%expect.type {|
+
 module type Stringable = sig type t val to_string : t -> string end
 |}]
 

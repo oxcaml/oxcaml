@@ -347,15 +347,15 @@ let instrument ~left_out (ss : Parsetree.structure) =
   let stop_after = ref None in
   let open Parsetree in
   (* Locations are as in the expect tool: no file name, and lines numbered
-     from 1 at the item's first line. (Messages are attributed to items by
-     their character offsets, which stay as in the file.) *)
+     from 1 at the first line of the item's group (see [go]). (Messages are
+     attributed to groups by their character offsets, which stay as in the
+     file.) *)
   let pos ~line (p : Lexing.position) =
     { p with pos_fname = ""; pos_lnum = p.pos_lnum - line + 1 }
   in
-  let remap_locations si =
+  let remap_locations ~line si =
     let open Location in
-    let open Parsetree in
-    let pos = pos ~line:si.pstr_loc.loc_start.pos_lnum in
+    let pos = pos ~line in
     let location _ l =
       { l with loc_start = pos l.loc_start; loc_end = pos l.loc_end }
     in
@@ -384,15 +384,31 @@ let instrument ~left_out (ss : Parsetree.structure) =
        collect_expectations ~line acc rest
     | ss -> ss, List.rev acc
   in
-  let rec go i ss =
+  (* As in the expect tool, expectations are about the group of items
+     since the previous expectations: the items of a group share a tag, and
+     their messages, types and output go in the expectations after the
+     group's last item. [group] is the tag, first line and start of the
+     current group. *)
+  let rec go ?group i ss =
     match ss with
     | [] -> []
     | si :: rest ->
-       let tag = Printf.sprintf "<phrase_%d>" i in
-       let rest, expectations =
-         collect_expectations ~line:si.pstr_loc.loc_start.pos_lnum [] rest
+       let tag, line, start =
+         match group with
+         | Some g -> g
+         | None ->
+            Printf.sprintf "<phrase_%d>" i, si.pstr_loc.loc_start.pos_lnum,
+            si.pstr_loc.loc_start
        in
-       phrases := (si.pstr_loc, tag, expectations) :: !phrases;
+       let rest, expectations = collect_expectations ~line [] rest in
+       let group =
+         if expectations = [] && rest <> [] then Some (tag, line, start)
+         else begin
+           let loc = { si.pstr_loc with loc_start = start } in
+           phrases := (loc, tag, expectations) :: !phrases;
+           None
+         end
+       in
        let open Ast_helper in
        let log =
          let msg = oxpect_magic ^ "\n" ^ tag ^ "\n" in
@@ -407,15 +423,15 @@ let instrument ~left_out (ss : Parsetree.structure) =
          in
          Str.eval (Exp.open_ (Opn.mk (Mod.ident (lid "Stdlib"))) cmd)
        in
-       let si = remap_locations si in
+       let si = remap_locations ~line si in
        (match si.pstr_desc with
         | Pstr_attribute a when a.attr_name.txt = Stop_after.name ->
            stop_after := Some a
         | _ -> ());
        let loc = si.pstr_loc in
        let si = Str.include_ ~loc (Incl.mk ~loc (Mod.structure ~loc [si])) in
-       if List.mem tag left_out then log :: go (i+1) rest
-       else log :: si :: go (i+1) rest
+       if List.mem tag left_out then log :: go ?group (i+1) rest
+       else log :: si :: go ?group (i+1) rest
   in
   let ss = go 0 ss in
   File.of_phrases (List.rev !phrases) [], ss, !stop_after

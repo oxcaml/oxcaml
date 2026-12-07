@@ -58,9 +58,9 @@ module M = struct
   open M(struct end)
 end
 [%%expect.error {|
-Line 3, characters 7-20:
-3 |   open M(struct end)
-           ^^^^^^^^^^^^^
+Line 55, characters 7-20:
+55 |   open M(struct end)
+            ^^^^^^^^^^^^^
 Error: This module is not a structure; it has type
        "functor (X : sig end) -> sig end"
 |}]
@@ -76,8 +76,8 @@ let () =
   inc(); inc(); dec ();
   assert (current () = 1)
 [%%expect.error {|
-Line 2, characters 2-5:
-2 |   inc(); inc(); dec ();
+Line 9, characters 2-5:
+9 |   inc(); inc(); dec ();
       ^^^
 Error: Unbound value "inc"
 Hint:   Did you mean "incr"?
@@ -286,27 +286,27 @@ module M = struct
   end
 end
 [%%expect.error {|
-Lines 1-12, characters 0-3:
- 1 | module M = struct
- 2 |   open struct
- 3 |     open struct
- 4 |       module type S = sig
- 5 |         (* It was decided to not allow this anymore *)
+Lines 91-102, characters 0-3:
+ 91 | module M = struct
+ 92 |   open struct
+ 93 |     open struct
+ 94 |       module type S = sig
+ 95 |         (* It was decided to not allow this anymore *)
 ...
- 9 |       module M : S = struct let x = 1 end
-10 |     end
-11 |   end
-12 | end
+ 99 |       module M : S = struct let x = 1 end
+100 |     end
+101 |   end
+102 | end
 Error: Illegal shadowing of included module "M/2" by "M/1".
-Lines 1-4, characters 0-3:
-1 | module M = struct
-2 |     open struct type t' = t end
-3 |     type t = B of t * t' | C
-4 | end
+Lines 5-8, characters 0-3:
+5 | module M = struct
+6 |     open struct type t' = t end
+7 |     type t = B of t * t' | C
+8 | end
   Module "M/2" came from this include.
-Line 3, characters 6-10:
-3 |   let test = B (B (C, A), A)
-          ^^^^
+Line 13, characters 6-10:
+13 |   let test = B (B (C, A), A)
+           ^^^^
   The value "test" has no valid type if "M/2" is shadowed.
 |}]
 
@@ -334,8 +334,8 @@ let y =
 
 let x = let open struct type t = T end in T
 [%%expect.error {|
-Line 1, characters 42-43:
-1 | let x = let open struct type t = T end in T
+Line 8, characters 42-43:
+8 | let x = let open struct type t = T end in T
                                               ^
 Error: The constructor "T" has type "t" but an expression was expected of type "'a"
        The type constructor "t" would escape its scope
@@ -357,9 +357,9 @@ let print_list_of_int = let open Print_list(Print_int) in print
 
 let f () = let open functor(X: sig end) -> struct end in ();;
 [%%expect.error {|
-Line 1, characters 27-53:
-1 | let f () = let open functor(X: sig end) -> struct end in ();;
-                               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 15, characters 27-53:
+15 | let f () = let open functor(X: sig end) -> struct end in ();;
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This module is not a structure; it has type
        "functor (X : sig end) -> sig end"
 |}]

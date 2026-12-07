@@ -10,6 +10,7 @@
 (* The [immediate_or_null] layout. *)
 type t_immediate_or_null : immediate_or_null
 [%%expect.type {|
+
 type t_immediate_or_null : immediate_or_null
 |}]
 
@@ -43,7 +44,7 @@ Line 1, characters 19-38:
 Error: This type "t_immediate_or_null" should be an instance of type
          "('a : immediate)"
        The layout of t_immediate_or_null is value_or_null non_pointer
-         because of the definition of t_immediate_or_null at line 1, characters 0-44.
+         because of the definition of t_immediate_or_null at line 6, characters 0-44.
        But the layout of t_immediate_or_null must be a sublayout of
            value non_pointer
          because of the definition of accept_immediate at line 1, characters 0-38.
@@ -63,7 +64,7 @@ Line 1, characters 19-38:
 Error: This type "t_immediate_or_null" should be an instance of type
          "('a : value)"
        The layout of t_immediate_or_null is value_or_null non_pointer
-         because of the definition of t_immediate_or_null at line 1, characters 0-44.
+         because of the definition of t_immediate_or_null at line 6, characters 0-44.
        But the layout of t_immediate_or_null must be a sublayout of value
          because of the definition of accept_value at line 1, characters 0-30.
 |}]
@@ -72,6 +73,7 @@ type ('a : value_or_null) accept_value_or_null
 
 type should_work = t_immediate_or_null accept_value_or_null
 [%%expect.type {|
+type ('a : value_or_null) accept_value_or_null
 type should_work = t_immediate_or_null accept_value_or_null
 |}]
 
@@ -101,6 +103,10 @@ external read_imm : ('a : immediate_or_null) . 'a myref -> 'a = "%field0"
 external write_imm : ('a : immediate_or_null) . 'a myref -> 'a -> unit = "%setfield0"
 external equal : ('a : immediate_or_null) . 'a -> 'a -> bool = "%equal"
 [%%expect.type {|
+type ('a : immediate_or_null) myref = { mutable v : 'a; }
+external read_imm : ('a : immediate_or_null). 'a myref -> 'a = "%field0"
+external write_imm : ('a : immediate_or_null). 'a myref -> 'a -> unit
+  = "%setfield0"
 external equal : ('a : immediate_or_null). 'a -> 'a -> bool = "%equal"
 |}]
 
@@ -119,6 +125,7 @@ type ('a : value_or_null mod non_float) accepts_nonfloat
 
 type succeeds = t_immediate_or_null accepts_nonfloat
 [%%expect.type {|
+type ('a : value_or_null non_float) accepts_nonfloat
 type succeeds = t_immediate_or_null accepts_nonfloat
 |}]
 

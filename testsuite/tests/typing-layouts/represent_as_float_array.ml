@@ -9,10 +9,13 @@
 type t = { f : float }
 [@@represent_as_float_array]
 [%%expect.error {|
-Lines 1-2, characters 0-28:
-1 | type t = { f : float }
-2 | [@@represent_as_float_array]
+Lines 5-6, characters 0-28:
+5 | type t = { f : float }
+6 | [@@represent_as_float_array]
 Error: "[@@represent_as_float_array]" can only be used on records whose fields are all float64.
+|}]
+[%%expect.type {|
+
 |}]
 
 type ('a : value) t = { a : 'a }
@@ -141,5 +144,6 @@ Error: Signature mismatch:
 type r = { f : float# } [@@represent_as_float_array]
 external id : r -> r = "%identity"
 [%%expect.type {|
+type r = { f : float#; }
 external id : r -> r = "%identity"
 |}]

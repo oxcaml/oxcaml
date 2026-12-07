@@ -17,6 +17,7 @@
 
 let mk (type t : value mod non_float) (x : t) = [| x |]
 [%%expect.type {|
+
 val mk : ('t : value non_float). 't -> 't array
 |}]
 

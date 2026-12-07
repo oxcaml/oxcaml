@@ -5,10 +5,13 @@
 
 type t = [%call_pos]
 [%%expect.error {|
-Line 1, characters 11-19:
-1 | type t = [%call_pos]
+Line 3, characters 11-19:
+3 | type t = [%call_pos]
                ^^^^^^^^
 Error: [%call_pos] can only exist as the type of a labelled argument
+|}]
+[%%expect.type {|
+
 |}]
 
 type t = unit -> unit -> [%call_pos]

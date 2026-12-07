@@ -14,6 +14,7 @@
 type 'a r = { a : 'a }
 and 'a ok = F : 'a r# -> 'a ok [@@unboxed]
 [%%expect.type {|
+
 type 'a r = { a : 'a; }
 and 'a ok = F : 'a r# -> 'a ok [@@unboxed]
 |}]

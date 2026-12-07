@@ -14,21 +14,20 @@ open StdLabels;;
 type 'a t = { t : 'a };;
 type 'a fold = { fold : 'b. f:('b -> 'a -> 'b) -> init:'b -> 'b };;
 let f l = { fold = List.fold_left l };;
+(f [1;2;3]).fold ~f:(+) ~init:0;;
 [%%expect.error {|
-Line 1, characters 19-35:
-1 | let f l = { fold = List.fold_left l };;
-                       ^^^^^^^^^^^^^^^^
+Line 13, characters 19-35:
+13 | let f l = { fold = List.fold_left l };;
+                        ^^^^^^^^^^^^^^^^
 Error: This expression has type "'a -> 'b list -> 'a"
        but an expression was expected of type
          "f:('c -> 'd -> 'c) -> init:'c -> 'c"
        A label "f" was expected
 Hint: This function application is partial, maybe some arguments are missing.
-|}];;
-(f [1;2;3]).fold ~f:(+) ~init:0;;
-[%%expect.error {|
-Line 1, characters 1-2:
-1 | (f [1;2;3]).fold ~f:(+) ~init:0;;
-     ^
+
+Line 14, characters 1-2:
+14 | (f [1;2;3]).fold ~f:(+) ~init:0;;
+      ^
 Error: Unbound value "f"
 |}];;
 
@@ -47,11 +46,11 @@ match px with
 | {pv=true::_} -> "bool"
 ;;
 [%%expect.warn {|
-Lines 1-4, characters 0-24:
-1 | match px with
-2 | | {pv=[]} -> "OK"
-3 | | {pv=5::_} -> "int"
-4 | | {pv=true::_} -> "bool"
+Lines 10-13, characters 0-24:
+10 | match px with
+11 | | {pv=[]} -> "OK"
+12 | | {pv=5::_} -> "int"
+13 | | {pv=true::_} -> "bool"
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "{pv=false::_}"
 |}];;
@@ -88,9 +87,9 @@ class ['b] ilist l = object
 end
 ;;
 [%%expect.error {|
-Line 5, characters 19-20:
-5 |     List.fold_left l
-                       ^
+Line 14, characters 19-20:
+14 |     List.fold_left l
+                        ^
 Error: The value "l" has type "'a list" but an expression was expected of type
          "'b -> 'c -> 'b"
 |}];;
@@ -109,9 +108,9 @@ class ilist2 l = object
 end
 ;;
 [%%expect.error {|
-Line 5, characters 31-32:
-5 |   method fold = List.fold_left l
-                                   ^
+Line 11, characters 31-32:
+11 |   method fold = List.fold_left l
+                                    ^
 Error: The value "l" has type "int list" but an expression was expected of type
          "'a -> 'b -> 'a"
 |}];;
@@ -317,9 +316,9 @@ let f (x : < m : 'a. 'a -> 'a >) = (x : < m : 'b. 'b -> 'b >)
 let f (x : < m : 'a. 'a -> 'a list >) = (x : < m : 'b. 'b -> 'c >)
 ;;
 [%%expect.error {|
-Line 1, characters 41-42:
-1 | let f (x : < m : 'a. 'a -> 'a list >) = (x : < m : 'b. 'b -> 'c >)
-                                             ^
+Line 119, characters 41-42:
+119 | let f (x : < m : 'a. 'a -> 'a list >) = (x : < m : 'b. 'b -> 'c >)
+                                               ^
 Error: The value "x" has type "< m : 'b. 'b -> 'b list >"
        but an expression was expected of type "< m : 'b. 'b -> 'c >"
        The method "m" has type "'b. 'b -> 'b list",
@@ -358,9 +357,9 @@ class ['a] id1 = object
 end
 ;;
 [%%expect.error {|
-Line 3, characters 12-17:
-3 |   method id x = x
-                ^^^^^
+Line 28, characters 12-17:
+28 |   method id x = x
+                 ^^^^^
 Error: This method has type "'a -> 'a" which is less general than "'b. 'b -> 'a"
 |}];;
 
@@ -419,16 +418,16 @@ let f1 (f : id) = f#id 1, f#id true
 let f2 f = (f : id)#id 1, (f : id)#id true
 ;;
 let f3 f = f#id 1, f#id true
-[%%expect.error {|
-Line 1, characters 24-28:
-1 | let f3 f = f#id 1, f#id true
-                            ^^^^
-Error: The constructor "true" has type "bool"
-       but an expression was expected of type "int"
-|}]
 ;;
 let f4 f = ignore(f : id); f#id 1, f#id true
 ;;
+[%%expect.error {|
+Line 12, characters 24-28:
+12 | let f3 f = f#id 1, f#id true
+                             ^^^^
+Error: The constructor "true" has type "bool"
+       but an expression was expected of type "int"
+|}];;
 
 class c = object
   method virtual m : 'a. (#id as 'a) -> int * bool
@@ -448,9 +447,9 @@ let app = new c #m (new id2)
 type 'a foo = 'a foo list
 ;;
 [%%expect.error {|
-Line 1, characters 0-25:
-1 | type 'a foo = 'a foo list
-    ^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 16, characters 0-25:
+16 | type 'a foo = 'a foo list
+     ^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The type abbreviation "foo" is cyclic:
          "'a foo" = "'a foo list",
          "'a foo list" contains "'a foo"
@@ -517,16 +516,6 @@ class ['a] olist l = object
       = List.fold_right l
   method cons a = {< l = a :: l >}
 end
-[%%expect.error {|
-Line 4, characters 8-25:
-4 |       = List.fold_right l
-            ^^^^^^^^^^^^^^^^^
-Error: This expression has type "'b list -> 'c -> 'c"
-       but an expression was expected of type
-         "f:('a -> 'd -> 'd) -> init:'d -> 'd"
-       A label "f" was expected
-Hint: This function application is partial, maybe some arguments are missing.
-|}]
 ;;
 let sum (l : 'a #olist) = l#fold ~f:(fun x acc -> x+acc) ~init:0
 ;;
@@ -535,6 +524,16 @@ let count (l : 'a #olist) = l#fold ~f:(fun _ acc -> acc+1) ~init:0
 let append (l : 'a #olist) (l' : 'b #olist) =
   l#fold ~init:l' ~f:(fun x acc -> acc#cons x)
 ;;
+[%%expect.error {|
+Line 59, characters 8-25:
+59 |       = List.fold_right l
+             ^^^^^^^^^^^^^^^^^
+Error: This expression has type "'b list -> 'c -> 'c"
+       but an expression was expected of type
+         "f:('a -> 'd -> 'd) -> init:'d -> 'd"
+       A label "f" was expected
+Hint: This function application is partial, maybe some arguments are missing.
+|}];;
 
 type 'a t = unit
 ;;
@@ -563,20 +562,19 @@ end;;;;
 
 type bad = {bad : 'a. 'a option ref};;
 let bad = {bad = ref None};;
-[%%expect.error {|
-Line 1, characters 17-25:
-1 | let bad = {bad = ref None};;
-                     ^^^^^^^^
-Error: This field value has type "'b option ref" which is less general than
-         "'a. 'a option ref"
-|}];;
 type bad2 = {mutable bad2 : 'a. 'a option ref option};;
 let bad2 = {bad2 = None};;
 bad2.bad2 <- Some (ref None);;
 [%%expect.error {|
-Line 1, characters 13-28:
-1 | bad2.bad2 <- Some (ref None);;
-                 ^^^^^^^^^^^^^^^
+Line 27, characters 17-25:
+27 | let bad = {bad = ref None};;
+                      ^^^^^^^^
+Error: This field value has type "'b option ref" which is less general than
+         "'a. 'a option ref"
+
+Line 30, characters 13-28:
+30 | bad2.bad2 <- Some (ref None);;
+                  ^^^^^^^^^^^^^^^
 Error: This field value has type "'b option ref option"
        which is less general than "'a. 'a option ref option"
 |}];;
@@ -611,9 +609,9 @@ object method virtual caseNil : 'a end
 and virtual int_list =
 object method virtual visit : 'a.('a visitor -> 'a) end;;
 [%%expect.error {|
-Line 4, characters 30-51:
-4 | object method virtual visit : 'a.('a visitor -> 'a) end;;
-                                  ^^^^^^^^^^^^^^^^^^^^^
+Line 27, characters 30-51:
+27 | object method virtual visit : 'a.('a visitor -> 'a) end;;
+                                   ^^^^^^^^^^^^^^^^^^^^^
 Error: The universal type variable "'a" cannot be generalized:
        it escapes its scope.
 |}];;
@@ -630,9 +628,9 @@ type t = {f : 'a 'b. ('b -> (#ct as 'a) -> 'b) -> 'b};;;;
 (* PR#8124 *)
 type t = u and u = t;;
 [%%expect.error {|
-Line 1, characters 0-10:
-1 | type t = u and u = t;;
-    ^^^^^^^^^^
+Line 11, characters 0-10:
+11 | type t = u and u = t;;
+     ^^^^^^^^^^
 Error: The type abbreviation "t" is cyclic:
          "t" = "u",
          "u" = "t"
@@ -645,8 +643,8 @@ type t = [ `A of t a ];;;;
 (* Wrong in 3.06 *)
 type ('a,'b) t constraint 'a = 'b and ('a,'b) u = ('a,'b) t;;
 [%%expect.error {|
-Line 1, characters 50-59:
-1 | type ('a,'b) t constraint 'a = 'b and ('a,'b) u = ('a,'b) t;;
+Line 5, characters 50-59:
+5 | type ('a,'b) t constraint 'a = 'b and ('a,'b) u = ('a,'b) t;;
                                                       ^^^^^^^^^
 Error: Constraints are not satisfied in this type.
        Type "('a, 'b) t" should be an instance of "('c, 'c) t"
@@ -658,27 +656,27 @@ type 'a t = 'a and u = int t;;;;
 (* Loose polymorphism if we expand *)
 type 'a t constraint 'a = int;;
 type 'a u = 'a and 'a v = 'a u t;;
+type 'a u = 'a and 'a v = 'a u t constraint 'a = int;;
 [%%expect.error {|
-Line 1, characters 26-32:
-1 | type 'a u = 'a and 'a v = 'a u t;;
+Line 5, characters 26-32:
+5 | type 'a u = 'a and 'a v = 'a u t;;
                               ^^^^^^
 Error: Constraints are not satisfied in this type.
        Type "'a u t" should be an instance of "int t"
 |}];;
-type 'a u = 'a and 'a v = 'a u t constraint 'a = int;;;;
 
 (* Behaviour is unstable *)
 type g = int;;
 type 'a t = unit constraint 'a = g;;
 type 'a u = 'a and 'a v = 'a u t;;
+type 'a u = 'a and 'a v = 'a u t constraint 'a = int;;
 [%%expect.error {|
-Line 1, characters 26-32:
-1 | type 'a u = 'a and 'a v = 'a u t;;
+Line 3, characters 26-32:
+3 | type 'a u = 'a and 'a v = 'a u t;;
                               ^^^^^^
 Error: Constraints are not satisfied in this type.
        Type "'a u t" should be an instance of "g t"
 |}];;
-type 'a u = 'a and 'a v = 'a u t constraint 'a = int;;;;
 
 (* Full unification trace reported for "Constraints are not satisfied in this type" *)
 type ('a,'b) t constraint 'a = 'b
@@ -726,9 +724,9 @@ type ('a1, 'b1) ty1 = 'a1 -> unit
 and  ('a2, 'b2) ty2 = 'b2 -> unit
   constraint 'b2 = [> `V2 of ('a2, 'b2) ty1 as 'a2];;
 [%%expect.error {|
-Lines 1-2, characters 0-51:
-1 | type ('a1, 'b1) ty1 = 'a1 -> unit
-2 |   constraint 'a1 = [> `V1 of ('a1, 'b1) ty2 as 'b1]
+Lines 11-12, characters 0-51:
+11 | type ('a1, 'b1) ty1 = 'a1 -> unit
+12 |   constraint 'a1 = [> `V1 of ('a1, 'b1) ty2 as 'b1]
 Error: The definition of "ty1" contains a cycle:
          "([> `V1 of 'a ] as 'b, 'a) ty2 as 'a" contains "'a"
 |}];;
@@ -755,52 +753,55 @@ class c = object method m = 1 end;;
 let f () = object (self:c) method m = 1 end;;
 let f () = object (self:c) method private n = 1 method m = self#n end;;
 let f () = object method private n = 1 method m = {<>}#n end;;
-[%%expect.warn {|
-Line 1, characters 11-60:
-1 | let f () = object method private n = 1 method m = {<>}#n end;;
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Warning 15 [implicit-public-methods]: the following private methods were made
-  public implicitly: "n".
-|}];;
 let f () = object (self:c) method n = 1 method m = 2 end;;
-[%%expect.error {|
-Line 1, characters 27-39:
-1 | let f () = object (self:c) method n = 1 method m = 2 end;;
-                               ^^^^^^^^^^^^
-Error: This object is expected to have type : "c"
-       This type does not have a method "n".
-|}];;
 let f () = object (_:'s) constraint 's = < n : int > method m = 1 end;;
-[%%expect.error {|
-Line 1, characters 53-65:
-1 | let f () = object (_:'s) constraint 's = < n : int > method m = 1 end;;
-                                                         ^^^^^^^^^^^^
-Error: This object is expected to have type : "< n : int >"
-       This type does not have a method "m".
-|}];;
 class c = object (_ : 's)
   method x = 1
   method private m =
     object (self: 's) method x = 3 method private m = self end
 end;;
-[%%expect.error {|
-Line 4, characters 4-62:
-4 |     object (self: 's) method x = 3 method private m = self end
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Cannot close type of object literal: "< x : int; .. > as '_weak1"
-       it has been unified with the self type of a class that is not yet
-       completely defined.
-|}];;
 let o = object (_ : 's)
   method x = 1
   method private m =
     object (self: 's) method x = 3 method private m = self end
-end;;;;
+end;;
+[%%expect.warn {|
+Line 19, characters 11-60:
+19 | let f () = object method private n = 1 method m = {<>}#n end;;
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Warning 15 [implicit-public-methods]: the following private methods were made
+  public implicitly: "n".
+|}]
+[%%expect.error {|
+Line 20, characters 27-39:
+20 | let f () = object (self:c) method n = 1 method m = 2 end;;
+                                ^^^^^^^^^^^^
+Error: This object is expected to have type : "c"
+       This type does not have a method "n".
+
+Line 21, characters 53-65:
+21 | let f () = object (_:'s) constraint 's = < n : int > method m = 1 end;;
+                                                          ^^^^^^^^^^^^
+Error: This object is expected to have type : "< n : int >"
+       This type does not have a method "m".
+
+Line 25, characters 4-62:
+25 |     object (self: 's) method x = 3 method private m = self end
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Cannot close type of object literal: "< x : int; .. > as '_weak1"
+       it has been unified with the self type of a class that is not yet
+       completely defined.
+|}];;
 
 
 (* Unsound! *)
 fun (x : <m : 'a. 'a * <m: 'b. 'a * 'foo> > as 'foo) ->
   (x : <m : 'a. 'a * (<m:'b. 'a * <m:'c. 'c * 'bar> > as 'bar) >);;
+type 'a foo = <m: 'b. 'a * 'a foo>
+type foo' =   <m: 'a. 'a * 'a foo>
+type 'a bar = <m: 'b. 'a * <m: 'c. 'c * 'a bar> >
+type bar' =   <m: 'a. 'a * 'a bar >
+let f (x : foo') = (x : bar');;
 [%%expect.error {|
 Line 2, characters 3-4:
 2 |   (x : <m : 'a. 'a * (<m:'b. 'a * <m:'c. 'c * 'bar> > as 'bar) >);;
@@ -813,15 +814,9 @@ Error: The value "x" has type "< m : 'a. 'a * < m : 'a * 'b > > as 'b"
        but the expected method type was
        "'c. 'c * < m : 'a * < m : 'c. 'e > > as 'e"
        The universal variable "'a" would escape its scope
-|}];;
-type 'a foo = <m: 'b. 'a * 'a foo>
-type foo' =   <m: 'a. 'a * 'a foo>
-type 'a bar = <m: 'b. 'a * <m: 'c. 'c * 'a bar> >
-type bar' =   <m: 'a. 'a * 'a bar >
-let f (x : foo') = (x : bar');;
-[%%expect.error {|
-Line 1, characters 20-21:
-1 | let f (x : foo') = (x : bar');;
+
+Line 7, characters 20-21:
+7 | let f (x : foo') = (x : bar');;
                         ^
 Error: The value "x" has type "foo'" = "< m : 'a. 'a * 'a foo >"
        but an expression was expected of type "bar'" = "< m : 'a. 'a * 'a bar >"
@@ -835,6 +830,13 @@ Error: The value "x" has type "foo'" = "< m : 'a. 'a * 'a foo >"
 
 fun (x : <m : 'a. 'a * ('a * <m : 'a. 'a * 'foo> as 'foo)>) ->
   (x : <m : 'b. 'b * ('b * <m : 'c. 'c * ('c * 'bar)>)> as 'bar);;
+fun (x : <m : 'a. 'a * ('a * <m : 'a. 'a * 'foo> as 'foo)>) ->
+  (x : <m : 'b. 'b * ('b * <m : 'c. 'c * ('b * 'bar)>)> as 'bar);;
+fun (x : <m : 'a. 'a * ('a * 'foo)> as 'foo) ->
+  (x : <m : 'b. 'b * ('b * <m:'c. 'c * 'bar> as 'bar)>);;
+let f x =
+    (x : <m : 'a. 'a -> ('a * <m:'c. 'c -> 'bar> as 'bar)>
+       :> <m : 'a. 'a -> ('a * 'foo)> as 'foo);;
 [%%expect.error {|
 Line 2, characters 3-4:
 2 |   (x : <m : 'b. 'b * ('b * <m : 'c. 'c * ('c * 'bar)>)> as 'bar);;
@@ -845,12 +847,9 @@ Error: The value "x" has type "< m : 'b. 'b * ('b * < m : 'c. 'c * 'a > as 'a) >
        The method "m" has type "'c. 'c * ('b * < m : 'c. 'e >) as 'e",
        but the expected method type was
        "'c. 'c * ('c * < m : 'b. 'b * ('b * < m : 'c. 'f >) >) as 'f"
-|}];;
-fun (x : <m : 'a. 'a * ('a * <m : 'a. 'a * 'foo> as 'foo)>) ->
-  (x : <m : 'b. 'b * ('b * <m : 'c. 'c * ('b * 'bar)>)> as 'bar);;
-[%%expect.error {|
-Line 2, characters 3-4:
-2 |   (x : <m : 'b. 'b * ('b * <m : 'c. 'c * ('b * 'bar)>)> as 'bar);;
+
+Line 4, characters 3-4:
+4 |   (x : <m : 'b. 'b * ('b * <m : 'c. 'c * ('b * 'bar)>)> as 'bar);;
        ^
 Error: The value "x" has type "< m : 'b. 'b * ('b * < m : 'c. 'c * 'a > as 'a) >"
        but an expression was expected of type
@@ -860,12 +859,9 @@ Error: The value "x" has type "< m : 'b. 'b * ('b * < m : 'c. 'c * 'a > as 'a) >
        but the expected method type was
        "'b. 'b * ('b * < m : 'c. 'c * ('b * < m : 'b. 'f >) >) as 'f"
        The universal variable "'b" would escape its scope
-|}];;
-fun (x : <m : 'a. 'a * ('a * 'foo)> as 'foo) ->
-  (x : <m : 'b. 'b * ('b * <m:'c. 'c * 'bar> as 'bar)>);;
-[%%expect.error {|
-Line 2, characters 3-4:
-2 |   (x : <m : 'b. 'b * ('b * <m:'c. 'c * 'bar> as 'bar)>);;
+
+Line 6, characters 3-4:
+6 |   (x : <m : 'b. 'b * ('b * <m:'c. 'c * 'bar> as 'bar)>);;
        ^
 Error: The value "x" has type "< m : 'b. 'b * ('b * 'a) > as 'a"
        but an expression was expected of type
@@ -873,14 +869,10 @@ Error: The value "x" has type "< m : 'b. 'b * ('b * 'a) > as 'a"
        The method "m" has type "'b. 'b * ('b * < m : 'c. 'c * 'd > as 'd)",
        but the expected method type was "'c. 'c * ('b * < m : 'c. 'e >) as 'e"
        The universal variable "'b" would escape its scope
-|}];;
-let f x =
-    (x : <m : 'a. 'a -> ('a * <m:'c. 'c -> 'bar> as 'bar)>
-       :> <m : 'a. 'a -> ('a * 'foo)> as 'foo);;
-[%%expect.error {|
-Lines 2-3, characters 4-46:
-2 | ....(x : <m : 'a. 'a -> ('a * <m:'c. 'c -> 'bar> as 'bar)>
-3 |        :> <m : 'a. 'a -> ('a * 'foo)> as 'foo)..
+
+Lines 8-9, characters 4-46:
+8 | ....(x : <m : 'a. 'a -> ('a * <m:'c. 'c -> 'bar> as 'bar)>
+9 |        :> <m : 'a. 'a -> ('a * 'foo)> as 'foo)..
 Error: Type "< m : 'a. 'a -> ('a * < m : 'c. 'c -> 'b > as 'b) >"
        is not a subtype of "< m : 'a. 'a -> 'a * 'd > as 'd"
        Type "'c. 'c -> 'a * < m : 'c. 'e > as 'e" is not a subtype of
@@ -891,6 +883,9 @@ Error: Type "< m : 'a. 'a -> ('a * < m : 'c. 'c -> 'b > as 'b) >"
 module M
 : sig val f : (<m : 'b. 'b * ('b * <m:'c. 'c * 'bar> as 'bar)>) -> unit end
 = struct let f (x : <m : 'a. 'a * ('a * 'foo)> as 'foo) = () end;;
+module M
+: sig type t = <m : 'b. 'b * ('b * <m:'c. 'c * 'bar> as 'bar)> end
+= struct type t = <m : 'a. 'a * ('a * 'foo)> as 'foo end;;
 [%%expect.error {|
 Line 3, characters 2-64:
 3 | = struct let f (x : <m : 'a. 'a * ('a * 'foo)> as 'foo) = () end;;
@@ -912,13 +907,9 @@ Error: Signature mismatch:
        The method "m" has type "'a. 'a * ('a * < m : 'a. 'f >) as 'f",
        but the expected method type was "'c. 'c * ('b * < m : 'c. 'g >) as 'g"
        The universal variable "'b" would escape its scope
-|}];;
-module M
-: sig type t = <m : 'b. 'b * ('b * <m:'c. 'c * 'bar> as 'bar)> end
-= struct type t = <m : 'a. 'a * ('a * 'foo)> as 'foo end;;
-[%%expect.error {|
-Line 3, characters 2-56:
-3 | = struct type t = <m : 'a. 'a * ('a * 'foo)> as 'foo end;;
+
+Line 6, characters 2-56:
+6 | = struct type t = <m : 'a. 'a * ('a * 'foo)> as 'foo end;;
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match:
@@ -958,28 +949,26 @@ fun x -> (x : t :> v);;
 type u = private [< t];;
 fun x -> (x : u :> v);;
 fun x -> (x : v :> u);;
-[%%expect.error {|
-Line 1, characters 9-21:
-1 | fun x -> (x : v :> u);;
-             ^^^^^^^^^^^^
-Error: Type "v" = "[> `A | `B ]" is not a subtype of "u" = "[< `A | `B ]"
-|}];;
 type v = private [< t];;
 fun x -> (x : u :> v);;
-[%%expect.error {|
-Line 1, characters 9-21:
-1 | fun x -> (x : u :> v);;
-             ^^^^^^^^^^^^
-Error: Type "u" = "[< `A | `B ]" is not a subtype of "v" = "[< `A | `B ]"
-|}];;
 type p = <x:p>;;
 type q = private <x:p; ..>;;
 fun x -> (x : q :> p);;
 fun x -> (x : p :> q);;
 [%%expect.error {|
-Line 1, characters 9-21:
-1 | fun x -> (x : p :> q);;
-             ^^^^^^^^^^^^
+Line 22, characters 9-21:
+22 | fun x -> (x : v :> u);;
+              ^^^^^^^^^^^^
+Error: Type "v" = "[> `A | `B ]" is not a subtype of "u" = "[< `A | `B ]"
+
+Line 24, characters 9-21:
+24 | fun x -> (x : u :> v);;
+              ^^^^^^^^^^^^
+Error: Type "u" = "[< `A | `B ]" is not a subtype of "v" = "[< `A | `B ]"
+
+Line 28, characters 9-21:
+28 | fun x -> (x : p :> q);;
+              ^^^^^^^^^^^^
 Error: Type "p" = "< x : p >" is not a subtype of "q" = "< x : p; .. >"
        The second object type has an abstract row, it cannot be closed
 |}];;
@@ -987,6 +976,17 @@ Error: Type "p" = "< x : p >" is not a subtype of "q" = "< x : p; .. >"
 let f1 x =
   (x : <m:'a. (<p:int;..> as 'a) -> int>
     :> <m:'b. (<p:int;q:int;..> as 'b) -> int>);;
+let f2 x =
+  (x : <m:'a. (<p:<a:int>;..> as 'a) -> int>
+    :> <m:'b. (<p:<a:int;b:int>;..> as 'b) -> int>);;
+let f3 x =
+  (x : <m:'a. (<p:<a:int;b:int>;..> as 'a) -> int>
+    :> <m:'b. (<p:<a:int>;..> as 'b) -> int>);;
+let f4 x = (x : <p:<a:int;b:int>;..> :> <p:<a:int>;..>);;
+let f5 x =
+  (x : <m:'a. [< `A of <p:int> ] as 'a> :> <m:'a. [< `A of < > ] as 'a>);;
+let f6 x =
+  (x : <m:'a. [< `A of < > ] as 'a> :> <m:'a. [< `A of <p:int> ] as 'a>);;
 [%%expect.error {|
 Lines 2-3, characters 2-47:
 2 | ..(x : <m:'a. (<p:int;..> as 'a) -> int>
@@ -994,39 +994,25 @@ Lines 2-3, characters 2-47:
 Error: Type "< m : 'a. (< p : int; .. > as 'a) -> int >" is not a subtype of
          "< m : 'b. (< p : int; q : int; .. > as 'b) -> int >"
        Type "< p : int; q : int; .. >" is not a subtype of "< p : int; .. >"
-|}];;
-let f2 x =
-  (x : <m:'a. (<p:<a:int>;..> as 'a) -> int>
-    :> <m:'b. (<p:<a:int;b:int>;..> as 'b) -> int>);;
-let f3 x =
-  (x : <m:'a. (<p:<a:int;b:int>;..> as 'a) -> int>
-    :> <m:'b. (<p:<a:int>;..> as 'b) -> int>);;
-[%%expect.error {|
-Lines 2-3, characters 2-45:
-2 | ..(x : <m:'a. (<p:<a:int;b:int>;..> as 'a) -> int>
-3 |     :> <m:'b. (<p:<a:int>;..> as 'b) -> int>)..
+
+Lines 8-9, characters 2-45:
+8 | ..(x : <m:'a. (<p:<a:int;b:int>;..> as 'a) -> int>
+9 |     :> <m:'b. (<p:<a:int>;..> as 'b) -> int>)..
 Error: Type "< m : 'a. (< p : < a : int; b : int >; .. > as 'a) -> int >"
        is not a subtype of "< m : 'b. (< p : < a : int >; .. > as 'b) -> int >"
        Type "< a : int >" is not a subtype of "< a : int; b : int >"
        The first object type has no method "b"
-|}];;
-let f4 x = (x : <p:<a:int;b:int>;..> :> <p:<a:int>;..>);;
-[%%expect.error {|
-Line 1, characters 11-55:
-1 | let f4 x = (x : <p:<a:int;b:int>;..> :> <p:<a:int>;..>);;
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Line 10, characters 11-55:
+10 | let f4 x = (x : <p:<a:int;b:int>;..> :> <p:<a:int>;..>);;
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Type "< p : < a : int; b : int >; .. >" is not a subtype of
          "< p : < a : int >; .. >"
        The second object type has no method "b"
-|}];;
-let f5 x =
-  (x : <m:'a. [< `A of <p:int> ] as 'a> :> <m:'a. [< `A of < > ] as 'a>);;
-let f6 x =
-  (x : <m:'a. [< `A of < > ] as 'a> :> <m:'a. [< `A of <p:int> ] as 'a>);;
-[%%expect.error {|
-Line 2, characters 2-72:
-2 |   (x : <m:'a. [< `A of < > ] as 'a> :> <m:'a. [< `A of <p:int> ] as 'a>);;
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Line 14, characters 2-72:
+14 |   (x : <m:'a. [< `A of < > ] as 'a> :> <m:'a. [< `A of <p:int> ] as 'a>);;
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Type "< m : 'a. [< `A of <  > ] as 'a >" is not a subtype of
          "< m : 'b. [< `A of < p : int > ] as 'b >"
        Type "<  >" is not a subtype of "< p : int >"
@@ -1069,40 +1055,37 @@ let rec depth : 'a. 'a t -> _ =
 and d x = depth x;; (* fails *)
 let rec depth : 'a. 'a t -> _ =
   function Leaf x -> x | Node x -> 1 + depth x;; (* fails *)
-[%%expect.error {|
-Line 2, characters 2-46:
-2 |   function Leaf x -> x | Node x -> 1 + depth x;; (* fails *)
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: This definition has type "int t -> int" which is less general than
-         "'a. 'a t -> int"
-|}];;
 let rec depth : 'a. 'a t -> _ =
   function Leaf x -> x | Node x -> depth x;; (* fails *)
-[%%expect.error {|
-Line 2, characters 2-42:
-2 |   function Leaf x -> x | Node x -> depth x;; (* fails *)
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: This definition has type "'b t -> 'b" which is less general than
-         "'a. 'a t -> 'c"
-|}];;
 let rec depth : 'a 'b. 'a t -> 'b =
   function Leaf x -> x | Node x -> depth x;; (* fails *)
-[%%expect.error {|
-Line 2, characters 2-42:
-2 |   function Leaf x -> x | Node x -> depth x;; (* fails *)
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: This definition has type "'c. 'c t -> 'c" which is less general than
-         "'a 'b. 'a t -> 'b"
-|}];;
 let rec r : 'a. 'a list * 'b list ref = [], ref []
 and q () = r;;
 let f : 'a. _ -> _ = fun x -> x;;
 let zero : 'a. [> `Int of int | `B of 'a] as 'a  = `Int 0;; (* ok *)
 let zero : 'a. [< `Int of int] as 'a = `Int 0;; (* fails *)
 [%%expect.error {|
-Line 1, characters 39-45:
-1 | let zero : 'a. [< `Int of int] as 'a = `Int 0;; (* fails *)
-                                           ^^^^^^
+Line 35, characters 2-46:
+35 |   function Leaf x -> x | Node x -> 1 + depth x;; (* fails *)
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This definition has type "int t -> int" which is less general than
+         "'a. 'a t -> int"
+
+Line 37, characters 2-42:
+37 |   function Leaf x -> x | Node x -> depth x;; (* fails *)
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This definition has type "'b t -> 'b" which is less general than
+         "'a. 'a t -> 'c"
+
+Line 39, characters 2-42:
+39 |   function Leaf x -> x | Node x -> depth x;; (* fails *)
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This definition has type "'c. 'c t -> 'c" which is less general than
+         "'a 'b. 'a t -> 'b"
+
+Line 44, characters 39-45:
+44 | let zero : 'a. [< `Int of int] as 'a = `Int 0;; (* fails *)
+                                            ^^^^^^
 Error: This constructor has type "[> `Int of int ]"
        but an expression was expected of type "[< `Int of int ]"
        The second variant type is bound to the universal type variable "'a",
@@ -1111,31 +1094,30 @@ Error: This constructor has type "[> `Int of int ]"
 
 (* compare with records (should be the same) *)
 type t = {f: 'a. [> `Int of int | `B of 'a] as 'a}
-[%%expect.error {|
-Line 1, characters 0-50:
-1 | type t = {f: 'a. [> `Int of int | `B of 'a] as 'a}
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "t/2" by "t/3".
-Line 1, characters 0-44:
-1 | type 'a t = Leaf of 'a | Node of ('a * 'a) t;;
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Type "t/2" came from this include.
-Line 1, characters 8-13:
-1 | let rec depth : 'a. 'a t -> _ =
-            ^^^^^
-  The value "depth" has no valid type if "t/2" is shadowed.
-|}]
 let zero = {f = `Int 0} ;;
 type t = {f: 'a. [< `Int of int] as 'a}
 let zero = {f = `Int 0} ;; (* fails *)
 [%%expect.error {|
-Line 1, characters 16-22:
-1 | let zero = {f = `Int 0} ;; (* fails *)
+Line 4, characters 16-22:
+4 | let zero = {f = `Int 0} ;; (* fails *)
                     ^^^^^^
 Error: This constructor has type "[> `Int of int ]"
        but an expression was expected of type "[< `Int of int ]"
        The second variant type is bound to the universal type variable "'a",
        it may not allow the tag(s) "`Int"
+
+Line 1, characters 0-50:
+1 | type t = {f: 'a. [> `Int of int | `B of 'a] as 'a}
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Illegal shadowing of included type "t/2" by "t/3".
+Line 28, characters 0-44:
+28 | type 'a t = Leaf of 'a | Node of ('a * 'a) t;;
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Type "t/2" came from this include.
+Line 31, characters 8-13:
+31 | let rec depth : 'a. 'a t -> _ =
+             ^^^^^
+  The value "depth" has no valid type if "t/2" is shadowed.
 |}];;
 
 (* Yet another example *)
@@ -1165,9 +1147,9 @@ type t = {f: 'a. 'a -> unit};;
 let f ?x y = () in {f};;
 let f ?x y = y in {f};; (* fail *)
 [%%expect.error {|
-Line 1, characters 19-20:
-1 | let f ?x y = y in {f};; (* fail *)
-                       ^
+Line 25, characters 19-20:
+25 | let f ?x y = y in {f};; (* fail *)
+                        ^
 Error: This field value has type "unit -> unit" which is less general than
          "'a. 'a -> unit"
 |}];;
@@ -1192,9 +1174,9 @@ let (A x) = (raise Exit : s);;;;
 
 type 'x t = < f : 'y. 'y t >;;
 [%%expect.error {|
-Line 1, characters 0-28:
-1 | type 'x t = < f : 'y. 'y t >;;
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 18, characters 0-28:
+18 | type 'x t = < f : 'y. 'y t >;;
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This recursive type is not regular.
        The type constructor "t" is defined as
          type "'x t"
@@ -1228,9 +1210,9 @@ let n =
 let (n : < m : 'a. [< `Foo of int] -> 'a >) =
   object method m : 'x. [< `Foo of 'x] -> 'x = fun x -> assert false end;;
 [%%expect.error {|
-Line 2, characters 2-72:
-2 |   object method m : 'x. [< `Foo of 'x] -> 'x = fun x -> assert false end;;
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 23, characters 2-72:
+23 |   object method m : 'x. [< `Foo of 'x] -> 'x = fun x -> assert false end;;
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This expression has type "< m : 'b 'x. ([< `Foo of 'x ] as 'b) -> 'x >"
        but an expression was expected of type
          "< m : 'a. [< `Foo of int ] -> 'a >"
@@ -1255,8 +1237,8 @@ let f (n : < m : 'a 'r. [< `Foo of 'a & int | `Bar] as 'r >) =
 let f (n : < m : 'a 'r. [< `Foo of 'a & int | `Bar] as 'r >) =
   (n : < m : 'b 'r. [< `Foo of int & 'b | `Bar] as 'r >)
 [%%expect.error {|
-Line 2, characters 3-4:
-2 |   (n : < m : 'b 'r. [< `Foo of int & 'b | `Bar] as 'r >)
+Line 5, characters 3-4:
+5 |   (n : < m : 'b 'r. [< `Foo of int & 'b | `Bar] as 'r >)
        ^
 Error: The value "n" has type "< m : 'a 'c. [< `Bar | `Foo of 'a & int ] as 'c >"
        but an expression was expected of type
@@ -1273,8 +1255,8 @@ let f b (x: 'x) =
   let module M = struct type t = A end in
   if b then x else M.A;;
 [%%expect.error {|
-Line 3, characters 19-22:
-3 |   if b then x else M.A;;
+Line 7, characters 19-22:
+7 |   if b then x else M.A;;
                        ^^^
 Error: The constructor "M.A" has type "M.t"
        but an expression was expected of type "'x"
@@ -1334,17 +1316,17 @@ type h = <x:string; y:int; g>
 type t = <g>
 and g = <a:t>
 [%%expect.error {|
-Line 1, characters 10-11:
-1 | type t = <g>
-              ^
+Line 49, characters 10-11:
+49 | type t = <g>
+               ^
 Error: The type constructor "g" is not yet completely defined
 |}]
 
 type t = int
 type g = <t>
 [%%expect.error {|
-Line 1, characters 10-11:
-1 | type g = <t>
+Line 2, characters 10-11:
+2 | type g = <t>
               ^
 Error: The type "int" is not an object type
 |}]
@@ -1366,17 +1348,17 @@ type r2 = < a : int; < < < > > > >
 
 type gg = <a:int->float; a:int>
 [%%expect.error {|
-Line 1, characters 27-30:
-1 | type gg = <a:int->float; a:int>
-                               ^^^
+Line 16, characters 27-30:
+16 | type gg = <a:int->float; a:int>
+                                ^^^
 Error: Method "a" has type "int", which should be "int -> float"
 |}]
 
 type t = <a:int; b:string>
 type g = <b:float; t;>
 [%%expect.error {|
-Line 1, characters 19-20:
-1 | type g = <b:float; t;>
+Line 2, characters 19-20:
+2 | type g = <b:float; t;>
                        ^
 Error: Method "b" has type "string", which should be "float"
 |}]
@@ -1388,8 +1370,8 @@ type t = < int A.t1 >
 
 type t = < int #A.t1 >
 [%%expect.error {|
-Line 1, characters 11-20:
-1 | type t = < int #A.t1 >
+Line 6, characters 11-20:
+6 | type t = < int #A.t1 >
                ^^^^^^^^^
 Error: Illegal open object type
 |}]
@@ -1411,9 +1393,9 @@ end
 (* #8550 *)
 class ['a] r = let r : 'a = ref [] in object method get = r end;;
 [%%expect.error {|
-Line 1, characters 0-63:
-1 | class ['a] r = let r : 'a = ref [] in object method get = r end;;
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 16, characters 0-63:
+16 | class ['a] r = let r : 'a = ref [] in object method get = r end;;
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The type of this class,
        "class ['a] r :
          object constraint 'a = '_weak2 list ref method get : 'a end",
@@ -1437,9 +1419,9 @@ class d = object (self) inherit c method n' = self#m () end;;
 (* #1132 *)
 let rec foo : 'a . 'a -> 'd = fun x -> x
 [%%expect.error {|
-Line 1, characters 30-40:
-1 | let rec foo : 'a . 'a -> 'd = fun x -> x
-                                  ^^^^^^^^^^
+Line 14, characters 30-40:
+14 | let rec foo : 'a . 'a -> 'd = fun x -> x
+                                   ^^^^^^^^^^
 Error: This definition has type "'b -> 'b" which is less general than
          "'a. 'a -> 'c"
 |}]
@@ -1455,10 +1437,10 @@ let x : 'a c = object
   method x : 'b . 'b s list = [S]
 end
 [%%expect.error {|
-Lines 1-3, characters 15-3:
-1 | ...............object
-2 |   method x : 'b . 'b s list = [S]
-3 | end
+Lines 7-9, characters 15-3:
+7 | ...............object
+8 |   method x : 'b . 'b s list = [S]
+9 | end
 Error: This expression has type "< x : 'b. 'b s list >"
        but an expression was expected of type "'a c"
        The method "x" has type "'b. 'b s list", but the expected method type was
@@ -1470,8 +1452,8 @@ type u = < m : 'a. 'a s list * (< m : 'b. 'a s list * 'c > as 'c) >
 type v = < m : 'a. 'a s list * 'c > as 'c
 let f (x : u) = (x : v)
 [%%expect.error {|
-Line 1, characters 17-18:
-1 | let f (x : u) = (x : v)
+Line 3, characters 17-18:
+3 | let f (x : u) = (x : v)
                      ^
 Error: The value "x" has type "u" but an expression was expected of type "v"
        The method "m" has type "'a s list * < m : 'b > as 'b",
@@ -1484,10 +1466,10 @@ let x : 'a c = object
   method x : 'b . 'b s list = []
 end
 [%%expect.error {|
-Lines 1-3, characters 15-3:
-1 | ...............object
-2 |   method x : 'b . 'b s list = []
-3 | end
+Lines 2-4, characters 15-3:
+2 | ...............object
+3 |   method x : 'b . 'b s list = []
+4 | end
 Error: This expression has type "< x : 'b. 'b s list >"
        but an expression was expected of type "'a c"
        The method "x" has type "'b. 'b s list", but the expected method type was
@@ -1511,8 +1493,8 @@ Error: This definition has type "'a option ref" which is less general than
 type pr = { foo : 'a. 'a option ref }
 let x = { foo = ref None }
 [%%expect.error {|
-Line 1, characters 16-24:
-1 | let x = { foo = ref None }
+Line 2, characters 16-24:
+2 | let x = { foo = ref None }
                     ^^^^^^^^
 Error: This field value has type "'b option ref" which is less general than
          "'a. 'a option ref"
@@ -1545,9 +1527,9 @@ let fail: 'a . 'a -> [> `X of 'a ] -> 'a = fun x y ->
   | `Y -> x
   | `X x -> x
 [%%expect.error {|
-Line 3, characters 4-6:
-3 |   | `Y -> x
-        ^^
+Line 24, characters 4-6:
+24 |   | `Y -> x
+         ^^
 Error: This pattern matches values of type "[? `Y ]"
        but a pattern was expected which matches values of type "[> `X of 'a ]"
        The second variant type is bound to the universal type variable "'b",
@@ -1568,9 +1550,9 @@ let discrepancy: 'a. <x:'a; ..> -> 'a = fun o -> o#y (); o#x
 
 let explicitly_quantified_row: 'a 'r. (<x:'a; ..> as 'r) -> 'a = fun o -> o#y (); o#x
 [%%expect.error {|
-Line 1, characters 65-85:
-1 | let explicitly_quantified_row: 'a 'r. (<x:'a; ..> as 'r) -> 'a = fun o -> o#y (); o#x
-                                                                     ^^^^^^^^^^^^^^^^^^^^
+Line 13, characters 65-85:
+13 | let explicitly_quantified_row: 'a 'r. (<x:'a; ..> as 'r) -> 'a = fun o -> o#y (); o#x
+                                                                      ^^^^^^^^^^^^^^^^^^^^
 Error: This definition has type "'b. < x : 'b; y : unit -> 'c; .. > -> 'b"
        which is less general than "'a 'd. (< x : 'a; .. > as 'd) -> 'a"
 |}]
@@ -1625,9 +1607,9 @@ let fail: 'a . 'a -> [> `X of 'a ] -> 'a = fun x y ->
   | `Y -> x
   | `X x -> x
 [%%expect.error {|
-Line 3, characters 4-6:
-3 |   | `Y -> x
-        ^^
+Line 24, characters 4-6:
+24 |   | `Y -> x
+         ^^
 Error: This pattern matches values of type "[? `Y ]"
        but a pattern was expected which matches values of type "[> `X of 'a ]"
        The second variant type is bound to the universal type variable "'b",
@@ -1648,9 +1630,9 @@ let discrepancy: 'a. <x:'a; ..> -> 'a = fun o -> o#y (); o#x
 
 let explicitly_quantified_row: 'a 'r. (<x:'a; ..> as 'r) -> 'a = fun o -> o#y (); o#x
 [%%expect.error {|
-Line 1, characters 65-85:
-1 | let explicitly_quantified_row: 'a 'r. (<x:'a; ..> as 'r) -> 'a = fun o -> o#y (); o#x
-                                                                     ^^^^^^^^^^^^^^^^^^^^
+Line 13, characters 65-85:
+13 | let explicitly_quantified_row: 'a 'r. (<x:'a; ..> as 'r) -> 'a = fun o -> o#y (); o#x
+                                                                      ^^^^^^^^^^^^^^^^^^^^
 Error: This definition has type "'b. < x : 'b; y : unit -> 'c; .. > -> 'b"
        which is less general than "'a 'd. (< x : 'a; .. > as 'd) -> 'a"
 |}]
@@ -1705,9 +1687,9 @@ let fail: 'a . 'a -> [> `X of 'a ] -> 'a = fun x y ->
   | `Y -> x
   | `X x -> x
 [%%expect.error {|
-Line 3, characters 4-6:
-3 |   | `Y -> x
-        ^^
+Line 24, characters 4-6:
+24 |   | `Y -> x
+         ^^
 Error: This pattern matches values of type "[? `Y ]"
        but a pattern was expected which matches values of type "[> `X of 'a ]"
        The second variant type is bound to the universal type variable "'b",
@@ -1728,9 +1710,9 @@ let discrepancy: 'a. <x:'a; ..> -> 'a = fun o -> o#y (); o#x
 
 let explicitly_quantified_row: 'a 'r. (<x:'a; ..> as 'r) -> 'a = fun o -> o#y (); o#x
 [%%expect.error {|
-Line 1, characters 65-85:
-1 | let explicitly_quantified_row: 'a 'r. (<x:'a; ..> as 'r) -> 'a = fun o -> o#y (); o#x
-                                                                     ^^^^^^^^^^^^^^^^^^^^
+Line 13, characters 65-85:
+13 | let explicitly_quantified_row: 'a 'r. (<x:'a; ..> as 'r) -> 'a = fun o -> o#y (); o#x
+                                                                      ^^^^^^^^^^^^^^^^^^^^
 Error: This definition has type "'b. < x : 'b; y : unit -> 'c; .. > -> 'b"
        which is less general than "'a 'd. (< x : 'a; .. > as 'd) -> 'a"
 |}]

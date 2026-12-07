@@ -12,5 +12,6 @@ object
   method g : 'a 'b. 'a -> 'b = g
 end
 [%%expect.type {|
+
 class test : object method f : 'a -> 'b method g : 'a -> 'b end
 |}]

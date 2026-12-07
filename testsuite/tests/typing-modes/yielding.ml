@@ -8,6 +8,7 @@
 [@@@warning "-211"]
 [%%expect.type {|
 
+
 |}]
 
 (* CR dkalinichenko: allow [yielding] at toplevel? *)
@@ -26,6 +27,7 @@ let storage = ref ""
 let with_effect : ((string -> unit) @ local yielding -> 'a) -> 'a =
   fun f -> f ((:=) storage)
 [%%expect.type {|
+val storage : string ref
 val with_effect : ((string -> unit) @ local -> 'a) -> 'a
 |}]
 
@@ -33,6 +35,7 @@ let () = with_effect (fun k -> k "Hello, world!")
 
 let _ = !storage
 [%%expect.type {|
+
 
 |}]
 
@@ -42,6 +45,8 @@ let () = with_effect (fun k -> run_yielding k)
 
 let _ = !storage
 [%%expect.type {|
+val run_yielding : (string -> unit) @ local -> unit
+
 
 |}]
 
@@ -49,16 +54,20 @@ let run_unyielding : (string -> unit) @ local unyielding -> unit = fun f -> f "a
 
 let () = with_effect (fun k -> run_unyielding k)
 [%%expect.error {|
-Line 1, characters 46-47:
-1 | let () = with_effect (fun k -> run_unyielding k)
+Line 3, characters 46-47:
+3 | let () = with_effect (fun k -> run_unyielding k)
                                                   ^
 Error: This value is "yielding" but is expected to be "unyielding".
+|}]
+[%%expect.type {|
+val run_unyielding : (string -> unit) @ local unyielding -> unit
 |}]
 
 let run_default : (string -> unit) @ local -> unit = fun f -> f "some string"
 
 let () = with_effect (fun k -> run_default k)
 [%%expect.type {|
+val run_default : (string -> unit) @ local -> unit
 
 |}]
 
@@ -95,6 +104,10 @@ type 'a t4 = Mk4 of 'a @@ yielding
 let with_global_effect : ((string -> unit) @ yielding -> 'a) -> 'a =
   fun f -> f ((:=) storage)
 [%%expect.type {|
+type 'a t1 = Mk1 of 'a @@ global
+type 'a t2 = Mk2 of 'a @@ global yielding
+type 'a t3 = Mk3 of 'a @@ unyielding
+type 'a t4 = Mk4 of 'a
 val with_global_effect : ((string -> unit) @ yielding -> 'a) -> 'a
 |}]
 
@@ -141,6 +154,9 @@ let _ = ok_yielding (stack_ (Some "local string"))
 
 let _ = with_global_effect (fun k -> ok_yielding k)
 [%%expect.type {|
+external ok_yielding : 'a @ local -> unit = "%ignore"
+
+
 
 |}]
 
@@ -152,16 +168,22 @@ let _ = requires_unyielding (stack_ (Some "local string"))
 
 let _ = with_global_effect (fun k -> requires_unyielding k)
 [%%expect.error {|
-Line 1, characters 57-58:
-1 | let _ = with_global_effect (fun k -> requires_unyielding k)
+Line 7, characters 57-58:
+7 | let _ = with_global_effect (fun k -> requires_unyielding k)
                                                              ^
 Error: This value is "yielding" but is expected to be "unyielding".
+|}]
+[%%expect.type {|
+external requires_unyielding : 'a @ local unyielding -> unit = "%ignore"
+
+
 |}]
 
 external returns_unyielding : 'a -> 'a @ local unyielding = "%identity"
 
 let _ = requires_unyielding (returns_unyielding "some string")
 [%%expect.type {|
+external returns_unyielding : 'a -> 'a @ local unyielding = "%identity"
 
 |}]
 
@@ -174,6 +196,10 @@ let f2 (x @ local) = exclave_ id x
 let f3 (x @ yielding) = id x
 let f4 (x @ local unyielding) = exclave_ id x
 [%%expect.type {|
+external id : ('a [@local_opt]) -> ('a [@local_opt]) = "%identity"
+val f1 : 'a -> 'a
+val f2 : 'a @ local -> 'a @ local
+val f3 : 'a @ yielding -> 'a @ yielding
 val f4 : 'a @ local unyielding -> 'a @ local
 |}]
 
@@ -182,6 +208,8 @@ external requires_unyielding : 'a @ local unyielding -> (unit [@local_opt]) = "%
 
 let f1 x = requires_unyielding x
 [%%expect.type {|
+external requires_unyielding : 'a @ local unyielding -> (unit [@local_opt])
+  = "%ignore"
 val f1 : 'a -> unit
 |}]
 
@@ -208,6 +236,8 @@ external overridden: ('a[@local_opt]) @ local unyielding -> unit = "%ignore"
 
 let succeeds (x @ local) = overridden x
 [%%expect.type {|
+external overridden : ('a [@local_opt]) @ local unyielding -> unit
+  = "%ignore"
 val succeeds : 'a @ local -> unit
 |}]
 
@@ -221,13 +251,16 @@ type w1 : value mod global yielding
 
 type w2 : value mod global unyielding
 [%%expect.warn {|
-Line 1, characters 27-37:
-1 | type w2 : value mod global unyielding
+Line 7, characters 27-37:
+7 | type w2 : value mod global unyielding
                                ^^^^^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
   because it is implied by "global".
 |}]
 [%%expect.type {|
+type ('a : value mod global) u1
+type ('a : value mod global yielding) u2
+type w1 : value mod global yielding
 type w2 : value mod global
 |}]
 
@@ -238,7 +271,7 @@ Line 1, characters 11-13:
                ^^
 Error: This type "w1" should be an instance of type "('a : value mod global)"
        The kind of w1 is value mod global yielding
-         because of the definition of w1 at line 1, characters 0-35.
+         because of the definition of w1 at line 5, characters 0-35.
        But the kind of w1 must be a subkind of value mod global
          because of the definition of u1 at line 1, characters 0-31.
 |}]

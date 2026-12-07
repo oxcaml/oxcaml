@@ -13,6 +13,8 @@ class virtual local_sub =
     method virtual sub: 'b. 'b -> 'b option
   end
 [%%expect.type {|
+
+class type gui = object method sub : 'b -> 'b end
 class virtual local_sub : object method virtual sub : 'b -> 'b option end
 |}]
 

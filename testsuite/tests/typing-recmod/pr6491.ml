@@ -7,8 +7,8 @@ module rec Foo : sig class type c = object method x : int end end = Foo
 and Bar : sig class type c = object inherit Foo.c end end = Bar
 and Baz : sig class type c = object inherit Bar.c end end = Baz;;
 [%%expect.error {|
-Line 2, characters 44-47:
-2 | and Bar : sig class type c = object inherit Foo.c end end = Bar
+Line 4, characters 44-47:
+4 | and Bar : sig class type c = object inherit Foo.c end end = Bar
                                                 ^^^
 Error: This class type is recursive. This use of the class type "Foo.c"
        from the recursive module "Foo" within the definition of
@@ -16,6 +16,9 @@ Error: This class type is recursive. This use of the class type "Foo.c"
        makes the module type of "Bar" depend on the module type of "Foo".
        Such recursive definitions of class types within recursive modules
        are not allowed.
+|}]
+[%%expect.type {|
+
 |}]
 
 module rec Foo : sig class type c = object inherit Foo.c end end = Foo;;
@@ -34,6 +37,10 @@ Error: This class type is recursive. This use of the class type "Foo.c"
 module rec Foo : sig class type c = object method x : int end end = Foo
 and Bar : sig class type c = Foo.c end = Bar
 and Baz : sig class type c = Bar.c end = Baz
+
+let foo (x : Foo.c) = x#x
+let bar (x : Bar.c) = x#x
+let baz (x : Baz.c) = x#x;;
 [%%expect.error {|
 Line 2, characters 29-32:
 2 | and Bar : sig class type c = Foo.c end = Bar
@@ -44,26 +51,19 @@ Error: This class type is recursive. This use of the class type "Foo.c"
        makes the module type of "Bar" depend on the module type of "Foo".
        Such recursive definitions of class types within recursive modules
        are not allowed.
-|}]
 
-let foo (x : Foo.c) = x#x
-[%%expect.error {|
-Line 1, characters 13-16:
-1 | let foo (x : Foo.c) = x#x
+Line 5, characters 13-16:
+5 | let foo (x : Foo.c) = x#x
                  ^^^
 Error: Unbound module "Foo"
-|}]
-let bar (x : Bar.c) = x#x
-[%%expect.error {|
-Line 1, characters 13-16:
-1 | let bar (x : Bar.c) = x#x
+
+Line 6, characters 13-16:
+6 | let bar (x : Bar.c) = x#x
                  ^^^
 Error: Unbound module "Bar"
-|}]
-let baz (x : Baz.c) = x#x;;
-[%%expect.error {|
-Line 1, characters 13-16:
-1 | let baz (x : Baz.c) = x#x;;
+
+Line 7, characters 13-16:
+7 | let baz (x : Baz.c) = x#x;;
                  ^^^
 Error: Unbound module "Baz"
 |}]

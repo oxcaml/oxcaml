@@ -18,6 +18,7 @@ let te (x @ local) =
     use_portable foo;
     ()
 [%%expect.type {|
+
 val te : 'a @ local portable -> unit
 |}]
 

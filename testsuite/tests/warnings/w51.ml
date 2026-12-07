@@ -9,12 +9,13 @@ let rec fact = function
   | n -> n * (fact [@tailcall]) (n-1)
 ;;
 [%%expect.warn {|
-Line 1, characters 8-12:
-1 | let rec fact = function
+Line 3, characters 8-12:
+3 | let rec fact = function
             ^^^^
 Warning 32 [unused-value-declaration]: unused value "fact".
 |}]
 [%%expect.type {|
+
 val fact : int -> int
 |}]
 

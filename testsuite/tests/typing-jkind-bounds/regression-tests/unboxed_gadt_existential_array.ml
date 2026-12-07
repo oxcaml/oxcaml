@@ -21,6 +21,8 @@ type ('a, 'b : immutable_data) unpacked : immutable_data with 'b =
 type +'a t = Node : ('a, _) unpacked -> 'a t
 [@@unboxed] [@@warning "-unused-constructor"]
 [%%expect.type {|
+
+type ('a, 'b : immutable_data) unpacked = { node : 'b; } [@@unboxed]
 type +'a t = Node : 'a ('b : immutable_data). ('a, 'b) unpacked -> 'a t [@@unboxed]
 |}]
 

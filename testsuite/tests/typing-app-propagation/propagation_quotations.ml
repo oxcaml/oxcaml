@@ -14,6 +14,7 @@ end : sig
 end)
 [%%expect.type {|
 
+
 |}]
 
 type t = A | B
@@ -21,10 +22,14 @@ type s = A | B
 
 let pair x y = (eval x, y)
 [%%expect.error {|
-Line 1, characters 16-20:
-1 | let pair x y = (eval x, y)
+Line 4, characters 16-20:
+4 | let pair x y = (eval x, y)
                     ^^^^
 Error: Unbound value "eval"
+|}]
+[%%expect.type {|
+type t = A | B
+type s = A | B
 |}]
 
 let p () : int * t = pair <[ 1 ]> A

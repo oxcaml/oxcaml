@@ -12,17 +12,18 @@ module Unused_record : sig end = struct
   let _ = foo
 end;;
 [%%expect.warn {|
-Line 2, characters 14-22:
-2 |   type t = #{ a : int; b : int }
+Line 6, characters 14-22:
+6 |   type t = #{ a : int; b : int }
                   ^^^^^^^^
 Warning 69 [unused-field]: unused unboxed record field "a".
 
-Line 2, characters 23-30:
-2 |   type t = #{ a : int; b : int }
+Line 6, characters 23-30:
+6 |   type t = #{ a : int; b : int }
                            ^^^^^^^
 Warning 69 [unused-field]: unused unboxed record field "b".
 |}]
 [%%expect.type {|
+
 module Unused_record : sig end
 |}]
 

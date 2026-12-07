@@ -8,6 +8,7 @@
 Printexc.record_backtrace false;;
 [%%expect.type {|
 
+
 |}]
 
 type expr = Val of int | Rest;;

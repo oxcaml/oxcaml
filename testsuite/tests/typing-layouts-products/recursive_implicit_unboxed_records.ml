@@ -19,6 +19,7 @@
 (* Guarded by `list` *)
 type t = { tl: t# list }
 [%%expect.type {|
+
 type t = { tl : t# list; }
 |}]
 
@@ -49,14 +50,17 @@ and t = { t : t# mylist; }
 type ('a, 'b) pair = { a : 'a ; b : 'b }
 type bad = { bad : (int, bad#) pair# }
 [%%expect.error {|
-Line 1, characters 0-38:
-1 | type bad = { bad : (int, bad#) pair# }
+Line 2, characters 0-38:
+2 | type bad = { bad : (int, bad#) pair# }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error:
        The layout of bad# is value & value
          because it is an unboxed record.
        But the layout of bad# must be a value layout
          because of the definition of pair at line 1, characters 0-40.
+|}]
+[%%expect.type {|
+type ('a, 'b) pair = { a : 'a; b : 'b; }
 |}]
 
 (* This fails the unboxed recursion check; we must look into [pair] since it's
@@ -158,6 +162,7 @@ Error: The definition of "bad#" is recursive without boxing:
 type 'a record_id = { a : 'a }
 type 'a alias_id = 'a
 [%%expect.type {|
+type 'a record_id = { a : 'a; }
 type 'a alias_id = 'a
 |}]
 
@@ -346,12 +351,14 @@ Error: The definition of "t#" is recursive without boxing:
 type 'a safe = { a : 'a }
 type x = int safe# safe#
 [%%expect.type {|
+type 'a safe = { a : 'a; }
 type x = int safe# safe#
 |}]
 
 type 'a id = 'a
 type x = { x : x# id }
 [%%expect.type {|
+type 'a id = 'a
 type x = { x : x# id; }
 |}]
 
@@ -408,9 +415,9 @@ module rec M : S = struct
   let rec u = #{ a = u ; b = u }
 end
 [%%expect.error {|
-Line 4, characters 17-18:
-4 |   let rec u = #{ a = u ; b = u }
-                     ^
+Line 12, characters 17-18:
+12 |   let rec u = #{ a = u ; b = u }
+                      ^
 Error: The unboxed record field "a" belongs to the type "t#" = "M.t#"
        but is mixed here with fields of type
          "('a :
@@ -421,14 +428,18 @@ Error: The unboxed record field "a" belongs to the type "t#" = "M.t#"
        But the layout of t# must be representable
          because it's the record type used in an assignment.
 |}]
+[%%expect.type {|
+module type S = sig type u : any type t = { a : u; b : u; } end
+module F : functor (X : S) -> sig type u = X.t# = #{ a : X.u; b : X.u; } end
+|}]
 
 (* CR layouts-scannable: improve this error message *)
 type ('a : value & float64) t
 type bad = r# t
 and r = { x:int; y:bool }
 [%%expect.error {|
-Line 2, characters 0-25:
-2 | and r = { x:int; y:bool }
+Line 3, characters 0-25:
+3 | and r = { x:int; y:bool }
     ^^^^^^^^^^^^^^^^^^^^^^^^^
 Error:
        The layout of r# is value non_pointer & value non_pointer
@@ -436,4 +447,7 @@ Error:
        But the layout of r# must be a sublayout of value & float64
          because of the definition of t at line 1, characters 0-29.
        Note: The layout of immediate is value non_pointer.
+|}]
+[%%expect.type {|
+type ('a : value & float64) t
 |}]

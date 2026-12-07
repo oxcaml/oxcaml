@@ -6,6 +6,7 @@
     in unexpected position *)
 type any = Any: 'a -> any
 [%%expect.type {|
+
 type any = Any : 'a -> any
 |}]
 

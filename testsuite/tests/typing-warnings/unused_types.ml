@@ -10,12 +10,13 @@ end = struct
 end
 ;;
 [%%expect.warn {|
-Line 3, characters 2-19:
-3 |   type unused = int
+Line 5, characters 2-19:
+5 |   type unused = int
       ^^^^^^^^^^^^^^^^^
 Warning 34 [unused-type-declaration]: unused type "unused".
 |}]
 [%%expect.type {|
+
 module Unused : sig end
 |}]
 

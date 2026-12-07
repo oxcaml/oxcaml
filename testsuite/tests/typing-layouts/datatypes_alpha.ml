@@ -23,6 +23,16 @@ type t1_mixed1 = T1_mixed1 of t_void * t_immediate
 type t1_mixed2 = T1_mixed2 of t_immediate * t_value * t_void
 type t1_mixed3 = T1_mixed3 of t_value * t_immediate
 [%%expect.type {|
+
+type t_void : void
+type t_any : any
+type t_value
+type t_immediate : immediate
+type t1_void = T1_void of t_void [@immediate_all_void_constructor]
+type t1_value = T1_value of t_value
+type t1_immediate = T1_immediate of t_immediate
+type t1_mixed1 = T1_mixed1 of t_void * t_immediate
+type t1_mixed2 = T1_mixed2 of t_immediate * t_value * t_void
 type t1_mixed3 = T1_mixed3 of t_value * t_immediate
 |}];;
 
@@ -60,7 +70,7 @@ Line 2, characters 0-29:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error:
        The layout of 'b t1_constraint' is any
-         because of the definition of t_any at line 1, characters 0-16.
+         because of the definition of t_any at line 8, characters 0-16.
        But the layout of 'b t1_constraint' must be representable
          because it instantiates an unannotated type parameter of t1_constraint.
 |}]
@@ -83,6 +93,15 @@ type t3_cmixed1 = C of { x : t_void; y : t_immediate }
 type t3_cmixed2 = C of { x : t_immediate; y : t_value; z : t_void }
 type t3_cmixed3 = C of { x : t_value; y : t_immediate }
 [%%expect.type {|
+type t3_value = { x : t_value; }
+type t3_immediate = { x : t_immediate; }
+type t3_cvalue = C of { x : t_value; }
+type t3_cimmediate = C of { x : t_immediate; }
+type t3_mixed1 = { x : t_void; y : t_immediate; }
+type t3_mixed2 = { x : t_immediate; y : t_value; z : t_void; }
+type t3_mixed3 = { x : t_value; y : t_immediate; }
+type t3_cmixed1 = C of { x : t_void; y : t_immediate; }
+type t3_cmixed2 = C of { x : t_immediate; y : t_value; z : t_void; }
 type t3_cmixed3 = C of { x : t_value; y : t_immediate; }
 |}];;
 
@@ -133,34 +152,35 @@ type t4_cany3 = C of { x : t_any; y : t_value; }
 type t5 = ..
 
 type t5 += T5_1 of t_void
-[%%expect.error {|
-Line 1, characters 11-25:
-1 | type t5 += T5_1 of t_void
-               ^^^^^^^^^^^^^^
-Error: Extensible types can't have fields of unboxed type.
-       Consider wrapping the unboxed fields in a record.
-|}]
 type t5 += T5_2 of t_value
 type t5 += T5_3 of t_immediate
 
 type t5 += T5_4 of t_void * t_immediate
+type t5 += T5_5 of t_immediate * t_value * t_void
+type t5 += T5_6 of t_value * t_immediate;;
 [%%expect.error {|
-Line 1, characters 11-39:
-1 | type t5 += T5_4 of t_void * t_immediate
+Line 3, characters 11-25:
+3 | type t5 += T5_1 of t_void
+               ^^^^^^^^^^^^^^
+Error: Extensible types can't have fields of unboxed type.
+       Consider wrapping the unboxed fields in a record.
+
+Line 7, characters 11-39:
+7 | type t5 += T5_4 of t_void * t_immediate
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
-|}]
-type t5 += T5_5 of t_immediate * t_value * t_void
-[%%expect.error {|
-Line 1, characters 11-49:
-1 | type t5 += T5_5 of t_immediate * t_value * t_void
+
+Line 8, characters 11-49:
+8 | type t5 += T5_5 of t_immediate * t_value * t_void
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
-type t5 += T5_6 of t_value * t_immediate;;
 [%%expect.type {|
+type t5 = ..
+type t5 += T5_2 of t_value
+type t5 += T5_3 of t_immediate
 type t5 += T5_6 of t_value * t_immediate
 |}]
 
@@ -172,7 +192,7 @@ Line 1, characters 11-24:
                ^^^^^^^^^^^^^
 Error: Constructor argument types must have a representable layout.
        The layout of t_any is any
-         because of the definition of t_any at line 1, characters 0-16.
+         because of the definition of t_any at line 8, characters 0-16.
        But the layout of t_any must be representable
          because it's the type of an argument to an extension constructor.
 |}];;
@@ -184,7 +204,7 @@ Line 1, characters 11-38:
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Constructor argument types must have a representable layout.
        The layout of t_any is any
-         because of the definition of t_any at line 1, characters 0-16.
+         because of the definition of t_any at line 8, characters 0-16.
        But the layout of t_any must be representable
          because it's the type of an argument to an extension constructor.
 |}];;
@@ -196,7 +216,7 @@ Line 1, characters 11-34:
                ^^^^^^^^^^^^^^^^^^^^^^^
 Error: Constructor argument types must have a representable layout.
        The layout of t_any is any
-         because of the definition of t_any at line 1, characters 0-16.
+         because of the definition of t_any at line 8, characters 0-16.
        But the layout of t_any must be representable
          because it's the type of an argument to an extension constructor.
 |}];;
@@ -205,23 +225,24 @@ type t5 += T5_11 of { x : t_value }
 type t5 += T5_12 of { x : t_immediate }
 
 type t5 += T5_13 of { x : t_void; y : t_immediate }
+type t5 += T5_14 of { x : t_immediate; y : t_value; z : t_void }
+type t5 += T5_15 of { x : t_value; y : t_immediate };;
 [%%expect.error {|
-Line 1, characters 11-51:
-1 | type t5 += T5_13 of { x : t_void; y : t_immediate }
+Line 4, characters 11-51:
+4 | type t5 += T5_13 of { x : t_void; y : t_immediate }
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
-|}]
-type t5 += T5_14 of { x : t_immediate; y : t_value; z : t_void }
-[%%expect.error {|
-Line 1, characters 11-64:
-1 | type t5 += T5_14 of { x : t_immediate; y : t_value; z : t_void }
+
+Line 5, characters 11-64:
+5 | type t5 += T5_14 of { x : t_immediate; y : t_value; z : t_void }
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
-type t5 += T5_15 of { x : t_value; y : t_immediate };;
 [%%expect.type {|
+type t5 += T5_11 of { x : t_value; }
+type t5 += T5_12 of { x : t_immediate; }
 type t5 += T5_15 of { x : t_value; y : t_immediate; }
 |}];;
 
@@ -241,7 +262,7 @@ Line 1, characters 39-48:
                                            ^^^^^^^^^
 Error: Record element types must have a representable layout.
        The layout of t_any is any
-         because of the definition of t_any at line 1, characters 0-16.
+         because of the definition of t_any at line 8, characters 0-16.
        But the layout of t_any must be representable
          because it is the type of field y of an extension constructor.
 |}];;
@@ -258,16 +279,21 @@ let f6 x =
 let f6' x =
   let { fld6 = fld6 } = x in S6 fld6;;
 [%%expect.error {|
-Line 2, characters 32-36:
-2 |   let { fld6 = fld6 } = x in S6 fld6;;
+Line 8, characters 32-36:
+8 |   let { fld6 = fld6 } = x in S6 fld6;;
                                     ^^^^
 Error: The value "fld6" has type "float" but an expression was expected of type
          "('a : immediate)"
        The layout of float is value
          because it is the primitive type float.
        But the layout of float must be a sublayout of value non_pointer
-         because of the definition of s6 at line 1, characters 0-35.
+         because of the definition of s6 at line 2, characters 0-35.
        Note: The layout of immediate is value non_pointer.
+|}]
+[%%expect.type {|
+type t6 = { fld6 : float; }
+type ('a : immediate) s6 = S6 of 'a
+val f6 : t6 -> float
 |}];;
 
 (*****************************************************)
@@ -280,6 +306,9 @@ and t7_void : void mod everything
 
 type t7_3 : immediate = t7_2
 [%%expect.type {|
+type t7 = A | B | C | D of t7_void [@immediate_all_void_constructor]
+and t7_2 = { x : t7; } [@@unboxed]
+and t7_void : void mod everything
 type t7_3 = t7_2
 |}]
 
@@ -329,8 +358,8 @@ type ('a : immediate) imm_t
 type 'a t10 = { x : 'a t10_2; y : string}
 and 'a t10_2 = 'a imm_t;;
 [%%expect.error {|
-Line 1, characters 20-28:
-1 | type 'a t10 = { x : 'a t10_2; y : string}
+Line 2, characters 20-28:
+2 | type 'a t10 = { x : 'a t10_2; y : string}
                         ^^^^^^^^
 Error: Layout mismatch in final type declaration consistency check.
        This is most often caused by the fact that type inference is not
@@ -345,6 +374,9 @@ Error: Layout mismatch in final type declaration consistency check.
          Note: The layout of immediate is value non_pointer.
        A good next step is to add a layout annotation on a parameter to
        the declaration where this error is reported.
+|}]
+[%%expect.type {|
+type ('a : immediate) imm_t
 |}]
 
 type 'a t = { x : ('b : void). 'b t -> 'b t }

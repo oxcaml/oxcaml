@@ -10,12 +10,12 @@
 type r = {mutable s : string}
 let foo (s @ local) = exclave_ {s}
 [%%expect.error {|
-Line 1, characters 32-33:
-1 | let foo (s @ local) = exclave_ {s}
+Line 7, characters 32-33:
+7 | let foo (s @ local) = exclave_ {s}
                                     ^
 Error: This value is "local"
        but is expected to be "global"
-         because it is the field "s" (with some modality) of the record at line 1, characters 31-34.
+         because it is the field "s" (with some modality) of the record at line 7, characters 31-34.
 |}]
 
 (* you can override those implied modalities *)
@@ -47,9 +47,9 @@ let foo (s @ local) = exclave_ {s}
 let foo (r @ local) =
   r.s <- ("hello" : @ local)
 [%%expect.error {|
-Line 2, characters 9-28:
-2 |   r.s <- ("hello" : @ local)
-             ^^^^^^^^^^^^^^^^^^^
+Line 27, characters 9-28:
+27 |   r.s <- ("hello" : @ local)
+              ^^^^^^^^^^^^^^^^^^^
 Error: This value is "local" but is expected to be "global".
 |}]
 
@@ -73,12 +73,12 @@ type r' = {mutable s' : string @@ global}
 
 let foo (s' @ local) = exclave_ {s'}
 [%%expect.error {|
-Line 1, characters 33-35:
-1 | let foo (s' @ local) = exclave_ {s'}
+Line 8, characters 33-35:
+8 | let foo (s' @ local) = exclave_ {s'}
                                      ^^
 Error: This value is "local"
        but is expected to be "global"
-         because it is the field "s'" (with some modality) of the record at line 1, characters 32-36.
+         because it is the field "s'" (with some modality) of the record at line 8, characters 32-36.
 |}]
 
 (* mutable defaults to mutable(legacy = nonportable), so currently we can't construct a
@@ -101,11 +101,11 @@ let foo (s @ aliased) = ({s} : _ @ unique)
 
 let foo (r @ unique) = (r.s : _ @ unique)
 [%%expect.error {|
-Line 1, characters 24-27:
-1 | let foo (r @ unique) = (r.s : _ @ unique)
+Line 5, characters 24-27:
+5 | let foo (r @ unique) = (r.s : _ @ unique)
                             ^^^
 Error: This value is "aliased"
-         because it is the field "s" (with some modality) of the record at line 1, characters 24-25.
+         because it is the field "s" (with some modality) of the record at line 5, characters 24-25.
        However, the highlighted expression is expected to be "unique".
 |}]
 
@@ -164,26 +164,26 @@ Error: Signature mismatch:
 type r =
   { f : string -> string;
     mutable a : int }
+let r @ portable =
+  { f = (fun x -> x);
+    a = 42 }
+(* mutable default to mutable(nonportable), but the field is integer and crosses
+modes *)
 [%%expect.error {|
 Lines 1-3, characters 0-21:
 1 | type r =
 2 |   { f : string -> string;
 3 |     mutable a : int }
 Error: Illegal shadowing of included type "r/2" by "r/3".
-Line 1, characters 0-37:
-1 | type 'a r = {mutable s : 'a @@ local}
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 20, characters 0-37:
+20 | type 'a r = {mutable s : 'a @@ local}
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   Type "r/2" came from this include.
-Line 1, characters 4-7:
-1 | let foo (s @ aliased) = ({s} : _ @ unique)
+Line 3, characters 4-7:
+3 | let foo (s @ aliased) = ({s} : _ @ unique)
         ^^^
   The value "foo" has no valid type if "r/2" is shadowed.
 |}]
-let r @ portable =
-  { f = (fun x -> x);
-    a = 42 }
-(* mutable default to mutable(nonportable), but the field is integer and crosses
-modes *)
 
 let r @ portable =
   let r = {f = (fun x -> x); a = 42} in
@@ -214,8 +214,8 @@ let r : int r @ portable =
   { f = (fun x -> x);
     a = 42 }
 [%%expect.error {|
-Lines 2-3, characters 2-12:
-2 | ..{ f = (fun x -> x);
-3 |     a = 42 }
+Lines 27-28, characters 2-12:
+27 | ..{ f = (fun x -> x);
+28 |     a = 42 }
 Error: This value is "nonportable" but is expected to be "portable".
 |}]

@@ -12,6 +12,11 @@ let g : [< `b] t -> unit = fun _ -> ();;
 
 let h : [> `b] t -> unit = fun _ -> ();;
 [%%expect.type {|
+
+type 'a t
+type a
+val f : < .. > t -> unit
+val g : [< `b ] t -> unit
 val h : [> `b ] t -> unit
 |}];;
 

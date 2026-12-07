@@ -9,11 +9,14 @@ let f x =
   | exception _ -> .
 ;;
 [%%expect.error {|
-Line 4, characters 14-15:
-4 |   | exception _ -> .
+Line 6, characters 14-15:
+6 |   | exception _ -> .
                   ^
 Error: This match case could not be refuted.
        Here is an example of a value that would reach it: "_"
+|}]
+[%%expect.type {|
+
 |}]
 ;;
 

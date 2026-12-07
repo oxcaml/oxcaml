@@ -6,6 +6,7 @@
 
 let use_static (x @ static) = ()
 [%%expect.type {|
+
 val use_static : 'a @ static -> unit
 |}]
 
@@ -141,6 +142,7 @@ type t = Foo of bool
 
 type u = Bar of bool | Baz of bool
 [%%expect.type {|
+type t = Foo of bool
 type u = Bar of bool | Baz of bool
 |}]
 
@@ -391,6 +393,7 @@ module (F @ static) (M : sig end @ static) = struct
     let x = x
 end
 [%%expect.type {|
+val x : bool
 module F : functor (M : sig end @ static) -> sig val x : bool end
 |}]
 
@@ -532,6 +535,7 @@ module F : functor (X : sig end @ static) -> sig end
 module (F @ static) (X : sig end @ static) = struct end
 module (Y @ static) = F(struct end)
 [%%expect.type {|
+module F : functor (X : sig end @ static) -> sig end @ static
 module Y : sig end
 |}]
 
@@ -582,6 +586,9 @@ module M :
 module (F @ static) (A : sig end @ static) (B : sig end @ static) = struct end
 module (Y @ static) = F(struct end)(struct end)
 [%%expect.type {|
+module F :
+  functor (A : sig end @ static) ->
+    (functor (B : sig end @ static) -> sig end @ static) @ static
 module Y : sig end
 |}]
 
@@ -921,16 +928,20 @@ Error: The module is "dynamic" but is expected to be "static".
 external reraise : exn -> 'a @@ portable = "%reraise"
 let _ @ static = reraise
 [%%expect.type {|
+external reraise : exn -> 'a = "%reraise"
 
 |}]
 
 external reraise : exn -> 'a @@ portable dynamic = "%reraise"
 let _ @ static = reraise
 [%%expect.error {|
-Line 1, characters 17-24:
-1 | let _ @ static = reraise
+Line 2, characters 17-24:
+2 | let _ @ static = reraise
                      ^^^^^^^
 Error: This value is "dynamic" but is expected to be "static".
+|}]
+[%%expect.type {|
+external reraise : exn -> 'a = "%reraise"
 |}]
 
 (* This is a regression test for a bug that constrained
@@ -987,10 +998,13 @@ let unpack_static (p : (module S)) =
   let module M @ static = (val p) in
   ()
 [%%expect.error {|
-Line 5, characters 26-33:
-5 |   let module M @ static = (val p) in
+Line 6, characters 26-33:
+6 |   let module M @ static = (val p) in
                               ^^^^^^^
 Error: The module is "dynamic"
          because unpacked first-class modules are always dynamic.
        However, the module highlighted is expected to be "static".
+|}]
+[%%expect.type {|
+module type S = sig val y : int end
 |}]

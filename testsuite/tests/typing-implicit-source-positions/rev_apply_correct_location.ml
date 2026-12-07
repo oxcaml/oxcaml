@@ -5,6 +5,7 @@
 
 let f ~(here : [%call_pos]) x = here, x
 [%%expect.type {|
+
 val f : here:[%call_pos] -> 'a -> lexing_position * 'a
 |}]
 
@@ -30,5 +31,7 @@ let obj = (() |> new c |> new c)
 let second_here = fst obj#here
 let first_here = fst (snd obj#here)#here
 [%%expect.type {|
+val obj : unit c c
+val second_here : lexing_position
 val first_here : lexing_position
 |}]

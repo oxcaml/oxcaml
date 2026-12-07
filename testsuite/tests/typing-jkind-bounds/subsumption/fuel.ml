@@ -13,6 +13,8 @@ type ('a : any) my_list = 'a list = [] | ( :: ) of 'a * 'a my_list
    to be true, and all instances of them in this file should also be updated. *)
 type t : immutable_data = int list my_list list my_list list my_list list my_list list my_list list my_list list
 [%%expect.type {|
+
+type ('a : any) my_list = 'a list = [] | (::) of 'a * 'a my_list
 type t =
     int list my_list list my_list list my_list list my_list list my_list list
     my_list list
@@ -97,6 +99,10 @@ end = struct
   type t = foo = Foo of int list list list list list list list list list list list list list
 end
 [%%expect.type {|
+type foo =
+    Foo of
+      int list my_list list my_list list my_list list my_list list my_list
+      list my_list list
 module M :
   sig
     type t =
@@ -114,6 +120,9 @@ end = struct
   type t = foo = Foo of int list list list list list list list list list list list list list
 end
 [%%expect.type {|
+type foo =
+    Foo of
+      int list list list list list list list list list list list list list
 module M :
   sig
     type t =
@@ -129,6 +138,10 @@ module M :
 type foo1 = Foo of int list my_list list my_list list my_list list my_list list my_list list my_list list
 type foo2 = foo1 = Foo of int list list list list list list list list list list list list list
 [%%expect.type {|
+type foo1 =
+    Foo of
+      int list my_list list my_list list my_list list my_list list my_list
+      list my_list list
 type foo2 =
   foo1 =
     Foo of
@@ -138,6 +151,9 @@ type foo2 =
 type foo1 = Foo of int list list list list list list list list list list list list list
 type foo2 = foo1 = Foo of int list my_list list my_list list my_list list my_list list my_list list my_list list
 [%%expect.type {|
+type foo1 =
+    Foo of
+      int list list list list list list list list list list list list list
 type foo2 =
   foo1 =
     Foo of
@@ -154,6 +170,15 @@ module M = F (struct
   type t = Foo of int list list list list list list list list list list list list list
 end)
 [%%expect.type {|
+module F :
+  functor
+    (M : sig
+           type t =
+               Foo of
+                 int list my_list list my_list list my_list list my_list list
+                 my_list list my_list list
+         end)
+    -> sig end
 module M : sig end
 |}]
 
@@ -164,5 +189,13 @@ module M = F (struct
   type t = int list list list list list list list list list list list list list
 end)
 [%%expect.type {|
+module F :
+  functor
+    (M : sig
+           type t =
+               int list my_list list my_list list my_list list my_list list
+               my_list list my_list list
+         end)
+    -> sig end
 module M : sig end
 |}]

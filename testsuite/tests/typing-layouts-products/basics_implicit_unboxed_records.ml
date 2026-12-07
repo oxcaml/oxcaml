@@ -11,12 +11,6 @@
    [typing-layouts-products/basics_unboxed_records.ml] *)
 
 open Stdlib_upstream_compatible
-[%%expect.error {|
-Line 1, characters 5-31:
-1 | open Stdlib_upstream_compatible
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Unbound module "Stdlib_upstream_compatible"
-|}]
 
 (**************************************************************************)
 (* Basic examples: construction, functional updates, projection, matching *)
@@ -26,6 +20,12 @@ Error: Unbound module "Stdlib_upstream_compatible"
 type 'a t = { x : 'a ; y : string }
 let f : (int * string) t# -> (string * int) t# =
   fun (#{ x = (i, s); y } as r) -> #{ r with x = (s, i) }
+[%%expect.error {|
+Line 6, characters 5-31:
+6 | open Stdlib_upstream_compatible
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Unbound module "Stdlib_upstream_compatible"
+|}]
 
 (* Patterns, as-patterns, partial patterns *)
 
@@ -36,8 +36,8 @@ let bad_match (x : t#) =
   match x with
   | _ -> .
 [%%expect.error {|
-Line 3, characters 4-5:
-3 |   | _ -> .
+Line 6, characters 4-5:
+6 |   | _ -> .
         ^
 Error: This match case could not be refuted.
        Here is an example of a value that would reach it: "#{ _ }"
@@ -61,10 +61,11 @@ let w5 = #{ i = 5 }
 let ww5 = #{ wi = #{ i = 5 }}
 
 type t = { s : string }
+let s = #{ s = "hi" }
 [%%expect.error {|
-Line 1, characters 0-23:
-1 | type t = { s : string }
-    ^^^^^^^^^^^^^^^^^^^^^^^
+Line 16, characters 0-23:
+16 | type t = { s : string }
+     ^^^^^^^^^^^^^^^^^^^^^^^
 Error: Illegal shadowing of included type "t/2" by "t/3".
 Line 1, characters 0-28:
 1 | type t = { i: int; j : int }
@@ -75,7 +76,6 @@ Line 1, characters 4-19:
         ^^^^^^^^^^^^^^^
   The value "unboxed_product" has no valid type if "t/2" is shadowed.
 |}]
-let s = #{ s = "hi" }
 
 (* Fields whose declared type leaves the sort unknown (here, an [('a : any)]
    parameter) are printed according to the instantiated type. These used to
@@ -115,15 +115,15 @@ let f_boxed_record (left @ local) (right @ local) =
   let { left = left'; _ } = t in
   left'
 [%%expect.error {|
-Line 4, characters 2-7:
-4 |   left'
-      ^^^^^
+Line 33, characters 2-7:
+33 |   left'
+       ^^^^^
 Error: This value is "local"
-         because it is the field "left" of the record at line 3, characters 6-25
+         because it is the field "left" of the record at line 32, characters 6-25
          which is "local"
-         because it is allocated at line 2, characters 10-25 containing data
+         because it is allocated at line 31, characters 10-25 containing data
          which is "local" to the parent region
-         because it is a record whose field "left" is the expression at line 2, characters 12-16
+         because it is a record whose field "left" is the expression at line 31, characters 12-16
          which is "local" to the parent region.
        However, the highlighted expression is expected to be "local" to the parent region or "global"
          because it is a function return value.
@@ -135,8 +135,8 @@ Error: This value is "local"
 type mut = { mutable a : int }
 let cannot_set (x : mut#) = x.a <- 1
 [%%expect.error {|
-Line 1, characters 28-36:
-1 | let cannot_set (x : mut#) = x.a <- 1
+Line 2, characters 28-36:
+2 | let cannot_set (x : mut#) = x.a <- 1
                                 ^^^^^^^^
 Error: The unboxed record field "a" is declared mutable,
        but fields of unboxed records can't be mutated.
@@ -148,8 +148,8 @@ type doesn't_cross_contention = { mutable r : int ref; k : int }
 let project (x : doesn't_cross_contention# @ contended) =
   match x with #{ r = _; k } -> k
 [%%expect.error {|
-Line 2, characters 15-28:
-2 |   match x with #{ r = _; k } -> k
+Line 3, characters 15-28:
+3 |   match x with #{ r = _; k } -> k
                    ^^^^^^^^^^^^^
 Error: This value is "contended"
        but is expected to be "shared" or "uncontended"
@@ -198,15 +198,15 @@ and r = { x : int; y : float#; z : s t2 }
 type s = r_bad# t1
 and r_bad = { y : float#; z : s t2 }
 [%%expect.error {|
-Line 2, characters 0-36:
-2 | and r_bad = { y : float#; z : s t2 }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 29, characters 0-36:
+29 | and r_bad = { y : float#; z : s t2 }
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error:
        The layout of r_bad# is any & any
          because it is an unboxed record.
        But the layout of r_bad# must be a sublayout of
            value & float64 & value
-         because of the definition of t1 at line 1, characters 0-38.
+         because of the definition of t1 at line 22, characters 0-38.
 |}]
 
 (* CR layouts-scannable: The annotation on ['a] is temporarily necessary while
@@ -233,10 +233,10 @@ end = struct
   type t = { i : int ; a: (<x:'a * 'a> as 'a) }
 end
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = { i : int ; a: (<x:'a * 'a> as 'a) }
-5 | end
+Lines 18-20, characters 6-3:
+18 | ......struct
+19 |   type t = { i : int ; a: (<x:'a * 'a> as 'a) }
+20 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t = { i : int; a : < x : 'a * 'a > as 'a; } end
@@ -313,9 +313,9 @@ end = struct
   type nonrec u = t#
 end
 [%%expect.error {|
-Line 5, characters 18-20:
-5 |   type nonrec u = t#
-                      ^^
+Line 25, characters 18-20:
+25 |   type nonrec u = t#
+                       ^^
 Error: The type "t" has no unboxed version.
 Hint: It is already an unboxed record.
 |}]
@@ -324,8 +324,8 @@ Hint: It is already an unboxed record.
 type t_atomic = { i : int; mutable j : int [@atomic] }
 type u_atomic = t_atomic#
 [%%expect.error {|
-Line 1, characters 16-25:
-1 | type u_atomic = t_atomic#
+Line 2, characters 16-25:
+2 | type u_atomic = t_atomic#
                     ^^^^^^^^^
 Error: The type "t_atomic" has no unboxed version.
 Hint: Records with [@atomic] fields don't get unboxed versions.
@@ -367,8 +367,8 @@ and ('a, 'b, 'ptr) t =
   {ptr : 'ptr; x : 'a; y : 'a t_float; z : 'b; w : 'b t_imm}
 and ('a, 'b, 'ptr) u = ('a, 'b, 'ptr) t#
 [%%expect.error {|
-Line 4, characters 27-37:
-4 |   {ptr : 'ptr; x : 'a; y : 'a t_float; z : 'b; w : 'b t_imm}
+Line 7, characters 27-37:
+7 |   {ptr : 'ptr; x : 'a; y : 'a t_float; z : 'b; w : 'b t_imm}
                                ^^^^^^^^^^
 Error: Layout mismatch in final type declaration consistency check.
        This is most often caused by the fact that type inference is not
@@ -392,8 +392,8 @@ let f = #{ i = 1 }
 
 let () = f.i <- 2
 [%%expect.error {|
-Line 1, characters 9-17:
-1 | let () = f.i <- 2
+Line 4, characters 9-17:
+4 | let () = f.i <- 2
              ^^^^^^^^
 Error: The unboxed record field "i" is not mutable
 Hint: Only mutable fields of boxed records can be mutated.
@@ -416,9 +416,9 @@ end = struct
   type u = t# = #{ x : int; y : bool }
 end
 [%%expect.error {|
-Line 5, characters 2-38:
-5 |   type u = t# = #{ x : int; y : bool }
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 12, characters 2-38:
+12 |   type u = t# = #{ x : int; y : bool }
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This variant or record definition does not match that of type "t#"
        A private unboxed record constructor would be revealed.
 |}]
@@ -542,9 +542,9 @@ let f = fun t -> t.#y
    since the argument is not representable either. *)
 let f : ('a : any). 'a t# -> 'a = fun t -> t.#y
 [%%expect.error {|
-Line 1, characters 34-47:
-1 | let f : ('a : any). 'a t# -> 'a = fun t -> t.#y
-                                      ^^^^^^^^^^^^^
+Line 52, characters 34-47:
+52 | let f : ('a : any). 'a t# -> 'a = fun t -> t.#y
+                                       ^^^^^^^^^^^^^
 Error: This definition has type "'b t# -> 'b" which is less general than
          "('a : any). 'a t# -> 'a"
        The layout of 'a is any
@@ -564,9 +564,9 @@ let f = fun a -> #{ x = 1; y = a }
 *)
 let f : ('a : any). 'a -> 'a t# = fun a -> #{ x = 1; y = a }
 [%%expect.error {|
-Line 1, characters 34-60:
-1 | let f : ('a : any). 'a -> 'a t# = fun a -> #{ x = 1; y = a }
-                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 10, characters 34-60:
+10 | let f : ('a : any). 'a -> 'a t# = fun a -> #{ x = 1; y = a }
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This definition has type "'b -> 'b t#" which is less general than
          "('a : any). 'a -> 'a t#"
        The layout of 'a is any
@@ -594,12 +594,12 @@ type a = B of b
 and b : any & any & any = r#
 and r = { i : int ; j : int }
 [%%expect.error {|
-Line 2, characters 0-28:
-2 | and b : any & any & any = r#
+Line 8, characters 0-28:
+8 | and b : any & any & any = r#
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The layout of type "r#" is value non_pointer & value non_pointer
          because it is an unboxed record.
        But the layout of type "r#" must be a sublayout of any & any & any
-         because of the definition of b at line 2, characters 0-28.
+         because of the definition of b at line 8, characters 0-28.
        Note: The layout of immediate is value non_pointer.
 |}]

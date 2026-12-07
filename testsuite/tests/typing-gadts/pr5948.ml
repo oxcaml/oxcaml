@@ -31,14 +31,26 @@ let example6 : type a. a wrapPoly -> (a -> int) =
     | WrapPoly _ -> intA (* This should not be allowed *)
 ;;
 [%%expect.error {|
-Line 4, characters 23-27:
-4 |     | WrapPoly ATag -> intA
-                           ^^^^
+Line 27, characters 23-27:
+27 |     | WrapPoly ATag -> intA
+                            ^^^^
 Error: The value "intA" has type "[< `TagA of 'a ] -> 'a"
        but an expression was expected of type "a -> int"
        Type "[< `TagA of 'a ]" is not compatible with type
          "a" = "[< `TagA of int | `TagB ]"
        The first variant type does not allow tag(s) "`TagB"
+|}]
+[%%expect.type {|
+
+type tag = [ `TagA | `TagB | `TagC ]
+type 'a poly =
+    AandBTags : [< `TagA of int | `TagB ] poly
+  | ATag : [< `TagA of int ] poly
+val intA : [< `TagA of 'a ] -> 'a
+val intB : [< `TagB ] -> int
+val intAorB : [< `TagA of int | `TagB ] -> int
+type _ wrapPoly =
+    WrapPoly : 'a poly -> ([< `TagA of int | `TagB ] as 'a) wrapPoly
 |}];;
 
 let _ =  example6 (WrapPoly AandBTags) `TagB (* This causes a seg fault *)

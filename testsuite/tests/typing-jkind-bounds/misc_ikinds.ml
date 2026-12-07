@@ -16,13 +16,13 @@ type 'a u = ('a * int) t
 (* Function types *)
 type t : immutable_data = int -> int
 [%%expect.error {|
-Line 1, characters 0-36:
-1 | type t : immutable_data = int -> int
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 13, characters 0-36:
+13 | type t : immutable_data = int -> int
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The kind of type "int -> int" is value non_float mod aliased immutable
          because it's a function type.
        But the kind of type "int -> int" must be a subkind of immutable_data
-         because of the definition of t at line 1, characters 0-36.
+         because of the definition of t at line 13, characters 0-36.
 |}]
 
 type t : value mod contended
@@ -30,14 +30,15 @@ external f : unit -> t @ contended = "%identity"
 let _ : unit -> t = f
 (* CR layouts v2.8: This should be accepted. *)
 [%%expect.error {|
-Line 1, characters 20-21:
-1 | let _ : unit -> t = f
+Line 3, characters 20-21:
+3 | let _ : unit -> t = f
                         ^
 Error: The value "f" has type "unit -> t @ contended"
        but an expression was expected of type "unit -> t"
 |}]
 
 type t : value mod contended portable = { bar : exn * bool option * int option * t }
+type q : value mod contended portable = { foo : t }
 [%%expect.error {|
 Line 1, characters 0-84:
 1 | type t : value mod contended portable = { bar : exn * bool option * int option * t }
@@ -47,12 +48,11 @@ Line 1, characters 0-28:
 1 | type t : value mod contended
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   Type "t/2" came from this include.
-Line 1, characters 0-48:
-1 | external f : unit -> t @ contended = "%identity"
+Line 2, characters 0-48:
+2 | external f : unit -> t @ contended = "%identity"
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   The value "f" has no valid type if "t/2" is shadowed.
 |}]
-type q : value mod contended portable = { foo : t }
 
 type ('a : any) t : value mod contended =
   { foo : ('b : any). 'b -> int }

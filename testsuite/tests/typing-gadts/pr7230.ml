@@ -9,4 +9,6 @@ type _ t = T : int t;;
 let _ = match (raise Not_found : float t) with _ -> .;;
 [%%expect.type {|
 
+type _ t = T : int t
+
 |}];;

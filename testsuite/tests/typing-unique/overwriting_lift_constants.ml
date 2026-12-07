@@ -72,9 +72,24 @@ let () =
   Printf.printf "(%B, %B)\n" (test4 ());
   Printf.printf "(%B, %B)\n" (test5 ());
 [%%expect.error {|
-Line 4, characters 29-39:
-4 |   Printf.printf "(%B, %B)\n" (test3 ());
-                                 ^^^^^^^^^^
+Line 66, characters 29-39:
+66 |   Printf.printf "(%B, %B)\n" (test3 ());
+                                  ^^^^^^^^^^
 Error: This expression has type "bool * bool"
        but an expression was expected of type "bool"
+|}]
+[%%expect.type {|
+
+type point = { mutable dim : int; x : float; y : float; z : float; }
+val unsafe_dup : ('a : any). 'a @ unique -> 'a * 'a @ unique
+val check_overwriting_enabled : unit -> bool
+type fpoint = { x : float; y : float; z : float; }
+val fupdate_with_constant : fpoint @ unique -> fpoint
+val test2 : unit -> bool
+val constant_list : int -> int list
+val test3 : unit -> bool * bool
+val constant_list_unique : int -> int list
+val test4 : unit -> bool * bool
+val constant_list_unique2 : int -> int list
+val test5 : unit -> bool * bool
 |}]

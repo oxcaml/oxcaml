@@ -6,6 +6,7 @@
 
 let const2 x y = 0
 [%%expect.type {|
+
 val const2 : 'a @ [< global] -> 'b @ 'm -> int @ 'n
 |}]
 

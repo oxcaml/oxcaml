@@ -13,6 +13,8 @@ let test =
   match k, v with
   | M.Soa, soa -> (soa : int)
 [%%expect.type {|
+
+module M : sig type _ rr = Soa : int rr type b = B : 'a rr * 'a -> b end
 val test : int
 |}]
 
@@ -28,6 +30,7 @@ val test : int
 type _ ty = Int : int ty
 type dyn = Dyn : 'a ty * 'a -> dyn
 [%%expect.type {|
+type _ ty = Int : int ty
 type dyn = Dyn : 'a ty * 'a -> dyn
 |}]
 

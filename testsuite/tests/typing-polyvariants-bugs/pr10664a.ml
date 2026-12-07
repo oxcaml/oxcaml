@@ -11,8 +11,8 @@ class idfunc =
 let act : [ `A | `B ] -> [`A] =
  fun x -> (new idfunc)#id x
 [%%expect.error {|
-Line 2, characters 26-27:
-2 |  fun x -> (new idfunc)#id x
+Line 9, characters 26-27:
+9 |  fun x -> (new idfunc)#id x
                               ^
 Error: The value "x" has type "[ `A | `B ]"
        but an expression was expected of type "[ `A ]"
@@ -32,8 +32,8 @@ let o =
   end;;
 let x = f o;;
 [%%expect.error {|
-Line 1, characters 4-5:
-1 | let x = f o;;
+Line 8, characters 4-5:
+8 | let x = f o;;
         ^
 Error: The type of this expression,
        "< n : 'b.

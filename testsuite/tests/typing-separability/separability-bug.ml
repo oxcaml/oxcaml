@@ -17,20 +17,28 @@ end = struct
 end
 
 type t = K : 'a M.t -> t [@@unboxed]
+
+let disaster = [| K M.float_t; K M.non_float_t |]
 [%%expect.error {|
-Line 1, characters 0-36:
-1 | type t = K : 'a M.t -> t [@@unboxed]
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 15, characters 0-36:
+15 | type t = K : 'a M.t -> t [@@unboxed]
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because
        it might contain both float and non-float values,
        depending on the instantiation of an unnamed existential variable.
        You should annotate it with "[@@ocaml.boxed]".
-|}]
 
-let disaster = [| K M.float_t; K M.non_float_t |]
-[%%expect.error {|
-Line 1, characters 18-19:
-1 | let disaster = [| K M.float_t; K M.non_float_t |]
-                      ^
+Line 17, characters 18-19:
+17 | let disaster = [| K M.float_t; K M.non_float_t |]
+                       ^
 Error: Unbound constructor "K"
+|}]
+[%%expect.type {|
+
+module M :
+  sig
+    type 'a t constraint 'a = 'b list
+    val float_t : float list t
+    val non_float_t : int list t
+  end
 |}]

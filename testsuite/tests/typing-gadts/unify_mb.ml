@@ -170,14 +170,14 @@ let mgu s t = amgu s t (EAlist Anil)
 let s = Fork (Var FZ, Fork (Var (FS (FS FZ)), Leaf))
 let t = Fork (Var (FS FZ), Var (FS FZ))
 let d = match mgu s t with Some x -> x | None -> failwith "mgu"
-[%%expect.error {|
-Line 1, characters 4-5:
-1 | let d = match mgu s t with Some x -> x | None -> failwith "mgu"
-        ^
-Error: The type of this expression, "'_weak1 succ succ succ ealist",
-       contains the non-generalizable type variable(s): "'_weak1".
-       (see manual section 6.1.2)
-|}]
 let s' = subst' d s
 let t' = subst' d t
 ;;
+[%%expect.error {|
+Line 169, characters 4-5:
+169 | let d = match mgu s t with Some x -> x | None -> failwith "mgu"
+          ^
+Error: The type of this expression, "'_weak1 succ succ succ ealist",
+       contains the non-generalizable type variable(s): "'_weak1".
+       (see manual section 6.1.2)
+|}];;

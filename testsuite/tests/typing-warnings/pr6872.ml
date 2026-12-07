@@ -8,6 +8,7 @@
 Printexc.record_backtrace false
 [%%expect.type {|
 
+
 |}]
 ;;
 

@@ -65,9 +65,9 @@ M2.N'.x;;
 open M;;
 N'.x;;
 [%%expect.error {|
-Line 1, characters 0-2:
-1 | N'.x;;
-    ^^
+Line 63, characters 0-2:
+63 | N'.x;;
+     ^^
 Error: Unbound module "N'"
 |}];;
 
@@ -143,24 +143,24 @@ module M = struct end
 include F(M)
 end
 include T
+let f (x : t) : T.t = x
 [%%expect.error {|
-Line 1, characters 0-9:
-1 | include T
-    ^^^^^^^^^
+Line 72, characters 0-9:
+72 | include T
+     ^^^^^^^^^
 Error: Illegal shadowing of included module "M/2" by "M/3".
-Lines 1-5, characters 0-3:
-1 | module M = struct
-2 |   module X = struct end
-3 |   module Y = FF (X)
-4 |   type t = Y.t
-5 | end
+Lines 55-59, characters 0-3:
+55 | module M = struct
+56 |   module X = struct end
+57 |   module Y = FF (X)
+58 |   type t = Y.t
+59 | end
   Module "M/2" came from this include.
-Line 1, characters 0-18:
-1 | module G = F (M.Y);;
-    ^^^^^^^^^^^^^^^^^^
+Line 62, characters 0-18:
+62 | module G = F (M.Y);;
+     ^^^^^^^^^^^^^^^^^^
   The module "G" has no valid type if "M/2" is shadowed.
 |}]
-let f (x : t) : T.t = x
 
 (* PR#6307 *)
 
@@ -192,9 +192,9 @@ module type S' = sig
   include S with module I := I
 end;; (* fail *)
 [%%expect.error {|
-Line 3, characters 10-30:
-3 |   include S with module I := I
-              ^^^^^^^^^^^^^^^^^^^^
+Line 26, characters 10-30:
+26 |   include S with module I := I
+               ^^^^^^^^^^^^^^^^^^^^
 Error: In this "with" constraint, the new definition of "I"
        does not match its original definition in the constrained signature:
        Modules do not match: (module Int2) is not included in (module Int)
@@ -316,10 +316,10 @@ end = struct
   module type S = module type of struct include X end
 end;;
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   module type S = module type of struct include X end
-5 | end..
+Lines 99-101, characters 6-3:
+ 99 | ......struct
+100 |   module type S = module type of struct include X end
+101 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig module type S = sig module N = X.N @@ stateless end end

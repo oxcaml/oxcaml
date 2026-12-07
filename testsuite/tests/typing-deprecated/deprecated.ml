@@ -17,8 +17,8 @@ end = struct
   let x = 0
 end;;
 [%%expect.warn {|
-Line 5, characters 9-10:
-5 |   val x: t [@@ocaml.deprecated]
+Line 9, characters 9-10:
+9 |   val x: t [@@ocaml.deprecated]
              ^
 Alert deprecated: t
 |}]
@@ -47,8 +47,8 @@ let (_, foo [@deprecated], _) = 1, (), 3
 ;;
 foo;;
 [%%expect.warn {|
-Line 1, characters 0-3:
-1 | foo;;
+Line 3, characters 0-3:
+3 | foo;;
     ^^^
 Alert deprecated: foo
 |}]
@@ -61,8 +61,8 @@ let f = function
   | bar, cho [@deprecated], _ -> cho + 1
 ;;
 [%%expect.warn {|
-Line 2, characters 33-36:
-2 |   | bar, cho [@deprecated], _ -> cho + 1
+Line 6, characters 33-36:
+6 |   | bar, cho [@deprecated], _ -> cho + 1
                                      ^^^
 Alert deprecated: cho
 |}]
@@ -102,8 +102,8 @@ type t1 = X.t [@@ocaml.warning "-3"]
 and t2 = X.s
 ;;
 [%%expect.warn {|
-Line 2, characters 9-12:
-2 | and t2 = X.s
+Line 5, characters 9-12:
+5 | and t2 = X.s
              ^^^
 Alert deprecated: X.s
 |}]
@@ -130,9 +130,9 @@ type t = (X.t * X.s) [@ocaml.warning "-3"]
 type t = (X.t [@ocaml.warning "-3"]) * X.s
 ;;
 [%%expect.warn {|
-Line 1, characters 39-42:
-1 | type t = (X.t [@ocaml.warning "-3"]) * X.s
-                                           ^^^
+Line 11, characters 39-42:
+11 | type t = (X.t [@ocaml.warning "-3"]) * X.s
+                                            ^^^
 Alert deprecated: X.s
 |}]
 
@@ -146,8 +146,8 @@ type t = A of (t [@ocaml.warning "-3"])
 let _ = function (_ : X.t) -> ()
 ;;
 [%%expect.warn {|
-Line 1, characters 22-25:
-1 | let _ = function (_ : X.t) -> ()
+Line 7, characters 22-25:
+7 | let _ = function (_ : X.t) -> ()
                           ^^^
 Alert deprecated: X.t
 |}]
@@ -161,8 +161,8 @@ let _ = function (_ : X.t)[@ocaml.warning "-3"] -> ()
 module M = struct let x = X.x end
 ;;
 [%%expect.warn {|
-Line 1, characters 26-29:
-1 | module M = struct let x = X.x end
+Line 7, characters 26-29:
+7 | module M = struct let x = X.x end
                               ^^^
 Alert deprecated: X.x
 |}]
@@ -176,13 +176,13 @@ module M = struct let x = X.x end [@@ocaml.warning "-3"]
 
 module rec M : sig val x: X.t end = struct let x = X.x end
 [%%expect.warn {|
-Line 1, characters 26-29:
-1 | module rec M : sig val x: X.t end = struct let x = X.x end
+Line 8, characters 26-29:
+8 | module rec M : sig val x: X.t end = struct let x = X.x end
                               ^^^
 Alert deprecated: X.t
 
-Line 1, characters 51-54:
-1 | module rec M : sig val x: X.t end = struct let x = X.x end
+Line 8, characters 51-54:
+8 | module rec M : sig val x: X.t end = struct let x = X.x end
                                                        ^^^
 Alert deprecated: X.x
 |}]
@@ -200,9 +200,9 @@ module rec M :
   (sig val x: X.t end)[@ocaml.warning "-3"] =
   struct let x = X.x end
 [%%expect.warn {|
-Line 3, characters 17-20:
-3 |   struct let x = X.x end
-                     ^^^
+Line 12, characters 17-20:
+12 |   struct let x = X.x end
+                      ^^^
 Alert deprecated: X.x
 |}]
 
@@ -229,9 +229,9 @@ module type S = sig type t = X.t end[@@ocaml.warning "-3"]
 class c = object method x = X.x end
 ;;
 [%%expect.warn {|
-Line 1, characters 28-31:
-1 | class c = object method x = X.x end
-                                ^^^
+Line 10, characters 28-31:
+10 | class c = object method x = X.x end
+                                 ^^^
 Alert deprecated: X.x
 |}]
 
@@ -250,9 +250,9 @@ class c = object method x = X.x [@@ocaml.warning "-3"] end
 class type c = object method x : X.t end
 ;;
 [%%expect.warn {|
-Line 1, characters 33-36:
-1 | class type c = object method x : X.t end
-                                     ^^^
+Line 13, characters 33-36:
+13 | class type c = object method x : X.t end
+                                      ^^^
 Alert deprecated: X.t
 |}]
 
@@ -272,9 +272,9 @@ class type c = object method x : X.t [@@ocaml.warning "-3"] end
 external foo: unit -> X.t = "foo"
 ;;
 [%%expect.warn {|
-Line 1, characters 22-25:
-1 | external foo: unit -> X.t = "foo"
-                          ^^^
+Line 14, characters 22-25:
+14 | external foo: unit -> X.t = "foo"
+                           ^^^
 Alert deprecated: X.t
 |}]
 
@@ -287,8 +287,8 @@ external foo: unit -> X.t = "foo"[@@ocaml.warning "-3"]
 X.x
 ;;
 [%%expect.warn {|
-Line 1, characters 0-3:
-1 | X.x
+Line 7, characters 0-3:
+7 | X.x
     ^^^
 Alert deprecated: X.x
 |}]
@@ -304,8 +304,8 @@ module D = struct end[@@ocaml.deprecated]
 open D
 ;;
 [%%expect.warn {|
-Line 1, characters 5-6:
-1 | open D
+Line 8, characters 5-6:
+8 | open D
          ^
 Alert deprecated: module D
 |}]
@@ -316,8 +316,8 @@ open D [@@ocaml.warning "-3"]
 include D
 ;;
 [%%expect.warn {|
-Line 1, characters 8-9:
-1 | include D
+Line 4, characters 8-9:
+4 | include D
             ^
 Alert deprecated: module D
 |}]
@@ -337,9 +337,9 @@ type ext +=
   | C of X.u [@ocaml.warning "-3"]
 ;;
 [%%expect.warn {|
-Line 2, characters 9-12:
-2 |   | A of X.t
-             ^^^
+Line 11, characters 9-12:
+11 |   | A of X.t
+              ^^^
 Alert deprecated: X.t
 |}]
 
@@ -352,8 +352,8 @@ type ext +=
 exception Foo of X.t
 ;;
 [%%expect.warn {|
-Line 1, characters 17-20:
-1 | exception Foo of X.t
+Line 7, characters 17-20:
+7 | exception Foo of X.t
                      ^^^
 Alert deprecated: X.t
 |}]
@@ -370,8 +370,8 @@ type t =
   | C of (X.u [@ocaml.warning "-3"])
 ;;
 [%%expect.warn {|
-Line 2, characters 9-12:
-2 |   | A of X.t
+Line 8, characters 9-12:
+8 |   | A of X.t
              ^^^
 Alert deprecated: X.t
 |}]
@@ -487,22 +487,22 @@ Lines 1-9, characters 0-3:
 8 |   [@@@ocaml.ppwarning "Pp warning2!"]
 9 | end
 Error: Illegal shadowing of included module "X/2" by "X/1".
-Lines 1-11, characters 0-3:
- 1 | module X: sig
- 2 |   type t [@@ocaml.deprecated]
- 3 |   type s [@@ocaml.deprecated]
- 4 |   type u [@@ocaml.deprecated]
- 5 |   val x: t [@@ocaml.deprecated]
+Lines 5-15, characters 0-3:
+ 5 | module X: sig
+ 6 |   type t [@@ocaml.deprecated]
+ 7 |   type s [@@ocaml.deprecated]
+ 8 |   type u [@@ocaml.deprecated]
+ 9 |   val x: t [@@ocaml.deprecated]
 ...
- 8 |   type s
- 9 |   type u
-10 |   let x = 0
-11 | end..
+12 |   type s
+13 |   type u
+14 |   let x = 0
+15 | end..
   Module "X/2" came from this include.
-Lines 1-3, characters 0-24:
-1 | module rec M :
-2 |   (sig val x: X.t end)[@ocaml.warning "-3"] =
-3 |   struct let x = X.x end
+Lines 10-12, characters 0-24:
+10 | module rec M :
+11 |   (sig val x: X.t end)[@ocaml.warning "-3"] =
+12 |   struct let x = X.x end
   The module "M" has no valid type if "X/2" is shadowed.
 |}]
 

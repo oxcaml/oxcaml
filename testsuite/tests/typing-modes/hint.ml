@@ -16,23 +16,26 @@ let test () =
     in
     ()
 [%%expect.error {|
-Line 10, characters 16-19:
-10 |         let _ = bar in ()
+Line 12, characters 16-19:
+12 |         let _ = bar in ()
                      ^^^
 Error: The value "bar" is "nonportable"
-         because it closes over the value "foo" at line 7, characters 17-20
+         because it closes over the value "foo" at line 9, characters 17-20
          which is "nonportable"
-         because it contains a usage (of the value "x" at line 4, characters 8-9)
+         because it contains a usage (of the value "x" at line 6, characters 8-9)
          which is expected to be "uncontended".
        However, the value "bar" highlighted is expected to be "portable"
-         because it is used inside the function at lines 9-10, characters 25-25
+         because it is used inside the function at lines 11-12, characters 25-25
          which is expected to be "portable".
 |}]
 [%%expect.warn {|
-Line 9, characters 9-12:
-9 |     let (baz @ portable) () =
-             ^^^
+Line 11, characters 9-12:
+11 |     let (baz @ portable) () =
+              ^^^
 Warning 26 [unused-var]: unused variable "baz".
+|}]
+[%%expect.type {|
+
 |}]
 
 

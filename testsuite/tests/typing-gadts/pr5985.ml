@@ -9,8 +9,8 @@ module F (S : sig type 'a s end) = struct
   type _ t = T : 'a -> 'a s t
 end;; (* fail *)
 [%%expect.error {|
-Line 3, characters 2-29:
-3 |   type _ t = T : 'a -> 'a s t
+Line 6, characters 2-29:
+6 |   type _ t = T : 'a -> 'a s t
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In the GADT constructor
          "T : 'a -> 'a s t"
@@ -50,6 +50,9 @@ Error: In the definition
 (* Another (more direct) instance using polymorphic variants *)
 (* PR#6275 *)
 type 'x t = A of 'a constraint 'x = [< `X of 'a ] ;; (* fail *)
+let magic (x : int) : bool  =
+  let A x = A x in
+  x;; (* fail *)
 [%%expect.error {|
 Line 1, characters 0-49:
 1 | type 'x t = A of 'a constraint 'x = [< `X of 'a ] ;; (* fail *)
@@ -57,13 +60,9 @@ Line 1, characters 0-49:
 Error: In the definition
          "type 'b t = A of 'a constraint 'b = [< `X of 'a ]"
        the type variable "'a" cannot be deduced from the type parameters.
-|}];;
-let magic (x : int) : bool  =
-  let A x = A x in
-  x;; (* fail *)
-[%%expect.error {|
-Line 2, characters 12-13:
-2 |   let A x = A x in
+
+Line 3, characters 12-13:
+3 |   let A x = A x in
                 ^
 Error: Unbound constructor "A"
 |}];;
@@ -84,8 +83,8 @@ let eq = Obj.magic Eq;;
 let eq : (('a, 'b) Ephemeron.K1.t, ('c, 'd) Ephemeron.K1.t) eq = eq;;
 type _ t = T : 'a -> ('a, 'b) Ephemeron.K1.t t;; (* fail *)
 [%%expect.error {|
-Line 1, characters 0-46:
-1 | type _ t = T : 'a -> ('a, 'b) Ephemeron.K1.t t;; (* fail *)
+Line 4, characters 0-46:
+4 | type _ t = T : 'a -> ('a, 'b) Ephemeron.K1.t t;; (* fail *)
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In the GADT constructor
          "T : 'a -> ('a, 'b) Ephemeron.K1.t t"
@@ -137,8 +136,8 @@ let N.S o' = (o :> <m : int> M.t N.s);; (* unsound! *)
 type 'a q = Q;;
 type +'a t = 'b constraint 'a = 'b q;;
 [%%expect.error {|
-Line 1, characters 0-36:
-1 | type +'a t = 'b constraint 'a = 'b q;;
+Line 2, characters 0-36:
+2 | type +'a t = 'b constraint 'a = 'b q;;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In the definition
          "type +'a t = 'b constraint 'a = 'b q"
@@ -152,8 +151,8 @@ type +'a t = T of 'a;;
 type +'a s = 'b constraint 'a = 'b t;; (* ok *);;
 type -'a s = 'b constraint 'a = 'b t;; (* fail *)
 [%%expect.error {|
-Line 1, characters 0-36:
-1 | type -'a s = 'b constraint 'a = 'b t;; (* fail *)
+Line 3, characters 0-36:
+3 | type -'a s = 'b constraint 'a = 'b t;; (* fail *)
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In the definition
          "type -'a s = 'b constraint 'a = 'b t"
@@ -167,8 +166,8 @@ type -'a s = 'b constraint 'a = 'b t;; (* ok *);;
 type +'a s = 'b constraint 'a = 'b q t;; (* ok *);;
 type +'a s = 'b constraint 'a = 'b t q;; (* fail *)
 [%%expect.error {|
-Line 1, characters 0-38:
-1 | type +'a s = 'b constraint 'a = 'b t q;; (* fail *)
+Line 5, characters 0-38:
+5 | type +'a s = 'b constraint 'a = 'b t q;; (* fail *)
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In the definition
          "type +'a s = 'b constraint 'a = 'b t q"
@@ -194,26 +193,25 @@ class virtual ['a] item_container =
 
 (* Another variance anomaly, should not expand t in g before checking *)
 type +'a t = unit constraint 'a = 'b list;;
-[%%expect.error {|
-Line 1, characters 0-41:
-1 | type +'a t = unit constraint 'a = 'b list;;
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "t/2" by "t/1".
-Line 1, characters 0-27:
-1 | type 'a t = T of ('a -> 'a);;
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Type "t/2" came from this include.
-Line 1, characters 0-38:
-1 | type +'a s = 'b constraint 'a = 'b q t;; (* ok *);;
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  The type "s" has no valid kind if "t/2" is shadowed.
-|}];;
 type _ g = G : 'a -> 'a t g;; (* fail *)
 [%%expect.error {|
-Line 1, characters 0-27:
-1 | type _ g = G : 'a -> 'a t g;; (* fail *)
+Line 2, characters 0-27:
+2 | type _ g = G : 'a -> 'a t g;; (* fail *)
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In the GADT constructor
          "G : 'a list -> 'a list t g"
        the type variable "'a" cannot be deduced from the type parameters.
+
+Line 1, characters 0-41:
+1 | type +'a t = unit constraint 'a = 'b list;;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Illegal shadowing of included type "t/2" by "t/1".
+Line 2, characters 0-27:
+2 | type 'a t = T of ('a -> 'a);;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Type "t/2" came from this include.
+Line 4, characters 0-38:
+4 | type +'a s = 'b constraint 'a = 'b q t;; (* ok *);;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  The type "s" has no valid kind if "t/2" is shadowed.
 |}];;

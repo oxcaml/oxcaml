@@ -8,8 +8,8 @@
 
 type t : immediate = A of int
 [%%expect.error {|
-Line 1, characters 0-29:
-1 | type t : immediate = A of int
+Line 5, characters 0-29:
+5 | type t : immediate = A of int
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The layout of type "t" is value non_float
          because it's a boxed variant type.
@@ -18,6 +18,9 @@ Error: The layout of type "t" is value non_float
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
+|}]
+[%%expect.type {|
+
 |}]
 
 type 'a t : immutable_data = A of 'a
@@ -66,6 +69,9 @@ type 'a shareable_direct : value mod shareable with 'a
 type 'a reading_direct : value mod reading with 'a
 type 'a read_direct : value mod read with 'a
 [%%expect.type {|
+type 'a shared_direct : value mod shared with 'a
+type 'a shareable_direct : value mod shareable with 'a
+type 'a reading_direct : value mod reading with 'a
 type 'a read_direct : value mod read with 'a
 |}]
 
@@ -79,6 +85,14 @@ type write_with : immutable_data with middle_payload @@ write
 type reading_with : immutable_data with middle_payload @@ reading
 type writing_with : immutable_data with middle_payload @@ writing
 [%%expect.type {|
+type middle_payload
+type shared_with : immutable_data with middle_payload @@ shared
+type corrupted_with : immutable_data with middle_payload @@ corrupted
+type shareable_with : immutable_data with middle_payload @@ shareable
+type corruptible_with : immutable_data with middle_payload @@ corruptible
+type read_with : immutable_data with middle_payload @@ read
+type write_with : immutable_data with middle_payload @@ write
+type reading_with : immutable_data with middle_payload @@ reading
 type writing_with : immutable_data with middle_payload @@ writing
 |}]
 
@@ -172,45 +186,57 @@ type a
 type ('a : immutable_data) t
 let f () : a t = failwith ""
 [%%expect.error {|
-Line 1, characters 11-12:
-1 | let f () : a t = failwith ""
+Line 3, characters 11-12:
+3 | let f () : a t = failwith ""
                ^
 Error: This type "a" should be an instance of type "('a : immutable_data)"
        The layout of a is value
          because of the definition of a at line 1, characters 0-6.
        But the layout of a must be a sublayout of value non_float
-         because of the definition of t at line 1, characters 0-28.
+         because of the definition of t at line 2, characters 0-28.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
+|}]
+[%%expect.type {|
+type a
+type ('a : immutable_data) t
 |}]
 
 type a = int ref
 type ('a : immutable_data) t
 let f () : a t = failwith ""
 [%%expect.error {|
-Line 1, characters 11-12:
-1 | let f () : a t = failwith ""
+Line 3, characters 11-12:
+3 | let f () : a t = failwith ""
                ^
 Error: This type "a" = "int ref" should be an instance of type
          "('a : immutable_data)"
        The kind of a is mutable_data.
        But the kind of a must be a subkind of immutable_data
-         because of the definition of t at line 1, characters 0-28.
+         because of the definition of t at line 2, characters 0-28.
+|}]
+[%%expect.type {|
+type a = int ref
+type ('a : immutable_data) t
 |}]
 
 type 'a u = Foo of 'a @@ portable
 type ('a : immutable_data) t
 let f () : (int -> int) u t = failwith ""
 [%%expect.error {|
-Line 1, characters 11-25:
-1 | let f () : (int -> int) u t = failwith ""
+Line 3, characters 11-25:
+3 | let f () : (int -> int) u t = failwith ""
                ^^^^^^^^^^^^^^
 Error: This type "(int -> int) u" should be an instance of type
          "('a : immutable_data)"
        The kind of (int -> int) u is value non_float mod immutable portable
          because of the definition of u at line 1, characters 0-33.
        But the kind of (int -> int) u must be a subkind of immutable_data
-         because of the definition of t at line 1, characters 0-28.
+         because of the definition of t at line 2, characters 0-28.
+|}]
+[%%expect.type {|
+type 'a u = Foo of 'a @@ portable
+type ('a : immutable_data) t
 |}]
 
 module M : sig
@@ -378,10 +404,10 @@ end = struct
   type 'a t : immutable_data with 'a t_mutable
 end
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type 'a t : immutable_data with 'a t_mutable
-5 | end
+Lines 4-6, characters 6-3:
+4 | ......struct
+5 |   type 'a t : immutable_data with 'a t_mutable
+6 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t : immutable_data with 'a t_mutable end
@@ -392,9 +418,12 @@ Error: Signature mismatch:
        is not included in
          type 'a t : immutable_data with 'a
        The kind of the first is immutable_data with 'a t_mutable
-         because of the definition of t at line 4, characters 2-46.
+         because of the definition of t at line 5, characters 2-46.
        But the kind of the first must be a subkind of immutable_data with 'a
-         because of the definition of t at line 2, characters 2-56.
+         because of the definition of t at line 3, characters 2-56.
+|}]
+[%%expect.type {|
+type 'a t_mutable : mutable_data with 'a
 |}]
 
 module M : sig

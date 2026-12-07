@@ -15,19 +15,7 @@
    [<abstr>]. *)
 
 open Stdlib_stable
-[%%expect.error {|
-Line 1, characters 5-18:
-1 | open Stdlib_stable
-         ^^^^^^^^^^^^^
-Error: Unbound module "Stdlib_stable"
-|}]
 module Float_u = Stdlib_upstream_compatible.Float_u
-[%%expect.error {|
-Line 1, characters 17-43:
-1 | module Float_u = Stdlib_upstream_compatible.Float_u
-                     ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Unbound module "Stdlib_upstream_compatible"
-|}]
 
 external[@layout_poly] get_ptr :
   'a ('b : any). #('a * ('a, 'b) idx_mut) -> 'b = "%unsafe_get_ptr"
@@ -38,7 +26,24 @@ external[@layout_poly] set_ptr :
 let size x = Obj.size (Obj.repr x)
 
 type pair = #{ a : int; b : int }
+[%%expect.error {|
+Line 12, characters 5-18:
+12 | open Stdlib_stable
+          ^^^^^^^^^^^^^
+Error: Unbound module "Stdlib_stable"
+
+Line 13, characters 17-43:
+13 | module Float_u = Stdlib_upstream_compatible.Float_u
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Unbound module "Stdlib_upstream_compatible"
+|}]
 [%%expect.type {|
+
+external get_ptr : 'a ('b : any). #('a * ('a, 'b) idx_mut) -> 'b
+  = "%unsafe_get_ptr" [@@layout_poly]
+external set_ptr : 'a ('b : any). #('a * ('a, 'b) idx_mut) -> 'b -> unit
+  = "%unsafe_set_ptr" [@@layout_poly]
+val size : 'a -> int
 type pair = #{ a : int; b : int; }
 |}]
 
@@ -54,6 +59,9 @@ let r_t =
   let #(i, s) = r.t in
   i, s
 [%%expect.type {|
+type tup = { t : #(int * string); }
+val r : tup
+val r_size : int
 val r_t : int * string
 |}]
 
@@ -68,6 +76,9 @@ let r_p =
   r.p <- Sys.opaque_identity #{ a = 3; b = 4 };
   r.p.#a, r.p.#b
 [%%expect.type {|
+type rp = { mutable p : pair; }
+val r : rp
+val r_size : int
 val r_p : int * int
 |}]
 
@@ -88,23 +99,28 @@ let deepened =
   (* The field access is compiled to [Getfield]s, whereas the index is a
      runtime path followed in C; we check that they agree. *)
   r.n.#inner.#b, Idx_mut.get r (.idx_mut(i).#b)
-[%%expect.error {|
-Line 3, characters 2-9:
-3 |   Idx_mut.set r (.idx_mut(i).#b) 20;
-      ^^^^^^^
-Error: Unbound module "Idx_mut"
-|}]
-[%%expect.warn {|
-Line 2, characters 6-7:
-2 |   let i : (rn, pair) idx_mut = (.n.#inner) in
-          ^
-Warning 26 [unused-var]: unused variable "i".
-|}]
 
 let r_n =
   r.n <- #{ inner = #{ a = 4; b = 5 }; c = 6 };
   r.n.#inner.#a, r.n.#inner.#b, r.n.#c
+[%%expect.error {|
+Line 14, characters 2-9:
+14 |   Idx_mut.set r (.idx_mut(i).#b) 20;
+       ^^^^^^^
+Error: Unbound module "Idx_mut"
+|}]
+[%%expect.warn {|
+Line 13, characters 6-7:
+13 |   let i : (rn, pair) idx_mut = (.n.#inner) in
+           ^
+Warning 26 [unused-var]: unused variable "i".
+|}]
 [%%expect.type {|
+type nest = #{ inner : pair; c : int; }
+type rn = { mutable n : nest; }
+val r : rn
+val r_size : int
+val r_n_initial : int * int * int
 val r_n : int * int * int
 |}]
 
@@ -117,44 +133,47 @@ let r = { m = #{ x = 1; u = #2.0 } }
 let r_size = size r
 
 let r_m_initial = r.m.#x, Float_u.to_float r.m.#u
-[%%expect.error {|
-Line 1, characters 26-33:
-1 | let r_m_initial = r.m.#x, Float_u.to_float r.m.#u
-                              ^^^^^^^
-Error: Unbound module "Float_u"
-Hint:    Did you mean "Float"?
-|}]
 
 let u_via_idx =
   Idx_mut.set r (.m.#u) #3.0;
   Float_u.to_float (Idx_mut.get r (.m.#u))
-[%%expect.error {|
-Line 2, characters 2-9:
-2 |   Idx_mut.set r (.m.#u) #3.0;
-      ^^^^^^^
-Error: Unbound module "Idx_mut"
-|}]
 
 let r_m =
   r.m <- #{ x = 4; u = #5.0 };
   r.m.#x, Float_u.to_float r.m.#u
-[%%expect.error {|
-Line 3, characters 10-17:
-3 |   r.m.#x, Float_u.to_float r.m.#u
-              ^^^^^^^
-Error: Unbound module "Float_u"
-Hint:    Did you mean "Float"?
-|}]
 
 let m_via_idx =
   Idx_mut.set r (.m) #{ x = 6; u = #7.0 };
   let m = Idx_mut.get r (.m) in
   m.#x, Float_u.to_float m.#u
 [%%expect.error {|
-Line 2, characters 2-9:
-2 |   Idx_mut.set r (.m) #{ x = 6; u = #7.0 };
-      ^^^^^^^
+Line 9, characters 26-33:
+9 | let r_m_initial = r.m.#x, Float_u.to_float r.m.#u
+                              ^^^^^^^
+Error: Unbound module "Float_u"
+Hint:    Did you mean "Float"?
+
+Line 12, characters 2-9:
+12 |   Idx_mut.set r (.m.#u) #3.0;
+       ^^^^^^^
 Error: Unbound module "Idx_mut"
+
+Line 17, characters 10-17:
+17 |   r.m.#x, Float_u.to_float r.m.#u
+               ^^^^^^^
+Error: Unbound module "Float_u"
+Hint:    Did you mean "Float"?
+
+Line 20, characters 2-9:
+20 |   Idx_mut.set r (.m) #{ x = 6; u = #7.0 };
+       ^^^^^^^
+Error: Unbound module "Idx_mut"
+|}]
+[%%expect.type {|
+type mixed = #{ x : int; u : float#; }
+type rm = { mutable m : mixed; }
+val r : rm
+val r_size : int
 |}]
 
 (* Void is not an unboxed product, so a block whose only field is void is not
@@ -171,6 +190,9 @@ let r_size_after_set =
   let { e = #() } = r in
   size r
 [%%expect.type {|
+type ru = { mutable e : unit#; }
+val r : ru
+val r_size : int
 val r_size_after_set : int
 |}]
 
@@ -197,6 +219,13 @@ let r_after_set =
   r.wp <- mk_wp 3 4;
   read_wp r
 [%%expect.type {|
+type ('a : any) wrap = #{ w : 'a; }
+type rwp = { mutable wp : pair wrap wrap wrap; }
+val mk_wp : int -> int -> pair wrap wrap wrap
+val read_wp : rwp -> int * int
+val r : rwp
+val r_size : int
+val r_initial : int * int
 val r_after_set : int * int
 |}]
 
@@ -207,47 +236,47 @@ let whole () : (rwp, pair wrap wrap) idx_mut = (.wp.#w)
 let after_idx_set =
   Idx_mut.set r (whole ()) (mk_wp 5 6).#w;
   read_wp r
-[%%expect.error {|
-Line 2, characters 2-9:
-2 |   Idx_mut.set r (whole ()) (mk_wp 5 6).#w;
-      ^^^^^^^
-Error: Unbound module "Idx_mut"
-|}]
 
 let via_idx_get =
   let p = (Idx_mut.get r (whole ())).#w.#w in
   p.#a, p.#b
-[%%expect.error {|
-Line 2, characters 11-18:
-2 |   let p = (Idx_mut.get r (whole ())).#w.#w in
-               ^^^^^^^
-Error: Unbound module "Idx_mut"
-|}]
-[%%expect.warn {|
-Line 2, characters 6-7:
-2 |   let p = (Idx_mut.get r (whole ())).#w.#w in
-          ^
-Warning 26 [unused-var]: unused variable "p".
-|}]
 
 let after_inner_idx_set =
   Idx_mut.set r (.wp.#w.#w.#w.#a) 7;
   read_wp r
-[%%expect.error {|
-Line 2, characters 2-9:
-2 |   Idx_mut.set r (.wp.#w.#w.#w.#a) 7;
-      ^^^^^^^
-Error: Unbound module "Idx_mut"
-|}]
 
 let after_deepened_idx_set =
   Idx_mut.set r (.idx_mut(whole ()).#w.#w.#b) 8;
   read_wp r
 [%%expect.error {|
-Line 2, characters 2-9:
-2 |   Idx_mut.set r (.idx_mut(whole ()).#w.#w.#b) 8;
+Line 4, characters 2-9:
+4 |   Idx_mut.set r (whole ()) (mk_wp 5 6).#w;
       ^^^^^^^
 Error: Unbound module "Idx_mut"
+
+Line 8, characters 11-18:
+8 |   let p = (Idx_mut.get r (whole ())).#w.#w in
+               ^^^^^^^
+Error: Unbound module "Idx_mut"
+
+Line 12, characters 2-9:
+12 |   Idx_mut.set r (.wp.#w.#w.#w.#a) 7;
+       ^^^^^^^
+Error: Unbound module "Idx_mut"
+
+Line 16, characters 2-9:
+16 |   Idx_mut.set r (.idx_mut(whole ()).#w.#w.#b) 8;
+       ^^^^^^^
+Error: Unbound module "Idx_mut"
+|}]
+[%%expect.warn {|
+Line 8, characters 6-7:
+8 |   let p = (Idx_mut.get r (whole ())).#w.#w in
+          ^
+Warning 26 [unused-var]: unused variable "p".
+|}]
+[%%expect.type {|
+val whole : unit -> (rwp, pair wrap wrap) idx_mut
 |}]
 
 (* Block indices to the whole product, whose runtime path is empty *)
@@ -339,6 +368,16 @@ let d = Sys.opaque_identity (D { g = #{ a = 6; b = 7 } })
 
 let sizes = List.map size [a; b; c; d]
 [%%expect.type {|
+type v =
+    Const
+  | A of #(int * string)
+  | B of { f : pair; }
+  | C of #(int * float#)
+  | D of { mutable g : pair; }
+val a : v
+val b : v
+val c : v
+val d : v
 val sizes : int list
 |}]
 
@@ -347,13 +386,6 @@ let args =
     (match b with B { f = #{ a; b } } -> a, b | _ -> assert false),
     (match c with C #(i, f) -> i, Float_u.to_float f | _ -> assert false),
     match d with D { g = #{ a; b } } -> a, b | _ -> assert false )
-[%%expect.error {|
-Line 4, characters 34-41:
-4 |     (match c with C #(i, f) -> i, Float_u.to_float f | _ -> assert false),
-                                      ^^^^^^^
-Error: Unbound module "Float_u"
-Hint:    Did you mean "Float"?
-|}]
 
 let d_after_set =
   match d with
@@ -361,6 +393,13 @@ let d_after_set =
     r.g <- #{ a = 8; b = 9 };
     (r.g.#a, r.g.#b), d
   | _ -> assert false
+[%%expect.error {|
+Line 4, characters 34-41:
+4 |     (match c with C #(i, f) -> i, Float_u.to_float f | _ -> assert false),
+                                      ^^^^^^^
+Error: Unbound module "Float_u"
+Hint:    Did you mean "Float"?
+|}]
 [%%expect.type {|
 val d_after_set : (int * int) * v
 |}]
@@ -373,6 +412,9 @@ let w_size = size w
 
 let w_arg = match w with W #{ w = #{ w = #(i, s) } } -> i, s
 [%%expect.type {|
+type vw = W of #(int * string) wrap wrap
+val w : vw
+val w_size : int
 val w_arg : int * string
 |}]
 
@@ -399,20 +441,29 @@ let y =
   y
 
 let y_props = size y, y.sm.#me_m == y, Float_u.to_float y.sm.#f
-[%%expect.error {|
-Line 1, characters 39-46:
-1 | let y_props = size y, y.sm.#me_m == y, Float_u.to_float y.sm.#f
-                                           ^^^^^^^
-Error: Unbound module "Float_u"
-Hint:    Did you mean "Float"?
-|}]
 
 let z =
   let rec z = Cyc #(z, 3) in
   z
 
 let z_props = size z, match z with Cyc #(z', i) -> z' == z, i
+[%%expect.error {|
+Line 21, characters 39-46:
+21 | let y_props = size y, y.sm.#me_m == y, Float_u.to_float y.sm.#f
+                                            ^^^^^^^
+Error: Unbound module "Float_u"
+Hint:    Did you mean "Float"?
+|}]
 [%%expect.type {|
+type self = { s : self_inner; }
+and self_inner = #{ me : self; k : int; }
+type self_mixed = { sm : self_mixed_inner; }
+and self_mixed_inner = #{ me_m : self_mixed; f : float#; }
+type cyc = Cyc of #(cyc * int)
+val x : self
+val x_props : int * bool * int
+val y : self_mixed
+val z : cyc
 val z_props : int * (bool * int)
 |}]
 
@@ -450,5 +501,12 @@ let functor_result =
   let module Fresh = F ((val fresh : S)) in
   Fresh.first ()
 [%%expect.type {|
+module type S = sig val pair : #(int * string) end
+module M : S
+module F : functor (X : S) -> sig val first : unit -> int end
+val m_size : int
+val m_pair : int * string
+val fresh : (module S)
+val fresh_size : int
 val functor_result : int
 |}]

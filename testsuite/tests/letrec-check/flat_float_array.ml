@@ -25,6 +25,8 @@
 let f (z: int) = let rec x = [| y; z |] and y = z in x;;
 let f (z: bytes) = let rec x = [| y; z |] and y = z in x;;
 [%%expect.type {|
+
+val f : int -> int array
 val f : bytes -> bytes array
 |}];;
 
@@ -58,5 +60,6 @@ Error: This kind of expression is not allowed as right-hand side of "let rec"
 let make v = let rec a = [| v; v; v; v; v; v; v; v |] in a
 let fa = make 2.5
 [%%expect.type {|
+val make : ('a : value_maybe_null). 'a -> 'a array
 val fa : float array
 |}]

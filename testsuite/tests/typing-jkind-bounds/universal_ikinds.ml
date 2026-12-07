@@ -32,17 +32,17 @@ let () = require_immutable_data v
 
 type 'a t : immutable_data = { f : 'b. 'b t }
 [%%expect.error {|
-Line 1, characters 0-45:
-1 | type 'a t : immutable_data = { f : 'b. 'b t }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 30, characters 0-45:
+30 | type 'a t : immutable_data = { f : 'b. 'b t }
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Illegal shadowing of included type "t/2" by "t/3".
-Line 1, characters 0-28:
-1 | type 'a t = { f : 'b. 'b t }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 24, characters 0-28:
+24 | type 'a t = { f : 'b. 'b t }
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   Type "t/2" came from this include.
-Line 1, characters 8-9:
-1 | let rec v : 'a. 'a t = { f = v }
-            ^
+Line 26, characters 8-9:
+26 | let rec v : 'a. 'a t = { f = v }
+             ^
   The value "v" has no valid type if "t/2" is shadowed.
 |}]
 

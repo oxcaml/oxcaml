@@ -10,6 +10,11 @@ let use_unique (x @ unique) = ()
 let use_static (x @ static) = ()
 let use_global (x @ global) = ()
 [%%expect.type {|
+
+val use_uncontended : 'a @ [< uncontended] -> unit @ 'm
+val use_portable : 'a @ [< portable] -> unit @ 'm
+val use_unique : 'a @ [< unique] -> unit @ 'm
+val use_static : 'a @ [< static] -> unit @ 'm
 val use_global : 'a @ [< global] -> unit @ 'm
 |}]
 
@@ -19,6 +24,7 @@ val use_global : 'a @ [< global] -> unit @ 'm
 let id x = x
 let id' x = id x
 [%%expect.type {|
+val id : 'a @ [< 'm] -> 'a @ [> 'm]
 val id' : 'a @ [< 'm & global] -> 'a @ [> 'm | dynamic]
 |}]
 

@@ -182,56 +182,6 @@ let set_red = set_color Red
 
   let insert k v t = set_black (ins k v t)
 end
-[%%expect.error {|
-Lines 1-72, characters 0-3:
- 1 | module Make_Unique_Okasaki(Ord : Map.OrderedType) = struct
- 2 |   type 'a t = (Ord.t, 'a) tree
- 3 |
- 4 |   let fold = fold
- 5 |
-...
-69 |         | _ (* k == key *) -> overwrite_ t with Node { value = v }
-70 |
-71 |   let insert k v t = set_black (ins k v t)
-72 | end
-Error: The type of this module,
-       functor (Ord : Map.OrderedType) ->
-         sig
-           type 'a t = (Ord.t, 'a) tree
-           val fold : ('a -> 'b -> 'c -> 'c) -> 'c -> ('a, 'b) tree -> 'c @@
-             stateless
-           val set_color : color -> ('a, 'b) tree @ unique -> ('a, 'b) tree
-             @@ stateless
-           val set_black :
-             (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree @@
-             stateless
-           val set_red :
-             (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree @@
-             stateless
-           val balance_left :
-             (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree @@
-             stateless
-           val balance_right :
-             (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree @@
-             stateless
-           val ins :
-             Ord.t ->
-             '_weak1 ->
-             (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree @ unique
-           val insert :
-             Ord.t ->
-             '_weak1 ->
-             (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree
-         end,
-       contains non-generalizable type variable(s).
-       (see manual section 6.1.2)
-Line 11, characters 4-13:
-11 | let set_black = set_color Black
-         ^^^^^^^^^
-  The type of this value,
-  "(Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree",
-  contains the non-generalizable type variable(s) "'_weak1".
-|}]
 
 (*************************************************************************
    Tree with explicit tags
@@ -361,13 +311,6 @@ module Make_Tagged_Okasaki(Ord : Map.OrderedType) = struct
 
   let insert k v t = set_black (ins k v t)
 end
-[%%expect.error {|
-Line 10, characters 20-21:
-10 |         begin match t.left with
-                         ^
-Error: This expression has type "('a, 'b, tree_tag) tagged_tree"
-       which is not a record type.
-|}]
 
 (*************************************************************************
    Bottom-up red-black trees
@@ -480,12 +423,6 @@ module Make_Tagged_Bottom_Up(Ord : Map.OrderedType) = struct
 
   let insert k v t = set_black (ins k v Leaf t)
 end
-[%%expect.error {|
-Line 10, characters 31-32:
-10 |         move_up z' (overwrite_ z with Node { color = Red; left = t })
-                                    ^
-Error: This value is "aliased" but is expected to be "unique".
-|}]
 
 module IntOrder = struct
   type t = int
@@ -527,8 +464,68 @@ let () =
   Printf.printf "%d\n%d %d\n%d %d\n%d %d\n"
     r1 r2 delta_r2 r3 delta_r3 r4 delta_r4
 [%%expect.error {|
-Line 5, characters 18-37:
-5 |   let module M3 = Make_Tagged_Okasaki(Ord) in
-                      ^^^^^^^^^^^^^^^^^^^
+Line 231, characters 20-21:
+231 |         begin match t.left with
+                          ^
+Error: This expression has type "('a, 'b, tree_tag) tagged_tree"
+       which is not a record type.
+
+Line 323, characters 31-32:
+323 |         move_up z' (overwrite_ z with Node { color = Red; left = t })
+                                     ^
+Error: This value is "aliased" but is expected to be "unique".
+
+Line 432, characters 18-37:
+432 |   let module M3 = Make_Tagged_Okasaki(Ord) in
+                        ^^^^^^^^^^^^^^^^^^^
 Error: Unbound module "Make_Tagged_Okasaki"
+
+Lines 108-179, characters 0-3:
+108 | module Make_Unique_Okasaki(Ord : Map.OrderedType) = struct
+109 |   type 'a t = (Ord.t, 'a) tree
+110 |
+111 |   let fold = fold
+112 |
+...
+176 |         | _ (* k == key *) -> overwrite_ t with Node { value = v }
+177 |
+178 |   let insert k v t = set_black (ins k v t)
+179 | end
+Error: The type of this module,
+       functor (Ord : Map.OrderedType) ->
+         sig
+           type 'a t = (Ord.t, 'a) tree
+           val fold : ('a -> 'b -> 'c -> 'c) -> 'c -> ('a, 'b) tree -> 'c @@
+             stateless
+           val set_color : color -> ('a, 'b) tree @ unique -> ('a, 'b) tree
+             @@ stateless
+           val set_black :
+             (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree @@
+             stateless
+           val set_red :
+             (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree @@
+             stateless
+           val balance_left :
+             (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree @@
+             stateless
+           val balance_right :
+             (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree @@
+             stateless
+           val ins :
+             Ord.t ->
+             '_weak1 ->
+             (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree @ unique
+           val insert :
+             Ord.t ->
+             '_weak1 ->
+             (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree
+         end,
+       contains non-generalizable type variable(s).
+       (see manual section 6.1.2)
+Line 118, characters 4-13:
+118 | let set_black = set_color Black
+          ^^^^^^^^^
+  The type of this value,
+  "(Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree",
+  contains the non-generalizable type variable(s) "'_weak1".
 |}]

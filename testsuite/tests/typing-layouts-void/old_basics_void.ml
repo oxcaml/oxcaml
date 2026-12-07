@@ -15,6 +15,10 @@ external t_void : unit -> t_void = "%unbox_unit"
 
 let void_rec () = { v = t_void () }
 [%%expect.type {|
+
+type t_void : void mod everything
+type void_rec = { v : t_void; } [@@unboxed]
+external t_void : unit -> t_void = "%unbox_unit"
 val void_rec : unit -> void_rec
 |}]
 
@@ -56,6 +60,20 @@ let b' = id1 b'
 
 let _ = assert (List.for_all2 (=) !r [12;11;10;9;8;7;6;5;4;3;2;1]);;
 [%%expect.type {|
+type baz = {
+  a1 : void_rec;
+  a2 : void_rec;
+  x : int;
+  v : void_rec;
+  z : int;
+  b1 : void_rec;
+  b2 : void_rec;
+}
+val r : int list ref
+val cons_r : int -> unit
+val id1 : baz -> baz
+val b' : baz
+val b' : baz
 
 |}]
 
@@ -78,6 +96,9 @@ let b' = id1' b'
 
 let _ = assert (List.for_all2 (=) !r [12;11;10;9;8;7;6;5;4;3;2;1]);;
 [%%expect.type {|
+
+val id1' : baz -> baz
+val b' : baz
 
 |}]
 
@@ -124,6 +145,18 @@ let magic_A = id1 magic_A
 
 let _ = assert (List.for_all2 (=) !r [10;9;8;7;6;5;4;3;2;1]);;
 [%%expect.type {|
+type void_variant =
+    A of t_void * void_rec * int * void_rec * int * void_rec * t_void
+  | B of t_void [@immediate_all_void_constructor]
+  | C of void_rec * t_void [@immediate_all_void_constructor]
+  | D of { a1 : t_void; a2 : void_rec; x : int; v : void_rec; z : int;
+      b1 : void_rec; b2 : t_void;
+    }
+val r : int list ref
+val cons_r : int -> unit
+val id1 : void_variant -> void_variant
+val magic_A : void_variant
+val magic_A : void_variant
 
 |}]
 
@@ -133,6 +166,9 @@ let magic_B = id1 magic_B
 let _ = assert (List.for_all2 (=) !r [2;1]);;
 [%%expect.type {|
 
+val magic_B : void_variant
+val magic_B : void_variant
+
 |}]
 
 let _ = r := []
@@ -140,6 +176,9 @@ let magic_C : void_variant = C (void_rec (), t_void ())
 let magic_C = id1 magic_C
 let _ = assert (List.for_all2 (=) !r [3;2;1]);;
 [%%expect.type {|
+
+val magic_C : void_variant
+val magic_C : void_variant
 
 |}]
 
@@ -157,6 +196,9 @@ let magic_D = D {
 let magic_D = id1 magic_D
 let _ = assert (List.for_all2 (=) !r [10;9;8;7;6;5;4;3;2;1]);;
 [%%expect.type {|
+
+val magic_D : void_variant
+val magic_D : void_variant
 
 |}]
 
@@ -205,6 +247,8 @@ end;;
 let _ = assert (List.for_all2 (=) !r [2;1]);;
 [%%expect.type {|
 
+module M3_4 : sig end
+
 |}]
 
 (*************************************)
@@ -227,6 +271,11 @@ let _ = f4 vh
 let _ = assert (List.for_all2 (=) !r [6;5;4;3;2;1]);;
 [%%expect.type {|
 
+type void_holder = V of t_void [@immediate_all_void_constructor]
+val vh : void_holder
+val f4 : void_holder -> unit
+
+
 |}]
 
 (**********************************************************************)
@@ -248,6 +297,9 @@ let _ = local_void_bindings_1 vh
 let _ = assert (List.for_all2 (=) !r [8;7;6;5;4;3;2;1]);;
 [%%expect.type {|
 
+val local_void_bindings_1 : void_holder -> baz
+
+
 |}]
 
 let local_void_bindings_2 b =
@@ -258,6 +310,11 @@ let (x, _, vh2, z, _) = local_void_bindings_2 b'
 
 let _ = assert (x = 3 && z = 42)
 [%%expect.type {|
+val local_void_bindings_2 :
+  baz -> int * void_holder * void_holder * int * void_holder
+val x : int
+val vh2 : void_holder
+val z : int
 
 |}]
 
@@ -299,6 +356,11 @@ let () =
 let _ = assert (List.for_all2 (=) !r [9;8;7;6;5;4;3;2;1]);;
 [%%expect.type {|
 
+val local_void_bindings_3 : void_holder -> int -> int -> baz
+val x : int
+val z : int
+
+
 |}]
 
 (**************************************************************)
@@ -307,6 +369,8 @@ exception Ex1 of int
 exception Ex2 of string
 exception Ex3 of bool
 [%%expect.type {|
+exception Ex1 of int
+exception Ex2 of string
 exception Ex3 of bool
 |}]
 exception Ex4 of t_void;;
@@ -336,6 +400,7 @@ let [@warning "-10"] exnmatch1 (V v) =
 
 let _ = assert ((exnmatch1 vh) = 1);;
 [%%expect.type {|
+val exnmatch1 : void_holder -> int
 
 |}]
 
@@ -355,6 +420,7 @@ let [@warning "-10"] exnmatch2 (V v) =
 
 let _ = assert ((exnmatch2 vh) = 3);;
 [%%expect.type {|
+val exnmatch2 : void_holder -> int
 
 |}]
 
@@ -373,6 +439,7 @@ let [@warning "-10"] exnmatch3 (V v) =
 
 let _ = assert ((exnmatch3 vh) = 5);;
 [%%expect.type {|
+val exnmatch3 : void_holder -> int
 
 |}]
 
@@ -391,6 +458,7 @@ let [@warning "-10"] exnmatch4 (V v) =
 
 let _ = assert ((exnmatch4 vh) = 0);;
 [%%expect.type {|
+val exnmatch4 : void_holder -> int
 
 |}]
 
@@ -404,26 +472,27 @@ let [@warning "-10-21"] exnmatch5 (V v) =
   with
   | {v} -> V (cons_r 98; v)
   | exception Ex4 v -> V (cons_r 3; v)
+
+let _ = exnmatch5 vh
+let l = !r
+let _ = assert (List.for_all2 (=) l [3;2;1]);;
 [%%expect.error {|
-Line 5, characters 21-24:
-5 |      | V v -> raise (Ex4 (cons_r 2; v)));
+Line 6, characters 21-24:
+6 |      | V v -> raise (Ex4 (cons_r 2; v)));
                          ^^^
 Error: This variant expression is expected to have type "exn"
        There is no constructor "Ex4" within type "exn"
 Hint:             Did you mean "Ex1", "Ex2" or "Ex3"?
-|}]
 
-let _ = exnmatch5 vh
-[%%expect.error {|
-Line 1, characters 8-17:
-1 | let _ = exnmatch5 vh
-            ^^^^^^^^^
+Line 12, characters 8-17:
+12 | let _ = exnmatch5 vh
+             ^^^^^^^^^
 Error: Unbound value "exnmatch5"
 Hint:   Did you mean "exnmatch1", "exnmatch2", "exnmatch3" or "exnmatch4"?
 |}]
-let l = !r
-let _ = assert (List.for_all2 (=) l [3;2;1]);;
 [%%expect.type {|
+
+val l : int list
 
 |}]
 (* CR layouts v5: This was the expected behavior before removing the handling of
@@ -461,6 +530,11 @@ let _ = make_uivr_holder vh
 let _ = assert (List.for_all2 (=) !r [7;6;5;4;3;2;1]);;
 [%%expect.type {|
 
+type unboxed_inlined_void_rec = UIVR of { uivr_v : t_void; } [@@unboxed]
+type uivr_holder = { uivrh_x : int; uivrh_v : unboxed_inlined_void_rec; }
+val make_uivr_holder : void_holder -> uivr_holder
+
+
 |}]
 
 (*****************************************************************************)
@@ -485,6 +559,12 @@ let (x, _) = test8 (fun () -> let V v = vh in cons_r 2; {t8_x = 42; t8_v = v})
 let () = assert (x = 42)
 let () = assert (List.for_all2 (=) !r [4;3;2;1]);;
 [%%expect.type {|
+exception Test8 of int * void_holder
+type test8_rec = { t8_x : int; t8_v : t_void; }
+val test8 : (unit -> test8_rec) -> int * void_holder
+
+val x : int
+
 
 |}]
 
@@ -495,6 +575,9 @@ let (x, _) = test8 (fun () -> cons_r 2; raise (Test8 (3,vh)))
 let () = assert (x = 3)
 let () = assert (List.for_all2 (=) !r [4;3;2;1]);;
 [%%expect.type {|
+
+val x : int
+
 
 |}]
 
@@ -514,40 +597,41 @@ let let_rec_of_void_1 vh x =
   and v' = (cons_r 2; v)
   in
   (y, V v')
+
+let (x, _) = let_rec_of_void_1 vh 42
+
+let () = assert (x = 42);;
+let () = assert (List.for_all2 (=) !r [2;1]);;
 [%%expect.error {|
-Line 7, characters 22-23:
-7 |   and v' = (cons_r 2; v)
+Line 9, characters 22-23:
+9 |   and v' = (cons_r 2; v)
                           ^
 Error: The value "v" has type "t_void" but an expression was expected of type
          "('a : value_or_null)"
        The layout of t_void is void
-         because of the definition of t_void at line 1, characters 0-33.
+         because of the definition of t_void at line 6, characters 0-33.
        But the layout of t_void must be a value layout
          because it's the type of the recursive variable v'.
+
+Line 13, characters 13-30:
+13 | let (x, _) = let_rec_of_void_1 vh 42
+                  ^^^^^^^^^^^^^^^^^
+Error: Unbound value "let_rec_of_void_1"
 |}]
 [%%expect.warn {|
-Line 6, characters 10-11:
-6 |   let rec y = (cons_r 1; x)
+Line 8, characters 10-11:
+8 |   let rec y = (cons_r 1; x)
               ^
 Warning 26 [unused-var]: unused variable "y".
 
-Line 7, characters 6-8:
-7 |   and v' = (cons_r 2; v)
+Line 9, characters 6-8:
+9 |   and v' = (cons_r 2; v)
           ^^
 Warning 26 [unused-var]: unused variable "v'".
 |}]
-
-let (x, _) = let_rec_of_void_1 vh 42
-[%%expect.error {|
-Line 1, characters 13-30:
-1 | let (x, _) = let_rec_of_void_1 vh 42
-                 ^^^^^^^^^^^^^^^^^
-Error: Unbound value "let_rec_of_void_1"
-|}]
-
-let () = assert (x = 42);;
-let () = assert (List.for_all2 (=) !r [2;1]);;
 [%%expect.type {|
+
+
 
 |}]
 (* CR layouts v5: This was the expected behavior before removing the handling of
@@ -570,45 +654,46 @@ let let_rec_of_void_2 vh x =
   and v3 = cons_r 3; v
   in
   (x, V v1, V v2, V v3)
+
+let (x, _, _, _) = let_rec_of_void_2 vh 42
+
+let () = assert (x = 42);;
+let () = assert (List.for_all2 (=) !r [3;2;1]);;
 [%%expect.error {|
-Line 6, characters 25-26:
-6 |   let rec v1 = cons_r 1; v
+Line 8, characters 25-26:
+8 |   let rec v1 = cons_r 1; v
                              ^
 Error: The value "v" has type "t_void" but an expression was expected of type
          "('a : value_or_null)"
        The layout of t_void is void
-         because of the definition of t_void at line 1, characters 0-33.
+         because of the definition of t_void at line 6, characters 0-33.
        But the layout of t_void must be a value layout
          because it's the type of the recursive variable v1.
+
+Line 14, characters 19-36:
+14 | let (x, _, _, _) = let_rec_of_void_2 vh 42
+                        ^^^^^^^^^^^^^^^^^
+Error: Unbound value "let_rec_of_void_2"
 |}]
 [%%expect.warn {|
-Line 6, characters 10-12:
-6 |   let rec v1 = cons_r 1; v
+Line 8, characters 10-12:
+8 |   let rec v1 = cons_r 1; v
               ^^
 Warning 26 [unused-var]: unused variable "v1".
 
-Line 7, characters 6-8:
-7 |   and v2 = cons_r 2; v
+Line 9, characters 6-8:
+9 |   and v2 = cons_r 2; v
           ^^
 Warning 26 [unused-var]: unused variable "v2".
 
-Line 8, characters 6-8:
-8 |   and v3 = cons_r 3; v
-          ^^
+Line 10, characters 6-8:
+10 |   and v3 = cons_r 3; v
+           ^^
 Warning 26 [unused-var]: unused variable "v3".
 |}]
-
-let (x, _, _, _) = let_rec_of_void_2 vh 42
-[%%expect.error {|
-Line 1, characters 19-36:
-1 | let (x, _, _, _) = let_rec_of_void_2 vh 42
-                       ^^^^^^^^^^^^^^^^^
-Error: Unbound value "let_rec_of_void_2"
-|}]
-
-let () = assert (x = 42);;
-let () = assert (List.for_all2 (=) !r [3;2;1]);;
 [%%expect.type {|
+
+
 
 |}]
 (* CR layouts v5: This was the expected behavior before removing the handling of

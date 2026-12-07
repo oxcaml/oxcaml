@@ -10,6 +10,7 @@
 
 type ('a, 'b) evals = Persistent : ('a, 'a eval) evals
 [%%expect.type {|
+
 type ('a, 'b) evals = Persistent : ('a, 'a eval) evals
 |}]
 
@@ -21,10 +22,13 @@ end : sig
 end)
 let eval' x = eval Persistent x
 [%%expect.error {|
-Line 1, characters 14-18:
-1 | let eval' x = eval Persistent x
+Line 6, characters 14-18:
+6 | let eval' x = eval Persistent x
                   ^^^^
 Error: Unbound value "eval"
+|}]
+[%%expect.type {|
+
 |}]
 
 (*** Basics ***)
@@ -58,30 +62,31 @@ Error: Unbound value "eval"
 (** A simple example that also type-checks without explicit witnesses **)
 
 let f u v x y = if eval u x then eval v y else 0
-[%%expect.error {|
-Line 1, characters 19-23:
-1 | let f u v x y = if eval u x then eval v y else 0
-                       ^^^^
-Error: Unbound value "eval"
-|}]
 let g () = f Persistent Persistent <[true]> <[42]>
 [%%expect.error {|
-Line 1, characters 11-12:
-1 | let g () = f Persistent Persistent <[true]> <[42]>
+Line 3, characters 19-23:
+3 | let f u v x y = if eval u x then eval v y else 0
+                       ^^^^
+Error: Unbound value "eval"
+
+Line 4, characters 11-12:
+4 | let g () = f Persistent Persistent <[true]> <[42]>
                ^
 Error: Unbound value "f"
 |}]
+[%%expect.type {|
+
+|}]
 let f' x y = if eval' x then eval' y else 0
+let g' () = f' <[true]> <[42]>
 [%%expect.error {|
 Line 1, characters 16-21:
 1 | let f' x y = if eval' x then eval' y else 0
                     ^^^^^
 Error: Unbound value "eval'"
-|}]
-let g' () = f' <[true]> <[42]>
-[%%expect.error {|
-Line 1, characters 12-14:
-1 | let g' () = f' <[true]> <[42]>
+
+Line 2, characters 12-14:
+2 | let g' () = f' <[true]> <[42]>
                 ^^
 Error: Unbound value "f'"
 |}]
@@ -90,10 +95,13 @@ Error: Unbound value "f'"
 
 let f w xs e = eval w xs |> List.map e
 [%%expect.error {|
-Line 1, characters 15-19:
-1 | let f w xs e = eval w xs |> List.map e
+Line 3, characters 15-19:
+3 | let f w xs e = eval w xs |> List.map e
                    ^^^^
 Error: Unbound value "eval"
+|}]
+[%%expect.type {|
+
 |}]
 let g () =
   f Persistent

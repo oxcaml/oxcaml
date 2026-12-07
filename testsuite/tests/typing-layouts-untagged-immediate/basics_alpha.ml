@@ -24,6 +24,13 @@ let f1_1 (x : t_untagged_immediate) = x;;
 let f1_2 (x : 'a t_untagged_immediate_id) = x;;
 let f1_3 (x : int#) = x;;
 [%%expect.type {|
+
+type t_untagged_immediate : untagged_immediate
+type ('a : untagged_immediate) t_untagged_immediate_id = 'a
+val f1_1 : t_untagged_immediate -> t_untagged_immediate
+val f1_2 :
+  ('a : untagged_immediate).
+    'a t_untagged_immediate_id -> 'a t_untagged_immediate_id
 val f1_3 : int# -> int#
 |}];;
 
@@ -41,6 +48,10 @@ let f2_3 (x : int#) =
   let y = x in
   y;;
 [%%expect.type {|
+val f2_1 : t_untagged_immediate -> t_untagged_immediate
+val f2_2 :
+  ('a : untagged_immediate).
+    'a t_untagged_immediate_id -> 'a t_untagged_immediate_id
 val f2_3 : int# -> int#
 |}];;
 
@@ -155,6 +166,7 @@ type t5_5 = A of int * t_untagged_immediate
 type ('a : untagged_immediate) t5_7 = A of int
 type ('a : untagged_immediate) t5_8 = A of 'a;;
 [%%expect.type {|
+type ('a : untagged_immediate) t5_7 = A of int
 type ('a : untagged_immediate) t5_8 = A of 'a
 |}]
 
@@ -176,6 +188,7 @@ module type S6_1 = sig val x : t_untagged_immediate end
 
 let f6 (m : (module S6_1)) = let module M6 = (val m) in M6.x;;
 [%%expect.type {|
+module type S6_1 = sig val x : t_untagged_immediate end
 val f6 : (module S6_1) -> t_untagged_immediate
 |}];;
 
@@ -201,7 +214,7 @@ Line 1, characters 41-42:
 Error: The value "x" has type "t_untagged_immediate"
        but an expression was expected of type "('a : value_or_null)"
        The layout of t_untagged_immediate is untagged_immediate
-         because of the definition of t_untagged_immediate at line 1, characters 0-46.
+         because of the definition of t_untagged_immediate at line 11, characters 0-46.
        But the layout of t_untagged_immediate must be a value layout
          because it's the type of the field of a polymorphic variant.
 |}];;
@@ -215,7 +228,7 @@ Error: The value "x" has type
          "'a t_untagged_immediate_id" = "('a : untagged_immediate)"
        but an expression was expected of type "('b : value_or_null)"
        The layout of 'a t_untagged_immediate_id is untagged_immediate
-         because of the definition of t_untagged_immediate_id at line 1, characters 0-59.
+         because of the definition of t_untagged_immediate_id at line 12, characters 0-59.
        But the layout of 'a t_untagged_immediate_id must be a value layout
          because it's the type of the field of a polymorphic variant.
 |}];;
@@ -240,7 +253,7 @@ Line 1, characters 20-40:
                         ^^^^^^^^^^^^^^^^^^^^
 Error: Polymorphic variant constructor argument types must have layout value.
        The layout of "t_untagged_immediate" is untagged_immediate
-         because of the definition of t_untagged_immediate at line 1, characters 0-46.
+         because of the definition of t_untagged_immediate at line 11, characters 0-46.
        But the layout of "t_untagged_immediate" must be a value layout
          because it's the type of the field of a polymorphic variant.
 |}];;
@@ -266,6 +279,10 @@ let make_intu () : int# = assert false
 
 let id_value x = x;;
 [%%expect.type {|
+val make_t_untagged_immediate : unit -> t_untagged_immediate
+val make_t_untagged_immediate_id :
+  ('a : untagged_immediate). unit -> 'a t_untagged_immediate_id
+val make_intu : unit -> int#
 val id_value : ('a : untagged_immediate). 'a -> 'a
 |}];;
 
@@ -293,6 +310,12 @@ let f9_1 () = twice f1_1 (make_t_untagged_immediate ())
 let f9_2 () = twice f1_2 (make_t_untagged_immediate_id ())
 let f9_3 () = twice f1_3 (make_intu ());;
 [%%expect.type {|
+val twice :
+  ('a : untagged_immediate).
+    ('a t_untagged_immediate_id -> 'a t_untagged_immediate_id) ->
+    'a t_untagged_immediate_id -> 'a t_untagged_immediate_id
+val f9_1 : unit -> t_untagged_immediate t_untagged_immediate_id
+val f9_2 : ('a : untagged_immediate). unit -> 'a t_untagged_immediate_id
 val f9_3 : unit -> int# t_untagged_immediate_id
 |}];;
 
@@ -372,11 +395,14 @@ type t11_1 = ..
 
 type t11_1 += A of t_untagged_immediate;;
 [%%expect.error {|
-Line 1, characters 14-39:
-1 | type t11_1 += A of t_untagged_immediate;;
+Line 3, characters 14-39:
+3 | type t11_1 += A of t_untagged_immediate;;
                   ^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
+|}]
+[%%expect.type {|
+type t11_1 = ..
 |}]
 
 type t11_1 += B of int#;;
@@ -394,11 +420,15 @@ type 'a t11_2 += A of int
 
 type 'a t11_2 += B of 'a;;
 [%%expect.error {|
-Line 1, characters 17-24:
-1 | type 'a t11_2 += B of 'a;;
+Line 5, characters 17-24:
+5 | type 'a t11_2 += B of 'a;;
                      ^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
+|}]
+[%%expect.type {|
+type ('a : untagged_immediate) t11_2 = ..
+type 'a t11_2 += A of int
 |}]
 
 (* not allowed: extensible variant with unboxed field *)
@@ -422,7 +452,7 @@ Line 1, characters 15-39:
                    ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Object field types must have layout value.
        The layout of "t_untagged_immediate" is untagged_immediate
-         because of the definition of t_untagged_immediate at line 1, characters 0-46.
+         because of the definition of t_untagged_immediate at line 11, characters 0-46.
        But the layout of "t_untagged_immediate" must be a value layout
          because it's the type of an object field.
 |}];;
@@ -447,7 +477,7 @@ Line 1, characters 21-67:
 Error: The method "x" has type "t_untagged_immediate"
        but is expected to have type "('a : value)"
        The layout of t_untagged_immediate is untagged_immediate
-         because of the definition of t_untagged_immediate at line 1, characters 0-46.
+         because of the definition of t_untagged_immediate at line 11, characters 0-46.
        But the layout of t_untagged_immediate must be a value layout
          because it's the type of an object field.
 |}];;
@@ -464,7 +494,7 @@ Error: This type "('a : value)" should be an instance of type
        The layout of 'a is value
          because it's a type argument to a class constructor.
        But the layout of 'a must overlap with untagged_immediate
-         because of the definition of t_untagged_immediate_id at line 1, characters 0-59.
+         because of the definition of t_untagged_immediate_id at line 12, characters 0-59.
 |}];;
 
 class c12_5 = object val x : t_untagged_immediate = assert false end;;
@@ -474,7 +504,7 @@ Line 1, characters 25-26:
                              ^
 Error: Variables bound in a class must have layout value.
        The layout of x is untagged_immediate
-         because of the definition of t_untagged_immediate at line 1, characters 0-46.
+         because of the definition of t_untagged_immediate at line 11, characters 0-46.
        But the layout of x must be a value layout
          because it's the type of a class field.
 |}];;
@@ -515,7 +545,7 @@ Error: This type "('a : value)" should be an instance of type
        The layout of 'a is value
          because it's a type argument to a class constructor.
        But the layout of 'a must overlap with untagged_immediate
-         because of the definition of t_untagged_immediate_id at line 1, characters 0-59.
+         because of the definition of t_untagged_immediate_id at line 12, characters 0-59.
 |}];;
 
 (* Second, allowed uses: as method parameters / returns *)
@@ -529,6 +559,15 @@ class ['a] c12_12 = object
   method x : 'a -> t_untagged_immediate = assert false
 end;;
 [%%expect.type {|
+type t12_8 = < f : t_untagged_immediate -> t_untagged_immediate >
+val f12_9 : t12_8 -> t_untagged_immediate -> t_untagged_immediate
+val f12_10 :
+  < baz : t_untagged_immediate ->
+          t_untagged_immediate ->
+          t_untagged_immediate -> t_untagged_immediate;
+    .. > ->
+  t_untagged_immediate -> t_untagged_immediate
+class ['a] c12_11 : object method x : t_untagged_immediate -> 'a end
 class ['a] c12_12 : object method x : 'a -> t_untagged_immediate end
 |}];;
 
@@ -546,7 +585,7 @@ Line 3, characters 17-19:
 Error: The value "m1" has type "('a : value_or_null)"
        but an expression was expected of type "t_untagged_immediate"
        The layout of t_untagged_immediate is untagged_immediate
-         because of the definition of t_untagged_immediate at line 1, characters 0-46.
+         because of the definition of t_untagged_immediate at line 11, characters 0-46.
        But the layout of t_untagged_immediate must be a value layout
          because it's the type of a variable captured in an object.
 |}];;
@@ -563,7 +602,7 @@ Line 3, characters 17-19:
                      ^^
 Error: "m1" must have a type of layout value because it is captured by an object.
        The layout of t_untagged_immediate is untagged_immediate
-         because of the definition of t_untagged_immediate at line 1, characters 0-46.
+         because of the definition of t_untagged_immediate at line 11, characters 0-46.
        But the layout of t_untagged_immediate must be a value layout
          because it's the type of a variable captured in an object.
 |}];;
@@ -582,7 +621,7 @@ Line 1, characters 39-40:
 Error: The value "x" has type "t_untagged_immediate"
        but an expression was expected of type "('a : value_or_null)"
        The layout of t_untagged_immediate is untagged_immediate
-         because of the definition of t_untagged_immediate at line 1, characters 0-46.
+         because of the definition of t_untagged_immediate at line 11, characters 0-46.
        But the layout of t_untagged_immediate must be a value layout.
 |}];;
 
@@ -594,7 +633,7 @@ Line 1, characters 47-48:
 Error: The value "x" has type "t_untagged_immediate"
        but an expression was expected of type "('a : value_or_null)"
        The layout of t_untagged_immediate is untagged_immediate
-         because of the definition of t_untagged_immediate at line 1, characters 0-46.
+         because of the definition of t_untagged_immediate at line 11, characters 0-46.
        But the layout of t_untagged_immediate must be a value layout.
 |}];;
 
@@ -606,7 +645,7 @@ Line 1, characters 56-57:
 Error: The value "x" has type "t_untagged_immediate"
        but an expression was expected of type "('a : value_or_null)"
        The layout of t_untagged_immediate is untagged_immediate
-         because of the definition of t_untagged_immediate at line 1, characters 0-46.
+         because of the definition of t_untagged_immediate at line 11, characters 0-46.
        But the layout of t_untagged_immediate must be a value layout.
 |}];;
 
@@ -618,6 +657,6 @@ Line 1, characters 52-53:
 Error: The value "x" has type "t_untagged_immediate"
        but an expression was expected of type "('a : value)"
        The layout of t_untagged_immediate is untagged_immediate
-         because of the definition of t_untagged_immediate at line 1, characters 0-46.
+         because of the definition of t_untagged_immediate at line 11, characters 0-46.
        But the layout of t_untagged_immediate must be a value layout.
 |}];;

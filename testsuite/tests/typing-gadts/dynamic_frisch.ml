@@ -221,36 +221,6 @@ and (_,_) ty_sel =           (* selector from a list of types *)
 and (_,_) ty_case =          (* type a sum case *)
   | TCarg : ('b,'a) ty_sel * ('a,'e) ty -> ('e,'b) ty_case
   | TCnoarg : ('b,noarg) ty_sel -> ('e,'b) ty_case
-[%%expect.error {|
-Lines 1-30, characters 0-50:
- 1 | type (_,_) ty =
- 2 |   | Int: (int,_) ty
- 3 |   | String: (string,_) ty
- 4 |   | List: ('a,'e) ty -> ('a list, 'e) ty
- 5 |   | Option: ('a,'e) ty -> ('a option, 'e) ty
-...
-27 |
-28 | and (_,_) ty_case =          (* type a sum case *)
-29 |   | TCarg : ('b,'a) ty_sel * ('a,'e) ty -> ('e,'b) ty_case
-30 |   | TCnoarg : ('b,noarg) ty_sel -> ('e,'b) ty_case
-Error: Illegal shadowing of included type "ty/2" by "ty/3".
-Lines 1-25, characters 0-3:
- 1 | type 'a ty =
- 2 |   | Int: int ty
- 3 |   | String: string ty
- 4 |   | List: 'a ty -> 'a list ty
- 5 |   | Pair: ('a ty * 'b ty) -> ('a * 'b) ty
-...
-22 |    field_type: 'b ty;
-23 |    get: ('a -> 'b);
-24 |    set: ('builder -> 'b -> unit);
-25 |   }
-  Type "ty/2" came from this include.
-Line 1, characters 4-13:
-1 | let my_record =
-        ^^^^^^^^^
-  The value "my_record" has no valid type if "ty/2" is shadowed.
-|}]
 ;;
 
 type _ ty_env =              (* type variable substitution *)
@@ -270,6 +240,36 @@ let rec eq_sel : type a b c. (a,b) ty_sel -> (a,c) ty_sel -> (b,c) eq option =
         (match eq_sel s1 s2 with None -> None | Some Eq -> Some Eq)
     | _ -> None
 ;;
+[%%expect.error {|
+Lines 191-220, characters 0-50:
+191 | type (_,_) ty =
+192 |   | Int: (int,_) ty
+193 |   | String: (string,_) ty
+194 |   | List: ('a,'e) ty -> ('a list, 'e) ty
+195 |   | Option: ('a,'e) ty -> ('a option, 'e) ty
+...
+217 |
+218 | and (_,_) ty_case =          (* type a sum case *)
+219 |   | TCarg : ('b,'a) ty_sel * ('a,'e) ty -> ('e,'b) ty_case
+220 |   | TCnoarg : ('b,noarg) ty_sel -> ('e,'b) ty_case
+Error: Illegal shadowing of included type "ty/2" by "ty/3".
+Lines 110-134, characters 0-3:
+110 | type 'a ty =
+111 |   | Int: int ty
+112 |   | String: string ty
+113 |   | List: 'a ty -> 'a list ty
+114 |   | Pair: ('a ty * 'b ty) -> ('a * 'b) ty
+...
+131 |    field_type: 'b ty;
+132 |    get: ('a -> 'b);
+133 |    set: ('builder -> 'b -> unit);
+134 |   }
+  Type "ty/2" came from this include.
+Line 166, characters 4-13:
+166 | let my_record =
+          ^^^^^^^^^
+  The value "my_record" has no valid type if "ty/2" is shadowed.
+|}];;
 
 (* Auxiliary function to get the type of a case from its selector *)
 let rec get_case : type a b e.
@@ -445,9 +445,9 @@ let ty_list : type a e. (a,e) ty -> (a vlist,e) ty = fun t ->
     | "Cons", Some (Tdyn (Pair (_, Var), (p : a * a vlist))) -> `Cons p)))
 ;;
 [%%expect.error {|
-Line 7, characters 41-58:
-7 |     | "Cons", Some (Tdyn (Pair (_, Var), (p : a * a vlist))) -> `Cons p)))
-                                             ^^^^^^^^^^^^^^^^^
+Line 171, characters 41-58:
+171 |     | "Cons", Some (Tdyn (Pair (_, Var), (p : a * a vlist))) -> `Cons p)))
+                                               ^^^^^^^^^^^^^^^^^
 Error: This pattern matches values of type "a * a vlist"
        but a pattern was expected which matches values of type "$a" = "$0 * $1"
        Type "a" is not compatible with type "$0"

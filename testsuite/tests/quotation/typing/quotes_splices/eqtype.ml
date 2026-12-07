@@ -14,6 +14,7 @@ end = struct
   type 'a t = <[$('a) -> $('a)]> expr
 end
 [%%expect.type {|
+
 module M : sig type 'a t = <[$('a) -> $('a)]> expr end
 |}]
 

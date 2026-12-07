@@ -6,6 +6,7 @@
 
 type ('a : value) t : value_or_null = 'a or_null [@@or_null_reexport]
 [%%expect.type {|
+
 type 'a t = 'a or_null = Null | This of 'a [@@or_null_reexport]
 |}]
 
@@ -116,7 +117,7 @@ Error: This constructor has type "'a t" = "'a or_null"
        The layout of 'a t is value_or_null
          because it is the primitive type or_null.
        But the layout of 'a t must be a sublayout of value
-         because of the definition of t at line 1, characters 0-69.
+         because of the definition of t at line 3, characters 0-69.
 |}]
 
 let should_also_fail = This Null
@@ -129,7 +130,7 @@ Error: The constructor "Null" has type "'a t" = "'a or_null"
        The layout of 'a t is value_or_null
          because it is the primitive type or_null.
        But the layout of 'a t must be a sublayout of value
-         because of the definition of t at line 1, characters 0-69.
+         because of the definition of t at line 3, characters 0-69.
 |}]
 
 let mk' n = `Foo (This n)
@@ -383,7 +384,7 @@ Error: This expression has type "unboxed_rec"
        The layout of unboxed_rec is value_or_null
          because of the definition of unboxed_rec at line 1, characters 0-54.
        But the layout of unboxed_rec must be a sublayout of value
-         because of the definition of t at line 1, characters 0-69.
+         because of the definition of t at line 3, characters 0-69.
 |}]
 
 let should_fail_unboxed_var = This (Wrap Null)
@@ -396,7 +397,7 @@ Error: This constructor has type "unboxed_var"
        The layout of unboxed_var is value_or_null
          because of the definition of unboxed_var at line 1, characters 0-50.
        But the layout of unboxed_var must be a sublayout of value
-         because of the definition of t at line 1, characters 0-69.
+         because of the definition of t at line 3, characters 0-69.
 |}]
 
 let should_fail_unboxed_gadt = This (Gadt Null)
@@ -409,7 +410,7 @@ Error: This constructor has type "('a, 'a or_null) gadt"
        The layout of ('a, 'a or_null) gadt is value_or_null
          because of the definition of gadt at line 1, characters 0-89.
        But the layout of ('a, 'a or_null) gadt must be a sublayout of value
-         because of the definition of t at line 1, characters 0-69.
+         because of the definition of t at line 3, characters 0-69.
 |}]
 
 type t : immediate_or_null & immediate = #(int or_null * int)

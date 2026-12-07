@@ -6,6 +6,8 @@
 module A = struct type t end
 module B = A
 [%%expect.type {|
+
+module A : sig type t end
 module B = A
 |}]
 
@@ -17,6 +19,7 @@ type u = B.t
 module F (X : sig type t end) = X
 module F' = F
 [%%expect.type {|
+module F : functor (X : sig type t end) -> sig type t = X.t end
 module F' = F
 |}]
 
@@ -50,5 +53,7 @@ module M = struct type t let x = 1 end
 module N : sig type t end = M
 module O = N
 [%%expect.type {|
+module M : sig type t val x : int end
+module N : sig type t end
 module O = N
 |}]

@@ -6,6 +6,7 @@
 
 type ('a : any, 'b : any) t = Nope | Yeah of { fst : 'a; snd : 'b }
 [%%expect.type {|
+
 type ('a : any, 'b : any) t = Nope | Yeah of { fst : 'a; snd : 'b; }
 |}]
 
@@ -149,6 +150,10 @@ let test =
   |> map_unboxed_pair ~f:(fun #(a, b) -> #(a + 1, b + 2))
   |> box_all
 [%%expect.type {|
+type ('a : any) any_list = Nil | Cons of { head : 'a; tail : 'a any_list; }
+val map_unboxed_pair :
+  #('a * 'b) any_list -> f:(#('a * 'b) -> #('c * 'd)) -> #('c * 'd) any_list
+val box_all : #('a * 'b) any_list -> ('a * 'b) any_list
 val test : (int * int) any_list
 |}]
 

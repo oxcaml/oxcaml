@@ -16,11 +16,11 @@ end = struct
   let f _ = ()
 end
 [%%expect.error {|
-Lines 4-7, characters 6-3:
-4 | ......struct
-5 |   type _ t
-6 |   let f _ = ()
-7 | end
+Lines 11-14, characters 6-3:
+11 | ......struct
+12 |   type _ t
+13 |   let f _ = ()
+14 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type _ t val f : 'a -> unit end
@@ -31,4 +31,9 @@ Error: Signature mismatch:
        is not included in
          type (_, _) t
        They have different arities.
+|}]
+[%%expect.type {|
+
+
+
 |}]

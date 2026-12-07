@@ -25,6 +25,7 @@ end = struct
 end
 ;;
 [%%expect.type {|
+
 module Foo :
   sig
     type t

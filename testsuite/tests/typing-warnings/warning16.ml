@@ -4,12 +4,13 @@
 [@@@oxpect.stop_after "typing"]
 let foo ?x = ()
 [%%expect.warn {|
-Line 1, characters 9-10:
-1 | let foo ?x = ()
+Line 2, characters 9-10:
+2 | let foo ?x = ()
              ^
 Warning 16 [unerasable-optional-argument]: this optional argument cannot be erased.
 |}]
 [%%expect.type {|
+
 val foo : ('a : any). ?x:'a -> unit
 |}]
 

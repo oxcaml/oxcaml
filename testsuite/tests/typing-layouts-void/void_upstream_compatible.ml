@@ -8,6 +8,8 @@ type t : void
 
 external void_id : t -> t = "%identity"
 [%%expect.type {|
+
+type t : void
 external void_id : t -> t = "%identity"
 |}]
 
@@ -24,5 +26,6 @@ Error: Don't know how to unbox this type.
 external[@layout_poly] poly_id : ('a : any). 'a -> 'a = "%identity"
 let void_id (x : t) = poly_id x
 [%%expect.type {|
+external poly_id : ('a : any). 'a -> 'a = "%identity" [@@layout_poly]
 val void_id : t -> t
 |}]

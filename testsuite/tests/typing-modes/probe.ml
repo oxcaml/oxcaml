@@ -8,5 +8,6 @@
 let f (x @ local nonportable once) =
     [%probe "a" (let _ = x in ())]
 [%%expect.type {|
+
 val f : 'a @ local once -> unit
 |}]

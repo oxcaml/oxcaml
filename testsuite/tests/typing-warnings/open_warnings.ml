@@ -8,17 +8,18 @@ module T1 : sig end = struct
   open M  (* unused open *)
 end;;
 [%%expect.warn {|
-Line 2, characters 20-26:
-2 |   module M = struct type t end  (* unused type t *)
+Line 3, characters 20-26:
+3 |   module M = struct type t end  (* unused type t *)
                         ^^^^^^
 Warning 34 [unused-type-declaration]: unused type "t".
 
-Line 3, characters 2-8:
-3 |   open M  (* unused open *)
+Line 4, characters 2-8:
+4 |   open M  (* unused open *)
       ^^^^^^
 Warning 33 [unused-open]: unused open "M".
 |}]
 [%%expect.type {|
+
 module T1 : sig end
 |}]
 

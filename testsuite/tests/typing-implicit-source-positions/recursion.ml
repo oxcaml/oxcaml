@@ -10,6 +10,7 @@ type t = {
   pos_cnum : int;
 }
 [%%expect.type {|
+
 type t = {
   pos_fname : string;
   pos_lnum : int;

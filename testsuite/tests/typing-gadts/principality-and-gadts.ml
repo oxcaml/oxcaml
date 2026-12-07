@@ -11,8 +11,8 @@ type dyn = Sigma : 'a t * 'a -> dyn;;;;
 
 let f = function Sigma (M, A) -> ();;
 [%%expect.warn {|
-Line 1, characters 8-35:
-1 | let f = function Sigma (M, A) -> ();;
+Line 9, characters 8-35:
+9 | let f = function Sigma (M, A) -> ();;
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Sigma (M, B)"
@@ -45,9 +45,9 @@ let f (type a) t (x : a) =
   ignore  (t : a t)
 ;;
 [%%expect.error {|
-Line 4, characters 4-11:
-4 |   | BoolLit, b -> 1
-        ^^^^^^^
+Line 23, characters 4-11:
+23 |   | BoolLit, b -> 1
+         ^^^^^^^
 Error: This pattern matches values of type "bool t"
        but a pattern was expected which matches values of type "int t"
        Type "bool" is not compatible with type "int"
@@ -88,9 +88,9 @@ let f1 t1 =
   | AB -> true
   | MAB -> false;;
 [%%expect.error {|
-Line 3, characters 4-6:
-3 |   | AB -> true
-        ^^
+Line 15, characters 4-6:
+15 |   | AB -> true
+         ^^
 Error: Unbound constructor "AB"
 |}]
 
@@ -144,17 +144,17 @@ type _ gadt = F : Foo.t gadt
 
 type  'a t = { a: 'a; b: 'a gadt } ;;
 [%%expect.error {|
-Line 1, characters 0-34:
-1 | type  'a t = { a: 'a; b: 'a gadt } ;;
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 21, characters 0-34:
+21 | type  'a t = { a: 'a; b: 'a gadt } ;;
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Illegal shadowing of included type "t/2" by "t/3".
 Line 1, characters 0-44:
 1 | type _ t = IntLit : int t | BoolLit : bool t;;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   Type "t/2" came from this include.
-Line 1, characters 4-5:
-1 | let f (type a) t (x : a) =
-        ^
+Line 12, characters 4-5:
+12 | let f (type a) t (x : a) =
+         ^
   The value "f" has no valid type if "t/2" is shadowed.
 |}]
 
@@ -168,8 +168,8 @@ let () =
   | [ { b = F; _ } ; { a = 3; _ }] -> ()
   | _ -> ();;
 [%%expect.error {|
-Line 3, characters 27-28:
-3 |   | [ { b = F; _ } ; { a = 3; _ }] -> ()
+Line 8, characters 27-28:
+8 |   | [ { b = F; _ } ; { a = 3; _ }] -> ()
                                ^
 Error: This pattern matches values of type "int"
        but a pattern was expected which matches values of type "Foo.t"
@@ -233,9 +233,9 @@ let foo x =
   | { x = (x : N.t); eq = Refl3 } -> x
 ;;
 [%%expect.error {|
-Line 3, characters 4-33:
-3 |   | { x = (x : N.t); eq = Refl3 } -> x
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 56, characters 4-33:
+56 |   | { x = (x : N.t); eq = Refl3 } -> x
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This pattern matches values of type "N.t foo"
        but a pattern was expected which matches values of type "'a"
        This instance of "M.t" is ambiguous:

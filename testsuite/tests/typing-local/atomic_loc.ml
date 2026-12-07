@@ -5,6 +5,7 @@
 
 type 'a atomic = { mutable contents : 'a [@atomic] }
 [%%expect.type {|
+
 type 'a atomic = { mutable contents : 'a [@atomic]; }
 |}]
 

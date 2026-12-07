@@ -13,12 +13,16 @@ end
 
 let f (module M : S) = ((fun z -> z) : _ M.u);;
 [%%expect.error {|
-Line 1, characters 23-45:
-1 | let f (module M : S) = ((fun z -> z) : _ M.u);;
-                           ^^^^^^^^^^^^^^^^^^^^^^
+Line 11, characters 23-45:
+11 | let f (module M : S) = ((fun z -> z) : _ M.u);;
+                            ^^^^^^^^^^^^^^^^^^^^^^
 Error: This expression has type "M.t -> M.t"
        but an expression was expected of type "'a"
        The type constructor "M.t" would escape its scope
+|}]
+[%%expect.type {|
+
+module type S = sig type t type _ u = t -> t end
 |}];;
 
 let f (module M : S) y = ((fun z -> z) : _ M.u);;

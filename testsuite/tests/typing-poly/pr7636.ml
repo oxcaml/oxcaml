@@ -13,6 +13,7 @@ module M = struct
     { f }
 end
 [%%expect.type {|
+
 module M :
   sig
     type ('a, 'b) elt = 'a
@@ -33,5 +34,6 @@ module M' :
 type 'a t = int
 let test : 'a. int -> 'a t = fun i -> i;;
 [%%expect.type {|
+type 'a t = int
 val test : int -> int
 |}]

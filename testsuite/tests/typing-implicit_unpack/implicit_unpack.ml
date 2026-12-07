@@ -36,9 +36,9 @@ let f (module M : S with type t = int) = M.x;;;;
 
 let f (module M : S with type t = 'a) = M.x;; (* Error *)
 [%%expect.error {|
-Line 1, characters 14-15:
-1 | let f (module M : S with type t = 'a) = M.x;; (* Error *)
-                  ^
+Line 34, characters 14-15:
+34 | let f (module M : S with type t = 'a) = M.x;; (* Error *)
+                   ^
 Error: The type of this packed module contains variables:
        "(module S with type t = 'a)"
 |}];;
@@ -54,9 +54,9 @@ type 'a s = {s: (module S with type t = 'a)};;;;
 
 let f {s=(module M)} = M.x;; (* Error *)
 [%%expect.error {|
-Line 1, characters 9-19:
-1 | let f {s=(module M)} = M.x;; (* Error *)
-             ^^^^^^^^^^
+Line 10, characters 9-19:
+10 | let f {s=(module M)} = M.x;; (* Error *)
+              ^^^^^^^^^^
 Error: The type of this packed module contains variables:
        "(module S with type t = 'a)"
 |}];;
@@ -75,9 +75,9 @@ let f (module M : S) y (module N : S) = M.x + y + N.x;;;;
 
 let m = (module struct let x = 3 end);; (* Error *)
 [%%expect.error {|
-Line 1, characters 8-37:
-1 | let m = (module struct let x = 3 end);; (* Error *)
-            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 13, characters 8-37:
+13 | let m = (module struct let x = 3 end);; (* Error *)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The signature for this packaged module couldn't be inferred.
 |}];;
 
@@ -92,9 +92,9 @@ let (module M) = m in M.x;;;;
 
 let (module M) = m;; (* Error: only allowed in [let .. in] *)
 [%%expect.error {|
-Line 1, characters 4-14:
-1 | let (module M) = m;; (* Error: only allowed in [let .. in] *)
-        ^^^^^^^^^^
+Line 10, characters 4-14:
+10 | let (module M) = m;; (* Error: only allowed in [let .. in] *)
+         ^^^^^^^^^^
 Error: Modules are not allowed in this pattern.
 |}];;
 
@@ -120,24 +120,24 @@ in M.f 3;;;;
 (* Subtyping *)
 
 module type S = sig type t type u val x : t * u end
+
+let f (l : (module S with type t = int and type u = bool) list) =
+  (l :> (module S with type u = bool) list)
+;;
 [%%expect.error {|
-Line 1, characters 0-51:
-1 | module type S = sig type t type u val x : t * u end
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 14, characters 0-51:
+14 | module type S = sig type t type u val x : t * u end
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Illegal shadowing of included module type "S/2" by "S/3".
-Line 1, characters 0-35:
-1 | module type S = sig val x : int end;;;;
+Line 9, characters 0-35:
+9 | module type S = sig val x : int end;;;;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   Module type "S/2" came from this include.
 Line 1, characters 4-5:
 1 | let m = (module struct let x = 3 end : S);;;;
         ^
   The value "m" has no valid type if "S/2" is shadowed.
-|}]
-
-let f (l : (module S with type t = int and type u = bool) list) =
-  (l :> (module S with type u = bool) list)
-;;
+|}];;
 
 (* GADTs from the manual *)
 (* the only modification is in to_string *)
@@ -194,9 +194,9 @@ let rec to_string: 'a. 'a Typ.typ -> 'a -> string =
         Printf.sprintf "(%s,%s)" (to_string P.t1 x1) (to_string P.t2 x2)
 ;;
 [%%expect.error {|
-Line 3, characters 17-20:
-3 |     match (t : s typ) with
-                     ^^^
+Line 45, characters 17-20:
+45 |     match (t : s typ) with
+                      ^^^
 Error: Unbound type constructor "typ"
 |}];;
 
@@ -258,9 +258,9 @@ let x =
   (module struct type elt = A type t = elt list end : S with type t = _ list)
 ;;
 [%%expect.error {|
-Line 2, characters 10-51:
-2 |   (module struct type elt = A type t = elt list end : S with type t = _ list)
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 55, characters 10-51:
+55 |   (module struct type elt = A type t = elt list end : S with type t = _ list)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The type "t" in this module cannot be exported.
        Its type contains local dependencies: "elt list"
 |}];;
@@ -271,8 +271,8 @@ let x : 'a s = (module struct type t = int end);;;;
 
 let x : 'a s = (module struct type t = A end);;
 [%%expect.error {|
-Line 1, characters 23-44:
-1 | let x : 'a s = (module struct type t = A end);;
+Line 5, characters 23-44:
+5 | let x : 'a s = (module struct type t = A end);;
                            ^^^^^^^^^^^^^^^^^^^^^
 Error: The type "t" in this module cannot be exported.
        Its type contains local dependencies: "t"

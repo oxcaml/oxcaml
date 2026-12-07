@@ -12,6 +12,8 @@
 type t = int16#;;
 let f (_ : int16#) = ();;
 [%%expect.type {|
+
+type t = int16#
 val f : int16# -> unit
 |}];;
 
@@ -186,6 +188,9 @@ let f (_ : int16 #c) = ();;
 type 'a t = C of (int16 #c as 'a);;
 type t = C : int16 #c -> t;;
 [%%expect.type {|
+type 'a t = 'a constraint 'a = int16 #c
+val f : int16 #c -> unit
+type 'a t = C of 'a constraint 'a = int16 #c
 type t = C : int16 #c -> t
 |}];;
 
@@ -219,6 +224,9 @@ let f (_ : int16 # c) = ();;
 type 'a t = C of (int16 # c as 'a);;
 type t = C : int16 # c -> t;;
 [%%expect.type {|
+type 'a t = 'a constraint 'a = int16 #c
+val f : int16 #c -> unit
+type 'a t = C of 'a constraint 'a = int16 #c
 type t = C : int16 #c -> t
 |}];;
 

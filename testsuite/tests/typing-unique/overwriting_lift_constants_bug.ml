@@ -60,15 +60,28 @@ let () =
   let z = Float_u.to_float (fst (ufconstant_lift true).xy) in
   Printf.printf "%f %f %f\n" x y z
 [%%expect.error {|
-Line 10, characters 10-17:
-10 |   let x = Float_u.to_float (mconstant_lift true).x in
+Line 45, characters 10-17:
+45 |   let x = Float_u.to_float (mconstant_lift true).x in
                ^^^^^^^
 Error: Unbound module "Float_u"
 Hint:    Did you mean "Float"?
 |}]
 [%%expect.warn {|
-Line 10, characters 6-7:
-10 |   let x = Float_u.to_float (mconstant_lift true).x in
+Line 45, characters 6-7:
+45 |   let x = Float_u.to_float (mconstant_lift true).x in
            ^
 Warning 26 [unused-var]: unused variable "x".
+|}]
+[%%expect.type {|
+
+type point = { dim : int; x : float; y : float; z : float; }
+val constant_lift : bool -> point
+type fpoint = { x : float; y : float; z : float; }
+val fconstant_lift : bool -> fpoint
+type mpoint = { dim : int option; x : float#; y : float#; z : float#; }
+val mconstant_lift : bool -> mpoint
+type ufpoint = { x : float#; y : float#; z : float#; }
+val ufconstant_lift : bool -> ufpoint @@ stateless
+type utpoint = { xy : #(float * float); z : float; }
+val ufconstant_lift : bool -> utpoint
 |}]

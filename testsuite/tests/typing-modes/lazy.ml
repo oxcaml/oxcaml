@@ -5,6 +5,7 @@
 
 let use_portable : 'a @ portable -> unit = fun _ -> ()
 [%%expect.type {|
+
 val use_portable : 'a @ portable -> unit
 |}]
 
@@ -233,6 +234,7 @@ Error: This value is "corrupted"
 let use_unique (_ @ unique) = ()
 let use_many (_ @ many) = ()
 [%%expect.type {|
+val use_unique : 'a @ unique -> unit
 val use_many : 'a -> unit
 |}]
 

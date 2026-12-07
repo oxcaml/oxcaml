@@ -8,10 +8,10 @@ module A1 : sig type t : value end = struct
   type t : value_or_null
 end
 [%%expect.error {|
-Lines 1-3, characters 37-3:
-1 | .....................................struct
-2 |   type t : value_or_null
-3 | end
+Lines 3-5, characters 37-3:
+3 | .....................................struct
+4 |   type t : value_or_null
+5 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t : value_or_null end
@@ -22,9 +22,12 @@ Error: Signature mismatch:
        is not included in
          type t
        The layout of the first is value_or_null
-         because of the definition of t at line 2, characters 2-24.
+         because of the definition of t at line 4, characters 2-24.
        But the layout of the first must be a sublayout of value
-         because of the definition of t at line 1, characters 16-30.
+         because of the definition of t at line 3, characters 16-30.
+|}]
+[%%expect.type {|
+
 |}]
 
 module A2 : sig type t : any mod separable end = struct

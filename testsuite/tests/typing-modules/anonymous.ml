@@ -6,6 +6,7 @@
 module _ = struct end;;
 [%%expect.type {|
 
+
 |}];;
 
 module rec A : sig

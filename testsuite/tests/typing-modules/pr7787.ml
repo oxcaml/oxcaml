@@ -20,6 +20,10 @@ module T = struct
   end
 end;;
 [%%expect.type {|
+
+module O :
+  functor (T : sig module N : sig val foo : int -> int end end) ->
+    sig val go : unit -> int end
 module T : sig module N : sig val foo : int -> int end end
 |}]
 

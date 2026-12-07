@@ -11,6 +11,11 @@ let ifarray : float iarray = [|1.5;2.5;3.5;4.5;5.5|];;
 let marray  : int   array = [|1;2;3;4;5|];;
 let mfarray : float array = [|1.5;2.5;3.5;4.5;5.5|];;
 [%%expect.type {|
+
+
+val iarray : int iarray
+val ifarray : float iarray
+val marray : int array
 val mfarray : float array
 |}];;
 
@@ -23,6 +28,7 @@ match iarray with
 | _             -> "who knows?"
 ;;
 [%%expect.type {|
+
 
 |}];;
 

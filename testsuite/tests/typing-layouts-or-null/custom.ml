@@ -9,6 +9,7 @@ type ('a : value) t : value_or_null =
   | Yep of 'a
 [@@or_null]
 [%%expect.type {|
+
 type 'a t = Nope | Yep of 'a [@@or_null]
 |}]
 
@@ -79,6 +80,7 @@ val is_nope : 'a flipped -> bool
 let none = Nope_last
 let some = Yep_first 5
 [%%expect.type {|
+val none : 'a flipped
 val some : int flipped
 |}]
 
@@ -90,9 +92,9 @@ Line 1, characters 14-21:
 Error: This constructor has type "'a t" but an expression was expected of type
          "('b : value)"
        The layout of 'a t is value_or_null
-         because of the definition of t at lines 1-4, characters 0-11.
+         because of the definition of t at lines 3-6, characters 0-11.
        But the layout of 'a t must be a sublayout of value
-         because of the definition of t at lines 1-4, characters 0-11.
+         because of the definition of t at lines 3-6, characters 0-11.
 |}]
 
 type t_non_float : value mod non_float
@@ -102,6 +104,10 @@ type ('a : value_or_null mod non_float) accepts_nonfloat
 type succeeds = t_non_float t accepts_sep
 type succeeds = t_non_float t accepts_nonfloat
 [%%expect.type {|
+type t_non_float : value non_float
+type ('a : any separable) accepts_sep
+type ('a : value_or_null non_float) accepts_nonfloat
+type succeeds = t_non_float t accepts_sep
 type succeeds = t_non_float t accepts_nonfloat
 |}]
 
@@ -112,9 +118,9 @@ Line 1, characters 13-20:
                  ^^^^^^^
 Error: This type "float t" should be an instance of type "('a : any separable)"
        The layout of float t is value_or_null
-         because of the definition of t at lines 1-4, characters 0-11.
+         because of the definition of t at lines 3-6, characters 0-11.
        But the layout of float t must be a sublayout of any separable
-         because of the definition of accepts_sep at line 1, characters 0-41.
+         because of the definition of accepts_sep at line 2, characters 0-41.
 |}]
 
 type fails = float t accepts_nonfloat
@@ -125,10 +131,10 @@ Line 1, characters 13-20:
 Error: This type "float t" should be an instance of type
          "('a : value_or_null non_float)"
        The layout of float t is value_or_null
-         because of the definition of t at lines 1-4, characters 0-11.
+         because of the definition of t at lines 3-6, characters 0-11.
        But the layout of float t must be a sublayout of
            value_or_null non_float
-         because of the definition of accepts_nonfloat at line 1, characters 0-56.
+         because of the definition of accepts_nonfloat at line 3, characters 0-56.
 |}]
 
 type int_t = int t
@@ -137,6 +143,7 @@ module type S = sig
   type t : any mod separable
 end
 [%%expect.type {|
+type int_t = int t
 module type S = sig type t : any separable end
 |}]
 
@@ -195,6 +202,7 @@ type no_param_nonfloat = A_nonfloat | B_nonfloat of t_non_float [@@or_null]
 type succeeds_sep = no_param_nonfloat accepts_sep
 type succeeds_nonfloat = no_param_nonfloat accepts_nonfloat
 [%%expect.type {|
+type succeeds_sep = no_param_nonfloat accepts_sep
 type succeeds_nonfloat = no_param_nonfloat accepts_nonfloat
 |}]
 
@@ -216,7 +224,7 @@ Error: This type "float_payload" should be an instance of type
        The layout of float_payload is value_or_null
          because of the definition of float_payload at lines 1-4, characters 0-11.
        But the layout of float_payload must be a sublayout of any separable
-         because of the definition of accepts_sep at line 1, characters 0-41.
+         because of the definition of accepts_sep at line 2, characters 0-41.
 |}]
 
 type float_payload_fails_nonfloat = float_payload accepts_nonfloat
@@ -230,12 +238,13 @@ Error: This type "float_payload" should be an instance of type
          because of the definition of float_payload at lines 1-4, characters 0-11.
        But the layout of float_payload must be a sublayout of
            value_or_null non_float
-         because of the definition of accepts_nonfloat at line 1, characters 0-56.
+         because of the definition of accepts_nonfloat at line 3, characters 0-56.
 |}]
 
 type void : void mod everything
 external void : unit -> void = "%unbox_unit"
 [%%expect.type {|
+type void : void mod everything
 external void : unit -> void = "%unbox_unit"
 |}]
 
@@ -260,6 +269,7 @@ type void_null_flipped =
 type void_null_succeeds_sep = void_null accepts_sep
 type void_null_succeeds_nonfloat = void_null accepts_nonfloat
 [%%expect.type {|
+type void_null_succeeds_sep = void_null accepts_sep
 type void_null_succeeds_nonfloat = void_null accepts_nonfloat
 |}]
 
@@ -287,7 +297,7 @@ Error: This type "void_null_float" should be an instance of type
        The layout of void_null_float is value_or_null
          because of the definition of void_null_float at lines 1-4, characters 0-11.
        But the layout of void_null_float must be a sublayout of any separable
-         because of the definition of accepts_sep at line 1, characters 0-41.
+         because of the definition of accepts_sep at line 2, characters 0-41.
 |}]
 
 type void_null_float_fails_nonfloat = void_null_float accepts_nonfloat
@@ -301,12 +311,13 @@ Error: This type "void_null_float" should be an instance of type
          because of the definition of void_null_float at lines 1-4, characters 0-11.
        But the layout of void_null_float must be a sublayout of
            value_or_null non_float
-         because of the definition of accepts_nonfloat at line 1, characters 0-56.
+         because of the definition of accepts_nonfloat at line 3, characters 0-56.
 |}]
 
 type void_alias = void
 type 'a void_param : void
 [%%expect.type {|
+type void_alias = void
 type 'a void_param : void
 |}]
 
@@ -320,6 +331,9 @@ type 'a void_param_null =
   | This_void_param of int
 [@@or_null]
 [%%expect.type {|
+type void_alias_null =
+    Null_void_alias of void_alias
+  | This_void_alias of string [@@or_null]
 type 'a void_param_null =
     Null_void_param of 'a void_param
   | This_void_param of int [@@or_null]
@@ -354,6 +368,14 @@ and recursive_payload_null =
   | This_recursive_payload of recursive_payload
 [@@or_null]
 [%%expect.type {|
+type recursive_void_null =
+    Null_recursive_void of recursive_void
+  | This_recursive_void of int [@@or_null]
+and recursive_void : void mod everything
+type recursive_void_alias = void
+and recursive_void_alias_null =
+    Null_recursive_void_alias of recursive_void_alias
+  | This_recursive_void_alias of int [@@or_null]
 type recursive_payload = int
 and recursive_payload_null =
     Null_recursive_payload
@@ -404,14 +426,20 @@ type noncrossing_void_null : value_or_null mod portable =
   | This_noncrossing_void of int
 [@@or_null]
 [%%expect.error {|
-Lines 1-4, characters 0-11:
-1 | type noncrossing_void_null : value_or_null mod portable =
-2 |   | Null_noncrossing_void of nonportable_void
-3 |   | This_noncrossing_void of int
-4 | [@@or_null]
+Lines 8-11, characters 0-11:
+ 8 | type noncrossing_void_null : value_or_null mod portable =
+ 9 |   | Null_noncrossing_void of nonportable_void
+10 |   | This_noncrossing_void of int
+11 | [@@or_null]
 Error: This type definition does not satisfy its kind annotation
          value_or_null mod portable,
        because nonportable_void is not mod portable.
+|}]
+[%%expect.type {|
+type nonportable_void : void
+type crossing_void_null =
+    Null_crossing_void of void
+  | This_crossing_void of int [@@or_null]
 |}]
 
 type two_nullary =
@@ -582,6 +610,8 @@ type 'a sub_top : value_or_null = 'a plain
 
 type 'a sub_portable : value_or_null mod portable with 'a = 'a plain
 [%%expect.type {|
+type 'a plain = Plain_some of 'a | Plain_none [@@or_null]
+type 'a sub_top = 'a plain
 type 'a sub_portable = 'a plain
 |}]
 
@@ -618,6 +648,7 @@ type mono = Mono_none | Mono_some of int [@@or_null]
 
 let cross_mono (x : mono @ contended) = (x : _ @ uncontended)
 [%%expect.type {|
+type mono = Mono_none | Mono_some of int [@@or_null]
 val cross_mono : mono @ contended -> mono
 |}]
 
@@ -627,10 +658,13 @@ type mono_ref = Mono_ref_none | Mono_ref_some of int ref [@@or_null]
 
 let bad_cross_mono (x : mono_ref @ contended) = (x : _ @ uncontended)
 [%%expect.error {|
-Line 1, characters 49-50:
-1 | let bad_cross_mono (x : mono_ref @ contended) = (x : _ @ uncontended)
+Line 3, characters 49-50:
+3 | let bad_cross_mono (x : mono_ref @ contended) = (x : _ @ uncontended)
                                                      ^
 Error: This value is "contended" but is expected to be "uncontended".
+|}]
+[%%expect.type {|
+type mono_ref = Mono_ref_none | Mono_ref_some of int ref [@@or_null]
 |}]
 
 (* An [@@unboxed] wrapper carrying a modality as the payload: the wrapper's
@@ -643,6 +677,8 @@ type fn_or_null = Fn_none | Fn_some of portable_box [@@or_null]
 
 let cross_fn (x : fn_or_null @ nonportable) = (x : _ @ portable)
 [%%expect.type {|
+type portable_box = { portable_field : unit -> unit @@ portable; } [@@unboxed]
+type fn_or_null = Fn_none | Fn_some of portable_box [@@or_null]
 val cross_fn : fn_or_null -> fn_or_null
 |}]
 
@@ -659,6 +695,8 @@ type wrapped_or_null = { wrapped_field : fn_or_null_plain @@ portable }
 
 let cross_wrapped (x : wrapped_or_null @ nonportable) = (x : _ @ portable)
 [%%expect.type {|
+type fn_or_null_plain = Plain_fn_none | Plain_fn_some of (unit -> unit) [@@or_null]
+type wrapped_or_null = { wrapped_field : fn_or_null_plain @@ portable; } [@@unboxed]
 val cross_wrapped : wrapped_or_null -> wrapped_or_null
 |}]
 
@@ -743,6 +781,8 @@ type second_param_succeeds_sep =
 type second_param_succeeds_nonfloat =
   (float, t_non_float) second_param accepts_nonfloat
 [%%expect.type {|
+type second_param_succeeds_sep =
+    (float, t_non_float) second_param accepts_sep
 type second_param_succeeds_nonfloat =
     (float, t_non_float) second_param accepts_nonfloat
 |}]
@@ -759,7 +799,7 @@ Error: This type "(t_non_float, float) second_param"
          because of the definition of second_param at lines 1-4, characters 0-11.
        But the layout of (t_non_float, float) second_param must be a sublayout of
          value_or_null non_float
-         because of the definition of accepts_nonfloat at line 1, characters 0-56.
+         because of the definition of accepts_nonfloat at line 3, characters 0-56.
 |}]
 
 type swapped_succeeds_nonfloat =
@@ -782,7 +822,7 @@ Error: This type
          because of the definition of second_param at lines 1-4, characters 0-11.
        But the layout of (float, t_non_float) swapped must be a sublayout of
            value_or_null non_float
-         because of the definition of accepts_nonfloat at line 1, characters 0-56.
+         because of the definition of accepts_nonfloat at line 3, characters 0-56.
 |}]
 
 type bad_payload =
@@ -794,7 +834,7 @@ Line 3, characters 15-20:
 3 |   | Yep_bad of int t
                    ^^^^^
 Error: The layout of type "int t" is value_or_null
-         because of the definition of t at lines 1-4, characters 0-11.
+         because of the definition of t at lines 3-6, characters 0-11.
        But the layout of type "int t" must be a sublayout of
            value_maybe_separable
          because the payload of bad_payload has layout value.
@@ -1171,6 +1211,7 @@ type ('a : value) t1 : value_or_null =
 
 type ('a : value) t2 = 'a t1
 [%%expect.type {|
+type 'a t1 = Nope | Yep of 'a [@@or_null]
 type 'a t2 = 'a t1
 |}]
 
@@ -1181,6 +1222,7 @@ type ('a : value) t1 : value_or_null =
 
 type ('a : value) t2 = 'a t1 [@@or_null]
 [%%expect.type {|
+type 'a t1 = Nope | Yep of 'a [@@or_null]
 type 'a t2 = 'a t1
 |}]
 
@@ -1199,6 +1241,8 @@ type ('a : value) t3 = 'a t2 =
   | Yep of 'a
 [@@or_null]
 [%%expect.type {|
+type 'a t1 = Nope | Yep of 'a [@@or_null]
+type 'a t2 = 'a t1 = Nope | Yep of 'a [@@or_null]
 type 'a t3 = 'a t2 = Nope | Yep of 'a [@@or_null]
 |}]
 
@@ -1216,6 +1260,9 @@ let mixed_is_null = function
 let mixed_int = Mixed_this 42
 let mixed_string = Mixed_this "hello"
 [%%expect.type {|
+type mixed = Mixed_null | Mixed_this : 'a -> mixed [@@or_null]
+val mixed_is_null : mixed -> bool
+val mixed_int : mixed
 val mixed_string : mixed
 |}]
 
@@ -1231,6 +1278,10 @@ let mixed_to_option : type a. a mixed_null_gadt -> a option = function
 let mixed_string_payload (x : string mixed_null_gadt) =
   match x with Mixed_plain_this s -> s
 [%%expect.type {|
+type 'a mixed_null_gadt =
+    Mixed_gadt_null : int mixed_null_gadt
+  | Mixed_plain_this of 'a [@@or_null]
+val mixed_to_option : 'a mixed_null_gadt -> 'a option
 val mixed_string_payload : string mixed_null_gadt -> string
 |}]
 
@@ -1244,6 +1295,10 @@ let indexed_string (x : string indexed) =
 let indexed_null (x : int indexed) =
   match x with Indexed_null -> ()
 [%%expect.type {|
+type _ indexed =
+    Indexed_null : int indexed
+  | Indexed_this : string -> string indexed [@@or_null]
+val indexed_string : string indexed -> string
 val indexed_null : int indexed -> unit
 |}]
 
@@ -1265,23 +1320,24 @@ type 'a poly_gadt =
 
 let missing_gadt_payload : int poly_gadt -> unit =
   function Poly_null -> ()
-[%%expect.warn {|
-Line 2, characters 2-26:
-2 |   function Poly_null -> ()
-      ^^^^^^^^^^^^^^^^^^^^^^^^
-Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: "Poly_this _"
-|}]
 let missing_gadt_null : int poly_gadt -> unit =
   function Poly_this _ -> ()
 [%%expect.warn {|
-Line 2, characters 2-28:
-2 |   function Poly_this _ -> ()
+Line 7, characters 2-26:
+7 |   function Poly_null -> ()
+      ^^^^^^^^^^^^^^^^^^^^^^^^
+Warning 8 [partial-match]: this pattern-matching is not exhaustive.
+  Here is an example of a case that is not matched: "Poly_this _"
+
+Line 9, characters 2-28:
+9 |   function Poly_this _ -> ()
       ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Poly_null"
 |}]
 [%%expect.type {|
+type 'a poly_gadt = Poly_null : 'a poly_gadt | Poly_this : 'a -> 'a poly_gadt [@@or_null]
+val missing_gadt_payload : int poly_gadt -> unit
 val missing_gadt_null : int poly_gadt -> unit
 |}]
 
@@ -1314,6 +1370,8 @@ module Gadt_mixed : sig type 'a t : value_or_null end = struct
   type 'a t = N | P : 'a -> 'a t [@@or_null]
 end
 [%%expect.type {|
+module Gadt_ground : sig type t : immediate_or_null end
+module Gadt_float : sig type t : value_or_null end
 module Gadt_mixed : sig type 'a t : value_or_null end
 |}]
 
@@ -1347,6 +1405,9 @@ type ('a : any) wide_gadt =
 [@@or_null]
 let wide_float64_null : float# wide_gadt = Wide_null
 [%%expect.type {|
+type ('a : any) wide_gadt =
+    Wide_null : ('a : any). 'a wide_gadt
+  | Wide_this : 'a -> 'a wide_gadt [@@or_null]
 val wide_float64_null : float# wide_gadt
 |}]
 
@@ -1387,6 +1448,10 @@ end = struct
   [@@or_null]
 end
 [%%expect.type {|
+module Gadt_wide_crossing :
+  sig type ('a : any) t : value_or_null mod portable end
+module Gadt_wide_bound :
+  sig type ('a : any) t : value_or_null mod portable with 'a end
 module Gadt_modality : sig type ('a : any) t : value_or_null mod portable end
 |}]
 
@@ -1406,6 +1471,10 @@ type 'a existential_gadt =
   | Existential_this : ('b * ('b -> 'a)) -> 'a existential_gadt
 [@@or_null]
 [%%expect.type {|
+module Gadt_existential : sig type t : value_or_null mod portable end
+type 'a compound_index =
+    Compound_null : 'a compound_index
+  | Compound_this : 'b -> 'b list compound_index [@@or_null]
 type 'a existential_gadt =
     Existential_null : 'a existential_gadt
   | Existential_this : ('b * ('b -> 'a)) -> 'a existential_gadt [@@or_null]
@@ -1418,6 +1487,7 @@ module Gadt_void_flipped : sig type t : immediate_or_null end = struct
   type t = P : int -> t | N : #(void * void) -> t [@@or_null]
 end
 [%%expect.type {|
+module Gadt_void : sig type t : immediate_or_null end
 module Gadt_void_flipped : sig type t : immediate_or_null end
 |}]
 
@@ -1458,6 +1528,7 @@ end = struct
   type t = N : portable_void -> t | P : int -> t [@@or_null]
 end
 [%%expect.type {|
+type portable_void : void mod portable
 module Gadt_portable_void_bound : sig type t : value_or_null mod portable end
 |}]
 
@@ -1637,6 +1708,7 @@ and group_void_gadt =
   | GVP : group_record -> group_void_gadt
 [@@or_null]
 [%%expect.type {|
+module Gadt_group : sig type t : immediate_or_null type box = B of t end
 type group_gadt = GN : group_gadt | GP : group_record -> group_gadt [@@or_null]
 and group_record = { next : group_gadt; }
 and group_void_gadt =
@@ -1680,6 +1752,9 @@ type gadt_null_bound =
 [@@or_null]
 let require_portable_gadt (_ : gadt_null_bound @ portable) = ()
 [%%expect.type {|
+type gadt_null_bound =
+    Bound_null : nonportable_void -> gadt_null_bound
+  | Bound_this : (unit -> unit) @@ portable -> gadt_null_bound [@@or_null]
 val require_portable_gadt : gadt_null_bound @ portable -> unit
 |}]
 
@@ -1698,6 +1773,9 @@ type ordinary_null_bound =
 [@@or_null]
 let require_portable_ordinary (_ : ordinary_null_bound @ portable) = ()
 [%%expect.type {|
+type ordinary_null_bound =
+    Ordinary_bound_null of nonportable_void
+  | Ordinary_bound_this of (unit -> unit) @@ portable [@@or_null]
 val require_portable_ordinary : ordinary_null_bound @ portable -> unit
 |}]
 

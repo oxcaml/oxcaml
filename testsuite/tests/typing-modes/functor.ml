@@ -6,6 +6,7 @@
 
 let use_portable (_ @ portable) = ()
 [%%expect.type {|
+
 val use_portable : 'a @ portable -> unit
 |}]
 
@@ -25,10 +26,13 @@ module F (M : S) = struct
     let () = use_portable M.f
 end
 [%%expect.error {|
-Line 2, characters 26-29:
-2 |     let () = use_portable M.f
+Line 7, characters 26-29:
+7 |     let () = use_portable M.f
                               ^^^
 Error: This value is "nonportable" but is expected to be "portable".
+|}]
+[%%expect.type {|
+module type T = sig val g : unit -> unit end
 |}]
 
 module F (M : S) @ portable = struct
@@ -223,8 +227,8 @@ module type U = sig
     include functor FT
 end
 [%%expect.error {|
-Line 3, characters 20-22:
-3 |     include functor FT
+Line 5, characters 20-22:
+5 |     include functor FT
                         ^^
 Error: Signature mismatch in included functor's parameter:
        Values do not match:
@@ -233,6 +237,9 @@ Error: Signature mismatch in included functor's parameter:
          val f : unit -> unit (* in a structure at portable *)
        The first is "nonportable"
        but the second is "portable".
+|}]
+[%%expect.type {|
+module type FT = S @ portable -> T @ portable
 |}]
 
 module type U = sig
@@ -427,6 +434,7 @@ module F : functor (M : S @ local) -> (functor () -> sig end) @ local @@
 let f_stateful (x @ stateful) () = ()
 module F (M : S @ stateful) () = struct end
 [%%expect.type {|
+val f_stateful : 'a -> unit -> unit
 module F : functor (M : S) () -> sig end @@ stateless
 |}]
 
@@ -749,6 +757,12 @@ module type Nonportable_Nonportable = sig
     module F : functor (M : S @ nonportable) -> T @ nonportable
 end
 [%%expect.type {|
+module type Portable_Portable =
+  sig module F : functor (M : S @ portable) -> T @ portable end
+module type Nonportable_Portable =
+  sig module F : functor (M : S) -> T @ portable end
+module type Portable_Nonportable =
+  sig module F : functor (M : S @ portable) -> T end
 module type Nonportable_Nonportable = sig module F : functor (M : S) -> T end
 |}]
 
@@ -885,8 +899,8 @@ module type T = sig val t : int * int ref end
 
 module F (M : T -> S) = (M : T @ immutable -> S)
 [%%expect.error {|
-Line 1, characters 25-26:
-1 | module F (M : T -> S) = (M : T @ immutable -> S)
+Line 3, characters 25-26:
+3 | module F (M : T -> S) = (M : T @ immutable -> S)
                              ^
 Error: Signature mismatch:
        Modules do not match:
@@ -903,6 +917,9 @@ Error: Signature mismatch:
          val t : int * int ref (* in a structure at read_write *)
        The first is "immutable"
        but the second is "read_write".
+|}]
+[%%expect.type {|
+module type T = sig val t : int * int ref end
 |}]
 
 module F (M : T @ immutable -> S) = (M : T -> S)
@@ -946,6 +963,8 @@ module M = struct
 end
 type t' = F(M).t
 [%%expect.type {|
+module F : functor (X : S @ portable) -> sig type t = int end @@ stateless
+module M : sig val f : unit -> unit end
 type t' = F(M).t
 |}]
 
@@ -957,6 +976,8 @@ let (foo @ portable) () =
   let _ : F(M).t = 42 in
   ()
 [%%expect.type {|
+module F = F @@ stateless nonportable
+module M = M
 val foo : unit -> unit
 |}]
 
@@ -1119,6 +1140,8 @@ module TestModalFunctor1 : SigWithModalFunctor1 = struct
   module F (M : S @ portable) = M
 end
 [%%expect.type {|
+module type SigWithModalFunctor1 =
+  sig module F : S @ portable -> S @ portable @@ portable end
 module TestModalFunctor1 : SigWithModalFunctor1
 |}]
 
@@ -1131,6 +1154,8 @@ module TestModalFunctor2 : SigWithModalFunctor2 = struct
   module F (M : S @ portable) = M
 end
 [%%expect.type {|
+module type SigWithModalFunctor2 =
+  sig module F : S @ portable -> S @ portable @@ portable end
 module TestModalFunctor2 : SigWithModalFunctor2
 |}]
 
@@ -1159,10 +1184,14 @@ let use_functor_without_modality
     ((module M) : (module SigWithFunctorNoModality) @ nonportable) =
   let module _ @ portable = M.F in ()
 [%%expect.error {|
-Line 3, characters 28-31:
-3 |   let module _ @ portable = M.F in ()
+Line 7, characters 28-31:
+7 |   let module _ @ portable = M.F in ()
                                 ^^^
 Error: The module is "nonportable" but is expected to be "portable".
+|}]
+[%%expect.type {|
+module type SigWithFunctorNoModality =
+  sig module F : S @ portable -> S @ portable end
 |}]
 
 (* Test 4: Compare type inclusion with and without modalities on functors.
@@ -1177,6 +1206,10 @@ end
 
 module F (M : SigWithModalFunctor3) = (M : SigWithFunctorNoModal)
 [%%expect.type {|
+module type SigWithModalFunctor3 =
+  sig module F : S @ portable -> S @ portable @@ portable end
+module type SigWithFunctorNoModal =
+  sig module F : S @ portable -> S @ portable end
 module F : functor (M : SigWithModalFunctor3) -> SigWithFunctorNoModal
 |}]
 

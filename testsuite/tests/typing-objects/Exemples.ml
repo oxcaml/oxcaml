@@ -9,6 +9,7 @@ class point x_init = object
   method move d = x <- x + d
 end;;
 [%%expect.type {|
+
 class point :
   int ->
   object val mutable x : int method get_x : int method move : int -> unit end

@@ -12,6 +12,7 @@ module type S = sig
   val f : 'elt -> 'elt array
 end
 [%%expect.type {|
+
 module type S = sig val f : ('elt : bits64). 'elt -> 'elt array end
 |}]
 

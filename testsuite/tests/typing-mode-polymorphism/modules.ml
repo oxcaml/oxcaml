@@ -6,6 +6,7 @@
 
 let use_portable (x @ portable) = x
 [%%expect.type {|
+
 val use_portable : 'a @ [< 'm & portable] -> 'a @ [> 'm]
 |}]
 
@@ -19,10 +20,13 @@ module M : sig val id : 'a @ [< 'm] -> 'a @ [> 'm] end
 let a (x @ portable) = use_portable    (M.id x)
 let b (x @ nonportable) = use_portable (M.id x)
 [%%expect.error {|
-Line 1, characters 39-47:
-1 | let b (x @ nonportable) = use_portable (M.id x)
+Line 2, characters 39-47:
+2 | let b (x @ nonportable) = use_portable (M.id x)
                                            ^^^^^^^^
 Error: This value is "nonportable" but is expected to be "portable".
+|}]
+[%%expect.type {|
+val a : 'a @ [< 'm & global portable] -> 'a @ [> 'm | dynamic]
 |}]
 
 module type S = sig

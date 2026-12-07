@@ -5,6 +5,7 @@
 
 type t = { mutable first_field : int; mutable field : int [@atomic] }
 [%%expect.type {|
+
 type t = { mutable first_field : int; mutable field : int [@atomic]; }
 |}]
 
@@ -13,6 +14,7 @@ type t = { mutable first_field : int; mutable field : int [@atomic]; }
 let x : t = { first_field = 1; field = 1 }
 let print_value () = Format.printf "new value: %d\n%!" x.field
 [%%expect.type {|
+val x : t
 val print_value : unit -> unit
 |}]
 
@@ -20,6 +22,7 @@ val print_value : unit -> unit
 let result = Atomic.Loc.compare_exchange [%atomic.loc x.field] 2 2
 let () = print_value ()
 [%%expect.type {|
+val result : int
 
 |}]
 
@@ -27,6 +30,7 @@ let () = print_value ()
 let result = Atomic.Loc.compare_exchange [%atomic.loc x.field] 1 2
 let () = print_value ()
 [%%expect.type {|
+val result : int
 
 |}]
 
@@ -34,6 +38,7 @@ let () = print_value ()
 let result = Atomic.Loc.compare_and_set [%atomic.loc x.field] 1 3
 let () = print_value ()
 [%%expect.type {|
+val result : bool
 
 |}]
 
@@ -41,6 +46,7 @@ let () = print_value ()
 let result = Atomic.Loc.compare_and_set [%atomic.loc x.field] 2 3
 let () = print_value ()
 [%%expect.type {|
+val result : bool
 
 |}]
 
@@ -394,11 +400,22 @@ let test_all_ops_with_random_args ?(num_tests = 5) () =
   else
     Format.printf "\nSome tests failed!\n%!"
 [%%expect.type {|
+type op_packed = Op : ('a, 'r) op -> op_packed
+type target = Field | Loc
+type 'r outcome = { old_value : int; new_value : int; result : 'r; }
+val run : t -> target -> ('a, 'r) op -> arg:'a -> 'r outcome
+val expected_result : ('a, 'r) op -> arg:'a -> old_value:int -> 'r
+val expected_value : ('a, 'r) op -> arg:'a -> old_value:int -> int
+val all_ops : op_packed list
+val generate_random_ops : ?length:int -> unit -> op_packed list
+val generate_random_arg : unit -> int
+val test_op : t -> target -> ('a, 'r) op -> arg:'a -> bool
 val test_all_ops_with_random_args : ?num_tests:int -> unit -> unit
 |}]
 
 let () = Random.init 123456
 let () = test_all_ops_with_random_args ~num_tests:100 ()
 [%%expect.type {|
+
 
 |}]

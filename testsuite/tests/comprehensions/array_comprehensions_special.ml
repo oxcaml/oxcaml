@@ -19,6 +19,7 @@
         and k = 1 to 2 |];;
 [%%expect.type {|
 
+
 |}];;
 
 [|i,j,k for i = 0 to Int.max_int / 256

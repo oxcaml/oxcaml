@@ -12,6 +12,8 @@
 type t = int8#;;
 let f (_ : int8#) = ();;
 [%%expect.type {|
+
+type t = int8#
 val f : int8# -> unit
 |}];;
 
@@ -186,6 +188,9 @@ let f (_ : int8 #c) = ();;
 type 'a t = C of (int8 #c as 'a);;
 type t = C : int8 #c -> t;;
 [%%expect.type {|
+type 'a t = 'a constraint 'a = int8 #c
+val f : int8 #c -> unit
+type 'a t = C of 'a constraint 'a = int8 #c
 type t = C : int8 #c -> t
 |}];;
 
@@ -219,6 +224,9 @@ let f (_ : int8 # c) = ();;
 type 'a t = C of (int8 # c as 'a);;
 type t = C : int8 # c -> t;;
 [%%expect.type {|
+type 'a t = 'a constraint 'a = int8 #c
+val f : int8 #c -> unit
+type 'a t = C of 'a constraint 'a = int8 #c
 type t = C : int8 #c -> t
 |}];;
 

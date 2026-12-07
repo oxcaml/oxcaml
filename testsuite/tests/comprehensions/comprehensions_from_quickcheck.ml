@@ -26,6 +26,7 @@
    for h = 2 downto 0];;
 [%%expect.type {|
 
+
 |}];;
 
 [|(e, f, h, o, t, w)

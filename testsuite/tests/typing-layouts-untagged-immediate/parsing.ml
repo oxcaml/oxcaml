@@ -11,6 +11,8 @@
 type t = int#;;
 let f (_ : int#) = ();;
 [%%expect.type {|
+
+type t = int#
 val f : int# -> unit
 |}];;
 
@@ -185,6 +187,9 @@ let f (_ : int #c) = ();;
 type 'a t = C of (int #c as 'a);;
 type t = C : int #c -> t;;
 [%%expect.type {|
+type 'a t = 'a constraint 'a = int #c
+val f : int #c -> unit
+type 'a t = C of 'a constraint 'a = int #c
 type t = C : int #c -> t
 |}];;
 
@@ -218,6 +223,9 @@ let f (_ : int # c) = ();;
 type 'a t = C of (int # c as 'a);;
 type t = C : int # c -> t;;
 [%%expect.type {|
+type 'a t = 'a constraint 'a = int #c
+val f : int #c -> unit
+type 'a t = C of 'a constraint 'a = int #c
 type t = C : int #c -> t
 |}];;
 

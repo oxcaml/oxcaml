@@ -8,6 +8,7 @@ type 'a g_or_null =
   | This of 'a @@ global
 [@@or_null]
 [%%expect.type {|
+
 type 'a g_or_null = Null | This of 'a @@ global [@@or_null]
 |}]
 

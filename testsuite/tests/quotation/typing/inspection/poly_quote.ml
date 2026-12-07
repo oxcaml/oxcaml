@@ -20,6 +20,7 @@ let (f : <[
     f () (fun x -> <[$x + 1]>),
     f () (fun x -> <[Int.to_string $x]>))]>
 [%%expect.type {|
+
 val f :
   <[
    ('a 'b.

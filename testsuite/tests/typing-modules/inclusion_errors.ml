@@ -11,10 +11,10 @@ end = struct
   type ('a, 'b) t = 'a * 'a
 end;;
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type ('a, 'b) t = 'a * 'a
-5 | end..
+Lines 7-9, characters 6-3:
+7 | ......struct
+8 |   type ('a, 'b) t = 'a * 'a
+9 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type ('a, 'b) t = 'a * 'a end
@@ -60,10 +60,10 @@ end
 (* CR reisenberg: The change here is like a change in variants_errors_test.
    Comment over there. *)
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type ('b,'c,'a) t = ('b * 'c * 'a * 'c * 'a) x
-5 | end
+Lines 4-6, characters 6-3:
+4 | ......struct
+5 |   type ('b,'c,'a) t = ('b * 'c * 'a * 'c * 'a) x
+6 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type ('b, 'c, 'a) t = ('b * 'c * 'a * 'c * 'a) x end
@@ -112,10 +112,10 @@ end = struct
   type t = <m : int>
 end;;
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = <m : int>
-5 | end..
+Lines 5-7, characters 6-3:
+5 | ......struct
+6 |   type t = <m : int>
+7 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type t = < m : int > end
@@ -364,10 +364,10 @@ end = struct
   type t = private [`A of int]
 end;;
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = private [`A of int]
-5 | end..
+Lines 9-11, characters 6-3:
+ 9 | ......struct
+10 |   type t = private [`A of int]
+11 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type t = private [ `A of int ] end
@@ -466,10 +466,10 @@ end = struct
   type t = private [< `C of int&float]
 end;;
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = private [< `C of int&float]
-5 | end..
+Lines 9-11, characters 6-3:
+ 9 | ......struct
+10 |   type t = private [< `C of int&float]
+11 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type t = private [< `C of int & float ] end
@@ -500,28 +500,11 @@ module Choose () = struct
     (val (module Int : T))
   let r = ref (ref [])
 end
-[%%expect.error {|
-Lines 1-5, characters 0-3:
-1 | module Choose () = struct
-2 |   module Choice =
-3 |     (val (module Int : T))
-4 |   let r = ref (ref [])
-5 | end
-Error: The type of this module,
-       functor () -> sig module Choice : T val r : '_weak1 list ref ref end,
-       contains non-generalizable type variable(s).
-       (see manual section 6.1.2)
-Line 4, characters 6-7:
-4 |   let r = ref (ref [])
-          ^
-  The type of this value, "'_weak1 list ref ref",
-  contains the non-generalizable type variable(s) "'_weak1".
-|}]
 module Ignore = Force(Choose)
 [%%expect.error {|
-Line 1, characters 16-29:
-1 | module Ignore = Force(Choose)
-                    ^^^^^^^^^^^^^
+Line 17, characters 16-29:
+17 | module Ignore = Force(Choose)
+                     ^^^^^^^^^^^^^
 Error: Modules do not match:
        functor () -> sig module Choice : T val r : '_weak1 list ref ref end
      is not included in functor () -> S
@@ -536,6 +519,22 @@ Error: Modules do not match:
      The type "'_weak1 list ref ref" is not compatible with the type
        "Choice.t list ref ref"
      The type constructor "Choice.t" would escape its scope
+
+Lines 12-16, characters 0-3:
+12 | module Choose () = struct
+13 |   module Choice =
+14 |     (val (module Int : T))
+15 |   let r = ref (ref [])
+16 | end
+Error: The type of this module,
+       functor () -> sig module Choice : T val r : '_weak1 list ref ref end,
+       contains non-generalizable type variable(s).
+       (see manual section 6.1.2)
+Line 15, characters 6-7:
+15 |   let r = ref (ref [])
+           ^
+  The type of this value, "'_weak1 list ref ref",
+  contains the non-generalizable type variable(s) "'_weak1".
 |}];;
 
 module O = struct
@@ -606,10 +605,10 @@ end = struct
   let f (x : <m : int>) = x
 end;;
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   let f (x : <m : int>) = x
-5 | end..
+Lines 5-7, characters 6-3:
+5 | ......struct
+6 |   let f (x : <m : int>) = x
+7 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig val f : < m : int > -> < m : int > end
@@ -675,8 +674,8 @@ module M = struct let r = ref [] end;;
 type t;;
 module N : sig val r : t list ref end = M;;
 [%%expect.error {|
-Line 1, characters 40-41:
-1 | module N : sig val r : t list ref end = M;;
+Line 3, characters 40-41:
+3 | module N : sig val r : t list ref end = M;;
                                             ^
 Error: Signature mismatch:
        Modules do not match:
@@ -715,9 +714,9 @@ let foo p (e : (T.t, T.s) eq) (x : T.t) (y : T.s) =
     let module O : N.S = M in
     ();;
 [%%expect.error {|
-Line 8, characters 25-26:
-8 |     let module O : N.S = M in
-                             ^
+Line 22, characters 25-26:
+22 |     let module O : N.S = M in
+                              ^
 Error: Signature mismatch:
        Modules do not match:
          sig val r : '_weak4 list ref end
@@ -1010,10 +1009,10 @@ end = struct
   let f (x : [> `Foo | `Bar]) = ()
 end;;
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   let f (x : [> `Foo | `Bar]) = ()
-5 | end..
+Lines 9-11, characters 6-3:
+ 9 | ......struct
+10 |   let f (x : [> `Foo | `Bar]) = ()
+11 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig val f : [> `Bar | `Foo ] -> unit end
@@ -1332,10 +1331,10 @@ end = struct
   type t = private u
 end;;
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = private u
-5 | end..
+Lines 6-8, characters 6-3:
+6 | ......struct
+7 |   type t = private u
+8 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type t = private u end
@@ -1358,10 +1357,10 @@ end = struct
   type t = private u
 end;;
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = private u
-5 | end..
+Lines 6-8, characters 6-3:
+6 | ......struct
+7 |   type t = private u
+8 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type t = private u end
@@ -1384,10 +1383,10 @@ end = struct
   type t = private s
 end;;
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = private s
-5 | end..
+Lines 5-7, characters 6-3:
+5 | ......struct
+6 |   type t = private s
+7 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type t = private s end
@@ -1775,10 +1774,10 @@ end = struct
   type _ ext  += A : (<x:'a * 'a> as 'a) -> (<y:'b> as 'b) ext
 end
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type _ ext  += A : (<x:'a * 'a> as 'a) -> (<y:'b> as 'b) ext
-5 | end
+Lines 4-6, characters 6-3:
+4 | ......struct
+5 |   type _ ext  += A : (<x:'a * 'a> as 'a) -> (<y:'b> as 'b) ext
+6 | end
 Error: Signature mismatch:
        Modules do not match:
          sig

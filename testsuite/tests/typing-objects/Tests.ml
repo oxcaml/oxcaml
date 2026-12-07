@@ -7,6 +7,7 @@
 fun (x : < x : int >) y z -> (y :> 'a), (x :> 'a), (z :> 'a);;
 [%%expect.type {|
 
+
 |}];;
 (* - : (< x : int > as 'a) -> 'a -> 'a * 'a = <fun> *)
 
@@ -75,6 +76,9 @@ class ['a] c = object
   constraint 'a = 'a #F(Int).c
 end
 [%%expect.type {|
+module F :
+  functor (X : sig type t end) ->
+    sig class type ['a] c = object method m : 'a -> X.t end end
 class ['a] c : object constraint 'a = < m : 'a -> Int.t; .. > end
 |}]
 
@@ -980,11 +984,14 @@ Error: The self variable "self" cannot be accessed from the
 class a = object method m = 3 end
 class b = object inherit a as super val x = super#m end;;
 [%%expect.error {|
-Line 1, characters 44-49:
-1 | class b = object inherit a as super val x = super#m end;;
+Line 2, characters 44-49:
+2 | class b = object inherit a as super val x = super#m end;;
                                                 ^^^^^
 Error: The ancestor variable "super" cannot be accessed from
        the definition of an instance variable
+|}]
+[%%expect.type {|
+class a : object method m : int end
 |}];;
 
 (* Some more tests of class idiosyncrasies *)
@@ -1045,19 +1052,22 @@ let o = object
     inherit [ < m : int > ] c
   end;;
 [%%expect.error {|
-Line 3, characters 14-25:
-3 |     inherit [ < m : int > ] c
+Line 4, characters 14-25:
+4 |     inherit [ < m : int > ] c
                   ^^^^^^^^^^^
 Error: The type parameter "< m : int >"
        does not meet its constraint: it should be "< .. >"
        Self type cannot be unified with a closed object type
+|}]
+[%%expect.type {|
+class ['a] c : object ('a) constraint 'a = < .. > end
 |}];;
 
 class type [ 'a ] d = object method a : 'a method b : 'a end
 class c : ['a] d = object (self) method a = 1 method b = assert false end;;
 [%%expect.error {|
-Line 1, characters 19-73:
-1 | class c : ['a] d = object (self) method a = 1 method b = assert false end;;
+Line 2, characters 19-73:
+2 | class c : ['a] d = object (self) method a = 1 method b = assert false end;;
                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The class type object method a : int method b : 'a end
        is not matched by the class type ['_a] d
@@ -1066,16 +1076,22 @@ Error: The class type object method a : int method b : 'a end
          object method a : 'a method b : 'a end
        The method a has type "int" but is expected to have type "'a"
        Type "int" is not compatible with type "'a"
+|}]
+[%%expect.type {|
+class type ['a] d = object method a : 'a method b : 'a end
 |}];;
 
 class type ['a] ct = object ('a) end
 class c : [ < a : int; ..> ] ct = object method a = 3 end;;
 [%%expect.error {|
-Line 1, characters 10-31:
-1 | class c : [ < a : int; ..> ] ct = object method a = 3 end;;
+Line 2, characters 10-31:
+2 | class c : [ < a : int; ..> ] ct = object method a = 3 end;;
               ^^^^^^^^^^^^^^^^^^^^^
 Error: This non-virtual class has undeclared virtual methods.
        The following methods were not declared : "a"
+|}]
+[%%expect.type {|
+class type ['a] ct = object ('a) constraint 'a = < .. > end
 |}];;
 
 class virtual c : [ < a : int; ..> ] ct = object method a = 3 end;;
@@ -1164,12 +1180,15 @@ Error: The class type
 let is_empty (x : < >) = ()
 class c = object (self) method private foo = is_empty self end;;
 [%%expect.error {|
-Line 1, characters 54-58:
-1 | class c = object (self) method private foo = is_empty self end;;
+Line 2, characters 54-58:
+2 | class c = object (self) method private foo = is_empty self end;;
                                                           ^^^^
 Error: The value "self" has type "< .. >" but an expression was expected of type
          "<  >"
        Self type cannot be unified with a closed object type
+|}]
+[%%expect.type {|
+val is_empty : <  > -> unit
 |}];;
 
 (* Warnings about private methods implicitly made public *)
@@ -1177,13 +1196,14 @@ let has_foo (x : < foo : 'a; .. >) = ()
 
 class c = object (self) method private foo = 5 initializer has_foo self end;;
 [%%expect.warn {|
-Line 1, characters 10-75:
-1 | class c = object (self) method private foo = 5 initializer has_foo self end;;
+Line 3, characters 10-75:
+3 | class c = object (self) method private foo = 5 initializer has_foo self end;;
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 15 [implicit-public-methods]: the following private methods were made
   public implicitly: "foo".
 |}]
 [%%expect.type {|
+val has_foo : < foo : 'a; .. > -> unit
 class c : object method foo : int end
 |}];;
 
@@ -1195,6 +1215,8 @@ class type c = object method foo : int end
 class ['a] p = object (_ : 'a) method private foo = 5 end;;
 class c = [ < foo : int; .. > ] p;;
 [%%expect.type {|
+class ['a] p :
+  object ('a) constraint 'a = < .. > method private foo : int end
 class c : object method foo : int end
 |}];;
 
@@ -1246,11 +1268,14 @@ Error: This expression has no method "foo"
 let has_foo (x : < foo : int; ..>) = ()
 class c = object(self) initializer has_foo self end;;
 [%%expect.error {|
-Line 1, characters 10-51:
-1 | class c = object(self) initializer has_foo self end;;
+Line 2, characters 10-51:
+2 | class c = object(self) initializer has_foo self end;;
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This non-virtual class has undeclared virtual methods.
        The following methods were not declared : "foo"
+|}]
+[%%expect.type {|
+val has_foo : < foo : int; .. > -> unit
 |}];;
 
 let o = object(self) initializer has_foo self end;;
@@ -1347,11 +1372,14 @@ end
 
 let () = (new c)#test
 [%%expect.error {|
-Line 1, characters 9-16:
-1 | let () = (new c)#test
+Line 6, characters 9-16:
+6 | let () = (new c)#test
              ^^^^^^^
 Error: This expression has type "c"
        It has no method "test"
+|}]
+[%%expect.type {|
+class c : object method private test : unit end
 |}];;
 
 class c = object
@@ -1361,6 +1389,7 @@ end
 
 let () = (new c)#test
 [%%expect.type {|
+class c : object method test : unit end
 
 |}];;
 
@@ -1375,11 +1404,15 @@ end
 
 let () = (new c)#test
 [%%expect.error {|
-Line 1, characters 9-16:
-1 | let () = (new c)#test
-             ^^^^^^^
+Line 10, characters 9-16:
+10 | let () = (new c)#test
+              ^^^^^^^
 Error: This expression has type "c"
        It has no method "test"
+|}]
+[%%expect.type {|
+class virtual d : object method private virtual test : unit end
+class c : object method private test : unit end
 |}];;
 
 class c = object
@@ -1389,6 +1422,7 @@ end
 
 let () = (new c)#test
 [%%expect.type {|
+class c : object method test : unit end
 
 |}];;
 
@@ -1401,6 +1435,7 @@ class foo =
   end
 let _ = (new foo)#f true
 [%%expect.type {|
+class foo : object method f : bool -> bool end
 
 |}];;
 
@@ -1436,11 +1471,14 @@ class c : cv = object
     method m = 42
   end
 [%%expect.error {|
-Line 1, characters 10-12:
-1 | class c : cv = object
+Line 5, characters 10-12:
+5 | class c : cv = object
               ^^
 Error: This non-virtual class type has virtual methods.
        The following methods are virtual : "m"
+|}]
+[%%expect.type {|
+class virtual cv : object method virtual m : int end
 |}];;
 
 class virtual c : cv = object
@@ -1468,10 +1506,13 @@ class virtual c : cv
 class ['a] c = object method m: (<x:'a; f:'b> as 'b) -> unit = fun _ -> () end
 class d = ['a] c
 [%%expect.error {|
-Line 1, characters 0-16:
-1 | class d = ['a] c
+Line 2, characters 0-16:
+2 | class d = ['a] c
     ^^^^^^^^^^^^^^^^
 Error: Some type variables are unbound in this type: class d : ['a] c
        The method "m" has type "(< f : 'b; x : 'a > as 'b) -> unit" where "'a"
        is unbound
+|}]
+[%%expect.type {|
+class ['a] c : object method m : (< f : 'b; x : 'a > as 'b) -> unit end
 |}]

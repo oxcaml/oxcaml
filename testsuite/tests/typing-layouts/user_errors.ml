@@ -10,10 +10,13 @@
 
 type t : unboxed = { single_field : string }
 [%%expect.error {|
-Line 1, characters 9-16:
-1 | type t : unboxed = { single_field : string }
+Line 7, characters 9-16:
+7 | type t : unboxed = { single_field : string }
              ^^^^^^^
 Error: Unbound kind "unboxed"
+|}]
+[%%expect.type {|
+
 |}]
 
 (* The below tests make sure that a layout is given only as an

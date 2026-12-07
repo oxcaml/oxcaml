@@ -117,16 +117,16 @@ module F(M : S) = struct
   include M
 end
 [%%expect.error {|
-Line 2, characters 2-11:
-2 |   include M
-      ^^^^^^^^^
+Line 113, characters 2-11:
+113 |   include M
+        ^^^^^^^^^
 Error: This module contains unrepresentable items, so it cannot be included.
-Line 3, characters 2-11:
-3 |   val x : t
+Line 9, characters 2-11:
+9 |   val x : t
       ^^^^^^^^^
   "x" is not representable.
   The layout of t is any
-    because of the definition of t at line 2, characters 2-14.
+    because of the definition of t at line 8, characters 2-14.
   But the layout of t must be representable
     because it's the type of an item in a module being included.
 |}]
@@ -190,16 +190,16 @@ module F (M : S) = struct
   open (M : S)
 end
 [%%expect.error {|
-Line 2, characters 2-14:
-2 |   open (M : S)
-      ^^^^^^^^^^^^
+Line 57, characters 2-14:
+57 |   open (M : S)
+       ^^^^^^^^^^^^
 Error: This module contains unrepresentable items, so it cannot be opened.
-Line 3, characters 2-11:
-3 |   val x : t
+Line 9, characters 2-11:
+9 |   val x : t
       ^^^^^^^^^
   "x" is not representable.
   The layout of t is any
-    because of the definition of t at line 2, characters 2-14.
+    because of the definition of t at line 8, characters 2-14.
   But the layout of t must be representable
     because it's the type of an item in a module being opened.
 |}]
@@ -212,16 +212,16 @@ let f (m : (module S)) =
   let open (val m) in
   ()
 [%%expect.error {|
-Line 2, characters 6-18:
-2 |   let open (val m) in
+Line 6, characters 6-18:
+6 |   let open (val m) in
           ^^^^^^^^^^^^
 Error: This module contains unrepresentable items, so it cannot be opened.
-Line 3, characters 2-11:
-3 |   val x : t
+Line 9, characters 2-11:
+9 |   val x : t
       ^^^^^^^^^
   "x" is not representable.
   The layout of t is any
-    because of the definition of t at line 2, characters 2-14.
+    because of the definition of t at line 8, characters 2-14.
   But the layout of t must be representable
     because it's the type of an item in a module being opened.
 |}]
@@ -240,16 +240,16 @@ module F (X : sig end) = struct
   open G(X)
 end
 [%%expect.error {|
-Line 2, characters 2-11:
-2 |   open G(X)
-      ^^^^^^^^^
+Line 12, characters 2-11:
+12 |   open G(X)
+       ^^^^^^^^^
 Error: This module contains unrepresentable items, so it cannot be opened.
-Line 3, characters 2-11:
-3 |   val x : t
+Line 9, characters 2-11:
+9 |   val x : t
       ^^^^^^^^^
   "x" is not representable.
   The layout of t is any
-    because of the definition of t at line 2, characters 2-14.
+    because of the definition of t at line 8, characters 2-14.
   But the layout of t must be representable
     because it's the type of an item in a module being opened.
 |}]
@@ -305,16 +305,16 @@ module F (M : S) = struct
   type v = G(M).u
 end
 [%%expect.error {|
-Line 3, characters 11-15:
-3 |   type v = G(M).u
-               ^^^^
+Line 47, characters 11-15:
+47 |   type v = G(M).u
+                ^^^^
 Error: Modules do not match: sig type t = M.t val x : t val y : int end
      is not included in U
      Signatures containing unrepresentable items cannot be
      coerced to other module types.
      "x" is not representable.
      The layout of t is any
-       because of the definition of t at line 2, characters 2-14.
+       because of the definition of t at line 8, characters 2-14.
      But the layout of t must be representable
        because it's the type of an item in a module being coerced.
 |}]
@@ -328,8 +328,8 @@ module Sig_from_unrepresentable (M : S) = struct
   module N : sig val y : int end = M
 end
 [%%expect.error {|
-Line 2, characters 35-36:
-2 |   module N : sig val y : int end = M
+Line 7, characters 35-36:
+7 |   module N : sig val y : int end = M
                                        ^
 Error: Signature mismatch:
        Modules do not match:
@@ -340,7 +340,7 @@ Error: Signature mismatch:
        coerced to other module types.
        "x" is not representable.
        The layout of t is any
-         because of the definition of t at line 2, characters 2-14.
+         because of the definition of t at line 8, characters 2-14.
        But the layout of t must be representable
          because it's the type of an item in a module being coerced.
 |}]
@@ -368,7 +368,7 @@ Error: Signature mismatch:
        coerced to other module types.
        "x" is not representable.
        The layout of t is any
-         because of the definition of t at line 2, characters 2-14.
+         because of the definition of t at line 8, characters 2-14.
        But the layout of t must be representable
          because it's the type of an item in a module being coerced.
 |}]
@@ -402,9 +402,9 @@ end
 (* We need to know representations to unpack and repack at different types. *)
 let f (module M : S) = (module M : S2)
 [%%expect.error {|
-Line 1, characters 31-32:
-1 | let f (module M : S) = (module M : S2)
-                                   ^
+Line 26, characters 31-32:
+26 | let f (module M : S) = (module M : S2)
+                                    ^
 Error: Signature mismatch:
        Modules do not match:
          sig type t = M.t val x : t val y : int end
@@ -414,7 +414,7 @@ Error: Signature mismatch:
        coerced to other module types.
        "x" is not representable.
        The layout of t is any
-         because of the definition of t at line 2, characters 2-14.
+         because of the definition of t at line 8, characters 2-14.
        But the layout of t must be representable
          because it's the type of an item in a module being coerced.
 |}]
@@ -471,25 +471,6 @@ module type S2 = sig
   val x : t
   module N : Inner
 end
-[%%expect.error {|
-Lines 1-5, characters 0-3:
-1 | module type S2 = sig
-2 |   type t : any
-3 |   val x : t
-4 |   module N : Inner
-5 | end
-Error: Illegal shadowing of included module type "S2/2" by "S2/1".
-Lines 1-4, characters 0-3:
-1 | module type S2 = sig
-2 |   type t : any
-3 |   val x : t
-4 | end
-  Module type "S2/2" came from this include.
-Line 1, characters 4-5:
-1 | let f (type a : value) (module M : S with type t = a) = (module M : S2)
-        ^
-  The value "f" has no valid type if "S2/2" is shadowed.
-|}]
 
 module P : S2 = struct
   type t = int
@@ -498,6 +479,25 @@ module P : S2 = struct
 end
 
 module A = P.N
+[%%expect.error {|
+Lines 48-52, characters 0-3:
+48 | module type S2 = sig
+49 |   type t : any
+50 |   val x : t
+51 |   module N : Inner
+52 | end
+Error: Illegal shadowing of included module type "S2/2" by "S2/1".
+Lines 20-23, characters 0-3:
+20 | module type S2 = sig
+21 |   type t : any
+22 |   val x : t
+23 | end
+  Module type "S2/2" came from this include.
+Line 1, characters 4-5:
+1 | let f (type a : value) (module M : S with type t = a) = (module M : S2)
+        ^
+  The value "f" has no valid type if "S2/2" is shadowed.
+|}]
 
 (* Constraining an alias makes the module exist at runtime, which requires
    projecting [N] out of [P]. *)

@@ -24,6 +24,11 @@ let f1_1 (x : t_bits8) = x;;
 let f1_2 (x : 'a t_bits8_id) = x;;
 let f1_3 (x : int8#) = x;;
 [%%expect.type {|
+
+type t_bits8 : bits8
+type ('a : bits8) t_bits8_id = 'a
+val f1_1 : t_bits8 -> t_bits8
+val f1_2 : ('a : bits8). 'a t_bits8_id -> 'a t_bits8_id
 val f1_3 : int8# -> int8#
 |}];;
 
@@ -41,6 +46,8 @@ let f2_3 (x : int8#) =
   let y = x in
   y;;
 [%%expect.type {|
+val f2_1 : t_bits8 -> t_bits8
+val f2_2 : ('a : bits8). 'a t_bits8_id -> 'a t_bits8_id
 val f2_3 : int8# -> int8#
 |}];;
 
@@ -154,6 +161,7 @@ type t5_5 = A of int * t_bits8
 type ('a : bits8) t5_7 = A of int
 type ('a : bits8) t5_8 = A of 'a;;
 [%%expect.type {|
+type ('a : bits8) t5_7 = A of int
 type ('a : bits8) t5_8 = A of 'a
 |}]
 
@@ -180,6 +188,7 @@ module type S6_1 = sig val x : t_bits8 end
 
 let f6 (m : (module S6_1)) = let module M6 = (val m) in M6.x;;
 [%%expect.type {|
+module type S6_1 = sig val x : t_bits8 end
 val f6 : (module S6_1) -> t_bits8
 |}];;
 
@@ -204,7 +213,7 @@ Line 1, characters 28-29:
 Error: The value "x" has type "t_bits8" but an expression was expected of type
          "('a : value_or_null)"
        The layout of t_bits8 is bits8
-         because of the definition of t_bits8 at line 1, characters 0-20.
+         because of the definition of t_bits8 at line 11, characters 0-20.
        But the layout of t_bits8 must be a value layout
          because it's the type of the field of a polymorphic variant.
 |}];;
@@ -217,7 +226,7 @@ Line 1, characters 34-35:
 Error: The value "x" has type "'a t_bits8_id" = "('a : bits8)"
        but an expression was expected of type "('b : value_or_null)"
        The layout of 'a t_bits8_id is bits8
-         because of the definition of t_bits8_id at line 1, characters 0-33.
+         because of the definition of t_bits8_id at line 12, characters 0-33.
        But the layout of 'a t_bits8_id must be a value layout
          because it's the type of the field of a polymorphic variant.
 |}];;
@@ -242,7 +251,7 @@ Line 1, characters 20-27:
                         ^^^^^^^
 Error: Polymorphic variant constructor argument types must have layout value.
        The layout of "t_bits8" is bits8
-         because of the definition of t_bits8 at line 1, characters 0-20.
+         because of the definition of t_bits8 at line 11, characters 0-20.
        But the layout of "t_bits8" must be a value layout
          because it's the type of the field of a polymorphic variant.
 |}];;
@@ -268,6 +277,9 @@ let make_int8u () : int8# = assert false
 
 let id_value x = x;;
 [%%expect.type {|
+val make_t_bits8 : unit -> t_bits8
+val make_t_bits8_id : ('a : bits8). unit -> 'a t_bits8_id
+val make_int8u : unit -> int8#
 val id_value : ('a : bits8). 'a -> 'a
 |}];;
 
@@ -295,6 +307,11 @@ let f9_1 () = twice f1_1 (make_t_bits8 ())
 let f9_2 () = twice f1_2 (make_t_bits8_id ())
 let f9_3 () = twice f1_3 (make_int8u ());;
 [%%expect.type {|
+val twice :
+  ('a : bits8).
+    ('a t_bits8_id -> 'a t_bits8_id) -> 'a t_bits8_id -> 'a t_bits8_id
+val f9_1 : unit -> t_bits8 t_bits8_id
+val f9_2 : ('a : bits8). unit -> 'a t_bits8_id
 val f9_3 : unit -> int8# t_bits8_id
 |}];;
 
@@ -413,8 +430,8 @@ type t10 : bits8 addressable
 
 external f10_12 : t10 -> unit = "foo" "bar";;
 [%%expect.error {|
-Line 1, characters 18-29:
-1 | external f10_12 : t10 -> unit = "foo" "bar";;
+Line 3, characters 18-29:
+3 | external f10_12 : t10 -> unit = "foo" "bar";;
                       ^^^^^^^^^^^
 Error: The primitive [foo] is used in an invalid declaration.
        The declaration contains argument/return types with the wrong layout.
@@ -422,6 +439,9 @@ Hint: Arguments with layout bits8 or bits16 are not allowed in C stubs
       except in "[@@builtin]"s. You may also annotate such an argument with
       "[@unsafe_unextended]" if you are absolutely sure your C stub does not read
       the garbage upper bits.
+|}]
+[%%expect.type {|
+type t10 : bits8 addressable
 |}];;
 
 external f10_13 : (t10 [@unsafe_unextended]) -> unit = "foo" "bar";;
@@ -436,11 +456,14 @@ type t11_1 = ..
 
 type t11_1 += A of t_bits8;;
 [%%expect.error {|
-Line 1, characters 14-26:
-1 | type t11_1 += A of t_bits8;;
+Line 3, characters 14-26:
+3 | type t11_1 += A of t_bits8;;
                   ^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
+|}]
+[%%expect.type {|
+type t11_1 = ..
 |}]
 
 type t11_1 += B of int8#;;
@@ -458,11 +481,15 @@ type 'a t11_2 += A of int
 
 type 'a t11_2 += B of 'a;;
 [%%expect.error {|
-Line 1, characters 17-24:
-1 | type 'a t11_2 += B of 'a;;
+Line 5, characters 17-24:
+5 | type 'a t11_2 += B of 'a;;
                      ^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
+|}]
+[%%expect.type {|
+type ('a : bits8) t11_2 = ..
+type 'a t11_2 += A of int
 |}]
 
 (* not allowed: extensible variant with unboxed field *)
@@ -486,7 +513,7 @@ Line 1, characters 15-26:
                    ^^^^^^^^^^^
 Error: Object field types must have layout value.
        The layout of "t_bits8" is bits8
-         because of the definition of t_bits8 at line 1, characters 0-20.
+         because of the definition of t_bits8 at line 11, characters 0-20.
        But the layout of "t_bits8" must be a value layout
          because it's the type of an object field.
 |}];;
@@ -511,7 +538,7 @@ Line 1, characters 21-54:
 Error: The method "x" has type "t_bits8" but is expected to have type
          "('a : value)"
        The layout of t_bits8 is bits8
-         because of the definition of t_bits8 at line 1, characters 0-20.
+         because of the definition of t_bits8 at line 11, characters 0-20.
        But the layout of t_bits8 must be a value layout
          because it's the type of an object field.
 |}];;
@@ -527,7 +554,7 @@ Error: This type "('a : value)" should be an instance of type "('b : bits8)"
        The layout of 'a is value
          because it's a type argument to a class constructor.
        But the layout of 'a must overlap with bits8
-         because of the definition of t_bits8_id at line 1, characters 0-33.
+         because of the definition of t_bits8_id at line 12, characters 0-33.
 |}];;
 
 class c12_5 = object val x : t_bits8 = assert false end;;
@@ -537,7 +564,7 @@ Line 1, characters 25-26:
                              ^
 Error: Variables bound in a class must have layout value.
        The layout of x is bits8
-         because of the definition of t_bits8 at line 1, characters 0-20.
+         because of the definition of t_bits8 at line 11, characters 0-20.
        But the layout of x must be a value layout
          because it's the type of a class field.
 |}];;
@@ -577,7 +604,7 @@ Error: This type "('a : value)" should be an instance of type "('b : bits8)"
        The layout of 'a is value
          because it's a type argument to a class constructor.
        But the layout of 'a must overlap with bits8
-         because of the definition of t_bits8_id at line 1, characters 0-33.
+         because of the definition of t_bits8_id at line 12, characters 0-33.
 |}];;
 
 (* Second, allowed uses: as method parameters / returns *)
@@ -591,6 +618,12 @@ class ['a] c12_12 = object
   method x : 'a -> t_bits8 = assert false
 end;;
 [%%expect.type {|
+type t12_8 = < f : t_bits8 -> t_bits8 >
+val f12_9 : t12_8 -> t_bits8 -> t_bits8
+val f12_10 :
+  < baz : t_bits8 -> t_bits8 -> t_bits8 -> t_bits8; .. > ->
+  t_bits8 -> t_bits8
+class ['a] c12_11 : object method x : t_bits8 -> 'a end
 class ['a] c12_12 : object method x : 'a -> t_bits8 end
 |}];;
 
@@ -608,7 +641,7 @@ Line 3, characters 17-19:
 Error: The value "m1" has type "('a : value_or_null)"
        but an expression was expected of type "t_bits8"
        The layout of t_bits8 is bits8
-         because of the definition of t_bits8 at line 1, characters 0-20.
+         because of the definition of t_bits8 at line 11, characters 0-20.
        But the layout of t_bits8 must be a value layout
          because it's the type of a variable captured in an object.
 |}];;
@@ -625,7 +658,7 @@ Line 3, characters 17-19:
                      ^^
 Error: "m1" must have a type of layout value because it is captured by an object.
        The layout of t_bits8 is bits8
-         because of the definition of t_bits8 at line 1, characters 0-20.
+         because of the definition of t_bits8 at line 11, characters 0-20.
        But the layout of t_bits8 must be a value layout
          because it's the type of a variable captured in an object.
 |}];;
@@ -644,7 +677,7 @@ Line 1, characters 26-27:
 Error: The value "x" has type "t_bits8" but an expression was expected of type
          "('a : value_or_null)"
        The layout of t_bits8 is bits8
-         because of the definition of t_bits8 at line 1, characters 0-20.
+         because of the definition of t_bits8 at line 11, characters 0-20.
        But the layout of t_bits8 must be a value layout.
 |}];;
 
@@ -656,7 +689,7 @@ Line 1, characters 34-35:
 Error: The value "x" has type "t_bits8" but an expression was expected of type
          "('a : value_or_null)"
        The layout of t_bits8 is bits8
-         because of the definition of t_bits8 at line 1, characters 0-20.
+         because of the definition of t_bits8 at line 11, characters 0-20.
        But the layout of t_bits8 must be a value layout.
 |}];;
 
@@ -668,7 +701,7 @@ Line 1, characters 43-44:
 Error: The value "x" has type "t_bits8" but an expression was expected of type
          "('a : value_or_null)"
        The layout of t_bits8 is bits8
-         because of the definition of t_bits8 at line 1, characters 0-20.
+         because of the definition of t_bits8 at line 11, characters 0-20.
        But the layout of t_bits8 must be a value layout.
 |}];;
 
@@ -680,6 +713,6 @@ Line 1, characters 39-40:
 Error: The value "x" has type "t_bits8" but an expression was expected of type
          "('a : value)"
        The layout of t_bits8 is bits8
-         because of the definition of t_bits8 at line 1, characters 0-20.
+         because of the definition of t_bits8 at line 11, characters 0-20.
        But the layout of t_bits8 must be a value layout.
 |}];;

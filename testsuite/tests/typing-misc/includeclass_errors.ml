@@ -14,10 +14,10 @@ end = struct
   class type ct = object end
 end
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   class type ct = object end
-5 | end
+Lines 10-12, characters 6-3:
+10 | ......struct
+11 |   class type ct = object end
+12 | end
 Error: Signature mismatch:
        Modules do not match:
          sig class type ct = object  end end
@@ -28,6 +28,10 @@ Error: Signature mismatch:
        does not match
          class type ct = object val m : string end
        The first class type has no instance variable m
+|}]
+[%%expect.type {|
+
+class type foo_t = object method foo : string end
 |}]
 
 module M: sig
@@ -68,10 +72,10 @@ end = struct
 end
 ;;
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   class type c = object end
-5 | end
+Lines 5-7, characters 6-3:
+5 | ......struct
+6 |   class type c = object end
+7 | end
 Error: Signature mismatch:
        Modules do not match:
          sig class type c = object  end end
@@ -82,6 +86,9 @@ Error: Signature mismatch:
        does not match
          class type ['a] c = object  end
        The classes do not have the same number of type parameters
+|}]
+[%%expect.type {|
+class type ['a] ct = object val x : 'a end
 |}]
 
 module Confusing: sig
@@ -232,13 +239,16 @@ class foo: foo_t2 =
     end
 ;;
 [%%expect.error {|
-Lines 2-4, characters 4-7:
-2 | ....object
-3 |         method foo = "foo"
-4 |     end
+Lines 7-9, characters 4-7:
+7 | ....object
+8 |         method foo = "foo"
+9 |     end
 Error: The class type object method foo : string end
        is not matched by the class type foo_t2
        The public method foo cannot become private
+|}]
+[%%expect.type {|
+class type foo_t2 = object method private foo : string end
 |}]
 
 class virtual foo: foo_t =
@@ -267,13 +277,16 @@ class foo: foo_t3 =
     end
 ;;
 [%%expect.error {|
-Lines 2-4, characters 4-7:
-2 | ....object
-3 |         val x = 1
-4 |     end
+Lines 7-9, characters 4-7:
+7 | ....object
+8 |         val x = 1
+9 |     end
 Error: The class type object val x : int end is not matched by the class type
          foo_t3
        The non-mutable instance variable x cannot become mutable
+|}]
+[%%expect.type {|
+class type foo_t3 = object val mutable x : int end
 |}]
 
 class type foo_t4 =
@@ -287,13 +300,16 @@ class virtual foo: foo_t4 =
     end
 ;;
 [%%expect.error {|
-Lines 2-4, characters 4-7:
-2 | ....object
-3 |         val virtual x : int
-4 |     end
+Lines 7-9, characters 4-7:
+7 | ....object
+8 |         val virtual x : int
+9 |     end
 Error: The class type object val virtual x : int end
        is not matched by the class type foo_t4
        The virtual instance variable x cannot become concrete
+|}]
+[%%expect.type {|
+class type foo_t4 = object val x : int end
 |}]
 
 module M: sig

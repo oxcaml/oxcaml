@@ -16,6 +16,13 @@ type t_void  : void
 
 type void_variant = VV of t_void [@immediate_all_void_constructor]
 [%%expect.type {|
+
+type t_any : any
+type t_value
+type t_imm : immediate
+type t_imm64 : immediate64
+type t_float64 : float64
+type t_void : void
 type void_variant = VV of t_void [@immediate_all_void_constructor]
 |}];;
 
@@ -25,17 +32,20 @@ class foo () =
   let v = f () in
   object end;;
 [%%expect.error {|
-Line 2, characters 6-7:
-2 |   let v = f () in
+Line 3, characters 6-7:
+3 |   let v = f () in
           ^
 Error: The types of variables bound by a 'let' in a class function
        must have layout value. Instead, v's type has layout float64.
 |}]
 [%%expect.warn {|
-Line 2, characters 6-7:
-2 |   let v = f () in
+Line 3, characters 6-7:
+3 |   let v = f () in
           ^
 Warning 26 [unused-var]: unused variable "v".
+|}]
+[%%expect.type {|
+val f : unit -> t_float64
 |}];;
 
 (* Tuple_element *)
@@ -73,7 +83,7 @@ Line 4, characters 6-22:
           ^^^^^^^^^^^^^^^^
 Error: Variables bound in a class must have layout value.
        The layout of baz is void
-         because of the definition of t_void at line 1, characters 0-19.
+         because of the definition of t_void at line 11, characters 0-19.
        But the layout of baz must be a value layout
          because it's the type of an instance variable.
 |}];;
@@ -87,7 +97,7 @@ Line 1, characters 18-25:
 Error: The method call "x#baz" has type "('a : value)"
        but an expression was expected of type "t_void"
        The layout of t_void is void
-         because of the definition of t_void at line 1, characters 0-19.
+         because of the definition of t_void at line 11, characters 0-19.
        But the layout of t_void must be a value layout
          because it's the type of an object field.
 |}];;
@@ -103,7 +113,7 @@ Line 3, characters 8-11:
             ^^^
 Error: Variables bound in a class must have layout value.
        The layout of bar is void
-         because of the definition of t_void at line 1, characters 0-19.
+         because of the definition of t_void at line 11, characters 0-19.
        But the layout of bar must be a value layout
          because it's the type of a class field.
 |}];;
@@ -174,7 +184,7 @@ Line 1, characters 10-16:
               ^^^^^^
 Error: This type "t_void" should be an instance of type "('a : value)"
        The layout of t_void is void
-         because of the definition of t_void at line 1, characters 0-19.
+         because of the definition of t_void at line 11, characters 0-19.
        But the layout of t_void must be a value layout
          because the type argument of Lazy.t has this layout.
 |}];;
@@ -202,8 +212,8 @@ Error: This expression has type "'b * 'c"
 type ('a: void) t = 'a
 let f (x: [`A of int | `B]): 'a t = x
 [%%expect.error {|
-Line 1, characters 36-37:
-1 | let f (x: [`A of int | `B]): 'a t = x
+Line 2, characters 36-37:
+2 | let f (x: [`A of int | `B]): 'a t = x
                                         ^
 Error: The value "x" has type "[ `A of int | `B ]"
        but an expression was expected of type "'a t" = "('a : void)"
@@ -214,13 +224,16 @@ Error: The value "x" has type "[ `A of int | `B ]"
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
+[%%expect.type {|
+type ('a : void) t = 'a
+|}]
 
 (* Arrow *)
 type ('a: void) t = 'a
 let f (x : int -> int): 'a t = x
 [%%expect.error {|
-Line 1, characters 31-32:
-1 | let f (x : int -> int): 'a t = x
+Line 2, characters 31-32:
+2 | let f (x : int -> int): 'a t = x
                                    ^
 Error: The value "x" has type "int -> int" but an expression was expected of type
          "'a t" = "('a : void)"
@@ -230,6 +243,9 @@ Error: The value "x" has type "int -> int" but an expression was expected of typ
          because of the definition of t at line 1, characters 0-22.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
+|}]
+[%%expect.type {|
+type ('a : void) t = 'a
 |}]
 
 (* Tfield *)
@@ -244,8 +260,8 @@ module type X_int = sig val x : int end;;
 module Three : X_int = struct let x = 3 end;;
 let f (): 'a t = (module Three : X_int)
 [%%expect.error {|
-Line 1, characters 17-39:
-1 | let f (): 'a t = (module Three : X_int)
+Line 4, characters 17-39:
+4 | let f (): 'a t = (module Three : X_int)
                      ^^^^^^^^^^^^^^^^^^^^^^
 Error: This expression has type "(module X_int)"
        but an expression was expected of type "'a t" = "('a : void)"
@@ -255,6 +271,11 @@ Error: This expression has type "(module X_int)"
          because of the definition of t at line 1, characters 0-22.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
+|}]
+[%%expect.type {|
+type ('a : void) t = 'a
+module type X_int = sig val x : int end
+module Three : X_int
 |}]
 
 (* Separability_check *)
@@ -283,7 +304,7 @@ Line 1, characters 27-28:
 Error: The value "x" has type "t_float64" but an expression was expected of type
          "('a : value_or_null)"
        The layout of t_float64 is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 10, characters 0-24.
        But the layout of t_float64 must be a value layout
          because it's the type of the field of a polymorphic variant.
 |}];;
@@ -318,7 +339,7 @@ Line 1, characters 27-28:
 Error: The value "x" has type "t_float64" but an expression was expected of type
          "('a : value_or_null)"
        The layout of t_float64 is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 10, characters 0-24.
        But the layout of t_float64 must be a value layout
          because it's the element type of array comprehension.
 |}]
@@ -338,7 +359,7 @@ Line 1, characters 29-30:
 Error: The value "x" has type "t_float64" but an expression was expected of type
          "('a : value)"
        The layout of t_float64 is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 10, characters 0-24.
        But the layout of t_float64 must be a value layout
          because it's the type of a lazy expression.
 |}];;
@@ -373,7 +394,7 @@ Line 1, characters 10-25:
 Error: This pattern matches values of type "t_float64"
        but a pattern was expected which matches values of type "('a : value)"
        The layout of t_float64 is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 10, characters 0-24.
        But the layout of t_float64 must be a value layout
          because it's the type of a term-level argument to a class constructor.
 |}];;
@@ -385,6 +406,7 @@ Error: This pattern matches values of type "t_float64"
 type t = {a: t_void; b: int}
 let f (x: t) = match x with | {a; b} -> a
 [%%expect.type {|
+type t = { a : t_void; b : int; }
 val f : t -> t_void
 |}]
 
@@ -398,7 +420,7 @@ Line 2, characters 20-22:
                         ^^
 Error: "m1" must have a type of layout value because it is captured by an object.
        The layout of t_float64 is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 10, characters 0-24.
        But the layout of t_float64 must be a value layout
          because it's the type of a variable captured in an object.
 |}];;

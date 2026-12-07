@@ -43,8 +43,8 @@ module Global_attributes = struct
   external i : int -> int = "i" "i_nat" [@@untagged] [@@noalloc]
 end;;
 [%%expect.error {|
-Line 11, characters 2-71:
-11 |   external f : (int32 [@unboxed]) -> (int32 [@unboxed]) = "f" "noalloc"
+Line 35, characters 2-71:
+35 |   external f : (int32 [@unboxed]) -> (int32 [@unboxed]) = "f" "noalloc"
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The native code version of the primitive is mandatory
        when attributes "[@untagged]" or "[@unboxed]" are present.
@@ -436,10 +436,10 @@ end = struct
   external f : int -> int = "gg" "f_nat"
 end
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   external f : int -> int = "gg" "f_nat"
-5 | end
+Lines 13-15, characters 6-3:
+13 | ......struct
+14 |   external f : int -> int = "gg" "f_nat"
+15 | end
 Error: Signature mismatch:
        Modules do not match:
          sig external f : int -> int = "gg" "f_nat" end
@@ -630,8 +630,8 @@ external k : int -> (float [@unboxd]) = "k" "k_nat";;
 
 external l : float -> float = "l" "l_nat" "float" [@@unboxed];;
 [%%expect.error {|
-Line 1, characters 0-61:
-1 | external l : float -> float = "l" "l_nat" "float" [@@unboxed];;
+Line 5, characters 0-61:
+5 | external l : float -> float = "l" "l_nat" "float" [@@unboxed];;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Cannot use "float" in conjunction with "[@unboxed]"/"[@untagged]".
 |}]
@@ -715,8 +715,8 @@ Error: The definition of "b" is recursive without boxing:
 type i = I of int
 external id : i -> i = "%identity";;
 [%%expect.warn {|
-Line 1, characters 0-34:
-1 | external id : i -> i = "%identity";;
+Line 2, characters 0-34:
+2 | external id : i -> i = "%identity";;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 61 [unboxable-type-in-prim-decl]: This primitive declaration uses type "i",
   whose representation may be either boxed or unboxed. Without an annotation
@@ -731,8 +731,8 @@ type i = I of int
 type j = J of int
 external id : i -> j = "%identity";;
 [%%expect.warn {|
-Line 1, characters 0-34:
-1 | external id : i -> j = "%identity";;
+Line 3, characters 0-34:
+3 | external id : i -> j = "%identity";;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 61 [unboxable-type-in-prim-decl]: This primitive declaration uses type "i",
   whose representation may be either boxed or unboxed. Without an annotation
@@ -742,8 +742,8 @@ Warning 61 [unboxable-type-in-prim-decl]: This primitive declaration uses type "
   explicitly annotate the declaration of "i" with "[@@boxed]" or "[@@unboxed]", so
   that its external interface remains stable in the future.
 
-Line 1, characters 0-34:
-1 | external id : i -> j = "%identity";;
+Line 3, characters 0-34:
+3 | external id : i -> j = "%identity";;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 61 [unboxable-type-in-prim-decl]: This primitive declaration uses type "j",
   whose representation may be either boxed or unboxed. Without an annotation
@@ -767,16 +767,16 @@ module M : T with type 'k t = string = struct
 end
 type t = T : 'k M.t -> t [@@unboxed]
 [%%expect.error {|
-Line 1, characters 0-36:
-1 | type t = T : 'k M.t -> t [@@unboxed]
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 12, characters 0-36:
+12 | type t = T : 'k M.t -> t [@@unboxed]
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Illegal shadowing of included type "t/2" by "t/1".
-Line 1, characters 0-20:
-1 | type t = private int
-    ^^^^^^^^^^^^^^^^^^^^
+Line 13, characters 0-20:
+13 | type t = private int
+     ^^^^^^^^^^^^^^^^^^^^
   Type "t/2" came from this include.
-Line 1, characters 0-50:
-1 | external f : (t [@untagged]) -> unit = "f" "f_nat"
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 15, characters 0-50:
+15 | external f : (t [@untagged]) -> unit = "f" "f_nat"
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   The value "f" has no valid type if "t/2" is shadowed.
 |}];;

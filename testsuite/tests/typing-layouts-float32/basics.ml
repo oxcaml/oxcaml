@@ -25,6 +25,12 @@ let f1_1 (x : t_float32) = x;;
 let f1_2 (x : 'a t_float32_id) = x;;
 let f1_3 (x : float32_u) = x;;
 [%%expect.type {|
+
+type t_float32 : float32
+type ('a : float32) t_float32_id = 'a
+external of_f32 : float32_u -> t_float32 = "%opaque"
+val f1_1 : t_float32 -> t_float32
+val f1_2 : ('a : float32). 'a t_float32_id -> 'a t_float32_id
 val f1_3 : float32_u -> float32_u
 |}];;
 
@@ -42,6 +48,8 @@ let f2_3 (x : float32_u) =
   let y = x in
   y;;
 [%%expect.type {|
+val f2_1 : t_float32 -> t_float32
+val f2_2 : ('a : float32). 'a t_float32_id -> 'a t_float32_id
 val f2_3 : float32_u -> float32_u
 |}];;
 
@@ -56,6 +64,7 @@ val x3_1 : t_float32
 let x3_2_1 : 'a t_float32_id = #42.0s;;
 let x3_2_2 : 'a t_float32_id = of_f32 #42.0s;;
 [%%expect.type {|
+val x3_2_1 : float32_u t_float32_id
 val x3_2_2 : t_float32 t_float32_id
 |}];;
 
@@ -158,6 +167,7 @@ type t5_6_1 = A of { x : t_float32; } [@@unboxed]
 type ('a : float32) t5_7 = A of int
 type ('a : float32) t5_8 = A of 'a;;
 [%%expect.type {|
+type ('a : float32) t5_7 = A of int
 type ('a : float32) t5_8 = A of 'a
 |}]
 
@@ -166,8 +176,8 @@ type ('a : float32, 'b : float32) t5_9 = {x : 'a; y : 'b; z : 'a}
 type 'a t5_10 = 'a t_float32_id
 and 'a t5_11 = {x : 'a t5_10; y : 'a}
 [%%expect.error {|
-Line 2, characters 20-28:
-2 | and 'a t5_11 = {x : 'a t5_10; y : 'a}
+Line 4, characters 20-28:
+4 | and 'a t5_11 = {x : 'a t5_10; y : 'a}
                         ^^^^^^^^
 Error: Layout mismatch in final type declaration consistency check.
        This is most often caused by the fact that type inference is not
@@ -175,12 +185,15 @@ Error: Layout mismatch in final type declaration consistency check.
        declarations. It is also not clever enough to produce a good error
        message, so we'll say this instead:
          The layout of 'a is float32
-           because of the definition of t_float32_id at line 1, characters 0-37.
+           because of the definition of t_float32_id at line 11, characters 0-37.
          But the layout of 'a must be a value layout
            because it instantiates an unannotated type parameter of t5_11,
            chosen to have layout value.
        A good next step is to add a layout annotation on a parameter to
        the declaration where this error is reported.
+|}]
+[%%expect.type {|
+type ('a : float32, 'b : float32) t5_9 = { x : 'a; y : 'b; z : 'a; }
 |}];;
 
 type ('a : float32) t5_12 = {x : 'a; y : float32_u};;
@@ -209,6 +222,7 @@ module type S6_1 = sig val x : t_float32 end
 
 let f6 (m : (module S6_1)) = let module M6 = (val m) in M6.x;;
 [%%expect.type {|
+module type S6_1 = sig val x : t_float32 end
 val f6 : (module S6_1) -> t_float32
 |}];;
 
@@ -233,7 +247,7 @@ Line 1, characters 30-31:
 Error: The value "x" has type "t_float32" but an expression was expected of type
          "('a : value_or_null)"
        The layout of t_float32 is float32
-         because of the definition of t_float32 at line 1, characters 0-24.
+         because of the definition of t_float32 at line 10, characters 0-24.
        But the layout of t_float32 must be a value layout
          because it's the type of the field of a polymorphic variant.
 |}];;
@@ -246,7 +260,7 @@ Line 1, characters 36-37:
 Error: The value "x" has type "'a t_float32_id" = "('a : float32)"
        but an expression was expected of type "('b : value_or_null)"
        The layout of 'a t_float32_id is float32
-         because of the definition of t_float32_id at line 1, characters 0-37.
+         because of the definition of t_float32_id at line 11, characters 0-37.
        But the layout of 'a t_float32_id must be a value layout
          because it's the type of the field of a polymorphic variant.
 |}];;
@@ -271,7 +285,7 @@ Line 1, characters 20-29:
                         ^^^^^^^^^
 Error: Polymorphic variant constructor argument types must have layout value.
        The layout of "t_float32" is float32
-         because of the definition of t_float32 at line 1, characters 0-24.
+         because of the definition of t_float32 at line 10, characters 0-24.
        But the layout of "t_float32" must be a value layout
          because it's the type of the field of a polymorphic variant.
 |}];;
@@ -297,6 +311,9 @@ let make_floatu () : float32_u = assert false
 
 let id_value x = x;;
 [%%expect.type {|
+val make_t_float32 : unit -> t_float32
+val make_t_float32_id : ('a : float32). unit -> 'a t_float32_id
+val make_floatu : unit -> float32_u
 val id_value : ('a : float32). 'a -> 'a
 |}];;
 
@@ -324,6 +341,12 @@ let f9_1 () = twice f1_1 (make_t_float32 ())
 let f9_2 () = twice f1_2 (make_t_float32_id ())
 let f9_3 () = twice f1_3 (make_floatu ());;
 [%%expect.type {|
+val twice :
+  ('a : float32).
+    ('a t_float32_id -> 'a t_float32_id) ->
+    'a t_float32_id -> 'a t_float32_id
+val f9_1 : unit -> t_float32 t_float32_id
+val f9_2 : ('a : float32). unit -> 'a t_float32_id
 val f9_3 : unit -> float32_u t_float32_id
 |}];;
 
@@ -422,11 +445,14 @@ type t11_1 = ..
 
 type t11_1 += A of t_float32;;
 [%%expect.error {|
-Line 1, characters 14-28:
-1 | type t11_1 += A of t_float32;;
+Line 3, characters 14-28:
+3 | type t11_1 += A of t_float32;;
                   ^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
+|}]
+[%%expect.type {|
+type t11_1 = ..
 |}]
 
 type t11_1 += B of float32_u;;
@@ -444,11 +470,15 @@ type 'a t11_2 += A of int
 
 type 'a t11_2 += B of 'a;;
 [%%expect.error {|
-Line 1, characters 17-24:
-1 | type 'a t11_2 += B of 'a;;
+Line 5, characters 17-24:
+5 | type 'a t11_2 += B of 'a;;
                      ^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
+|}]
+[%%expect.type {|
+type ('a : float32) t11_2 = ..
+type 'a t11_2 += A of int
 |}]
 
 type t11_1 += C of t_float32 * string;;
@@ -471,7 +501,7 @@ Line 1, characters 15-28:
                    ^^^^^^^^^^^^^
 Error: Object field types must have layout value.
        The layout of "t_float32" is float32
-         because of the definition of t_float32 at line 1, characters 0-24.
+         because of the definition of t_float32 at line 10, characters 0-24.
        But the layout of "t_float32" must be a value layout
          because it's the type of an object field.
 |}];;
@@ -496,7 +526,7 @@ Line 1, characters 21-56:
 Error: The method "x" has type "t_float32" but is expected to have type
          "('a : value)"
        The layout of t_float32 is float32
-         because of the definition of t_float32 at line 1, characters 0-24.
+         because of the definition of t_float32 at line 10, characters 0-24.
        But the layout of t_float32 must be a value layout
          because it's the type of an object field.
 |}];;
@@ -512,7 +542,7 @@ Error: This type "('a : value)" should be an instance of type "('b : float32)"
        The layout of 'a is value
          because it's a type argument to a class constructor.
        But the layout of 'a must overlap with float32
-         because of the definition of t_float32_id at line 1, characters 0-37.
+         because of the definition of t_float32_id at line 11, characters 0-37.
 |}];;
 
 class c12_5 = object val x : t_float32 = assert false end;;
@@ -522,7 +552,7 @@ Line 1, characters 25-26:
                              ^
 Error: Variables bound in a class must have layout value.
        The layout of x is float32
-         because of the definition of t_float32 at line 1, characters 0-24.
+         because of the definition of t_float32 at line 10, characters 0-24.
        But the layout of x must be a value layout
          because it's the type of a class field.
 |}];;
@@ -563,7 +593,7 @@ Error: This type "('a : value)" should be an instance of type "('b : float32)"
        The layout of 'a is value
          because it's a type argument to a class constructor.
        But the layout of 'a must overlap with float32
-         because of the definition of t_float32_id at line 1, characters 0-37.
+         because of the definition of t_float32_id at line 11, characters 0-37.
 |}];;
 
 (* Second, allowed uses: as method parameters / returns *)
@@ -577,6 +607,12 @@ class ['a] c12_12 = object
   method x : 'a -> t_float32 = assert false
 end;;
 [%%expect.type {|
+type t12_8 = < f : t_float32 -> t_float32 >
+val f12_9 : t12_8 -> t_float32 -> t_float32
+val f12_10 :
+  < baz : t_float32 -> t_float32 -> t_float32 -> t_float32; .. > ->
+  t_float32 -> t_float32
+class ['a] c12_11 : object method x : t_float32 -> 'a end
 class ['a] c12_12 : object method x : 'a -> t_float32 end
 |}];;
 
@@ -594,7 +630,7 @@ Line 3, characters 17-19:
 Error: The value "m1" has type "('a : value_or_null)"
        but an expression was expected of type "t_float32"
        The layout of t_float32 is float32
-         because of the definition of t_float32 at line 1, characters 0-24.
+         because of the definition of t_float32 at line 10, characters 0-24.
        But the layout of t_float32 must be a value layout
          because it's the type of a variable captured in an object.
 |}];;
@@ -611,7 +647,7 @@ Line 3, characters 17-19:
                      ^^
 Error: "m1" must have a type of layout value because it is captured by an object.
        The layout of t_float32 is float32
-         because of the definition of t_float32 at line 1, characters 0-24.
+         because of the definition of t_float32 at line 10, characters 0-24.
        But the layout of t_float32 must be a value layout
          because it's the type of a variable captured in an object.
 |}];;
@@ -630,7 +666,7 @@ Line 1, characters 28-29:
 Error: The value "x" has type "t_float32" but an expression was expected of type
          "('a : value_or_null)"
        The layout of t_float32 is float32
-         because of the definition of t_float32 at line 1, characters 0-24.
+         because of the definition of t_float32 at line 10, characters 0-24.
        But the layout of t_float32 must be a value layout.
 |}];;
 
@@ -642,7 +678,7 @@ Line 1, characters 36-37:
 Error: The value "x" has type "t_float32" but an expression was expected of type
          "('a : value_or_null)"
        The layout of t_float32 is float32
-         because of the definition of t_float32 at line 1, characters 0-24.
+         because of the definition of t_float32 at line 10, characters 0-24.
        But the layout of t_float32 must be a value layout.
 |}];;
 
@@ -654,7 +690,7 @@ Line 1, characters 45-46:
 Error: The value "x" has type "t_float32" but an expression was expected of type
          "('a : value_or_null)"
        The layout of t_float32 is float32
-         because of the definition of t_float32 at line 1, characters 0-24.
+         because of the definition of t_float32 at line 10, characters 0-24.
        But the layout of t_float32 must be a value layout.
 |}];;
 
@@ -666,7 +702,7 @@ Line 1, characters 41-42:
 Error: The value "x" has type "t_float32" but an expression was expected of type
          "('a : value)"
        The layout of t_float32 is float32
-         because of the definition of t_float32 at line 1, characters 0-24.
+         because of the definition of t_float32 at line 10, characters 0-24.
        But the layout of t_float32 must be a value layout.
 |}];;
 
@@ -731,5 +767,28 @@ let f14_4 r =
   let {x; y} = r in
   FU.add x y
 [%%expect.type {|
+module FU :
+  sig
+    external of_float32 : (float32 [@local_opt]) -> float32_u
+      = "%unbox_float32"
+    external to_float32 : float32_u -> (float32 [@local_opt])
+      = "%box_float32"
+    val sub : float32_u -> float32_u -> float32_u
+    val add : float32_u -> float32_u -> float32_u
+  end
+type t14_1 = { x : float32_u; y : float32_u; }
+val f14_1 : t14_1 -> float32_u
+val r14 : t14_1
+val sum14_1 : float32
+val f14_2 : t14_1 -> float32_u
+val sum14_2 : float32
+type t14_2 = { mutable a : float32_u; b : float32_u; mutable c : float32_u; }
+val f14_3 : t14_2 -> t14_2
+val a : float32
+val b : float32
+val c : float32
+val a' : float32
+val b' : float32
+val c' : float32
 val f14_4 : t14_1 -> float32_u
 |}]

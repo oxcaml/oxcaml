@@ -8,14 +8,17 @@
 
 type t : value mod dynamic = { mutable x : int }
 [%%expect.error {|
-Line 1, characters 0-48:
-1 | type t : value mod dynamic = { mutable x : int }
+Line 6, characters 0-48:
+6 | type t : value mod dynamic = { mutable x : int }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod dynamic,
        because
        - boxed records are not mod dynamic
        - mutable fields are not mod dynamic
+|}]
+[%%expect.type {|
+
 |}]
 
 type t : value mod dynamic = { mutable x : int; y : int }
@@ -140,14 +143,17 @@ Error: This type definition does not satisfy its kind annotation
 type void_t : void
 type t : value mod dynamic = A of void_t [@immediate_all_void_constructor]
 [%%expect.error {|
-Line 1, characters 0-74:
-1 | type t : value mod dynamic = A of void_t [@immediate_all_void_constructor]
+Line 2, characters 0-74:
+2 | type t : value mod dynamic = A of void_t [@immediate_all_void_constructor]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod dynamic,
        because
        - enumeration variants are not mod dynamic
        - void_t is not mod dynamic
+|}]
+[%%expect.type {|
+type void_t : void
 |}]
 
 (* A manifest with a plain mod-bounds annotation still bypasses provenance:

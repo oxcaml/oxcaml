@@ -9,6 +9,7 @@ end = struct
   type t = int
 end;;
 [%%expect.type {|
+
 module F : sig end -> sig type t = private int end
 |}]
 

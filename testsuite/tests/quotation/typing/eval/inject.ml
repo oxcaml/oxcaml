@@ -14,6 +14,7 @@ end : sig
 end)
 [%%expect.type {|
 
+
 |}]
 
 let f x = inject x

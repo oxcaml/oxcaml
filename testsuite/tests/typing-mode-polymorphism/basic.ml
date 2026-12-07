@@ -10,6 +10,11 @@ let use_unique (x @ unique) = ()
 let use_static (x @ static) = ()
 let use_global (x @ global) = ()
 [%%expect.type {|
+
+val use_uncontended : 'a @ [< uncontended] -> unit @ 'm
+val use_portable : 'a @ [< portable] -> unit @ 'm
+val use_unique : 'a @ [< unique] -> unit @ 'm
+val use_static : 'a @ [< static] -> unit @ 'm
 val use_global : 'a @ [< global] -> unit @ 'm
 |}]
 
@@ -45,6 +50,7 @@ let () =
 let foo (x @ portable) = id x
 let id' = id
 [%%expect.type {|
+val foo : 'a @ [< 'm & global portable] -> 'a @ [> 'm | dynamic]
 val id' : 'a @ [< 'm] -> 'a @ [> 'm]
 |}]
 
@@ -119,6 +125,12 @@ let which = function
   | false -> f
   | true -> g
 [%%expect.type {|
+val f :
+  string @ [< 'm mod contended immutable] ->
+  string @ [> 'm mod many portable forkable unyielding stateless]
+val g :
+  string @ [< 'm mod contended immutable & portable] ->
+  string @ [> 'm mod many portable forkable unyielding stateless]
 val which :
   bool @ 'm ->
   (string @ [< 'n mod contended immutable & portable] ->
@@ -242,10 +254,13 @@ let foo (x @ local) =
   let x = id x in
   use_global x
 [%%expect.error {|
-Line 3, characters 13-14:
-3 |   use_global x
+Line 5, characters 13-14:
+5 |   use_global x
                  ^
 Error: This value is "local" but is expected to be "global".
+|}]
+[%%expect.type {|
+val id : 'a @ [< 'm] -> 'a @ [> 'm]
 |}]
 
 (* if the return value is allocated, its locality is restricted to global *)
@@ -255,16 +270,19 @@ let foo (x @ local) =
   let x = some x in
   ()
 [%%expect.error {|
-Line 2, characters 15-16:
-2 |   let x = some x in
+Line 4, characters 15-16:
+4 |   let x = some x in
                    ^
 Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 [%%expect.warn {|
-Line 2, characters 6-7:
-2 |   let x = some x in
+Line 4, characters 6-7:
+4 |   let x = some x in
           ^
 Warning 26 [unused-var]: unused variable "x".
+|}]
+[%%expect.type {|
+val some : 'a @ [< 'm & global] -> 'a option @ [> 'm]
 |}]
 
 (* unless there is an exclave_ *)
@@ -274,10 +292,13 @@ let foo (x @ local) =
   let x = some x in
   use_global x
 [%%expect.error {|
-Line 3, characters 13-14:
-3 |   use_global x
+Line 5, characters 13-14:
+5 |   use_global x
                  ^
 Error: This value is "local" but is expected to be "global".
+|}]
+[%%expect.type {|
+val some : 'a @ [< 'm] -> 'a option @ [> 'm | local]
 |}]
 
 (* local values stay local through id_local - can't return without exclave_ *)
@@ -287,13 +308,16 @@ let foo (x @ local) =
   let y = id_local x in
   y
 [%%expect.error {|
-Line 3, characters 2-3:
-3 |   y
+Line 5, characters 2-3:
+5 |   y
       ^
 Error: This value is "local"
        but is expected to be "local" to the parent region or "global"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
+|}]
+[%%expect.type {|
+val id_local : 'a @ [< 'm > local] -> 'a @ [> 'm | local]
 |}]
 
 (* with exclave_ it works *)

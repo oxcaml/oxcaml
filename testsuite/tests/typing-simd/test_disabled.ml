@@ -6,11 +6,14 @@
 
 type t = int8x16;;
 [%%expect.error {|
-Line 1, characters 9-16:
-1 | type t = int8x16;;
+Line 3, characters 9-16:
+3 | type t = int8x16;;
              ^^^^^^^
 Error: Unbound type constructor "int8x16"
 Hint:              Did you mean "int16"?
+|}]
+[%%expect.type {|
+
 |}];;
 
 type t = int16x8;;

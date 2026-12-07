@@ -18,6 +18,7 @@
 
 type t_ext = ..
 [%%expect.type {|
+
 type t_ext = ..
 |}];;
 
@@ -284,11 +285,14 @@ type ('a : float64) t_cstr_param_record1 = A of { a : string; b : 'a; }
 type ('a : float64) t_cstr_param_ext1 = ..
 type 'a t_cstr_param_ext1 += A of string * 'a
 [%%expect.error {|
-Line 1, characters 29-45:
-1 | type 'a t_cstr_param_ext1 += A of string * 'a
+Line 2, characters 29-45:
+2 | type 'a t_cstr_param_ext1 += A of string * 'a
                                  ^^^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
+|}]
+[%%expect.type {|
+type ('a : float64) t_cstr_param_ext1 = ..
 |}];;
 
 type ('a : float64, 'b : immediate) t_cstr_param2 = A of string * 'a * 'b
@@ -306,11 +310,14 @@ type ('a : float64, 'b : immediate) t_cstr_param_record2 =
 type ('a : float64, 'b : immediate) t_cstr_param_ext2 = ..
 type ('a, 'b) t_cstr_param_ext2 += A of string * 'a * 'b;;
 [%%expect.error {|
-Line 1, characters 35-56:
-1 | type ('a, 'b) t_cstr_param_ext2 += A of string * 'a * 'b;;
+Line 2, characters 35-56:
+2 | type ('a, 'b) t_cstr_param_ext2 += A of string * 'a * 'b;;
                                        ^^^^^^^^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
+|}]
+[%%expect.type {|
+type ('a : float64, 'b : immediate) t_cstr_param_ext2 = ..
 |}];;
 
 type 'a t_cstr_reordered_value_after_float = C of float# * 'a
@@ -330,36 +337,42 @@ type 'a t_cstr_reordered_value_after_float_record =
 type ('a : value mod external_) t = A of float# * 'a
 type ('a : immediate) t = A of float# * 'a
 [%%expect.type {|
+type ('a : value mod external_) t = A of float# * 'a
 type ('a : immediate) t = A of float# * 'a
 |}]
 
 type u : value mod external_
 type t = A of float * u
 [%%expect.type {|
+type u : value mod external_
 type t = A of float * u
 |}]
 
 type u : immediate
 type t = A of float# * u
 [%%expect.type {|
+type u : immediate
 type t = A of float# * u
 |}]
 
 type ('a : value mod external_) t = A of 'a * string
 type ('a : immediate) t = A of 'a * string
 [%%expect.type {|
+type ('a : value mod external_) t = A of 'a * string
 type ('a : immediate) t = A of 'a * string
 |}]
 
 type u : value mod external_
 type t = A of u * string
 [%%expect.type {|
+type u : value mod external_
 type t = A of u * string
 |}]
 
 type u : immediate
 type t = A of u * string
 [%%expect.type {|
+type u : immediate
 type t = A of u * string
 |}]
 
@@ -370,6 +383,7 @@ type t = A of u * string
 type ('a : float64) t_float64_id = 'a
 type ('a : immediate) t_immediate_id = 'a
 [%%expect.type {|
+type ('a : float64) t_float64_id = 'a
 type ('a : immediate) t_immediate_id = 'a
 |}];;
 
@@ -443,18 +457,21 @@ type t_cstr_capped =
     ptr * ptr * ptr * ptr * ptr * ptr * ptr *
     float#
 [%%expect.error {|
-Lines 2-35, characters 2-10:
- 2 | ..A of
- 3 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
+Lines 3-36, characters 2-10:
+ 3 | ..A of
  4 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
  5 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
  6 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
+ 7 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
 ...
-32 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
 33 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
-34 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr *
-35 |     float#
+34 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr * ptr *
+35 |     ptr * ptr * ptr * ptr * ptr * ptr * ptr *
+36 |     float#
 Error: Mixed constructors may contain at most 254 value fields prior to the flat suffix, but this one contains 255.
+|}]
+[%%expect.type {|
+type ptr = string
 |}];;
 
 type t_cstr_capped_reordered =
@@ -700,6 +717,7 @@ Error: Mixed constructors may contain at most 254 value fields prior to the flat
 type ('a : float64) tf : float64
 type ('a : value) tv : value
 [%%expect.type {|
+type ('a : float64) tf : float64
 type 'a tv
 |}]
 

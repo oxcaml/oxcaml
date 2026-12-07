@@ -6,6 +6,7 @@
 let x = [|1.;2.|]
 ;;
 [%%expect.type {|
+
 val x : float array
 |}]
 
@@ -50,6 +51,8 @@ type t = s
 let x : t = [||]
 ;;
 [%%expect.type {|
+type s = floatarray
+type t = s
 val x : t
 |}]
 

@@ -11,8 +11,11 @@ end = struct
   let f: t -> M.t = fun x -> x
 end
 [%%expect.error {|
-Line 6, characters 29-30:
-6 |   let f: t -> M.t = fun x -> x
+Line 8, characters 29-30:
+8 |   let f: t -> M.t = fun x -> x
                                  ^
 Error: The value "x" has type "t" but an expression was expected of type "M.t"
+|}]
+[%%expect.type {|
+
 |}]

@@ -10,6 +10,7 @@
  *)
 let g : 'a @ local -> int -> _ = fun _ _ -> (fun[@curry] (_ @ local) (x : int) -> x)
 [%%expect.type {|
+
 val g : 'a @ local -> int -> ('b @ local -> int -> int)
 |}]
 let apply1 x = g x
@@ -330,6 +331,7 @@ let overapp ~(a @ local) ~b = (); fun ~c ~d -> ()
 
 let () = overapp ~a:1 ~b:2 ~c:3 ~d:4
 [%%expect.type {|
+val overapp : a:'a @ local -> b:'b -> c:'c -> d:'d -> unit
 
 |}]
 

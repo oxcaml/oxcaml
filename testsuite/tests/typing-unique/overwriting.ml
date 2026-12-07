@@ -6,6 +6,7 @@
 
 type record_update = { x : string; y : string }
 [%%expect.type {|
+
 type record_update = { x : string; y : string; }
 |}]
 
@@ -33,16 +34,19 @@ let overwrite_shared (r : record_update) =
   let x = overwrite_ r with { x = "foo" } in
   x.x
 [%%expect.error {|
-Line 3, characters 21-22:
-3 |   let x = overwrite_ r with { x = "foo" } in
+Line 5, characters 21-22:
+5 |   let x = overwrite_ r with { x = "foo" } in
                          ^
 Error: This value is "aliased" but is expected to be "unique".
 |}]
 [%%expect.warn {|
-Line 3, characters 6-7:
-3 |   let x = overwrite_ r with { x = "foo" } in
+Line 5, characters 6-7:
+5 |   let x = overwrite_ r with { x = "foo" } in
           ^
 Warning 26 [unused-var]: unused variable "x".
+|}]
+[%%expect.type {|
+val use_aliased : 'a -> 'a
 |}]
 
 let overwrite_shared (r : record_update) =
@@ -206,6 +210,7 @@ val gc_soundness_no_bug : record_update @ unique -> string -> record_update
 type 'a eq = { eq0 : 'a; eq1 : 'a }
 type 'a pair = 'a * 'a
 [%%expect.type {|
+type 'a eq = { eq0 : 'a; eq1 : 'a; }
 type 'a pair = 'a * 'a
 |}]
 
@@ -481,6 +486,7 @@ let update c =
   | Constr1 _ -> overwrite_ c with Constr1 { x = "" }
   | Constr2 _ -> overwrite_ c with Constr2 { x = 2 }
 [%%expect.type {|
+type constr = Constr1 of { x : string; } | Constr2 of { x : int; }
 val update : constr @ unique -> constr @@ stateless
 |}]
 
@@ -531,6 +537,7 @@ Error: Overwriting is only supported on tuples, constructors and boxed records.
 type options = OptionA of string | OptionB of string
 type options_record = { x : options }
 [%%expect.type {|
+type options = OptionA of string | OptionB of string
 type options_record = { x : options; }
 |}]
 
@@ -675,6 +682,7 @@ let guards_good = function
   end
   | OptionB _ -> false
 [%%expect.type {|
+val is_option_a : options -> bool
 val guards_good : options @ unique -> bool
 |}]
 
@@ -742,6 +750,7 @@ let mutable_field_aliased r =
   r.m <- y;
   (r : @ unique), y
 [%%expect.type {|
+type 'a mutable_record = { mutable m : 'a; }
 val mutable_field_aliased :
   options mutable_record @ unique -> options mutable_record * options
 |}]

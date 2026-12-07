@@ -11,6 +11,10 @@ module type S' = sig type t = int type u = bool end;;
 let f (x : (module S with type t = 'a and type u = 'b)) = (x : (module S'));;
 let g x = (x : (module S with type t = 'a and type u = 'b) :> (module S'));;
 [%%expect.type {|
+
+module type S = sig type u type t end
+module type S' = sig type t = int type u = bool end
+val f : (module S with type t = int and type u = bool) -> (module S')
 val g : (module S with type t = int and type u = bool) -> (module S')
 |}];;
 
@@ -20,9 +24,11 @@ let g2 x = (x : (module S2 with type t = 'a and type u = 'b) :> (module S'));;
 let h x = (x : (module S2 with type t = 'a) :> (module S with type t = 'a));;
 let f2 (x : (module S2 with type t = 'a and type u = 'b)) =
   (x : (module S'));; (* fail *)
+let k (x : (module S2 with type t = 'a)) =
+  (x : (module S with type t = 'a));; (* fail *)
 [%%expect.error {|
-Line 2, characters 3-4:
-2 |   (x : (module S'));; (* fail *)
+Line 5, characters 3-4:
+5 |   (x : (module S'));; (* fail *)
        ^
 Error: The value "x" has type "(module S2 with type t = int and type u = bool)"
        but an expression was expected of type "(module S')"
@@ -31,17 +37,19 @@ Error: The value "x" has type "(module S2 with type t = int and type u = bool)"
        is not included in
          sig type u = bool type t = int type w end
        The type "w" is required but not provided
-|}];;
-let k (x : (module S2 with type t = 'a)) =
-  (x : (module S with type t = 'a));; (* fail *)
-[%%expect.error {|
-Line 2, characters 3-4:
-2 |   (x : (module S with type t = 'a));; (* fail *)
+
+Line 7, characters 3-4:
+7 |   (x : (module S with type t = 'a));; (* fail *)
        ^
 Error: The value "x" has type "(module S2 with type t = 'a)"
        but an expression was expected of type "(module S with type t = 'a)"
        Modules do not match: S is not included in S2
        The type "w" is required but not provided
+|}]
+[%%expect.type {|
+module type S2 = sig type u type t type w end
+val g2 : (module S2 with type t = int and type u = bool) -> (module S')
+val h : (module S2 with type t = 'a) -> (module S with type t = 'a)
 |}];;
 
 (* but you cannot forget values (no physical coercions) *)
@@ -49,12 +57,15 @@ module type S3 = sig type u type t val x : int end;;
 let g3 x =
   (x : (module S3 with type t = 'a and type u = 'b) :> (module S'));; (* fail *)
 [%%expect.error {|
-Line 2, characters 2-67:
-2 |   (x : (module S3 with type t = 'a and type u = 'b) :> (module S'));; (* fail *)
+Line 3, characters 2-67:
+3 |   (x : (module S3 with type t = 'a and type u = 'b) :> (module S'));; (* fail *)
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Type "(module S3 with type t = int and type u = bool)"
        is not a subtype of "(module S')"
        The two first-class module types differ by their runtime size.
+|}]
+[%%expect.type {|
+module type S3 = sig type u type t val x : int end
 |}];;
 
 (* but you cannot move values (no physical coercions) *)
@@ -63,14 +74,18 @@ module type S5 = sig val x:int val y:int end
 let g4 x =
   (x : (module S4) :> (module S5));; (* fail *)
 [%%expect.error {|
-Line 2, characters 2-34:
-2 |   (x : (module S4) :> (module S5));; (* fail *)
+Line 4, characters 2-34:
+4 |   (x : (module S4) :> (module S5));; (* fail *)
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Type "(module S4)" is not a subtype of "(module S5)"
        The two first-class module types do not share
        the same positions for runtime components.
        For example, the value "mid" occurs at the expected position of
        the value "y".
+|}]
+[%%expect.type {|
+module type S4 = sig val x : int val mid : int val y : int end
+module type S5 = sig val x : int val y : int end
 |}];;
 
 
@@ -91,6 +106,10 @@ module Named = struct end
 module type Alias = sig module Alias = Named end
 module type Nested = sig module Alias: sig end end
 [%%expect.type {|
+module type Prim_Id = sig external id : 'a -> 'a = "%identity" end
+module type Id = sig val id : 'a -> 'a end
+module Named : sig end
+module type Alias = sig module Alias = Named end
 module type Nested = sig module Alias : sig end end
 |}]
 
@@ -129,13 +148,19 @@ end
 
 let coerce_prim' x = (x:(module Nested_coercion):>(module Nested_coercion_bis))
 [%%expect.error {|
-Line 1, characters 21-79:
-1 | let coerce_prim' x = (x:(module Nested_coercion):>(module Nested_coercion_bis))
-                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 14, characters 21-79:
+14 | let coerce_prim' x = (x:(module Nested_coercion):>(module Nested_coercion_bis))
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Type "(module Nested_coercion)" is not a subtype of
          "(module Nested_coercion_bis)"
        The two first-class module types differ by a coercion of
        the primitive "%identity" to a value, in module "M".
+|}]
+[%%expect.type {|
+module type Nested_coercion =
+  sig module M : sig external identity : 'a -> 'a = "%identity" end end
+module type Nested_coercion_bis =
+  sig module M : sig val identity : 'a -> 'a end end
 |}]
 
 (* Test if it is typed correctly *)
@@ -143,6 +168,7 @@ module type T = sig type t end
 
 let valid_fcm = (module Int : T)
 [%%expect.type {|
+module type T = sig type t end
 val valid_fcm : (module T)
 |}]
 

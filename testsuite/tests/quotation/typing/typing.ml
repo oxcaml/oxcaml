@@ -80,9 +80,9 @@ type ('a, 'b, 'c) s4 = <[$'a list -> $'b option -> $'c]> expr;;;;
 
 type ('a, 'b) s5 = <[$'a -> [`A of 'b]]> expr;;
 [%%expect.error {|
-Line 1, characters 35-37:
-1 | type ('a, 'b) s5 = <[$'a -> [`A of 'b]]> expr;;
-                                       ^^
+Line 77, characters 35-37:
+77 | type ('a, 'b) s5 = <[$'a -> [`A of 'b]]> expr;;
+                                        ^^
 Error: Type variable "'b" is used inside a quotation (<[ ... ]>),
        it already occurs outside any quotations.
        Hint: Consider using "$'b".
@@ -92,11 +92,11 @@ type s6 = <[string -> bool -> [`A | `B of string]]> expr;;;;
 
 type s7 = $(int -> int);;
 [%%expect.error {|
-Line 1, characters 10-23:
-1 | type s7 = $(int -> int);;
+Line 3, characters 10-23:
+3 | type s7 = $(int -> int);;
               ^^^^^^^^^^^^^
 Error: Splices ($) are not allowed in the initial stage,
-       as encountered at line 1, characters 10-23.
+       as encountered at line 3, characters 10-23.
        Did you forget to insert a quotation?
 |}];;
 
@@ -104,8 +104,8 @@ type 'a t1 = 'a expr;;;;
 
 type 'a t2 = <['a]> expr;;
 [%%expect.error {|
-Line 1, characters 15-17:
-1 | type 'a t2 = <['a]> expr;;
+Line 3, characters 15-17:
+3 | type 'a t2 = <['a]> expr;;
                    ^^
 Error: Type variable "'a" is used inside a quotation (<[ ... ]>),
        it already occurs outside any quotations.
@@ -156,8 +156,8 @@ let foo1 (x: 'a) = <[fun (y : $'a) -> 1]>;;;;
 
 let foo2 (x: 'a) = <[fun (y : 'a) -> 1]>;;
 [%%expect.error {|
-Line 1, characters 30-32:
-1 | let foo2 (x: 'a) = <[fun (y : 'a) -> 1]>;;
+Line 3, characters 30-32:
+3 | let foo2 (x: 'a) = <[fun (y : 'a) -> 1]>;;
                                   ^^
 Error: Type variable "'a" is used inside a quotation (<[ ... ]>),
        it already occurs outside any quotations.
@@ -180,20 +180,20 @@ let foo5 (x: <['a]> expr) = <[fun (y : 'a) -> ($x, y)]>;;;;
 
 let foo6 (type a) (type b) x = <[fun (y : a) -> y]>;;
 [%%expect.error {|
-Line 1, characters 42-43:
-1 | let foo6 (type a) (type b) x = <[fun (y : a) -> y]>;;
+Line 5, characters 42-43:
+5 | let foo6 (type a) (type b) x = <[fun (y : a) -> y]>;;
                                               ^
-Error: Identifier "a" is used at line 1, characters 42-43,
+Error: Identifier "a" is used at line 5, characters 42-43,
        inside a quotation (<[ ... ]>);
-       it is introduced at line 1, characters 15-16, outside any quotations.
+       it is introduced at line 5, characters 15-16, outside any quotations.
 |}];;
 
 let foo7 (type a) (type b) x = <[fun (y : $a) -> y]>;;;;
 
 let foo7' = (fun (type a) (type b) x -> <[fun (y : $a) -> y]>) 42;;
 [%%expect.error {|
-Line 1, characters 4-9:
-1 | let foo7' = (fun (type a) (type b) x -> <[fun (y : $a) -> y]>) 42;;
+Line 3, characters 4-9:
+3 | let foo7' = (fun (type a) (type b) x -> <[fun (y : $a) -> y]>) 42;;
         ^^^^^
 Error: The type of this expression, "<[$('_a) -> $('_a)]> expr",
        contains the non-generalizable type variable(s): "'_a".
@@ -204,8 +204,8 @@ let foo7'' () = (fun (type a) (type b) x -> <[fun (y : $a) -> y]>) 42;;;;
 
 let foo8 (type a) (type b) x = <[fun ((p, q) : $a * $b) -> ($x, (p, q))]> <["foo"]>;;
 [%%expect.error {|
-Line 1, characters 31-73:
-1 | let foo8 (type a) (type b) x = <[fun ((p, q) : $a * $b) -> ($x, (p, q))]> <["foo"]>;;
+Line 3, characters 31-73:
+3 | let foo8 (type a) (type b) x = <[fun ((p, q) : $a * $b) -> ($x, (p, q))]> <["foo"]>;;
                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This expression has type "<[$(a) * $(b) -> 'a * ($(a) * $(b))]> expr"
        This is not a function; it cannot be applied.
@@ -227,10 +227,10 @@ type t4 = A | B;;
 
 <[A]>;;
 [%%expect.error {|
-Line 1, characters 2-3:
-1 | <[A]>;;
+Line 5, characters 2-3:
+5 | <[A]>;;
       ^
-Error: Constructor "A" used at line 1, characters 2-3
+Error: Constructor "A" used at line 5, characters 2-3
        cannot be used in this context;
        "A" is not defined inside a quotation (<[ ... ]>).
 Hint: Constructor "A" is defined outside any quotations.
@@ -240,10 +240,10 @@ type t5 = int;;
 
 type s = <[t5#]>;;
 [%%expect.error {|
-Line 1, characters 11-14:
-1 | type s = <[t5#]>;;
+Line 3, characters 11-14:
+3 | type s = <[t5#]>;;
                ^^^
-Error: Identifier "t5" is used at line 1, characters 11-14,
+Error: Identifier "t5" is used at line 3, characters 11-14,
        inside a quotation (<[ ... ]>);
        it is introduced at line 1, characters 0-13, outside any quotations.
 |}];;
@@ -252,8 +252,8 @@ type 'a t_param_well_staged = A of 'a expr;;
 
 type 'a t_param_ill_staged = A of <['a]> expr
 [%%expect.error {|
-Line 1, characters 36-38:
-1 | type 'a t_param_ill_staged = A of <['a]> expr
+Line 3, characters 36-38:
+3 | type 'a t_param_ill_staged = A of <['a]> expr
                                         ^^
 Error: Type variable "'a" is used inside a quotation (<[ ... ]>),
        it already occurs outside any quotations.
@@ -278,9 +278,9 @@ type _ t_param_re_staged_gadt =
 
 let bar (f : <[int -> int]>) = f 42;;
 [%%expect.error {|
-Line 1, characters 31-32:
-1 | let bar (f : <[int -> int]>) = f 42;;
-                                   ^
+Line 17, characters 31-32:
+17 | let bar (f : <[int -> int]>) = f 42;;
+                                    ^
 Error: This expression has type "<[int -> int]>"
        This is not a function; it cannot be applied.
 |}];;
@@ -310,9 +310,9 @@ fun (x: <[<[<[$($($'a))]>]>]>) -> (x: 'a);;;;
 
 fun (x: <[<[<[$($'a)]>]>]>) -> (x: 'a);;
 [%%expect.error {|
-Line 1, characters 35-37:
-1 | fun (x: <[<[<[$($'a)]>]>]>) -> (x: 'a);;
-                                       ^^
+Line 21, characters 35-37:
+21 | fun (x: <[<[<[$($'a)]>]>]>) -> (x: 'a);;
+                                        ^^
 Error: Type variable "'a" is used outside any quotations,
        it already occurs inside a quotation (<[ ... ]>).
        Hint: Consider using "<['a]>".

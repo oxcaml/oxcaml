@@ -6,12 +6,15 @@
 let facto n =   (* missing [rec] *)
    if n = 0 then 1 else n * facto (n-1)
 [%%expect.error {|
-Line 2, characters 28-33:
-2 |    if n = 0 then 1 else n * facto (n-1)
+Line 4, characters 28-33:
+4 |    if n = 0 then 1 else n * facto (n-1)
                                 ^^^^^
 Error: Unbound value "facto"
 Hint: If this is a recursive definition,
-you should add the "rec" keyword on line 1
+you should add the "rec" keyword on line 3
+|}]
+[%%expect.type {|
+
 |}];;
 
 let x = 3 in

@@ -8,6 +8,7 @@
 fun () -> while true do () done; 3;;
 [%%expect.type {|
 
+
 |}];;
 
 (** For now, we don't warn for non-terminating while loops, for backwards compatibility. *)

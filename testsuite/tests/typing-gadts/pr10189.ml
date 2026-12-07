@@ -10,8 +10,8 @@ type _ t = A : i t;;
 let f (type a b) (y : (a, b) j t) : a -> b =
   let A = y in fun x -> x;;
 [%%expect.error {|
-Line 2, characters 6-7:
-2 |   let A = y in fun x -> x;;
+Line 8, characters 6-7:
+8 |   let A = y in fun x -> x;;
           ^
 Error: This pattern matches values of type "i t"
        but a pattern was expected which matches values of type "(a, b) j t"
@@ -39,9 +39,9 @@ end ;;
 let g (y : M.j t option) =
   let None = y in () ;;
 [%%expect.warn {|
-Line 2, characters 2-20:
-2 |   let None = y in () ;;
-      ^^^^^^^^^^^^^^^^^^
+Line 16, characters 2-20:
+16 |   let None = y in () ;;
+       ^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Some A"
 |}]
@@ -56,8 +56,8 @@ type _ t = A : M.i t
 let g (y : M.j t option) =
   let None = y in () ;;
 [%%expect.warn {|
-Line 2, characters 2-20:
-2 |   let None = y in () ;;
+Line 9, characters 2-20:
+9 |   let None = y in () ;;
       ^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Some A"
@@ -73,8 +73,8 @@ type _ t = A : M.i t
 let g (y : 'a M.j t option) =
   let None = y in () ;;
 [%%expect.warn {|
-Line 2, characters 2-20:
-2 |   let None = y in () ;;
+Line 9, characters 2-20:
+9 |   let None = y in () ;;
       ^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Some A"
@@ -87,21 +87,21 @@ module M = struct
   type j = C of <m : 'c. 'c -> a >
 end
 type _ t = A : M.i t;;
+let f (y : M.j t) = match y with _ -> .;;
 [%%expect.error {|
-Line 1, characters 0-20:
-1 | type _ t = A : M.i t;;
+Line 6, characters 0-20:
+6 | type _ t = A : M.i t;;
     ^^^^^^^^^^^^^^^^^^^^
 Error: Illegal shadowing of included type "t/2" by "t/3".
-Line 1, characters 0-20:
-1 | type _ t = A : M.i t
+Line 6, characters 0-20:
+6 | type _ t = A : M.i t
     ^^^^^^^^^^^^^^^^^^^^
   Type "t/2" came from this include.
-Line 1, characters 4-5:
-1 | let g (y : 'a M.j t option) =
+Line 8, characters 4-5:
+8 | let g (y : 'a M.j t option) =
         ^
   The value "g" has no valid type if "t/2" is shadowed.
-|}];;
-let f (y : M.j t) = match y with _ -> .;;
+|}]
 
 module M = struct
   type a
@@ -119,9 +119,9 @@ end
 type _ t = A : M.i t;;
 let f (y : M.j t) = match y with _ -> .;;
 [%%expect.error {|
-Line 1, characters 33-34:
-1 | let f (y : M.j t) = match y with _ -> .;;
-                                     ^
+Line 15, characters 33-34:
+15 | let f (y : M.j t) = match y with _ -> .;;
+                                      ^
 Error: This match case could not be refuted.
        Here is an example of a value that would reach it: "A"
 |}]

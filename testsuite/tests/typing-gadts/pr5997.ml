@@ -20,13 +20,17 @@ end;;
 
 match M.comp with | Diff -> false;;
 [%%expect.warn {|
-Line 1, characters 0-33:
-1 | match M.comp with | Diff -> false;;
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 18, characters 0-33:
+18 | match M.comp with | Diff -> false;;
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Eq"
 |}]
 [%%expect.type {|
+
+type (_, _) comp = Eq : ('a, 'a) comp | Diff : ('a, 'b) comp
+module U : sig type t = T end
+module M : sig type t = T val comp : (U.t, t) comp end
 
 |}];;
 
@@ -42,12 +46,14 @@ end;;
 
 match M.comp with | Diff -> false;;
 [%%expect.warn {|
-Line 1, characters 0-33:
-1 | match M.comp with | Diff -> false;;
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 11, characters 0-33:
+11 | match M.comp with | Diff -> false;;
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Eq"
 |}]
 [%%expect.type {|
+module U : sig type t = { x : int; } end
+module M : sig type t = { x : int; } val comp : (U.t, t) comp end
 
 |}];;

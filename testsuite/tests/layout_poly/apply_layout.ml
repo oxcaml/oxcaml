@@ -8,6 +8,7 @@ module type S = sig
   val f : layout_ x y. ('a : x) ('b : y). 'a -> 'b -> unit
 end
 [%%expect.type {|
+
 module type S = sig val poly_ f : 'a -> 'b -> unit end
 |}]
 
@@ -199,40 +200,38 @@ module J :
 
 (* Inst_mutvar: mutable variable of a layout-poly type *)
 let poly_ f : layout_ x. ('a : x). 'a -> 'a = fun x -> x
+let _ =
+  let mutable g = f in
+  g
 [%%expect.error {|
 Line 1, characters 14-43:
 1 | let poly_ f : layout_ x. ('a : x). 'a -> 'a = fun x -> x
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Layout polymorphism is not supported in term-level type annotations
-|}]
-let _ =
-  let mutable g = f in
-  g
-[%%expect.error {|
-Line 2, characters 18-19:
-2 |   let mutable g = f in
+
+Line 3, characters 18-19:
+3 |   let mutable g = f in
                       ^
 Error: Unbound value "f"
 |}]
 [%%expect.warn {|
-Line 2, characters 14-15:
-2 |   let mutable g = f in
+Line 3, characters 14-15:
+3 |   let mutable g = f in
                   ^
 Warning 26 [unused-var]: unused variable "g".
 |}]
 
 (* Inst_binding_op: layout-poly binding operator *)
 let poly_ ( let+ ) : layout_ x. ('a : x). 'a -> 'a = fun x -> x
+let _ = let+ x = 42 in x
 [%%expect.error {|
 Line 1, characters 21-50:
 1 | let poly_ ( let+ ) : layout_ x. ('a : x). 'a -> 'a = fun x -> x
                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Layout polymorphism is not supported in term-level type annotations
-|}]
-let _ = let+ x = 42 in x
-[%%expect.error {|
-Line 1, characters 8-12:
-1 | let _ = let+ x = 42 in x
+
+Line 2, characters 8-12:
+2 | let _ = let+ x = 42 in x
             ^^^^
 Error: Unbound value "(let+)"
 |}]

@@ -15,6 +15,9 @@ let ( and* ) a b =
   | Some a, Some b -> Some (a, b)
   | _ -> None
 [%%expect.type {|
+
+val portable_use : 'a @ portable -> unit
+val ( let* ) : 'a ('b : any). 'a option -> ('a -> 'b option) -> 'b option
 val ( and* ) : 'a option -> 'b option -> ('a * 'b) option
 |}]
 

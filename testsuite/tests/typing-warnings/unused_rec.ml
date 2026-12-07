@@ -7,6 +7,8 @@
 
 let rec f () = 3;;
 [%%expect.type {|
+
+
 val f : unit -> int
 |}];;
 
@@ -30,6 +32,7 @@ val h : unit -> int
 
 let rec f () = 3;;
 [%%expect.type {|
+
 val f : unit -> int
 |}];;
 

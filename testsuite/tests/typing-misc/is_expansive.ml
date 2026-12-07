@@ -6,6 +6,7 @@
 match [] with x -> (fun x -> x);;
 [%%expect.type {|
 
+
 |}];;
 
 match [] with x -> (fun x -> x) | _ -> .;;

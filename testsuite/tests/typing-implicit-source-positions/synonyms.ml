@@ -6,6 +6,7 @@
 (* lexing_position and Lexing.position are synonyms *)
 let x = Lexing.dummy_pos;;
 [%%expect.type {|
+
 val x : Lexing.position
 |}]
 
