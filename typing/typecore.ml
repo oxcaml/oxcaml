@@ -7317,6 +7317,57 @@ let add_zero_alloc_attribute expr attributes =
     end
   | _ -> expr
 
+(* Checks that [exp], the body of [stack_ exp] typed with [expected_mode],
+   allocates on the stack. *)
+let check_stack_expr ~loc ~env expected_mode exp =
+  let always_heap category =
+    Error.log_and_raise exp.exp_loc env (Always_heap_allocation category)
+  in
+  let always_static category =
+    Error.log_and_raise exp.exp_loc env (Always_static_allocation category)
+  in
+  begin match exp.exp_desc with
+  | Texp_function { locality_mode; _} | Texp_tuple (_, locality_mode)
+  | Texp_construct (_, _, _, _, Some locality_mode)
+  | Texp_variant (_, Some (_, locality_mode))
+  | Texp_record {locality_mode = Some locality_mode; _}
+  | Texp_array (_, _, _, locality_mode)
+  | Texp_field { boxing = Boxing (locality_mode, _); _ } ->
+    begin
+      submode ~loc ~env
+        With_regionality.(of_const ~hint_comonadic:Stack_expression
+          { Const.min with areality = Local })
+        expected_mode;
+      Typedtree.locality_mode_r_submode_err (exp.exp_loc, Allocation)
+        (Locality.of_const ~hint:Stack_expression Local)
+        locality_mode
+    end
+  | Texp_list_comprehension _ -> always_heap List_comprehension
+  | Texp_array_comprehension _ -> always_heap Array_comprehension
+  | Texp_new _ -> always_heap Object
+  | Texp_override _ -> always_heap Object
+  | Texp_lazy _ -> always_heap Lazy
+  | Texp_object _ -> always_heap Object
+  | Texp_pack _ -> always_heap Module
+  | Texp_constant _ -> always_static Constant
+  | Texp_src_pos -> always_static Src_pos
+  | Texp_unboxed_unit -> always_static Unboxed_unit
+  | Texp_unboxed_bool _ -> always_static Unboxed_bool
+  | Texp_apply({ exp_desc =
+      Texp_ident { desc = {val_kind = Val_prim _}; _ }}, _, _, _, _, _)
+      (* [stack_ (prim foo)] will be checked by [transl_primitive_application]. *)
+      (* CR zqian: Move/Copy [Lambda.primitive_may_allocate] to [typing], then we can
+      check primitive allocation here, and also improve the logic in [type_ident]. *)
+      ->
+      submode ~loc ~env
+        (With_regionality.min_with_comonadic Areality Regionality.local)
+        expected_mode;
+  | _ ->
+    Error.log_or_raise exp.exp_loc env Not_allocation
+  end;
+  let exp_extra = (Texp_stack, loc, []) :: exp.exp_extra in
+  {exp with exp_extra}
+
 (* Runs [type_sexp], which types [sexp], in the scope of [sexp]'s warning
    attributes, recovering from typing errors when that is enabled. *)
 let with_type_expect_recovery env sexp ty_expected_explained type_sexp =
@@ -9546,53 +9597,7 @@ and type_expect_
       let exp =
         type_expect ~is_lpoly env expected_mode e ty_expected_explained
       in
-      let always_heap category =
-        Error.log_and_raise exp.exp_loc env (Always_heap_allocation category)
-      in
-      let always_static category =
-        Error.log_and_raise exp.exp_loc env (Always_static_allocation category)
-      in
-      begin match exp.exp_desc with
-      | Texp_function { locality_mode; _} | Texp_tuple (_, locality_mode)
-      | Texp_construct (_, _, _, _, Some locality_mode)
-      | Texp_variant (_, Some (_, locality_mode))
-      | Texp_record {locality_mode = Some locality_mode; _}
-      | Texp_array (_, _, _, locality_mode)
-      | Texp_field { boxing = Boxing (locality_mode, _); _ } ->
-        begin
-          submode ~loc ~env
-            With_regionality.(of_const ~hint_comonadic:Stack_expression
-              { Const.min with areality = Local })
-            expected_mode;
-          Typedtree.locality_mode_r_submode_err (exp.exp_loc, Allocation)
-            (Locality.of_const ~hint:Stack_expression Local)
-            locality_mode
-        end
-      | Texp_list_comprehension _ -> always_heap List_comprehension
-      | Texp_array_comprehension _ -> always_heap Array_comprehension
-      | Texp_new _ -> always_heap Object
-      | Texp_override _ -> always_heap Object
-      | Texp_lazy _ -> always_heap Lazy
-      | Texp_object _ -> always_heap Object
-      | Texp_pack _ -> always_heap Module
-      | Texp_constant _ -> always_static Constant
-      | Texp_src_pos -> always_static Src_pos
-      | Texp_unboxed_unit -> always_static Unboxed_unit
-      | Texp_unboxed_bool _ -> always_static Unboxed_bool
-      | Texp_apply({ exp_desc =
-          Texp_ident { desc = {val_kind = Val_prim _}; _ }}, _, _, _, _, _)
-          (* [stack_ (prim foo)] will be checked by [transl_primitive_application]. *)
-          (* CR zqian: Move/Copy [Lambda.primitive_may_allocate] to [typing], then we can
-          check primitive allocation here, and also improve the logic in [type_ident]. *)
-          ->
-          submode ~loc ~env
-            (With_regionality.min_with_comonadic Areality Regionality.local)
-            expected_mode;
-      | _ ->
-        Error.log_or_raise exp.exp_loc env Not_allocation
-      end;
-      let exp_extra = (Texp_stack, loc, []) :: exp.exp_extra in
-      {exp with exp_extra}
+      check_stack_expr ~loc ~env expected_mode exp
   | Pexp_comprehension comp ->
       Language_extension.assert_enabled ~loc Comprehensions ();
       type_comprehension_expr
