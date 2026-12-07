@@ -206,40 +206,41 @@ Error: This variant or record definition does not match that of type "t"
        This is an inherit field and the original is not.
 |}]
 
-(**** [inherit] is only supported on the sole field of an unboxed record ****)
+(* CR zeisbach: add tests that confirm these work. *)
+
+type t = { inherit a : int8# }
+[%%expect{|
+type t = { inherit a : int8#; }
+|}]
+
+
+type t = { a : int; inherit b : int8# }
+[%%expect{|
+type t = { a : int; inherit b : int8#; }
+|}]
+
+type t : value & bits8 inherit = #{ a : int; inherit b : int8# }
+[%%expect{|
+type t = #{ a : int; inherit b : int8#; }
+|}]
+
+
+(**** [inherit] is only supported on the last field of a record ****)
+
+type t = { inherit a : int8#; b : int }
+[%%expect{|
+Line 1, characters 11-29:
+1 | type t = { inherit a : int8#; b : int }
+               ^^^^^^^^^^^^^^^^^^
+Error: "inherit" is only supported on the last field of a record
+|}]
 
 type t = #{ inherit a : int8#; b : int }
 [%%expect{|
 Line 1, characters 12-30:
 1 | type t = #{ inherit a : int8#; b : int }
                 ^^^^^^^^^^^^^^^^^^
-Error: "inherit" is only supported on the sole field of an unboxed record
-|}]
-
-type t = { inherit a : int8# }
-[%%expect{|
-Line 1, characters 11-28:
-1 | type t = { inherit a : int8# }
-               ^^^^^^^^^^^^^^^^^
-Error: "inherit" is only supported on the sole field of an unboxed record
-|}]
-
-type t = A of { inherit a : int8# }
-[%%expect{|
-Line 1, characters 16-33:
-1 | type t = A of { inherit a : int8# }
-                    ^^^^^^^^^^^^^^^^^
-Error: "inherit" is only supported on the sole field of an unboxed record
-|}]
-
-type t = ..
-type t += A of { inherit a : int8# }
-[%%expect{|
-type t = ..
-Line 2, characters 17-34:
-2 | type t += A of { inherit a : int8# }
-                     ^^^^^^^^^^^^^^^^^
-Error: "inherit" is only supported on the sole field of an unboxed record
+Error: "inherit" is only supported on the last field of a record
 |}]
 
 (* A mutable field must be addressable *)
@@ -259,3 +260,69 @@ Line 1, characters 12-39:
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The label "a" must be mutable to be declared atomic.
 |}]
+
+type t = { inherit a : int8# } [@@unboxed]
+[%%expect{|
+Line 1, characters 11-28:
+1 | type t = { inherit a : int8# } [@@unboxed]
+               ^^^^^^^^^^^^^^^^^
+Warning 223 [redundant-inherit]: Redundant "inherit" field:
+  an "[@@unboxed]" record does not make its field addressable.
+
+type t = { inherit a : int8#; } [@@unboxed]
+|}]
+
+(* [inherit] is not supported in any constructors. *)
+
+type t = A of { inherit a : int8# }
+[%%expect{|
+Line 1, characters 16-33:
+1 | type t = A of { inherit a : int8# }
+                    ^^^^^^^^^^^^^^^^^
+Error: "inherit" is only supported on the last field of a record
+|}]
+
+type t = ..
+type t += A of { inherit a : int8# }
+[%%expect{|
+type t = ..
+Line 2, characters 17-34:
+2 | type t += A of { inherit a : int8# }
+                     ^^^^^^^^^^^^^^^^^
+Error: "inherit" is only supported on the last field of a record
+|}]
+
+type t = A of { b : int; inherit a : int8# }
+[%%expect{|
+Line 1, characters 25-42:
+1 | type t = A of { b : int; inherit a : int8# }
+                             ^^^^^^^^^^^^^^^^^
+Error: "inherit" is only supported on the last field of a record
+|}]
+
+type t = A of { inherit a : int8# } [@@unboxed]
+[%%expect{|
+Line 1, characters 16-33:
+1 | type t = A of { inherit a : int8# } [@@unboxed]
+                    ^^^^^^^^^^^^^^^^^
+Error: "inherit" is only supported on the last field of a record
+|}]
+
+(**** [inherit] is not allowed with the flat float record attributes ****)
+
+type t = { inherit a : float# } [@@represent_as_float_array]
+[%%expect{|
+Line 1, characters 11-29:
+1 | type t = { inherit a : float# } [@@represent_as_float_array]
+               ^^^^^^^^^^^^^^^^^^
+Error: "inherit" fields are not allowed in records with "[@@represent_as_float_array]"
+|}]
+
+type t = { a : float#; inherit b : float# } [@@represent_as_float_array]
+[%%expect{|
+Line 1, characters 23-41:
+1 | type t = { a : float#; inherit b : float# } [@@represent_as_float_array]
+                           ^^^^^^^^^^^^^^^^^^
+Error: "inherit" fields are not allowed in records with "[@@represent_as_float_array]"
+|}]
+
