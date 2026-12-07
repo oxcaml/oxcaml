@@ -1404,6 +1404,10 @@ Error:
 (* Test 36: Disallow non-representable statements *)
 
 let () = (assert false : t_any); ()
+[%%expect.warn {|
+File "_", line 1, characters 9-31:
+Warning 10 [non-unit-statement]: this expression should have type unit.
+|}]
 [%%expect.error {|
 File "_", line 1, characters 10-22:
 Error: This expression has type t_any but an expression was expected of type
@@ -1414,12 +1418,12 @@ Error: This expression has type t_any but an expression was expected of type
        But the layout of t_any must be representable
          because it's the type of a statement.
 |}]
-[%%expect.warn {|
-File "_", line 1, characters 9-31:
-Warning 10 [non-unit-statement]: this expression should have type unit.
-|}]
 
 let () = while false do (assert false : t_any); done
+[%%expect.warn {|
+File "_", line 1, characters 24-46:
+Warning 10 [non-unit-statement]: this expression should have type unit.
+|}]
 [%%expect.error {|
 File "_", line 1, characters 25-37:
 Error: This expression has type t_any but an expression was expected of type
@@ -1430,12 +1434,12 @@ Error: This expression has type t_any but an expression was expected of type
        But the layout of t_any must be representable
          because it's the type of a statement.
 |}]
-[%%expect.warn {|
-File "_", line 1, characters 24-46:
-Warning 10 [non-unit-statement]: this expression should have type unit.
-|}]
 
 let () = for i = 0 to 0 do (assert false : t_any); done
+[%%expect.warn {|
+File "_", line 1, characters 27-49:
+Warning 10 [non-unit-statement]: this expression should have type unit.
+|}]
 [%%expect.error {|
 File "_", line 1, characters 28-40:
 Error: This expression has type t_any but an expression was expected of type
@@ -1445,10 +1449,6 @@ Error: This expression has type t_any but an expression was expected of type
          because of the definition of t_any at file "<phrase_4>", line 1, characters 0-18.
        But the layout of t_any must be representable
          because it's the type of a statement.
-|}]
-[%%expect.warn {|
-File "_", line 1, characters 27-49:
-Warning 10 [non-unit-statement]: this expression should have type unit.
 |}]
 
 (******************************************************)

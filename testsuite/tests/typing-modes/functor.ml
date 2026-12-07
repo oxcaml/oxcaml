@@ -317,15 +317,15 @@ module M :
 let f (k : (unit -> unit -> unit) @ local ) =
   let (k' @ global) = k () in
   k' ()
-[%%expect.warn {|
-File "_", line 1, characters 7-9:
-Warning 26 [unused-var]: unused variable k'.
-|}]
 [%%expect.error {|
 File "_", line 1, characters 22-26:
 Error: This value is local but is expected to be global.
 Hint: This is a partial application
       Adding 1 more argument will make the value non-local
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 7-9:
+Warning 26 [unused-var]: unused variable k'.
 |}]
 
 (* However, for [f : (A -> (B -> C) @ mode1) @ mode2], we presume that [f]
@@ -416,13 +416,13 @@ module F : functor (M : S) () -> sig end @@ stateless
 let f_stateful_app (x @ stateful) =
   let (f_app @ stateless) = f_stateful x in
   f_app ()
-[%%expect.warn {|
-File "_", line 1, characters 7-12:
-Warning 26 [unused-var]: unused variable f_app.
-|}]
 [%%expect.error {|
 File "_", line 1, characters 28-40:
 Error: This value is stateful but is expected to be stateless.
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 7-12:
+Warning 26 [unused-var]: unused variable f_app.
 |}]
 
 module F_stateful_app (M : S @ stateful) = struct
@@ -450,13 +450,13 @@ let f_stateful_app2 (x @ stateful) =
   let f_app = f_stateful x in
   let (f_app' @ stateless) = f_app in
   f_app' ()
-[%%expect.warn {|
-File "_", line 2, characters 7-13:
-Warning 26 [unused-var]: unused variable f_app'.
-|}]
 [%%expect.error {|
 File "_", line 2, characters 29-34:
 Error: This value is stateful but is expected to be stateless.
+|}]
+[%%expect.warn {|
+File "_", line 2, characters 7-13:
+Warning 26 [unused-var]: unused variable f_app'.
 |}]
 
 module F_stateful_app2 (M : S @ stateful) = struct
@@ -600,13 +600,13 @@ let a (x1 @ stateful) (x2 @ stateless) (x3 @ stateless) =
   let f1_app = f1 x1 in
   let (f1_app_2 @ stateless) = f1_app x2 in
   f1_app_2 x3
-[%%expect.warn {|
-File "_", line 2, characters 7-15:
-Warning 26 [unused-var]: unused variable f1_app_2.
-|}]
 [%%expect.error {|
 File "_", line 2, characters 31-40:
 Error: This value is stateful but is expected to be stateless.
+|}]
+[%%expect.warn {|
+File "_", line 2, characters 7-15:
+Warning 26 [unused-var]: unused variable f1_app_2.
 |}]
 
 module A (M1 : S @ read_write) (M2 : S @ stateless) (M3 : S @ stateless) = struct

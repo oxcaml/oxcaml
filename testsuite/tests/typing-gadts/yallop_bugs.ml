@@ -41,15 +41,15 @@ let magic : 'a 'b. 'a -> 'b =
       fun (type a) (Refl : (a, < >) eq) (s : < >) -> (s :> a) in
     (downcast bad_proof ((object method m = x end) :> < >)) # m
 ;;
-[%%expect.warn {|
-File "_", line 2, characters 8-17:
-Warning 26 [unused-var]: unused variable bad_proof.
-|}]
 [%%expect.error {|
 File "_", line 3, characters 6-58:
 Error: Type (< m : a >, < m : a >) eq is not a subtype of
          (< m : a >, <  >) eq
        The second object type has no method m
+|}]
+[%%expect.warn {|
+File "_", line 2, characters 8-17:
+Warning 26 [unused-var]: unused variable bad_proof.
 |}];;
 
 type (_, +_) eq2 = Neq : ('a, 'b) eq2 | Refl : ('a, 'a) eq2

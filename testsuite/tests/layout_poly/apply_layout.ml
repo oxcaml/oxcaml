@@ -197,13 +197,13 @@ Error: Layout polymorphism is not supported in term-level type annotations
 let _ =
   let mutable g = f in
   g
-[%%expect.warn {|
-File "_", line 1, characters 14-15:
-Warning 26 [unused-var]: unused variable g.
-|}]
 [%%expect.error {|
 File "_", line 1, characters 18-19:
 Error: Unbound value f
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 14-15:
+Warning 26 [unused-var]: unused variable g.
 |}]
 
 (* Inst_binding_op: layout-poly binding operator *)

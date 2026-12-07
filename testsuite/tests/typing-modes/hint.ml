@@ -14,10 +14,6 @@ let test () =
         let _ = bar in ()
     in
     ()
-[%%expect.warn {|
-File "_", line 8, characters 9-12:
-Warning 26 [unused-var]: unused variable baz.
-|}]
 [%%expect.error {|
 File "_", line 9, characters 16-19:
 Error: The value bar is nonportable
@@ -28,6 +24,10 @@ Error: The value bar is nonportable
        However, the value bar highlighted is expected to be portable
          because it is used inside the function at file "<phrase_0>", lines 8-9, characters 25-25
          which is expected to be portable.
+|}]
+[%%expect.warn {|
+File "_", line 8, characters 9-12:
+Warning 26 [unused-var]: unused variable baz.
 |}]
 
 

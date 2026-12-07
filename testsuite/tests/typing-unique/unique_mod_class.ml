@@ -92,14 +92,14 @@ let texp_pack () =
   let x = "foo" in
   let z = (module struct let y = (x : @ unique) end : bar) in
   ()
-[%%expect.warn {|
-File "_", line 2, characters 6-7:
-Warning 26 [unused-var]: unused variable z.
-|}]
 [%%expect.error {|
 File "_", line 2, characters 33-47:
 Error: This value is aliased but used as unique.
 Hint: This value comes from outside the current module or class.
+|}]
+[%%expect.warn {|
+File "_", line 2, characters 6-7:
+Warning 26 [unused-var]: unused variable z.
 |}]
 
 let texp_pack () =
@@ -107,15 +107,15 @@ let texp_pack () =
   unique_id x;
   let z = (module struct let y = x end : bar) in
   ()
-[%%expect.warn {|
-File "_", line 3, characters 6-7:
-Warning 26 [unused-var]: unused variable z.
-|}]
 [%%expect.error {|
 File "_", line 3, characters 33-34:
 Error: This value is used here, but it has already been used as unique at:
 File "_", line 2, characters 12-13:
   
+|}]
+[%%expect.warn {|
+File "_", line 3, characters 6-7:
+Warning 26 [unused-var]: unused variable z.
 |}]
 
 module M = struct

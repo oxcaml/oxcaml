@@ -123,13 +123,13 @@ Error: This value is contended but is expected to be uncontended.
 let u =
     let obj = new cla in
     portable_use obj#m
-[%%expect.warn {|
-File "_", line 1, characters 8-11:
-Warning 26 [unused-var]: unused variable obj.
-|}]
 [%%expect.error {|
 File "_", line 2, characters 17-22:
 Error: This value is nonportable but is expected to be portable.
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 8-11:
+Warning 26 [unused-var]: unused variable obj.
 |}]
 
 (* for methods, arguments can be of any modes *)

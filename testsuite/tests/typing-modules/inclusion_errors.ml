@@ -1835,6 +1835,10 @@ module Label2 : sig
 end = struct
   let f ?x = ()
 end
+[%%expect.warn {|
+File "_", line 3, characters 9-10:
+Warning 16 [unerasable-optional-argument]: this optional argument cannot be erased.
+|}]
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1852,10 +1856,6 @@ Error: Signature mismatch:
        File "<phrase_100>", line 1, characters 2-20: Expected declaration
        File "<phrase_100>", line 3, characters 6-7: Actual declaration
 |}]
-[%%expect.warn {|
-File "_", line 3, characters 9-10:
-Warning 16 [unerasable-optional-argument]: this optional argument cannot be erased.
-|}]
 
 
 module Label3 : sig
@@ -1863,6 +1863,10 @@ module Label3 : sig
 end = struct
   let f ?x = ()
 end
+[%%expect.warn {|
+File "_", line 3, characters 9-10:
+Warning 16 [unerasable-optional-argument]: this optional argument cannot be erased.
+|}]
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1879,10 +1883,6 @@ Error: Signature mismatch:
        File "<phrase_101>", line 1, characters 2-22: Expected declaration
        File "<phrase_101>", line 3, characters 6-7: Actual declaration
 |}]
-[%%expect.warn {|
-File "_", line 3, characters 9-10:
-Warning 16 [unerasable-optional-argument]: this optional argument cannot be erased.
-|}]
 
 
 module Label4 : sig
@@ -1890,6 +1890,10 @@ module Label4 : sig
 end = struct
   let f ?y = ()
 end
+[%%expect.warn {|
+File "_", line 3, characters 9-10:
+Warning 16 [unerasable-optional-argument]: this optional argument cannot be erased.
+|}]
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1905,10 +1909,6 @@ Error: Signature mismatch:
        Labels ?y and ?x do not match
        File "<phrase_102>", line 1, characters 2-23: Expected declaration
        File "<phrase_102>", line 3, characters 6-7: Actual declaration
-|}]
-[%%expect.warn {|
-File "_", line 3, characters 9-10:
-Warning 16 [unerasable-optional-argument]: this optional argument cannot be erased.
 |}]
 
 

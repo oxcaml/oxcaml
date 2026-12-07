@@ -201,10 +201,6 @@ Error: The value arr has type 'a iarray
 let _ =
   let[@warning "-10"] rec x = [: x :]; #42.0 in
   ();;
-[%%expect.warn {|
-File "_", line 1, characters 26-27:
-Warning 26 [unused-var]: unused variable x.
-|}]
 [%%expect.error {|
 File "_", line 1, characters 39-44:
 Error: This constant has type float# but an expression was expected of type
@@ -214,14 +210,14 @@ Error: This constant has type float# but an expression was expected of type
        But the layout of float# must be a value layout
          because it's the type of an array element.
 |}]
-
-let _ =
-  let[@warning "-10"] rec x = [: x :]; #42l in
-  ();;
 [%%expect.warn {|
 File "_", line 1, characters 26-27:
 Warning 26 [unused-var]: unused variable x.
 |}]
+
+let _ =
+  let[@warning "-10"] rec x = [: x :]; #42l in
+  ();;
 [%%expect.error {|
 File "_", line 1, characters 39-43:
 Error: This constant has type int32_u but an expression was expected of type
@@ -231,14 +227,14 @@ Error: This constant has type int32_u but an expression was expected of type
        But the layout of int32_u must be a value layout
          because it's the type of an array element.
 |}]
-
-let _ =
-  let[@warning "-10"] rec x = [: x :]; #42L in
-  ();;
 [%%expect.warn {|
 File "_", line 1, characters 26-27:
 Warning 26 [unused-var]: unused variable x.
 |}]
+
+let _ =
+  let[@warning "-10"] rec x = [: x :]; #42L in
+  ();;
 [%%expect.error {|
 File "_", line 1, characters 39-43:
 Error: This constant has type int64_u but an expression was expected of type
@@ -248,14 +244,14 @@ Error: This constant has type int64_u but an expression was expected of type
        But the layout of int64_u must be a value layout
          because it's the type of an array element.
 |}]
-
-let _ =
-  let[@warning "-10"] rec x = [: x :]; #42n in
-  ();;
 [%%expect.warn {|
 File "_", line 1, characters 26-27:
 Warning 26 [unused-var]: unused variable x.
 |}]
+
+let _ =
+  let[@warning "-10"] rec x = [: x :]; #42n in
+  ();;
 [%%expect.error {|
 File "_", line 1, characters 39-43:
 Error: This constant has type nativeint_u
@@ -265,14 +261,14 @@ Error: This constant has type nativeint_u
        But the layout of nativeint_u must be a value layout
          because it's the type of an array element.
 |}]
-
-let _ =
-  let[@warning "-10"] rec x = [: x :]; #42.0s in
-  ();;
 [%%expect.warn {|
 File "_", line 1, characters 26-27:
 Warning 26 [unused-var]: unused variable x.
 |}]
+
+let _ =
+  let[@warning "-10"] rec x = [: x :]; #42.0s in
+  ();;
 [%%expect.error {|
 File "_", line 1, characters 39-45:
 Error: This constant has type float32_u
@@ -281,6 +277,10 @@ Error: This constant has type float32_u
          because it is the primitive type float32_u.
        But the layout of float32_u must be a value layout
          because it's the type of an array element.
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 26-27:
+Warning 26 [unused-var]: unused variable x.
 |}]
 
 (*******************************************************************)

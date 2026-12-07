@@ -93,6 +93,11 @@ val ok :
 
 let bad : type a. (a, int -> int) eq_or_not -> a =
   fun (Eq : (a, int -> int) eq_or_not) x -> x + 1;;
+[%%expect.warn {|
+File "_", line 1, characters 6-38:
+Warning 8 [partial-match]: this pattern-matching is not exhaustive.
+  Here is an example of a case that is not matched: Neq
+|}]
 [%%expect.error {|
 File "_", line 1, characters 2-49:
 Error: The syntactic arity of the function doesn't match the type constraint:
@@ -102,11 +107,6 @@ Error: The syntactic arity of the function doesn't match the type constraint:
           fun ... gadt_pat -> fun ...
           where gadt_pat is the pattern with the GADT constructor that
           introduces the local type equation on a.
-|}]
-[%%expect.warn {|
-File "_", line 1, characters 6-38:
-Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: Neq
 |}];;
 
 

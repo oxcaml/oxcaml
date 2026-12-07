@@ -526,6 +526,11 @@ module Fails : sig
 end = struct
   type 'a t : value mod internal with 'a @@ external_
 end
+[%%expect.warn {|
+File "_", line 3, characters 24-32:
+Warning 211 [redundant-modifier]: This modifier is redundant
+  because internal is the default bound on its axis, so it has no effect.
+|}]
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -544,17 +549,17 @@ Error: Signature mismatch:
        File "<phrase_59>", line 1, characters 2-33: Expected declaration
        File "<phrase_59>", line 3, characters 2-53: Actual declaration
 |}]
-[%%expect.warn {|
-File "_", line 3, characters 24-32:
-Warning 211 [redundant-modifier]: This modifier is redundant
-  because internal is the default bound on its axis, so it has no effect.
-|}]
 
 module Fails : sig
   type 'a t : value mod external_
 end = struct
   type 'a t : value mod internal with 'a @@ internal
 end
+[%%expect.warn {|
+File "_", line 3, characters 24-32:
+Warning 211 [redundant-modifier]: This modifier is redundant
+  because internal is the default bound on its axis, so it has no effect.
+|}]
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -572,11 +577,6 @@ Error: Signature mismatch:
          because of the definition of t at file "<phrase_60>", line 1, characters 2-33.
        File "<phrase_60>", line 1, characters 2-33: Expected declaration
        File "<phrase_60>", line 3, characters 2-52: Actual declaration
-|}]
-[%%expect.warn {|
-File "_", line 3, characters 24-32:
-Warning 211 [redundant-modifier]: This modifier is redundant
-  because internal is the default bound on its axis, so it has no effect.
 |}]
 
 (* Non-modal axes other than externality are not supported in with-bounds *)

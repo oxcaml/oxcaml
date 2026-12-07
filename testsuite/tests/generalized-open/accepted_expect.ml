@@ -34,13 +34,13 @@ let f =
     let y = 3
   end in
   (e, e2, y);;
-[%%expect.warn {|
-File "_", line 2, characters 6-8:
-Warning 26 [unused-var]: unused variable e2.
-|}]
 [%%expect.error {|
 File "_", line 6, characters 3-4:
 Error: Unbound value e
+|}]
+[%%expect.warn {|
+File "_", line 2, characters 6-8:
+Warning 26 [unused-var]: unused variable e2.
 |}]
 
 module type S = sig

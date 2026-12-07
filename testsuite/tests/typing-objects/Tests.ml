@@ -861,24 +861,24 @@ and b : object  end
 |}];;
 
 class a = let x() = new a in let y = x() in object end;;
-[%%expect.warn {|
-File "_", line 1, characters 33-34:
-Warning 26 [unused-var]: unused variable y.
-|}]
 [%%expect.error {|
 File "_", line 1, characters 10-54:
 Error: This kind of recursive class expression is not allowed
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 33-34:
+Warning 26 [unused-var]: unused variable y.
 |}];;
 
 class a = object end
 and b = let x() = new a in let y = x() in object end;;
-[%%expect.warn {|
-File "_", line 1, characters 31-32:
-Warning 26 [unused-var]: unused variable y.
-|}]
 [%%expect.error {|
 File "_", line 1, characters 8-52:
 Error: This kind of recursive class expression is not allowed
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 31-32:
+Warning 26 [unused-var]: unused variable y.
 |}];;
 
 class a = object val x = 3 val y = x + 2 end;;

@@ -81,13 +81,13 @@ Error: This value is local but is expected to be global.
 (* [dupl] uses an argument twice and the polymorphic mode must be many *)
 let foo (x @ once) =
   let p = dupl x in ()
-[%%expect.warn {|
-File "_", line 1, characters 6-7:
-Warning 26 [unused-var]: unused variable p.
-|}]
 [%%expect.error {|
 File "_", line 1, characters 15-16:
 Error: This value is once but is expected to be many.
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 6-7:
+Warning 26 [unused-var]: unused variable p.
 |}]
 
 (* [dupl] makes unique arguments aliased *)

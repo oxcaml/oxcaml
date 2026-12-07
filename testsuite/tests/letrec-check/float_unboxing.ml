@@ -24,15 +24,15 @@ class c = object
   method m =
     let rec x = (f <- y; ()) and y = 2.0 in f
 end;;
+[%%expect.error {|
+File "_", line 3, characters 16-28:
+Error: This kind of expression is not allowed as right-hand side of let rec
+|}]
 [%%expect.warn {|
 File "_", line 3, characters 12-13:
 Warning 26 [unused-var]: unused variable x.
 File "_", line 3, characters 33-34:
 Warning 26 [unused-var]: unused variable y.
-|}]
-[%%expect.error {|
-File "_", line 3, characters 16-28:
-Error: This kind of expression is not allowed as right-hand side of let rec
 |}];;
 let _ = print_float (new c)#m;;
 [%%expect.error {|

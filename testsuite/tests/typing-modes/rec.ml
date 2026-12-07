@@ -31,6 +31,13 @@ let te (x @ local) =
     and baz = "hello"
     in
     ()
+[%%expect.error {|
+File "_", line 2, characters 12-13:
+Error: The value x is local to the parent region
+       but is expected to be global
+         because it is used inside the function at file "<phrase_1>", lines 1-2, characters 16-15
+         which is expected to be global.
+|}]
 [%%expect.warn {|
 File "_", line 1, characters 12-15:
 Warning 26 [unused-var]: unused variable foo.
@@ -38,13 +45,6 @@ File "_", line 3, characters 8-11:
 Warning 26 [unused-var]: unused variable bar.
 File "_", line 5, characters 8-11:
 Warning 26 [unused-var]: unused variable baz.
-|}]
-[%%expect.error {|
-File "_", line 2, characters 12-13:
-Error: The value x is local to the parent region
-       but is expected to be global
-         because it is used inside the function at file "<phrase_1>", lines 1-2, characters 16-15
-         which is expected to be global.
 |}]
 
 (* for mixed definitions, the other axes are not constrained. *)

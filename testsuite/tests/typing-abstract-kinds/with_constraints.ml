@@ -425,10 +425,6 @@ module type S = sig
     kind_ k = value
   end
 end with kind_ M1.k = float64
-[%%expect.warn {|
-File "_", line 5, characters 4-19:
-Warning 191 [unused-kind-declaration]: unused kind k.
-|}]
 [%%expect.error {|
 File "_", lines 1-7, characters 16-29:
 Error: In this with constraint, the new definition of M1.k
@@ -444,6 +440,10 @@ File "<phrase_34>", line 2, characters 18-29:
   Definition of kind k/1
 File "<phrase_32>", line 1, characters 2-9:
   Definition of kind k/2
+|}]
+[%%expect.warn {|
+File "_", line 5, characters 4-19:
+Warning 191 [unused-kind-declaration]: unused kind k.
 |}]
 
 (* Loops are caught. *)
@@ -513,10 +513,6 @@ module type S3 = sig
   module rec M : sig kind_ k = Id(M2).k end
   and M2 : sig kind_ k end
 end with kind_ M2.k := float64
-[%%expect.warn {|
-File "_", line 1, characters 21-39:
-Warning 191 [unused-kind-declaration]: unused kind k.
-|}]
 [%%expect.error {|
 File "_", lines 1-3, characters 17-30:
 Error: This with constraint on M2.k makes the applicative functor 
@@ -524,6 +520,10 @@ Error: This with constraint on M2.k makes the applicative functor
        Modules do not match: sig end is not included in sig kind_ k end
        The kind k is required but not provided
        File "<phrase_49>", line 1, characters 18-25: Expected declaration
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 21-39:
+Warning 191 [unused-kind-declaration]: unused kind k.
 |}]
 
 (*************************************************)

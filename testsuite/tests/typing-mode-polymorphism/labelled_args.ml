@@ -169,13 +169,13 @@ let () =
   let (x @ local) = "local" in
   let y = foo x in
   use_global y
-[%%expect.warn {|
-File "_", line 2, characters 6-7:
-Warning 26 [unused-var]: unused variable y.
-|}]
 [%%expect.error {|
 File "_", line 2, characters 14-15:
 Error: This value is local but is expected to be global.
+|}]
+[%%expect.warn {|
+File "_", line 2, characters 6-7:
+Warning 26 [unused-var]: unused variable y.
 |}]
 
 let bar (x @ nonportable) =

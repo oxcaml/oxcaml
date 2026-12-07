@@ -85,10 +85,6 @@ let rec process : type a. a linkp2 -> ast_t -> a inline_t =
     | (Kind Nonlink, Ast_Mref _)      -> assert false
   in List.map (process (Kind Maylink)) seq
 ;;
-[%%expect.warn {|
-File "_", line 1, characters 8-15:
-Warning 26 [unused-var]: unused variable process.
-|}]
 [%%expect.error {|
 File "_", line 4, characters 35-43:
 Error: This constructor has type [< inkind > `Nonlink ] inline_t
@@ -97,4 +93,8 @@ Error: This constructor has type [< inkind > `Nonlink ] inline_t
        is not compatible with type a = [< `Link | `Nonlink ]
        The second variant type is bound to $'a,
        it may not allow the tag(s) `Nonlink
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 8-15:
+Warning 26 [unused-var]: unused variable process.
 |}];;
