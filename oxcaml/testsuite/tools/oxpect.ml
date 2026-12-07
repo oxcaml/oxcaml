@@ -280,7 +280,12 @@ let instrument (ss : Parsetree.structure) =
     let location _ l =
       { l with loc_start = pos l.loc_start; loc_end = pos l.loc_end }
     in
-    let mapper = { Ast_mapper.default_mapper with location } in
+    let attribute m (a : attribute) =
+      let a' = Ast_mapper.default_mapper.attribute m a in
+      Builtin_attributes.relocate_attr a.attr_name a'.attr_name;
+      a'
+    in
+    let mapper = { Ast_mapper.default_mapper with location; attribute } in
     mapper.structure_item mapper si
   in
   let rec collect_expectations ~tag acc = function
@@ -341,6 +346,8 @@ let run filename =
   Clflags.zap_mliless_modality_to_id := true;
   Clflags.locations := false;
   Clflags.unique_ids := false;
+  (* Tests have no interface files. *)
+  ignore (Warnings.parse_options false "-missing-mli");
   let file = ref (File.empty ()) in
   Compiler_hooks.register Parse_tree_impl (fun ss ->
     let new_file, ss = instrument ss in

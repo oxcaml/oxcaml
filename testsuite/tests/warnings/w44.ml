@@ -1,23 +1,22 @@
 (* TEST
  flags = "-w +A";
- expect;
+ oxpect;
 *)
 
 
 module M = struct let f () = 1 end;;
-[%%expect {|
+[%%expect.type {|
 module M : sig val f : unit -> int end
 |}]
 
 let g f = f (); M.(f ());;
-[%%expect {|
-Line 1, characters 16-17:
-1 | let g f = f (); M.(f ());;
-                    ^
+[%%expect.warn {|
+File "_", line 1, characters 16-17:
 Warning 44 [open-shadow-identifier]: this open statement shadows the
-  value identifier "f" (which is later used)
-
-val g : (unit -> 'a) -> int = <fun>
+  value identifier f (which is later used)
+|}]
+[%%expect.type {|
+val g : (unit -> 'a) -> int
 |}]
 
 (* regression test for #12494
@@ -29,8 +28,8 @@ val g : (unit -> 'a) -> int = <fun>
    shadowing warnings.
 *)
 let f () = M.(f ());;
-[%%expect {|
-val f : unit -> int = <fun>
+[%%expect.type {|
+val f : unit -> int
 |}]
 
 (* Advanced behaviors related to #12494: in classes.
@@ -46,12 +45,14 @@ class c = object
   val x = 0
   val y = x + 1
 end;;
-[%%expect {|
-Line 3, characters 10-11:
-3 |   val y = x + 1
-              ^
-Error: The instance variable "x" cannot be accessed from the definition of
+[%%expect.error {|
+File "_", line 2, characters 10-11:
+Error: The instance variable x cannot be accessed from the definition of
        another instance variable
+|}]
+[%%expect.warn {|
+File "_", lines 1-3, characters 0-3:
+Warning 34 [unused-type-declaration]: unused type c.
 |}]
 
 module M = struct let x = 0 end
@@ -60,7 +61,6 @@ class c = object
   (* ... so there is no shadowing here *)
   val y = M.( x ) + 1
 end;;
-[%%expect {|
-module M : sig val x : int end
+[%%expect.type {|
 class c : object val x : int val y : int end
 |}]

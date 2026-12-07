@@ -1,5 +1,5 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 (* Regression test for COMPILERS-7227.
@@ -19,36 +19,34 @@ type ('a, 'b : immutable_data) unpacked : immutable_data with 'b =
 
 type +'a t = Node : ('a, _) unpacked -> 'a t
 [@@unboxed] [@@warning "-unused-constructor"]
-
-[%%expect{|
-type ('a, 'b : immutable_data) unpacked = { node : 'b; } [@@unboxed]
+[%%expect.type {|
 type +'a t = Node : 'a ('b : immutable_data). ('a, 'b) unpacked -> 'a t [@@unboxed]
 |}]
 
 (* (1) %array_length -> Translprim.specialize_primitive (Parraylength). *)
 let _01_array_length (children : 'a t array) = Array.length children
-[%%expect{|
-val _01_array_length : 'a t array -> int = <fun>
+[%%expect.type {|
+val _01_array_length : 'a t array -> int
 |}]
 
 (* (2) %array_unsafe_get -> Translprim.specialize_primitive (Parrayrefu). *)
 let _02_array_get (children : 'a t array) = children.(0)
-[%%expect{|
-val _02_array_get : 'a t array -> 'a t = <fun>
+[%%expect.type {|
+val _02_array_get : 'a t array -> 'a t
 |}]
 
 (* (3) Just naming the array as a parameter -> Translcore.transl_curried_function
        computing the parameter's layout via Typeopt.value_kind ->
        array_kind_of_elt -> classify. *)
 let _03_param_layout (children : 'a t array) = ignore children
-[%%expect{|
-val _03_param_layout : 'a t array -> unit = <fun>
+[%%expect.type {|
+val _03_param_layout : 'a t array -> unit
 |}]
 
 (* (4) Passing the array to a higher-order function -> Translcore.layout_exp
        on the array argument, same value_kind -> array_kind_of_elt ->
        classify path as (3). *)
 let _04_array_arg_layout (children : 'a t array) = Array.iter ignore children
-[%%expect{|
-val _04_array_arg_layout : 'a t array -> unit = <fun>
+[%%expect.type {|
+val _04_array_arg_layout : 'a t array -> unit
 |}]

@@ -3,7 +3,7 @@
  include stdlib_upstream_compatible;
  flags = "-extension layouts_alpha";
  {
-   expect;
+   oxpect;
  }
 *)
 
@@ -12,14 +12,14 @@
 
 type 'a r = { a : 'a }
 and 'a ok = F : 'a r# -> 'a ok [@@unboxed]
-[%%expect{|
+[%%expect.type {|
 type 'a r = { a : 'a; }
 and 'a ok = F : 'a r# -> 'a ok [@@unboxed]
 |}]
 
 type 'a r = { a : 'a }
 and 'a ok = F : { x : 'a r# } -> 'a ok [@@unboxed]
-[%%expect{|
+[%%expect.type {|
 type 'a r = { a : 'a; }
 and 'a ok = F : { x : 'a r#; } -> 'a ok [@@unboxed]
 |}]
@@ -35,7 +35,7 @@ and 'a ok = F : { x : 'a r#; } -> 'a ok [@@unboxed]
 type t_void : void
 and 'a r = { a : 'a ; v : t_void }
 and ok = F : 'a r# -> ok [@@unboxed]
-[%%expect{|
+[%%expect.type {|
 type t_void : void
 and 'a r = { a : 'a; v : t_void; }
 and ok = F : 'a r# -> ok [@@unboxed]
@@ -44,7 +44,7 @@ and ok = F : 'a r# -> ok [@@unboxed]
 type t_void : void
 and 'a r = { a : 'a ; v : t_void }
 and ok = F : { x : 'a r# } -> ok [@@unboxed]
-[%%expect{|
+[%%expect.type {|
 type t_void : void
 and 'a r = { a : 'a; v : t_void; }
 and ok = F : { x : 'a r#; } -> ok [@@unboxed]

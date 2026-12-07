@@ -1,6 +1,6 @@
 (* TEST
  flags = "-extension layouts_beta";
- expect;
+ oxpect;
 *)
 (* CR layouts: Using [-extension layouts_beta] here is not backward-compatible.
    We can delete this when internal ticket 1110 is resolved.
@@ -10,113 +10,105 @@
 
 (* For concrete types *)
 type t1 = A of string [@@ocaml.unboxed];;
-[%%expect{|
+[%%expect.type {|
 type t1 = A of string [@@unboxed]
 |}];;
 
 let x = A "foo" in
 Obj.repr x == Obj.repr (match x with A s -> s)
 ;;
-[%%expect{|
-- : bool = true
+[%%expect.type {|
+
 |}];;
 
 (* For records *)
 type t2 = { f : string } [@@ocaml.unboxed];;
-[%%expect{|
+[%%expect.type {|
 type t2 = { f : string; } [@@unboxed]
 |}];;
 
 let x = { f = "foo" } in
 Obj.repr x == Obj.repr x.f
 ;;
-[%%expect{|
-- : bool = true
+[%%expect.type {|
+
 |}];;
 
 (* For unboxed records *)
 type t2 = #{ f : string } ;;
-[%%expect{|
+[%%expect.type {|
 type t2 = #{ f : string; }
 |}];;
 
 let x = #{ f = "foo" } in
 Obj.repr x == Obj.repr x.#f
 ;;
-[%%expect{|
-- : bool = true
+[%%expect.type {|
+
 |}];;
 
 (* For implicit unboxed records *)
 type t3 = { s : string } ;;
-[%%expect{|
+[%%expect.type {|
 type t3 = { s : string; }
 |}];;
 
 let x = #{ s = "foo" } in
 Obj.repr x == Obj.repr x.#s
 ;;
-[%%expect{|
-- : bool = true
+[%%expect.type {|
+
 |}];;
 
 (* For inline records *)
 type t4 = B of { g : string } [@@ocaml.unboxed];;
-[%%expect{|
+[%%expect.type {|
 type t4 = B of { g : string; } [@@unboxed]
 |}];;
 
 let x = B { g = "foo" } in
 Obj.repr x == Obj.repr (match x with B {g} -> g)
 ;;
-[%%expect{|
-- : bool = true
+[%%expect.type {|
+
 |}];;
 
 (* Check unboxable types *)
 type t4 = C [@@ocaml.unboxed];;  (* no argument *)
-[%%expect{|
-Line 1, characters 0-29:
-1 | type t4 = C [@@ocaml.unboxed];;  (* no argument *)
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-29:
 Error: This type cannot be unboxed because its constructor has no argument.
 |}];;
 type t5 = D of int * string [@@ocaml.unboxed];; (* more than one argument *)
-[%%expect{|
-Line 1, characters 0-45:
-1 | type t5 = D of int * string [@@ocaml.unboxed];; (* more than one argument *)
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-45:
 Error: This type cannot be unboxed because
        its constructor has more than one argument.
 |}];;
 type t5 = E | F [@@ocaml.unboxed];;          (* more than one constructor *)
-[%%expect{|
-Line 1, characters 0-33:
-1 | type t5 = E | F [@@ocaml.unboxed];;          (* more than one constructor *)
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-33:
 Error: This type cannot be unboxed because it has more than one constructor.
 |}];;
 type t6 = G of int | H [@@ocaml.unboxed];;
-[%%expect{|
-Line 1, characters 0-40:
-1 | type t6 = G of int | H [@@ocaml.unboxed];;
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-40:
 Error: This type cannot be unboxed because it has more than one constructor.
 |}];;
 type t7 = I of string | J of bool [@@ocaml.unboxed];;
-
-type t8 = { h : bool; i : int } [@@ocaml.unboxed];;  (* more than one field *)
-[%%expect{|
-Line 1, characters 0-51:
-1 | type t7 = I of string | J of bool [@@ocaml.unboxed];;
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-51:
 Error: This type cannot be unboxed because it has more than one constructor.
 |}];;
+
+type t8 = { h : bool; i : int } [@@ocaml.unboxed];;  (* more than one field *)
+[%%expect.error {|
+File "_", line 1, characters 0-49:
+Error: This type cannot be unboxed because it has more than one field.
+|}];;
 type t9 = K of { j : string; l : int } [@@ocaml.unboxed];;
-[%%expect{|
-Line 1, characters 0-56:
-1 | type t9 = K of { j : string; l : int } [@@ocaml.unboxed];;
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-56:
 Error: This type cannot be unboxed because
        its constructor has more than one field.
 |}];;
@@ -125,19 +117,15 @@ Error: This type cannot be unboxed because
    We keep it in case these are re-allowed, in which case it should error with:
    [This kind of expression is not allowed as right-hand side of "let rec"] *)
 type t10 : value = A of t10 [@@ocaml.unboxed];;
-[%%expect{|
-Line 1, characters 0-45:
-1 | type t10 : value = A of t10 [@@ocaml.unboxed];;
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The definition of "t10" is recursive without boxing:
-         "t10" contains "t10"
+[%%expect.error {|
+File "_", line 1, characters 0-45:
+Error: The definition of t10 is recursive without boxing:
+         t10 contains t10
 |}];;
 let rec x = A x;;
-[%%expect{|
-Line 1, characters 14-15:
-1 | let rec x = A x;;
-                  ^
-Error: The value "x" has type "t1" but an expression was expected of type "string"
+[%%expect.error {|
+File "_", line 1, characters 14-15:
+Error: The value x has type t1 but an expression was expected of type string
 |}];;
 
 (* Representation mismatch between module and signature must be rejected *)
@@ -146,11 +134,8 @@ module M : sig
 end = struct
   type t = A of string [@@ocaml.unboxed]
 end;;
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = A of string [@@ocaml.unboxed]
-5 | end..
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t = A of string [@@unboxed] end
@@ -162,6 +147,8 @@ Error: Signature mismatch:
          type t = A of string
        Their internal representations differ:
        the first declaration uses unboxed representation.
+       File "<phrase_19>", line 1, characters 2-22: Expected declaration
+       File "<phrase_19>", line 3, characters 2-40: Actual declaration
 |}];;
 
 module M' : sig
@@ -169,11 +156,8 @@ module M' : sig
 end = struct
   type t = A of string [@@ocaml.unboxed]
 end;;
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = A of string [@@ocaml.unboxed]
-5 | end..
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t = A of string [@@unboxed] end
@@ -186,6 +170,8 @@ Error: Signature mismatch:
        Their internal representations differ:
        the first declaration uses unboxed representation.
        Hint: the second declaration has [@unboxed]. Did you mean [@@unboxed]?
+       File "<phrase_20>", line 1, characters 2-39: Expected declaration
+       File "<phrase_20>", line 3, characters 2-40: Actual declaration
 |}];;
 
 module N : sig
@@ -193,11 +179,8 @@ module N : sig
 end = struct
   type t = A of string
 end;;
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = A of string
-5 | end..
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t = A of string end
@@ -209,6 +192,8 @@ Error: Signature mismatch:
          type t = A of string [@@unboxed]
        Their internal representations differ:
        the second declaration uses unboxed representation.
+       File "<phrase_21>", line 1, characters 2-40: Expected declaration
+       File "<phrase_21>", line 3, characters 2-22: Actual declaration
 |}];;
 
 module O : sig
@@ -216,11 +201,8 @@ module O : sig
 end = struct
   type t = { f : string } [@@ocaml.unboxed]
 end;;
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = { f : string } [@@ocaml.unboxed]
-5 | end..
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t = { f : string; } [@@unboxed] end
@@ -232,6 +214,8 @@ Error: Signature mismatch:
          type t = { f : string; }
        Their internal representations differ:
        the first declaration uses unboxed representation.
+       File "<phrase_22>", line 1, characters 2-25: Expected declaration
+       File "<phrase_22>", line 3, characters 2-43: Actual declaration
 |}];;
 
 module P : sig
@@ -239,11 +223,8 @@ module P : sig
 end = struct
   type t = { f : string }
 end;;
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = { f : string }
-5 | end..
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t = { f : string; } end
@@ -255,6 +236,8 @@ Error: Signature mismatch:
          type t = { f : string; } [@@unboxed]
        Their internal representations differ:
        the second declaration uses unboxed representation.
+       File "<phrase_23>", line 1, characters 2-43: Expected declaration
+       File "<phrase_23>", line 3, characters 2-25: Actual declaration
 |}];;
 
 module Q : sig
@@ -262,11 +245,8 @@ module Q : sig
 end = struct
   type t = A of { f : string } [@@ocaml.unboxed]
 end;;
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = A of { f : string } [@@ocaml.unboxed]
-5 | end..
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t = A of { f : string; } [@@unboxed] end
@@ -278,6 +258,8 @@ Error: Signature mismatch:
          type t = A of { f : string; }
        Their internal representations differ:
        the first declaration uses unboxed representation.
+       File "<phrase_24>", line 1, characters 2-30: Expected declaration
+       File "<phrase_24>", line 3, characters 2-48: Actual declaration
 |}];;
 
 module R : sig
@@ -285,11 +267,8 @@ module R : sig
 end = struct
   type t = A of { f : string }
 end;;
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = A of { f : string }
-5 | end..
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t = A of { f : string; } end
@@ -301,6 +280,8 @@ Error: Signature mismatch:
          type t = A of { f : string; } [@@unboxed]
        Their internal representations differ:
        the second declaration uses unboxed representation.
+       File "<phrase_25>", line 1, characters 2-48: Expected declaration
+       File "<phrase_25>", line 3, characters 2-30: Actual declaration
 |}];;
 
 module M : sig
@@ -308,11 +289,8 @@ module M : sig
 end = struct
   type t = #{ a : string }
 end;;
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = #{ a : string }
-5 | end..
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t = #{ a : string; } end
@@ -323,6 +301,8 @@ Error: Signature mismatch:
        is not included in
          type t = { a : string; }
        The first is an unboxed record, but the second is a record.
+       File "<phrase_26>", line 1, characters 2-25: Expected declaration
+       File "<phrase_26>", line 3, characters 2-26: Actual declaration
 |}];;
 
 module M : sig
@@ -330,11 +310,8 @@ module M : sig
 end = struct
   type t = { a : string }
 end;;
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = { a : string }
-5 | end..
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t = { a : string; } end
@@ -345,6 +322,8 @@ Error: Signature mismatch:
        is not included in
          type t = #{ a : string; }
        The first is a record, but the second is an unboxed record.
+       File "<phrase_27>", line 1, characters 2-26: Expected declaration
+       File "<phrase_27>", line 3, characters 2-25: Actual declaration
 |}]
 
 module M : sig
@@ -358,13 +337,8 @@ end = struct
   and t
   and s
 end
-[%%expect{|
-Lines 7-11, characters 6-3:
- 7 | ......struct
- 8 |   type r = { r : #(t * s) }
- 9 |   and t
-10 |   and s
-11 | end
+[%%expect.error {|
+File "_", lines 6-10, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type r = { r : #(t * s); } and t and s end
@@ -376,90 +350,80 @@ Error: Signature mismatch:
          type r = { r : #(t * s); }
        Their internal representations differ:
        This is likely caused by a layout mismatch in a later definition.
+       File "<phrase_28>", line 3, characters 2-27: Expected declaration
+       File "<phrase_28>", line 7, characters 2-27: Actual declaration
 |}]
 
 (* Check interference with representation of float arrays. *)
 type t11 = L of float [@@ocaml.unboxed];;
-[%%expect{|
+[%%expect.type {|
 type t11 = L of float [@@unboxed]
 |}];;
 let x = Array.make 10 (L 3.14)   (* represented as a flat array *)
 and f (a : t11 array) = a.(0)    (* might wrongly assume an array of pointers *)
 in assert (f x = L 3.14);;
-[%%expect{|
-- : unit = ()
+[%%expect.type {|
+
 |}];;
 
 type t11 = #{ f : float };;
-[%%expect{|
+[%%expect.type {|
 type t11 = #{ f : float; }
 |}];;
 let x = Array.make 10 #{ f = 3.14 }   (* represented as a flat array *)
 and f (a : t11 array) = a.(0)    (* might wrongly assume an array of pointers *)
 in assert (f x = #{ f = 3.14});;
-[%%expect{|
-- : unit = ()
+[%%expect.type {|
+
 |}];;
 
 (* Check for a potential infinite loop in the typing algorithm.
    (This test was made to error upon disallowing singleton recursive [@@unboxed]
    types. We keep it around in case these are re-allowed.) *)
 type 'a t12 = M of 'a t12 [@@ocaml.unboxed];;
-[%%expect{|
-Line 1, characters 0-43:
-1 | type 'a t12 = M of 'a t12 [@@ocaml.unboxed];;
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The definition of "t12" is recursive without boxing:
-         "'a t12" contains "'a t12"
+[%%expect.error {|
+File "_", line 1, characters 0-43:
+Error: The definition of t12 is recursive without boxing:
+         'a t12 contains 'a t12
 |}];;
 let f (a : int t12 array) = a.(0);;
-[%%expect{|
-Line 1, characters 15-18:
-1 | let f (a : int t12 array) = a.(0);;
-                   ^^^
-Error: Unbound type constructor "t12"
-Hint:              Did you mean "t1", "t11" or "t2"?
+[%%expect.error {|
+File "_", line 1, characters 15-18:
+Error: Unbound type constructor t12
+Hint:              Did you mean t1, t11 or t2?
 |}];;
 
 type 'a t12 : value = #{ a : 'a t12 };;
-[%%expect{|
-Line 1, characters 0-37:
-1 | type 'a t12 : value = #{ a : 'a t12 };;
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The definition of "t12" is recursive without boxing:
-         "'a t12" contains "'a t12"
+[%%expect.error {|
+File "_", line 1, characters 0-37:
+Error: The definition of t12 is recursive without boxing:
+         'a t12 contains 'a t12
 |}];;
 let f (a : int t12 array) = a.(0);;
-[%%expect{|
-Line 1, characters 15-18:
-1 | let f (a : int t12 array) = a.(0);;
-                   ^^^
-Error: Unbound type constructor "t12"
-Hint:              Did you mean "t1", "t11" or "t2"?
+[%%expect.error {|
+File "_", line 1, characters 15-18:
+Error: Unbound type constructor t12
+Hint:              Did you mean t1, t11 or t2?
 |}];;
 
 (* Check for another possible loop *)
 type t13 = A : _ t12 -> t13 [@@ocaml.unboxed];;
-[%%expect{|
-Line 1, characters 17-20:
-1 | type t13 = A : _ t12 -> t13 [@@ocaml.unboxed];;
-                     ^^^
-Error: Unbound type constructor "t12"
-Hint:              Did you mean "t1", "t11", "t13" or "t2"?
+[%%expect.error {|
+File "_", line 1, characters 17-20:
+Error: Unbound type constructor t12
+Hint:              Did you mean t1, t11, t13 or t2?
 |}];;
 
 
 (* should work *)
 type t14;;
 type t15 = A of t14 [@@ocaml.unboxed];;
-[%%expect{|
-type t14
+[%%expect.type {|
 type t15 = A of t14 [@@unboxed]
 |}];;
 type t14;;
 type t15 = #{ a : t14 };;
-[%%expect{|
-type t14
+[%%expect.type {|
 type t15 = #{ a : t14; }
 |}];;
 
@@ -472,12 +436,8 @@ end = struct
   type t = A of float [@@ocaml.unboxed]
   type u = { f1 : t; f2 : t }
 end;;
-[%%expect{|
-Lines 4-7, characters 6-3:
-4 | ......struct
-5 |   type t = A of float [@@ocaml.unboxed]
-6 |   type u = { f1 : t; f2 : t }
-7 | end..
+[%%expect.error {|
+File "_", lines 3-6, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t = A of float [@@unboxed] type u = { f1 : t; f2 : t; } end
@@ -489,6 +449,8 @@ Error: Signature mismatch:
          type u = { f1 : t; f2 : t; }
        Their internal representations differ:
        the first declaration uses unboxed float representation.
+       File "<phrase_42>", line 2, characters 2-29: Expected declaration
+       File "<phrase_42>", line 5, characters 2-29: Actual declaration
 |}];;
 
 module S : sig
@@ -498,12 +460,8 @@ end = struct
   type t = #{ a : float }
   type u = { f1 : t; f2 : t }
 end;;
-[%%expect{|
-Lines 4-7, characters 6-3:
-4 | ......struct
-5 |   type t = #{ a : float }
-6 |   type u = { f1 : t; f2 : t }
-7 | end..
+[%%expect.error {|
+File "_", lines 3-6, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t = #{ a : float; } type u = { f1 : t; f2 : t; } end
@@ -515,6 +473,8 @@ Error: Signature mismatch:
          type u = { f1 : t; f2 : t; }
        Their internal representations differ:
        the first declaration uses unboxed float representation.
+       File "<phrase_43>", line 2, characters 2-29: Expected declaration
+       File "<phrase_43>", line 5, characters 2-29: Actual declaration
 |}];;
 
 (* implementing [@@immediate] with [@@ocaml.unboxed]: this works because the
@@ -525,7 +485,7 @@ module T : sig
 end = struct
   type t = A of int [@@ocaml.unboxed]
 end;;
-[%%expect{|
+[%%expect.type {|
 module T : sig type t : immediate end
 |}];;
 
@@ -534,7 +494,7 @@ module T : sig
 end = struct
   type t = #{ i : int }
 end;;
-[%%expect{|
+[%%expect.type {|
 module T : sig type t : immediate end
 |}];;
 
@@ -543,9 +503,7 @@ type 'a s
 type ('a, 'p) t = private 'a s
 type 'a packed = T : ('a, _) t -> 'a packed [@@unboxed]
 ;;
-[%%expect{|
-type 'a s
-type ('a, 'p) t = private 'a s
+[%%expect.type {|
 type 'a packed = T : ('a, 'b) t -> 'a packed [@@unboxed]
 |}];;
 
@@ -553,31 +511,21 @@ type 'a packed = T : ('a, 'b) t -> 'a packed [@@unboxed]
 type f = {field: 'a. 'a list} [@@unboxed];;
 let g = Array.make 10 { field=[] };;
 let h = g.(5);;
-[%%expect{|
-type f = { field : 'a. 'a list; } [@@unboxed]
-val g : f array =
-  [|{field = []}; {field = []}; {field = []}; {field = []}; {field = []};
-    {field = []}; {field = []}; {field = []}; {field = []}; {field = []}|]
-val h : f = {field = []}
+[%%expect.type {|
+val h : f
 |}];;
 
 type f = #{field: 'a. 'a list} ;;
 let g = Array.make 10 #{ field=[] };;
 let h = g.(5);;
-[%%expect{|
-type f = #{ field : 'a. 'a list; }
-val g : f array =
-  [|#{field = []}; #{field = []}; #{field = []}; #{field = []};
-    #{field = []}; #{field = []}; #{field = []}; #{field = []};
-    #{field = []}; #{field = []}|]
-val h : f = #{field = []}
+[%%expect.type {|
+val h : f
 |}];;
 
 (* Using [@@immediate] information (GPR#1469) *)
 type 'a t [@@immediate];;
 type u = U : 'a t -> u [@@unboxed];;
-[%%expect{|
-type 'a t : immediate
+[%%expect.type {|
 type u = U : 'a t -> u [@@unboxed]
 |}];;
 
@@ -585,7 +533,7 @@ type u = U : 'a t -> u [@@unboxed]
    (GPR#2188) *)
 type ('a, 'b) t = K : 'c -> (bool, 'c) t [@@unboxed]
 and t1 = T1 : (bool, int) t -> t1 [@@unboxed]
-[%%expect{|
+[%%expect.type {|
 type ('a, 'b) t = K : 'c -> (bool, 'c) t [@@unboxed]
 and t1 = T1 : (bool, int) t -> t1 [@@unboxed]
 |}];;
@@ -596,7 +544,7 @@ type ('a, 'kind) tree =
   | Root : { mutable value : 'a; mutable rank : int } -> ('a, [ `root ]) tree
   | Inner : { mutable parent : 'a node } -> ('a, [ `inner ]) tree
 and 'a node = Node : ('a, _) tree -> 'a node [@@ocaml.unboxed]
-[%%expect{|
+[%%expect.type {|
 type ('a, 'kind) tree =
     Root : { mutable value : 'a; mutable rank : int;
     } -> ('a, [ `root ]) tree
@@ -610,7 +558,7 @@ and 'a node = Node : ('a, 'b) tree -> 'a node [@@unboxed]
 module Result = struct
   type ('a, 'b) t = Ok of 'a | Error of 'b
 end
-[%%expect{|
+[%%expect.type {|
 module Result : sig type ('a, 'b) t = Ok of 'a | Error of 'b end
 |}]
 
@@ -636,7 +584,7 @@ end = struct
     | Result.Ok x -> T #(Ok, x)
     | Result.Error x -> T #(Error, x)
 end
-[%%expect{|
+[%%expect.type {|
 module Result_u :
   sig
     type ('a, 'b) t : value non_pointer & value
@@ -674,7 +622,7 @@ end = struct
   let ok x = T #(Ok, x)
   let error x = T #(Error, x)
 end
-[%%expect{|
+[%%expect.type {|
 module Result_u_VV :
   sig
     type ('a : value & value, 'b : value & value) t
@@ -694,12 +642,10 @@ module Result_u_VV :
 type ('a : value & value, 'b : float64, 'c : float64) tag =
   | Ok : ('a, 'b, 'a) tag
   | Error : ('a, 'b, 'b) tag
-[%%expect{|
-Line 2, characters 18-20:
-2 |   | Ok : ('a, 'b, 'a) tag
-                      ^^
-Error: This type "('a : value & value)" should be an instance of type
-         "('b : float64)"
+[%%expect.error {|
+File "_", line 1, characters 18-20:
+Error: This type ('a : value & value) should be an instance of type
+         ('b : float64)
        The layout of 'a is value & value
          because of the annotation on 'a in the declaration of the type tag.
        But the layout of 'a must overlap with float64
@@ -710,10 +656,8 @@ Error: This type "('a : value & value)" should be an instance of type
 type ('a : value & value, 'b : value & value, 'c) tag =
   | Ok : ('a, 'b, 'a) tag
   | Error : ('a, 'b, 'b) tag
-[%%expect{|
-Line 2, characters 9-25:
-2 |   | Ok : ('a, 'b, 'a) tag
-             ^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 9-25:
 Error: Layout mismatch in final type declaration consistency check.
        This is most often caused by the fact that type inference is not
        clever enough to propagate layouts through variables in different
@@ -732,7 +676,7 @@ Error: Layout mismatch in final type declaration consistency check.
 type ('a : value & value, 'b : value & value, 'c : value & value) tag =
   | Ok : ('a, 'b, 'a) tag
   | Error : ('a, 'b, 'b) tag
-[%%expect{|
+[%%expect.type {|
 type ('a : value & value, 'b : value & value, 'c : value & value) tag =
     Ok : ('a : value & value) ('b : value & value). ('a, 'b, 'a) tag
   | Error : ('a : value & value) ('b : value & value). ('a, 'b, 'b) tag

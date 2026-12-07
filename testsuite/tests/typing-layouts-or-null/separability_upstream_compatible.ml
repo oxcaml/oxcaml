@@ -1,6 +1,6 @@
 (* TEST
  flags = "-extension-universe upstream_compatible";
- expect;
+ oxpect;
 *)
 
 (* For tests of [@@unboxed] existentials whose acceptance depends on the
@@ -10,20 +10,17 @@
 type 'a non_float : value mod non_float
 
 type packed = P : 'a non_float -> packed [@@unboxed]
-
-[%%expect{|
-type 'a non_float : value non_float
-Line 3, characters 0-52:
-3 | type packed = P : 'a non_float -> packed [@@unboxed]
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.warn {|
+File "_", line 1, characters 0-52:
 Warning 187 [incompatible-with-upstream]: This type relies on OxCaml's extended separability checking
   and would not be accepted by upstream OCaml.
-
+|}]
+[%%expect.type {|
 type packed = P : 'a non_float -> packed [@@unboxed]
 |}]
 
 type 'a non_float_external : value mod non_float external_
-[%%expect{|
+[%%expect.type {|
 type 'a non_float_external : value non_float mod external_
 |}]
 
@@ -32,7 +29,7 @@ type 'a non_float_external : value non_float mod external_
    information is not available upstream *)
 type packed_non_float_external =
     P : 'a non_float_external -> packed_non_float_external [@@unboxed]
-[%%expect{|
+[%%expect.type {|
 type packed_non_float_external =
     P : 'a non_float_external -> packed_non_float_external [@@unboxed]
 |}]
@@ -43,23 +40,19 @@ type packed_non_float_external =
 type 'a immediate : immediate
 
 type packed = P : 'a immediate -> packed [@@unboxed]
-
-[%%expect{|
-type 'a immediate : immediate
+[%%expect.type {|
 type packed = P : 'a immediate -> packed [@@unboxed]
 |}]
 
 (* Annots on existential variables. *)
 
 type exists = E : ('a : value mod non_float) . 'a -> exists [@@unboxed]
-
-[%%expect{|
-Line 1, characters 0-71:
-1 | type exists = E : ('a : value mod non_float) . 'a -> exists [@@unboxed]
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.warn {|
+File "_", line 1, characters 0-71:
 Warning 187 [incompatible-with-upstream]: This type relies on OxCaml's extended separability checking
   and would not be accepted by upstream OCaml.
-
+|}]
+[%%expect.type {|
 type exists = E : ('a : value non_float). 'a -> exists [@@unboxed]
 |}]
 
@@ -75,20 +68,17 @@ type 'a void_with_bound : void with string
    ([void] crosses because non-value layouts cross externality.) *)
 type packed_void_with_bound =
     P : 'a void_with_bound -> packed_void_with_bound [@@unboxed]
-[%%expect{|
-type 'a void_with_bound : void
+[%%expect.type {|
 type packed_void_with_bound =
     P : 'a void_with_bound -> packed_void_with_bound [@@unboxed]
 |}]
 
 type exists_word = W : ('a : word) . 'a -> exists_word [@@unboxed]
-
-[%%expect{|
-Line 1, characters 0-66:
-1 | type exists_word = W : ('a : word) . 'a -> exists_word [@@unboxed]
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.warn {|
+File "_", line 1, characters 0-66:
 Warning 187 [incompatible-with-upstream]: This type relies on OxCaml's extended separability checking
   and would not be accepted by upstream OCaml.
-
+|}]
+[%%expect.type {|
 type exists_word = W : ('a : word). 'a -> exists_word [@@unboxed]
 |}]

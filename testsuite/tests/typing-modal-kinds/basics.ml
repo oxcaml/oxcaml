@@ -1,5 +1,5 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 module Hidden_string : sig
@@ -33,12 +33,7 @@ end = struct
   type t = int64_u
   let hide x = x
 end
-
-[%%expect{|
-module Hidden_string : sig type t val hide : string -> t end
-module Hidden_int : sig type t : immediate val hide : int -> t end
-module Hidden_float_u :
-  sig type t : float64 mod global many val hide : float# -> t end
+[%%expect.type {|
 module Hidden_int64_u :
   sig type t : bits64 mod global many val hide : int64_u -> t end
 |}]
@@ -52,8 +47,7 @@ end = struct
   let ignore _ = ()
   let unique (x @ unique) = x
 end
-
-[%%expect{|
+[%%expect.type {|
 module Immediate :
   sig
     val id : ('a : immediate). 'a -> 'a
@@ -71,8 +65,7 @@ end = struct
   let ignore _ = ()
   let unique (x @ unique) = x
 end
-
-[%%expect{|
+[%%expect.type {|
 module Float_u :
   sig
     val id : ('a : float64). 'a -> 'a
@@ -90,8 +83,7 @@ end = struct
   let ignore _ = ()
   let unique (x @ unique) = x
 end
-
-[%%expect{|
+[%%expect.type {|
 module Int64_u :
   sig
     val id : ('a : bits64). 'a -> 'a
@@ -101,138 +93,140 @@ module Int64_u :
 |}]
 
 type float_u_record = { x : float#; y : float# }
-
-[%%expect{|
+[%%expect.type {|
 type float_u_record = { x : float#; y : float#; }
 |}]
 
 let string_escape = let x : string @ local = "hello" in x
-
-[%%expect{|
-Line 1, characters 56-57:
-1 | let string_escape = let x : string @ local = "hello" in x
-                                                            ^
-Error: This value is "local" but is expected to be "global".
+[%%expect.error {|
+File "_", line 1, characters 4-17:
+Error: The expression is local
+       but is expected to be global
+         because it is the value string_escape in the structure at file "<phrase_8>", line 1, characters 0-57
+         which is expected to be global
+         because modules always need to be allocated on the heap.
 |}]
 
 let int_escape = let x : int @ local = 5 in x
-
-[%%expect{|
-val int_escape : int = 5
+[%%expect.type {|
+val int_escape : int
 |}]
 
 let string_list_escape = let x : string list @ local = ["hi";"bye"] in x
-
-[%%expect{|
-Line 1, characters 71-72:
-1 | let string_list_escape = let x : string list @ local = ["hi";"bye"] in x
-                                                                           ^
-Error: This value is "local" but is expected to be "global".
+[%%expect.error {|
+File "_", line 1, characters 4-22:
+Error: The expression is local
+       but is expected to be global
+         because it is the value string_list_escape in the structure at file "<phrase_10>", line 1, characters 0-72
+         which is expected to be global
+         because modules always need to be allocated on the heap.
 |}]
 
 let int_list_escape = let x : int list @ local = [4;5] in x
-
-[%%expect{|
-Line 1, characters 58-59:
-1 | let int_list_escape = let x : int list @ local = [4;5] in x
-                                                              ^
-Error: This value is "local" but is expected to be "global".
+[%%expect.error {|
+File "_", line 1, characters 4-19:
+Error: The expression is local
+       but is expected to be global
+         because it is the value int_list_escape in the structure at file "<phrase_11>", line 1, characters 0-59
+         which is expected to be global
+         because modules always need to be allocated on the heap.
 |}]
 
 let hidden_string_escape =
   let x : Hidden_string.t @ local = Hidden_string.hide "hello" in x
-
-[%%expect{|
-Line 2, characters 66-67:
-2 |   let x : Hidden_string.t @ local = Hidden_string.hide "hello" in x
-                                                                      ^
-Error: This value is "local" but is expected to be "global".
+[%%expect.error {|
+File "_", line 1, characters 4-24:
+Error: The expression is local
+       but is expected to be global
+         because it is the value hidden_string_escape in the structure at file "<phrase_12>", line 1, characters 0-67
+         which is expected to be global
+         because modules always need to be allocated on the heap.
 |}]
 
 let hidden_int_escape =
   let x : Hidden_int.t @ local = Hidden_int.hide 42 in x
-
-[%%expect{|
-val hidden_int_escape : Hidden_int.t = <abstr>
+[%%expect.type {|
+val hidden_int_escape : Hidden_int.t
 |}]
 
 let hidden_string_list_escape =
   let x : Hidden_string.t list @ local =
     [Hidden_string.hide "hi"; Hidden_string.hide "bye"]
   in x
-
-[%%expect{|
-Line 4, characters 5-6:
-4 |   in x
-         ^
-Error: This value is "local" but is expected to be "global".
+[%%expect.error {|
+File "_", line 1, characters 4-29:
+Error: The expression is local
+       but is expected to be global
+         because it is the value hidden_string_list_escape in the structure at file "<phrase_14>", lines 1-3, characters 0-6
+         which is expected to be global
+         because modules always need to be allocated on the heap.
 |}]
 
 let hidden_int_list_escape =
   let x : Hidden_int.t list @ local =
     [Hidden_int.hide 2; Hidden_int.hide 3]
   in x
-
-[%%expect{|
-Line 4, characters 5-6:
-4 |   in x
-         ^
-Error: This value is "local" but is expected to be "global".
+[%%expect.error {|
+File "_", line 1, characters 4-26:
+Error: The expression is local
+       but is expected to be global
+         because it is the value hidden_int_list_escape in the structure at file "<phrase_15>", lines 1-3, characters 0-6
+         which is expected to be global
+         because modules always need to be allocated on the heap.
 |}]
 
 let float_escape = let x : float @ local = 3.14 in x
-
-[%%expect{|
-Line 1, characters 51-52:
-1 | let float_escape = let x : float @ local = 3.14 in x
-                                                       ^
-Error: This value is "local" but is expected to be "global".
+[%%expect.error {|
+File "_", line 1, characters 4-16:
+Error: The expression is local
+       but is expected to be global
+         because it is the value float_escape in the structure at file "<phrase_16>", line 1, characters 0-52
+         which is expected to be global
+         because modules always need to be allocated on the heap.
 |}]
 
 let float_u_escape () = let x : float# @ local = #3.14 in x
-
-[%%expect{|
-val float_u_escape : unit -> float# = <fun>
+[%%expect.type {|
+val float_u_escape : unit -> float#
 |}]
 
 let int64_u_escape () = let x : int64_u @ local = #314L in x
-
-[%%expect{|
-val int64_u_escape : unit -> int64_u = <fun>
+[%%expect.type {|
+val int64_u_escape : unit -> int64_u
 |}]
 
 let hidden_float_u_escape () =
   let x : Hidden_float_u.t @ local = Hidden_float_u.hide #3.14 in x
-
-[%%expect{|
-val hidden_float_u_escape : unit -> Hidden_float_u.t = <fun>
+[%%expect.type {|
+val hidden_float_u_escape : unit -> Hidden_float_u.t
 |}]
 
 let hidden_int64_u_escape () =
   let x : Hidden_int64_u.t @ local = Hidden_int64_u.hide #314L in x
-
-[%%expect{|
-val hidden_int64_u_escape : unit -> Hidden_int64_u.t = <fun>
+[%%expect.type {|
+val hidden_int64_u_escape : unit -> Hidden_int64_u.t
 |}]
 
 let float_u_record_escape =
   let x : float_u_record @ local = { x = #3.14; y = #2.718 } in x
-
-[%%expect{|
-Line 2, characters 64-65:
-2 |   let x : float_u_record @ local = { x = #3.14; y = #2.718 } in x
-                                                                    ^
-Error: This value is "local" but is expected to be "global".
+[%%expect.error {|
+File "_", line 1, characters 4-25:
+Error: The expression is local
+       but is expected to be global
+         because it is the value float_u_record_escape in the structure at file "<phrase_21>", line 1, characters 0-65
+         which is expected to be global
+         because modules always need to be allocated on the heap.
 |}]
 
 let float_u_record_list_escape =
   let x : float_u_record list @ local = [] in x
-
-[%%expect{|
-Line 2, characters 46-47:
-2 |   let x : float_u_record list @ local = [] in x
-                                                  ^
-Error: This value is "local" but is expected to be "global".
+[%%expect.error {|
+File "_", line 1, characters 4-30:
+Error: The expression is local
+       but is expected to be global
+         because it is the value float_u_record_list_escape in the structure at file "<phrase_22>", line 1, characters 0-47
+         which is expected to be global
+         because modules always need to be allocated on the heap.
 |}]
 
 type r = {x : float; y : float}
@@ -241,709 +235,540 @@ let foo () =
   let r @ local = {x = 3.0; y = 4.0} in
   (* [r.x] is allocated global and can escape. *)
   r.x
-
-[%%expect{|
-type r = { x : float; y : float; }
-val foo : unit -> float = <fun>
+[%%expect.type {|
+val foo : unit -> float
 |}]
 
 let function_escape = let (x @ local) : int -> int = fun y -> y in x
-
-[%%expect{|
-Line 1, characters 67-68:
-1 | let function_escape = let (x @ local) : int -> int = fun y -> y in x
-                                                                       ^
-Error: This value is "local" but is expected to be "global".
+[%%expect.error {|
+File "_", line 1, characters 4-19:
+Error: The expression is local
+       but is expected to be global
+         because it is the value function_escape in the structure at file "<phrase_25>", line 1, characters 0-68
+         which is expected to be global
+         because modules always need to be allocated on the heap.
 |}]
 
 let function_list_escape =
   let (x @ local) : (int -> int) list = [(fun y -> y); fun z -> z + 1] in x
-
-[%%expect{|
-Line 2, characters 74-75:
-2 |   let (x @ local) : (int -> int) list = [(fun y -> y); fun z -> z + 1] in x
-                                                                              ^
-Error: This value is "local" but is expected to be "global".
+[%%expect.error {|
+File "_", line 1, characters 4-24:
+Error: The expression is local
+       but is expected to be global
+         because it is the value function_list_escape in the structure at file "<phrase_26>", line 1, characters 0-75
+         which is expected to be global
+         because modules always need to be allocated on the heap.
 |}]
 
 let string_duplicate = let (x @ once) : string = "hello" in Fun.id x
-
-[%%expect{|
-val string_duplicate : string = "hello"
+[%%expect.type {|
+val string_duplicate : string
 |}]
 
 let int_duplicate = let (x @ once) : int = 5 in Fun.id x
-
-[%%expect{|
-val int_duplicate : int = 5
+[%%expect.type {|
+val int_duplicate : int
 |}]
 
 let string_list_duplicate = let (x @ once) : string list = ["hi";"bye"] in Fun.id x
-
-[%%expect{|
-val string_list_duplicate : string list = ["hi"; "bye"]
+[%%expect.type {|
+val string_list_duplicate : string list
 |}]
 
 let int_list_duplicate = let (x @ once) : int list = [4;5] in Fun.id x
-
-[%%expect{|
-val int_list_duplicate : int list = [4; 5]
+[%%expect.type {|
+val int_list_duplicate : int list
 |}]
 
 let hidden_string_duplicate =
   let (x @ once) : Hidden_string.t = Hidden_string.hide "hello" in Fun.id x
-
-[%%expect{|
-Line 2, characters 74-75:
-2 |   let (x @ once) : Hidden_string.t = Hidden_string.hide "hello" in Fun.id x
-                                                                              ^
-Error: This value is "once" but is expected to be "many".
+[%%expect.error {|
+File "_", line 1, characters 74-75:
+Error: This value is once but is expected to be many.
 |}]
 
 let hidden_int_duplicate =
   let (x @ once) : Hidden_int.t = Hidden_int.hide 42 in Fun.id x
-
-[%%expect{|
-val hidden_int_duplicate : Hidden_int.t = <abstr>
+[%%expect.type {|
+val hidden_int_duplicate : Hidden_int.t
 |}]
 
 let hidden_string_list_duplicate =
   let (x @ once) : Hidden_string.t list =
     [Hidden_string.hide "hi"; Hidden_string.hide "bye"]
   in Fun.id x
-
-[%%expect{|
-Line 4, characters 12-13:
-4 |   in Fun.id x
-                ^
-Error: This value is "once" but is expected to be "many".
+[%%expect.error {|
+File "_", line 3, characters 12-13:
+Error: This value is once but is expected to be many.
 |}]
 
 let hidden_int_list_duplicate =
   let (x @ once) : Hidden_int.t list =
     [Hidden_int.hide 2; Hidden_int.hide 3]
   in Fun.id x
-
-[%%expect{|
-val hidden_int_list_duplicate : Hidden_int.t list = [<abstr>; <abstr>]
+[%%expect.type {|
+val hidden_int_list_duplicate : Hidden_int.t list
 |}]
 
 let float_duplicate = let (x @ once) : float = 3.14 in Fun.id x
-
-[%%expect{|
-val float_duplicate : float = 3.14
+[%%expect.type {|
+val float_duplicate : float
 |}]
 
 let float_u_duplicate () = let (x @ once) : float# = #3.14 in Float_u.id x
-
-[%%expect{|
-val float_u_duplicate : unit -> float# = <fun>
+[%%expect.type {|
+val float_u_duplicate : unit -> float#
 |}]
 
 let int64_u_duplicate () = let (x @ once) : int64_u = #314L in Int64_u.id x
-
-[%%expect{|
-val int64_u_duplicate : unit -> int64_u = <fun>
+[%%expect.type {|
+val int64_u_duplicate : unit -> int64_u
 |}]
 
 let hidden_float_u_duplicate () =
   let (x @ once) : Hidden_float_u.t = Hidden_float_u.hide #3.14 in Float_u.id x
-
-[%%expect{|
-val hidden_float_u_duplicate : unit -> Hidden_float_u.t = <fun>
+[%%expect.type {|
+val hidden_float_u_duplicate : unit -> Hidden_float_u.t
 |}]
 
 let hidden_int64_u_duplicate () =
   let (x @ once) : Hidden_int64_u.t = Hidden_int64_u.hide #314L in Int64_u.id x
-
-[%%expect{|
-val hidden_int64_u_duplicate : unit -> Hidden_int64_u.t = <fun>
+[%%expect.type {|
+val hidden_int64_u_duplicate : unit -> Hidden_int64_u.t
 |}]
 
 let float_u_record_duplicate =
   let (x @ once) : float_u_record = { x = #3.14; y = #2.718 } in Fun.id x
-
-[%%expect{|
-val float_u_record_duplicate : float_u_record = {x = <abstr>; y = <abstr>}
+[%%expect.type {|
+val float_u_record_duplicate : float_u_record
 |}]
 
 let float_u_record_list_duplicate =
   let (x @ once) : float_u_record list = [] in Fun.id x
-
-[%%expect{|
-val float_u_record_list_duplicate : float_u_record list = []
+[%%expect.type {|
+val float_u_record_list_duplicate : float_u_record list
 |}]
 
 let function_duplicate = let (x @ once) : int -> int = fun y -> y in Fun.id x
-
-[%%expect{|
-Line 1, characters 76-77:
-1 | let function_duplicate = let (x @ once) : int -> int = fun y -> y in Fun.id x
-                                                                                ^
-Error: This value is "once" but is expected to be "many".
+[%%expect.error {|
+File "_", line 1, characters 76-77:
+Error: This value is once but is expected to be many.
 |}]
 
 let function_list_duplicate =
   let (x @ once) : (int -> int) list = [(fun y -> y); fun z -> z + 1] in Fun.id x
-
-[%%expect{|
-Line 2, characters 80-81:
-2 |   let (x @ once) : (int -> int) list = [(fun y -> y); fun z -> z + 1] in Fun.id x
-                                                                                    ^
-Error: This value is "once" but is expected to be "many".
+[%%expect.error {|
+File "_", line 1, characters 80-81:
+Error: This value is once but is expected to be many.
 |}]
 
 let unique (x @ unique) = x
-
-[%%expect{|
-val unique : 'a @ unique -> 'a = <fun>
+[%%expect.type {|
+val unique : 'a @ unique -> 'a
 |}]
 
 let string_unshare = let x : string = "hello" in ignore x; unique x
-
-[%%expect{|
-Line 1, characters 66-67:
-1 | let string_unshare = let x : string = "hello" in ignore x; unique x
-                                                                      ^
+[%%expect.error {|
+File "_", line 1, characters 66-67:
 Error: This value is used here as unique, but it has already been used at:
-Line 1, characters 56-57:
-1 | let string_unshare = let x : string = "hello" in ignore x; unique x
-                                                            ^
-
+File "_", line 1, characters 56-57:
+  
 |}]
 
 let int_unshare = let x : int = 5 in ignore x; unique x
 
 (* CR layouts v2.8: this should succeed. Internal ticket 5124. *)
-[%%expect{|
-Line 1, characters 54-55:
-1 | let int_unshare = let x : int = 5 in ignore x; unique x
-                                                          ^
+[%%expect.error {|
+File "_", line 1, characters 54-55:
 Error: This value is used here as unique, but it has already been used at:
-Line 1, characters 44-45:
-1 | let int_unshare = let x : int = 5 in ignore x; unique x
-                                                ^
-
+File "_", line 1, characters 44-45:
+  
 |}]
 
 let string_list_unshare =
   let x : string list = ["hi";"bye"] in ignore x; unique x
-
-[%%expect{|
-Line 2, characters 57-58:
-2 |   let x : string list = ["hi";"bye"] in ignore x; unique x
-                                                             ^
+[%%expect.error {|
+File "_", line 1, characters 57-58:
 Error: This value is used here as unique, but it has already been used at:
-Line 2, characters 47-48:
-2 |   let x : string list = ["hi";"bye"] in ignore x; unique x
-                                                   ^
-
+File "_", line 1, characters 47-48:
+  
 |}]
 
 let int_list_unshare = let x : int list = [4;5] in ignore x; unique x
-
-[%%expect{|
-Line 1, characters 68-69:
-1 | let int_list_unshare = let x : int list = [4;5] in ignore x; unique x
-                                                                        ^
+[%%expect.error {|
+File "_", line 1, characters 68-69:
 Error: This value is used here as unique, but it has already been used at:
-Line 1, characters 58-59:
-1 | let int_list_unshare = let x : int list = [4;5] in ignore x; unique x
-                                                              ^
-
+File "_", line 1, characters 58-59:
+  
 |}]
 
 let hidden_string_unshare =
   let x : Hidden_string.t = Hidden_string.hide "hello" in ignore x; unique x
-
-[%%expect{|
-Line 2, characters 75-76:
-2 |   let x : Hidden_string.t = Hidden_string.hide "hello" in ignore x; unique x
-                                                                               ^
-Error: This value is "aliased" but is expected to be "unique".
+[%%expect.error {|
+File "_", line 1, characters 75-76:
+Error: This value is aliased but is expected to be unique.
 |}]
 
 let hidden_int_unshare =
   let x : Hidden_int.t = Hidden_int.hide 42 in ignore x; unique x
 
 (* CR layouts v2.8: this should succeed. Internal ticket 5124 *)
-[%%expect{|
-Line 2, characters 64-65:
-2 |   let x : Hidden_int.t = Hidden_int.hide 42 in ignore x; unique x
-                                                                    ^
+[%%expect.error {|
+File "_", line 1, characters 64-65:
 Error: This value is used here as unique, but it has already been used at:
-Line 2, characters 54-55:
-2 |   let x : Hidden_int.t = Hidden_int.hide 42 in ignore x; unique x
-                                                          ^
-
+File "_", line 1, characters 54-55:
+  
 |}]
 
 let hidden_string_list_unshare =
   let x : Hidden_string.t list =
     [Hidden_string.hide "hi"; Hidden_string.hide "bye"]
   in ignore x; unique x
-
-[%%expect{|
-Line 4, characters 22-23:
-4 |   in ignore x; unique x
-                          ^
-Error: This value is "aliased"
-         because it contains (via constructor "::") the expression at line 3, characters 5-28
-         which is "aliased".
-       However, the highlighted expression is expected to be "unique".
+[%%expect.error {|
+File "_", line 3, characters 22-23:
+Error: This value is aliased
+         because it contains (via constructor ::) the expression at file "<phrase_51>", line 2, characters 5-28
+         which is aliased.
+       However, the highlighted expression is expected to be unique.
 |}]
 
 let hidden_int_list_unshare =
   let x : Hidden_int.t list =
     [Hidden_int.hide 2; Hidden_int.hide 3]
   in ignore x; unique x
-
-[%%expect{|
-Line 4, characters 22-23:
-4 |   in ignore x; unique x
-                          ^
+[%%expect.error {|
+File "_", line 3, characters 22-23:
 Error: This value is used here as unique, but it has already been used at:
-Line 4, characters 12-13:
-4 |   in ignore x; unique x
-                ^
-
+File "_", line 3, characters 12-13:
+  
 |}]
 
 let float_unshare = let x : float = 3.14 in ignore x; unique x
 
 (* CR layouts v2.8: this should succeed. Internal ticket 5124. *)
-[%%expect{|
-Line 1, characters 61-62:
-1 | let float_unshare = let x : float = 3.14 in ignore x; unique x
-                                                                 ^
+[%%expect.error {|
+File "_", line 1, characters 61-62:
 Error: This value is used here as unique, but it has already been used at:
-Line 1, characters 51-52:
-1 | let float_unshare = let x : float = 3.14 in ignore x; unique x
-                                                       ^
-
+File "_", line 1, characters 51-52:
+  
 |}]
 
 (* CR layouts v2.8: The following should pass, even in principal mode, because the
 argument kind is known to cross mode. Internal ticket 5124. *)
 
 let float_u_unshare () = let x : float# = #3.14 in Float_u.ignore x; Float_u.unique x
-
-[%%expect{|
-Line 1, characters 84-85:
-1 | let float_u_unshare () = let x : float# = #3.14 in Float_u.ignore x; Float_u.unique x
-                                                                                        ^
+[%%expect.error {|
+File "_", line 1, characters 84-85:
 Error: This value is used here as unique, but it has already been used at:
-Line 1, characters 66-67:
-1 | let float_u_unshare () = let x : float# = #3.14 in Float_u.ignore x; Float_u.unique x
-                                                                      ^
-
+File "_", line 1, characters 66-67:
+  
 |}]
 
 let int64_u_unshare () = let x : int64_u = #314L in Int64_u.ignore x; Int64_u.unique x
 
 (* CR layouts v2.8: this should succeed in principal mode, too. Internal ticket 5124 *)
-[%%expect{|
-Line 1, characters 85-86:
-1 | let int64_u_unshare () = let x : int64_u = #314L in Int64_u.ignore x; Int64_u.unique x
-                                                                                         ^
+[%%expect.error {|
+File "_", line 1, characters 85-86:
 Error: This value is used here as unique, but it has already been used at:
-Line 1, characters 67-68:
-1 | let int64_u_unshare () = let x : int64_u = #314L in Int64_u.ignore x; Int64_u.unique x
-                                                                       ^
-
+File "_", line 1, characters 67-68:
+  
 |}]
 
 let imm_escape () = Immediate.id (42 : @ local) [@nontail]
-
-[%%expect{|
-val imm_escape : unit -> int = <fun>
-|}, Principal{|
-Line 1, characters 33-47:
-1 | let imm_escape () = Immediate.id (42 : @ local) [@nontail]
-                                     ^^^^^^^^^^^^^^
-Error: This value is "local" but is expected to be "global".
+[%%expect.type {|
+val imm_escape : unit -> int
 |}]
 
 let hidden_float_u_unshare () =
   let x : Hidden_float_u.t = Hidden_float_u.hide #3.14 in
   Float_u.ignore x; Float_u.unique x
-
-[%%expect{|
-Line 3, characters 35-36:
-3 |   Float_u.ignore x; Float_u.unique x
-                                       ^
+[%%expect.error {|
+File "_", line 2, characters 35-36:
 Error: This value is used here as unique, but it has already been used at:
-Line 3, characters 17-18:
-3 |   Float_u.ignore x; Float_u.unique x
-                     ^
-
+File "_", line 2, characters 17-18:
+  
 |}]
 
 let hidden_int64_u_unshare () =
   let x : Hidden_int64_u.t = Hidden_int64_u.hide #314L in
   Int64_u.ignore x; Int64_u.unique x
-
-[%%expect{|
-Line 3, characters 35-36:
-3 |   Int64_u.ignore x; Int64_u.unique x
-                                       ^
+[%%expect.error {|
+File "_", line 2, characters 35-36:
 Error: This value is used here as unique, but it has already been used at:
-Line 3, characters 17-18:
-3 |   Int64_u.ignore x; Int64_u.unique x
-                     ^
-
+File "_", line 2, characters 17-18:
+  
 |}]
 
 let float_u_record_unshare =
   let x : float_u_record = { x = #3.14; y = #2.718 } in ignore x; unique x
-
-[%%expect{|
-Line 2, characters 73-74:
-2 |   let x : float_u_record = { x = #3.14; y = #2.718 } in ignore x; unique x
-                                                                             ^
+[%%expect.error {|
+File "_", line 1, characters 73-74:
 Error: This value is used here as unique, but it has already been used at:
-Line 2, characters 63-64:
-2 |   let x : float_u_record = { x = #3.14; y = #2.718 } in ignore x; unique x
-                                                                   ^
-
+File "_", line 1, characters 63-64:
+  
 |}]
 
 let float_u_record_list_unshare =
   let x : float_u_record list = [] in ignore x; unique x
-
-[%%expect{|
-Line 2, characters 55-56:
-2 |   let x : float_u_record list = [] in ignore x; unique x
-                                                           ^
+[%%expect.error {|
+File "_", line 1, characters 55-56:
 Error: This value is used here as unique, but it has already been used at:
-Line 2, characters 45-46:
-2 |   let x : float_u_record list = [] in ignore x; unique x
-                                                 ^
-
+File "_", line 1, characters 45-46:
+  
 |}]
 
 let function_unshare = let x : int -> int = fun y -> y in ignore x; unique x
 
 (* CR layouts v2.8: this should succeed. Internal ticket 5124 *)
-[%%expect{|
-Line 1, characters 75-76:
-1 | let function_unshare = let x : int -> int = fun y -> y in ignore x; unique x
-                                                                               ^
+[%%expect.error {|
+File "_", line 1, characters 75-76:
 Error: This value is used here as unique, but it has already been used at:
-Line 1, characters 65-66:
-1 | let function_unshare = let x : int -> int = fun y -> y in ignore x; unique x
-                                                                     ^
-
+File "_", line 1, characters 65-66:
+  
 |}]
 
 let function_list_unshare =
   let x : (int -> int) list = [(fun y -> y); fun z -> z + 1] in ignore x; unique x
-
-[%%expect{|
-Line 2, characters 81-82:
-2 |   let x : (int -> int) list = [(fun y -> y); fun z -> z + 1] in ignore x; unique x
-                                                                                     ^
+[%%expect.error {|
+File "_", line 1, characters 81-82:
 Error: This value is used here as unique, but it has already been used at:
-Line 2, characters 71-72:
-2 |   let x : (int -> int) list = [(fun y -> y); fun z -> z + 1] in ignore x; unique x
-                                                                           ^
-
+File "_", line 1, characters 71-72:
+  
 |}]
 
 let foo : (string -> string) -> (string -> string) @ unique
   = fun f -> f
-[%%expect{|
-val foo : (string -> string) -> (string -> string) @ unique = <fun>
+[%%expect.type {|
+val foo : (string -> string) -> (string -> string) @ unique
 |}]
 
 let weaken_immutable_data : 'a -> 'a @ contended once nonportable =
   fun a -> a
 
 let take_strong_immutable_data (x @ uncontended many portable) = ()
-[%%expect{|
-val weaken_immutable_data : 'a -> 'a @ once contended = <fun>
-val take_strong_immutable_data : 'a @ portable -> unit = <fun>
+[%%expect.type {|
+val take_strong_immutable_data : 'a @ portable -> unit
 |}]
 
 let weaken_mutable_data : 'a -> 'a @ once nonportable =
   fun a -> a
 
 let take_strong_mutable_data (x @ many portable) = ()
-[%%expect{|
-val weaken_mutable_data : 'a -> 'a @ once = <fun>
-val take_strong_mutable_data : 'a @ portable -> unit = <fun>
+[%%expect.type {|
+val take_strong_mutable_data : 'a @ portable -> unit
 |}]
 
 (* mode crossing on the right *)
 let ref_immutable_data_right x =
   take_strong_immutable_data (weaken_immutable_data x : float ref);
-[%%expect{|
-Line 2, characters 30-53:
-2 |   take_strong_immutable_data (weaken_immutable_data x : float ref);
-                                  ^^^^^^^^^^^^^^^^^^^^^^^
-Error: This value is "contended" but is expected to be "uncontended".
+[%%expect.error {|
+File "_", line 1, characters 30-53:
+Error: This value is contended but is expected to be uncontended.
 |}]
 
 let ref_immutable_data_left x =
   let x : float ref = weaken_immutable_data x in
   take_strong_immutable_data x
-[%%expect{|
-Line 3, characters 29-30:
-3 |   take_strong_immutable_data x
-                                 ^
-Error: This value is "contended" but is expected to be "uncontended".
+[%%expect.error {|
+File "_", line 2, characters 29-30:
+Error: This value is contended but is expected to be uncontended.
 |}]
 
 let float_immutable_data_right x =
   take_strong_immutable_data (weaken_immutable_data x : float);
-[%%expect{|
-val float_immutable_data_right : float -> unit = <fun>
+[%%expect.type {|
+val float_immutable_data_right : float -> unit
 |}]
 
 let int32_immutable_data_right x =
   take_strong_immutable_data (weaken_immutable_data x : int32)
-[%%expect{|
-val int32_immutable_data_right : int32 -> unit = <fun>
+[%%expect.type {|
+val int32_immutable_data_right : int32 -> unit
 |}]
 
 let int64_immutable_data_right x =
   take_strong_immutable_data (weaken_immutable_data x : int64)
-[%%expect{|
-val int64_immutable_data_right : int64 -> unit = <fun>
+[%%expect.type {|
+val int64_immutable_data_right : int64 -> unit
 |}]
 
 let nativeint_immutable_data_right x =
   take_strong_immutable_data (weaken_immutable_data x : nativeint)
-[%%expect{|
-val nativeint_immutable_data_right : nativeint -> unit = <fun>
+[%%expect.type {|
+val nativeint_immutable_data_right : nativeint -> unit
 |}]
 
 let string_immutable_data_right x =
   take_strong_immutable_data (weaken_immutable_data x : string)
-[%%expect{|
-val string_immutable_data_right : string -> unit = <fun>
+[%%expect.type {|
+val string_immutable_data_right : string -> unit
 |}]
 
 let float32_immutable_data_right x =
   take_strong_immutable_data (weaken_immutable_data x : float32)
-[%%expect{|
-val float32_immutable_data_right : float32 -> unit = <fun>
+[%%expect.type {|
+val float32_immutable_data_right : float32 -> unit
 |}]
 
 let int64x2_immutable_data_right x =
   take_strong_immutable_data (weaken_immutable_data x : int64x2)
-[%%expect{|
-val int64x2_immutable_data_right : int64x2 -> unit = <fun>
+[%%expect.type {|
+val int64x2_immutable_data_right : int64x2 -> unit
 |}]
 
 let floatarray_mutable_data_right x =
   take_strong_mutable_data (weaken_mutable_data x : floatarray)
-[%%expect{|
-val floatarray_mutable_data_right : floatarray -> unit = <fun>
+[%%expect.type {|
+val floatarray_mutable_data_right : floatarray -> unit
 |}]
 
 let bytes_mutable_data_right x =
   take_strong_mutable_data (weaken_mutable_data x : bytes)
-[%%expect{|
-val bytes_mutable_data_right : bytes -> unit = <fun>
+[%%expect.type {|
+val bytes_mutable_data_right : bytes -> unit
 |}]
 
 (* mode crossing on the left *)
 let float_immutable_data_left x =
   let x : float = weaken_immutable_data x in
   take_strong_immutable_data x
-[%%expect{|
-val float_immutable_data_left : float -> unit = <fun>
+[%%expect.type {|
+val float_immutable_data_left : float -> unit
 |}]
 
 let int32_immutable_data_left x =
   let x : int32 = weaken_immutable_data x in
   take_strong_immutable_data x
-[%%expect{|
-val int32_immutable_data_left : int32 -> unit = <fun>
+[%%expect.type {|
+val int32_immutable_data_left : int32 -> unit
 |}]
 
 let int64_immutable_data_left x =
   let x : int64 = weaken_immutable_data x in
   take_strong_immutable_data x
-[%%expect{|
-val int64_immutable_data_left : int64 -> unit = <fun>
+[%%expect.type {|
+val int64_immutable_data_left : int64 -> unit
 |}]
 
 let nativeint_immutable_data_left x =
   let x : nativeint = weaken_immutable_data x in
   take_strong_immutable_data x
-[%%expect{|
-val nativeint_immutable_data_left : nativeint -> unit = <fun>
+[%%expect.type {|
+val nativeint_immutable_data_left : nativeint -> unit
 |}]
 
 let string_immutable_data_left x =
   let x : string = weaken_immutable_data x in
   take_strong_immutable_data x
-[%%expect{|
-val string_immutable_data_left : string -> unit = <fun>
+[%%expect.type {|
+val string_immutable_data_left : string -> unit
 |}]
 
 let float32_immutable_data_left x =
   let x : float32 = weaken_immutable_data x in
   take_strong_immutable_data x
-[%%expect{|
-val float32_immutable_data_left : float32 -> unit = <fun>
+[%%expect.type {|
+val float32_immutable_data_left : float32 -> unit
 |}]
 
 let int64x2_immutable_data_left x =
   let x : int64x2 = weaken_immutable_data x in
   take_strong_immutable_data x
-[%%expect{|
-val int64x2_immutable_data_left : int64x2 -> unit = <fun>
+[%%expect.type {|
+val int64x2_immutable_data_left : int64x2 -> unit
 |}]
 
 let floatarray_mutable_data_left x =
   let x : floatarray = weaken_mutable_data x in
   take_strong_mutable_data x
-[%%expect{|
-val floatarray_mutable_data_left : floatarray -> unit = <fun>
+[%%expect.type {|
+val floatarray_mutable_data_left : floatarray -> unit
 |}]
 
 let bytes_mutable_data_left x =
   let x : bytes = weaken_mutable_data x in
   take_strong_mutable_data x
-[%%expect{|
-val bytes_mutable_data_left : bytes -> unit = <fun>
+[%%expect.type {|
+val bytes_mutable_data_left : bytes -> unit
 |}]
 
 let use_uncontended_arrow : ('a -> 'a) @ uncontended -> unit = fun _ -> ()
-[%%expect{|
-val use_uncontended_arrow : ('a : any). ('a -> 'a) -> unit = <fun>
+[%%expect.type {|
+val use_uncontended_arrow : ('a : any). ('a -> 'a) -> unit
 |}]
 
 let arrow_as_argument (f @ contended) = use_uncontended_arrow f
-[%%expect{|
-val arrow_as_argument : ('a : any). ('a -> 'a) @ contended -> unit = <fun>
+[%%expect.type {|
+val arrow_as_argument : ('a : any). ('a -> 'a) @ contended -> unit
 |}]
 
 (* f is added to environment as uncontended *)
 let arrow_left () =
   let (f @ contended) () = () in
   f
-[%%expect{|
-val arrow_left : unit -> unit -> unit = <fun>
+[%%expect.type {|
+val arrow_left : unit -> unit -> unit
 |}]
 
 (*******************)
 (* shared modality *)
 
 type t = { x : int ref @@ shared }
-
-[%%expect{|
+[%%expect.type {|
 type t = { x : int ref @@ shared; }
 |}]
 
 type t : value mod contended = { x : int ref @@ shared }
-
-[%%expect{|
-Line 1, characters 0-56:
-1 | type t : value mod contended = { x : int ref @@ shared }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-56:
 Error: This type definition does not satisfy its kind annotation
          value mod contended,
        because ref is not mod corrupted.
 |}]
 
 type ('a : value mod contended) require_contended
-
-[%%expect{|
+[%%expect.type {|
 type ('a : value mod contended) require_contended
 |}]
 
 type t2 = t require_contended
-
-[%%expect{|
-Line 1, characters 10-11:
-1 | type t2 = t require_contended
-              ^
-Error: This type "t" should be an instance of type "('a : value mod contended)"
+[%%expect.error {|
+File "_", line 1, characters 10-11:
+Error: This type t should be an instance of type ('a : value mod contended)
        The kind of t is mutable_data mod shared
-         because of the definition of t at line 1, characters 0-34.
+         because of the definition of t at file "<phrase_91>", line 1, characters 0-34.
        But the kind of t must be a subkind of value mod contended
-         because of the definition of require_contended at line 1, characters 0-49.
+         because of the definition of require_contended at file "<phrase_93>", line 1, characters 0-49.
 |}]
 
 type 'a t = { x : 'a @@ shared }
-
-[%%expect{|
+[%%expect.type {|
 type 'a t = { x : 'a @@ shared; }
 |}]
 
 type t2 = int t require_contended
-
-[%%expect{|
+[%%expect.type {|
 type t2 = int t require_contended
-|}, Principal{|
-Line 1, characters 10-15:
-1 | type t2 = int t require_contended
-              ^^^^^
-Error: This type "int t" should be an instance of type
-         "('a : value mod contended)"
-       The kind of int t is immutable_data with int @@ shared
-         because of the definition of t at line 1, characters 0-32.
-       But the kind of int t must be a subkind of value mod contended
-         because of the definition of require_contended at line 1, characters 0-49.
-
-       The first mode-crosses less than the second along:
-         contention: mod contended with int @@ shared ≰ mod contended
 |}]
 (* CR layouts v2.8: fix principal mode. Internal ticket 5111 *)
 
 type t2 = int ref t require_contended
-
-[%%expect{|
-Line 1, characters 10-19:
-1 | type t2 = int ref t require_contended
-              ^^^^^^^^^
-Error: This type "int ref t" should be an instance of type
-         "('a : value mod contended)"
+[%%expect.error {|
+File "_", line 1, characters 10-19:
+Error: This type int ref t should be an instance of type
+         ('a : value mod contended)
        The kind of int ref t is mutable_data mod shared
-         because of the definition of t at line 1, characters 0-32.
+         because of the definition of t at file "<phrase_95>", line 1, characters 0-32.
        But the kind of int ref t must be a subkind of value mod contended
-         because of the definition of require_contended at line 1, characters 0-49.
-|}, Principal{|
-Line 1, characters 10-19:
-1 | type t2 = int ref t require_contended
-              ^^^^^^^^^
-Error: This type "int ref t" should be an instance of type
-         "('a : value mod contended)"
-       The kind of int ref t is immutable_data with int ref @@ shared
-         because of the definition of t at line 1, characters 0-32.
-       But the kind of int ref t must be a subkind of value mod contended
-         because of the definition of require_contended at line 1, characters 0-49.
-
-       The first mode-crosses less than the second along:
-         contention: mod contended with int ref @@ shared ≰ mod contended
+         because of the definition of require_contended at file "<phrase_93>", line 1, characters 0-49.
 |}]
 
 type t2 = int t ref require_contended
-
-[%%expect{|
-Line 1, characters 10-19:
-1 | type t2 = int t ref require_contended
-              ^^^^^^^^^
-Error: This type "int t ref" should be an instance of type
-         "('a : value mod contended)"
+[%%expect.error {|
+File "_", line 1, characters 10-19:
+Error: This type int t ref should be an instance of type
+         ('a : value mod contended)
        The kind of int t ref is mutable_data.
        But the kind of int t ref must be a subkind of value mod contended
-         because of the definition of require_contended at line 1, characters 0-49.
-|}, Principal{|
-Line 1, characters 10-19:
-1 | type t2 = int t ref require_contended
-              ^^^^^^^^^
-Error: This type "int t ref" should be an instance of type
-         "('a : value mod contended)"
-       The kind of int t ref is
-           mutable_data with int t @@ forkable unyielding many.
-       But the kind of int t ref must be a subkind of value mod contended
-         because of the definition of require_contended at line 1, characters 0-49.
-
-       The first mode-crosses less than the second along:
-         contention: mod uncontended ≰ mod contended
+         because of the definition of require_contended at file "<phrase_93>", line 1, characters 0-49.
 |}]

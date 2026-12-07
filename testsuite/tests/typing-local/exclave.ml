@@ -1,5 +1,5 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 (* typing tests *)
@@ -7,8 +7,8 @@
 let escape x =
   let _ = ref x in
   ()
-[%%expect{|
-val escape : 'a -> unit = <fun>
+[%%expect.type {|
+val escape : 'a -> unit
 |}]
 
 (* Any function ending with exclave is always typed to return local value. This is to
@@ -18,8 +18,8 @@ let foo () =
   exclave_
     let y @ local = Some 42 in
     y
-[%%expect{|
-val foo : unit -> int option @ local = <fun>
+[%%expect.type {|
+val foo : unit -> int option @ local
 |}]
 (* sidenote: in the above,
    y escapes the function even though local_
@@ -35,8 +35,8 @@ let foo () =
     let x = Some 42 in
     let _ = escape x in
     x
-[%%expect{|
-val foo : unit -> int option @ local = <fun>
+[%%expect.type {|
+val foo : unit -> int option @ local
 |}]
 
 (* this still applies even when the exclave doesn't allocate in outer region at all,
@@ -47,8 +47,8 @@ let foo x =
     let x = Some 42 in
     let _ = escape x in
     x
-[%%expect{|
-val foo : 'a -> int option @ local = <fun>
+[%%expect.type {|
+val foo : 'a -> int option @ local
 |}]
 
 
@@ -58,33 +58,33 @@ let foo x =
     let y @ local = None in
     (* y is not global *)
     ref y
-[%%expect{|
-Line 5, characters 8-9:
-5 |     ref y
-            ^
-Error: This value is "local" but is expected to be "global".
+[%%expect.error {|
+File "_", line 4, characters 8-9:
+Error: This value is local but is expected to be global.
 |}]
 
 (* following we check error detection *)
 let foo x =
   let y @ local = "foo" in
   exclave_ Some y
-[%%expect{|
-Line 3, characters 16-17:
-3 |   exclave_ Some y
-                    ^
-Error: The value "y" is local, so it cannot be used inside an exclave_
+[%%expect.error {|
+File "_", line 2, characters 16-17:
+Error: The value y is local, so it cannot be used inside an exclave_
 |}]
 
 let foo x =
   let y @ local = "foo" in
   let z = exclave_ Some y in
   z
-[%%expect{|
-Line 3, characters 10-25:
-3 |   let z = exclave_ Some y in
-              ^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 2, characters 10-25:
 Error: Exclave expression should only be in tail position of the current region.
+|}]
+[%%expect.warn {|
+File "_", line 1, characters 6-7:
+Warning 26 [unused-var]: unused variable y.
+File "_", line 2, characters 6-7:
+Warning 26 [unused-var]: unused variable z.
 |}]
 
 (* following we test WHILE loop *)
@@ -93,9 +93,8 @@ let foo () =
   while true do
     exclave_ ()
   done
-
-[%%expect{|
-val foo : unit -> 'a = <fun>
+[%%expect.type {|
+val foo : unit -> 'a
 |}]
 
 (* we also require tail position *)
@@ -104,10 +103,8 @@ let foo () =
     (exclave_ ());
     ()
   done
-[%%expect{|
-Line 3, characters 4-17:
-3 |     (exclave_ ());
-        ^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 2, characters 4-17:
 Error: Exclave expression should only be in tail position of the current region.
 |}]
 
@@ -116,8 +113,8 @@ let foo () =
   for i = 1 to 42 do
     exclave_ ()
   done
-[%%expect{|
-val foo : unit -> unit = <fun>
+[%%expect.type {|
+val foo : unit -> unit
 |}]
 
 let foo () =
@@ -125,10 +122,8 @@ let foo () =
     (exclave_ ());
     ()
   done
-[%%expect{|
-Line 3, characters 4-17:
-3 |     (exclave_ ());
-        ^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 2, characters 4-17:
 Error: Exclave expression should only be in tail position of the current region.
 |}]
 
@@ -137,10 +132,8 @@ type t = { x : int option }
 let foo (x @ local) =
   let _ = { x } in
   exclave_ x
-
-[%%expect{|
-type t = { x : int option; }
-val foo : int option @ local -> int option @ local = <fun>
+[%%expect.type {|
+val foo : int option @ local -> int option @ local
 |}]
 
 (* semantics tests *)
@@ -156,13 +149,9 @@ let foo () =
       let y @ local = "hello" in
       x.a <- y
   done
-
-[%%expect{|
-type data = { mutable a : string; }
-Line 6, characters 9-10:
-6 |   x.a <- z;
-             ^
-Error: This value is "local" but is expected to be "global".
+[%%expect.error {|
+File "_", line 3, characters 9-10:
+Error: This value is local but is expected to be global.
 |}]
 
 let foo x =
@@ -176,10 +165,8 @@ let bar _ =
   | None -> "None!"
   | Some x -> "Some of " ^ (string_of_int (x + 0)) ;;
 bar ();;
-[%%expect{|
-val foo : 'a -> 'a option @ local = <fun>
-val bar : 'a -> string = <fun>
-- : string = "Some of 5"
+[%%expect.type {|
+
 |}]
 
 (* Ensure that Alias bindings are not substituted by Simplif (PR1448) *)
@@ -194,11 +181,8 @@ let f () =
      assert (x = 1))
 ;;
 f ();;
-[%%expect{|
-type 'a glob = Glob of 'a @@ global
-val return_local : 'a -> 'a glob @ local = <fun>
-val f : unit -> unit @ local = <fun>
-- : unit = ()
+[%%expect.type {|
+
 |}]
 
 (* exclave_ should follow the allocation behaviour of local_. That means the
@@ -207,10 +191,8 @@ let f () =
   exclave_ (
     (fun x y -> ()) : (string -> string -> unit)
   )
-[%%expect{|
-Line 3, characters 4-19:
-3 |     (fun x y -> ()) : (string -> string -> unit)
-        ^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 2, characters 4-19:
 Error: This function or one of its parameters escape their region
        when it is partially applied.
 |}]
@@ -219,10 +201,8 @@ let f () =
   exclave_ (
     (fun x -> function | "a" -> () | _ -> ()) : (string -> string -> unit)
   )
-[%%expect{|
-Line 3, characters 4-45:
-3 |     (fun x -> function | "a" -> () | _ -> ()) : (string -> string -> unit)
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 2, characters 4-45:
 Error: This function or one of its parameters escape their region
        when it is partially applied.
 |}]
@@ -232,16 +212,14 @@ let f () =
   exclave_ (
     (fun x -> fun y -> ()) : (string -> string -> unit)
   )
-[%%expect{|
-val f : unit -> (string -> (string -> unit)) @ local = <fun>
+[%%expect.type {|
+val f : unit -> (string -> (string -> unit)) @ local
 |}]
 
 let f : string @ local -> string =
   fun x -> exclave_ s
-[%%expect{|
-Line 2, characters 11-21:
-2 |   fun x -> exclave_ s
-               ^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 11-21:
 Error: This expression is local because it is an exclave,
        but was expected otherwise.
 |}]

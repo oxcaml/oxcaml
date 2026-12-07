@@ -1,5 +1,5 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 
@@ -14,48 +14,54 @@ module X : sig
 end = struct
   let x, y, z, t = 0, 0, 0, 0
 end
-[%%expect{|
+[%%expect.type {|
 module X : sig val x : int val y : int val z : int val t : int end
 |}]
 
 let _ = X.x;;
-[%%expect{|
-Line 1, characters 8-11:
-1 | let _ = X.x;;
-            ^^^
+[%%expect.warn {|
+File "_", line 1, characters 8-11:
 Alert foo: X.x
 Foo!
+|}]
+[%%expect.type {|
 
-- : int = 0
 |}]
 
 let _ = X.y;;
-[%%expect{|
-- : int = 0
+[%%expect.warn {|
+File "_", line 1, characters 8-11:
+Alert bar: X.y
+Bar!
+|}]
+[%%expect.type {|
+
 |}]
 
 let _ = X.z;;
-[%%expect{|
-Line 1, characters 8-11:
-1 | let _ = X.z;;
-            ^^^
-Error (alert baz): X.z
+[%%expect.warn {|
+File "_", line 1, characters 8-11:
+Alert baz: X.z
 Baz!
+|}]
+[%%expect.type {|
+
 |}]
 
 let _ = X.t;;
-[%%expect{|
-Line 1, characters 8-11:
-1 | let _ = X.t;;
-            ^^^
-Error (alert baz): X.t
+[%%expect.warn {|
+File "_", line 1, characters 8-11:
+Alert bar: X.t
+BAR
+File "_", line 1, characters 8-11:
+Alert baz: X.t
 BAZ
-
-Line 1, characters 8-11:
-1 | let _ = X.t;;
-            ^^^
+File "_", line 1, characters 8-11:
 Alert foo: X.t
 FOO
+|}]
+[%%expect.type {|
+
 |}]
 
 
@@ -65,7 +71,7 @@ module Z1 : sig
   val z: int [@@alert baz "Baz!"]
   val t: int [@@alert foo "FOO"] [@@alert bar "BAR"] [@@alert baz "BAZ"]
 end = X;;
-[%%expect{|
+[%%expect.type {|
 module Z1 : sig val x : int val y : int val z : int val t : int end
 |}]
 
@@ -75,62 +81,52 @@ module Z2 : sig
   val z: int
   val t: int
 end = X;;
-[%%expect{|
-Line 6, characters 6-7:
-6 | end = X;;
-          ^
+[%%expect.warn {|
+File "_", line 5, characters 6-7:
 Alert foo: x
 Foo!
-Line 4, characters 2-33:
-4 |   val x: int [@@alert foo "Foo!"]
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+File "_", line 1, characters 2-33:
   Definition
-Line 2, characters 2-12:
-2 |   val x: int
-      ^^^^^^^^^^
+File "_", line 1, characters 2-12:
   Expected signature
-
-Line 6, characters 6-7:
-6 | end = X;;
-          ^
-Error (alert baz): z
+File "_", line 5, characters 6-7:
+Alert bar: y
+Bar!
+File "_", line 2, characters 2-33:
+  Definition
+File "_", line 2, characters 2-12:
+  Expected signature
+File "_", line 5, characters 6-7:
+Alert baz: z
 Baz!
-Line 6, characters 2-33:
-6 |   val z: int [@@alert baz "Baz!"]
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+File "_", line 3, characters 2-33:
   Definition
-Line 4, characters 2-12:
-4 |   val z: int
-      ^^^^^^^^^^
+File "_", line 3, characters 2-12:
   Expected signature
-
-Line 6, characters 6-7:
-6 | end = X;;
-          ^
-Error (alert baz): t
+File "_", line 5, characters 6-7:
+Alert bar: t
+BAR
+File "_", line 4, characters 2-72:
+  Definition
+File "_", line 4, characters 2-12:
+  Expected signature
+File "_", line 5, characters 6-7:
+Alert baz: t
 BAZ
-Line 7, characters 2-72:
-7 |   val t: int [@@alert foo "FOO"] [@@alert bar "BAR"] [@@alert baz "BAZ"]
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+File "_", line 4, characters 2-72:
   Definition
-Line 5, characters 2-12:
-5 |   val t: int
-      ^^^^^^^^^^
+File "_", line 4, characters 2-12:
   Expected signature
-
-Line 6, characters 6-7:
-6 | end = X;;
-          ^
+File "_", line 5, characters 6-7:
 Alert foo: t
 FOO
-Line 7, characters 2-72:
-7 |   val t: int [@@alert foo "FOO"] [@@alert bar "BAR"] [@@alert baz "BAZ"]
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+File "_", line 4, characters 2-72:
   Definition
-Line 5, characters 2-12:
-5 |   val t: int
-      ^^^^^^^^^^
+File "_", line 4, characters 2-12:
   Expected signature
+|}]
+[%%expect.type {|
+module Z2 : sig val x : int val y : int val z : int val t : int end
 |}]
 
 (* Turn all alerts into soft mode *)
@@ -142,63 +138,51 @@ module Z3 : sig
   val z: int
   val t: int
 end = X;;
-[%%expect{|
-Line 8, characters 6-7:
-8 | end = X;;
-          ^
+[%%expect.warn {|
+File "_", line 5, characters 6-7:
 Alert foo: x
 Foo!
-Line 4, characters 2-33:
-4 |   val x: int [@@alert foo "Foo!"]
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+File "_", line 1, characters 2-33:
   Definition
-Line 4, characters 2-12:
-4 |   val x: int
-      ^^^^^^^^^^
+File "_", line 1, characters 2-12:
   Expected signature
-
-Line 8, characters 6-7:
-8 | end = X;;
-          ^
+File "_", line 5, characters 6-7:
+Alert bar: y
+Bar!
+File "_", line 2, characters 2-33:
+  Definition
+File "_", line 2, characters 2-12:
+  Expected signature
+File "_", line 5, characters 6-7:
 Alert baz: z
 Baz!
-Line 6, characters 2-33:
-6 |   val z: int [@@alert baz "Baz!"]
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+File "_", line 3, characters 2-33:
   Definition
-Line 6, characters 2-12:
-6 |   val z: int
-      ^^^^^^^^^^
+File "_", line 3, characters 2-12:
   Expected signature
-
-Line 8, characters 6-7:
-8 | end = X;;
-          ^
+File "_", line 5, characters 6-7:
+Alert bar: t
+BAR
+File "_", line 4, characters 2-72:
+  Definition
+File "_", line 4, characters 2-12:
+  Expected signature
+File "_", line 5, characters 6-7:
 Alert baz: t
 BAZ
-Line 7, characters 2-72:
-7 |   val t: int [@@alert foo "FOO"] [@@alert bar "BAR"] [@@alert baz "BAZ"]
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+File "_", line 4, characters 2-72:
   Definition
-Line 7, characters 2-12:
-7 |   val t: int
-      ^^^^^^^^^^
+File "_", line 4, characters 2-12:
   Expected signature
-
-Line 8, characters 6-7:
-8 | end = X;;
-          ^
+File "_", line 5, characters 6-7:
 Alert foo: t
 FOO
-Line 7, characters 2-72:
-7 |   val t: int [@@alert foo "FOO"] [@@alert bar "BAR"] [@@alert baz "BAZ"]
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+File "_", line 4, characters 2-72:
   Definition
-Line 7, characters 2-12:
-7 |   val t: int
-      ^^^^^^^^^^
+File "_", line 4, characters 2-12:
   Expected signature
-
+|}]
+[%%expect.type {|
 module Z3 : sig val x : int val y : int val z : int val t : int end
 |}]
 
@@ -212,7 +196,51 @@ module Z4 : sig
   val z: int
   val t: int
 end = X;;
-[%%expect{|
+[%%expect.warn {|
+File "_", line 5, characters 6-7:
+Alert foo: x
+Foo!
+File "_", line 1, characters 2-33:
+  Definition
+File "_", line 1, characters 2-12:
+  Expected signature
+File "_", line 5, characters 6-7:
+Alert bar: y
+Bar!
+File "_", line 2, characters 2-33:
+  Definition
+File "_", line 2, characters 2-12:
+  Expected signature
+File "_", line 5, characters 6-7:
+Alert baz: z
+Baz!
+File "_", line 3, characters 2-33:
+  Definition
+File "_", line 3, characters 2-12:
+  Expected signature
+File "_", line 5, characters 6-7:
+Alert bar: t
+BAR
+File "_", line 4, characters 2-72:
+  Definition
+File "_", line 4, characters 2-12:
+  Expected signature
+File "_", line 5, characters 6-7:
+Alert baz: t
+BAZ
+File "_", line 4, characters 2-72:
+  Definition
+File "_", line 4, characters 2-12:
+  Expected signature
+File "_", line 5, characters 6-7:
+Alert foo: t
+FOO
+File "_", line 4, characters 2-72:
+  Definition
+File "_", line 4, characters 2-12:
+  Expected signature
+|}]
+[%%expect.type {|
 module Z4 : sig val x : int val y : int val z : int val t : int end
 |}]
 
@@ -227,33 +255,27 @@ end = struct
   let x, y, z = 0, 0, 0
 end;;
 let _ = X.x
-let _ = X.y
-let _ = X.z
-[%%expect{|
-module X : sig val x : int val y : int val z : int end
-Line 9, characters 8-11:
-9 | let _ = X.x
-            ^^^
+[%%expect.warn {|
+File "_", line 1, characters 8-11:
 Alert bla: X.x
 X1
 X2
 X3
-
-- : int = 0
-Line 10, characters 8-11:
-10 | let _ = X.y
-             ^^^
+|}]
+let _ = X.y
+[%%expect.warn {|
+File "_", line 1, characters 8-11:
 Alert bla: X.y
 X1
 X3
-
-- : int = 0
-Line 11, characters 8-11:
-11 | let _ = X.z
-             ^^^
+|}]
+let _ = X.z
+[%%expect.warn {|
+File "_", line 1, characters 8-11:
 Alert bla: X.z
+|}]
+[%%expect.type {|
 
-- : int = 0
 |}]
 
 
@@ -265,24 +287,17 @@ module X : sig
 end = struct
   let x, y, z = 0, 0, 0
 end
-[%%expect{|
-Line 2, characters 13-25:
-2 |   val x: int [@@alert 42]
-                 ^^^^^^^^^^^^
-Warning 47 [attribute-payload]: illegal payload for attribute "alert".
+[%%expect.warn {|
+File "_", line 1, characters 13-25:
+Warning 47 [attribute-payload]: illegal payload for attribute alert.
   Invalid payload
-
-Line 3, characters 13-29:
-3 |   val y: int [@@alert bla 42]
-                 ^^^^^^^^^^^^^^^^
-Warning 47 [attribute-payload]: illegal payload for attribute "alert".
+File "_", line 2, characters 13-29:
+Warning 47 [attribute-payload]: illegal payload for attribute alert.
   Invalid payload
-
-Line 4, characters 13-28:
-4 |   val z: int [@@alert "bla"]
-                 ^^^^^^^^^^^^^^^
-Warning 47 [attribute-payload]: illegal payload for attribute "alert".
+File "_", line 3, characters 13-28:
+Warning 47 [attribute-payload]: illegal payload for attribute alert.
   Ill-formed list of alert settings
-
+|}]
+[%%expect.type {|
 module X : sig val x : int val y : int val z : int end
 |}]

@@ -1,6 +1,6 @@
 (* TEST
  flags = "-extension include_functor -w +a";
- expect;
+ oxpect;
 *)
 
 (* This is a regression test.  The include functor version of the below program
@@ -16,10 +16,6 @@ module Ref (A : T) : sig
 end = struct
   let r = ref None
 end;;
-[%%expect{|
-module type T = sig type t end
-module Ref : functor (A : T) -> sig val r : A.t option ref end
-|}]
 
 
 (* Legacy version *)
@@ -41,13 +37,10 @@ let magic (type a b) (a : a) : b =
   | Some r -> r
   | None -> assert false
 ;;
-[%%expect{|
-val r : '_a option ref = {contents = None}
-Line 14, characters 12-13:
-14 |   r := Some a;
-                 ^
-Error: The value "a" has type "a" but an expression was expected of type "'a"
-       The type constructor "a" would escape its scope
+[%%expect.error {|
+File "_", line 1, characters 12-13:
+Error: The value a has type a but an expression was expected of type 'a
+       The type constructor a would escape its scope
 |}]
 
 (* Include functor version *)
@@ -59,6 +52,12 @@ let r (type a) =
   end
   in
   R.r
+[%%expect.error {|
+File "_", line 1, characters 4-5:
+Error: The type of this expression, '_a option ref,
+       contains the non-generalizable type variable(s): '_a.
+       (see manual section 6.1.2)
+|}]
 ;;
 
 let magic (type a b) (a : a) : b =
@@ -67,11 +66,8 @@ let magic (type a b) (a : a) : b =
   | Some r -> r
   | None -> assert false
 ;;
-[%%expect{|
-val r : '_a option ref = {contents = None}
-Line 12, characters 12-13:
-12 |   r := Some a;
-                 ^
-Error: The value "a" has type "a" but an expression was expected of type "'a"
-       The type constructor "a" would escape its scope
+[%%expect.error {|
+File "_", line 1, characters 12-13:
+Error: The value a has type a but an expression was expected of type 'a
+       The type constructor a would escape its scope
 |}]

@@ -1,6 +1,6 @@
 (* TEST
  flags = " -w +A ";
- expect;
+ oxpect;
 *)
 
 class c = object
@@ -13,12 +13,13 @@ class c = object
     let y = 5 in ()
 
 end;;
-[%%expect {|
-Line 8, characters 8-9:
-8 |     let y = 5 in ()
-            ^
-Warning 26 [unused-var]: unused variable "y".
-
+[%%expect.warn {|
+File "_", lines 1-9, characters 0-3:
+Warning 34 [unused-type-declaration]: unused type c.
+File "_", line 7, characters 8-9:
+Warning 26 [unused-var]: unused variable y.
+|}]
+[%%expect.type {|
 class c : object val a : unit val x : unit end
 |}];;
 
@@ -32,12 +33,13 @@ class c = object
     let y = 5 in ()
 
 end;;
-[%%expect {|
-Line 8, characters 8-9:
-8 |     let y = 5 in ()
-            ^
-Warning 26 [unused-var]: unused variable "y".
-
+[%%expect.warn {|
+File "_", lines 1-9, characters 0-3:
+Warning 34 [unused-type-declaration]: unused type c.
+File "_", line 7, characters 8-9:
+Warning 26 [unused-var]: unused variable y.
+|}]
+[%%expect.type {|
 class c : object method a : unit method x : unit end
 |}];;
 
@@ -51,12 +53,13 @@ class c = object
     let y = 5 in ()
 
 end;;
-[%%expect {|
-Line 8, characters 8-9:
-8 |     let y = 5 in ()
-            ^
-Warning 26 [unused-var]: unused variable "y".
-
+[%%expect.warn {|
+File "_", lines 1-9, characters 0-3:
+Warning 34 [unused-type-declaration]: unused type c.
+File "_", line 7, characters 8-9:
+Warning 26 [unused-var]: unused variable y.
+|}]
+[%%expect.type {|
 class c : object  end
 |}];;
 
@@ -66,7 +69,11 @@ class c = (object
     let b = 5 in ()
 
 end [@warning "-26"])
-[%%expect {|
+[%%expect.warn {|
+File "_", lines 1-5, characters 0-21:
+Warning 34 [unused-type-declaration]: unused type c.
+|}]
+[%%expect.type {|
 class c : object val a : unit end
 |}];;
 
@@ -81,12 +88,13 @@ class c = object
     let y = 5 in ()
 
 end;;
-[%%expect {|
-Line 4, characters 8-9:
-4 |     let b = 5 in ()
-            ^
-Warning 26 [unused-var]: unused variable "b".
-
+[%%expect.warn {|
+File "_", lines 1-10, characters 0-3:
+Warning 34 [unused-type-declaration]: unused type c.
+File "_", line 3, characters 8-9:
+Warning 26 [unused-var]: unused variable b.
+|}]
+[%%expect.type {|
 class c : object val a : unit val x : unit end
 |}];;
 
@@ -101,14 +109,14 @@ class type c = object
   val x : dep
 
 end;;
-[%%expect {|
-type dep
-Line 9, characters 10-13:
-9 |   val x : dep
-              ^^^
+[%%expect.warn {|
+File "_", line 5, characters 10-13:
 Alert deprecated: dep
 deprecated
-
+File "_", lines 1-7, characters 0-3:
+Warning 34 [unused-type-declaration]: unused type c.
+|}]
+[%%expect.type {|
 class type c = object val a : dep val x : dep end
 |}];;
 
@@ -120,13 +128,14 @@ class type c = object
   method x : dep
 
 end;;
-[%%expect {|
-Line 6, characters 13-16:
-6 |   method x : dep
-                 ^^^
+[%%expect.warn {|
+File "_", line 5, characters 13-16:
 Alert deprecated: dep
 deprecated
-
+File "_", lines 1-7, characters 0-3:
+Warning 34 [unused-type-declaration]: unused type c.
+|}]
+[%%expect.type {|
 class type c = object method a : dep method x : dep end
 |}];;
 
@@ -135,7 +144,11 @@ class type c = object [@warning "-3"]
   val a : dep
 
 end
-[%%expect {|
+[%%expect.warn {|
+File "_", lines 1-4, characters 0-3:
+Warning 34 [unused-type-declaration]: unused type c.
+|}]
+[%%expect.type {|
 class type c = object val a : dep end
 |}];;
 
@@ -148,12 +161,11 @@ class type c = object
   val x : dep
 
 end;;
-[%%expect {|
-Line 3, characters 10-13:
-3 |   val a : dep
-              ^^^
+[%%expect.warn {|
+File "_", line 2, characters 10-13:
 Alert deprecated: dep
 deprecated
-
+|}]
+[%%expect.type {|
 class type c = object val a : dep val x : dep end
 |}];;
