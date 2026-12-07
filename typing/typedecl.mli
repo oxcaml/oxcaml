@@ -186,6 +186,7 @@ type error =
   | Unboxed_atomic_label
   | Inherit_unsupported
   | Inherit_mutable_label
+  | Inherit_with_float_record_attribute of string
   | Recursive_abbrev of string * Env.t * reaching_type_path
   | Cycle_in_def of string * Env.t * reaching_type_path
   | Unboxed_recursion of string * Env.t * reaching_type_path
