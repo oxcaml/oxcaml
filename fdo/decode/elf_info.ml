@@ -74,7 +74,6 @@ end
 
 type t =
   { filename : string;
-    e_type : int;
     buffer : Owee_buf.t;
     sections : Owee_elf.section array;
     segments : Segment.t list
@@ -82,9 +81,7 @@ type t =
 
 let filename t = t.filename
 
-let et_dyn = 3
-
-let is_pie t = t.e_type = et_dyn
+exception Malformed of string
 
 (* Eta-expansion gives [create_process] and [waitpid] the unannotated types
    required by [Compiler_owee.Unix_intf.S]. *)
@@ -105,7 +102,6 @@ let read filename =
   in
   let header, sections = Owee_elf.read_elf buffer in
   { filename;
-    e_type = header.e_type;
     buffer;
     sections;
     segments =
@@ -123,7 +119,9 @@ let section_body t name =
   |> Option.map (fun (section : Owee_elf.section) ->
       if not (Int64.equal (Int64.logand section.sh_flags shf_compressed) 0L)
       then
-        failwith (Printf.sprintf "%s: section %s is compressed" t.filename name);
+        raise
+          (Malformed
+             (Printf.sprintf "%s: section %s is compressed" t.filename name));
       Owee_elf.section_body_string t.buffer section)
 
 let code_byte t address =
